@@ -72,6 +72,12 @@ const VIDEO_FORMATS = [
   { key: '1:1', label: 'Quadrado', w: 14, h: 14 },
 ]
 const VIDEO_TEMPLATE = 'video_wan2_2_5B_ti2v'
+// Outros modelos de vídeo, pelo modo simples. Só licença que vale em qualquer país: a do MiniMax H3 exclui União Europeia,
+// Reino Unido, Estados Unidos e Coreia do Sul, então ele fica só na galeria.
+const VIDEO_APPS = [
+  { name: 'video_ltx2_3_t2v', label: 'LTX 2.3 · texto para vídeo, com som' },
+  { name: 'video_ltx2_3_i2v', label: 'LTX 2.3 · imagem para vídeo, com som' },
+]
 
 const SAMPLER_NAMES: Record<string, string> = {
   balanced: 'Equilibrado',
@@ -847,13 +853,20 @@ export function App() {
           <>
             <div className="field">
               <span>Modelo</span>
-              <div className="model-card">
+              <label className="model-card">
                 <img src={`frames://template/${VIDEO_TEMPLATE}-1.webp`} alt="" />
                 <span>
                   <b>Wan 2.2 5B</b>
                   <small>Vídeo · texto e imagem para vídeo</small>
                 </span>
-              </div>
+                <Icon size={14}>{icons.caret}</Icon>
+                <select value={VIDEO_TEMPLATE} onChange={e => openApp(e.target.value)} disabled={!boot || busy} aria-label="Modelo de vídeo">
+                  <option value={VIDEO_TEMPLATE}>Wan 2.2 5B · texto e imagem para vídeo</option>
+                  {VIDEO_APPS.map(v => (
+                    <option key={v.name} value={v.name}>{v.label}</option>
+                  ))}
+                </select>
+              </label>
             </div>
 
             <fieldset className="field">
@@ -971,6 +984,7 @@ export function App() {
                 </select>
               </label>
               {tpl && fitOf(tpl.size) && <small className={fitOf(tpl.size)!.level === 'ok' ? undefined : 'warn'}>{fitOf(tpl.size)!.text}.</small>}
+              {tpl?.note && <small>{tpl.note}.</small>}
               {tpl && tpl.missing > 0 &&
                 (tplName && tplName in modelDl ? (
                   <div className="dl" role="progressbar" aria-label={`Baixando ${tpl.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[tplName].pct}>
@@ -981,7 +995,7 @@ export function App() {
                     <button className="btn small" onClick={() => window.api.cancelDownload(tplName)}>Cancelar</button>
                   </div>
                 ) : (
-                  <button className="btn small" onClick={() => tplName && window.api.download(tplName).catch(err => setError(message(err)))}>
+                  <button className="btn small" onClick={() => tplName && window.api.download(tplName, true).catch(err => setError(message(err)))}>
                     <Icon size={15}>{icons.download}</Icon>
                     Baixar {gbs(tpl.size)}
                   </button>

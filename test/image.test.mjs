@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { imagePrompt } from '../src/engine/image.mjs'
+import { imagePrompt, usedModels } from '../src/engine/image.mjs'
 
 // Fluxos prontos reais do motor e o catálogo real dele (recorte).
 const info = JSON.parse(readFileSync(new URL('./fixtures/catalog.json', import.meta.url), 'utf8'))
@@ -39,4 +39,17 @@ test('imagem de entrada: redimensiona, codifica pelo VAE do modelo e usa a forç
   assert.deepEqual([prompt.frames_scale.inputs.width, prompt.frames_scale.inputs.height], [1152, 896])
   const [[, decode]] = byType(prompt, 'VAEDecode')
   assert.deepEqual(prompt.frames_enc.inputs.vae, decode.inputs.vae, 'mesmo VAE da saída')
+})
+
+test('Qwen Image 2.1: o texto vai direto, sem o modelo que reescreve a descrição (nem o download dele)', () => {
+  const template = fixture('image_qwen_image_2_1_turbo_t2i')
+  const { prompt } = imagePrompt(template, info, base)
+  assert.equal(byType(prompt, 'TextEncodeQwenImage21')[0][1].inputs.prompt, 'um farol na neblina')
+  for (const skipped of ['TextGenerateV2', 'PreviewAny', 'ComfySwitchNode']) assert.equal(byType(prompt, skipped).length, 0, skipped)
+  const [[, latent]] = byType(prompt, 'EmptyLatentImage')
+  assert.deepEqual([latent.inputs.width, latent.inputs.height, latent.inputs.batch_size], [1152, 896, 2])
+  assert.equal(byType(prompt, 'SaveImageAdvanced')[0][1].inputs.filename_prefix, 'Frames')
+  const files = ['qwen_image_2.1_turbo_int8_convrot.safetensors', 'qwen3vl_8b_int8_convrot.safetensors', 'qwen_image_2.1_vae_bf16.safetensors']
+  const all = [...files, 'qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot.safetensors'].map(name => ({ name }))
+  assert.deepEqual(usedModels(prompt, all).map(m => m.name), files)
 })

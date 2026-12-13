@@ -72,9 +72,9 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
 
   const own = (files ?? []).filter(f => f.own).reduce((a, f) => a + f.bytes, 0)
   const toDownload = [
-    ...imageModels.filter(m => m.missing).map(m => ({ name: m.name, title: m.title, size: m.size, missing: m.missing })),
+    ...imageModels.filter(m => m.missing).map(m => ({ name: m.name, title: m.title, size: m.size, missing: m.missing, note: m.note })),
     ...(videoStatus?.available && !videoStatus.ready && videoStatus.template
-      ? [{ name: videoStatus.template, title: 'Wan 2.2 5B (vídeo)', size: videoStatus.size, missing: videoStatus.missing.length }]
+      ? [{ name: videoStatus.template, title: 'Wan 2.2 5B (vídeo)', size: videoStatus.size, missing: videoStatus.missing.length, note: null }]
       : []),
   ]
 
@@ -184,6 +184,7 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
                         </>
                       )}
                     </small>
+                    {m.note && <small>{m.note}</small>}
                   </div>
                   {p ? (
                     <div className="tpl-progress" role="progressbar" aria-label={`Baixando ${m.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
@@ -193,7 +194,7 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
                       <i style={{ width: `${pct}%` }} />
                     </div>
                   ) : (
-                    <button className="btn small" onClick={() => window.api.download(m.name).catch(err => setError(message(err)))}>
+                    <button className="btn small" onClick={() => window.api.download(m.name, true).catch(err => setError(message(err)))}>
                       Baixar
                     </button>
                   )}
