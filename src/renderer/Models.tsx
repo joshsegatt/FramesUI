@@ -14,7 +14,7 @@ const GROUPS: { title: string; folders: string[]; hint?: string; fit?: boolean }
   { title: 'LoRAs', folders: ['loras'], hint: 'Ajustes pequenos que dão um estilo ou personagem ao modelo.' },
   { title: 'Codificadores de texto', folders: ['text_encoders', 'clip'], hint: 'Leem a sua descrição para o modelo. Vêm junto com os modelos atuais.' },
   { title: 'VAE', folders: ['vae'], hint: 'Transformam o resultado do modelo em imagem ou vídeo.' },
-  { title: 'Outros', folders: ['upscale_models', 'controlnet', 'model_patches', 'clip_vision'], hint: 'Ampliação, controle e outros apoios.' },
+  { title: 'Outros', folders: ['upscale_models', 'controlnet', 'model_patches', 'clip_vision', 'background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow'], hint: 'Ampliação, controle e outros apoios.' },
 ]
 
 type Progress = Extract<DownloadEvent, { received: number }>

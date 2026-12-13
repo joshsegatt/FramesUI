@@ -12,6 +12,7 @@ import { pngText } from './renderer/flow/import.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { adjustImage, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, usedModels } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
+import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
 import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, readExtensions, removeExtension, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
 import os from 'node:os'
@@ -66,7 +67,7 @@ const writeSettings = s => {
  * Uma geração no histórico. graph é o pedido exato que foi ao motor, engine a versão dele e params as configurações da tela:
  * com isso o resultado pode ser refeito, variado ou aberto no editor de nós.
  * @typedef {{ file: string, prompt: string, seed: number, steps: number, cfg: number, width: number, height: number, model: string, seconds: number, at: number,
- *   fav?: boolean, kind?: 'video', duration?: number, graph?: Record<string, unknown>, engine?: string, params?: Record<string, unknown>, startImage?: string | null }} Entry
+ *   fav?: boolean, kind?: 'video', tool?: 'upscale', factor?: 2 | 4, duration?: number, graph?: Record<string, unknown>, engine?: string, params?: Record<string, unknown>, startImage?: string | null }} Entry
  */
 
 /** Configurações da tela, como vieram: só objeto simples e pequeno vai para o histórico. @param {unknown} p */
@@ -1184,12 +1185,63 @@ handleCreate('frames:generate-video', async (run, input) => {
   return entry
 })
 
+// Ampliar: modelo próprio (SeedVR2), baixado na primeira vez pelo fluxo pronto do motor.
+const upscaleInfo = async () => {
+  await boot()
+  const t = (await loadTemplates()).find(x => x.name === UPSCALE_TEMPLATE)
+  if (!t) return null
+  const have = await installed(t.models.map(m => m.directory))
+  return { template: t.name, size: t.size, missing: t.models.filter(m => !have.get(m.directory)?.has(m.name)).length, maxPixels: MAX_PIXELS }
+}
+handle('frames:upscale-info', upscaleInfo)
+
+// input: { file } (imagem do histórico) ou { image, name } (foto do PC), com o tamanho dela e factor 2 ou 4.
+handleCreate('frames:upscale', async (run, input) => {
+  const info = await upscaleInfo()
+  if (!info) throw new Error('O fluxo de ampliar não veio com o motor instalado.')
+  if (info.missing) throw new Error('Baixe o modelo de ampliar antes.')
+  const factor = input?.factor === 4 ? 4 : 2
+  const source = input?.file ? readHistory().find(e => e.file === path.basename(String(input.file))) : null
+  if (input?.file && (!source || source.kind === 'video')) throw new Error('Essa imagem não está mais no histórico.')
+  const pixels = source ? source.width * source.height : Number(input?.width) * Number(input?.height)
+  if (!(pixels > 0) || pixels * factor ** 2 > MAX_PIXELS) throw new Error('Essa imagem já é grande demais para ampliar.')
+  const bytes = source ? new Uint8Array(readFileSync(outputFile(source.file))) : input.image
+  const image = await uploadImage(bytes, 'frames_ampliar')
+  const seed = Math.floor(Math.random() * 2 ** 32)
+  // PNG com canal de transparência: tipo de cor 4 ou 6 no cabeçalho.
+  const graph = upscalePrompt({ image, factor, seed, alpha: bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6) })
+  const { outputs, seconds } = await run(graph)
+  const file = outputs.find(o => o.type === 'output' && !o.subfolder)
+  if (!file) throw new Error('O motor terminou sem devolver imagem.')
+  const [width, height] = pngSize(file.bytes)
+  /** @type {Entry} */
+  const entry = {
+    tool: 'upscale',
+    factor,
+    file: file.filename,
+    prompt: source ? source.prompt : String(input?.name ?? 'Foto').slice(0, 200),
+    seed,
+    steps: 0,
+    cfg: 0,
+    width,
+    height,
+    model: UPSCALE_MODEL,
+    seconds,
+    at: Date.now(),
+    graph,
+    engine: ENGINE_TAG,
+    startImage: image,
+  }
+  addHistory([entry])
+  return entry
+})
+
 handle('frames:download-cancel', (_e, name) => downloads.get(name)?.abort())
 
 handle('frames:reveal', (_e, name) => shell.showItemInFolder(outputFile(name)))
 
 // Página Modelos: tudo o que o motor enxerga no disco, por pasta, com tamanho e onde está.
-const MODEL_FOLDERS = ['checkpoints', 'diffusion_models', 'unet', 'loras', 'text_encoders', 'clip', 'vae', 'upscale_models', 'controlnet', 'model_patches', 'clip_vision']
+const MODEL_FOLDERS = ['checkpoints', 'diffusion_models', 'unet', 'loras', 'text_encoders', 'clip', 'vae', 'upscale_models', 'controlnet', 'model_patches', 'clip_vision', 'background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow']
 
 /** Pastas de modelos: a do Frames e as de outras instalações (extra_model_paths.yaml, formato do motor). @param {string} folder */
 function modelDirs(folder) {

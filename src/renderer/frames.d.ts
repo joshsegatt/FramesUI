@@ -55,6 +55,9 @@ export interface Entry {
   at: number
   fav?: boolean
   kind?: 'video'
+  /** Feita por uma ferramenta a partir de startImage (não de um texto): sem variação nem configurações. */
+  tool?: 'upscale'
+  factor?: 2 | 4
   duration?: number
   graph?: Record<string, unknown>
   engine?: string
@@ -198,6 +201,14 @@ export type DownloadEvent =
   | { template: string; done: true }
   | { template: string; error: string }
 
+/** Ampliar: fluxo com os arquivos, tamanho do download, quantos faltam e o maior resultado aceito. */
+export interface UpscaleInfo {
+  template: string
+  size: number
+  missing: number
+  maxPixels: number
+}
+
 /** Andamento de um pedido das abas Imagem e Vídeo. start: saiu da fila e começou a rodar. */
 export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'progress'; done: number; total: number } | { type: 'preview'; src: string })
 
@@ -229,6 +240,9 @@ declare global {
       templates(): Promise<Template[]>
       videoStatus(): Promise<VideoStatus>
       generateVideo(run: string, params: VideoParams): Promise<Entry>
+      upscaleInfo(): Promise<UpscaleInfo | null>
+      /** file: imagem do histórico; image: foto do PC. */
+      upscale(run: string, input: { factor: 2 | 4 } & ({ file: string } | { image: Uint8Array; name: string; width: number; height: number })): Promise<Entry>
       uploadImage(bytes: Uint8Array): Promise<string>
       entryGraph(file: string): Promise<Record<string, unknown> | null>
       templateJson(name: string): Promise<unknown>

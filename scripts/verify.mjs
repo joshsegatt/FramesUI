@@ -200,6 +200,62 @@ try {
   await js('document.querySelectorAll(".recent .grid button")[0].click()')
   await sleep(400)
 
+  // Ampliar um resultado: entra na fila, mostra a original enquanto trabalha e abre lado a lado com ela.
+  await waitFor('botão Ampliar', '!!document.querySelector("[popovertarget=upscale]")', 20)
+  const antes = await js('document.querySelector(".caption-meta").innerText.match(/(\\d+)×(\\d+)/).slice(1).map(Number)')
+  await js('document.querySelector("[popovertarget=upscale]").click()')
+  await sleep(300)
+  console.log('ampliar:', await js('document.querySelector("#upscale").innerText.replace(/\\n/g, " ")'))
+  await shot('53-ampliar')
+  if (await js('/Baixar/.test(document.querySelector("#upscale").innerText)')) console.log('ampliar: modelo não baixado, sem a prova de ampliar')
+  else {
+    const pick = f => js(`[...document.querySelectorAll('#upscale button')].find(b => b.innerText.startsWith('${f}x')).click()`)
+    const ready = 'document.querySelectorAll(".compare-pane img").length === 2 && [...document.querySelectorAll(".compare-pane img")].every(i => i.complete && i.naturalWidth)'
+    await pick(2)
+    await waitFor('tela diz que está ampliando', 'document.querySelector(".running .loading")?.innerText === "Ampliando"', 60)
+    await sleep(1500)
+    await shot('54-ampliando')
+    await waitFor('original e ampliada lado a lado', `(${ready}) || !!document.querySelector(".error")`, 300)
+    if (await js('!!document.querySelector(".error")')) throw new Error('Ampliar falhou: ' + (await js('document.querySelector(".error").innerText')))
+    await sleep(1300)
+    const cmp = await js('({ nat: [...document.querySelectorAll(".compare-pane img")].map(i => [i.naturalWidth, i.naturalHeight]), rol: [...document.querySelectorAll(".compare-pane")].map(p => [p.scrollLeft, p.scrollTop]), meta: document.querySelector(".caption-meta").innerText, botoes: [...document.querySelectorAll(".result figcaption > .btn")].map(b => b.innerText.trim()).join(" | ") })')
+    console.log('ampliada:', JSON.stringify(cmp))
+    if (cmp.nat[0][0] !== antes[0] || cmp.nat[1][0] !== antes[0] * 2 || cmp.nat[1][1] !== antes[1] * 2) throw new Error('A ampliada deveria ter o dobro da original, e a da esquerda ser a original.')
+    await js('document.querySelector(".compare-pane").scrollBy(120, 60)')
+    await sleep(400)
+    const rol = await js('[...document.querySelectorAll(".compare-pane")].map(p => [p.scrollLeft, p.scrollTop].join())')
+    if (rol[0] !== rol[1] || rol[0] === cmp.rol[0].join()) throw new Error(`Rolar a original deveria mover a ampliada junto: ${rol.join(' e ')}`)
+    await shot('55-ampliada-lado-a-lado')
+    await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Comparar").click()')
+    await waitFor('ampliada inteira', '!!document.querySelector(".result > img") && !document.querySelector(".compare")', 5)
+    // A miniatura usa a original: a ampliada tem dezenas de MB.
+    if (!(await js('document.querySelector(".recent .grid img").src.startsWith("frames://input/")'))) throw new Error('A miniatura da ampliada deveria usar a original.')
+
+    // Foto do PC (um recorte, com fundo transparente): abre no palco e amplia sem perder a transparência.
+    await js(`(async () => {
+      const c = new OffscreenCanvas(320, 240), x = c.getContext('2d')
+      x.fillStyle = '#f2c14e'; x.beginPath(); x.arc(160, 120, 70, 0, 7); x.fill()
+      const d = new DataTransfer(); d.items.add(new File([await c.convertToBlob({ type: 'image/png' })], 'minha foto.png', { type: 'image/png' }))
+      const el = document.querySelector('.starts input[type=file]'); el.files = d.files; el.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await waitFor('foto no palco', '/minha foto.png/.test(document.querySelector(".caption-prompt")?.innerText ?? "")', 10)
+    await shot('56-foto-do-pc')
+    await js('document.querySelector("[popovertarget=upscale]").click()')
+    await pick(4)
+    await waitFor('foto ampliada', `(${ready}) && /ampliada 4x · 1280×960/.test(document.querySelector(".caption-meta").innerText) || !!document.querySelector(".error")`, 300)
+    if (await js('!!document.querySelector(".error")')) throw new Error('Ampliar a foto falhou: ' + (await js('document.querySelector(".error").innerText')))
+    const alfa = await js(`(async () => {
+      const b = await createImageBitmap(await (await fetch(document.querySelectorAll('.compare-pane img')[1].src)).blob())
+      const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0)
+      return [c.getImageData(5, 5, 1, 1).data[3], c.getImageData(b.width / 2, b.height / 2, 1, 1).data[3]]
+    })()`)
+    if (alfa[0] !== 0 || alfa[1] !== 255) throw new Error(`Ampliar deveria manter a transparência: canto ${alfa[0]}, centro ${alfa[1]}`)
+    console.log('foto ampliada:', await js('document.querySelector(".caption-prompt").innerText + " | " + document.querySelector(".caption-meta").innerText'))
+  }
+  // De volta a uma imagem gerada, para o resto da prova.
+  await js(`[...document.querySelectorAll('.recent .grid button')].find(b => !b.querySelector('img')?.src.startsWith('frames://input/')).click()`)
+  await waitFor('imagem gerada de volta', '[...document.querySelectorAll(".result .btn")].some(b => b.innerText.includes("Variação"))', 10)
+
   // Abrir no Fluxo: o fluxo exato do resultado vai para o editor.
   await clickResult('Abrir no Fluxo')
   await waitFor('resultado aberto no editor', 'document.querySelector(".flow-note")?.innerText.includes("aberto")', 30)
