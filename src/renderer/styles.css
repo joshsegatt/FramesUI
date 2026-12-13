@@ -403,6 +403,14 @@ h2 {
   background: var(--ok);
   box-shadow: 0 0 8px rgb(53 208 127 / 0.7);
 }
+/* Motor dormindo ou acordando: estado neutro, sem o verde de "pronta". */
+.ready[data-engine]:not([data-engine='on']) {
+  color: var(--text-2);
+}
+.ready[data-engine]:not([data-engine='on']) .dot {
+  background: var(--text-3);
+  box-shadow: none;
+}
 .push {
   margin-left: auto;
 }

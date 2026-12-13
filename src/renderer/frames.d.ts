@@ -106,6 +106,8 @@ export type SavedParams =
   | { kind: 'video'; request: Omit<VideoParams, 'params' | 'image' | 'imageName'>; ui: { prompt: string; style: string } }
 
 export interface Status {
+  /** asleep: parado há um tempo, memória liberada; waking: ligando de novo porque alguém pediu. */
+  engine: 'on' | 'waking' | 'asleep'
   vramUsedGb: number
   queue: number
   diskFreeGb: number

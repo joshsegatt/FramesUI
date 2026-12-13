@@ -20,7 +20,9 @@ App desktop (Electron) de geração de imagem e vídeo. Código aberto, GPL-3.0.
 - **Primeira abertura** (`checkSetup`/`preflight` em `install.mjs`): antes de baixar, confere espaço (`NEED_GB`) e placa (NVIDIA, ou AMD RX 7000/9000). Falta de espaço para; placa sem suporte deixa "Instalar mesmo assim". A instalação mostra 4 passos.
 - **Diagnóstico** (`src/engine/diagnostics.mjs`): log local em `<FRAMES_HOME>/data/logs/frames.log` (1 MB + `.1`), com os erros de todo `handle`. "Copiar diagnóstico" em Ajustes tira a pasta e o nome do usuário; nada é enviado.
 - **Atualização automática** (`electron-updater`, só no app instalado): lê as versões **publicadas** do GitHub (`build.publish`), baixa em segundo plano e instala ao reiniciar. Rascunho não chega a ninguém. Os dados ficam em `FRAMES_HOME`, fora da pasta do app.
-- **Modo de memória** (`memoryMode`/`memoryArgs` em `run.mjs`): Automático, Economia (pesos fp8) ou Máxima qualidade; guardado em `<FRAMES_HOME>/data/frames-settings.json` com a VRAM vista por último. Trocar o modo religa o motor.
+- **Modo de memória** (`memoryMode`/`memoryArgs` em `run.mjs`): Automático, Economia (pesos fp8) ou Máxima qualidade; guardado em `<FRAMES_HOME>/data/frames-settings.json` com a placa e a VRAM vistas por último. Trocar o modo religa o motor. Placa AMD ganha folga (`--vram-headroom`, metade da placa até 8 GB): o motor não enxerga a memória que outros programas usam.
+- **Motor que dorme** (`main.mjs`): 10 minutos sem pedido da interface e o processo do motor fecha, devolvendo a memória; o próximo `boot()` liga de novo. Todo `handle` em andamento segura o motor ligado, menos `frames:status` (rodapé). Canal novo que precisa do motor chama `await boot()` antes de usar `engine`.
+- **Versão certa do modelo** (`rightVersions` em `image.mjs`): modelo com versão inteira e compacta aparece na aba Imagem só na versão certa para a placa; par novo entra em `COMPACT`.
 
 ## Comandos
 
@@ -32,6 +34,7 @@ App desktop (Electron) de geração de imagem e vídeo. Código aberto, GPL-3.0.
 - `npm run release`: da main limpa e igual ao GitHub, gera o instalador e cria a versão no GitHub **como rascunho** (`--dry` só confere). Suba a versão antes: `npm version 0.2.0 --no-git-tag-version`, commit e push. Publicar o rascunho é decisão do dono, depois de testar o instalador.
 - `npm run verify`: abre o app real, gera imagens e salva prints em `.verify/`. Mudança visual só está pronta com esses prints.
 - `npm run verify:ext`: prova das extensões no app real (instala a KJNodes, executa um nó, desliga, liga e remove conferindo as bibliotecas). Mexe no motor de verdade.
+- `npm run verify:sleep`: prova do motor que dorme (espera curta, processo fechado, volta ao gerar).
 - `npm run bench`: mede a leveza do editor de nós com um fluxo de 315 nós (abrir, arrastar, zoom, digitar e arrastar enquanto gera). Rodar antes e depois de mexer no editor; travada ou lentidão é bug.
 
 ## Regras

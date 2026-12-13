@@ -29,9 +29,15 @@ export const memoryMode = (setting, vramGb) => (setting === 'auto' ? (vramGb > 0
 /**
  * Opções do motor por modo. Economia: pesos em fp8 (metade da memória, perda pequena de detalhe) e modo de pouca VRAM
  * (só age onde a memória dinâmica do motor não funciona). O motor já tira da placa o que não cabe nos dois modos.
- * @param {'economy' | 'max'} mode
+ * Placa AMD: no Windows o motor não vê a memória que os outros programas usam, enche a placa e ela transborda para a
+ * memória do PC, muito mais lenta. Metade da placa fica de folga, até 8 GB (medido: imagem de 24-43 s cai para 8,5 s na
+ * RX 9070 de 16 GB). Na NVIDIA o motor já conta os outros programas.
+ * @param {'economy' | 'max'} mode @param {string} [gpu] @param {number} [vramGb]
  */
-export const memoryArgs = mode => (mode === 'economy' ? ['--fp8_e4m3fn-unet', '--fp8_e4m3fn-text-enc', '--lowvram'] : [])
+export const memoryArgs = (mode, gpu = '', vramGb = 0) => [
+  ...(mode === 'economy' ? ['--fp8_e4m3fn-unet', '--fp8_e4m3fn-text-enc', '--lowvram'] : []),
+  ...(/amd|radeon/i.test(gpu) && vramGb > 0 ? ['--vram-headroom', String(Math.min(8, vramGb / 2))] : []),
+]
 
 /**
  * @param {{ home?: string, log?: (line: string) => void, extraArgs?: string[] }} [opts]

@@ -15,6 +15,7 @@
     "verify": "vite build && node scripts/verify.mjs",
     "bench": "vite build && node scripts/bench.mjs",
     "verify:ext": "vite build && node scripts/verify-extensions.mjs",
+    "verify:sleep": "vite build && node scripts/verify-sleep.mjs",
     "icons": "electron scripts/build-icons.mjs",
     "dist": "vite build && electron-builder --win --publish never",
     "release": "node scripts/release.mjs"
