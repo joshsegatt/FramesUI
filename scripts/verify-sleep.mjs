@@ -1,7 +1,10 @@
 // Prova do motor que dorme no app real: espera curta, processo fechado, memória devolvida e volta sozinho ao gerar.
 // Uso: npm run verify:sleep
 import { execFileSync } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { readExtensions } from '../src/engine/extensions.mjs'
+import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { launch, sleep } from './cdp.mjs'
 
 process.env.FRAMES_TEST_IDLE_MS = '8000' // no app de verdade são 10 minutos
@@ -13,6 +16,10 @@ const engineMb = () => {
   const out = execFileSync('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -like '*main.py*--base-directory*' } | Measure-Object WorkingSetSize -Sum).Sum`], { encoding: 'utf8' })
   return Math.round((Number(out.trim()) || 0) / 2 ** 20)
 }
+
+// Estado das extensões: guardado para voltar ao que era, mesmo se a prova falhar.
+const extFile = path.join(enginePaths(framesHome()).data, 'frames-extensions.json')
+const extBefore = existsSync(extFile) ? readFileSync(extFile) : null
 
 let app
 try {
@@ -76,10 +83,28 @@ try {
   }
   if ((await history()) !== had) throw new Error('A geração cancelada rodou mesmo assim.')
   console.log('cancelar com o motor acordando: na hora, sem gerar nada')
+  // Extensão que não liga quando o motor acorda: aviso na hora, sem abrir a página Extensões.
+  await waitFor('motor dormindo pela terceira vez', `${state} === "asleep"`, 60)
+  const ext = readExtensions(framesHome())
+  const id = ['ComfyUI-GGUF', 'ComfyUI-KJNodes', 'ComfyUI-VideoHelperSuite'].find(x => !ext.installed[x])
+  if (!id) throw new Error('Todas as extensões de teste estão instaladas: sem uma livre para a prova.')
+  // "Ligada" sem o código na pasta: o Frames recusa e o motor liga sem ela.
+  writeFileSync(extFile, JSON.stringify({ ...ext, installed: { ...ext.installed, [id]: { enabled: true } } }))
+  const notice = '[...document.querySelectorAll(".foot button")].find(b => b.innerText.includes("sem uma extensão"))'
+  if (await js(`!!${notice}`)) throw new Error('O aviso de extensão apareceu antes da hora.')
+  await js('window.api.boot().then(() => true)')
+  await waitFor('aviso de extensão no rodapé', `!!${notice}`, 10)
+  await shot('51-extensao-desligada-ao-acordar')
+  await js(`${notice}.click()`)
+  await waitFor('página Extensões com o motivo', '/diferente da versão revisada/.test(document.querySelector(".page")?.innerText ?? "")', 10)
+  console.log('extensão que não liga ao acordar: aviso no rodapé leva ao motivo')
+
   console.log('verify:sleep: ok')
 } catch (err) {
   console.error('verify:sleep: FALHOU -', err.message)
   process.exitCode = 1
 } finally {
   app?.close()
+  if (extBefore) writeFileSync(extFile, extBefore)
+  else rmSync(extFile, { force: true })
 }

@@ -236,6 +236,8 @@ declare global {
       copy(file: string): Promise<void>
       openModelsFolder(kind: 'checkpoints' | 'loras'): Promise<void>
       onPhase(cb: (phase: 'installing' | 'starting') => void): Unsubscribe
+      /** O motor ligou de novo sem alguma extensão. */
+      onBootInfo(cb: (info: BootInfo) => void): Unsubscribe
       /** Passo da primeira instalação (1 a 4). */
       onInstallStep(cb: (s: { n: number; total: number; label: string }) => void): Unsubscribe
       /** Atualização do app: baixando ou pronta para instalar ao reiniciar. */

@@ -322,6 +322,7 @@ export function App() {
   useEffect(() => {
     const off = [
       window.api.onPhase(setPhase),
+      window.api.onBootInfo(info => setBoot(b => b && info)), // na abertura, quem entrega é o boot()
       window.api.onLog(setLog),
       window.api.onInstallStep(setStep),
       window.api.onUpdate(setUpdate),
@@ -1643,6 +1644,11 @@ export function App() {
               <span>
                 VRAM {gb(status.vramUsedGb)} / {boot.vramGb} GB
               </span>
+            )}
+            {boot.extensions.off.length + boot.extensions.refused.length > 0 && (
+              <button className="link" onClick={() => go('extensions')}>
+                O motor ligou sem uma extensão: ver o motivo
+              </button>
             )}
             <span className="push">Concluídas: {history.length}</span>
             <span>Frames {boot.version}</span>

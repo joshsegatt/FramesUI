@@ -209,7 +209,7 @@ function boot() {
       await engine.stop()
       engine = await start()
     }
-    return {
+    const info = {
       gpu,
       vramGb,
       ramGb: Math.round(os.totalmem() / 2 ** 30),
@@ -221,6 +221,9 @@ function boot() {
       samplers: await options(engine.url, 'KSampler', 'sampler_name').then(have => Object.keys(SAMPLERS).filter(k => have.includes(SAMPLERS[k][0]))),
       version: app.getVersion(),
     }
+    // Motor que voltou a ligar sem alguma extensão: a tela guarda o estado da abertura e precisa saber na hora.
+    if (ext.off.length || ext.refused.length) send('frames:boot-info', info)
+    return info
   })().catch(err => {
     booting = undefined // permite tentar de novo
     throw err
