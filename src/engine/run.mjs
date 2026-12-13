@@ -41,7 +41,7 @@ export const memoryArgs = (mode, gpu = '', vramGb = 0) => [
 
 /**
  * @param {{ home?: string, log?: (line: string) => void, extraArgs?: string[] }} [opts]
- * @returns {Promise<{ url: string, stop: () => Promise<void> }>}
+ * @returns {Promise<{ url: string, stop: () => Promise<void>, gone: Promise<void> }>} gone: o processo fechou (por pedido ou sozinho)
  */
 export async function startEngine({ home = framesHome(), log = console.log, extraArgs = [] } = {}) {
   const { engine, python, data } = enginePaths(home)
@@ -77,10 +77,14 @@ export async function startEngine({ home = framesHome(), log = console.log, extr
   // Fechar o Frames fecha o motor; o aviso sai quando o motor fecha antes (troca de modo), para não acumular.
   const onAppExit = () => void (exited || child.kill())
   process.once('exit', onAppExit)
-  child.on('exit', () => {
-    exited = true
-    process.off('exit', onAppExit)
-  })
+  /** @type {Promise<void>} */
+  const gone = new Promise(resolve =>
+    child.on('exit', () => {
+      exited = true
+      process.off('exit', onAppExit)
+      resolve()
+    }),
+  )
   // Espera o processo sair: só então a memória da placa fica livre para um motor novo.
   /** @returns {Promise<void>} */
   const stop = () =>
@@ -96,7 +100,7 @@ export async function startEngine({ home = framesHome(), log = console.log, extr
     // exited: o processo fechou sozinho (diferente de demorar); o modo seguro das extensões só age neste caso.
     if (exited) throw Object.assign(new Error(`O motor fechou ao iniciar:\n${tail}`), { exited: true })
     try {
-      if ((await fetch(`${url}/system_stats`)).ok) return { url, stop }
+      if ((await fetch(`${url}/system_stats`)).ok) return { url, stop, gone }
     } catch { /* ainda subindo */ }
     await new Promise(r => setTimeout(r, 500))
   }

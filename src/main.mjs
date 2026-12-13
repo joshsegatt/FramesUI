@@ -102,7 +102,7 @@ function readHistory() {
 
 /** @type {BrowserWindow | undefined} */
 let win
-/** @type {{ url: string, stop: () => Promise<void> } | undefined} */
+/** @type {Awaited<ReturnType<typeof startEngine>> | undefined} */
 let engine
 // Motor parado dorme: sem nenhum pedido da interface por este tempo, o processo fecha e devolve a memória do PC e da placa.
 // O próximo pedido que precisa dele liga de novo (boot). FRAMES_TEST_IDLE_MS encurta a espera na prova do app.
@@ -221,6 +221,14 @@ function boot() {
       samplers: await options(engine.url, 'KSampler', 'sampler_name').then(have => Object.keys(SAMPLERS).filter(k => have.includes(SAMPLERS[k][0]))),
       version: app.getVersion(),
     }
+    // Motor que cai sozinho (falha do driver, falta de memória): o próximo pedido liga outro, em vez de falar com o que morreu.
+    const mine = engine
+    void mine.gone.then(() => {
+      if (engine !== mine) return // desligado de propósito (dormir, trocar o modo, extensões)
+      writeLog('O motor fechou sozinho.')
+      engine = undefined
+      booting = undefined
+    })
     // Motor que voltou a ligar sem alguma extensão: a tela guarda o estado da abertura e precisa saber na hora.
     if (ext.off.length || ext.refused.length) send('frames:boot-info', info)
     return info
