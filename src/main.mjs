@@ -322,7 +322,9 @@ handle('frames:history', readHistory)
 handle('frames:status', async () => {
   const disk = statfsSync(home)
   const space = { diskFreeGb: Math.round((disk.bavail * disk.bsize) / 2 ** 30), disk: path.parse(home).root.replace(/\\$/, '') }
-  if (!engine) return { ...space, engine: booting ? 'waking' : 'asleep', vramUsedGb: 0, queue: 0 }
+  // Execuções da aba Fluxo (as das abas Imagem e Vídeo a interface já conhece).
+  const flow = [...jobs.keys()].filter(k => k.startsWith('flow:')).length
+  if (!engine) return { ...space, engine: booting ? 'waking' : 'asleep', vramUsedGb: 0, queue: 0, flow }
   const [stats, queue] = await Promise.all([fetch(`${engine.url}/system_stats`).then(r => r.json()), fetch(`${engine.url}/queue`).then(r => r.json())])
   const device = stats.devices?.[0]
   return {
@@ -330,10 +332,11 @@ handle('frames:status', async () => {
     engine: 'on',
     vramUsedGb: ((device?.vram_total ?? 0) - (device?.vram_free ?? 0)) / 2 ** 30,
     queue: (queue.queue_running?.length ?? 0) + (queue.queue_pending?.length ?? 0),
+    flow,
   }
 })
 
-// Trabalhos no motor: "create" (tela Imagem/Vídeo) e "flow:<id>" (cada execução da fila do editor).
+// Trabalhos no motor: "create:<id>" (cada pedido das abas Imagem e Vídeo) e "flow:<id>" (cada execução da fila do editor).
 // Cancelar um não derruba os outros. O id do motor chega quando ele aceita o pedido.
 /** @type {Map<string, { id: string | null, ctrl: AbortController }>} */
 const jobs = new Map()
@@ -351,18 +354,56 @@ function track(key) {
     done: () => jobs.get(key) === job && jobs.delete(key),
   }
 }
+// Vez de entregar ao motor: os pedidos chegam a ele na ordem dos cliques, mesmo que um leve mais tempo para ser montado.
+let turn = Promise.resolve()
 /**
- * Geração das abas Imagem e Vídeo. O trabalho é registrado antes de tudo e o cancelar responde na hora,
- * mesmo com o motor ainda acordando (aí o pedido nem chega a ele: runGraph recusa sinal já cancelado).
- * @param {string} channel @param {(job: ReturnType<typeof track>, ...args: any[]) => Promise<unknown>} fn
+ * Geração das abas Imagem e Vídeo. Quem enfileira é o motor (um por vez, na ordem); cada pedido tem o id da interface e avisa
+ * o próprio andamento em frames:run. O trabalho é registrado antes de tudo e o cancelar responde na hora, mesmo esperando a
+ * vez ou com o motor ainda acordando (aí o pedido nem chega a ele: runGraph recusa sinal já cancelado).
+ * @param {string} channel
+ * @param {(run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, ...args: any[]) => Promise<unknown>} fn
+ *   run: entrega o grafo ao motor e espera; seconds conta só enquanto ele roda, sem a espera na fila
  */
 const handleCreate = (channel, fn) =>
-  handle(channel, async (_e, ...args) => {
-    const job = track('create')
+  handle(channel, async (_e, runId, ...args) => {
+    const id = String(runId ?? '').slice(0, 40)
+    if (!id || jobs.has(`create:${id}`)) throw new Error('Pedido inválido.')
+    const job = track(`create:${id}`)
+    const myTurn = turn
+    let pass = () => {}
+    turn = new Promise(resolve => (pass = resolve))
     const canceled = new Promise((_, reject) => job.signal.addEventListener('abort', () => reject(new Error('Geração cancelada.'))))
+    /** @param {Record<string, unknown>} ev */
+    const tell = ev => send('frames:run', { run: id, ...ev })
+    /** @param {Record<string, unknown>} graph */
+    const run = async graph => {
+      if (!engine) throw new Error('O motor não está ligado.')
+      let started = Date.now()
+      const outputs = await runGraph(
+        engine.url,
+        graph,
+        (done, total) => tell({ type: 'progress', done, total }),
+        ({ mime, bytes }) => tell({ type: 'preview', src: `data:${mime};base64,${bytes.toString('base64')}` }),
+        undefined,
+        engineId => {
+          job.queued(engineId)
+          pass()
+        },
+        {
+          signal: job.signal,
+          onMessage: type => {
+            if (type !== 'execution_start') return
+            started = Date.now()
+            tell({ type: 'start' })
+          },
+        },
+      )
+      return { outputs, seconds: Math.round((Date.now() - started) / 1000) }
+    }
     try {
-      return await Promise.race([fn(job, ...args), canceled])
+      return await Promise.race([myTurn.then(() => (job.signal.aborted ? undefined : fn(run, ...args))), canceled])
     } finally {
+      pass()
       job.done()
     }
   })
@@ -527,7 +568,7 @@ handle('frames:image-models', async () => {
   return rightVersions(out, vramGb, memory.setting)
 })
 
-handleCreate('frames:generate', async (job, input) => {
+handleCreate('frames:generate', async (run, input) => {
   const { models, loras, samplers } = await boot()
   if (!engine) throw new Error('O motor não está ligado.')
   // Só passam ao motor os campos esperados, já validados.
@@ -555,7 +596,6 @@ handleCreate('frames:generate', async (job, input) => {
   // O pedido é montado antes de enviar a imagem nova: modelo que não aceita imagem recusa sem deixar arquivo para trás.
   const fit = { prompt, negative, width, height, batch, seed, image: input?.image ? 'frames_pendente.png' : reuse, strength }
 
-  const started = Date.now()
   let graph
   if (template) {
     graph = imagePrompt(readTemplate(template.name), await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json())), fit).prompt
@@ -565,19 +605,10 @@ handleCreate('frames:generate', async (job, input) => {
   }
   const image = input?.image ? await uploadImage(input.image, 'frames_imagem') : reuse
   if (input?.image) graph.frames_in.inputs.image = image
-  const outputs = await runGraph(
-    engine.url,
-    graph,
-    (done, total) => send('frames:progress', { done, total }),
-    ({ mime, bytes }) => send('frames:preview', `data:${mime};base64,${bytes.toString('base64')}`),
-    undefined,
-    job.queued,
-    { signal: job.signal },
-  )
+  const { outputs, seconds } = await run(graph)
   // Só o que foi salvo na pasta de saída (fluxos prontos podem ter prévias na pasta temporária).
   const images = outputs.filter(o => o.type === 'output' && !o.subfolder)
   if (!images.length) throw new Error('O motor terminou sem devolver imagem.')
-  const seconds = Math.round((Date.now() - started) / 1000)
   // Em lote, o motor usa a mesma seed e muda o ruído por posição; cada imagem guarda a seed do pedido.
   const params = keepParams(input?.params)
   // Fluxo pronto: passos e CFG são os do fluxo (0 quando ele calcula, e a tela não mostra).
@@ -618,11 +649,8 @@ handle('frames:trash', async (_e, file) => {
   return list
 })
 
-// Cancela só o trabalho daquela tela, pelo id (rodando ou ainda na fila). O /interrupt do motor pararia tudo.
-handle('frames:cancel', async (_e, origin) => {
-  if (origin === 'flow') await Promise.all([...jobs.keys()].filter(k => k.startsWith('flow:')).map(cancel))
-  else await cancel('create')
-})
+// Cancela só aquele pedido das abas Imagem e Vídeo, pelo id (rodando ou ainda na fila). O /interrupt do motor pararia tudo.
+handle('frames:cancel', (_e, run) => cancel(`create:${String(run)}`))
 // Cancela uma execução da fila do editor (rodando ou esperando).
 handle('frames:cancel-run', (_e, run) => cancel(`flow:${String(run)}`))
 
@@ -687,7 +715,7 @@ handle('frames:run-flow', async (_e, prompt, opts) => {
         engine.url,
         prompt,
         (done, total) => tell({ type: 'progress', done, total }),
-        ({ mime, bytes }) => send('frames:preview', `data:${mime};base64,${bytes.toString('base64')}`),
+        undefined, // o editor mostra o resultado nos nós, não a prévia
         step,
         id => {
           job.queued(id)
@@ -956,7 +984,7 @@ handle('frames:app-spec', async (_e, name) => {
   }
 })
 
-handleCreate('frames:run-app', async (job, name, input) => {
+handleCreate('frames:run-app', async (run, name, input) => {
   await boot()
   if (!engine) throw new Error('O motor não está ligado.')
   const { t, missing } = await appTemplate(name)
@@ -984,19 +1012,9 @@ handleCreate('frames:run-app', async (job, name, input) => {
     seconds: Number(input?.seconds) || undefined,
     seed: Number.isSafeInteger(input?.seed) && input.seed >= 0 ? input.seed : undefined,
   })
-  const started = Date.now()
-  const outputs = await runGraph(
-    engine.url,
-    prompt,
-    (done, total) => send('frames:progress', { done, total }),
-    ({ mime, bytes }) => send('frames:preview', `data:${mime};base64,${bytes.toString('base64')}`),
-    undefined,
-    job.queued,
-    { signal: job.signal },
-  )
+  const { outputs, seconds } = await run(prompt)
   const files = outputs.filter(o => o.type === 'output' && !o.subfolder)
   if (!files.length) throw new Error('O motor terminou sem devolver resultado.')
-  const seconds = Math.round((Date.now() - started) / 1000)
   /** @type {Entry[]} */
   const entries = files.map(f => {
     const video = /\.(mp4|webm|mov)$/i.test(f.filename)
@@ -1105,7 +1123,7 @@ handle('frames:upload-image', async (_e, bytes) => {
   return uploadImage(bytes, 'frames_imagem')
 })
 
-handleCreate('frames:generate-video', async (job, input) => {
+handleCreate('frames:generate-video', async (run, input) => {
   await boot()
   if (!engine) throw new Error('O motor não está ligado.')
   const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
@@ -1131,16 +1149,7 @@ handleCreate('frames:generate-video', async (job, input) => {
     seed,
     image,
   })
-  const started = Date.now()
-  const outputs = await runGraph(
-    engine.url,
-    built.prompt,
-    (done, total) => send('frames:progress', { done, total }),
-    ({ mime, bytes }) => send('frames:preview', `data:${mime};base64,${bytes.toString('base64')}`),
-    undefined,
-    job.queued,
-    { signal: job.signal },
-  )
+  const { outputs, seconds } = await run(built.prompt)
   const video = outputs.find(o => o.type === 'output' && !o.subfolder && /\.(mp4|webm|mov)$/i.test(o.filename))
   if (!video) throw new Error('O motor terminou sem devolver o vídeo.')
   const ks = built.prompt[built.samplerId].inputs
@@ -1160,7 +1169,7 @@ handleCreate('frames:generate-video', async (job, input) => {
     engine: ENGINE_TAG,
     params: keepParams(input?.params),
     startImage: image,
-    seconds: Math.round((Date.now() - started) / 1000),
+    seconds,
     at: Date.now(),
   }
   addHistory([entry])

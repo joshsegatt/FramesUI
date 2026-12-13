@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { newRun, onRunEvent, runState } from '../src/renderer/queue.ts'
+
+const runs = [newRun('a', 'image', 'raposa'), newRun('b', 'video', 'praia'), newRun('c', 'image', 'farol')]
+
+test('fila: o andamento muda só o pedido dele, e a hora de início é a primeira', () => {
+  let list = onRunEvent(runs, { run: 'a', type: 'start' }, 1000)
+  list = onRunEvent(list, { run: 'a', type: 'progress', done: 3, total: 8 }, 5000)
+  assert.deepEqual(list[0].progress, { done: 3, total: 8 })
+  assert.equal(list[0].started, 1000)
+  assert.equal(list[1], runs[1])
+  assert.equal(onRunEvent(runs, { run: 'a', type: 'progress', done: 1, total: 8 }, 7000)[0].started, 7000, 'aviso de início perdido: conta do primeiro passo')
+  assert.deepEqual(onRunEvent(runs, { run: 'sumiu', type: 'start' }), runs, 'pedido que já saiu da fila')
+})
+
+test('fila: quem espera diz quantos faltam; o primeiro diz por que ainda não começou', () => {
+  assert.equal(runState(runs, runs[0], 'on', 0).title, 'Carregando o modelo')
+  assert.equal(runState(runs, runs[0], 'asleep', 0).title, 'Acordando o motor')
+  assert.match(runState(runs, runs[0], 'on', 1).detail, /aba Fluxo/)
+  assert.deepEqual(runState(runs, runs[1], 'on', 0), { title: 'Na fila', detail: 'Começa quando a geração da frente terminar' })
+  assert.match(runState(runs, runs[2], 'waking', 0).detail, /2 gerações/)
+  const [running] = onRunEvent(runs, { run: 'a', type: 'progress', done: 3, total: 8 })
+  assert.equal(runState([running, runs[1]], running, 'on', 1).title, '3 / 8')
+})
