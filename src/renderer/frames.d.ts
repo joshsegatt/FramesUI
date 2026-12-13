@@ -111,7 +111,10 @@ export interface Status {
   /** asleep: parado há um tempo, memória liberada; waking: ligando de novo porque alguém pediu. */
   engine: 'on' | 'waking' | 'asleep'
   vramUsedGb: number
+  /** Trabalhos no motor, de todas as abas. */
   queue: number
+  /** Desses, as execuções da aba Fluxo. */
+  flow: number
   diskFreeGb: number
   disk: string
 }
@@ -195,6 +198,9 @@ export type DownloadEvent =
   | { template: string; done: true }
   | { template: string; error: string }
 
+/** Andamento de um pedido das abas Imagem e Vídeo. start: saiu da fila e começou a rodar. */
+export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'progress'; done: number; total: number } | { type: 'preview'; src: string })
+
 type Unsubscribe = () => void
 
 declare global {
@@ -203,7 +209,8 @@ declare global {
       boot(): Promise<BootInfo>
       history(): Promise<Entry[]>
       status(): Promise<Status | null>
-      generate(params: GenerateParams): Promise<Entry[]>
+      /** run: id do pedido, dado pela interface (andamento em onRun, cancelar com cancel). */
+      generate(run: string, params: GenerateParams): Promise<Entry[]>
       imageModels(): Promise<ImageModel[]>
       setMemory(setting: MemorySetting): Promise<BootInfo>
       extensions(): Promise<ExtensionInfo[]>
@@ -213,7 +220,7 @@ declare global {
       extensionsFor(types: string[]): Promise<ExtensionInfo[]>
       onExtension(cb: (ev: { id: string; step: string | null }) => void): Unsubscribe
       favorite(file: string, fav: boolean): Promise<Entry[]>
-      cancel(origin: 'create' | 'flow'): Promise<void>
+      cancel(run: string): Promise<void>
       catalog(): Promise<Record<string, unknown>>
       runFlow(prompt: Record<string, unknown>, opts: { run: string; targets?: string[] }): Promise<FlowRun>
       cancelRun(run: string): Promise<void>
@@ -221,14 +228,14 @@ declare global {
       openFlow(): Promise<{ name: string; bytes: Uint8Array } | null>
       templates(): Promise<Template[]>
       videoStatus(): Promise<VideoStatus>
-      generateVideo(params: VideoParams): Promise<Entry>
+      generateVideo(run: string, params: VideoParams): Promise<Entry>
       uploadImage(bytes: Uint8Array): Promise<string>
       entryGraph(file: string): Promise<Record<string, unknown> | null>
       templateJson(name: string): Promise<unknown>
       appSpec(name: string): Promise<AppInfo>
       modelFiles(): Promise<ModelFileInfo[]>
       removeModel(folder: string, name: string): Promise<BootInfo | null>
-      runApp(name: string, input: Omit<AppRequest, 'template'> & { params?: SavedParams }): Promise<Entry[]>
+      runApp(run: string, name: string, input: Omit<AppRequest, 'template'> & { params?: SavedParams }): Promise<Entry[]>
       /** simple: só os arquivos que a aba Imagem usa do fluxo. */
       download(name: string, simple?: boolean): Promise<void>
       cancelDownload(name: string): Promise<void>
@@ -252,8 +259,7 @@ declare global {
       updateState(): Promise<UpdateState | null>
       updateInstall(): Promise<void>
       onLog(cb: (line: string) => void): Unsubscribe
-      onProgress(cb: (p: { done: number; total: number }) => void): Unsubscribe
-      onPreview(cb: (dataUrl: string) => void): Unsubscribe
+      onRun(cb: (ev: RunEvent) => void): Unsubscribe
       onDownload(cb: (d: DownloadEvent) => void): Unsubscribe
     }
   }

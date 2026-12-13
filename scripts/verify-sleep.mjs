@@ -68,7 +68,8 @@ try {
 
   // Cancelar enquanto o motor acorda responde na hora, e nada é gerado depois.
   await waitFor('motor dormindo de novo', `${state} === "asleep"`, 60)
-  const history = async () => js('window.api.history().then(h => h.length)')
+  // Os últimos textos, não a contagem: o histórico para em 500 itens e, cheio, o número não muda.
+  const history = async () => js('window.api.history().then(h => h.slice(0, 2).map(e => e.prompt.split(", ").pop()).join(" < "))')
   const had = await history()
   await waitFor('motor segue dormindo', `${state} === "asleep"`, 10) // ler o histórico não acorda o motor
   await generate('a small wooden boat on a calm lake at dawn, take three')
@@ -83,6 +84,19 @@ try {
   }
   if ((await history()) !== had) throw new Error('A geração cancelada rodou mesmo assim.')
   console.log('cancelar com o motor acordando: na hora, sem gerar nada')
+  // Motor que cai no meio, com outro pedido na fila: os dois avisam, e o próximo Gerar liga o motor de novo sozinho.
+  await waitFor('imagem antes da queda', await generate('a small wooden boat on a calm lake at dawn, take four'), 300)
+  await generate('a small wooden boat on a calm lake at dawn, take five')
+  await generate('a small wooden boat on a calm lake at dawn, take six')
+  await waitFor('geração andando', '/\\d/.test(document.querySelector(".count")?.innerText ?? "")', 60)
+  execFileSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -like '*main.py*--base-directory*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`])
+  await waitFor('aviso da queda e fila vazia', '/motor/.test(document.querySelector(".error")?.innerText ?? "") && document.querySelector(".reading b").innerText === "0"', 60)
+  console.log('motor caiu:', await js('document.querySelector(".error").innerText'))
+  await waitFor('imagem depois da queda', `(${await generate('a small wooden boat on a calm lake at dawn, take seven')}) || !!document.querySelector(".error")`, 300)
+  if (await js('!!document.querySelector(".error")')) throw new Error(`Depois de o motor cair, gerar falhou: ${await js('document.querySelector(".error").innerText')}`)
+  if ((await history()) !== 'take seven < take four') throw new Error(`Depois da queda deveria entrar só a imagem nova no histórico: ${await history()}`)
+  console.log('depois da queda: o motor ligou sozinho e a imagem saiu')
+
   // Extensão que não liga quando o motor acorda: aviso na hora, sem abrir a página Extensões.
   await waitFor('motor dormindo pela terceira vez', `${state} === "asleep"`, 60)
   const ext = readExtensions(framesHome())

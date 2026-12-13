@@ -166,6 +166,40 @@ try {
   if (!(await js('document.querySelector(".error.neutral")?.innerText === "Cancelado."'))) throw new Error('Cancelar deveria mostrar "Cancelado." em tom neutro, não erro.')
   await shot('38-cancelado')
 
+  // Fila: três pedidos seguidos sem esperar; a tela continua livre, dá para cancelar o do meio e os outros saem na ordem.
+  const fila = () => js('Number(document.querySelector(".reading b").innerText)')
+  const FILA = ['a red apple on a wooden table, studio photo', 'a green pear on a wooden table, studio photo', 'a blue ceramic cup on a wooden table, studio photo']
+  const topo = await js('window.api.history().then(h => h[0].file)')
+  for (const text of FILA) await generate(text)
+  await waitFor('três na fila', 'document.querySelector(".reading b").innerText === "3"', 5)
+  if (await js('[...document.querySelectorAll(".panel button, .panel input, .panel select, .cards .card")].some(e => e.disabled)')) throw new Error('Com a fila andando, o painel e os estilos deveriam continuar livres.')
+  await waitFor('primeiro da fila rodando', '/\\d/.test(document.querySelector(".count")?.innerText ?? "")', 120)
+  await js('document.querySelector("button.reading").click()')
+  await waitFor('painel da fila', 'document.querySelectorAll("#queue:popover-open li").length === 3', 5)
+  console.log('fila aberta:', await js('[...document.querySelectorAll("#queue li")].map(l => l.querySelector(".queue-name").innerText.slice(0, 18) + ": " + l.querySelector(".queue-state").innerText).join(" | ")'), '| botão:', await js('document.querySelector(".composer .btn.primary").innerText.trim()'))
+  await sleep(300)
+  await shot('52-fila')
+  await js(`[...document.querySelectorAll('#queue li')].find(l => l.innerText.includes('green pear')).querySelector('.btn').click()`)
+  await waitFor('só o do meio sai da fila', 'document.querySelectorAll("#queue li").length === 2 && ![...document.querySelectorAll("#queue li")].some(l => l.innerText.includes("green pear"))', 10)
+  await js('document.querySelector("#queue").hidePopover()')
+  // Abrir outro resultado com a fila andando: ele fica na tela, e a geração que termina não toma o lugar.
+  await js('document.querySelectorAll(".recent .grid button")[3].click()')
+  await waitFor('resultado antigo aberto com a fila andando', '!!document.querySelector(".result img") && !document.querySelector(".running")', 5)
+  const aberto = await js('document.querySelector(".result img").src')
+  // Pela Fila dá para voltar à geração; e abrir de novo o resultado antigo.
+  await js('document.querySelector("button.reading").click()')
+  await js('document.querySelector("#queue .queue-item").click()')
+  await waitFor('a Fila leva de volta à geração', '!!document.querySelector(".running") && !document.querySelector("#queue:popover-open")', 5)
+  await js('document.querySelectorAll(".recent .grid button")[3].click()')
+  await waitFor('fila vazia', 'document.querySelector(".reading b").innerText === "0"', 300)
+  await sleep(600)
+  if ((await js('document.querySelector(".result img").src')) !== aberto) throw new Error('A geração da fila tomou o lugar do resultado que o usuário abriu.')
+  const novos = await js(`window.api.history().then(h => h.slice(0, h.findIndex(e => e.file === ${JSON.stringify(topo)})).map(e => ({ texto: e.prompt, s: e.seconds })))`)
+  console.log('fila terminou:', JSON.stringify(novos), '| na fila:', await fila())
+  if (novos.length !== 2 || !novos[1].texto.includes('red apple') || !novos[0].texto.includes('blue ceramic cup')) throw new Error('A fila deveria entregar a maçã e depois a xícara, sem a pera cancelada.')
+  await js('document.querySelectorAll(".recent .grid button")[0].click()')
+  await sleep(400)
+
   // Abrir no Fluxo: o fluxo exato do resultado vai para o editor.
   await clickResult('Abrir no Fluxo')
   await waitFor('resultado aberto no editor', 'document.querySelector(".flow-note")?.innerText.includes("aberto")', 30)

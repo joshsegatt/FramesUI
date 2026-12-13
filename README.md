@@ -47,7 +47,7 @@ Antes de baixar qualquer coisa, o Frames confere o espaço e a placa e avisa se 
 
 ### Escreva e gere
 
-Descreva a imagem, escolha o formato e clique em **Gerar**. Embaixo de cada resultado fica o texto e o modelo que o geraram; **Variação** gera de novo com tudo igual e seed nova, e **Usar configurações** devolve tudo ao painel.
+Descreva a imagem, escolha o formato e clique em **Gerar**. Embaixo de cada resultado fica o texto e o modelo que o geraram; **Variação** gera de novo com tudo igual e seed nova, e **Usar configurações** devolve tudo ao painel. Dá para clicar em **Gerar** várias vezes seguidas: os pedidos esperam na **Fila**, onde cada um pode ser cancelado.
 
 <img src="docs/img/resultado.jpg" alt="Resultado com texto, modelo e ações" width="100%">
 
