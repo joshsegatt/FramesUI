@@ -55,6 +55,12 @@ export function videoPrompt(template, objectInfo, p) {
   Object.assign(sampler.inputs, { seed: p.seed, ...(p.steps ? { steps: Math.min(50, Math.max(4, Math.round(p.steps))) } : {}) })
   for (const [, n] of byType('CreateVideo')) n.inputs.fps = VIDEO_FPS
   save.inputs.filename_prefix = 'Frames_video'
+  // Montagem final em blocos: inteira, ela não cabe nem em 16 GB (rascunho: 270 s transbordando para a memória do PC, contra
+  // 32 s em blocos; 720p: falta memória). Só no espaço: dividir também no tempo dava um pulo no quadro da emenda.
+  for (const [, n] of byType('VAEDecode')) {
+    n.class_type = 'VAEDecodeTiled'
+    Object.assign(n.inputs, { tile_size: 256, overlap: 64, temporal_size: 4096, temporal_overlap: 8 })
+  }
 
   // Imagem inicial: no fluxo pronto ela vem desligada; aqui entra só quando o usuário manda uma.
   if (p.image) {
