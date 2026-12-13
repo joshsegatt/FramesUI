@@ -71,7 +71,7 @@ Mais de 270 fluxos do motor, organizados por objetivo: criar imagem, editar imag
 
 ### Vídeo
 
-Texto para vídeo e imagem para vídeo com o Wan 2.2, em formato widescreen, vertical ou quadrado. Uma imagem inicial vira o primeiro quadro.
+Texto para vídeo e imagem para vídeo com o Wan 2.2 ou, com som, o LTX 2.3, em formato widescreen, vertical ou quadrado. Uma imagem inicial vira o primeiro quadro.
 
 <img src="docs/img/video.jpg" alt="Vídeo gerado" width="100%">
 

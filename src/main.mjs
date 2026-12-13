@@ -886,7 +886,7 @@ async function imageCheckpoints(url) {
   const list = await loadTemplates().catch(() => [])
   return (await checkpoints(url)).filter(file => {
     const users = list.filter(t => t.models.some(m => m.directory === 'checkpoints' && m.name === path.basename(file)))
-    return !users.length || users.some(t => t.objective === 'create' || t.objective === 'edit')
+    return !users.length || users.some(t => t.category === 'Imagem')
   })
 }
 
