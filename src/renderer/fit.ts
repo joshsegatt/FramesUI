@@ -19,12 +19,13 @@ export const modelName = (file: string) =>
  * O motor carrega uma parte por vez (texto, modelo, montagem) e passa o modelo em pedaços pela placa, então o download pode
  * ser maior que ela. Medido com a RX 9070 limitada a 8 GB: Z-Image (11,3 GB) e Wan 2.2 5B (16,9 GB, 2,1 vezes a placa)
  * amostram quase na velocidade dos 16 GB. O que pesa é caber na memória do PC: acima de 3/4 dela, sobra pouco para o Windows.
+ * Enquanto placa e PC somados dão conta, roda devagar: LTX 2.3 (44 GB) em 16 + 32 GB faz 3 s de vídeo em 80 s.
  */
 export function fitOf(bytes: number, vramGb: number, ramGb: number): Fit | null {
   if (!vramGb || !bytes) return null
   const need = bytes / 2 ** 30
   if (need <= vramGb) return { level: 'ok', short: 'Cabe na placa', text: `Cabe na placa de ${vramGb} GB` }
   if (need <= vramGb * 2.2 && need <= ramGb * 0.75) return { level: 'ok', short: 'Cabe na placa', text: `Cabe na placa de ${vramGb} GB: o motor carrega uma parte por vez` }
-  if (need <= vramGb + ramGb / 2) return { level: 'slow', short: 'Fica lento', text: `Fica lento: grande para a placa de ${vramGb} GB e os ${ramGb} GB do PC` }
+  if (need <= vramGb + ramGb) return { level: 'slow', short: 'Fica lento', text: `Fica lento: grande para a placa de ${vramGb} GB e os ${ramGb} GB do PC` }
   return { level: 'no', short: 'Não cabe', text: `Não cabe: pede ${gbs(bytes)}, a placa tem ${vramGb} GB e o PC ${ramGb} GB` }
 }

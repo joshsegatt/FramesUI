@@ -42,4 +42,36 @@ test('Wan 2.2 5B (vídeo): imagem inicial, formato e duração seguindo os quadr
   assert.equal(latent.inputs.length, 3 * spec.fps + 1)
   assert.equal((latent.inputs.length - 1) % spec.frameStep, 0)
   if (image) assert.equal(prompt[image.node].inputs.image, 'minha.png')
+  assert.equal(byType(prompt, 'VAEDecode').length, 0, 'montagem em blocos também aqui')
+  assert.equal(byType(prompt, 'VAEDecodeTiled').length, 1)
+})
+
+test('LTX 2.3 (vídeo com som): tamanho e duração que o fluxo calcula mudam na origem da conta', () => {
+  const spec = appSpec(fixture('video_ltx2_3_t2v'), info)
+  assert.deepEqual(kinds(spec), ['text', 'format', 'duration', 'seed'])
+  assert.deepEqual(spec.size, [1280, 720])
+  assert.equal(spec.controls.find(c => c.kind === 'duration').value, 5)
+  const { prompt, size, seconds } = appPrompt(spec, { text: 'uma raposa', format: '9:16', seconds: 3 })
+  assert.deepEqual(size, [704, 1280])
+  assert.equal(seconds, 3)
+  // O latente continua ligado na conta; mudaram os valores de onde ela parte.
+  const [latent] = byType(prompt, 'EmptyLTXVLatentVideo')
+  assert.ok(Array.isArray(latent.inputs.width) && Array.isArray(latent.inputs.length))
+  const numbers = byType(prompt, 'PrimitiveInt').map(n => n.inputs.value)
+  for (const v of [704, 1280, 3]) assert.ok(numbers.includes(v), `faltou ${v}`)
+  assert.equal(byType(prompt, 'VAEDecodeTiled')[0].inputs.tile_size, 768, 'a montagem do próprio fluxo não muda')
+  assert.equal(byType(prompt, 'SaveVideo')[0].inputs.filename_prefix, 'LTX_2.3_t2v', 'sem subpasta: a tela lê direto da pasta de saída')
+  // A chave que manda a descrição para outro modelo reescrever fica desligada, com o texto do usuário do outro lado.
+  const [rewrite] = byType(prompt, 'ComfySwitchNode')
+  assert.equal(prompt[rewrite.inputs.switch[0]].inputs.value, false)
+  assert.equal(prompt[rewrite.inputs.on_false[0]].inputs.value, 'uma raposa')
+})
+
+test('fluxo com chave de reescrever: a descrição é o texto que ela recebe, não o primeiro campo longo (SenseNova caía no negativo)', () => {
+  const template = fixture('video_ltx2_3_t2v')
+  // Sem a prévia do texto, o campo negativo passa a ser o primeiro texto longo do pedido, como no SenseNova.
+  for (const g of template.definitions.subgraphs) g.nodes = g.nodes.filter(n => n.type !== 'PreviewAny')
+  const { prompt } = appPrompt(appSpec(template, info), { text: 'uma raposa' })
+  const [rewrite] = byType(prompt, 'ComfySwitchNode')
+  assert.equal(prompt[rewrite.inputs.on_false[0]].inputs.value, 'uma raposa')
 })

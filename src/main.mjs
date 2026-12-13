@@ -10,7 +10,7 @@ import { checkSetup, ENGINE_TAG, enginePaths, framesHome, gpuNames, install, ins
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
 import { pngText } from './renderer/flow/import.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
-import { adjustImage, IMAGE_TEMPLATES, imagePrompt, rightVersions } from './engine/image.mjs'
+import { adjustImage, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, usedModels } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, readExtensions, removeExtension, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
@@ -215,7 +215,7 @@ function boot() {
       ramGb: Math.round(os.totalmem() / 2 ** 30),
       memory: { setting: settings.memory, mode: memoryMode(settings.memory, vramGb) },
       extensions: ext,
-      models: await checkpoints(engine.url),
+      models: await imageCheckpoints(engine.url),
       loras: await options(engine.url, 'LoraLoader', 'lora_name'),
       // Só os amostradores que este motor tem de fato.
       samplers: await options(engine.url, 'KSampler', 'sampler_name').then(have => Object.keys(SAMPLERS).filter(k => have.includes(SAMPLERS[k][0]))),
@@ -480,14 +480,18 @@ const readTemplate = name => JSON.parse(readFileSync(path.join(templatesDir, `${
 
 /** Nome curto do modelo: o título do fluxo pronto sem "texto para imagem", que na aba Imagem é óbvio. @param {string} title */
 const modelTitle = title =>
-  title.replace(/^Geração de texto para imagem (do|da|de) /i, '').replace(/[\s:·-]*texto para imagem$/i, '').trim() || title
+  title.replace(/^Geração de texto para imagem (do|da|de) /i, '').replace(/[\s:·-]*(de )?texto para imagem$/i, '').trim() || title
 
-/** Fluxo pronto de imagem da lista da aba Imagem, já com todos os modelos no disco. @param {unknown} name */
+/** Arquivos que a aba Imagem usa deste fluxo (menos que o fluxo inteiro quando ele traz um modelo que reescreve o texto). @param {Template} t @param {Record<string, any>} known */
+const imageFiles = (t, known) => usedModels(imagePrompt(readTemplate(t.name), known, { prompt: 'x', width: 1024, height: 1024, batch: 1, seed: 0 }).prompt, t.models)
+
+/** Fluxo pronto de imagem da lista da aba Imagem, já com os modelos que ela usa no disco. @param {unknown} name */
 async function imageTemplate(name) {
   const t = IMAGE_TEMPLATES.includes(String(name)) ? (await loadTemplates()).find(x => x.name === name) : undefined
   if (!t) throw new Error('Escolha um modelo da lista.')
   const have = await installed(t.models.map(m => m.directory))
-  if (t.models.some(m => !have.get(m.directory)?.has(m.name))) throw new Error(`Baixe o modelo ${modelTitle(t.title)} antes de gerar.`)
+  const files = imageFiles(t, await (catalog ??= fetch(`${engine?.url}/object_info`).then(r => r.json())))
+  if (files.some(m => !have.get(m.directory)?.has(m.name))) throw new Error(`Baixe o modelo ${modelTitle(t.title)} antes de gerar.`)
   return t
 }
 
@@ -503,8 +507,10 @@ handle('frames:image-models', async () => {
   for (const name of IMAGE_TEMPLATES) {
     const t = list.find(x => x.name === name)
     if (!t) continue
+    /** @type {ModelFile[]} */
+    let files
     try {
-      imagePrompt(readTemplate(name), known, probe)
+      files = imageFiles(t, known)
     } catch {
       continue // este motor não monta mais o fluxo no modo simples: fica de fora
     }
@@ -514,7 +520,9 @@ handle('frames:image-models', async () => {
     } catch {
       img2img = false
     }
-    out.push({ name, title: modelTitle(t.title), size: t.size, missing: t.models.filter(m => !have.get(m.directory)?.has(m.name)).length, img2img })
+    const missing = files.filter(m => !have.get(m.directory)?.has(m.name)).length
+    if (missing && OLD_IMAGE_TEMPLATES.includes(name)) continue
+    out.push({ name, title: modelTitle(t.title), size: REAL_SIZES[name] ?? t.size, missing, img2img, note: LICENSE_NOTES[name] ?? null })
   }
   return rightVersions(out, vramGb, memory.setting)
 })
@@ -873,6 +881,15 @@ const loadTemplates = () =>
     throw err
   }))
 
+/** Checkpoints que servem à aba Imagem: sai o que os fluxos prontos só usam para outra coisa (o do LTX é de vídeo). @param {string} url */
+async function imageCheckpoints(url) {
+  const list = await loadTemplates().catch(() => [])
+  return (await checkpoints(url)).filter(file => {
+    const users = list.filter(t => t.models.some(m => m.directory === 'checkpoints' && m.name === path.basename(file)))
+    return !users.length || users.some(t => t.category === 'Imagem')
+  })
+}
+
 /** Arquivos já instalados em cada pasta de modelo, perguntando ao motor (inclui pastas extras). @param {string[]} dirs */
 async function installed(dirs) {
   /** @type {Map<string, Set<string>>} */
@@ -959,7 +976,7 @@ handleCreate('frames:run-app', async (job, name, input) => {
   }
   const text = String(input?.text ?? '').slice(0, 5000)
   if (spec.controls.some(c => c.kind === 'text') && !text.trim()) throw new Error('Escreva o que você quer gerar.')
-  const { prompt, seed } = appPrompt(spec, {
+  const { prompt, seed, size, seconds: duration } = appPrompt(spec, {
     text,
     negative: String(input?.negative ?? '').slice(0, 5000),
     images,
@@ -980,14 +997,12 @@ handleCreate('frames:run-app', async (job, name, input) => {
   const files = outputs.filter(o => o.type === 'output' && !o.subfolder)
   if (!files.length) throw new Error('O motor terminou sem devolver resultado.')
   const seconds = Math.round((Date.now() - started) / 1000)
-  const frames = Number(firstValue(prompt, ['length']))
-  const fps = Number(firstValue(prompt, ['fps', 'frame_rate']))
   /** @type {Entry[]} */
   const entries = files.map(f => {
     const video = /\.(mp4|webm|mov)$/i.test(f.filename)
-    const [width, height] = video ? [Number(firstValue(prompt, ['width']) ?? 0), Number(firstValue(prompt, ['height']) ?? 0)] : pngSize(f.bytes)
+    const [width, height] = video ? (size ?? [0, 0]) : pngSize(f.bytes)
     return {
-      ...(video ? { kind: /** @type {const} */ ('video'), ...(frames > 0 && fps > 0 ? { duration: Math.round((frames / fps) * 10) / 10 } : {}) } : {}),
+      ...(video ? { kind: /** @type {const} */ ('video'), ...(duration ? { duration } : {}) } : {}),
       file: f.filename,
       prompt: text || t.title,
       seed,
@@ -1018,16 +1033,18 @@ const downloads = new Map()
 const fileJobs = new Map()
 
 // Baixa o que falta de um fluxo. Os endereços vêm do próprio arquivo do fluxo, nunca da interface.
-handle('frames:download', async (_e, name) => {
+// simple: pedido da aba Imagem ou de Modelos, que só precisa dos arquivos que a aba usa.
+handle('frames:download', async (_e, name, simple) => {
   await boot()
   const t = (await loadTemplates()).find(x => x.name === name)
   if (!t) throw new Error('Fluxo pronto não encontrado.')
   if (downloads.has(name)) return
   const ctrl = new AbortController()
   downloads.set(name, ctrl)
-  const have = await installed(t.models.map(m => m.directory))
-  const missing = t.models.filter(m => !have.get(m.directory)?.has(m.name))
   try {
+    const have = await installed(t.models.map(m => m.directory))
+    const files = simple && IMAGE_TEMPLATES.includes(t.name) ? imageFiles(t, await (catalog ??= fetch(`${engine?.url}/object_info`).then(r => r.json()))) : t.models
+    const missing = files.filter(m => !have.get(m.directory)?.has(m.name))
     for (const [i, m] of missing.entries()) {
       let last = 0
       const key = path.join(m.directory, m.name)
@@ -1049,7 +1066,7 @@ handle('frames:download', async (_e, name) => {
     // Arquivos novos: o catálogo e a lista de modelos do motor precisam ser lidos de novo.
     catalog = undefined
     const info = booting && (await booting)
-    if (info && engine) info.models = await checkpoints(engine.url)
+    if (info && engine) info.models = await imageCheckpoints(engine.url)
     send('frames:download', { template: name, done: true })
   } catch (err) {
     send('frames:download', { template: name, error: ctrl.signal.aborted ? 'Download cancelado. Clique em Baixar para continuar de onde parou.' : /** @type {Error} */ (err).message })
@@ -1180,12 +1197,22 @@ handle('frames:model-files', async () => {
   const all = await loadTemplates()
   const images = all.filter(t => IMAGE_TEMPLATES.includes(t.name))
   const have = await installed(all.flatMap(t => t.models.map(m => m.directory)))
-  const ready = (/** @type {Template} */ t) => t.models.every(m => have.get(m.directory)?.has(m.name))
+  const known = await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json()))
+  // Modelo da aba Imagem está pronto com os arquivos que ela usa, mesmo sem os extras do fluxo inteiro.
+  const filesOf = (/** @type {Template} */ t) => {
+    try {
+      return images.includes(t) ? imageFiles(t, known) : t.models
+    } catch {
+      return t.models // este motor não monta mais o fluxo no modo simples
+    }
+  }
+  const ready = (/** @type {Template} */ t) => filesOf(t).every(m => have.get(m.directory)?.has(m.name))
   // O motor trata unet como diffusion_models e clip como text_encoders: mesma pasta para comparar.
   const same = (/** @type {string} */ a, /** @type {string} */ b) => {
     const norm = (/** @type {string} */ d) => (/** @type {Record<string, string>} */ ({ unet: 'diffusion_models', clip: 'text_encoders' }))[d] ?? d
     return norm(a) === norm(b)
   }
+  const usable = await imageCheckpoints(engine.url)
   const out = []
   for (const folder of MODEL_FOLDERS) {
     const res = await fetch(`${engine.url}/models/${encodeURIComponent(folder)}`)
@@ -1201,7 +1228,7 @@ handle('frames:model-files', async () => {
         name,
         bytes: found ? statSync(found.file).size : 0,
         own: !!found?.own,
-        use: folder === 'checkpoints' ? 'ckpt' : main ? `tpl:${tpl.name}` : null,
+        use: folder === 'checkpoints' ? (usable.includes(name) ? 'ckpt' : null) : main ? `tpl:${tpl.name}` : null,
         // O mesmo nome da aba Imagem e da legenda; sem fluxo da lista, a interface usa o nome do arquivo.
         title: main ? modelTitle(tpl.title) : null,
         usedBy: users.map(t => t.title),
@@ -1231,7 +1258,7 @@ handle('frames:model-remove', async (_e, folder, name) => {
   catalog = undefined
   // Com o motor dormindo, liga: a página lê os arquivos por ele logo em seguida.
   const info = await boot().catch(() => null)
-  if (info && engine) info.models = await checkpoints(engine.url)
+  if (info && engine) info.models = await imageCheckpoints(engine.url)
   return info
 })
 

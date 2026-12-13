@@ -36,6 +36,8 @@ export interface ImageModel {
   size: number
   missing: number
   img2img: boolean
+  /** O que a licença do modelo limita, ou null (uso livre). */
+  note: string | null
 }
 
 export type UpdateState = { state: 'downloading' | 'ready'; version: string; percent?: number }
@@ -227,7 +229,8 @@ declare global {
       modelFiles(): Promise<ModelFileInfo[]>
       removeModel(folder: string, name: string): Promise<BootInfo | null>
       runApp(name: string, input: Omit<AppRequest, 'template'> & { params?: SavedParams }): Promise<Entry[]>
-      download(name: string): Promise<void>
+      /** simple: só os arquivos que a aba Imagem usa do fluxo. */
+      download(name: string, simple?: boolean): Promise<void>
       cancelDownload(name: string): Promise<void>
       saveFlow(name: string, content: unknown): Promise<string | null>
       reveal(file: string): Promise<void>

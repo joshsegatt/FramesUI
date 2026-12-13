@@ -10,15 +10,36 @@ import { importFlow } from '../renderer/flow/import.mjs'
 // Fluxos prontos de texto para imagem oferecidos na aba Imagem, do mais leve ao mais pesado.
 // shortcut: lista fixa e curada; abrir para qualquer fluxo compatível quando a galeria marcar "funciona no modo simples".
 export const IMAGE_TEMPLATES = [
+  'image_anima_base_v1',
+  'image_z_image_turbo_int8',
+  'image_moss_image_t2i',
+  'image_flux2_klein_text_to_image',
+  'image_qwen_image_2_1_turbo_t2i',
+  'image_krea2_turbo_t2i_int8',
+  'image_z_image_turbo',
   'image_anima_preview',
   'image_netayume_lumina_t2i',
-  'image_z_image_turbo_int8',
-  'image_flux2_klein_text_to_image',
-  'image_z_image_turbo',
   'flux1_krea_dev',
   'image_chroma_text_to_image',
   'image_qwen_image',
 ]
+
+// Superados por um modelo mais novo da lista: aparecem só para quem já baixou (e seguem na galeria).
+export const OLD_IMAGE_TEMPLATES = ['image_anima_preview', 'image_netayume_lumina_t2i', 'flux1_krea_dev', 'image_chroma_text_to_image', 'image_qwen_image']
+
+// Download real em bytes (soma dos arquivos que a aba Imagem usa, lida no Hugging Face em 2026-12-13),
+// nos fluxos em que o índice do motor diz outro número.
+/** @type {Record<string, number>} */
+export const REAL_SIZES = { image_moss_image_t2i: 13_006_811_386, image_qwen_image_2_1_turbo_t2i: 17_283_095_877 }
+
+// O que a licença do modelo limita, lido no texto de cada uma em 2026-12-13. Sem nota: uso livre, inclusive comercial.
+/** @type {Record<string, string>} */
+export const LICENSE_NOTES = {
+  image_anima_base_v1: 'Licença só para uso não comercial',
+  image_anima_preview: 'Licença só para uso não comercial',
+  image_qwen_image_2_1_turbo_t2i: 'Licença só para uso não comercial',
+  image_krea2_turbo_t2i_int8: 'Uso comercial permitido para quem fatura menos de US$ 1 milhão por ano',
+}
 
 // O mesmo modelo em duas versões: inteira -> compacta (pesos em int8: perto da metade do tamanho, perda pequena de detalhe).
 /** @type {Record<string, string>} */
@@ -98,13 +119,36 @@ export function put(prompt, inputs, key, value, cut = false) {
   return false
 }
 
-/** Texto de um nó de texto (CLIPTextEncode, ou o do Flux 1, que tem dois campos). @param {Prompt} prompt @param {any} node @param {string} text */
-const putText = (prompt, node, text) =>
-  'text' in node.inputs
-    ? put(prompt, node.inputs, 'text', text)
-    : 'prompt' in node.inputs
-      ? put(prompt, node.inputs, 'prompt', text)
-      : put(prompt, node.inputs, 'clip_l', text) && put(prompt, node.inputs, 't5xxl', text)
+/**
+ * Texto de um nó de texto (CLIPTextEncode, ou o do Flux 1, que tem dois campos). Fluxo que reescreve a descrição com outro
+ * modelo antes de gerar: essa etapa é pulada (cut) e vale o que o usuário escreveu.
+ * @param {Prompt} prompt @param {any} node @param {string} text
+ */
+const putText = (prompt, node, text) => (('text' in node.inputs ? ['text'] : 'prompt' in node.inputs ? ['prompt'] : ['clip_l', 't5xxl']).forEach(k => put(prompt, node.inputs, k, text, true)))
+
+/** Só o que leva às imagens salvas: prévias e etapas puladas (e os modelos delas) não rodam. @param {Prompt} prompt @returns {Prompt} */
+function prune(prompt) {
+  const keep = new Set()
+  const queue = Object.keys(prompt).filter(id => prompt[id].class_type.startsWith('SaveImage'))
+  if (!queue.length) return prompt
+  while (queue.length) {
+    const id = /** @type {string} */ (queue.pop())
+    if (keep.has(id) || !prompt[id]) continue
+    keep.add(id)
+    for (const v of Object.values(prompt[id].inputs)) if (isLink(v)) queue.push(/** @type {[string, number]} */ (v)[0])
+  }
+  return Object.fromEntries(Object.entries(prompt).filter(([id]) => keep.has(id)))
+}
+
+/**
+ * Dos modelos de um fluxo, só os que o pedido da aba Imagem usa de fato.
+ * @template {{ name: string }} T
+ * @param {Prompt} prompt @param {T[]} models @returns {T[]}
+ */
+export function usedModels(prompt, models) {
+  const used = new Set(Object.values(prompt).flatMap(n => Object.values(n.inputs)).filter(v => typeof v === 'string').map(v => v.split(/[\\/]/).pop()))
+  return models.filter(m => used.has(m.name))
+}
 
 /**
  * Troca valores fixos (não ligados) de um campo em todos os nós.
@@ -133,7 +177,8 @@ export function adjustImage(prompt, catalog, p) {
   const s = samplerOf(prompt)
   const positive = s && textNode(prompt, catalog, s.positive)
   const simple = 'Este modelo não funciona no modo simples. Abra o fluxo dele na aba Fluxo.'
-  if (!positive || !putText(prompt, positive, p.prompt)) throw new Error(simple)
+  if (!positive) throw new Error(simple)
+  putText(prompt, positive, p.prompt)
   // Negativo só quando é um texto próprio (alguns modelos zeram o positivo em vez de usar texto negativo).
   const negative = textNode(prompt, catalog, s.negative)
   const hasNegative = !!negative && negative !== positive
@@ -151,7 +196,7 @@ export function adjustImage(prompt, catalog, p) {
   }
   put(prompt, latent.inputs, 'batch_size', p.batch, true)
   setAll(prompt, ['seed', 'noise_seed'], p.seed)
-  for (const node of Object.values(prompt)) if (node.class_type === 'SaveImage') node.inputs.filename_prefix = 'Frames'
+  for (const node of Object.values(prompt)) if (node.class_type.startsWith('SaveImage')) node.inputs.filename_prefix = 'Frames'
 
   if (p.image) {
     const decode = Object.values(prompt).find(n => n.class_type === 'VAEDecode' && isLink(n.inputs.vae))
@@ -171,7 +216,7 @@ export function adjustImage(prompt, catalog, p) {
     }
     delete prompt[latentId]
   }
-  return { prompt, negative: hasNegative }
+  return { prompt: prune(prompt), negative: hasNegative }
 }
 
 /**

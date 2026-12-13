@@ -4,6 +4,7 @@
 import { parseCatalog, toPrompt } from '../renderer/flow/graph.mjs'
 import { importFlow } from '../renderer/flow/import.mjs'
 import { isLink, put, samplerOf, textNode } from './image.mjs'
+import { decodeInBlocks } from './video.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
 
@@ -30,6 +31,31 @@ function valueOf(prompt, v) {
   }
   return v
 }
+
+/**
+ * Campo de valor que alimenta uma conta do fluxo (LTX: largura = a/2, quadros = segundos * fps + 1), para mudar na origem.
+ * @param {Prompt} prompt @param {unknown} v @returns {Record<string, unknown> | null}
+ */
+function sourceOf(prompt, v) {
+  for (let i = 0; i < 5 && isLink(v); i++) {
+    const src = prompt[/** @type {[string, number]} */ (v)[0]]
+    if (!src) return null
+    if ('value' in src.inputs && !isLink(src.inputs.value)) return Number(src.inputs.value) > 0 ? src.inputs : null
+    v = src.class_type === 'ComfyMathExpression' ? src.inputs['values.a'] : src.inputs.value
+  }
+  return null
+}
+/** Valor de um campo, direto ou na origem da conta. @param {Prompt} prompt @param {unknown} v */
+const numberOf = (prompt, v) => Number(valueOf(prompt, v) ?? sourceOf(prompt, v)?.value)
+/** O campo é calculado pelo fluxo (e não só ligado a um nó de valor)? @param {Prompt} prompt @param {unknown} v */
+const isCalc = (prompt, v) => isLink(v) && valueOf(prompt, v) === undefined && !!sourceOf(prompt, v)
+
+/**
+ * Chaves que mandam a descrição para um modelo de texto reescrever antes de gerar (LTX: mais de 1 minuto a cada descrição nova).
+ * Desligada, vale o texto do lado on_false, que é o do usuário. @param {Prompt} prompt
+ */
+const rewriteSwitches = prompt =>
+  Object.values(prompt).filter(n => n.class_type === 'ComfySwitchNode' && isLink(n.inputs.on_false) && isLink(n.inputs.on_true) && prompt[/** @type {[string, number]} */ (n.inputs.on_true)[0]]?.class_type.startsWith('TextGenerate'))
 
 /** Latente com tamanho: o que define largura, altura e (em vídeo) o número de quadros. @param {Prompt} prompt */
 function sizeNode(prompt) {
@@ -73,8 +99,9 @@ export function appSpec(template, objectInfo) {
   if (positive && textField(positive)) {
     controls.push({ id: 'text', kind: 'text', label: 'Descrição', node: idOf(positive), field: /** @type {string} */ (textField(positive)), value: String(valueOf(prompt, positive.inputs[/** @type {string} */ (textField(positive))]) ?? '') })
   } else {
-    // Sem texto ligado ao amostrador: o primeiro campo de texto longo do fluxo é a descrição.
-    for (const [id, n] of Object.entries(prompt)) {
+    // Sem texto ligado ao amostrador: o que a chave de reescrever recebe; senão, o primeiro campo de texto longo do fluxo.
+    const direct = rewriteSwitches(prompt).map(n => /** @type {[string, number]} */ (n.inputs.on_false)[0])
+    for (const [id, n] of [...direct.map(id => /** @type {const} */ ([id, prompt[id]])), ...Object.entries(prompt)]) {
       const def = catalog[n.class_type]
       const field = def?.inputs.find(i => i.widget?.kind === 'text' && i.widget.multiline && typeof n.inputs[i.name] === 'string')?.name
       if (field) {
@@ -100,17 +127,20 @@ export function appSpec(template, objectInfo) {
   let fps = 0
   let frameStep = 1
   if (latent) {
-    const w = Number(valueOf(prompt, latent[1].inputs.width))
-    const h = Number(valueOf(prompt, latent[1].inputs.height))
+    const w = numberOf(prompt, latent[1].inputs.width)
+    const h = numberOf(prompt, latent[1].inputs.height)
     if (w > 0 && h > 0) {
       base.size = [w, h]
       const ratio = w / h
       const near = Object.entries(APP_FORMATS).sort((a, b) => Math.abs(a[1] - ratio) - Math.abs(b[1] - ratio))[0][0]
       controls.push({ id: 'format', kind: 'format', label: 'Formato', value: near })
     }
-    const length = Number(valueOf(prompt, latent[1].inputs.length))
-    fps = Number(Object.values(prompt).map(n => valueOf(prompt, n.inputs.fps ?? n.inputs.frame_rate)).find(v => Number(v) > 0) ?? 0)
-    if (output === 'video' && length > 1 && fps > 0) {
+    const length = numberOf(prompt, latent[1].inputs.length)
+    fps = Number(Object.values(prompt).map(n => numberOf(prompt, n.inputs.fps ?? n.inputs.frame_rate)).find(v => v > 0) ?? 0)
+    if (output === 'video' && isCalc(prompt, latent[1].inputs.length) && length <= 30) {
+      // A conta parte dos segundos: o valor já é a duração.
+      controls.push({ id: 'duration', kind: 'duration', label: 'Duração', value: Math.round(length), min: 1, max: 10 })
+    } else if (output === 'video' && length > 1 && fps > 0) {
       // Modelos de vídeo pedem quadros em múltiplos de 8 ou 4 (+1); segue o padrão do próprio fluxo.
       frameStep = (length - 1) % 8 === 0 ? 8 : (length - 1) % 4 === 0 ? 4 : 1
       controls.push({ id: 'duration', kind: 'duration', label: 'Duração', value: Math.max(1, Math.round((length - 1) / fps)), min: 1, max: 10 })
@@ -124,42 +154,61 @@ export function appSpec(template, objectInfo) {
 
 /** Lado em pixels, múltiplo de 16 (aceito pelos modelos atuais). @param {number} n */
 const snap16 = n => Math.max(256, Math.round(n / 16) * 16)
+/** O mesmo, em múltiplos de 64. @param {number} n */
+const snap64 = n => Math.max(256, Math.round(n / 64) * 64)
 
 /**
  * Pedido pronto para o motor com os valores do usuário.
  * @param {AppSpec} spec
  * @param {{ text?: string, negative?: string, images?: Record<string, string>, format?: string, seconds?: number, seed?: number }} v
  *   images: id do controle de imagem -> nome do arquivo já enviado ao motor
+ * @returns {{ prompt: Prompt, seed: number, size: [number, number] | null, seconds: number | null }} size e seconds: o que foi pedido
  */
 export function appPrompt(spec, v) {
   const prompt = structuredClone(spec.prompt)
+  let size = spec.size
   for (const c of spec.controls) {
     const node = c.node ? prompt[c.node] : undefined
     if (c.kind === 'text' && node && typeof v.text === 'string') put(prompt, node.inputs, /** @type {string} */ (c.field), v.text)
     else if (c.kind === 'negative' && node && v.negative?.trim()) put(prompt, node.inputs, /** @type {string} */ (c.field), v.negative)
     else if (c.kind === 'image' && node && v.images?.[c.id]) node.inputs.image = v.images[c.id]
   }
+  for (const node of rewriteSwitches(prompt)) put(prompt, node.inputs, 'switch', false, true)
   if (spec.size && v.format && v.format in APP_FORMATS) {
     const area = spec.size[0] * spec.size[1]
     const ratio = APP_FORMATS[/** @type {keyof typeof APP_FORMATS} */ (v.format)]
-    const width = snap16(Math.sqrt(area * ratio))
-    const height = snap16(Math.sqrt(area / ratio))
     // Só o latente e os nós que dependem da resolução (agendadores, amostragem do modelo); recortes e máscaras ficam.
     const latent = sizeNode(prompt)?.[1]
-    for (const node of Object.values(prompt)) {
+    const calc = !!latent && isCalc(prompt, latent.inputs.width) && isCalc(prompt, latent.inputs.height)
+    // Tamanho calculado: o fluxo gera na metade e amplia, então a metade também precisa ser múltiplo de 32.
+    const width = calc ? snap64(Math.sqrt(area * ratio)) : snap16(Math.sqrt(area * ratio))
+    const height = calc ? snap64(Math.sqrt(area / ratio)) : snap16(Math.sqrt(area / ratio))
+    size = [width, height]
+    if (calc) {
+      Object.assign(sourceOf(prompt, latent.inputs.width) ?? {}, { value: width })
+      Object.assign(sourceOf(prompt, latent.inputs.height) ?? {}, { value: height })
+    }
+    for (const node of calc ? [] : Object.values(prompt)) {
       if ((node === latent || /Scheduler|ModelSampling/.test(node.class_type)) && 'width' in node.inputs && 'height' in node.inputs) {
         put(prompt, node.inputs, 'width', width, true)
         put(prompt, node.inputs, 'height', height, true)
       }
     }
   }
-  if (spec.fps && v.seconds) {
+  const duration = spec.controls.find(c => c.kind === 'duration')
+  const seconds = duration ? Math.min(10, Math.max(1, Math.round(v.seconds || Number(duration.value)))) : null
+  if (seconds && v.seconds) {
     const latent = sizeNode(prompt)
-    const seconds = Math.min(10, Math.max(1, Math.round(v.seconds)))
-    if (latent) put(prompt, latent[1].inputs, 'length', Math.round((seconds * spec.fps) / spec.frameStep) * spec.frameStep + 1, true)
+    if (latent && isCalc(prompt, latent[1].inputs.length)) Object.assign(sourceOf(prompt, latent[1].inputs.length) ?? {}, { value: seconds })
+    else if (latent) put(prompt, latent[1].inputs, 'length', Math.round((seconds * spec.fps) / spec.frameStep) * spec.frameStep + 1, true)
   }
   const seed = typeof v.seed === 'number' && Number.isSafeInteger(v.seed) && v.seed >= 0 ? v.seed : Math.floor(Math.random() * 2 ** 32)
   for (const node of Object.values(prompt)) for (const k of ['seed', 'noise_seed']) if (k in node.inputs && !isLink(node.inputs[k])) node.inputs[k] = seed
   for (const node of Object.values(prompt)) if (typeof node.inputs.filename_prefix === 'string') node.inputs.filename_prefix = node.inputs.filename_prefix.replace(/ComfyUI/g, 'Frames')
-  return { prompt, seed }
+  // Vídeo com o VAE do Wan (a família medida): montagem em blocos, como na aba Vídeo. Os outros seguem o fluxo deles.
+  for (const node of spec.output === 'video' ? Object.values(prompt) : []) {
+    const vae = node.class_type === 'VAEDecode' && isLink(node.inputs.vae) ? prompt[/** @type {[string, number]} */ (node.inputs.vae)[0]] : null
+    if (/^wan/i.test(String(vae?.inputs.vae_name ?? ''))) decodeInBlocks(node)
+  }
+  return { prompt, seed, size, seconds }
 }

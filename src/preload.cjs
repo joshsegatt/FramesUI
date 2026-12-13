@@ -41,7 +41,7 @@ contextBridge.exposeInMainWorld('api', {
   templateJson: call('frames:template-json'),
   appSpec: call('frames:app-spec'),
   runApp: (/** @type {string} */ name, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:run-app', name, input),
-  download: call('frames:download'),
+  download: (/** @type {string} */ name, /** @type {boolean} */ simple) => ipcRenderer.invoke('frames:download', name, simple),
   cancelDownload: call('frames:download-cancel'),
   saveFlow: (/** @type {string} */ name, /** @type {unknown} */ content) => ipcRenderer.invoke('frames:flow-save', name, content),
   reveal: call('frames:reveal'),
