@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('api', {
   removeModel: (/** @type {string} */ folder, /** @type {string} */ name) => ipcRenderer.invoke('frames:model-remove', folder, name),
   favorite: (/** @type {string} */ file, /** @type {boolean} */ fav) => ipcRenderer.invoke('frames:favorite', file, fav),
   onPhase: on('frames:phase'),
+  onBootInfo: on('frames:boot-info'),
   onInstallStep: on('frames:install-step'),
   onUpdate: on('frames:update'),
   preflight: call('frames:preflight'),

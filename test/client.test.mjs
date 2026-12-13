@@ -19,6 +19,12 @@ test('modo de memória: automático vai para Economia só em placa de até 8 GB'
   assert.equal(memoryMode('max', 6), 'max')
   assert.ok(memoryArgs('economy').includes('--fp8_e4m3fn-unet'))
   assert.deepEqual(memoryArgs('max'), [])
+  // AMD no Windows: metade da placa de folga, até 8 GB; NVIDIA e placa desconhecida ficam como estavam.
+  assert.deepEqual(memoryArgs('max', 'AMD Radeon RX 9070', 16), ['--vram-headroom', '8'])
+  assert.deepEqual(memoryArgs('economy', 'AMD Radeon RX 7600', 8).slice(-2), ['--vram-headroom', '4'])
+  assert.deepEqual(memoryArgs('max', 'AMD Radeon RX 7900 XTX', 24), ['--vram-headroom', '8'])
+  assert.deepEqual(memoryArgs('max', 'NVIDIA GeForce RTX 4060', 8), [])
+  assert.deepEqual(memoryArgs('max', 'AMD Radeon RX 9070', 0), [])
 })
 
 test('txt2img liga todos os nós a nós que existem', () => {

@@ -10,7 +10,7 @@ import { checkSetup, ENGINE_TAG, enginePaths, framesHome, gpuNames, install, ins
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
 import { pngText } from './renderer/flow/import.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
-import { adjustImage, IMAGE_TEMPLATES, imagePrompt } from './engine/image.mjs'
+import { adjustImage, IMAGE_TEMPLATES, imagePrompt, rightVersions } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, readExtensions, removeExtension, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
@@ -47,16 +47,16 @@ process.on('unhandledRejection', err => writeLog(`Erro sem tratamento: ${err ins
 
 /** @typedef {import('./engine/run.mjs').MemorySetting} MemorySetting */
 const MEMORY = ['auto', 'economy', 'max']
-/** Ajustes do usuário e a memória da placa vista na última vez (para ligar o motor já no modo certo). @returns {{ memory: MemorySetting, vramGb: number }} */
+/** Ajustes do usuário e a placa vista na última vez (para ligar o motor já no modo certo). @returns {{ memory: MemorySetting, vramGb: number, gpu: string }} */
 function readSettings() {
   try {
     const s = JSON.parse(readFileSync(settingsFile, 'utf8'))
-    return { memory: MEMORY.includes(s.memory) ? s.memory : 'auto', vramGb: Number(s.vramGb) || 0 }
+    return { memory: MEMORY.includes(s.memory) ? s.memory : 'auto', vramGb: Number(s.vramGb) || 0, gpu: String(s.gpu ?? '') }
   } catch {
-    return { memory: 'auto', vramGb: 0 } // primeira vez, ou arquivo corrompido
+    return { memory: 'auto', vramGb: 0, gpu: '' } // primeira vez, ou arquivo corrompido
   }
 }
-/** @param {{ memory: MemorySetting, vramGb: number }} s */
+/** @param {{ memory: MemorySetting, vramGb: number, gpu: string }} s */
 const writeSettings = s => {
   mkdirSync(data, { recursive: true })
   writeFileSync(settingsFile, JSON.stringify(s))
@@ -104,6 +104,14 @@ function readHistory() {
 let win
 /** @type {{ url: string, stop: () => Promise<void> } | undefined} */
 let engine
+// Motor parado dorme: sem nenhum pedido da interface por este tempo, o processo fecha e devolve a memória do PC e da placa.
+// O próximo pedido que precisa dele liga de novo (boot). FRAMES_TEST_IDLE_MS encurta a espera na prova do app.
+const IDLE_MS = Number(process.env.FRAMES_TEST_IDLE_MS) || 10 * 60_000
+// Pedidos em andamento (geração, download, extensões...): com algum, o motor não dorme.
+let working = 0
+let lastWork = Date.now()
+/** Motor que foi dormir e ainda está fechando. @type {Promise<void>} */
+let closing = Promise.resolve()
 /**
  * @typedef {{ gpu: string, vramGb: number, ramGb: number, models: string[], loras: string[], samplers: string[], version: string,
  *   memory: { setting: MemorySetting, mode: 'economy' | 'max' }, extensions: { off: string[], refused: string[] } }} BootInfo
@@ -123,6 +131,9 @@ const indexUrl = pathToFileURL(indexHtml).href
 const handle = (channel, fn) =>
   ipcMain.handle(channel, async (e, ...args) => {
     if (!win || e.sender !== win.webContents || e.senderFrame?.url !== indexUrl) throw new Error('Origem não autorizada.')
+    // O rodapé pergunta o estado a cada 3 s: não conta como uso.
+    const counts = channel !== 'frames:status'
+    if (counts) working++
     try {
       return await fn(e, ...args)
     } catch (err) {
@@ -131,6 +142,11 @@ const handle = (channel, fn) =>
       const text = err instanceof Error ? err.message : String(err)
       if (text !== 'Geração cancelada.') writeLog(`${channel}: ${text}`)
       throw err
+    } finally {
+      if (counts) {
+        working--
+        lastWork = Date.now()
+      }
     }
   })
 
@@ -151,6 +167,7 @@ function boot() {
       writeLog(text)
       send('frames:log', text)
     }
+    await closing // o motor que foi dormir ainda pode estar soltando a placa
     const plan = installPlan(home)
     if (plan === 'held') log(`A versão ${ENGINE_TAG} do motor não ligou neste computador; usando a anterior.`)
     else if (plan !== 'ready') {
@@ -159,15 +176,16 @@ function boot() {
     }
     send('frames:phase', 'starting')
     const settings = readSettings()
-    let mode = memoryMode(settings.memory, settings.vramGb)
+    const argsFor = (/** @type {string} */ name, /** @type {number} */ gb) => memoryArgs(memoryMode(settings.memory, gb), name, gb)
+    let memArgs = argsFor(settings.gpu, settings.vramGb)
     // Extensões: o motor liga só as que o usuário ligou e cujo código bate com a versão revisada (com modo seguro).
     /** @type {string[]} */
     let extArgs = []
     /** @type {{ off: string[], refused: string[] }} */
     let ext = { off: [], refused: [] }
-    const start = () => startEngine({ home, log, extraArgs: [...memoryArgs(mode), ...extArgs] })
+    const start = () => startEngine({ home, log, extraArgs: [...memArgs, ...extArgs] })
     const startSafe = async () => {
-      const r = await startWithExtensions(home, args => startEngine({ home, log, extraArgs: [...memoryArgs(mode), ...(extArgs = args)] }), log)
+      const r = await startWithExtensions(home, args => startEngine({ home, log, extraArgs: [...memArgs, ...(extArgs = args)] }), log)
       ext = { off: r.off, refused: r.refused }
       return r.engine
     }
@@ -179,24 +197,23 @@ function boot() {
       log('A versão nova do motor não ligou; voltando para a anterior.')
       engine = await startSafe()
     }
-    let stats = await (await fetch(`${engine.url}/system_stats`)).json()
-    const vramGb = Math.round((stats.devices?.[0]?.vram_total ?? 0) / 2 ** 30)
-    if (vramGb !== settings.vramGb) writeSettings({ ...settings, vramGb })
-    // Primeira vez nesta placa: só agora se sabe a memória dela. Se o modo certo é outro, liga de novo nele.
-    if (memoryMode(settings.memory, vramGb) !== mode) {
-      mode = memoryMode(settings.memory, vramGb)
+    const device = (await (await fetch(`${engine.url}/system_stats`)).json()).devices?.[0]
+    const vramGb = Math.round((device?.vram_total ?? 0) / 2 ** 30)
+    // "cuda:0 AMD Radeon RX 9070 : native" -> "AMD Radeon RX 9070"
+    const gpu = String(device?.name ?? 'Placa não identificada').replace(/^\w+:\d+\s+/, '').replace(/\s+:.*$/, '')
+    if (vramGb !== settings.vramGb || gpu !== settings.gpu) writeSettings({ ...settings, vramGb, gpu })
+    // Primeira vez nesta placa: só agora se sabe qual é e quanta memória tem. Se as opções certas são outras, liga de novo.
+    if (argsFor(gpu, vramGb).join() !== memArgs.join()) {
+      memArgs = argsFor(gpu, vramGb)
       log('Ligando o motor de novo no modo de memória certo para esta placa.')
       await engine.stop()
       engine = await start()
-      stats = await (await fetch(`${engine.url}/system_stats`)).json()
     }
-    const device = stats.devices?.[0]
-    return {
-      // "cuda:0 AMD Radeon RX 9070 : native" -> "AMD Radeon RX 9070"
-      gpu: String(device?.name ?? 'Placa não identificada').replace(/^\w+:\d+\s+/, '').replace(/\s+:.*$/, ''),
+    const info = {
+      gpu,
       vramGb,
       ramGb: Math.round(os.totalmem() / 2 ** 30),
-      memory: { setting: settings.memory, mode },
+      memory: { setting: settings.memory, mode: memoryMode(settings.memory, vramGb) },
       extensions: ext,
       models: await checkpoints(engine.url),
       loras: await options(engine.url, 'LoraLoader', 'lora_name'),
@@ -204,6 +221,9 @@ function boot() {
       samplers: await options(engine.url, 'KSampler', 'sampler_name').then(have => Object.keys(SAMPLERS).filter(k => have.includes(SAMPLERS[k][0]))),
       version: app.getVersion(),
     }
+    // Motor que voltou a ligar sem alguma extensão: a tela guarda o estado da abertura e precisa saber na hora.
+    if (ext.off.length || ext.refused.length) send('frames:boot-info', info)
+    return info
   })().catch(err => {
     booting = undefined // permite tentar de novo
     throw err
@@ -212,6 +232,15 @@ function boot() {
 }
 
 handle('frames:boot', boot)
+
+// Catálogo e fluxos prontos continuam valendo: são do disco, não do processo do motor.
+setInterval(() => {
+  if (!engine || working || Date.now() - lastWork < IDLE_MS) return
+  writeLog('Motor parado: dormindo para liberar a memória.')
+  closing = engine.stop()
+  engine = undefined
+  booting = undefined
+}, Math.min(IDLE_MS, 30_000))
 
 // Antes da primeira instalação: falta de espaço e placa sem suporte, antes de baixar os ~10 GB.
 // Só na instalação do zero: numa troca de versão do motor a antiga segue funcionando, e bloquear o app seria pior.
@@ -291,15 +320,16 @@ handle('frames:history', readHistory)
 
 // Estado vivo para o rodapé: memória de vídeo em uso, fila do motor e espaço livre no disco dos modelos.
 handle('frames:status', async () => {
-  if (!engine) return null
+  const disk = statfsSync(home)
+  const space = { diskFreeGb: Math.round((disk.bavail * disk.bsize) / 2 ** 30), disk: path.parse(home).root.replace(/\\$/, '') }
+  if (!engine) return { ...space, engine: booting ? 'waking' : 'asleep', vramUsedGb: 0, queue: 0 }
   const [stats, queue] = await Promise.all([fetch(`${engine.url}/system_stats`).then(r => r.json()), fetch(`${engine.url}/queue`).then(r => r.json())])
   const device = stats.devices?.[0]
-  const disk = statfsSync(home)
   return {
+    ...space,
+    engine: 'on',
     vramUsedGb: ((device?.vram_total ?? 0) - (device?.vram_free ?? 0)) / 2 ** 30,
     queue: (queue.queue_running?.length ?? 0) + (queue.queue_pending?.length ?? 0),
-    diskFreeGb: Math.round((disk.bavail * disk.bsize) / 2 ** 30),
-    disk: path.parse(home).root.replace(/\\$/, ''),
   }
 })
 
@@ -321,6 +351,21 @@ function track(key) {
     done: () => jobs.get(key) === job && jobs.delete(key),
   }
 }
+/**
+ * Geração das abas Imagem e Vídeo. O trabalho é registrado antes de tudo e o cancelar responde na hora,
+ * mesmo com o motor ainda acordando (aí o pedido nem chega a ele: runGraph recusa sinal já cancelado).
+ * @param {string} channel @param {(job: ReturnType<typeof track>, ...args: any[]) => Promise<unknown>} fn
+ */
+const handleCreate = (channel, fn) =>
+  handle(channel, async (_e, ...args) => {
+    const job = track('create')
+    const canceled = new Promise((_, reject) => job.signal.addEventListener('abort', () => reject(new Error('Geração cancelada.'))))
+    try {
+      return await Promise.race([fn(job, ...args), canceled])
+    } finally {
+      job.done()
+    }
+  })
 /** @param {string | null} id */
 const cancelEngineJob = async id => {
   if (engine && id) await fetch(`${engine.url}/api/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }).catch(() => {})
@@ -337,6 +382,7 @@ const cancel = async key => {
 /** Desliga o motor (esperando ele terminar de ligar, se estiver ligando). */
 async function stopEngine() {
   await booting?.catch(() => {})
+  await closing // dormiu agora há pouco: o processo ainda pode estar fechando
   const old = engine
   engine = undefined
   booting = undefined
@@ -447,7 +493,7 @@ async function imageTemplate(name) {
 
 // Modelos atuais da aba Imagem: tamanho do download, quantos arquivos faltam e se aceitam imagem de entrada.
 handle('frames:image-models', async () => {
-  await boot()
+  const { vramGb, memory } = await boot()
   if (!engine) throw new Error('O motor não está ligado.')
   const known = await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json()))
   const list = await loadTemplates()
@@ -470,10 +516,10 @@ handle('frames:image-models', async () => {
     }
     out.push({ name, title: modelTitle(t.title), size: t.size, missing: t.models.filter(m => !have.get(m.directory)?.has(m.name)).length, img2img })
   }
-  return out
+  return rightVersions(out, vramGb, memory.setting)
 })
 
-handle('frames:generate', async (_e, input) => {
+handleCreate('frames:generate', async (job, input) => {
   const { models, loras, samplers } = await boot()
   if (!engine) throw new Error('O motor não está ligado.')
   // Só passam ao motor os campos esperados, já validados.
@@ -511,7 +557,6 @@ handle('frames:generate', async (_e, input) => {
   }
   const image = input?.image ? await uploadImage(input.image, 'frames_imagem') : reuse
   if (input?.image) graph.frames_in.inputs.image = image
-  const job = track('create')
   const outputs = await runGraph(
     engine.url,
     graph,
@@ -520,7 +565,7 @@ handle('frames:generate', async (_e, input) => {
     undefined,
     job.queued,
     { signal: job.signal },
-  ).finally(job.done)
+  )
   // Só o que foi salvo na pasta de saída (fluxos prontos podem ter prévias na pasta temporária).
   const images = outputs.filter(o => o.type === 'output' && !o.subfolder)
   if (!images.length) throw new Error('O motor terminou sem devolver imagem.')
@@ -894,7 +939,7 @@ handle('frames:app-spec', async (_e, name) => {
   }
 })
 
-handle('frames:run-app', async (_e, name, input) => {
+handleCreate('frames:run-app', async (job, name, input) => {
   await boot()
   if (!engine) throw new Error('O motor não está ligado.')
   const { t, missing } = await appTemplate(name)
@@ -922,7 +967,6 @@ handle('frames:run-app', async (_e, name, input) => {
     seconds: Number(input?.seconds) || undefined,
     seed: Number.isSafeInteger(input?.seed) && input.seed >= 0 ? input.seed : undefined,
   })
-  const job = track('create')
   const started = Date.now()
   const outputs = await runGraph(
     engine.url,
@@ -932,7 +976,7 @@ handle('frames:run-app', async (_e, name, input) => {
     undefined,
     job.queued,
     { signal: job.signal },
-  ).finally(job.done)
+  )
   const files = outputs.filter(o => o.type === 'output' && !o.subfolder)
   if (!files.length) throw new Error('O motor terminou sem devolver resultado.')
   const seconds = Math.round((Date.now() - started) / 1000)
@@ -1044,7 +1088,7 @@ handle('frames:upload-image', async (_e, bytes) => {
   return uploadImage(bytes, 'frames_imagem')
 })
 
-handle('frames:generate-video', async (_e, input) => {
+handleCreate('frames:generate-video', async (job, input) => {
   await boot()
   if (!engine) throw new Error('O motor não está ligado.')
   const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
@@ -1070,7 +1114,6 @@ handle('frames:generate-video', async (_e, input) => {
     seed,
     image,
   })
-  const job = track('create')
   const started = Date.now()
   const outputs = await runGraph(
     engine.url,
@@ -1080,7 +1123,7 @@ handle('frames:generate-video', async (_e, input) => {
     undefined,
     job.queued,
     { signal: job.signal },
-  ).finally(job.done)
+  )
   const video = outputs.find(o => o.type === 'output' && !o.subfolder && /\.(mp4|webm|mov)$/i.test(o.filename))
   if (!video) throw new Error('O motor terminou sem devolver o vídeo.')
   const ks = built.prompt[built.samplerId].inputs
@@ -1186,9 +1229,10 @@ handle('frames:model-remove', async (_e, folder, name) => {
   }
   // O motor guarda a lista de modelos: lê de novo.
   catalog = undefined
-  const info = booting && (await booting.catch(() => undefined))
+  // Com o motor dormindo, liga: a página lê os arquivos por ele logo em seguida.
+  const info = await boot().catch(() => null)
   if (info && engine) info.models = await checkpoints(engine.url)
-  return info ?? null
+  return info
 })
 
 handle('frames:models-folder', async (_e, kind) => {
@@ -1228,7 +1272,7 @@ app.whenReady().then(async () => {
     ...(existsSync(path.join(dir, '..', 'build', 'icon.ico')) ? { icon: path.join(dir, '..', 'build', 'icon.ico') } : {}),
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: BG, symbolColor: '#9b9ba1', height: TOP },
-    webPreferences: { preload: path.join(dir, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false },
+    webPreferences: { preload: path.join(dir, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !process.env.FRAMES_TEST_VISIBLE },
   })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   // A janela não sai da interface do Frames (link ou script não levam para outro site).

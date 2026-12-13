@@ -99,6 +99,7 @@ Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. 
 
 - **Modo de memória**: Automático, Economia (pesos em fp8, metade da memória) ou Máxima qualidade. Placas de até 8 GB começam no Rascunho e na Economia.
 - **Cabe na placa**: o selo de cada modelo e fluxo vem da memória real da sua placa e do seu PC.
+- **Motor que dorme**: depois de 10 minutos parado, ele fecha e devolve a memória do PC e da placa. Volta sozinho quando você gerar.
 - **Rodapé ao vivo**: placa, memória de vídeo em uso, fila e espaço livre.
 
 ## Privacidade

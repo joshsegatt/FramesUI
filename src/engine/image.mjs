@@ -20,6 +20,29 @@ export const IMAGE_TEMPLATES = [
   'image_qwen_image',
 ]
 
+// O mesmo modelo em duas versões: inteira -> compacta (pesos em int8: perto da metade do tamanho, perda pequena de detalhe).
+/** @type {Record<string, string>} */
+const COMPACT = { image_z_image_turbo: 'image_z_image_turbo_int8' }
+
+/**
+ * Deixa na aba Imagem só a versão certa para esta placa: a inteira quando cabe toda nela ou com "Máxima qualidade" escolhida;
+ * senão, a compacta. A que já foi baixada nunca some, e a galeria continua mostrando as duas.
+ * @template {{ name: string, size: number, missing: number }} T
+ * @param {T[]} list @param {number} vramGb @param {import('./run.mjs').MemorySetting} setting
+ * @returns {T[]}
+ */
+export function rightVersions(list, vramGb, setting) {
+  const out = new Set(list)
+  for (const [fullName, compactName] of Object.entries(COMPACT)) {
+    const full = list.find(m => m.name === fullName)
+    const compact = list.find(m => m.name === compactName)
+    if (!full || !compact) continue
+    const wrong = setting === 'max' || (setting === 'auto' && full.size / 2 ** 30 <= vramGb) ? compact : full
+    if (wrong.missing) out.delete(wrong)
+  }
+  return [...out]
+}
+
 export const isLink = (/** @type {unknown} */ v) => Array.isArray(v) && v.length === 2 && typeof v[0] === 'string'
 
 /**

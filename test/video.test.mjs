@@ -16,6 +16,11 @@ test('texto para vídeo: prompt, tamanho, duração, seed e nome do arquivo', ()
   assert.equal('start_image' in latent.inputs, false)
   assert.equal(find(prompt, 'KSampler').inputs.seed, 7)
   assert.equal(find(prompt, 'SaveVideo').inputs.filename_prefix, 'Frames_video')
+  // Montagem final em blocos no espaço, com o tempo inteiro (o nó comum não cabe na placa).
+  assert.equal(find(prompt, 'VAEDecode'), undefined)
+  const decode = find(prompt, 'VAEDecodeTiled').inputs
+  assert.ok(decode.samples && decode.vae)
+  assert.ok(decode.tile_size === 256 && decode.temporal_size > 121)
   const texts = Object.values(prompt).filter(n => n.class_type === 'CLIPTextEncode').map(n => n.inputs.text)
   assert.ok(texts.includes('a fox running'))
   assert.equal(JSON.stringify(prompt).includes('ComfyUI'), false)

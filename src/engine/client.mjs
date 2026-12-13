@@ -138,6 +138,7 @@ async function reconcile(url, id) {
  * @returns {Promise<{ node: string, filename: string, type: string, subfolder: string, bytes: Buffer }[]>}
  */
 export async function runGraph(url, graph, onProgress = () => {}, onPreview = () => {}, onNode = () => {}, onQueued = () => {}, opts = {}) {
+  if (opts.signal?.aborted) throw new Error('Geração cancelada.')
   const clientId = crypto.randomUUID()
   const ws = new WebSocket(`${url.replace('http', 'ws')}/ws?clientId=${clientId}`)
   ws.binaryType = 'arraybuffer'

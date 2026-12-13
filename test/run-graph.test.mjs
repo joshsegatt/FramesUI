@@ -138,3 +138,17 @@ test('conexão caiu e o trabalho falhou: o erro do motor chega ao usuário', asy
     eng.srv.close()
   }
 })
+
+test('cancelado antes de começar (motor ainda acordando): o pedido nem chega ao motor', async () => {
+  let asked = false
+  const eng = await fakeEngine({ onPrompt: () => ((asked = true), 'p9'), history: () => ({}) })
+  const ctrl = new AbortController()
+  ctrl.abort()
+  try {
+    await assert.rejects(runGraph(eng.url, {}, undefined, undefined, undefined, undefined, { signal: ctrl.signal }), /Geração cancelada/)
+    await sleep(50)
+    assert.equal(asked, false)
+  } finally {
+    eng.srv.close()
+  }
+})

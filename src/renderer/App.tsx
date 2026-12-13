@@ -322,6 +322,7 @@ export function App() {
   useEffect(() => {
     const off = [
       window.api.onPhase(setPhase),
+      window.api.onBootInfo(info => setBoot(b => b && info)), // na abertura, quem entrega é o boot()
       window.api.onLog(setLog),
       window.api.onInstallStep(setStep),
       window.api.onUpdate(setUpdate),
@@ -367,7 +368,8 @@ export function App() {
         .then(list => {
           setImageModels(list)
           // Sem checkpoint instalado: começa no primeiro modelo atual já baixado.
-          setModel(m => m || boot.models[0] || (list.find(t => !t.missing) ? TPL + list.find(t => !t.missing)!.name : ''))
+          // Versão que saiu da lista (troca de modo de memória) também não fica escolhida.
+          setModel(m => (m.startsWith(TPL) && !list.some(t => TPL + t.name === m) ? '' : m) || boot.models[0] || (list.find(t => !t.missing) ? TPL + list.find(t => !t.missing)!.name : ''))
         })
         .catch(() => {})
     load()
@@ -392,6 +394,7 @@ export function App() {
   useEffect(() => {
     if (!busy) return
     setElapsed(0)
+    window.api.status().then(setStatus).catch(() => {}) // motor dormindo: a tela diz na hora que ele está acordando
     const timer = setInterval(() => setElapsed(s => s + 1), 1000)
     return () => clearInterval(timer)
   }, [busy])
@@ -1438,11 +1441,11 @@ export function App() {
                           <span> / {progress.total}</span>
                         </>
                       ) : (
-                        <span className="loading">Carregando o modelo</span>
+                        <span className="loading">{status && status.engine !== 'on' ? 'Acordando o motor' : 'Carregando o modelo'}</span>
                       )}
                     </p>
                     <p>
-                      {progress ? 'passos' : 'A primeira geração demora mais'} · {elapsed}s
+                      {progress ? 'passos' : status && status.engine !== 'on' ? 'Ele dormia para liberar a memória' : 'A primeira geração demora mais'} · {elapsed}s
                     </p>
                   </div>
                   <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={progress?.total ?? 1} aria-valuenow={progress?.done ?? 0}>
@@ -1632,15 +1635,20 @@ export function App() {
       <footer className="foot">
         {boot ? (
           <>
-            <span className="ready">
+            <span className="ready" data-engine={status?.engine ?? 'on'} title={status?.engine === 'asleep' ? 'Parado há alguns minutos, o motor liberou a memória do PC e da placa. Ele volta sozinho quando você gerar.' : undefined}>
               <i className="dot" />
-              GPU pronta
+              {{ on: 'GPU pronta', waking: 'Acordando o motor', asleep: 'Motor dormindo, memória livre' }[status?.engine ?? 'on']}
             </span>
             <span>{boot.gpu}</span>
-            {status && (
+            {status?.engine === 'on' && (
               <span>
                 VRAM {gb(status.vramUsedGb)} / {boot.vramGb} GB
               </span>
+            )}
+            {boot.extensions.off.length + boot.extensions.refused.length > 0 && (
+              <button className="link" onClick={() => go('extensions')}>
+                O motor ligou sem uma extensão: ver o motivo
+              </button>
             )}
             <span className="push">Concluídas: {history.length}</span>
             <span>Frames {boot.version}</span>

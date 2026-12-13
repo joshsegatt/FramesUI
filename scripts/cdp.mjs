@@ -52,12 +52,12 @@ export async function launch() {
   // O Windows marca a janela como escondida quando a tela apaga ou fica atrás de outra; aí o Chromium pausa
   // medições e animações e o editor não desenha as ligações. O teste não pode depender de alguém olhando a tela.
   const FLAGS = ['--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding', '--disable-background-timer-throttling']
-  const app = spawn(/** @type {any} */ (electron), [`--remote-debugging-port=${PORT}`, ...FLAGS, '.'], { stdio: 'ignore' })
-  // Tela apagada por inatividade (comum durante os minutos de geração de vídeo) deixa a página oculta e pausa o desenho,
-  // e a flag acima não cobre isso. Enquanto o teste roda, pede ao Windows para manter a tela ligada.
+  const app = spawn(/** @type {any} */ (electron), [`--remote-debugging-port=${PORT}`, ...FLAGS, '.'], { stdio: 'ignore', env: { ...process.env, FRAMES_TEST_VISIBLE: '1' } })
+  // Tela apagada deixa a página oculta e pausa o desenho, e a flag acima não cobre isso: FRAMES_TEST_VISIBLE faz a janela
+  // contar como visível (main.mjs). Aqui só se pede que o PC não durma; a tela pode apagar.
   // Script em base64 (-EncodedCommand): sem briga de aspas entre JS, PowerShell e C#. Sai junto com este processo,
-  // mesmo se o teste for cancelado no meio (Wait-Process no Node), para a tela não ficar presa ligada.
-  const keepAwake = `Add-Type -Name P -Namespace W -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'; [W.P]::SetThreadExecutionState([uint32]2147483651) | Out-Null; Wait-Process -Id ${process.pid}`
+  // mesmo se o teste for cancelado no meio (Wait-Process no Node), para o PC não ficar preso acordado.
+  const keepAwake = `Add-Type -Name P -Namespace W -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'; [W.P]::SetThreadExecutionState([uint32]2147483649) | Out-Null; Wait-Process -Id ${process.pid}`
   const awake =
     process.platform === 'win32'
       ? spawn('powershell', ['-NoProfile', '-EncodedCommand', Buffer.from(keepAwake, 'utf16le').toString('base64')], { stdio: 'ignore', windowsHide: true })
