@@ -244,8 +244,9 @@ export function fromWorkflow(workflow, catalog) {
       }
     }
     Object.assign(values, n.overrides)
-    // Sem o nome do motor no nome dos arquivos gerados ("video/ComfyUI"); prompts e nomes de modelo ficam como estão.
-    if (typeof values.filename_prefix === 'string') values.filename_prefix = values.filename_prefix.replace(/ComfyUI/g, 'Frames')
+    // Sem subpasta nem o nome do motor nos arquivos gerados ("video/ComfyUI"): a tela e o histórico leem direto da pasta de
+    // saída. Prompts e nomes de modelo ficam como estão.
+    if (typeof values.filename_prefix === 'string') values.filename_prefix = (values.filename_prefix.split(/[\\/]/).pop() || 'Frames').replace(/ComfyUI/g, 'Frames')
     const pos = Array.isArray(n.pos) ? n.pos : n.pos ? [n.pos[0], n.pos[1]] : [0, 0]
     return { id: String(n.id), type: n.type, position: { x: Number(pos[0]) || 0, y: Number(pos[1]) || 0 }, values }
   })

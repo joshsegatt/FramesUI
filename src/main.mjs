@@ -215,7 +215,7 @@ function boot() {
       ramGb: Math.round(os.totalmem() / 2 ** 30),
       memory: { setting: settings.memory, mode: memoryMode(settings.memory, vramGb) },
       extensions: ext,
-      models: await checkpoints(engine.url),
+      models: await imageCheckpoints(engine.url),
       loras: await options(engine.url, 'LoraLoader', 'lora_name'),
       // Só os amostradores que este motor tem de fato.
       samplers: await options(engine.url, 'KSampler', 'sampler_name').then(have => Object.keys(SAMPLERS).filter(k => have.includes(SAMPLERS[k][0]))),
@@ -881,6 +881,15 @@ const loadTemplates = () =>
     throw err
   }))
 
+/** Checkpoints que servem à aba Imagem: sai o que os fluxos prontos só usam para outra coisa (o do LTX é de vídeo). @param {string} url */
+async function imageCheckpoints(url) {
+  const list = await loadTemplates().catch(() => [])
+  return (await checkpoints(url)).filter(file => {
+    const users = list.filter(t => t.models.some(m => m.directory === 'checkpoints' && m.name === path.basename(file)))
+    return !users.length || users.some(t => t.objective === 'create' || t.objective === 'edit')
+  })
+}
+
 /** Arquivos já instalados em cada pasta de modelo, perguntando ao motor (inclui pastas extras). @param {string[]} dirs */
 async function installed(dirs) {
   /** @type {Map<string, Set<string>>} */
@@ -1032,10 +1041,10 @@ handle('frames:download', async (_e, name, simple) => {
   if (downloads.has(name)) return
   const ctrl = new AbortController()
   downloads.set(name, ctrl)
-  const have = await installed(t.models.map(m => m.directory))
-  const files = simple && IMAGE_TEMPLATES.includes(t.name) ? imageFiles(t, await (catalog ??= fetch(`${engine?.url}/object_info`).then(r => r.json()))) : t.models
-  const missing = files.filter(m => !have.get(m.directory)?.has(m.name))
   try {
+    const have = await installed(t.models.map(m => m.directory))
+    const files = simple && IMAGE_TEMPLATES.includes(t.name) ? imageFiles(t, await (catalog ??= fetch(`${engine?.url}/object_info`).then(r => r.json()))) : t.models
+    const missing = files.filter(m => !have.get(m.directory)?.has(m.name))
     for (const [i, m] of missing.entries()) {
       let last = 0
       const key = path.join(m.directory, m.name)
@@ -1057,7 +1066,7 @@ handle('frames:download', async (_e, name, simple) => {
     // Arquivos novos: o catálogo e a lista de modelos do motor precisam ser lidos de novo.
     catalog = undefined
     const info = booting && (await booting)
-    if (info && engine) info.models = await checkpoints(engine.url)
+    if (info && engine) info.models = await imageCheckpoints(engine.url)
     send('frames:download', { template: name, done: true })
   } catch (err) {
     send('frames:download', { template: name, error: ctrl.signal.aborted ? 'Download cancelado. Clique em Baixar para continuar de onde parou.' : /** @type {Error} */ (err).message })
@@ -1203,6 +1212,7 @@ handle('frames:model-files', async () => {
     const norm = (/** @type {string} */ d) => (/** @type {Record<string, string>} */ ({ unet: 'diffusion_models', clip: 'text_encoders' }))[d] ?? d
     return norm(a) === norm(b)
   }
+  const usable = await imageCheckpoints(engine.url)
   const out = []
   for (const folder of MODEL_FOLDERS) {
     const res = await fetch(`${engine.url}/models/${encodeURIComponent(folder)}`)
@@ -1218,7 +1228,7 @@ handle('frames:model-files', async () => {
         name,
         bytes: found ? statSync(found.file).size : 0,
         own: !!found?.own,
-        use: folder === 'checkpoints' ? 'ckpt' : main ? `tpl:${tpl.name}` : null,
+        use: folder === 'checkpoints' ? (usable.includes(name) ? 'ckpt' : null) : main ? `tpl:${tpl.name}` : null,
         // O mesmo nome da aba Imagem e da legenda; sem fluxo da lista, a interface usa o nome do arquivo.
         title: main ? modelTitle(tpl.title) : null,
         usedBy: users.map(t => t.title),
@@ -1248,7 +1258,7 @@ handle('frames:model-remove', async (_e, folder, name) => {
   catalog = undefined
   // Com o motor dormindo, liga: a página lê os arquivos por ele logo em seguida.
   const info = await boot().catch(() => null)
-  if (info && engine) info.models = await checkpoints(engine.url)
+  if (info && engine) info.models = await imageCheckpoints(engine.url)
   return info
 })
 

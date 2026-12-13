@@ -50,6 +50,13 @@ const numberOf = (prompt, v) => Number(valueOf(prompt, v) ?? sourceOf(prompt, v)
 /** O campo é calculado pelo fluxo (e não só ligado a um nó de valor)? @param {Prompt} prompt @param {unknown} v */
 const isCalc = (prompt, v) => isLink(v) && valueOf(prompt, v) === undefined && !!sourceOf(prompt, v)
 
+/**
+ * Chaves que mandam a descrição para um modelo de texto reescrever antes de gerar (LTX: mais de 1 minuto a cada descrição nova).
+ * Desligada, vale o texto do lado on_false, que é o do usuário. @param {Prompt} prompt
+ */
+const rewriteSwitches = prompt =>
+  Object.values(prompt).filter(n => n.class_type === 'ComfySwitchNode' && isLink(n.inputs.on_false) && isLink(n.inputs.on_true) && prompt[/** @type {[string, number]} */ (n.inputs.on_true)[0]]?.class_type.startsWith('TextGenerate'))
+
 /** Latente com tamanho: o que define largura, altura e (em vídeo) o número de quadros. @param {Prompt} prompt */
 function sizeNode(prompt) {
   return Object.entries(prompt).find(([, n]) => 'width' in n.inputs && 'height' in n.inputs && !('upscale_method' in n.inputs) && /Latent/i.test(n.class_type))
@@ -92,8 +99,9 @@ export function appSpec(template, objectInfo) {
   if (positive && textField(positive)) {
     controls.push({ id: 'text', kind: 'text', label: 'Descrição', node: idOf(positive), field: /** @type {string} */ (textField(positive)), value: String(valueOf(prompt, positive.inputs[/** @type {string} */ (textField(positive))]) ?? '') })
   } else {
-    // Sem texto ligado ao amostrador: o primeiro campo de texto longo do fluxo é a descrição.
-    for (const [id, n] of Object.entries(prompt)) {
+    // Sem texto ligado ao amostrador: o que a chave de reescrever recebe; senão, o primeiro campo de texto longo do fluxo.
+    const direct = rewriteSwitches(prompt).map(n => /** @type {[string, number]} */ (n.inputs.on_false)[0])
+    for (const [id, n] of [...direct.map(id => /** @type {const} */ ([id, prompt[id]])), ...Object.entries(prompt)]) {
       const def = catalog[n.class_type]
       const field = def?.inputs.find(i => i.widget?.kind === 'text' && i.widget.multiline && typeof n.inputs[i.name] === 'string')?.name
       if (field) {
@@ -165,6 +173,7 @@ export function appPrompt(spec, v) {
     else if (c.kind === 'negative' && node && v.negative?.trim()) put(prompt, node.inputs, /** @type {string} */ (c.field), v.negative)
     else if (c.kind === 'image' && node && v.images?.[c.id]) node.inputs.image = v.images[c.id]
   }
+  for (const node of rewriteSwitches(prompt)) put(prompt, node.inputs, 'switch', false, true)
   if (spec.size && v.format && v.format in APP_FORMATS) {
     const area = spec.size[0] * spec.size[1]
     const ratio = APP_FORMATS[/** @type {keyof typeof APP_FORMATS} */ (v.format)]

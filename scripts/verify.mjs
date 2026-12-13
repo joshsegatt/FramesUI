@@ -211,6 +211,7 @@ try {
   await waitFor('modelos atuais no seletor', `[...document.querySelectorAll("${MODEL_SELECT} option")].some(o => o.value.startsWith("tpl:"))`, 60)
   const checkpoint = await js(`document.querySelector("${MODEL_SELECT}").value`)
   console.log('seletor:', await js(`[...document.querySelectorAll("${MODEL_SELECT} option")].map(o => o.innerText).join(" | ")`))
+  if (await js(`[...document.querySelectorAll("${MODEL_SELECT} option")].some(o => /ltx/i.test(o.value))`)) throw new Error('Modelo de vídeo (LTX) apareceu no seletor da aba Imagem.')
   // Um modelo que ainda não está no PC: aviso de memória, Baixar e Gerar desligado.
   if ((await choose('tpl:image_flux2_klein_text_to_image')) !== 'tpl:image_flux2_klein_text_to_image') throw new Error('Flux.2 Klein não está no seletor.')
   await waitFor('aviso de memória e Baixar', '[...document.querySelectorAll(".panel .btn")].some(b => b.innerText.startsWith("Baixar")) && !!document.querySelector(".panel .model-card + small")', 10)
@@ -403,6 +404,31 @@ try {
     await sleep(500)
     if (!(await js('!!document.querySelector(".result video")'))) throw new Error('A aba Vídeo perdeu o vídeo gerado.')
     console.log('resultado por aba: imagem e vídeo cada um na sua')
+
+    // LTX 2.3 pelo seletor "Modelo de vídeo": abre no mesmo painel e, se estiver baixado, gera 2 s com som.
+    const set = (selector, proto, value, event) => js(`(() => {
+      const el = document.querySelector(${JSON.stringify(selector)})
+      if (!el) throw new Error('Controle sumiu: ' + ${JSON.stringify(selector)})
+      Object.getOwnPropertyDescriptor(${proto}.prototype, 'value').set.call(el, ${JSON.stringify(value)})
+      el.dispatchEvent(new Event('${event}', { bubbles: true }))
+    })()`)
+    await set('select[aria-label="Modelo de vídeo"]', 'HTMLSelectElement', 'video_ltx2_3_t2v', 'change')
+    await waitFor('LTX aberto', 'document.querySelector(".app-head b")?.innerText.includes("LTX-2.3") || !!document.querySelector(".error")', 30)
+    await sleep(800)
+    console.log('LTX:', await js('document.querySelector(".app-head").innerText.replace(/\\n/g, " | ")'))
+    if (await js('!document.querySelector(".app-missing")')) {
+      await set('.panel input[type=range]', 'HTMLInputElement', '2', 'input')
+      const beforeLtx = await js('document.querySelector(".result video")?.src ?? ""')
+      await generate('um cachorro correndo na praia ao pôr do sol, com barulho de ondas')
+      await waitFor('vídeo do LTX', `(document.querySelector(".result video")?.src ?? ${JSON.stringify(beforeLtx)}) !== ${JSON.stringify(beforeLtx)} || !!document.querySelector(".error")`, 900)
+      if (await js('!!document.querySelector(".error")')) throw new Error('Gerar com o LTX falhou: ' + (await js('document.querySelector(".error").innerText')))
+      await waitFor('player carregou o LTX', 'document.querySelector(".result video")?.readyState >= 2', 30)
+      await sleep(1500)
+      console.log('LTX gerado:', await js('document.querySelector(".caption-meta").innerText'), '| duração do arquivo:', await js('document.querySelector(".result video").duration.toFixed(2)'))
+    }
+    await shot('49-ltx')
+    await js('[...document.querySelectorAll(".app-links .link")].find(b => b.innerText === "Fechar fluxo").click()')
+    await sleep(400)
   }
   await js('document.querySelectorAll(".top .tabs button")[0].click()')
   await sleep(400)
