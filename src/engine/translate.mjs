@@ -100,8 +100,9 @@ export const translateGraph = (file, type, text, chinese = false) => ({
  */
 export function readTranslation(answer, source) {
   const { quotes } = hideQuotes(source)
-  // Às vezes ele repete o formato dos exemplos ("original -> tradução"): vale o que vem depois da seta.
-  const text = String(answer ?? '').replace(/\s+/g, ' ').split(' -> ').at(-1)?.trim() ?? ''
+  const line = String(answer ?? '').replace(/\s+/g, ' ').trim()
+  // Às vezes ele repete o formato dos exemplos ("original -> tradução"): vale o que vem depois da seta, se ela não é do usuário.
+  const text = source.includes('->') ? line : line.slice(line.lastIndexOf(' -> ') + 1).replace(/^-> /, '')
   // Chinês e japonês dizem mais com menos letras: a tradução certa tem de 3 a 5 vezes o tamanho.
   const room = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(source) ? 8 : 4
   if (!text || text.length > source.length * room + 80) return null
