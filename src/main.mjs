@@ -427,9 +427,10 @@ let turn = Promise.resolve()
  * o próprio andamento em frames:run. O trabalho é registrado antes de tudo e o cancelar responde na hora, mesmo esperando a
  * vez ou com o motor ainda acordando (aí o pedido nem chega a ele: runGraph recusa sinal já cancelado).
  * @param {string} channel
- * @param {(job: { run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string) => Promise<string> }, ...args: any[]) => Promise<unknown>} fn
+ * @param {(job: { run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, foreign?: boolean) => Promise<string> }, ...args: any[]) => Promise<unknown>} fn
  *   run: entrega o grafo ao motor e espera; seconds conta só enquanto ele roda, sem a espera na fila.
- *   english: o texto em inglês para este modelo (o mesmo, se já serve ou se não dá para traduzir)
+ *   english: o texto em inglês para este modelo (o mesmo, se já serve ou se não dá para traduzir); foreign: o pedido ao lado
+ *   foi traduzido, então um texto curto sem pista de língua ("borrado, feio") também é
  */
 const handleCreate = (channel, fn) =>
   handle(channel, async (_e, runId, ...args) => {
@@ -471,7 +472,7 @@ const handleCreate = (channel, fn) =>
       )
       return { outputs, seconds: Math.round((Date.now() - started) / 1000) }
     }
-    const english = (/** @type {string} */ text, /** @type {string} */ model) => toEnglish(text, model, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating' }) })
+    const english = (/** @type {string} */ text, /** @type {string} */ model, foreign = false) => toEnglish(text, model, foreign, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating' }) })
     try {
       const result = await Promise.race([myTurn.then(() => (job.signal.aborted ? undefined : fn({ run, english }, ...args))), canceled])
       finished.push(.../** @type {Entry[]} */ ([result].flat()))
@@ -500,11 +501,11 @@ async function translator() {
   return null
 }
 /**
- * @param {string} text @param {string} model modelo que vai receber o texto (alguns leem chinês)
+ * @param {string} text @param {string} model modelo que vai receber o texto (alguns leem chinês) @param {boolean} foreign na dúvida, não é inglês
  * @param {{ signal: AbortSignal, queued: (id: string) => void, started: () => void }} job
  */
-async function toEnglish(text, model, { signal, queued, started }) {
-  if (!readSettings().translate || !needsEnglish(text, { ui: getLang(), chinese: readsChinese(model) })) return text
+async function toEnglish(text, model, foreign, { signal, queued, started }) {
+  if (!readSettings().translate || !needsEnglish(text, { ui: foreign ? '' : getLang(), chinese: readsChinese(model) })) return text
   const known = translations.get(text)
   if (known) return known
   try {
@@ -739,7 +740,7 @@ handleCreate('frames:generate', async ({ run, english }, input) => {
   const sent = await english(prompt, model)
   const styled = withStyle(input)
   // O pedido é montado antes de enviar a imagem nova: modelo que não aceita imagem recusa sem deixar arquivo para trás.
-  const fit = { prompt: styled(sent), negative: await english(negative, model), width, height, batch, seed, image: input?.image ? 'frames_pendente.png' : reuse, strength }
+  const fit = { prompt: styled(sent), negative: await english(negative, model, sent !== prompt), width, height, batch, seed, image: input?.image ? 'frames_pendente.png' : reuse, strength }
 
   let graph
   if (template) {
@@ -1137,10 +1138,12 @@ handleCreate('frames:run-app', async ({ run, english }, name, input) => {
   const text = String(input?.text ?? '').slice(0, 5000)
   if (spec.controls.some(c => c.kind === 'text') && !text.trim()) throw new Error(tr('Write what you want to generate.'))
   const sent = await english(text, t.name)
+  const negative = String(input?.negative ?? '').slice(0, 5000)
   const styled = withStyle(input)
   const { prompt, seed, size, seconds: duration } = appPrompt(spec, {
     text: styled(sent),
-    negative: await english(String(input?.negative ?? '').slice(0, 5000), t.name),
+    // A lista que veio com o fluxo foi ajustada para o modelo: vai como está.
+    negative: spec.controls.some(c => c.kind === 'negative' && c.value === negative) ? negative : await english(negative, t.name, sent !== text),
     images,
     format: typeof input?.format === 'string' ? input.format : undefined,
     seconds: Number(input?.seconds) || undefined,
@@ -1278,7 +1281,7 @@ handleCreate('frames:generate-video', async ({ run, english }, input) => {
   const styled = withStyle(input)
   const built = videoPrompt(template, known, {
     prompt: styled(sent),
-    negative: await english(String(input?.negative ?? '').slice(0, 5000), VIDEO_TEMPLATE),
+    negative: await english(String(input?.negative ?? '').slice(0, 5000), VIDEO_TEMPLATE, sent !== prompt),
     format: String(input?.format ?? '16:9'),
     quality: input?.quality === 'draft' ? 'draft' : 'full',
     seconds: Number(input?.seconds) || 3,

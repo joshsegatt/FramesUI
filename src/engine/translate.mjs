@@ -96,7 +96,9 @@ export const translateGraph = (file, type, text, again = false) => ({
 export function readTranslation(answer, source) {
   const { quotes } = hideQuotes(source)
   const text = String(answer ?? '').replace(/\s+/g, ' ').trim()
-  if (!text || text.length > source.length * 4 + 80) return null
+  // Chinês e japonês dizem mais com menos letras: a tradução certa tem de 3 a 5 vezes o tamanho.
+  const room = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(source) ? 8 : 4
+  if (!text || text.length > source.length * room + 80) return null
   if (quotes.some((_, i) => !text.includes(`[T${i + 1}]`))) return null
   if (/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(text)) return null
   return text.replace(/\s?\[T(\d+)\]/g, (m, n) => (quotes[n - 1] ? (m[0] === '[' ? '' : ' ') + quotes[n - 1] : '')).trim() || null
