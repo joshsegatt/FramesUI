@@ -7,6 +7,9 @@ const SCENES = ['deserto', 'seda', 'baleia', 'chuva']
 const now = ref(0)
 const still = ref(true)
 onMounted(() => (still.value = matchMedia('(prefers-reduced-motion: reduce)').matches))
+const film = ref<HTMLVideoElement>()
+const paused = ref(false)
+const toggle = () => (film.value?.paused ? film.value.play() : film.value?.pause())
 const next = () => (now.value = (now.value + 1) % SCENES.length)
 
 const PATHS = [
@@ -23,7 +26,7 @@ const PATHS = [
   <main class="home">
     <section class="opening">
       <Transition name="cut">
-        <video v-if="!still" :key="now" :src="withBase(`/media/${SCENES[now]}.mp4`)" :poster="withBase(`/media/${SCENES[now]}.jpg`)" autoplay muted playsinline aria-hidden="true" @ended="next" />
+        <video v-if="!still" :key="now" ref="film" :src="withBase(`/media/${SCENES[now]}.mp4`)" :poster="withBase(`/media/${SCENES[now]}.jpg`)" autoplay muted playsinline aria-hidden="true" @ended="next" @play="paused = false" @pause="paused = !film?.ended" />
         <img v-else :src="withBase('/media/deserto.jpg')" alt="" />
       </Transition>
       <div class="opening-text">
@@ -34,7 +37,10 @@ const PATHS = [
           <a class="more" :href="withBase('/guide/install')">Read the docs</a>
         </div>
       </div>
-      <p class="opening-note">Every scene here was made in FramesUI, with Z-Image and LTX 2.3.</p>
+      <p class="opening-note">
+        <span>Every scene here was made in FramesUI, with Z-Image and LTX 2.3.</span>
+        <button v-if="!still" type="button" @click="toggle">{{ paused ? 'Play' : 'Pause' }}</button>
+      </p>
     </section>
 
     <section class="show">

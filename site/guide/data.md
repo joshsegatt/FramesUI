@@ -24,7 +24,14 @@ It is called `Frames` and sits on the drive that had the most free space when yo
 | `data\logs` | The app's log |
 | `engine` | The engine. Do not change files here |
 
-To move it, close FramesUI, move the folder and set the Windows environment variable `FRAMES_HOME` to the new place.
+To use another place:
+
+1. Close FramesUI and create the new folder, such as `E:\Frames`.
+2. Move the `data` folder into it. It has your images and models.
+3. Set the Windows environment variable `FRAMES_HOME` to the new folder.
+4. Open FramesUI. It installs the engine there again, and your history and models are already in place.
+
+Then you can delete the old folder.
 
 ## History
 

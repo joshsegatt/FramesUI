@@ -1,4 +1,4 @@
-// npm run docs:media: abre o app real e grava os prints e vídeos da documentação e do README em site/public/media/<idioma>.
+// Abre o app real e grava os prints e vídeos da documentação e do README em site/public/media/<idioma>.
 // FRAMES_HOME precisa apontar para uma pasta com o motor, os modelos e um histórico apresentável. Uso: node scripts/docs-media.mjs en [cena...]
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
