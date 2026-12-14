@@ -163,7 +163,7 @@ const send = (channel, payload) => {
 
 /** Andamento na barra de tarefas: 0 a 1, 2 sem fim, -1 apaga. @param {number} value */
 const taskbar = value => {
-  if (win && !win.isDestroyed()) win.setProgressBar(value)
+  if (win && !win.isDestroyed()) win.setProgressBar(Number.isFinite(value) ? value : 2)
 }
 const showWindow = () => {
   if (!win || win.isDestroyed()) return
@@ -190,7 +190,8 @@ async function notifyDone() {
   const [last] = done.slice(-1)
   const title =
     done.length > 1 ? trn(done.length, '{0} result ready', '{0} results ready') : !done.length ? tr('The generation failed') : !last ? tr('The workflow finished') : last.kind === 'video' ? tr('Video ready') : tr('Image ready')
-  const body = (done.length ? (last?.prompt ?? '') : error).slice(0, 160)
+  // Parte da fila falhou: o aviso conta, em vez de só comemorar o que deu certo.
+  const body = (!done.length ? error : error ? `${tr('The generation failed')}: ${error}` : (last?.prompt ?? '')).slice(0, 160)
   const icon = last ? await nativeImage.createThumbnailFromPath(outputFile(last.file), { width: 256, height: 256 }).catch(() => undefined) : undefined
   notice = new Notification({ title, body, ...(icon ? { icon } : {}) })
   notice.on('click', () => {

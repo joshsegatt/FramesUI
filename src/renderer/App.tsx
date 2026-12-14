@@ -392,9 +392,9 @@ export function App() {
       else {
         setModelDl(({ [ev.template]: _, ...rest }) => rest)
         // Download do modelo escolhido na aba Imagem que parou: o motivo aparece, em vez de o botão só voltar.
-        if ('error' in ev && ev.template === tplRef.current) {
-          setError(ev.error)
-          setFirstModel(null)
+        if ('error' in ev) {
+          if (ev.template === tplRef.current) setError(ev.error)
+          setFirstModel(f => (f === ev.template ? null : f))
         }
         load()
       }
@@ -1336,6 +1336,8 @@ export function App() {
       data-panel={panelBeside || undefined}
       onDragStart={() => (ownDrag.current = true)}
       onDragEnd={() => (ownDrag.current = false)}
+      // O navegador não avisa o fim quando a miniatura arrastada saiu da tela; durante um arraste não há pointermove.
+      onPointerMove={() => (ownDrag.current = false)}
       onDragOver={e => {
         if (ownDrag.current || !dropText || !e.dataTransfer.types.includes('Files')) return
         e.preventDefault()
@@ -1823,7 +1825,8 @@ export function App() {
                       {modelDl[starter.name] ? tr('File {0} of {1} · {2}%', modelDl[starter.name].index, modelDl[starter.name].count, modelDl[starter.name].pct) : tr('Starting the download…')}
                     </span>
                     <i style={{ width: `${modelDl[starter.name]?.pct ?? 0}%` }} />
-                    <button className="btn small" onClick={() => window.api.cancelDownload(starter.name)}>{tr('Cancel')}</button>
+                    {/* Antes do primeiro aviso (motor acordando) ainda não há download para cancelar. */}
+                    {modelDl[starter.name] && <button className="btn small" onClick={() => window.api.cancelDownload(starter.name)}>{tr('Cancel')}</button>}
                     {firstModel && <small>{tr('The image starts on its own when it finishes. You can change the text until then.')}</small>}
                   </div>
                 ) : (
