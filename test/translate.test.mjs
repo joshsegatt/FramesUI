@@ -38,6 +38,10 @@ test('trecho entre aspas volta como foi escrito', () => {
   assert.equal(readTranslation('sign in the fog', source), null, 'sumiu o trecho: não serve')
 })
 
+test('tradução de texto longo em japonês cabe no limite', () => {
+  assert.ok(readTranslation('a black cat walks through a narrow alley wet with neon light, cinematic '.repeat(20), '夕暮れの路地を歩く黒猫、映画のような'.repeat(17)))
+})
+
 test('resposta que não serve é recusada', () => {
   assert.equal(readTranslation('', 'gato'), null)
   assert.equal(readTranslation(undefined, 'gato'), null)
