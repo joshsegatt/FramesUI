@@ -1,4 +1,4 @@
-# Documentação (site/): todo PR que mexe nela compila (link quebrado falha); na main, vai ao ar em framesui.org pelo GitHub Pages.
+# Documentação (site/): todo PR que mexe nela compila (link quebrado falha); na main, vai ao ar pelo GitHub Pages.
 name: Docs
 
 on:

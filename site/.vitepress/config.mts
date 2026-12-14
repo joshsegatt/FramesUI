@@ -1,23 +1,27 @@
 import { defineConfig } from 'vitepress'
 
 const REPO = 'https://github.com/joshsegatt/FramesUI'
+/** Endereço no ar. Mudar de domínio é trocar esta linha (e os links do README). */
+const SITE = 'https://joshsegatt.github.io/FramesUI/'
+const base = new URL(SITE).pathname
 const ABOUT = 'AI images and video on your own computer. No cloud, no subscription: your graphics card does the work.'
 
 export default defineConfig({
+  base,
   lang: 'en',
   title: 'FramesUI',
   description: ABOUT,
   appearance: 'force-dark',
   cleanUrls: true,
   lastUpdated: true,
-  sitemap: { hostname: 'https://framesui.org' },
+  sitemap: { hostname: SITE },
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
-    ['link', { rel: 'apple-touch-icon', href: '/icon.png' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
+    ['link', { rel: 'apple-touch-icon', href: `${base}icon.png` }],
     ['meta', { name: 'theme-color', content: '#0a0a0c' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: 'FramesUI' }],
-    ['meta', { property: 'og:image', content: 'https://framesui.org/media/en/home.jpg' }],
+    ['meta', { property: 'og:image', content: `${SITE}media/en/home.jpg` }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
   transformPageData(page) {
@@ -25,7 +29,7 @@ export default defineConfig({
     page.frontmatter.head.push(
       ['meta', { property: 'og:title', content: page.title && page.title !== 'FramesUI' ? `${page.title} · FramesUI` : 'FramesUI' }],
       ['meta', { property: 'og:description', content: page.description || ABOUT }],
-      ['link', { rel: 'canonical', href: `https://framesui.org/${page.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')}` }],
+      ['link', { rel: 'canonical', href: `${SITE}${page.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')}` }],
     )
   },
   themeConfig: {

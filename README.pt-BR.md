@@ -31,7 +31,7 @@
 
 ## Baixar
 
-**Documentação (em inglês):** [framesui.org](https://framesui.org)
+**Documentação (em inglês):** [joshsegatt.github.io/FramesUI](https://joshsegatt.github.io/FramesUI/)
 
 **[Baixe o instalador na página de versões](https://github.com/joshsegatt/FramesUI/releases/latest)** e abra o `FramesUI-Setup-<versão>.exe`.
 
