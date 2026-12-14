@@ -53,5 +53,6 @@ O GitHub roda typecheck, testes e build em todo PR e na main (`.github/workflows
 - Texto novo da interface: em inglês no código, com a tradução nos 7 arquivos de `src/locales` (o teste acusa o que faltar). README em inglês (`README.md`) e português (`README.pt-BR.md`): mudou um, muda o outro. Título de PR em inglês: é ele que vira a nota da versão.
 - Todo número na tela vem do motor ou do disco. Nada decorativo ou inventado.
 - `scripts/verify.mjs` precisa falhar quando um seletor some: uma checagem que não acha o elemento não pode passar em silêncio.
+- Testado em RX 9070 e RTX 5070 Ti (16 GB, 2026-12-14: instalação, imagem, tradução, Ampliar, Remover fundo e motor que dorme; vídeo só na AMD).
 - Suporte a placa NVIDIA e AMD é requisito: a escolha do PyTorch por placa mora em `torchArgs` e tem teste.
 - Armadilhas conhecidas: `.claude/footguns.md`.

@@ -513,12 +513,17 @@ async function toEnglish(text, model, foreign, { signal, queued, started }) {
     const by = await translator()
     if (!by || !engine) return text
     started()
-    for (const again of [false, true]) {
+    let say = text
+    for (const chinese of [false, true]) {
       /** @type {unknown} */
       let answer
-      await runGraph(engine.url, translateGraph(by.name, by.type, text, again), undefined, undefined, undefined, queued, { signal, onOutputs: o => (answer = o.out?.text?.[0]) })
+      await runGraph(engine.url, translateGraph(by.name, by.type, say, chinese), undefined, undefined, undefined, queued, { signal, onOutputs: o => (answer = o.out?.text?.[0]) })
       const english = readTranslation(answer, text)
-      if (!english) continue
+      if (!english) {
+        if (typeof answer !== 'string' || !/\p{Script=Han}/u.test(answer)) break
+        say = answer.slice(0, 5000)
+        continue
+      }
       if (translations.size > 200) translations.clear()
       translations.set(text, english)
       return english
