@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { checkModelFile } from '../src/engine/download.mjs'
+import { cutoutPrompt } from '../src/engine/cutout.mjs'
 import { upscalePrompt } from '../src/engine/upscale.mjs'
 
 const types = p => Object.values(p).map(n => n.class_type)
@@ -22,4 +23,11 @@ test('baixar: pastas de apoio do motor são aceitas (remover fundo, profundidade
   const file = directory => ({ name: 'm.safetensors', url: 'https://huggingface.co/x/m.safetensors', directory })
   for (const d of ['background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow']) checkModelFile(file(d))
   assert.throws(() => checkModelFile(file('custom_nodes')), /Unknown model folder/)
+})
+
+test('remover fundo: o recorte usa a máscara invertida do assunto e toda ligação aponta para um nó que existe', () => {
+  const p = cutoutPrompt('foto.png')
+  for (const n of Object.values(p)) for (const v of Object.values(n.inputs)) if (Array.isArray(v)) assert.ok(v[0] in p, `${n.class_type} liga em ${v[0]}`)
+  assert.equal(p[p.cut.inputs.alpha[0]].class_type, 'InvertMask')
+  assert.equal(p.save.inputs.images[0], 'cut')
 })

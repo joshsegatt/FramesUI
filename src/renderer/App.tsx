@@ -15,6 +15,7 @@ import {
   Image as ImageIcon,
   Play,
   PuzzlePiece,
+  Scissors,
   Queue,
   SlidersHorizontal,
   SquareHalf,
@@ -41,12 +42,12 @@ import { Templates } from './Templates'
 import { Extensions } from './Extensions'
 import { Models } from './Models'
 import { facts, Gallery, inputSrc, modelLabel, src, Thumb } from './Gallery'
-import { fitOf as fitOf_, gbs, modelName, starterOf } from './fit'
+import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { newRun, onRunEvent, runState, type Run } from './queue'
 import { Compare, UpscaleButton } from './Upscale'
 import { getLang, LANGS, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { VIDEO_SIZES } from '../engine/video.mjs'
-import type { AppInfo, AppRequest, BootInfo, Entry, GenerateParams, ImageModel, MemorySetting, SavedParams, Status, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import type { AppInfo, AppRequest, BootInfo, Entry, GenerateParams, ImageModel, MemorySetting, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
@@ -175,6 +176,7 @@ const icons = {
   settings: SlidersHorizontal,
   caret: CaretDown,
   compare: SquareHalf,
+  cutout: Scissors,
 } satisfies Record<string, PhosphorIcon>
 
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
@@ -265,6 +267,9 @@ export function App() {
   // Ampliar: o modelo dele, a comparação com a original e a foto do PC aberta no palco.
   const [upscaler, setUpscaler] = useState<UpscaleInfo | null>(null)
   const [comparing, setComparing] = useState(true)
+  // Remover fundo: o modelo dele e a imagem que espera o download (na primeira vez).
+  const [cutter, setCutter] = useState<ToolInfo | null>(null)
+  const [cutWait, setCutWait] = useState<{ from: Entry | Photo; downloading: boolean } | null>(null)
   const [photo, setPhoto] = useState<Photo | null>(null)
   // Extensão para abrir em destaque na tela Extensões (vinda do editor: "este fluxo precisa da extensão X").
   const [extFocus, setExtFocus] = useState<string | null>(null)
@@ -295,7 +300,8 @@ export function App() {
   // Trocou o resultado na tela: a confirmação de excluir era do anterior.
   useEffect(() => {
     setConfirmTrash(false)
-    setComparing(true)
+    setCutWait(w => (w?.downloading ? w : null))
+    setComparing(current?.tool !== 'cutout') // o recorte abre inteiro, sobre o xadrez da transparência
   }, [current?.file])
   const narrow = useNarrow()
   // Aba Vídeo sem o modelo e sem vídeo escolhido: o aviso de baixar toma a tela (não há campo de texto).
@@ -385,8 +391,11 @@ export function App() {
           setModel(m => (m.startsWith(TPL) && !list.some(t => TPL + t.name === m) ? '' : m) || boot.models[0] || (list.find(t => !t.missing) ? TPL + list.find(t => !t.missing)!.name : ''))
         })
         .catch(() => {})
-        .then(() => window.api.upscaleInfo())
-        .then(setUpscaler)
+        .then(() => window.api.tools())
+        .then(t => {
+          setUpscaler(t.upscale)
+          setCutter(t.cutout)
+        })
         .catch(() => {})
         .then(() => window.api.translator())
         .then(setTranslate)
@@ -400,6 +409,10 @@ export function App() {
         if ('error' in ev) {
           if (ev.template === tplRef.current) setError(ev.error)
           setFirstModel(f => (f === ev.template ? null : f))
+          if (ev.template === cutterRef.current) {
+            setError(ev.error)
+            setCutWait(null)
+          }
         }
         load()
       }
@@ -432,6 +445,8 @@ export function App() {
   const addSaved = useCallback((entries: Entry[]) => setHistory(list => [...entries, ...list.filter(e => !entries.some(n => n.file === e.file))]), [])
 
   const tplName = model.startsWith(TPL) ? model.slice(TPL.length) : null
+  const cutterRef = useRef(cutter?.template)
+  cutterRef.current = cutter?.template
   const tplRef = useRef(tplName)
   tplRef.current = tplName
   const tpl = tplName ? imageModels.find(t => t.name === tplName) : undefined
@@ -549,20 +564,20 @@ export function App() {
     const [first] = entries
     addSaved(entries)
     if (awayRef.current !== (first.kind === 'video' ? 'video' : 'image')) transition(() => show(first))
-    setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
+    setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
   }
 
-  // Ampliar um resultado ou a foto do PC que está no palco.
-  async function upscale(factor: 2 | 4, from: Entry | NonNullable<typeof photo>) {
+  // Ferramentas (Ampliar, Remover fundo) num resultado ou na foto do PC que está no palco.
+  async function useTool(from: Entry | Photo, title: string, label: string, call: (run: string, source: ToolSource) => Promise<Entry>) {
     const saved = 'file' in from
     const run = crypto.randomUUID()
     setError('')
     setAnnounce('')
     // A foto fecha ao entrar na fila e o endereço dela deixa de valer: a prévia usa uma cópia.
     const image = saved ? src(from) : URL.createObjectURL(new Blob([from.bytes as BlobPart]))
-    enqueue(newRun(run, 'image', tr('Upscale {0}x: {1}', factor, saved ? from.prompt : from.name), { title: tr('Upscaling'), image }))
+    enqueue(newRun(run, 'image', label, { title, image }))
     try {
-      finish([await window.api.upscale(run, saved ? { factor, file: from.file } : { factor, image: from.bytes, name: from.name, width: from.width, height: from.height })])
+      finish([await call(run, saved ? { file: from.file } : { image: from.bytes, name: from.name, width: from.width, height: from.height })])
     } catch (err) {
       setError(message(err))
     } finally {
@@ -570,6 +585,48 @@ export function App() {
       if (!saved) URL.revokeObjectURL(image)
     }
   }
+  const nameOf = (from: Entry | Photo) => ('file' in from ? from.prompt : from.name)
+  const upscale = (factor: 2 | 4, from: Entry | Photo) =>
+    useTool(from, tr('Upscaling'), tr('Upscale {0}x: {1}', factor, nameOf(from)), (run, source) => window.api.upscale(run, { factor, ...source }))
+  // Na primeira vez falta o modelo: a imagem espera o download e segue sozinha.
+  const removeBackground = (from: Entry | Photo) => {
+    if (cutter?.missing) return setCutWait({ from, downloading: false })
+    setCutWait(null)
+    void useTool(from, tr('Removing the background'), tr('Remove background: {0}', nameOf(from)), window.api.cutout)
+  }
+  useEffect(() => {
+    if (cutWait?.downloading && cutter?.missing === 0) removeBackground(cutWait.from)
+  }, [cutter]) // eslint-disable-line react-hooks/exhaustive-deps
+  const cutNotice = cutWait && cutter && (
+    <span className="confirm" role="group" aria-label={tr('Remove background')}>
+      {cutWait.downloading ? (
+        <>
+          {modelDl[cutter.template] ? tr('Downloading the model · {0}%', modelDl[cutter.template].pct) : tr('Starting the download…')}
+          {modelDl[cutter.template] && (
+            <button className="btn small" onClick={() => window.api.cancelDownload(cutter.template)}>
+              {tr('Cancel')}
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          {tr('The first time, Frames downloads the model that removes backgrounds: {0}.', size(cutter.size))}
+          <button className="btn small" onClick={() => setCutWait(null)} autoFocus>
+            {tr('Cancel')}
+          </button>
+          <button
+            className="btn small primary"
+            onClick={() => {
+              setCutWait({ ...cutWait, downloading: true })
+              window.api.download(cutter.template).catch(err => (setError(message(err)), setCutWait(null)))
+            }}
+          >
+            {tr('Download and remove')}
+          </button>
+        </>
+      )}
+    </span>
+  )
   /** Lê e confere uma foto do PC (botão, arrastar ou colar); o que não dá para usar vira aviso na tela. */
   async function readPhoto(file: File): Promise<Photo | null> {
     try {
@@ -595,7 +652,7 @@ export function App() {
     if (photo) URL.revokeObjectURL(photo.url)
     setPhoto(null)
   }
-  const upscaleButton = (from: Entry | NonNullable<typeof photo>) => (
+  const upscaleButton = (from: Entry | Photo) => (
     <UpscaleButton
       width={from.width}
       height={from.height}
@@ -1714,16 +1771,28 @@ export function App() {
                     <span className="caption-meta">
                       {tr('Your photo · {0}×{1}', photo.width, photo.height)}
                     </span>
-                    {upscaleButton(photo)}
-                    {takesImage && !appActive && (
-                      <button className="btn small" onClick={startFromPhoto} title={tr('The next image starts from this photo')}>
-                        <Icon size={15}>{icons.image}</Icon>
-                        {tr('Use as input image')}
-                      </button>
+                    {cutWait?.from === photo && cutNotice ? (
+                      cutNotice
+                    ) : (
+                      <>
+                        {upscaleButton(photo)}
+                        {cutter && (
+                          <button className="btn small" onClick={() => removeBackground(photo)}>
+                            <Icon size={15}>{icons.cutout}</Icon>
+                            {tr('Remove background')}
+                          </button>
+                        )}
+                        {takesImage && !appActive && (
+                          <button className="btn small" onClick={startFromPhoto} title={tr('The next image starts from this photo')}>
+                            <Icon size={15}>{icons.image}</Icon>
+                            {tr('Use as input image')}
+                          </button>
+                        )}
+                        <button className="btn small" onClick={closePhoto}>
+                          {tr('Close photo')}
+                        </button>
+                      </>
                     )}
-                    <button className="btn small" onClick={closePhoto}>
-                      {tr('Close photo')}
-                    </button>
                   </figcaption>
                 </figure>
               ) : current ? (
@@ -1731,9 +1800,9 @@ export function App() {
                   {current.kind === 'video' ? (
                     <video src={src(current)} controls autoPlay loop muted playsInline aria-label={current.prompt} />
                   ) : current.tool && current.startImage && comparing ? (
-                    <Compare before={inputSrc(current.startImage)} after={src(current)} width={current.width} height={current.height} alt={current.prompt} />
+                    <Compare before={inputSrc(current.startImage)} after={src(current)} label={current.tool === 'cutout' ? tr('No background') : tr('Upscaled')} width={current.width} height={current.height} alt={current.prompt} />
                   ) : (
-                    <img src={src(current)} alt={current.prompt} />
+                    <img src={src(current)} alt={current.prompt} data-cutout={current.tool === 'cutout' || undefined} />
                   )}
                   <figcaption>
                     {/* De onde veio: o texto e o modelo que fizeram esta imagem (o painel ao lado é a próxima geração). */}
@@ -1761,6 +1830,8 @@ export function App() {
                           {tr('Delete')}
                         </button>
                       </span>
+                    ) : cutNotice && cutWait?.from === current ? (
+                      cutNotice
                     ) : (
                       <>
                         {current.tool && current.startImage && (
@@ -1794,6 +1865,7 @@ export function App() {
                         {/* Menu nativo (popover): fecha com Esc ou clique fora; cada item fecha o menu ao agir. */}
                         <div className="menu" id="result-more" popover="auto">
                           {[
+                            cutter && current.kind !== 'video' && current.tool !== 'cutout' && { label: tr('Remove background'), icon: icons.cutout, act: () => removeBackground(current) },
                             { label: tr('Open in Workflow'), icon: icons.flow, act: () => openInFlow(current) },
                             current.kind !== 'video' && { label: copied ? tr('Image copied') : tr('Copy image'), icon: copied ? icons.check : icons.copy, act: () => copy(current.file) },
                             { label: tr('Show in folder'), icon: icons.folder, act: () => window.api.reveal(current.file) },
@@ -1918,7 +1990,7 @@ export function App() {
                 {!isVideo && (
                   <label className="btn small file">
                     <Icon size={15}>{icons.image}</Icon>
-                    {tr('Upscale a photo of yours')}
+                    {tr('Open a photo of yours')}
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp"

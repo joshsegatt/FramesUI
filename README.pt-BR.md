@@ -91,6 +91,10 @@ Tudo o que você gera fica no **Histórico**, sem limite, e dá para achar por u
 
 <img src="docs/img/ampliar.jpg" alt="Original e ampliada lado a lado" width="100%">
 
+### Remover fundo
+
+**Remover fundo**, nas ações de um resultado ou de uma foto sua, recorta o assunto e salva um PNG transparente. Leva cerca de um segundo; na primeira vez ele baixa o modelo (410 MB).
+
 ### Vídeo
 
 Texto para vídeo e imagem para vídeo com o Wan 2.2 ou, com som, o LTX 2.3, em formato widescreen, vertical ou quadrado. Uma imagem inicial vira o primeiro quadro.

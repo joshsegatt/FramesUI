@@ -91,6 +91,10 @@ Everything you generate stays in **History**, with no limit, and you find it by 
 
 <img src="docs/img/en/upscale.jpg" alt="Original and upscaled image side by side" width="100%">
 
+### Remove the background
+
+**Remove background**, in the actions of a result or of a photo of yours, cuts out the subject and saves a transparent PNG. It takes about a second; the first time, it downloads the model (410 MB).
+
 ### Video
 
 Text to video and image to video with Wan 2.2 or, with sound, LTX 2.3, in widescreen, vertical or square. A first frame becomes the start of the video.

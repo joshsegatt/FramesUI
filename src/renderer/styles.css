@@ -812,6 +812,11 @@ button.reading[data-on] svg {
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 30px 70px rgb(0 0 0 / 0.8);
   animation: reveal-result 1.1s var(--ease);
 }
+/* Fundo transparente: o xadrez mostra onde não há nada. */
+.result img[data-cutout],
+.result .compare-side:last-child .compare-pane img {
+  background: repeating-conic-gradient(#2a2a30 0 25%, #1b1b20 0 50%) 0 0 / 20px 20px;
+}
 /* O resultado chega: sai do desfoque com um clarão curto. */
 @keyframes reveal-result {
   from {

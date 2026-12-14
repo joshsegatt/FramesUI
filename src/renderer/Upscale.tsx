@@ -64,8 +64,8 @@ export function UpscaleButton({ width, height, info, download, onPick, onDownloa
   )
 }
 
-/** Original e ampliada lado a lado, no tamanho real da ampliada: rolar ou arrastar uma move a outra. */
-export function Compare({ before, after, width, height, alt }: { before: string; after: string; width: number; height: number; alt: string }) {
+/** Original e resultado de uma ferramenta lado a lado, no tamanho real do resultado: rolar ou arrastar uma move a outra. */
+export function Compare({ before, after, label, width, height, alt }: { before: string; after: string; label: string; width: number; height: number; alt: string }) {
   const left = useRef<HTMLDivElement>(null)
   const right = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number } | null>(null)
@@ -109,7 +109,7 @@ export function Compare({ before, after, width, height, alt }: { before: string;
   return (
     <div className="compare">
       {pane(left, before, tr('Original'))}
-      {pane(right, after, tr('Upscaled'))}
+      {pane(right, after, label)}
     </div>
   )
 }
