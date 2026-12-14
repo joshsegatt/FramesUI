@@ -65,8 +65,9 @@ const writeSettings = s => {
   writeFileSync(settingsFile, JSON.stringify(s))
 }
 
-// Idioma: o que o usuário escolheu em Ajustes ou, em "auto", o do Windows. FRAMES_LANG força um nas provas do app.
-const applyLang = (/** @type {string} */ setting) => setLang(setting in LANGS ? setting : matchLang(app.getPreferredSystemLanguages()))
+// Idioma: o que o usuário escolheu em Ajustes ou, em "auto", o em que o Windows aparece (getLocale; a lista de preferidos pode
+// trazer outro na frente). FRAMES_LANG força um nas provas do app.
+const applyLang = (/** @type {string} */ setting) => setLang(setting in LANGS ? setting : matchLang([app.getLocale(), ...app.getPreferredSystemLanguages()]))
 // A interface precisa do idioma antes do primeiro desenho: o preload pergunta uma vez, na abertura.
 ipcMain.on('frames:lang', e => (e.returnValue = { setting: readSettings().lang, lang: getLang() }))
 
