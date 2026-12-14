@@ -31,3 +31,10 @@ export function fitOf(bytes: number, vramGb: number, ramGb: number): Fit | null 
   if (need <= vramGb + ramGb) return { level: 'slow', short: tr('Will be slow'), text: tr("Will be slow: large for the {0} GB card and the PC's {1} GB", vramGb, ramGb) }
   return { level: 'no', short: tr('Does not fit'), text: tr('Does not fit: it needs {0}, the card has {1} GB and the PC {2} GB', gbs(bytes), vramGb, ramGb) }
 }
+
+// Por onde começar quem não tem nenhum modelo: boa qualidade, uso livre e o menor download que roda bem na maioria das placas.
+const STARTERS = ['image_z_image_turbo_int8', 'image_z_image_turbo', 'image_anima_base_v1']
+/** O modelo indicado para a primeira imagem: o primeiro da ordem acima que cabe bem; se nenhum couber, o menor da lista. */
+export function starterOf<T extends { name: string; size: number }>(list: T[], vramGb: number, ramGb: number): T | undefined {
+  return STARTERS.map(n => list.find(m => m.name === n)).find(m => m && fitOf(m.size, vramGb, ramGb)?.level === 'ok') ?? [...list].sort((a, b) => a.size - b.size)[0]
+}

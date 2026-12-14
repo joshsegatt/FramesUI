@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import {
   CaretDown,
   Check,
@@ -40,7 +40,8 @@ import { Galaxy } from './Galaxy'
 import { Templates } from './Templates'
 import { Extensions } from './Extensions'
 import { Models } from './Models'
-import { fitOf as fitOf_, gbs, modelName } from './fit'
+import { facts, Gallery, inputSrc, modelLabel, src, Thumb } from './Gallery'
+import { fitOf as fitOf_, gbs, modelName, starterOf } from './fit'
 import { newRun, onRunEvent, runState, type Run } from './queue'
 import { Compare, UpscaleButton } from './Upscale'
 import { getLang, LANGS, msg, num, setLang, tr, trn } from '../i18n.mjs'
@@ -106,8 +107,6 @@ function useNarrow() {
   return narrow
 }
 
-// Nome do modelo para gente: arquivo vira nome legível; fluxo pronto já vem com o título.
-const modelLabel = (m: string) => (/\.(safetensors|ckpt|gguf)$/i.test(m) ? modelName(m) : m)
 // Nome de uma miniatura para o leitor de tela: começo do texto e quando foi gerada (várias têm o mesmo texto).
 const thumbName = (e: Entry) => {
   const d = new Date(e.at)
@@ -130,42 +129,7 @@ const thumbNames = (list: Entry[]) => {
 }
 // Mensagem do motor quando o usuário cancela (client.mjs).
 const CANCELED = msg('Generation canceled.')
-// "ampliada 2x · 2688×1536 · 25 passos · seed 42 · 7s"
-const facts = (e: Entry) =>
-  [
-    e.factor && tr('upscaled {0}x', e.factor),
-    `${e.width}×${e.height}`,
-    e.kind === 'video' && e.duration && tr('{0}s of video', e.duration),
-    e.steps && tr('{0} steps', e.steps),
-    `seed ${e.seed}`,
-    `${e.seconds}s`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-const src = (e: Entry) => `frames://output/${encodeURIComponent(e.file)}`
-const inputSrc = (name: string) => `frames://input/${encodeURIComponent(name)}`
 const snap = (n: number) => Math.max(512, Math.round(n / 64) * 64)
-
-/** Miniatura de uma geração: vídeo toca ao passar o mouse. */
-function Thumb({ e, style }: { e: Entry; style?: CSSProperties }) {
-  // Ampliada tem dezenas de megapixels: a miniatura usa a original.
-  if (e.kind !== 'video') return <img src={e.tool && e.startImage ? inputSrc(e.startImage) : src(e)} alt="" loading="lazy" style={style} />
-  return (
-    <video
-      src={src(e)}
-      muted
-      loop
-      playsInline
-      preload="metadata"
-      style={style}
-      onMouseEnter={ev => ev.currentTarget.play().catch(() => {})}
-      onMouseLeave={ev => {
-        ev.currentTarget.pause()
-        ev.currentTarget.currentTime = 0
-      }}
-    />
-  )
-}
 
 // Troca de tela com transição do próprio navegador (some sozinha quando o movimento está reduzido).
 const transition = (fn: () => void) => {
@@ -221,6 +185,9 @@ const MEMORY_MODES: { key: MemorySetting; label: string; text: string }[] = [
   { key: 'economy', label: msg('Economy'), text: msg('Model weights in fp8: uses about half the memory, with a small loss of detail.') },
   { key: 'max', label: msg('Maximum quality'), text: msg("Weights at their original precision. What does not fit on the card stays in the PC's memory, more slowly.") },
 ]
+
+/** Foto do PC aberta na tela. */
+type Photo = { url: string; bytes: Uint8Array; name: string; width: number; height: number }
 
 export function App() {
   const [boot, setBoot] = useState<BootInfo | null>(null)
@@ -284,6 +251,11 @@ export function App() {
   const [imageModels, setImageModels] = useState<ImageModel[]>([])
   const [modelDl, setModelDl] = useState<Record<string, { pct: number; index: number; count: number }>>({})
   const [inImage, setInImage] = useState<{ url: string; bytes: Uint8Array | null; name: string } | null>(null)
+  // Primeira imagem com um clique: o modelo que está baixando e, pronto, já gera.
+  const [firstModel, setFirstModel] = useState<string | null>(null)
+  // Foto do Explorador sendo arrastada sobre a tela (a que sai do próprio app não conta).
+  const [dragging, setDragging] = useState(false)
+  const ownDrag = useRef(false)
   const [strength, setStrength] = useState(0.6)
   const [memoryBusy, setMemoryBusy] = useState(false)
   // Idioma escolhido em Ajustes ("auto": o do Windows). Trocar redesenha a tela na hora, sem perder o que está nela.
@@ -291,7 +263,7 @@ export function App() {
   // Ampliar: o modelo dele, a comparação com a original e a foto do PC aberta no palco.
   const [upscaler, setUpscaler] = useState<UpscaleInfo | null>(null)
   const [comparing, setComparing] = useState(true)
-  const [photo, setPhoto] = useState<{ url: string; bytes: Uint8Array; name: string; width: number; height: number } | null>(null)
+  const [photo, setPhoto] = useState<Photo | null>(null)
   // Extensão para abrir em destaque na tela Extensões (vinda do editor: "este fluxo precisa da extensão X").
   const [extFocus, setExtFocus] = useState<string | null>(null)
   // Modo App: um fluxo pronto aberto no modo simples, com os controles dele no painel.
@@ -366,6 +338,7 @@ export function App() {
       window.api.onInstallStep(setStep),
       window.api.onUpdate(setUpdate),
       window.api.onRun(ev => setRuns(list => onRunEvent(list, ev))),
+      window.api.onOpen(e => openRef.current(e)),
     ]
     window.api.updateState().then(u => u && setUpdate(u)).catch(() => {})
     start()
@@ -418,6 +391,11 @@ export function App() {
       if ('received' in ev) setModelDl(d => ({ ...d, [ev.template]: { pct: ev.total ? Math.floor((ev.received / ev.total) * 100) : 0, index: ev.index, count: ev.count } }))
       else {
         setModelDl(({ [ev.template]: _, ...rest }) => rest)
+        // Download do modelo escolhido na aba Imagem que parou: o motivo aparece, em vez de o botão só voltar.
+        if ('error' in ev && ev.template === tplRef.current) {
+          setError(ev.error)
+          setFirstModel(null)
+        }
         load()
       }
     })
@@ -449,6 +427,8 @@ export function App() {
   const addSaved = useCallback((entries: Entry[]) => setHistory(list => [...entries, ...list.filter(e => !entries.some(n => n.file === e.file))]), [])
 
   const tplName = model.startsWith(TPL) ? model.slice(TPL.length) : null
+  const tplRef = useRef(tplName)
+  tplRef.current = tplName
   const tpl = tplName ? imageModels.find(t => t.name === tplName) : undefined
   const takesImage = tplName ? !!tpl?.img2img : !!model
   const appHas = (kind: AppInfo['controls'][number]['kind']) => !!app?.controls.some(c => c.kind === kind)
@@ -583,19 +563,26 @@ export function App() {
       if (!saved) URL.revokeObjectURL(image)
     }
   }
-  async function openPhoto(file: File | undefined) {
-    if (!file) return
+  /** Lê e confere uma foto do PC (botão, arrastar ou colar); o que não dá para usar vira aviso na tela. */
+  async function readPhoto(file: File): Promise<Photo | null> {
     try {
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error(file.type)
       const bitmap = await createImageBitmap(file)
       const { width, height } = bitmap
       bitmap.close()
-      closePhoto()
-      setPhoto({ url: URL.createObjectURL(file), bytes: new Uint8Array(await file.arrayBuffer()), name: file.name, width, height })
-      setAway('image')
       setError('')
+      return { url: URL.createObjectURL(file), bytes: new Uint8Array(await file.arrayBuffer()), name: file.name, width, height }
     } catch {
       setError(tr('I could not open this image. Use PNG, JPG or WEBP.'))
+      return null
     }
+  }
+  async function openPhoto(file: File | undefined) {
+    const got = file && (await readPhoto(file))
+    if (!got) return
+    closePhoto()
+    setPhoto(got)
+    setAway('image')
   }
   const closePhoto = () => {
     if (photo) URL.revokeObjectURL(photo.url)
@@ -741,10 +728,11 @@ export function App() {
   }
   async function pickAppImage(id: string, file: File | undefined) {
     if (!file) return
+    const got = await readPhoto(file)
+    if (!got) return
     const old = appImages[id]
     if (old?.bytes) URL.revokeObjectURL(old.url)
-    const bytes = new Uint8Array(await file.arrayBuffer())
-    setAppImages(list => ({ ...list, [id]: { url: URL.createObjectURL(file), bytes, name: file.name } }))
+    setAppImages(list => ({ ...list, [id]: got }))
   }
 
   async function openTemplate(name: string, title: string) {
@@ -757,23 +745,63 @@ export function App() {
   }
 
   async function pickStart(file: File | undefined) {
-    if (!file) return
+    const got = file && (await readPhoto(file))
+    if (!got) return
     if (startImage) URL.revokeObjectURL(startImage.url)
-    setStartImage({ url: URL.createObjectURL(file), bytes: new Uint8Array(await file.arrayBuffer()), name: file.name })
+    setStartImage(got)
   }
   const clearStart = () => {
     if (startImage) URL.revokeObjectURL(startImage.url)
     setStartImage(null)
   }
   async function pickIn(file: File | undefined) {
-    if (!file) return
+    const got = file && (await readPhoto(file))
+    if (!got) return
     if (inImage) URL.revokeObjectURL(inImage.url)
-    setInImage({ url: URL.createObjectURL(file), bytes: new Uint8Array(await file.arrayBuffer()), name: file.name })
+    setInImage(got)
   }
   const clearIn = () => {
     if (inImage) URL.revokeObjectURL(inImage.url)
     setInImage(null)
   }
+
+  // A foto do palco vira o ponto de partida da próxima geração (o painel mostra ela e a força da mudança).
+  const startFromPhoto = () => {
+    if (inImage) URL.revokeObjectURL(inImage.url)
+    setInImage(photo)
+    setPhoto(null)
+    setLevel('basic')
+  }
+
+  // Arrastar ou colar uma foto: abre no palco, ou entra onde a aba pede uma imagem (primeiro quadro do vídeo, fluxo aberto).
+  const appSlots = appActive ? app!.controls.filter(c => c.kind === 'image') : []
+  const dropText = !boot || (view !== 'image' && view !== 'video') || videoGate
+    ? null
+    : appSlots.length
+      ? tr('Drop to use it in the workflow')
+      : !isVideo
+        ? tr('Drop to open the photo')
+        : appActive
+          ? null // este fluxo de vídeo não recebe imagem
+          : tr('Drop to use it as the first frame')
+  const takePhoto = (file: File | undefined) => {
+    if (!file || !dropText) return
+    if (appSlots.length) void pickAppImage((appSlots.find(c => !appImages[c.id]) ?? appSlots[0]).id, file)
+    else void (isVideo ? pickStart(file) : openPhoto(file))
+  }
+  const takeRef = useRef(takePhoto)
+  takeRef.current = takePhoto
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const file = [...(e.clipboardData?.files ?? [])].find(f => f.type.startsWith('image/'))
+      // Copiado com texto junto (Word, navegador) e o cursor num campo: cola o texto, como sempre.
+      const typing = e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement
+      if (!file || (typing && e.clipboardData!.types.includes('text/plain'))) return
+      takeRef.current(file)
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [])
 
   // Ajustes: troca o modo de memória (o motor liga de novo nele).
   async function changeMemory(next: MemorySetting) {
@@ -813,8 +841,32 @@ export function App() {
     go(entry.kind === 'video' ? 'video' : 'image')
   }
 
+  const openRef = useRef(open)
+  openRef.current = open
+  const openEntry = useCallback((e: Entry) => openRef.current(e), [])
+
+  // Nenhum modelo de imagem no PC: um clique baixa o indicado para a placa e gera a primeira imagem quando ele chega.
+  const starter = boot && !boot.models.length && imageModels.length > 0 && imageModels.every(t => t.missing) ? starterOf(imageModels, boot.vramGb, boot.ramGb) : undefined
+  const starterFull = !!starter && !!status && status.diskFreeGb * 2 ** 30 < starter.size
+  const beginWith = (name: string) => {
+    setError('')
+    setModel(TPL + name)
+    if (!prompt.trim()) setPrompt((chosenStyle ?? STYLES[0]).example)
+    setFirstModel(name)
+    window.api.download(name, true).catch(err => {
+      setError(message(err))
+      setFirstModel(null)
+    })
+  }
+  useEffect(() => {
+    if (!firstModel || imageModels.find(t => t.name === firstModel)?.missing !== 0) return
+    setFirstModel(null)
+    // Na aba Vídeo, num fluxo aberto ou com outro modelo escolhido, a pessoa já está em outra coisa: o modelo só fica pronto.
+    if (!isVideo && !appActive && tplName === firstModel) void generate()
+  }, [firstModel, imageModels]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const modeName = boot?.memory.mode === 'economy' ? tr('Economy') : tr('Maximum quality')
-  const favorites = history.filter(e => e.fav)
+  const favorites = useMemo(() => history.filter(e => e.fav), [history])
   const favNames = thumbNames(favorites.slice(0, 4))
   const recentNames = thumbNames(history.slice(0, 8))
   const thumbFor = (m: string) => {
@@ -1064,7 +1116,7 @@ export function App() {
                 <img src={thumbFor(model)} alt="" />
                 <span>
                   <b>{tpl ? tpl.title : model && !tplName ? modelName(model) : tr('No model')}</b>
-                  <small>{tpl ? `${gbs(tpl.size)} · ${tpl.missing ? tr('not downloaded') : tr('installed')}` : tr('Image · installed')}</small>
+                  <small>{tpl ? `${gbs(tpl.size)} · ${tpl.missing ? tr('not downloaded') : tr('installed')}` : model ? tr('Image · installed') : tr('Choose a model')}</small>
                 </span>
                 <Icon size={14}>{icons.caret}</Icon>
                 {/* A lista nativa abre por cima do card: acessível pelo teclado e pelo leitor de tela. */}
@@ -1277,30 +1329,33 @@ export function App() {
     </button>
   )
 
-  const gallery = (list: Entry[], empty: string) =>
-    list.length ? (
-      <ul className="tiles">
-        {list.map(e => (
-          <li key={e.file}>
-            <button onClick={() => open(e)}>
-              <Thumb e={e} style={{ aspectRatio: `${e.width} / ${e.height}` }} />
-              <span>{e.prompt}</span>
-              <small>
-                {facts(e)}
-              </small>
-            </button>
-          </li>
-        ))}
-      </ul>
-    ) : (
-      <div className="empty">
-        <Galaxy />
-        <p>{empty}</p>
-      </div>
-    )
-
   return (
-    <div className="app" data-view={view} data-panel={panelBeside || undefined}>
+    <div
+      className="app"
+      data-view={view}
+      data-panel={panelBeside || undefined}
+      onDragStart={() => (ownDrag.current = true)}
+      onDragEnd={() => (ownDrag.current = false)}
+      onDragOver={e => {
+        if (ownDrag.current || !dropText || !e.dataTransfer.types.includes('Files')) return
+        e.preventDefault()
+        setDragging(true)
+      }}
+      onDragLeave={e => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false)
+      }}
+      onDrop={e => {
+        if (!dragging) return
+        e.preventDefault()
+        setDragging(false)
+        takePhoto(e.dataTransfer.files[0])
+      }}
+    >
+      {dragging && dropText && (
+        <div className="flow-drop" aria-hidden="true">
+          {dropText}
+        </div>
+      )}
       {(view === 'image' || view === 'video') && boot && !videoGate && (
         // Primeira parada do Tab: vai direto ao campo de texto sem passar pela lateral.
         <button className="skip" onClick={() => document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()}>
@@ -1525,21 +1580,9 @@ export function App() {
             )}
           </div>
         ) : view === 'history' ? (
-          <section className="page">
-            <header>
-              <h1>{tr('History')}</h1>
-              <span>{trn(history.length, '{0} image', '{0} images')}</span>
-            </header>
-            {gallery(history, tr('Nothing generated yet. The images you create show up here.'))}
-          </section>
+          <Gallery key="history" title={tr('History')} list={history} empty={tr('Nothing generated yet. The images you create show up here.')} onOpen={openEntry} />
         ) : view === 'favorites' ? (
-          <section className="page">
-            <header>
-              <h1>{tr('Favorites')}</h1>
-              <span>{trn(favorites.length, '{0} image', '{0} images')}</span>
-            </header>
-            {gallery(favorites, tr('Mark an image with the star and it stays saved here.'))}
-          </section>
+          <Gallery key="favorites" title={tr('Favorites')} list={favorites} empty={tr('Mark an image with the star and it stays saved here.')} onOpen={openEntry} />
         ) : view === 'extensions' ? (
           <Extensions boot={boot} onBoot={setBoot} focus={extFocus} onFocusDone={() => setExtFocus(null)} />
         ) : view === 'settings' ? (
@@ -1643,6 +1686,12 @@ export function App() {
                       {tr('Your photo · {0}×{1}', photo.width, photo.height)}
                     </span>
                     {upscaleButton(photo)}
+                    {takesImage && !appActive && (
+                      <button className="btn small" onClick={startFromPhoto} title={tr('The next image starts from this photo')}>
+                        <Icon size={15}>{icons.image}</Icon>
+                        {tr('Use as input image')}
+                      </button>
+                    )}
                     <button className="btn small" onClick={closePhoto}>
                       {tr('Close photo')}
                     </button>
@@ -1758,6 +1807,34 @@ export function App() {
               )}
             </section>
 
+            {starter && !isVideo && !appActive && (
+              <section className="starter" aria-label={tr('First image')}>
+                <img src={`frames://template/${encodeURIComponent(`${starter.name}-1.webp`)}`} alt="" />
+                <div>
+                  <h2>{tr('Make your first image with {0}', starter.title)}</h2>
+                  <p>
+                    {[tr('One download of {0}', gbs(starter.size)), fitOf(starter.size)?.text].filter(Boolean).join(' · ')}
+                  </p>
+                  {starterFull && <p className="warn">{tr('There is not enough space on {0}: {1} GB free.', status!.disk, num(status!.diskFreeGb))}</p>}
+                </div>
+                {starter.name in modelDl || firstModel ? (
+                  <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', starter.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[starter.name]?.pct ?? 0}>
+                    <span>
+                      {modelDl[starter.name] ? tr('File {0} of {1} · {2}%', modelDl[starter.name].index, modelDl[starter.name].count, modelDl[starter.name].pct) : tr('Starting the download…')}
+                    </span>
+                    <i style={{ width: `${modelDl[starter.name]?.pct ?? 0}%` }} />
+                    <button className="btn small" onClick={() => window.api.cancelDownload(starter.name)}>{tr('Cancel')}</button>
+                    {firstModel && <small>{tr('The image starts on its own when it finishes. You can change the text until then.')}</small>}
+                  </div>
+                ) : (
+                  <button className="btn primary" onClick={() => beginWith(starter.name)} disabled={starterFull}>
+                    <Icon>{icons.download}</Icon>
+                    {tr('Download and generate')}
+                  </button>
+                )}
+              </section>
+            )}
+
             <div className="composer">
               <textarea
                 value={prompt}
@@ -1774,7 +1851,7 @@ export function App() {
                     ? tr('This workflow does not use text: choose the image in the panel and generate')
                     : chosenStyle
                     ? tr('The {0} style adds: {1}', tr(chosenStyle.label), chosenStyle.add)
-                    : appActive || (!isVideo && tplName)
+                    : appActive || (!isVideo && (tplName || !model))
                       ? tr('Ctrl + Enter to generate')
                       : getLang() === 'en'
                         ? tr('Ctrl + Enter to generate')

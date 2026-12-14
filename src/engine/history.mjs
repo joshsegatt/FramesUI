@@ -1,0 +1,122 @@
+// @ts-check
+// Histórico das gerações: um JSON só, sem limite de itens, gravado de um jeito que uma queda de luz no meio não estraga.
+// shortcut: o arquivo inteiro é regravado a cada geração (~1,7 KB por item); trocar por banco quando passar de dezenas de milhares.
+import { copyFileSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { pngText } from '../renderer/flow/import.mjs'
+
+/**
+ * Uma geração no histórico. graph é o pedido exato que foi ao motor, engine a versão dele e params as configurações da tela:
+ * com isso o resultado pode ser refeito, variado ou aberto no editor de nós.
+ * @typedef {{ file: string, prompt: string, seed: number, steps: number, cfg: number, width: number, height: number, model: string, seconds: number, at: number,
+ *   fav?: boolean, kind?: 'video', tool?: 'upscale', factor?: 2 | 4, duration?: number, graph?: Record<string, unknown>, engine?: string, params?: Record<string, unknown>, startImage?: string | null }} Entry
+ */
+
+/** Histórico do disco, só com o que ainda existe na pasta de saída. @param {string} file @param {string} outputDir @returns {Entry[]} */
+export function readEntries(file, outputDir) {
+  let text
+  try {
+    text = readFileSync(file, 'utf8')
+  } catch {
+    return [] // sem histórico ainda
+  }
+  try {
+    const have = new Set(readdirSync(outputDir))
+    return JSON.parse(text).filter((/** @type {Entry} */ e) => have.has(e.file))
+  } catch {
+    // Arquivo estragado: a próxima geração grava por cima, então ele é guardado ao lado para dar para recuperar.
+    copyFileSync(file, `${file}.bad`)
+    return []
+  }
+}
+
+/** Grava ao lado e troca no fim: o arquivo de antes só sai quando o novo está inteiro. @param {string} file @param {Entry[]} list */
+export function writeEntries(file, list) {
+  const text = JSON.stringify(list)
+  writeFileSync(`${file}.new`, text)
+  try {
+    renameSync(`${file}.new`, file)
+  } catch {
+    writeFileSync(file, text) // antivírus ou outro programa segurando o arquivo: grava direto
+  }
+}
+
+/** Largura e altura de um PNG, lidas do cabeçalho. @param {Uint8Array} bytes */
+export const pngSize = bytes => {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.length, 32))
+  return b.length > 24 && b.readUInt32BE(0) === 0x89504e47 ? [b.readUInt32BE(16), b.readUInt32BE(20)] : [0, 0]
+}
+
+/** Primeiro valor de um campo com esse nome em qualquer nó do pedido. @param {Record<string, any>} prompt @param {string[]} names */
+export const firstValue = (prompt, names) => {
+  for (const node of Object.values(prompt)) for (const n of names) if (n in node.inputs && !Array.isArray(node.inputs[n])) return node.inputs[n]
+}
+
+export const isVideoFile = (/** @type {string} */ name) => /\.(mp4|webm|mov)$/i.test(name)
+
+/**
+ * Entrada a partir só do pedido que foi ao motor (aba Fluxo e itens recuperados): texto, seed e tamanho saem dos nós.
+ * @param {{ file: string, bytes: Uint8Array, graph: Record<string, any>, seconds: number, at: number, untitled: string }} r @returns {Entry}
+ */
+export function entryFromGraph({ file, bytes, graph, seconds, at, untitled }) {
+  const video = isVideoFile(file)
+  // Vídeo: tamanho e duração do que foi pedido ao motor (o arquivo não é PNG).
+  const [width, height] = video ? [Number(firstValue(graph, ['width']) ?? 0), Number(firstValue(graph, ['height']) ?? 0)] : pngSize(bytes)
+  const frames = Number(firstValue(graph, ['length']))
+  const fps = Number(firstValue(graph, ['fps', 'frame_rate']))
+  return {
+    ...(video ? { kind: /** @type {const} */ ('video'), ...(frames > 0 && fps > 0 ? { duration: Math.round((frames / fps) * 10) / 10 } : {}) } : {}),
+    file,
+    prompt: String(firstValue(graph, ['text']) ?? untitled),
+    seed: Number(firstValue(graph, ['seed', 'noise_seed']) ?? 0),
+    steps: Number(firstValue(graph, ['steps']) ?? 0),
+    cfg: Number(firstValue(graph, ['cfg']) ?? 0),
+    width,
+    height,
+    model: String(firstValue(graph, ['ckpt_name', 'unet_name']) ?? ''),
+    seconds,
+    at,
+    graph,
+  }
+}
+
+/** O pedido que o motor grava dentro do arquivo: texto do PNG ou etiqueta "prompt" do MP4. @param {Uint8Array} bytes @returns {Record<string, any> | null} */
+export function graphInFile(bytes) {
+  try {
+    let raw = pngText(bytes).prompt
+    if (!raw) {
+      const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length)
+      const key = b.indexOf('mdtaprompt')
+      const data = key < 0 ? -1 : b.indexOf('data', key + 10)
+      if (data < 0) return null
+      raw = b.toString('utf8', data + 12, data - 4 + b.readUInt32BE(data - 4)) // tamanho do bloco logo antes do nome dele
+    }
+    const graph = JSON.parse(raw)
+    return Object.values(graph).every((/** @type {any} */ n) => n?.inputs && typeof n.inputs === 'object') ? graph : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Até a 0.3.0 o histórico guardava só 500 itens e apagava os mais velhos. Traz de volta os resultados do Frames que estão na pasta
+ * de saída e são mais velhos que o item mais velho do histórico (ou todos, se ele estragou). Roda a cada abertura: sem nada
+ * a recuperar, só olha os nomes e as datas dos arquivos fora da lista.
+ * Favorito e configurações da tela não estão no arquivo: esses não voltam.
+ * @param {Entry[]} list @param {string} outputDir @param {string} untitled @returns {Entry[]} os recuperados, do mais novo ao mais velho
+ */
+export function recoverCut(list, outputDir, untitled) {
+  const have = new Set(list.map(e => e.file))
+  const oldest = Math.min(...list.map(e => e.at || Infinity))
+  /** @type {Entry[]} */
+  const found = []
+  for (const file of readdirSync(outputDir)) {
+    if (!/^Frames.*\.(png|mp4)$/i.test(file) || have.has(file)) continue
+    const at = statSync(path.join(outputDir, file)).mtimeMs
+    if (at >= oldest) continue
+    const bytes = new Uint8Array(readFileSync(path.join(outputDir, file)))
+    const graph = graphInFile(bytes)
+    if (graph) found.push(entryFromGraph({ file, bytes, graph, seconds: 0, at: Math.round(at), untitled }))
+  }
+  return found.sort((a, b) => b.at - a.at)
+}

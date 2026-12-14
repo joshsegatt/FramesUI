@@ -82,14 +82,14 @@ test('idioma do Windows vira um do app, com inglês na falta', () => {
 test('traduz, conta e escreve números do jeito de cada idioma', () => {
   setLang('pt-BR')
   assert.equal(tr('Cancel'), 'Cancelar')
-  assert.equal(trn(1, '{0} image', '{0} images'), '1 imagem')
-  assert.equal(trn(0, '{0} image', '{0} images'), '0 imagens')
+  assert.equal(trn(1, '{0} result', '{0} results'), '1 resultado')
+  assert.equal(trn(0, '{0} result', '{0} results'), '0 resultados')
   assert.equal(num(1.5, 1), '1,5')
   // O log guarda o erro em inglês, com os mesmos valores; texto que não veio de tr fica como está.
   assert.equal(inEnglish(tr('Error in node {0}: {1}', 'KSampler', 'x')), 'Error in node KSampler: x')
   assert.equal(inEnglish('outro texto'), 'outro texto')
   setLang('en')
-  assert.equal(trn(1, '{0} image', '{0} images'), '1 image')
+  assert.equal(trn(1, '{0} result', '{0} results'), '1 result')
   assert.equal(num(1.5, 1), '1.5')
   assert.equal(tr('a text nobody translated {0}', 7), 'a text nobody translated 7')
 })

@@ -1011,6 +1011,57 @@ button.reading[data-on] svg {
 
 /* Compositor */
 
+/* Foto arrastada sobre o Início: cobre a janela toda, então escurece mais que o aviso do editor de nós. */
+.app > .flow-drop {
+  background: rgb(0 0 0 / 0.84);
+}
+/* Nenhum modelo no PC: o indicado para a placa, com um botão que baixa e já gera. */
+.starter {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px 12px 12px;
+  border-radius: var(--r-l);
+  background: var(--slab);
+  box-shadow: var(--slab-shadow);
+}
+.starter > img {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--r-m);
+  object-fit: cover;
+}
+.starter > div:not(.dl) {
+  flex: 1;
+  min-width: 0;
+}
+.starter h2 {
+  font-size: 17px;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.starter p {
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.starter p.warn {
+  color: color-mix(in srgb, var(--accent) 55%, var(--text));
+}
+.starter > .btn {
+  flex: none;
+}
+.starter .dl {
+  flex: none;
+  width: min(340px, 46%);
+  margin-top: 0;
+}
+.starter .dl small {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+  font-size: 12px;
+}
 .composer {
   flex: none;
   padding: 10px;
@@ -1340,6 +1391,12 @@ button.reading[data-on] svg {
   color: var(--text-3);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+.gallery > header .tpl-search {
+  align-self: center;
+  max-width: 360px;
+  margin-left: auto;
+  padding: 10px 14px;
 }
 .page h2 {
   margin-top: 8px;
