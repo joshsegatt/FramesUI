@@ -15,6 +15,7 @@ import { appPrompt, appSpec } from './engine/app.mjs'
 import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
 import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, readExtensions, removeExtension, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
+import { getLang, LANGS, matchLang, setLang, tr } from './i18n.mjs'
 import os from 'node:os'
 
 const dir = import.meta.dirname
@@ -44,24 +45,30 @@ const writeLog = (/** @type {string} */ line) => {
     // disco cheio ou pasta sem permissão: segue sem log
   }
 }
-process.on('unhandledRejection', err => writeLog(`Erro sem tratamento: ${err instanceof Error ? err.message : String(err)}`))
+process.on('unhandledRejection', err => writeLog(`Unhandled error: ${err instanceof Error ? err.message : String(err)}`))
 
 /** @typedef {import('./engine/run.mjs').MemorySetting} MemorySetting */
 const MEMORY = ['auto', 'economy', 'max']
-/** Ajustes do usuário e a placa vista na última vez (para ligar o motor já no modo certo). @returns {{ memory: MemorySetting, vramGb: number, gpu: string }} */
+/** @typedef {{ memory: MemorySetting, vramGb: number, gpu: string, lang: string }} Settings */
+/** Ajustes do usuário e a placa vista na última vez (para ligar o motor já no modo certo). @returns {Settings} */
 function readSettings() {
   try {
     const s = JSON.parse(readFileSync(settingsFile, 'utf8'))
-    return { memory: MEMORY.includes(s.memory) ? s.memory : 'auto', vramGb: Number(s.vramGb) || 0, gpu: String(s.gpu ?? '') }
+    return { memory: MEMORY.includes(s.memory) ? s.memory : 'auto', vramGb: Number(s.vramGb) || 0, gpu: String(s.gpu ?? ''), lang: s.lang in LANGS ? s.lang : 'auto' }
   } catch {
-    return { memory: 'auto', vramGb: 0, gpu: '' } // primeira vez, ou arquivo corrompido
+    return { memory: 'auto', vramGb: 0, gpu: '', lang: 'auto' } // primeira vez, ou arquivo corrompido
   }
 }
-/** @param {{ memory: MemorySetting, vramGb: number, gpu: string }} s */
+/** @param {Settings} s */
 const writeSettings = s => {
   mkdirSync(data, { recursive: true })
   writeFileSync(settingsFile, JSON.stringify(s))
 }
+
+// Idioma: o que o usuário escolheu em Ajustes ou, em "auto", o do Windows. FRAMES_LANG força um nas provas do app.
+const applyLang = (/** @type {string} */ setting) => setLang(setting in LANGS ? setting : matchLang(app.getPreferredSystemLanguages()))
+// A interface precisa do idioma antes do primeiro desenho: o preload pergunta uma vez, na abertura.
+ipcMain.on('frames:lang', e => (e.returnValue = { setting: readSettings().lang, lang: getLang() }))
 
 /**
  * Uma geração no histórico. graph é o pedido exato que foi ao motor, engine a versão dele e params as configurações da tela:
@@ -131,7 +138,7 @@ const indexUrl = pathToFileURL(indexHtml).href
  */
 const handle = (channel, fn) =>
   ipcMain.handle(channel, async (e, ...args) => {
-    if (!win || e.sender !== win.webContents || e.senderFrame?.url !== indexUrl) throw new Error('Origem não autorizada.')
+    if (!win || e.sender !== win.webContents || e.senderFrame?.url !== indexUrl) throw new Error('Origin not allowed.')
     // O rodapé pergunta o estado a cada 3 s: não conta como uso.
     const counts = channel !== 'frames:status'
     if (counts) working++
@@ -141,7 +148,7 @@ const handle = (channel, fn) =>
       // Os últimos erros vão para o log local (diagnóstico); a mensagem segue para a tela como antes.
       // Cancelar é escolha do usuário, não erro: não empurra os erros de verdade para fora do diagnóstico.
       const text = err instanceof Error ? err.message : String(err)
-      if (text !== 'Geração cancelada.') writeLog(`${channel}: ${text}`)
+      if (text !== tr('Generation canceled.')) writeLog(`${channel}: ${text}`)
       throw err
     } finally {
       if (counts) {
@@ -160,17 +167,17 @@ const send = (channel, payload) => {
 let maintenance = false
 
 function boot() {
-  if (maintenance && !booting) return Promise.reject(new Error('O motor está sendo religado para as extensões. Tente de novo em instantes.'))
+  if (maintenance && !booting) return Promise.reject(new Error(tr('The engine is restarting for the extensions. Try again in a moment.')))
   booting ??= (async () => {
     /** @param {string} line */
     const log = line => {
-      const text = line.replace(/comfy[- ]?ui/gi, 'motor')
+      const text = line.replace(/comfy[- ]?ui/gi, 'engine')
       writeLog(text)
       send('frames:log', text)
     }
     await closing // o motor que foi dormir ainda pode estar soltando a placa
     const plan = installPlan(home)
-    if (plan === 'held') log(`A versão ${ENGINE_TAG} do motor não ligou neste computador; usando a anterior.`)
+    if (plan === 'held') log(`Engine version ${ENGINE_TAG} did not start on this computer; using the previous one.`)
     else if (plan !== 'ready') {
       send('frames:phase', 'installing')
       await install({ home, log, step: (n, total, label) => send('frames:install-step', { n, total, label }) })
@@ -195,18 +202,18 @@ function boot() {
     } catch (err) {
       // Motor recém-atualizado que não liga: volta para a versão anterior guardada e tenta de novo.
       if (!rollbackEngine(home)) throw err
-      log('A versão nova do motor não ligou; voltando para a anterior.')
+      log('The new engine version did not start; going back to the previous one.')
       engine = await startSafe()
     }
     const device = (await (await fetch(`${engine.url}/system_stats`)).json()).devices?.[0]
     const vramGb = Math.round((device?.vram_total ?? 0) / 2 ** 30)
     // "cuda:0 AMD Radeon RX 9070 : native" -> "AMD Radeon RX 9070"
-    const gpu = String(device?.name ?? 'Placa não identificada').replace(/^\w+:\d+\s+/, '').replace(/\s+:.*$/, '')
-    if (vramGb !== settings.vramGb || gpu !== settings.gpu) writeSettings({ ...settings, vramGb, gpu })
+    const gpu = String(device?.name ?? tr('Unknown graphics card')).replace(/^\w+:\d+\s+/, '').replace(/\s+:.*$/, '')
+    if (vramGb !== settings.vramGb || gpu !== settings.gpu) writeSettings({ ...readSettings(), vramGb, gpu })
     // Primeira vez nesta placa: só agora se sabe qual é e quanta memória tem. Se as opções certas são outras, liga de novo.
     if (argsFor(gpu, vramGb).join() !== memArgs.join()) {
       memArgs = argsFor(gpu, vramGb)
-      log('Ligando o motor de novo no modo de memória certo para esta placa.')
+      log('Starting the engine again in the right memory mode for this card.')
       await engine.stop()
       engine = await start()
     }
@@ -226,7 +233,7 @@ function boot() {
     const mine = engine
     void mine.gone.then(() => {
       if (engine !== mine) return // desligado de propósito (dormir, trocar o modo, extensões)
-      writeLog('O motor fechou sozinho.')
+      writeLog('The engine closed on its own.')
       engine = undefined
       booting = undefined
     })
@@ -245,7 +252,7 @@ handle('frames:boot', boot)
 // Catálogo e fluxos prontos continuam valendo: são do disco, não do processo do motor.
 setInterval(() => {
   if (!engine || working || Date.now() - lastWork < IDLE_MS) return
-  writeLog('Motor parado: dormindo para liberar a memória.')
+  writeLog('Engine idle: sleeping to free memory.')
   closing = engine.stop()
   engine = undefined
   booting = undefined
@@ -268,9 +275,9 @@ handle('frames:diagnostics', async () => {
   let gpu = info?.gpu
   if (!gpu) {
     try {
-      gpu = gpuNames().join(', ') || 'não identificada'
+      gpu = gpuNames().join(', ') || 'unknown'
     } catch {
-      gpu = 'não identificada'
+      gpu = 'unknown'
     }
   }
   const settings = readSettings()
@@ -313,16 +320,16 @@ async function checkUpdates() {
   autoUpdater.on('download-progress', p => update && tell({ ...update, percent: Math.floor(p.percent) }))
   autoUpdater.on('update-downloaded', i => tell({ state: 'ready', version: i.version }))
   autoUpdater.on('error', err => {
-    writeLog(`Atualização: ${err.message}`)
+    writeLog(`Update: ${err.message}`)
     // Download que falhou não fica preso em "Baixando": some do topo e tenta de novo na próxima abertura.
     if (update?.state === 'downloading') tell(null)
   })
-  await autoUpdater.checkForUpdates().catch(err => writeLog(`Atualização: ${err.message}`))
+  await autoUpdater.checkForUpdates().catch(err => writeLog(`Update: ${err.message}`))
 }
 handle('frames:update-state', () => update)
 // Reiniciar agora: o motor desliga no 'quit' e o instalador troca a versão (dados ficam na pasta de dados).
 handle('frames:update-install', () => {
-  if (update?.state !== 'ready' || !updater) throw new Error('Nenhuma atualização pronta.')
+  if (update?.state !== 'ready' || !updater) throw new Error(tr('No update is ready.'))
   updater.quitAndInstall()
 })
 handle('frames:history', readHistory)
@@ -376,17 +383,17 @@ let turn = Promise.resolve()
 const handleCreate = (channel, fn) =>
   handle(channel, async (_e, runId, ...args) => {
     const id = String(runId ?? '').slice(0, 40)
-    if (!id || jobs.has(`create:${id}`)) throw new Error('Pedido inválido.')
+    if (!id || jobs.has(`create:${id}`)) throw new Error(tr('Invalid request.'))
     const job = track(`create:${id}`)
     const myTurn = turn
     let pass = () => {}
     turn = new Promise(resolve => (pass = resolve))
-    const canceled = new Promise((_, reject) => job.signal.addEventListener('abort', () => reject(new Error('Geração cancelada.'))))
+    const canceled = new Promise((_, reject) => job.signal.addEventListener('abort', () => reject(new Error(tr('Generation canceled.')))))
     /** @param {Record<string, unknown>} ev */
     const tell = ev => send('frames:run', { run: id, ...ev })
     /** @param {Record<string, unknown>} graph */
     const run = async graph => {
-      if (!engine) throw new Error('O motor não está ligado.')
+      if (!engine) throw new Error(tr('The engine is not running.'))
       let started = Date.now()
       const outputs = await runGraph(
         engine.url,
@@ -447,9 +454,17 @@ async function restartEngine() {
   return boot()
 }
 
+handle('frames:set-lang', (_e, setting) => {
+  const next = String(setting) in LANGS ? String(setting) : 'auto'
+  writeSettings({ ...readSettings(), lang: next })
+  applyLang(next)
+  templates = undefined // títulos e descrições dos fluxos prontos vêm do motor em cada idioma
+  return { setting: next, lang: getLang() }
+})
+
 handle('frames:set-memory', async (_e, setting) => {
-  if (!MEMORY.includes(setting)) throw new Error('Modo de memória inválido.')
-  if (jobs.size) throw new Error('Espere a geração terminar para trocar o modo.')
+  if (!MEMORY.includes(setting)) throw new Error(tr('Invalid memory mode.'))
+  if (jobs.size) throw new Error(tr('Wait for the generation to finish before changing the mode.'))
   const restart = restartEngine
   const before = readSettings().memory
   writeSettings({ ...readSettings(), memory: setting })
@@ -459,7 +474,7 @@ handle('frames:set-memory', async (_e, setting) => {
     // O motor não ligou no modo novo: volta ao anterior, para não ficar preso nele (nem na próxima abertura).
     writeSettings({ ...readSettings(), memory: before })
     await restart()
-    throw new Error(`O motor não ligou nesse modo; voltei para o anterior. ${String(/** @type {Error} */ (err).message).split('\n')[0]}`)
+    throw new Error(tr('The engine did not start in that mode, so I went back to the previous one. {0}', String(/** @type {Error} */ (err).message).split('\n')[0]))
   }
 })
 
@@ -471,8 +486,8 @@ const extensionList = () => {
   return EXTENSIONS.map(e => ({
     id: e.id,
     title: e.title,
-    description: e.description,
-    notes: e.notes,
+    description: tr(e.description),
+    notes: e.notes.map(n => tr(n)),
     repo: e.repo,
     license: e.license,
     version: e.commit.slice(0, 7),
@@ -486,16 +501,16 @@ const extensionList = () => {
 let extensionBusy = false
 /** @param {string} id @param {(log: (line: string) => void, step: (text: string) => void) => Promise<unknown> | unknown} work */
 async function extensionJob(id, work) {
-  if (extensionBusy) throw new Error('Espere a outra extensão terminar.')
-  if (jobs.size) throw new Error('Espere a geração terminar para mexer nas extensões.')
+  if (extensionBusy) throw new Error(tr('Wait for the other extension to finish.'))
+  if (jobs.size) throw new Error(tr('Wait for the generation to finish before changing extensions.'))
   extensionBusy = true
   /** @param {string} text */
   const step = text => send('frames:extension', { id, step: text })
   /** @param {string} line */
-  const log = line => send('frames:log', line.replace(/comfy[- ]?ui/gi, 'motor'))
+  const log = line => send('frames:log', line.replace(/comfy[- ]?ui/gi, 'engine'))
   try {
     // Motor desligado durante o trabalho: no Windows, biblioteca nativa carregada por ele fica travada e não pode ser trocada.
-    step('Desligando o motor')
+    step(tr('Stopping the engine'))
     await stopEngine()
     maintenance = true
     try {
@@ -503,7 +518,7 @@ async function extensionJob(id, work) {
     } finally {
       maintenance = false
     }
-    step('Religando o motor')
+    step(tr('Restarting the engine'))
     const info = await boot()
     return { list: extensionList(), boot: info }
   } finally {
@@ -528,9 +543,8 @@ const snap = n => Math.max(512, Math.round(n / 64) * 64)
 /** Fluxo pronto, como veio com o motor. @param {string} name */
 const readTemplate = name => JSON.parse(readFileSync(path.join(templatesDir, `${name}.json`), 'utf8'))
 
-/** Nome curto do modelo: o título do fluxo pronto sem "texto para imagem", que na aba Imagem é óbvio. @param {string} title */
-const modelTitle = title =>
-  title.replace(/^Geração de texto para imagem (do|da|de) /i, '').replace(/[\s:·-]*(de )?texto para imagem$/i, '').trim() || title
+/** Nome curto do modelo, igual em todo idioma: o título em inglês do fluxo pronto sem "text to image", que na aba Imagem é óbvio. @param {string} title */
+const modelTitle = title => title.replace(/[\s:·-]*(text|image)[- ]to[- ](image|video)( generation)?$/i, '').trim() || title
 
 /** Arquivos que a aba Imagem usa deste fluxo (menos que o fluxo inteiro quando ele traz um modelo que reescreve o texto). @param {Template} t @param {Record<string, any>} known */
 const imageFiles = (t, known) => usedModels(imagePrompt(readTemplate(t.name), known, { prompt: 'x', width: 1024, height: 1024, batch: 1, seed: 0 }).prompt, t.models)
@@ -538,17 +552,17 @@ const imageFiles = (t, known) => usedModels(imagePrompt(readTemplate(t.name), kn
 /** Fluxo pronto de imagem da lista da aba Imagem, já com os modelos que ela usa no disco. @param {unknown} name */
 async function imageTemplate(name) {
   const t = IMAGE_TEMPLATES.includes(String(name)) ? (await loadTemplates()).find(x => x.name === name) : undefined
-  if (!t) throw new Error('Escolha um modelo da lista.')
+  if (!t) throw new Error(tr('Choose a model from the list.'))
   const have = await installed(t.models.map(m => m.directory))
   const files = imageFiles(t, await (catalog ??= fetch(`${engine?.url}/object_info`).then(r => r.json())))
-  if (files.some(m => !have.get(m.directory)?.has(m.name))) throw new Error(`Baixe o modelo ${modelTitle(t.title)} antes de gerar.`)
+  if (files.some(m => !have.get(m.directory)?.has(m.name))) throw new Error(tr('Download the model {0} before generating.', t.model))
   return t
 }
 
 // Modelos atuais da aba Imagem: tamanho do download, quantos arquivos faltam e se aceitam imagem de entrada.
 handle('frames:image-models', async () => {
   const { vramGb, memory } = await boot()
-  if (!engine) throw new Error('O motor não está ligado.')
+  if (!engine) throw new Error(tr('The engine is not running.'))
   const known = await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json()))
   const list = await loadTemplates()
   const have = await installed(list.filter(t => IMAGE_TEMPLATES.includes(t.name)).flatMap(t => t.models.map(m => m.directory)))
@@ -572,20 +586,20 @@ handle('frames:image-models', async () => {
     }
     const missing = files.filter(m => !have.get(m.directory)?.has(m.name)).length
     if (missing && OLD_IMAGE_TEMPLATES.includes(name)) continue
-    out.push({ name, title: modelTitle(t.title), size: REAL_SIZES[name] ?? t.size, missing, img2img, note: LICENSE_NOTES[name] ?? null })
+    out.push({ name, title: t.model, size: REAL_SIZES[name] ?? t.size, missing, img2img, note: LICENSE_NOTES[name] ? tr(LICENSE_NOTES[name]) : null })
   }
   return rightVersions(out, vramGb, memory.setting)
 })
 
 handleCreate('frames:generate', async (run, input) => {
   const { models, loras, samplers } = await boot()
-  if (!engine) throw new Error('O motor não está ligado.')
+  if (!engine) throw new Error(tr('The engine is not running.'))
   // Só passam ao motor os campos esperados, já validados.
   const template = input?.template ? await imageTemplate(input.template) : null
   const ckpt = String(input?.model)
-  if (!template && !models.includes(ckpt)) throw new Error('Escolha um modelo da lista.')
+  if (!template && !models.includes(ckpt)) throw new Error(tr('Choose a model from the list.'))
   const prompt = String(input?.prompt ?? '').trim().slice(0, 5000)
-  if (!prompt) throw new Error('Escreva o que você quer gerar.')
+  if (!prompt) throw new Error(tr('Write what you want to generate.'))
   let [width, height] = FORMATS[input?.format] ?? FORMATS['1:1']
   // Rascunho: 75% do lado, cerca de metade dos pixels. Mais rápido e cabe em placa menor.
   if (input?.quality === 'draft') [width, height] = [snap(width * 0.75), snap(height * 0.75)]
@@ -597,10 +611,10 @@ handleCreate('frames:generate', async (run, input) => {
   const [sampler, scheduler] = SAMPLERS[samplers.includes(input?.sampler) ? input.sampler : 'balanced']
   const loraName = input?.lora?.name
   const lora = loraName ? { name: String(loraName), strength: Math.min(2, Math.max(0, Number(input.lora.strength) || 1)) } : null
-  if (lora && !loras.includes(lora.name)) throw new Error('Escolha um LoRA da lista.')
+  if (lora && !loras.includes(lora.name)) throw new Error(tr('Choose a LoRA from the list.'))
   // Imagem de entrada: nova (bytes) ou a mesma de uma geração anterior (nome na pasta de entrada).
   const reuse = input?.imageName ? path.basename(String(input.imageName)) : null
-  if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error('A imagem de entrada daquela geração não está mais no computador.')
+  if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error(tr('The input image from that generation is no longer on this computer.'))
   const strength = Math.min(1, Math.max(0.05, Number(input?.strength) || 0.6))
   // O pedido é montado antes de enviar a imagem nova: modelo que não aceita imagem recusa sem deixar arquivo para trás.
   const fit = { prompt, negative, width, height, batch, seed, image: input?.image ? 'frames_pendente.png' : reuse, strength }
@@ -617,14 +631,14 @@ handleCreate('frames:generate', async (run, input) => {
   const { outputs, seconds } = await run(graph)
   // Só o que foi salvo na pasta de saída (fluxos prontos podem ter prévias na pasta temporária).
   const images = outputs.filter(o => o.type === 'output' && !o.subfolder)
-  if (!images.length) throw new Error('O motor terminou sem devolver imagem.')
+  if (!images.length) throw new Error(tr('The engine finished without returning an image.'))
   // Em lote, o motor usa a mesma seed e muda o ruído por posição; cada imagem guarda a seed do pedido.
   const params = keepParams(input?.params)
   // Fluxo pronto: passos e CFG são os do fluxo (0 quando ele calcula, e a tela não mostra).
   const used = template
     ? { steps: Number(firstValue(graph, ['steps']) ?? 0) || 0, cfg: Number(firstValue(graph, ['cfg']) ?? 0) || 0, model: template.title }
     : { steps, cfg, model: ckpt }
-  if (template) used.model = modelTitle(template.title)
+  if (template) used.model = template.model
   /** @type {Entry[]} */
   const entries = images.map(img => ({ file: img.filename, prompt, seed, ...used, width, height, seconds, at: Date.now(), graph, engine: ENGINE_TAG, params, startImage: image }))
   addHistory(entries)
@@ -650,7 +664,7 @@ handle('frames:favorite', (_e, file, fav) => {
 // Manda um resultado para a Lixeira (dá para recuperar de lá). Só arquivos do histórico, só da pasta de saída.
 handle('frames:trash', async (_e, file) => {
   const name = path.basename(String(file))
-  if (!readHistory().some(e => e.file === name)) throw new Error('Esse resultado não está mais no histórico.')
+  if (!readHistory().some(e => e.file === name)) throw new Error(tr('That result is no longer in the history.'))
   await shell.trashItem(outputFile(name))
   // readHistory já descarta o que saiu do disco; gravar a lista limpa tira a entrada de vez.
   const list = readHistory()
@@ -669,7 +683,7 @@ handle('frames:cancel-run', (_e, run) => cancel(`flow:${String(run)}`))
 let catalog
 handle('frames:catalog', async () => {
   await boot()
-  if (!engine) throw new Error('O motor não está ligado.')
+  if (!engine) throw new Error(tr('The engine is not running.'))
   const url = engine.url
   catalog ??= fetch(`${url}/object_info`).then(r => r.json())
   return catalog
@@ -687,7 +701,7 @@ handle('frames:run-flow', async (_e, prompt, opts) => {
   // Cada execução tem um id da interface (fila); targets: só estes nós de saída e o que eles precisam.
   const run = String(opts?.run ?? '').slice(0, 40)
   const targets = Array.isArray(opts?.targets) ? opts.targets.map(String).filter((/** @type {string} */ t) => prompt && t in prompt).slice(0, 50) : []
-  if (!run || jobs.has(`flow:${run}`)) return { ok: false, message: 'Execução inválida.', nodeErrors: {} }
+  if (!run || jobs.has(`flow:${run}`)) return { ok: false, message: tr('Invalid run.'), nodeErrors: {} }
   /** @param {Record<string, unknown>} ev */
   const tell = ev => send('frames:flow', { run, ...ev })
   // Registrado já no começo: um Cancelar que chega enquanto o motor ainda liga vale para esta execução.
@@ -696,19 +710,19 @@ handle('frames:run-flow', async (_e, prompt, opts) => {
   let current = null
   try {
     await boot()
-    if (!engine) return { ok: false, message: 'O motor não está ligado.', nodeErrors: {} }
+    if (!engine) return { ok: false, message: tr('The engine is not running.'), nodeErrors: {} }
     // Um download pode ter zerado o catálogo: lê de novo do motor.
     const known = await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json()))
     // O pedido vem do editor: forma conferida aqui, conteúdo validado pelo próprio motor.
     const entries = prompt && typeof prompt === 'object' ? Object.entries(prompt) : []
     // Limites folgados para fluxo pesado; servem só para barrar pedido absurdo.
-    if (!entries.length || entries.length > 5000 || JSON.stringify(prompt).length > 20_000_000) return { ok: false, message: 'Fluxo vazio ou grande demais.', nodeErrors: {} }
+    if (!entries.length || entries.length > 5000 || JSON.stringify(prompt).length > 20_000_000) return { ok: false, message: tr('The workflow is empty or too large.'), nodeErrors: {} }
     for (const [id, node] of entries) {
       if (!node || typeof node !== 'object' || typeof node.inputs !== 'object' || !(node.class_type in known)) {
-        return { ok: false, message: 'O fluxo tem um nó que o motor não conhece.', nodeErrors: { [id]: 'Nó desconhecido.' } }
+        return { ok: false, message: tr('The workflow has a node the engine does not know.'), nodeErrors: { [id]: tr('Unknown node.') } }
       }
     }
-    if (job.signal.aborted) return { ok: false, message: 'Geração cancelada.', nodeErrors: {} }
+    if (job.signal.aborted) return { ok: false, message: tr('Generation canceled.'), nodeErrors: {} }
     const started = Date.now()
     // Tempo de cada nó: do aviso de que ele começou até o próximo começar (ou o fim).
     let since = 0
@@ -753,7 +767,7 @@ handle('frames:run-flow', async (_e, prompt, opts) => {
           saved.push({
             ...(video ? { kind: /** @type {const} */ ('video'), ...(frames > 0 && fps > 0 ? { duration: Math.round((frames / fps) * 10) / 10 } : {}) } : {}),
             file: img.filename,
-            prompt: String(firstValue(prompt, ['text']) ?? 'Fluxo'),
+            prompt: String(firstValue(prompt, ['text']) ?? tr('Workflow')),
             seed: Number(firstValue(prompt, ['seed', 'noise_seed']) ?? 0),
             steps: Number(firstValue(prompt, ['steps']) ?? 0),
             cfg: Number(firstValue(prompt, ['cfg']) ?? 0),
@@ -788,27 +802,27 @@ handle('frames:run-flow', async (_e, prompt, opts) => {
 handle('frames:flow-open', async () => {
   if (!win) return null
   const res = await dialog.showOpenDialog(win, {
-    title: 'Abrir fluxo',
+    title: tr('Open workflow'),
     properties: ['openFile'],
-    filters: [{ name: 'Fluxos (.frames, .json ou imagem com fluxo)', extensions: ['frames', 'json', 'png'] }],
+    filters: [{ name: tr('Workflows (.frames, .json or an image with a workflow)'), extensions: ['frames', 'json', 'png'] }],
   })
   const file = res.filePaths[0]
   if (res.canceled || !file) return null
-  if (statSync(file).size > 50 * 2 ** 20) throw new Error('Arquivo grande demais para ser um fluxo.')
+  if (statSync(file).size > 50 * 2 ** 20) throw new Error(tr('This file is too large to be a workflow.'))
   return { name: path.basename(file), bytes: readFileSync(file) }
 })
 
 handle('frames:flow-save', async (_e, name, content) => {
   if (!win) return null
-  if (content?.format !== 'frames-flow' || !Array.isArray(content.nodes)) throw new Error('Fluxo inválido.')
+  if (content?.format !== 'frames-flow' || !Array.isArray(content.nodes)) throw new Error(tr('Invalid workflow.'))
   const text = JSON.stringify(content, null, 2)
-  if (text.length > 20 * 2 ** 20) throw new Error('Fluxo grande demais.')
+  if (text.length > 20 * 2 ** 20) throw new Error(tr('The workflow is too large.'))
   // Nome vem do editor: sem caracteres que o Windows recusa em arquivo.
-  const safe = String(name ?? '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim().slice(0, 80) || 'Fluxo'
+  const safe = String(name ?? '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim().slice(0, 80) || tr('Workflow')
   const res = await dialog.showSaveDialog(win, {
-    title: 'Salvar fluxo',
+    title: tr('Save workflow'),
     defaultPath: path.join(app.getPath('documents'), `${safe}.frames`),
-    filters: [{ name: 'Fluxo do Frames', extensions: ['frames'] }],
+    filters: [{ name: tr('Frames workflow'), extensions: ['frames'] }],
   })
   if (res.canceled || !res.filePath) return null
   writeFileSync(res.filePath, text)
@@ -820,14 +834,15 @@ handle('frames:flow-save', async (_e, name, content) => {
 /** @typedef {{ name: string, url: string, directory: string }} ModelFile */
 /**
  * objective: para que serve, na língua do Frames; app: em qual aba roda no modo simples (null: só nos nós, com o motivo).
- * @typedef {{ name: string, title: string, description: string, summary: string, category: string, objective: Objective, tags: string[],
+ * model: nome curto do modelo, igual em todo idioma; category: a do motor, no idioma da tela (só para a busca); area: a mesma em inglês.
+ * @typedef {{ name: string, model: string, area: string, title: string, description: string, summary: string, category: string, objective: Objective, tags: string[],
  *   size: number, thumb: string | null, models: ModelFile[], inputs: string[], app: 'image' | 'video' | null, appReason: string | null }} Template
  * @typedef {'create' | 'edit' | 'video' | 'tools' | 'other'} Objective
  */
 
 /** Objetivo de um fluxo, a partir da categoria do motor e de ele receber imagem. @param {string} category @param {boolean} takesImage @returns {Objective} */
 const objectiveOf = (category, takesImage) =>
-  category === 'Imagem' ? (takesImage ? 'edit' : 'create') : category === 'Personagens e avatares' ? 'edit' : category === 'Vídeo' ? 'video' : /^Ferramentas/.test(category) ? 'tools' : 'other'
+  category === 'Image' ? (takesImage ? 'edit' : 'create') : category === 'Characters & Avatars' ? 'edit' : category === 'Video' ? 'video' : / Tools$/.test(category) ? 'tools' : 'other'
 
 /** Primeira frase da descrição, curta. @param {string} text */
 const summaryOf = text => {
@@ -865,8 +880,14 @@ let templates
 const loadTemplates = () =>
   (templates ??= (async () => {
     const known = await (catalog ??= fetch(`${engine?.url}/object_info`).then(r => r.json()))
-    const file = ['index.pt-BR.json', 'index.json'].map(f => path.join(templatesDir, f)).find(existsSync)
-    if (!file) return []
+    const base = path.join(templatesDir, 'index.json')
+    if (!existsSync(base)) return []
+    // Nome e categoria em inglês: valem como referência em qualquer idioma.
+    /** @type {Map<string, { title: string, area: string }>} */
+    const english = new Map()
+    for (const g of JSON.parse(readFileSync(base, 'utf8'))) for (const t of g.templates ?? []) if (!english.has(t.name)) english.set(t.name, { title: rebrand(t.title ?? t.name), area: String(g.title ?? '') })
+    // O motor traz os títulos e descrições em alguns idiomas (zh é o chinês simplificado); sem o arquivo, em inglês.
+    const file = [`index.${getLang().replace('zh-CN', 'zh')}.json`, 'index.json'].map(f => path.join(templatesDir, f)).find(existsSync) ?? base
     /** @type {Template[]} */
     const list = []
     const seen = new Set()
@@ -890,17 +911,20 @@ const loadTemplates = () =>
         try {
           spec = appSpec(wf, known)
         } catch {
-          spec = { output: 'other', unsupported: 'Este fluxo não abre no modo simples. Abra nos nós.' }
+          spec = { output: 'other', unsupported: tr('This workflow does not open in simple mode. Open it in nodes.') }
         }
         const description = rebrand(t.description)
         const inputs = (t.io?.inputs ?? []).map((/** @type {any} */ i) => String(i.file)).filter(Boolean)
+        const { title, area } = english.get(t.name) ?? { title: rebrand(t.title ?? t.name), area: '' }
         list.push({
           name: t.name,
+          model: modelTitle(title),
+          area,
           title: rebrand(t.title ?? t.name),
           description,
           summary: summaryOf(description),
           category: String(group.title ?? ''),
-          objective: objectiveOf(String(group.title ?? ''), inputs.length > 0),
+          objective: objectiveOf(area, inputs.length > 0),
           app: spec.unsupported ? null : spec.output === 'video' ? 'video' : 'image',
           appReason: spec.unsupported,
           tags: (t.tags ?? []).map(String),
@@ -923,7 +947,7 @@ async function imageCheckpoints(url) {
   const list = await loadTemplates().catch(() => [])
   return (await checkpoints(url)).filter(file => {
     const users = list.filter(t => t.models.some(m => m.directory === 'checkpoints' && m.name === path.basename(file)))
-    return !users.length || users.some(t => t.category === 'Imagem')
+    return !users.length || users.some(t => t.area === 'Image')
   })
 }
 
@@ -952,7 +976,7 @@ handle('frames:templates', async () => {
 
 handle('frames:template-json', async (_e, name) => {
   const t = (await loadTemplates()).find(x => x.name === name)
-  if (!t) throw new Error('Fluxo pronto não encontrado.')
+  if (!t) throw new Error(tr('Template not found.'))
   // Copia para a pasta de entrada as imagens de exemplo que vieram com o motor.
   mkdirSync(inputDir, { recursive: true })
   for (const f of t.inputs) {
@@ -968,8 +992,8 @@ handle('frames:template-json', async (_e, name) => {
 /** Fluxo pronto que roda no modo simples, com o que falta baixar. @param {unknown} name */
 async function appTemplate(name) {
   const t = (await loadTemplates()).find(x => x.name === String(name))
-  if (!t) throw new Error('Fluxo pronto não encontrado.')
-  if (!t.app) throw new Error(t.appReason ?? 'Este fluxo não abre no modo simples.')
+  if (!t) throw new Error(tr('Template not found.'))
+  if (!t.app) throw new Error(t.appReason ?? tr('This workflow does not open in simple mode.'))
   const have = await installed(t.models.map(m => m.directory))
   const missing = t.models.filter(m => !have.get(m.directory)?.has(m.name))
   return { t, missing }
@@ -977,7 +1001,7 @@ async function appTemplate(name) {
 
 handle('frames:app-spec', async (_e, name) => {
   await boot()
-  if (!engine) throw new Error('O motor não está ligado.')
+  if (!engine) throw new Error(tr('The engine is not running.'))
   const { t, missing } = await appTemplate(name)
   const spec = appSpec(readTemplate(t.name), await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json())))
   return {
@@ -995,9 +1019,9 @@ handle('frames:app-spec', async (_e, name) => {
 
 handleCreate('frames:run-app', async (run, name, input) => {
   await boot()
-  if (!engine) throw new Error('O motor não está ligado.')
+  if (!engine) throw new Error(tr('The engine is not running.'))
   const { t, missing } = await appTemplate(name)
-  if (missing.length) throw new Error(`Baixe os modelos deste fluxo antes (faltam ${missing.length}).`)
+  if (missing.length) throw new Error(tr("Download this workflow's models first ({0} missing).", missing.length))
   const spec = appSpec(readTemplate(t.name), await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json())))
   // Imagens de entrada: novas (bytes, enviadas ao motor) ou reaproveitadas de uma geração anterior (nome na pasta de entrada).
   /** @type {Record<string, string>} */
@@ -1007,12 +1031,12 @@ handleCreate('frames:run-app', async (run, name, input) => {
     if (given?.bytes) images[c.id] = await uploadImage(given.bytes, 'frames_app')
     else if (given?.name) {
       const reuse = path.basename(String(given.name))
-      if (!existsSync(path.join(inputDir, reuse))) throw new Error('Uma imagem de entrada daquela geração não está mais no computador.')
+      if (!existsSync(path.join(inputDir, reuse))) throw new Error(tr('An input image from that generation is no longer on this computer.'))
       images[c.id] = reuse
-    } else throw new Error(`Escolha a ${c.label.toLowerCase()}.`)
+    } else throw new Error(tr('Missing image: {0}.', c.label))
   }
   const text = String(input?.text ?? '').slice(0, 5000)
-  if (spec.controls.some(c => c.kind === 'text') && !text.trim()) throw new Error('Escreva o que você quer gerar.')
+  if (spec.controls.some(c => c.kind === 'text') && !text.trim()) throw new Error(tr('Write what you want to generate.'))
   const { prompt, seed, size, seconds: duration } = appPrompt(spec, {
     text,
     negative: String(input?.negative ?? '').slice(0, 5000),
@@ -1023,7 +1047,7 @@ handleCreate('frames:run-app', async (run, name, input) => {
   })
   const { outputs, seconds } = await run(prompt)
   const files = outputs.filter(o => o.type === 'output' && !o.subfolder)
-  if (!files.length) throw new Error('O motor terminou sem devolver resultado.')
+  if (!files.length) throw new Error(tr('The engine finished without returning a result.'))
   /** @type {Entry[]} */
   const entries = files.map(f => {
     const video = /\.(mp4|webm|mov)$/i.test(f.filename)
@@ -1038,7 +1062,7 @@ handleCreate('frames:run-app', async (run, name, input) => {
       width,
       height,
       // Mesmo nome da aba Imagem e da página Modelos ("Z-Image-Turbo Int8", sem "texto para imagem").
-      model: modelTitle(t.title),
+      model: t.model,
       seconds,
       at: Date.now(),
       graph: prompt,
@@ -1064,7 +1088,7 @@ const fileJobs = new Map()
 handle('frames:download', async (_e, name, simple) => {
   await boot()
   const t = (await loadTemplates()).find(x => x.name === name)
-  if (!t) throw new Error('Fluxo pronto não encontrado.')
+  if (!t) throw new Error(tr('Template not found.'))
   if (downloads.has(name)) return
   const ctrl = new AbortController()
   downloads.set(name, ctrl)
@@ -1096,7 +1120,7 @@ handle('frames:download', async (_e, name, simple) => {
     if (info && engine) info.models = await imageCheckpoints(engine.url)
     send('frames:download', { template: name, done: true })
   } catch (err) {
-    send('frames:download', { template: name, error: ctrl.signal.aborted ? 'Download cancelado. Clique em Baixar para continuar de onde parou.' : /** @type {Error} */ (err).message })
+    send('frames:download', { template: name, error: ctrl.signal.aborted ? tr('Download canceled. Click Download to continue where it stopped.') : /** @type {Error} */ (err).message })
   } finally {
     downloads.delete(name)
   }
@@ -1115,15 +1139,15 @@ handle('frames:video-status', async () => {
 
 /** Envia uma imagem à pasta de entrada do motor e devolve o nome que o motor deu. @param {Uint8Array} bytes @param {string} [prefix] */
 async function uploadImage(bytes, prefix = 'frames_inicio') {
-  if (!engine) throw new Error('O motor não está ligado.')
-  if (!(bytes instanceof Uint8Array) || bytes.length > 25 * 2 ** 20) throw new Error('Imagem inválida ou grande demais (até 25 MB).')
+  if (!engine) throw new Error(tr('The engine is not running.'))
+  if (!(bytes instanceof Uint8Array) || bytes.length > 25 * 2 ** 20) throw new Error(tr('The image is invalid or too large (up to 25 MB).'))
   const ext = bytes[0] === 0x89 && bytes[1] === 0x50 ? 'png' : bytes[0] === 0xff && bytes[1] === 0xd8 ? 'jpg' : bytes[8] === 0x57 && bytes[9] === 0x45 ? 'webp' : null
-  if (!ext) throw new Error('Use uma imagem PNG, JPG ou WEBP.')
+  if (!ext) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
   const form = new FormData()
   form.append('image', new Blob([Buffer.from(bytes)]), `${prefix}_${Date.now()}.${ext}`)
   form.append('overwrite', 'true')
   const res = await fetch(`${engine.url}/upload/image`, { method: 'POST', body: form })
-  if (!res.ok) throw new Error('O motor recusou a imagem inicial.')
+  if (!res.ok) throw new Error(tr('The engine refused the first frame.'))
   return String((await res.json()).name)
 }
 
@@ -1134,17 +1158,17 @@ handle('frames:upload-image', async (_e, bytes) => {
 
 handleCreate('frames:generate-video', async (run, input) => {
   await boot()
-  if (!engine) throw new Error('O motor não está ligado.')
+  if (!engine) throw new Error(tr('The engine is not running.'))
   const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
-  if (!t) throw new Error('O fluxo de vídeo não veio com o motor instalado.')
+  if (!t) throw new Error(tr('The video workflow did not come with the installed engine.'))
   const have = await installed(t.models.map(m => m.directory))
-  if (t.models.some(m => !have.get(m.directory)?.has(m.name))) throw new Error('Baixe o modelo de vídeo antes (Wan 2.2 5B).')
+  if (t.models.some(m => !have.get(m.directory)?.has(m.name))) throw new Error(tr('Download the video model first (Wan 2.2 5B).'))
   const prompt = String(input?.prompt ?? '').trim().slice(0, 5000)
-  if (!prompt) throw new Error('Escreva o que você quer ver no vídeo.')
+  if (!prompt) throw new Error(tr('Write what you want to see in the video.'))
   const seed = Number.isSafeInteger(input?.seed) && input.seed >= 0 ? input.seed : Math.floor(Math.random() * 2 ** 32)
   // Imagem inicial: nova (bytes) ou a mesma de uma geração anterior (nome na pasta de entrada).
   const reuse = input?.imageName ? path.basename(String(input.imageName)) : null
-  if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error('A imagem inicial daquela geração não está mais no computador.')
+  if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error(tr('The first frame from that generation is no longer on this computer.'))
   const image = input?.image ? await uploadImage(input.image) : reuse
   const template = JSON.parse(readFileSync(path.join(templatesDir, `${t.name}.json`), 'utf8'))
   const known = await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json()))
@@ -1160,7 +1184,7 @@ handleCreate('frames:generate-video', async (run, input) => {
   })
   const { outputs, seconds } = await run(built.prompt)
   const video = outputs.find(o => o.type === 'output' && !o.subfolder && /\.(mp4|webm|mov)$/i.test(o.filename))
-  if (!video) throw new Error('O motor terminou sem devolver o vídeo.')
+  if (!video) throw new Error(tr('The engine finished without returning the video.'))
   const ks = built.prompt[built.samplerId].inputs
   /** @type {Entry} */
   const entry = {
@@ -1198,13 +1222,13 @@ handle('frames:upscale-info', upscaleInfo)
 // input: { file } (imagem do histórico) ou { image, name } (foto do PC), com o tamanho dela e factor 2 ou 4.
 handleCreate('frames:upscale', async (run, input) => {
   const info = await upscaleInfo()
-  if (!info) throw new Error('O fluxo de ampliar não veio com o motor instalado.')
-  if (info.missing) throw new Error('Baixe o modelo de ampliar antes.')
+  if (!info) throw new Error(tr('The upscale workflow did not come with the installed engine.'))
+  if (info.missing) throw new Error(tr('Download the upscale model first.'))
   const factor = input?.factor === 4 ? 4 : 2
   const source = input?.file ? readHistory().find(e => e.file === path.basename(String(input.file))) : null
-  if (input?.file && (!source || source.kind === 'video')) throw new Error('Essa imagem não está mais no histórico.')
+  if (input?.file && (!source || source.kind === 'video')) throw new Error(tr('That image is no longer in the history.'))
   const pixels = source ? source.width * source.height : Number(input?.width) * Number(input?.height)
-  if (!(pixels > 0) || pixels * factor ** 2 > MAX_PIXELS) throw new Error('Essa imagem já é grande demais para ampliar.')
+  if (!(pixels > 0) || pixels * factor ** 2 > MAX_PIXELS) throw new Error(tr('This image is already too large to upscale.'))
   const bytes = source ? new Uint8Array(readFileSync(outputFile(source.file))) : input.image
   const image = await uploadImage(bytes, 'frames_ampliar')
   const seed = Math.floor(Math.random() * 2 ** 32)
@@ -1212,14 +1236,14 @@ handleCreate('frames:upscale', async (run, input) => {
   const graph = upscalePrompt({ image, factor, seed, alpha: bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6) })
   const { outputs, seconds } = await run(graph)
   const file = outputs.find(o => o.type === 'output' && !o.subfolder)
-  if (!file) throw new Error('O motor terminou sem devolver imagem.')
+  if (!file) throw new Error(tr('The engine finished without returning an image.'))
   const [width, height] = pngSize(file.bytes)
   /** @type {Entry} */
   const entry = {
     tool: 'upscale',
     factor,
     file: file.filename,
-    prompt: source ? source.prompt : String(input?.name ?? 'Foto').slice(0, 200),
+    prompt: source ? source.prompt : String(input?.name ?? tr('Photo')).slice(0, 200),
     seed,
     steps: 0,
     cfg: 0,
@@ -1261,7 +1285,7 @@ function modelDirs(folder) {
 
 handle('frames:model-files', async () => {
   await boot()
-  if (!engine) throw new Error('O motor não está ligado.')
+  if (!engine) throw new Error(tr('The engine is not running.'))
   // Quais arquivos são de qual modelo atual da aba Imagem (para "Usar" e para o nome amigável) e quais fluxos usam cada um.
   const all = await loadTemplates()
   const images = all.filter(t => IMAGE_TEMPLATES.includes(t.name))
@@ -1299,7 +1323,7 @@ handle('frames:model-files', async () => {
         own: !!found?.own,
         use: folder === 'checkpoints' ? (usable.includes(name) ? 'ckpt' : null) : main ? `tpl:${tpl.name}` : null,
         // O mesmo nome da aba Imagem e da legenda; sem fluxo da lista, a interface usa o nome do arquivo.
-        title: main ? modelTitle(tpl.title) : null,
+        title: main ? tpl.model : null,
         usedBy: users.map(t => t.title),
         // Fluxos com tudo baixado que param de funcionar sem este arquivo.
         breaks: users.filter(ready).map(t => t.title),
@@ -1311,17 +1335,17 @@ handle('frames:model-files', async () => {
 
 // Remove um modelo da pasta do Frames (arquivo apagado de vez; a interface confirma antes). Outras instalações não.
 handle('frames:model-remove', async (_e, folder, name) => {
-  if (!MODEL_FOLDERS.includes(String(folder))) throw new Error('Pasta de modelo desconhecida.')
+  if (!MODEL_FOLDERS.includes(String(folder))) throw new Error(tr('Unknown model folder.'))
   const dir = path.join(data, 'models', String(folder))
   const file = path.resolve(dir, String(name))
-  if (!file.startsWith(dir + path.sep) || !existsSync(file)) throw new Error('Esse modelo não está na pasta do Frames.')
-  if (jobs.size) throw new Error('Espere a geração terminar para remover modelos.')
+  if (!file.startsWith(dir + path.sep) || !existsSync(file)) throw new Error(tr('That model is not in the Frames folder.'))
+  if (jobs.size) throw new Error(tr('Wait for the generation to finish before removing models.'))
   // No Windows, modelo carregado pelo motor fica travado: pede para ele soltar os modelos da memória antes.
   if (engine) await fetch(`${engine.url}/free`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ unload_models: true, free_memory: true }) }).catch(() => {})
   try {
     rmSync(file)
   } catch {
-    throw new Error('O motor ainda está usando esse modelo. Tente de novo em alguns segundos.')
+    throw new Error(tr('The engine is still using that model. Try again in a few seconds.'))
   }
   // O motor guarda a lista de modelos: lê de novo.
   catalog = undefined
@@ -1339,7 +1363,7 @@ handle('frames:models-folder', async (_e, kind) => {
 
 handle('frames:copy', (_e, name) => {
   const image = nativeImage.createFromPath(outputFile(name))
-  if (image.isEmpty()) throw new Error('Não achei o arquivo da imagem.')
+  if (image.isEmpty()) throw new Error(tr('I could not find the image file.'))
   clipboard.writeImage(image)
 })
 
@@ -1348,6 +1372,7 @@ handle('frames:copy', (_e, name) => {
 protocol.registerSchemesAsPrivileged([{ scheme: 'frames', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } }])
 
 app.whenReady().then(async () => {
+  applyLang(process.env.FRAMES_LANG || readSettings().lang)
   protocol.handle('frames', request => {
     const url = new URL(request.url)
     const name = path.basename(decodeURIComponent(url.pathname))
@@ -1377,8 +1402,8 @@ app.whenReady().then(async () => {
   // Nada de câmera, microfone, notificações ou localização: o Frames não usa.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, ok) => ok(false))
   await win.loadFile(indexHtml)
-  writeLog(`Frames ${app.getVersion()} aberto (motor ${ENGINE_TAG})`)
-  checkUpdates().catch(err => writeLog(`Atualização: ${err.message}`))
+  writeLog(`Frames ${app.getVersion()} opened (engine ${ENGINE_TAG})`)
+  checkUpdates().catch(err => writeLog(`Update: ${err.message}`))
 })
 
 app.on('window-all-closed', () => app.quit())

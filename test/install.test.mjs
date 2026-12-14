@@ -29,7 +29,7 @@ test('primeira instalação: avisa falta de espaço e placa sem suporte antes de
   assert.deepEqual(checkSetup({ freeBytes: 200 * GB, drive: 'D:\\', gpus: ['NVIDIA GeForce RTX 4060'] }), [])
   const tight = checkSetup({ freeBytes: (NEED_GB - 1) * GB, drive: 'C:\\', gpus: ['NVIDIA GeForce RTX 3060'] })
   assert.deepEqual(tight.map(p => p.kind), ['disk'])
-  assert.match(tight[0].text, /C:\\ tem 24 GB/)
+  assert.match(tight[0].text, /C:\\ has 24 GB/)
   // Intel, AMD antiga e PC sem placa: aviso de placa (dá para seguir).
   for (const gpus of [['Intel(R) UHD Graphics 770'], ['AMD Radeon RX 6800 XT'], []]) {
     assert.deepEqual(checkSetup({ freeBytes: 200 * GB, drive: 'D:\\', gpus }).map(p => p.kind), ['gpu'])

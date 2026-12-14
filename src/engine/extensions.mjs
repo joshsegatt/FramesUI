@@ -8,6 +8,7 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { enginePaths, ensureUv, run, tar } from './install.mjs'
+import { tr } from '../i18n.mjs'
 
 /**
  * @typedef {{ id: string, repo: string, commit: string, date: string, title: string, description: string, notes: string[],
@@ -35,10 +36,10 @@ export function packDigest(dir) {
     for (const name of readdirSync(path.join(dir, rel))) {
       const r = rel ? `${rel}/${name}` : name
       const st = lstatSync(path.join(dir, r))
-      if (st.isSymbolicLink()) throw new Error(`A extensão tem um atalho (link) em ${r}.`)
+      if (st.isSymbolicLink()) throw new Error(tr('The extension has a link in {0}.', r))
       if (st.isDirectory()) {
         if (name !== '__pycache__') walk(r)
-      } else if (/\.py[co]$/i.test(name)) throw new Error(`A extensão tem código compilado solto em ${r}.`)
+      } else if (/\.py[co]$/i.test(name)) throw new Error(tr('The extension has loose compiled code in {0}.', r))
       else if (MEASURED.test(name) || r === 'requirements.txt') files.push(r)
     }
   }
@@ -73,7 +74,7 @@ const writeExtensions = (home, state) => {
 /** @param {string} id */
 const byId = id => {
   const ext = EXTENSIONS.find(e => e.id === id)
-  if (!ext) throw new Error('Extensão fora da lista do Frames.')
+  if (!ext) throw new Error(tr('This extension is not on the Frames list.'))
   return ext
 }
 
@@ -137,16 +138,16 @@ export async function startWithExtensions(home, start, log, { list = EXTENSIONS 
     } catch (err) {
       // Só o motor fechando sozinho pode ser culpa de extensão; demora (disco frio) não desliga nada.
       if (i === tries.length - 1 || !(/** @type {any} */ (err)?.exited)) throw err
-      log('O motor não ligou com as extensões ligadas; tentando de novo sem elas.')
+      log('The engine did not start with the extensions on; trying again without them.')
     }
   }
-  throw new Error('O motor não ligou.')
+  throw new Error(tr('The engine did not start.'))
 }
 
 /** Liga ou desliga uma extensão instalada (vale ao religar o motor). @param {string} home @param {string} id @param {boolean} on */
 export function setExtensionEnabled(home, id, on) {
   const state = readExtensions(home)
-  if (!state.installed[id]) throw new Error('Essa extensão não está instalada.')
+  if (!state.installed[id]) throw new Error(tr('This extension is not installed.'))
   state.installed[id].enabled = on
   if (on) state.last = id
   writeExtensions(home, state)
@@ -161,7 +162,7 @@ export function requirementsOf(dir) {
   if (!existsSync(file)) return []
   const lines = readFileSync(file, 'utf8').split(/\r?\n/).map(l => l.replace(/#.*/, '').trim()).filter(Boolean)
   const bad = lines.find(l => !REQUIREMENT.test(l))
-  if (bad) throw new Error(`A extensão pede uma biblioteca fora do padrão: "${bad}".`)
+  if (bad) throw new Error(tr('The extension asks for a non-standard library: "{0}".', bad))
   return lines
 }
 
@@ -189,7 +190,7 @@ const output = (cmd, args, env) =>
     child.stdout.setEncoding('utf8').on('data', c => (out += c))
     child.stderr.setEncoding('utf8').on('data', c => (err += c))
     child.on('error', reject)
-    child.on('close', code => (code === 0 ? resolve(out) : reject(new Error(err.trim().split('\n').pop() || `saiu com código ${code}`))))
+    child.on('close', code => (code === 0 ? resolve(out) : reject(new Error(err.trim().split('\n').pop() || tr('exited with code {0}', code)))))
   })
 
 /** Ferramentas do Python do motor (uv), já com o cache no mesmo disco. @param {string} home @param {(line: string) => void} log */
@@ -232,9 +233,9 @@ export async function installExtension(home, id, { log, step, hosts = [HOST], fe
   const base = path.join(work, 'base.txt')
   if (!existsSync(base)) writeFileSync(base, before) // o motor como era antes de qualquer extensão
 
-  step('Baixando')
+  step(tr('Downloading'))
   const url = new URL(`https://${HOST}/${ext.repo}/zip/${ext.commit}`)
-  if (!hosts.includes(url.hostname)) throw new Error('Download de extensão só do GitHub.')
+  if (!hosts.includes(url.hostname)) throw new Error(tr('Extensions are only downloaded from GitHub.'))
   const zip = path.join(work, `${ext.id}.zip`)
   const unpack = path.join(work, `${ext.id}.tmp`)
   rmSync(unpack, { recursive: true, force: true })
@@ -243,14 +244,14 @@ export async function installExtension(home, id, { log, step, hosts = [HOST], fe
   let placed = false // a pasta nova já está no lugar (só então desfazer apaga a pasta)
   try {
     const res = await fetchImpl(url, { redirect: 'follow' })
-    if (!res.ok || !res.body) throw new Error(`O GitHub respondeu ${res.status}.`)
+    if (!res.ok || !res.body) throw new Error(tr('GitHub answered {0}.', res.status))
     await pipeline(Readable.fromWeb(/** @type {any} */ (res.body)), createWriteStream(zip))
 
-    step('Conferindo o código')
+    step(tr('Checking the code'))
     await run(tar(), ['-xf', zip, '-C', unpack], { log, env: process.env })
     const [inner] = readdirSync(unpack)
     const src = path.join(unpack, inner ?? '')
-    if (!inner || packDigest(src) !== ext.digest) throw new Error('O código baixado não é a versão revisada pelo Frames. Nada foi instalado.')
+    if (!inner || packDigest(src) !== ext.digest) throw new Error(tr('The downloaded code is not the version Frames reviewed. Nothing was installed.'))
     const reqs = requirementsOf(src)
 
     mkdirSync(nodes, { recursive: true })
@@ -258,7 +259,7 @@ export async function installExtension(home, id, { log, step, hosts = [HOST], fe
     renameSync(src, dest)
     placed = true
 
-    step('Instalando bibliotecas')
+    step(tr('Installing libraries'))
     await tools.install(reqs, protectedPins(before))
   } catch (err) {
     // Volta ao estado de antes: sem a pasta nova e com as bibliotecas exatamente como estavam.
@@ -290,7 +291,7 @@ export async function removeExtension(home, id, { log, step }) {
   writeExtensions(home, state)
   const base = path.join(work, 'base.txt')
   if (!existsSync(base)) return
-  step('Voltando as bibliotecas do motor')
+  step(tr("Restoring the engine's libraries"))
   const tools = await pythonTools(home, log)
   const original = readFileSync(base, 'utf8')
   await tools.restore(original)

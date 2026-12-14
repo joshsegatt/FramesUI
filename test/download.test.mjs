@@ -77,11 +77,11 @@ test('.part completo que não foi renomeado (servidor responde 416) vira o arqui
 test('recusa host, pasta e nome fora do permitido', () => {
   const ok = { name: 'a.safetensors', url: 'https://huggingface.co/x/a.safetensors', directory: 'vae' }
   assert.ok(checkModelFile(ok))
-  assert.throws(() => checkModelFile({ ...ok, url: 'https://exemplo.com/a.safetensors' }), /não é permitido/)
-  assert.throws(() => checkModelFile({ ...ok, url: 'http://huggingface.co/a.safetensors' }), /não é permitido/)
-  assert.throws(() => checkModelFile({ ...ok, directory: '../../Windows' }), /Pasta/)
-  assert.throws(() => checkModelFile({ ...ok, name: '../a.safetensors' }), /Nome/)
-  assert.throws(() => checkModelFile({ ...ok, name: 'a.exe' }), /Nome/)
+  assert.throws(() => checkModelFile({ ...ok, url: 'https://exemplo.com/a.safetensors' }), /not allowed/)
+  assert.throws(() => checkModelFile({ ...ok, url: 'http://huggingface.co/a.safetensors' }), /not allowed/)
+  assert.throws(() => checkModelFile({ ...ok, directory: '../../Windows' }), /Unknown model folder/)
+  assert.throws(() => checkModelFile({ ...ok, name: '../a.safetensors' }), /Invalid file name/)
+  assert.throws(() => checkModelFile({ ...ok, name: 'a.exe' }), /Invalid file name/)
 })
 
 test('safetensors: aceita arquivo inteiro e recusa cortado ou com lixo', async () => {
@@ -99,10 +99,10 @@ test('safetensors: aceita arquivo inteiro e recusa cortado ou com lixo', async (
     checkSafetensors(ok)
     const cut = path.join(dir, 'cut.safetensors')
     writeFileSync(cut, make(Buffer.alloc(4)))
-    assert.throws(() => checkSafetensors(cut), /corrompido/)
+    assert.throws(() => checkSafetensors(cut), /corrupted/)
     const junk = path.join(dir, 'junk.safetensors')
     writeFileSync(junk, Buffer.from('<html>erro do servidor</html>'))
-    assert.throws(() => checkSafetensors(junk), /corrompido/)
+    assert.throws(() => checkSafetensors(junk), /corrupted/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

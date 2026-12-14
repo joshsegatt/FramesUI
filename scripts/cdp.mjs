@@ -47,12 +47,12 @@ async function connect(target) {
   return { cdp, js, shot, waitFor }
 }
 
-/** Liga o Frames e conecta na janela principal. close() fecha o app. */
+/** Liga o Frames (em português, que é o texto procurado pelas provas; FRAMES_LANG troca) e conecta na janela principal. close() fecha o app. */
 export async function launch() {
   // O Windows marca a janela como escondida quando a tela apaga ou fica atrás de outra; aí o Chromium pausa
   // medições e animações e o editor não desenha as ligações. O teste não pode depender de alguém olhando a tela.
   const FLAGS = ['--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding', '--disable-background-timer-throttling']
-  const app = spawn(/** @type {any} */ (electron), [`--remote-debugging-port=${PORT}`, ...FLAGS, '.'], { stdio: 'ignore', env: { ...process.env, FRAMES_TEST_VISIBLE: '1' } })
+  const app = spawn(/** @type {any} */ (electron), [`--remote-debugging-port=${PORT}`, ...FLAGS, '.'], { stdio: 'ignore', env: { FRAMES_LANG: 'pt-BR', ...process.env, FRAMES_TEST_VISIBLE: '1' } })
   // Tela apagada deixa a página oculta e pausa o desenho, e a flag acima não cobre isso: FRAMES_TEST_VISIBLE faz a janela
   // contar como visível (main.mjs). Aqui só se pede que o PC não durma; a tela pode apagar.
   // Script em base64 (-EncodedCommand): sem briga de aspas entre JS, PowerShell e C#. Sai junto com este processo,

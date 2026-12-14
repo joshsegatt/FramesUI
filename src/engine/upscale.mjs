@@ -43,6 +43,6 @@ export function upscalePrompt({ image, factor, seed, alpha = false }) {
     prompt.cut = { class_type: 'JoinImageWithAlpha', inputs: { image: [from, 0], alpha: ['in', 1] } }
     from = 'cut'
   }
-  prompt.save = { class_type: 'SaveImage', inputs: { images: [from, 0], filename_prefix: 'Frames_ampliada' } }
+  prompt.save = { class_type: 'SaveImage', inputs: { images: [from, 0], filename_prefix: 'Frames_upscaled' } }
   return prompt
 }

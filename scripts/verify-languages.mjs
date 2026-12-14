@@ -1,0 +1,119 @@
+// Prova dos idiomas no app real: troca cada um em Ajustes e confere textos, números, o que estava digitado e se algo ficou
+// cortado; prints em .verify/idioma-*.png. No fim devolve o idioma que estava escolhido.
+// Uso: npm run verify:lang
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { enginePaths, framesHome } from '../src/engine/install.mjs'
+import { LANGS, setLang, tr } from '../src/i18n.mjs'
+import { launch, sleep } from './cdp.mjs'
+
+mkdirSync('.verify', { recursive: true })
+const settingsFile = path.join(enginePaths(framesHome()).data, 'frames-settings.json')
+const settings = () => JSON.parse(readFileSync(settingsFile, 'utf8'))
+const before = settings().lang ?? 'auto'
+const PROMPT = 'a lighthouse on a cliff at sunset'
+// Texto cortado: botão, aba, rótulo ou título mais largo que a própria caixa (fora os que cortam de propósito, com reticências).
+const CUT = `[...document.querySelectorAll('button, .nav-label, .tabs button, h1, h2, .field > span, legend, .foot span, label.btn')]
+  .filter(e => e.offsetParent && !e.classList.contains('sr-only') && !e.closest('[popover]:not(:popover-open)') && getComputedStyle(e).textOverflow !== 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')
+  .map(e => (e.className || e.tagName) + ': ' + e.innerText.trim().slice(0, 40))
+  .concat([...document.querySelectorAll('.tabs button, .btn, .nav-item, .chips button, .link')].filter(e => {
+    if (!e.offsetParent || e.closest('[popover]:not(:popover-open)')) return false
+    // Botão que quebrou em duas linhas, ou ícone espremido até sumir.
+    const range = document.createRange()
+    range.selectNodeContents(e)
+    const text = [...range.getClientRects()].filter(r => r.width > 1)
+    return Math.max(...text.map(r => r.bottom)) - Math.min(...text.map(r => r.top)) > 34 || [...e.querySelectorAll('svg')].some(s => s.getBoundingClientRect().width < 8)
+  }).map(e => 'apertado: ' + e.innerText.trim().slice(0, 40)))`
+let app
+try {
+  app = await launch()
+  const { cdp, js, shot, waitFor } = app
+  await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
+  const nav = async i => {
+    await js(`document.querySelectorAll('.nav-item')[${i}].click()`)
+    await sleep(700)
+  }
+  const pick = async value => {
+    await js(`(() => {
+      const s = document.querySelector('.field.lang select')
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(value)})
+      s.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+  }
+  await js(`(() => {
+    const t = document.querySelector('.composer textarea')
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ${JSON.stringify(PROMPT)})
+    t.dispatchEvent(new Event('input', { bubbles: true }))
+  })()`)
+
+  const cut = {}
+  for (const lang of Object.keys(LANGS)) {
+    setLang(lang)
+    await nav(6)
+    await waitFor('tela de Ajustes', '!!document.querySelector(".field.lang select")', 10)
+    await pick(lang)
+    await waitFor(`Ajustes em ${lang}`, `document.querySelector('.settings h1').innerText === ${JSON.stringify(tr('Settings'))} && document.documentElement.lang === '${lang}'`, 20)
+    if (settings().lang !== lang) throw new Error(`O idioma ${lang} não ficou guardado.`)
+    await sleep(500)
+    await shot(`idioma-${lang}-ajustes`)
+    cut[lang] = [...(await js(CUT))]
+
+    await js('document.querySelectorAll(".top .tabs button")[0].click()')
+    await sleep(900)
+    const home = await js(`({ texto: document.querySelector('.composer textarea').value, gerar: document.querySelector('.composer .btn.primary').innerText.trim(), abas: [...document.querySelectorAll('.top .tabs button')].map(b => b.innerText.trim()) })`)
+    if (home.texto !== PROMPT) throw new Error(`Trocar para ${lang} apagou o que estava digitado.`)
+    if (home.gerar !== tr('Generate') || home.abas[0] !== tr('Image')) throw new Error(`Início fora de ${lang}: ${JSON.stringify(home)}`)
+    await shot(`idioma-${lang}-inicio`)
+    cut[lang].push(...(await js(CUT)))
+    // Janela mínima: onde um idioma mais comprido aperta primeiro.
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 1120, height: 700, deviceScaleFactor: 1, mobile: false })
+    await sleep(500)
+    cut[lang].push(...(await js(CUT)).map(t => 'janela mínima, ' + t))
+    await cdp('Emulation.clearDeviceMetricsOverride')
+
+    await nav(1)
+    await waitFor(`fluxos prontos em ${lang}`, `document.querySelectorAll('.tpl').length > 50 && document.querySelector('.templates h1').innerText === ${JSON.stringify(tr('Templates'))}`, 60)
+    const sample = await js(`[...document.querySelectorAll('.tpl')][0].innerText.replace(/\\n+/g, ' | ').slice(0, 140)`)
+    const goals = await js(`[...document.querySelectorAll('.chips .chip-count')].map(c => Number(c.innerText))`)
+    if (goals.some(n => !n)) throw new Error(`Objetivo vazio na galeria em ${lang}: ${goals}`)
+    await shot(`idioma-${lang}-fluxos`)
+    cut[lang].push(...(await js(CUT)))
+
+    await js('document.querySelectorAll(".top .tabs button")[2].click()')
+    await waitFor(`editor em ${lang}`, `document.querySelectorAll('.fnode').length > 3`, 30)
+    await sleep(900)
+    const nodes = await js(`[...document.querySelectorAll('.fnode header span')].map(s => s.innerText)`)
+    if (!nodes.includes(tr('Sampler'))) throw new Error(`Nós fora de ${lang}: ${nodes}`)
+    await shot(`idioma-${lang}-editor`)
+    cut[lang].push(...(await js(CUT)))
+
+    for (const i of [4, 5]) {
+      await nav(i)
+      await waitFor(`página ${i} carregada`, `!!document.querySelector('${i === 4 ? '.model-row' : '.ext-list li'}')`, 30)
+      await shot(`idioma-${lang}-${i === 4 ? 'modelos' : 'extensoes'}`)
+      cut[lang].push(...(await js(CUT)))
+    }
+    // Sobra em português numa tela de outro idioma (textos que o usuário escreveu e nomes próprios ficam de fora).
+    if (lang !== 'pt-BR') {
+      const left = await js(`document.querySelector('.ext-list').closest('section').innerText.match(/\\b(você|não|nós|versão|computador com|Ligada|Instalar)\\b/g)`)
+      if (left && lang !== 'es') throw new Error(`Português na tela em ${lang}: ${left}`)
+    }
+    console.log(`${lang}:`, JSON.stringify(home.abas), '|', sample)
+    if (cut[lang].length) console.log('  cortado:', [...new Set(cut[lang])].join(' ; '))
+  }
+  if (Object.values(cut).some(c => c.length)) throw new Error('Há texto cortado (lista acima).')
+
+  await nav(6)
+  await pick(before)
+  await sleep(800)
+  if (settings().lang !== before) throw new Error('O idioma de antes não voltou.')
+  console.log('idioma de volta:', before)
+  console.log('verify:lang: ok')
+} catch (err) {
+  console.error('verify:lang: FALHOU -', err.message)
+  process.exitCode = 1
+} finally {
+  app?.close()
+  // Falhou no meio: o app do usuário não pode ficar no idioma da prova.
+  if (settings().lang !== before) writeFileSync(settingsFile, JSON.stringify({ ...settings(), lang: before }))
+}

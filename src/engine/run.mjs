@@ -5,6 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import { enginePaths, framesHome } from './install.mjs'
+import { tr } from '../i18n.mjs'
 
 /** @returns {Promise<number>} */
 const freePort = () =>
@@ -98,12 +99,12 @@ export async function startEngine({ home = framesHome(), log = console.log, extr
   const deadline = Date.now() + 5 * 60_000
   while (Date.now() < deadline) {
     // exited: o processo fechou sozinho (diferente de demorar); o modo seguro das extensões só age neste caso.
-    if (exited) throw Object.assign(new Error(`O motor fechou ao iniciar:\n${tail}`), { exited: true })
+    if (exited) throw Object.assign(new Error(tr('The engine closed while starting:\n{0}', tail)), { exited: true })
     try {
       if ((await fetch(`${url}/system_stats`)).ok) return { url, stop, gone }
     } catch { /* ainda subindo */ }
     await new Promise(r => setTimeout(r, 500))
   }
   await stop()
-  throw new Error(`O motor não respondeu em 5 minutos:\n${tail}`)
+  throw new Error(tr('The engine did not respond within 5 minutes:\n{0}', tail))
 }

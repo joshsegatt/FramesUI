@@ -70,7 +70,7 @@ test('não ativa uma versão preparada incompleta', () => {
   try {
     engineAt(engine, 'v0.40.0')
     mkdirSync(`${engine}.next`) // download interrompido
-    assert.throws(() => activateStaged(home), /não ficou pronta/)
+    assert.throws(() => activateStaged(home), /was not ready/)
     assert.equal(engineVersion(engine), 'v0.40.0', 'a atual continua no lugar')
   } finally {
     rmSync(home, { recursive: true, force: true })

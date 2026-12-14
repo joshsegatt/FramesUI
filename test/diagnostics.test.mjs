@@ -32,9 +32,9 @@ test('diagnóstico sem a pasta nem o nome do usuário', () => {
     homedir,
   )
   assert.doesNotMatch(text, /Maria/)
-  assert.match(text, /Pasta de dados: ~\\Frames/)
+  assert.match(text, /Data folder: ~\\Frames/)
   assert.match(text, /Erro em ~\/Frames\/engine/)
-  assert.match(text, /Extensões ligadas: nenhuma/)
+  assert.match(text, /Extensions on: none/)
   assert.equal(redact('nada a esconder', ''), 'nada a esconder')
 })
 
@@ -47,8 +47,8 @@ test('diagnóstico sem nome com acento, barra dobrada do Python nem nome curto d
   ].join('\n')
   const out = redact(log, homedir)
   assert.doesNotMatch(out, /André|JOSHSE/)
-  assert.match(out, /C:\\\\Users\\\\<usuário>\\\\.cache/)
-  assert.match(out, /C:\\Users\\<usuário>\\AppData/)
+  assert.match(out, /C:\\\\Users\\\\<user>\\\\.cache/)
+  assert.match(out, /C:\\Users\\<user>\\AppData/)
   // Sem pasta de usuário conhecida, ainda tira o trecho de pasta.
   assert.doesNotMatch(redact('em C:/Users/Bia/Frames', ''), /Bia/)
 })

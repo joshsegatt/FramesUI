@@ -1,3 +1,8 @@
+export interface LangInfo {
+  setting: string
+  lang: string
+}
+
 export interface BootInfo {
   gpu: string
   vramGb: number
@@ -217,7 +222,10 @@ type Unsubscribe = () => void
 declare global {
   interface Window {
     api: {
-      boot(): Promise<BootInfo>
+      /** Idioma na abertura: o ajuste ("auto" ou um código) e o que vale agora. */
+  lang: LangInfo
+  setLang(setting: string): Promise<LangInfo>
+  boot(): Promise<BootInfo>
       history(): Promise<Entry[]>
       status(): Promise<Status | null>
       /** run: id do pedido, dado pela interface (andamento em onRun, cancelar com cancel). */

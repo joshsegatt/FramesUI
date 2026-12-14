@@ -5,6 +5,7 @@ import { parseCatalog, toPrompt } from '../renderer/flow/graph.mjs'
 import { importFlow } from '../renderer/flow/import.mjs'
 import { isLink, put, samplerOf, textNode } from './image.mjs'
 import { decodeInBlocks } from './video.mjs'
+import { tr } from '../i18n.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
 
@@ -76,9 +77,9 @@ export function appSpec(template, objectInfo) {
   /** @type {Control[]} */
   const controls = []
   const base = { prompt, controls, output: /** @type {AppSpec['output']} */ (output), size: /** @type {[number, number] | null} */ (null), fps: 0, frameStep: 1 }
-  if (Object.keys(errors).length) return { ...base, unsupported: 'Este fluxo não abre no modo simples: falta ligar entradas. Abra nos nós.' }
-  if (output === 'other' || output === 'audio') return { ...base, unsupported: 'O resultado deste fluxo (áudio, 3D ou texto) ainda não aparece no modo simples. Abra nos nós.' }
-  if (types.some(t => /^(LoadVideo|VHS_LoadVideo)/.test(t))) return { ...base, unsupported: 'Este fluxo usa um vídeo de entrada, que o modo simples ainda não recebe. Abra nos nós.' }
+  if (Object.keys(errors).length) return { ...base, unsupported: tr('This workflow does not open in simple mode: it has unconnected inputs. Open it in nodes.') }
+  if (output === 'other' || output === 'audio') return { ...base, unsupported: tr("This workflow's result (audio, 3D or text) does not show in simple mode yet. Open it in nodes.") }
+  if (types.some(t => /^(LoadVideo|VHS_LoadVideo)/.test(t))) return { ...base, unsupported: tr('This workflow takes an input video, which simple mode does not accept yet. Open it in nodes.') }
 
   // Texto principal (e "evitar"): o que chega ao amostrador; sem amostrador, os campos de texto longo do fluxo.
   const s = samplerOf(prompt)
@@ -94,10 +95,10 @@ export function appSpec(template, objectInfo) {
     return put(probe, probe[idOf(node)].inputs, field, 'x')
   }
   if (s && !(positive && textField(positive) && settable(positive, /** @type {string} */ (textField(positive))))) {
-    return { ...base, unsupported: 'O texto deste fluxo é montado por ele mesmo; o modo simples não consegue trocá-lo. Abra nos nós.' }
+    return { ...base, unsupported: tr('This workflow builds its own text, so simple mode cannot change it. Open it in nodes.') }
   }
   if (positive && textField(positive)) {
-    controls.push({ id: 'text', kind: 'text', label: 'Descrição', node: idOf(positive), field: /** @type {string} */ (textField(positive)), value: String(valueOf(prompt, positive.inputs[/** @type {string} */ (textField(positive))]) ?? '') })
+    controls.push({ id: 'text', kind: 'text', label: tr('Description'), node: idOf(positive), field: /** @type {string} */ (textField(positive)), value: String(valueOf(prompt, positive.inputs[/** @type {string} */ (textField(positive))]) ?? '') })
   } else {
     // Sem texto ligado ao amostrador: o que a chave de reescrever recebe; senão, o primeiro campo de texto longo do fluxo.
     const direct = rewriteSwitches(prompt).map(n => /** @type {[string, number]} */ (n.inputs.on_false)[0])
@@ -105,13 +106,13 @@ export function appSpec(template, objectInfo) {
       const def = catalog[n.class_type]
       const field = def?.inputs.find(i => i.widget?.kind === 'text' && i.widget.multiline && typeof n.inputs[i.name] === 'string')?.name
       if (field) {
-        controls.push({ id: 'text', kind: 'text', label: 'Descrição', node: id, field, value: n.inputs[field] })
+        controls.push({ id: 'text', kind: 'text', label: tr('Description'), node: id, field, value: n.inputs[field] })
         break
       }
     }
   }
   if (negative && negative !== positive && textField(negative) && settable(negative, /** @type {string} */ (textField(negative)))) {
-    controls.push({ id: 'negative', kind: 'negative', label: 'Evitar', node: idOf(negative), field: /** @type {string} */ (textField(negative)), value: String(valueOf(prompt, negative.inputs[/** @type {string} */ (textField(negative))]) ?? '') })
+    controls.push({ id: 'negative', kind: 'negative', label: tr('Avoid'), node: idOf(negative), field: /** @type {string} */ (textField(negative)), value: String(valueOf(prompt, negative.inputs[/** @type {string} */ (textField(negative))]) ?? '') })
   }
 
   // Imagens de entrada.
@@ -119,7 +120,7 @@ export function appSpec(template, objectInfo) {
   for (const [id, n] of Object.entries(prompt)) {
     if (n.class_type !== 'LoadImage' || typeof n.inputs.image !== 'string') continue
     images++
-    controls.push({ id: `image:${id}`, kind: 'image', label: images === 1 ? 'Imagem de entrada' : `Imagem ${images}`, node: id, field: 'image', value: n.inputs.image })
+    controls.push({ id: `image:${id}`, kind: 'image', label: images === 1 ? tr('Input image') : tr('Image {0}', images), node: id, field: 'image', value: n.inputs.image })
   }
 
   // Formato (proporção mantendo a área do fluxo) e, em vídeo, duração.
@@ -133,23 +134,23 @@ export function appSpec(template, objectInfo) {
       base.size = [w, h]
       const ratio = w / h
       const near = Object.entries(APP_FORMATS).sort((a, b) => Math.abs(a[1] - ratio) - Math.abs(b[1] - ratio))[0][0]
-      controls.push({ id: 'format', kind: 'format', label: 'Formato', value: near })
+      controls.push({ id: 'format', kind: 'format', label: tr('Format'), value: near })
     }
     const length = numberOf(prompt, latent[1].inputs.length)
     fps = Number(Object.values(prompt).map(n => numberOf(prompt, n.inputs.fps ?? n.inputs.frame_rate)).find(v => v > 0) ?? 0)
     if (output === 'video' && isCalc(prompt, latent[1].inputs.length) && length <= 30) {
       // A conta parte dos segundos: o valor já é a duração.
-      controls.push({ id: 'duration', kind: 'duration', label: 'Duração', value: Math.round(length), min: 1, max: 10 })
+      controls.push({ id: 'duration', kind: 'duration', label: tr('Duration'), value: Math.round(length), min: 1, max: 10 })
     } else if (output === 'video' && length > 1 && fps > 0) {
       // Modelos de vídeo pedem quadros em múltiplos de 8 ou 4 (+1); segue o padrão do próprio fluxo.
       frameStep = (length - 1) % 8 === 0 ? 8 : (length - 1) % 4 === 0 ? 4 : 1
-      controls.push({ id: 'duration', kind: 'duration', label: 'Duração', value: Math.max(1, Math.round((length - 1) / fps)), min: 1, max: 10 })
+      controls.push({ id: 'duration', kind: 'duration', label: tr('Duration'), value: Math.max(1, Math.round((length - 1) / fps)), min: 1, max: 10 })
     }
   }
   if (Object.values(prompt).some(n => ['seed', 'noise_seed'].some(k => k in n.inputs && !isLink(n.inputs[k])))) {
-    controls.push({ id: 'seed', kind: 'seed', label: 'Seed', value: null })
+    controls.push({ id: 'seed', kind: 'seed', label: tr('Seed'), value: null })
   }
-  return { ...base, fps, frameStep, unsupported: controls.some(c => c.kind === 'text' || c.kind === 'image') ? null : 'Este fluxo não tem texto nem imagem para o modo simples. Abra nos nós.' }
+  return { ...base, fps, frameStep, unsupported: controls.some(c => c.kind === 'text' || c.kind === 'image') ? null : tr('This workflow has no text or image for simple mode. Open it in nodes.') }
 }
 
 /** Lado em pixels, múltiplo de 16 (aceito pelos modelos atuais). @param {number} n */

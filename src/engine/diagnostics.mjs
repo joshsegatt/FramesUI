@@ -30,11 +30,11 @@ export function redact(text, homedir) {
     out = out.replace(new RegExp(escape(homedir), 'gi'), '~').replace(new RegExp(escape(homedir.replace(/\\/g, '/')), 'gi'), '~')
   }
   // Qualquer pasta de usuário do Windows, em qualquer forma: C:\Users\X, C:\\Users\\X (Python), C:/Users/X e o nome curto (JOSHSE~1).
-  out = out.replace(/([A-Za-z]:(?:\\{1,2}|\/)Users(?:\\{1,2}|\/))[^\\/'"\s]+/gi, '$1<usuário>')
+  out = out.replace(/([A-Za-z]:(?:\\{1,2}|\/)Users(?:\\{1,2}|\/))[^\\/'"\s]+/gi, '$1<user>')
   if (!homedir) return out
   // O nome solto, com limite de palavra que entende acento (André, José): o \b comum só conhece letras sem acento.
   const user = path.basename(homedir)
-  return out.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${escape(user)}(?![\\p{L}\\p{N}_])`, 'giu'), '<usuário>')
+  return out.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${escape(user)}(?![\\p{L}\\p{N}_])`, 'giu'), '<user>')
 }
 
 /**
@@ -45,14 +45,14 @@ export function redact(text, homedir) {
  */
 export function diagnosticText(d, homedir) {
   const lines = [
-    `Frames ${d.app} · motor ${d.engine} · Electron ${d.electron}`,
+    `Frames ${d.app} · engine ${d.engine} · Electron ${d.electron}`,
     `Windows: ${d.os}`,
-    `Placa: ${d.gpu} · ${d.vramGb} GB de vídeo · ${d.ramGb} GB de memória`,
-    `Pasta de dados: ${d.home} · ${d.freeGb} GB livres`,
-    `Modo de memória: ${d.memory}`,
-    `Extensões ligadas: ${d.extensions.length ? d.extensions.join(', ') : 'nenhuma'}`,
+    `Card: ${d.gpu} · ${d.vramGb} GB video memory · ${d.ramGb} GB RAM`,
+    `Data folder: ${d.home} · ${d.freeGb} GB free`,
+    `Memory mode: ${d.memory}`,
+    `Extensions on: ${d.extensions.length ? d.extensions.join(', ') : 'none'}`,
     '',
-    `Últimas ${d.log.length} linhas do log:`,
+    `Last ${d.log.length} log lines:`,
     ...d.log,
   ]
   return redact(lines.join('\n'), homedir)

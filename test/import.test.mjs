@@ -27,7 +27,7 @@ test('fluxo simples do ComfyUI: nós, ligações e valores dos campos', () => {
   const { nodes, edges, warnings, kind } = importFlow(fixture('image_sdxl_simple.json'), catalog)
   assert.equal(kind, 'comfy')
   assert.equal(nodes.length, 7, 'a nota fica de fora')
-  assert.ok(warnings.some(w => /nota/.test(w)))
+  assert.ok(warnings.some(w => /note/.test(w)))
   assertEdgesValid(nodes, edges)
   const ks = nodes.find(n => n.type === 'KSampler')
   // widgets_values: [seed, "randomize", 25, 7, "dpmpp_2m", "karras", 1]: o "randomize" é pulado.
@@ -100,8 +100,8 @@ test('campo ligado a outro nó vai ao motor como ligação, não como valor', ()
 })
 
 test('arquivo que não é fluxo dá erro claro', () => {
-  assert.throws(() => importFlow({ ola: 1 }, catalog), /não é um fluxo/)
-  assert.throws(() => readFlowFile('x.json', new TextEncoder().encode('{quebrado')), /não é um arquivo de fluxo/)
+  assert.throws(() => importFlow({ ola: 1 }, catalog), /not a workflow/)
+  assert.throws(() => readFlowFile('x.json', new TextEncoder().encode('{quebrado')), /not a valid workflow file/)
 })
 
 /** PNG mínimo com blocos de texto (CRC não é conferido na leitura). */
@@ -131,7 +131,7 @@ test('lê o fluxo embutido numa imagem PNG (tEXt e iTXt)', () => {
   assert.ok('prompt' in text && 'workflow' in text)
   // Com os dois, vale o fluxo do editor.
   assert.ok(Array.isArray(readFlowFile('img.png', bytes).nodes))
-  assert.throws(() => readFlowFile('vazia.png', png([])), /não traz um fluxo/)
+  assert.throws(() => readFlowFile('vazia.png', png([])), /does not contain a workflow/)
 })
 
 test('subgrafo que mostra só parte das entradas: casa pelo nome, não pela posição', () => {

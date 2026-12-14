@@ -8,6 +8,7 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { pathToFileURL } from 'node:url'
+import { tr } from '../i18n.mjs'
 
 export const ENGINE_TAG = 'v0.48.0'
 const ENGINE_REPO = 'https://github.com/Comfy-Org/ComfyUI.git'
@@ -63,16 +64,16 @@ export function checkSetup({ freeBytes, drive, gpus }) {
   const problems = []
   const freeGb = Math.floor(freeBytes / 2 ** 30)
   if (freeGb < NEED_GB) {
-    problems.push({ kind: 'disk', text: `A instalação precisa de uns ${NEED_GB} GB livres e o disco ${drive} tem ${freeGb} GB. Libere espaço (ou conecte outro disco) e tente de novo.` })
+    problems.push({ kind: 'disk', text: tr('The installation needs about {0} GB free and drive {1} has {2} GB. Free up space (or connect another drive) and try again.', NEED_GB, drive, freeGb) })
   }
   const names = gpus.join(' | ')
   const nvidia = /nvidia|geforce|rtx|gtx/i.test(names)
   const amd = AMD_TARGETS.some(([re]) => re.test(names))
   if (!nvidia && !amd) {
-    const which = gpus.length ? gpus.join(', ') : 'nenhuma placa de vídeo encontrada'
+    const which = gpus.length ? gpus.join(', ') : tr('no graphics card found')
     problems.push({
       kind: 'gpu',
-      text: `Placa sem suporte (${which}). O Frames precisa de uma NVIDIA (GeForce RTX ou GTX) ou de uma AMD Radeon RX 7000 ou 9000. Sem ela, o motor roda no processador: funciona, mas leva minutos por imagem.`,
+      text: tr('Unsupported graphics card ({0}). Frames needs an NVIDIA card (GeForce RTX or GTX) or an AMD Radeon RX 7000 or 9000. Without one, the engine runs on the processor: it works, but takes minutes per image.', which),
     })
   }
   return problems
@@ -85,7 +86,7 @@ export function preflight(home) {
   try {
     s = statfsSync(drive)
   } catch {
-    return [{ kind: /** @type {const} */ ('disk'), text: `Não encontrei o disco ${drive} da pasta de dados (${home}). Conecte o disco ou mude a pasta (FRAMES_HOME) e tente de novo.` }]
+    return [{ kind: /** @type {const} */ ('disk'), text: tr('I could not find drive {0} of the data folder ({1}). Connect the drive or change the folder (FRAMES_HOME) and try again.', drive, home) }]
   }
   /** @type {string[]} */
   let gpus = []
@@ -175,7 +176,7 @@ export function activateStaged(home) {
   const { engine } = enginePaths(home)
   const next = `${engine}.next`
   const old = `${engine}.old`
-  if (engineVersion(next) !== ENGINE_TAG) throw new Error('A versão nova do motor não ficou pronta; a atual foi mantida.')
+  if (engineVersion(next) !== ENGINE_TAG) throw new Error('The new engine version was not ready; the current one was kept.')
   rmSync(old, { recursive: true, force: true })
   if (existsSync(engine)) renameSync(engine, old)
   renameSync(next, engine)
@@ -216,8 +217,8 @@ export function run(cmd, args, { log, env }) {
         for (const line of String(chunk).split(/[\r\n]+/)) if (line.trim()) log(line)
       })
     }
-    child.on('error', err => reject(new Error(`Não consegui rodar "${cmd}": ${err.message}`)))
-    child.on('close', code => (code === 0 ? resolve(undefined) : reject(new Error(`"${cmd} ${args[0]}" saiu com código ${code}`))))
+    child.on('error', err => reject(new Error(tr('Could not run "{0}": {1}', cmd, err.message))))
+    child.on('close', code => (code === 0 ? resolve(undefined) : reject(new Error(tr('"{0} {1}" exited with code {2}', cmd, args[0], code)))))
   })
 }
 
@@ -234,9 +235,9 @@ export const tar = () => (process.platform === 'win32' ? path.join(process.env.S
 
 /** @param {string} url @param {string} file @param {(line: string) => void} log */
 async function fetchTo(url, file, log) {
-  log(`Baixando ${url}`)
+  log(`Downloading ${url}`)
   const res = await fetch(url, { redirect: 'follow' })
-  if (!res.ok || !res.body) throw new Error(`Não consegui baixar ${url} (${res.status}).`)
+  if (!res.ok || !res.body) throw new Error(tr('Could not download {0} ({1}).', url, res.status))
   await pipeline(Readable.fromWeb(/** @type {any} */ (res.body)), createWriteStream(file))
 }
 
@@ -254,7 +255,7 @@ export async function ensureUv(home, log, { preferDownload = false } = {}) {
   await fetchTo(UV_ZIP, zip, log)
   await run(tar(), ['-xf', zip, '-C', dir], { log })
   rmSync(zip, { force: true })
-  if (!existsSync(exe)) throw new Error('O pacote do uv não trouxe o uv.exe.')
+  if (!existsSync(exe)) throw new Error(tr('The uv package did not include uv.exe.'))
   return exe
 }
 
@@ -272,7 +273,7 @@ export async function fetchEngine(home, engine, log, { preferDownload = false } 
   await run(tar(), ['-xf', zip, '-C', tmp], { log })
   // O zip traz uma pasta só (ComfyUI-<versão>); ela vira a pasta do motor.
   const [inner] = (await import('node:fs')).readdirSync(tmp)
-  if (!inner || !existsSync(path.join(tmp, inner, 'main.py'))) throw new Error('O pacote do motor veio incompleto.')
+  if (!inner || !existsSync(path.join(tmp, inner, 'main.py'))) throw new Error(tr('The engine package arrived incomplete.'))
   renameSync(path.join(tmp, inner), engine)
   rmSync(tmp, { recursive: true, force: true })
   rmSync(zip, { force: true })
@@ -288,25 +289,25 @@ export async function fetchEngine(home, engine, log, { preferDownload = false } 
  */
 export async function install({ home = framesHome(), log = console.log, step = /** @type {StepFn} */ (() => {}) } = {}) {
   const plan = installPlan(home)
-  if (plan === 'ready') return log(`Motor ${ENGINE_TAG} já instalado em ${home}`)
-  if (plan === 'held') return log(`A versão ${ENGINE_TAG} do motor não ligou neste computador; seguindo na ${engineVersion(enginePaths(home).engine)}.`)
+  if (plan === 'ready') return log(`Engine ${ENGINE_TAG} already installed in ${home}`)
+  if (plan === 'held') return log(`Engine version ${ENGINE_TAG} did not start on this computer; staying on ${engineVersion(enginePaths(home).engine)}.`)
   const { engine } = enginePaths(home)
   mkdirSync(home, { recursive: true })
   // Troca de versão: a nova é preparada à parte; a atual segue funcionando até a nova estar completa.
   const target = plan === 'upgrade' ? `${engine}.next` : engine
   if (plan === 'upgrade') {
-    log(`Atualizando o motor de ${engineVersion(engine)} para ${ENGINE_TAG}`)
+    log(`Updating the engine from ${engineVersion(engine)} to ${ENGINE_TAG}`)
     rmSync(target, { recursive: true, force: true })
   }
   if (!existsSync(path.join(target, 'main.py'))) {
-    if (existsSync(target)) throw new Error(`A pasta ${target} existe mas está incompleta. Apague-a e tente de novo.`)
-    step(1, 4, 'Baixando o motor')
+    if (existsSync(target)) throw new Error(tr('The folder {0} exists but is incomplete. Delete it and try again.', target))
+    step(1, 4, tr('Downloading the engine'))
     await fetchEngine(home, target, log)
   }
-  if (engineVersion(target) !== ENGINE_TAG) throw new Error(`O código baixado é da versão ${engineVersion(target)}, não ${ENGINE_TAG}.`)
+  if (engineVersion(target) !== ENGINE_TAG) throw new Error(tr('The downloaded code is version {0}, not {1}.', engineVersion(target), ENGINE_TAG))
   await setup(home, target, log, step)
   if (plan === 'upgrade') activateStaged(home)
-  log(`Motor ${ENGINE_TAG} instalado em ${home}`)
+  log(`Engine ${ENGINE_TAG} installed in ${home}`)
 }
 
 /**
@@ -317,14 +318,14 @@ async function setup(home, dir, log, step = /** @type {StepFn} */ (() => {})) {
   const python = path.join(dir, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
   // Cache do uv no mesmo disco do motor: não enche o C: e permite hardlink.
   const env = { ...process.env, UV_CACHE_DIR: path.join(home, 'cache', 'uv') }
-  step(2, 4, 'Preparando o Python')
+  step(2, 4, tr('Preparing Python'))
   const uv = await ensureUv(home, log)
   await run(uv, ['venv', '--python', '3.13', '--allow-existing', path.join(dir, '.venv')], { log, env })
   const gpus = gpuNames()
-  log(`Placa de vídeo: ${gpus.join(', ') || 'não detectada'}`)
-  step(3, 4, 'Instalando o PyTorch da sua placa')
+  log(`Graphics card: ${gpus.join(', ') || 'not detected'}`)
+  step(3, 4, tr('Installing PyTorch for your graphics card'))
   await run(uv, ['pip', 'install', '--python', python, ...torchArgs(gpus)], { log, env })
-  step(4, 4, 'Instalando as bibliotecas do motor')
+  step(4, 4, tr("Installing the engine's libraries"))
   await run(uv, ['pip', 'install', '--python', python, '-r', path.join(dir, 'requirements.txt')], { log, env })
   writeFileSync(path.join(dir, '.frames-installed'), ENGINE_TAG)
 }
