@@ -53,7 +53,6 @@
   "Copies versions, card, disk and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.": "バージョン、カード、ディスク、最新のエラーをコピーします。フォルダー名やあなたの名前は含まれません。何も送信されません。好きな場所に貼り付けてください。",
   "Copy diagnostics": "診断情報をコピー",
   "Copy image": "画像をコピー",
-  "Could not download {0} ({1}).": "{0} をダウンロードできませんでした({1})。",
   "Could not run \"{0}\": {1}": "「{0}」を実行できませんでした：{1}",
   "Count": "枚数",
   "Create image": "画像を作成",
@@ -386,7 +385,6 @@
   "That result is no longer in the history.": "その結果は履歴にもうありません。",
   "The code of {0} is different from the reviewed version and was not loaded. Remove it and install it again.": "{0} のコードが確認済みのバージョンと異なるため、読み込まれませんでした。削除してから、もう一度インストールしてください。",
   "The diagnostics go to the clipboard, without your folder or your name. Paste them in a message to whoever sent you Frames.": "診断情報はクリップボードにコピーされます。フォルダー名やあなたの名前は含まれません。Frames を渡してくれた人へのメッセージに貼り付けてください。",
-  "The download of {0} is incomplete. Try again to continue.": "{0} のダウンロードが完了していません。もう一度試すと続きから再開します。",
   "The downloaded code is not the version Frames reviewed. Nothing was installed.": "ダウンロードしたコードは、Frames が確認したバージョンではありません。何もインストールされていません。",
   "The downloaded code is version {0}, not {1}.": "ダウンロードしたコードはバージョン {0} で、{1} ではありません。",
   "The edit model did not come with the installed engine.": "インストール済みのエンジンに、編集モデルが含まれていません。",
@@ -621,5 +619,13 @@
   },
   "{1} opened: {0} nodes.": {
     "other": "{1} を開きました：ノード {0} 個。"
-  }
+  },
+  "{0} MB/s": "{0} MB/秒",
+  "{0} min left": "残り {0} 分",
+  "{0} h {1} min left": "残り {0} 時間 {1} 分",
+  "waiting for the connection": "接続の回復を待っています",
+  "{0} of {1} GB": "{0} / {1} GB",
+  "There is not enough disk space for {0}: it needs {1} GB more.": "{0} のためのディスク容量が足りません：あと {1} GB 必要です。",
+  "The connection dropped while downloading {0}. Try again to continue where it stopped.": "{0} のダウンロード中に接続が切れました。もう一度試すと、続きから再開します。",
+  "The file {0} changed on the server during the download. Try again.": "ダウンロード中にサーバー上のファイル {0} が変更されました。もう一度お試しください。"
 }

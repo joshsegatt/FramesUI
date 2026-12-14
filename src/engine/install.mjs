@@ -1,14 +1,14 @@
 // @ts-check
 // Instala o motor (ComfyUI, GPL-3) intacto numa pasta de dados do Frames.
 // Roda pelo app (import) ou pelo terminal: `npm run engine:install`.
-import { execFileSync, spawn } from 'node:child_process'
-import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from 'node:fs'
+import { execFile, execFileSync, spawn } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
 import { pathToFileURL } from 'node:url'
-import { tr } from '../i18n.mjs'
+import { num, tr } from '../i18n.mjs'
+import { fetchFile } from './download.mjs'
+import { paceText, speedometer } from './speed.mjs'
 
 export const ENGINE_TAG = 'v0.48.0'
 const ENGINE_REPO = 'https://github.com/Comfy-Org/ComfyUI.git'
@@ -236,9 +236,7 @@ export const tar = () => (process.platform === 'win32' ? path.join(process.env.S
 /** @param {string} url @param {string} file @param {(line: string) => void} log */
 async function fetchTo(url, file, log) {
   log(`Downloading ${url}`)
-  const res = await fetch(url, { redirect: 'follow' })
-  if (!res.ok || !res.body) throw new Error(tr('Could not download {0} ({1}).', url, res.status))
-  await pipeline(Readable.fromWeb(/** @type {any} */ (res.body)), createWriteStream(file))
+  await fetchFile(url, file)
 }
 
 /**
@@ -310,6 +308,51 @@ export async function install({ home = framesHome(), log = console.log, step = /
   log(`Engine ${ENGINE_TAG} installed in ${home}`)
 }
 
+/** Pacotes grandes (bytes) que o Frames baixa por conta própria. */
+const BIG = 50 * 2 ** 20
+
+/** Endereços dos pacotes .whl num pylock.toml. @param {string} lock */
+export const wheelsIn = lock => [...lock.matchAll(/^wheels = \[\{ url = "(https:[^"]+\.whl)"/gm)].map(m => m[1])
+
+/**
+ * Baixa para dir os pacotes grandes que o uv precisaria (o PyTorch tem 2 GB): o uv usa uma conexão por pacote e recomeça do zero
+ * quando ela cai; o fetchFile usa várias e continua de onde parou. Devolve se há o que usar em dir.
+ * @param {string} uv @param {string[]} where @param {string[]} want pedido do PyTorch (torchArgs) @param {string} dir
+ * @param {{ log: (line: string) => void, env: NodeJS.ProcessEnv, onProgress: (p: { received: number, total: number }) => void }} opts
+ */
+export async function fetchWheels(uv, where, want, dir, { log, env, onProgress }) {
+  /** @param {string[]} args @returns {Promise<string | null>} a saída, ou null se o comando falhou */
+  const ask = args =>
+    new Promise(resolve => execFile(uv, args, { env, windowsHide: true, maxBuffer: 2 ** 26 }, (err, out, notes) => resolve(err ? null : out + notes)))
+  // Já instalado ou no cache do uv: nada para baixar.
+  const dry = await ask(['pip', 'install', '--dry-run', '--offline', ...where, ...want])
+  if (dry !== null && !dry.includes('Would download')) return false
+  const flags = want.flatMap((a, i) => (a.startsWith('--') ? [a, want[i + 1]] : []))
+  const names = want.filter(a => !flags.includes(a))
+  mkdirSync(dir, { recursive: true })
+  const list = path.join(dir, 'want.in')
+  writeFileSync(list, names.join('\n'))
+  const lock = await ask(['pip', 'compile', list, ...where, ...flags, '--format', 'pylock.toml', '-q'])
+  if (!lock) {
+    log('Could not list the PyTorch packages ahead; uv downloads them.')
+    return false
+  }
+  const files = []
+  for (const url of wheelsIn(lock)) {
+    const size = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(30_000) }).then(r => (r.ok ? Number(r.headers.get('content-length')) : 0), () => 0)
+    if (size >= BIG) files.push({ url, size })
+  }
+  const total = files.reduce((n, f) => n + f.size, 0)
+  let before = 0
+  for (const { url, size } of files) {
+    const dest = path.join(dir, decodeURIComponent(path.basename(new URL(url).pathname)))
+    log(`Downloading ${url}`)
+    if (!existsSync(dest)) await fetchFile(url, dest, { onProgress: p => onProgress({ received: before + p.received, total }) })
+    before += size
+  }
+  return files.length > 0
+}
+
 /**
  * Python, PyTorch da placa e bibliotecas do motor dentro de <dir>, e o marcador da versão no fim.
  * @param {string} home @param {string} dir @param {(line: string) => void} log @param {StepFn} [step]
@@ -317,14 +360,27 @@ export async function install({ home = framesHome(), log = console.log, step = /
 async function setup(home, dir, log, step = /** @type {StepFn} */ (() => {})) {
   const python = path.join(dir, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
   // Cache do uv no mesmo disco do motor: não enche o C: e permite hardlink.
-  const env = { ...process.env, UV_CACHE_DIR: path.join(home, 'cache', 'uv') }
+  // Internet lenta: o padrão do uv desiste de uma conexão em 30 s e tenta 3 vezes.
+  const env = { ...process.env, UV_CACHE_DIR: path.join(home, 'cache', 'uv'), UV_HTTP_TIMEOUT: '300', UV_HTTP_RETRIES: '10' }
   step(2, 4, tr('Preparing Python'))
   const uv = await ensureUv(home, log)
   await run(uv, ['venv', '--python', '3.13', '--allow-existing', path.join(dir, '.venv')], { log, env })
   const gpus = gpuNames()
   log(`Graphics card: ${gpus.join(', ') || 'not detected'}`)
-  step(3, 4, tr('Installing PyTorch for your graphics card'))
-  await run(uv, ['pip', 'install', '--python', python, ...torchArgs(gpus)], { log, env })
+  const label = tr('Installing PyTorch for your graphics card')
+  step(3, 4, label)
+  const torch = torchArgs(gpus)
+  const wheels = path.join(home, 'cache', 'wheels')
+  const meter = speedometer(p => step(3, 4, `${label} · ${tr('{0} of {1} GB', num(p.received / 2 ** 30, 1), num(p.total / 2 ** 30, 1))}${paceText(p)}`))
+  let local
+  try {
+    local = await fetchWheels(uv, ['--python', python], torch, wheels, { log, env, onProgress: meter.onProgress })
+  } finally {
+    meter.stop()
+  }
+  if (local) step(3, 4, label)
+  await run(uv, ['pip', 'install', '--python', python, ...torch, ...(local ? ['--find-links', wheels] : [])], { log, env })
+  rmSync(wheels, { recursive: true, force: true }) // já estão no cache do uv
   step(4, 4, tr("Installing the engine's libraries"))
   await run(uv, ['pip', 'install', '--python', python, '-r', path.join(dir, 'requirements.txt')], { log, env })
   writeFileSync(path.join(dir, '.frames-installed'), ENGINE_TAG)

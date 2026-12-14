@@ -53,7 +53,6 @@
   "Copies versions, card, disk and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.": "Копирует версии, видеокарту, диск и последние ошибки без вашей папки и вашего имени. Ничего не отправляется: вставьте куда захотите.",
   "Copy diagnostics": "Скопировать диагностику",
   "Copy image": "Копировать изображение",
-  "Could not download {0} ({1}).": "Не удалось скачать {0} ({1}).",
   "Could not run \"{0}\": {1}": "Не удалось запустить «{0}»: {1}",
   "Count": "Количество",
   "Create image": "Создать изображение",
@@ -389,7 +388,6 @@
   "That result is no longer in the history.": "Этого результата больше нет в истории.",
   "The code of {0} is different from the reviewed version and was not loaded. Remove it and install it again.": "Код {0} отличается от проверенной версии и не был загружен. Удалите расширение и установите заново.",
   "The diagnostics go to the clipboard, without your folder or your name. Paste them in a message to whoever sent you Frames.": "Диагностика попадёт в буфер обмена без вашей папки и вашего имени. Вставьте её в сообщение тому, кто передал вам Frames.",
-  "The download of {0} is incomplete. Try again to continue.": "Загрузка {0} не завершена. Повторите, чтобы продолжить.",
   "The downloaded code is not the version Frames reviewed. Nothing was installed.": "Скачанный код — не та версия, которую проверил Frames. Ничего не установлено.",
   "The downloaded code is version {0}, not {1}.": "Скачанный код относится к версии {0}, а не {1}.",
   "The edit model did not come with the installed engine.": "Модель для редактирования не входит в установленный движок.",
@@ -654,5 +652,13 @@
     "few": "{1} открыт: {0} ноды.",
     "many": "{1} открыт: {0} нод.",
     "other": "{1} открыт: {0} ноды."
-  }
+  },
+  "{0} MB/s": "{0} МБ/с",
+  "{0} min left": "осталось {0} мин",
+  "{0} h {1} min left": "осталось {0} ч {1} мин",
+  "waiting for the connection": "ожидание соединения",
+  "{0} of {1} GB": "{0} из {1} ГБ",
+  "There is not enough disk space for {0}: it needs {1} GB more.": "Недостаточно места на диске для {0}: не хватает {1} ГБ.",
+  "The connection dropped while downloading {0}. Try again to continue where it stopped.": "Соединение прервалось при загрузке {0}. Попробуйте ещё раз, чтобы продолжить с того же места.",
+  "The file {0} changed on the server during the download. Try again.": "Файл {0} изменился на сервере во время загрузки. Попробуйте ещё раз."
 }

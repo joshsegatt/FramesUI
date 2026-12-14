@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fitOf, gbs, modelName, size } from './fit'
+import { downloadText } from '../engine/speed.mjs'
 import { msg, tr, trn } from '../i18n.mjs'
 import type { BootInfo, DownloadEvent, ImageModel, ModelFileInfo, VideoStatus } from './frames'
 
@@ -190,7 +191,7 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
                   {p ? (
                     <div className="tpl-progress" role="progressbar" aria-label={tr('Downloading {0}', m.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
                       <span>
-                        {tr('File {0} of {1} · {2}%', p.index, p.count, pct)}
+                        {downloadText(p)}
                       </span>
                       <i style={{ width: `${pct}%` }} />
                     </div>

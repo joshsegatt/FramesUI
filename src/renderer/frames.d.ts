@@ -207,9 +207,12 @@ export interface Template {
 }
 
 export type DownloadEvent =
-  | { template: string; file: string; index: number; count: number; received: number; total: number }
+  | { template: string; file: string; index: number; count: number; received: number; total: number; speed: number | null }
   | { template: string; done: true }
   | { template: string; error: string }
+
+/** Download em andamento, como a tela guarda. */
+export type Downloading = Extract<DownloadEvent, { received: number }> & { pct: number }
 
 /** Ferramenta (Ampliar, Remover fundo, Editar): fluxo com os arquivos, tamanho do download e quantos faltam. */
 export interface ToolInfo {

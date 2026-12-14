@@ -1,10 +1,11 @@
 // @ts-check
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, Notification, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, Notification, powerSaveBlocker, protocol, session, shell } from 'electron'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { checkpoints, options, runGraph, txt2img } from './engine/client.mjs'
 import { downloadModel } from './engine/download.mjs'
+import { speedometer } from './engine/speed.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
 import { checkSetup, ENGINE_TAG, enginePaths, framesHome, gpuNames, install, installPlan, preflight, rollbackEngine } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
@@ -228,7 +229,7 @@ function boot() {
     if (plan === 'held') log(`Engine version ${ENGINE_TAG} did not start on this computer; using the previous one.`)
     else if (plan !== 'ready') {
       send('frames:phase', 'installing')
-      await install({ home, log, step: (n, total, label) => send('frames:install-step', { n, total, label }) })
+      await awake(() => install({ home, log, step: (n, total, label) => send('frames:install-step', { n, total, label }) }))
     }
     send('frames:phase', 'starting')
     const settings = readSettings()
@@ -1197,6 +1198,16 @@ const downloads = new Map()
 /** Arquivos sendo baixados: fluxos diferentes pedem o mesmo arquivo e não podem gravar o mesmo .part juntos. @type {Map<string, Promise<unknown>>} */
 const fileJobs = new Map()
 
+/** O PC não dorme no meio de um download longo (a tela pode apagar). @template T @param {() => Promise<T>} job @returns {Promise<T>} */
+async function awake(job) {
+  const id = powerSaveBlocker.start('prevent-app-suspension')
+  try {
+    return await job()
+  } finally {
+    powerSaveBlocker.stop(id)
+  }
+}
+
 // Baixa o que falta de um fluxo. Os endereços vêm do próprio arquivo do fluxo, nunca da interface.
 // simple: pedido da aba Imagem, do Editar ou de Modelos, que só precisa dos arquivos que eles usam.
 handle('frames:download', async (_e, name, simple) => {
@@ -1211,22 +1222,17 @@ handle('frames:download', async (_e, name, simple) => {
     const files = simple && t.name === EDIT_TEMPLATE ? (await editFiles()).files : simple && IMAGE_TEMPLATES.includes(t.name) ? imageFiles(t, await (catalog ??= fetch(`${engine?.url}/object_info`).then(r => r.json()))) : t.models
     const missing = files.filter(m => !have.get(m.directory)?.has(m.name))
     for (const [i, m] of missing.entries()) {
-      let last = 0
       const key = path.join(m.directory, m.name)
       // Outro fluxo já baixa este arquivo: espera ele; depois o arquivo pronto não é baixado de novo.
       while (fileJobs.has(key)) await fileJobs.get(key)?.catch(() => {})
       ctrl.signal.throwIfAborted()
-      const job = downloadModel(m, path.join(data, 'models'), {
-        signal: ctrl.signal,
-        onProgress: ({ received, total }) => {
-          // Avisa a interface no máximo 4 vezes por segundo.
-          if (Date.now() - last < 250 && received !== total) return
-          last = Date.now()
-          send('frames:download', { template: name, file: m.name, index: i + 1, count: missing.length, received, total })
-        },
-      })
+      const meter = speedometer(pace => send('frames:download', { template: name, file: m.name, index: i + 1, count: missing.length, ...pace }))
+      const job = awake(() => downloadModel(m, path.join(data, 'models'), { signal: ctrl.signal, onProgress: meter.onProgress }))
       fileJobs.set(key, job)
-      await job.finally(() => fileJobs.delete(key))
+      await job.finally(() => {
+        meter.stop()
+        fileJobs.delete(key)
+      })
     }
     // Arquivos novos: o catálogo e a lista de modelos do motor precisam ser lidos de novo.
     catalog = undefined

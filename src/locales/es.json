@@ -53,7 +53,6 @@
   "Copies versions, card, disk and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.": "Copia versiones, tarjeta, disco y los últimos errores, sin tu carpeta ni tu nombre. No se envía nada: lo pegas donde quieras.",
   "Copy diagnostics": "Copiar diagnóstico",
   "Copy image": "Copiar imagen",
-  "Could not download {0} ({1}).": "No pude descargar {0} ({1}).",
   "Could not run \"{0}\": {1}": "No pude ejecutar \"{0}\": {1}",
   "Count": "Cantidad",
   "Create image": "Crear imagen",
@@ -387,7 +386,6 @@
   "That result is no longer in the history.": "Ese resultado ya no está en el historial.",
   "The code of {0} is different from the reviewed version and was not loaded. Remove it and install it again.": "El código de {0} es distinto de la versión revisada y no se cargó. Quítala e instálala de nuevo.",
   "The diagnostics go to the clipboard, without your folder or your name. Paste them in a message to whoever sent you Frames.": "El diagnóstico va al portapapeles, sin tu carpeta ni tu nombre. Pégalo en un mensaje a quien te pasó Frames.",
-  "The download of {0} is incomplete. Try again to continue.": "La descarga de {0} está incompleta. Inténtalo de nuevo para continuar.",
   "The downloaded code is not the version Frames reviewed. Nothing was installed.": "El código descargado no es la versión revisada por Frames. No se instaló nada.",
   "The downloaded code is version {0}, not {1}.": "El código descargado es de la versión {0}, no de la {1}.",
   "The edit model did not come with the installed engine.": "El modelo de edición no vino con el motor instalado.",
@@ -632,5 +630,13 @@
   "{1} opened: {0} nodes.": {
     "one": "{1} abierto: {0} nodo.",
     "other": "{1} abierto: {0} nodos."
-  }
+  },
+  "{0} MB/s": "{0} MB/s",
+  "{0} min left": "quedan {0} min",
+  "{0} h {1} min left": "quedan {0} h {1} min",
+  "waiting for the connection": "esperando la conexión",
+  "{0} of {1} GB": "{0} de {1} GB",
+  "There is not enough disk space for {0}: it needs {1} GB more.": "No hay espacio en el disco para {0}: faltan {1} GB.",
+  "The connection dropped while downloading {0}. Try again to continue where it stopped.": "Se cortó la conexión al descargar {0}. Inténtalo de nuevo para continuar donde se detuvo.",
+  "The file {0} changed on the server during the download. Try again.": "El archivo {0} cambió en el servidor durante la descarga. Inténtalo de nuevo."
 }

@@ -1,9 +1,11 @@
 // @ts-check
-// Baixa arquivos de modelo para a pasta do motor: só de hosts permitidos, retomando de onde parou.
-import { closeSync, createWriteStream, existsSync, mkdirSync, openSync, readSync, renameSync, rmSync, statSync } from 'node:fs'
+// Baixa arquivos grandes: em várias conexões ao mesmo tempo, retomando de onde parou e voltando sozinho quando a internet cai.
+// Medido em 2026-12-14 com um modelo de 8 GB do Hugging Face, numa placa de rede de 2,5 Gb (teto de ~270 MB/s): 1 conexão 42 MB/s,
+// 8 conexões 190 a 265 MB/s, 12 ou mais de 90 a 190 MB/s.
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
+import { open } from 'node:fs/promises'
 import path from 'node:path'
-import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
+import { setTimeout as wait } from 'node:timers/promises'
 import { tr } from '../i18n.mjs'
 
 // Pastas de modelo que o motor conhece; nada fora delas é gravado.
@@ -66,56 +68,296 @@ export function checkSafetensors(file) {
   }
 }
 
+// Conexões ao mesmo tempo: começa com STEP e junta mais STEP enquanto cada leva acelerar pelo menos 15%, até MOST. A que não
+// acelerou sai: conexão demais numa internet já cheia atrapalha.
+const STEP = 4
+const MOST = 24
+/** Intervalo entre as medidas (ms). */
+const MEASURE = 2000
+/** Junta os bytes que chegam até este tanto antes de gravar: gravar cada pedacinho gasta processador à toa. */
+const WRITE = 2 ** 20
+/** Pedaço pedido por vez (bytes), sempre em ordem: no Windows, escrever muito à frente do fim do arquivo enche o vão com zeros. */
+const PIECE = 32 * 2 ** 20
+/** Conexão que acaba ajuda a mais atrasada, se ainda faltar pelo menos o dobro disto para ela. */
+const SPLIT = 4 * 2 ** 20
+/** Conexão que trouxe menos que isto em STALL ms está parada: abre outra. */
+const ALIVE = 32 * 1024
+const STALL = 30_000
+/** Sem nenhum byte por este tempo, desiste e deixa o botão de continuar. */
+const GIVE_UP = 10 * 60_000
+
+/** Erro que tentar de novo não resolve. */
+class Fatal extends Error {}
+
+/** @typedef {{ at: number, end: number }} Span de at (inclusive) até end (exclusive) */
+
 /**
- * Baixa um arquivo para <models>/<pasta>/<nome>. Grava em ".part" e só renomeia no fim; se o ".part" existir,
- * continua do ponto em que parou (Range). Pode rodar de novo: arquivo completo não é baixado outra vez.
- * @param {ModelFile} file @param {string} modelsDir
- * @param {{ onProgress?: (p: Progress) => void, signal?: AbortSignal, hosts?: string[] }} [opts]
- * @returns {Promise<string>} caminho final
+ * Baixa url para dest. Grava em "<dest>.part", com o mapa do que falta em "<dest>.part.json", e só renomeia no fim.
+ * @param {string | URL} url @param {string} dest
+ * @param {{ onProgress?: (p: Progress) => void, signal?: AbortSignal, check?: (part: string) => void, stall?: number, giveUp?: number, pause?: number }} [opts]
+ *   check: confere o .part antes de virar o arquivo final; stall, giveUp e pause (primeira espera entre tentativas, ms): só os testes mudam
+ * @returns {Promise<string>} dest
  */
-export async function downloadModel(file, modelsDir, { onProgress = () => {}, signal, hosts } = {}) {
-  const url = checkModelFile(file, hosts)
-  const dir = path.join(modelsDir, file.directory)
-  const dest = path.join(dir, file.name)
-  if (existsSync(dest)) {
-    const size = statSync(dest).size
-    onProgress({ received: size, total: size })
+export async function fetchFile(url, dest, { onProgress = () => {}, signal, check = () => {}, stall = STALL, giveUp = GIVE_UP, pause = 1000 } = {}) {
+  const name = path.basename(dest)
+  const part = `${dest}.part`
+  const map = `${part}.json`
+  mkdirSync(path.dirname(dest), { recursive: true })
+
+  // Para tudo: cancelado pelo usuário, ou uma conexão achou um erro que não passa.
+  const stop = new AbortController()
+  const halt = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal
+  let lastByte = Date.now()
+  /** Tenta até dar certo, esperando cada vez mais (até 30 s). Desiste se nada chegar por giveUp. @template T @param {() => Promise<T>} job @returns {Promise<T>} */
+  const insist = async job => {
+    for (let fails = 0, seen = lastByte; ; fails++) {
+      try {
+        return await job()
+      } catch (err) {
+        halt.throwIfAborted()
+        if (err instanceof Fatal) throw err
+        if (Date.now() - lastByte > giveUp) throw new Error(tr('The connection dropped while downloading {0}. Try again to continue where it stopped.', name))
+        if (lastByte !== seen) [fails, seen] = [0, lastByte] // andou desde o último erro: a espera recomeça curta
+        await wait(Math.min(30_000, pause * 2 ** fails), undefined, { signal: halt })
+      }
+    }
+  }
+  // Endereço já resolvido: o Hugging Face redireciona para um link assinado que vale para todos os pedaços, até vencer.
+  let link = String(url)
+  /** @param {string} range @param {AbortSignal} stop */
+  const ask = async (range, stop) => {
+    const from = link
+    const res = await fetch(from, { headers: { range: `bytes=${range}` }, signal: stop, redirect: 'follow' })
+    if (res.ok) {
+      link = res.url || from
+      return res
+    }
+    await res.body?.cancel().catch(() => {})
+    if (from !== String(url)) link = String(url) // link vencido: volta ao endereço original
+    // 408, 429 e 5xx passam com o tempo; o resto (404, 403) não.
+    else if (res.status < 500 && ![408, 429].includes(res.status)) throw new Fatal(tr('The server answered {0} for {1}.', res.status, name))
+    throw new Error(`HTTP ${res.status}`)
+  }
+  /** Sinal de uma conexão: cancelar, ou parada por stall ms. */
+  const watch = () => {
+    const ctrl = new AbortController()
+    let got = 0
+    const timer = setInterval(() => {
+      if (got < ALIVE) ctrl.abort(new Error('stalled'))
+      got = 0
+    }, stall)
+    return { signal: AbortSignal.any([halt, ctrl.signal]), came: (/** @type {number} */ n) => (got += n), done: () => clearInterval(timer), close: () => ctrl.abort() }
+  }
+
+  // Tamanho, versão do arquivo e se o servidor aceita pedaços.
+  const info = await insist(async () => {
+    const w = watch()
+    try {
+      const res = await ask('0-0', w.signal)
+      const total = Number(/\/(\d+)$/.exec(res.headers.get('content-range') ?? '')?.[1] ?? 0)
+      return { ranges: res.status === 206 && total > 0, total, etag: res.headers.get('etag') }
+    } finally {
+      w.done()
+      w.close()
+    }
+  })
+
+  if (!info.ranges) {
+    // Servidor sem pedaços (o zip de código do GitHub): uma conexão, do começo.
+    rmSync(map, { force: true })
+    await insist(async () => {
+      const w = watch()
+      const file = await open(part, 'w')
+      try {
+        const res = await fetch(url, { signal: w.signal, redirect: 'follow' })
+        if (!res.ok || !res.body) throw res.status < 500 && ![408, 429].includes(res.status) ? new Fatal(tr('The server answered {0} for {1}.', res.status, name)) : new Error(`HTTP ${res.status}`)
+        const total = Number(res.headers.get('content-length') ?? 0)
+        let received = 0
+        for await (const chunk of /** @type {AsyncIterable<Uint8Array>} */ (/** @type {unknown} */ (res.body))) {
+          await file.write(chunk)
+          received += chunk.length
+          w.came(chunk.length)
+          lastByte = Date.now()
+          onProgress({ received, total })
+        }
+      } finally {
+        w.done()
+        await file.close()
+      }
+    })
+    return finish()
+  }
+
+  const { total, etag } = info
+  /** O que falta, em ordem. @type {Span[]} */
+  let todo = [{ at: 0, end: total }]
+  const had = existsSync(part) ? statSync(part).size : 0
+  if (had && existsSync(map)) {
+    try {
+      const old = JSON.parse(readFileSync(map, 'utf8'))
+      // Outra versão do arquivo no servidor: começa de novo, sem misturar as duas.
+      if (old.total === total && old.etag === etag) todo = old.todo
+    } catch {
+      // mapa ilegível: começa de novo
+    }
+  } else if (had && had <= total) todo = had === total ? [] : [{ at: had, end: total }] // .part de versão antiga do Frames: contínuo, do começo
+  const left = todo.reduce((n, s) => n + s.end - s.at, 0)
+  const disk = statfsSync(path.dirname(dest))
+  // O .part pode já ter o tamanho final com vãos dentro: o que conta é o que ele ainda vai crescer.
+  if (disk.bavail * disk.bsize < Math.min(left, total - had)) throw new Error(tr('There is not enough disk space for {0}: it needs {1} GB more.', name, Math.ceil((total - had) / 1e8) / 10))
+
+  let received = total - left
+  onProgress({ received, total })
+  /** Trabalho de cada conexão agora. @type {Set<Span>} */
+  const active = new Set()
+  const file = await open(part, had ? 'r+' : 'w+')
+  /** Guarda o que falta. O disco recebe os dados antes do mapa: depois de uma queda de energia, o mapa nunca promete o que não foi gravado. */
+  const save = async () => {
+    const missing = [...active, ...todo].filter(s => s.at < s.end).map(({ at, end }) => ({ at, end }))
+    await file.datasync()
+    writeFileSync(`${map}.new`, JSON.stringify({ total, etag, todo: missing }))
+    renameSync(`${map}.new`, map)
+  }
+  /** Próximo pedaço; sem nenhum na lista, metade do que falta para a conexão mais atrasada. @returns {Span | null} */
+  const take = () => {
+    const first = todo[0]
+    if (first) {
+      const span = { at: first.at, end: Math.min(first.end, first.at + PIECE) }
+      first.at = span.end
+      if (first.at >= first.end) todo.shift()
+      return span
+    }
+    const slow = [...active].sort((a, b) => b.end - b.at - (a.end - a.at))[0]
+    if (!slow || slow.end - slow.at < SPLIT * 2) return null
+    const span = { at: slow.at + Math.ceil((slow.end - slow.at) / 2), end: slow.end }
+    slow.end = span.at
+    return span
+  }
+  /** Uma ida ao servidor: traz o pedaço, ou o que der. @param {Span} span */
+  const bring = async span => {
+    const w = watch()
+    try {
+      const res = await ask(`${span.at}-${span.end - 1}`, w.signal)
+      if (!res.headers.get('content-range')?.startsWith(`bytes ${span.at}-`) || !res.headers.get('content-range')?.endsWith(`/${total}`) || !res.body) throw new Error('unexpected range')
+      if (etag && res.headers.get('etag') !== etag) throw new Fatal(tr('The file {0} changed on the server during the download. Try again.', name))
+      /** @type {Uint8Array[]} */
+      let batch = []
+      let waiting = 0
+      const flush = async () => {
+        // span.end encolhe quando outra conexão assume a metade de trás; o que passar dele é dela.
+        const data = Buffer.concat(batch)
+        ;[batch, waiting] = [[], 0]
+        try {
+          for (let size = Math.min(data.length, span.end - span.at), done = 0; done < size; ) done += (await file.write(data, done, size - done, span.at + done)).bytesWritten
+        } catch (err) {
+          throw new Fatal(/** @type {Error} */ (err).message) // disco cheio ou desconectado
+        }
+        // Enquanto gravava, a metade de trás pode ter mudado de mão: o que passou do fim é contado por quem a pegou.
+        const size = Math.min(data.length, span.end - span.at)
+        span.at += size
+        received += size
+        onProgress({ received, total })
+      }
+      try {
+        for await (const chunk of /** @type {AsyncIterable<Uint8Array>} */ (/** @type {unknown} */ (res.body))) {
+          batch.push(chunk)
+          waiting += chunk.length
+          w.came(chunk.length)
+          lastByte = Date.now()
+          if (waiting >= WRITE || span.at + waiting >= span.end) await flush()
+          if (span.at >= span.end) break
+        }
+      } finally {
+        if (waiting) await flush() // conexão cortada: o que já chegou vale
+      }
+      if (span.at < span.end) throw new Error('cut')
+    } finally {
+      w.done()
+      w.close()
+    }
+  }
+  let saving = Promise.resolve()
+  const timer = setInterval(() => (saving = saving.then(save).catch(() => {})), 1000)
+  let lanes = 0
+  let limit = STEP
+  /** @type {unknown} */
+  let failure
+  /** @type {Promise<void>[]} */
+  const running = []
+  /** @param {number} id */
+  const work = async id => {
+    for (let span = take(); span && !halt.aborted; span = id < limit || !todo.length ? take() : null) {
+      const mine = span
+      active.add(mine)
+      await insist(() => bring(mine))
+      if (mine.at >= mine.end) active.delete(mine)
+    }
+  }
+  const addLanes = () => {
+    for (; lanes < limit; lanes++)
+      running.push(
+        work(lanes).catch(err => {
+          failure ??= err
+          stop.abort()
+        })
+      )
+  }
+  let [best, before, growing] = [0, received, true]
+  const meter = setInterval(() => {
+    const speed = received - before
+    before = received
+    if (!growing || !todo.length) return
+    if (speed > best * 1.15 && limit < MOST) {
+      best = speed
+      limit += STEP
+      addLanes()
+    } else {
+      growing = false
+      if (speed <= best * 1.15) limit = Math.max(STEP, limit - STEP)
+    }
+  }, MEASURE)
+  try {
+    await save()
+    addLanes()
+    for (let i = 0; i < running.length; i++) await running[i]
+    if (failure) throw failure
+  } finally {
+    clearInterval(timer)
+    clearInterval(meter)
+    await saving
+    await save().catch(() => {})
+    await file.close()
+  }
+  return finish()
+
+  /** Confere o .part e o promove a arquivo final. */
+  function finish() {
+    try {
+      check(part)
+    } catch (err) {
+      rmSync(part, { force: true }) // corrompido: o próximo download começa do zero
+      rmSync(map, { force: true })
+      throw err
+    }
+    renameSync(part, dest)
+    rmSync(map, { force: true })
     return dest
   }
-  mkdirSync(dir, { recursive: true })
-  const part = `${dest}.part`
-  const have = existsSync(part) ? statSync(part).size : 0
-  const res = await fetch(url, { headers: have ? { range: `bytes=${have}-` } : {}, signal, redirect: 'follow' })
-  // 416: não há mais nada depois do que já está no .part (ele chegou inteiro, mas não foi renomeado).
-  if (res.status === 416 && have) {
-    await res.body?.cancel()
-    return finish(part, dest)
-  }
-  if (!res.ok || !res.body) throw new Error(tr('The server answered {0} for {1}.', res.status, file.name))
-  // 206: o servidor aceitou continuar; 200: mandou o arquivo inteiro de novo.
-  const resumed = res.status === 206
-  const start = resumed ? have : 0
-  const total = start + Number(res.headers.get('content-length') ?? 0)
-  let received = start
-  onProgress({ received, total })
-  const body = Readable.fromWeb(/** @type {any} */ (res.body))
-  body.on('data', chunk => {
-    received += chunk.length
-    onProgress({ received, total })
-  })
-  await pipeline(body, createWriteStream(part, { flags: resumed ? 'a' : 'w' }), { signal })
-  if (total && statSync(part).size !== total) throw new Error(tr('The download of {0} is incomplete. Try again to continue.', file.name))
-  return finish(part, dest)
 }
 
-/** Confere o .part e o promove a arquivo final. @param {string} part @param {string} dest */
-function finish(part, dest) {
-  try {
-    checkSafetensors(part)
-  } catch (err) {
-    rmSync(part, { force: true }) // corrompido: o próximo download começa do zero
-    throw err
+/**
+ * Baixa um modelo para <models>/<pasta>/<nome>. Pode rodar de novo: continua de onde parou, e arquivo completo não é baixado outra vez.
+ * @param {ModelFile} file @param {string} modelsDir
+ * @param {{ onProgress?: (p: Progress) => void, signal?: AbortSignal, hosts?: string[], stall?: number, giveUp?: number, pause?: number }} [opts]
+ * @returns {Promise<string>} caminho final
+ */
+export async function downloadModel(file, modelsDir, { hosts, ...opts } = {}) {
+  const url = checkModelFile(file, hosts)
+  const dest = path.join(modelsDir, file.directory, file.name)
+  if (existsSync(dest)) {
+    const size = statSync(dest).size
+    opts.onProgress?.({ received: size, total: size })
+    return dest
   }
-  renameSync(part, dest)
-  return dest
+  return fetchFile(url, dest, { ...opts, check: checkSafetensors })
 }

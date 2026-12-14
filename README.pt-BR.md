@@ -53,7 +53,7 @@ Antes de baixar qualquer coisa, o Frames confere o espaço e a placa e avisa se 
 
 ### Escreva e gere
 
-Ainda não tem modelo? O Frames indica um que cabe na sua placa: um clique baixa e já faz a primeira imagem.
+Ainda não tem modelo? O Frames indica um que cabe na sua placa: um clique baixa e já faz a primeira imagem. Os downloads usam várias conexões ao mesmo tempo, mostram a velocidade e o tempo que falta, e continuam de onde pararam se a internet cair.
 
 Descreva a imagem, escolha o formato e clique em **Gerar**. Embaixo de cada resultado fica o texto e o modelo que o geraram; **Variação** gera de novo com tudo igual e seed nova, e **Usar configurações** devolve tudo ao painel. Dá para clicar em **Gerar** várias vezes seguidas: os pedidos esperam na **Fila**, onde cada um pode ser cancelado. Se você for fazer outra coisa, o Windows avisa quando a fila termina.
 

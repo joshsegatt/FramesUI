@@ -2,10 +2,12 @@
 import { ArrowsOutSimple } from '@phosphor-icons/react'
 import { useEffect, useRef, type PointerEvent, type UIEvent } from 'react'
 import { gbs } from './fit'
+import { downloadText } from '../engine/speed.mjs'
 import { tr } from '../i18n.mjs'
-import type { UpscaleInfo } from './frames.d.ts'
+import type { Downloading, UpscaleInfo } from './frames.d.ts'
 
-type Download = { pct: number; index: number; count: number } | undefined
+
+type Download = Downloading | undefined
 interface Props {
   /** Tamanho da imagem que vai ser ampliada. */
   width: number
@@ -32,7 +34,7 @@ export function UpscaleButton({ width, height, info, download, onPick, onDownloa
             {download ? (
               <div className="dl" role="progressbar" aria-label={tr('Downloading the upscale model')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={download.pct}>
                 <span>
-                  {tr('File {0} of {1} · {2}%', download.index, download.count, download.pct)}
+                  {downloadText(download)}
                 </span>
                 <i style={{ width: `${download.pct}%` }} />
                 <button className="btn small" onClick={onCancelDownload}>{tr('Cancel')}</button>

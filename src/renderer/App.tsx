@@ -48,8 +48,9 @@ import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { newRun, onRunEvent, runState, type Run } from './queue'
 import { Compare, UpscaleButton } from './Upscale'
 import { getLang, LANGS, msg, num, setLang, tr, trn } from '../i18n.mjs'
+import { downloadText, paceText } from '../engine/speed.mjs'
 import { VIDEO_SIZES } from '../engine/video.mjs'
-import type { AppInfo, AppRequest, BootInfo, EditInfo, Entry, GenerateParams, ImageModel, MemorySetting, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, GenerateParams, ImageModel, MemorySetting, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
@@ -254,7 +255,7 @@ export function App() {
 
   // Modelos atuais da aba Imagem (fluxos prontos do motor) e a imagem de entrada (imagem para imagem).
   const [imageModels, setImageModels] = useState<ImageModel[]>([])
-  const [modelDl, setModelDl] = useState<Record<string, { pct: number; index: number; count: number }>>({})
+  const [modelDl, setModelDl] = useState<Record<string, Downloading>>({})
   const [inImage, setInImage] = useState<{ url: string; bytes: Uint8Array | null; name: string } | null>(null)
   // Primeira imagem com um clique: o modelo que está baixando e, pronto, já gera.
   const [firstModel, setFirstModel] = useState<string | null>(null)
@@ -412,7 +413,7 @@ export function App() {
         .catch(() => {})
     load()
     return window.api.onDownload(ev => {
-      if ('received' in ev) setModelDl(d => ({ ...d, [ev.template]: { pct: ev.total ? Math.floor((ev.received / ev.total) * 100) : 0, index: ev.index, count: ev.count } }))
+      if ('received' in ev) setModelDl(d => ({ ...d, [ev.template]: { ...ev, pct: ev.total ? Math.floor((ev.received / ev.total) * 100) : 0 } }))
       else {
         setModelDl(({ [ev.template]: _, ...rest }) => rest)
         // Download do modelo escolhido na aba Imagem, ou do Editar, que parou: o motivo aparece, em vez de o botão só voltar.
@@ -637,7 +638,7 @@ export function App() {
     <span className="confirm" role="group" aria-label={tr('Remove background')}>
       {cutWait.downloading ? (
         <>
-          {modelDl[cutter.template] ? tr('Downloading the model · {0}%', modelDl[cutter.template].pct) : tr('Starting the download…')}
+          {modelDl[cutter.template] ? tr('Downloading the model · {0}%', modelDl[cutter.template].pct) + paceText(modelDl[cutter.template]) : tr('Starting the download…')}
           {modelDl[cutter.template] && (
             <button className="btn small" onClick={() => window.api.cancelDownload(cutter.template)}>
               {tr('Cancel')}
@@ -1027,7 +1028,7 @@ export function App() {
             {editor.missing > 0 &&
               (editor.template in modelDl ? (
                 <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', tr('Edit'))} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[editor.template].pct}>
-                  <span>{tr('File {0} of {1} · {2}%', modelDl[editor.template].index, modelDl[editor.template].count, modelDl[editor.template].pct)}</span>
+                  <span>{downloadText(modelDl[editor.template])}</span>
                   <i style={{ width: `${modelDl[editor.template].pct}%` }} />
                   <button className="btn small" onClick={() => window.api.cancelDownload(editor.template)}>{tr('Cancel')}</button>
                 </div>
@@ -1066,7 +1067,7 @@ export function App() {
                 {app!.name in modelDl ? (
                   <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', app!.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[app!.name].pct}>
                     <span>
-                      {tr('File {0} of {1} · {2}%', modelDl[app!.name].index, modelDl[app!.name].count, modelDl[app!.name].pct)}
+                      {downloadText(modelDl[app!.name])}
                     </span>
                     <i style={{ width: `${modelDl[app!.name].pct}%` }} />
                     <button className="btn small" onClick={() => window.api.cancelDownload(app!.name)}>
@@ -1290,7 +1291,7 @@ export function App() {
                 (tplName && tplName in modelDl ? (
                   <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', tpl.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[tplName].pct}>
                     <span>
-                      {tr('File {0} of {1} · {2}%', modelDl[tplName].index, modelDl[tplName].count, modelDl[tplName].pct)}
+                      {downloadText(modelDl[tplName])}
                     </span>
                     <i style={{ width: `${modelDl[tplName].pct}%` }} />
                     <button className="btn small" onClick={() => window.api.cancelDownload(tplName)}>{tr('Cancel')}</button>
@@ -2013,7 +2014,7 @@ export function App() {
                 {starter.name in modelDl || firstModel ? (
                   <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', starter.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[starter.name]?.pct ?? 0}>
                     <span>
-                      {modelDl[starter.name] ? tr('File {0} of {1} · {2}%', modelDl[starter.name].index, modelDl[starter.name].count, modelDl[starter.name].pct) : tr('Starting the download…')}
+                      {modelDl[starter.name] ? downloadText(modelDl[starter.name]) : tr('Starting the download…')}
                     </span>
                     <i style={{ width: `${modelDl[starter.name]?.pct ?? 0}%` }} />
                     {/* Antes do primeiro aviso (motor acordando) ainda não há download para cancelar. */}
