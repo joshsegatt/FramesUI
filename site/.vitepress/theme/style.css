@@ -198,8 +198,22 @@ html {
   position: absolute;
   right: max(24px, calc((100vw - 1280px) / 2));
   bottom: 26px;
-  color: rgb(255 255 255 / 0.62);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: rgb(255 255 255 / 0.7);
   font-size: 12.5px;
+}
+.opening-note button {
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: rgb(22 22 26 / 0.72);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  color: #fff;
+  font-weight: 600;
+}
+.opening-note button:hover {
+  background: rgb(44 44 50 / 0.85);
 }
 .show,
 .card,
@@ -312,7 +326,10 @@ html {
     gap: 2px;
   }
   .opening-note {
-    position: static;
+    top: 16px;
+    bottom: auto;
+  }
+  .opening-note span {
     display: none;
   }
 }
