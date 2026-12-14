@@ -3,7 +3,7 @@ import { globSync, readFileSync } from 'node:fs'
 import { after, test } from 'node:test'
 import ts from 'typescript'
 import { EXTENSIONS } from '../src/engine/extensions.mjs'
-import { DICTS, LANGS, matchLang, num, setLang, tr, trn } from '../src/i18n.mjs'
+import { DICTS, inEnglish, LANGS, matchLang, num, setLang, tr, trn } from '../src/i18n.mjs'
 
 after(() => setLang('en'))
 
@@ -85,6 +85,9 @@ test('traduz, conta e escreve números do jeito de cada idioma', () => {
   assert.equal(trn(1, '{0} image', '{0} images'), '1 imagem')
   assert.equal(trn(0, '{0} image', '{0} images'), '0 imagens')
   assert.equal(num(1.5, 1), '1,5')
+  // O log guarda o erro em inglês, com os mesmos valores; texto que não veio de tr fica como está.
+  assert.equal(inEnglish(tr('Error in node {0}: {1}', 'KSampler', 'x')), 'Error in node KSampler: x')
+  assert.equal(inEnglish('outro texto'), 'outro texto')
   setLang('en')
   assert.equal(trn(1, '{0} image', '{0} images'), '1 image')
   assert.equal(num(1.5, 1), '1.5')

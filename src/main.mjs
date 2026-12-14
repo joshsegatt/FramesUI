@@ -15,7 +15,7 @@ import { appPrompt, appSpec } from './engine/app.mjs'
 import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
 import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, readExtensions, removeExtension, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
-import { getLang, LANGS, matchLang, setLang, tr } from './i18n.mjs'
+import { getLang, inEnglish, LANGS, matchLang, setLang, tr } from './i18n.mjs'
 import os from 'node:os'
 
 const dir = import.meta.dirname
@@ -149,7 +149,7 @@ const handle = (channel, fn) =>
       // Os últimos erros vão para o log local (diagnóstico); a mensagem segue para a tela como antes.
       // Cancelar é escolha do usuário, não erro: não empurra os erros de verdade para fora do diagnóstico.
       const text = err instanceof Error ? err.message : String(err)
-      if (text !== tr('Generation canceled.')) writeLog(`${channel}: ${text}`)
+      if (text !== tr('Generation canceled.')) writeLog(`${channel}: ${inEnglish(text)}`)
       throw err
     } finally {
       if (counts) {

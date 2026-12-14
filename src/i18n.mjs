@@ -38,10 +38,19 @@ const fill = (text, args) => text.replace(/\{(\d)\}/g, (_, i) => String(args[Num
 /** Marks a text that is translated later, where it is shown (constants outside functions). @param {string} text */
 export const msg = text => text
 
+/** Recent translations and their English, so that the log can be read by whoever gives support. @type {Map<string, string>} */
+const sources = new Map()
+/** The English of a text tr() returned; anything else stays as it is. @param {string} text */
+export const inEnglish = text => sources.get(text) ?? text
+
 /** Translates; {0}, {1}... take the extra values. @param {string} text @param {unknown[]} args */
 export const tr = (text, ...args) => {
   const found = DICTS[lang]?.[text]
-  return fill(typeof found === 'string' ? found : text, args)
+  if (typeof found !== 'string') return fill(text, args)
+  const out = fill(found, args)
+  if (sources.size > 500) sources.clear()
+  sources.set(out, fill(text, args))
+  return out
 }
 
 /** Translates with a count, which is always {0}. The translations are filed under the plural text. @param {number} n @param {string} one @param {string} other @param {unknown[]} args */

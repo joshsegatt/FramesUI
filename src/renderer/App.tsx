@@ -1087,7 +1087,7 @@ export function App() {
                         .map(t => (
                           <option key={t.name} value={TPL + t.name}>
                             {t.title} · {gbs(t.size)}
-                            {fitOf(t.size) ? ` · ${fitOf(t.size)!.text.split(':')[0]}` : ''}
+                            {fitOf(t.size) ? ` · ${fitOf(t.size)!.short}` : ''}
                           </option>
                         ))}
                     </optgroup>

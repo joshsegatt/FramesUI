@@ -79,6 +79,8 @@ Mais de 270 fluxos do motor, organizados por objetivo: criar imagem, editar imag
 
 **Ampliar** aumenta um resultado, ou uma foto sua, em 2x ou 4x recriando o detalhe, e mostra a original e a ampliada lado a lado. Na primeira vez ele baixa o modelo que faz isso (3,7 GB).
 
+<img src="docs/img/ampliar.jpg" alt="Original e ampliada lado a lado" width="100%">
+
 ### Vídeo
 
 Texto para vídeo e imagem para vídeo com o Wan 2.2 ou, com som, o LTX 2.3, em formato widescreen, vertical ou quadrado. Uma imagem inicial vira o primeiro quadro.
@@ -147,11 +149,16 @@ npm start            # abre o app (instala o motor na primeira vez)
 npm test             # testes
 npm run typecheck    # tipos
 npm run verify       # abre o app real, gera imagens e salva prints em .verify/
+npm run verify:lang  # passa por todos os idiomas no app real
 npm run bench        # desempenho do editor de nós com 315 nós
 npm run dist         # instalador do Windows em release/ (não publica nada)
 ```
 
 Detalhes de arquitetura e regras do projeto: [`CLAUDE.md`](CLAUDE.md).
+
+### Traduções
+
+O texto no código é em inglês, e cada idioma é um arquivo em [`src/locales`](src/locales). Achou uma frase estranha no seu idioma? Corrija nesse arquivo e abra um pull request. O `npm test` confere se não falta nada.
 
 ## Licença e créditos
 
