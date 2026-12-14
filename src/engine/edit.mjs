@@ -100,7 +100,7 @@ export function roomAround(paint) {
 export function editPrompt({ image, mask, room, encoder, text, seed, plan }) {
   const ask = text.trim().replace(/[.\s]+$/, '')
   const how = mask
-    ? `${ask[0]?.toUpperCase()}${ask.slice(1)} in image 1, at the place and size shown by image 2. The scene of image 1 continues naturally behind and around it. Keep the rest of image 1 identical.`
+    ? `${ask.charAt(0).toUpperCase()}${ask.slice(1)} in image 1, at the place and size shown by image 2. The scene of image 1 continues naturally behind and around it. Keep the rest of image 1 identical.`
     : `${ask}. Change only what was asked.`
   /** Cada imagem entra como referência nos dois lados, o do texto e o vazio. @param {string} id @param {string} from @param {string[]} after nós de condicionamento de onde continua */
   const reference = (id, from, after) => ({

@@ -332,7 +332,9 @@ try {
   }
   // De volta a uma imagem gerada, para o resto da prova.
   await js(`[...document.querySelectorAll('.recent .grid button')].find(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? '')).click()`)
-  await waitFor('imagem gerada de volta', '[...document.querySelectorAll(".result .btn")].some(b => b.innerText.includes("Variação"))', 10)
+  // A edição também tem "Variação": o que mostra a troca é a própria imagem.
+  await waitFor('imagem gerada de volta', String.raw`/Frames_\d+_\.png$/.test(document.querySelector(".result > img")?.src ?? "") && document.querySelector(".result > img").complete`, 10)
+  await sleep(500)
 
   // Abrir no Fluxo: o fluxo exato do resultado vai para o editor.
   await clickResult('Abrir no Fluxo')

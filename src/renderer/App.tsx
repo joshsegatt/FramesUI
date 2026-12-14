@@ -415,9 +415,9 @@ export function App() {
       if ('received' in ev) setModelDl(d => ({ ...d, [ev.template]: { pct: ev.total ? Math.floor((ev.received / ev.total) * 100) : 0, index: ev.index, count: ev.count } }))
       else {
         setModelDl(({ [ev.template]: _, ...rest }) => rest)
-        // Download do modelo escolhido na aba Imagem que parou: o motivo aparece, em vez de o botão só voltar.
+        // Download do modelo escolhido na aba Imagem, ou do Editar, que parou: o motivo aparece, em vez de o botão só voltar.
         if ('error' in ev) {
-          if (ev.template === tplRef.current) setError(ev.error)
+          if (ev.template === tplRef.current || ev.template === editorRef.current) setError(ev.error)
           setFirstModel(f => (f === ev.template ? null : f))
           if (ev.template === cutterRef.current) {
             setError(ev.error)
@@ -457,6 +457,8 @@ export function App() {
   const tplName = model.startsWith(TPL) ? model.slice(TPL.length) : null
   const cutterRef = useRef(cutter?.template)
   cutterRef.current = cutter?.template
+  const editorRef = useRef(editor?.template)
+  editorRef.current = editor?.template
   const tplRef = useRef(tplName)
   tplRef.current = tplName
   const tpl = tplName ? imageModels.find(t => t.name === tplName) : undefined
