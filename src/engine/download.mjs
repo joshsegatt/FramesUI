@@ -9,6 +9,7 @@ import { pipeline } from 'node:stream/promises'
 export const MODEL_DIRS = new Set([
   'checkpoints', 'diffusion_models', 'unet', 'text_encoders', 'clip', 'clip_vision', 'vae', 'vae_approx', 'loras',
   'controlnet', 'upscale_models', 'latent_upscale_models', 'audio_encoders', 'model_patches', 'style_models', 'embeddings',
+  'background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow',
 ])
 
 export const ALLOWED_HOSTS = ['huggingface.co']

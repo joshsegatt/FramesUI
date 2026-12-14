@@ -17,6 +17,7 @@ import {
   PuzzlePiece,
   Queue,
   SlidersHorizontal,
+  SquareHalf,
   SquaresFour,
   Stack,
   Star,
@@ -41,8 +42,9 @@ import { Extensions } from './Extensions'
 import { Models } from './Models'
 import { fitOf as fitOf_, modelName } from './fit'
 import { newRun, onRunEvent, runState, type Run } from './queue'
+import { Compare, UpscaleButton } from './Upscale'
 import { VIDEO_SIZES } from '../engine/video.mjs'
-import type { AppInfo, AppRequest, BootInfo, Entry, GenerateParams, ImageModel, MemorySetting, SavedParams, Status, UpdateState, VideoParams, VideoStatus } from './frames'
+import type { AppInfo, AppRequest, BootInfo, Entry, GenerateParams, ImageModel, MemorySetting, SavedParams, Status, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
@@ -127,6 +129,7 @@ const thumbNames = (list: Entry[]) => {
 // Mensagem do motor quando o usuário cancela (client.mjs).
 const CANCELED = 'Geração cancelada.'
 const src = (e: Entry) => `frames://output/${encodeURIComponent(e.file)}`
+const inputSrc = (name: string) => `frames://input/${encodeURIComponent(name)}`
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 const gbs = (bytes: number) => `${(bytes / 2 ** 30).toFixed(1).replace('.', ',')} GB`
 const gb = (n: number) => n.toFixed(1).replace('.', ',')
@@ -134,7 +137,8 @@ const snap = (n: number) => Math.max(512, Math.round(n / 64) * 64)
 
 /** Miniatura de uma geração: vídeo toca ao passar o mouse. */
 function Thumb({ e, style }: { e: Entry; style?: CSSProperties }) {
-  if (e.kind !== 'video') return <img src={src(e)} alt="" loading="lazy" style={style} />
+  // Ampliada tem dezenas de megapixels: a miniatura usa a original.
+  if (e.kind !== 'video') return <img src={e.tool && e.startImage ? inputSrc(e.startImage) : src(e)} alt="" loading="lazy" style={style} />
   return (
     <video
       src={src(e)}
@@ -195,6 +199,7 @@ const icons = {
   puzzle: PuzzlePiece,
   settings: SlidersHorizontal,
   caret: CaretDown,
+  compare: SquareHalf,
 } satisfies Record<string, PhosphorIcon>
 
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
@@ -270,6 +275,10 @@ export function App() {
   const [inImage, setInImage] = useState<{ url: string; bytes: Uint8Array | null; name: string } | null>(null)
   const [strength, setStrength] = useState(0.6)
   const [memoryBusy, setMemoryBusy] = useState(false)
+  // Ampliar: o modelo dele, a comparação com a original e a foto do PC aberta no palco.
+  const [upscaler, setUpscaler] = useState<UpscaleInfo | null>(null)
+  const [comparing, setComparing] = useState(true)
+  const [photo, setPhoto] = useState<{ url: string; bytes: Uint8Array; name: string; width: number; height: number } | null>(null)
   // Extensão para abrir em destaque na tela Extensões (vinda do editor: "este fluxo precisa da extensão X").
   const [extFocus, setExtFocus] = useState<string | null>(null)
   // Modo App: um fluxo pronto aberto no modo simples, com os controles dele no painel.
@@ -297,7 +306,10 @@ export function App() {
   const firstLook = new URLSearchParams(location.search).has('vitrine')
   const current = (isVideo ? shown.video : shown.image) ?? (appActive || firstLook ? null : (history.find(e => (e.kind === 'video') === isVideo) ?? null))
   // Trocou o resultado na tela: a confirmação de excluir era do anterior.
-  useEffect(() => setConfirmTrash(false), [current?.file])
+  useEffect(() => {
+    setConfirmTrash(false)
+    setComparing(true)
+  }, [current?.file])
   const narrow = useNarrow()
   // Aba Vídeo sem o modelo e sem vídeo escolhido: o aviso de baixar toma a tela (não há campo de texto).
   const videoGate = isVideo && !appActive && !videoStatus?.ready && !shown.video
@@ -385,6 +397,9 @@ export function App() {
           setModel(m => (m.startsWith(TPL) && !list.some(t => TPL + t.name === m) ? '' : m) || boot.models[0] || (list.find(t => !t.missing) ? TPL + list.find(t => !t.missing)!.name : ''))
         })
         .catch(() => {})
+        .then(() => window.api.upscaleInfo())
+        .then(setUpscaler)
+        .catch(() => {})
     load()
     return window.api.onDownload(ev => {
       if ('received' in ev) setModelDl(d => ({ ...d, [ev.template]: { pct: ev.total ? Math.floor((ev.received / ev.total) * 100) : 0, index: ev.index, count: ev.count } }))
@@ -450,14 +465,7 @@ export function App() {
     const run = crypto.randomUUID()
     const tab = (from ? from.kind === 'video' : isVideo) ? 'video' : 'image'
     const label = (from ? from.prompt : appActive && !appHas('text') ? '' : prompt.trim()) || (appActive ? app!.title : 'Geração')
-    setRuns(list => [...list, newRun(run, tab, label)])
-    setAway(null)
-    // Pronto: entra no histórico; só toma o palco se o usuário não abriu outro resultado enquanto isso.
-    const finish = (entries: Entry[]) => {
-      addSaved(entries)
-      if (awayRef.current !== tab) transition(() => show(entries[0]))
-      setAnnounce(entries[0]?.kind === 'video' ? 'Pronto: vídeo gerado.' : 'Pronto: imagem gerada.')
-    }
+    enqueue(newRun(run, tab, label))
     try {
       if (saved ? saved.kind === 'app' : appActive) {
         const request: Omit<AppRequest, 'images'> =
@@ -522,10 +530,75 @@ export function App() {
     } catch (err) {
       setError(message(err))
     } finally {
-      setRuns(list => list.filter(r => r.id !== run))
-      window.api.status().then(setStatus).catch(() => {}) // fila e VRAM logo após terminar
+      leave(run)
     }
   }
+
+  // Entra na fila e o palco da aba passa a acompanhar.
+  const enqueue = (run: Run) => {
+    setRuns(list => [...list, run])
+    setAway(null)
+    if (run.view === 'image') closePhoto()
+  }
+  const leave = (id: string) => {
+    setRuns(list => list.filter(r => r.id !== id))
+    window.api.status().then(setStatus).catch(() => {}) // fila e VRAM logo após terminar
+  }
+  // Pronto: entra no histórico; só toma o palco se o usuário não abriu outro resultado enquanto isso.
+  const finish = (entries: Entry[]) => {
+    const [first] = entries
+    addSaved(entries)
+    if (awayRef.current !== (first.kind === 'video' ? 'video' : 'image')) transition(() => show(first))
+    setAnnounce(first.kind === 'video' ? 'Pronto: vídeo gerado.' : first.tool ? 'Pronto: imagem ampliada.' : 'Pronto: imagem gerada.')
+  }
+
+  // Ampliar um resultado ou a foto do PC que está no palco.
+  async function upscale(factor: 2 | 4, from: Entry | NonNullable<typeof photo>) {
+    const saved = 'file' in from
+    const run = crypto.randomUUID()
+    setError('')
+    setAnnounce('')
+    // A foto fecha ao entrar na fila e o endereço dela deixa de valer: a prévia usa uma cópia.
+    const image = saved ? src(from) : URL.createObjectURL(new Blob([from.bytes as BlobPart]))
+    enqueue(newRun(run, 'image', `Ampliar ${factor}x: ${saved ? from.prompt : from.name}`, { title: 'Ampliando', image }))
+    try {
+      finish([await window.api.upscale(run, saved ? { factor, file: from.file } : { factor, image: from.bytes, name: from.name, width: from.width, height: from.height })])
+    } catch (err) {
+      setError(message(err))
+    } finally {
+      leave(run)
+      if (!saved) URL.revokeObjectURL(image)
+    }
+  }
+  async function openPhoto(file: File | undefined) {
+    if (!file) return
+    try {
+      const bitmap = await createImageBitmap(file)
+      const { width, height } = bitmap
+      bitmap.close()
+      closePhoto()
+      setPhoto({ url: URL.createObjectURL(file), bytes: new Uint8Array(await file.arrayBuffer()), name: file.name, width, height })
+      setAway('image')
+      setError('')
+    } catch {
+      setError('Não consegui abrir essa imagem. Use PNG, JPG ou WEBP.')
+    }
+  }
+  const closePhoto = () => {
+    if (photo) URL.revokeObjectURL(photo.url)
+    setPhoto(null)
+  }
+  const upscaleButton = (from: Entry | NonNullable<typeof photo>) => (
+    <UpscaleButton
+      width={from.width}
+      height={from.height}
+      info={upscaler}
+      download={upscaler ? modelDl[upscaler.template] : undefined}
+      onPick={factor => upscale(factor, from)}
+      onDownload={() => upscaler && window.api.download(upscaler.template).catch(err => setError(message(err)))}
+      onCancelDownload={() => upscaler && window.api.cancelDownload(upscaler.template)}
+    />
+  )
 
   // Devolve à tela todas as configurações de um resultado (inclusive a seed que saiu).
   function useSettings(entry: Entry) {
@@ -640,7 +713,8 @@ export function App() {
       setNegative(request?.negative ?? String(value('negative') ?? ''))
       setStyle('')
       setError('')
-      // Palco com a capa do fluxo, não com o resultado de outro modelo.
+      // Palco com a capa do fluxo, não com o resultado de outro modelo nem com a foto aberta.
+      closePhoto()
       setShown(s => ({ ...s, [info.app]: null }))
       go(info.app)
     } catch (err) {
@@ -707,6 +781,7 @@ export function App() {
 
   const open = (entry: Entry) => {
     setAway(entry.kind === 'video' ? 'video' : 'image')
+    if (entry.kind !== 'video') closePhoto()
     show(entry)
     go(entry.kind === 'video' ? 'video' : 'image')
   }
@@ -1183,7 +1258,7 @@ export function App() {
               <Thumb e={e} style={{ aspectRatio: `${e.width} / ${e.height}` }} />
               <span>{e.prompt}</span>
               <small>
-                {e.width}×{e.height}{e.steps ? ` · ${e.steps} passos` : ''} · seed {e.seed} · {e.seconds}s
+                {e.factor ? `ampliada ${e.factor}x · ` : ''}{e.width}×{e.height}{e.steps ? ` · ${e.steps} passos` : ''} · seed {e.seed} · {e.seconds}s
               </small>
             </button>
           </li>
@@ -1228,6 +1303,7 @@ export function App() {
             icons.home,
             () => {
               setAway(null)
+              closePhoto()
               transition(() => setShown({ image: null, video: null }))
               closeApp()
               go('image')
@@ -1510,18 +1586,35 @@ export function App() {
                       )}
                     </p>
                     <p>
-                      {liveState!.detail}
-                      {live.started ? ` · ${Math.max(0, Math.round((now - live.started) / 1000))}s` : ''}
+                      {[liveState!.detail, live.started && `${Math.max(0, Math.round((now - live.started) / 1000))}s`].filter(Boolean).join(' · ')}
                     </p>
                   </div>
-                  <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={live.progress?.total ?? 1} aria-valuenow={live.progress?.done ?? 0}>
-                    <i style={{ width: `${live.progress ? (live.progress.done / live.progress.total) * 100 : 0}%` }} />
-                  </div>
+                  {!live.tool && (
+                    <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={live.progress?.total ?? 1} aria-valuenow={live.progress?.done ?? 0}>
+                      <i style={{ width: `${live.progress ? (live.progress.done / live.progress.total) * 100 : 0}%` }} />
+                    </div>
+                  )}
                 </div>
+              ) : photo && !isVideo ? (
+                <figure className="result" key={photo.url}>
+                  <img src={photo.url} alt={photo.name} />
+                  <figcaption>
+                    <p className="caption-prompt">{photo.name}</p>
+                    <span className="caption-meta">
+                      Sua foto · {photo.width}×{photo.height}
+                    </span>
+                    {upscaleButton(photo)}
+                    <button className="btn small" onClick={closePhoto}>
+                      Fechar foto
+                    </button>
+                  </figcaption>
+                </figure>
               ) : current ? (
                 <figure className="result" key={current.file}>
                   {current.kind === 'video' ? (
                     <video src={src(current)} controls autoPlay loop muted playsInline aria-label={current.prompt} />
+                  ) : current.tool && current.startImage && comparing ? (
+                    <Compare before={inputSrc(current.startImage)} after={src(current)} width={current.width} height={current.height} alt={current.prompt} />
                   ) : (
                     <img src={src(current)} alt={current.prompt} />
                   )}
@@ -1534,6 +1627,7 @@ export function App() {
                     )}
                     <span className="caption-meta">
                       {current.model && `${modelLabel(current.model)} · `}
+                      {current.factor && `ampliada ${current.factor}x · `}
                       {current.width}×{current.height}
                       {current.kind === 'video' && current.duration ? ` · ${current.duration}s de vídeo` : ''}
                       {current.steps ? ` · ${current.steps} passos` : ''} · seed {current.seed} · {current.seconds}s
@@ -1550,20 +1644,31 @@ export function App() {
                       </span>
                     ) : (
                       <>
-                        <button className="btn small" onClick={() => generate(current)} disabled={!current.params} title={current.params ? 'Gera de novo com tudo igual e seed nova' : 'Resultado antigo: sem configurações guardadas'}>
-                          <Icon size={15}>{icons.dice}</Icon>
-                          Variação
-                        </button>
+                        {current.tool && current.startImage && (
+                          <button className="btn small" aria-pressed={comparing} onClick={() => setComparing(c => !c)}>
+                            <Icon size={15}>{icons.compare}</Icon>
+                            Comparar
+                          </button>
+                        )}
+                        {!current.tool && (
+                          <button className="btn small" onClick={() => generate(current)} disabled={!current.params} title={current.params ? 'Gera de novo com tudo igual e seed nova' : 'Resultado antigo: sem configurações guardadas'}>
+                            <Icon size={15}>{icons.dice}</Icon>
+                            Variação
+                          </button>
+                        )}
                         <button className="btn small" aria-pressed={!!current.fav} onClick={() => toggleFav(current)}>
                           <Icon size={15} weight={current.fav ? 'fill' : 'duotone'}>
                             {icons.star}
                           </Icon>
                           {current.fav ? 'Favorita' : 'Favoritar'}
                         </button>
-                        <button className="btn small" onClick={() => useSettings(current)} title="Devolve ao painel tudo o que fez este resultado">
-                          <Icon size={15}>{icons.seed}</Icon>
-                          Usar configurações
-                        </button>
+                        {!current.tool && (
+                          <button className="btn small" onClick={() => useSettings(current)} title="Devolve ao painel tudo o que fez este resultado">
+                            <Icon size={15}>{icons.seed}</Icon>
+                            Usar configurações
+                          </button>
+                        )}
+                        {current.kind !== 'video' && current.width > 0 && upscaleButton(current)}
                         <button className="btn small icon-only" popoverTarget="result-more" aria-label="Mais ações" title="Mais ações">
                           <Icon size={15}>{icons.more}</Icon>
                         </button>
@@ -1656,6 +1761,21 @@ export function App() {
               <header>
                 <h2>Comece em segundos</h2>
                 <span>Escolha um estilo. Com o campo vazio, ele traz um exemplo pronto.</span>
+                {!isVideo && (
+                  <label className="btn small file">
+                    <Icon size={15}>{icons.image}</Icon>
+                    Ampliar uma foto sua
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      hidden
+                      onChange={e => {
+                        openPhoto(e.target.files?.[0])
+                        e.target.value = '' // a mesma foto pode ser aberta de novo
+                      }}
+                    />
+                  </label>
+                )}
               </header>
               <div className="cards" role="group" aria-label="Estilo">
                 {STYLES.map(s => (

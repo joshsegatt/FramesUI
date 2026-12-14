@@ -69,6 +69,10 @@ Mais de 270 fluxos do motor, organizados por objetivo: criar imagem, editar imag
 
 <img src="docs/img/modo-simples.jpg" alt="Fluxo pronto no modo simples" width="100%">
 
+### Ampliar
+
+**Ampliar** aumenta um resultado, ou uma foto sua, em 2x ou 4x recriando o detalhe, e mostra a original e a ampliada lado a lado. Na primeira vez ele baixa o modelo que faz isso (3,7 GB).
+
 ### Vídeo
 
 Texto para vídeo e imagem para vídeo com o Wan 2.2 ou, com som, o LTX 2.3, em formato widescreen, vertical ou quadrado. Uma imagem inicial vira o primeiro quadro.

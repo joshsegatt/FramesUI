@@ -36,6 +36,8 @@ contextBridge.exposeInMainWorld('api', {
   extensionsFor: call('frames:extensions-for'),
   onExtension: on('frames:extension'),
   generateVideo: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:generate-video', run, input),
+  upscaleInfo: call('frames:upscale-info'),
+  upscale: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:upscale', run, input),
   uploadImage: call('frames:upload-image'),
   entryGraph: call('frames:entry-graph'),
   templateJson: call('frames:template-json'),
