@@ -5,155 +5,168 @@
 <h1 align="center">Frames</h1>
 
 <p align="center">
-  <b>Imagem e vídeo com IA no seu computador.</b><br>
-  Sem nuvem, sem assinatura e sem fila de servidor: a sua placa de vídeo faz o trabalho.
+  <b>AI images and video on your own computer.</b><br>
+  No cloud, no subscription, no server queue: your graphics card does the work.
 </p>
 
 <p align="center">
-  <a href="https://github.com/joshsegatt/frames/releases/latest"><img alt="Baixar para Windows" src="https://img.shields.io/badge/Baixar-Windows%2010%20e%2011-ff6a1a?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/joshsegatt/frames/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20and%2011-ff6a1a?style=for-the-badge&logo=windows&logoColor=white"></a>
 </p>
 
 <p align="center">
-  <img alt="Beta fechado" src="https://img.shields.io/badge/status-beta%20fechado-1f1f24?style=flat-square">
-  <img alt="Placas NVIDIA e AMD" src="https://img.shields.io/badge/placas-NVIDIA%20%C2%B7%20AMD-1f1f24?style=flat-square">
-  <img alt="Licença GPL-3.0" src="https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-1f1f24?style=flat-square">
+  <img alt="Beta" src="https://img.shields.io/badge/status-beta-1f1f24?style=flat-square">
+  <img alt="NVIDIA and AMD cards" src="https://img.shields.io/badge/cards-NVIDIA%20%C2%B7%20AMD-1f1f24?style=flat-square">
+  <img alt="GPL-3.0 license" src="https://img.shields.io/badge/license-GPL--3.0-1f1f24?style=flat-square">
 </p>
 
 <p align="center">
-  <img src="docs/img/inicio.jpg" alt="Tela inicial do Frames" width="100%">
+  <b>English</b> · <a href="README.pt-BR.md">Português (Brasil)</a>
+</p>
+
+<p align="center">
+  <img src="docs/img/en/home.jpg" alt="Frames home screen" width="100%">
 </p>
 
 ---
 
-## Baixar
+## Download
 
-**[Baixe o instalador na página de versões](https://github.com/joshsegatt/frames/releases/latest)** e abra o `Frames-Setup-<versão>.exe`.
+**[Get the installer from the releases page](https://github.com/joshsegatt/frames/releases/latest)** and open `Frames-Setup-<version>.exe`.
 
-Na primeira abertura, o Frames instala sozinho tudo o que o motor precisa (Python, PyTorch da sua placa e bibliotecas), mostrando o passo em que está. Não precisa ter nada instalado antes.
+The first time it opens, Frames installs everything the engine needs (Python, PyTorch for your card and the libraries) and shows which step it is on. You do not need anything installed beforehand.
 
-**O que você precisa**
+**What you need**
 
-- Windows 10 ou 11, 64 bits.
-- Uma placa de vídeo **NVIDIA** (GeForce RTX ou GTX) ou **AMD** (Radeon RX 7000 ou 9000).
-- Uns **25 GB livres**: o motor ocupa perto de 10 GB, e cada modelo de imagem, de 6 a 12 GB.
+- Windows 10 or 11, 64-bit.
+- An **NVIDIA** (GeForce RTX or GTX) or **AMD** (Radeon RX 7000 or 9000) graphics card.
+- About **25 GB free**: the engine takes close to 10 GB, and each image model 6 to 12 GB.
 
-Antes de baixar qualquer coisa, o Frames confere o espaço e a placa e avisa se algo não bate. Com outra placa ele ainda instala, mas roda no processador: funciona, só que leva minutos por imagem.
+Before downloading anything, Frames checks your disk space and your card and tells you if something does not match. It still installs with other cards, but then it runs on the processor: it works, but takes minutes per image.
 
-> **Aviso do Windows no beta.** O instalador ainda não tem assinatura digital, então o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
+> **Windows warning during the beta.** The installer is not digitally signed yet, so Windows may show "Windows protected your PC". Click **More info → Run anyway**.
 
----
-
-## O que dá para fazer
-
-### Escreva e gere
-
-Descreva a imagem, escolha o formato e clique em **Gerar**. Embaixo de cada resultado fica o texto e o modelo que o geraram; **Variação** gera de novo com tudo igual e seed nova, e **Usar configurações** devolve tudo ao painel. Dá para clicar em **Gerar** várias vezes seguidas: os pedidos esperam na **Fila**, onde cada um pode ser cancelado.
-
-<img src="docs/img/resultado.jpg" alt="Resultado com texto, modelo e ações" width="100%">
-
-### Estilos de estúdio
-
-Comece em segundos: cada estilo traz um exemplo pronto e acrescenta o que a foto precisa (luz, lente, acabamento). As artes dos cards foram geradas pelo próprio Frames.
-
-<img src="docs/img/estilos.jpg" alt="Vitrine de estilos" width="100%">
-
-### Fluxos prontos
-
-Mais de 270 fluxos do motor, organizados por objetivo: criar imagem, editar imagem, vídeo e ferramentas. Cada card diz se **cabe na sua placa**, fica lento ou não cabe, e os que já estão baixados aparecem primeiro. **Baixar tudo** traz os modelos que faltam de uma vez.
-
-<img src="docs/img/galeria.jpg" alt="Galeria de fluxos prontos" width="100%">
-
-### Qualquer fluxo vira uma tela simples
-
-**Usar** abre o fluxo no modo simples, com só os controles que importam (descrição, imagens de entrada, formato, duração e seed). Os nós ficam a um clique, em **Ver nós**.
-
-<img src="docs/img/modo-simples.jpg" alt="Fluxo pronto no modo simples" width="100%">
-
-### Ampliar
-
-**Ampliar** aumenta um resultado, ou uma foto sua, em 2x ou 4x recriando o detalhe, e mostra a original e a ampliada lado a lado. Na primeira vez ele baixa o modelo que faz isso (3,7 GB).
-
-### Vídeo
-
-Texto para vídeo e imagem para vídeo com o Wan 2.2 ou, com som, o LTX 2.3, em formato widescreen, vertical ou quadrado. Uma imagem inicial vira o primeiro quadro.
-
-<img src="docs/img/video.jpg" alt="Vídeo gerado" width="100%">
-
-### Editor de nós
-
-Para quem quer montar o próprio fluxo: busca de nós, grupos, desfazer e refazer, copiar e colar, executar até um nó, fila com miniatura e tempo de cada nó. Abre fluxos `.json` do ComfyUI (inclusive dentro de imagens `.png`) e salva no formato `.frames`. Fica leve mesmo com centenas de nós (há um teste de desempenho com 315).
-
-<img src="docs/img/editor.jpg" alt="Editor de nós com fila" width="100%">
-
-### Seus modelos, sem mistério
-
-Tudo o que está no disco, com nome legível, tamanho, se cabe na placa e quais fluxos usam cada arquivo. Antes de remover, o Frames diz o que para de funcionar.
-
-<img src="docs/img/modelos.jpg" alt="Página Modelos" width="100%">
-
-### Extensões revisadas
-
-Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. O Frames confere o código toda vez que o motor liga e protege o PyTorch da sua placa na instalação.
-
-<img src="docs/img/extensoes.jpg" alt="Extensões" width="100%">
+**Languages:** English, Português (Brasil), Español, Français, Deutsch, Русский, 简体中文 and 日本語. Frames starts in your Windows language; you can change it in **Settings**.
 
 ---
 
-## Feito para a sua placa
+## What you can do
 
-- **Modo de memória**: Automático, Economia (pesos em fp8, metade da memória) ou Máxima qualidade. Placas de até 8 GB começam no Rascunho e na Economia.
-- **Cabe na placa**: o selo de cada modelo e fluxo vem da memória real da sua placa e do seu PC.
-- **Motor que dorme**: depois de 10 minutos parado, ele fecha e devolve a memória do PC e da placa. Volta sozinho quando você gerar.
-- **Rodapé ao vivo**: placa, memória de vídeo em uso, fila e espaço livre.
+### Write and generate
 
-## Privacidade
+Describe the image, choose the format and click **Generate**. Under each result you see the text and the model that made it; **Variation** generates again with everything the same and a new seed, and **Use settings** brings everything back to the panel. Click **Generate** as many times as you like: requests wait in the **Queue**, where each one can be canceled.
 
-- Tudo roda no seu computador. O motor só escuta em `127.0.0.1`, e as suas imagens, vídeos e textos não saem do PC.
-- O Frames usa a internet para baixar o motor, os modelos que você escolher e as atualizações (conferidas no GitHub). Alguns nós de extensão baixam modelos do Hugging Face quando você os usa; a página Extensões avisa quais.
-- **Copiar diagnóstico** (em Ajustes e na tela de erro) junta versões, placa e os últimos erros, sem a sua pasta nem o seu nome. Nada é enviado: você cola onde quiser.
+<img src="docs/img/en/result.jpg" alt="Result with text, model and actions" width="100%">
 
-## Atualizações
+### Studio styles
 
-O Frames confere as versões publicadas aqui no GitHub, baixa em segundo plano e mostra **Reiniciar e atualizar**. Histórico, modelos e extensões ficam na pasta de dados e não se perdem.
+Start in seconds: each style brings a ready-made example and adds what the picture needs (light, lens, finish). The artwork on the cards was generated by Frames itself.
 
-## Atalhos
+<img src="docs/img/en/styles.jpg" alt="Style cards" width="100%">
 
-| Onde | Atalho | O que faz |
+### Templates
+
+More than 270 workflows from the engine, organized by goal: create image, edit image, video and tools. Each card says whether it **fits on your card**, will be slow or does not fit, and the ones you already have show up first. **Download all** gets the missing models in one go.
+
+<img src="docs/img/en/templates.jpg" alt="Template gallery" width="100%">
+
+### Any workflow becomes a simple screen
+
+**Use** opens the workflow in simple mode, with only the controls that matter (description, input images, format, duration and seed). The nodes are one click away, in **View nodes**.
+
+<img src="docs/img/en/simple-mode.jpg" alt="A template in simple mode" width="100%">
+
+### Upscale
+
+**Upscale** enlarges a result, or a photo of yours, 2x or 4x by recreating the detail, and shows the original and the upscaled version side by side. The first time, it downloads the model that does it (3.7 GB).
+
+<img src="docs/img/en/upscale.jpg" alt="Original and upscaled image side by side" width="100%">
+
+### Video
+
+Text to video and image to video with Wan 2.2 or, with sound, LTX 2.3, in widescreen, vertical or square. A first frame becomes the start of the video.
+
+<img src="docs/img/en/video.jpg" alt="Generated video" width="100%">
+
+### Node editor
+
+For those who want to build their own workflow: node search, groups, undo and redo, copy and paste, run up to a node, a queue with thumbnails and the time each node took. It opens ComfyUI `.json` workflows (including the ones inside `.png` images) and saves in the `.frames` format. It stays light even with hundreds of nodes (there is a performance test with 315).
+
+<img src="docs/img/en/editor.jpg" alt="Node editor" width="100%">
+
+### Your models, without mystery
+
+Everything on your disk, with a readable name, size, whether it fits on the card and which workflows use each file. Before you remove one, Frames tells you what will stop working.
+
+<img src="docs/img/en/models.jpg" alt="Models page" width="100%">
+
+### Reviewed extensions
+
+Community node packs, only from a curated list and in a reviewed version. Frames checks the code every time the engine starts and protects your card's PyTorch during installation.
+
+<img src="docs/img/en/extensions.jpg" alt="Extensions" width="100%">
+
+---
+
+## Made for your card
+
+- **Memory mode**: Automatic, Economy (fp8 weights, half the memory) or Maximum quality. Cards with up to 8 GB start in Draft and Economy.
+- **Fits on the card**: the label on each model and workflow comes from the real memory of your card and your PC.
+- **An engine that sleeps**: after 10 idle minutes it closes and gives back the PC's and the card's memory. It returns on its own when you generate.
+- **Live footer**: card, video memory in use, queue and free space.
+
+## Privacy
+
+- Everything runs on your computer. The engine only listens on `127.0.0.1`, and your images, videos and texts never leave the PC.
+- Frames uses the internet to download the engine, the models you choose and the updates (checked on GitHub). Some extension nodes download models from Hugging Face when you use them; the Extensions page says which ones.
+- **Copy diagnostics** (in Settings and on the error screen) gathers versions, card and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.
+
+## Updates
+
+Frames checks the versions published here on GitHub, downloads in the background and shows **Restart and update**. History, models and extensions live in the data folder and are not lost.
+
+## Shortcuts
+
+| Where | Shortcut | What it does |
 |---|---|---|
-| Imagem e Vídeo | `Ctrl + Enter` | Gera |
-| Editor de nós | `Ctrl + Enter` | Executa (de novo, entra na fila) |
-| Editor de nós | `/` ou dois cliques no fundo | Busca de nós |
-| Editor de nós | `Ctrl + Z` / `Ctrl + Y` | Desfaz / refaz |
-| Editor de nós | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` / `Ctrl + D` | Copia, recorta, cola, duplica |
-| Editor de nós | `Ctrl + A` / `Ctrl + G` | Seleciona tudo / agrupa |
-| Editor de nós | `Shift` + arrastar no fundo | Seleção por área |
-| Editor de nós | `Ctrl + O` / `Ctrl + S` | Abre / salva fluxo |
+| Image and Video | `Ctrl + Enter` | Generates |
+| Node editor | `Ctrl + Enter` | Runs (again: joins the queue) |
+| Node editor | `/` or double-click on the background | Node search |
+| Node editor | `Ctrl + Z` / `Ctrl + Y` | Undo / redo |
+| Node editor | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` / `Ctrl + D` | Copy, cut, paste, duplicate |
+| Node editor | `Ctrl + A` / `Ctrl + G` | Select all / group |
+| Node editor | `Shift` + drag on the background | Area selection |
+| Node editor | `Ctrl + O` / `Ctrl + S` | Open / save workflow |
 
-## Como funciona
+## How it works
 
-O Frames é a casca: um app Electron com interface e editor de nós próprios. A geração é feita pelo **[ComfyUI](https://github.com/Comfy-Org/ComfyUI)**, usado como motor sem nenhuma modificação, numa versão fixada. O Frames instala o motor numa pasta de dados (no disco com mais espaço), liga ele só neste computador e conversa com ele pela API local.
+Frames is the shell: an Electron app with its own interface and node editor. The generation is done by **[ComfyUI](https://github.com/Comfy-Org/ComfyUI)**, used as the engine with no changes, at a pinned version. Frames installs the engine in a data folder (on the disk with the most space), starts it only on this computer and talks to it through the local API.
 
-## Para desenvolvedores
+## For developers
 
 ```powershell
 npm install
-npm start            # abre o app (instala o motor na primeira vez)
-npm test             # testes
-npm run typecheck    # tipos
-npm run verify       # abre o app real, gera imagens e salva prints em .verify/
-npm run bench        # desempenho do editor de nós com 315 nós
-npm run dist         # instalador do Windows em release/ (não publica nada)
+npm start            # opens the app (installs the engine the first time)
+npm test             # tests
+npm run typecheck    # types
+npm run verify       # opens the real app, generates images and saves screenshots in .verify/
+npm run verify:lang  # goes through every language in the real app
+npm run bench        # node editor performance with 315 nodes
+npm run dist         # Windows installer in release/ (publishes nothing)
 ```
 
-Detalhes de arquitetura e regras do projeto: [`CLAUDE.md`](CLAUDE.md).
+Architecture details and project rules (in Portuguese): [`CLAUDE.md`](CLAUDE.md).
 
-## Licença e créditos
+### Translations
 
-O Frames é software livre sob a **[GPL-3.0](LICENSE)**.
+The text in the code is English, and each language is one file in [`src/locales`](src/locales). Found a sentence that sounds off in your language? Fix it in that file and open a pull request. `npm test` checks that nothing is missing.
 
-- Motor: [ComfyUI](https://github.com/Comfy-Org/ComfyUI) (GPL-3.0), de comfyanonymous e colaboradores.
-- Editor de nós: [React Flow](https://github.com/xyflow/xyflow) (MIT).
-- Ícones: [Phosphor Icons](https://phosphoricons.com) (MIT).
-- Fonte: [Geist](https://vercel.com/font) (SIL OFL 1.1).
+## License and credits
 
-Avisos completos em [`NOTICE.md`](NOTICE.md).
+Frames is free software under the **[GPL-3.0](LICENSE)**.
+
+- Engine: [ComfyUI](https://github.com/Comfy-Org/ComfyUI) (GPL-3.0), by comfyanonymous and contributors.
+- Node editor: [React Flow](https://github.com/xyflow/xyflow) (MIT).
+- Icons: [Phosphor Icons](https://phosphoricons.com) (MIT).
+- Font: [Geist](https://vercel.com/font) (SIL OFL 1.1).
+
+Full notices in [`NOTICE.md`](NOTICE.md).

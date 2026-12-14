@@ -50,7 +50,7 @@ Frames é um app desktop de geração de imagem e vídeo por IA que roda no comp
 - Direção visual (decidida pelo Josh em 2026-12-10): a estrutura da referência que ele enviou (lateral de seções, abas Imagem/Vídeo/Fluxo, palco e compositor, painel Básico/Avançado, rodapé de estado), em preto 3D estilizado no nível da Revolut. Sem roxo. Um acento só (laranja).
 - Só dado real na interface: nenhum número, modelo ou métrica inventados.
 - Marca: as três molduras empilhadas desenhadas na lateral (provisória; não há logo oficial).
-- Interface em português do Brasil.
+- Interface em 8 idiomas, com o inglês como principal (decidido pelo Josh em 2026-12-14).
 
 ## Evidence on Hand
 
