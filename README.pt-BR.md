@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/joshsegatt/frames/releases/latest"><img alt="Baixar para Windows" src="https://img.shields.io/badge/Baixar-Windows%2010%20e%2011-ff6a1a?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/joshsegatt/FramesUI/releases/latest"><img alt="Baixar para Windows" src="https://img.shields.io/badge/Baixar-Windows%2010%20e%2011-ff6a1a?style=for-the-badge&logo=windows&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@
 
 ## Baixar
 
-**[Baixe o instalador na página de versões](https://github.com/joshsegatt/frames/releases/latest)** e abra o `FramesUI-Setup-<versão>.exe`.
+**[Baixe o instalador na página de versões](https://github.com/joshsegatt/FramesUI/releases/latest)** e abra o `FramesUI-Setup-<versão>.exe`.
 
 Na primeira abertura, o FramesUI instala sozinho tudo o que o motor precisa (Python, PyTorch da sua placa e bibliotecas), mostrando o passo em que está. Não precisa ter nada instalado antes.
 
@@ -134,7 +134,7 @@ Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. 
 
 ### Ajude a testar a sua placa
 
-O FramesUI foi testado numa AMD Radeon RX 9070 e numa NVIDIA GeForce RTX 5070 Ti, as duas de 16 GB. Se você tem outra placa, principalmente de 8 a 12 GB, **[conte como rodou](https://github.com/joshsegatt/frames/issues/new?template=tested-on-my-card.yml)**: leva dois minutos.
+O FramesUI foi testado numa AMD Radeon RX 9070 e numa NVIDIA GeForce RTX 5070 Ti, as duas de 16 GB. Se você tem outra placa, principalmente de 8 a 12 GB, **[conte como rodou](https://github.com/joshsegatt/FramesUI/issues/new?template=tested-on-my-card.yml)**: leva dois minutos.
 
 ## Privacidade
 
