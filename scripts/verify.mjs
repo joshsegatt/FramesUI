@@ -285,7 +285,7 @@ try {
     await waitFor('original e recorte lado a lado', 'document.querySelectorAll(".compare-pane img").length === 2 && [...document.querySelectorAll(".compare-tag")].map(t => t.innerText).join() === "Original,Sem fundo"', 10)
   }
   // De volta a uma imagem gerada, para o resto da prova.
-  await js(`[...document.querySelectorAll('.recent .grid button')].find(b => !b.querySelector('img')?.src.startsWith('frames://input/')).click()`)
+  await js(`[...document.querySelectorAll('.recent .grid button')].find(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? '')).click()`)
   await waitFor('imagem gerada de volta', '[...document.querySelectorAll(".result .btn")].some(b => b.innerText.includes("Variação"))', 10)
 
   // Abrir no Fluxo: o fluxo exato do resultado vai para o editor.
