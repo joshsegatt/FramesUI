@@ -40,53 +40,55 @@ import { Galaxy } from './Galaxy'
 import { Templates } from './Templates'
 import { Extensions } from './Extensions'
 import { Models } from './Models'
-import { fitOf as fitOf_, modelName } from './fit'
+import { fitOf as fitOf_, gbs, modelName } from './fit'
 import { newRun, onRunEvent, runState, type Run } from './queue'
 import { Compare, UpscaleButton } from './Upscale'
+import { getLang, LANGS, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { VIDEO_SIZES } from '../engine/video.mjs'
 import type { AppInfo, AppRequest, BootInfo, Entry, GenerateParams, ImageModel, MemorySetting, SavedParams, Status, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
 const FORMATS = [
-  { key: '16:9', label: 'Widescreen', w: 18, h: 10, size: [1344, 768] },
-  { key: '1:1', label: 'Quadrado', w: 14, h: 14, size: [1024, 1024] },
-  { key: '4:5', label: 'Retrato', w: 12, h: 15, size: [896, 1152] },
-  { key: '9:16', label: 'Vertical', w: 10, h: 18, size: [768, 1344] },
-  { key: '4:3', label: 'Paisagem', w: 16, h: 12, size: [1152, 896] },
+  { key: '16:9', label: msg('Widescreen'), w: 18, h: 10, size: [1344, 768] },
+  { key: '1:1', label: msg('Square'), w: 14, h: 14, size: [1024, 1024] },
+  { key: '4:5', label: msg('Portrait'), w: 12, h: 15, size: [896, 1152] },
+  { key: '9:16', label: msg('Vertical'), w: 10, h: 18, size: [768, 1344] },
+  { key: '4:3', label: msg('Landscape'), w: 16, h: 12, size: [1152, 896] },
 ]
 
+// key fica como nasceu, em português: está guardada no histórico de cada resultado.
 // Atalhos de estilo: acrescentam termos ao prompt na hora de gerar. As imagens foram geradas pelo motor (assets/styles/origem.json).
 const STYLES = [
-  { key: 'Foto realista', hint: 'Luz natural, 50 mm, detalhe alto', img: realista, add: 'photorealistic, natural light, 50mm photo, high detail', example: 'a woman reading by a window on a rainy afternoon' },
-  { key: 'Cinemático', hint: 'Neon, névoa e grão de filme', img: cinematico, add: 'cinematic still, dramatic lighting, shallow depth of field, film grain', example: 'a lone figure in a long coat on a wet neon street at night' },
-  { key: 'Produto', hint: 'Estúdio escuro, luz de recorte', img: produto, add: 'studio product photo, clean background, softbox lighting, sharp focus', example: 'a matte black wristwatch on a dark stone slab' },
-  { key: 'Retrato', hint: '85 mm, pele detalhada', img: retrato, add: 'portrait photo, 85mm lens, soft light, detailed skin', example: 'close portrait of an elderly fisherman with a grey beard' },
-  { key: 'Arquitetura', hint: 'Hora dourada, grande angular', img: arquitetura, add: 'architectural photography, wide angle, golden hour', example: 'a concrete modernist house with large glass windows in a pine forest' },
-  { key: 'Ilustração', hint: 'Traço limpo, cores vivas', img: ilustracao, add: 'digital illustration, clean lines, vibrant colors', example: 'a fox sleeping under a giant mushroom in an autumn forest' },
+  { key: 'Foto realista', label: msg('Realistic photo'), hint: msg('Natural light, 50 mm, high detail'), img: realista, add: 'photorealistic, natural light, 50mm photo, high detail', example: 'a woman reading by a window on a rainy afternoon' },
+  { key: 'Cinemático', label: msg('Cinematic'), hint: msg('Neon, haze and film grain'), img: cinematico, add: 'cinematic still, dramatic lighting, shallow depth of field, film grain', example: 'a lone figure in a long coat on a wet neon street at night' },
+  { key: 'Produto', label: msg('Product'), hint: msg('Dark studio, rim light'), img: produto, add: 'studio product photo, clean background, softbox lighting, sharp focus', example: 'a matte black wristwatch on a dark stone slab' },
+  { key: 'Retrato', label: msg('Portrait photo'), hint: msg('85 mm, detailed skin'), img: retrato, add: 'portrait photo, 85mm lens, soft light, detailed skin', example: 'close portrait of an elderly fisherman with a grey beard' },
+  { key: 'Arquitetura', label: msg('Architecture'), hint: msg('Golden hour, wide angle'), img: arquitetura, add: 'architectural photography, wide angle, golden hour', example: 'a concrete modernist house with large glass windows in a pine forest' },
+  { key: 'Ilustração', label: msg('Illustration'), hint: msg('Clean lines, vivid colors'), img: ilustracao, add: 'digital illustration, clean lines, vibrant colors', example: 'a fox sleeping under a giant mushroom in an autumn forest' },
 ]
 
 // Vitrine de abertura: artes geradas pelo próprio motor (assets/vitrine/origem.json), em sequência lenta.
 const VITRINE = [vitrine1, vitrine2, vitrine3]
 
 const VIDEO_FORMATS = [
-  { key: '16:9', label: 'Widescreen', w: 18, h: 10 },
-  { key: '9:16', label: 'Vertical', w: 10, h: 18 },
-  { key: '1:1', label: 'Quadrado', w: 14, h: 14 },
+  { key: '16:9', label: msg('Widescreen'), w: 18, h: 10 },
+  { key: '9:16', label: msg('Vertical'), w: 10, h: 18 },
+  { key: '1:1', label: msg('Square'), w: 14, h: 14 },
 ]
 const VIDEO_TEMPLATE = 'video_wan2_2_5B_ti2v'
 // Outros modelos de vídeo, pelo modo simples. Só licença que vale em qualquer país: a do MiniMax H3 exclui União Europeia,
 // Reino Unido, Estados Unidos e Coreia do Sul, então ele fica só na galeria.
 const VIDEO_APPS = [
-  { name: 'video_ltx2_3_t2v', label: 'LTX 2.3 · texto para vídeo, com som' },
-  { name: 'video_ltx2_3_i2v', label: 'LTX 2.3 · imagem para vídeo, com som' },
+  { name: 'video_ltx2_3_t2v', label: msg('LTX 2.3 · text to video, with sound') },
+  { name: 'video_ltx2_3_i2v', label: msg('LTX 2.3 · image to video, with sound') },
 ]
 
 const SAMPLER_NAMES: Record<string, string> = {
-  balanced: 'Equilibrado',
-  detailed: 'Detalhado',
-  creative: 'Criativo',
-  fast: 'Rápido',
+  balanced: msg('Balanced'),
+  detailed: msg('Detailed'),
+  creative: msg('Creative'),
+  fast: msg('Fast'),
 }
 
 // O Electron prefixa os erros do processo principal; o usuário só precisa da mensagem.
@@ -109,12 +111,12 @@ const modelLabel = (m: string) => (/\.(safetensors|ckpt|gguf)$/i.test(m) ? model
 // Nome de uma miniatura para o leitor de tela: começo do texto e quando foi gerada (várias têm o mesmo texto).
 const thumbName = (e: Entry) => {
   const d = new Date(e.at)
-  const what = e.prompt.slice(0, 60) || (e.kind === 'video' ? 'Vídeo' : 'Imagem')
+  const what = e.prompt.slice(0, 60) || (e.kind === 'video' ? tr('Video') : tr('Image'))
   if (!e.at || Number.isNaN(d.getTime())) return what // entrada antiga sem data
   const today = d.toDateString() === new Date().toDateString()
   const time = { hour: '2-digit', minute: '2-digit', second: '2-digit' } as const
-  const when = d.toLocaleString('pt-BR', today ? time : { day: '2-digit', month: '2-digit', ...time })
-  return `${what}, ${today ? 'hoje às ' : ''}${when}`
+  const when = d.toLocaleString(getLang(), today ? time : { day: '2-digit', month: '2-digit', ...time })
+  return `${what}, ${today ? tr('today at {0}', when) : when}`
 }
 // Nomes de uma lista de miniaturas, sem repetidos (imagens do mesmo lote saem no mesmo segundo): a segunda ganha "2", e assim por diante.
 const thumbNames = (list: Entry[]) => {
@@ -127,12 +129,21 @@ const thumbNames = (list: Entry[]) => {
   })
 }
 // Mensagem do motor quando o usuário cancela (client.mjs).
-const CANCELED = 'Geração cancelada.'
+const CANCELED = msg('Generation canceled.')
+// "ampliada 2x · 2688×1536 · 25 passos · seed 42 · 7s"
+const facts = (e: Entry) =>
+  [
+    e.factor && tr('upscaled {0}x', e.factor),
+    `${e.width}×${e.height}`,
+    e.kind === 'video' && e.duration && tr('{0}s of video', e.duration),
+    e.steps && tr('{0} steps', e.steps),
+    `seed ${e.seed}`,
+    `${e.seconds}s`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 const src = (e: Entry) => `frames://output/${encodeURIComponent(e.file)}`
 const inputSrc = (name: string) => `frames://input/${encodeURIComponent(name)}`
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-const gbs = (bytes: number) => `${(bytes / 2 ** 30).toFixed(1).replace('.', ',')} GB`
-const gb = (n: number) => n.toFixed(1).replace('.', ',')
 const snap = (n: number) => Math.max(512, Math.round(n / 64) * 64)
 
 /** Miniatura de uma geração: vídeo toca ao passar o mouse. */
@@ -206,9 +217,9 @@ const icons = {
 const TPL = 'tpl:'
 
 const MEMORY_MODES: { key: MemorySetting; label: string; text: string }[] = [
-  { key: 'auto', label: 'Automático', text: 'Economia em placas de até 8 GB; Máxima qualidade nas maiores.' },
-  { key: 'economy', label: 'Economia', text: 'Pesos do modelo em fp8: usa cerca de metade da memória, com perda pequena de detalhe.' },
-  { key: 'max', label: 'Máxima qualidade', text: 'Pesos na precisão original. O que não cabe na placa fica na memória do PC, mais devagar.' },
+  { key: 'auto', label: msg('Automatic'), text: msg('Economy on cards with up to 8 GB; Maximum quality on larger ones.') },
+  { key: 'economy', label: msg('Economy'), text: msg('Model weights in fp8: uses about half the memory, with a small loss of detail.') },
+  { key: 'max', label: msg('Maximum quality'), text: msg("Weights at their original precision. What does not fit on the card stays in the PC's memory, more slowly.") },
 ]
 
 export function App() {
@@ -275,6 +286,8 @@ export function App() {
   const [inImage, setInImage] = useState<{ url: string; bytes: Uint8Array | null; name: string } | null>(null)
   const [strength, setStrength] = useState(0.6)
   const [memoryBusy, setMemoryBusy] = useState(false)
+  // Idioma escolhido em Ajustes ("auto": o do Windows). Trocar redesenha a tela na hora, sem perder o que está nela.
+  const [langSetting, setLangSetting] = useState(window.api.lang.setting)
   // Ampliar: o modelo dele, a comparação com a original e a foto do PC aberta no palco.
   const [upscaler, setUpscaler] = useState<UpscaleInfo | null>(null)
   const [comparing, setComparing] = useState(true)
@@ -294,8 +307,8 @@ export function App() {
   }, [announce])
   // "Cancelado." é só um aviso: some sozinho para não ficar sobre o resultado.
   useEffect(() => {
-    if (error !== CANCELED) return
-    const t = setTimeout(() => setError(e => (e === CANCELED ? '' : e)), 4000)
+    if (error !== tr(CANCELED)) return
+    const t = setTimeout(() => setError(e => (e === tr(CANCELED) ? '' : e)), 4000)
     return () => clearTimeout(t)
   }, [error])
   const isVideo = view === 'video'
@@ -464,7 +477,7 @@ export function App() {
     const ui = saved?.ui ?? { prompt, style }
     const run = crypto.randomUUID()
     const tab = (from ? from.kind === 'video' : isVideo) ? 'video' : 'image'
-    const label = (from ? from.prompt : appActive && !appHas('text') ? '' : prompt.trim()) || (appActive ? app!.title : 'Geração')
+    const label = (from ? from.prompt : appActive && !appHas('text') ? '' : prompt.trim()) || (appActive ? app!.title : tr('Generation'))
     enqueue(newRun(run, tab, label))
     try {
       if (saved ? saved.kind === 'app' : appActive) {
@@ -549,7 +562,7 @@ export function App() {
     const [first] = entries
     addSaved(entries)
     if (awayRef.current !== (first.kind === 'video' ? 'video' : 'image')) transition(() => show(first))
-    setAnnounce(first.kind === 'video' ? 'Pronto: vídeo gerado.' : first.tool ? 'Pronto: imagem ampliada.' : 'Pronto: imagem gerada.')
+    setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
   }
 
   // Ampliar um resultado ou a foto do PC que está no palco.
@@ -560,7 +573,7 @@ export function App() {
     setAnnounce('')
     // A foto fecha ao entrar na fila e o endereço dela deixa de valer: a prévia usa uma cópia.
     const image = saved ? src(from) : URL.createObjectURL(new Blob([from.bytes as BlobPart]))
-    enqueue(newRun(run, 'image', `Ampliar ${factor}x: ${saved ? from.prompt : from.name}`, { title: 'Ampliando', image }))
+    enqueue(newRun(run, 'image', tr('Upscale {0}x: {1}', factor, saved ? from.prompt : from.name), { title: tr('Upscaling'), image }))
     try {
       finish([await window.api.upscale(run, saved ? { factor, file: from.file } : { factor, image: from.bytes, name: from.name, width: from.width, height: from.height })])
     } catch (err) {
@@ -581,7 +594,7 @@ export function App() {
       setAway('image')
       setError('')
     } catch {
-      setError('Não consegui abrir essa imagem. Use PNG, JPG ou WEBP.')
+      setError(tr('I could not open this image. Use PNG, JPG or WEBP.'))
     }
   }
   const closePhoto = () => {
@@ -644,8 +657,8 @@ export function App() {
   async function openInFlow(entry: Entry) {
     try {
       const graph = await window.api.entryGraph(entry.file)
-      if (!graph) return setError('Este resultado não tem o fluxo guardado.')
-      setIncoming({ key: Date.now(), name: entry.prompt.slice(0, 40) || 'Resultado', json: graph })
+      if (!graph) return setError(tr('This result has no saved workflow.'))
+      setIncoming({ key: Date.now(), name: entry.prompt.slice(0, 40) || tr('Result'), json: graph })
       go('flow')
     } catch (err) {
       setError(message(err))
@@ -776,6 +789,20 @@ export function App() {
     }
   }
 
+  async function changeLang(next: string) {
+    try {
+      const got = await window.api.setLang(next)
+      setLang(got.lang)
+      document.documentElement.lang = got.lang
+      setError('')
+      setLangSetting(got.setting)
+      // O fluxo aberto vem com os textos prontos do processo principal.
+      if (app) setApp(await window.api.appSpec(app.name))
+    } catch (err) {
+      setError(message(err))
+    }
+  }
+
   // Cabe na placa? Download inteiro (modelo, texto e VAE) contra a memória da placa e do PC, os dois lidos do motor e do sistema.
   const fitOf = (bytes: number) => (boot ? fitOf_(bytes, boot.vramGb, boot.ramGb) : null)
 
@@ -786,6 +813,7 @@ export function App() {
     go(entry.kind === 'video' ? 'video' : 'image')
   }
 
+  const modeName = boot?.memory.mode === 'economy' ? tr('Economy') : tr('Maximum quality')
   const favorites = history.filter(e => e.fav)
   const favNames = thumbNames(favorites.slice(0, 4))
   const recentNames = thumbNames(history.slice(0, 8))
@@ -813,14 +841,14 @@ export function App() {
       }
     >
       <Icon>{diagCopied ? icons.check : icons.copy}</Icon>
-      {diagCopied ? 'Diagnóstico copiado' : 'Copiar diagnóstico'}
+      {diagCopied ? tr('Diagnostics copied') : tr('Copy diagnostics')}
     </button>
   )
 
   const panel = (
-      <aside className="panel" aria-label="Ajustes" hidden={!showPanel}>
+      <aside className="panel" aria-label={tr('Settings')} hidden={!showPanel}>
         {/* Com um resultado na tela, o painel é o que vai sair na próxima vez (o que fez a imagem está na legenda). */}
-        {(current || live) && <h2 className="panel-title">Próxima geração</h2>}
+        {(current || live) && <h2 className="panel-title">{tr('Next generation')}</h2>}
         {appActive ? (
           <>
             <div className="app-head">
@@ -832,33 +860,33 @@ export function App() {
             </div>
             <div className="app-links">
               <button className="link" onClick={() => openTemplate(app!.name, app!.title)}>
-                Ver nós
+                {tr('View nodes')}
               </button>
               <button className="link" onClick={closeApp}>
-                Fechar fluxo
+                {tr('Close workflow')}
               </button>
             </div>
 
             {app!.missing.length > 0 && (
               <div className="app-missing" role="status">
                 <p>
-                  Faltam {app!.missing.length} {app!.missing.length === 1 ? 'arquivo' : 'arquivos'} deste fluxo · {gbs(app!.size)} no total
+                  {trn(app!.missing.length, '{0} file missing for this workflow · {1} in total', '{0} files missing for this workflow · {1} in total', gbs(app!.size))}
                 </p>
                 {fitOf(app!.size) && <small data-level={fitOf(app!.size)!.level}>{fitOf(app!.size)!.text}.</small>}
                 {app!.name in modelDl ? (
-                  <div className="dl" role="progressbar" aria-label={`Baixando ${app!.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[app!.name].pct}>
+                  <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', app!.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[app!.name].pct}>
                     <span>
-                      Arquivo {modelDl[app!.name].index} de {modelDl[app!.name].count} · {modelDl[app!.name].pct}%
+                      {tr('File {0} of {1} · {2}%', modelDl[app!.name].index, modelDl[app!.name].count, modelDl[app!.name].pct)}
                     </span>
                     <i style={{ width: `${modelDl[app!.name].pct}%` }} />
                     <button className="btn small" onClick={() => window.api.cancelDownload(app!.name)}>
-                      Cancelar
+                      {tr('Cancel')}
                     </button>
                   </div>
                 ) : (
                   <button className="btn small primary" onClick={() => window.api.download(app!.name).catch(err => setError(message(err)))}>
                     <Icon size={15}>{icons.download}</Icon>
-                    Baixar tudo
+                    {tr('Download all')}
                   </button>
                 )}
               </div>
@@ -873,14 +901,14 @@ export function App() {
                     <div className="start-img">
                       <img src={appImages[c.id].url} alt={c.label} />
                       <label className="btn small file">
-                        Trocar
+                        {tr('Change')}
                         <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pickAppImage(c.id, e.target.files?.[0])} />
                       </label>
                     </div>
                   ) : (
                     <label className="btn small file">
                       <Icon size={15}>{icons.image}</Icon>
-                      Escolher imagem
+                      {tr('Choose image')}
                       <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pickAppImage(c.id, e.target.files?.[0])} />
                     </label>
                   )}
@@ -889,74 +917,74 @@ export function App() {
 
             {appHas('format') && (
               <fieldset className="field">
-                <legend>Formato</legend>
+                <legend>{tr('Format')}</legend>
                 <div className="formats">
                   {FORMATS.map(f => (
-                    <button key={f.key} aria-pressed={appFormat === f.key} onClick={() => setAppFormat(f.key)} title={f.label}>
+                    <button key={f.key} aria-pressed={appFormat === f.key} onClick={() => setAppFormat(f.key)} title={tr(f.label)}>
                       <i style={{ width: f.w, height: f.h }} />
                       {f.key}
                     </button>
                   ))}
                 </div>
-                <small>Mantém a quantidade de pixels do fluxo; muda só a proporção.</small>
+                <small>{tr("Keeps the workflow's pixel count; only the proportion changes.")}</small>
               </fieldset>
             )}
 
             {appHas('duration') && (
               <label className="field">
                 <span>
-                  Duração <output>{appSeconds}s</output>
+                  {tr('Duration')} <output>{appSeconds}s</output>
                 </span>
                 <input type="range" min={1} max={10} value={appSeconds} onChange={e => setAppSeconds(Number(e.target.value))} style={fill(appSeconds, 1, 10)} />
-                <small>Mais segundos levam bem mais tempo para gerar.</small>
+                <small>{tr('More seconds take much longer to generate.')}</small>
               </label>
             )}
 
             {appHas('negative') && (
               <label className="field">
-                <span>Evitar</span>
+                <span>{tr('Avoid')}</span>
                 <textarea value={negative} onChange={e => setNegative(e.target.value)} rows={3} maxLength={5000} />
               </label>
             )}
 
             {appHas('seed') && (
               <div className="field">
-                <span>Seed</span>
+                <span>{tr('Seed')}</span>
                 <div className="with-action">
-                  <input type="text" inputMode="numeric" value={seed} onChange={e => setSeed(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="Aleatória" aria-label="Seed" />
-                  <button className="btn icon" onClick={() => setSeed(String(Math.floor(Math.random() * 2 ** 32)))} title="Sortear seed" aria-label="Sortear seed">
+                  <input type="text" inputMode="numeric" value={seed} onChange={e => setSeed(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder={tr('Random')} aria-label={tr('Seed')} />
+                  <button className="btn icon" onClick={() => setSeed(String(Math.floor(Math.random() * 2 ** 32)))} title={tr('Pick a random seed')} aria-label={tr('Pick a random seed')}>
                     <Icon>{icons.dice}</Icon>
                   </button>
                 </div>
-                <small>O mesmo número repete o mesmo resultado.</small>
+                <small>{tr('The same number repeats the same result.')}</small>
               </div>
             )}
           </>
         ) : isVideo ? (
           <>
             <div className="field">
-              <span>Modelo</span>
+              <span>{tr('Model')}</span>
               <label className="model-card">
                 <img src={`frames://template/${VIDEO_TEMPLATE}-1.webp`} alt="" />
                 <span>
                   <b>Wan 2.2 5B</b>
-                  <small>Vídeo · texto e imagem para vídeo</small>
+                  <small>{tr('Video · text and image to video')}</small>
                 </span>
                 <Icon size={14}>{icons.caret}</Icon>
-                <select value={VIDEO_TEMPLATE} onChange={e => openApp(e.target.value)} disabled={!boot} aria-label="Modelo de vídeo">
-                  <option value={VIDEO_TEMPLATE}>Wan 2.2 5B · texto e imagem para vídeo</option>
+                <select value={VIDEO_TEMPLATE} onChange={e => openApp(e.target.value)} disabled={!boot} aria-label={tr('Video model')}>
+                  <option value={VIDEO_TEMPLATE}>{tr('Wan 2.2 5B · text and image to video')}</option>
                   {VIDEO_APPS.map(v => (
-                    <option key={v.name} value={v.name}>{v.label}</option>
+                    <option key={v.name} value={v.name}>{tr(v.label)}</option>
                   ))}
                 </select>
               </label>
             </div>
 
             <fieldset className="field">
-              <legend>Formato</legend>
+              <legend>{tr('Format')}</legend>
               <div className="formats three">
                 {VIDEO_FORMATS.map(f => (
-                  <button key={f.key} aria-pressed={vFormat === f.key} onClick={() => setVFormat(f.key)} title={f.label}>
+                  <button key={f.key} aria-pressed={vFormat === f.key} onClick={() => setVFormat(f.key)} title={tr(f.label)}>
                     <i style={{ width: f.w, height: f.h }} />
                     {f.key}
                   </button>
@@ -966,21 +994,21 @@ export function App() {
 
             <fieldset className="field">
               <legend>
-                Qualidade <output>{VIDEO_SIZES[vFormat][vQuality].join(' × ')}</output>
+                {tr('Quality')} <output>{VIDEO_SIZES[vFormat][vQuality].join(' × ')}</output>
               </legend>
               <div className="tabs slide wide" style={{ '--i': vQuality === 'draft' ? 0 : 1, '--n': 2 } as CSSProperties}>
-                <button aria-pressed={vQuality === 'draft'} onClick={() => setVQuality('draft')}>Rascunho</button>
-                <button aria-pressed={vQuality === 'full'} onClick={() => setVQuality('full')}>Padrão</button>
+                <button aria-pressed={vQuality === 'draft'} onClick={() => setVQuality('draft')}>{tr('Draft')}</button>
+                <button aria-pressed={vQuality === 'full'} onClick={() => setVQuality('full')}>{tr('Standard')}</button>
               </div>
-              <small>Padrão é 720p, o tamanho nativo do modelo, e demora bem mais.</small>
+              <small>{tr("Standard is 720p, the model's native size, and takes much longer.")}</small>
               {vQuality === 'full' && !!boot && boot.vramGb > 0 && boot.vramGb < 12 && (
-                <small className="warn">Sua placa tem {boot.vramGb} GB: o 720p pode não caber. Prefira Rascunho ou menos segundos.</small>
+                <small className="warn">{tr('Your card has {0} GB: 720p may not fit. Prefer Draft or fewer seconds.', boot.vramGb)}</small>
               )}
             </fieldset>
 
             <fieldset className="field">
               <legend>
-                Duração <output>{vSeconds}s</output>
+                {tr('Duration')} <output>{vSeconds}s</output>
               </legend>
               <div className="tabs slide wide" style={{ '--i': vSeconds - 2, '--n': 4 } as CSSProperties}>
                 {[2, 3, 4, 5].map(s => (
@@ -993,56 +1021,56 @@ export function App() {
 
             <label className="field">
               <span>
-                Passos <output>{vSteps}</output>
+                {tr('Steps')} <output>{vSteps}</output>
               </span>
               <input type="range" min={10} max={40} value={vSteps} onChange={e => setVSteps(Number(e.target.value))} style={fill(vSteps, 10, 40)} />
-              <small>Mais passos, mais detalhe e mais tempo.</small>
+              <small>{tr('More steps, more detail and more time.')}</small>
             </label>
 
             <div className="field">
-              <span>Imagem inicial</span>
+              <span>{tr('First frame')}</span>
               {startImage ? (
                 <div className="start-img">
-                  <img src={startImage.url} alt="Imagem inicial do vídeo" />
-                  <button className="btn small" onClick={clearStart}>Remover</button>
+                  <img src={startImage.url} alt={tr('First frame of the video')} />
+                  <button className="btn small" onClick={clearStart}>{tr('Remove')}</button>
                 </div>
               ) : (
                 <label className="btn small file">
                   <Icon size={15}>{icons.image}</Icon>
-                  Escolher imagem
+                  {tr('Choose image')}
                   <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pickStart(e.target.files?.[0])} />
                 </label>
               )}
-              <small>Opcional. Vira o primeiro quadro do vídeo.</small>
+              <small>{tr('Optional. It becomes the first frame of the video.')}</small>
             </div>
 
             <label className="field">
-              <span>Evitar</span>
-              <textarea value={negative} onChange={e => setNegative(e.target.value)} placeholder="Vazio usa o padrão do modelo" rows={3} maxLength={5000} />
+              <span>{tr('Avoid')}</span>
+              <textarea value={negative} onChange={e => setNegative(e.target.value)} placeholder={tr("Empty uses the model's default")} rows={3} maxLength={5000} />
             </label>
           </>
         ) : (
           <>
-        <div className="tabs slide wide" role="group" aria-label="Nível dos ajustes" style={{ '--i': level === 'basic' ? 0 : 1, '--n': 2 } as CSSProperties}>
-          <button aria-pressed={level === 'basic'} onClick={() => setLevel('basic')}>Básico</button>
-          <button aria-pressed={level === 'advanced'} onClick={() => setLevel('advanced')}>Avançado</button>
+        <div className="tabs slide wide" role="group" aria-label={tr('Settings level')} style={{ '--i': level === 'basic' ? 0 : 1, '--n': 2 } as CSSProperties}>
+          <button aria-pressed={level === 'basic'} onClick={() => setLevel('basic')}>{tr('Basic')}</button>
+          <button aria-pressed={level === 'advanced'} onClick={() => setLevel('advanced')}>{tr('Advanced')}</button>
         </div>
 
         {level === 'basic' ? (
           <>
             <div className="field">
-              <span>Modelo</span>
+              <span>{tr('Model')}</span>
               <label className="model-card">
                 <img src={thumbFor(model)} alt="" />
                 <span>
-                  <b>{tpl ? tpl.title : model && !tplName ? modelName(model) : 'Nenhum modelo'}</b>
-                  <small>{tpl ? `${gbs(tpl.size)} · ${tpl.missing ? 'falta baixar' : 'instalado'}` : 'Imagem · instalado'}</small>
+                  <b>{tpl ? tpl.title : model && !tplName ? modelName(model) : tr('No model')}</b>
+                  <small>{tpl ? `${gbs(tpl.size)} · ${tpl.missing ? tr('not downloaded') : tr('installed')}` : tr('Image · installed')}</small>
                 </span>
                 <Icon size={14}>{icons.caret}</Icon>
                 {/* A lista nativa abre por cima do card: acessível pelo teclado e pelo leitor de tela. */}
-                <select value={model} onChange={e => setModel(e.target.value)} disabled={!boot} aria-label="Modelo">
-                  {!model && <option value="">Escolha um modelo</option>}
-                  <optgroup label="No computador">
+                <select value={model} onChange={e => setModel(e.target.value)} disabled={!boot} aria-label={tr('Model')}>
+                  {!model && <option value="">{tr('Choose a model')}</option>}
+                  <optgroup label={tr('On this computer')}>
                     {imageModels
                       .filter(t => !t.missing)
                       .map(t => (
@@ -1053,13 +1081,13 @@ export function App() {
                     ))}
                   </optgroup>
                   {imageModels.some(t => t.missing) && (
-                    <optgroup label="Para baixar">
+                    <optgroup label={tr('To download')}>
                       {imageModels
                         .filter(t => t.missing)
                         .map(t => (
                           <option key={t.name} value={TPL + t.name}>
                             {t.title} · {gbs(t.size)}
-                            {fitOf(t.size) ? ` · ${fitOf(t.size)!.text.split(':')[0]}` : ''}
+                            {fitOf(t.size) ? ` · ${fitOf(t.size)!.short}` : ''}
                           </option>
                         ))}
                     </optgroup>
@@ -1067,29 +1095,29 @@ export function App() {
                 </select>
               </label>
               {tpl && fitOf(tpl.size) && <small className={fitOf(tpl.size)!.level === 'ok' ? undefined : 'warn'}>{fitOf(tpl.size)!.text}.</small>}
-              {tpl?.note && <small>{tpl.note}.</small>}
+              {tpl?.note && <small>{tr(tpl.note)}.</small>}
               {tpl && tpl.missing > 0 &&
                 (tplName && tplName in modelDl ? (
-                  <div className="dl" role="progressbar" aria-label={`Baixando ${tpl.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[tplName].pct}>
+                  <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', tpl.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[tplName].pct}>
                     <span>
-                      Arquivo {modelDl[tplName].index} de {modelDl[tplName].count} · {modelDl[tplName].pct}%
+                      {tr('File {0} of {1} · {2}%', modelDl[tplName].index, modelDl[tplName].count, modelDl[tplName].pct)}
                     </span>
                     <i style={{ width: `${modelDl[tplName].pct}%` }} />
-                    <button className="btn small" onClick={() => window.api.cancelDownload(tplName)}>Cancelar</button>
+                    <button className="btn small" onClick={() => window.api.cancelDownload(tplName)}>{tr('Cancel')}</button>
                   </div>
                 ) : (
                   <button className="btn small" onClick={() => tplName && window.api.download(tplName, true).catch(err => setError(message(err)))}>
                     <Icon size={15}>{icons.download}</Icon>
-                    Baixar {gbs(tpl.size)}
+                    {tr('Download {0}', gbs(tpl.size))}
                   </button>
                 ))}
             </div>
 
             <fieldset className="field">
-              <legend>Formato</legend>
+              <legend>{tr('Format')}</legend>
               <div className="formats">
                 {FORMATS.map(f => (
-                  <button key={f.key} aria-pressed={format === f.key} onClick={() => setFormat(f.key)} title={f.label}>
+                  <button key={f.key} aria-pressed={format === f.key} onClick={() => setFormat(f.key)} title={tr(f.label)}>
                     <i style={{ width: f.w, height: f.h }} />
                     {f.key}
                   </button>
@@ -1099,31 +1127,31 @@ export function App() {
 
             <fieldset className="field">
               <legend>
-                Qualidade <output>{outW} × {outH}</output>
+                {tr('Quality')} <output>{outW} × {outH}</output>
               </legend>
               <div className="tabs slide wide" style={{ '--i': quality === 'draft' ? 0 : 1, '--n': 2 } as CSSProperties}>
-                <button aria-pressed={quality === 'draft'} onClick={() => setQuality('draft')}>Rascunho</button>
-                <button aria-pressed={quality === 'full'} onClick={() => setQuality('full')}>Padrão</button>
+                <button aria-pressed={quality === 'draft'} onClick={() => setQuality('draft')}>{tr('Draft')}</button>
+                <button aria-pressed={quality === 'full'} onClick={() => setQuality('full')}>{tr('Standard')}</button>
               </div>
-              <small>Rascunho usa cerca de metade dos pixels: mais rápido e cabe em placas menores.</small>
+              <small>{tr('Draft uses about half the pixels: faster, and it fits smaller cards.')}</small>
               {quality === 'full' && !!boot && boot.vramGb > 0 && boot.vramGb <= 6 && (
-                <small className="warn">Sua placa tem {boot.vramGb} GB: no Padrão pode ficar lento ou faltar memória. Prefira Rascunho.</small>
+                <small className="warn">{tr('Your card has {0} GB: Standard may be slow or run out of memory. Prefer Draft.', boot.vramGb)}</small>
               )}
             </fieldset>
 
             {!tplName && (
               <label className="field">
                 <span>
-                  Passos <output>{steps}</output>
+                  {tr('Steps')} <output>{steps}</output>
                 </span>
                 <input type="range" min={10} max={50} value={steps} onChange={e => setSteps(Number(e.target.value))} style={fill(steps, 10, 50)} />
-                <small>Mais passos, mais detalhe e mais tempo.</small>
+                <small>{tr('More steps, more detail and more time.')}</small>
               </label>
             )}
 
             <fieldset className="field">
               <legend>
-                Quantidade <output>{batch}</output>
+                {tr('Count')} <output>{batch}</output>
               </legend>
               <div className="tabs slide wide" style={{ '--i': batch - 1, '--n': 4 } as CSSProperties}>
                 {[1, 2, 3, 4].map(n => (
@@ -1136,27 +1164,27 @@ export function App() {
 
             {takesImage && (
               <div className="field">
-                <span>Imagem de entrada</span>
+                <span>{tr('Input image')}</span>
                 {inImage ? (
                   <>
                     <div className="start-img">
-                      <img src={inImage.url} alt="Imagem de entrada" />
-                      <button className="btn small" onClick={clearIn}>Remover</button>
+                      <img src={inImage.url} alt={tr('Input image')} />
+                      <button className="btn small" onClick={clearIn}>{tr('Remove')}</button>
                     </div>
                     <span className="sub">
-                      Força <output>{Math.round(strength * 100)}%</output>
+                      {tr('Strength')} <output>{Math.round(strength * 100)}%</output>
                     </span>
-                    <input type="range" min={5} max={100} value={Math.round(strength * 100)} onChange={e => setStrength(Number(e.target.value) / 100)} style={fill(strength * 100, 5, 100)} aria-label="Força da mudança" />
-                    <small>Baixa mantém a imagem; alta muda quase tudo.</small>
+                    <input type="range" min={5} max={100} value={Math.round(strength * 100)} onChange={e => setStrength(Number(e.target.value) / 100)} style={fill(strength * 100, 5, 100)} aria-label={tr('Strength of the change')} />
+                    <small>{tr('Low keeps the image; high changes almost everything.')}</small>
                   </>
                 ) : (
                   <>
                     <label className="btn small file">
                       <Icon size={15}>{icons.image}</Icon>
-                      Escolher imagem
+                      {tr('Choose image')}
                       <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pickIn(e.target.files?.[0])} />
                     </label>
-                    <small>Opcional. O modelo parte dela em vez de partir do zero.</small>
+                    <small>{tr('Optional. The model starts from it instead of from scratch.')}</small>
                   </>
                 )}
               </div>
@@ -1165,38 +1193,38 @@ export function App() {
         ) : (
           <>
             {tplName ? (
-              <p className="muted">Passos, CFG e amostrador vêm do fluxo deste modelo. Para mexer neles, abra o fluxo na aba Fluxo.</p>
+              <p className="muted">{tr("Steps, CFG and sampler come from this model's workflow. To change them, open the workflow in the Workflow tab.")}</p>
             ) : (
               <label className="field">
                 <span>
-                  Fidelidade ao texto (CFG) <output>{cfg.toFixed(1).replace('.', ',')}</output>
+                  {tr('Prompt adherence (CFG)')} <output>{num(cfg, 1)}</output>
                 </span>
                 <input type="range" min={1} max={15} step={0.5} value={cfg} onChange={e => setCfg(Number(e.target.value))} style={fill(cfg, 1, 15)} />
-                <small>Alto segue o texto à risca; baixo dá mais liberdade ao modelo.</small>
+                <small>{tr('High follows the text closely; low gives the model more freedom.')}</small>
               </label>
             )}
 
             <div className="field">
-              <span>Seed</span>
+              <span>{tr('Seed')}</span>
               <div className="with-action">
-                <input type="text" inputMode="numeric" value={seed} onChange={e => setSeed(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="Aleatória" aria-label="Seed" />
-                <button className="btn icon" onClick={() => setSeed(String(Math.floor(Math.random() * 2 ** 32)))} title="Sortear seed" aria-label="Sortear seed">
+                <input type="text" inputMode="numeric" value={seed} onChange={e => setSeed(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder={tr('Random')} aria-label={tr('Seed')} />
+                <button className="btn icon" onClick={() => setSeed(String(Math.floor(Math.random() * 2 ** 32)))} title={tr('Pick a random seed')} aria-label={tr('Pick a random seed')}>
                   <Icon>{icons.dice}</Icon>
                 </button>
               </div>
-              <small>O mesmo número repete a mesma imagem.</small>
+              <small>{tr('The same number repeats the same image.')}</small>
             </div>
 
             {!tplName && (
               <>
                 <label className="field">
-                  <span>Amostrador</span>
+                  <span>{tr('Sampler')}</span>
                   <select value={sampler} onChange={e => setSampler(e.target.value)}>
                     {boot?.samplers.map(s => (
-                      <option key={s} value={s}>{SAMPLER_NAMES[s] ?? s}</option>
+                      <option key={s} value={s}>{tr(SAMPLER_NAMES[s] ?? s)}</option>
                     ))}
                   </select>
-                  <small>O método que transforma ruído em imagem. Equilibrado serve para quase tudo.</small>
+                  <small>{tr('The method that turns noise into an image. Balanced works for almost everything.')}</small>
                 </label>
 
                 <div className="field">
@@ -1204,7 +1232,7 @@ export function App() {
                   {boot?.loras.length ? (
                     <>
                       <select value={lora} onChange={e => setLora(e.target.value)} aria-label="LoRA">
-                        <option value="">Nenhum</option>
+                        <option value="">{tr('None')}</option>
                         {boot.loras.map(l => (
                           <option key={l} value={l}>{modelName(l)}</option>
                         ))}
@@ -1212,18 +1240,18 @@ export function App() {
                       {lora && (
                         <>
                           <span className="sub">
-                            Força <output>{loraStrength.toFixed(2).replace('.', ',')}</output>
+                            {tr('Strength')} <output>{num(loraStrength, 2)}</output>
                           </span>
-                          <input type="range" min={0} max={2} step={0.05} value={loraStrength} onChange={e => setLoraStrength(Number(e.target.value))} style={fill(loraStrength, 0, 2)} aria-label="Força do LoRA" />
+                          <input type="range" min={0} max={2} step={0.05} value={loraStrength} onChange={e => setLoraStrength(Number(e.target.value))} style={fill(loraStrength, 0, 2)} aria-label={tr('LoRA strength')} />
                         </>
                       )}
                     </>
                   ) : (
                     <div className="inline-empty">
-                      <small>Nenhum LoRA instalado.</small>
+                      <small>{tr('No LoRA installed.')}</small>
                       <button className="btn small" onClick={() => window.api.openModelsFolder('loras')}>
                         <Icon size={15}>{icons.folder}</Icon>
-                        Abrir pasta
+                        {tr('Open folder')}
                       </button>
                     </div>
                   )}
@@ -1232,7 +1260,7 @@ export function App() {
             )}
 
             <label className="field">
-              <span>Evitar</span>
+              <span>{tr('Avoid')}</span>
               <textarea value={negative} onChange={e => setNegative(e.target.value)} placeholder="blurry, low quality" rows={3} maxLength={5000} />
             </label>
           </>
@@ -1258,7 +1286,7 @@ export function App() {
               <Thumb e={e} style={{ aspectRatio: `${e.width} / ${e.height}` }} />
               <span>{e.prompt}</span>
               <small>
-                {e.factor ? `ampliada ${e.factor}x · ` : ''}{e.width}×{e.height}{e.steps ? ` · ${e.steps} passos` : ''} · seed {e.seed} · {e.seconds}s
+                {facts(e)}
               </small>
             </button>
           </li>
@@ -1276,7 +1304,7 @@ export function App() {
       {(view === 'image' || view === 'video') && boot && !videoGate && (
         // Primeira parada do Tab: vai direto ao campo de texto sem passar pela lateral.
         <button className="skip" onClick={() => document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()}>
-          Pular para o campo de texto
+          {tr('Skip to the text field')}
         </button>
       )}
       <aside className="side">
@@ -1296,10 +1324,10 @@ export function App() {
           </svg>
           <span className="brand-name">Frames</span>
         </div>
-        <nav aria-label="Seções">
+        <nav aria-label={tr('Sections')}>
           {nav(
             'image',
-            'Início',
+            tr('Home'),
             icons.home,
             () => {
               setAway(null)
@@ -1310,19 +1338,19 @@ export function App() {
             },
             homeActive,
           )}
-          {nav('templates', 'Fluxos prontos', icons.grid)}
-          {nav('history', 'Histórico', icons.history)}
-          {nav('favorites', 'Favoritos', icons.star)}
-          {nav('models', 'Modelos', icons.models)}
-          {nav('extensions', 'Extensões', icons.puzzle)}
-          {nav('settings', 'Ajustes', icons.settings)}
+          {nav('templates', tr('Templates'), icons.grid)}
+          {nav('history', tr('History'), icons.history)}
+          {nav('favorites', tr('Favorites'), icons.star)}
+          {nav('models', tr('Models'), icons.models)}
+          {nav('extensions', tr('Extensions'), icons.puzzle)}
+          {nav('settings', tr('Settings'), icons.settings)}
         </nav>
 
         {favorites.length > 0 && (
-          <section className="side-list" aria-label="Favoritos recentes">
+          <section className="side-list" aria-label={tr('Recent favorites')}>
             {/* Rótulo, não título: o título da tela vem primeiro para quem navega pelos títulos. */}
             <p className="side-list-title" aria-hidden="true">
-              Favoritos
+              {tr('Favorites')}
             </p>
             {favorites.slice(0, 4).map((e, i) => (
               <button key={e.file} onClick={() => open(e)} title={e.prompt} aria-label={favNames[i]}>
@@ -1335,18 +1363,18 @@ export function App() {
 
         {status && (
           <div className="disk">
-            <span>Espaço livre em {status.disk}</span>
-            <strong>{status.diskFreeGb} GB</strong>
+            <span>{tr('Free space on {0}', status.disk)}</span>
+            <strong>{tr('{0} GB', num(status.diskFreeGb))}</strong>
           </div>
         )}
       </aside>
 
       <header className="top">
-        <div className="tabs slide" role="group" aria-label="Modo" style={{ '--i': tabIndex, '--n': 3 } as CSSProperties} data-none={tabIndex < 0 || undefined}>
+        <div className="tabs slide" role="group" aria-label={tr('Mode')} style={{ '--i': tabIndex, '--n': 3 } as CSSProperties} data-none={tabIndex < 0 || undefined}>
           {(['image', 'video', 'flow'] as const).map(key => (
             <button key={key} aria-pressed={view === key} onClick={() => go(key)} disabled={key === 'flow' && !boot}>
               <Icon>{icons[key]}</Icon>
-              {{ image: 'Imagem', video: 'Vídeo', flow: 'Fluxo' }[key]}
+              {{ image: tr('Image'), video: tr('Video'), flow: tr('Workflow') }[key]}
             </button>
           ))}
         </div>
@@ -1355,20 +1383,20 @@ export function App() {
           update.state === 'ready' ? (
             <button className="btn small update" onClick={() => window.api.updateInstall().catch(err => setError(message(err)))}>
               <Icon size={15}>{icons.download}</Icon>
-              Reiniciar e atualizar para {update.version}
+              {tr('Restart and update to {0}', update.version)}
             </button>
           ) : (
             <span className="update-note" role="status">
-              Baixando a versão {update.version} · {update.percent ?? 0}%
+              {tr('Downloading version {0} · {1}%', update.version, update.percent ?? 0)}
             </span>
           )
         )}
         <button className="reading" popoverTarget="queue" data-on={queued > 0 || undefined}>
           <Icon>{icons.queue}</Icon>
-          Fila <b>{queued}</b>
+          {tr('Queue')} <b>{queued}</b>
         </button>
         {/* Fila das abas Imagem e Vídeo: clicar num pedido leva a ele; a da aba Fluxo tem o painel dela. */}
-        <section className="queue-pop" id="queue" popover="auto" aria-label="Fila de gerações">
+        <section className="queue-pop" id="queue" popover="auto" aria-label={tr('Generation queue')}>
           {runs.length > 0 && (
             <ol>
               {runs.map(r => {
@@ -1386,10 +1414,10 @@ export function App() {
                     >
                       <span className="queue-thumb">{r.preview ? <img src={r.preview} alt="" /> : <Icon>{icons[r.view]}</Icon>}</span>
                       <span className="queue-name">{r.label}</span>
-                      <span className="queue-state">{r.progress ? `${st.title} passos` : st.title}</span>
+                      <span className="queue-state">{r.progress ? tr('{0} steps', st.title) : st.title}</span>
                     </button>
-                    <button className="btn small" onClick={() => window.api.cancel(r.id)} aria-label={`Cancelar: ${r.label}`}>
-                      Cancelar
+                    <button className="btn small" onClick={() => window.api.cancel(r.id)} aria-label={tr('Cancel: {0}', r.label)}>
+                      {tr('Cancel')}
                     </button>
                   </li>
                 )
@@ -1404,49 +1432,49 @@ export function App() {
                 go('flow')
               }}
             >
-              {count(status.flow, 'execução', 'execuções')} na aba Fluxo: abrir
+              {trn(status.flow, '{0} run in the Workflow tab: open', '{0} runs in the Workflow tab: open')}
             </button>
           )}
-          {!queued && <p>Nada na fila. Clique em Gerar quantas vezes quiser: um pedido roda e os outros esperam a vez aqui.</p>}
+          {!queued && <p>{tr('Nothing in the queue. Click Generate as many times as you like: one request runs and the others wait their turn here.')}</p>}
         </section>
       </header>
 
       <main className="work">
         {bootError ? (
           <div className="notice">
-            <h1>O motor não ligou</h1>
+            <h1>{tr('The engine did not start')}</h1>
             <p className="detail">{bootError}</p>
             <div className="notice-actions">
-              <button className="btn" onClick={() => start()}>Tentar de novo</button>
+              <button className="btn" onClick={() => start()}>{tr('Try again')}</button>
               {diagButton}
             </div>
-            <p className="muted">O diagnóstico vai para a área de transferência, sem a sua pasta nem o seu nome. Cole numa mensagem para quem te passou o Frames.</p>
+            <p className="muted">{tr('The diagnostics go to the clipboard, without your folder or your name. Paste them in a message to whoever sent you Frames.')}</p>
           </div>
         ) : preflight.length ? (
           <div className="notice">
-            <h1>{preflight.some(p => p.kind === 'disk') ? 'Falta espaço para instalar' : 'Sua placa de vídeo não tem suporte'}</h1>
+            <h1>{preflight.some(p => p.kind === 'disk') ? tr('Not enough space to install') : tr('Your graphics card is not supported')}</h1>
             {preflight.map(p => (
               <p key={p.kind} className="detail">
                 {p.text}
               </p>
             ))}
             {preflight.some(p => p.kind === 'disk') ? (
-              <button className="btn" onClick={() => start()}>Tentar de novo</button>
+              <button className="btn" onClick={() => start()}>{tr('Try again')}</button>
             ) : (
-              <button className="btn" onClick={() => start(true)}>Instalar mesmo assim</button>
+              <button className="btn" onClick={() => start(true)}>{tr('Install anyway')}</button>
             )}
           </div>
         ) : !boot ? (
           <div className="notice art">
             <Galaxy />
-            <h1>{phase === 'installing' ? 'Instalando o motor' : 'Ligando o motor'}</h1>
-            <p>{phase === 'installing' ? 'Só na primeira vez. São alguns GB de download.' : 'Leva alguns segundos.'}</p>
+            <h1>{phase === 'installing' ? tr('Installing the engine') : tr('Starting the engine')}</h1>
+            <p>{phase === 'installing' ? tr('Only the first time. It is a download of a few GB.') : tr('It takes a few seconds.')}</p>
             {phase === 'installing' && step && (
               <div className="install-step">
                 <b>
-                  Passo {step.n} de {step.total} · {step.label}
+                  {tr('Step {0} of {1} · {2}', step.n, step.total, step.label)}
                 </b>
-                <div className="bar" role="progressbar" aria-label="Instalação" aria-valuemin={0} aria-valuemax={step.total} aria-valuenow={step.n - 1}>
+                <div className="bar" role="progressbar" aria-label={tr('Installation')} aria-valuemin={0} aria-valuemax={step.total} aria-valuenow={step.n - 1}>
                   <i style={{ width: `${((step.n - 1) / step.total) * 100}%` }} />
                 </div>
               </div>
@@ -1467,82 +1495,93 @@ export function App() {
           <div className="notice art">
             <Galaxy />
             {!videoStatus ? (
-              <h1>Verificando o modelo de vídeo</h1>
+              <h1>{tr('Checking the video model')}</h1>
             ) : !videoStatus.available ? (
               <>
-                <h1>Vídeo indisponível</h1>
-                <p>O fluxo de vídeo não veio com o motor instalado.</p>
+                <h1>{tr('Video unavailable')}</h1>
+                <p>{tr('The video workflow did not come with the installed engine.')}</p>
               </>
             ) : (
               <>
-                <h1>Baixe o modelo de vídeo</h1>
+                <h1>{tr('Download the video model')}</h1>
                 <p>
-                  O Frames gera vídeo com o Wan 2.2 5B: texto para vídeo e imagem para vídeo, no seu computador. É um download único de {gbs(videoStatus.size)}.
+                  {tr('Frames makes video with Wan 2.2 5B: text to video and image to video, on your computer. It is a single download of {0}.', gbs(videoStatus.size))}
                 </p>
                 {videoDl ? (
                   <div className="dl" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={videoDl.pct}>
                     <span>
-                      Baixando arquivo {videoDl.index} de {videoDl.count} · {videoDl.pct}%
+                      {tr('Downloading file {0} of {1} · {2}%', videoDl.index, videoDl.count, videoDl.pct)}
                     </span>
                     <i style={{ width: `${videoDl.pct}%` }} />
-                    <button className="btn small" onClick={() => window.api.cancelDownload(VIDEO_TEMPLATE)}>Cancelar</button>
+                    <button className="btn small" onClick={() => window.api.cancelDownload(VIDEO_TEMPLATE)}>{tr('Cancel')}</button>
                   </div>
                 ) : (
                   <button className="btn primary" onClick={() => window.api.download(VIDEO_TEMPLATE).catch(err => setError(message(err)))}>
-                    Baixar Wan 2.2 5B
+                    {tr('Download Wan 2.2 5B')}
                   </button>
                 )}
-                <p className="log">Arquivos que faltam: {videoStatus.missing.join(', ')}</p>
+                <p className="log">{tr('Missing files: {0}', videoStatus.missing.join(', '))}</p>
               </>
             )}
           </div>
         ) : view === 'history' ? (
           <section className="page">
             <header>
-              <h1>Histórico</h1>
-              <span>{count(history.length, 'imagem', 'imagens')}</span>
+              <h1>{tr('History')}</h1>
+              <span>{trn(history.length, '{0} image', '{0} images')}</span>
             </header>
-            {gallery(history, 'Nada gerado ainda. As imagens que você criar aparecem aqui.')}
+            {gallery(history, tr('Nothing generated yet. The images you create show up here.'))}
           </section>
         ) : view === 'favorites' ? (
           <section className="page">
             <header>
-              <h1>Favoritos</h1>
-              <span>{count(favorites.length, 'imagem', 'imagens')}</span>
+              <h1>{tr('Favorites')}</h1>
+              <span>{trn(favorites.length, '{0} image', '{0} images')}</span>
             </header>
-            {gallery(favorites, 'Marque uma imagem com a estrela e ela fica guardada aqui.')}
+            {gallery(favorites, tr('Mark an image with the star and it stays saved here.'))}
           </section>
         ) : view === 'extensions' ? (
           <Extensions boot={boot} onBoot={setBoot} focus={extFocus} onFocusDone={() => setExtFocus(null)} />
         ) : view === 'settings' ? (
           <section className="page settings">
             <header>
-              <h1>Ajustes</h1>
+              <h1>{tr('Settings')}</h1>
               <span>
-                {boot.gpu} · {boot.vramGb} GB na placa · {boot.ramGb} GB no PC
+                {tr('{0} · {1} GB on the card · {2} GB in the PC', boot.gpu, boot.vramGb, boot.ramGb)}
               </span>
             </header>
-            <h2>Memória da placa de vídeo</h2>
-            <div className="modes" role="radiogroup" aria-label="Modo de memória">
+            <h2 id="lang-title">{tr('Language')}</h2>
+            <div className="field lang">
+              <select value={langSetting} onChange={e => changeLang(e.target.value)} aria-labelledby="lang-title">
+                <option value="auto">{tr('Same as Windows')}</option>
+                {Object.entries(LANGS).map(([key, name]) => (
+                  <option key={key} value={key} lang={key}>{name}</option>
+                ))}
+              </select>
+            </div>
+            <h2>{tr('Graphics card memory')}</h2>
+            <div className="modes" role="radiogroup" aria-label={tr('Memory mode')}>
               {MEMORY_MODES.map(m => (
                 <button key={m.key} role="radio" aria-checked={boot.memory.setting === m.key} onClick={() => changeMemory(m.key)} disabled={memoryBusy || busy}>
-                  <b>{m.label}</b>
-                  <small>{m.text}</small>
+                  <b>{tr(m.label)}</b>
+                  <small>{tr(m.text)}</small>
                 </button>
               ))}
             </div>
             <p className="muted" role="status">
               {memoryBusy
-                ? 'Ligando o motor de novo no modo escolhido…'
-                : `Em uso agora: ${boot.memory.mode === 'economy' ? 'Economia' : 'Máxima qualidade'}${boot.memory.setting === 'auto' ? `, escolhido pela placa de ${boot.vramGb} GB` : ''}.`}
+                ? tr('Starting the engine again in the chosen mode…')
+                : (boot.memory.setting === 'auto'
+                  ? tr('In use now: {0}, chosen for the {1} GB card.', modeName, boot.vramGb)
+                  : tr('In use now: {0}.', modeName))}
             </p>
             {error && (
               <p className="error" role="alert">
                 {error}
               </p>
             )}
-            <h2>Algo deu errado?</h2>
-            <p className="muted">Copia versões, placa, disco e os últimos erros, sem a sua pasta nem o seu nome. Nada é enviado: você cola onde quiser.</p>
+            <h2>{tr('Something went wrong?')}</h2>
+            <p className="muted">{tr('Copies versions, card, disk and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.')}</p>
             {diagButton}
           </section>
         ) : view === 'models' ? (
@@ -1564,16 +1603,16 @@ export function App() {
           />
         ) : (
           <>
-            <h1 className="sr-only">{isVideo ? 'Vídeo' : 'Imagem'}</h1>
+            <h1 className="sr-only">{isVideo ? tr('Video') : tr('Image')}</h1>
             {/* O leitor de tela ouve só o começo, cada quarto do caminho e o fim (o palco muda a cada passo e a cada segundo). */}
             <p className="sr-only" role="status">
-              {live ? (live.progress ? `Gerando: ${Math.floor((live.progress.done / live.progress.total) * 4) * 25}%` : live.started ? 'Gerando' : liveState!.title) : announce}
+              {live ? (live.progress ? tr('Generating: {0}%', Math.floor((live.progress.done / live.progress.total) * 4) * 25) : live.started ? tr('Generating') : liveState!.title) : announce}
             </p>
             <section className="stage" data-busy={!!live || undefined}>
               {live ? (
                 <div className="running">
                   {!live.preview && <Galaxy />}
-                  {live.preview && <img className="preview" src={live.preview} alt="Prévia da geração" />}
+                  {live.preview && <img className="preview" src={live.preview} alt={tr('Generation preview')} />}
                   <div className="running-info">
                     <p className="count">
                       {live.progress ? (
@@ -1601,11 +1640,11 @@ export function App() {
                   <figcaption>
                     <p className="caption-prompt">{photo.name}</p>
                     <span className="caption-meta">
-                      Sua foto · {photo.width}×{photo.height}
+                      {tr('Your photo · {0}×{1}', photo.width, photo.height)}
                     </span>
                     {upscaleButton(photo)}
                     <button className="btn small" onClick={closePhoto}>
-                      Fechar foto
+                      {tr('Close photo')}
                     </button>
                   </figcaption>
                 </figure>
@@ -1627,19 +1666,16 @@ export function App() {
                     )}
                     <span className="caption-meta">
                       {current.model && `${modelLabel(current.model)} · `}
-                      {current.factor && `ampliada ${current.factor}x · `}
-                      {current.width}×{current.height}
-                      {current.kind === 'video' && current.duration ? ` · ${current.duration}s de vídeo` : ''}
-                      {current.steps ? ` · ${current.steps} passos` : ''} · seed {current.seed} · {current.seconds}s
+                      {facts(current)}
                     </span>
                     {confirmTrash ? (
-                      <span className="confirm" role="group" aria-label="Confirmar exclusão">
-                        Mandar para a Lixeira? Dá para recuperar de lá.
+                      <span className="confirm" role="group" aria-label={tr('Confirm deletion')}>
+                        {tr('Send to the Recycle Bin? You can restore it from there.')}
                         <button className="btn small" onClick={() => setConfirmTrash(false)} autoFocus>
-                          Cancelar
+                          {tr('Cancel')}
                         </button>
                         <button className="btn small primary" onClick={() => trash(current)}>
-                          Excluir
+                          {tr('Delete')}
                         </button>
                       </span>
                     ) : (
@@ -1647,38 +1683,38 @@ export function App() {
                         {current.tool && current.startImage && (
                           <button className="btn small" aria-pressed={comparing} onClick={() => setComparing(c => !c)}>
                             <Icon size={15}>{icons.compare}</Icon>
-                            Comparar
+                            {tr('Compare')}
                           </button>
                         )}
                         {!current.tool && (
-                          <button className="btn small" onClick={() => generate(current)} disabled={!current.params} title={current.params ? 'Gera de novo com tudo igual e seed nova' : 'Resultado antigo: sem configurações guardadas'}>
+                          <button className="btn small" onClick={() => generate(current)} disabled={!current.params} title={current.params ? tr('Generates again with everything the same and a new seed') : tr('Old result: no saved settings')}>
                             <Icon size={15}>{icons.dice}</Icon>
-                            Variação
+                            {tr('Variation')}
                           </button>
                         )}
                         <button className="btn small" aria-pressed={!!current.fav} onClick={() => toggleFav(current)}>
                           <Icon size={15} weight={current.fav ? 'fill' : 'duotone'}>
                             {icons.star}
                           </Icon>
-                          {current.fav ? 'Favorita' : 'Favoritar'}
+                          {current.fav ? tr('Favorited') : tr('Favorite')}
                         </button>
                         {!current.tool && (
-                          <button className="btn small" onClick={() => useSettings(current)} title="Devolve ao painel tudo o que fez este resultado">
+                          <button className="btn small" onClick={() => useSettings(current)} title={tr('Brings back to the panel everything that made this result')}>
                             <Icon size={15}>{icons.seed}</Icon>
-                            Usar configurações
+                            {tr('Use settings')}
                           </button>
                         )}
                         {current.kind !== 'video' && current.width > 0 && upscaleButton(current)}
-                        <button className="btn small icon-only" popoverTarget="result-more" aria-label="Mais ações" title="Mais ações">
+                        <button className="btn small icon-only" popoverTarget="result-more" aria-label={tr('More actions')} title={tr('More actions')}>
                           <Icon size={15}>{icons.more}</Icon>
                         </button>
                         {/* Menu nativo (popover): fecha com Esc ou clique fora; cada item fecha o menu ao agir. */}
                         <div className="menu" id="result-more" popover="auto">
                           {[
-                            { label: 'Abrir no Fluxo', icon: icons.flow, act: () => openInFlow(current) },
-                            current.kind !== 'video' && { label: copied ? 'Imagem copiada' : 'Copiar imagem', icon: copied ? icons.check : icons.copy, act: () => copy(current.file) },
-                            { label: 'Mostrar na pasta', icon: icons.folder, act: () => window.api.reveal(current.file) },
-                            { label: 'Excluir', icon: icons.trash, act: () => (setError(''), setConfirmTrash(true)), danger: true },
+                            { label: tr('Open in Workflow'), icon: icons.flow, act: () => openInFlow(current) },
+                            current.kind !== 'video' && { label: copied ? tr('Image copied') : tr('Copy image'), icon: copied ? icons.check : icons.copy, act: () => copy(current.file) },
+                            { label: tr('Show in folder'), icon: icons.folder, act: () => window.api.reveal(current.file) },
+                            { label: tr('Delete'), icon: icons.trash, act: () => (setError(''), setConfirmTrash(true)), danger: true },
                           ]
                             .filter(i => !!i)
                             .map(i => (
@@ -1710,14 +1746,14 @@ export function App() {
                   {VITRINE.map((img, i) => (
                     <img key={img} src={img} alt="" className="slide" style={{ '--i': i, '--n': VITRINE.length } as CSSProperties} />
                   ))}
-                  <h2>{isVideo ? 'Crie vídeos com IA, no seu computador.' : 'Crie imagens com IA, no seu computador.'}</h2>
-                  <p>{isVideo ? 'Descreva a cena e o movimento. Uma imagem inicial no painel vira o primeiro quadro.' : 'Simples para começar. Para montar seu próprio fluxo de nós, use a aba Fluxo.'}</p>
+                  <h2>{isVideo ? tr('Create videos with AI, on your computer.') : tr('Create images with AI, on your computer.')}</h2>
+                  <p>{isVideo ? tr('Describe the scene and the movement. A first frame in the panel becomes the start of the video.') : tr('Simple to start. To build your own node workflow, use the Workflow tab.')}</p>
                 </div>
               )}
               {error && (
                 // Cancelar foi escolha do usuário: aviso neutro, não erro.
-                <p className={error === CANCELED ? 'error neutral' : 'error'} role={error === CANCELED ? 'status' : 'alert'}>
-                  {error === CANCELED ? 'Cancelado.' : error}
+                <p className={error === tr(CANCELED) ? 'error neutral' : 'error'} role={error === tr(CANCELED) ? 'status' : 'alert'}>
+                  {error === tr(CANCELED) ? tr('Canceled.') : error}
                 </p>
               )}
             </section>
@@ -1728,29 +1764,31 @@ export function App() {
                 onChange={e => setPrompt(e.target.value)}
                 onKeyDown={onPromptKey}
                 placeholder={isVideo ? 'Describe the scene and camera motion in English: a fox running through snow, slow tracking shot' : 'Describe the image in English: a lighthouse on a cliff at sunset'}
-                aria-label="Descrição do que gerar"
+                aria-label={tr('Description of what to generate')}
                 rows={2}
                 maxLength={5000}
               />
               <div className="composer-row">
                 <span className="hint">
                   {appActive && !appHas('text')
-                    ? 'Este fluxo não usa texto: escolha a imagem no painel e gere'
+                    ? tr('This workflow does not use text: choose the image in the panel and generate')
                     : chosenStyle
-                    ? `Estilo ${chosenStyle.key} acrescenta: ${chosenStyle.add}`
+                    ? tr('The {0} style adds: {1}', tr(chosenStyle.label), chosenStyle.add)
                     : appActive || (!isVideo && tplName)
-                      ? 'Ctrl + Enter gera'
-                      : 'Escreva em inglês: este modelo não entende português · Ctrl + Enter'}
+                      ? tr('Ctrl + Enter to generate')
+                      : getLang() === 'en'
+                        ? tr('Ctrl + Enter to generate')
+                        : tr('Write in English: this model only understands English · Ctrl + Enter')}
                 </span>
                 {live && (
                   <button className="btn" onClick={() => window.api.cancel(live.id)}>
                     <Icon weight="fill">{icons.stop}</Icon>
-                    Cancelar
+                    {tr('Cancel')}
                   </button>
                 )}
                 <button className="btn primary" onClick={() => generate()} disabled={!canGenerate}>
                   <Icon weight="fill">{icons.play}</Icon>
-                  {runs.length ? `Gerar · ${runs.length} na fila` : 'Gerar'}
+                  {runs.length ? tr('Generate · {0} in queue', runs.length) : tr('Generate')}
                 </button>
               </div>
             </div>
@@ -1759,12 +1797,12 @@ export function App() {
 
             <section className="starts">
               <header>
-                <h2>Comece em segundos</h2>
-                <span>Escolha um estilo. Com o campo vazio, ele traz um exemplo pronto.</span>
+                <h2>{tr('Start in seconds')}</h2>
+                <span>{tr('Pick a style. If the field is empty, it brings a ready-made example.')}</span>
                 {!isVideo && (
                   <label className="btn small file">
                     <Icon size={15}>{icons.image}</Icon>
-                    Ampliar uma foto sua
+                    {tr('Upscale a photo of yours')}
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
@@ -1777,16 +1815,16 @@ export function App() {
                   </label>
                 )}
               </header>
-              <div className="cards" role="group" aria-label="Estilo">
+              <div className="cards" role="group" aria-label={tr('Style')}>
                 {STYLES.map(s => (
                   <button key={s.key} className="card" aria-pressed={style === s.key} onClick={() => pickStyle(s.key)}>
                     <img src={s.img} alt="" />
                     <span>
                       <b>
                         {style === s.key && <Icon size={14} weight="bold">{icons.check}</Icon>}
-                        {s.key}
+                        {tr(s.label)}
                       </b>
-                      <small>{s.hint}</small>
+                      <small>{tr(s.hint)}</small>
                     </span>
                   </button>
                 ))}
@@ -1796,8 +1834,8 @@ export function App() {
             {history.length > 0 && (
               <section className="recent">
                 <header>
-                  <h2>Recentes</h2>
-                  <button className="link" onClick={() => go('history')}>Ver tudo</button>
+                  <h2>{tr('Recent')}</h2>
+                  <button className="link" onClick={() => go('history')}>{tr('See all')}</button>
                 </header>
                 <ul className="grid">
                   {history.slice(0, 8).map((e, i) => (
@@ -1819,26 +1857,26 @@ export function App() {
       <footer className="foot">
         {boot ? (
           <>
-            <span className="ready" data-engine={status?.engine ?? 'on'} title={status?.engine === 'asleep' ? 'Parado há alguns minutos, o motor liberou a memória do PC e da placa. Ele volta sozinho quando você gerar.' : undefined}>
+            <span className="ready" data-engine={status?.engine ?? 'on'} title={status?.engine === 'asleep' ? tr("Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.") : undefined}>
               <i className="dot" />
-              {{ on: 'GPU pronta', waking: 'Acordando o motor', asleep: 'Motor dormindo, memória livre' }[status?.engine ?? 'on']}
+              {{ on: tr('GPU ready'), waking: tr('Waking the engine'), asleep: tr('Engine asleep, memory free') }[status?.engine ?? 'on']}
             </span>
             <span>{boot.gpu}</span>
             {status?.engine === 'on' && (
               <span>
-                VRAM {gb(status.vramUsedGb)} / {boot.vramGb} GB
+                VRAM {tr('{0} GB', `${num(status.vramUsedGb, 1)} / ${boot.vramGb}`)}
               </span>
             )}
             {boot.extensions.off.length + boot.extensions.refused.length > 0 && (
               <button className="link" onClick={() => go('extensions')}>
-                O motor ligou sem uma extensão: ver o motivo
+                {tr('The engine started without an extension: see why')}
               </button>
             )}
-            <span className="push">Concluídas: {history.length}</span>
+            <span className="push">{tr('Completed: {0}', history.length)}</span>
             <span>Frames {boot.version}</span>
           </>
         ) : (
-          !bootError && <span>{preflight.length ? 'Instalação parada' : phase === 'installing' ? 'Instalando o motor' : 'Ligando o motor'}</span>
+          !bootError && <span>{preflight.length ? tr('Installation paused') : phase === 'installing' ? tr('Installing the engine') : tr('Starting the engine')}</span>
         )}
       </footer>
     </div>

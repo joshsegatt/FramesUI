@@ -36,7 +36,7 @@ test('impressão digital: muda quando o código muda; cache de bytecode não con
     assert.notEqual(packDigest(dir), first, 'código mudou')
     writeFileSync(path.join(dir, 'requirements.txt'), 'gguf>=0.13\nrequests')
     writeFileSync(path.join(dir, 'escondido.pyc'), 'bytecode')
-    assert.throws(() => packDigest(dir), /compilado/)
+    assert.throws(() => packDigest(dir), /compiled code/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -52,7 +52,7 @@ test('bibliotecas pedidas: só nome e versão; link, git, índice e opção do p
   for (const bad of ['git+https://github.com/x/y', '-e .', '--index-url https://evil.example/simple', 'pkg @ https://evil.example/pkg.whl', 'https://evil.example/a.whl']) {
     const dir = folder({ 'requirements.txt': `gguf\n${bad}\n` })
     try {
-      assert.throws(() => requirementsOf(dir), /fora do padrão/, bad)
+      assert.throws(() => requirementsOf(dir), /non-standard/, bad)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

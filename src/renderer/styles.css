@@ -339,7 +339,7 @@ h2 {
   opacity: 0;
 }
 .app > .top .tabs {
-  grid-template-columns: repeat(3, 118px);
+  grid-template-columns: repeat(3, minmax(118px, 1fr)); /* iguais, na largura do idioma mais comprido */
 }
 .tabs button {
   display: flex;
@@ -351,7 +351,11 @@ h2 {
   color: var(--text-2);
   font-weight: 600;
   font-size: 13.5px;
+  white-space: nowrap;
   transition: color 0.25s var(--ease);
+}
+.tabs button svg {
+  flex: none;
 }
 .tabs button:hover:not(:disabled) {
   color: var(--text);
@@ -1394,7 +1398,10 @@ button.reading[data-on] svg {
   color: var(--ok);
 }
 
-/* Tela Ajustes: modos de memória, um escolhido */
+/* Tela Ajustes: idioma e modos de memória, um escolhido */
+.field.lang {
+  max-width: 280px;
+}
 .modes {
   display: grid;
   max-width: 720px;

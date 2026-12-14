@@ -72,6 +72,25 @@ test('fim avisado antes da resposta do pedido não trava (motor reaproveitou o r
   }
 })
 
+test('fim avisado antes de o motor guardar o resultado: espera ele aparecer, sem perder a imagem', async () => {
+  let asked = 0
+  const eng = await fakeEngine({
+    onPrompt: async ({ sendAll }) => {
+      setTimeout(() => sendAll({ type: 'execution_success', data: { prompt_id: 'p1' } }), 30)
+      return 'p1'
+    },
+    history: id => (++asked < 3 ? {} : done(id)),
+  })
+  try {
+    const out = await within(runGraph(eng.url, {}), 3000)
+    assert.equal(out[0]?.filename, 'a.png')
+  } finally {
+    for (const s of eng.sockets) s.destroy()
+    eng.srv.closeAllConnections()
+    eng.srv.close()
+  }
+})
+
 test('conexão caiu no meio: confere no histórico do motor e entrega o resultado', async () => {
   let finished = false
   const eng = await fakeEngine({
@@ -100,7 +119,7 @@ test('cancelar um trabalho que ainda espera na fila encerra a espera (o motor n�
   try {
     const ctrl = new AbortController()
     const running = runGraph(eng.url, { 9: {} }, undefined, undefined, undefined, () => setTimeout(() => ctrl.abort(), 50), { targets: ['9'], signal: ctrl.signal })
-    await assert.rejects(within(running, 3000), /Geração cancelada/)
+    await assert.rejects(within(running, 3000), /Generation canceled/)
     assert.deepEqual(body.partial_execution_targets, ['9'], 'só os nós pedidos rodam')
   } finally {
     for (const s of eng.sockets) s.destroy()
@@ -112,7 +131,7 @@ test('cancelar um trabalho que ainda espera na fila encerra a espera (o motor n�
 test('erro interno do motor sem JSON vira mensagem legível', async () => {
   const eng = await fakeEngine({ onPrompt: async () => ({ status: 500, body: 'Internal Server Error' }), history: done })
   try {
-    await assert.rejects(within(runGraph(eng.url, {}), 3000), /O motor recusou o pedido \(500\)/)
+    await assert.rejects(within(runGraph(eng.url, {}), 3000), /The engine refused the request \(500\)/)
   } finally {
     for (const s of eng.sockets) s.destroy()
     eng.srv.closeAllConnections()
@@ -145,7 +164,7 @@ test('cancelado antes de começar (motor ainda acordando): o pedido nem chega ao
   const ctrl = new AbortController()
   ctrl.abort()
   try {
-    await assert.rejects(runGraph(eng.url, {}, undefined, undefined, undefined, undefined, { signal: ctrl.signal }), /Geração cancelada/)
+    await assert.rejects(runGraph(eng.url, {}, undefined, undefined, undefined, undefined, { signal: ctrl.signal }), /Generation canceled/)
     await sleep(50)
     assert.equal(asked, false)
   } finally {

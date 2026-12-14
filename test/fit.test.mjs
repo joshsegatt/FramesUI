@@ -9,7 +9,7 @@ const level = (gb, vram, ram) => fitOf(gb * GB, vram, ram)?.level
 test('cabe na placa: o motor carrega por partes, então o download pode passar do tamanho dela', () => {
   assert.equal(level(11.3, 8, 32), 'ok', 'Z-Image em 8 GB (medido)')
   assert.equal(level(16.9, 8, 32), 'ok', 'Wan 2.2 5B em 8 GB (medido)')
-  assert.match(fitOf(11.3 * GB, 8, 32).text, /uma parte por vez/)
+  assert.match(fitOf(11.3 * GB, 8, 32).text, /one part at a time/)
   assert.doesNotMatch(fitOf(5 * GB, 8, 32).text, /parte/)
   assert.equal(level(16.9, 8, 16), 'slow', 'pouca memória no PC para guardar o resto')
   assert.equal(level(14, 8, 16), 'slow')

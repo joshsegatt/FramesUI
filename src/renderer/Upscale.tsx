@@ -2,6 +2,7 @@
 import { ArrowsOutSimple } from '@phosphor-icons/react'
 import { useEffect, useRef, type PointerEvent, type UIEvent } from 'react'
 import { gbs } from './fit'
+import { tr } from '../i18n.mjs'
 import type { UpscaleInfo } from './frames.d.ts'
 
 type Download = { pct: number; index: number; count: number } | undefined
@@ -20,24 +21,24 @@ export function UpscaleButton({ width, height, info, download, onPick, onDownloa
   if (!info) return null
   return (
     <>
-      <button className="btn small" popoverTarget="upscale" title="Aumenta a imagem recriando o detalhe">
+      <button className="btn small" popoverTarget="upscale" title={tr('Enlarges the image by recreating the detail')}>
         <ArrowsOutSimple size={15} weight="duotone" aria-hidden="true" />
-        Ampliar
+        {tr('Upscale')}
       </button>
       <div className="menu upscale" id="upscale" popover="auto">
         {info.missing > 0 ? (
           <>
-            <p>Na primeira vez, o Frames baixa o modelo que amplia: {gbs(info.size)}.</p>
+            <p>{tr('The first time, Frames downloads the model that upscales: {0}.', gbs(info.size))}</p>
             {download ? (
-              <div className="dl" role="progressbar" aria-label="Baixando o modelo de ampliar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={download.pct}>
+              <div className="dl" role="progressbar" aria-label={tr('Downloading the upscale model')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={download.pct}>
                 <span>
-                  Arquivo {download.index} de {download.count} · {download.pct}%
+                  {tr('File {0} of {1} · {2}%', download.index, download.count, download.pct)}
                 </span>
                 <i style={{ width: `${download.pct}%` }} />
-                <button className="btn small" onClick={onCancelDownload}>Cancelar</button>
+                <button className="btn small" onClick={onCancelDownload}>{tr('Cancel')}</button>
               </div>
             ) : (
-              <button className="btn small" onClick={onDownload}>Baixar {gbs(info.size)}</button>
+              <button className="btn small" onClick={onDownload}>{tr('Download {0}', gbs(info.size))}</button>
             )}
           </>
         ) : (
@@ -53,7 +54,7 @@ export function UpscaleButton({ width, height, info, download, onPick, onDownloa
                 }}
               >
                 <b>{f}x</b>
-                {tooBig ? 'Passa do tamanho máximo' : `${width * f}×${height * f}`}
+                {tooBig ? tr('Over the maximum size') : `${width * f}×${height * f}`}
               </button>
             )
           })
@@ -90,7 +91,7 @@ export function Compare({ before, after, width, height, alt }: { before: string;
         ref={ref}
         tabIndex={0}
         role="group"
-        aria-label={`${label}: use as setas para andar pela imagem`}
+        aria-label={tr('{0}: use the arrow keys to move around the image', label)}
         onScroll={sync}
         onPointerDown={e => {
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -107,8 +108,8 @@ export function Compare({ before, after, width, height, alt }: { before: string;
   )
   return (
     <div className="compare">
-      {pane(left, before, 'Original')}
-      {pane(right, after, 'Ampliada')}
+      {pane(left, before, tr('Original'))}
+      {pane(right, after, tr('Upscaled'))}
     </div>
   )
 }

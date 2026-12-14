@@ -1,5 +1,6 @@
 // @ts-check
 // Conversa com o motor pela API HTTP/WebSocket do ComfyUI.
+import { msg, tr } from '../i18n.mjs'
 
 /**
  * @typedef {{ ckpt: string, prompt: string, negative?: string, width?: number, height?: number, steps?: number, cfg?: number, seed?: number,
@@ -83,14 +84,14 @@ export function parsePreview(buf) {
  * @typedef {{ ok: true } | { ok: false, err: Error } | { ok: false, lost: true }} Outcome
  */
 
-export const OUT_OF_MEMORY = 'A placa de vídeo ficou sem memória. Use a qualidade Rascunho, menos imagens por vez ou o modo Economia em Ajustes.'
+export const OUT_OF_MEMORY = msg('The graphics card ran out of memory. Use Draft quality, fewer images at a time, or Economy mode in Settings.')
 
 /** Erro do motor (execution_error) com o nó que falhou, para o editor marcar. Falta de memória vira uma instrução. @param {any} data */
 export const engineError = data => {
   const raw = String(data?.exception_message ?? '')
   const oom = /out of memory|OutOfMemory|allocation on device/i.test(`${data?.exception_type ?? ''} ${raw}`)
-  const text = oom ? OUT_OF_MEMORY : raw
-  return Object.assign(new Error(oom ? text : `Erro no nó ${data?.node_type}: ${raw}`), { nodeErrors: { [data?.node_id]: text } })
+  const text = oom ? tr(OUT_OF_MEMORY) : raw
+  return Object.assign(new Error(oom ? text : tr('Error in node {0}: {1}', data?.node_type, raw)), { nodeErrors: { [data?.node_id]: text } })
 }
 
 /**
@@ -107,16 +108,16 @@ async function reconcile(url, id) {
         const messages = entry.status?.messages ?? []
         const error = messages.find((/** @type {any[]} */ m) => m[0] === 'execution_error')
         if (error) return { ok: false, err: engineError(error[1]) }
-        if (messages.some((/** @type {any[]} */ m) => m[0] === 'execution_interrupted')) return { ok: false, err: new Error('Geração cancelada.') }
-        if (entry.status?.status_str === 'error') return { ok: false, err: new Error('O motor terminou com erro.') }
+        if (messages.some((/** @type {any[]} */ m) => m[0] === 'execution_interrupted')) return { ok: false, err: new Error(tr('Generation canceled.')) }
+        if (entry.status?.status_str === 'error') return { ok: false, err: new Error(tr('The engine finished with an error.')) }
         return { ok: true }
       }
       // Ainda não está no histórico: se o motor nem conhece o trabalho, ele se perdeu.
       const job = await fetch(`${url}/api/jobs/${id}`)
-      if (job.status === 404) return { ok: false, err: new Error('O motor perdeu este trabalho. Tente de novo.') }
+      if (job.status === 404) return { ok: false, err: new Error(tr('The engine lost this job. Try again.')) }
       failures = 0
     } catch {
-      if (++failures >= 5) return { ok: false, err: new Error('O motor parou de responder durante a geração.') }
+      if (++failures >= 5) return { ok: false, err: new Error(tr('The engine stopped responding during the generation.')) }
     }
     await new Promise(r => setTimeout(r, 1000))
   }
@@ -138,7 +139,7 @@ async function reconcile(url, id) {
  * @returns {Promise<{ node: string, filename: string, type: string, subfolder: string, bytes: Buffer }[]>}
  */
 export async function runGraph(url, graph, onProgress = () => {}, onPreview = () => {}, onNode = () => {}, onQueued = () => {}, opts = {}) {
-  if (opts.signal?.aborted) throw new Error('Geração cancelada.')
+  if (opts.signal?.aborted) throw new Error(tr('Generation canceled.'))
   const clientId = crypto.randomUUID()
   const ws = new WebSocket(`${url.replace('http', 'ws')}/ws?clientId=${clientId}`)
   ws.binaryType = 'arraybuffer'
@@ -150,7 +151,7 @@ export async function runGraph(url, graph, onProgress = () => {}, onPreview = ()
   let settle = () => {}
   /** @type {Promise<Outcome>} */
   const finished = new Promise(r => (settle = r)) // só o primeiro desfecho vale
-  const onAbort = () => settle({ ok: false, err: new Error('Geração cancelada.') })
+  const onAbort = () => settle({ ok: false, err: new Error(tr('Generation canceled.')) })
   opts.signal?.addEventListener('abort', onAbort)
 
   /** @param {string} type @param {any} data */
@@ -161,7 +162,7 @@ export async function runGraph(url, graph, onProgress = () => {}, onPreview = ()
     else if (type === 'executing') onNode(data.node ?? null)
     else if (type === 'execution_success') settle({ ok: true })
     else if (type === 'execution_error') settle({ ok: false, err: engineError(data) })
-    else if (type === 'execution_interrupted') settle({ ok: false, err: new Error('Geração cancelada.') })
+    else if (type === 'execution_interrupted') settle({ ok: false, err: new Error(tr('Generation canceled.')) })
   }
   ws.onmessage = ev => {
     if (typeof ev.data !== 'string') {
@@ -178,7 +179,7 @@ export async function runGraph(url, graph, onProgress = () => {}, onPreview = ()
   try {
     await new Promise((resolve, reject) => {
       ws.onopen = resolve
-      ws.onerror = () => reject(new Error('Não consegui conectar ao motor.'))
+      ws.onerror = () => reject(new Error(tr('I could not connect to the engine.')))
     })
     ws.onclose = () => settle({ ok: false, lost: true })
     const res = await fetch(`${url}/prompt`, {
@@ -192,7 +193,7 @@ export async function runGraph(url, graph, onProgress = () => {}, onPreview = ()
     try {
       queued = JSON.parse(text)
     } catch {
-      throw new Error(`O motor recusou o pedido (${res.status}).`) // resposta sem JSON (erro interno do motor)
+      throw new Error(tr('The engine refused the request ({0}).', res.status)) // resposta sem JSON (erro interno do motor)
     }
     if (!res.ok) {
       // node_errors: { id: { errors: [{ message, details }] } }. Vai junto no erro para o editor marcar cada nó.
@@ -201,7 +202,7 @@ export async function runGraph(url, graph, onProgress = () => {}, onPreview = ()
       for (const [node, info] of Object.entries(queued.node_errors ?? {})) {
         nodeErrors[node] = (/** @type {any} */ (info).errors ?? []).map((/** @type {any} */ e) => [e.message, e.details].filter(Boolean).join(': ')).join('; ')
       }
-      throw Object.assign(new Error(queued.error?.message ?? 'O motor recusou o pedido.'), { nodeErrors })
+      throw Object.assign(new Error(queued.error?.message ?? tr('The engine refused the request.')), { nodeErrors })
     }
     id = String(queued.prompt_id)
     onQueued(id)
@@ -211,7 +212,14 @@ export async function runGraph(url, graph, onProgress = () => {}, onPreview = ()
     if ('lost' in outcome) outcome = await reconcile(url, id)
     if (!outcome.ok) throw /** @type {{ err: Error }} */ (outcome).err
 
-    const history = await (await fetch(`${url}/history/${id}`)).json()
+    // O motor avisa o fim um instante antes de guardar o resultado; com o PC carregado, a pergunta pode chegar primeiro.
+    /** @type {any} */
+    let history = {}
+    for (let i = 0; i < 100; i++) {
+      history = await (await fetch(`${url}/history/${id}`)).json()
+      if (history[id]) break
+      await new Promise(r => setTimeout(r, 100))
+    }
     /** @type {{ node: string, filename: string, subfolder: string, type: string }[]} */
     const files = Object.entries(history[id]?.outputs ?? {}).flatMap(([node, o]) => (/** @type {any} */ (o).images ?? []).map((/** @type {any} */ f) => ({ ...f, node })))
     return Promise.all(

@@ -3,6 +3,7 @@
 // e troca só o que a aba Imagem controla (texto, tamanho, lote, seed e a imagem de entrada).
 import { parseCatalog, toPrompt } from '../renderer/flow/graph.mjs'
 import { importFlow } from '../renderer/flow/import.mjs'
+import { msg, tr } from '../i18n.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
 /** @typedef {import('../renderer/flow/graph.mjs').Catalog} Catalog */
@@ -35,10 +36,10 @@ export const REAL_SIZES = { image_moss_image_t2i: 13_006_811_386, image_qwen_ima
 // O que a licença do modelo limita, lido no texto de cada uma em 2026-12-13. Sem nota: uso livre, inclusive comercial.
 /** @type {Record<string, string>} */
 export const LICENSE_NOTES = {
-  image_anima_base_v1: 'Licença só para uso não comercial',
-  image_anima_preview: 'Licença só para uso não comercial',
-  image_qwen_image_2_1_turbo_t2i: 'Licença só para uso não comercial',
-  image_krea2_turbo_t2i_int8: 'Uso comercial permitido para quem fatura menos de US$ 1 milhão por ano',
+  image_anima_base_v1: msg('License for non-commercial use only'),
+  image_anima_preview: msg('License for non-commercial use only'),
+  image_qwen_image_2_1_turbo_t2i: msg('License for non-commercial use only'),
+  image_krea2_turbo_t2i_int8: msg('Commercial use allowed for those earning less than US$ 1 million a year'),
 }
 
 // O mesmo modelo em duas versões: inteira -> compacta (pesos em int8: perto da metade do tamanho, perda pequena de detalhe).
@@ -176,7 +177,7 @@ function setAll(prompt, names, value) {
 export function adjustImage(prompt, catalog, p) {
   const s = samplerOf(prompt)
   const positive = s && textNode(prompt, catalog, s.positive)
-  const simple = 'Este modelo não funciona no modo simples. Abra o fluxo dele na aba Fluxo.'
+  const simple = tr('This model does not work in simple mode. Open its workflow in the Workflow tab.')
   if (!positive) throw new Error(simple)
   putText(prompt, positive, p.prompt)
   // Negativo só quando é um texto próprio (alguns modelos zeram o positivo em vez de usar texto negativo).
@@ -201,7 +202,7 @@ export function adjustImage(prompt, catalog, p) {
   if (p.image) {
     const decode = Object.values(prompt).find(n => n.class_type === 'VAEDecode' && isLink(n.inputs.vae))
     const strength = Math.min(1, Math.max(0.05, p.strength ?? 0.6))
-    if (!decode || !setAll(prompt, ['denoise'], strength)) throw new Error('Este modelo não aceita imagem de entrada no modo simples.')
+    if (!decode || !setAll(prompt, ['denoise'], strength)) throw new Error(tr('This model does not accept an input image in simple mode.'))
     prompt.frames_in = { class_type: 'LoadImage', inputs: { image: p.image } }
     prompt.frames_scale = { class_type: 'ImageScale', inputs: { image: ['frames_in', 0], upscale_method: 'lanczos', width: p.width, height: p.height, crop: 'center' } }
     prompt.frames_enc = { class_type: 'VAEEncode', inputs: { pixels: ['frames_scale', 0], vae: decode.inputs.vae } }
@@ -227,7 +228,7 @@ export function imagePrompt(template, objectInfo, p) {
   const catalog = parseCatalog(objectInfo)
   const { nodes, edges } = importFlow(template, catalog)
   const { prompt, errors } = toPrompt(nodes, edges, catalog)
-  if (Object.keys(errors).length) throw new Error(`O fluxo deste modelo não abre: ${Object.values(errors)[0]}`)
+  if (Object.keys(errors).length) throw new Error(tr("This model's workflow does not open: {0}", Object.values(errors)[0]))
   const out = adjustImage(prompt, catalog, p)
   // Passos do fluxo (fixos ou vindos de um nó de valor); 0 quando o fluxo calcula (a tela não mostra).
   const resolve = (/** @type {unknown} */ v) => (isLink(v) ? out.prompt[/** @type {[string, number]} */ (v)[0]]?.inputs.value : v)

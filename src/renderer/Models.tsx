@@ -1,20 +1,21 @@
 import { useEffect, useState } from 'react'
 import { fitOf, gbs, modelName, size } from './fit'
+import { msg, tr, trn } from '../i18n.mjs'
 import type { BootInfo, DownloadEvent, ImageModel, ModelFileInfo, VideoStatus } from './frames'
 
 // O Electron prefixa os erros do processo principal; o usuário só precisa da mensagem.
 const message = (err: unknown) => String(err instanceof Error ? err.message : err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 const fileName = (file: string) => file.split(/[\\/]/).pop()!
 // Até 3 nomes; o resto vira "e mais N".
-const names = (list: string[]) => (list.length > 3 ? `${list.slice(0, 3).join(', ')} e mais ${list.length - 3}` : list.join(', '))
+const names = (list: string[]) => (list.length > 3 ? tr('{0} and {1} more', list.slice(0, 3).join(', '), list.length - 3) : list.join(', '))
 
 // Grupos por papel, na língua do Frames.
 const GROUPS: { title: string; folders: string[]; hint?: string; fit?: boolean }[] = [
-  { title: 'Imagem e vídeo', folders: ['checkpoints', 'diffusion_models', 'unet'], fit: true },
-  { title: 'LoRAs', folders: ['loras'], hint: 'Ajustes pequenos que dão um estilo ou personagem ao modelo.' },
-  { title: 'Codificadores de texto', folders: ['text_encoders', 'clip'], hint: 'Leem a sua descrição para o modelo. Vêm junto com os modelos atuais.' },
-  { title: 'VAE', folders: ['vae'], hint: 'Transformam o resultado do modelo em imagem ou vídeo.' },
-  { title: 'Outros', folders: ['upscale_models', 'controlnet', 'model_patches', 'clip_vision', 'background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow'], hint: 'Ampliação, controle e outros apoios.' },
+  { title: msg('Image and video'), folders: ['checkpoints', 'diffusion_models', 'unet'], fit: true },
+  { title: 'LoRAs', folders: ['loras'], hint: msg('Small adjustments that give the model a style or a character.') },
+  { title: msg('Text encoders'), folders: ['text_encoders', 'clip'], hint: msg('They read your description for the model. They come with the current models.') },
+  { title: 'VAE', folders: ['vae'], hint: msg("They turn the model's result into an image or video.") },
+  { title: msg('Other'), folders: ['upscale_models', 'controlnet', 'model_patches', 'clip_vision', 'background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow'], hint: msg('Upscaling, control and other helpers.') },
 ]
 
 type Progress = Extract<DownloadEvent, { received: number }>
@@ -74,15 +75,15 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
   const toDownload = [
     ...imageModels.filter(m => m.missing).map(m => ({ name: m.name, title: m.title, size: m.size, missing: m.missing, note: m.note })),
     ...(videoStatus?.available && !videoStatus.ready && videoStatus.template
-      ? [{ name: videoStatus.template, title: 'Wan 2.2 5B (vídeo)', size: videoStatus.size, missing: videoStatus.missing.length, note: null }]
+      ? [{ name: videoStatus.template, title: tr('Wan 2.2 5B (video)'), size: videoStatus.size, missing: videoStatus.missing.length, note: null }]
       : []),
   ]
 
   return (
     <section className="page models">
       <header>
-        <h1>Modelos</h1>
-        <span>{files ? `${files.length} arquivos · ${gbs(own)} na pasta do Frames` : 'Carregando…'}</span>
+        <h1>{tr('Models')}</h1>
+        <span>{files ? trn(files.length, '{0} file · {1} in the Frames folder', '{0} files · {1} in the Frames folder', gbs(own)) : tr('Loading…')}</span>
       </header>
       {error && (
         <p className="error" role="alert">
@@ -96,8 +97,8 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
           if (!list.length) return null
           return (
             <div key={g.title} className="model-group">
-              <h2>{g.title}</h2>
-              {g.hint && <p className="muted">{g.hint}</p>}
+              <h2>{tr(g.title)}</h2>
+              {g.hint && <p className="muted">{tr(g.hint)}</p>}
               <ul className="rows">
                 {list.map(f => {
                   const key = `${f.folder}/${f.name}`
@@ -111,7 +112,7 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
                         <small>
                           <span className="model-file">{fileName(f.name)}</span>
                           {' · '}
-                          {f.bytes ? size(f.bytes) : 'tamanho desconhecido'}
+                          {f.bytes ? size(f.bytes) : tr('unknown size')}
                           {fit && (
                             <>
                               {' · '}
@@ -120,35 +121,35 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
                               </b>
                             </>
                           )}
-                          {!f.own && ' · de outra instalação'}
+                          {!f.own && ` · ${tr('from another installation')}`}
                         </small>
-                        {f.usedBy.length > 0 && <small title={f.usedBy.join('\n')}>Usado por: {names(f.usedBy)}</small>}
+                        {f.usedBy.length > 0 && <small title={f.usedBy.join('\n')}>{tr('Used by: {0}', names(f.usedBy))}</small>}
                       </div>
                       {inUse ? (
-                        <small className="in-use">Em uso</small>
+                        <small className="in-use">{tr('In use')}</small>
                       ) : f.use ? (
                         <button className="btn small" onClick={() => onUse(f.use === 'ckpt' ? f.name : f.use!)}>
-                          Usar
+                          {tr('Use')}
                         </button>
                       ) : null}
                       {f.own && (
                         <button className="btn small" disabled={busy} onClick={() => setConfirm(key)}>
-                          Remover
+                          {tr('Remove')}
                         </button>
                       )}
                       {confirm === key && (
-                        <div className="ext-confirm" role="alertdialog" aria-label={`Remover ${title}`}>
+                        <div className="ext-confirm" role="alertdialog" aria-label={tr('Remove {0}', title)}>
                           <p>
-                            Apagar {title} ({size(f.bytes)}) do disco?{' '}
-                            {f.breaks.length > 0 && <b>Param de funcionar: {names(f.breaks)}. </b>}
-                            Não dá para desfazer: para usar de novo, é preciso baixar outra vez.
+                            {tr('Delete {0} ({1}) from the disk?', title, size(f.bytes))}{' '}
+                            {f.breaks.length > 0 && <b>{tr('These stop working: {0}.', names(f.breaks))} </b>}
+                            {tr('This cannot be undone: to use it again, you need to download it again.')}
                           </p>
                           <div>
                             <button className="btn small" onClick={() => setConfirm(null)}>
-                              Cancelar
+                              {tr('Cancel')}
                             </button>
                             <button className="btn small primary" onClick={() => remove(f)}>
-                              Apagar
+                              {tr('Delete file')}
                             </button>
                           </div>
                         </div>
@@ -163,7 +164,7 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
 
       {toDownload.length > 0 && (
         <div className="model-group">
-          <h2>Para baixar</h2>
+          <h2>{tr('To download')}</h2>
           <ul className="rows">
             {toDownload.map(m => {
               const fit = fitOf(m.size, boot.vramGb, boot.ramGb)
@@ -174,7 +175,7 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
                   <div className="model-info">
                     <span>{m.title}</span>
                     <small>
-                      {gbs(m.size)} no total · faltam {m.missing} {m.missing === 1 ? 'arquivo' : 'arquivos'}
+                      {trn(m.missing, '{1} in total · {0} file missing', '{1} in total · {0} files missing', gbs(m.size))}
                       {fit && (
                         <>
                           {' · '}
@@ -184,18 +185,18 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
                         </>
                       )}
                     </small>
-                    {m.note && <small>{m.note}</small>}
+                    {m.note && <small>{tr(m.note)}</small>}
                   </div>
                   {p ? (
-                    <div className="tpl-progress" role="progressbar" aria-label={`Baixando ${m.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                    <div className="tpl-progress" role="progressbar" aria-label={tr('Downloading {0}', m.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
                       <span>
-                        Arquivo {p.index} de {p.count} · {pct}%
+                        {tr('File {0} of {1} · {2}%', p.index, p.count, pct)}
                       </span>
                       <i style={{ width: `${pct}%` }} />
                     </div>
                   ) : (
                     <button className="btn small" onClick={() => window.api.download(m.name, true).catch(err => setError(message(err)))}>
-                      Baixar
+                      {tr('Download')}
                     </button>
                   )}
                 </li>
@@ -206,7 +207,7 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
       )}
 
       <button className="btn" onClick={() => window.api.openModelsFolder('checkpoints')}>
-        Abrir pasta de modelos
+        {tr('Open models folder')}
       </button>
     </section>
   )

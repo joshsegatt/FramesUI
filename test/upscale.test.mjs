@@ -21,5 +21,5 @@ test('ampliar: 4x são dois passos de 2x em sequência, e toda ligação aponta 
 test('baixar: pastas de apoio do motor são aceitas (remover fundo, profundidade...), as inventadas não', () => {
   const file = directory => ({ name: 'm.safetensors', url: 'https://huggingface.co/x/m.safetensors', directory })
   for (const d of ['background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow']) checkModelFile(file(d))
-  assert.throws(() => checkModelFile(file('custom_nodes')), /desconhecida/)
+  assert.throws(() => checkModelFile(file('custom_nodes')), /Unknown model folder/)
 })

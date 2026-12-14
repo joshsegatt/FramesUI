@@ -1,0 +1,172 @@
+<p align="center">
+  <img src="build/icon.png" width="112" alt="Frames">
+</p>
+
+<h1 align="center">Frames</h1>
+
+<p align="center">
+  <b>Imagem e vídeo com IA no seu computador.</b><br>
+  Sem nuvem, sem assinatura e sem fila de servidor: a sua placa de vídeo faz o trabalho.
+</p>
+
+<p align="center">
+  <a href="https://github.com/joshsegatt/frames/releases/latest"><img alt="Baixar para Windows" src="https://img.shields.io/badge/Baixar-Windows%2010%20e%2011-ff6a1a?style=for-the-badge&logo=windows&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <img alt="Beta" src="https://img.shields.io/badge/status-beta-1f1f24?style=flat-square">
+  <img alt="Placas NVIDIA e AMD" src="https://img.shields.io/badge/placas-NVIDIA%20%C2%B7%20AMD-1f1f24?style=flat-square">
+  <img alt="Licença GPL-3.0" src="https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-1f1f24?style=flat-square">
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <b>Português (Brasil)</b>
+</p>
+
+<p align="center">
+  <img src="docs/img/inicio.jpg" alt="Tela inicial do Frames" width="100%">
+</p>
+
+---
+
+## Baixar
+
+**[Baixe o instalador na página de versões](https://github.com/joshsegatt/frames/releases/latest)** e abra o `Frames-Setup-<versão>.exe`.
+
+Na primeira abertura, o Frames instala sozinho tudo o que o motor precisa (Python, PyTorch da sua placa e bibliotecas), mostrando o passo em que está. Não precisa ter nada instalado antes.
+
+**O que você precisa**
+
+- Windows 10 ou 11, 64 bits.
+- Uma placa de vídeo **NVIDIA** (GeForce RTX ou GTX) ou **AMD** (Radeon RX 7000 ou 9000).
+- Uns **25 GB livres**: o motor ocupa perto de 10 GB, e cada modelo de imagem, de 6 a 12 GB.
+
+Antes de baixar qualquer coisa, o Frames confere o espaço e a placa e avisa se algo não bate. Com outra placa ele ainda instala, mas roda no processador: funciona, só que leva minutos por imagem.
+
+> **Aviso do Windows no beta.** O instalador ainda não tem assinatura digital, então o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
+
+**Idiomas:** inglês, português do Brasil, espanhol, francês, alemão, russo, chinês simplificado e japonês. O Frames abre no idioma do seu Windows; dá para trocar em **Ajustes**.
+
+---
+
+## O que dá para fazer
+
+### Escreva e gere
+
+Descreva a imagem, escolha o formato e clique em **Gerar**. Embaixo de cada resultado fica o texto e o modelo que o geraram; **Variação** gera de novo com tudo igual e seed nova, e **Usar configurações** devolve tudo ao painel. Dá para clicar em **Gerar** várias vezes seguidas: os pedidos esperam na **Fila**, onde cada um pode ser cancelado.
+
+<img src="docs/img/resultado.jpg" alt="Resultado com texto, modelo e ações" width="100%">
+
+### Estilos de estúdio
+
+Comece em segundos: cada estilo traz um exemplo pronto e acrescenta o que a foto precisa (luz, lente, acabamento). As artes dos cards foram geradas pelo próprio Frames.
+
+<img src="docs/img/estilos.jpg" alt="Vitrine de estilos" width="100%">
+
+### Fluxos prontos
+
+Mais de 270 fluxos do motor, organizados por objetivo: criar imagem, editar imagem, vídeo e ferramentas. Cada card diz se **cabe na sua placa**, fica lento ou não cabe, e os que já estão baixados aparecem primeiro. **Baixar tudo** traz os modelos que faltam de uma vez.
+
+<img src="docs/img/galeria.jpg" alt="Galeria de fluxos prontos" width="100%">
+
+### Qualquer fluxo vira uma tela simples
+
+**Usar** abre o fluxo no modo simples, com só os controles que importam (descrição, imagens de entrada, formato, duração e seed). Os nós ficam a um clique, em **Ver nós**.
+
+<img src="docs/img/modo-simples.jpg" alt="Fluxo pronto no modo simples" width="100%">
+
+### Ampliar
+
+**Ampliar** aumenta um resultado, ou uma foto sua, em 2x ou 4x recriando o detalhe, e mostra a original e a ampliada lado a lado. Na primeira vez ele baixa o modelo que faz isso (3,7 GB).
+
+<img src="docs/img/ampliar.jpg" alt="Original e ampliada lado a lado" width="100%">
+
+### Vídeo
+
+Texto para vídeo e imagem para vídeo com o Wan 2.2 ou, com som, o LTX 2.3, em formato widescreen, vertical ou quadrado. Uma imagem inicial vira o primeiro quadro.
+
+<img src="docs/img/video.jpg" alt="Vídeo gerado" width="100%">
+
+### Editor de nós
+
+Para quem quer montar o próprio fluxo: busca de nós, grupos, desfazer e refazer, copiar e colar, executar até um nó, fila com miniatura e tempo de cada nó. Abre fluxos `.json` do ComfyUI (inclusive dentro de imagens `.png`) e salva no formato `.frames`. Fica leve mesmo com centenas de nós (há um teste de desempenho com 315).
+
+<img src="docs/img/editor.jpg" alt="Editor de nós com fila" width="100%">
+
+### Seus modelos, sem mistério
+
+Tudo o que está no disco, com nome legível, tamanho, se cabe na placa e quais fluxos usam cada arquivo. Antes de remover, o Frames diz o que para de funcionar.
+
+<img src="docs/img/modelos.jpg" alt="Página Modelos" width="100%">
+
+### Extensões revisadas
+
+Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. O Frames confere o código toda vez que o motor liga e protege o PyTorch da sua placa na instalação.
+
+<img src="docs/img/extensoes.jpg" alt="Extensões" width="100%">
+
+---
+
+## Feito para a sua placa
+
+- **Modo de memória**: Automático, Economia (pesos em fp8, metade da memória) ou Máxima qualidade. Placas de até 8 GB começam no Rascunho e na Economia.
+- **Cabe na placa**: o selo de cada modelo e fluxo vem da memória real da sua placa e do seu PC.
+- **Motor que dorme**: depois de 10 minutos parado, ele fecha e devolve a memória do PC e da placa. Volta sozinho quando você gerar.
+- **Rodapé ao vivo**: placa, memória de vídeo em uso, fila e espaço livre.
+
+## Privacidade
+
+- Tudo roda no seu computador. O motor só escuta em `127.0.0.1`, e as suas imagens, vídeos e textos não saem do PC.
+- O Frames usa a internet para baixar o motor, os modelos que você escolher e as atualizações (conferidas no GitHub). Alguns nós de extensão baixam modelos do Hugging Face quando você os usa; a página Extensões avisa quais.
+- **Copiar diagnóstico** (em Ajustes e na tela de erro) junta versões, placa e os últimos erros, sem a sua pasta nem o seu nome. Nada é enviado: você cola onde quiser.
+
+## Atualizações
+
+O Frames confere as versões publicadas aqui no GitHub, baixa em segundo plano e mostra **Reiniciar e atualizar**. Histórico, modelos e extensões ficam na pasta de dados e não se perdem.
+
+## Atalhos
+
+| Onde | Atalho | O que faz |
+|---|---|---|
+| Imagem e Vídeo | `Ctrl + Enter` | Gera |
+| Editor de nós | `Ctrl + Enter` | Executa (de novo, entra na fila) |
+| Editor de nós | `/` ou dois cliques no fundo | Busca de nós |
+| Editor de nós | `Ctrl + Z` / `Ctrl + Y` | Desfaz / refaz |
+| Editor de nós | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` / `Ctrl + D` | Copia, recorta, cola, duplica |
+| Editor de nós | `Ctrl + A` / `Ctrl + G` | Seleciona tudo / agrupa |
+| Editor de nós | `Shift` + arrastar no fundo | Seleção por área |
+| Editor de nós | `Ctrl + O` / `Ctrl + S` | Abre / salva fluxo |
+
+## Como funciona
+
+O Frames é a casca: um app Electron com interface e editor de nós próprios. A geração é feita pelo **[ComfyUI](https://github.com/Comfy-Org/ComfyUI)**, usado como motor sem nenhuma modificação, numa versão fixada. O Frames instala o motor numa pasta de dados (no disco com mais espaço), liga ele só neste computador e conversa com ele pela API local.
+
+## Para desenvolvedores
+
+```powershell
+npm install
+npm start            # abre o app (instala o motor na primeira vez)
+npm test             # testes
+npm run typecheck    # tipos
+npm run verify       # abre o app real, gera imagens e salva prints em .verify/
+npm run verify:lang  # passa por todos os idiomas no app real
+npm run bench        # desempenho do editor de nós com 315 nós
+npm run dist         # instalador do Windows em release/ (não publica nada)
+```
+
+Detalhes de arquitetura e regras do projeto: [`CLAUDE.md`](CLAUDE.md).
+
+### Traduções
+
+O texto no código é em inglês, e cada idioma é um arquivo em [`src/locales`](src/locales). Achou uma frase estranha no seu idioma? Corrija nesse arquivo e abra um pull request. O `npm test` confere se não falta nada.
+
+## Licença e créditos
+
+O Frames é software livre sob a **[GPL-3.0](LICENSE)**.
+
+- Motor: [ComfyUI](https://github.com/Comfy-Org/ComfyUI) (GPL-3.0), de comfyanonymous e colaboradores.
+- Editor de nós: [React Flow](https://github.com/xyflow/xyflow) (MIT).
+- Ícones: [Phosphor Icons](https://phosphoricons.com) (MIT).
+- Fonte: [Geist](https://vercel.com/font) (SIL OFL 1.1).
+
+Avisos completos em [`NOTICE.md`](NOTICE.md).

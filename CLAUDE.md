@@ -11,6 +11,7 @@ App desktop (Electron) de geração de imagem e vídeo. Código aberto, GPL-3.0.
 - Imagens geradas são servidas ao renderer por `frames://output/<arquivo>`; o histórico fica em `<FRAMES_HOME>/data/frames-history.json`.
 - **Abrir e salvar fluxos** (`src/renderer/flow/import.mjs`): abre o formato do Frames (`.frames`), o `.json` do editor do ComfyUI (subgrafos viram nós normais; Reroute, PrimitiveNode, notas e nós desligados são resolvidos) e o pedido de API, inclusive dentro de uma imagem `.png`. Os testes usam modelos reais do motor em `test/fixtures/comfy`.
 - A ponte do preload é `window.api` (`window.frames` é propriedade nativa do navegador).
+- **Idiomas** (`src/i18n.mjs`, `src/locales/*.json`): o texto no código é em inglês e é a chave da tradução: `tr('Cancel')`, `trn(n, um, vários)` para contagem (`{0}` é o número) e `msg()` em constante fora de função, traduzida com `tr()` onde aparece. O processo principal decide o idioma (Ajustes ou, em "auto", o do Windows; `FRAMES_LANG` força nas provas) e a interface pergunta no preload. Número na tela passa por `num()`. Título e descrição de fluxo pronto vêm do índice do motor em cada idioma; nome de modelo e categoria, sempre do índice em inglês. Log e diagnóstico ficam só em inglês.
 - Marca: o usuário não deve ver o nome ComfyUI no app. Textos vindos do motor passam por `rebrand` (`graph.mjs`). A atribuição exigida pela GPL-3 fica em `NOTICE.md`.
 - Instalação do motor sem depender do PC: sem git baixa o zip da versão fixada; sem uv baixa o uv oficial para `<FRAMES_HOME>/tools` (`src/engine/install.mjs`).
 - Nunca editar arquivos dentro de `<FRAMES_HOME>/engine`: atualizar o motor é trocar a tag.
@@ -36,12 +37,13 @@ App desktop (Electron) de geração de imagem e vídeo. Código aberto, GPL-3.0.
 - `npm run release`: da main limpa e igual ao GitHub, gera o instalador e cria a versão no GitHub **como rascunho** (`--dry` só confere). Suba a versão antes: `npm version 0.2.0 --no-git-tag-version`, commit e push. Publicar o rascunho é decisão do dono, depois de testar o instalador.
 - `npm run verify`: abre o app real, gera imagens e salva prints em `.verify/`. Mudança visual só está pronta com esses prints.
 - `npm run verify:ext`: prova das extensões no app real (instala a KJNodes, executa um nó, desliga, liga e remove conferindo as bibliotecas). Mexe no motor de verdade.
+- `npm run verify:lang`: passa pelos 8 idiomas no app real e acusa texto cortado, botão quebrado em duas linhas e idioma que não pegou.
 - `npm run verify:sleep`: prova do motor que dorme (espera curta, processo fechado, volta ao gerar).
 - `npm run bench`: mede a leveza do editor de nós com um fluxo de 315 nós (abrir, arrastar, zoom, digitar e arrastar enquanto gera). Rodar antes e depois de mexer no editor; travada ou lentidão é bug.
 
 ## Regras
 
-- Texto da interface em português do Brasil.
+- Texto novo da interface: em inglês no código, com a tradução nos 7 arquivos de `src/locales` (o teste acusa o que faltar). README em inglês (`README.md`) e português (`README.pt-BR.md`): mudou um, muda o outro. Título de PR em inglês: é ele que vira a nota da versão.
 - Todo número na tela vem do motor ou do disco. Nada decorativo ou inventado.
 - `scripts/verify.mjs` precisa falhar quando um seletor some: uma checagem que não acha o elemento não pode passar em silêncio.
 - Suporte a placa NVIDIA e AMD é requisito: a escolha do PyTorch por placa mora em `torchArgs` e tem teste.

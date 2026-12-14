@@ -15,6 +15,8 @@ const on = channel => (/** @type {(value: unknown) => void} */ callback) => {
 const call = channel => (/** @type {unknown} */ arg) => ipcRenderer.invoke(channel, arg)
 
 contextBridge.exposeInMainWorld('api', {
+  lang: ipcRenderer.sendSync('frames:lang'),
+  setLang: call('frames:set-lang'),
   boot: call('frames:boot'),
   history: call('frames:history'),
   status: call('frames:status'),

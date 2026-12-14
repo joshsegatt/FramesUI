@@ -2,6 +2,7 @@
 // Vídeo com o Wan 2.2 5B: parte do fluxo pronto que vem com o motor e troca só o que o usuário escolhe.
 import { parseCatalog, toPrompt } from '../renderer/flow/graph.mjs'
 import { importFlow } from '../renderer/flow/import.mjs'
+import { tr } from '../i18n.mjs'
 
 export const VIDEO_TEMPLATE = 'video_wan2_2_5B_ti2v'
 export const VIDEO_FPS = 24
@@ -37,12 +38,12 @@ export function videoPrompt(template, objectInfo, p) {
   const catalog = parseCatalog(objectInfo)
   const { nodes, edges } = importFlow(template, catalog)
   const { prompt, errors } = toPrompt(nodes, edges, catalog)
-  if (Object.keys(errors).length) throw new Error(`O fluxo de vídeo do motor mudou e não abre mais: ${Object.values(errors)[0]}`)
+  if (Object.keys(errors).length) throw new Error(tr("The engine's video workflow changed and no longer opens: {0}", Object.values(errors)[0]))
 
   const byType = (/** @type {string} */ t) => Object.entries(prompt).filter(([, n]) => n.class_type === t)
   const one = (/** @type {string} */ t) => {
     const [found] = byType(t)
-    if (!found) throw new Error(`O fluxo de vídeo do motor não tem o nó ${t}.`)
+    if (!found) throw new Error(tr("The engine's video workflow does not have the node {0}.", t))
     return found
   }
   const [samplerId, sampler] = one('KSampler')
@@ -52,7 +53,7 @@ export function videoPrompt(template, objectInfo, p) {
   const textOf = (/** @type {string} */ input) => {
     const link = /** @type {[string, number]} */ (sampler.inputs[input])
     const node = prompt[link[0]]
-    if (node?.class_type !== 'CLIPTextEncode') throw new Error('O fluxo de vídeo do motor mudou: texto não encontrado.')
+    if (node?.class_type !== 'CLIPTextEncode') throw new Error(tr("The engine's video workflow changed: text not found."))
     return node
   }
 

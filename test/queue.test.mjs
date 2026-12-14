@@ -15,11 +15,11 @@ test('fila: o andamento muda só o pedido dele, e a hora de início é a primeir
 })
 
 test('fila: quem espera diz quantos faltam; o primeiro diz por que ainda não começou', () => {
-  assert.equal(runState(runs, runs[0], 'on', 0).title, 'Carregando o modelo')
-  assert.equal(runState(runs, runs[0], 'asleep', 0).title, 'Acordando o motor')
-  assert.match(runState(runs, runs[0], 'on', 1).detail, /aba Fluxo/)
-  assert.deepEqual(runState(runs, runs[1], 'on', 0), { title: 'Na fila', detail: 'Começa quando a geração da frente terminar' })
-  assert.match(runState(runs, runs[2], 'waking', 0).detail, /2 gerações/)
+  assert.equal(runState(runs, runs[0], 'on', 0).title, 'Loading the model')
+  assert.equal(runState(runs, runs[0], 'asleep', 0).title, 'Waking the engine')
+  assert.match(runState(runs, runs[0], 'on', 1).detail, /Workflow tab/)
+  assert.deepEqual(runState(runs, runs[1], 'on', 0), { title: 'Queued', detail: 'Starts when the generation ahead finishes' })
+  assert.match(runState(runs, runs[2], 'waking', 0).detail, /2 generations/)
   const [running] = onRunEvent(runs, { run: 'a', type: 'progress', done: 3, total: 8 })
   assert.equal(runState([running, runs[1]], running, 'on', 1).title, '3 / 8')
 })

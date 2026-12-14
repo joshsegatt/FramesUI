@@ -1,21 +1,21 @@
-# Avisos de terceiros
+# Third-party notices
 
-O Frames é distribuído sob a GPL-3.0 (veja `LICENSE`).
+Frames is distributed under the GPL-3.0 (see `LICENSE`).
 
-## Motor
+## Engine
 
-O Frames usa como motor de geração o **ComfyUI** (https://github.com/Comfy-Org/ComfyUI), de comfyanonymous e colaboradores, licenciado sob a GPL-3.0. O Frames baixa o código do motor sem modificá-lo, na versão fixada em `ENGINE_TAG` (`src/engine/install.mjs`), e o executa como processo local. A interface e o editor de nós são do Frames; o motor só executa os fluxos. Nenhum arquivo do motor é alterado.
+Frames uses **ComfyUI** (https://github.com/Comfy-Org/ComfyUI), by comfyanonymous and contributors, licensed under the GPL-3.0, as its generation engine. Frames downloads the engine's code without modifying it, at the version pinned in `ENGINE_TAG` (`src/engine/install.mjs`), and runs it as a local process. The interface and the node editor belong to Frames; the engine only runs the workflows. No engine file is changed.
 
-Os avisos de direitos autorais e a licença do motor permanecem intactos na pasta `<FRAMES_HOME>/engine`.
+The engine's copyright notices and license stay intact in the `<FRAMES_HOME>/engine` folder.
 
-## Fonte
+## Font
 
-A interface usa a fonte **Geist** (Vercel, em colaboração com basement.studio), licenciada sob a SIL Open Font License 1.1. A licença acompanha o arquivo em `src/renderer/assets/fonts/Geist-OFL.txt`.
+The interface uses the **Geist** font (Vercel, in collaboration with basement.studio), licensed under the SIL Open Font License 1.1. The license ships with the file in `src/renderer/assets/fonts/Geist-OFL.txt`.
 
-## Editor de nós
+## Node editor
 
-O editor de nós usa o **React Flow** (@xyflow/react, xyflow), licenciado sob a licença MIT.
+The node editor uses **React Flow** (@xyflow/react, xyflow), licensed under the MIT license.
 
-## Ícones
+## Icons
 
-A interface usa os **Phosphor Icons** (@phosphor-icons/react, Phosphor Icons), licenciados sob a licença MIT.
+The interface uses **Phosphor Icons** (@phosphor-icons/react, Phosphor Icons), licensed under the MIT license.

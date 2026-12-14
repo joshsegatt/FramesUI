@@ -56,6 +56,7 @@ import {
 import { importFlow, readFlowFile, toFramesFile, type FlowGroup, type Imported } from './import.mjs'
 import { Galaxy } from '../Galaxy'
 import './flow.css'
+import { getLang, msg, num, tr, trn } from '../../i18n.mjs'
 
 type Status = 'running' | 'done' | 'error'
 // ms: tempo da última execução; cached: veio pronto de uma execução anterior.
@@ -66,69 +67,68 @@ type GNode = Node<GData, 'fgroup'>
 type AnyNode = FNode | GNode
 
 const STORE = 'frames.flow.v2'
-const UNTITLED = 'Sem título'
 // Folga do enquadramento em pixels (no React Flow 13 número é pixel, não fração); em cima e embaixo ficam as barras e o aviso.
 const FIT_PADDING = { top: 76, bottom: 76, left: 32, right: 32 }
 // Ajustar à tela não afasta além de 60%: abaixo disso o texto dos nós fica com menos de 8 px. Fluxo maior: o minimapa mostra o resto.
 const FIT = { padding: FIT_PADDING, minZoom: 0.6 }
 
-// Nomes em português para os nós e campos mais usados; o resto vem do motor.
+// Nomes simples, traduzidos, para os nós e campos mais usados; o resto vem do motor, em inglês.
 const TITLES: Record<string, string> = {
-  CheckpointLoaderSimple: 'Carregar modelo',
-  CLIPTextEncode: 'Texto do prompt',
-  KSampler: 'Amostrador',
-  KSamplerAdvanced: 'Amostrador avançado',
-  EmptyLatentImage: 'Imagem vazia',
-  VAEDecode: 'Decodificar imagem',
-  VAEEncode: 'Codificar imagem',
-  SaveImage: 'Salvar imagem',
-  PreviewImage: 'Ver imagem',
-  LoadImage: 'Carregar imagem',
+  CheckpointLoaderSimple: msg('Load model'),
+  CLIPTextEncode: msg('Prompt text'),
+  KSampler: msg('Sampler'),
+  KSamplerAdvanced: msg('Advanced sampler'),
+  EmptyLatentImage: msg('Empty image'),
+  VAEDecode: msg('Decode image'),
+  VAEEncode: msg('Encode image'),
+  SaveImage: msg('Save image'),
+  PreviewImage: msg('Preview image'),
+  LoadImage: msg('Load image'),
   LoraLoader: 'LoRA',
-  ImageScale: 'Redimensionar imagem',
-  ImageScaleBy: 'Redimensionar por fator',
-  LatentUpscale: 'Ampliar latente',
-  LatentUpscaleBy: 'Ampliar latente por fator',
-  UpscaleModelLoader: 'Carregar modelo de ampliação',
-  ImageUpscaleWithModel: 'Ampliar com modelo',
-  ControlNetLoader: 'Carregar ControlNet',
-  ControlNetApply: 'Aplicar ControlNet',
-  ConditioningCombine: 'Combinar condições',
-  VAELoader: 'Carregar VAE',
-  CLIPSetLastLayer: 'Camada final do CLIP',
-  ImageInvert: 'Inverter imagem',
+  ImageScale: msg('Resize image'),
+  ImageScaleBy: msg('Resize by factor'),
+  LatentUpscale: msg('Upscale latent'),
+  LatentUpscaleBy: msg('Upscale latent by factor'),
+  UpscaleModelLoader: msg('Load upscale model'),
+  ImageUpscaleWithModel: msg('Upscale with model'),
+  ControlNetLoader: msg('Load ControlNet'),
+  ControlNetApply: msg('Apply ControlNet'),
+  ConditioningCombine: msg('Combine conditioning'),
+  VAELoader: msg('Load VAE'),
+  CLIPSetLastLayer: msg('CLIP final layer'),
+  ImageInvert: msg('Invert image'),
 }
 const LABELS: Record<string, string> = {
-  ckpt_name: 'modelo',
-  text: 'texto',
-  steps: 'passos',
+  ckpt_name: msg('model'),
+  text: msg('text'),
+  steps: msg('steps'),
   cfg: 'CFG',
-  sampler_name: 'amostrador',
-  scheduler: 'agendador',
-  denoise: 'força',
-  width: 'largura',
-  height: 'altura',
-  batch_size: 'quantidade',
-  filename_prefix: 'prefixo do arquivo',
-  model: 'modelo',
-  positive: 'positivo',
-  negative: 'negativo',
-  latent_image: 'latente',
-  samples: 'latente',
-  images: 'imagens',
-  image: 'imagem',
+  sampler_name: msg('sampler'),
+  scheduler: msg('scheduler'),
+  denoise: msg('strength'),
+  width: msg('width'),
+  height: msg('height'),
+  batch_size: msg('count'),
+  filename_prefix: msg('file prefix'),
+  model: msg('model'),
+  positive: msg('positive'),
+  negative: msg('negative'),
+  latent_image: msg('latent'),
+  samples: msg('latent'),
+  images: msg('images'),
+  image: msg('image'),
   lora_name: 'LoRA',
-  strength_model: 'força no modelo',
-  strength_clip: 'força no CLIP',
-  upscale_method: 'método',
-  scale_by: 'fator',
+  strength_model: msg('model strength'),
+  strength_clip: msg('CLIP strength'),
+  upscale_method: msg('method'),
+  scale_by: msg('factor'),
 }
 const TYPE_NAMES: Record<string, string> = {
-  MODEL: 'modelo',
-  CONDITIONING: 'condição',
-  LATENT: 'latente',
-  IMAGE: 'imagem',
-  MASK: 'máscara',
+  MODEL: msg('model'),
+  CONDITIONING: msg('conditioning'),
+  LATENT: msg('latent'),
+  IMAGE: msg('image'),
+  MASK: msg('mask'),
 }
 // Cor por tipo de ligação: deixa ver de longe o que pode ligar em quê.
 const TYPE_COLORS: Record<string, string> = {
@@ -147,9 +147,9 @@ const TYPE_COLORS: Record<string, string> = {
   COMBO: '#c3b9d6',
 }
 const color = (type: string) => TYPE_COLORS[type.split(',')[0]] ?? '#9b9ba1'
-const title = (def: NodeDef) => TITLES[def.type] ?? def.title
+const title = (def: NodeDef) => (TITLES[def.type] ? tr(TITLES[def.type]) : def.title)
 // "formato.codec" mostra só "codec"; "values.a" mostra "a".
-const label = (name: string) => LABELS[name] ?? name.split('.').pop()!.replace(/_/g, ' ')
+const label = (name: string) => LABELS[name] ? tr(LABELS[name]) : name.split('.').pop()!.replace(/_/g, ' ')
 
 // O Electron prefixa os erros do processo principal; o usuário só precisa da mensagem.
 const message = (err: unknown) => String(err instanceof Error ? err.message : err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
@@ -206,19 +206,19 @@ function ImageField({ value, options, onSet }: { value: string; options: string[
   return (
     <div className="fnode-image">
       {value && !broken ? (
-        <img src={`frames://input/${encodeURIComponent(value)}`} alt="Imagem de entrada" onError={() => setBroken(true)} />
+        <img src={`frames://input/${encodeURIComponent(value)}`} alt={tr('Input image')} onError={() => setBroken(true)} />
       ) : (
-        <p className="fnode-image-missing">{value ? `"${value}" não está no computador. Escolha uma imagem sua.` : 'Escolha uma imagem.'}</p>
+        <p className="fnode-image-missing">{value ? tr('"{0}" is not on this computer. Choose an image of yours.', value) : tr('Choose an image.')}</p>
       )}
       <div className="fnode-image-row">
-        <select className="nodrag nowheel" value={value} onChange={e => onSet(e.target.value)} aria-label="Imagem">
-          {!options.includes(value) && <option value={value}>{value || 'Nenhuma'}</option>}
+        <select className="nodrag nowheel" value={value} onChange={e => onSet(e.target.value)} aria-label={tr('Image')}>
+          {!options.includes(value) && <option value={value}>{value || tr('No image')}</option>}
           {options.map(o => (
             <option key={o} value={o}>{o}</option>
           ))}
         </select>
         <label className="btn small file nodrag">
-          Escolher
+          {tr('Choose')}
           <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pick(e.target.files?.[0])} />
         </label>
       </div>
@@ -238,7 +238,7 @@ function Widget({ id, input, value }: { id: string; input: InputDef; value: unkn
     const options = w.options ?? []
     return (
       <select {...common} value={String(v ?? '')} onChange={e => set(e.target.value)}>
-        {!options.includes(String(v ?? '')) && <option value={String(v ?? '')}>{String(v ?? '') || 'Nenhum disponível'}</option>}
+        {!options.includes(String(v ?? '')) && <option value={String(v ?? '')}>{String(v ?? '') || tr('None available')}</option>}
         {options.map(o => (
           <option key={o} value={o}>{o}</option>
         ))}
@@ -270,9 +270,9 @@ function Widget({ id, input, value }: { id: string; input: InputDef; value: unkn
 
 /** Tempo de um nó na última execução: "0,4 s", "12 s" ou "1 min 5 s". */
 const duration = (ms: number) => {
-  if (ms < 10_000) return `${(ms / 1000).toFixed(1).replace('.', ',')} s`
+  if (ms < 10_000) return `${num(ms / 1000, 1)} s`
   const s = Math.round(ms / 1000)
-  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`
+  return s < 60 ? `${s} s` : tr('{0} min {1} s', Math.floor(s / 60), s % 60)
 }
 
 const FramesNode = memo(function FramesNode({ id, data, selected }: NodeProps<FNode>) {
@@ -285,7 +285,7 @@ const FramesNode = memo(function FramesNode({ id, data, selected }: NodeProps<FN
     return (
       <div className="fnode" data-status="error">
         <header>{data.type}</header>
-        <p className="fnode-msg">O motor instalado não tem este nó.</p>
+        <p className="fnode-msg">{tr('The installed engine does not have this node.')}</p>
       </div>
     )
   }
@@ -296,8 +296,8 @@ const FramesNode = memo(function FramesNode({ id, data, selected }: NodeProps<FN
     <div className="fnode" data-status={data.status} data-selected={selected || undefined} data-output={def.outputNode || undefined}>
       <header title={def.description || undefined}>
         <span>{title(def)}</span>
-        {data.status === 'running' && <i className="fnode-run" aria-label="Executando" />}
-        <button className="fnode-play nodrag" onClick={() => runTo(id)} title="Executar até aqui" aria-label={`Executar até ${title(def)}`}>
+        {data.status === 'running' && <i className="fnode-run" aria-label={tr('Running')} />}
+        <button className="fnode-play nodrag" onClick={() => runTo(id)} title={tr('Run up to here')} aria-label={tr('Run up to {0}', title(def))}>
           <svg width="12" height="12" viewBox="0 0 20 20" aria-hidden="true">
             <path d="M6.5 4.5v11l9-5.5z" fill="currentColor" />
           </svg>
@@ -310,14 +310,14 @@ const FramesNode = memo(function FramesNode({ id, data, selected }: NodeProps<FN
               <li key={i.name} className="fnode-port in">
                 <Handle type="target" position={Position.Left} id={`i:${i.name}`} style={{ '--c': color(i.link!) } as CSSProperties} />
                 {label(i.name)}
-                {i.optional && <small>opcional</small>}
+                {i.optional && <small>{tr('optional')}</small>}
               </li>
             ))}
           </ul>
           <ul>
             {def.outputs.map((o, n) => (
               <li key={n} className="fnode-port out">
-                {TYPE_NAMES[o.type] ?? label(o.name.toLowerCase())}
+                {TYPE_NAMES[o.type] ? tr(TYPE_NAMES[o.type]) : label(o.name.toLowerCase())}
                 <Handle type="source" position={Position.Right} id={`o${n}`} style={{ '--c': color(o.type) } as CSSProperties} />
               </li>
             ))}
@@ -333,7 +333,7 @@ const FramesNode = memo(function FramesNode({ id, data, selected }: NodeProps<FN
                 {/* Todo campo também aceita ligação (menos os especiais sem ponto), como no ComfyUI. */}
                 {type && <Handle type="target" position={Position.Left} id={`i:${i.name}`} style={{ '--c': color(type) } as CSSProperties} />}
                 <span>{label(i.name)}</span>
-                {connected.has(i.name) ? <em className="fnode-linked">vem de outro nó</em> : <Widget id={id} input={i} value={data.values[i.name]} />}
+                {connected.has(i.name) ? <em className="fnode-linked">{tr('comes from another node')}</em> : <Widget id={id} input={i} value={data.values[i.name]} />}
               </label>
             )
           })}
@@ -343,19 +343,19 @@ const FramesNode = memo(function FramesNode({ id, data, selected }: NodeProps<FN
         <div className="fnode-images">
           {data.images.map((src, n) =>
             /\.(mp4|webm|mov)($|\?)/i.test(src) ? (
-              <video key={n} src={src} controls loop muted playsInline aria-label="Vídeo do nó" />
+              <video key={n} src={src} controls loop muted playsInline aria-label={tr('Node video')} />
             ) : (
-              <img key={n} src={src} alt="Resultado do nó" />
+              <img key={n} src={src} alt={tr('Node result')} />
             ),
           )}
         </div>
       ) : def.outputNode && widgets.length === 0 ? (
-        <p className="fnode-msg">A imagem aparece aqui depois de executar.</p>
+        <p className="fnode-msg">{tr('The image shows up here after you run.')}</p>
       ) : null}
       {data.status === 'error' && data.error && <p className="fnode-msg error">{data.error}</p>}
       {(data.cached || data.ms !== undefined) && (
         <p className="fnode-time" data-cached={data.cached || undefined}>
-          {data.cached ? 'Reaproveitado da execução anterior' : duration(data.ms!)}
+          {data.cached ? tr('Reused from the previous run') : duration(data.ms!)}
         </p>
       )}
     </div>
@@ -370,8 +370,8 @@ const GroupNode = memo(function GroupNode({ id, data, selected }: NodeProps<GNod
     <div className="fgroup" style={{ '--g': data.color } as CSSProperties} data-selected={selected || undefined}>
       <NodeResizer isVisible={selected} minWidth={180} minHeight={90} onResizeStart={commit} lineClassName="fgroup-line" handleClassName="fgroup-handle" />
       <header className="fgroup-header">
-        <input className="nodrag" value={data.title} onChange={e => setGroup(id, { title: e.target.value.slice(0, 60) })} aria-label="Nome do grupo" spellCheck={false} />
-        <button className="fgroup-color nodrag" style={{ '--n': next } as CSSProperties} onClick={() => setGroup(id, { color: next })} title="Trocar cor" aria-label="Trocar cor do grupo" />
+        <input className="nodrag" value={data.title} onChange={e => setGroup(id, { title: e.target.value.slice(0, 60) })} aria-label={tr('Group name')} spellCheck={false} />
+        <button className="fgroup-color nodrag" style={{ '--n': next } as CSSProperties} onClick={() => setGroup(id, { color: next })} title={tr('Change color')} aria-label={tr('Change group color')} />
       </header>
     </div>
   )
@@ -412,11 +412,11 @@ function defaultFlow(catalog: Catalog, models: string[]) {
 function loadFlow(catalog: Catalog, models: string[]): { nodes: FlowNode[]; edges: FlowEdge[]; groups: FlowGroup[]; name: string } {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) ?? 'null')
-    if (saved?.nodes?.length) return { nodes: saved.nodes, edges: saved.edges ?? [], groups: saved.groups ?? [], name: saved.name ?? UNTITLED }
+    if (saved?.nodes?.length) return { nodes: saved.nodes, edges: saved.edges ?? [], groups: saved.groups ?? [], name: saved.name && saved.name !== 'Sem título' ? saved.name : '' } // sem nome era guardado assim até a 0.3.0
   } catch {
     // fluxo salvo corrompido: começa do fluxo padrão
   }
-  return { ...defaultFlow(catalog, models), name: UNTITLED }
+  return { ...defaultFlow(catalog, models), name: '' }
 }
 
 function Palette({ catalog, onPick, onClose }: { catalog: Catalog; onPick: (def: NodeDef) => void; onClose: () => void }) {
@@ -428,7 +428,7 @@ function Palette({ catalog, onPick, onClose }: { catalog: Catalog; onPick: (def:
     if (!q) return defs.filter(d => d.type in TITLES)
     return defs
       .filter(d => `${title(d)} ${d.title} ${d.type} ${d.category}`.toLowerCase().includes(q))
-      .sort((a, b) => Number(!(a.type in TITLES)) - Number(!(b.type in TITLES)) || title(a).localeCompare(title(b)))
+      .sort((a, b) => Number(!(a.type in TITLES)) - Number(!(b.type in TITLES)) || title(a).localeCompare(title(b), getLang()))
       .slice(0, 80)
   }, [query, catalog])
 
@@ -443,19 +443,19 @@ function Palette({ catalog, onPick, onClose }: { catalog: Catalog; onPick: (def:
 
   return (
     <div className="palette-backdrop" onMouseDown={onClose}>
-      <div className="palette" role="dialog" aria-label="Adicionar nó" onMouseDown={e => e.stopPropagation()} onKeyDown={onKey}>
+      <div className="palette" role="dialog" aria-label={tr('Add node')} onMouseDown={e => e.stopPropagation()} onKeyDown={onKey}>
         <input
           autoFocus
-          placeholder={`Buscar entre ${Object.keys(catalog).length} nós`}
+          placeholder={tr('Search {0} nodes', Object.keys(catalog).length)}
           value={query}
           onChange={e => {
             setQuery(e.target.value)
             setActive(0)
           }}
-          aria-label="Buscar nó"
+          aria-label={tr('Search node')}
         />
         <p className="palette-head">
-          {query.trim() ? (list.length === 80 ? 'Mais de 80 resultados' : `${list.length} ${list.length === 1 ? 'resultado' : 'resultados'}`) : 'Mais usados'}
+          {query.trim() ? (list.length === 80 ? tr('More than 80 results') : trn(list.length, '{0} result', '{0} results')) : tr('Most used')}
         </p>
         <ul role="listbox">
           {list.map((d, n) => (
@@ -466,7 +466,7 @@ function Palette({ catalog, onPick, onClose }: { catalog: Catalog; onPick: (def:
               </button>
             </li>
           ))}
-          {!list.length && <li className="palette-empty">Nenhum nó com esse nome.</li>}
+          {!list.length && <li className="palette-empty">{tr('No node with that name.')}</li>}
         </ul>
       </div>
     </div>
@@ -495,16 +495,16 @@ function ZoomControls() {
   const flow = useReactFlow()
   return (
     <div className="flow-zoom" role="group" aria-label="Zoom">
-      <button className="btn icon" onClick={() => flow.zoomOut({ duration: 200 })} aria-label="Afastar" title="Afastar">
+      <button className="btn icon" onClick={() => flow.zoomOut({ duration: 200 })} aria-label={tr('Zoom out')} title={tr('Zoom out')}>
         <Icon of={Minus} />
       </button>
-      <button className="flow-zoom-value" onClick={() => flow.zoomTo(1, { duration: 300 })} title="Voltar a 100%" aria-label={`Zoom ${zoom}%. Voltar a 100%`}>
+      <button className="flow-zoom-value" onClick={() => flow.zoomTo(1, { duration: 300 })} title={tr('Back to 100%')} aria-label={tr('Zoom {0}%. Back to 100%', zoom)}>
         {zoom}%
       </button>
-      <button className="btn icon" onClick={() => flow.zoomIn({ duration: 200 })} aria-label="Aproximar" title="Aproximar">
+      <button className="btn icon" onClick={() => flow.zoomIn({ duration: 200 })} aria-label={tr('Zoom in')} title={tr('Zoom in')}>
         <Icon of={Plus} />
       </button>
-      <button className="btn icon" onClick={() => flow.fitView({ ...FIT, duration: 400 })} aria-label="Ajustar à tela" title="Ajustar à tela">
+      <button className="btn icon" onClick={() => flow.fitView({ ...FIT, duration: 400 })} aria-label={tr('Fit to screen')} title={tr('Fit to screen')}>
         <Icon of={CornersOut} />
       </button>
     </div>
@@ -729,7 +729,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
     const y = Math.min(...boxes.map(b => b.y)) - 56
     const w = Math.max(...boxes.map(b => b.x + b.w)) - x + 24
     const h = Math.max(...boxes.map(b => b.y + b.h)) - y + 24
-    const [group] = toGroups([{ id: `g${Date.now().toString(36)}`, title: 'Grupo', color: GROUP_COLORS[1], x, y, w, h }])
+    const [group] = toGroups([{ id: `g${Date.now().toString(36)}`, title: tr('Group'), color: GROUP_COLORS[1], x, y, w, h }])
     setNodes(list => [{ ...group, selected: true }, ...list.map(n => ({ ...n, selected: false }))])
   }
 
@@ -747,7 +747,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
   }
 
   const resetFlow = () => {
-    show(defaultFlow(catalog, models), UNTITLED)
+    show(defaultFlow(catalog, models), '')
     setNote(null)
     setNeeds([])
   }
@@ -761,8 +761,8 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       setNeeds([])
       if (missing.length) window.api.extensionsFor(missing).then(setNeeds).catch(() => {})
       // Sem o nome do motor na tela: o formato é dito pelo tipo de arquivo.
-      const from = { frames: 'Fluxo do Frames', comfy: 'Fluxo importado', 'comfy-api': 'Fluxo importado (formato de API)' }[got.kind]
-      setNote({ kind: got.warnings.some(w => /não tem/.test(w)) ? 'error' : 'ok', text: [`${from} aberto: ${got.nodes.length} ${got.nodes.length === 1 ? 'nó' : 'nós'}.`, ...got.warnings].join(' ') })
+      const from = { frames: tr('Frames workflow'), comfy: tr('Imported workflow'), 'comfy-api': tr('Imported workflow (API format)') }[got.kind]
+      setNote({ kind: missing.length ? 'error' : 'ok', text: [trn(got.nodes.length, '{1} opened: {0} node.', '{1} opened: {0} nodes.', from), ...got.warnings].join(' ') })
     } catch (err) {
       setNote({ kind: 'error', text: message(err) })
     }
@@ -794,10 +794,10 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
 
   const saveFile = async () => {
     try {
-      const saved = await window.api.saveFlow(name === UNTITLED ? 'Fluxo' : name, toFramesFile(name, plainNodes(nodes), plainEdges(edges), plainGroups(nodes)))
+      const saved = await window.api.saveFlow(name || tr('Workflow'), toFramesFile(name, plainNodes(nodes), plainEdges(edges), plainGroups(nodes)))
       if (saved) {
         setName(saved)
-        setNote({ kind: 'ok', text: `Salvo como ${saved}.frames` })
+        setNote({ kind: 'ok', text: tr('Saved as {0}.frames', saved) })
       }
     } catch (err) {
       setNote({ kind: 'error', text: message(err) })
@@ -850,7 +850,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
     const relevant = Object.fromEntries(Object.entries(errors).filter(([id]) => !needed || needed.has(id)))
     patchNodes(n => (relevant[n.id] ? { status: 'error', error: relevant[n.id] } : n.data.status === 'error' ? { status: undefined, error: undefined } : null))
     if (Object.keys(relevant).length) {
-      setNote({ kind: 'error', text: relevant[''] ?? 'Há nós com entradas faltando. Eles estão marcados em vermelho.' })
+      setNote({ kind: 'error', text: relevant[''] ?? tr('Some nodes have missing inputs. They are marked in red.') })
       return
     }
     let request: Record<string, unknown> = prompt
@@ -859,12 +859,12 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
     const text = Object.values(prompt)
       .flatMap(n => Object.entries((n as { inputs: Record<string, unknown> }).inputs))
       .find(([k, v]) => (k === 'text' || k === 'prompt') && typeof v === 'string' && v.trim().length > 2)?.[1] as string | undefined
-    let label = text ? text.trim().replace(/\s+/g, ' ').slice(0, 80) : name
+    let label = text ? text.trim().replace(/\s+/g, ' ').slice(0, 80) : name || tr('Untitled')
     if (target) {
       const node = nodes.find(n => n.id === target)
       const def = node && isFrames(node) ? catalog[node.data.type] : undefined
       if (!def) return
-      label = `Até ${title(def)} · ${label}`
+      label = tr('Up to {0} · {1}', title(def), label)
       const only = Object.fromEntries(Object.entries(prompt).filter(([id]) => needed!.has(id)))
       if (def.outputNode) {
         request = only
@@ -890,8 +890,8 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       const res = await window.api.runFlow(request, { run: id, targets })
       const here = gen === generation.current
       if (!res.ok) {
-        const canceled = res.message === 'Geração cancelada.'
-        finish({ state: canceled ? 'canceled' : 'error', text: canceled ? 'Cancelado' : res.message })
+        const canceled = res.message === tr('Generation canceled.')
+        finish({ state: canceled ? 'canceled' : 'error', text: canceled ? tr('Canceled') : res.message })
         if (!canceled && here) {
           patchNodes(n => (res.nodeErrors[n.id] ? { status: 'error', error: res.nodeErrors[n.id] } : null))
           setNote({ kind: 'error', text: res.message })
@@ -903,7 +903,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       if (here) patchNodes(n => (n.id in request || byNode[n.id] ? { status: n.id in request ? 'done' : n.data.status, images: byNode[n.id] ?? n.data.images } : null))
       // Só imagem vira miniatura (prévias chegam como data:image; áudio, 3D e vídeo ficam sem).
       const thumb = res.results.find(r => /^data:image\/|\.(png|jpe?g|webp|gif)$/i.test(r.src))?.src
-      finish({ state: 'done', thumb, text: `Pronto em ${res.seconds}s${res.saved.length ? ` · ${res.saved.length} no histórico` : ''}` })
+      finish({ state: 'done', thumb, text: [tr('Done in {0}s', res.seconds), res.saved.length && tr('{0} in the history', res.saved.length)].filter(Boolean).join(' · ') })
       if (res.saved.length) onSaved(res.saved)
     } catch (err) {
       finish({ state: 'error', text: message(err) })
@@ -992,59 +992,59 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
           proOptions={{ hideAttribution: true }}
         >
           <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} color="#26262b" />
-          <MiniMap className="flow-minimap" nodeColor={minimapColor} nodeStrokeWidth={0} nodeBorderRadius={6} bgColor="#0b0b0d" maskColor="rgb(0 0 0 / 0.55)" pannable zoomable ariaLabel="Minimapa do fluxo" />
+          <MiniMap className="flow-minimap" nodeColor={minimapColor} nodeStrokeWidth={0} nodeBorderRadius={6} bgColor="#0b0b0d" maskColor="rgb(0 0 0 / 0.55)" pannable zoomable ariaLabel={tr('Workflow minimap')} />
           <Panel position="bottom-left">
             <ZoomControls />
           </Panel>
         </ReactFlow>
 
         <div className="flow-bar left">
-          <input className="flow-name nodrag" value={name} onChange={e => setName(e.target.value.slice(0, 80))} aria-label="Nome do fluxo" spellCheck={false} />
+          <input className="flow-name nodrag" value={name} placeholder={tr('Untitled')} onChange={e => setName(e.target.value.slice(0, 80))} aria-label={tr('Workflow name')} spellCheck={false} />
           {/* Janela estreita: os rótulos somem (flow.css) e fica o ícone, com o nome no aria-label e na dica. */}
-          <button className="btn" onClick={openFile} title="Abrir (Ctrl+O)" aria-label="Abrir">
+          <button className="btn" onClick={openFile} title={tr('Open (Ctrl+O)')} aria-label={tr('Open')}>
             <Icon of={FolderOpen} />
-            <span className="lbl">Abrir</span>
+            <span className="lbl">{tr('Open')}</span>
           </button>
-          <button className="btn" onClick={saveFile} title="Salvar (Ctrl+S)" aria-label="Salvar">
+          <button className="btn" onClick={saveFile} title={tr('Save (Ctrl+S)')} aria-label={tr('Save')}>
             <Icon of={FloppyDisk} />
-            <span className="lbl">Salvar</span>
+            <span className="lbl">{tr('Save')}</span>
           </button>
           <span className="flow-sep" />
-          <button className="btn icon" onClick={undo} title="Desfazer (Ctrl+Z)" aria-label="Desfazer">
+          <button className="btn icon" onClick={undo} title={tr('Undo (Ctrl+Z)')} aria-label={tr('Undo')}>
             <Icon of={ArrowCounterClockwise} />
           </button>
-          <button className="btn icon" onClick={redo} title="Refazer (Ctrl+Y)" aria-label="Refazer">
+          <button className="btn icon" onClick={redo} title={tr('Redo (Ctrl+Y)')} aria-label={tr('Redo')}>
             <Icon of={ArrowClockwise} />
           </button>
-          <button className="btn" onClick={() => openPalette()} title="Adicionar nó (/)" aria-label="Adicionar nó">
+          <button className="btn" onClick={() => openPalette()} title={tr('Add node (/)')} aria-label={tr('Add node')}>
             <Icon of={Plus} />
-            <span className="lbl">Adicionar nó</span>
+            <span className="lbl">{tr('Add node')}</span>
           </button>
-          <button className="btn" onClick={resetFlow} title="Troca pelo fluxo padrão (dá para desfazer)" aria-label="Fluxo padrão">
+          <button className="btn" onClick={resetFlow} title={tr('Replaces this with the default workflow (you can undo)')} aria-label={tr('Default workflow')}>
             <Icon of={ArrowsCounterClockwise} />
-            <span className="lbl">Fluxo padrão</span>
+            <span className="lbl">{tr('Default workflow')}</span>
           </button>
         </div>
 
         <div className="flow-bar right">
           {active.length > 0 && (
-            <button className="btn" onClick={() => window.api.cancel('flow')} title="Cancela tudo o que está na fila do editor">
-              Cancelar tudo
+            <button className="btn" onClick={() => window.api.cancel('flow')} title={tr("Cancels everything in the editor's queue")}>
+              {tr('Cancel all')}
             </button>
           )}
-          <button className="btn primary" onClick={() => run()} title="Executar (Ctrl+Enter). Dá para executar de novo enquanto roda: entra na fila.">
+          <button className="btn primary" onClick={() => run()} title={tr('Run (Ctrl+Enter). You can run again while it is running: it joins the queue.')}>
             <Play size={18} weight="fill" aria-hidden="true" />
-            {active.length ? `Executar · ${active.length} na fila` : 'Executar'}
+            {active.length ? tr('Run · {0} in queue', active.length) : tr('Run')}
           </button>
         </div>
 
         {runs.length > 0 && (
-          <section className="flow-queue" aria-label="Fila de execuções">
+          <section className="flow-queue" aria-label={tr('Run queue')}>
             <header>
-              <b>Fila</b>
+              <b>{tr('Queue')}</b>
               {runs.some(r => r.state !== 'waiting' && r.state !== 'running') && (
                 <button className="link" onClick={() => setRuns(list => list.filter(r => r.state === 'waiting' || r.state === 'running'))}>
-                  Limpar
+                  {tr('Clear')}
                 </button>
               )}
             </header>
@@ -1057,16 +1057,16 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
                   </span>
                   <span className="flow-queue-state" role="status">
                     {r.state === 'waiting'
-                      ? `Na fila · ${active.findIndex(a => a.id === r.id) + 1}º`
+                      ? tr('In queue · number {0}', active.findIndex(a => a.id === r.id) + 1)
                       : r.state === 'running'
                         ? r.progress
-                          ? `${r.progress.done} / ${r.progress.total} passos`
-                          : 'Executando'
+                          ? tr('{0} / {1} steps', r.progress.done, r.progress.total)
+                          : tr('Running')
                         : r.text}
                   </span>
                   {(r.state === 'waiting' || r.state === 'running') && (
-                    <button className="btn small" onClick={() => window.api.cancelRun(r.id)} aria-label={`Cancelar execução ${i + 1}`}>
-                      Cancelar
+                    <button className="btn small" onClick={() => window.api.cancelRun(r.id)} aria-label={tr('Cancel run {0}', i + 1)}>
+                      {tr('Cancel')}
                     </button>
                   )}
                 </li>
@@ -1080,11 +1080,10 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
             {needs.map(x => (
               <p key={x.id}>
                 <span>
-                  Este fluxo precisa da extensão <b>{x.title}</b>
-                  {x.installed ? ', que está desligada.' : '.'}
+                  {x.installed ? tr('This workflow needs the extension {0}, which is off.', x.title) : tr('This workflow needs the extension {0}.', x.title)}
                 </span>
                 <button className="btn small primary" onClick={() => onNeedExtension(x.id)}>
-                  {x.installed ? 'Ligar' : 'Instalar'}
+                  {x.installed ? tr('Turn on') : tr('Install')}
                 </button>
               </p>
             ))}
@@ -1096,11 +1095,11 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
           </p>
         )}
         <p className="flow-hint">
-          Arraste um fluxo para abrir · "/" adiciona nó · Shift + arrastar seleciona · Ctrl+G agrupa · Ctrl+Z desfaz · Ctrl+C / Ctrl+V copiam
+          {tr('Drop a workflow to open it · "/" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+Z undoes · Ctrl+C / Ctrl+V copy')}
         </p>
         {dragging && (
           <div className="flow-drop" aria-hidden="true">
-            Solte para abrir o fluxo
+            {tr('Drop to open the workflow')}
           </div>
         )}
 
@@ -1129,12 +1128,12 @@ export const FlowEditor = memo(function FlowEditor({ models, onSaved, incoming, 
       .then(info => setCatalog(parseCatalog(info)))
       .catch(err => setError(message(err)))
   }, [])
-  if (error) return <p className="flow-loading">Não consegui ler os nós do motor: {error}</p>
+  if (error) return <p className="flow-loading">{tr("I could not read the engine's nodes: {0}", error)}</p>
   if (!catalog)
     return (
       <div className="flow-loading">
         <Galaxy />
-        <p>Lendo os nós do motor…</p>
+        <p>{tr("Reading the engine's nodes…")}</p>
       </div>
     )
   return (

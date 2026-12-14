@@ -1,6 +1,7 @@
 // @ts-check
 // Lógica pura do editor de nós: catálogo do motor, grafo do editor <-> pedido do motor.
 // Sem React e sem Electron, para rodar nos testes com `node --test`.
+import { tr } from '../../i18n.mjs'
 
 /**
  * @typedef {{ kind: 'int' | 'float' | 'text' | 'bool' | 'combo' | 'color' | 'raw', accepts: string, default: unknown, min?: number, max?: number, step?: number,
@@ -154,7 +155,7 @@ export function toPrompt(nodes, edges, catalog) {
   const errors = {}
   const byId = new Map(nodes.map(n => [n.id, n]))
   const outputs = nodes.filter(n => catalog[n.type]?.outputNode)
-  if (!outputs.length) return { prompt: {}, errors: { '': 'Adicione um nó de saída, como Salvar imagem.' } }
+  if (!outputs.length) return { prompt: {}, errors: { '': tr('Add an output node, such as Save image.') } }
 
   // Caminha para trás a partir das saídas.
   const needed = new Set(outputs.map(n => n.id))
@@ -170,7 +171,7 @@ export function toPrompt(nodes, edges, catalog) {
     const node = byId.get(id)
     const def = node && catalog[node.type]
     if (!node || !def) {
-      if (node) errors[id] = `O motor não tem o nó "${node.type}".`
+      if (node) errors[id] = tr('The engine does not have the node "{0}".', node.type)
       continue
     }
     /** @type {Record<string, unknown>} */
@@ -181,7 +182,7 @@ export function toPrompt(nodes, edges, catalog) {
       const edge = edges.find(e => e.target === id && e.targetHandle === `i:${input.name}`)
       if (edge) inputs[input.name] = [edge.source, Number(edge.sourceHandle.slice(1))]
       else if (input.widget) inputs[input.name] = node.values[input.name] ?? input.widget.default
-      else if (!input.optional) errors[id] ??= `Falta ligar a entrada "${input.name}".`
+      else if (!input.optional) errors[id] ??= tr('The input "{0}" is not connected.', input.name)
     }
     prompt[id] = { class_type: node.type, inputs }
   }

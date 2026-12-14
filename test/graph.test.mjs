@@ -56,7 +56,7 @@ test('nó solto e incompleto fica fora do pedido; entrada obrigatória faltando 
 
 test('sem nó de saída o editor avisa antes de chamar o motor', () => {
   const { errors } = toPrompt([{ id: 'a', type: 'EmptyLatentImage', position: { x: 0, y: 0 }, values: {} }], [], catalog)
-  assert.match(errors[''], /Salvar imagem/)
+  assert.match(errors[''], /Save image/)
 })
 
 test('compatibilidade de tipos', () => {

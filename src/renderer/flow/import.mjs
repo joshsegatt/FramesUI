@@ -2,6 +2,7 @@
 // Abrir fluxos: formato do Frames, fluxo do editor do ComfyUI (.json, com subgrafos) e pedido de API do ComfyUI,
 // inclusive embutidos numa imagem .png. Puro e sem Buffer, para rodar no navegador e nos testes.
 import { defaultValues, fromPrompt, layout } from './graph.mjs'
+import { tr, trn } from '../../i18n.mjs'
 
 /** @typedef {import('./graph.mjs').Catalog} Catalog */
 /** @typedef {import('./graph.mjs').FlowNode} FlowNode */
@@ -21,7 +22,7 @@ export const toFramesFile = (name, nodes, edges, groups = []) => ({ format: FRAM
 const cleanGroups = list =>
   (Array.isArray(list) ? list : [])
     .filter(g => g && [g.x, g.y, g.w, g.h].every(n => Number.isFinite(n)))
-    .map((g, i) => ({ id: String(g.id ?? `g${i}`), title: String(g.title ?? 'Grupo').replace(/ComfyUI/g, 'Frames'), color: /^#[0-9a-f]{3,8}$/i.test(g.color) ? g.color : '#8a8a94', x: g.x, y: g.y, w: g.w, h: g.h }))
+    .map((g, i) => ({ id: String(g.id ?? `g${i}`), title: String(g.title ?? tr('Group')).replace(/ComfyUI/g, 'Frames'), color: /^#[0-9a-f]{3,8}$/i.test(g.color) ? g.color : '#8a8a94', x: g.x, y: g.y, w: g.w, h: g.h }))
 
 /**
  * Textos guardados num PNG (blocos tEXt e iTXt sem compressão), por palavra-chave.
@@ -69,13 +70,13 @@ export function readFlowFile(name, bytes) {
   if (bytes[0] === 0x89 && bytes[1] === 0x50) {
     const text = pngText(bytes)
     const raw = text.workflow ?? text.prompt
-    if (!raw) throw new Error(`A imagem "${name}" não traz um fluxo dentro.`)
+    if (!raw) throw new Error(tr('The image "{0}" does not contain a workflow.', name))
     return JSON.parse(raw)
   }
   try {
     return JSON.parse(new TextDecoder('utf-8').decode(bytes).replace(/^﻿/, ''))
   } catch {
-    throw new Error(`"${name}" não é um arquivo de fluxo válido.`)
+    throw new Error(tr('"{0}" is not a valid workflow file.', name))
   }
 }
 
@@ -113,7 +114,7 @@ function flatten(graph, subgraphs, prefix, warnings, depth = 0) {
     const def = subgraphs.get(host.type)
     if (!def) continue
     if (depth > 8) {
-      warnings.push('Subgrafos aninhados demais foram ignorados.')
+      warnings.push(tr('Subgraphs nested too deep were ignored.'))
       continue
     }
     const inner = flatten(def, subgraphs, `${host.id}:`, warnings, depth + 1)
@@ -199,7 +200,7 @@ function simplify(nodes, links, catalog, warnings) {
       drop()
     }
   }
-  if (notes) warnings.push(`${notes} ${notes === 1 ? 'nota foi deixada' : 'notas foram deixadas'} de fora.`)
+  if (notes) warnings.push(trn(notes, '{0} note was left out.', '{0} notes were left out.'))
   return { nodes, links }
 }
 
@@ -263,8 +264,8 @@ export function fromWorkflow(workflow, catalog) {
     }
     edges.push({ id: `${l.origin_id}:${l.origin_slot}-${l.target_id}:${name}`, source: l.origin_id, sourceHandle: `o${l.origin_slot}`, target: l.target_id, targetHandle: `i:${name}` })
   }
-  if (lost) warnings.push(`${lost} ${lost === 1 ? 'ligação não pôde ser refeita' : 'ligações não puderam ser refeitas'}.`)
-  if (missing.size) warnings.push(`O motor instalado não tem: ${[...missing].join(', ')}.`)
+  if (lost) warnings.push(trn(lost, '{0} connection could not be restored.', '{0} connections could not be restored.'))
+  if (missing.size) warnings.push(tr('The installed engine does not have: {0}.', [...missing].join(', ')))
 
   // Subgrafo aberto traz posições de outro plano: reorganiza tudo para não sobrepor (e aí os grupos não batem mais).
   const placed = subgraphs.size ? layout(nodes, edges, catalog) : nodes
@@ -288,14 +289,14 @@ export function importFlow(json, catalog) {
   const data = /** @type {any} */ (json)
   if (data?.format === FRAMES_FORMAT && Array.isArray(data.nodes) && Array.isArray(data.edges)) {
     const missing = [...new Set(data.nodes.map((/** @type {FlowNode} */ n) => n.type).filter((/** @type {string} */ t) => !(t in catalog)))]
-    return { nodes: data.nodes, edges: data.edges, groups: cleanGroups(data.groups), warnings: missing.length ? [`O motor instalado não tem: ${missing.join(', ')}.`] : [], kind: 'frames' }
+    return { nodes: data.nodes, edges: data.edges, groups: cleanGroups(data.groups), warnings: missing.length ? [tr('The installed engine does not have: {0}.', missing.join(', '))] : [], kind: 'frames' }
   }
   if (Array.isArray(data?.nodes)) return fromWorkflow(data, catalog)
   const values = data && typeof data === 'object' ? Object.values(data) : []
   if (values.length && values.every(v => v && typeof v === 'object' && typeof v.class_type === 'string')) {
     const { nodes, edges } = fromPrompt(data, catalog)
     const missing = [...new Set(nodes.map(n => n.type).filter(t => !(t in catalog)))]
-    return { nodes, edges, groups: [], warnings: missing.length ? [`O motor instalado não tem: ${missing.join(', ')}.`] : [], kind: 'comfy-api' }
+    return { nodes, edges, groups: [], warnings: missing.length ? [tr('The installed engine does not have: {0}.', missing.join(', '))] : [], kind: 'comfy-api' }
   }
-  throw new Error('Este arquivo não é um fluxo que o Frames reconheça.')
+  throw new Error(tr('This file is not a workflow that Frames recognizes.'))
 }

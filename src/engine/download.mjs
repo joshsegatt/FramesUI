@@ -4,6 +4,7 @@ import { closeSync, createWriteStream, existsSync, mkdirSync, openSync, readSync
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { tr } from '../i18n.mjs'
 
 // Pastas de modelo que o motor conhece; nada fora delas é gravado.
 export const MODEL_DIRS = new Set([
@@ -28,12 +29,12 @@ export function checkModelFile(file, hosts = ALLOWED_HOSTS) {
   try {
     url = new URL(file.url)
   } catch {
-    throw new Error(`Endereço inválido para ${file.name}.`)
+    throw new Error(tr('Invalid address for {0}.', file.name))
   }
   const local = url.hostname === '127.0.0.1' && hosts.includes('127.0.0.1') // só nos testes
-  if ((url.protocol !== 'https:' && !local) || !hosts.includes(url.hostname)) throw new Error(`Download de ${url.hostname} não é permitido.`)
-  if (!MODEL_DIRS.has(file.directory)) throw new Error(`Pasta de modelo desconhecida: ${file.directory}.`)
-  if (!file.name || file.name !== path.basename(file.name) || !/\.(safetensors|gguf|ckpt|pt|pth|bin)$/i.test(file.name)) throw new Error(`Nome de arquivo inválido: ${file.name}.`)
+  if ((url.protocol !== 'https:' && !local) || !hosts.includes(url.hostname)) throw new Error(tr('Downloads from {0} are not allowed.', url.hostname))
+  if (!MODEL_DIRS.has(file.directory)) throw new Error(tr('Unknown model folder: {0}.', file.directory))
+  if (!file.name || file.name !== path.basename(file.name) || !/\.(safetensors|gguf|ckpt|pt|pth|bin)$/i.test(file.name)) throw new Error(tr('Invalid file name: {0}.', file.name))
   return url
 }
 
@@ -59,7 +60,7 @@ export function checkSafetensors(file) {
     for (const [k, v] of Object.entries(meta)) if (k !== '__metadata__') end = Math.max(end, /** @type {any} */ (v).data_offsets?.[1] ?? 0)
     if (8 + len + end > size) throw new Error('dados')
   } catch {
-    throw new Error(`O arquivo ${path.basename(file)} chegou corrompido.`)
+    throw new Error(tr('The file {0} arrived corrupted.', path.basename(file)))
   } finally {
     closeSync(fd)
   }
@@ -90,7 +91,7 @@ export async function downloadModel(file, modelsDir, { onProgress = () => {}, si
     await res.body?.cancel()
     return finish(part, dest)
   }
-  if (!res.ok || !res.body) throw new Error(`O servidor respondeu ${res.status} para ${file.name}.`)
+  if (!res.ok || !res.body) throw new Error(tr('The server answered {0} for {1}.', res.status, file.name))
   // 206: o servidor aceitou continuar; 200: mandou o arquivo inteiro de novo.
   const resumed = res.status === 206
   const start = resumed ? have : 0
@@ -103,7 +104,7 @@ export async function downloadModel(file, modelsDir, { onProgress = () => {}, si
     onProgress({ received, total })
   })
   await pipeline(body, createWriteStream(part, { flags: resumed ? 'a' : 'w' }), { signal })
-  if (total && statSync(part).size !== total) throw new Error(`Download incompleto de ${file.name}. Tente de novo para continuar.`)
+  if (total && statSync(part).size !== total) throw new Error(tr('The download of {0} is incomplete. Try again to continue.', file.name))
   return finish(part, dest)
 }
 

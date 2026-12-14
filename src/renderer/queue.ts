@@ -1,4 +1,5 @@
 // Fila das abas Imagem e Vídeo: os pedidos que ainda não terminaram, na ordem em que o motor vai rodar.
+import { tr, trn } from '../i18n.mjs'
 import type { RunEvent } from './frames.d.ts'
 
 export interface Run {
@@ -42,10 +43,10 @@ export const onRunEvent = (runs: Run[], ev: RunEvent, now = Date.now()): Run[] =
  */
 export function runState(runs: Run[], run: Run, engine: 'on' | 'waking' | 'asleep', flow: number): { title: string; detail: string } {
   if (run.tool && run.started) return { title: run.tool, detail: '' }
-  if (run.progress) return { title: `${run.progress.done} / ${run.progress.total}`, detail: 'passos' }
+  if (run.progress) return { title: `${run.progress.done} / ${run.progress.total}`, detail: tr('steps') }
   const ahead = runs.findIndex(r => r.id === run.id)
-  if (ahead > 0) return { title: 'Na fila', detail: ahead === 1 ? 'Começa quando a geração da frente terminar' : `Começa depois de ${ahead} gerações` }
-  if (engine !== 'on') return { title: 'Acordando o motor', detail: 'Ele dormia para liberar a memória' }
-  if (!run.started && flow > 0) return { title: 'Na fila', detail: 'Começa quando a aba Fluxo terminar' }
-  return { title: 'Carregando o modelo', detail: 'A primeira geração demora mais' }
+  if (ahead > 0) return { title: tr('Queued'), detail: trn(ahead, 'Starts when the generation ahead finishes', 'Starts after {0} generations') }
+  if (engine !== 'on') return { title: tr('Waking the engine'), detail: tr('It was asleep to free memory') }
+  if (!run.started && flow > 0) return { title: tr('Queued'), detail: tr('Starts when the Workflow tab finishes') }
+  return { title: tr('Loading the model'), detail: tr('The first generation takes longer') }
 }

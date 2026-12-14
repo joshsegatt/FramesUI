@@ -1,11 +1,13 @@
 // Cabe na placa? Download inteiro (modelo, texto e VAE) contra a memória da placa e do PC, os dois lidos do motor e do sistema.
 // Usado no seletor de modelo, na galeria de fluxos prontos, no Modo App e na página Modelos.
 
+import { num, tr } from '../i18n.mjs'
+
 export type Fit = { level: 'ok' | 'slow' | 'no'; short: string; text: string }
 
-export const gbs = (bytes: number) => `${(bytes / 2 ** 30).toFixed(1).replace('.', ',')} GB`
+export const gbs = (bytes: number) => tr('{0} GB', num(bytes / 2 ** 30, 1))
 /** Tamanho de arquivo: MB abaixo de 1 GB (um VAE de 300 MB não vira "0,3 GB" nem um arquivo pequeno "0,0 GB"). */
-export const size = (bytes: number) => (bytes < 2 ** 30 ? `${Math.max(1, Math.round(bytes / 2 ** 20))} MB` : gbs(bytes))
+export const size = (bytes: number) => (bytes < 2 ** 30 ? tr('{0} MB', Math.max(1, Math.round(bytes / 2 ** 20))) : gbs(bytes))
 
 /** Nome de arquivo de modelo para gente: sem extensão, sem sublinhados, cada palavra com maiúscula. O mesmo na legenda, no painel e em Modelos.
  * A subpasta fica ("SDXL/Base"): dois arquivos de mesmo nome em pastas diferentes não podem virar o mesmo nome. */
@@ -24,8 +26,8 @@ export const modelName = (file: string) =>
 export function fitOf(bytes: number, vramGb: number, ramGb: number): Fit | null {
   if (!vramGb || !bytes) return null
   const need = bytes / 2 ** 30
-  if (need <= vramGb) return { level: 'ok', short: 'Cabe na placa', text: `Cabe na placa de ${vramGb} GB` }
-  if (need <= vramGb * 2.2 && need <= ramGb * 0.75) return { level: 'ok', short: 'Cabe na placa', text: `Cabe na placa de ${vramGb} GB: o motor carrega uma parte por vez` }
-  if (need <= vramGb + ramGb) return { level: 'slow', short: 'Fica lento', text: `Fica lento: grande para a placa de ${vramGb} GB e os ${ramGb} GB do PC` }
-  return { level: 'no', short: 'Não cabe', text: `Não cabe: pede ${gbs(bytes)}, a placa tem ${vramGb} GB e o PC ${ramGb} GB` }
+  if (need <= vramGb) return { level: 'ok', short: tr('Fits on the card'), text: tr('Fits on the {0} GB card', vramGb) }
+  if (need <= vramGb * 2.2 && need <= ramGb * 0.75) return { level: 'ok', short: tr('Fits on the card'), text: tr('Fits on the {0} GB card: the engine loads one part at a time', vramGb) }
+  if (need <= vramGb + ramGb) return { level: 'slow', short: tr('Will be slow'), text: tr("Will be slow: large for the {0} GB card and the PC's {1} GB", vramGb, ramGb) }
+  return { level: 'no', short: tr('Does not fit'), text: tr('Does not fit: it needs {0}, the card has {1} GB and the PC {2} GB', gbs(bytes), vramGb, ramGb) }
 }

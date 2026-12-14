@@ -1,7 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { setLang } from '../i18n.mjs'
 import './styles.css'
+
+setLang(window.api.lang.lang)
+document.documentElement.lang = window.api.lang.lang
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
