@@ -33,6 +33,7 @@ export function Showcase({ motion, onRecreate }: { motion: boolean; onRecreate: 
     if (!v) return
     v.currentTime = 0
     if (!paused) v.play().catch(() => {}) // trocou de cena antes de tocar
+    return () => v.pause() // a que sai fica parada por baixo, sem gastar a placa à toa
   }, [now]) // eslint-disable-line react-hooks/exhaustive-deps
   const go = (next: number) => {
     if (next === now) return
