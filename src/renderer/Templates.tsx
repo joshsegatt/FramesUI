@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fitOf, gbs } from './fit'
+import { downloadText } from '../engine/speed.mjs'
 import { msg, tr, trn } from '../i18n.mjs'
 import type { BootInfo, DownloadEvent, Template } from './frames'
 
@@ -167,7 +168,7 @@ export function Templates({ boot, onUse, onNodes, onExtension }: Props) {
                 {p ? (
                   <div className="tpl-progress" role="progressbar" aria-label={tr('Downloading {0}', t.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
                     <span>
-                      {tr('File {0} of {1} · {2}%', p.index, p.count, pct)}
+                      {downloadText(p)}
                     </span>
                     <i style={{ width: `${pct}%` }} />
                   </div>

@@ -53,7 +53,6 @@
   "Copies versions, card, disk and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.": "复制版本、显卡、磁盘和最近的错误信息，不含你的文件夹和姓名。不会发送任何内容：你可以粘贴到任何地方。",
   "Copy diagnostics": "复制诊断信息",
   "Copy image": "复制图像",
-  "Could not download {0} ({1}).": "无法下载 {0}（{1}）。",
   "Could not run \"{0}\": {1}": "无法运行“{0}”：{1}",
   "Count": "数量",
   "Create image": "创建图像",
@@ -386,7 +385,6 @@
   "That result is no longer in the history.": "该结果已不在历史记录中。",
   "The code of {0} is different from the reviewed version and was not loaded. Remove it and install it again.": "{0} 的代码与审核过的版本不一致，未被加载。请移除后重新安装。",
   "The diagnostics go to the clipboard, without your folder or your name. Paste them in a message to whoever sent you Frames.": "诊断信息会复制到剪贴板，不含你的文件夹和姓名。请把它粘贴到消息中，发给把 Frames 给你的人。",
-  "The download of {0} is incomplete. Try again to continue.": "{0} 的下载不完整。请重试以继续。",
   "The downloaded code is not the version Frames reviewed. Nothing was installed.": "下载的代码不是 Frames 审核过的版本。未安装任何内容。",
   "The downloaded code is version {0}, not {1}.": "下载的代码是版本 {0}，而不是 {1}。",
   "The edit model did not come with the installed engine.": "已安装的引擎没有附带编辑模型。",
@@ -621,5 +619,13 @@
   },
   "{1} opened: {0} nodes.": {
     "other": "{1} 已打开：{0} 个节点。"
-  }
+  },
+  "{0} MB/s": "{0} MB/s",
+  "{0} min left": "剩余 {0} 分钟",
+  "{0} h {1} min left": "剩余 {0} 小时 {1} 分钟",
+  "waiting for the connection": "正在等待网络恢复",
+  "{0} of {1} GB": "{0} / {1} GB",
+  "There is not enough disk space for {0}: it needs {1} GB more.": "磁盘空间不足，无法下载 {0}：还差 {1} GB。",
+  "The connection dropped while downloading {0}. Try again to continue where it stopped.": "下载 {0} 时连接中断。请重试，将从中断处继续。",
+  "The file {0} changed on the server during the download. Try again.": "下载期间服务器上的文件 {0} 发生了变化。请重试。"
 }

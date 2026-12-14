@@ -53,7 +53,6 @@
   "Copies versions, card, disk and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.": "Kopiert Versionen, Grafikkarte, Datenträger und die letzten Fehler, ohne deinen Ordner und deinen Namen. Es wird nichts gesendet: Du fügst es ein, wo du willst.",
   "Copy diagnostics": "Diagnose kopieren",
   "Copy image": "Bild kopieren",
-  "Could not download {0} ({1}).": "{0} konnte nicht heruntergeladen werden ({1}).",
   "Could not run \"{0}\": {1}": "„{0}“ konnte nicht ausgeführt werden: {1}",
   "Count": "Anzahl",
   "Create image": "Bild erstellen",
@@ -387,7 +386,6 @@
   "That result is no longer in the history.": "Dieses Ergebnis ist nicht mehr im Verlauf.",
   "The code of {0} is different from the reviewed version and was not loaded. Remove it and install it again.": "Der Code von {0} weicht von der geprüften Version ab und wurde nicht geladen. Entferne die Erweiterung und installiere sie neu.",
   "The diagnostics go to the clipboard, without your folder or your name. Paste them in a message to whoever sent you Frames.": "Die Diagnose landet in der Zwischenablage, ohne deinen Ordner und deinen Namen. Füge sie in eine Nachricht an die Person ein, von der du Frames hast.",
-  "The download of {0} is incomplete. Try again to continue.": "Der Download von {0} ist unvollständig. Versuch es erneut, um fortzufahren.",
   "The downloaded code is not the version Frames reviewed. Nothing was installed.": "Der heruntergeladene Code ist nicht die von Frames geprüfte Version. Es wurde nichts installiert.",
   "The downloaded code is version {0}, not {1}.": "Der heruntergeladene Code hat die Version {0}, nicht {1}.",
   "The edit model did not come with the installed engine.": "Das Bearbeitungsmodell war bei der installierten Engine nicht dabei.",
@@ -632,5 +630,13 @@
   "{1} opened: {0} nodes.": {
     "one": "{1} geöffnet: {0} Node.",
     "other": "{1} geöffnet: {0} Nodes."
-  }
+  },
+  "{0} MB/s": "{0} MB/s",
+  "{0} min left": "noch {0} Min.",
+  "{0} h {1} min left": "noch {0} Std. {1} Min.",
+  "waiting for the connection": "wartet auf die Verbindung",
+  "{0} of {1} GB": "{0} von {1} GB",
+  "There is not enough disk space for {0}: it needs {1} GB more.": "Nicht genug Speicherplatz für {0}: Es fehlen {1} GB.",
+  "The connection dropped while downloading {0}. Try again to continue where it stopped.": "Die Verbindung wurde beim Herunterladen von {0} unterbrochen. Versuche es erneut, um dort weiterzumachen.",
+  "The file {0} changed on the server during the download. Try again.": "Die Datei {0} wurde während des Downloads auf dem Server geändert. Versuche es erneut."
 }

@@ -89,6 +89,9 @@ try {
     const sample = await js(`[...document.querySelectorAll('.tpl')][0].innerText.replace(/\\n+/g, ' | ').slice(0, 140)`)
     const goals = await js(`[...document.querySelectorAll('.chips .chip-count')].map(c => Number(c.innerText))`)
     if (goals.some(n => !n)) throw new Error(`Objetivo vazio na galeria em ${lang}: ${goals}`)
+    // Mouse parado em cima de um card deixa a imagem dele maior que a caixa: não é texto cortado.
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2 })
+    await sleep(700)
     await shot(`idioma-${lang}-fluxos`)
     cut[lang].push(...(await js(CUT)))
 

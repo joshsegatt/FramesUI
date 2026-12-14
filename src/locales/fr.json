@@ -53,7 +53,6 @@
   "Copies versions, card, disk and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.": "Copie les versions, la carte, le disque et les dernières erreurs, sans votre dossier ni votre nom. Rien n’est envoyé : vous le collez où vous voulez.",
   "Copy diagnostics": "Copier le diagnostic",
   "Copy image": "Copier l’image",
-  "Could not download {0} ({1}).": "Impossible de télécharger {0} ({1}).",
   "Could not run \"{0}\": {1}": "Impossible d’exécuter « {0} » : {1}",
   "Count": "Nombre",
   "Create image": "Créer une image",
@@ -387,7 +386,6 @@
   "That result is no longer in the history.": "Ce résultat n’est plus dans l’historique.",
   "The code of {0} is different from the reviewed version and was not loaded. Remove it and install it again.": "Le code de {0} diffère de la version vérifiée et n’a pas été chargé. Supprimez-la et réinstallez-la.",
   "The diagnostics go to the clipboard, without your folder or your name. Paste them in a message to whoever sent you Frames.": "Le diagnostic est copié dans le presse-papiers, sans votre dossier ni votre nom. Collez-le dans un message à la personne qui vous a donné Frames.",
-  "The download of {0} is incomplete. Try again to continue.": "Le téléchargement de {0} est incomplet. Réessayez pour le reprendre.",
   "The downloaded code is not the version Frames reviewed. Nothing was installed.": "Le code téléchargé n’est pas la version vérifiée par Frames. Rien n’a été installé.",
   "The downloaded code is version {0}, not {1}.": "Le code téléchargé est en version {0}, pas {1}.",
   "The edit model did not come with the installed engine.": "Le modèle d’édition n’est pas fourni avec le moteur installé.",
@@ -632,5 +630,13 @@
   "{1} opened: {0} nodes.": {
     "one": "{1} ouvert : {0} nœud.",
     "other": "{1} ouvert : {0} nœuds."
-  }
+  },
+  "{0} MB/s": "{0} Mo/s",
+  "{0} min left": "encore {0} min",
+  "{0} h {1} min left": "encore {0} h {1} min",
+  "waiting for the connection": "en attente de la connexion",
+  "{0} of {1} GB": "{0} sur {1} Go",
+  "There is not enough disk space for {0}: it needs {1} GB more.": "Il n'y a pas assez d'espace disque pour {0} : il manque {1} Go.",
+  "The connection dropped while downloading {0}. Try again to continue where it stopped.": "La connexion a été coupée pendant le téléchargement de {0}. Réessayez pour reprendre là où il s'est arrêté.",
+  "The file {0} changed on the server during the download. Try again.": "Le fichier {0} a changé sur le serveur pendant le téléchargement. Réessayez."
 }

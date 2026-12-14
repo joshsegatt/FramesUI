@@ -53,7 +53,7 @@ Before downloading anything, Frames checks your disk space and your card and tel
 
 ### Write and generate
 
-No model yet? Frames suggests one that fits your card: one click downloads it and makes your first image.
+No model yet? Frames suggests one that fits your card: one click downloads it and makes your first image. Downloads use several connections at once, show speed and time left, and pick up where they stopped if the internet drops.
 
 Describe the image, choose the format and click **Generate**. Under each result you see the text and the model that made it; **Variation** generates again with everything the same and a new seed, and **Use settings** brings everything back to the panel. Click **Generate** as many times as you like: requests wait in the **Queue**, where each one can be canceled. If you go do something else, Windows tells you when the queue is done.
 
