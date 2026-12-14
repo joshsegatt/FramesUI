@@ -161,6 +161,41 @@ test('arquivo que mudou no servidor começa de novo, sem misturar as versões', 
     assert.ok(readFileSync(dest).equals(seen.data))
   }))
 
+test('versão nova menor que o .part não deixa sobra no fim', () =>
+  lab({ data: model(40 * 2 ** 20) }, async ({ get, dest, part, seen }) => {
+    const ctrl = new AbortController()
+    await assert.rejects(get({ signal: ctrl.signal, onProgress: p => p.received > 10 * 2 ** 20 && ctrl.abort() }))
+    assert.ok(existsSync(part))
+    seen.etag = '"v2"'
+    seen.data = model(2 ** 20)
+    await get()
+    assert.ok(readFileSync(dest).equals(seen.data))
+  }))
+
+test('internet lenta: o progresso anda sem esperar 1 MB por conexão', () => {
+  const data = model(200_000)
+  return lab(
+    {
+      data,
+      hook: (n, { res, head }, body) => {
+        if (n === 1) return
+        res.writeHead(206, head)
+        let at = 0
+        const t = setInterval(() => {
+          res.write(body.subarray(at, (at += 20_000)))
+          if (at >= body.length) clearInterval(t), res.end()
+        }, 200)
+        return true
+      },
+    },
+    async ({ get }) => {
+      const steps = []
+      await get({ onProgress: p => steps.push(p.received) })
+      assert.ok(steps.length >= 4, `avisos: ${steps}`)
+    }
+  )
+})
+
 test('servidor sem pedaços: baixa inteiro por uma conexão', () =>
   lab({ ranges: false }, async ({ get, dest }) => {
     await get()

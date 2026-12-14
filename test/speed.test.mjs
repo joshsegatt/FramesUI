@@ -8,6 +8,7 @@ test('texto do download: velocidade e tempo que falta', () => {
   assert.equal(paceText({ received: 0, total: 9 * GB, speed: 1.2e6 }), ' · 1.2\u00a0MB/s · 2\u00a0h\u00a05\u00a0min\u00a0left')
   assert.equal(paceText({ received: 0, total: GB, speed: null }), '', 'ainda medindo')
   assert.equal(paceText({ received: 1, total: GB, speed: 0 }), ' · waiting for the connection')
+  assert.equal(paceText({ received: 0, total: 0, speed: 0 }), ' · waiting for the connection', 'sem resposta do servidor')
   assert.equal(paceText({ received: GB, total: GB, speed: 0 }), '', 'terminado')
 })
 

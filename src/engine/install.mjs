@@ -337,11 +337,8 @@ export async function fetchWheels(uv, where, want, dir, { log, env, onProgress }
     log('Could not list the PyTorch packages ahead; uv downloads them.')
     return false
   }
-  const files = []
-  for (const url of wheelsIn(lock)) {
-    const size = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(30_000) }).then(r => (r.ok ? Number(r.headers.get('content-length')) : 0), () => 0)
-    if (size >= BIG) files.push({ url, size })
-  }
+  const sizeOf = (/** @type {string} */ url) => fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(30_000) }).then(r => (r.ok ? Number(r.headers.get('content-length')) : 0), () => 0)
+  const files = (await Promise.all(wheelsIn(lock).map(async url => ({ url, size: await sizeOf(url) })))).filter(f => f.size >= BIG)
   const total = files.reduce((n, f) => n + f.size, 0)
   let before = 0
   for (const { url, size } of files) {
@@ -371,7 +368,7 @@ async function setup(home, dir, log, step = /** @type {StepFn} */ (() => {})) {
   step(3, 4, label)
   const torch = torchArgs(gpus)
   const wheels = path.join(home, 'cache', 'wheels')
-  const meter = speedometer(p => step(3, 4, `${label} · ${tr('{0} of {1} GB', num(p.received / 2 ** 30, 1), num(p.total / 2 ** 30, 1))}${paceText(p)}`))
+  const meter = speedometer(p => p.total && step(3, 4, `${label} · ${tr('{0} of {1} GB', num(p.received / 2 ** 30, 1), num(p.total / 2 ** 30, 1))}${paceText(p)}`))
   let local
   try {
     local = await fetchWheels(uv, ['--python', python], torch, wheels, { log, env, onProgress: meter.onProgress })

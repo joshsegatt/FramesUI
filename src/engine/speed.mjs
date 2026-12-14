@@ -5,7 +5,7 @@ import { num, tr } from '../i18n.mjs'
 /** @typedef {{ received: number, total: number, speed: number | null }} Pace speed: bytes por segundo; null enquanto ainda mede, 0 com a internet parada */
 
 /**
- * Chama report no começo e a cada segundo, com a média dos últimos 5 segundos.
+ * Chama report já e a cada segundo, com a média dos últimos 5 segundos.
  * @param {(p: Pace) => void} report
  */
 export function speedometer(report) {
@@ -17,15 +17,14 @@ export function speedometer(report) {
     if (past.length > 6) past.shift()
     report({ ...now, speed: past.length > 2 ? (now.received - past[0]) / (past.length - 1) : null })
   }
-  /** @type {NodeJS.Timeout | undefined} */
-  let timer
+  const timer = setInterval(tick, 1000)
+  tick() // antes de o servidor responder, a tela já mostra que começou
   return {
     /** @param {{ received: number, total: number }} p */
     onProgress(p) {
+      if (!now.total) past.length = 0 // o que já estava no disco não é velocidade
+      if (!past.length) past.push(p.received)
       now = p
-      if (timer) return
-      timer = setInterval(tick, 1000)
-      tick()
     },
     stop: () => clearInterval(timer),
   }
@@ -36,7 +35,7 @@ const whole = text => text.replace(/ /g, '\u00a0')
 
 /** " · 38 MB/s · 2 min", ou o aviso de internet parada; vazio enquanto não há medida. @param {Pace} p */
 export function paceText({ received, total, speed }) {
-  if (speed === null || received >= total) return ''
+  if (speed === null || (total && received >= total)) return ''
   if (speed <= 0) return ` · ${tr('waiting for the connection')}`
   const minutes = Math.ceil((total - received) / speed / 60)
   const left = minutes < 60 ? tr('{0} min left', minutes) : tr('{0} h {1} min left', Math.floor(minutes / 60), minutes % 60)

@@ -74,8 +74,9 @@ const STEP = 4
 const MOST = 24
 /** Intervalo entre as medidas (ms). */
 const MEASURE = 2000
-/** Junta os bytes que chegam até este tanto antes de gravar: gravar cada pedacinho gasta processador à toa. */
+/** Junta os bytes que chegam até este tanto, ou por este tempo (ms), antes de gravar: gravar cada pedacinho gasta processador à toa. */
 const WRITE = 2 ** 20
+const WRITE_EVERY = 500
 /** Pedaço pedido por vez (bytes), sempre em ordem: no Windows, escrever muito à frente do fim do arquivo enche o vão com zeros. */
 const PIECE = 32 * 2 ** 20
 /** Conexão que acaba ajuda a mais atrasada, se ainda faltar pelo menos o dobro disto para ela. */
@@ -116,7 +117,8 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
       } catch (err) {
         halt.throwIfAborted()
         if (err instanceof Fatal) throw err
-        if (Date.now() - lastByte > giveUp) throw new Error(tr('The connection dropped while downloading {0}. Try again to continue where it stopped.', name))
+        // As 5 tentativas valem para o PC que dormiu: o tempo passou, mas a internet pode estar boa.
+        if (Date.now() - lastByte > giveUp && fails >= 5) throw new Error(tr('The connection dropped while downloading {0}. Try again to continue where it stopped.', name))
         if (lastByte !== seen) [fails, seen] = [0, lastByte] // andou desde o último erro: a espera recomeça curta
         await wait(Math.min(30_000, pause * 2 ** fails), undefined, { signal: halt })
       }
@@ -174,7 +176,9 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
         const total = Number(res.headers.get('content-length') ?? 0)
         let received = 0
         for await (const chunk of /** @type {AsyncIterable<Uint8Array>} */ (/** @type {unknown} */ (res.body))) {
-          await file.write(chunk)
+          await file.write(chunk).catch(err => {
+            throw new Fatal(err.message) // disco cheio ou desconectado
+          })
           received += chunk.length
           w.came(chunk.length)
           lastByte = Date.now()
@@ -210,7 +214,7 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
   onProgress({ received, total })
   /** Trabalho de cada conexão agora. @type {Set<Span>} */
   const active = new Set()
-  const file = await open(part, had ? 'r+' : 'w+')
+  const file = await open(part, left < total ? 'r+' : 'w+') // do zero: esvazia o que havia
   /** Guarda o que falta. O disco recebe os dados antes do mapa: depois de uma queda de energia, o mapa nunca promete o que não foi gravado. */
   const save = async () => {
     const missing = [...active, ...todo].filter(s => s.at < s.end).map(({ at, end }) => ({ at, end }))
@@ -235,6 +239,7 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
   }
   /** Uma ida ao servidor: traz o pedaço, ou o que der. @param {Span} span */
   const bring = async span => {
+    if (span.at >= span.end) return
     const w = watch()
     try {
       const res = await ask(`${span.at}-${span.end - 1}`, w.signal)
@@ -243,10 +248,11 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
       /** @type {Uint8Array[]} */
       let batch = []
       let waiting = 0
+      let wrote = Date.now()
       const flush = async () => {
         // span.end encolhe quando outra conexão assume a metade de trás; o que passar dele é dela.
         const data = Buffer.concat(batch)
-        ;[batch, waiting] = [[], 0]
+        ;[batch, waiting, wrote] = [[], 0, Date.now()]
         try {
           for (let size = Math.min(data.length, span.end - span.at), done = 0; done < size; ) done += (await file.write(data, done, size - done, span.at + done)).bytesWritten
         } catch (err) {
@@ -264,7 +270,7 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
           waiting += chunk.length
           w.came(chunk.length)
           lastByte = Date.now()
-          if (waiting >= WRITE || span.at + waiting >= span.end) await flush()
+          if (waiting >= WRITE || Date.now() - wrote > WRITE_EVERY || span.at + waiting >= span.end) await flush()
           if (span.at >= span.end) break
         }
       } finally {
@@ -276,8 +282,12 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
       w.close()
     }
   }
-  let saving = Promise.resolve()
-  const timer = setInterval(() => (saving = saving.then(save).catch(() => {})), 1000)
+  /** @type {Promise<void> | null} */
+  let saving = null
+  const timer = setInterval(() => {
+    // Disco lento: se ainda está guardando, pula esta vez.
+    saving ??= save().catch(() => {}).finally(() => (saving = null))
+  }, 1000)
   let lanes = 0
   let limit = STEP
   /** @type {unknown} */
@@ -306,7 +316,7 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
   const meter = setInterval(() => {
     const speed = received - before
     before = received
-    if (!growing || !todo.length) return
+    if (!growing || !todo.length || !speed) return // sem bytes ainda: as conexões estão abrindo
     if (speed > best * 1.15 && limit < MOST) {
       best = speed
       limit += STEP
