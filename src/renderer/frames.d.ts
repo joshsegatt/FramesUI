@@ -50,6 +50,8 @@ export type UpdateState = { state: 'downloading' | 'ready'; version: string; per
 export interface Entry {
   file: string
   prompt: string
+  /** O que o modelo recebeu, quando o texto foi traduzido. */
+  english?: string
   seed: number
   steps: number
   cfg: number
@@ -101,6 +103,8 @@ export interface AppInfo {
 export interface AppRequest {
   template: string
   text: string
+  /** Termos do estilo, em inglês. Resultados antigos já têm eles dentro do texto. */
+  add?: string
   negative: string
   format?: string
   seconds?: number
@@ -129,6 +133,7 @@ export interface Status {
 export interface GenerateParams {
   model: string
   prompt: string
+  add?: string
   negative: string
   format: string
   steps: number
@@ -170,6 +175,7 @@ export interface VideoStatus {
 
 export interface VideoParams {
   prompt: string
+  add?: string
   negative: string
   format: string
   quality: 'draft' | 'full'
@@ -214,7 +220,7 @@ export interface UpscaleInfo {
 }
 
 /** Andamento de um pedido das abas Imagem e Vídeo. start: saiu da fila e começou a rodar. */
-export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'progress'; done: number; total: number } | { type: 'preview'; src: string })
+export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translating' } | { type: 'progress'; done: number; total: number } | { type: 'preview'; src: string })
 
 type Unsubscribe = () => void
 
@@ -230,6 +236,9 @@ declare global {
       /** run: id do pedido, dado pela interface (andamento em onRun, cancelar com cancel). */
       generate(run: string, params: GenerateParams): Promise<Entry[]>
       imageModels(): Promise<ImageModel[]>
+      /** Tradução do pedido para o inglês: ligada em Ajustes e com um modelo no PC que traduz. */
+      translator(): Promise<{ on: boolean; ready: boolean }>
+      setTranslate(on: boolean): Promise<void>
       setMemory(setting: MemorySetting): Promise<BootInfo>
       extensions(): Promise<ExtensionInfo[]>
       installExtension(id: string): Promise<{ list: ExtensionInfo[]; boot: BootInfo }>

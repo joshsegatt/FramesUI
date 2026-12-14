@@ -52,7 +52,7 @@ export const Gallery = memo(function Gallery({ title, list, empty, onOpen }: { t
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(PAGE)
   const end = useRef<HTMLDivElement>(null)
-  const found = search(list, query, e => `${e.prompt} ${modelLabel(e.model)} ${e.file}`)
+  const found = search(list, query, e => `${e.prompt} ${e.english ?? ''} ${modelLabel(e.model)} ${e.file}`)
   const more = found.length > limit
   // Chegando perto do fim, entra mais uma parte.
   useEffect(() => {

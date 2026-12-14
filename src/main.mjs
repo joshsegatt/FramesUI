@@ -13,6 +13,7 @@ import { parseCatalog } from './renderer/flow/graph.mjs'
 import { adjustImage, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, usedModels } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
+import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
 import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, readExtensions, removeExtension, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
@@ -53,14 +54,14 @@ process.on('unhandledRejection', err => writeLog(`Unhandled error: ${err instanc
 
 /** @typedef {import('./engine/run.mjs').MemorySetting} MemorySetting */
 const MEMORY = ['auto', 'economy', 'max']
-/** @typedef {{ memory: MemorySetting, vramGb: number, gpu: string, lang: string }} Settings */
+/** @typedef {{ memory: MemorySetting, vramGb: number, gpu: string, lang: string, translate: boolean }} Settings */
 /** Ajustes do usuário e a placa vista na última vez (para ligar o motor já no modo certo). @returns {Settings} */
 function readSettings() {
   try {
     const s = JSON.parse(readFileSync(settingsFile, 'utf8'))
-    return { memory: MEMORY.includes(s.memory) ? s.memory : 'auto', vramGb: Number(s.vramGb) || 0, gpu: String(s.gpu ?? ''), lang: s.lang in LANGS ? s.lang : 'auto' }
+    return { memory: MEMORY.includes(s.memory) ? s.memory : 'auto', vramGb: Number(s.vramGb) || 0, gpu: String(s.gpu ?? ''), lang: s.lang in LANGS ? s.lang : 'auto', translate: s.translate !== false }
   } catch {
-    return { memory: 'auto', vramGb: 0, gpu: '', lang: 'auto' } // primeira vez, ou arquivo corrompido
+    return { memory: 'auto', vramGb: 0, gpu: '', lang: 'auto', translate: true } // primeira vez, ou arquivo corrompido
   }
 }
 /** @param {Settings} s */
@@ -426,8 +427,10 @@ let turn = Promise.resolve()
  * o próprio andamento em frames:run. O trabalho é registrado antes de tudo e o cancelar responde na hora, mesmo esperando a
  * vez ou com o motor ainda acordando (aí o pedido nem chega a ele: runGraph recusa sinal já cancelado).
  * @param {string} channel
- * @param {(run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, ...args: any[]) => Promise<unknown>} fn
- *   run: entrega o grafo ao motor e espera; seconds conta só enquanto ele roda, sem a espera na fila
+ * @param {(job: { run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, foreign?: boolean) => Promise<string> }, ...args: any[]) => Promise<unknown>} fn
+ *   run: entrega o grafo ao motor e espera; seconds conta só enquanto ele roda, sem a espera na fila.
+ *   english: o texto em inglês para este modelo (o mesmo, se já serve ou se não dá para traduzir); foreign: o pedido ao lado
+ *   foi traduzido, então um texto curto sem pista de língua ("borrado, feio") também é
  */
 const handleCreate = (channel, fn) =>
   handle(channel, async (_e, runId, ...args) => {
@@ -469,8 +472,9 @@ const handleCreate = (channel, fn) =>
       )
       return { outputs, seconds: Math.round((Date.now() - started) / 1000) }
     }
+    const english = (/** @type {string} */ text, /** @type {string} */ model, foreign = false) => toEnglish(text, model, foreign, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating' }) })
     try {
-      const result = await Promise.race([myTurn.then(() => (job.signal.aborted ? undefined : fn(run, ...args))), canceled])
+      const result = await Promise.race([myTurn.then(() => (job.signal.aborted ? undefined : fn({ run, english }, ...args))), canceled])
       finished.push(.../** @type {Entry[]} */ ([result].flat()))
       return result
     } catch (err) {
@@ -482,6 +486,57 @@ const handleCreate = (channel, fn) =>
       void notifyDone()
     }
   })
+
+// Pedido em qualquer língua (src/engine/translate.mjs): o modelo de texto que já está no PC traduz antes de gerar.
+/** Traduções já feitas: gerar de novo o mesmo texto não espera outra vez. @type {Map<string, string>} */
+const translations = new Map()
+/** O melhor tradutor instalado: nome como o motor lista e o tipo. */
+async function translator() {
+  if (!engine) return null
+  const have = await options(engine.url, 'CLIPLoader', 'clip_name')
+  for (const [file, type] of TRANSLATORS) {
+    const name = have.find(f => path.basename(f) === file)
+    if (name) return { name, type }
+  }
+  return null
+}
+/**
+ * @param {string} text @param {string} model modelo que vai receber o texto (alguns leem chinês) @param {boolean} foreign na dúvida, não é inglês
+ * @param {{ signal: AbortSignal, queued: (id: string) => void, started: () => void }} job
+ */
+async function toEnglish(text, model, foreign, { signal, queued, started }) {
+  if (!readSettings().translate || !needsEnglish(text, { ui: foreign ? '' : getLang(), chinese: readsChinese(model) })) return text
+  const known = translations.get(text)
+  if (known) return known
+  try {
+    const by = await translator()
+    if (!by || !engine) return text
+    started()
+    for (const again of [false, true]) {
+      /** @type {unknown} */
+      let answer
+      await runGraph(engine.url, translateGraph(by.name, by.type, text, again), undefined, undefined, undefined, queued, { signal, onOutputs: o => (answer = o.out?.text?.[0]) })
+      const english = readTranslation(answer, text)
+      if (!english) continue
+      if (translations.size > 200) translations.clear()
+      translations.set(text, english)
+      return english
+    }
+    writeLog('Translation: the answer was not usable; the text went as written.')
+  } catch (err) {
+    if (signal.aborted) throw err
+    // Sem tradução ainda dá para gerar: o texto vai como foi escrito.
+    writeLog(`Translation: ${inEnglish(/** @type {Error} */ (err).message)}`)
+  }
+  return text
+}
+// Situação para a tela: ligado em Ajustes e se há no PC um modelo que traduz.
+handle('frames:translator', async () => {
+  await boot()
+  return { on: readSettings().translate, ready: !!(await translator()) }
+})
+handle('frames:set-translate', (_e, on) => writeSettings({ ...readSettings(), translate: !!on }))
+
 /** @param {string | null} id */
 const cancelEngineJob = async id => {
   if (engine && id) await fetch(`${engine.url}/api/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }).catch(() => {})
@@ -650,7 +705,13 @@ handle('frames:image-models', async () => {
   return rightVersions(out, vramGb, memory.setting)
 })
 
-handleCreate('frames:generate', async (run, input) => {
+/** Termos do estilo escolhido, em inglês, depois do texto (que pode ter sido traduzido). @param {any} input */
+const withStyle = input => {
+  const add = String(input?.add ?? '').slice(0, 500)
+  return (/** @type {string} */ text) => (add && text ? `${text}, ${add}` : text)
+}
+
+handleCreate('frames:generate', async ({ run, english }, input) => {
   const { models, loras, samplers } = await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   // Só passam ao motor os campos esperados, já validados.
@@ -675,14 +736,17 @@ handleCreate('frames:generate', async (run, input) => {
   const reuse = input?.imageName ? path.basename(String(input.imageName)) : null
   if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error(tr('The input image from that generation is no longer on this computer.'))
   const strength = Math.min(1, Math.max(0.05, Number(input?.strength) || 0.6))
+  const model = template?.name ?? ckpt
+  const sent = await english(prompt, model)
+  const styled = withStyle(input)
   // O pedido é montado antes de enviar a imagem nova: modelo que não aceita imagem recusa sem deixar arquivo para trás.
-  const fit = { prompt, negative, width, height, batch, seed, image: input?.image ? 'frames_pendente.png' : reuse, strength }
+  const fit = { prompt: styled(sent), negative: await english(negative, model, sent !== prompt), width, height, batch, seed, image: input?.image ? 'frames_pendente.png' : reuse, strength }
 
   let graph
   if (template) {
     graph = imagePrompt(readTemplate(template.name), await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json())), fit).prompt
   } else {
-    graph = txt2img({ ckpt, prompt, negative, width, height, steps, cfg, seed, batch, sampler, scheduler, lora })
+    graph = txt2img({ ckpt, prompt: fit.prompt, negative: fit.negative, width, height, steps, cfg, seed, batch, sampler, scheduler, lora })
     if (fit.image) adjustImage(graph, parseCatalog(await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json()))), fit)
   }
   const image = input?.image ? await uploadImage(input.image, 'frames_imagem') : reuse
@@ -699,7 +763,7 @@ handleCreate('frames:generate', async (run, input) => {
     : { steps, cfg, model: ckpt }
   if (template) used.model = template.model
   /** @type {Entry[]} */
-  const entries = images.map(img => ({ file: img.filename, prompt, seed, ...used, width, height, seconds, at: Date.now(), graph, engine: ENGINE_TAG, params, startImage: image }))
+  const entries = images.map(img => ({ file: img.filename, prompt: styled(prompt), ...(sent !== prompt ? { english: styled(sent) } : {}), seed, ...used, width, height, seconds, at: Date.now(), graph, engine: ENGINE_TAG, params, startImage: image }))
   addHistory(entries)
   return entries
 })
@@ -1053,7 +1117,7 @@ handle('frames:app-spec', async (_e, name) => {
   }
 })
 
-handleCreate('frames:run-app', async (run, name, input) => {
+handleCreate('frames:run-app', async ({ run, english }, name, input) => {
   await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   const { t, missing } = await appTemplate(name)
@@ -1073,9 +1137,13 @@ handleCreate('frames:run-app', async (run, name, input) => {
   }
   const text = String(input?.text ?? '').slice(0, 5000)
   if (spec.controls.some(c => c.kind === 'text') && !text.trim()) throw new Error(tr('Write what you want to generate.'))
+  const sent = await english(text, t.name)
+  const negative = String(input?.negative ?? '').slice(0, 5000)
+  const styled = withStyle(input)
   const { prompt, seed, size, seconds: duration } = appPrompt(spec, {
-    text,
-    negative: String(input?.negative ?? '').slice(0, 5000),
+    text: styled(sent),
+    // A lista que veio com o fluxo foi ajustada para o modelo: vai como está.
+    negative: spec.controls.some(c => c.kind === 'negative' && c.value === negative) ? negative : await english(negative, t.name, sent !== text),
     images,
     format: typeof input?.format === 'string' ? input.format : undefined,
     seconds: Number(input?.seconds) || undefined,
@@ -1091,7 +1159,8 @@ handleCreate('frames:run-app', async (run, name, input) => {
     return {
       ...(video ? { kind: /** @type {const} */ ('video'), ...(duration ? { duration } : {}) } : {}),
       file: f.filename,
-      prompt: text || t.title,
+      prompt: styled(text) || t.title,
+      ...(sent !== text ? { english: styled(sent) } : {}),
       seed,
       steps: Number(firstValue(prompt, ['steps']) ?? 0) || 0,
       cfg: Number(firstValue(prompt, ['cfg']) ?? 0) || 0,
@@ -1192,7 +1261,7 @@ handle('frames:upload-image', async (_e, bytes) => {
   return uploadImage(bytes, 'frames_imagem')
 })
 
-handleCreate('frames:generate-video', async (run, input) => {
+handleCreate('frames:generate-video', async ({ run, english }, input) => {
   await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
@@ -1208,9 +1277,11 @@ handleCreate('frames:generate-video', async (run, input) => {
   const image = input?.image ? await uploadImage(input.image) : reuse
   const template = JSON.parse(readFileSync(path.join(templatesDir, `${t.name}.json`), 'utf8'))
   const known = await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json()))
+  const sent = await english(prompt, VIDEO_TEMPLATE)
+  const styled = withStyle(input)
   const built = videoPrompt(template, known, {
-    prompt,
-    negative: String(input?.negative ?? '').slice(0, 5000),
+    prompt: styled(sent),
+    negative: await english(String(input?.negative ?? '').slice(0, 5000), VIDEO_TEMPLATE, sent !== prompt),
     format: String(input?.format ?? '16:9'),
     quality: input?.quality === 'draft' ? 'draft' : 'full',
     seconds: Number(input?.seconds) || 3,
@@ -1226,7 +1297,8 @@ handleCreate('frames:generate-video', async (run, input) => {
   const entry = {
     kind: 'video',
     file: video.filename,
-    prompt,
+    prompt: styled(prompt),
+    ...(sent !== prompt ? { english: styled(sent) } : {}),
     seed,
     steps: Number(ks.steps),
     cfg: Number(ks.cfg),
@@ -1256,7 +1328,7 @@ const upscaleInfo = async () => {
 handle('frames:upscale-info', upscaleInfo)
 
 // input: { file } (imagem do histórico) ou { image, name } (foto do PC), com o tamanho dela e factor 2 ou 4.
-handleCreate('frames:upscale', async (run, input) => {
+handleCreate('frames:upscale', async ({ run }, input) => {
   const info = await upscaleInfo()
   if (!info) throw new Error(tr('The upscale workflow did not come with the installed engine.'))
   if (info.missing) throw new Error(tr('Download the upscale model first.'))

@@ -172,7 +172,7 @@ try {
   const shown = () => log().split('Windows notification shown.').length - 1
   const before = history().length
   const start = shown()
-  await type('.composer textarea', 'a small red boat on a calm lake')
+  await type('.composer textarea', 'um barquinho vermelho num lago calmo, placa escrito "Olá"')
   await sleep(200)
   await js('document.querySelector(".composer .btn.primary").click()')
   await js('document.querySelector(".composer .btn.primary").click()')
@@ -181,6 +181,14 @@ try {
   await sleep(1500)
   console.log('fila de 2 com a janela minimizada:', history().length - before, 'imagens,', shown() - start, 'aviso(s)')
   fail(history().length === before + 2 && shown() - start === 1, 'Deveria sair um aviso só, no fim da fila.')
+
+  // Escrito em português: o modelo recebeu inglês, com o trecho entre aspas intacto, e a tela mostra os dois.
+  const [made] = history()
+  console.log('pedido:', made.prompt, '| em inglês:', made.english)
+  fail(/red/i.test(made.english) && /boat/i.test(made.english) && made.english.includes('"Olá"') && /^um barquinho/.test(made.prompt), 'O pedido em português deveria chegar ao modelo em inglês.')
+  fail(JSON.stringify(made.graph).includes('boat') && !JSON.stringify(made.graph).includes('barquinho'), 'O pedido ao motor deveria estar em inglês.')
+  fail(/^Em inglês: /.test(await js('document.querySelector(".caption-english")?.innerText ?? ""')), 'O resultado deveria mostrar o texto em inglês.')
+  await shot('67-pedido-em-portugues')
 
   // Abrir o Frames de novo traz esta janela e fecha o segundo.
   fail(win32(pid, 'minimized') === 'True', 'A janela deveria estar minimizada.')
@@ -194,10 +202,19 @@ try {
 
   // Janela na frente: sem aviso.
   const calm = shown()
+  // Tradução desligada em Ajustes: o texto vai como foi escrito.
+  await nav('Ajustes')
+  await js(`[...document.querySelectorAll('.settings .tpl-ready input')][0].click()`)
+  await sleep(300)
+  await shot('68-ajustes-traducao')
+  await nav('Início')
+  await type('.composer textarea', 'um barquinho azul')
+  await sleep(200)
   await js('document.querySelector(".composer .btn.primary").click()')
   for (let i = 0; i < 240 && history().length < before + 3; i++) await sleep(500)
   await sleep(1500)
   console.log('com a janela em uso:', shown() - calm, 'aviso(s)')
+  fail(history()[0].prompt === 'um barquinho azul' && !history()[0].english, 'Com a tradução desligada, o texto não deveria mudar.')
   console.log('verify:first: ok')
 } catch (err) {
   console.error('verify:first: FALHOU -', err.message)
