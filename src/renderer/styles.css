@@ -2147,6 +2147,9 @@ label.model-card:hover > svg {
   box-shadow: var(--raised-shadow);
   transition: inset 0.46s var(--glide);
 }
+.formats:not(:has([aria-pressed='true']))::before {
+  display: none;
+}
 .formats button {
   display: grid;
   grid-template-rows: 22px auto;
