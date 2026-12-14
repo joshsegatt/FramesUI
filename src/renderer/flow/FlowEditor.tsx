@@ -54,7 +54,7 @@ import {
   type NodeDef,
 } from './graph.mjs'
 import { importFlow, readFlowFile, toFramesFile, type FlowGroup, type Imported } from './import.mjs'
-import { Galaxy } from '../Galaxy'
+import { Mark3D } from '../Mark3D'
 import './flow.css'
 import { getLang, msg, num, tr, trn } from '../../i18n.mjs'
 
@@ -761,7 +761,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       setNeeds([])
       if (missing.length) window.api.extensionsFor(missing).then(setNeeds).catch(() => {})
       // Sem o nome do motor na tela: o formato é dito pelo tipo de arquivo.
-      const from = { frames: tr('Frames workflow'), comfy: tr('Imported workflow'), 'comfy-api': tr('Imported workflow (API format)') }[got.kind]
+      const from = { frames: tr('FramesUI workflow'), comfy: tr('Imported workflow'), 'comfy-api': tr('Imported workflow (API format)') }[got.kind]
       setNote({ kind: missing.length ? 'error' : 'ok', text: [trn(got.nodes.length, '{1} opened: {0} node.', '{1} opened: {0} nodes.', from), ...got.warnings].join(' ') })
     } catch (err) {
       setNote({ kind: 'error', text: message(err) })
@@ -1132,7 +1132,7 @@ export const FlowEditor = memo(function FlowEditor({ models, onSaved, incoming, 
   if (!catalog)
     return (
       <div className="flow-loading">
-        <Galaxy />
+        <Mark3D top={0.42} />
         <p>{tr("Reading the engine's nodes…")}</p>
       </div>
     )

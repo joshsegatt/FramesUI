@@ -84,7 +84,7 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
     <section className="page models">
       <header>
         <h1>{tr('Models')}</h1>
-        <span>{files ? trn(files.length, '{0} file · {1} in the Frames folder', '{0} files · {1} in the Frames folder', gbs(own)) : tr('Loading…')}</span>
+        <span>{files ? trn(files.length, '{0} file · {1} in the FramesUI folder', '{0} files · {1} in the FramesUI folder', gbs(own)) : tr('Loading…')}</span>
       </header>
       {error && (
         <p className="error" role="alert">

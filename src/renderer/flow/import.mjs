@@ -22,7 +22,7 @@ export const toFramesFile = (name, nodes, edges, groups = []) => ({ format: FRAM
 const cleanGroups = list =>
   (Array.isArray(list) ? list : [])
     .filter(g => g && [g.x, g.y, g.w, g.h].every(n => Number.isFinite(n)))
-    .map((g, i) => ({ id: String(g.id ?? `g${i}`), title: String(g.title ?? tr('Group')).replace(/ComfyUI/g, 'Frames'), color: /^#[0-9a-f]{3,8}$/i.test(g.color) ? g.color : '#8a8a94', x: g.x, y: g.y, w: g.w, h: g.h }))
+    .map((g, i) => ({ id: String(g.id ?? `g${i}`), title: String(g.title ?? tr('Group')).replace(/ComfyUI/g, 'FramesUI'), color: /^#[0-9a-f]{3,8}$/i.test(g.color) ? g.color : '#8a8a94', x: g.x, y: g.y, w: g.w, h: g.h }))
 
 /**
  * Textos guardados num PNG (blocos tEXt e iTXt sem compressão), por palavra-chave.
@@ -298,5 +298,5 @@ export function importFlow(json, catalog) {
     const missing = [...new Set(nodes.map(n => n.type).filter(t => !(t in catalog)))]
     return { nodes, edges, groups: [], warnings: missing.length ? [tr('The installed engine does not have: {0}.', missing.join(', '))] : [], kind: 'comfy-api' }
   }
-  throw new Error(tr('This file is not a workflow that Frames recognizes.'))
+  throw new Error(tr('This file is not a workflow that FramesUI recognizes.'))
 }

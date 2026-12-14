@@ -44,7 +44,7 @@ mkdirSync('.verify', { recursive: true })
 clean()
 for (const d of ['output', 'input', 'models/vae', 'models/background_removal', 'models/text_encoders', 'models/diffusion_models']) mkdirSync(path.join(data, d), { recursive: true })
 symlinkSync(path.join(real, 'engine'), engineLink, 'junction')
-const art = path.resolve('src/renderer/assets/vitrine/vitrine-1.jpg')
+const art = path.resolve('src/renderer/assets/vitrine/deserto.jpg')
 const first = path.join(data, 'output', 'Frames_0.jpg')
 copyFileSync(art, first)
 const entry = n => ({ file: `Frames_${n}.jpg`, prompt: `test landscape number ${n}`, seed: n, steps: 8, cfg: 1, width: 1344, height: 768, model: 'Z-Image-Turbo Int8', seconds: 5, at: Date.now() - (n + 1) * 60_000 })
@@ -86,11 +86,9 @@ try {
   const starter = await js('document.querySelector(".starter").innerText.replace(/\\n+/g, " | ")')
   console.log('primeira imagem:', starter)
   fail(/Z-Image-Turbo Int8/.test(starter) && /Cabe na placa/.test(starter), 'O bloco deveria indicar o Z-Image-Turbo Int8 e dizer que cabe.')
-  await js(`history.replaceState(null, '', '?vitrine')`)
   await nav('Início')
   await sleep(1200)
   await shot('60-primeira-imagem')
-  await js(`history.replaceState(null, '', location.pathname)`) // o processo principal só atende o endereço exato da interface
 
   // Histórico inteiro, aos poucos, com busca.
   await nav('Histórico')

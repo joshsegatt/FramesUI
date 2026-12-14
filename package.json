@@ -1,7 +1,7 @@
 {
   "name": "frames",
   "version": "0.5.0",
-  "description": "Frames: desktop app for AI image and video generation on your own computer",
+  "description": "FramesUI: desktop app for AI image and video generation on your own computer",
   "license": "GPL-3.0-only",
   "private": true,
   "type": "module",
@@ -43,8 +43,8 @@
   "author": "Frames",
   "build": {
     "appId": "app.frames.desktop",
-    "productName": "Frames",
-    "copyright": "Frames · GPL-3.0",
+    "productName": "FramesUI",
+    "copyright": "FramesUI · GPL-3.0",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -80,11 +80,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Frames",
+      "shortcutName": "FramesUI",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "license": "LICENSE",
-      "artifactName": "Frames-Setup-${version}.exe"
+      "artifactName": "FramesUI-Setup-${version}.exe"
     },
     "publish": [
       {

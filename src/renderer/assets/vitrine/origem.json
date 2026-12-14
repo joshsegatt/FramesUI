@@ -1,14 +1,22 @@
 {
-  "vitrine-1": {
-    "origin": "Gerada pelo motor do Frames (Z-Image-Turbo Int8, 16:9, 8 passos, seed 2101)",
-    "prompt": "abstract 3D render, glossy black glass rectangular frames floating in a pitch black void, receding in perspective, a single thin orange rim light tracing the frame edges, faint floor reflection, deep black background, minimal luxury product render, sharp clean geometry"
+  "deserto": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-14: imagem no Z-Image-Turbo Int8 (1536×864, 8 passos, seed 7); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5 s, seed 11). Som retirado.",
+    "prompt": "Cinematic wide shot, a lone astronaut seen from behind walking across vast orange sand dunes at dusk toward a colossal glowing rectangular portal of warm white light standing upright in the desert, long shadow, footprints, dust haze, volumetric light, anamorphic lens, film grain, deep teal sky with first stars, epic scale, shot on 65mm film",
+    "motion": "The astronaut walks steadily away from the camera toward the glowing portal, footsteps pressing into the sand, dust drifting in the wind, the portal light gently pulsing, slow cinematic dolly forward, smooth natural motion"
   },
-  "vitrine-2": {
-    "origin": "Gerada pelo motor do Frames (Z-Image-Turbo Int8, 16:9, 8 passos, seed 2102)",
-    "prompt": "an astronaut standing on a black sand beach under a massive ringed planet at dusk, waves glowing softly, cinematic wide shot, epic scale, anamorphic film still"
+  "seda": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-14: imagem no Z-Image-Turbo Int8 (1536×864, 8 passos, seed 21); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5 s, seed 11). Som retirado.",
+    "prompt": "Cinematic full body shot of a contemporary dancer leaping in mid-air in a huge dark industrial hall, long flowing orange silk fabric sweeping around her, one strong light beam from a high window, floating dust, dramatic shadows, high fashion editorial film still",
+    "motion": "The dancer lands softly and spins, the long orange silk billows and flows through the beam of light in slow motion, dust particles float in the air, slow orbiting camera, elegant continuous motion"
   },
-  "vitrine-3": {
-    "origin": "Gerada pelo motor do Frames (Z-Image-Turbo Int8, 16:9, 8 passos, seed 2103)",
-    "prompt": "a vintage red sports car on a winding coastal cliff road at sunset, golden rim light, ocean mist, cinematic, ultra detailed, automotive photography"
+  "baleia": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-14: imagem no Z-Image-Turbo Int8 (1536×864, 8 passos, seed 21); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5 s, seed 11). Som retirado.",
+    "prompt": "Cinematic surreal wide shot, a gigantic humpback whale gliding through golden clouds above a misty mountain valley with a tiny village at sunrise, god rays, birds flying beside it, awe, volumetric light, matte film color grade, photorealistic, IMAX",
+    "motion": "The giant whale glides slowly forward through the clouds, its tail and fins moving gracefully, clouds drifting, birds flying, sunlight rays shifting, slow aerial camera move, majestic"
+  },
+  "chuva": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-14: imagem no Z-Image-Turbo Int8 (1536×864, 8 passos, seed 7); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5 s, seed 11). Som retirado.",
+    "prompt": "Extreme cinematic close-up portrait of a young woman with wet dark hair in heavy night rain, water droplets on her skin, amber and teal neon light reflecting in her eyes, shallow depth of field, anamorphic oval bokeh, film still, skin texture, 85mm lens, moody, shot on 35mm film",
+    "motion": "Rain falls in slow motion, water droplets run down her face, she slowly blinks and turns her eyes to the camera, neon lights shimmer in the background, very slow push in, subtle natural motion"
   }
 }

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import {
   CaretDown,
   Check,
-  ClockCounterClockwise,
   Copy,
   DiceFive,
   DotsThree,
@@ -11,26 +10,18 @@ import {
   FolderSimple,
   Graph,
   Hash,
-  House,
   Image as ImageIcon,
   PencilSimple,
   Play,
-  PuzzlePiece,
   Scissors,
   Queue,
-  SlidersHorizontal,
   SquareHalf,
-  SquaresFour,
-  Stack,
   Star,
   Stop,
   Trash,
   type Icon as PhosphorIcon,
   type IconWeight,
 } from '@phosphor-icons/react'
-import vitrine1 from './assets/vitrine/vitrine-1.jpg'
-import vitrine2 from './assets/vitrine/vitrine-2.jpg'
-import vitrine3 from './assets/vitrine/vitrine-3.jpg'
 import arquitetura from './assets/styles/arquitetura.jpg'
 import cinematico from './assets/styles/cinematico.jpg'
 import ilustracao from './assets/styles/ilustracao.jpg'
@@ -39,13 +30,15 @@ import realista from './assets/styles/realista.jpg'
 import retrato from './assets/styles/retrato.jpg'
 import { FlowEditor } from './flow/FlowEditor'
 import { Editor, paintPng, type Stroke } from './Editor'
-import { Galaxy } from './Galaxy'
+import { Mark3D } from './Mark3D'
+import { NavIcon, type NavIconName } from './NavIcon'
+import { Showcase } from './Showcase'
 import { Templates } from './Templates'
 import { Extensions } from './Extensions'
 import { Models } from './Models'
 import { facts, Gallery, inputSrc, modelLabel, src, Thumb } from './Gallery'
 import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
-import { newRun, onRunEvent, runState, type Run } from './queue'
+import { newRun, onRunEvent, runState, STAGES, type Run } from './queue'
 import { Compare, UpscaleButton } from './Upscale'
 import { getLang, LANGS, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { downloadText, paceText } from '../engine/speed.mjs'
@@ -73,8 +66,6 @@ const STYLES = [
   { key: 'Ilustração', label: msg('Illustration'), hint: msg('Clean lines, vivid colors'), img: ilustracao, add: 'digital illustration, clean lines, vibrant colors', example: 'a fox sleeping under a giant mushroom in an autumn forest' },
 ]
 
-// Vitrine de abertura: artes geradas pelo próprio motor (assets/vitrine/origem.json), em sequência lenta.
-const VITRINE = [vitrine1, vitrine2, vitrine3]
 
 const VIDEO_FORMATS = [
   { key: '16:9', label: msg('Widescreen'), w: 18, h: 10 },
@@ -142,9 +133,10 @@ const transition = (fn: () => void) => {
   fn()
 }
 // Troca de tela: só ela anima a área de trabalho inteira (styles.css, [data-vt='page']); trocar de resultado usa a revelação própria.
-const pageTransition = (fn: () => void) => {
+const pageTransition = (fn: () => void, side = 0) => {
   const root = document.documentElement
   root.dataset.vt = 'page'
+  root.style.setProperty('--side-step', `${side * 22}px`)
   const vt = transition(fn)
   if (vt) vt.finished.finally(() => delete root.dataset.vt)
   else delete root.dataset.vt
@@ -156,11 +148,7 @@ function Icon({ children: Glyph, size = 18, weight = 'duotone' }: { children: Ph
 }
 
 const icons = {
-  home: House,
-  history: ClockCounterClockwise,
-  grid: SquaresFour,
   star: Star,
-  models: Stack,
   image: ImageIcon,
   video: FilmStrip,
   flow: Graph,
@@ -175,8 +163,6 @@ const icons = {
   more: DotsThree,
   trash: Trash,
   download: DownloadSimple,
-  puzzle: PuzzlePiece,
-  settings: SlidersHorizontal,
   caret: CaretDown,
   compare: SquareHalf,
   cutout: Scissors,
@@ -185,6 +171,9 @@ const icons = {
 
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
 const TPL = 'tpl:'
+
+/** Abas de cima, na ordem em que aparecem. */
+const TABS: ('image' | 'video' | 'flow')[] = ['image', 'video', 'flow']
 
 const MEMORY_MODES: { key: MemorySetting; label: string; text: string }[] = [
   { key: 'auto', label: msg('Automatic'), text: msg('Economy on cards with up to 8 GB; Maximum quality on larger ones.') },
@@ -300,11 +289,13 @@ export function App() {
   }, [error])
   const isVideo = view === 'video'
   const appActive = !!app && view === app.app
-  // Sem resultado escolhido, a tela mostra o último desta aba (o título grande fica só para quem ainda não gerou nada).
-  // No modo simples recém-aberto, nada: o palco mostra a capa do fluxo.
-  // "?vitrine" no endereço mostra o Início como na primeira vez (o verify usa para provar a vitrine sem mexer no histórico).
-  const firstLook = new URLSearchParams(location.search).has('vitrine')
-  const current = (isVideo ? shown.video : shown.image) ?? (appActive || firstLook ? null : (history.find(e => (e.kind === 'video') === isVideo) ?? null))
+  // O app abre na vitrine; ela sai quando o primeiro resultado é gerado ou escolhido. Daí em diante, sem resultado escolhido, a
+  // tela mostra o último desta aba. No modo simples recém-aberto, nada: o palco mostra a capa do fluxo.
+  const [opening, setOpening] = useState(true)
+  const current = (isVideo ? shown.video : shown.image) ?? (appActive || opening ? null : (history.find(e => (e.kind === 'video') === isVideo) ?? null))
+  useEffect(() => {
+    if (shown.image || shown.video || runs.length) setOpening(false)
+  }, [shown, runs.length])
   // Trocou o resultado na tela: a confirmação de excluir era do anterior.
   useEffect(() => {
     setConfirmTrash(false)
@@ -446,7 +437,8 @@ export function App() {
     return () => clearInterval(timer)
   }, [busy])
 
-  const go = (next: View) => pageTransition(() => setView(next))
+  // Entre as abas de cima, a área de trabalho entra pelo lado para onde a peça desliza.
+  const go = (next: View) => pageTransition(() => setView(next), Math.sign(TABS.findIndex(t => t === next) - TABS.findIndex(t => t === view)) * Number(TABS.some(t => t === next) && TABS.some(t => t === view)))
   // Funções estáveis para o editor de nós: prévia ou rodapé que mudam aqui não redesenham o editor.
   const clearIncoming = useCallback(() => setIncoming(null), [])
   const needExtension = useCallback((id: string) => {
@@ -647,7 +639,7 @@ export function App() {
         </>
       ) : (
         <>
-          {tr('The first time, Frames downloads the model that removes backgrounds: {0}.', size(cutter.size))}
+          {tr('The first time, FramesUI downloads the model that removes backgrounds: {0}.', size(cutter.size))}
           <button className="btn small" onClick={() => setCutWait(null)} autoFocus>
             {tr('Cancel')}
           </button>
@@ -1461,9 +1453,9 @@ export function App() {
       </aside>
   )
 
-  const nav = (key: View, label: string, icon: PhosphorIcon, onClick = () => go(key), active = view === key) => (
+  const nav = (key: View, label: string, icon: NavIconName, onClick = () => go(key), active = view === key) => (
     <button className="nav-item" aria-current={active ? 'page' : undefined} onClick={onClick} aria-label={label} title={label}>
-      <Icon>{icon}</Icon>
+      <NavIcon name={icon} />
       <span className="nav-label">{label}</span>
     </button>
   )
@@ -1506,25 +1498,19 @@ export function App() {
       <aside className="side">
         <div className="brand">
           {/* Marca oficial (brand/frames-mark.svg). */}
-          <svg width="28" height="28" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-            <defs>
-              <linearGradient id="frames-rim" x1="8" y1="22" x2="42" y2="56" gradientUnits="userSpaceOnUse">
-                <stop offset="0" stopColor="#ffb47a" />
-                <stop offset="0.55" stopColor="#ff6a1a" />
-                <stop offset="1" stopColor="#e0480a" />
-              </linearGradient>
-            </defs>
-            <rect x="23" y="7" width="34" height="34" rx="8.5" stroke="#fff" strokeOpacity=".26" strokeWidth="3.5" />
-            <rect x="15.5" y="14.5" width="34" height="34" rx="8.5" fill="#0e0e11" stroke="#fff" strokeOpacity=".6" strokeWidth="3.5" />
-            <rect x="8" y="22" width="34" height="34" rx="8.5" fill="#0e0e11" stroke="url(#frames-rim)" strokeWidth="4.5" />
+          <svg width="27" height="23.5" viewBox="0 0 176 153" fill="#ff6200" aria-hidden="true">
+            <path d="M44 0h132v44H46v109H0V44A44 44 0 0 1 44 0Z" />
+            <path d="M60 60h108v40H60z" />
           </svg>
-          <span className="brand-name">Frames</span>
+          <span className="brand-name">
+            Frames<span>UI</span>
+          </span>
         </div>
         <nav aria-label={tr('Sections')}>
           {nav(
             'image',
             tr('Home'),
-            icons.home,
+            'home',
             () => {
               setAway(null)
               closePhoto()
@@ -1535,12 +1521,12 @@ export function App() {
             },
             homeActive,
           )}
-          {nav('templates', tr('Templates'), icons.grid)}
-          {nav('history', tr('History'), icons.history)}
-          {nav('favorites', tr('Favorites'), icons.star)}
-          {nav('models', tr('Models'), icons.models)}
-          {nav('extensions', tr('Extensions'), icons.puzzle)}
-          {nav('settings', tr('Settings'), icons.settings)}
+          {nav('templates', tr('Templates'), 'templates')}
+          {nav('history', tr('History'), 'history')}
+          {nav('favorites', tr('Favorites'), 'favorites')}
+          {nav('models', tr('Models'), 'models')}
+          {nav('extensions', tr('Extensions'), 'extensions')}
+          {nav('settings', tr('Settings'), 'settings')}
         </nav>
 
         {favorites.length > 0 && (
@@ -1562,15 +1548,18 @@ export function App() {
           <div className="disk">
             <span>{tr('Free space on {0}', status.disk)}</span>
             <strong>{tr('{0} GB', num(status.diskFreeGb))}</strong>
+            <i data-low={status.diskFreeGb / status.diskTotalGb < 0.1 || undefined} aria-hidden="true">
+              <b style={{ width: `${(1 - status.diskFreeGb / status.diskTotalGb) * 100}%` }} />
+            </i>
           </div>
         )}
       </aside>
 
       <header className="top">
         <div className="tabs slide" role="group" aria-label={tr('Mode')} style={{ '--i': tabIndex, '--n': 3 } as CSSProperties} data-none={tabIndex < 0 || undefined}>
-          {(['image', 'video', 'flow'] as const).map(key => (
+          {TABS.map(key => (
             <button key={key} aria-pressed={view === key} onClick={() => go(key)} disabled={key === 'flow' && !boot}>
-              <Icon>{icons[key]}</Icon>
+              <NavIcon name={key} />
               {{ image: tr('Image'), video: tr('Video'), flow: tr('Workflow') }[key]}
             </button>
           ))}
@@ -1645,7 +1634,7 @@ export function App() {
               <button className="btn" onClick={() => start()}>{tr('Try again')}</button>
               {diagButton}
             </div>
-            <p className="muted">{tr('The diagnostics go to the clipboard, without your folder or your name. Paste them in a message to whoever sent you Frames.')}</p>
+            <p className="muted">{tr('The diagnostics go to the clipboard, without your folder or your name. Paste them in a message to whoever sent you FramesUI.')}</p>
           </div>
         ) : preflight.length ? (
           <div className="notice">
@@ -1663,7 +1652,7 @@ export function App() {
           </div>
         ) : !boot ? (
           <div className="notice art">
-            <Galaxy />
+            <Mark3D top={0.3} />
             <h1>{phase === 'installing' ? tr('Installing the engine') : tr('Starting the engine')}</h1>
             <p>{phase === 'installing' ? tr('Only the first time. It is a download of a few GB.') : tr('It takes a few seconds.')}</p>
             {phase === 'installing' && step && (
@@ -1676,7 +1665,7 @@ export function App() {
                 </div>
               </div>
             )}
-            <p className="log">{log}</p>
+            {phase === 'installing' && <p className="log">{log}</p>}
           </div>
         ) : view === 'flow' ? (
           <FlowEditor
@@ -1690,7 +1679,7 @@ export function App() {
           <Templates boot={boot} onUse={openApp} onNodes={openTemplate} onExtension={needExtension} />
         ) : videoGate ? (
           <div className="notice art">
-            <Galaxy />
+            <Mark3D top={0.3} />
             {!videoStatus ? (
               <h1>{tr('Checking the video model')}</h1>
             ) : !videoStatus.available ? (
@@ -1702,7 +1691,7 @@ export function App() {
               <>
                 <h1>{tr('Download the video model')}</h1>
                 <p>
-                  {tr('Frames makes video with Wan 2.2 5B: text to video and image to video, on your computer. It is a single download of {0}.', gbs(videoStatus.size))}
+                  {tr('FramesUI makes video with Wan 2.2 5B: text to video and image to video, on your computer. It is a single download of {0}.', gbs(videoStatus.size))}
                 </p>
                 {videoDl ? (
                   <div className="dl" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={videoDl.pct}>
@@ -1814,11 +1803,11 @@ export function App() {
             <section className="stage" data-busy={!!live || undefined}>
               {live ? (
                 <div className="running">
-                  {!live.preview && <Galaxy />}
+                  {!live.preview && <Mark3D />}
                   {live.preview && <img className="preview" src={live.preview} alt={tr('Generation preview')} />}
                   <div className="running-info">
                     <p className="count">
-                      {live.progress ? (
+                      {live.progress && live.stage === 2 ? (
                         <>
                           <b key={live.progress.done}>{live.progress.done}</b>
                           <span> / {live.progress.total}</span>
@@ -1832,9 +1821,20 @@ export function App() {
                     </p>
                   </div>
                   {!live.tool && (
-                    <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={live.progress?.total ?? 1} aria-valuenow={live.progress?.done ?? 0}>
-                      <i style={{ width: `${live.progress ? (live.progress.done / live.progress.total) * 100 : 0}%` }} />
-                    </div>
+                    <ol className="stages">
+                      {STAGES.map((name, i) => {
+                        const state = !(live.started || live.translating) || i > live.stage ? undefined : i < live.stage ? 'done' : 'now'
+                        const steps = i === 2 && state === 'now' && live.progress
+                        return (
+                          <li key={name} data-state={state} aria-current={state === 'now' ? 'step' : undefined}>
+                            <i data-known={steps ? true : undefined} {...(steps && { role: 'progressbar', 'aria-label': tr(name), 'aria-valuemin': 0, 'aria-valuemax': steps.total, 'aria-valuenow': steps.done })}>
+                              <b style={steps ? { width: `${(steps.done / steps.total) * 100}%` } : undefined} />
+                            </i>
+                            {tr(name)}
+                          </li>
+                        )
+                      })}
+                    </ol>
                   )}
                 </div>
               ) : editOpen ? (
@@ -1986,9 +1986,13 @@ export function App() {
                 </div>
               ) : (
                 <div className="hero">
-                  {VITRINE.map((img, i) => (
-                    <img key={img} src={img} alt="" className="slide" style={{ '--i': i, '--n': VITRINE.length } as CSSProperties} />
-                  ))}
+                  <Showcase
+                    motion={isVideo}
+                    onRecreate={text => {
+                      setPrompt(text)
+                      document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()
+                    }}
+                  />
                   <h2>{isVideo ? tr('Create videos with AI, on your computer.') : tr('Create images with AI, on your computer.')}</h2>
                   <p>{isVideo ? tr('Describe the scene and the movement. A first frame in the panel becomes the start of the video.') : tr('Simple to start. To build your own node workflow, use the Workflow tab.')}</p>
                 </div>
@@ -2032,6 +2036,7 @@ export function App() {
 
             <div className="composer">
               <textarea
+                spellCheck={false}
                 value={editOpen ? editText : prompt}
                 onChange={e => (editOpen ? setEditText : setPrompt)(e.target.value)}
                 onKeyDown={onPromptKey}
@@ -2055,7 +2060,7 @@ export function App() {
                     : getLang() === 'en'
                       ? tr('Ctrl + Enter to generate')
                       : anyLanguage
-                        ? tr('Write in your language: Frames translates it on your computer · Ctrl + Enter')
+                        ? tr('Write in your language: FramesUI translates it on your computer · Ctrl + Enter')
                         : tr('Write in English: the models understand it best · Ctrl + Enter')}
                 </span>
                 {live && (
@@ -2158,7 +2163,7 @@ export function App() {
               </button>
             )}
             <span className="push">{tr('Completed: {0}', history.length)}</span>
-            <span>Frames {boot.version}</span>
+            <span>FramesUI {boot.version}</span>
           </>
         ) : (
           !bootError && <span>{preflight.length ? tr('Installation paused') : phase === 'installing' ? tr('Installing the engine') : tr('Starting the engine')}</span>

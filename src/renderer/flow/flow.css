@@ -25,6 +25,7 @@
 }
 .flow-loading p {
   position: relative;
+  margin-top: 46vh;
 }
 
 /* Nó */
@@ -32,7 +33,7 @@
 .fnode {
   width: 300px;
   border-radius: var(--r-m);
-  background: var(--sheen), var(--raised);
+  background: var(--raised);
   /* Sombra de desfoque curto: com centenas de nós, desfoque grande custa caro a cada zoom (medido com npm run bench). */
   box-shadow: var(--raised-shadow), 0 8px 20px rgb(0 0 0 / 0.5);
   font-size: 12.5px;
@@ -439,7 +440,7 @@
   text-align: left;
 }
 .palette li[aria-selected='true'] button {
-  background: var(--sheen), var(--raised);
+  background: var(--raised);
   box-shadow: var(--raised-shadow);
 }
 .palette li b {

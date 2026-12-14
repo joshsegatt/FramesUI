@@ -74,7 +74,7 @@ const writeExtensions = (home, state) => {
 /** @param {string} id */
 const byId = id => {
   const ext = EXTENSIONS.find(e => e.id === id)
-  if (!ext) throw new Error(tr('This extension is not on the Frames list.'))
+  if (!ext) throw new Error(tr('This extension is not on the FramesUI list.'))
   return ext
 }
 
@@ -251,7 +251,7 @@ export async function installExtension(home, id, { log, step, hosts = [HOST], fe
     await run(tar(), ['-xf', zip, '-C', unpack], { log, env: process.env })
     const [inner] = readdirSync(unpack)
     const src = path.join(unpack, inner ?? '')
-    if (!inner || packDigest(src) !== ext.digest) throw new Error(tr('The downloaded code is not the version Frames reviewed. Nothing was installed.'))
+    if (!inner || packDigest(src) !== ext.digest) throw new Error(tr('The downloaded code is not the version FramesUI reviewed. Nothing was installed.'))
     const reqs = requirementsOf(src)
 
     mkdirSync(nodes, { recursive: true })

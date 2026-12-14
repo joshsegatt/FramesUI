@@ -1,5 +1,5 @@
 // Fila das abas Imagem e Vídeo: os pedidos que ainda não terminaram, na ordem em que o motor vai rodar.
-import { tr, trn } from '../i18n.mjs'
+import { msg, tr, trn } from '../i18n.mjs'
 import type { RunEvent } from './frames.d.ts'
 
 export interface Run {
@@ -12,10 +12,14 @@ export interface Run {
   /** Passando o texto para o inglês, antes de começar. */
   translating?: boolean
   progress: { done: number; total: number } | null
+  /** Onde está, em STAGES: 0 preparando, 1 carregando o modelo, 2 criando, 3 finalizando. */
+  stage: number
   preview: string
   /** Ferramenta ("Ampliando"): mostra a imagem de origem, sem contar passos. */
   tool?: string
 }
+
+export const STAGES = [msg('Prepare'), msg('Load'), msg('Create'), msg('Finish')]
 
 export const newRun = (id: string, view: Run['view'], label: string, tool?: { title: string; image: string }): Run => ({
   id,
@@ -23,6 +27,7 @@ export const newRun = (id: string, view: Run['view'], label: string, tool?: { ti
   label,
   started: null,
   progress: null,
+  stage: 0,
   preview: tool?.image ?? '',
   tool: tool?.title,
 })
@@ -37,8 +42,11 @@ export const onRunEvent = (runs: Run[], ev: RunEvent, now = Date.now()): Run[] =
         : ev.type === 'start' || r.tool
           ? { ...r, started: r.started ?? now }
           : ev.type === 'progress'
-            ? { ...r, started: r.started ?? now, progress: { done: ev.done, total: ev.total } }
-            : { ...r, preview: ev.src },
+            ? { ...r, started: r.started ?? now, stage: 2, progress: { done: ev.done, total: ev.total } }
+            : ev.type === 'stage'
+              ? // Fluxo com dois amostradores passa por "carregar" de novo: a etapa não anda para trás.
+                { ...r, started: r.started ?? now, stage: Math.max(r.stage, ev.stage === 'load' ? 1 : 3) }
+              : { ...r, preview: ev.src },
   )
 
 /**
@@ -47,11 +55,13 @@ export const onRunEvent = (runs: Run[], ev: RunEvent, now = Date.now()): Run[] =
  */
 export function runState(runs: Run[], run: Run, engine: 'on' | 'waking' | 'asleep', flow: number): { title: string; detail: string } {
   if (run.tool && run.started) return { title: run.tool, detail: '' }
+  if (run.stage === 3) return { title: tr('Finishing'), detail: tr('Turning the result into an image or video') }
   if (run.progress) return { title: `${run.progress.done} / ${run.progress.total}`, detail: tr('steps') }
   const ahead = runs.findIndex(r => r.id === run.id)
   if (ahead > 0) return { title: tr('Queued'), detail: trn(ahead, 'Starts when the generation ahead finishes', 'Starts after {0} generations') }
   if (run.translating && !run.started) return { title: tr('Translating to English'), detail: tr('On your computer, before generating') }
   if (engine !== 'on') return { title: tr('Waking the engine'), detail: tr('It was asleep to free memory') }
   if (!run.started && flow > 0) return { title: tr('Queued'), detail: tr('Starts when the Workflow tab finishes') }
+  if (run.stage === 0 && run.started) return { title: tr('Preparing'), detail: tr('Opening the files and reading your description') }
   return { title: tr('Loading the model'), detail: tr('The first generation takes longer') }
 }

@@ -1,10 +1,10 @@
 # Third-party notices
 
-Frames is distributed under the GPL-3.0 (see `LICENSE`).
+FramesUI is distributed under the GPL-3.0 (see `LICENSE`).
 
 ## Engine
 
-Frames uses **ComfyUI** (https://github.com/Comfy-Org/ComfyUI), by comfyanonymous and contributors, licensed under the GPL-3.0, as its generation engine. Frames downloads the engine's code without modifying it, at the version pinned in `ENGINE_TAG` (`src/engine/install.mjs`), and runs it as a local process. The interface and the node editor belong to Frames; the engine only runs the workflows. No engine file is changed.
+FramesUI uses **ComfyUI** (https://github.com/Comfy-Org/ComfyUI), by comfyanonymous and contributors, licensed under the GPL-3.0, as its generation engine. FramesUI downloads the engine's code without modifying it, at the version pinned in `ENGINE_TAG` (`src/engine/install.mjs`), and runs it as a local process. The interface and the node editor belong to FramesUI; the engine only runs the workflows. No engine file is changed.
 
 The engine's copyright notices and license stay intact in the `<FRAMES_HOME>/engine` folder.
 

@@ -185,5 +185,5 @@ test('sem o nome do motor: título de grupo e prefixo de arquivo viram Frames; n
   const got = importFlow(wf, catalog)
   assert.equal(got.nodes.find(n => n.type === 'SaveImage').values.filename_prefix, 'Frames')
   assert.equal(got.nodes.find(n => n.type === 'CheckpointLoaderSimple').values.ckpt_name, 'ComfyUI_modelo.safetensors')
-  assert.equal(got.groups[0].title, 'Frames Step 1')
+  assert.equal(got.groups[0].title, 'FramesUI Step 1')
 })

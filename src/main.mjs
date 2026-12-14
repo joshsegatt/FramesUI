@@ -27,7 +27,7 @@ if (!app.requestSingleInstanceLock()) app.exit(0)
 app.on('second-instance', () => showWindow())
 
 const dir = import.meta.dirname
-const BG = '#000000'
+const BG = '#0a0a0c'
 // Altura da barra superior do renderer (styles.css: --top), usada pelos botões da janela.
 const TOP = 56
 
@@ -220,7 +220,7 @@ function boot() {
   booting ??= (async () => {
     /** @param {string} line */
     const log = line => {
-      const text = line.replace(/comfy[- ]?ui/gi, 'engine')
+      const text = line.replace(/\x1b\[[\d;]*m/g, '').replace(/comfy[- ]?ui/gi, 'engine') // sem os códigos de cor do terminal
       writeLog(text)
       send('frames:log', text)
     }
@@ -390,7 +390,7 @@ handle('frames:history', () => forScreen(readHistory()))
 // Estado vivo para o rodapé: memória de vídeo em uso, fila do motor e espaço livre no disco dos modelos.
 handle('frames:status', async () => {
   const disk = statfsSync(home)
-  const space = { diskFreeGb: Math.round((disk.bavail * disk.bsize) / 2 ** 30), disk: path.parse(home).root.replace(/\\$/, '') }
+  const space = { diskFreeGb: Math.round((disk.bavail * disk.bsize) / 2 ** 30), diskTotalGb: Math.max(1, Math.round((disk.blocks * disk.bsize) / 2 ** 30)), disk: path.parse(home).root.replace(/\\$/, '') }
   // Execuções da aba Fluxo (as das abas Imagem e Vídeo a interface já conhece).
   const flow = [...jobs.keys()].filter(k => k.startsWith('flow:')).length
   if (!engine) return { ...space, engine: booting ? 'waking' : 'asleep', vramUsedGb: 0, queue: 0, flow }
@@ -458,7 +458,11 @@ const handleCreate = (channel, fn) =>
           taskbar(done / total)
         },
         ({ mime, bytes }) => tell({ type: 'preview', src: `data:${mime};base64,${bytes.toString('base64')}` }),
-        undefined,
+        node => {
+          const type = String(/** @type {any} */ (graph[node ?? ''])?.class_type ?? '')
+          const stage = stageOf(type)
+          if (stage) tell({ type: 'stage', stage })
+        },
         engineId => {
           job.queued(engineId)
           pass()
@@ -546,6 +550,13 @@ handle('frames:translator', async () => {
   return { on: readSettings().translate, ready: !!(await translator()) }
 })
 handle('frames:set-translate', (_e, on) => writeSettings({ ...readSettings(), translate: !!on }))
+
+/**
+ * A etapa que a tela mostra, pelo nó que o motor está executando. Os pesos só vão para a placa quando o amostrador começa: até o
+ * primeiro passo, ele está carregando o modelo.
+ * @param {string} type
+ */
+const stageOf = type => (/Sampler(?!Select)/.test(type) ? 'load' : /Decode|^Save|^CreateVideo/.test(type) ? 'finish' : null)
 
 /** @param {string | null} id */
 const cancelEngineJob = async id => {
@@ -932,7 +943,7 @@ handle('frames:flow-save', async (_e, name, content) => {
   const res = await dialog.showSaveDialog(win, {
     title: tr('Save workflow'),
     defaultPath: path.join(app.getPath('documents'), `${safe}.frames`),
-    filters: [{ name: tr('Frames workflow'), extensions: ['frames'] }],
+    filters: [{ name: tr('FramesUI workflow'), extensions: ['frames'] }],
   })
   if (res.canceled || !res.filePath) return null
   writeFileSync(res.filePath, text)
@@ -960,7 +971,7 @@ const summaryOf = text => {
   return first.length > 140 ? `${first.slice(0, 137).trimEnd()}…` : first
 }
 
-const rebrand = (/** @type {unknown} */ s) => String(s ?? '').replace(/ComfyUI/g, 'Frames')
+const rebrand = (/** @type {unknown} */ s) => String(s ?? '').replace(/ComfyUI/g, 'FramesUI')
 
 /** Miniaturas por nome de arquivo, espalhadas pelos pacotes de mídia do motor. @type {Map<string, string> | undefined} */
 let thumbs
@@ -1578,7 +1589,7 @@ handle('frames:model-remove', async (_e, folder, name) => {
   if (!MODEL_FOLDERS.includes(String(folder))) throw new Error(tr('Unknown model folder.'))
   const dir = path.join(data, 'models', String(folder))
   const file = path.resolve(dir, String(name))
-  if (!file.startsWith(dir + path.sep) || !existsSync(file)) throw new Error(tr('That model is not in the Frames folder.'))
+  if (!file.startsWith(dir + path.sep) || !existsSync(file)) throw new Error(tr('That model is not in the FramesUI folder.'))
   if (jobs.size) throw new Error(tr('Wait for the generation to finish before removing models.'))
   // No Windows, modelo carregado pelo motor fica travado: pede para ele soltar os modelos da memória antes.
   if (engine) await fetch(`${engine.url}/free`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ unload_models: true, free_memory: true }) }).catch(() => {})
@@ -1641,7 +1652,7 @@ app.whenReady().then(async () => {
     minWidth: 1120,
     minHeight: 700,
     backgroundColor: BG,
-    title: 'Frames',
+    title: 'FramesUI',
     // No app instalado o ícone vem do executável; rodando do código, do arquivo gerado em build/.
     ...(existsSync(path.join(dir, '..', 'build', 'icon.ico')) ? { icon: path.join(dir, '..', 'build', 'icon.ico') } : {}),
     titleBarStyle: 'hidden',
@@ -1656,7 +1667,7 @@ app.whenReady().then(async () => {
   // Nada de câmera, microfone, notificações ou localização: o Frames não usa.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, ok) => ok(false))
   await win.loadFile(indexHtml)
-  writeLog(`Frames ${app.getVersion()} opened (engine ${ENGINE_TAG})`)
+  writeLog(`FramesUI ${app.getVersion()} opened (engine ${ENGINE_TAG})`)
   checkUpdates().catch(err => writeLog(`Update: ${err.message}`))
 })
 

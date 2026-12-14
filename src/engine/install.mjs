@@ -73,7 +73,7 @@ export function checkSetup({ freeBytes, drive, gpus }) {
     const which = gpus.length ? gpus.join(', ') : tr('no graphics card found')
     problems.push({
       kind: 'gpu',
-      text: tr('Unsupported graphics card ({0}). Frames needs an NVIDIA card (GeForce RTX or GTX) or an AMD Radeon RX 7000 or 9000. Without one, the engine runs on the processor: it works, but takes minutes per image.', which),
+      text: tr('Unsupported graphics card ({0}). FramesUI needs an NVIDIA card (GeForce RTX or GTX) or an AMD Radeon RX 7000 or 9000. Without one, the engine runs on the processor: it works, but takes minutes per image.', which),
     })
   }
   return problems

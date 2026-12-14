@@ -34,16 +34,16 @@ try {
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
   console.log('rodapé:', await js('document.querySelector(".foot").innerText.replace(/\\n/g, " | ")'))
   await sleep(1200) // arte do início assentada
-  // Quem já gerou algo abre no último resultado, sem o título grande (que fica só para a primeira vez).
-  const firstScreen = await js('({ titulo: !!document.querySelector(".hero"), resultado: !!document.querySelector(".result"), recentes: !!document.querySelector(".recent") })')
+  // O app abre na vitrine: cena em vídeo tocando, com ou sem histórico.
+  const firstScreen = await js('({ cena: !!document.querySelector(".hero .film"), resultado: !!document.querySelector(".result"), recentes: !!document.querySelector(".recent"), nome: document.title + " " + document.querySelector(".brand-name").innerText })')
   console.log('primeira tela:', JSON.stringify(firstScreen))
-  if (firstScreen.recentes && (firstScreen.titulo || !firstScreen.resultado)) throw new Error('Com histórico, o início deveria abrir no último resultado, sem o título grande.')
+  if (!firstScreen.cena || firstScreen.resultado || firstScreen.nome !== 'FramesUI FramesUI') throw new Error('O app deveria abrir na vitrine, com o nome FramesUI.')
   await shot('01-inicio')
-  // Visual de estúdio: ícones de uma família só (Phosphor), vitrine de estilos em cards altos que acordam ao passar o mouse.
+  // Visual de estúdio: ícones próprios na lateral e nas abas, vitrine de estilos em cards altos que acordam ao passar o mouse.
   const look = await js(`(() => {
     const navIcons = [...document.querySelectorAll('.nav-item svg, .app > .top svg')]
     const cards = [...document.querySelectorAll('.cards .card')].map(c => c.getBoundingClientRect())
-    return { icones: navIcons.length, phosphor: navIcons.filter(s => s.getAttribute('viewBox') === '0 0 256 256').length, cards: cards.length, altos: cards.filter(r => r.height > r.width).length, transicao: (() => { document.documentElement.dataset.vt = 'page'; const n = getComputedStyle(document.querySelector('.work')).viewTransitionName; delete document.documentElement.dataset.vt; return n })() }
+    return { icones: navIcons.length, proprios: new Set(navIcons.filter(s => s.matches('.nav-icon')).map(s => s.dataset.icon)).size, cards: cards.length, altos: cards.filter(r => r.height > r.width).length, transicao: (() => { document.documentElement.dataset.vt = 'page'; const n = getComputedStyle(document.querySelector('.work')).viewTransitionName; delete document.documentElement.dataset.vt; return n })() }
   })()`)
   await js(`document.querySelector('.starts').scrollIntoView({ block: 'center' })`)
   await sleep(500)
@@ -55,20 +55,37 @@ try {
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 })
   await js(`document.querySelector('.work').scrollTo(0, 0)`)
   console.log('visual:', JSON.stringify(look))
-  if (look.phosphor !== look.icones || look.cards !== 6 || look.altos !== 6 || look.dicaNoHover !== '1' || look.transicao !== 'work') throw new Error('Visual de estúdio incompleto (ícones, vitrine de estilos ou transição).')
-  // Primeira vez: a vitrine de abertura com as artes em sequência (chave ?vitrine, sem mexer no histórico).
-  await js(`history.replaceState(null, '', '?vitrine'); [...document.querySelectorAll('.nav-item')].find(b => b.getAttribute('aria-label') === 'Fluxos prontos').click()`)
-  await sleep(600)
-  await js(`[...document.querySelectorAll('.nav-item')].find(b => b.getAttribute('aria-label') === 'Início').click()`)
-  await sleep(2500)
-  const slides = await js('document.querySelectorAll(".hero .slide").length')
-  await shot('47-primeira-vez')
-  await js(`history.replaceState(null, '', location.pathname); [...document.querySelectorAll('.nav-item')].find(b => b.getAttribute('aria-label') === 'Fluxos prontos').click()`)
-  await sleep(600)
-  await js(`[...document.querySelectorAll('.nav-item')].find(b => b.getAttribute('aria-label') === 'Início').click()`)
+  if (look.proprios !== 10 || look.cards !== 6 || look.altos !== 6 || look.dicaNoHover !== '1' || look.transicao !== 'work') throw new Error('Visual de estúdio incompleto (ícones, vitrine de estilos ou transição).')
+  // Vitrine de abertura: as cenas andam sozinhas, pausam, trocam pelo traço e "Recriar" leva a descrição para o campo.
+  const scene = () => js('({ cena: document.querySelector(".credit b").innerText, tocando: [...document.querySelectorAll(".film")].some(v => !v.paused), largura: document.querySelector(".film").videoWidth })')
+  await js('document.querySelectorAll(".scenes button")[0].click()')
   await sleep(800)
-  console.log('vitrine de abertura:', slides, 'artes')
-  if (slides !== 3) throw new Error('A vitrine de abertura deveria ter as 3 artes.')
+  const firstScene = await scene()
+  await waitFor('a próxima cena', `document.querySelector('.credit b').innerText !== ${JSON.stringify(firstScene.cena)}`, 12)
+  // Voltar para a cena que acabou de passar também toca (o vídeo dela estava parado no fim).
+  await js('document.querySelectorAll(".scenes button")[0].click()')
+  await sleep(1500)
+  const again = await scene()
+  if (again.cena !== firstScene.cena || !again.tocando) throw new Error('Voltar para a cena anterior deveria tocar de novo.')
+  await js('document.querySelectorAll(".scenes button")[1].click()')
+  await sleep(1800)
+  await shot('47-vitrine-de-abertura')
+  await js('document.querySelector(".credit-play").click()')
+  await sleep(300)
+  const pausedScene = await scene()
+  await js('document.querySelector(".credit .btn").click()')
+  await sleep(200)
+  const recreated = await js('document.querySelector(".composer textarea").value')
+  const free = await js(`(() => { const box = s => document.querySelector(s).getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(document.querySelector('.hero p')); return Math.round(box('.credit').left - Math.max(range.getBoundingClientRect().right, box('.hero h2').left)) })()`)
+  console.log('vitrine:', JSON.stringify({ firstScene, pausedScene, folga: free }), '| recriar:', recreated.slice(0, 60))
+  if (!firstScene.tocando || firstScene.largura !== 1280 || pausedScene.tocando || !/dancer/.test(recreated)) throw new Error('A vitrine deveria tocar, pausar e levar a descrição para o campo.')
+  if (free < 8) throw new Error('O texto da abertura encosta no crédito da cena.')
+  await js(`(() => { const t = document.querySelector('.composer textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ''); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  // Escolher um resultado tira a vitrine de cena.
+  if (firstScreen.recentes) {
+    await js('document.querySelector(".recent .grid button").click()')
+    await waitFor('resultado no lugar da vitrine', '!!document.querySelector(".result") && !document.querySelector(".film")', 10)
+  }
   // Teclado: o primeiro Tab cai em "Pular para o campo de texto", e Enter leva ao campo.
   // Começa do topo da página, como ao abrir o app (o navegador lembra onde a navegação parou: foca o começo do app).
   await js(`(() => { const a = document.querySelector('.app'); a.tabIndex = -1; a.focus(); a.removeAttribute('tabindex') })()`)
@@ -407,7 +424,7 @@ try {
   const { root } = await cdp('DOM.getDocument')
   const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '.panel input[type=file]' })
   if (!nodeId) throw new Error('Campo de imagem de entrada sumiu.')
-  await cdp('DOM.setFileInputFiles', { nodeId, files: [path.resolve('src/renderer/assets/vitrine/vitrine-3.jpg')] })
+  await cdp('DOM.setFileInputFiles', { nodeId, files: [path.resolve('src/renderer/assets/vitrine/deserto.jpg')] })
   await waitFor('imagem de entrada no painel', '!!document.querySelector(".panel .start-img img")', 10)
   await js(`(() => {
     const r = document.querySelector('.panel input[aria-label="Força da mudança"]')
@@ -434,7 +451,7 @@ try {
   await js(`[...document.querySelectorAll('.settings .btn')].find(b => b.innerText.includes('Copiar diagnóstico')).click()`)
   await waitFor('diagnóstico copiado', `[...document.querySelectorAll('.settings .btn')].some(b => b.innerText.includes('Diagnóstico copiado'))`, 10)
   console.log('diagnóstico:', diag.split('\n').slice(0, 3).join(' | '), '| linhas:', diag.split('\n').length, '| nome do usuário no texto:', diag.toLowerCase().includes(user.toLowerCase()) ? 'SIM' : 'não')
-  if (!/^Frames \d/.test(diag) || diag.toLowerCase().includes(user.toLowerCase())) throw new Error('O diagnóstico deveria trazer as versões e nunca o nome do usuário.')
+  if (!/^FramesUI \d/.test(diag) || diag.toLowerCase().includes(user.toLowerCase())) throw new Error('O diagnóstico deveria trazer as versões e nunca o nome do usuário.')
   await shot('48-copiar-diagnostico')
   await js('[...document.querySelectorAll(".modes button")].find(b => b.innerText.startsWith("Economia")).click()')
   await waitFor('motor religado em Economia', `${memoryText}.startsWith("Em uso agora: Economia")`, 600)

@@ -46,6 +46,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: frames-installer
-          path: release/Frames-Setup-*.exe
+          path: release/FramesUI-Setup-*.exe
           if-no-files-found: error
           retention-days: 7
