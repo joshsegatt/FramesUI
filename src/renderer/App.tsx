@@ -49,7 +49,7 @@ import { newRun, onRunEvent, runState, type Run } from './queue'
 import { Compare, UpscaleButton } from './Upscale'
 import { getLang, LANGS, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { VIDEO_SIZES } from '../engine/video.mjs'
-import type { AppInfo, AppRequest, BootInfo, Entry, GenerateParams, ImageModel, MemorySetting, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import type { AppInfo, AppRequest, BootInfo, EditInfo, Entry, GenerateParams, ImageModel, MemorySetting, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
@@ -275,7 +275,7 @@ export function App() {
   const [cutWait, setCutWait] = useState<{ from: Entry | Photo; downloading: boolean } | null>(null)
   const [photo, setPhoto] = useState<Photo | null>(null)
   // Editar: a imagem no palco com o pincel. url é uma cópia própria quando a imagem é uma foto do PC.
-  const [editor, setEditor] = useState<ToolInfo | null>(null)
+  const [editor, setEditor] = useState<EditInfo | null>(null)
   const [editing, setEditing] = useState<{ from: Entry | Photo; url: string; strokes: Stroke[] } | null>(null)
   const [editText, setEditText] = useState('')
   // Extensão para abrir em destaque na tela Extensões (vinda do editor: "este fluxo precisa da extensão X").
@@ -1017,12 +1017,11 @@ export function App() {
             <div className="model-card">
               <img src={thumbFor(TPL + editor.template)} alt="" />
               <span>
-                <b>{imageModels.find(t => t.name === editor.template)?.title ?? editor.template}</b>
+                <b>{editor.title}</b>
                 <small>{`${gbs(editor.size)} · ${editor.missing ? tr('not downloaded') : tr('installed')}`}</small>
               </span>
             </div>
             {fitOf(editor.size) && <small className={fitOf(editor.size)!.level === 'ok' ? undefined : 'warn'}>{fitOf(editor.size)!.text}.</small>}
-            {editor.note && <small className="warn">{tr(editor.note)}.</small>}
             {editor.missing > 0 &&
               (editor.template in modelDl ? (
                 <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', tr('Edit'))} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[editor.template].pct}>
@@ -1033,7 +1032,7 @@ export function App() {
               ) : (
                 <button className="btn small" onClick={() => window.api.download(editor.template, true).catch(err => setError(message(err)))}>
                   <Icon size={15}>{icons.download}</Icon>
-                  {tr('Download {0}', gbs(editor.size))}
+                  {tr('Download {0}', gbs(editor.toGet))}
                 </button>
               ))}
             <small>{tr('What is outside the change keeps the pixels of the original. Text between quotes is written in the image as it is.')}</small>

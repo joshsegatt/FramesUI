@@ -216,9 +216,9 @@ export interface ToolInfo {
   template: string
   size: number
   missing: number
-  /** O que a licença do modelo limita, ou null (uso livre). */
-  note: string | null
 }
+/** title: nome do modelo; toGet: bytes que ainda faltam baixar (parte pode já ter vindo com outro modelo). */
+export type EditInfo = ToolInfo & { title: string; toGet: number }
 /** maxPixels: o maior resultado aceito. */
 export type UpscaleInfo = ToolInfo & { maxPixels: number }
 /** Imagem que uma ferramenta recebe. file: do histórico; image: foto do PC. */
@@ -262,7 +262,7 @@ declare global {
       videoStatus(): Promise<VideoStatus>
       generateVideo(run: string, params: VideoParams): Promise<Entry>
       /** null: o motor instalado não trouxe o fluxo da ferramenta. */
-      tools(): Promise<{ upscale: UpscaleInfo | null; cutout: ToolInfo | null; edit: ToolInfo | null }>
+      tools(): Promise<{ upscale: UpscaleInfo | null; cutout: ToolInfo | null; edit: EditInfo | null }>
       upscale(run: string, input: { factor: 2 | 4 } & ToolSource): Promise<Entry>
       cutout(run: string, input: ToolSource): Promise<Entry>
       /** paint: PNG com branco onde mudar, ou null para a imagem toda; again: edição para refazer com outra seed. */
