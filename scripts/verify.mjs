@@ -244,8 +244,11 @@ try {
     await pick(4)
     await waitFor('foto ampliada', `(${ready}) && /ampliada 4x · 1280×960/.test(document.querySelector(".caption-meta").innerText) || !!document.querySelector(".error")`, 300)
     if (await js('!!document.querySelector(".error")')) throw new Error('Ampliar a foto falhou: ' + (await js('document.querySelector(".error").innerText')))
+    // A página não pode buscar frames:// por conta própria (CSP): o arquivo vem do disco.
+    const ampliada = await js('decodeURIComponent(document.querySelectorAll(".compare-pane img")[1].src.split("/").pop())')
+    const bytes = readFileSync(path.join(enginePaths(framesHome()).data, 'output', ampliada)).toString('base64')
     const alfa = await js(`(async () => {
-      const b = await createImageBitmap(await (await fetch(document.querySelectorAll('.compare-pane img')[1].src)).blob())
+      const b = await createImageBitmap(new Blob([Uint8Array.from(atob('${bytes}'), c => c.charCodeAt(0))]))
       const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0)
       return [c.getImageData(5, 5, 1, 1).data[3], c.getImageData(b.width / 2, b.height / 2, 1, 1).data[3]]
     })()`)
