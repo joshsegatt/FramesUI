@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bounds, cropPaint, editPlan, editPrompt, fadeEdges, findEdit, pastePrompt } from '../src/engine/edit.mjs'
+import { bounds, cropPaint, editPlan, editPrompt, fadeEdges, findEdit, over, pastePrompt } from '../src/engine/edit.mjs'
 
 const [W, H] = [320, 256]
 /** Foto de mentira: degradê com textura. */
@@ -67,6 +67,15 @@ test('sem mudança devolve nulo; mudança geral vale a imagem toda', () => {
   assert.equal(findEdit(photo(), night, null).whole, true)
   // Mudou ao lado da pintura: melhor mostrar do que dizer que nada aconteceu.
   assert.ok(findEdit(photo(), rect(photo(), [200, 100, 260, 160], [0, 0, 0, 255]), paintOf(W, H, [10, 10, 40, 40])))
+})
+
+test('ponto transparente do modelo mostra a original, e não um buraco preto', () => {
+  const hole = rect(photo(), [100, 80, 180, 160], [0, 0, 0, 0])
+  assert.deepEqual(over(hole, photo()).data, photo().data)
+  assert.equal(findEdit(photo(), over(hole, photo()), null), null, 'para o usuário, nada mudou')
+  // Meio transparente: metade de cada (a cor chega já multiplicada).
+  const half = { data: new Uint8Array([100, 0, 0, 128]), width: 1, height: 1 }
+  assert.deepEqual([...over(half, { data: new Uint8Array([200, 200, 200, 255]), width: 1, height: 1 }).data], [200, 100, 100, 255])
 })
 
 test('recorte que mudou inteiro some nas bordas de dentro da imagem, não nas da imagem', () => {

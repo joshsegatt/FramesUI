@@ -148,6 +148,21 @@ const TRACE_REACH = 20
 const WHOLE = 0.6
 
 /**
+ * O modelo às vezes devolve pontos transparentes, que lidos sozinhos são pretos: ali fica a original.
+ * @param {Pixels} after com a cor já multiplicada pela transparência (como o Electron entrega) @param {Pixels} before @returns {Pixels}
+ */
+export function over(after, before) {
+  const data = new Uint8Array(after.data)
+  for (let i = 0; i < data.length; i += 4) {
+    const gap = 255 - data[i + 3]
+    if (!gap) continue
+    for (let k = 0; k < 3; k++) data[i + k] = Math.min(255, data[i + k] + Math.round((before.data[i + k] * gap) / 255))
+    data[i + 3] = 255
+  }
+  return { data, width: after.width, height: after.height }
+}
+
+/**
  * Compara o recorte antes e depois e prepara a colagem. As contas são feitas na metade do tamanho.
  * @param {Pixels} before @param {Pixels} after mesmo tamanho @param {Paint | null} paint pintura no recorte, em qualquer tamanho
  * @returns {{ patch: Uint8Array, alpha: Uint8Array, whole: boolean } | null} patch: 4 bytes por pixel, com a cor acertada; alpha: 1 byte por pixel;

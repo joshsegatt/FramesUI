@@ -12,7 +12,7 @@ import { entryFromGraph, firstValue, graphInFile, isVideoFile, pngSize, readEntr
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { adjustImage, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, usedModels } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
-import { bounds, cropPaint, EDIT_MODEL, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, pastePrompt } from './engine/edit.mjs'
+import { bounds, cropPaint, EDIT_MODEL, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, over, pastePrompt } from './engine/edit.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
@@ -1414,7 +1414,8 @@ handleCreate('frames:edit', async ({ run, english }, input) => {
   if (!info) throw new Error(tr('The edit model did not come with the installed engine.'))
   if (info.missing) throw new Error(tr('Download the edit model first.'))
   const old = input?.again ? readHistory().find(e => e.tool === 'edit' && e.file === path.basename(String(input.again))) : null
-  if (input?.again && !(old?.startImage && existsSync(path.join(inputDir, old.startImage)))) throw new Error(tr('The input image from that generation is no longer on this computer.'))
+  const kept = [old?.startImage, old?.mask].filter(f => f != null)
+  if (input?.again && !(old?.startImage && kept.every(f => existsSync(path.join(inputDir, f))))) throw new Error(tr('The input image from that generation is no longer on this computer.'))
   const source = old ? null : toolSource(input)
   const text = String(old ? old.prompt : (input?.text ?? '')).trim().slice(0, 5000)
   if (!text) throw new Error(tr('Write what you want to change.'))
@@ -1441,12 +1442,12 @@ handleCreate('frames:edit', async ({ run, english }, input) => {
   const [before, after] = ['before', 'after'].map(node => {
     const file = made.outputs.find(o => o.node === node)
     if (!file) throw new Error(tr('The engine finished without returning an image.'))
-    return file.bytes
+    return pixelsOf(file.bytes)
   })
-  const found = findEdit(pixelsOf(before), pixelsOf(after), seen)
+  const found = findEdit(before, over(after, before), seen)
   if (!found) throw new Error(tr('Nothing changed in the image. Try saying it another way, or paint the place.'))
   const size = { width: plan.width, height: plan.height }
-  const patch = await uploadImage(found.whole ? new Uint8Array(after) : new Uint8Array(nativeImage.createFromBitmap(Buffer.from(found.patch), size).toPNG()), 'frames_colagem')
+  const patch = await uploadImage(new Uint8Array(nativeImage.createFromBitmap(Buffer.from(found.patch), size).toPNG()), 'frames_colagem')
   const all = plan.box.width === width && plan.box.height === height
   let paste
   if (found.whole && all) paste = pastePrompt({ patch })
@@ -1456,9 +1457,13 @@ handleCreate('frames:edit', async ({ run, english }, input) => {
     const alpha = await uploadImage(grayPng(found.alpha, plan.width, plan.height), 'frames_colagem_onde')
     paste = pastePrompt({ image, patch, alpha, box: plan.box, transparent: bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6) })
   }
-  const done = await run(paste)
-  // O pedaço colado já está no resultado.
-  for (const n of Object.values(paste)) if (n.class_type === 'LoadImage' && String(n.inputs.image).startsWith('frames_colagem')) rmSync(path.join(inputDir, String(n.inputs.image)), { force: true })
+  let done
+  try {
+    done = await run(paste)
+  } finally {
+    // O pedaço colado só serve para esta colagem.
+    for (const n of Object.values(paste)) if (n.class_type === 'LoadImage' && String(n.inputs.image).startsWith('frames_colagem')) rmSync(path.join(inputDir, String(n.inputs.image)), { force: true })
+  }
   return keepToolResult({ outputs: done.outputs, seconds: made.seconds + done.seconds }, {
     tool: 'edit',
     prompt: text,
