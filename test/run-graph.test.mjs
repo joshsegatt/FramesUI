@@ -72,6 +72,25 @@ test('fim avisado antes da resposta do pedido não trava (motor reaproveitou o r
   }
 })
 
+test('fim avisado antes de o motor guardar o resultado: espera ele aparecer, sem perder a imagem', async () => {
+  let asked = 0
+  const eng = await fakeEngine({
+    onPrompt: async ({ sendAll }) => {
+      setTimeout(() => sendAll({ type: 'execution_success', data: { prompt_id: 'p1' } }), 30)
+      return 'p1'
+    },
+    history: id => (++asked < 3 ? {} : done(id)),
+  })
+  try {
+    const out = await within(runGraph(eng.url, {}), 3000)
+    assert.equal(out[0]?.filename, 'a.png')
+  } finally {
+    for (const s of eng.sockets) s.destroy()
+    eng.srv.closeAllConnections()
+    eng.srv.close()
+  }
+})
+
 test('conexão caiu no meio: confere no histórico do motor e entrega o resultado', async () => {
   let finished = false
   const eng = await fakeEngine({

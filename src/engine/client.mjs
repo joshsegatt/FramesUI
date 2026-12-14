@@ -212,7 +212,14 @@ export async function runGraph(url, graph, onProgress = () => {}, onPreview = ()
     if ('lost' in outcome) outcome = await reconcile(url, id)
     if (!outcome.ok) throw /** @type {{ err: Error }} */ (outcome).err
 
-    const history = await (await fetch(`${url}/history/${id}`)).json()
+    // O motor avisa o fim um instante antes de guardar o resultado; com o PC carregado, a pergunta pode chegar primeiro.
+    /** @type {any} */
+    let history = {}
+    for (let i = 0; i < 100; i++) {
+      history = await (await fetch(`${url}/history/${id}`)).json()
+      if (history[id]) break
+      await new Promise(r => setTimeout(r, 100))
+    }
     /** @type {{ node: string, filename: string, subfolder: string, type: string }[]} */
     const files = Object.entries(history[id]?.outputs ?? {}).flatMap(([node, o]) => (/** @type {any} */ (o).images ?? []).map((/** @type {any} */ f) => ({ ...f, node })))
     return Promise.all(
