@@ -48,12 +48,14 @@ App desktop (Electron) de geração de imagem e vídeo. Código aberto, GPL-3.0.
 - `npm run verify:lang`: passa pelos 8 idiomas no app real e acusa texto cortado, botão quebrado em duas linhas e idioma que não pegou.
 - `npm run verify:first`: prova numa pasta de dados à parte (`<FRAMES_HOME>-verify`, apagada no fim) o histórico grande, a busca, a foto arrastada e colada, a primeira imagem com um clique, o aviso de pronto e a segunda abertura.
 - `npm run verify:sleep`: prova do motor que dorme (espera curta, processo fechado, volta ao gerar).
+- `npm --prefix site run dev`: abre a documentação (`site/`, VitePress, só em inglês por enquanto; dependências próprias, fora do app). `node scripts/docs-media.mjs en [cena...]` grava os prints e vídeos dela e do README no app real (`site/public/media`), com `FRAMES_HOME` numa pasta de histórico apresentável. O site vai ao ar em joshsegatt.github.io/FramesUI pelo `.github/workflows/docs.yml`; o domínio framesui.org é do dono e vai receber um site próprio, com estas páginas dentro.
 - `npm run bench`: mede a leveza do editor de nós com um fluxo de 315 nós (abrir, arrastar, zoom, digitar e arrastar enquanto gera). Rodar antes e depois de mexer no editor; travada ou lentidão é bug.
 
 O GitHub roda typecheck, testes e build em todo PR e na main (`.github/workflows/ci.yml`); na main, gera também o instalador como anexo da execução, sem publicar. As provas no app (`verify*`) precisam de placa de vídeo e só rodam no PC.
 
 ## Regras
 
+- Mudou um fluxo, um nome de botão ou uma mensagem do app: a página dele em `site/guide` muda junto.
 - Texto novo da interface: em inglês no código, com a tradução nos 7 arquivos de `src/locales` (o teste acusa o que faltar). README em inglês (`README.md`) e português (`README.pt-BR.md`): mudou um, muda o outro. Título de PR em inglês: é ele que vira a nota da versão.
 - Todo número na tela vem do motor ou do disco. Nada decorativo ou inventado.
 - `scripts/verify.mjs` precisa falhar quando um seletor some: uma checagem que não acha o elemento não pode passar em silêncio.

@@ -1,0 +1,55 @@
+---
+description: How to read the Fits on the card, Will be slow and Does not fit labels in FramesUI, and what to do on cards with 6 to 12 GB.
+---
+
+# What runs on your card
+
+FramesUI reads the memory of your card and of your PC and puts a label on every model and workflow. You do not need to do the math.
+
+| Label | What it means |
+|---|---|
+| **Fits on the card** | Runs well. Larger than the card's memory is fine up to a point: the engine loads one part at a time |
+| **Will be slow** | Works, but part of it stays in the PC's memory |
+| **Does not fit** | Bigger than the card and the PC together |
+
+The label is an estimate made from the size of the files. Image size, count and the other programs that are open also use memory.
+
+## Image models
+
+| Model | Download | Good to know |
+|---|---|---|
+| Anima Base v1 | 5.4 GB | Anime and illustration. Non-commercial license |
+| Z-Image-Turbo Int8 | 11.3 GB | Fast and photographic. Good first choice |
+| MOSS-Image | 12.1 GB | Also edits images, as a template |
+| FLUX.2 Klein 4B | 15.9 GB | The same family that **Edit** uses |
+| Qwen Image 2.1 Turbo | 16.1 GB | Non-commercial license |
+| Krea-2 Int8 | 17.8 GB | Commercial use for those earning less than US$ 1 million a year |
+
+## With 6 to 8 GB
+
+- Keep **Quality** on **Draft**. FramesUI already starts there.
+- Leave the memory mode on **Automatic** in **Settings**: up to 8 GB, it uses Economy.
+- Make one image at a time.
+- For Flux, Qwen and Wan, look for GGUF versions, smaller files that the [GGUF extension](./extensions) loads in the node editor.
+
+## With 12 GB or more
+
+**Standard** quality and the Int8 models are the place to start. Video in 720p is where 12 GB gets tight. Below that, FramesUI warns you in the panel.
+
+## Memory mode
+
+In **Settings**, under **Graphics card memory**:
+
+- **Automatic**: Economy on cards with up to 8 GB, Maximum quality on larger ones.
+- **Economy**: the model uses about half the memory, with a small loss of detail.
+- **Maximum quality**: the original precision. What does not fit on the card stays in the PC's memory, more slowly.
+
+Changing the mode restarts the engine.
+
+## When you are not generating
+
+After 10 idle minutes, the engine closes and gives the memory back to the card and the PC. It comes back on its own the next time you generate. If you play games on the same computer, you can leave FramesUI open.
+
+## Tested so far
+
+An AMD Radeon RX 9070 and an NVIDIA GeForce RTX 5070 Ti, both with 16 GB. If you have another card, [tell us how it ran](https://github.com/joshsegatt/FramesUI/issues/new?template=tested-on-my-card.yml): it takes two minutes and helps the next person.
