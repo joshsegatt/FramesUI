@@ -12,6 +12,7 @@ import { entryFromGraph, firstValue, graphInFile, isVideoFile, pngSize, readEntr
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { adjustImage, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, usedModels } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
+import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
 import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
@@ -1314,55 +1315,70 @@ handleCreate('frames:generate-video', async ({ run, english }, input) => {
   return entry
 })
 
-// Ampliar: modelo próprio (SeedVR2), baixado na primeira vez pelo fluxo pronto do motor.
-const upscaleInfo = async () => {
+// Ferramentas (Ampliar e Remover fundo): cada uma tem modelo próprio, baixado na primeira vez pelo fluxo pronto do motor.
+const toolInfo = async (/** @type {string} */ template) => {
   await boot()
-  const t = (await loadTemplates()).find(x => x.name === UPSCALE_TEMPLATE)
+  const t = (await loadTemplates()).find(x => x.name === template)
   if (!t) return null
   const have = await installed(t.models.map(m => m.directory))
-  return { template: t.name, size: t.size, missing: t.models.filter(m => !have.get(m.directory)?.has(m.name)).length, maxPixels: MAX_PIXELS }
+  return { template: t.name, size: t.size, missing: t.models.filter(m => !have.get(m.directory)?.has(m.name)).length }
 }
-handle('frames:upscale-info', upscaleInfo)
+handle('frames:tools', async () => {
+  const upscale = await toolInfo(UPSCALE_TEMPLATE)
+  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS }, cutout: await toolInfo(CUTOUT_TEMPLATE) }
+})
 
-// input: { file } (imagem do histórico) ou { image, name } (foto do PC), com o tamanho dela e factor 2 ou 4.
-handleCreate('frames:upscale', async ({ run }, input) => {
-  const info = await upscaleInfo()
-  if (!info) throw new Error(tr('The upscale workflow did not come with the installed engine.'))
-  if (info.missing) throw new Error(tr('Download the upscale model first.'))
-  const factor = input?.factor === 4 ? 4 : 2
-  const source = input?.file ? readHistory().find(e => e.file === path.basename(String(input.file))) : null
-  if (input?.file && (!source || source.kind === 'video')) throw new Error(tr('That image is no longer in the history.'))
-  const pixels = source ? source.width * source.height : Number(input?.width) * Number(input?.height)
-  if (!(pixels > 0) || pixels * factor ** 2 > MAX_PIXELS) throw new Error(tr('This image is already too large to upscale.'))
-  const bytes = source ? new Uint8Array(readFileSync(outputFile(source.file))) : input.image
-  const image = await uploadImage(bytes, 'frames_ampliar')
-  const seed = Math.floor(Math.random() * 2 ** 32)
-  // PNG com canal de transparência: tipo de cor 4 ou 6 no cabeçalho.
-  const graph = upscalePrompt({ image, factor, seed, alpha: bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6) })
-  const { outputs, seconds } = await run(graph)
+/**
+ * Imagem que uma ferramenta recebe: { file } (do histórico) ou { image, name } (foto do PC).
+ * @param {any} input
+ */
+function toolSource(input) {
+  const entry = input?.file ? readHistory().find(e => e.file === path.basename(String(input.file))) : null
+  if (input?.file && (!entry || entry.kind === 'video')) throw new Error(tr('That image is no longer in the history.'))
+  return {
+    entry,
+    bytes: /** @type {Uint8Array} */ (entry ? new Uint8Array(readFileSync(outputFile(entry.file))) : input?.image),
+    title: entry ? entry.prompt : String(input?.name ?? tr('Photo')).slice(0, 200),
+  }
+}
+/**
+ * Guarda o resultado de uma ferramenta no histórico, com a original ao lado.
+ * @param {{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }} done @param {Pick<Entry, 'tool' | 'factor' | 'prompt' | 'seed' | 'model' | 'graph' | 'startImage'>} rest
+ */
+function keepToolResult({ outputs, seconds }, rest) {
   const file = outputs.find(o => o.type === 'output' && !o.subfolder)
   if (!file) throw new Error(tr('The engine finished without returning an image.'))
   const [width, height] = pngSize(file.bytes)
   /** @type {Entry} */
-  const entry = {
-    tool: 'upscale',
-    factor,
-    file: file.filename,
-    prompt: source ? source.prompt : String(input?.name ?? tr('Photo')).slice(0, 200),
-    seed,
-    steps: 0,
-    cfg: 0,
-    width,
-    height,
-    model: UPSCALE_MODEL,
-    seconds,
-    at: Date.now(),
-    graph,
-    engine: ENGINE_TAG,
-    startImage: image,
-  }
+  const entry = { ...rest, file: file.filename, steps: 0, cfg: 0, width, height, seconds, at: Date.now(), engine: ENGINE_TAG }
   addHistory([entry])
   return entry
+}
+
+// input: a imagem, com o tamanho dela quando é foto do PC, e factor 2 ou 4.
+handleCreate('frames:upscale', async ({ run }, input) => {
+  const info = await toolInfo(UPSCALE_TEMPLATE)
+  if (!info) throw new Error(tr('The upscale workflow did not come with the installed engine.'))
+  if (info.missing) throw new Error(tr('Download the upscale model first.'))
+  const factor = input?.factor === 4 ? 4 : 2
+  const { entry, bytes, title } = toolSource(input)
+  const pixels = entry ? entry.width * entry.height : Number(input?.width) * Number(input?.height)
+  if (!(pixels > 0) || pixels * factor ** 2 > MAX_PIXELS) throw new Error(tr('This image is already too large to upscale.'))
+  const image = await uploadImage(bytes, 'frames_ampliar')
+  const seed = Math.floor(Math.random() * 2 ** 32)
+  // PNG com canal de transparência: tipo de cor 4 ou 6 no cabeçalho.
+  const graph = upscalePrompt({ image, factor, seed, alpha: bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6) })
+  return keepToolResult(await run(graph), { tool: 'upscale', factor, prompt: title, seed, model: UPSCALE_MODEL, graph, startImage: image })
+})
+
+handleCreate('frames:cutout', async ({ run }, input) => {
+  const info = await toolInfo(CUTOUT_TEMPLATE)
+  if (!info) throw new Error(tr('The workflow that removes backgrounds did not come with the installed engine.'))
+  if (info.missing) throw new Error(tr('Download the model that removes backgrounds first.'))
+  const { bytes, title } = toolSource(input)
+  const image = await uploadImage(bytes, 'frames_fundo')
+  const graph = cutoutPrompt(image)
+  return keepToolResult(await run(graph), { tool: 'cutout', prompt: title, seed: 0, model: CUTOUT_MODEL, graph, startImage: image })
 })
 
 handle('frames:download-cancel', (_e, name) => downloads.get(name)?.abort())

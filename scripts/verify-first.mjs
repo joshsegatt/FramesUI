@@ -42,7 +42,7 @@ const win32 = (pid, what) =>
 
 mkdirSync('.verify', { recursive: true })
 clean()
-for (const d of ['output', 'input', 'models/vae', 'models/text_encoders', 'models/diffusion_models']) mkdirSync(path.join(data, d), { recursive: true })
+for (const d of ['output', 'input', 'models/vae', 'models/background_removal', 'models/text_encoders', 'models/diffusion_models']) mkdirSync(path.join(data, d), { recursive: true })
 symlinkSync(path.join(real, 'engine'), engineLink, 'junction')
 const art = path.resolve('src/renderer/assets/vitrine/vitrine-1.jpg')
 const first = path.join(data, 'output', 'Frames_0.jpg')
@@ -55,6 +55,9 @@ writeFileSync(historyFile, JSON.stringify([...Array(ITEMS - 1).keys()].map(entry
 const models = path.join(enginePaths(real).data, 'models')
 for (const f of ['text_encoders/qwen_3_4b_fp8_mixed.safetensors', 'diffusion_models/z_image_turbo_int8_convrot.safetensors']) linkSync(path.join(models, f), path.join(data, 'models', f))
 cutCopy(path.join(models, 'vae/ae.safetensors'), path.join(data, 'models/vae/ae.safetensors.part'), 40 * 2 ** 20)
+
+// O mesmo para o modelo que remove o fundo.
+cutCopy(path.join(models, 'background_removal/birefnet.safetensors'), path.join(data, 'models/background_removal/birefnet.safetensors.part'), 20 * 2 ** 20)
 
 process.env.FRAMES_HOME = home
 let app
@@ -167,6 +170,19 @@ try {
   await js(`[...document.querySelectorAll('.result .btn')].find(b => b.innerText.trim() === 'Usar como imagem de entrada').click()`)
   await waitFor('foto no painel', '!!document.querySelector(".panel .start-img img")?.naturalWidth', 10)
   await js(`[...document.querySelectorAll('.panel .start-img .btn')].find(b => b.innerText.trim() === 'Remover').click()`)
+
+  // Remover fundo pela primeira vez: pede para baixar o modelo e, quando ele chega, recorta sozinho.
+  await js(`__foto('dragover', 'minha.png', 'image/png')`)
+  await sleep(200)
+  await js(`__foto('drop', 'minha.png', 'image/png')`)
+  await waitFor('botão de remover fundo', `[...document.querySelectorAll('.result .btn')].some(b => b.innerText.trim() === 'Remover fundo')`, 10)
+  await js(`[...document.querySelectorAll('.result .btn')].find(b => b.innerText.trim() === 'Remover fundo').click()`)
+  await waitFor('pedido de download', '/baixa o modelo que remove o fundo/.test(document.querySelector(".result .confirm")?.innerText ?? "")', 5)
+  await shot('69-baixar-remover-fundo')
+  await js(`[...document.querySelectorAll('.result .confirm .btn')].find(b => b.innerText.trim() === 'Baixar e remover').click()`)
+  await waitFor('recorte sozinho depois do download', '!!document.querySelector(".result img[data-cutout]")?.complete || !!document.querySelector(".stage .error")', 120)
+  fail(!(await js('!!document.querySelector(".stage .error")')), `Remover fundo falhou: ${await js('document.querySelector(".stage .error")?.innerText')}`)
+  console.log('sem fundo:', await js('document.querySelector(".caption-meta").innerText'))
 
   // Janela minimizada: um aviso no fim da fila, não um por imagem.
   const shown = () => log().split('Windows notification shown.').length - 1

@@ -63,7 +63,7 @@ export interface Entry {
   fav?: boolean
   kind?: 'video'
   /** Feita por uma ferramenta a partir de startImage (não de um texto): sem variação nem configurações. */
-  tool?: 'upscale'
+  tool?: 'upscale' | 'cutout'
   factor?: 2 | 4
   duration?: number
   engine?: string
@@ -211,13 +211,16 @@ export type DownloadEvent =
   | { template: string; done: true }
   | { template: string; error: string }
 
-/** Ampliar: fluxo com os arquivos, tamanho do download, quantos faltam e o maior resultado aceito. */
-export interface UpscaleInfo {
+/** Ferramenta (Ampliar, Remover fundo): fluxo com os arquivos, tamanho do download e quantos faltam. */
+export interface ToolInfo {
   template: string
   size: number
   missing: number
-  maxPixels: number
 }
+/** maxPixels: o maior resultado aceito. */
+export type UpscaleInfo = ToolInfo & { maxPixels: number }
+/** Imagem que uma ferramenta recebe. file: do histórico; image: foto do PC. */
+export type ToolSource = { file: string } | { image: Uint8Array; name: string; width: number; height: number }
 
 /** Andamento de um pedido das abas Imagem e Vídeo. start: saiu da fila e começou a rodar. */
 export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translating' } | { type: 'progress'; done: number; total: number } | { type: 'preview'; src: string })
@@ -256,9 +259,10 @@ declare global {
       templates(): Promise<Template[]>
       videoStatus(): Promise<VideoStatus>
       generateVideo(run: string, params: VideoParams): Promise<Entry>
-      upscaleInfo(): Promise<UpscaleInfo | null>
-      /** file: imagem do histórico; image: foto do PC. */
-      upscale(run: string, input: { factor: 2 | 4 } & ({ file: string } | { image: Uint8Array; name: string; width: number; height: number })): Promise<Entry>
+      /** null: o motor instalado não trouxe o fluxo da ferramenta. */
+      tools(): Promise<{ upscale: UpscaleInfo | null; cutout: ToolInfo | null }>
+      upscale(run: string, input: { factor: 2 | 4 } & ToolSource): Promise<Entry>
+      cutout(run: string, input: ToolSource): Promise<Entry>
       uploadImage(bytes: Uint8Array): Promise<string>
       entryGraph(file: string): Promise<Record<string, unknown> | null>
       templateJson(name: string): Promise<unknown>

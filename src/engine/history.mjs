@@ -9,7 +9,7 @@ import { pngText } from '../renderer/flow/import.mjs'
  * Uma geração no histórico. graph é o pedido exato que foi ao motor, engine a versão dele e params as configurações da tela:
  * com isso o resultado pode ser refeito, variado ou aberto no editor de nós. english: o que o modelo recebeu, quando o texto foi traduzido.
  * @typedef {{ file: string, prompt: string, english?: string, seed: number, steps: number, cfg: number, width: number, height: number, model: string, seconds: number, at: number,
- *   fav?: boolean, kind?: 'video', tool?: 'upscale', factor?: 2 | 4, duration?: number, graph?: Record<string, unknown>, engine?: string, params?: Record<string, unknown>, startImage?: string | null }} Entry
+ *   fav?: boolean, kind?: 'video', tool?: 'upscale' | 'cutout', factor?: 2 | 4, duration?: number, graph?: Record<string, unknown>, engine?: string, params?: Record<string, unknown>, startImage?: string | null }} Entry
  */
 
 /** Histórico do disco, só com o que ainda existe na pasta de saída. @param {string} file @param {string} outputDir @returns {Entry[]} */

@@ -15,10 +15,11 @@ export const inputSrc = (name: string) => `frames://input/${encodeURIComponent(n
 export const facts = (e: Entry) =>
   [
     e.factor && tr('upscaled {0}x', e.factor),
+    e.tool === 'cutout' && tr('no background'),
     `${e.width}×${e.height}`,
     e.kind === 'video' && e.duration && tr('{0}s of video', e.duration),
     e.steps && tr('{0} steps', e.steps),
-    `seed ${e.seed}`,
+    e.tool !== 'cutout' && `seed ${e.seed}`,
     e.seconds && `${e.seconds}s`, // item recuperado do limite antigo: o tempo não está no arquivo
   ]
     .filter(Boolean)
@@ -27,7 +28,7 @@ export const facts = (e: Entry) =>
 /** Miniatura de uma geração: vídeo toca ao passar o mouse. */
 export function Thumb({ e, style }: { e: Entry; style?: CSSProperties }) {
   // Ampliada tem dezenas de megapixels: a miniatura usa a original.
-  if (e.kind !== 'video') return <img src={e.tool && e.startImage ? inputSrc(e.startImage) : src(e)} alt="" loading="lazy" style={style} />
+  if (e.kind !== 'video') return <img src={e.tool === 'upscale' && e.startImage ? inputSrc(e.startImage) : src(e)} alt="" loading="lazy" style={style} />
   return (
     <video
       src={src(e)}

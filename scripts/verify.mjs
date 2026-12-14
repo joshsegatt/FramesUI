@@ -183,14 +183,14 @@ try {
   await waitFor('só o do meio sai da fila', 'document.querySelectorAll("#queue li").length === 2 && ![...document.querySelectorAll("#queue li")].some(l => l.innerText.includes("green pear"))', 10)
   await js('document.querySelector("#queue").hidePopover()')
   // Abrir outro resultado com a fila andando: ele fica na tela, e a geração que termina não toma o lugar.
-  await js('document.querySelectorAll(".recent .grid button")[3].click()')
+  await js('[...document.querySelectorAll(".recent .grid button")].filter(b => b.querySelector("img"))[3].click()')
   await waitFor('resultado antigo aberto com a fila andando', '!!document.querySelector(".result img") && !document.querySelector(".running")', 5)
   const aberto = await js('document.querySelector(".result img").src')
   // Pela Fila dá para voltar à geração; e abrir de novo o resultado antigo.
   await js('document.querySelector("button.reading").click()')
   await js('document.querySelector("#queue .queue-item").click()')
   await waitFor('a Fila leva de volta à geração', '!!document.querySelector(".running") && !document.querySelector("#queue:popover-open")', 5)
-  await js('document.querySelectorAll(".recent .grid button")[3].click()')
+  await js('[...document.querySelectorAll(".recent .grid button")].filter(b => b.querySelector("img"))[3].click()')
   await waitFor('fila vazia', 'document.querySelector(".reading b").innerText === "0"', 300)
   await sleep(600)
   if ((await js('document.querySelector(".result img").src')) !== aberto) throw new Error('A geração da fila tomou o lugar do resultado que o usuário abriu.')
@@ -254,6 +254,35 @@ try {
     })()`)
     if (alfa[0] !== 0 || alfa[1] !== 255) throw new Error(`Ampliar deveria manter a transparência: canto ${alfa[0]}, centro ${alfa[1]}`)
     console.log('foto ampliada:', await js('document.querySelector(".caption-prompt").innerText + " | " + document.querySelector(".caption-meta").innerText'))
+  }
+  // Remover fundo de uma foto do PC: abre sobre o xadrez, com o canto transparente e o assunto inteiro.
+  await js(`(async () => {
+    const c = new OffscreenCanvas(640, 480), x = c.getContext('2d')
+    x.fillStyle = '#4a7fb5'; x.fillRect(0, 0, 640, 480); x.fillStyle = '#d8562b'; x.beginPath(); x.arc(320, 240, 130, 0, 7); x.fill()
+    const d = new DataTransfer(); d.items.add(new File([await c.convertToBlob({ type: 'image/png' })], 'bola.png', { type: 'image/png' }))
+    const el = document.querySelector('.starts input[type=file]'); el.files = d.files; el.dispatchEvent(new Event('change', { bubbles: true }))
+  })()`)
+  await waitFor('foto para recortar', '/bola.png/.test(document.querySelector(".caption-prompt")?.innerText ?? "")', 10)
+  await js('[...document.querySelectorAll(".result .btn")].find(b => b.innerText.trim() === "Remover fundo").click()')
+  await waitFor('recorte pronto ou pedido de download', '!!document.querySelector(".result img[data-cutout]")?.complete || !!document.querySelector(".result .confirm") || !!document.querySelector(".stage .error")', 120)
+  if (await js('!!document.querySelector(".result .confirm")')) {
+    console.log('remover fundo: modelo não baixado, sem a prova:', await js('document.querySelector(".result .confirm").innerText'))
+    await js('document.querySelector(".result .confirm .btn").click()')
+  } else {
+    if (await js('!!document.querySelector(".stage .error")')) throw new Error('Remover fundo falhou: ' + (await js('document.querySelector(".stage .error").innerText')))
+    await sleep(1300)
+    await shot('57-sem-fundo')
+    const recorte = await js('decodeURIComponent(document.querySelector(".result img[data-cutout]").src.split("/").pop())')
+    const png = readFileSync(path.join(enginePaths(framesHome()).data, 'output', recorte)).toString('base64')
+    const alfa = await js(`(async () => {
+      const b = await createImageBitmap(new Blob([Uint8Array.from(atob('${png}'), c => c.charCodeAt(0))]))
+      const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0)
+      return [b.width, b.height, c.getImageData(8, 8, 1, 1).data[3], c.getImageData(320, 240, 1, 1).data[3]]
+    })()`)
+    console.log('sem fundo:', JSON.stringify(alfa), '|', await js('document.querySelector(".caption-meta").innerText'), '| botões:', await js('[...document.querySelectorAll(".result figcaption > .btn")].map(b => b.innerText.trim()).join(" | ")'))
+    if (alfa[0] !== 640 || alfa[1] !== 480 || alfa[2] > 8 || alfa[3] < 247) throw new Error(`O recorte deveria ter o canto transparente e a bola inteira: ${alfa}`)
+    await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Comparar").click()')
+    await waitFor('original e recorte lado a lado', 'document.querySelectorAll(".compare-pane img").length === 2 && [...document.querySelectorAll(".compare-tag")].map(t => t.innerText).join() === "Original,Sem fundo"', 10)
   }
   // De volta a uma imagem gerada, para o resto da prova.
   await js(`[...document.querySelectorAll('.recent .grid button')].find(b => !b.querySelector('img')?.src.startsWith('frames://input/')).click()`)
