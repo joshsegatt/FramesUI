@@ -130,7 +130,7 @@ Community node packs, only from a curated list and in a reviewed version. Frames
 
 ### Help us test your card
 
-Frames was built and tested on an AMD Radeon RX 9070 with 16 GB. If you have an NVIDIA card, or one with 8 to 12 GB, **[tell us how it ran](https://github.com/joshsegatt/frames/issues/new?template=tested-on-my-card.yml)**: it takes two minutes.
+Frames was tested on an AMD Radeon RX 9070 and on an NVIDIA GeForce RTX 5070 Ti, both with 16 GB. If you have another card, above all one with 8 to 12 GB, **[tell us how it ran](https://github.com/joshsegatt/frames/issues/new?template=tested-on-my-card.yml)**: it takes two minutes.
 
 ## Privacy
 

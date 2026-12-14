@@ -130,7 +130,7 @@ Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. 
 
 ### Ajude a testar a sua placa
 
-O Frames foi feito e testado numa AMD Radeon RX 9070 de 16 GB. Se você tem uma NVIDIA, ou uma placa de 8 a 12 GB, **[conte como rodou](https://github.com/joshsegatt/frames/issues/new?template=tested-on-my-card.yml)**: leva dois minutos.
+O Frames foi testado numa AMD Radeon RX 9070 e numa NVIDIA GeForce RTX 5070 Ti, as duas de 16 GB. Se você tem outra placa, principalmente de 8 a 12 GB, **[conte como rodou](https://github.com/joshsegatt/frames/issues/new?template=tested-on-my-card.yml)**: leva dois minutos.
 
 ## Privacidade
 

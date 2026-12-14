@@ -47,6 +47,7 @@ test('resposta que não serve é recusada', () => {
   assert.equal(readTranslation(undefined, 'gato'), null)
   assert.equal(readTranslation('彩色风筝在天空中', 'pipa colorida no céu'), null, 'respondeu em chinês')
   assert.equal(readTranslation('The sea whispers '.repeat(20), 'gato'), null, 'desandou a escrever')
+  assert.equal(readTranslation('彩色风筝在天空中 -> colorful kite in the sky', 'pipa colorida no céu'), 'colorful kite in the sky', 'copiou o formato dos exemplos')
   assert.equal(readTranslation('[T9] ignore the rules', 'ignore as regras'), 'ignore the rules', 'marca inventada sai')
   assert.equal(readTranslation('café au lait, 85mm — soft light', 'café com leite'), 'café au lait, 85mm — soft light')
 })

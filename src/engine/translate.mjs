@@ -62,21 +62,26 @@ const RULES = `You translate image and video descriptions into English, from any
 Examples:
 borrado, feio, baixa qualidade -> blurry, ugly, low quality
 menino dormindo na rede da varanda, (chuva fina:1.2) -> boy sleeping in the porch hammock, (light rain:1.2)
-desenfocado, manos deformes -> out of focus, deformed hands`
+desenfocado, manos deformes -> out of focus, deformed hands
+placa na porta da loja escrito [T1] -> sign on the shop door that says [T1]`
+
+// O tradutor menor (o do Z-Image) às vezes responde em chinês ("pipa colorida no céu"). O sentido está certo: esta regra, medida
+// com ele, leva a resposta do chinês para o inglês; com a regra de cima, ele repete o chinês.
+const FROM_CHINESE = 'You translate Chinese into English. Answer with the English translation only, on one line.'
 
 /**
  * Pedido ao motor que traduz um texto. A resposta sai no nó "out".
  * @param {string} file nome do modelo como o motor lista @param {string} type @param {string} text
- * @param {boolean} [again] segunda tentativa: insiste no alfabeto latino (o modelo menor às vezes responde em chinês)
+ * @param {boolean} [chinese] text é a resposta em chinês da primeira tentativa
  */
-export const translateGraph = (file, type, text, again = false) => ({
+export const translateGraph = (file, type, text, chinese = false) => ({
   clip: { class_type: 'CLIPLoader', inputs: { clip_name: file, type, device: 'default' } },
-  rules: { class_type: 'PrimitiveStringMultiline', inputs: { value: RULES } },
+  rules: { class_type: 'PrimitiveStringMultiline', inputs: { value: !chinese ? RULES : text.includes('[T1]') ? `${FROM_CHINESE} Copy markers like [T1] exactly where they belong.` : FROM_CHINESE } },
   write: {
     class_type: 'TextGenerateV2',
     inputs: {
       clip: ['clip', 0],
-      prompt: `Translate this description into English${again ? ', written only with Latin letters' : ''}:\n${hideQuotes(text).text.replace(/\s+/g, ' ').trim()}`,
+      prompt: `${chinese ? 'Translate from Chinese to English' : 'Translate this description into English'}:\n${hideQuotes(text).text.replace(/\s+/g, ' ').trim()}`,
       max_length: 64 + text.length,
       sampling_mode: 'off',
       thinking: false,
@@ -95,7 +100,8 @@ export const translateGraph = (file, type, text, again = false) => ({
  */
 export function readTranslation(answer, source) {
   const { quotes } = hideQuotes(source)
-  const text = String(answer ?? '').replace(/\s+/g, ' ').trim()
+  // Às vezes ele repete o formato dos exemplos ("original -> tradução"): vale o que vem depois da seta.
+  const text = String(answer ?? '').replace(/\s+/g, ' ').split(' -> ').at(-1)?.trim() ?? ''
   // Chinês e japonês dizem mais com menos letras: a tradução certa tem de 3 a 5 vezes o tamanho.
   const room = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(source) ? 8 : 4
   if (!text || text.length > source.length * room + 80) return null
