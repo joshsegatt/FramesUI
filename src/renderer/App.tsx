@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import {
   CaretDown,
   Check,
-  ClockCounterClockwise,
   Copy,
   DiceFive,
   DotsThree,
@@ -11,17 +10,12 @@ import {
   FolderSimple,
   Graph,
   Hash,
-  House,
   Image as ImageIcon,
   PencilSimple,
   Play,
-  PuzzlePiece,
   Scissors,
   Queue,
-  SlidersHorizontal,
   SquareHalf,
-  SquaresFour,
-  Stack,
   Star,
   Stop,
   Trash,
@@ -37,6 +31,7 @@ import retrato from './assets/styles/retrato.jpg'
 import { FlowEditor } from './flow/FlowEditor'
 import { Editor, paintPng, type Stroke } from './Editor'
 import { Mark3D } from './Mark3D'
+import { NavIcon, type NavIconName } from './NavIcon'
 import { Showcase } from './Showcase'
 import { Templates } from './Templates'
 import { Extensions } from './Extensions'
@@ -138,9 +133,10 @@ const transition = (fn: () => void) => {
   fn()
 }
 // Troca de tela: só ela anima a área de trabalho inteira (styles.css, [data-vt='page']); trocar de resultado usa a revelação própria.
-const pageTransition = (fn: () => void) => {
+const pageTransition = (fn: () => void, side = 0) => {
   const root = document.documentElement
   root.dataset.vt = 'page'
+  root.style.setProperty('--side-step', `${side * 22}px`)
   const vt = transition(fn)
   if (vt) vt.finished.finally(() => delete root.dataset.vt)
   else delete root.dataset.vt
@@ -152,11 +148,7 @@ function Icon({ children: Glyph, size = 18, weight = 'duotone' }: { children: Ph
 }
 
 const icons = {
-  home: House,
-  history: ClockCounterClockwise,
-  grid: SquaresFour,
   star: Star,
-  models: Stack,
   image: ImageIcon,
   video: FilmStrip,
   flow: Graph,
@@ -171,8 +163,6 @@ const icons = {
   more: DotsThree,
   trash: Trash,
   download: DownloadSimple,
-  puzzle: PuzzlePiece,
-  settings: SlidersHorizontal,
   caret: CaretDown,
   compare: SquareHalf,
   cutout: Scissors,
@@ -181,6 +171,9 @@ const icons = {
 
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
 const TPL = 'tpl:'
+
+/** Abas de cima, na ordem em que aparecem. */
+const TABS: ('image' | 'video' | 'flow')[] = ['image', 'video', 'flow']
 
 const MEMORY_MODES: { key: MemorySetting; label: string; text: string }[] = [
   { key: 'auto', label: msg('Automatic'), text: msg('Economy on cards with up to 8 GB; Maximum quality on larger ones.') },
@@ -444,7 +437,8 @@ export function App() {
     return () => clearInterval(timer)
   }, [busy])
 
-  const go = (next: View) => pageTransition(() => setView(next))
+  // Entre as abas de cima, a área de trabalho entra pelo lado para onde a peça desliza.
+  const go = (next: View) => pageTransition(() => setView(next), Math.sign(TABS.findIndex(t => t === next) - TABS.findIndex(t => t === view)) * Number(TABS.some(t => t === next) && TABS.some(t => t === view)))
   // Funções estáveis para o editor de nós: prévia ou rodapé que mudam aqui não redesenham o editor.
   const clearIncoming = useCallback(() => setIncoming(null), [])
   const needExtension = useCallback((id: string) => {
@@ -1459,9 +1453,9 @@ export function App() {
       </aside>
   )
 
-  const nav = (key: View, label: string, icon: PhosphorIcon, onClick = () => go(key), active = view === key) => (
+  const nav = (key: View, label: string, icon: NavIconName, onClick = () => go(key), active = view === key) => (
     <button className="nav-item" aria-current={active ? 'page' : undefined} onClick={onClick} aria-label={label} title={label}>
-      <Icon>{icon}</Icon>
+      <NavIcon name={icon} />
       <span className="nav-label">{label}</span>
     </button>
   )
@@ -1516,7 +1510,7 @@ export function App() {
           {nav(
             'image',
             tr('Home'),
-            icons.home,
+            'home',
             () => {
               setAway(null)
               closePhoto()
@@ -1527,12 +1521,12 @@ export function App() {
             },
             homeActive,
           )}
-          {nav('templates', tr('Templates'), icons.grid)}
-          {nav('history', tr('History'), icons.history)}
-          {nav('favorites', tr('Favorites'), icons.star)}
-          {nav('models', tr('Models'), icons.models)}
-          {nav('extensions', tr('Extensions'), icons.puzzle)}
-          {nav('settings', tr('Settings'), icons.settings)}
+          {nav('templates', tr('Templates'), 'templates')}
+          {nav('history', tr('History'), 'history')}
+          {nav('favorites', tr('Favorites'), 'favorites')}
+          {nav('models', tr('Models'), 'models')}
+          {nav('extensions', tr('Extensions'), 'extensions')}
+          {nav('settings', tr('Settings'), 'settings')}
         </nav>
 
         {favorites.length > 0 && (
@@ -1554,15 +1548,18 @@ export function App() {
           <div className="disk">
             <span>{tr('Free space on {0}', status.disk)}</span>
             <strong>{tr('{0} GB', num(status.diskFreeGb))}</strong>
+            <i data-low={status.diskFreeGb / status.diskTotalGb < 0.1 || undefined} aria-hidden="true">
+              <b style={{ width: `${(1 - status.diskFreeGb / status.diskTotalGb) * 100}%` }} />
+            </i>
           </div>
         )}
       </aside>
 
       <header className="top">
         <div className="tabs slide" role="group" aria-label={tr('Mode')} style={{ '--i': tabIndex, '--n': 3 } as CSSProperties} data-none={tabIndex < 0 || undefined}>
-          {(['image', 'video', 'flow'] as const).map(key => (
+          {TABS.map(key => (
             <button key={key} aria-pressed={view === key} onClick={() => go(key)} disabled={key === 'flow' && !boot}>
-              <Icon>{icons[key]}</Icon>
+              <NavIcon name={key} />
               {{ image: tr('Image'), video: tr('Video'), flow: tr('Workflow') }[key]}
             </button>
           ))}
@@ -1830,7 +1827,7 @@ export function App() {
                         const steps = i === 2 && state === 'now' && live.progress
                         return (
                           <li key={name} data-state={state} aria-current={state === 'now' ? 'step' : undefined}>
-                            <i data-known={steps ? true : undefined}>
+                            <i data-known={steps ? true : undefined} {...(steps && { role: 'progressbar', 'aria-label': tr(name), 'aria-valuemin': 0, 'aria-valuemax': steps.total, 'aria-valuenow': steps.done })}>
                               <b style={steps ? { width: `${(steps.done / steps.total) * 100}%` } : undefined} />
                             </i>
                             {tr(name)}

@@ -127,6 +127,7 @@ export interface Status {
   /** Desses, as execuções da aba Fluxo. */
   flow: number
   diskFreeGb: number
+  diskTotalGb: number
   disk: string
 }
 

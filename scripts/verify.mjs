@@ -39,11 +39,11 @@ try {
   console.log('primeira tela:', JSON.stringify(firstScreen))
   if (!firstScreen.cena || firstScreen.resultado || firstScreen.nome !== 'FramesUI FramesUI') throw new Error('O app deveria abrir na vitrine, com o nome FramesUI.')
   await shot('01-inicio')
-  // Visual de estúdio: ícones de uma família só (Phosphor), vitrine de estilos em cards altos que acordam ao passar o mouse.
+  // Visual de estúdio: ícones próprios na lateral e nas abas, vitrine de estilos em cards altos que acordam ao passar o mouse.
   const look = await js(`(() => {
     const navIcons = [...document.querySelectorAll('.nav-item svg, .app > .top svg')]
     const cards = [...document.querySelectorAll('.cards .card')].map(c => c.getBoundingClientRect())
-    return { icones: navIcons.length, phosphor: navIcons.filter(s => s.getAttribute('viewBox') === '0 0 256 256').length, cards: cards.length, altos: cards.filter(r => r.height > r.width).length, transicao: (() => { document.documentElement.dataset.vt = 'page'; const n = getComputedStyle(document.querySelector('.work')).viewTransitionName; delete document.documentElement.dataset.vt; return n })() }
+    return { icones: navIcons.length, proprios: new Set(navIcons.filter(s => s.matches('.nav-icon')).map(s => s.dataset.icon)).size, cards: cards.length, altos: cards.filter(r => r.height > r.width).length, transicao: (() => { document.documentElement.dataset.vt = 'page'; const n = getComputedStyle(document.querySelector('.work')).viewTransitionName; delete document.documentElement.dataset.vt; return n })() }
   })()`)
   await js(`document.querySelector('.starts').scrollIntoView({ block: 'center' })`)
   await sleep(500)
@@ -55,13 +55,18 @@ try {
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 })
   await js(`document.querySelector('.work').scrollTo(0, 0)`)
   console.log('visual:', JSON.stringify(look))
-  if (look.phosphor !== look.icones || look.cards !== 6 || look.altos !== 6 || look.dicaNoHover !== '1' || look.transicao !== 'work') throw new Error('Visual de estúdio incompleto (ícones, vitrine de estilos ou transição).')
+  if (look.proprios !== 10 || look.cards !== 6 || look.altos !== 6 || look.dicaNoHover !== '1' || look.transicao !== 'work') throw new Error('Visual de estúdio incompleto (ícones, vitrine de estilos ou transição).')
   // Vitrine de abertura: as cenas andam sozinhas, pausam, trocam pelo traço e "Recriar" leva a descrição para o campo.
   const scene = () => js('({ cena: document.querySelector(".credit b").innerText, tocando: [...document.querySelectorAll(".film")].some(v => !v.paused), largura: document.querySelector(".film").videoWidth })')
   await js('document.querySelectorAll(".scenes button")[0].click()')
   await sleep(800)
   const firstScene = await scene()
   await waitFor('a próxima cena', `document.querySelector('.credit b').innerText !== ${JSON.stringify(firstScene.cena)}`, 12)
+  // Voltar para a cena que acabou de passar também toca (o vídeo dela estava parado no fim).
+  await js('document.querySelectorAll(".scenes button")[0].click()')
+  await sleep(1500)
+  const again = await scene()
+  if (again.cena !== firstScene.cena || !again.tocando) throw new Error('Voltar para a cena anterior deveria tocar de novo.')
   await js('document.querySelectorAll(".scenes button")[1].click()')
   await sleep(1800)
   await shot('47-vitrine-de-abertura')

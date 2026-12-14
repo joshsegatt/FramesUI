@@ -246,6 +246,9 @@ components:
 - Nada brilha: barras de progresso, GPU pronta e card escolhido não têm halo. Ao passar o mouse, cards sobem 3 ou 4px e a sombra cresce (`--lift-shadow`).
 - Botão apertado encolhe para 97%; o hover clareia 16% (a pílula branca escurece 7%).
 - A marca é um F laranja (`#ff6200`) em que o braço do meio é um quadro solto (`brand/frames-mark.svg`); no nome, "UI" vai em 380 e `text-2`.
+- Peça que muda de lugar desliza com `--glide` (sem passar do ponto): o destaque da lateral, o formato e os seletores são uma peça só, presa ao item escolhido por âncora de CSS (`anchor-name`).
+- Ícones da lateral e das abas são desenho próprio (`NavIcon.tsx`, grade de 24, traço de 1,7): cada um faz o gesto do que representa, uma vez, ao passar o mouse ou virar o atual. Os demais ícones seguem na Phosphor.
+- Espera: a marca em partículas (`Mark3D.tsx`) responde ao mouse; embaixo, quatro etapas que vêm do motor (Preparar, Carregar, Criar, Finalizar). Só "Criar" tem medida; nas outras corre uma luz.
 - A abertura é a vitrine em vídeo (`Showcase.tsx`): título de 34px no canto, crédito com pausa e "Recriar" na base direita, quatro traços de cena no alto.
 
 Este registro descreve a interface construída em `src/renderer`, não um plano. O fundo é preto puro com uma luz ambiente quase imperceptível vinda de cima, e todo o volume é desenhado por luz: cada material tem uma face em degradê, uma aresta iluminada no topo e, nas peças que se apertam, um reflexo que cobre os 42% de cima. São três materiais com papéis fixos. O relevo é a peça mais clara, para o que se aperta ou está ativo. A laje é o plano de trabalho, um grafite baixo onde o conteúdo e os controles ficam apoiados. A cavidade é preto puro afundado, para o que se preenche.

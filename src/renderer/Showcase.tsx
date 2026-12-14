@@ -1,6 +1,6 @@
 // Abertura: cenas curtas feitas no próprio app (assets/vitrine/origem.json), uma depois da outra. "Recriar" leva a descrição para o campo.
 import { Pause, Play } from '@phosphor-icons/react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { msg, tr } from '../i18n.mjs'
 import whaleImg from './assets/vitrine/baleia.jpg'
 import whale from './assets/vitrine/baleia.mp4'
@@ -27,6 +27,13 @@ export function Showcase({ motion, onRecreate }: { motion: boolean; onRecreate: 
   const [last, setLast] = useState<number | null>(null)
   const [paused, setPaused] = useState(still)
   const player = useRef<HTMLVideoElement>(null)
+  // Toda cena começa do começo: ao voltar para a que acabou de passar, o vídeo dela ainda está na tela, parado onde ficou.
+  useEffect(() => {
+    const v = player.current
+    if (!v) return
+    v.currentTime = 0
+    if (!paused) v.play().catch(() => {}) // trocou de cena antes de tocar
+  }, [now]) // eslint-disable-line react-hooks/exhaustive-deps
   const go = (next: number) => {
     if (next === now) return
     setLast(now)

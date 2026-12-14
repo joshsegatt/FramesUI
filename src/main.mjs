@@ -390,7 +390,7 @@ handle('frames:history', () => forScreen(readHistory()))
 // Estado vivo para o rodapé: memória de vídeo em uso, fila do motor e espaço livre no disco dos modelos.
 handle('frames:status', async () => {
   const disk = statfsSync(home)
-  const space = { diskFreeGb: Math.round((disk.bavail * disk.bsize) / 2 ** 30), disk: path.parse(home).root.replace(/\\$/, '') }
+  const space = { diskFreeGb: Math.round((disk.bavail * disk.bsize) / 2 ** 30), diskTotalGb: Math.max(1, Math.round((disk.blocks * disk.bsize) / 2 ** 30)), disk: path.parse(home).root.replace(/\\$/, '') }
   // Execuções da aba Fluxo (as das abas Imagem e Vídeo a interface já conhece).
   const flow = [...jobs.keys()].filter(k => k.startsWith('flow:')).length
   if (!engine) return { ...space, engine: booting ? 'waking' : 'asleep', vramUsedGb: 0, queue: 0, flow }
