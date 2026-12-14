@@ -16,6 +16,7 @@
     "bench": "vite build && node scripts/bench.mjs",
     "verify:ext": "vite build && node scripts/verify-extensions.mjs",
     "verify:lang": "vite build && node scripts/verify-languages.mjs",
+    "verify:first": "vite build && node scripts/verify-first.mjs",
     "verify:sleep": "vite build && node scripts/verify-sleep.mjs",
     "icons": "electron scripts/build-icons.mjs",
     "dist": "vite build && electron-builder --win --publish never",

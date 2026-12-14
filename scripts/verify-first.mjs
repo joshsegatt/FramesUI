@@ -1,0 +1,209 @@
+// Prova do começo de uso e do histórico grande, numa pasta de dados à parte (a do usuário não é tocada): 700 itens no histórico,
+// busca, foto arrastada e colada, primeira imagem com um clique sem nenhum modelo, aviso do Windows e segunda abertura.
+// Uso: npm run verify:first   (precisa do motor instalado e do Z-Image Turbo Int8 baixado; gera 4 imagens e sobrescreve a área de transferência)
+import { execFileSync, spawn } from 'node:child_process'
+import { closeSync, copyFileSync, existsSync, linkSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
+import path from 'node:path'
+import electron from 'electron'
+import { enginePaths, framesHome } from '../src/engine/install.mjs'
+import { launch, PROFILE, sleep } from './cdp.mjs'
+
+const real = framesHome()
+const home = `${real}-verify`
+const ITEMS = 700
+const { data } = enginePaths(home)
+const historyFile = path.join(data, 'frames-history.json')
+const engineLink = path.join(home, 'engine')
+const clean = () => {
+  if (existsSync(engineLink)) unlinkSync(engineLink) // só o atalho: o motor de verdade fica
+  rmSync(home, { recursive: true, force: true })
+}
+/** Copia um arquivo menos o fim, como um download que parou. */
+const cutCopy = (from, to, less) => {
+  const [a, b] = [openSync(from, 'r'), openSync(to, 'w')]
+  const buf = Buffer.alloc(16 * 2 ** 20)
+  for (let left = statSync(from).size - less; left > 0; ) {
+    const n = readSync(a, buf, 0, Math.min(left, buf.length), null)
+    writeSync(b, buf, 0, n)
+    left -= n
+  }
+  closeSync(a)
+  closeSync(b)
+}
+/** Janela do app pelo Windows: minimiza (6) ou diz se está minimizada. */
+const win32 = (pid, what) =>
+  execFileSync('powershell', [
+    '-NoProfile',
+    '-Command',
+    `Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);'; $h = (Get-Process -Id ${pid}).MainWindowHandle; ${what === 'minimize' ? '[W.U]::ShowWindow($h, 6)' : '[W.U]::IsIconic($h)'}`,
+  ])
+    .toString()
+    .trim()
+
+mkdirSync('.verify', { recursive: true })
+clean()
+for (const d of ['output', 'input', 'models/vae', 'models/text_encoders', 'models/diffusion_models']) mkdirSync(path.join(data, d), { recursive: true })
+symlinkSync(path.join(real, 'engine'), engineLink, 'junction')
+const art = path.resolve('src/renderer/assets/vitrine/vitrine-1.jpg')
+const first = path.join(data, 'output', 'Frames_0.jpg')
+copyFileSync(art, first)
+const entry = n => ({ file: `Frames_${n}.jpg`, prompt: `test landscape number ${n}`, seed: n, steps: 8, cfg: 1, width: 1344, height: 768, model: 'Z-Image-Turbo Int8', seconds: 5, at: Date.now() - (n + 1) * 60_000 })
+for (let n = 1; n < ITEMS; n++) linkSync(first, path.join(data, 'output', `Frames_${n}.jpg`))
+// O mais antigo de todos é favorito: era o que o limite de 500 apagava.
+writeFileSync(historyFile, JSON.stringify([...Array(ITEMS - 1).keys()].map(entry).concat({ ...entry(ITEMS - 1), prompt: 'Farol ao pôr do sol', fav: true })))
+// O modelo indicado, com o último arquivo interrompido no meio: o clique baixa só os 40 MB que faltam.
+const models = path.join(enginePaths(real).data, 'models')
+for (const f of ['text_encoders/qwen_3_4b_fp8_mixed.safetensors', 'diffusion_models/z_image_turbo_int8_convrot.safetensors']) linkSync(path.join(models, f), path.join(data, 'models', f))
+cutCopy(path.join(models, 'vae/ae.safetensors'), path.join(data, 'models/vae/ae.safetensors.part'), 40 * 2 ** 20)
+
+process.env.FRAMES_HOME = home
+let app
+try {
+  app = await launch()
+  const { js, cdp, shot, waitFor, pid } = app
+  const history = () => JSON.parse(readFileSync(historyFile, 'utf8'))
+  const log = () => readFileSync(path.join(data, 'logs', 'frames.log'), 'utf8')
+  const nav = async text => {
+    await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === ${JSON.stringify(text)}); if (!b) throw new Error('Item da lateral sumiu: ${text}'); b.click() })()`)
+    await sleep(700)
+  }
+  const type = (selector, text) =>
+    js(`(() => {
+      const t = document.querySelector(${JSON.stringify(selector)})
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(t), 'value').set.call(t, ${JSON.stringify(text)})
+      t.dispatchEvent(new Event('input', { bubbles: true }))
+    })()`)
+  const fail = (ok, text) => {
+    if (!ok) throw new Error(text)
+  }
+  await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
+
+  // Nenhum modelo: o bloco indica um e o Gerar espera.
+  await waitFor('indicação do primeiro modelo', '!!document.querySelector(".starter .btn.primary")', 60)
+  const starter = await js('document.querySelector(".starter").innerText.replace(/\\n+/g, " | ")')
+  console.log('primeira imagem:', starter)
+  fail(/Z-Image-Turbo Int8/.test(starter) && /Cabe na placa/.test(starter), 'O bloco deveria indicar o Z-Image-Turbo Int8 e dizer que cabe.')
+  await js(`history.replaceState(null, '', '?vitrine')`)
+  await nav('Início')
+  await sleep(1200)
+  await shot('60-primeira-imagem')
+  await js(`history.replaceState(null, '', location.pathname)`) // o processo principal só atende o endereço exato da interface
+
+  // Histórico inteiro, aos poucos, com busca.
+  await nav('Histórico')
+  const count = () => js(`({ texto: document.querySelector('.gallery header span').innerText, cartoes: document.querySelectorAll('.tiles li').length })`)
+  const opened = await count()
+  console.log('histórico:', JSON.stringify(opened))
+  fail(opened.texto === `${ITEMS} resultados`, `O histórico deveria mostrar os ${ITEMS}.`)
+  fail(opened.cartoes < 200, 'A lista deveria entrar aos poucos.')
+  await shot('61-historico-grande')
+  for (let i = 0; i < 40 && (await count()).cartoes < ITEMS; i++) {
+    await js(`document.querySelector('.work').scrollTo(0, 1e9)`)
+    await sleep(150)
+  }
+  fail((await count()).cartoes === ITEMS, 'Rolando até o fim, os mais antigos deveriam aparecer.')
+  await type('.gallery .tpl-search', 'por do SOL')
+  await sleep(400)
+  const found = await js(`[...document.querySelectorAll('.tiles li span')].map(s => s.innerText)`)
+  console.log('busca "por do SOL":', JSON.stringify(found))
+  fail(found.length === 1 && found[0] === 'Farol ao pôr do sol', 'A busca deveria achar só o farol.')
+  await shot('62-busca-no-historico')
+  await type('.gallery .tpl-search', 'nada disso existe')
+  await sleep(300)
+  fail(/Nada encontrado/.test(await js('document.querySelector(".gallery .empty").innerText')), 'Busca vazia deveria dizer que não achou.')
+  await nav('Favoritos')
+  fail((await count()).texto === '1 resultado' && (await js('document.querySelector(".gallery .tpl-search").value')) === '', 'Favoritos deveria abrir com o farol, sem a busca do Histórico.')
+
+  // Foto arrastada do Explorador: aviso enquanto está em cima, abre ao soltar; o que não é imagem explica.
+  await nav('Início')
+  await js(`window.__foto = async (type, name, mime) => {
+    const c = Object.assign(document.createElement('canvas'), { width: 640, height: 400 })
+    const g = c.getContext('2d'); g.fillStyle = '#7a3b12'; g.fillRect(0, 0, 640, 400); g.fillStyle = '#f4c27a'; g.fillRect(200, 100, 240, 200)
+    const blob = mime.startsWith('image/') ? await new Promise(r => c.toBlob(r, mime)) : new Blob(['texto'])
+    const dt = new DataTransfer(); dt.items.add(new File([blob], name, { type: mime }))
+    document.querySelector('.composer textarea').dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }))
+  }`)
+  await js(`__foto('dragover', 'minha.png', 'image/png')`)
+  await sleep(300)
+  fail((await js('document.querySelector(".flow-drop")?.innerText')) === 'Solte para abrir a foto', 'Faltou o aviso de soltar a foto.')
+  await shot('63-arrastando-foto')
+  await js(`__foto('drop', 'minha.png', 'image/png')`)
+  await waitFor('foto arrastada no palco', '/minha.png/.test(document.querySelector(".result .caption-prompt")?.innerText ?? "") && !document.querySelector(".flow-drop")', 10)
+  await shot('64-foto-aberta')
+  await js(`[...document.querySelectorAll('.result .btn')].find(b => b.innerText.trim() === 'Fechar foto').click()`)
+  await js(`__foto('dragover', 'nota.txt', 'text/plain')`)
+  await sleep(200)
+  await js(`__foto('drop', 'nota.txt', 'text/plain')`)
+  await waitFor('aviso de arquivo que não é imagem', '/PNG, JPG ou WEBP/.test(document.querySelector(".stage .error")?.innerText ?? "")', 10)
+
+  // Colar de verdade: imagem na área de transferência do Windows e Ctrl+V com o cursor no campo de texto.
+  await js(`window.api.copy('Frames_0.jpg')`)
+  await js(`document.querySelector('.composer textarea').focus()`)
+  await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'v', code: 'KeyV', modifiers: 2, windowsVirtualKeyCode: 86, commands: ['paste'] })
+  await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'v', code: 'KeyV', modifiers: 2, windowsVirtualKeyCode: 86 })
+  await waitFor('foto colada no palco', '/Sua foto/.test(document.querySelector(".result .caption-meta")?.innerText ?? "") && !document.querySelector(".stage .error")', 10)
+  console.log('colada:', await js('document.querySelector(".result .caption-meta").innerText'))
+  await js(`[...document.querySelectorAll('.result .btn')].find(b => b.innerText.trim() === 'Fechar foto').click()`)
+
+  // Um clique: baixa o que falta e gera sozinho, com um exemplo no texto.
+  await js('document.querySelector(".starter .btn.primary").click()')
+  await sleep(250)
+  await shot('65-baixando')
+  console.log('baixando:', await js('document.querySelector(".starter")?.innerText.replace(/\\n+/g, " | ") ?? "(já terminou)"'))
+  await waitFor('primeira imagem pronta', `/a woman reading/.test(document.querySelector('.result .caption-prompt')?.innerText ?? '') && !!document.querySelector('.result img')?.complete || !!document.querySelector('.stage .error')`, 600)
+  await sleep(1200)
+  fail(!(await js('!!document.querySelector(".stage .error")')), `A primeira imagem falhou: ${await js('document.querySelector(".stage .error")?.innerText')}`)
+  fail(!(await js('!!document.querySelector(".starter")')), 'Com o modelo no PC, o bloco deveria sumir.')
+  console.log('primeira imagem pronta:', await js('document.querySelector(".caption-prompt").innerText'), '|', await js('document.querySelector(".caption-meta").innerText'))
+  await shot('66-primeira-imagem-pronta')
+  const after = history()
+  fail(after.length === ITEMS + 1 && after.at(-1).fav, `O histórico deveria ter ${ITEMS + 1} com o favorito antigo no fim; tem ${after.length}.`)
+
+  // Foto como ponto de partida: vai para o painel.
+  await js(`__foto('dragover', 'minha.png', 'image/png')`)
+  await sleep(200)
+  await js(`__foto('drop', 'minha.png', 'image/png')`)
+  await waitFor('botão de usar como entrada', `[...document.querySelectorAll('.result .btn')].some(b => b.innerText.trim() === 'Usar como imagem de entrada')`, 10)
+  await js(`[...document.querySelectorAll('.result .btn')].find(b => b.innerText.trim() === 'Usar como imagem de entrada').click()`)
+  await waitFor('foto no painel', '!!document.querySelector(".panel .start-img img")?.naturalWidth', 10)
+  await js(`[...document.querySelectorAll('.panel .start-img .btn')].find(b => b.innerText.trim() === 'Remover').click()`)
+
+  // Janela minimizada: um aviso no fim da fila, não um por imagem.
+  const shown = () => log().split('Windows notification shown.').length - 1
+  const before = history().length
+  const start = shown()
+  await type('.composer textarea', 'a small red boat on a calm lake')
+  await sleep(200)
+  await js('document.querySelector(".composer .btn.primary").click()')
+  await js('document.querySelector(".composer .btn.primary").click()')
+  win32(pid, 'minimize')
+  for (let i = 0; i < 240 && (history().length < before + 2 || shown() === start); i++) await sleep(500)
+  await sleep(1500)
+  console.log('fila de 2 com a janela minimizada:', history().length - before, 'imagens,', shown() - start, 'aviso(s)')
+  fail(history().length === before + 2 && shown() - start === 1, 'Deveria sair um aviso só, no fim da fila.')
+
+  // Abrir o Frames de novo traz esta janela e fecha o segundo.
+  fail(win32(pid, 'minimized') === 'True', 'A janela deveria estar minimizada.')
+  const second = spawn(/** @type {any} */ (electron), [PROFILE, '.'], { stdio: 'ignore' })
+  const code = await Promise.race([new Promise(r => second.on('exit', c => r(c))), sleep(15_000).then(() => 'aberto')])
+  if (code === 'aberto') second.kill()
+  await sleep(800)
+  const minimized = win32(pid, 'minimized')
+  console.log('segunda abertura: saiu com', code, '| janela do primeiro minimizada:', minimized)
+  fail(code !== 'aberto' && minimized === 'False', 'A segunda abertura deveria fechar e trazer a primeira janela.')
+
+  // Janela na frente: sem aviso.
+  const calm = shown()
+  await js('document.querySelector(".composer .btn.primary").click()')
+  for (let i = 0; i < 240 && history().length < before + 3; i++) await sleep(500)
+  await sleep(1500)
+  console.log('com a janela em uso:', shown() - calm, 'aviso(s)')
+  console.log('verify:first: ok')
+} catch (err) {
+  console.error('verify:first: FALHOU -', err.message)
+  process.exitCode = 1
+} finally {
+  app?.close()
+  await sleep(3000) // o motor solta os arquivos
+  clean()
+}

@@ -65,5 +65,6 @@ contextBridge.exposeInMainWorld('api', {
   updateInstall: call('frames:update-install'),
   onLog: on('frames:log'),
   onRun: on('frames:run'),
+  onOpen: on('frames:open'),
   onDownload: on('frames:download'),
 })

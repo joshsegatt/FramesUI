@@ -53,7 +53,9 @@ Antes de baixar qualquer coisa, o Frames confere o espaço e a placa e avisa se 
 
 ### Escreva e gere
 
-Descreva a imagem, escolha o formato e clique em **Gerar**. Embaixo de cada resultado fica o texto e o modelo que o geraram; **Variação** gera de novo com tudo igual e seed nova, e **Usar configurações** devolve tudo ao painel. Dá para clicar em **Gerar** várias vezes seguidas: os pedidos esperam na **Fila**, onde cada um pode ser cancelado.
+Ainda não tem modelo? O Frames indica um que cabe na sua placa: um clique baixa e já faz a primeira imagem.
+
+Descreva a imagem, escolha o formato e clique em **Gerar**. Embaixo de cada resultado fica o texto e o modelo que o geraram; **Variação** gera de novo com tudo igual e seed nova, e **Usar configurações** devolve tudo ao painel. Dá para clicar em **Gerar** várias vezes seguidas: os pedidos esperam na **Fila**, onde cada um pode ser cancelado. Se você for fazer outra coisa, o Windows avisa quando a fila termina.
 
 <img src="docs/img/resultado.jpg" alt="Resultado com texto, modelo e ações" width="100%">
 
@@ -75,9 +77,13 @@ Mais de 270 fluxos do motor, organizados por objetivo: criar imagem, editar imag
 
 <img src="docs/img/modo-simples.jpg" alt="Fluxo pronto no modo simples" width="100%">
 
+### Histórico e favoritos
+
+Tudo o que você gera fica no **Histórico**, sem limite, e dá para achar por uma palavra do texto ou pelo modelo. O que você marca com a estrela fica nos **Favoritos**.
+
 ### Ampliar
 
-**Ampliar** aumenta um resultado, ou uma foto sua, em 2x ou 4x recriando o detalhe, e mostra a original e a ampliada lado a lado. Na primeira vez ele baixa o modelo que faz isso (3,7 GB).
+**Ampliar** aumenta um resultado, ou uma foto sua (arraste ou cole), em 2x ou 4x recriando o detalhe, e mostra a original e a ampliada lado a lado. Na primeira vez ele baixa o modelo que faz isso (3,7 GB).
 
 <img src="docs/img/ampliar.jpg" alt="Original e ampliada lado a lado" width="100%">
 
@@ -122,13 +128,14 @@ Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. 
 
 ## Atualizações
 
-O Frames confere as versões publicadas aqui no GitHub, baixa em segundo plano e mostra **Reiniciar e atualizar**. Histórico, modelos e extensões ficam na pasta de dados e não se perdem.
+O Frames confere as versões publicadas aqui no GitHub, ao abrir e de tempos em tempos, baixa em segundo plano e mostra **Reiniciar e atualizar**. Histórico, modelos e extensões ficam na pasta de dados e não se perdem.
 
 ## Atalhos
 
 | Onde | Atalho | O que faz |
 |---|---|---|
 | Imagem e Vídeo | `Ctrl + Enter` | Gera |
+| Imagem e Vídeo | Arrastar uma foto, ou `Ctrl + V` | Abre a foto (no Vídeo: imagem inicial) |
 | Editor de nós | `Ctrl + Enter` | Executa (de novo, entra na fila) |
 | Editor de nós | `/` ou dois cliques no fundo | Busca de nós |
 | Editor de nós | `Ctrl + Z` / `Ctrl + Y` | Desfaz / refaz |
@@ -149,6 +156,7 @@ npm start            # abre o app (instala o motor na primeira vez)
 npm test             # testes
 npm run typecheck    # tipos
 npm run verify       # abre o app real, gera imagens e salva prints em .verify/
+npm run verify:first # primeira imagem, histórico grande e avisos, numa pasta de dados à parte
 npm run verify:lang  # passa por todos os idiomas no app real
 npm run bench        # desempenho do editor de nós com 315 nós
 npm run dist         # instalador do Windows em release/ (não publica nada)

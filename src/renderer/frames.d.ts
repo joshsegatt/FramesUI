@@ -64,7 +64,6 @@ export interface Entry {
   tool?: 'upscale'
   factor?: 2 | 4
   duration?: number
-  graph?: Record<string, unknown>
   engine?: string
   params?: SavedParams
   startImage?: string | null
@@ -282,6 +281,8 @@ declare global {
       updateInstall(): Promise<void>
       onLog(cb: (line: string) => void): Unsubscribe
       onRun(cb: (ev: RunEvent) => void): Unsubscribe
+      /** Clique no aviso do Windows: abre o resultado. */
+      onOpen(cb: (entry: Entry) => void): Unsubscribe
       onDownload(cb: (d: DownloadEvent) => void): Unsubscribe
     }
   }

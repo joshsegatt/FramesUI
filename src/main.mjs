@@ -1,5 +1,5 @@
 // @ts-check
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, Notification, protocol, session, shell } from 'electron'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -8,15 +8,19 @@ import { downloadModel } from './engine/download.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
 import { checkSetup, ENGINE_TAG, enginePaths, framesHome, gpuNames, install, installPlan, preflight, rollbackEngine } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
-import { pngText } from './renderer/flow/import.mjs'
+import { entryFromGraph, firstValue, graphInFile, isVideoFile, pngSize, readEntries, recoverCut, writeEntries } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { adjustImage, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, usedModels } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
 import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, readExtensions, removeExtension, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
-import { getLang, inEnglish, LANGS, matchLang, setLang, tr } from './i18n.mjs'
+import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
 import os from 'node:os'
+
+// Um Frames só: dois abertos seriam dois motores disputando a placa e o mesmo histórico. O segundo traz a janela do primeiro e sai.
+if (!app.requestSingleInstanceLock()) app.exit(0)
+app.on('second-instance', () => showWindow())
 
 const dir = import.meta.dirname
 const BG = '#000000'
@@ -71,12 +75,7 @@ const applyLang = (/** @type {string} */ setting) => setLang(setting in LANGS ? 
 // A interface precisa do idioma antes do primeiro desenho: o preload pergunta uma vez, na abertura.
 ipcMain.on('frames:lang', e => (e.returnValue = { setting: readSettings().lang, lang: getLang() }))
 
-/**
- * Uma geração no histórico. graph é o pedido exato que foi ao motor, engine a versão dele e params as configurações da tela:
- * com isso o resultado pode ser refeito, variado ou aberto no editor de nós.
- * @typedef {{ file: string, prompt: string, seed: number, steps: number, cfg: number, width: number, height: number, model: string, seconds: number, at: number,
- *   fav?: boolean, kind?: 'video', tool?: 'upscale', factor?: 2 | 4, duration?: number, graph?: Record<string, unknown>, engine?: string, params?: Record<string, unknown>, startImage?: string | null }} Entry
- */
+/** @typedef {import('./engine/history.mjs').Entry} Entry */
 
 /** Configurações da tela, como vieram: só objeto simples e pequeno vai para o histórico. @param {unknown} p */
 const keepParams = p => {
@@ -89,24 +88,22 @@ const keepParams = p => {
 /** @type {Record<string, [string, string]>} */
 const SAMPLERS = { balanced: ['dpmpp_2m', 'karras'], detailed: ['dpmpp_2m_sde', 'karras'], creative: ['euler_ancestral', 'normal'], fast: ['euler', 'simple'] }
 
+const readHistory = () => readEntries(historyFile, outputDir)
+/** O que a interface recebe: sem o pedido ao motor, que é o grosso do arquivo e só a aba Fluxo pede (frames:entry-graph). @param {Entry[]} list */
+const forScreen = list => list.map(({ graph: _, ...e }) => e)
+
 /**
  * Grava novas entradas no topo do histórico. O motor reaproveita resultado idêntico e devolve o mesmo arquivo:
- * a entrada antiga desse arquivo sai, para não aparecer duas vezes.
+ * a entrada antiga desse arquivo sai, para não aparecer duas vezes (o favorito dela fica).
  * @param {Entry[]} entries
  */
 function addHistory(entries) {
-  const files = new Set(entries.map(e => e.file))
-  // shortcut: histórico num JSON único, limitado a 500 itens; trocar por banco quando houver projetos e busca.
-  writeFileSync(historyFile, JSON.stringify([...entries, ...readHistory().filter(e => !files.has(e.file))].slice(0, 500)))
-}
-
-/** @returns {Entry[]} */
-function readHistory() {
-  try {
-    return JSON.parse(readFileSync(historyFile, 'utf8')).filter((/** @type {Entry} */ e) => existsSync(outputFile(e.file)))
-  } catch {
-    return [] // sem histórico ainda, ou arquivo corrompido: começa vazio
+  const old = new Map(readHistory().map(e => [e.file, e]))
+  for (const e of entries) {
+    if (old.get(e.file)?.fav) e.fav = true
+    old.delete(e.file)
   }
+  writeEntries(historyFile, [...entries, ...old.values()])
 }
 
 /** @type {BrowserWindow | undefined} */
@@ -162,6 +159,53 @@ const handle = (channel, fn) =>
 /** @param {string} channel @param {unknown} payload */
 const send = (channel, payload) => {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
+}
+
+/** Andamento na barra de tarefas: 0 a 1, 2 sem fim, -1 apaga. @param {number} value */
+const taskbar = value => {
+  if (win && !win.isDestroyed()) win.setProgressBar(Number.isFinite(value) ? value : 2)
+}
+const showWindow = () => {
+  if (!win || win.isDestroyed()) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
+
+// Aviso do Windows: com a janela fora de foco, quando a última geração da fila termina (um aviso por fila, não um por imagem).
+/** Terminadas desde o último aviso; null: fluxo que rodou sem salvar nada no histórico. @type {(Entry | null)[]} */
+let finished = []
+let failure = ''
+/** Guardado enquanto está na tela: sem isso o clique nele se perde. @type {Notification | undefined} */
+let notice
+async function notifyDone() {
+  const seen = !win || win.isDestroyed() || win.isFocused() // o que termina com a janela em uso já foi visto
+  if (jobs.size && !seen) return
+  const [done, error] = [finished, failure]
+  finished = []
+  failure = ''
+  if (!jobs.size) taskbar(-1)
+  if (seen || (!done.length && !error)) return
+  win?.flashFrame(true) // pisca na barra de tarefas: funciona mesmo com as notificações do Windows desligadas
+  const [last] = done.slice(-1)
+  const title =
+    done.length > 1 ? trn(done.length, '{0} result ready', '{0} results ready') : !done.length ? tr('The generation failed') : !last ? tr('The workflow finished') : last.kind === 'video' ? tr('Video ready') : tr('Image ready')
+  // Parte da fila falhou: o aviso conta, em vez de só comemorar o que deu certo.
+  const body = (!done.length ? error : error ? `${tr('The generation failed')}: ${error}` : (last?.prompt ?? '')).slice(0, 160)
+  const icon = last ? await nativeImage.createThumbnailFromPath(outputFile(last.file), { width: 256, height: 256 }).catch(() => undefined) : undefined
+  notice = new Notification({ title, body, ...(icon ? { icon } : {}) })
+  notice.on('click', () => {
+    showWindow()
+    if (last) send('frames:open', forScreen([last])[0])
+  })
+  notice.on('show', () => writeLog('Windows notification shown.'))
+  notice.on('failed', (_e, err) => writeLog(`Windows notification: ${err}`))
+  notice.show()
+}
+/** @param {unknown} err */
+const noteFailure = err => {
+  const text = err instanceof Error ? err.message : String(err)
+  if (text !== tr('Generation canceled.')) failure = text
 }
 
 // Extensão sendo instalada ou removida: o motor fica desligado até terminar (ninguém liga ele no meio).
@@ -305,7 +349,8 @@ handle('frames:diagnostics', async () => {
 })
 
 // Atualização automática (só no app instalado): baixa em segundo plano a versão publicada no GitHub e instala ao reiniciar.
-// Rascunhos não aparecem para ninguém: só a versão que o dono publicar.
+// Rascunhos não aparecem para ninguém: só a versão que o dono publicar. Procura ao abrir e, com o app aberto, de tempos em tempos.
+const UPDATE_EVERY_MS = Number(process.env.FRAMES_TEST_UPDATE_MS) || 4 * 60 * 60_000
 /** @type {{ state: 'downloading' | 'ready', version: string, percent?: number } | null} */
 let update = null
 /** @type {import('electron-updater').AppUpdater | null} */
@@ -322,10 +367,13 @@ async function checkUpdates() {
   autoUpdater.on('update-downloaded', i => tell({ state: 'ready', version: i.version }))
   autoUpdater.on('error', err => {
     writeLog(`Update: ${err.message}`)
-    // Download que falhou não fica preso em "Baixando": some do topo e tenta de novo na próxima abertura.
+    // Download que falhou não fica preso em "Baixando": some do topo e tenta de novo na próxima procura.
     if (update?.state === 'downloading') tell(null)
   })
-  await autoUpdater.checkForUpdates().catch(err => writeLog(`Update: ${err.message}`))
+  // O erro já foi para o log pelo evento acima. Versão baixando ou pronta: não procura outra por cima.
+  const look = () => void (update || autoUpdater.checkForUpdates().catch(() => {}))
+  look()
+  setInterval(look, UPDATE_EVERY_MS)
 }
 handle('frames:update-state', () => update)
 // Reiniciar agora: o motor desliga no 'quit' e o instalador troca a versão (dados ficam na pasta de dados).
@@ -333,7 +381,7 @@ handle('frames:update-install', () => {
   if (update?.state !== 'ready' || !updater) throw new Error(tr('No update is ready.'))
   updater.quitAndInstall()
 })
-handle('frames:history', readHistory)
+handle('frames:history', () => forScreen(readHistory()))
 
 // Estado vivo para o rodapé: memória de vídeo em uso, fila do motor e espaço livre no disco dos modelos.
 handle('frames:status', async () => {
@@ -399,7 +447,10 @@ const handleCreate = (channel, fn) =>
       const outputs = await runGraph(
         engine.url,
         graph,
-        (done, total) => tell({ type: 'progress', done, total }),
+        (done, total) => {
+          tell({ type: 'progress', done, total })
+          taskbar(done / total)
+        },
         ({ mime, bytes }) => tell({ type: 'preview', src: `data:${mime};base64,${bytes.toString('base64')}` }),
         undefined,
         engineId => {
@@ -412,16 +463,23 @@ const handleCreate = (channel, fn) =>
             if (type !== 'execution_start') return
             started = Date.now()
             tell({ type: 'start' })
+            taskbar(2) // carregando o modelo: barra sem fim na barra de tarefas
           },
         },
       )
       return { outputs, seconds: Math.round((Date.now() - started) / 1000) }
     }
     try {
-      return await Promise.race([myTurn.then(() => (job.signal.aborted ? undefined : fn(run, ...args))), canceled])
+      const result = await Promise.race([myTurn.then(() => (job.signal.aborted ? undefined : fn(run, ...args))), canceled])
+      finished.push(.../** @type {Entry[]} */ ([result].flat()))
+      return result
+    } catch (err) {
+      noteFailure(err)
+      throw err
     } finally {
       pass()
       job.done()
+      void notifyDone()
     }
   })
 /** @param {string | null} id */
@@ -646,20 +704,18 @@ handleCreate('frames:generate', async (run, input) => {
   return entries
 })
 
-// Fluxo exato de um resultado, para abrir no editor. Gerações antigas: o pedido que o motor gravou dentro do PNG.
+// Fluxo exato de um resultado, para abrir no editor. Gerações antigas: o pedido que o motor gravou dentro do arquivo.
 handle('frames:entry-graph', (_e, file) => {
   const name = path.basename(String(file))
   const entry = readHistory().find(e => e.file === name)
   if (entry?.graph) return entry.graph
-  if (!/\.png$/i.test(name) || !existsSync(outputFile(name))) return null
-  const raw = pngText(new Uint8Array(readFileSync(outputFile(name)))).prompt
-  return raw ? JSON.parse(raw) : null
+  return existsSync(outputFile(name)) ? graphInFile(new Uint8Array(readFileSync(outputFile(name)))) : null
 })
 
 handle('frames:favorite', (_e, file, fav) => {
   const list = readHistory().map(e => (e.file === path.basename(String(file)) ? { ...e, fav: !!fav } : e))
-  writeFileSync(historyFile, JSON.stringify(list))
-  return list
+  writeEntries(historyFile, list)
+  return forScreen(list)
 })
 
 // Manda um resultado para a Lixeira (dá para recuperar de lá). Só arquivos do histórico, só da pasta de saída.
@@ -669,8 +725,8 @@ handle('frames:trash', async (_e, file) => {
   await shell.trashItem(outputFile(name))
   // readHistory já descarta o que saiu do disco; gravar a lista limpa tira a entrada de vez.
   const list = readHistory()
-  writeFileSync(historyFile, JSON.stringify(list))
-  return list
+  writeEntries(historyFile, list)
+  return forScreen(list)
 })
 
 // Cancela só aquele pedido das abas Imagem e Vídeo, pelo id (rodando ou ainda na fila). O /interrupt do motor pararia tudo.
@@ -689,14 +745,6 @@ handle('frames:catalog', async () => {
   catalog ??= fetch(`${url}/object_info`).then(r => r.json())
   return catalog
 })
-
-/** Largura e altura de um PNG, lidas do cabeçalho. @param {Buffer} b */
-const pngSize = b => (b.length > 24 && b.readUInt32BE(0) === 0x89504e47 ? [b.readUInt32BE(16), b.readUInt32BE(20)] : [0, 0])
-
-/** Primeiro valor de um campo com esse nome em qualquer nó do pedido. @param {Record<string, any>} prompt @param {string[]} names */
-const firstValue = (prompt, names) => {
-  for (const node of Object.values(prompt)) for (const n of names) if (n in node.inputs && !Array.isArray(node.inputs[n])) return node.inputs[n]
-}
 
 handle('frames:run-flow', async (_e, prompt, opts) => {
   // Cada execução tem um id da interface (fila); targets: só estes nós de saída e o que eles precisam.
@@ -738,7 +786,10 @@ handle('frames:run-flow', async (_e, prompt, opts) => {
       const images = await runGraph(
         engine.url,
         prompt,
-        (done, total) => tell({ type: 'progress', done, total }),
+        (done, total) => {
+          tell({ type: 'progress', done, total })
+          taskbar(done / total)
+        },
         undefined, // o editor mostra o resultado nos nós, não a prévia
         step,
         id => {
@@ -760,42 +811,26 @@ handle('frames:run-flow', async (_e, prompt, opts) => {
       const results = images.map(img => {
         // Só o que vai para a pasta de saída entra no histórico; prévias (pasta temporária) voltam como imagem embutida.
         if (img.type === 'output' && !img.subfolder) {
-          const video = /\.(mp4|webm|mov)$/i.test(img.filename)
-          // Vídeo: tamanho e duração do que foi pedido ao motor (o arquivo não é PNG).
-          const [width, height] = video ? [Number(firstValue(prompt, ['width']) ?? 0), Number(firstValue(prompt, ['height']) ?? 0)] : pngSize(img.bytes)
-          const frames = Number(firstValue(prompt, ['length']))
-          const fps = Number(firstValue(prompt, ['fps', 'frame_rate']))
-          saved.push({
-            ...(video ? { kind: /** @type {const} */ ('video'), ...(frames > 0 && fps > 0 ? { duration: Math.round((frames / fps) * 10) / 10 } : {}) } : {}),
-            file: img.filename,
-            prompt: String(firstValue(prompt, ['text']) ?? tr('Workflow')),
-            seed: Number(firstValue(prompt, ['seed', 'noise_seed']) ?? 0),
-            steps: Number(firstValue(prompt, ['steps']) ?? 0),
-            cfg: Number(firstValue(prompt, ['cfg']) ?? 0),
-            width,
-            height,
-            model: String(firstValue(prompt, ['ckpt_name']) ?? ''),
-            seconds,
-            at: Date.now(),
-            graph: prompt,
-            engine: ENGINE_TAG,
-          })
+          saved.push({ ...entryFromGraph({ file: img.filename, bytes: img.bytes, graph: prompt, seconds, at: Date.now(), untitled: tr('Workflow') }), engine: ENGINE_TAG })
           return { node: img.node, src: `frames://output/${encodeURIComponent(img.filename)}` }
         }
-        const mime = /\.webp$/i.test(img.filename) ? 'image/webp' : /\.jpe?g$/i.test(img.filename) ? 'image/jpeg' : /\.(mp4|webm|mov)$/i.test(img.filename) ? null : 'image/png'
+        const mime = /\.webp$/i.test(img.filename) ? 'image/webp' : /\.jpe?g$/i.test(img.filename) ? 'image/jpeg' : isVideoFile(img.filename) ? null : 'image/png'
         // Vídeo de prévia (pasta temporária) não vira imagem embutida: o nó fica sem resultado.
         return mime ? { node: img.node, src: `data:${mime};base64,${img.bytes.toString('base64')}` } : null
       })
       if (saved.length) addHistory(saved)
+      finished.push(...(saved.length ? saved : [null]))
       return { ok: true, results: results.filter(Boolean), saved, seconds }
     } catch (err) {
       const e = /** @type {Error & { nodeErrors?: Record<string, string> }} */ (err)
+      noteFailure(e)
       return { ok: false, message: e.message, nodeErrors: e.nodeErrors ?? {} }
     }
   } finally {
     job.done()
     // Parou no meio (cancelado ou erro): o nó que rodava não terminou, então não ganha tempo nem "concluído".
     if (current) tell({ type: 'stopped', node: current })
+    void notifyDone()
   }
 })
 
@@ -1051,7 +1086,7 @@ handleCreate('frames:run-app', async (run, name, input) => {
   if (!files.length) throw new Error(tr('The engine finished without returning a result.'))
   /** @type {Entry[]} */
   const entries = files.map(f => {
-    const video = /\.(mp4|webm|mov)$/i.test(f.filename)
+    const video = isVideoFile(f.filename)
     const [width, height] = video ? (size ?? [0, 0]) : pngSize(f.bytes)
     return {
       ...(video ? { kind: /** @type {const} */ ('video'), ...(duration ? { duration } : {}) } : {}),
@@ -1184,7 +1219,7 @@ handleCreate('frames:generate-video', async (run, input) => {
     image,
   })
   const { outputs, seconds } = await run(built.prompt)
-  const video = outputs.find(o => o.type === 'output' && !o.subfolder && /\.(mp4|webm|mov)$/i.test(o.filename))
+  const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
   if (!video) throw new Error(tr('The engine finished without returning the video.'))
   const ks = built.prompt[built.samplerId].inputs
   /** @type {Entry} */
@@ -1374,6 +1409,19 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'frames', privileges: { standard
 
 app.whenReady().then(async () => {
   applyLang(process.env.FRAMES_LANG || readSettings().lang)
+  // O Windows só mostra aviso de programa que ele reconhece: o atalho do instalador (appId) ou, no código, o próprio Electron.
+  app.setAppUserModelId(app.isPackaged ? 'app.frames.desktop' : process.execPath)
+  // Até a 0.3.0 o histórico guardava só 500: traz de volta o que saiu da tela e continua na pasta.
+  try {
+    const list = readHistory()
+    const back = recoverCut(list, outputDir, tr('Workflow'))
+    if (back.length) {
+      writeEntries(historyFile, [...list, ...back])
+      writeLog(`History: ${back.length} older results are back.`)
+    }
+  } catch (err) {
+    writeLog(`History: ${/** @type {Error} */ (err).message}`)
+  }
   protocol.handle('frames', request => {
     const url = new URL(request.url)
     const name = path.basename(decodeURIComponent(url.pathname))
@@ -1396,6 +1444,7 @@ app.whenReady().then(async () => {
     titleBarOverlay: { color: BG, symbolColor: '#9b9ba1', height: TOP },
     webPreferences: { preload: path.join(dir, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !process.env.FRAMES_TEST_VISIBLE },
   })
+  win.on('focus', () => win?.flashFrame(false))
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   // A janela não sai da interface do Frames (link ou script não levam para outro site).
   win.webContents.on('will-navigate', (e, url) => url !== indexUrl && e.preventDefault())

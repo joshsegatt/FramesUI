@@ -53,7 +53,9 @@ Before downloading anything, Frames checks your disk space and your card and tel
 
 ### Write and generate
 
-Describe the image, choose the format and click **Generate**. Under each result you see the text and the model that made it; **Variation** generates again with everything the same and a new seed, and **Use settings** brings everything back to the panel. Click **Generate** as many times as you like: requests wait in the **Queue**, where each one can be canceled.
+No model yet? Frames suggests one that fits your card: one click downloads it and makes your first image.
+
+Describe the image, choose the format and click **Generate**. Under each result you see the text and the model that made it; **Variation** generates again with everything the same and a new seed, and **Use settings** brings everything back to the panel. Click **Generate** as many times as you like: requests wait in the **Queue**, where each one can be canceled. If you go do something else, Windows tells you when the queue is done.
 
 <img src="docs/img/en/result.jpg" alt="Result with text, model and actions" width="100%">
 
@@ -75,9 +77,13 @@ More than 270 workflows from the engine, organized by goal: create image, edit i
 
 <img src="docs/img/en/simple-mode.jpg" alt="A template in simple mode" width="100%">
 
+### History and favorites
+
+Everything you generate stays in **History**, with no limit, and you find it by a word of the text or by the model. What you star stays in **Favorites**.
+
 ### Upscale
 
-**Upscale** enlarges a result, or a photo of yours, 2x or 4x by recreating the detail, and shows the original and the upscaled version side by side. The first time, it downloads the model that does it (3.7 GB).
+**Upscale** enlarges a result, or a photo of yours (drag it in or paste it), 2x or 4x by recreating the detail, and shows the original and the upscaled version side by side. The first time, it downloads the model that does it (3.7 GB).
 
 <img src="docs/img/en/upscale.jpg" alt="Original and upscaled image side by side" width="100%">
 
@@ -122,13 +128,14 @@ Community node packs, only from a curated list and in a reviewed version. Frames
 
 ## Updates
 
-Frames checks the versions published here on GitHub, downloads in the background and shows **Restart and update**. History, models and extensions live in the data folder and are not lost.
+Frames checks the versions published here on GitHub, when it opens and every few hours, downloads in the background and shows **Restart and update**. History, models and extensions live in the data folder and are not lost.
 
 ## Shortcuts
 
 | Where | Shortcut | What it does |
 |---|---|---|
 | Image and Video | `Ctrl + Enter` | Generates |
+| Image and Video | Drag a photo in, or `Ctrl + V` | Opens the photo (in Video: first frame) |
 | Node editor | `Ctrl + Enter` | Runs (again: joins the queue) |
 | Node editor | `/` or double-click on the background | Node search |
 | Node editor | `Ctrl + Z` / `Ctrl + Y` | Undo / redo |
@@ -149,6 +156,7 @@ npm start            # opens the app (installs the engine the first time)
 npm test             # tests
 npm run typecheck    # types
 npm run verify       # opens the real app, generates images and saves screenshots in .verify/
+npm run verify:first # first image, large history and notifications, in a separate data folder
 npm run verify:lang  # goes through every language in the real app
 npm run bench        # node editor performance with 315 nodes
 npm run dist         # Windows installer in release/ (publishes nothing)
