@@ -95,6 +95,6 @@ test('os pedidos ao motor só ligam em nós que existem', () => {
     pastePrompt({ image: 'a.png', patch: 'p.png', alpha: 'q.png', box: plan.box, transparent: true }),
   ]
   for (const p of all) for (const n of Object.values(p)) for (const v of Object.values(n.inputs)) if (Array.isArray(v)) assert.ok(v[0] in p, `${n.class_type} liga em ${v[0]}`)
-  assert.match(all[0].text.inputs.prompt, /^tira a bici\. Keep/)
+  assert.match(all[0].text.inputs.prompt, /^tira a bici\. Change only/)
   assert.ok(!('images.image_2' in all[0].text.inputs) && 'images.image_2' in all[1].text.inputs)
 })

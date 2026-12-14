@@ -76,6 +76,7 @@ tire a bicicleta -> remove the bicycle
 tira esse cara do fundo -> remove that man from the background
 apague o quadro -> remove the picture
 deixe de noite -> make it night
+transforme em desenho -> turn the whole photo, background included, into a drawing
 coloque um boné nele -> put a cap on him
 troque o texto da placa para [T1] -> change the text on the sign to [T1]
 quita las gafas -> remove the glasses

@@ -95,8 +95,8 @@ export function editPrompt({ image, mask, text, seed, plan }) {
         clip: ['clip', 0],
         vae: ['vae', 0],
         prompt: mask
-          ? `${ask}. Image 2 is a mask of image 1: make the change exactly inside its white area, at that place and size, and keep everything else unchanged. The mask only shows where: it must not appear in the result.`
-          : `${ask}. Keep everything else unchanged.`,
+          ? `${ask}. Image 2 is a mask of image 1: make the change exactly inside its white area, at that place and size, and keep everything else unchanged, including the material, colors and style of what is already there. The mask only shows where: it must not appear in the result.`
+          : `${ask}. Change only what was asked.`,
         negative_prompt: '',
         resolution: 0, // as imagens já vão no tamanho certo
         'images.image_1': ['ready', 0],
