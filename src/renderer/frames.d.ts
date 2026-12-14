@@ -63,7 +63,7 @@ export interface Entry {
   fav?: boolean
   kind?: 'video'
   /** Feita por uma ferramenta a partir de startImage (não de um texto): sem variação nem configurações. */
-  tool?: 'upscale' | 'cutout'
+  tool?: 'upscale' | 'cutout' | 'edit'
   factor?: 2 | 4
   duration?: number
   engine?: string
@@ -211,11 +211,13 @@ export type DownloadEvent =
   | { template: string; done: true }
   | { template: string; error: string }
 
-/** Ferramenta (Ampliar, Remover fundo): fluxo com os arquivos, tamanho do download e quantos faltam. */
+/** Ferramenta (Ampliar, Remover fundo, Editar): fluxo com os arquivos, tamanho do download e quantos faltam. */
 export interface ToolInfo {
   template: string
   size: number
   missing: number
+  /** O que a licença do modelo limita, ou null (uso livre). */
+  note: string | null
 }
 /** maxPixels: o maior resultado aceito. */
 export type UpscaleInfo = ToolInfo & { maxPixels: number }
@@ -260,9 +262,11 @@ declare global {
       videoStatus(): Promise<VideoStatus>
       generateVideo(run: string, params: VideoParams): Promise<Entry>
       /** null: o motor instalado não trouxe o fluxo da ferramenta. */
-      tools(): Promise<{ upscale: UpscaleInfo | null; cutout: ToolInfo | null }>
+      tools(): Promise<{ upscale: UpscaleInfo | null; cutout: ToolInfo | null; edit: ToolInfo | null }>
       upscale(run: string, input: { factor: 2 | 4 } & ToolSource): Promise<Entry>
       cutout(run: string, input: ToolSource): Promise<Entry>
+      /** paint: PNG com branco onde mudar, ou null para a imagem toda; again: edição para refazer com outra seed. */
+      edit(run: string, input: (ToolSource & { text: string; paint: Uint8Array | null }) | { again: string }): Promise<Entry>
       uploadImage(bytes: Uint8Array): Promise<string>
       entryGraph(file: string): Promise<Record<string, unknown> | null>
       templateJson(name: string): Promise<unknown>

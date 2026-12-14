@@ -13,6 +13,7 @@ import {
   Hash,
   House,
   Image as ImageIcon,
+  PencilSimple,
   Play,
   PuzzlePiece,
   Scissors,
@@ -37,6 +38,7 @@ import produto from './assets/styles/produto.jpg'
 import realista from './assets/styles/realista.jpg'
 import retrato from './assets/styles/retrato.jpg'
 import { FlowEditor } from './flow/FlowEditor'
+import { Editor, paintPng, type Stroke } from './Editor'
 import { Galaxy } from './Galaxy'
 import { Templates } from './Templates'
 import { Extensions } from './Extensions'
@@ -177,6 +179,7 @@ const icons = {
   caret: CaretDown,
   compare: SquareHalf,
   cutout: Scissors,
+  edit: PencilSimple,
 } satisfies Record<string, PhosphorIcon>
 
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
@@ -271,6 +274,10 @@ export function App() {
   const [cutter, setCutter] = useState<ToolInfo | null>(null)
   const [cutWait, setCutWait] = useState<{ from: Entry | Photo; downloading: boolean } | null>(null)
   const [photo, setPhoto] = useState<Photo | null>(null)
+  // Editar: a imagem no palco com o pincel. url é uma cópia própria quando a imagem é uma foto do PC.
+  const [editor, setEditor] = useState<ToolInfo | null>(null)
+  const [editing, setEditing] = useState<{ from: Entry | Photo; url: string; strokes: Stroke[] } | null>(null)
+  const [editText, setEditText] = useState('')
   // Extensão para abrir em destaque na tela Extensões (vinda do editor: "este fluxo precisa da extensão X").
   const [extFocus, setExtFocus] = useState<string | null>(null)
   // Modo App: um fluxo pronto aberto no modo simples, com os controles dele no painel.
@@ -301,13 +308,15 @@ export function App() {
   useEffect(() => {
     setConfirmTrash(false)
     setCutWait(w => (w?.downloading ? w : null))
-    setComparing(current?.tool !== 'cutout') // o recorte abre inteiro, sobre o xadrez da transparência
+    setComparing(current?.tool === 'upscale') // o recorte e a edição abrem inteiros
   }, [current?.file])
   const narrow = useNarrow()
   // Aba Vídeo sem o modelo e sem vídeo escolhido: o aviso de baixar toma a tela (não há campo de texto).
   const videoGate = isVideo && !appActive && !videoStatus?.ready && !shown.video
   // Geração desta aba no palco: a que roda ou, se for de outra aba, a primeira que espera aqui.
   const live = away === view ? undefined : runs.find(r => r.view === view)
+  // Com o editor aberto, o texto e o botão são dele.
+  const editOpen = !!editing && view === 'image' && !live
   const liveState = live && runState(runs, live, status?.engine ?? 'on', status?.flow ?? 0)
   const queued = runs.length + (status?.flow ?? 0)
   // Sem o motor pronto não há modelo para ajustar: o painel espera (antes mostrava "Nenhum modelo · instalado" na instalação).
@@ -395,6 +404,7 @@ export function App() {
         .then(t => {
           setUpscaler(t.upscale)
           setCutter(t.cutout)
+          setEditor(t.edit)
         })
         .catch(() => {})
         .then(() => window.api.translator())
@@ -564,11 +574,11 @@ export function App() {
     const [first] = entries
     addSaved(entries)
     if (awayRef.current !== (first.kind === 'video' ? 'video' : 'image')) transition(() => show(first))
-    setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
+    setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'edit' ? tr('Done: image edited.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
   }
 
   // Ferramentas (Ampliar, Remover fundo) num resultado ou na foto do PC que está no palco.
-  async function useTool(from: Entry | Photo, title: string, label: string, call: (run: string, source: ToolSource) => Promise<Entry>) {
+  async function useTool(from: Entry | Photo, title: string, label: string, call: (run: string, source: ToolSource) => Promise<Entry>): Promise<boolean> {
     const saved = 'file' in from
     const run = crypto.randomUUID()
     setError('')
@@ -578,8 +588,10 @@ export function App() {
     enqueue(newRun(run, 'image', label, { title, image }))
     try {
       finish([await call(run, saved ? { file: from.file } : { image: from.bytes, name: from.name, width: from.width, height: from.height })])
+      return true
     } catch (err) {
       setError(message(err))
+      return false
     } finally {
       leave(run)
       if (!saved) URL.revokeObjectURL(image)
@@ -588,6 +600,28 @@ export function App() {
   const nameOf = (from: Entry | Photo) => ('file' in from ? from.prompt : from.name)
   const upscale = (factor: 2 | 4, from: Entry | Photo) =>
     useTool(from, tr('Upscaling'), tr('Upscale {0}x: {1}', factor, nameOf(from)), (run, source) => window.api.upscale(run, { factor, ...source }))
+  const startEdit = (from: Entry | Photo) => {
+    closeEdit()
+    setError('')
+    setEditText('')
+    setEditing({ from, url: 'file' in from ? src(from) : URL.createObjectURL(new Blob([from.bytes as BlobPart])), strokes: [] })
+    setAway('image')
+  }
+  const closeEdit = () => {
+    if (editing?.url.startsWith('blob:')) URL.revokeObjectURL(editing.url)
+    setEditing(null)
+  }
+  const canEdit = !!editing && !!editText.trim() && editor?.missing === 0
+  async function runEdit() {
+    if (!editing || !canEdit) return
+    const { from, strokes } = editing
+    const text = editText.trim()
+    const paint = await paintPng(strokes, from.width, from.height)
+    const ok = await useTool(from, tr('Editing'), tr('Edit: {0}', text), (run, source) => window.api.edit(run, { ...source, text, paint }))
+    // Falhou ou foi cancelada: a pintura e o texto continuam lá para tentar de novo.
+    if (ok) setEditing(now => (now?.from === from ? null : now))
+    else setAway('image')
+  }
   // Na primeira vez falta o modelo: a imagem espera o download e segue sozinha.
   const removeBackground = (from: Entry | Photo) => {
     if (cutter?.missing) return setCutWait({ from, downloading: false })
@@ -645,6 +679,7 @@ export function App() {
     const got = file && (await readPhoto(file))
     if (!got) return
     closePhoto()
+    closeEdit()
     setPhoto(got)
     setAway('image')
   }
@@ -652,6 +687,14 @@ export function App() {
     if (photo) URL.revokeObjectURL(photo.url)
     setPhoto(null)
   }
+  const editButton = (from: Entry | Photo) =>
+    editor && (
+      <button className="btn small" onClick={() => startEdit(from)} title={tr('Say what to change; painting the place is optional')}>
+        <Icon size={15}>{icons.edit}</Icon>
+        {tr('Edit')}
+      </button>
+    )
+  const editAgain = (entry: Entry) => void useTool(entry, tr('Editing'), tr('Edit: {0}', entry.prompt), run => window.api.edit(run, { again: entry.file }))
   const upscaleButton = (from: Entry | Photo) => (
     <UpscaleButton
       width={from.width}
@@ -717,7 +760,7 @@ export function App() {
   }
 
   const onPromptKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.repeat) generate() // tecla presa não enche a fila
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.repeat) void (editOpen ? runEdit() : generate()) // tecla presa não enche a fila
   }
 
   function pickStyle(key: string) {
@@ -900,6 +943,7 @@ export function App() {
 
   const open = (entry: Entry) => {
     setAway(entry.kind === 'video' ? 'video' : 'image')
+    if (entry.kind !== 'video') closeEdit()
     if (entry.kind !== 'video') closePhoto()
     show(entry)
     go(entry.kind === 'video' ? 'video' : 'image')
@@ -966,8 +1010,35 @@ export function App() {
   const panel = (
       <aside className="panel" aria-label={tr('Settings')} hidden={!showPanel}>
         {/* Com um resultado na tela, o painel é o que vai sair na próxima vez (o que fez a imagem está na legenda). */}
-        {(current || live) && <h2 className="panel-title">{tr('Next generation')}</h2>}
-        {appActive ? (
+        {(current || live) && !editOpen && <h2 className="panel-title">{tr('Next generation')}</h2>}
+        {editOpen && editor ? (
+          <div className="field">
+            <span>{tr('Model')}</span>
+            <div className="model-card">
+              <img src={thumbFor(TPL + editor.template)} alt="" />
+              <span>
+                <b>{imageModels.find(t => t.name === editor.template)?.title ?? editor.template}</b>
+                <small>{`${gbs(editor.size)} · ${editor.missing ? tr('not downloaded') : tr('installed')}`}</small>
+              </span>
+            </div>
+            {fitOf(editor.size) && <small className={fitOf(editor.size)!.level === 'ok' ? undefined : 'warn'}>{fitOf(editor.size)!.text}.</small>}
+            {editor.note && <small className="warn">{tr(editor.note)}.</small>}
+            {editor.missing > 0 &&
+              (editor.template in modelDl ? (
+                <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', tr('Edit'))} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[editor.template].pct}>
+                  <span>{tr('File {0} of {1} · {2}%', modelDl[editor.template].index, modelDl[editor.template].count, modelDl[editor.template].pct)}</span>
+                  <i style={{ width: `${modelDl[editor.template].pct}%` }} />
+                  <button className="btn small" onClick={() => window.api.cancelDownload(editor.template)}>{tr('Cancel')}</button>
+                </div>
+              ) : (
+                <button className="btn small" onClick={() => window.api.download(editor.template, true).catch(err => setError(message(err)))}>
+                  <Icon size={15}>{icons.download}</Icon>
+                  {tr('Download {0}', gbs(editor.size))}
+                </button>
+              ))}
+            <small>{tr('What is outside the change keeps the pixels of the original. Text between quotes is written in the image as it is.')}</small>
+          </div>
+        ) : appActive ? (
           <>
             <div className="app-head">
               {app!.thumb && <img src={app!.thumb} alt="" />}
@@ -1455,6 +1526,7 @@ export function App() {
             () => {
               setAway(null)
               closePhoto()
+              closeEdit()
               transition(() => setShown({ image: null, video: null }))
               closeApp()
               go('image')
@@ -1763,6 +1835,17 @@ export function App() {
                     </div>
                   )}
                 </div>
+              ) : editOpen ? (
+                <Editor
+                  key={editing!.url}
+                  url={editing!.url}
+                  alt={nameOf(editing!.from)}
+                  width={editing!.from.width}
+                  height={editing!.from.height}
+                  strokes={editing!.strokes}
+                  onStrokes={strokes => setEditing(e => e && { ...e, strokes })}
+                  onClose={closeEdit}
+                />
               ) : photo && !isVideo ? (
                 <figure className="result" key={photo.url}>
                   <img src={photo.url} alt={photo.name} />
@@ -1775,6 +1858,7 @@ export function App() {
                       cutNotice
                     ) : (
                       <>
+                        {editButton(photo)}
                         {upscaleButton(photo)}
                         {cutter && (
                           <button className="btn small" onClick={() => removeBackground(photo)}>
@@ -1800,7 +1884,7 @@ export function App() {
                   {current.kind === 'video' ? (
                     <video src={src(current)} controls autoPlay loop muted playsInline aria-label={current.prompt} />
                   ) : current.tool && current.startImage && comparing ? (
-                    <Compare before={inputSrc(current.startImage)} after={src(current)} label={current.tool === 'cutout' ? tr('No background') : tr('Upscaled')} width={current.width} height={current.height} alt={current.prompt} />
+                    <Compare before={inputSrc(current.startImage)} after={src(current)} label={current.tool === 'cutout' ? tr('No background') : current.tool === 'edit' ? tr('Edited') : tr('Upscaled')} width={current.width} height={current.height} alt={current.prompt} />
                   ) : (
                     <img src={src(current)} alt={current.prompt} data-cutout={current.tool === 'cutout' || undefined} />
                   )}
@@ -1840,6 +1924,13 @@ export function App() {
                             {tr('Compare')}
                           </button>
                         )}
+                        {current.kind !== 'video' && current.tool !== 'cutout' && current.width > 0 && editButton(current)}
+                        {current.tool === 'edit' && (
+                          <button className="btn small" onClick={() => editAgain(current)} title={tr('Does the same edit again, with another result')}>
+                            <Icon size={15}>{icons.dice}</Icon>
+                            {tr('Variation')}
+                          </button>
+                        )}
                         {!current.tool && (
                           <button className="btn small" onClick={() => generate(current)} disabled={!current.params} title={current.params ? tr('Generates again with everything the same and a new seed') : tr('Old result: no saved settings')}>
                             <Icon size={15}>{icons.dice}</Icon>
@@ -1852,12 +1943,6 @@ export function App() {
                           </Icon>
                           {current.fav ? tr('Favorited') : tr('Favorite')}
                         </button>
-                        {!current.tool && (
-                          <button className="btn small" onClick={() => useSettings(current)} title={tr('Brings back to the panel everything that made this result')}>
-                            <Icon size={15}>{icons.seed}</Icon>
-                            {tr('Use settings')}
-                          </button>
-                        )}
                         {current.kind !== 'video' && current.width > 0 && upscaleButton(current)}
                         <button className="btn small icon-only" popoverTarget="result-more" aria-label={tr('More actions')} title={tr('More actions')}>
                           <Icon size={15}>{icons.more}</Icon>
@@ -1866,6 +1951,7 @@ export function App() {
                         <div className="menu" id="result-more" popover="auto">
                           {[
                             cutter && current.kind !== 'video' && current.tool !== 'cutout' && { label: tr('Remove background'), icon: icons.cutout, act: () => removeBackground(current) },
+                            !current.tool && { label: tr('Use settings'), icon: icons.seed, act: () => useSettings(current) },
                             { label: tr('Open in Workflow'), icon: icons.flow, act: () => openInFlow(current) },
                             current.kind !== 'video' && { label: copied ? tr('Image copied') : tr('Copy image'), icon: copied ? icons.check : icons.copy, act: () => copy(current.file) },
                             { label: tr('Show in folder'), icon: icons.folder, act: () => window.api.reveal(current.file) },
@@ -1944,21 +2030,23 @@ export function App() {
 
             <div className="composer">
               <textarea
-                value={prompt}
-                onChange={e => setPrompt(e.target.value)}
+                value={editOpen ? editText : prompt}
+                onChange={e => (editOpen ? setEditText : setPrompt)(e.target.value)}
                 onKeyDown={onPromptKey}
                 placeholder={
-                  anyLanguage
+                  editOpen ? tr('Say what to change: remove the bicycle, change the jacket to red') : anyLanguage
                     ? isVideo ? tr('Describe the scene and the camera movement: a fox running through the snow') : tr('Describe the image: a lighthouse on a cliff at sunset')
                     : isVideo ? 'Describe the scene and camera motion in English: a fox running through snow, slow tracking shot' : 'Describe the image in English: a lighthouse on a cliff at sunset'
                 }
-                aria-label={tr('Description of what to generate')}
+                aria-label={editOpen ? tr('What to change in the image') : tr('Description of what to generate')}
                 rows={2}
                 maxLength={5000}
               />
               <div className="composer-row">
                 <span className="hint">
-                  {appActive && !appHas('text')
+                  {editOpen
+                    ? editing!.strokes.length ? tr('Only what you painted changes') : tr('Paint the place if you want; without paint, the whole image can change')
+                    : appActive && !appHas('text')
                     ? tr('This workflow does not use text: choose the image in the panel and generate')
                     : chosenStyle
                     ? tr('The {0} style adds: {1}', tr(chosenStyle.label), chosenStyle.add)
@@ -1974,16 +2062,23 @@ export function App() {
                     {tr('Cancel')}
                   </button>
                 )}
+                {editOpen ? (
+                  <button className="btn primary" onClick={() => runEdit()} disabled={!canEdit}>
+                    <Icon>{icons.edit}</Icon>
+                    {tr('Edit')}
+                  </button>
+                ) : (
                 <button className="btn primary" onClick={() => generate()} disabled={!canGenerate}>
                   <Icon weight="fill">{icons.play}</Icon>
                   {runs.length ? tr('Generate · {0} in queue', runs.length) : tr('Generate')}
                 </button>
+                )}
               </div>
             </div>
 
             {narrow && panel}
 
-            <section className="starts">
+            <section className="starts" hidden={editOpen}>
               <header>
                 <h2>{tr('Start in seconds')}</h2>
                 <span>{tr('Pick a style. If the field is empty, it brings a ready-made example.')}</span>

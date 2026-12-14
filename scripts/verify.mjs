@@ -284,6 +284,52 @@ try {
     await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Comparar").click()')
     await waitFor('original e recorte lado a lado', 'document.querySelectorAll(".compare-pane img").length === 2 && [...document.querySelectorAll(".compare-tag")].map(t => t.innerText).join() === "Original,Sem fundo"', 10)
   }
+  // Editar uma foto do PC: pinta por cima, pede em português e só aquilo muda; o resto fica com os pixels da original.
+  await js(`(async () => {
+    const c = new OffscreenCanvas(1000, 700), x = c.getContext('2d')
+    x.fillStyle = '#cdb892'; x.fillRect(0, 0, 1000, 700); x.fillStyle = '#8a6a44'; x.fillRect(0, 470, 1000, 230)
+    const g = x.createRadialGradient(470, 330, 20, 500, 380, 150); g.addColorStop(0, '#ff9a6b'); g.addColorStop(1, '#b8431c')
+    x.fillStyle = g; x.beginPath(); x.arc(500, 380, 140, 0, 7); x.fill()
+    const d = new DataTransfer(); d.items.add(new File([await c.convertToBlob({ type: 'image/png' })], 'esfera.png', { type: 'image/png' }))
+    const el = document.querySelector('.starts input[type=file]'); el.files = d.files; el.dispatchEvent(new Event('change', { bubbles: true }))
+  })()`)
+  await waitFor('foto para editar', '/esfera.png/.test(document.querySelector(".caption-prompt")?.innerText ?? "")', 10)
+  await js('[...document.querySelectorAll(".result .btn")].find(b => b.innerText.trim() === "Editar").click()')
+  await waitFor('editor aberto', '!!document.querySelector(".editing canvas") && document.querySelector(".composer .btn.primary").innerText.trim() === "Editar"', 10)
+  if (await js('[...document.querySelectorAll(".panel .btn")].some(b => b.innerText.startsWith("Baixar"))')) console.log('editar: modelo não baixado, sem a prova de editar')
+  else {
+    await js(`(() => {
+      const t = document.querySelector('.composer textarea')
+      if (t.value) throw new Error('O editor deveria abrir com o texto vazio.')
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, 'troque a bola por uma maçã verde')
+      t.dispatchEvent(new Event('input', { bubbles: true }))
+    })()`)
+    const tela = await js('(() => { const r = document.querySelector(".editing canvas").getBoundingClientRect(); return [r.left, r.top, r.width, r.height] })()')
+    const ponto = (x, y) => ({ x: tela[0] + x * tela[2], y: tela[1] + y * tela[3] })
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...ponto(0.42, 0.42), button: 'left', buttons: 1, clickCount: 1 })
+    for (const [x, y] of [[0.58, 0.42], [0.6, 0.54], [0.42, 0.54], [0.45, 0.66], [0.56, 0.66]]) await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...ponto(x, y), button: 'left', buttons: 1 })
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...ponto(0.56, 0.66), button: 'left', clickCount: 1 })
+    await waitFor('pintura na tela', 'document.querySelector(".editing canvas").getContext("2d").getImageData(512, 350, 1, 1).data[3] > 0 && /Muda só o que você pintou/.test(document.querySelector(".composer .hint").innerText)', 5)
+    await sleep(300)
+    await shot('58-editar')
+    await js('document.querySelector(".composer .btn.primary").click()')
+    await waitFor('imagem editada', '/editada/.test(document.querySelector(".caption-meta")?.innerText ?? "") && !!document.querySelector(".result > img")?.complete || !!document.querySelector(".stage .error")', 300)
+    if (await js('!!document.querySelector(".stage .error")')) throw new Error('Editar falhou: ' + (await js('document.querySelector(".stage .error").innerText')))
+    await sleep(1300)
+    await shot('59-editada')
+    const editada = await js('decodeURIComponent(document.querySelector(".result > img").src.split("/").pop())')
+    const png = readFileSync(path.join(enginePaths(framesHome()).data, 'output', editada)).toString('base64')
+    const cores = await js(`(async () => {
+      const b = await createImageBitmap(new Blob([Uint8Array.from(atob('${png}'), c => c.charCodeAt(0))]))
+      const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0)
+      const at = (x, y) => [...c.getImageData(x, y, 1, 1).data].slice(0, 3)
+      return { tamanho: [b.width, b.height], fora: [at(60, 60), at(940, 640)], meio: at(500, 400) }
+    })()`)
+    console.log('editada:', JSON.stringify(cores), '|', await js('document.querySelector(".caption-english").innerText'), '|', await js('document.querySelector(".caption-meta").innerText'))
+    if (cores.tamanho.join() !== '1000,700' || cores.fora.join() !== '205,184,146,138,106,68') throw new Error('Fora da mudança, os pixels deveriam ser os da original.')
+    if (!(cores.meio[1] > cores.meio[0] && cores.meio[1] > cores.meio[2])) throw new Error(`No lugar da bola deveria haver uma maçã verde: ${cores.meio}`)
+    if (!(await js('["Comparar", "Editar", "Variação"].every(t => [...document.querySelectorAll(".result figcaption > .btn")].some(b => b.innerText.trim() === t))'))) throw new Error('A edição deveria ter Comparar, Editar e Variação.')
+  }
   // De volta a uma imagem gerada, para o resto da prova.
   await js(`[...document.querySelectorAll('.recent .grid button')].find(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? '')).click()`)
   await waitFor('imagem gerada de volta', '[...document.querySelectorAll(".result .btn")].some(b => b.innerText.includes("Variação"))', 10)

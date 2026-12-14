@@ -91,6 +91,10 @@ Everything you generate stays in **History**, with no limit, and you find it by 
 
 <img src="docs/img/en/upscale.jpg" alt="Original and upscaled image side by side" width="100%">
 
+### Edit
+
+Open a result or a photo of yours, click **Edit** and say what to change: remove the bicycle, change the jacket to red, write something else on the sign. If you want, paint the place. What is outside the change keeps the exact pixels of the original. It takes about 20 seconds on a 16 GB card and uses Qwen-Image-2.1-Turbo (16 GB download), whose license does not allow commercial use.
+
 ### Remove the background
 
 **Remove background**, in the actions of a result or of a photo of yours, cuts out the subject and saves a transparent PNG. It takes about a second; the first time, it downloads the model (410 MB).

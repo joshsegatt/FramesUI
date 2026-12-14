@@ -12,6 +12,7 @@ import { entryFromGraph, firstValue, graphInFile, isVideoFile, pngSize, readEntr
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { adjustImage, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, usedModels } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
+import { bounds, cropPaint, EDIT_MODEL, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, over, pastePrompt } from './engine/edit.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
@@ -428,10 +429,10 @@ let turn = Promise.resolve()
  * o próprio andamento em frames:run. O trabalho é registrado antes de tudo e o cancelar responde na hora, mesmo esperando a
  * vez ou com o motor ainda acordando (aí o pedido nem chega a ele: runGraph recusa sinal já cancelado).
  * @param {string} channel
- * @param {(job: { run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, foreign?: boolean) => Promise<string> }, ...args: any[]) => Promise<unknown>} fn
+ * @param {(job: { run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string> }, ...args: any[]) => Promise<unknown>} fn
  *   run: entrega o grafo ao motor e espera; seconds conta só enquanto ele roda, sem a espera na fila.
  *   english: o texto em inglês para este modelo (o mesmo, se já serve ou se não dá para traduzir); foreign: o pedido ao lado
- *   foi traduzido, então um texto curto sem pista de língua ("borrado, feio") também é
+ *   foi traduzido, então um texto curto sem pista de língua ("borrado, feio") também é; edit: é um pedido de edição
  */
 const handleCreate = (channel, fn) =>
   handle(channel, async (_e, runId, ...args) => {
@@ -473,7 +474,7 @@ const handleCreate = (channel, fn) =>
       )
       return { outputs, seconds: Math.round((Date.now() - started) / 1000) }
     }
-    const english = (/** @type {string} */ text, /** @type {string} */ model, foreign = false) => toEnglish(text, model, foreign, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating' }) })
+    const english = (/** @type {string} */ text, /** @type {string} */ model, hint = {}) => toEnglish(text, model, hint, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating' }) })
     try {
       const result = await Promise.race([myTurn.then(() => (job.signal.aborted ? undefined : fn({ run, english }, ...args))), canceled])
       finished.push(.../** @type {Entry[]} */ ([result].flat()))
@@ -491,33 +492,35 @@ const handleCreate = (channel, fn) =>
 // Pedido em qualquer língua (src/engine/translate.mjs): o modelo de texto que já está no PC traduz antes de gerar.
 /** Traduções já feitas: gerar de novo o mesmo texto não espera outra vez. @type {Map<string, string>} */
 const translations = new Map()
-/** O melhor tradutor instalado: nome como o motor lista e o tipo. */
-async function translator() {
+/** O melhor tradutor instalado: nome como o motor lista e o tipo. @param {string} [first] o que já vai ser carregado para gerar, se servir */
+async function translator(first) {
   if (!engine) return null
   const have = await options(engine.url, 'CLIPLoader', 'clip_name')
-  for (const [file, type] of TRANSLATORS) {
+  for (const [file, type] of [...TRANSLATORS].sort((a, b) => Number(b[0] === first) - Number(a[0] === first))) {
     const name = have.find(f => path.basename(f) === file)
     if (name) return { name, type }
   }
   return null
 }
 /**
- * @param {string} text @param {string} model modelo que vai receber o texto (alguns leem chinês) @param {boolean} foreign na dúvida, não é inglês
+ * @param {string} text @param {string} model modelo que vai receber o texto (alguns leem chinês) @param {{ foreign?: boolean, edit?: boolean }} hint foreign: na dúvida, não é inglês
  * @param {{ signal: AbortSignal, queued: (id: string) => void, started: () => void }} job
  */
-async function toEnglish(text, model, foreign, { signal, queued, started }) {
+async function toEnglish(text, model, { foreign = false, edit = false }, { signal, queued, started }) {
   if (!readSettings().translate || !needsEnglish(text, { ui: foreign ? '' : getLang(), chinese: readsChinese(model) })) return text
-  const known = translations.get(text)
+  const key = `${edit}:${text}`
+  const known = translations.get(key)
   if (known) return known
   try {
-    const by = await translator()
+    // Editar já carrega um modelo de texto que traduz: usar o mesmo poupa abrir outro.
+    const by = await translator(edit ? 'qwen3vl_8b_int8_convrot.safetensors' : undefined)
     if (!by || !engine) return text
     started()
     let say = text
     for (const chinese of [false, true]) {
       /** @type {unknown} */
       let answer
-      await runGraph(engine.url, translateGraph(by.name, by.type, say, chinese), undefined, undefined, undefined, queued, { signal, onOutputs: o => (answer = o.out?.text?.[0]) })
+      await runGraph(engine.url, translateGraph(by.name, by.type, say, chinese, edit), undefined, undefined, undefined, queued, { signal, onOutputs: o => (answer = o.out?.text?.[0]) })
       const english = readTranslation(answer, text)
       if (!english) {
         if (typeof answer !== 'string' || !/\p{Script=Han}/u.test(answer)) break
@@ -525,7 +528,7 @@ async function toEnglish(text, model, foreign, { signal, queued, started }) {
         continue
       }
       if (translations.size > 200) translations.clear()
-      translations.set(text, english)
+      translations.set(key, english)
       return english
     }
     writeLog('Translation: the answer was not usable; the text went as written.')
@@ -746,7 +749,7 @@ handleCreate('frames:generate', async ({ run, english }, input) => {
   const sent = await english(prompt, model)
   const styled = withStyle(input)
   // O pedido é montado antes de enviar a imagem nova: modelo que não aceita imagem recusa sem deixar arquivo para trás.
-  const fit = { prompt: styled(sent), negative: await english(negative, model, sent !== prompt), width, height, batch, seed, image: input?.image ? 'frames_pendente.png' : reuse, strength }
+  const fit = { prompt: styled(sent), negative: await english(negative, model, { foreign: sent !== prompt }), width, height, batch, seed, image: input?.image ? 'frames_pendente.png' : reuse, strength }
 
   let graph
   if (template) {
@@ -1149,7 +1152,7 @@ handleCreate('frames:run-app', async ({ run, english }, name, input) => {
   const { prompt, seed, size, seconds: duration } = appPrompt(spec, {
     text: styled(sent),
     // A lista que veio com o fluxo foi ajustada para o modelo: vai como está.
-    negative: spec.controls.some(c => c.kind === 'negative' && c.value === negative) ? negative : await english(negative, t.name, sent !== text),
+    negative: spec.controls.some(c => c.kind === 'negative' && c.value === negative) ? negative : await english(negative, t.name, { foreign: sent !== text }),
     images,
     format: typeof input?.format === 'string' ? input.format : undefined,
     seconds: Number(input?.seconds) || undefined,
@@ -1248,10 +1251,10 @@ handle('frames:video-status', async () => {
   return { available: true, ready: !missing.length, missing, size: t.size, template: t.name }
 })
 
-/** Envia uma imagem à pasta de entrada do motor e devolve o nome que o motor deu. @param {Uint8Array} bytes @param {string} [prefix] */
-async function uploadImage(bytes, prefix = 'frames_inicio') {
+/** Envia uma imagem à pasta de entrada do motor e devolve o nome que o motor deu. @param {Uint8Array} bytes @param {string} [prefix] @param {number} [maxMb] limite, para foto de fora; resultado do Frames pode ser maior */
+async function uploadImage(bytes, prefix = 'frames_inicio', maxMb = 25) {
   if (!engine) throw new Error(tr('The engine is not running.'))
-  if (!(bytes instanceof Uint8Array) || bytes.length > 25 * 2 ** 20) throw new Error(tr('The image is invalid or too large (up to 25 MB).'))
+  if (!(bytes instanceof Uint8Array) || bytes.length > maxMb * 2 ** 20) throw new Error(tr('The image is invalid or too large (up to 25 MB).'))
   const ext = bytes[0] === 0x89 && bytes[1] === 0x50 ? 'png' : bytes[0] === 0xff && bytes[1] === 0xd8 ? 'jpg' : bytes[8] === 0x57 && bytes[9] === 0x45 ? 'webp' : null
   if (!ext) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
   const form = new FormData()
@@ -1287,7 +1290,7 @@ handleCreate('frames:generate-video', async ({ run, english }, input) => {
   const styled = withStyle(input)
   const built = videoPrompt(template, known, {
     prompt: styled(sent),
-    negative: await english(String(input?.negative ?? '').slice(0, 5000), VIDEO_TEMPLATE, sent !== prompt),
+    negative: await english(String(input?.negative ?? '').slice(0, 5000), VIDEO_TEMPLATE, { foreign: sent !== prompt }),
     format: String(input?.format ?? '16:9'),
     quality: input?.quality === 'draft' ? 'draft' : 'full',
     seconds: Number(input?.seconds) || 3,
@@ -1329,11 +1332,13 @@ const toolInfo = async (/** @type {string} */ template) => {
   const t = (await loadTemplates()).find(x => x.name === template)
   if (!t) return null
   const have = await installed(t.models.map(m => m.directory))
-  return { template: t.name, size: t.size, missing: t.models.filter(m => !have.get(m.directory)?.has(m.name)).length }
+  // Fluxo que é também da aba Imagem (Editar): só os arquivos que ela usa.
+  const files = IMAGE_TEMPLATES.includes(t.name) ? imageFiles(t, await (catalog ??= fetch(`${engine?.url}/object_info`).then(r => r.json()))) : t.models
+  return { template: t.name, size: REAL_SIZES[t.name] ?? t.size, missing: files.filter(m => !have.get(m.directory)?.has(m.name)).length, note: LICENSE_NOTES[t.name] ?? null }
 }
 handle('frames:tools', async () => {
   const upscale = await toolInfo(UPSCALE_TEMPLATE)
-  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS }, cutout: await toolInfo(CUTOUT_TEMPLATE) }
+  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await toolInfo(EDIT_TEMPLATE) }
 })
 
 /**
@@ -1351,14 +1356,14 @@ function toolSource(input) {
 }
 /**
  * Guarda o resultado de uma ferramenta no histórico, com a original ao lado.
- * @param {{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }} done @param {Pick<Entry, 'tool' | 'factor' | 'prompt' | 'seed' | 'model' | 'graph' | 'startImage'>} rest
+ * @param {{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }} done @param {Pick<Entry, 'tool' | 'prompt' | 'seed' | 'model' | 'graph' | 'startImage'> & Partial<Entry>} rest
  */
 function keepToolResult({ outputs, seconds }, rest) {
   const file = outputs.find(o => o.type === 'output' && !o.subfolder)
   if (!file) throw new Error(tr('The engine finished without returning an image.'))
   const [width, height] = pngSize(file.bytes)
   /** @type {Entry} */
-  const entry = { ...rest, file: file.filename, steps: 0, cfg: 0, width, height, seconds, at: Date.now(), engine: ENGINE_TAG }
+  const entry = { steps: 0, cfg: 0, ...rest, file: file.filename, width, height, seconds, at: Date.now(), engine: ENGINE_TAG }
   addHistory([entry])
   return entry
 }
@@ -1372,7 +1377,7 @@ handleCreate('frames:upscale', async ({ run }, input) => {
   const { entry, bytes, title } = toolSource(input)
   const pixels = entry ? entry.width * entry.height : Number(input?.width) * Number(input?.height)
   if (!(pixels > 0) || pixels * factor ** 2 > MAX_PIXELS) throw new Error(tr('This image is already too large to upscale.'))
-  const image = await uploadImage(bytes, 'frames_ampliar')
+  const image = await uploadImage(bytes, 'frames_ampliar', entry ? 200 : 25)
   const seed = Math.floor(Math.random() * 2 ** 32)
   // PNG com canal de transparência: tipo de cor 4 ou 6 no cabeçalho.
   const graph = upscalePrompt({ image, factor, seed, alpha: bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6) })
@@ -1383,10 +1388,94 @@ handleCreate('frames:cutout', async ({ run }, input) => {
   const info = await toolInfo(CUTOUT_TEMPLATE)
   if (!info) throw new Error(tr('The workflow that removes backgrounds did not come with the installed engine.'))
   if (info.missing) throw new Error(tr('Download the model that removes backgrounds first.'))
-  const { bytes, title } = toolSource(input)
-  const image = await uploadImage(bytes, 'frames_fundo')
+  const { entry, bytes, title } = toolSource(input)
+  const image = await uploadImage(bytes, 'frames_fundo', entry ? 200 : 25)
   const graph = cutoutPrompt(image)
   return keepToolResult(await run(graph), { tool: 'cutout', prompt: title, seed: 0, model: CUTOUT_MODEL, graph, startImage: image })
+})
+
+/** Imagem cinza (um byte por ponto) em PNG, para o motor. @param {Uint8Array} gray @param {number} width @param {number} height */
+const grayPng = (gray, width, height) => {
+  const data = Buffer.alloc(gray.length * 4, 255)
+  for (let i = 0; i < gray.length; i++) data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = gray[i]
+  return new Uint8Array(nativeImage.createFromBitmap(data, { width, height }).toPNG())
+}
+/** @param {Uint8Array | Buffer} bytes PNG @returns {import('./engine/edit.mjs').Pixels} */
+const pixelsOf = bytes => {
+  const image = nativeImage.createFromBuffer(Buffer.from(bytes))
+  if (image.isEmpty()) throw new Error(tr('The engine finished without returning an image.'))
+  return { data: image.toBitmap(), ...image.getSize() }
+}
+
+// Editar (src/engine/edit.mjs). input: a imagem, o texto e a pintura (PNG, branco onde mudar) ou null;
+// com again, o arquivo de uma edição para refazer com outra seed.
+handleCreate('frames:edit', async ({ run, english }, input) => {
+  const info = await toolInfo(EDIT_TEMPLATE)
+  if (!info) throw new Error(tr('The edit model did not come with the installed engine.'))
+  if (info.missing) throw new Error(tr('Download the edit model first.'))
+  const old = input?.again ? readHistory().find(e => e.tool === 'edit' && e.file === path.basename(String(input.again))) : null
+  const kept = [old?.startImage, old?.mask].filter(f => f != null)
+  if (input?.again && !(old?.startImage && kept.every(f => existsSync(path.join(inputDir, f))))) throw new Error(tr('The input image from that generation is no longer on this computer.'))
+  const source = old ? null : toolSource(input)
+  const text = String(old ? old.prompt : (input?.text ?? '')).trim().slice(0, 5000)
+  if (!text) throw new Error(tr('Write what you want to change.'))
+  const [width, height] = old?.startSize ?? (source?.entry ? [source.entry.width, source.entry.height] : [Number(input?.width), Number(input?.height)])
+  if (!(width > 0) || !(height > 0) || width * height > MAX_PIXELS) throw new Error(tr('This image is too large to edit.'))
+  const image = old?.startImage ?? (await uploadImage(/** @type {Uint8Array} */ (source?.bytes), 'frames_editar', source?.entry ? 200 : 25))
+  // A pintura fica guardada com a edição, para refazer.
+  const paintFile = old ? (old.mask ?? null) : input?.paint ? await uploadImage(input.paint, 'frames_pintura') : null
+  /** @type {import('./engine/edit.mjs').Paint | null} */
+  let paint = null
+  if (paintFile) {
+    const p = pixelsOf(readFileSync(path.join(inputDir, paintFile)))
+    const data = new Uint8Array(p.width * p.height)
+    for (let i = 0; i < data.length; i++) data[i] = p.data[i * 4 + 1]
+    paint = bounds({ ...p, data }) && { ...p, data }
+  }
+  const plan = editPlan(width, height, paint)
+  const seen = paint && cropPaint(paint, width, height, plan.box, Math.round(plan.width / 64) * 32, Math.round(plan.height / 64) * 32)
+  const mask = seen && (await uploadImage(grayPng(seen.data, seen.width, seen.height), 'frames_mascara'))
+  const sent = old?.english ?? (await english(text, EDIT_TEMPLATE, { edit: true }))
+  const seed = Math.floor(Math.random() * 2 ** 32)
+  const graph = editPrompt({ image, mask, text: sent, seed, plan })
+  const made = await run(graph)
+  const [before, after] = ['before', 'after'].map(node => {
+    const file = made.outputs.find(o => o.node === node)
+    if (!file) throw new Error(tr('The engine finished without returning an image.'))
+    return pixelsOf(file.bytes)
+  })
+  const found = findEdit(before, over(after, before), seen)
+  if (!found) throw new Error(tr('Nothing changed in the image. Try saying it another way, or paint the place.'))
+  const size = { width: plan.width, height: plan.height }
+  const patch = await uploadImage(new Uint8Array(nativeImage.createFromBitmap(Buffer.from(found.patch), size).toPNG()), 'frames_colagem')
+  const all = plan.box.width === width && plan.box.height === height
+  let paste
+  if (found.whole && all) paste = pastePrompt({ patch })
+  else {
+    if (found.whole) fadeEdges(found.alpha, plan.width, plan.height, plan.box, width, height)
+    const bytes = readFileSync(path.join(inputDir, image))
+    const alpha = await uploadImage(grayPng(found.alpha, plan.width, plan.height), 'frames_colagem_onde')
+    paste = pastePrompt({ image, patch, alpha, box: plan.box, transparent: bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6) })
+  }
+  let done
+  try {
+    done = await run(paste)
+  } finally {
+    // O pedaço colado só serve para esta colagem.
+    for (const n of Object.values(paste)) if (n.class_type === 'LoadImage' && String(n.inputs.image).startsWith('frames_colagem')) rmSync(path.join(inputDir, String(n.inputs.image)), { force: true })
+  }
+  return keepToolResult({ outputs: done.outputs, seconds: made.seconds + done.seconds }, {
+    tool: 'edit',
+    prompt: text,
+    ...(sent !== text ? { english: sent } : {}),
+    seed,
+    steps: EDIT_STEPS,
+    model: EDIT_MODEL,
+    graph,
+    startImage: image,
+    startSize: [width, height],
+    mask: paintFile,
+  })
 })
 
 handle('frames:download-cancel', (_e, name) => downloads.get(name)?.abort())
