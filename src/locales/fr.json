@@ -93,6 +93,7 @@
   "Downloading the engine": "Téléchargement du moteur",
   "Downloading the upscale model": "Téléchargement du modèle d’upscale",
   "Downloading version {0} · {1}%": "Téléchargement de la version {0} · {1} %",
+  "Downloading {0}": "Téléchargement de {0}",
   "Downloads from {0} are not allowed.": "Les téléchargements depuis {0} ne sont pas autorisés.",
   "Draft": "Brouillon",
   "Draft uses about half the pixels: faster, and it fits smaller cards.": "Brouillon utilise environ moitié moins de pixels : plus rapide, et ça tient sur les cartes plus petites.",
@@ -390,6 +391,7 @@
   "The installed engine does not have this node.": "Le moteur installé n’a pas ce nœud.",
   "The installed engine does not have: {0}.": "Le moteur installé n’a pas : {0}.",
   "The method that turns noise into an image. Balanced works for almost everything.": "La méthode qui transforme le bruit en image. Équilibré convient à presque tout.",
+  "The new engine version was not ready; the current one was kept.": "La nouvelle version du moteur n’était pas prête ; l’actuelle a été conservée.",
   "The same number repeats the same image.": "Le même nombre redonne la même image.",
   "The same number repeats the same result.": "Le même nombre redonne le même résultat.",
   "The server answered {0} for {1}.": "Le serveur a répondu {0} pour {1}.",
@@ -549,6 +551,10 @@
     "other": "{0} notes ont été laissées de côté."
   },
   "{0} of {1} installed": "{0} sur {1} installées",
+  "{0} results": {
+    "one": "{0} résultat",
+    "other": "{0} résultats"
+  },
   "{0} runs in the Workflow tab: open": {
     "one": "{0} exécution dans l’onglet Workflow : ouvrir",
     "other": "{0} exécutions dans l’onglet Workflow : ouvrir"

@@ -63,7 +63,7 @@ const STYLES = [
   { key: 'Foto realista', label: msg('Realistic photo'), hint: msg('Natural light, 50 mm, high detail'), img: realista, add: 'photorealistic, natural light, 50mm photo, high detail', example: 'a woman reading by a window on a rainy afternoon' },
   { key: 'Cinemático', label: msg('Cinematic'), hint: msg('Neon, haze and film grain'), img: cinematico, add: 'cinematic still, dramatic lighting, shallow depth of field, film grain', example: 'a lone figure in a long coat on a wet neon street at night' },
   { key: 'Produto', label: msg('Product'), hint: msg('Dark studio, rim light'), img: produto, add: 'studio product photo, clean background, softbox lighting, sharp focus', example: 'a matte black wristwatch on a dark stone slab' },
-  { key: msg('Portrait'), label: msg('Portrait photo'), hint: msg('85 mm, detailed skin'), img: retrato, add: 'portrait photo, 85mm lens, soft light, detailed skin', example: 'close portrait of an elderly fisherman with a grey beard' },
+  { key: 'Retrato', label: msg('Portrait photo'), hint: msg('85 mm, detailed skin'), img: retrato, add: 'portrait photo, 85mm lens, soft light, detailed skin', example: 'close portrait of an elderly fisherman with a grey beard' },
   { key: 'Arquitetura', label: msg('Architecture'), hint: msg('Golden hour, wide angle'), img: arquitetura, add: 'architectural photography, wide angle, golden hour', example: 'a concrete modernist house with large glass windows in a pine forest' },
   { key: 'Ilustração', label: msg('Illustration'), hint: msg('Clean lines, vivid colors'), img: ilustracao, add: 'digital illustration, clean lines, vibrant colors', example: 'a fox sleeping under a giant mushroom in an autumn forest' },
 ]
@@ -796,8 +796,7 @@ export function App() {
       document.documentElement.lang = got.lang
       setError('')
       setLangSetting(got.setting)
-      // Textos que vêm prontos do processo principal: o fluxo aberto e as notas de licença dos modelos.
-      setImageModels(await window.api.imageModels())
+      // O fluxo aberto vem com os textos prontos do processo principal.
       if (app) setApp(await window.api.appSpec(app.name))
     } catch (err) {
       setError(message(err))
@@ -875,7 +874,7 @@ export function App() {
                 </p>
                 {fitOf(app!.size) && <small data-level={fitOf(app!.size)!.level}>{fitOf(app!.size)!.text}.</small>}
                 {app!.name in modelDl ? (
-                  <div className="dl" role="progressbar" aria-label={`Downloading ${app!.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[app!.name].pct}>
+                  <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', app!.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[app!.name].pct}>
                     <span>
                       {tr('File {0} of {1} · {2}%', modelDl[app!.name].index, modelDl[app!.name].count, modelDl[app!.name].pct)}
                     </span>
@@ -1096,10 +1095,10 @@ export function App() {
                 </select>
               </label>
               {tpl && fitOf(tpl.size) && <small className={fitOf(tpl.size)!.level === 'ok' ? undefined : 'warn'}>{fitOf(tpl.size)!.text}.</small>}
-              {tpl?.note && <small>{tpl.note}.</small>}
+              {tpl?.note && <small>{tr(tpl.note)}.</small>}
               {tpl && tpl.missing > 0 &&
                 (tplName && tplName in modelDl ? (
-                  <div className="dl" role="progressbar" aria-label={`Downloading ${tpl.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[tplName].pct}>
+                  <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', tpl.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[tplName].pct}>
                     <span>
                       {tr('File {0} of {1} · {2}%', modelDl[tplName].index, modelDl[tplName].count, modelDl[tplName].pct)}
                     </span>

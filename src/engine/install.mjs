@@ -176,7 +176,7 @@ export function activateStaged(home) {
   const { engine } = enginePaths(home)
   const next = `${engine}.next`
   const old = `${engine}.old`
-  if (engineVersion(next) !== ENGINE_TAG) throw new Error('The new engine version was not ready; the current one was kept.')
+  if (engineVersion(next) !== ENGINE_TAG) throw new Error(tr('The new engine version was not ready; the current one was kept.'))
   rmSync(old, { recursive: true, force: true })
   if (existsSync(engine)) renameSync(engine, old)
   renameSync(next, engine)

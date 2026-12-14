@@ -93,6 +93,7 @@
   "Downloading the engine": "エンジンをダウンロード中",
   "Downloading the upscale model": "アップスケール用モデルをダウンロード中",
   "Downloading version {0} · {1}%": "バージョン {0} をダウンロード中 · {1}%",
+  "Downloading {0}": "{0} をダウンロード中",
   "Downloads from {0} are not allowed.": "{0} からのダウンロードは許可されていません。",
   "Draft": "ドラフト",
   "Draft uses about half the pixels: faster, and it fits smaller cards.": "ドラフトはピクセル数が約半分です。速く、小さめのカードにも収まります。",
@@ -389,6 +390,7 @@
   "The installed engine does not have this node.": "インストール済みのエンジンに、このノードがありません。",
   "The installed engine does not have: {0}.": "インストール済みのエンジンに次がありません：{0}。",
   "The method that turns noise into an image. Balanced works for almost everything.": "ノイズを画像に変える方式です。バランスなら、ほとんどの場合に使えます。",
+  "The new engine version was not ready; the current one was kept.": "新しいバージョンのエンジンは準備できなかったため、現在のものを維持しました。",
   "The same number repeats the same image.": "同じ数字なら、同じ画像になります。",
   "The same number repeats the same result.": "同じ数字なら、同じ結果になります。",
   "The server answered {0} for {1}.": "サーバーが {1} に対して {0} を返しました。",
@@ -542,6 +544,9 @@
     "other": "{0} 件のメモは除外されました。"
   },
   "{0} of {1} installed": "{1} 件中 {0} 件をインストール済み",
+  "{0} results": {
+    "other": "{0} 件"
+  },
   "{0} runs in the Workflow tab: open": {
     "other": "ワークフロータブで {0} 件実行中：開く"
   },

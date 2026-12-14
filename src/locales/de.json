@@ -93,6 +93,7 @@
   "Downloading the engine": "Engine wird heruntergeladen",
   "Downloading the upscale model": "Upscale-Modell wird heruntergeladen",
   "Downloading version {0} · {1}%": "Version {0} wird heruntergeladen · {1} %",
+  "Downloading {0}": "{0} wird heruntergeladen",
   "Downloads from {0} are not allowed.": "Downloads von {0} sind nicht erlaubt.",
   "Draft": "Entwurf",
   "Draft uses about half the pixels: faster, and it fits smaller cards.": "Entwurf nutzt etwa halb so viele Pixel: schneller und passt auf kleinere Grafikkarten.",
@@ -390,6 +391,7 @@
   "The installed engine does not have this node.": "Die installierte Engine hat diesen Node nicht.",
   "The installed engine does not have: {0}.": "Die installierte Engine hat nicht: {0}.",
   "The method that turns noise into an image. Balanced works for almost everything.": "Die Methode, die Rauschen in ein Bild verwandelt. Ausgewogen passt für fast alles.",
+  "The new engine version was not ready; the current one was kept.": "Die neue Engine-Version war nicht bereit; die aktuelle wurde beibehalten.",
   "The same number repeats the same image.": "Dieselbe Zahl liefert dasselbe Bild.",
   "The same number repeats the same result.": "Dieselbe Zahl liefert dasselbe Ergebnis.",
   "The server answered {0} for {1}.": "Der Server hat {0} für {1} geantwortet.",
@@ -549,6 +551,10 @@
     "other": "{0} Notizen wurden ausgelassen."
   },
   "{0} of {1} installed": "{0} von {1} installiert",
+  "{0} results": {
+    "one": "{0} Ergebnis",
+    "other": "{0} Ergebnisse"
+  },
   "{0} runs in the Workflow tab: open": {
     "one": "{0} Ausführung im Tab Workflow: öffnen",
     "other": "{0} Ausführungen im Tab Workflow: öffnen"

@@ -93,6 +93,7 @@
   "Downloading the engine": "Загрузка движка",
   "Downloading the upscale model": "Загрузка модели для апскейла",
   "Downloading version {0} · {1}%": "Загрузка версии {0} · {1}%",
+  "Downloading {0}": "Загрузка: {0}",
   "Downloads from {0} are not allowed.": "Загрузка с {0} не разрешена.",
   "Draft": "Черновик",
   "Draft uses about half the pixels: faster, and it fits smaller cards.": "«Черновик» использует примерно вдвое меньше пикселей: быстрее и подходит для слабых видеокарт.",
@@ -392,6 +393,7 @@
   "The installed engine does not have this node.": "В установленном движке нет этой ноды.",
   "The installed engine does not have: {0}.": "В установленном движке нет: {0}.",
   "The method that turns noise into an image. Balanced works for almost everything.": "Метод, который превращает шум в изображение. «Сбалансированный» подходит почти для всего.",
+  "The new engine version was not ready; the current one was kept.": "Новая версия движка не подготовилась; осталась текущая.",
   "The same number repeats the same image.": "Одно и то же число даёт одно и то же изображение.",
   "The same number repeats the same result.": "Одно и то же число даёт один и тот же результат.",
   "The server answered {0} for {1}.": "Сервер ответил {0} на {1}.",
@@ -563,6 +565,12 @@
     "other": "{0} заметки пропущены."
   },
   "{0} of {1} installed": "Установлено {0} из {1}",
+  "{0} results": {
+    "one": "{0} результат",
+    "few": "{0} результата",
+    "many": "{0} результатов",
+    "other": "{0} результата"
+  },
   "{0} runs in the Workflow tab: open": {
     "one": "{0} запуск на вкладке «Воркфлоу»: открыть",
     "few": "{0} запуска на вкладке «Воркфлоу»: открыть",

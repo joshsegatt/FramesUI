@@ -165,7 +165,7 @@ export function Templates({ boot, onUse, onNodes, onExtension }: Props) {
               </div>
               <div className="tpl-foot">
                 {p ? (
-                  <div className="tpl-progress" role="progressbar" aria-label={`Downloading ${t.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                  <div className="tpl-progress" role="progressbar" aria-label={tr('Downloading {0}', t.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
                     <span>
                       {tr('File {0} of {1} · {2}%', p.index, p.count, pct)}
                     </span>

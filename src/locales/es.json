@@ -93,6 +93,7 @@
   "Downloading the engine": "Descargando el motor",
   "Downloading the upscale model": "Descargando el modelo de escalado",
   "Downloading version {0} · {1}%": "Descargando la versión {0} · {1}%",
+  "Downloading {0}": "Descargando {0}",
   "Downloads from {0} are not allowed.": "No se permiten descargas desde {0}.",
   "Draft": "Borrador",
   "Draft uses about half the pixels: faster, and it fits smaller cards.": "Borrador usa cerca de la mitad de los píxeles: es más rápido y cabe en tarjetas más pequeñas.",
@@ -390,6 +391,7 @@
   "The installed engine does not have this node.": "El motor instalado no tiene este nodo.",
   "The installed engine does not have: {0}.": "El motor instalado no tiene: {0}.",
   "The method that turns noise into an image. Balanced works for almost everything.": "El método que convierte el ruido en imagen. Equilibrado sirve para casi todo.",
+  "The new engine version was not ready; the current one was kept.": "La nueva versión del motor no quedó lista; se mantuvo la actual.",
   "The same number repeats the same image.": "El mismo número repite la misma imagen.",
   "The same number repeats the same result.": "El mismo número repite el mismo resultado.",
   "The server answered {0} for {1}.": "El servidor respondió {0} para {1}.",
@@ -549,6 +551,10 @@
     "other": "{0} notas se dejaron fuera."
   },
   "{0} of {1} installed": "{0} de {1} instaladas",
+  "{0} results": {
+    "one": "{0} resultado",
+    "other": "{0} resultados"
+  },
   "{0} runs in the Workflow tab: open": {
     "one": "{0} ejecución en la pestaña Flujo: abrir",
     "other": "{0} ejecuciones en la pestaña Flujo: abrir"

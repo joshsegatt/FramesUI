@@ -10,12 +10,33 @@ after(() => setLang('en'))
 /** Todo texto que o código mostra: o primeiro argumento de tr/msg e os dois de trn, mais os da lista de extensões. */
 const texts = new Set(EXTENSIONS.flatMap(e => [e.description, ...e.notes]))
 const plurals = new Map()
+/** Texto de tela escrito direto, sem tr: nomes próprios e exemplos de prompt (em inglês de propósito) são os únicos que podem. */
+const loose = []
+const FREE = /^(Frames( \{\})?|LoRA|VRAM|Wan 2\.2 5B|Zoom|s|x|blurry, low quality|Describe the .* in English: .*)$/
+/** @param {string} text @param {string} where */
+const check = (text, where) => {
+  const clean = text.replace(/\s+/g, ' ').trim()
+  if (/\p{L}/u.test(clean.replaceAll('{}', '')) && !FREE.test(clean)) loose.push(`${where}: ${clean}`)
+}
 for (const file of globSync('src/**/*.{mjs,ts,tsx}')) {
   const visit = node => {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
       const args = node.arguments.filter(ts.isStringLiteralLike).map(a => a.text)
       if (['tr', 'msg'].includes(node.expression.text) && args.length && ts.isStringLiteralLike(node.arguments[0])) texts.add(args[0])
       if (node.expression.text === 'trn') plurals.set(args[1], args[0])
+    }
+    if (ts.isJsxText(node)) check(node.text, file)
+    // Textos de atributo que o usuário lê ou ouve, e os escolhidos por condição dentro da tela ({a ? 'x' : 'y'}).
+    const shown = ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent) ? true : ts.isJsxAttribute(node) && ['title', 'alt', 'aria-label', 'placeholder', 'label'].includes(node.name.getText())
+    if (shown) {
+      const literal = n => {
+        if (ts.isConditionalExpression(n)) return [n.whenTrue, n.whenFalse].forEach(literal)
+        if (ts.isStringLiteralLike(n)) check(n.text, file)
+        else if (ts.isTemplateExpression(n)) check(n.head.text + n.templateSpans.map(x => '{}' + x.literal.text).join(''), file)
+        else if (ts.isParenthesizedExpression(n) || ts.isJsxExpression(n) || ts.isJsxAttribute(n)) ts.forEachChild(n, c => c !== n.name && literal(c))
+        else if (ts.isBinaryExpression(n)) literal(n.right)
+      }
+      literal(node)
     }
     ts.forEachChild(node, visit)
   }
@@ -26,6 +47,8 @@ const slots = text => [...new Set(text.match(/\{\d\}/g) ?? [])].sort().join()
 test('os textos do app foram encontrados no código', () => {
   assert.ok(texts.size > 400 && plurals.size > 8, `${texts.size} textos, ${plurals.size} plurais`)
 })
+
+test('nenhum texto de tela fica fora da tradução', () => assert.deepEqual(loose, []))
 
 for (const [lang, dict] of Object.entries(DICTS)) {
   test(`${lang}: todo texto traduzido, sem sobra, com os mesmos espaços {0}`, () => {

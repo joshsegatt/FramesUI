@@ -412,7 +412,7 @@ function defaultFlow(catalog: Catalog, models: string[]) {
 function loadFlow(catalog: Catalog, models: string[]): { nodes: FlowNode[]; edges: FlowEdge[]; groups: FlowGroup[]; name: string } {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) ?? 'null')
-    if (saved?.nodes?.length) return { nodes: saved.nodes, edges: saved.edges ?? [], groups: saved.groups ?? [], name: saved.name && saved.name !== tr('Untitled') ? saved.name : '' } // sem nome era guardado assim até a 0.3.0
+    if (saved?.nodes?.length) return { nodes: saved.nodes, edges: saved.edges ?? [], groups: saved.groups ?? [], name: saved.name && saved.name !== 'Sem título' ? saved.name : '' } // sem nome era guardado assim até a 0.3.0
   } catch {
     // fluxo salvo corrompido: começa do fluxo padrão
   }
@@ -455,7 +455,7 @@ function Palette({ catalog, onPick, onClose }: { catalog: Catalog; onPick: (def:
           aria-label={tr('Search node')}
         />
         <p className="palette-head">
-          {query.trim() ? (list.length === 80 ? tr('More than 80 results') : `${list.length} ${list.length === 1 ? 'resultado' : 'resultados'}`) : tr('Most used')}
+          {query.trim() ? (list.length === 80 ? tr('More than 80 results') : trn(list.length, '{0} result', '{0} results')) : tr('Most used')}
         </p>
         <ul role="listbox">
           {list.map((d, n) => (

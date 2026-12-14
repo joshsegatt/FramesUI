@@ -586,7 +586,7 @@ handle('frames:image-models', async () => {
     }
     const missing = files.filter(m => !have.get(m.directory)?.has(m.name)).length
     if (missing && OLD_IMAGE_TEMPLATES.includes(name)) continue
-    out.push({ name, title: t.model, size: REAL_SIZES[name] ?? t.size, missing, img2img, note: LICENSE_NOTES[name] ? tr(LICENSE_NOTES[name]) : null })
+    out.push({ name, title: t.model, size: REAL_SIZES[name] ?? t.size, missing, img2img, note: LICENSE_NOTES[name] ?? null })
   }
   return rightVersions(out, vramGb, memory.setting)
 })

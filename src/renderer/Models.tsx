@@ -185,10 +185,10 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
                         </>
                       )}
                     </small>
-                    {m.note && <small>{m.note}</small>}
+                    {m.note && <small>{tr(m.note)}</small>}
                   </div>
                   {p ? (
-                    <div className="tpl-progress" role="progressbar" aria-label={`Downloading ${m.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                    <div className="tpl-progress" role="progressbar" aria-label={tr('Downloading {0}', m.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
                       <span>
                         {tr('File {0} of {1} · {2}%', p.index, p.count, pct)}
                       </span>
