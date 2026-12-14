@@ -1,0 +1,323 @@
+/* Mesmos materiais do app (DESIGN.md): grafite macio, um laranja, Geist. */
+@font-face {
+  font-family: 'Geist';
+  src: url('./Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --vp-font-family-base: 'Geist', 'Segoe UI', system-ui, sans-serif;
+  --vp-c-brand-1: #ff8a3d;
+  --vp-c-brand-2: #ff6a1a;
+  --vp-c-brand-3: #ff6a1a;
+  --vp-c-brand-soft: rgb(255 106 26 / 0.14);
+  --vp-layout-max-width: 1360px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+.dark {
+  --vp-c-bg: #0a0a0c;
+  --vp-c-bg-alt: #0e0e11;
+  --vp-c-bg-elv: #1b1b1f;
+  --vp-c-bg-soft: #17171a;
+  --vp-c-divider: rgb(255 255 255 / 0.08);
+  --vp-c-gutter: rgb(255 255 255 / 0.05);
+  --vp-c-text-1: #f4f4f6;
+  --vp-c-text-2: #b0b0b8;
+  --vp-c-text-3: #8a8a93;
+  --vp-button-brand-bg: #fff;
+  --vp-button-brand-text: #0a0a0c;
+}
+html {
+  font-feature-settings: 'ss01', 'cv11';
+}
+::selection {
+  background: rgb(255 106 26 / 0.35);
+}
+.VPNavBarTitle .title {
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+.VPNavBarTitle .logo {
+  height: 18px;
+}
+
+/* Páginas */
+.vp-doc h1 {
+  font-size: 38px;
+  line-height: 1.1;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.vp-doc h2 {
+  margin-top: 56px;
+  padding-top: 0;
+  border-top: 0;
+  font-size: 24px;
+  font-weight: 640;
+  letter-spacing: -0.025em;
+}
+.vp-doc h3 {
+  letter-spacing: -0.015em;
+}
+.vp-doc h1 + p {
+  color: var(--vp-c-text-2);
+  font-size: 18px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.vp-doc p,
+.vp-doc li {
+  text-wrap: pretty;
+}
+.vp-doc a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.vp-doc img,
+.clip video {
+  display: block;
+  width: 100%;
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 24px 60px -24px rgb(0 0 0 / 0.8);
+}
+.vp-doc kbd {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #26262b;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.5);
+  font: 500 0.86em var(--vp-font-family-base);
+}
+.vp-doc td,
+.vp-doc th {
+  font-variant-numeric: tabular-nums;
+}
+.clip {
+  margin: 28px 0;
+}
+.clip video {
+  aspect-ratio: 16 / 10;
+  background: #000;
+}
+.clip figcaption {
+  margin-top: 10px;
+  color: var(--vp-c-text-3);
+  font-size: 13px;
+}
+
+/* Página inicial */
+.home h1,
+.home h2 {
+  font-weight: 650;
+  text-wrap: balance;
+}
+.opening {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  min-height: min(calc(100svh - var(--vp-nav-height)), 900px);
+  padding: 0 max(24px, calc((100vw - 1280px) / 2)) clamp(56px, 9vh, 96px);
+  overflow: hidden;
+}
+.opening > :is(video, img) {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 38%;
+}
+.opening::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(0deg, #0a0a0c 0%, rgb(10 10 12 / 0.62) 30%, transparent 66%), linear-gradient(90deg, rgb(10 10 12 / 0.5), transparent 55%);
+}
+.cut-enter-active {
+  transition: opacity 0.9s var(--ease);
+}
+.cut-leave-active {
+  z-index: -3 !important;
+  transition: opacity 0s 0.9s;
+}
+.cut-enter-from,
+.cut-leave-to {
+  opacity: 0;
+}
+.opening-text {
+  max-width: 680px;
+}
+.opening h1 {
+  font-size: clamp(38px, 5.6vw, 72px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.opening-text > p {
+  max-width: 54ch;
+  margin-top: 20px;
+  color: rgb(255 255 255 / 0.82);
+  font-size: clamp(16px, 1.4vw, 19px);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+.actions a {
+  padding: 13px 24px;
+  border-radius: 99px;
+  font-weight: 600;
+  transition: scale 0.25s var(--ease), filter 0.2s var(--ease), background 0.2s var(--ease);
+}
+.actions a:active {
+  scale: 0.97;
+}
+.actions .go {
+  background: linear-gradient(180deg, #fff, #efeff2);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 26px -8px rgb(0 0 0 / 0.7);
+  color: #0a0a0c;
+}
+.actions .go:hover {
+  filter: brightness(0.93);
+}
+.actions .more {
+  background: rgb(22 22 26 / 0.72);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+.actions .more:hover {
+  background: rgb(44 44 50 / 0.85);
+}
+.opening-note {
+  position: absolute;
+  right: max(24px, calc((100vw - 1280px) / 2));
+  bottom: 26px;
+  color: rgb(255 255 255 / 0.62);
+  font-size: 12.5px;
+}
+.show,
+.card,
+.paths {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(64px, 10vw, 128px) 24px 0;
+}
+.show {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 9fr);
+  align-items: center;
+  gap: clamp(28px, 5vw, 72px);
+}
+.show.flip {
+  grid-template-columns: minmax(0, 9fr) minmax(0, 5fr);
+}
+.show.flip > div {
+  order: 2;
+}
+.home h2 {
+  font-size: clamp(28px, 3.2vw, 42px);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+}
+.show p {
+  margin: 18px 0 22px;
+  color: var(--vp-c-text-2);
+  font-size: 17px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.show div > a {
+  color: var(--vp-c-brand-1);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.show .clip {
+  margin: 0;
+}
+.card dl {
+  margin: 32px 0 0;
+}
+.card dl div {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 24px;
+  padding: 18px 0;
+  border-top: 1px solid var(--vp-c-divider);
+}
+.card dt {
+  color: var(--vp-c-text-3);
+}
+.card dd {
+  margin: 0;
+  font-size: 17px;
+}
+.paths {
+  padding-bottom: clamp(72px, 10vw, 128px);
+}
+.paths ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 0 48px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.paths a {
+  display: grid;
+  gap: 3px;
+  padding: 18px 0;
+  border-top: 1px solid var(--vp-c-divider);
+  transition: translate 0.35s var(--ease);
+}
+.paths b {
+  font-size: 17px;
+  font-weight: 600;
+  transition: color 0.2s var(--ease);
+}
+.paths span {
+  color: var(--vp-c-text-2);
+}
+.paths a:hover {
+  translate: 6px 0;
+}
+.paths a:hover b {
+  color: var(--vp-c-brand-1);
+}
+@media (max-width: 860px) {
+  /* Na tela em pé, o texto cai em cima da luz da cena: o véu sobe junto com ele. */
+  .opening::after {
+    background: linear-gradient(0deg, #0a0a0c 6%, rgb(10 10 12 / 0.86) 46%, rgb(10 10 12 / 0.5) 62%, transparent 82%);
+  }
+  .opening > :is(video, img) {
+    height: 78%;
+    mask-image: linear-gradient(#000 60%, transparent);
+  }
+  .show,
+  .show.flip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .show.flip > div {
+    order: 0;
+  }
+  .card dl div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .opening-note {
+    position: static;
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

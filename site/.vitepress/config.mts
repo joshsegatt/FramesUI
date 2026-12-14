@@ -1,0 +1,83 @@
+import { defineConfig } from 'vitepress'
+
+const REPO = 'https://github.com/joshsegatt/FramesUI'
+const ABOUT = 'AI images and video on your own computer. No cloud, no subscription: your graphics card does the work.'
+
+export default defineConfig({
+  lang: 'en',
+  title: 'FramesUI',
+  description: ABOUT,
+  appearance: 'force-dark',
+  cleanUrls: true,
+  lastUpdated: true,
+  sitemap: { hostname: 'https://framesui.org' },
+  head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+    ['link', { rel: 'apple-touch-icon', href: '/icon.png' }],
+    ['meta', { name: 'theme-color', content: '#0a0a0c' }],
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:site_name', content: 'FramesUI' }],
+    ['meta', { property: 'og:image', content: 'https://framesui.org/media/en/home.jpg' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+  ],
+  transformPageData(page) {
+    page.frontmatter.head ??= []
+    page.frontmatter.head.push(
+      ['meta', { property: 'og:title', content: page.title && page.title !== 'FramesUI' ? `${page.title} · FramesUI` : 'FramesUI' }],
+      ['meta', { property: 'og:description', content: page.description || ABOUT }],
+      ['link', { rel: 'canonical', href: `https://framesui.org/${page.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')}` }],
+    )
+  },
+  themeConfig: {
+    logo: '/logo.svg',
+    search: { provider: 'local' },
+    nav: [
+      { text: 'Docs', link: '/guide/install', activeMatch: '/guide/' },
+      { text: 'Help', link: '/guide/troubleshooting' },
+      { text: 'Download', link: `${REPO}/releases/latest` },
+    ],
+    sidebar: [
+      {
+        text: 'Get started',
+        items: [
+          { text: 'Install', link: '/guide/install' },
+          { text: 'Your first image', link: '/guide/first-image' },
+          { text: 'Your first video', link: '/guide/first-video' },
+          { text: 'What runs on your card', link: '/guide/your-card' },
+        ],
+      },
+      {
+        text: 'Create',
+        items: [
+          { text: 'Write a good prompt', link: '/guide/prompts' },
+          { text: 'Styles and settings', link: '/guide/styles' },
+          { text: 'Edit', link: '/guide/edit' },
+          { text: 'Upscale', link: '/guide/upscale' },
+          { text: 'Remove background', link: '/guide/remove-background' },
+          { text: 'Video', link: '/guide/video' },
+        ],
+      },
+      {
+        text: 'Workflows',
+        items: [
+          { text: 'Templates', link: '/guide/templates' },
+          { text: 'Node editor', link: '/guide/node-editor' },
+          { text: 'Open a ComfyUI workflow', link: '/guide/comfyui-workflows' },
+        ],
+      },
+      {
+        text: 'Manage',
+        items: [
+          { text: 'Models', link: '/guide/models' },
+          { text: 'Extensions', link: '/guide/extensions' },
+          { text: 'Updates and your data', link: '/guide/data' },
+        ],
+      },
+      { text: 'Help', items: [{ text: 'Troubleshooting', link: '/guide/troubleshooting' }] },
+    ],
+    outline: [2, 3],
+    socialLinks: [{ icon: 'github', link: REPO }],
+    editLink: { pattern: `${REPO}/edit/main/site/:path`, text: 'Suggest a change to this page' },
+    footer: { message: 'Free software under the GPL-3.0. The engine is ComfyUI, used with no changes.' },
+  },
+})

@@ -24,12 +24,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/inicio.jpg" alt="Tela inicial do FramesUI" width="100%">
+  <img src="site/public/media/pt-BR/home.jpg" alt="Tela inicial do FramesUI" width="100%">
 </p>
 
 ---
 
 ## Baixar
+
+**Documentação (em inglês):** [framesui.org](https://framesui.org)
 
 **[Baixe o instalador na página de versões](https://github.com/joshsegatt/FramesUI/releases/latest)** e abra o `FramesUI-Setup-<versão>.exe`.
 
@@ -57,7 +59,7 @@ Ainda não tem modelo? O FramesUI indica um que cabe na sua placa: um clique bai
 
 Descreva a imagem, escolha o formato e clique em **Gerar**. Embaixo de cada resultado fica o texto e o modelo que o geraram; **Variação** gera de novo com tudo igual e seed nova, e **Usar configurações** devolve tudo ao painel. Dá para clicar em **Gerar** várias vezes seguidas: os pedidos esperam na **Fila**, onde cada um pode ser cancelado. Se você for fazer outra coisa, o Windows avisa quando a fila termina.
 
-<img src="docs/img/resultado.jpg" alt="Resultado com texto, modelo e ações" width="100%">
+<img src="site/public/media/pt-BR/result.jpg" alt="Resultado com texto, modelo e ações" width="100%">
 
 ### Escreva na sua língua
 
@@ -67,19 +69,19 @@ Os modelos entendem melhor o inglês, então o FramesUI traduz o que você escre
 
 Comece em segundos: cada estilo traz um exemplo pronto e acrescenta o que a foto precisa (luz, lente, acabamento). As artes dos cards foram geradas pelo próprio FramesUI.
 
-<img src="docs/img/estilos.jpg" alt="Vitrine de estilos" width="100%">
+<img src="site/public/media/pt-BR/styles.jpg" alt="Vitrine de estilos" width="100%">
 
 ### Fluxos prontos
 
 Mais de 270 fluxos do motor, organizados por objetivo: criar imagem, editar imagem, vídeo e ferramentas. Cada card diz se **cabe na sua placa**, fica lento ou não cabe, e os que já estão baixados aparecem primeiro. **Baixar tudo** traz os modelos que faltam de uma vez.
 
-<img src="docs/img/galeria.jpg" alt="Galeria de fluxos prontos" width="100%">
+<img src="site/public/media/pt-BR/templates.jpg" alt="Galeria de fluxos prontos" width="100%">
 
 ### Qualquer fluxo vira uma tela simples
 
 **Usar** abre o fluxo no modo simples, com só os controles que importam (descrição, imagens de entrada, formato, duração e seed). Os nós ficam a um clique, em **Ver nós**.
 
-<img src="docs/img/modo-simples.jpg" alt="Fluxo pronto no modo simples" width="100%">
+<img src="site/public/media/pt-BR/simple-mode.jpg" alt="Fluxo pronto no modo simples" width="100%">
 
 ### Histórico e favoritos
 
@@ -89,7 +91,7 @@ Tudo o que você gera fica no **Histórico**, sem limite, e dá para achar por u
 
 **Ampliar** aumenta um resultado, ou uma foto sua (arraste ou cole), em 2x ou 4x recriando o detalhe, e mostra a original e a ampliada lado a lado. Na primeira vez ele baixa o modelo que faz isso (3,7 GB).
 
-<img src="docs/img/ampliar.jpg" alt="Original e ampliada lado a lado" width="100%">
+<img src="site/public/media/pt-BR/upscale.jpg" alt="Original e ampliada lado a lado" width="100%">
 
 ### Editar
 
@@ -103,25 +105,25 @@ Abra um resultado ou uma foto sua, clique em **Editar** e diga o que mudar: tire
 
 Texto para vídeo e imagem para vídeo com o Wan 2.2 ou, com som, o LTX 2.3, em formato widescreen, vertical ou quadrado. Uma imagem inicial vira o primeiro quadro.
 
-<img src="docs/img/video.jpg" alt="Vídeo gerado" width="100%">
+<img src="site/public/media/pt-BR/video.jpg" alt="Vídeo gerado" width="100%">
 
 ### Editor de nós
 
 Para quem quer montar o próprio fluxo: busca de nós, grupos, desfazer e refazer, copiar e colar, executar até um nó, fila com miniatura e tempo de cada nó. Abre fluxos `.json` do ComfyUI (inclusive dentro de imagens `.png`) e salva no formato `.frames`. Fica leve mesmo com centenas de nós (há um teste de desempenho com 315).
 
-<img src="docs/img/editor.jpg" alt="Editor de nós com fila" width="100%">
+<img src="site/public/media/pt-BR/editor.jpg" alt="Editor de nós com fila" width="100%">
 
 ### Seus modelos, sem mistério
 
 Tudo o que está no disco, com nome legível, tamanho, se cabe na placa e quais fluxos usam cada arquivo. Antes de remover, o FramesUI diz o que para de funcionar.
 
-<img src="docs/img/modelos.jpg" alt="Página Modelos" width="100%">
+<img src="site/public/media/pt-BR/models.jpg" alt="Página Modelos" width="100%">
 
 ### Extensões revisadas
 
 Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. O FramesUI confere o código toda vez que o motor liga e protege o PyTorch da sua placa na instalação.
 
-<img src="docs/img/extensoes.jpg" alt="Extensões" width="100%">
+<img src="site/public/media/pt-BR/extensions.jpg" alt="Extensões" width="100%">
 
 ---
 

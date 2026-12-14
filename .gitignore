@@ -7,3 +7,4 @@ out/
 .impeccable/mocks/
 .impeccable/review/
 release/
+site/.vitepress/cache/

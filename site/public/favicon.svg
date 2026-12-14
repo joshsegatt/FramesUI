@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Ícone em 16 a 32 px: a marca maior, com traços em número inteiro de pixels, para ficar nítida na barra de tarefas. -->
+  <rect width="32" height="32" rx="7.5" fill="#151517"/>
+  <path d="M12 6h14v6H12v14H6V12a6 6 0 0 1 6-6Z" fill="#ff6200"/>
+  <path d="M14 14h10v6H14z" fill="#ff6200"/>
+</svg>
