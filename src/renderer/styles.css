@@ -834,7 +834,8 @@ button.reading[data-on] svg {
   width: 100%;
   font-size: 12.5px;
 }
-.caption-prompt {
+.caption-prompt,
+.caption-english {
   flex-basis: 100%;
   max-width: 72ch;
   margin: 0 auto;
@@ -845,6 +846,10 @@ button.reading[data-on] svg {
   text-overflow: ellipsis;
   white-space: nowrap;
   user-select: text;
+}
+.caption-english {
+  color: var(--text-3);
+  font-size: 12px;
 }
 .caption-meta {
   /* Ficha técnica numa linha; as ações embaixo, numa linha só. */

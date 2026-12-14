@@ -133,8 +133,9 @@ async function reconcile(url, id) {
  * @param {(preview: { mime: string, bytes: Buffer }) => void} [onPreview]
  * @param {(node: string | null) => void} [onNode] nó que o motor está executando agora (null ao terminar)
  * @param {(id: string) => void} [onQueued] id do trabalho no motor, assim que ele aceita (para cancelar só este)
- * @param {{ targets?: string[], onMessage?: (type: string, data: any) => void, signal?: AbortSignal }} [opts]
+ * @param {{ targets?: string[], onMessage?: (type: string, data: any) => void, onOutputs?: (outputs: Record<string, any>) => void, signal?: AbortSignal }} [opts]
  *   targets: só estes nós de saída (e o que eles precisam) rodam; onMessage: toda mensagem do motor sobre este trabalho;
+ *   onOutputs: tudo o que os nós de saída devolveram, inclusive texto;
  *   signal: cancelado pela interface (um trabalho tirado da fila do motor não manda aviso nenhum, então a espera acaba aqui)
  * @returns {Promise<{ node: string, filename: string, type: string, subfolder: string, bytes: Buffer }[]>}
  */
@@ -220,6 +221,7 @@ export async function runGraph(url, graph, onProgress = () => {}, onPreview = ()
       if (history[id]) break
       await new Promise(r => setTimeout(r, 100))
     }
+    opts.onOutputs?.(history[id]?.outputs ?? {})
     /** @type {{ node: string, filename: string, subfolder: string, type: string }[]} */
     const files = Object.entries(history[id]?.outputs ?? {}).flatMap(([node, o]) => (/** @type {any} */ (o).images ?? []).map((/** @type {any} */ f) => ({ ...f, node })))
     return Promise.all(

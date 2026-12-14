@@ -258,6 +258,8 @@ export function App() {
   const ownDrag = useRef(false)
   const [strength, setStrength] = useState(0.6)
   const [memoryBusy, setMemoryBusy] = useState(false)
+  // Escrever em qualquer língua: ligado em Ajustes e com um modelo no PC que traduz.
+  const [translate, setTranslate] = useState({ on: true, ready: false })
   // Idioma escolhido em Ajustes ("auto": o do Windows). Trocar redesenha a tela na hora, sem perder o que está nela.
   const [langSetting, setLangSetting] = useState(window.api.lang.setting)
   // Ampliar: o modelo dele, a comparação com a original e a foto do PC aberta no palco.
@@ -386,6 +388,9 @@ export function App() {
         .then(() => window.api.upscaleInfo())
         .then(setUpscaler)
         .catch(() => {})
+        .then(() => window.api.translator())
+        .then(setTranslate)
+        .catch(() => {})
     load()
     return window.api.onDownload(ev => {
       if ('received' in ev) setModelDl(d => ({ ...d, [ev.template]: { pct: ev.total ? Math.floor((ev.received / ev.total) * 100) : 0, index: ev.index, count: ev.count } }))
@@ -453,7 +458,7 @@ export function App() {
     if (from ? !boot || !saved : !canGenerate) return
     setError('')
     setAnnounce('')
-    const styled = chosenStyle ? `${prompt.trim()}, ${chosenStyle.add}` : prompt
+    const add = chosenStyle?.add ?? ''
     const ui = saved?.ui ?? { prompt, style }
     const run = crypto.randomUUID()
     const tab = (from ? from.kind === 'video' : isVideo) ? 'video' : 'image'
@@ -466,7 +471,8 @@ export function App() {
             ? { ...saved.request, seed: null }
             : {
                 template: app!.name,
-                text: appHas('text') ? styled : '',
+                text: appHas('text') ? prompt.trim() : '',
+                add,
                 negative,
                 format: appHas('format') ? appFormat : undefined,
                 seconds: appHas('duration') ? appSeconds : undefined,
@@ -483,7 +489,7 @@ export function App() {
         const request: Omit<VideoParams, 'image' | 'imageName' | 'params'> =
           saved?.kind === 'video'
             ? { ...saved.request, seed: null }
-            : { prompt: styled, negative, format: vFormat, quality: vQuality, seconds: vSeconds, steps: vSteps, seed: seed === '' ? null : Number(seed) }
+            : { prompt: prompt.trim(), add, negative, format: vFormat, quality: vQuality, seconds: vSeconds, steps: vSteps, seed: seed === '' ? null : Number(seed) }
         const entry = await window.api.generateVideo(run, {
           ...request,
           image: from ? null : (startImage?.bytes ?? null),
@@ -500,7 +506,8 @@ export function App() {
               model: tplName ? '' : model,
               template: tplName,
               strength,
-              prompt: styled,
+              prompt: prompt.trim(),
+              add,
               negative,
               format,
               quality,
@@ -711,7 +718,7 @@ export function App() {
       setAppSeconds(request?.seconds ?? Number(value('duration') ?? 3))
       setPrompt(request?.text ?? (prompt.trim() ? prompt : String(value('text') ?? '')))
       setNegative(request?.negative ?? String(value('negative') ?? ''))
-      setStyle('')
+      if (!request?.add) setStyle('') // resultado antigo: o estilo já está dentro do texto
       setError('')
       // Palco com a capa do fluxo, não com o resultado de outro modelo nem com a foto aberta.
       closePhoto()
@@ -865,6 +872,8 @@ export function App() {
     if (!isVideo && !appActive && tplName === firstModel) void generate()
   }, [firstModel, imageModels]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // O modelo indicado para começar já traz um tradutor.
+  const anyLanguage = getLang() === 'en' || (translate.on && (translate.ready || /z_image/.test(starter?.name ?? '')))
   const modeName = boot?.memory.mode === 'economy' ? tr('Economy') : tr('Maximum quality')
   const favorites = useMemo(() => history.filter(e => e.fav), [history])
   const favNames = thumbNames(favorites.slice(0, 4))
@@ -1604,6 +1613,24 @@ export function App() {
                 ))}
               </select>
             </div>
+            <h2>{tr('Write in your language')}</h2>
+            <label className="tpl-ready">
+              <input
+                type="checkbox"
+                checked={translate.on}
+                onChange={e => {
+                  const on = e.target.checked
+                  setTranslate(t => ({ ...t, on }))
+                  window.api.setTranslate(on).catch(err => setError(message(err)))
+                }}
+              />
+              {tr('Translate what I write into English before generating')}
+            </label>
+            <p className="muted">
+              {translate.ready
+                ? tr('The models follow English best. The translation is done on your computer, by a model you already have, and the result shows the English text.')
+                : tr('None of the models on this computer can translate yet. Download Z-Image-Turbo or Krea-2 on the Models page: they bring one that can.')}
+            </p>
             <h2>{tr('Graphics card memory')}</h2>
             <div className="modes" role="radiogroup" aria-label={tr('Memory mode')}>
               {MEMORY_MODES.map(m => (
@@ -1713,6 +1740,11 @@ export function App() {
                     {current.prompt && (
                       <p className="caption-prompt" title={current.prompt}>
                         {current.prompt}
+                      </p>
+                    )}
+                    {current.english && (
+                      <p className="caption-english" title={current.english}>
+                        {tr('In English: {0}', current.english)}
                       </p>
                     )}
                     <span className="caption-meta">
@@ -1843,7 +1875,11 @@ export function App() {
                 value={prompt}
                 onChange={e => setPrompt(e.target.value)}
                 onKeyDown={onPromptKey}
-                placeholder={isVideo ? 'Describe the scene and camera motion in English: a fox running through snow, slow tracking shot' : 'Describe the image in English: a lighthouse on a cliff at sunset'}
+                placeholder={
+                  anyLanguage
+                    ? isVideo ? tr('Describe the scene and the camera movement: a fox running through the snow') : tr('Describe the image: a lighthouse on a cliff at sunset')
+                    : isVideo ? 'Describe the scene and camera motion in English: a fox running through snow, slow tracking shot' : 'Describe the image in English: a lighthouse on a cliff at sunset'
+                }
                 aria-label={tr('Description of what to generate')}
                 rows={2}
                 maxLength={5000}
@@ -1854,11 +1890,11 @@ export function App() {
                     ? tr('This workflow does not use text: choose the image in the panel and generate')
                     : chosenStyle
                     ? tr('The {0} style adds: {1}', tr(chosenStyle.label), chosenStyle.add)
-                    : appActive || (!isVideo && (tplName || !model))
+                    : getLang() === 'en'
                       ? tr('Ctrl + Enter to generate')
-                      : getLang() === 'en'
-                        ? tr('Ctrl + Enter to generate')
-                        : tr('Write in English: this model only understands English · Ctrl + Enter')}
+                      : anyLanguage
+                        ? tr('Write in your language: Frames translates it on your computer · Ctrl + Enter')
+                        : tr('Write in English: the models understand it best · Ctrl + Enter')}
                 </span>
                 {live && (
                   <button className="btn" onClick={() => window.api.cancel(live.id)}>

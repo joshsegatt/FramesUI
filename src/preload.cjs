@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld('api', {
   templates: call('frames:templates'),
   videoStatus: call('frames:video-status'),
   imageModels: call('frames:image-models'),
+  translator: call('frames:translator'),
+  setTranslate: call('frames:set-translate'),
   setMemory: call('frames:set-memory'),
   extensions: call('frames:extensions'),
   installExtension: call('frames:extension-install'),

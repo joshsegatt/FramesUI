@@ -59,6 +59,10 @@ Descreva a imagem, escolha o formato e clique em **Gerar**. Embaixo de cada resu
 
 <img src="docs/img/resultado.jpg" alt="Resultado com texto, modelo e ações" width="100%">
 
+### Escreva na sua língua
+
+Os modelos entendem melhor o inglês, então o Frames traduz o que você escreve antes de gerar. Isso acontece no seu computador, com um modelo de texto que já vem com o Z-Image-Turbo ou o Krea-2, e leva poucos segundos. O resultado mostra o seu texto e o em inglês; o que está entre aspas fica como você escreveu.
+
 ### Estilos de estúdio
 
 Comece em segundos: cada estilo traz um exemplo pronto e acrescenta o que a foto precisa (luz, lente, acabamento). As artes dos cards foram geradas pelo próprio Frames.
