@@ -74,9 +74,10 @@ const EDIT_RULES = `You translate photo editing requests into English, from any 
 Examples:
 tire a bicicleta -> remove the bicycle
 tira esse cara do fundo -> remove that man from the background
-apague o quadro -> remove the picture
+apague o quadro -> remove the picture and its frame, leaving the bare wall
 deixe de noite -> make it night
 transforme em desenho -> turn the whole photo, background included, into a drawing
+transforme em desenho animado -> turn the whole photo, background included, into a 2D cartoon drawing
 coloque um boné nele -> put a cap on him
 troque o texto da placa para [T1] -> change the text on the sign to [T1]
 quita las gafas -> remove the glasses

@@ -12,7 +12,7 @@ import { entryFromGraph, firstValue, graphInFile, isVideoFile, pngSize, readEntr
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { adjustImage, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, usedModels } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
-import { bounds, cropPaint, EDIT_MODEL, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, over, pastePrompt } from './engine/edit.mjs'
+import { bounds, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, over, pastePrompt, roomAround } from './engine/edit.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
@@ -513,7 +513,7 @@ async function toEnglish(text, model, { foreign = false, edit = false }, { signa
   if (known) return known
   try {
     // Editar já carrega um modelo de texto que traduz: usar o mesmo poupa abrir outro.
-    const by = await translator(edit ? 'qwen3vl_8b_int8_convrot.safetensors' : undefined)
+    const by = await translator(edit ? (await editFiles()).encoder : undefined)
     if (!by || !engine) return text
     started()
     let say = text
@@ -1198,7 +1198,7 @@ const downloads = new Map()
 const fileJobs = new Map()
 
 // Baixa o que falta de um fluxo. Os endereços vêm do próprio arquivo do fluxo, nunca da interface.
-// simple: pedido da aba Imagem ou de Modelos, que só precisa dos arquivos que a aba usa.
+// simple: pedido da aba Imagem, do Editar ou de Modelos, que só precisa dos arquivos que eles usam.
 handle('frames:download', async (_e, name, simple) => {
   await boot()
   const t = (await loadTemplates()).find(x => x.name === name)
@@ -1207,8 +1207,8 @@ handle('frames:download', async (_e, name, simple) => {
   const ctrl = new AbortController()
   downloads.set(name, ctrl)
   try {
-    const have = await installed(t.models.map(m => m.directory))
-    const files = simple && IMAGE_TEMPLATES.includes(t.name) ? imageFiles(t, await (catalog ??= fetch(`${engine?.url}/object_info`).then(r => r.json()))) : t.models
+    const have = await installed([...t.models.map(m => m.directory), 'text_encoders'])
+    const files = simple && t.name === EDIT_TEMPLATE ? (await editFiles()).files : simple && IMAGE_TEMPLATES.includes(t.name) ? imageFiles(t, await (catalog ??= fetch(`${engine?.url}/object_info`).then(r => r.json()))) : t.models
     const missing = files.filter(m => !have.get(m.directory)?.has(m.name))
     for (const [i, m] of missing.entries()) {
       let last = 0
@@ -1332,13 +1332,27 @@ const toolInfo = async (/** @type {string} */ template) => {
   const t = (await loadTemplates()).find(x => x.name === template)
   if (!t) return null
   const have = await installed(t.models.map(m => m.directory))
-  // Fluxo que é também da aba Imagem (Editar): só os arquivos que ela usa.
-  const files = IMAGE_TEMPLATES.includes(t.name) ? imageFiles(t, await (catalog ??= fetch(`${engine?.url}/object_info`).then(r => r.json()))) : t.models
-  return { template: t.name, size: REAL_SIZES[t.name] ?? t.size, missing: files.filter(m => !have.get(m.directory)?.has(m.name)).length, note: LICENSE_NOTES[t.name] ?? null }
+  return { template: t.name, size: t.size, missing: t.models.filter(m => !have.get(m.directory)?.has(m.name)).length }
+}
+/** Arquivos do Editar: os do fluxo do motor, com o modelo de texto que já está no PC ou, sem nenhum, o compacto. */
+async function editFiles() {
+  const list = await loadTemplates()
+  const models = [EDIT_TEMPLATE, EDIT_ENCODER_TEMPLATE].flatMap(name => list.find(x => x.name === name)?.models ?? [])
+  const have = await installed(['diffusion_models', 'vae', 'text_encoders'])
+  const encoder = EDIT_ENCODERS.find(name => have.get('text_encoders')?.has(name)) ?? EDIT_ENCODERS[0]
+  const files = ['flux-2-klein-4b-fp8.safetensors', 'flux2-vae.safetensors', encoder].map(name => models.find(m => m.name === name)).filter(m => !!m)
+  return { encoder, files, missing: files.filter(m => !have.get(m.directory)?.has(m.name)) }
+}
+async function editInfo() {
+  await boot()
+  const { files, missing } = await editFiles()
+  if (files.length < 3) return null // o motor instalado não trouxe o fluxo
+  const sum = (/** @type {ModelFile[]} */ list) => list.reduce((n, m) => n + (EDIT_SIZES[m.name] ?? 0), 0)
+  return { template: EDIT_TEMPLATE, title: EDIT_MODEL, size: sum(files), missing: missing.length, toGet: sum(missing) }
 }
 handle('frames:tools', async () => {
   const upscale = await toolInfo(UPSCALE_TEMPLATE)
-  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await toolInfo(EDIT_TEMPLATE) }
+  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo() }
 })
 
 /**
@@ -1410,7 +1424,7 @@ const pixelsOf = bytes => {
 // Editar (src/engine/edit.mjs). input: a imagem, o texto e a pintura (PNG, branco onde mudar) ou null;
 // com again, o arquivo de uma edição para refazer com outra seed.
 handleCreate('frames:edit', async ({ run, english }, input) => {
-  const info = await toolInfo(EDIT_TEMPLATE)
+  const info = await editInfo()
   if (!info) throw new Error(tr('The edit model did not come with the installed engine.'))
   if (info.missing) throw new Error(tr('Download the edit model first.'))
   const old = input?.again ? readHistory().find(e => e.tool === 'edit' && e.file === path.basename(String(input.again))) : null
@@ -1437,7 +1451,9 @@ handleCreate('frames:edit', async ({ run, english }, input) => {
   const mask = seen && (await uploadImage(grayPng(seen.data, seen.width, seen.height), 'frames_mascara'))
   const sent = old?.english ?? (await english(text, EDIT_TEMPLATE, { edit: true }))
   const seed = Math.floor(Math.random() * 2 ** 32)
-  const graph = editPrompt({ image, mask, text: sent, seed, plan })
+  const around = seen && roomAround(seen)
+  const room = around && (await uploadImage(grayPng(around.data, around.width, around.height), 'frames_folga'))
+  const graph = editPrompt({ image, mask, room, encoder: (await editFiles()).encoder, text: sent, seed, plan })
   const made = await run(graph)
   const [before, after] = ['before', 'after'].map(node => {
     const file = made.outputs.find(o => o.node === node)

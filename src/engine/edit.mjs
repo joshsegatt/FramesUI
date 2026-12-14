@@ -1,22 +1,30 @@
 // @ts-check
-// Editar uma imagem dizendo o que mudar, com ou sem uma área pintada. Modelo: Qwen-Image-2.1-Turbo (o mesmo da aba Imagem).
-// Método escolhido em 2026-12-14, comparando 17 edições (pôr, tirar, trocar, texto, rosto, roupa):
+// Editar uma imagem dizendo o que mudar, com ou sem uma área pintada. Modelo: FLUX.2 Klein 4B (Apache-2.0: uso comercial liberado).
+// Modelo e método escolhidos em 2026-12-14, com as mesmas edições (pôr, tirar, trocar, texto, rosto, roupa) numa RX 9070:
+// - Klein: 7 a 9 s, acertou as 9 com pintura. Qwen-Image-2.1-Turbo: 20 s e um pouco mais exato no lugar, mas proíbe uso comercial.
+//   Qwen-Image-Edit-2511: 38 s e 29 GB. MOSS-Image: 68 s e risca a foto. Mage-Flow: cobre a foto com formas pretas.
 // - o modelo recebe só o pedaço em volta da pintura, ampliado para perto de 1 milhão de pixels: objeto pequeno sai com detalhe;
-// - a pintura vai como segunda imagem, em preto e branco: ele acerta o lugar e o tamanho. Pintada por cima da foto, ela vaza; por
-//   coordenadas no texto, ele erra; travando o resto durante a geração, sobra emenda em volta da pintura apertada;
-// - a edição é livre e, no fim, só o que mudou encostado na pintura volta para a original, com a cor acertada na emenda. O resto
-//   da imagem continua com os pixels dela.
+// - a pintura vai como segunda imagem, em preto e branco, e a geração fica presa numa folga larga em volta dela: sem a segunda
+//   imagem ele erra o lugar; sem a folga, a mancha branca vaza para a foto;
+// - o texto não pode dizer "mask" (ele põe máscara no rosto) nem "white" (a mancha aparecia em volta do objeto em 10 de 16 gerações;
+//   sem a palavra, em nenhuma);
+// - no fim, só o que mudou encostado na pintura volta para a original, com a cor acertada na emenda. O resto da imagem continua com
+//   os pixels dela.
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
 /** Imagem crua, 4 bytes por pixel (a ordem das cores não importa aqui). @typedef {{ data: Uint8Array | Buffer, width: number, height: number }} Pixels */
 /** Pintura: um byte por pixel, acima de 127 é pintado. @typedef {{ data: Uint8Array, width: number, height: number }} Paint */
 /** @typedef {{ x: number, y: number, width: number, height: number }} Box */
 
-/** Fluxo da aba Imagem que traz os mesmos arquivos (o de edição do motor pede mais 9 GB de um modelo que reescreve o texto). */
-export const EDIT_TEMPLATE = 'image_qwen_image_2_1_turbo_t2i'
-export const EDIT_MODEL = 'Qwen Image 2.1 Turbo'
-const STEPS = '1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0'
-export const EDIT_STEPS = 8
+export const EDIT_TEMPLATE = 'image_flux2_klein_image_edit_4b_distilled'
+export const EDIT_MODEL = 'FLUX.2 Klein 4B'
+export const EDIT_STEPS = 4
+/** Modelos de texto que servem: o compacto, que já vem com o Z-Image, e o inteiro, que o fluxo do motor pede (2 GB maior). */
+export const EDIT_ENCODERS = ['qwen_3_4b_fp8_mixed.safetensors', 'qwen_3_4b.safetensors']
+/** Fluxo que traz o modelo de texto compacto. */
+export const EDIT_ENCODER_TEMPLATE = 'image_z_image_turbo_int8'
+/** Tamanho de cada arquivo, em bytes, lido no disco em 2026-12-14. @type {Record<string, number>} */
+export const EDIT_SIZES = { 'flux-2-klein-4b-fp8.safetensors': 4_070_624_520, 'flux2-vae.safetensors': 336_213_556, 'qwen_3_4b_fp8_mixed.safetensors': 5_631_994_051, 'qwen_3_4b.safetensors': 8_044_982_048 }
 
 const by32 = (/** @type {number} */ n) => Math.max(32, Math.round(n / 32) * 32)
 
@@ -73,41 +81,53 @@ export function cropPaint(paint, imageWidth, imageHeight, box, width, height) {
   return { data, width, height }
 }
 
+/** A folga em volta da pintura onde o modelo pode mexer: cabe o ombro que ficou de fora do traço e a sombra do objeto. @param {Paint} paint @returns {Paint} */
+export function roomAround(paint) {
+  const { width, height } = paint
+  const b = bounds(paint)
+  if (!b) return paint
+  const room = Math.round(Math.min(48, Math.max(12, Math.max(b.width, b.height) * 0.12)) * 3)
+  const data = grow(Uint8Array.from(paint.data, v => (v > 127 ? 1 : 0)), width, height, room, true).map(v => v * 255)
+  return { data, width, height }
+}
+
 /**
  * Pedido ao motor: recorta, edita e devolve o recorte de antes e o de depois (na pasta temporária).
- * @param {{ image: string, mask: string | null, text: string, seed: number, plan: ReturnType<typeof editPlan> }} p image e mask: nomes na pasta de entrada
+ * @param {{ image: string, mask: string | null, room: string | null, encoder: string, text: string, seed: number, plan: ReturnType<typeof editPlan> }} p
+ *   image, mask (a pintura) e room (a folga dela): nomes na pasta de entrada; encoder: o modelo de texto
  * @returns {Prompt}
  */
-export function editPrompt({ image, mask, text, seed, plan }) {
+export function editPrompt({ image, mask, room, encoder, text, seed, plan }) {
   const ask = text.trim().replace(/[.\s]+$/, '')
+  const how = mask
+    ? `${ask.charAt(0).toUpperCase()}${ask.slice(1)} in image 1, at the place and size shown by image 2. The scene of image 1 continues naturally behind and around it. Keep the rest of image 1 identical.`
+    : `${ask}. Change only what was asked.`
+  /** Cada imagem entra como referência nos dois lados, o do texto e o vazio. @param {string} id @param {string} from @param {string[]} after nós de condicionamento de onde continua */
+  const reference = (id, from, after) => ({
+    [`${id}Latent`]: { class_type: 'VAEEncode', inputs: { pixels: [from, 0], vae: ['vae', 0] } },
+    [`${id}Yes`]: { class_type: 'ReferenceLatent', inputs: { conditioning: [after[0], 0], latent: [`${id}Latent`, 0] } },
+    [`${id}No`]: { class_type: 'ReferenceLatent', inputs: { conditioning: [after[1], 0], latent: [`${id}Latent`, 0] } },
+  })
+  const last = mask ? 'mark' : 'photo'
   return {
     in: { class_type: 'LoadImage', inputs: { image } },
     crop: { class_type: 'ImageCrop', inputs: { image: ['in', 0], ...plan.box } },
     ready: { class_type: 'ImageScale', inputs: { image: ['crop', 0], upscale_method: 'lanczos', width: plan.width, height: plan.height, crop: 'disabled' } },
-    model: { class_type: 'UNETLoader', inputs: { unet_name: 'qwen_image_2.1_turbo_int8_convrot.safetensors', weight_dtype: 'default' } },
-    cache: { class_type: 'QwenImage21Cache', inputs: { model: ['model', 0], device: 'auto', dtype: 'default' } },
-    clip: { class_type: 'CLIPLoader', inputs: { clip_name: 'qwen3vl_8b_int8_convrot.safetensors', type: 'qwen_image', device: 'default' } },
-    vae: { class_type: 'VAELoader', inputs: { vae_name: 'qwen_image_2.1_vae_bf16.safetensors' } },
-    ...(mask ? { mask: { class_type: 'LoadImage', inputs: { image: mask } } } : {}),
-    text: {
-      class_type: 'TextEncodeQwenImage21',
-      inputs: {
-        clip: ['clip', 0],
-        vae: ['vae', 0],
-        prompt: mask
-          ? `${ask}. Image 2 is a mask of image 1: make the change exactly inside its white area, at that place and size, and keep everything else unchanged, including the material, colors and style of what is already there. The mask only shows where: it must not appear in the result.`
-          : `${ask}. Change only what was asked.`,
-        negative_prompt: '',
-        resolution: 0, // as imagens já vão no tamanho certo
-        'images.image_1': ['ready', 0],
-        ...(mask ? { 'images.image_2': ['mask', 0] } : {}),
-      },
-    },
+    model: { class_type: 'UNETLoader', inputs: { unet_name: 'flux-2-klein-4b-fp8.safetensors', weight_dtype: 'default' } },
+    clip: { class_type: 'CLIPLoader', inputs: { clip_name: encoder, type: 'flux2', device: 'default' } },
+    vae: { class_type: 'VAELoader', inputs: { vae_name: 'flux2-vae.safetensors' } },
+    text: { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text: how } },
+    none: { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['text', 0] } },
+    ...reference('photo', 'ready', ['text', 'none']),
+    ...(mask ? { mask: { class_type: 'LoadImage', inputs: { image: mask } }, ...reference('mark', 'mask', ['photoYes', 'photoNo']) } : {}),
+    ...(room
+      ? { room: { class_type: 'LoadImageMask', inputs: { image: room, channel: 'red' } }, start: { class_type: 'SetLatentNoiseMask', inputs: { samples: ['photoLatent', 0], mask: ['room', 0] } } }
+      : { start: { class_type: 'EmptyFlux2LatentImage', inputs: { width: plan.width, height: plan.height, batch_size: 1 } } }),
     noise: { class_type: 'RandomNoise', inputs: { noise_seed: seed } },
     sampler: { class_type: 'KSamplerSelect', inputs: { sampler_name: 'euler' } },
-    steps: { class_type: 'ManualSigmas', inputs: { sigmas: STEPS } },
-    guide: { class_type: 'CFGGuider', inputs: { model: ['cache', 0], positive: ['text', 0], negative: ['text', 1], cfg: 1 } },
-    run: { class_type: 'SamplerCustomAdvanced', inputs: { noise: ['noise', 0], guider: ['guide', 0], sampler: ['sampler', 0], sigmas: ['steps', 0], latent_image: ['text', 2] } },
+    steps: { class_type: 'Flux2Scheduler', inputs: { steps: EDIT_STEPS, width: plan.width, height: plan.height } },
+    guide: { class_type: 'CFGGuider', inputs: { model: ['model', 0], positive: [`${last}Yes`, 0], negative: [`${last}No`, 0], cfg: 1 } },
+    run: { class_type: 'SamplerCustomAdvanced', inputs: { noise: ['noise', 0], guider: ['guide', 0], sampler: ['sampler', 0], sigmas: ['steps', 0], latent_image: ['start', 0] } },
     decode: { class_type: 'VAEDecode', inputs: { samples: ['run', 0], vae: ['vae', 0] } },
     before: { class_type: 'PreviewImage', inputs: { images: ['ready', 0] } },
     after: { class_type: 'PreviewImage', inputs: { images: ['decode', 0] } },
@@ -282,15 +302,16 @@ function line(c, len, lines, r, step, jump) {
   return out
 }
 
-/** Engorda a área em r pontos (r negativo: emagrece). @param {Uint8Array} m @param {number} w @param {number} h @param {number} r @returns {Uint8Array<ArrayBuffer>} */
-function grow(m, w, h, r) {
+/** Engorda a área em r pontos (r negativo: emagrece). @param {Uint8Array} m @param {number} w @param {number} h @param {number} r @param {boolean} [round] alterna cruz e quadrado: perto de um círculo, para r grande @returns {Uint8Array<ArrayBuffer>} */
+function grow(m, w, h, r, round = false) {
   const want = r > 0 ? 1 : 0
   let from = new Uint8Array(m)
   for (let t = 0; t < Math.abs(r); t++) {
     const out = new Uint8Array(from)
+    const square = round && t % 2 === 1
     for (let y = 0, i = 0; y < h; y++)
       for (let x = 0; x < w; x++, i++)
-        if (from[i] !== want && ((x > 0 && from[i - 1] === want) || (x < w - 1 && from[i + 1] === want) || (y > 0 && from[i - w] === want) || (y < h - 1 && from[i + w] === want))) out[i] = want
+        if (from[i] !== want && ((square && ((x > 0 && y > 0 && from[i - w - 1] === want) || (x < w - 1 && y > 0 && from[i - w + 1] === want) || (x > 0 && y < h - 1 && from[i + w - 1] === want) || (x < w - 1 && y < h - 1 && from[i + w + 1] === want))) || (x > 0 && from[i - 1] === want) || (x < w - 1 && from[i + 1] === want) || (y > 0 && from[i - w] === want) || (y < h - 1 && from[i + w] === want))) out[i] = want
     from = out
   }
   return from

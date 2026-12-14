@@ -93,7 +93,7 @@ Everything you generate stays in **History**, with no limit, and you find it by 
 
 ### Edit
 
-Open a result or a photo of yours, click **Edit** and say what to change: remove the bicycle, change the jacket to red, write something else on the sign. If you want, paint the place. What is outside the change keeps the exact pixels of the original. It takes about 20 seconds on a 16 GB card and uses Qwen-Image-2.1-Turbo (16 GB download), whose license does not allow commercial use.
+Open a result or a photo of yours, click **Edit** and say what to change: remove the bicycle, change the jacket to red, write something else on the sign. If you want, paint the place. What is outside the change keeps the exact pixels of the original. It takes about 10 seconds on a 16 GB card and uses FLUX.2 Klein 4B, whose license (Apache 2.0) allows commercial use. The download is 9 GB, or 4 GB if you already have Z-Image.
 
 ### Remove the background
 

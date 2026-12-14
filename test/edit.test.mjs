@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bounds, cropPaint, editPlan, editPrompt, fadeEdges, findEdit, over, pastePrompt } from '../src/engine/edit.mjs'
+import { bounds, cropPaint, editPlan, editPrompt, fadeEdges, findEdit, over, pastePrompt, roomAround } from '../src/engine/edit.mjs'
 
 const [W, H] = [320, 256]
 /** Foto de mentira: degradê com textura. */
@@ -86,15 +86,25 @@ test('recorte que mudou inteiro some nas bordas de dentro da imagem, não nas da
   assert.equal(at(alpha, 100, H - 1)[0], 255)
 })
 
+test('folga em volta da pintura: larga, arredondada e dentro da imagem', () => {
+  const room = roomAround(paintOf(400, 300, [180, 130, 220, 170]))
+  const b = bounds(room)
+  assert.deepEqual(b, { x: 144, y: 94, width: 112, height: 112 }, '36 pontos para cada lado')
+  assert.equal(room.data[(130 - 34) * 400 + 180 - 34], 0, 'o canto é arredondado')
+})
+
 test('os pedidos ao motor só ligam em nós que existem', () => {
   const plan = editPlan(1344, 768, null)
   const all = [
-    editPrompt({ image: 'a.png', mask: null, text: 'tira a bici.', seed: 1, plan }),
-    editPrompt({ image: 'a.png', mask: 'm.png', text: 'x', seed: 1, plan }),
+    editPrompt({ image: 'a.png', mask: null, room: null, encoder: 'e', text: 'Remove the bike.', seed: 1, plan }),
+    editPrompt({ image: 'a.png', mask: 'm.png', room: 'r.png', encoder: 'e', text: 'Remove the bike.', seed: 1, plan }),
     pastePrompt({ patch: 'p.png' }),
     pastePrompt({ image: 'a.png', patch: 'p.png', alpha: 'q.png', box: plan.box, transparent: true }),
   ]
   for (const p of all) for (const n of Object.values(p)) for (const v of Object.values(n.inputs)) if (Array.isArray(v)) assert.ok(v[0] in p, `${n.class_type} liga em ${v[0]}`)
-  assert.match(all[0].text.inputs.prompt, /^tira a bici\. Change only/)
-  assert.ok(!('images.image_2' in all[0].text.inputs) && 'images.image_2' in all[1].text.inputs)
+  assert.match(all[0].text.inputs.text, /^Remove the bike\. Change only/)
+  assert.match(all[1].text.inputs.text, /^Remove the bike in image 1, at the place and size shown by image 2\./)
+  assert.ok(!/mask|white/i.test(all[1].text.inputs.text), '"mask" vira máscara no rosto, "white" desenha a pintura na foto')
+  assert.equal(all[0].start.class_type, 'EmptyFlux2LatentImage')
+  assert.equal(all[1].start.class_type, 'SetLatentNoiseMask')
 })

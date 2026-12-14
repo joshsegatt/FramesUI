@@ -93,7 +93,7 @@ Tudo o que você gera fica no **Histórico**, sem limite, e dá para achar por u
 
 ### Editar
 
-Abra um resultado ou uma foto sua, clique em **Editar** e diga o que mudar: tire a bicicleta, troque a jaqueta por uma vermelha, escreva outra coisa na placa. Se quiser, pinte o lugar. O que fica fora da mudança continua com os pixels exatos da original. Leva cerca de 20 segundos numa placa de 16 GB e usa o Qwen-Image-2.1-Turbo (download de 16 GB), cuja licença não permite uso comercial.
+Abra um resultado ou uma foto sua, clique em **Editar** e diga o que mudar: tire a bicicleta, troque a jaqueta por uma vermelha, escreva outra coisa na placa. Se quiser, pinte o lugar. O que fica fora da mudança continua com os pixels exatos da original. Leva cerca de 10 segundos numa placa de 16 GB e usa o FLUX.2 Klein 4B, cuja licença (Apache 2.0) permite uso comercial. O download é de 9 GB, ou 4 GB para quem já tem o Z-Image.
 
 ### Remover fundo
 
