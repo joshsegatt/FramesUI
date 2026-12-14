@@ -1,0 +1,48 @@
+name: How it ran on my card
+description: Tell us how Frames works on your graphics card. Two minutes, and it helps everyone with the same card.
+title: "[Card] "
+labels: [tested-hardware]
+body:
+  - type: input
+    id: card
+    attributes:
+      label: Graphics card
+      placeholder: NVIDIA GeForce RTX 3060, 12 GB
+    validations:
+      required: true
+  - type: input
+    id: ram
+    attributes:
+      label: PC memory (RAM)
+      placeholder: 16 GB
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Frames version
+      description: In the footer, on the right.
+      placeholder: 0.4.0
+    validations:
+      required: true
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked?
+      options:
+        - label: Installing and starting the engine
+        - label: Generating an image
+        - label: Generating a video
+        - label: Upscaling an image
+        - label: The node editor (Workflow tab)
+  - type: input
+    id: speed
+    attributes:
+      label: How long did an image take?
+      description: The model, the size and the seconds are under each result.
+      placeholder: Z-Image-Turbo Int8, 1344×768, 6s
+  - type: textarea
+    id: trouble
+    attributes:
+      label: What went wrong or felt strange?
+      description: Screenshots help. If there was an error, also paste what Settings > Copy diagnostics gives you. It leaves out your folder and your name.

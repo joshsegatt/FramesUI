@@ -128,6 +128,10 @@ Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. 
 - **Motor que dorme**: depois de 10 minutos parado, ele fecha e devolve a memória do PC e da placa. Volta sozinho quando você gerar.
 - **Rodapé ao vivo**: placa, memória de vídeo em uso, fila e espaço livre.
 
+### Ajude a testar a sua placa
+
+O Frames foi feito e testado numa AMD Radeon RX 9070 de 16 GB. Se você tem uma NVIDIA, ou uma placa de 8 a 12 GB, **[conte como rodou](https://github.com/joshsegatt/frames/issues/new?template=tested-on-my-card.yml)**: leva dois minutos.
+
 ## Privacidade
 
 - Tudo roda no seu computador. O motor só escuta em `127.0.0.1`, e as suas imagens, vídeos e textos não saem do PC.

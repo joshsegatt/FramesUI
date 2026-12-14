@@ -128,6 +128,10 @@ Community node packs, only from a curated list and in a reviewed version. Frames
 - **An engine that sleeps**: after 10 idle minutes it closes and gives back the PC's and the card's memory. It returns on its own when you generate.
 - **Live footer**: card, video memory in use, queue and free space.
 
+### Help us test your card
+
+Frames was built and tested on an AMD Radeon RX 9070 with 16 GB. If you have an NVIDIA card, or one with 8 to 12 GB, **[tell us how it ran](https://github.com/joshsegatt/frames/issues/new?template=tested-on-my-card.yml)**: it takes two minutes.
+
 ## Privacy
 
 - Everything runs on your computer. The engine only listens on `127.0.0.1`, and your images, videos and texts never leave the PC.

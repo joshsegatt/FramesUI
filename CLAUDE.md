@@ -46,6 +46,8 @@ App desktop (Electron) de geração de imagem e vídeo. Código aberto, GPL-3.0.
 - `npm run verify:sleep`: prova do motor que dorme (espera curta, processo fechado, volta ao gerar).
 - `npm run bench`: mede a leveza do editor de nós com um fluxo de 315 nós (abrir, arrastar, zoom, digitar e arrastar enquanto gera). Rodar antes e depois de mexer no editor; travada ou lentidão é bug.
 
+O GitHub roda typecheck, testes e build em todo PR e na main (`.github/workflows/ci.yml`); na main, gera também o instalador como anexo da execução, sem publicar. As provas no app (`verify*`) precisam de placa de vídeo e só rodam no PC.
+
 ## Regras
 
 - Texto novo da interface: em inglês no código, com a tradução nos 7 arquivos de `src/locales` (o teste acusa o que faltar). README em inglês (`README.md`) e português (`README.pt-BR.md`): mudou um, muda o outro. Título de PR em inglês: é ele que vira a nota da versão.
