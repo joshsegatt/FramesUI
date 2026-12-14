@@ -91,6 +91,10 @@ Tudo o que você gera fica no **Histórico**, sem limite, e dá para achar por u
 
 <img src="docs/img/ampliar.jpg" alt="Original e ampliada lado a lado" width="100%">
 
+### Editar
+
+Abra um resultado ou uma foto sua, clique em **Editar** e diga o que mudar: tire a bicicleta, troque a jaqueta por uma vermelha, escreva outra coisa na placa. Se quiser, pinte o lugar. O que fica fora da mudança continua com os pixels exatos da original. Leva cerca de 20 segundos numa placa de 16 GB e usa o Qwen-Image-2.1-Turbo (download de 16 GB), cuja licença não permite uso comercial.
+
 ### Remover fundo
 
 **Remover fundo**, nas ações de um resultado ou de uma foto sua, recorta o assunto e salva um PNG transparente. Leva cerca de um segundo; na primeira vez ele baixa o modelo (410 MB).

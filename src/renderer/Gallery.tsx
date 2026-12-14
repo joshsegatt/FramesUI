@@ -16,6 +16,7 @@ export const facts = (e: Entry) =>
   [
     e.factor && tr('upscaled {0}x', e.factor),
     e.tool === 'cutout' && tr('no background'),
+    e.tool === 'edit' && tr('edited'),
     `${e.width}×${e.height}`,
     e.kind === 'video' && e.duration && tr('{0}s of video', e.duration),
     e.steps && tr('{0} steps', e.steps),

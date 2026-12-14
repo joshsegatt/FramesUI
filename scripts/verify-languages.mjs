@@ -65,6 +65,19 @@ try {
     if (home.gerar !== tr('Generate') || home.abas[0] !== tr('Image')) throw new Error(`Início fora de ${lang}: ${JSON.stringify(home)}`)
     await shot(`idioma-${lang}-inicio`)
     cut[lang].push(...(await js(CUT)))
+    // O editor de imagem tem a barra mais cheia: entra e sai, aqui e na janela mínima.
+    await waitFor(`Editar em ${lang}`, `[...document.querySelectorAll('.result .btn')].some(b => b.innerText.trim() === ${JSON.stringify(tr('Edit'))})`, 60)
+    await js(`[...document.querySelectorAll('.result .btn')].find(b => b.innerText.trim() === ${JSON.stringify(tr('Edit'))}).click()`)
+    await waitFor(`editor de imagem em ${lang}`, `!!document.querySelector('.editing canvas')`, 10)
+    for (const small of [false, true]) {
+      if (small) await cdp('Emulation.setDeviceMetricsOverride', { width: 1120, height: 700, deviceScaleFactor: 1, mobile: false })
+      await sleep(400)
+      cut[lang].push(...(await js(CUT)).map(t => `editar${small ? ', janela mínima' : ''}, ${t}`))
+      await shot(`idioma-${lang}-editar${small ? '-minima' : ''}`)
+    }
+    await cdp('Emulation.clearDeviceMetricsOverride')
+    await js(`[...document.querySelectorAll('.editing .btn')].at(-1).click()`)
+    await sleep(300)
     // Janela mínima: onde um idioma mais comprido aperta primeiro.
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1120, height: 700, deviceScaleFactor: 1, mobile: false })
     await sleep(500)
