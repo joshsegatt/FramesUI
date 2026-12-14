@@ -12,7 +12,7 @@ const texts = new Set(EXTENSIONS.flatMap(e => [e.description, ...e.notes]))
 const plurals = new Map()
 /** Texto de tela escrito direto, sem tr: nomes próprios e exemplos de prompt (em inglês de propósito) são os únicos que podem. */
 const loose = []
-const FREE = /^(Frames( \{\})?|LoRA|VRAM|Wan 2\.2 5B|Zoom|s|x|blurry, low quality|Describe the .* in English: .*)$/
+const FREE = /^(Frames|UI|FramesUI( \{\})?|LoRA|VRAM|Wan 2\.2 5B|Zoom|s|x|blurry, low quality|Describe the .* in English: .*)$/
 /** @param {string} text @param {string} where */
 const check = (text, where) => {
   const clean = text.replace(/\s+/g, ' ').trim()

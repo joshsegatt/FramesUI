@@ -228,7 +228,7 @@ export type UpscaleInfo = ToolInfo & { maxPixels: number }
 export type ToolSource = { file: string } | { image: Uint8Array; name: string; width: number; height: number }
 
 /** Andamento de um pedido das abas Imagem e Vídeo. start: saiu da fila e começou a rodar. */
-export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translating' } | { type: 'progress'; done: number; total: number } | { type: 'preview'; src: string })
+export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translating' } | { type: 'stage'; stage: 'load' | 'finish' } | { type: 'progress'; done: number; total: number } | { type: 'preview'; src: string })
 
 type Unsubscribe = () => void
 

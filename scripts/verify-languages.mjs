@@ -46,6 +46,8 @@ try {
     t.dispatchEvent(new Event('input', { bubbles: true }))
   })()`)
 
+  // O app abre na vitrine: confere o texto dela em cada idioma e depois segue com um resultado na tela.
+  await waitFor('recentes', '!!document.querySelector(".recent .grid button")', 20)
   const cut = {}
   for (const lang of Object.keys(LANGS)) {
     setLang(lang)
@@ -64,6 +66,7 @@ try {
     if (home.texto !== PROMPT) throw new Error(`Trocar para ${lang} apagou o que estava digitado.`)
     if (home.gerar !== tr('Generate') || home.abas[0] !== tr('Image')) throw new Error(`Início fora de ${lang}: ${JSON.stringify(home)}`)
     await shot(`idioma-${lang}-inicio`)
+    if (await js('!!document.querySelector(".film")')) await js('document.querySelector(".recent .grid button").click()')
     cut[lang].push(...(await js(CUT)))
     // O editor de imagem tem a barra mais cheia: entra e sai, aqui e na janela mínima.
     await waitFor(`Editar em ${lang}`, `[...document.querySelectorAll('.result .btn')].some(b => b.innerText.trim() === ${JSON.stringify(tr('Edit'))})`, 60)

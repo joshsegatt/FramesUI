@@ -45,7 +45,7 @@ export function redact(text, homedir) {
  */
 export function diagnosticText(d, homedir) {
   const lines = [
-    `Frames ${d.app} · engine ${d.engine} · Electron ${d.electron}`,
+    `FramesUI ${d.app} · engine ${d.engine} · Electron ${d.electron}`,
     `Windows: ${d.os}`,
     `Card: ${d.gpu} · ${d.vramGb} GB video memory · ${d.ramGb} GB RAM`,
     `Data folder: ${d.home} · ${d.freeGb} GB free`,

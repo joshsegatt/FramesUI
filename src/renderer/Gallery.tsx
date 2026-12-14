@@ -1,7 +1,7 @@
 // Histórico e Favoritos: todas as gerações, com busca. A lista entra aos poucos conforme a rolagem, para milhares continuarem leves.
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { modelName } from './fit'
-import { Galaxy } from './Galaxy'
+import { Mark3D } from './Mark3D'
 import { search } from './search'
 import { tr, trn } from '../i18n.mjs'
 import type { Entry } from './frames'
@@ -96,7 +96,7 @@ export const Gallery = memo(function Gallery({ title, list, empty, onOpen }: { t
         </ul>
       ) : (
         <div className="empty">
-          <Galaxy />
+          <Mark3D top={0.38} />
           <p>{query.trim() && list.length ? tr('Nothing found for "{0}".', query.trim()) : empty}</p>
         </div>
       )}

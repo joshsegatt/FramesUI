@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="build/icon.png" width="112" alt="Frames">
+  <img src="build/icon.png" width="112" alt="FramesUI">
 </p>
 
-<h1 align="center">Frames</h1>
+<h1 align="center">FramesUI</h1>
 
 <p align="center">
   <b>Imagem e vídeo com IA no seu computador.</b><br>
@@ -24,16 +24,16 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/inicio.jpg" alt="Tela inicial do Frames" width="100%">
+  <img src="docs/img/inicio.jpg" alt="Tela inicial do FramesUI" width="100%">
 </p>
 
 ---
 
 ## Baixar
 
-**[Baixe o instalador na página de versões](https://github.com/joshsegatt/frames/releases/latest)** e abra o `Frames-Setup-<versão>.exe`.
+**[Baixe o instalador na página de versões](https://github.com/joshsegatt/frames/releases/latest)** e abra o `FramesUI-Setup-<versão>.exe`.
 
-Na primeira abertura, o Frames instala sozinho tudo o que o motor precisa (Python, PyTorch da sua placa e bibliotecas), mostrando o passo em que está. Não precisa ter nada instalado antes.
+Na primeira abertura, o FramesUI instala sozinho tudo o que o motor precisa (Python, PyTorch da sua placa e bibliotecas), mostrando o passo em que está. Não precisa ter nada instalado antes.
 
 **O que você precisa**
 
@@ -41,11 +41,11 @@ Na primeira abertura, o Frames instala sozinho tudo o que o motor precisa (Pytho
 - Uma placa de vídeo **NVIDIA** (GeForce RTX ou GTX) ou **AMD** (Radeon RX 7000 ou 9000).
 - Uns **25 GB livres**: o motor ocupa perto de 10 GB, e cada modelo de imagem, de 6 a 12 GB.
 
-Antes de baixar qualquer coisa, o Frames confere o espaço e a placa e avisa se algo não bate. Com outra placa ele ainda instala, mas roda no processador: funciona, só que leva minutos por imagem.
+Antes de baixar qualquer coisa, o FramesUI confere o espaço e a placa e avisa se algo não bate. Com outra placa ele ainda instala, mas roda no processador: funciona, só que leva minutos por imagem.
 
 > **Aviso do Windows no beta.** O instalador ainda não tem assinatura digital, então o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
 
-**Idiomas:** inglês, português do Brasil, espanhol, francês, alemão, russo, chinês simplificado e japonês. O Frames abre no idioma do seu Windows; dá para trocar em **Ajustes**.
+**Idiomas:** inglês, português do Brasil, espanhol, francês, alemão, russo, chinês simplificado e japonês. O FramesUI abre no idioma do seu Windows; dá para trocar em **Ajustes**.
 
 ---
 
@@ -53,7 +53,7 @@ Antes de baixar qualquer coisa, o Frames confere o espaço e a placa e avisa se 
 
 ### Escreva e gere
 
-Ainda não tem modelo? O Frames indica um que cabe na sua placa: um clique baixa e já faz a primeira imagem. Os downloads usam várias conexões ao mesmo tempo, mostram a velocidade e o tempo que falta, e continuam de onde pararam se a internet cair.
+Ainda não tem modelo? O FramesUI indica um que cabe na sua placa: um clique baixa e já faz a primeira imagem. Os downloads usam várias conexões ao mesmo tempo, mostram a velocidade e o tempo que falta, e continuam de onde pararam se a internet cair.
 
 Descreva a imagem, escolha o formato e clique em **Gerar**. Embaixo de cada resultado fica o texto e o modelo que o geraram; **Variação** gera de novo com tudo igual e seed nova, e **Usar configurações** devolve tudo ao painel. Dá para clicar em **Gerar** várias vezes seguidas: os pedidos esperam na **Fila**, onde cada um pode ser cancelado. Se você for fazer outra coisa, o Windows avisa quando a fila termina.
 
@@ -61,11 +61,11 @@ Descreva a imagem, escolha o formato e clique em **Gerar**. Embaixo de cada resu
 
 ### Escreva na sua língua
 
-Os modelos entendem melhor o inglês, então o Frames traduz o que você escreve antes de gerar. Isso acontece no seu computador, com um modelo de texto que já vem com o Z-Image-Turbo ou o Krea-2, e leva poucos segundos. O resultado mostra o seu texto e o em inglês; o que está entre aspas fica como você escreveu.
+Os modelos entendem melhor o inglês, então o FramesUI traduz o que você escreve antes de gerar. Isso acontece no seu computador, com um modelo de texto que já vem com o Z-Image-Turbo ou o Krea-2, e leva poucos segundos. O resultado mostra o seu texto e o em inglês; o que está entre aspas fica como você escreveu.
 
 ### Estilos de estúdio
 
-Comece em segundos: cada estilo traz um exemplo pronto e acrescenta o que a foto precisa (luz, lente, acabamento). As artes dos cards foram geradas pelo próprio Frames.
+Comece em segundos: cada estilo traz um exemplo pronto e acrescenta o que a foto precisa (luz, lente, acabamento). As artes dos cards foram geradas pelo próprio FramesUI.
 
 <img src="docs/img/estilos.jpg" alt="Vitrine de estilos" width="100%">
 
@@ -113,13 +113,13 @@ Para quem quer montar o próprio fluxo: busca de nós, grupos, desfazer e refaze
 
 ### Seus modelos, sem mistério
 
-Tudo o que está no disco, com nome legível, tamanho, se cabe na placa e quais fluxos usam cada arquivo. Antes de remover, o Frames diz o que para de funcionar.
+Tudo o que está no disco, com nome legível, tamanho, se cabe na placa e quais fluxos usam cada arquivo. Antes de remover, o FramesUI diz o que para de funcionar.
 
 <img src="docs/img/modelos.jpg" alt="Página Modelos" width="100%">
 
 ### Extensões revisadas
 
-Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. O Frames confere o código toda vez que o motor liga e protege o PyTorch da sua placa na instalação.
+Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. O FramesUI confere o código toda vez que o motor liga e protege o PyTorch da sua placa na instalação.
 
 <img src="docs/img/extensoes.jpg" alt="Extensões" width="100%">
 
@@ -134,17 +134,17 @@ Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. 
 
 ### Ajude a testar a sua placa
 
-O Frames foi testado numa AMD Radeon RX 9070 e numa NVIDIA GeForce RTX 5070 Ti, as duas de 16 GB. Se você tem outra placa, principalmente de 8 a 12 GB, **[conte como rodou](https://github.com/joshsegatt/frames/issues/new?template=tested-on-my-card.yml)**: leva dois minutos.
+O FramesUI foi testado numa AMD Radeon RX 9070 e numa NVIDIA GeForce RTX 5070 Ti, as duas de 16 GB. Se você tem outra placa, principalmente de 8 a 12 GB, **[conte como rodou](https://github.com/joshsegatt/frames/issues/new?template=tested-on-my-card.yml)**: leva dois minutos.
 
 ## Privacidade
 
 - Tudo roda no seu computador. O motor só escuta em `127.0.0.1`, e as suas imagens, vídeos e textos não saem do PC.
-- O Frames usa a internet para baixar o motor, os modelos que você escolher e as atualizações (conferidas no GitHub). Alguns nós de extensão baixam modelos do Hugging Face quando você os usa; a página Extensões avisa quais.
+- O FramesUI usa a internet para baixar o motor, os modelos que você escolher e as atualizações (conferidas no GitHub). Alguns nós de extensão baixam modelos do Hugging Face quando você os usa; a página Extensões avisa quais.
 - **Copiar diagnóstico** (em Ajustes e na tela de erro) junta versões, placa e os últimos erros, sem a sua pasta nem o seu nome. Nada é enviado: você cola onde quiser.
 
 ## Atualizações
 
-O Frames confere as versões publicadas aqui no GitHub, ao abrir e de tempos em tempos, baixa em segundo plano e mostra **Reiniciar e atualizar**. Histórico, modelos e extensões ficam na pasta de dados e não se perdem.
+O FramesUI confere as versões publicadas aqui no GitHub, ao abrir e de tempos em tempos, baixa em segundo plano e mostra **Reiniciar e atualizar**. Histórico, modelos e extensões ficam na pasta de dados e não se perdem.
 
 ## Atalhos
 
@@ -162,7 +162,7 @@ O Frames confere as versões publicadas aqui no GitHub, ao abrir e de tempos em 
 
 ## Como funciona
 
-O Frames é a casca: um app Electron com interface e editor de nós próprios. A geração é feita pelo **[ComfyUI](https://github.com/Comfy-Org/ComfyUI)**, usado como motor sem nenhuma modificação, numa versão fixada. O Frames instala o motor numa pasta de dados (no disco com mais espaço), liga ele só neste computador e conversa com ele pela API local.
+O FramesUI é a casca: um app Electron com interface e editor de nós próprios. A geração é feita pelo **[ComfyUI](https://github.com/Comfy-Org/ComfyUI)**, usado como motor sem nenhuma modificação, numa versão fixada. O FramesUI instala o motor numa pasta de dados (no disco com mais espaço), liga ele só neste computador e conversa com ele pela API local.
 
 ## Para desenvolvedores
 
@@ -186,7 +186,7 @@ O texto no código é em inglês, e cada idioma é um arquivo em [`src/locales`]
 
 ## Licença e créditos
 
-O Frames é software livre sob a **[GPL-3.0](LICENSE)**.
+O FramesUI é software livre sob a **[GPL-3.0](LICENSE)**.
 
 - Motor: [ComfyUI](https://github.com/Comfy-Org/ComfyUI) (GPL-3.0), de comfyanonymous e colaboradores.
 - Editor de nós: [React Flow](https://github.com/xyflow/xyflow) (MIT).

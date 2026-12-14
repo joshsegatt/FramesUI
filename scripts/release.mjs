@@ -43,7 +43,7 @@ try {
 }
 if (exists) fail(`a versão ${tag} já existe no GitHub. Suba a versão com \`npm version <nova> --no-git-tag-version\`.`)
 
-const files = [`Frames-Setup-${version}.exe`, `Frames-Setup-${version}.exe.blockmap`, 'latest.yml'].map(f => path.join('release', f))
+const files = [`FramesUI-Setup-${version}.exe`, `FramesUI-Setup-${version}.exe.blockmap`, 'latest.yml'].map(f => path.join('release', f))
 if (dry) {
   console.log(`release (--dry): tudo certo para ${tag} a partir de ${commit.slice(0, 7)}.`)
   console.log(`Geraria o instalador (npm run dist) e criaria o rascunho ${tag} com:\n  ${files.join('\n  ')}`)
@@ -53,5 +53,5 @@ if (dry) {
 run('npm', ['run', 'dist'])
 const missing = files.filter(f => !existsSync(f))
 if (missing.length) fail(`o instalador não gerou: ${missing.join(', ')}`)
-run('gh', ['release', 'create', tag, ...files, '--draft', '--target', commit, '--title', `Frames ${version}`, '--generate-notes'])
+run('gh', ['release', 'create', tag, ...files, '--draft', '--target', commit, '--title', `FramesUI ${version}`, '--generate-notes'])
 console.log(`\nRascunho ${tag} criado (ninguém vê ainda). Teste o instalador e publique no GitHub quando aprovar.`)

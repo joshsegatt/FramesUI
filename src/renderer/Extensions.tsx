@@ -58,12 +58,12 @@ export function Extensions({ boot, onBoot, focus, onFocusDone }: Props) {
         <span>{list ? tr('{0} of {1} installed', list.filter(e => e.installed).length, list.length) : tr('Loading…')}</span>
       </header>
       <p className="muted">
-        {tr('Node packs made by the community. They run on your computer with your permissions, so Frames only installs the ones on this list, in a reviewed version, and checks the code every time the engine starts.')}
+        {tr('Node packs made by the community. They run on your computer with your permissions, so FramesUI only installs the ones on this list, in a reviewed version, and checks the code every time the engine starts.')}
       </p>
 
       {boot.extensions.off.length > 0 && (
         <p className="ext-alert" role="alert">
-          {tr('The engine did not start with {0}. Frames started without it and left it off.', titles(boot.extensions.off))}
+          {tr('The engine did not start with {0}. FramesUI started without it and left it off.', titles(boot.extensions.off))}
         </p>
       )}
       {boot.extensions.refused.length > 0 && (
@@ -125,7 +125,7 @@ export function Extensions({ boot, onBoot, focus, onFocusDone }: Props) {
                   <div className="ext-confirm" role="alertdialog" aria-label={confirm.action === 'install' ? tr('Install {0}', e.title) : tr('Remove {0}', e.title)}>
                     <p>
                       {confirm.action === 'install'
-                        ? tr('{0} is third-party code and will run on your computer with your permissions. Frames installs the reviewed version {1}, checks the code and does not let it change PyTorch. If anything fails, it undoes everything.', e.title, e.version)
+                        ? tr('{0} is third-party code and will run on your computer with your permissions. FramesUI installs the reviewed version {1}, checks the code and does not let it change PyTorch. If anything fails, it undoes everything.', e.title, e.version)
                         : tr("Removing deletes the {0} folder and puts the engine's libraries back to how they were before the extensions.", e.title)}
                     </p>
                     <div>

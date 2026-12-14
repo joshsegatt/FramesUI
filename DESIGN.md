@@ -1,24 +1,24 @@
 ---
-name: Frames
-description: App desktop de geração de imagem por IA em preto 3D; peças em relevo com reflexo, lajes de trabalho, cavidades para preencher e um único acento laranja.
+name: FramesUI
+description: App desktop de geração de imagem e vídeo por IA em grafite macio; peças com sombra em camadas, lajes de trabalho, campos afundados e um único acento laranja.
 colors:
-  bg: "#000000"
-  well: "#000000"
-  ambient: "#121216"
+  bg: "#0a0a0c"
+  well: "#0c0c0f"
+  ambient: "#16161a"
   side-top: "#0e0e11"
-  side-bottom: "#070708"
-  s1: "#0b0b0d"
-  s2: "#141417"
-  s3: "#1f1f24"
-  slab-top: "#16161a"
-  raised-top: "#2c2c33"
-  raised-bottom: "#17171a"
+  side-bottom: "#0c0c0f"
+  s1: "#111114"
+  s2: "#1b1b1f"
+  s3: "#2a2a30"
+  slab-top: "#17171a"
+  raised-top: "#303036"
+  raised-bottom: "#29292e"
   line: "rgb(255 255 255 / 0.07)"
   text: "#f4f4f6"
   text-2: "#a6a6ae"
   text-3: "#86868f"
   white-top: "#ffffff"
-  white-bottom: "#d9d9de"
+  white-bottom: "#efeff2"
   accent: "#ff6a1a"
   accent-light: "#ff8a3d"
   ok: "#35d07f"
@@ -232,15 +232,25 @@ components:
     padding: "12px 14px"
 ---
 
-# Design System: Frames
+# Design System: FramesUI
 
 ## Overview
 
-**Direção (fixada pelo dono): nível Revolut, 3D black estilizado, sem roxo.**
+**Direção (dono, 2026-12-14): acabamento de app desktop da Apple e da Revolut: botões suaves, sombras macias, mesmo layout. Sem roxo. Substitui o "preto 3D" de 2026-12-10.**
+
+**O que mudou no acabamento, e vale sobre qualquer trecho abaixo que ainda descreva o anterior:**
+- O fundo é grafite quase preto (`bg`), não preto puro: em preto puro a sombra não existe.
+- Acabou o reflexo de 42% (`--sheen`) e a aresta escura embaixo. O volume vem de uma face quase lisa, um fio de luz no topo e sombra em três camadas (`--raised-shadow`).
+- Onde uma peça corre ou o fundo já é escuro (abas, filtros, formatos, busca, seletor de idioma) usa-se o trilho (`--track`, branco a 5%). A cavidade (`--well`) fica para campo dentro de laje.
+- Item atual da lateral: véu branco a 8,5%, sem relevo. Filtro escolhido: pílula clara com texto escuro. Formato escolhido: véu laranja a 10% e fio de 1,5px.
+- Nada brilha: barras de progresso, GPU pronta e card escolhido não têm halo. Ao passar o mouse, cards sobem 3 ou 4px e a sombra cresce (`--lift-shadow`).
+- Botão apertado encolhe para 97%; o hover clareia 16% (a pílula branca escurece 7%).
+- A marca é um F laranja (`#ff6200`) em que o braço do meio é um quadro solto (`brand/frames-mark.svg`); no nome, "UI" vai em 380 e `text-2`.
+- A abertura é a vitrine em vídeo (`Showcase.tsx`): título de 34px no canto, crédito com pausa e "Recriar" na base direita, quatro traços de cena no alto.
 
 Este registro descreve a interface construída em `src/renderer`, não um plano. O fundo é preto puro com uma luz ambiente quase imperceptível vinda de cima, e todo o volume é desenhado por luz: cada material tem uma face em degradê, uma aresta iluminada no topo e, nas peças que se apertam, um reflexo que cobre os 42% de cima. São três materiais com papéis fixos. O relevo é a peça mais clara, para o que se aperta ou está ativo. A laje é o plano de trabalho, um grafite baixo onde o conteúdo e os controles ficam apoiados. A cavidade é preto puro afundado, para o que se preenche.
 
-A estrutura é a de um app de criação conhecido: barra lateral de seções, abas de modo no topo, palco e compositor no centro, ajustes à direita e rodapé de estado. A densidade é de ferramenta (corpo de 14px, rótulos de 12.5px). Cor fora do preto e do grafite só aparece em três lugares: o laranja de acento, o verde e o vermelho de status, e as imagens. Toda imagem da interface saiu do próprio motor do Frames: as geradas pelo usuário, a arte de abertura (molduras pretas com fio laranja) e as seis capas dos cards de estilo, com origem registrada ao lado dos arquivos. Todo número na tela vem do motor ou do disco.
+A estrutura é a de um app de criação conhecido: barra lateral de seções, abas de modo no topo, palco e compositor no centro, ajustes à direita e rodapé de estado. A densidade é de ferramenta (corpo de 14px, rótulos de 12.5px). Cor fora do preto e do grafite só aparece em três lugares: o laranja de acento, o verde e o vermelho de status, e as imagens. Toda imagem da interface saiu do próprio motor do FramesUI: as geradas pelo usuário, a arte de abertura (molduras pretas com fio laranja) e as seis capas dos cards de estilo, com origem registrada ao lado dos arquivos. Todo número na tela vem do motor ou do disco.
 
 **Key Characteristics:**
 - Preto puro de fundo; três materiais (relevo, laje, cavidade) com luz de cima.
@@ -282,7 +292,7 @@ Oito funções nomeadas, servidas por vinte e um tokens. Os valores normativos e
 
 **Character:** Uma família só, auto-hospedada em `src/renderer/assets/fonts` sob licença OFL, com as alternativas `ss01` e `cv11` ligadas no corpo inteiro. A hierarquia vem do tamanho, de pesos intermediários que só a fonte variável oferece (640, 650, 680) e de espaçamento negativo que aperta conforme o tamanho cresce.
 
-**Decisão do dono (2026-12-10):** Geist foi escolhida explicitamente pelo dono para todo o texto do Frames, no lugar da fonte da plataforma. O aviso de "fonte muito usada" do detector é conhecido e aceito; não é pendência deste sistema.
+**Decisão do dono (2026-12-10):** Geist foi escolhida explicitamente pelo dono para todo o texto do FramesUI, no lugar da fonte da plataforma. O aviso de "fonte muito usada" do detector é conhecido e aceito; não é pendência deste sistema.
 
 ### Hierarchy
 - **Display** (650, 88px, 1, -0.05em, tabular): o passo atual durante a geração. O total ao lado usa **Display-aside** (28px, -0.02em, `text-3`), que também serve "Carregando o modelo" antes do primeiro passo.
@@ -441,7 +451,7 @@ Seleção de texto em `accent` a 35%, cursor em `accent`, barra de rolagem de 10
 - **Do** usar `accent` para foco, progresso, preenchimento de controle, opção escolhida e ícone do item ativo.
 - **Do** usar um seletor segmentado com peça deslizante para escolha entre duas a quatro opções curtas.
 - **Do** deixar sem material o que só se lê (fila, rodapé, metadados).
-- **Do** usar imagens geradas pelo motor do Frames como capa e arte, com a origem registrada em JSON ao lado do arquivo.
+- **Do** usar imagens geradas pelo motor do FramesUI como capa e arte, com a origem registrada em JSON ao lado do arquivo.
 - **Do** usar `tabular-nums` em todo número que atualiza ou se compara.
 - **Do** usar a curva `--ease` em todo movimento e desligar tudo em `prefers-reduced-motion`.
 - **Do** desenhar contorno e divisa com sombra de 1px (`line` ou `accent`), como o resto do sistema.

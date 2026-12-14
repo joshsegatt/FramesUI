@@ -1,32 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Ícone do app: a marca sobre uma placa preta com relevo (luz de cima, borda acesa). -->
+  <!-- Ícone do app: a marca lisa sobre uma placa preta acetinada, com luz de cima e da esquerda. -->
   <defs>
     <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2b2b31"/>
-      <stop offset="0.5" stop-color="#121215"/>
-      <stop offset="1" stop-color="#060607"/>
+      <stop offset="0" stop-color="#28282b"/>
+      <stop offset="0.45" stop-color="#131315"/>
+      <stop offset="1" stop-color="#0a0a0b"/>
     </linearGradient>
-    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity=".32"/>
-      <stop offset="0.35" stop-color="#fff" stop-opacity=".06"/>
-      <stop offset="1" stop-color="#fff" stop-opacity=".02"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.38" cy="0.66" r="0.5">
-      <stop offset="0" stop-color="#ff6a1a" stop-opacity=".22"/>
-      <stop offset="1" stop-color="#ff6a1a" stop-opacity="0"/>
+    <radialGradient id="light" cx="0.2" cy="0.04" r="0.8">
+      <stop offset="0" stop-color="#fff" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="rim" x1="8" y1="22" x2="42" y2="56" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffb47a"/>
-      <stop offset="0.55" stop-color="#ff6a1a"/>
-      <stop offset="1" stop-color="#e0480a"/>
+    <linearGradient id="edge" x1="0.1" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".62"/>
+      <stop offset="0.28" stop-color="#fff" stop-opacity=".14"/>
+      <stop offset="0.7" stop-color="#fff" stop-opacity=".04"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".12"/>
     </linearGradient>
   </defs>
-  <rect x="40" y="40" width="944" height="944" rx="216" fill="url(#tile)"/>
-  <rect x="40" y="40" width="944" height="944" rx="216" fill="url(#glow)"/>
-  <rect x="42" y="42" width="940" height="940" rx="214" fill="none" stroke="url(#edge)" stroke-width="4"/>
-  <g transform="translate(176 176) scale(10.5)" fill="none">
-    <rect x="23" y="7" width="34" height="34" rx="8.5" stroke="#fff" stroke-opacity=".26" stroke-width="3.5"/>
-    <rect x="15.5" y="14.5" width="34" height="34" rx="8.5" fill="#0b0b0d" stroke="#fff" stroke-opacity=".6" stroke-width="3.5"/>
-    <rect x="8" y="22" width="34" height="34" rx="8.5" fill="#09090a" stroke="url(#rim)" stroke-width="4.5"/>
-  </g>
+  <path d="M984 512L983 690L981 746L977 787L972 819L966 846L958 870L948 890L936 908L923 923L908 936L890 948L870 958L846 966L819 972L787 977L746 981L690 983L512 984L334 983L278 981L237 977L205 972L178 966L154 958L134 948L116 936L101 923L88 908L76 890L66 870L58 846L52 819L47 787L43 746L41 690L40 512L41 334L43 278L47 237L52 205L58 178L66 154L76 134L88 116L101 101L116 88L134 76L154 66L178 58L205 52L237 47L278 43L334 41L512 40L690 41L746 43L787 47L819 52L846 58L870 66L890 76L908 88L923 101L936 116L948 134L958 154L966 178L972 205L977 237L981 278L983 334Z" fill="url(#tile)"/>
+  <path d="M984 512L983 690L981 746L977 787L972 819L966 846L958 870L948 890L936 908L923 923L908 936L890 948L870 958L846 966L819 972L787 977L746 981L690 983L512 984L334 983L278 981L237 977L205 972L178 966L154 958L134 948L116 936L101 923L88 908L76 890L66 870L58 846L52 819L47 787L43 746L41 690L40 512L41 334L43 278L47 237L52 205L58 178L66 154L76 134L88 116L101 101L116 88L134 76L154 66L178 58L205 52L237 47L278 43L334 41L512 40L690 41L746 43L787 47L819 52L846 58L870 66L890 76L908 88L923 101L936 116L948 134L958 154L966 178L972 205L977 237L981 278L983 334Z" fill="url(#light)"/>
+  <path d="M980 512L979 688L977 744L974 785L968 817L962 844L954 867L944 887L933 904L919 919L904 933L887 944L867 954L844 962L817 968L785 974L744 977L688 979L512 980L336 979L280 977L239 974L207 968L180 962L157 954L137 944L120 933L105 919L91 904L80 887L70 867L62 844L56 817L50 785L47 744L45 688L44 512L45 336L47 280L50 239L56 207L62 180L70 157L80 137L91 120L105 105L120 91L137 80L157 70L180 62L207 56L239 50L280 47L336 45L512 44L688 45L744 47L785 50L817 56L844 62L867 70L887 80L904 91L919 105L933 120L944 137L954 157L962 180L968 207L974 239L977 280L979 336Z" fill="none" stroke="url(#edge)" stroke-width="7"/>
+  <g transform="translate(261.5 295.6) scale(2.96)" fill="#ff6200"><path d="M44 0h132v44H46v109H0V44A44 44 0 0 1 44 0Z"/><path d="M60 60h108v40H60z"/></g>
 </svg>

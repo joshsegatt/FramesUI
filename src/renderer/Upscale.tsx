@@ -30,7 +30,7 @@ export function UpscaleButton({ width, height, info, download, onPick, onDownloa
       <div className="menu upscale" id="upscale" popover="auto">
         {info.missing > 0 ? (
           <>
-            <p>{tr('The first time, Frames downloads the model that upscales: {0}.', gbs(info.size))}</p>
+            <p>{tr('The first time, FramesUI downloads the model that upscales: {0}.', gbs(info.size))}</p>
             {download ? (
               <div className="dl" role="progressbar" aria-label={tr('Downloading the upscale model')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={download.pct}>
                 <span>

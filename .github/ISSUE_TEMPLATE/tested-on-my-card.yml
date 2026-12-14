@@ -1,5 +1,5 @@
 name: How it ran on my card
-description: Tell us how Frames works on your graphics card. Two minutes, and it helps everyone with the same card.
+description: Tell us how FramesUI works on your graphics card. Two minutes, and it helps everyone with the same card.
 title: "[Card] "
 labels: [tested-hardware]
 body:
@@ -20,7 +20,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Frames version
+      label: FramesUI version
       description: In the footer, on the right.
       placeholder: 0.4.0
     validations:
