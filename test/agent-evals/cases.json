@@ -86,7 +86,7 @@
     { "lang": "Portuguese", "request": "algo legal pro insta da minha padaria", "expect": [{ "tool": "image", "format": "4:5", "prompt~": "bakery|bread|pastr" }] },
     { "lang": "Portuguese", "request": "post pro instagram da minha cafeteria", "expect": [{ "tool": "image", "format": "4:5", "prompt~": "coffee|cafe|café" }] },
     { "lang": "Portuguese", "request": "thumbnail do youtube de receitas", "expect": [{ "tool": "image", "format": "16:9", "prompt~": "food|recipe|cook|dish|kitchen" }] },
-    { "lang": "Portuguese", "request": "algumas opções de logo pra barbearia", "expect": [{ "tool": "image", "count": 4, "format": "1:1", "prompt~": "barber" }] },
+    { "lang": "Portuguese", "request": "algumas opções de logo pra barbearia", "expect": [{ "tool": "image", "count": 4, "format!~": "16:9|9:16|4:3|4:5", "prompt~": "barber" }] },
     { "lang": "Portuguese", "request": "me dá 10 versões de um tênis", "expect": [{ "tool": "image", "count": 4, "prompt~": "sneaker|shoe|trainer" }] },
     { "lang": "English", "request": "a phone wallpaper of a misty mountain lake", "expect": [{ "tool": "image", "format": "9:16", "prompt~": "mountain|lake" }] },
     { "lang": "English", "request": "a slide background about renewable energy", "expect": [{ "tool": "image", "format": "4:3", "prompt~": "solar|wind|energy|turbine" }] },

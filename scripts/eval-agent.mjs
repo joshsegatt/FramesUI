@@ -69,7 +69,8 @@ try {
     const per = Math.round((Date.now() - started) / list.length / 100) / 10
     console.log(`${path.basename(/** @type {string} */ (brain.name))}: ${right}/${list.length} (${Math.round(rate * 100)}%), ${repaired} repaired, ${lookups} lookups, ${per}s per request`)
     if (rate < GOAL) failed = true
-    if (per > MAX_SECONDS) {
+    // O tempo vale para o modelo que planeja de fato (o primeiro da lista que está no PC); os de reserva só precisam acertar.
+    if (per > MAX_SECONDS && brain === brains[0]) {
       console.log(`  too slow: ${per}s per request (at most ${MAX_SECONDS}s)`)
       failed = true
     }

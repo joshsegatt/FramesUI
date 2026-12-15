@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { brainGraph, makePlan, MAX_LOOKUPS, peekPlan, readPick, readPlan, readReview, reviewPrompt, reviewSystem, scorePlan, systemPrompt, toAction, TOOLS, userPrompt } from '../src/engine/agent.mjs'
+import { brainGraph, looksForeign, makePlan, MAX_LOOKUPS, peekPlan, readPick, readPlan, readReview, reviewPrompt, reviewSystem, scorePlan, systemPrompt, toAction, TOOLS, userPrompt } from '../src/engine/agent.mjs'
 
 const open = { title: 'a blue cup', width: 1344, height: 768, kind: /** @type {const} */ ('image') }
 const s = { lang: 'Portuguese', open, video: true }
@@ -291,4 +291,12 @@ test('memória: o que o agente fez vai com até 800 caracteres; a pessoa, 400', 
   const text = userPrompt('agora em aquarela', [{ role: 'person', text: long }, { role: 'agent', text: long }])
   assert.match(text, new RegExp(`Person: y{400}\\n`))
   assert.match(text, new RegExp(`You: y{800}\\n`))
+})
+
+test('prompt fora do inglês volta ao modelo; o que está entre aspas pode ficar como a pessoa escreveu', () => {
+  assert.equal(looksForeign('a deserted street in Paris at dawn, empty sidewalks'), false)
+  assert.equal(looksForeign('logo of the bakery "Pão Quente com Amor", warm colors'), false)
+  assert.equal(looksForeign('uma padaria acolhedora com pães frescos'), true)
+  assert.equal(looksForeign('un château ancien avec des tours dans la brume'), true)
+  assert.match(readPlan('{"reply":"x","steps":[{"tool":"image","prompt":"uma rua de Paris com luz da manhã"}]}', none).errors?.[0] ?? '', /"prompt" must be in English/)
 })
