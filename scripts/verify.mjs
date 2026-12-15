@@ -202,14 +202,15 @@ try {
   await waitFor('só o do meio sai da fila', 'document.querySelectorAll("#queue li").length === 2 && ![...document.querySelectorAll("#queue li")].some(l => l.innerText.includes("green pear"))', 10)
   await js('document.querySelector("#queue").hidePopover()')
   // Abrir outro resultado com a fila andando: ele fica na tela, e a geração que termina não toma o lugar.
-  await js('[...document.querySelectorAll(".recent .grid button")].filter(b => b.querySelector("img"))[3].click()')
+  // A miniatura é guardada pelo endereço: quando a fila entrega um resultado, Recentes ganha um item no topo e a posição muda.
+  const miniatura = await js('(() => { const b = [...document.querySelectorAll(".recent .grid button")].filter(b => b.querySelector("img"))[3]; b.click(); return b.querySelector("img").src })()')
   await waitFor('resultado antigo aberto com a fila andando', '!!document.querySelector(".result img") && !document.querySelector(".running")', 5)
   const aberto = await js('document.querySelector(".result img").src')
   // Pela Fila dá para voltar à geração; e abrir de novo o resultado antigo.
   await js('document.querySelector("button.reading").click()')
   await js('document.querySelector("#queue .queue-item").click()')
   await waitFor('a Fila leva de volta à geração', '!!document.querySelector(".running") && !document.querySelector("#queue:popover-open")', 5)
-  await js('[...document.querySelectorAll(".recent .grid button")].filter(b => b.querySelector("img"))[3].click()')
+  await js(`(() => { const b = [...document.querySelectorAll('.recent .grid button')].find(b => b.querySelector('img')?.src === ${JSON.stringify(miniatura)}); if (!b) throw new Error('Miniatura do resultado antigo sumiu de Recentes'); b.click() })()`)
   await waitFor('fila vazia', 'document.querySelector(".reading b").innerText === "0"', 300)
   await sleep(600)
   if ((await js('document.querySelector(".result img").src')) !== aberto) throw new Error('A geração da fila tomou o lugar do resultado que o usuário abriu.')
@@ -482,7 +483,10 @@ try {
   console.log('seletor:', await js(`[...document.querySelectorAll("${MODEL_SELECT} option")].map(o => o.innerText).join(" | ")`))
   if (await js(`[...document.querySelectorAll("${MODEL_SELECT} option")].some(o => /ltx/i.test(o.value))`)) throw new Error('Modelo de vídeo (LTX) apareceu no seletor da aba Imagem.')
   // Um modelo que ainda não está no PC: aviso de memória, Baixar e Gerar desligado.
-  if ((await choose('tpl:image_flux2_klein_text_to_image')) !== 'tpl:image_flux2_klein_text_to_image') throw new Error('Flux.2 Klein não está no seletor.')
+  // Qual falta depende do PC (o Klein do Editar já serve à aba Imagem): o primeiro da lista com arquivo faltando.
+  const faltando = await js('window.api.imageModels().then(l => l.find(m => m.missing > 0)?.name ?? null)')
+  if (!faltando) throw new Error('A prova precisa de um modelo da aba Imagem que ainda não esteja no PC.')
+  if ((await choose(`tpl:${faltando}`)) !== `tpl:${faltando}`) throw new Error(`Modelo ${faltando} não está no seletor.`)
   await waitFor('aviso de memória e Baixar', '[...document.querySelectorAll(".panel .btn")].some(b => b.innerText.startsWith("Baixar")) && !!document.querySelector(".panel .model-card + small")', 10)
   console.log('modelo para baixar:', await js('document.querySelector(".panel .model-card b").innerText'), '|', await js('document.querySelector(".panel .model-card small").innerText'), '|', await js('document.querySelector(".panel .model-card + small").innerText'), '| Gerar habilitado:', await js('!document.querySelector(".composer .btn.primary").disabled'))
   await sleep(400)
@@ -814,7 +818,10 @@ try {
   await waitFor('Referências vazias depois de Usar configurações', '!document.querySelector(".app-head") && !!document.querySelector(".panel .refs-field") && !document.querySelector(".panel .refs")', 10)
   console.log('referências: Usar como referência fecha o fluxo; Usar configurações tira as fotos')
   // Fluxo com modelos faltando: aviso único com total, cabe na placa e Baixar tudo (nada é baixado aqui).
-  await useTemplate('FLUX.2 [Klein] 4B')
+  // Qual falta depende do PC: o primeiro fluxo de imagem do modo simples com arquivo faltando (o Klein do Editar já está aqui).
+  const semModelo = await js('window.api.templates().then(l => l.find(t => t.app === "image" && t.models.some(m => !m.installed))?.title ?? null)')
+  if (!semModelo) throw new Error('A prova precisa de um fluxo de imagem com modelo faltando.')
+  await useTemplate(semModelo)
   await waitFor('aviso de modelos faltando', '!!document.querySelector(".app-missing") && [...document.querySelectorAll(".app-missing .btn")].some(b => b.innerText.includes("Baixar tudo"))', 10)
   console.log('modelos faltando:', await js('document.querySelector(".app-missing").innerText.replace(/\\n/g, " · ")'), '| Gerar habilitado:', await js('!document.querySelector(".composer .btn.primary").disabled'))
   await shot('36-baixar-tudo')
