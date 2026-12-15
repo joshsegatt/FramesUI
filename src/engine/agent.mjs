@@ -221,13 +221,14 @@ export function userPrompt(request, history = [], facts = [], lang = '') {
  * inglês: um prompt com duas ou mais delas (fora do que está entre aspas, que vai como a pessoa escreveu) volta ao modelo.
  */
 const NOT_ENGLISH = new Set(['um', 'uma', 'com', 'para', 'em', 'dos', 'das', 'nas', 'nos', 'uns', 'une', 'avec', 'dans', 'des', 'les', 'sur', 'und', 'mit', 'der', 'das', 'eine', 'ein', 'el', 'los', 'las', 'con', 'una', 'del', 'muy', 'sobre', 'entre', 'luz', 'fundo', 'fondo'])
-/** O texto parece não estar em inglês? (O que está entre aspas não conta.) @param {string} text */
+/**
+ * O texto parece não estar em inglês? O que está entre aspas não conta, nem palavra com maiúscula: nome próprio em inglês também tem
+ * essas palavras (Las Vegas, Les Paul, El Paso).
+ * @param {string} text
+ */
 export function looksForeign(text) {
-  const words = text
-    .replace(/"[^"]*"|“[^”]*”|«[^»]*»/g, ' ')
-    .toLowerCase()
-    .split(/[^\p{L}]+/u)
-  return new Set(words.filter(w => NOT_ENGLISH.has(w))).size >= 2
+  const words = text.replace(/"[^"]*"|“[^”]*”|«[^»]*»/g, ' ').split(/[^\p{L}]+/u)
+  return new Set(words.filter(w => w === w.toLowerCase() && NOT_ENGLISH.has(w))).size >= 2
 }
 
 /** O primeiro objeto JSON da resposta (o modelo às vezes põe ```json ou uma frase antes). @param {string} text */
@@ -458,11 +459,15 @@ Answer again with the corrected JSON object only.`
  * @returns {'open' | 'video' | 'klein' | null}
  */
 function lackOf(errors) {
-  if (!errors.length) return null
-  if (errors.every(e => /nothing is open|open item is a video/.test(e))) return 'open'
-  if (errors.every(e => /video model is not installed/.test(e))) return 'video'
-  if (errors.every(e => /edit model is not installed/.test(e))) return 'klein'
-  return null
+  /** @type {[RegExp, 'open' | 'klein' | 'video'][]} */
+  const kinds = [
+    [/nothing is open|open item is a video/, 'open'],
+    [/edit model is not installed/, 'klein'],
+    [/video model is not installed/, 'video'],
+  ]
+  // Só quando todo erro é de algo que falta; com mais de um, o que se resolve primeiro (abrir uma imagem, depois o Klein).
+  if (!errors.length || !errors.every(e => kinds.some(([re]) => re.test(e)))) return null
+  return kinds.find(([re]) => errors.some(e => re.test(e)))?.[1] ?? null
 }
 
 /**

@@ -300,3 +300,17 @@ test('prompt fora do inglês volta ao modelo; o que está entre aspas pode ficar
   assert.equal(looksForeign('un château ancien avec des tours dans la brume'), true)
   assert.match(readPlan('{"reply":"x","steps":[{"tool":"image","prompt":"uma rua de Paris com luz da manhã"}]}', none).errors?.[0] ?? '', /"prompt" must be in English/)
 })
+
+test('nome próprio em inglês com Las, Les, El não conta como outro idioma', () => {
+  assert.equal(looksForeign('a Les Paul guitar on a stage in Las Vegas at night'), false)
+  assert.equal(looksForeign('a dusty road near El Paso, Los Angeles skyline far away'), false)
+  assert.equal(looksForeign('una guitarra con luz azul'), true)
+})
+
+test('o que falta, com mais de um: abrir uma imagem antes do Klein', async () => {
+  const neither = { lang: 'English', open: null, video: false, klein: false }
+  const answers = ['{"reply":"x","steps":[{"tool":"relight","from":"open","light":"night"}]}', '{"reply":"x","steps":[]}']
+  let n = 0
+  const made = await makePlan('make it night', neither, async () => answers[n++] ?? answers[1])
+  assert.equal(made.lack, 'open')
+})

@@ -73,8 +73,10 @@ export interface AgentTurn {
   error?: string
   /** O passo que falhou (para tentar de novo dali). */
   failedAt?: number
-  /** Já tentou de novo sozinho depois de uma conferência que reprovou (com "rodar sem perguntar"): só uma vez. */
+  /** Já tentou de novo sozinho depois de uma conferência que reprovou (com "rodar sem perguntar"): só uma vez por pedido. */
   retried?: boolean
+  /** Pedido feito com "rodar sem perguntar" ligado: só esses tentam de novo sozinhos. */
+  auto?: boolean
   /** Quando começou a pensar (para o tempo na tela). */
   since?: number
 }
@@ -166,12 +168,10 @@ export function stepText(step: AgentStep, withSource = true): string {
  * de imagem) e como ficou. "Agora em aquarela" precisa saber de que era a imagem.
  */
 function memoryOf(t: AgentTurn): string {
-  const steps = (t.plan?.steps ?? []).map(s => {
-    const detail = s.prompt ?? s.change ?? s.text ?? ''
-    return detail ? `${stepText(s, false)}: ${detail}` : stepText(s, false)
-  })
+  // Só os prompts que geraram (edição e luz já estão no texto do passo); tudo em até 800 caracteres, o que o modelo recebe.
+  const steps = (t.plan?.steps ?? []).map(s => (s.prompt ? `${stepText(s, false)}: ${s.prompt.slice(0, 300)}` : stepText(s, false)))
   const ran = t.state === 'done' ? '' : t.state === 'ready' ? ' (not run yet)' : t.state === 'stopped' || t.state === 'error' ? ' (did not finish)' : ''
-  return [t.text, steps.length ? `(${steps.join('; ')})${ran}` : '', t.review ? `Result: ${t.review.reply}` : ''].filter(Boolean).join(' ')
+  return [t.text.slice(0, 200), steps.length ? `(${steps.join('; ')})${ran}` : '', t.review ? `Result: ${t.review.reply.slice(0, 200)}` : ''].filter(Boolean).join(' ').slice(0, 800)
 }
 
 /** Ícone da linha do registro: gira enquanto roda, vira visto ou alerta no fim. */
@@ -281,7 +281,8 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   const patch = (id: string, change: Partial<AgentTurn> | ((t: AgentTurn) => Partial<AgentTurn>)) =>
     setTurns(all => all.map(t => (t.id === id ? { ...t, ...(typeof change === 'function' ? change(t) : change) } : t)))
 
-  async function send(words: string) {
+  /** Manda um pedido. retry: é a nova tentativa automática de um pedido que não saiu (essa não tenta de novo sozinha). */
+  async function send(words: string, retry = false) {
     const request = words.trim()
     // Um pedido por vez: enquanto um plano roda, o próximo espera (pensar e escolher a imagem dividem o mesmo cancelar).
     if (!request || busy || running) return
@@ -295,7 +296,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     const last = [...turns].reverse().find(t => t.role === 'agent' && t.results?.some(r => r?.length))
     const recent = (last?.results ?? []).filter((r): r is Entry[] => !!r?.length).map(r => r.filter(e => e.kind !== 'video')).filter(r => r.length).pop() ?? []
     const id = crypto.randomUUID()
-    setTurns(all => [...all, { id: crypto.randomUUID(), role: 'person', text: request }, { id, role: 'agent', text: '', request, state: 'thinking', activity: [], since: Date.now() }])
+    setTurns(all => [...all, { id: crypto.randomUUID(), role: 'person', text: request }, { id, role: 'agent', text: '', request, state: 'thinking', activity: [], since: Date.now(), auto, retried: retry }])
     try {
       const plan = await window.api.agentPlan({ request, open: open?.file ?? null, history, turn: id, recent: recent.slice(0, 4).map(e => e.file), template: prefs.template })
       const ready = plan.steps.length > 0
@@ -375,9 +376,9 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   useEffect(() => {
     if (!auto || busy || running) return
     const t = turns[turns.length - 1]
-    if (t?.role !== 'agent' || t.retried || !t.review || t.review.ok || !t.review.fix) return
+    if (t?.role !== 'agent' || !t.auto || t.retried || !t.review || t.review.ok || !t.review.fix) return
     patch(t.id, { retried: true })
-    void send(t.review.fix)
+    void send(t.review.fix, true)
   }, [turns, auto, busy, running])
 
   function stop(t: AgentTurn) {
