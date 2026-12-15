@@ -24,6 +24,7 @@ import { ActionError, anyObject, bool, bytes, check, createActions, fromArgs, in
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
+import { BRAINS, brainGraph, makePlan, readPlan, REPLY_LANGS, toAction } from './engine/agent.mjs'
 import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
 import os from 'node:os'
 import nodeNet from 'node:net'
@@ -1760,6 +1761,120 @@ createAction(
       startSize: size,
       light: { name: light, text: light ? '' : text, ...(!light && sent !== text ? { english: sent } : {}) },
     })
+  },
+)
+
+// FramesUI Agent (src/engine/agent.mjs): a pessoa pede em palavras, o modelo de texto local monta o plano, a pessoa confirma e
+// cada passo roda como uma ação do registro, na fila, com origin 'agent'. Planejar e rodar só pela janela (ui: true): agentes de
+// fora usam o MCP.
+/** O melhor modelo de texto instalado para planejar (BRAINS, medido com npm run eval:agent). */
+async function agentBrain() {
+  if (!engine) return null
+  const have = await options(engine.url, 'CLIPLoader', 'clip_name')
+  for (const [file, type] of BRAINS) {
+    const name = have.find(f => path.basename(f) === file)
+    if (name) return { name, type }
+  }
+  return null
+}
+/** O modelo de vídeo está no PC: só então o agente oferece vídeo. */
+async function videoReady() {
+  const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
+  if (!t) return false
+  const have = await installed(t.models.map(m => m.directory))
+  return t.models.every(m => have.get(m.directory)?.has(m.name))
+}
+const agentMessage = obj({ role: oneOf(['person', 'agent']), text: str(2000) }, ['role', 'text'])
+action(
+  'frames:agent-plan',
+  {
+    name: 'agent.plan',
+    description: 'Turn a request in words into a short plan of FramesUI steps, with the local text model. Nothing runs until the person confirms.',
+    risk: 'read',
+    ui: true,
+    args: ['...'],
+    input: obj({ request: str(2000), open: orNull(str(300)), history: list(agentMessage, 12) }, ['request']),
+  },
+  async ({ request, open, history = [] }) => {
+    await boot()
+    const text = String(request).trim()
+    if (!text) throw new Error(tr('Write what you want.'))
+    const brain = await agentBrain()
+    if (!brain || !engine) throw new Error(tr('The agent needs a local text model. Download any current image model first: they come with one.'))
+    // A imagem aberta: só um resultado do histórico que ainda está no disco.
+    const entry = open ? readHistory().find(e => e.file === path.basename(String(open))) : null
+    const seen = entry && existsSync(outputFile(entry.file)) ? entry : null
+    /** @type {import('./engine/agent.mjs').Situation} */
+    const s = {
+      lang: REPLY_LANGS[getLang()] ?? 'English',
+      open: seen ? { title: seen.prompt, width: seen.width, height: seen.height, kind: seen.kind === 'video' ? 'video' : 'image' } : null,
+      video: await videoReady(),
+      history,
+    }
+    const job = track('agent:plan')
+    const url = engine.url
+    try {
+      const started = Date.now()
+      const made = await makePlan(text, s, async (system, prompt) => {
+        /** @type {unknown} */
+        let answer
+        await runGraph(url, brainGraph(brain.name, brain.type, system, prompt), undefined, undefined, undefined, job.queued, { signal: job.signal, onOutputs: o => (answer = o.out?.text?.[0]) })
+        return String(answer ?? '')
+      })
+      writeLog(`Agent: plan with ${made.plan.steps.length} steps in ${Date.now() - started} ms (${made.tries} tries).`)
+      // Pediu o que não há: a resposta é da tela, no idioma dela.
+      const reply =
+        made.lack === 'open'
+          ? tr('Open an image first (in the Image tab or the History), then ask again. Or ask for a new one.')
+          : made.lack === 'video'
+            ? tr('The video model is not on this computer yet: download it in the Video tab, then ask again.')
+            : made.plan.reply
+      return { ...made.plan, reply, open: seen ? seen.file : null }
+    } catch (err) {
+      if (job.signal.aborted) throw new Error(tr('Canceled.'))
+      if (err && typeof err === 'object' && 'planErrors' in err) {
+        writeLog(`Agent: ${String(/** @type {any} */ (err).message)}`)
+        throw new Error(tr('The agent could not turn that into steps. Try saying it another way.'))
+      }
+      throw err
+    } finally {
+      job.done()
+    }
+  },
+)
+action('frames:agent-cancel', { name: 'agent.cancel', description: 'Stop the plan being made.', risk: 'create', ui: true, input: obj() }, () => {
+  const job = jobs.get('agent:plan')
+  if (!job) return
+  job.ctrl.abort()
+  if (job.id) void cancelEngineJob(job.id)
+})
+// Um passo do plano já confirmado: a janela resolve "from" (o arquivo da imagem aberta ou do passo anterior) e o manda aqui.
+createAction(
+  'frames:agent-step',
+  {
+    name: 'agent.step',
+    description: 'Run one confirmed step of an agent plan, as the matching FramesUI action.',
+    risk: 'create',
+    ui: true,
+    args: ['...'],
+    input: obj({ step: anyObject, source: orNull(str(300)), template: orNull(str(200)), model: str(500) }, ['step']),
+  },
+  async ({ step, source, template, model }, { job }) => {
+    // O passo passa de novo pela conferência do plano, sozinho: "from" já virou o arquivo.
+    const alone = { ...step, ...(step?.from !== undefined ? { from: 'open' } : {}) }
+    // Passo sem "from" não parte de nada: um arquivo mandado junto é ignorado (um vídeo viraria o primeiro quadro).
+    const file = source && step?.from !== undefined ? path.basename(String(source)) : null
+    const entry = file ? readHistory().find(e => e.file === file) : null
+    if (file && (!entry || !existsSync(outputFile(file)))) throw new Error(tr('That image is no longer in the history.'))
+    const read = readPlan(JSON.stringify({ reply: '-', steps: [alone] }), {
+      lang: 'English',
+      open: entry ? { title: entry.prompt, width: entry.width, height: entry.height, kind: entry.kind === 'video' ? 'video' : 'image' } : null,
+      video: await videoReady(),
+    })
+    if (!read.plan) throw new Error(`${tr('Invalid request.')} ${read.errors.join(' ')}`)
+    const call = toAction(read.plan.steps[0], file, { template, model })
+    if (call.frame) call.input.image = new Uint8Array(readFileSync(outputFile(call.frame)))
+    return actions.call(call.name, call.input, { origin: 'agent', job, confirm: askWindow })
   },
 )
 

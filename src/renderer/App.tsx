@@ -52,11 +52,12 @@ import { VIDEO_SIZES } from '../engine/video.mjs'
 import { MAX_REFS } from '../engine/reference.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
 import { LoopButton } from './Loop'
+import { AgentChat, type AgentTurn } from './AgentChat'
 import { ExpandIcon, ExpandMenu, openMenu, RelightIcon, RelightMenu } from './Retouch'
 import { AgentAsks, AgentsSettings } from './Agents'
 import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, ExpandFormat, GenerateParams, Light, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
-type View = 'image' | 'video' | 'flow' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
+type View = 'image' | 'video' | 'flow' | 'agent' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
 const FORMATS = [
   { key: '16:9', label: msg('Widescreen'), w: 18, h: 10, size: [1344, 768] },
@@ -217,6 +218,9 @@ export function App() {
   const [style, setStyle] = useState('')
   const [negative, setNegative] = useState('')
   const [model, setModel] = useState('')
+  // FramesUI Agent: a conversa e a imagem em que ele trabalha ficam aqui, para trocar de página sem perder.
+  const [agentTurns, setAgentTurns] = useState<AgentTurn[]>([])
+  const [agentOpen, setAgentOpen] = useState<Entry | null>(null)
   const [format, setFormat] = useState('16:9')
   const [quality, setQuality] = useState<'draft' | 'full'>('full')
   const [steps, setSteps] = useState(25)
@@ -1806,6 +1810,11 @@ export function App() {
             },
             homeActive,
           )}
+          {nav('agent', tr('Agent'), 'agent', () => {
+            // Entrar no agente: ele trabalha na imagem que estava no palco, se ainda não tem uma.
+            setAgentOpen(o => o ?? (current && current.kind !== 'video' && !current.tool?.includes('loop') ? current : null))
+            go('agent')
+          })}
           {nav('templates', tr('Templates'), 'templates')}
           {nav('history', tr('History'), 'history')}
           {nav('favorites', tr('Favorites'), 'favorites')}
@@ -1959,6 +1968,24 @@ export function App() {
             onIncomingDone={clearIncoming}
             onSaved={addSaved}
             onNeedExtension={needExtension}
+          />
+        ) : view === 'agent' ? (
+          <AgentChat
+            turns={agentTurns}
+            setTurns={setAgentTurns}
+            open={agentOpen}
+            setOpen={setAgentOpen}
+            prefs={{ template: tplName, model: tplName ? '' : model }}
+            enqueue={run => setRuns(list => [...list, run])}
+            leave={leave}
+            onResults={entries => {
+              addSaved(entries)
+              setAnnounce(entries[0]?.kind === 'video' ? tr('Done: video generated.') : tr('Done: image generated.'))
+            }}
+            onShow={e => {
+              show(e)
+              go(e.kind === 'video' ? 'video' : 'image')
+            }}
           />
         ) : view === 'templates' ? (
           <Templates boot={boot} onUse={openApp} onNodes={openTemplate} onExtension={needExtension} />

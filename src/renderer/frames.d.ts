@@ -249,6 +249,30 @@ export type EditInfo = ToolInfo & { title: string; toGet: number }
 /** maxPixels: o maior resultado aceito. */
 export type UpscaleInfo = ToolInfo & { maxPixels: number }
 /** Imagem que uma ferramenta recebe. file: do histórico; image: foto do PC. */
+/** FramesUI Agent (src/engine/agent.mjs). from: 'open' ou o número de um passo anterior. */
+export type AgentTool = 'image' | 'video' | 'edit' | 'upscale' | 'cutout' | 'expand' | 'relight'
+export interface AgentStep {
+  tool: AgentTool
+  from?: 'open' | number
+  prompt?: string
+  count?: number
+  format?: string
+  seconds?: number
+  change?: string
+  factor?: number
+  text?: string
+  light?: Light
+}
+export interface AgentPlan {
+  reply: string
+  steps: AgentStep[]
+  /** O arquivo que "open" quer dizer, ou null. */
+  open: string | null
+}
+export interface AgentMessage {
+  role: 'person' | 'agent'
+  text: string
+}
 export type ToolSource = { file: string } | { image: Uint8Array; name: string; width: number; height: number }
 
 /** Andamento de um pedido das abas Imagem e Vídeo. start: saiu da fila e começou a rodar. */
@@ -319,6 +343,10 @@ declare global {
       cutout(run: string, input: ToolSource): Promise<Entry>
   expand(run: string, input: (ToolSource & { format: ExpandFormat; text: string }) | { again: string }): Promise<Entry>
   relight(run: string, input: (ToolSource & { light: Light | null; text: string }) | { again: string }): Promise<Entry>
+  /** FramesUI Agent: o pedido vira um plano (nada roda); cada passo confirmado roda na fila como a ação dele. */
+  agentPlan(input: { request: string; open: string | null; history: AgentMessage[] }): Promise<AgentPlan>
+  agentCancel(): Promise<void>
+  agentStep(run: string, input: { step: AgentStep; source: string | null; template: string | null; model: string }): Promise<Entry | Entry[]>
       /** paint: PNG com branco onde mudar, ou null para a imagem toda; again: edição para refazer com outra seed. */
       edit(run: string, input: (ToolSource & { text: string; paint: Uint8Array | null }) | { again: string }): Promise<Entry>
   reference(run: string, input: ReferenceParams): Promise<Entry[]>

@@ -29,8 +29,9 @@ try {
   app = await launch()
   const { cdp, js, shot, waitFor } = app
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
-  const nav = async i => {
-    await js(`document.querySelectorAll('.nav-item')[${i}].click()`)
+  // Pelo ícone, não pela posição: item novo na lateral não muda o que a prova abre.
+  const nav = async (/** @type {string} */ icon) => {
+    await js(`(() => { const b = document.querySelector('.nav-item:has([data-icon=${icon}])'); if (!b) throw new Error('Item da lateral sumiu: ${icon}'); b.click() })()`)
     await sleep(700)
   }
   const pick = async value => {
@@ -51,7 +52,7 @@ try {
   const cut = {}
   for (const lang of Object.keys(LANGS)) {
     setLang(lang)
-    await nav(6)
+    await nav('settings')
     await waitFor('tela de Ajustes', '!!document.querySelector(".field.lang select")', 10)
     await pick(lang)
     await waitFor(`Ajustes em ${lang}`, `document.querySelector('.settings h1').innerText === ${JSON.stringify(tr('Settings'))} && document.documentElement.lang === '${lang}'`, 20)
@@ -66,7 +67,8 @@ try {
     if (home.texto !== PROMPT) throw new Error(`Trocar para ${lang} apagou o que estava digitado.`)
     if (home.gerar !== tr('Generate') || home.abas[0] !== tr('Image')) throw new Error(`Início fora de ${lang}: ${JSON.stringify(home)}`)
     await shot(`idioma-${lang}-inicio`)
-    if (await js('!!document.querySelector(".film")')) await js('document.querySelector(".recent .grid button").click()')
+    // Uma imagem gerada (resultado de ferramenta, como o recorte, não tem Editar): outra prova pode ter deixado um por último.
+    if (await js('!!document.querySelector(".film")')) await js(`[...document.querySelectorAll('.recent .grid button')].find(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? '')).click()`)
     cut[lang].push(...(await js(CUT)))
     // O editor de imagem tem a barra mais cheia: entra e sai, aqui e na janela mínima.
     await waitFor(`Editar em ${lang}`, `[...document.querySelectorAll('.result .btn')].some(b => b.innerText.trim() === ${JSON.stringify(tr('Edit'))})`, 60)
@@ -87,7 +89,7 @@ try {
     cut[lang].push(...(await js(CUT)).map(t => 'janela mínima, ' + t))
     await cdp('Emulation.clearDeviceMetricsOverride')
 
-    await nav(1)
+    await nav('templates')
     await waitFor(`fluxos prontos em ${lang}`, `document.querySelectorAll('.tpl').length > 50 && document.querySelector('.templates h1').innerText === ${JSON.stringify(tr('Templates'))}`, 60)
     const sample = await js(`[...document.querySelectorAll('.tpl')][0].innerText.replace(/\\n+/g, ' | ').slice(0, 140)`)
     const goals = await js(`[...document.querySelectorAll('.chips .chip-count')].map(c => Number(c.innerText))`)
@@ -106,10 +108,10 @@ try {
     await shot(`idioma-${lang}-editor`)
     cut[lang].push(...(await js(CUT)))
 
-    for (const i of [4, 5]) {
-      await nav(i)
-      await waitFor(`página ${i} carregada`, `!!document.querySelector('${i === 4 ? '.model-row' : '.ext-list li'}')`, 30)
-      await shot(`idioma-${lang}-${i === 4 ? 'modelos' : 'extensoes'}`)
+    for (const [icon, ready, name] of [['models', '.model-row', 'modelos'], ['agent', '.agent-empty .chips button', 'agente'], ['extensions', '.ext-list li', 'extensoes']]) {
+      await nav(icon)
+      await waitFor(`página ${name} carregada`, `!!document.querySelector('${ready}')`, 30)
+      await shot(`idioma-${lang}-${name}`)
       cut[lang].push(...(await js(CUT)))
     }
     // Sobra em português numa tela de outro idioma (textos que o usuário escreveu e nomes próprios ficam de fora).
@@ -122,7 +124,7 @@ try {
   }
   if (Object.values(cut).some(c => c.length)) throw new Error('Há texto cortado (lista acima).')
 
-  await nav(6)
+  await nav('settings')
   await pick(before)
   await sleep(800)
   if (settings().lang !== before) throw new Error('O idioma de antes não voltou.')

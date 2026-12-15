@@ -456,6 +456,14 @@ h2 {
   .dot.three {
     animation-delay: 0.32s;
   }
+  .spark {
+    animation: i-spark 0.8s var(--glide);
+  }
+}
+@keyframes i-spark {
+  40% {
+    transform: rotate(90deg) scale(1.35);
+  }
 }
 @keyframes i-roof {
   35% {
@@ -3318,4 +3326,209 @@ input[type='checkbox']:checked {
   background: var(--raised);
   color: var(--text);
   font-weight: 600;
+}
+/* FramesUI Agent (AgentChat.tsx): a conversa numa coluna, o plano em cartão e a caixa de texto presa embaixo. */
+.page.agent {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(100%, 820px);
+  margin: 0 auto;
+}
+.agent-log {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-height: 0;
+  padding: 8px 4px 16px;
+  overflow-y: auto;
+  list-style: none;
+}
+.agent-empty {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  padding: 18px 20px;
+  border-radius: var(--r-l);
+  background: var(--slab);
+  box-shadow: var(--slab-shadow);
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+.agent-person {
+  justify-self: end;
+  max-width: 75%;
+  padding: 10px 16px;
+  border-radius: var(--r-l) var(--r-l) 6px var(--r-l);
+  background: var(--raised);
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.agent-turn {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  max-width: 92%;
+  color: var(--text);
+  text-wrap: pretty;
+}
+.agent-thinking {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-2);
+}
+.agent-thinking .dots {
+  width: 22px;
+  height: 6px;
+  background: radial-gradient(circle closest-side, var(--accent) 90%, transparent) 0 50% / 6px 6px repeat-x;
+  animation: agent-dots 1s steps(4) infinite;
+  clip-path: inset(0 100% 0 0);
+}
+@keyframes agent-dots {
+  to {
+    clip-path: inset(0 -10% 0 0);
+  }
+}
+.agent-plan {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: var(--r-l);
+  background: var(--slab);
+  box-shadow: var(--slab-shadow);
+}
+/* O número do passo (o plano diz "a partir do passo 1"): desenhado, porque item em grade perde o marcador da lista. */
+.agent-plan > ol {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.agent-plan > ol > li {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding-left: 34px;
+  color: var(--text-2);
+  counter-increment: step;
+}
+.agent-plan > ol > li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  background: var(--track);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.3s var(--ease), color 0.3s var(--ease);
+}
+.agent-plan > ol > li[data-now]::before {
+  background: rgb(255 106 26 / 0.2);
+  color: var(--accent);
+}
+.agent-plan > ol > li[data-done]::before {
+  background: var(--accent);
+  color: #1a0d05;
+}
+.agent-plan li b {
+  color: var(--text);
+  font-weight: 600;
+}
+.agent-plan li small {
+  color: var(--text-3);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.agent-plan li[data-now] b {
+  color: var(--accent);
+}
+.agent-plan li[data-now] b::after {
+  content: ' …';
+}
+.agent-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.agent-results button {
+  width: 92px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--r-s);
+  background: repeating-conic-gradient(#2a2a30 0 25%, #1b1b20 0 50%) 0 0 / 14px 14px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+.agent-results img,
+.agent-results video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s var(--ease);
+}
+.agent-results button:hover img {
+  transform: scale(1.06);
+}
+.agent-actions {
+  display: flex;
+  gap: 8px;
+}
+.agent-note {
+  color: var(--text-3);
+}
+.agent-error {
+  color: var(--danger, #ff7a6b);
+}
+.agent-composer {
+  display: grid;
+  gap: 8px;
+}
+.agent-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 2px;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+.agent-open img,
+.agent-open video {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: repeating-conic-gradient(#2a2a30 0 25%, #1b1b20 0 50%) 0 0 / 10px 10px;
+  object-fit: cover;
+}
+.agent-open span {
+  display: grid;
+  min-width: 0;
+}
+.agent-open b {
+  overflow: hidden;
+  color: var(--text-2);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-composer .composer-row {
+  justify-content: space-between;
+  margin-top: 0;
+}
+.agent-auto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 13px;
 }

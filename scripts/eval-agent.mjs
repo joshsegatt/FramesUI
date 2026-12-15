@@ -1,0 +1,74 @@
+// Avaliação do FramesUI Agent no motor de verdade: cada caso de test/agent-evals/cases.json vira um plano com o modelo de texto local
+// e é conferido contra o esperado. Precisa de placa de vídeo. Uso: npm run eval:agent [-- --model <arquivo>] [-- --only <trecho do pedido>]
+// Rodar a cada mudança no prompt (src/engine/agent.mjs) ou no modelo. Sai com erro abaixo da meta.
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import path from 'node:path'
+import { brainGraph, makePlan, scorePlan } from '../src/engine/agent.mjs'
+import { options, runGraph } from '../src/engine/client.mjs'
+import { startEngine } from '../src/engine/run.mjs'
+import { TRANSLATORS } from '../src/engine/translate.mjs'
+
+/** Meta: planos certos de ponta a ponta (passos, ordem e campos). */
+const GOAL = 0.85
+const arg = (/** @type {string} */ name) => {
+  const i = process.argv.indexOf(name)
+  return i > 0 ? process.argv[i + 1] : undefined
+}
+const root = path.join(import.meta.dirname, '..')
+const { open, cases } = JSON.parse(readFileSync(path.join(root, 'test', 'agent-evals', 'cases.json'), 'utf8'))
+const only = arg('--only')
+const list = cases.filter((/** @type {any} */ c) => !only || c.request.includes(only))
+
+const engine = await startEngine({ log: () => {} })
+let failed = false
+try {
+  const have = await options(engine.url, 'CLIPLoader', 'clip_name')
+  const wanted = arg('--model')
+  const brains = TRANSLATORS.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type })).filter(b => b.name && (!wanted || path.basename(b.name) === wanted))
+  if (!brains.length) throw new Error('No local text model to evaluate.')
+  /** @type {Record<string, unknown>[]} */
+  const report = []
+  for (const brain of brains) {
+    const complete = async (/** @type {string} */ system, /** @type {string} */ prompt) => {
+      /** @type {unknown} */
+      let answer
+      await runGraph(engine.url, brainGraph(/** @type {string} */ (brain.name), brain.type, system, prompt), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
+      return String(answer ?? '')
+    }
+    let right = 0
+    let repaired = 0
+    const started = Date.now()
+    for (const c of list) {
+      const s = { lang: c.lang, open: c.open ? open : null, video: !!c.video, history: [] }
+      const t0 = Date.now()
+      let misses
+      /** @type {any} */
+      let plan = null
+      try {
+        const made = await makePlan(c.request, s, complete)
+        plan = made.plan
+        if (made.tries > 1) repaired++
+        misses = scorePlan(plan, c.expect)
+      } catch (err) {
+        misses = [/** @type {Error} */ (err).message]
+      }
+      const ms = Date.now() - t0
+      if (!misses.length) right++
+      else console.log(`  x [${c.lang}] ${c.request}${c.open ? ' (open)' : ''}: ${misses.join('; ')}`)
+      report.push({ brain: path.basename(/** @type {string} */ (brain.name)), request: c.request, lang: c.lang, ok: !misses.length, misses, ms, plan })
+    }
+    const rate = right / list.length
+    const per = Math.round((Date.now() - started) / list.length / 100) / 10
+    console.log(`${path.basename(/** @type {string} */ (brain.name))}: ${right}/${list.length} (${Math.round(rate * 100)}%), ${repaired} repaired, ${per}s per request`)
+    if (rate < GOAL) failed = true
+  }
+  mkdirSync(path.join(root, '.verify'), { recursive: true })
+  writeFileSync(path.join(root, '.verify', 'agent-eval.json'), JSON.stringify(report, null, 2))
+} finally {
+  await engine.stop()
+}
+if (failed) {
+  console.log(`eval:agent: below the goal (${GOAL * 100}%)`)
+  process.exit(1)
+}
+console.log('eval:agent: ok')
