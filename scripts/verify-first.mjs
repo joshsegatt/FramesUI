@@ -65,6 +65,7 @@ cutCopy(path.join(models, 'vae/ae.safetensors'), path.join(data, 'models/vae/ae.
 cutCopy(path.join(models, 'background_removal/birefnet.safetensors'), path.join(data, 'models/background_removal/birefnet.safetensors.part'), 20 * 2 ** 20)
 
 process.env.FRAMES_HOME = home
+process.env.FRAMES_TEST_IDLE_MS = '20000' // o GIF é pedido com o motor dormindo (no app de verdade, 10 minutos)
 let app
 try {
   app = await launch()
@@ -211,6 +212,8 @@ try {
     fail(history().length === total + 1 && made.tool === 'loop' && made.prompt === video.prompt, `${format}: deveria entrar um item no histórico, do vídeo.`)
     return { made, bytes, meta }
   }
+  // Motor dormindo: o GIF tem de acordá-lo, como qualquer geração.
+  await waitFor('motor dormindo antes do GIF', 'document.querySelector(".foot .ready")?.dataset.engine === "asleep"', 90)
   const gif = await makeLoop('GIF', 'Médio', '70-menu-gif')
   fail(gif.bytes.subarray(0, 6).toString() === 'GIF89a' && gif.made.width === 480 && gif.made.height === 264, 'O GIF deveria ter 480x264.')
   fail(/^GIF · animado, sem som · 480×264/.test(gif.meta), `Legenda do GIF errada: ${gif.meta}`)
