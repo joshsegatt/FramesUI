@@ -21,6 +21,7 @@ import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, readExtensions, removeExtension, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
 import { anyObject, bool, bytes, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
+import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import os from 'node:os'
 
 // Um Frames só: dois abertos seriam dois motores disputando a placa e o mesmo histórico. O segundo traz a janela do primeiro e sai.
@@ -1659,6 +1660,70 @@ createAction(
     startSize: [width, height],
     mask: paintFile,
   })
+  },
+)
+
+// Referências (src/engine/reference.mjs): imagem nova guiada por 1 a 3 fotos, cada uma com um papel. Cada foto é do histórico
+// (file), do PC (image, com nome e tamanho) ou, na variação, a mesma de antes (imageName, já na pasta de entrada).
+createAction(
+  'frames:reference',
+  {
+    name: 'image.reference',
+    description: 'Generate an image guided by 1 to 3 reference images, each a character (keeps the person), a style or a product (FLUX.2 Klein).',
+    risk: 'create',
+    args: ['...'],
+    input: obj(
+      {
+        prompt: str(),
+        add: str(1000),
+        format: str(10),
+        quality: oneOf(['draft', 'full']),
+        seed: orNull(int(0)),
+        refs: list(obj({ ...sourceFields, imageName: str(300), kind: oneOf([...REF_KINDS]) }, ['kind']), MAX_REFS),
+        params: anyObject,
+      },
+      ['prompt', 'refs'],
+    ),
+  },
+  async (input, { job: { run, english } }) => {
+  const info = await editInfo()
+  if (!info) throw new Error(tr('The edit model did not come with the installed engine.'))
+  if (info.missing) throw new Error(tr('Download FLUX.2 Klein first: it is the model that follows the references.'))
+  const prompt = String(input?.prompt ?? '').trim().slice(0, 5000)
+  if (!prompt) throw new Error(tr('Write what you want to generate.'))
+  const given = Array.isArray(input?.refs) ? input.refs.slice(0, MAX_REFS) : []
+  if (!given.length) throw new Error(tr('Add at least one reference image.'))
+  /** @type {{ image: string, kind: import('./engine/reference.mjs').RefKind, width: number, height: number }[]} */
+  const refs = []
+  for (const r of given) {
+    const kind = REF_KINDS.includes(r?.kind) ? r.kind : 'style'
+    if (r?.imageName) {
+      const image = path.basename(String(r.imageName))
+      if (!existsSync(path.join(inputDir, image))) throw new Error(tr('The input image from that generation is no longer on this computer.'))
+      refs.push({ image, kind, width: Number(r.width), height: Number(r.height) })
+      continue
+    }
+    const source = toolSource(r)
+    const [w, h] = source.entry ? [source.entry.width, source.entry.height] : [Number(r?.width), Number(r?.height)]
+    refs.push({ image: await uploadImage(source.bytes, 'frames_referencia', source.entry ? 200 : 25), kind, width: w, height: h })
+  }
+  if (refs.some(r => !(r.width > 0 && r.height > 0 && r.width * r.height <= MAX_PIXELS))) throw new Error(tr('Could not read the size of a reference image.'))
+  let [width, height] = FORMATS[input?.format] ?? FORMATS['1:1']
+  if (input?.quality === 'draft') [width, height] = [snap(width * 0.75), snap(height * 0.75)]
+  const seed = Number.isSafeInteger(input?.seed) && input.seed >= 0 ? input.seed : Math.floor(Math.random() * 2 ** 32)
+  const sent = await english(prompt, EDIT_TEMPLATE)
+  const styled = withStyle(input)
+  const graph = referencePrompt({ refs, encoder: (await editFiles()).encoder, text: styled(sent), seed, width, height })
+  const { outputs, seconds } = await run(graph)
+  const file = outputs.find(o => o.type === 'output' && !o.subfolder)
+  if (!file) throw new Error(tr('The engine finished without returning an image.'))
+  // A variação usa as mesmas fotos, já na pasta de entrada: o pedido guardado leva o nome e o tamanho de cada uma.
+  const saved = keepParams(input?.params)
+  const params = saved?.request ? { ...saved, request: { ...saved.request, refs: refs.map(r => ({ imageName: r.image, kind: r.kind, width: r.width, height: r.height })) } } : undefined
+  /** @type {Entry} */
+  const entry = { file: file.filename, prompt: styled(prompt), ...(sent !== prompt ? { english: styled(sent) } : {}), seed, steps: EDIT_STEPS, cfg: 0, model: EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: ENGINE_TAG, params }
+  addHistory([entry])
+  return [entry]
   },
 )
 

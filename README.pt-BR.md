@@ -105,6 +105,10 @@ Abra um resultado ou uma foto sua, clique em **Editar** e diga o que mudar: tire
 
 Em **Comparar com**, na aba **Imagem**, escolha até mais três dos seus modelos. **Gerar** faz o mesmo pedido em cada um, com a mesma seed, e mostra os resultados lado a lado com o tempo de cada modelo. Todo resultado entra também no Histórico.
 
+### Referências
+
+Adicione até três fotos em **Referências**, na aba **Imagem**, e diga o que manter de cada uma: a pessoa, o estilo ou o produto. O FLUX.2 Klein gera uma imagem nova que mantém isso, como a mesma pessoa em outra cena ou o seu produto num anúncio.
+
 ### Vídeo
 
 Texto para vídeo e imagem para vídeo com o Wan 2.2 ou, com som, o LTX 2.3, em formato widescreen, vertical ou quadrado. Uma imagem inicial vira o primeiro quadro.

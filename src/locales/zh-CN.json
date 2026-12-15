@@ -656,5 +656,21 @@
   "Close comparison": "关闭对比",
   "Back to comparison": "返回对比",
   "Done: comparison ready.": "完成：对比已生成。",
-  "Comparison finished with errors.": "对比已结束，但有错误。"
+  "Comparison finished with errors.": "对比已结束，但有错误。",
+  "References": "参考图",
+  "Reference {0}": "参考图 {0}",
+  "What to keep from reference {0}": "参考图 {0} 要保留的内容",
+  "The person": "人物",
+  "The style": "风格",
+  "The product": "产品",
+  "Remove reference {0}": "移除参考图 {0}",
+  "Add a photo": "添加照片",
+  "Add another photo": "再添加一张",
+  "FLUX.2 Klein generates this image, keeping from each photo what you chose.": "这张图像由 FLUX.2 Klein 生成，保留每张照片中你选择的内容。",
+  "Optional. Keep a person, a style or a product from your photos in the new image.": "可选。在新图像中保留你照片里的人物、风格或产品。",
+  "Use as reference": "用作参考图",
+  "The next image keeps a person, a style or a product from this photo": "下一张图像会保留这张照片中的人物、风格或产品",
+  "Download FLUX.2 Klein first: it is the model that follows the references.": "请先下载 FLUX.2 Klein：它是遵循参考图的模型。",
+  "Add at least one reference image.": "请至少添加一张参考图。",
+  "Could not read the size of a reference image.": "无法读取参考图的尺寸。"
 }

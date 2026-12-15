@@ -1288,6 +1288,33 @@ button.reading[data-on] svg {
   left: 50%;
   translate: -50% 0;
 }
+/* Referências: cada foto com o papel dela e o botão de tirar. */
+.refs {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.refs li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.refs img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: var(--r-s);
+}
+.refs select {
+  min-width: 0;
+}
+.refs .btn.icon {
+  width: 34px;
+  height: 34px;
+}
 .rivals {
   display: flex;
   flex-wrap: wrap;

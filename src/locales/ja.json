@@ -656,5 +656,21 @@
   "Close comparison": "比較を閉じる",
   "Back to comparison": "比較に戻る",
   "Done: comparison ready.": "完了：比較ができました。",
-  "Comparison finished with errors.": "比較はエラーありで終了しました。"
+  "Comparison finished with errors.": "比較はエラーありで終了しました。",
+  "References": "参照画像",
+  "Reference {0}": "参照画像 {0}",
+  "What to keep from reference {0}": "参照画像 {0} から残すもの",
+  "The person": "人物",
+  "The style": "スタイル",
+  "The product": "製品",
+  "Remove reference {0}": "参照画像 {0} を外す",
+  "Add a photo": "写真を追加",
+  "Add another photo": "写真をもう1枚追加",
+  "FLUX.2 Klein generates this image, keeping from each photo what you chose.": "この画像は FLUX.2 Klein が生成し、各写真から選んだものを残します。",
+  "Optional. Keep a person, a style or a product from your photos in the new image.": "任意。写真の人物、スタイル、製品を新しい画像に残します。",
+  "Use as reference": "参照画像として使う",
+  "The next image keeps a person, a style or a product from this photo": "次の画像はこの写真の人物、スタイル、製品を残します",
+  "Download FLUX.2 Klein first: it is the model that follows the references.": "先に FLUX.2 Klein をダウンロードしてください：参照画像に従うモデルです。",
+  "Add at least one reference image.": "参照画像を1枚以上追加してください。",
+  "Could not read the size of a reference image.": "参照画像のサイズを読み取れませんでした。"
 }

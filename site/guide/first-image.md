@@ -52,3 +52,5 @@ Under the image you have the text, the model, the size, the steps, the seed and 
 Click **Generate** as many times as you like, with different texts. One runs and the others wait in the **Queue**, at the top, where each one can be canceled. If you go do something else, Windows tells you when the queue is done.
 
 To see the same prompt in several of your models, side by side, see [Compare models](./compare).
+
+To keep a person, a style or a product from your own photos, see [References](./references).

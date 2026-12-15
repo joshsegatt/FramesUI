@@ -692,5 +692,21 @@
   "Close comparison": "Закрыть сравнение",
   "Back to comparison": "Вернуться к сравнению",
   "Done: comparison ready.": "Готово: сравнение завершено.",
-  "Comparison finished with errors.": "Сравнение завершилось с ошибками."
+  "Comparison finished with errors.": "Сравнение завершилось с ошибками.",
+  "References": "Референсы",
+  "Reference {0}": "Референс {0}",
+  "What to keep from reference {0}": "Что сохранить из референса {0}",
+  "The person": "Человека",
+  "The style": "Стиль",
+  "The product": "Товар",
+  "Remove reference {0}": "Убрать референс {0}",
+  "Add a photo": "Добавить фото",
+  "Add another photo": "Добавить ещё фото",
+  "FLUX.2 Klein generates this image, keeping from each photo what you chose.": "Это изображение создаёт FLUX.2 Klein, сохраняя из каждого фото то, что вы выбрали.",
+  "Optional. Keep a person, a style or a product from your photos in the new image.": "Необязательно. Сохраните человека, стиль или товар со своих фото в новом изображении.",
+  "Use as reference": "Использовать как референс",
+  "The next image keeps a person, a style or a product from this photo": "Следующее изображение сохранит человека, стиль или товар с этого фото",
+  "Download FLUX.2 Klein first: it is the model that follows the references.": "Сначала скачайте FLUX.2 Klein: эта модель следует референсам.",
+  "Add at least one reference image.": "Добавьте хотя бы одно фото-референс.",
+  "Could not read the size of a reference image.": "Не удалось прочитать размер фото-референса."
 }
