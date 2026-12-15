@@ -63,7 +63,12 @@ export interface Entry {
   fav?: boolean
   kind?: 'video'
   /** Feita por uma ferramenta a partir de startImage (não de um texto): sem variação nem configurações. */
-  tool?: 'upscale' | 'cutout' | 'edit' | 'loop'
+  tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight'
+  /** Expandir: o formato e o que a pessoa pediu para a área nova (english: o que foi ao modelo). */
+  expand?: { format: ExpandFormat; text: string; english?: string }
+  /** Trocar a luz: a luz pronta, ou a descrita pela pessoa. */
+  light?: { name: Light | null; text: string; english?: string }
+  startSize?: [number, number]
   factor?: 2 | 4
   duration?: number
   engine?: string
@@ -114,6 +119,9 @@ export interface AppRequest {
 
 /** Papel de uma foto nas Referências: a pessoa, o estilo ou o produto que a imagem nova mantém. */
 export type RefKind = 'character' | 'style' | 'product'
+/** Formatos do Expandir e luzes do Trocar a luz (os mesmos de src/engine/expand.mjs e relight.mjs). */
+export type ExpandFormat = 'more' | '1:1' | '4:3' | '3:4' | '16:9' | '9:16'
+export type Light = 'golden' | 'overcast' | 'studio' | 'night' | 'neon' | 'spotlight'
 /** Uma foto das Referências: do histórico (file), do PC (image, com tamanho) ou a mesma de antes (imageName, com tamanho). */
 export type RefImage = { kind: RefKind } & ({ file: string } | { image: Uint8Array; name: string; width: number; height: number } | { imageName: string; width: number; height: number })
 export interface ReferenceParams {
@@ -309,6 +317,8 @@ declare global {
       tools(): Promise<{ upscale: UpscaleInfo | null; cutout: ToolInfo | null; edit: EditInfo | null }>
       upscale(run: string, input: { factor: 2 | 4 } & ToolSource): Promise<Entry>
       cutout(run: string, input: ToolSource): Promise<Entry>
+  expand(run: string, input: (ToolSource & { format: ExpandFormat; text: string }) | { again: string }): Promise<Entry>
+  relight(run: string, input: (ToolSource & { light: Light | null; text: string }) | { again: string }): Promise<Entry>
       /** paint: PNG com branco onde mudar, ou null para a imagem toda; again: edição para refazer com outra seed. */
       edit(run: string, input: (ToolSource & { text: string; paint: Uint8Array | null }) | { again: string }): Promise<Entry>
   reference(run: string, input: ReferenceParams): Promise<Entry[]>

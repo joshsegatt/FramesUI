@@ -101,6 +101,10 @@ Open a result or a photo of yours, click **Edit** and say what to change: remove
 
 **Remove background**, in the actions of a result or of a photo of yours, cuts out the subject and saves a transparent PNG. It takes about a second; the first time, it downloads the model (410 MB).
 
+### Expand and Relight
+
+**Expand** adds more scene around an image, in a new format (square, vertical, widescreen) or with more space, and keeps the original pixels in the middle. **Relight** makes the same image with other lighting: golden hour, night, neon, studio, or one you describe. Both use FLUX.2 Klein, the model of Edit, and take a few seconds.
+
 ### Compare models
 
 Under **Compare with**, in the **Image** tab, pick up to three more of your models. **Generate** makes the same prompt in each one, with the same seed, and shows the results side by side with the time each model took. Every result also goes to History.

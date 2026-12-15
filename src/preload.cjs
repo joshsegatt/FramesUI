@@ -49,6 +49,8 @@ contextBridge.exposeInMainWorld('api', {
   agentAnswer: (/** @type {string} */ id, /** @type {boolean} */ ok) => ipcRenderer.invoke('frames:agent-answer', id, ok),
   cutout: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:cutout', run, input),
   upscale: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:upscale', run, input),
+  expand: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:expand', run, input),
+  relight: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:relight', run, input),
   uploadImage: call('frames:upload-image'),
   entryGraph: call('frames:entry-graph'),
   templateJson: call('frames:template-json'),

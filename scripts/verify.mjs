@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
+import { expandPlan } from '../src/engine/expand.mjs'
 import { launch, sleep } from './cdp.mjs'
 
 const PROMPTS = ['portrait of a red fox in the snow, soft morning light, wildlife photo', 'a small wooden cabin by a mountain lake at dawn, mist, landscape photo']
@@ -353,6 +354,83 @@ try {
   // A edição também tem "Variação": o que mostra a troca é a própria imagem.
   await waitFor('imagem gerada de volta', String.raw`/Frames_\d+_\.png$/.test(document.querySelector(".result > img")?.src ?? "") && document.querySelector(".result > img").complete`, 10)
   await sleep(500)
+
+  {
+  // Expandir e Trocar a luz (o Klein do Editar): lê do disco o tamanho, a claridade média e pontos de uma imagem do histórico.
+  const shown = () => js('decodeURIComponent(document.querySelector(".result > img").src.split("/").pop())')
+  const inspect = async (file, points = []) => {
+    const png = readFileSync(path.join(enginePaths(framesHome()).data, 'output', file)).toString('base64')
+    return js(`(async () => {
+      const b = await createImageBitmap(new Blob([Uint8Array.from(atob('${png}'), c => c.charCodeAt(0))]))
+      const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0)
+      const d = c.getImageData(0, 0, b.width, b.height).data
+      let sum = 0
+      for (let i = 0; i < d.length; i += 4) sum += (d[i] + d[i + 1] + d[i + 2]) / 3
+      return { size: [b.width, b.height], light: Math.round(sum / (d.length / 4)), at: ${JSON.stringify(points)}.map(([x, y]) => [...c.getImageData(x, y, 1, 1).data].slice(0, 3)) }
+    })()`)
+  }
+  const original = await shown()
+  const before = await inspect(original)
+  await clickResult('Expandir')
+  await waitFor('menu do Expandir', '!!document.querySelector("#expand:popover-open")', 5)
+  if (await js('/Baixar/.test(document.querySelector("#expand").innerText)')) console.log('expandir: FLUX.2 Klein não baixado, sem a prova de expandir e trocar a luz')
+  else {
+    const formats = await js('[...document.querySelectorAll("#expand .retouch-grid button")].map(b => b.innerText.replace(/\\n/g, " "))')
+    console.log('expandir:', formats.join(' | '))
+    if (formats.length < 5 || !/^Mais espaço/.test(formats[0])) throw new Error('O Expandir deveria oferecer "Mais espaço" e os formatos que não são o da imagem.')
+    await js(`(() => {
+      const t = document.querySelector('#expand input')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(t, 'um barquinho de madeira')
+      t.dispatchEvent(new Event('input', { bubbles: true }))
+    })()`)
+    await sleep(300)
+    await shot('60-expandir')
+    // O primeiro formato depois de "Mais espaço".
+    const [name, want] = formats[1].split(/ (?=\d+×\d+$)/)
+    await js('document.querySelectorAll("#expand .retouch-grid button")[1].click()')
+    await waitFor('imagem expandida', '/expandida/.test(document.querySelector(".caption-meta")?.innerText ?? "") && !!document.querySelector(".result > img")?.complete || !!document.querySelector(".stage .error")', 300)
+    if (await js('!!document.querySelector(".stage .error")')) throw new Error('Expandir falhou: ' + (await js('document.querySelector(".stage .error").innerText')))
+    await sleep(1300)
+    await shot('61-expandida')
+    const expanded = await shown()
+    // A original volta por cima com os pixels dela: o meio da expandida é o meio da original.
+    const plan = expandPlan(before.size[0], before.size[1], /** @type {any} */ ({ Quadrado: '1:1', Paisagem: '4:3', Retrato: '3:4', Widescreen: '16:9', Vertical: '9:16' })[name])
+    const middle = [plan.box.x + Math.round(plan.box.width / 2), plan.box.y + Math.round(plan.box.height / 2)]
+    const after = await inspect(expanded, [middle])
+    const origin = await inspect(original, [[Math.round(before.size[0] / 2), Math.round(before.size[1] / 2)]])
+    const gap = Math.max(...after.at[0].map((v, k) => Math.abs(v - origin.at[0][k])))
+    console.log('expandida:', name, after.size.join('×'), `(menu: ${want})`, '| meio', JSON.stringify(after.at[0]), 'original', JSON.stringify(origin.at[0]), '|', await js('document.querySelector(".caption-meta").innerText'))
+    if (after.size.join('×') !== want) throw new Error(`A expandida deveria ter o tamanho que o menu mostrou: ${after.size} e ${want}`)
+    if (gap > 24) throw new Error(`O meio da expandida deveria ser a original: diferença de ${gap}`)
+    const buttons = await js('[...document.querySelectorAll(".result figcaption > .btn")].map(b => b.innerText.trim())')
+    if (!buttons.includes('Variação') || buttons.includes('Comparar')) throw new Error('A expandida deveria ter Variação e não Comparar (tamanhos diferentes): ' + buttons.join(' | '))
+
+    // Trocar a luz da imagem gerada: noite deixa a imagem mais escura e o resto igual.
+    await js(`[...document.querySelectorAll('.recent .grid button')].find(b => b.querySelector('img')?.src.endsWith(${JSON.stringify(encodeURIComponent(original))})).click()`)
+    await waitFor('imagem gerada de volta', `document.querySelector(".result > img")?.src.endsWith(${JSON.stringify(encodeURIComponent(original))})`, 10)
+    await clickResult('Trocar a luz')
+    await waitFor('menu do Trocar a luz', '!!document.querySelector("#relight:popover-open")', 5)
+    const lights = await js('[...document.querySelectorAll("#relight .retouch-grid button")].map(b => b.innerText.trim())')
+    console.log('luzes:', lights.join(' | '))
+    if (lights.length !== 6) throw new Error('O Trocar a luz deveria ter 6 luzes prontas.')
+    await sleep(300)
+    await shot('62-trocar-luz')
+    await js('document.querySelector("#relight [data-light=night]").click()')
+    await waitFor('luz trocada', '/luz: Noite/.test(document.querySelector(".caption-meta")?.innerText ?? "") && !!document.querySelector(".result > img")?.complete || !!document.querySelector(".stage .error")', 300)
+    if (await js('!!document.querySelector(".stage .error")')) throw new Error('Trocar a luz falhou: ' + (await js('document.querySelector(".stage .error").innerText')))
+    await sleep(1300)
+    await shot('63-luz-trocada')
+    const night = await inspect(await shown())
+    console.log('luz trocada:', night.size.join('×'), `claridade ${before.light} → ${night.light}`, '|', await js('document.querySelector(".caption-meta").innerText'))
+    if (!(night.light < before.light * 0.8)) throw new Error(`À noite a imagem deveria ficar mais escura: ${before.light} → ${night.light}`)
+    if (Math.abs(night.size[0] / night.size[1] - before.size[0] / before.size[1]) > 0.03) throw new Error('Trocar a luz deveria manter o formato da imagem.')
+    await clickResult('Comparar')
+    await waitFor('original e luz nova lado a lado', '[...document.querySelectorAll(".compare-tag")].map(t => t.innerText).join() === "Original,Luz nova"', 10)
+    await js(`[...document.querySelectorAll('.recent .grid button')].find(b => b.querySelector('img')?.src.endsWith(${JSON.stringify(encodeURIComponent(original))})).click()`)
+    await waitFor('imagem gerada de volta', `document.querySelector(".result > img")?.src.endsWith(${JSON.stringify(encodeURIComponent(original))})`, 10)
+    await sleep(500)
+  }
+  }
 
   // Abrir no Fluxo: o fluxo exato do resultado vai para o editor.
   await clickResult('Abrir no Fluxo')

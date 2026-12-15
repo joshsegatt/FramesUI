@@ -3,6 +3,7 @@ import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { modelName } from './fit'
 import { Mark3D } from './Mark3D'
 import { search } from './search'
+import { lightLabel } from './Retouch'
 import { tr, trn } from '../i18n.mjs'
 import type { Entry } from './frames'
 
@@ -18,6 +19,8 @@ export const facts = (e: Entry) =>
     e.tool === 'cutout' && tr('no background'),
     e.tool === 'edit' && tr('edited'),
     e.tool === 'loop' && tr('animated, no sound'),
+    e.tool === 'expand' && tr('expanded'),
+    e.tool === 'relight' && (e.light?.name ? tr('light: {0}', lightLabel(e.light.name)) : tr('new light')),
     `${e.width}×${e.height}`,
     e.kind === 'video' && e.duration && tr('{0}s of video', e.duration),
     e.steps && tr('{0} steps', e.steps),

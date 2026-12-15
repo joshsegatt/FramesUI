@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { EXPAND_FORMATS, expandPlan, expandPrompt, sameShape } from '../src/engine/expand.mjs'
+import { LIGHT_NAMES, LIGHTS, relightPrompt } from '../src/engine/relight.mjs'
+
+/** Todo nó liga em nós que existem no pedido. @param {Record<string, { class_type: string, inputs: Record<string, unknown> }>} p */
+const linked = p => {
+  for (const n of Object.values(p)) for (const v of Object.values(n.inputs)) if (Array.isArray(v)) assert.ok(v[0] in p, `${n.class_type} liga em ${v[0]}`)
+}
+
+test('expandir: a tela tem o formato pedido, a original inteira no meio e no tamanho dela quando cabe', () => {
+  for (const format of EXPAND_FORMATS) {
+    const { width, height, box } = expandPlan(1344, 768, format)
+    assert.equal(width % 16, 0)
+    assert.equal(height % 16, 0)
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, `${format}: a original cabe`)
+    assert.ok(Math.abs(box.width / box.height - 1344 / 768) < 0.01, `${format}: a original não é esticada`)
+    assert.ok(width * height <= 2_200_000, `${format}: até perto de 2 megapixels`)
+    assert.ok(width * height > box.width * box.height * 1.3, `${format}: há área nova`)
+    // No meio: as sobras dos dois lados diferem no máximo um ponto.
+    assert.ok(Math.abs(width - box.width - 2 * box.x) <= 1 && Math.abs(height - box.height - 2 * box.y) <= 1, `${format}: no meio`)
+  }
+  assert.deepEqual(expandPlan(1344, 768, '1:1'), { width: 1344, height: 1344, box: { x: 0, y: 288, width: 1344, height: 768 } })
+  const tall = expandPlan(1344, 768, '9:16')
+  assert.ok(Math.abs(tall.width / tall.height - 9 / 16) < 0.02)
+  // Imagem pequena sobe para perto de 1 megapixel; o formato que já é o dela vira mais espaço.
+  assert.ok(expandPlan(512, 512, '16:9').width * expandPlan(512, 512, '16:9').height >= 1024 * 1024 * 0.98)
+  assert.ok(sameShape(1344, 768, '16:9') && !sameShape(1344, 768, '1:1') && !sameShape(1344, 768, 'more'))
+  const more = expandPlan(1344, 768, '16:9')
+  assert.ok(more.box.x > 0 && more.box.y > 0, 'mais espaço cresce dos quatro lados')
+})
+
+test('expandir: o miolo fica preso à original, só a borda é gerada e a original volta por cima', () => {
+  const plan = expandPlan(1024, 1024, '16:9')
+  const p = expandPrompt({ image: 'a.png', encoder: 'e', text: 'a small fishing village on the left. ', seed: 7, plan })
+  linked(p)
+  assert.match(p.text.inputs.text, /^Zoom out: .* In the new areas: a small fishing village on the left\. Keep the content of image 1 identical/)
+  assert.ok(!/In the new areas/.test(expandPrompt({ image: 'a.png', encoder: 'e', text: ' ', seed: 7, plan }).text.inputs.text))
+  assert.ok(!/mask|white|gr[ae]y/i.test(p.text.inputs.text), 'o texto não fala da borda: o modelo a copiaria')
+  const { left, top, right, bottom } = /** @type {Record<string, number>} */ (p.pad.inputs)
+  assert.equal(left + right + plan.box.width, plan.width)
+  assert.equal(top + bottom + plan.box.height, plan.height)
+  assert.equal(p.start.class_type, 'SetLatentNoiseMask')
+  assert.deepEqual(p.photoLatent.inputs.pixels, ['fit', 0], 'a referência é a original, sem a borda')
+  assert.deepEqual(p.paste.inputs.source, ['fit', 0])
+  // A emenda some só nos lados que cresceram: em 16:9 a partir do quadrado, esquerda e direita.
+  assert.deepEqual([p.soft.inputs.left, p.soft.inputs.top, p.soft.inputs.right, p.soft.inputs.bottom].map(v => Number(v) > 0), [true, false, true, false])
+  assert.equal(p.save.class_type, 'SaveImage')
+})
+
+test('trocar a luz: a foto inteira, a luz pronta ou a da pessoa, e o resto igual', () => {
+  assert.equal(LIGHT_NAMES.length, 6)
+  const p = relightPrompt({ image: 'a.png', encoder: 'e', light: 'golden', text: '', seed: 3, width: 1344, height: 768 })
+  linked(p)
+  assert.equal(p.text.inputs.text, `Relight this photo with ${LIGHTS.golden}. Keep everything else identical: the same subjects, faces, poses, objects, materials, composition and camera angle. Change only the lighting, shadows and reflections.`)
+  assert.equal(p.start.class_type, 'EmptyFlux2LatentImage')
+  assert.ok(!('before' in p))
+  assert.equal(p.after.class_type, 'SaveImage')
+  const own = relightPrompt({ image: 'a.png', encoder: 'e', light: null, text: 'the red glow of a fireplace on the left.', seed: 3, width: 1344, height: 768 })
+  assert.match(own.text.inputs.text, /^Relight this photo with the red glow of a fireplace on the left\. Keep/)
+  // Sem luz e sem texto, a de estúdio (nunca um pedido vazio).
+  assert.match(relightPrompt({ image: 'a.png', encoder: 'e', light: null, text: ' ', seed: 3, width: 800, height: 600 }).text.inputs.text, /softbox/)
+})

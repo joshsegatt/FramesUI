@@ -22,6 +22,8 @@ import { EXTENSIONS, extensionsFor, installExtension, readExtensions, removeExte
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
 import { ActionError, anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
+import { EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
+import { LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
 import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
 import os from 'node:os'
 import nodeNet from 'node:net'
@@ -1673,6 +1675,91 @@ createAction(
     startSize: [width, height],
     mask: paintFile,
   })
+  },
+)
+
+// Expandir e Trocar a luz (src/engine/expand.mjs, relight.mjs): o Klein do Editar refaz a imagem inteira. again: um resultado da
+// mesma ferramenta para refazer com outra seed, com a mesma original e o mesmo pedido.
+/** @param {any} input @param {'expand' | 'relight'} tool */
+function redoOf(input, tool) {
+  if (!input?.again) return null
+  const old = readHistory().find(e => e.tool === tool && e.file === path.basename(String(input.again)))
+  if (!old?.startImage || !old.startSize || !existsSync(path.join(inputDir, old.startImage))) throw new Error(tr('The input image from that generation is no longer on this computer.'))
+  return old
+}
+/** A imagem que a ferramenta recebe, já na pasta de entrada, e o tamanho dela. @param {any} input @param {Entry | null} old @param {string} prefix */
+async function kleinSource(input, old, prefix) {
+  const info = await editInfo()
+  if (!info) throw new Error(tr('The edit model did not come with the installed engine.'))
+  if (info.missing) throw new Error(tr('Download FLUX.2 Klein first: it is the model that expands and relights.'))
+  if (old?.startImage && old.startSize) return { image: old.startImage, size: old.startSize, title: old.prompt }
+  const source = toolSource(input)
+  const size = /** @type {[number, number]} */ (source.entry ? [source.entry.width, source.entry.height] : [Number(input?.width), Number(input?.height)])
+  if (!(size[0] > 0) || !(size[1] > 0) || size[0] * size[1] > MAX_PIXELS) throw new Error(tr('This image is too large for this tool.'))
+  return { image: await uploadImage(source.bytes, prefix, source.entry ? 200 : 25), size, title: source.title }
+}
+
+createAction(
+  'frames:expand',
+  {
+    name: 'tools.expand',
+    description:
+      'Expand an image: more scene around it, in a new format (1:1, 4:3, 3:4, 16:9, 9:16) or with more space in the same format (more). text: what goes in the new area (optional). again: an earlier expansion to redo with a new seed. FLUX.2 Klein.',
+    risk: 'create',
+    args: ['...'],
+    input: obj({ ...sourceFields, format: oneOf([...EXPAND_FORMATS]), text: str(1000), again: str(300) }),
+  },
+  async (input, { job: { run, english } }) => {
+    const old = redoOf(input, 'expand')
+    const { image, size, title } = await kleinSource(input, old, 'frames_expandir')
+    const format = old?.expand?.format ?? (EXPAND_FORMATS.includes(input?.format) ? input.format : 'more')
+    const text = old ? (old.expand?.text ?? '') : String(input?.text ?? '').trim().slice(0, 1000)
+    const sent = old ? (old.expand?.english ?? text) : text ? await english(text, EDIT_TEMPLATE) : ''
+    const seed = Math.floor(Math.random() * 2 ** 32)
+    const graph = expandPrompt({ image, encoder: (await editFiles()).encoder, text: sent, seed, plan: expandPlan(size[0], size[1], format) })
+    return keepToolResult(await run(graph), {
+      tool: 'expand',
+      prompt: title,
+      seed,
+      steps: EDIT_STEPS,
+      model: EDIT_MODEL,
+      graph,
+      startImage: image,
+      startSize: size,
+      expand: { format, text, ...(sent !== text ? { english: sent } : {}) },
+    })
+  },
+)
+
+createAction(
+  'frames:relight',
+  {
+    name: 'tools.relight',
+    description: `Relight an image: the same picture with other lighting. light: ${LIGHT_NAMES.join(', ')}; or text: the light described in words. again: an earlier relight to redo with a new seed. FLUX.2 Klein.`,
+    risk: 'create',
+    args: ['...'],
+    input: obj({ ...sourceFields, light: oneOf([...LIGHT_NAMES]), text: str(500), again: str(300) }),
+  },
+  async (input, { job: { run, english } }) => {
+    const old = redoOf(input, 'relight')
+    const light = old ? (old.light?.name ?? null) : LIGHT_NAMES.includes(input?.light) ? input.light : null
+    const text = old ? (old.light?.text ?? '') : String(input?.text ?? '').trim().slice(0, 500)
+    if (!light && !text) throw new Error(tr('Pick a light or describe one.'))
+    const { image, size, title } = await kleinSource(input, old, 'frames_luz')
+    const sent = light ? '' : old ? (old.light?.english ?? text) : await english(text, EDIT_TEMPLATE)
+    const seed = Math.floor(Math.random() * 2 ** 32)
+    const graph = relightPrompt({ image, encoder: (await editFiles()).encoder, light, text: sent, seed, width: size[0], height: size[1] })
+    return keepToolResult(await run(graph), {
+      tool: 'relight',
+      prompt: title,
+      seed,
+      steps: EDIT_STEPS,
+      model: EDIT_MODEL,
+      graph,
+      startImage: image,
+      startSize: size,
+      light: { name: light, text: light ? '' : text, ...(!light && sent !== text ? { english: sent } : {}) },
+    })
   },
 )
 

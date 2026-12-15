@@ -1,0 +1,27 @@
+---
+description: Change the lighting of an image in FramesUI, from golden hour to neon, keeping the faces, objects and framing.
+---
+
+# Relight
+
+**Relight** makes the same image with other lighting: golden hour, a cloudy day, studio light, night, neon or a single spotlight. Faces, objects and framing stay the same. Only the light, the shadows and the reflections change.
+
+## How to do it
+
+1. Open an image, or a photo from your computer.
+2. On a result, click **More actions** (the three dots), then **Relight**. On a photo from your computer, click **Relight** under it.
+3. Pick a light:
+   - **Golden hour**: warm, low sun from the side.
+   - **Cloudy day**: soft light, gentle shadows.
+   - **Studio**: clean, even light.
+   - **Night**: cool moonlight, with the lamps of the scene on.
+   - **Neon**: pink and cyan light from the sides.
+   - **Spotlight**: one hard light from above, deep shadows.
+
+   Or write your own under **Or describe the light**, for example *firelight from the left*, and click **Relight**. You can write in your language.
+
+## Good to know
+
+- Relight uses FLUX.2 Klein, the same model as [Edit](./edit). If it is not on your computer yet, the menu offers to download it.
+- The result is about 1 megapixel, in the same format as the image.
+- **Compare** shows the original and the new light side by side. **Variation** makes the same light again, with another result.
