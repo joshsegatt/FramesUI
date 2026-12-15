@@ -801,7 +801,7 @@ try {
   console.log('capa do fluxo:', cover)
   if (!cover.startsWith('Z-Image-Turbo Int8')) throw new Error('O modo simples deveria abrir com a capa do fluxo no palco.')
   await shot('43-capa-do-fluxo')
-  console.log('modo app:', await js('document.querySelector(".app-head b").innerText'), '| aba:', await js('document.querySelector(".app > .top .tabs button[aria-pressed=true]")?.innerText'), '| controles:', await js('[...document.querySelectorAll(".panel .field > span, .panel .field legend")].map(e => e.innerText.split("\\n")[0]).join(", ")'))
+  console.log('modo app:', await js('document.querySelector(".app-head b").innerText'), '| aba:', await js('document.querySelector(".app > .top .tabs button[aria-selected=true]")?.innerText'), '| controles:', await js('[...document.querySelectorAll(".panel .field > span, .panel .field legend")].map(e => e.innerText.split("\\n")[0]).join(", ")'))
   const beforeApp = await generate('a red fox sitting in fresh snow, soft morning light, wildlife photo')
   await waitFor('imagem do Modo App', `!!document.querySelector(".result img") && document.querySelector(".result img").src !== ${JSON.stringify(beforeApp)} || !!document.querySelector(".error")`, 600)
   await sleep(1200)

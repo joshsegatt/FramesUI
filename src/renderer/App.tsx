@@ -1857,9 +1857,33 @@ export function App() {
       </aside>
 
       <header className="top">
-        <div className="tabs slide" role="group" aria-label={tr('Mode')} style={{ '--i': tabIndex, '--n': 3 } as CSSProperties} data-none={tabIndex < 0 || undefined}>
-          {TABS.map(key => (
-            <button key={key} aria-pressed={view === key} onClick={() => go(key)} disabled={key === 'flow' && !boot}>
+        {/* Imagem, Vídeo e Fluxo: pílula no centro da janela; setas trocam o foco, Enter abre (abrir o Fluxo monta o editor). */}
+        <div
+          className="tabs slide mode"
+          role="tablist"
+          aria-label={tr('Mode')}
+          style={{ '--i': tabIndex, '--n': 3 } as CSSProperties}
+          data-none={tabIndex < 0 || undefined}
+          onKeyDown={e => {
+            const keys = { ArrowLeft: -1, ArrowRight: 1, Home: -9, End: 9 } as Record<string, number>
+            if (!(e.key in keys)) return
+            e.preventDefault()
+            const tabs = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')]
+            const at = tabs.indexOf(document.activeElement as HTMLButtonElement)
+            const step = keys[e.key]
+            const next = Math.abs(step) === 9 ? (step < 0 ? 0 : tabs.length - 1) : (at + step + tabs.length) % tabs.length
+            tabs[next]?.focus()
+          }}
+        >
+          {TABS.map((key, k) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={view === key}
+              tabIndex={view === key || (tabIndex < 0 && k === 0) ? 0 : -1}
+              onClick={() => go(key)}
+              disabled={key === 'flow' && !boot}
+            >
               <NavIcon name={key} />
               {{ image: tr('Image'), video: tr('Video'), flow: tr('Workflow') }[key]}
             </button>
