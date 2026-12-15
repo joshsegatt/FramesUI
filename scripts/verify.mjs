@@ -120,7 +120,8 @@ try {
   if (!(await js('!!document.querySelector(".stage[data-busy]")'))) throw new Error('O palco deveria ganhar a luz de "gerando".')
   const saying = await js('document.querySelector(".sr-only[role=status]")?.innerText ?? ""')
   console.log('leitor de tela durante a geração:', saying)
-  if (!/^Gerando(: (0|25|50|75)%)?$/.test(saying)) throw new Error(`Durante a geração o leitor deveria ouvir só "Gerando" e quartos: ${saying}`)
+  // 100% também é um quarto: todos os passos prontos e a imagem ainda sendo montada. Placa rápida (RTX 5070 Ti) chega lá antes desta leitura.
+  if (!/^Gerando(: (0|25|50|75|100)%)?$/.test(saying)) throw new Error(`Durante a geração o leitor deveria ouvir só "Gerando" e quartos: ${saying}`)
   await waitFor('imagem pronta', '!!document.querySelector(".result img")', 300)
   await sleep(1200) // deixa a animação de entrada terminar
   console.log('legenda:', await js('document.querySelector(".caption-meta").innerText'))
@@ -460,7 +461,8 @@ try {
   await js('document.querySelectorAll(".top .tabs button")[0].click()')
   await sleep(500)
   // Economia com o checkpoint e, se baixado, com o modelo atual (já compactado em int8).
-  for (const pick of zImage ? [checkpoint, 'tpl:image_z_image_turbo_int8'] : [checkpoint]) {
+  // Sem repetir: onde o modelo escolhido já é o Z-Image (RTX 5070 Ti), o mesmo pedido duas vezes volta do cache do motor com o mesmo arquivo.
+  for (const pick of new Set(zImage ? [checkpoint, 'tpl:image_z_image_turbo_int8'] : [checkpoint])) {
     await waitFor('lista de modelos de volta', `[...document.querySelectorAll("${MODEL_SELECT} option")].some(o => o.value === ${JSON.stringify(pick)})`, 60)
     await choose(pick)
     await sleep(300)
@@ -564,7 +566,8 @@ try {
   await sleep(800)
   console.log('vídeo:', await js('(document.querySelector(".notice h1") ?? document.querySelector(".panel .model-card b")).innerText'))
   await shot('21-video')
-  if (await js('!!document.querySelector(".panel .model-card b")')) {
+  // Sem o modelo, o painel continua na página (invisível, com o cartão do Wan): quem decide é o aviso de download.
+  if (await js('!document.querySelector(".notice h1") && !!document.querySelector(".panel .model-card b")')) {
     // Modelo instalado: gera um vídeo curto de verdade (Rascunho, 2 s).
     await js(`(() => {
       const t = document.querySelector('.composer textarea')
