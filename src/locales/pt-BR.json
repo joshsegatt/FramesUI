@@ -668,5 +668,21 @@
   "Close comparison": "Fechar comparação",
   "Back to comparison": "Voltar à comparação",
   "Done: comparison ready.": "Pronto: comparação feita.",
-  "Comparison finished with errors.": "A comparação terminou com erros."
+  "Comparison finished with errors.": "A comparação terminou com erros.",
+  "References": "Referências",
+  "Reference {0}": "Referência {0}",
+  "What to keep from reference {0}": "O que manter da referência {0}",
+  "The person": "A pessoa",
+  "The style": "O estilo",
+  "The product": "O produto",
+  "Remove reference {0}": "Tirar a referência {0}",
+  "Add a photo": "Adicionar uma foto",
+  "Add another photo": "Adicionar outra foto",
+  "FLUX.2 Klein generates this image, keeping from each photo what you chose.": "O FLUX.2 Klein gera esta imagem, mantendo de cada foto o que você escolheu.",
+  "Optional. Keep a person, a style or a product from your photos in the new image.": "Opcional. Mantenha uma pessoa, um estilo ou um produto das suas fotos na imagem nova.",
+  "Use as reference": "Usar como referência",
+  "The next image keeps a person, a style or a product from this photo": "A próxima imagem mantém uma pessoa, um estilo ou um produto desta foto",
+  "Download FLUX.2 Klein first: it is the model that follows the references.": "Baixe o FLUX.2 Klein antes: é o modelo que segue as referências.",
+  "Add at least one reference image.": "Adicione pelo menos uma foto de referência.",
+  "Could not read the size of a reference image.": "Não consegui ler o tamanho de uma foto de referência."
 }

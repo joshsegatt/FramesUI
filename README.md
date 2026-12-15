@@ -105,6 +105,10 @@ Open a result or a photo of yours, click **Edit** and say what to change: remove
 
 Under **Compare with**, in the **Image** tab, pick up to three more of your models. **Generate** makes the same prompt in each one, with the same seed, and shows the results side by side with the time each model took. Every result also goes to History.
 
+### References
+
+Add up to three photos under **References**, in the **Image** tab, and say what to keep from each: the person, the style or the product. FLUX.2 Klein generates a new image that keeps them, such as the same person in another scene or your product in an ad.
+
 ### Video
 
 Text to video and image to video with Wan 2.2 or, with sound, LTX 2.3, in widescreen, vertical or square. A first frame becomes the start of the video.

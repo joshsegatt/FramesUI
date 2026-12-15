@@ -56,6 +56,7 @@ export default defineConfig({
           { text: 'Write a good prompt', link: '/guide/prompts' },
           { text: 'Styles and settings', link: '/guide/styles' },
           { text: 'Compare models', link: '/guide/compare' },
+          { text: 'References', link: '/guide/references' },
           { text: 'Edit', link: '/guide/edit' },
           { text: 'Upscale', link: '/guide/upscale' },
           { text: 'Remove background', link: '/guide/remove-background' },

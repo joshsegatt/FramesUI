@@ -112,9 +112,24 @@ export interface AppRequest {
   images?: Record<string, { bytes?: Uint8Array | null; name?: string }>
 }
 
+/** Papel de uma foto nas Referências: a pessoa, o estilo ou o produto que a imagem nova mantém. */
+export type RefKind = 'character' | 'style' | 'product'
+/** Uma foto das Referências: do histórico (file), do PC (image, com tamanho) ou a mesma de antes (imageName, com tamanho). */
+export type RefImage = { kind: RefKind } & ({ file: string } | { image: Uint8Array; name: string; width: number; height: number } | { imageName: string; width: number; height: number })
+export interface ReferenceParams {
+  prompt: string
+  add?: string
+  format: string
+  quality: 'draft' | 'full'
+  seed: number | null
+  refs: RefImage[]
+  params?: SavedParams
+}
+
 /** Configurações da tela guardadas com cada resultado (para usar de novo ou variar). */
 export type SavedParams =
   | { kind: 'app'; request: Omit<AppRequest, 'images'> & { images?: Record<string, { name: string }> }; ui: { prompt: string; style: string } }
+  | { kind: 'reference'; request: Omit<ReferenceParams, 'params' | 'refs'> & { refs?: Extract<RefImage, { imageName: string }>[] }; ui: { prompt: string; style: string } }
   | { kind: 'image'; request: Omit<GenerateParams, 'params' | 'image' | 'imageName'>; ui: { prompt: string; style: string } }
   | { kind: 'video'; request: Omit<VideoParams, 'params' | 'image' | 'imageName'>; ui: { prompt: string; style: string } }
 
@@ -271,6 +286,7 @@ declare global {
       cutout(run: string, input: ToolSource): Promise<Entry>
       /** paint: PNG com branco onde mudar, ou null para a imagem toda; again: edição para refazer com outra seed. */
       edit(run: string, input: (ToolSource & { text: string; paint: Uint8Array | null }) | { again: string }): Promise<Entry>
+  reference(run: string, input: ReferenceParams): Promise<Entry[]>
       uploadImage(bytes: Uint8Array): Promise<string>
       entryGraph(file: string): Promise<Record<string, unknown> | null>
       templateJson(name: string): Promise<unknown>

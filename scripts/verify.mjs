@@ -453,9 +453,49 @@ try {
     await waitFor('Gerar sem comparação', '!/modelos/.test(document.querySelector(".composer .btn.primary").innerText)', 5)
   } else console.log('comparar: só um modelo no PC, sem a prova de comparar')
 
+  // Referências: uma foto de pessoa como personagem; o FLUX.2 Klein gera, o seletor de modelo some e a variação usa a mesma foto.
+  {
+    const { root: doc } = await cdp('DOM.getDocument')
+    const { nodeId: refInput } = await cdp('DOM.querySelector', { nodeId: doc.nodeId, selector: '.panel .refs-field input[type=file]' })
+    if (!refInput) throw new Error('Campo de foto das Referências sumiu.')
+    await cdp('DOM.setFileInputFiles', { nodeId: refInput, files: [path.resolve('src/renderer/assets/styles/retrato.jpg')] })
+    await waitFor('foto nas Referências', '!!document.querySelector(".panel .refs li img")', 10)
+    await js(`(() => {
+      const s = document.querySelector('.panel .refs select')
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'character')
+      s.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    if (await js('!document.querySelector(".panel .model-card")?.closest(".field")?.hidden')) throw new Error('Com Referências, o seletor de modelo deveria sair de cena.')
+    if (await js('[...document.querySelectorAll(".panel legend, .panel .field > span")].some(l => /^(Quantidade|Passos|Imagem de entrada)/.test(l.innerText) && !l.closest(".field").hidden)')) throw new Error('Com Referências, Passos, Quantidade e Imagem de entrada não valem e deveriam sumir.')
+    if (await js('[...document.querySelectorAll(".panel .refs-field .btn")].some(b => b.innerText.startsWith("Baixar"))')) {
+      console.log('referências: FLUX.2 Klein não baixado, sem a prova de gerar')
+    } else {
+      const beforeRef = await generate('a portrait of this person as an astronaut inside a spaceship, soft window light')
+      await waitFor('imagem com referência', `!!document.querySelector(".result img") && document.querySelector(".result img").src !== ${JSON.stringify(beforeRef)} || !!document.querySelector(".error")`, 600)
+      await sleep(1200)
+      if (await js('!!document.querySelector(".error")')) throw new Error(`Referências falhou: ${await js('document.querySelector(".error").innerText')}`)
+      const refMeta = await js('document.querySelector(".caption-meta").innerText')
+      console.log('referências:', refMeta)
+      if (!/FLUX\.2 Klein/.test(refMeta)) throw new Error(`A imagem com referência deveria ser do FLUX.2 Klein: ${refMeta}`)
+      await shot('62-referencias')
+      // Variação: mesma foto, seed nova.
+      const firstSeed = refMeta.match(/seed (\d+)/)?.[1]
+      const beforeVar = await js('document.querySelector(".result img").src')
+      await js('[...document.querySelectorAll(".result figcaption .btn")].find(b => b.innerText === "Variação").click()')
+      await waitFor('variação com referência', `!!document.querySelector(".result img") && document.querySelector(".result img").src !== ${JSON.stringify(beforeVar)} && !!document.querySelector(".caption-meta") || !!document.querySelector(".error")`, 600)
+      await sleep(1200)
+      if (await js('!!document.querySelector(".error")')) throw new Error(`Variação com referência falhou: ${await js('document.querySelector(".error").innerText')}`)
+      const varMeta = await js('document.querySelector(".caption-meta").innerText')
+      console.log('referências, variação:', varMeta)
+      if (!/FLUX\.2 Klein/.test(varMeta) || varMeta.match(/seed (\d+)/)?.[1] === firstSeed) throw new Error(`A variação deveria ser do Klein, com seed nova: ${varMeta}`)
+    }
+    await js('document.querySelector(".panel .refs li .btn").click()')
+    await waitFor('Referências vazias e seletor de volta', '!document.querySelector(".panel .refs") && !document.querySelector(".panel .model-card").closest(".field").hidden', 5)
+  }
+
   // Imagem para imagem com o checkpoint: imagem de entrada e força de 50%.
   const { root } = await cdp('DOM.getDocument')
-  const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '.panel input[type=file]' })
+  const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '.panel input[type=file]:not(.refs-field *)' })
   if (!nodeId) throw new Error('Campo de imagem de entrada sumiu.')
   await cdp('DOM.setFileInputFiles', { nodeId, files: [path.resolve('src/renderer/assets/vitrine/deserto.jpg')] })
   await waitFor('imagem de entrada no painel', '!!document.querySelector(".panel .start-img img")', 10)

@@ -11,6 +11,7 @@ import {
   Graph,
   Hash,
   Image as ImageIcon,
+  Images,
   PencilSimple,
   Play,
   Scissors,
@@ -19,6 +20,7 @@ import {
   Star,
   Stop,
   Trash,
+  X,
   type Icon as PhosphorIcon,
   type IconWeight,
 } from '@phosphor-icons/react'
@@ -45,7 +47,8 @@ import { Compare, UpscaleButton } from './Upscale'
 import { getLang, LANGS, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { downloadText, paceText } from '../engine/speed.mjs'
 import { VIDEO_SIZES } from '../engine/video.mjs'
-import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, GenerateParams, ImageModel, MemorySetting, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import { MAX_REFS } from '../engine/reference.mjs'
+import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, GenerateParams, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
@@ -169,6 +172,8 @@ const icons = {
   compare: SquareHalf,
   cutout: Scissors,
   edit: PencilSimple,
+  refs: Images,
+  remove: X,
 } satisfies Record<string, PhosphorIcon>
 
 
@@ -273,6 +278,8 @@ export function App() {
   // Modo App: um fluxo pronto aberto no modo simples, com os controles dele no painel.
   const [app, setApp] = useState<AppInfo | null>(null)
   const [appImages, setAppImages] = useState<Record<string, { url: string; bytes: Uint8Array | null; name: string }>>({})
+  // Referências: até 3 fotos (personagem, estilo ou produto) que o FLUX.2 Klein segue na próxima imagem. url é a miniatura.
+  const [refs, setRefs] = useState<{ id: string; url: string; ref: RefImage }[]>([])
   // Comparar modelos: os outros modelos escolhidos (além do do painel) e a grade da última comparação.
   const [rivals, setRivals] = useState<string[]>([])
   const [lineup, setLineup] = useState<{ prompt: string; slots: Slot[] } | null>(null)
@@ -469,13 +476,15 @@ export function App() {
     app!.missing.length === 0 &&
     (!appHas('text') || prompt.trim().length > 0) &&
     app!.controls.filter(c => c.kind === 'image').every(c => appImages[c.id])
+  // Com fotos de referência, quem gera é o FLUX.2 Klein (o mesmo do Editar), e não o modelo do seletor.
+  const useRefs = view === 'image' && !appActive && level === 'basic' && refs.length > 0
   const canGenerate = appActive
     ? !!boot && appReady
-    : !!boot && prompt.trim().length > 0 && (isVideo ? !!videoStatus?.ready : !!model && (!tplName || tpl?.missing === 0))
+    : !!boot && prompt.trim().length > 0 && (isVideo ? !!videoStatus?.ready : useRefs ? !!editor && !editor.missing : !!model && (!tplName || tpl?.missing === 0))
   // Comparar: só na aba Imagem, sem fluxo aberto no modo simples e com o modelo do painel já no PC.
   const installed = installedModels(imageModels, boot?.models ?? [])
   const titleOf = (m: string) => (m.startsWith(TPL) ? (imageModels.find(t => TPL + t.name === m)?.title ?? m.slice(TPL.length)) : modelName(m))
-  const others = !isVideo && !appActive && level === 'basic' ? liveRivals(rivals, installed, model) : []
+  const others = !isVideo && !appActive && level === 'basic' && !useRefs ? liveRivals(rivals, installed, model) : []
   const chosenStyle = STYLES.find(s => s.key === style)
   const fmt = FORMATS.find(f => f.key === format)!
   const [outW, outH] = quality === 'draft' ? fmt.size.map(n => snap(n * 0.75)) : fmt.size
@@ -516,6 +525,15 @@ export function App() {
             ? (saved.request.images ?? {})
             : Object.fromEntries(Object.entries(appImages).map(([k, v]) => [k, v.bytes ? { bytes: v.bytes } : { name: v.name }]))
         finish(await window.api.runApp(run, request.template, { ...request, images, params: { kind: 'app', request, ui } }))
+        return
+      }
+      if (saved ? saved.kind === 'reference' : useRefs) {
+        // Variação: as mesmas fotos, que já estão na pasta de entrada do motor, e seed nova.
+        const { refs: kept = [], ...base } = saved?.kind === 'reference' ? saved.request : { refs: [] }
+        const request: Omit<ReferenceParams, 'params' | 'refs'> =
+          saved?.kind === 'reference' ? { ...base, seed: null } as Omit<ReferenceParams, 'params' | 'refs'> : { prompt: prompt.trim(), add, format, quality, seed: seed === '' ? null : Number(seed) }
+        const sent: RefImage[] = saved?.kind === 'reference' ? kept : refs.map(r => r.ref)
+        finish(await window.api.reference(run, { ...request, refs: sent, params: { kind: 'reference', request, ui } }))
         return
       }
       if (saved ? saved.kind === 'video' : isVideo) {
@@ -664,6 +682,26 @@ export function App() {
       if (!saved) URL.revokeObjectURL(image)
     }
   }
+  // Referências: foto do PC, resultado do histórico ou a foto aberta no palco. Começa como estilo; o papel muda no painel.
+  const addRef = (url: string, ref: RefImage) => {
+    setRefs(list => (list.length >= MAX_REFS ? list : [...list, { id: crypto.randomUUID(), url, ref }]))
+    setLevel('basic')
+  }
+  async function pickRef(file: File | undefined) {
+    const p = file && (await readPhoto(file))
+    if (p) addRef(p.url, { kind: 'style', image: p.bytes, name: p.name, width: p.width, height: p.height })
+  }
+  const useAsRef = (from: Entry | Photo) =>
+    'file' in from
+      ? addRef(src(from), { kind: 'style', file: from.file })
+      : addRef(URL.createObjectURL(new Blob([from.bytes as BlobPart])), { kind: 'style', image: from.bytes, name: from.name, width: from.width, height: from.height })
+  const removeRef = (id: string) =>
+    setRefs(list => {
+      const gone = list.find(r => r.id === id)
+      if (gone?.url.startsWith('blob:')) URL.revokeObjectURL(gone.url)
+      return list.filter(r => r.id !== id)
+    })
+  const kindOf = (id: string, kind: RefKind) => setRefs(list => list.map(r => (r.id === id ? { ...r, ref: { ...r.ref, kind } } : r)))
   const nameOf = (from: Entry | Photo) => ('file' in from ? from.prompt : from.name)
   const upscale = (factor: 2 | 4, from: Entry | Photo) =>
     useTool(from, tr('Upscaling'), tr('Upscale {0}x: {1}', factor, nameOf(from)), (run, source) => window.api.upscale(run, { factor, ...source }))
@@ -784,7 +822,16 @@ export function App() {
     }
     setPrompt(p.ui.prompt)
     setStyle(p.ui.style)
-    setNegative(p.request.negative)
+    if (p.kind !== 'reference') setNegative(p.request.negative)
+    if (p.kind === 'reference') {
+      const r = p.request
+      setFormat(r.format)
+      setQuality(r.quality)
+      setLevel('basic')
+      setRefs((r.refs ?? []).map(ref => ({ id: crypto.randomUUID(), url: inputSrc(ref.imageName), ref })))
+      if (view !== 'image') go('image')
+      return
+    }
     if (p.kind === 'app') {
       openApp(p.request.template, p.request)
       return
@@ -1314,7 +1361,58 @@ export function App() {
 
         {level === 'basic' ? (
           <>
-            <div className="field">
+            {/* Referências: com fotos aqui, o FLUX.2 Klein gera seguindo cada uma, e o seletor de modelo sai de cena. */}
+            <fieldset className="field refs-field">
+              <legend>
+                {tr('References')} {refs.length > 0 && <output>{`${refs.length}/${MAX_REFS}`}</output>}
+              </legend>
+              {refs.length > 0 && (
+                <ul className="refs">
+                  {refs.map((r, i) => (
+                    <li key={r.id}>
+                      <img src={r.url} alt={tr('Reference {0}', i + 1)} />
+                      <select value={r.ref.kind} onChange={e => kindOf(r.id, e.target.value as RefKind)} aria-label={tr('What to keep from reference {0}', i + 1)}>
+                        <option value="character">{tr('The person')}</option>
+                        <option value="style">{tr('The style')}</option>
+                        <option value="product">{tr('The product')}</option>
+                      </select>
+                      <button className="btn icon" onClick={() => removeRef(r.id)} title={tr('Remove')} aria-label={tr('Remove reference {0}', i + 1)}>
+                        <Icon size={15}>{icons.remove}</Icon>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {refs.length < MAX_REFS && (
+                <label className="btn small file">
+                  <Icon size={15}>{icons.refs}</Icon>
+                  {refs.length ? tr('Add another photo') : tr('Add a photo')}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => (pickRef(e.target.files?.[0]), (e.target.value = ''))} />
+                </label>
+              )}
+              <small>
+                {refs.length
+                  ? tr('FLUX.2 Klein generates this image, keeping from each photo what you chose.')
+                  : tr('Optional. Keep a person, a style or a product from your photos in the new image.')}
+              </small>
+              {refs.length > 0 &&
+                editor &&
+                editor.missing > 0 &&
+                (editor.template in modelDl ? (
+                  <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', editor.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[editor.template].pct}>
+                    <span>{downloadText(modelDl[editor.template])}</span>
+                    <i style={{ width: `${modelDl[editor.template].pct}%` }} />
+                    <button className="btn small" onClick={() => window.api.cancelDownload(editor.template)}>{tr('Cancel')}</button>
+                  </div>
+                ) : (
+                  <button className="btn small" onClick={() => window.api.download(editor.template, true).catch(err => setError(message(err)))}>
+                    <Icon size={15}>{icons.download}</Icon>
+                    {tr('Download {0}', gbs(editor.toGet))}
+                  </button>
+                ))}
+            </fieldset>
+
+            <div className="field" hidden={useRefs}>
               <span>{tr('Model')}</span>
               <label className="model-card">
                 <img src={thumbFor(model)} alt="" />
@@ -1370,7 +1468,7 @@ export function App() {
             </div>
 
             {/* Comparar: os outros modelos do PC entram ao lado, com o mesmo pedido e a mesma seed. */}
-            {installed.includes(model) && installed.length > 1 && (
+            {!useRefs && installed.includes(model) && installed.length > 1 && (
               <fieldset className="field">
                 <legend>
                   {tr('Compare with')} {others.length > 0 && <output>{trn(others.length + 1, '{0} model', '{0} models')}</output>}
@@ -1424,7 +1522,7 @@ export function App() {
               )}
             </fieldset>
 
-            {!tplName && (
+            {!tplName && !useRefs && (
               <label className="field">
                 <span>
                   {tr('Steps')} <output>{steps}</output>
@@ -1434,7 +1532,7 @@ export function App() {
               </label>
             )}
 
-            <fieldset className="field">
+            <fieldset className="field" hidden={useRefs}>
               <legend>
                 {tr('Count')} <output>{batch}</output>
               </legend>
@@ -1447,7 +1545,7 @@ export function App() {
               </div>
             </fieldset>
 
-            {takesImage && (
+            {takesImage && !useRefs && (
               <div className="field">
                 <span>{tr('Input image')}</span>
                 {inImage ? (
@@ -2010,6 +2108,12 @@ export function App() {
                             {tr('Use as input image')}
                           </button>
                         )}
+                        {refs.length < MAX_REFS && (
+                          <button className="btn small" onClick={() => useAsRef(photo)} title={tr('The next image keeps a person, a style or a product from this photo')}>
+                            <Icon size={15}>{icons.refs}</Icon>
+                            {tr('Use as reference')}
+                          </button>
+                        )}
                         <button className="btn small" onClick={closePhoto}>
                           {tr('Close photo')}
                         </button>
@@ -2095,6 +2199,7 @@ export function App() {
                         <div className="menu" id="result-more" popover="auto">
                           {[
                             cutter && current.kind !== 'video' && current.tool !== 'cutout' && { label: tr('Remove background'), icon: icons.cutout, act: () => removeBackground(current) },
+                            current.kind !== 'video' && current.width > 0 && refs.length < MAX_REFS && { label: tr('Use as reference'), icon: icons.refs, act: () => useAsRef(current) },
                             !current.tool && { label: tr('Use settings'), icon: icons.seed, act: () => useSettings(current) },
                             { label: tr('Open in Workflow'), icon: icons.flow, act: () => openInFlow(current) },
                             current.kind !== 'video' && { label: copied ? tr('Image copied') : tr('Copy image'), icon: copied ? icons.check : icons.copy, act: () => copy(current.file) },
