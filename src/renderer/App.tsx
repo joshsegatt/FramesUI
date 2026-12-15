@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import {
   CaretDown,
   Check,
+  CheckSquare,
   Copy,
   DiceFive,
   DotsThree,
@@ -16,6 +17,7 @@ import {
   Play,
   Scissors,
   Queue,
+  Square,
   SquareHalf,
   Star,
   Stop,
@@ -170,6 +172,8 @@ const icons = {
   download: DownloadSimple,
   caret: CaretDown,
   compare: SquareHalf,
+  box: Square,
+  boxOn: CheckSquare,
   cutout: Scissors,
   edit: PencilSimple,
   refs: Images,
@@ -1497,7 +1501,7 @@ export function App() {
                           disabled={!on && others.length >= MAX_COMPARE - 1}
                           onClick={() => setRivals(r => toggleRival(liveRivals(r, installed, model), m, model))}
                         >
-                          <Icon size={15} weight={on ? 'fill' : 'duotone'}>{on ? icons.check : icons.compare}</Icon>
+                          <Icon size={15} weight={on ? 'fill' : 'regular'}>{on ? icons.boxOn : icons.box}</Icon>
                           {titleOf(m)}
                         </button>
                       )
