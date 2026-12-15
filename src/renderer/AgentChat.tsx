@@ -130,6 +130,45 @@ interface Props {
   onShow: (e: Entry) => void
 }
 
+/** Planos que a pessoa mandou parar no meio. Fora do componente: a página fecha quando a pessoa abre um resultado e o plano segue. */
+const stopped = new Set<string>()
+
+/**
+ * O que o agente faz enquanto pensa (texto ao vivo, a imagem que ele olha, a consulta), aplicado à conversa. Quem assina é o App,
+ * que guarda a conversa: com a página Agente fechada no meio, nada se perde.
+ */
+export function liveTurns(all: AgentTurn[], ev: AgentLive): AgentTurn[] {
+  return all.map(t => {
+    if (t.id !== ev.turn) return t
+    const activity = t.activity ?? []
+    switch (ev.type) {
+      case 'text':
+        return t.state === 'thinking' ? { ...t, text: ev.reply, draft: ev.steps } : t
+      case 'look':
+        return { ...t, activity: [...activity, { kind: 'look', state: 'done', text: tr('Looked at the open image') }] }
+      case 'lookup':
+        return { ...t, text: '', draft: [], activity: [...activity, { kind: 'lookup', state: 'run', text: tr('Looking up “{0}” on Wikipedia', ev.query) }] }
+      case 'found':
+        return {
+          ...t,
+          activity: activity.map(a =>
+            a.kind === 'lookup' && a.state === 'run'
+              ? ev.title
+                ? { kind: 'lookup', state: 'done', text: tr('Read “{0}” on Wikipedia', ev.title), url: ev.url }
+                : { kind: 'lookup', state: 'fail', text: tr('Nothing on Wikipedia for “{0}”', ev.query) }
+              : a,
+          ),
+        }
+      case 'repair':
+        return { ...t, text: '', draft: [], activity: activity.some(a => a.kind === 'repair') ? activity : [...activity, { kind: 'repair', state: 'done', text: tr('Fixed its plan') }] }
+      case 'review':
+        return t.reviewing ? { ...t, reviewText: ev.reply } : t
+      default:
+        return t
+    }
+  })
+}
+
 export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow }: Props) {
   const [text, setText] = useState('')
   const [auto, setAuto] = useState(() => localStorage.getItem(AUTO) === '1')
@@ -139,53 +178,12 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   const field = useRef<HTMLTextAreaElement>(null)
   /** A conversa segue o fim só se a pessoa estava no fim (rolar para cima e ler não é interrompido). */
   const stick = useRef(true)
-  /** Planos que a pessoa mandou parar no meio. */
-  const stopped = useRef(new Set<string>())
   const busy = turns.some(t => t.state === 'thinking' || t.reviewing)
   const running = turns.some(t => t.state === 'running')
 
   useEffect(() => {
     window.api.agentInfo().then(setInfo, () => setInfo({ brain: null, sees: false, web: false }))
   }, [])
-
-  // O que o agente faz enquanto pensa chega do processo principal: o texto ao vivo, a imagem que ele olha, a consulta.
-  useEffect(
-    () =>
-      window.api.onAgentLive(ev =>
-        setTurns(all =>
-          all.map(t => {
-            if (t.id !== ev.turn) return t
-            const activity = t.activity ?? []
-            switch (ev.type) {
-              case 'text':
-                return t.state === 'thinking' ? { ...t, text: ev.reply, draft: ev.steps } : t
-              case 'look':
-                return { ...t, activity: [...activity, { kind: 'look', state: 'done', text: tr('Looked at the open image') }] }
-              case 'lookup':
-                return { ...t, text: '', draft: [], activity: [...activity, { kind: 'lookup', state: 'run', text: tr('Looking up “{0}” on Wikipedia', ev.query) }] }
-              case 'found':
-                return {
-                  ...t,
-                  activity: activity.map(a =>
-                    a.kind === 'lookup' && a.state === 'run'
-                      ? ev.title
-                        ? { kind: 'lookup', state: 'done', text: tr('Read “{0}” on Wikipedia', ev.title), url: ev.url }
-                        : { kind: 'lookup', state: 'fail', text: tr('Nothing on Wikipedia for “{0}”', ev.query) }
-                      : a,
-                  ),
-                }
-              case 'repair':
-                return { ...t, text: '', draft: [], activity: activity.some(a => a.kind === 'repair') ? activity : [...activity, { kind: 'repair', state: 'done', text: tr('Fixed its plan') }] }
-              case 'review':
-                return t.reviewing ? { ...t, reviewText: ev.reply } : t
-              default:
-                return t
-            }
-          }),
-        ),
-      ),
-    [setTurns],
-  )
 
   // Relógio de quanto está pensando: só anda enquanto pensa.
   useEffect(() => {
@@ -226,12 +224,12 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   }
 
   async function run(id: string, plan: AgentPlan, request: string) {
-    stopped.current.delete(id)
+    stopped.delete(id)
     stick.current = true
     patch(id, { state: 'running', at: 0 })
     const made: (Entry[] | null)[] = plan.steps.map(() => null)
     for (const [i, step] of plan.steps.entries()) {
-      if (stopped.current.has(id)) return patch(id, { state: 'stopped', at: undefined })
+      if (stopped.has(id)) return patch(id, { state: 'stopped', at: undefined })
       // De onde o passo parte: o arquivo aberto quando o plano foi feito, ou a melhor imagem de um passo anterior.
       let source = step.from === 'open' ? plan.open : null
       if (typeof step.from === 'number') {
@@ -252,7 +250,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         }
         source = images[best]?.file ?? null
       }
-      if (stopped.current.has(id)) return patch(id, { state: 'stopped', at: undefined })
+      if (stopped.has(id)) return patch(id, { state: 'stopped', at: undefined })
       const runId = crypto.randomUUID()
       enqueue(newRun(runId, step.tool === 'video' ? 'video' : 'image', tr('Agent: {0}', stepText(step, false))))
       patch(id, t => ({ at: i, runIds: (t.runIds ?? []).map((r, k) => (k === i ? runId : r)) }))
@@ -265,7 +263,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         patch(id, t => ({ results: (t.results ?? []).map((r, k) => (k === i ? entries : r)) }))
       } catch (err) {
         const why = String((err as Error)?.message ?? err)
-        patch(id, stopped.current.has(id) ? { state: 'stopped', at: undefined } : { state: 'error', error: why, at: undefined })
+        patch(id, stopped.has(id) ? { state: 'stopped', at: undefined } : { state: 'error', error: why, at: undefined })
         return
       } finally {
         leave(runId)
@@ -286,7 +284,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   }
 
   function stop(t: AgentTurn) {
-    stopped.current.add(t.id)
+    stopped.add(t.id)
     const current = t.runIds?.find(r => r)
     if (current) void window.api.cancel(current)
     else void window.api.agentCancel()

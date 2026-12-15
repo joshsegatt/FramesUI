@@ -543,10 +543,20 @@ export function scorePlan(plan, expect) {
   return misses
 }
 
+/** Formatos do vídeo (o modelo de vídeo da aba Vídeo). */
+const VIDEO_FORMATS = /** @type {const} */ ({ '16:9': 16 / 9, '1:1': 1, '9:16': 9 / 16 })
+
+/** O formato de vídeo mais perto da proporção de uma imagem; sem tamanho, 16:9. @param {[number, number] | null | undefined} size */
+export function videoFormatOf(size) {
+  if (!size || !(size[0] > 0) || !(size[1] > 0)) return '16:9'
+  const r = Math.log(size[0] / size[1])
+  return /** @type {keyof typeof VIDEO_FORMATS} */ (Object.entries(VIDEO_FORMATS).sort((a, b) => Math.abs(Math.log(a[1]) - r) - Math.abs(Math.log(b[1]) - r))[0][0])
+}
+
 /**
  * O passo como chamada de ação do registro. source: o arquivo do histórico de onde ele parte (já resolvido de "from"), ou null.
- * prefs: o que vem da tela (o modelo escolhido na aba Imagem).
- * @param {Step} step @param {string | null} source @param {{ template?: string | null, model?: string }} [prefs]
+ * prefs: o que vem da tela (o modelo escolhido na aba Imagem) e o tamanho da imagem de partida.
+ * @param {Step} step @param {string | null} source @param {{ template?: string | null, model?: string, size?: [number, number] | null }} [prefs]
  * @returns {{ name: string, input: Record<string, unknown>, frame?: string }} frame: arquivo do histórico que vira o primeiro quadro do vídeo
  */
 export function toAction(step, source, prefs = {}) {
@@ -561,7 +571,8 @@ export function toAction(step, source, prefs = {}) {
       }
     case 'video':
       // O vídeo recebe o primeiro quadro em bytes: quem roda o plano lê o arquivo (frame) do histórico.
-      return { name: tool.action, input: { prompt: step.prompt, seconds: step.seconds ?? 4, format: step.format ?? '16:9' }, ...(source ? { frame: source } : {}) }
+      // Sem formato pedido, o da imagem de partida: o modelo corta o primeiro quadro no tamanho do vídeo (vertical em 16:9 perde as bordas).
+      return { name: tool.action, input: { prompt: step.prompt, seconds: step.seconds ?? 4, format: step.format ?? (source ? videoFormatOf(prefs.size) : '16:9') }, ...(source ? { frame: source } : {}) }
     case 'edit':
       return { name: tool.action, input: { ...file, text: step.change, paint: null } }
     case 'upscale':
@@ -571,7 +582,8 @@ export function toAction(step, source, prefs = {}) {
     case 'expand':
       return { name: tool.action, input: { ...file, format: step.format ?? 'more', text: step.text ?? '' } }
     case 'relight':
-      return { name: tool.action, input: { ...file, light: step.light ?? null, text: step.text ?? '' } }
+      // Luz descrita em palavras vai sem light: a ação não aceita light vazio.
+      return { name: tool.action, input: { ...file, ...(step.light ? { light: step.light } : {}), text: step.text ?? '' } }
     default:
       throw new Error(`Unknown tool: ${step.tool}`)
   }

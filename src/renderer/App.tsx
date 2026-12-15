@@ -52,7 +52,7 @@ import { VIDEO_SIZES } from '../engine/video.mjs'
 import { MAX_REFS } from '../engine/reference.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
 import { LoopButton } from './Loop'
-import { AgentChat, type AgentTurn } from './AgentChat'
+import { AgentChat, liveTurns, type AgentTurn } from './AgentChat'
 import { ExpandIcon, ExpandMenu, openMenu, RelightIcon, RelightMenu } from './Retouch'
 import { AgentAsks, AgentsSettings } from './Agents'
 import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, ExpandFormat, GenerateParams, Light, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
@@ -220,6 +220,8 @@ export function App() {
   const [model, setModel] = useState('')
   // FramesUI Agent: a conversa e a imagem em que ele trabalha ficam aqui, para trocar de página sem perder.
   const [agentTurns, setAgentTurns] = useState<AgentTurn[]>([])
+  // O que o agente faz enquanto pensa chega aqui, e não na página Agente: ela fecha quando a pessoa abre um resultado.
+  useEffect(() => window.api.onAgentLive(ev => setAgentTurns(all => liveTurns(all, ev))), [])
   const [agentOpen, setAgentOpen] = useState<Entry | null>(null)
   const [format, setFormat] = useState('16:9')
   const [quality, setQuality] = useState<'draft' | 'full'>('full')

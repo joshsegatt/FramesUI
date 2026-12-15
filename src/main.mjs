@@ -1986,8 +1986,13 @@ createAction(
       video: await videoReady(),
     })
     if (!read.plan) throw new Error(`${tr('Invalid request.')} ${(read.errors ?? []).join(' ')}`)
-    const call = toAction(read.plan.steps[0], file, { template, model })
-    if (call.frame) call.input.image = new Uint8Array(readFileSync(outputFile(call.frame)))
+    const call = toAction(read.plan.steps[0], file, { template, model, size: entry ? [entry.width, entry.height] : null })
+    // Primeiro quadro do vídeo: o resultado do histórico vai à pasta de entrada do motor com o limite de resultado do FramesUI
+    // (uma imagem ampliada 4x passa dos 25 MB de foto de fora) e o vídeo recebe o nome.
+    if (call.frame) {
+      await boot()
+      call.input.imageName = await uploadImage(new Uint8Array(readFileSync(outputFile(call.frame))), 'frames_agente', 200)
+    }
     return actions.call(call.name, call.input, { origin: 'agent', job, confirm: askWindow })
   },
 )

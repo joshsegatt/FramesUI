@@ -96,6 +96,13 @@ test('passo vira a ação do registro com a entrada certa', () => {
   assert.deepEqual(toAction({ tool: 'expand', from: 1 }, 'a.png').input, { file: 'a.png', format: 'more', text: '' })
   assert.deepEqual(toAction({ tool: 'relight', from: 1, light: 'neon' }, 'a.png').input, { file: 'a.png', light: 'neon', text: '' })
   assert.deepEqual(toAction({ tool: 'video', from: 'open', prompt: 'steam' }, 'a.png'), { name: 'video.generate', input: { prompt: 'steam', seconds: 4, format: '16:9' }, frame: 'a.png' })
+  // Luz descrita em palavras: sem light (a ação recusa light vazio e o passo falhava ao rodar).
+  assert.deepEqual(toAction({ tool: 'relight', from: 1, text: 'candlelight' }, 'a.png').input, { file: 'a.png', text: 'candlelight' })
+  // Vídeo sem formato a partir de uma imagem: o formato dela (o modelo corta o primeiro quadro no tamanho do vídeo).
+  assert.equal(toAction({ tool: 'video', from: 1, prompt: 'walk' }, 'v.png', { size: [768, 1376] }).input.format, '9:16')
+  assert.equal(toAction({ tool: 'video', from: 1, prompt: 'walk' }, 'q.png', { size: [1024, 1024] }).input.format, '1:1')
+  assert.equal(toAction({ tool: 'video', from: 1, prompt: 'walk', format: '16:9' }, 'v.png', { size: [768, 1376] }).input.format, '16:9')
+  assert.equal(toAction({ tool: 'video', prompt: 'walk' }, null).input.format, '16:9')
   assert.throws(() => toAction({ tool: 'cutout' }, null), /no image to start from/)
 })
 
