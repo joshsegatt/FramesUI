@@ -1,5 +1,6 @@
 // Prova do começo de uso e do histórico grande, numa pasta de dados à parte (a do usuário não é tocada): 700 itens no histórico,
-// busca, foto arrastada e colada, primeira imagem com um clique sem nenhum modelo, aviso do Windows e segunda abertura.
+// busca, foto arrastada e colada, primeira imagem com um clique sem nenhum modelo, GIF e WebP animado de um vídeo do histórico,
+// aviso do Windows e segunda abertura.
 // Uso: npm run verify:first   (precisa do motor instalado e do Z-Image Turbo Int8 baixado; gera 4 imagens e sobrescreve a área de transferência)
 import { execFileSync, spawn } from 'node:child_process'
 import { closeSync, copyFileSync, existsSync, linkSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
@@ -50,7 +51,11 @@ copyFileSync(art, first)
 const entry = n => ({ file: `Frames_${n}.jpg`, prompt: `test landscape number ${n}`, seed: n, steps: 8, cfg: 1, width: 1344, height: 768, model: 'Z-Image-Turbo Int8', seconds: 5, at: Date.now() - (n + 1) * 60_000 })
 for (let n = 1; n < ITEMS; n++) linkSync(first, path.join(data, 'output', `Frames_${n}.jpg`))
 // O mais antigo de todos é favorito: era o que o limite de 500 apagava.
-writeFileSync(historyFile, JSON.stringify([...Array(ITEMS - 1).keys()].map(entry).concat({ ...entry(ITEMS - 1), prompt: 'Farol ao pôr do sol', fav: true })))
+// Um dos itens é um vídeo de verdade (o da vitrine, LTX-2.3 1280x704, 5 s): a prova do GIF faz animação dele.
+const VIDEO = 'Frames_video_00001_.mp4'
+copyFileSync(path.resolve('src/renderer/assets/vitrine/chuva.mp4'), path.join(data, 'output', VIDEO))
+const video = { ...entry(1), kind: 'video', file: VIDEO, prompt: 'woman in the night rain, slow push in', seed: 11, steps: 0, width: 1280, height: 704, duration: 5, model: 'LTX-2.3' }
+writeFileSync(historyFile, JSON.stringify([...Array(ITEMS - 1).keys()].map(n => (n === 1 ? video : entry(n))).concat({ ...entry(ITEMS - 1), prompt: 'Farol ao pôr do sol', fav: true })))
 // O modelo indicado, com o último arquivo interrompido no meio: o clique baixa só os 40 MB que faltam.
 const models = path.join(enginePaths(real).data, 'models')
 for (const f of ['text_encoders/qwen_3_4b_fp8_mixed.safetensors', 'diffusion_models/z_image_turbo_int8_convrot.safetensors']) linkSync(path.join(models, f), path.join(data, 'models', f))
@@ -181,6 +186,40 @@ try {
   await waitFor('recorte sozinho depois do download', '!!document.querySelector(".result img[data-cutout]")?.complete || !!document.querySelector(".stage .error")', 120)
   fail(!(await js('!!document.querySelector(".stage .error")')), `Remover fundo falhou: ${await js('document.querySelector(".stage .error")?.innerText')}`)
   console.log('sem fundo:', await js('document.querySelector(".caption-meta").innerText'))
+
+  // GIF e WebP animado de um vídeo do histórico: só o motor, sem modelo nenhum. O resultado entra no histórico como imagem animada.
+  const outDir = path.join(data, 'output')
+  const makeLoop = async (format, size, shotName) => {
+    await nav('Histórico')
+    await js(`[...document.querySelectorAll('.tiles li button')].find(b => b.querySelector('video')).click()`)
+    await waitFor('vídeo aberto', `!!document.querySelector('.result video') && [...document.querySelectorAll('.result figcaption .btn')].some(b => b.innerText.trim() === 'Fazer GIF')`, 10)
+    const total = history().length
+    await js(`[...document.querySelectorAll('.result figcaption .btn')].find(b => b.innerText.trim() === 'Fazer GIF').click()`)
+    await sleep(300)
+    await js(`[...document.querySelectorAll('#loop .tabs button')].find(b => b.innerText.trim() === ${JSON.stringify(format)}).click()`)
+    await sleep(200)
+    const menu = await js(`document.querySelector('#loop').innerText.replace(/\\n+/g, ' | ')`)
+    if (shotName) await shot(shotName)
+    await js(`[...document.querySelectorAll('#loop > button')].find(b => b.innerText.startsWith(${JSON.stringify(size)})).click()`)
+    await waitFor(`${format} pronto`, `!!document.querySelector('.stage .error') || /^${format} ·/.test(document.querySelector('.result .caption-meta')?.innerText ?? '') && !!document.querySelector('.result img')?.complete`, 120)
+    fail(!(await js('!!document.querySelector(".stage .error")')), `${format} falhou: ${await js('document.querySelector(".stage .error")?.innerText')}`)
+    for (let i = 0; i < 20 && history().length === total; i++) await sleep(250)
+    const [made] = history()
+    const bytes = readFileSync(path.join(outDir, made.file))
+    const meta = await js('document.querySelector(".result .caption-meta").innerText')
+    console.log(`${format}: menu ${menu} | ${meta} | ${made.file}, ${(bytes.length / 1e6).toFixed(2)} MB`)
+    fail(history().length === total + 1 && made.tool === 'loop' && made.prompt === video.prompt, `${format}: deveria entrar um item no histórico, do vídeo.`)
+    return { made, bytes, meta }
+  }
+  const gif = await makeLoop('GIF', 'Médio', '70-menu-gif')
+  fail(gif.bytes.subarray(0, 6).toString() === 'GIF89a' && gif.made.width === 480 && gif.made.height === 264, 'O GIF deveria ter 480x264.')
+  fail(/^GIF · animado, sem som · 480×264/.test(gif.meta), `Legenda do GIF errada: ${gif.meta}`)
+  fail(await js(`!document.querySelector('.result figcaption .btn[popovertarget="upscale"]') && ![...document.querySelectorAll('.result figcaption .btn')].some(b => b.innerText.trim() === 'Editar')`), 'Num GIF, Editar e Ampliar não valem.')
+  await sleep(1500) // a entrada do resultado desfoca por 1,1 s
+  fail(await js(`document.querySelector('.result img').getBoundingClientRect().width <= 481`), 'O GIF deveria aparecer no tamanho dele, sem esticar.')
+  await shot('71-gif')
+  const webp = await makeLoop('WebP', 'Pequeno')
+  fail(webp.bytes.subarray(8, 12).toString() === 'WEBP' && webp.made.width === 320 && webp.made.height === 176, 'O WebP deveria ter 320x176.')
 
   // Janela minimizada: um aviso no fim da fila, não um por imagem.
   const shown = () => log().split('Windows notification shown.').length - 1

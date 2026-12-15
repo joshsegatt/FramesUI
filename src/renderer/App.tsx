@@ -50,6 +50,8 @@ import { getLang, LANGS, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { downloadText, paceText } from '../engine/speed.mjs'
 import { VIDEO_SIZES } from '../engine/video.mjs'
 import { MAX_REFS } from '../engine/reference.mjs'
+import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
+import { LoopButton } from './Loop'
 import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, GenerateParams, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
@@ -309,6 +311,8 @@ export function App() {
   // tela mostra o último desta aba. No modo simples recém-aberto, nada: o palco mostra a capa do fluxo.
   const [opening, setOpening] = useState(true)
   const current = (isVideo ? shown.video : shown.image) ?? (appActive || opening ? null : (history.find(e => (e.kind === 'video') === isVideo) ?? null))
+  // Imagem parada: as ferramentas de imagem (Editar, Ampliar, Remover fundo, Referência, Copiar) não valem para vídeo nem GIF.
+  const still = !!current && current.kind !== 'video' && current.tool !== 'loop'
   useEffect(() => {
     if (shown.image || shown.video || runs.length) setOpening(false)
   }, [shown, runs.length])
@@ -662,7 +666,23 @@ export function App() {
     const [first] = entries
     addSaved(entries)
     if (awayRef.current !== (first.kind === 'video' ? 'video' : 'image')) transition(() => show(first))
-    setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'edit' ? tr('Done: image edited.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
+    setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'edit' ? tr('Done: image edited.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool === 'loop' ? tr('Done: animation ready.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
+  }
+
+  // GIF ou WebP animado de um vídeo do histórico. A animação é uma imagem: o andamento e o resultado ficam na aba Imagem.
+  async function makeLoop(from: Entry, format: LoopFormat, size: LoopSize) {
+    const run = crypto.randomUUID()
+    setError('')
+    setAnnounce('')
+    enqueue(newRun(run, 'image', tr('Animation: {0}', from.prompt), { title: format === 'gif' ? tr('Making the GIF') : tr('Making the animated WebP'), image: from.startImage ? inputSrc(from.startImage) : '' }))
+    go('image')
+    try {
+      finish([await window.api.loop(run, { file: from.file, format, size })])
+    } catch (err) {
+      setError(message(err))
+    } finally {
+      leave(run)
+    }
   }
 
   // Ferramentas (Ampliar, Remover fundo) num resultado ou na foto do PC que está no palco.
@@ -2143,7 +2163,7 @@ export function App() {
                   ) : current.tool && current.startImage && comparing ? (
                     <Compare before={inputSrc(current.startImage)} after={src(current)} label={current.tool === 'cutout' ? tr('No background') : current.tool === 'edit' ? tr('Edited') : tr('Upscaled')} width={current.width} height={current.height} alt={current.prompt} />
                   ) : (
-                    <img src={src(current)} alt={current.prompt} data-cutout={current.tool === 'cutout' || undefined} />
+                    <img src={src(current)} alt={current.prompt} data-cutout={current.tool === 'cutout' || undefined} data-loop={current.tool === 'loop' || undefined} />
                   )}
                   <figcaption>
                     {/* De onde veio: o texto e o modelo que fizeram esta imagem (o painel ao lado é a próxima geração). */}
@@ -2187,7 +2207,7 @@ export function App() {
                             {tr('Compare')}
                           </button>
                         )}
-                        {current.kind !== 'video' && current.tool !== 'cutout' && current.width > 0 && editButton(current)}
+                        {still && current.tool !== 'cutout' && current.width > 0 && editButton(current)}
                         {current.tool === 'edit' && (
                           <button className="btn small" onClick={() => editAgain(current)} title={tr('Does the same edit again, with another result')}>
                             <Icon size={15}>{icons.dice}</Icon>
@@ -2206,18 +2226,19 @@ export function App() {
                           </Icon>
                           {current.fav ? tr('Favorited') : tr('Favorite')}
                         </button>
-                        {current.kind !== 'video' && current.width > 0 && upscaleButton(current)}
+                        {still && current.width > 0 && upscaleButton(current)}
+                        {current.kind === 'video' && current.width > 0 && <LoopButton width={current.width} height={current.height} onPick={(format, size) => makeLoop(current, format, size)} />}
                         <button className="btn small icon-only" popoverTarget="result-more" aria-label={tr('More actions')} title={tr('More actions')}>
                           <Icon size={15}>{icons.more}</Icon>
                         </button>
                         {/* Menu nativo (popover): fecha com Esc ou clique fora; cada item fecha o menu ao agir. */}
                         <div className="menu" id="result-more" popover="auto">
                           {[
-                            cutter && current.kind !== 'video' && current.tool !== 'cutout' && { label: tr('Remove background'), icon: icons.cutout, act: () => removeBackground(current) },
-                            current.kind !== 'video' && current.width > 0 && refs.length < MAX_REFS && { label: tr('Use as reference'), icon: icons.refs, act: () => useAsRef(current) },
+                            cutter && still && current.tool !== 'cutout' && { label: tr('Remove background'), icon: icons.cutout, act: () => removeBackground(current) },
+                            still && current.width > 0 && refs.length < MAX_REFS && { label: tr('Use as reference'), icon: icons.refs, act: () => useAsRef(current) },
                             !current.tool && { label: tr('Use settings'), icon: icons.seed, act: () => useSettings(current) },
                             { label: tr('Open in Workflow'), icon: icons.flow, act: () => openInFlow(current) },
-                            current.kind !== 'video' && { label: copied ? tr('Image copied') : tr('Copy image'), icon: copied ? icons.check : icons.copy, act: () => copy(current.file) },
+                            still && { label: copied ? tr('Image copied') : tr('Copy image'), icon: copied ? icons.check : icons.copy, act: () => copy(current.file) },
                             { label: tr('Show in folder'), icon: icons.folder, act: () => window.api.reveal(current.file) },
                             { label: tr('Delete'), icon: icons.trash, act: () => (setError(''), setConfirmTrash(true)), danger: true },
                           ]

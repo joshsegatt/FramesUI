@@ -17,10 +17,11 @@ export const facts = (e: Entry) =>
     e.factor && tr('upscaled {0}x', e.factor),
     e.tool === 'cutout' && tr('no background'),
     e.tool === 'edit' && tr('edited'),
+    e.tool === 'loop' && tr('animated, no sound'),
     `${e.width}×${e.height}`,
     e.kind === 'video' && e.duration && tr('{0}s of video', e.duration),
     e.steps && tr('{0} steps', e.steps),
-    e.tool !== 'cutout' && `seed ${e.seed}`,
+    e.tool !== 'cutout' && e.tool !== 'loop' && `seed ${e.seed}`,
     e.seconds && `${e.seconds}s`, // item recuperado do limite antigo: o tempo não está no arquivo
   ]
     .filter(Boolean)

@@ -672,5 +672,18 @@
   "The next image keeps a person, a style or a product from this photo": "次の画像はこの写真の人物、スタイル、製品を残します",
   "Download FLUX.2 Klein first: it is the model that follows the references.": "先に FLUX.2 Klein をダウンロードしてください：参照画像に従うモデルです。",
   "Add at least one reference image.": "参照画像を1枚以上追加してください。",
-  "Could not read the size of a reference image.": "参照画像のサイズを読み取れませんでした。"
+  "Could not read the size of a reference image.": "参照画像のサイズを読み取れませんでした。",
+  "Makes an animation from this video, without sound, to share anywhere": "この動画から音声なしのアニメーションを作り、どこでも共有できます",
+  "Opens anywhere. Larger file, up to 256 colors.": "どこでも開けます。ファイルは大きめで、最大256色です。",
+  "Smaller file with every color. Some places do not take it.": "ファイルが小さく、すべての色を保ちます。対応していない場所もあります。",
+  "Small": "小",
+  "Medium": "中",
+  "Large": "大",
+  "Animation: {0}": "アニメーション：{0}",
+  "Making the GIF": "GIF を作成中",
+  "Making the animated WebP": "アニメーション WebP を作成中",
+  "Done: animation ready.": "完了：アニメーションができました。",
+  "animated, no sound": "アニメーション、音声なし",
+  "That video is no longer in the history.": "その動画はもう履歴にありません。",
+  "Make GIF": "GIF を作成"
 }

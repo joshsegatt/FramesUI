@@ -59,6 +59,7 @@ export function videoSeconds(bytes) {
  */
 export function gifTiming(count, fps) {
   const step = Math.max(1, Math.ceil(fps / GIF_MAX_FPS))
+  /** @type {number[]} */
   const picks = []
   for (let i = 0; i < count; i += step) picks.push(i)
   const at = (/** @type {number} */ i) => Math.round((i * 100) / fps)

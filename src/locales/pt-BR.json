@@ -684,5 +684,18 @@
   "The next image keeps a person, a style or a product from this photo": "A próxima imagem mantém uma pessoa, um estilo ou um produto desta foto",
   "Download FLUX.2 Klein first: it is the model that follows the references.": "Baixe o FLUX.2 Klein antes: é o modelo que segue as referências.",
   "Add at least one reference image.": "Adicione pelo menos uma foto de referência.",
-  "Could not read the size of a reference image.": "Não consegui ler o tamanho de uma foto de referência."
+  "Could not read the size of a reference image.": "Não consegui ler o tamanho de uma foto de referência.",
+  "Makes an animation from this video, without sound, to share anywhere": "Faz uma animação deste vídeo, sem som, para mandar em qualquer lugar",
+  "Opens anywhere. Larger file, up to 256 colors.": "Abre em qualquer lugar. Arquivo maior, até 256 cores.",
+  "Smaller file with every color. Some places do not take it.": "Arquivo menor, com todas as cores. Alguns lugares não aceitam.",
+  "Small": "Pequeno",
+  "Medium": "Médio",
+  "Large": "Grande",
+  "Animation: {0}": "Animação: {0}",
+  "Making the GIF": "Fazendo o GIF",
+  "Making the animated WebP": "Fazendo o WebP animado",
+  "Done: animation ready.": "Pronto: animação feita.",
+  "animated, no sound": "animado, sem som",
+  "That video is no longer in the history.": "Esse vídeo não está mais no histórico.",
+  "Make GIF": "Fazer GIF"
 }

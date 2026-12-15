@@ -22,6 +22,7 @@ import { EXTENSIONS, extensionsFor, installExtension, readExtensions, removeExte
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
 import { anyObject, bool, bytes, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
+import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
 import os from 'node:os'
 
 // Um Frames só: dois abertos seriam dois motores disputando a placa e o mesmo histórico. O segundo traz a janela do primeiro e sai.
@@ -1724,6 +1725,54 @@ createAction(
   const entry = { file: file.filename, prompt: styled(prompt), ...(sent !== prompt ? { english: styled(sent) } : {}), seed, steps: EDIT_STEPS, cfg: 0, model: EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: ENGINE_TAG, params }
   addHistory([entry])
   return [entry]
+  },
+)
+
+/** Primeiro nome livre na pasta de saída, no padrão do motor (Prefixo_00001_.ext). */
+const freeOutputName = (/** @type {string} */ prefix, /** @type {string} */ ext) => {
+  for (let n = 1; ; n++) {
+    const name = `${prefix}_${String(n).padStart(5, '0')}_.${ext}`
+    if (!existsSync(path.join(outputDir, name))) return name
+  }
+}
+
+// Animação (src/engine/animation.mjs): GIF ou WebP animado de um vídeo do histórico, sem som. O WebP sai do motor;
+// o GIF é montado aqui com os quadros que o motor devolve.
+createAction(
+  'frames:loop',
+  {
+    name: 'tools.loop',
+    description: 'Make an animated GIF or WebP (no sound) from a video in the history; size: small, medium or large (320, 480 or 720 px on the longer side, never larger than the video).',
+    risk: 'create',
+    args: ['...'],
+    input: obj({ file: str(300), format: oneOf([...LOOP_FORMATS]), size: oneOf(Object.keys(LOOP_SIZES)) }, ['file', 'format', 'size']),
+  },
+  async (input, { job: { run } }) => {
+  const video = readHistory().find(e => e.file === path.basename(String(input?.file)))
+  if (!video || video.kind !== 'video' || !existsSync(outputFile(video.file))) throw new Error(tr('That video is no longer in the history.'))
+  const format = input?.format === 'webp' ? 'webp' : 'gif'
+  const size = /** @type {import('./engine/animation.mjs').LoopSize} */ (input?.size in LOOP_SIZES ? input.size : 'medium')
+  const { width, height } = loopSize(video.width, video.height, size)
+  const graph = loopPrompt({ file: video.file, format, width, height })
+  const done = await run(graph)
+  let file
+  if (format === 'webp') {
+    file = done.outputs.find(o => o.type === 'output' && !o.subfolder && /\.webp$/i.test(o.filename))?.filename
+  } else {
+    const frames = done.outputs.filter(o => o.type === 'temp').map(o => pixelsOf(o.bytes))
+    if (frames.length) {
+      // O tempo de cada quadro vem da duração gravada no próprio vídeo; sem ela, a pedida na geração.
+      const length = videoSeconds(readFileSync(outputFile(video.file))) ?? video.duration
+      const { picks, delays } = gifTiming(frames.length, length ? frames.length / length : 24)
+      file = freeOutputName('Frames_loop', 'gif')
+      writeFileSync(path.join(outputDir, file), encodeGif(picks.map(i => frames[i]), delays, { bgra: true }))
+    }
+  }
+  if (!file) throw new Error(tr('The engine finished without returning an image.'))
+  /** @type {Entry} */
+  const entry = { tool: 'loop', file, prompt: video.prompt, seed: video.seed, model: format === 'gif' ? 'GIF' : 'WebP', width, height, steps: 0, cfg: 0, duration: video.duration, seconds: done.seconds, at: Date.now(), engine: ENGINE_TAG, graph }
+  addHistory([entry])
+  return entry
   },
 )
 

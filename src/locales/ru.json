@@ -708,5 +708,18 @@
   "The next image keeps a person, a style or a product from this photo": "Следующее изображение сохранит человека, стиль или товар с этого фото",
   "Download FLUX.2 Klein first: it is the model that follows the references.": "Сначала скачайте FLUX.2 Klein: эта модель следует референсам.",
   "Add at least one reference image.": "Добавьте хотя бы одно фото-референс.",
-  "Could not read the size of a reference image.": "Не удалось прочитать размер фото-референса."
+  "Could not read the size of a reference image.": "Не удалось прочитать размер фото-референса.",
+  "Makes an animation from this video, without sound, to share anywhere": "Делает из этого видео анимацию без звука, чтобы делиться где угодно",
+  "Opens anywhere. Larger file, up to 256 colors.": "Открывается везде. Файл больше, до 256 цветов.",
+  "Smaller file with every color. Some places do not take it.": "Файл меньше, со всеми цветами. Некоторые сервисы его не принимают.",
+  "Small": "Маленький",
+  "Medium": "Средний",
+  "Large": "Большой",
+  "Animation: {0}": "Анимация: {0}",
+  "Making the GIF": "Создаётся GIF",
+  "Making the animated WebP": "Создаётся анимированный WebP",
+  "Done: animation ready.": "Готово: анимация создана.",
+  "animated, no sound": "анимация, без звука",
+  "That video is no longer in the history.": "Этого видео больше нет в истории.",
+  "Make GIF": "Сделать GIF"
 }
