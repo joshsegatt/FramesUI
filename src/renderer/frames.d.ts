@@ -86,6 +86,8 @@ export interface ModelFileInfo {
   use: string | null
   /** Nome amigável (o mesmo da aba Imagem), ou null: a interface usa o nome do arquivo. */
   title: string | null
+  /** Para que serve, pelos fluxos que o usam (o objetivo da galeria) ou pela pasta. */
+  objective: 'create' | 'edit' | 'video' | 'tools' | 'other'
   /** Fluxos prontos que usam este arquivo. */
   usedBy: string[]
   /** Desses, os que já estão baixados e param de funcionar sem ele. */

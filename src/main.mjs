@@ -26,6 +26,7 @@ import { EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
 import { BRAIN_INFO, BRAINS, brainGraph, EYES, makePlan, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
+import { fileObjective } from './engine/models.mjs'
 import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
 import os from 'node:os'
 import nodeNet from 'node:net'
@@ -2177,6 +2178,8 @@ action('frames:model-files', { name: 'models.files', description: 'Every model f
         use: folder === 'checkpoints' ? (usable.includes(name) ? 'ckpt' : null) : main ? `tpl:${tpl.name}` : null,
         // O mesmo nome da aba Imagem e da legenda; sem fluxo da lista, a interface usa o nome do arquivo.
         title: main ? tpl.model : null,
+        // Para que serve, pelos fluxos que o usam (a página Modelos agrupa por isso).
+        objective: fileObjective(folder, users.map(t => t.objective)),
         usedBy: users.map(t => t.title),
         // Fluxos com tudo baixado que param de funcionar sem este arquivo.
         breaks: users.filter(ready).map(t => t.title),

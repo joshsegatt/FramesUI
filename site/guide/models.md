@@ -4,9 +4,26 @@ description: See what each model file on your disk is for in FramesUI, download 
 
 # Models
 
-Models are large, and their file names say little. The **Models** page shows each one with a readable name, its size, whether it fits on your card and which workflows use it.
+Models are large, and their file names say little. The **Models** page shows each one with a readable name, who made it, its size, whether it fits on your card and which workflows use it.
 
 ![The Models page](/media/en/models.jpg)
+
+## Categories
+
+The page groups models by what they do: **Create image**, **Edit image**, **Video** and **Tools**. FramesUI decides this from the ready workflows that use each file, the same goals the [templates](./templates) gallery uses. **Other** holds files that no workflow uses yet. **Components** holds the pieces the models use (text encoders, VAE and LoRAs). They download with the models that need them.
+
+Click a category to see only that one, or search by name, maker or file name.
+
+## Maker and badges
+
+Next to each model is the mark of the company that made it, such as Black Forest Labs, Qwen or Lightricks. A model with no mark is one whose file name does not say who made it.
+
+The badges come from the file name:
+
+- **FP8**, **INT8**, **FP16**, **BF16**, **4-bit** or **GGUF**: how the weights are stored. Smaller formats use less memory, sometimes with a small loss of detail.
+- **Turbo** or **Distilled**: a fast version that makes an image in a few steps.
+
+**In use** marks the model the **Image** tab is using now.
 
 ## Download
 

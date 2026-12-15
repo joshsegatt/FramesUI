@@ -174,7 +174,6 @@
   "Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.": "После нескольких минут простоя движок освободил память ПК и видеокарты. Когда вы запустите генерацию, он включится сам.",
   "Illustration": "Иллюстрация",
   "Image": "Изображение",
-  "Image and video": "Изображения и видео",
   "Image copied": "Изображение скопировано",
   "Image ready": "Изображение готово",
   "Image {0}": "Изображение {0}",
@@ -500,7 +499,6 @@
   "Upscale {0}x: {1}": "Апскейл {0}x: {1}",
   "Upscaled": "После апскейла",
   "Upscaling": "Идёт апскейл",
-  "Upscaling, control and other helpers.": "Апскейл, контроль и другие вспомогательные модели.",
   "Use": "Использовать",
   "Use a PNG, JPG or WEBP image.": "Используйте изображение PNG, JPG или WEBP.",
   "Use as input image": "Сделать входным изображением",
@@ -851,5 +849,22 @@
   "Wikipedia": "Википедия",
   "Send (Enter)": "Отправить (Enter)",
   "Let the agent look things up on Wikipedia": "Разрешить агенту искать в Википедии",
-  "Off until you turn it on. When the agent does not know a real place, person or work, it searches the English Wikipedia. Only the search words leave this computer: not your images, your history or what you wrote.": "Выключено, пока вы не включите. Если агент не знает реальное место, человека или произведение, он ищет в англоязычной Википедии. С компьютера уходят только слова поиска: не ваши изображения, не история и не то, что вы написали."
+  "Off until you turn it on. When the agent does not know a real place, person or work, it searches the English Wikipedia. Only the search words leave this computer: not your images, your history or what you wrote.": "Выключено, пока вы не включите. Если агент не знает реальное место, человека или произведение, он ищет в англоязычной Википедии. С компьютера уходят только слова поиска: не ваши изображения, не история и не то, что вы написали.",
+  "Upscaling, background removal, control and other helpers.": "Увеличение, удаление фона, управление и другие помощники.",
+  "Models that no ready workflow uses yet, or that make audio or 3D.": "Модели, которые пока не использует ни один готовый процесс, или для аудио и 3D.",
+  "Components": "Компоненты",
+  "Pieces the models above use. They come with them.": "Части, которые используют модели выше. Скачиваются вместе с ними.",
+  "Distilled": "Дистиллированная",
+  "Search by name, maker or file": "Поиск по названию, разработчику или файлу",
+  "Search models": "Поиск моделей",
+  "Category": "Категория",
+  "{0} files · {1}": {
+    "one": "{0} файл · {1}",
+    "few": "{0} файла · {1}",
+    "many": "{0} файлов · {1}",
+    "other": "{0} файла · {1}"
+  },
+  "Vision encoders": "Кодировщики изображений",
+  "They read an input image for the models that start from one.": "Читают входное изображение для моделей, которые начинают с картинки.",
+  "No files in this category.": "В этой категории нет файлов."
 }

@@ -19,3 +19,7 @@ The node editor uses **React Flow** (@xyflow/react, xyflow), licensed under the 
 ## Icons
 
 The interface uses **Phosphor Icons** (@phosphor-icons/react, Phosphor Icons), licensed under the MIT license.
+
+## Model makers' marks
+
+The Models page shows each model maker's mark, in the one-color versions from **Lobe Icons** (@lobehub/icons-static-svg 1.107.0, LobeHub), licensed under the MIT license; the license ships with the files in `src/renderer/makers/LICENSE`. The marks themselves belong to their companies (Black Forest Labs, Alibaba, Qwen, Lightricks, Meta, Krea, Stability AI, Tencent, ByteDance, Google, Bria, NVIDIA, Ideogram, OpenAI, Microsoft, StepFun, DeepSeek, Zhipu AI, Mistral AI) and are shown only to say who made each model. FramesUI is not affiliated with or endorsed by them.
