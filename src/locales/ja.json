@@ -821,5 +821,15 @@
   },
   "Vision encoders": "画像エンコーダー",
   "They read an input image for the models that start from one.": "画像から始めるモデルのために入力画像を読み取ります。",
-  "No files in this category.": "このカテゴリにファイルはありません。"
+  "No files in this category.": "このカテゴリにファイルはありません。",
+  "This needs FLUX.2 Klein, the edit model: open Edit on any image to download it, then ask again.": "これには編集モデルの FLUX.2 Klein が必要です。任意の画像で「編集」を開いてダウンロードしてから、もう一度依頼してください。",
+  "New image with this product": "この商品で新しい画像",
+  "New image in this style": "このスタイルで新しい画像",
+  "New image with this character": "このキャラクターで新しい画像",
+  "from earlier result {0}": "前回の結果 {0} から",
+  "Understood": "理解した内容",
+  "Answers": "回答",
+  "Try again: {0}": "もう一度試す：{0}",
+  "Try again from step {0}": "ステップ {0} から再試行",
+  "Step {0}": "ステップ {0}"
 }

@@ -6,19 +6,29 @@ import {
   ArrowBendDownRightIcon,
   ArrowClockwiseIcon,
   ArrowSquareOutIcon,
+  ArrowsOutSimpleIcon,
   ArrowUpIcon,
+  BookOpenTextIcon,
   CheckIcon,
+  CheckSquareOffsetIcon,
   EyeIcon,
+  FilmStripIcon,
+  FrameCornersIcon,
   GlobeHemisphereWestIcon,
   ImageSquareIcon,
-  MagicWandIcon,
   NotePencilIcon,
+  PencilSimpleIcon,
   PlayIcon,
   QuestionIcon,
-  SparkleIcon,
+  ScissorsIcon,
+  SealCheckIcon,
   StopIcon,
+  SunHorizonIcon,
+  UserFocusIcon,
   WarningCircleIcon,
+  WrenchIcon,
   XIcon,
+  type Icon,
 } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Thumb } from './Gallery'
@@ -26,7 +36,7 @@ import { NavIcon } from './NavIcon'
 import { formatLabel, lightLabel } from './Retouch'
 import { newRun, STAGES, type Run } from './queue'
 import { msg, num, tr, trn } from '../i18n.mjs'
-import type { AgentInfo, AgentLive, AgentPlan, AgentReview, AgentStep, Entry, ExpandFormat } from './frames.d.ts'
+import type { AgentInfo, AgentLive, AgentPlan, AgentReview, AgentStep, AgentTool, Entry, ExpandFormat } from './frames.d.ts'
 
 /** Uma linha do registro do agente: o que ele fez enquanto pensava ou rodava. */
 export interface AgentActivityRow {
@@ -61,17 +71,59 @@ export interface AgentTurn {
   reviewText?: string
   review?: AgentReview | null
   error?: string
+  /** O passo que falhou (para tentar de novo dali). */
+  failedAt?: number
+  /** Já tentou de novo sozinho depois de uma conferência que reprovou (com "rodar sem perguntar"): só uma vez. */
+  retried?: boolean
   /** Quando começou a pensar (para o tempo na tela). */
   since?: number
 }
 
 const AUTO = 'frames-agent-auto'
-const SUGGESTIONS: { text: string; icon: ReactNode; needsOpen?: boolean }[] = [
-  { text: msg('A red fox in the snow, 4 options'), icon: <ImageSquareIcon size={17} /> },
-  { text: msg('Make it night, then upscale 2x'), icon: <MagicWandIcon size={17} />, needsOpen: true },
-  { text: msg('Make it vertical and remove the background'), icon: <SparkleIcon size={17} />, needsOpen: true },
-  { text: msg('What is in this image?'), icon: <QuestionIcon size={17} />, needsOpen: true },
+/**
+ * Cada ferramenta com o seu ícone (os mesmos do resto do app) e a família da cor: criar (azul), mudar (verde-água), acabamento (areia).
+ * As cores existem só aqui, no Agente: dizem de relance o que cada passo faz. O laranja continua sendo o estado (rodando, pronto).
+ */
+const TOOL_LOOK: Record<AgentTool, { icon: Icon; family: 'create' | 'change' | 'finish' }> = {
+  image: { icon: ImageSquareIcon, family: 'create' },
+  video: { icon: FilmStripIcon, family: 'create' },
+  ref: { icon: UserFocusIcon, family: 'create' },
+  edit: { icon: PencilSimpleIcon, family: 'change' },
+  expand: { icon: FrameCornersIcon, family: 'change' },
+  relight: { icon: SunHorizonIcon, family: 'change' },
+  upscale: { icon: ArrowsOutSimpleIcon, family: 'finish' },
+  cutout: { icon: ScissorsIcon, family: 'finish' },
+}
+/** O que o agente faz enquanto pensa: família neutra. */
+const THINK_ICON: Record<AgentActivityRow['kind'], Icon> = { look: EyeIcon, lookup: BookOpenTextIcon, repair: WrenchIcon, pick: CheckSquareOffsetIcon, review: SealCheckIcon }
+
+const SUGGESTIONS: { text: string; tool: AgentTool | null; needsOpen?: boolean }[] = [
+  { text: msg('A red fox in the snow, 4 options'), tool: 'image' },
+  { text: msg('Make it night, then upscale 2x'), tool: 'relight', needsOpen: true },
+  { text: msg('Make it vertical and remove the background'), tool: 'expand', needsOpen: true },
+  { text: msg('What is in this image?'), tool: null, needsOpen: true },
 ]
+
+/** O quadrado colorido da ferramenta, com o selo do estado embaixo à direita (rodando: um arco laranja em volta). */
+function ToolTile({ tool, state, label, small }: { tool: AgentTool | null; state?: 'wait' | 'run' | 'done' | 'fail'; label?: string; small?: boolean }) {
+  const look = tool ? TOOL_LOOK[tool] : null
+  const Glyph = look?.icon ?? QuestionIcon
+  return (
+    <span className="agent-tool" data-family={look?.family ?? 'think'} data-state={state} data-small={small || undefined} title={label} aria-hidden="true">
+      <Glyph size={small ? 12 : 14} weight="duotone" />
+      {state === 'done' && (
+        <i className="agent-badge">
+          <CheckIcon size={8} weight="bold" />
+        </i>
+      )}
+      {state === 'fail' && (
+        <i className="agent-badge" data-fail="">
+          <XIcon size={8} weight="bold" />
+        </i>
+      )}
+    </span>
+  )
+}
 
 /** O passo para gente: o que faz e de onde parte. */
 export function stepText(step: AgentStep, withSource = true): string {
@@ -90,26 +142,54 @@ export function stepText(step: AgentStep, withSource = true): string {
               ? tr('Remove background')
               : step.tool === 'expand'
                 ? tr('Expand: {0}', formatLabel((step.format ?? 'more') as ExpandFormat))
-                : tr('Relight: {0}', step.light ? lightLabel(step.light) : (step.text ?? ''))
+                : step.tool === 'relight'
+                  ? tr('Relight: {0}', step.light ? lightLabel(step.light) : (step.text ?? ''))
+                  : step.kind === 'product'
+                    ? tr('New image with this product')
+                    : step.kind === 'style'
+                      ? tr('New image in this style')
+                      : tr('New image with this character')
   if (!withSource) return what
-  const from = step.from === 'open' ? tr('from the open image') : typeof step.from === 'number' ? tr('from step {0}', step.from) : ''
+  const from =
+    step.from === 'open'
+      ? tr('from the open image')
+      : typeof step.from === 'number'
+        ? tr('from step {0}', step.from)
+        : typeof step.from === 'string' && /^r\d$/.test(step.from)
+          ? tr('from earlier result {0}', step.from.slice(1))
+          : ''
   return from ? `${what} · ${from}` : what
+}
+
+/**
+ * O que o agente fez, para a memória da conversa: a resposta, cada passo com a descrição que usou (em inglês, a que foi ao modelo
+ * de imagem) e como ficou. "Agora em aquarela" precisa saber de que era a imagem.
+ */
+function memoryOf(t: AgentTurn): string {
+  const steps = (t.plan?.steps ?? []).map(s => {
+    const detail = s.prompt ?? s.change ?? s.text ?? ''
+    return detail ? `${stepText(s, false)}: ${detail}` : stepText(s, false)
+  })
+  const ran = t.state === 'done' ? '' : t.state === 'ready' ? ' (not run yet)' : t.state === 'stopped' || t.state === 'error' ? ' (did not finish)' : ''
+  return [t.text, steps.length ? `(${steps.join('; ')})${ran}` : '', t.review ? `Result: ${t.review.reply}` : ''].filter(Boolean).join(' ')
 }
 
 /** Ícone da linha do registro: gira enquanto roda, vira visto ou alerta no fim. */
 function ActivityIcon({ row }: { row: AgentActivityRow }) {
-  if (row.state === 'run') return <span className="agent-spin" aria-hidden="true" />
-  if (row.state === 'fail') return <WarningCircleIcon size={15} aria-hidden="true" />
-  const icon = { look: EyeIcon, lookup: GlobeHemisphereWestIcon, repair: ArrowClockwiseIcon, pick: SparkleIcon, review: EyeIcon }[row.kind]
-  const Icon = icon
-  return <Icon size={15} aria-hidden="true" />
+  const Glyph = row.state === 'fail' ? WarningCircleIcon : THINK_ICON[row.kind]
+  return (
+    <span className="agent-tool" data-family="think" data-state={row.state} data-small="" aria-hidden="true">
+      <Glyph size={12} weight={row.state === 'fail' ? 'bold' : 'duotone'} />
+    </span>
+  )
 }
 
 /** Marcador do passo na lista: número em espera, giro rodando, visto pronto, alerta com erro. */
-function StepMark({ n, state }: { n: number; state: 'wait' | 'run' | 'done' | 'fail' | 'skip' }) {
+function StepMark({ n, state, tool }: { n: number; state: 'wait' | 'run' | 'done' | 'fail'; tool: AgentTool }) {
   return (
-    <span className="agent-mark" data-state={state} aria-hidden="true">
-      {state === 'done' ? <CheckIcon size={12} weight="bold" /> : state === 'fail' ? <XIcon size={12} weight="bold" /> : state === 'run' ? <span className="agent-spin" /> : num(n)}
+    <span className="agent-mark" data-state={state}>
+      <ToolTile tool={tool} state={state} />
+      <span className="sr-only">{tr('Step {0}', num(n))}</span>
     </span>
   )
 }
@@ -210,11 +290,14 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     const history = turns
       .filter(t => t.text && t.state !== 'thinking')
       .slice(-6)
-      .map(t => ({ role: t.role, text: t.role === 'agent' && t.plan?.steps.length ? `${t.text} (${t.plan.steps.map(s => stepText(s)).join('; ')})` : t.text }))
+      .map(t => ({ role: t.role, text: t.role === 'agent' ? memoryOf(t) : t.text }))
+    // Os resultados do último plano que rodou ("amplia a segunda"): as imagens do último passo que fez imagem.
+    const last = [...turns].reverse().find(t => t.role === 'agent' && t.results?.some(r => r?.length))
+    const recent = (last?.results ?? []).filter((r): r is Entry[] => !!r?.length).map(r => r.filter(e => e.kind !== 'video')).filter(r => r.length).pop() ?? []
     const id = crypto.randomUUID()
     setTurns(all => [...all, { id: crypto.randomUUID(), role: 'person', text: request }, { id, role: 'agent', text: '', request, state: 'thinking', activity: [], since: Date.now() }])
     try {
-      const plan = await window.api.agentPlan({ request, open: open?.file ?? null, history, turn: id })
+      const plan = await window.api.agentPlan({ request, open: open?.file ?? null, history, turn: id, recent: recent.slice(0, 4).map(e => e.file), template: prefs.template })
       const ready = plan.steps.length > 0
       patch(id, { text: plan.reply, plan, draft: undefined, state: ready ? 'ready' : undefined, results: plan.steps.map(() => null), runIds: plan.steps.map(() => null), picked: plan.steps.map(() => null) })
       if (ready && auto) void run(id, plan, request)
@@ -223,15 +306,18 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     }
   }
 
-  async function run(id: string, plan: AgentPlan, request: string) {
+  /** Roda o plano a partir de um passo (start > 0: tentar de novo dali, com o que os passos anteriores já fizeram). */
+  async function run(id: string, plan: AgentPlan, request: string, start = 0, prior: (Entry[] | null)[] = []) {
     stopped.delete(id)
     stick.current = true
-    patch(id, { state: 'running', at: 0 })
-    const made: (Entry[] | null)[] = plan.steps.map(() => null)
+    patch(id, { state: 'running', at: start, error: undefined, failedAt: undefined })
+    const made: (Entry[] | null)[] = plan.steps.map((_, k) => prior[k] ?? null)
     for (const [i, step] of plan.steps.entries()) {
+      if (i < start) continue
       if (stopped.has(id)) return patch(id, { state: 'stopped', at: undefined })
-      // De onde o passo parte: o arquivo aberto quando o plano foi feito, ou a melhor imagem de um passo anterior.
-      let source = step.from === 'open' ? plan.open : null
+      // De onde o passo parte: o arquivo aberto quando o plano foi feito, um resultado do pedido anterior ("r2") ou a melhor
+      // imagem de um passo anterior.
+      let source = step.from === 'open' ? plan.open : typeof step.from === 'string' && /^r\d$/.test(step.from) ? (plan.recent?.[Number(step.from.slice(1)) - 1] ?? null) : null
       if (typeof step.from === 'number') {
         const before = made[step.from - 1] ?? []
         const images = before.filter(e => e.kind !== 'video')
@@ -249,6 +335,8 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
           }))
         }
         source = images[best]?.file ?? null
+        // A imagem escolhida é a que fica aberta (não a primeira do lote).
+        if (images[best]) setOpen(images[best])
       }
       if (stopped.has(id)) return patch(id, { state: 'stopped', at: undefined })
       const runId = crypto.randomUUID()
@@ -263,7 +351,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         patch(id, t => ({ results: (t.results ?? []).map((r, k) => (k === i ? entries : r)) }))
       } catch (err) {
         const why = String((err as Error)?.message ?? err)
-        patch(id, stopped.has(id) ? { state: 'stopped', at: undefined } : { state: 'error', error: why, at: undefined })
+        patch(id, stopped.has(id) ? { state: 'stopped', at: undefined } : { state: 'error', error: why, at: undefined, failedAt: i, results: made.map((r, k) => (k < i ? r : null)) })
         return
       } finally {
         leave(runId)
@@ -282,6 +370,15 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
       activity: (t.activity ?? []).map(a => (a.kind === 'review' && a.state === 'run' ? { ...a, state: review ? 'done' : 'fail', text: review ? tr('Checked the result') : tr('Could not check the result') } : a)),
     }))
   }
+
+  // "Rodar sem perguntar": quando a conferência diz que não saiu o pedido e sugere o conserto, tenta de novo sozinho, uma vez.
+  useEffect(() => {
+    if (!auto || busy || running) return
+    const t = turns[turns.length - 1]
+    if (t?.role !== 'agent' || t.retried || !t.review || t.review.ok || !t.review.fix) return
+    patch(t.id, { retried: true })
+    void send(t.review.fix)
+  }, [turns, auto, busy, running])
 
   function stop(t: AgentTurn) {
     stopped.add(t.id)
@@ -342,7 +439,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
               {SUGGESTIONS.filter(s => open || !s.needsOpen).map(s => (
                 <li key={s.text}>
                   <button onClick={() => void send(tr(s.text))} disabled={!info?.brain || running}>
-                    {s.icon}
+                    <ToolTile tool={s.tool} />
                     <span>{tr(s.text)}</span>
                     <ArrowUpIcon className="go" size={14} weight="bold" />
                   </button>
@@ -388,10 +485,25 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                     <small>{tr('{0} s', num(thinkingFor(t)))}</small>
                   </p>
                 )}
+                {t.plan?.intent && t.plan.intent !== t.text && (
+                  <p className="agent-intent">
+                    <span>{tr('Understood')}</span>
+                    {t.plan.intent}
+                  </p>
+                )}
                 {t.text && (
                   <p className="agent-reply" data-live={live || undefined}>
                     {t.text}
                   </p>
+                )}
+                {!!t.plan?.ask?.length && !t.plan.steps.length && (
+                  <div className="agent-next agent-ask" role="group" aria-label={tr('Answers')}>
+                    {t.plan.ask.map(a => (
+                      <button key={a} className="btn small" onClick={() => void send(a)} disabled={busy || running || t.id !== turns[turns.length - 1]?.id}>
+                        {a}
+                      </button>
+                    ))}
+                  </div>
                 )}
                 {steps.length > 0 && (
                   <div className="agent-plan" data-live={live || undefined}>
@@ -399,11 +511,11 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                       {steps.map((s, i) => {
                         const r = runOf(t.runIds?.[i])
                         const done = !!t.results?.[i]
-                        const state = done ? 'done' : t.at === i && t.state === 'running' ? 'run' : t.state === 'error' && t.at === undefined && !done && (t.results ?? []).findIndex(x => !x) === i ? 'fail' : 'wait'
+                        const state = done ? 'done' : t.at === i && t.state === 'running' ? 'run' : t.state === 'error' && t.failedAt === i ? 'fail' : 'wait'
                         const detail = s.prompt || s.change || (s.tool === 'expand' || s.tool === 'relight' ? s.text : '')
                         return (
                           <li key={i} data-state={state}>
-                            <StepMark n={i + 1} state={state} />
+                            <StepMark n={i + 1} state={state} tool={s.tool} />
                             <div className="agent-step">
                               <b>{stepText(s)}</b>
                               {detail && s.tool !== 'edit' && <small>{detail}</small>}
@@ -464,6 +576,14 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                         {t.review?.reply ?? t.reviewText}
                       </p>
                     )}
+                    {t.review && !t.review.ok && t.review.fix && (
+                      <div className="agent-next">
+                        <button className="btn small agent-fix" onClick={() => void send(t.review!.fix!)} disabled={busy || running}>
+                          <ArrowClockwiseIcon size={14} />
+                          {tr('Try again: {0}', t.review.fix)}
+                        </button>
+                      </div>
+                    )}
                     {!!t.review?.next.length && (
                       <div className="agent-next">
                         {t.review.next.map(n => (
@@ -480,6 +600,14 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                   <p className="agent-error" role="alert">
                     {t.error}
                   </p>
+                )}
+                {t.state === 'error' && t.plan && t.failedAt !== undefined && (
+                  <div className="agent-actions">
+                    <button className="btn small" onClick={() => void run(t.id, t.plan!, t.request ?? '', t.failedAt, t.results)} disabled={busy || running}>
+                      <ArrowClockwiseIcon size={14} />
+                      {t.failedAt > 0 ? tr('Try again from step {0}', num(t.failedAt + 1)) : tr('Try again')}
+                    </button>
+                  </div>
                 )}
                 {t.plan?.ms !== undefined && t.state !== 'thinking' && (
                   <small className="agent-meta">

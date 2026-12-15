@@ -3591,8 +3591,21 @@ input[type='checkbox']:checked {
   width: 17px;
   height: 17px;
 }
+.agent-avatar {
+  position: relative;
+}
 .agent-avatar[data-busy] {
   color: var(--accent);
+}
+.agent-avatar[data-busy]::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 12px;
+  padding: 1px;
+  background: conic-gradient(from 0deg, transparent 0 40%, var(--accent) 100%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: agent-turn 2.4s linear infinite;
 }
 .agent-avatar[data-busy] .spark {
   transform-box: fill-box;
@@ -3637,16 +3650,13 @@ input[type='checkbox']:checked {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.agent-tools li > svg {
-  flex: none;
-  color: var(--text-2);
+.agent-tools li > .agent-tool {
+  margin-left: 2px;
 }
 .agent-tools li[data-state='run'] {
   color: var(--text-2);
 }
-.agent-tools li[data-state='fail'] > svg {
-  color: var(--text-3);
-}
+
 .agent-tools .link {
   display: inline-flex;
   flex: none;
@@ -3699,6 +3709,30 @@ input[type='checkbox']:checked {
   }
 }
 
+/* O que o agente entendeu do pedido (pedido torto, gíria, erro de digitação): rótulo pequeno e a frase em text-2. */
+.agent-intent {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 68ch;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.5;
+  user-select: text;
+}
+.agent-intent span {
+  flex: none;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+/* Pergunta de volta: as respostas ficam logo abaixo da frase, como botões pequenos. */
+.agent-ask {
+  margin-top: -4px;
+}
+.agent-next .agent-fix svg {
+  color: var(--text-2);
+}
 /* A resposta: corpo de leitura; ao vivo, um cursor laranja no fim. */
 .agent-reply {
   max-width: 68ch;
@@ -3745,9 +3779,9 @@ input[type='checkbox']:checked {
 .agent-plan > ol > li {
   position: relative;
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
+  grid-template-columns: 24px minmax(0, 1fr);
   gap: 12px;
-  padding: 6px 0;
+  padding: 6px 6px 6px 0;
   animation: agent-step-in 0.45s var(--ease) both;
 }
 /* O fio que liga um passo ao seguinte. */
@@ -3755,9 +3789,9 @@ input[type='checkbox']:checked {
   content: '';
   position: absolute;
   top: -10px;
-  left: 10.5px;
+  left: 11.5px;
   width: 1px;
-  height: 14px;
+  height: 12px;
   background: var(--line);
 }
 @keyframes agent-step-in {
@@ -3770,33 +3804,109 @@ input[type='checkbox']:checked {
 .agent-mark {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 99px;
+  width: 24px;
+  height: 24px;
+}
+/* Quadrado da ferramenta: a cor da família só no ícone e num véu dela por baixo (criar azul, mudar verde-água, acabamento areia,
+   pensar neutro). Estado: esperando apagado, rodando com um arco laranja em volta, pronto e falhou com um selo no canto. */
+.page.agent {
+  --create: oklch(0.8 0.085 245);
+  --change: oklch(0.82 0.075 190);
+  --finish: oklch(0.85 0.075 90);
+  --think: var(--text-2);
+}
+.agent-tool {
+  --tool: var(--think);
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  color: var(--tool);
+  background: color-mix(in oklch, var(--tool) 14%, var(--s1));
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--tool) 24%, transparent);
+  transition: opacity 0.3s var(--ease), filter 0.3s var(--ease), box-shadow 0.3s var(--ease);
+}
+.agent-tool[data-small] {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+}
+.agent-tool[data-family='create'] {
+  --tool: var(--create);
+}
+.agent-tool[data-family='change'] {
+  --tool: var(--change);
+}
+.agent-tool[data-family='finish'] {
+  --tool: var(--finish);
+}
+.agent-tool[data-family='think'] {
   background: var(--track);
   box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--text-3);
-  font-size: 11.5px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  transition: background 0.3s var(--ease), color 0.3s var(--ease), box-shadow 0.3s var(--ease);
 }
-.agent-mark[data-state='run'] {
-  background: rgb(255 106 26 / 0.1);
-  box-shadow: inset 0 0 0 1px rgb(255 106 26 / 0.35);
+.agent-tool[data-state='wait'] {
+  opacity: 0.55;
+  filter: saturate(0.6);
 }
-.agent-mark[data-state='done'] {
+/* Rodando: o ícone respira e um arco laranja corre em volta do quadrado. */
+.agent-tool[data-state='run'] svg {
+  animation: agent-breathe 1.6s var(--ease) infinite;
+}
+.agent-tool[data-state='run']::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 10px;
+  background: conic-gradient(from 0deg, transparent 0 25%, var(--accent) 100%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  padding: 1.5px;
+  animation: agent-turn 0.9s linear infinite;
+}
+.agent-tool[data-small][data-state='run']::after {
+  border-radius: 8px;
+}
+.agent-tool[data-state='fail'] {
+  filter: saturate(0.3);
+}
+.agent-tool[data-family='think'][data-state='fail'] {
+  color: var(--danger);
+  filter: none;
+}
+@keyframes agent-breathe {
+  50% {
+    transform: scale(1.08);
+  }
+}
+/* Selo do estado, embaixo à direita: visto laranja (pronto) ou X vermelho (falhou). */
+.agent-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 99px;
   background: var(--accent);
-  box-shadow: none;
   color: #1a0d05;
+  box-shadow: 0 0 0 2px var(--s1);
   animation: agent-pop 0.4s var(--ease);
 }
-.agent-mark[data-state='fail'] {
-  background: color-mix(in srgb, var(--danger) 18%, var(--bg));
-  box-shadow: none;
-  color: var(--danger);
+.agent-badge[data-fail] {
+  background: var(--danger);
+  color: #2a0a08;
 }
-@keyframes agent-pop {
+/* Passo com hover: um véu que mostra que é uma linha só. */
+.agent-plan > ol > li {
+  border-radius: var(--r-s);
+  transition: background 0.2s var(--ease);
+}
+.agent-plan > ol > li:hover {
+  background: rgb(255 255 255 / 0.025);
+}@keyframes agent-pop {
   from {
     transform: scale(0.6);
   }
@@ -4114,6 +4224,10 @@ input[type='checkbox']:checked {
   .agent-results button,
   .agent-mark,
   .agent-spin,
+  .agent-tool svg,
+  .agent-tool::after,
+  .agent-badge,
+  .agent-avatar::after,
   .shimmer,
   .agent-reply[data-live]::after,
   .agent-bar i,

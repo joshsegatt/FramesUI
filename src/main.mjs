@@ -24,7 +24,7 @@ import { ActionError, anyObject, bool, bytes, check, createActions, fromArgs, in
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
-import { BRAIN_INFO, BRAINS, brainGraph, EYES, makePlan, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
+import { BRAIN_INFO, BRAINS, brainGraph, EYES, makePlan, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
 import { fileObjective } from './engine/models.mjs'
 import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
@@ -1852,9 +1852,9 @@ action(
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ request: str(2000), open: orNull(str(300)), history: list(agentMessage, 12), turn: str(100) }, ['request']),
+    input: obj({ request: str(2000), open: orNull(str(300)), history: list(agentMessage, 12), turn: str(100), recent: list(str(300), MAX_RECENT), template: orNull(str(200)) }, ['request']),
   },
-  async ({ request, open, history = [], turn = '' }) => {
+  async ({ request, open, history = [], turn = '', recent = [], template = null }) => {
     await boot()
     const text = String(request).trim()
     if (!text) throw new Error(tr('Write what you want.'))
@@ -1864,6 +1864,9 @@ action(
     const seen = keptEntry(open)
     const look = !!(seen && brain.sees && seen.kind !== 'video')
     const web = readSettings().agentWeb
+    // Resultados do pedido anterior ("amplia a segunda"): só os que ainda estão no disco, na ordem.
+    const before = /** @type {string[]} */ (recent).map(f => keptEntry(f)).filter(e => e && e.kind !== 'video')
+    const edit = await editInfo()
     /** @type {import('./engine/agent.mjs').Situation} */
     const s = {
       lang: REPLY_LANGS[getLang()] ?? 'English',
@@ -1872,6 +1875,10 @@ action(
       history,
       seen: look,
       web,
+      klein: !!edit && !edit.missing,
+      recent: before.map(e => String(e?.english ?? e?.prompt ?? '')),
+      // O Anima lê tags (anime); os outros modelos atuais, frases.
+      tags: /anima/i.test(String(template ?? '')),
     }
     /** @param {Record<string, unknown>} event */
     const tell = event => send('frames:agent-live', { turn, ...event })
@@ -1894,8 +1901,10 @@ action(
           ? tr('Open an image first (in the Image tab or the History), then ask again. Or ask for a new one.')
           : made.lack === 'video'
             ? tr('The video model is not on this computer yet: download it in the Video tab, then ask again.')
-            : made.plan.reply
-      return { ...made.plan, reply, open: seen ? seen.file : null, ms, brain: brain.label }
+            : made.lack === 'klein'
+              ? tr('This needs FLUX.2 Klein, the edit model: open Edit on any image to download it, then ask again.')
+              : made.plan.reply
+      return { ...made.plan, reply, open: seen ? seen.file : null, recent: before.map(e => String(e?.file)), ms, brain: brain.label }
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))
       if (err && typeof err === 'object' && 'planErrors' in err) {

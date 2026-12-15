@@ -836,5 +836,15 @@
   },
   "Vision encoders": "Lectores de imagen",
   "They read an input image for the models that start from one.": "Leen la imagen de entrada para los modelos que parten de una.",
-  "No files in this category.": "No hay archivos en esta categoría."
+  "No files in this category.": "No hay archivos en esta categoría.",
+  "This needs FLUX.2 Klein, the edit model: open Edit on any image to download it, then ask again.": "Esto necesita FLUX.2 Klein, el modelo de edición: abre Editar en cualquier imagen para descargarlo y vuelve a pedirlo.",
+  "New image with this product": "Imagen nueva con este producto",
+  "New image in this style": "Imagen nueva con este estilo",
+  "New image with this character": "Imagen nueva con este personaje",
+  "from earlier result {0}": "a partir del resultado anterior {0}",
+  "Understood": "Entendí",
+  "Answers": "Respuestas",
+  "Try again: {0}": "Intentar de nuevo: {0}",
+  "Try again from step {0}": "Intentar de nuevo desde el paso {0}",
+  "Step {0}": "Paso {0}"
 }
