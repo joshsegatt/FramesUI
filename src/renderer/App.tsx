@@ -1868,7 +1868,7 @@ export function App() {
             const keys = { ArrowLeft: -1, ArrowRight: 1, Home: -9, End: 9 } as Record<string, number>
             if (!(e.key in keys)) return
             e.preventDefault()
-            const tabs = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')]
+            const tabs = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]:not(:disabled)')]
             const at = tabs.indexOf(document.activeElement as HTMLButtonElement)
             const step = keys[e.key]
             const next = Math.abs(step) === 9 ? (step < 0 ? 0 : tabs.length - 1) : (at + step + tabs.length) % tabs.length
