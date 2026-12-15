@@ -72,6 +72,32 @@ test('fim avisado antes da resposta do pedido não trava (motor reaproveitou o r
   }
 })
 
+test('saídas: só imagens por padrão; áudio e 3D só para quem pede, e texto nunca vira arquivo', async () => {
+  const outputs = {
+    9: { images: [{ filename: 'a.png', subfolder: '', type: 'output' }] },
+    10: { audio: [{ filename: 'som.flac', subfolder: 'audio', type: 'output' }] },
+    11: { '3d': [{ filename: 'peça.glb', subfolder: '3d', type: 'output' }] },
+    12: { text: ['um texto'] },
+  }
+  const eng = await fakeEngine({
+    onPrompt: async ({ sendAll }) => {
+      setTimeout(() => sendAll({ type: 'execution_success', data: { prompt_id: 'p1' } }), 20)
+      return 'p1'
+    },
+    history: id => ({ [id]: { status: { status_str: 'success', completed: true }, outputs } }),
+  })
+  try {
+    const plain = await within(runGraph(eng.url, {}), 3000)
+    assert.deepEqual(plain.map(f => [f.filename, f.kind]), [['a.png', 'images']])
+    const all = await within(runGraph(eng.url, {}, undefined, undefined, undefined, undefined, { kinds: ['images', 'audio', '3d', 'text'] }), 3000)
+    assert.deepEqual(all.map(f => [f.node, f.filename, f.kind, f.subfolder]), [['9', 'a.png', 'images', ''], ['10', 'som.flac', 'audio', 'audio'], ['11', 'peça.glb', '3d', '3d']])
+  } finally {
+    for (const s of eng.sockets) s.destroy()
+    eng.srv.closeAllConnections()
+    eng.srv.close()
+  }
+})
+
 test('fim avisado antes de o motor guardar o resultado: espera ele aparecer, sem perder a imagem', async () => {
   let asked = 0
   const eng = await fakeEngine({
