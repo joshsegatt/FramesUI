@@ -65,6 +65,62 @@ export function rightVersions(list, vramGb, setting) {
   return [...out]
 }
 
+/**
+ * Arquivo do fluxo pronto -> versão mais leve do mesmo modelo que o FramesUI baixa para outra ferramenta (o FLUX.2 Klein do Editar
+ * vem em fp8, com o leitor de texto em fp8). Com a leve no disco e a inteira não, o fluxo usa a leve: sem download novo.
+ */
+export const LIGHTER = /** @type {Record<string, { folder: string, file: string }>} */ ({
+  'flux-2-klein-4b.safetensors': { folder: 'diffusion_models', file: 'flux-2-klein-4b-fp8.safetensors' },
+  'qwen_3_4b.safetensors': { folder: 'text_encoders', file: 'qwen_3_4b_fp8_mixed.safetensors' },
+})
+
+/**
+ * Fluxo pronto com dois caminhos, um desligado: com o arquivo do caminho ligado fora do PC e o do outro no disco (ele ou a versão
+ * leve), liga o outro. O FLUX.2 Klein vem com o base ligado (7,7 GB, 20 passos) e o destilado desligado: o destilado é o do Editar,
+ * em 4 passos.
+ */
+export const BRANCHES = /** @type {Record<string, { needs: string, folder: string, other: string, on: number[], off: number[] }>} */ ({
+  image_flux2_klein_text_to_image: { needs: 'flux-2-klein-base-4b.safetensors', folder: 'diffusion_models', other: 'flux-2-klein-4b.safetensors', on: [77, 78], off: [75, 9] },
+})
+
+/**
+ * O fluxo com o caminho que roda no PC (BRANCHES), ou como veio.
+ * @template T @param {string} name @param {T} template @param {(folder: string, file: string) => boolean} has @returns {T}
+ */
+export function withBranch(name, template, has) {
+  const b = BRANCHES[name]
+  const light = LIGHTER[b?.other ?? '']
+  if (!b || has(b.folder, b.needs) || !(has(b.folder, b.other) || (light && has(light.folder, light.file)))) return template
+  const out = structuredClone(template)
+  for (const n of /** @type {any} */ (out).nodes ?? []) {
+    if (b.on.includes(n.id)) n.mode = 0
+    if (b.off.includes(n.id)) n.mode = 4
+  }
+  return out
+}
+/**
+ * Trocas de arquivo que valem agora: a inteira falta e a leve está no disco.
+ * @param {(folder: string, file: string) => boolean} has @returns {Record<string, string>} arquivo do fluxo -> arquivo no disco
+ */
+export function lighterSwaps(has) {
+  /** @type {Record<string, string>} */
+  const out = {}
+  for (const [full, light] of Object.entries(LIGHTER)) if (!has(light.folder, full) && has(light.folder, light.file)) out[full] = light.file
+  return out
+}
+
+/**
+ * O fluxo pronto (.json do editor) com os arquivos trocados nos campos dos nós. A lista de downloads do fluxo fica como veio:
+ * o endereço de cada arquivo é o da versão inteira.
+ * @template T @param {T} template @param {Record<string, string>} swaps @returns {T}
+ */
+export function withLighter(template, swaps) {
+  if (!Object.keys(swaps).length) return template
+  const out = structuredClone(template)
+  const nodes = [.../** @type {any} */ (out).nodes ?? [], .../** @type {any} */ (out).definitions?.subgraphs?.flatMap((/** @type {any} */ s) => s.nodes ?? []) ?? []]
+  for (const n of nodes) if (Array.isArray(n.widgets_values)) n.widgets_values = n.widgets_values.map((/** @type {unknown} */ v) => (typeof v === 'string' && swaps[v] ? swaps[v] : v))
+  return out
+}
 export const isLink = (/** @type {unknown} */ v) => Array.isArray(v) && v.length === 2 && typeof v[0] === 'string'
 
 /**

@@ -11,7 +11,7 @@ import { checkSetup, ENGINE_TAG, enginePaths, framesHome, gpuNames, install, ins
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
 import { entryFromGraph, firstValue, graphInFile, isVideoFile, pngSize, readEntries, recoverCut, writeEntries } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
-import { adjustImage, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, usedModels } from './engine/image.mjs'
+import { adjustImage, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, lighterSwaps, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, usedModels, withBranch, withLighter } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { bounds, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, over, pastePrompt, roomAround } from './engine/edit.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
@@ -736,14 +736,29 @@ action('frames:extensions-for', { name: 'extensions.for', description: 'Which cu
 /** Lado em pixels, múltiplo de 64 (exigência do modelo). @param {number} n */
 const snap = n => Math.max(512, Math.round(n / 64) * 64)
 
-/** Fluxo pronto, como veio com o motor. @param {string} name */
-const readTemplate = name => JSON.parse(readFileSync(path.join(templatesDir, `${name}.json`), 'utf8'))
+/** O arquivo está na pasta de modelos do FramesUI. @param {string} folder @param {string} file */
+const onDisk = (folder, file) => existsSync(path.join(data, 'models', folder, file))
+/** Trocas por versão mais leve que valem agora (lighterSwaps). */
+const swapsNow = () => lighterSwaps(onDisk)
+
+/**
+ * O arquivo do fluxo está no PC, ele ou a versão leve que o fluxo passa a usar (withLighter).
+ * @param {Map<string, Set<string>>} have @param {{ name: string, directory: string }} m
+ */
+const isThere = (have, m) => !!have.get(m.directory)?.has(m.name) || !!(swapsNow()[m.name] && have.get(m.directory)?.has(swapsNow()[m.name]))
+
+/** Fluxo pronto como veio com o motor, com a versão leve de um arquivo quando só ela está no PC (withLighter). @param {string} name */
+const readTemplate = name => withLighter(withBranch(name, JSON.parse(readFileSync(path.join(templatesDir, `${name}.json`), 'utf8')), onDisk), swapsNow())
 
 /** Nome curto do modelo, igual em todo idioma: o título em inglês do fluxo pronto sem "text to image", que na aba Imagem é óbvio. @param {string} title */
 const modelTitle = title => title.replace(/[\s:·-]*(text|image)[- ]to[- ](image|video)( generation)?$/i, '').trim() || title
 
 /** Arquivos que a aba Imagem usa deste fluxo (menos que o fluxo inteiro quando ele traz um modelo que reescreve o texto). @param {Template} t @param {Record<string, any>} known */
-const imageFiles = (t, known) => usedModels(imagePrompt(readTemplate(t.name), known, { prompt: 'x', width: 1024, height: 1024, batch: 1, seed: 0 }).prompt, t.models)
+const imageFiles = (t, known) => {
+  const swaps = swapsNow()
+  const models = t.models.map(m => (swaps[m.name] ? { ...m, name: swaps[m.name] } : m))
+  return usedModels(imagePrompt(readTemplate(t.name), known, { prompt: 'x', width: 1024, height: 1024, batch: 1, seed: 0 }).prompt, models)
+}
 
 /** Fluxo pronto de imagem da lista da aba Imagem, já com os modelos que ela usa no disco. @param {unknown} name */
 async function imageTemplate(name) {
@@ -1193,7 +1208,7 @@ action('frames:templates', { name: 'templates.list', description: 'Ready-made wo
   const have = await installed(list.flatMap(t => t.models.map(m => m.directory)))
   return list.map(t => ({
     ...t,
-    models: t.models.map(m => ({ name: m.name, directory: m.directory, installed: !!have.get(m.directory)?.has(m.name) })),
+    models: t.models.map(m => ({ name: m.name, directory: m.directory, installed: isThere(have, m) })),
     // Imagem de exemplo que não veio com o motor: o usuário escolhe a dele no editor.
     inputs: t.inputs.filter(f => !thumbFiles().has(f) && !existsSync(path.join(inputDir, path.basename(f)))),
   }))
@@ -1221,7 +1236,7 @@ async function appTemplate(name) {
   if (!t) throw new Error(tr('Template not found.'))
   if (!t.app) throw new Error(t.appReason ?? tr('This workflow does not open in simple mode.'))
   const have = await installed(t.models.map(m => m.directory))
-  const missing = t.models.filter(m => !have.get(m.directory)?.has(m.name))
+  const missing = t.models.filter(m => !isThere(have, m))
   return { t, missing }
 }
 
@@ -1404,7 +1419,7 @@ action('frames:video-status', { name: 'video.status', description: 'Whether the 
   const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
   if (!t) return { available: false, ready: false, missing: [], size: 0 }
   const have = await installed(t.models.map(m => m.directory))
-  const missing = t.models.filter(m => !have.get(m.directory)?.has(m.name)).map(m => m.name)
+  const missing = t.models.filter(m => !isThere(have, m)).map(m => m.name)
   return { available: true, ready: !missing.length, missing, size: t.size, template: t.name }
 })
 
@@ -1499,7 +1514,7 @@ const toolInfo = async (/** @type {string} */ template) => {
   const t = (await loadTemplates()).find(x => x.name === template)
   if (!t) return null
   const have = await installed(t.models.map(m => m.directory))
-  return { template: t.name, size: t.size, missing: t.models.filter(m => !have.get(m.directory)?.has(m.name)).length }
+  return { template: t.name, size: t.size, missing: t.models.filter(m => !isThere(have, m)).length }
 }
 /** Arquivos do Editar: os do fluxo do motor, com o modelo de texto que já está no PC ou, sem nenhum, o compacto. */
 async function editFiles() {

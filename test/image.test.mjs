@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { imagePrompt, usedModels } from '../src/engine/image.mjs'
+import { imagePrompt, lighterSwaps, usedModels, withBranch, withLighter } from '../src/engine/image.mjs'
 
 // Fluxos prontos reais do motor e o catálogo real dele (recorte).
 const info = JSON.parse(readFileSync(new URL('./fixtures/catalog.json', import.meta.url), 'utf8'))
@@ -52,4 +52,34 @@ test('Qwen Image 2.1: o texto vai direto, sem o modelo que reescreve a descriç�
   const files = ['qwen_image_2.1_turbo_int8_convrot.safetensors', 'qwen3vl_8b_int8_convrot.safetensors', 'qwen_image_2.1_vae_bf16.safetensors']
   const all = [...files, 'qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot.safetensors'].map(name => ({ name }))
   assert.deepEqual(usedModels(prompt, all).map(m => m.name), files)
+})
+
+test('Klein do Editar (fp8) serve à aba Imagem quando a versão inteira não está no PC', () => {
+  const disk = new Set(['diffusion_models/flux-2-klein-4b-fp8.safetensors', 'text_encoders/qwen_3_4b_fp8_mixed.safetensors'])
+  const swaps = lighterSwaps((folder, file) => disk.has(`${folder}/${file}`))
+  assert.deepEqual(swaps, { 'flux-2-klein-4b.safetensors': 'flux-2-klein-4b-fp8.safetensors', 'qwen_3_4b.safetensors': 'qwen_3_4b_fp8_mixed.safetensors' })
+  // Com a inteira no PC, vale a inteira.
+  disk.add('diffusion_models/flux-2-klein-4b.safetensors')
+  assert.deepEqual(Object.keys(lighterSwaps((folder, file) => disk.has(`${folder}/${file}`))), ['qwen_3_4b.safetensors'])
+  // Troca só os campos dos nós (também dentro de subgrafos); a lista de downloads fica com o endereço da inteira.
+  const template = {
+    nodes: [{ type: 'UNETLoader', widgets_values: ['flux-2-klein-4b.safetensors', 'default'], properties: { models: [{ name: 'flux-2-klein-4b.safetensors', url: 'https://x/flux-2-klein-4b.safetensors' }] } }],
+    definitions: { subgraphs: [{ nodes: [{ type: 'CLIPLoader', widgets_values: ['qwen_3_4b.safetensors', 'flux2', 'default'] }] }] },
+  }
+  const out = withLighter(template, swaps)
+  assert.equal(out.nodes[0].widgets_values[0], 'flux-2-klein-4b-fp8.safetensors')
+  assert.equal(out.nodes[0].properties.models[0].name, 'flux-2-klein-4b.safetensors')
+  assert.equal(out.definitions.subgraphs[0].nodes[0].widgets_values[0], 'qwen_3_4b_fp8_mixed.safetensors')
+  assert.equal(template.nodes[0].widgets_values[0], 'flux-2-klein-4b.safetensors')
+  assert.equal(withLighter(template, {}), template)
+})
+test('Klein da aba Imagem: sem o base no PC e com o destilado (ou o fp8 do Editar), liga o caminho destilado', () => {
+  const template = { nodes: [{ id: 9, mode: 0 }, { id: 75, mode: 0 }, { id: 77, mode: 4 }, { id: 78, mode: 4 }, { id: 76, mode: 0 }] }
+  const modes = (/** @type {any} */ t) => Object.fromEntries(t.nodes.map((/** @type {any} */ n) => [n.id, n.mode]))
+  const fp8 = (/** @type {string} */ folder, /** @type {string} */ file) => `${folder}/${file}` === 'diffusion_models/flux-2-klein-4b-fp8.safetensors'
+  assert.deepEqual(modes(withBranch('image_flux2_klein_text_to_image', template, fp8)), { 9: 4, 75: 4, 77: 0, 78: 0, 76: 0 })
+  // Com o base no PC, ou sem nenhum dos dois, fica como veio; outro fluxo nunca muda.
+  assert.equal(withBranch('image_flux2_klein_text_to_image', template, (_, f) => f === 'flux-2-klein-base-4b.safetensors' || f === 'flux-2-klein-4b-fp8.safetensors'), template)
+  assert.equal(withBranch('image_flux2_klein_text_to_image', template, () => false), template)
+  assert.equal(withBranch('image_z_image_turbo', template, fp8), template)
 })
