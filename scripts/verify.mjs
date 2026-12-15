@@ -154,7 +154,7 @@ try {
       item.click()
     })()`)
   // Ações do resultado: "Usar configurações" devolve a seed (e o resto) ao painel; "Copiar" responde.
-  await clickResult('Usar configurações')
+  await clickResult('Usar ajustes')
   await clickResult('Copiar')
   await js('document.querySelectorAll(".panel .tabs button")[1].click()')
   await sleep(400)
@@ -812,7 +812,7 @@ try {
   await clickResult('Usar como referência')
   await waitFor('fluxo fechado e foto nas Referências', '!document.querySelector(".app-head") && document.querySelectorAll(".panel .refs li").length === 1', 10)
   // "Usar configurações" de um resultado sem referências tira as fotos: senão o próximo Gerar sairia do Klein com elas.
-  await clickResult('Usar configurações')
+  await clickResult('Usar ajustes')
   await waitFor('fluxo de volta', '!!document.querySelector(".app-head")', 10)
   await js('[...document.querySelectorAll(".app-links .link")].find(b => b.innerText === "Fechar fluxo").click()')
   await waitFor('Referências vazias depois de Usar configurações', '!document.querySelector(".app-head") && !!document.querySelector(".panel .refs-field") && !document.querySelector(".panel .refs")', 10)
@@ -886,7 +886,7 @@ try {
     await js(`[...[...document.querySelectorAll('.model-row')].find(r => r.innerText.includes('frames_teste_verify')).querySelectorAll('.btn')].find(b => b.innerText === 'Remover').click()`)
     await waitFor('confirmação de remover', '!!document.querySelector(".model-row .ext-confirm")', 5)
     await shot('37-remover-modelo')
-    await js(`[...document.querySelectorAll('.model-row .ext-confirm .btn')].find(b => b.innerText === 'Apagar').click()`)
+    await js(`[...document.querySelectorAll('.model-row .ext-confirm .btn')].find(b => b.innerText === 'Excluir arquivo').click()`)
     await waitFor('arquivo de teste removido', `![...document.querySelectorAll('.model-row')].some(r => r.innerText.includes('frames_teste_verify'))`, 20)
     console.log('remover modelo: arquivo de teste', existsSync(path.join(enginePaths(framesHome()).data, 'models', 'vae', testFile)) ? 'AINDA EXISTE' : 'apagado do disco')
   } else throw new Error('O arquivo de teste não apareceu na página Modelos.')

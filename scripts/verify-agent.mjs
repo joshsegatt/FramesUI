@@ -27,7 +27,7 @@ try {
   await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Agente'); if (!b) throw new Error('Item da lateral sumiu: Agente'); b.click() })()`)
   await waitFor('página do agente', `document.querySelector('.page.agent h1')?.innerText === 'Agente'`, 10)
   await waitFor('imagem em que ele trabalha', `!!document.querySelector('.agent-open img')?.src.endsWith(${JSON.stringify(encodeURIComponent(opened))})`, 5)
-  fail(!(await js(`document.querySelector('.agent-switch input').checked`)), 'Rodar sem perguntar deveria começar desligado.')
+  fail(!(await js(`document.querySelector('.agent-switch input').checked`)), 'Executar sem perguntar deveria começar desligado.')
   fail(await js(`!!document.querySelector('.agent-empty .agent-suggestions button')`), 'Os pedidos prontos do começo sumiram.')
   const seeing = await js(`!!document.querySelector('.agent-brain svg')`)
   console.log('modelo:', await js(`document.querySelector('.agent-brain')?.innerText ?? ''`), seeing ? '(vê imagens)' : '')
@@ -103,7 +103,7 @@ try {
   console.log('plano:', JSON.stringify(fox))
   fail(fox.steps.length === 1 && /^Gerar 2 imagens/.test(fox.steps[0]), `Plano errado: ${fox.steps.join(' | ')}`)
   await js(`[...[...document.querySelectorAll('.agent-turn')].pop().querySelectorAll('.agent-actions .btn')].find(b => b.innerText.trim() === 'Cancelar').click()`)
-  await waitFor('não rodou', `[...document.querySelectorAll('.agent-turn')].pop().querySelector('.agent-note')?.innerText === 'Não rodou.'`, 5)
+  await waitFor('não rodou', `[...document.querySelectorAll('.agent-turn')].pop().querySelector('.agent-note')?.innerText === 'Não executado.'`, 5)
   fail(readHistory().length === before + 2, 'O plano cancelado não deveria rodar.')
 
   // Fora do que ele faz: responde sem passos.
