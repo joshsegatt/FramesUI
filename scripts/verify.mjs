@@ -818,7 +818,7 @@ try {
   await js('[...document.querySelectorAll(".app-links .link")].find(b => b.innerText === "Fechar fluxo").click()')
   await sleep(400)
 
-  // Modelos: tudo no disco por papel, com tamanho e cabe na placa; remover um arquivo de teste (nenhum modelo de verdade).
+  // Modelos: tudo no disco por categoria, com quem fez, selos, tamanho e cabe na placa; remover um arquivo de teste (nenhum modelo de verdade).
   await nav('Modelos')
   await waitFor('página Modelos', '/Modelos/.test(document.querySelector(".page > header h1")?.innerText ?? "") && document.querySelectorAll(".model-row").length > 0', 30)
   await sleep(800)
@@ -828,12 +828,35 @@ try {
   const names = await js(`(() => {
     // Só os arquivos no disco ("Para baixar" lista o que ainda não tem arquivo).
     const rows = [...document.querySelectorAll('.model-group')].filter(g => g.querySelector('h2')?.innerText !== 'Para baixar').flatMap(g => [...g.querySelectorAll('.model-row')])
-    const z = rows.find(r => r.querySelector('.model-info > span')?.innerText === 'Z-Image-Turbo Int8')
+    const z = rows.find(r => r.querySelector('.model-title b')?.innerText === 'Z-Image-Turbo Int8')
     return { comArquivo: rows.filter(r => r.querySelector('.model-file')).length, linhas: rows.length, usadoPor: rows.filter(r => r.innerText.includes('Usado por:')).length, zImage: !!z, zArquivo: z?.querySelector('.model-file')?.innerText ?? '' }
   })()`)
   console.log('nomes em Modelos:', JSON.stringify(names))
   if (!names.zImage || names.comArquivo !== names.linhas || !names.usadoPor) throw new Error('Modelos deveria mostrar o nome amigável, o arquivo embaixo e "Usado por".')
-  await js(`[...[...document.querySelectorAll('.model-row')].find(r => r.querySelector('.model-info > span')?.innerText === 'Z-Image-Turbo Int8').querySelectorAll('.btn')].find(b => b.innerText === 'Remover').click()`)
+  // Categorias pelo que o modelo faz, marca de quem fez (o SVG precisa carregar) e selos do nome do arquivo.
+  const shelf = await js(`(async () => {
+    const groups = [...document.querySelectorAll('.model-group')].map(g => g.getAttribute('aria-label'))
+    const z = [...document.querySelectorAll('.model-row')].find(r => r.querySelector('.model-title b')?.innerText === 'Z-Image-Turbo Int8')
+    const marks = [...document.querySelectorAll('.model-row .maker i')]
+    const urls = [...new Set(marks.map(i => (i.style.maskImage.match(/url\\("?([^")]+)/) ?? [])[1]).filter(Boolean))]
+    // A página abre de file://, onde fetch não lê arquivo: confere carregando cada marca como imagem.
+    const loaded = await Promise.all(urls.map(u => new Promise(ok => { const i = new Image(); i.onload = () => ok(i.naturalWidth > 0); i.onerror = () => ok(false); i.src = u })))
+    return { groups, marks: marks.length, urls: urls.length, loaded: loaded.every(Boolean), zMaker: z?.querySelector('.maker')?.title ?? '', zSeals: [...(z?.querySelectorAll('.seal') ?? [])].map(s => s.innerText) }
+  })()`)
+  console.log('categorias e marcas:', JSON.stringify(shelf))
+  for (const g of ['Criar imagem', 'Ferramentas', 'Componentes']) if (!shelf.groups.includes(g)) throw new Error(`Modelos deveria ter a categoria ${g}.`)
+  if (!shelf.marks || !shelf.loaded) throw new Error('As marcas de quem fez os modelos não apareceram ou não carregaram.')
+  if (shelf.zMaker !== 'Alibaba Tongyi' || shelf.zSeals.join() !== 'INT8,Turbo') throw new Error('Z-Image deveria ter a marca da Alibaba Tongyi e os selos INT8 e Turbo.')
+  // Filtro por categoria e busca.
+  await js(`[...document.querySelectorAll('.models-tools .chips button')].find(b => b.innerText.startsWith('Ferramentas')).click()`)
+  await waitFor('só Ferramentas', `[...document.querySelectorAll('.model-group')].map(g => g.getAttribute('aria-label')).join() === 'Ferramentas'`, 5)
+  await shot('09b-modelos-ferramentas')
+  await js(`[...document.querySelectorAll('.models-tools .chips button')].find(b => b.innerText.startsWith('Ferramentas')).click()`)
+  await js(`(() => { const i = document.querySelector('.models-tools input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'qwen'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await waitFor('busca por qwen', `(() => { const r = [...document.querySelectorAll('.model-row')]; return r.length > 0 && r.every(x => /qwen/i.test(x.innerText)) })()`, 5)
+  await js(`(() => { const i = document.querySelector('.models-tools input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await waitFor('lista inteira de volta', `!!document.querySelector('.model-group[aria-label="Criar imagem"]')`, 5)
+  await js(`[...[...document.querySelectorAll('.model-row')].find(r => r.querySelector('.model-title b')?.innerText === 'Z-Image-Turbo Int8').querySelectorAll('.btn')].find(b => b.innerText === 'Remover').click()`)
   await waitFor('confirmação com fluxos afetados', '!!document.querySelector(".model-row .ext-confirm")', 5)
   const warn = await js('document.querySelector(".model-row .ext-confirm p").innerText')
   console.log('aviso ao remover:', warn)

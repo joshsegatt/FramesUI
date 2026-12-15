@@ -2906,15 +2906,108 @@ input[type='checkbox']:checked {
 }
 
 /* Página Modelos */
+.models-tools {
+  display: grid;
+  gap: 14px;
+  max-width: 720px;
+}
 .model-group {
   display: grid;
   gap: 10px;
+  max-width: 720px;
 }
 .model-group h2 {
-  margin-top: 8px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 18px;
+}
+.model-group h2 small {
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.model-group > .muted {
+  margin-top: -4px;
+}
+.model-part {
+  display: grid;
+  gap: 8px;
+}
+.model-part h3 {
+  margin: 6px 0 0;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
 }
 .model-row {
   flex-wrap: wrap;
+}
+/* Marca de quem fez o modelo: a forma oficial em uma cor (máscara), sobre uma peça em relevo; sem marca, o ícone da categoria. */
+.rows .maker {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-s);
+  color: var(--text-2);
+  background: var(--raised);
+  box-shadow: var(--raised-shadow);
+}
+.maker i {
+  width: 20px;
+  height: 20px;
+  background: var(--text);
+  mask: center / contain no-repeat;
+  -webkit-mask: center / contain no-repeat;
+}
+.model-row[data-in-use] .maker {
+  box-shadow: var(--raised-shadow), 0 0 0 1px color-mix(in srgb, var(--ok) 45%, transparent);
+}
+.rows .model-title {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.model-title b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Selos: o que o nome do arquivo diz (precisão dos pesos, versão rápida). Texto em text-2 sobre o trilho, sem cor própria. */
+.seal {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: var(--text-2);
+  background: var(--track);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.seal[data-kind='variant'] {
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: none;
+}
+.model-maker {
+  color: var(--text-2);
+}
+.model-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.models-folder {
+  justify-self: start;
+  margin-top: 10px;
 }
 .model-info {
   flex: 1;

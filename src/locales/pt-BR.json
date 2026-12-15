@@ -174,7 +174,6 @@
   "Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.": "Parado há alguns minutos, o motor liberou a memória do PC e da placa. Ele volta sozinho quando você gerar.",
   "Illustration": "Ilustração",
   "Image": "Imagem",
-  "Image and video": "Imagem e vídeo",
   "Image copied": "Imagem copiada",
   "Image ready": "Imagem pronta",
   "Image {0}": "Imagem {0}",
@@ -498,7 +497,6 @@
   "Upscale {0}x: {1}": "Ampliar {0}x: {1}",
   "Upscaled": "Ampliada",
   "Upscaling": "Ampliando",
-  "Upscaling, control and other helpers.": "Ampliação, controle e outros apoios.",
   "Use": "Usar",
   "Use a PNG, JPG or WEBP image.": "Use uma imagem PNG, JPG ou WEBP.",
   "Use as input image": "Usar como imagem de entrada",
@@ -823,5 +821,17 @@
   "Wikipedia": "Wikipédia",
   "Send (Enter)": "Enviar (Enter)",
   "Let the agent look things up on Wikipedia": "Deixar o agente consultar a Wikipédia",
-  "Off until you turn it on. When the agent does not know a real place, person or work, it searches the English Wikipedia. Only the search words leave this computer: not your images, your history or what you wrote.": "Desligado até você ligar. Quando o agente não conhece um lugar, uma pessoa ou uma obra real, ele busca na Wikipédia em inglês. Só as palavras da busca saem deste computador: nem suas imagens, nem seu histórico, nem o que você escreveu."
+  "Off until you turn it on. When the agent does not know a real place, person or work, it searches the English Wikipedia. Only the search words leave this computer: not your images, your history or what you wrote.": "Desligado até você ligar. Quando o agente não conhece um lugar, uma pessoa ou uma obra real, ele busca na Wikipédia em inglês. Só as palavras da busca saem deste computador: nem suas imagens, nem seu histórico, nem o que você escreveu.",
+  "Upscaling, background removal, control and other helpers.": "Ampliar, remover fundo, controlar e outros ajudantes.",
+  "Models that no ready workflow uses yet, or that make audio or 3D.": "Modelos que nenhum fluxo pronto usa ainda, ou que fazem áudio ou 3D.",
+  "Components": "Componentes",
+  "Pieces the models above use. They come with them.": "Peças que os modelos acima usam. Vêm junto com eles.",
+  "Distilled": "Destilado",
+  "Search by name, maker or file": "Buscar por nome, empresa ou arquivo",
+  "Search models": "Buscar modelos",
+  "Category": "Categoria",
+  "{0} files · {1}": {
+    "one": "{0} arquivo · {1}",
+    "other": "{0} arquivos · {1}"
+  }
 }

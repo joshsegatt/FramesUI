@@ -127,7 +127,7 @@ Para quem quer montar o próprio fluxo: busca de nós, grupos, desfazer e refaze
 
 ### Seus modelos, sem mistério
 
-Tudo o que está no disco, com nome legível, tamanho, se cabe na placa e quais fluxos usam cada arquivo. Antes de remover, o FramesUI diz o que para de funcionar.
+Tudo o que está no disco, pelo que faz (criar, editar, vídeo, ferramentas), com a marca da empresa que fez, nome legível, tamanho, se cabe na placa e quais fluxos usam cada arquivo. Selos tirados do nome do arquivo dizem como os pesos estão guardados (FP8, INT8) e quais modelos são versões rápidas. Antes de remover, o FramesUI diz o que para de funcionar.
 
 <img src="site/public/media/pt-BR/models.jpg" alt="Página Modelos" width="100%">
 

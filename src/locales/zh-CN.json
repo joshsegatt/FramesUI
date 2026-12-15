@@ -174,7 +174,6 @@
   "Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.": "闲置几分钟后，引擎已释放电脑和显卡的内存。你生成时它会自动恢复。",
   "Illustration": "插画",
   "Image": "图像",
-  "Image and video": "图像和视频",
   "Image copied": "图像已复制",
   "Image ready": "图像已完成",
   "Image {0}": "图像 {0}",
@@ -497,7 +496,6 @@
   "Upscale {0}x: {1}": "放大 {0} 倍：{1}",
   "Upscaled": "放大后",
   "Upscaling": "正在放大",
-  "Upscaling, control and other helpers.": "放大、控制和其他辅助工具。",
   "Use": "使用",
   "Use a PNG, JPG or WEBP image.": "请使用 PNG、JPG 或 WEBP 图像。",
   "Use as input image": "用作输入图像",
@@ -809,5 +807,16 @@
   "Wikipedia": "维基百科",
   "Send (Enter)": "发送（Enter）",
   "Let the agent look things up on Wikipedia": "允许智能体查阅维基百科",
-  "Off until you turn it on. When the agent does not know a real place, person or work, it searches the English Wikipedia. Only the search words leave this computer: not your images, your history or what you wrote.": "默认关闭，需要你手动打开。当智能体不了解某个真实的地点、人物或作品时，会在英文维基百科中搜索。只有搜索词会离开这台电脑：你的图片、历史记录和你写的内容都不会。"
+  "Off until you turn it on. When the agent does not know a real place, person or work, it searches the English Wikipedia. Only the search words leave this computer: not your images, your history or what you wrote.": "默认关闭，需要你手动打开。当智能体不了解某个真实的地点、人物或作品时，会在英文维基百科中搜索。只有搜索词会离开这台电脑：你的图片、历史记录和你写的内容都不会。",
+  "Upscaling, background removal, control and other helpers.": "放大、去除背景、控制及其他辅助模型。",
+  "Models that no ready workflow uses yet, or that make audio or 3D.": "还没有现成流程使用的模型，或用于音频、3D 的模型。",
+  "Components": "组件",
+  "Pieces the models above use. They come with them.": "上面的模型所用的部件，会随模型一起下载。",
+  "Distilled": "蒸馏版",
+  "Search by name, maker or file": "按名称、开发方或文件搜索",
+  "Search models": "搜索模型",
+  "Category": "类别",
+  "{0} files · {1}": {
+    "other": "{0} 个文件 · {1}"
+  }
 }

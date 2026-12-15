@@ -174,7 +174,6 @@
   "Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.": "数分間使われなかったため、エンジンが PC とカードのメモリを解放しました。生成すると自動的に戻ります。",
   "Illustration": "イラスト",
   "Image": "画像",
-  "Image and video": "画像と動画",
   "Image copied": "画像をコピーしました",
   "Image ready": "画像ができました",
   "Image {0}": "画像 {0}",
@@ -497,7 +496,6 @@
   "Upscale {0}x: {1}": "{0}倍にアップスケール：{1}",
   "Upscaled": "アップスケール後",
   "Upscaling": "アップスケール中",
-  "Upscaling, control and other helpers.": "アップスケール、コントロールなどの補助ツールです。",
   "Use": "使う",
   "Use a PNG, JPG or WEBP image.": "PNG、JPG、WEBP のいずれかの画像を使ってください。",
   "Use as input image": "入力画像として使う",
@@ -809,5 +807,16 @@
   "Wikipedia": "Wikipedia",
   "Send (Enter)": "送信（Enter）",
   "Let the agent look things up on Wikipedia": "エージェントに Wikipedia を調べさせる",
-  "Off until you turn it on. When the agent does not know a real place, person or work, it searches the English Wikipedia. Only the search words leave this computer: not your images, your history or what you wrote.": "オンにするまではオフです。実在の場所・人物・作品を知らないとき、エージェントは英語版 Wikipedia を検索します。このコンピューターから出るのは検索語だけで、画像・履歴・書いた内容は出ません。"
+  "Off until you turn it on. When the agent does not know a real place, person or work, it searches the English Wikipedia. Only the search words leave this computer: not your images, your history or what you wrote.": "オンにするまではオフです。実在の場所・人物・作品を知らないとき、エージェントは英語版 Wikipedia を検索します。このコンピューターから出るのは検索語だけで、画像・履歴・書いた内容は出ません。",
+  "Upscaling, background removal, control and other helpers.": "拡大、背景の削除、制御などの補助モデル。",
+  "Models that no ready workflow uses yet, or that make audio or 3D.": "まだどの既成フローも使っていないモデル、または音声や 3D 用のモデル。",
+  "Components": "コンポーネント",
+  "Pieces the models above use. They come with them.": "上のモデルが使う部品です。モデルと一緒に入ります。",
+  "Distilled": "蒸留版",
+  "Search by name, maker or file": "名前・開発元・ファイルで検索",
+  "Search models": "モデルを検索",
+  "Category": "カテゴリ",
+  "{0} files · {1}": {
+    "other": "{0} 個のファイル · {1}"
+  }
 }

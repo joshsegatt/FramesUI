@@ -174,7 +174,6 @@
   "Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.": "Nach ein paar Minuten Leerlauf hat die Engine den Speicher von PC und Grafikkarte freigegeben. Sie kommt von selbst zurück, wenn du generierst.",
   "Illustration": "Illustration",
   "Image": "Bild",
-  "Image and video": "Bild und Video",
   "Image copied": "Bild kopiert",
   "Image ready": "Bild fertig",
   "Image {0}": "Bild {0}",
@@ -498,7 +497,6 @@
   "Upscale {0}x: {1}": "{0}× hochskalieren: {1}",
   "Upscaled": "Hochskaliert",
   "Upscaling": "Wird hochskaliert",
-  "Upscaling, control and other helpers.": "Upscaling, Steuerung und andere Helfer.",
   "Use": "Verwenden",
   "Use a PNG, JPG or WEBP image.": "Verwende ein PNG-, JPG- oder WEBP-Bild.",
   "Use as input image": "Als Eingabebild verwenden",
@@ -823,5 +821,17 @@
   "Wikipedia": "Wikipedia",
   "Send (Enter)": "Senden (Enter)",
   "Let the agent look things up on Wikipedia": "Den Agenten in Wikipedia nachschlagen lassen",
-  "Off until you turn it on. When the agent does not know a real place, person or work, it searches the English Wikipedia. Only the search words leave this computer: not your images, your history or what you wrote.": "Aus, bis du es einschaltest. Kennt der Agent einen echten Ort, eine Person oder ein Werk nicht, sucht er in der englischen Wikipedia. Nur die Suchwörter verlassen diesen Computer: nicht deine Bilder, dein Verlauf oder das, was du geschrieben hast."
+  "Off until you turn it on. When the agent does not know a real place, person or work, it searches the English Wikipedia. Only the search words leave this computer: not your images, your history or what you wrote.": "Aus, bis du es einschaltest. Kennt der Agent einen echten Ort, eine Person oder ein Werk nicht, sucht er in der englischen Wikipedia. Nur die Suchwörter verlassen diesen Computer: nicht deine Bilder, dein Verlauf oder das, was du geschrieben hast.",
+  "Upscaling, background removal, control and other helpers.": "Vergrößern, Hintergrund entfernen, Steuerung und andere Helfer.",
+  "Models that no ready workflow uses yet, or that make audio or 3D.": "Modelle, die noch kein fertiger Ablauf nutzt oder die Audio oder 3D erzeugen.",
+  "Components": "Komponenten",
+  "Pieces the models above use. They come with them.": "Teile, die die Modelle oben nutzen. Sie kommen mit ihnen.",
+  "Distilled": "Destilliert",
+  "Search by name, maker or file": "Nach Name, Hersteller oder Datei suchen",
+  "Search models": "Modelle suchen",
+  "Category": "Kategorie",
+  "{0} files · {1}": {
+    "one": "{0} Datei · {1}",
+    "other": "{0} Dateien · {1}"
+  }
 }

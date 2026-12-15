@@ -127,7 +127,7 @@ For those who want to build their own workflow: node search, groups, undo and re
 
 ### Your models, without mystery
 
-Everything on your disk, with a readable name, size, whether it fits on the card and which workflows use each file. Before you remove one, FramesUI tells you what will stop working.
+Everything on your disk, by what it does (create, edit, video, tools), with the mark of the company that made it, a readable name, size, whether it fits on the card and which workflows use each file. Badges from the file name say how the weights are stored (FP8, INT8) and which models are fast versions. Before you remove one, FramesUI tells you what will stop working.
 
 <img src="site/public/media/en/models.jpg" alt="Models page" width="100%">
 
