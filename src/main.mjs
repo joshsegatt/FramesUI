@@ -481,6 +481,7 @@ const startCreate = async (runId, fn) => {
   const tell = ev => send('frames:run', { run: id, ...ev })
   /** @param {Record<string, unknown>} graph */
   const run = async graph => {
+    if (!engine) await boot() // o motor dormiu: todo canal de geração o acorda aqui, sem precisar lembrar
     if (!engine) throw new Error(tr('The engine is not running.'))
     let started = Date.now()
     const outputs = await runGraph(

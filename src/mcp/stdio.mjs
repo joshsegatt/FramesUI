@@ -136,8 +136,10 @@ async function flush() {
 }
 
 let input = ''
+// Caractere de vários bytes partido entre dois pedaços: o decodificador junta as metades.
+process.stdin.setEncoding('utf8')
 process.stdin.on('data', chunk => {
-  input += chunk.toString()
+  input += chunk
   let end
   while ((end = input.indexOf('\n')) >= 0) {
     const line = input.slice(0, end).trim()

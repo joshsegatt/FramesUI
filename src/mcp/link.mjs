@@ -7,6 +7,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
 
 export const PROTOCOL = 'framesui-mcp/1'
 /** Uma linha (mensagem) maior que isto fecha a ligação: imagem em base64 cabe com folga, um ataque de memória não. */
@@ -47,9 +48,11 @@ const same = (a, b) => typeof a === 'string' && a.length === b.length && timingS
 export function readLines(socket, onMessage, onError) {
   let buffer = ''
   let stopped = false
+  // Um caractere de vários bytes (é, 日) pode vir partido entre dois pedaços: o decodificador guarda a metade até o resto chegar.
+  const utf8 = new StringDecoder('utf8')
   const onData = (/** @type {Buffer | string} */ chunk) => {
     if (stopped) return
-    buffer += chunk.toString()
+    buffer += typeof chunk === 'string' ? chunk : utf8.write(chunk)
     if (buffer.length > MAX_LINE && !buffer.includes('\n')) {
       socket.off('data', onData)
       return onError(new Error('Message too large.'))

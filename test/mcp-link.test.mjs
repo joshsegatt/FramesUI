@@ -161,3 +161,20 @@ test('mensagem enorme sem fim de linha: a leitura para', async () => {
   socket.destroy()
   await srv.close()
 })
+
+test('caractere de vários bytes partido entre dois pedaços: chega inteiro', async () => {
+  /** @type {unknown[]} */
+  const got = []
+  const srv = await listen(socket => readLines(socket, msg => got.push(msg), () => {}))
+  const socket = await connect(srv.name)
+  socket.setNoDelay(true)
+  const bytes = Buffer.from('{"prompt":"café 日本"}\n')
+  const cut = bytes.indexOf(Buffer.from('é')) + 1 // no meio do é
+  socket.write(bytes.subarray(0, cut))
+  await new Promise(r => setTimeout(r, 100))
+  socket.write(bytes.subarray(cut))
+  for (let i = 0; i < 40 && !got.length; i++) await new Promise(r => setTimeout(r, 25))
+  assert.deepEqual(got, [{ prompt: 'café 日本' }])
+  socket.destroy()
+  await srv.close()
+})
