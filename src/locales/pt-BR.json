@@ -654,5 +654,19 @@
   "Preparing": "Preparando",
   "Opening the files and reading your description": "Abrindo os arquivos e lendo a sua descrição",
   "Finishing": "Finalizando",
-  "Turning the result into an image or video": "Transformando o resultado em imagem ou vídeo"
+  "Turning the result into an image or video": "Transformando o resultado em imagem ou vídeo",
+  "In queue": "Na fila",
+  "Comparison": "Comparação",
+  "Compare with": "Comparar com",
+  "{0} models": {
+    "one": "{0} modelo",
+    "other": "{0} modelos"
+  },
+  "Same text, format and seed in each model, one after the other. Up to {0} models.": "Mesmo texto, formato e seed em cada modelo, um depois do outro. Até {0} modelos.",
+  "Generate in {0} models": "Gerar em {0} modelos",
+  "Open this result": "Abrir este resultado",
+  "Close comparison": "Fechar comparação",
+  "Back to comparison": "Voltar à comparação",
+  "Done: comparison ready.": "Pronto: comparação feita.",
+  "Comparison finished with errors.": "A comparação terminou com erros."
 }

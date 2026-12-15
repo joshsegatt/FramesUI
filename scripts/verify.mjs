@@ -421,6 +421,38 @@ try {
   } else console.log('Z-Image Turbo Int8: não baixado, geração com modelo atual pulada')
   await choose(checkpoint)
 
+  // Comparar modelos: com dois modelos no PC, o mesmo pedido sai em cada um, com a mesma seed, lado a lado.
+  const onPc = await js(`document.querySelector("${MODEL_SELECT} optgroup").querySelectorAll("option").length`)
+  if (onPc >= 2) {
+    await waitFor('escolha de modelos para comparar', '!!document.querySelector(".panel .rivals .btn")', 10)
+    await js('document.querySelector(".panel .rivals .btn").click()')
+    await waitFor('Gerar em 2 modelos', '/2/.test(document.querySelector(".composer .btn.primary").innerText) && document.querySelector(".panel .rivals .btn").getAttribute("aria-pressed") === "true"', 5)
+    const button = await js('document.querySelector(".composer .btn.primary").innerText')
+    await generate('a lighthouse on a rocky coast at sunset, dramatic clouds, photo')
+    await waitFor('grade da comparação', 'document.querySelectorAll(".lineup figure").length === 2', 10)
+    await shot('60-comparando')
+    await waitFor('dois resultados lado a lado', '[...document.querySelectorAll(".lineup figure")].every(f => f.dataset.kind === "done" || f.dataset.kind === "failed")', 900)
+    const cells = await js('[...document.querySelectorAll(".lineup figure")].map(f => f.dataset.kind + ": " + f.querySelector("figcaption").innerText.replace(/\\n/g, " "))')
+    console.log('comparar:', button, '|', cells.join(' | '))
+    if (cells.some(c => c.startsWith('failed'))) throw new Error(`Comparação com erro: ${cells.join(' | ')}`)
+    await sleep(1200)
+    await shot('61-comparacao')
+    // Cada quadro abre o resultado sozinho, com a mesma seed, e "Voltar à comparação" traz a grade de novo.
+    const seeds = []
+    for (const i of [0, 1]) {
+      await js(`document.querySelectorAll(".lineup .lineup-pick")[${i}].click()`)
+      await waitFor('resultado da comparação aberto', '!document.querySelector(".lineup") && !!document.querySelector(".caption-meta")', 10)
+      seeds.push(await js('document.querySelector(".caption-meta").innerText.match(/seed (\\d+)/)?.[1] ?? "?"'))
+      await js('[...document.querySelectorAll(".result figcaption .btn")].find(b => b.innerText === "Voltar à comparação").click()')
+      await waitFor('grade de volta', '!!document.querySelector(".lineup")', 10)
+    }
+    console.log('comparar: seeds', seeds.join(' e '))
+    if (seeds[0] === '?' || seeds[0] !== seeds[1]) throw new Error(`Comparação com seeds diferentes: ${seeds.join(' e ')}`)
+    await js('[...document.querySelectorAll(".lineup .btn")].find(b => b.innerText === "Fechar comparação").click()')
+    await js('document.querySelector(".panel .rivals .btn[aria-pressed=true]").click()')
+    await waitFor('Gerar sem comparação', '!/modelos/.test(document.querySelector(".composer .btn.primary").innerText)', 5)
+  } else console.log('comparar: só um modelo no PC, sem a prova de comparar')
+
   // Imagem para imagem com o checkpoint: imagem de entrada e força de 50%.
   const { root } = await cdp('DOM.getDocument')
   const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '.panel input[type=file]' })

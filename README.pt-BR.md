@@ -101,6 +101,10 @@ Abra um resultado ou uma foto sua, clique em **Editar** e diga o que mudar: tire
 
 **Remover fundo**, nas ações de um resultado ou de uma foto sua, recorta o assunto e salva um PNG transparente. Leva cerca de um segundo; na primeira vez ele baixa o modelo (410 MB).
 
+### Comparar modelos
+
+Em **Comparar com**, na aba **Imagem**, escolha até mais três dos seus modelos. **Gerar** faz o mesmo pedido em cada um, com a mesma seed, e mostra os resultados lado a lado com o tempo de cada modelo. Todo resultado entra também no Histórico.
+
 ### Vídeo
 
 Texto para vídeo e imagem para vídeo com o Wan 2.2 ou, com som, o LTX 2.3, em formato widescreen, vertical ou quadrado. Uma imagem inicial vira o primeiro quadro.

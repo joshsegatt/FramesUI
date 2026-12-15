@@ -643,5 +643,18 @@
   "Preparing": "準備中",
   "Opening the files and reading your description": "ファイルを開き、説明を読み取っています",
   "Finishing": "仕上げ中",
-  "Turning the result into an image or video": "結果を画像または動画に変換しています"
+  "Turning the result into an image or video": "結果を画像または動画に変換しています",
+  "In queue": "キュー待ち",
+  "Comparison": "比較",
+  "Compare with": "比較するモデル",
+  "{0} models": {
+    "other": "{0} モデル"
+  },
+  "Same text, format and seed in each model, one after the other. Up to {0} models.": "各モデルで同じテキスト、形式、シードを使い、順番に生成します。最大 {0} モデル。",
+  "Generate in {0} models": "{0} モデルで生成",
+  "Open this result": "この結果を開く",
+  "Close comparison": "比較を閉じる",
+  "Back to comparison": "比較に戻る",
+  "Done: comparison ready.": "完了：比較ができました。",
+  "Comparison finished with errors.": "比較はエラーありで終了しました。"
 }

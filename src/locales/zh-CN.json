@@ -643,5 +643,18 @@
   "Preparing": "正在准备",
   "Opening the files and reading your description": "正在打开文件并读取你的描述",
   "Finishing": "正在收尾",
-  "Turning the result into an image or video": "正在将结果转换为图像或视频"
+  "Turning the result into an image or video": "正在将结果转换为图像或视频",
+  "In queue": "排队中",
+  "Comparison": "对比",
+  "Compare with": "对比模型",
+  "{0} models": {
+    "other": "{0} 个模型"
+  },
+  "Same text, format and seed in each model, one after the other. Up to {0} models.": "每个模型使用相同的文本、格式和种子，依次生成。最多 {0} 个模型。",
+  "Generate in {0} models": "用 {0} 个模型生成",
+  "Open this result": "打开此结果",
+  "Close comparison": "关闭对比",
+  "Back to comparison": "返回对比",
+  "Done: comparison ready.": "完成：对比已生成。",
+  "Comparison finished with errors.": "对比已结束，但有错误。"
 }
