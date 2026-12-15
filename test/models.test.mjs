@@ -31,6 +31,13 @@ test('quem fez o modelo, pelo nome do arquivo (os dois PCs de prova)', () => {
     ['text_encoders', 'umt5_xxl_fp8_e4m3fn_scaled.safetensors', 'Google'],
     ['text_encoders', 'clip_l.safetensors', 'OpenAI'],
     ['checkpoints', 'sd_xl_base_1.0.safetensors', 'Stability AI'],
+    // Modelo de texto que leva no nome o modelo que ele serve: vale quem fez o modelo de texto.
+    ['text_encoders', 'mistral_3_small_flux2_fp8.safetensors', 'Mistral AI'],
+    ['text_encoders', 'qwen3.5_9b_flux3_prompt_upsampler_w4a8.safetensors', 'Qwen'],
+    ['text_encoders', 'gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors', 'Google Gemma'],
+    ['text_encoders', 't5-base.safetensors', 'Google'],
+    ['loras', 'uso-flux1-projector-v1.safetensors', undefined],
+    ['model_patches', 'uso-flux1-projector-v1.safetensors', 'ByteDance'],
   ]
   for (const [folder, file, maker] of cases) assert.equal(makerOf(folder, file)?.name, maker, file)
   // Nome que não diz quem fez: sem marca, nada inventado.

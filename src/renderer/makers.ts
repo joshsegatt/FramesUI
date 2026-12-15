@@ -14,17 +14,21 @@ export interface Maker {
 const WITH_MAKER = ['checkpoints', 'diffusion_models', 'unet', 'text_encoders', 'clip', 'vae', 'upscale_models', 'controlnet', 'model_patches', 'clip_vision', 'background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow']
 
 // A primeira regra que casa vale: as mais específicas vêm antes (Qwen-Image é Qwen; Wan e Z-Image são do Tongyi, da Alibaba).
+// Modelos de texto primeiro: o nome do arquivo costuma levar também o modelo que ele serve (mistral_3_small_flux2 é da Mistral,
+// gemma4-...-ltx é Gemma, qwen3.5_..._flux3_prompt_upsampler é Qwen), e USO é da ByteDance, mesmo sendo sobre o FLUX.
 const RULES: [RegExp, Maker][] = [
-  [/flux|klein|kontext/i, { icon: 'bfl', name: 'Black Forest Labs' }],
+  [/mistral|ministral|pixtral/i, { icon: 'mistral', name: 'Mistral AI' }],
+  [/gemma/i, { icon: 'gemma', name: 'Google Gemma' }],
+  [/(^|[^a-z])u?mt5|t5[-_]?xxl|t5[-_]?v1|(^|[^a-z])t5[-_]base/i, { icon: 'google', name: 'Google' }],
   [/qwen/i, { icon: 'qwen', name: 'Qwen' }],
+  [/(^|[^a-z])uso[-_]/i, { icon: 'bytedance', name: 'ByteDance' }],
+  [/flux|klein|kontext/i, { icon: 'bfl', name: 'Black Forest Labs' }],
   [/(^|[^a-z])wan[-_]?\d|z[-_]image/i, { icon: 'alibaba', name: 'Alibaba Tongyi' }],
   [/ltx/i, { icon: 'lightricks', name: 'Lightricks' }],
   [/(^|[^a-z])sam[-_]?\d|segment[-_]?anything/i, { icon: 'meta', name: 'Meta' }],
   [/krea/i, { icon: 'krea', name: 'Krea' }],
   [/hunyuan/i, { icon: 'hunyuan', name: 'Tencent Hunyuan' }],
   [/seedvr|seedream|seededit|bagel/i, { icon: 'bytedance', name: 'ByteDance' }],
-  [/gemma/i, { icon: 'gemma', name: 'Google Gemma' }],
-  [/(^|[^a-z])u?mt5|t5[-_]?xxl|t5[-_]?v1/i, { icon: 'google', name: 'Google' }],
   [/fibo|bria/i, { icon: 'briaai', name: 'Bria' }],
   [/cosmos|nvidia|(^|[^a-z])sana[-_]/i, { icon: 'nvidia', name: 'NVIDIA' }],
   [/ideogram/i, { icon: 'ideogram', name: 'Ideogram' }],

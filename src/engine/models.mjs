@@ -8,8 +8,9 @@
 /** Desempate quando os fluxos que usam o arquivo se dividem: o que o modelo faz de mais próprio vem antes. @type {Objective[]} */
 const ORDER = ['video', 'create', 'edit', 'tools', 'other']
 
-/** Pastas que só têm ferramenta (ampliar, recortar, controlar, medir), use ou não um fluxo da lista. */
-export const TOOL_FOLDERS = ['upscale_models', 'controlnet', 'model_patches', 'clip_vision', 'background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow']
+/** Pastas que só têm ferramenta (ampliar, recortar, controlar, medir), use ou não um fluxo da lista. clip_vision não: é peça de
+ * outro modelo (o leitor de imagem do Wan e do Redux) e fica em Componentes. */
+export const TOOL_FOLDERS = ['upscale_models', 'controlnet', 'model_patches', 'background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow']
 
 /**
  * O objetivo de um arquivo: o mais comum entre os fluxos que o usam; empate, pela ordem de ORDER. Sem fluxo: checkpoint cria

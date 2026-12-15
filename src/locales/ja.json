@@ -818,5 +818,8 @@
   "Category": "カテゴリ",
   "{0} files · {1}": {
     "other": "{0} 個のファイル · {1}"
-  }
+  },
+  "Vision encoders": "画像エンコーダー",
+  "They read an input image for the models that start from one.": "画像から始めるモデルのために入力画像を読み取ります。",
+  "No files in this category.": "このカテゴリにファイルはありません。"
 }

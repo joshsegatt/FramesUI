@@ -818,5 +818,8 @@
   "Category": "类别",
   "{0} files · {1}": {
     "other": "{0} 个文件 · {1}"
-  }
+  },
+  "Vision encoders": "图像编码器",
+  "They read an input image for the models that start from one.": "为以图像作为输入的模型读取输入图像。",
+  "No files in this category.": "此类别中没有文件。"
 }

@@ -1,4 +1,4 @@
-import { CheckIcon, CubeIcon, FilmStripIcon, ImageSquareIcon, MagicWandIcon, SparkleIcon, StackIcon, TextAaIcon, WrenchIcon } from '@phosphor-icons/react'
+import { CheckIcon, CubeIcon, EyeIcon, FilmStripIcon, ImageSquareIcon, MagicWandIcon, SparkleIcon, StackIcon, TextAaIcon, WrenchIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { fitOf, gbs, modelName, size } from './fit'
 import { MAKER_ICONS } from './makerIcons'
@@ -27,6 +27,7 @@ const CATEGORIES: { key: Category; title: string; icon: ReactNode; hint?: string
 const PARTS: { title: string; folders: string[]; hint: string; icon: ReactNode }[] = [
   { title: msg('Text encoders'), folders: ['text_encoders', 'clip'], hint: msg('They read your description for the model. They come with the current models.'), icon: <TextAaIcon size={20} /> },
   { title: 'VAE', folders: ['vae'], hint: msg("They turn the model's result into an image or video."), icon: <StackIcon size={20} /> },
+  { title: msg('Vision encoders'), folders: ['clip_vision'], hint: msg('They read an input image for the models that start from one.'), icon: <EyeIcon size={20} /> },
   { title: 'LoRAs', folders: ['loras'], hint: msg('Small adjustments that give the model a style or a character.'), icon: <SparkleIcon size={20} /> },
 ]
 const PART_FOLDERS = PARTS.flatMap(p => p.folders)
@@ -225,16 +226,16 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
             <button aria-pressed={category === ''} onClick={() => setCategory('')}>
               {tr('All')} <span className="chip-count">{num(found.length)}</span>
             </button>
-            {CATEGORIES.filter(c => counts[c.key]).map(c => (
+            {CATEGORIES.filter(c => counts[c.key] || c.key === category).map(c => (
               <button key={c.key} aria-pressed={category === c.key} onClick={() => setCategory(category === c.key ? '' : c.key)}>
-                {tr(c.title)} <span className="chip-count">{num(counts[c.key]!.n)}</span>
+                {tr(c.title)} <span className="chip-count">{num(counts[c.key]?.n ?? 0)}</span>
               </button>
             ))}
           </div>
         </div>
       )}
 
-      {files && words && !found.length && <p className="muted">{tr('Nothing found for "{0}".', query.trim())}</p>}
+      {files && files.length > 0 && !shown.length && <p className="muted">{words ? tr('Nothing found for "{0}".', query.trim()) : tr('No files in this category.')}</p>}
 
       {shown.map(c => {
         const list = found.filter(x => x.category === c.key)

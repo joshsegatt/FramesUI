@@ -833,5 +833,8 @@
   "{0} files · {1}": {
     "one": "{0} archivo · {1}",
     "other": "{0} archivos · {1}"
-  }
+  },
+  "Vision encoders": "Lectores de imagen",
+  "They read an input image for the models that start from one.": "Leen la imagen de entrada para los modelos que parten de una.",
+  "No files in this category.": "No hay archivos en esta categoría."
 }

@@ -342,7 +342,10 @@ try {
       const b = await createImageBitmap(new Blob([Uint8Array.from(atob('${png}'), c => c.charCodeAt(0))]))
       const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0)
       const at = (x, y) => [...c.getImageData(x, y, 1, 1).data].slice(0, 3)
-      return { tamanho: [b.width, b.height], fora: [at(60, 60), at(940, 640)], meio: at(500, 400) }
+      // Média do quadrado de 120 px no meio da bola: um pixel só pode cair num reflexo ou numa mancha do modelo.
+      const area = c.getImageData(440, 320, 120, 120).data
+      const meio = [0, 1, 2].map(k => { let s = 0; for (let i = k; i < area.length; i += 4) s += area[i]; return Math.round(s / (area.length / 4)) })
+      return { tamanho: [b.width, b.height], fora: [at(60, 60), at(940, 640)], meio }
     })()`)
     console.log('editada:', JSON.stringify(cores), '|', await js('document.querySelector(".caption-english").innerText'), '|', await js('document.querySelector(".caption-meta").innerText'))
     if (cores.tamanho.join() !== '1000,700' || cores.fora.join() !== '205,184,146,138,106,68') throw new Error('Fora da mudança, os pixels deveriam ser os da original.')
@@ -856,6 +859,13 @@ try {
   await waitFor('busca por qwen', `(() => { const r = [...document.querySelectorAll('.model-row')]; return r.length > 0 && r.every(x => /qwen/i.test(x.innerText)) })()`, 5)
   await js(`(() => { const i = document.querySelector('.models-tools input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   await waitFor('lista inteira de volta', `!!document.querySelector('.model-group[aria-label="Criar imagem"]')`, 5)
+  // Categoria escolhida sem resultado na busca: o chip continua e a página diz que não achou (antes ficava em branco).
+  await js(`[...document.querySelectorAll('.models-tools .chips button')].find(b => b.innerText.startsWith('Editar imagem')).click()`)
+  await js(`(() => { const i = document.querySelector('.models-tools input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'juggernaut'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await waitFor('aviso de nada encontrado', `!document.querySelector('.model-group') && /juggernaut/.test(document.querySelector('.page.models > p.muted')?.innerText ?? '') && [...document.querySelectorAll('.models-tools .chips button')].some(b => b.getAttribute('aria-pressed') === 'true' && b.innerText.startsWith('Editar imagem'))`, 5)
+  await js(`(() => { const i = document.querySelector('.models-tools input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await js(`[...document.querySelectorAll('.models-tools .chips button')].find(b => b.innerText.startsWith('Editar imagem')).click()`)
+  await waitFor('lista inteira de volta outra vez', `!!document.querySelector('.model-group[aria-label="Criar imagem"]')`, 5)
   await js(`[...[...document.querySelectorAll('.model-row')].find(r => r.querySelector('.model-title b')?.innerText === 'Z-Image-Turbo Int8').querySelectorAll('.btn')].find(b => b.innerText === 'Remover').click()`)
   await waitFor('confirmação com fluxos afetados', '!!document.querySelector(".model-row .ext-confirm")', 5)
   const warn = await js('document.querySelector(".model-row .ext-confirm p").innerText')
