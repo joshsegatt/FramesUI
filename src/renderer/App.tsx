@@ -39,6 +39,8 @@ import { Models } from './Models'
 import { facts, Gallery, inputSrc, modelLabel, src, Thumb } from './Gallery'
 import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { newRun, onRunEvent, runState, STAGES, type Run } from './queue'
+// Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
+import { cellOf, installedModels, liveRivals, MAX_COMPARE, settled, sharedSeed, toggleRival, TPL, type Slot } from './compare'
 import { Compare, UpscaleButton } from './Upscale'
 import { getLang, LANGS, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { downloadText, paceText } from '../engine/speed.mjs'
@@ -169,8 +171,6 @@ const icons = {
   edit: PencilSimple,
 } satisfies Record<string, PhosphorIcon>
 
-// Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
-const TPL = 'tpl:'
 
 /** Abas de cima, na ordem em que aparecem. */
 const TABS: ('image' | 'video' | 'flow')[] = ['image', 'video', 'flow']
@@ -273,6 +273,11 @@ export function App() {
   // Modo App: um fluxo pronto aberto no modo simples, com os controles dele no painel.
   const [app, setApp] = useState<AppInfo | null>(null)
   const [appImages, setAppImages] = useState<Record<string, { url: string; bytes: Uint8Array | null; name: string }>>({})
+  // Comparar modelos: os outros modelos escolhidos (além do do painel) e a grade da última comparação.
+  const [rivals, setRivals] = useState<string[]>([])
+  const [lineup, setLineup] = useState<{ prompt: string; slots: Slot[] } | null>(null)
+  // A grade está no palco; abrir um resultado dela (ou qualquer outro) só esconde, e "Voltar à comparação" traz de novo.
+  const [lineupOpen, setLineupOpen] = useState(false)
   const [appFormat, setAppFormat] = useState('1:1')
   const [appSeconds, setAppSeconds] = useState(3)
   // "Pronto" já foi dito: sai da linha de status para não ser repetido ao voltar à tela.
@@ -309,6 +314,8 @@ export function App() {
   const live = away === view ? undefined : runs.find(r => r.view === view)
   // Com o editor aberto, o texto e o botão são dele.
   const editOpen = !!editing && view === 'image' && !live
+  // A grade da comparação toma o palco da aba Imagem enquanto não for fechada nem trocada por outro resultado.
+  const showLineup = lineupOpen && !!lineup && view === 'image' && !editOpen && !photo
   const liveState = live && runState(runs, live, status?.engine ?? 'on', status?.flow ?? 0)
   const queued = runs.length + (status?.flow ?? 0)
   // Sem o motor pronto não há modelo para ajustar: o painel espera (antes mostrava "Nenhum modelo · instalado" na instalação).
@@ -465,6 +472,10 @@ export function App() {
   const canGenerate = appActive
     ? !!boot && appReady
     : !!boot && prompt.trim().length > 0 && (isVideo ? !!videoStatus?.ready : !!model && (!tplName || tpl?.missing === 0))
+  // Comparar: só na aba Imagem, sem fluxo aberto no modo simples e com o modelo do painel já no PC.
+  const installed = installedModels(imageModels, boot?.models ?? [])
+  const titleOf = (m: string) => (m.startsWith(TPL) ? (imageModels.find(t => TPL + t.name === m)?.title ?? m.slice(TPL.length)) : modelName(m))
+  const others = !isVideo && !appActive && level === 'basic' ? liveRivals(rivals, installed, model) : []
   const chosenStyle = STYLES.find(s => s.key === style)
   const fmt = FORMATS.find(f => f.key === format)!
   const [outW, outH] = quality === 'draft' ? fmt.size.map(n => snap(n * 0.75)) : fmt.size
@@ -476,6 +487,8 @@ export function App() {
   async function generate(from?: Entry) {
     const saved = from?.params
     if (from ? !boot || !saved : !canGenerate) return
+    if (!from && others.length) return compare(others)
+    setLineupOpen(false)
     setError('')
     setAnnounce('')
     const add = chosenStyle?.add ?? ''
@@ -554,6 +567,64 @@ export function App() {
     }
   }
 
+  /**
+   * Comparar modelos: o pedido do painel em cada modelo, com a mesma seed e uma imagem de cada. Cada um é um pedido normal da
+   * fila (o motor roda na ordem do clique) e entra no histórico; o palco mostra a grade em vez de um resultado só.
+   */
+  async function compare(rest: string[]) {
+    setError('')
+    setAnnounce('')
+    const ui = { prompt, style }
+    const seedNum = sharedSeed(seed)
+    const own = takesImage ? inImage : null
+    const slots: Slot[] = [model, ...rest].map(m => ({ model: m, run: crypto.randomUUID() }))
+    const text = prompt.trim()
+    setLineup({ prompt: text, slots })
+    setLineupOpen(true)
+    const settle = (run: string, patch: Partial<Slot>) =>
+      setLineup(l => (l && l.slots.some(s => s.run === run) ? { ...l, slots: l.slots.map(s => (s.run === run ? { ...s, ...patch } : s)) } : l))
+    const done = await Promise.all(
+      slots.map(async ({ model: m, run }) => {
+        const template = m.startsWith(TPL) ? m.slice(TPL.length) : null
+        enqueue(newRun(run, 'image', `${titleOf(m)}: ${text}`))
+        const request: Omit<GenerateParams, 'params' | 'image' | 'imageName'> = {
+          model: template ? '' : m,
+          template,
+          strength,
+          prompt: text,
+          add: chosenStyle?.add ?? '',
+          negative,
+          format,
+          quality,
+          steps,
+          batch: 1,
+          cfg,
+          sampler,
+          seed: seedNum,
+          lora: null, // a LoRA é de um modelo só
+        }
+        const takes = template ? !!imageModels.find(t => t.name === template)?.img2img : true
+        try {
+          const entries = await window.api.generate(run, {
+            ...request,
+            image: takes ? (own?.bytes ?? null) : null,
+            imageName: takes && own && !own.bytes ? own.name : null,
+            params: { kind: 'image', request, ui },
+          })
+          addSaved(entries)
+          settle(run, { entry: entries[0] })
+          return true
+        } catch (err) {
+          settle(run, { error: message(err) })
+          return false
+        } finally {
+          leave(run)
+        }
+      }),
+    )
+    setAnnounce(done.every(Boolean) ? tr('Done: comparison ready.') : tr('Comparison finished with errors.'))
+  }
+
   // Entra na fila e o palco da aba passa a acompanhar.
   const enqueue = (run: Run) => {
     setRuns(list => [...list, run])
@@ -576,6 +647,7 @@ export function App() {
   async function useTool(from: Entry | Photo, title: string, label: string, call: (run: string, source: ToolSource) => Promise<Entry>): Promise<boolean> {
     const saved = 'file' in from
     const run = crypto.randomUUID()
+    setLineupOpen(false)
     setError('')
     setAnnounce('')
     // A foto fecha ao entrar na fila e o endereço dela deixa de valer: a prévia usa uma cópia.
@@ -937,6 +1009,7 @@ export function App() {
   const fitOf = (bytes: number) => (boot ? fitOf_(bytes, boot.vramGb, boot.ramGb) : null)
 
   const open = (entry: Entry) => {
+    setLineupOpen(false)
     setAway(entry.kind === 'video' ? 'video' : 'image')
     if (entry.kind !== 'video') closeEdit()
     if (entry.kind !== 'video') closePhoto()
@@ -1295,6 +1368,35 @@ export function App() {
                   </button>
                 ))}
             </div>
+
+            {/* Comparar: os outros modelos do PC entram ao lado, com o mesmo pedido e a mesma seed. */}
+            {installed.includes(model) && installed.length > 1 && (
+              <fieldset className="field">
+                <legend>
+                  {tr('Compare with')} {others.length > 0 && <output>{trn(others.length + 1, '{0} model', '{0} models')}</output>}
+                </legend>
+                <div className="rivals">
+                  {installed
+                    .filter(m => m !== model)
+                    .map(m => {
+                      const on = others.includes(m)
+                      return (
+                        <button
+                          key={m}
+                          className="btn small"
+                          aria-pressed={on}
+                          disabled={!on && others.length >= MAX_COMPARE - 1}
+                          onClick={() => setRivals(r => toggleRival(liveRivals(r, installed, model), m, model))}
+                        >
+                          <Icon size={15} weight={on ? 'fill' : 'duotone'}>{on ? icons.check : icons.compare}</Icon>
+                          {titleOf(m)}
+                        </button>
+                      )
+                    })}
+                </div>
+                <small>{tr('Same text, format and seed in each model, one after the other. Up to {0} models.', MAX_COMPARE)}</small>
+              </fieldset>
+            )}
 
             <fieldset className="field">
               <legend>{tr('Format')}</legend>
@@ -1801,7 +1903,41 @@ export function App() {
               {live ? (live.progress ? tr('Generating: {0}%', Math.floor((live.progress.done / live.progress.total) * 4) * 25) : live.started ? tr('Generating') : liveState!.title) : announce}
             </p>
             <section className="stage" data-busy={!!live || undefined}>
-              {live ? (
+              {showLineup ? (
+                <div className="lineup" role="group" aria-label={tr('Comparison')} style={{ '--n': lineup!.slots.length } as CSSProperties}>
+                  {lineup!.slots.map(slot => {
+                    const cell = cellOf(slot, runs)
+                    return (
+                      <figure key={slot.run} data-kind={cell.kind}>
+                        {cell.kind === 'done' ? (
+                          <button className="lineup-pick" onClick={() => open(cell.entry)} title={tr('Open this result')}>
+                            <img src={src(cell.entry)} alt={`${titleOf(slot.model)}: ${cell.entry.prompt}`} />
+                          </button>
+                        ) : cell.kind === 'running' && cell.preview ? (
+                          <img className="preview" src={cell.preview} alt={tr('Generation preview')} />
+                        ) : (
+                          <div className="lineup-wait">
+                            {cell.kind === 'failed' ? (
+                              <p className="error-text">{cell.message}</p>
+                            ) : cell.kind === 'running' ? (
+                              <p className="loading">{cell.total ? `${cell.done} / ${cell.total}` : tr('Generating')}</p>
+                            ) : (
+                              <p>{tr('In queue')}</p>
+                            )}
+                          </div>
+                        )}
+                        <figcaption>
+                          <b>{titleOf(slot.model)}</b>
+                          {cell.kind === 'done' && <span>{num(cell.entry.seconds)}s</span>}
+                        </figcaption>
+                      </figure>
+                    )
+                  })}
+                  <button className="btn small lineup-close" onClick={() => setLineupOpen(false)}>
+                    {tr('Close comparison')}
+                  </button>
+                </div>
+              ) : live ? (
                 <div className="running">
                   {!live.preview && <Mark3D />}
                   {live.preview && <img className="preview" src={live.preview} alt={tr('Generation preview')} />}
@@ -1920,6 +2056,12 @@ export function App() {
                       cutNotice
                     ) : (
                       <>
+                        {lineup?.slots.some(s => s.entry?.file === current.file) && (
+                          <button className="btn small" onClick={() => setLineupOpen(true)}>
+                            <Icon size={15}>{icons.compare}</Icon>
+                            {tr('Back to comparison')}
+                          </button>
+                        )}
                         {current.tool && current.startImage && (
                           <button className="btn small" aria-pressed={comparing} onClick={() => setComparing(c => !c)}>
                             <Icon size={15}>{icons.compare}</Icon>
@@ -2077,7 +2219,7 @@ export function App() {
                 ) : (
                 <button className="btn primary" onClick={() => generate()} disabled={!canGenerate}>
                   <Icon weight="fill">{icons.play}</Icon>
-                  {runs.length ? tr('Generate · {0} in queue', runs.length) : tr('Generate')}
+                  {others.length ? tr('Generate in {0} models', others.length + 1) : runs.length ? tr('Generate · {0} in queue', runs.length) : tr('Generate')}
                 </button>
                 )}
               </div>

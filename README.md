@@ -101,6 +101,10 @@ Open a result or a photo of yours, click **Edit** and say what to change: remove
 
 **Remove background**, in the actions of a result or of a photo of yours, cuts out the subject and saves a transparent PNG. It takes about a second; the first time, it downloads the model (410 MB).
 
+### Compare models
+
+Under **Compare with**, in the **Image** tab, pick up to three more of your models. **Generate** makes the same prompt in each one, with the same seed, and shows the results side by side with the time each model took. Every result also goes to History.
+
 ### Video
 
 Text to video and image to video with Wan 2.2 or, with sound, LTX 2.3, in widescreen, vertical or square. A first frame becomes the start of the video.

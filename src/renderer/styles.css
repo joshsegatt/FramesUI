@@ -1206,6 +1206,97 @@ button.reading[data-on] svg {
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 24px 60px -18px rgb(0 0 0 / 0.8);
   animation: reveal-result 1.1s var(--ease);
 }
+/* Comparar modelos: um quadro por modelo, lado a lado, com o nome e o tempo embaixo. */
+.lineup {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 12px;
+  padding: 20px 20px 52px;
+}
+.lineup figure {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+.lineup-pick,
+.lineup figure > .preview,
+.lineup-wait {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-m);
+}
+.lineup-pick {
+  padding: 0;
+  cursor: zoom-in;
+}
+.lineup img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: var(--r-m);
+}
+.lineup-pick img {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 18px 40px -16px rgb(0 0 0 / 0.8);
+  animation: reveal-result 1.1s var(--ease);
+  transition: scale 0.3s var(--ease);
+}
+.lineup-pick:hover img {
+  scale: 1.015;
+}
+.lineup figure > .preview {
+  filter: blur(2px);
+}
+.lineup-wait {
+  padding: 16px;
+  background: var(--track);
+  color: var(--text-3);
+  font-size: 12.5px;
+  text-align: center;
+}
+.lineup-wait .error-text {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.lineup figcaption {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.lineup figcaption b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.lineup figcaption span {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.lineup-close {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  translate: -50% 0;
+}
+.rivals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rivals .btn.small {
+  max-width: 100%;
+}
+
 /* Fundo transparente: o xadrez mostra onde não há nada. */
 .result img[data-cutout],
 .result .compare-side:last-child .compare-pane img {

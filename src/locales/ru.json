@@ -676,5 +676,21 @@
   "Preparing": "Подготовка к запуску",
   "Opening the files and reading your description": "Открываем файлы и читаем описание",
   "Finishing": "Завершаем",
-  "Turning the result into an image or video": "Превращаем результат в изображение или видео"
+  "Turning the result into an image or video": "Превращаем результат в изображение или видео",
+  "In queue": "В очереди",
+  "Comparison": "Сравнение",
+  "Compare with": "Сравнить с",
+  "{0} models": {
+    "one": "{0} модель",
+    "few": "{0} модели",
+    "many": "{0} моделей",
+    "other": "{0} модели"
+  },
+  "Same text, format and seed in each model, one after the other. Up to {0} models.": "Один и тот же текст, формат и seed в каждой модели, по очереди. До {0} моделей.",
+  "Generate in {0} models": "Генерировать в {0} моделях",
+  "Open this result": "Открыть этот результат",
+  "Close comparison": "Закрыть сравнение",
+  "Back to comparison": "Вернуться к сравнению",
+  "Done: comparison ready.": "Готово: сравнение завершено.",
+  "Comparison finished with errors.": "Сравнение завершилось с ошибками."
 }
