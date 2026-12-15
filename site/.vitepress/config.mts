@@ -53,6 +53,7 @@ export default defineConfig({
       {
         text: 'Create',
         items: [
+          { text: 'Agent', link: '/guide/agent' },
           { text: 'Write a good prompt', link: '/guide/prompts' },
           { text: 'Styles and settings', link: '/guide/styles' },
           { text: 'Compare models', link: '/guide/compare' },

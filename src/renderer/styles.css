@@ -124,6 +124,16 @@ textarea {
   font: inherit;
   color: inherit;
 }
+/* A lista aberta de um select usa a cor de fundo dele: com fundo translúcido (Idioma usa --track), o Windows a desenha branca
+   com texto claro. As opções ganham a cor delas. */
+option,
+optgroup {
+  background-color: var(--s2);
+  color: var(--text);
+}
+option:disabled {
+  color: var(--text-3);
+}
 button {
   border: 0;
   background: none;
@@ -455,6 +465,14 @@ h2 {
   .dot.two,
   .dot.three {
     animation-delay: 0.32s;
+  }
+  .spark {
+    animation: i-spark 0.8s var(--glide);
+  }
+}
+@keyframes i-spark {
+  40% {
+    transform: rotate(90deg) scale(1.35);
   }
 }
 @keyframes i-roof {
@@ -3318,4 +3336,698 @@ input[type='checkbox']:checked {
   background: var(--raised);
   color: var(--text);
   font-weight: 600;
+}
+/* FramesUI Agent (AgentChat.tsx), no molde dos agentes de código: uma coluna de leitura, a mensagem do agente como registro do que
+   ele fez (linhas de ferramenta com giro e visto), a resposta escrita ao vivo, o plano como lista de tarefas que anda com a fila e a
+   caixa de texto presa embaixo. Laranja só para estado: o que está rodando, o que ficou pronto, o foco. */
+.page.agent {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  width: min(100%, 780px);
+  margin: 0 auto;
+}
+.agent-head {
+  align-items: baseline;
+}
+.agent-brain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.agent-brain svg {
+  color: var(--text-2);
+}
+.agent-new {
+  margin-left: auto;
+  align-self: center;
+}
+.agent-log {
+  display: grid;
+  align-content: start;
+  gap: 26px;
+  min-height: 0;
+  padding: 10px 6px 28px 2px;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-gutter: stable;
+}
+
+/* Começo: o desenho do agente, a pergunta e quatro pedidos prontos em lista (um clique manda). */
+.agent-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: clamp(24px, 9vh, 96px) 8px 8px;
+  text-align: center;
+  animation: agent-in 0.6s var(--ease) both;
+}
+.agent-glyph {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 6px;
+  border-radius: 18px;
+  background: var(--raised);
+  box-shadow: var(--raised-shadow);
+  color: var(--accent);
+}
+.agent-glyph .nav-icon {
+  width: 28px;
+  height: 28px;
+}
+.agent-empty h2 {
+  font-size: 30px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.agent-empty > p {
+  max-width: 46ch;
+  color: var(--text-2);
+  font-size: 15px;
+  text-wrap: pretty;
+}
+.agent-suggestions {
+  display: grid;
+  width: min(100%, 520px);
+  margin-top: 18px;
+  padding: 4px;
+  border-radius: var(--r-l);
+  background: var(--slab);
+  box-shadow: var(--slab-shadow);
+  list-style: none;
+  text-align: left;
+}
+.agent-suggestions li + li {
+  box-shadow: inset 0 1px 0 var(--line);
+}
+.agent-suggestions button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: var(--r-m);
+  color: var(--text-2);
+  font-size: 14px;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease);
+}
+.agent-suggestions button span {
+  flex: 1;
+}
+.agent-suggestions .go {
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 0.2s var(--ease), transform 0.3s var(--ease);
+}
+.agent-suggestions button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.045);
+  color: var(--text);
+}
+.agent-suggestions button:hover:not(:disabled) .go {
+  opacity: 1;
+  transform: none;
+}
+.agent-suggestions button:disabled {
+  opacity: 0.5;
+}
+
+/* A pessoa: pílula à direita. */
+.agent-person {
+  justify-self: end;
+  max-width: 78%;
+  padding: 10px 16px;
+  border-radius: 20px 20px 6px 20px;
+  background: var(--raised);
+  box-shadow: var(--raised-shadow);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  animation: agent-in 0.35s var(--ease) both;
+}
+
+/* O agente: o desenho dele numa coluna estreita e o registro ao lado. */
+.agent-turn {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 14px;
+  animation: agent-in 0.35s var(--ease) both;
+}
+.agent-avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--raised);
+  box-shadow: var(--raised-shadow);
+  color: var(--text-2);
+  transition: color 0.3s var(--ease);
+}
+.agent-avatar .nav-icon {
+  width: 17px;
+  height: 17px;
+}
+.agent-avatar[data-busy] {
+  color: var(--accent);
+}
+.agent-avatar[data-busy] .spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: agent-spark 1.4s var(--ease) infinite;
+}
+@keyframes agent-spark {
+  0%,
+  100% {
+    transform: scale(1) rotate(0);
+  }
+  50% {
+    transform: scale(1.35) rotate(45deg);
+  }
+}
+.agent-body {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 3px;
+}
+
+/* Registro: uma linha por coisa que o agente fez, como as ferramentas de um agente de código. */
+.agent-tools {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+.agent-tools li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  color: var(--text-3);
+  font-size: 13px;
+  animation: agent-in 0.3s var(--ease) both;
+}
+.agent-tools li > span:not(.agent-spin) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-tools li > svg {
+  flex: none;
+  color: var(--text-2);
+}
+.agent-tools li[data-state='run'] {
+  color: var(--text-2);
+}
+.agent-tools li[data-state='fail'] > svg {
+  color: var(--text-3);
+}
+.agent-tools .link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+}
+
+/* Giro: um arco laranja que corre, para o que está acontecendo agora. */
+.agent-spin {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 99px;
+  background: conic-gradient(from 0deg, transparent 0 20%, var(--accent) 100%);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+  animation: agent-turn 0.9s linear infinite;
+}
+@keyframes agent-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* Pensando: o texto com uma luz que passa por ele, e o tempo ao lado. */
+.agent-status {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 15px;
+}
+.agent-status small {
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.shimmer {
+  background: linear-gradient(90deg, var(--text-3) 0%, var(--text-3) 35%, var(--text) 50%, var(--text-3) 65%, var(--text-3) 100%) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: agent-shimmer 1.8s linear infinite;
+}
+@keyframes agent-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+
+/* A resposta: corpo de leitura; ao vivo, um cursor laranja no fim. */
+.agent-reply {
+  max-width: 68ch;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.6;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.agent-reply[data-live]::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  vertical-align: -0.15em;
+  animation: agent-caret 1s steps(2) infinite;
+}
+@keyframes agent-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* O plano: lista de tarefas numa laje. Cada passo entra quando o modelo termina de escrever. */
+.agent-plan {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  padding: 16px 18px;
+  border-radius: var(--r-l);
+  background: var(--slab);
+  box-shadow: var(--slab-shadow);
+}
+.agent-plan > ol {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+}
+.agent-plan > ol > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 12px;
+  padding: 6px 0;
+  animation: agent-step-in 0.45s var(--ease) both;
+}
+/* O fio que liga um passo ao seguinte. */
+.agent-plan > ol > li + li::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: 10.5px;
+  width: 1px;
+  height: 14px;
+  background: var(--line);
+}
+@keyframes agent-step-in {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(6px);
+  }
+}
+.agent-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  background: var(--track);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.3s var(--ease), color 0.3s var(--ease), box-shadow 0.3s var(--ease);
+}
+.agent-mark[data-state='run'] {
+  background: rgb(255 106 26 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(255 106 26 / 0.35);
+}
+.agent-mark[data-state='done'] {
+  background: var(--accent);
+  box-shadow: none;
+  color: #1a0d05;
+  animation: agent-pop 0.4s var(--ease);
+}
+.agent-mark[data-state='fail'] {
+  background: color-mix(in srgb, var(--danger) 18%, var(--bg));
+  box-shadow: none;
+  color: var(--danger);
+}
+@keyframes agent-pop {
+  from {
+    transform: scale(0.6);
+  }
+}
+.agent-step {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding-top: 1px;
+}
+.agent-step b {
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  transition: color 0.3s var(--ease);
+}
+.agent-plan li[data-state='run'] b,
+.agent-plan li[data-state='done'] b {
+  color: var(--text);
+}
+.agent-step small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 12.5px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+/* O passo rodando: a prévia do motor, a barra e o que está acontecendo, em números do motor. */
+.agent-progress {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 6px;
+  margin-top: 4px;
+}
+.agent-preview {
+  grid-row: span 2;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-s);
+  box-shadow: 0 0 0 1px var(--line);
+  object-fit: cover;
+  opacity: 0.9;
+}
+.agent-bar {
+  position: relative;
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--s3);
+}
+.agent-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff8a3d, var(--accent));
+  transition: width 0.4s var(--ease);
+}
+/* Sem medida ainda (fila, carregando): uma luz corre pela barra. */
+.agent-bar:not([data-measured]) i {
+  width: 30%;
+  animation: agent-sweep 1.4s var(--ease) infinite;
+}
+@keyframes agent-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+.agent-progress small {
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.agent-results button {
+  position: relative;
+  width: 96px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--r-s);
+  background: repeating-conic-gradient(#2a2a30 0 25%, #1b1b20 0 50%) 0 0 / 14px 14px;
+  box-shadow: 0 0 0 1px var(--line);
+  transition: transform 0.3s var(--ease), box-shadow 0.25s var(--ease);
+  animation: reveal-result 0.7s var(--ease) both;
+}
+.agent-results button:hover {
+  transform: translateY(-2px);
+}
+.agent-results button[data-picked] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.agent-results img,
+.agent-results video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.agent-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+.agent-note {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+/* Conferência: o que o agente viu no resultado e os próximos passos que ele sugere. */
+.agent-review {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+.agent-review .agent-reply svg {
+  margin-right: 6px;
+  color: var(--danger);
+  vertical-align: -0.2em;
+}
+.agent-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.agent-next .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.agent-next .btn svg {
+  flex: none;
+  color: var(--text-3);
+}
+.agent-error {
+  padding: 10px 14px;
+  border-radius: var(--r-s);
+  background: color-mix(in srgb, var(--danger) 14%, var(--bg));
+  color: var(--danger);
+  font-size: 13px;
+  user-select: text;
+}
+.agent-meta {
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A caixa de texto: a imagem em que trabalha, o campo e, embaixo, os dois interruptores e o botão redondo de mandar. */
+.agent-composer {
+  display: grid;
+  gap: 8px;
+}
+.agent-composer textarea {
+  max-height: 30vh;
+  field-sizing: content;
+  min-height: calc(2lh + 28px);
+}
+.agent-composer .composer-row {
+  gap: 10px;
+  margin-top: 2px;
+  padding-left: 6px;
+}
+.agent-composer .grow {
+  flex: 1;
+}
+.agent-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 2px;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+.agent-open img,
+.agent-open video {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: repeating-conic-gradient(#2a2a30 0 25%, #1b1b20 0 50%) 0 0 / 10px 10px;
+  box-shadow: 0 0 0 1px var(--line);
+  object-fit: cover;
+}
+.agent-open span {
+  display: grid;
+  min-width: 0;
+}
+.agent-open b {
+  overflow: hidden;
+  color: var(--text-2);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+.agent-switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.agent-switch .track {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  border-radius: 99px;
+  background: var(--s3);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.45);
+  transition: background 0.25s var(--ease);
+}
+.agent-switch .track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #ffffff, #e4e4e8);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  transition: transform 0.35s var(--glide);
+}
+.agent-switch input:checked + .track {
+  background: var(--accent);
+}
+.agent-switch input:checked + .track::after {
+  transform: translateX(12px);
+}
+.agent-switch input:focus-visible + .track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.agent-web {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: var(--track);
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.agent-web:hover:not(:disabled) {
+  color: var(--text);
+}
+.agent-web[aria-pressed='true'] {
+  background: rgb(255 106 26 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(255 106 26 / 0.35);
+  color: var(--text);
+}
+.agent-web[aria-pressed='true'] svg {
+  color: var(--accent);
+}
+.agent-send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 99px;
+  background: var(--raised);
+  box-shadow: var(--raised-shadow);
+  color: var(--accent);
+  transition: transform 0.25s var(--ease), filter 0.2s var(--ease), color 0.2s var(--ease);
+}
+.agent-send:hover:not(:disabled) {
+  filter: brightness(1.16);
+}
+.agent-send:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.agent-send:disabled {
+  background: var(--s2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-3);
+}
+
+@keyframes agent-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-empty,
+  .agent-person,
+  .agent-turn,
+  .agent-tools li,
+  .agent-plan > ol > li,
+  .agent-results button,
+  .agent-mark,
+  .agent-spin,
+  .shimmer,
+  .agent-reply[data-live]::after,
+  .agent-bar i,
+  .agent-avatar .spark {
+    animation: none !important;
+  }
+  .shimmer {
+    color: var(--text-2);
+  }
 }

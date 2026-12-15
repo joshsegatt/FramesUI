@@ -28,6 +28,7 @@ const LIGHT_LABELS: Record<Light, string> = {
   spotlight: msg('Spotlight'),
 }
 export const lightLabel = (light: Light) => tr(LIGHT_LABELS[light])
+export const formatLabel = (format: ExpandFormat) => tr(FORMAT_NAMES[format])
 
 /** Abre um destes menus ao lado de quem pediu (o item do menu "Mais ações" ou um botão). */
 export function openMenu(id: string, source: Element | null) {

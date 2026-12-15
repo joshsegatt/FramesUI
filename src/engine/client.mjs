@@ -81,6 +81,21 @@ export function parsePreview(buf) {
 }
 
 /**
+ * Texto que um nó escreve enquanto gera (modelo de texto): evento 3, [u32 tamanho][id do nó][texto em UTF-8]. Cada mensagem traz o
+ * texto inteiro até ali, não só o pedaço novo.
+ * @param {ArrayBuffer} buf
+ * @returns {{ node: string, text: string } | null}
+ */
+export function parseText(buf) {
+  if (buf.byteLength < 8) return null
+  const view = new DataView(buf)
+  if (view.getUint32(0) !== 3) return null
+  const size = view.getUint32(4)
+  if (8 + size > buf.byteLength) return null
+  return { node: Buffer.from(buf, 8, size).toString('utf8'), text: Buffer.from(buf, 8 + size).toString('utf8') }
+}
+
+/**
  * @typedef {{ ok: true } | { ok: false, err: Error } | { ok: false, lost: true }} Outcome
  */
 
@@ -133,7 +148,8 @@ async function reconcile(url, id) {
  * @param {(preview: { mime: string, bytes: Buffer }) => void} [onPreview]
  * @param {(node: string | null) => void} [onNode] nó que o motor está executando agora (null ao terminar)
  * @param {(id: string) => void} [onQueued] id do trabalho no motor, assim que ele aceita (para cancelar só este)
- * @param {{ targets?: string[], onMessage?: (type: string, data: any) => void, onOutputs?: (outputs: Record<string, any>) => void, signal?: AbortSignal, kinds?: string[] }} [opts]
+ * @param {{ targets?: string[], onMessage?: (type: string, data: any) => void, onOutputs?: (outputs: Record<string, any>) => void, onText?: (node: string, text: string) => void, signal?: AbortSignal, kinds?: string[] }} [opts]
+ *   onText: o texto que um nó de modelo de texto escreve, enquanto escreve (o texto inteiro até ali);
  *   targets: só estes nós de saída (e o que eles precisam) rodam; onMessage: toda mensagem do motor sobre este trabalho;
  *   onOutputs: tudo o que os nós de saída devolveram, inclusive texto;
  *   signal: cancelado pela interface (um trabalho tirado da fila do motor não manda aviso nenhum, então a espera acaba aqui);
@@ -169,6 +185,9 @@ export async function runGraph(url, graph, onProgress = () => {}, onPreview = ()
   }
   ws.onmessage = ev => {
     if (typeof ev.data !== 'string') {
+      // Texto ao vivo só chega a este cliente, e só enquanto este trabalho roda.
+      const written = opts.onText && id !== undefined ? parseText(ev.data) : null
+      if (written) return opts.onText?.(written.node, written.text)
       const preview = parsePreview(ev.data)
       // Só este cliente recebe as prévias; com metadados, confere também o pedido.
       if (preview && (!preview.promptId || preview.promptId === id)) onPreview(preview)

@@ -10,6 +10,20 @@ const PORT = 9333
 export const PROFILE = `--user-data-dir=${path.resolve('.verify', 'perfil')}`
 export const sleep = ms => new Promise(r => setTimeout(r, ms))
 
+/**
+ * Abre no palco uma imagem gerada comum (resultado de ferramenta, como o recorte, não tem Editar nem serve de partida igual):
+ * de Recentes e, se as últimas foram todas de ferramentas (outra prova pode ter deixado várias), do Histórico. Sem nenhuma, falha.
+ * @param {{ js: (code: string) => Promise<any>, waitFor: (what: string, code: string, seconds: number) => Promise<any> }} app
+ */
+export async function openGenerated({ js, waitFor }) {
+  /** @param {string} sel */
+  const pick = sel => `(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find(b => /\\/Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? '')); b?.click(); return !!b })()`
+  if (await js(pick('.recent .grid button'))) return
+  await js(`(() => { const b = document.querySelector('.nav-item:has([data-icon=history])'); if (!b) throw new Error('Item da lateral sumiu: Histórico'); b.click() })()`)
+  await waitFor('Histórico', `!!document.querySelector('.page.gallery .tiles button')`, 10)
+  if (!(await js(pick('.page.gallery .tiles button')))) throw new Error('Nenhuma imagem gerada comum no Histórico para a prova.')
+}
+
 /** Abre uma sessão de depuração numa página do app. */
 async function connect(target) {
   const ws = new WebSocket(target.webSocketDebuggerUrl)

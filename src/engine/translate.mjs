@@ -7,7 +7,8 @@
 export const TRANSLATORS = [
   ['qwen3vl_4b_fp8_scaled.safetensors', 'krea2'],
   ['qwen3.5_9b_w4a8_gptq.safetensors', 'moss_image'],
-  ['qwen3vl_8b_int8_convrot.safetensors', 'qwen_image'],
+  // Tipo genérico, como no fluxo de texto do motor: 'qwen_image' carrega o leitor de imagem do Qwen-Image, não o que escreve.
+  ['qwen3vl_8b_int8_convrot.safetensors', 'stable_diffusion'],
   ['qwen_3_4b_fp8_mixed.safetensors', 'lumina2'],
   ['qwen_3_4b.safetensors', 'lumina2'],
 ]

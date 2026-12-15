@@ -52,11 +52,12 @@ import { VIDEO_SIZES } from '../engine/video.mjs'
 import { MAX_REFS } from '../engine/reference.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
 import { LoopButton } from './Loop'
+import { AgentChat, liveTurns, type AgentTurn } from './AgentChat'
 import { ExpandIcon, ExpandMenu, openMenu, RelightIcon, RelightMenu } from './Retouch'
 import { AgentAsks, AgentsSettings } from './Agents'
 import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, ExpandFormat, GenerateParams, Light, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
-type View = 'image' | 'video' | 'flow' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
+type View = 'image' | 'video' | 'flow' | 'agent' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
 const FORMATS = [
   { key: '16:9', label: msg('Widescreen'), w: 18, h: 10, size: [1344, 768] },
@@ -217,6 +218,11 @@ export function App() {
   const [style, setStyle] = useState('')
   const [negative, setNegative] = useState('')
   const [model, setModel] = useState('')
+  // FramesUI Agent: a conversa e a imagem em que ele trabalha ficam aqui, para trocar de página sem perder.
+  const [agentTurns, setAgentTurns] = useState<AgentTurn[]>([])
+  // O que o agente faz enquanto pensa chega aqui, e não na página Agente: ela fecha quando a pessoa abre um resultado.
+  useEffect(() => window.api.onAgentLive(ev => setAgentTurns(all => liveTurns(all, ev))), [])
+  const [agentOpen, setAgentOpen] = useState<Entry | null>(null)
   const [format, setFormat] = useState('16:9')
   const [quality, setQuality] = useState<'draft' | 'full'>('full')
   const [steps, setSteps] = useState(25)
@@ -270,6 +276,11 @@ export function App() {
   const [memoryBusy, setMemoryBusy] = useState(false)
   // Escrever em qualquer língua: ligado em Ajustes e com um modelo no PC que traduz.
   const [translate, setTranslate] = useState({ on: true, ready: false })
+  const [agentWeb, setAgentWeb] = useState(false)
+  // A consulta à Wikipédia do agente: lida ao abrir Ajustes (o Agente pode ter mudado), sem acordar o motor.
+  useEffect(() => {
+    if (view === 'settings') window.api.agentWeb().then(setAgentWeb, () => {})
+  }, [view])
   // Idioma escolhido em Ajustes ("auto": o do Windows). Trocar redesenha a tela na hora, sem perder o que está nela.
   const [langSetting, setLangSetting] = useState(window.api.lang.setting)
   // Ampliar: o modelo dele, a comparação com a original e a foto do PC aberta no palco.
@@ -1806,6 +1817,11 @@ export function App() {
             },
             homeActive,
           )}
+          {nav('agent', tr('Agent'), 'agent', () => {
+            // Entrar no agente: ele trabalha na imagem que estava no palco, se ainda não tem uma.
+            setAgentOpen(o => o ?? (current && current.kind !== 'video' && !current.tool?.includes('loop') ? current : null))
+            go('agent')
+          })}
           {nav('templates', tr('Templates'), 'templates')}
           {nav('history', tr('History'), 'history')}
           {nav('favorites', tr('Favorites'), 'favorites')}
@@ -1960,6 +1976,25 @@ export function App() {
             onSaved={addSaved}
             onNeedExtension={needExtension}
           />
+        ) : view === 'agent' ? (
+          <AgentChat
+            turns={agentTurns}
+            setTurns={setAgentTurns}
+            open={agentOpen}
+            setOpen={setAgentOpen}
+            prefs={{ template: tplName, model: tplName ? '' : model }}
+            runs={runs}
+            enqueue={run => setRuns(list => [...list, run])}
+            leave={leave}
+            onResults={entries => {
+              addSaved(entries)
+              setAnnounce(entries[0]?.kind === 'video' ? tr('Done: video generated.') : tr('Done: image generated.'))
+            }}
+            onShow={e => {
+              show(e)
+              go(e.kind === 'video' ? 'video' : 'image')
+            }}
+          />
         ) : view === 'templates' ? (
           <Templates boot={boot} onUse={openApp} onNodes={openTemplate} onExtension={needExtension} />
         ) : videoGate ? (
@@ -2036,6 +2071,20 @@ export function App() {
                 ? tr('The models follow English best. The translation is done on your computer, by a model you already have, and the result shows the English text.')
                 : tr('None of the models on this computer can translate yet. Download Z-Image-Turbo or Krea-2 on the Models page: they bring one that can.')}
             </p>
+            <h2>{tr('Agent')}</h2>
+            <label className="tpl-ready">
+              <input
+                type="checkbox"
+                checked={agentWeb}
+                onChange={e => {
+                  const on = e.target.checked
+                  setAgentWeb(on)
+                  window.api.setAgentWeb(on).catch(err => (setAgentWeb(!on), setError(message(err))))
+                }}
+              />
+              {tr('Let the agent look things up on Wikipedia')}
+            </label>
+            <p className="muted">{tr('Off until you turn it on. When the agent does not know a real place, person or work, it searches the English Wikipedia. Only the search words leave this computer: not your images, your history or what you wrote.')}</p>
             <h2>{tr('Graphics card memory')}</h2>
             <div className="modes" role="radiogroup" aria-label={tr('Memory mode')}>
               {MEMORY_MODES.map(m => (

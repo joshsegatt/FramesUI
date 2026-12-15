@@ -1,0 +1,60 @@
+---
+description: Ask FramesUI in your own words. The Agent looks at your image, plans the steps with a model on your computer, shows them before anything runs and checks the result.
+---
+
+# Agent
+
+The **Agent** turns a request in your own words into steps in FramesUI. For example: "make it night, then remove the background", or "a red fox in the snow, 4 options". It plans with a text model on your computer, shows you the plan, and runs it only when you click. When it's done, it looks at the result and tells you how it came out.
+
+## How to do it
+
+1. Click **Agent** in the sidebar.
+2. Write what you want, in any of the app's languages, and press **Enter**. Or click one of the ready-made requests.
+3. Watch it work. Each thing it does gets a line: **Looked at the open image**, **Read "…" on Wikipedia**, **Fixed its plan**. The answer is written as it thinks, and the steps appear one by one.
+4. Read the plan. Each step says what it does and where it starts:
+   - **from the open image**: the image shown above the text box, under **Working on**;
+   - **from step 1**: the result of an earlier step.
+5. Click **Run N steps** to start, or **Cancel**.
+
+The steps go to the queue like any other generation. While a step runs, it shows the engine's preview and how many steps are left; each result then appears in the plan. Click a result to open it in the Image tab. **Stop** cancels the step that is running and skips the rest.
+
+## What it can do
+
+- Generate images (up to 4 at a time, in any format of the Image tab), with the model chosen in the Image tab.
+- Make a video, or a video that starts from an image. This needs the video model; see [Video](./video).
+- [Edit](./edit), [Upscale](./upscale), [Remove background](./remove-background), [Expand](./expand) and [Relight](./relight) an image.
+- Chain these: each step can start from the result of the step before. When that step made several images, the Agent picks the best one for the next step and says why.
+- Answer questions about the open image ("what is in this image?") without running anything.
+
+It writes the descriptions for the models in English, with more detail than you gave. Text in quotes stays as you wrote it.
+
+## It sees your images
+
+With Qwen3-VL (8B or 4B), the Agent sees what it works on:
+
+- before planning, it looks at the open image, so "change the cup to red" finds the cup;
+- after a plan runs, it looks at the results, tells you whether they came out as asked and suggests what to do next. Click a suggestion to ask for it.
+
+Planning and looking are different skills. If you have Qwen3-VL 8B (it comes with Qwen-Image 2.1) and a card with 12 GB or more, the Agent plans with the 4B and checks the results with the 8B, which saw them more accurately in our tests.
+
+With a model that only reads text, it plans the same way but does not check the results.
+
+## Wikipedia
+
+The Agent can look up real places, people and works it does not know well, like a landmark you want on a poster. This is **off** until you turn it on, with the **Wikipedia** button under the text box or in **Settings → Agent**.
+
+- Only the search words go out, to the English Wikipedia. Your images, your history and what you wrote stay on your computer.
+- It looks up at most twice per request, and only when it needs to. The line **Read "…" on Wikipedia** has a **Source** link to the article.
+- Without internet, it plans with what it already knows.
+
+## The image it works on
+
+When you open the Agent, it works on the image that was in the Image tab. After a plan runs, it works on the last image it made. Click **×** next to **Working on** to stop using an image. Then it can only make new ones.
+
+## Good to know
+
+- The plan is made on your computer with a text model that comes with the image models: Qwen3-VL 4B, which planned best in our tests. Without it, the Agent uses another one you have, like Qwen3-VL 8B (on cards with 12 GB or more) or Qwen 3. There is nothing extra to download. A plan takes about a second.
+- **Run plans without asking** skips the confirmation. Even then, the Agent can only create: it never downloads, deletes or changes settings.
+- If you ask for something it can't do, it answers without steps.
+- **New chat** clears the conversation. Closing the app clears it too. Results stay in the [History](./data).
+- Agents outside the app, like Claude Code, connect through [MCP](./agents).

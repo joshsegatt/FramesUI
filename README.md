@@ -137,6 +137,10 @@ Community node packs, only from a curated list and in a reviewed version. Frames
 
 <img src="site/public/media/en/extensions.jpg" alt="Extensions" width="100%">
 
+### Agent
+
+Ask in your own words: "make it night, then remove the background", or "a red fox in the snow, 4 options". The **Agent** plans the steps with a text model on your computer, shows them to you, and runs them only when you confirm. It can generate, edit, upscale, remove backgrounds, expand, relight and make videos, and chain one step into the next. You watch it work: the answer is written live, each step shows the engine's preview, and with Qwen3-VL it looks at your image before planning and checks the results after. It can also look up real places and people on Wikipedia, off until you turn it on; only the search words leave your computer. [How it works](https://joshsegatt.github.io/FramesUI/guide/agent).
+
 ### Outside agents (MCP)
 
 AI agents on your computer, like Claude Code, Claude Desktop or Cursor, can generate, edit and look at your results through MCP. It is off until you turn it on in Settings, nothing listens on the network, and downloads, deletions and setting changes always ask you in the window first. [How to connect one](https://joshsegatt.github.io/FramesUI/guide/agents).
@@ -192,6 +196,8 @@ npm run typecheck    # types
 npm run verify       # opens the real app, generates images and saves screenshots in .verify/
 npm run verify:first # first image, large history and notifications, in a separate data folder
 npm run verify:lang  # goes through every language in the real app
+npm run verify:agent # the Agent in the real app: plan, confirm, run
+npm run eval:agent   # how often the local model plans right (70 requests in 8 languages)
 npm run bench        # node editor performance with 315 nodes
 npm run dist         # Windows installer in release/ (publishes nothing)
 ```

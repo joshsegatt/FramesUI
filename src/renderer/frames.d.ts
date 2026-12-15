@@ -249,6 +249,55 @@ export type EditInfo = ToolInfo & { title: string; toGet: number }
 /** maxPixels: o maior resultado aceito. */
 export type UpscaleInfo = ToolInfo & { maxPixels: number }
 /** Imagem que uma ferramenta recebe. file: do histórico; image: foto do PC. */
+/** FramesUI Agent (src/engine/agent.mjs). from: 'open' ou o número de um passo anterior. */
+export type AgentTool = 'image' | 'video' | 'edit' | 'upscale' | 'cutout' | 'expand' | 'relight'
+export interface AgentStep {
+  tool: AgentTool
+  from?: 'open' | number
+  prompt?: string
+  count?: number
+  format?: string
+  seconds?: number
+  change?: string
+  factor?: number
+  text?: string
+  light?: Light
+}
+export interface AgentPlan {
+  reply: string
+  steps: AgentStep[]
+  /** O arquivo que "open" quer dizer, ou null. */
+  open: string | null
+  /** Quanto o modelo levou para planejar (ms) e qual modelo planejou. */
+  ms?: number
+  brain?: string
+}
+/** O que o agente está fazendo enquanto pensa, para a tela mostrar ao vivo (turn: a mensagem a que se refere). */
+export type AgentLive = { turn: string } & (
+  | { type: 'look'; title: string }
+  | { type: 'text'; reply: string; steps: AgentStep[]; lookup: string | null }
+  | { type: 'lookup'; query: string }
+  | { type: 'found'; query: string; title: string | null; url: string | null }
+  | { type: 'repair' }
+  | { type: 'review'; reply: string }
+)
+export interface AgentInfo {
+  /** Modelo de texto que pensa (null: nenhum instalado). */
+  brain: string | null
+  /** Enxerga imagem: olha a imagem aberta e confere o resultado. */
+  sees: boolean
+  /** Pode consultar a Wikipédia (Ajustes). */
+  web: boolean
+}
+export interface AgentReview {
+  ok: boolean
+  reply: string
+  next: string[]
+}
+export interface AgentMessage {
+  role: 'person' | 'agent'
+  text: string
+}
 export type ToolSource = { file: string } | { image: Uint8Array; name: string; width: number; height: number }
 
 /** Andamento de um pedido das abas Imagem e Vídeo. start: saiu da fila e começou a rodar. */
@@ -319,6 +368,16 @@ declare global {
       cutout(run: string, input: ToolSource): Promise<Entry>
   expand(run: string, input: (ToolSource & { format: ExpandFormat; text: string }) | { again: string }): Promise<Entry>
   relight(run: string, input: (ToolSource & { light: Light | null; text: string }) | { again: string }): Promise<Entry>
+  /** FramesUI Agent: o pedido vira um plano (nada roda); cada passo confirmado roda na fila como a ação dele. */
+  agentPlan(input: { request: string; open: string | null; history: AgentMessage[]; turn: string }): Promise<AgentPlan>
+  agentInfo(): Promise<AgentInfo>
+  agentWeb(): Promise<boolean>
+  setAgentWeb(on: boolean): Promise<void>
+  agentSource(url: string): Promise<void>
+  agentPick(input: { request: string; next: string; files: string[] }): Promise<{ best: number; why: string } | null>
+  agentReview(input: { request: string; steps: string[]; files: string[]; turn: string }): Promise<AgentReview | null>
+  agentCancel(): Promise<void>
+  agentStep(run: string, input: { step: AgentStep; source: string | null; template: string | null; model: string }): Promise<Entry | Entry[]>
       /** paint: PNG com branco onde mudar, ou null para a imagem toda; again: edição para refazer com outra seed. */
       edit(run: string, input: (ToolSource & { text: string; paint: Uint8Array | null }) | { again: string }): Promise<Entry>
   reference(run: string, input: ReferenceParams): Promise<Entry[]>
@@ -363,6 +422,7 @@ declare global {
       onAgentAskDone(cb: (ev: { id: string }) => void): Unsubscribe
       onAgentLinks(cb: (links: number) => void): Unsubscribe
       onAgentActivity(cb: (item: AgentActivity) => void): Unsubscribe
+  onAgentLive(cb: (ev: AgentLive) => void): Unsubscribe
       /** Clique no aviso do Windows: abre o resultado. */
       onOpen(cb: (entry: Entry) => void): Unsubscribe
       onDownload(cb: (d: DownloadEvent) => void): Unsubscribe
