@@ -52,8 +52,9 @@ import { VIDEO_SIZES } from '../engine/video.mjs'
 import { MAX_REFS } from '../engine/reference.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
 import { LoopButton } from './Loop'
+import { ExpandIcon, ExpandMenu, openMenu, RelightIcon, RelightMenu } from './Retouch'
 import { AgentAsks, AgentsSettings } from './Agents'
-import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, GenerateParams, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, ExpandFormat, GenerateParams, Light, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
@@ -180,6 +181,8 @@ const icons = {
   cutout: Scissors,
   edit: PencilSimple,
   refs: Images,
+  expand: ExpandIcon,
+  light: RelightIcon,
   remove: X,
 } satisfies Record<string, PhosphorIcon>
 
@@ -278,6 +281,7 @@ export function App() {
   const [photo, setPhoto] = useState<Photo | null>(null)
   // Editar: a imagem no palco com o pincel. url é uma cópia própria quando a imagem é uma foto do PC.
   const [editor, setEditor] = useState<EditInfo | null>(null)
+  const moreButton = useRef<HTMLButtonElement>(null)
   const [editing, setEditing] = useState<{ from: Entry | Photo; url: string; strokes: Stroke[] } | null>(null)
   const [editText, setEditText] = useState('')
   // Extensão para abrir em destaque na tela Extensões (vinda do editor: "este fluxo precisa da extensão X").
@@ -670,7 +674,7 @@ export function App() {
     const [first] = entries
     addSaved(entries)
     if (awayRef.current !== (first.kind === 'video' ? 'video' : 'image')) transition(() => show(first))
-    setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'edit' ? tr('Done: image edited.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool === 'loop' ? tr('Done: animation ready.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
+    setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'edit' ? tr('Done: image edited.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool === 'loop' ? tr('Done: animation ready.') : first.tool === 'expand' ? tr('Done: image expanded.') : first.tool === 'relight' ? tr('Done: light changed.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
   }
 
   // Agente terminou: o resultado entra no histórico (e no palco, se a pessoa não abriu outro); a falha fica com o agente.
@@ -843,6 +847,40 @@ export function App() {
       </button>
     )
   const editAgain = (entry: Entry) => void useTool(entry, tr('Editing'), tr('Edit: {0}', entry.prompt), run => window.api.edit(run, { again: entry.file }))
+  // Expandir e Trocar a luz: o Klein refaz a imagem inteira; a variação usa a mesma original e o mesmo pedido.
+  const expand = (from: Entry | Photo, format: ExpandFormat, text: string) =>
+    void useTool(from, tr('Expanding'), tr('Expand: {0}', nameOf(from)), (run, source) => window.api.expand(run, { ...source, format, text }))
+  const relight = (from: Entry | Photo, light: Light | null, text: string) =>
+    void useTool(from, tr('Changing the light'), tr('Relight: {0}', nameOf(from)), (run, source) => window.api.relight(run, { ...source, light, text }))
+  const retouchAgain = (entry: Entry) =>
+    void (entry.tool === 'expand'
+      ? useTool(entry, tr('Expanding'), tr('Expand: {0}', entry.prompt), run => window.api.expand(run, { again: entry.file }))
+      : useTool(entry, tr('Changing the light'), tr('Relight: {0}', entry.prompt), run => window.api.relight(run, { again: entry.file })))
+  const retouchMenus = (from: Entry | Photo) =>
+    editor && (
+      <>
+        <ExpandMenu
+          key={`expand-${'file' in from ? from.file : from.url}`}
+          id="expand"
+          width={from.width}
+          height={from.height}
+          info={editor}
+          download={modelDl[editor.template]}
+          onDownload={() => window.api.download(editor.template, true).catch(err => setError(message(err)))}
+          onCancelDownload={() => window.api.cancelDownload(editor.template)}
+          onPick={(format, text) => expand(from, format, text)}
+        />
+        <RelightMenu
+          key={`relight-${'file' in from ? from.file : from.url}`}
+          id="relight"
+          info={editor}
+          download={modelDl[editor.template]}
+          onDownload={() => window.api.download(editor.template, true).catch(err => setError(message(err)))}
+          onCancelDownload={() => window.api.cancelDownload(editor.template)}
+          onPick={(light, text) => relight(from, light, text)}
+        />
+      </>
+    )
   const upscaleButton = (from: Entry | Photo) => (
     <UpscaleButton
       width={from.width}
@@ -2144,6 +2182,19 @@ export function App() {
                       <>
                         {editButton(photo)}
                         {upscaleButton(photo)}
+                        {editor && (
+                          <>
+                            <button className="btn small" popoverTarget="expand" title={tr('More scene around the image. The original stays as it is.')}>
+                              <Icon size={15}>{icons.expand}</Icon>
+                              {tr('Expand')}
+                            </button>
+                            <button className="btn small" popoverTarget="relight" title={tr('The same image with other lighting.')}>
+                              <Icon size={15}>{icons.light}</Icon>
+                              {tr('Relight')}
+                            </button>
+                            {retouchMenus(photo)}
+                          </>
+                        )}
                         {cutter && (
                           <button className="btn small" onClick={() => removeBackground(photo)}>
                             <Icon size={15}>{icons.cutout}</Icon>
@@ -2174,7 +2225,7 @@ export function App() {
                   {current.kind === 'video' ? (
                     <video src={src(current)} controls autoPlay loop muted playsInline aria-label={current.prompt} />
                   ) : current.tool && current.startImage && comparing ? (
-                    <Compare before={inputSrc(current.startImage)} after={src(current)} label={current.tool === 'cutout' ? tr('No background') : current.tool === 'edit' ? tr('Edited') : tr('Upscaled')} width={current.width} height={current.height} alt={current.prompt} />
+                    <Compare before={inputSrc(current.startImage)} after={src(current)} label={current.tool === 'cutout' ? tr('No background') : current.tool === 'edit' ? tr('Edited') : current.tool === 'relight' ? tr('New light') : tr('Upscaled')} width={current.width} height={current.height} alt={current.prompt} />
                   ) : (
                     <img src={src(current)} alt={current.prompt} data-cutout={current.tool === 'cutout' || undefined} data-loop={current.tool === 'loop' || undefined} />
                   )}
@@ -2214,13 +2265,19 @@ export function App() {
                             {tr('Back to comparison')}
                           </button>
                         )}
-                        {current.tool && current.startImage && (
+                        {current.tool && current.tool !== 'expand' && current.startImage && (
                           <button className="btn small" aria-pressed={comparing} onClick={() => setComparing(c => !c)}>
                             <Icon size={15}>{icons.compare}</Icon>
                             {tr('Compare')}
                           </button>
                         )}
                         {still && current.tool !== 'cutout' && current.width > 0 && editButton(current)}
+                        {(current.tool === 'expand' || current.tool === 'relight') && (
+                          <button className="btn small" onClick={() => retouchAgain(current)} title={tr('Does the same again, with another result')}>
+                            <Icon size={15}>{icons.dice}</Icon>
+                            {tr('Variation')}
+                          </button>
+                        )}
                         {current.tool === 'edit' && (
                           <button className="btn small" onClick={() => editAgain(current)} title={tr('Does the same edit again, with another result')}>
                             <Icon size={15}>{icons.dice}</Icon>
@@ -2241,12 +2298,15 @@ export function App() {
                         </button>
                         {still && current.width > 0 && upscaleButton(current)}
                         {current.kind === 'video' && current.width > 0 && <LoopButton width={current.width} height={current.height} onPick={(format, size) => makeLoop(current, format, size)} />}
-                        <button className="btn small icon-only" popoverTarget="result-more" aria-label={tr('More actions')} title={tr('More actions')}>
+                        {still && current.tool !== 'cutout' && current.width > 0 && retouchMenus(current)}
+                        <button ref={moreButton} className="btn small icon-only" popoverTarget="result-more" aria-label={tr('More actions')} title={tr('More actions')}>
                           <Icon size={15}>{icons.more}</Icon>
                         </button>
                         {/* Menu nativo (popover): fecha com Esc ou clique fora; cada item fecha o menu ao agir. */}
                         <div className="menu" id="result-more" popover="auto">
                           {[
+                            editor && still && current.tool !== 'cutout' && current.width > 0 && { label: tr('Expand'), icon: icons.expand, act: () => openMenu('expand', moreButton.current) },
+                            editor && still && current.tool !== 'cutout' && current.width > 0 && { label: tr('Relight'), icon: icons.light, act: () => openMenu('relight', moreButton.current) },
                             cutter && still && current.tool !== 'cutout' && { label: tr('Remove background'), icon: icons.cutout, act: () => removeBackground(current) },
                             still && current.width > 0 && refs.length < MAX_REFS && { label: tr('Use as reference'), icon: icons.refs, act: () => useAsRef(current) },
                             !current.tool && { label: tr('Use settings'), icon: icons.seed, act: () => useSettings(current) },

@@ -1,0 +1,25 @@
+---
+description: Add more scene around an image in FramesUI, in a new format like 9:16 or 1:1, keeping the original pixels in the middle.
+---
+
+# Expand
+
+Need a vertical version of a wide image, or more room around a subject? **Expand** adds new scene around the image. The original stays in the middle with its own pixels.
+
+## How to do it
+
+1. Open an image, or a photo from your computer.
+2. On a result, click **More actions** (the three dots), then **Expand**. On a photo from your computer, click **Expand** under it.
+3. Optional: under **In the new area**, write what should appear there, for example *a small village on the left*.
+4. Pick the new format:
+   - **More space**: the same format, with more scene on all four sides.
+   - **Square**, **Landscape**, **Portrait**, **Widescreen** or **Vertical**.
+
+Each button shows the size of the result. The format your image already has is not in the list; **More space** does that.
+
+## Good to know
+
+- Expand uses FLUX.2 Klein, the same model as [Edit](./edit). If it is not on your computer yet, the menu offers to download it.
+- The result is up to about 2 megapixels. A larger image is scaled down to fit; a small one is scaled up to about 1 megapixel.
+- **Variation** expands the same image again, with the same format and text and another result.
+- Expand works best on photos and illustrations with a background. On an image with a transparent background, the new area is not transparent.
