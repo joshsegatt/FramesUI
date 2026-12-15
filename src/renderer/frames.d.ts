@@ -248,6 +248,31 @@ export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translati
 
 type Unsubscribe = () => void
 
+/** FramesUI MCP: uma chamada de agente, para a lista em Ajustes. outcome: ok, denied, invalid ou error. */
+export interface AgentActivity {
+  at: number
+  tool: string
+  outcome: string
+  ms: number
+  message?: string
+}
+export interface AgentsState {
+  on: boolean
+  /** Agentes ligados agora. */
+  links: number
+  /** Como ligar um agente: a linha do Claude Code e o trecho de configuração, com os caminhos deste PC. */
+  setup: { claude: string; json: string }
+  activity: AgentActivity[]
+}
+/** Pedido do agente que só a pessoa decide. */
+export interface AgentAsk {
+  id: string
+  risk: string
+  title: string
+  action: string
+  detail: string
+}
+
 declare global {
   interface Window {
     api: {
@@ -288,6 +313,9 @@ declare global {
       edit(run: string, input: (ToolSource & { text: string; paint: Uint8Array | null }) | { again: string }): Promise<Entry>
   reference(run: string, input: ReferenceParams): Promise<Entry[]>
   loop(run: string, input: { file: string; format: 'gif' | 'webp'; size: 'small' | 'medium' | 'large' }): Promise<Entry>
+  agents(): Promise<AgentsState>
+  setAgents(on: boolean): Promise<AgentsState>
+  agentAnswer(id: string, ok: boolean): Promise<void>
       uploadImage(bytes: Uint8Array): Promise<string>
       entryGraph(file: string): Promise<Record<string, unknown> | null>
       templateJson(name: string): Promise<unknown>
@@ -319,6 +347,12 @@ declare global {
       updateInstall(): Promise<void>
       onLog(cb: (line: string) => void): Unsubscribe
       onRun(cb: (ev: RunEvent) => void): Unsubscribe
+      onAgentRun(cb: (ev: { run: string; view: 'image' | 'video'; label: string }) => void): Unsubscribe
+      onAgentDone(cb: (ev: { run: string; entries?: Entry[]; error?: string }) => void): Unsubscribe
+      onAgentAsk(cb: (ask: AgentAsk) => void): Unsubscribe
+      onAgentAskDone(cb: (ev: { id: string }) => void): Unsubscribe
+      onAgentLinks(cb: (links: number) => void): Unsubscribe
+      onAgentActivity(cb: (item: AgentActivity) => void): Unsubscribe
       /** Clique no aviso do Windows: abre o resultado. */
       onOpen(cb: (entry: Entry) => void): Unsubscribe
       onDownload(cb: (d: DownloadEvent) => void): Unsubscribe

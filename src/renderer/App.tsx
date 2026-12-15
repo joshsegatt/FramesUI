@@ -52,6 +52,7 @@ import { VIDEO_SIZES } from '../engine/video.mjs'
 import { MAX_REFS } from '../engine/reference.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
 import { LoopButton } from './Loop'
+import { AgentAsks, AgentsSettings } from './Agents'
 import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, GenerateParams, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
@@ -369,6 +370,9 @@ export function App() {
       window.api.onInstallStep(setStep),
       window.api.onUpdate(setUpdate),
       window.api.onRun(ev => setRuns(list => onRunEvent(list, ev))),
+      // Geração pedida por um agente (MCP): entra na fila como as da janela, sem tirar a pessoa do que ela está vendo.
+      window.api.onAgentRun(ev => setRuns(list => [...list, newRun(ev.run, ev.view, ev.label)])),
+      window.api.onAgentDone(ev => agentDoneRef.current(ev)),
       window.api.onOpen(e => openRef.current(e)),
     ]
     window.api.updateState().then(u => u && setUpdate(u)).catch(() => {})
@@ -667,6 +671,13 @@ export function App() {
     addSaved(entries)
     if (awayRef.current !== (first.kind === 'video' ? 'video' : 'image')) transition(() => show(first))
     setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'edit' ? tr('Done: image edited.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool === 'loop' ? tr('Done: animation ready.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
+  }
+
+  // Agente terminou: o resultado entra no histórico (e no palco, se a pessoa não abriu outro); a falha fica com o agente.
+  const agentDoneRef = useRef((_ev: { run: string; entries?: Entry[] }) => {})
+  agentDoneRef.current = ev => {
+    if (ev.entries?.length) finish(ev.entries)
+    leave(ev.run)
   }
 
   // GIF ou WebP animado de um vídeo do histórico. A animação é uma imagem: o andamento e o resultado ficam na aba Imagem.
@@ -1719,6 +1730,7 @@ export function App() {
         takePhoto(e.dataTransfer.files[0])
       }}
     >
+      <AgentAsks />
       {dragging && dropText && (
         <div className="flow-drop" aria-hidden="true">
           {dropText}
@@ -2007,6 +2019,7 @@ export function App() {
                 {error}
               </p>
             )}
+            <AgentsSettings onError={setError} />
             <h2>{tr('Something went wrong?')}</h2>
             <p className="muted">{tr('Copies versions, card, disk and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.')}</p>
             {diagButton}

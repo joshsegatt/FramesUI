@@ -18,6 +18,7 @@
     "verify:lang": "vite build && node scripts/verify-languages.mjs",
     "verify:first": "vite build && node scripts/verify-first.mjs",
     "verify:sleep": "vite build && node scripts/verify-sleep.mjs",
+    "verify:mcp": "vite build && node scripts/verify-mcp.mjs",
     "icons": "electron scripts/build-icons.mjs",
     "dist": "vite build && electron-builder --win --publish never",
     "release": "node scripts/release.mjs"
@@ -56,6 +57,7 @@
       "src/i18n.mjs",
       "src/locales/**",
       "src/engine/**",
+      "src/mcp/**",
       "src/renderer/flow/graph.mjs",
       "src/renderer/flow/import.mjs",
       "build/icon.ico",
@@ -63,6 +65,9 @@
       "!**/*.map"
     ],
     "asar": true,
+    "asarUnpack": [
+      "src/mcp/**"
+    ],
     "win": {
       "target": [
         {
