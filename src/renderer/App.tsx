@@ -683,10 +683,18 @@ export function App() {
     }
   }
   // Referências: foto do PC, resultado do histórico ou a foto aberta no palco. Começa como estilo; o papel muda no painel.
+  // O painel só existe na aba Imagem, sem fluxo pronto aberto: escolher uma referência fecha o fluxo de imagem e vai para lá.
   const addRef = (url: string, ref: RefImage) => {
     setRefs(list => (list.length >= MAX_REFS ? list : [...list, { id: crypto.randomUUID(), url, ref }]))
     setLevel('basic')
+    if (app?.app === 'image') closeApp()
+    if (view !== 'image') go('image')
   }
+  const clearRefs = () =>
+    setRefs(list => {
+      for (const r of list) if (r.url.startsWith('blob:')) URL.revokeObjectURL(r.url)
+      return []
+    })
   async function pickRef(file: File | undefined) {
     const p = file && (await readPhoto(file))
     if (p) addRef(p.url, { kind: 'style', image: p.bytes, name: p.name, width: p.width, height: p.height })
@@ -816,6 +824,8 @@ export function App() {
   function useSettings(entry: Entry) {
     const p: SavedParams | undefined = entry.params
     setSeed(String(entry.seed))
+    // As fotos de antes saem: um resultado sem referências volta a gerar com o modelo dele, e um com referências traz as suas.
+    clearRefs()
     if (!p) {
       setPrompt(entry.prompt)
       return
@@ -825,6 +835,7 @@ export function App() {
     if (p.kind !== 'reference') setNegative(p.request.negative)
     if (p.kind === 'reference') {
       const r = p.request
+      if (app?.app === 'image') closeApp()
       setFormat(r.format)
       setQuality(r.quality)
       setLevel('basic')

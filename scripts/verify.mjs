@@ -723,6 +723,15 @@ try {
   console.log('gerado no Modo App:', await js('document.querySelector(".error")?.innerText ?? document.querySelector(".caption-meta").innerText'))
   if (await js('!!document.querySelector(".error")')) throw new Error('Gerar no Modo App falhou.')
   await shot('35-modo-app')
+  // "Usar como referência" com um fluxo de imagem aberto: o fluxo fecha e a foto vai para as Referências (senão o painel fica escondido).
+  await clickResult('Usar como referência')
+  await waitFor('fluxo fechado e foto nas Referências', '!document.querySelector(".app-head") && document.querySelectorAll(".panel .refs li").length === 1', 10)
+  // "Usar configurações" de um resultado sem referências tira as fotos: senão o próximo Gerar sairia do Klein com elas.
+  await clickResult('Usar configurações')
+  await waitFor('fluxo de volta', '!!document.querySelector(".app-head")', 10)
+  await js('[...document.querySelectorAll(".app-links .link")].find(b => b.innerText === "Fechar fluxo").click()')
+  await waitFor('Referências vazias depois de Usar configurações', '!document.querySelector(".app-head") && !!document.querySelector(".panel .refs-field") && !document.querySelector(".panel .refs")', 10)
+  console.log('referências: Usar como referência fecha o fluxo; Usar configurações tira as fotos')
   // Fluxo com modelos faltando: aviso único com total, cabe na placa e Baixar tudo (nada é baixado aqui).
   await useTemplate('FLUX.2 [Klein] 4B')
   await waitFor('aviso de modelos faltando', '!!document.querySelector(".app-missing") && [...document.querySelectorAll(".app-missing .btn")].some(b => b.innerText.includes("Baixar tudo"))', 10)
