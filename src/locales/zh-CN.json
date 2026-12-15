@@ -672,5 +672,18 @@
   "The next image keeps a person, a style or a product from this photo": "下一张图像会保留这张照片中的人物、风格或产品",
   "Download FLUX.2 Klein first: it is the model that follows the references.": "请先下载 FLUX.2 Klein：它是遵循参考图的模型。",
   "Add at least one reference image.": "请至少添加一张参考图。",
-  "Could not read the size of a reference image.": "无法读取参考图的尺寸。"
+  "Could not read the size of a reference image.": "无法读取参考图的尺寸。",
+  "Makes an animation from this video, without sound, to share anywhere": "把这个视频做成无声动画，方便随处分享",
+  "Opens anywhere. Larger file, up to 256 colors.": "随处都能打开。文件较大，最多 256 种颜色。",
+  "Smaller file with every color. Some places do not take it.": "文件更小，保留全部颜色。部分平台不支持。",
+  "Small": "小",
+  "Medium": "中",
+  "Large": "大",
+  "Animation: {0}": "动画：{0}",
+  "Making the GIF": "正在生成 GIF",
+  "Making the animated WebP": "正在生成动态 WebP",
+  "Done: animation ready.": "完成：动画已生成。",
+  "animated, no sound": "动画，无声",
+  "That video is no longer in the history.": "该视频已不在历史记录中。",
+  "Make GIF": "制作 GIF"
 }

@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('api', {
   tools: call('frames:tools'),
   edit: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:edit', run, input),
   reference: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:reference', run, input),
+  loop: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:loop', run, input),
   cutout: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:cutout', run, input),
   upscale: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:upscale', run, input),
   uploadImage: call('frames:upload-image'),

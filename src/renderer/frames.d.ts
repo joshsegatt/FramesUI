@@ -63,7 +63,7 @@ export interface Entry {
   fav?: boolean
   kind?: 'video'
   /** Feita por uma ferramenta a partir de startImage (não de um texto): sem variação nem configurações. */
-  tool?: 'upscale' | 'cutout' | 'edit'
+  tool?: 'upscale' | 'cutout' | 'edit' | 'loop'
   factor?: 2 | 4
   duration?: number
   engine?: string
@@ -287,6 +287,7 @@ declare global {
       /** paint: PNG com branco onde mudar, ou null para a imagem toda; again: edição para refazer com outra seed. */
       edit(run: string, input: (ToolSource & { text: string; paint: Uint8Array | null }) | { again: string }): Promise<Entry>
   reference(run: string, input: ReferenceParams): Promise<Entry[]>
+  loop(run: string, input: { file: string; format: 'gif' | 'webp'; size: 'small' | 'medium' | 'large' }): Promise<Entry>
       uploadImage(bytes: Uint8Array): Promise<string>
       entryGraph(file: string): Promise<Record<string, unknown> | null>
       templateJson(name: string): Promise<unknown>

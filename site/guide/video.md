@@ -35,6 +35,17 @@ The scenes that open the app were made this way, and you can do the same:
 
 In the app, **Recreate** on the opening screen puts these descriptions in the field for you.
 
+## Make a GIF
+
+To share a video where a video does not play, or loops badly, click **Make GIF** under it:
+
+1. Choose **GIF** or **WebP**.
+   - **GIF** opens anywhere. The file is larger and holds up to 256 colors.
+   - **WebP** keeps every color in a smaller file, but some places do not take it.
+2. Choose the size: **Small** (320 px on the longer side), **Medium** (480 px) or **Large** (720 px). It is never larger than the video.
+
+The animation has no sound and loops forever. It goes to **History** as a new image, next to the video. A GIF takes a few seconds and needs no download.
+
 ## What to expect
 
 - Slow, continuous movement comes out best. Fast action and hands are still hard.

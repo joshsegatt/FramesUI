@@ -1325,6 +1325,12 @@ button.reading[data-on] svg {
 }
 
 /* Fundo transparente: o xadrez mostra onde não há nada. */
+/* GIF e WebP animado são pequenos: no tamanho deles, sem esticar até o palco (ficaria borrado). */
+.result img[data-loop] {
+  flex: 0 1 auto;
+  width: auto;
+  max-height: 100%;
+}
 .result img[data-cutout],
 .result .compare-side:last-child .compare-pane img {
   background: repeating-conic-gradient(#2a2a30 0 25%, #1b1b20 0 50%) 0 0 / 20px 20px;
@@ -1469,6 +1475,32 @@ button.reading[data-on] svg {
 .menu.upscale p {
   max-width: 240px;
   padding: 8px 10px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  text-wrap: pretty;
+}
+
+/* GIF: formato em abas, a nota dele e os tamanhos, no molde do menu do Ampliar. */
+.menu.loop {
+  width: 260px;
+}
+.menu.loop .tabs {
+  margin: 2px 2px 0;
+}
+.menu.loop .tabs button {
+  justify-content: center;
+  padding: 6px 10px;
+  background: none;
+}
+.menu.loop .tabs button[aria-pressed='true'] {
+  color: var(--text);
+}
+.menu.loop button b {
+  min-width: 7ch;
+  color: var(--text);
+}
+.menu.loop p {
+  padding: 8px 10px 4px;
   color: var(--text-2);
   font-size: 12.5px;
   text-wrap: pretty;
