@@ -20,6 +20,7 @@ import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATOR
 import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, readExtensions, removeExtension, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
+import { anyObject, bool, bytes, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import os from 'node:os'
 
 // Um Frames só: dois abertos seriam dois motores disputando a placa e o mesmo histórico. O segundo traz a janela do primeiro e sai.
@@ -160,6 +161,28 @@ const handle = (channel, fn) =>
     }
   })
 
+// Registro de ações (src/engine/actions.mjs): todo canal da interface é uma ação com schema e risco, que o FramesUI MCP e o
+// FramesUI Agent chamam pelo mesmo caminho. A janela não é barrada por entrada fora do schema (o canal seguiria igual a antes):
+// a diferença vai para o log, uma vez por ação e problema, para o schema ou a tela serem acertados.
+const contractSeen = new Set()
+const actions = createActions({
+  onContract: (name, errors) => {
+    const key = `${name}:${errors.join()}`
+    if (contractSeen.has(key) || contractSeen.size > 200) return
+    contractSeen.add(key)
+    writeLog(`Contract: ${name}: ${errors.join('; ').slice(0, 500)}`)
+  },
+})
+/**
+ * Ação do registro, exposta à interface pelo canal de sempre. args: os argumentos do canal, na ordem ("..." espalha um objeto).
+ * @param {string} channel @param {Omit<import('./engine/actions.mjs').ActionDef, 'handler' | 'channel'>} def
+ * @param {(input: any, ctx: import('./engine/actions.mjs').CallContext) => unknown} fn
+ */
+const action = (channel, def, fn) => {
+  actions.define({ ...def, channel, handler: fn })
+  handle(channel, (_e, ...args) => actions.call(def.name, fromArgs(def.args ?? [], args), { origin: 'ui' }))
+}
+
 /** @param {string} channel @param {unknown} payload */
 const send = (channel, payload) => {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
@@ -296,7 +319,7 @@ function boot() {
   return booting
 }
 
-handle('frames:boot', boot)
+action('frames:boot', { name: 'engine.boot', description: 'Start the engine if needed and return the card, memory and installed models.', risk: 'read', input: obj() }, () => boot())
 
 // Catálogo e fluxos prontos continuam valendo: são do disco, não do processo do motor.
 setInterval(() => {
@@ -309,7 +332,7 @@ setInterval(() => {
 
 // Antes da primeira instalação: falta de espaço e placa sem suporte, antes de baixar os ~10 GB.
 // Só na instalação do zero: numa troca de versão do motor a antiga segue funcionando, e bloquear o app seria pior.
-handle('frames:preflight', () => {
+action('frames:preflight', { name: 'setup.preflight', description: 'Check disk space and graphics card before the first engine install.', risk: 'read', input: obj() }, () => {
   // Para provar a tela sem um PC limpo: FRAMES_TEST_PREFLIGHT=disk|gpu finge o problema (as mensagens são as reais).
   const test = process.env.FRAMES_TEST_PREFLIGHT
   if (test) return checkSetup({ freeBytes: test === 'disk' ? 12 * 2 ** 30 : 200 * 2 ** 30, drive: 'C:\\', gpus: test === 'gpu' ? ['Intel(R) UHD Graphics 770'] : ['NVIDIA GeForce RTX 4060'] })
@@ -318,7 +341,7 @@ handle('frames:preflight', () => {
 
 // "Copiar diagnóstico": versões, placa, disco, extensões e o fim do log, sem a pasta nem o nome do usuário.
 // Copia daqui (a página não tem permissão de área de transferência) e devolve o texto.
-handle('frames:diagnostics', async () => {
+action('frames:diagnostics', { name: 'app.diagnostics', description: 'Copy the diagnostic text (no user name or folder) to the clipboard.', risk: 'read', ui: true, input: obj() }, async () => {
   const info = booting ? await booting.catch(() => null) : null
   const disk = statfsSync(path.parse(path.resolve(home)).root)
   let gpu = info?.gpu
@@ -379,16 +402,16 @@ async function checkUpdates() {
   look()
   setInterval(look, UPDATE_EVERY_MS)
 }
-handle('frames:update-state', () => update)
+action('frames:update-state', { name: 'update.state', description: 'App update being downloaded or ready to install.', risk: 'read', input: obj() }, () => update)
 // Reiniciar agora: o motor desliga no 'quit' e o instalador troca a versão (dados ficam na pasta de dados).
-handle('frames:update-install', () => {
+action('frames:update-install', { name: 'update.install', description: 'Restart FramesUI to install the downloaded update.', risk: 'system', ui: true, input: obj() }, () => {
   if (update?.state !== 'ready' || !updater) throw new Error(tr('No update is ready.'))
   updater.quitAndInstall()
 })
-handle('frames:history', () => forScreen(readHistory()))
+action('frames:history', { name: 'history.list', description: 'Every result in the history, newest first.', risk: 'read', input: obj() }, () => forScreen(readHistory()))
 
 // Estado vivo para o rodapé: memória de vídeo em uso, fila do motor e espaço livre no disco dos modelos.
-handle('frames:status', async () => {
+action('frames:status', { name: 'engine.status', description: 'Engine state (on, waking, asleep), video memory in use, queue and free disk.', risk: 'read', input: obj() }, async () => {
   const disk = statfsSync(home)
   const space = { diskFreeGb: Math.round((disk.bavail * disk.bsize) / 2 ** 30), diskTotalGb: Math.max(1, Math.round((disk.blocks * disk.bsize) / 2 ** 30)), disk: path.parse(home).root.replace(/\\$/, '') }
   // Execuções da aba Fluxo (as das abas Imagem e Vídeo a interface já conhece).
@@ -494,6 +517,16 @@ const handleCreate = (channel, fn) =>
     }
   })
 
+/**
+ * Geração do registro (handleCreate): a ação recebe em ctx.job o run e o english do pedido.
+ * @param {string} channel @param {Omit<import('./engine/actions.mjs').ActionDef, 'handler' | 'channel'>} def
+ * @param {(input: any, ctx: import('./engine/actions.mjs').CallContext & { job: { run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string> } }) => Promise<unknown>} fn
+ */
+const createAction = (channel, def, fn) => {
+  actions.define({ ...def, channel, handler: /** @type {any} */ (fn) })
+  handleCreate(channel, (job, ...args) => actions.call(def.name, fromArgs(def.args ?? [], args), { origin: 'ui', job }))
+}
+
 // Pedido em qualquer língua (src/engine/translate.mjs): o modelo de texto que já está no PC traduz antes de gerar.
 /** Traduções já feitas: gerar de novo o mesmo texto não espera outra vez. @type {Map<string, string>} */
 const translations = new Map()
@@ -545,11 +578,13 @@ async function toEnglish(text, model, { foreign = false, edit = false }, { signa
   return text
 }
 // Situação para a tela: ligado em Ajustes e se há no PC um modelo que traduz.
-handle('frames:translator', async () => {
+action('frames:translator', { name: 'translate.status', description: 'Whether prompts in other languages are translated, and if a local model can translate.', risk: 'read', input: obj() }, async () => {
   await boot()
   return { on: readSettings().translate, ready: !!(await translator()) }
 })
-handle('frames:set-translate', (_e, on) => writeSettings({ ...readSettings(), translate: !!on }))
+action('frames:set-translate', { name: 'translate.set', description: 'Turn translation of prompts into English on or off.', risk: 'system', args: ['on'], input: obj({ on: bool }) }, ({ on }) =>
+  writeSettings({ ...readSettings(), translate: !!on }),
+)
 
 /**
  * A etapa que a tela mostra, pelo nó que o motor está executando. Os pesos só vão para a placa quando o amostrador começa: até o
@@ -589,7 +624,7 @@ async function restartEngine() {
   return boot()
 }
 
-handle('frames:set-lang', (_e, setting) => {
+action('frames:set-lang', { name: 'settings.language', description: 'Change the app language ("auto" follows Windows).', risk: 'system', args: ['setting'], input: obj({ setting: str(10) }) }, ({ setting }) => {
   const next = String(setting) in LANGS ? String(setting) : 'auto'
   writeSettings({ ...readSettings(), lang: next })
   applyLang(next)
@@ -597,7 +632,7 @@ handle('frames:set-lang', (_e, setting) => {
   return { setting: next, lang: getLang() }
 })
 
-handle('frames:set-memory', async (_e, setting) => {
+action('frames:set-memory', { name: 'settings.memory', description: 'Change the memory mode (auto, economy, max). Restarts the engine.', risk: 'system', args: ['setting'], input: obj({ setting: oneOf(MEMORY) }, ['setting']) }, async ({ setting }) => {
   if (!MEMORY.includes(setting)) throw new Error(tr('Invalid memory mode.'))
   if (jobs.size) throw new Error(tr('Wait for the generation to finish before changing the mode.'))
   const restart = restartEngine
@@ -661,12 +696,19 @@ async function extensionJob(id, work) {
     send('frames:extension', { id, step: null })
   }
 }
-handle('frames:extensions', () => extensionList())
-handle('frames:extension-install', (_e, id) => extensionJob(String(id), (log, step) => installExtension(home, String(id), { log, step })))
-handle('frames:extension-enable', (_e, id, on) => extensionJob(String(id), () => setExtensionEnabled(home, String(id), !!on)))
-handle('frames:extension-remove', (_e, id) => extensionJob(String(id), (log, step) => removeExtension(home, String(id), { log, step })))
+const extensionId = obj({ id: str(100) }, ['id'])
+action('frames:extensions', { name: 'extensions.list', description: 'The curated extensions, with what is installed and on.', risk: 'read', input: obj() }, () => extensionList())
+action('frames:extension-install', { name: 'extensions.install', description: 'Install a curated extension (reviewed code). Restarts the engine.', risk: 'download', args: ['id'], input: extensionId }, ({ id }) =>
+  extensionJob(String(id), (log, step) => installExtension(home, String(id), { log, step })),
+)
+action('frames:extension-enable', { name: 'extensions.enable', description: 'Turn an installed extension on or off. Restarts the engine.', risk: 'system', args: ['id', 'on'], input: obj({ id: str(100), on: bool }, ['id']) }, ({ id, on }) =>
+  extensionJob(String(id), () => setExtensionEnabled(home, String(id), !!on)),
+)
+action('frames:extension-remove', { name: 'extensions.remove', description: 'Remove an extension and the libraries it added. Restarts the engine.', risk: 'destructive', args: ['id'], input: extensionId }, ({ id }) =>
+  extensionJob(String(id), (log, step) => removeExtension(home, String(id), { log, step })),
+)
 // Quais extensões da lista trazem os nós que faltam num fluxo.
-handle('frames:extensions-for', (_e, types) => {
+action('frames:extensions-for', { name: 'extensions.for', description: 'Which curated extensions provide the given node types.', risk: 'read', args: ['types'], input: obj({ types: list(str(200)) }) }, ({ types }) => {
   const wanted = Array.isArray(types) ? types.map(String).slice(0, 500) : []
   const list = extensionList()
   return extensionsFor(wanted).map(e => list.find(x => x.id === e.id))
@@ -695,7 +737,7 @@ async function imageTemplate(name) {
 }
 
 // Modelos atuais da aba Imagem: tamanho do download, quantos arquivos faltam e se aceitam imagem de entrada.
-handle('frames:image-models', async () => {
+action('frames:image-models', { name: 'image.models', description: 'The current Image-tab models: download size, missing files, image input and license note.', risk: 'read', input: obj() }, async () => {
   const { vramGb, memory } = await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   const known = await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json()))
@@ -732,7 +774,33 @@ const withStyle = input => {
   return (/** @type {string} */ text) => (add && text ? `${text}, ${add}` : text)
 }
 
-handleCreate('frames:generate', async ({ run, english }, input) => {
+// Campos de pedido que as abas Imagem e Vídeo repetem.
+const promptFields = { prompt: str(), add: str(1000), negative: str(), format: str(10), seed: orNull(int(0)), quality: oneOf(['draft', 'full']), params: anyObject }
+createAction(
+  'frames:generate',
+  {
+    name: 'image.generate',
+    description: 'Generate images from a prompt with a current model (template) or a checkpoint; optionally from an input image.',
+    risk: 'create',
+    args: ['...'],
+    input: obj(
+      {
+        ...promptFields,
+        model: str(500),
+        template: orNull(str(200)),
+        steps: int(1, 200),
+        cfg: num(0, 30),
+        batch: int(1, 4),
+        sampler: str(50),
+        lora: orNull(obj({ name: str(500), strength: num(0, 2) }, ['name'])),
+        strength: num(0, 1),
+        image: orNull(bytes),
+        imageName: orNull(str(300)),
+      },
+      ['prompt'],
+    ),
+  },
+  async (input, { job: { run, english } }) => {
   const { models, loras, samplers } = await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   // Só passam ao motor os campos esperados, já validados.
@@ -787,24 +855,26 @@ handleCreate('frames:generate', async ({ run, english }, input) => {
   const entries = images.map(img => ({ file: img.filename, prompt: styled(prompt), ...(sent !== prompt ? { english: styled(sent) } : {}), seed, ...used, width, height, seconds, at: Date.now(), graph, engine: ENGINE_TAG, params, startImage: image }))
   addHistory(entries)
   return entries
-})
+  },
+)
 
+const fileInput = obj({ file: str(300) }, ['file'])
 // Fluxo exato de um resultado, para abrir no editor. Gerações antigas: o pedido que o motor gravou dentro do arquivo.
-handle('frames:entry-graph', (_e, file) => {
+action('frames:entry-graph', { name: 'history.graph', description: 'The exact engine request behind a result, to open it in nodes.', risk: 'read', args: ['file'], input: fileInput }, ({ file }) => {
   const name = path.basename(String(file))
   const entry = readHistory().find(e => e.file === name)
   if (entry?.graph) return entry.graph
   return existsSync(outputFile(name)) ? graphInFile(new Uint8Array(readFileSync(outputFile(name)))) : null
 })
 
-handle('frames:favorite', (_e, file, fav) => {
+action('frames:favorite', { name: 'history.favorite', description: 'Mark or unmark a result as favorite.', risk: 'create', args: ['file', 'fav'], input: obj({ file: str(300), fav: bool }, ['file']) }, ({ file, fav }) => {
   const list = readHistory().map(e => (e.file === path.basename(String(file)) ? { ...e, fav: !!fav } : e))
   writeEntries(historyFile, list)
   return forScreen(list)
 })
 
 // Manda um resultado para a Lixeira (dá para recuperar de lá). Só arquivos do histórico, só da pasta de saída.
-handle('frames:trash', async (_e, file) => {
+action('frames:trash', { name: 'history.trash', description: 'Send a result to the Recycle Bin and take it out of the history.', risk: 'destructive', args: ['file'], input: fileInput }, async ({ file }) => {
   const name = path.basename(String(file))
   if (!readHistory().some(e => e.file === name)) throw new Error(tr('That result is no longer in the history.'))
   await shell.trashItem(outputFile(name))
@@ -815,15 +885,20 @@ handle('frames:trash', async (_e, file) => {
 })
 
 // Cancela só aquele pedido das abas Imagem e Vídeo, pelo id (rodando ou ainda na fila). O /interrupt do motor pararia tudo.
-handle('frames:cancel', (_e, run) => cancel(`create:${String(run)}`))
+const runInput = obj({ run: str(40) }, ['run'])
+action('frames:cancel', { name: 'job.cancel', description: 'Cancel one Image or Video request by its id, running or waiting.', risk: 'create', args: ['run'], input: runInput }, ({ run }) =>
+  cancel(`create:${String(run)}`),
+)
 // Cancela uma execução da fila do editor (rodando ou esperando).
-handle('frames:cancel-run', (_e, run) => cancel(`flow:${String(run)}`))
+action('frames:cancel-run', { name: 'flow.cancel', description: 'Cancel one node-editor run by its id, running or waiting.', risk: 'create', args: ['run'], input: runInput }, ({ run }) =>
+  cancel(`flow:${String(run)}`),
+)
 
 // Modo Fluxo: o editor de nós do Frames monta o grafo; o motor só executa.
 
 /** @type {Promise<Record<string, any>> | undefined} */
 let catalog
-handle('frames:catalog', async () => {
+action('frames:catalog', { name: 'flow.catalog', description: 'Every node type the engine knows, with its inputs and outputs.', risk: 'read', input: obj() }, async () => {
   await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   const url = engine.url
@@ -831,7 +906,16 @@ handle('frames:catalog', async () => {
   return catalog
 })
 
-handle('frames:run-flow', async (_e, prompt, opts) => {
+action(
+  'frames:run-flow',
+  {
+    name: 'flow.run',
+    description: 'Run an engine request (API format) from the node editor; targets limits it to these output nodes.',
+    risk: 'create',
+    args: ['prompt', 'opts'],
+    input: obj({ prompt: anyObject, opts: obj({ run: str(40), targets: list(str(50), 50) }, ['run']) }, ['prompt', 'opts']),
+  },
+  async ({ prompt, opts }) => {
   // Cada execução tem um id da interface (fila); targets: só estes nós de saída e o que eles precisam.
   const run = String(opts?.run ?? '').slice(0, 40)
   const targets = Array.isArray(opts?.targets) ? opts.targets.map(String).filter((/** @type {string} */ t) => prompt && t in prompt).slice(0, 50) : []
@@ -917,10 +1001,11 @@ handle('frames:run-flow', async (_e, prompt, opts) => {
     if (current) tell({ type: 'stopped', node: current })
     void notifyDone()
   }
-})
+  },
+)
 
 // Abrir e salvar fluxos. O conteúdo é lido e interpretado pelo editor; aqui só o arquivo.
-handle('frames:flow-open', async () => {
+action('frames:flow-open', { name: 'flow.open', description: 'Ask the person for a workflow file to open (Windows dialog).', risk: 'read', ui: true, input: obj() }, async () => {
   if (!win) return null
   const res = await dialog.showOpenDialog(win, {
     title: tr('Open workflow'),
@@ -933,7 +1018,7 @@ handle('frames:flow-open', async () => {
   return { name: path.basename(file), bytes: readFileSync(file) }
 })
 
-handle('frames:flow-save', async (_e, name, content) => {
+action('frames:flow-save', { name: 'flow.save', description: 'Save a workflow where the person chooses (Windows dialog).', risk: 'create', ui: true, args: ['name', 'content'], input: obj({ name: str(500), content: anyObject }, ['content']) }, async ({ name, content }) => {
   if (!win) return null
   if (content?.format !== 'frames-flow' || !Array.isArray(content.nodes)) throw new Error(tr('Invalid workflow.'))
   const text = JSON.stringify(content, null, 2)
@@ -1083,7 +1168,7 @@ async function installed(dirs) {
   return out
 }
 
-handle('frames:templates', async () => {
+action('frames:templates', { name: 'templates.list', description: 'Ready-made workflows that run on this PC, with goal, tab, models and what is installed.', risk: 'read', input: obj() }, async () => {
   await boot()
   const list = await loadTemplates()
   const have = await installed(list.flatMap(t => t.models.map(m => m.directory)))
@@ -1095,7 +1180,8 @@ handle('frames:templates', async () => {
   }))
 })
 
-handle('frames:template-json', async (_e, name) => {
+const templateName = obj({ name: str(200) }, ['name'])
+action('frames:template-json', { name: 'templates.json', description: 'The workflow file of a ready-made workflow, to open in nodes.', risk: 'read', args: ['name'], input: templateName }, async ({ name }) => {
   const t = (await loadTemplates()).find(x => x.name === name)
   if (!t) throw new Error(tr('Template not found.'))
   // Copia para a pasta de entrada as imagens de exemplo que vieram com o motor.
@@ -1120,7 +1206,7 @@ async function appTemplate(name) {
   return { t, missing }
 }
 
-handle('frames:app-spec', async (_e, name) => {
+action('frames:app-spec', { name: 'app.spec', description: 'The simple controls of a ready-made workflow (text, images, format, duration, seed).', risk: 'read', args: ['name'], input: templateName }, async ({ name }) => {
   await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   const { t, missing } = await appTemplate(name)
@@ -1138,7 +1224,29 @@ handle('frames:app-spec', async (_e, name) => {
   }
 })
 
-handleCreate('frames:run-app', async ({ run, english }, name, input) => {
+createAction(
+  'frames:run-app',
+  {
+    name: 'app.run',
+    description: 'Run a ready-made workflow with simple controls: text, input images (new bytes or the name of an earlier one), format, duration, seed.',
+    risk: 'create',
+    args: ['name', '...'],
+    input: obj(
+      {
+        name: str(200),
+        text: str(),
+        add: str(1000),
+        negative: str(),
+        format: str(10),
+        seconds: num(0, 600),
+        seed: orNull(int(0)),
+        images: { type: 'object', additionalProperties: obj({ bytes: orNull(bytes), name: str(300) }) },
+        params: anyObject,
+      },
+      ['name'],
+    ),
+  },
+  async ({ name, ...input }, { job: { run, english } }) => {
   await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   const { t, missing } = await appTemplate(name)
@@ -1202,7 +1310,8 @@ handleCreate('frames:run-app', async ({ run, english }, name, input) => {
   })
   addHistory(entries)
   return entries
-})
+  },
+)
 
 /** Downloads em andamento, por fluxo. @type {Map<string, AbortController>} */
 const downloads = new Map()
@@ -1221,7 +1330,16 @@ async function awake(job) {
 
 // Baixa o que falta de um fluxo. Os endereços vêm do próprio arquivo do fluxo, nunca da interface.
 // simple: pedido da aba Imagem, do Editar ou de Modelos, que só precisa dos arquivos que eles usam.
-handle('frames:download', async (_e, name, simple) => {
+action(
+  'frames:download',
+  {
+    name: 'models.download',
+    description: 'Download what a ready-made workflow is missing; simple: only the files the Image tab, Edit or Models use. Progress comes as download events.',
+    risk: 'download',
+    args: ['name', 'simple'],
+    input: obj({ name: str(200), simple: bool }, ['name']),
+  },
+  async ({ name, simple }) => {
   await boot()
   const t = (await loadTemplates()).find(x => x.name === name)
   if (!t) throw new Error(tr('Template not found.'))
@@ -1255,11 +1373,12 @@ handle('frames:download', async (_e, name, simple) => {
   } finally {
     downloads.delete(name)
   }
-})
+  },
+)
 
 // Vídeo: Wan 2.2 5B, montado a partir do fluxo pronto que vem com o motor.
 
-handle('frames:video-status', async () => {
+action('frames:video-status', { name: 'video.status', description: 'Whether the Video tab model is installed, and what is missing.', risk: 'read', input: obj() }, async () => {
   await boot()
   const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
   if (!t) return { available: false, ready: false, missing: [], size: 0 }
@@ -1282,12 +1401,21 @@ async function uploadImage(bytes, prefix = 'frames_inicio', maxMb = 25) {
   return String((await res.json()).name)
 }
 
-handle('frames:upload-image', async (_e, bytes) => {
+action('frames:upload-image', { name: 'image.upload', description: 'Send a PNG, JPG or WEBP image (up to 25 MB) to the engine input folder; returns its name.', risk: 'create', args: ['bytes'], input: obj({ bytes }, ['bytes']) }, async ({ bytes }) => {
   await boot()
   return uploadImage(bytes, 'frames_imagem')
 })
 
-handleCreate('frames:generate-video', async ({ run, english }, input) => {
+createAction(
+  'frames:generate-video',
+  {
+    name: 'video.generate',
+    description: 'Generate a video with the Video tab model (Wan 2.2 5B) from a prompt, optionally starting from an image.',
+    risk: 'create',
+    args: ['...'],
+    input: obj({ ...promptFields, seconds: num(0, 60), steps: int(1, 200), image: orNull(bytes), imageName: orNull(str(300)) }, ['prompt']),
+  },
+  async (input, { job: { run, english } }) => {
   await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
@@ -1341,7 +1469,8 @@ handleCreate('frames:generate-video', async ({ run, english }, input) => {
   }
   addHistory([entry])
   return entry
-})
+  },
+)
 
 // Ferramentas (Ampliar e Remover fundo): cada uma tem modelo próprio, baixado na primeira vez pelo fluxo pronto do motor.
 const toolInfo = async (/** @type {string} */ template) => {
@@ -1367,7 +1496,7 @@ async function editInfo() {
   const sum = (/** @type {ModelFile[]} */ list) => list.reduce((n, m) => n + (EDIT_SIZES[m.name] ?? 0), 0)
   return { template: EDIT_TEMPLATE, title: EDIT_MODEL, size: sum(files), missing: missing.length, toGet: sum(missing) }
 }
-handle('frames:tools', async () => {
+action('frames:tools', { name: 'tools.list', description: 'Upscale, Remove background and Edit: whether each is available and what is left to download.', risk: 'read', input: obj() }, async () => {
   const upscale = await toolInfo(UPSCALE_TEMPLATE)
   return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo() }
 })
@@ -1399,8 +1528,13 @@ function keepToolResult({ outputs, seconds }, rest) {
   return entry
 }
 
+// Imagem que uma ferramenta recebe (toolSource): file, do histórico, ou a foto do PC com nome e tamanho.
+const sourceFields = { file: str(300), image: bytes, name: str(300), width: int(1, 100_000), height: int(1, 100_000) }
 // input: a imagem, com o tamanho dela quando é foto do PC, e factor 2 ou 4.
-handleCreate('frames:upscale', async ({ run }, input) => {
+createAction(
+  'frames:upscale',
+  { name: 'tools.upscale', description: 'Upscale an image 2x or 4x (SeedVR2): a history file, or a photo with its size.', risk: 'create', args: ['...'], input: obj({ ...sourceFields, factor: oneOf([2, 4]) }) },
+  async (input, { job: { run } }) => {
   const info = await toolInfo(UPSCALE_TEMPLATE)
   if (!info) throw new Error(tr('The upscale workflow did not come with the installed engine.'))
   if (info.missing) throw new Error(tr('Download the upscale model first.'))
@@ -1413,9 +1547,13 @@ handleCreate('frames:upscale', async ({ run }, input) => {
   // PNG com canal de transparência: tipo de cor 4 ou 6 no cabeçalho.
   const graph = upscalePrompt({ image, factor, seed, alpha: bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6) })
   return keepToolResult(await run(graph), { tool: 'upscale', factor, prompt: title, seed, model: UPSCALE_MODEL, graph, startImage: image })
-})
+  },
+)
 
-handleCreate('frames:cutout', async ({ run }, input) => {
+createAction(
+  'frames:cutout',
+  { name: 'tools.cutout', description: 'Remove the background of an image (BiRefNet), giving a transparent PNG.', risk: 'create', args: ['...'], input: obj(sourceFields) },
+  async (input, { job: { run } }) => {
   const info = await toolInfo(CUTOUT_TEMPLATE)
   if (!info) throw new Error(tr('The workflow that removes backgrounds did not come with the installed engine.'))
   if (info.missing) throw new Error(tr('Download the model that removes backgrounds first.'))
@@ -1423,7 +1561,8 @@ handleCreate('frames:cutout', async ({ run }, input) => {
   const image = await uploadImage(bytes, 'frames_fundo', entry ? 200 : 25)
   const graph = cutoutPrompt(image)
   return keepToolResult(await run(graph), { tool: 'cutout', prompt: title, seed: 0, model: CUTOUT_MODEL, graph, startImage: image })
-})
+  },
+)
 
 /** Imagem cinza (um byte por ponto) em PNG, para o motor. @param {Uint8Array} gray @param {number} width @param {number} height */
 const grayPng = (gray, width, height) => {
@@ -1440,7 +1579,16 @@ const pixelsOf = bytes => {
 
 // Editar (src/engine/edit.mjs). input: a imagem, o texto e a pintura (PNG, branco onde mudar) ou null;
 // com again, o arquivo de uma edição para refazer com outra seed.
-handleCreate('frames:edit', async ({ run, english }, input) => {
+createAction(
+  'frames:edit',
+  {
+    name: 'tools.edit',
+    description: 'Edit an image by saying what to change (FLUX.2 Klein); paint: PNG, white where to change, or null for the whole image; again: an earlier edit to redo with a new seed.',
+    risk: 'create',
+    args: ['...'],
+    input: obj({ ...sourceFields, text: str(), paint: orNull(bytes), again: str(300) }),
+  },
+  async (input, { job: { run, english } }) => {
   const info = await editInfo()
   if (!info) throw new Error(tr('The edit model did not come with the installed engine.'))
   if (info.missing) throw new Error(tr('Download the edit model first.'))
@@ -1509,11 +1657,16 @@ handleCreate('frames:edit', async ({ run, english }, input) => {
     startSize: [width, height],
     mask: paintFile,
   })
-})
+  },
+)
 
-handle('frames:download-cancel', (_e, name) => downloads.get(name)?.abort())
+action('frames:download-cancel', { name: 'models.cancel-download', description: 'Stop the download of a ready-made workflow (it continues where it stopped next time).', risk: 'create', args: ['name'], input: templateName }, ({ name }) =>
+  downloads.get(name)?.abort(),
+)
 
-handle('frames:reveal', (_e, name) => shell.showItemInFolder(outputFile(name)))
+action('frames:reveal', { name: 'history.reveal', description: 'Show a result in Windows Explorer.', risk: 'read', ui: true, args: ['name'], input: obj({ name: str(300) }, ['name']) }, ({ name }) =>
+  shell.showItemInFolder(outputFile(name)),
+)
 
 // Página Modelos: tudo o que o motor enxerga no disco, por pasta, com tamanho e onde está.
 const MODEL_FOLDERS = ['checkpoints', 'diffusion_models', 'unet', 'loras', 'text_encoders', 'clip', 'vae', 'upscale_models', 'controlnet', 'model_patches', 'clip_vision', 'background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow']
@@ -1534,7 +1687,7 @@ function modelDirs(folder) {
   return dirs
 }
 
-handle('frames:model-files', async () => {
+action('frames:model-files', { name: 'models.files', description: 'Every model file the engine sees, by folder, with size, owner folder and which workflows use it.', risk: 'read', input: obj() }, async () => {
   await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   // Quais arquivos são de qual modelo atual da aba Imagem (para "Usar" e para o nome amigável) e quais fluxos usam cada um.
@@ -1585,7 +1738,10 @@ handle('frames:model-files', async () => {
 })
 
 // Remove um modelo da pasta do Frames (arquivo apagado de vez; a interface confirma antes). Outras instalações não.
-handle('frames:model-remove', async (_e, folder, name) => {
+action(
+  'frames:model-remove',
+  { name: 'models.remove', description: 'Delete a model file from the FramesUI folder for good (other installs are never touched).', risk: 'destructive', args: ['folder', 'name'], input: obj({ folder: oneOf(MODEL_FOLDERS), name: str(500) }, ['folder', 'name']) },
+  async ({ folder, name }) => {
   if (!MODEL_FOLDERS.includes(String(folder))) throw new Error(tr('Unknown model folder.'))
   const dir = path.join(data, 'models', String(folder))
   const file = path.resolve(dir, String(name))
@@ -1604,15 +1760,16 @@ handle('frames:model-remove', async (_e, folder, name) => {
   const info = await boot().catch(() => null)
   if (info && engine) info.models = await imageCheckpoints(engine.url)
   return info
-})
+  },
+)
 
-handle('frames:models-folder', async (_e, kind) => {
+action('frames:models-folder', { name: 'models.folder', description: 'Open the checkpoints or LoRAs folder in Windows Explorer.', risk: 'read', ui: true, args: ['kind'], input: obj({ kind: oneOf(['checkpoints', 'loras']) }) }, async ({ kind }) => {
   const folder = path.join(data, 'models', kind === 'loras' ? 'loras' : 'checkpoints')
   mkdirSync(folder, { recursive: true })
   await shell.openPath(folder)
 })
 
-handle('frames:copy', (_e, name) => {
+action('frames:copy', { name: 'history.copy', description: 'Copy a result image to the clipboard.', risk: 'read', ui: true, args: ['name'], input: obj({ name: str(300) }, ['name']) }, ({ name }) => {
   const image = nativeImage.createFromPath(outputFile(name))
   if (image.isEmpty()) throw new Error(tr('I could not find the image file.'))
   clipboard.writeImage(image)
