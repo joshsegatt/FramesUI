@@ -3,10 +3,9 @@
 // Rodar a cada mudança no prompt (src/engine/agent.mjs) ou no modelo. Sai com erro abaixo da meta.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
-import { brainGraph, makePlan, scorePlan } from '../src/engine/agent.mjs'
+import { BRAINS, brainGraph, makePlan, scorePlan } from '../src/engine/agent.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
 import { startEngine } from '../src/engine/run.mjs'
-import { TRANSLATORS } from '../src/engine/translate.mjs'
 
 /** Meta: planos certos de ponta a ponta (passos, ordem e campos). */
 const GOAL = 0.85
@@ -24,7 +23,7 @@ let failed = false
 try {
   const have = await options(engine.url, 'CLIPLoader', 'clip_name')
   const wanted = arg('--model')
-  const brains = TRANSLATORS.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type })).filter(b => b.name && (!wanted || path.basename(b.name) === wanted))
+  const brains = BRAINS.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type })).filter(b => b.name && (!wanted || path.basename(b.name) === wanted))
   if (!brains.length) throw new Error('No local text model to evaluate.')
   /** @type {Record<string, unknown>[]} */
   const report = []
@@ -37,15 +36,18 @@ try {
     }
     let right = 0
     let repaired = 0
+    let lookups = 0
     const started = Date.now()
     for (const c of list) {
-      const s = { lang: c.lang, open: c.open ? open : null, video: !!c.video, history: [] }
+      const s = { lang: c.lang, open: c.open ? open : null, video: !!c.video, history: [], web: !!c.web }
       const t0 = Date.now()
       let misses
       /** @type {any} */
       let plan = null
       try {
-        const made = await makePlan(c.request, s, complete)
+        // Wikipédia de mentira e fixa: o resultado não depende da internet nem do dia.
+        const made = await makePlan(c.request, s, complete, { lookup: async q => ({ title: q, extract: ` is a famous real place. It looks like this in photos: a detailed, recognizable landmark.`, url: 'https://en.wikipedia.org/wiki/X' }) })
+        lookups += made.facts.length
         plan = made.plan
         if (made.tries > 1) repaired++
         misses = scorePlan(plan, c.expect)
@@ -59,7 +61,7 @@ try {
     }
     const rate = right / list.length
     const per = Math.round((Date.now() - started) / list.length / 100) / 10
-    console.log(`${path.basename(/** @type {string} */ (brain.name))}: ${right}/${list.length} (${Math.round(rate * 100)}%), ${repaired} repaired, ${per}s per request`)
+    console.log(`${path.basename(/** @type {string} */ (brain.name))}: ${right}/${list.length} (${Math.round(rate * 100)}%), ${repaired} repaired, ${lookups} lookups, ${per}s per request`)
     if (rate < GOAL) failed = true
   }
   mkdirSync(path.join(root, '.verify'), { recursive: true })

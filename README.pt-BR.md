@@ -139,7 +139,7 @@ Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. 
 
 ### Agente
 
-Peça com suas palavras: "deixa de noite e depois tira o fundo", ou "uma raposa na neve, 4 opções". O **Agente** planeja os passos com um modelo de texto no seu computador, mostra para você e só roda quando você confirma. Ele gera, edita, amplia, tira o fundo, expande, troca a luz e faz vídeo, e encadeia um passo no outro. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/agent).
+Peça com suas palavras: "deixa de noite e depois tira o fundo", ou "uma raposa na neve, 4 opções". O **Agente** planeja os passos com um modelo de texto no seu computador, mostra para você e só roda quando você confirma. Ele gera, edita, amplia, tira o fundo, expande, troca a luz e faz vídeo, e encadeia um passo no outro. Você vê o trabalho: a resposta sai escrita ao vivo, cada passo mostra a prévia do motor e, com o Qwen3-VL, ele olha a sua imagem antes de planejar e confere o resultado depois. Ele também consulta lugares e pessoas reais na Wikipédia, desligado até você ligar; só as palavras da busca saem do seu computador. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/agent).
 
 ### Agentes de fora (MCP)
 
@@ -197,7 +197,7 @@ npm run verify       # abre o app real, gera imagens e salva prints em .verify/
 npm run verify:first # primeira imagem, histórico grande e avisos, numa pasta de dados à parte
 npm run verify:lang  # passa por todos os idiomas no app real
 npm run verify:agent # o Agente no app real: plano, confirmação, execução
-npm run eval:agent   # quantas vezes o modelo local planeja certo (62 pedidos em 8 idiomas)
+npm run eval:agent   # quantas vezes o modelo local planeja certo (70 pedidos em 8 idiomas)
 npm run bench        # desempenho do editor de nós com 315 nós
 npm run dist         # instalador do Windows em release/ (não publica nada)
 ```

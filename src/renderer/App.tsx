@@ -274,6 +274,11 @@ export function App() {
   const [memoryBusy, setMemoryBusy] = useState(false)
   // Escrever em qualquer língua: ligado em Ajustes e com um modelo no PC que traduz.
   const [translate, setTranslate] = useState({ on: true, ready: false })
+  const [agentWeb, setAgentWeb] = useState(false)
+  // A consulta à Wikipédia do agente: lida ao abrir Ajustes (o Agente pode ter mudado), sem acordar o motor.
+  useEffect(() => {
+    if (view === 'settings') window.api.agentWeb().then(setAgentWeb, () => {})
+  }, [view])
   // Idioma escolhido em Ajustes ("auto": o do Windows). Trocar redesenha a tela na hora, sem perder o que está nela.
   const [langSetting, setLangSetting] = useState(window.api.lang.setting)
   // Ampliar: o modelo dele, a comparação com a original e a foto do PC aberta no palco.
@@ -1976,6 +1981,7 @@ export function App() {
             open={agentOpen}
             setOpen={setAgentOpen}
             prefs={{ template: tplName, model: tplName ? '' : model }}
+            runs={runs}
             enqueue={run => setRuns(list => [...list, run])}
             leave={leave}
             onResults={entries => {
@@ -2063,6 +2069,20 @@ export function App() {
                 ? tr('The models follow English best. The translation is done on your computer, by a model you already have, and the result shows the English text.')
                 : tr('None of the models on this computer can translate yet. Download Z-Image-Turbo or Krea-2 on the Models page: they bring one that can.')}
             </p>
+            <h2>{tr('Agent')}</h2>
+            <label className="tpl-ready">
+              <input
+                type="checkbox"
+                checked={agentWeb}
+                onChange={e => {
+                  const on = e.target.checked
+                  setAgentWeb(on)
+                  window.api.setAgentWeb(on).catch(err => (setAgentWeb(!on), setError(message(err))))
+                }}
+              />
+              {tr('Let the agent look things up on Wikipedia')}
+            </label>
+            <p className="muted">{tr('Off until you turn it on. When the agent does not know a real place, person or work, it searches the English Wikipedia. Only the search words leave this computer: not your images, your history or what you wrote.')}</p>
             <h2>{tr('Graphics card memory')}</h2>
             <div className="modes" role="radiogroup" aria-label={tr('Memory mode')}>
               {MEMORY_MODES.map(m => (

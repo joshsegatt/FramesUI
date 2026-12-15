@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
-import { launch, sleep } from './cdp.mjs'
+import { launch, openGenerated, sleep } from './cdp.mjs'
 
 mkdirSync('.verify', { recursive: true })
 const historyFile = path.join(enginePaths(framesHome()).data, 'frames-history.json')
@@ -20,14 +20,19 @@ try {
   const { js, shot, waitFor } = app
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
   // Uma imagem gerada no palco: o agente trabalha nela.
-  await js(`[...document.querySelectorAll('.recent .grid button')].find(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? '')).click()`)
+  await openGenerated(app)
   await waitFor('imagem no palco', String.raw`/Frames_\d+_\.png$/.test(document.querySelector(".result > img")?.src ?? "")`, 10)
   const opened = await js('decodeURIComponent(document.querySelector(".result > img").src.split("/").pop())')
 
   await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Agente'); if (!b) throw new Error('Item da lateral sumiu: Agente'); b.click() })()`)
   await waitFor('página do agente', `document.querySelector('.page.agent h1')?.innerText === 'Agente'`, 10)
   await waitFor('imagem em que ele trabalha', `!!document.querySelector('.agent-open img')?.src.endsWith(${JSON.stringify(encodeURIComponent(opened))})`, 5)
-  fail(!(await js(`document.querySelector('.agent-auto input').checked`)), 'Rodar sem perguntar deveria começar desligado.')
+  fail(!(await js(`document.querySelector('.agent-switch input').checked`)), 'Rodar sem perguntar deveria começar desligado.')
+  fail(await js(`!!document.querySelector('.agent-empty .agent-suggestions button')`), 'Os pedidos prontos do começo sumiram.')
+  const seeing = await js(`!!document.querySelector('.agent-brain svg')`)
+  console.log('modelo:', await js(`document.querySelector('.agent-brain')?.innerText ?? ''`), seeing ? '(vê imagens)' : '')
+  // A resposta chega escrita ao vivo: um observador marca se o cursor de texto ao vivo apareceu.
+  await js(`(() => { window.__live = false; new MutationObserver(() => { if (document.querySelector('.agent-reply[data-live]')) window.__live = true }).observe(document.querySelector('.agent-log'), { subtree: true, childList: true, attributes: true }) })()`)
   await shot('90-agente')
 
   const ask = async (/** @type {string} */ text) => {
@@ -38,9 +43,9 @@ try {
       t.dispatchEvent(new Event('input', { bubbles: true }))
     })()`)
     await sleep(200)
-    await js(`document.querySelector('.agent-composer .btn.primary').click()`)
+    await js(`(() => { const b = document.querySelector('.agent-composer .agent-send'); if (!b || b.disabled) throw new Error('Botão de mandar sumiu ou desligado'); b.click() })()`)
     await waitFor(`resposta a "${text}"`, `document.querySelectorAll('.agent-turn').length === ${turns + 1} && !document.querySelector('.agent-turn[data-state=thinking]')`, 120)
-    return js(`(() => { const t = [...document.querySelectorAll('.agent-turn')].pop(); return { reply: t.querySelector(':scope > p')?.innerText ?? '', steps: [...t.querySelectorAll('.agent-plan > ol > li b')].map(b => b.innerText), state: t.dataset.state ?? '', error: t.querySelector('.agent-error')?.innerText ?? '' } })()`)
+    return js(`(() => { const t = [...document.querySelectorAll('.agent-turn')].pop(); return { reply: t.querySelector('.agent-body > .agent-reply')?.innerText ?? '', activity: [...t.querySelectorAll('.agent-tools li')].map(li => li.dataset.kind + ':' + li.dataset.state), steps: [...t.querySelectorAll('.agent-plan > ol > li b')].map(b => b.innerText), state: t.dataset.state ?? '', error: t.querySelector('.agent-error')?.innerText ?? '' } })()`)
   }
 
   // Duas mudanças na imagem aberta: o plano aparece e nada roda antes do clique.
@@ -49,6 +54,8 @@ try {
   console.log('plano:', JSON.stringify(plan))
   fail(!plan.error, `O agente falhou: ${plan.error}`)
   fail(plan.state === 'ready', 'O plano deveria esperar o clique.')
+  fail(await js('window.__live'), 'A resposta deveria chegar escrita ao vivo.')
+  if (seeing) fail(plan.activity.includes('look:done'), `Modelo que vê deveria olhar a imagem aberta: ${plan.activity.join(' ')}`)
   fail(plan.steps.length === 2 && /^Trocar a luz: Noite · a partir da imagem aberta$/.test(plan.steps[0]) && /^Remover fundo · a partir do passo 1$/.test(plan.steps[1]), `Plano errado: ${plan.steps.join(' | ')}`)
   await sleep(1500)
   fail(readHistory().length === before, 'Nada deveria rodar antes de a pessoa confirmar.')
@@ -66,8 +73,23 @@ try {
   fail(source.equals(input), 'Remover fundo deveria partir do resultado do passo 1.')
   fail((await js(`[...document.querySelectorAll('.agent-turn')].pop().querySelectorAll('.agent-results button').length`)) === 2, 'Cada passo deveria mostrar o resultado.')
   await waitFor('agora trabalha no recorte', `!!document.querySelector('.agent-open img')?.src.endsWith(${JSON.stringify(encodeURIComponent(cut.file))})`, 5)
+  fail((await js(`[...document.querySelectorAll('.agent-turn')].pop().querySelectorAll('.agent-mark[data-state=done]').length`)) === 2, 'Os dois passos deveriam ficar marcados como prontos.')
+  if (seeing) {
+    // Com modelo que vê, ele confere o que saiu e diz como ficou.
+    await waitFor('conferência do resultado', `!![...document.querySelectorAll('.agent-turn')].pop().querySelector('.agent-review[data-ok]')`, 120)
+    const review = await js(`(() => { const r = [...document.querySelectorAll('.agent-turn')].pop().querySelector('.agent-review'); return { ok: r.dataset.ok, reply: r.querySelector('.agent-reply')?.innerText ?? '', next: [...r.querySelectorAll('.agent-next button')].map(b => b.innerText) } })()`)
+    console.log('conferência:', JSON.stringify(review))
+    fail(review.reply.length > 0, 'A conferência deveria dizer como ficou.')
+  }
   await sleep(800)
   await shot('92-agente-pronto')
+
+  // Pergunta sobre a imagem: responde sem passos, olhando para ela.
+  if (seeing) {
+    const what = await ask('o que tem nessa imagem?')
+    console.log('pergunta:', JSON.stringify(what))
+    fail(!what.steps.length && what.reply.length > 0 && !what.error, 'Pergunta sobre a imagem: resposta sem passos.')
+  }
 
   // Plano cancelado não roda.
   const fox = await ask('uma raposa na neve, 2 opções')
@@ -87,9 +109,24 @@ try {
   await waitFor('sem imagem aberta', `!document.querySelector('.agent-open')`, 5)
   const none = await ask('amplia 2x')
   console.log('sem imagem:', JSON.stringify(none))
-  fail(!none.steps.length && (/Abra uma imagem antes/.test(none.reply) || none.reply.length > 0) && !none.error, 'Sem imagem aberta: resposta sem passos.')
+  fail(!none.steps.length && /Abra uma imagem antes/.test(none.reply) && !none.error, `Sem imagem aberta: pedir para abrir uma, sem passos (veio: ${none.reply}).`)
   await sleep(500)
   await shot('93-agente-conversa')
+
+  // Wikipédia: começa desligada; ligada no botão da caixa de texto, vale nos Ajustes e volta a desligar.
+  const web = () => js(`document.querySelector('.agent-web')?.getAttribute('aria-pressed') ?? 'sumiu'`)
+  fail((await web()) === 'false', `A consulta à Wikipédia deveria começar desligada (${await web()}).`)
+  await js(`document.querySelector('.agent-web').click()`)
+  await waitFor('Wikipédia ligada', `document.querySelector('.agent-web')?.getAttribute('aria-pressed') === 'true'`, 5)
+  const landmark = await ask('um pôster da Sagrada Família à noite')
+  console.log('com Wikipédia:', JSON.stringify(landmark))
+  fail(!landmark.error && landmark.steps.length === 1 && /^Gerar/.test(landmark.steps[0]), `Plano errado: ${landmark.steps.join(' | ')}`)
+  await shot('94-agente-wikipedia')
+  await js(`[...[...document.querySelectorAll('.agent-turn')].pop().querySelectorAll('.agent-actions .btn')].find(b => b.innerText.trim() === 'Cancelar')?.click()`)
+  await js(`document.querySelector('.agent-web').click()`)
+  await waitFor('Wikipédia desligada', `document.querySelector('.agent-web')?.getAttribute('aria-pressed') === 'false'`, 5)
+  await sleep(300)
+  fail((await js(`window.api.agentWeb()`)) === false, 'Desligar a Wikipédia deveria valer nos ajustes.')
   console.log('verify:agent: ok')
 } catch (err) {
   console.error('verify:agent: FALHOU -', /** @type {Error} */ (err).message)

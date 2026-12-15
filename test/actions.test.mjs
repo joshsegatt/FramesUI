@@ -111,4 +111,7 @@ test('todo canal da interface passa pelo registro de ações', () => {
   const names = [...main.matchAll(/^(?:createA|a)ction\(\s*'frames:[\w-]+',\s*\{\s*name:\s*'([\w.-]+)'/gm)].map(m => m[1])
   assert.equal(names.length, registered.size, 'toda ação com name logo depois do canal')
   assert.equal(new Set(names).size, names.length, 'nome de ação repetido')
+  // Nome que o registro recusa derruba o app ao abrir: tem que falhar aqui, não na janela.
+  const registry = createActions()
+  for (const name of names) assert.doesNotThrow(() => registry.define({ name, description: 'x', risk: 'read', input: { type: 'object' }, handler: () => {} }), `nome de ação inválido em main.mjs: ${name}`)
 })

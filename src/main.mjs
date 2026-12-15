@@ -24,7 +24,8 @@ import { ActionError, anyObject, bool, bytes, check, createActions, fromArgs, in
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
-import { BRAINS, brainGraph, makePlan, readPlan, REPLY_LANGS, toAction } from './engine/agent.mjs'
+import { BRAIN_INFO, BRAINS, brainGraph, EYES, makePlan, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
+import { isWikiUrl, lookup } from './engine/wiki.mjs'
 import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
 import os from 'node:os'
 import nodeNet from 'node:net'
@@ -67,14 +68,14 @@ process.on('unhandledRejection', err => writeLog(`Unhandled error: ${err instanc
 
 /** @typedef {import('./engine/run.mjs').MemorySetting} MemorySetting */
 const MEMORY = ['auto', 'economy', 'max']
-/** mcp: agentes de fora (FramesUI MCP) ligados em Ajustes. @typedef {{ memory: MemorySetting, vramGb: number, gpu: string, lang: string, translate: boolean, mcp: boolean }} Settings */
+/** mcp: agentes de fora (FramesUI MCP) ligados em Ajustes; agentWeb: o FramesUI Agent pode consultar a Wikipédia. @typedef {{ memory: MemorySetting, vramGb: number, gpu: string, lang: string, translate: boolean, mcp: boolean, agentWeb: boolean }} Settings */
 /** Ajustes do usuário e a placa vista na última vez (para ligar o motor já no modo certo). @returns {Settings} */
 function readSettings() {
   try {
     const s = JSON.parse(readFileSync(settingsFile, 'utf8'))
-    return { memory: MEMORY.includes(s.memory) ? s.memory : 'auto', vramGb: Number(s.vramGb) || 0, gpu: String(s.gpu ?? ''), lang: s.lang in LANGS ? s.lang : 'auto', translate: s.translate !== false, mcp: s.mcp === true }
+    return { memory: MEMORY.includes(s.memory) ? s.memory : 'auto', vramGb: Number(s.vramGb) || 0, gpu: String(s.gpu ?? ''), lang: s.lang in LANGS ? s.lang : 'auto', translate: s.translate !== false, mcp: s.mcp === true, agentWeb: s.agentWeb === true }
   } catch {
-    return { memory: 'auto', vramGb: 0, gpu: '', lang: 'auto', translate: true, mcp: false } // primeira vez, ou arquivo corrompido
+    return { memory: 'auto', vramGb: 0, gpu: '', lang: 'auto', translate: true, mcp: false, agentWeb: false } // primeira vez, ou arquivo corrompido
   }
 }
 /** @param {Settings} s */
@@ -1767,15 +1768,18 @@ createAction(
 // FramesUI Agent (src/engine/agent.mjs): a pessoa pede em palavras, o modelo de texto local monta o plano, a pessoa confirma e
 // cada passo roda como uma ação do registro, na fila, com origin 'agent'. Planejar e rodar só pela janela (ui: true): agentes de
 // fora usam o MCP.
-/** O melhor modelo de texto instalado para planejar (BRAINS, medido com npm run eval:agent). */
-async function agentBrain() {
+/**
+ * O melhor modelo de texto instalado para o agente (BRAINS, medido com npm run eval:agent). Modelo grande só em placa que tem
+ * memória para ele (BRAIN_INFO.minVram); sem nenhum que caiba, o melhor instalado. Para olhar resultados, a lista é EYES.
+ * @param {[string, string][]} [list]
+ */
+async function agentBrain(list = BRAINS) {
   if (!engine) return null
   const have = await options(engine.url, 'CLIPLoader', 'clip_name')
-  for (const [file, type] of BRAINS) {
-    const name = have.find(f => path.basename(f) === file)
-    if (name) return { name, type }
-  }
-  return null
+  const vram = readSettings().vramGb
+  const found = list.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type, info: BRAIN_INFO[file] })).filter(b => b.name)
+  const pick = found.find(b => !b.info?.minVram || !vram || vram >= b.info.minVram) ?? found[0]
+  return pick?.name ? { name: pick.name, type: pick.type, label: pick.info?.label ?? path.basename(pick.name), sees: !!pick.info?.sees } : null
 }
 /** O modelo de vídeo está no PC: só então o agente oferece vídeo. */
 async function videoReady() {
@@ -1784,6 +1788,45 @@ async function videoReady() {
   const have = await installed(t.models.map(m => m.directory))
   return t.models.every(m => have.get(m.directory)?.has(m.name))
 }
+/**
+ * Pergunta ao modelo de texto local pelo motor, com as imagens que ele olha, e devolve a resposta inteira. Enquanto ele escreve,
+ * live recebe o texto até ali (a tela mostra ao vivo).
+ * @param {{ name: string, type: string }} brain @param {string} system @param {string} prompt
+ * @param {{ images?: { file: string, cut?: boolean }[], max?: number, job: { signal: AbortSignal, queued: (id: string) => void }, live?: (text: string) => void }} opts
+ */
+async function askBrain(brain, system, prompt, { images = [], max, job, live }) {
+  if (!engine) throw new Error(tr('The engine is not running.'))
+  /** @type {unknown} */
+  let answer
+  await runGraph(engine.url, brainGraph(brain.name, brain.type, system, prompt, { images, max }), undefined, undefined, undefined, job.queued, {
+    signal: job.signal,
+    onOutputs: o => (answer = o.out?.text?.[0]),
+    onText: (node, text) => node === 'write' && live?.(text),
+  })
+  return String(answer ?? '')
+}
+/** Resultado do histórico que ainda está no disco (o agente só olha e só parte do que é da pessoa). @param {unknown} name */
+const keptEntry = name => {
+  const entry = name ? readHistory().find(e => e.file === path.basename(String(name))) : null
+  return entry && existsSync(outputFile(entry.file)) ? entry : null
+}
+// O que a tela do agente mostra no topo: com que modelo ele pensa, se enxerga imagem e se pode consultar a Wikipédia.
+action('frames:agent-info', { name: 'agent.info', description: 'Which local text model the agent uses and whether it may look things up on Wikipedia.', risk: 'read', ui: true, input: obj() }, async () => {
+  await boot()
+  const brain = await agentBrain()
+  return { brain: brain?.label ?? null, sees: !!brain?.sees, web: readSettings().agentWeb }
+})
+// Ajustes lê sem acordar o motor.
+action('frames:agent-web', { name: 'agent.web-status', description: 'Whether the agent may look things up on Wikipedia.', risk: 'read', ui: true, input: obj() }, () => readSettings().agentWeb)
+action('frames:set-agent-web', { name: 'agent.web', description: 'Let the agent look things up on Wikipedia, or not.', risk: 'system', ui: true, args: ['on'], input: obj({ on: bool }) }, ({ on }) => {
+  writeSettings({ ...readSettings(), agentWeb: !!on })
+  writeLog(`Agent: Wikipedia lookups ${on ? 'on' : 'off'}.`)
+})
+// A fonte que o agente consultou: só artigo da Wikipédia abre no navegador.
+action('frames:agent-source', { name: 'agent.source', description: 'Open the Wikipedia article the agent used, in the browser.', risk: 'read', ui: true, args: ['url'], input: obj({ url: str(500) }, ['url']) }, async ({ url }) => {
+  if (!isWikiUrl(url)) throw new Error(tr('Invalid request.'))
+  await shell.openExternal(String(url))
+})
 const agentMessage = obj({ role: oneOf(['person', 'agent']), text: str(2000) }, ['role', 'text'])
 action(
   'frames:agent-plan',
@@ -1793,35 +1836,42 @@ action(
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ request: str(2000), open: orNull(str(300)), history: list(agentMessage, 12) }, ['request']),
+    input: obj({ request: str(2000), open: orNull(str(300)), history: list(agentMessage, 12), turn: str(100) }, ['request']),
   },
-  async ({ request, open, history = [] }) => {
+  async ({ request, open, history = [], turn = '' }) => {
     await boot()
     const text = String(request).trim()
     if (!text) throw new Error(tr('Write what you want.'))
     const brain = await agentBrain()
     if (!brain || !engine) throw new Error(tr('The agent needs a local text model. Download any current image model first: they come with one.'))
-    // A imagem aberta: só um resultado do histórico que ainda está no disco.
-    const entry = open ? readHistory().find(e => e.file === path.basename(String(open))) : null
-    const seen = entry && existsSync(outputFile(entry.file)) ? entry : null
+    // A imagem aberta: só um resultado do histórico que ainda está no disco. O modelo que enxerga olha a imagem junto.
+    const seen = keptEntry(open)
+    const look = !!(seen && brain.sees && seen.kind !== 'video')
+    const web = readSettings().agentWeb
     /** @type {import('./engine/agent.mjs').Situation} */
     const s = {
       lang: REPLY_LANGS[getLang()] ?? 'English',
       open: seen ? { title: seen.prompt, width: seen.width, height: seen.height, kind: seen.kind === 'video' ? 'video' : 'image' } : null,
       video: await videoReady(),
       history,
+      seen: look,
+      web,
     }
+    /** @param {Record<string, unknown>} event */
+    const tell = event => send('frames:agent-live', { turn, ...event })
+    if (look) tell({ type: 'look', title: seen?.prompt ?? '' })
     const job = track('agent:plan')
-    const url = engine.url
     try {
       const started = Date.now()
-      const made = await makePlan(text, s, async (system, prompt) => {
-        /** @type {unknown} */
-        let answer
-        await runGraph(url, brainGraph(brain.name, brain.type, system, prompt), undefined, undefined, undefined, job.queued, { signal: job.signal, onOutputs: o => (answer = o.out?.text?.[0]) })
-        return String(answer ?? '')
+      const made = await makePlan(text, s, (system, prompt) => askBrain(brain, system, prompt, { images: look && seen ? [{ file: seen.file, cut: seen.tool === 'cutout' }] : [], job, live: t => tell({ type: 'text', ...peekPlan(t) }) }), {
+        lookup: web ? q => lookup(q, { signal: job.signal }) : undefined,
+        onEvent: e => {
+          if (e.type === 'lookup') writeLog('Agent: looked up a term on Wikipedia.')
+          tell(e.type === 'repair' ? { type: 'repair' } : e)
+        },
       })
-      writeLog(`Agent: plan with ${made.plan.steps.length} steps in ${Date.now() - started} ms (${made.tries} tries).`)
+      const ms = Date.now() - started
+      writeLog(`Agent: plan with ${made.plan.steps.length} steps in ${ms} ms (${made.tries} tries, ${made.facts.length} lookups, ${brain.label}${look ? ', with the image' : ''}).`)
       // Pediu o que não há: a resposta é da tela, no idioma dela.
       const reply =
         made.lack === 'open'
@@ -1829,7 +1879,7 @@ action(
           : made.lack === 'video'
             ? tr('The video model is not on this computer yet: download it in the Video tab, then ask again.')
             : made.plan.reply
-      return { ...made.plan, reply, open: seen ? seen.file : null }
+      return { ...made.plan, reply, open: seen ? seen.file : null, ms, brain: brain.label }
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))
       if (err && typeof err === 'object' && 'planErrors' in err) {
@@ -1842,7 +1892,71 @@ action(
     }
   },
 )
-action('frames:agent-cancel', { name: 'agent.cancel', description: 'Stop the plan being made.', risk: 'create', ui: true, input: obj() }, () => {
+// Antes de um passo que parte de um passo com várias imagens: o modelo olha todas e escolhe a melhor para seguir.
+action(
+  'frames:agent-pick',
+  {
+    name: 'agent.pick',
+    description: 'Look at several results and choose the best one for the next step of an agent plan.',
+    risk: 'read',
+    ui: true,
+    args: ['...'],
+    input: obj({ request: str(2000), next: str(300), files: list(str(300), MAX_SEEN) }, ['request', 'next', 'files']),
+  },
+  async ({ request, next, files }) => {
+    await boot()
+    const brain = await agentBrain(EYES)
+    const kept = /** @type {string[]} */ (files).map(f => keptEntry(f))
+    if (!brain?.sees || kept.length < 2 || kept.some(e => !e || e.kind === 'video')) return null
+    const job = track('agent:plan')
+    try {
+      const answer = await askBrain(brain, pickSystem(REPLY_LANGS[getLang()] ?? 'English'), pickPrompt(String(request), String(next), kept.length), { images: kept.map(e => ({ file: String(e?.file), cut: e?.tool === 'cutout' })), max: 200, job })
+      return readPick(answer, kept.length)
+    } catch (err) {
+      if (job.signal.aborted) throw new Error(tr('Canceled.'))
+      writeLog(`Agent: pick failed: ${inEnglish(/** @type {Error} */ (err).message)}`)
+      return null
+    } finally {
+      job.done()
+    }
+  },
+)
+// Depois do plano: o modelo olha o que saiu, diz como ficou e sugere o próximo passo. Sem modelo que enxerga: nada.
+action(
+  'frames:agent-review',
+  {
+    name: 'agent.review',
+    description: 'Look at the results of an agent plan and say how they came out, with follow-up suggestions.',
+    risk: 'read',
+    ui: true,
+    args: ['...'],
+    input: obj({ request: str(2000), steps: list(str(400), MAX_STEPS), files: list(str(300), MAX_STEPS * 4), turn: str(100) }, ['request', 'steps', 'files']),
+  },
+  async ({ request, steps, files, turn = '' }) => {
+    await boot()
+    const brain = await agentBrain(EYES)
+    if (!brain?.sees) return null
+    const kept = /** @type {string[]} */ (files).map(f => keptEntry(f))
+    const images = kept.flatMap(e => (e && e.kind !== 'video' ? [{ file: e.file, cut: e.tool === 'cutout' }] : [])).slice(-MAX_SEEN)
+    const job = track('agent:plan')
+    try {
+      const answer = await askBrain(brain, reviewSystem(REPLY_LANGS[getLang()] ?? 'English', await videoReady()), reviewPrompt(String(request), steps.map(String), images.length, REPLY_LANGS[getLang()] ?? 'English'), {
+        images,
+        max: 400,
+        job,
+        live: t => send('frames:agent-live', { turn, type: 'review', reply: peekPlan(t).reply }),
+      })
+      return readReview(answer)
+    } catch (err) {
+      if (job.signal.aborted) throw new Error(tr('Canceled.'))
+      writeLog(`Agent: review failed: ${inEnglish(/** @type {Error} */ (err).message)}`)
+      return null
+    } finally {
+      job.done()
+    }
+  },
+)
+action('frames:agent-cancel', { name: 'agent.cancel', description: 'Stop what the agent is thinking about.', risk: 'create', ui: true, input: obj() }, () => {
   const job = jobs.get('agent:plan')
   if (!job) return
   job.ctrl.abort()
@@ -1871,7 +1985,7 @@ createAction(
       open: entry ? { title: entry.prompt, width: entry.width, height: entry.height, kind: entry.kind === 'video' ? 'video' : 'image' } : null,
       video: await videoReady(),
     })
-    if (!read.plan) throw new Error(`${tr('Invalid request.')} ${read.errors.join(' ')}`)
+    if (!read.plan) throw new Error(`${tr('Invalid request.')} ${(read.errors ?? []).join(' ')}`)
     const call = toAction(read.plan.steps[0], file, { template, model })
     if (call.frame) call.input.image = new Uint8Array(readFileSync(outputFile(call.frame)))
     return actions.call(call.name, call.input, { origin: 'agent', job, confirm: askWindow })
