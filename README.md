@@ -133,6 +133,10 @@ Community node packs, only from a curated list and in a reviewed version. Frames
 
 <img src="site/public/media/en/extensions.jpg" alt="Extensions" width="100%">
 
+### Outside agents (MCP)
+
+AI agents on your computer, like Claude Code, Claude Desktop or Cursor, can generate, edit and look at your results through MCP. It is off until you turn it on in Settings, nothing listens on the network, and downloads, deletions and setting changes always ask you in the window first. [How to connect one](https://joshsegatt.github.io/FramesUI/guide/agents).
+
 ---
 
 ## Made for your card

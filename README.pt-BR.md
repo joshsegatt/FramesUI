@@ -133,6 +133,10 @@ Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. 
 
 <img src="site/public/media/pt-BR/extensions.jpg" alt="Extensões" width="100%">
 
+### Agentes de fora (MCP)
+
+Agentes de IA do seu computador, como o Claude Code, o Claude Desktop ou o Cursor, podem gerar, editar e ver seus resultados pelo MCP. Fica desligado até você ligar em Ajustes, nada fica aberto na rede, e baixar, apagar e mudar ajustes sempre pedem sua permissão na janela antes. [Como ligar um](https://joshsegatt.github.io/FramesUI/guide/agents).
+
 ---
 
 ## Feito para a sua placa

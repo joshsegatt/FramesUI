@@ -685,5 +685,32 @@
   "Done: animation ready.": "完了：アニメーションができました。",
   "animated, no sound": "アニメーション、音声なし",
   "That video is no longer in the history.": "その動画はもう履歴にありません。",
-  "Make GIF": "GIF を作成"
+  "Make GIF": "GIF を作成",
+  "An agent wants to download {0}": "エージェントが {0} をダウンロードしようとしています",
+  "An agent wants to delete {0}": "エージェントが {0} を削除しようとしています",
+  "An agent wants to change a setting: {0}": "エージェントが設定を変更しようとしています：{0}",
+  "Agent: {0}": "エージェント：{0}",
+  "done": "完了",
+  "not allowed": "許可なし",
+  "wrong request": "不正なリクエスト",
+  "failed": "失敗",
+  "Outside agents (MCP)": "外部エージェント（MCP）",
+  "Let AI agents on this computer, like Claude Code or Cursor, use FramesUI: generate, edit and look at your results. Only programs set up here can connect, and nothing listens on the network.": "このパソコンの AI エージェント（Claude Code や Cursor など）が FramesUI を使えるようにします：生成、編集、結果の確認。ここで設定したプログラムだけが接続でき、ネットワークには何も公開しません。",
+  "Allow outside agents": "外部エージェントを許可",
+  "{0} agents connected": {
+    "other": "{0} 個のエージェントが接続中"
+  },
+  "No agent connected.": "接続中のエージェントはありません。",
+  "Downloads, deletions and setting changes always ask you here first.": "ダウンロード、削除、設定の変更は、必ず先にここで確認します。",
+  "Connect an agent": "エージェントを接続",
+  "Other apps (JSON)": "その他のアプリ（JSON）",
+  "Run this once in a terminal:": "ターミナルで一度だけ実行します：",
+  "Add this to the MCP settings of the app:": "アプリの MCP 設定にこれを追加します：",
+  "Copied": "コピーしました",
+  "Copy": "コピー",
+  "What agents did": "エージェントの操作",
+  "Nothing yet.": "まだありません。",
+  "The agent waits for your answer. Without one in 2 minutes, it is not allowed.": "エージェントはあなたの返事を待っています。2 分以内に返事がなければ許可されません。",
+  "Don't allow": "許可しない",
+  "Allow": "許可"
 }

@@ -685,5 +685,32 @@
   "Done: animation ready.": "完成：动画已生成。",
   "animated, no sound": "动画，无声",
   "That video is no longer in the history.": "该视频已不在历史记录中。",
-  "Make GIF": "制作 GIF"
+  "Make GIF": "制作 GIF",
+  "An agent wants to download {0}": "有代理想要下载 {0}",
+  "An agent wants to delete {0}": "有代理想要删除 {0}",
+  "An agent wants to change a setting: {0}": "有代理想要更改设置：{0}",
+  "Agent: {0}": "代理：{0}",
+  "done": "完成",
+  "not allowed": "未允许",
+  "wrong request": "请求有误",
+  "failed": "失败",
+  "Outside agents (MCP)": "外部代理（MCP）",
+  "Let AI agents on this computer, like Claude Code or Cursor, use FramesUI: generate, edit and look at your results. Only programs set up here can connect, and nothing listens on the network.": "让这台电脑上的 AI 代理（如 Claude Code 或 Cursor）使用 FramesUI：生成、编辑和查看你的结果。只有在这里设置的程序才能连接，网络上不开放任何端口。",
+  "Allow outside agents": "允许外部代理",
+  "{0} agents connected": {
+    "other": "已连接 {0} 个代理"
+  },
+  "No agent connected.": "没有已连接的代理。",
+  "Downloads, deletions and setting changes always ask you here first.": "下载、删除和更改设置总会先在这里征求你的同意。",
+  "Connect an agent": "连接代理",
+  "Other apps (JSON)": "其他应用（JSON）",
+  "Run this once in a terminal:": "在终端中运行一次：",
+  "Add this to the MCP settings of the app:": "把这段添加到应用的 MCP 设置中：",
+  "Copied": "已复制",
+  "Copy": "复制",
+  "What agents did": "代理做了什么",
+  "Nothing yet.": "还没有记录。",
+  "The agent waits for your answer. Without one in 2 minutes, it is not allowed.": "代理正在等你回复。2 分钟内没有回复则不允许。",
+  "Don't allow": "不允许",
+  "Allow": "允许"
 }
