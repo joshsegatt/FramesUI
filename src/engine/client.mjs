@@ -133,11 +133,13 @@ async function reconcile(url, id) {
  * @param {(preview: { mime: string, bytes: Buffer }) => void} [onPreview]
  * @param {(node: string | null) => void} [onNode] nó que o motor está executando agora (null ao terminar)
  * @param {(id: string) => void} [onQueued] id do trabalho no motor, assim que ele aceita (para cancelar só este)
- * @param {{ targets?: string[], onMessage?: (type: string, data: any) => void, onOutputs?: (outputs: Record<string, any>) => void, signal?: AbortSignal }} [opts]
+ * @param {{ targets?: string[], onMessage?: (type: string, data: any) => void, onOutputs?: (outputs: Record<string, any>) => void, signal?: AbortSignal, kinds?: string[] }} [opts]
  *   targets: só estes nós de saída (e o que eles precisam) rodam; onMessage: toda mensagem do motor sobre este trabalho;
  *   onOutputs: tudo o que os nós de saída devolveram, inclusive texto;
- *   signal: cancelado pela interface (um trabalho tirado da fila do motor não manda aviso nenhum, então a espera acaba aqui)
- * @returns {Promise<{ node: string, filename: string, type: string, subfolder: string, bytes: Buffer }[]>}
+ *   signal: cancelado pela interface (um trabalho tirado da fila do motor não manda aviso nenhum, então a espera acaba aqui);
+ *   kinds: de quais chaves da saída vêm os arquivos ("images", que traz também vídeo; "audio"; "3d"). Sem ela, só images:
+ *   tela que ainda não mostra áudio ou 3D não recebe um arquivo que não sabe abrir.
+ * @returns {Promise<{ node: string, filename: string, type: string, subfolder: string, kind: string, bytes: Buffer }[]>}
  */
 export async function runGraph(url, graph, onProgress = () => {}, onPreview = () => {}, onNode = () => {}, onQueued = () => {}, opts = {}) {
   if (opts.signal?.aborted) throw new Error(tr('Generation canceled.'))
@@ -222,12 +224,19 @@ export async function runGraph(url, graph, onProgress = () => {}, onPreview = ()
       await new Promise(r => setTimeout(r, 100))
     }
     opts.onOutputs?.(history[id]?.outputs ?? {})
-    /** @type {{ node: string, filename: string, subfolder: string, type: string }[]} */
-    const files = Object.entries(history[id]?.outputs ?? {}).flatMap(([node, o]) => (/** @type {any} */ (o).images ?? []).map((/** @type {any} */ f) => ({ ...f, node })))
+    const kinds = opts.kinds ?? ['images']
+    /** @type {{ node: string, filename: string, subfolder: string, type: string, kind: string }[]} */
+    const files = Object.entries(history[id]?.outputs ?? {}).flatMap(([node, o]) =>
+      kinds.flatMap(kind => {
+        const list = /** @type {any} */ (o)?.[kind]
+        // Só arquivo (com nome): "text" e afins são valores, que chegam por onOutputs.
+        return Array.isArray(list) ? list.filter(f => typeof f?.filename === 'string').map(f => ({ ...f, subfolder: f.subfolder ?? '', type: f.type ?? 'output', node, kind })) : []
+      }),
+    )
     return Promise.all(
       files.map(async f => {
         const view = await fetch(`${url}/view?${new URLSearchParams({ filename: f.filename, subfolder: f.subfolder, type: f.type })}`)
-        return { node: f.node, filename: f.filename, type: f.type, subfolder: f.subfolder, bytes: Buffer.from(await view.arrayBuffer()) }
+        return { node: f.node, filename: f.filename, type: f.type, subfolder: f.subfolder, kind: f.kind, bytes: Buffer.from(await view.arrayBuffer()) }
       }),
     )
   } finally {

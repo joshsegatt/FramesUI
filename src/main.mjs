@@ -1234,6 +1234,8 @@ createAction(
     input: obj(
       {
         name: str(200),
+        // A tela manda o pedido inteiro, com o fluxo repetido aqui; quem vale é name.
+        template: str(200),
         text: str(),
         add: str(1000),
         negative: str(),
