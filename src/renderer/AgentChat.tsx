@@ -35,7 +35,7 @@ import { Thumb } from './Gallery'
 import { NavIcon } from './NavIcon'
 import { formatLabel, lightLabel } from './Retouch'
 import { newRun, STAGES, type Run } from './queue'
-import { msg, num, tr, trn } from '../i18n.mjs'
+import { getLang, msg, num, tr, trn } from '../i18n.mjs'
 import type { AgentInfo, AgentLive, AgentPlan, AgentReview, AgentStep, AgentTool, Entry, ExpandFormat } from './frames.d.ts'
 
 /** Uma linha do registro do agente: o que ele fez enquanto pensava ou rodava. */
@@ -485,7 +485,8 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                     <small>{tr('{0} s', num(thinkingFor(t)))}</small>
                   </p>
                 )}
-                {t.plan?.intent && t.plan.intent !== t.text && (
+                {/* O que ele entendeu vem em inglês (é para o modelo pensar antes de planejar): na tela, só com o app em inglês. */}
+                {t.plan?.intent && t.plan.intent !== t.text && getLang() === 'en' && (
                   <p className="agent-intent">
                     <span>{tr('Understood')}</span>
                     {t.plan.intent}
