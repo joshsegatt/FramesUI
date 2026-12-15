@@ -42,8 +42,9 @@ export function AgentsSettings({ onError }: { onError: (text: string) => void })
     <div className="agents">
       <h2>{tr('Outside agents (MCP)')}</h2>
       <p className="muted">{tr('Let AI agents on this computer, like Claude Code or Cursor, use FramesUI: generate, edit and look at your results. Only programs set up here can connect, and nothing listens on the network.')}</p>
-      <label className="tpl-ready">
-        <input type="checkbox" checked={state.on} disabled={busy} onChange={e => toggle(e.target.checked)} />
+      <label className="switch">
+        <input type="checkbox" role="switch" checked={state.on} disabled={busy} onChange={e => toggle(e.target.checked)} />
+        <span className="track" aria-hidden="true" />
         {tr('Allow outside agents')}
       </label>
       {state.on && (
