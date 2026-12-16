@@ -379,3 +379,9 @@ test('agente: lembrar uma preferência e os pinos na imagem', () => {
   assert.match(pinned, /"place":"pin N"/)
   assert.doesNotMatch(systemPrompt(s), /numbered pins/, 'sem pinos, nada sobre eles')
 })
+
+test('agente: a lista de ferramentas da tela (AgentTool) é a mesma de TOOLS', () => {
+  const dts = readFileSync(new URL('../src/renderer/frames.d.ts', import.meta.url), 'utf8')
+  const line = /export type AgentTool = ([^\n]+)/.exec(dts)?.[1] ?? ''
+  assert.deepEqual([...line.matchAll(/'(\w+)'/g)].map(m => m[1]).sort(), Object.keys(TOOLS).sort())
+})

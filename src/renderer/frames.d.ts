@@ -32,7 +32,7 @@ export interface ExtensionInfo {
   enabled: boolean
 }
 
-export type MemorySetting = 'auto' | 'economy' | 'max'
+export type MemorySetting = import('../engine/run.mjs').MemorySetting
 
 /** Modelo atual da aba Imagem (fluxo pronto do motor). size em bytes; missing: arquivos ainda não baixados. */
 export interface ImageModel {
@@ -266,6 +266,7 @@ export type EditInfo = ToolInfo & { title: string; toGet: number }
 export type UpscaleInfo = ToolInfo & { maxPixels: number; gan: ToolInfo | null; light: boolean }
 /** Imagem que uma ferramenta recebe. file: do histórico; image: foto do PC. */
 /** FramesUI Agent (src/engine/agent.mjs). from: 'open', o número de um passo anterior ou "r1".."r4" (resultado do pedido anterior). */
+/** As ferramentas do Agente (TOOLS em agent.mjs; o teste confere que as duas listas andam juntas). */
 export type AgentTool = 'image' | 'video' | 'edit' | 'upscale' | 'cutout' | 'expand' | 'relight' | 'ref' | 'text' | 'backdrop' | 'loop' | 'back' | 'carousel'
 export interface AgentStep {
   tool: AgentTool
@@ -301,7 +302,7 @@ export interface AgentStep {
 }
 export type Backdrop = (typeof import('../engine/backdrop.mjs').BACKDROPS)[number]
 export type CarouselFormat = keyof typeof import('../engine/carousel.mjs').CAROUSEL_FORMATS
-export type SlideRole = 'cover' | 'point' | 'quote' | 'cta'
+export type SlideRole = import('../engine/carousel.mjs').SlideRole
 export interface CarouselPlan {
   title: string
   caption: string
