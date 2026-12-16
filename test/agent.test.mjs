@@ -385,3 +385,8 @@ test('agente: a lista de ferramentas da tela (AgentTool) é a mesma de TOOLS', (
   const line = /export type AgentTool = ([^\n]+)/.exec(dts)?.[1] ?? ''
   assert.deepEqual([...line.matchAll(/'(\w+)'/g)].map(m => m[1]).sort(), Object.keys(TOOLS).sort())
 })
+
+test('agente: as palavras exatas vêm sem as aspas que o modelo copia do pedido', () => {
+  const r = readPlan('{"reply":"ok","steps":[{"tool":"text","from":"open","words":"\\"Grand Opening\\""}]}', s)
+  assert.equal(r.plan?.steps[0].words, 'Grand Opening')
+})

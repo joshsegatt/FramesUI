@@ -89,7 +89,7 @@ Tudo o que você gera fica no **Histórico**, sem limite, e dá para achar por u
 
 ### Ampliar
 
-**Ampliar** aumenta um resultado, ou uma foto sua (arraste ou cole), em 2x ou 4x recriando o detalhe, e mostra a original e a ampliada lado a lado. Na primeira vez ele baixa o modelo que faz isso (3,7 GB).
+**Ampliar** aumenta um resultado, ou uma foto sua (arraste ou cole), em 2x ou 4x recriando o detalhe, e mostra a original e a ampliada lado a lado. Na primeira vez ele baixa o modelo que faz isso (3,7 GB). **Rápido** usa o Real-ESRGAN (67 MB): nítido em segundos em qualquer placa, o padrão nas placas com menos de 8 GB.
 
 <img src="site/public/media/pt-BR/upscale.jpg" alt="Original e ampliada lado a lado" width="100%">
 
@@ -97,9 +97,11 @@ Tudo o que você gera fica no **Histórico**, sem limite, e dá para achar por u
 
 Abra um resultado ou uma foto sua, clique em **Editar** e diga o que mudar: tire a bicicleta, troque a jaqueta por uma vermelha, escreva outra coisa na placa. Se quiser, pinte o lugar. O que fica fora da mudança continua com os pixels exatos da original. Leva cerca de 10 segundos numa placa de 16 GB e usa o FLUX.2 Klein 4B, cuja licença (Apache 2.0) permite uso comercial. O download é de 9 GB, ou 4 GB para quem já tem o Z-Image.
 
+**Texto** escreve as palavras exatas onde você pinta (uma placa, uma vitrine, uma caneca): um modelo de visão lê o que saiu e tenta de novo quando uma letra sai errada. **O que mudou** destaca a área que a edição mexeu, e **Última pintura** pinta o mesmo lugar de novo.
+
 ### Remover fundo
 
-**Remover fundo**, nas ações de um resultado ou de uma foto sua, recorta o assunto e salva um PNG transparente. Leva cerca de um segundo; na primeira vez ele baixa o modelo (410 MB).
+**Remover fundo**, nas ações de um resultado ou de uma foto sua, recorta o assunto e salva um PNG transparente. Leva cerca de um segundo; na primeira vez ele baixa o modelo (410 MB). **Fundo novo** põe atrás dele uma cor, o fundo original desfocado como no modo retrato do celular, ou um lugar que você descreve, com os pixels do assunto mantidos.
 
 ### Expandir e Trocar a luz
 

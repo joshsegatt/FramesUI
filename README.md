@@ -89,7 +89,7 @@ Everything you generate stays in **History**, with no limit, and you find it by 
 
 ### Upscale
 
-**Upscale** enlarges a result, or a photo of yours (drag it in or paste it), 2x or 4x by recreating the detail, and shows the original and the upscaled version side by side. The first time, it downloads the model that does it (3.7 GB).
+**Upscale** enlarges a result, or a photo of yours (drag it in or paste it), 2x or 4x by recreating the detail, and shows the original and the upscaled version side by side. The first time, it downloads the model that does it (3.7 GB). **Fast** uses Real-ESRGAN instead (67 MB): sharp in seconds on any card, the default on cards under 8 GB.
 
 <img src="site/public/media/en/upscale.jpg" alt="Original and upscaled image side by side" width="100%">
 
@@ -97,9 +97,11 @@ Everything you generate stays in **History**, with no limit, and you find it by 
 
 Open a result or a photo of yours, click **Edit** and say what to change: remove the bicycle, change the jacket to red, write something else on the sign. If you want, paint the place. What is outside the change keeps the exact pixels of the original. It takes about 10 seconds on a 16 GB card and uses FLUX.2 Klein 4B, whose license (Apache 2.0) allows commercial use. The download is 9 GB, or 4 GB if you already have Z-Image.
 
+**Text** writes exact words where you paint (a sign, a shop window, a mug): a vision model reads what came out and tries again when a letter is wrong. **What changed** lights up the area an edit touched, and **Last painting** paints the same place again.
+
 ### Remove the background
 
-**Remove background**, in the actions of a result or of a photo of yours, cuts out the subject and saves a transparent PNG. It takes about a second; the first time, it downloads the model (410 MB).
+**Remove background**, in the actions of a result or of a photo of yours, cuts out the subject and saves a transparent PNG. It takes about a second; the first time, it downloads the model (410 MB). **New background** then puts a color, the original background blurred like a phone's portrait mode, or a place you describe behind it, with the subject's own pixels kept.
 
 ### Expand and Relight
 
