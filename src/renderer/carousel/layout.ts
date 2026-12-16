@@ -63,10 +63,14 @@ export function luminance(r: number, g: number, b: number) {
  * foto, não uma cor: a média esconde a textura, então o limite é o mais exigente.
  * @param lum a luminância média da área do texto
  */
-export function ink(lum: number): { color: '#ffffff' | '#111111'; scrim: boolean } {
+export function ink(lum: number, spread = 0): { color: '#ffffff' | '#111111'; scrim: boolean } {
   const light = contrast(1, lum)
   const dark = contrast(luminance(17, 17, 17), lum)
-  return light >= dark ? { color: '#ffffff', scrim: light < 7 } : { color: '#111111', scrim: dark < 7 }
+  // A média não basta: folhagem, multidão e reflexo têm média do meio e detalhe demais, e nenhuma cor lê por cima. Texto escuro só
+  // em fundo claro e calmo; no resto, texto branco, com o degradê escuro sempre que o fundo varia (o padrão dos carrosséis bons).
+  const busy = spread > 0.08
+  if (dark > light && !busy) return { color: '#111111', scrim: dark < 7 }
+  return { color: '#ffffff', scrim: light < 7 || busy }
 }
 
 export interface Block {

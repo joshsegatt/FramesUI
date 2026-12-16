@@ -35,6 +35,10 @@ test('texto do carrossel: claro no fundo escuro, escuro no claro, e degradê qua
   assert.deepEqual(ink(luminance(10, 10, 20)), { color: '#ffffff', scrim: false })
   assert.deepEqual(ink(luminance(245, 240, 230)), { color: '#111111', scrim: false })
   assert.equal(ink(luminance(128, 128, 128)).scrim, true, 'cinza do meio: nenhum dos dois chega a 7:1')
+  // Folhagem: média do meio, muito detalhe. Texto branco com degradê, nunca escuro por cima do detalhe.
+  assert.deepEqual(ink(luminance(150, 170, 120), 0.2), { color: '#ffffff', scrim: true })
+  assert.deepEqual(ink(luminance(245, 240, 230), 0.2), { color: '#ffffff', scrim: true }, 'claro mas agitado: também branco com degradê')
+  assert.deepEqual(ink(luminance(10, 10, 20), 0.2), { color: '#ffffff', scrim: true })
 })
 
 test('capa quadrada: o título fica dentro do recorte 3:4 que o perfil mostra (corta dos lados)', () => {

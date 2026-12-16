@@ -23,16 +23,21 @@ function cover(g: CanvasRenderingContext2D, img: ImageBitmap, w: number, h: numb
   g.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh)
 }
 
-/** A luminância média de uma área (para escolher o texto claro ou escuro). */
-function areaLuminance(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+/** A luminância média de uma área e o quanto ela varia (desvio padrão): fundo agitado pede o degradê. */
+function areaLuminance(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): [number, number] {
   const d = g.getImageData(Math.max(0, x), Math.max(0, y), Math.max(1, w), Math.max(1, h)).data
   let sum = 0
+  let sq = 0
   let n = 0
   for (let i = 0; i < d.length; i += 4 * 7) {
-    sum += luminance(d[i], d[i + 1], d[i + 2])
+    const l = luminance(d[i], d[i + 1], d[i + 2])
+    sum += l
+    sq += l * l
     n++
   }
-  return n ? sum / n : 0
+  if (!n) return [0, 0]
+  const mean = sum / n
+  return [mean, Math.sqrt(Math.max(0, sq / n - mean * mean))]
 }
 
 /** Desenha o slide no tamanho pedido. Devolve se o texto não coube (a tela avisa). */
@@ -55,7 +60,7 @@ export function drawSlide(g: CanvasRenderingContext2D, art: SlideArt, w: number,
   const place = art.image ? art.place : 'middle'
   const b = layout({ role: art.role, headline: art.headline, body: art.body, place, width: w, height: h, measure })
   const pad = Math.round(w * 0.04)
-  const { color, scrim } = ink(areaLuminance(g, b.box.x - pad, b.box.y - pad, b.box.w + 2 * pad, b.box.h + 2 * pad))
+  const { color, scrim } = ink(...areaLuminance(g, b.box.x - pad, b.box.y - pad, b.box.w + 2 * pad, b.box.h + 2 * pad))
   if (scrim) {
     // Degradê do lado do texto: o texto lê bem sem tampar a foto inteira.
     const dark = color === '#ffffff'
@@ -63,7 +68,8 @@ export function drawSlide(g: CanvasRenderingContext2D, art: SlideArt, w: number,
     const y0 = top ? 0 : b.box.y - pad * 3
     const y1 = top ? b.box.y + b.box.h + pad * 3 : h
     const grad = g.createLinearGradient(0, top ? y0 : y1, 0, top ? y1 : y0)
-    grad.addColorStop(0, dark ? 'rgba(0,0,0,0.78)' : 'rgba(255,255,255,0.82)')
+    grad.addColorStop(0, dark ? 'rgba(0,0,0,0.82)' : 'rgba(255,255,255,0.82)')
+    grad.addColorStop(0.55, dark ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.5)')
     grad.addColorStop(1, dark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0)')
     g.fillStyle = grad
     g.fillRect(0, place === 'middle' ? b.box.y - pad * 3 : y0, w, place === 'middle' ? b.box.h + pad * 6 : y1 - y0)
