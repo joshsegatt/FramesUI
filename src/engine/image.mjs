@@ -33,10 +33,11 @@ export const OLD_IMAGE_TEMPLATES = ['image_anima_preview', 'image_netayume_lumin
 /** @type {Record<string, number>} */
 export const REAL_SIZES = { image_moss_image_t2i: 13_006_811_386, image_qwen_image_2_1_turbo_t2i: 17_283_095_877 }
 
-// O que a licença do modelo limita, lido no texto de cada uma em 2026-12-13. Sem nota: uso livre, inclusive comercial.
+// O que a licença do modelo limita, lido no texto de cada uma em 2026-12-13 (FLUX.1 Krea dev em 2026-12-17). Sem nota: uso livre, inclusive comercial.
 /** @type {Record<string, string>} */
 export const LICENSE_NOTES = {
   image_anima_base_v1: msg('License for non-commercial use only'),
+  flux1_krea_dev: msg('License for non-commercial use only'),
   image_anima_preview: msg('License for non-commercial use only'),
   image_qwen_image_2_1_turbo_t2i: msg('License for non-commercial use only'),
   image_krea2_turbo_t2i_int8: msg('Commercial use allowed for those earning less than US$ 1 million a year'),

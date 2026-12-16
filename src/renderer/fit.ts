@@ -40,7 +40,7 @@ const SMALL_STARTERS = ['image_flux2_klein_text_to_image', ...STARTERS]
 export const SMALL_CARD = 8
 // Licença que limita o uso comercial (LICENSE_NOTES em image.mjs; o teste confere que as duas listas andam juntas):
 // o app nunca indica um destes como o primeiro modelo de alguém.
-export const RESTRICTED = ['image_anima_base_v1', 'image_anima_preview', 'image_qwen_image_2_1_turbo_t2i', 'image_krea2_turbo_t2i_int8']
+export const RESTRICTED = ['image_anima_base_v1', 'image_anima_preview', 'image_qwen_image_2_1_turbo_t2i', 'image_krea2_turbo_t2i_int8', 'flux1_krea_dev']
 /** O modelo indicado para a primeira imagem: o primeiro da ordem acima que cabe bem; se nenhum couber, o menor de uso livre. */
 export function starterOf<T extends { name: string; size: number }>(list: T[], vramGb: number, ramGb: number): T | undefined {
   const free = list.filter(m => !RESTRICTED.includes(m.name))
