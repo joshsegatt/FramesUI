@@ -9,31 +9,37 @@ The **Agent** turns a request in your own words into steps in FramesUI. For exam
 ## How to do it
 
 1. Click **Agent** in the sidebar.
-2. Write what you want, in any of the app's languages, and press **Enter**. Or click one of the ready-made requests.
+2. Write what you want, in any of the app's languages, and press **Enter**. Or click one of the ready-made requests. You don't need to write carefully: typos, slang and mixed languages are fine ("qero 1 imgem d um gato d oculos escuros pro insta" works).
 3. Watch it work. Each thing it does gets a line: **Looked at the open image**, **Read "…" on Wikipedia**, **Fixed its plan**. The answer is written as it thinks, and the steps appear one by one.
-4. Read the plan. Each step says what it does and where it starts:
+4. Read the plan. Each step has the icon of its tool, in the color of what it does (blue creates, teal changes, sand finishes), and says where it starts:
    - **from the open image**: the image shown above the text box, under **Working on**;
-   - **from step 1**: the result of an earlier step.
+   - **from step 1**: the result of an earlier step;
+   - **from earlier result 2**: one of the images of your previous request ("upscale the second one").
 5. Click **Run N steps** to start, or **Cancel**.
 
-The steps go to the queue like any other generation. While a step runs, it shows the engine's preview and how many steps are left; each result then appears in the plan. Click a result to open it in the Image tab. **Stop** cancels the step that is running and skips the rest.
+The steps go to the queue like any other generation. While a step runs, it shows the engine's preview and how many steps are left; each result then appears in the plan. Click a result to open it in the Image tab. **Stop** cancels the step that is running and skips the rest. If a step fails, **Try again** (or **Try again from step N**) runs it again, keeping what the steps before it made.
 
 ## What it can do
 
-- Generate images (up to 4 at a time, in any format of the Image tab), with the model chosen in the Image tab.
+- Generate images (up to 4 at a time, in any format of the Image tab), with the model chosen in the Image tab. It picks the format from what the image is for: an Instagram post is 4:5, a YouTube thumbnail 16:9, reels or a phone wallpaper 9:16, a logo 1:1. "Options" without a number means 4.
+- Keep the same person, character or product in a new image ("this product on a marble table"), with [References](./references). This needs FLUX.2 Klein, the Edit model.
 - Make a video, or a video that starts from an image. This needs the video model; see [Video](./video).
 - [Edit](./edit), [Upscale](./upscale), [Remove background](./remove-background), [Expand](./expand) and [Relight](./relight) an image.
 - Chain these: each step can start from the result of the step before. When that step made several images, the Agent picks the best one for the next step and says why.
 - Answer questions about the open image ("what is in this image?") without running anything.
 
-It writes the descriptions for the models in English, with more detail than you gave. Text in quotes stays as you wrote it.
+It writes the descriptions for the models in English, with more detail than you gave: the subject, the setting, the framing, the light and the style, without adding things you didn't ask for. Names and text in quotes stay as you wrote them.
+
+## It remembers the conversation
+
+Each request knows what came before: after a fox in the snow, "now in watercolor" or "the same, but vertical" keeps the fox. When you give it almost nothing ("make an image"), it asks one short question with answers you can click. When there is a subject, it goes ahead with sensible choices.
 
 ## It sees your images
 
 With Qwen3-VL (8B or 4B), the Agent sees what it works on:
 
 - before planning, it looks at the open image, so "change the cup to red" finds the cup;
-- after a plan runs, it looks at the results, tells you whether they came out as asked and suggests what to do next. Click a suggestion to ask for it.
+- after a plan runs, it looks at the results, tells you whether they came out as asked and suggests what to do next. Click a suggestion to ask for it. When a result did not come out as asked, it offers **Try again** with a request that fixes it; with **Run plans without asking** on, it tries once more by itself.
 
 Planning and looking are different skills. If you have Qwen3-VL 8B (it comes with Qwen-Image 2.1) and a card with 12 GB or more, the Agent plans with the 4B and checks the results with the 8B, which saw them more accurately in our tests.
 

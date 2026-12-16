@@ -244,7 +244,7 @@ components:
 - Onde uma peça corre ou o fundo já é escuro (abas, filtros, formatos, busca, seletor de idioma) usa-se o trilho (`--track`, branco a 5%). A cavidade (`--well`) fica para campo dentro de laje.
 - Item atual da lateral: véu branco a 8,5%, sem relevo. Filtro escolhido: pílula clara com texto escuro. Formato escolhido: véu laranja a 10% e fio de 1,5px.
 - Nada brilha: barras de progresso, GPU pronta e card escolhido não têm halo. Ao passar o mouse, cards sobem 3 ou 4px e a sombra cresce (`--lift-shadow`).
-- Botão apertado encolhe para 97%; o hover clareia 16% (a pílula branca escurece 7%).
+- Botão apertado encolhe para 97%; o hover é um véu de luz de 6% sobre o material (na pílula branca, um véu escuro de 6%), sem filtro.
 - A marca é um F laranja (`#ff6200`) em que o braço do meio é um quadro solto (`brand/frames-mark.svg`); no nome, "UI" vai em 380 e `text-2`.
 - Peça que muda de lugar desliza com `--glide` (sem passar do ponto): o destaque da lateral, o formato e os seletores são uma peça só, presa ao item escolhido por âncora de CSS (`anchor-name`).
 - Ícones da lateral e das abas são desenho próprio (`NavIcon.tsx`, grade de 24, traço de 1,7): cada um faz o gesto do que representa, uma vez, ao passar o mouse ou virar o atual. Os demais ícones seguem na Phosphor.
@@ -284,7 +284,7 @@ Oito funções nomeadas, servidas por vinte e um tokens. Os valores normativos e
 - **Texto** (`text`, `text-2`, `text-3`): `text` é conteúdo, títulos, item ativo e o contorno da miniatura selecionada. `text-2` é rótulo de campo, item em repouso, parágrafo de apoio e ação em texto. `text-3` é placeholder, dica, metadado, contagem ao lado do título de página, rodapé e rótulo de grupo na lateral.
 
 ### Named Rules
-**A Regra do Laranja Único.** Há um acento, e ele marca estado: foco, progresso, quanto do controle está preenchido, qual opção está escolhida, qual seção está ativa. Na interface construída ele nunca preenche botão nem pinta texto; pinta ícone, fio e trilho. Roxo está fora por decisão do dono.
+**A Regra do Laranja Único.** Há um acento, e ele marca estado: foco, progresso, quanto do controle está preenchido, qual opção está escolhida, qual seção está ativa. Na interface construída ele nunca preenche botão nem pinta texto; pinta ícone, fio e trilho. Roxo está fora por decisão do dono. Exceção aprovada pelo dono (2026-12-16): no Agente, cada ferramenta tem a sua cor no ícone e num véu dela (criar azul `oklch(.80 .085 245)`, mudar verde-água `oklch(.82 .075 190)`, acabamento areia `oklch(.85 .075 90)`, pensar neutro), para dizer de relance o que cada passo faz. Fora desses quadrados de ferramenta, nenhuma outra cor; o estado (rodando, pronto) continua laranja.
 
 **A Regra do Branco Único.** Uma pílula branca por tela: a ação que faz o trabalho acontecer. Enquanto gera, ela dá lugar ao "Cancelar" em relevo escuro.
 
@@ -321,7 +321,7 @@ Parágrafos de apoio nas páginas ficam limitados a 60ch; texto de estado vazio,
 
 Grade fixa que ocupa a janela inteira, sem rolagem de página: três linhas (topo de 56px, área flexível, rodapé de 32px) e três colunas (lateral de 224px, área de trabalho flexível, painel de ajustes de 320px). A lateral ocupa topo e meio; o rodapé atravessa tudo. O painel só existe no modo Imagem; nas outras vistas a área de trabalho toma a largura dele. As medidas de topo, lateral e rodapé são custom properties (`--top`, `--side`, `--foot`) porque o processo principal usa as mesmas para encaixar o modo Fluxo, cujo editor de nós não pertence a este sistema.
 
-A barra superior é a região de arrastar da janela e reserva 156px à direita para os botões nativos; as abas de modo têm três colunas fixas de 118px. A lateral empilha marca, seções, os quatro favoritos mais recentes (quando existem) e o mostrador de disco no pé, e rola por dentro se faltar altura. A área de trabalho rola na vertical, com 16px entre blocos. O palco tem altura `clamp(300px, 50vh, 620px)`; abaixo dele vêm o compositor, os cards de estilo e os Recentes. O painel de ajustes é uma laje com a altura do próprio conteúdo, alinhada ao topo, com 16px de margem à direita, que rola por dentro se passar da altura disponível.
+A barra superior é a região de arrastar da janela e reserva 156px à direita para os botões nativos; as abas de modo ficam numa pílula no centro da janela (não do cabeçalho), com três colunas iguais de no mínimo 112px; em janela estreita voltam para o lado. A lateral empilha marca, seções, os quatro favoritos mais recentes (quando existem) e o mostrador de disco no pé, e rola por dentro se faltar altura. A área de trabalho rola na vertical, com 16px entre blocos. O palco tem altura `clamp(300px, 50vh, 620px)`; abaixo dele vêm o compositor, os cards de estilo e os Recentes. O painel de ajustes é uma laje com a altura do próprio conteúdo, alinhada ao topo, com 16px de margem à direita, que rola por dentro se passar da altura disponível.
 
 Há três grades de imagem. Cards de estilo: seis colunas iguais em proporção 5:4. Recentes: preenchimento automático com colunas de no mínimo 150px, proporção 4:3. Histórico e Favoritos: azulejos com colunas de no mínimo 280px e 16px de intervalo, cada imagem na proporção real. As duas primeiras usam 10px de intervalo. A lista de modelos tem largura máxima de 720px.
 
@@ -380,20 +380,22 @@ Controles com peso físico: o que se aperta tem volume e reflexo, o que se preen
 
 ### Buttons
 - **Shape:** pílula (99px), 14px em peso 600, ícone à esquerda com 8px de intervalo, texto em uma linha.
-- **Primary:** pílula branca (ver Elevation & Depth), texto `bg`, ícone de tocar preenchido, padding 9px 30px 9px 26px. Hover clareia 5% (`brightness(1.05)`). Desabilitada: `s2` liso, contorno `line`, texto `text-3`, sem volume nem halo.
-- **Em relevo:** relevo com reflexo, texto `text`, padding 9px 18px. Hover clareia 25% (`brightness(1.25)`). Usada em "Cancelar", "Tentar de novo", "Ir para imagem", "Abrir pasta de modelos".
+- **Alturas:** 40px a ação principal, 36px o botão em relevo, 30px o pequeno, 36×36 o de ícone. A altura é mínima: um rótulo longo quebra em vez de cortar.
+- **Primary:** pílula branca (ver Elevation & Depth), texto `bg`, ícone de tocar preenchido, padding 0 28px 0 24px. Hover: véu escuro de 6%. Desabilitada: `s2` liso, texto `text-3`, sem volume nem halo.
+- **Em relevo:** relevo com reflexo, texto `text`, padding 0 16px. Hover: véu de luz de 6%. Desabilitado (todo botão, não só o principal): `s2` liso, sem relevo, texto `text-3`. Usada em "Cancelar", "Tentar de novo", "Ir para imagem", "Abrir pasta de modelos".
 - **Em relevo, pequena:** o mesmo botão em 12.5px, padding 6px 12px, ícone de 15px a 6px do texto. Ações do resultado ("Favoritar", "Usar seed", "Copiar imagem", "Mostrar na pasta"), "Usar" na lista de modelos, "Abrir pasta" no painel. Quando é um alternador ligado (favorita), o ícone fica preenchido em `accent`.
-- **De ícone:** relevo quadrado de 42px de largura com canto de 10px, ao lado de um campo ("Sortear seed"). Tem rótulo acessível e dica.
+- **De ícone:** relevo quadrado de 36px com canto de 10px, ao lado de um campo ("Sortear seed"). Tem rótulo acessível e dica.
 - **Ação em texto:** sem fundo, 12.5px em 600, `text-2` que passa a `text` no hover. Só "Ver tudo" em Recentes.
-- **Hover / Focus:** ao pressionar, os botões descem 1px e encolhem para 98%. Foco do teclado com anel `accent` de 2px afastado 2px, em todo elemento focável.
+- **Hover / Focus:** ao pressionar, os botões encolhem para 97% e a sombra encosta. Foco do teclado com anel `accent` de 2px afastado 2px, em todo elemento focável.
 
 ### Chips
+- **Interruptor:** liga e desliga uma opção ("Rodar os planos sem perguntar", "Permitir agentes de fora"): trilho de 32×20 em `s3`, polegar branco de 16px que desliza; ligado, trilho em `accent`. O rótulo fica ao lado, em 13px `text-2`.
 - **Leitura da fila:** texto plano à direita da barra superior, sem material: ícone e "Fila" em `text-2` (13px, 600), contagem em `text` tabular. Não é clicável, por isso não tem relevo.
 
 ### Cards / Containers
 - **Palco:** laje com canto de 22px, conteúdo recortado. Mostra um de três estados: arte de abertura com título, geração em andamento ou resultado.
 - **Resultado:** imagem contida no palco, canto de 14px, sombra de imagem gerada. Abaixo, em linha centralizada que quebra se faltar largura: metadados em `text-3` tabular (dimensões, passos, seed, segundos) e os botões pequenos em relevo, com 8px entre eles.
-- **Card de estilo:** botão com a capa em tela cheia, canto de 14px, vidro com reflexo e véu na base, nome em 13px 600 no pé. Hover: sobe 3px e a capa amplia 6%. Escolhido: anel `accent` de 2px com brilho e uma marca de visto em `accent` antes do nome. Desabilitado enquanto gera: 60% de opacidade. Com o campo do prompt vazio, escolher um card preenche um exemplo pronto; o aviso do compositor passa a dizer o que o estilo acrescenta.
+- **Card de estilo:** botão com a capa em tela cheia, canto de 22px, véu na base, nome em 15px 650 no pé. Hover: sobe 3px e a capa amplia 4% em 0.6s, sem reflexo que atravessa. Escolhido: anel `accent` de 2px afastado 2px por um respiro escuro e uma marca de visto em `accent` antes do nome. Desabilitado enquanto gera: 60% de opacidade. Com o campo do prompt vazio, escolher um card preenche um exemplo pronto; o aviso do compositor passa a dizer o que o estilo acrescenta.
 - **Miniatura (Recentes):** botão 4:3, canto de 14px, fundo `s1`, fio `line`. Hover sobe 2px. Selecionada: contorno de 2px em `text`, afastado 2px.
 - **Azulejo (Histórico e Favoritos):** botão em laje, canto de 22px, padding 8px 8px 12px. Imagem na proporção real com canto de 14px; abaixo, o prompt em 13px cortado em duas linhas e os metadados em 12px `text-3` tabular. Hover sobe 2px.
 - **Lista de modelos:** uma laje única (canto de 22px, padding 4px 16px) com linhas de 12px de respiro separadas por divisa `line`. Na página Modelos, cada linha abre com a peça da marca: 40px em relevo, canto de 10px, a marca oficial de quem fez em uma cor (`text`, 20px, por máscara) ou, sem marca, o ícone da categoria em `text-2`; o modelo em uso ganha um fio de `ok` a 45%. Depois, nome em 600 com reticências e os selos: precisão em 11px 600 `text-2` sobre `track`, canto de 6px; versão (Turbo, Destilado) só com fio `line` e texto em `text`. Embaixo, empresa em `text-2` e o resto em `text-3` tabular. À direita, "Em uso" em `ok` com visto ou o botão pequeno "Usar", e "Remover". As categorias são títulos h2 com a contagem e o tamanho em `text-3`; acima delas, a busca e os chips de categoria da galeria de fluxos.
@@ -406,8 +408,9 @@ Controles com peso físico: o que se aperta tem volume e reflexo, o que se preen
 - **Style:** cavidade, canto de 10px, padding 11px 12px, sem borda. Rótulo de 12.5px em 600 acima, com o valor atual em `text` tabular alinhado à direita quando existe; dica de 12px em `text-3` abaixo.
 - **Focus:** fio `accent` de 1px somado à sombra da cavidade.
 - **Disabled:** 50% de opacidade. O painel trava enquanto gera.
-- **Seletor:** a mesma cavidade, com seta própria de 12px em traço 1.5px a 12px da borda direita.
-- **Card do modelo:** peça em relevo com reflexo (canto de 14px, padding 8px 14px 8px 8px): miniatura de 52px com canto de 10px, nome em 600 e "Imagem · instalado" em 12px `text-3`, seta à direita. A lista nativa fica invisível por cima do card inteiro, então teclado e leitor de tela funcionam; o foco desenha o anel `accent` em volta do card.
+- **Seletor:** a mesma cavidade, com seta própria de 12px em traço 1.5px a 12px da borda direita. A lista aberta (`appearance: base-select`) é um popover: opções de 32px com canto de 10px, véu de 6% no hover e o visto `accent` à direita da escolhida; grupos em 11.5px 600 `text-3` com divisa `line`. Teclado e leitor de tela são os do select nativo.
+- **Popover:** Fila e menus ("Mais ações", Ampliar, Retoque) na mesma superfície (`--pop`, grafite um pouco acima da laje, com `--pop-shadow`), canto de 14px e 6px de padding. Abre subindo 4px e aparecendo em 0.2s. O que está rodando na Fila tem um ponto laranja aceso antes do estado; o texto continua `text-2`.
+- **Card do modelo:** peça em relevo com reflexo (canto de 14px, padding 8px 14px 8px 8px): miniatura de 48px com canto de 10px, nome em 600 e "Imagem · instalado" em 12px `text-3`, seta à direita. A lista nativa fica invisível por cima do card inteiro, então teclado e leitor de tela funcionam; o foco desenha o anel `accent` em volta do card.
 - **Slider:** trilho de 4px em `s3`, preenchido em `accent` até o valor; polegar de branco de volume, 18px, com anel laranja tênue.
 - **Campo com ação:** campo e botão de ícone lado a lado, 8px entre eles.
 - **Vazio em linha:** cavidade com uma frase em 12px `text-3` e um botão pequeno à direita ("Nenhum LoRA instalado").
@@ -416,8 +419,15 @@ Controles com peso físico: o que se aperta tem volume e reflexo, o que se preen
 ### Navigation
 - **Lateral:** fundo em degradê `side-top` a `side-bottom`. Itens em linha, ícone de 18px e rótulo de 14px em 500, canto de 14px, padding 10px 12px, `text-2`. Hover: branco a 4% e `text`. Atual: relevo com reflexo, `text`, ícone em `accent`. "Início" continua atual nos modos Vídeo e Fluxo.
 - **Favoritos na lateral:** rótulo de grupo em 12px 600 `text-3`, depois até quatro linhas com miniatura de 34px (canto de 8px, fio `line`) e o prompt em 13px `text-2` cortado com reticências. Hover: branco a 4% e `text`.
-- **Seletor segmentado:** cavidade com canto de 14px e 4px de padding, dividida em colunas iguais; uma única peça em relevo com reflexo (canto de 10px) desliza até a opção ativa em 0.45s. Opções em 13.5px 600, padding 8px 12px, `text-2`; a ativa em `text`. Desabilitada: 40% de opacidade. Usos: modo no topo (três colunas de 118px, com ícone; a peça some quando a tela atual não é um modo), nível dos ajustes, qualidade e quantidade no painel.
+- **Seletor segmentado:** cavidade com canto de 14px e 4px de padding, dividida em colunas iguais; uma única peça em relevo com reflexo (canto de 10px) desliza até a opção ativa em 0.45s. Opções em 13.5px 600, padding 8px 12px, `text-2`; a ativa em `text`. Desabilitada: 40% de opacidade. Usos: nível dos ajustes, qualidade e quantidade no painel.
+- **Modo no topo (Imagem, Vídeo, Fluxo):** pílula de 40px no centro da janela, trilho com sombra interna, três colunas iguais de no mínimo 112px; a peça em relevo é uma pílula de 32px que desliza até o modo atual em 0.45s e some quando a tela atual não é um modo. Opções em 13.5px 600 com o ícone; hover acende a palavra e um véu de 5%. É uma `tablist`: setas trocam o foco, Enter abre.
 - **Rodapé de estado:** faixa de 32px em `side-bottom`, 12px tabular em `text-3`; "GPU pronta" em `ok` com ponto aceso, placa, memória em uso e, à direita, imagens concluídas e versão.
+
+### Agente
+- **Conversa:** coluna de leitura. A pessoa em pílula à direita; o agente com avatar de 28px em relevo (um arco laranja gira em volta enquanto ele pensa ou roda), o registro do que fez, a resposta ao vivo e o plano.
+- **Ferramenta:** quadrado de 24px com canto de 8px: o ícone da ferramenta em duotone, na cor da família, sobre um véu dela a 14% e um fio dela a 24% (pensar: trilho e fio `line`). No registro, 20px com canto de 6px.
+- **Estados do passo:** esperando a 55% e menos saturado; rodando com o ícone respirando e um arco laranja que corre em volta do quadrado; pronto com o selo laranja de visto (13px) no canto de baixo; falhou com o selo vermelho de X, sem tremer. Tudo para com movimento reduzido.
+- **Pergunta de volta:** as respostas como botões pequenos logo abaixo da frase; "Tentar de novo" e "Tentar de novo do passo N" no mesmo molde.
 
 ### Opções de formato
 Cinco botões em grade com 6px de intervalo, cada um com o glifo da proporção (contorno de 1.5px, canto de 3px) sobre o rótulo numérico tabular. Repouso: tecla em `s2` com aresta de luz e `text-2`. Selecionado: relevo com reflexo, `text` e fio `accent` de 1px.

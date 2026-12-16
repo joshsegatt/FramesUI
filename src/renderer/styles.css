@@ -33,6 +33,9 @@
   /* Grafite macio. O fundo não é preto puro para a sombra existir; a profundidade vem de sombra em camadas e um fio de luz em cima. */
   --raised: linear-gradient(180deg, #2d2d32, #28282d);
   --raised-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.28), 0 4px 12px -4px rgb(0 0 0 / 0.35);
+  /* Popover (Fila, menus, listas abertas): grafite um pouco acima da laje, fio de luz em cima e em volta, sombra longa. */
+  --pop: linear-gradient(180deg, #232327, #1d1d21);
+  --pop-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 0 0 1px rgb(255 255 255 / 0.06), 0 2px 6px rgb(0 0 0 / 0.4), 0 16px 36px -10px rgb(0 0 0 / 0.75);
   /* Laje: o plano onde ficam os controles. */
   --slab: linear-gradient(180deg, #17171a, #141417);
   --slab-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.55);
@@ -391,10 +394,10 @@ h2 {
   fill: var(--knob, #0e0e11);
   transition: fill 0.35s var(--ease);
 }
-:is(.nav-item[aria-current], .tabs button[aria-pressed='true']) .nav-icon {
+:is(.nav-item[aria-current], .tabs button[aria-pressed='true'], .tabs button[aria-selected='true']) .nav-icon {
   color: var(--accent);
 }
-:is(.nav-item[aria-current], .tabs button[aria-pressed='true']) .soft {
+:is(.nav-item[aria-current], .tabs button[aria-pressed='true'], .tabs button[aria-selected='true']) .soft {
   fill-opacity: 0.24;
 }
 .nav-item[aria-current] .cover {
@@ -580,21 +583,56 @@ h2 {
   transition: transform 0.46s var(--glide), opacity 0.2s var(--ease), scale 0.25s var(--ease);
 }
 /* Ao apertar, a peça cede um pouco. */
-.tabs.slide:has(button[aria-pressed='true']:active)::before {
+.tabs.slide:has(button[aria-pressed='true']:active)::before,
+.tabs.slide:has(button[aria-selected='true']:active)::before {
   scale: 0.97;
 }
 .tabs[data-none]::before {
   opacity: 0;
 }
-.app > .top .tabs {
-  grid-template-columns: repeat(3, minmax(122px, 1fr)); /* iguais, na largura do idioma mais comprido */
-  border-radius: 15px;
+/* Imagem, Vídeo e Fluxo: uma pílula no centro da janela (não do cabeçalho, que começa depois da lateral). A peça clara desliza
+   entre as três; passar o mouse acende a palavra e um véu leve na própria pílula. */
+.app > .top {
+  position: relative;
 }
-.app > .top .tabs.slide::before {
-  border-radius: 11px;
+.app > .top .tabs.mode {
+  position: absolute;
+  left: calc(50% - var(--side) / 2);
+  translate: -50% 0;
+  grid-template-columns: repeat(3, minmax(112px, 1fr)); /* iguais, na largura do idioma mais comprido */
+  height: 40px;
+  padding: 4px;
+  border-radius: 99px;
+  box-shadow: inset 0 1px 0 rgb(0 0 0 / 0.25), inset 0 0 0 1px rgb(255 255 255 / 0.04);
 }
-.app > .top .tabs button {
-  padding-block: 9px;
+.app > .top .tabs.mode.slide::before {
+  border-radius: 99px;
+}
+.app > .top .tabs.mode button {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 99px;
+  font-weight: 600;
+  transition: color 0.3s var(--ease), scale 0.25s var(--ease), background 0.25s var(--ease);
+}
+.app > .top .tabs.mode button:hover:not(:disabled):not([aria-selected='true']) {
+  background: rgb(255 255 255 / 0.05);
+}
+.app > .top .tabs.mode button:focus-visible {
+  outline-offset: -2px;
+}
+/* Janela estreita, ou com o aviso de atualização na barra: a pílula volta para o lado, sem cobrir o resto. */
+@media (max-width: 1279px) {
+  .app > .top:has(.update, .update-note) .tabs.mode {
+    position: static;
+    translate: none;
+  }
+}
+@media (max-width: 999px) {
+  .app > .top .tabs.mode {
+    position: static;
+    translate: none;
+  }
 }
 .tabs button {
   display: flex;
@@ -615,7 +653,8 @@ h2 {
 .tabs button:hover:not(:disabled) {
   color: var(--text);
 }
-.tabs button[aria-pressed='true'] {
+.tabs button[aria-pressed='true'],
+.tabs button[aria-selected='true'] {
   color: var(--text);
 }
 .tabs button:active:not(:disabled) {
@@ -663,8 +702,8 @@ button.reading[data-on] svg {
   padding: 6px;
   border: 0;
   border-radius: var(--r-m);
-  background: var(--s2);
-  box-shadow: var(--raised-shadow), 0 18px 40px rgb(0 0 0 / 0.7);
+  background: var(--pop);
+  box-shadow: var(--pop-shadow);
   color: var(--text);
   font-size: 12.5px;
 }
@@ -729,8 +768,34 @@ button.reading[data-on] svg {
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
-.queue-pop li[data-on] .queue-state {
-  color: var(--accent);
+/* O que está rodando: um ponto laranja aceso antes do estado (o laranja é estado, nunca cor de texto). */
+.queue-pop li[data-on] .queue-state::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 99px;
+  background: var(--accent);
+  box-shadow: 0 0 6px rgb(255 106 26 / 0.7);
+  vertical-align: 0.1em;
+}
+/* Entrada dos popovers: sobe 4 px e aparece; ao fechar, o mesmo ao contrário. */
+.queue-pop,
+.menu {
+  transition: opacity 0.16s var(--ease), translate 0.2s var(--ease), display 0.2s allow-discrete, overlay 0.2s allow-discrete;
+}
+.queue-pop:not(:popover-open),
+.menu:not(:popover-open) {
+  opacity: 0;
+  translate: 0 4px;
+}
+@starting-style {
+  .queue-pop:popover-open,
+  .menu:popover-open {
+    opacity: 0;
+    translate: 0 4px;
+  }
 }
 
 .foot {
@@ -1445,14 +1510,14 @@ button.reading[data-on] svg {
   padding: 6px;
   border: 0;
   border-radius: var(--r-m);
-  background: var(--s2);
-  box-shadow: var(--raised-shadow), 0 18px 40px rgb(0 0 0 / 0.7);
+  background: var(--pop);
+  box-shadow: var(--pop-shadow);
   color: var(--text);
 }
 .menu:popover-open {
   display: grid;
 }
-.menu button {
+.menu button:not(.btn) {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1463,15 +1528,15 @@ button.reading[data-on] svg {
   font-weight: 500;
   text-align: left;
 }
-.menu button:hover:not(:disabled),
-.menu button:focus-visible {
+.menu button:not(.btn):hover:not(:disabled),
+.menu button:not(.btn):focus-visible {
   background: var(--s3);
   color: var(--text);
 }
 .menu button.danger {
   color: var(--danger);
 }
-.menu button:disabled {
+.menu button:not(.btn):disabled {
   opacity: 0.45;
 }
 .menu.upscale {
@@ -1482,13 +1547,8 @@ button.reading[data-on] svg {
   color: var(--text);
 }
 .menu.upscale .btn {
-  display: inline-flex;
+  justify-self: start;
   margin: 2px 10px 8px;
-  padding: 6px 12px;
-  border-radius: 99px;
-  background: var(--raised);
-  color: var(--text);
-  font-weight: 600;
 }
 .menu.upscale p {
   max-width: 240px;
@@ -1742,28 +1802,39 @@ button.reading[data-on] svg {
   text-overflow: ellipsis;
 }
 
+/* Botão: alturas fixas da escala (36, pequeno 30, ação principal 40). Hover é um véu de luz sobre o material, não um filtro (o filtro
+   redesenha o texto e clareia a sombra junto); apertar cede 3%. Desligado, todo botão perde o relevo e fica em text-3. */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 9px 18px;
+  min-height: 36px;
+  padding: 6px 16px;
   border-radius: 99px;
   background: var(--raised);
   box-shadow: var(--raised-shadow);
   font-weight: 600;
   white-space: nowrap;
-  transition: transform 0.25s var(--ease), filter 0.2s var(--ease);
+  transition: transform 0.2s var(--ease), background 0.18s var(--ease), box-shadow 0.18s var(--ease), color 0.18s var(--ease);
 }
 .btn:hover:not(:disabled) {
-  filter: brightness(1.16);
+  background: linear-gradient(rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.06)), var(--raised);
 }
 .btn:active:not(:disabled) {
   transform: scale(0.97);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 1px rgb(0 0 0 / 0.3);
+}
+.btn:disabled {
+  background: var(--s2);
+  box-shadow: none;
+  color: var(--text-3);
+  cursor: default;
 }
 .btn.small {
   gap: 6px;
-  padding: 6px 12px;
+  min-height: 30px;
+  padding: 4px 12px;
   font-size: 12.5px;
 }
 .btn.small[aria-pressed='true'] svg {
@@ -1772,12 +1843,15 @@ button.reading[data-on] svg {
 }
 .btn.icon {
   flex: none;
-  width: 42px;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
   padding: 0;
   border-radius: var(--r-s);
 }
 .btn.primary {
-  padding-inline: 26px 30px;
+  min-height: 40px;
+  padding-inline: 24px 28px;
   background: linear-gradient(180deg, #ffffff, #efeff2);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 20px -6px rgb(0 0 0 / 0.6);
   color: #000;
@@ -1786,7 +1860,10 @@ button.reading[data-on] svg {
   fill: currentColor;
 }
 .btn.primary:hover:not(:disabled) {
-  filter: brightness(0.93);
+  background: linear-gradient(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.06)), linear-gradient(180deg, #ffffff, #efeff2);
+}
+.btn.primary:active:not(:disabled) {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
 }
 .btn.primary:disabled {
   background: var(--s2);
@@ -1843,21 +1920,7 @@ button.reading[data-on] svg {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 1.4s var(--ease);
-}
-/* Reflexo que atravessa o card ao passar o mouse. */
-.card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.14) 50%, transparent 65%);
-  translate: -120% 0;
-  pointer-events: none;
-}
-.card:hover:not(:disabled)::after {
-  translate: 120% 0;
-  transition: translate 1.1s var(--ease);
+  transition: transform 0.6s var(--ease);
 }
 .card::before {
   content: '';
@@ -1905,14 +1968,14 @@ button.reading[data-on] svg {
   color: var(--accent);
 }
 .card:hover:not(:disabled) {
-  transform: translateY(-4px);
+  transform: translateY(-3px);
   box-shadow: 0 2px 4px rgb(0 0 0 / 0.35), 0 26px 48px -16px rgb(0 0 0 / 0.8);
 }
 .card:hover:not(:disabled) img {
-  transform: scale(1.08);
+  transform: scale(1.04);
 }
 .card[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px var(--accent), 0 14px 30px -12px rgb(0 0 0 / 0.65);
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent), 0 14px 30px -12px rgb(0 0 0 / 0.65);
 }
 .card:disabled {
   opacity: 0.6;
@@ -2231,6 +2294,75 @@ button.reading[data-on] svg {
 .field :disabled {
   opacity: 0.5;
 }
+/* Lista aberta dos dropdowns do painel e de Ajustes no estilo do app (appearance: base-select, Chromium 135+): a superfície dos
+   popovers, opções de 32 px com véu no hover e o visto laranja na escolhida. Teclado, leitor de tela e o valor continuam os do select
+   nativo. Os do editor de nós ficam nativos (muitos nós na tela). */
+.field select,
+.field select::picker(select) {
+  appearance: base-select;
+}
+.field select::picker-icon {
+  display: none;
+}
+.field select::picker(select) {
+  margin-block: 6px;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--pop);
+  box-shadow: var(--pop-shadow);
+  color: var(--text);
+  max-height: min(52vh, 440px);
+  overflow-y: auto;
+  transition: opacity 0.16s var(--ease), translate 0.2s var(--ease), display 0.2s allow-discrete, overlay 0.2s allow-discrete;
+}
+.field select:not(:open)::picker(select) {
+  opacity: 0;
+  translate: 0 -4px;
+}
+@starting-style {
+  .field select:open::picker(select) {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+.field select option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: var(--r-s);
+  background: none;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.field select option:hover,
+.field select option:focus-visible {
+  background: rgb(255 255 255 / 0.06);
+  color: var(--text);
+  outline: 0;
+}
+.field select option:checked {
+  color: var(--text);
+  font-weight: 600;
+}
+.field select option::checkmark {
+  order: 1;
+  margin-left: auto;
+  color: var(--accent);
+}
+.field select optgroup {
+  padding-top: 4px;
+  background: none;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.field select optgroup + optgroup {
+  margin-top: 4px;
+  box-shadow: inset 0 1px 0 var(--line);
+}
 
 .model-card {
   position: relative;
@@ -2238,13 +2370,14 @@ button.reading[data-on] svg {
   align-items: center;
   gap: 12px;
   padding: 8px 14px 8px 8px;
-  border-radius: 16px;
-  background: var(--track);
+  border-radius: var(--r-m);
+  background: var(--raised);
+  box-shadow: var(--raised-shadow);
   cursor: pointer;
-  transition: background 0.25s var(--ease), scale 0.25s var(--ease);
+  transition: background 0.2s var(--ease), scale 0.25s var(--ease);
 }
 label.model-card:hover {
-  background: rgb(255 255 255 / 0.08);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.05)), var(--raised);
 }
 label.model-card:active {
   scale: 0.99;
@@ -2256,9 +2389,9 @@ label.model-card:hover > svg {
   translate: 0 2px;
 }
 .model-card img {
-  width: 52px;
-  height: 52px;
-  border-radius: 11px;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-s);
   object-fit: cover;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
 }
@@ -2511,6 +2644,9 @@ input[type='checkbox']:checked {
   font-weight: 500;
   background: var(--track);
   transition: color 0.2s var(--ease), background 0.2s var(--ease);
+}
+.chips button:active {
+  scale: 0.97;
 }
 .chips button:hover {
   color: var(--text);
@@ -3355,11 +3491,6 @@ input[type='checkbox']:checked {
 .menu.retouch > .btn {
   justify-self: start;
   margin: 2px 10px 8px;
-  padding: 6px 12px;
-  border-radius: 99px;
-  background: var(--raised);
-  color: var(--text);
-  font-weight: 600;
 }
 .retouch-grid {
   display: grid;
@@ -3424,11 +3555,6 @@ input[type='checkbox']:checked {
 }
 .menu .retouch-row .btn {
   flex: none;
-  padding: 6px 12px;
-  border-radius: 99px;
-  background: var(--raised);
-  color: var(--text);
-  font-weight: 600;
 }
 /* FramesUI Agent (AgentChat.tsx), no molde dos agentes de código: uma coluna de leitura, a mensagem do agente como registro do que
    ele fez (linhas de ferramenta com giro e visto), a resposta escrita ao vivo, o plano como lista de tarefas que anda com a fila e a
@@ -4118,7 +4244,9 @@ input[type='checkbox']:checked {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.agent-switch {
+/* Interruptor: liga e desliga uma opção (Rodar sem perguntar, Agentes de fora). Trilho laranja quando ligado (é estado). */
+.agent-switch,
+.switch {
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -4126,41 +4254,52 @@ input[type='checkbox']:checked {
   font-size: 13px;
   cursor: pointer;
 }
-.agent-switch input {
+.agent-switch input,
+.switch input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
-.agent-switch .track {
+.agent-switch .track,
+.switch .track {
   position: relative;
-  width: 30px;
-  height: 18px;
+  flex: none;
+  width: 32px;
+  height: 20px;
   border-radius: 99px;
   background: var(--s3);
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.45);
   transition: background 0.25s var(--ease);
 }
-.agent-switch .track::after {
+.agent-switch .track::after,
+.switch .track::after {
   content: '';
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border-radius: 99px;
   background: linear-gradient(180deg, #ffffff, #e4e4e8);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
   transition: transform 0.35s var(--glide);
 }
-.agent-switch input:checked + .track {
+.agent-switch input:checked + .track,
+.switch input:checked + .track {
   background: var(--accent);
 }
-.agent-switch input:checked + .track::after {
+.agent-switch input:checked + .track::after,
+.switch input:checked + .track::after {
   transform: translateX(12px);
 }
-.agent-switch input:focus-visible + .track {
+.agent-switch input:focus-visible + .track,
+.switch input:focus-visible + .track {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+.switch:has(input:disabled) {
+  opacity: 0.5;
+  cursor: default;
 }
 .agent-web {
   display: inline-flex;
