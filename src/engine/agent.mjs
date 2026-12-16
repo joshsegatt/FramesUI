@@ -357,6 +357,8 @@ export function readPlan(answer, s) {
       let from = /^\d+$/.test(String(value)) ? Number(value) : value
       // Um passo que parte de si mesmo ("from": 2 no passo 2) só pode querer dizer o anterior: o modelo pequeno erra assim às vezes.
       if (from === i + 1 && i >= 1) from = i
+      // "r1" sem nenhum pedido anterior: o modelo quis dizer o passo 1 deste plano.
+      if (typeof from === 'string' && /^r[1-9]$/i.test(from) && !recent.length && Number(from.slice(1)) <= i) from = Number(from.slice(1))
       if (from === 'open') {
         if (!s.open) errors.push(`${where}: nothing is open on screen, so "from" cannot be "open".`)
         else if ((s.open.kind === 'video') !== (takes === 'video')) errors.push(takes === 'video' ? `${where}: the open item is an image; "${name}" needs a video.` : `${where}: the open item is a video; "${name}" needs an image.`)

@@ -396,3 +396,10 @@ test('agente: passo que parte de si mesmo vira o passo anterior', () => {
   assert.equal(r.plan?.steps[1].from, 1)
   assert.match(readPlan('{"reply":"ok","steps":[{"tool":"upscale","from":1,"factor":2}]}', { ...s, open: null }).errors?.join() ?? '', /from/, 'o primeiro passo não tem anterior')
 })
+
+test('agente: "r1" sem pedido anterior é o passo 1 deste plano', () => {
+  const r = readPlan('{"reply":"ok","steps":[{"tool":"image","prompt":"a cat astronaut floating in space"},{"tool":"upscale","from":"r1","factor":2}]}', s)
+  assert.equal(r.plan?.steps[1].from, 1)
+  const withRecent = readPlan('{"reply":"ok","steps":[{"tool":"image","prompt":"a cat astronaut floating in space"},{"tool":"upscale","from":"r1","factor":2}]}', { ...s, recent: ['a red fox'] })
+  assert.equal(withRecent.plan?.steps[1].from, 'r1', 'com pedido anterior, r1 continua sendo ele')
+})
