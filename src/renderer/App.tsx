@@ -1171,6 +1171,19 @@ export function App() {
     setShown(s => ({ image: flip(s.image), video: flip(s.video) }))
   }
 
+  // Salva o resultado na pasta da pessoa (Ajustes > Onde salvar), organizado por tipo e mês.
+  async function saveResult(entry: Entry) {
+    try {
+      const saved = await window.api.saveResult(entry.file)
+      const mark = (c: Entry | null) => (c && c.file === entry.file ? { ...c, saved } : c)
+      setHistory(h => h.map(e => (e.file === entry.file ? { ...e, saved } : e)))
+      setShown(s => ({ image: mark(s.image), video: mark(s.video) }))
+      setAnnounce(tr('Saved in your results folder.'))
+    } catch (err) {
+      setError(message(err))
+    }
+  }
+
   // Manda o resultado para a Lixeira do Windows (dá para recuperar de lá) e tira do histórico.
   async function trash(entry: Entry) {
     setConfirmTrash(false)
@@ -2631,6 +2644,16 @@ export function App() {
                             {tr('Variation')}
                           </button>
                         )}
+                        {/* Salvar: na pasta da pessoa (com o salvar automático ligado, já vem salvo); salvo, abre a pasta no arquivo. */}
+                        <button
+                          className="btn small"
+                          aria-pressed={!!current.saved}
+                          onClick={() => (current.saved ? window.api.reveal(current.file) : void saveResult(current))}
+                          title={current.saved ? tr('Saved in {0}. Click to show it in the folder.', current.saved) : tr('Save in your results folder')}
+                        >
+                          <Icon size={15}>{current.saved ? icons.check : icons.download}</Icon>
+                          {current.saved ? tr('Saved') : tr('Save')}
+                        </button>
                         <button className="btn small" aria-pressed={!!current.fav} onClick={() => toggleFav(current)}>
                           <Icon size={15} weight={current.fav ? 'fill' : 'duotone'}>
                             {icons.star}

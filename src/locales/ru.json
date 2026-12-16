@@ -1089,5 +1089,31 @@
   "Upscale model": "Модель увеличения",
   "SeedVR2: recreates detail. Best quality.": "SeedVR2: воссоздаёт детали. Лучшее качество.",
   "More detail": "Больше деталей",
-  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN: чётко и быстро, на любой видеокарте."
+  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN: чётко и быстро, на любой видеокарте.",
+  "Images": "Изображения",
+  "Videos": "Видео",
+  "GIFs": "GIF",
+  "Carousels": "Карусели",
+  "Choose where to save your results": "Выберите, куда сохранять результаты",
+  "Could not save in the results folder. Choose another folder in Settings.": "Не удалось сохранить в папку результатов. Выберите другую папку в настройках.",
+  "Saved in your results folder.": "Сохранено в папке результатов.",
+  "Saved in {0}. Click to show it in the folder.": "Сохранено в {0}. Нажмите, чтобы показать в папке.",
+  "Save in your results folder": "Сохранить в папку результатов",
+  "Saved": "Сохранено",
+  "Where your results are saved": "Где сохраняются результаты",
+  "Change folder": "Сменить папку",
+  "Use the default folder": "Использовать папку по умолчанию",
+  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.": "Изображения, видео и GIF лежат в отдельных папках, а в имени — дата и начало вашего запроса. На том же диске, что и FramesUI, сохранённый результат не занимает лишнего места.",
+  "Save every result automatically": "Сохранять каждый результат автоматически",
+  "Every image, video and GIF you make goes to this folder.": "Каждое созданное изображение, видео и GIF попадает в эту папку.",
+  "Only what you save with the Save button goes to this folder. Everything stays in the History either way.": "В эту папку попадает только то, что вы сохраните кнопкой «Сохранить». В истории всё остаётся в любом случае.",
+  "One folder per month": "Отдельная папка на каждый месяц",
+  "Saving…": "Сохраняем…",
+  "{0} in the History are not in this folder yet.": "{0} из истории ещё нет в этой папке.",
+  "Save the {0} results from before": {
+    "one": "Сохранить {0} прежний результат",
+    "few": "Сохранить {0} прежних результата",
+    "many": "Сохранить {0} прежних результатов",
+    "other": "Сохранить {0} прежнего результата"
+  }
 }

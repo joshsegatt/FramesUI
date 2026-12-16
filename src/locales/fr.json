@@ -1053,5 +1053,29 @@
   "Upscale model": "Modèle d’agrandissement",
   "SeedVR2: recreates detail. Best quality.": "SeedVR2 : recrée les détails. La meilleure qualité.",
   "More detail": "Plus de détails",
-  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN : net et rapide, sur toute carte."
+  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN : net et rapide, sur toute carte.",
+  "Images": "Images",
+  "Videos": "Vidéos",
+  "GIFs": "GIF",
+  "Carousels": "Carrousels",
+  "Choose where to save your results": "Choisissez où enregistrer vos résultats",
+  "Could not save in the results folder. Choose another folder in Settings.": "Impossible d’enregistrer dans le dossier des résultats. Choisissez un autre dossier dans Paramètres.",
+  "Saved in your results folder.": "Enregistré dans votre dossier de résultats.",
+  "Saved in {0}. Click to show it in the folder.": "Enregistré dans {0}. Cliquez pour l’afficher dans le dossier.",
+  "Save in your results folder": "Enregistrer dans votre dossier de résultats",
+  "Saved": "Enregistré",
+  "Where your results are saved": "Où sont enregistrés vos résultats",
+  "Change folder": "Changer de dossier",
+  "Use the default folder": "Utiliser le dossier par défaut",
+  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.": "Images, vidéos et GIF vont dans des dossiers séparés, avec la date et le début de votre demande dans le nom. Sur le même disque que FramesUI, un résultat enregistré ne prend pas de place en plus.",
+  "Save every result automatically": "Enregistrer chaque résultat automatiquement",
+  "Every image, video and GIF you make goes to this folder.": "Chaque image, vidéo et GIF que vous créez va dans ce dossier.",
+  "Only what you save with the Save button goes to this folder. Everything stays in the History either way.": "Seul ce que vous enregistrez avec le bouton Enregistrer va dans ce dossier. Tout reste dans l’Historique de toute façon.",
+  "One folder per month": "Un dossier par mois",
+  "Saving…": "Enregistrement…",
+  "{0} in the History are not in this folder yet.": "{0} de l’Historique ne sont pas encore dans ce dossier.",
+  "Save the {0} results from before": {
+    "one": "Enregistrer le {0} résultat d’avant",
+    "other": "Enregistrer les {0} résultats d’avant"
+  }
 }

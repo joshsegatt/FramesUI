@@ -1,6 +1,6 @@
 // @ts-check
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, Notification, powerSaveBlocker, protocol, session, shell } from 'electron'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { checkpoints, options, runGraph, txt2img } from './engine/client.mjs'
@@ -17,6 +17,7 @@ import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_TEMPLATE
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { blendPatch, bounds, changedMask, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, paintedPatch, pastePrompt, roomAround } from './engine/edit.mjs'
 import { backdropPrompt, BACKDROPS, fillBlur } from './engine/backdrop.mjs'
+import { freeName, libraryPath } from './engine/library.mjs'
 import { letteringPrompt, MAX_LETTERING, MAX_TRIES, readPrompt, readSystem, readText, textScore } from './engine/lettering.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
@@ -115,12 +116,42 @@ const forScreen = list => list.map(({ graph: _, ...e }) => e)
  * @param {Entry[]} entries
  */
 function addHistory(entries) {
+  // Salvar automaticamente (Ajustes): cada resultado novo ganha a cópia na pasta da pessoa, organizada (src/engine/library.mjs).
+  if (readSettings().autoSave) for (const e of entries) if (!e.saved) e.saved = saveCopy(e) ?? undefined
   const old = new Map(readHistory().map(e => [e.file, e]))
   for (const e of entries) {
     if (old.get(e.file)?.fav) e.fav = true
     old.delete(e.file)
   }
   writeEntries(historyFile, [...entries, ...old.values()])
+}
+
+// Pasta de resultados da pessoa (src/engine/library.mjs). As provas usam uma pasta à parte (FRAMES_TEST_LIBRARY), para não encher
+// a pasta Imagens de quem roda.
+const libraryRoot = () => process.env.FRAMES_TEST_LIBRARY || readSettings().library || path.join(app.getPath('pictures'), 'FramesUI')
+const kindNames = () => ({ image: tr('Images'), video: tr('Videos'), gif: tr('GIFs') })
+/**
+ * Copia um resultado para a pasta da pessoa: um link do Windows no mesmo disco (não ocupa espaço), uma cópia em outro.
+ * Devolve onde ficou, ou null se o arquivo do resultado não está mais no disco ou a pasta não aceita.
+ * @param {Entry} e
+ */
+function saveCopy(e) {
+  const from = outputFile(e.file)
+  if (!existsSync(from)) return null
+  try {
+    const want = libraryPath(libraryRoot(), e, { names: kindNames(), byMonth: readSettings().byMonth })
+    const to = freeName(want, existsSync)
+    mkdirSync(path.dirname(to), { recursive: true })
+    try {
+      linkSync(from, to)
+    } catch {
+      copyFileSync(from, to)
+    }
+    return to
+  } catch (err) {
+    writeLog(`Library: could not save a result: ${inEnglish(err instanceof Error ? err.message : String(err))}`)
+    return null
+  }
 }
 
 /** @type {BrowserWindow | undefined} */
@@ -2292,7 +2323,10 @@ action(
   async ({ title, slides, caption = '', ext = 'jpg' }) => {
     // A prova (verify:carousel) diz a pasta por FRAMES_TEST_EXPORT_DIR, sem a janela de escolher.
     const forced = process.env.FRAMES_TEST_EXPORT_DIR
-    const pick = forced ? { canceled: false, filePaths: [forced] } : await dialog.showOpenDialog(/** @type {BrowserWindow} */ (win), { title: tr('Choose where to save the carousel'), properties: ['openDirectory', 'createDirectory'] })
+    // A janela abre na pasta de resultados da pessoa, em Carrosséis (cada carrossel numa pasta com o título dele).
+    const shelf = path.join(libraryRoot(), tr('Carousels'))
+    if (!forced) mkdirSync(shelf, { recursive: true })
+    const pick = forced ? { canceled: false, filePaths: [forced] } : await dialog.showOpenDialog(/** @type {BrowserWindow} */ (win), { title: tr('Choose where to save the carousel'), defaultPath: shelf, properties: ['openDirectory', 'createDirectory'] })
     if (pick.canceled || !pick.filePaths[0]) return null
     // Nome de pasta que o Windows aceita: sem caracteres proibidos, sem só pontos e sem os nomes reservados (CON, NUL…).
     const clean = String(title).replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/[. ]+$/, '').trim().slice(0, 60)
@@ -2361,9 +2395,56 @@ action('frames:download-cancel', { name: 'models.cancel-download', description: 
   downloads.get(name)?.abort(),
 )
 
-action('frames:reveal', { name: 'history.reveal', description: 'Show a result in Windows Explorer.', risk: 'read', ui: true, args: ['name'], input: obj({ name: str(300) }, ['name']) }, ({ name }) =>
-  shell.showItemInFolder(outputFile(name)),
-)
+// Mostrar na pasta: a cópia na pasta da pessoa, quando há; senão, o arquivo do Histórico.
+action('frames:reveal', { name: 'history.reveal', description: 'Show a result in Windows Explorer.', risk: 'read', ui: true, args: ['name'], input: obj({ name: str(300) }, ['name']) }, ({ name }) => {
+  const saved = readHistory().find(e => e.file === path.basename(String(name)))?.saved
+  shell.showItemInFolder(saved && existsSync(saved) ? saved : outputFile(name))
+})
+
+// Pasta de resultados: onde fica, salvar automaticamente, separar por mês, trocar de pasta, salvar um resultado e organizar os antigos.
+action('frames:library', { name: 'library.info', description: 'Where results are saved, and whether each one is saved there automatically.', risk: 'read', ui: true, input: obj() }, () => {
+  const s = readSettings()
+  return { folder: libraryRoot(), custom: !!s.library, auto: s.autoSave, byMonth: s.byMonth, unsaved: readHistory().filter(e => !(e.saved && existsSync(e.saved))).length }
+})
+action('frames:set-library', { name: 'library.set', description: 'Turn automatic saving or one folder per month on or off, or go back to the default folder.', risk: 'system', ui: true, args: ['...'], input: obj({ auto: bool, byMonth: bool, reset: bool }) }, ({ auto, byMonth, reset }) => {
+  const s = readSettings()
+  writeSettings({ ...s, ...(auto !== undefined ? { autoSave: !!auto } : {}), ...(byMonth !== undefined ? { byMonth: !!byMonth } : {}), ...(reset ? { library: '' } : {}) })
+})
+action('frames:library-pick', { name: 'library.pick', description: 'Choose the folder (or disk) where results are saved.', risk: 'system', ui: true, input: obj() }, async () => {
+  const pick = await dialog.showOpenDialog(/** @type {BrowserWindow} */ (win), { title: tr('Choose where to save your results'), defaultPath: libraryRoot(), properties: ['openDirectory', 'createDirectory'] })
+  if (pick.canceled || !pick.filePaths[0]) return null
+  writeSettings({ ...readSettings(), library: pick.filePaths[0] })
+  writeLog('Library: folder changed.')
+  return pick.filePaths[0]
+})
+action('frames:library-open', { name: 'library.open', description: 'Open the results folder in Windows Explorer.', risk: 'read', ui: true, input: obj() }, async () => {
+  mkdirSync(libraryRoot(), { recursive: true })
+  await shell.openPath(libraryRoot())
+})
+/** Grava no Histórico onde ficou a cópia de cada resultado salvo agora. @param {Map<string, string>} saved */
+const noteSaved = saved => writeEntries(historyFile, readHistory().map(e => (saved.has(e.file) ? { ...e, saved: saved.get(e.file) } : e)))
+action('frames:save-result', { name: 'library.save', description: 'Save one result from the history to the results folder.', risk: 'create', ui: true, args: ['name'], input: obj({ name: str(300) }, ['name']) }, ({ name }) => {
+  const entry = readHistory().find(e => e.file === path.basename(String(name)))
+  if (!entry) throw new Error(tr('That image is no longer in the history.'))
+  if (entry.saved && existsSync(entry.saved)) return entry.saved
+  const to = saveCopy(entry)
+  if (!to) throw new Error(tr('Could not save in the results folder. Choose another folder in Settings.'))
+  noteSaved(new Map([[entry.file, to]]))
+  return to
+})
+// Os resultados de antes (ou feitos com o salvar automático desligado) vão para a pasta de uma vez.
+action('frames:save-all', { name: 'library.save-all', description: 'Save every result of the history that is not in the results folder yet.', risk: 'create', ui: true, input: obj() }, () => {
+  /** @type {Map<string, string>} */
+  const saved = new Map()
+  for (const e of [...readHistory()].reverse()) {
+    if (e.saved && existsSync(e.saved)) continue
+    const to = saveCopy(e)
+    if (to) saved.set(e.file, to)
+  }
+  if (saved.size) noteSaved(saved)
+  writeLog(`Library: saved ${saved.size} earlier results.`)
+  return saved.size
+})
 
 // Página Modelos: tudo o que o motor enxerga no disco, por pasta, com tamanho e onde está.
 const MODEL_FOLDERS = ['checkpoints', 'diffusion_models', 'unet', 'loras', 'text_encoders', 'clip', 'vae', 'upscale_models', 'controlnet', 'model_patches', 'clip_vision', 'background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow']

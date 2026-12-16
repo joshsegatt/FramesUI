@@ -1,8 +1,8 @@
 // Ajustes: idioma, tradução do que a pessoa escreve, Wikipédia do Agente, modo de memória da placa, agentes de fora (MCP) e o
 // diagnóstico. O estado mora no App (outras telas usam o mesmo); aqui só a página.
-import type { Dispatch, ReactNode, SetStateAction } from 'react'
+import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { AgentsSettings } from './Agents'
-import { LANGS, msg, tr } from '../i18n.mjs'
+import { LANGS, msg, num, tr, trn } from '../i18n.mjs'
 import type { BootInfo, MemorySetting } from './frames.d.ts'
 
 export const MEMORY_MODES: { key: MemorySetting; label: string; text: string }[] = [
@@ -48,6 +48,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
           ))}
         </select>
       </div>
+      <Library onError={setError} />
       <h2>{tr('Write in your language')}</h2>
       <label className="switch">
         <input
@@ -106,5 +107,74 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
       <p className="muted">{tr('Copies versions, card, disk and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.')}</p>
       {diagButton}
     </section>
+  )
+}
+
+/**
+ * Onde salvar: a pasta (ou disco) dos resultados, separada em imagens, vídeos e GIFs, e se cada resultado vai para lá sozinho
+ * (desligado, só o que a pessoa salva com o botão Salvar). Os resultados de antes vão de uma vez.
+ */
+function Library({ onError }: { onError: (text: string) => void }) {
+  const [info, setInfo] = useState<{ folder: string; custom: boolean; auto: boolean; byMonth: boolean; unsaved: number } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const load = () => window.api.library().then(setInfo, () => {})
+  useEffect(() => {
+    void load()
+  }, [])
+  if (!info) return null
+  const set = (change: { auto?: boolean; byMonth?: boolean; reset?: boolean }) => window.api.setLibrary(change).then(load, err => onError(message(err)))
+  return (
+    <>
+      <h2>{tr('Where your results are saved')}</h2>
+      <div className="library-folder">
+        <code title={info.folder}>{info.folder}</code>
+        <button className="btn small" onClick={() => void window.api.libraryPick().then(load, err => onError(message(err)))}>
+          {tr('Change folder')}
+        </button>
+        <button className="btn small" onClick={() => void window.api.libraryOpen()}>
+          {tr('Open folder')}
+        </button>
+        {info.custom && (
+          <button className="btn small" onClick={() => void set({ reset: true })}>
+            {tr('Use the default folder')}
+          </button>
+        )}
+      </div>
+      <p className="muted">{tr('Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.')}</p>
+      <label className="switch">
+        <input type="checkbox" role="switch" checked={info.auto} onChange={e => void set({ auto: e.target.checked })} />
+        <span className="track" aria-hidden="true" />
+        {tr('Save every result automatically')}
+      </label>
+      <p className="muted">{info.auto ? tr('Every image, video and GIF you make goes to this folder.') : tr('Only what you save with the Save button goes to this folder. Everything stays in the History either way.')}</p>
+      <label className="switch">
+        <input type="checkbox" role="switch" checked={info.byMonth} onChange={e => void set({ byMonth: e.target.checked })} />
+        <span className="track" aria-hidden="true" />
+        {tr('One folder per month')}
+      </label>
+      {info.unsaved > 0 && (
+        <div className="library-folder">
+          <button
+            className="btn small"
+            disabled={busy}
+            aria-busy={busy}
+            onClick={async () => {
+              setBusy(true)
+              try {
+                await window.api.saveAll()
+                await load()
+              } catch (err) {
+                onError(message(err))
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            {busy ? tr('Saving…') : trn(info.unsaved, 'Save the {0} result from before', 'Save the {0} results from before')}
+          </button>
+          <small className="muted">{tr('{0} in the History are not in this folder yet.', num(info.unsaved))}</small>
+        </div>
+      )}
+    </>
   )
 }

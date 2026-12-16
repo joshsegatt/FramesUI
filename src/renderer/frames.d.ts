@@ -83,6 +83,8 @@ export interface Entry {
   /** Carrossel: de qual carrossel e em que posição saiu. */
   carousel?: string
   slide?: number
+  /** Onde ficou a cópia na pasta de resultados da pessoa (Salvar, ou salvar automaticamente). */
+  saved?: string
   /** Editar: o que mudou (máscara cinza na pasta de entrada), para mostrar por cima do resultado. */
   changed?: string
   /** Modo Texto do Editar: a frase pedida, o que o modelo de visão leu (null: não conferido), se bate e quantas tentativas. */
@@ -483,6 +485,13 @@ declare global {
   agentCancel(): Promise<void>
   agentStep(run: string, input: { step: AgentStep; source: string | null; template: string | null; model: string; extra?: { file: string; kind: string }[]; pins?: AgentPin[] }): Promise<Entry | Entry[]>
   /** Conversas do Agente guardadas no disco e o que ele lembra. */
+  /** Pasta de resultados: onde fica, salvar automaticamente, por mês, quantos resultados ainda não estão lá. */
+  library(): Promise<{ folder: string; custom: boolean; auto: boolean; byMonth: boolean; unsaved: number }>
+  setLibrary(input: { auto?: boolean; byMonth?: boolean; reset?: boolean }): Promise<void>
+  libraryPick(): Promise<string | null>
+  libraryOpen(): Promise<void>
+  saveResult(name: string): Promise<string>
+  saveAll(): Promise<number>
   agentChats(): Promise<{ memory: string[]; chats: AgentChatInfo[]; last: { id: string; turns: unknown[] } | null }>
   agentChat(input: { id: string }): Promise<{ id: string; turns: unknown[] } | null>
   agentChatSave(input: { id: string; title: string; turns: unknown[]; memory: string[] }): Promise<void>

@@ -1053,5 +1053,29 @@
   "Upscale model": "Modell zum Vergrößern",
   "SeedVR2: recreates detail. Best quality.": "SeedVR2: erzeugt Details neu. Beste Qualität.",
   "More detail": "Mehr Details",
-  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN: scharf und schnell, auf jeder Karte."
+  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN: scharf und schnell, auf jeder Karte.",
+  "Images": "Bilder",
+  "Videos": "Videos",
+  "GIFs": "GIFs",
+  "Carousels": "Karussells",
+  "Choose where to save your results": "Wähle, wo deine Ergebnisse gespeichert werden",
+  "Could not save in the results folder. Choose another folder in Settings.": "Speichern im Ergebnisordner nicht möglich. Wähle in den Einstellungen einen anderen Ordner.",
+  "Saved in your results folder.": "In deinem Ergebnisordner gespeichert.",
+  "Saved in {0}. Click to show it in the folder.": "Gespeichert in {0}. Klicke, um es im Ordner zu zeigen.",
+  "Save in your results folder": "In deinem Ergebnisordner speichern",
+  "Saved": "Gespeichert",
+  "Where your results are saved": "Wo deine Ergebnisse gespeichert werden",
+  "Change folder": "Ordner ändern",
+  "Use the default folder": "Standardordner verwenden",
+  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.": "Bilder, Videos und GIFs kommen in getrennte Ordner, mit dem Datum und dem Anfang deiner Anfrage im Namen. Auf demselben Laufwerk wie FramesUI braucht ein gespeichertes Ergebnis keinen zusätzlichen Platz.",
+  "Save every result automatically": "Jedes Ergebnis automatisch speichern",
+  "Every image, video and GIF you make goes to this folder.": "Jedes Bild, Video und GIF, das du erstellst, kommt in diesen Ordner.",
+  "Only what you save with the Save button goes to this folder. Everything stays in the History either way.": "Nur was du mit dem Speichern-Knopf speicherst, kommt in diesen Ordner. Alles bleibt so oder so im Verlauf.",
+  "One folder per month": "Ein Ordner pro Monat",
+  "Saving…": "Wird gespeichert…",
+  "{0} in the History are not in this folder yet.": "{0} aus dem Verlauf sind noch nicht in diesem Ordner.",
+  "Save the {0} results from before": {
+    "one": "Das {0} frühere Ergebnis speichern",
+    "other": "Die {0} früheren Ergebnisse speichern"
+  }
 }

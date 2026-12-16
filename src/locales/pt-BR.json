@@ -1053,5 +1053,29 @@
   "Upscale model": "Modelo de ampliar",
   "SeedVR2: recreates detail. Best quality.": "SeedVR2: recria o detalhe. A melhor qualidade.",
   "More detail": "Mais detalhe",
-  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN: nítido e rápido, em qualquer placa."
+  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN: nítido e rápido, em qualquer placa.",
+  "Images": "Imagens",
+  "Videos": "Vídeos",
+  "GIFs": "GIFs",
+  "Carousels": "Carrosséis",
+  "Choose where to save your results": "Escolha onde salvar seus resultados",
+  "Could not save in the results folder. Choose another folder in Settings.": "Não deu para salvar na pasta de resultados. Escolha outra pasta em Ajustes.",
+  "Saved in your results folder.": "Salvo na sua pasta de resultados.",
+  "Saved in {0}. Click to show it in the folder.": "Salvo em {0}. Clique para ver na pasta.",
+  "Save in your results folder": "Salvar na sua pasta de resultados",
+  "Saved": "Salvo",
+  "Where your results are saved": "Onde seus resultados ficam salvos",
+  "Change folder": "Mudar pasta",
+  "Use the default folder": "Usar a pasta padrão",
+  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.": "Imagens, vídeos e GIFs vão em pastas separadas, com a data e o começo do que você pediu no nome. No mesmo disco do FramesUI, um resultado salvo não ocupa espaço a mais.",
+  "Save every result automatically": "Salvar cada resultado automaticamente",
+  "Every image, video and GIF you make goes to this folder.": "Toda imagem, vídeo e GIF que você fizer vai para esta pasta.",
+  "Only what you save with the Save button goes to this folder. Everything stays in the History either way.": "Só o que você salvar com o botão Salvar vai para esta pasta. Tudo continua no Histórico de qualquer jeito.",
+  "One folder per month": "Uma pasta por mês",
+  "Saving…": "Salvando…",
+  "{0} in the History are not in this folder yet.": "{0} do Histórico ainda não estão nesta pasta.",
+  "Save the {0} results from before": {
+    "one": "Salvar o {0} resultado de antes",
+    "other": "Salvar os {0} resultados de antes"
+  }
 }

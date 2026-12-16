@@ -1035,5 +1035,28 @@
   "Upscale model": "放大模型",
   "SeedVR2: recreates detail. Best quality.": "SeedVR2：重建细节，画质最好。",
   "More detail": "更多细节",
-  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN：清晰快速，任何显卡都能用。"
+  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN：清晰快速，任何显卡都能用。",
+  "Images": "图片",
+  "Videos": "视频",
+  "GIFs": "GIF",
+  "Carousels": "轮播",
+  "Choose where to save your results": "选择保存结果的位置",
+  "Could not save in the results folder. Choose another folder in Settings.": "无法保存到结果文件夹。请在设置中选择其他文件夹。",
+  "Saved in your results folder.": "已保存到结果文件夹。",
+  "Saved in {0}. Click to show it in the folder.": "已保存到 {0}。点击在文件夹中显示。",
+  "Save in your results folder": "保存到结果文件夹",
+  "Saved": "已保存",
+  "Where your results are saved": "结果保存位置",
+  "Change folder": "更改文件夹",
+  "Use the default folder": "使用默认文件夹",
+  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.": "图片、视频和 GIF 分开存放，文件名包含日期和你请求的开头。与 FramesUI 在同一磁盘时，保存的结果不额外占用空间。",
+  "Save every result automatically": "自动保存每个结果",
+  "Every image, video and GIF you make goes to this folder.": "你生成的每张图片、每个视频和 GIF 都会保存到这个文件夹。",
+  "Only what you save with the Save button goes to this folder. Everything stays in the History either way.": "只有用“保存”按钮保存的内容才会放进这个文件夹。所有结果都会保留在历史记录中。",
+  "One folder per month": "每月一个文件夹",
+  "Saving…": "正在保存…",
+  "{0} in the History are not in this folder yet.": "历史记录中有 {0} 个结果还不在这个文件夹里。",
+  "Save the {0} results from before": {
+    "other": "保存之前的 {0} 个结果"
+  }
 }

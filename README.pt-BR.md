@@ -87,6 +87,8 @@ Mais de 270 fluxos do motor, organizados por objetivo: criar imagem, editar imag
 
 Tudo o que você gera fica no **Histórico**, sem limite, e dá para achar por uma palavra do texto ou pelo modelo. O que você marca com a estrela fica nos **Favoritos**.
 
+Cada resultado também fica salvo, organizado, numa pasta que você escolhe (por padrão `Imagens\FramesUI`): imagens, vídeos e GIFs em pastas separadas, uma por mês, com a data e o começo do que você pediu no nome do arquivo. Desligue o salvar automático para guardar só o que você salvar com o botão **Salvar**.
+
 ### Ampliar
 
 **Ampliar** aumenta um resultado, ou uma foto sua (arraste ou cole), em 2x ou 4x recriando o detalhe, e mostra a original e a ampliada lado a lado. Na primeira vez ele baixa o modelo que faz isso (3,7 GB). **Rápido** usa o Real-ESRGAN (67 MB): nítido em segundos em qualquer placa, o padrão nas placas com menos de 8 GB.

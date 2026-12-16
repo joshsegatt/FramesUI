@@ -14,7 +14,7 @@ import { pngText } from '../renderer/flow/import.mjs'
  *   fav?: boolean, kind?: 'video', tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop', mask?: string | null,
  *   expand?: { format: import('./expand.mjs').ExpandFormat, anchor?: import('./expand.mjs').ExpandAnchor, text: string, english?: string }, light?: { name: import('./relight.mjs').Light | null, text: string, english?: string, from?: import('./relight.mjs').LightFrom }, startSize?: [number, number], factor?: 2 | 4, duration?: number, graph?: Record<string, unknown>, engine?: string, params?: Record<string, unknown>, startImage?: string | null, parent?: string, carousel?: string, slide?: number,
  *   backdrop?: { kind: import('./backdrop.mjs').Backdrop, color?: string, text?: string, english?: string },
- *   changed?: string, lettering?: { text: string, read: string | null, ok: boolean | null, tries: number } }} Entry
+ *   saved?: string, changed?: string, lettering?: { text: string, read: string | null, ok: boolean | null, tries: number } }} Entry
  */
 
 /** Histórico do disco, só com o que ainda existe na pasta de saída. @param {string} file @param {string} outputDir @returns {Entry[]} */

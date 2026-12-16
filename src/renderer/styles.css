@@ -4340,3 +4340,23 @@ input[type='checkbox']:checked {
 .menu.upscale .upscale-engine {
   margin: 4px 6px 6px;
 }
+
+/* Ajustes: a pasta de resultados, com os botões ao lado. */
+.library-folder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.library-folder code {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 7px 10px;
+  border-radius: var(--r-s);
+  background: var(--well);
+  box-shadow: var(--well-shadow);
+  color: var(--text);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

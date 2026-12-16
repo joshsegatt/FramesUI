@@ -87,6 +87,8 @@ More than 270 workflows from the engine, organized by goal: create image, edit i
 
 Everything you generate stays in **History**, with no limit, and you find it by a word of the text or by the model. What you star stays in **Favorites**.
 
+Each result is also saved, organized, in a folder you choose (by default `Pictures\FramesUI`): images, videos and GIFs in separate folders, one per month, with the date and the start of what you asked in the file name. Turn off automatic saving to keep only what you save with the **Save** button.
+
 ### Upscale
 
 **Upscale** enlarges a result, or a photo of yours (drag it in or paste it), 2x or 4x by recreating the detail, and shows the original and the upscaled version side by side. The first time, it downloads the model that does it (3.7 GB). **Fast** uses Real-ESRGAN instead (67 MB): sharp in seconds on any card, the default on cards under 8 GB.

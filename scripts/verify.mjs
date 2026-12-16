@@ -220,6 +220,16 @@ try {
   await js('document.querySelectorAll(".recent .grid button")[0].click()')
   await sleep(400)
 
+  // Pasta de resultados (Ajustes > Onde salvar): com o salvar automático, que vem ligado, a imagem gerada já está lá, em Imagens/<ano-mês>,
+  // com data, hora e o começo do pedido no nome. As provas usam uma pasta à parte (FRAMES_TEST_LIBRARY, em cdp.mjs).
+  {
+    const lib = await js('window.api.library()')
+    if (!lib.auto) throw new Error('Salvar automaticamente deveria vir ligado.')
+    const salvo = await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Salvo")?.title ?? ""')
+    const arquivo = /^Salvo em (.+)\. Clique/.exec(salvo)?.[1] ?? ''
+    console.log('pasta de resultados:', lib.folder, '|', arquivo)
+    if (!/[\\/]Imagens[\\/]\d{4}-\d{2}[\\/]\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}/.test(arquivo) || !existsSync(arquivo)) throw new Error('A imagem gerada deveria estar salva na pasta de resultados, em Imagens e na pasta do mês: ' + salvo)
+  }
   // Ampliar um resultado: entra na fila, mostra a original enquanto trabalha e abre lado a lado com ela.
   await waitFor('botão Ampliar', '!!document.querySelector("[popovertarget=upscale]")', 20)
   const antes = await js('document.querySelector(".caption-meta").innerText.match(/(\\d+)×(\\d+)/).slice(1).map(Number)')

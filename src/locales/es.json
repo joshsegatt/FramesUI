@@ -1053,5 +1053,29 @@
   "Upscale model": "Modelo para ampliar",
   "SeedVR2: recreates detail. Best quality.": "SeedVR2: recrea el detalle. La mejor calidad.",
   "More detail": "Más detalle",
-  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN: nítido y rápido, en cualquier tarjeta."
+  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN: nítido y rápido, en cualquier tarjeta.",
+  "Images": "Imágenes",
+  "Videos": "Vídeos",
+  "GIFs": "GIF",
+  "Carousels": "Carruseles",
+  "Choose where to save your results": "Elige dónde guardar tus resultados",
+  "Could not save in the results folder. Choose another folder in Settings.": "No se pudo guardar en la carpeta de resultados. Elige otra carpeta en Ajustes.",
+  "Saved in your results folder.": "Guardado en tu carpeta de resultados.",
+  "Saved in {0}. Click to show it in the folder.": "Guardado en {0}. Haz clic para verlo en la carpeta.",
+  "Save in your results folder": "Guardar en tu carpeta de resultados",
+  "Saved": "Guardado",
+  "Where your results are saved": "Dónde se guardan tus resultados",
+  "Change folder": "Cambiar carpeta",
+  "Use the default folder": "Usar la carpeta predeterminada",
+  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.": "Las imágenes, los vídeos y los GIF van en carpetas separadas, con la fecha y el inicio de lo que pediste en el nombre. En el mismo disco que FramesUI, un resultado guardado no ocupa espacio extra.",
+  "Save every result automatically": "Guardar cada resultado automáticamente",
+  "Every image, video and GIF you make goes to this folder.": "Cada imagen, vídeo y GIF que hagas va a esta carpeta.",
+  "Only what you save with the Save button goes to this folder. Everything stays in the History either way.": "Solo lo que guardes con el botón Guardar va a esta carpeta. Todo sigue en el Historial igualmente.",
+  "One folder per month": "Una carpeta por mes",
+  "Saving…": "Guardando…",
+  "{0} in the History are not in this folder yet.": "{0} del Historial aún no están en esta carpeta.",
+  "Save the {0} results from before": {
+    "one": "Guardar el {0} resultado anterior",
+    "other": "Guardar los {0} resultados anteriores"
+  }
 }
