@@ -349,6 +349,7 @@ declare global {
   lang: LangInfo
   setLang(setting: string): Promise<LangInfo>
   boot(): Promise<BootInfo>
+  modelLists(): Promise<{ models: string[]; loras: string[] } | null>
       history(): Promise<Entry[]>
       status(): Promise<Status | null>
       /** run: id do pedido, dado pela interface (andamento em onRun, cancelar com cancel). */

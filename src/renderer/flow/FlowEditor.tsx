@@ -35,7 +35,7 @@ import {
   Plus,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react'
-import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { txt2img } from '../../engine/client.mjs'
 import type { Entry, ExtensionInfo } from '../frames'
 import {
@@ -489,6 +489,28 @@ type EditorProps = {
 }
 type Run = { id: string; label: string; state: 'waiting' | 'running' | 'done' | 'error' | 'canceled'; progress?: { done: number; total: number }; text?: string; thumb?: string }
 
+// A fila do editor fica fora do componente: trocar de aba desmonta o editor, e as execuções seguem rodando no motor.
+// Sem isso, voltar à aba mostrava a fila vazia, sem "Cancelar tudo" nem o resultado do que terminou.
+let runList: Run[] = []
+const runListeners = new Set<() => void>()
+const runStore = {
+  get: () => runList,
+  set: (fn: (list: Run[]) => Run[]) => {
+    const next = fn(runList)
+    if (next === runList) return
+    runList = next
+    runListeners.forEach(l => l())
+  },
+  subscribe: (l: () => void) => {
+    runListeners.add(l)
+    return () => void runListeners.delete(l)
+  },
+}
+window.api.onFlow(ev => {
+  if (ev.type === 'start') runStore.set(list => list.map(r => (r.id === ev.run ? { ...r, state: 'running' } : r)))
+  else if (ev.type === 'progress') runStore.set(list => list.map(r => (r.id === ev.run ? { ...r, progress: { done: ev.done, total: ev.total } } : r)))
+})
+
 // Zoom em %, com aproximar, afastar e ajustar. Componente à parte: só ele redesenha a cada passo de zoom.
 function ZoomControls() {
   const zoom = useViewportStore(s => Math.round(s.transform[2] * 100))
@@ -524,7 +546,8 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
   const [name, setName] = useState(initial.name)
   const [palette, setPalette] = useState<{ x: number; y: number } | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [runs, setRuns] = useState<Run[]>([])
+  const runs = useSyncExternalStore(runStore.subscribe, runStore.get)
+  const setRuns = runStore.set
   const [note, setNote] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null)
   // Extensões da lista do Frames que trazem nós que faltam no fluxo aberto.
   const [needs, setNeeds] = useState<ExtensionInfo[]>([])
@@ -826,10 +849,9 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
     () =>
       window.api.onFlow(ev => {
         // Execução de um fluxo que já não está aberto: só a fila se atualiza, os nós não.
+        // Começo e andamento de cada execução vão para a fila em runStore (vale mesmo com o editor fechado).
         const current = runGeneration.current.get(ev.run) === generation.current
-        if (ev.type === 'start') setRuns(list => list.map(r => (r.id === ev.run ? { ...r, state: 'running' } : r)))
-        else if (ev.type === 'progress') setRuns(list => list.map(r => (r.id === ev.run ? { ...r, progress: { done: ev.done, total: ev.total } } : r)))
-        else if (!current) return
+        if (ev.type === 'start' || ev.type === 'progress' || !current) return
         else if (ev.type === 'node') patchNodes(n => (n.id === ev.node ? { status: 'running' } : n.data.status === 'running' ? { status: 'done' } : null))
         else if (ev.type === 'stopped') patchNodes(n => (n.data.status === 'running' ? { status: undefined } : null))
         else if (ev.type === 'time') patchNodes(n => (n.id === ev.node ? { ms: ev.ms, cached: false } : null))

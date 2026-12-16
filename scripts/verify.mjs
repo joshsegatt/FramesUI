@@ -774,7 +774,7 @@ try {
       console.log('LTX gerado:', await js('document.querySelector(".caption-meta").innerText'), '| duração do arquivo:', await js('document.querySelector(".result video").duration.toFixed(2)'))
     }
     await shot('49-ltx')
-    await js('[...document.querySelectorAll(".app-links .link")].find(b => b.innerText === "Fechar fluxo").click()')
+    await js('[...document.querySelectorAll(".app-links button")].find(b => b.innerText === "Fechar fluxo").click()')
     await sleep(400)
   }
   await js('document.querySelectorAll(".top .tabs button")[0].click()')
@@ -814,7 +814,7 @@ try {
   // "Usar configurações" de um resultado sem referências tira as fotos: senão o próximo Gerar sairia do Klein com elas.
   await clickResult('Usar ajustes')
   await waitFor('fluxo de volta', '!!document.querySelector(".app-head")', 10)
-  await js('[...document.querySelectorAll(".app-links .link")].find(b => b.innerText === "Fechar fluxo").click()')
+  await js('[...document.querySelectorAll(".app-links button")].find(b => b.innerText === "Fechar fluxo").click()')
   await waitFor('Referências vazias depois de Usar configurações', '!document.querySelector(".app-head") && !!document.querySelector(".panel .refs-field") && !document.querySelector(".panel .refs")', 10)
   console.log('referências: Usar como referência fecha o fluxo; Usar configurações tira as fotos')
   // Fluxo com modelos faltando: aviso único com total, cabe na placa e Baixar tudo (nada é baixado aqui).
@@ -825,7 +825,7 @@ try {
   await waitFor('aviso de modelos faltando', '!!document.querySelector(".app-missing") && [...document.querySelectorAll(".app-missing .btn")].some(b => b.innerText.includes("Baixar tudo"))', 10)
   console.log('modelos faltando:', await js('document.querySelector(".app-missing").innerText.replace(/\\n/g, " · ")'), '| Gerar habilitado:', await js('!document.querySelector(".composer .btn.primary").disabled'))
   await shot('36-baixar-tudo')
-  await js('[...document.querySelectorAll(".app-links .link")].find(b => b.innerText === "Fechar fluxo").click()')
+  await js('[...document.querySelectorAll(".app-links button")].find(b => b.innerText === "Fechar fluxo").click()')
   await sleep(400)
 
   // Modelos: tudo no disco por categoria, com quem fez, selos, tamanho e cabe na placa; remover um arquivo de teste (nenhum modelo de verdade).

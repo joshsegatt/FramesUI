@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('api', {
   lang: ipcRenderer.sendSync('frames:lang'),
   setLang: call('frames:set-lang'),
   boot: call('frames:boot'),
+  modelLists: call('frames:model-lists'),
   history: call('frames:history'),
   status: call('frames:status'),
   generate: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:generate', run, input),

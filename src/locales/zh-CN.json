@@ -403,7 +403,7 @@
   "The engine is still using that model. Try again in a few seconds.": "引擎仍在使用该模型，请几秒后再试。",
   "The engine lost this job. Try again.": "引擎丢失了此任务，请重试。",
   "The engine package arrived incomplete.": "引擎包不完整。",
-  "The engine refused the first frame.": "引擎拒绝了首帧。",
+  "The engine refused the image.": "引擎拒绝了这张图像。",
   "The engine refused the request ({0}).": "引擎拒绝了请求（{0}）。",
   "The engine refused the request.": "引擎拒绝了请求。",
   "The engine started without an extension: see why": "引擎在没有某个扩展的情况下启动：查看原因",
@@ -423,7 +423,7 @@
   "The generation failed": "生成失败",
   "The graphics card ran out of memory. Use Draft quality, fewer images at a time, or Economy mode in Settings.": "显卡显存不足。请使用草稿质量、一次生成更少的图像，或在设置中使用节省模式。",
   "The image \"{0}\" does not contain a workflow.": "图像“{0}”中不包含工作流。",
-  "The image is invalid or too large (up to 25 MB).": "图像无效或过大（最大 25 MB）。",
+  "The image is invalid or too large (up to {0} MB).": "图像无效或过大（最大 {0} MB）。",
   "The image shows up here after you run.": "运行后，图像会显示在这里。",
   "The image starts on its own when it finishes. You can change the text until then.": "下载完成后会自动开始生成。在此之前可以修改文字。",
   "The input \"{0}\" is not connected.": "输入“{0}”未连接。",
@@ -831,5 +831,9 @@
   "Answers": "回答",
   "Try again: {0}": "再试一次：{0}",
   "Try again from step {0}": "从第 {0} 步重试",
-  "Step {0}": "第 {0} 步"
+  "Step {0}": "第 {0} 步",
+  "Close Edit before opening another photo, or the painting is lost.": "请先关闭编辑再打开其他照片，否则涂抹的区域会丢失。",
+  "Fixed seed: {0}": "固定种子：{0}",
+  "Use a random seed": "使用随机种子",
+  "seed {0}": "种子 {0}"
 }

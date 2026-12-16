@@ -59,6 +59,10 @@ export function Editor({ url, alt, width, height, strokes, onStrokes, onClose }:
   const live = useRef<Stroke | null>(null)
   const { w, h } = paintSize(width, height)
   const [erase, setErase] = useState(false)
+  // Limpar ou desfazer tudo: sem pintura, a borracha (desligada) não pode continuar escolhida.
+  useEffect(() => {
+    if (!strokes.length) setErase(false)
+  }, [strokes.length])
   // Grossura em % do lado maior da imagem.
   const [brush, setBrush] = useState(7)
   const size = (Math.max(w, h) * brush) / 100

@@ -75,3 +75,9 @@ test('fluxo com chave de reescrever: a descrição é o texto que ela recebe, n�
   const [rewrite] = byType(prompt, 'ComfySwitchNode')
   assert.equal(prompt[rewrite.inputs.on_false[0]].inputs.value, 'uma raposa')
 })
+
+test('Qwen-Image 2.1 Turbo salva com SaveImageAdvanced: é fluxo de imagem, não "áudio, 3D ou texto"', () => {
+  const spec = appSpec(fixture('image_qwen_image_2_1_turbo_t2i'), info)
+  assert.equal(spec.output, 'image')
+  assert.doesNotMatch(String(spec.unsupported), /audio/)
+})

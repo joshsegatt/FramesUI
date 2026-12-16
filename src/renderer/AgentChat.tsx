@@ -285,7 +285,8 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   async function send(words: string, retry = false) {
     const request = words.trim()
     // Um pedido por vez: enquanto um plano roda, o próximo espera (pensar e escolher a imagem dividem o mesmo cancelar).
-    if (!request || busy || running) return
+    // Sem modelo de texto local: Enter não manda (o botão já fica desligado).
+    if (!request || busy || running || !info?.brain) return
     setText('')
     stick.current = true
     const history = turns
@@ -546,7 +547,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                     </ol>
                     {t.state === 'ready' && (
                       <div className="agent-actions">
-                        <button className="btn primary" onClick={() => run(t.id, t.plan!, t.request ?? '')} disabled={running}>
+                        <button className="btn primary" onClick={() => run(t.id, t.plan!, t.request ?? '')} disabled={busy || running || t.id !== turns[turns.length - 1]?.id}>
                           <PlayIcon size={15} weight="fill" />
                           {trn(t.plan!.steps.length, 'Run {0} step', 'Run {0} steps')}
                         </button>

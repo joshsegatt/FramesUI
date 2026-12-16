@@ -404,7 +404,7 @@
   "The engine is still using that model. Try again in a few seconds.": "O motor ainda está usando esse modelo. Tente de novo em alguns segundos.",
   "The engine lost this job. Try again.": "O motor perdeu esta tarefa. Tente de novo.",
   "The engine package arrived incomplete.": "O pacote do motor veio incompleto.",
-  "The engine refused the first frame.": "O motor recusou o primeiro quadro.",
+  "The engine refused the image.": "O motor recusou a imagem.",
   "The engine refused the request ({0}).": "O motor recusou o pedido ({0}).",
   "The engine refused the request.": "O motor recusou o pedido.",
   "The engine started without an extension: see why": "O motor ligou sem uma extensão: ver o motivo",
@@ -424,7 +424,7 @@
   "The generation failed": "A geração falhou",
   "The graphics card ran out of memory. Use Draft quality, fewer images at a time, or Economy mode in Settings.": "A placa de vídeo ficou sem memória. Use a qualidade Rascunho, menos imagens por vez ou o modo Economia em Ajustes.",
   "The image \"{0}\" does not contain a workflow.": "A imagem “{0}” não contém um fluxo.",
-  "The image is invalid or too large (up to 25 MB).": "Imagem inválida ou grande demais (até 25 MB).",
+  "The image is invalid or too large (up to {0} MB).": "Imagem inválida ou grande demais (até {0} MB).",
   "The image shows up here after you run.": "A imagem aparece aqui depois de executar.",
   "The image starts on its own when it finishes. You can change the text until then.": "A imagem começa sozinha quando ele terminar. Até lá, você pode mudar o texto.",
   "The input \"{0}\" is not connected.": "A entrada “{0}” não está conectada.",
@@ -846,5 +846,9 @@
   "Answers": "Respostas",
   "Try again: {0}": "Tentar de novo: {0}",
   "Try again from step {0}": "Tentar de novo do passo {0}",
-  "Step {0}": "Passo {0}"
+  "Step {0}": "Passo {0}",
+  "Close Edit before opening another photo, or the painting is lost.": "Feche o Editar antes de abrir outra foto, senão a pintura se perde.",
+  "Fixed seed: {0}": "Seed fixa: {0}",
+  "Use a random seed": "Usar seed aleatória",
+  "seed {0}": "seed {0}"
 }

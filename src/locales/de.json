@@ -404,7 +404,7 @@
   "The engine is still using that model. Try again in a few seconds.": "Die Engine verwendet dieses Modell noch. Versuch es in ein paar Sekunden noch einmal.",
   "The engine lost this job. Try again.": "Die Engine hat diesen Auftrag verloren. Versuch es noch einmal.",
   "The engine package arrived incomplete.": "Das Engine-Paket ist unvollständig angekommen.",
-  "The engine refused the first frame.": "Die Engine hat das erste Bild abgelehnt.",
+  "The engine refused the image.": "Die Engine hat das Bild abgelehnt.",
   "The engine refused the request ({0}).": "Die Engine hat die Anfrage abgelehnt ({0}).",
   "The engine refused the request.": "Die Engine hat die Anfrage abgelehnt.",
   "The engine started without an extension: see why": "Die Engine ist ohne eine Erweiterung gestartet: Grund ansehen",
@@ -424,7 +424,7 @@
   "The generation failed": "Die Generierung ist fehlgeschlagen",
   "The graphics card ran out of memory. Use Draft quality, fewer images at a time, or Economy mode in Settings.": "Der Grafikkarte ist der Speicher ausgegangen. Wähle die Qualität Entwurf, weniger Bilder auf einmal oder den Sparmodus in den Einstellungen.",
   "The image \"{0}\" does not contain a workflow.": "Das Bild „{0}“ enthält keinen Workflow.",
-  "The image is invalid or too large (up to 25 MB).": "Das Bild ist ungültig oder zu groß (bis 25 MB).",
+  "The image is invalid or too large (up to {0} MB).": "Das Bild ist ungültig oder zu groß (bis {0} MB).",
   "The image shows up here after you run.": "Das Bild erscheint hier nach der Ausführung.",
   "The image starts on its own when it finishes. You can change the text until then.": "Das Bild startet danach von selbst. Bis dahin kannst du den Text noch ändern.",
   "The input \"{0}\" is not connected.": "Der Eingang „{0}“ ist nicht verbunden.",
@@ -846,5 +846,9 @@
   "Answers": "Antworten",
   "Try again: {0}": "Erneut versuchen: {0}",
   "Try again from step {0}": "Ab Schritt {0} erneut versuchen",
-  "Step {0}": "Schritt {0}"
+  "Step {0}": "Schritt {0}",
+  "Close Edit before opening another photo, or the painting is lost.": "Schließe Bearbeiten, bevor du ein anderes Foto öffnest, sonst geht die Bemalung verloren.",
+  "Fixed seed: {0}": "Fester Seed: {0}",
+  "Use a random seed": "Zufälligen Seed verwenden",
+  "seed {0}": "Seed {0}"
 }

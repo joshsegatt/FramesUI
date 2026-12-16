@@ -238,6 +238,8 @@ export function App() {
   const [away, setAway] = useState<Run['view'] | null>(null)
   const awayRef = useRef(away)
   awayRef.current = away
+  const runsRef = useRef(runs)
+  runsRef.current = runs
   const busy = runs.length > 0
   const [now, setNow] = useState(0)
   const [error, setError] = useState('')
@@ -246,6 +248,8 @@ export function App() {
   const [shown, setShown] = useState<{ image: Entry | null; video: Entry | null }>({ image: null, video: null })
   const show = (e: Entry) => setShown(s => ({ ...s, [e.kind === 'video' ? 'video' : 'image']: e }))
   const [copied, setCopied] = useState(false)
+  // Aviso curto no pé da tela (o menu que pediu já fechou): "Imagem copiada".
+  const [toast, setToast] = useState('')
   // Aviso de fim para o leitor de tela (a linha de status só fala no começo, a cada 25% e no fim).
   const [announce, setAnnounce] = useState('')
   // Excluir pede confirmação no próprio rodapé do resultado.
@@ -386,7 +390,11 @@ export function App() {
       window.api.onUpdate(setUpdate),
       window.api.onRun(ev => setRuns(list => onRunEvent(list, ev))),
       // Geração pedida por um agente (MCP): entra na fila como as da janela, sem tirar a pessoa do que ela está vendo.
-      window.api.onAgentRun(ev => setRuns(list => [...list, newRun(ev.run, ev.view, ev.label)])),
+      window.api.onAgentRun(ev => {
+        // Sem geração da própria pessoa nessa aba, o palco fica no que ela está vendo (away), e o resultado não o toma.
+        if (!runsRef.current.some(r => r.view === ev.view)) setAway(ev.view)
+        setRuns(list => [...list, newRun(ev.run, ev.view, ev.label)])
+      }),
       window.api.onAgentDone(ev => agentDoneRef.current(ev)),
       window.api.onOpen(e => openRef.current(e)),
     ]
@@ -403,6 +411,19 @@ export function App() {
     const timer = setInterval(read, 3000)
     return () => clearInterval(timer)
   }, [boot])
+
+  // Checkpoint ou LoRA posto na pasta pelo Explorador: ao voltar para a janela, as listas são lidas de novo.
+  const booted = !!boot
+  useEffect(() => {
+    if (!booted) return
+    const refresh = () =>
+      window.api
+        .modelLists()
+        .then(lists => lists && setBoot(b => (b ? { ...b, ...lists } : b)))
+        .catch(() => {})
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [booted])
 
   useEffect(() => {
     if (!boot) return
@@ -726,6 +747,11 @@ export function App() {
       return true
     } catch (err) {
       setError(message(err))
+      // Falhou ou foi cancelada: a foto do PC volta ao palco, em vez de sumir e precisar ser escolhida de novo.
+      if (!saved) {
+        setPhoto(now => now ?? { ...from, url: URL.createObjectURL(new Blob([from.bytes as BlobPart])) })
+        setAway('image')
+      }
       return false
     } finally {
       leave(run)
@@ -782,7 +808,12 @@ export function App() {
     const paint = await paintPng(strokes, from.width, from.height)
     const ok = await useTool(from, tr('Editing'), tr('Edit: {0}', text), (run, source) => window.api.edit(run, { ...source, text, paint }))
     // Falhou ou foi cancelada: a pintura e o texto continuam lá para tentar de novo.
-    if (ok) setEditing(now => (now?.from === from ? null : now))
+    if (ok)
+      setEditing(now => {
+        if (now?.from !== from) return now
+        if (now.url.startsWith('blob:')) URL.revokeObjectURL(now.url) // a cópia da foto do PC não serve mais
+        return null
+      })
     else setAway('image')
   }
   // Na primeira vez falta o modelo: a imagem espera o download e segue sozinha.
@@ -933,6 +964,7 @@ export function App() {
     }
     if (p.kind === 'image') {
       const r = p.request
+      if (app?.app === 'image') closeApp() // senão Gerar rodaria o fluxo aberto, não o modelo deste resultado
       setModel(r.template ? TPL + r.template : r.model)
       setStrength(r.strength ?? 0.6)
       setInImage(entry.startImage ? { url: `frames://input/${encodeURIComponent(entry.startImage)}`, bytes: null, name: entry.startImage } : null)
@@ -947,6 +979,7 @@ export function App() {
       if (view !== 'image') go('image')
     } else if (p.kind === 'video') {
       const r = p.request
+      if (app?.app === 'video') closeApp()
       setVFormat(r.format)
       setVQuality(r.quality)
       setVSeconds(r.seconds)
@@ -984,7 +1017,11 @@ export function App() {
     try {
       await window.api.copy(file)
       setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
+      setToast(tr('Image copied'))
+      setTimeout(() => {
+        setCopied(false)
+        setToast('')
+      }, 1800)
     } catch (err) {
       setError(message(err))
     }
@@ -1102,6 +1139,8 @@ export function App() {
           : tr('Drop to use it as the first frame')
   const takePhoto = (file: File | undefined) => {
     if (!file || !dropText) return
+    // Foto nova com o Editar aberto e pintado: a pintura se perderia sem a pessoa pedir.
+    if (editOpen && editing?.strokes.length) return setError(tr('Close Edit before opening another photo, or the painting is lost.'))
     if (appSlots.length) void pickAppImage((appSlots.find(c => !appImages[c.id]) ?? appSlots[0]).id, file)
     else void (isVideo ? pickStart(file) : openPhoto(file))
   }
@@ -1152,6 +1191,7 @@ export function App() {
 
   const open = (entry: Entry) => {
     setLineupOpen(false)
+    setError('') // o erro de antes era de outro resultado
     setAway(entry.kind === 'video' ? 'video' : 'image')
     if (entry.kind !== 'video') closeEdit()
     if (entry.kind !== 'video') closePhoto()
@@ -1191,7 +1231,8 @@ export function App() {
   const recentNames = thumbNames(history.slice(0, 8))
   const thumbFor = (m: string) => {
     if (m.startsWith(TPL)) return `frames://template/${encodeURIComponent(`${m.slice(TPL.length)}-1.webp`)}`
-    const made = history.find(e => e.model === m)
+    // A primeira imagem feita com ele (o histórico vem do mais novo): a miniatura não muda a cada geração.
+    const made = history.findLast(e => e.model === m)
     return made ? src(made) : realista
   }
   const fill = (value: number, min: number, max: number) => ({ '--fill': `${((value - min) / (max - min)) * 100}%` }) as CSSProperties
@@ -1257,10 +1298,12 @@ export function App() {
               </div>
             </div>
             <div className="app-links">
-              <button className="link" onClick={() => openTemplate(app!.name, app!.title)}>
+              <button className="btn small" onClick={() => openTemplate(app!.name, app!.title)}>
+                <Icon size={15}>{icons.flow}</Icon>
                 {tr('View nodes')}
               </button>
-              <button className="link" onClick={closeApp}>
+              <button className="btn small" onClick={closeApp}>
+                <Icon size={15}>{icons.remove}</Icon>
                 {tr('Close workflow')}
               </button>
             </div>
@@ -1453,6 +1496,15 @@ export function App() {
           <button aria-pressed={level === 'basic'} onClick={() => setLevel('basic')}>{tr('Basic')}</button>
           <button aria-pressed={level === 'advanced'} onClick={() => setLevel('advanced')}>{tr('Advanced')}</button>
         </div>
+        {/* Seed fixa (veio de "Usar ajustes") fica à vista no Básico, onde o campo não aparece: senão toda geração repetiria a mesma. */}
+        {level === 'basic' && seed && (
+          <div className="seed-chip">
+            <span>{tr('Fixed seed: {0}', seed)}</span>
+            <button className="btn small icon-only" onClick={() => setSeed('')} title={tr('Use a random seed')} aria-label={tr('Use a random seed')}>
+              <Icon size={14}>{icons.remove}</Icon>
+            </button>
+          </div>
+        )}
 
         {level === 'basic' ? (
           <>
@@ -1748,7 +1800,15 @@ export function App() {
       </aside>
   )
 
-  const nav = (key: View, label: string, icon: NavIconName, onClick = () => go(key), active = view === key) => (
+  // Clique da pessoa para outra área: o erro e a comparação de antes não vêm junto.
+  const switchTo = (key: View) => {
+    if (key !== view) {
+      setError('')
+      setLineupOpen(false)
+    }
+    go(key)
+  }
+  const nav = (key: View, label: string, icon: NavIconName, onClick = () => switchTo(key), active = view === key) => (
     <button className="nav-item" aria-current={active ? 'page' : undefined} onClick={onClick} aria-label={label} title={label}>
       <NavIcon name={icon} />
       <span className="nav-label">{label}</span>
@@ -1780,6 +1840,12 @@ export function App() {
       }}
     >
       <AgentAsks />
+      {toast && (
+        <div className="toast" role="status">
+          <Icon>{icons.check}</Icon>
+          {toast}
+        </div>
+      )}
       {dragging && dropText && (
         <div className="flow-drop" aria-hidden="true">
           {dropText}
@@ -1881,7 +1947,7 @@ export function App() {
               role="tab"
               aria-selected={view === key}
               tabIndex={view === key || (tabIndex < 0 && k === 0) ? 0 : -1}
-              onClick={() => go(key)}
+              onClick={() => switchTo(key)}
               disabled={key === 'flow' && !boot}
             >
               <NavIcon name={key} />
@@ -1925,7 +1991,7 @@ export function App() {
                     >
                       <span className="queue-thumb">{r.preview ? <img src={r.preview} alt="" /> : <Icon>{icons[r.view]}</Icon>}</span>
                       <span className="queue-name">{r.label}</span>
-                      <span className="queue-state">{r.progress ? tr('{0} steps', st.title) : st.title}</span>
+                      <span className="queue-state">{r.progress && r.stage === 2 ? tr('{0} steps', st.title) : st.title}</span>
                     </button>
                     <button className="btn small" onClick={() => window.api.cancel(r.id)} aria-label={tr('Cancel: {0}', r.label)}>
                       {tr('Cancel')}
@@ -2014,10 +2080,7 @@ export function App() {
               addSaved(entries)
               setAnnounce(entries[0]?.kind === 'video' ? tr('Done: video generated.') : tr('Done: image generated.'))
             }}
-            onShow={e => {
-              show(e)
-              go(e.kind === 'video' ? 'video' : 'image')
-            }}
+            onShow={openEntry}
           />
         ) : view === 'templates' ? (
           <Templates boot={boot} onUse={openApp} onNodes={openTemplate} onExtension={needExtension} />

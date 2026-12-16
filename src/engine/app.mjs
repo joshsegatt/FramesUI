@@ -20,7 +20,7 @@ import { tr } from '../i18n.mjs'
 export const APP_FORMATS = { '16:9': 16 / 9, '1:1': 1, '4:5': 4 / 5, '9:16': 9 / 16, '4:3': 4 / 3 }
 
 const VIDEO_OUT = /^(SaveVideo|SaveWEBM|SaveAnimatedWEBP|SaveAnimatedPNG|VHS_VideoCombine|CreateVideo)$/
-const IMAGE_OUT = /^(SaveImage|PreviewImage)$/
+const IMAGE_OUT = /^(SaveImage|SaveImageAdvanced|PreviewImage)$/
 const AUDIO_OUT = /^(SaveAudio|SaveAudioMP3|SaveAudioOpus|PreviewAudio)$/
 
 /** Valor atual de um campo, seguindo a ligação até um nó de valor (PrimitiveInt, PrimitiveStringMultiline...). @param {Prompt} prompt @param {unknown} v */

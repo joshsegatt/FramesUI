@@ -404,7 +404,7 @@
   "The engine is still using that model. Try again in a few seconds.": "Le moteur utilise encore ce modèle. Réessayez dans quelques secondes.",
   "The engine lost this job. Try again.": "Le moteur a perdu cette tâche. Réessayez.",
   "The engine package arrived incomplete.": "Le paquet du moteur est arrivé incomplet.",
-  "The engine refused the first frame.": "Le moteur a refusé l’image de départ.",
+  "The engine refused the image.": "Le moteur a refusé l’image.",
   "The engine refused the request ({0}).": "Le moteur a refusé la requête ({0}).",
   "The engine refused the request.": "Le moteur a refusé la requête.",
   "The engine started without an extension: see why": "Le moteur a démarré sans l’une des extensions : voir pourquoi",
@@ -424,7 +424,7 @@
   "The generation failed": "La génération a échoué",
   "The graphics card ran out of memory. Use Draft quality, fewer images at a time, or Economy mode in Settings.": "La carte graphique a manqué de mémoire. Utilisez la qualité Brouillon, moins d’images à la fois ou le mode Économie dans Réglages.",
   "The image \"{0}\" does not contain a workflow.": "L’image « {0} » ne contient pas de workflow.",
-  "The image is invalid or too large (up to 25 MB).": "L’image est invalide ou trop volumineuse (25 Mo maximum).",
+  "The image is invalid or too large (up to {0} MB).": "L’image est invalide ou trop volumineuse ({0} Mo maximum).",
   "The image shows up here after you run.": "L’image apparaît ici après l’exécution.",
   "The image starts on its own when it finishes. You can change the text until then.": "L’image démarre toute seule à la fin. D’ici là, vous pouvez modifier le texte.",
   "The input \"{0}\" is not connected.": "L’entrée « {0} » n’est pas connectée.",
@@ -846,5 +846,9 @@
   "Answers": "Réponses",
   "Try again: {0}": "Réessayer : {0}",
   "Try again from step {0}": "Réessayer à partir de l’étape {0}",
-  "Step {0}": "Étape {0}"
+  "Step {0}": "Étape {0}",
+  "Close Edit before opening another photo, or the painting is lost.": "Fermez Modifier avant d’ouvrir une autre photo, sinon la zone peinte est perdue.",
+  "Fixed seed: {0}": "Seed fixe : {0}",
+  "Use a random seed": "Utiliser une seed aléatoire",
+  "seed {0}": "seed {0}"
 }

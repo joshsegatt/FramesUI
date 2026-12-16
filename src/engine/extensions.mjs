@@ -3,11 +3,11 @@
 // impressão digital; o motor liga só as que o usuário ligou; o PyTorch nunca é trocado; dá para voltar atrás.
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { enginePaths, ensureUv, run, tar } from './install.mjs'
+import { ENGINE_TAG, enginePaths, ensureUv, run, tar } from './install.mjs'
 import { tr } from '../i18n.mjs'
 
 /**
@@ -231,7 +231,7 @@ export async function installExtension(home, id, { log, step, hosts = [HOST], fe
   const tools = await pythonTools(home, log)
   const before = await tools.freeze()
   const base = path.join(work, 'base.txt')
-  if (!existsSync(base)) writeFileSync(base, before) // o motor como era antes de qualquer extensão
+  if (!existsSync(base)) saveBase(work, before) // o motor como era antes de qualquer extensão
 
   step(tr('Downloading'))
   const url = new URL(`https://${HOST}/${ext.repo}/zip/${ext.commit}`)
@@ -298,6 +298,49 @@ export async function removeExtension(home, id, { log, step }) {
   for (const other of Object.keys(state.installed)) {
     const dir = path.join(nodes, other)
     if (existsSync(dir)) await tools.install(requirementsOf(dir), protectedPins(original))
+  }
+}
+
+// Atualizar o motor cria um Python novo (.venv), sem as bibliotecas das extensões, e a foto base.txt continua a do motor
+// antigo: as extensões perdiam os nós e remover uma voltava bibliotecas do motor antigo. A foto guarda a versão do motor
+// (base.tag) e, quando ela muda, é refeita no Python novo e as bibliotecas das extensões instaladas voltam.
+
+/** Grava a foto das bibliotecas do motor sem extensões, com a versão do motor em que foi tirada. @param {string} work @param {string} freeze */
+function saveBase(work, freeze) {
+  mkdirSync(work, { recursive: true })
+  writeFileSync(path.join(work, 'base.txt'), freeze)
+  writeFileSync(path.join(work, 'base.tag'), ENGINE_TAG)
+}
+
+/**
+ * A foto das bibliotecas é de outro Python do motor? Só importa com extensão instalada.
+ * Sem base.tag (feita antes desta versão do app): o Python mais novo que a foto foi trocado depois dela.
+ * @param {string} home
+ */
+export function librariesStale(home) {
+  const { python, nodes, work } = paths(home)
+  const base = path.join(work, 'base.txt')
+  if (!existsSync(base) || !existsSync(python)) return false
+  if (!Object.keys(readExtensions(home).installed).some(id => existsSync(path.join(nodes, id)))) return false
+  const tag = path.join(work, 'base.tag')
+  if (existsSync(tag)) return readFileSync(tag, 'utf8').trim() !== ENGINE_TAG
+  const venv = path.dirname(path.dirname(python))
+  return statSync(venv).birthtimeMs > statSync(base).mtimeMs
+}
+
+/**
+ * Depois de atualizar o motor: foto nova das bibliotecas (o Python novo ainda está limpo) e as bibliotecas de cada
+ * extensão instalada de volta, com o PyTorch travado.
+ * @param {string} home @param {{ log: (line: string) => void }} opts
+ */
+export async function restoreLibraries(home, { log }) {
+  const { nodes, work } = paths(home)
+  const tools = await pythonTools(home, log)
+  const clean = await tools.freeze()
+  saveBase(work, clean)
+  for (const id of Object.keys(readExtensions(home).installed)) {
+    const dir = path.join(nodes, id)
+    if (existsSync(dir)) await tools.install(requirementsOf(dir), protectedPins(clean))
   }
 }
 

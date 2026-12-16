@@ -406,7 +406,7 @@
   "The engine is still using that model. Try again in a few seconds.": "Движок всё ещё использует эту модель. Попробуйте ещё раз через несколько секунд.",
   "The engine lost this job. Try again.": "Движок потерял это задание. Попробуйте ещё раз.",
   "The engine package arrived incomplete.": "Пакет движка получен не полностью.",
-  "The engine refused the first frame.": "Движок отклонил первый кадр.",
+  "The engine refused the image.": "Движок отклонил изображение.",
   "The engine refused the request ({0}).": "Движок отклонил запрос ({0}).",
   "The engine refused the request.": "Движок отклонил запрос.",
   "The engine started without an extension: see why": "Движок запустился без расширения: узнать причину",
@@ -426,7 +426,7 @@
   "The generation failed": "Генерация не удалась",
   "The graphics card ran out of memory. Use Draft quality, fewer images at a time, or Economy mode in Settings.": "У видеокарты закончилась память. Выберите качество «Черновик», меньше изображений за раз или режим «Экономия» в настройках.",
   "The image \"{0}\" does not contain a workflow.": "В изображении «{0}» нет рабочего процесса.",
-  "The image is invalid or too large (up to 25 MB).": "Изображение повреждено или слишком большое (до 25 МБ).",
+  "The image is invalid or too large (up to {0} MB).": "Изображение повреждено или слишком большое (до {0} МБ).",
   "The image shows up here after you run.": "Изображение появится здесь после запуска.",
   "The image starts on its own when it finishes. You can change the text until then.": "Изображение начнёт создаваться само, когда скачивание закончится. До этого текст можно изменить.",
   "The input \"{0}\" is not connected.": "Вход «{0}» не подключён.",
@@ -876,5 +876,9 @@
   "Answers": "Ответы",
   "Try again: {0}": "Попробовать снова: {0}",
   "Try again from step {0}": "Повторить с шага {0}",
-  "Step {0}": "Шаг {0}"
+  "Step {0}": "Шаг {0}",
+  "Close Edit before opening another photo, or the painting is lost.": "Закройте «Изменить», прежде чем открывать другое фото, иначе закрашенное пропадёт.",
+  "Fixed seed: {0}": "Фиксированный seed: {0}",
+  "Use a random seed": "Случайный seed",
+  "seed {0}": "seed {0}"
 }

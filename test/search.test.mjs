@@ -13,12 +13,12 @@ test('busca: todas as palavras, sem acento nem maiúscula', () => {
   assert.equal(find('  '), list, 'sem busca, a mesma lista')
 })
 
-test('primeira imagem: o modelo indicado cabe na placa; sem nenhum que caiba, o menor', () => {
+test('primeira imagem: o modelo indicado cabe na placa; sem nenhum que caiba, o menor de uso livre', () => {
   const GB = 2 ** 30
   const list = [{ name: 'image_anima_base_v1', size: 5.4 * GB }, { name: 'image_z_image_turbo_int8', size: 11.3 * GB }, { name: 'outro', size: 3 * GB }]
   assert.equal(starterOf(list, 16, 32).name, 'image_z_image_turbo_int8')
   assert.equal(starterOf(list, 8, 32).name, 'image_z_image_turbo_int8')
-  assert.equal(starterOf(list, 4, 16).name, 'image_anima_base_v1')
+  assert.equal(starterOf(list, 4, 16).name, 'outro', 'o Anima cabe, mas a licença dele não permite uso comercial')
   assert.equal(starterOf(list, 2, 4).name, 'outro')
   assert.equal(starterOf([], 16, 32), undefined)
 })
