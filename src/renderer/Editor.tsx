@@ -2,7 +2,7 @@
 // Além do pincel: laço e retângulo (área fechada), inverter, e as seleções que o motor faz (assunto, fundo, objeto clicado),
 // que entram como uma máscara. Tudo vira traço, então Desfazer, Limpar e a borracha valem para qualquer um.
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { ArrowUUpLeft, Eraser, Lasso, PaintBrush, Person, Rectangle, SelectionInverse, Selection, CursorClick, X } from '@phosphor-icons/react'
+import { ArrowUUpLeft, ClockCounterClockwise, Eraser, Lasso, PaintBrush, Person, Rectangle, SelectionInverse, Selection, CursorClick, X } from '@phosphor-icons/react'
 import { tr } from '../i18n.mjs'
 import { maskLooksBad } from './mask'
 
@@ -29,6 +29,8 @@ interface Props {
   onClose: () => void
   /** Seleção pelo motor; sem ela, os botões de seleção não aparecem. pick: dá para clicar num objeto (precisa do modelo). */
   select?: { run: (what: SelectWhat) => Promise<string | null>; pick: boolean }
+  /** A pintura da última edição (PNG, branco onde mudar), quando a imagem tem o mesmo formato: um clique a põe de volta. */
+  lastPaint?: Uint8Array | null
 }
 
 // Pintura com no máximo 1024 de lado: sobra para dizer onde, e desenhar continua leve numa foto de 40 megapixels.
@@ -134,7 +136,7 @@ export async function paintPng(strokes: Stroke[], width: number, height: number)
 
 type Tool = 'brush' | 'erase' | 'lasso' | 'rect' | 'pick'
 
-export function Editor({ url, alt, width, height, strokes, onStrokes, onClose, select }: Props) {
+export function Editor({ url, alt, width, height, strokes, onStrokes, onClose, select, lastPaint }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const ring = useRef<HTMLDivElement>(null)
   const live = useRef<Stroke | null>(null)
@@ -295,6 +297,19 @@ export function Editor({ url, alt, width, height, strokes, onStrokes, onClose, s
           </span>
         )}
         <span className="editing-group" role="group" aria-label={tr('Painting')}>
+          {lastPaint && !strokes.length && (
+            <button
+              className="btn small"
+              onClick={async () => {
+                const mask = await grayToAlpha(lastPaint, false)
+                if (mask && mounted.current) onStrokes([{ erase: false, size: 0, points: [], shape: 'mask', mask }])
+              }}
+              title={tr('Paints the same place as the last edit')}
+            >
+              <ClockCounterClockwise size={15} weight="duotone" aria-hidden="true" />
+              {tr('Last painting')}
+            </button>
+          )}
           <button className="btn small icon-only" onClick={() => onStrokes([...strokes, { erase: false, size: 0, points: [], shape: 'invert' }])} disabled={!strokes.some(s => !s.erase)} title={tr('Invert: what was painted stays, the rest changes')} aria-label={tr('Invert')}>
             <SelectionInverse size={15} weight="duotone" aria-hidden="true" />
           </button>
@@ -314,15 +329,18 @@ export function Editor({ url, alt, width, height, strokes, onStrokes, onClose, s
   )
 }
 
-/** Máscara cinza do motor (branco onde selecionou) vira imagem com alfa, no tamanho da pintura: assim ela entra como traço. Null: não serve. */
-export async function grayToAlpha(gray: Uint8Array): Promise<string | null> {
+/**
+ * Máscara cinza (branco onde selecionou) vira imagem com alfa, no tamanho da pintura: assim ela entra como traço. Null: não serve.
+ * check: confere se a máscara do motor não é ruído (a pintura guardada da pessoa não precisa).
+ */
+export async function grayToAlpha(gray: Uint8Array, check = true): Promise<string | null> {
   const bmp = await createImageBitmap(new Blob([gray as BlobPart], { type: 'image/png' }))
   const { w, h } = paintSize(bmp.width, bmp.height)
   const c = new OffscreenCanvas(w, h)
   const g = c.getContext('2d')!
   g.drawImage(bmp, 0, 0, w, h)
   const px = g.getImageData(0, 0, w, h)
-  if (maskLooksBad(px.data, w, h)) return null
+  if (check && maskLooksBad(px.data, w, h)) return null
   for (let i = 0; i < px.data.length; i += 4) {
     px.data[i + 3] = px.data[i]
     px.data[i] = px.data[i + 1] = px.data[i + 2] = 255

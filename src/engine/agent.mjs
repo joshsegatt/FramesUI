@@ -366,7 +366,8 @@ export const SEEN_MP = 0.4
  * Recorte (cut) vai sobre preto: o LoadImage entrega a cor que ficou debaixo do transparente, e o modelo veria a cena inteira
  * (visto em 2026-12-15: um recorte vazio conferido como "sobrou o farol e as ondas").
  * @param {string} file nome do modelo como o motor lista @param {string} type @param {string} system @param {string} prompt
- * @param {{ images?: (string | { file: string, cut?: boolean })[], max?: number }} [opts]
+ * Ler texto (o modo Texto do Editar) pede mais detalhe: mp por imagem; folder 'temp' olha o recorte que o Editar ainda não salvou.
+ * @param {{ images?: (string | { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number })[], max?: number }} [opts]
  */
 export const brainGraph = (file, type, system, prompt, { images = [], max = 1200 } = {}) => {
   /** @type {Record<string, any>} */
@@ -380,9 +381,9 @@ export const brainGraph = (file, type, system, prompt, { images = [], max = 1200
     out: { class_type: 'PreviewAny', inputs: { source: ['write', 0] } },
   }
   images.slice(0, MAX_SEEN).forEach((item, i) => {
-    const { file: name, cut = false } = typeof item === 'string' ? { file: item } : item
+    const { file: name, cut = false, folder = 'output', mp = SEEN_MP } = typeof item === 'string' ? { file: item } : item
     const n = i + 1
-    graph[`see${n}`] = { class_type: 'LoadImage', inputs: { image: `${name} [output]` } }
+    graph[`see${n}`] = { class_type: 'LoadImage', inputs: { image: folder === 'input' ? name : `${name} [${folder}]` } }
     let shown = [`see${n}`, 0]
     if (cut) {
       // A máscara do LoadImage é o contrário da transparência: invertida, diz o que ficou.
@@ -392,7 +393,7 @@ export const brainGraph = (file, type, system, prompt, { images = [], max = 1200
       graph[`flat${n}`] = { class_type: 'ImageCompositeMasked', inputs: { destination: [`black${n}`, 0], source: [`see${n}`, 0], x: 0, y: 0, resize_source: false, mask: [`kept${n}`, 0] } }
       shown = [`flat${n}`, 0]
     }
-    graph[`small${n}`] = { class_type: 'ImageScaleToTotalPixels', inputs: { image: shown, upscale_method: 'area', megapixels: SEEN_MP, resolution_steps: 1 } }
+    graph[`small${n}`] = { class_type: 'ImageScaleToTotalPixels', inputs: { image: shown, upscale_method: 'area', megapixels: mp, resolution_steps: 1 } }
     graph.write.inputs[`images.image${n}`] = [`small${n}`, 0]
   })
   return graph
