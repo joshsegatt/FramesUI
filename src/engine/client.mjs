@@ -106,8 +106,18 @@ export const engineError = data => {
   const raw = String(data?.exception_message ?? '')
   const oom = /out of memory|OutOfMemory|allocation on device/i.test(`${data?.exception_type ?? ''} ${raw}`)
   const text = oom ? tr(OUT_OF_MEMORY) : raw
-  return Object.assign(new Error(oom ? text : tr('Error in node {0}: {1}', data?.node_type, raw)), { nodeErrors: { [data?.node_id]: text } })
+  return Object.assign(new Error(oom ? text : tr('Error in node {0}: {1}', data?.node_type, raw)), { nodeErrors: { [data?.node_id]: text }, passing: passingError(data) })
 }
+
+/**
+ * Erro do motor que passa ao repetir o pedido. Na troca de modelo (v0.48.0 e v0.49.0), `free_memory` guarda as posições da lista de
+ * modelos carregados e tira um da memória; o modelo apagado sai da lista sozinho (`weakref.finalize` -> `cleanup_models`) e uma posição
+ * guardada deixa de existir: IndexError. Depende de quando o Python apaga o objeto (visto na RX 9070, Juggernaut e depois Anima).
+ * Na segunda vez a lista já está certa. @param {any} data
+ */
+export const passingError = data =>
+  data?.exception_type === 'IndexError' && (Array.isArray(data?.traceback) ? data.traceback.join('') : String(data?.traceback ?? '')).includes('free_memory')
+
 
 /**
  * Sem a conexão ao vivo, descobre pelo histórico do motor como o trabalho terminou (ou espera ele terminar).
@@ -159,6 +169,24 @@ async function reconcile(url, id, signal) {
  * @returns {Promise<{ node: string, filename: string, type: string, subfolder: string, kind: string, bytes: Buffer }[]>}
  */
 export async function runGraph(url, graph, onProgress = () => {}, onPreview = () => {}, onNode = () => {}, onQueued = () => {}, opts = {}) {
+  return againIfPassing(() => runOnce(url, graph, onProgress, onPreview, onNode, onQueued, opts), opts.signal)
+}
+
+/**
+ * Roda de novo, uma vez só, quando o erro é dos que passam (passingError), e não depois de cancelar. O que o motor já calculou fica
+ * guardado nele, então a segunda vez é rápida. @template T @param {() => Promise<T>} run @param {AbortSignal} [signal] @returns {Promise<T>}
+ */
+export async function againIfPassing(run, signal) {
+  try {
+    return await run()
+  } catch (err) {
+    if (!(/** @type {any} */ (err)?.passing) || signal?.aborted) throw err
+    return run()
+  }
+}
+
+/** Uma ida ao motor (runGraph repete uma vez o erro que passa). @type {typeof runGraph} */
+async function runOnce(url, graph, onProgress = () => {}, onPreview = () => {}, onNode = () => {}, onQueued = () => {}, opts = {}) {
   if (opts.signal?.aborted) throw new Error(tr('Generation canceled.'))
   const clientId = crypto.randomUUID()
   const ws = new WebSocket(`${url.replace('http', 'ws')}/ws?clientId=${clientId}`)

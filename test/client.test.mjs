@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { engineError, OUT_OF_MEMORY, txt2img } from '../src/engine/client.mjs'
+import { againIfPassing, engineError, OUT_OF_MEMORY, passingError, txt2img } from '../src/engine/client.mjs'
 import { memoryArgs, memoryMode } from '../src/engine/run.mjs'
 
 test('falta de memória na placa vira instrução; outros erros mantêm a mensagem do nó', () => {
@@ -108,4 +108,28 @@ test('prova na AMD: placa simulada menor e folga escolhida', async () => {
   assert.deepEqual(memoryArgs('max', 'AMD Radeon RX 9070', 16), ['--vram-headroom', '8'])
   assert.deepEqual(memoryArgs('max', 'AMD Radeon RX 9070', 8, { headroom: 1.5, reserve: 8 }), ['--vram-headroom', '1.5', '--reserve-vram', '8'])
   assert.deepEqual(memoryArgs('max', 'NVIDIA GeForce RTX 5070 Ti', 16, { headroom: 2 }), [], 'na NVIDIA não há folga')
+})
+
+test('erro do motor na troca de modelo (IndexError em free_memory) roda de novo uma vez só', async () => {
+  // O erro como veio da RX 9070 (2026-12-16), Juggernaut e depois Anima.
+  const seen = { node_id: '3', node_type: 'KSampler', exception_type: 'IndexError', exception_message: 'list index out of range', traceback: ['  File "comfy/sampler_helpers.py", line 201, in prepare_sampling\n', '  File "comfy/model_management.py", line 917, in free_memory\n    if current_loaded_models[i].model.is_dynamic() and for_dynamic:\n'] }
+  assert.equal(passingError(seen), true)
+  assert.equal(engineError(seen).passing, true)
+  assert.equal(passingError({ ...seen, traceback: ['  File "nodes.py", in load\n'] }), false, 'outro IndexError não se repete')
+  assert.equal(passingError({ exception_type: 'RuntimeError', exception_message: 'x', traceback: ['in free_memory'] }), false)
+  let n = 0
+  const passing = () => Object.assign(new Error('x'), { passing: true })
+  assert.equal(await againIfPassing(async () => (++n === 1 ? Promise.reject(passing()) : 'ok')), 'ok')
+  assert.equal(n, 2)
+  n = 0
+  await assert.rejects(againIfPassing(async () => (n++, Promise.reject(passing()))))
+  assert.equal(n, 2, 'só uma vez a mais')
+  n = 0
+  await assert.rejects(againIfPassing(async () => (n++, Promise.reject(new Error('outro')))))
+  assert.equal(n, 1, 'outro erro não se repete')
+  n = 0
+  const ctrl = new AbortController()
+  ctrl.abort()
+  await assert.rejects(againIfPassing(async () => (n++, Promise.reject(passing())), ctrl.signal))
+  assert.equal(n, 1, 'cancelado não repete')
 })
