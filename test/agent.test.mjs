@@ -390,3 +390,9 @@ test('agente: as palavras exatas vêm sem as aspas que o modelo copia do pedido'
   const r = readPlan('{"reply":"ok","steps":[{"tool":"text","from":"open","words":"\\"Grand Opening\\""}]}', s)
   assert.equal(r.plan?.steps[0].words, 'Grand Opening')
 })
+
+test('agente: passo que parte de si mesmo vira o passo anterior', () => {
+  const r = readPlan('{"reply":"ok","steps":[{"tool":"image","prompt":"a cat astronaut floating in space"},{"tool":"upscale","from":2,"factor":2}]}', s)
+  assert.equal(r.plan?.steps[1].from, 1)
+  assert.match(readPlan('{"reply":"ok","steps":[{"tool":"upscale","from":1,"factor":2}]}', { ...s, open: null }).errors?.join() ?? '', /from/, 'o primeiro passo não tem anterior')
+})

@@ -354,7 +354,9 @@ export function readPlan(answer, s) {
     const takes = tool.takes ?? 'image'
     /** "from" lido e conferido: o valor, ou undefined com o erro já anotado. @param {unknown} value @param {string} where */
     const source = (value, where) => {
-      const from = /^\d+$/.test(String(value)) ? Number(value) : value
+      let from = /^\d+$/.test(String(value)) ? Number(value) : value
+      // Um passo que parte de si mesmo ("from": 2 no passo 2) só pode querer dizer o anterior: o modelo pequeno erra assim às vezes.
+      if (from === i + 1 && i >= 1) from = i
       if (from === 'open') {
         if (!s.open) errors.push(`${where}: nothing is open on screen, so "from" cannot be "open".`)
         else if ((s.open.kind === 'video') !== (takes === 'video')) errors.push(takes === 'video' ? `${where}: the open item is an image; "${name}" needs a video.` : `${where}: the open item is a video; "${name}" needs an image.`)
@@ -439,9 +441,10 @@ export const SEEN_MP = 0.4
  * (visto em 2026-12-15: um recorte vazio conferido como "sobrou o farol e as ondas").
  * @param {string} file nome do modelo como o motor lista @param {string} type @param {string} system @param {string} prompt
  * Ler texto (o modo Texto do Editar) pede mais detalhe: mp por imagem; folder 'temp' olha o recorte que o Editar ainda não salvou.
- * @param {{ images?: (string | { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number })[], max?: number }} [opts]
+ * audios: arquivos de som na pasta de entrada (o Gemma 4 ouve; o Qwen3-VL não).
+ * @param {{ images?: (string | { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number })[], max?: number, audios?: string[] }} [opts]
  */
-export const brainGraph = (file, type, system, prompt, { images = [], max = 1200 } = {}) => {
+export const brainGraph = (file, type, system, prompt, { images = [], max = 1200, audios = [] } = {}) => {
   /** @type {Record<string, any>} */
   const graph = {
     clip: { class_type: 'CLIPLoader', inputs: { clip_name: file, type, device: 'default' } },
@@ -467,6 +470,10 @@ export const brainGraph = (file, type, system, prompt, { images = [], max = 1200
     }
     graph[`small${n}`] = { class_type: 'ImageScaleToTotalPixels', inputs: { image: shown, upscale_method: 'area', megapixels: mp, resolution_steps: 1 } }
     graph.write.inputs[`images.image${n}`] = [`small${n}`, 0]
+  })
+  audios.slice(0, 4).forEach((name, i) => {
+    graph[`hear${i + 1}`] = { class_type: 'LoadAudio', inputs: { audio: name } }
+    graph.write.inputs[`audios.audio${i + 1}`] = [`hear${i + 1}`, 0]
   })
   return graph
 }

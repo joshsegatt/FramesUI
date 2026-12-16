@@ -1,5 +1,5 @@
 // Avaliação do FramesUI Agent no motor de verdade: cada caso de test/agent-evals/cases.json vira um plano com o modelo de texto local
-// e é conferido contra o esperado. Precisa de placa de vídeo. Uso: npm run eval:agent [-- --model <arquivo>] [-- --only <trecho do pedido>]
+// e é conferido contra o esperado. Precisa de placa de vídeo. Uso: npm run eval:agent [-- --model <arquivo> [--type <tipo>]] [-- --only <trecho do pedido>]
 // Rodar a cada mudança no prompt (src/engine/agent.mjs) ou no modelo. Sai com erro abaixo da meta.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
@@ -25,7 +25,10 @@ let failed = false
 try {
   const have = await options(engine.url, 'CLIPLoader', 'clip_name')
   const wanted = arg('--model')
-  const brains = BRAINS.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type })).filter(b => b.name && (!wanted || path.basename(b.name) === wanted))
+  // --model de fora de BRAINS (um candidato, como o Gemma 4): mede com o tipo de --type (o motor reconhece pelo arquivo com stable_diffusion).
+  const listed = BRAINS.some(([file]) => file === wanted)
+  const pool = wanted && !listed ? [[wanted, arg('--type') ?? 'stable_diffusion']] : BRAINS
+  const brains = pool.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type })).filter(b => b.name && (!wanted || path.basename(b.name) === wanted))
   if (!brains.length) throw new Error('No local text model to evaluate.')
   /** @type {Record<string, unknown>[]} */
   const report = []
