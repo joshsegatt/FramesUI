@@ -881,5 +881,6 @@
   "{0} versions": {
     "other": "{0} 件のバージョン"
   },
-  "Edit · {0} versions": "編集 · {0} 件"
+  "Edit · {0} versions": "編集 · {0} 件",
+  "The edit did not come out. Try again.": "編集できませんでした。もう一度お試しください。"
 }

@@ -25,4 +25,4 @@ description: Change the lighting of an image in FramesUI, from golden hour to ne
 
 - Relight uses FLUX.2 Klein, the same model as [Edit](./edit). If it is not on your computer yet, the menu offers to download it.
 - The result is about 1 megapixel, in the same format as the image.
-- **Compare** shows the original and the new light side by side. **Variation** makes the same light again, with another result.
+- **Compare** puts the new light over the original, with a slider you drag; hold <kbd>\\</kbd> to see the original. **Variation** makes the same light again, with another result.

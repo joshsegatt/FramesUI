@@ -881,5 +881,6 @@
   "{0} versions": {
     "other": "{0} 个版本"
   },
-  "Edit · {0} versions": "编辑 · {0} 个版本"
+  "Edit · {0} versions": "编辑 · {0} 个版本",
+  "The edit did not come out. Try again.": "编辑没有成功，请再试一次。"
 }

@@ -120,7 +120,7 @@ export function Compare({ before, after, label, width, height, alt }: { before: 
  * Antes e depois um sobre o outro, com uma cortina: arrastar (ou as setas do teclado) mostra mais de um ou de outro. Para o que
  * muda no lugar (Editar, Trocar a luz, Remover fundo); no Ampliar fica o lado a lado, que mostra o detalhe no tamanho real.
  */
-export function Wipe({ before, after, label, width, height, alt }: { before: string; after: string; label: string; width: number; height: number; alt: string }) {
+export function Wipe({ before, after, label, width, height, alt, cutout = false }: { before: string; after: string; label: string; width: number; height: number; alt: string; cutout?: boolean }) {
   const [at, setAt] = useState(50)
   const box = useRef<HTMLDivElement>(null)
   const drag = useRef(false)
@@ -142,7 +142,7 @@ export function Wipe({ before, after, label, width, height, alt }: { before: str
       onPointerUp={() => (drag.current = false)}
       onPointerCancel={() => (drag.current = false)}
     >
-      <img src={after} alt={`${label}: ${alt}`} draggable={false} />
+      <img src={after} alt={`${label}: ${alt}`} draggable={false} data-cutout={cutout || undefined} />
       <img className="wipe-before" src={before} alt={`${tr('Original')}: ${alt}`} draggable={false} />
       <div
         className="wipe-handle"

@@ -302,7 +302,8 @@ try {
     console.log('sem fundo:', JSON.stringify(alfa), '|', await js('document.querySelector(".caption-meta").innerText'), '| botões:', await js('[...document.querySelectorAll(".result figcaption > .btn")].map(b => b.innerText.trim()).join(" | ")'))
     if (alfa[0] !== 640 || alfa[1] !== 480 || alfa[2] > 8 || alfa[3] < 247) throw new Error(`O recorte deveria ter o canto transparente e a bola inteira: ${alfa}`)
     await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Comparar").click()')
-    await waitFor('original e recorte lado a lado', 'document.querySelectorAll(".compare-pane img").length === 2 && [...document.querySelectorAll(".compare-tag")].map(t => t.innerText).join() === "Original,Sem fundo"', 10)
+    // O recorte compara na cortina: a original por cima do recorte, com a alça.
+    await waitFor('original e recorte na cortina', 'document.querySelectorAll(".wipe img").length === 2 && [...document.querySelectorAll(".wipe .compare-tag")].map(t => t.innerText).join() === "Original,Sem fundo"', 10)
   }
   // Editar uma foto do PC: pinta por cima, pede em português e só aquilo muda; o resto fica com os pixels da original.
   await js(`(async () => {

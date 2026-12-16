@@ -897,5 +897,6 @@
     "one": "{0} versão",
     "other": "{0} versões"
   },
-  "Edit · {0} versions": "Editar · {0} versões"
+  "Edit · {0} versions": "Editar · {0} versões",
+  "The edit did not come out. Try again.": "A edição não saiu. Tente de novo."
 }

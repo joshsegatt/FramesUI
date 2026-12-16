@@ -17,5 +17,6 @@ export function maskLooksBad(data: Uint8ClampedArray, w: number, h: number): boo
       if (y + 1 < h && !(data[((y + 1) * w + x) * 4] > 127)) edges++
     }
   }
-  return on < w * h * 0.001 || edges / on > 0.25
+  // 0,6: um objeto fino (um poste, uma corda) com 2 ou 3 pixels de largura ainda passa; o ruído do SAM fica perto de 1 ou mais.
+  return on < w * h * 0.001 || edges / on > 0.6
 }

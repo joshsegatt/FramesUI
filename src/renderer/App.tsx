@@ -385,7 +385,9 @@ export function App() {
   const live = away === view ? undefined : runs.find(r => r.view === view && !r.id.startsWith('agent-'))
   // Com o editor aberto, o texto e o botão são dele.
   const editOpen = !!editing && view === 'image' && !live
-  versionsRef.current = editOpen || view !== 'image' ? null : versions // o editor de nós tem o seu Ctrl+Z
+  // Só com um resultado aberto e nada por cima: nem foto do PC, nem Editar (o dele desfaz a pintura), nem comparação, nem
+  // geração em andamento (a pintura de uma edição que falhar fica para tentar de novo). O editor de nós tem o seu Ctrl+Z.
+  versionsRef.current = editing || photo || lineupOpen || live || view !== 'image' ? null : versions
   // A grade da comparação toma o palco da aba Imagem enquanto não for fechada nem trocada por outro resultado.
   const showLineup = lineupOpen && !!lineup && view === 'image' && !editOpen && !photo
   const liveState = live && runState(runs, live, status?.engine ?? 'on', status?.flow ?? 0)
@@ -768,7 +770,8 @@ export function App() {
   }
 
   // Ferramentas (Ampliar, Remover fundo) num resultado ou na foto do PC que está no palco.
-  async function useTool(from: Entry | Photo, title: string, label: string, call: (run: string, source: ToolSource) => Promise<Entry>): Promise<boolean> {
+  /** many: uma de várias (Editar com 2 ou 4 versões); quem chamou decide o erro e a foto no fim, se nenhuma deu certo. */
+  async function useTool(from: Entry | Photo, title: string, label: string, call: (run: string, source: ToolSource) => Promise<Entry>, many = false): Promise<boolean> {
     const saved = 'file' in from
     const run = crypto.randomUUID()
     setLineupOpen(false)
@@ -781,6 +784,7 @@ export function App() {
       finish([await call(run, saved ? { file: from.file } : { image: from.bytes, name: from.name, width: from.width, height: from.height })])
       return true
     } catch (err) {
+      if (many) return false
       setError(message(err))
       // Falhou ou foi cancelada: a foto do PC volta ao palco, em vez de sumir e precisar ser escolhida de novo.
       if (!saved) {
@@ -855,8 +859,14 @@ export function App() {
     const text = editText.trim()
     const paint = await paintPng(strokes, from.width, from.height)
     // Várias versões: cada uma entra na fila com outra seed; basta uma dar certo para a pintura sair.
-    const runs = Array.from({ length: editCount }, () => useTool(from, tr('Editing'), tr('Edit: {0}', text), (run, source) => window.api.edit(run, { ...source, text, paint })))
+    const many = editCount > 1
+    const runs = Array.from({ length: editCount }, () => useTool(from, tr('Editing'), tr('Edit: {0}', text), (run, source) => window.api.edit(run, { ...source, text, paint }), many))
     const ok = (await Promise.all(runs)).some(Boolean)
+    // Nenhuma das versões saiu: o aviso e a foto do PC voltam uma vez só.
+    if (many && !ok) {
+      setError(tr('The edit did not come out. Try again.'))
+      if (!('file' in from)) setPhoto(now => now ?? { ...from, url: URL.createObjectURL(new Blob([from.bytes as BlobPart])) })
+    }
     // Falhou ou foi cancelada: a pintura e o texto continuam lá para tentar de novo.
     if (ok)
       setEditing(now => {
@@ -2437,7 +2447,7 @@ export function App() {
                     current.tool === 'upscale' ? (
                       <Compare before={inputSrc(current.startImage)} after={src(current)} label={tr('Upscaled')} width={current.width} height={current.height} alt={current.prompt} />
                     ) : (
-                      <Wipe before={inputSrc(current.startImage)} after={src(current)} label={current.tool === 'cutout' ? tr('No background') : current.tool === 'edit' ? tr('Edited') : current.tool === 'relight' ? tr('New light') : tr('Result')} width={current.width} height={current.height} alt={current.prompt} />
+                      <Wipe cutout={current.tool === 'cutout'} before={inputSrc(current.startImage)} after={src(current)} label={current.tool === 'cutout' ? tr('No background') : current.tool === 'edit' ? tr('Edited') : current.tool === 'relight' ? tr('New light') : tr('Result')} width={current.width} height={current.height} alt={current.prompt} />
                     )
                   ) : peek && current.tool && current.startImage ? (
                     // Segurando \: a original no lugar do resultado, para ver o que mudou num piscar.
@@ -2472,8 +2482,9 @@ export function App() {
                             onClick={() => e.file !== current.file && openEntry(e)}
                             title={i === 0 && !e.parent ? tr('Original') : e.prompt}
                           >
-                            <img src={src(e)} alt="" loading="lazy" />
-                            <span>{i === 0 && !e.parent ? tr('Original') : i < versions.chain.length ? String(i) : '+'}</span>
+                            {/* Ampliada tem dezenas de megapixels: a miniatura usa a original, como a galeria. */}
+                            <img src={e.tool === 'upscale' && e.startImage ? inputSrc(e.startImage) : src(e)} alt="" loading="lazy" />
+                            <span>{i === 0 && !e.parent ? tr('Original') : i < versions.chain.length ? num(i + (versions.chain[0].parent ? 1 : 0)) : '+'}</span>
                           </button>
                         ))}
                       </nav>

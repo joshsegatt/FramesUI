@@ -1594,7 +1594,7 @@ action(
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ file: str(300), image: bytes, width: int(1, 20000), height: int(1, 20000), what: oneOf(['subject', 'background', 'point']), x: num(0, 1), y: num(0, 1) }, ['what']),
+    input: obj({ file: str(300), image: bytes, width: int(1, 100_000), height: int(1, 100_000), what: oneOf(['subject', 'background', 'point']), x: num(0, 1), y: num(0, 1) }, ['what']),
   },
   async input => {
     await boot()
@@ -1802,7 +1802,7 @@ createAction(
   {
     name: 'tools.expand',
     description:
-      'Expand an image: more scene around it, in a new format (1:1, 4:3, 3:4, 16:9, 9:16) or with more space in the same format (more). text: what goes in the new area (optional). again: an earlier expansion to redo with a new seed. FLUX.2 Klein.',
+      'Expand an image: more scene around it, in a new format (1:1, 4:3, 3:4, 16:9, 9:16) or with more space in the same format (more). text: what goes in the new area (optional). anchor: where the original stays (center, a side or a corner such as top-left; the new scene grows on the other side). again: an earlier expansion to redo with a new seed. FLUX.2 Klein.',
     risk: 'create',
     args: ['...'],
     input: obj({ ...sourceFields, format: oneOf([...EXPAND_FORMATS]), anchor: oneOf([...EXPAND_ANCHORS]), text: str(1000), again: str(300) }),
@@ -1836,7 +1836,7 @@ createAction(
   'frames:relight',
   {
     name: 'tools.relight',
-    description: `Relight an image: the same picture with other lighting. light: ${LIGHT_NAMES.join(', ')}; or text: the light described in words. again: an earlier relight to redo with a new seed. FLUX.2 Klein.`,
+    description: `Relight an image: the same picture with other lighting. light: ${LIGHT_NAMES.join(', ')}; or text: the light described in words. from: where the main light comes from (left, right, top, front, behind), optional. again: an earlier relight to redo with a new seed. FLUX.2 Klein.`,
     risk: 'create',
     args: ['...'],
     input: obj({ ...sourceFields, light: oneOf([...LIGHT_NAMES]), from: oneOf([...LIGHT_FROM]), text: str(500), again: str(300) }),

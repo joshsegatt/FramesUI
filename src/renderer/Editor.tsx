@@ -37,25 +37,49 @@ const paintSize = (width: number, height: number) => {
   return { w: Math.max(1, Math.round(width * k)), h: Math.max(1, Math.round(height * k)) }
 }
 
-type Drawable = CanvasImageSource & { width: number; height: number }
-/** Máscaras já carregadas, pelo endereço: desenhar é síncrono, e a que ainda carrega pede outro desenho quando chega. */
-const masks = new Map<string, Drawable | Promise<void>>()
-function maskOf(url: string, then: () => void): Drawable | undefined {
-  const got = masks.get(url)
-  if (got && !(got instanceof Promise)) return got
-  if (!got)
-    masks.set(
-      url,
-      fetch(url)
-        .then(r => r.blob())
-        .then(b => createImageBitmap(b))
-        .then(bmp => {
-          masks.set(url, bmp)
-          then()
-        })
-        .catch(() => void masks.delete(url)),
-    )
-  return undefined
+/**
+ * Máscaras carregadas, pelo endereço: desenhar é síncrono, e a que ainda carrega pede outro desenho quando chega. ready resolve
+ * sempre (também quando falha), para a pintura final nunca ficar esperando. layers: a máscara já pintada na cor, por tamanho.
+ */
+const masks = new Map<string, { bmp?: ImageBitmap; ready: Promise<void>; layers: Map<string, OffscreenCanvas> }>()
+function maskEntry(url: string, then: () => void) {
+  let got = masks.get(url)
+  if (!got) {
+    const entry: { bmp?: ImageBitmap; ready: Promise<void>; layers: Map<string, OffscreenCanvas> } = { ready: Promise.resolve(), layers: new Map() }
+    entry.ready = fetch(url)
+      .then(r => r.blob())
+      .then(b => createImageBitmap(b))
+      .then(bmp => {
+        entry.bmp = bmp
+        then()
+      })
+      .catch(() => void masks.delete(url))
+    masks.set(url, entry)
+    got = entry
+  } else if (!got.bmp) void got.ready.then(then)
+  return got
+}
+/** A máscara pintada na cor, no tamanho da tela: feita uma vez e guardada (redesenhar a cada movimento do pincel não refaz). */
+function maskLayer(url: string, color: string, w: number, h: number, then: () => void): OffscreenCanvas | undefined {
+  const entry = maskEntry(url, then)
+  if (!entry.bmp) return undefined
+  const key = `${color} ${w}x${h}`
+  let layer = entry.layers.get(key)
+  if (!layer) {
+    layer = new OffscreenCanvas(w, h)
+    const lg = layer.getContext('2d')!
+    lg.fillStyle = color
+    lg.fillRect(0, 0, w, h)
+    lg.globalCompositeOperation = 'destination-in'
+    lg.drawImage(entry.bmp, 0, 0, w, h)
+    entry.layers.set(key, layer)
+  }
+  return layer
+}
+/** Solta as máscaras quando o Editar fecha: cada uma ocupa alguns MB. */
+function dropMasks() {
+  for (const m of masks.values()) m.bmp?.close()
+  masks.clear()
 }
 
 function draw(g: CanvasRenderingContext2D, strokes: Stroke[], color: string, w: number, h: number, again: () => void) {
@@ -66,16 +90,9 @@ function draw(g: CanvasRenderingContext2D, strokes: Stroke[], color: string, w: 
     if (s.shape === 'invert') {
       g.fillRect(0, 0, w, h)
     } else if (s.shape === 'mask') {
-      const img = s.mask ? maskOf(s.mask, again) : undefined
-      if (!img) continue
-      // A máscara vira cor: preenche e recorta pelo alfa dela, numa camada à parte.
-      const layer = new OffscreenCanvas(w, h)
-      const lg = layer.getContext('2d')!
-      lg.fillStyle = color
-      lg.fillRect(0, 0, w, h)
-      lg.globalCompositeOperation = 'destination-in'
-      lg.drawImage(img, 0, 0, w, h)
-      g.drawImage(layer, 0, 0)
+      // A máscara vira cor: preenchida e recortada pelo alfa dela, numa camada guardada.
+      const layer = s.mask ? maskLayer(s.mask, color, w, h, again) : undefined
+      if (layer) g.drawImage(layer, 0, 0)
     } else if (s.shape === 'fill') {
       g.beginPath()
       s.points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)))
@@ -94,16 +111,7 @@ function draw(g: CanvasRenderingContext2D, strokes: Stroke[], color: string, w: 
 
 /** As máscaras dos traços carregadas antes (para a pintura final, que não pode esperar outro desenho). */
 async function loadMasks(strokes: Stroke[]) {
-  await Promise.all(
-    strokes
-      .filter(s => s.shape === 'mask' && s.mask)
-      .map(
-        s =>
-          new Promise<void>(resolve => {
-            if (maskOf(s.mask!, resolve)) resolve()
-          }),
-      ),
-  )
+  await Promise.all(strokes.filter(s => s.shape === 'mask' && s.mask).map(s => maskEntry(s.mask!, () => {}).ready))
 }
 
 /** A pintura em PNG (branco onde mudar), ou null se não há nenhuma. */
@@ -138,11 +146,22 @@ export function Editor({ url, alt, width, height, strokes, onStrokes, onClose, s
   const [brush, setBrush] = useState(7)
   const size = (Math.max(w, h) * brush) / 100
 
+  // Os traços de agora, sempre: a máscara que termina de carregar pede um desenho depois, com a lista que existir então.
+  const current = useRef(strokes)
+  current.current = strokes
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      dropMasks()
+    }
+  }, [])
   const redraw = () => {
     const g = canvas.current?.getContext('2d')
     if (!g) return
     g.clearRect(0, 0, w, h)
-    draw(g, live.current ? [...strokes, live.current] : strokes, '#ff6a1a', w, h, redraw)
+    draw(g, live.current ? [...current.current, live.current] : current.current, '#ff6a1a', w, h, redraw)
   }
   useEffect(redraw, [strokes, w, h]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -188,7 +207,8 @@ export function Editor({ url, alt, width, height, strokes, onStrokes, onClose, s
     setBusy(typeof what === 'string' ? what : 'pick')
     try {
       const mask = await select.run(what)
-      if (mask) onStrokes([...strokes, { erase, size: 0, points: [], shape: 'mask', mask }])
+      // Pode ter demorado (fila do motor, o SAM carregando): entra na pintura de agora, e nada se o Editar já fechou.
+      if (mask && mounted.current) onStrokes([...current.current, { erase, size: 0, points: [], shape: 'mask', mask }])
     } finally {
       setBusy(null)
     }
