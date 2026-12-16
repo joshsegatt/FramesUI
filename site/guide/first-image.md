@@ -4,7 +4,7 @@ description: Download a model with one click, write what you want to see and gen
 
 # Your first image
 
-Write what you want to see and click **Generate**. The only thing missing the first time is a model, and FramesUI suggests one that fits your card.
+Write what you want to see and click **Generate image**. The only thing missing the first time is a model, and FramesUI suggests one that fits your card.
 
 <Clip src="/media/en/generate.mp4" poster="/media/en/result.jpg" label="From the text to the image, in real time, on an RX 9070." />
 
@@ -24,7 +24,7 @@ You can write in your own language. FramesUI translates it on your computer befo
 
 ## 3. Generate
 
-Click **Generate**, or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>. Four stages show what the engine is doing:
+Click **Generate image**, or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>. Four stages show what the engine is doing:
 
 | Stage | What happens |
 |---|---|
@@ -49,7 +49,7 @@ Under the image you have the text, the model, the size, the steps, the seed and 
 
 ## Asking for several
 
-Click **Generate** as many times as you like, with different texts. One runs and the others wait in the **Queue**, at the top, where each one can be canceled. If you go do something else, Windows tells you when the queue is done.
+Click **Generate image** as many times as you like, with different texts. One runs and the others wait in the **Queue**, at the top, where each one can be canceled. If you go do something else, Windows tells you when the queue is done.
 
 To see the same prompt in several of your models, side by side, see [Compare models](./compare).
 

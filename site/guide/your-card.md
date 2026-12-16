@@ -27,7 +27,7 @@ The label is an estimate made from the size of the files. Image size, count and 
 
 ## With 6 to 8 GB
 
-- Keep **Quality** on **Draft**. FramesUI already starts there.
+- Keep **Resolution** (**Quality** in the Video tab) on **Draft**. FramesUI already starts there.
 - Leave the memory mode on **Automatic** in **Settings**: up to 8 GB, it uses Economy.
 - Make one image at a time.
 - The first model suggested is FLUX.2 Klein 4B: one download (about 9.4 GB) for images and for every editing tool.

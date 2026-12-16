@@ -28,13 +28,17 @@ import {
   X,
   type Icon as PhosphorIcon,
   type IconWeight,
+  Sparkle,
+  SlidersHorizontal,
+  ArrowRight,
+  Plus,
 } from '@phosphor-icons/react'
-import arquitetura from './assets/styles/arquitetura.jpg'
-import cinematico from './assets/styles/cinematico.jpg'
-import ilustracao from './assets/styles/ilustracao.jpg'
+import analogico from './assets/styles/analogico.jpg'
+import anime from './assets/styles/anime.jpg'
+import cinema from './assets/styles/cinema.jpg'
+import editorial from './assets/styles/editorial.jpg'
+import mono from './assets/styles/mono.jpg'
 import produto from './assets/styles/produto.jpg'
-import realista from './assets/styles/realista.jpg'
-import retrato from './assets/styles/retrato.jpg'
 import { FlowEditor } from './flow/FlowEditor'
 import { Carousel } from './Carousel'
 import { Editor, grayToAlpha, paintPng, type SelectWhat, type Stroke } from './Editor'
@@ -77,12 +81,12 @@ const FORMATS = [
 // key fica como nasceu, em português: está guardada no histórico de cada resultado.
 // Atalhos de estilo: acrescentam termos ao prompt na hora de gerar. As imagens foram geradas pelo motor (assets/styles/origem.json).
 const STYLES = [
-  { key: 'Foto realista', label: msg('Realistic photo'), hint: msg('Natural light, 50 mm, high detail'), img: realista, add: 'photorealistic, natural light, 50mm photo, high detail', example: 'a woman reading by a window on a rainy afternoon' },
-  { key: 'Cinemático', label: msg('Cinematic'), hint: msg('Neon, haze and film grain'), img: cinematico, add: 'cinematic still, dramatic lighting, shallow depth of field, film grain', example: 'a lone figure in a long coat on a wet neon street at night' },
-  { key: 'Produto', label: msg('Product'), hint: msg('Dark studio, rim light'), img: produto, add: 'studio product photo, clean background, softbox lighting, sharp focus', example: 'a matte black wristwatch on a dark stone slab' },
-  { key: 'Retrato', label: msg('Portrait photo'), hint: msg('85 mm, detailed skin'), img: retrato, add: 'portrait photo, 85mm lens, soft light, detailed skin', example: 'close portrait of an elderly fisherman with a grey beard' },
-  { key: 'Arquitetura', label: msg('Architecture'), hint: msg('Golden hour, wide angle'), img: arquitetura, add: 'architectural photography, wide angle, golden hour', example: 'a concrete modernist house with large glass windows in a pine forest' },
-  { key: 'Ilustração', label: msg('Illustration'), hint: msg('Clean lines, vivid colors'), img: ilustracao, add: 'digital illustration, clean lines, vibrant colors', example: 'a fox sleeping under a giant mushroom in an autumn forest' },
+  { key: 'Editorial', label: msg('Editorial'), hint: msg('Soft directional light, medium format'), img: editorial, add: 'editorial fashion photography, soft directional light, medium format, natural skin texture', example: 'portrait of a woman with short platinum hair and freckles against an olive green wall' },
+  { key: 'Cinema', label: msg('Cinema'), hint: msg('Anamorphic lens, film grain'), img: cinema, add: 'cinematic film still, anamorphic lens, dramatic lighting, shallow depth of field, film grain', example: 'a vintage silver coupe on a winding coastal road at sunset' },
+  { key: 'Produto', label: msg('Product'), hint: msg('Studio light, sharp focus'), img: produto, add: 'high-end product photography, studio lighting, clean background, sharp focus', example: 'an amber perfume bottle with a gold cap on a travertine ledge in hard sunlight' },
+  { key: 'Analógico', label: msg('Analog'), hint: msg('35 mm film, grain and halation'), img: analogico, add: 'shot on 35mm analog film, Kodak Portra, film grain, halation, natural colors', example: 'a man in a long coat walking down a rainy Tokyo street at night' },
+  { key: 'Anime', label: msg('Anime'), hint: msg('Hand-painted, cel shading'), img: anime, add: 'anime film still, hand-painted background, cel shading, vibrant colors', example: 'a girl with an orange scarf in the wind under a blue summer sky' },
+  { key: 'Monocromático', label: msg('Monochrome'), hint: msg('Black and white, high contrast'), img: mono, add: 'black and white photography, high contrast, dramatic side light, fine grain', example: 'close portrait of an old fisherman with a white beard on a boat at sea' },
 ]
 
 
@@ -195,6 +199,10 @@ const icons = {
   text: TextAa,
   backdrop: SelectionBackground,
   changed: Eye,
+  sparkle: Sparkle,
+  sliders: SlidersHorizontal,
+  arrow: ArrowRight,
+  plus: Plus,
 } satisfies Record<string, PhosphorIcon>
 
 
@@ -221,6 +229,8 @@ export function App() {
   const [level, setLevel] = useState<'basic' | 'advanced'>('basic')
   const [prompt, setPrompt] = useState('')
   const [style, setStyle] = useState('')
+  // Comparar modelos fica atrás de um link até a pessoa abrir (ou já ter escolhido algum).
+  const [compareOpen, setCompareOpen] = useState(false)
   const [negative, setNegative] = useState('')
   const [model, setModel] = useState('')
   // FramesUI Agent: a conversa e a imagem em que ele trabalha ficam aqui, para trocar de página sem perder.
@@ -1391,7 +1401,7 @@ export function App() {
     if (m.startsWith(TPL)) return `frames://template/${encodeURIComponent(`${m.slice(TPL.length)}-1.webp`)}`
     // A primeira imagem feita com ele (o histórico vem do mais novo): a miniatura não muda a cada geração.
     const made = history.findLast(e => e.model === m)
-    return made ? src(made) : realista
+    return made ? src(made) : editorial
   }
   const fill = (value: number, min: number, max: number) => ({ '--fill': `${((value - min) / (max - min)) * 100}%` }) as CSSProperties
   const homeActive = view === 'image' || view === 'video' || view === 'flow'
@@ -1419,7 +1429,12 @@ export function App() {
   const panel = (
       <aside className="panel" aria-label={tr('Settings')} hidden={!showPanel}>
         {/* Com um resultado na tela, o painel é o que vai sair na próxima vez (o que fez a imagem está na legenda). */}
-        {(current || live) && !editOpen && <h2 className="panel-title">{tr('Next generation')}</h2>}
+        {!editOpen && (
+          <h2 className="panel-title">
+            {tr('Configuration')}
+            <Icon>{icons.sliders}</Icon>
+          </h2>
+        )}
         {editOpen && editor ? (
           <div className="field">
             <span>{tr('Model')}</span>
@@ -1685,7 +1700,7 @@ export function App() {
         {level === 'basic' ? (
           <>
             {/* Referências: com fotos aqui, o FLUX.2 Klein gera seguindo cada uma, e o seletor de modelo sai de cena. */}
-            <fieldset className="field refs-field">
+            <fieldset className="field refs-field" data-empty={refs.length === 0 || undefined}>
               <legend>
                 {tr('References')} {refs.length > 0 && <output>{`${refs.length}/${MAX_REFS}`}</output>}
               </legend>
@@ -1791,7 +1806,13 @@ export function App() {
             </div>
 
             {/* Comparar: os outros modelos do PC entram ao lado, com o mesmo pedido e a mesma seed. */}
-            {!useRefs && installed.includes(model) && installed.length > 1 && (
+            {!useRefs && installed.includes(model) && installed.length > 1 && !compareOpen && others.length === 0 && (
+              <button className="link compare-open" onClick={() => setCompareOpen(true)}>
+                <Icon size={16}>{icons.plus}</Icon>
+                {tr('Compare models')}
+              </button>
+            )}
+            {!useRefs && installed.includes(model) && installed.length > 1 && (compareOpen || others.length > 0) && (
               <fieldset className="field">
                 <legend>
                   {tr('Compare with')} {others.length > 0 && <output>{trn(others.length + 1, '{0} model', '{0} models')}</output>}
@@ -1820,7 +1841,7 @@ export function App() {
             )}
 
             <fieldset className="field">
-              <legend>{tr('Format')}</legend>
+              <legend>{tr('Aspect ratio')}</legend>
               <div className="formats">
                 {FORMATS.map(f => (
                   <button key={f.key} aria-pressed={format === f.key} onClick={() => setFormat(f.key)} title={tr(f.label)}>
@@ -1831,19 +1852,17 @@ export function App() {
               </div>
             </fieldset>
 
-            <fieldset className="field">
-              <legend>
-                {tr('Quality')} <output>{outW} × {outH}</output>
-              </legend>
-              <div className="tabs slide wide" style={{ '--i': quality === 'draft' ? 0 : 1, '--n': 2 } as CSSProperties}>
-                <button aria-pressed={quality === 'draft'} onClick={() => setQuality('draft')}>{tr('Draft')}</button>
-                <button aria-pressed={quality === 'full'} onClick={() => setQuality('full')}>{tr('Standard')}</button>
-              </div>
-              <small>{tr('Draft uses about half the pixels: faster, and it fits smaller cards.')}</small>
+            <label className="field">
+              <span>{tr('Resolution')}</span>
+              <select value={quality} onChange={e => setQuality(e.target.value as typeof quality)}>
+                <option value="full">{tr('{0} × {1} px · Standard', fmt.size[0], fmt.size[1])}</option>
+                <option value="draft">{tr('{0} × {1} px · Draft', ...fmt.size.map(n => snap(n * 0.75)))}</option>
+              </select>
+              {quality === 'draft' && <small>{tr('Draft uses about half the pixels: faster, and it fits smaller cards.')}</small>}
               {quality === 'full' && !!boot && boot.vramGb > 0 && boot.vramGb <= 6 && (
                 <small className="warn">{tr('Your card has {0} GB: Standard may be slow or run out of memory. Prefer Draft.', boot.vramGb)}</small>
               )}
-            </fieldset>
+            </label>
 
             {!tplName && !useRefs && (
               <label className="field">
@@ -1867,6 +1886,36 @@ export function App() {
                 ))}
               </div>
             </fieldset>
+
+            <label className="field">
+              <span>{tr('Style')}</span>
+              <select value={style} onChange={e => pickStyle(e.target.value || style)} aria-label={tr('Style')}>
+                <option value="">{tr('None')}</option>
+                {STYLES.map(s => (
+                  <option key={s.key} value={s.key}>{tr(s.label)}</option>
+                ))}
+              </select>
+            </label>
+
+            {getLang() !== 'en' && (
+              <div className="panel-switch">
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={translate.on}
+                    onChange={e => {
+                      const on = e.target.checked
+                      setTranslate(t => ({ ...t, on }))
+                      window.api.setTranslate(on).catch(err => setError(message(err)))
+                    }}
+                  />
+                  <span className="track" aria-hidden="true" />
+                  {tr('Translate prompt')}
+                </label>
+                <small>{translate.ready ? tr('Local translation to English.') : tr('No model on this computer can translate yet.')}</small>
+              </div>
+            )}
 
             {takesImage && !useRefs && (
               <div className="field">
@@ -1972,6 +2021,14 @@ export function App() {
           </>
         )}
           </>
+        )}
+        {/* Abrir no editor de fluxo: o resultado aberto ou o fluxo pronto do modelo escolhido. */}
+        {!editOpen && !appActive && !isVideo && (current || (tplName && tpl)) && (
+          <button className="panel-flow" onClick={() => (current ? openInFlow(current) : tplName && tpl && openTemplate(tplName, tpl.title))}>
+            <Icon>{icons.flow}</Icon>
+            <span>{tr('Open in the workflow editor')}</span>
+            <Icon size={16}>{icons.arrow}</Icon>
+          </button>
         )}
       </aside>
   )
@@ -2834,6 +2891,14 @@ export function App() {
                 maxLength={5000}
               />
               <div className="composer-row">
+                {/* Referências: a foto entra pelo campo de texto; a lista e o que guardar de cada uma ficam no painel. */}
+                {!isVideo && !editOpen && !appActive && level === 'basic' && refs.length < MAX_REFS && (
+                  <label className="btn outline file composer-ref">
+                    <Icon size={17}>{icons.plus}</Icon>
+                    {tr('Reference')}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => (pickRef(e.target.files?.[0]), (e.target.value = ''))} />
+                  </label>
+                )}
                 <span className="hint">
                   {editOpen && letterMode
                     ? editing!.strokes.length ? tr('The text is read back and tried again when a letter comes out wrong') : tr('Paint where the text goes: a wall, a sign, a shirt')
@@ -2843,11 +2908,9 @@ export function App() {
                     ? tr('This workflow does not use text: choose the image in the panel and generate')
                     : chosenStyle
                     ? tr('The {0} style adds: {1}', tr(chosenStyle.label), chosenStyle.add)
-                    : getLang() === 'en'
-                      ? tr('Ctrl + Enter to generate')
-                      : anyLanguage
-                        ? tr('Write in your language: FramesUI translates it on your computer · Ctrl + Enter')
-                        : tr('Write in English: the models understand it best · Ctrl + Enter')}
+                    : getLang() === 'en' || anyLanguage
+                      ? 'Ctrl + Enter'
+                      : tr('Write in English: the models understand it best · Ctrl + Enter')}
                 </span>
                 {live && (
                   <button className="btn" onClick={() => window.api.cancel(live.id)}>
@@ -2876,8 +2939,8 @@ export function App() {
                   </>
                 ) : (
                 <button className="btn primary" onClick={() => generate()} disabled={!canGenerate}>
-                  <Icon weight="fill">{icons.play}</Icon>
-                  {others.length ? tr('Generate in {0} models', others.length + 1) : runs.length ? tr('Generate · {0} in queue', runs.length) : tr('Generate')}
+                  <Icon weight="fill">{icons.sparkle}</Icon>
+                  {others.length ? tr('Generate in {0} models', others.length + 1) : runs.length ? tr('Generate · {0} in queue', runs.length) : isVideo ? tr('Generate video') : tr('Generate image')}
                 </button>
                 )}
               </div>
@@ -2887,7 +2950,7 @@ export function App() {
 
             <section className="starts" hidden={editOpen}>
               <header>
-                <h2>{tr('Start in seconds')}</h2>
+                <h2>{tr('Styles')}</h2>
                 <span>{tr('Pick a style. If the field is empty, it brings a ready-made example.')}</span>
                 {!isVideo && (
                   <label className="btn small file">

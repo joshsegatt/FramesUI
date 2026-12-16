@@ -236,6 +236,15 @@ components:
 
 ## Overview
 
+**Desenho de 2026-12-16 (dono, com páginas de referência e a folha de componentes): vale sobre tudo o que vem abaixo.**
+- Cores: fundo `#101114`, navegação `#16171B` (lateral e barra do topo), painel `#1C1E23`, divisória `#303239`, secundário `#ACB0BB`, texto `#F5F5F7`, ação `#FF802E`, sucesso `#79DFB4`. Sem degradê nas superfícies: painel liso com fio de 1px da divisória.
+- Fonte: Inter (variável, OFL, `assets/fonts/Inter-Variable.woff2`), em todo o texto da interface. A Geist fica só para o texto dos slides do Carrossel.
+- Medidas: botão principal de 42px, controles de 38 a 40px; título 30, seção 18, texto e navegação 14, metadados 12; espaços 4/8/12/16/24/32; raios 9/14/16; ícones de 18px com traço de 1,7.
+- Botão principal: laranja cheio com texto escuro (`#101114`) e o ícone de brilho ("Gerar imagem"); some a pílula branca. Secundário: fundo da navegação ou transparente com fio da divisória.
+- Moldura: a barra do topo cruza a janela, com a marca e o botão de recolher a lateral à esquerda. A lateral agrupa Início, Agente, Carrossel e Fluxos prontos; "Biblioteca" com Histórico, Favoritos, Modelos e Extensões; "Favoritos recentes"; Ajustes e o cartão da placa (nome, ponto de estado, memória de vídeo e barra) no pé. Acabou o rodapé de estado.
+- Aba Imagem: painel "Configuração" (Básico/Avançado, Modelo, "+ Comparar modelos", Proporção em teclas com o laranja na escolhida, Resolução, Quantidade, Estilo, Traduzir prompt, "Abrir no editor de fluxo"); "+ Referência" no campo de texto; "Estilos" com imagem larga e o nome embaixo.
+- O Agente se chama Cue e tem um mascote feito da marca, que olha, pisca e reage ao que acontece.
+
 **Direção (dono, 2026-12-14): acabamento de app desktop da Apple e da Revolut: botões suaves, sombras macias, mesmo layout. Sem roxo. Substitui o "preto 3D" de 2026-12-10.**
 
 **O que mudou no acabamento, e vale sobre qualquer trecho abaixo que ainda descreva o anterior:**

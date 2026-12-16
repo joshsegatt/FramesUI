@@ -1,26 +1,38 @@
 {
-  "realista": {
-    "origin": "Gerada pelo motor do Frames (Z-Image-Turbo Int8, 4:5, 8 passos, seed 2001)",
-    "prompt": "a woman reading a book by a tall window on a rainy afternoon, soft diffused daylight, raindrops on the glass, muted warm tones, photorealistic, 50mm lens, editorial photography, high detail"
+  "editorial": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-16 (Z-Image-Turbo Int8, Apache-2.0, 16:9, 1344x768, 8 passos, seed 11; a melhor de três seeds), reduzida para 896x512",
+    "prompt": "editorial beauty portrait of a young woman with short bleached platinum hair and freckles, chunky gold hoop earring, three-quarter profile looking up, against a deep olive green backdrop, soft warm directional light, fashion magazine cover photography, medium format camera, 90mm lens, natural skin texture, quiet elegant mood"
   },
-  "cinematico": {
-    "origin": "Gerada pelo motor do Frames (Z-Image-Turbo Int8, 4:5, 8 passos, seed 2002)",
-    "prompt": "a lone figure in a long dark coat walking down a wet neon-lit street at night, reflections on the asphalt, volumetric haze, anamorphic lens, cinematic film still, teal and orange color grade, shallow depth of field, film grain"
+  "cinema": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-16 (Z-Image-Turbo Int8, Apache-2.0, 16:9, 1344x768, 8 passos, seed 22; a melhor de três seeds), reduzida para 896x512",
+    "prompt": "a vintage silver 1970s sports coupe driving away along a winding cliffside coastal road at sunset, pastel village houses on the cliffs, low sun glowing over the calm sea, motion blur on the rock wall, cinematic film still, anamorphic lens, warm golden hour color grade, 35mm film"
   },
   "produto": {
-    "origin": "Gerada pelo motor do Frames (Z-Image-Turbo Int8, 4:5, 8 passos, seed 2003)",
-    "prompt": "a luxury matte black chronograph wristwatch resting on a dark basalt slab, single softbox rim light, tiny water droplets, deep black background, high-end studio product photography, razor sharp detail"
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-16 (Z-Image-Turbo Int8, Apache-2.0, 16:9, 1344x768, 8 passos, seed 22; a melhor de três seeds), reduzida para 896x512",
+    "prompt": "a luxury amber glass perfume bottle with a brushed gold cap standing on a travertine stone ledge, hard afternoon sunlight casting a long diagonal shadow on the travertine wall, warm beige tones, minimal composition, high-end editorial product photography, crisp detail, no text"
   },
-  "retrato": {
-    "origin": "Gerada pelo motor do Frames (Z-Image-Turbo Int8, 4:5, 8 passos, seed 2004)",
-    "prompt": "close-up portrait of an elderly fisherman with a weathered face and a grey beard, wool cap, soft side window light, 85mm portrait photography, detailed skin texture, dark background"
+  "analogico": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-16 (Z-Image-Turbo Int8, Apache-2.0, 16:9, 1344x768, 8 passos, seed 22; a melhor de três seeds), reduzida para 896x512",
+    "prompt": "a man in a long dark coat walking away down a rain-soaked Tokyo side street at night, red paper lanterns and teal neon signs reflected on the wet pavement, blurred people with umbrellas, shot on Kodak Portra 800, analog film grain, halation, moody"
   },
-  "arquitetura": {
-    "origin": "Gerada pelo motor do Frames (Z-Image-Turbo Int8, 4:5, 8 passos, seed 2005)",
-    "prompt": "a concrete and glass modernist house cantilevered over a pine forest at golden hour, warm interior lights glowing, long shadows, architectural photography, wide angle, editorial"
+  "anime": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-16 (Z-Image-Turbo Int8, Apache-2.0, 16:9, 1344x768, 8 passos, seed 22; a melhor de três seeds), reduzida para 896x512",
+    "prompt": "anime film still of a young woman with windswept dark brown hair and a long flowing orange scarf looking up at a bright blue summer sky with big white clouds, hand-painted background, soft cel shading, detailed eyes, vibrant, nostalgic"
   },
-  "ilustracao": {
-    "origin": "Gerada pelo motor do Frames (Z-Image-Turbo Int8, 4:5, 8 passos, seed 2006)",
-    "prompt": "a red fox sleeping under a giant glowing mushroom in an autumn forest at dusk, fireflies, painterly digital illustration, rich vibrant colors, clean shapes, storybook art"
+  "mono": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-16 (Z-Image-Turbo Int8, Apache-2.0, 16:9, 1344x768, 8 passos, seed 22; a melhor de três seeds), reduzida para 896x512",
+    "prompt": "black and white close-up portrait of an old fisherman with a deeply weathered face and a thick white beard, wet sou'wester rain hat, on a boat deck at sea, dramatic side light, high contrast, documentary photography, fine film grain"
+  },
+  "danca": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-16 (Z-Image-Turbo Int8, Apache-2.0, 16:9, 1344x768, 8 passos, seed 22; a melhor de três seeds), reduzida para 896x512",
+    "prompt": "a dancer in a flowing burnt orange silk dress running through an empty concrete warehouse, the long silk fabric trailing and billowing behind her, shafts of sunlight beaming through tall windows, dust in the air, cinematic fashion photography, 35mm, warm tones"
+  },
+  "cabana": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-16 (Z-Image-Turbo Int8, Apache-2.0, 16:9, 1344x768, 8 passos, seed 22; a melhor de três seeds), reduzida para 896x512",
+    "prompt": "a small wooden cabin with glowing windows and chimney smoke on a forested hillside below snowy alpine peaks at dusk, pink sunset clouds, low mist in the valley, pine trees, cinematic landscape photography, deep blue tones"
+  },
+  "casa": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-16 (Z-Image-Turbo Int8, Apache-2.0, 16:9, 1344x768, 8 passos, seed 22; a melhor de três seeds), reduzida para 896x512",
+    "prompt": "a modernist concrete and glass house among tall pine trees at dusk, warm interior lights, a fire burning in the fireplace, moss covered rocks in the foreground, architectural photography, wide angle, quiet luxury"
   }
 }

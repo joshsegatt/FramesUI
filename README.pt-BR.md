@@ -57,7 +57,7 @@ Antes de baixar qualquer coisa, o FramesUI confere o espaço e a placa e avisa s
 
 Ainda não tem modelo? O FramesUI indica um que cabe na sua placa: um clique baixa e já faz a primeira imagem. Os downloads usam várias conexões ao mesmo tempo, mostram a velocidade e o tempo que falta, e continuam de onde pararam se a internet cair.
 
-Descreva a imagem, escolha o formato e clique em **Gerar**. Embaixo de cada resultado fica o texto e o modelo que o geraram; **Variação** gera de novo com tudo igual e seed nova, e **Usar configurações** devolve tudo ao painel. Dá para clicar em **Gerar** várias vezes seguidas: os pedidos esperam na **Fila**, onde cada um pode ser cancelado. Se você for fazer outra coisa, o Windows avisa quando a fila termina.
+Descreva a imagem, escolha a proporção e clique em **Gerar imagem**. Embaixo de cada resultado fica o texto e o modelo que o geraram; **Variação** gera de novo com tudo igual e seed nova, e **Usar configurações** devolve tudo ao painel. Dá para clicar em **Gerar imagem** várias vezes seguidas: os pedidos esperam na **Fila**, onde cada um pode ser cancelado. Se você for fazer outra coisa, o Windows avisa quando a fila termina.
 
 <img src="site/public/media/pt-BR/result.jpg" alt="Resultado com texto, modelo e ações" width="100%">
 
@@ -67,7 +67,7 @@ Os modelos entendem melhor o inglês, então o FramesUI traduz o que você escre
 
 ### Estilos de estúdio
 
-Comece em segundos: cada estilo traz um exemplo pronto e acrescenta o que a foto precisa (luz, lente, acabamento). As artes dos cards foram geradas pelo próprio FramesUI.
+Seis estilos (Editorial, Cinema, Produto, Analógico, Anime e Monocromático): cada um traz um exemplo pronto e acrescenta o que a foto precisa (luz, lente, acabamento). As imagens dos cards foram geradas pelo próprio FramesUI.
 
 <img src="site/public/media/pt-BR/styles.jpg" alt="Vitrine de estilos" width="100%">
 
@@ -111,7 +111,7 @@ Abra um resultado ou uma foto sua, clique em **Editar** e diga o que mudar: tire
 
 ### Comparar modelos
 
-Em **Comparar com**, na aba **Imagem**, escolha até mais três dos seus modelos. **Gerar** faz o mesmo pedido em cada um, com a mesma seed, e mostra os resultados lado a lado com o tempo de cada modelo. Todo resultado entra também no Histórico.
+Em **Comparar modelos**, na aba **Imagem**, escolha até mais três dos seus modelos. **Gerar** faz o mesmo pedido em cada um, com a mesma seed, e mostra os resultados lado a lado com o tempo de cada modelo. Todo resultado entra também no Histórico.
 
 ### Referências
 

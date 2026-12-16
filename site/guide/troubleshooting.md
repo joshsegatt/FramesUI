@@ -46,7 +46,7 @@ FramesUI already uses several connections. If the speed stays far below what you
 
 ### The graphics card ran out of memory
 
-In this order: close games and other programs that use the card, switch **Quality** to **Draft**, lower **Count** to 1, and choose **Economy** in **Settings**, under **Graphics card memory**.
+In this order: close games and other programs that use the card, switch **Resolution** (or **Quality**, in the Video tab) to **Draft**, lower **Count** to 1, and choose **Economy** in **Settings**, under **Graphics card memory**.
 
 ### It is very slow
 
