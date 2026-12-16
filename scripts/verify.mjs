@@ -487,6 +487,16 @@ try {
     await shot('59f-texto-escrito')
   }
   // De volta a uma imagem gerada, para o resto da prova.
+  /** Abre um resultado pelo arquivo: nos Recentes ou, se as ferramentas já o empurraram de lá, no Histórico. */
+  const openFile = async file => {
+    const src = JSON.stringify(encodeURIComponent(file))
+    if (await js(`[...document.querySelectorAll('.recent .grid button')].some(b => b.querySelector('img')?.src.endsWith(${src}))`)) {
+      return js(`[...document.querySelectorAll('.recent .grid button')].find(b => b.querySelector('img')?.src.endsWith(${src})).click()`)
+    }
+    await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Histórico'); if (!b) throw new Error('Item da lateral sumiu: Histórico'); b.click() })()`)
+    await waitFor('resultado no Histórico', `[...document.querySelectorAll('.page.gallery .tiles button')].some(b => b.querySelector('img')?.src.endsWith(${src}))`, 10)
+    await js(`[...document.querySelectorAll('.page.gallery .tiles button')].find(b => b.querySelector('img')?.src.endsWith(${src})).click()`)
+  }
   // Nos Recentes, ou no Histórico (os resultados das ferramentas podem ter tomado os Recentes).
   if (await js(`![...document.querySelectorAll('.recent .grid button')].some(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? ''))`)) {
     await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Histórico'); if (!b) throw new Error('Item da lateral sumiu: Histórico'); b.click() })()`)
@@ -548,7 +558,7 @@ try {
     if (!buttons.includes('Variação') || buttons.includes('Comparar')) throw new Error('A expandida deveria ter Variação e não Comparar (tamanhos diferentes): ' + buttons.join(' | '))
 
     // Trocar a luz da imagem gerada: noite deixa a imagem mais escura e o resto igual.
-    await js(`[...document.querySelectorAll('.recent .grid button')].find(b => b.querySelector('img')?.src.endsWith(${JSON.stringify(encodeURIComponent(original))})).click()`)
+    await openFile(original)
     await waitFor('imagem gerada de volta', `document.querySelector(".result > img")?.src.endsWith(${JSON.stringify(encodeURIComponent(original))})`, 10)
     await clickResult('Trocar a luz')
     await waitFor('menu do Trocar a luz', '!!document.querySelector("#relight:popover-open")', 5)
@@ -568,7 +578,7 @@ try {
     if (Math.abs(night.size[0] / night.size[1] - before.size[0] / before.size[1]) > 0.03) throw new Error('Trocar a luz deveria manter o formato da imagem.')
     await clickResult('Comparar')
     await waitFor('original e luz nova lado a lado', '[...document.querySelectorAll(".compare-tag")].map(t => t.innerText).join() === "Original,Luz nova"', 10)
-    await js(`[...document.querySelectorAll('.recent .grid button')].find(b => b.querySelector('img')?.src.endsWith(${JSON.stringify(encodeURIComponent(original))})).click()`)
+    await openFile(original)
     await waitFor('imagem gerada de volta', `document.querySelector(".result > img")?.src.endsWith(${JSON.stringify(encodeURIComponent(original))})`, 10)
     await sleep(500)
   }
