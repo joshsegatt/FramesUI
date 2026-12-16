@@ -1817,7 +1817,9 @@ createAction(
     if (!files.before || !files.after) throw new Error(tr('The engine finished without returning an image.'))
     const before = pixelsOf(files.before.bytes)
     // Modo Texto com pintura: cola a placa pintada inteira (paintedPatch); o resto, o que mudou encostado nela (findEdit).
-    const found = lettering && seen ? paintedPatch(over(pixelsOf(files.after.bytes), before), seen) : findEdit(before, over(pixelsOf(files.after.bytes), before), seen)
+    const after = over(pixelsOf(files.after.bytes), before)
+    const loose = findEdit(before, after, seen)
+    const found = lettering && seen ? paintedPatch(after, seen, loose && !loose.whole ? loose.alpha : null) : loose
     if (!found) continue
     let read = null
     let score = 1

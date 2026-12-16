@@ -42,7 +42,8 @@ try {
     const started = Date.now()
     for (const c of list) {
       // history: a conversa antes do pedido; recent: o que mostram os resultados do pedido anterior; klein: false sem o Klein.
-      const s = { lang: c.lang, open: c.open ? open : null, video: !!c.video, history: c.history ?? [], web: !!c.web, klein: c.klein !== false, recent: c.recent ?? [], tags: !!c.tags }
+      // open: "video" abre um vídeo (o GIF parte dele); memory: o que a pessoa pediu para lembrar; pins: pinos na imagem aberta.
+      const s = { lang: c.lang, open: c.open === 'video' ? { title: 'waves crashing on rocks at sunset', width: 1280, height: 720, kind: 'video' } : c.open ? open : null, video: !!c.video, history: c.history ?? [], web: !!c.web, klein: c.klein !== false, recent: c.recent ?? [], tags: !!c.tags, memory: c.memory ?? [], pins: c.pins ?? [] }
       const t0 = Date.now()
       let misses
       /** @type {any} */
@@ -57,6 +58,8 @@ try {
         // ask: o certo é perguntar (sem passos, com opções ou uma pergunta na resposta).
         if (c.ask && !misses.length && !(plan.ask?.length || /\?|？/.test(plan.reply))) misses.push('should ask the person, but did not')
         if (c.lack && made.lack !== c.lack) misses.push(`should say that it lacks ${c.lack}, got ${made.lack ?? 'nothing'}`)
+        // remember~: o plano guarda uma preferência que bate com a expressão.
+        if (c['remember~'] && !new RegExp(c['remember~'], 'i').test(plan.remember ?? '')) misses.push(`should remember /${c['remember~']}/, got ${JSON.stringify(plan.remember ?? null)}`)
       } catch (err) {
         misses = [/** @type {Error} */ (err).message]
       }

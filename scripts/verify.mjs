@@ -434,26 +434,33 @@ try {
     await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 2 })
     await waitFor('Ctrl+Z volta uma versão', `decodeURIComponent(document.querySelector(".result > img")?.src.split("/").pop() ?? "") === "${antes}"`, 5)
 
-    // Modo Texto: a frase exata na parede pintada; o modelo de visão lê o que saiu (e tenta de novo se a grafia não bate).
-    await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Editar").click()')
+    // Modo Texto: a frase exata gravada na pedra de uma foto de produto (superfície real: numa parede lisa feita à mão o Klein 4B
+    // quase nunca escreve); o modelo de visão lê o que saiu e tenta de novo se a grafia não bate.
+    const produto = readFileSync(path.join('src', 'renderer', 'assets', 'styles', 'produto.jpg')).toString('base64')
+    await js(`(async () => {
+      const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob('${produto}'), c => c.charCodeAt(0))], 'produto.jpg', { type: 'image/jpeg' }))
+      const el = document.querySelector('.starts input[type=file]'); el.files = d.files; el.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await waitFor('foto do produto', '/produto.jpg/.test(document.querySelector(".caption-prompt")?.innerText ?? "")', 10)
+    await js('[...document.querySelectorAll(".result .btn")].find(b => b.innerText.trim() === "Editar").click()')
     await waitFor('editor para o texto', '!!document.querySelector(".editing canvas")', 10)
     await js('[...document.querySelectorAll(".composer .btn")].find(b => b.innerText.trim() === "Texto").click()')
     await waitFor('campo do texto exato', '!!document.querySelector(".composer input.lettering") && /Pinte onde o texto vai/.test(document.querySelector(".composer .hint").innerText)', 5)
     await js(`(() => {
       const set = (el, v) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })) }
       set(document.querySelector('.composer input.lettering'), 'FRAMES')
-      set(document.querySelector('.composer textarea'), 'pintado na parede')
+      set(document.querySelector('.composer textarea'), 'gravado na pedra')
     })()`)
     await js('[...document.querySelectorAll(".editing .btn")].find(b => b.getAttribute("aria-label") === "Retângulo").click()')
     await sleep(300)
     const tela2 = await js('(() => { const r = document.querySelector(".editing canvas").getBoundingClientRect(); return [r.left, r.top, r.width, r.height] })()')
     const p2 = (x, y) => ({ x: tela2[0] + x * tela2[2], y: tela2[1] + y * tela2[3] })
     // O mouse chega por cima do quadro antes de apertar, como a mão faz (sem isso o arrasto do retângulo não pegava).
-    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p2(0.2, 0.08) })
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p2(0.12, 0.72) })
     await sleep(150)
-    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...p2(0.2, 0.08), button: 'left', buttons: 1, clickCount: 1 })
-    for (const k of [0.3, 0.5, 0.7, 1]) await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p2(0.2 + 0.6 * k, 0.08 + 0.22 * k), button: 'left', buttons: 1 })
-    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...p2(0.8, 0.3), button: 'left', clickCount: 1 })
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...p2(0.12, 0.72), button: 'left', buttons: 1, clickCount: 1 })
+    for (const k of [0.3, 0.5, 0.7, 1]) await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p2(0.12 + 0.5 * k, 0.72 + 0.1 * k), button: 'left', buttons: 1 })
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...p2(0.62, 0.82), button: 'left', clickCount: 1 })
     await waitFor('placa pintada', '/O texto é conferido/.test(document.querySelector(".composer .hint").innerText)', 5)
     await sleep(300)
     await shot('59e-modo-texto')

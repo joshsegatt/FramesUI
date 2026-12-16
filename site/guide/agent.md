@@ -25,7 +25,13 @@ The steps go to the queue like any other generation. While a step runs, it shows
 - Keep the same person, character or product in a new image ("this product on a marble table"), with [References](./references). This needs FLUX.2 Klein, the Edit model.
 - Make a video, or a video that starts from an image. This needs the video model; see [Video](./video).
 - [Edit](./edit), [Upscale](./upscale), [Remove background](./remove-background), [Expand](./expand) and [Relight](./relight) an image.
-- Chain these: each step can start from the result of the step before. When that step made several images, the Agent picks the best one for the next step and says why.
+- Write exact words in an image ("write OPEN on the sign"), with the **Text** mode of [Edit](./edit): what came out is read back and tried again when a letter is wrong.
+- Put a new background behind the subject, keeping the subject exactly ("white background on this", "put this product on a beach"), with **New background** of [Remove background](./remove-background). It cuts the subject out first when needed.
+- Make a GIF or an animated WebP from an open video ("make a GIF of this").
+- Undo by asking: "undo", "go back to the original" opens the earlier version of the image again.
+- Start an [Instagram carousel](./carousel): "a carousel about 5 tips to sleep better" opens the Carousel page with the topic filled in.
+- Use more than one image in a new one: "this person in the style of the second one" keeps the person of the open image and takes the style of an earlier result.
+- Chain these: each step can start from the result of the step before. When that step made several images, you choose which one goes on (or click **Let the agent choose**); with **Run plans without asking** on, the Agent picks the best one and says why.
 - Answer questions about the open image ("what is in this image?") without running anything.
 
 It writes the descriptions for the models in English, with more detail than you gave: the subject, the setting, the framing, the light and the style, without adding things you didn't ask for. Names and text in quotes stay as you wrote them.
@@ -34,9 +40,17 @@ It writes the descriptions for the models in English, with more detail than you 
 
 When you ask to change one thing that is in the image ("make the cup red", "remove the man on the left"), the Agent writes down what that thing is. If the selection model is on your computer (the one **Object** in [Edit](./edit) downloads, SAM 3.1), it finds that thing in the image and paints it before editing, so only it changes, with the same detail as painting it yourself. Without that model, or if it does not find the thing, the edit applies to the whole image, as before. Changes to the whole picture ("make it autumn") use the whole image. If you change the text of an edit step before running, the place it had marked is dropped, and the edit uses the whole image.
 
-## It remembers the conversation
+## Pins
+
+Click **Pins** next to **Working on**, then click the image to put numbered pins on it. Ask about the numbers: "make 1 red, remove 2". The selection model finds the object under each pin and only it changes. Click a pin to take it out.
+
+## It remembers
 
 Each request knows what came before: after a fox in the snow, "now in watercolor" or "the same, but vertical" keeps the fox. When you give it almost nothing ("make an image"), it asks one short question with answers you can click. When there is a subject, it goes ahead with sensible choices.
+
+Ask it to remember a preference ("remember that my posts are always 4:5", "from now on, watercolor") and it keeps it for the next requests. **Remembers** at the top lists what it keeps; the **×** forgets one. These are preferences, not orders: they never change what the Agent is allowed to do.
+
+The conversation is saved on your computer. Closing the app keeps it; **Chats** opens an earlier one, and **New chat** starts another.
 
 ## It sees your images
 
@@ -44,6 +58,7 @@ With Qwen3-VL (8B or 4B), the Agent sees what it works on:
 
 - before planning, it looks at the open image, so "change the cup to red" finds the cup;
 - after a plan runs, it looks at the results, tells you whether they came out as asked and suggests what to do next. Click a suggestion to ask for it. When a result did not come out as asked, it offers **Try again** with a request that fixes it; with **Run plans without asking** on, it tries once more by itself.
+- with **Run plans without asking** on, it also checks each change before the next step uses it (an edit, a text, a new background) and runs that step once more when it did not come out.
 
 Planning and looking are different skills. If you have Qwen3-VL 8B (it comes with Qwen-Image 2.1) and a card with 12 GB or more, the Agent plans with the 4B and checks the results with the 8B, which saw them more accurately in our tests.
 
@@ -66,5 +81,5 @@ When you open the Agent, it works on the image that was in the Image tab. After 
 - The plan is made on your computer with a text model that comes with the image models: Qwen3-VL 4B, which planned best in our tests. Without it, the Agent uses another one you have, like Qwen3-VL 8B (on cards with 12 GB or more) or Qwen 3. There is nothing extra to download. A plan takes about a second.
 - **Run plans without asking** skips the confirmation. Even then, the Agent can only create: it never downloads, deletes or changes settings.
 - If you ask for something it can't do, it answers without steps.
-- **New chat** clears the conversation. Closing the app clears it too. Results stay in the [History](./data).
+- **New chat** starts a new conversation; the old one stays under **Chats**. Results stay in the [History](./data).
 - Agents outside the app, like Claude Code, connect through [MCP](./agents).

@@ -92,3 +92,14 @@ test('fundo desfocado: o lugar do assunto se enche com o fundo, sem a cor dele v
   assert.deepEqual(at(60, 40), [0, 200, 0], 'no lugar do assunto: o verde do fundo, nada do azul')
   assert.deepEqual(at(46, 40), [0, 200, 0], 'em volta do assunto: sem halo')
 })
+
+test('modo Texto: a letra que passa da borda pintada entra junto (o que mudou encostado nela)', () => {
+  const after = { data: new Uint8Array(400 * 400 * 4).fill(200), width: 400, height: 400 }
+  const paint = { data: new Uint8Array(200 * 200), width: 200, height: 200 }
+  for (let y = 80; y < 120; y++) for (let x = 50; x < 150; x++) paint.data[y * 200 + x] = 255
+  const also = new Uint8Array(400 * 400)
+  for (let y = 170; y < 230; y++) for (let x = 300; x < 340; x++) also[y * 400 + x] = 255
+  const { alpha } = paintedPatch(after, paint, also)
+  assert.equal(alpha[200 * 400 + 320], 255, 'fora da pintura, mas mudou encostado nela: entra')
+  assert.equal(alpha[20 * 400 + 20], 0)
+})
