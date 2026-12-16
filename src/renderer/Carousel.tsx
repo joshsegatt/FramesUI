@@ -1,11 +1,11 @@
 // Carrossel para Instagram: do tema ao post pronto. O modelo de texto local planeja os slides; a capa sai em 4 opções e a escolhida
 // dá o visual de todos (referência de estilo do Klein); o texto de cada slide é desenhado aqui (carousel/render.ts) e continua
 // editável; a prévia mostra o post num celular; exportar grava 01.jpg… e a legenda numa pasta.
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, ArrowClockwiseIcon, DownloadSimpleIcon, ImagesIcon, SparkleIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
 import { newRun, type Run } from './queue'
 import { drawSlide, loadBitmap, slideBytes, type SlideArt } from './carousel/render'
-import { CAROUSEL_FORMATS, MAX_SLIDES, MIN_SLIDES } from '../engine/carousel.mjs'
+import { CAROUSEL_FORMATS, MAX_SLIDES, MAX_TAGS, MIN_SLIDES } from '../engine/carousel.mjs'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { CarouselDoc, CarouselFormat, CarouselSlide, EditInfo, Entry, RefKind } from './frames.d.ts'
 
@@ -22,65 +22,122 @@ const FORMATS: CarouselFormat[] = ['4:5', '1:1', '3:4']
 const ROLE_NAMES = { cover: msg('Cover'), point: msg('Point'), quote: msg('Quote'), cta: msg('Call to action') }
 const newId = () => crypto.randomUUID().slice(0, 12)
 const newSeed = () => Math.floor(Math.random() * 2 ** 31)
-/** Imagens já carregadas, por arquivo: a prévia redesenha a cada letra digitada sem recarregar. */
+
+// O carrossel aberto fica fora do componente: as imagens levam minutos, e sair para o Histórico no meio não pode perder o
+// trabalho (o resultado chega e entra no slide certo, pelo id do carrossel e do slide, mesmo com a página fechada).
+type Work = { doc: CarouselDoc | null; covers: { docId: string; files: string[] } | null; making: Set<string>; dirty: boolean }
+let work: Work = { doc: null, covers: null, making: new Set(), dirty: false }
+const listeners = new Set<() => void>()
+const setWork = (fn: (w: Work) => Work) => {
+  const next = fn(work)
+  if (next === work) return
+  work = next
+  listeners.forEach(l => l())
+}
+const subscribe = (l: () => void) => {
+  listeners.add(l)
+  return () => void listeners.delete(l)
+}
+/** Mudança feita pela pessoa: só esta grava (abrir um carrossel salvo não regrava o arquivo dele por cima). */
+const editDoc = (fn: (d: CarouselDoc) => CarouselDoc) => setWork(w => (w.doc ? { ...w, doc: fn(w.doc), dirty: true } : w))
+/** Põe o arquivo no slide certo (pelo id), só se o carrossel ainda for o aberto. */
+const setSlideFile = (docId: string, slideId: string, file: string | undefined) =>
+  setWork(w => (w.doc?.id === docId ? { ...w, dirty: true, doc: { ...w.doc, slides: w.doc.slides.map(s => (s.id === slideId ? { ...s, file } : s)) } } : w))
+// Gravar o documento a cada mudança, com uma folga para não gravar a cada letra; sair da página não perde a última.
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+subscribe(() => {
+  if (!work.doc || !work.dirty) return
+  clearTimeout(saveTimer)
+  const doc = work.doc
+  saveTimer = setTimeout(() => void window.api.carouselSave({ doc }).catch(() => {}), 500)
+})
+
+/**
+ * Imagens já carregadas: a prévia redesenha a cada letra sem recarregar. Até 24, a mais antiga sai (cada uma tem alguns MB);
+ * a chave leva a hora da entrada, porque o motor pode dar o mesmo nome a um arquivo novo; falha não fica guardada.
+ */
 const bitmaps = new Map<string, Promise<ImageBitmap | null>>()
-const bitmapOf = (file: string) => {
-  if (!bitmaps.has(file)) bitmaps.set(file, loadBitmap(`frames://output/${encodeURIComponent(file)}`))
-  return bitmaps.get(file)!
+function bitmapOf(file: string, at = 0) {
+  const key = `${file}@${at}`
+  let got = bitmaps.get(key)
+  if (!got) {
+    got = loadBitmap(`frames://output/${encodeURIComponent(file)}`).then(b => {
+      if (!b) bitmaps.delete(key)
+      return b
+    })
+    bitmaps.set(key, got)
+    while (bitmaps.size > 24) {
+      const [oldest, p] = bitmaps.entries().next().value as [string, Promise<ImageBitmap | null>]
+      bitmaps.delete(oldest)
+      void p.then(b => b?.close())
+    }
+  }
+  return got
 }
 
-/** Um slide desenhado num canvas do tamanho pedido (prévia e miniatura). */
-function SlideCanvas({ slide, doc, width, label }: { slide: CarouselSlide; doc: CarouselDoc; width: number; label: string }) {
+/**
+ * Um slide desenhado em tamanho cheio (o mesmo da exportação) e mostrado reduzido: a cor do texto, a sombra e o desfoque saem
+ * iguais aos do arquivo final. O canvas visível tem a densidade da tela, para não ficar borrado.
+ */
+function SlideCanvas({ slide, doc, width, label, at }: { slide: CarouselSlide; doc: CarouselDoc; width: number; label: string; at: (file?: string) => number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const [w, h] = CAROUSEL_FORMATS[doc.format].out
-  const scale = width / w
+  const dpr = Math.min(2, window.devicePixelRatio || 1)
+  const [cw, ch] = [Math.round(width * dpr), Math.round((width * h * dpr) / w)]
   const cover = doc.slides[0]?.file
   useEffect(() => {
     let live = true
-    void (async () => {
-      const [image, coverImg] = await Promise.all([slide.file ? bitmapOf(slide.file) : null, cover ? bitmapOf(cover) : null])
+    const t = setTimeout(async () => {
+      const [image, coverImg] = await Promise.all([slide.file ? bitmapOf(slide.file, at(slide.file)) : null, cover ? bitmapOf(cover, at(cover)) : null])
       const c = ref.current
       if (!live || !c) return
+      const full = new OffscreenCanvas(w, h)
+      drawSlide(full.getContext('2d') as unknown as CanvasRenderingContext2D, artOf(slide, doc, image, coverImg), w, h)
       const g = c.getContext('2d')!
-      g.setTransform(scale, 0, 0, scale, 0, 0)
-      drawSlide(g, artOf(slide, doc, image, coverImg), w, h)
-    })()
+      g.imageSmoothingQuality = 'high'
+      g.drawImage(full, 0, 0, cw, ch)
+    }, 60)
     return () => {
       live = false
+      clearTimeout(t)
     }
-  }, [slide, doc.font, doc.handle, doc.format, cover, scale, w, h]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <canvas ref={ref} width={Math.round(w * scale)} height={Math.round(h * scale)} aria-label={label} role="img" />
+  }, [slide, doc.font, doc.handle, doc.format, cover, cw, ch, w, h]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <canvas ref={ref} width={cw} height={ch} style={{ width }} aria-label={label} role="img" />
 }
 
 function artOf(slide: CarouselSlide, doc: CarouselDoc, image: ImageBitmap | null, cover: ImageBitmap | null): SlideArt {
   return { role: slide.role, headline: slide.headline, body: slide.body, place: slide.place ?? (slide.role === 'cover' ? 'bottom' : 'top'), image, cover, font: doc.font, handle: doc.handle }
 }
+/** Documento salvo que se pode abrir (o arquivo é só do app, mas um estragado não derruba a página). */
+const validDoc = (d: unknown): d is CarouselDoc => {
+  const x = d as CarouselDoc
+  return !!x && typeof x.id === 'string' && Array.isArray(x.slides) && x.slides.length > 0 && Object.hasOwn(CAROUSEL_FORMATS, String(x.format))
+}
 
 export function Carousel({ history, klein, enqueue, leave, onResults, onDownloadKlein }: Props) {
+  const { doc, covers: coverSet, making } = useSyncExternalStore(subscribe, () => work)
   const [saved, setSaved] = useState<CarouselDoc[]>([])
-  const [doc, setDoc] = useState<CarouselDoc | null>(null)
   const [brief, setBrief] = useState('')
   const [count, setCount] = useState(6)
   const [format, setFormat] = useState<CarouselFormat>('4:5')
   const [anchor, setAnchor] = useState<{ bytes: Uint8Array; name: string; width: number; height: number; url: string; kind: RefKind } | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const [covers, setCovers] = useState<string[]>([])
-  const [making, setMaking] = useState<Set<number>>(new Set())
-  const exported = useRef<string | null>(null)
+  // Hashtags como a pessoa digita (com o espaço do fim): viram a lista ao sair do campo.
+  const [tags, setTags] = useState('')
+  useEffect(() => setTags(doc?.hashtags.join(' ') ?? ''), [doc?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const covers = coverSet && doc && coverSet.docId === doc.id ? coverSet.files : []
 
+  // A lista dos salvos é lida de novo sempre que se volta a ela (depois de editar um, a lista mostra a versão nova).
   useEffect(() => {
-    window.api.carousels().then(setSaved, () => {})
-  }, [])
-  // Guardar o documento a cada mudança (com uma folga, para não gravar a cada letra).
-  useEffect(() => {
-    if (!doc) return
-    const t = setTimeout(() => void window.api.carouselSave({ doc }).catch(() => {}), 500)
-    return () => clearTimeout(t)
+    if (!doc) window.api.carousels().then(list => setSaved(list.filter(validDoc)), () => {})
   }, [doc])
 
-  const patchSlide = (i: number, change: Partial<CarouselSlide>) => setDoc(d => d && { ...d, slides: d.slides.map((s, k) => (k === i ? { ...s, ...change } : s)) })
+  const setDoc = (next: CarouselDoc | null) => setWork(w => ({ ...w, doc: next, dirty: false }))
+  const patchSlide = (i: number, change: Partial<CarouselSlide>) => editDoc(d => ({ ...d, slides: d.slides.map((s, k) => (k === i ? { ...s, ...change } : s)) }))
   const message = (err: unknown) => (err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err))
+  const byFile = useMemo(() => new Map(history.map(e => [e.file, e])), [history])
+  const at = (file?: string) => (file ? (byFile.get(file)?.at ?? 0) : 0)
 
   async function plan() {
     if (!brief.trim() || busy) return
@@ -100,8 +157,8 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
         handle: '',
         font: 'geist',
       }
-      setDoc(next)
-      setCovers([])
+      // Carrossel novo: grava já (entra na lista dos salvos).
+      setWork(w => ({ ...w, doc: next, covers: null, dirty: true }))
     } catch (err) {
       setError(message(err))
     } finally {
@@ -110,14 +167,13 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
   }
 
   /** Uma imagem de slide na fila. cover: a capa escolhida, que dá o visual (sem ela, é a própria capa). */
-  async function makeImage(d: CarouselDoc, i: number, seed: number, cover?: string): Promise<string | null> {
-    const s = d.slides[i]
-    if (!s?.scene) return null
+  async function makeImage(d: CarouselDoc, s: CarouselSlide, n: number, seed: number, cover?: string): Promise<string | null> {
+    if (!s.scene) return null
     const run = crypto.randomUUID()
-    enqueue(newRun(run, 'image', tr('Carousel: slide {0}', i + 1)))
+    enqueue(newRun(run, 'image', tr('Carousel: slide {0}', n + 1)))
     try {
       const anchors = anchor ? [{ image: anchor.bytes, name: anchor.name, width: anchor.width, height: anchor.height, kind: anchor.kind }] : []
-      const [e] = await window.api.carouselSlide(run, { carousel: d.id, slide: i, scene: s.scene, format: d.format, seed, ...(cover ? { cover } : {}), anchors })
+      const [e] = await window.api.carouselSlide(run, { carousel: d.id, slide: n, scene: s.scene, format: d.format, seed, ...(cover ? { cover } : {}), anchors })
       onResults([e])
       return e.file
     } catch (err) {
@@ -130,32 +186,34 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
 
   async function makeCovers() {
     if (!doc) return
+    const d = doc
     setError('')
     setBusy('covers')
-    setCovers([])
-    const files = await Promise.all([0, 1, 2, 3].map(k => makeImage(doc, 0, doc.seed + 100 * k)))
-    setCovers(files.filter((f): f is string => !!f))
+    setWork(w => ({ ...w, covers: { docId: d.id, files: [] } }))
+    const files = await Promise.all([0, 1, 2, 3].map(k => makeImage(d, d.slides[0], 0, d.seed + 100 * k)))
+    // As capas são deste carrossel: se outro foi aberto enquanto isso, não aparecem nele.
+    setWork(w => ({ ...w, covers: { docId: d.id, files: files.filter((f): f is string => !!f) } }))
     setBusy(null)
   }
 
-  async function makeRest(only?: number) {
+  async function makeRest(only?: string) {
     if (!doc?.slides[0]?.file) return
     const d = doc
-    const list = only !== undefined ? [only] : d.slides.map((s, i) => i).filter(i => i > 0 && d.slides[i].scene && !d.slides[i].file)
-    setMaking(m => new Set([...m, ...list]))
+    const list = d.slides.filter((s, i) => (only ? s.id === only : i > 0 && s.scene && !(s.file && byFile.has(s.file))))
+    setWork(w => ({ ...w, making: new Set([...w.making, ...list.map(s => s.id)]) }))
     await Promise.all(
-      list.map(async i => {
-        // Refazer um slide usa outra seed; o primeiro de cada slide usa a seed base + o número, para sair igual de novo.
-        const file = await makeImage(d, i, only !== undefined ? newSeed() : d.seed + i, i === 0 ? undefined : d.slides[0].file)
-        if (file) patchSlide(i, { file })
-        setMaking(m => new Set([...m].filter(k => k !== i)))
+      list.map(async s => {
+        const n = d.slides.indexOf(s)
+        // Refazer usa outra seed; a primeira vez usa a seed base + a posição, para sair igual de novo.
+        const file = await makeImage(d, s, n, only ? newSeed() : d.seed + n, n === 0 ? undefined : d.slides[0].file)
+        if (file) setSlideFile(d.id, s.id, file)
+        setWork(w => ({ ...w, making: new Set([...w.making].filter(k => k !== s.id)) }))
       }),
     )
   }
 
   function move(i: number, by: -1 | 1) {
-    setDoc(d => {
-      if (!d) return d
+    editDoc(d => {
       const j = i + by
       // A capa fica em primeiro: é ela que o perfil mostra.
       if (j < 1 || j >= d.slides.length || i < 1) return d
@@ -171,11 +229,16 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     setError('')
     try {
       const [w, h] = CAROUSEL_FORMATS[doc.format].out
-      const cover = doc.slides[0]?.file ? await bitmapOf(doc.slides[0].file) : null
+      const coverFile = doc.slides[0]?.file
+      const cover = coverFile ? await bitmapOf(coverFile, at(coverFile)) : null
       const slides = []
-      for (const s of doc.slides) slides.push(await slideBytes(artOf(s, doc, s.file ? await bitmapOf(s.file) : null, cover), w, h))
+      for (const s of doc.slides) {
+        const image = s.file ? await bitmapOf(s.file, at(s.file)) : null
+        if (s.file && !image) throw new Error(tr('This picture is no longer in the History.'))
+        slides.push(await slideBytes(artOf(s, doc, image, cover), w, h))
+      }
       const caption = [doc.caption, doc.hashtags.join(' ')].filter(Boolean).join('\n\n')
-      exported.current = await window.api.carouselExport({ title: doc.title, slides, caption, ext: 'jpg' })
+      await window.api.carouselExport({ title: doc.title, slides, caption, ext: 'jpg' })
     } catch (err) {
       setError(message(err))
     } finally {
@@ -192,10 +255,13 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     await img.decode().catch(() => {})
     setAnchor({ bytes, name: file.name, width: img.naturalWidth, height: img.naturalHeight, url, kind: 'character' })
   }
+  /** Hashtags do campo: com #, sem repetir, no máximo 5. */
+  const readTags = (text: string) => [...new Set(text.split(/[\s,]+/).filter(Boolean).map(t => `#${t.replace(/^#+/, '')}`))].slice(0, MAX_TAGS)
 
   const ready = !!doc?.slides[0]?.file
-  const missing = doc ? doc.slides.filter((s, i) => i > 0 && s.scene && !s.file).length : 0
-  const usable = useMemo(() => new Set(history.map(e => e.file)), [history])
+  // Falta: sem imagem, ou com uma que saiu do Histórico (exportar sairia com o fundo errado).
+  const missing = doc ? doc.slides.filter((s, i) => i > 0 && s.scene && !(s.file && byFile.has(s.file))).length : 0
+  const usable = byFile
 
   if (klein && klein.missing > 0)
     return (
@@ -337,7 +403,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                 <p>{tr('Choose the cover: its look goes to every slide.')}</p>
                 <div>
                   {covers.map(f => (
-                    <button key={f} onClick={() => patchSlide(0, { file: f })} aria-label={tr('Use this cover')}>
+                    <button key={f} onClick={() => setSlideFile(doc.id, doc.slides[0].id, f)} aria-label={tr('Use this cover')}>
                       <img src={`frames://output/${encodeURIComponent(f)}`} alt="" />
                     </button>
                   ))}
@@ -349,10 +415,10 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                 <li key={s.id} data-role={s.role}>
                   <div className="carousel-thumb">
                     {s.file || (s.role !== 'cover' && s.role !== 'point' && ready) ? (
-                      <SlideCanvas slide={s} doc={doc} width={120} label={tr('Slide {0}', i + 1)} />
+                      <SlideCanvas slide={s} doc={doc} width={120} label={tr('Slide {0}', i + 1)} at={at} />
                     ) : (
-                      <span className="carousel-hole" aria-busy={making.has(i)}>
-                        {making.has(i) ? tr('Making…') : num(i + 1)}
+                      <span className="carousel-hole" aria-busy={making.has(s.id)}>
+                        {making.has(s.id) ? tr('Making…') : num(i + 1)}
                       </span>
                     )}
                   </div>
@@ -367,7 +433,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                         <option value="bottom">{tr('Text at the bottom')}</option>
                       </select>
                       {s.scene && (s.file || i === 0) && ready && (
-                        <button className="btn small icon-only" onClick={() => (i === 0 ? patchSlide(0, { file: undefined }) : void makeRest(i))} disabled={making.has(i)} title={i === 0 ? tr('Choose another cover') : tr('Make this picture again')} aria-label={tr('Make slide {0} again', i + 1)}>
+                        <button className="btn small icon-only" onClick={() => (i === 0 ? setSlideFile(doc.id, s.id, undefined) : void makeRest(s.id))} disabled={making.has(s.id)} title={i === 0 ? tr('Choose another cover') : tr('Make this picture again')} aria-label={tr('Make slide {0} again', i + 1)}>
                           <ArrowClockwiseIcon size={14} />
                         </button>
                       )}
@@ -377,7 +443,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                       <button className="btn small icon-only" onClick={() => move(i, 1)} disabled={i < 1 || i >= doc.slides.length - 1} aria-label={tr('Move slide {0} down', i + 1)}>
                         <ArrowDownIcon size={14} />
                       </button>
-                      <button className="btn small icon-only" onClick={() => setDoc(d => d && { ...d, slides: d.slides.filter((_, k) => k !== i) })} disabled={i === 0 || doc.slides.length <= MIN_SLIDES} aria-label={tr('Delete slide {0}', i + 1)}>
+                      <button className="btn small icon-only" onClick={() => editDoc(d => ({ ...d, slides: d.slides.filter((_, k) => k !== i) }))} disabled={i === 0 || doc.slides.length <= MIN_SLIDES} aria-label={tr('Delete slide {0}', i + 1)}>
                         <TrashIcon size={14} />
                       </button>
                     </div>
@@ -389,23 +455,21 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
             <div className="carousel-post">
               <label className="field">
                 <span>{tr('Caption')}</span>
-                <textarea value={doc.caption} onChange={e => setDoc(d => d && { ...d, caption: e.target.value })} rows={3} maxLength={2200} />
+                <textarea value={doc.caption} onChange={e => editDoc(d => ({ ...d, caption: e.target.value }))} rows={3} maxLength={2200} />
               </label>
               <label className="field">
                 <span>{tr('Hashtags (up to 5)')}</span>
-                <input
-                  value={doc.hashtags.join(' ')}
-                  onChange={e => setDoc(d => d && { ...d, hashtags: e.target.value.split(/\s+/).filter(Boolean).slice(0, 5) })}
-                />
+                <input value={tags} onChange={e => setTags(e.target.value)} onBlur={() => editDoc(d => ({ ...d, hashtags: readTags(tags) }))} />
+                {readTags(tags).length < tags.split(/[\s,]+/).filter(Boolean).length && <small className="warn">{tr('Only the first 5 hashtags are kept.')}</small>}
               </label>
               <div className="carousel-options">
                 <label className="field">
                   <span>{tr('Account name')}</span>
-                  <input value={doc.handle} onChange={e => setDoc(d => d && { ...d, handle: e.target.value.replace(/^@/, '').slice(0, 30) })} placeholder={tr('your account')} />
+                  <input value={doc.handle} onChange={e => editDoc(d => ({ ...d, handle: e.target.value.replace(/^@/, '').slice(0, 30) }))} placeholder={tr('your account')} />
                 </label>
                 <label className="field">
                   <span>{tr('Font')}</span>
-                  <select value={doc.font} onChange={e => setDoc(d => d && { ...d, font: e.target.value as CarouselDoc['font'] })}>
+                  <select value={doc.font} onChange={e => editDoc(d => ({ ...d, font: e.target.value as CarouselDoc['font'] }))}>
                     <option value="geist">{tr('Modern')}</option>
                     <option value="serif">{tr('Classic')}</option>
                   </select>
@@ -422,7 +486,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
             <div className="phone-slides" tabIndex={0} aria-label={tr('Slides, scroll sideways')}>
               {doc.slides.map((s, i) => (
                 <div key={s.id} className="phone-slide" style={{ aspectRatio: CAROUSEL_FORMATS[doc.format].out.join(' / ') }}>
-                  {ready || s.file ? <SlideCanvas slide={s} doc={doc} width={300} label={tr('Slide {0}', i + 1)} /> : <span className="carousel-hole">{num(i + 1)}</span>}
+                  {ready || s.file ? <SlideCanvas slide={s} doc={doc} width={312} label={tr('Slide {0}', i + 1)} at={at} /> : <span className="carousel-hole">{num(i + 1)}</span>}
                 </div>
               ))}
             </div>

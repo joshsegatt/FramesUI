@@ -20,7 +20,7 @@ test('carrossel: plano certo sai limpo, com hashtags arrumadas e no máximo 5', 
   assert.equal(r.plan.slides[2].scene, undefined, 'o CTA pode ficar sem cena: o fundo sai da capa')
   assert.deepEqual(r.plan.hashtags, ['#rotina', '#manhã', '#hábitossaudáveis'], 'sem espaço, com #, e tag curta demais fora')
   const many = readCarousel(JSON.stringify({ ...good, hashtags: ['#a1', '#b2', '#c3', '#d4', '#e5', '#f6'] }), { slides: 3 })
-  assert.ok(many.errors?.some(e => e.includes(`${MAX_TAGS} hashtags`)))
+  assert.equal(many.plan?.hashtags.length, MAX_TAGS, 'mais de 5: corta, sem refazer o plano inteiro')
 })
 
 test('carrossel: os problemas voltam em inglês para o modelo corrigir', () => {

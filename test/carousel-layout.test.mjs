@@ -36,3 +36,12 @@ test('texto do carrossel: claro no fundo escuro, escuro no claro, e degradê qua
   assert.deepEqual(ink(luminance(245, 240, 230)), { color: '#111111', scrim: false })
   assert.equal(ink(luminance(128, 128, 128)).scrim, true, 'cinza do meio: nenhum dos dois chega a 7:1')
 })
+
+test('capa quadrada: o título fica dentro do recorte 3:4 que o perfil mostra (corta dos lados)', () => {
+  const square = layout({ role: 'cover', headline: 'Regue com sabedoria no verão', place: 'bottom', width: 1080, height: 1080, measure })
+  const crop = (1080 - (1080 * 3) / 4) / 2
+  assert.ok(square.box.x >= crop, 'começa depois do corte da esquerda')
+  assert.ok(square.box.x + square.box.w <= 1080 - crop, 'termina antes do corte da direita')
+  const point = layout({ role: 'point', headline: 'Regue cedo', place: 'top', width: 1080, height: 1080, measure })
+  assert.ok(point.box.w > square.box.w, 'só a capa estreita')
+})

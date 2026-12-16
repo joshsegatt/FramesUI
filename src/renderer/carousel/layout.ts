@@ -86,7 +86,9 @@ export function layout(o: { role: Role; headline: string; body?: string; place: 
   const m = margin(o.width, o.height)
   // O perfil mostra a capa cortada em 3:4 no meio: o título da capa fica dentro dessa área.
   const coverCrop = o.role === 'cover' ? Math.max(0, (o.height - (o.width * 4) / 3) / 2) : 0
-  const w = o.width - 2 * m
+  // Capa mais larga que 3:4 (a quadrada): o perfil corta dos lados, e o título fica dentro da largura que sobra.
+  const sideCrop = o.role === 'cover' ? Math.max(0, (o.width - (o.height * 3) / 4) / 2) : 0
+  const w = o.width - 2 * (m + sideCrop)
   const big = o.role === 'cover' ? 0.105 : o.role === 'quote' ? 0.075 : 0.085
   const head = fit(o.headline, w, Math.round(o.width * big), Math.round(o.width * 0.045), o.role === 'cover' ? 4 : 3, 800, o.measure)
   const body = o.body ? fit(o.body, w, Math.round(o.width * 0.042), Math.round(o.width * 0.03), 5, 500, o.measure) : null
@@ -96,5 +98,5 @@ export function layout(o: { role: Role; headline: string; body?: string; place: 
   const top = m + coverCrop
   const bottom = o.height - m - coverCrop
   const y = o.place === 'top' ? top : o.place === 'bottom' ? bottom - h : Math.round((o.height - h) / 2)
-  return { head: { lines: head.lines, size: head.size }, body: body && { lines: body.lines, size: body.size }, box: { x: m, y, w, h }, tooLong: head.tooLong || !!body?.tooLong }
+  return { head: { lines: head.lines, size: head.size }, body: body && { lines: body.lines, size: body.size }, box: { x: m + sideCrop, y, w, h }, tooLong: head.tooLong || !!body?.tooLong }
 }

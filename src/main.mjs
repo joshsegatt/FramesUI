@@ -2226,7 +2226,11 @@ createAction(
 // na fila, com a capa como referência de estilo; o documento (texto, ordem, legenda) fica em data/carousels, e o texto é
 // desenhado pela tela. Cada slide entra no Histórico como imagem comum, com carousel e slide.
 const carouselsDir = path.join(data, 'carousels')
-const carouselFile = (/** @type {unknown} */ id) => path.join(carouselsDir, `${String(id).replace(/[^\w-]/g, '').slice(0, 40)}.json`)
+const carouselFile = (/** @type {unknown} */ id) => {
+  const name = String(id).replace(/[^\w-]/g, '').slice(0, 40)
+  if (!name) throw new Error(tr('Invalid request.'))
+  return path.join(carouselsDir, `${name}.json`)
+}
 
 action(
   'frames:carousel-plan',
@@ -2363,11 +2367,14 @@ action(
     const forced = process.env.FRAMES_TEST_EXPORT_DIR
     const pick = forced ? { canceled: false, filePaths: [forced] } : await dialog.showOpenDialog(/** @type {BrowserWindow} */ (win), { title: tr('Choose where to save the carousel'), properties: ['openDirectory', 'createDirectory'] })
     if (pick.canceled || !pick.filePaths[0]) return null
-    const name = String(title).replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim().slice(0, 60) || 'Carrossel'
+    // Nome de pasta que o Windows aceita: sem caracteres proibidos, sem só pontos e sem os nomes reservados (CON, NUL…).
+    const clean = String(title).replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/[. ]+$/, '').trim().slice(0, 60)
+    const name = !clean || /^\.+$/.test(clean) ? tr('Carousel') : /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(clean) ? `_${clean}` : clean
+    const kind = ext === 'png' ? 'png' : 'jpg'
     let dir = path.join(pick.filePaths[0], name)
     for (let n = 2; existsSync(dir); n++) dir = path.join(pick.filePaths[0], `${name} (${n})`)
     mkdirSync(dir, { recursive: true })
-    slides.forEach((/** @type {Uint8Array} */ b, /** @type {number} */ i) => writeFileSync(path.join(dir, `${String(i + 1).padStart(2, '0')}.${ext}`), b))
+    slides.forEach((/** @type {Uint8Array} */ b, /** @type {number} */ i) => writeFileSync(path.join(dir, `${String(i + 1).padStart(2, '0')}.${kind}`), b))
     if (caption) writeFileSync(path.join(dir, `${tr('caption')}.txt`), caption)
     if (!forced) void shell.openPath(dir)
     return dir

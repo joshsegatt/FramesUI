@@ -90,7 +90,6 @@ export function readCarousel(answer, { slides }) {
   const tags = (Array.isArray(raw?.hashtags) ? raw.hashtags : [])
     .map((/** @type {unknown} */ t) => String(t ?? '').replace(/\s+/g, '').replace(/^#*/, '#'))
     .filter((/** @type {string} */ t) => /^#[\p{L}\p{N}_]{2,40}$/u.test(t))
-  if (tags.length > MAX_TAGS) errors.push(`At most ${MAX_TAGS} hashtags.`)
   if (errors.length) return { errors }
   return { plan: { title: text(raw?.title, 80) || out[0].headline, caption: text(raw?.caption, 1500), hashtags: [...new Set(tags)].slice(0, MAX_TAGS), slides: out } }
 }

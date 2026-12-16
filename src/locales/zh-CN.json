@@ -936,6 +936,7 @@
   "The carousel uses FLUX.2 Klein, the model of Edit, so all the slides share one look: {0} to download the first time.": "轮播图使用编辑功能的模型 FLUX.2 Klein，让每张风格一致：首次需下载 {0}。",
   "The text model could not plan this carousel. Try saying it another way.": "文本模型没能规划这个轮播图，请换一种说法。",
   "This picture is no longer in the History.": "这张图片已不在历史记录中。",
+  "Only the first 5 hashtags are kept.": "只保留前 5 个话题标签。",
   "Title of slide {0}": "第 {0} 张的标题",
   "Use this cover": "用这个封面",
   "What is the carousel about?": "轮播图讲什么？",

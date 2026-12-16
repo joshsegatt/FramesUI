@@ -936,6 +936,7 @@
   "The carousel uses FLUX.2 Klein, the model of Edit, so all the slides share one look: {0} to download the first time.": "カルーセルは編集と同じ FLUX.2 Klein を使い、すべてのスライドの雰囲気をそろえます。初回は {0} のダウンロードが必要です。",
   "The text model could not plan this carousel. Try saying it another way.": "テキストモデルがこのカルーセルを組み立てられませんでした。別の言い方で試してください。",
   "This picture is no longer in the History.": "この画像はもう履歴にありません。",
+  "Only the first 5 hashtags are kept.": "最初の 5 個のハッシュタグだけが残ります。",
   "Title of slide {0}": "スライド {0} の見出し",
   "Use this cover": "この表紙を使う",
   "What is the carousel about?": "カルーセルのテーマは？",

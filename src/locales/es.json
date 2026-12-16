@@ -953,6 +953,7 @@
   "The carousel uses FLUX.2 Klein, the model of Edit, so all the slides share one look: {0} to download the first time.": "El carrusel usa FLUX.2 Klein, el modelo de Editar, para que todas las diapositivas tengan el mismo estilo: {0} para descargar la primera vez.",
   "The text model could not plan this carousel. Try saying it another way.": "El modelo de texto no pudo planear este carrusel. Prueba a decirlo de otra forma.",
   "This picture is no longer in the History.": "Esta imagen ya no está en el Historial.",
+  "Only the first 5 hashtags are kept.": "Solo se guardan los 5 primeros hashtags.",
   "Title of slide {0}": "Título de la diapositiva {0}",
   "Use this cover": "Usar esta portada",
   "What is the carousel about?": "¿De qué trata el carrusel?",
