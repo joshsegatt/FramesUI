@@ -10,7 +10,8 @@ description: Change the lighting of an image in FramesUI, from golden hour to ne
 
 1. Open an image, or a photo from your computer.
 2. On a result, click **More actions** (the three dots), then **Relight**. On a photo from your computer, click **Relight** under it.
-3. Pick a light:
+3. Optional: under the text, pick where the main light comes from: **From the left**, **From the right**, **From above**, **From the front** or **From behind**. Click it again to unpick it.
+4. Pick a light:
    - **Golden hour**: warm, low sun from the side.
    - **Cloudy day**: soft light, gentle shadows.
    - **Studio**: clean, even light.

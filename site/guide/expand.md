@@ -11,7 +11,8 @@ Need a vertical version of a wide image, or more room around a subject? **Expand
 1. Open an image, or a photo from your computer.
 2. On a result, click **More actions** (the three dots), then **Expand**. On a photo from your computer, click **Expand** under it.
 3. Optional: under **In the new area**, write what should appear there, for example *a small village on the left*.
-4. Pick the new format:
+4. Optional: in **Where the original goes**, pick a side or a corner. The new scene grows on the other side; in the middle (the default), it grows all around.
+5. Pick the new format:
    - **More space**: the same format, with more scene on all four sides.
    - **Square**, **Landscape**, **Portrait**, **Widescreen** or **Vertical**.
 

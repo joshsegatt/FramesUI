@@ -352,6 +352,43 @@ try {
     if (cores.tamanho.join() !== '1000,700' || cores.fora.join() !== '205,184,146,138,106,68') throw new Error('Fora da mudança, os pixels deveriam ser os da original.')
     if (!(cores.meio[1] > cores.meio[0] && cores.meio[1] > cores.meio[2])) throw new Error(`No lugar da bola deveria haver uma maçã verde: ${cores.meio}`)
     if (!(await js('["Comparar", "Editar", "Variação"].every(t => [...document.querySelectorAll(".result figcaption > .btn")].some(b => b.innerText.trim() === t))'))) throw new Error('A edição deveria ter Comparar, Editar e Variação.')
+
+    // Cortina de antes e depois: Comparar numa edição mostra as duas sobrepostas, com a alça no meio.
+    await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Comparar").click()')
+    await waitFor('cortina de antes e depois', '!!document.querySelector(".result .wipe .wipe-before") && document.querySelector(".wipe-handle")?.getAttribute("aria-valuenow") === "50"', 5)
+    await js('document.querySelector(".wipe-handle").focus()')
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 })
+    await waitFor('alça andou com a seta', 'document.querySelector(".wipe-handle").getAttribute("aria-valuenow") === "48"', 3)
+    await sleep(400)
+    await shot('59b-cortina')
+    await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Comparar").click()')
+
+    // Seleção do assunto (BiRefNet, o modelo do Remover fundo) e uma edição a partir da editada: a faixa de versões aparece.
+    await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Editar").click()')
+    await waitFor('editor aberto de novo', '!!document.querySelector(".editing canvas")', 10)
+    if (await js('![...document.querySelectorAll(".editing .btn")].some(b => b.innerText.trim() === "Assunto")')) throw new Error('Faltou o botão Assunto no Editar.')
+    await js('[...document.querySelectorAll(".editing .btn")].find(b => b.innerText.trim() === "Assunto").click()')
+    await waitFor('assunto selecionado', '(() => { const g = document.querySelector(".editing canvas").getContext("2d"); return g.getImageData(500, 380, 1, 1).data[3] > 0 && g.getImageData(20, 20, 1, 1).data[3] === 0 })() || !!document.querySelector(".stage .error")', 60)
+    if (await js('!!document.querySelector(".stage .error")')) throw new Error('A seleção falhou: ' + (await js('document.querySelector(".stage .error").innerText')))
+    await sleep(300)
+    await shot('59c-selecao-assunto')
+    await js(`(() => {
+      const t = document.querySelector('.composer textarea')
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, 'deixe a maçã vermelha')
+      t.dispatchEvent(new Event('input', { bubbles: true }))
+    })()`)
+    const antes = editada
+    await js('document.querySelector(".composer .btn.primary").click()')
+    await waitFor('segunda edição', `!!document.querySelector(".versions") && decodeURIComponent(document.querySelector(".result > img")?.src.split("/").pop() ?? "") !== "${antes}" || !!document.querySelector(".stage .error")`, 300)
+    if (await js('!!document.querySelector(".stage .error")')) throw new Error('A segunda edição falhou: ' + (await js('document.querySelector(".stage .error").innerText')))
+    const faixa = await js('[...document.querySelectorAll(".versions .version")].map(b => (b.getAttribute("aria-current") ? "*" : "") + b.innerText.trim())')
+    console.log('versões:', faixa.join(' → '))
+    if (faixa.length < 2 || !faixa.at(-1).startsWith('*')) throw new Error('A faixa de versões deveria mostrar a edição de antes e a atual.')
+    await sleep(800)
+    await shot('59d-versoes')
+    // Ctrl+Z volta para a versão de antes.
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 2 })
+    await waitFor('Ctrl+Z volta uma versão', `decodeURIComponent(document.querySelector(".result > img")?.src.split("/").pop() ?? "") === "${antes}"`, 5)
   }
   // De volta a uma imagem gerada, para o resto da prova.
   await js(`[...document.querySelectorAll('.recent .grid button')].find(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? '')).click()`)
