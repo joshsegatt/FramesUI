@@ -26,7 +26,7 @@ import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.m
 import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
-import { CAROUSEL_FORMATS, carouselPrompt, carouselSystem, MAX_SLIDES, MIN_SLIDES, readCarousel, slidePrompt } from './engine/carousel.mjs'
+import { CAROUSEL_FORMATS, carouselPrompt, carouselSystem, MAX_SLIDES, MIN_SLIDES, readCarousel, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
 import { BRAIN_INFO, BRAINS, brainGraph, EYES, looksForeign, makePlan, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
@@ -2256,15 +2256,19 @@ action(
       for (let tries = 1; ; tries++) {
         const answer = await askBrain(brain, system, prompt, { max: 1600, job })
         const read = readCarousel(answer, { slides: Number(slides) })
+        if (read.refused) {
+          writeLog('Carousel: the text model declined the topic.')
+          throw new Error(tr('This carousel will not be made: {0}', read.refused))
+        }
         if (read.plan) {
           writeLog(`Carousel: plan with ${read.plan.slides.length} slides in ${tries} tries (${brain.label}).`)
           return read.plan
         }
         if (tries >= 3) {
-          writeLog(`Carousel: no valid plan: ${read.errors.join(' ')}`)
+          writeLog(`Carousel: no valid plan: ${(read.errors ?? []).join(' ')}`)
           throw new Error(tr('The text model could not plan this carousel. Try saying it another way.'))
         }
-        prompt = `${carouselPrompt(String(brief), /** @type {any} */ (format))}\nYour last answer had these problems, fix them: ${read.errors.join(' ')}`
+        prompt = `${carouselPrompt(String(brief), /** @type {any} */ (format))}\nYour last answer had these problems, fix them: ${(read.errors ?? []).join(' ')}`
       }
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))
@@ -2288,6 +2292,10 @@ createAction(
         carousel: str(40),
         slide: int(0, MAX_SLIDES - 1),
         scene: str(800),
+        look: str(400),
+        place: oneOf(['top', 'middle', 'bottom']),
+        total: int(1, MAX_SLIDES),
+        consent: bool,
         format: oneOf(Object.keys(CAROUSEL_FORMATS)),
         seed: int(0, 2 ** 32 - 1),
         cover: str(300),
@@ -2301,6 +2309,12 @@ createAction(
     const format = /** @type {import('./engine/carousel.mjs').CarouselFormat} */ (Object.hasOwn(CAROUSEL_FORMATS, String(input?.format)) ? input.format : '4:5')
     const scene = await english(String(input?.scene ?? '').trim().slice(0, 800), EDIT_TEMPLATE)
     if (!scene) throw new Error(tr('Write what you want to generate.'))
+    const look = input?.look ? await english(String(input.look).trim().slice(0, 400), EDIT_TEMPLATE) : ''
+    // A mesma régua do plano vale para a cena que a pessoa reescreveu: carrossel é para um feed público.
+    if (unsafeScene(`${scene} ${look}`)) throw new Error(tr('This picture is not allowed in a carousel: it is not safe for a public feed.'))
+    // Foto de uma pessoa só entra com a confirmação de que quem aparece nela autorizou (a tela pede antes).
+    if ((Array.isArray(input?.anchors) ? input.anchors : []).some((/** @type {any} */ a) => a?.kind === 'character') && input?.consent !== true)
+      throw new Error(tr('Confirm that the person in the photo agreed to appear in the carousel.'))
     /** @type {{ image: string, kind: import('./engine/reference.mjs').RefKind, width: number, height: number }[]} */
     const refs = []
     // A capa (do Histórico) entra como estilo: todos os slides ficam com o visual dela.
@@ -2315,7 +2329,8 @@ createAction(
     }
     if (refs.some(r => !(r.width > 0 && r.height > 0 && r.width * r.height <= MAX_PIXELS))) throw new Error(tr('Could not read the size of a reference image.'))
     const seed = seedOf(input?.seed)
-    const graph = slidePrompt({ scene, encoder: (await editFiles()).encoder, seed, format, refs })
+    const place = /** @type {import('./engine/carousel.mjs').Place} */ (['top', 'middle', 'bottom'].includes(input?.place) ? input.place : Number(input.slide) === 0 ? 'bottom' : 'top')
+    const graph = slidePrompt({ scene, look, place, n: Number(input.slide) + 1, total: Number(input?.total) || Number(input.slide) + 1, encoder: (await editFiles()).encoder, seed, format, refs })
     const { outputs, seconds } = await run(graph)
     const file = outputs.find(o => o.type === 'output' && !o.subfolder)
     if (!file) throw new Error(tr('The engine finished without returning an image.'))
@@ -2374,7 +2389,8 @@ action(
     let dir = path.join(pick.filePaths[0], name)
     for (let n = 2; existsSync(dir); n++) dir = path.join(pick.filePaths[0], `${name} (${n})`)
     mkdirSync(dir, { recursive: true })
-    slides.forEach((/** @type {Uint8Array} */ b, /** @type {number} */ i) => writeFileSync(path.join(dir, `${String(i + 1).padStart(2, '0')}.${kind}`), b))
+    // Cada JPEG sai com a marca de origem de IA (IPTC no XMP), que o Instagram lê para o rótulo: nunca sai sem ela.
+    slides.forEach((/** @type {Uint8Array} */ b, /** @type {number} */ i) => writeFileSync(path.join(dir, `${String(i + 1).padStart(2, '0')}.${kind}`), kind === 'jpg' ? withAiMark(new Uint8Array(b)) : b))
     if (caption) writeFileSync(path.join(dir, `${tr('caption')}.txt`), caption)
     if (!forced) void shell.openPath(dir)
     return dir

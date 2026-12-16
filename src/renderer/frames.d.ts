@@ -282,6 +282,8 @@ export interface CarouselPlan {
   title: string
   caption: string
   hashtags: string[]
+  /** O visual da série (em inglês), repetido no pedido de cada slide. */
+  look: string
   slides: { role: SlideRole; headline: string; body?: string; scene?: string }[]
 }
 /** Um slide no documento: o plano dele, a imagem escolhida (arquivo do Histórico) e o texto como a pessoa deixou. */
@@ -303,6 +305,8 @@ export interface CarouselDoc {
   caption: string
   hashtags: string[]
   slides: CarouselSlide[]
+  /** O visual de todas as imagens (técnica, paleta, luz); documentos antigos não têm. */
+  look?: string
   /** Seed base: o slide i usa seed + i, para refazer igual. */
   seed: number
   /** Nome da conta que aparece na prévia (sem @). */
@@ -443,7 +447,7 @@ declare global {
   /** Carrossel: o plano do modelo local (src/engine/carousel.mjs). */
   carouselPlan(input: { brief: string; slides: number; format: CarouselFormat; anchors: RefKind[] }): Promise<CarouselPlan>
   /** A imagem de um slide, na fila: a capa (do Histórico) e as fotos-âncora como referência. */
-  carouselSlide(run: string, input: { carousel: string; slide: number; scene: string; format: CarouselFormat; seed?: number; cover?: string; anchors?: (ToolSource & { kind: RefKind })[] }): Promise<Entry[]>
+  carouselSlide(run: string, input: { carousel: string; slide: number; scene: string; look?: string; place?: 'top' | 'middle' | 'bottom'; total?: number; consent?: boolean; format: CarouselFormat; seed?: number; cover?: string; anchors?: (ToolSource & { kind: RefKind })[] }): Promise<Entry[]>
   carousels(): Promise<CarouselDoc[]>
   carouselSave(input: { doc: CarouselDoc }): Promise<void>
   carouselDelete(input: { id: string }): Promise<void>

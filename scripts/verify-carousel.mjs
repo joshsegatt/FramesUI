@@ -56,6 +56,10 @@ try {
   console.log('plano:', plan.join(' / '))
   fail(/Capa/.test(plan[0]), 'O slide 1 deveria ser a capa.')
   fail(readHistory().length === before, 'Planejar não deveria gerar imagem nenhuma.')
+  const look = await js(`document.querySelector('.carousel-look textarea')?.value ?? null`)
+  console.log('visual:', look)
+  fail(typeof look === 'string' && look.length > 10, 'O plano deveria trazer o visual de todas as imagens.')
+  fail(await js(`document.querySelectorAll('.carousel-scene textarea').length >= 2`), 'Cada slide com imagem deveria ter a descrição da imagem para ajustar.')
   await shot('101-carrossel-plano')
 
   // A capa em 4 opções; a escolhida dá o visual dos outros.
@@ -102,8 +106,11 @@ try {
     const b = readFileSync(path.join(dir, f))
     const size = jpegSize(b)
     fail(size?.[0] === 1080 && size?.[1] === 1350 && b.length < 8 * 2 ** 20, `${f} deveria ter 1080×1350 e menos de 8 MB (tem ${size}, ${b.length} bytes).`)
+    fail(b.includes('compositeWithTrainedAlgorithmicMedia'), `${f} deveria levar a marca de origem de IA (IPTC no XMP).`)
   }
-  fail(files.some(f => f.endsWith('.txt')), 'A legenda deveria sair num arquivo de texto.')
+  const txt = files.find(f => f.endsWith('.txt'))
+  fail(!!txt, 'A legenda deveria sair num arquivo de texto.')
+  fail(/Imagens feitas com IA\./.test(readFileSync(path.join(dir, String(txt)), 'utf8')), 'A legenda deveria avisar que as imagens são de IA (ligado por padrão).')
   console.log('verify:carousel: ok')
 } catch (err) {
   console.error('verify:carousel: FALHOU -', err.message)

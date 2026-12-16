@@ -121,6 +121,10 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
   const [count, setCount] = useState(6)
   const [format, setFormat] = useState<CarouselFormat>('4:5')
   const [anchor, setAnchor] = useState<{ bytes: Uint8Array; name: string; width: number; height: number; url: string; kind: RefKind } | null>(null)
+  // Foto de uma pessoa: só com a confirmação de que ela autorizou (o processo principal confere de novo).
+  const [consent, setConsent] = useState(false)
+  // Aviso visível na legenda de que as imagens são de IA (a marca no arquivo sai sempre; ela sozinha não avisa quem lê).
+  const [aiNote, setAiNote] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
   // Hashtags como a pessoa digita (com o espaço do fim): viram a lista ao sair do campo.
@@ -152,6 +156,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
         format,
         caption: p.caption,
         hashtags: p.hashtags,
+        look: p.look,
         slides: p.slides.map(s => ({ ...s, id: newId() })),
         seed: newSeed(),
         handle: '',
@@ -173,7 +178,8 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     enqueue(newRun(run, 'image', tr('Carousel: slide {0}', n + 1)))
     try {
       const anchors = anchor ? [{ image: anchor.bytes, name: anchor.name, width: anchor.width, height: anchor.height, kind: anchor.kind }] : []
-      const [e] = await window.api.carouselSlide(run, { carousel: d.id, slide: n, scene: s.scene, format: d.format, seed, ...(cover ? { cover } : {}), anchors })
+      const place = s.place ?? (s.role === 'cover' ? 'bottom' : 'top')
+      const [e] = await window.api.carouselSlide(run, { carousel: d.id, slide: n, scene: s.scene, look: d.look ?? '', place, total: d.slides.length, consent, format: d.format, seed, ...(cover ? { cover } : {}), anchors })
       onResults([e])
       return e.file
     } catch (err) {
@@ -237,7 +243,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
         if (s.file && !image) throw new Error(tr('This picture is no longer in the History.'))
         slides.push(await slideBytes(artOf(s, doc, image, cover), w, h))
       }
-      const caption = [doc.caption, doc.hashtags.join(' ')].filter(Boolean).join('\n\n')
+      const caption = [doc.caption, aiNote ? tr('Pictures made with AI.') : '', doc.hashtags.join(' ')].filter(Boolean).join('\n\n')
       await window.api.carouselExport({ title: doc.title, slides, caption, ext: 'jpg' })
     } catch (err) {
       setError(message(err))
@@ -338,7 +344,14 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                     <XIcon size={14} />
                   </button>
                 </div>
-              ) : (
+              ) : null}
+              {anchor?.kind === 'character' ? (
+                <label className="carousel-check">
+                  <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
+                  {tr('The person in this photo agreed to appear in the carousel.')}
+                </label>
+              ) : null}
+              {anchor ? null : (
                 <label className="btn small">
                   <ImagesIcon size={15} />
                   {tr('Add a photo')}
@@ -347,7 +360,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
               )}
             </div>
           </div>
-          <button className="btn primary" onClick={() => void plan()} disabled={!brief.trim() || !!busy} aria-busy={busy === 'plan'}>
+          <button className="btn primary" onClick={() => void plan()} disabled={!brief.trim() || !!busy || (anchor?.kind === 'character' && !consent)} aria-busy={busy === 'plan'}>
             <SparkleIcon size={16} weight="fill" />
             {busy === 'plan' ? tr('Planning the slides…') : tr('Plan the slides')}
           </button>
@@ -410,6 +423,11 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                 </div>
               </div>
             )}
+            <details className="carousel-look">
+              <summary>{tr('Look of every picture')}</summary>
+              <textarea value={doc.look ?? ''} onChange={e => editDoc(d => ({ ...d, look: e.target.value }))} rows={2} maxLength={400} aria-label={tr('Look of every picture')} />
+              <small>{tr('Medium, colors, light and mood. It goes to every picture you make from now on.')}</small>
+            </details>
             <ol className="carousel-list">
               {doc.slides.map((s, i) => (
                 <li key={s.id} data-role={s.role}>
@@ -426,6 +444,13 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                     <span className="carousel-role">{num(i + 1)} · {tr(ROLE_NAMES[s.role])}</span>
                     <input value={s.headline} onChange={e => patchSlide(i, { headline: e.target.value })} maxLength={120} aria-label={tr('Title of slide {0}', i + 1)} />
                     <textarea value={s.body ?? ''} onChange={e => patchSlide(i, { body: e.target.value || undefined })} rows={2} maxLength={300} placeholder={tr('Smaller text (optional)')} aria-label={tr('Text of slide {0}', i + 1)} />
+                    {s.scene !== undefined && (
+                      <details className="carousel-scene">
+                        <summary>{tr('Picture of this slide')}</summary>
+                        <textarea value={s.scene} onChange={e => patchSlide(i, { scene: e.target.value })} rows={2} maxLength={800} aria-label={tr('Picture of slide {0}', i + 1)} />
+                        <small>{tr('Change one thing at a time, then make the picture again.')}</small>
+                      </details>
+                    )}
                     <div className="carousel-row">
                       <select value={s.place ?? (s.role === 'cover' ? 'bottom' : 'top')} onChange={e => patchSlide(i, { place: e.target.value as CarouselSlide['place'] })} aria-label={tr('Where the text goes')}>
                         <option value="top">{tr('Text at the top')}</option>
@@ -475,6 +500,10 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                   </select>
                 </label>
               </div>
+              <label className="carousel-check">
+                <input type="checkbox" checked={aiNote} onChange={e => setAiNote(e.target.checked)} />
+                {tr('Say in the caption that the pictures were made with AI')}
+              </label>
             </div>
           </div>
           {/* Prévia: o post num celular genérico, deslizando como no app (sem a marca do Instagram). */}

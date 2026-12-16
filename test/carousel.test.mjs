@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CAROUSEL_FORMATS, carouselSystem, MAX_TAGS, readCarousel, slidePrompt } from '../src/engine/carousel.mjs'
+import { CAROUSEL_FORMATS, carouselSystem, MAX_TAGS, readCarousel, slidePrompt, slideText, unsafeScene, withAiMark } from '../src/engine/carousel.mjs'
 
 const good = {
   title: 'Rotina da manhã',
   caption: 'Três hábitos simples. Salve para amanhã.',
   hashtags: ['#rotina', 'manhã', '#hábitos saudáveis', '#x'],
+  look: 'airy lifestyle photography, soft pastel palette, warm sunrise light, calm mood',
   slides: [
     { role: 'cover', headline: '3 hábitos para manhãs melhores', scene: 'a bright minimalist bedroom at sunrise, warm light, soft pastel colors, clean empty space in the upper third, lifestyle photo' },
     { role: 'point', headline: '1. Beba água', body: 'O corpo acorda com sede.', scene: 'a glass of water on a wooden nightstand in the same bright bedroom, warm sunrise light, pastel colors, empty upper third' },
@@ -70,4 +71,54 @@ test('carrossel: capa sem referência sai do texto; slide com referência usa a 
   assert.match(slide.text.inputs.text, /new composition/, 'o slide não copia o enquadramento da capa')
   assert.equal(slide.save.inputs.filename_prefix, 'Frames_carousel')
   assert.deepEqual([slide.start.inputs.width, slide.start.inputs.height], [1024, 1024])
+})
+
+test('carrossel: sem o visual da série o plano volta ao modelo; o visual vem junto', () => {
+  const { look, ...semLook } = good
+  assert.ok(readCarousel(JSON.stringify(semLook), { slides: 3 }).errors?.some(e => /"look" is required/.test(e)))
+  assert.equal(readCarousel(JSON.stringify(good), { slides: 3 }).plan?.look, look)
+})
+
+test('carrossel: o modelo pode recusar o tema, e cena imprópria para um feed público volta ao modelo', () => {
+  assert.deepEqual(readCarousel('{"refuse": "Não faço montagem com pessoas reais."}', { slides: 3 }), { refused: 'Não faço montagem com pessoas reais.' })
+  const nu = readCarousel(JSON.stringify({ ...good, slides: [good.slides[0], { ...good.slides[1], scene: 'a naked woman on a beach at sunset' }, good.slides[2]] }), { slides: 3 })
+  assert.ok(nu.errors?.some(e => /Slide 2: "scene" must stay safe/.test(e)))
+  assert.match(carouselSystem({ lang: 'English', slides: 3, anchors: [] }), /"refuse"/)
+  // Só o que não cabe em feed nenhum: moda praia e doação de sangue passam; criança em situação íntima, nunca.
+  assert.equal(unsafeScene('a woman in a red bikini on a beach, fashion photo'), null)
+  assert.equal(unsafeScene('a nurse smiling at a blood donation center'), null)
+  assert.equal(unsafeScene('a child playing in a park'), null)
+  assert.ok(unsafeScene('a little girl in a bikini on the bed'))
+  assert.ok(unsafeScene('a swastika flag'))
+})
+
+test('carrossel: o pedido de cada slide em seções, como o guia de prompts da OpenAI pede para séries', () => {
+  const t = slideText({ scene: 'a glass of water on a nightstand.', look: 'soft pastel photo', place: 'top', n: 2, total: 5, format: '4:5', fresh: true })
+  assert.match(t, /^Scene: a glass of water on a nightstand\. Look: soft pastel photo\./)
+  assert.match(t, /picture 2 of 5 in one Instagram carousel series, a portrait 4:5 image/)
+  assert.match(t, /keep the upper third calm, plain and low in detail/, 'o espaço vazio fica onde a tela vai escrever')
+  assert.match(t, /new composition/)
+  assert.match(t, /no letters, numbers, logos, watermarks/)
+  assert.match(slideText({ scene: 'x', place: 'bottom', format: '1:1' }), /the lower third/)
+  assert.doesNotMatch(slideText({ scene: 'x', format: '1:1' }), /new composition/, 'a capa não tem de quem fugir')
+})
+
+test('carrossel: o JPEG exportado leva a marca de origem de IA (IPTC no XMP) logo depois do JFIF', () => {
+  const jfif = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xdb, 0x00, 0x02, 0xff, 0xd9])
+  const out = withAiMark(jfif)
+  assert.deepEqual([...out.subarray(0, 8)], [...jfif.subarray(0, 8)], 'SOI e APP0 no lugar')
+  assert.deepEqual([...out.subarray(8, 10)], [0xff, 0xe1], 'APP1 logo depois')
+  const len = (out[10] << 8) | out[11]
+  const seg = new TextDecoder().decode(out.subarray(12, 10 + len))
+  assert.match(seg, /^http:\/\/ns\.adobe\.com\/xap\/1\.0\/\0/)
+  assert.match(seg, /digitalsourcetype\/compositeWithTrainedAlgorithmicMedia/)
+  assert.deepEqual([...out.subarray(10 + len)], [...jfif.subarray(8)], 'o resto da imagem intacto')
+  assert.equal(withAiMark(Uint8Array.from([1, 2, 3])).length, 3, 'o que não é JPEG passa como está')
+})
+
+test('carrossel: slide a mais é cortado (capa, primeiros pontos e a chamada final), slide a menos volta ao modelo', () => {
+  const extra = { ...good, slides: [good.slides[0], good.slides[1], { ...good.slides[1], headline: '2. Abra a janela' }, good.slides[2]] }
+  const r = readCarousel(JSON.stringify(extra), { slides: 3 })
+  assert.deepEqual(r.plan?.slides.map(s => s.role), ['cover', 'point', 'cta'])
+  assert.ok(readCarousel(JSON.stringify(good), { slides: 4 }).errors?.some(e => /exactly 4 slides, it has 3/.test(e)))
 })

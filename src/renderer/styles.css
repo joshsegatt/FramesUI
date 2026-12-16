@@ -5020,3 +5020,43 @@ input[type='checkbox']:checked {
   font-size: 13px;
   appearance: none;
 }
+
+/* Carrossel: o visual da série, a descrição da imagem de cada slide e a autorização da foto. */
+.carousel-look,
+.carousel-scene {
+  display: grid;
+  gap: 6px;
+}
+.carousel-look summary,
+.carousel-scene summary {
+  width: fit-content;
+  color: var(--text-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+.carousel-look summary:hover,
+.carousel-scene summary:hover {
+  color: var(--text);
+}
+.carousel-look textarea,
+.carousel-scene textarea {
+  width: 100%;
+  resize: vertical;
+}
+.carousel-look small,
+.carousel-scene small {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.carousel-check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  max-width: 46ch;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.carousel-check input {
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
