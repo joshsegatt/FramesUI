@@ -9,7 +9,7 @@ import { speedometer } from './engine/speed.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
 import { checkSetup, ENGINE_TAG, enginePaths, framesHome, gpuNames, install, installPlan, preflight, rollbackEngine } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
-import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
+import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, pngHasAlpha, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
@@ -92,6 +92,11 @@ const applyLang = (/** @type {string} */ setting) => setLang(Object.hasOwn(LANGS
 ipcMain.on('frames:lang', e => (e.returnValue = { setting: readSettings().lang, lang: getLang() }))
 
 /** @typedef {import('./engine/history.mjs').Entry} Entry */
+
+/** Seed nova, sorteada. */
+const newSeed = () => Math.floor(Math.random() * 2 ** 32)
+/** A seed pedida, se for um inteiro válido; senão, uma nova. @param {unknown} v */
+const seedOf = v => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : newSeed())
 
 // Amostradores oferecidos na interface: nome do motor e o agendador que combina com ele.
 /** @type {Record<string, [string, string]>} */
@@ -874,7 +879,7 @@ createAction(
   const steps = Math.min(60, Math.max(4, Math.round(Number(input?.steps)) || 25))
   const cfg = Math.min(15, Math.max(1, Number(input?.cfg) || 6))
   const batch = Math.min(4, Math.max(1, Math.round(Number(input?.batch)) || 1))
-  const seed = Number.isSafeInteger(input?.seed) && input.seed >= 0 ? input.seed : Math.floor(Math.random() * 2 ** 32)
+  const seed = seedOf(input?.seed)
   const negative = String(input?.negative ?? '').slice(0, 5000)
   const [sampler, scheduler] = SAMPLERS[samplers.includes(input?.sampler) ? input.sampler : 'balanced']
   const loraName = input?.lora?.name
@@ -1478,7 +1483,7 @@ createAction(
   if (t.models.some(m => !have.get(m.directory)?.has(m.name))) throw new Error(tr('Download the video model first (Wan 2.2 5B).'))
   const prompt = String(input?.prompt ?? '').trim().slice(0, 5000)
   if (!prompt) throw new Error(tr('Write what you want to see in the video.'))
-  const seed = Number.isSafeInteger(input?.seed) && input.seed >= 0 ? input.seed : Math.floor(Math.random() * 2 ** 32)
+  const seed = seedOf(input?.seed)
   // Imagem inicial: nova (bytes) ou a mesma de uma geração anterior (nome na pasta de entrada).
   const reuse = input?.imageName ? path.basename(String(input.imageName)) : null
   if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error(tr('The first frame from that generation is no longer on this computer.'))
@@ -1543,6 +1548,13 @@ async function editFiles() {
   const files = [KLEIN_MODEL, KLEIN_VAE, encoder].map(name => models.find(m => m.name === name)).filter(m => !!m)
   return { encoder, files, missing: files.filter(m => !have.get(m.directory)?.has(m.name)) }
 }
+/** O FLUX.2 Klein (o modelo do Editar) no PC, ou o erro certo de cada ferramenta. @param {string} missing o que dizer quando falta baixar */
+async function requireKlein(missing) {
+  const info = await editInfo()
+  if (!info) throw new Error(tr('The edit model did not come with the installed engine.'))
+  if (info.missing) throw new Error(missing)
+  return info
+}
 async function editInfo() {
   await boot()
   const { files, missing } = await editFiles()
@@ -1597,9 +1609,9 @@ createAction(
   const pixels = entry ? entry.width * entry.height : Number(input?.width) * Number(input?.height)
   if (!(pixels > 0) || pixels * factor ** 2 > MAX_PIXELS) throw new Error(tr('This image is already too large to upscale.'))
   const image = await uploadImage(bytes, 'frames_ampliar', entry ? 200 : 25)
-  const seed = Math.floor(Math.random() * 2 ** 32)
+  const seed = newSeed()
   // PNG com canal de transparência: tipo de cor 4 ou 6 no cabeçalho.
-  const graph = upscalePrompt({ image, factor, seed, alpha: bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6) })
+  const graph = upscalePrompt({ image, factor, seed, alpha: pngHasAlpha(bytes) })
   return keepToolResult(await run(graph), { tool: 'upscale', factor, prompt: title, seed, model: UPSCALE_MODEL, graph, startImage: image })
   },
 )
@@ -1643,9 +1655,7 @@ createAction(
     input: obj({ ...sourceFields, text: str(), paint: orNull(bytes), again: str(300) }),
   },
   async (input, { job: { run, english } }) => {
-  const info = await editInfo()
-  if (!info) throw new Error(tr('The edit model did not come with the installed engine.'))
-  if (info.missing) throw new Error(tr('Download the edit model first.'))
+  const info = await requireKlein(tr('Download the edit model first.'))
   const old = input?.again ? readHistory().find(e => e.tool === 'edit' && e.file === path.basename(String(input.again))) : null
   const kept = [old?.startImage, old?.mask].filter(f => f != null)
   if (input?.again && !(old?.startImage && kept.every(f => existsSync(path.join(inputDir, f))))) throw new Error(tr('The input image from that generation is no longer on this computer.'))
@@ -1669,7 +1679,7 @@ createAction(
   const seen = paint && cropPaint(paint, width, height, plan.box, Math.round(plan.width / 64) * 32, Math.round(plan.height / 64) * 32)
   const mask = seen && (await uploadImage(grayPng(seen.data, seen.width, seen.height), 'frames_mascara'))
   const sent = old?.english ?? (await english(text, EDIT_TEMPLATE, { edit: true }))
-  const seed = Math.floor(Math.random() * 2 ** 32)
+  const seed = newSeed()
   const around = seen && roomAround(seen)
   const room = around && (await uploadImage(grayPng(around.data, around.width, around.height), 'frames_folga'))
   const graph = editPrompt({ image, mask, room, encoder: (await editFiles()).encoder, text: sent, seed, plan })
@@ -1690,7 +1700,7 @@ createAction(
     if (found.whole) fadeEdges(found.alpha, plan.width, plan.height, plan.box, width, height)
     const bytes = readFileSync(path.join(inputDir, image))
     const alpha = await uploadImage(grayPng(found.alpha, plan.width, plan.height), 'frames_colagem_onde')
-    paste = pastePrompt({ image, patch, alpha, box: plan.box, transparent: bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6) })
+    paste = pastePrompt({ image, patch, alpha, box: plan.box, transparent: pngHasAlpha(bytes) })
   }
   let done
   try {
@@ -1725,9 +1735,7 @@ function redoOf(input, tool) {
 }
 /** A imagem que a ferramenta recebe, já na pasta de entrada, e o tamanho dela. @param {any} input @param {Entry | null} old @param {string} prefix */
 async function kleinSource(input, old, prefix) {
-  const info = await editInfo()
-  if (!info) throw new Error(tr('The edit model did not come with the installed engine.'))
-  if (info.missing) throw new Error(tr('Download FLUX.2 Klein first: it is the model that expands and relights.'))
+  const info = await requireKlein(tr('Download FLUX.2 Klein first: it is the model that expands and relights.'))
   if (old?.startImage && old.startSize) return { image: old.startImage, size: old.startSize, title: old.prompt }
   const source = toolSource(input)
   const size = /** @type {[number, number]} */ (source.entry ? [source.entry.width, source.entry.height] : [Number(input?.width), Number(input?.height)])
@@ -1751,7 +1759,7 @@ createAction(
     const format = old?.expand?.format ?? (EXPAND_FORMATS.includes(input?.format) ? input.format : 'more')
     const text = old ? (old.expand?.text ?? '') : String(input?.text ?? '').trim().slice(0, 1000)
     const sent = old ? (old.expand?.english ?? text) : text ? await english(text, EDIT_TEMPLATE) : ''
-    const seed = Math.floor(Math.random() * 2 ** 32)
+    const seed = newSeed()
     const graph = expandPrompt({ image, encoder: (await editFiles()).encoder, text: sent, seed, plan: expandPlan(size[0], size[1], format) })
     return keepToolResult(await run(graph), {
       tool: 'expand',
@@ -1783,7 +1791,7 @@ createAction(
     if (!light && !text) throw new Error(tr('Pick a light or describe one.'))
     const { image, size, title } = await kleinSource(input, old, 'frames_luz')
     const sent = light ? '' : old ? (old.light?.english ?? text) : await english(text, EDIT_TEMPLATE)
-    const seed = Math.floor(Math.random() * 2 ** 32)
+    const seed = newSeed()
     const graph = relightPrompt({ image, encoder: (await editFiles()).encoder, light, text: sent, seed, width: size[0], height: size[1] })
     return keepToolResult(await run(graph), {
       tool: 'relight',
@@ -2065,9 +2073,7 @@ createAction(
     ),
   },
   async (input, { job: { run, english } }) => {
-  const info = await editInfo()
-  if (!info) throw new Error(tr('The edit model did not come with the installed engine.'))
-  if (info.missing) throw new Error(tr('Download FLUX.2 Klein first: it is the model that follows the references.'))
+  const info = await requireKlein(tr('Download FLUX.2 Klein first: it is the model that follows the references.'))
   const prompt = String(input?.prompt ?? '').trim().slice(0, 5000)
   if (!prompt) throw new Error(tr('Write what you want to generate.'))
   const given = Array.isArray(input?.refs) ? input.refs.slice(0, MAX_REFS) : []
@@ -2089,7 +2095,7 @@ createAction(
   if (refs.some(r => !(r.width > 0 && r.height > 0 && r.width * r.height <= MAX_PIXELS))) throw new Error(tr('Could not read the size of a reference image.'))
   let [width, height] = Object.hasOwn(FORMATS, String(input?.format)) ? FORMATS[input.format] : FORMATS['1:1']
   if (input?.quality === 'draft') [width, height] = [snap(width * 0.75), snap(height * 0.75)]
-  const seed = Number.isSafeInteger(input?.seed) && input.seed >= 0 ? input.seed : Math.floor(Math.random() * 2 ** 32)
+  const seed = seedOf(input?.seed)
   const sent = await english(prompt, EDIT_TEMPLATE)
   const styled = withStyle(input)
   const graph = referencePrompt({ refs, encoder: (await editFiles()).encoder, text: styled(sent), seed, width, height })

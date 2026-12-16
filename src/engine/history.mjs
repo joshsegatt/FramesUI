@@ -53,6 +53,9 @@ export function writeWhole(file, text) {
   }
 }
 
+/** PNG com transparência (cinza ou cor com alfa, no cabeçalho). @param {Uint8Array} bytes */
+export const pngHasAlpha = bytes => bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6)
+
 /** Largura e altura de um PNG, lidas do cabeçalho. @param {Uint8Array} bytes */
 export const pngSize = bytes => {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.length, 32))
