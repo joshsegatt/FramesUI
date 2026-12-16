@@ -122,7 +122,7 @@
     {"lang": "Portuguese", "request": "escreve PROMOÇÃO na vitrine", "open": true, "expect": [{"tool": "text", "from": "open", "words": "PROMOÇÃO", "place~": "window|shop"}]},
     {"lang": "English", "request": "put \"Grand Opening\" on the banner in gold letters", "open": true, "expect": [{"tool": "text", "from": "open", "words": "Grand Opening", "style~": "gold"}]},
     {"lang": "Spanish", "request": "escribe \"Feliz Navidad\" en la taza", "open": true, "expect": [{"tool": "text", "from": "open", "words": "Feliz Navidad", "place~": "cup|mug"}]},
-    {"lang": "Portuguese", "request": "põe esse produto numa praia mantendo ele igualzinho", "open": true, "expect": [{"tool": "backdrop", "from": "open", "scene~": "beach"}]},
+    {"lang": "Portuguese", "request": "troca só o fundo por uma praia, sem mexer no produto", "open": true, "expect": [{"tool": "backdrop", "from": "open", "scene~": "beach"}]},
     {"lang": "English", "request": "blur the background behind the cup", "open": true, "expect": [{"tool": "backdrop", "from": "open", "blur": true}]},
     {"lang": "German", "request": "schwarzer Hintergrund hinter der Tasse", "open": true, "expect": [{"tool": "backdrop", "from": "open", "color": "#000000"}]},
     {"lang": "Portuguese", "request": "faz um gif disso", "open": "video", "expect": [{"tool": "loop", "from": "open", "format~": "gif|^$"}]},

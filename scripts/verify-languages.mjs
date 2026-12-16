@@ -115,6 +115,8 @@ try {
 
     for (const [icon, ready, name] of [['models', '.model-row', 'modelos'], ['agent', '.agent-empty .agent-suggestions button', 'agente'], ['extensions', '.ext-list li', 'extensoes']]) {
       await nav(icon)
+      // A conversa do Agente volta ao abrir o app: Nova conversa mostra o começo (os pedidos prontos), que é o que a prova olha.
+      if (icon === 'agent') await js(`document.querySelector('.agent-new')?.click()`)
       await waitFor(`página ${name} carregada`, `!!document.querySelector('${ready}')`, 30)
       await shot(`idioma-${lang}-${name}`)
       cut[lang].push(...(await js(CUT)))
