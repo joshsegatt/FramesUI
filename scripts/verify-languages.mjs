@@ -70,7 +70,7 @@ try {
     await sleep(900)
     const home = await js(`({ texto: document.querySelector('.composer textarea').value, gerar: document.querySelector('.composer .btn.primary').innerText.trim(), abas: [...document.querySelectorAll('.top .tabs button')].map(b => b.innerText.trim()) })`)
     if (home.texto !== PROMPT) throw new Error(`Trocar para ${lang} apagou o que estava digitado.`)
-    if (home.gerar !== tr('Generate') || home.abas[0] !== tr('Image')) throw new Error(`Início fora de ${lang}: ${JSON.stringify(home)}`)
+    if (home.gerar !== tr('Generate image') || home.abas[0] !== tr('Image')) throw new Error(`Início fora de ${lang}: ${JSON.stringify(home)}`)
     await shot(`idioma-${lang}-inicio`)
     // Uma imagem gerada (resultado de ferramenta, como o recorte, não tem Editar): outra prova pode ter deixado um por último.
     if (await js('!!document.querySelector(".film")')) await openGenerated(app)
