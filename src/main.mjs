@@ -22,7 +22,7 @@ import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs
 import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
 import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
-import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
+import { memoryArgs, simulatedCard, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, librariesStale, readExtensions, removeExtension, restoreLibraries, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
 import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
@@ -278,7 +278,10 @@ function boot() {
     }
     send('frames:phase', 'starting')
     const settings = readSettings()
-    const argsFor = (/** @type {string} */ name, /** @type {number} */ gb) => memoryArgs(memoryMode(settings.memory, gb), name, gb)
+    // Provas na RX 9070: FRAMES_VRAM_GB simula uma placa menor e FRAMES_HEADROOM_GB testa outra folga da AMD (scripts/verify-amd.mjs).
+    const headroom = Number(process.env.FRAMES_HEADROOM_GB) || undefined
+    let reserve = 0
+    const argsFor = (/** @type {string} */ name, /** @type {number} */ gb) => memoryArgs(memoryMode(settings.memory, gb), name, gb, { headroom, reserve })
     let memArgs = argsFor(settings.gpu, settings.vramGb)
     // Extensões: o motor liga só as que o usuário ligou e cujo código bate com a versão revisada (com modo seguro).
     /** @type {string[]} */
@@ -300,7 +303,9 @@ function boot() {
       engine = await startSafe()
     }
     const device = (await (await fetch(`${engine.url}/system_stats`)).json()).devices?.[0]
-    const vramGb = Math.round((device?.vram_total ?? 0) / 2 ** 30)
+    const card = simulatedCard(Math.round((device?.vram_total ?? 0) / 2 ** 30), process.env.FRAMES_VRAM_GB)
+    const vramGb = card.vramGb
+    reserve = card.reserve
     // "cuda:0 AMD Radeon RX 9070 : native" -> "AMD Radeon RX 9070"
     const gpu = String(device?.name ?? tr('Unknown graphics card')).replace(/^\w+:\d+\s+/, '').replace(/\s+:.*$/, '')
     if (vramGb !== settings.vramGb || gpu !== settings.gpu) writeSettings({ ...readSettings(), vramGb, gpu })
@@ -1532,6 +1537,12 @@ createAction(
     seed,
     image,
   })
+  // Prova na RX 9070 (scripts/verify-amd.mjs): FRAMES_TRY_UMT5=int8 troca o leitor de texto do Wan pelo int8 (1 GB menor), para
+  // comparar com a mesma seed antes de a troca entrar para todos. Sem a variável (ou sem o arquivo), nada muda.
+  if (process.env.FRAMES_TRY_UMT5 === 'int8' && (await installed(['text_encoders'])).get('text_encoders')?.has('umt5_xxl_int8_convrot.safetensors')) {
+    built.prompt = swapFiles(built.prompt, { 'umt5_xxl_fp8_e4m3fn_scaled.safetensors': 'umt5_xxl_int8_convrot.safetensors' })
+    writeLog('Video: trying the int8 text encoder (FRAMES_TRY_UMT5).')
+  }
   const { outputs, seconds } = await run(built.prompt)
   const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
   if (!video) throw new Error(tr('The engine finished without returning the video.'))

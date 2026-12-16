@@ -97,3 +97,13 @@ test('txt2img sem LoRA não cria o nó', () => {
   assert.equal('lora' in graph, false)
   assert.deepEqual(graph.sampler.inputs.model, ['ckpt', 0])
 })
+
+test('prova na AMD: placa simulada menor e folga escolhida', async () => {
+  const { simulatedCard } = await import('../src/engine/run.mjs')
+  assert.deepEqual(simulatedCard(16, '8'), { vramGb: 8, reserve: 8 })
+  assert.deepEqual(simulatedCard(16, undefined), { vramGb: 16, reserve: 0 }, 'sem a variável, a placa de verdade')
+  assert.deepEqual(simulatedCard(8, '12'), { vramGb: 8, reserve: 0 }, 'não simula placa maior que a real')
+  assert.deepEqual(memoryArgs('max', 'AMD Radeon RX 9070', 8), ['--vram-headroom', '4'], 'a folga de hoje: metade da placa')
+  assert.deepEqual(memoryArgs('max', 'AMD Radeon RX 9070', 8, { headroom: 1.5, reserve: 8 }), ['--vram-headroom', '1.5', '--reserve-vram', '8'])
+  assert.deepEqual(memoryArgs('max', 'NVIDIA GeForce RTX 5070 Ti', 16, { headroom: 2 }), [], 'na NVIDIA não há folga')
+})

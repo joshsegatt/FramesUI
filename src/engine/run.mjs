@@ -33,12 +33,25 @@ export const memoryMode = (setting, vramGb) => (setting === 'auto' ? (vramGb > 0
  * Placa AMD: no Windows o motor não vê a memória que os outros programas usam, enche a placa e ela transborda para a
  * memória do PC, muito mais lenta. Metade da placa fica de folga, até 8 GB (medido: imagem de 24-43 s cai para 8,5 s na
  * RX 9070 de 16 GB). Na NVIDIA o motor já conta os outros programas.
- * @param {'economy' | 'max'} mode @param {string} [gpu] @param {number} [vramGb]
+ * headroom: a folga da AMD em GB, quando a prova escolhe outra (FRAMES_HEADROOM_GB); reserve: GB que o motor deixa de usar, para
+ * a prova simular uma placa menor (FRAMES_VRAM_GB).
+ * @param {'economy' | 'max'} mode @param {string} [gpu] @param {number} [vramGb] @param {{ headroom?: number, reserve?: number }} [test]
  */
-export const memoryArgs = (mode, gpu = '', vramGb = 0) => [
+export const memoryArgs = (mode, gpu = '', vramGb = 0, test = {}) => [
   ...(mode === 'economy' ? ['--fp8_e4m3fn-unet', '--fp8_e4m3fn-text-enc', '--lowvram'] : []),
-  ...(/amd|radeon/i.test(gpu) && vramGb > 0 ? ['--vram-headroom', String(Math.min(8, vramGb / 2))] : []),
+  ...(/amd|radeon/i.test(gpu) && vramGb > 0 ? ['--vram-headroom', String(test.headroom ?? Math.min(8, vramGb / 2))] : []),
+  ...(test.reserve && test.reserve > 0 ? ['--reserve-vram', String(test.reserve)] : []),
 ]
+
+/**
+ * Placa simulada nas provas (FRAMES_VRAM_GB): o app trata a placa como tendo essa memória e o motor reserva o resto. Só abaixo da
+ * memória real; sem a variável, a placa de verdade.
+ * @param {number} realGb @param {string | undefined} env @returns {{ vramGb: number, reserve: number }}
+ */
+export function simulatedCard(realGb, env) {
+  const want = Number(env)
+  return want > 0 && realGb > want ? { vramGb: want, reserve: realGb - want } : { vramGb: realGb, reserve: 0 }
+}
 
 /**
  * @param {{ home?: string, log?: (line: string) => void, extraArgs?: string[] }} [opts]
