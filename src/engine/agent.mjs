@@ -687,21 +687,18 @@ export function toAction(step, source, prefs = {}) {
 }
 
 /**
- * O plano sem um passo, para a pessoa tirar o que não quer antes de rodar: os passos depois dele que partiam dele passam a partir
- * de onde ele partia, e os números dos seguintes descem um.
+ * O plano sem um passo, para a pessoa tirar o que não quer antes de rodar. Os passos que partiam dele (e os que partiam desses)
+ * saem junto: sem a imagem de antes, não têm de onde partir. Os números dos que ficam descem.
  * @param {Plan} plan @param {number} index 0 é o primeiro @returns {Plan}
  */
 export function dropStep(plan, index) {
-  const gone = plan.steps[index]
-  const steps = plan.steps
-    .filter((_, i) => i !== index)
-    .map(s => {
-      if (typeof s.from !== 'number') return s
-      if (s.from === index + 1) {
-        const { from: _, ...rest } = s
-        return gone?.from !== undefined ? { ...s, from: gone.from } : /** @type {Step} */ (rest)
-      }
-      return s.from > index + 1 ? { ...s, from: s.from - 1 } : s
-    })
+  const gone = new Set([index])
+  plan.steps.forEach((s, i) => {
+    if (typeof s.from === 'number' && gone.has(s.from - 1)) gone.add(i)
+  })
+  /** Número novo de cada passo que fica (1 é o primeiro). */
+  const at = new Map()
+  plan.steps.forEach((_, i) => !gone.has(i) && at.set(i, at.size + 1))
+  const steps = plan.steps.flatMap((s, i) => (gone.has(i) ? [] : [typeof s.from === 'number' ? { ...s, from: at.get(s.from - 1) } : s]))
   return { ...plan, steps }
 }

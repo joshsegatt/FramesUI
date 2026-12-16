@@ -15,7 +15,7 @@ The **Agent** turns a request in your own words into steps in FramesUI. For exam
    - **from the open image**: the image shown above the text box, under **Working on**;
    - **from step 1**: the result of an earlier step;
    - **from earlier result 2**: one of the images of your previous request ("upscale the second one").
-5. Change what you want before it runs: the text of each step can be edited (in your language too: it is translated before running), and the **×** on a step takes it out. Then click **Run N steps** to start, or **Cancel**.
+5. Change what you want before it runs: the text of each step can be edited (in your language too, when **Translate what I write into English before generating** is on in Settings: it is translated before running), and the **×** on a step takes it out. Then click **Run N steps** to start, or **Cancel**.
 
 The steps go to the queue like any other generation. While a step runs, it shows the engine's preview and how many steps are left; each result then appears in the plan. Click a result to open it in the Image tab. **Stop** cancels the step that is running and skips the rest. If a step fails, **Try again** (or **Try again from step N**) runs it again, keeping what the steps before it made.
 
@@ -32,7 +32,7 @@ It writes the descriptions for the models in English, with more detail than you 
 
 ## It edits only what you name
 
-When you ask to change one thing that is in the image ("make the cup red", "remove the man on the left"), the Agent writes down what that thing is. If the selection model is on your computer (the one **Object** in [Edit](./edit) downloads, SAM 3.1), it finds that thing in the image and paints it before editing, so only it changes, with the same detail as painting it yourself. Without that model, or if it does not find the thing, the edit applies to the whole image, as before. Changes to the whole picture ("make it autumn") and things that are added ("put a hat on the dog") always use the whole image.
+When you ask to change one thing that is in the image ("make the cup red", "remove the man on the left"), the Agent writes down what that thing is. If the selection model is on your computer (the one **Object** in [Edit](./edit) downloads, SAM 3.1), it finds that thing in the image and paints it before editing, so only it changes, with the same detail as painting it yourself. Without that model, or if it does not find the thing, the edit applies to the whole image, as before. Changes to the whole picture ("make it autumn") use the whole image. If you change the text of an edit step before running, the place it had marked is dropped, and the edit uses the whole image.
 
 ## It remembers the conversation
 

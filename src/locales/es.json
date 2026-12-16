@@ -901,5 +901,6 @@
   "The edit did not come out. Try again.": "La edición no salió. Inténtalo de nuevo.",
   "Text of step {0}": "Texto del paso {0}",
   "Remove this step": "Quitar este paso",
-  "Remove step {0}": "Quitar el paso {0}"
+  "Remove step {0}": "Quitar el paso {0}",
+  "Write the step in English, or turn on translation in Settings.": "Escribe el paso en inglés, o activa la traducción en Ajustes."
 }

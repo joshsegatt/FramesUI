@@ -901,5 +901,6 @@
   "The edit did not come out. Try again.": "La modification n’a pas abouti. Réessayez.",
   "Text of step {0}": "Texte de l’étape {0}",
   "Remove this step": "Retirer cette étape",
-  "Remove step {0}": "Retirer l’étape {0}"
+  "Remove step {0}": "Retirer l’étape {0}",
+  "Write the step in English, or turn on translation in Settings.": "Écrivez l’étape en anglais, ou activez la traduction dans Réglages."
 }

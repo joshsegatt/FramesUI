@@ -885,5 +885,6 @@
   "The edit did not come out. Try again.": "編集できませんでした。もう一度お試しください。",
   "Text of step {0}": "ステップ {0} のテキスト",
   "Remove this step": "このステップを削除",
-  "Remove step {0}": "ステップ {0} を削除"
+  "Remove step {0}": "ステップ {0} を削除",
+  "Write the step in English, or turn on translation in Settings.": "ステップを英語で書くか、設定で翻訳をオンにしてください。"
 }

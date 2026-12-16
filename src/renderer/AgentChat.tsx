@@ -532,7 +532,8 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                               </button>
                             )}
                             <div className="agent-step">
-                              <b>{stepText(s)}</b>
+                              {/* Com o campo de texto, o título não repete o texto. */}
+                              <b>{field === 'change' ? tr('Edit') : field === 'text' && s.tool === 'relight' ? tr('Relight') : stepText(s)}</b>
                               {field ? (
                                 <textarea
                                   className="agent-step-edit"
@@ -540,7 +541,8 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                                   rows={2}
                                   maxLength={2000}
                                   aria-label={tr('Text of step {0}', i + 1)}
-                                  onChange={e => setStep({ ...s, [field]: e.target.value, edited: true })}
+                                  // Mudou o que a edição faz: o lugar que o Agente marcou ("the cup") pode não ser mais o certo, e sai.
+                                  onChange={e => setStep({ ...s, [field]: e.target.value, edited: true, ...(field === 'change' ? { place: undefined } : {}) })}
                                 />
                               ) : (
                                 detail && s.tool !== 'edit' && <small>{detail}</small>

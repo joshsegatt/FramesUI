@@ -328,12 +328,10 @@ test('edição de uma coisa só: place vai junto até quem roda o passo; em outr
   assert.ok((foreign.errors ?? []).some(e => /place/.test(e)), 'place em espanhol volta para o modelo')
 })
 
-test('plano editável: tirar um passo acerta o "from" dos seguintes', async () => {
+test('plano editável: tirar um passo tira os que partiam dele e acerta o "from" dos que ficam', async () => {
   const { dropStep } = await import('../src/engine/agent.mjs')
-  const plan = { reply: 'ok', steps: [{ tool: 'image', prompt: 'a fox' }, { tool: 'upscale', from: 1, factor: 2 }, { tool: 'cutout', from: 2 }, { tool: 'expand', from: 1 }] }
-  const out = dropStep(plan, 1).steps
-  assert.deepEqual(out.map(s => [s.tool, s.from]), [['image', undefined], ['cutout', 1], ['expand', 1]], 'quem partia do tirado parte de onde ele partia')
-  const first = dropStep(plan, 0).steps
-  assert.equal(first[0].from, undefined, 'partia do primeiro, que saiu: fica sem from (e a conferência do passo recusa)')
-  assert.deepEqual(dropStep({ reply: 'ok', steps: [{ tool: 'edit', from: 'open', change: 'x' }, { tool: 'upscale', from: 1 }] }, 0).steps[0].from, 'open')
+  const plan = { reply: 'ok', steps: [{ tool: 'image', prompt: 'a fox' }, { tool: 'upscale', from: 1, factor: 2 }, { tool: 'cutout', from: 2 }, { tool: 'image', prompt: 'a cat' }, { tool: 'expand', from: 4 }] }
+  assert.deepEqual(dropStep(plan, 1).steps.map(s => [s.tool, s.from]), [['image', undefined], ['image', undefined], ['expand', 2]], 'o recorte partia da ampliada: sai junto')
+  assert.deepEqual(dropStep(plan, 0).steps.map(s => [s.tool, s.from]), [['image', undefined], ['expand', 1]], 'tudo que vinha da raposa sai')
+  assert.deepEqual(dropStep({ reply: 'ok', steps: [{ tool: 'edit', from: 'open', change: 'x' }, { tool: 'upscale', from: 'open' }] }, 0).steps, [{ tool: 'upscale', from: 'open' }], '"open" não depende do passo tirado')
 })

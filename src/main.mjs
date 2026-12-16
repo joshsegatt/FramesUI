@@ -27,7 +27,7 @@ import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num,
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
-import { BRAIN_INFO, BRAINS, brainGraph, EYES, makePlan, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
+import { BRAIN_INFO, BRAINS, brainGraph, EYES, looksForeign, makePlan, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
 import { extraModelDirs, fileObjective } from './engine/models.mjs'
 import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
@@ -2086,9 +2086,16 @@ createAction(
     input: obj({ step: anyObject, source: orNull(str(300)), template: orNull(str(200)), model: str(500) }, ['step']),
   },
   async ({ step, source, template, model }, { job }) => {
+    // O plano pode ter esperado o clique mais que os 10 minutos do motor: sem ele, o SAM e a tradução não rodariam.
+    await boot()
     // A pessoa mudou o texto do passo antes de rodar, talvez no idioma dela: vai para o inglês antes da conferência.
     if (step?.edited) {
-      for (const k of ['prompt', 'change', 'text']) if (typeof step[k] === 'string' && step[k].trim()) step[k] = await job.english(step[k], String(template ?? EDIT_TEMPLATE), { edit: k === 'change' })
+      for (const k of ['prompt', 'change', 'text']) {
+        if (typeof step[k] !== 'string' || !step[k].trim()) continue
+        step[k] = await job.english(step[k], String(template ?? EDIT_TEMPLATE), { edit: k === 'change' })
+        // Tradução desligada em Ajustes (ou sem modelo de texto): o texto ficou no idioma da pessoa.
+        if (looksForeign(step[k])) throw new Error(tr('Write the step in English, or turn on translation in Settings.'))
+      }
       delete step.edited
     }
     // O passo passa de novo pela conferência do plano, sozinho: "from" já virou o arquivo.
@@ -2112,9 +2119,12 @@ createAction(
     }
     // Edição de uma coisa só ("the cup"): com o SAM no PC, ele acha a coisa e ela vira a pintura, e a edição ganha o recorte e
     // o zoom do Editar. Sem o SAM, ou se ele não achar, a edição vale para a imagem toda, como antes.
-    if (call.name === 'tools.edit' && call.place && file) {
+    // Antes do SAM (1,75 GB na placa), o que já recusaria a edição: Klein fora do PC ou imagem grande demais.
+    if (call.name === 'tools.edit' && call.place && file && entry && entry.width * entry.height <= MAX_PIXELS && !(await editInfo())?.missing) {
       const paint = await placePaint(file, call.place, job).catch(err => {
-        writeLog(`Agent: could not find "${call.place}": ${inEnglish(err instanceof Error ? err.message : String(err))}`)
+        const text = err instanceof Error ? err.message : String(err)
+        if (text === tr('Generation canceled.')) throw err // Parar vale também durante a busca
+        writeLog(`Agent: could not find "${call.place}": ${inEnglish(text)}`)
         return null
       })
       if (paint) call.input.paint = paint
@@ -2132,7 +2142,13 @@ async function placePaint(file, place, job) {
   const have = await installed(['checkpoints'])
   if (!have.get('checkpoints')?.has(PICK_MODEL.name)) return null
   const image = await uploadImage(new Uint8Array(readFileSync(outputFile(file))), 'frames_agente', 200)
-  const { outputs } = await job.run(findPrompt(image, place))
+  /** @type {Awaited<ReturnType<typeof runGraph>>} */
+  let outputs
+  try {
+    ;({ outputs } = await job.run(findPrompt(image, place)))
+  } finally {
+    rmSync(path.join(inputDir, image), { force: true }) // a cópia só servia à busca (a edição manda a dela)
+  }
   const mask = outputs.find(o => /\.png$/i.test(o.filename))
   if (!mask) return null
   const { data, width, height } = pixelsOf(mask.bytes)
