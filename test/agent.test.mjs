@@ -314,3 +314,24 @@ test('o que falta, com mais de um: abrir uma imagem antes do Klein', async () =>
   const made = await makePlan('make it night', neither, async () => answers[n++] ?? answers[1])
   assert.equal(made.lack, 'open')
 })
+
+test('edição de uma coisa só: place vai junto até quem roda o passo; em outra língua, volta para corrigir', async () => {
+  const { readPlan, toAction } = await import('../src/engine/agent.mjs')
+  const s = { lang: 'English', open: { title: 'a cup', width: 1024, height: 1024, kind: 'image' }, video: false }
+  const ok = readPlan(JSON.stringify({ reply: 'ok', steps: [{ tool: 'edit', from: 'open', change: 'make the cup red, keep everything else unchanged', place: 'the cup' }] }), s)
+  assert.equal(ok.plan.steps[0].place, 'the cup')
+  const call = toAction(ok.plan.steps[0], 'a.png')
+  assert.equal(call.place, 'the cup')
+  assert.equal(call.input.paint, null, 'a pintura vem depois, do SAM')
+  assert.equal(toAction({ tool: 'edit', change: 'make it winter' }, 'a.png').place, undefined)
+  const foreign = readPlan(JSON.stringify({ reply: 'ok', steps: [{ tool: 'edit', from: 'open', change: 'make the cup red', place: 'una taza con flores del jardín' }] }), s)
+  assert.ok((foreign.errors ?? []).some(e => /place/.test(e)), 'place em espanhol volta para o modelo')
+})
+
+test('plano editável: tirar um passo tira os que partiam dele e acerta o "from" dos que ficam', async () => {
+  const { dropStep } = await import('../src/engine/agent.mjs')
+  const plan = { reply: 'ok', steps: [{ tool: 'image', prompt: 'a fox' }, { tool: 'upscale', from: 1, factor: 2 }, { tool: 'cutout', from: 2 }, { tool: 'image', prompt: 'a cat' }, { tool: 'expand', from: 4 }] }
+  assert.deepEqual(dropStep(plan, 1).steps.map(s => [s.tool, s.from]), [['image', undefined], ['image', undefined], ['expand', 2]], 'o recorte partia da ampliada: sai junto')
+  assert.deepEqual(dropStep(plan, 0).steps.map(s => [s.tool, s.from]), [['image', undefined], ['expand', 1]], 'tudo que vinha da raposa sai')
+  assert.deepEqual(dropStep({ reply: 'ok', steps: [{ tool: 'edit', from: 'open', change: 'x' }, { tool: 'upscale', from: 'open' }] }, 0).steps, [{ tool: 'upscale', from: 'open' }], '"open" não depende do passo tirado')
+})

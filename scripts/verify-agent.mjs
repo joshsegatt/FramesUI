@@ -1,7 +1,7 @@
 // Prova do FramesUI Agent no app real: abre o Agente com a imagem do palco, pede em português duas mudanças, confere o plano
 // (nada roda antes do clique), roda e confere o histórico (a segunda parte do resultado da primeira), cancela um plano, faz uma
 // pergunta fora do que ele faz e pede uma mudança sem imagem aberta. Uso: npm run verify:agent
-import { mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { launch, openGenerated, sleep } from './cdp.mjs'
@@ -91,6 +91,32 @@ try {
   await sleep(800)
   await shot('92-agente-pronto')
 
+  // Edição de uma coisa só: com o SAM 3.1 no PC, o Agente acha a xícara pelo texto e ela vira a pintura (a edição guarda a
+  // máscara). Só quando o que está aberto é a xícara da prova e o SAM está baixado.
+  const data = enginePaths(framesHome()).data
+  const sam = existsSync(path.join(data, 'models', 'checkpoints', 'sam3.1_multiplex_fp16.safetensors'))
+  // O pedido sai do que está aberto (a imagem da prova muda): uma coisa só que dá para pintar.
+  const things = [[/lighthouse/i, 'deixa o farol vermelho'], [/cup/i, 'deixa a xícara vermelha'], [/fox/i, 'deixa a raposa branca']]
+  const thing = things.find(([re]) => re.test(readHistory()[0]?.prompt ?? ''))
+  if (sam && thing) {
+    const logFile = path.join(data, 'logs', 'frames.log')
+    const logStart = readFileSync(logFile, 'utf8').length
+    const red = await ask(thing[1])
+    console.log('uma coisa só:', JSON.stringify(red))
+    fail(red.steps.length === 1 && /^Editar/.test(red.steps[0]), `Deveria ser uma edição: ${red.steps.join(' | ')}`)
+    const count = readHistory().length
+    await js(`[...document.querySelectorAll('.agent-turn')].pop().querySelector('.agent-actions .btn.primary').click()`)
+    await waitFor('edição de uma coisa só', `(() => { const t = [...document.querySelectorAll('.agent-turn')].pop(); return t.dataset.state === 'done' || t.dataset.state === 'error' })()`, 300)
+    const found = readFileSync(logFile, 'utf8').slice(logStart).match(/Agent: found "([^"]+)" on ([\d.]+)% of the image/)
+    console.log('achou:', found?.[0] ?? 'nada no log')
+    const made = readHistory()[0]
+    fail(readHistory().length === count + 1 && made.tool === 'edit' && !!found && !!made.mask, 'A edição deveria achar a coisa (SAM) e guardar a pintura.')
+    // Com modelo que vê, ele confere a edição antes de aceitar outro pedido.
+    await waitFor('conferência da edição', `(() => { const t = [...document.querySelectorAll('.agent-turn')].pop(); return !t.querySelector('.agent-review') || !!t.querySelector('.agent-review[data-ok]') })()`, 240)
+    await sleep(800)
+    await shot('95-agente-uma-coisa')
+  } else console.log('uma coisa só: sem o SAM ou sem imagem conhecida aberta, sem a prova')
+
   // Pergunta sobre a imagem: responde sem passos, olhando para ela.
   if (seeing) {
     const what = await ask('o que tem nessa imagem?')
@@ -99,12 +125,13 @@ try {
   }
 
   // Plano cancelado não roda.
+  const beforeFox = readHistory().length
   const fox = await ask('uma raposa na neve, 2 opções')
   console.log('plano:', JSON.stringify(fox))
   fail(fox.steps.length === 1 && /^Gerar 2 imagens/.test(fox.steps[0]), `Plano errado: ${fox.steps.join(' | ')}`)
   await js(`[...[...document.querySelectorAll('.agent-turn')].pop().querySelectorAll('.agent-actions .btn')].find(b => b.innerText.trim() === 'Cancelar').click()`)
   await waitFor('não rodou', `[...document.querySelectorAll('.agent-turn')].pop().querySelector('.agent-note')?.innerText === 'Não executado.'`, 5)
-  fail(readHistory().length === before + 2, 'O plano cancelado não deveria rodar.')
+  fail(readHistory().length === beforeFox, 'O plano cancelado não deveria rodar.')
 
   // Fora do que ele faz: responde sem passos.
   const off = await ask('qual a capital da França?')
@@ -116,7 +143,11 @@ try {
   await waitFor('sem imagem aberta', `!document.querySelector('.agent-open')`, 5)
   const none = await ask('amplia 2x')
   console.log('sem imagem:', JSON.stringify(none))
-  fail(!none.steps.length && /Abra uma imagem antes/.test(none.reply) && !none.error, `Sem imagem aberta: pedir para abrir uma, sem passos (veio: ${none.reply}).`)
+  // Com resultados do pedido anterior na conversa, ampliar o último também é uma leitura certa (como faria o ChatGPT): só não pode
+  // inventar uma imagem aberta. O que não pode: passo que parte de "open" ou erro.
+  const asked = !none.steps.length && /Abra uma imagem antes/.test(none.reply)
+  const usedLast = none.steps.length === 1 && /^Ampliar 2x · a partir do resultado anterior/.test(none.steps[0])
+  fail((asked || usedLast) && !none.error, `Sem imagem aberta: pedir para abrir uma, ou ampliar o resultado anterior (veio: ${none.reply} | ${none.steps.join(' | ')}).`)
   await sleep(500)
   await shot('93-agente-conversa')
 

@@ -4714,3 +4714,40 @@ input[type='checkbox']:checked {
 .composer .edit-count button {
   font-variant-numeric: tabular-nums;
 }
+
+/* Plano esperando o clique: o texto de cada passo num campo que se edita, e o "×" que tira o passo. */
+.agent-step-edit {
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--well);
+  box-shadow: var(--well-shadow);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: vertical;
+  field-sizing: content;
+  max-height: 160px;
+}
+.agent-step-edit:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  color: var(--text);
+}
+.agent-plan li {
+  position: relative;
+}
+.agent-step-drop {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  opacity: 0;
+  transition: opacity 0.15s var(--ease);
+}
+.agent-plan li:hover .agent-step-drop,
+.agent-step-drop:focus-visible {
+  opacity: 1;
+}

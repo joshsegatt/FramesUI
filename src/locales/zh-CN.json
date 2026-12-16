@@ -882,5 +882,9 @@
     "other": "{0} 个版本"
   },
   "Edit · {0} versions": "编辑 · {0} 个版本",
-  "The edit did not come out. Try again.": "编辑没有成功，请再试一次。"
+  "The edit did not come out. Try again.": "编辑没有成功，请再试一次。",
+  "Text of step {0}": "第 {0} 步的文字",
+  "Remove this step": "删除这一步",
+  "Remove step {0}": "删除第 {0} 步",
+  "Write the step in English, or turn on translation in Settings.": "请用英文写这一步，或在设置中开启翻译。"
 }

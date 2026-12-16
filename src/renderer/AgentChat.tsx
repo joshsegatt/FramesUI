@@ -36,6 +36,7 @@ import { NavIcon } from './NavIcon'
 import { formatLabel, lightLabel } from './Retouch'
 import { newRun, STAGES, type Run } from './queue'
 import { getLang, msg, num, tr, trn } from '../i18n.mjs'
+import { dropStep } from '../engine/agent.mjs'
 import type { AgentInfo, AgentLive, AgentPlan, AgentReview, AgentStep, AgentTool, Entry, ExpandFormat } from './frames.d.ts'
 
 /** Uma linha do registro do agente: o que ele fez enquanto pensava ou rodava. */
@@ -516,12 +517,36 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                         const done = !!t.results?.[i]
                         const state = done ? 'done' : t.at === i && t.state === 'running' ? 'run' : t.state === 'error' && t.failedAt === i ? 'fail' : 'wait'
                         const detail = s.prompt || s.change || (s.tool === 'expand' || s.tool === 'relight' ? s.text : '')
+                        // Plano esperando o clique: o texto do passo é editável e o passo pode sair (o "from" dos seguintes acerta sozinho).
+                        const field = t.state === 'ready' ? (['prompt', 'change', 'text'] as const).find(k => typeof s[k] === 'string') : undefined
+                        const setStep = (next: AgentStep | null) => {
+                          const plan: AgentPlan = next ? { ...t.plan!, steps: t.plan!.steps.map((x, k) => (k === i ? next : x)) } : (dropStep(t.plan! as never, i) as unknown as AgentPlan)
+                          patch(t.id, { plan, results: plan.steps.map(() => null), runIds: plan.steps.map(() => null), picked: plan.steps.map(() => null) })
+                        }
                         return (
                           <li key={i} data-state={state}>
                             <StepMark n={i + 1} state={state} tool={s.tool} />
+                            {t.state === 'ready' && steps.length > 1 && (
+                              <button className="btn small icon-only agent-step-drop" onClick={() => setStep(null)} title={tr('Remove this step')} aria-label={tr('Remove step {0}', i + 1)}>
+                                <XIcon size={13} />
+                              </button>
+                            )}
                             <div className="agent-step">
-                              <b>{stepText(s)}</b>
-                              {detail && s.tool !== 'edit' && <small>{detail}</small>}
+                              {/* Com o campo de texto, o título não repete o texto. */}
+                              <b>{field === 'change' ? tr('Edit') : field === 'text' && s.tool === 'relight' ? tr('Relight') : stepText(s)}</b>
+                              {field ? (
+                                <textarea
+                                  className="agent-step-edit"
+                                  value={String(s[field] ?? '')}
+                                  rows={2}
+                                  maxLength={2000}
+                                  aria-label={tr('Text of step {0}', i + 1)}
+                                  // Mudou o que a edição faz: o lugar que o Agente marcou ("the cup") pode não ser mais o certo, e sai.
+                                  onChange={e => setStep({ ...s, [field]: e.target.value, edited: true, ...(field === 'change' ? { place: undefined } : {}) })}
+                                />
+                              ) : (
+                                detail && s.tool !== 'edit' && <small>{detail}</small>
+                              )}
                               {state === 'run' && (
                                 <div className="agent-progress">
                                   {r?.preview && <img className="agent-preview" src={r.preview} alt="" />}

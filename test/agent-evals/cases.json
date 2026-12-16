@@ -10,7 +10,7 @@
     { "lang": "English", "request": "upscale this 4x", "open": true, "expect": [{ "tool": "upscale", "from": "open", "factor": 4 }] },
     { "lang": "English", "request": "make it square", "open": true, "expect": [{ "tool": "expand", "from": "open", "format": "1:1" }] },
     { "lang": "English", "request": "change the light to golden hour", "open": true, "expect": [{ "tool": "relight", "from": "open", "light": "golden" }] },
-    { "lang": "English", "request": "make the cup red", "open": true, "expect": [{ "tool": "edit", "from": "open", "change~": "red" }] },
+    { "lang": "English", "request": "make the cup red", "open": true, "expect": [{ "tool": "edit", "from": "open", "change~": "red", "place~": "cup" }] },
     { "lang": "English", "request": "make a cat astronaut and then upscale it 2x", "expect": [{ "tool": "image", "prompt~": "cat"},{"tool": "upscale", "from": 1, "factor": 2 }] },
     { "lang": "English", "request": "turn this into a 4 second video where steam rises from the cup", "open": true, "video": true, "expect": [{ "tool": "video", "from": "open", "seconds": 4, "prompt~": "steam" }] },
     { "lang": "English", "request": "a short video of waves on a beach", "video": true, "expect": [{ "tool": "video", "prompt~": "wave" }] },
@@ -111,6 +111,13 @@
     { "lang": "English", "request": "a girl reading under a cherry tree", "tags": true, "expect": [{ "tool": "image", "prompt~": ",.*,.*," }] },
     { "lang": "French", "request": "fais moi 3 images d un chateau la nuit stp", "expect": [{ "tool": "image", "count": 3, "prompt~": "(?=[\\s\\S]*(castle|château|chateau))(?=[\\s\\S]*(night|moon))" }] },
     { "lang": "German", "request": "mach den hintergrund weg", "open": true, "expect": [{ "tool": "cutout", "from": "open" }] },
-    { "lang": "Japanese", "request": "この画像を夜っぽくして", "open": true, "expect": [{ "tool": "relight", "from": "open" }] }
+    { "lang": "Japanese", "request": "この画像を夜っぽくして", "open": true, "expect": [{ "tool": "relight", "from": "open" }] },
+    { "lang": "Portuguese", "request": "tira o homem da esquerda", "open": true, "expect": [{ "tool": "edit", "from": "open", "change~": "remove", "place~": "man" }] },
+    { "lang": "Spanish", "request": "cambia el color del coche a azul", "open": true, "expect": [{ "tool": "edit", "from": "open", "change~": "blue", "place~": "car" }] },
+    { "lang": "German", "request": "mach das Schild gelb", "open": true, "expect": [{ "tool": "edit", "from": "open", "change~": "yellow", "place~": "sign" }] },
+    { "lang": "Portuguese", "request": "coloca um chapéu no cachorro", "open": true, "expect": [{ "tool": "edit", "from": "open", "change~": "hat|cap" }] },
+    { "lang": "English", "request": "make it look like autumn", "open": true, "expect": [{ "tool": "edit", "from": "open", "change~": "autumn|fall", "place!~": "." }] },
+    { "lang": "French", "request": "transforme la photo en dessin animé", "open": true, "expect": [{ "tool": "edit", "from": "open", "change~": "cartoon|animat", "place!~": "." }] },
+    { "lang": "Russian", "request": "сделай рубашку белой", "open": true, "expect": [{ "tool": "edit", "from": "open", "change~": "white", "place~": "shirt" }] }
   ]
 }
