@@ -445,10 +445,14 @@ try {
       set(document.querySelector('.composer textarea'), 'pintado na parede')
     })()`)
     await js('[...document.querySelectorAll(".editing .btn")].find(b => b.getAttribute("aria-label") === "Retângulo").click()')
+    await sleep(300)
     const tela2 = await js('(() => { const r = document.querySelector(".editing canvas").getBoundingClientRect(); return [r.left, r.top, r.width, r.height] })()')
     const p2 = (x, y) => ({ x: tela2[0] + x * tela2[2], y: tela2[1] + y * tela2[3] })
+    // O mouse chega por cima do quadro antes de apertar, como a mão faz (sem isso o arrasto do retângulo não pegava).
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p2(0.2, 0.08) })
+    await sleep(150)
     await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...p2(0.2, 0.08), button: 'left', buttons: 1, clickCount: 1 })
-    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p2(0.8, 0.3), button: 'left', buttons: 1 })
+    for (const k of [0.3, 0.5, 0.7, 1]) await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p2(0.2 + 0.6 * k, 0.08 + 0.22 * k), button: 'left', buttons: 1 })
     await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...p2(0.8, 0.3), button: 'left', clickCount: 1 })
     await waitFor('placa pintada', '/O texto é conferido/.test(document.querySelector(".composer .hint").innerText)', 5)
     await sleep(300)
@@ -462,7 +466,12 @@ try {
     await shot('59f-texto-escrito')
   }
   // De volta a uma imagem gerada, para o resto da prova.
-  await js(`[...document.querySelectorAll('.recent .grid button')].find(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? '')).click()`)
+  // Nos Recentes, ou no Histórico (os resultados das ferramentas podem ter tomado os Recentes).
+  if (await js(`![...document.querySelectorAll('.recent .grid button')].some(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? ''))`)) {
+    await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Histórico'); if (!b) throw new Error('Item da lateral sumiu: Histórico'); b.click() })()`)
+    await waitFor('imagem gerada no Histórico', String.raw`[...document.querySelectorAll('.page.gallery .tiles button')].some(b => /Frames_\d+_\.png$/.test(b.querySelector('img')?.src ?? ''))`, 10)
+    await js(`[...document.querySelectorAll('.page.gallery .tiles button')].find(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? '')).click()`)
+  } else await js(`[...document.querySelectorAll('.recent .grid button')].find(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? '')).click()`)
   // A edição também tem "Variação": o que mostra a troca é a própria imagem.
   await waitFor('imagem gerada de volta', String.raw`/Frames_\d+_\.png$/.test(document.querySelector(".result > img")?.src ?? "") && document.querySelector(".result > img").complete`, 10)
   await sleep(500)
