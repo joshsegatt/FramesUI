@@ -46,9 +46,12 @@ function maskEntry(url: string, then: () => void) {
   let got = masks.get(url)
   if (!got) {
     const entry: { bmp?: ImageBitmap; ready: Promise<void>; layers: Map<string, OffscreenCanvas> } = { ready: Promise.resolve(), layers: new Map() }
-    entry.ready = fetch(url)
-      .then(r => r.blob())
-      .then(b => createImageBitmap(b))
+    // Como imagem, não com fetch: a política da janela (CSP) deixa data: só em img-src, e o fetch seria recusado em silêncio.
+    const img = new Image()
+    img.src = url
+    entry.ready = img
+      .decode()
+      .then(() => createImageBitmap(img))
       .then(bmp => {
         entry.bmp = bmp
         then()
