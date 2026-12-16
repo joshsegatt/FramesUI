@@ -10,7 +10,9 @@ The engine's copyright notices and license stay intact in the `<FRAMES_HOME>/eng
 
 ## Font
 
-The interface uses the **Geist** font (Vercel, in collaboration with basement.studio), licensed under the SIL Open Font License 1.1. The license ships with the file in `src/renderer/assets/fonts/Geist-OFL.txt`.
+The interface uses the **Inter** font (Rasmus Andersson), licensed under the SIL Open Font License 1.1. The license ships with the file in `src/renderer/assets/fonts/Inter-OFL.txt`.
+
+Carousel slides can use the **Geist** font (Vercel, in collaboration with basement.studio), licensed under the SIL Open Font License 1.1. The license ships with the file in `src/renderer/assets/fonts/Geist-OFL.txt`.
 
 ## Node editor
 

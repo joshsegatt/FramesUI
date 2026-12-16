@@ -32,13 +32,13 @@ try {
   await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Agente'); if (!b) throw new Error('Item da lateral sumiu: Agente'); b.click() })()`)
   await waitFor('página do agente', `document.querySelector('.page.agent h1')?.innerText === 'Agente'`, 10)
   // A conversa salva volta ao abrir: a prova começa uma nova (e confere que a de antes ficou em Conversas).
-  if (await js(`!!document.querySelector('.agent-new')`)) {
-    await js(`document.querySelector('.agent-new').click()`)
+  if (await js(`!!document.querySelector('.agent-new:not(:disabled)')`)) {
+    await js(`document.querySelector('.agent-new:not(:disabled)').click()`)
     await waitFor('conversa nova', `!!document.querySelector('.agent-empty')`, 5)
     fail(await js(`!!document.querySelector('[popovertarget=agent-chats]')`), 'A conversa de antes deveria ficar em Conversas.')
   }
   await waitFor('imagem em que ele trabalha', `!!document.querySelector('.agent-open img')?.src.endsWith(${JSON.stringify(encodeURIComponent(opened))})`, 5)
-  fail(!(await js(`document.querySelector('.agent-switch input').checked`)), 'Executar sem perguntar deveria começar desligado.')
+  fail((await js(`document.querySelector('.agent-run-menu input[type=radio]:checked')?.value ?? 'sumiu'`)) === 'review', 'Executar sem perguntar deveria começar desligado (Revisar antes de executar marcado).')
   fail(await js(`!!document.querySelector('.agent-empty .agent-suggestions button')`), 'Os pedidos prontos do começo sumiram.')
   const seeing = await js(`!!document.querySelector('.agent-brain svg')`)
   console.log('modelo:', await js(`document.querySelector('.agent-brain')?.innerText ?? ''`), seeing ? '(vê imagens)' : '')

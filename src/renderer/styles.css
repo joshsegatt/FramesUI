@@ -1,3 +1,10 @@
+/* Inter: a fonte da interface (dono, 2026-12-16). A Geist fica para o texto dos slides do Carrossel. */
+@font-face {
+  font-family: 'Inter';
+  src: url('./assets/fonts/Inter-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
 @font-face {
   font-family: 'Geist';
   src: url('./assets/fonts/Geist-Variable.woff2') format('woff2');
@@ -6,46 +13,55 @@
 }
 
 :root {
-  --bg: #0a0a0c;
-  --s1: #111114;
-  --s2: #1b1b1f;
-  --s3: #2a2a30;
-  --line: rgb(255 255 255 / 0.07);
-  --text: #f4f4f6;
-  --text-2: #a6a6ae;
-  --text-3: #86868f;
-  --accent: #ff6a1a;
-  --ok: #35d07f;
+  /* Paleta do dono (folha de componentes, 2026-12-16): fundo, navegação, painel, divisória, secundário, texto, ação, sucesso. */
+  --bg: #101114;
+  --nav: #16171b;
+  --panel: #1c1e23;
+  --divider: #303239;
+  --s1: #16171b;
+  --s2: #1c1e23;
+  --s3: #303239;
+  --line: #26282e;
+  --text: #f5f5f7;
+  --text-2: #acb0bb;
+  --text-3: #868a95;
+  --accent: #ff802e;
+  --accent-ink: #101114;
+  --ok: #79dfb4;
   --danger: #ff7b72;
 
-  --r-s: 10px;
+  /* Raios 9 / 14 / 16; espaços 4 / 8 / 12 / 16 / 24 / 32; controles de 38 a 40 px, botão principal de 42 px. */
+  --r-s: 9px;
   --r-m: 14px;
-  --r-l: 22px;
+  --r-l: 16px;
+  --control: 40px;
+  --cta: 42px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   /* Peça que desliza até outro lugar: sai firme e assenta devagar, sem passar do ponto. */
   --glide: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Medidas da moldura: o processo principal usa as mesmas (TOP, SIDE, FOOT) para encaixar o modo Fluxo. */
-  --top: 56px;
+  --top: 60px;
   --side: 224px;
-  --foot: 32px;
+  --foot: 0px; /* sem rodapé desde 2026-12-16: a placa fica no pé da lateral */
 
   /* Grafite macio. O fundo não é preto puro para a sombra existir; a profundidade vem de sombra em camadas e um fio de luz em cima. */
-  --raised: linear-gradient(180deg, #2d2d32, #28282d);
-  --raised-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.28), 0 4px 12px -4px rgb(0 0 0 / 0.35);
+  --raised: #2a2c33;
+  --raised-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.3);
   /* Popover (Fila, menus, listas abertas): grafite um pouco acima da laje, fio de luz em cima e em volta, sombra longa. */
-  --pop: linear-gradient(180deg, #232327, #1d1d21);
+  --pop: #1f2126;
   --pop-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 0 0 1px rgb(255 255 255 / 0.06), 0 2px 6px rgb(0 0 0 / 0.4), 0 16px 36px -10px rgb(0 0 0 / 0.75);
   /* Laje: o plano onde ficam os controles. */
-  --slab: linear-gradient(180deg, #17171a, #141417);
-  --slab-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.55);
+  /* Painel: plano liso com o fio da divisória, sem degradê. */
+  --slab: var(--panel);
+  --slab-shadow: inset 0 0 0 1px var(--divider);
   --lift-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 2px 4px rgb(0 0 0 / 0.3), 0 22px 44px -14px rgb(0 0 0 / 0.75);
   /* Campo: afundado dentro da laje. Trilho: véu claro onde uma peça corre ou onde o fundo já é escuro. */
-  --well: #0c0c0f;
-  --well-shadow: inset 0 1px 2px rgb(0 0 0 / 0.45), inset 0 0 0 1px rgb(255 255 255 / 0.045);
-  --track: rgb(255 255 255 / 0.05);
+  --well: #16171b;
+  --well-shadow: inset 0 0 0 1px var(--divider);
+  --track: rgb(255 255 255 / 0.04);
 
-  --font: 'Geist', 'Segoe UI', system-ui, sans-serif;
+  --font: 'Inter', 'Segoe UI', system-ui, sans-serif;
 
   color-scheme: dark;
 }
@@ -95,10 +111,11 @@ body,
 
 body {
   /* Luz ambiente vinda de cima, quase imperceptível: dá chão e teto ao preto. */
-  background: radial-gradient(120% 70% at 50% -20%, #16161a 0%, var(--bg) 60%);
+  background: var(--bg);
   color: var(--text);
   font: 400 14px/1.45 var(--font);
-  font-feature-settings: 'ss01', 'cv11';
+  /* Inter: 1 e 4 abertos (cv01, cv02); o a de dois andares, como na folha de componentes. */
+  font-feature-settings: 'cv01', 'cv02';
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
   user-select: none;
@@ -106,7 +123,7 @@ body {
 }
 
 ::selection {
-  background: rgb(255 106 26 / 0.35);
+  background: rgb(255 128 46 / 0.35);
 }
 
 ::-webkit-scrollbar {
@@ -167,11 +184,11 @@ output,
 
 h1,
 h2 {
-  font-weight: 640;
+  font-weight: 650;
   letter-spacing: -0.02em;
 }
 h2 {
-  font-size: 15px;
+  font-size: 18px;
 }
 
 /* Transição entre telas (View Transitions do Chromium) */
@@ -186,11 +203,16 @@ h2 {
 .app {
   height: 100%;
   display: grid;
-  grid-template: var(--top) minmax(0, 1fr) var(--foot) / var(--side) minmax(0, 1fr) 320px;
-  grid-template-areas: 'side top top' 'side work panel' 'foot foot foot';
+  /* A barra do topo cruza a janela inteira; embaixo, lateral, trabalho e painel. */
+  grid-template: var(--top) minmax(0, 1fr) / var(--side) minmax(0, 1fr) 336px;
+  grid-template-areas: 'top top top' 'side work panel';
 }
 .app:not([data-panel]) {
-  grid-template-areas: 'side top top' 'side work work' 'foot foot foot';
+  grid-template-areas: 'top top top' 'side work work';
+}
+/* Lateral só com os ícones, pelo botão ao lado da marca. */
+.app[data-slim] {
+  --side: 76px;
 }
 
 .side {
@@ -199,10 +221,29 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  padding: 0 12px 16px;
-  background: #0e0e11;
+  padding: 16px 12px 12px;
+  background: var(--nav);
   box-shadow: inset -1px 0 0 var(--line);
   overflow: hidden auto;
+}
+/* Rótulo de grupo (Biblioteca, Favoritos recentes): caixa alta pequena, espaçada. */
+.side-group {
+  margin: 18px 0 6px;
+  padding: 0 16px;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.side-list .side-group {
+  margin-top: 0;
+}
+/* Ajustes e a placa ficam no pé da lateral. */
+.side-end {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
 }
 
 .brand {
@@ -210,12 +251,23 @@ h2 {
   align-items: center;
   gap: 10px;
   flex: none;
+  width: calc(var(--side) - 16px);
   height: var(--top);
-  padding-left: 8px;
-  font-size: 19px;
-  font-weight: 720;
-  letter-spacing: -0.04em;
+  padding-left: 4px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   -webkit-app-region: drag;
+}
+.brand .side-toggle {
+  margin-left: auto;
+  -webkit-app-region: no-drag;
+}
+.app[data-slim] .brand {
+  width: auto;
+}
+.app[data-slim] .brand-name {
+  display: none;
 }
 .brand-name span {
   margin-left: 0.03em;
@@ -237,9 +289,8 @@ h2 {
   z-index: -1;
   position-anchor: --nav;
   inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
-  border-radius: 12px;
-  background: rgb(255 255 255 / 0.08);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  border-radius: var(--r-s);
+  background: rgb(255 255 255 / 0.07);
   transition: inset 0.46s var(--glide);
 }
 .side nav:not(:has([aria-current]))::before {
@@ -251,9 +302,11 @@ h2 {
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 10px 12px;
-  border-radius: 12px;
+  min-height: 42px;
+  padding: 10px 16px;
+  border-radius: var(--r-s);
   color: var(--text-2);
+  font-size: 14.5px;
   font-weight: 500;
   text-align: left;
   transition: color 0.25s var(--ease), background 0.25s var(--ease), scale 0.25s var(--ease);
@@ -291,12 +344,12 @@ h2 {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
+  gap: 12px;
+  padding: 6px 10px;
   border-radius: var(--r-s);
   text-align: left;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 14px;
   transition: background 0.2s var(--ease), color 0.2s var(--ease);
 }
 .side-list button:hover {
@@ -309,9 +362,9 @@ h2 {
 .side-list img,
 .side-list video {
   flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
   object-fit: cover;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
   transition: scale 0.35s var(--ease);
@@ -324,41 +377,77 @@ h2 {
   white-space: nowrap;
 }
 
-.disk {
+/* A placa no pé da lateral: nome e estado em cima, memória de vídeo e a barra dela embaixo. */
+.side .foot {
   display: grid;
-  gap: 2px;
-  flex: none;
-  margin-top: auto;
-  padding: 12px 14px;
-  border-radius: var(--r-m);
-  background: var(--slab);
-  box-shadow: var(--slab-shadow);
-  font-size: 12px;
-  color: var(--text-3);
+  gap: 6px;
+  padding: 14px 16px 16px;
+  box-shadow: inset 0 1px 0 var(--line);
+  font-size: 12.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
 }
-.disk strong {
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+.foot-gpu {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--text);
+  font-size: 13px;
 }
-/* Quanto do disco já está ocupado; laranja quando sobra menos de 10%. */
-.disk i {
+.foot-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.foot-bar {
   height: 4px;
-  margin-top: 8px;
+  margin-top: 4px;
   border-radius: 99px;
   background: rgb(255 255 255 / 0.08);
   overflow: hidden;
 }
-.disk b {
+.foot-bar b {
   display: block;
   height: 100%;
+  min-width: 4px;
   border-radius: inherit;
-  background: rgb(255 255 255 / 0.42);
+  background: var(--text-2);
   transition: width 0.6s var(--ease);
 }
-.disk [data-low] b {
-  background: var(--accent);
+.side .foot .link {
+  justify-self: start;
+  font-size: 12px;
+  text-align: left;
+}
+.app[data-slim] .side .foot :is(.foot-name, .foot-vram, .foot-bar, .link) {
+  display: none;
+}
+/* Aviso de extensão: com nomes, a frase; só com ícones, o ícone. */
+.foot-warn {
+  display: none;
+  color: var(--accent);
+}
+.app[data-slim] .foot-warn {
+  display: inline-grid;
+}
+/* Ajustes fica no pé, fora da navegação de cima: destaque próprio. */
+.side-end .nav-item[aria-current] {
+  background: rgb(255 255 255 / 0.07);
+}
+.app[data-slim] .side-group,
+.app[data-slim] .nav-label,
+.app[data-slim] .side-list span {
+  display: none;
+}
+.app[data-slim] :is(.nav-item, .side-list button) {
+  justify-content: center;
+  padding-inline: 0;
+}
+.app[data-slim] .side .foot {
+  justify-items: center;
+  padding-inline: 0;
 }
 
 /* Só a barra do app: "top" também é classe de controles do React Flow (alças de redimensionar). */
@@ -368,6 +457,8 @@ h2 {
   align-items: center;
   gap: 12px;
   padding: 0 156px 0 16px; /* à direita ficam os botões da janela */
+  background: var(--nav);
+  box-shadow: inset 0 -1px 0 var(--line);
   -webkit-app-region: drag;
 }
 .app > .top > * {
@@ -602,7 +693,7 @@ h2 {
 }
 .app > .top .tabs.mode {
   position: absolute;
-  left: calc(50% - var(--side) / 2);
+  left: 50%; /* a barra cruza a janela inteira: o centro é o da janela */
   translate: -50% 0;
   grid-template-columns: repeat(3, minmax(112px, 1fr)); /* iguais, na largura do idioma mais comprido */
   height: 40px;
@@ -806,18 +897,6 @@ button.reading[data-on] svg {
   }
 }
 
-.foot {
-  grid-area: foot;
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 0 16px;
-  background: #0c0c0f;
-  box-shadow: inset 0 1px 0 var(--line);
-  font-size: 12px;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
 .ready {
   display: inline-flex;
   align-items: center;
@@ -826,11 +905,10 @@ button.reading[data-on] svg {
   font-weight: 600;
 }
 .dot {
-  width: 7px;
-  height: 7px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--ok);
-  box-shadow: 0 0 0 3px rgb(53 208 127 / 0.16);
 }
 /* Motor dormindo ou acordando: estado neutro, sem o verde de "pronta". */
 .ready[data-engine]:not([data-engine='on']) {
@@ -1864,24 +1942,32 @@ button.reading[data-on] svg {
   padding: 0;
   border-radius: var(--r-s);
 }
+/* Botão principal: laranja cheio de 42px com texto escuro (folha de componentes do dono). */
 .btn.primary {
-  min-height: 40px;
-  padding-inline: 24px 28px;
-  background: linear-gradient(180deg, #ffffff, #efeff2);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 20px -6px rgb(0 0 0 / 0.6);
-  color: #000;
+  min-height: var(--cta);
+  padding-inline: 22px 26px;
+  border-radius: var(--r-s);
+  background: var(--accent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  color: var(--accent-ink);
+  font-size: 15px;
+  font-weight: 650;
 }
 .btn.primary svg {
   fill: currentColor;
 }
 .btn.primary:hover:not(:disabled) {
-  background: linear-gradient(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.06)), linear-gradient(180deg, #ffffff, #efeff2);
+  background: #ff9150;
 }
 .btn.primary:active:not(:disabled) {
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  box-shadow: none;
+}
+.btn.primary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 .btn.primary:disabled {
-  background: var(--s2);
+  background: var(--raised);
   box-shadow: none;
   color: var(--text-3);
 }
@@ -1937,15 +2023,6 @@ button.reading[data-on] svg {
   object-fit: cover;
   transition: transform 0.6s var(--ease);
 }
-.card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(0deg, rgb(0 0 0 / 0.78) 0%, rgb(0 0 0 / 0.3) 28%, transparent 54%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
-  border-radius: inherit;
-}
 .card span {
   position: absolute;
   z-index: 2;
@@ -1963,21 +2040,6 @@ button.reading[data-on] svg {
   font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.01em;
-}
-/* O que o estilo faz: aparece ao passar o mouse, no foco do teclado e no escolhido. */
-.card span small {
-  color: var(--text-2);
-  font-size: 12px;
-  font-weight: 500;
-  opacity: 0;
-  translate: 0 6px;
-  transition: opacity 0.35s var(--ease), translate 0.35s var(--ease);
-}
-.card:hover span small,
-.card:focus-visible span small,
-.card[aria-pressed='true'] span small {
-  opacity: 1;
-  translate: 0;
 }
 .card span svg {
   color: var(--accent);
@@ -2123,115 +2185,6 @@ button.reading[data-on] svg {
 .muted {
   max-width: 60ch;
   color: var(--text-2);
-}
-
-.rows {
-  display: grid;
-  max-width: 720px;
-  padding: 4px 16px;
-  border-radius: var(--r-l);
-  background: var(--slab);
-  box-shadow: var(--slab-shadow);
-}
-.rows li {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 0;
-}
-.rows li + li {
-  box-shadow: inset 0 1px 0 var(--line);
-}
-.rows li > img {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--r-s);
-  object-fit: cover;
-  box-shadow: 0 0 0 1px var(--line);
-}
-.rows li > svg {
-  color: var(--text-3);
-}
-.rows span {
-  flex: 1;
-  min-width: 0;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rows small {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-3);
-  font-size: 12.5px;
-}
-.rows .in-use {
-  color: var(--ok);
-}
-
-/* Tela Ajustes: idioma e modos de memória, um escolhido */
-.field.lang select {
-  background-color: var(--track);
-  box-shadow: none;
-}
-.field.lang {
-  max-width: 280px;
-}
-.modes {
-  display: grid;
-  max-width: 720px;
-  padding: 4px;
-  border-radius: var(--r-l);
-  background: var(--slab);
-  box-shadow: var(--slab-shadow);
-}
-.modes button {
-  display: grid;
-  gap: 3px;
-  padding: 12px 14px 12px 44px;
-  border-radius: calc(var(--r-l) - 4px);
-  text-align: left;
-  position: relative;
-  transition: background 0.2s var(--ease);
-}
-.modes button + button::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 44px;
-  right: 14px;
-  height: 1px;
-  background: var(--line);
-}
-/* Marcador de rádio desenhado: anel vazio, e o escolhido com miolo laranja. */
-.modes button::before {
-  content: '';
-  position: absolute;
-  left: 15px;
-  top: 15px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px var(--text-3);
-  transition: box-shadow 0.2s var(--ease);
-}
-.modes button[aria-checked='true']::before {
-  box-shadow: inset 0 0 0 1.5px var(--accent), inset 0 0 0 4.5px #111114, inset 0 0 0 8px var(--accent);
-}
-.modes button:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.04);
-}
-.modes button:disabled {
-  cursor: progress;
-}
-.modes b {
-  font-weight: 600;
-}
-.modes small {
-  color: var(--text-2);
-  font-size: 13px;
 }
 
 /* Ajustes */
@@ -2576,14 +2529,13 @@ input[type='range']:active::-webkit-slider-thumb {
   .app:not([data-panel]) {
     --side: 64px;
     grid-template-columns: var(--side) minmax(0, 1fr);
-    grid-template-areas: 'side top' 'side work' 'foot foot';
+    grid-template-areas: 'top top' 'side work';
   }
   .side {
     padding-inline: 8px;
   }
   .brand {
-    justify-content: center;
-    padding-left: 0;
+    width: auto;
   }
   .nav-item {
     justify-content: center;
@@ -2591,9 +2543,18 @@ input[type='range']:active::-webkit-slider-thumb {
   }
   .nav-label,
   .brand-name,
+  .side-toggle,
+  .side-group,
   .side-list,
-  .disk {
+  .side .foot :is(.foot-name, .foot-vram, .foot-bar, .link) {
     display: none;
+  }
+  .foot-warn {
+    display: inline-grid;
+  }
+  .side .foot {
+    justify-items: center;
+    padding-inline: 0;
   }
   .work > .panel {
     flex: none;
@@ -2613,13 +2574,7 @@ input[type='range']:active::-webkit-slider-thumb {
   }
 }
 
-/* Fluxos prontos */
-
-.tpl-tools {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
+/* Campo de busca (Histórico e Favoritos; Fluxos prontos e Modelos o ajustam em templates.css) e caixa de marcar. */
 .tpl-search {
   flex: 1;
   max-width: 520px;
@@ -2632,14 +2587,6 @@ input[type='range']:active::-webkit-slider-thumb {
 }
 .tpl-search:focus-visible {
   box-shadow: var(--well-shadow), 0 0 0 1px var(--accent);
-}
-.tpl-ready {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-2);
-  font-size: 13px;
-  cursor: pointer;
 }
 input[type='checkbox'] {
   appearance: none;
@@ -2657,181 +2604,6 @@ input[type='checkbox']:checked {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23180800' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 9.4 2.7 2.7L13 6.6'/%3E%3C/svg%3E")
     center;
   box-shadow: none;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.chips button {
-  padding: 7px 14px;
-  border-radius: 99px;
-  color: var(--text-2);
-  font-size: 13px;
-  font-weight: 500;
-  background: var(--track);
-  transition: color 0.2s var(--ease), background 0.2s var(--ease);
-}
-.chips button:active {
-  scale: 0.97;
-}
-.chips button:hover {
-  color: var(--text);
-  background: rgb(255 255 255 / 0.08);
-}
-.chips button[aria-pressed='true'] {
-  color: var(--bg);
-  background: var(--text);
-}
-
-.tpl-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));
-  gap: 14px;
-}
-.tpl {
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--r-l);
-  background: var(--slab);
-  box-shadow: var(--slab-shadow);
-  overflow: hidden;
-  transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
-}
-.tpl:hover {
-  transform: translateY(-3px);
-}
-.tpl-thumb {
-  position: relative;
-  padding: 0;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  background: var(--s1);
-  color: var(--text-3);
-  overflow: hidden;
-}
-.tpl-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.6s var(--ease);
-}
-.tpl:hover .tpl-thumb img {
-  transform: scale(1.04);
-}
-.tpl-body {
-  flex: 1;
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  padding: 14px 16px 10px;
-}
-.tpl-body h2 {
-  overflow: hidden;
-  font-size: 14px;
-  letter-spacing: -0.01em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tpl-body p {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-wrap: pretty;
-  color: var(--text-2);
-  font-size: 13px;
-}
-.tpl-body small {
-  color: var(--text-3);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.tpl-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  padding: 6px 14px 14px 16px;
-}
-/* Status numa linha própria; ações embaixo, alinhadas à direita, sem quebrar. */
-.tpl-status {
-  flex-basis: 100%;
-  color: var(--text-3);
-  font-size: 12.5px;
-}
-.tpl-foot .btn,
-.tpl-foot .link {
-  white-space: nowrap;
-}
-.tpl-foot .btn:first-of-type {
-  margin-left: auto;
-}
-.tpl-status.ok {
-  color: var(--ok);
-  font-weight: 600;
-}
-.tpl-foot .btn.small.primary {
-  padding: 6px 14px;
-}
-.tpl-progress {
-  position: relative;
-  flex: 1 1 100%;
-  margin-right: 4px;
-  font-size: 12px;
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-}
-.tpl-progress i {
-  display: block;
-  height: 4px;
-  margin-top: 5px;
-  border-radius: 99px;
-  background: linear-gradient(90deg, #ff8a3d, var(--accent));
-  transition: width 0.3s var(--ease);
-}
-.tpl-fit {
-  font-weight: 600;
-  color: var(--ok);
-}
-.tpl-fit[data-level='slow'] {
-  color: color-mix(in srgb, var(--accent) 55%, var(--text));
-}
-.tpl-fit[data-level='no'] {
-  color: var(--danger);
-}
-.tpl-foot .link {
-  font-size: 12.5px;
-}
-.chip-count {
-  margin-left: 2px;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
-/* Sobre o chip escolhido (peça clara), o cinza fraco ficaria abaixo de 4,5:1. */
-.chips button[aria-pressed='true'] .chip-count {
-  color: #55555d;
-}
-.tpl-hint {
-  padding: 0 16px 14px;
-  color: var(--text-2);
-  font-size: 12.5px;
-  text-wrap: pretty;
-}
-.tpl-hint .link {
-  padding: 0;
-  color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.tpl-error {
-  padding: 0 16px 14px;
-  color: var(--danger);
-  font-size: 12.5px;
 }
 
 /* Vídeo */
@@ -3070,140 +2842,6 @@ input[type='checkbox']:checked {
   margin-top: 0;
 }
 
-/* Página Modelos */
-.models-tools {
-  display: grid;
-  gap: 14px;
-  max-width: 720px;
-}
-.model-group {
-  display: grid;
-  gap: 10px;
-  max-width: 720px;
-}
-.model-group h2 {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin-top: 18px;
-}
-.model-group h2 small {
-  color: var(--text-3);
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.model-group > .muted {
-  margin-top: -4px;
-}
-.model-part {
-  display: grid;
-  gap: 8px;
-}
-.model-part h3 {
-  margin: 6px 0 0;
-  color: var(--text-2);
-  font-size: 13px;
-  font-weight: 600;
-}
-.model-row {
-  flex-wrap: wrap;
-}
-/* Marca de quem fez o modelo: a forma oficial em uma cor (máscara), sobre uma peça em relevo; sem marca, o ícone da categoria. */
-.rows .maker {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--r-s);
-  color: var(--text-2);
-  background: var(--raised);
-  box-shadow: var(--raised-shadow);
-}
-.maker i {
-  width: 20px;
-  height: 20px;
-  background: var(--text);
-  mask: center / contain no-repeat;
-  -webkit-mask: center / contain no-repeat;
-}
-.model-row[data-in-use] .maker {
-  box-shadow: var(--raised-shadow), 0 0 0 1px color-mix(in srgb, var(--ok) 45%, transparent);
-}
-.rows .model-title {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.model-title b {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Selos: o que o nome do arquivo diz (precisão dos pesos, versão rápida). Texto em text-2 sobre o trilho, sem cor própria. */
-.seal {
-  flex: none;
-  padding: 2px 7px;
-  border-radius: 6px;
-  color: var(--text-2);
-  background: var(--track);
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.seal[data-kind='variant'] {
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--line);
-  background: none;
-}
-.model-maker {
-  color: var(--text-2);
-}
-.model-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.models-folder {
-  justify-self: start;
-  margin-top: 10px;
-}
-.model-info {
-  flex: 1;
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.model-info small {
-  /* Texto corrido (a regra geral de .rows small é flex e espalharia nome do arquivo e tamanho). */
-  display: block;
-  color: var(--text-3);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.model-info small span {
-  flex: none;
-  font-weight: 400;
-  white-space: normal;
-}
-.model-info > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.model-row .ext-confirm {
-  flex-basis: 100%;
-}
-.model-row .tpl-progress {
-  flex: 0 0 200px;
-}
 
 /* Troca de tela: só a área de trabalho anima (sai rápido, entra subindo e saindo do desfoque). */
 [data-vt='page'] .work {
@@ -3232,98 +2870,6 @@ input[type='checkbox']:checked {
   }
 }
 
-/* Galeria como loja: vitrine dos prontos para usar, capas grandes, chips com imagem. */
-.tpl-featured {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 14px;
-}
-.feature {
-  position: relative;
-  aspect-ratio: 16 / 10;
-  border-radius: var(--r-l);
-  overflow: hidden;
-  text-align: left;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -14px rgb(0 0 0 / 0.65);
-  transition: transform 0.4s var(--ease), box-shadow 0.4s var(--ease);
-}
-.feature img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 1.4s var(--ease);
-}
-.feature::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
-  background: linear-gradient(0deg, rgb(0 0 0 / 0.86) 0%, rgb(0 0 0 / 0.46) 34%, transparent 70%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
-}
-.feature span {
-  position: absolute;
-  z-index: 2;
-  left: 18px;
-  right: 18px;
-  bottom: 16px;
-  display: grid;
-  gap: 4px;
-}
-.feature b {
-  font-size: 19px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-.feature em {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  color: var(--text-2);
-  font-size: 13px;
-  font-style: normal;
-}
-.feature-badge {
-  position: absolute;
-  z-index: 2;
-  top: 14px;
-  left: 14px;
-  padding: 4px 10px;
-  border-radius: 99px;
-  background: rgb(0 0 0 / 0.55);
-  color: var(--ok);
-  font-size: 12px;
-  font-style: normal;
-  font-weight: 600;
-}
-.feature:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 2px 4px rgb(0 0 0 / 0.35), 0 28px 52px -18px rgb(0 0 0 / 0.8);
-}
-.feature:hover img,
-.tpl:hover .tpl-thumb img {
-  transform: scale(1.07);
-}
-.tpl-thumb img {
-  transition-duration: 1.4s;
-}
-.tpl:hover {
-  box-shadow: var(--lift-shadow);
-}
-.chip-thumb {
-  width: 22px;
-  height: 22px;
-  margin: -3px 8px -3px -8px;
-  border-radius: 50%;
-  object-fit: cover;
-  vertical-align: middle;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.15);
-}
 
 /* Atualização do app na barra de cima: baixando (texto) ou pronta (botão). */
 .app > .top .update,
@@ -3713,10 +3259,6 @@ input[type='checkbox']:checked {
   white-space: nowrap;
 }
 
-/* "Cabe na placa" inteiro numa linha: em russo o rótulo quebrava no meio da linha de dados. */
-.model-info .tpl-fit {
-  white-space: nowrap;
-}
 
 /* Cortina de antes e depois (Editar, Trocar a luz, Remover fundo): a original por cima, cortada até a alça. */
 .wipe {
@@ -4339,24 +3881,4 @@ input[type='checkbox']:checked {
 /* Ampliar: a escolha entre o SeedVR2 (mais detalhe) e o Real-ESRGAN (rápido), no alto do menu. */
 .menu.upscale .upscale-engine {
   margin: 4px 6px 6px;
-}
-
-/* Ajustes: a pasta de resultados, com os botões ao lado. */
-.library-folder {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.library-folder code {
-  max-width: 100%;
-  overflow: hidden;
-  padding: 7px 10px;
-  border-radius: var(--r-s);
-  background: var(--well);
-  box-shadow: var(--well-shadow);
-  color: var(--text);
-  font-size: 12.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

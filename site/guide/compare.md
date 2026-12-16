@@ -9,7 +9,7 @@ Not sure which model suits an idea? Compare them. FramesUI generates the same pr
 ## How to do it
 
 1. In the **Image** tab, under **Basic**, choose the first model in **Model**.
-2. Under **Compare with**, click the other models you want. You can pick up to 4 models in all.
+2. Click **Compare models**, then the other models you want. You can pick up to 4 models in all.
 3. Write the prompt and click **Generate in 2 models** (or 3, or 4).
 
 The models run one after the other, in the **Queue**. Each one shows its progress, and its result appears as soon as it is ready. The time under each image is how long that model took.

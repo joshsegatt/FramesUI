@@ -1,7 +1,8 @@
+import { CheckIcon, MagnifyingGlassIcon, SlidersHorizontalIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState } from 'react'
-import { fitOf, gbs } from './fit'
+import { fitOf, gbs, type Fit } from './fit'
 import { downloadText } from '../engine/speed.mjs'
-import { msg, tr, trn } from '../i18n.mjs'
+import { msg, num, tr, trn } from '../i18n.mjs'
 import type { BootInfo, DownloadEvent, Template } from './frames'
 
 type Progress = Extract<DownloadEvent, { received: number }>
@@ -26,6 +27,24 @@ type Props = { boot: BootInfo; onUse: (name: string) => void; onNodes: (name: st
 const RANK = { ok: 1, slow: 2, no: 3 } as const
 // Famílias com versões GGUF menores (Flux, Qwen-Image, Wan): a extensão GGUF da lista carrega elas.
 const GGUF_FAMILY = /flux|qwen|wan2?[._-]?\d/i
+
+/** Objetivo, tamanho do download e se cabe na placa: a linha de dados do cartão. */
+function Meta({ t, fit }: { t: Template; fit: Fit | null }) {
+  return (
+    <small className="tpl-meta">
+      {tr(OBJECTIVE_NAME[t.objective])}
+      {t.size > 0 && ` · ${gbs(t.size)}`}
+      {fit && (
+        <>
+          {' · '}
+          <i className="tpl-fit" data-level={fit.level} title={fit.text}>
+            {fit.short}
+          </i>
+        </>
+      )}
+    </small>
+  )
+}
 
 /** Fluxos prontos por objetivo, com o que cabe na placa e o que falta baixar. Usar abre no modo simples; os nós ficam a um clique. */
 export function Templates({ boot, onUse, onNodes, onExtension }: Props) {
@@ -65,12 +84,6 @@ export function Templates({ boot, onUse, onNodes, onExtension }: Props) {
     for (const t of list ?? []) c[t.objective] = (c[t.objective] ?? 0) + 1
     return c
   }, [list])
-  // Capa de cada objetivo: o primeiro fluxo dele que tem imagem.
-  const covers = useMemo(() => {
-    const c: Record<string, string | undefined> = {}
-    for (const o of OBJECTIVES) c[o.key] = (list ?? []).find(t => (!o.key || t.objective === o.key) && t.thumb)?.thumb ?? undefined
-    return c
-  }, [list])
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
     const filtered = (list ?? []).filter(
@@ -92,45 +105,66 @@ export function Templates({ boot, onUse, onNodes, onExtension }: Props) {
   if (error) return <p className="muted">{tr('I could not read the templates: {0}', error)}</p>
 
   const fitting = (list ?? []).filter(t => fit(t)?.level === 'ok').length
-  // Vitrine: até 3 fluxos já baixados que abrem no modo simples, em capa grande (só sem busca nem filtro).
+  // Vitrine: até 3 fluxos já baixados que abrem no modo simples, no começo da grade (só sem busca nem filtro).
   // Sai do que já passou pelos filtros, e só o que cabe na placa (sem modelo para baixar, sempre cabe).
   const featured = !query && !objective ? shown.filter(t => t.app && t.thumb && t.models.every(m => m.installed) && (fit(t)?.level ?? 'ok') === 'ok').slice(0, 3) : []
+  const filters = Number(onlyFit) + Number(onlyReady)
   return (
     <section className="page templates">
       <header>
-        <h1>{tr('Templates')}</h1>
-        <span>{list ? tr('{0} workflows · {1} fit on the {2} GB card', list.length, fitting, boot.vramGb) : tr('Loading…')}</span>
-      </header>
-
-      <div className="tpl-tools">
-        <input className="tpl-search" type="search" placeholder={tr('Search by name, task or model')} value={query} onChange={e => setQuery(e.target.value)} aria-label={tr('Search templates')} />
-        <label className="tpl-ready">
-          <input type="checkbox" checked={onlyFit} onChange={e => setOnlyFit(e.target.checked)} />
-          {tr('Fits my card')}
-        </label>
-        <label className="tpl-ready">
-          <input type="checkbox" checked={onlyReady} onChange={e => setOnlyReady(e.target.checked)} />
-          {tr('Already downloaded')}
-        </label>
-      </div>
-      <div className="chips" role="group" aria-label={tr('Goal')}>
-        {OBJECTIVES.map(o => (
-          <button key={o.key || 'todos'} aria-pressed={objective === o.key} onClick={() => setObjective(o.key)}>
-            {covers[o.key] && <img className="chip-thumb" src={covers[o.key]} alt="" />}
-            {tr(o.label)} <span className="chip-count">{counts[o.key] ?? 0}</span>
+        <div className="page-title">
+          <h1>{tr('Templates')}</h1>
+          <span>{list ? tr('{0} workflows · {1} fit on the {2} GB card', num(list.length), num(fitting), num(boot.vramGb)) : tr('Loading…')}</span>
+        </div>
+        <div className="tpl-tools">
+          <label className="search-box">
+            <MagnifyingGlassIcon size={18} aria-hidden="true" />
+            <input className="tpl-search" type="search" placeholder={tr('Search by name, task or model')} value={query} onChange={e => setQuery(e.target.value)} aria-label={tr('Search templates')} />
+          </label>
+          {/* Os dois filtros da galeria num menu nativo (fecha com Esc ou clique fora); o número diz quantos estão ligados. */}
+          <button className="tpl-filter-btn" popoverTarget="tpl-filters" data-on={filters > 0 || undefined}>
+            <SlidersHorizontalIcon size={18} aria-hidden="true" />
+            {tr('Filters')}
+            {filters > 0 && <i className="tpl-filter-count">{num(filters)}</i>}
           </button>
-        ))}
-      </div>
+          <div className="menu tpl-filters" id="tpl-filters" popover="auto">
+            <label className="tpl-ready">
+              <input type="checkbox" checked={onlyFit} onChange={e => setOnlyFit(e.target.checked)} />
+              {tr('Fits my card')}
+            </label>
+            <label className="tpl-ready">
+              <input type="checkbox" checked={onlyReady} onChange={e => setOnlyReady(e.target.checked)} />
+              {tr('Already downloaded')}
+            </label>
+          </div>
+        </div>
+        <div className="chips" role="group" aria-label={tr('Goal')}>
+          {OBJECTIVES.map(o => (
+            <button key={o.key || 'todos'} aria-pressed={objective === o.key} onClick={() => setObjective(o.key)}>
+              {tr(o.label)} <span className="chip-count">{num(counts[o.key] ?? 0)}</span>
+            </button>
+          ))}
+        </div>
+      </header>
 
       {featured.length > 0 && (
         <section className="tpl-featured" aria-label={tr('Ready to use')}>
           {featured.map(t => (
             <button key={t.name} className="feature" onClick={() => onUse(t.name)} aria-label={tr('Use {0}', t.title)}>
-              <img src={t.thumb!} alt="" />
-              <i className="feature-badge">{tr('Ready')}</i>
-              <span>
-                <b>{t.title}</b>
-                <em>{t.summary}</em>
+              <span className="feature-cover">
+                <img src={t.thumb!} alt="" />
+              </span>
+              <span className="feature-body">
+                <b title={t.title}>{t.title}</b>
+                <em title={t.description}>{t.summary}</em>
+                <Meta t={t} fit={fit(t)} />
+              </span>
+              <span className="feature-foot">
+                <i className="feature-badge">
+                  <CheckIcon size={14} weight="bold" aria-hidden="true" />
+                  {tr('Ready')}
+                </i>
+                <span className="feature-use">{tr('Use')}</span>
               </span>
             </button>
           ))}
@@ -151,57 +185,47 @@ export function Templates({ boot, onUse, onNodes, onExtension }: Props) {
               <div className="tpl-body">
                 <h2 title={t.title}>{t.title}</h2>
                 <p title={t.description}>{t.summary}</p>
-                <small>
-                  {tr(OBJECTIVE_NAME[t.objective])}
-                  {t.size > 0 && ` · ${gbs(t.size)}`}
-                  {f && (
-                    <>
-                      {' · '}
-                      <b className="tpl-fit" data-level={f.level} title={f.text}>
-                        {f.short}
-                      </b>
-                    </>
-                  )}
-                </small>
+                <Meta t={t} fit={f} />
               </div>
               <div className="tpl-foot">
                 {p ? (
                   <div className="tpl-progress" role="progressbar" aria-label={tr('Downloading {0}', t.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-                    <span>
-                      {downloadText(p)}
-                    </span>
+                    <span>{downloadText(p)}</span>
                     <i style={{ width: `${pct}%` }} />
                   </div>
                 ) : missing.length ? (
-                  <span className="tpl-status">
-                    {trn(missing.length, '{0} file missing', '{0} files missing')}
-                  </span>
+                  <span className="tpl-status">{trn(missing.length, '{0} file missing', '{0} files missing')}</span>
                 ) : (
-                  <span className="tpl-status ok">{tr('Ready')}</span>
+                  <span className="tpl-status ok">
+                    <CheckIcon size={14} weight="bold" aria-hidden="true" />
+                    {tr('Ready')}
+                  </span>
                 )}
-                {p ? (
-                  <button className="btn small" onClick={() => window.api.cancelDownload(t.name)}>
-                    {tr('Cancel')}
-                  </button>
-                ) : missing.length > 0 ? (
-                  <button className="btn small" onClick={() => start(t.name)} title={missing.map(m => m.name).join('\n')}>
-                    {tr('Download')}
-                  </button>
-                ) : null}
-                {t.app ? (
-                  <>
+                <div className="tpl-actions">
+                  {t.app && (
                     <button className="link" onClick={() => onNodes(t.name, t.title)} title={tr('Open this workflow in the node editor')}>
                       {tr('View nodes')}
                     </button>
+                  )}
+                  {p ? (
+                    <button className="btn small" onClick={() => window.api.cancelDownload(t.name)}>
+                      {tr('Cancel')}
+                    </button>
+                  ) : missing.length > 0 ? (
+                    <button className="btn small" onClick={() => start(t.name)} title={missing.map(m => m.name).join('\n')}>
+                      {tr('Download')}
+                    </button>
+                  ) : null}
+                  {t.app ? (
                     <button className="btn small" onClick={() => onUse(t.name)}>
                       {tr('Use')}
                     </button>
-                  </>
-                ) : (
-                  <button className="btn small" onClick={() => onNodes(t.name, t.title)} title={t.appReason ?? undefined}>
-                    {tr('Open in nodes')}
-                  </button>
-                )}
+                  ) : (
+                    <button className="btn small" onClick={() => onNodes(t.name, t.title)} title={t.appReason ?? undefined}>
+                      {tr('Open in nodes')}
+                    </button>
+                  )}
+                </div>
               </div>
               {failed[t.name] && <p className="tpl-error">{failed[t.name]}</p>}
               {f?.level === 'no' && t.models.some(m => GGUF_FAMILY.test(m.name)) && (

@@ -33,7 +33,7 @@ Downloads use several connections and show the speed and the time left. If the i
 
 ## Remove
 
-Click **Remove**. FramesUI tells you which workflows will stop working and asks before deleting. The file does not go to the Recycle Bin: to use it again, you need to download it again.
+Open **More actions** (the **…** at the end of the row) and click **Remove**. FramesUI tells you which workflows will stop working and asks before deleting. The file does not go to the Recycle Bin: to use it again, you need to download it again.
 
 Files that come from another installation appear in the list, but FramesUI never deletes them.
 

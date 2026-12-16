@@ -157,7 +157,7 @@ try {
   await sleep(250)
   await shot('65-baixando')
   console.log('baixando:', await js('document.querySelector(".starter")?.innerText.replace(/\\n+/g, " | ") ?? "(já terminou)"'))
-  await waitFor('primeira imagem pronta', `/a woman reading/.test(document.querySelector('.result .caption-prompt')?.innerText ?? '') && !!document.querySelector('.result img')?.complete || !!document.querySelector('.stage .error')`, 600)
+  await waitFor('primeira imagem pronta', `/platinum hair/.test(document.querySelector('.result .caption-prompt')?.innerText ?? '') && !!document.querySelector('.result img')?.complete || !!document.querySelector('.stage .error')`, 600)
   await sleep(1200)
   fail(!(await js('!!document.querySelector(".stage .error")')), `A primeira imagem falhou: ${await js('document.querySelector(".stage .error")?.innerText')}`)
   fail(!(await js('!!document.querySelector(".starter")')), 'Com o modelo no PC, o bloco deveria sumir.')

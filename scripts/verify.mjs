@@ -47,23 +47,24 @@ try {
   console.log('primeira tela:', JSON.stringify(firstScreen))
   if (!firstScreen.cena || firstScreen.resultado || firstScreen.nome !== 'FramesUI FramesUI') throw new Error('O app deveria abrir na vitrine, com o nome FramesUI.')
   await shot('01-inicio')
-  // Visual de estúdio: ícones próprios na lateral e nas abas, vitrine de estilos em cards altos que acordam ao passar o mouse.
+  // Visual de estúdio: ícones próprios na lateral e nas abas, seis estilos com imagem larga e o nome embaixo, que sobem ao passar o mouse.
   const look = await js(`(() => {
     const navIcons = [...document.querySelectorAll('.nav-item svg, .app > .top svg')]
     const cards = [...document.querySelectorAll('.cards .card')].map(c => c.getBoundingClientRect())
-    return { icones: navIcons.length, proprios: new Set(navIcons.filter(s => s.matches('.nav-icon')).map(s => s.dataset.icon)).size, cards: cards.length, altos: cards.filter(r => r.height > r.width).length, transicao: (() => { document.documentElement.dataset.vt = 'page'; const n = getComputedStyle(document.querySelector('.work')).viewTransitionName; delete document.documentElement.dataset.vt; return n })() }
+    const shots = [...document.querySelectorAll('.cards .card img')].map(i => i.getBoundingClientRect())
+    return { icones: navIcons.length, proprios: new Set(navIcons.filter(s => s.matches('.nav-icon')).map(s => s.dataset.icon)).size, cards: cards.length, largas: shots.filter(r => r.width > r.height).length, nomes: [...document.querySelectorAll('.cards .card b')].filter(b => b.innerText.trim()).length, transicao: (() => { document.documentElement.dataset.vt = 'page'; const n = getComputedStyle(document.querySelector('.work')).viewTransitionName; delete document.documentElement.dataset.vt; return n })() }
   })()`)
   await js(`document.querySelector('.starts').scrollIntoView({ block: 'center' })`)
   await sleep(500)
   const cardBox = await js(`(() => { const r = document.querySelectorAll('.cards .card')[1].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()`)
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cardBox[0], y: cardBox[1] })
   await sleep(900)
-  look.dicaNoHover = await js(`getComputedStyle(document.querySelectorAll('.cards .card')[1].querySelector('small')).opacity`)
+  look.sobeNoHover = await js(`getComputedStyle(document.querySelectorAll('.cards .card img')[1]).transform !== 'none'`)
   await shot('46-vitrine-de-estilos')
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 })
   await js(`document.querySelector('.work').scrollTo(0, 0)`)
   console.log('visual:', JSON.stringify(look))
-  if (look.proprios !== 12 || look.cards !== 6 || look.altos !== 6 || look.dicaNoHover !== '1' || look.transicao !== 'work') throw new Error('Visual de estúdio incompleto (ícones, vitrine de estilos ou transição).')
+  if (look.proprios !== 12 || look.cards !== 6 || look.largas !== 6 || look.nomes !== 6 || !look.sobeNoHover || look.transicao !== 'work') throw new Error('Visual de estúdio incompleto (ícones, estilos ou transição).')
   // Vitrine de abertura: as cenas andam sozinhas, pausam, trocam pelo traço e "Recriar" leva a descrição para o campo.
   const scene = () => js('({ cena: document.querySelector(".credit b").innerText, tocando: [...document.querySelectorAll(".film")].some(v => !v.paused), largura: document.querySelector(".film").videoWidth })')
   await js('document.querySelectorAll(".scenes button")[0].click()')
@@ -134,7 +135,7 @@ try {
   await waitFor('imagem pronta', '!!document.querySelector(".result img")', 300)
   await sleep(1200) // deixa a animação de entrada terminar
   console.log('legenda:', await js('document.querySelector(".caption-meta").innerText'))
-  // De onde veio: texto e modelo embaixo da imagem; o painel se diz "Próxima geração".
+  // De onde veio: texto e modelo embaixo da imagem; o painel se diz "Configuração".
   const origin = await js('({ texto: document.querySelector(".caption-prompt")?.innerText ?? "", meta: document.querySelector(".caption-meta").innerText, painel: document.querySelector(".panel-title")?.innerText ?? "" })')
   console.log('origem do resultado:', JSON.stringify(origin))
   const done = await js('document.querySelector(".sr-only[role=status]")?.innerText ?? ""')
@@ -142,7 +143,7 @@ try {
   console.log('fim para o leitor:', done, '| modelo na legenda:', origin.meta.split(' · ')[0], '| no painel:', panelModel)
   if (done !== 'Pronto: imagem gerada.') throw new Error('No fim o leitor deveria ouvir "Pronto: imagem gerada."')
   if (origin.meta.split(' · ')[0] !== panelModel) throw new Error('O modelo deveria ter o mesmo nome na legenda e no painel.')
-  if (!origin.texto.includes(PROMPTS[0].slice(0, 20)) || !/^.+ · \d+×\d+/.test(origin.meta) || origin.painel !== 'Próxima geração') throw new Error('O resultado deveria mostrar o texto e o modelo, e o painel "Próxima geração".')
+  if (!origin.texto.includes(PROMPTS[0].slice(0, 20)) || !/^.+ · \d+×\d+/.test(origin.meta) || origin.painel !== 'Configuração') throw new Error('O resultado deveria mostrar o texto e o modelo, e o painel "Configuração".')
   await shot('03-resultado')
 
   const before = await generate(PROMPTS[1])
@@ -468,7 +469,7 @@ try {
 
     // Modo Texto: a frase exata gravada na pedra de uma foto de produto (superfície real: numa parede lisa feita à mão o Klein 4B
     // quase nunca escreve); o modelo de visão lê o que saiu e tenta de novo se a grafia não bate.
-    const produto = readFileSync(path.join('src', 'renderer', 'assets', 'styles', 'produto.jpg')).toString('base64')
+    const produto = readFileSync(path.join('scripts', 'fixtures', 'relogio.jpg')).toString('base64')
     await js(`(async () => {
       const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob('${produto}'), c => c.charCodeAt(0))], 'produto.jpg', { type: 'image/jpeg' }))
       const el = document.querySelector('.starts input[type=file]'); el.files = d.files; el.dispatchEvent(new Event('change', { bubbles: true }))
@@ -678,6 +679,9 @@ try {
   // Comparar modelos: com dois modelos no PC, o mesmo pedido sai em cada um, com a mesma seed, lado a lado.
   const onPc = await js(`document.querySelector("${MODEL_SELECT} optgroup").querySelectorAll("option").length`)
   if (onPc >= 2) {
+    // Comparar fica atrás de "Comparar modelos" até a pessoa abrir.
+    await waitFor('link Comparar modelos', '!!document.querySelector(".panel .compare-open") || !!document.querySelector(".panel .rivals .btn")', 10)
+    await js('document.querySelector(".panel .compare-open")?.click()')
     await waitFor('escolha de modelos para comparar', '!!document.querySelector(".panel .rivals .btn")', 10)
     await js('document.querySelector(".panel .rivals .btn").click()')
     await waitFor('Gerar em 2 modelos', '/2/.test(document.querySelector(".composer .btn.primary").innerText) && document.querySelector(".panel .rivals .btn").getAttribute("aria-pressed") === "true"', 5)
@@ -712,7 +716,7 @@ try {
     const { root: doc } = await cdp('DOM.getDocument')
     const { nodeId: refInput } = await cdp('DOM.querySelector', { nodeId: doc.nodeId, selector: '.panel .refs-field input[type=file]' })
     if (!refInput) throw new Error('Campo de foto das Referências sumiu.')
-    await cdp('DOM.setFileInputFiles', { nodeId: refInput, files: [path.resolve('src/renderer/assets/styles/retrato.jpg')] })
+    await cdp('DOM.setFileInputFiles', { nodeId: refInput, files: [path.resolve('scripts/fixtures/retrato.jpg')] })
     await waitFor('foto nas Referências', '!!document.querySelector(".panel .refs li img")', 10)
     await js(`(() => {
       const s = document.querySelector('.panel .refs select')
@@ -770,7 +774,10 @@ try {
   const memoryText = '(document.querySelector(".settings [role=status]")?.innerText ?? "")'
   await js('[...document.querySelectorAll(".nav-item")].find(b => b.innerText.includes("Ajustes")).click()')
   await waitFor('tela de Ajustes', '!!document.querySelector(".settings .modes")', 10)
-  console.log('ajustes:', await js('document.querySelector(".settings > header span").innerText'), '|', await js(memoryText))
+  // A memória de vídeo fica na aba Desempenho; a placa, no cartão "Este computador".
+  await js(`(() => { const t = document.querySelector('.settings [data-tab=performance]'); if (!t) throw new Error('Aba Desempenho dos Ajustes sumiu'); t.click() })()`)
+  await sleep(300)
+  console.log('ajustes:', await js('document.querySelector(".set-computer").innerText.replace(/\\n+/g, " | ")'), '|', await js(memoryText))
   await shot('27-ajustes')
   // Copiar diagnóstico: versões, placa e log, sem o nome do usuário do Windows (nada é enviado).
   const diag = await js('window.api.diagnostics()')
@@ -861,7 +868,7 @@ try {
   console.log('ordem da galeria:', JSON.stringify(order))
   const featured = await js(`(() => { const f = [...document.querySelectorAll('.tpl-featured .feature b')].map(b => b.innerText); const grid = [...document.querySelectorAll('.tpl h2')].map(h => h.innerText); return { destaques: f.length, repetidos: f.filter(t => grid.includes(t)).length, chipsComImagem: document.querySelectorAll('.chips .chip-thumb').length } })()`)
   console.log('vitrine da galeria:', JSON.stringify(featured))
-  if (!featured.destaques || featured.repetidos || featured.chipsComImagem < 5) throw new Error('A galeria deveria abrir com a vitrine dos prontos para usar e chips com imagem.')
+  if (!featured.destaques || featured.repetidos) throw new Error('A galeria deveria abrir com a vitrine dos prontos para usar.')
   if (!order.emOrdem) throw new Error('A galeria deveria vir em ordem: prontos, cabe, fica lento, não cabe.')
   const allTpl = await js('document.querySelectorAll(".tpl").length')
   await js('[...document.querySelectorAll(".tpl-ready")].find(l => l.innerText.includes("Cabe na minha placa")).querySelector("input").click()')
@@ -1008,7 +1015,7 @@ try {
     // Só os arquivos no disco ("Para baixar" lista o que ainda não tem arquivo).
     const rows = [...document.querySelectorAll('.model-group')].filter(g => g.querySelector('h2')?.innerText !== 'Para baixar').flatMap(g => [...g.querySelectorAll('.model-row')])
     const z = rows.find(r => r.querySelector('.model-title b')?.innerText === 'Z-Image-Turbo Int8')
-    return { comArquivo: rows.filter(r => r.querySelector('.model-file')).length, linhas: rows.length, usadoPor: rows.filter(r => r.innerText.includes('Usado por:')).length, zImage: !!z, zArquivo: z?.querySelector('.model-file')?.innerText ?? '' }
+    return { comArquivo: rows.filter(r => r.querySelector('.model-file')).length, linhas: rows.length, usadoPor: rows.filter(r => r.querySelector('.model-used')?.innerText.trim()).length, zImage: !!z, zArquivo: z?.querySelector('.model-file')?.innerText ?? '' }
   })()`)
   console.log('nomes em Modelos:', JSON.stringify(names))
   if (!names.zImage || names.comArquivo !== names.linhas || !names.usadoPor) throw new Error('Modelos deveria mostrar o nome amigável, o arquivo embaixo e "Usado por".')
