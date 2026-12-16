@@ -6,7 +6,7 @@
 // 3. o leitor de texto do vídeo Wan: o fp8 de hoje contra o int8 (1 GB menor), com a mesma seed, se o modelo de vídeo estiver no PC.
 //    O int8 (5,7 GB) é baixado na primeira vez para models/text_encoders.
 // O relatório fica em .verify/amd-report.md (e .json), com os vídeos e as imagens da comparação em .verify/amd/.
-// Uso: npm run verify:amd  (só o passo 2 ou 3: npm run verify:amd -- headroom | umt5)
+// Uso: npm run verify:amd  (só o passo 2 ou 3: npm run verify:amd -- headroom | umt5; sem o passo 3 e o download: -- sem-umt5)
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -14,7 +14,8 @@ import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { fetchFile } from '../src/engine/download.mjs'
 import { launch } from './cdp.mjs'
 
-const only = process.argv[2] ?? ''
+const skipUmt5 = process.argv.includes('sem-umt5')
+const only = process.argv.slice(2).find(a => a !== 'sem-umt5') ?? ''
 const out = path.resolve('.verify', 'amd')
 mkdirSync(out, { recursive: true })
 const paths = enginePaths(framesHome())
@@ -104,7 +105,7 @@ if (!only || only === 'headroom') {
   }
 }
 
-if (!only || only === 'umt5') {
+if ((!only || only === 'umt5') && !skipUmt5) {
   // O leitor de texto do Wan: fp8 de hoje contra o int8, mesma seed e mesmo pedido.
   const encoders = path.join(paths.data, 'models', 'text_encoders')
   const file = path.join(encoders, 'umt5_xxl_int8_convrot.safetensors')
