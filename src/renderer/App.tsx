@@ -238,8 +238,6 @@ export function App() {
   const [away, setAway] = useState<Run['view'] | null>(null)
   const awayRef = useRef(away)
   awayRef.current = away
-  const runsRef = useRef(runs)
-  runsRef.current = runs
   const busy = runs.length > 0
   const [now, setNow] = useState(0)
   const [error, setError] = useState('')
@@ -346,7 +344,8 @@ export function App() {
   // Aba Vídeo sem o modelo e sem vídeo escolhido: o aviso de baixar toma a tela (não há campo de texto).
   const videoGate = isVideo && !appActive && !videoStatus?.ready && !shown.video
   // Geração desta aba no palco: a que roda ou, se for de outra aba, a primeira que espera aqui.
-  const live = away === view ? undefined : runs.find(r => r.view === view)
+  // Geração de agente de fora (MCP, id "agent-"): fica na fila e no Histórico, sem tomar o palco de quem está usando a janela.
+  const live = away === view ? undefined : runs.find(r => r.view === view && !r.id.startsWith('agent-'))
   // Com o editor aberto, o texto e o botão são dele.
   const editOpen = !!editing && view === 'image' && !live
   // A grade da comparação toma o palco da aba Imagem enquanto não for fechada nem trocada por outro resultado.
@@ -390,11 +389,7 @@ export function App() {
       window.api.onUpdate(setUpdate),
       window.api.onRun(ev => setRuns(list => onRunEvent(list, ev))),
       // Geração pedida por um agente (MCP): entra na fila como as da janela, sem tirar a pessoa do que ela está vendo.
-      window.api.onAgentRun(ev => {
-        // Sem geração da própria pessoa nessa aba, o palco fica no que ela está vendo (away), e o resultado não o toma.
-        if (!runsRef.current.some(r => r.view === ev.view)) setAway(ev.view)
-        setRuns(list => [...list, newRun(ev.run, ev.view, ev.label)])
-      }),
+      window.api.onAgentRun(ev => setRuns(list => [...list, newRun(ev.run, ev.view, ev.label)])),
       window.api.onAgentDone(ev => agentDoneRef.current(ev)),
       window.api.onOpen(e => openRef.current(e)),
     ]
@@ -419,7 +414,8 @@ export function App() {
     const refresh = () =>
       window.api
         .modelLists()
-        .then(lists => lists && setBoot(b => (b ? { ...b, ...lists } : b)))
+        // Sem mudança, o mesmo objeto: senão cada volta à janela refaria tudo que depende de boot (até o editor de nós).
+        .then(lists => lists && setBoot(b => (b && (b.models.join('\n') !== lists.models.join('\n') || b.loras.join('\n') !== lists.loras.join('\n')) ? { ...b, ...lists } : b)))
         .catch(() => {})
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
@@ -709,10 +705,10 @@ export function App() {
     setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'edit' ? tr('Done: image edited.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool === 'loop' ? tr('Done: animation ready.') : first.tool === 'expand' ? tr('Done: image expanded.') : first.tool === 'relight' ? tr('Done: light changed.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
   }
 
-  // Agente terminou: o resultado entra no histórico (e no palco, se a pessoa não abriu outro); a falha fica com o agente.
+  // Agente de fora terminou: o resultado entra no histórico (Recentes), sem trocar o que está no palco; a falha fica com o agente.
   const agentDoneRef = useRef((_ev: { run: string; entries?: Entry[] }) => {})
   agentDoneRef.current = ev => {
-    if (ev.entries?.length) finish(ev.entries)
+    if (ev.entries?.length) addSaved(ev.entries)
     leave(ev.run)
   }
 

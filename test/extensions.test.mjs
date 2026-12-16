@@ -4,7 +4,6 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { EXTENSIONS, extensionArgs, extensionsFor, librariesStale, packDigest, protectedPins, requirementsOf, startWithExtensions } from '../src/engine/extensions.mjs'
-import { ENGINE_TAG } from '../src/engine/install.mjs'
 
 /** Pasta temporária com arquivos. */
 function folder(files) {
@@ -162,10 +161,13 @@ test('motor atualizado: a foto das bibliotecas de outra versão pede reinstalar 
     assert.equal(librariesStale(home), false, 'sem extensão instalada não há o que refazer')
     mkdirSync(path.join(home, 'data', 'custom_nodes', 'Boa'), { recursive: true })
     writeFileSync(path.join(home, 'data', 'frames-extensions.json'), JSON.stringify({ installed: { Boa: { commit: 'a', enabled: true } }, last: 'Boa' }))
-    writeFileSync(path.join(work, 'base.tag'), ENGINE_TAG)
-    assert.equal(librariesStale(home), false, 'foto da mesma versão do motor')
+    writeFileSync(path.join(home, 'engine', 'comfyui_version.py'), '__version__ = "0.48.0"')
+    writeFileSync(path.join(work, 'base.tag'), 'v0.48.0')
+    assert.equal(librariesStale(home), false, 'foto da versão do motor instalado')
     writeFileSync(path.join(work, 'base.tag'), 'v0.0.1')
     assert.equal(librariesStale(home), true, 'foto de outra versão do motor')
+    writeFileSync(path.join(work, 'base.tag'), 'pending')
+    assert.equal(librariesStale(home), true, 'a volta das bibliotecas ficou pela metade: tenta de novo')
     rmSync(path.join(work, 'base.tag'))
     assert.equal(librariesStale(home), false, 'sem a versão: Python mais antigo que a foto é o mesmo de antes')
   } finally {

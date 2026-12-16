@@ -347,9 +347,11 @@ action('frames:boot', { name: 'engine.boot', description: 'Start the engine if n
 action('frames:model-lists', { name: 'models.lists', description: 'Read again the checkpoints and LoRAs the engine sees, if it is running.', risk: 'read', ui: true, input: obj() }, async () => {
   const info = engine && booting ? await booting.catch(() => null) : null
   if (!info || !engine) return null
-  info.models = await imageCheckpoints(engine.url)
-  info.loras = await options(engine.url, 'LoraLoader', 'lora_name')
-  return { models: info.models, loras: info.loras }
+  const [models, loras] = [await imageCheckpoints(engine.url), await options(engine.url, 'LoraLoader', 'lora_name')]
+  // Arquivo novo na pasta: as listas dos nós de carregar modelo (editor de nós) vêm do catálogo, que é lido de novo.
+  if (models.join('\n') !== info.models.join('\n') || loras.join('\n') !== info.loras.join('\n')) catalog = undefined
+  Object.assign(info, { models, loras })
+  return { models, loras }
 })
 
 // Catálogo e fluxos prontos continuam valendo: são do disco, não do processo do motor.
@@ -782,11 +784,10 @@ const asRuns = t => {
   if (!skip.length) return { models: t.models, size: t.size }
   const swaps = swapsNow()
   const models = t.models.filter(m => !skip.includes(m.name))
-  const size = models.reduce((sum, m) => {
-    const file = path.join(data, 'models', m.directory, swaps[m.name] ?? m.name)
-    return sum + (existsSync(file) ? statSync(file).size : 0)
-  }, 0)
-  return { models, size }
+  const files = models.map(m => path.join(data, 'models', m.directory, swaps[m.name] ?? m.name))
+  // Falta algum arquivo: o tamanho do índice (maior, mas nunca menor que o download de verdade).
+  if (!files.every(f => existsSync(f))) return { models, size: t.size }
+  return { models, size: files.reduce((sum, f) => sum + statSync(f).size, 0) }
 }
 /** Fluxo pronto como veio com o motor, com a versão leve de um arquivo quando só ela está no PC (withLighter). @param {string} name */
 const readTemplate = name => withLighter(withBranch(name, JSON.parse(readFileSync(path.join(templatesDir, `${name}.json`), 'utf8')), onDisk), swapsNow())
@@ -1278,7 +1279,8 @@ action('frames:template-json', { name: 'templates.json', description: 'The workf
     const to = path.join(inputDir, path.basename(f))
     if (from && !existsSync(to)) copyFileSync(from, to)
   }
-  return JSON.parse(readFileSync(path.join(templatesDir, `${t.name}.json`), 'utf8'))
+  // O caminho que roda neste PC (withBranch, withLighter): o mesmo que o cartão diz estar pronto.
+  return readTemplate(t.name)
 })
 
 // Modo App: um fluxo pronto nas abas Imagem e Vídeo, com controles simples em vez de nós.
@@ -1437,7 +1439,7 @@ action(
   downloads.set(name, ctrl)
   try {
     const have = await installed([...t.models.map(m => m.directory), 'text_encoders'])
-    const files = simple && t.name === EDIT_TEMPLATE ? (await editFiles()).files : simple && IMAGE_TEMPLATES.includes(t.name) ? imageFiles(t, await knownNodes()) : t.models
+    const files = simple && t.name === EDIT_TEMPLATE ? (await editFiles()).files : simple && IMAGE_TEMPLATES.includes(t.name) ? imageFiles(t, await knownNodes()) : asRuns(t).models
     const missing = files.filter(m => !have.get(m.directory)?.has(m.name))
     for (const [i, m] of missing.entries()) {
       const key = path.join(m.directory, m.name)
