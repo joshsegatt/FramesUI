@@ -33,6 +33,7 @@ import produto from './assets/styles/produto.jpg'
 import realista from './assets/styles/realista.jpg'
 import retrato from './assets/styles/retrato.jpg'
 import { FlowEditor } from './flow/FlowEditor'
+import { Carousel } from './Carousel'
 import { Editor, grayToAlpha, paintPng, type SelectWhat, type Stroke } from './Editor'
 import { Mark3D } from './Mark3D'
 import { NavIcon, type NavIconName } from './NavIcon'
@@ -58,7 +59,7 @@ import { ExpandIcon, ExpandMenu, openMenu, RelightIcon, RelightMenu } from './Re
 import { AgentAsks, AgentsSettings } from './Agents'
 import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
-type View = 'image' | 'video' | 'flow' | 'agent' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
+type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
 const FORMATS = [
   { key: '16:9', label: msg('Widescreen'), w: 18, h: 10, size: [1344, 768] },
@@ -1966,6 +1967,7 @@ export function App() {
             setAgentOpen(o => o ?? (current && current.kind !== 'video' && !current.tool?.includes('loop') ? current : null))
             go('agent')
           })}
+          {nav('carousel', tr('Carousel'), 'carousel')}
           {nav('templates', tr('Templates'), 'templates')}
           {nav('history', tr('History'), 'history')}
           {nav('favorites', tr('Favorites'), 'favorites')}
@@ -2159,6 +2161,18 @@ export function App() {
               setAnnounce(entries[0]?.kind === 'video' ? tr('Done: video generated.') : tr('Done: image generated.'))
             }}
             onShow={openEntry}
+          />
+        ) : view === 'carousel' ? (
+          <Carousel
+            history={history}
+            klein={editor}
+            enqueue={run => setRuns(list => [...list, run])}
+            leave={leave}
+            onResults={entries => {
+              addSaved(entries)
+              setAnnounce(tr('Done: image generated.'))
+            }}
+            onDownloadKlein={() => editor && window.api.download(editor.template, true).catch(err => setError(message(err)))}
           />
         ) : view === 'templates' ? (
           <Templates boot={boot} onUse={openApp} onNodes={openTemplate} onExtension={needExtension} />

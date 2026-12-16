@@ -26,6 +26,7 @@ import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.m
 import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
+import { CAROUSEL_FORMATS, carouselPrompt, carouselSystem, MAX_SLIDES, MIN_SLIDES, readCarousel, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
 import { BRAIN_INFO, BRAINS, brainGraph, EYES, looksForeign, makePlan, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
@@ -2221,6 +2222,181 @@ createAction(
   },
 )
 
+// Carrossel para Instagram (src/engine/carousel.mjs): o modelo de texto local planeja os slides; cada slide é uma imagem do Klein
+// na fila, com a capa como referência de estilo; o documento (texto, ordem, legenda) fica em data/carousels, e o texto é
+// desenhado pela tela. Cada slide entra no Histórico como imagem comum, com carousel e slide.
+const carouselsDir = path.join(data, 'carousels')
+const carouselFile = (/** @type {unknown} */ id) => {
+  const name = String(id).replace(/[^\w-]/g, '').slice(0, 40)
+  if (!name) throw new Error(tr('Invalid request.'))
+  return path.join(carouselsDir, `${name}.json`)
+}
+
+action(
+  'frames:carousel-plan',
+  {
+    name: 'carousel.plan',
+    description: 'Plan an Instagram carousel with the local text model: role, picture and text of each slide, caption and hashtags.',
+    risk: 'read',
+    ui: true,
+    args: ['...'],
+    input: obj({ brief: str(1500), slides: int(MIN_SLIDES, MAX_SLIDES), format: oneOf(Object.keys(CAROUSEL_FORMATS)), anchors: list(oneOf([...REF_KINDS]), 3) }, ['brief', 'slides']),
+  },
+  async ({ brief, slides, format = '4:5', anchors = [] }) => {
+    await boot()
+    const brain = await agentBrain(BRAINS)
+    if (!brain) throw new Error(tr('No local text model yet'))
+    /** @type {Record<string, string>} */
+    const what = { character: 'the person', product: 'the product', style: 'the style' }
+    const system = carouselSystem({ lang: REPLY_LANGS[getLang()] ?? 'English', slides: Number(slides), anchors: [...new Set(anchors)].map(k => what[k]) })
+    let prompt = carouselPrompt(String(brief), /** @type {any} */ (format))
+    const job = track('carousel:plan')
+    try {
+      // Como o plano do Agente: até 3 respostas, com os problemas da anterior de volta ao modelo.
+      for (let tries = 1; ; tries++) {
+        const answer = await askBrain(brain, system, prompt, { max: 1600, job })
+        const read = readCarousel(answer, { slides: Number(slides) })
+        if (read.refused) {
+          writeLog('Carousel: the text model declined the topic.')
+          throw new Error(tr('This carousel will not be made: {0}', read.refused))
+        }
+        if (read.plan) {
+          writeLog(`Carousel: plan with ${read.plan.slides.length} slides in ${tries} tries (${brain.label}).`)
+          return read.plan
+        }
+        if (tries >= 3) {
+          writeLog(`Carousel: no valid plan: ${(read.errors ?? []).join(' ')}`)
+          throw new Error(tr('The text model could not plan this carousel. Try saying it another way.'))
+        }
+        prompt = `${carouselPrompt(String(brief), /** @type {any} */ (format))}\nYour last answer had these problems, fix them: ${(read.errors ?? []).join(' ')}`
+      }
+    } catch (err) {
+      if (job.signal.aborted) throw new Error(tr('Canceled.'))
+      throw err
+    } finally {
+      job.done()
+    }
+  },
+)
+
+createAction(
+  'frames:carousel-slide',
+  {
+    name: 'carousel.slide',
+    description: 'Make the picture of one carousel slide with FLUX.2 Klein: the scene in English, the format, and the cover and anchor photos as references.',
+    risk: 'create',
+    ui: true,
+    args: ['...'],
+    input: obj(
+      {
+        carousel: str(40),
+        slide: int(0, MAX_SLIDES - 1),
+        scene: str(800),
+        look: str(400),
+        place: oneOf(['top', 'middle', 'bottom']),
+        total: int(1, MAX_SLIDES),
+        consent: bool,
+        format: oneOf(Object.keys(CAROUSEL_FORMATS)),
+        seed: int(0, 2 ** 32 - 1),
+        cover: str(300),
+        anchors: list(obj({ ...sourceFields, kind: oneOf([...REF_KINDS]) }), 3),
+      },
+      ['carousel', 'slide', 'scene'],
+    ),
+  },
+  async (input, { job: { run, english } }) => {
+    await requireKlein(tr('Download FLUX.2 Klein first: it is the model that makes the carousel.'))
+    const format = /** @type {import('./engine/carousel.mjs').CarouselFormat} */ (Object.hasOwn(CAROUSEL_FORMATS, String(input?.format)) ? input.format : '4:5')
+    const scene = await english(String(input?.scene ?? '').trim().slice(0, 800), EDIT_TEMPLATE)
+    if (!scene) throw new Error(tr('Write what you want to generate.'))
+    const look = input?.look ? await english(String(input.look).trim().slice(0, 400), EDIT_TEMPLATE) : ''
+    // A mesma régua do plano vale para a cena que a pessoa reescreveu: carrossel é para um feed público.
+    if (unsafeScene(`${scene} ${look}`)) throw new Error(tr('This picture is not allowed in a carousel: it is not safe for a public feed.'))
+    // Foto de uma pessoa só entra com a confirmação de que quem aparece nela autorizou (a tela pede antes).
+    if ((Array.isArray(input?.anchors) ? input.anchors : []).some((/** @type {any} */ a) => a?.kind === 'character') && input?.consent !== true)
+      throw new Error(tr('Confirm that the person in the photo agreed to appear in the carousel.'))
+    /** @type {{ image: string, kind: import('./engine/reference.mjs').RefKind, width: number, height: number }[]} */
+    const refs = []
+    // A capa (do Histórico) entra como estilo: todos os slides ficam com o visual dela.
+    if (input?.cover) {
+      const source = toolSource({ file: input.cover })
+      refs.push({ image: await uploadImage(source.bytes, 'frames_carrossel', 200), kind: 'style', width: Number(source.entry?.width), height: Number(source.entry?.height) })
+    }
+    for (const a of (Array.isArray(input?.anchors) ? input.anchors : []).slice(0, 3 - refs.length)) {
+      const source = toolSource(a)
+      const [w, h] = source.entry ? [source.entry.width, source.entry.height] : [Number(a?.width), Number(a?.height)]
+      refs.push({ image: await uploadImage(source.bytes, 'frames_carrossel', source.entry ? 200 : 25), kind: REF_KINDS.includes(a?.kind) ? a.kind : 'character', width: w, height: h })
+    }
+    if (refs.some(r => !(r.width > 0 && r.height > 0 && r.width * r.height <= MAX_PIXELS))) throw new Error(tr('Could not read the size of a reference image.'))
+    const seed = seedOf(input?.seed)
+    const place = /** @type {import('./engine/carousel.mjs').Place} */ (['top', 'middle', 'bottom'].includes(input?.place) ? input.place : Number(input.slide) === 0 ? 'bottom' : 'top')
+    const graph = slidePrompt({ scene, look, place, n: Number(input.slide) + 1, total: Number(input?.total) || Number(input.slide) + 1, encoder: (await editFiles()).encoder, seed, format, refs })
+    const { outputs, seconds } = await run(graph)
+    const file = outputs.find(o => o.type === 'output' && !o.subfolder)
+    if (!file) throw new Error(tr('The engine finished without returning an image.'))
+    const [width, height] = CAROUSEL_FORMATS[format].size
+    /** @type {Entry} */
+    const entry = { file: file.filename, prompt: scene, seed, steps: EDIT_STEPS, cfg: 0, model: EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: ENGINE_TAG, carousel: String(input.carousel).slice(0, 40), slide: Number(input.slide) }
+    addHistory([entry])
+    return [entry]
+  },
+)
+
+// O documento de cada carrossel: o que a tela precisa para abrir de novo (slides, texto, ordem, formato, legenda).
+action('frames:carousels', { name: 'carousel.list', description: 'The saved carousels, newest first.', risk: 'read', ui: true, input: obj() }, () => {
+  if (!existsSync(carouselsDir)) return []
+  return readdirSync(carouselsDir)
+    .filter(f => f.endsWith('.json'))
+    .flatMap(f => {
+      try {
+        return [JSON.parse(readFileSync(path.join(carouselsDir, f), 'utf8'))]
+      } catch {
+        return []
+      }
+    })
+    .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))
+})
+action('frames:carousel-save', { name: 'carousel.save', description: 'Save a carousel document.', risk: 'create', ui: true, args: ['doc'], input: obj({ doc: anyObject }, ['doc']) }, ({ doc }) => {
+  const json = JSON.stringify({ ...doc, at: Date.now() })
+  if (!doc?.id || json.length > 200_000) throw new Error(tr('Invalid request.'))
+  mkdirSync(carouselsDir, { recursive: true })
+  writeWhole(carouselFile(doc.id), json)
+})
+action('frames:carousel-delete', { name: 'carousel.delete', description: 'Delete a carousel document (its images stay in the history).', risk: 'destructive', ui: true, args: ['id'], input: obj({ id: str(40) }, ['id']) }, ({ id }) => {
+  rmSync(carouselFile(id), { force: true })
+})
+// Exportar: a tela desenha cada slide com o texto e manda os bytes; aqui viram 01.jpg… numa pasta que a pessoa escolhe, com a
+// legenda num arquivo de texto ao lado.
+action(
+  'frames:carousel-export',
+  {
+    name: 'carousel.export',
+    description: 'Save the finished slides (with their text) and the caption to a folder the person picks.',
+    risk: 'create',
+    ui: true,
+    args: ['...'],
+    input: obj({ title: str(80), slides: list(bytes, MAX_SLIDES), caption: str(3000), ext: oneOf(['jpg', 'png']) }, ['title', 'slides']),
+  },
+  async ({ title, slides, caption = '', ext = 'jpg' }) => {
+    // A prova (verify:carousel) diz a pasta por FRAMES_TEST_EXPORT_DIR, sem a janela de escolher.
+    const forced = process.env.FRAMES_TEST_EXPORT_DIR
+    const pick = forced ? { canceled: false, filePaths: [forced] } : await dialog.showOpenDialog(/** @type {BrowserWindow} */ (win), { title: tr('Choose where to save the carousel'), properties: ['openDirectory', 'createDirectory'] })
+    if (pick.canceled || !pick.filePaths[0]) return null
+    // Nome de pasta que o Windows aceita: sem caracteres proibidos, sem só pontos e sem os nomes reservados (CON, NUL…).
+    const clean = String(title).replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/[. ]+$/, '').trim().slice(0, 60)
+    const name = !clean || /^\.+$/.test(clean) ? tr('Carousel') : /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(clean) ? `_${clean}` : clean
+    const kind = ext === 'png' ? 'png' : 'jpg'
+    let dir = path.join(pick.filePaths[0], name)
+    for (let n = 2; existsSync(dir); n++) dir = path.join(pick.filePaths[0], `${name} (${n})`)
+    mkdirSync(dir, { recursive: true })
+    // Cada JPEG sai com a marca de origem de IA (IPTC no XMP), que o Instagram lê para o rótulo: nunca sai sem ela.
+    slides.forEach((/** @type {Uint8Array} */ b, /** @type {number} */ i) => writeFileSync(path.join(dir, `${String(i + 1).padStart(2, '0')}.${kind}`), kind === 'jpg' ? withAiMark(new Uint8Array(b)) : b))
+    if (caption) writeFileSync(path.join(dir, `${tr('caption')}.txt`), caption)
+    if (!forced) void shell.openPath(dir)
+    return dir
+  },
+)
+
 /** Primeiro nome livre na pasta de saída, no padrão do motor (Prefixo_00001_.ext). */
 const freeOutputName = (/** @type {string} */ prefix, /** @type {string} */ ext) => {
   for (let n = 1; ; n++) {
@@ -2407,7 +2583,7 @@ const { startMcp, askWindow, close: closeMcp } = mcpHost({
   writeSettings,
 })
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'frames', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } }])
+protocol.registerSchemesAsPrivileged([{ scheme: 'frames', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } }])
 
 app.whenReady().then(async () => {
   applyLang(process.env.FRAMES_LANG || readSettings().lang)
@@ -2424,13 +2600,18 @@ app.whenReady().then(async () => {
   } catch (err) {
     writeLog(`History: ${/** @type {Error} */ (err).message}`)
   }
-  protocol.handle('frames', request => {
+  protocol.handle('frames', async request => {
     const url = new URL(request.url)
     const name = path.basename(decodeURIComponent(url.pathname))
     // frames://template/<arquivo>: miniatura de fluxo pronto; frames://input/<arquivo>: imagem de entrada; frames://output/<arquivo>: gerada.
     const file = url.hostname === 'template' ? thumbFiles().get(name) : url.hostname === 'input' ? path.join(inputDir, name) : outputFile(name)
     if (!file || !existsSync(file)) return new Response('', { status: 404 })
-    return net.fetch(pathToFileURL(file).href)
+    // A janela (file://) lê os pixels destas imagens num canvas (o texto do Carrossel escolhe a cor pelo fundo, a exportação desenha o
+    // slide): sem a liberação, o canvas fica "contaminado" e recusa getImageData e a exportação.
+    const res = await net.fetch(pathToFileURL(file).href)
+    const headers = new Headers(res.headers)
+    headers.set('Access-Control-Allow-Origin', '*')
+    return new Response(res.body, { status: res.status, headers })
   })
   Menu.setApplicationMenu(null)
   win = new BrowserWindow({

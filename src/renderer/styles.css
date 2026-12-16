@@ -4751,3 +4751,312 @@ input[type='checkbox']:checked {
 .agent-step-drop:focus-visible {
   opacity: 1;
 }
+
+/* Carrossel: o tema e as opções no começo; depois, os slides à esquerda (texto editável) e o celular da prévia à direita. */
+.carousel > header .btn {
+  margin-left: auto;
+  align-self: center;
+}
+.carousel-start {
+  display: grid;
+  gap: 14px;
+  max-width: 760px;
+}
+.carousel-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  align-items: flex-end;
+}
+.carousel-options .tabs {
+  min-width: 210px;
+}
+.carousel-anchor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.carousel-anchor img {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-s);
+  object-fit: cover;
+}
+.carousel-saved ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.carousel-saved li {
+  display: flex;
+  gap: 2px;
+}
+.carousel-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+  align-items: start;
+}
+.carousel-slides {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.carousel-covers {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: var(--r-l);
+  background: var(--slab);
+  box-shadow: var(--slab-shadow);
+}
+.carousel-covers p {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.carousel-covers > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.carousel-covers button {
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-m);
+  overflow: hidden;
+  background: var(--well);
+  cursor: pointer;
+  transition: translate 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.carousel-covers button:hover,
+.carousel-covers button:focus-visible {
+  translate: 0 -3px;
+  box-shadow: 0 0 0 2px var(--accent);
+  outline: none;
+}
+.carousel-covers img {
+  display: block;
+  width: 100%;
+}
+.carousel-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.carousel-list > li {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 14px;
+  padding: 12px;
+  border-radius: var(--r-l);
+  background: var(--slab);
+  box-shadow: var(--slab-shadow);
+}
+.carousel-thumb canvas {
+  display: block;
+  width: 120px;
+  height: auto;
+  border-radius: var(--r-s);
+}
+.carousel-hole {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  aspect-ratio: 4 / 5;
+  border-radius: var(--r-s);
+  background: var(--well);
+  box-shadow: var(--well-shadow);
+  color: var(--text-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.carousel-hole[aria-busy='true'] {
+  animation: carousel-wait 1.4s ease-in-out infinite;
+}
+.carousel-text {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  align-content: start;
+}
+.carousel-role {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.carousel-text input,
+.carousel-text textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--well);
+  box-shadow: var(--well-shadow);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+}
+.carousel-text input {
+  font-weight: 700;
+  font-size: 15px;
+}
+.carousel-text textarea {
+  resize: vertical;
+  field-sizing: content;
+  min-height: 2.6em;
+}
+.carousel-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.carousel-row select {
+  margin-right: auto;
+}
+.carousel-post {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--r-l);
+  background: var(--slab);
+  box-shadow: var(--slab-shadow);
+}
+/* O celular da prévia: genérico, sem marca; os slides deslizam de lado e param em cada um. */
+.carousel-phone {
+  position: sticky;
+  top: 8px;
+  display: grid;
+  gap: 10px;
+  padding: 14px 0 18px;
+  border-radius: 34px;
+  background: #0d0d10;
+  box-shadow: 0 0 0 8px #1c1c21, 0 0 0 9px rgb(255 255 255 / 0.08), 0 24px 60px -18px rgb(0 0 0 / 0.8);
+  overflow: hidden;
+}
+.phone-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+.phone-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, var(--accent), #ffb37a);
+}
+.phone-slides {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.phone-slides:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.phone-slide {
+  flex: none;
+  width: 100%;
+  scroll-snap-align: start;
+  display: grid;
+  place-items: center;
+  background: #16161a;
+}
+.phone-slide canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.phone-caption,
+.phone-tags {
+  padding: 0 14px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.phone-caption b {
+  color: var(--text);
+}
+.phone-tags {
+  color: #8fb3ff;
+}
+@media (max-width: 1279px) {
+  .carousel-work {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .carousel-covers button {
+    transition: none;
+  }
+  .carousel-hole[aria-busy='true'] {
+    animation: none;
+  }
+}
+@keyframes carousel-wait {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Os seletores do Carrossel com o desenho dos campos do app. */
+.carousel select {
+  padding: 7px 28px 7px 10px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--well) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6a6ae' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 8px center / 14px no-repeat;
+  box-shadow: var(--well-shadow);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  appearance: none;
+}
+
+/* Carrossel: o visual da série, a descrição da imagem de cada slide e a autorização da foto. */
+.carousel-look,
+.carousel-scene {
+  display: grid;
+  gap: 6px;
+}
+.carousel-look summary,
+.carousel-scene summary {
+  width: fit-content;
+  color: var(--text-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+.carousel-look summary:hover,
+.carousel-scene summary:hover {
+  color: var(--text);
+}
+.carousel-look textarea,
+.carousel-scene textarea {
+  width: 100%;
+  resize: vertical;
+}
+.carousel-look small,
+.carousel-scene small {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.carousel-check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  max-width: 46ch;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.carousel-check input {
+  margin-top: 2px;
+  accent-color: var(--accent);
+}

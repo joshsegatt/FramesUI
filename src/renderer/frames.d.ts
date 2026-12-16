@@ -276,6 +276,44 @@ export interface AgentStep {
   /** A pessoa mudou o texto antes de rodar: pode estar no idioma dela (o passo traduz antes). */
   edited?: boolean
 }
+export type CarouselFormat = keyof typeof import('../engine/carousel.mjs').CAROUSEL_FORMATS
+export type SlideRole = 'cover' | 'point' | 'quote' | 'cta'
+export interface CarouselPlan {
+  title: string
+  caption: string
+  hashtags: string[]
+  /** O visual da série (em inglês), repetido no pedido de cada slide. */
+  look: string
+  slides: { role: SlideRole; headline: string; body?: string; scene?: string }[]
+}
+/** Um slide no documento: o plano dele, a imagem escolhida (arquivo do Histórico) e o texto como a pessoa deixou. */
+export interface CarouselSlide {
+  id: string
+  role: SlideRole
+  headline: string
+  body?: string
+  scene?: string
+  file?: string
+  /** Texto no alto, no meio ou embaixo; claro ou escuro sai sozinho do fundo. */
+  place?: 'top' | 'middle' | 'bottom'
+}
+export interface CarouselDoc {
+  id: string
+  title: string
+  brief: string
+  format: CarouselFormat
+  caption: string
+  hashtags: string[]
+  slides: CarouselSlide[]
+  /** O visual de todas as imagens (técnica, paleta, luz); documentos antigos não têm. */
+  look?: string
+  /** Seed base: o slide i usa seed + i, para refazer igual. */
+  seed: number
+  /** Nome da conta que aparece na prévia (sem @). */
+  handle: string
+  font: 'geist' | 'serif'
+  at?: number
+}
 export interface AgentPlan {
   reply: string
   steps: AgentStep[]
@@ -406,6 +444,15 @@ declare global {
       edit(run: string, input: (ToolSource & { text: string; paint: Uint8Array | null }) | { again: string }): Promise<Entry>
   reference(run: string, input: ReferenceParams): Promise<Entry[]>
   loop(run: string, input: { file: string; format: 'gif' | 'webp'; size: 'small' | 'medium' | 'large' }): Promise<Entry>
+  /** Carrossel: o plano do modelo local (src/engine/carousel.mjs). */
+  carouselPlan(input: { brief: string; slides: number; format: CarouselFormat; anchors: RefKind[] }): Promise<CarouselPlan>
+  /** A imagem de um slide, na fila: a capa (do Histórico) e as fotos-âncora como referência. */
+  carouselSlide(run: string, input: { carousel: string; slide: number; scene: string; look?: string; place?: 'top' | 'middle' | 'bottom'; total?: number; consent?: boolean; format: CarouselFormat; seed?: number; cover?: string; anchors?: (ToolSource & { kind: RefKind })[] }): Promise<Entry[]>
+  carousels(): Promise<CarouselDoc[]>
+  carouselSave(input: { doc: CarouselDoc }): Promise<void>
+  carouselDelete(input: { id: string }): Promise<void>
+  /** Os slides prontos (com o texto) numa pasta que a pessoa escolhe; null se ela desistiu. */
+  carouselExport(input: { title: string; slides: Uint8Array[]; caption: string; ext: 'jpg' | 'png' }): Promise<string | null>
   agents(): Promise<AgentsState>
   setAgents(on: boolean): Promise<AgentsState>
   agentAnswer(id: string, ok: boolean): Promise<void>

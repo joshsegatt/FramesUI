@@ -137,6 +137,10 @@ Community node packs, only from a curated list and in a reviewed version. Frames
 
 <img src="site/public/media/en/extensions.jpg" alt="Extensions" width="100%">
 
+### Carousel
+
+Instagram posts with several slides, from a topic to the files you upload. The local text model plans the slides (the hook on the cover, one idea per slide, a call to action at the end, the caption and up to 5 hashtags); FLUX.2 Klein makes the pictures, all in the look of the cover you pick from 4 options; and FramesUI writes the text on them, so the letters are always right and stay editable. You see the post as it shows on a phone, and export `01.jpg`, `02.jpg`… in 1080×1350 with the caption. Safety rules run on your computer: unsafe topics are declined, a photo of a person needs their consent, and every file carries the "made with AI" mark Instagram reads. [How it works](https://joshsegatt.github.io/FramesUI/guide/carousel).
+
 ### Agent
 
 Ask in your own words: "make it night, then remove the background", or "a red fox in the snow, 4 options". The **Agent** plans the steps with a text model on your computer, shows them to you, and runs them only when you confirm. It can generate, edit, upscale, remove backgrounds, expand, relight and make videos, and chain one step into the next. It understands requests written in a hurry (typos, slang, mixed languages), remembers the conversation ("now in watercolor", "upscale the second one"), picks the format from what the image is for and asks a short question only when you give it nothing to work with. You watch it work: the answer is written live, each step shows the engine's preview, and with Qwen3-VL it looks at your image before planning and checks the results after. It can also look up real places and people on Wikipedia, off until you turn it on; only the search words leave your computer. [How it works](https://joshsegatt.github.io/FramesUI/guide/agent).
@@ -197,6 +201,7 @@ npm run verify       # opens the real app, generates images and saves screenshot
 npm run verify:first # first image, large history and notifications, in a separate data folder
 npm run verify:lang  # goes through every language in the real app
 npm run verify:agent # the Agent in the real app: plan, confirm, run
+npm run verify:carousel # a 3-slide carousel in the real app: plan, covers, slides, export
 npm run eval:agent   # how often the local model plans right (70 requests in 8 languages)
 npm run bench        # node editor performance with 315 nodes
 npm run dist         # Windows installer in release/ (publishes nothing)

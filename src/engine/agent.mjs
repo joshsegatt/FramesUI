@@ -240,7 +240,7 @@ export function looksForeign(text) {
 }
 
 /** O primeiro objeto JSON da resposta (o modelo às vezes põe ```json ou uma frase antes). @param {string} text */
-function firstObject(text) {
+export function firstObject(text) {
   const start = text.indexOf('{')
   if (start < 0) return null
   let depth = 0

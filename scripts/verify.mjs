@@ -56,7 +56,7 @@ try {
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 })
   await js(`document.querySelector('.work').scrollTo(0, 0)`)
   console.log('visual:', JSON.stringify(look))
-  if (look.proprios !== 11 || look.cards !== 6 || look.altos !== 6 || look.dicaNoHover !== '1' || look.transicao !== 'work') throw new Error('Visual de estúdio incompleto (ícones, vitrine de estilos ou transição).')
+  if (look.proprios !== 12 || look.cards !== 6 || look.altos !== 6 || look.dicaNoHover !== '1' || look.transicao !== 'work') throw new Error('Visual de estúdio incompleto (ícones, vitrine de estilos ou transição).')
   // Vitrine de abertura: as cenas andam sozinhas, pausam, trocam pelo traço e "Recriar" leva a descrição para o campo.
   const scene = () => js('({ cena: document.querySelector(".credit b").innerText, tocando: [...document.querySelectorAll(".film")].some(v => !v.paused), largura: document.querySelector(".film").videoWidth })')
   await js('document.querySelectorAll(".scenes button")[0].click()')
