@@ -45,9 +45,11 @@ import {
   XIcon,
   type Icon,
 } from '@phosphor-icons/react'
-import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Thumb } from './Gallery'
-import { Cue, type CueMood } from './Cue'
+import { CueFlat, type CueMood } from './CueFlat'
+// O Cue em 3D (three.js) só carrega quando a tela vazia do Agente aparece: o resto do app não paga o peso dele.
+const Cue3D = lazy(() => import('./Cue3D'))
 import portrait from './assets/styles/editorial.jpg'
 import scene from './assets/styles/cinema.jpg'
 import house from './assets/styles/casa.jpg'
@@ -847,7 +849,9 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
       >
         {!turns.length && (
           <li className="agent-empty">
-            <Cue mood={asleep ? 'asleep' : focused ? 'listening' : 'idle'} size={124} watch={field} typed={text.length} className="agent-cue" />
+            <Suspense fallback={<CueFlat mood={asleep ? 'asleep' : focused ? 'listening' : 'idle'} size={160} watch={field} typed={text.length} className="agent-cue" />}>
+              <Cue3D mood={asleep ? 'asleep' : focused ? 'listening' : 'idle'} size={160} watch={field} typed={text.length} className="agent-cue" />
+            </Suspense>
             <h2>{open ? tr('What should we do with this image?') : tr('What shall we create?')}</h2>
             <p>{tr('I’m Cue. Describe the idea and I’ll prepare a plan for your approval.')}</p>
             {composer}
@@ -899,7 +903,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
           return (
             <li key={t.id} className="agent-turn" data-state={t.state ?? 'answered'}>
               <span className="agent-avatar" data-busy={live || t.state === 'running' || t.reviewing || undefined}>
-                <Cue mood={turnMood(t, n === turns.length - 1, focused, asleep)} size={28} beat={t.results?.filter(Boolean).length ?? 0} watch={field} typed={text.length} />
+                <CueFlat mood={turnMood(t, n === turns.length - 1, focused, asleep)} size={28} beat={t.results?.filter(Boolean).length ?? 0} watch={field} typed={text.length} />
               </span>
               <div className="agent-body">
                 <span className="agent-name">{NAME}</span>
