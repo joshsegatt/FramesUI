@@ -17,6 +17,8 @@ export const BRAINS = /** @type {[string, string][]} */ ([
   ['qwen3vl_4b_fp8_scaled.safetensors', 'krea2'],
   // O 8B com o tipo genérico, como no fluxo de texto do próprio motor (llm_qwen3vl_text_gen): os tipos de modelo de imagem trocam o leitor.
   ['qwen3vl_8b_int8_convrot.safetensors', 'stable_diffusion'],
+  // O mesmo 8B em 4 bits (w4a8, 6,3 GB em vez de 9,4): cabe numa placa de 8 GB.
+  ['qwen3vl_8b_w4a8.safetensors', 'stable_diffusion'],
   ['qwen3.5_9b_w4a8_gptq.safetensors', 'moss_image'],
   ['qwen_3_4b_fp8_mixed.safetensors', 'lumina2'],
   ['qwen_3_4b.safetensors', 'lumina2'],
@@ -29,6 +31,7 @@ export const BRAINS = /** @type {[string, string][]} */ ([
  */
 export const EYES = /** @type {[string, string][]} */ ([
   ['qwen3vl_8b_int8_convrot.safetensors', 'stable_diffusion'],
+  ['qwen3vl_8b_w4a8.safetensors', 'stable_diffusion'],
   ['qwen3vl_4b_fp8_scaled.safetensors', 'krea2'],
 ])
 
@@ -39,6 +42,7 @@ export const EYES = /** @type {[string, string][]} */ ([
  */
 export const BRAIN_INFO = {
   'qwen3vl_8b_int8_convrot.safetensors': { label: 'Qwen3-VL 8B', sees: true, minVram: 12 },
+  'qwen3vl_8b_w4a8.safetensors': { label: 'Qwen3-VL 8B', sees: true, minVram: 8 },
   'qwen3vl_4b_fp8_scaled.safetensors': { label: 'Qwen3-VL 4B', sees: true },
   'qwen3.5_9b_w4a8_gptq.safetensors': { label: 'Qwen3.5 9B', sees: false, minVram: 12 },
   'qwen_3_4b_fp8_mixed.safetensors': { label: 'Qwen3 4B', sees: false },
