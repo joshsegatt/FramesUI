@@ -1821,7 +1821,7 @@ export function App() {
             {/* Comparar: os outros modelos do PC entram ao lado, com o mesmo pedido e a mesma seed. */}
             {!useRefs && installed.includes(model) && installed.length > 1 && !compareOpen && others.length === 0 && (
               <button className="link compare-open" onClick={() => setCompareOpen(true)}>
-                <Icon size={16}>{icons.plus}</Icon>
+                <Icon size={16} weight="bold">{icons.plus}</Icon>
                 {tr('Compare models')}
               </button>
             )}
@@ -2915,7 +2915,7 @@ export function App() {
                 {/* Referências: a foto entra pelo campo de texto; a lista e o que guardar de cada uma ficam no painel. */}
                 {!isVideo && !editOpen && !appActive && level === 'basic' && refs.length < MAX_REFS && (
                   <label className="btn outline file composer-ref">
-                    <Icon size={17}>{icons.plus}</Icon>
+                    <Icon size={17} weight="bold">{icons.plus}</Icon>
                     {tr('Reference')}
                     <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => (pickRef(e.target.files?.[0]), (e.target.value = ''))} />
                   </label>

@@ -349,3 +349,87 @@ label.model-card:hover {
 .card[aria-pressed='true'] img {
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
 }
+
+/* Campo de texto (aba Imagem e Cue): uma luz quente percorre a borda devagar e um brilho suave anda por dentro. Em repouso é
+   discreto; com o foco, acende. Só cor da marca, sem neon: o fio continua sendo a divisória e a luz passa por cima dele. */
+@property --sweep {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --drift {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 20%;
+}
+:is(.composer, .agent-composer) {
+  position: relative;
+  isolation: isolate;
+}
+/* A borda: um arco de luz que gira; a máscara deixa só o fio de 1px. */
+:is(.composer, .agent-composer)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--sweep),
+    transparent 0deg,
+    rgb(255 128 46 / 0) 150deg,
+    rgb(255 128 46 / 0.55) 205deg,
+    rgb(255 196 150 / 0.9) 225deg,
+    rgb(255 128 46 / 0.55) 245deg,
+    rgb(255 128 46 / 0) 300deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.62;
+  pointer-events: none;
+  animation: composer-sweep 9s linear infinite;
+  transition: opacity 0.5s var(--ease);
+}
+/* Por dentro: um véu laranja quase imperceptível que vai e volta no alto do campo. */
+:is(.composer, .agent-composer)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(55% 90% at var(--drift) 0%, rgb(255 128 46 / 0.09), transparent 70%), radial-gradient(40% 70% at calc(100% - var(--drift)) 100%, rgb(255 180 120 / 0.04), transparent 70%);
+  pointer-events: none;
+  animation: composer-drift 14s ease-in-out infinite alternate;
+  transition: opacity 0.5s var(--ease);
+  opacity: 0.8;
+}
+:is(.composer, .agent-composer):focus-within::before {
+  opacity: 1;
+  animation-duration: 6s;
+}
+:is(.composer, .agent-composer):focus-within::after {
+  opacity: 1;
+}
+/* Com a luz passando, o fio fixo fica mais escuro para ela aparecer. */
+.composer:focus-within,
+.agent-composer:focus-within {
+  box-shadow: inset 0 0 0 1px var(--divider), 0 10px 40px -18px rgb(255 128 46 / 0.35);
+}
+@keyframes composer-sweep {
+  to {
+    --sweep: 360deg;
+  }
+}
+@keyframes composer-drift {
+  to {
+    --drift: 80%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.composer, .agent-composer)::before,
+  :is(.composer, .agent-composer)::after {
+    animation: none;
+  }
+}

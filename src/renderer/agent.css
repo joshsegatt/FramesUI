@@ -737,9 +737,7 @@
 .page.agent > .agent-composer textarea {
   min-height: 44px;
 }
-.agent-composer:focus-within {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, var(--divider));
-}
+/* Foco: a luz da borda (image.css) acende; o fio fica o mesmo. */
 .agent-composer textarea {
   min-height: 64px;
   max-height: 30vh;
