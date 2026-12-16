@@ -61,3 +61,13 @@ test('selos pelo nome: precisão e versão rápida', () => {
   assert.deepEqual(sealsOf('flux1-dev-Q4_K_S.gguf'), [{ kind: 'precision', text: 'GGUF' }])
   assert.deepEqual(sealsOf('juggernautXL_v8Rundiffusion.safetensors'), [])
 })
+
+test('pastas de outras instalações: base_path e "pasta: caminho" de cada seção', async () => {
+  const { extraModelDirs } = await import('../src/engine/models.mjs')
+  const path = await import('node:path')
+  const yaml = ['comfyui:', '  base_path: D:/ComfyUI', '  checkpoints: models/checkpoints', '  loras: models/loras', 'a1111:', '  base_path: E:/sd', '  checkpoints: models/Stable-diffusion', '  vae: |', '    models/VAE'].join('\n')
+  assert.deepEqual(extraModelDirs(yaml, 'checkpoints'), [path.resolve('D:/ComfyUI', 'models/checkpoints'), path.resolve('E:/sd', 'models/Stable-diffusion')])
+  assert.deepEqual(extraModelDirs(yaml, 'loras'), [path.resolve('D:/ComfyUI', 'models/loras')])
+  assert.deepEqual(extraModelDirs(yaml, 'vae'), [], 'lista com | fica de fora')
+  assert.deepEqual(extraModelDirs('', 'checkpoints'), [])
+})

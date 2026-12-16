@@ -9,7 +9,7 @@
 //   sobra para dentro, e no fim a original volta por cima com a emenda suave. Cena contínua e sem degrau em 24 de 24, e o texto do
 //   que entra na área nova é seguido (a vila ao lado do farol).
 
-import { EDIT_STEPS } from './edit.mjs'
+import { kleinBase, kleinSample } from './edit.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
 /** @typedef {import('./edit.mjs').Box} Box */
@@ -67,11 +67,7 @@ export function expandPrompt({ image, encoder, text, seed, plan }) {
     in: { class_type: 'LoadImage', inputs: { image } },
     fit: { class_type: 'ImageScale', inputs: { image: ['in', 0], upscale_method: 'lanczos', width: box.width, height: box.height, crop: 'disabled' } },
     pad: { class_type: 'ImagePadForOutpaint', inputs: { image: ['fit', 0], left, top, right, bottom, feathering: 0 } },
-    model: { class_type: 'UNETLoader', inputs: { unet_name: 'flux-2-klein-4b-fp8.safetensors', weight_dtype: 'default' } },
-    clip: { class_type: 'CLIPLoader', inputs: { clip_name: encoder, type: 'flux2', device: 'default' } },
-    vae: { class_type: 'VAELoader', inputs: { vae_name: 'flux2-vae.safetensors' } },
-    text: { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text: how } },
-    none: { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['text', 0] } },
+    ...kleinBase(encoder, how),
     photoLatent: { class_type: 'VAEEncode', inputs: { pixels: ['fit', 0], vae: ['vae', 0] } },
     photoYes: { class_type: 'ReferenceLatent', inputs: { conditioning: ['text', 0], latent: ['photoLatent', 0] } },
     photoNo: { class_type: 'ReferenceLatent', inputs: { conditioning: ['none', 0], latent: ['photoLatent', 0] } },
@@ -79,12 +75,7 @@ export function expandPrompt({ image, encoder, text, seed, plan }) {
     padLatent: { class_type: 'VAEEncode', inputs: { pixels: ['pad', 0], vae: ['vae', 0] } },
     room: { class_type: 'GrowMask', inputs: { mask: ['pad', 1], expand: OVERLAP, tapered_corners: true } },
     start: { class_type: 'SetLatentNoiseMask', inputs: { samples: ['padLatent', 0], mask: ['room', 0] } },
-    noise: { class_type: 'RandomNoise', inputs: { noise_seed: seed } },
-    sampler: { class_type: 'KSamplerSelect', inputs: { sampler_name: 'euler' } },
-    steps: { class_type: 'Flux2Scheduler', inputs: { steps: EDIT_STEPS, width, height } },
-    guide: { class_type: 'CFGGuider', inputs: { model: ['model', 0], positive: ['photoYes', 0], negative: ['photoNo', 0], cfg: 1 } },
-    run: { class_type: 'SamplerCustomAdvanced', inputs: { noise: ['noise', 0], guider: ['guide', 0], sampler: ['sampler', 0], sigmas: ['steps', 0], latent_image: ['start', 0] } },
-    decode: { class_type: 'VAEDecode', inputs: { samples: ['run', 0], vae: ['vae', 0] } },
+    ...kleinSample({ seed, width, height, positive: 'photoYes', negative: 'photoNo' }),
     // A original volta com os pixels dela, sumindo aos poucos só nos lados que cresceram.
     solid: { class_type: 'SolidMask', inputs: { value: 1, width: box.width, height: box.height } },
     soft: { class_type: 'FeatherMask', inputs: { mask: ['solid', 0], left: left ? FEATHER : 0, top: top ? FEATHER : 0, right: right ? FEATHER : 0, bottom: bottom ? FEATHER : 0 } },

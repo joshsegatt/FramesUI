@@ -338,13 +338,6 @@
   stroke: rgb(255 106 26 / 0.6);
   stroke-width: 1.5;
 }
-.flow-progress {
-  padding: 0 6px 0 10px;
-  color: var(--text-2);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-}
-
 .flow-note {
   position: absolute;
   z-index: 5;

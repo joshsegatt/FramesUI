@@ -9,30 +9,30 @@ import { speedometer } from './engine/speed.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
 import { checkSetup, ENGINE_TAG, enginePaths, framesHome, gpuNames, install, installPlan, preflight, rollbackEngine } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
-import { entryFromGraph, firstValue, graphInFile, isVideoFile, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
+import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, pngHasAlpha, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
+import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
+import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
 import { adjustImage, branchSkips, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, LIGHTER, lighterSwaps, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, usedModels, withBranch, withLighter } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
-import { bounds, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, over, pastePrompt, roomAround } from './engine/edit.mjs'
+import { bounds, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, pastePrompt, roomAround } from './engine/edit.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
 import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, librariesStale, readExtensions, removeExtension, restoreLibraries, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
-import { ActionError, anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
+import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
 import { BRAIN_INFO, BRAINS, brainGraph, EYES, makePlan, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
-import { fileObjective } from './engine/models.mjs'
+import { extraModelDirs, fileObjective } from './engine/models.mjs'
 import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
 import os from 'node:os'
-import nodeNet from 'node:net'
 import { randomUUID } from 'node:crypto'
-import { createMcpServer, hints, unsafeTarget } from './engine/mcp.mjs'
-import { acceptLink, dropToken, newToken, pipeName, readLines, readToken, writeLine } from './mcp/link.mjs'
+import { mcpHost } from './engine/mcphost.mjs'
 
 // Um Frames só: dois abertos seriam dois motores disputando a placa e o mesmo histórico. O segundo traz a janela do primeiro e sai.
 if (!app.requestSingleInstanceLock()) app.exit(0)
@@ -68,15 +68,13 @@ const writeLog = (/** @type {string} */ line) => {
 process.on('unhandledRejection', err => writeLog(`Unhandled error: ${err instanceof Error ? err.message : String(err)}`))
 
 /** @typedef {import('./engine/run.mjs').MemorySetting} MemorySetting */
-const MEMORY = ['auto', 'economy', 'max']
-/** mcp: agentes de fora (FramesUI MCP) ligados em Ajustes; agentWeb: o FramesUI Agent pode consultar a Wikipédia. @typedef {{ memory: MemorySetting, vramGb: number, gpu: string, lang: string, translate: boolean, mcp: boolean, agentWeb: boolean }} Settings */
+/** @typedef {import('./engine/settings.mjs').Settings} Settings */
 /** Ajustes do usuário e a placa vista na última vez (para ligar o motor já no modo certo). @returns {Settings} */
 function readSettings() {
   try {
-    const s = JSON.parse(readFileSync(settingsFile, 'utf8'))
-    return { memory: MEMORY.includes(s.memory) ? s.memory : 'auto', vramGb: Number(s.vramGb) || 0, gpu: String(s.gpu ?? ''), lang: Object.hasOwn(LANGS, s.lang) ? s.lang : 'auto', translate: s.translate !== false, mcp: s.mcp === true, agentWeb: s.agentWeb === true }
+    return parseSettings(readFileSync(settingsFile, 'utf8'), LANGS)
   } catch {
-    return { memory: 'auto', vramGb: 0, gpu: '', lang: 'auto', translate: true, mcp: false, agentWeb: false } // primeira vez, ou arquivo corrompido
+    return { ...DEFAULT_SETTINGS } // primeira vez: o arquivo ainda não existe
   }
 }
 /** @param {Settings} s */
@@ -93,12 +91,10 @@ ipcMain.on('frames:lang', e => (e.returnValue = { setting: readSettings().lang, 
 
 /** @typedef {import('./engine/history.mjs').Entry} Entry */
 
-/** Configurações da tela, como vieram: só objeto simples e pequeno vai para o histórico. @param {unknown} p */
-const keepParams = p => {
-  if (!p || typeof p !== 'object' || Array.isArray(p)) return undefined
-  const json = JSON.stringify(p)
-  return json.length <= 20_000 ? JSON.parse(json) : undefined
-}
+/** Seed nova, sorteada. */
+const newSeed = () => Math.floor(Math.random() * 2 ** 32)
+/** A seed pedida, se for um inteiro válido; senão, uma nova. @param {unknown} v */
+const seedOf = v => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : newSeed())
 
 // Amostradores oferecidos na interface: nome do motor e o agendador que combina com ele.
 /** @type {Record<string, [string, string]>} */
@@ -632,13 +628,6 @@ action('frames:set-translate', { name: 'translate.set', description: 'Turn trans
   writeSettings({ ...readSettings(), translate: !!on }),
 )
 
-/**
- * A etapa que a tela mostra, pelo nó que o motor está executando. Os pesos só vão para a placa quando o amostrador começa: até o
- * primeiro passo, ele está carregando o modelo.
- * @param {string} type
- */
-const stageOf = type => (/Sampler(?!Select)/.test(type) ? 'load' : /Decode|^Save|^CreateVideo/.test(type) ? 'finish' : null)
-
 /** @param {string | null} id */
 const cancelEngineJob = async id => {
   if (engine && id) await fetch(`${engine.url}/api/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }).catch(() => {})
@@ -792,10 +781,6 @@ const asRuns = t => {
 /** Fluxo pronto como veio com o motor, com a versão leve de um arquivo quando só ela está no PC (withLighter). @param {string} name */
 const readTemplate = name => withLighter(withBranch(name, JSON.parse(readFileSync(path.join(templatesDir, `${name}.json`), 'utf8')), onDisk), swapsNow())
 
-/** Nome curto do modelo, igual em todo idioma: o título em inglês do fluxo pronto sem "text to image", que na aba Imagem é óbvio. @param {string} title */
-// Sem colchetes ("FLUX.2 [Klein] 4B" vira "FLUX.2 Klein 4B"): um nome só para o mesmo modelo em toda tela.
-const modelTitle = title => title.replace(/[\s:·-]*(text|image)[- ]to[- ](image|video)( generation)?$/i, '').replace(/\[([^\]]+)\]/g, '$1').trim() || title
-
 /** Arquivos que a aba Imagem usa deste fluxo (menos que o fluxo inteiro quando ele traz um modelo que reescreve o texto). @param {Template} t @param {Record<string, any>} known */
 const imageFiles = (t, known) => {
   const swaps = swapsNow()
@@ -892,7 +877,7 @@ createAction(
   const steps = Math.min(60, Math.max(4, Math.round(Number(input?.steps)) || 25))
   const cfg = Math.min(15, Math.max(1, Number(input?.cfg) || 6))
   const batch = Math.min(4, Math.max(1, Math.round(Number(input?.batch)) || 1))
-  const seed = Number.isSafeInteger(input?.seed) && input.seed >= 0 ? input.seed : Math.floor(Math.random() * 2 ** 32)
+  const seed = seedOf(input?.seed)
   const negative = String(input?.negative ?? '').slice(0, 5000)
   const [sampler, scheduler] = SAMPLERS[samplers.includes(input?.sampler) ? input.sampler : 'balanced']
   const loraName = input?.lora?.name
@@ -1124,26 +1109,14 @@ action('frames:flow-save', { name: 'flow.save', description: 'Save a workflow wh
 
 // Fluxos prontos: os modelos de fluxo que vêm com o motor, só os que rodam no PC (sem nó de serviço pago).
 
-/** @typedef {{ name: string, url: string, directory: string }} ModelFile */
+/** @typedef {import('./engine/templates.mjs').ModelFile} ModelFile */
 /**
  * objective: para que serve, na língua do Frames; app: em qual aba roda no modo simples (null: só nos nós, com o motivo).
  * model: nome curto do modelo, igual em todo idioma; category: a do motor, no idioma da tela (só para a busca); area: a mesma em inglês.
  * @typedef {{ name: string, model: string, area: string, title: string, description: string, summary: string, category: string, objective: Objective, tags: string[],
  *   size: number, thumb: string | null, models: ModelFile[], inputs: string[], app: 'image' | 'video' | null, appReason: string | null }} Template
- * @typedef {'create' | 'edit' | 'video' | 'tools' | 'other'} Objective
+ * @typedef {import('./engine/templates.mjs').Objective} Objective
  */
-
-/** Objetivo de um fluxo, a partir da categoria do motor e de ele receber imagem. @param {string} category @param {boolean} takesImage @returns {Objective} */
-const objectiveOf = (category, takesImage) =>
-  category === 'Image' ? (takesImage ? 'edit' : 'create') : category === 'Characters & Avatars' ? 'edit' : category === 'Video' ? 'video' : / Tools$/.test(category) ? 'tools' : 'other'
-
-/** Primeira frase da descrição, curta. @param {string} text */
-const summaryOf = text => {
-  const first = text.split(/(?<=[.!?])\s/)[0].trim()
-  return first.length > 140 ? `${first.slice(0, 137).trimEnd()}…` : first
-}
-
-const rebrand = (/** @type {unknown} */ s) => String(s ?? '').replace(/ComfyUI/g, 'FramesUI')
 
 /** Miniaturas por nome de arquivo, espalhadas pelos pacotes de mídia do motor. @type {Map<string, string> | undefined} */
 let thumbs
@@ -1156,16 +1129,6 @@ const thumbFiles = () => {
     if (existsSync(dir)) for (const f of readdirSync(dir)) thumbs.set(f, path.join(dir, f))
   }
   return thumbs
-}
-
-/** Modelos que um fluxo pede (o editor do ComfyUI guarda nos nós, inclusive dentro de subgrafos). @param {any} wf */
-const templateModels = wf => {
-  /** @type {Map<string, ModelFile>} */
-  const found = new Map()
-  for (const n of [...(wf.nodes ?? []), ...(wf.definitions?.subgraphs ?? []).flatMap((/** @type {any} */ s) => s.nodes ?? [])]) {
-    for (const m of n.properties?.models ?? []) if (m?.name && m?.url && m?.directory) found.set(m.name, { name: m.name, url: m.url, directory: m.directory })
-  }
-  return [...found.values()]
 }
 
 /** @type {Promise<Template[]> | undefined} */
@@ -1518,7 +1481,7 @@ createAction(
   if (t.models.some(m => !have.get(m.directory)?.has(m.name))) throw new Error(tr('Download the video model first (Wan 2.2 5B).'))
   const prompt = String(input?.prompt ?? '').trim().slice(0, 5000)
   if (!prompt) throw new Error(tr('Write what you want to see in the video.'))
-  const seed = Number.isSafeInteger(input?.seed) && input.seed >= 0 ? input.seed : Math.floor(Math.random() * 2 ** 32)
+  const seed = seedOf(input?.seed)
   // Imagem inicial: nova (bytes) ou a mesma de uma geração anterior (nome na pasta de entrada).
   const reuse = input?.imageName ? path.basename(String(input.imageName)) : null
   if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error(tr('The first frame from that generation is no longer on this computer.'))
@@ -1580,8 +1543,15 @@ async function editFiles() {
   const models = [EDIT_TEMPLATE, EDIT_ENCODER_TEMPLATE].flatMap(name => list.find(x => x.name === name)?.models ?? [])
   const have = await installed(['diffusion_models', 'vae', 'text_encoders'])
   const encoder = EDIT_ENCODERS.find(name => have.get('text_encoders')?.has(name)) ?? EDIT_ENCODERS[0]
-  const files = ['flux-2-klein-4b-fp8.safetensors', 'flux2-vae.safetensors', encoder].map(name => models.find(m => m.name === name)).filter(m => !!m)
+  const files = [KLEIN_MODEL, KLEIN_VAE, encoder].map(name => models.find(m => m.name === name)).filter(m => !!m)
   return { encoder, files, missing: files.filter(m => !have.get(m.directory)?.has(m.name)) }
+}
+/** O FLUX.2 Klein (o modelo do Editar) no PC, ou o erro certo de cada ferramenta. @param {string} missing o que dizer quando falta baixar */
+async function requireKlein(missing) {
+  const info = await editInfo()
+  if (!info) throw new Error(tr('The edit model did not come with the installed engine.'))
+  if (info.missing) throw new Error(missing)
+  return info
 }
 async function editInfo() {
   await boot()
@@ -1637,9 +1607,9 @@ createAction(
   const pixels = entry ? entry.width * entry.height : Number(input?.width) * Number(input?.height)
   if (!(pixels > 0) || pixels * factor ** 2 > MAX_PIXELS) throw new Error(tr('This image is already too large to upscale.'))
   const image = await uploadImage(bytes, 'frames_ampliar', entry ? 200 : 25)
-  const seed = Math.floor(Math.random() * 2 ** 32)
+  const seed = newSeed()
   // PNG com canal de transparência: tipo de cor 4 ou 6 no cabeçalho.
-  const graph = upscalePrompt({ image, factor, seed, alpha: bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6) })
+  const graph = upscalePrompt({ image, factor, seed, alpha: pngHasAlpha(bytes) })
   return keepToolResult(await run(graph), { tool: 'upscale', factor, prompt: title, seed, model: UPSCALE_MODEL, graph, startImage: image })
   },
 )
@@ -1683,9 +1653,7 @@ createAction(
     input: obj({ ...sourceFields, text: str(), paint: orNull(bytes), again: str(300) }),
   },
   async (input, { job: { run, english } }) => {
-  const info = await editInfo()
-  if (!info) throw new Error(tr('The edit model did not come with the installed engine.'))
-  if (info.missing) throw new Error(tr('Download the edit model first.'))
+  const info = await requireKlein(tr('Download the edit model first.'))
   const old = input?.again ? readHistory().find(e => e.tool === 'edit' && e.file === path.basename(String(input.again))) : null
   const kept = [old?.startImage, old?.mask].filter(f => f != null)
   if (input?.again && !(old?.startImage && kept.every(f => existsSync(path.join(inputDir, f))))) throw new Error(tr('The input image from that generation is no longer on this computer.'))
@@ -1709,7 +1677,7 @@ createAction(
   const seen = paint && cropPaint(paint, width, height, plan.box, Math.round(plan.width / 64) * 32, Math.round(plan.height / 64) * 32)
   const mask = seen && (await uploadImage(grayPng(seen.data, seen.width, seen.height), 'frames_mascara'))
   const sent = old?.english ?? (await english(text, EDIT_TEMPLATE, { edit: true }))
-  const seed = Math.floor(Math.random() * 2 ** 32)
+  const seed = newSeed()
   const around = seen && roomAround(seen)
   const room = around && (await uploadImage(grayPng(around.data, around.width, around.height), 'frames_folga'))
   const graph = editPrompt({ image, mask, room, encoder: (await editFiles()).encoder, text: sent, seed, plan })
@@ -1730,7 +1698,7 @@ createAction(
     if (found.whole) fadeEdges(found.alpha, plan.width, plan.height, plan.box, width, height)
     const bytes = readFileSync(path.join(inputDir, image))
     const alpha = await uploadImage(grayPng(found.alpha, plan.width, plan.height), 'frames_colagem_onde')
-    paste = pastePrompt({ image, patch, alpha, box: plan.box, transparent: bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6) })
+    paste = pastePrompt({ image, patch, alpha, box: plan.box, transparent: pngHasAlpha(bytes) })
   }
   let done
   try {
@@ -1765,9 +1733,7 @@ function redoOf(input, tool) {
 }
 /** A imagem que a ferramenta recebe, já na pasta de entrada, e o tamanho dela. @param {any} input @param {Entry | null} old @param {string} prefix */
 async function kleinSource(input, old, prefix) {
-  const info = await editInfo()
-  if (!info) throw new Error(tr('The edit model did not come with the installed engine.'))
-  if (info.missing) throw new Error(tr('Download FLUX.2 Klein first: it is the model that expands and relights.'))
+  const info = await requireKlein(tr('Download FLUX.2 Klein first: it is the model that expands and relights.'))
   if (old?.startImage && old.startSize) return { image: old.startImage, size: old.startSize, title: old.prompt }
   const source = toolSource(input)
   const size = /** @type {[number, number]} */ (source.entry ? [source.entry.width, source.entry.height] : [Number(input?.width), Number(input?.height)])
@@ -1791,7 +1757,7 @@ createAction(
     const format = old?.expand?.format ?? (EXPAND_FORMATS.includes(input?.format) ? input.format : 'more')
     const text = old ? (old.expand?.text ?? '') : String(input?.text ?? '').trim().slice(0, 1000)
     const sent = old ? (old.expand?.english ?? text) : text ? await english(text, EDIT_TEMPLATE) : ''
-    const seed = Math.floor(Math.random() * 2 ** 32)
+    const seed = newSeed()
     const graph = expandPrompt({ image, encoder: (await editFiles()).encoder, text: sent, seed, plan: expandPlan(size[0], size[1], format) })
     return keepToolResult(await run(graph), {
       tool: 'expand',
@@ -1823,7 +1789,7 @@ createAction(
     if (!light && !text) throw new Error(tr('Pick a light or describe one.'))
     const { image, size, title } = await kleinSource(input, old, 'frames_luz')
     const sent = light ? '' : old ? (old.light?.english ?? text) : await english(text, EDIT_TEMPLATE)
-    const seed = Math.floor(Math.random() * 2 ** 32)
+    const seed = newSeed()
     const graph = relightPrompt({ image, encoder: (await editFiles()).encoder, light, text: sent, seed, width: size[0], height: size[1] })
     return keepToolResult(await run(graph), {
       tool: 'relight',
@@ -2105,9 +2071,7 @@ createAction(
     ),
   },
   async (input, { job: { run, english } }) => {
-  const info = await editInfo()
-  if (!info) throw new Error(tr('The edit model did not come with the installed engine.'))
-  if (info.missing) throw new Error(tr('Download FLUX.2 Klein first: it is the model that follows the references.'))
+  const info = await requireKlein(tr('Download FLUX.2 Klein first: it is the model that follows the references.'))
   const prompt = String(input?.prompt ?? '').trim().slice(0, 5000)
   if (!prompt) throw new Error(tr('Write what you want to generate.'))
   const given = Array.isArray(input?.refs) ? input.refs.slice(0, MAX_REFS) : []
@@ -2129,7 +2093,7 @@ createAction(
   if (refs.some(r => !(r.width > 0 && r.height > 0 && r.width * r.height <= MAX_PIXELS))) throw new Error(tr('Could not read the size of a reference image.'))
   let [width, height] = Object.hasOwn(FORMATS, String(input?.format)) ? FORMATS[input.format] : FORMATS['1:1']
   if (input?.quality === 'draft') [width, height] = [snap(width * 0.75), snap(height * 0.75)]
-  const seed = Number.isSafeInteger(input?.seed) && input.seed >= 0 ? input.seed : Math.floor(Math.random() * 2 ** 32)
+  const seed = seedOf(input?.seed)
   const sent = await english(prompt, EDIT_TEMPLATE)
   const styled = withStyle(input)
   const graph = referencePrompt({ refs, encoder: (await editFiles()).encoder, text: styled(sent), seed, width, height })
@@ -2210,15 +2174,7 @@ function modelDirs(folder) {
   const dirs = [{ dir: path.join(data, 'models', folder), own: true }]
   const yaml = path.join(home, 'extra_model_paths.yaml')
   if (!existsSync(yaml)) return dirs
-  // shortcut: lê só "base_path" e "pasta: caminho" de uma linha por seção; listas com "|" ficam de fora até alguém precisar.
-  let base = ''
-  for (const line of readFileSync(yaml, 'utf8').split(/\r?\n/)) {
-    const m = /^\s+([\w-]+):\s*(.+?)\s*$/.exec(line)
-    if (!m) continue
-    if (m[1] === 'base_path') base = m[2]
-    else if (m[1] === folder && base) dirs.push({ dir: path.resolve(base, m[2]), own: false })
-  }
-  return dirs
+  return [...dirs, ...extraModelDirs(readFileSync(yaml, 'utf8'), folder).map(dir => ({ dir, own: false }))]
 }
 
 action('frames:model-files', { name: 'models.files', description: 'Every model file the engine sees, by folder, with size, owner folder and which workflows use it.', risk: 'read', input: obj() }, async () => {
@@ -2315,278 +2271,30 @@ action('frames:copy', { name: 'history.copy', description: 'Copy a result image 
 
 // frames://output/<arquivo>: serve as imagens geradas direto do disco, só da pasta de saída.
 // stream: o player de vídeo pede o arquivo em pedaços; sem isso o vídeo não toca.
-// FramesUI MCP (src/engine/mcp.mjs, src/mcp/): agentes de fora (Claude Code, Claude Desktop, Cursor…) usam as ações do registro
-// por um named pipe, só depois de provar o token guardado na pasta de configurações. Desligado por padrão. Ler e criar passam;
-// baixar, apagar e mudar ajustes esperam a pessoa permitir na janela. Gerações entram na mesma fila da janela e aparecem nela.
-const userData = app.getPath('userData')
-const activityFile = path.join(data, 'mcp-activity.json')
-const MAX_ACTIVITY = 200
-/** Quanto a janela espera a pessoa responder um pedido do agente: sem resposta, nega. */
-const ASK_MS = 2 * 60_000
-/** Ligações abertas ao mesmo tempo (agentes e tentativas). */
-const MAX_LINKS = 8
-/** @typedef {{ at: number, tool: string, outcome: string, ms: number, message?: string }} Activity */
-/** @returns {Activity[]} */
-const readActivity = () => {
-  try {
-    const list = JSON.parse(readFileSync(activityFile, 'utf8'))
-    return Array.isArray(list) ? list.slice(0, MAX_ACTIVITY) : []
-  } catch {
-    return []
-  }
-}
-/** @type {Activity[] | null} */
-let activity = null
-/** @param {string} tool @param {string} outcome @param {number} ms @param {string} [message] */
-const noteActivity = (tool, outcome, ms, message) => {
-  activity ??= readActivity()
-  const item = { at: Date.now(), tool, outcome, ms, ...(message ? { message: message.slice(0, 300) } : {}) }
-  activity.unshift(item)
-  activity.length = Math.min(activity.length, MAX_ACTIVITY)
-  try {
-    mkdirSync(data, { recursive: true })
-    writeFileSync(activityFile, JSON.stringify(activity))
-  } catch {
-    // disco cheio: a lista fica só na memória
-  }
-  writeLog(`MCP: ${tool} ${outcome} in ${ms} ms${message ? `: ${message.slice(0, 200)}` : ''}`)
-  send('frames:agent-activity', item)
-}
-
-/** Entrada do pedido para mostrar na janela: sem os bytes das fotos e curta. @param {unknown} input */
-const shortInput = input =>
-  JSON.stringify(input, (_k, v) => (v instanceof Uint8Array ? `<${v.length} bytes>` : typeof v === 'string' && v.length > 200 ? `${v.slice(0, 200)}…` : v))?.slice(0, 600) ?? ''
-/** @type {Map<string, (ok: boolean) => void>} */
-const asks = new Map()
-/**
- * O agente pediu algo que só a pessoa decide: um cartão na janela, que vem para a frente. Sem janela ou sem resposta, nega.
- * @param {Omit<import('./engine/actions.mjs').ActionDef, 'handler'>} def @param {any} input
- */
-function askWindow(def, input) {
-  if (!win || win.isDestroyed()) return false
-  const id = randomUUID()
-  // Inteiro, sem cortar: é o que a pessoa está permitindo (unsafeTarget já recusou nome com caminho ou caractere escondido).
-  const what = String(input?.name ?? input?.file ?? input?.id ?? input?.setting ?? '')
-  const title =
-    def.risk === 'download'
-      ? tr('An agent wants to download {0}', what)
-      : def.risk === 'destructive'
-        ? tr('An agent wants to delete {0}', what)
-        : tr('An agent wants to change a setting: {0}', def.name)
-  showWindow()
-  win.flashFrame(true)
-  send('frames:agent-ask', { id, risk: def.risk, title, action: def.name, detail: shortInput(input) })
-  return new Promise(resolve => {
-    const timer = setTimeout(() => finish(false), ASK_MS)
-    /** @param {boolean} ok */
-    const finish = ok => {
-      clearTimeout(timer)
-      asks.delete(id)
-      send('frames:agent-ask-done', { id })
-      writeLog(`MCP: the person ${ok ? 'allowed' : 'did not allow'} ${def.name}.`)
-      resolve(ok)
-    }
-    asks.set(id, finish)
-  })
-}
-
-/** Entradas do histórico num resultado (uma ou várias). @param {unknown} result @returns {Entry[]} */
-const entriesOf = result => /** @type {Entry[]} */ ([result].flat().filter(e => e && typeof e === 'object' && 'file' in e && 'at' in e && 'seed' in e))
-/** Para o agente: sem o pedido ao motor e com o caminho do arquivo (ele roda neste PC, com a mesma pessoa). @param {Entry} e */
-const forAgent = e => {
-  const { graph: _, ...rest } = e
-  return { ...rest, path: outputFile(e.file) }
-}
-let agentRuns = 0
-/**
- * Chama uma ação para o agente: as que geram entram na fila da janela (e aparecem nela); o erro volta em inglês.
- * @param {string} name @param {any} input
- */
-async function mcpCall(name, input) {
-  working++
-  try {
-    /** @type {import('./engine/actions.mjs').CallContext} */
-    const ctx = { origin: 'mcp', confirm: askWindow }
-    // O alvo que a pessoa vê no cartão é o que a ação usa: nada de caminho escondido no nome (revisão de segurança).
-    const unsafe = unsafeTarget(name, input)
-    if (unsafe) throw new ActionError('invalid', `Invalid input for ${name}: ${unsafe}`, [unsafe])
-    if (!creates.has(name)) return await actions.call(name, input, ctx)
-    // Entrada errada não chega a aparecer na fila.
-    const def = actions.list().find(d => d.name === name)
-    const errors = def ? check(def.input, input) : []
-    if (errors.length) throw new ActionError('invalid', `Invalid input for ${name}: ${errors.join('; ')}`, errors)
-    const run = `agent-${Date.now().toString(36)}-${++agentRuns}`
-    const about = String(input?.prompt ?? input?.text ?? input?.name ?? input?.file ?? '').slice(0, 200)
-    send('frames:agent-run', { run, view: name === 'video.generate' ? 'video' : 'image', label: tr('Agent: {0}', about) })
-    try {
-      const result = await startCreate(run, job => actions.call(name, input, { ...ctx, job }))
-      send('frames:agent-done', { run, entries: forScreen(entriesOf(result)) })
-      return result
-    } catch (err) {
-      send('frames:agent-done', { run, error: err instanceof Error ? err.message : String(err) })
-      throw err
-    }
-  } catch (err) {
-    if (err instanceof Error) err.message = inEnglish(err.message)
-    throw err
-  } finally {
+// FramesUI MCP (src/engine/mcphost.mjs): agentes de fora usam as ações do registro, desligado por padrão.
+const { startMcp, askWindow, close: closeMcp } = mcpHost({
+  data,
+  userData: app.getPath('userData'),
+  formats: Object.keys(FORMATS),
+  writeLog,
+  send,
+  getWin: () => win,
+  showWindow,
+  actions,
+  creates,
+  action,
+  startCreate,
+  startWork: () => working++,
+  endWork: () => {
     working--
     lastWork = Date.now()
-  }
-}
-/** @param {string} _name @param {unknown} result @returns {import('./engine/mcp.mjs').Content[]} */
-const present = (_name, result) => {
-  const entries = entriesOf(result)
-  const value = entries.length ? (Array.isArray(result) ? entries.map(forAgent) : forAgent(entries[0])) : result
-  return [{ type: 'text', text: value === undefined ? 'Done.' : JSON.stringify(value) }]
-}
-/** Miniatura de um resultado para o agente enxergar: no máximo 1024 px, em JPEG. @param {string} file */
-async function thumbnail(file) {
-  let image = /\.(png|jpe?g)$/i.test(file) ? nativeImage.createFromPath(file) : nativeImage.createEmpty()
-  if (image.isEmpty()) image = await nativeImage.createThumbnailFromPath(file, { width: 1024, height: 1024 })
-  const { width, height } = image.getSize()
-  const scale = Math.min(1, 1024 / Math.max(width, height, 1))
-  if (scale < 1) image = image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'good' })
-  return image.toJPEG(85).toString('base64')
-}
-/** @type {import('./engine/mcp.mjs').ExtraTool[]} */
-const agentTools = [
-  {
-    name: 'history_search',
-    description: 'Find results in the FramesUI history, newest first: text in the prompt or model, kind, favorites. Each entry has the path of its file.',
-    risk: 'read',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        query: { type: 'string', maxLength: 200 },
-        kind: { enum: ['image', 'video'] },
-        favorites: { type: 'boolean' },
-        limit: { type: 'integer', minimum: 1, maximum: 50 },
-        offset: { type: 'integer', minimum: 0 },
-      },
-      additionalProperties: false,
-    },
-    run: args => {
-      const query = String(args?.query ?? '').toLowerCase().trim()
-      const found = readHistory().filter(
-        e =>
-          (!args?.kind || (e.kind ?? 'image') === args.kind) /* imagem não tem kind */ &&
-          (!args?.favorites || e.fav) &&
-          (!query || [e.prompt, e.english, e.model, e.file].some(s => String(s ?? '').toLowerCase().includes(query))),
-      )
-      const offset = Math.max(0, Math.round(Number(args?.offset)) || 0)
-      const limit = Math.min(50, Math.max(1, Math.round(Number(args?.limit)) || 20))
-      return [{ type: 'text', text: JSON.stringify({ total: found.length, offset, entries: found.slice(offset, offset + limit).map(forAgent) }) }]
-    },
   },
-  {
-    name: 'history_image',
-    description: 'Look at a result from the history (a video shows its first frame), with its details.',
-    risk: 'read',
-    inputSchema: { type: 'object', properties: { file: { type: 'string', maxLength: 300 } }, required: ['file'], additionalProperties: false },
-    run: async args => {
-      const name = path.basename(String(args?.file ?? ''))
-      const entry = readHistory().find(e => e.file === name)
-      if (!entry || !existsSync(outputFile(name))) throw new Error('That result is not in the history.')
-      return [
-        { type: 'image', data: await thumbnail(outputFile(name)), mimeType: 'image/jpeg' },
-        { type: 'text', text: JSON.stringify(forAgent(entry)) },
-      ]
-    },
-  },
-]
-
-/** @type {import('node:net').Server | null} */
-let mcpServer = null
-/** Ligações abertas e as já provadas (agentes ligados). */
-const mcpSockets = new Set()
-const mcpLinked = new Set()
-const tellLinks = () => send('frames:agent-links', mcpLinked.size)
-function startMcp() {
-  if (mcpServer) return
-  if (!readToken(userData)) newToken(userData)
-  const server = nodeNet.createServer(socket => {
-    if (mcpSockets.size >= MAX_LINKS) return socket.destroy()
-    mcpSockets.add(socket)
-    socket.on('error', () => {})
-    socket.on('close', () => {
-      mcpSockets.delete(socket)
-      if (mcpLinked.delete(socket)) tellLinks()
-    })
-    const token = readToken(userData)
-    if (!token) return socket.destroy()
-    acceptLink(socket, token).then(
-      () => {
-        mcpLinked.add(socket)
-        tellLinks()
-        writeLog('MCP: an agent connected.')
-        const mcp = createMcpServer({ defs: () => actions.list(), tips: hints(Object.keys(FORMATS)), extra: agentTools, call: mcpCall, present, onCall: noteActivity, version: app.getVersion() })
-        readLines(
-          socket,
-          msg =>
-            void mcp
-              .handle(msg)
-              .then(reply => reply && !socket.destroyed && writeLine(socket, reply))
-              .catch(err => writeLog(`MCP: ${err instanceof Error ? err.message : String(err)}`)),
-          err => {
-            writeLog(`MCP: ${err.message}`)
-            socket.destroy()
-          },
-        )
-      },
-      err => writeLog(`MCP: connection refused (${err.message})`),
-    )
-  })
-  server.on('error', err => {
-    writeLog(`MCP: ${err.message}`)
-    if (mcpServer === server) mcpServer = null
-  })
-  server.listen(pipeName(userData))
-  mcpServer = server
-  writeLog('MCP: on.')
-}
-function stopMcp() {
-  mcpServer?.close()
-  mcpServer = null
-  for (const s of mcpSockets) /** @type {import('node:net').Socket} */ (s).destroy()
-  mcpSockets.clear()
-  mcpLinked.clear()
-  // Ponte já configurada não liga mais até a pessoa ligar de novo (um token novo).
-  dropToken(userData)
-  for (const finish of asks.values()) finish(false)
-  writeLog('MCP: off.')
-}
-/** Como ligar um agente: o trecho para o arquivo de configuração e a linha do Claude Code, com os caminhos deste PC. */
-function mcpSetup() {
-  // No app instalado a ponte fica fora do pacote (asarUnpack): o executável em modo Node lê o arquivo direto.
-  const script = path.join(dir, 'mcp', 'stdio.mjs').replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`)
-  /** @type {Record<string, string>} */
-  const env = { ELECTRON_RUN_AS_NODE: '1', FRAMES_MCP_DIR: userData, ...(app.isPackaged ? {} : { FRAMES_MCP_APP: app.getAppPath() }) }
-  const json = JSON.stringify({ mcpServers: { framesui: { command: process.execPath, args: [script], env } } }, null, 2)
-  const claude = `claude mcp add framesui --scope user ${Object.entries(env)
-    .map(([k, v]) => `-e "${k}=${v}"`)
-    .join(' ')} -- "${process.execPath}" "${script}"`
-  return { json, claude }
-}
-const agentsState = () => ({ on: readSettings().mcp, links: mcpLinked.size, setup: mcpSetup(), activity: (activity ??= readActivity()).slice(0, 50) })
-action('frames:agents', { name: 'agents.state', description: 'Whether outside agents (MCP) are on, how to connect one, and what they did.', risk: 'read', ui: true, input: obj() }, agentsState)
-action(
-  'frames:set-agents',
-  { name: 'agents.set', description: 'Turn outside agents (MCP) on or off.', risk: 'system', ui: true, args: ['on'], input: obj({ on: bool }, ['on']) },
-  ({ on }) => {
-    writeSettings({ ...readSettings(), mcp: !!on })
-    if (on) startMcp()
-    else stopMcp()
-    return agentsState()
-  },
-)
-action(
-  'frames:agent-answer',
-  { name: 'agents.answer', description: "Answer an outside agent's request in the window: allow or not.", risk: 'system', ui: true, args: ['id', 'ok'], input: obj({ id: str(64), ok: bool }, ['id', 'ok']) },
-  ({ id, ok }) => {
-    asks.get(String(id))?.(ok === true)
-  },
-)
+  readHistory,
+  outputFile,
+  forScreen,
+  readSettings,
+  writeSettings,
+})
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'frames', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } }])
 
@@ -2642,6 +2350,6 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => app.quit())
 app.on('quit', () => {
-  mcpServer?.close()
+  closeMcp()
   engine?.stop()
 })

@@ -80,3 +80,19 @@ test('o que o limite antigo cortou volta, lido de dentro dos arquivos', () => {
   // Histórico estragado (vazio): volta tudo o que tem o pedido dentro do arquivo.
   assert.deepEqual(recoverCut([], out, '').map(e => e.file), ['Frames_nova.png', 'Frames_video_1_.mp4', 'Frames_antiga.png'])
 })
+
+test('configurações da tela no histórico: só objeto simples e pequeno', async () => {
+  const { keepParams } = await import('../src/engine/history.mjs')
+  assert.deepEqual(keepParams({ kind: 'image', ui: { prompt: 'a' } }), { kind: 'image', ui: { prompt: 'a' } })
+  assert.equal(keepParams(null), undefined)
+  assert.equal(keepParams([1, 2]), undefined)
+  assert.equal(keepParams({ big: 'x'.repeat(20_001) }), undefined)
+})
+test('PNG com transparência: pelo tipo de cor do cabeçalho', async () => {
+  const { pngHasAlpha } = await import('../src/engine/history.mjs')
+  const png = type => Uint8Array.from({ length: 33 }, (_, i) => (i === 0 ? 0x89 : i === 25 ? type : 0))
+  assert.equal(pngHasAlpha(png(6)), true, 'cor com alfa')
+  assert.equal(pngHasAlpha(png(4)), true, 'cinza com alfa')
+  assert.equal(pngHasAlpha(png(2)), false, 'cor sem alfa')
+  assert.equal(pngHasAlpha(Uint8Array.from([0xff, 0xd8])), false, 'JPG')
+})

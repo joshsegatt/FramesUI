@@ -120,10 +120,11 @@ export interface AppRequest {
 }
 
 /** Papel de uma foto nas Referências: a pessoa, o estilo ou o produto que a imagem nova mantém. */
-export type RefKind = 'character' | 'style' | 'product'
+// Das constantes do motor: uma lista só, para a tela e o processo principal não divergirem.
+export type RefKind = (typeof import('../engine/reference.mjs').REF_KINDS)[number]
 /** Formatos do Expandir e luzes do Trocar a luz (os mesmos de src/engine/expand.mjs e relight.mjs). */
-export type ExpandFormat = 'more' | '1:1' | '4:3' | '3:4' | '16:9' | '9:16'
-export type Light = 'golden' | 'overcast' | 'studio' | 'night' | 'neon' | 'spotlight'
+export type ExpandFormat = (typeof import('../engine/expand.mjs').EXPAND_FORMATS)[number]
+export type Light = import('../engine/relight.mjs').Light
 /** Uma foto das Referências: do histórico (file), do PC (image, com tamanho) ou a mesma de antes (imageName, com tamanho). */
 export type RefImage = { kind: RefKind } & ({ file: string } | { image: Uint8Array; name: string; width: number; height: number } | { imageName: string; width: number; height: number })
 export interface ReferenceParams {

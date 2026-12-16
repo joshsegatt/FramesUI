@@ -1,0 +1,1226 @@
+{
+  "editWhole": {
+    "in": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "a.png"
+      }
+    },
+    "crop": {
+      "class_type": "ImageCrop",
+      "inputs": {
+        "image": [
+          "in",
+          0
+        ],
+        "x": 0,
+        "y": 0,
+        "width": 1344,
+        "height": 768
+      }
+    },
+    "ready": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "crop",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 1344,
+        "height": 768,
+        "crop": "disabled"
+      }
+    },
+    "model": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux-2-klein-4b-fp8.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "clip": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_4b_fp8_mixed.safetensors",
+        "type": "flux2",
+        "device": "default"
+      }
+    },
+    "vae": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "flux2-vae.safetensors"
+      }
+    },
+    "text": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "clip",
+          0
+        ],
+        "text": "make the cup red. Change only what was asked."
+      }
+    },
+    "none": {
+      "class_type": "ConditioningZeroOut",
+      "inputs": {
+        "conditioning": [
+          "text",
+          0
+        ]
+      }
+    },
+    "photoLatent": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "ready",
+          0
+        ],
+        "vae": [
+          "vae",
+          0
+        ]
+      }
+    },
+    "photoYes": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "text",
+          0
+        ],
+        "latent": [
+          "photoLatent",
+          0
+        ]
+      }
+    },
+    "photoNo": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "none",
+          0
+        ],
+        "latent": [
+          "photoLatent",
+          0
+        ]
+      }
+    },
+    "start": {
+      "class_type": "EmptyFlux2LatentImage",
+      "inputs": {
+        "width": 1344,
+        "height": 768,
+        "batch_size": 1
+      }
+    },
+    "noise": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 7
+      }
+    },
+    "sampler": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      }
+    },
+    "steps": {
+      "class_type": "Flux2Scheduler",
+      "inputs": {
+        "steps": 4,
+        "width": 1344,
+        "height": 768
+      }
+    },
+    "guide": {
+      "class_type": "CFGGuider",
+      "inputs": {
+        "model": [
+          "model",
+          0
+        ],
+        "positive": [
+          "photoYes",
+          0
+        ],
+        "negative": [
+          "photoNo",
+          0
+        ],
+        "cfg": 1
+      }
+    },
+    "run": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "noise",
+          0
+        ],
+        "guider": [
+          "guide",
+          0
+        ],
+        "sampler": [
+          "sampler",
+          0
+        ],
+        "sigmas": [
+          "steps",
+          0
+        ],
+        "latent_image": [
+          "start",
+          0
+        ]
+      }
+    },
+    "decode": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "run",
+          0
+        ],
+        "vae": [
+          "vae",
+          0
+        ]
+      }
+    },
+    "before": {
+      "class_type": "PreviewImage",
+      "inputs": {
+        "images": [
+          "ready",
+          0
+        ]
+      }
+    },
+    "after": {
+      "class_type": "PreviewImage",
+      "inputs": {
+        "images": [
+          "decode",
+          0
+        ]
+      }
+    }
+  },
+  "editPainted": {
+    "in": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "a.png"
+      }
+    },
+    "crop": {
+      "class_type": "ImageCrop",
+      "inputs": {
+        "image": [
+          "in",
+          0
+        ],
+        "x": 136,
+        "y": 21,
+        "width": 448,
+        "height": 448
+      }
+    },
+    "ready": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "crop",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 1024,
+        "height": 1024,
+        "crop": "disabled"
+      }
+    },
+    "model": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux-2-klein-4b-fp8.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "clip": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_4b_fp8_mixed.safetensors",
+        "type": "flux2",
+        "device": "default"
+      }
+    },
+    "vae": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "flux2-vae.safetensors"
+      }
+    },
+    "text": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "clip",
+          0
+        ],
+        "text": "Remove the bike in image 1, at the place and size shown by image 2. The scene of image 1 continues naturally behind and around it. Keep the rest of image 1 identical."
+      }
+    },
+    "none": {
+      "class_type": "ConditioningZeroOut",
+      "inputs": {
+        "conditioning": [
+          "text",
+          0
+        ]
+      }
+    },
+    "photoLatent": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "ready",
+          0
+        ],
+        "vae": [
+          "vae",
+          0
+        ]
+      }
+    },
+    "photoYes": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "text",
+          0
+        ],
+        "latent": [
+          "photoLatent",
+          0
+        ]
+      }
+    },
+    "photoNo": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "none",
+          0
+        ],
+        "latent": [
+          "photoLatent",
+          0
+        ]
+      }
+    },
+    "mask": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "m.png"
+      }
+    },
+    "markLatent": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "mask",
+          0
+        ],
+        "vae": [
+          "vae",
+          0
+        ]
+      }
+    },
+    "markYes": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "photoYes",
+          0
+        ],
+        "latent": [
+          "markLatent",
+          0
+        ]
+      }
+    },
+    "markNo": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "photoNo",
+          0
+        ],
+        "latent": [
+          "markLatent",
+          0
+        ]
+      }
+    },
+    "room": {
+      "class_type": "LoadImageMask",
+      "inputs": {
+        "image": "r.png",
+        "channel": "red"
+      }
+    },
+    "start": {
+      "class_type": "SetLatentNoiseMask",
+      "inputs": {
+        "samples": [
+          "photoLatent",
+          0
+        ],
+        "mask": [
+          "room",
+          0
+        ]
+      }
+    },
+    "noise": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 8
+      }
+    },
+    "sampler": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      }
+    },
+    "steps": {
+      "class_type": "Flux2Scheduler",
+      "inputs": {
+        "steps": 4,
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    "guide": {
+      "class_type": "CFGGuider",
+      "inputs": {
+        "model": [
+          "model",
+          0
+        ],
+        "positive": [
+          "markYes",
+          0
+        ],
+        "negative": [
+          "markNo",
+          0
+        ],
+        "cfg": 1
+      }
+    },
+    "run": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "noise",
+          0
+        ],
+        "guider": [
+          "guide",
+          0
+        ],
+        "sampler": [
+          "sampler",
+          0
+        ],
+        "sigmas": [
+          "steps",
+          0
+        ],
+        "latent_image": [
+          "start",
+          0
+        ]
+      }
+    },
+    "decode": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "run",
+          0
+        ],
+        "vae": [
+          "vae",
+          0
+        ]
+      }
+    },
+    "before": {
+      "class_type": "PreviewImage",
+      "inputs": {
+        "images": [
+          "ready",
+          0
+        ]
+      }
+    },
+    "after": {
+      "class_type": "PreviewImage",
+      "inputs": {
+        "images": [
+          "decode",
+          0
+        ]
+      }
+    }
+  },
+  "expand": {
+    "in": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "a.png"
+      }
+    },
+    "fit": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "in",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 1024,
+        "height": 1024,
+        "crop": "disabled"
+      }
+    },
+    "pad": {
+      "class_type": "ImagePadForOutpaint",
+      "inputs": {
+        "image": [
+          "fit",
+          0
+        ],
+        "left": 400,
+        "top": 0,
+        "right": 400,
+        "bottom": 0,
+        "feathering": 0
+      }
+    },
+    "model": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux-2-klein-4b-fp8.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "clip": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_4b_fp8_mixed.safetensors",
+        "type": "flux2",
+        "device": "default"
+      }
+    },
+    "vae": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "flux2-vae.safetensors"
+      }
+    },
+    "text": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "clip",
+          0
+        ],
+        "text": "Zoom out: show more of the scene around image 1, continuing it naturally beyond its borders with the same style, light and perspective. In the new areas: a wider beach. Keep the content of image 1 identical, at the center."
+      }
+    },
+    "none": {
+      "class_type": "ConditioningZeroOut",
+      "inputs": {
+        "conditioning": [
+          "text",
+          0
+        ]
+      }
+    },
+    "photoLatent": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "fit",
+          0
+        ],
+        "vae": [
+          "vae",
+          0
+        ]
+      }
+    },
+    "photoYes": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "text",
+          0
+        ],
+        "latent": [
+          "photoLatent",
+          0
+        ]
+      }
+    },
+    "photoNo": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "none",
+          0
+        ],
+        "latent": [
+          "photoLatent",
+          0
+        ]
+      }
+    },
+    "padLatent": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "pad",
+          0
+        ],
+        "vae": [
+          "vae",
+          0
+        ]
+      }
+    },
+    "room": {
+      "class_type": "GrowMask",
+      "inputs": {
+        "mask": [
+          "pad",
+          1
+        ],
+        "expand": 48,
+        "tapered_corners": true
+      }
+    },
+    "start": {
+      "class_type": "SetLatentNoiseMask",
+      "inputs": {
+        "samples": [
+          "padLatent",
+          0
+        ],
+        "mask": [
+          "room",
+          0
+        ]
+      }
+    },
+    "noise": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 9
+      }
+    },
+    "sampler": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      }
+    },
+    "steps": {
+      "class_type": "Flux2Scheduler",
+      "inputs": {
+        "steps": 4,
+        "width": 1824,
+        "height": 1024
+      }
+    },
+    "guide": {
+      "class_type": "CFGGuider",
+      "inputs": {
+        "model": [
+          "model",
+          0
+        ],
+        "positive": [
+          "photoYes",
+          0
+        ],
+        "negative": [
+          "photoNo",
+          0
+        ],
+        "cfg": 1
+      }
+    },
+    "run": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "noise",
+          0
+        ],
+        "guider": [
+          "guide",
+          0
+        ],
+        "sampler": [
+          "sampler",
+          0
+        ],
+        "sigmas": [
+          "steps",
+          0
+        ],
+        "latent_image": [
+          "start",
+          0
+        ]
+      }
+    },
+    "decode": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "run",
+          0
+        ],
+        "vae": [
+          "vae",
+          0
+        ]
+      }
+    },
+    "solid": {
+      "class_type": "SolidMask",
+      "inputs": {
+        "value": 1,
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    "soft": {
+      "class_type": "FeatherMask",
+      "inputs": {
+        "mask": [
+          "solid",
+          0
+        ],
+        "left": 32,
+        "top": 0,
+        "right": 32,
+        "bottom": 0
+      }
+    },
+    "paste": {
+      "class_type": "ImageCompositeMasked",
+      "inputs": {
+        "destination": [
+          "decode",
+          0
+        ],
+        "source": [
+          "fit",
+          0
+        ],
+        "x": 400,
+        "y": 0,
+        "resize_source": false,
+        "mask": [
+          "soft",
+          0
+        ]
+      }
+    },
+    "save": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "paste",
+          0
+        ],
+        "filename_prefix": "Frames_expand"
+      }
+    }
+  },
+  "reference": {
+    "model": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux-2-klein-4b-fp8.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "clip": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_4b_fp8_mixed.safetensors",
+        "type": "flux2",
+        "device": "default"
+      }
+    },
+    "vae": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "flux2-vae.safetensors"
+      }
+    },
+    "text": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "clip",
+          0
+        ],
+        "text": "Image 1 shows a person. Show this exact same person, with the same face, age, skin texture, hair, facial hair and eyes. At the beach. Render it in the same style as image 2: the same color palette, lighting, time of day, weather, mood and technique."
+      }
+    },
+    "none": {
+      "class_type": "ConditioningZeroOut",
+      "inputs": {
+        "conditioning": [
+          "text",
+          0
+        ]
+      }
+    },
+    "ref1In": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "p.png"
+      }
+    },
+    "ref1Fit": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "ref1In",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 928,
+        "height": 1152,
+        "crop": "disabled"
+      }
+    },
+    "ref1Latent": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "ref1Fit",
+          0
+        ],
+        "vae": [
+          "vae",
+          0
+        ]
+      }
+    },
+    "ref1Yes": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "text",
+          0
+        ],
+        "latent": [
+          "ref1Latent",
+          0
+        ]
+      }
+    },
+    "ref1No": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "none",
+          0
+        ],
+        "latent": [
+          "ref1Latent",
+          0
+        ]
+      }
+    },
+    "ref2In": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "s.png"
+      }
+    },
+    "ref2Fit": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "ref2In",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 1024,
+        "height": 1024,
+        "crop": "disabled"
+      }
+    },
+    "ref2Latent": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "ref2Fit",
+          0
+        ],
+        "vae": [
+          "vae",
+          0
+        ]
+      }
+    },
+    "ref2Yes": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "ref1Yes",
+          0
+        ],
+        "latent": [
+          "ref2Latent",
+          0
+        ]
+      }
+    },
+    "ref2No": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "ref1No",
+          0
+        ],
+        "latent": [
+          "ref2Latent",
+          0
+        ]
+      }
+    },
+    "start": {
+      "class_type": "EmptyFlux2LatentImage",
+      "inputs": {
+        "width": 1024,
+        "height": 1280,
+        "batch_size": 1
+      }
+    },
+    "noise": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 10
+      }
+    },
+    "sampler": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      }
+    },
+    "steps": {
+      "class_type": "Flux2Scheduler",
+      "inputs": {
+        "steps": 4,
+        "width": 1024,
+        "height": 1280
+      }
+    },
+    "guide": {
+      "class_type": "CFGGuider",
+      "inputs": {
+        "model": [
+          "model",
+          0
+        ],
+        "positive": [
+          "ref2Yes",
+          0
+        ],
+        "negative": [
+          "ref2No",
+          0
+        ],
+        "cfg": 1
+      }
+    },
+    "run": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "noise",
+          0
+        ],
+        "guider": [
+          "guide",
+          0
+        ],
+        "sampler": [
+          "sampler",
+          0
+        ],
+        "sigmas": [
+          "steps",
+          0
+        ],
+        "latent_image": [
+          "start",
+          0
+        ]
+      }
+    },
+    "decode": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "run",
+          0
+        ],
+        "vae": [
+          "vae",
+          0
+        ]
+      }
+    },
+    "save": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "decode",
+          0
+        ],
+        "filename_prefix": "Frames_ref"
+      }
+    }
+  },
+  "relight": {
+    "in": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "a.png"
+      }
+    },
+    "crop": {
+      "class_type": "ImageCrop",
+      "inputs": {
+        "image": [
+          "in",
+          0
+        ],
+        "x": 0,
+        "y": 0,
+        "width": 1344,
+        "height": 768
+      }
+    },
+    "ready": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "crop",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 1344,
+        "height": 768,
+        "crop": "disabled"
+      }
+    },
+    "model": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux-2-klein-4b-fp8.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "clip": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_4b_fp8_mixed.safetensors",
+        "type": "flux2",
+        "device": "default"
+      }
+    },
+    "vae": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "flux2-vae.safetensors"
+      }
+    },
+    "text": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "clip",
+          0
+        ],
+        "text": "Relight this photo with clean soft studio lighting from a large softbox, neutral white balance. Keep everything else identical: the same subjects, faces, poses, objects, materials, composition and camera angle. Change only the lighting, shadows and reflections."
+      }
+    },
+    "none": {
+      "class_type": "ConditioningZeroOut",
+      "inputs": {
+        "conditioning": [
+          "text",
+          0
+        ]
+      }
+    },
+    "photoLatent": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "ready",
+          0
+        ],
+        "vae": [
+          "vae",
+          0
+        ]
+      }
+    },
+    "photoYes": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "text",
+          0
+        ],
+        "latent": [
+          "photoLatent",
+          0
+        ]
+      }
+    },
+    "photoNo": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "none",
+          0
+        ],
+        "latent": [
+          "photoLatent",
+          0
+        ]
+      }
+    },
+    "start": {
+      "class_type": "EmptyFlux2LatentImage",
+      "inputs": {
+        "width": 1344,
+        "height": 768,
+        "batch_size": 1
+      }
+    },
+    "noise": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 11
+      }
+    },
+    "sampler": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      }
+    },
+    "steps": {
+      "class_type": "Flux2Scheduler",
+      "inputs": {
+        "steps": 4,
+        "width": 1344,
+        "height": 768
+      }
+    },
+    "guide": {
+      "class_type": "CFGGuider",
+      "inputs": {
+        "model": [
+          "model",
+          0
+        ],
+        "positive": [
+          "photoYes",
+          0
+        ],
+        "negative": [
+          "photoNo",
+          0
+        ],
+        "cfg": 1
+      }
+    },
+    "run": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "noise",
+          0
+        ],
+        "guider": [
+          "guide",
+          0
+        ],
+        "sampler": [
+          "sampler",
+          0
+        ],
+        "sigmas": [
+          "steps",
+          0
+        ],
+        "latent_image": [
+          "start",
+          0
+        ]
+      }
+    },
+    "decode": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "run",
+          0
+        ],
+        "vae": [
+          "vae",
+          0
+        ]
+      }
+    },
+    "after": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "decode",
+          0
+        ],
+        "filename_prefix": "Frames_light"
+      }
+    }
+  }
+}

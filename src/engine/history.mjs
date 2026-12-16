@@ -33,6 +33,13 @@ export function readEntries(file, outputDir) {
   }
 }
 
+/** Configurações da tela, como vieram: só objeto simples e pequeno vai para o histórico. @param {unknown} p */
+export const keepParams = p => {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return undefined
+  const json = JSON.stringify(p)
+  return json.length <= 20_000 ? JSON.parse(json) : undefined
+}
+
 /** @param {string} file @param {Entry[]} list */
 export const writeEntries = (file, list) => writeWhole(file, JSON.stringify(list))
 
@@ -45,6 +52,9 @@ export function writeWhole(file, text) {
     writeFileSync(file, text) // antivírus ou outro programa segurando o arquivo: grava direto
   }
 }
+
+/** PNG com transparência (cinza ou cor com alfa, no cabeçalho). @param {Uint8Array} bytes */
+export const pngHasAlpha = bytes => bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6)
 
 /** Largura e altura de um PNG, lidas do cabeçalho. @param {Uint8Array} bytes */
 export const pngSize = bytes => {
