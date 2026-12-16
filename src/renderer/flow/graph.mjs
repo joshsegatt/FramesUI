@@ -2,6 +2,7 @@
 // Lógica pura do editor de nós: catálogo do motor, grafo do editor <-> pedido do motor.
 // Sem React e sem Electron, para rodar nos testes com `node --test`.
 import { tr } from '../../i18n.mjs'
+import { rebrand } from '../../engine/templates.mjs'
 
 /**
  * @typedef {{ kind: 'int' | 'float' | 'text' | 'bool' | 'combo' | 'color' | 'raw', accepts: string, default: unknown, min?: number, max?: number, step?: number,
@@ -16,8 +17,9 @@ import { tr } from '../../i18n.mjs'
  * @typedef {Record<string, { class_type: string, inputs: Record<string, unknown> }>} Prompt
  */
 
-// O motor fala em nome próprio em textos e no prefixo padrão dos arquivos; no Frames o nome é Frames.
-const rebrand = (/** @type {unknown} */ s) => String(s ?? '').replace(/ComfyUI/g, 'Frames')
+// O motor fala em nome próprio em textos (rebrand: FramesUI) e no prefixo padrão dos arquivos. O prefixo continua Frames_ (de
+// propósito: quem atualiza não perde a sequência dos nomes).
+const prefix = (/** @type {unknown} */ s) => String(s ?? '').replace(/ComfyUI/g, 'Frames')
 
 const typeOf = (/** @type {any} */ spec) => (Array.isArray(spec?.[0]) ? 'COMBO' : String(spec?.[0] ?? '*'))
 
@@ -62,7 +64,7 @@ function parseInput(name, optional, spec) {
     // control_after_generate: o editor do ComfyUI guarda um valor extra logo depois ("randomize"), que precisa ser pulado ao importar.
     return { ...base, widget: { kind: type === 'INT' ? 'int' : 'float', accepts: type, default: clamp(opts.default) ?? min ?? 0, min, max, step, control: !!opts.control_after_generate } }
   }
-  if (type === 'STRING') return { ...base, widget: { kind: 'text', accepts: 'STRING', default: rebrand(opts.default), multiline: !!opts.multiline } }
+  if (type === 'STRING') return { ...base, widget: { kind: 'text', accepts: 'STRING', default: prefix(opts.default), multiline: !!opts.multiline } }
   if (type === 'BOOLEAN') return { ...base, widget: { kind: 'bool', accepts: 'BOOLEAN', default: !!opts.default } }
   // Campos especiais do motor (cor, curva, recorte...): têm valor próprio, não são ligação.
   if ('socketless' in opts || 'default' in opts) {

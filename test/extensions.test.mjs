@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { EXTENSIONS, extensionArgs, extensionsFor, packDigest, protectedPins, requirementsOf, startWithExtensions } from '../src/engine/extensions.mjs'
+import { EXTENSIONS, extensionArgs, extensionsFor, librariesStale, packDigest, protectedPins, requirementsOf, startWithExtensions } from '../src/engine/extensions.mjs'
 
 /** Pasta temporária com arquivos. */
 function folder(files) {
@@ -145,6 +145,31 @@ test('modo seguro: sem ligar com as extensões, tenta sem a última e depois sem
     assert.equal(tried.length, 1, 'uma tentativa só')
     const kept = JSON.parse(readFileSync(path.join(home, 'data', 'frames-extensions.json'), 'utf8'))
     assert.equal(kept.installed.B.enabled, true, 'B continua ligada')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('motor atualizado: a foto das bibliotecas de outra versão pede reinstalar as das extensões', () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'frames-libs-'))
+  try {
+    const work = path.join(home, 'data', 'extensions')
+    mkdirSync(path.join(home, 'engine', '.venv', process.platform === 'win32' ? 'Scripts' : 'bin'), { recursive: true })
+    writeFileSync(path.join(home, 'engine', '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python'), '')
+    mkdirSync(work, { recursive: true })
+    writeFileSync(path.join(work, 'base.txt'), 'pacote==1\n')
+    assert.equal(librariesStale(home), false, 'sem extensão instalada não há o que refazer')
+    mkdirSync(path.join(home, 'data', 'custom_nodes', 'Boa'), { recursive: true })
+    writeFileSync(path.join(home, 'data', 'frames-extensions.json'), JSON.stringify({ installed: { Boa: { commit: 'a', enabled: true } }, last: 'Boa' }))
+    writeFileSync(path.join(home, 'engine', 'comfyui_version.py'), '__version__ = "0.48.0"')
+    writeFileSync(path.join(work, 'base.tag'), 'v0.48.0')
+    assert.equal(librariesStale(home), false, 'foto da versão do motor instalado')
+    writeFileSync(path.join(work, 'base.tag'), 'v0.0.1')
+    assert.equal(librariesStale(home), true, 'foto de outra versão do motor')
+    writeFileSync(path.join(work, 'base.tag'), 'pending')
+    assert.equal(librariesStale(home), true, 'a volta das bibliotecas ficou pela metade: tenta de novo')
+    rmSync(path.join(work, 'base.tag'))
+    assert.equal(librariesStale(home), false, 'sem a versão: Python mais antigo que a foto é o mesmo de antes')
   } finally {
     rmSync(home, { recursive: true, force: true })
   }

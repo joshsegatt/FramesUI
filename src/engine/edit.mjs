@@ -81,27 +81,62 @@ export function cropPaint(paint, imageWidth, imageHeight, box, width, height) {
   return { data, width, height }
 }
 
-/** A folga em volta da pintura onde o modelo pode mexer: cabe o ombro que ficou de fora do traço e a sombra do objeto. @param {Paint} paint @returns {Paint} */
-export function roomAround(paint) {
+/**
+ * A folga em volta da pintura onde o modelo pode mexer: cabe o ombro que ficou de fora do traço e a sombra do objeto. reach: quantas
+ * vezes a folga base (o modo Texto usa uma curta, 0,5: com a folga larga o Klein escrevia fora da placa pintada, em 1 de 3).
+ * @param {Paint} paint @param {number} [reach] @returns {Paint}
+ */
+export function roomAround(paint, reach = 3) {
   const { width, height } = paint
   const b = bounds(paint)
   if (!b) return paint
-  const room = Math.round(Math.min(48, Math.max(12, Math.max(b.width, b.height) * 0.12)) * 3)
+  const room = Math.max(2, Math.round(Math.min(48, Math.max(12, Math.max(b.width, b.height) * 0.12)) * reach))
   const data = grow(Uint8Array.from(paint.data, v => (v > 127 ? 1 : 0)), width, height, room, true).map(v => v * 255)
   return { data, width, height }
 }
 
+export const KLEIN_MODEL = 'flux-2-klein-4b-fp8.safetensors'
+export const KLEIN_VAE = 'flux2-vae.safetensors'
+
+/**
+ * Carregadores e texto do FLUX.2 Klein, iguais em toda ferramenta que usa ele (Editar, Expandir, Trocar a luz, Referências).
+ * none: o lado sem texto, para o guia (cfg 1 no destilado).
+ * @param {string} encoder @param {string} text @returns {Prompt}
+ */
+export const kleinBase = (encoder, text) => ({
+  model: { class_type: 'UNETLoader', inputs: { unet_name: KLEIN_MODEL, weight_dtype: 'default' } },
+  clip: { class_type: 'CLIPLoader', inputs: { clip_name: encoder, type: 'flux2', device: 'default' } },
+  vae: { class_type: 'VAELoader', inputs: { vae_name: KLEIN_VAE } },
+  text: { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text } },
+  none: { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['text', 0] } },
+})
+
+/**
+ * O amostrador do Klein destilado (4 passos, euler, cfg 1) até a imagem decodificada em "decode". O latente de partida é o nó
+ * "start", que cada ferramenta monta.
+ * @param {{ seed: number, width: number, height: number, positive: string, negative: string }} p @returns {Prompt}
+ */
+export const kleinSample = ({ seed, width, height, positive, negative }) => ({
+  noise: { class_type: 'RandomNoise', inputs: { noise_seed: seed } },
+  sampler: { class_type: 'KSamplerSelect', inputs: { sampler_name: 'euler' } },
+  steps: { class_type: 'Flux2Scheduler', inputs: { steps: EDIT_STEPS, width, height } },
+  guide: { class_type: 'CFGGuider', inputs: { model: ['model', 0], positive: [positive, 0], negative: [negative, 0], cfg: 1 } },
+  run: { class_type: 'SamplerCustomAdvanced', inputs: { noise: ['noise', 0], guider: ['guide', 0], sampler: ['sampler', 0], sigmas: ['steps', 0], latent_image: ['start', 0] } },
+  decode: { class_type: 'VAEDecode', inputs: { samples: ['run', 0], vae: ['vae', 0] } },
+})
+
 /**
  * Pedido ao motor: recorta, edita e devolve o recorte de antes e o de depois (na pasta temporária).
- * @param {{ image: string, mask: string | null, room: string | null, encoder: string, text: string, seed: number, plan: ReturnType<typeof editPlan> }} p
- *   image, mask (a pintura) e room (a folga dela): nomes na pasta de entrada; encoder: o modelo de texto
+ * @param {{ image: string, mask: string | null, room: string | null, encoder: string, text: string, seed: number, plan: ReturnType<typeof editPlan>, rules?: string }} p
+ *   image, mask (a pintura) e room (a folga dela): nomes na pasta de entrada; encoder: o modelo de texto; rules: o que vem depois do
+ *   pedido (o modo Texto diz que o texto é literal e aparece uma vez)
  * @returns {Prompt}
  */
-export function editPrompt({ image, mask, room, encoder, text, seed, plan }) {
+export function editPrompt({ image, mask, room, encoder, text, seed, plan, rules = '' }) {
   const ask = text.trim().replace(/[.\s]+$/, '')
-  const how = mask
+  const how = (mask
     ? `${ask.charAt(0).toUpperCase()}${ask.slice(1)} in image 1, at the place and size shown by image 2. The scene of image 1 continues naturally behind and around it. Keep the rest of image 1 identical.`
-    : `${ask}. Change only what was asked.`
+    : `${ask}. Change only what was asked.`) + (rules ? ` ${rules}` : '')
   /** Cada imagem entra como referência nos dois lados, o do texto e o vazio. @param {string} id @param {string} from @param {string[]} after nós de condicionamento de onde continua */
   const reference = (id, from, after) => ({
     [`${id}Latent`]: { class_type: 'VAEEncode', inputs: { pixels: [from, 0], vae: ['vae', 0] } },
@@ -113,22 +148,13 @@ export function editPrompt({ image, mask, room, encoder, text, seed, plan }) {
     in: { class_type: 'LoadImage', inputs: { image } },
     crop: { class_type: 'ImageCrop', inputs: { image: ['in', 0], ...plan.box } },
     ready: { class_type: 'ImageScale', inputs: { image: ['crop', 0], upscale_method: 'lanczos', width: plan.width, height: plan.height, crop: 'disabled' } },
-    model: { class_type: 'UNETLoader', inputs: { unet_name: 'flux-2-klein-4b-fp8.safetensors', weight_dtype: 'default' } },
-    clip: { class_type: 'CLIPLoader', inputs: { clip_name: encoder, type: 'flux2', device: 'default' } },
-    vae: { class_type: 'VAELoader', inputs: { vae_name: 'flux2-vae.safetensors' } },
-    text: { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text: how } },
-    none: { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['text', 0] } },
+    ...kleinBase(encoder, how),
     ...reference('photo', 'ready', ['text', 'none']),
     ...(mask ? { mask: { class_type: 'LoadImage', inputs: { image: mask } }, ...reference('mark', 'mask', ['photoYes', 'photoNo']) } : {}),
     ...(room
       ? { room: { class_type: 'LoadImageMask', inputs: { image: room, channel: 'red' } }, start: { class_type: 'SetLatentNoiseMask', inputs: { samples: ['photoLatent', 0], mask: ['room', 0] } } }
       : { start: { class_type: 'EmptyFlux2LatentImage', inputs: { width: plan.width, height: plan.height, batch_size: 1 } } }),
-    noise: { class_type: 'RandomNoise', inputs: { noise_seed: seed } },
-    sampler: { class_type: 'KSamplerSelect', inputs: { sampler_name: 'euler' } },
-    steps: { class_type: 'Flux2Scheduler', inputs: { steps: EDIT_STEPS, width: plan.width, height: plan.height } },
-    guide: { class_type: 'CFGGuider', inputs: { model: ['model', 0], positive: [`${last}Yes`, 0], negative: [`${last}No`, 0], cfg: 1 } },
-    run: { class_type: 'SamplerCustomAdvanced', inputs: { noise: ['noise', 0], guider: ['guide', 0], sampler: ['sampler', 0], sigmas: ['steps', 0], latent_image: ['start', 0] } },
-    decode: { class_type: 'VAEDecode', inputs: { samples: ['run', 0], vae: ['vae', 0] } },
+    ...kleinSample({ seed, width: plan.width, height: plan.height, positive: `${last}Yes`, negative: `${last}No` }),
     before: { class_type: 'PreviewImage', inputs: { images: ['ready', 0] } },
     after: { class_type: 'PreviewImage', inputs: { images: ['decode', 0] } },
   }
@@ -363,4 +389,70 @@ function spread(c, known, w, h) {
   const out = new Float32Array(c)
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (!known[i]) out[i] = sample(low, lw, lh, x, y)
   return out
+}
+
+/**
+ * O que mudou numa edição, na imagem inteira, com no máximo 1024 de lado (a tela mostra por cima do resultado). alpha: o quanto cada
+ * ponto do recorte mudou (o de findEdit), no tamanho do plano; whole: a edição tomou a imagem toda.
+ * @param {Uint8Array} alpha @param {ReturnType<typeof editPlan>} plan @param {number} width @param {number} height
+ * @returns {{ data: Uint8Array, width: number, height: number }}
+ */
+export function changedMask(alpha, plan, width, height) {
+  const k = Math.min(1, 1024 / Math.max(width, height))
+  const [w, h] = [Math.max(1, Math.round(width * k)), Math.max(1, Math.round(height * k))]
+  const data = new Uint8Array(w * h)
+  const { box } = plan
+  for (let y = 0; y < h; y++) {
+    const iy = ((y + 0.5) / h) * height
+    if (iy < box.y || iy >= box.y + box.height) continue
+    const cy = Math.min(plan.height - 1, Math.floor(((iy - box.y) / box.height) * plan.height))
+    for (let x = 0; x < w; x++) {
+      const ix = ((x + 0.5) / w) * width
+      if (ix < box.x || ix >= box.x + box.width) continue
+      const cx = Math.min(plan.width - 1, Math.floor(((ix - box.x) / box.width) * plan.width))
+      data[y * w + x] = alpha[cy * plan.width + cx]
+    }
+  }
+  return { data, width: w, height: h }
+}
+
+/**
+ * O recorte como vai ficar depois da colagem (a original com o pedaço editado por cima, pela transparência da colagem): é o que o
+ * modo Texto manda o modelo de visão ler, e não o recorte cru do modelo (que tinha texto que a colagem deixava de fora).
+ * @param {Pixels} before @param {{ patch: Uint8Array, alpha: Uint8Array }} found @returns {Uint8Array} 4 bytes por pixel
+ */
+export function blendPatch(before, { patch, alpha }) {
+  const out = new Uint8Array(before.data.length)
+  for (let i = 0; i < alpha.length; i++) {
+    const a = alpha[i] / 255
+    for (let k = 0; k < 3; k++) out[i * 4 + k] = Math.round(before.data[i * 4 + k] * (1 - a) + patch[i * 4 + k] * a)
+    out[i * 4 + 3] = 255
+  }
+  return out
+}
+
+/**
+ * Colagem do modo Texto: a área pintada inteira (com uma borda curta e suave), sem o filtro do findEdit. O texto é a mudança que a
+ * pessoa pediu ali, e o filtro, feito para objetos, deixava letras de fora ("SALE 50%" virou "50%" perto de um rosto). Se o modelo
+ * escreveu fora da placa, a leitura do que foi colado acusa e vem outra tentativa. also: o que mudou encostado na pintura (a
+ * transparência do findEdit), somado: a letra que passa um pouco da borda pintada entra inteira ("FRAMES" saía "FRAM").
+ * @param {Pixels} after @param {Paint} paint pintura no recorte, em qualquer tamanho @param {Uint8Array | null} [also]
+ * @returns {{ patch: Uint8Array, alpha: Uint8Array, whole: false }}
+ */
+export function paintedPatch(after, paint, also = null) {
+  const { width, height } = after
+  const [w, h] = [Math.ceil(width / 2), Math.ceil(height / 2)]
+  let area = new Uint8Array(w * h)
+  for (let y = 0, i = 0; y < h; y++)
+    for (let x = 0; x < w; x++, i++) area[i] = paint.data[Math.min(paint.height - 1, Math.floor(((y + 0.5) / h) * paint.height)) * paint.width + Math.min(paint.width - 1, Math.floor(((x + 0.5) / w) * paint.width))] > 127 ? 1 : 0
+  area = grow(area, w, h, Math.max(2, Math.round(Math.min(w, h) * 0.012)), true)
+  const soft = blur(Float32Array.from(area, v => v * 255), w, h, 2)
+  const patch = new Uint8Array(after.data)
+  const alpha = new Uint8Array(width * height)
+  for (let y = 0, i = 0; y < height; y++)
+    for (let x = 0; x < width; x++, i++) {
+      patch[i * 4 + 3] = 255
+      alpha[i] = Math.max(also?.[i] ?? 0, Math.round(Math.min(255, sample(soft, w, h, x, y))))
+    }
+  return { patch, alpha, whole: false }
 }

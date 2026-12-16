@@ -9,8 +9,12 @@ import { pngText } from '../renderer/flow/import.mjs'
  * Uma geração no histórico. graph é o pedido exato que foi ao motor, engine a versão dele e params as configurações da tela:
  * com isso o resultado pode ser refeito, variado ou aberto no editor de nós. english: o que o modelo recebeu, quando o texto foi traduzido.
  * Edição: mask é a pintura (na pasta de entrada) e startSize o tamanho da original, para editar de novo com outra seed.
+ * Expandir e Trocar a luz: o pedido de cada uma (formato, luz, o texto da pessoa e o que foi ao modelo), para refazer com outra seed.
  * @typedef {{ file: string, prompt: string, english?: string, seed: number, steps: number, cfg: number, width: number, height: number, model: string, seconds: number, at: number,
- *   fav?: boolean, kind?: 'video', tool?: 'upscale' | 'cutout' | 'edit', mask?: string | null, startSize?: [number, number], factor?: 2 | 4, duration?: number, graph?: Record<string, unknown>, engine?: string, params?: Record<string, unknown>, startImage?: string | null }} Entry
+ *   fav?: boolean, kind?: 'video', tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop', mask?: string | null,
+ *   expand?: { format: import('./expand.mjs').ExpandFormat, anchor?: import('./expand.mjs').ExpandAnchor, text: string, english?: string }, light?: { name: import('./relight.mjs').Light | null, text: string, english?: string, from?: import('./relight.mjs').LightFrom }, startSize?: [number, number], factor?: 2 | 4, duration?: number, graph?: Record<string, unknown>, engine?: string, params?: Record<string, unknown>, startImage?: string | null, parent?: string, carousel?: string, slide?: number,
+ *   backdrop?: { kind: import('./backdrop.mjs').Backdrop, color?: string, text?: string, english?: string },
+ *   saved?: string, changed?: string, lettering?: { text: string, read: string | null, ok: boolean | null, tries: number } }} Entry
  */
 
 /** Histórico do disco, só com o que ainda existe na pasta de saída. @param {string} file @param {string} outputDir @returns {Entry[]} */
@@ -31,9 +35,18 @@ export function readEntries(file, outputDir) {
   }
 }
 
-/** Grava ao lado e troca no fim: o arquivo de antes só sai quando o novo está inteiro. @param {string} file @param {Entry[]} list */
-export function writeEntries(file, list) {
-  const text = JSON.stringify(list)
+/** Configurações da tela, como vieram: só objeto simples e pequeno vai para o histórico. @param {unknown} p */
+export const keepParams = p => {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return undefined
+  const json = JSON.stringify(p)
+  return json.length <= 20_000 ? JSON.parse(json) : undefined
+}
+
+/** @param {string} file @param {Entry[]} list */
+export const writeEntries = (file, list) => writeWhole(file, JSON.stringify(list))
+
+/** Grava ao lado e troca no fim: o arquivo de antes só sai quando o novo está inteiro. @param {string} file @param {string} text */
+export function writeWhole(file, text) {
   writeFileSync(`${file}.new`, text)
   try {
     renameSync(`${file}.new`, file)
@@ -41,6 +54,9 @@ export function writeEntries(file, list) {
     writeFileSync(file, text) // antivírus ou outro programa segurando o arquivo: grava direto
   }
 }
+
+/** PNG com transparência (cinza ou cor com alfa, no cabeçalho). @param {Uint8Array} bytes */
+export const pngHasAlpha = bytes => bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6)
 
 /** Largura e altura de um PNG, lidas do cabeçalho. @param {Uint8Array} bytes */
 export const pngSize = bytes => {

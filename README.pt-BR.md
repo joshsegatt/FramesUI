@@ -57,7 +57,7 @@ Antes de baixar qualquer coisa, o FramesUI confere o espaço e a placa e avisa s
 
 Ainda não tem modelo? O FramesUI indica um que cabe na sua placa: um clique baixa e já faz a primeira imagem. Os downloads usam várias conexões ao mesmo tempo, mostram a velocidade e o tempo que falta, e continuam de onde pararam se a internet cair.
 
-Descreva a imagem, escolha o formato e clique em **Gerar**. Embaixo de cada resultado fica o texto e o modelo que o geraram; **Variação** gera de novo com tudo igual e seed nova, e **Usar configurações** devolve tudo ao painel. Dá para clicar em **Gerar** várias vezes seguidas: os pedidos esperam na **Fila**, onde cada um pode ser cancelado. Se você for fazer outra coisa, o Windows avisa quando a fila termina.
+Descreva a imagem, escolha a proporção e clique em **Gerar imagem**. Embaixo de cada resultado fica o texto e o modelo que o geraram; **Variação** gera de novo com tudo igual e seed nova, e **Usar configurações** devolve tudo ao painel. Dá para clicar em **Gerar imagem** várias vezes seguidas: os pedidos esperam na **Fila**, onde cada um pode ser cancelado. Se você for fazer outra coisa, o Windows avisa quando a fila termina.
 
 <img src="site/public/media/pt-BR/result.jpg" alt="Resultado com texto, modelo e ações" width="100%">
 
@@ -67,7 +67,7 @@ Os modelos entendem melhor o inglês, então o FramesUI traduz o que você escre
 
 ### Estilos de estúdio
 
-Comece em segundos: cada estilo traz um exemplo pronto e acrescenta o que a foto precisa (luz, lente, acabamento). As artes dos cards foram geradas pelo próprio FramesUI.
+Seis estilos (Editorial, Cinema, Produto, Analógico, Anime e Monocromático): cada um traz um exemplo pronto e acrescenta o que a foto precisa (luz, lente, acabamento). As imagens dos cards foram geradas pelo próprio FramesUI.
 
 <img src="site/public/media/pt-BR/styles.jpg" alt="Vitrine de estilos" width="100%">
 
@@ -87,9 +87,11 @@ Mais de 270 fluxos do motor, organizados por objetivo: criar imagem, editar imag
 
 Tudo o que você gera fica no **Histórico**, sem limite, e dá para achar por uma palavra do texto ou pelo modelo. O que você marca com a estrela fica nos **Favoritos**.
 
+Cada resultado também fica salvo, organizado, numa pasta que você escolhe (por padrão `Imagens\FramesUI`): imagens, vídeos e GIFs em pastas separadas, uma por mês, com a data e o começo do que você pediu no nome do arquivo. Desligue o salvar automático para guardar só o que você salvar com o botão **Salvar**.
+
 ### Ampliar
 
-**Ampliar** aumenta um resultado, ou uma foto sua (arraste ou cole), em 2x ou 4x recriando o detalhe, e mostra a original e a ampliada lado a lado. Na primeira vez ele baixa o modelo que faz isso (3,7 GB).
+**Ampliar** aumenta um resultado, ou uma foto sua (arraste ou cole), em 2x ou 4x recriando o detalhe, e mostra a original e a ampliada lado a lado. Na primeira vez ele baixa o modelo que faz isso (3,7 GB). **Rápido** usa o Real-ESRGAN (67 MB): nítido em segundos em qualquer placa, o padrão nas placas com menos de 8 GB.
 
 <img src="site/public/media/pt-BR/upscale.jpg" alt="Original e ampliada lado a lado" width="100%">
 
@@ -97,17 +99,27 @@ Tudo o que você gera fica no **Histórico**, sem limite, e dá para achar por u
 
 Abra um resultado ou uma foto sua, clique em **Editar** e diga o que mudar: tire a bicicleta, troque a jaqueta por uma vermelha, escreva outra coisa na placa. Se quiser, pinte o lugar. O que fica fora da mudança continua com os pixels exatos da original. Leva cerca de 10 segundos numa placa de 16 GB e usa o FLUX.2 Klein 4B, cuja licença (Apache 2.0) permite uso comercial. O download é de 9 GB, ou 4 GB para quem já tem o Z-Image.
 
+**Texto** escreve as palavras exatas onde você pinta (uma placa, uma vitrine, uma caneca): um modelo de visão lê o que saiu e tenta de novo quando uma letra sai errada. **O que mudou** destaca a área que a edição mexeu, e **Última pintura** pinta o mesmo lugar de novo.
+
 ### Remover fundo
 
-**Remover fundo**, nas ações de um resultado ou de uma foto sua, recorta o assunto e salva um PNG transparente. Leva cerca de um segundo; na primeira vez ele baixa o modelo (410 MB).
+**Remover fundo**, nas ações de um resultado ou de uma foto sua, recorta o assunto e salva um PNG transparente. Leva cerca de um segundo; na primeira vez ele baixa o modelo (410 MB). **Fundo novo** põe atrás dele uma cor, o fundo original desfocado como no modo retrato do celular, ou um lugar que você descreve, com os pixels do assunto mantidos.
+
+### Expandir e Trocar a luz
+
+**Expandir** põe mais cena em volta da imagem, num formato novo (quadrado, vertical, widescreen) ou com mais espaço, e mantém os pixels da original no meio. **Trocar a luz** faz a mesma imagem com outra iluminação: hora dourada, noite, neon, estúdio ou uma que você descreve. Os dois usam o FLUX.2 Klein, o modelo do Editar, e levam poucos segundos.
 
 ### Comparar modelos
 
-Em **Comparar com**, na aba **Imagem**, escolha até mais três dos seus modelos. **Gerar** faz o mesmo pedido em cada um, com a mesma seed, e mostra os resultados lado a lado com o tempo de cada modelo. Todo resultado entra também no Histórico.
+Em **Comparar modelos**, na aba **Imagem**, escolha até mais três dos seus modelos. **Gerar** faz o mesmo pedido em cada um, com a mesma seed, e mostra os resultados lado a lado com o tempo de cada modelo. Todo resultado entra também no Histórico.
+
+### Referências
+
+Adicione até três fotos em **Referências**, na aba **Imagem**, e diga o que manter de cada uma: a pessoa, o estilo ou o produto. O FLUX.2 Klein gera uma imagem nova que mantém isso, como a mesma pessoa em outra cena ou o seu produto num anúncio.
 
 ### Vídeo
 
-Texto para vídeo e imagem para vídeo com o Wan 2.2 ou, com som, o LTX 2.3, em formato widescreen, vertical ou quadrado. Uma imagem inicial vira o primeiro quadro.
+Texto para vídeo e imagem para vídeo com o Wan 2.2 ou, com som, o LTX 2.3, em formato widescreen, vertical ou quadrado. Uma imagem inicial vira o primeiro quadro. **Fazer GIF** transforma um vídeo em GIF ou WebP animado, sem som, para mandar em qualquer lugar.
 
 <img src="site/public/media/pt-BR/video.jpg" alt="Vídeo gerado" width="100%">
 
@@ -119,7 +131,7 @@ Para quem quer montar o próprio fluxo: busca de nós, grupos, desfazer e refaze
 
 ### Seus modelos, sem mistério
 
-Tudo o que está no disco, com nome legível, tamanho, se cabe na placa e quais fluxos usam cada arquivo. Antes de remover, o FramesUI diz o que para de funcionar.
+Tudo o que está no disco, pelo que faz (criar, editar, vídeo, ferramentas), com a marca da empresa que fez, nome legível, tamanho, se cabe na placa e quais fluxos usam cada arquivo. Selos tirados do nome do arquivo dizem como os pesos estão guardados (FP8, INT8) e quais modelos são versões rápidas. Antes de remover, o FramesUI diz o que para de funcionar.
 
 <img src="site/public/media/pt-BR/models.jpg" alt="Página Modelos" width="100%">
 
@@ -128,6 +140,18 @@ Tudo o que está no disco, com nome legível, tamanho, se cabe na placa e quais 
 Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. O FramesUI confere o código toda vez que o motor liga e protege o PyTorch da sua placa na instalação.
 
 <img src="site/public/media/pt-BR/extensions.jpg" alt="Extensões" width="100%">
+
+### Carrossel
+
+Posts do Instagram com vários slides, do tema até os arquivos para subir. O modelo de texto local planeja os slides (o gancho na capa, uma ideia por slide, uma chamada no fim, a legenda e até 5 hashtags); o FLUX.2 Klein faz as imagens, todas no visual da capa que você escolhe entre 4 opções; e o FramesUI escreve o texto nelas, então as letras saem sempre certas e continuam editáveis. Você vê o post como ele aparece no celular e exporta `01.jpg`, `02.jpg`… em 1080×1350 com a legenda. As regras de segurança rodam no seu computador: tema impróprio é recusado, foto de pessoa precisa da autorização dela e todo arquivo leva a marca "feito com IA" que o Instagram lê. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/carousel).
+
+### Agente
+
+Peça com suas palavras: "deixa de noite e depois tira o fundo", ou "uma raposa na neve, 4 opções". O **Agente** planeja os passos com um modelo de texto no seu computador, mostra para você e só executa quando você confirma. Ele gera, edita, amplia, tira o fundo, expande, troca a luz e faz vídeo, e encadeia um passo no outro. Entende pedido escrito às pressas (erro de digitação, gíria, idiomas misturados), lembra da conversa ("agora em aquarela", "amplia a segunda"), escolhe o formato pela finalidade da imagem e só faz uma pergunta curta quando não há com o que trabalhar. Você vê o trabalho: a resposta sai escrita ao vivo, cada passo mostra a prévia do motor e, com o Qwen3-VL, ele olha a sua imagem antes de planejar e confere o resultado depois. Ele também consulta lugares e pessoas reais na Wikipédia, desligado até você ligar; só as palavras da busca saem do seu computador. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/agent).
+
+### Agentes de fora (MCP)
+
+Agentes de IA do seu computador, como o Claude Code, o Claude Desktop ou o Cursor, podem gerar, editar e ver seus resultados pelo MCP. Fica desligado até você ligar em Ajustes, nada fica aberto na rede, e baixar, apagar e mudar ajustes sempre pedem sua permissão na janela antes. [Como ligar um](https://joshsegatt.github.io/FramesUI/guide/agents).
 
 ---
 
@@ -180,6 +204,9 @@ npm run typecheck    # tipos
 npm run verify       # abre o app real, gera imagens e salva prints em .verify/
 npm run verify:first # primeira imagem, histórico grande e avisos, numa pasta de dados à parte
 npm run verify:lang  # passa por todos os idiomas no app real
+npm run verify:agent # o Agente no app real: plano, confirmação, execução
+npm run verify:carousel # um carrossel de 3 slides no app real: plano, capas, slides e exportação
+npm run eval:agent   # quantas vezes o modelo local planeja certo (70 pedidos em 8 idiomas)
 npm run bench        # desempenho do editor de nós com 315 nós
 npm run dist         # instalador do Windows em release/ (não publica nada)
 ```

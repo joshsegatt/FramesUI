@@ -33,8 +33,16 @@ export function fitOf(bytes: number, vramGb: number, ramGb: number): Fit | null 
 }
 
 // Por onde começar quem não tem nenhum modelo: boa qualidade, uso livre e o menor download que roda bem na maioria das placas.
-const STARTERS = ['image_z_image_turbo_int8', 'image_z_image_turbo', 'image_anima_base_v1']
-/** O modelo indicado para a primeira imagem: o primeiro da ordem acima que cabe bem; se nenhum couber, o menor da lista. */
+const STARTERS = ['image_z_image_turbo_int8', 'image_z_image_turbo']
+// Placa de até 8 GB: o FLUX.2 Klein 4B primeiro. São os arquivos do Editar (cerca de 9,4 GB, menor que o Z-Image), então o mesmo
+// download já serve a Imagem, Editar, Expandir, Trocar a luz, o modo Texto e o Carrossel, e cabe com folga.
+const SMALL_STARTERS = ['image_flux2_klein_text_to_image', ...STARTERS]
+export const SMALL_CARD = 8
+// Licença que limita o uso comercial (LICENSE_NOTES em image.mjs; o teste confere que as duas listas andam juntas):
+// o app nunca indica um destes como o primeiro modelo de alguém.
+export const RESTRICTED = ['image_anima_base_v1', 'image_anima_preview', 'image_qwen_image_2_1_turbo_t2i', 'image_krea2_turbo_t2i_int8']
+/** O modelo indicado para a primeira imagem: o primeiro da ordem acima que cabe bem; se nenhum couber, o menor de uso livre. */
 export function starterOf<T extends { name: string; size: number }>(list: T[], vramGb: number, ramGb: number): T | undefined {
-  return STARTERS.map(n => list.find(m => m.name === n)).find(m => m && fitOf(m.size, vramGb, ramGb)?.level === 'ok') ?? [...list].sort((a, b) => a.size - b.size)[0]
+  const free = list.filter(m => !RESTRICTED.includes(m.name))
+  return (vramGb && vramGb <= SMALL_CARD ? SMALL_STARTERS : STARTERS).map(n => free.find(m => m.name === n)).find(m => m && fitOf(m.size, vramGb, ramGb)?.level === 'ok') ?? [...free].sort((a, b) => a.size - b.size)[0]
 }

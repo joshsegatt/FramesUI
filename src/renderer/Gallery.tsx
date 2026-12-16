@@ -3,6 +3,7 @@ import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { modelName } from './fit'
 import { Mark3D } from './Mark3D'
 import { search } from './search'
+import { lightLabel } from './Retouch'
 import { tr, trn } from '../i18n.mjs'
 import type { Entry } from './frames'
 
@@ -16,11 +17,16 @@ export const facts = (e: Entry) =>
   [
     e.factor && tr('upscaled {0}x', e.factor),
     e.tool === 'cutout' && tr('no background'),
-    e.tool === 'edit' && tr('edited'),
+    e.tool === 'edit' && (e.lettering ? tr('text written') : tr('edited')),
+    e.tool === 'backdrop' && tr('new background'),
+    e.tool === 'loop' && tr('animated, no sound'),
+    e.tool === 'expand' && tr('expanded'),
+    e.tool === 'relight' && (e.light?.name ? tr('light: {0}', lightLabel(e.light.name)) : tr('new light')),
     `${e.width}×${e.height}`,
     e.kind === 'video' && e.duration && tr('{0}s of video', e.duration),
     e.steps && tr('{0} steps', e.steps),
-    e.tool !== 'cutout' && `seed ${e.seed}`,
+    // Seed só onde ela muda o resultado (o Real-ESRGAN e o recorte não sorteiam nada).
+    e.tool !== 'cutout' && e.tool !== 'loop' && !(e.tool === 'backdrop' && e.backdrop?.kind !== 'scene') && !(e.tool === 'upscale' && /ESRGAN/.test(e.model)) && tr('seed {0}', e.seed),
     e.seconds && `${e.seconds}s`, // item recuperado do limite antigo: o tempo não está no arquivo
   ]
     .filter(Boolean)

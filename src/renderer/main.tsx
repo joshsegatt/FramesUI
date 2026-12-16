@@ -3,6 +3,11 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { setLang } from '../i18n.mjs'
 import './styles.css'
+import './image.css'
+import './agent.css'
+import './templates.css'
+import './models.css'
+import './settings.css'
 
 setLang(window.api.lang.lang)
 document.documentElement.lang = window.api.lang.lang

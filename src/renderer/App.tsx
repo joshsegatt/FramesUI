@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import {
   CaretDown,
   Check,
+  CheckSquare,
   Copy,
   DiceFive,
   DotsThree,
@@ -11,25 +12,37 @@ import {
   Graph,
   Hash,
   Image as ImageIcon,
+  Images,
   PencilSimple,
   Play,
   Scissors,
+  SelectionBackground,
+  TextAa,
+  Eye,
   Queue,
+  Square,
   SquareHalf,
   Star,
   Stop,
   Trash,
+  X,
   type Icon as PhosphorIcon,
   type IconWeight,
+  Sparkle,
+  SlidersHorizontal,
+  ArrowRight,
+  Plus,
+  WarningCircle,
 } from '@phosphor-icons/react'
-import arquitetura from './assets/styles/arquitetura.jpg'
-import cinematico from './assets/styles/cinematico.jpg'
-import ilustracao from './assets/styles/ilustracao.jpg'
+import analogico from './assets/styles/analogico.jpg'
+import anime from './assets/styles/anime.jpg'
+import cinema from './assets/styles/cinema.jpg'
+import editorial from './assets/styles/editorial.jpg'
+import mono from './assets/styles/mono.jpg'
 import produto from './assets/styles/produto.jpg'
-import realista from './assets/styles/realista.jpg'
-import retrato from './assets/styles/retrato.jpg'
 import { FlowEditor } from './flow/FlowEditor'
-import { Editor, paintPng, type Stroke } from './Editor'
+import { Carousel } from './Carousel'
+import { Editor, grayToAlpha, paintPng, type SelectWhat, type Stroke } from './Editor'
 import { Mark3D } from './Mark3D'
 import { NavIcon, type NavIconName } from './NavIcon'
 import { Showcase } from './Showcase'
@@ -41,13 +54,22 @@ import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { newRun, onRunEvent, runState, STAGES, type Run } from './queue'
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
 import { cellOf, installedModels, liveRivals, MAX_COMPARE, settled, sharedSeed, toggleRival, TPL, type Slot } from './compare'
-import { Compare, UpscaleButton } from './Upscale'
-import { getLang, LANGS, msg, num, setLang, tr, trn } from '../i18n.mjs'
+import { Compare, UpscaleButton, Wipe, type Upscaler } from './Upscale'
+import { getLang, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { downloadText, paceText } from '../engine/speed.mjs'
+import { versionsOf } from './versions'
 import { VIDEO_SIZES } from '../engine/video.mjs'
-import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, GenerateParams, ImageModel, MemorySetting, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import { MAX_REFS } from '../engine/reference.mjs'
+import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
+import { LoopButton } from './Loop'
+import { AgentChat, keptTurns, liveTurns, restoreTurns, type AgentTurn } from './AgentChat'
+import { BackdropMenu, ExpandIcon, ExpandMenu, openMenu, RelightIcon, RelightMenu } from './Retouch'
+import { changedView } from './changed'
+import { AgentAsks } from './Agents'
+import { Settings } from './Settings'
+import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
-type View = 'image' | 'video' | 'flow' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
+type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
 const FORMATS = [
   { key: '16:9', label: msg('Widescreen'), w: 18, h: 10, size: [1344, 768] },
@@ -60,14 +82,24 @@ const FORMATS = [
 // key fica como nasceu, em português: está guardada no histórico de cada resultado.
 // Atalhos de estilo: acrescentam termos ao prompt na hora de gerar. As imagens foram geradas pelo motor (assets/styles/origem.json).
 const STYLES = [
-  { key: 'Foto realista', label: msg('Realistic photo'), hint: msg('Natural light, 50 mm, high detail'), img: realista, add: 'photorealistic, natural light, 50mm photo, high detail', example: 'a woman reading by a window on a rainy afternoon' },
-  { key: 'Cinemático', label: msg('Cinematic'), hint: msg('Neon, haze and film grain'), img: cinematico, add: 'cinematic still, dramatic lighting, shallow depth of field, film grain', example: 'a lone figure in a long coat on a wet neon street at night' },
-  { key: 'Produto', label: msg('Product'), hint: msg('Dark studio, rim light'), img: produto, add: 'studio product photo, clean background, softbox lighting, sharp focus', example: 'a matte black wristwatch on a dark stone slab' },
-  { key: 'Retrato', label: msg('Portrait photo'), hint: msg('85 mm, detailed skin'), img: retrato, add: 'portrait photo, 85mm lens, soft light, detailed skin', example: 'close portrait of an elderly fisherman with a grey beard' },
-  { key: 'Arquitetura', label: msg('Architecture'), hint: msg('Golden hour, wide angle'), img: arquitetura, add: 'architectural photography, wide angle, golden hour', example: 'a concrete modernist house with large glass windows in a pine forest' },
-  { key: 'Ilustração', label: msg('Illustration'), hint: msg('Clean lines, vivid colors'), img: ilustracao, add: 'digital illustration, clean lines, vibrant colors', example: 'a fox sleeping under a giant mushroom in an autumn forest' },
+  { key: 'Editorial', label: msg('Editorial'), hint: msg('Soft directional light, medium format'), img: editorial, add: 'editorial fashion photography, soft directional light, medium format, natural skin texture', example: 'portrait of a woman with short platinum hair and freckles against an olive green wall' },
+  { key: 'Cinema', label: msg('Cinema'), hint: msg('Anamorphic lens, film grain'), img: cinema, add: 'cinematic film still, anamorphic lens, dramatic lighting, shallow depth of field, film grain', example: 'a vintage silver coupe on a winding coastal road at sunset' },
+  { key: 'Produto de estúdio', label: msg('Product'), hint: msg('Studio light, sharp focus'), img: produto, add: 'high-end product photography, studio lighting, clean background, sharp focus', example: 'an amber perfume bottle with a gold cap on a travertine ledge in hard sunlight' },
+  { key: 'Analógico', label: msg('Analog'), hint: msg('35 mm film, grain and halation'), img: analogico, add: 'shot on 35mm analog film, Kodak Portra, film grain, halation, natural colors', example: 'a man in a long coat walking down a rainy Tokyo street at night' },
+  { key: 'Anime', label: msg('Anime'), hint: msg('Hand-painted, cel shading'), img: anime, add: 'anime film still, hand-painted background, cel shading, vibrant colors', example: 'a girl with an orange scarf in the wind under a blue summer sky' },
+  { key: 'Monocromático', label: msg('Monochrome'), hint: msg('Black and white, high contrast'), img: mono, add: 'black and white photography, high contrast, dramatic side light, fine grain', example: 'close portrait of an old fisherman with a white beard on a boat at sea' },
 ]
 
+
+// Estilos de antes do desenho de 2026-12-16: guardados no histórico de resultados antigos (key). Não aparecem para escolher; o nome é a própria key.
+const OLD_STYLES = [
+  { key: 'Foto realista', add: 'photorealistic, natural light, 50mm photo, high detail' },
+  { key: 'Cinemático', add: 'cinematic still, dramatic lighting, shallow depth of field, film grain' },
+  { key: 'Produto', add: 'studio product photo, clean background, softbox lighting, sharp focus' },
+  { key: 'Retrato', add: 'portrait photo, 85mm lens, soft light, detailed skin' },
+  { key: 'Arquitetura', add: 'architectural photography, wide angle, golden hour' },
+  { key: 'Ilustração', add: 'digital illustration, clean lines, vibrant colors' },
+].map(s => ({ ...s, label: s.key, hint: '', img: '', example: '' }))
 
 const VIDEO_FORMATS = [
   { key: '16:9', label: msg('Widescreen'), w: 18, h: 10 },
@@ -167,19 +199,28 @@ const icons = {
   download: DownloadSimple,
   caret: CaretDown,
   compare: SquareHalf,
+  box: Square,
+  boxOn: CheckSquare,
   cutout: Scissors,
   edit: PencilSimple,
+  refs: Images,
+  expand: ExpandIcon,
+  light: RelightIcon,
+  remove: X,
+  text: TextAa,
+  backdrop: SelectionBackground,
+  changed: Eye,
+  sparkle: Sparkle,
+  sliders: SlidersHorizontal,
+  arrow: ArrowRight,
+  plus: Plus,
+  warn: WarningCircle,
 } satisfies Record<string, PhosphorIcon>
 
 
 /** Abas de cima, na ordem em que aparecem. */
 const TABS: ('image' | 'video' | 'flow')[] = ['image', 'video', 'flow']
 
-const MEMORY_MODES: { key: MemorySetting; label: string; text: string }[] = [
-  { key: 'auto', label: msg('Automatic'), text: msg('Economy on cards with up to 8 GB; Maximum quality on larger ones.') },
-  { key: 'economy', label: msg('Economy'), text: msg('Model weights in fp8: uses about half the memory, with a small loss of detail.') },
-  { key: 'max', label: msg('Maximum quality'), text: msg("Weights at their original precision. What does not fit on the card stays in the PC's memory, more slowly.") },
-]
 
 /** Foto do PC aberta na tela. */
 type Photo = { url: string; bytes: Uint8Array; name: string; width: number; height: number }
@@ -200,8 +241,63 @@ export function App() {
   const [level, setLevel] = useState<'basic' | 'advanced'>('basic')
   const [prompt, setPrompt] = useState('')
   const [style, setStyle] = useState('')
+  // Comparar modelos fica atrás de um link até a pessoa abrir (ou já ter escolhido algum).
+  const [compareOpen, setCompareOpen] = useState(false)
   const [negative, setNegative] = useState('')
   const [model, setModel] = useState('')
+  // FramesUI Agent: a conversa e a imagem em que ele trabalha ficam aqui, para trocar de página sem perder.
+  const [agentTurns, setAgentTurns] = useState<AgentTurn[]>([])
+  // O que o agente faz enquanto pensa chega aqui, e não na página Agente: ela fecha quando a pessoa abre um resultado.
+  useEffect(() => window.api.onAgentLive(ev => setAgentTurns(all => liveTurns(all, ev))), [])
+  const [agentOpen, setAgentOpen] = useState<Entry | null>(null)
+  // Lateral só com os ícones (botão ao lado da marca); lembrada entre aberturas.
+  const [slim, setSlimState] = useState(() => localStorage.getItem('frames:slim') === '1')
+  const setSlim = (f: (s: boolean) => boolean) =>
+    setSlimState(s => {
+      const next = f(s)
+      localStorage.setItem('frames:slim', next ? '1' : '0')
+      return next
+    })
+  // O que o agente lembra e as conversas guardadas (data/frames-agent.json): a conversa volta ao abrir o app.
+  const [agentMemory, setAgentMemory] = useState<string[]>([])
+  const [agentChats, setAgentChats] = useState<AgentChatInfo[]>([])
+  const [agentChatId, setAgentChatId] = useState<string>(() => crypto.randomUUID())
+  const agentLoaded = useRef(false)
+  useEffect(() => {
+    window.api.agentChats().then(
+      d => {
+        setAgentMemory(d.memory)
+        setAgentChats(d.chats)
+        // Só retoma a última conversa se nenhuma começou enquanto a lista chegava (senão a nova seria gravada por cima da antiga).
+        if (d.last) {
+          const last = d.last
+          setAgentTurns(t => {
+            if (t.length) return t
+            setAgentChatId(last.id)
+            return restoreTurns(last.turns)
+          })
+        }
+        agentLoaded.current = true
+      },
+      () => (agentLoaded.current = true),
+    )
+  }, [])
+  // Guarda a conversa e a memória a cada mudança, com uma folga (o texto ao vivo muda muitas vezes por segundo).
+  useEffect(() => {
+    if (!agentLoaded.current) return
+    const t = setTimeout(() => {
+      const turns = keptTurns(agentTurns)
+      const title = agentTurns.find(x => x.role === 'person')?.text.slice(0, 80) ?? ''
+      void window.api
+        .agentChatSave({ id: agentChatId, title, turns, memory: agentMemory })
+        .then(() => window.api.agentChats())
+        .then(d => setAgentChats(d.chats))
+        .catch(() => {})
+    }, 800)
+    return () => clearTimeout(t)
+  }, [agentTurns, agentMemory, agentChatId])
+  // Tema que o Agente mandou para o Carrossel.
+  const [carouselStart, setCarouselStart] = useState<{ brief: string; slides?: number; at: number } | null>(null)
   const [format, setFormat] = useState('16:9')
   const [quality, setQuality] = useState<'draft' | 'full'>('full')
   const [steps, setSteps] = useState(25)
@@ -225,6 +321,8 @@ export function App() {
   const [shown, setShown] = useState<{ image: Entry | null; video: Entry | null }>({ image: null, video: null })
   const show = (e: Entry) => setShown(s => ({ ...s, [e.kind === 'video' ? 'video' : 'image']: e }))
   const [copied, setCopied] = useState(false)
+  // Aviso curto no pé da tela (o menu que pediu já fechou): "Imagem copiada".
+  const [toast, setToast] = useState('')
   // Aviso de fim para o leitor de tela (a linha de status só fala no começo, a cada 25% e no fim).
   const [announce, setAnnounce] = useState('')
   // Excluir pede confirmação no próprio rodapé do resultado.
@@ -255,24 +353,73 @@ export function App() {
   const [memoryBusy, setMemoryBusy] = useState(false)
   // Escrever em qualquer língua: ligado em Ajustes e com um modelo no PC que traduz.
   const [translate, setTranslate] = useState({ on: true, ready: false })
+  const [agentWeb, setAgentWeb] = useState(false)
+  // A consulta à Wikipédia do agente: lida ao abrir Ajustes (o Agente pode ter mudado), sem acordar o motor.
+  useEffect(() => {
+    if (view === 'settings') window.api.agentWeb().then(setAgentWeb, () => {})
+  }, [view])
   // Idioma escolhido em Ajustes ("auto": o do Windows). Trocar redesenha a tela na hora, sem perder o que está nela.
   const [langSetting, setLangSetting] = useState(window.api.lang.setting)
   // Ampliar: o modelo dele, a comparação com a original e a foto do PC aberta no palco.
   const [upscaler, setUpscaler] = useState<UpscaleInfo | null>(null)
   const [comparing, setComparing] = useState(true)
+  // Versões do resultado aberto (src/renderer/versions.ts): a faixa embaixo da legenda e o Ctrl+Z da tela.
+  const versionsRef = useRef<{ chain: Entry[]; next: Entry[] } | null>(null)
+  useEffect(() => {
+    const on = (e: globalThis.KeyboardEvent) => {
+      const v = versionsRef.current
+      const typing = e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement
+      if (!v || typing || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return
+      const to = e.shiftKey ? v.next.at(-1) : v.chain.at(-2)
+      if (!to) return
+      e.preventDefault()
+      openRef.current(to)
+    }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [])
+  // Segurar \ mostra a original de um resultado de ferramenta (como no Photoshop).
+  const [peek, setPeek] = useState(false)
+  useEffect(() => {
+    const typing = (e: globalThis.KeyboardEvent) => e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement
+    const down = (e: globalThis.KeyboardEvent) => e.key === '\\' && !e.repeat && !typing(e) && setPeek(true)
+    const up = (e: globalThis.KeyboardEvent) => e.key === '\\' && setPeek(false)
+    const blur = () => setPeek(false)
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', blur)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', blur)
+    }
+  }, [])
   // Remover fundo: o modelo dele e a imagem que espera o download (na primeira vez).
   const [cutter, setCutter] = useState<ToolInfo | null>(null)
   const [cutWait, setCutWait] = useState<{ from: Entry | Photo; downloading: boolean } | null>(null)
   const [photo, setPhoto] = useState<Photo | null>(null)
   // Editar: a imagem no palco com o pincel. url é uma cópia própria quando a imagem é uma foto do PC.
   const [editor, setEditor] = useState<EditInfo | null>(null)
+  // Seleção por clique no Editar (SAM 3.1): baixada na primeira vez.
+  const [picker, setPicker] = useState<{ template: string; size: number; missing: number } | null>(null)
+  const moreButton = useRef<HTMLButtonElement>(null)
   const [editing, setEditing] = useState<{ from: Entry | Photo; url: string; strokes: Stroke[] } | null>(null)
   const [editText, setEditText] = useState('')
+  const [editCount, setEditCount] = useState(1)
+  // Modo Texto do Editar: a frase exata, escrita na imagem e conferida (o campo de baixo vira o estilo dela).
+  const [letterMode, setLetterMode] = useState(false)
+  const [lettering, setLettering] = useState('')
+  // A pintura da última edição: "Última pintura" pinta o mesmo lugar de novo, numa imagem do mesmo formato.
+  const [lastPaint, setLastPaint] = useState<{ png: Uint8Array; ratio: number } | null>(null)
+  // "O que mudou": a vista pronta do resultado aberto (endereço blob).
+  const [changed, setChanged] = useState<{ file: string; url: string } | null>(null)
   // Extensão para abrir em destaque na tela Extensões (vinda do editor: "este fluxo precisa da extensão X").
   const [extFocus, setExtFocus] = useState<string | null>(null)
   // Modo App: um fluxo pronto aberto no modo simples, com os controles dele no painel.
   const [app, setApp] = useState<AppInfo | null>(null)
   const [appImages, setAppImages] = useState<Record<string, { url: string; bytes: Uint8Array | null; name: string }>>({})
+  // Referências: até 3 fotos (personagem, estilo ou produto) que o FLUX.2 Klein segue na próxima imagem. url é a miniatura.
+  const [refs, setRefs] = useState<{ id: string; url: string; ref: RefImage }[]>([])
   // Comparar modelos: os outros modelos escolhidos (além do do painel) e a grade da última comparação.
   const [rivals, setRivals] = useState<string[]>([])
   const [lineup, setLineup] = useState<{ prompt: string; slots: Slot[] } | null>(null)
@@ -298,6 +445,10 @@ export function App() {
   // tela mostra o último desta aba. No modo simples recém-aberto, nada: o palco mostra a capa do fluxo.
   const [opening, setOpening] = useState(true)
   const current = (isVideo ? shown.video : shown.image) ?? (appActive || opening ? null : (history.find(e => (e.kind === 'video') === isVideo) ?? null))
+  // O Editar aberto tem o seu próprio Ctrl+Z (a pintura): as versões só andam com ele fechado.
+  const versions = useMemo(() => (current && !isVideo ? versionsOf(history, current.file) : null), [current, isVideo, history])
+  // Imagem parada: as ferramentas de imagem (Editar, Ampliar, Remover fundo, Referência, Copiar) não valem para vídeo nem GIF.
+  const still = !!current && current.kind !== 'video' && current.tool !== 'loop'
   useEffect(() => {
     if (shown.image || shown.video || runs.length) setOpening(false)
   }, [shown, runs.length])
@@ -311,9 +462,13 @@ export function App() {
   // Aba Vídeo sem o modelo e sem vídeo escolhido: o aviso de baixar toma a tela (não há campo de texto).
   const videoGate = isVideo && !appActive && !videoStatus?.ready && !shown.video
   // Geração desta aba no palco: a que roda ou, se for de outra aba, a primeira que espera aqui.
-  const live = away === view ? undefined : runs.find(r => r.view === view)
+  // Geração de agente de fora (MCP, id "agent-"): fica na fila e no Histórico, sem tomar o palco de quem está usando a janela.
+  const live = away === view ? undefined : runs.find(r => r.view === view && !r.id.startsWith('agent-'))
   // Com o editor aberto, o texto e o botão são dele.
   const editOpen = !!editing && view === 'image' && !live
+  // Só com um resultado aberto e nada por cima: nem foto do PC, nem Editar (o dele desfaz a pintura), nem comparação, nem
+  // geração em andamento (a pintura de uma edição que falhar fica para tentar de novo). O editor de nós tem o seu Ctrl+Z.
+  versionsRef.current = editing || photo || lineupOpen || live || view !== 'image' ? null : versions
   // A grade da comparação toma o palco da aba Imagem enquanto não for fechada nem trocada por outro resultado.
   const showLineup = lineupOpen && !!lineup && view === 'image' && !editOpen && !photo
   const liveState = live && runState(runs, live, status?.engine ?? 'on', status?.flow ?? 0)
@@ -354,6 +509,9 @@ export function App() {
       window.api.onInstallStep(setStep),
       window.api.onUpdate(setUpdate),
       window.api.onRun(ev => setRuns(list => onRunEvent(list, ev))),
+      // Geração pedida por um agente (MCP): entra na fila como as da janela, sem tirar a pessoa do que ela está vendo.
+      window.api.onAgentRun(ev => setRuns(list => [...list, newRun(ev.run, ev.view, ev.label)])),
+      window.api.onAgentDone(ev => agentDoneRef.current(ev)),
       window.api.onOpen(e => openRef.current(e)),
     ]
     window.api.updateState().then(u => u && setUpdate(u)).catch(() => {})
@@ -369,6 +527,20 @@ export function App() {
     const timer = setInterval(read, 3000)
     return () => clearInterval(timer)
   }, [boot])
+
+  // Checkpoint ou LoRA posto na pasta pelo Explorador: ao voltar para a janela, as listas são lidas de novo.
+  const booted = !!boot
+  useEffect(() => {
+    if (!booted) return
+    const refresh = () =>
+      window.api
+        .modelLists()
+        // Sem mudança, o mesmo objeto: senão cada volta à janela refaria tudo que depende de boot (até o editor de nós).
+        .then(lists => lists && setBoot(b => (b && (b.models.join('\n') !== lists.models.join('\n') || b.loras.join('\n') !== lists.loras.join('\n')) ? { ...b, ...lists } : b)))
+        .catch(() => {})
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [booted])
 
   useEffect(() => {
     if (!boot) return
@@ -404,6 +576,7 @@ export function App() {
           setUpscaler(t.upscale)
           setCutter(t.cutout)
           setEditor(t.edit)
+          setPicker(t.pick)
         })
         .catch(() => {})
         .then(() => window.api.translator())
@@ -469,14 +642,17 @@ export function App() {
     app!.missing.length === 0 &&
     (!appHas('text') || prompt.trim().length > 0) &&
     app!.controls.filter(c => c.kind === 'image').every(c => appImages[c.id])
+  // Com fotos de referência, quem gera é o FLUX.2 Klein (o mesmo do Editar), e não o modelo do seletor.
+  const useRefs = view === 'image' && !appActive && level === 'basic' && refs.length > 0
   const canGenerate = appActive
     ? !!boot && appReady
-    : !!boot && prompt.trim().length > 0 && (isVideo ? !!videoStatus?.ready : !!model && (!tplName || tpl?.missing === 0))
+    : !!boot && prompt.trim().length > 0 && (isVideo ? !!videoStatus?.ready : useRefs ? !!editor && !editor.missing : !!model && (!tplName || tpl?.missing === 0))
   // Comparar: só na aba Imagem, sem fluxo aberto no modo simples e com o modelo do painel já no PC.
   const installed = installedModels(imageModels, boot?.models ?? [])
   const titleOf = (m: string) => (m.startsWith(TPL) ? (imageModels.find(t => TPL + t.name === m)?.title ?? m.slice(TPL.length)) : modelName(m))
-  const others = !isVideo && !appActive && level === 'basic' ? liveRivals(rivals, installed, model) : []
-  const chosenStyle = STYLES.find(s => s.key === style)
+  const others = !isVideo && !appActive && level === 'basic' && !useRefs ? liveRivals(rivals, installed, model) : []
+  // Estilo de um resultado antigo (antes de 2026-12-16): some dos cards, mas "Usar ajustes" repete o que ele acrescentava.
+  const chosenStyle = STYLES.find(s => s.key === style) ?? OLD_STYLES.find(s => s.key === style)
   const fmt = FORMATS.find(f => f.key === format)!
   const [outW, outH] = quality === 'draft' ? fmt.size.map(n => snap(n * 0.75)) : fmt.size
 
@@ -516,6 +692,15 @@ export function App() {
             ? (saved.request.images ?? {})
             : Object.fromEntries(Object.entries(appImages).map(([k, v]) => [k, v.bytes ? { bytes: v.bytes } : { name: v.name }]))
         finish(await window.api.runApp(run, request.template, { ...request, images, params: { kind: 'app', request, ui } }))
+        return
+      }
+      if (saved ? saved.kind === 'reference' : useRefs) {
+        // Variação: as mesmas fotos, que já estão na pasta de entrada do motor, e seed nova.
+        const { refs: kept = [], ...base } = saved?.kind === 'reference' ? saved.request : { refs: [] }
+        const request: Omit<ReferenceParams, 'params' | 'refs'> =
+          saved?.kind === 'reference' ? { ...base, seed: null } as Omit<ReferenceParams, 'params' | 'refs'> : { prompt: prompt.trim(), add, format, quality, seed: seed === '' ? null : Number(seed) }
+        const sent: RefImage[] = saved?.kind === 'reference' ? kept : refs.map(r => r.ref)
+        finish(await window.api.reference(run, { ...request, refs: sent, params: { kind: 'reference', request, ui } }))
         return
       }
       if (saved ? saved.kind === 'video' : isVideo) {
@@ -640,11 +825,35 @@ export function App() {
     const [first] = entries
     addSaved(entries)
     if (awayRef.current !== (first.kind === 'video' ? 'video' : 'image')) transition(() => show(first))
-    setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'edit' ? tr('Done: image edited.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
+    setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'edit' ? tr('Done: image edited.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool === 'loop' ? tr('Done: animation ready.') : first.tool === 'expand' ? tr('Done: image expanded.') : first.tool === 'relight' ? tr('Done: light changed.') : first.tool === 'backdrop' ? tr('Done: new background.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
+  }
+
+  // Agente de fora terminou: o resultado entra no histórico (Recentes), sem trocar o que está no palco; a falha fica com o agente.
+  const agentDoneRef = useRef((_ev: { run: string; entries?: Entry[] }) => {})
+  agentDoneRef.current = ev => {
+    if (ev.entries?.length) addSaved(ev.entries)
+    leave(ev.run)
+  }
+
+  // GIF ou WebP animado de um vídeo do histórico. A animação é uma imagem: o andamento e o resultado ficam na aba Imagem.
+  async function makeLoop(from: Entry, format: LoopFormat, size: LoopSize) {
+    const run = crypto.randomUUID()
+    setError('')
+    setAnnounce('')
+    enqueue(newRun(run, 'image', tr('Animation: {0}', from.prompt), { title: format === 'gif' ? tr('Making the GIF') : tr('Making the animated WebP'), image: from.startImage ? inputSrc(from.startImage) : '' }))
+    go('image')
+    try {
+      finish([await window.api.loop(run, { file: from.file, format, size })])
+    } catch (err) {
+      setError(message(err))
+    } finally {
+      leave(run)
+    }
   }
 
   // Ferramentas (Ampliar, Remover fundo) num resultado ou na foto do PC que está no palco.
-  async function useTool(from: Entry | Photo, title: string, label: string, call: (run: string, source: ToolSource) => Promise<Entry>): Promise<boolean> {
+  /** many: uma de várias (Editar com 2 ou 4 versões); quem chamou decide o erro e a foto no fim, se nenhuma deu certo. */
+  async function useTool(from: Entry | Photo, title: string, label: string, call: (run: string, source: ToolSource) => Promise<Entry>, many = false): Promise<boolean> {
     const saved = 'file' in from
     const run = crypto.randomUUID()
     setLineupOpen(false)
@@ -657,20 +866,68 @@ export function App() {
       finish([await call(run, saved ? { file: from.file } : { image: from.bytes, name: from.name, width: from.width, height: from.height })])
       return true
     } catch (err) {
+      if (many) return false
       setError(message(err))
+      // Falhou ou foi cancelada: a foto do PC volta ao palco, em vez de sumir e precisar ser escolhida de novo.
+      if (!saved) {
+        setPhoto(now => now ?? { ...from, url: URL.createObjectURL(new Blob([from.bytes as BlobPart])) })
+        setAway('image')
+      }
       return false
     } finally {
       leave(run)
       if (!saved) URL.revokeObjectURL(image)
     }
   }
+  // Referências: foto do PC, resultado do histórico ou a foto aberta no palco. Começa como estilo; o papel muda no painel.
+  // O painel só existe na aba Imagem, sem fluxo pronto aberto: escolher uma referência fecha o fluxo de imagem e vai para lá.
+  const addRef = (url: string, ref: RefImage) => {
+    setRefs(list => (list.length >= MAX_REFS ? list : [...list, { id: crypto.randomUUID(), url, ref }]))
+    setLevel('basic')
+    if (app?.app === 'image') closeApp()
+    if (view !== 'image') go('image')
+  }
+  const clearRefs = () =>
+    setRefs(list => {
+      for (const r of list) if (r.url.startsWith('blob:')) URL.revokeObjectURL(r.url)
+      return []
+    })
+  async function pickRef(file: File | undefined) {
+    const p = file && (await readPhoto(file))
+    if (p) addRef(p.url, { kind: 'style', image: p.bytes, name: p.name, width: p.width, height: p.height })
+  }
+  const useAsRef = (from: Entry | Photo) =>
+    'file' in from
+      ? addRef(src(from), { kind: 'style', file: from.file })
+      : addRef(URL.createObjectURL(new Blob([from.bytes as BlobPart])), { kind: 'style', image: from.bytes, name: from.name, width: from.width, height: from.height })
+  const removeRef = (id: string) =>
+    setRefs(list => {
+      const gone = list.find(r => r.id === id)
+      if (gone?.url.startsWith('blob:')) URL.revokeObjectURL(gone.url)
+      return list.filter(r => r.id !== id)
+    })
+  const kindOf = (id: string, kind: RefKind) => setRefs(list => list.map(r => (r.id === id ? { ...r, ref: { ...r.ref, kind } } : r)))
   const nameOf = (from: Entry | Photo) => ('file' in from ? from.prompt : from.name)
-  const upscale = (factor: 2 | 4, from: Entry | Photo) =>
-    useTool(from, tr('Upscaling'), tr('Upscale {0}x: {1}', factor, nameOf(from)), (run, source) => window.api.upscale(run, { factor, ...source }))
+  const upscale = (factor: 2 | 4, from: Entry | Photo, engine?: Upscaler) =>
+    useTool(from, tr('Upscaling'), tr('Upscale {0}x: {1}', factor, nameOf(from)), (run, source) => window.api.upscale(run, { factor, ...(engine ? { engine } : {}), ...source }))
+  /** Seleção pelo motor no Editar: a máscara cinza vira área pintada (alfa), pronta para a pintura. */
+  async function selectIn(from: Entry | Photo, what: SelectWhat): Promise<string | null> {
+    try {
+      const source = 'file' in from ? { file: from.file } : { image: from.bytes, width: from.width, height: from.height }
+      const gray = await window.api.select(typeof what === 'string' ? { ...source, what } : { ...source, what: 'point', x: what.x, y: what.y })
+      const mask = await grayToAlpha(gray)
+      if (!mask) setError(typeof what === 'string' ? tr('Nothing to select was found in this image.') : tr('No object found there. Try clicking closer to the middle of it.'))
+      return mask
+    } catch (err) {
+      setError(message(err))
+      return null
+    }
+  }
   const startEdit = (from: Entry | Photo) => {
     closeEdit()
     setError('')
     setEditText('')
+    setLettering('')
     setEditing({ from, url: 'file' in from ? src(from) : URL.createObjectURL(new Blob([from.bytes as BlobPart])), strokes: [] })
     setAway('image')
   }
@@ -678,15 +935,30 @@ export function App() {
     if (editing?.url.startsWith('blob:')) URL.revokeObjectURL(editing.url)
     setEditing(null)
   }
-  const canEdit = !!editing && !!editText.trim() && editor?.missing === 0
+  const canEdit = !!editing && (!!editText.trim() || (letterMode && !!lettering.trim())) && editor?.missing === 0
   async function runEdit() {
     if (!editing || !canEdit) return
     const { from, strokes } = editing
     const text = editText.trim()
+    const words = letterMode ? lettering.trim() : ''
     const paint = await paintPng(strokes, from.width, from.height)
-    const ok = await useTool(from, tr('Editing'), tr('Edit: {0}', text), (run, source) => window.api.edit(run, { ...source, text, paint }))
+    if (paint) setLastPaint({ png: paint, ratio: from.width / from.height })
+    // Várias versões: cada uma entra na fila com outra seed; basta uma dar certo para a pintura sair.
+    const many = editCount > 1
+    const runs = Array.from({ length: editCount }, () => useTool(from, words ? tr('Writing the text') : tr('Editing'), words ? tr('Text: {0}', words) : tr('Edit: {0}', text), (run, source) => window.api.edit(run, { ...source, text, paint, ...(words ? { lettering: words } : {}) }), many))
+    const ok = (await Promise.all(runs)).some(Boolean)
+    // Nenhuma das versões saiu: o aviso e a foto do PC voltam uma vez só.
+    if (many && !ok) {
+      setError(tr('The edit did not come out. Try again.'))
+      if (!('file' in from)) setPhoto(now => now ?? { ...from, url: URL.createObjectURL(new Blob([from.bytes as BlobPart])) })
+    }
     // Falhou ou foi cancelada: a pintura e o texto continuam lá para tentar de novo.
-    if (ok) setEditing(now => (now?.from === from ? null : now))
+    if (ok)
+      setEditing(now => {
+        if (now?.from !== from) return now
+        if (now.url.startsWith('blob:')) URL.revokeObjectURL(now.url) // a cópia da foto do PC não serve mais
+        return null
+      })
     else setAway('image')
   }
   // Na primeira vez falta o modelo: a imagem espera o download e segue sozinha.
@@ -761,16 +1033,73 @@ export function App() {
         {tr('Edit')}
       </button>
     )
+  // Fundo novo atrás de um recorte: cor, a foto desfocada ou um lugar descrito (Klein); a variação refaz a cena com outra seed.
+  const backdrop = (from: Entry, kind: Backdrop, value: string) =>
+    void useTool(from, tr('Changing the background'), tr('New background: {0}', nameOf(from)), run =>
+      window.api.backdrop(run, { file: from.file, kind, ...(kind === 'color' ? { color: value } : kind === 'scene' ? { text: value } : {}) }),
+    )
+  const backdropAgain = (entry: Entry) => void useTool(entry, tr('Changing the background'), tr('New background: {0}', entry.prompt), run => window.api.backdrop(run, { again: entry.file }))
+  /** Liga e desliga "O que mudou" no resultado aberto. */
+  async function toggleChanged(entry: Entry) {
+    if (changed?.file === entry.file) {
+      URL.revokeObjectURL(changed.url)
+      return setChanged(null)
+    }
+    try {
+      const url = await changedView(src(entry), inputSrc(String(entry.changed)))
+      setComparing(false)
+      setChanged(now => {
+        if (now) URL.revokeObjectURL(now.url)
+        return { file: entry.file, url }
+      })
+    } catch {
+      setError(tr('Could not show what changed in this edit.'))
+    }
+  }
   const editAgain = (entry: Entry) => void useTool(entry, tr('Editing'), tr('Edit: {0}', entry.prompt), run => window.api.edit(run, { again: entry.file }))
+  // Expandir e Trocar a luz: o Klein refaz a imagem inteira; a variação usa a mesma original e o mesmo pedido.
+  const expand = (from: Entry | Photo, format: ExpandFormat, text: string, anchor: ExpandAnchor) =>
+    void useTool(from, tr('Expanding'), tr('Expand: {0}', nameOf(from)), (run, source) => window.api.expand(run, { ...source, format, text, anchor }))
+  const relight = (from: Entry | Photo, light: Light | null, text: string, lightFrom: LightFrom | null) =>
+    void useTool(from, tr('Changing the light'), tr('Relight: {0}', nameOf(from)), (run, source) => window.api.relight(run, { ...source, light, text, ...(lightFrom ? { from: lightFrom } : {}) }))
+  const retouchAgain = (entry: Entry) =>
+    void (entry.tool === 'expand'
+      ? useTool(entry, tr('Expanding'), tr('Expand: {0}', entry.prompt), run => window.api.expand(run, { again: entry.file }))
+      : useTool(entry, tr('Changing the light'), tr('Relight: {0}', entry.prompt), run => window.api.relight(run, { again: entry.file })))
+  const retouchMenus = (from: Entry | Photo) =>
+    editor && (
+      <>
+        <ExpandMenu
+          key={`expand-${'file' in from ? from.file : from.url}`}
+          id="expand"
+          width={from.width}
+          height={from.height}
+          info={editor}
+          download={modelDl[editor.template]}
+          onDownload={() => window.api.download(editor.template, true).catch(err => setError(message(err)))}
+          onCancelDownload={() => window.api.cancelDownload(editor.template)}
+          onPick={(format, text, anchor) => expand(from, format, text, anchor)}
+        />
+        <RelightMenu
+          key={`relight-${'file' in from ? from.file : from.url}`}
+          id="relight"
+          info={editor}
+          download={modelDl[editor.template]}
+          onDownload={() => window.api.download(editor.template, true).catch(err => setError(message(err)))}
+          onCancelDownload={() => window.api.cancelDownload(editor.template)}
+          onPick={(light, text, lightFrom) => relight(from, light, text, lightFrom)}
+        />
+      </>
+    )
   const upscaleButton = (from: Entry | Photo) => (
     <UpscaleButton
       width={from.width}
       height={from.height}
       info={upscaler}
-      download={upscaler ? modelDl[upscaler.template] : undefined}
-      onPick={factor => upscale(factor, from)}
-      onDownload={() => upscaler && window.api.download(upscaler.template).catch(err => setError(message(err)))}
-      onCancelDownload={() => upscaler && window.api.cancelDownload(upscaler.template)}
+      downloads={modelDl}
+      onPick={(factor, engine) => upscale(factor, from, engine)}
+      onDownload={template => window.api.download(template).catch(err => setError(message(err)))}
+      onCancelDownload={template => window.api.cancelDownload(template)}
     />
   )
 
@@ -778,19 +1107,32 @@ export function App() {
   function useSettings(entry: Entry) {
     const p: SavedParams | undefined = entry.params
     setSeed(String(entry.seed))
+    // As fotos de antes saem: um resultado sem referências volta a gerar com o modelo dele, e um com referências traz as suas.
+    clearRefs()
     if (!p) {
       setPrompt(entry.prompt)
       return
     }
     setPrompt(p.ui.prompt)
     setStyle(p.ui.style)
-    setNegative(p.request.negative)
+    if (p.kind !== 'reference') setNegative(p.request.negative)
+    if (p.kind === 'reference') {
+      const r = p.request
+      if (app?.app === 'image') closeApp()
+      setFormat(r.format)
+      setQuality(r.quality)
+      setLevel('basic')
+      setRefs((r.refs ?? []).map(ref => ({ id: crypto.randomUUID(), url: inputSrc(ref.imageName), ref })))
+      if (view !== 'image') go('image')
+      return
+    }
     if (p.kind === 'app') {
       openApp(p.request.template, p.request)
       return
     }
     if (p.kind === 'image') {
       const r = p.request
+      if (app?.app === 'image') closeApp() // senão Gerar rodaria o fluxo aberto, não o modelo deste resultado
       setModel(r.template ? TPL + r.template : r.model)
       setStrength(r.strength ?? 0.6)
       setInImage(entry.startImage ? { url: `frames://input/${encodeURIComponent(entry.startImage)}`, bytes: null, name: entry.startImage } : null)
@@ -805,6 +1147,7 @@ export function App() {
       if (view !== 'image') go('image')
     } else if (p.kind === 'video') {
       const r = p.request
+      if (app?.app === 'video') closeApp()
       setVFormat(r.format)
       setVQuality(r.quality)
       setVSeconds(r.seconds)
@@ -842,7 +1185,11 @@ export function App() {
     try {
       await window.api.copy(file)
       setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
+      setToast(tr('Image copied'))
+      setTimeout(() => {
+        setCopied(false)
+        setToast('')
+      }, 1800)
     } catch (err) {
       setError(message(err))
     }
@@ -853,6 +1200,19 @@ export function App() {
     setHistory(list)
     const flip = (c: Entry | null) => (c && c.file === entry.file ? { ...c, fav: !entry.fav } : c)
     setShown(s => ({ image: flip(s.image), video: flip(s.video) }))
+  }
+
+  // Salva o resultado na pasta da pessoa (Ajustes > Onde salvar), organizado por tipo e mês.
+  async function saveResult(entry: Entry) {
+    try {
+      const saved = await window.api.saveResult(entry.file)
+      const mark = (c: Entry | null) => (c && c.file === entry.file ? { ...c, saved } : c)
+      setHistory(h => h.map(e => (e.file === entry.file ? { ...e, saved } : e)))
+      setShown(s => ({ image: mark(s.image), video: mark(s.video) }))
+      setAnnounce(tr('Saved in your results folder.'))
+    } catch (err) {
+      setError(message(err))
+    }
   }
 
   // Manda o resultado para a Lixeira do Windows (dá para recuperar de lá) e tira do histórico.
@@ -960,6 +1320,8 @@ export function App() {
           : tr('Drop to use it as the first frame')
   const takePhoto = (file: File | undefined) => {
     if (!file || !dropText) return
+    // Foto nova com o Editar aberto e pintado: a pintura se perderia sem a pessoa pedir.
+    if (editOpen && editing?.strokes.length) return setError(tr('Close Edit before opening another photo, or the painting is lost.'))
     if (appSlots.length) void pickAppImage((appSlots.find(c => !appImages[c.id]) ?? appSlots[0]).id, file)
     else void (isVideo ? pickStart(file) : openPhoto(file))
   }
@@ -1010,6 +1372,7 @@ export function App() {
 
   const open = (entry: Entry) => {
     setLineupOpen(false)
+    setError('') // o erro de antes era de outro resultado
     setAway(entry.kind === 'video' ? 'video' : 'image')
     if (entry.kind !== 'video') closeEdit()
     if (entry.kind !== 'video') closePhoto()
@@ -1049,8 +1412,9 @@ export function App() {
   const recentNames = thumbNames(history.slice(0, 8))
   const thumbFor = (m: string) => {
     if (m.startsWith(TPL)) return `frames://template/${encodeURIComponent(`${m.slice(TPL.length)}-1.webp`)}`
-    const made = history.find(e => e.model === m)
-    return made ? src(made) : realista
+    // A primeira imagem feita com ele (o histórico vem do mais novo): a miniatura não muda a cada geração.
+    const made = history.findLast(e => e.model === m)
+    return made ? src(made) : editorial
   }
   const fill = (value: number, min: number, max: number) => ({ '--fill': `${((value - min) / (max - min)) * 100}%` }) as CSSProperties
   const homeActive = view === 'image' || view === 'video' || view === 'flow'
@@ -1078,7 +1442,12 @@ export function App() {
   const panel = (
       <aside className="panel" aria-label={tr('Settings')} hidden={!showPanel}>
         {/* Com um resultado na tela, o painel é o que vai sair na próxima vez (o que fez a imagem está na legenda). */}
-        {(current || live) && !editOpen && <h2 className="panel-title">{tr('Next generation')}</h2>}
+        {!editOpen && (
+          <h2 className="panel-title">
+            {tr('Configuration')}
+            <Icon>{icons.sliders}</Icon>
+          </h2>
+        )}
         {editOpen && editor ? (
           <div className="field">
             <span>{tr('Model')}</span>
@@ -1104,6 +1473,24 @@ export function App() {
                 </button>
               ))}
             <small>{tr('What is outside the change keeps the pixels of the original. Text between quotes is written in the image as it is.')}</small>
+            {/* Seleção por clique (SAM 3.1): um clique no objeto pinta ele inteiro. Baixa na primeira vez. */}
+            {picker && picker.missing > 0 && (
+              <div className="pick-download">
+                <span>{tr('Click to select an object')}</span>
+                {picker.template in modelDl ? (
+                  <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', tr('Click to select an object'))} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[picker.template].pct}>
+                    <span>{downloadText(modelDl[picker.template])}</span>
+                    <i style={{ width: `${modelDl[picker.template].pct}%` }} />
+                    <button className="btn small" onClick={() => window.api.cancelDownload(picker.template)}>{tr('Cancel')}</button>
+                  </div>
+                ) : (
+                  <button className="btn small" onClick={() => window.api.download(picker.template, true).catch(err => setError(message(err)))}>
+                    <Icon size={15}>{icons.download}</Icon>
+                    {tr('Download {0}', gbs(picker.size))}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         ) : appActive ? (
           <>
@@ -1115,10 +1502,12 @@ export function App() {
               </div>
             </div>
             <div className="app-links">
-              <button className="link" onClick={() => openTemplate(app!.name, app!.title)}>
+              <button className="btn small" onClick={() => openTemplate(app!.name, app!.title)}>
+                <Icon size={15}>{icons.flow}</Icon>
                 {tr('View nodes')}
               </button>
-              <button className="link" onClick={closeApp}>
+              <button className="btn small" onClick={closeApp}>
+                <Icon size={15}>{icons.remove}</Icon>
                 {tr('Close workflow')}
               </button>
             </div>
@@ -1311,10 +1700,70 @@ export function App() {
           <button aria-pressed={level === 'basic'} onClick={() => setLevel('basic')}>{tr('Basic')}</button>
           <button aria-pressed={level === 'advanced'} onClick={() => setLevel('advanced')}>{tr('Advanced')}</button>
         </div>
+        {/* Seed fixa (veio de "Usar ajustes") fica à vista no Básico, onde o campo não aparece: senão toda geração repetiria a mesma. */}
+        {level === 'basic' && seed && (
+          <div className="seed-chip">
+            <span>{tr('Fixed seed: {0}', seed)}</span>
+            <button className="btn small icon-only" onClick={() => setSeed('')} title={tr('Use a random seed')} aria-label={tr('Use a random seed')}>
+              <Icon size={14}>{icons.remove}</Icon>
+            </button>
+          </div>
+        )}
 
         {level === 'basic' ? (
           <>
-            <div className="field">
+            {/* Referências: com fotos aqui, o FLUX.2 Klein gera seguindo cada uma, e o seletor de modelo sai de cena. */}
+            <fieldset className="field refs-field" data-empty={refs.length === 0 || undefined}>
+              <legend>
+                {tr('References')} {refs.length > 0 && <output>{`${refs.length}/${MAX_REFS}`}</output>}
+              </legend>
+              {refs.length > 0 && (
+                <ul className="refs">
+                  {refs.map((r, i) => (
+                    <li key={r.id}>
+                      <img src={r.url} alt={tr('Reference {0}', i + 1)} />
+                      <select value={r.ref.kind} onChange={e => kindOf(r.id, e.target.value as RefKind)} aria-label={tr('What to keep from reference {0}', i + 1)}>
+                        <option value="character">{tr('The person')}</option>
+                        <option value="style">{tr('The style')}</option>
+                        <option value="product">{tr('The product')}</option>
+                      </select>
+                      <button className="btn icon" onClick={() => removeRef(r.id)} title={tr('Remove')} aria-label={tr('Remove reference {0}', i + 1)}>
+                        <Icon size={15}>{icons.remove}</Icon>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {refs.length < MAX_REFS && (
+                <label className="btn small file">
+                  <Icon size={15}>{icons.refs}</Icon>
+                  {refs.length ? tr('Add another photo') : tr('Add a photo')}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => (pickRef(e.target.files?.[0]), (e.target.value = ''))} />
+                </label>
+              )}
+              <small>
+                {refs.length
+                  ? tr('FLUX.2 Klein generates this image, keeping from each photo what you chose.')
+                  : tr('Optional. Keep a person, a style or a product from your photos in the new image.')}
+              </small>
+              {refs.length > 0 &&
+                editor &&
+                editor.missing > 0 &&
+                (editor.template in modelDl ? (
+                  <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', editor.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[editor.template].pct}>
+                    <span>{downloadText(modelDl[editor.template])}</span>
+                    <i style={{ width: `${modelDl[editor.template].pct}%` }} />
+                    <button className="btn small" onClick={() => window.api.cancelDownload(editor.template)}>{tr('Cancel')}</button>
+                  </div>
+                ) : (
+                  <button className="btn small" onClick={() => window.api.download(editor.template, true).catch(err => setError(message(err)))}>
+                    <Icon size={15}>{icons.download}</Icon>
+                    {tr('Download {0}', gbs(editor.toGet))}
+                  </button>
+                ))}
+            </fieldset>
+
+            <div className="field" hidden={useRefs}>
               <span>{tr('Model')}</span>
               <label className="model-card">
                 <img src={thumbFor(model)} alt="" />
@@ -1370,7 +1819,13 @@ export function App() {
             </div>
 
             {/* Comparar: os outros modelos do PC entram ao lado, com o mesmo pedido e a mesma seed. */}
-            {installed.includes(model) && installed.length > 1 && (
+            {!useRefs && installed.includes(model) && installed.length > 1 && !compareOpen && others.length === 0 && (
+              <button className="link compare-open" onClick={() => setCompareOpen(true)}>
+                <Icon size={16} weight="bold">{icons.plus}</Icon>
+                {tr('Compare models')}
+              </button>
+            )}
+            {!useRefs && installed.includes(model) && installed.length > 1 && (compareOpen || others.length > 0) && (
               <fieldset className="field">
                 <legend>
                   {tr('Compare with')} {others.length > 0 && <output>{trn(others.length + 1, '{0} model', '{0} models')}</output>}
@@ -1388,7 +1843,7 @@ export function App() {
                           disabled={!on && others.length >= MAX_COMPARE - 1}
                           onClick={() => setRivals(r => toggleRival(liveRivals(r, installed, model), m, model))}
                         >
-                          <Icon size={15} weight={on ? 'fill' : 'duotone'}>{on ? icons.check : icons.compare}</Icon>
+                          <Icon size={15} weight={on ? 'fill' : 'regular'}>{on ? icons.boxOn : icons.box}</Icon>
                           {titleOf(m)}
                         </button>
                       )
@@ -1399,7 +1854,7 @@ export function App() {
             )}
 
             <fieldset className="field">
-              <legend>{tr('Format')}</legend>
+              <legend>{tr('Aspect ratio')}</legend>
               <div className="formats">
                 {FORMATS.map(f => (
                   <button key={f.key} aria-pressed={format === f.key} onClick={() => setFormat(f.key)} title={tr(f.label)}>
@@ -1410,21 +1865,19 @@ export function App() {
               </div>
             </fieldset>
 
-            <fieldset className="field">
-              <legend>
-                {tr('Quality')} <output>{outW} × {outH}</output>
-              </legend>
-              <div className="tabs slide wide" style={{ '--i': quality === 'draft' ? 0 : 1, '--n': 2 } as CSSProperties}>
-                <button aria-pressed={quality === 'draft'} onClick={() => setQuality('draft')}>{tr('Draft')}</button>
-                <button aria-pressed={quality === 'full'} onClick={() => setQuality('full')}>{tr('Standard')}</button>
-              </div>
-              <small>{tr('Draft uses about half the pixels: faster, and it fits smaller cards.')}</small>
+            <label className="field">
+              <span>{tr('Resolution')}</span>
+              <select value={quality} onChange={e => setQuality(e.target.value as typeof quality)}>
+                <option value="full">{tr('{0} × {1} px · Standard', num(fmt.size[0]), num(fmt.size[1]))}</option>
+                <option value="draft">{tr('{0} × {1} px · Draft', ...fmt.size.map(n => num(snap(n * 0.75))))}</option>
+              </select>
+              {quality === 'draft' && <small>{tr('Draft uses about half the pixels: faster, and it fits smaller cards.')}</small>}
               {quality === 'full' && !!boot && boot.vramGb > 0 && boot.vramGb <= 6 && (
                 <small className="warn">{tr('Your card has {0} GB: Standard may be slow or run out of memory. Prefer Draft.', boot.vramGb)}</small>
               )}
-            </fieldset>
+            </label>
 
-            {!tplName && (
+            {!tplName && !useRefs && (
               <label className="field">
                 <span>
                   {tr('Steps')} <output>{steps}</output>
@@ -1434,7 +1887,7 @@ export function App() {
               </label>
             )}
 
-            <fieldset className="field">
+            <fieldset className="field" hidden={useRefs}>
               <legend>
                 {tr('Count')} <output>{batch}</output>
               </legend>
@@ -1447,7 +1900,38 @@ export function App() {
               </div>
             </fieldset>
 
-            {takesImage && (
+            <label className="field">
+              <span>{tr('Style')}</span>
+              <select value={style} onChange={e => pickStyle(e.target.value || style)} aria-label={tr('Style')}>
+                <option value="">{tr('None')}</option>
+                {OLD_STYLES.some(s => s.key === style) && <option value={style}>{style}</option>}
+                {STYLES.map(s => (
+                  <option key={s.key} value={s.key}>{tr(s.label)}</option>
+                ))}
+              </select>
+            </label>
+
+            {getLang() !== 'en' && (
+              <div className="panel-switch">
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={translate.on}
+                    onChange={e => {
+                      const on = e.target.checked
+                      setTranslate(t => ({ ...t, on }))
+                      window.api.setTranslate(on).catch(err => setError(message(err)))
+                    }}
+                  />
+                  <span className="track" aria-hidden="true" />
+                  {tr('Translate prompt')}
+                </label>
+                <small>{translate.ready ? tr('Local translation to English.') : tr('No model on this computer can translate yet.')}</small>
+              </div>
+            )}
+
+            {takesImage && !useRefs && (
               <div className="field">
                 <span>{tr('Input image')}</span>
                 {inImage ? (
@@ -1552,21 +2036,46 @@ export function App() {
         )}
           </>
         )}
+        {/* Abrir no editor de fluxo: o resultado aberto ou o fluxo pronto do modelo escolhido. */}
+        {!editOpen && !appActive && !isVideo && (current || (tplName && tpl)) && (
+          <button className="panel-flow" onClick={() => (current ? openInFlow(current) : tplName && tpl && openTemplate(tplName, tpl.title))}>
+            <Icon>{icons.flow}</Icon>
+            <span>{tr('Open in the workflow editor')}</span>
+            <Icon size={16}>{icons.arrow}</Icon>
+          </button>
+        )}
       </aside>
   )
 
-  const nav = (key: View, label: string, icon: NavIconName, onClick = () => go(key), active = view === key) => (
+  // Clique da pessoa para outra área: o erro e a comparação de antes não vêm junto.
+  const switchTo = (key: View) => {
+    if (key !== view) {
+      setError('')
+      setLineupOpen(false)
+    }
+    go(key)
+  }
+  const nav = (key: View, label: string, icon: NavIconName, onClick = () => switchTo(key), active = view === key) => (
     <button className="nav-item" aria-current={active ? 'page' : undefined} onClick={onClick} aria-label={label} title={label}>
       <NavIcon name={icon} />
       <span className="nav-label">{label}</span>
     </button>
   )
 
+  // A vista "O que mudou" é de um resultado só: abrir outro a solta.
+  useEffect(() => {
+    if (changed && changed.file !== current?.file) {
+      URL.revokeObjectURL(changed.url)
+      setChanged(null)
+    }
+  }, [current?.file]) // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div
       className="app"
       data-view={view}
       data-panel={panelBeside || undefined}
+      data-slim={slim || undefined}
       onDragStart={() => (ownDrag.current = true)}
       onDragEnd={() => (ownDrag.current = false)}
       // O navegador não avisa o fim quando a miniatura arrastada saiu da tela; durante um arraste não há pointermove.
@@ -1586,6 +2095,13 @@ export function App() {
         takePhoto(e.dataTransfer.files[0])
       }}
     >
+      <AgentAsks />
+      {toast && (
+        <div className="toast" role="status">
+          <Icon>{icons.check}</Icon>
+          {toast}
+        </div>
+      )}
       {dragging && dropText && (
         <div className="flow-drop" aria-hidden="true">
           {dropText}
@@ -1598,16 +2114,6 @@ export function App() {
         </button>
       )}
       <aside className="side">
-        <div className="brand">
-          {/* Marca oficial (brand/frames-mark.svg). */}
-          <svg width="27" height="23.5" viewBox="0 0 176 153" fill="#ff6200" aria-hidden="true">
-            <path d="M44 0h132v44H46v109H0V44A44 44 0 0 1 44 0Z" />
-            <path d="M60 60h108v40H60z" />
-          </svg>
-          <span className="brand-name">
-            Frames<span>UI</span>
-          </span>
-        </div>
         <nav aria-label={tr('Sections')}>
           {nav(
             'image',
@@ -1623,19 +2129,29 @@ export function App() {
             },
             homeActive,
           )}
+          {nav('agent', tr('Agent'), 'agent', () => {
+            // Entrar no agente: ele trabalha na imagem que estava no palco, se ainda não tem uma.
+            // Vídeo também (o agente faz GIF de um vídeo aberto).
+            setAgentOpen(o => o ?? (current && current.tool !== 'loop' ? current : null))
+            go('agent')
+          })}
+          {nav('carousel', tr('Carousel'), 'carousel')}
           {nav('templates', tr('Templates'), 'templates')}
+          {/* Rótulo de grupo, não título: o título da tela vem primeiro para quem navega pelos títulos. */}
+          <p className="side-group" aria-hidden="true">
+            {tr('Library')}
+          </p>
           {nav('history', tr('History'), 'history')}
           {nav('favorites', tr('Favorites'), 'favorites')}
           {nav('models', tr('Models'), 'models')}
           {nav('extensions', tr('Extensions'), 'extensions')}
-          {nav('settings', tr('Settings'), 'settings')}
         </nav>
 
         {favorites.length > 0 && (
           <section className="side-list" aria-label={tr('Recent favorites')}>
             {/* Rótulo, não título: o título da tela vem primeiro para quem navega pelos títulos. */}
-            <p className="side-list-title" aria-hidden="true">
-              {tr('Favorites')}
+            <p className="side-group" aria-hidden="true">
+              {tr('Recent favorites')}
             </p>
             {favorites.slice(0, 4).map((e, i) => (
               <button key={e.file} onClick={() => open(e)} title={e.prompt} aria-label={favNames[i]}>
@@ -1646,21 +2162,94 @@ export function App() {
           </section>
         )}
 
-        {status && (
-          <div className="disk">
-            <span>{tr('Free space on {0}', status.disk)}</span>
-            <strong>{tr('{0} GB', num(status.diskFreeGb))}</strong>
-            <i data-low={status.diskFreeGb / status.diskTotalGb < 0.1 || undefined} aria-hidden="true">
-              <b style={{ width: `${(1 - status.diskFreeGb / status.diskTotalGb) * 100}%` }} />
-            </i>
-          </div>
-        )}
+        <div className="side-end">
+          <nav aria-label={tr('Settings')}>{nav('settings', tr('Settings'), 'settings')}</nav>
+          {/* A placa no pé da lateral (o rodapé de estado do desenho anterior): estado do motor, nome, memória de vídeo em uso. */}
+          <footer className="foot">
+            {boot ? (
+              <>
+                <span className="foot-gpu">
+                  <span className="foot-name" title={boot.gpu}>
+                    {boot.gpu.replace(/^(AMD|NVIDIA)\s+(GeForce\s+)?/i, '')}
+                  </span>
+                  <span
+                    className="ready"
+                    data-engine={status?.engine ?? 'on'}
+                    role="img"
+                    aria-label={{ on: tr('GPU ready'), waking: tr('Waking the engine'), asleep: tr('Engine asleep, memory free') }[status?.engine ?? 'on']}
+                    title={status?.engine === 'asleep' ? tr("Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.") : { on: tr('GPU ready'), waking: tr('Waking the engine') }[status?.engine ?? 'on']}
+                  >
+                    <i className="dot" />
+                  </span>
+                </span>
+                <span className="foot-vram">
+                  {!status ? null : status.engine === 'on' ? tr('{0} / {1} GB of VRAM', num(status.vramUsedGb, 1), num(boot.vramGb)) : status.engine === 'asleep' ? tr('Engine asleep, memory free') : tr('Waking the engine')}
+                </span>
+                <i className="foot-bar" aria-hidden="true">
+                  <b style={{ width: `${Math.min(100, ((status?.engine === 'on' ? status.vramUsedGb : 0) / Math.max(1, boot.vramGb)) * 100)}%` }} />
+                </i>
+                {boot.extensions.off.length + boot.extensions.refused.length > 0 && (
+                  <>
+                    <button className="link" onClick={() => go('extensions')}>
+                      {tr('The engine started without an extension: see why')}
+                    </button>
+                    <button className="icon-btn foot-warn" onClick={() => go('extensions')} aria-label={tr('The engine started without an extension: see why')} title={tr('The engine started without an extension: see why')}>
+                      <Icon>{icons.warn}</Icon>
+                    </button>
+                  </>
+                )}
+              </>
+            ) : (
+              !bootError && <span className="foot-vram">{preflight.length ? tr('Installation paused') : phase === 'installing' ? tr('Installing the engine') : tr('Starting the engine')}</span>
+            )}
+          </footer>
+        </div>
       </aside>
 
       <header className="top">
-        <div className="tabs slide" role="group" aria-label={tr('Mode')} style={{ '--i': tabIndex, '--n': 3 } as CSSProperties} data-none={tabIndex < 0 || undefined}>
-          {TABS.map(key => (
-            <button key={key} aria-pressed={view === key} onClick={() => go(key)} disabled={key === 'flow' && !boot}>
+        <div className="brand">
+          {/* Marca oficial (brand/frames-mark.svg). */}
+          <svg width="27" height="23.5" viewBox="0 0 176 153" fill="#ff802e" aria-hidden="true">
+            <path d="M44 0h132v44H46v109H0V44A44 44 0 0 1 44 0Z" />
+            <path d="M60 60h108v40H60z" />
+          </svg>
+          <span className="brand-name">
+            Frames<span>UI</span>
+          </span>
+          <button className="icon-btn side-toggle" onClick={() => setSlim(s => !s)} aria-pressed={slim} aria-label={slim ? tr('Show the sidebar labels') : tr('Hide the sidebar labels')} title={slim ? tr('Show the sidebar labels') : tr('Hide the sidebar labels')}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+              <path d="M9.5 4.5v15" />
+            </svg>
+          </button>
+        </div>
+        {/* Imagem, Vídeo e Fluxo: pílula no centro da janela; setas trocam o foco, Enter abre (abrir o Fluxo monta o editor). */}
+        <div
+          className="tabs slide mode"
+          role="tablist"
+          aria-label={tr('Mode')}
+          style={{ '--i': tabIndex, '--n': 3 } as CSSProperties}
+          data-none={tabIndex < 0 || undefined}
+          onKeyDown={e => {
+            const keys = { ArrowLeft: -1, ArrowRight: 1, Home: -9, End: 9 } as Record<string, number>
+            if (!(e.key in keys)) return
+            e.preventDefault()
+            const tabs = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]:not(:disabled)')]
+            const at = tabs.indexOf(document.activeElement as HTMLButtonElement)
+            const step = keys[e.key]
+            const next = Math.abs(step) === 9 ? (step < 0 ? 0 : tabs.length - 1) : (at + step + tabs.length) % tabs.length
+            tabs[next]?.focus()
+          }}
+        >
+          {TABS.map((key, k) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={view === key}
+              tabIndex={view === key || (tabIndex < 0 && k === 0) ? 0 : -1}
+              onClick={() => switchTo(key)}
+              disabled={key === 'flow' && !boot}
+            >
               <NavIcon name={key} />
               {{ image: tr('Image'), video: tr('Video'), flow: tr('Workflow') }[key]}
             </button>
@@ -1702,7 +2291,7 @@ export function App() {
                     >
                       <span className="queue-thumb">{r.preview ? <img src={r.preview} alt="" /> : <Icon>{icons[r.view]}</Icon>}</span>
                       <span className="queue-name">{r.label}</span>
-                      <span className="queue-state">{r.progress ? tr('{0} steps', st.title) : st.title}</span>
+                      <span className="queue-state">{r.progress && r.stage === 2 ? tr('{0} steps', st.title) : st.title}</span>
                     </button>
                     <button className="btn small" onClick={() => window.api.cancel(r.id)} aria-label={tr('Cancel: {0}', r.label)}>
                       {tr('Cancel')}
@@ -1777,6 +2366,65 @@ export function App() {
             onSaved={addSaved}
             onNeedExtension={needExtension}
           />
+        ) : view === 'agent' ? (
+          <AgentChat
+            asleep={status?.engine === 'asleep'}
+            history={history}
+            turns={agentTurns}
+            setTurns={setAgentTurns}
+            open={agentOpen}
+            setOpen={entry => setAgentOpen(entry && (history.find(h => h.file === entry.file) ?? entry))}
+            prefs={{ template: tplName, model: tplName ? '' : model }}
+            runs={runs}
+            enqueue={run => setRuns(list => [...list, run])}
+            leave={leave}
+            onResults={entries => {
+              addSaved(entries)
+              setAnnounce(entries[0]?.kind === 'video' ? tr('Done: video generated.') : tr('Done: image generated.'))
+            }}
+            // Conversa restaurada guarda só o essencial de cada resultado: na tela vai o registro inteiro do Histórico.
+            onShow={entry => openEntry(history.find(h => h.file === entry.file) ?? entry)}
+            goBack={to => {
+              // Desfazer pela conversa: a corrente de versões da imagem em que o agente trabalha.
+              if (!agentOpen) return null
+              const { chain } = versionsOf(history, agentOpen.file)
+              const target = to === 'original' ? chain[0] : chain.at(-2)
+              return target && target.file !== agentOpen.file ? target : null
+            }}
+            openCarousel={(brief, slides) => {
+              setCarouselStart({ brief, slides, at: Date.now() })
+              go('carousel')
+            }}
+            memory={agentMemory}
+            setMemory={setAgentMemory}
+            chats={agentChats.filter(x => x.id !== agentChatId)}
+            onOpenChat={id =>
+              void window.api.agentChat({ id }).then(ch => {
+                if (!ch) return
+                setAgentChatId(ch.id)
+                setAgentTurns(restoreTurns(ch.turns))
+              })
+            }
+            onNewChat={() => {
+              setAgentChatId(crypto.randomUUID())
+              setAgentTurns([])
+            }}
+            onDeleteChat={id => void window.api.agentChatDelete({ id }).then(() => setAgentChats(all => all.filter(x => x.id !== id)))}
+          />
+        ) : view === 'carousel' ? (
+          <Carousel
+            start={carouselStart}
+            onStarted={() => setCarouselStart(null)}
+            history={history}
+            klein={editor}
+            enqueue={run => setRuns(list => [...list, run])}
+            leave={leave}
+            onResults={entries => {
+              addSaved(entries)
+              setAnnounce(tr('Done: image generated.'))
+            }}
+            onDownloadKlein={() => editor && window.api.download(editor.template, true).catch(err => setError(message(err)))}
+          />
         ) : view === 'templates' ? (
           <Templates boot={boot} onUse={openApp} onNodes={openTemplate} onExtension={needExtension} />
         ) : videoGate ? (
@@ -1819,65 +2467,22 @@ export function App() {
         ) : view === 'extensions' ? (
           <Extensions boot={boot} onBoot={setBoot} focus={extFocus} onFocusDone={() => setExtFocus(null)} />
         ) : view === 'settings' ? (
-          <section className="page settings">
-            <header>
-              <h1>{tr('Settings')}</h1>
-              <span>
-                {tr('{0} · {1} GB on the card · {2} GB in the PC', boot.gpu, boot.vramGb, boot.ramGb)}
-              </span>
-            </header>
-            <h2 id="lang-title">{tr('Language')}</h2>
-            <div className="field lang">
-              <select value={langSetting} onChange={e => changeLang(e.target.value)} aria-labelledby="lang-title">
-                <option value="auto">{tr('Same as Windows')}</option>
-                {Object.entries(LANGS).map(([key, name]) => (
-                  <option key={key} value={key} lang={key}>{name}</option>
-                ))}
-              </select>
-            </div>
-            <h2>{tr('Write in your language')}</h2>
-            <label className="tpl-ready">
-              <input
-                type="checkbox"
-                checked={translate.on}
-                onChange={e => {
-                  const on = e.target.checked
-                  setTranslate(t => ({ ...t, on }))
-                  window.api.setTranslate(on).catch(err => setError(message(err)))
-                }}
-              />
-              {tr('Translate what I write into English before generating')}
-            </label>
-            <p className="muted">
-              {translate.ready
-                ? tr('The models follow English best. The translation is done on your computer, by a model you already have, and the result shows the English text.')
-                : tr('None of the models on this computer can translate yet. Download Z-Image-Turbo or Krea-2 on the Models page: they bring one that can.')}
-            </p>
-            <h2>{tr('Graphics card memory')}</h2>
-            <div className="modes" role="radiogroup" aria-label={tr('Memory mode')}>
-              {MEMORY_MODES.map(m => (
-                <button key={m.key} role="radio" aria-checked={boot.memory.setting === m.key} onClick={() => changeMemory(m.key)} disabled={memoryBusy || busy}>
-                  <b>{tr(m.label)}</b>
-                  <small>{tr(m.text)}</small>
-                </button>
-              ))}
-            </div>
-            <p className="muted" role="status">
-              {memoryBusy
-                ? tr('Starting the engine again in the chosen mode…')
-                : (boot.memory.setting === 'auto'
-                  ? tr('In use now: {0}, chosen for the {1} GB card.', modeName, boot.vramGb)
-                  : tr('In use now: {0}.', modeName))}
-            </p>
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
-            <h2>{tr('Something went wrong?')}</h2>
-            <p className="muted">{tr('Copies versions, card, disk and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.')}</p>
-            {diagButton}
-          </section>
+          <Settings
+            boot={boot}
+            langSetting={langSetting}
+            changeLang={next => void changeLang(next)}
+            translate={translate}
+            setTranslate={setTranslate}
+            agentWeb={agentWeb}
+            setAgentWeb={setAgentWeb}
+            memoryBusy={memoryBusy}
+            busy={busy}
+            changeMemory={next => void changeMemory(next)}
+            modeName={modeName}
+            error={error}
+            setError={setError}
+            diagButton={diagButton}
+          />
         ) : view === 'models' ? (
           <Models
             boot={boot}
@@ -1983,6 +2588,8 @@ export function App() {
                   strokes={editing!.strokes}
                   onStrokes={strokes => setEditing(e => e && { ...e, strokes })}
                   onClose={closeEdit}
+                  select={{ run: what => selectIn(editing!.from, what), pick: picker?.missing === 0 }}
+                  lastPaint={lastPaint && Math.abs(Math.log((lastPaint.ratio * editing!.from.height) / editing!.from.width)) < 0.01 ? lastPaint.png : null}
                 />
               ) : photo && !isVideo ? (
                 <figure className="result" key={photo.url}>
@@ -1998,6 +2605,19 @@ export function App() {
                       <>
                         {editButton(photo)}
                         {upscaleButton(photo)}
+                        {editor && (
+                          <>
+                            <button className="btn small" popoverTarget="expand" title={tr('More scene around the image. The original stays as it is.')}>
+                              <Icon size={15}>{icons.expand}</Icon>
+                              {tr('Expand')}
+                            </button>
+                            <button className="btn small" popoverTarget="relight" title={tr('The same image with other lighting.')}>
+                              <Icon size={15}>{icons.light}</Icon>
+                              {tr('Relight')}
+                            </button>
+                            {retouchMenus(photo)}
+                          </>
+                        )}
                         {cutter && (
                           <button className="btn small" onClick={() => removeBackground(photo)}>
                             <Icon size={15}>{icons.cutout}</Icon>
@@ -2008,6 +2628,12 @@ export function App() {
                           <button className="btn small" onClick={startFromPhoto} title={tr('The next image starts from this photo')}>
                             <Icon size={15}>{icons.image}</Icon>
                             {tr('Use as input image')}
+                          </button>
+                        )}
+                        {refs.length < MAX_REFS && (
+                          <button className="btn small" onClick={() => useAsRef(photo)} title={tr('The next image keeps a person, a style or a product from this photo')}>
+                            <Icon size={15}>{icons.refs}</Icon>
+                            {tr('Use as reference')}
                           </button>
                         )}
                         <button className="btn small" onClick={closePhoto}>
@@ -2022,9 +2648,18 @@ export function App() {
                   {current.kind === 'video' ? (
                     <video src={src(current)} controls autoPlay loop muted playsInline aria-label={current.prompt} />
                   ) : current.tool && current.startImage && comparing ? (
-                    <Compare before={inputSrc(current.startImage)} after={src(current)} label={current.tool === 'cutout' ? tr('No background') : current.tool === 'edit' ? tr('Edited') : tr('Upscaled')} width={current.width} height={current.height} alt={current.prompt} />
+                    current.tool === 'upscale' ? (
+                      <Compare before={inputSrc(current.startImage)} after={src(current)} label={tr('Upscaled')} width={current.width} height={current.height} alt={current.prompt} />
+                    ) : (
+                      <Wipe cutout={current.tool === 'cutout'} before={inputSrc(current.startImage)} after={src(current)} label={current.tool === 'cutout' ? tr('No background') : current.tool === 'edit' ? tr('Edited') : current.tool === 'relight' ? tr('New light') : tr('Result')} width={current.width} height={current.height} alt={current.prompt} />
+                    )
+                  ) : peek && current.tool && current.startImage ? (
+                    // Segurando \: a original no lugar do resultado, para ver o que mudou num piscar.
+                    <img src={inputSrc(current.startImage)} alt={`${tr('Original')}: ${current.prompt}`} data-peek />
+                  ) : changed?.file === current.file ? (
+                    <img src={changed.url} alt={`${tr('What changed')}: ${current.prompt}`} data-changed />
                   ) : (
-                    <img src={src(current)} alt={current.prompt} data-cutout={current.tool === 'cutout' || undefined} />
+                    <img src={src(current)} alt={current.prompt} data-cutout={current.tool === 'cutout' || undefined} data-loop={current.tool === 'loop' || undefined} />
                   )}
                   <figcaption>
                     {/* De onde veio: o texto e o modelo que fizeram esta imagem (o painel ao lado é a próxima geração). */}
@@ -2042,6 +2677,34 @@ export function App() {
                       {current.model && `${modelLabel(current.model)} · `}
                       {facts(current)}
                     </span>
+                    {current.lettering && (
+                      // Modo Texto: o que o modelo de visão leu no resultado.
+                      <span className="caption-check" data-ok={current.lettering.ok ?? undefined}>
+                        {current.lettering.ok
+                          ? tr('Text checked: it reads “{0}”.', current.lettering.read ?? '')
+                          : current.lettering.ok === false
+                            ? tr('It reads “{0}”, not “{1}”. Try Variation.', current.lettering.read ?? '', current.lettering.text)
+                            : tr('Text not checked: no model that reads images on this computer.')}
+                      </span>
+                    )}
+                    {versions && (versions.chain.length > 1 || versions.next.length > 0) && (
+                      // Versões: a corrente de edições até aqui e as feitas a partir desta. Ctrl+Z volta uma, Ctrl+Shift+Z avança.
+                      <nav className="versions" aria-label={tr('Versions')}>
+                        {[...versions.chain, ...versions.next].map((e, i) => (
+                          <button
+                            key={e.file}
+                            className="version"
+                            aria-current={e.file === current.file ? 'true' : undefined}
+                            onClick={() => e.file !== current.file && openEntry(e)}
+                            title={i === 0 && !e.parent && !e.tool ? tr('Original') : e.prompt}
+                          >
+                            {/* Ampliada tem dezenas de megapixels: a miniatura usa a original, como a galeria. */}
+                            <img src={e.tool === 'upscale' && e.startImage ? inputSrc(e.startImage) : src(e)} alt="" loading="lazy" />
+                            <span>{i === 0 && !e.parent && !e.tool ? tr('Original') : i < versions.chain.length ? num(i + (versions.chain[0].parent || versions.chain[0].tool ? 1 : 0)) : '+'}</span>
+                          </button>
+                        ))}
+                      </nav>
+                    )}
                     {confirmTrash ? (
                       <span className="confirm" role="group" aria-label={tr('Confirm deletion')}>
                         {tr('Send to the Recycle Bin? You can restore it from there.')}
@@ -2062,13 +2725,37 @@ export function App() {
                             {tr('Back to comparison')}
                           </button>
                         )}
-                        {current.tool && current.startImage && (
-                          <button className="btn small" aria-pressed={comparing} onClick={() => setComparing(c => !c)}>
+                        {current.tool && current.tool !== 'expand' && current.startImage && (
+                          <button className="btn small" aria-pressed={comparing} onClick={() => setComparing(c => !c)} title={tr('Hold \\ to see the original')}>
                             <Icon size={15}>{icons.compare}</Icon>
                             {tr('Compare')}
                           </button>
                         )}
-                        {current.kind !== 'video' && current.tool !== 'cutout' && current.width > 0 && editButton(current)}
+                        {still && current.tool !== 'cutout' && current.width > 0 && editButton(current)}
+                        {still && current.tool === 'cutout' && (
+                          <button className="btn small" onClick={e => openMenu('backdrop', e.currentTarget)} title={tr('A color, the original blurred, or a place you describe')}>
+                            <Icon size={15}>{icons.backdrop}</Icon>
+                            {tr('New background')}
+                          </button>
+                        )}
+                        {current.tool === 'edit' && current.changed && (
+                          <button className="btn small" aria-pressed={changed?.file === current.file} onClick={() => void toggleChanged(current)} title={tr('Lights up what the edit changed')}>
+                            <Icon size={15}>{icons.changed}</Icon>
+                            {tr('What changed')}
+                          </button>
+                        )}
+                        {current.tool === 'backdrop' && current.backdrop?.kind === 'scene' && (
+                          <button className="btn small" onClick={() => backdropAgain(current)} title={tr('Does the same again, with another result')}>
+                            <Icon size={15}>{icons.dice}</Icon>
+                            {tr('Variation')}
+                          </button>
+                        )}
+                        {(current.tool === 'expand' || current.tool === 'relight') && (
+                          <button className="btn small" onClick={() => retouchAgain(current)} title={tr('Does the same again, with another result')}>
+                            <Icon size={15}>{icons.dice}</Icon>
+                            {tr('Variation')}
+                          </button>
+                        )}
                         {current.tool === 'edit' && (
                           <button className="btn small" onClick={() => editAgain(current)} title={tr('Does the same edit again, with another result')}>
                             <Icon size={15}>{icons.dice}</Icon>
@@ -2081,23 +2768,40 @@ export function App() {
                             {tr('Variation')}
                           </button>
                         )}
+                        {/* Salvar: na pasta da pessoa (com o salvar automático ligado, já vem salvo); salvo, abre a pasta no arquivo. */}
+                        <button
+                          className="btn small"
+                          aria-pressed={!!current.saved}
+                          onClick={() => (current.saved ? window.api.reveal(current.file) : void saveResult(current))}
+                          title={current.saved ? tr('Saved in {0}. Click to show it in the folder.', current.saved) : tr('Save in your results folder')}
+                        >
+                          <Icon size={15}>{current.saved ? icons.check : icons.download}</Icon>
+                          {current.saved ? tr('Saved') : tr('Save')}
+                        </button>
                         <button className="btn small" aria-pressed={!!current.fav} onClick={() => toggleFav(current)}>
                           <Icon size={15} weight={current.fav ? 'fill' : 'duotone'}>
                             {icons.star}
                           </Icon>
                           {current.fav ? tr('Favorited') : tr('Favorite')}
                         </button>
-                        {current.kind !== 'video' && current.width > 0 && upscaleButton(current)}
-                        <button className="btn small icon-only" popoverTarget="result-more" aria-label={tr('More actions')} title={tr('More actions')}>
+                        {still && current.width > 0 && upscaleButton(current)}
+                        {current.kind === 'video' && current.width > 0 && <LoopButton width={current.width} height={current.height} onPick={(format, size) => makeLoop(current, format, size)} />}
+                        {still && current.tool !== 'cutout' && current.width > 0 && retouchMenus(current)}
+                        {still && current.tool === 'cutout' && <BackdropMenu key={`backdrop-${current.file}`} id="backdrop" klein={editor} onPick={(kind, value) => backdrop(current, kind, value)} />}
+                        <button ref={moreButton} className="btn small icon-only" popoverTarget="result-more" aria-label={tr('More actions')} title={tr('More actions')}>
                           <Icon size={15}>{icons.more}</Icon>
                         </button>
                         {/* Menu nativo (popover): fecha com Esc ou clique fora; cada item fecha o menu ao agir. */}
                         <div className="menu" id="result-more" popover="auto">
                           {[
-                            cutter && current.kind !== 'video' && current.tool !== 'cutout' && { label: tr('Remove background'), icon: icons.cutout, act: () => removeBackground(current) },
+                            editor && still && current.tool !== 'cutout' && current.width > 0 && { label: tr('Expand'), icon: icons.expand, act: () => openMenu('expand', moreButton.current) },
+                            editor && still && current.tool !== 'cutout' && current.width > 0 && { label: tr('Relight'), icon: icons.light, act: () => openMenu('relight', moreButton.current) },
+                            cutter && still && current.tool !== 'cutout' && { label: tr('Remove background'), icon: icons.cutout, act: () => removeBackground(current) },
+                            still && current.tool === 'cutout' && { label: tr('New background'), icon: icons.backdrop, act: () => openMenu('backdrop', moreButton.current) },
+                            still && current.width > 0 && refs.length < MAX_REFS && { label: tr('Use as reference'), icon: icons.refs, act: () => useAsRef(current) },
                             !current.tool && { label: tr('Use settings'), icon: icons.seed, act: () => useSettings(current) },
                             { label: tr('Open in Workflow'), icon: icons.flow, act: () => openInFlow(current) },
-                            current.kind !== 'video' && { label: copied ? tr('Image copied') : tr('Copy image'), icon: copied ? icons.check : icons.copy, act: () => copy(current.file) },
+                            still && { label: copied ? tr('Image copied') : tr('Copy image'), icon: copied ? icons.check : icons.copy, act: () => copy(current.file) },
                             { label: tr('Show in folder'), icon: icons.folder, act: () => window.api.reveal(current.file) },
                             { label: tr('Delete'), icon: icons.trash, act: () => (setError(''), setConfirmTrash(true)), danger: true },
                           ]
@@ -2177,13 +2881,29 @@ export function App() {
             )}
 
             <div className="composer">
+              {editOpen && letterMode && (
+                <input
+                  className="lettering"
+                  value={lettering}
+                  onChange={e => setLettering(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key !== 'Enter') return
+                    e.preventDefault()
+                    void runEdit()
+                  }}
+                  maxLength={60}
+                  spellCheck={false}
+                  placeholder={tr('The exact text, e.g. CAFÉ ABERTO')}
+                  aria-label={tr('Exact text to write in the image')}
+                />
+              )}
               <textarea
                 spellCheck={false}
                 value={editOpen ? editText : prompt}
                 onChange={e => (editOpen ? setEditText : setPrompt)(e.target.value)}
                 onKeyDown={onPromptKey}
                 placeholder={
-                  editOpen ? tr('Say what to change: remove the bicycle, change the jacket to red') : anyLanguage
+                  editOpen && letterMode ? tr('How the text looks (optional): neon sign, chalk on a blackboard, carved in wood') : editOpen ? tr('Say what to change: remove the bicycle, change the jacket to red') : anyLanguage
                     ? isVideo ? tr('Describe the scene and the camera movement: a fox running through the snow') : tr('Describe the image: a lighthouse on a cliff at sunset')
                     : isVideo ? 'Describe the scene and camera motion in English: a fox running through snow, slow tracking shot' : 'Describe the image in English: a lighthouse on a cliff at sunset'
                 }
@@ -2192,18 +2912,26 @@ export function App() {
                 maxLength={5000}
               />
               <div className="composer-row">
+                {/* Referências: a foto entra pelo campo de texto; a lista e o que guardar de cada uma ficam no painel. */}
+                {!isVideo && !editOpen && !appActive && level === 'basic' && refs.length < MAX_REFS && (
+                  <label className="btn outline file composer-ref">
+                    <Icon size={17} weight="bold">{icons.plus}</Icon>
+                    {tr('Reference')}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => (pickRef(e.target.files?.[0]), (e.target.value = ''))} />
+                  </label>
+                )}
                 <span className="hint">
-                  {editOpen
+                  {editOpen && letterMode
+                    ? editing!.strokes.length ? tr('The text is read back and tried again when a letter comes out wrong') : tr('Paint where the text goes: a wall, a sign, a shirt')
+                    : editOpen
                     ? editing!.strokes.length ? tr('Only what you painted changes') : tr('Paint the place if you want; without paint, the whole image can change')
                     : appActive && !appHas('text')
                     ? tr('This workflow does not use text: choose the image in the panel and generate')
                     : chosenStyle
                     ? tr('The {0} style adds: {1}', tr(chosenStyle.label), chosenStyle.add)
-                    : getLang() === 'en'
-                      ? tr('Ctrl + Enter to generate')
-                      : anyLanguage
-                        ? tr('Write in your language: FramesUI translates it on your computer · Ctrl + Enter')
-                        : tr('Write in English: the models understand it best · Ctrl + Enter')}
+                    : getLang() === 'en' || anyLanguage
+                      ? tr('Ctrl + Enter')
+                      : tr('Write in English: the models understand it best · Ctrl + Enter')}
                 </span>
                 {live && (
                   <button className="btn" onClick={() => window.api.cancel(live.id)}>
@@ -2212,14 +2940,28 @@ export function App() {
                   </button>
                 )}
                 {editOpen ? (
-                  <button className="btn primary" onClick={() => runEdit()} disabled={!canEdit}>
-                    <Icon>{icons.edit}</Icon>
-                    {tr('Edit')}
-                  </button>
+                  <>
+                    <button className="btn small" aria-pressed={letterMode} onClick={() => setLetterMode(m => !m)} title={tr('Write a word or phrase in the image; it is read back and fixed when a letter comes out wrong')}>
+                      <Icon size={15}>{icons.text}</Icon>
+                      {tr('Text')}
+                    </button>
+                    {/* Quantas versões da mesma edição, cada uma com outra seed: aparecem lado a lado na faixa de versões. */}
+                    <div className="tabs slide edit-count" role="group" aria-label={tr('How many versions')} style={{ '--i': [1, 2, 4].indexOf(editCount), '--n': 3 } as CSSProperties}>
+                      {[1, 2, 4].map(n => (
+                        <button key={n} aria-pressed={editCount === n} onClick={() => setEditCount(n)} title={trn(n, '{0} version', '{0} versions')}>
+                          {num(n)}
+                        </button>
+                      ))}
+                    </div>
+                    <button className="btn primary" onClick={() => runEdit()} disabled={!canEdit}>
+                      <Icon>{icons.edit}</Icon>
+                      {editCount > 1 ? tr('Edit · {0} versions', editCount) : tr('Edit')}
+                    </button>
+                  </>
                 ) : (
                 <button className="btn primary" onClick={() => generate()} disabled={!canGenerate}>
-                  <Icon weight="fill">{icons.play}</Icon>
-                  {others.length ? tr('Generate in {0} models', others.length + 1) : runs.length ? tr('Generate · {0} in queue', runs.length) : tr('Generate')}
+                  <Icon weight="fill">{icons.sparkle}</Icon>
+                  {others.length ? tr('Generate in {0} models', others.length + 1) : runs.length ? tr('Generate · {0} in queue', runs.length) : isVideo ? tr('Generate video') : tr('Generate image')}
                 </button>
                 )}
               </div>
@@ -2229,7 +2971,7 @@ export function App() {
 
             <section className="starts" hidden={editOpen}>
               <header>
-                <h2>{tr('Start in seconds')}</h2>
+                <h2>{tr('Styles')}</h2>
                 <span>{tr('Pick a style. If the field is empty, it brings a ready-made example.')}</span>
                 {!isVideo && (
                   <label className="btn small file">
@@ -2286,31 +3028,6 @@ export function App() {
 
       {!narrow && panel}
 
-      <footer className="foot">
-        {boot ? (
-          <>
-            <span className="ready" data-engine={status?.engine ?? 'on'} title={status?.engine === 'asleep' ? tr("Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.") : undefined}>
-              <i className="dot" />
-              {{ on: tr('GPU ready'), waking: tr('Waking the engine'), asleep: tr('Engine asleep, memory free') }[status?.engine ?? 'on']}
-            </span>
-            <span>{boot.gpu}</span>
-            {status?.engine === 'on' && (
-              <span>
-                VRAM {tr('{0} GB', `${num(status.vramUsedGb, 1)} / ${boot.vramGb}`)}
-              </span>
-            )}
-            {boot.extensions.off.length + boot.extensions.refused.length > 0 && (
-              <button className="link" onClick={() => go('extensions')}>
-                {tr('The engine started without an extension: see why')}
-              </button>
-            )}
-            <span className="push">{tr('Completed: {0}', history.length)}</span>
-            <span>FramesUI {boot.version}</span>
-          </>
-        ) : (
-          !bootError && <span>{preflight.length ? tr('Installation paused') : phase === 'installing' ? tr('Installing the engine') : tr('Starting the engine')}</span>
-        )}
-      </footer>
     </div>
   )
 }

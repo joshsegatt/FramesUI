@@ -197,3 +197,24 @@ test('cancelado antes de começar (motor ainda acordando): o pedido nem chega ao
     eng.srv.close()
   }
 })
+
+test('conexão caiu e a pessoa cancelou: para de conferir o histórico na hora', async () => {
+  const eng = await fakeEngine({
+    onPrompt: async ({ sockets }) => {
+      setTimeout(() => {
+        for (const s of sockets) s.destroy() // queda da conexão; o trabalho nunca aparece no histórico
+      }, 50)
+      return 'p9'
+    },
+    history: () => ({}),
+  })
+  try {
+    const ctrl = new AbortController()
+    const running = runGraph(eng.url, {}, undefined, undefined, undefined, () => setTimeout(() => ctrl.abort(), 400), { signal: ctrl.signal })
+    await assert.rejects(within(running, 3000), /Generation canceled/)
+  } finally {
+    for (const s of eng.sockets) s.destroy()
+    eng.srv.closeAllConnections()
+    eng.srv.close()
+  }
+})

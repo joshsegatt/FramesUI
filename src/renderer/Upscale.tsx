@@ -1,26 +1,37 @@
 // Ampliar: o botão com a escolha de 2x ou 4x (e o download na primeira vez) e a comparação com a original.
 import { ArrowsOutSimple } from '@phosphor-icons/react'
-import { useEffect, useRef, type PointerEvent, type UIEvent } from 'react'
-import { gbs } from './fit'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type UIEvent } from 'react'
+import { size } from './fit'
 import { downloadText } from '../engine/speed.mjs'
 import { tr } from '../i18n.mjs'
 import type { Downloading, UpscaleInfo } from './frames.d.ts'
 
 
 type Download = Downloading | undefined
+export type Upscaler = 'seedvr2' | 'gan'
 interface Props {
   /** Tamanho da imagem que vai ser ampliada. */
   width: number
   height: number
   info: UpscaleInfo | null
-  download: Download
-  onPick: (factor: 2 | 4) => void
-  onDownload: () => void
-  onCancelDownload: () => void
+  /** O download em andamento de cada modelo (pelo fluxo pronto). */
+  downloads: Record<string, Download>
+  onPick: (factor: 2 | 4, engine: Upscaler) => void
+  onDownload: (template: string) => void
+  onCancelDownload: (template: string) => void
 }
 
-export function UpscaleButton({ width, height, info, download, onPick, onDownload, onCancelDownload }: Props) {
+/**
+ * Dois modelos: SeedVR2, que recria detalhe (o melhor), e Real-ESRGAN, leve e rápido (o padrão nas placas pequenas). Com só um
+ * disponível no motor, a escolha some. O modelo escolhido que falta mostra o download dele.
+ */
+export function UpscaleButton({ width, height, info, downloads, onPick, onDownload, onCancelDownload }: Props) {
+  // null até a pessoa escolher: o padrão sai da placa quando as informações chegam (no primeiro desenho ainda não chegaram).
+  const [engine, setEngine] = useState<Upscaler | null>(null)
   if (!info) return null
+  const pick = info.gan ? (engine ?? (info.light ? 'gan' : 'seedvr2')) : 'seedvr2'
+  const tool = pick === 'gan' && info.gan ? info.gan : info
+  const download = downloads[tool.template]
   return (
     <>
       <button className="btn small" popoverTarget="upscale" title={tr('Enlarges the image by recreating the detail')}>
@@ -28,19 +39,29 @@ export function UpscaleButton({ width, height, info, download, onPick, onDownloa
         {tr('Upscale')}
       </button>
       <div className="menu upscale" id="upscale" popover="auto">
-        {info.missing > 0 ? (
+        {info.gan && (
+          <div className="tabs slide upscale-engine" role="group" aria-label={tr('Upscale model')} style={{ '--i': pick === 'seedvr2' ? 0 : 1, '--n': 2 } as CSSProperties}>
+            <button aria-pressed={pick === 'seedvr2'} onClick={() => setEngine('seedvr2')} title={tr('SeedVR2: recreates detail. Best quality.')}>
+              {tr('More detail')}
+            </button>
+            <button aria-pressed={pick === 'gan'} onClick={() => setEngine('gan')} title={tr('Real-ESRGAN: sharp and fast, on any card.')}>
+              {tr('Fast')}
+            </button>
+          </div>
+        )}
+        {tool.missing > 0 ? (
           <>
-            <p>{tr('The first time, FramesUI downloads the model that upscales: {0}.', gbs(info.size))}</p>
+            <p>{tr('The first time, FramesUI downloads the model that upscales: {0}.', size(tool.size))}</p>
             {download ? (
               <div className="dl" role="progressbar" aria-label={tr('Downloading the upscale model')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={download.pct}>
                 <span>
                   {downloadText(download)}
                 </span>
                 <i style={{ width: `${download.pct}%` }} />
-                <button className="btn small" onClick={onCancelDownload}>{tr('Cancel')}</button>
+                <button className="btn small" onClick={() => onCancelDownload(tool.template)}>{tr('Cancel')}</button>
               </div>
             ) : (
-              <button className="btn small" onClick={onDownload}>{tr('Download {0}', gbs(info.size))}</button>
+              <button className="btn small" onClick={() => onDownload(tool.template)}>{tr('Download {0}', size(tool.size))}</button>
             )}
           </>
         ) : (
@@ -52,7 +73,7 @@ export function UpscaleButton({ width, height, info, download, onPick, onDownloa
                 disabled={tooBig}
                 onClick={e => {
                   ;(e.currentTarget.parentElement as HTMLElement).hidePopover()
-                  onPick(f)
+                  onPick(f, pick)
                 }}
               >
                 <b>{f}x</b>
@@ -112,6 +133,57 @@ export function Compare({ before, after, label, width, height, alt }: { before: 
     <div className="compare">
       {pane(left, before, tr('Original'))}
       {pane(right, after, label)}
+    </div>
+  )
+}
+
+/**
+ * Antes e depois um sobre o outro, com uma cortina: arrastar (ou as setas do teclado) mostra mais de um ou de outro. Para o que
+ * muda no lugar (Editar, Trocar a luz, Remover fundo); no Ampliar fica o lado a lado, que mostra o detalhe no tamanho real.
+ */
+export function Wipe({ before, after, label, width, height, alt, cutout = false }: { before: string; after: string; label: string; width: number; height: number; alt: string; cutout?: boolean }) {
+  const [at, setAt] = useState(50)
+  const box = useRef<HTMLDivElement>(null)
+  const drag = useRef(false)
+  const move = (clientX: number) => {
+    const r = box.current?.getBoundingClientRect()
+    if (r) setAt(Math.min(100, Math.max(0, ((clientX - r.left) / r.width) * 100)))
+  }
+  return (
+    <div
+      className="wipe"
+      ref={box}
+      style={{ '--r': width / height, '--at': `${at}%` } as CSSProperties}
+      onPointerDown={e => {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        drag.current = true
+        move(e.clientX)
+      }}
+      onPointerMove={e => drag.current && move(e.clientX)}
+      onPointerUp={() => (drag.current = false)}
+      onPointerCancel={() => (drag.current = false)}
+    >
+      <img src={after} alt={`${label}: ${alt}`} draggable={false} data-cutout={cutout || undefined} />
+      <img className="wipe-before" src={before} alt={`${tr('Original')}: ${alt}`} draggable={false} />
+      <div
+        className="wipe-handle"
+        role="slider"
+        tabIndex={0}
+        aria-label={tr('Before and after')}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(at)}
+        aria-valuetext={tr('{0}% original', Math.round(at))}
+        onKeyDown={e => {
+          const step = e.shiftKey ? 10 : 2
+          const next = e.key === 'ArrowLeft' ? at - step : e.key === 'ArrowRight' ? at + step : e.key === 'Home' ? 0 : e.key === 'End' ? 100 : null
+          if (next === null) return
+          e.preventDefault()
+          setAt(Math.min(100, Math.max(0, next)))
+        }}
+      />
+      <span className="compare-tag wipe-tag-before">{tr('Original')}</span>
+      <span className="compare-tag wipe-tag-after">{label}</span>
     </div>
   )
 }

@@ -4,7 +4,7 @@ description: Download a model with one click, write what you want to see and gen
 
 # Your first image
 
-Write what you want to see and click **Generate**. The only thing missing the first time is a model, and FramesUI suggests one that fits your card.
+Write what you want to see and click **Generate image**. The only thing missing the first time is a model, and FramesUI suggests one that fits your card.
 
 <Clip src="/media/en/generate.mp4" poster="/media/en/result.jpg" label="From the text to the image, in real time, on an RX 9070." />
 
@@ -12,7 +12,7 @@ Write what you want to see and click **Generate**. The only thing missing the fi
 
 A model is the file that knows how to draw. With none on your computer, **Home** shows a suggestion under the opening scenes. Click **Download and generate**: it downloads once, and your first image starts on its own when it finishes. You can change the text until then.
 
-The suggestion is usually **Z-Image-Turbo**: an 11.3 GB download, fast, and free for commercial use.
+The suggestion is usually **Z-Image-Turbo**: an 11.3 GB download, fast, and free for commercial use. On cards with up to 8 GB it is **FLUX.2 Klein 4B** (about 9.4 GB): the same files then serve Edit, Expand, Relight, Text and the Carousel, with no other download.
 
 ## 2. Write
 
@@ -24,7 +24,7 @@ You can write in your own language. FramesUI translates it on your computer befo
 
 ## 3. Generate
 
-Click **Generate**, or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>. Four stages show what the engine is doing:
+Click **Generate image**, or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>. Four stages show what the engine is doing:
 
 | Stage | What happens |
 |---|---|
@@ -49,6 +49,8 @@ Under the image you have the text, the model, the size, the steps, the seed and 
 
 ## Asking for several
 
-Click **Generate** as many times as you like, with different texts. One runs and the others wait in the **Queue**, at the top, where each one can be canceled. If you go do something else, Windows tells you when the queue is done.
+Click **Generate image** as many times as you like, with different texts. One runs and the others wait in the **Queue**, at the top, where each one can be canceled. If you go do something else, Windows tells you when the queue is done.
 
 To see the same prompt in several of your models, side by side, see [Compare models](./compare).
+
+To keep a person, a style or a product from your own photos, see [References](./references).

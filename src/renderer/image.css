@@ -1,0 +1,410 @@
+/* Aba Imagem e controles comuns no desenho de 2026-12-16 (folha de componentes do dono): painel liso com fio da divisória,
+   campos de 40 px, botão principal laranja de 42 px com texto escuro, proporção em teclas com o laranja na escolhida. */
+
+/* Barra do topo: Imagem, Vídeo e Fluxo numa caixa com fio; a escolhida é uma peça clara, sem laranja no ícone. */
+.app > .top .tabs.mode {
+  height: 44px;
+  padding: 4px;
+  border-radius: var(--r-m);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  grid-template-columns: repeat(3, minmax(124px, 1fr));
+}
+.app > .top .tabs.mode.slide::before {
+  border-radius: var(--r-s);
+  background: var(--raised);
+  box-shadow: none;
+}
+.app > .top .tabs.mode button {
+  height: 36px;
+  border-radius: var(--r-s);
+  font-size: 14px;
+  font-weight: 550;
+}
+.app > .top .tabs.mode button[aria-selected='true'] .nav-icon {
+  color: var(--text);
+}
+.app > .top .tabs.mode button[aria-selected='true'] .soft {
+  fill-opacity: 0;
+}
+
+/* Seletor segmentado (Básico/Avançado, Quantidade): caixa com fio, peça clara. */
+.tabs {
+  border-radius: var(--r-s);
+  background: var(--nav);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.tabs.slide::before {
+  border-radius: 7px;
+  background: var(--raised);
+  box-shadow: none;
+}
+.tabs button {
+  min-height: 36px;
+  font-size: 14px;
+}
+
+/* Botões */
+.btn {
+  min-height: var(--control);
+  border-radius: var(--r-s);
+  background: var(--nav);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.btn:hover:not(:disabled) {
+  background: var(--raised);
+}
+.btn.small {
+  min-height: 34px;
+  border-radius: var(--r-s);
+}
+.btn.outline {
+  background: transparent;
+  font-weight: 550;
+}
+
+/* Painel da direita */
+.panel {
+  gap: 22px;
+  margin: 24px 24px 24px 0;
+  padding: 24px 22px;
+  border-radius: var(--r-l);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 650;
+}
+.panel-title svg {
+  color: var(--text-2);
+}
+.field > span,
+.field > legend,
+.field .sub {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.field small {
+  color: var(--text-2);
+}
+.field select,
+.field input[type='text'],
+.field textarea {
+  min-height: var(--control);
+  background-color: var(--nav);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  font-size: 14px;
+}
+.field select:focus-visible,
+.field input[type='text']:focus-visible,
+.field textarea:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.model-card {
+  min-height: 48px;
+  padding: 6px 14px 6px 8px;
+  border-radius: var(--r-s);
+  background: var(--nav);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+label.model-card:hover {
+  background: var(--raised);
+}
+.model-card img {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+.model-card small {
+  display: none;
+}
+.model-card b {
+  font-weight: 500;
+  -webkit-line-clamp: 1;
+}
+/* Referências no painel só aparecem com fotos escolhidas: o botão de pôr está no campo de texto. */
+.refs-field[data-empty] {
+  display: none;
+}
+.compare-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: start;
+  margin-top: -12px;
+  padding: 4px 6px;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 500;
+}
+.compare-open:hover {
+  color: var(--text);
+}
+
+/* Proporção: teclas soltas com fio; a escolhida com fio e texto laranja. */
+.formats {
+  gap: 8px;
+  padding: 0;
+  background: none;
+}
+.formats::before {
+  display: none;
+}
+.formats button {
+  grid-template-rows: 24px auto;
+  gap: 6px;
+  padding: 12px 0 10px;
+  border-radius: var(--r-s);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  font-size: 12.5px;
+}
+.formats button:hover:not(:disabled) {
+  background: var(--nav);
+}
+.formats button[aria-pressed='true'] {
+  color: var(--accent);
+  background: rgb(255 128 46 / 0.08);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.formats button[aria-pressed='true'] i {
+  border-color: var(--accent);
+  scale: 1;
+}
+
+/* Traduzir: rótulo à esquerda, chave à direita, explicação embaixo. */
+.panel-switch {
+  display: grid;
+  gap: 4px;
+  padding-top: 18px;
+  box-shadow: inset 0 1px 0 var(--divider);
+}
+.panel-switch .switch {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.panel-switch small {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.switch .track {
+  width: 44px;
+  height: 26px;
+  background: var(--divider);
+  box-shadow: none;
+}
+.switch .track::after {
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  background: #fff;
+}
+.switch input:checked + .track::after {
+  transform: translateX(18px);
+}
+
+/* Abrir no editor de fluxo: linha inteira no pé do painel. */
+.panel-flow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 2px;
+  padding: 18px 2px 0;
+  box-shadow: inset 0 1px 0 var(--divider);
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 500;
+  text-align: left;
+}
+.panel-flow span {
+  flex: 1;
+}
+.panel-flow svg {
+  color: var(--text-2);
+  transition: translate 0.25s var(--ease);
+}
+.panel-flow:hover svg:last-child {
+  translate: 3px 0;
+}
+
+/* Palco e campo de texto */
+.stage {
+  border-radius: var(--r-l);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.composer {
+  padding: 18px 20px 18px;
+  border-radius: var(--r-l);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.composer:focus-within {
+  box-shadow: inset 0 0 0 1px #474a54;
+}
+.composer textarea {
+  padding: 4px 6px;
+  background: transparent;
+  box-shadow: none;
+  font-size: 16.5px;
+  line-height: 1.55;
+}
+.composer textarea:focus-visible {
+  box-shadow: none;
+}
+.composer-row {
+  gap: 14px;
+  margin-top: 16px;
+  padding-left: 0;
+}
+.composer-ref {
+  flex: none;
+}
+.hint {
+  text-align: right;
+  font-size: 12.5px;
+}
+
+/* Estilos: imagem larga com o nome embaixo. */
+.starts header h2 {
+  font-size: 18px;
+}
+.cards {
+  /* Os seis estilos numa linha; em janela estreita, rolam. */
+  grid-template-columns: repeat(6, minmax(140px, 1fr));
+  gap: 16px;
+  padding: 2px 2px 12px;
+}
+.card {
+  aspect-ratio: auto;
+  display: grid;
+  grid-template-rows: auto auto;
+  gap: 10px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+.card img {
+  position: static;
+  aspect-ratio: 16 / 9.5;
+  border-radius: var(--r-m);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+.card span {
+  position: static;
+}
+.card span b {
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.card span small {
+  display: none;
+}
+.card:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+.card:hover:not(:disabled) img {
+  transform: translateY(-2px);
+}
+.card[aria-pressed='true'] {
+  box-shadow: none;
+}
+.card[aria-pressed='true'] img {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+
+/* Campo de texto (aba Imagem e Cue): uma luz quente percorre a borda devagar e um brilho suave anda por dentro. Em repouso é
+   discreto; com o foco, acende. Só cor da marca, sem neon: o fio continua sendo a divisória e a luz passa por cima dele. */
+@property --sweep {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --drift {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 20%;
+}
+:is(.composer, .agent-composer) {
+  position: relative;
+  isolation: isolate;
+}
+/* A borda: um arco de luz que gira; a máscara deixa só o fio de 1px. */
+:is(.composer, .agent-composer)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--sweep),
+    transparent 0deg,
+    rgb(255 128 46 / 0) 150deg,
+    rgb(255 128 46 / 0.55) 205deg,
+    rgb(255 196 150 / 0.9) 225deg,
+    rgb(255 128 46 / 0.55) 245deg,
+    rgb(255 128 46 / 0) 300deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.62;
+  pointer-events: none;
+  animation: composer-sweep 9s linear infinite;
+  transition: opacity 0.5s var(--ease);
+}
+/* Por dentro: um véu laranja quase imperceptível que vai e volta no alto do campo. */
+:is(.composer, .agent-composer)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(55% 90% at var(--drift) 0%, rgb(255 128 46 / 0.09), transparent 70%), radial-gradient(40% 70% at calc(100% - var(--drift)) 100%, rgb(255 180 120 / 0.04), transparent 70%);
+  pointer-events: none;
+  animation: composer-drift 14s ease-in-out infinite alternate;
+  transition: opacity 0.5s var(--ease);
+  opacity: 0.8;
+}
+:is(.composer, .agent-composer):focus-within::before {
+  opacity: 1;
+  animation-duration: 6s;
+}
+:is(.composer, .agent-composer):focus-within::after {
+  opacity: 1;
+}
+/* Com a luz passando, o fio fixo fica mais escuro para ela aparecer. */
+.composer:focus-within,
+.agent-composer:focus-within {
+  box-shadow: inset 0 0 0 1px var(--divider), 0 10px 40px -18px rgb(255 128 46 / 0.35);
+}
+@keyframes composer-sweep {
+  to {
+    --sweep: 360deg;
+  }
+}
+@keyframes composer-drift {
+  to {
+    --drift: 80%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.composer, .agent-composer)::before,
+  :is(.composer, .agent-composer)::after {
+    animation: none;
+  }
+}

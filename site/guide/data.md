@@ -12,13 +12,27 @@ FramesUI looks for a new version when it opens and every few hours. It downloads
 
 Coming from **Frames**? It is the same app with a new name. Your history, models and settings stay where they were, and so does the `Frames` folder.
 
+## Where your results are saved
+
+Besides the History, every result goes to a folder of yours, organized:
+
+- **Images**, **Videos** and **GIFs** in separate folders, and inside each one a folder per month (2026-12).
+- Each file is named with the date, the time and the start of what you asked: `2026-12-16 14-03-22 a red fox in the snow.png`.
+- By default the folder is `Pictures\FramesUI`. In **Settings → Where your results are saved**, **Change folder** picks another one, on any disk; **Open folder** opens it.
+- **Save every result automatically** is on by default. Turn it off to keep only what you choose: then each result has a **Save** button, and **Saved** shows the ones that are already there (click it to see the file in its folder).
+- **One folder per month** can be turned off, to keep each type in a single folder.
+- Results from before go to the folder at once with **Save the N results from before**.
+- On the same disk as FramesUI, a saved result takes no extra space (it is a link to the same file). On another disk, it is a copy.
+- Deleting a result from the History does not delete it from your folder: that file is yours.
+- Carousels are exported to `Carousels`, inside the same folder, each one in a folder with its title.
+
 ## The data folder
 
 It is called `Frames` and sits on the drive that had the most free space when you installed:
 
 | Folder | What is inside |
 |---|---|
-| `data\output` | Everything you make |
+| `data\output` | Everything you make, as FramesUI uses it (History, thumbnails, tools) |
 | `data\models` | The models |
 | `data\input` | Photos you used as a starting point |
 | `data\logs` | The app's log |

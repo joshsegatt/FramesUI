@@ -53,12 +53,17 @@ export default defineConfig({
       {
         text: 'Create',
         items: [
+          { text: 'Agent', link: '/guide/agent' },
+          { text: 'Carousel', link: '/guide/carousel' },
           { text: 'Write a good prompt', link: '/guide/prompts' },
           { text: 'Styles and settings', link: '/guide/styles' },
           { text: 'Compare models', link: '/guide/compare' },
+          { text: 'References', link: '/guide/references' },
           { text: 'Edit', link: '/guide/edit' },
           { text: 'Upscale', link: '/guide/upscale' },
           { text: 'Remove background', link: '/guide/remove-background' },
+          { text: 'Expand', link: '/guide/expand' },
+          { text: 'Relight', link: '/guide/relight' },
           { text: 'Video', link: '/guide/video' },
         ],
       },
@@ -75,6 +80,7 @@ export default defineConfig({
         items: [
           { text: 'Models', link: '/guide/models' },
           { text: 'Extensions', link: '/guide/extensions' },
+          { text: 'Outside agents (MCP)', link: '/guide/agents' },
           { text: 'Updates and your data', link: '/guide/data' },
         ],
       },

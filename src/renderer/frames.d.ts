@@ -32,7 +32,7 @@ export interface ExtensionInfo {
   enabled: boolean
 }
 
-export type MemorySetting = 'auto' | 'economy' | 'max'
+export type MemorySetting = import('../engine/run.mjs').MemorySetting
 
 /** Modelo atual da aba Imagem (fluxo pronto do motor). size em bytes; missing: arquivos ainda não baixados. */
 export interface ImageModel {
@@ -63,12 +63,32 @@ export interface Entry {
   fav?: boolean
   kind?: 'video'
   /** Feita por uma ferramenta a partir de startImage (não de um texto): sem variação nem configurações. */
-  tool?: 'upscale' | 'cutout' | 'edit'
+  tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop'
+  /** Fundo novo de um recorte: cor, a foto desfocada ou uma cena descrita. */
+  backdrop?: { kind: Backdrop; color?: string; text?: string; english?: string }
+  /** Expandir: o formato e o que a pessoa pediu para a área nova (english: o que foi ao modelo). */
+  expand?: { format: ExpandFormat; text: string; english?: string }
+  /** Trocar a luz: a luz pronta, ou a descrita pela pessoa. */
+  light?: { name: Light | null; text: string; english?: string }
+  startSize?: [number, number]
   factor?: 2 | 4
   duration?: number
   engine?: string
   params?: SavedParams
   startImage?: string | null
+  /** Resultado do histórico de onde a ferramenta partiu (versões do Editar). */
+  parent?: string
+  /** Feito no caminho de um passo do Agente (o recorte antes do fundo novo): entra no Histórico, mas não é o resultado do passo. */
+  byproduct?: boolean
+  /** Carrossel: de qual carrossel e em que posição saiu. */
+  carousel?: string
+  slide?: number
+  /** Onde ficou a cópia na pasta de resultados da pessoa (Salvar, ou salvar automaticamente). */
+  saved?: string
+  /** Editar: o que mudou (máscara cinza na pasta de entrada), para mostrar por cima do resultado. */
+  changed?: string
+  /** Modo Texto do Editar: a frase pedida, o que o modelo de visão leu (null: não conferido), se bate e quantas tentativas. */
+  lettering?: { text: string; read: string | null; ok: boolean | null; tries: number }
 }
 
 /** Arquivo de modelo no disco: pasta do motor, tamanho real e se é da pasta do Frames (own) ou de outra instalação. */
@@ -81,6 +101,8 @@ export interface ModelFileInfo {
   use: string | null
   /** Nome amigável (o mesmo da aba Imagem), ou null: a interface usa o nome do arquivo. */
   title: string | null
+  /** Para que serve, pelos fluxos que o usam (o objetivo da galeria) ou pela pasta. */
+  objective: 'create' | 'edit' | 'video' | 'tools' | 'other'
   /** Fluxos prontos que usam este arquivo. */
   usedBy: string[]
   /** Desses, os que já estão baixados e param de funcionar sem ele. */
@@ -112,9 +134,30 @@ export interface AppRequest {
   images?: Record<string, { bytes?: Uint8Array | null; name?: string }>
 }
 
+/** Papel de uma foto nas Referências: a pessoa, o estilo ou o produto que a imagem nova mantém. */
+// Das constantes do motor: uma lista só, para a tela e o processo principal não divergirem.
+export type RefKind = (typeof import('../engine/reference.mjs').REF_KINDS)[number]
+/** Formatos do Expandir e luzes do Trocar a luz (os mesmos de src/engine/expand.mjs e relight.mjs). */
+export type ExpandFormat = (typeof import('../engine/expand.mjs').EXPAND_FORMATS)[number]
+export type ExpandAnchor = (typeof import('../engine/expand.mjs').EXPAND_ANCHORS)[number]
+export type LightFrom = (typeof import('../engine/relight.mjs').LIGHT_FROM)[number]
+export type Light = import('../engine/relight.mjs').Light
+/** Uma foto das Referências: do histórico (file), do PC (image, com tamanho) ou a mesma de antes (imageName, com tamanho). */
+export type RefImage = { kind: RefKind } & ({ file: string } | { image: Uint8Array; name: string; width: number; height: number } | { imageName: string; width: number; height: number })
+export interface ReferenceParams {
+  prompt: string
+  add?: string
+  format: string
+  quality: 'draft' | 'full'
+  seed: number | null
+  refs: RefImage[]
+  params?: SavedParams
+}
+
 /** Configurações da tela guardadas com cada resultado (para usar de novo ou variar). */
 export type SavedParams =
   | { kind: 'app'; request: Omit<AppRequest, 'images'> & { images?: Record<string, { name: string }> }; ui: { prompt: string; style: string } }
+  | { kind: 'reference'; request: Omit<ReferenceParams, 'params' | 'refs'> & { refs?: Extract<RefImage, { imageName: string }>[] }; ui: { prompt: string; style: string } }
   | { kind: 'image'; request: Omit<GenerateParams, 'params' | 'image' | 'imageName'>; ui: { prompt: string; style: string } }
   | { kind: 'video'; request: Omit<VideoParams, 'params' | 'image' | 'imageName'>; ui: { prompt: string; style: string } }
 
@@ -223,15 +266,172 @@ export interface ToolInfo {
 }
 /** title: nome do modelo; toGet: bytes que ainda faltam baixar (parte pode já ter vindo com outro modelo). */
 export type EditInfo = ToolInfo & { title: string; toGet: number }
-/** maxPixels: o maior resultado aceito. */
-export type UpscaleInfo = ToolInfo & { maxPixels: number }
+/** maxPixels: o maior resultado aceito; gan: o Ampliar leve (Real-ESRGAN); light: placa pequena, o leve vem primeiro. */
+export type UpscaleInfo = ToolInfo & { maxPixels: number; gan: ToolInfo | null; light: boolean }
 /** Imagem que uma ferramenta recebe. file: do histórico; image: foto do PC. */
+/** FramesUI Agent (src/engine/agent.mjs). from: 'open', o número de um passo anterior ou "r1".."r4" (resultado do pedido anterior). */
+/** As ferramentas do Agente (TOOLS em agent.mjs; o teste confere que as duas listas andam juntas). */
+export type AgentTool = 'image' | 'video' | 'edit' | 'upscale' | 'cutout' | 'expand' | 'relight' | 'ref' | 'text' | 'backdrop' | 'loop' | 'back' | 'carousel'
+export interface AgentStep {
+  tool: AgentTool
+  from?: 'open' | number | string
+  prompt?: string
+  count?: number
+  format?: string
+  seconds?: number
+  change?: string
+  factor?: number
+  text?: string
+  light?: Light
+  /** Referência: o que manter da imagem (ref). */
+  kind?: 'character' | 'style' | 'product'
+  /** Edição de uma coisa só: o que muda ("the cup", ou "pin 2"), achado pelo SAM na hora de rodar. */
+  place?: string
+  /** Referência com mais imagens: cada uma com o papel dela. */
+  with?: { from: 'open' | number | string; kind: 'character' | 'style' | 'product' }[]
+  /** Texto: as palavras exatas e como as letras ficam. */
+  words?: string
+  style?: string
+  /** Fundo novo: cor (#rrggbb), a foto desfocada ou um lugar. */
+  color?: string
+  blur?: boolean
+  scene?: string
+  /** Voltar: a versão anterior ou a original. */
+  to?: 'previous' | 'original'
+  /** Carrossel: o tema e quantos slides. */
+  brief?: string
+  slides?: number
+  /** A pessoa mudou o texto antes de rodar: pode estar no idioma dela (o passo traduz antes). */
+  edited?: boolean
+}
+export type Backdrop = (typeof import('../engine/backdrop.mjs').BACKDROPS)[number]
+export type CarouselFormat = keyof typeof import('../engine/carousel.mjs').CAROUSEL_FORMATS
+export type SlideRole = import('../engine/carousel.mjs').SlideRole
+export interface CarouselPlan {
+  title: string
+  caption: string
+  hashtags: string[]
+  /** O visual da série (em inglês), repetido no pedido de cada slide. */
+  look: string
+  slides: { role: SlideRole; headline: string; body?: string; scene?: string }[]
+}
+/** Um slide no documento: o plano dele, a imagem escolhida (arquivo do Histórico) e o texto como a pessoa deixou. */
+export interface CarouselSlide {
+  id: string
+  role: SlideRole
+  headline: string
+  body?: string
+  scene?: string
+  file?: string
+  /** Texto no alto, no meio ou embaixo; claro ou escuro sai sozinho do fundo. */
+  place?: 'top' | 'middle' | 'bottom'
+}
+export interface CarouselDoc {
+  id: string
+  title: string
+  brief: string
+  format: CarouselFormat
+  caption: string
+  hashtags: string[]
+  slides: CarouselSlide[]
+  /** O visual de todas as imagens (técnica, paleta, luz); documentos antigos não têm. */
+  look?: string
+  /** Seed base: o slide i usa seed + i, para refazer igual. */
+  seed: number
+  /** Nome da conta que aparece na prévia (sem @). */
+  handle: string
+  font: 'geist' | 'serif'
+  at?: number
+}
+export interface AgentPlan {
+  reply: string
+  steps: AgentStep[]
+  /** O pedido como o agente entendeu, no idioma da pessoa. */
+  intent?: string
+  /** Respostas para clicar, quando o agente pergunta antes de fazer. */
+  ask?: string[]
+  /** Uma preferência que a pessoa pediu para lembrar. */
+  remember?: string
+  /** Os pinos que estavam na imagem quando o plano foi feito ("pin 2" acha o objeto ali). */
+  pins?: AgentPin[]
+  /** O arquivo que "open" quer dizer, ou null. */
+  open: string | null
+  /** Os arquivos que "r1", "r2"... querem dizer. */
+  recent?: string[]
+  /** Quanto o modelo levou para planejar (ms) e qual modelo planejou. */
+  ms?: number
+  brain?: string
+}
+/** O que o agente está fazendo enquanto pensa, para a tela mostrar ao vivo (turn: a mensagem a que se refere). */
+export type AgentLive = { turn: string } & (
+  | { type: 'look'; title: string }
+  | { type: 'text'; reply: string; steps: AgentStep[]; lookup: string | null }
+  | { type: 'lookup'; query: string }
+  | { type: 'found'; query: string; title: string | null; url: string | null }
+  | { type: 'repair' }
+  | { type: 'review'; reply: string }
+)
+export interface AgentInfo {
+  /** Modelo de texto que pensa (null: nenhum instalado). */
+  brain: string | null
+  /** Enxerga imagem: olha a imagem aberta e confere o resultado. */
+  sees: boolean
+  /** Pode consultar a Wikipédia (Ajustes). */
+  web: boolean
+}
+/** Pino numerado na imagem aberta: x e y de 0 a 1. */
+export interface AgentPin {
+  n: number
+  x: number
+  y: number
+}
+export interface AgentChatInfo {
+  id: string
+  title: string
+  at: number
+}
+export interface AgentReview {
+  ok: boolean
+  reply: string
+  next: string[]
+  /** Quando não saiu o pedido: o pedido que conserta. */
+  fix: string | null
+}
+export interface AgentMessage {
+  role: 'person' | 'agent'
+  text: string
+}
 export type ToolSource = { file: string } | { image: Uint8Array; name: string; width: number; height: number }
 
 /** Andamento de um pedido das abas Imagem e Vídeo. start: saiu da fila e começou a rodar. */
-export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translating' } | { type: 'stage'; stage: 'load' | 'finish' } | { type: 'progress'; done: number; total: number } | { type: 'preview'; src: string })
+export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translating' } | { type: 'checking' } | { type: 'stage'; stage: 'load' | 'finish' } | { type: 'progress'; done: number; total: number } | { type: 'preview'; src: string })
 
 type Unsubscribe = () => void
+
+/** FramesUI MCP: uma chamada de agente, para a lista em Ajustes. outcome: ok, denied, invalid ou error. */
+export interface AgentActivity {
+  at: number
+  tool: string
+  outcome: string
+  ms: number
+  message?: string
+}
+export interface AgentsState {
+  on: boolean
+  /** Agentes ligados agora. */
+  links: number
+  /** Como ligar um agente: a linha do Claude Code e o trecho de configuração, com os caminhos deste PC. */
+  setup: { claude: string; json: string }
+  activity: AgentActivity[]
+}
+/** Pedido do agente que só a pessoa decide. */
+export interface AgentAsk {
+  id: string
+  risk: string
+  title: string
+  action: string
+  detail: string
+}
 
 declare global {
   interface Window {
@@ -240,6 +440,7 @@ declare global {
   lang: LangInfo
   setLang(setting: string): Promise<LangInfo>
   boot(): Promise<BootInfo>
+  modelLists(): Promise<{ models: string[]; loras: string[] } | null>
       history(): Promise<Entry[]>
       status(): Promise<Status | null>
       /** run: id do pedido, dado pela interface (andamento em onRun, cancelar com cancel). */
@@ -266,11 +467,53 @@ declare global {
       videoStatus(): Promise<VideoStatus>
       generateVideo(run: string, params: VideoParams): Promise<Entry>
       /** null: o motor instalado não trouxe o fluxo da ferramenta. */
-      tools(): Promise<{ upscale: UpscaleInfo | null; cutout: ToolInfo | null; edit: EditInfo | null }>
-      upscale(run: string, input: { factor: 2 | 4 } & ToolSource): Promise<Entry>
+      tools(): Promise<{ upscale: UpscaleInfo | null; cutout: ToolInfo | null; edit: EditInfo | null; pick: { template: string; size: number; missing: number } }>
+      /** Máscara (PNG cinza, branco onde selecionou) do assunto, do fundo ou do objeto num ponto (x e y de 0 a 1). */
+      select(input: { file?: string; image?: Uint8Array; width?: number; height?: number; what: 'subject' | 'background' | 'point'; x?: number; y?: number }): Promise<Uint8Array>
+      upscale(run: string, input: { factor: 2 | 4; engine?: 'seedvr2' | 'gan' } & ToolSource): Promise<Entry>
       cutout(run: string, input: ToolSource): Promise<Entry>
+  expand(run: string, input: (ToolSource & { format: ExpandFormat; text: string; anchor?: ExpandAnchor }) | { again: string }): Promise<Entry>
+  relight(run: string, input: (ToolSource & { light: Light | null; text: string; from?: LightFrom }) | { again: string }): Promise<Entry>
+  /** FramesUI Agent: o pedido vira um plano (nada roda); cada passo confirmado roda na fila como a ação dele. */
+  agentPlan(input: { request: string; open: string | null; history: AgentMessage[]; turn: string; recent: string[]; template: string | null; memory: string[]; pins: AgentPin[] }): Promise<AgentPlan>
+  agentInfo(): Promise<AgentInfo>
+  agentWeb(): Promise<boolean>
+  setAgentWeb(on: boolean): Promise<void>
+  agentSource(url: string): Promise<void>
+  agentPick(input: { request: string; next: string; files: string[] }): Promise<{ best: number; why: string } | null>
+  agentReview(input: { request: string; steps: string[]; files: string[]; turn: string }): Promise<AgentReview | null>
+  agentCancel(): Promise<void>
+  agentStep(run: string, input: { step: AgentStep; source: string | null; template: string | null; model: string; extra?: { file: string; kind: string }[]; pins?: AgentPin[] }): Promise<Entry | Entry[]>
+  /** Conversas do Agente guardadas no disco e o que ele lembra. */
+  /** Pasta de resultados: onde fica, salvar automaticamente, por mês, quantos resultados ainda não estão lá. */
+  library(): Promise<{ folder: string; custom: boolean; auto: boolean; byMonth: boolean; unsaved: number }>
+  setLibrary(input: { auto?: boolean; byMonth?: boolean; reset?: boolean }): Promise<void>
+  libraryPick(): Promise<string | null>
+  libraryOpen(): Promise<void>
+  saveResult(name: string): Promise<string>
+  saveAll(): Promise<number>
+  agentChats(): Promise<{ memory: string[]; chats: AgentChatInfo[]; last: { id: string; turns: unknown[] } | null }>
+  agentChat(input: { id: string }): Promise<{ id: string; turns: unknown[] } | null>
+  agentChatSave(input: { id: string; title: string; turns: unknown[]; memory: string[] }): Promise<void>
+  agentChatDelete(input: { id: string }): Promise<void>
       /** paint: PNG com branco onde mudar, ou null para a imagem toda; again: edição para refazer com outra seed. */
-      edit(run: string, input: (ToolSource & { text: string; paint: Uint8Array | null }) | { again: string }): Promise<Entry>
+      edit(run: string, input: (ToolSource & { text: string; lettering?: string; paint: Uint8Array | null }) | { again: string }): Promise<Entry>
+      /** Fundo novo atrás de um recorte do Histórico (Remover fundo). */
+      backdrop(run: string, input: { file: string; kind: Backdrop; color?: string; text?: string } | { again: string }): Promise<Entry>
+  reference(run: string, input: ReferenceParams): Promise<Entry[]>
+  loop(run: string, input: { file: string; format: 'gif' | 'webp'; size: 'small' | 'medium' | 'large' }): Promise<Entry>
+  /** Carrossel: o plano do modelo local (src/engine/carousel.mjs). */
+  carouselPlan(input: { brief: string; slides: number; format: CarouselFormat; anchors: RefKind[] }): Promise<CarouselPlan>
+  /** A imagem de um slide, na fila: a capa (do Histórico) e as fotos-âncora como referência. */
+  carouselSlide(run: string, input: { carousel: string; slide: number; scene: string; look?: string; place?: 'top' | 'middle' | 'bottom'; total?: number; consent?: boolean; format: CarouselFormat; seed?: number; cover?: string; anchors?: (ToolSource & { kind: RefKind })[] }): Promise<Entry[]>
+  carousels(): Promise<CarouselDoc[]>
+  carouselSave(input: { doc: CarouselDoc }): Promise<void>
+  carouselDelete(input: { id: string }): Promise<void>
+  /** Os slides prontos (com o texto) numa pasta que a pessoa escolhe; null se ela desistiu. */
+  carouselExport(input: { title: string; slides: Uint8Array[]; caption: string; ext: 'jpg' | 'png' }): Promise<string | null>
+  agents(): Promise<AgentsState>
+  setAgents(on: boolean): Promise<AgentsState>
+  agentAnswer(id: string, ok: boolean): Promise<void>
       uploadImage(bytes: Uint8Array): Promise<string>
       entryGraph(file: string): Promise<Record<string, unknown> | null>
       templateJson(name: string): Promise<unknown>
@@ -302,6 +545,13 @@ declare global {
       updateInstall(): Promise<void>
       onLog(cb: (line: string) => void): Unsubscribe
       onRun(cb: (ev: RunEvent) => void): Unsubscribe
+      onAgentRun(cb: (ev: { run: string; view: 'image' | 'video'; label: string }) => void): Unsubscribe
+      onAgentDone(cb: (ev: { run: string; entries?: Entry[]; error?: string }) => void): Unsubscribe
+      onAgentAsk(cb: (ask: AgentAsk) => void): Unsubscribe
+      onAgentAskDone(cb: (ev: { id: string }) => void): Unsubscribe
+      onAgentLinks(cb: (links: number) => void): Unsubscribe
+      onAgentActivity(cb: (item: AgentActivity) => void): Unsubscribe
+  onAgentLive(cb: (ev: AgentLive) => void): Unsubscribe
       /** Clique no aviso do Windows: abre o resultado. */
       onOpen(cb: (entry: Entry) => void): Unsubscribe
       onDownload(cb: (d: DownloadEvent) => void): Unsubscribe

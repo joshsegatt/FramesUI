@@ -66,6 +66,140 @@ export function rightVersions(list, vramGb, setting) {
   return [...out]
 }
 
+/**
+ * Arquivo do fluxo pronto -> versão mais leve do mesmo modelo que o FramesUI baixa para outra ferramenta (o FLUX.2 Klein do Editar
+ * vem em fp8, com o leitor de texto em fp8). Com a leve no disco e a inteira não, o fluxo usa a leve: sem download novo.
+ */
+export const LIGHTER = /** @type {Record<string, { folder: string, file: string }>} */ ({
+  'flux-2-klein-4b.safetensors': { folder: 'diffusion_models', file: 'flux-2-klein-4b-fp8.safetensors' },
+  'qwen_3_4b.safetensors': { folder: 'text_encoders', file: 'qwen_3_4b_fp8_mixed.safetensors' },
+})
+
+const HF = 'https://huggingface.co'
+/**
+ * Versão de um arquivo para a placa (Fase 3, testes de 2026-12-16 numa RTX 5070 Ti, mesma seed e mesmo pedido):
+ * - fp4: NVFP4 só nas RTX 50, que calculam em 4 bits (nas outras o motor desfaz os pesos e perde a vantagem). Z-Image Turbo: 3,9 s
+ *   e 11,2 GB de memória contra 5,7 s e 13,4 GB, e a imagem sai igual (rosto, texto da placa). SeedVR2 3B: 3,7 s e 3,8 GB contra
+ *   4,3 s e 5,1 GB, detalhe igual. O FLUX.2 Klein em NVFP4 ficou de fora: na edição com texto, pôs a placa duas vezes, uma errada.
+ * - small: o leitor de texto do Z-Image em 4 bits (3,5 GB em vez de 5,6) nas placas NVIDIA de até 8 GB; a imagem muda a composição
+ *   como outra seed, sem perder qualidade. Fica fora das AMD até a prova numa delas.
+ * - any: toda placa. O leitor de texto do vídeo Wan em int8 (1 GB menor que o fp8): na RX 9070 (2026-12-16, mesma seed) a mesma cena,
+ *   o mesmo detalhe e o mesmo movimento, em 93 s contra 98 s.
+ * O arquivo do fluxo continua sendo o nome que vale: a troca acontece no pedido, e só com a versão no disco (ou no download).
+ * only: os fluxos em que a troca foi provada (o mesmo leitor de texto serve ao Editar, que não foi testado com o de 4 bits).
+ */
+export const CARD_FILES = /** @type {Record<string, { folder: string, file: string, url: string, card: 'fp4' | 'small' | 'any', only?: string[] }>} */ ({
+  'z_image_turbo_int8_convrot.safetensors': { folder: 'diffusion_models', file: 'z_image_turbo_nvfp4.safetensors', url: `${HF}/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/diffusion_models/z_image_turbo_nvfp4.safetensors`, card: 'fp4' },
+  'seedvr2_3b_int8_convrot.safetensors': { folder: 'diffusion_models', file: 'seedvr2_3b_nvfp4.safetensors', url: `${HF}/Comfy-Org/SeedVR2/resolve/main/diffusion_models/seedvr2_3b_nvfp4.safetensors`, card: 'fp4' },
+  'qwen_3_4b_fp8_mixed.safetensors': { folder: 'text_encoders', file: 'qwen_3_4b_fp4_mixed.safetensors', url: `${HF}/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/text_encoders/qwen_3_4b_fp4_mixed.safetensors`, card: 'small', only: ['image_z_image_turbo_int8', 'image_z_image_turbo'] },
+  'umt5_xxl_fp8_e4m3fn_scaled.safetensors': { folder: 'text_encoders', file: 'umt5_xxl_int8_convrot.safetensors', url: `${HF}/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/text_encoders/umt5_xxl_int8_convrot.safetensors`, card: 'any', only: ['video_wan2_2_5B_ti2v'] },
+})
+
+/**
+ * O que a placa aproveita: fp4 (RTX 50), small (NVIDIA de até 8 GB) e any (toda placa). Pelo nome que o motor dá à placa.
+ * @param {string} gpu @param {number} vramGb @returns {('fp4' | 'small' | 'any')[]}
+ */
+export function cardKinds(gpu, vramGb) {
+  const nvidia = /NVIDIA|GeForce|RTX/i.test(gpu)
+  /** @type {('fp4' | 'small' | 'any')[]} */
+  const kinds = []
+  if (nvidia && /RTX\s*50\d0/i.test(gpu)) kinds.push('fp4')
+  if (nvidia && vramGb > 0 && vramGb <= 8) kinds.push('small')
+  kinds.push('any')
+  return kinds
+}
+
+/**
+ * Trocas que valem para esta placa: arquivo do fluxo -> versão da placa, só com a versão no disco.
+ * @param {('fp4' | 'small' | 'any')[]} kinds @param {(folder: string, file: string) => boolean} has @param {string} [template] o fluxo (sem ele, só as trocas que valem em todo fluxo)
+ * @returns {Record<string, string>}
+ */
+export function cardSwaps(kinds, has, template) {
+  /** @type {Record<string, string>} */
+  const out = {}
+  for (const [file, v] of Object.entries(CARD_FILES)) if (cardFits(v, kinds, template) && has(v.folder, v.file)) out[file] = v.file
+  return out
+}
+
+/**
+ * O arquivo a baixar nesta placa: a versão dela, quando há uma; senão, o do fluxo.
+ * @template {{ name: string, url: string, directory: string }} M @param {M} m @param {('fp4' | 'small' | 'any')[]} kinds @param {string} [template] @returns {M}
+ */
+export function forCard(m, kinds, template) {
+  const v = CARD_FILES[m.name]
+  return v && cardFits(v, kinds, template) ? { ...m, name: v.file, url: v.url } : m
+}
+
+/** A versão vale para esta placa e este fluxo. @param {{ card: 'fp4' | 'small' | 'any', only?: string[] }} v @param {('fp4' | 'small' | 'any')[]} kinds @param {string} [template] */
+const cardFits = (v, kinds, template) => kinds.includes(v.card) && (!v.only || (!!template && v.only.includes(template)))
+
+/**
+ * Troca nomes de arquivo nas entradas de um pedido ao motor (o Ampliar monta o pedido sem fluxo pronto).
+ * @param {Prompt} prompt @param {Record<string, string>} swaps @returns {Prompt}
+ */
+export function swapFiles(prompt, swaps) {
+  if (!Object.keys(swaps).length) return prompt
+  const out = structuredClone(prompt)
+  for (const node of Object.values(out)) for (const [k, v] of Object.entries(node.inputs)) if (typeof v === 'string' && swaps[v]) node.inputs[k] = swaps[v]
+  return out
+}
+
+/**
+ * Fluxo pronto com dois caminhos, um desligado: com o arquivo do caminho ligado fora do PC e o do outro no disco (ele ou a versão
+ * leve), liga o outro. O FLUX.2 Klein vem com o base ligado (7,7 GB, 20 passos) e o destilado desligado: o destilado é o do Editar,
+ * em 4 passos.
+ */
+export const BRANCHES = /** @type {Record<string, { needs: string, folder: string, other: string, on: number[], off: number[] }>} */ ({
+  image_flux2_klein_text_to_image: { needs: 'flux-2-klein-base-4b.safetensors', folder: 'diffusion_models', other: 'flux-2-klein-4b.safetensors', on: [77, 78], off: [75, 9] },
+})
+
+/**
+ * O fluxo com o caminho que roda no PC (BRANCHES), ou como veio.
+ * @template T @param {string} name @param {T} template @param {(folder: string, file: string) => boolean} has @returns {T}
+ */
+export function withBranch(name, template, has) {
+  const b = BRANCHES[name]
+  if (!b || !branchSkips(name, has).length) return template
+  const out = structuredClone(template)
+  for (const n of /** @type {any} */ (out).nodes ?? []) {
+    if (b.on.includes(n.id)) n.mode = 0
+    if (b.off.includes(n.id)) n.mode = 4
+  }
+  return out
+}
+/**
+ * Arquivos que o fluxo deixa de usar porque roda pelo outro caminho (withBranch): não faltam, e não contam no tamanho.
+ * @param {string} name @param {(folder: string, file: string) => boolean} has @returns {string[]}
+ */
+export function branchSkips(name, has) {
+  const b = BRANCHES[name]
+  if (!b || has(b.folder, b.needs)) return []
+  const light = LIGHTER[b.other]
+  return has(b.folder, b.other) || (light && has(light.folder, light.file)) ? [b.needs] : []
+}
+/**
+ * Trocas de arquivo que valem agora: a inteira falta e a leve está no disco.
+ * @param {(folder: string, file: string) => boolean} has @returns {Record<string, string>} arquivo do fluxo -> arquivo no disco
+ */
+export function lighterSwaps(has) {
+  /** @type {Record<string, string>} */
+  const out = {}
+  for (const [full, light] of Object.entries(LIGHTER)) if (!has(light.folder, full) && has(light.folder, light.file)) out[full] = light.file
+  return out
+}
+
+/**
+ * O fluxo pronto (.json do editor) com os arquivos trocados nos campos dos nós. A lista de downloads do fluxo fica como veio:
+ * o endereço de cada arquivo é o da versão inteira.
+ * @template T @param {T} template @param {Record<string, string>} swaps @returns {T}
+ */
+export function withLighter(template, swaps) {
+  if (!Object.keys(swaps).length) return template
+  const out = structuredClone(template)
+  const nodes = [.../** @type {any} */ (out).nodes ?? [], .../** @type {any} */ (out).definitions?.subgraphs?.flatMap((/** @type {any} */ s) => s.nodes ?? []) ?? []]
+  for (const n of nodes) if (Array.isArray(n.widgets_values)) n.widgets_values = n.widgets_values.map((/** @type {unknown} */ v) => (typeof v === 'string' && swaps[v] ? swaps[v] : v))
+  return out
+}
 export const isLink = (/** @type {unknown} */ v) => Array.isArray(v) && v.length === 2 && typeof v[0] === 'string'
 
 /**

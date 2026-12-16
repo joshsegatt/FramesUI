@@ -81,6 +81,21 @@ export function parsePreview(buf) {
 }
 
 /**
+ * Texto que um nó escreve enquanto gera (modelo de texto): evento 3, [u32 tamanho][id do nó][texto em UTF-8]. Cada mensagem traz o
+ * texto inteiro até ali, não só o pedaço novo.
+ * @param {ArrayBuffer} buf
+ * @returns {{ node: string, text: string } | null}
+ */
+export function parseText(buf) {
+  if (buf.byteLength < 8) return null
+  const view = new DataView(buf)
+  if (view.getUint32(0) !== 3) return null
+  const size = view.getUint32(4)
+  if (8 + size > buf.byteLength) return null
+  return { node: Buffer.from(buf, 8, size).toString('utf8'), text: Buffer.from(buf, 8 + size).toString('utf8') }
+}
+
+/**
  * @typedef {{ ok: true } | { ok: false, err: Error } | { ok: false, lost: true }} Outcome
  */
 
@@ -91,17 +106,28 @@ export const engineError = data => {
   const raw = String(data?.exception_message ?? '')
   const oom = /out of memory|OutOfMemory|allocation on device/i.test(`${data?.exception_type ?? ''} ${raw}`)
   const text = oom ? tr(OUT_OF_MEMORY) : raw
-  return Object.assign(new Error(oom ? text : tr('Error in node {0}: {1}', data?.node_type, raw)), { nodeErrors: { [data?.node_id]: text } })
+  return Object.assign(new Error(oom ? text : tr('Error in node {0}: {1}', data?.node_type, raw)), { nodeErrors: { [data?.node_id]: text }, passing: passingError(data) })
 }
 
 /**
+ * Erro do motor que passa ao repetir o pedido. Na troca de modelo (v0.48.0 e v0.49.0), `free_memory` guarda as posições da lista de
+ * modelos carregados e tira um da memória; o modelo apagado sai da lista sozinho (`weakref.finalize` -> `cleanup_models`) e uma posição
+ * guardada deixa de existir: IndexError. Depende de quando o Python apaga o objeto (visto na RX 9070, Juggernaut e depois Anima).
+ * Na segunda vez a lista já está certa. @param {any} data
+ */
+export const passingError = data =>
+  data?.exception_type === 'IndexError' && (Array.isArray(data?.traceback) ? data.traceback.join('') : String(data?.traceback ?? '')).includes('free_memory')
+
+
+/**
  * Sem a conexão ao vivo, descobre pelo histórico do motor como o trabalho terminou (ou espera ele terminar).
- * @param {string} url @param {string} id
+ * @param {string} url @param {string} id @param {AbortSignal} [signal] cancelar para de esperar na hora
  * @returns {Promise<Outcome>}
  */
-async function reconcile(url, id) {
+async function reconcile(url, id, signal) {
   let failures = 0
   for (;;) {
+    if (signal?.aborted) return { ok: false, err: new Error(tr('Generation canceled.')) }
     try {
       const entry = (await (await fetch(`${url}/history/${id}`)).json())[id]
       if (entry) {
@@ -133,7 +159,8 @@ async function reconcile(url, id) {
  * @param {(preview: { mime: string, bytes: Buffer }) => void} [onPreview]
  * @param {(node: string | null) => void} [onNode] nó que o motor está executando agora (null ao terminar)
  * @param {(id: string) => void} [onQueued] id do trabalho no motor, assim que ele aceita (para cancelar só este)
- * @param {{ targets?: string[], onMessage?: (type: string, data: any) => void, onOutputs?: (outputs: Record<string, any>) => void, signal?: AbortSignal, kinds?: string[] }} [opts]
+ * @param {{ targets?: string[], onMessage?: (type: string, data: any) => void, onOutputs?: (outputs: Record<string, any>) => void, onText?: (node: string, text: string) => void, signal?: AbortSignal, kinds?: string[] }} [opts]
+ *   onText: o texto que um nó de modelo de texto escreve, enquanto escreve (o texto inteiro até ali);
  *   targets: só estes nós de saída (e o que eles precisam) rodam; onMessage: toda mensagem do motor sobre este trabalho;
  *   onOutputs: tudo o que os nós de saída devolveram, inclusive texto;
  *   signal: cancelado pela interface (um trabalho tirado da fila do motor não manda aviso nenhum, então a espera acaba aqui);
@@ -142,6 +169,24 @@ async function reconcile(url, id) {
  * @returns {Promise<{ node: string, filename: string, type: string, subfolder: string, kind: string, bytes: Buffer }[]>}
  */
 export async function runGraph(url, graph, onProgress = () => {}, onPreview = () => {}, onNode = () => {}, onQueued = () => {}, opts = {}) {
+  return againIfPassing(() => runOnce(url, graph, onProgress, onPreview, onNode, onQueued, opts), opts.signal)
+}
+
+/**
+ * Roda de novo, uma vez só, quando o erro é dos que passam (passingError), e não depois de cancelar. O que o motor já calculou fica
+ * guardado nele, então a segunda vez é rápida. @template T @param {() => Promise<T>} run @param {AbortSignal} [signal] @returns {Promise<T>}
+ */
+export async function againIfPassing(run, signal) {
+  try {
+    return await run()
+  } catch (err) {
+    if (!(/** @type {any} */ (err)?.passing) || signal?.aborted) throw err
+    return run()
+  }
+}
+
+/** Uma ida ao motor (runGraph repete uma vez o erro que passa). @type {typeof runGraph} */
+async function runOnce(url, graph, onProgress = () => {}, onPreview = () => {}, onNode = () => {}, onQueued = () => {}, opts = {}) {
   if (opts.signal?.aborted) throw new Error(tr('Generation canceled.'))
   const clientId = crypto.randomUUID()
   const ws = new WebSocket(`${url.replace('http', 'ws')}/ws?clientId=${clientId}`)
@@ -169,6 +214,9 @@ export async function runGraph(url, graph, onProgress = () => {}, onPreview = ()
   }
   ws.onmessage = ev => {
     if (typeof ev.data !== 'string') {
+      // Texto ao vivo só chega a este cliente, e só enquanto este trabalho roda.
+      const written = opts.onText && id !== undefined ? parseText(ev.data) : null
+      if (written) return opts.onText?.(written.node, written.text)
       const preview = parsePreview(ev.data)
       // Só este cliente recebe as prévias; com metadados, confere também o pedido.
       if (preview && (!preview.promptId || preview.promptId === id)) onPreview(preview)
@@ -212,7 +260,7 @@ export async function runGraph(url, graph, onProgress = () => {}, onPreview = ()
     for (const m of early.splice(0)) handle(m.type, m.data)
 
     let outcome = await finished
-    if ('lost' in outcome) outcome = await reconcile(url, id)
+    if ('lost' in outcome) outcome = await reconcile(url, id, opts.signal)
     if (!outcome.ok) throw /** @type {{ err: Error }} */ (outcome).err
 
     // O motor avisa o fim um instante antes de guardar o resultado; com o PC carregado, a pergunta pode chegar primeiro.

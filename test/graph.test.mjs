@@ -24,6 +24,7 @@ test('catálogo não mostra o nome do motor', () => {
   const text = JSON.stringify(catalog)
   assert.equal(/ComfyUI/.test(text), false)
   assert.equal(catalog.SaveImage.inputs.find(i => i.name === 'filename_prefix')?.widget?.default, 'Frames')
+  assert.match(catalog.SaveImage.description, /FramesUI/, 'nos textos, o nome do app é FramesUI')
 })
 
 test('ida e volta: pedido do motor -> editor -> pedido igual', () => {

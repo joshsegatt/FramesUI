@@ -100,15 +100,19 @@ test('registro: ação só da janela não sai para agentes', async () => {
 })
 
 test('todo canal da interface passa pelo registro de ações', () => {
-  const main = readFileSync(new URL('../src/main.mjs', import.meta.url), 'utf8')
+  // O lado do app do MCP (mcphost.mjs) e o do Agente (agenthost.mjs) registram as ações deles com o mesmo action() do main.
+  const main = ['../src/main.mjs', '../src/engine/mcphost.mjs', '../src/engine/agenthost.mjs'].map(p => readFileSync(new URL(p, import.meta.url), 'utf8')).join('\n')
   const preload = readFileSync(new URL('../src/preload.cjs', import.meta.url), 'utf8')
   const used = new Set([...preload.matchAll(/(?:invoke|call)\('(frames:[\w-]+)'/g)].map(m => m[1]))
   assert.ok(used.size > 40, `canais lidos do preload: ${used.size}`)
-  const registered = new Set([...main.matchAll(/^(?:createA|a)ction\(\s*'(frames:[\w-]+)'/gm)].map(m => m[1]))
+  const registered = new Set([...main.matchAll(/^\s*(?:createA|a)ction\(\s*'(frames:[\w-]+)'/gm)].map(m => m[1]))
   for (const channel of used) assert.ok(registered.has(channel), `canal fora do registro: ${channel}`)
   assert.deepEqual([...main.matchAll(/^handle(?:Create)?\('frames:/gm)], [], 'nenhum canal registrado direto, sem passar pelo registro')
   // Nomes das ações: um por canal, sem repetir.
-  const names = [...main.matchAll(/^(?:createA|a)ction\(\s*'frames:[\w-]+',\s*\{\s*name:\s*'([\w.-]+)'/gm)].map(m => m[1])
+  const names = [...main.matchAll(/^\s*(?:createA|a)ction\(\s*'frames:[\w-]+',\s*\{\s*name:\s*'([\w.-]+)'/gm)].map(m => m[1])
   assert.equal(names.length, registered.size, 'toda ação com name logo depois do canal')
   assert.equal(new Set(names).size, names.length, 'nome de ação repetido')
+  // Nome que o registro recusa derruba o app ao abrir: tem que falhar aqui, não na janela.
+  const registry = createActions()
+  for (const name of names) assert.doesNotThrow(() => registry.define({ name, description: 'x', risk: 'read', input: { type: 'object' }, handler: () => {} }), `nome de ação inválido em main.mjs: ${name}`)
 })

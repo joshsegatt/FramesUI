@@ -46,3 +46,47 @@ export function upscalePrompt({ image, factor, seed, alpha = false }) {
   prompt.save = { class_type: 'SaveImage', inputs: { images: [from, 0], filename_prefix: 'Frames_upscaled' } }
   return prompt
 }
+
+// Ampliar leve: Real-ESRGAN x4plus (BSD-3, 67 MB), do fluxo pronto do motor para ampliar com GAN. Não recria detalhe como o SeedVR2
+// (estica com nitidez), mas cabe em qualquer placa e leva segundos: o padrão nas placas com menos de LIGHT_VRAM GB.
+export const GAN_TEMPLATE = 'utility-gan_upscaler'
+export const GAN_MODEL = 'Real-ESRGAN x4plus'
+export const GAN_FILE = 'RealESRGAN_x4plus.safetensors'
+/** Placas abaixo disto (GB) ampliam com o Real-ESRGAN por padrão. */
+export const LIGHT_VRAM = 8
+
+/**
+ * Pedido do motor com o Real-ESRGAN: o modelo amplia 4x (em blocos, o nó do motor cuida da memória); 2x é o 4x reduzido à metade.
+ * @param {{ image: string, factor: 2 | 4, alpha?: boolean }} p
+ * @returns {Prompt}
+ */
+export function ganPrompt({ image, factor, alpha = false }) {
+  /** @type {Prompt} */
+  const prompt = {
+    in: { class_type: 'LoadImage', inputs: { image } },
+    model: { class_type: 'UpscaleModelLoader', inputs: { model_name: GAN_FILE } },
+    up: { class_type: 'ImageUpscaleWithModel', inputs: { upscale_model: ['model', 0], image: ['in', 0] } },
+  }
+  let from = 'up'
+  if (factor === 2) {
+    prompt.half = { class_type: 'ImageScaleBy', inputs: { image: ['up', 0], upscale_method: 'lanczos', scale_by: 0.5 } }
+    from = 'half'
+  }
+  if (alpha) {
+    prompt.cut = { class_type: 'JoinImageWithAlpha', inputs: { image: [from, 0], alpha: ['in', 1] } }
+    from = 'cut'
+  }
+  prompt.save = { class_type: 'SaveImage', inputs: { images: [from, 0], filename_prefix: 'Frames_upscaled' } }
+  return prompt
+}
+
+/**
+ * Qual modelo amplia quando a pessoa (ou o Agente) não escolheu: o leve nas placas pequenas, se estiver no PC; senão o que estiver.
+ * @param {{ vramGb?: number | null, seedvr2: boolean, gan: boolean }} s seedvr2 e gan: o modelo está no PC
+ * @returns {'seedvr2' | 'gan'}
+ */
+export function upscalerFor({ vramGb, seedvr2, gan }) {
+  if (vramGb && vramGb < LIGHT_VRAM && gan) return 'gan'
+  if (seedvr2) return 'seedvr2'
+  return gan ? 'gan' : 'seedvr2'
+}

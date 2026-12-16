@@ -80,3 +80,30 @@ test('o que o limite antigo cortou volta, lido de dentro dos arquivos', () => {
   // Histórico estragado (vazio): volta tudo o que tem o pedido dentro do arquivo.
   assert.deepEqual(recoverCut([], out, '').map(e => e.file), ['Frames_nova.png', 'Frames_video_1_.mp4', 'Frames_antiga.png'])
 })
+
+test('configurações da tela no histórico: só objeto simples e pequeno', async () => {
+  const { keepParams } = await import('../src/engine/history.mjs')
+  assert.deepEqual(keepParams({ kind: 'image', ui: { prompt: 'a' } }), { kind: 'image', ui: { prompt: 'a' } })
+  assert.equal(keepParams(null), undefined)
+  assert.equal(keepParams([1, 2]), undefined)
+  assert.equal(keepParams({ big: 'x'.repeat(20_001) }), undefined)
+})
+test('PNG com transparência: pelo tipo de cor do cabeçalho', async () => {
+  const { pngHasAlpha } = await import('../src/engine/history.mjs')
+  const png = type => Uint8Array.from({ length: 33 }, (_, i) => (i === 0 ? 0x89 : i === 25 ? type : 0))
+  assert.equal(pngHasAlpha(png(6)), true, 'cor com alfa')
+  assert.equal(pngHasAlpha(png(4)), true, 'cinza com alfa')
+  assert.equal(pngHasAlpha(png(2)), false, 'cor sem alfa')
+  assert.equal(pngHasAlpha(Uint8Array.from([0xff, 0xd8])), false, 'JPG')
+})
+
+test('versões: a corrente até o resultado e as feitas a partir dele, só com o que está no histórico', async () => {
+  const { versionsOf } = await import('../src/renderer/versions.ts')
+  // Do mais novo ao mais velho, como o histórico.
+  const h = [{ file: 'e3', parent: 'e1' }, { file: 'e2', parent: 'e1' }, { file: 'e1', parent: 'a' }, { file: 'a' }, { file: 'x', parent: 'sumiu' }, { file: 'l', parent: 'l' }]
+  assert.deepEqual(versionsOf(h, 'e2').chain.map(e => e.file), ['a', 'e1', 'e2'])
+  assert.deepEqual(versionsOf(h, 'e1').next.map(e => e.file), ['e2', 'e3'], 'na ordem em que foram feitas')
+  assert.deepEqual(versionsOf(h, 'x').chain.map(e => e.file), ['x'], 'origem que saiu do histórico')
+  assert.deepEqual(versionsOf(h, 'l').chain.map(e => e.file), ['l'], 'laço não trava')
+  assert.deepEqual(versionsOf(h, 'nada').chain, [])
+})

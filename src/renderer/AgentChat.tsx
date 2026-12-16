@@ -1,0 +1,1149 @@
+// FramesUI Agent na tela, no molde dos agentes de código: cada mensagem do agente é um registro do que ele fez (olhou a imagem,
+// consultou a Wikipédia, corrigiu o plano), a resposta chega escrita ao vivo, o plano é uma lista de tarefas que anda com a fila
+// (andamento e prévia de cada passo) e, no fim, ele olha o resultado, diz como ficou e sugere o próximo passo.
+// Nada roda antes de a pessoa confirmar (ou de ligar "Rodar sem perguntar"). A conversa mora no App: trocar de página não apaga.
+import {
+  ArrowBendDownRightIcon,
+  ArrowClockwiseIcon,
+  ArrowCounterClockwiseIcon,
+  ArrowSquareOutIcon,
+  BookmarkSimpleIcon,
+  CardsIcon,
+  ChatsIcon,
+  GifIcon,
+  HandPointingIcon,
+  MapPinIcon,
+  SelectionBackgroundIcon,
+  TextAaIcon,
+  TrashIcon,
+  ArrowsOutSimpleIcon,
+  ArrowUpIcon,
+  ArrowUpRightIcon,
+  BookOpenTextIcon,
+  CaretDownIcon,
+  CheckIcon,
+  CheckSquareOffsetIcon,
+  EyeIcon,
+  FilmStripIcon,
+  FrameCornersIcon,
+  GlobeHemisphereWestIcon,
+  ImageSquareIcon,
+  NotePencilIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  PlusIcon,
+  QuestionIcon,
+  ScissorsIcon,
+  SealCheckIcon,
+  SlidersHorizontalIcon,
+  StopIcon,
+  SunHorizonIcon,
+  UserFocusIcon,
+  VideoCameraIcon,
+  WarningCircleIcon,
+  WrenchIcon,
+  XIcon,
+  type Icon,
+} from '@phosphor-icons/react'
+import { lazy, Suspense, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { Thumb } from './Gallery'
+import { CueFlat, type CueMood } from './CueFlat'
+// O Cue em 3D (three.js) só carrega quando a tela vazia do Agente aparece: o resto do app não paga o peso dele.
+const Cue3D = lazy(() => import('./Cue3D'))
+import portrait from './assets/styles/editorial.jpg'
+import scene from './assets/styles/cinema.jpg'
+import house from './assets/styles/casa.jpg'
+import { formatLabel, lightLabel } from './Retouch'
+import { newRun, STAGES, type Run } from './queue'
+import { getLang, msg, num, tr, trn } from '../i18n.mjs'
+import { dropStep, MAX_MEMORY, MAX_PINS, TOOLS } from '../engine/agent.mjs'
+import type { AgentChatInfo, AgentInfo, AgentLive, AgentPin, AgentPlan, AgentReview, AgentStep, AgentTool, Entry, ExpandFormat } from './frames.d.ts'
+
+/** Uma linha do registro do agente: o que ele fez enquanto pensava ou rodava. */
+export interface AgentActivityRow {
+  kind: 'look' | 'lookup' | 'repair' | 'pick' | 'review' | 'remember' | 'check'
+  state: 'run' | 'done' | 'fail'
+  text: string
+  url?: string | null
+}
+
+export interface AgentTurn {
+  id: string
+  role: 'person' | 'agent'
+  text: string
+  /** O pedido da pessoa a que esta mensagem responde (para conferir o resultado). */
+  request?: string
+  plan?: AgentPlan
+  /** thinking: pensando; ready: plano esperando a pessoa; running/done/stopped/error: rodando o plano. */
+  state?: 'thinking' | 'ready' | 'running' | 'done' | 'stopped' | 'error'
+  /** Passos que o modelo já escreveu, enquanto escreve. */
+  draft?: AgentStep[]
+  activity?: AgentActivityRow[]
+  /** Resultado de cada passo, na ordem (null: ainda não rodou). */
+  results?: (Entry[] | null)[]
+  /** Pedido na fila de cada passo, enquanto roda. */
+  runIds?: (string | null)[]
+  /** A imagem escolhida entre várias de um passo (índice), para o passo seguinte. */
+  picked?: (number | null)[]
+  /** Passo rodando agora. */
+  at?: number
+  /** Conferência do resultado: o texto ao vivo e, no fim, a resposta inteira. */
+  reviewing?: boolean
+  reviewText?: string
+  review?: AgentReview | null
+  error?: string
+  /** O passo que falhou (para tentar de novo dali). */
+  failedAt?: number
+  /** Já tentou de novo sozinho depois de uma conferência que reprovou (com "rodar sem perguntar"): só uma vez por pedido. */
+  retried?: boolean
+  /** Pedido feito com "rodar sem perguntar" ligado: só esses tentam de novo sozinhos. */
+  auto?: boolean
+  /** Esperando a pessoa escolher, entre as imagens de um passo (from), a que segue para o passo step. */
+  choosing?: { step: number; from: number }
+  /** Quando começou a pensar (para o tempo na tela). */
+  since?: number
+}
+
+const AUTO = 'frames-agent-auto'
+/**
+ * Cada ferramenta com o seu ícone (os mesmos do resto do app) e a família da cor: criar (azul), mudar (verde-água), acabamento (areia).
+ * As cores existem só aqui, no Agente: dizem de relance o que cada passo faz. O laranja continua sendo o estado (rodando, pronto).
+ */
+const TOOL_LOOK: Record<AgentTool, { icon: Icon; family: 'create' | 'change' | 'finish' }> = {
+  image: { icon: ImageSquareIcon, family: 'create' },
+  video: { icon: FilmStripIcon, family: 'create' },
+  ref: { icon: UserFocusIcon, family: 'create' },
+  edit: { icon: PencilSimpleIcon, family: 'change' },
+  expand: { icon: FrameCornersIcon, family: 'change' },
+  relight: { icon: SunHorizonIcon, family: 'change' },
+  upscale: { icon: ArrowsOutSimpleIcon, family: 'finish' },
+  cutout: { icon: ScissorsIcon, family: 'finish' },
+  text: { icon: TextAaIcon, family: 'change' },
+  backdrop: { icon: SelectionBackgroundIcon, family: 'change' },
+  loop: { icon: GifIcon, family: 'finish' },
+  back: { icon: ArrowCounterClockwiseIcon, family: 'change' },
+  carousel: { icon: CardsIcon, family: 'create' },
+}
+/** Passos que mudam uma imagem e podem sair errados: com "rodar sem perguntar", o agente confere cada um antes de seguir. */
+const CHECKED: AgentTool[] = ['edit', 'text', 'backdrop', 'relight', 'expand', 'ref']
+/** O que o agente faz enquanto pensa: família neutra. */
+const THINK_ICON: Record<AgentActivityRow['kind'], Icon> = { look: EyeIcon, lookup: BookOpenTextIcon, repair: WrenchIcon, pick: CheckSquareOffsetIcon, review: SealCheckIcon, remember: BookmarkSimpleIcon, check: SealCheckIcon }
+
+/** O nome do agente na tela. Nome próprio: não se traduz. */
+const NAME = 'Cue'
+
+/**
+ * Começo sem imagem aberta: três cartões com imagem feita no próprio motor (origem em assets/styles/origem.json). Os dois primeiros
+ * mandam o pedido; "Editar uma imagem" abre a escolha da imagem (Anexar), porque editar precisa de uma.
+ */
+const STARTS: { label: string; text: string | null; img: string; icon: Icon }[] = [
+  { label: msg('Create a portrait'), text: msg('A portrait of a woman with short platinum hair, 4 options'), img: portrait, icon: ImageSquareIcon },
+  { label: msg('Animate a scene'), text: msg('A silver coupe on a coastal road at sunset, as a video'), img: scene, icon: VideoCameraIcon },
+  { label: msg('Edit an image'), text: null, img: house, icon: SlidersHorizontalIcon },
+]
+/** Com uma imagem aberta: pedidos sobre ela. */
+const SUGGESTIONS: { text: string; tool: AgentTool | null }[] = [
+  { text: msg('Make it night, then upscale 2x'), tool: 'relight' },
+  { text: msg('Make it vertical and remove the background'), tool: 'expand' },
+  { text: msg('What is in this image?'), tool: null },
+]
+
+/** O Cue de cada mensagem: pensa, trabalha, comemora ou pede desculpa com o estado dela. */
+function turnMood(t: AgentTurn, last: boolean, listening: boolean, asleep: boolean): CueMood {
+  if (t.state === 'thinking' || t.reviewing) return 'thinking'
+  if (t.state === 'running') return t.choosing ? 'idle' : 'working'
+  if (last && listening) return 'listening'
+  if (t.state === 'error' || (t.review && !t.review.ok)) return 'sorry'
+  if (t.state === 'done') return 'happy'
+  return last && asleep ? 'asleep' : 'idle'
+}
+
+/** O quadrado colorido da ferramenta, com o selo do estado embaixo à direita (rodando: um arco laranja em volta). */
+function ToolTile({ tool, state, label, small }: { tool: AgentTool | null; state?: 'wait' | 'run' | 'done' | 'fail'; label?: string; small?: boolean }) {
+  const look = tool ? TOOL_LOOK[tool] : null
+  const Glyph = look?.icon ?? QuestionIcon
+  return (
+    <span className="agent-tool" data-family={look?.family ?? 'think'} data-state={state} data-small={small || undefined} title={label} aria-hidden="true">
+      <Glyph size={small ? 12 : 14} weight="duotone" />
+      {state === 'done' && (
+        <i className="agent-badge">
+          <CheckIcon size={8} weight="bold" />
+        </i>
+      )}
+      {state === 'fail' && (
+        <i className="agent-badge" data-fail="">
+          <XIcon size={8} weight="bold" />
+        </i>
+      )}
+    </span>
+  )
+}
+
+/** O passo para gente: o que faz e de onde parte. */
+export function stepText(step: AgentStep, withSource = true): string {
+  const what =
+    step.tool === 'image'
+      ? (step.count ?? 1) > 1
+        ? tr('Generate {0} images', step.count ?? 1)
+        : tr('Generate an image')
+      : step.tool === 'video'
+        ? tr('Make a {0}s video', step.seconds ?? 4)
+        : step.tool === 'edit'
+          ? tr('Edit: {0}', step.change ?? '')
+          : step.tool === 'upscale'
+            ? tr('Upscale {0}x', step.factor ?? 2)
+            : step.tool === 'cutout'
+              ? tr('Remove background')
+              : step.tool === 'expand'
+                ? tr('Expand: {0}', formatLabel((step.format ?? 'more') as ExpandFormat))
+                : step.tool === 'relight'
+                  ? tr('Relight: {0}', step.light ? lightLabel(step.light) : (step.text ?? ''))
+                  : step.tool === 'text'
+                    ? tr('Write “{0}”', step.words ?? '')
+                    : step.tool === 'backdrop'
+                      ? step.scene
+                        ? tr('New background: {0}', step.scene)
+                        : step.blur
+                          ? tr('Blur the background')
+                          : tr('New background: {0}', step.color ?? '#ffffff')
+                      : step.tool === 'loop'
+                        ? step.format === 'webp'
+                          ? tr('Make an animated WebP')
+                          : tr('Make a GIF')
+                        : step.tool === 'back'
+                          ? step.to === 'original'
+                            ? tr('Back to the original')
+                            : tr('Back to the previous version')
+                          : step.tool === 'carousel'
+                            ? tr('Carousel: {0}', step.brief ?? '')
+                            : step.kind === 'product'
+                              ? tr('New image with this product')
+                              : step.kind === 'style'
+                                ? tr('New image in this style')
+                                : tr('New image with this character')
+  if (!withSource) return what
+  const from =
+    step.from === 'open'
+      ? tr('from the open image')
+      : typeof step.from === 'number'
+        ? tr('from step {0}', step.from)
+        : typeof step.from === 'string' && /^r\d$/.test(step.from)
+          ? tr('from earlier result {0}', step.from.slice(1))
+          : ''
+  return from ? `${what} · ${from}` : what
+}
+
+/**
+ * O que o agente fez, para a memória da conversa: a resposta, cada passo com a descrição que usou (em inglês, a que foi ao modelo
+ * de imagem) e como ficou. "Agora em aquarela" precisa saber de que era a imagem.
+ */
+function memoryOf(t: AgentTurn): string {
+  // Só os prompts que geraram (edição e luz já estão no texto do passo); tudo em até 800 caracteres, o que o modelo recebe.
+  const steps = (t.plan?.steps ?? []).map(s => (s.prompt ? `${stepText(s, false)}: ${s.prompt.slice(0, 300)}` : stepText(s, false)))
+  const ran = t.state === 'done' ? '' : t.state === 'ready' ? ' (not run yet)' : t.state === 'stopped' || t.state === 'error' ? ' (did not finish)' : ''
+  return [t.text.slice(0, 200), steps.length ? `(${steps.join('; ')})${ran}` : '', t.review ? `Result: ${t.review.reply.slice(0, 200)}` : ''].filter(Boolean).join(' ').slice(0, 800)
+}
+
+/** Ícone da linha do registro: gira enquanto roda, vira visto ou alerta no fim. */
+function ActivityIcon({ row }: { row: AgentActivityRow }) {
+  const Glyph = row.state === 'fail' ? WarningCircleIcon : THINK_ICON[row.kind]
+  return (
+    <span className="agent-tool" data-family="think" data-state={row.state} data-small="" aria-hidden="true">
+      <Glyph size={12} weight={row.state === 'fail' ? 'bold' : 'duotone'} />
+    </span>
+  )
+}
+
+/** Marcador do passo na lista: número em espera, giro rodando, visto pronto, alerta com erro. */
+function StepMark({ n, state, tool }: { n: number; state: 'wait' | 'run' | 'done' | 'fail'; tool: AgentTool }) {
+  return (
+    <span className="agent-mark" data-state={state}>
+      <ToolTile tool={tool} state={state} />
+      <span className="sr-only">{tr('Step {0}', num(n))}</span>
+    </span>
+  )
+}
+
+interface Props {
+  turns: AgentTurn[]
+  setTurns: Dispatch<SetStateAction<AgentTurn[]>>
+  /** A imagem em que o agente trabalha ("open" no plano). */
+  open: Entry | null
+  setOpen: (e: Entry | null) => void
+  /** O modelo escolhido na aba Imagem: as imagens novas saem dele. */
+  prefs: { template: string | null; model: string }
+  /** A fila: o andamento e a prévia de cada passo. */
+  runs: Run[]
+  enqueue: (run: Run) => void
+  leave: (id: string) => void
+  onResults: (entries: Entry[]) => void
+  onShow: (e: Entry) => void
+  /** Desfazer pela conversa: a versão anterior ou a original da imagem aberta (null: não há). */
+  goBack: (to: 'previous' | 'original') => Entry | null
+  /** Abre o Carrossel com o tema. */
+  openCarousel: (brief: string, slides?: number) => void
+  /** O que a pessoa pediu para o agente lembrar. */
+  memory: string[]
+  setMemory: Dispatch<SetStateAction<string[]>>
+  /** Conversas guardadas: a lista, abrir uma, começar outra e apagar. */
+  chats: AgentChatInfo[]
+  onOpenChat: (id: string) => void
+  onNewChat: () => void
+  onDeleteChat: (id: string) => void
+  /** O motor dormindo (memória livre): o Cue dorme junto. */
+  asleep?: boolean
+  /** Histórico do App (do mais novo): Anexar mostra os 12 mais novos sem pedir tudo de novo. */
+  history?: Entry[]
+}
+
+/** Planos que a pessoa mandou parar no meio. Fora do componente: a página fecha quando a pessoa abre um resultado e o plano segue. */
+const stopped = new Set<string>()
+/** Planos esperando a pessoa escolher uma imagem para o passo seguinte: o número escolhido, 'agent' (o agente escolhe) ou 'stop'. */
+const choosers = new Map<string, (choice: number | 'agent' | 'stop') => void>()
+
+/**
+ * O que o agente faz enquanto pensa (texto ao vivo, a imagem que ele olha, a consulta), aplicado à conversa. Quem assina é o App,
+ * que guarda a conversa: com a página Agente fechada no meio, nada se perde.
+ */
+export function liveTurns(all: AgentTurn[], ev: AgentLive): AgentTurn[] {
+  return all.map(t => {
+    if (t.id !== ev.turn) return t
+    const activity = t.activity ?? []
+    switch (ev.type) {
+      case 'text':
+        return t.state === 'thinking' ? { ...t, text: ev.reply, draft: ev.steps } : t
+      case 'look':
+        return { ...t, activity: [...activity, { kind: 'look', state: 'done', text: tr('Looked at the open image') }] }
+      case 'lookup':
+        return { ...t, text: '', draft: [], activity: [...activity, { kind: 'lookup', state: 'run', text: tr('Looking up “{0}” on Wikipedia', ev.query) }] }
+      case 'found':
+        return {
+          ...t,
+          activity: activity.map(a =>
+            a.kind === 'lookup' && a.state === 'run'
+              ? ev.title
+                ? { kind: 'lookup', state: 'done', text: tr('Read “{0}” on Wikipedia', ev.title), url: ev.url }
+                : { kind: 'lookup', state: 'fail', text: tr('Nothing on Wikipedia for “{0}”', ev.query) }
+              : a,
+          ),
+        }
+      case 'repair':
+        return { ...t, text: '', draft: [], activity: activity.some(a => a.kind === 'repair') ? activity : [...activity, { kind: 'repair', state: 'done', text: tr('Fixed its plan') }] }
+      case 'review':
+        return t.reviewing ? { ...t, reviewText: ev.reply } : t
+      default:
+        return t
+    }
+  })
+}
+
+export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow, goBack, openCarousel, memory, setMemory, chats, onOpenChat, onNewChat, onDeleteChat, asleep = false, history = [] }: Props) {
+  const [text, setText] = useState('')
+  // O campo com o foco: o Cue olha para ele. Também devolve o foco quando o campo troca de lugar (do começo para o pé da conversa).
+  const [focused, setFocused] = useState(false)
+  const hadFocus = useRef(false)
+  // Anexar: os resultados mais novos do Histórico, para o agente trabalhar num deles.
+  const [recent, setRecent] = useState<Entry[] | null>(null)
+  const attach = useRef<HTMLButtonElement>(null)
+  // Pinos numerados na imagem aberta ("deixa o 1 vermelho"): somem quando outra imagem abre.
+  const [pins, setPins] = useState<AgentPin[]>([])
+  const [pinning, setPinning] = useState(false)
+  useEffect(() => {
+    setPins([])
+    setPinning(false)
+  }, [open?.file])
+  const [auto, setAuto] = useState(() => localStorage.getItem(AUTO) === '1')
+  const [info, setInfo] = useState<AgentInfo | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  const log = useRef<HTMLOListElement>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
+  /** A conversa segue o fim só se a pessoa estava no fim (rolar para cima e ler não é interrompido). */
+  const stick = useRef(true)
+  const busy = turns.some(t => t.state === 'thinking' || t.reviewing)
+  const running = turns.some(t => t.state === 'running')
+
+  useEffect(() => {
+    window.api.agentInfo().then(setInfo, () => setInfo({ brain: null, sees: false, web: false }))
+  }, [])
+
+  // Relógio de quanto está pensando: só anda enquanto pensa.
+  useEffect(() => {
+    if (!busy) return
+    const timer = setInterval(() => setNow(Date.now()), 250)
+    return () => clearInterval(timer)
+  }, [busy])
+
+  // A conversa desce sozinha quando chega mensagem, texto ao vivo ou resultado, se a pessoa está no fim.
+  useEffect(() => {
+    const el = log.current
+    if (el && stick.current) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+  }, [turns, runs])
+
+  const patch = (id: string, change: Partial<AgentTurn> | ((t: AgentTurn) => Partial<AgentTurn>)) =>
+    setTurns(all => all.map(t => (t.id === id ? { ...t, ...(typeof change === 'function' ? change(t) : change) } : t)))
+
+  /** Manda um pedido. retry: é a nova tentativa automática de um pedido que não saiu (essa não tenta de novo sozinha). */
+  async function send(words: string, retry = false) {
+    const request = words.trim()
+    // Um pedido por vez: enquanto um plano roda, o próximo espera (pensar e escolher a imagem dividem o mesmo cancelar).
+    // Sem modelo de texto local: Enter não manda (o botão já fica desligado).
+    if (!request || busy || running || !info?.brain) return
+    hadFocus.current = document.activeElement === field.current
+    setText('')
+    stick.current = true
+    const history = turns
+      .filter(t => t.text && t.state !== 'thinking')
+      .slice(-6)
+      .map(t => ({ role: t.role, text: t.role === 'agent' ? memoryOf(t) : t.text }))
+    // Os resultados do último plano que rodou ("amplia a segunda"): as imagens do último passo que fez imagem.
+    const last = [...turns].reverse().find(t => t.role === 'agent' && t.results?.some(r => r?.length))
+    const recent = (last?.results ?? []).filter((r): r is Entry[] => !!r?.length).map(r => r.filter(e => e.kind !== 'video')).filter(r => r.length).pop() ?? []
+    const id = crypto.randomUUID()
+    setTurns(all => [...all, { id: crypto.randomUUID(), role: 'person', text: request }, { id, role: 'agent', text: '', request, state: 'thinking', activity: [], since: Date.now(), auto, retried: retry }])
+    try {
+      const usePins = open && open.kind !== 'video' ? pins : []
+      const plan = await window.api.agentPlan({ request, open: open?.file ?? null, history, turn: id, recent: recent.slice(0, 4).map(e => e.file), template: prefs.template, memory, pins: usePins })
+      const ready = plan.steps.length > 0
+      // Pediu para lembrar: entra na lista (que a pessoa vê e apaga) e vale para os próximos pedidos.
+      const kept = plan.remember && !memory.includes(plan.remember) ? plan.remember : null
+      if (kept) setMemory(m => [...m.filter(x => x !== kept), kept].slice(-MAX_MEMORY))
+      patch(id, t => ({
+        text: plan.reply,
+        plan: { ...plan, pins: usePins },
+        draft: undefined,
+        state: ready ? 'ready' : undefined,
+        results: plan.steps.map(() => null),
+        runIds: plan.steps.map(() => null),
+        picked: plan.steps.map(() => null),
+        activity: kept ? [...(t.activity ?? []), { kind: 'remember', state: 'done', text: tr('Will remember: {0}', kept) }] : t.activity,
+      }))
+      if (ready && auto) void run(id, plan, request)
+    } catch (err) {
+      patch(id, t => ({ state: 'error', draft: undefined, error: String((err as Error)?.message ?? err), activity: (t.activity ?? []).map(a => (a.state === 'run' ? { ...a, state: 'fail' } : a)) }))
+    }
+  }
+
+  /** Roda o plano a partir de um passo (start > 0: tentar de novo dali, com o que os passos anteriores já fizeram). */
+  async function run(id: string, plan: AgentPlan, request: string, start = 0, prior: (Entry[] | null)[] = []) {
+    stopped.delete(id)
+    stick.current = true
+    patch(id, { state: 'running', at: start, error: undefined, failedAt: undefined })
+    const made: (Entry[] | null)[] = plan.steps.map((_, k) => prior[k] ?? null)
+    /** A imagem (ou o vídeo) de um passo anterior para o passo i: com várias, a pessoa escolhe, ou o agente (com "rodar sem perguntar"). */
+    /** O que já foi escolhido de cada passo (uma referência a mais que parte do mesmo passo não pergunta de novo). */
+    const chosenOf = new Map<number, Entry>()
+    const fromStep = async (i: number, step: AgentStep, n: number, video: boolean): Promise<Entry | null> => {
+      const pool = (made[n - 1] ?? []).filter(e => (e.kind === 'video') === video)
+      if (pool.length < 2) return pool[0] ?? null
+      const before = chosenOf.get(n)
+      if (before && pool.includes(before)) return before
+      let choice: number | 'agent' | 'stop' = 'agent'
+      if (!auto) {
+        patch(id, { at: i, choosing: { step: i, from: n - 1 } })
+        choice = await new Promise(resolve => choosers.set(id, resolve))
+        choosers.delete(id)
+        patch(id, { choosing: undefined })
+        if (choice === 'stop') return null
+      }
+      let best = typeof choice === 'number' ? choice : 0
+      if (choice === 'agent' && info?.sees) {
+        patch(id, t => ({ at: i, activity: [...(t.activity ?? []), { kind: 'pick', state: 'run', text: tr('Choosing the best of {0} images', pool.length) }] }))
+        const pick = await window.api.agentPick({ request, next: stepText(step, false), files: pool.slice(0, 4).map(e => e.file) }).catch(() => null)
+        best = pick?.best ?? 0
+        patch(id, t => ({
+          activity: (t.activity ?? []).map(a =>
+            a.kind === 'pick' && a.state === 'run' ? { ...a, state: 'done', text: pick ? (pick.why ? tr('Chose image {0}: {1}', best + 1, pick.why) : tr('Chose image {0}', best + 1)) : tr('Went on with the first image') } : a,
+          ),
+        }))
+      }
+      patch(id, t => ({ picked: (t.picked ?? []).map((p, k) => (k === n - 1 ? best : p)) }))
+      const chosen = pool[best] ?? pool[0]
+      chosenOf.set(n, chosen)
+      return chosen
+    }
+    /** O arquivo de uma imagem do plano: a aberta, um resultado do pedido anterior ou a escolhida de um passo. */
+    const fileOf = async (i: number, step: AgentStep, from: AgentStep['from'], video = false) =>
+      from === 'open'
+        ? plan.open
+        : typeof from === 'string' && /^r\d$/.test(from)
+          ? (plan.recent?.[Number(from.slice(1)) - 1] ?? null)
+          : typeof from === 'number'
+            ? ((await fromStep(i, step, from, video))?.file ?? null)
+            : null
+    for (const [i, step] of plan.steps.entries()) {
+      if (i < start) continue
+      if (stopped.has(id)) return patch(id, { state: 'stopped', at: undefined })
+      // Passos que a própria tela faz: voltar a uma versão e abrir o Carrossel.
+      if (step.tool === 'back' || step.tool === 'carousel') {
+        patch(id, { at: i })
+        if (step.tool === 'carousel') {
+          openCarousel(step.brief ?? '', step.slides)
+          made[i] = []
+        } else {
+          const to = goBack(step.to ?? 'previous')
+          if (!to) return patch(id, { state: 'error', error: tr('This image has no earlier version.'), at: undefined, failedAt: i })
+          made[i] = [to]
+          setOpen(to)
+        }
+        patch(id, t => ({ results: (t.results ?? []).map((r, k) => (k === i ? made[i] : r)) }))
+        continue
+      }
+      // De onde o passo parte: o arquivo aberto quando o plano foi feito, um resultado do pedido anterior ("r2") ou a imagem de um
+      // passo anterior (a escolhida, quando ele fez várias). O GIF parte de um vídeo.
+      const video = TOOLS[step.tool]?.takes === 'video'
+      const source = await fileOf(i, step, step.from, video)
+      if (stopped.has(id)) return patch(id, { state: 'stopped', at: undefined })
+      if (typeof step.from === 'number') {
+        // A imagem escolhida é a que fica aberta (não a primeira do lote).
+        const chosen = made[step.from - 1]?.find(e => e.file === source)
+        if (chosen && chosen.kind !== 'video') setOpen(chosen)
+      }
+      // As imagens a mais da referência ("esta pessoa no estilo da r2").
+      const extra: { file: string; kind: string }[] = []
+      for (const w of step.with ?? []) {
+        const file = await fileOf(i, step, w.from)
+        if (file) extra.push({ file, kind: w.kind })
+      }
+      if (stopped.has(id)) return patch(id, { state: 'stopped', at: undefined })
+      /** Roda o passo na fila e devolve o que saiu. */
+      const once = async () => {
+        const runId = crypto.randomUUID()
+        enqueue(newRun(runId, step.tool === 'video' ? 'video' : 'image', tr('Agent: {0}', stepText(step, false))))
+        patch(id, t => ({ at: i, runIds: (t.runIds ?? []).map((r, k) => (k === i ? runId : r)) }))
+        try {
+          const all = [await window.api.agentStep(runId, { step, source, template: prefs.template, model: prefs.model, extra, pins: plan.pins ?? [] })].flat()
+          const extraMade = all.filter(e => e.byproduct)
+          if (extraMade.length) onResults(extraMade)
+          return all.filter(e => !e.byproduct)
+        } finally {
+          leave(runId)
+          patch(id, t => ({ runIds: (t.runIds ?? []).map((r, k) => (k === i ? null : r)) }))
+        }
+      }
+      try {
+        let entries = await once()
+        onResults(entries)
+        // Com "rodar sem perguntar" e um passo que muda a imagem, confere antes de seguir: se não saiu, tenta de novo uma vez.
+        if (auto && info?.sees && CHECKED.includes(step.tool) && i < plan.steps.length - 1) {
+          patch(id, t => ({ activity: [...(t.activity ?? []), { kind: 'check', state: 'run', text: tr('Checking step {0}', num(i + 1)) }] }))
+          // O pedido inteiro tem passos que ainda não rodaram: a conferência é só sobre este passo.
+          const about = [stepText(step, false), step.prompt ?? step.change ?? step.words ?? step.scene ?? ''].filter(Boolean).join(': ')
+          const seen = await window.api.agentReview({ request: about, steps: [stepText(step, false)], files: entries.map(e => e.file), turn: '' }).catch(() => null)
+          const ok = !seen || seen.ok
+          patch(id, t => ({
+            activity: (t.activity ?? []).map(a => (a.kind === 'check' && a.state === 'run' ? { ...a, state: ok ? 'done' : 'fail', text: ok ? tr('Step {0} came out right', num(i + 1)) : tr('Step {0} did not come out right: trying again', num(i + 1)) } : a)),
+          }))
+          if (!ok && !stopped.has(id)) {
+            entries = await once()
+            onResults(entries)
+          }
+        }
+        made[i] = entries
+        // GIF e WebP animado não são imagem para o próximo passo (o motor leria os quadros): a aberta continua a de antes.
+        const last = entries.find(e => e.kind !== 'video' && e.tool !== 'loop')
+        if (last) setOpen(last)
+        patch(id, t => ({ results: (t.results ?? []).map((r, k) => (k === i ? entries : r)) }))
+      } catch (err) {
+        const why = String((err as Error)?.message ?? err)
+        patch(id, stopped.has(id) ? { state: 'stopped', at: undefined } : { state: 'error', error: why, at: undefined, failedAt: i, results: made.map((r, k) => (k < i ? r : null)) })
+        return
+      }
+    }
+    patch(id, { state: 'done', at: undefined })
+    // Confere o que saiu: só com modelo que enxerga.
+    if (!info?.sees) return
+    const files = made.flat().flatMap(e => (e ? [e.file] : []))
+    // Plano que não fez nada para olhar (abrir o Carrossel, voltar a uma versão): nada a conferir.
+    if (!files.length || plan.steps.every(s => s.tool === 'carousel' || s.tool === 'back')) return
+    patch(id, t => ({ reviewing: true, reviewText: '', activity: [...(t.activity ?? []), { kind: 'review', state: 'run', text: tr('Checking the result') }] }))
+    const review = await window.api.agentReview({ request, steps: plan.steps.map(s => stepText(s, false)), files, turn: id }).catch(() => null)
+    patch(id, t => ({
+      reviewing: false,
+      review,
+      activity: (t.activity ?? []).map(a => (a.kind === 'review' && a.state === 'run' ? { ...a, state: review ? 'done' : 'fail', text: review ? tr('Checked the result') : tr('Could not check the result') } : a)),
+    }))
+  }
+
+  // "Rodar sem perguntar": quando a conferência diz que não saiu o pedido e sugere o conserto, tenta de novo sozinho, uma vez.
+  useEffect(() => {
+    if (!auto || busy || running) return
+    const t = turns[turns.length - 1]
+    if (t?.role !== 'agent' || !t.auto || t.retried || !t.review || t.review.ok || !t.review.fix) return
+    patch(t.id, { retried: true })
+    void send(t.review.fix, true)
+  }, [turns, auto, busy, running])
+
+  function stop(t: AgentTurn) {
+    stopped.add(t.id)
+    choosers.get(t.id)?.('stop')
+    const current = t.runIds?.find(r => r)
+    if (current) void window.api.cancel(current)
+    else void window.api.agentCancel()
+  }
+
+  async function toggleWeb() {
+    if (!info) return
+    const on = !info.web
+    setInfo({ ...info, web: on })
+    await window.api.setAgentWeb(on).catch(() => setInfo({ ...info, web: !on }))
+  }
+
+  // A caixa troca de lugar ao mandar o primeiro pedido: o foco vai junto.
+  const started = turns.length > 0
+  useEffect(() => {
+    if (hadFocus.current) field.current?.focus()
+    hadFocus.current = false
+  }, [started])
+
+  const thinkingFor = (t: AgentTurn) => (t.since ? Math.max(0, Math.floor((now - t.since) / 1000)) : 0)
+  const runOf = (id: string | null | undefined) => (id ? runs.find(r => r.id === id) : undefined)
+
+  // A caixa de texto: no começo fica no meio da página, entre a pergunta e os cartões; com conversa, presa embaixo.
+  const composer = (
+      <form
+        className="composer agent-composer"
+        onSubmit={e => {
+          e.preventDefault()
+          void send(text)
+        }}
+      >
+        {open && (
+          <div className="agent-open">
+            <Thumb e={open} />
+            <span>
+              {tr('Working on')}
+              <b>{open.prompt}</b>
+            </span>
+            {open.kind !== 'video' && (
+              <button type="button" className="btn small" aria-pressed={pinning} onClick={() => setPinning(p => !p)} title={tr('Put numbered pins on the image, then say “make 1 red, remove 2”')}>
+                <MapPinIcon size={14} />
+                {pins.length ? tr('Pins · {0}', num(pins.length)) : tr('Pins')}
+              </button>
+            )}
+            <button type="button" className="btn small icon-only" onClick={() => setOpen(null)} aria-label={tr('Stop using this image')} title={tr('Stop using this image')}>
+              <XIcon size={14} />
+            </button>
+          </div>
+        )}
+        {open && pinning && open.kind !== 'video' && (
+          // Clique na imagem põe o próximo número; clique num pino tira. Os números seguem o que a pessoa diz ("o 1", "pin 2").
+          <div className="agent-pins">
+            <div
+              className="agent-pin-board"
+              style={{ aspectRatio: `${open.width} / ${open.height}` }}
+              onClick={e => {
+                if (pins.length >= MAX_PINS) return
+                const box = e.currentTarget.getBoundingClientRect()
+                const n = [1, 2, 3, 4, 5, 6].find(k => !pins.some(p => p.n === k)) ?? pins.length + 1
+                setPins(all => [...all, { n, x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.height }])
+              }}
+            >
+              <img src={`frames://output/${encodeURIComponent(open.file)}`} alt={open.prompt} draggable={false} />
+              {pins.map(p => (
+                <button
+                  key={p.n}
+                  type="button"
+                  className="agent-pin"
+                  style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
+                  onClick={e => {
+                    e.stopPropagation()
+                    setPins(all => all.filter(x => x.n !== p.n))
+                  }}
+                  aria-label={tr('Remove pin {0}', num(p.n))}
+                >
+                  {num(p.n)}
+                </button>
+              ))}
+            </div>
+            <small>{tr('Click to put a pin. Then ask: “make 1 red, remove 2”.')}</small>
+          </div>
+        )}
+        <textarea
+          ref={field}
+          rows={2}
+          value={text}
+          maxLength={2000}
+          placeholder={open ? tr('What should the agent do with this image, or make new?') : tr('Describe your idea or add a reference…')}
+          aria-label={tr('Message to the agent')}
+          onChange={e => setText(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              void send(text)
+            }
+          }}
+        />
+        <div className="composer-row">
+          {/* Anexar: uma imagem do Histórico vira a imagem em que o agente trabalha. */}
+          <button type="button" ref={attach} className="agent-ctl agent-attach" popoverTarget="agent-attach" onClick={() => setRecent(history.filter(e => e.tool !== 'loop').slice(0, 12))}>
+            <PlusIcon size={18} />
+            {tr('Attach')}
+          </button>
+          <div className="menu agent-attach-menu" id="agent-attach" popover="auto">
+            <b>{tr('From the History')}</b>
+            {recent?.length ? (
+              <span className="agent-results">
+                {recent.map((e, k) => (
+                  <button
+                    type="button"
+                    key={e.file}
+                    onClick={ev => {
+                      ;(ev.currentTarget.closest('[popover]') as HTMLElement | null)?.hidePopover()
+                      setOpen(e)
+                    }}
+                    aria-label={tr('Use image {0}', num(k + 1))}
+                    title={e.prompt}
+                  >
+                    <Thumb e={e} />
+                  </button>
+                ))}
+              </span>
+            ) : (
+              recent && <p>{tr('Nothing in the History yet.')}</p>
+            )}
+          </div>
+          {/* Revisar antes ou rodar sem perguntar: o mesmo interruptor de antes, como uma escolha entre dois modos. */}
+          <div className="agent-switch">
+            <button type="button" className="agent-ctl agent-run" popoverTarget="agent-run" title={tr('Plans run as soon as they are ready. The agent can only create: it never downloads, deletes or changes settings.')}>
+              {auto ? tr('Run plans without asking') : tr('Review before running')}
+              <CaretDownIcon className="caret" size={14} weight="bold" aria-hidden="true" />
+            </button>
+            <div className="menu agent-run-menu" id="agent-run" popover="auto" role="radiogroup" aria-label={tr('When the plan runs')}>
+              {[true, false].map(on => (
+                <label key={String(on)}>
+                  <input
+                    type="radio"
+                    name="agent-run"
+                    value={on ? 'auto' : 'review'}
+                    checked={auto === on}
+                    onChange={e => {
+                      setAuto(on)
+                      localStorage.setItem(AUTO, on ? '1' : '0')
+                      ;(e.currentTarget.closest('[popover]') as HTMLElement | null)?.hidePopover()
+                    }}
+                  />
+                  <span>
+                    <b>{on ? tr('Run plans without asking') : tr('Review before running')}</b>
+                    <small>{on ? tr('Plans run as soon as they are ready. The agent can only create: it never downloads, deletes or changes settings.') : tr('Cue shows the plan and waits for your click.')}</small>
+                  </span>
+                  <CheckIcon className="tick" size={16} weight="bold" aria-hidden="true" />
+                </label>
+              ))}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="agent-web"
+            aria-pressed={!!info?.web}
+            onClick={() => void toggleWeb()}
+            disabled={!info}
+            title={info?.web ? tr('The agent can look things up on Wikipedia. Only the search words leave this computer.') : tr('Let the agent look things up on Wikipedia. Only the search words leave this computer.')}
+          >
+            <GlobeHemisphereWestIcon size={18} />
+            {tr('Wikipedia')}
+          </button>
+          <span className="grow" />
+          {busy ? (
+            <button type="button" className="agent-send" onClick={() => void window.api.agentCancel()} aria-label={tr('Stop')} title={tr('Stop')}>
+              <StopIcon size={16} weight="fill" />
+            </button>
+          ) : (
+            <button className="agent-send" disabled={!text.trim() || !info?.brain || running} aria-label={tr('Send')} title={tr('Send (Enter)')}>
+              <ArrowUpIcon size={18} weight="bold" />
+            </button>
+          )}
+        </div>
+      </form>
+  )
+
+  return (
+    <section className="page agent">
+      <header className="agent-head">
+        <h1>{tr('Agent')}</h1>
+        <span className="grow" />
+        {/* O que o agente lembra (a pessoa pediu): vale para os próximos pedidos; cada item sai com o ×. */}
+        <button className="agent-ctl icon" popoverTarget="agent-memory" title={tr('What the agent remembers between requests')} aria-label={memory.length ? tr('Remembers {0}', num(memory.length)) : tr('Remembers')}>
+          <BookmarkSimpleIcon size={18} />
+          {memory.length > 0 && <i className="agent-count">{num(memory.length)}</i>}
+        </button>
+        <div className="menu agent-memory" id="agent-memory" popover="auto">
+          {memory.length ? (
+            <ul>
+              {memory.map(m => (
+                <li key={m}>
+                  <span>{m}</span>
+                  <button className="btn small icon-only" onClick={() => setMemory(all => all.filter(x => x !== m))} aria-label={tr('Forget: {0}', m)} title={tr('Forget')}>
+                    <XIcon size={13} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>{tr('Nothing yet. Say “remember that my posts are 4:5” and the agent keeps it for the next requests.')}</p>
+          )}
+        </div>
+        {chats.length > 0 && (
+          <>
+            <button className="agent-ctl icon" popoverTarget="agent-chats" title={tr('Earlier chats')} aria-label={tr('Chats')}>
+              <ChatsIcon size={18} />
+            </button>
+            <div className="menu agent-chats" id="agent-chats" popover="auto">
+              {chats.map(ch => (
+                <span key={ch.id} className="agent-chat-row">
+                  <button
+                    onClick={e => {
+                      ;(e.currentTarget.closest('[popover]') as HTMLElement | null)?.hidePopover()
+                      onOpenChat(ch.id)
+                    }}
+                    disabled={busy || running}
+                  >
+                    <b>{ch.title || tr('Chat')}</b>
+                    <small>{new Date(ch.at).toLocaleString(getLang(), { dateStyle: 'short', timeStyle: 'short' })}</small>
+                  </button>
+                  <button className="btn small icon-only" onClick={() => onDeleteChat(ch.id)} aria-label={tr('Delete chat {0}', ch.title)} title={tr('Delete')}>
+                    <TrashIcon size={13} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+        {/* O modelo que pensa: o nome vem do motor; o menu diz onde roda e o que ele consegue. */}
+        {info && (
+          <>
+            <button className="agent-ctl agent-model" popoverTarget="agent-model">
+              <span className="agent-brain">
+                {info.brain ? tr('{0} · Local', info.brain) : tr('No local text model yet')}
+                {info.sees && <EyeIcon size={16} aria-label={tr('Sees images')} />}
+              </span>
+              <CaretDownIcon className="caret" size={14} weight="bold" aria-hidden="true" />
+            </button>
+            <div className="menu agent-model-menu" id="agent-model" popover="auto">
+              <p>{info.brain ? tr('{0} · on this computer', info.brain) : tr('No local text model yet')}</p>
+              {info.sees && (
+                <p>
+                  <EyeIcon size={14} aria-hidden="true" />
+                  {tr('Sees the open image and checks the results')}
+                </p>
+              )}
+            </div>
+          </>
+        )}
+        {/* Sem conversa ainda, já é uma conversa nova: o botão fica, desligado. */}
+        <button className="agent-ctl agent-new" onClick={onNewChat} disabled={!turns.length || busy || running}>
+          <PlusIcon size={18} />
+          {tr('New chat')}
+        </button>
+      </header>
+
+      <ol
+        className="agent-log"
+        ref={log}
+        aria-live={turns.length ? 'polite' : undefined}
+        onScroll={e => {
+          const el = e.currentTarget
+          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+        }}
+      >
+        {!turns.length && (
+          <li className="agent-empty">
+            <Suspense fallback={<CueFlat mood={asleep ? 'asleep' : focused ? 'listening' : 'idle'} size={160} watch={field} typed={text.length} className="agent-cue" />}>
+              <Cue3D mood={asleep ? 'asleep' : focused ? 'listening' : 'idle'} size={160} watch={field} typed={text.length} className="agent-cue" />
+            </Suspense>
+            <h2>{open ? tr('What should we do with this image?') : tr('What shall we create?')}</h2>
+            <p>{tr('I’m Cue. Describe the idea and I’ll prepare a plan for your approval.')}</p>
+            {composer}
+            {open ? (
+              <ul className="agent-suggestions" data-open="">
+                {SUGGESTIONS.map(s => (
+                  <li key={s.text}>
+                    <button onClick={() => void send(tr(s.text))} disabled={!info?.brain || running}>
+                      <ToolTile tool={s.tool} />
+                      <span>{tr(s.text)}</span>
+                      <ArrowUpRightIcon className="go" size={16} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <ul className="agent-suggestions">
+                {STARTS.map(s => (
+                  <li key={s.label}>
+                    <button
+                      onClick={() => (s.text ? void send(tr(s.text)) : attach.current?.click())}
+                      disabled={s.text ? !info?.brain || running : false}
+                      title={s.text ? tr(s.text) : tr('Choose an image from the History')}
+                    >
+                      <span className="pic">
+                        <img src={s.img} alt="" draggable={false} />
+                      </span>
+                      <span className="cap">
+                        <s.icon size={18} aria-hidden="true" />
+                        <span>{tr(s.label)}</span>
+                        <ArrowUpRightIcon className="go" size={16} aria-hidden="true" />
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        )}
+        {turns.map((t, n) => {
+          if (t.role === 'person')
+            return (
+              <li key={t.id} className="agent-person">
+                {t.text}
+              </li>
+            )
+          const steps = t.plan?.steps ?? (t.state === 'thinking' ? (t.draft ?? []) : [])
+          const live = t.state === 'thinking'
+          return (
+            <li key={t.id} className="agent-turn" data-state={t.state ?? 'answered'}>
+              <span className="agent-avatar" data-busy={live || t.state === 'running' || t.reviewing || undefined}>
+                <CueFlat mood={turnMood(t, n === turns.length - 1, focused, asleep)} size={28} beat={t.results?.filter(Boolean).length ?? 0} watch={field} typed={text.length} />
+              </span>
+              <div className="agent-body">
+                <span className="agent-name">{NAME}</span>
+                {!!t.activity?.length && (
+                  <ul className="agent-tools">
+                    {t.activity.map((a, k) => (
+                      <li key={k} data-state={a.state} data-kind={a.kind}>
+                        <ActivityIcon row={a} />
+                        <span>{a.text}</span>
+                        {a.url && (
+                          <button className="link" onClick={() => void window.api.agentSource(a.url!)} title={tr('Open the article in the browser')}>
+                            {tr('Source')}
+                            <ArrowSquareOutIcon size={12} />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {live && !t.text && (
+                  <p className="agent-status">
+                    <span className="shimmer">{t.activity?.some(a => a.state === 'run') ? tr('Waiting for Wikipedia…') : tr('Thinking…')}</span>
+                    <small>{tr('{0} s', num(thinkingFor(t)))}</small>
+                  </p>
+                )}
+                {/* O que ele entendeu vem em inglês (é para o modelo pensar antes de planejar): na tela, só com o app em inglês. */}
+                {t.plan?.intent && t.plan.intent !== t.text && getLang() === 'en' && (
+                  <p className="agent-intent">
+                    <span>{tr('Understood')}</span>
+                    {t.plan.intent}
+                  </p>
+                )}
+                {t.text && (
+                  <p className="agent-reply" data-live={live || undefined}>
+                    {t.text}
+                  </p>
+                )}
+                {!!t.plan?.ask?.length && !t.plan.steps.length && (
+                  <div className="agent-next agent-ask" role="group" aria-label={tr('Answers')}>
+                    {t.plan.ask.map(a => (
+                      <button key={a} className="btn small" onClick={() => void send(a)} disabled={busy || running || t.id !== turns[turns.length - 1]?.id}>
+                        {a}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {steps.length > 0 && (
+                  <div className="agent-plan" data-live={live || undefined}>
+                    <ol>
+                      {steps.map((s, i) => {
+                        const r = runOf(t.runIds?.[i])
+                        const done = !!t.results?.[i]
+                        const state = done ? 'done' : t.at === i && t.state === 'running' ? 'run' : t.state === 'error' && t.failedAt === i ? 'fail' : 'wait'
+                        const detail = s.prompt || s.change || (s.tool === 'expand' || s.tool === 'relight' ? s.text : '')
+                        // Plano esperando o clique: o texto do passo é editável e o passo pode sair (o "from" dos seguintes acerta sozinho).
+                        const field = t.state === 'ready' ? (['prompt', 'change', 'text', 'words', 'scene', 'brief'] as const).find(k => typeof s[k] === 'string') : undefined
+                        const setStep = (next: AgentStep | null) => {
+                          const plan: AgentPlan = next ? { ...t.plan!, steps: t.plan!.steps.map((x, k) => (k === i ? next : x)) } : (dropStep(t.plan! as never, i) as unknown as AgentPlan)
+                          patch(t.id, { plan, results: plan.steps.map(() => null), runIds: plan.steps.map(() => null), picked: plan.steps.map(() => null) })
+                        }
+                        return (
+                          <li key={i} data-state={state}>
+                            <StepMark n={i + 1} state={state} tool={s.tool} />
+                            {t.state === 'ready' && steps.length > 1 && (
+                              <button className="btn small icon-only agent-step-drop" onClick={() => setStep(null)} title={tr('Remove this step')} aria-label={tr('Remove step {0}', i + 1)}>
+                                <XIcon size={13} />
+                              </button>
+                            )}
+                            <div className="agent-step">
+                              {/* Com o campo de texto, o título não repete o texto. */}
+                              <b>{field === 'change' ? tr('Edit') : field === 'text' && s.tool === 'relight' ? tr('Relight') : field === 'words' ? tr('Write') : field === 'scene' ? tr('New background') : field === 'brief' ? tr('Carousel') : stepText(s)}</b>
+                              {field ? (
+                                <textarea
+                                  className="agent-step-edit"
+                                  value={String(s[field] ?? '')}
+                                  rows={2}
+                                  maxLength={2000}
+                                  aria-label={tr('Text of step {0}', i + 1)}
+                                  // Mudou o que a edição faz: o lugar que o Agente marcou ("the cup") pode não ser mais o certo, e sai.
+                                  onChange={e => setStep({ ...s, [field]: e.target.value, edited: true, ...(field === 'change' ? { place: undefined } : {}) })}
+                                />
+                              ) : (
+                                detail && s.tool !== 'edit' && <small>{detail}</small>
+                              )}
+                              {state === 'run' && (
+                                <div className="agent-progress">
+                                  {r?.preview && <img className="agent-preview" src={r.preview} alt="" />}
+                                  <span className="agent-bar" data-measured={r?.progress ? true : undefined}>
+                                    <i style={r?.progress ? { width: `${(r.progress.done / Math.max(1, r.progress.total)) * 100}%` } : undefined} />
+                                  </span>
+                                  <small>{r?.progress ? tr('{0} of {1} steps', num(r.progress.done), num(r.progress.total)) : r?.started ? tr(STAGES[r.stage] ?? STAGES[0]) : tr('Queued')}</small>
+                                </div>
+                              )}
+                              {t.results?.[i] && (
+                                <span className="agent-results">
+                                  {t.results[i]!.map((e, k) => (
+                                    <button key={e.file} data-picked={t.picked?.[i] === k && t.results![i]!.length > 1 ? true : undefined} onClick={() => onShow(e)} aria-label={tr('Open {0}', e.prompt)} title={tr('Open in the Image tab')}>
+                                      <Thumb e={e} />
+                                    </button>
+                                  ))}
+                                </span>
+                              )}
+                            </div>
+                          </li>
+                        )
+                      })}
+                    </ol>
+                    {t.choosing && t.results?.[t.choosing.from] && (
+                      <div className="agent-choose" role="group" aria-label={tr('Choose the image for the next step')}>
+                        <p>
+                          <HandPointingIcon size={15} />
+                          {tr('Which one goes on to step {0}?', num(t.choosing.step + 1))}
+                        </p>
+                        <span className="agent-results">
+                          {t.results[t.choosing.from]!.filter(e => e.kind !== 'video').map((e, k) => (
+                            <button key={e.file} onClick={() => choosers.get(t.id)?.(k)} aria-label={tr('Use image {0}', num(k + 1))} title={tr('Use image {0}', num(k + 1))}>
+                              <Thumb e={e} />
+                            </button>
+                          ))}
+                        </span>
+                        <button className="btn small" onClick={() => choosers.get(t.id)?.('agent')}>
+                          {info?.sees ? tr('Let the agent choose') : tr('Use the first one')}
+                        </button>
+                      </div>
+                    )}
+                    {t.state === 'ready' && (
+                      <div className="agent-actions">
+                        <button className="btn primary" onClick={() => run(t.id, t.plan!, t.request ?? '')} disabled={busy || running || t.id !== turns[turns.length - 1]?.id}>
+                          <PlayIcon size={15} weight="fill" />
+                          {trn(t.plan!.steps.length, 'Run {0} step', 'Run {0} steps')}
+                        </button>
+                        <button className="btn small" onClick={() => patch(t.id, { state: 'stopped' })}>
+                          {tr('Cancel')}
+                        </button>
+                      </div>
+                    )}
+                    {t.state === 'running' && (
+                      <div className="agent-actions">
+                        <button className="btn small" onClick={() => stop(t)}>
+                          <StopIcon size={13} weight="fill" />
+                          {tr('Stop')}
+                        </button>
+                      </div>
+                    )}
+                    {t.state === 'stopped' && <small className="agent-note">{t.results?.some(r => r) ? tr('Stopped. The steps that finished are in the History.') : tr('Not run.')}</small>}
+                  </div>
+                )}
+                {(t.reviewing || t.review) && (
+                  <div className="agent-review" data-ok={t.review ? String(t.review.ok) : undefined}>
+                    {t.reviewing && !t.reviewText ? (
+                      <p className="agent-status">
+                        <span className="shimmer">{tr('Looking at what came out…')}</span>
+                      </p>
+                    ) : (
+                      <p className="agent-reply" data-live={t.reviewing || undefined}>
+                        {t.review && !t.review.ok && <WarningCircleIcon size={16} aria-label={tr('Did not come out as asked')} />}
+                        {t.review?.reply ?? t.reviewText}
+                      </p>
+                    )}
+                    {t.review && !t.review.ok && t.review.fix && (
+                      <div className="agent-next">
+                        <button className="btn small agent-fix" onClick={() => void send(t.review!.fix!)} disabled={busy || running}>
+                          <ArrowClockwiseIcon size={14} />
+                          {tr('Try again: {0}', t.review.fix)}
+                        </button>
+                      </div>
+                    )}
+                    {!!t.review?.next.length && (
+                      <div className="agent-next">
+                        {t.review.next.map(n => (
+                          <button key={n} className="btn small" onClick={() => void send(n)} disabled={busy || running}>
+                            <ArrowBendDownRightIcon size={14} />
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {t.state === 'error' && (
+                  <p className="agent-error" role="alert">
+                    {t.error}
+                  </p>
+                )}
+                {t.state === 'error' && t.plan && t.failedAt !== undefined && (
+                  <div className="agent-actions">
+                    <button className="btn small" onClick={() => void run(t.id, t.plan!, t.request ?? '', t.failedAt, t.results)} disabled={busy || running}>
+                      <ArrowClockwiseIcon size={14} />
+                      {t.failedAt > 0 ? tr('Try again from step {0}', num(t.failedAt + 1)) : tr('Try again')}
+                    </button>
+                  </div>
+                )}
+                {t.plan?.ms !== undefined && t.state !== 'thinking' && (
+                  <small className="agent-meta">
+                    {tr('Planned in {0} s', num(Math.max(0.1, t.plan.ms / 1000), 1))}
+                    {t.plan.brain ? ` · ${t.plan.brain}` : ''}
+                  </small>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+
+      {turns.length > 0 && composer}
+    </section>
+  )
+}
+
+/**
+ * A conversa como vai para o disco: sem o que só vale enquanto roda (texto ao vivo, pedidos na fila), e cada resultado só com o
+ * que a tela usa (o grafo do motor de cada imagem fica no Histórico, não aqui). Um plano que rodava volta como parado.
+ */
+export function keptTurns(turns: AgentTurn[]): unknown[] {
+  const slim = (e: Entry) => ({ file: e.file, prompt: e.prompt, kind: e.kind, tool: e.tool, startImage: e.startImage, width: e.width, height: e.height, seed: e.seed, at: e.at })
+  return turns
+    .filter(t => t.state !== 'thinking')
+    .map(t => ({
+      id: t.id,
+      role: t.role,
+      text: t.text,
+      request: t.request,
+      plan: t.plan,
+      state: t.state === 'running' ? 'stopped' : t.state,
+      activity: (t.activity ?? []).map(a => (a.state === 'run' ? { ...a, state: 'done' } : a)),
+      results: t.results?.map(r => r?.map(slim) ?? null),
+      picked: t.picked,
+      review: t.review,
+      error: t.error,
+      failedAt: t.failedAt,
+    }))
+}
+
+/** A conversa lida do disco, conferida o bastante para a tela não quebrar com um arquivo antigo ou estragado. */
+export function restoreTurns(raw: unknown[]): AgentTurn[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap(x => {
+    const t = x as AgentTurn
+    if (!t || typeof t.id !== 'string' || (t.role !== 'person' && t.role !== 'agent') || typeof t.text !== 'string') return []
+    const steps = t.plan?.steps?.length ?? 0
+    return [{ ...t, state: t.state === 'thinking' || t.state === 'running' ? 'stopped' : t.state, runIds: Array.from({ length: steps }, () => null), reviewing: false, choosing: undefined }]
+  })
+}

@@ -1,0 +1,254 @@
+// @ts-check
+// FramesUI MCP: o servidor do Model Context Protocol (JSON-RPC 2.0, uma mensagem por linha) que agentes de fora (Claude Code,
+// Claude Desktop, Cursor…) usam pela ponte src/mcp/stdio.mjs. As ferramentas são as ações do registro (src/engine/actions.mjs):
+// o mesmo schema, o mesmo código e o mesmo controle de risco da janela. Aqui só a tradução de ida e volta; quem chama a ação,
+// com a fila e a confirmação na janela, é o main.mjs.
+// Sem a SDK oficial de propósito: o protocolo por stdio é pequeno e a parte que fala com agentes de fora é a mais sensível.
+
+/** Versões do protocolo que este servidor fala; a mais nova primeiro. */
+export const MCP_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
+
+/**
+ * Ações que não viram ferramenta: internas da janela (ligar o motor, checagem da instalação, atualização), o idioma da tela,
+ * listas grandes demais para um agente (o histórico inteiro e o catálogo de nós: history_search e templates_json servem) e o
+ * editor de nós, que roda com a fila da aba Fluxo aberta.
+ */
+export const HIDDEN = new Set([
+  'engine.boot',
+  'setup.preflight',
+  'update.state',
+  'settings.language',
+  'history.list',
+  'flow.catalog',
+  'flow.run',
+  'flow.cancel',
+  'extensions.for',
+])
+
+/** Dicas para o agente, somadas à descrição da ação. formats: os formatos de imagem que o app conhece. */
+/** @param {string[]} formats @returns {Record<string, string>} */
+export const hints = formats => {
+  const format = `format: one of ${formats.join(', ')}.`
+  const source = 'The image is file (the name of a result, from history_search), or image (base64 PNG, JPG or WEBP) with its width and height.'
+  const result = 'Returns the new history entries, each with the path of its file; history_image shows one.'
+  return {
+    'image.generate': `Call image_models first and pass the name of an installed model (missing: 0) as template. ${format} quality: draft is faster. batch: 1 to 4 images. ${result}`,
+    'image.models': 'name is what image_generate takes as template; missing counts files still to download (models_download, with the person allowing it).',
+    'video.generate': `Call video_status first: the video model must be installed. ${format} seconds: 2 to 5. ${result}`,
+    'tools.edit': `${source} text: what to change. ${result}`,
+    'tools.upscale': `${source} factor: 2 or 4. ${result}`,
+    'tools.cutout': `${source} ${result}`,
+    'tools.loop': `file: a video from history_search (kind video). ${result}`,
+    'image.reference': `Each ref is a file from history_search or a base64 image, with kind. ${format} ${result}`,
+    'app.run': `name: a template from templates_list. images: { node id: { bytes: base64 } or { name: a name from image_upload } }. ${result}`,
+    'image.upload': 'bytes: base64 PNG, JPG or WEBP. Returns the name to pass as imageName or in app_run images.',
+    'models.download': 'The person must allow it in the FramesUI window; without an answer it is refused.',
+    'models.remove': 'The person must allow it in the FramesUI window.',
+    'history.trash': 'Sends the file to the Recycle Bin. The person must allow it in the FramesUI window.',
+    'job.cancel': 'run: the id that a generation returned while running, or from engine_status.',
+  }
+}
+
+// Caracteres que enganam quem lê: de controle e de formato (inverter a direção do texto, largura zero).
+const HIDDEN_CHARS = /[\p{Cc}\p{Cf}]/u
+/**
+ * O alvo que o agente nomeia precisa ser exatamente o que a pessoa vê no cartão e o que a ação usa. Sem isso, um nome com
+ * espaços e "/../outro" mostra um arquivo e apaga outro (o cartão corta o texto, o caminho resolvido é outro).
+ * Devolve o motivo da recusa, em inglês, ou null. file, imageName e again: só o nome do arquivo; name de modelo: o caminho
+ * relativo do jeito que a lista de modelos mostra (subpasta sim, "." e ".." não).
+ * @param {string} action @param {unknown} input @returns {string | null}
+ */
+export function unsafeTarget(action, input) {
+  if (!input || typeof input !== 'object') return null
+  const fields = /** @type {Record<string, unknown>} */ (input)
+  for (const key of ['name', 'file', 'imageName', 'again', 'id', 'folder']) {
+    const value = fields[key]
+    if (typeof value !== 'string') continue
+    if (HIDDEN_CHARS.test(value)) return `${key}: hidden or control characters are not allowed.`
+    if (value !== value.trim()) return `${key}: no spaces at the start or the end.`
+    if (key !== 'name' && /[\\/]/.test(value)) return `${key}: only a file name, without folders.`
+    if (key === 'name') {
+      const parts = value.split(/[\\/]/)
+      if (parts.some(p => p === '' || p === '.' || p === '..' || p !== p.trim())) return 'name: not a plain file name or path inside the folder.'
+      if (/[\\/]/.test(value) && action !== 'models.remove') return 'name: only a name, without folders.'
+    }
+  }
+  return null
+}
+
+/** Nome da ação como ferramenta: o ponto vira sublinhado (a API do Claude não aceita ponto). @param {string} action */
+export const toolName = action => action.replace('.', '_')
+
+/**
+ * Schema do registro -> JSON Schema para o agente: bytes viram texto em base64.
+ * @param {import('./actions.mjs').Schema} schema @returns {Record<string, unknown>}
+ */
+export function toJsonSchema(schema) {
+  if (!schema || typeof schema !== 'object') return {}
+  /** @type {Record<string, unknown>} */
+  const out = {}
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === 'type') {
+      const types = [value].flat().map(t => (t === 'bytes' ? 'string' : t))
+      out.type = types.length === 1 ? types[0] : [...new Set(types)]
+      if ([value].flat().includes('bytes')) {
+        out.contentEncoding = 'base64'
+        out.description ??= 'Base64 of the file bytes.'
+      }
+    } else if (key === 'properties')
+      out.properties = Object.fromEntries(Object.entries(/** @type {Record<string, any>} */ (value)).map(([k, v]) => [k, toJsonSchema(v)]))
+    else if (key === 'items' || (key === 'additionalProperties' && typeof value === 'object')) out[key] = toJsonSchema(/** @type {any} */ (value))
+    else if (key === 'required' && Array.isArray(value) && !value.length) continue
+    else out[key] = value
+  }
+  return out
+}
+
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
+/**
+ * Entrada do agente -> entrada da ação: onde o schema pede bytes, o texto em base64 vira bytes. Texto que não é base64 fica
+ * como está (o registro recusa com a mensagem do schema).
+ * @param {import('./actions.mjs').Schema} schema @param {unknown} value @returns {unknown}
+ */
+export function fromWire(schema, value) {
+  if (!schema || typeof schema !== 'object' || value === null || value === undefined) return value
+  const types = schema.type ? [schema.type].flat() : []
+  if (types.includes('bytes') && typeof value === 'string') {
+    const text = value.replace(/^data:[\w/+.-]+;base64,/, '').replace(/\s+/g, '')
+    return BASE64.test(text) && text.length % 4 === 0 ? new Uint8Array(Buffer.from(text, 'base64')) : value
+  }
+  if (Array.isArray(value)) return schema.items ? value.map(v => fromWire(/** @type {any} */ (schema.items), v)) : value
+  if (typeof value === 'object') {
+    const obj = /** @type {Record<string, unknown>} */ (value)
+    const extra = typeof schema.additionalProperties === 'object' ? schema.additionalProperties : null
+    return Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, fromWire(schema.properties?.[k] ?? /** @type {any} */ (extra), v)]))
+  }
+  return value
+}
+
+/**
+ * Ferramenta escrita à mão no main (o que precisa de arquivo ou imagem): mesmo formato, sem passar pelo registro.
+ * @typedef {{ name: string, description: string, inputSchema: Record<string, unknown>, risk: 'read', run: (args: any) => Promise<Content[]> | Content[] }} ExtraTool
+ * @typedef {{ type: 'text', text: string } | { type: 'image', data: string, mimeType: string }} Content
+ */
+
+/**
+ * As ferramentas que o agente vê.
+ * @param {Omit<import('./actions.mjs').ActionDef, 'handler'>[]} defs @param {Record<string, string>} tips @param {ExtraTool[]} [extra]
+ */
+export function toolsFrom(defs, tips, extra = []) {
+  const fromActions = defs
+    .filter(d => !d.ui && !HIDDEN.has(d.name))
+    .map(d => ({
+      name: toolName(d.name),
+      description: [
+        d.description,
+        tips[d.name],
+        d.risk === 'download' || d.risk === 'destructive' || d.risk === 'system' ? 'Needs the person to allow it in the FramesUI window.' : '',
+      ]
+        .filter(Boolean)
+        .filter((s, i, all) => all.indexOf(s) === i)
+        .join(' '),
+      inputSchema: toJsonSchema(d.input),
+      annotations: {
+        readOnlyHint: d.risk === 'read',
+        destructiveHint: d.risk === 'destructive',
+        openWorldHint: false,
+      },
+    }))
+  return [
+    ...fromActions,
+    ...extra.map(({ run: _, risk, ...t }) => ({
+      ...t,
+      annotations: {
+        readOnlyHint: risk === 'read',
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+    })),
+  ]
+}
+
+/** @param {unknown} id @param {number} code @param {string} message */
+const failure = (id, code, message) => ({
+  jsonrpc: '2.0',
+  id: id ?? null,
+  error: { code, message },
+})
+
+/**
+ * O servidor de uma ligação. call: chama a ação pelo nome do registro, com a origem mcp (o main põe fila e confirmação);
+ * present: o que volta ao agente para um resultado (texto JSON por padrão); onCall: para o registro de atividade.
+ * @param {{
+ *   defs: () => Omit<import('./actions.mjs').ActionDef, 'handler'>[],
+ *   tips: Record<string, string>,
+ *   extra?: ExtraTool[],
+ *   call: (action: string, input: unknown) => Promise<unknown>,
+ *   present?: (action: string, result: unknown) => Content[],
+ *   onCall?: (tool: string, outcome: 'ok' | 'denied' | 'invalid' | 'error', ms: number, message?: string) => void,
+ *   version: string,
+ * }} opts
+ */
+export function createMcpServer({ defs, tips, extra = [], call, present, onCall, version }) {
+  /** @param {unknown} result @returns {Content[]} */
+  const asText = result => [
+    {
+      type: 'text',
+      text: result === undefined ? 'Done.' : JSON.stringify(result),
+    },
+  ]
+  /**
+   * Uma mensagem do agente; devolve a resposta ou null (notificação não tem resposta).
+   * @param {unknown} msg
+   */
+  async function handle(msg) {
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return failure(null, -32600, 'Invalid request.')
+    const { id, method, params } = /** @type {{ id?: unknown, method?: unknown, params?: any }} */ (msg)
+    const notification = id === undefined
+    if (typeof method !== 'string') return notification ? null : failure(id, -32600, 'Invalid request.')
+    if (notification) return null // initialized, cancelled: nada a responder
+    const ok = (/** @type {unknown} */ result) => ({
+      jsonrpc: '2.0',
+      id,
+      result,
+    })
+    if (method === 'initialize') {
+      const asked = String(params?.protocolVersion ?? '')
+      return ok({
+        protocolVersion: MCP_VERSIONS.includes(asked) ? asked : MCP_VERSIONS[0],
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: 'framesui', title: 'FramesUI', version },
+        instructions:
+          'FramesUI makes images and videos on this computer. Start with image_models (or templates_list), then generate. Results go to the FramesUI history: history_search finds them and history_image shows one. Downloads, removals and settings ask the person in the FramesUI window first.',
+      })
+    }
+    if (method === 'ping') return ok({})
+    if (method === 'tools/list') return ok({ tools: toolsFrom(defs(), tips, extra) })
+    if (method !== 'tools/call') return failure(id, -32601, `Method not found: ${method}`)
+
+    const name = String(params?.name ?? '')
+    const args = params?.arguments ?? {}
+    const started = Date.now()
+    const own = extra.find(t => t.name === name)
+    const def = own ? null : defs().find(d => toolName(d.name) === name && !d.ui && !HIDDEN.has(d.name))
+    if (!own && !def) return failure(id, -32602, `Unknown tool: ${name}`)
+    try {
+      const action = /** @type {NonNullable<typeof def>} */ (def)
+      const content = own
+        ? await own.run(args)
+        : (present ?? ((/** @type {string} */ _, /** @type {unknown} */ r) => asText(r)))(action.name, await call(action.name, fromWire(action.input, args)))
+      onCall?.(name, 'ok', Date.now() - started)
+      return ok({ content, isError: false })
+    } catch (err) {
+      const e = /** @type {Error & { code?: string }} */ (err)
+      const outcome = e.code === 'denied' ? 'denied' : e.code === 'invalid' ? 'invalid' : 'error'
+      onCall?.(name, outcome, Date.now() - started, e.message)
+      // Erro da ferramenta vai como resultado (o agente lê e pode corrigir), não como erro do protocolo.
+      return ok({
+        content: [{ type: 'text', text: e.message || String(err) }],
+        isError: true,
+      })
+    }
+  }
+  return { handle }
+}

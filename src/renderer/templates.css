@@ -1,0 +1,346 @@
+/* templates: página no desenho de 2026-12-16 (folha de componentes do dono). */
+
+/* Cabeçalho de Fluxos prontos e de Modelos: título e resumo à esquerda, busca (e Filtros) à direita, abas sublinhadas embaixo. */
+.page.templates > header,
+.page.models > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px 16px;
+  margin-bottom: 8px;
+}
+.page-title {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.page.templates > header h1,
+.page.models > header h1 {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.page.templates > header .page-title span,
+.page.models > header .page-title span {
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+/* Busca com a lupa dentro do campo (o campo continua sendo .tpl-search, que as provas procuram). */
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(360px, 40vw);
+}
+.search-box > svg {
+  position: absolute;
+  left: 13px;
+  color: var(--text-2);
+  pointer-events: none;
+}
+.search-box .tpl-search {
+  flex: 1;
+  max-width: none;
+  height: var(--control);
+  padding: 0 12px 0 40px;
+  border-radius: var(--r-s);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  font-size: 14px;
+}
+.search-box .tpl-search::placeholder {
+  color: var(--text-2);
+}
+.search-box .tpl-search:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.tpl-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+/* Filtros: botão contornado; o número laranja diz quantos filtros estão ligados. */
+.tpl-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control);
+  padding: 0 14px;
+  border-radius: var(--r-s);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.18s var(--ease);
+}
+.tpl-filter-btn:hover {
+  background: color-mix(in srgb, var(--text) 6%, var(--panel));
+}
+.tpl-filter-btn > svg {
+  color: var(--text-2);
+}
+.tpl-filter-count {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.menu.tpl-filters {
+  position-area: bottom span-left;
+  margin: 8px 0 0;
+  min-width: 220px;
+  gap: 2px;
+}
+.tpl-ready {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: var(--r-s);
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+}
+.tpl-ready:hover {
+  background: var(--s3);
+}
+
+/* Abas sublinhadas (objetivos aqui, categorias em Modelos): a escolhida em texto claro com o traço laranja. */
+.chips {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+  box-shadow: inset 0 -1px 0 var(--divider);
+}
+.chips button {
+  position: relative;
+  padding: 4px 0 14px;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 500;
+  transition: color 0.2s var(--ease);
+}
+.chips button:hover {
+  color: var(--text);
+}
+.chips button[aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 600;
+}
+.chips button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.page > header .chip-count {
+  margin-left: 2px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Grade: cartões lisos com a capa em cima. A vitrine (prontos para usar) é a primeira linha, no mesmo molde. */
+.tpl-featured,
+.tpl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+.tpl,
+.feature {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--divider);
+  border-radius: var(--r-l);
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+  overflow: hidden;
+  transition: transform 0.3s var(--ease), border-color 0.3s var(--ease);
+}
+.tpl:hover,
+.feature:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--text) 16%, var(--divider));
+}
+.tpl-thumb,
+.feature-cover {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  padding: 0;
+  background: var(--nav);
+  color: var(--text-2);
+  font-size: 13px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.tpl-thumb img,
+.feature-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 1s var(--ease);
+}
+.tpl:hover .tpl-thumb img,
+.feature:hover .feature-cover img {
+  transform: scale(1.03);
+}
+.tpl-body,
+.feature-body {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 16px 16px 8px;
+}
+.page .tpl-body h2,
+.feature-body b {
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tpl-body p,
+.feature-body em {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 14px;
+  font-style: normal;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.tpl-meta {
+  margin-top: 4px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+/* Cabe na placa: verde; fica lento: laranja claro; não cabe: vermelho. Também na página Modelos. */
+.tpl-fit {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--ok);
+}
+.tpl-fit[data-level='slow'] {
+  color: color-mix(in srgb, var(--accent) 70%, var(--text));
+}
+.tpl-fit[data-level='no'] {
+  color: var(--danger);
+}
+
+.tpl-foot,
+.feature-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 60px;
+  padding: 8px 16px 16px;
+}
+.tpl-status,
+.feature-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 14px;
+  font-style: normal;
+}
+.tpl-status.ok,
+.feature-badge {
+  color: var(--ok);
+  font-weight: 500;
+}
+.tpl-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+/* Botões dos cartões: contornados, 36 px, raio 9 (o laranja cheio fica só para a ação principal do app). */
+.tpl-foot .btn,
+.feature-use {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: var(--r-s);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--divider);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tpl-foot .btn:hover:not(:disabled),
+.feature:hover .feature-use {
+  background: rgb(255 255 255 / 0.06);
+}
+.feature-use {
+  margin-left: auto;
+}
+.tpl-foot .link {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.tpl-progress {
+  position: relative;
+  flex: 1 1 100%;
+  color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tpl-progress i {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 99px;
+  background: var(--accent);
+  transition: width 0.3s var(--ease);
+}
+.tpl-hint {
+  padding: 0 16px 16px;
+  color: var(--text-2);
+  font-size: 12px;
+  text-wrap: pretty;
+}
+.tpl-hint .link {
+  padding: 0;
+  color: var(--text);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tpl-error {
+  padding: 0 16px 16px;
+  color: var(--danger);
+  font-size: 12px;
+}

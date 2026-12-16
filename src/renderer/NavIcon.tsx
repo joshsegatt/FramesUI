@@ -56,6 +56,12 @@ const DRAW = {
       <circle className="knob back cover" cx="15" cy="16" r="2.5" />
     </>
   ),
+  agent: (
+    <>
+      <path className="soft line" d="M6.1 4.4h11.8a2.2 2.2 0 0 1 2.2 2.2v7.5a2.2 2.2 0 0 1-2.2 2.2h-6.2l-4.4 3.5v-3.5H6.1a2.2 2.2 0 0 1-2.2-2.2V6.6a2.2 2.2 0 0 1 2.2-2.2Z" />
+      <path className="spark" d="M12 7.3c.3 1.6 1 2.3 2.6 2.6-1.6.3-2.3 1-2.6 2.6-.3-1.6-1-2.3-2.6-2.6 1.6-.3 2.3-1 2.6-2.6Z" />
+    </>
+  ),
   image: (
     <>
       <rect x="3.9" y="4.9" width="16.2" height="14.2" rx="2.8" />
@@ -70,6 +76,13 @@ const DRAW = {
         <path d="M4 10.4V8a2.3 2.3 0 0 1 2.3-2.3h11.4A2.3 2.3 0 0 1 20 8v2.4Z" />
         <path d="m8.4 5.8-1.9 4.5M13.4 5.8l-1.9 4.5M18.2 5.9l-1.8 4.4" />
       </g>
+    </>
+  ),
+  carousel: (
+    <>
+      <rect className="soft line" x="7.6" y="5" width="9" height="13.5" rx="2" />
+      <path d="M5 7.3v9M19.2 7.3v9" />
+      <path className="dot" d="M10.6 21h.01M12.1 21h.01M13.6 21h.01" />
     </>
   ),
   flow: (
