@@ -251,11 +251,11 @@ export type EditInfo = ToolInfo & { title: string; toGet: number }
 /** maxPixels: o maior resultado aceito. */
 export type UpscaleInfo = ToolInfo & { maxPixels: number }
 /** Imagem que uma ferramenta recebe. file: do histórico; image: foto do PC. */
-/** FramesUI Agent (src/engine/agent.mjs). from: 'open' ou o número de um passo anterior. */
-export type AgentTool = 'image' | 'video' | 'edit' | 'upscale' | 'cutout' | 'expand' | 'relight'
+/** FramesUI Agent (src/engine/agent.mjs). from: 'open', o número de um passo anterior ou "r1".."r4" (resultado do pedido anterior). */
+export type AgentTool = 'image' | 'video' | 'edit' | 'upscale' | 'cutout' | 'expand' | 'relight' | 'ref'
 export interface AgentStep {
   tool: AgentTool
-  from?: 'open' | number
+  from?: 'open' | number | string
   prompt?: string
   count?: number
   format?: string
@@ -264,12 +264,20 @@ export interface AgentStep {
   factor?: number
   text?: string
   light?: Light
+  /** Referência: o que manter da imagem (ref). */
+  kind?: 'character' | 'style' | 'product'
 }
 export interface AgentPlan {
   reply: string
   steps: AgentStep[]
+  /** O pedido como o agente entendeu, no idioma da pessoa. */
+  intent?: string
+  /** Respostas para clicar, quando o agente pergunta antes de fazer. */
+  ask?: string[]
   /** O arquivo que "open" quer dizer, ou null. */
   open: string | null
+  /** Os arquivos que "r1", "r2"... querem dizer. */
+  recent?: string[]
   /** Quanto o modelo levou para planejar (ms) e qual modelo planejou. */
   ms?: number
   brain?: string
@@ -295,6 +303,8 @@ export interface AgentReview {
   ok: boolean
   reply: string
   next: string[]
+  /** Quando não saiu o pedido: o pedido que conserta. */
+  fix: string | null
 }
 export interface AgentMessage {
   role: 'person' | 'agent'
@@ -371,7 +381,7 @@ declare global {
   expand(run: string, input: (ToolSource & { format: ExpandFormat; text: string }) | { again: string }): Promise<Entry>
   relight(run: string, input: (ToolSource & { light: Light | null; text: string }) | { again: string }): Promise<Entry>
   /** FramesUI Agent: o pedido vira um plano (nada roda); cada passo confirmado roda na fila como a ação dele. */
-  agentPlan(input: { request: string; open: string | null; history: AgentMessage[]; turn: string }): Promise<AgentPlan>
+  agentPlan(input: { request: string; open: string | null; history: AgentMessage[]; turn: string; recent: string[]; template: string | null }): Promise<AgentPlan>
   agentInfo(): Promise<AgentInfo>
   agentWeb(): Promise<boolean>
   setAgentWeb(on: boolean): Promise<void>

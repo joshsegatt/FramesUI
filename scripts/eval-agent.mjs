@@ -9,6 +9,8 @@ import { startEngine } from '../src/engine/run.mjs'
 
 /** Meta: planos certos de ponta a ponta (passos, ordem e campos). */
 const GOAL = 0.85
+/** Tempo médio por pedido, no máximo (s): o agente pensa enquanto a pessoa espera. */
+const MAX_SECONDS = 1.5
 const arg = (/** @type {string} */ name) => {
   const i = process.argv.indexOf(name)
   return i > 0 ? process.argv[i + 1] : undefined
@@ -39,7 +41,8 @@ try {
     let lookups = 0
     const started = Date.now()
     for (const c of list) {
-      const s = { lang: c.lang, open: c.open ? open : null, video: !!c.video, history: [], web: !!c.web }
+      // history: a conversa antes do pedido; recent: o que mostram os resultados do pedido anterior; klein: false sem o Klein.
+      const s = { lang: c.lang, open: c.open ? open : null, video: !!c.video, history: c.history ?? [], web: !!c.web, klein: c.klein !== false, recent: c.recent ?? [], tags: !!c.tags }
       const t0 = Date.now()
       let misses
       /** @type {any} */
@@ -51,6 +54,9 @@ try {
         plan = made.plan
         if (made.tries > 1) repaired++
         misses = scorePlan(plan, c.expect)
+        // ask: o certo é perguntar (sem passos, com opções ou uma pergunta na resposta).
+        if (c.ask && !misses.length && !(plan.ask?.length || /\?|？/.test(plan.reply))) misses.push('should ask the person, but did not')
+        if (c.lack && made.lack !== c.lack) misses.push(`should say that it lacks ${c.lack}, got ${made.lack ?? 'nothing'}`)
       } catch (err) {
         misses = [/** @type {Error} */ (err).message]
       }
@@ -60,9 +66,17 @@ try {
       report.push({ brain: path.basename(/** @type {string} */ (brain.name)), request: c.request, lang: c.lang, ok: !misses.length, misses, ms, plan })
     }
     const rate = right / list.length
-    const per = Math.round((Date.now() - started) / list.length / 100) / 10
+    // Tempo típico por pedido: a mediana (a primeira carga do modelo não pesa como se fosse de todo pedido).
+    const times = report.filter(r => r.brain === path.basename(/** @type {string} */ (brain.name))).map(r => Number(r.ms)).sort((x, y) => x - y)
+    const per = Math.round((times[Math.floor(times.length / 2)] ?? 0) / 100) / 10
+    void started
     console.log(`${path.basename(/** @type {string} */ (brain.name))}: ${right}/${list.length} (${Math.round(rate * 100)}%), ${repaired} repaired, ${lookups} lookups, ${per}s per request`)
     if (rate < GOAL) failed = true
+    // O tempo vale para o modelo que planeja de fato (o primeiro da lista que está no PC); os de reserva só precisam acertar.
+    if (per > MAX_SECONDS && brain === brains[0] && !only && !wanted) {
+      console.log(`  too slow: ${per}s per request (at most ${MAX_SECONDS}s)`)
+      failed = true
+    }
   }
   mkdirSync(path.join(root, '.verify'), { recursive: true })
   writeFileSync(path.join(root, '.verify', 'agent-eval.json'), JSON.stringify(report, null, 2))

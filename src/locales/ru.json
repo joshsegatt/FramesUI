@@ -866,5 +866,15 @@
   },
   "Vision encoders": "Кодировщики изображений",
   "They read an input image for the models that start from one.": "Читают входное изображение для моделей, которые начинают с картинки.",
-  "No files in this category.": "В этой категории нет файлов."
+  "No files in this category.": "В этой категории нет файлов.",
+  "This needs FLUX.2 Klein, the edit model: open Edit on any image to download it, then ask again.": "Для этого нужна модель редактирования FLUX.2 Klein: откройте «Изменить» на любом изображении, чтобы скачать её, и попросите ещё раз.",
+  "New image with this product": "Новое изображение с этим товаром",
+  "New image in this style": "Новое изображение в этом стиле",
+  "New image with this character": "Новое изображение с этим персонажем",
+  "from earlier result {0}": "из предыдущего результата {0}",
+  "Understood": "Понял",
+  "Answers": "Ответы",
+  "Try again: {0}": "Попробовать снова: {0}",
+  "Try again from step {0}": "Повторить с шага {0}",
+  "Step {0}": "Шаг {0}"
 }

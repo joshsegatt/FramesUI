@@ -821,5 +821,15 @@
   },
   "Vision encoders": "图像编码器",
   "They read an input image for the models that start from one.": "为以图像作为输入的模型读取输入图像。",
-  "No files in this category.": "此类别中没有文件。"
+  "No files in this category.": "此类别中没有文件。",
+  "This needs FLUX.2 Klein, the edit model: open Edit on any image to download it, then ask again.": "这需要编辑模型 FLUX.2 Klein：在任意图像上打开“编辑”即可下载，然后再问一次。",
+  "New image with this product": "用此产品生成新图像",
+  "New image in this style": "用此风格生成新图像",
+  "New image with this character": "用此角色生成新图像",
+  "from earlier result {0}": "基于上一次的结果 {0}",
+  "Understood": "理解为",
+  "Answers": "回答",
+  "Try again: {0}": "再试一次：{0}",
+  "Try again from step {0}": "从第 {0} 步重试",
+  "Step {0}": "第 {0} 步"
 }

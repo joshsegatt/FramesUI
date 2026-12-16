@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { brainGraph, makePlan, MAX_LOOKUPS, peekPlan, readPick, readPlan, readReview, reviewPrompt, scorePlan, systemPrompt, toAction, TOOLS, userPrompt } from '../src/engine/agent.mjs'
+import { brainGraph, looksForeign, makePlan, MAX_LOOKUPS, peekPlan, readPick, readPlan, readReview, reviewPrompt, reviewSystem, scorePlan, systemPrompt, toAction, TOOLS, userPrompt } from '../src/engine/agent.mjs'
 
 const open = { title: 'a blue cup', width: 1344, height: 768, kind: /** @type {const} */ ('image') }
 const s = { lang: 'Portuguese', open, video: true }
@@ -127,7 +127,7 @@ test('nota da avaliação e os casos: todo esperado usa ferramentas e campos que
     for (const step of c.expect) {
       const tool = TOOLS[step.tool]
       assert.ok(tool, `${c.request}: ${step.tool}`)
-      for (const key of Object.keys(step)) assert.ok(['tool', 'from'].includes(key) || key.replace('~', '') in tool.fields, `${c.request}: ${key}`)
+      for (const key of Object.keys(step)) assert.ok(['tool', 'from'].includes(key) || key.replace(/!?~$|>=$/, '') in tool.fields, `${c.request}: ${key}`)
     }
 })
 
@@ -224,11 +224,93 @@ test('brainGraph com imagens: carrega da pasta de resultados, reduz e liga ao n�
 })
 
 test('conferir o resultado e escolher a melhor: só o formato certo passa', () => {
-  assert.deepEqual(readReview('{"ok":false,"reply":" A casa  sumiu. ","next":["refaz","refaz","amplia 2x",3,"' + 'x'.repeat(200) + '","a","b"]}'), { ok: false, reply: 'A casa sumiu.', next: ['Refaz', 'Amplia 2x'] })
+  assert.deepEqual(readReview('{"ok":false,"reply":" A casa  sumiu. ","next":["refaz","refaz","amplia 2x",3,"' + 'x'.repeat(200) + '","a","b"]}'), { ok: false, reply: 'A casa sumiu.', next: ['Refaz', 'Amplia 2x'], fix: null })
   assert.equal(readReview('nada'), null)
   assert.equal(readReview('{"ok":true}'), null)
   assert.deepEqual(readPick('{"best":3,"why":"mais nítida"}', 4), { best: 2, why: 'mais nítida' })
   assert.equal(readPick('{"best":5}', 4), null)
   assert.equal(readPick('{"best":"2"}', 4)?.best, 1)
   assert.match(reviewPrompt('x', ['Remover fundo'], 0), /videos, which you cannot see/)
+})
+
+test('entender e perguntar: intent opcional, ask só sem passos e com respostas curtas', () => {
+  const read = readPlan('{"intent":" Uma imagem de um gato  de óculos. ","reply":"Vou gerar.","steps":[{"tool":"image","prompt":"a cat wearing sunglasses"}]}', s)
+  assert.equal(read.plan?.intent, 'Uma imagem de um gato de óculos.')
+  assert.deepEqual(readPlan('{"reply":"O que você quer?","steps":[],"ask":["Paisagem","Paisagem","Retrato",3,"' + 'x'.repeat(90) + '","Logo","Produto","Outro"]}', none).plan?.ask, ['Paisagem', 'Retrato', 'Logo', 'Produto'])
+  assert.match(readPlan('{"reply":"x","steps":[{"tool":"image","prompt":"a"}],"ask":["a","b"]}', none).errors?.[0] ?? '', /"ask" goes only with "steps": \[\]/)
+  assert.match(readPlan('{"reply":"x","steps":[],"ask":"a"}', none).errors?.[0] ?? '', /"ask" must be a list/)
+  // As regras pedem o intent primeiro e dizem quando perguntar.
+  assert.match(systemPrompt(s), /^\{"intent": /m)
+  assert.match(systemPrompt(s), /Ask \(with "ask"\) only when there is nothing to work with/)
+})
+
+test('resultados do pedido anterior: "r1".."rN" só até quantos houver', () => {
+  const withRecent = { ...s, recent: ['a fox in snow', 'a fox in snow'] }
+  assert.deepEqual(readPlan('{"reply":"x","steps":[{"tool":"upscale","from":"R2","factor":2}]}', withRecent).plan?.steps, [{ tool: 'upscale', from: 'r2', factor: 2 }])
+  assert.match(readPlan('{"reply":"x","steps":[{"tool":"upscale","from":"r3"}]}', withRecent).errors?.[0] ?? '', /"from" must be "open", "r1" to "r2" or the number/)
+  assert.match(readPlan('{"reply":"x","steps":[{"tool":"upscale","from":"r1"}]}', s).errors?.[0] ?? '', /"from" must be "open" or the number/)
+  assert.match(systemPrompt(withRecent), /"r1" \(a fox in snow\), "r2" \(a fox in snow\)/)
+})
+
+test('sem o Klein: editar, expandir, trocar a luz e referência viram o que falta', async () => {
+  const noKlein = { ...s, klein: false }
+  assert.match(systemPrompt(noKlein), /edit model is not installed: do not use edit, expand, relight or ref/)
+  assert.match(readPlan('{"reply":"x","steps":[{"tool":"edit","from":"open","change":"red"}]}', noKlein).errors?.[0] ?? '', /edit model is not installed, so "edit" cannot be used/)
+  assert.deepEqual(readPlan('{"reply":"x","steps":[{"tool":"upscale","from":"open"}]}', noKlein).plan?.steps, [{ tool: 'upscale', from: 'open' }])
+  const answers = ['{"reply":"Vou deixar vermelho.","steps":[{"tool":"edit","from":"open","change":"make it red"}]}', '{"reply":"Não dá.","steps":[]}']
+  let n = 0
+  const made = await makePlan('deixa vermelho', noKlein, async () => answers[n++])
+  assert.equal(made.lack, 'klein')
+})
+
+test('referência: mesma pessoa ou produto numa imagem nova, pela ação Referências', () => {
+  const read = readPlan('{"reply":"x","steps":[{"tool":"image","prompt":"a fox mascot"},{"tool":"ref","from":1,"kind":"character","prompt":"the fox mascot waving"}]}', none)
+  assert.deepEqual(read.plan?.steps[1], { tool: 'ref', from: 1, kind: 'character', prompt: 'the fox mascot waving' })
+  assert.match(readPlan('{"reply":"x","steps":[{"tool":"ref","from":"open","kind":"pet","prompt":"a"}]}', s).errors?.[0] ?? '', /"kind" must be one of character, style, product/)
+  assert.deepEqual(toAction({ tool: 'ref', from: 'open', kind: 'product', prompt: 'on marble', format: '4:5' }, 'p.png'), {
+    name: 'image.reference',
+    input: { prompt: 'on marble', format: '4:5', refs: [{ file: 'p.png', kind: 'product' }] },
+  })
+})
+
+test('conferência que reprova traz o pedido que conserta; a que aprova, não', () => {
+  assert.deepEqual(readReview('{"ok":false,"reply":"O gato está sem óculos.","fix":"gera de novo o gato com óculos escuros bem visíveis","next":[]}'), { ok: false, reply: 'O gato está sem óculos.', next: [], fix: 'Gera de novo o gato com óculos escuros bem visíveis' })
+  assert.equal(readReview('{"ok":true,"reply":"Saiu certo.","fix":"nada","next":[]}')?.fix, null)
+  assert.match(reviewSystem('Portuguese'), /"fix": "<only when ok is false/)
+})
+
+test('nota da avaliação: não pode ter (!~) e mínimo de palavras (>=)', () => {
+  const plan = { reply: 'x', steps: [{ tool: /** @type {const} */ ('image'), prompt: 'an empty deserted street in Paris at dawn' }] }
+  assert.deepEqual(scorePlan(plan, [{ tool: 'image', 'prompt!~': 'people', 'prompt>=': 5 }]), [])
+  assert.match(scorePlan(plan, [{ tool: 'image', 'prompt!~': 'street' }])[0], /should not match \/street\//)
+  assert.match(scorePlan(plan, [{ tool: 'image', 'prompt>=': 30 }])[0], /at least 30 words, got 8/)
+})
+
+test('memória: o que o agente fez vai com até 800 caracteres; a pessoa, 400', () => {
+  const long = 'y'.repeat(900)
+  const text = userPrompt('agora em aquarela', [{ role: 'person', text: long }, { role: 'agent', text: long }])
+  assert.match(text, new RegExp(`Person: y{400}\\n`))
+  assert.match(text, new RegExp(`You: y{800}\\n`))
+})
+
+test('prompt fora do inglês volta ao modelo; o que está entre aspas pode ficar como a pessoa escreveu', () => {
+  assert.equal(looksForeign('a deserted street in Paris at dawn, empty sidewalks'), false)
+  assert.equal(looksForeign('logo of the bakery "Pão Quente com Amor", warm colors'), false)
+  assert.equal(looksForeign('uma padaria acolhedora com pães frescos'), true)
+  assert.equal(looksForeign('un château ancien avec des tours dans la brume'), true)
+  assert.match(readPlan('{"reply":"x","steps":[{"tool":"image","prompt":"uma rua de Paris com luz da manhã"}]}', none).errors?.[0] ?? '', /"prompt" must be in English/)
+})
+
+test('nome próprio em inglês com Las, Les, El não conta como outro idioma', () => {
+  assert.equal(looksForeign('a Les Paul guitar on a stage in Las Vegas at night'), false)
+  assert.equal(looksForeign('a dusty road near El Paso, Los Angeles skyline far away'), false)
+  assert.equal(looksForeign('una guitarra con luz azul'), true)
+})
+
+test('o que falta, com mais de um: abrir uma imagem antes do Klein', async () => {
+  const neither = { lang: 'English', open: null, video: false, klein: false }
+  const answers = ['{"reply":"x","steps":[{"tool":"relight","from":"open","light":"night"}]}', '{"reply":"x","steps":[]}']
+  let n = 0
+  const made = await makePlan('make it night', neither, async () => answers[n++] ?? answers[1])
+  assert.equal(made.lack, 'open')
 })
