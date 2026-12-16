@@ -634,7 +634,7 @@ try {
   await js('[...document.querySelectorAll(".nav-item")].find(b => b.innerText.includes("Ajustes")).click()')
   await waitFor('tela de Ajustes', '!!document.querySelector(".settings .modes")', 10)
   await js('[...document.querySelectorAll(".modes button")].find(b => b.innerText.startsWith("Automático")).click()')
-  await waitFor('motor de volta no Automático', `${memoryText}.includes("escolhido pela placa")`, 600)
+  await waitFor('motor de volta no Automático', `${memoryText}.includes("escolhido para a placa")`, 600)
   console.log('de volta:', await js(memoryText))
   await js('document.querySelectorAll(".top .tabs button")[0].click()')
   await sleep(500)

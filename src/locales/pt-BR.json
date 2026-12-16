@@ -630,7 +630,7 @@
     "other": "{1} aberto: {0} nós."
   },
   "{0} MB/s": "{0} MB/s",
-  "{0} min left": "falta {0} min",
+  "{0} min left": "faltam {0} min",
   "{0} h {1} min left": "faltam {0} h {1} min",
   "waiting for the connection": "aguardando a conexão",
   "{0} of {1} GB": "{0} de {1} GB",
@@ -781,7 +781,7 @@
     "one": "Executar {0} passo",
     "other": "Executar {0} passos"
   },
-  "A red fox in the snow, 4 options": "Uma raposa na neve, 4 opções",
+  "A red fox in the snow, 4 options": "Uma raposa-vermelha na neve, 4 opções",
   "Make it vertical and remove the background": "Deixe na vertical e remova o fundo",
   "Make it night, then upscale 2x": "Transforme em cena noturna e depois amplie 2x",
   "What is in this image?": "O que tem nesta imagem?",
@@ -837,7 +837,7 @@
   "Vision encoders": "Codificadores de visão",
   "They read an input image for the models that start from one.": "Leem a imagem de entrada para os modelos que partem de uma.",
   "No files in this category.": "Nenhum arquivo nesta categoria.",
-  "This needs FLUX.2 Klein, the edit model: open Edit on any image to download it, then ask again.": "Isso precisa do FLUX.2 Klein, o modelo de edição: abra Editar em qualquer imagem para baixá-lo e peça de novo.",
+  "This needs FLUX.2 Klein, the edit model: open Edit on any image to download it, then ask again.": "Para isso, é preciso o FLUX.2 Klein, o modelo de edição: abra Editar em qualquer imagem para baixá-lo e peça de novo.",
   "New image with this product": "Imagem nova com este produto",
   "New image in this style": "Imagem nova neste estilo",
   "New image with this character": "Imagem nova com este personagem",

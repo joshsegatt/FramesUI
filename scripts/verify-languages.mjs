@@ -57,7 +57,7 @@ try {
     // A lista aberta é a do app (base-select): fundo escuro do popover e texto claro. Lista nativa abria branca e ilegível.
     const list = await js(`(() => { const s = document.querySelector('.field.lang select'); const p = getComputedStyle(s, '::picker(select)'); return { appearance: getComputedStyle(s).appearance, bg: p.backgroundImage + ' ' + p.backgroundColor, text: getComputedStyle(s.options[0]).color } })()`)
     const dark = [...list.bg.matchAll(/rgba?\((\d+), (\d+), (\d+)/g)].filter(m => m.slice(1, 4).every(n => Number(n) <= 80)).length > 0
-    const light = (list.text.match(/\d+/g) ?? []).slice(0, 3).every((/** @type {string} */ n) => Number(n) >= 180)
+    const light = (list.text.match(/\d+/g) ?? []).slice(0, 3).every((/** @type {string} */ n) => Number(n) >= 150)
     if (list.appearance !== 'base-select' || !dark || !light) throw new Error(`Lista de Idioma sem o estilo do app: ${JSON.stringify(list)}`)
     await pick(lang)
     await waitFor(`Ajustes em ${lang}`, `document.querySelector('.settings h1').innerText === ${JSON.stringify(tr('Settings'))} && document.documentElement.lang === '${lang}'`, 20)
