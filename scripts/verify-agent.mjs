@@ -38,7 +38,7 @@ try {
     fail(await js(`!!document.querySelector('[popovertarget=agent-chats]')`), 'A conversa de antes deveria ficar em Conversas.')
   }
   await waitFor('imagem em que ele trabalha', `!!document.querySelector('.agent-open img')?.src.endsWith(${JSON.stringify(encodeURIComponent(opened))})`, 5)
-  fail(!(await js(`document.querySelector('.agent-switch input').checked`)), 'Executar sem perguntar deveria começar desligado.')
+  fail((await js(`document.querySelector('.agent-run-menu input[type=radio]:checked')?.value ?? 'sumiu'`)) === 'review', 'Executar sem perguntar deveria começar desligado (Revisar antes de executar marcado).')
   fail(await js(`!!document.querySelector('.agent-empty .agent-suggestions button')`), 'Os pedidos prontos do começo sumiram.')
   const seeing = await js(`!!document.querySelector('.agent-brain svg')`)
   console.log('modelo:', await js(`document.querySelector('.agent-brain')?.innerText ?? ''`), seeing ? '(vê imagens)' : '')

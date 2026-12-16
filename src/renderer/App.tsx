@@ -32,6 +32,7 @@ import {
   SlidersHorizontal,
   ArrowRight,
   Plus,
+  WarningCircle,
 } from '@phosphor-icons/react'
 import analogico from './assets/styles/analogico.jpg'
 import anime from './assets/styles/anime.jpg'
@@ -83,12 +84,22 @@ const FORMATS = [
 const STYLES = [
   { key: 'Editorial', label: msg('Editorial'), hint: msg('Soft directional light, medium format'), img: editorial, add: 'editorial fashion photography, soft directional light, medium format, natural skin texture', example: 'portrait of a woman with short platinum hair and freckles against an olive green wall' },
   { key: 'Cinema', label: msg('Cinema'), hint: msg('Anamorphic lens, film grain'), img: cinema, add: 'cinematic film still, anamorphic lens, dramatic lighting, shallow depth of field, film grain', example: 'a vintage silver coupe on a winding coastal road at sunset' },
-  { key: 'Produto', label: msg('Product'), hint: msg('Studio light, sharp focus'), img: produto, add: 'high-end product photography, studio lighting, clean background, sharp focus', example: 'an amber perfume bottle with a gold cap on a travertine ledge in hard sunlight' },
+  { key: 'Produto de estúdio', label: msg('Product'), hint: msg('Studio light, sharp focus'), img: produto, add: 'high-end product photography, studio lighting, clean background, sharp focus', example: 'an amber perfume bottle with a gold cap on a travertine ledge in hard sunlight' },
   { key: 'Analógico', label: msg('Analog'), hint: msg('35 mm film, grain and halation'), img: analogico, add: 'shot on 35mm analog film, Kodak Portra, film grain, halation, natural colors', example: 'a man in a long coat walking down a rainy Tokyo street at night' },
   { key: 'Anime', label: msg('Anime'), hint: msg('Hand-painted, cel shading'), img: anime, add: 'anime film still, hand-painted background, cel shading, vibrant colors', example: 'a girl with an orange scarf in the wind under a blue summer sky' },
   { key: 'Monocromático', label: msg('Monochrome'), hint: msg('Black and white, high contrast'), img: mono, add: 'black and white photography, high contrast, dramatic side light, fine grain', example: 'close portrait of an old fisherman with a white beard on a boat at sea' },
 ]
 
+
+// Estilos de antes do desenho de 2026-12-16: guardados no histórico de resultados antigos (key). Não aparecem para escolher; o nome é a própria key.
+const OLD_STYLES = [
+  { key: 'Foto realista', add: 'photorealistic, natural light, 50mm photo, high detail' },
+  { key: 'Cinemático', add: 'cinematic still, dramatic lighting, shallow depth of field, film grain' },
+  { key: 'Produto', add: 'studio product photo, clean background, softbox lighting, sharp focus' },
+  { key: 'Retrato', add: 'portrait photo, 85mm lens, soft light, detailed skin' },
+  { key: 'Arquitetura', add: 'architectural photography, wide angle, golden hour' },
+  { key: 'Ilustração', add: 'digital illustration, clean lines, vibrant colors' },
+].map(s => ({ ...s, label: s.key, hint: '', img: '', example: '' }))
 
 const VIDEO_FORMATS = [
   { key: '16:9', label: msg('Widescreen'), w: 18, h: 10 },
@@ -203,6 +214,7 @@ const icons = {
   sliders: SlidersHorizontal,
   arrow: ArrowRight,
   plus: Plus,
+  warn: WarningCircle,
 } satisfies Record<string, PhosphorIcon>
 
 
@@ -639,7 +651,8 @@ export function App() {
   const installed = installedModels(imageModels, boot?.models ?? [])
   const titleOf = (m: string) => (m.startsWith(TPL) ? (imageModels.find(t => TPL + t.name === m)?.title ?? m.slice(TPL.length)) : modelName(m))
   const others = !isVideo && !appActive && level === 'basic' && !useRefs ? liveRivals(rivals, installed, model) : []
-  const chosenStyle = STYLES.find(s => s.key === style)
+  // Estilo de um resultado antigo (antes de 2026-12-16): some dos cards, mas "Usar ajustes" repete o que ele acrescentava.
+  const chosenStyle = STYLES.find(s => s.key === style) ?? OLD_STYLES.find(s => s.key === style)
   const fmt = FORMATS.find(f => f.key === format)!
   const [outW, outH] = quality === 'draft' ? fmt.size.map(n => snap(n * 0.75)) : fmt.size
 
@@ -1855,8 +1868,8 @@ export function App() {
             <label className="field">
               <span>{tr('Resolution')}</span>
               <select value={quality} onChange={e => setQuality(e.target.value as typeof quality)}>
-                <option value="full">{tr('{0} × {1} px · Standard', fmt.size[0], fmt.size[1])}</option>
-                <option value="draft">{tr('{0} × {1} px · Draft', ...fmt.size.map(n => snap(n * 0.75)))}</option>
+                <option value="full">{tr('{0} × {1} px · Standard', num(fmt.size[0]), num(fmt.size[1]))}</option>
+                <option value="draft">{tr('{0} × {1} px · Draft', ...fmt.size.map(n => num(snap(n * 0.75))))}</option>
               </select>
               {quality === 'draft' && <small>{tr('Draft uses about half the pixels: faster, and it fits smaller cards.')}</small>}
               {quality === 'full' && !!boot && boot.vramGb > 0 && boot.vramGb <= 6 && (
@@ -1891,6 +1904,7 @@ export function App() {
               <span>{tr('Style')}</span>
               <select value={style} onChange={e => pickStyle(e.target.value || style)} aria-label={tr('Style')}>
                 <option value="">{tr('None')}</option>
+                {OLD_STYLES.some(s => s.key === style) && <option value={style}>{style}</option>}
                 {STYLES.map(s => (
                   <option key={s.key} value={s.key}>{tr(s.label)}</option>
                 ))}
@@ -2149,7 +2163,7 @@ export function App() {
         )}
 
         <div className="side-end">
-          {nav('settings', tr('Settings'), 'settings')}
+          <nav aria-label={tr('Settings')}>{nav('settings', tr('Settings'), 'settings')}</nav>
           {/* A placa no pé da lateral (o rodapé de estado do desenho anterior): estado do motor, nome, memória de vídeo em uso. */}
           <footer className="foot">
             {boot ? (
@@ -2169,15 +2183,20 @@ export function App() {
                   </span>
                 </span>
                 <span className="foot-vram">
-                  {status?.engine === 'on' ? tr('{0} / {1} GB of VRAM', num(status.vramUsedGb, 1), boot.vramGb) : status?.engine === 'asleep' ? tr('Engine asleep, memory free') : tr('Waking the engine')}
+                  {!status ? null : status.engine === 'on' ? tr('{0} / {1} GB of VRAM', num(status.vramUsedGb, 1), num(boot.vramGb)) : status.engine === 'asleep' ? tr('Engine asleep, memory free') : tr('Waking the engine')}
                 </span>
                 <i className="foot-bar" aria-hidden="true">
                   <b style={{ width: `${Math.min(100, ((status?.engine === 'on' ? status.vramUsedGb : 0) / Math.max(1, boot.vramGb)) * 100)}%` }} />
                 </i>
                 {boot.extensions.off.length + boot.extensions.refused.length > 0 && (
-                  <button className="link" onClick={() => go('extensions')}>
-                    {tr('The engine started without an extension: see why')}
-                  </button>
+                  <>
+                    <button className="link" onClick={() => go('extensions')}>
+                      {tr('The engine started without an extension: see why')}
+                    </button>
+                    <button className="icon-btn foot-warn" onClick={() => go('extensions')} aria-label={tr('The engine started without an extension: see why')} title={tr('The engine started without an extension: see why')}>
+                      <Icon>{icons.warn}</Icon>
+                    </button>
+                  </>
                 )}
               </>
             ) : (
@@ -2350,6 +2369,7 @@ export function App() {
         ) : view === 'agent' ? (
           <AgentChat
             asleep={status?.engine === 'asleep'}
+            history={history}
             turns={agentTurns}
             setTurns={setAgentTurns}
             open={agentOpen}

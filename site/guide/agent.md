@@ -48,9 +48,9 @@ Click **Pins** next to **Working on**, then click the image to put numbered pins
 
 Each request knows what came before: after a fox in the snow, "now in watercolor" or "the same, but vertical" keeps the fox. When you give it almost nothing ("make an image"), it asks one short question with answers you can click. When there is a subject, it goes ahead with sensible choices.
 
-Ask it to remember a preference ("remember that my posts are always 4:5", "from now on, watercolor") and it keeps it for the next requests. **Remembers** at the top lists what it keeps; the **×** forgets one. These are preferences, not orders: they never change what the Agent is allowed to do.
+Ask it to remember a preference ("remember that my posts are always 4:5", "from now on, watercolor") and it keeps it for the next requests. The bookmark button at the top (**Remembers**) lists what it keeps; the **×** forgets one. These are preferences, not orders: they never change what the Agent is allowed to do.
 
-The conversation is saved on your computer. Closing the app keeps it; **Chats** opens an earlier one, and **New chat** starts another.
+The conversation is saved on your computer. Closing the app keeps it; the chats button at the top (**Chats**) opens an earlier one, and **New chat** starts another.
 
 ## It sees your images
 

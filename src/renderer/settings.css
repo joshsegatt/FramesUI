@@ -212,17 +212,7 @@ button.set-row {
 }
 
 /* Interruptor da folha: trilho laranja e botão branco ligado; trilho da divisória desligado. */
-.settings .switch .track {
-  width: 40px;
-  height: 24px;
-}
-.settings .switch .track::after {
-  width: 20px;
-  height: 20px;
-}
-.settings .switch input:checked + .track::after {
-  transform: translateX(16px);
-}
+/* O interruptor é o de image.css (44 × 26, botão de 20 px): o mesmo em todo o app. */
 .set-row .switch {
   gap: 0;
 }

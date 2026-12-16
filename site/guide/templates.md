@@ -10,7 +10,7 @@ A template is a ready-made workflow from the engine: text to image, style transf
 
 ## Find one
 
-Search by name, task or model, or use the filters: **Create image**, **Edit image**, **Video**, **Tools** and **Other (nodes)**. Each card shows the size and whether it fits your card. **Fits my card** and **Already downloaded** narrow the list, and the ones you already have come first.
+Search by name, task or model, or use the filters: **Create image**, **Edit image**, **Video**, **Tools** and **Other (nodes)**. Each card shows the size and whether it fits your card. **Filters**, at the top right, has **Fits my card** and **Already downloaded** to narrow the list, and the ones you already have come first.
 
 ## Use it
 

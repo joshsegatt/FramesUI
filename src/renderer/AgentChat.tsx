@@ -290,6 +290,8 @@ interface Props {
   onDeleteChat: (id: string) => void
   /** O motor dormindo (memória livre): o Cue dorme junto. */
   asleep?: boolean
+  /** Histórico do App (do mais novo): Anexar mostra os 12 mais novos sem pedir tudo de novo. */
+  history?: Entry[]
 }
 
 /** Planos que a pessoa mandou parar no meio. Fora do componente: a página fecha quando a pessoa abre um resultado e o plano segue. */
@@ -333,7 +335,7 @@ export function liveTurns(all: AgentTurn[], ev: AgentLive): AgentTurn[] {
   })
 }
 
-export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow, goBack, openCarousel, memory, setMemory, chats, onOpenChat, onNewChat, onDeleteChat, asleep = false }: Props) {
+export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow, goBack, openCarousel, memory, setMemory, chats, onOpenChat, onNewChat, onDeleteChat, asleep = false, history = [] }: Props) {
   const [text, setText] = useState('')
   // O campo com o foco: o Cue olha para ele. Também devolve o foco quando o campo troca de lugar (do começo para o pé da conversa).
   const [focused, setFocused] = useState(false)
@@ -673,7 +675,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         />
         <div className="composer-row">
           {/* Anexar: uma imagem do Histórico vira a imagem em que o agente trabalha. */}
-          <button type="button" ref={attach} className="agent-ctl agent-attach" popoverTarget="agent-attach" onClick={() => void window.api.history().then(all => setRecent(all.filter(e => e.tool !== 'loop').slice(0, 12)), () => setRecent([]))}>
+          <button type="button" ref={attach} className="agent-ctl agent-attach" popoverTarget="agent-attach" onClick={() => setRecent(history.filter(e => e.tool !== 'loop').slice(0, 12))}>
             <PlusIcon size={18} />
             {tr('Attach')}
           </button>
@@ -712,6 +714,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                   <input
                     type="radio"
                     name="agent-run"
+                    value={on ? 'auto' : 'review'}
                     checked={auto === on}
                     onChange={e => {
                       setAuto(on)
@@ -836,7 +839,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
       <ol
         className="agent-log"
         ref={log}
-        aria-live="polite"
+        aria-live={turns.length ? 'polite' : undefined}
         onScroll={e => {
           const el = e.currentTarget
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
