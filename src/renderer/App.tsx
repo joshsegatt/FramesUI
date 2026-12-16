@@ -2078,9 +2078,10 @@ export function App() {
               </select>
             </div>
             <h2>{tr('Write in your language')}</h2>
-            <label className="tpl-ready">
+            <label className="switch">
               <input
                 type="checkbox"
+                role="switch"
                 checked={translate.on}
                 onChange={e => {
                   const on = e.target.checked
@@ -2088,6 +2089,7 @@ export function App() {
                   window.api.setTranslate(on).catch(err => setError(message(err)))
                 }}
               />
+              <span className="track" aria-hidden="true" />
               {tr('Translate what I write into English before generating')}
             </label>
             <p className="muted">
@@ -2096,9 +2098,10 @@ export function App() {
                 : tr('None of the models on this computer can translate yet. Download Z-Image-Turbo or Krea-2 on the Models page: they bring one that can.')}
             </p>
             <h2>{tr('Agent')}</h2>
-            <label className="tpl-ready">
+            <label className="switch">
               <input
                 type="checkbox"
+                role="switch"
                 checked={agentWeb}
                 onChange={e => {
                   const on = e.target.checked
@@ -2106,6 +2109,7 @@ export function App() {
                   window.api.setAgentWeb(on).catch(err => (setAgentWeb(!on), setError(message(err))))
                 }}
               />
+              <span className="track" aria-hidden="true" />
               {tr('Let the agent look things up on Wikipedia')}
             </label>
             <p className="muted">{tr('Off until you turn it on. When the agent does not know a real place, person or work, it searches the English Wikipedia. Only the search words leave this computer: not your images, your history or what you wrote.')}</p>

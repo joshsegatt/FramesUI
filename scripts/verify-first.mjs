@@ -262,7 +262,7 @@ try {
   const calm = shown()
   // Tradução desligada em Ajustes: o texto vai como foi escrito.
   await nav('Ajustes')
-  await js(`[...document.querySelectorAll('.settings .tpl-ready input')][0].click()`)
+  await js(`(() => { const i = [...document.querySelectorAll('.settings .switch input')].find(i => /traduzir/i.test(i.closest('label')?.innerText ?? '')); if (!i) throw new Error('Interruptor sumiu: Traduzir em Ajustes'); i.click() })()`)
   await sleep(300)
   await shot('68-ajustes-traducao')
   await nav('Início')
