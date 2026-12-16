@@ -404,7 +404,7 @@
   "The engine is still using that model. Try again in a few seconds.": "El motor todavía está usando ese modelo. Inténtalo de nuevo en unos segundos.",
   "The engine lost this job. Try again.": "El motor perdió este trabajo. Inténtalo de nuevo.",
   "The engine package arrived incomplete.": "El paquete del motor llegó incompleto.",
-  "The engine refused the first frame.": "El motor rechazó el primer fotograma.",
+  "The engine refused the image.": "El motor rechazó la imagen.",
   "The engine refused the request ({0}).": "El motor rechazó la solicitud ({0}).",
   "The engine refused the request.": "El motor rechazó la solicitud.",
   "The engine started without an extension: see why": "El motor arrancó sin una extensión: ver el motivo",
@@ -424,7 +424,7 @@
   "The generation failed": "La generación falló",
   "The graphics card ran out of memory. Use Draft quality, fewer images at a time, or Economy mode in Settings.": "La tarjeta gráfica se quedó sin memoria. Usa la calidad Borrador, menos imágenes a la vez o el modo Economía en Ajustes.",
   "The image \"{0}\" does not contain a workflow.": "La imagen “{0}” no contiene ningún flujo.",
-  "The image is invalid or too large (up to 25 MB).": "La imagen no es válida o es demasiado grande (hasta 25 MB).",
+  "The image is invalid or too large (up to {0} MB).": "La imagen no es válida o es demasiado grande (hasta {0} MB).",
   "The image shows up here after you run.": "La imagen aparece aquí después de ejecutar.",
   "The image starts on its own when it finishes. You can change the text until then.": "La imagen empieza sola cuando termine. Hasta entonces puedes cambiar el texto.",
   "The input \"{0}\" is not connected.": "Falta conectar la entrada “{0}”.",
@@ -846,5 +846,9 @@
   "Answers": "Respuestas",
   "Try again: {0}": "Reintentar: {0}",
   "Try again from step {0}": "Reintentar desde el paso {0}",
-  "Step {0}": "Paso {0}"
+  "Step {0}": "Paso {0}",
+  "Close Edit before opening another photo, or the painting is lost.": "Cierra Editar antes de abrir otra foto, o se perderá lo pintado.",
+  "Fixed seed: {0}": "Seed fija: {0}",
+  "Use a random seed": "Usar una seed aleatoria",
+  "seed {0}": "seed {0}"
 }

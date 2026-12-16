@@ -41,4 +41,4 @@ To turn it off, open **Settings** and look for **Write in your language**.
 
 ## Change one thing at a time
 
-Found something close to what you want? Click **⋯**, then **Use settings**: the text, the size and the seed come back to the panel. The **seed** is the number that starts the drawing. With the same seed and the same text you get the same image, so you can change one word and see what that word does.
+Found something close to what you want? Click **⋯**, then **Use settings**: the text, the size and the seed come back to the panel. The **seed** is the number that starts the drawing. With the same seed and the same text you get the same image, so you can change one word and see what that word does. In **Basic** mode a fixed seed shows as a small chip above the panel (**Fixed seed: …**); click its **×** to go back to a random seed.

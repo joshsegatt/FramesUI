@@ -11,7 +11,7 @@ Open a result or a photo of yours, say what should change, and only that changes
 ## How to do it
 
 1. Open an image and click **Edit**. For a photo of yours, drag it into the window or paste it with <kbd>Ctrl</kbd> + <kbd>V</kbd>.
-2. Paint the place that should change. This is optional.
+2. Paint the place that should change. This is optional. While you have paint on the image, a new photo you paste or drop is not opened: close Edit first, so the painting is not lost.
 3. Write the change and click **Edit**.
 
 The result goes to your history as a new image. **Compare** shows it next to the original, and **Variation** tries the same edit again.

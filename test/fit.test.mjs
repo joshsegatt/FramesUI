@@ -29,3 +29,16 @@ test('versão certa do modelo: compacta na placa comum, inteira quando cabe ou e
   assert.deepEqual(names(pair(3, 3), 24, 'economy'), ['image_z_image_turbo_int8', 'outro'])
   assert.equal(names(pair(0, 0), 16, 'auto').length, 3, 'a que já foi baixada não some')
 })
+
+test('primeiro modelo indicado: nunca um de licença que limita o uso comercial, mesmo sendo o menor', async () => {
+  const { LICENSE_NOTES } = await import('../src/engine/image.mjs')
+  const { RESTRICTED, starterOf } = await import('../src/renderer/fit.ts')
+  assert.deepEqual(Object.keys(LICENSE_NOTES).sort(), [...RESTRICTED].sort(), 'as duas listas andam juntas')
+  const list = [
+    { name: 'image_anima_base_v1', size: 5.4 * GB },
+    { name: 'image_z_image_turbo_int8', size: 11.3 * GB },
+    { name: 'image_flux2_klein_text_to_image', size: 15.9 * GB },
+  ]
+  assert.equal(starterOf(list, 16, 32)?.name, 'image_z_image_turbo_int8')
+  assert.equal(starterOf(list, 4, 8)?.name, 'image_z_image_turbo_int8', 'nada cabe bem: o menor de uso livre, não o Anima')
+})

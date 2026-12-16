@@ -629,13 +629,15 @@ h2 {
 /* Janela estreita, ou com o aviso de atualização na barra: a pílula volta para o lado, sem cobrir o resto. */
 @media (max-width: 1279px) {
   .app > .top:has(.update, .update-note) .tabs.mode {
-    position: static;
+    position: relative; /* não static: a peça que desliza mede a largura da pílula, não a da barra */
+    left: auto;
     translate: none;
   }
 }
 @media (max-width: 999px) {
   .app > .top .tabs.mode {
-    position: static;
+    position: relative; /* não static: a peça que desliza mede a largura da pílula, não a da barra */
+    left: auto;
     translate: none;
   }
 }
@@ -1805,10 +1807,14 @@ button.reading[data-on] svg {
   min-width: 0;
   margin-right: auto;
   font-size: 12px;
+  line-height: 1.4;
   color: var(--text-3);
-  white-space: nowrap;
+  /* Até duas linhas: em russo e alemão a dica do Editar ("sem pintura, a imagem toda pode mudar") era cortada no meio. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-wrap: pretty;
 }
 
 /* Botão: alturas fixas da escala (36, pequeno 30, ação principal 40). Hover é um véu de luz sobre o material, não um filtro (o filtro
@@ -2417,9 +2423,13 @@ label.model-card:hover > svg {
 }
 .model-card b {
   font-weight: 600;
+  /* Nome longo ("JuggernautXL V8Rundiffusion") em até duas linhas, em vez de cortado no meio. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
 .model-card small {
   overflow: hidden;
@@ -3030,8 +3040,9 @@ input[type='checkbox']:checked {
 }
 .app-links {
   display: flex;
-  gap: 16px;
-  margin-top: -10px;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: -6px;
 }
 .app-missing {
   display: grid;
@@ -4427,4 +4438,65 @@ input[type='checkbox']:checked {
   background: var(--raised);
   box-shadow: var(--raised-shadow);
   color: var(--text);
+}
+
+/* Aviso curto no pé da tela ("Imagem copiada"): mesma superfície dos popovers, entra subindo e some sozinho. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 8px 12px;
+  border-radius: 999px;
+  background: var(--pop);
+  box-shadow: var(--pop-shadow);
+  color: var(--text);
+  font-size: 13px;
+  transform: translateX(-50%);
+  transition: opacity 0.18s ease, translate 0.18s ease;
+  pointer-events: none;
+}
+.toast svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+@starting-style {
+  .toast {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: none;
+  }
+}
+/* Seed fixa à vista no modo Básico, com o "×" para voltar ao aleatório. */
+.seed-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 4px 4px 4px 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.05);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+  color: rgb(244 244 246 / 0.7);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.seed-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "Cabe na placa" inteiro numa linha: em russo o rótulo quebrava no meio da linha de dados. */
+.model-info .tpl-fit {
+  white-space: nowrap;
 }

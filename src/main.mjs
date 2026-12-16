@@ -9,16 +9,16 @@ import { speedometer } from './engine/speed.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
 import { checkSetup, ENGINE_TAG, enginePaths, framesHome, gpuNames, install, installPlan, preflight, rollbackEngine } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
-import { entryFromGraph, firstValue, graphInFile, isVideoFile, pngSize, readEntries, recoverCut, writeEntries } from './engine/history.mjs'
+import { entryFromGraph, firstValue, graphInFile, isVideoFile, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
-import { adjustImage, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, lighterSwaps, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, usedModels, withBranch, withLighter } from './engine/image.mjs'
+import { adjustImage, branchSkips, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, LIGHTER, lighterSwaps, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, usedModels, withBranch, withLighter } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { bounds, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, over, pastePrompt, roomAround } from './engine/edit.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
 import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
-import { EXTENSIONS, extensionsFor, installExtension, readExtensions, removeExtension, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
+import { EXTENSIONS, extensionsFor, installExtension, librariesStale, readExtensions, removeExtension, restoreLibraries, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
 import { ActionError, anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
@@ -74,7 +74,7 @@ const MEMORY = ['auto', 'economy', 'max']
 function readSettings() {
   try {
     const s = JSON.parse(readFileSync(settingsFile, 'utf8'))
-    return { memory: MEMORY.includes(s.memory) ? s.memory : 'auto', vramGb: Number(s.vramGb) || 0, gpu: String(s.gpu ?? ''), lang: s.lang in LANGS ? s.lang : 'auto', translate: s.translate !== false, mcp: s.mcp === true, agentWeb: s.agentWeb === true }
+    return { memory: MEMORY.includes(s.memory) ? s.memory : 'auto', vramGb: Number(s.vramGb) || 0, gpu: String(s.gpu ?? ''), lang: Object.hasOwn(LANGS, s.lang) ? s.lang : 'auto', translate: s.translate !== false, mcp: s.mcp === true, agentWeb: s.agentWeb === true }
   } catch {
     return { memory: 'auto', vramGb: 0, gpu: '', lang: 'auto', translate: true, mcp: false, agentWeb: false } // primeira vez, ou arquivo corrompido
   }
@@ -82,12 +82,12 @@ function readSettings() {
 /** @param {Settings} s */
 const writeSettings = s => {
   mkdirSync(data, { recursive: true })
-  writeFileSync(settingsFile, JSON.stringify(s))
+  writeWhole(settingsFile, JSON.stringify(s)) // cair a luz no meio não volta os ajustes ao padrão
 }
 
 // Idioma: o que o usuário escolheu em Ajustes ou, em "auto", o em que o Windows aparece (getLocale; a lista de preferidos pode
 // trazer outro na frente). FRAMES_LANG força um nas provas do app.
-const applyLang = (/** @type {string} */ setting) => setLang(setting in LANGS ? setting : matchLang([app.getLocale(), ...app.getPreferredSystemLanguages()]))
+const applyLang = (/** @type {string} */ setting) => setLang(Object.hasOwn(LANGS, setting) ? setting : matchLang([app.getLocale(), ...app.getPreferredSystemLanguages()]))
 // A interface precisa do idioma antes do primeiro desenho: o preload pergunta uma vez, na abertura.
 ipcMain.on('frames:lang', e => (e.returnValue = { setting: readSettings().lang, lang: getLang() }))
 
@@ -140,6 +140,8 @@ let closing = Promise.resolve()
  */
 /** @type {Promise<BootInfo> | undefined} */
 let booting
+/** O que o último motor ligado disse (o diagnóstico não espera um motor ligando ou instalando). @type {BootInfo | null} */
+let lastBoot = null
 
 // A única página que fala com o processo principal é a interface do Frames, carregada do disco.
 const indexHtml = path.join(dir, '..', 'dist', 'index.html')
@@ -219,11 +221,13 @@ let notice
 async function notifyDone() {
   // O que termina com a janela em uso já foi visto. Minimizada não conta como em uso: o Windows pode deixá-la em foco mesmo assim.
   const seen = !win || win.isDestroyed() || (win.isFocused() && !win.isMinimized() && win.isVisible())
-  if (jobs.size && !seen) return
+  // Só gerações contam: o Agente pensando na fila não segura o aviso nem a barra de tarefas.
+  const making = [...jobs.keys()].some(k => k.startsWith('create:') || k.startsWith('flow:'))
+  if (making && !seen) return
   const [done, error] = [finished, failure]
   finished = []
   failure = ''
-  if (!jobs.size) taskbar(-1)
+  if (!making) taskbar(-1)
   if (seen || (!done.length && !error)) return
   win?.flashFrame(true) // pisca na barra de tarefas: funciona mesmo com as notificações do Windows desligadas
   const [last] = done.slice(-1)
@@ -265,6 +269,11 @@ function boot() {
     else if (plan !== 'ready') {
       send('frames:phase', 'installing')
       await awake(() => install({ home, log, step: (n, total, label) => send('frames:install-step', { n, total, label }) }))
+    }
+    // Motor atualizado: as extensões instaladas ganham de volta as bibliotecas no Python novo (sem isso perdem os nós).
+    if (librariesStale(home)) {
+      log('Engine updated: reinstalling the libraries of the installed extensions.')
+      await awake(() => restoreLibraries(home, { log })).catch(err => log(`Extension libraries were not reinstalled: ${err.message}`))
     }
     send('frames:phase', 'starting')
     const settings = readSettings()
@@ -323,6 +332,7 @@ function boot() {
     })
     // Motor que voltou a ligar sem alguma extensão: a tela guarda o estado da abertura e precisa saber na hora.
     if (ext.off.length || ext.refused.length) send('frames:boot-info', info)
+    lastBoot = info
     return info
   })().catch(err => {
     booting = undefined // permite tentar de novo
@@ -332,6 +342,17 @@ function boot() {
 }
 
 action('frames:boot', { name: 'engine.boot', description: 'Start the engine if needed and return the card, memory and installed models.', risk: 'read', input: obj() }, () => boot())
+// Checkpoint ou LoRA posto na pasta à mão: a janela pede a lista de novo ao voltar ao foco. Motor dormindo não é acordado
+// (o próximo boot já lê a lista nova); null diz que não há o que trocar.
+action('frames:model-lists', { name: 'models.lists', description: 'Read again the checkpoints and LoRAs the engine sees, if it is running.', risk: 'read', ui: true, input: obj() }, async () => {
+  const info = engine && booting ? await booting.catch(() => null) : null
+  if (!info || !engine) return null
+  const [models, loras] = [await imageCheckpoints(engine.url), await options(engine.url, 'LoraLoader', 'lora_name')]
+  // Arquivo novo na pasta: as listas dos nós de carregar modelo (editor de nós) vêm do catálogo, que é lido de novo.
+  if (models.join('\n') !== info.models.join('\n') || loras.join('\n') !== info.loras.join('\n')) catalog = undefined
+  Object.assign(info, { models, loras })
+  return { models, loras }
+})
 
 // Catálogo e fluxos prontos continuam valendo: são do disco, não do processo do motor.
 setInterval(() => {
@@ -354,7 +375,7 @@ action('frames:preflight', { name: 'setup.preflight', description: 'Check disk s
 // "Copiar diagnóstico": versões, placa, disco, extensões e o fim do log, sem a pasta nem o nome do usuário.
 // Copia daqui (a página não tem permissão de área de transferência) e devolve o texto.
 action('frames:diagnostics', { name: 'app.diagnostics', description: 'Copy the diagnostic text (no user name or folder) to the clipboard.', risk: 'read', ui: true, input: obj() }, async () => {
-  const info = booting ? await booting.catch(() => null) : null
+  const info = lastBoot
   const disk = statfsSync(path.parse(path.resolve(home)).root)
   let gpu = info?.gpu
   if (!gpu) {
@@ -517,18 +538,23 @@ const startCreate = async (runId, fn) => {
         },
       },
     )
+    // Cancelado quando o motor já tinha terminado: o resultado não vai para o Histórico depois de "Geração cancelada".
+    if (job.signal.aborted) throw new Error(tr('Generation canceled.'))
     return { outputs, seconds: Math.round((Date.now() - started) / 1000) }
   }
   const english = (/** @type {string} */ text, /** @type {string} */ model, hint = {}) => toEnglish(text, model, hint, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating' }) })
   try {
-    const result = await Promise.race([myTurn.then(() => (job.signal.aborted ? undefined : fn({ run, english }))), canceled])
+    const work = myTurn.then(() => (job.signal.aborted ? undefined : fn({ run, english })))
+    work.catch(() => {}) // cancelado: o trabalho que ainda corre termina sozinho, sem erro solto
+    const result = await Promise.race([work, canceled])
     finished.push(.../** @type {Entry[]} */ ([result].flat()))
     return result
   } catch (err) {
     noteFailure(err)
     throw err
   } finally {
-    pass()
+    // A vez só passa adiante depois da vez de quem veio antes: cancelar enquanto espera não fura a ordem dos cliques.
+    void myTurn.then(pass)
     job.done()
     void notifyDone()
   }
@@ -645,7 +671,7 @@ async function restartEngine() {
 }
 
 action('frames:set-lang', { name: 'settings.language', description: 'Change the app language ("auto" follows Windows).', risk: 'system', args: ['setting'], input: obj({ setting: str(10) }) }, ({ setting }) => {
-  const next = String(setting) in LANGS ? String(setting) : 'auto'
+  const next = Object.hasOwn(LANGS, String(setting)) ? String(setting) : 'auto'
   writeSettings({ ...readSettings(), lang: next })
   applyLang(next)
   templates = undefined // títulos e descrições dos fluxos prontos vêm do motor em cada idioma
@@ -748,11 +774,27 @@ const swapsNow = () => lighterSwaps(onDisk)
  */
 const isThere = (have, m) => !!have.get(m.directory)?.has(m.name) || !!(swapsNow()[m.name] && have.get(m.directory)?.has(swapsNow()[m.name]))
 
+/**
+ * Fluxo que roda pelo outro caminho (branchSkips): o arquivo do caminho desligado não falta, e o tamanho é o dos arquivos que ele
+ * usa, lidos do disco (o do índice conta o caminho que não roda: o FLUX.2 Klein pedia 7,7 GB que o Editar já dispensa).
+ * @param {{ name: string, size: number, models: ModelFile[] }} t
+ */
+const asRuns = t => {
+  const skip = branchSkips(t.name, onDisk)
+  if (!skip.length) return { models: t.models, size: t.size }
+  const swaps = swapsNow()
+  const models = t.models.filter(m => !skip.includes(m.name))
+  const files = models.map(m => path.join(data, 'models', m.directory, swaps[m.name] ?? m.name))
+  // Falta algum arquivo: o tamanho do índice (maior, mas nunca menor que o download de verdade).
+  if (!files.every(f => existsSync(f))) return { models, size: t.size }
+  return { models, size: files.reduce((sum, f) => sum + statSync(f).size, 0) }
+}
 /** Fluxo pronto como veio com o motor, com a versão leve de um arquivo quando só ela está no PC (withLighter). @param {string} name */
 const readTemplate = name => withLighter(withBranch(name, JSON.parse(readFileSync(path.join(templatesDir, `${name}.json`), 'utf8')), onDisk), swapsNow())
 
 /** Nome curto do modelo, igual em todo idioma: o título em inglês do fluxo pronto sem "text to image", que na aba Imagem é óbvio. @param {string} title */
-const modelTitle = title => title.replace(/[\s:·-]*(text|image)[- ]to[- ](image|video)( generation)?$/i, '').trim() || title
+// Sem colchetes ("FLUX.2 [Klein] 4B" vira "FLUX.2 Klein 4B"): um nome só para o mesmo modelo em toda tela.
+const modelTitle = title => title.replace(/[\s:·-]*(text|image)[- ]to[- ](image|video)( generation)?$/i, '').replace(/\[([^\]]+)\]/g, '$1').trim() || title
 
 /** Arquivos que a aba Imagem usa deste fluxo (menos que o fluxo inteiro quando ele traz um modelo que reescreve o texto). @param {Template} t @param {Record<string, any>} known */
 const imageFiles = (t, known) => {
@@ -766,7 +808,7 @@ async function imageTemplate(name) {
   const t = IMAGE_TEMPLATES.includes(String(name)) ? (await loadTemplates()).find(x => x.name === name) : undefined
   if (!t) throw new Error(tr('Choose a model from the list.'))
   const have = await installed(t.models.map(m => m.directory))
-  const files = imageFiles(t, await (catalog ??= fetch(`${engine?.url}/object_info`).then(r => r.json())))
+  const files = imageFiles(t, await knownNodes())
   if (files.some(m => !have.get(m.directory)?.has(m.name))) throw new Error(tr('Download the model {0} before generating.', t.model))
   return t
 }
@@ -775,7 +817,7 @@ async function imageTemplate(name) {
 action('frames:image-models', { name: 'image.models', description: 'The current Image-tab models: download size, missing files, image input and license note.', risk: 'read', input: obj() }, async () => {
   const { vramGb, memory } = await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
-  const known = await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json()))
+  const known = await knownNodes()
   const list = await loadTemplates()
   const have = await installed(list.filter(t => IMAGE_TEMPLATES.includes(t.name)).flatMap(t => t.models.map(m => m.directory)))
   const probe = { prompt: 'x', width: 1024, height: 1024, batch: 1, seed: 0 }
@@ -798,7 +840,7 @@ action('frames:image-models', { name: 'image.models', description: 'The current 
     }
     const missing = files.filter(m => !have.get(m.directory)?.has(m.name)).length
     if (missing && OLD_IMAGE_TEMPLATES.includes(name)) continue
-    out.push({ name, title: t.model, size: REAL_SIZES[name] ?? t.size, missing, img2img, note: LICENSE_NOTES[name] ?? null })
+    out.push({ name, title: t.model, size: REAL_SIZES[name] ?? asRuns(t).size, missing, img2img, note: LICENSE_NOTES[name] ?? null })
   }
   return rightVersions(out, vramGb, memory.setting)
 })
@@ -844,7 +886,7 @@ createAction(
   if (!template && !models.includes(ckpt)) throw new Error(tr('Choose a model from the list.'))
   const prompt = String(input?.prompt ?? '').trim().slice(0, 5000)
   if (!prompt) throw new Error(tr('Write what you want to generate.'))
-  let [width, height] = FORMATS[input?.format] ?? FORMATS['1:1']
+  let [width, height] = Object.hasOwn(FORMATS, String(input?.format)) ? FORMATS[input.format] : FORMATS['1:1']
   // Rascunho: 75% do lado, cerca de metade dos pixels. Mais rápido e cabe em placa menor.
   if (input?.quality === 'draft') [width, height] = [snap(width * 0.75), snap(height * 0.75)]
   const steps = Math.min(60, Math.max(4, Math.round(Number(input?.steps)) || 25))
@@ -868,10 +910,10 @@ createAction(
 
   let graph
   if (template) {
-    graph = imagePrompt(readTemplate(template.name), await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json())), fit).prompt
+    graph = imagePrompt(readTemplate(template.name), await knownNodes(), fit).prompt
   } else {
     graph = txt2img({ ckpt, prompt: fit.prompt, negative: fit.negative, width, height, steps, cfg, seed, batch, sampler, scheduler, lora })
-    if (fit.image) adjustImage(graph, parseCatalog(await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json()))), fit)
+    if (fit.image) adjustImage(graph, parseCatalog(await knownNodes()), fit)
   }
   const image = input?.image ? await uploadImage(input.image, 'frames_imagem') : reuse
   if (input?.image) graph.frames_in.inputs.image = image
@@ -933,12 +975,22 @@ action('frames:cancel-run', { name: 'flow.cancel', description: 'Cancel one node
 
 /** @type {Promise<Record<string, any>> | undefined} */
 let catalog
+/** Catálogo de nós do motor, lido uma vez. Pedido que falhou (motor dormindo ou caindo) não fica guardado. */
+function knownNodes() {
+  return (catalog ??= (async () => {
+    if (!engine) await boot()
+    if (!engine) throw new Error(tr('The engine is not running.'))
+    const res = await fetch(`${engine.url}/object_info`)
+    if (!res.ok) throw new Error(tr('The engine is not running.'))
+    return /** @type {Promise<Record<string, any>>} */ (res.json())
+  })().catch(err => {
+    catalog = undefined
+    throw err
+  }))
+}
 action('frames:catalog', { name: 'flow.catalog', description: 'Every node type the engine knows, with its inputs and outputs.', risk: 'read', input: obj() }, async () => {
   await boot()
-  if (!engine) throw new Error(tr('The engine is not running.'))
-  const url = engine.url
-  catalog ??= fetch(`${url}/object_info`).then(r => r.json())
-  return catalog
+  return knownNodes()
 })
 
 action(
@@ -965,7 +1017,7 @@ action(
     await boot()
     if (!engine) return { ok: false, message: tr('The engine is not running.'), nodeErrors: {} }
     // Um download pode ter zerado o catálogo: lê de novo do motor.
-    const known = await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json()))
+    const known = await knownNodes()
     // O pedido vem do editor: forma conferida aqui, conteúdo validado pelo próprio motor.
     const entries = prompt && typeof prompt === 'object' ? Object.entries(prompt) : []
     // Limites folgados para fluxo pesado; servem só para barrar pedido absurdo.
@@ -1120,7 +1172,7 @@ const templateModels = wf => {
 let templates
 const loadTemplates = () =>
   (templates ??= (async () => {
-    const known = await (catalog ??= fetch(`${engine?.url}/object_info`).then(r => r.json()))
+    const known = await knownNodes()
     const base = path.join(templatesDir, 'index.json')
     if (!existsSync(base)) return []
     // Nome e categoria em inglês: valem como referência em qualquer idioma.
@@ -1209,7 +1261,8 @@ action('frames:templates', { name: 'templates.list', description: 'Ready-made wo
   const have = await installed(list.flatMap(t => t.models.map(m => m.directory)))
   return list.map(t => ({
     ...t,
-    models: t.models.map(m => ({ name: m.name, directory: m.directory, installed: isThere(have, m) })),
+    ...asRuns(t),
+    models: asRuns(t).models.map(m => ({ name: m.name, directory: m.directory, installed: isThere(have, m) })),
     // Imagem de exemplo que não veio com o motor: o usuário escolhe a dele no editor.
     inputs: t.inputs.filter(f => !thumbFiles().has(f) && !existsSync(path.join(inputDir, path.basename(f)))),
   }))
@@ -1226,7 +1279,8 @@ action('frames:template-json', { name: 'templates.json', description: 'The workf
     const to = path.join(inputDir, path.basename(f))
     if (from && !existsSync(to)) copyFileSync(from, to)
   }
-  return JSON.parse(readFileSync(path.join(templatesDir, `${t.name}.json`), 'utf8'))
+  // O caminho que roda neste PC (withBranch, withLighter): o mesmo que o cartão diz estar pronto.
+  return readTemplate(t.name)
 })
 
 // Modo App: um fluxo pronto nas abas Imagem e Vídeo, com controles simples em vez de nós.
@@ -1237,7 +1291,7 @@ async function appTemplate(name) {
   if (!t) throw new Error(tr('Template not found.'))
   if (!t.app) throw new Error(t.appReason ?? tr('This workflow does not open in simple mode.'))
   const have = await installed(t.models.map(m => m.directory))
-  const missing = t.models.filter(m => !isThere(have, m))
+  const missing = asRuns(t).models.filter(m => !isThere(have, m))
   return { t, missing }
 }
 
@@ -1245,14 +1299,14 @@ action('frames:app-spec', { name: 'app.spec', description: 'The simple controls 
   await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   const { t, missing } = await appTemplate(name)
-  const spec = appSpec(readTemplate(t.name), await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json())))
+  const spec = appSpec(readTemplate(t.name), await knownNodes())
   return {
     name: t.name,
     title: t.title,
     summary: t.summary,
     thumb: t.thumb,
     app: t.app,
-    size: t.size,
+    size: asRuns(t).size,
     missing: missing.map(m => m.name),
     // Só o que a tela precisa de cada controle (nó e campo ficam aqui).
     controls: spec.controls.map(c => ({ id: c.id, kind: c.kind, label: c.label, value: c.value, min: c.min, max: c.max })),
@@ -1288,7 +1342,7 @@ createAction(
   if (!engine) throw new Error(tr('The engine is not running.'))
   const { t, missing } = await appTemplate(name)
   if (missing.length) throw new Error(tr("Download this workflow's models first ({0} missing).", missing.length))
-  const spec = appSpec(readTemplate(t.name), await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json())))
+  const spec = appSpec(readTemplate(t.name), await knownNodes())
   // Imagens de entrada: novas (bytes, enviadas ao motor) ou reaproveitadas de uma geração anterior (nome na pasta de entrada).
   /** @type {Record<string, string>} */
   const images = {}
@@ -1385,12 +1439,14 @@ action(
   downloads.set(name, ctrl)
   try {
     const have = await installed([...t.models.map(m => m.directory), 'text_encoders'])
-    const files = simple && t.name === EDIT_TEMPLATE ? (await editFiles()).files : simple && IMAGE_TEMPLATES.includes(t.name) ? imageFiles(t, await (catalog ??= fetch(`${engine?.url}/object_info`).then(r => r.json()))) : t.models
+    const files = simple && t.name === EDIT_TEMPLATE ? (await editFiles()).files : simple && IMAGE_TEMPLATES.includes(t.name) ? imageFiles(t, await knownNodes()) : asRuns(t).models
     const missing = files.filter(m => !have.get(m.directory)?.has(m.name))
     for (const [i, m] of missing.entries()) {
       const key = path.join(m.directory, m.name)
       // Outro fluxo já baixa este arquivo: espera ele; depois o arquivo pronto não é baixado de novo.
-      while (fileJobs.has(key)) await fileJobs.get(key)?.catch(() => {})
+      // Cancelar durante a espera vale na hora, sem esperar o outro download terminar.
+      const stop = new Promise(resolve => ctrl.signal.addEventListener('abort', resolve, { once: true }))
+      while (fileJobs.has(key) && !ctrl.signal.aborted) await Promise.race([fileJobs.get(key)?.catch(() => {}), stop])
       ctrl.signal.throwIfAborted()
       const meter = speedometer(pace => send('frames:download', { template: name, file: m.name, index: i + 1, count: missing.length, ...pace }))
       const job = awake(() => downloadModel(m, path.join(data, 'models'), { signal: ctrl.signal, onProgress: meter.onProgress }))
@@ -1427,14 +1483,15 @@ action('frames:video-status', { name: 'video.status', description: 'Whether the 
 /** Envia uma imagem à pasta de entrada do motor e devolve o nome que o motor deu. @param {Uint8Array} bytes @param {string} [prefix] @param {number} [maxMb] limite, para foto de fora; resultado do Frames pode ser maior */
 async function uploadImage(bytes, prefix = 'frames_inicio', maxMb = 25) {
   if (!engine) throw new Error(tr('The engine is not running.'))
-  if (!(bytes instanceof Uint8Array) || bytes.length > maxMb * 2 ** 20) throw new Error(tr('The image is invalid or too large (up to 25 MB).'))
+  if (!(bytes instanceof Uint8Array) || bytes.length > maxMb * 2 ** 20) throw new Error(tr('The image is invalid or too large (up to {0} MB).', maxMb))
   const ext = bytes[0] === 0x89 && bytes[1] === 0x50 ? 'png' : bytes[0] === 0xff && bytes[1] === 0xd8 ? 'jpg' : bytes[8] === 0x57 && bytes[9] === 0x45 ? 'webp' : null
   if (!ext) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
   const form = new FormData()
-  form.append('image', new Blob([Buffer.from(bytes)]), `${prefix}_${Date.now()}.${ext}`)
+  // Sufixo aleatório: dois envios no mesmo milissegundo (janela e agente) não se sobrescrevem.
+  form.append('image', new Blob([Buffer.from(bytes)]), `${prefix}_${Date.now()}_${randomUUID().slice(0, 6)}.${ext}`)
   form.append('overwrite', 'true')
   const res = await fetch(`${engine.url}/upload/image`, { method: 'POST', body: form })
-  if (!res.ok) throw new Error(tr('The engine refused the first frame.'))
+  if (!res.ok) throw new Error(tr('The engine refused the image.'))
   return String((await res.json()).name)
 }
 
@@ -1467,7 +1524,7 @@ createAction(
   if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error(tr('The first frame from that generation is no longer on this computer.'))
   const image = input?.image ? await uploadImage(input.image) : reuse
   const template = JSON.parse(readFileSync(path.join(templatesDir, `${t.name}.json`), 'utf8'))
-  const known = await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json()))
+  const known = await knownNodes()
   const sent = await english(prompt, VIDEO_TEMPLATE)
   const styled = withStyle(input)
   const built = videoPrompt(template, known, {
@@ -1934,7 +1991,7 @@ action(
     const brain = await agentBrain(EYES)
     const kept = /** @type {string[]} */ (files).map(f => keptEntry(f))
     if (!brain?.sees || kept.length < 2 || kept.some(e => !e || e.kind === 'video')) return null
-    const job = track('agent:plan')
+    const job = track('agent:pick')
     try {
       const answer = await askBrain(brain, pickSystem(REPLY_LANGS[getLang()] ?? 'English'), pickPrompt(String(request), String(next), kept.length), { images: kept.map(e => ({ file: String(e?.file), cut: e?.tool === 'cutout' })), max: 200, job })
       return readPick(answer, kept.length)
@@ -1964,7 +2021,7 @@ action(
     if (!brain?.sees) return null
     const kept = /** @type {string[]} */ (files).map(f => keptEntry(f))
     const images = kept.flatMap(e => (e && e.kind !== 'video' ? [{ file: e.file, cut: e.tool === 'cutout' }] : [])).slice(-MAX_SEEN)
-    const job = track('agent:plan')
+    const job = track('agent:review')
     try {
       const answer = await askBrain(brain, reviewSystem(REPLY_LANGS[getLang()] ?? 'English', await videoReady()), reviewPrompt(String(request), steps.map(String), images.length, REPLY_LANGS[getLang()] ?? 'English'), {
         images,
@@ -1983,10 +2040,12 @@ action(
   },
 )
 action('frames:agent-cancel', { name: 'agent.cancel', description: 'Stop what the agent is thinking about.', risk: 'create', ui: true, input: obj() }, () => {
-  const job = jobs.get('agent:plan')
-  if (!job) return
-  job.ctrl.abort()
-  if (job.id) void cancelEngineJob(job.id)
+  // Plano, escolha e conferência: cada um com a sua chave, e Parar cancela o que estiver rodando.
+  for (const [key, job] of jobs) {
+    if (!key.startsWith('agent:')) continue
+    job.ctrl.abort()
+    if (job.id) void cancelEngineJob(job.id)
+  }
 })
 // Um passo do plano já confirmado: a janela resolve "from" (o arquivo da imagem aberta ou do passo anterior) e o manda aqui.
 createAction(
@@ -2068,7 +2127,7 @@ createAction(
     refs.push({ image: await uploadImage(source.bytes, 'frames_referencia', source.entry ? 200 : 25), kind, width: w, height: h })
   }
   if (refs.some(r => !(r.width > 0 && r.height > 0 && r.width * r.height <= MAX_PIXELS))) throw new Error(tr('Could not read the size of a reference image.'))
-  let [width, height] = FORMATS[input?.format] ?? FORMATS['1:1']
+  let [width, height] = Object.hasOwn(FORMATS, String(input?.format)) ? FORMATS[input.format] : FORMATS['1:1']
   if (input?.quality === 'draft') [width, height] = [snap(width * 0.75), snap(height * 0.75)]
   const seed = Number.isSafeInteger(input?.seed) && input.seed >= 0 ? input.seed : Math.floor(Math.random() * 2 ** 32)
   const sent = await english(prompt, EDIT_TEMPLATE)
@@ -2110,7 +2169,7 @@ createAction(
   const video = readHistory().find(e => e.file === path.basename(String(input?.file)))
   if (!video || video.kind !== 'video' || !existsSync(outputFile(video.file))) throw new Error(tr('That video is no longer in the history.'))
   const format = input?.format === 'webp' ? 'webp' : 'gif'
-  const size = /** @type {import('./engine/animation.mjs').LoopSize} */ (input?.size in LOOP_SIZES ? input.size : 'medium')
+  const size = /** @type {import('./engine/animation.mjs').LoopSize} */ (Object.hasOwn(LOOP_SIZES, String(input?.size)) ? input.size : 'medium')
   const { width, height } = loopSize(video.width, video.height, size)
   const graph = loopPrompt({ file: video.file, format, width, height })
   const done = await run(graph)
@@ -2169,7 +2228,7 @@ action('frames:model-files', { name: 'models.files', description: 'Every model f
   const all = await loadTemplates()
   const images = all.filter(t => IMAGE_TEMPLATES.includes(t.name))
   const have = await installed(all.flatMap(t => t.models.map(m => m.directory)))
-  const known = await (catalog ??= fetch(`${engine.url}/object_info`).then(r => r.json()))
+  const known = await knownNodes()
   // Modelo da aba Imagem está pronto com os arquivos que ela usa, mesmo sem os extras do fluxo inteiro.
   const filesOf = (/** @type {Template} */ t) => {
     try {
@@ -2192,7 +2251,9 @@ action('frames:model-files', { name: 'models.files', description: 'Every model f
     for (const name of /** @type {string[]} */ (await res.json())) {
       const found = modelDirs(folder).map(d => ({ ...d, file: path.join(d.dir, name) })).find(d => existsSync(d.file))
       const base = path.basename(name)
-      const tpl = images.find(t => t.models.some(m => m.name === base))
+      // Versão leve (LIGHTER) ganha o nome do modelo inteiro: o Klein fp8 do Editar é o FLUX.2 Klein 4B, não "Flux 2 Klein 4b Fp8".
+      const full = Object.keys(LIGHTER).find(k => LIGHTER[k].file === base)
+      const tpl = images.find(t => t.models.some(m => m.name === base || m.name === full))
       const users = all.filter(t => t.models.some(m => m.name === base && same(m.directory, folder)))
       const main = tpl && folder !== 'text_encoders' && folder !== 'vae'
       out.push({

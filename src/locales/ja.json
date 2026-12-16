@@ -403,7 +403,7 @@
   "The engine is still using that model. Try again in a few seconds.": "エンジンがまだそのモデルを使っています。数秒後にもう一度お試しください。",
   "The engine lost this job. Try again.": "エンジンがこのジョブを見失いました。もう一度お試しください。",
   "The engine package arrived incomplete.": "エンジンのパッケージが不完全な状態で届きました。",
-  "The engine refused the first frame.": "エンジンが最初のフレームを受け付けませんでした。",
+  "The engine refused the image.": "エンジンが画像を受け付けませんでした。",
   "The engine refused the request ({0}).": "エンジンがリクエストを拒否しました（{0}）。",
   "The engine refused the request.": "エンジンがリクエストを拒否しました。",
   "The engine started without an extension: see why": "エンジンは拡張機能なしで起動しました：理由を見る",
@@ -423,7 +423,7 @@
   "The generation failed": "生成に失敗しました",
   "The graphics card ran out of memory. Use Draft quality, fewer images at a time, or Economy mode in Settings.": "GPU のメモリが足りなくなりました。品質をドラフトにするか、一度に生成する枚数を減らすか、設定でメモリモードを節約にしてください。",
   "The image \"{0}\" does not contain a workflow.": "画像「{0}」にはワークフローが含まれていません。",
-  "The image is invalid or too large (up to 25 MB).": "画像が無効か、大きすぎます（25 MB まで）。",
+  "The image is invalid or too large (up to {0} MB).": "画像が無効か、大きすぎます（{0} MB まで）。",
   "The image shows up here after you run.": "実行すると、ここに画像が表示されます。",
   "The image starts on its own when it finishes. You can change the text until then.": "ダウンロードが終わると自動で生成が始まります。それまではテキストを変更できます。",
   "The input \"{0}\" is not connected.": "入力「{0}」がつながっていません。",
@@ -831,5 +831,9 @@
   "Answers": "回答",
   "Try again: {0}": "もう一度試す：{0}",
   "Try again from step {0}": "手順 {0} から再試行",
-  "Step {0}": "手順 {0}"
+  "Step {0}": "手順 {0}",
+  "Close Edit before opening another photo, or the painting is lost.": "別の写真を開く前に編集を閉じてください。塗った範囲が失われます。",
+  "Fixed seed: {0}": "固定シード：{0}",
+  "Use a random seed": "ランダムなシードを使用",
+  "seed {0}": "シード {0}"
 }

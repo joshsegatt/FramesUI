@@ -89,14 +89,23 @@ export const BRANCHES = /** @type {Record<string, { needs: string, folder: strin
  */
 export function withBranch(name, template, has) {
   const b = BRANCHES[name]
-  const light = LIGHTER[b?.other ?? '']
-  if (!b || has(b.folder, b.needs) || !(has(b.folder, b.other) || (light && has(light.folder, light.file)))) return template
+  if (!b || !branchSkips(name, has).length) return template
   const out = structuredClone(template)
   for (const n of /** @type {any} */ (out).nodes ?? []) {
     if (b.on.includes(n.id)) n.mode = 0
     if (b.off.includes(n.id)) n.mode = 4
   }
   return out
+}
+/**
+ * Arquivos que o fluxo deixa de usar porque roda pelo outro caminho (withBranch): não faltam, e não contam no tamanho.
+ * @param {string} name @param {(folder: string, file: string) => boolean} has @returns {string[]}
+ */
+export function branchSkips(name, has) {
+  const b = BRANCHES[name]
+  if (!b || has(b.folder, b.needs)) return []
+  const light = LIGHTER[b.other]
+  return has(b.folder, b.other) || (light && has(light.folder, light.file)) ? [b.needs] : []
 }
 /**
  * Trocas de arquivo que valem agora: a inteira falta e a leve está no disco.

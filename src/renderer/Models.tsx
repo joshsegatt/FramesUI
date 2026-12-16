@@ -294,10 +294,15 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
                   </div>
                   <div className="model-actions">
                     {p ? (
-                      <div className="tpl-progress" role="progressbar" aria-label={tr('Downloading {0}', m.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-                        <span>{downloadText(p)}</span>
-                        <i style={{ width: `${pct}%` }} />
-                      </div>
+                      <>
+                        <div className="tpl-progress" role="progressbar" aria-label={tr('Downloading {0}', m.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                          <span>{downloadText(p)}</span>
+                          <i style={{ width: `${pct}%` }} />
+                        </div>
+                        <button className="btn small" onClick={() => window.api.cancelDownload(m.name)} aria-label={tr('Cancel: {0}', m.title)}>
+                          {tr('Cancel')}
+                        </button>
+                      </>
                     ) : (
                       <button className="btn small" onClick={() => window.api.download(m.name, true).catch(err => setError(message(err)))}>
                         {tr('Download')}

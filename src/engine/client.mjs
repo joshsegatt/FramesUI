@@ -111,12 +111,13 @@ export const engineError = data => {
 
 /**
  * Sem a conexão ao vivo, descobre pelo histórico do motor como o trabalho terminou (ou espera ele terminar).
- * @param {string} url @param {string} id
+ * @param {string} url @param {string} id @param {AbortSignal} [signal] cancelar para de esperar na hora
  * @returns {Promise<Outcome>}
  */
-async function reconcile(url, id) {
+async function reconcile(url, id, signal) {
   let failures = 0
   for (;;) {
+    if (signal?.aborted) return { ok: false, err: new Error(tr('Generation canceled.')) }
     try {
       const entry = (await (await fetch(`${url}/history/${id}`)).json())[id]
       if (entry) {
@@ -231,7 +232,7 @@ export async function runGraph(url, graph, onProgress = () => {}, onPreview = ()
     for (const m of early.splice(0)) handle(m.type, m.data)
 
     let outcome = await finished
-    if ('lost' in outcome) outcome = await reconcile(url, id)
+    if ('lost' in outcome) outcome = await reconcile(url, id, opts.signal)
     if (!outcome.ok) throw /** @type {{ err: Error }} */ (outcome).err
 
     // O motor avisa o fim um instante antes de guardar o resultado; com o PC carregado, a pergunta pode chegar primeiro.

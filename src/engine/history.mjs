@@ -33,9 +33,11 @@ export function readEntries(file, outputDir) {
   }
 }
 
-/** Grava ao lado e troca no fim: o arquivo de antes só sai quando o novo está inteiro. @param {string} file @param {Entry[]} list */
-export function writeEntries(file, list) {
-  const text = JSON.stringify(list)
+/** @param {string} file @param {Entry[]} list */
+export const writeEntries = (file, list) => writeWhole(file, JSON.stringify(list))
+
+/** Grava ao lado e troca no fim: o arquivo de antes só sai quando o novo está inteiro. @param {string} file @param {string} text */
+export function writeWhole(file, text) {
   writeFileSync(`${file}.new`, text)
   try {
     renameSync(`${file}.new`, file)
