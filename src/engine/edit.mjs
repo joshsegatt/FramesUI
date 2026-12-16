@@ -91,6 +91,36 @@ export function roomAround(paint) {
   return { data, width, height }
 }
 
+export const KLEIN_MODEL = 'flux-2-klein-4b-fp8.safetensors'
+export const KLEIN_VAE = 'flux2-vae.safetensors'
+
+/**
+ * Carregadores e texto do FLUX.2 Klein, iguais em toda ferramenta que usa ele (Editar, Expandir, Trocar a luz, Referências).
+ * none: o lado sem texto, para o guia (cfg 1 no destilado).
+ * @param {string} encoder @param {string} text @returns {Prompt}
+ */
+export const kleinBase = (encoder, text) => ({
+  model: { class_type: 'UNETLoader', inputs: { unet_name: KLEIN_MODEL, weight_dtype: 'default' } },
+  clip: { class_type: 'CLIPLoader', inputs: { clip_name: encoder, type: 'flux2', device: 'default' } },
+  vae: { class_type: 'VAELoader', inputs: { vae_name: KLEIN_VAE } },
+  text: { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text } },
+  none: { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['text', 0] } },
+})
+
+/**
+ * O amostrador do Klein destilado (4 passos, euler, cfg 1) até a imagem decodificada em "decode". O latente de partida é o nó
+ * "start", que cada ferramenta monta.
+ * @param {{ seed: number, width: number, height: number, positive: string, negative: string }} p @returns {Prompt}
+ */
+export const kleinSample = ({ seed, width, height, positive, negative }) => ({
+  noise: { class_type: 'RandomNoise', inputs: { noise_seed: seed } },
+  sampler: { class_type: 'KSamplerSelect', inputs: { sampler_name: 'euler' } },
+  steps: { class_type: 'Flux2Scheduler', inputs: { steps: EDIT_STEPS, width, height } },
+  guide: { class_type: 'CFGGuider', inputs: { model: ['model', 0], positive: [positive, 0], negative: [negative, 0], cfg: 1 } },
+  run: { class_type: 'SamplerCustomAdvanced', inputs: { noise: ['noise', 0], guider: ['guide', 0], sampler: ['sampler', 0], sigmas: ['steps', 0], latent_image: ['start', 0] } },
+  decode: { class_type: 'VAEDecode', inputs: { samples: ['run', 0], vae: ['vae', 0] } },
+})
+
 /**
  * Pedido ao motor: recorta, edita e devolve o recorte de antes e o de depois (na pasta temporária).
  * @param {{ image: string, mask: string | null, room: string | null, encoder: string, text: string, seed: number, plan: ReturnType<typeof editPlan> }} p
@@ -113,22 +143,13 @@ export function editPrompt({ image, mask, room, encoder, text, seed, plan }) {
     in: { class_type: 'LoadImage', inputs: { image } },
     crop: { class_type: 'ImageCrop', inputs: { image: ['in', 0], ...plan.box } },
     ready: { class_type: 'ImageScale', inputs: { image: ['crop', 0], upscale_method: 'lanczos', width: plan.width, height: plan.height, crop: 'disabled' } },
-    model: { class_type: 'UNETLoader', inputs: { unet_name: 'flux-2-klein-4b-fp8.safetensors', weight_dtype: 'default' } },
-    clip: { class_type: 'CLIPLoader', inputs: { clip_name: encoder, type: 'flux2', device: 'default' } },
-    vae: { class_type: 'VAELoader', inputs: { vae_name: 'flux2-vae.safetensors' } },
-    text: { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text: how } },
-    none: { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['text', 0] } },
+    ...kleinBase(encoder, how),
     ...reference('photo', 'ready', ['text', 'none']),
     ...(mask ? { mask: { class_type: 'LoadImage', inputs: { image: mask } }, ...reference('mark', 'mask', ['photoYes', 'photoNo']) } : {}),
     ...(room
       ? { room: { class_type: 'LoadImageMask', inputs: { image: room, channel: 'red' } }, start: { class_type: 'SetLatentNoiseMask', inputs: { samples: ['photoLatent', 0], mask: ['room', 0] } } }
       : { start: { class_type: 'EmptyFlux2LatentImage', inputs: { width: plan.width, height: plan.height, batch_size: 1 } } }),
-    noise: { class_type: 'RandomNoise', inputs: { noise_seed: seed } },
-    sampler: { class_type: 'KSamplerSelect', inputs: { sampler_name: 'euler' } },
-    steps: { class_type: 'Flux2Scheduler', inputs: { steps: EDIT_STEPS, width: plan.width, height: plan.height } },
-    guide: { class_type: 'CFGGuider', inputs: { model: ['model', 0], positive: [`${last}Yes`, 0], negative: [`${last}No`, 0], cfg: 1 } },
-    run: { class_type: 'SamplerCustomAdvanced', inputs: { noise: ['noise', 0], guider: ['guide', 0], sampler: ['sampler', 0], sigmas: ['steps', 0], latent_image: ['start', 0] } },
-    decode: { class_type: 'VAEDecode', inputs: { samples: ['run', 0], vae: ['vae', 0] } },
+    ...kleinSample({ seed, width: plan.width, height: plan.height, positive: `${last}Yes`, negative: `${last}No` }),
     before: { class_type: 'PreviewImage', inputs: { images: ['ready', 0] } },
     after: { class_type: 'PreviewImage', inputs: { images: ['decode', 0] } },
   }

@@ -4,7 +4,7 @@
 // Cada foto entra como uma referência (ReferenceLatent) nos dois lados, o do texto e o vazio, e a geração parte do zero no tamanho
 // pedido. O texto diz ao modelo o papel de cada foto ("image 1", "image 2"...), na ordem em que entram.
 
-import { EDIT_STEPS } from './edit.mjs'
+import { kleinBase, kleinSample } from './edit.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
 /** @typedef {'character' | 'style' | 'product'} RefKind */
@@ -55,13 +55,7 @@ export function referenceText(ask, kinds) {
 export function referencePrompt({ refs, encoder, text, seed, width, height }) {
   if (!refs.length || refs.length > MAX_REFS) throw new Error(`From 1 to ${MAX_REFS} reference images.`)
   /** @type {Prompt} */
-  const graph = {
-    model: { class_type: 'UNETLoader', inputs: { unet_name: 'flux-2-klein-4b-fp8.safetensors', weight_dtype: 'default' } },
-    clip: { class_type: 'CLIPLoader', inputs: { clip_name: encoder, type: 'flux2', device: 'default' } },
-    vae: { class_type: 'VAELoader', inputs: { vae_name: 'flux2-vae.safetensors' } },
-    text: { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text: referenceText(text, refs.map(r => r.kind)) } },
-    none: { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['text', 0] } },
-  }
+  const graph = kleinBase(encoder, referenceText(text, refs.map(r => r.kind)))
   let [yes, no] = ['text', 'none']
   refs.forEach((r, i) => {
     const id = `ref${i + 1}`
@@ -76,12 +70,7 @@ export function referencePrompt({ refs, encoder, text, seed, width, height }) {
   return {
     ...graph,
     start: { class_type: 'EmptyFlux2LatentImage', inputs: { width, height, batch_size: 1 } },
-    noise: { class_type: 'RandomNoise', inputs: { noise_seed: seed } },
-    sampler: { class_type: 'KSamplerSelect', inputs: { sampler_name: 'euler' } },
-    steps: { class_type: 'Flux2Scheduler', inputs: { steps: EDIT_STEPS, width, height } },
-    guide: { class_type: 'CFGGuider', inputs: { model: ['model', 0], positive: [yes, 0], negative: [no, 0], cfg: 1 } },
-    run: { class_type: 'SamplerCustomAdvanced', inputs: { noise: ['noise', 0], guider: ['guide', 0], sampler: ['sampler', 0], sigmas: ['steps', 0], latent_image: ['start', 0] } },
-    decode: { class_type: 'VAEDecode', inputs: { samples: ['run', 0], vae: ['vae', 0] } },
+    ...kleinSample({ seed, width, height, positive: yes, negative: no }),
     save: { class_type: 'SaveImage', inputs: { images: ['decode', 0], filename_prefix: 'Frames_ref' } },
   }
 }
