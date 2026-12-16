@@ -49,7 +49,7 @@ import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { newRun, onRunEvent, runState, STAGES, type Run } from './queue'
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
 import { cellOf, installedModels, liveRivals, MAX_COMPARE, settled, sharedSeed, toggleRival, TPL, type Slot } from './compare'
-import { Compare, UpscaleButton, Wipe } from './Upscale'
+import { Compare, UpscaleButton, Wipe, type Upscaler } from './Upscale'
 import { getLang, LANGS, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { downloadText, paceText } from '../engine/speed.mjs'
 import { versionsOf } from './versions'
@@ -876,8 +876,8 @@ export function App() {
     })
   const kindOf = (id: string, kind: RefKind) => setRefs(list => list.map(r => (r.id === id ? { ...r, ref: { ...r.ref, kind } } : r)))
   const nameOf = (from: Entry | Photo) => ('file' in from ? from.prompt : from.name)
-  const upscale = (factor: 2 | 4, from: Entry | Photo) =>
-    useTool(from, tr('Upscaling'), tr('Upscale {0}x: {1}', factor, nameOf(from)), (run, source) => window.api.upscale(run, { factor, ...source }))
+  const upscale = (factor: 2 | 4, from: Entry | Photo, engine?: Upscaler) =>
+    useTool(from, tr('Upscaling'), tr('Upscale {0}x: {1}', factor, nameOf(from)), (run, source) => window.api.upscale(run, { factor, ...(engine ? { engine } : {}), ...source }))
   /** Seleção pelo motor no Editar: a máscara cinza vira área pintada (alfa), pronta para a pintura. */
   async function selectIn(from: Entry | Photo, what: SelectWhat): Promise<string | null> {
     try {
@@ -1064,10 +1064,10 @@ export function App() {
       width={from.width}
       height={from.height}
       info={upscaler}
-      download={upscaler ? modelDl[upscaler.template] : undefined}
-      onPick={factor => upscale(factor, from)}
-      onDownload={() => upscaler && window.api.download(upscaler.template).catch(err => setError(message(err)))}
-      onCancelDownload={() => upscaler && window.api.cancelDownload(upscaler.template)}
+      downloads={modelDl}
+      onPick={(factor, engine) => upscale(factor, from, engine)}
+      onDownload={template => window.api.download(template).catch(err => setError(message(err)))}
+      onCancelDownload={template => window.api.cancelDownload(template)}
     />
   )
 

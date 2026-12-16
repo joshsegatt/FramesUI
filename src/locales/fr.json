@@ -1049,5 +1049,9 @@
   "Pins · {0}": "Repères · {0}",
   "Pins": "Repères",
   "Remove pin {0}": "Retirer le repère {0}",
-  "Click to put a pin. Then ask: “make 1 red, remove 2”.": "Cliquez pour placer un repère. Puis demandez : « mets le 1 en rouge, enlève le 2 »."
+  "Click to put a pin. Then ask: “make 1 red, remove 2”.": "Cliquez pour placer un repère. Puis demandez : « mets le 1 en rouge, enlève le 2 ».",
+  "Upscale model": "Modèle d’agrandissement",
+  "SeedVR2: recreates detail. Best quality.": "SeedVR2 : recrée les détails. La meilleure qualité.",
+  "More detail": "Plus de détails",
+  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN : net et rapide, sur toute carte."
 }

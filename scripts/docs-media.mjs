@@ -166,7 +166,7 @@ try {
       await open('Extreme cinematic close-up')
       const before = await shownSrc()
       await click('document.querySelector("[popovertarget=upscale]")')
-      await js('document.querySelectorAll("#upscale button")[0].click()')
+      await js(`[...document.querySelectorAll("#upscale button")].find(b => /^2x/.test(b.innerText)).click()`)
       await result(before)
       await js('document.querySelector(".work").scrollTo(0, 0)')
       await still('upscale')

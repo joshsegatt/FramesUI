@@ -20,7 +20,7 @@ import { backdropPrompt, BACKDROPS, fillBlur } from './engine/backdrop.mjs'
 import { letteringPrompt, MAX_LETTERING, MAX_TRIES, readPrompt, readSystem, readText, textScore } from './engine/lettering.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
-import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
+import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
 import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, librariesStale, readExtensions, removeExtension, restoreLibraries, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
@@ -1596,7 +1596,10 @@ action('frames:tools', { name: 'tools.list', description: 'Upscale, Remove backg
   const have = await installed(['checkpoints'])
   // Seleção no Editar: assunto e fundo com o modelo do Remover fundo; objeto clicado com o SAM 3.1, baixado na primeira vez.
   const pick = { template: PICK_TOOL, size: PICK_SIZE, missing: have.get('checkpoints')?.has(PICK_MODEL.name) ? 0 : 1 }
-  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo(), pick }
+  // Ampliar leve (Real-ESRGAN): a outra opção do menu, o padrão nas placas pequenas.
+  const gan = await toolInfo(GAN_TEMPLATE)
+  const vram = readSettings().vramGb
+  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS, gan, light: !!vram && vram < LIGHT_VRAM }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo(), pick }
 })
 
 // Seleção no Editar (src/engine/select.mjs): a máscara do assunto, do fundo ou do objeto clicado, em PNG cinza (branco onde
@@ -1666,9 +1669,17 @@ const sourceFields = { file: str(300), image: bytes, name: str(300), width: int(
 // input: a imagem, com o tamanho dela quando é foto do PC, e factor 2 ou 4.
 createAction(
   'frames:upscale',
-  { name: 'tools.upscale', description: 'Upscale an image 2x or 4x (SeedVR2): a history file, or a photo with its size.', risk: 'create', args: ['...'], input: obj({ ...sourceFields, factor: oneOf([2, 4]) }) },
+  {
+    name: 'tools.upscale',
+    description: 'Upscale an image 2x or 4x: a history file, or a photo with its size. engine: seedvr2 (recreates detail) or gan (Real-ESRGAN: fast, light); without it, the one that suits the card.',
+    risk: 'create',
+    args: ['...'],
+    input: obj({ ...sourceFields, factor: oneOf([2, 4]), engine: oneOf(['seedvr2', 'gan']) }),
+  },
   async (input, { job: { run } }) => {
-  const info = await toolInfo(UPSCALE_TEMPLATE)
+  const [seed2, gan] = [await toolInfo(UPSCALE_TEMPLATE), await toolInfo(GAN_TEMPLATE)]
+  const engineName = input?.engine === 'gan' || input?.engine === 'seedvr2' ? input.engine : upscalerFor({ vramGb: readSettings().vramGb, seedvr2: !!seed2 && !seed2.missing, gan: !!gan && !gan.missing })
+  const info = engineName === 'gan' ? gan : seed2
   if (!info) throw new Error(tr('The upscale workflow did not come with the installed engine.'))
   if (info.missing) throw new Error(tr('Download the upscale model first.'))
   const factor = input?.factor === 4 ? 4 : 2
@@ -1678,8 +1689,8 @@ createAction(
   const image = await uploadImage(bytes, 'frames_ampliar', entry ? 200 : 25)
   const seed = newSeed()
   // PNG com canal de transparência: tipo de cor 4 ou 6 no cabeçalho.
-  const graph = swapFiles(upscalePrompt({ image, factor, seed, alpha: pngHasAlpha(bytes) }), swapsNow())
-  return keepToolResult(await run(graph), { tool: 'upscale', factor, prompt: title, seed, model: UPSCALE_MODEL, graph, startImage: image, parent: entry?.file })
+  const graph = engineName === 'gan' ? ganPrompt({ image, factor, alpha: pngHasAlpha(bytes) }) : swapFiles(upscalePrompt({ image, factor, seed, alpha: pngHasAlpha(bytes) }), swapsNow())
+  return keepToolResult(await run(graph), { tool: 'upscale', factor, prompt: title, seed: engineName === 'gan' ? 0 : seed, model: engineName === 'gan' ? GAN_MODEL : UPSCALE_MODEL, graph, startImage: image, parent: entry?.file })
   },
 )
 

@@ -262,8 +262,8 @@ export interface ToolInfo {
 }
 /** title: nome do modelo; toGet: bytes que ainda faltam baixar (parte pode já ter vindo com outro modelo). */
 export type EditInfo = ToolInfo & { title: string; toGet: number }
-/** maxPixels: o maior resultado aceito. */
-export type UpscaleInfo = ToolInfo & { maxPixels: number }
+/** maxPixels: o maior resultado aceito; gan: o Ampliar leve (Real-ESRGAN); light: placa pequena, o leve vem primeiro. */
+export type UpscaleInfo = ToolInfo & { maxPixels: number; gan: ToolInfo | null; light: boolean }
 /** Imagem que uma ferramenta recebe. file: do histórico; image: foto do PC. */
 /** FramesUI Agent (src/engine/agent.mjs). from: 'open', o número de um passo anterior ou "r1".."r4" (resultado do pedido anterior). */
 export type AgentTool = 'image' | 'video' | 'edit' | 'upscale' | 'cutout' | 'expand' | 'relight' | 'ref' | 'text' | 'backdrop' | 'loop' | 'back' | 'carousel'
@@ -465,7 +465,7 @@ declare global {
       tools(): Promise<{ upscale: UpscaleInfo | null; cutout: ToolInfo | null; edit: EditInfo | null; pick: { template: string; size: number; missing: number } }>
       /** Máscara (PNG cinza, branco onde selecionou) do assunto, do fundo ou do objeto num ponto (x e y de 0 a 1). */
       select(input: { file?: string; image?: Uint8Array; width?: number; height?: number; what: 'subject' | 'background' | 'point'; x?: number; y?: number }): Promise<Uint8Array>
-      upscale(run: string, input: { factor: 2 | 4 } & ToolSource): Promise<Entry>
+      upscale(run: string, input: { factor: 2 | 4; engine?: 'seedvr2' | 'gan' } & ToolSource): Promise<Entry>
       cutout(run: string, input: ToolSource): Promise<Entry>
   expand(run: string, input: (ToolSource & { format: ExpandFormat; text: string; anchor?: ExpandAnchor }) | { again: string }): Promise<Entry>
   relight(run: string, input: (ToolSource & { light: Light | null; text: string; from?: LightFrom }) | { again: string }): Promise<Entry>

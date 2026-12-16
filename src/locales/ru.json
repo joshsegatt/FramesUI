@@ -1085,5 +1085,9 @@
   "Pins · {0}": "Метки · {0}",
   "Pins": "Метки",
   "Remove pin {0}": "Убрать метку {0}",
-  "Click to put a pin. Then ask: “make 1 red, remove 2”.": "Нажмите, чтобы поставить метку. Затем попросите: «сделай 1 красным, убери 2»."
+  "Click to put a pin. Then ask: “make 1 red, remove 2”.": "Нажмите, чтобы поставить метку. Затем попросите: «сделай 1 красным, убери 2».",
+  "Upscale model": "Модель увеличения",
+  "SeedVR2: recreates detail. Best quality.": "SeedVR2: воссоздаёт детали. Лучшее качество.",
+  "More detail": "Больше деталей",
+  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN: чётко и быстро, на любой видеокарте."
 }

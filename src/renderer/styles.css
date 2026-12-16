@@ -5298,3 +5298,8 @@ input[type='checkbox']:checked {
 .agent-head > .grow {
   flex: 1;
 }
+
+/* Ampliar: a escolha entre o SeedVR2 (mais detalhe) e o Real-ESRGAN (rápido), no alto do menu. */
+.menu.upscale .upscale-engine {
+  margin: 4px 6px 6px;
+}

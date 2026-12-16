@@ -274,6 +274,20 @@ try {
     })()`)
     if (alfa[0] !== 0 || alfa[1] !== 255) throw new Error(`Ampliar deveria manter a transparência: canto ${alfa[0]}, centro ${alfa[1]}`)
     console.log('foto ampliada:', await js('document.querySelector(".caption-prompt").innerText + " | " + document.querySelector(".caption-meta").innerText'))
+    // O Ampliar leve (Real-ESRGAN): a aba "Rápido" do menu, na ampliada de 1280×960; a transparência continua.
+    await js('document.querySelector("[popovertarget=upscale]").click()')
+    await sleep(300)
+    if (await js('![...document.querySelectorAll("#upscale .upscale-engine button")].some(b => b.innerText.trim() === "Rápido")')) throw new Error('O menu do Ampliar deveria ter a aba Rápido (Real-ESRGAN).')
+    await js('[...document.querySelectorAll("#upscale .upscale-engine button")].find(b => b.innerText.trim() === "Rápido").click()')
+    await sleep(300)
+    await shot('56b-ampliar-rapido')
+    if (await js('/Baixar/.test(document.querySelector("#upscale").innerText)')) console.log('ampliar rápido: modelo não baixado, sem a prova')
+    else {
+      await pick(2)
+      await waitFor('ampliada pelo Real-ESRGAN', `(${ready}) && /Real-ESRGAN/.test(document.querySelector(".caption-meta").innerText) && /2560×1920/.test(document.querySelector(".caption-meta").innerText) || !!document.querySelector(".error")`, 120)
+      if (await js('!!document.querySelector(".error")')) throw new Error('Ampliar rápido falhou: ' + (await js('document.querySelector(".error").innerText')))
+      console.log('ampliar rápido:', await js('document.querySelector(".caption-meta").innerText'))
+    }
   }
   // Remover fundo de uma foto do PC: abre sobre o xadrez, com o canto transparente e o assunto inteiro.
   await js(`(async () => {

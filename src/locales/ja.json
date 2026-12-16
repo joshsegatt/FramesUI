@@ -1031,5 +1031,9 @@
   "Pins · {0}": "ピン · {0}",
   "Pins": "ピン",
   "Remove pin {0}": "ピン {0} を外す",
-  "Click to put a pin. Then ask: “make 1 red, remove 2”.": "クリックでピンを置き、「1を赤に、2を消して」と頼みます。"
+  "Click to put a pin. Then ask: “make 1 red, remove 2”.": "クリックでピンを置き、「1を赤に、2を消して」と頼みます。",
+  "Upscale model": "拡大モデル",
+  "SeedVR2: recreates detail. Best quality.": "SeedVR2：ディテールを作り直します。最高画質。",
+  "More detail": "高精細",
+  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN：シャープで速く、どのGPUでも動きます。"
 }

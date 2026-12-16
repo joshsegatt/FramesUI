@@ -1049,5 +1049,9 @@
   "Pins · {0}": "Pines · {0}",
   "Pins": "Pines",
   "Remove pin {0}": "Quitar el pin {0}",
-  "Click to put a pin. Then ask: “make 1 red, remove 2”.": "Haz clic para poner un pin. Luego pide: “pon el 1 en rojo, quita el 2”."
+  "Click to put a pin. Then ask: “make 1 red, remove 2”.": "Haz clic para poner un pin. Luego pide: “pon el 1 en rojo, quita el 2”.",
+  "Upscale model": "Modelo para ampliar",
+  "SeedVR2: recreates detail. Best quality.": "SeedVR2: recrea el detalle. La mejor calidad.",
+  "More detail": "Más detalle",
+  "Real-ESRGAN: sharp and fast, on any card.": "Real-ESRGAN: nítido y rápido, en cualquier tarjeta."
 }

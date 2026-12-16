@@ -30,6 +30,8 @@ The label is an estimate made from the size of the files. Image size, count and 
 - Keep **Quality** on **Draft**. FramesUI already starts there.
 - Leave the memory mode on **Automatic** in **Settings**: up to 8 GB, it uses Economy.
 - Make one image at a time.
+- The first model suggested is FLUX.2 Klein 4B: one download (about 9.4 GB) for images and for every editing tool.
+- **Upscale** starts on **Fast** (Real-ESRGAN, 67 MB): it runs on any card. **More detail** (SeedVR2) is still there.
 - On an NVIDIA card with up to 8 GB, Z-Image downloads its text reader in 4 bits (3.5 GB instead of 5.6), so more of the model fits on the card. The image comes out as good, with a slightly different composition, as if it were another seed.
 - The Agent uses Qwen3-VL 8B in 4 bits (6.3 GB) on 8 GB cards: the same model that checks results on larger cards.
 - For Flux, Qwen and Wan, look for GGUF versions, smaller files that the [GGUF extension](./extensions) loads in the node editor.
