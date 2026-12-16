@@ -33,6 +33,9 @@ try {
   }
 
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
+  // O app abre na última aba usada (na RX 9070, a do vídeo): a prova começa na aba Imagem, que é a que ela confere.
+  await js(`(() => { const b = [...document.querySelectorAll('.top .tabs button')].find(b => b.innerText.trim() === 'Imagem'); if (!b) throw new Error('Aba Imagem sumiu'); b.click() })()`)
+  await waitFor('aba Imagem', `[...document.querySelectorAll('.top .tabs button')].find(b => b.innerText.trim() === 'Imagem')?.getAttribute('aria-pressed') === 'true' || [...document.querySelectorAll('.top .tabs button')].find(b => b.innerText.trim() === 'Imagem')?.getAttribute('aria-selected') === 'true'`, 5)
   console.log('rodapé:', await js('document.querySelector(".foot").innerText.replace(/\\n/g, " | ")'))
   await sleep(1200) // arte do início assentada
   // O app abre na vitrine: cena em vídeo tocando, com ou sem histórico.

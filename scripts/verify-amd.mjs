@@ -1,8 +1,8 @@
 // Prova completa numa placa AMD (feita para a RX 9070 da sessão Frames), de uma vez, com um relatório no fim para mandar de volta:
 // 1. testes, typecheck e todas as provas no app real (verify, idiomas, Agente, Carrossel, primeira abertura, motor que dorme, MCP)
 //    e o eval do Agente;
-// 2. a folga da AMD (--vram-headroom) em placas simuladas de 8 e 12 GB (FRAMES_VRAM_GB faz o motor reservar o resto): a folga de
-//    hoje (metade da placa) contra folgas fixas de 2 e 1 GB, medindo uma imagem e uma edição em cada;
+// 2. a folga da AMD (--vram-headroom) em placas simuladas de 8 e 12 GB (FRAMES_VRAM_GB faz o motor reservar o resto): a folga
+//    padrão (amdHeadroom) contra folgas fixas de 2 e 1 GB, medindo uma imagem e uma edição em cada;
 // 3. um vídeo com o leitor de texto int8 do Wan (comparado com o fp8 nesta placa em 2026-12-16; a versão por placa troca sozinha).
 // O relatório fica em .verify/amd-report.md (e .json), com os vídeos e as imagens da comparação em .verify/amd/.
 // Uso: npm run verify:amd  (só o passo 2 ou 3: npm run verify:amd -- headroom | umt5; sem o passo 3 e o download: -- sem-umt5)
@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
+import { amdHeadroom } from '../src/engine/run.mjs'
 import { launch } from './cdp.mjs'
 
 const skipUmt5 = process.argv.includes('sem-umt5')
@@ -84,7 +85,7 @@ if (!only || only === 'headroom') {
   // A folga de hoje (metade da placa: 4 GB numa de 8) contra folgas fixas menores, em placas simuladas.
   for (const vram of ['8', '12']) {
     for (const headroom of ['', '2', '1']) {
-      const name = `placa ${vram} GB, folga ${headroom || `de hoje (${Math.min(8, Number(vram) / 2)} GB)`}`
+      const name = `placa ${vram} GB, folga ${headroom || `padrão (${amdHeadroom(Number(vram))} GB)`}`
       const t0 = Date.now()
       try {
         const r = await withApp({ FRAMES_VRAM_GB: vram, ...(headroom ? { FRAMES_HEADROOM_GB: headroom } : {}) }, async ({ js }) => {
