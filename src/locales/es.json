@@ -898,5 +898,8 @@
     "other": "{0} versiones"
   },
   "Edit · {0} versions": "Editar · {0} versiones",
-  "The edit did not come out. Try again.": "La edición no salió. Inténtalo de nuevo."
+  "The edit did not come out. Try again.": "La edición no salió. Inténtalo de nuevo.",
+  "Text of step {0}": "Texto del paso {0}",
+  "Remove this step": "Quitar este paso",
+  "Remove step {0}": "Quitar el paso {0}"
 }

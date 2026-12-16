@@ -81,7 +81,8 @@ export const TOOLS = {
     from: 'optional',
     fields: { prompt: { type: 'text', max: 2000, required: true }, seconds: { type: 'int', min: 2, max: 5 }, format: { type: 'pick', values: ['16:9', '1:1', '9:16'] } },
   },
-  edit: { action: 'tools.edit', makes: 'image', from: 'required', fields: { change: { type: 'text', max: 1000, required: true } } },
+  // place: a coisa que muda, quando é uma só ("the cup"): vira a pintura da edição pelo SAM, com o recorte e o zoom do Editar.
+  edit: { action: 'tools.edit', makes: 'image', from: 'required', fields: { change: { type: 'text', max: 1000, required: true }, place: { type: 'text', max: 200 } } },
   upscale: { action: 'tools.upscale', makes: 'image', from: 'required', fields: { factor: { type: 'pick', values: [2, 4] } } },
   cutout: { action: 'tools.cutout', makes: 'image', from: 'required', fields: {} },
   expand: { action: 'tools.expand', makes: 'image', from: 'required', fields: { format: { type: 'pick', values: EXPAND_FORMATS }, text: { type: 'text', max: 500 } } },
@@ -144,7 +145,7 @@ Steps (each one is a JSON object):
 {"tool":"image","prompt":"<English description>","count":<1-4>,"format":"${IMAGE_FORMATS.join('|')}"}  new images
 {"tool":"video","prompt":"<English description of the scene and the motion>","seconds":<2-5>,"format":"16:9|1:1|9:16"}  new video${s.video ? '' : ' (the video model is not installed: do not use)'}
 {"tool":"video","from":<image>,"prompt":"<English description of the motion>","seconds":<2-5>}  video that starts from an image
-{"tool":"edit","from":<image>,"change":"<English editing command>"}  change something in an image
+{"tool":"edit","from":<image>,"change":"<English editing command>","place":"<optional, English: the one thing that changes, e.g. the cup>"}  change something in an image
 {"tool":"upscale","from":<image>,"factor":<2 or 4>}  bigger and sharper
 {"tool":"cutout","from":<image>}  remove the background
 {"tool":"expand","from":<image>,"format":"more|1:1|4:3|3:4|16:9|9:16","text":"<optional, English: what goes in the new area>"}  more scene around the image, or a new format
@@ -165,7 +166,7 @@ Look up only real names you do not know well (a place, a person, a building, a w
 }
 Rules:
 - People write fast: typos, slang, missing words, mixed languages. Work out what they mean and write it in "intent", in English. Do not ask about spelling.
-- "prompt", "change" and "text" are always in English, whatever language the person writes in.
+- "prompt", "change", "place" and "text" are always in English, whatever language the person writes in.
 - Do only what the person asked. Leave out fields you do not need.
 - When something is open and the request is about it ("this", "it", "the cup"), the step uses "from":"open".
 - A step that works on the result of an earlier step uses that step's number in "from", not "open".
@@ -177,6 +178,7 @@ Rules:
 - Say what should be there, not what should not: "no people" becomes "an empty, deserted street".
 - Text that must appear written in the image goes in quotes, as the person wrote it.
 - "edit" changes: one imperative sentence, then "keep everything else unchanged". Video prompts: what moves and how the camera moves.
+- An "edit" that changes or removes one thing already in the image (an object, a person, a piece of clothing, a sign) gets "place": that thing, as a short English noun phrase ("the cup", "the man on the left", "the sign"). No "place" when something new is added, or when the change is about the whole image: style, season, time of day, background, colors of everything.
 - Changing a color, an object or a part of the image is "edit". "relight" only changes the light of the whole scene (time of day, mood).
 - The same person, character or product in a new scene is "ref" (kind "character" for a person or mascot, "product" for an object, "style" for the look).
 - If there is a subject, do it with sensible choices: do not ask. Ask (with "ask") only when there is nothing to work with: no subject and nothing open, or "change this" without saying what.
@@ -192,6 +194,8 @@ Request: "agora em aquarela" (after you made images of a red fox in the snow) ->
 Request: "amplia a segunda" (after a request that made 4 images) -> {"intent":"Upscale the second image of the previous result.","reply":"Vou ampliar a segunda imagem.","steps":[{"tool":"upscale","from":"r2","factor":2}]}
 Request: "make it vertical and remove the background" (with an image open) -> {"intent":"Make the open image vertical, then remove its background.","reply":"I'll make it vertical, then remove the background.","steps":[{"tool":"expand","from":"open","format":"9:16"},{"tool":"cutout","from":1}]}
 Request: "deixa de noite e amplia 2x" (with an image open) -> {"intent":"Make the open image night, then upscale it 2x.","reply":"Vou trocar a luz para noite e ampliar 2x.","steps":[{"tool":"relight","from":"open","light":"night"},{"tool":"upscale","from":1,"factor":2}]}
+Request: "deixa a xícara vermelha" (with an image open) -> {"intent":"Make the cup in the open image red.","reply":"Vou deixar a xícara vermelha.","steps":[{"tool":"edit","from":"open","change":"make the cup bright red, keep everything else unchanged","place":"the cup"}]}
+Request: "make it look like winter" (with an image open) -> {"intent":"Turn the open image into a winter scene.","reply":"I'll make it winter.","steps":[{"tool":"edit","from":"open","change":"turn the scene into winter with snow on the ground and frost, keep everything else unchanged"}]}
 Request: "fundo branco nisso" (with an image open) -> {"intent":"Replace the background of the open image with white.","reply":"Vou trocar o fundo por branco.","steps":[{"tool":"edit","from":"open","change":"replace the background with plain white, keep everything else unchanged"}]}
 Request: "put this product on a beach" (with an image open) -> {"intent":"A new image of the product in the open image, on a beach.","reply":"I'll put this product on a beach.","steps":[{"tool":"ref","from":"open","kind":"product","prompt":"the product standing on smooth wet sand at a sunny beach, gentle waves behind, low angle close-up, bright natural daylight, clean commercial product photo"}]}
 Request: "anima a foto: as folhas balançando com o vento" (with an image open) -> {"intent":"A video of the open image with the leaves swaying in the wind.","reply":"Vou fazer um vídeo a partir da imagem aberta.","steps":[{"tool":"video","from":"open","prompt":"the leaves sway gently in the wind, soft natural motion, static camera"}]}
@@ -647,7 +651,7 @@ export function videoFormatOf(size) {
  * O passo como chamada de ação do registro. source: o arquivo do histórico de onde ele parte (já resolvido de "from"), ou null.
  * prefs: o que vem da tela (o modelo escolhido na aba Imagem) e o tamanho da imagem de partida.
  * @param {Step} step @param {string | null} source @param {{ template?: string | null, model?: string, size?: [number, number] | null }} [prefs]
- * @returns {{ name: string, input: Record<string, unknown>, frame?: string }} frame: arquivo do histórico que vira o primeiro quadro do vídeo
+ * @returns {{ name: string, input: Record<string, unknown>, frame?: string, place?: string }} frame: arquivo do histórico que vira o primeiro quadro do vídeo; place: o que pintar na edição
  */
 export function toAction(step, source, prefs = {}) {
   const tool = TOOLS[step.tool]
@@ -664,7 +668,8 @@ export function toAction(step, source, prefs = {}) {
       // Sem formato pedido, o da imagem de partida: o modelo corta o primeiro quadro no tamanho do vídeo (vertical em 16:9 perde as bordas).
       return { name: tool.action, input: { prompt: step.prompt, seconds: step.seconds ?? 4, format: step.format ?? (source ? videoFormatOf(prefs.size) : '16:9') }, ...(source ? { frame: source } : {}) }
     case 'edit':
-      return { name: tool.action, input: { ...file, text: step.change, paint: null } }
+      // place vai junto: quem roda o passo (frames:agent-step) acha a coisa na imagem e pinta só ela.
+      return { name: tool.action, input: { ...file, text: step.change, paint: null }, ...(step.place ? { place: String(step.place) } : {}) }
     case 'upscale':
       return { name: tool.action, input: { ...file, factor: step.factor ?? 2 } }
     case 'cutout':
@@ -679,4 +684,24 @@ export function toAction(step, source, prefs = {}) {
     default:
       throw new Error(`Unknown tool: ${step.tool}`)
   }
+}
+
+/**
+ * O plano sem um passo, para a pessoa tirar o que não quer antes de rodar: os passos depois dele que partiam dele passam a partir
+ * de onde ele partia, e os números dos seguintes descem um.
+ * @param {Plan} plan @param {number} index 0 é o primeiro @returns {Plan}
+ */
+export function dropStep(plan, index) {
+  const gone = plan.steps[index]
+  const steps = plan.steps
+    .filter((_, i) => i !== index)
+    .map(s => {
+      if (typeof s.from !== 'number') return s
+      if (s.from === index + 1) {
+        const { from: _, ...rest } = s
+        return gone?.from !== undefined ? { ...s, from: gone.from } : /** @type {Step} */ (rest)
+      }
+      return s.from > index + 1 ? { ...s, from: s.from - 1 } : s
+    })
+  return { ...plan, steps }
 }

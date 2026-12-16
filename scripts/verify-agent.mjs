@@ -116,7 +116,11 @@ try {
   await waitFor('sem imagem aberta', `!document.querySelector('.agent-open')`, 5)
   const none = await ask('amplia 2x')
   console.log('sem imagem:', JSON.stringify(none))
-  fail(!none.steps.length && /Abra uma imagem antes/.test(none.reply) && !none.error, `Sem imagem aberta: pedir para abrir uma, sem passos (veio: ${none.reply}).`)
+  // Com resultados do pedido anterior na conversa, ampliar o último também é uma leitura certa (como faria o ChatGPT): só não pode
+  // inventar uma imagem aberta. O que não pode: passo que parte de "open" ou erro.
+  const asked = !none.steps.length && /Abra uma imagem antes/.test(none.reply)
+  const usedLast = none.steps.length === 1 && /^Ampliar 2x · a partir do resultado anterior/.test(none.steps[0])
+  fail((asked || usedLast) && !none.error, `Sem imagem aberta: pedir para abrir uma, ou ampliar o resultado anterior (veio: ${none.reply} | ${none.steps.join(' | ')}).`)
   await sleep(500)
   await shot('93-agente-conversa')
 

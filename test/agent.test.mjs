@@ -314,3 +314,26 @@ test('o que falta, com mais de um: abrir uma imagem antes do Klein', async () =>
   const made = await makePlan('make it night', neither, async () => answers[n++] ?? answers[1])
   assert.equal(made.lack, 'open')
 })
+
+test('edição de uma coisa só: place vai junto até quem roda o passo; em outra língua, volta para corrigir', async () => {
+  const { readPlan, toAction } = await import('../src/engine/agent.mjs')
+  const s = { lang: 'English', open: { title: 'a cup', width: 1024, height: 1024, kind: 'image' }, video: false }
+  const ok = readPlan(JSON.stringify({ reply: 'ok', steps: [{ tool: 'edit', from: 'open', change: 'make the cup red, keep everything else unchanged', place: 'the cup' }] }), s)
+  assert.equal(ok.plan.steps[0].place, 'the cup')
+  const call = toAction(ok.plan.steps[0], 'a.png')
+  assert.equal(call.place, 'the cup')
+  assert.equal(call.input.paint, null, 'a pintura vem depois, do SAM')
+  assert.equal(toAction({ tool: 'edit', change: 'make it winter' }, 'a.png').place, undefined)
+  const foreign = readPlan(JSON.stringify({ reply: 'ok', steps: [{ tool: 'edit', from: 'open', change: 'make the cup red', place: 'una taza con flores del jardín' }] }), s)
+  assert.ok((foreign.errors ?? []).some(e => /place/.test(e)), 'place em espanhol volta para o modelo')
+})
+
+test('plano editável: tirar um passo acerta o "from" dos seguintes', async () => {
+  const { dropStep } = await import('../src/engine/agent.mjs')
+  const plan = { reply: 'ok', steps: [{ tool: 'image', prompt: 'a fox' }, { tool: 'upscale', from: 1, factor: 2 }, { tool: 'cutout', from: 2 }, { tool: 'expand', from: 1 }] }
+  const out = dropStep(plan, 1).steps
+  assert.deepEqual(out.map(s => [s.tool, s.from]), [['image', undefined], ['cutout', 1], ['expand', 1]], 'quem partia do tirado parte de onde ele partia')
+  const first = dropStep(plan, 0).steps
+  assert.equal(first[0].from, undefined, 'partia do primeiro, que saiu: fica sem from (e a conferência do passo recusa)')
+  assert.deepEqual(dropStep({ reply: 'ok', steps: [{ tool: 'edit', from: 'open', change: 'x' }, { tool: 'upscale', from: 1 }] }, 0).steps[0].from, 'open')
+})

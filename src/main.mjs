@@ -17,7 +17,7 @@ import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_TEMPLATE
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { bounds, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, pastePrompt, roomAround } from './engine/edit.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
-import { PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
+import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
 import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
 import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
@@ -2086,6 +2086,11 @@ createAction(
     input: obj({ step: anyObject, source: orNull(str(300)), template: orNull(str(200)), model: str(500) }, ['step']),
   },
   async ({ step, source, template, model }, { job }) => {
+    // A pessoa mudou o texto do passo antes de rodar, talvez no idioma dela: vai para o inglês antes da conferência.
+    if (step?.edited) {
+      for (const k of ['prompt', 'change', 'text']) if (typeof step[k] === 'string' && step[k].trim()) step[k] = await job.english(step[k], String(template ?? EDIT_TEMPLATE), { edit: k === 'change' })
+      delete step.edited
+    }
     // O passo passa de novo pela conferência do plano, sozinho: "from" já virou o arquivo.
     const alone = { ...step, ...(step?.from !== undefined ? { from: 'open' } : {}) }
     // Passo sem "from" não parte de nada: um arquivo mandado junto é ignorado (um vídeo viraria o primeiro quadro).
@@ -2105,9 +2110,38 @@ createAction(
       await boot()
       call.input.imageName = await uploadImage(new Uint8Array(readFileSync(outputFile(call.frame))), 'frames_agente', 200)
     }
+    // Edição de uma coisa só ("the cup"): com o SAM no PC, ele acha a coisa e ela vira a pintura, e a edição ganha o recorte e
+    // o zoom do Editar. Sem o SAM, ou se ele não achar, a edição vale para a imagem toda, como antes.
+    if (call.name === 'tools.edit' && call.place && file) {
+      const paint = await placePaint(file, call.place, job).catch(err => {
+        writeLog(`Agent: could not find "${call.place}": ${inEnglish(err instanceof Error ? err.message : String(err))}`)
+        return null
+      })
+      if (paint) call.input.paint = paint
+    }
     return actions.call(call.name, call.input, { origin: 'agent', job, confirm: askWindow })
   },
 )
+
+/**
+ * A pintura de uma edição do Agente: a coisa descrita, achada pelo SAM 3.1 na imagem do histórico (PNG, branco onde mudar).
+ * Null sem o SAM, ou quando a máscara não serve (vazia, ou quase a imagem toda).
+ * @param {string} file @param {string} place em inglês @param {{ run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>> }> }} job
+ */
+async function placePaint(file, place, job) {
+  const have = await installed(['checkpoints'])
+  if (!have.get('checkpoints')?.has(PICK_MODEL.name)) return null
+  const image = await uploadImage(new Uint8Array(readFileSync(outputFile(file))), 'frames_agente', 200)
+  const { outputs } = await job.run(findPrompt(image, place))
+  const mask = outputs.find(o => /\.png$/i.test(o.filename))
+  if (!mask) return null
+  const { data, width, height } = pixelsOf(mask.bytes)
+  let on = 0
+  for (let i = 0; i < data.length; i += 4) if (data[i] > 127) on++
+  const share = on / (width * height)
+  writeLog(`Agent: found "${place}" on ${Math.round(share * 1000) / 10}% of the image.`)
+  return share > 0.002 && share < 0.9 ? new Uint8Array(mask.bytes) : null
+}
 
 // Referências (src/engine/reference.mjs): imagem nova guiada por 1 a 3 fotos, cada uma com um papel. Cada foto é do histórico
 // (file), do PC (image, com nome e tamanho) ou, na variação, a mesma de antes (imageName, já na pasta de entrada).

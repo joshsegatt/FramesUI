@@ -930,5 +930,8 @@
     "other": "{0} версии"
   },
   "Edit · {0} versions": "Изменить · {0} версии",
-  "The edit did not come out. Try again.": "Изменение не получилось. Попробуйте ещё раз."
+  "The edit did not come out. Try again.": "Изменение не получилось. Попробуйте ещё раз.",
+  "Text of step {0}": "Текст шага {0}",
+  "Remove this step": "Убрать этот шаг",
+  "Remove step {0}": "Убрать шаг {0}"
 }

@@ -44,3 +44,16 @@ export const pickPrompt = (image, x, y) => ({
   find: { class_type: 'SAM3_Detect', inputs: { model: ['model', 0], image: ['in', 0], positive_coords: ['point', 0], threshold: 0.5, refine_iterations: 2, individual_masks: false } },
   ...preview(['find', 0]),
 })
+
+/**
+ * A coisa descrita em texto (em inglês, "the cup"), pelo SAM 3.1: o modelo de texto dele vem no mesmo arquivo. É o que o Agente
+ * usa para pintar só o que muda numa edição.
+ * @param {string} image @param {string} text @returns {Prompt}
+ */
+export const findPrompt = (image, text) => ({
+  in: { class_type: 'LoadImage', inputs: { image } },
+  model: { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: PICK_MODEL.name } },
+  what: { class_type: 'CLIPTextEncode', inputs: { clip: ['model', 1], text } },
+  find: { class_type: 'SAM3_Detect', inputs: { model: ['model', 0], image: ['in', 0], conditioning: ['what', 0], threshold: 0.5, refine_iterations: 2, individual_masks: false } },
+  ...preview(['find', 0]),
+})

@@ -271,6 +271,10 @@ export interface AgentStep {
   light?: Light
   /** Referência: o que manter da imagem (ref). */
   kind?: 'character' | 'style' | 'product'
+  /** Edição de uma coisa só: o que muda ("the cup"), achado pelo SAM na hora de rodar. */
+  place?: string
+  /** A pessoa mudou o texto antes de rodar: pode estar no idioma dela (o passo traduz antes). */
+  edited?: boolean
 }
 export interface AgentPlan {
   reply: string
