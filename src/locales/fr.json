@@ -891,5 +891,11 @@
   "From the front": "De face",
   "From behind": "De derrière",
   "Where the original goes": "Où va l’original",
-  "Where the light comes from": "D’où vient la lumière"
+  "Where the light comes from": "D’où vient la lumière",
+  "How many versions": "Combien de versions",
+  "{0} versions": {
+    "one": "{0} version",
+    "other": "{0} versions"
+  },
+  "Edit · {0} versions": "Modifier · {0} versions"
 }

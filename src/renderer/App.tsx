@@ -331,6 +331,7 @@ export function App() {
   const moreButton = useRef<HTMLButtonElement>(null)
   const [editing, setEditing] = useState<{ from: Entry | Photo; url: string; strokes: Stroke[] } | null>(null)
   const [editText, setEditText] = useState('')
+  const [editCount, setEditCount] = useState(1)
   // Extensão para abrir em destaque na tela Extensões (vinda do editor: "este fluxo precisa da extensão X").
   const [extFocus, setExtFocus] = useState<string | null>(null)
   // Modo App: um fluxo pronto aberto no modo simples, com os controles dele no painel.
@@ -853,7 +854,9 @@ export function App() {
     const { from, strokes } = editing
     const text = editText.trim()
     const paint = await paintPng(strokes, from.width, from.height)
-    const ok = await useTool(from, tr('Editing'), tr('Edit: {0}', text), (run, source) => window.api.edit(run, { ...source, text, paint }))
+    // Várias versões: cada uma entra na fila com outra seed; basta uma dar certo para a pintura sair.
+    const runs = Array.from({ length: editCount }, () => useTool(from, tr('Editing'), tr('Edit: {0}', text), (run, source) => window.api.edit(run, { ...source, text, paint })))
+    const ok = (await Promise.all(runs)).some(Boolean)
     // Falhou ou foi cancelada: a pintura e o texto continuam lá para tentar de novo.
     if (ok)
       setEditing(now => {
@@ -2656,10 +2659,20 @@ export function App() {
                   </button>
                 )}
                 {editOpen ? (
-                  <button className="btn primary" onClick={() => runEdit()} disabled={!canEdit}>
-                    <Icon>{icons.edit}</Icon>
-                    {tr('Edit')}
-                  </button>
+                  <>
+                    {/* Quantas versões da mesma edição, cada uma com outra seed: aparecem lado a lado na faixa de versões. */}
+                    <div className="tabs slide edit-count" role="group" aria-label={tr('How many versions')} style={{ '--i': [1, 2, 4].indexOf(editCount), '--n': 3 } as CSSProperties}>
+                      {[1, 2, 4].map(n => (
+                        <button key={n} aria-pressed={editCount === n} onClick={() => setEditCount(n)} title={trn(n, '{0} version', '{0} versions')}>
+                          {num(n)}
+                        </button>
+                      ))}
+                    </div>
+                    <button className="btn primary" onClick={() => runEdit()} disabled={!canEdit}>
+                      <Icon>{icons.edit}</Icon>
+                      {editCount > 1 ? tr('Edit · {0} versions', editCount) : tr('Edit')}
+                    </button>
+                  </>
                 ) : (
                 <button className="btn primary" onClick={() => generate()} disabled={!canGenerate}>
                   <Icon weight="fill">{icons.play}</Icon>

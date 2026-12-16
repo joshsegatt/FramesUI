@@ -876,5 +876,10 @@
   "From the front": "正面から",
   "From behind": "後ろから",
   "Where the original goes": "元の画像の位置",
-  "Where the light comes from": "光の向き"
+  "Where the light comes from": "光の向き",
+  "How many versions": "バージョンの数",
+  "{0} versions": {
+    "other": "{0} 件のバージョン"
+  },
+  "Edit · {0} versions": "編集 · {0} 件"
 }

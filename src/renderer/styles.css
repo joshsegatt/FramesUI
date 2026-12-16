@@ -4696,3 +4696,13 @@ input[type='checkbox']:checked {
   gap: 4px;
   margin: 2px 0 10px;
 }
+
+/* Editar: 1, 2 ou 4 versões, ao lado do botão. */
+.composer .edit-count {
+  width: 108px;
+  height: 40px;
+  flex: none;
+}
+.composer .edit-count button {
+  font-variant-numeric: tabular-nums;
+}

@@ -876,5 +876,10 @@
   "From the front": "从正面",
   "From behind": "从背后",
   "Where the original goes": "原图位置",
-  "Where the light comes from": "光线方向"
+  "Where the light comes from": "光线方向",
+  "How many versions": "几个版本",
+  "{0} versions": {
+    "other": "{0} 个版本"
+  },
+  "Edit · {0} versions": "编辑 · {0} 个版本"
 }

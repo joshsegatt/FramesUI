@@ -921,5 +921,13 @@
   "From the front": "Спереди",
   "From behind": "Сзади",
   "Where the original goes": "Где будет оригинал",
-  "Where the light comes from": "Откуда свет"
+  "Where the light comes from": "Откуда свет",
+  "How many versions": "Сколько версий",
+  "{0} versions": {
+    "one": "{0} версия",
+    "few": "{0} версии",
+    "many": "{0} версий",
+    "other": "{0} версии"
+  },
+  "Edit · {0} versions": "Изменить · {0} версии"
 }
