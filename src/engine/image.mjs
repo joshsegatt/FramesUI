@@ -74,6 +74,71 @@ export const LIGHTER = /** @type {Record<string, { folder: string, file: string 
   'qwen_3_4b.safetensors': { folder: 'text_encoders', file: 'qwen_3_4b_fp8_mixed.safetensors' },
 })
 
+const HF = 'https://huggingface.co'
+/**
+ * Versão de um arquivo para a placa (Fase 3, testes de 2026-12-16 numa RTX 5070 Ti, mesma seed e mesmo pedido):
+ * - fp4: NVFP4 só nas RTX 50, que calculam em 4 bits (nas outras o motor desfaz os pesos e perde a vantagem). Z-Image Turbo: 3,9 s
+ *   e 11,2 GB de memória contra 5,7 s e 13,4 GB, e a imagem sai igual (rosto, texto da placa). SeedVR2 3B: 3,7 s e 3,8 GB contra
+ *   4,3 s e 5,1 GB, detalhe igual. O FLUX.2 Klein em NVFP4 ficou de fora: na edição com texto, pôs a placa duas vezes, uma errada.
+ * - small: o leitor de texto do Z-Image em 4 bits (3,5 GB em vez de 5,6) nas placas NVIDIA de até 8 GB; a imagem muda a composição
+ *   como outra seed, sem perder qualidade. Fica fora das AMD até a prova numa delas.
+ * O arquivo do fluxo continua sendo o nome que vale: a troca acontece no pedido, e só com a versão no disco (ou no download).
+ * only: os fluxos em que a troca foi provada (o mesmo leitor de texto serve ao Editar, que não foi testado com o de 4 bits).
+ */
+export const CARD_FILES = /** @type {Record<string, { folder: string, file: string, url: string, card: 'fp4' | 'small', only?: string[] }>} */ ({
+  'z_image_turbo_int8_convrot.safetensors': { folder: 'diffusion_models', file: 'z_image_turbo_nvfp4.safetensors', url: `${HF}/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/diffusion_models/z_image_turbo_nvfp4.safetensors`, card: 'fp4' },
+  'seedvr2_3b_int8_convrot.safetensors': { folder: 'diffusion_models', file: 'seedvr2_3b_nvfp4.safetensors', url: `${HF}/Comfy-Org/SeedVR2/resolve/main/diffusion_models/seedvr2_3b_nvfp4.safetensors`, card: 'fp4' },
+  'qwen_3_4b_fp8_mixed.safetensors': { folder: 'text_encoders', file: 'qwen_3_4b_fp4_mixed.safetensors', url: `${HF}/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/text_encoders/qwen_3_4b_fp4_mixed.safetensors`, card: 'small', only: ['image_z_image_turbo_int8', 'image_z_image_turbo'] },
+})
+
+/**
+ * O que a placa aproveita: fp4 (RTX 50) e small (NVIDIA de até 8 GB). Pelo nome que o motor dá à placa.
+ * @param {string} gpu @param {number} vramGb @returns {('fp4' | 'small')[]}
+ */
+export function cardKinds(gpu, vramGb) {
+  const nvidia = /NVIDIA|GeForce|RTX/i.test(gpu)
+  /** @type {('fp4' | 'small')[]} */
+  const kinds = []
+  if (nvidia && /RTX\s*50\d0/i.test(gpu)) kinds.push('fp4')
+  if (nvidia && vramGb > 0 && vramGb <= 8) kinds.push('small')
+  return kinds
+}
+
+/**
+ * Trocas que valem para esta placa: arquivo do fluxo -> versão da placa, só com a versão no disco.
+ * @param {('fp4' | 'small')[]} kinds @param {(folder: string, file: string) => boolean} has @param {string} [template] o fluxo (sem ele, só as trocas que valem em todo fluxo)
+ * @returns {Record<string, string>}
+ */
+export function cardSwaps(kinds, has, template) {
+  /** @type {Record<string, string>} */
+  const out = {}
+  for (const [file, v] of Object.entries(CARD_FILES)) if (cardFits(v, kinds, template) && has(v.folder, v.file)) out[file] = v.file
+  return out
+}
+
+/**
+ * O arquivo a baixar nesta placa: a versão dela, quando há uma; senão, o do fluxo.
+ * @template {{ name: string, url: string, directory: string }} M @param {M} m @param {('fp4' | 'small')[]} kinds @param {string} [template] @returns {M}
+ */
+export function forCard(m, kinds, template) {
+  const v = CARD_FILES[m.name]
+  return v && cardFits(v, kinds, template) ? { ...m, name: v.file, url: v.url } : m
+}
+
+/** A versão vale para esta placa e este fluxo. @param {{ card: 'fp4' | 'small', only?: string[] }} v @param {('fp4' | 'small')[]} kinds @param {string} [template] */
+const cardFits = (v, kinds, template) => kinds.includes(v.card) && (!v.only || (!!template && v.only.includes(template)))
+
+/**
+ * Troca nomes de arquivo nas entradas de um pedido ao motor (o Ampliar monta o pedido sem fluxo pronto).
+ * @param {Prompt} prompt @param {Record<string, string>} swaps @returns {Prompt}
+ */
+export function swapFiles(prompt, swaps) {
+  if (!Object.keys(swaps).length) return prompt
+  const out = structuredClone(prompt)
+  for (const node of Object.values(out)) for (const [k, v] of Object.entries(node.inputs)) if (typeof v === 'string' && swaps[v]) node.inputs[k] = swaps[v]
+  return out
+}
+
 /**
  * Fluxo pronto com dois caminhos, um desligado: com o arquivo do caminho ligado fora do PC e o do outro no disco (ele ou a versão
  * leve), liga o outro. O FLUX.2 Klein vem com o base ligado (7,7 GB, 20 passos) e o destilado desligado: o destilado é o do Editar,

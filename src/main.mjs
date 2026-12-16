@@ -13,7 +13,7 @@ import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, pngHa
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
-import { adjustImage, branchSkips, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, LIGHTER, lighterSwaps, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, usedModels, withBranch, withLighter } from './engine/image.mjs'
+import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, LIGHTER, lighterSwaps, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, swapFiles, usedModels, withBranch, withLighter } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { bounds, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, pastePrompt, roomAround } from './engine/edit.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
@@ -754,14 +754,25 @@ const snap = n => Math.max(512, Math.round(n / 64) * 64)
 
 /** O arquivo está na pasta de modelos do FramesUI. @param {string} folder @param {string} file */
 const onDisk = (folder, file) => existsSync(path.join(data, 'models', folder, file))
-/** Trocas por versão mais leve que valem agora (lighterSwaps). */
-const swapsNow = () => lighterSwaps(onDisk)
+/** O que esta placa aproveita (cardKinds): NVFP4 nas RTX 50, leitor de texto em 4 bits nas NVIDIA de até 8 GB. */
+const cardNow = () => {
+  const s = readSettings()
+  return cardKinds(s.gpu, s.vramGb)
+}
+/**
+ * Trocas que valem agora: a versão da placa (cardSwaps) e a versão mais leve que outra ferramenta já baixou (lighterSwaps).
+ * @param {string} [template] o fluxo; sem ele, só as trocas que valem em qualquer fluxo
+ */
+const swapsNow = template => ({ ...cardSwaps(cardNow(), onDisk, template), ...lighterSwaps(onDisk) })
 
 /**
  * O arquivo do fluxo está no PC, ele ou a versão leve que o fluxo passa a usar (withLighter).
- * @param {Map<string, Set<string>>} have @param {{ name: string, directory: string }} m
+ * @param {Map<string, Set<string>>} have @param {{ name: string, directory: string }} m @param {string} [template]
  */
-const isThere = (have, m) => !!have.get(m.directory)?.has(m.name) || !!(swapsNow()[m.name] && have.get(m.directory)?.has(swapsNow()[m.name]))
+const isThere = (have, m, template) => {
+  const swap = swapsNow(template)[m.name]
+  return !!have.get(m.directory)?.has(m.name) || !!(swap && have.get(m.directory)?.has(swap))
+}
 
 /**
  * Fluxo que roda pelo outro caminho (branchSkips): o arquivo do caminho desligado não falta, e o tamanho é o dos arquivos que ele
@@ -771,7 +782,7 @@ const isThere = (have, m) => !!have.get(m.directory)?.has(m.name) || !!(swapsNow
 const asRuns = t => {
   const skip = branchSkips(t.name, onDisk)
   if (!skip.length) return { models: t.models, size: t.size }
-  const swaps = swapsNow()
+  const swaps = swapsNow(t.name)
   const models = t.models.filter(m => !skip.includes(m.name))
   const files = models.map(m => path.join(data, 'models', m.directory, swaps[m.name] ?? m.name))
   // Falta algum arquivo: o tamanho do índice (maior, mas nunca menor que o download de verdade).
@@ -779,11 +790,11 @@ const asRuns = t => {
   return { models, size: files.reduce((sum, f) => sum + statSync(f).size, 0) }
 }
 /** Fluxo pronto como veio com o motor, com a versão leve de um arquivo quando só ela está no PC (withLighter). @param {string} name */
-const readTemplate = name => withLighter(withBranch(name, JSON.parse(readFileSync(path.join(templatesDir, `${name}.json`), 'utf8')), onDisk), swapsNow())
+const readTemplate = name => withLighter(withBranch(name, JSON.parse(readFileSync(path.join(templatesDir, `${name}.json`), 'utf8')), onDisk), swapsNow(name))
 
 /** Arquivos que a aba Imagem usa deste fluxo (menos que o fluxo inteiro quando ele traz um modelo que reescreve o texto). @param {Template} t @param {Record<string, any>} known */
 const imageFiles = (t, known) => {
-  const swaps = swapsNow()
+  const swaps = swapsNow(t.name)
   const models = t.models.map(m => (swaps[m.name] ? { ...m, name: swaps[m.name] } : m))
   return usedModels(imagePrompt(readTemplate(t.name), known, { prompt: 'x', width: 1024, height: 1024, batch: 1, seed: 0 }).prompt, models)
 }
@@ -1225,7 +1236,7 @@ action('frames:templates', { name: 'templates.list', description: 'Ready-made wo
   return list.map(t => ({
     ...t,
     ...asRuns(t),
-    models: asRuns(t).models.map(m => ({ name: m.name, directory: m.directory, installed: isThere(have, m) })),
+    models: asRuns(t).models.map(m => ({ name: m.name, directory: m.directory, installed: isThere(have, m, t.name) })),
     // Imagem de exemplo que não veio com o motor: o usuário escolhe a dele no editor.
     inputs: t.inputs.filter(f => !thumbFiles().has(f) && !existsSync(path.join(inputDir, path.basename(f)))),
   }))
@@ -1254,7 +1265,7 @@ async function appTemplate(name) {
   if (!t) throw new Error(tr('Template not found.'))
   if (!t.app) throw new Error(t.appReason ?? tr('This workflow does not open in simple mode.'))
   const have = await installed(t.models.map(m => m.directory))
-  const missing = asRuns(t).models.filter(m => !isThere(have, m))
+  const missing = asRuns(t).models.filter(m => !isThere(have, m, t.name))
   return { t, missing }
 }
 
@@ -1403,7 +1414,9 @@ action(
   try {
     const have = await installed([...t.models.map(m => m.directory), 'text_encoders'])
     const files = simple && t.name === EDIT_TEMPLATE ? (await editFiles()).files : simple && IMAGE_TEMPLATES.includes(t.name) ? imageFiles(t, await knownNodes()) : asRuns(t).models
-    const missing = files.filter(m => !have.get(m.directory)?.has(m.name))
+    // Falta o arquivo: baixa a versão desta placa, quando há uma (cardKinds). O que já está no disco continua valendo.
+    const kinds = cardNow()
+    const missing = files.filter(m => !have.get(m.directory)?.has(m.name)).map(m => forCard(m, kinds, t.name)).filter(m => !have.get(m.directory)?.has(m.name))
     for (const [i, m] of missing.entries()) {
       const key = path.join(m.directory, m.name)
       // Outro fluxo já baixa este arquivo: espera ele; depois o arquivo pronto não é baixado de novo.
@@ -1439,7 +1452,7 @@ action('frames:video-status', { name: 'video.status', description: 'Whether the 
   const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
   if (!t) return { available: false, ready: false, missing: [], size: 0 }
   const have = await installed(t.models.map(m => m.directory))
-  const missing = t.models.filter(m => !isThere(have, m)).map(m => m.name)
+  const missing = t.models.filter(m => !isThere(have, m, t.name)).map(m => m.name)
   return { available: true, ready: !missing.length, missing, size: t.size, template: t.name }
 })
 
@@ -1535,7 +1548,7 @@ const toolInfo = async (/** @type {string} */ template) => {
   const t = (await loadTemplates()).find(x => x.name === template)
   if (!t) return null
   const have = await installed(t.models.map(m => m.directory))
-  return { template: t.name, size: t.size, missing: t.models.filter(m => !isThere(have, m)).length }
+  return { template: t.name, size: t.size, missing: t.models.filter(m => !isThere(have, m, t.name)).length }
 }
 /** Arquivos do Editar: os do fluxo do motor, com o modelo de texto que já está no PC ou, sem nenhum, o compacto. */
 async function editFiles() {
@@ -1609,7 +1622,7 @@ createAction(
   const image = await uploadImage(bytes, 'frames_ampliar', entry ? 200 : 25)
   const seed = newSeed()
   // PNG com canal de transparência: tipo de cor 4 ou 6 no cabeçalho.
-  const graph = upscalePrompt({ image, factor, seed, alpha: pngHasAlpha(bytes) })
+  const graph = swapFiles(upscalePrompt({ image, factor, seed, alpha: pngHasAlpha(bytes) }), swapsNow())
   return keepToolResult(await run(graph), { tool: 'upscale', factor, prompt: title, seed, model: UPSCALE_MODEL, graph, startImage: image })
   },
 )

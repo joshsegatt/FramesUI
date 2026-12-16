@@ -83,3 +83,25 @@ test('Klein da aba Imagem: sem o base no PC e com o destilado (ou o fp8 do Edita
   assert.equal(withBranch('image_flux2_klein_text_to_image', template, () => false), template)
   assert.equal(withBranch('image_z_image_turbo', template, fp8), template)
 })
+test('versão da placa: NVFP4 só nas RTX 50; leitor de texto em 4 bits só nas NVIDIA de até 8 GB e só no Z-Image', async () => {
+  const { cardKinds, cardSwaps, forCard, swapFiles } = await import('../src/engine/image.mjs')
+  assert.deepEqual(cardKinds('NVIDIA GeForce RTX 5070 Ti', 16), ['fp4'])
+  assert.deepEqual(cardKinds('NVIDIA GeForce RTX 5060', 8), ['fp4', 'small'])
+  assert.deepEqual(cardKinds('NVIDIA GeForce RTX 4060', 8), ['small'])
+  assert.deepEqual(cardKinds('NVIDIA GeForce RTX 3090', 24), [])
+  assert.deepEqual(cardKinds('AMD Radeon RX 9070', 16), [])
+  assert.deepEqual(cardKinds('AMD Radeon RX 7600', 8), [], 'AMD fica de fora até a prova numa delas')
+  const all = () => true
+  assert.deepEqual(cardSwaps(['fp4'], all), { 'z_image_turbo_int8_convrot.safetensors': 'z_image_turbo_nvfp4.safetensors', 'seedvr2_3b_int8_convrot.safetensors': 'seedvr2_3b_nvfp4.safetensors' })
+  assert.deepEqual(cardSwaps(['fp4'], () => false), {}, 'sem a versão no disco, nada troca')
+  assert.equal(cardSwaps(['small'], all, 'image_z_image_turbo_int8')['qwen_3_4b_fp8_mixed.safetensors'], 'qwen_3_4b_fp4_mixed.safetensors')
+  assert.equal(cardSwaps(['small'], all, 'image_flux2_klein_image_edit_4b_distilled')['qwen_3_4b_fp8_mixed.safetensors'], undefined, 'o Editar não foi provado com ele')
+  assert.equal(cardSwaps(['small'], all)['qwen_3_4b_fp8_mixed.safetensors'], undefined)
+  const m = { name: 'z_image_turbo_int8_convrot.safetensors', url: 'https://huggingface.co/x', directory: 'diffusion_models' }
+  assert.equal(forCard(m, ['fp4']).name, 'z_image_turbo_nvfp4.safetensors')
+  assert.match(forCard(m, ['fp4']).url, /^https:\/\/huggingface\.co\/Comfy-Org\//)
+  assert.equal(forCard(m, []), m)
+  const graph = { model: { class_type: 'UNETLoader', inputs: { unet_name: 'seedvr2_3b_int8_convrot.safetensors', x: ['a', 0] } } }
+  assert.equal(swapFiles(graph, { 'seedvr2_3b_int8_convrot.safetensors': 'seedvr2_3b_nvfp4.safetensors' }).model.inputs.unet_name, 'seedvr2_3b_nvfp4.safetensors')
+  assert.equal(graph.model.inputs.unet_name, 'seedvr2_3b_int8_convrot.safetensors', 'o pedido original não muda')
+})
