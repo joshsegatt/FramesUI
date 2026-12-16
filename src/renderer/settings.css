@@ -1,1 +1,457 @@
 /* settings: página no desenho de 2026-12-16 (folha de componentes do dono). */
+
+/* Título à esquerda e a busca à direita; abas sublinhadas; o conteúdo em duas colunas (as seções e "Este computador", que acompanha a
+   rolagem). */
+.settings {
+  gap: 0;
+  max-width: 1120px;
+  padding: 16px 8px 32px;
+}
+.settings > header {
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.settings > header h1 {
+  font-size: 30px;
+  letter-spacing: -0.03em;
+}
+.set-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 300px);
+  height: var(--control);
+  padding: 0 12px;
+  border-radius: var(--r-s);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  color: var(--text-2);
+  cursor: text;
+  transition: box-shadow 0.2s var(--ease);
+}
+.set-search:focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.set-search svg {
+  flex: none;
+}
+.set-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  outline: 0;
+  color: var(--text);
+  font-size: 14px;
+}
+.set-search input::placeholder {
+  color: var(--text-2);
+}
+.set-search input::-webkit-search-cancel-button {
+  filter: invert(0.7);
+}
+
+.set-tabs {
+  display: flex;
+  gap: 32px;
+  margin-top: 24px;
+  box-shadow: inset 0 -1px 0 var(--divider);
+}
+.set-tabs button {
+  position: relative;
+  padding: 10px 0 14px;
+  color: var(--text-2);
+  font-size: 14.5px;
+  white-space: nowrap;
+  transition: color 0.2s var(--ease);
+}
+.set-tabs button:hover {
+  color: var(--text);
+}
+.set-tabs button[aria-selected='true'] {
+  color: var(--text);
+  font-weight: 600;
+}
+.set-tabs button::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  scale: 0 1;
+  transition: scale 0.25s var(--ease);
+}
+.set-tabs button[aria-selected='true']::after {
+  scale: 1 1;
+}
+.set-tabs button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.set-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 288px;
+  align-items: start;
+  gap: 24px;
+  margin-top: 32px;
+}
+.set-main {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+}
+.set-section {
+  display: grid;
+  gap: 16px;
+}
+.settings .set-section h2 {
+  margin: 0;
+  font-size: 18px;
+}
+/* Na busca, cada seção diz de que aba veio. */
+.set-from {
+  margin-bottom: -12px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+.set-none {
+  color: var(--text-2);
+}
+.settings .error {
+  position: static;
+}
+
+/* Cartão de linhas: nome e descrição à esquerda, o controle à direita, uma divisória entre as linhas à vista. */
+.set-card {
+  padding: 0 24px;
+  border-radius: var(--r-l);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.set-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  padding: 18px 0;
+  text-align: left;
+}
+.set-row:not([hidden]) ~ .set-row:not([hidden]),
+.modes:has(.set-row:not([hidden])) ~ .set-status {
+  box-shadow: inset 0 1px 0 var(--divider);
+}
+label.set-row,
+button.set-row {
+  cursor: pointer;
+}
+.set-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.set-text > b {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.set-desc {
+  max-width: 64ch;
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.set-path {
+  overflow: hidden;
+  margin: 2px 0 4px;
+  color: var(--text);
+  font: 400 12.5px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.set-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 260px;
+}
+
+/* Botões e lista da página no molde dos controles da folha: 38 px, cantos de 9 px, contorno da divisória. */
+.settings .btn {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--r-s);
+  background: var(--nav);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.settings .btn:hover:not(:disabled) {
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.05)), var(--nav);
+}
+.settings .btn.small {
+  min-height: 36px;
+  font-size: 13px;
+}
+.field.lang {
+  width: 200px;
+}
+.field.lang select {
+  height: var(--control);
+  background-color: var(--nav);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+
+/* Interruptor da folha: trilho laranja e botão branco ligado; trilho da divisória desligado. */
+.settings .switch .track {
+  width: 40px;
+  height: 24px;
+}
+.settings .switch .track::after {
+  width: 20px;
+  height: 20px;
+}
+.settings .switch input:checked + .track::after {
+  transform: translateX(16px);
+}
+.set-row .switch {
+  gap: 0;
+}
+
+/* Modo de memória: uma linha por modo, com o marcador de rádio à direita (anel vazio; o escolhido, laranja com miolo). */
+.modes {
+  display: grid;
+}
+.modes .set-row:disabled {
+  cursor: progress;
+}
+.set-radio {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--text-3);
+  transition: box-shadow 0.2s var(--ease);
+}
+.modes .set-row:hover:not(:disabled) .set-radio {
+  box-shadow: inset 0 0 0 1.5px var(--text-2);
+}
+.modes .set-row[aria-checked='true'] .set-radio {
+  box-shadow: inset 0 0 0 6px var(--accent);
+}
+.modes .set-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--r-s);
+}
+.set-status {
+  padding: 14px 0 16px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.set-memory {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+.set-memory li {
+  padding-left: 14px;
+  position: relative;
+}
+.set-memory li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.6em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+.set-count {
+  align-self: start;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+/* Agentes de fora (Agents.tsx) dentro do cartão: o título e o texto como a primeira linha, a chave como linha com o interruptor à
+   direita, e cada parte seguinte separada pela divisória. */
+.set-mcp .agents {
+  gap: 0;
+  justify-items: stretch;
+  padding: 18px 0;
+}
+.set-mcp .agents > h2 {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.set-mcp .agents > .muted {
+  max-width: 64ch;
+  margin-top: 4px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.set-mcp .agents > .switch {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 18px;
+  padding-top: 18px;
+  box-shadow: inset 0 1px 0 var(--divider);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+.set-mcp .agents > .switch + .muted {
+  margin-top: 8px;
+}
+.set-mcp .agent-links {
+  margin-top: 12px;
+}
+.set-mcp .agents h3 {
+  margin-top: 18px;
+  padding-top: 18px;
+  box-shadow: inset 0 1px 0 var(--divider);
+  font-size: 15px;
+  font-weight: 600;
+}
+.set-mcp .agents h3 + * {
+  margin-top: 12px;
+}
+.set-mcp .agents .tabs + .muted {
+  margin-top: 12px;
+}
+.set-mcp .agent-setup {
+  margin-top: 8px;
+}
+.set-mcp .agent-setup,
+.set-mcp .agent-activity {
+  background: var(--nav);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+
+/* Este computador: a placa, a memória, o disco e o estado do motor; embaixo, a versão e o diagnóstico. */
+.set-computer {
+  position: sticky;
+  top: 0;
+  display: grid;
+  padding: 4px 22px 22px;
+  border-radius: var(--r-l);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.set-computer h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 20px 0 18px;
+  font-size: 18px;
+}
+.set-computer h2 svg {
+  flex: none;
+  color: var(--text-2);
+}
+.set-fact {
+  display: grid;
+  gap: 4px;
+  padding: 16px 0;
+  box-shadow: inset 0 1px 0 var(--divider);
+}
+.set-fact b {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.set-fact span {
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.set-bar {
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.08);
+  overflow: hidden;
+}
+.set-bar b {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  border-radius: inherit;
+  background: var(--text-2);
+  transition: width 0.6s var(--ease);
+}
+.set-engine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 0;
+  box-shadow: inset 0 1px 0 var(--divider);
+  color: var(--ok);
+  font-size: 13.5px;
+}
+.set-engine .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.set-engine[data-engine='waking'] {
+  color: var(--accent);
+}
+.set-engine[data-engine='asleep'] {
+  color: var(--text-2);
+}
+.set-about {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding-top: 16px;
+  box-shadow: inset 0 1px 0 var(--divider);
+}
+.set-about b {
+  margin-top: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.set-about small {
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.set-version {
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.set-about .btn {
+  margin-top: 6px;
+}
+
+/* Janela estreita: "Este computador" desce para baixo das seções. */
+@media (max-width: 1100px) {
+  .set-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .set-computer {
+    position: static;
+  }
+}

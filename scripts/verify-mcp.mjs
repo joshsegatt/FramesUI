@@ -88,6 +88,8 @@ try {
   console.log('claude code:', claudeLine.replace(/"[^"]*"/g, '"…"'))
   fail(config.env.ELECTRON_RUN_AS_NODE === '1' && existsSync(config.args[0]) && existsSync(config.command), 'O trecho deveria apontar para o executável e a ponte que existem.')
   fail(JSON.parse(readFileSync(settingsFile, 'utf8')).mcp === true, 'Ligar deveria ficar guardado nos ajustes.')
+  await js(`document.querySelector('.settings [data-tab=mcp]')?.click()`)
+  await sleep(300)
   await shot('80-mcp-ajustes')
 
   // A ponte, como o agente abre.
@@ -163,6 +165,7 @@ try {
   const activity = await js(`[...document.querySelectorAll('.agent-activity li')].slice(0, 8).map(li => li.innerText.replace(/\\n/g, ' ')).join(' | ')`)
   console.log('atividade:', activity)
   fail(/models_download não permitido/.test(activity) && /image_generate feito/.test(activity), 'A atividade deveria mostrar o download negado e a geração feita.')
+  await js(`document.querySelector('.settings [data-tab=mcp]')?.click()`)
   await js(`document.querySelector('.settings .agents').scrollIntoView()`)
   await sleep(300)
   await shot('83-mcp-atividade')

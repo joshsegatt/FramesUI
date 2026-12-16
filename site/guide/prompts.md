@@ -37,7 +37,7 @@ Short texts come out best.
 
 The models understand English best, so FramesUI translates your text before generating. It happens on your computer, with a text model that comes with **Z-Image-Turbo** or **Krea-2**. The result shows both: your text and the one in English.
 
-To turn it off, open **Settings** and look for **Write in your language**.
+To turn it off, switch off **Translate prompt** in the panel of the Image tab, or **Translate to English** in **Settings → General**.
 
 ## Change one thing at a time
 

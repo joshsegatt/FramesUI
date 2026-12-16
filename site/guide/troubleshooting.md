@@ -46,7 +46,7 @@ FramesUI already uses several connections. If the speed stays far below what you
 
 ### The graphics card ran out of memory
 
-In this order: close games and other programs that use the card, switch **Resolution** (or **Quality**, in the Video tab) to **Draft**, lower **Count** to 1, and choose **Economy** in **Settings**, under **Graphics card memory**.
+In this order: close games and other programs that use the card, switch **Resolution** (or **Quality**, in the Video tab) to **Draft**, lower **Count** to 1, and choose **Economy** in **Settings → Performance**, under **Graphics card memory**.
 
 ### It is very slow
 
@@ -64,7 +64,7 @@ The result of the edit came out the same. Say it another way, or paint the place
 
 ### My text was not translated
 
-Translation needs a text model that comes with **Z-Image-Turbo** or **Krea-2**. Download one of them, and check in **Settings** if **Write in your language** is on.
+Translation needs a text model that comes with **Z-Image-Turbo** or **Krea-2**. Download one of them, and check in **Settings → General** if **Translate to English** is on.
 
 ### The workflow has a node the engine does not know
 
@@ -90,6 +90,6 @@ The extension stopped it from starting, so FramesUI turned it off. The notice le
 
 ## Copy diagnostics
 
-In **Settings**, and on the error screen, **Copy diagnostics** gathers the versions, your card and the latest errors. It leaves out your folder and your name, and nothing is sent: you paste it.
+In **Settings**, in the **This computer** card, and on the error screen, **Copy diagnostics** gathers the versions, your card and the latest errors. It leaves out your folder and your name, and nothing is sent: you paste it.
 
 [Open an issue](https://github.com/joshsegatt/FramesUI/issues/new) with it, and say what you were doing when it happened.

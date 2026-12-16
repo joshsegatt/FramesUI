@@ -1,21 +1,21 @@
 ---
-description: Ask FramesUI in your own words. The Agent looks at your image, plans the steps with a model on your computer, shows them before anything runs and checks the result.
+description: Ask Cue, the FramesUI agent, in your own words. Cue looks at your image, plans the steps with a model on your computer, shows them before anything runs and checks the result.
 ---
 
 # Agent
 
-The **Agent** turns a request in your own words into steps in FramesUI. For example: "make it night, then remove the background", or "a red fox in the snow, 4 options". It plans with a text model on your computer, shows you the plan, and runs it only when you click. When it's done, it looks at the result and tells you how it came out.
+The **Agent**, called **Cue**, turns a request in your own words into steps in FramesUI. Its mascot, made from the FramesUI mark, follows your mouse, blinks, thinks while the plan is written, works while the steps run and is happy (or sorry) at the end; click it and it hops. For example: "make it night, then remove the background", or "a red fox in the snow, 4 options". It plans with a text model on your computer, shows you the plan, and runs it only when you click. When it's done, it looks at the result and tells you how it came out.
 
 ## How to do it
 
 1. Click **Agent** in the sidebar.
-2. Write what you want, in any of the app's languages, and press **Enter**. Or click one of the ready-made requests. You don't need to write carefully: typos, slang and mixed languages are fine ("qero 1 imgem d um gato d oculos escuros pro insta" works).
+2. Write what you want, in any of the app's languages, and press **Enter**. Or click one of the cards under the text box (**Create a portrait**, **Animate a scene**, **Edit an image**). **Attach** picks an image from the History for Cue to work on. You don't need to write carefully: typos, slang and mixed languages are fine ("qero 1 imgem d um gato d oculos escuros pro insta" works).
 3. Watch it work. Each thing it does gets a line: **Looked at the open image**, **Read "…" on Wikipedia**, **Fixed its plan**. The answer is written as it thinks, and the steps appear one by one.
 4. Read the plan. Each step has the icon of its tool, in the color of what it does (blue creates, teal changes, sand finishes), and says where it starts:
    - **from the open image**: the image shown above the text box, under **Working on**;
    - **from step 1**: the result of an earlier step;
    - **from earlier result 2**: one of the images of your previous request ("upscale the second one").
-5. Change what you want before it runs: the text of each step can be edited (in your language too, when **Translate what I write into English before generating** is on in Settings: it is translated before running), and the **×** on a step takes it out. Then click **Run N steps** to start, or **Cancel**.
+5. Change what you want before it runs: the text of each step can be edited (in your language too, when **Translate to English** is on in **Settings → General**: it is translated before running), and the **×** on a step takes it out. Then click **Run N steps** to start, or **Cancel**.
 
 The steps go to the queue like any other generation. While a step runs, it shows the engine's preview and how many steps are left; each result then appears in the plan. Click a result to open it in the Image tab. **Stop** cancels the step that is running and skips the rest. If a step fails, **Try again** (or **Try again from step N**) runs it again, keeping what the steps before it made.
 
@@ -79,7 +79,7 @@ When you open the Agent, it works on the image that was in the Image tab. After 
 ## Good to know
 
 - The plan is made on your computer with a text model that comes with the image models: Qwen3-VL 4B, which planned best in our tests. Without it, the Agent uses another one you have, like Qwen3-VL 8B (on cards with 12 GB or more) or Qwen 3. There is nothing extra to download. A plan takes about a second.
-- **Run plans without asking** skips the confirmation. Even then, the Agent can only create: it never downloads, deletes or changes settings.
+- **Run plans without asking** (in the **Review before running** menu under the text box, or in **Settings → Agent**) skips the confirmation. Even then, the Agent can only create: it never downloads, deletes or changes settings.
 - If you ask for something it can't do, it answers without steps.
 - **New chat** starts a new conversation; the old one stays under **Chats**. Results stay in the [History](./data).
 - Agents outside the app, like Claude Code, connect through [MCP](./agents).

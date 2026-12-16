@@ -18,7 +18,9 @@ import {
   TrashIcon,
   ArrowsOutSimpleIcon,
   ArrowUpIcon,
+  ArrowUpRightIcon,
   BookOpenTextIcon,
+  CaretDownIcon,
   CheckIcon,
   CheckSquareOffsetIcon,
   EyeIcon,
@@ -29,12 +31,15 @@ import {
   NotePencilIcon,
   PencilSimpleIcon,
   PlayIcon,
+  PlusIcon,
   QuestionIcon,
   ScissorsIcon,
   SealCheckIcon,
+  SlidersHorizontalIcon,
   StopIcon,
   SunHorizonIcon,
   UserFocusIcon,
+  VideoCameraIcon,
   WarningCircleIcon,
   WrenchIcon,
   XIcon,
@@ -42,7 +47,10 @@ import {
 } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Thumb } from './Gallery'
-import { NavIcon } from './NavIcon'
+import { Cue, type CueMood } from './Cue'
+import portrait from './assets/styles/editorial.jpg'
+import scene from './assets/styles/cinema.jpg'
+import house from './assets/styles/casa.jpg'
 import { formatLabel, lightLabel } from './Retouch'
 import { newRun, STAGES, type Run } from './queue'
 import { getLang, msg, num, tr, trn } from '../i18n.mjs'
@@ -119,12 +127,34 @@ const CHECKED: AgentTool[] = ['edit', 'text', 'backdrop', 'relight', 'expand', '
 /** O que o agente faz enquanto pensa: família neutra. */
 const THINK_ICON: Record<AgentActivityRow['kind'], Icon> = { look: EyeIcon, lookup: BookOpenTextIcon, repair: WrenchIcon, pick: CheckSquareOffsetIcon, review: SealCheckIcon, remember: BookmarkSimpleIcon, check: SealCheckIcon }
 
-const SUGGESTIONS: { text: string; tool: AgentTool | null; needsOpen?: boolean }[] = [
-  { text: msg('A red fox in the snow, 4 options'), tool: 'image' },
-  { text: msg('Make it night, then upscale 2x'), tool: 'relight', needsOpen: true },
-  { text: msg('Make it vertical and remove the background'), tool: 'expand', needsOpen: true },
-  { text: msg('What is in this image?'), tool: null, needsOpen: true },
+/** O nome do agente na tela. Nome próprio: não se traduz. */
+const NAME = 'Cue'
+
+/**
+ * Começo sem imagem aberta: três cartões com imagem feita no próprio motor (origem em assets/styles/origem.json). Os dois primeiros
+ * mandam o pedido; "Editar uma imagem" abre a escolha da imagem (Anexar), porque editar precisa de uma.
+ */
+const STARTS: { label: string; text: string | null; img: string; icon: Icon }[] = [
+  { label: msg('Create a portrait'), text: msg('A portrait of a woman with short platinum hair, 4 options'), img: portrait, icon: ImageSquareIcon },
+  { label: msg('Animate a scene'), text: msg('A silver coupe on a coastal road at sunset, as a video'), img: scene, icon: VideoCameraIcon },
+  { label: msg('Edit an image'), text: null, img: house, icon: SlidersHorizontalIcon },
 ]
+/** Com uma imagem aberta: pedidos sobre ela. */
+const SUGGESTIONS: { text: string; tool: AgentTool | null }[] = [
+  { text: msg('Make it night, then upscale 2x'), tool: 'relight' },
+  { text: msg('Make it vertical and remove the background'), tool: 'expand' },
+  { text: msg('What is in this image?'), tool: null },
+]
+
+/** O Cue de cada mensagem: pensa, trabalha, comemora ou pede desculpa com o estado dela. */
+function turnMood(t: AgentTurn, last: boolean, listening: boolean, asleep: boolean): CueMood {
+  if (t.state === 'thinking' || t.reviewing) return 'thinking'
+  if (t.state === 'running') return t.choosing ? 'idle' : 'working'
+  if (last && listening) return 'listening'
+  if (t.state === 'error' || (t.review && !t.review.ok)) return 'sorry'
+  if (t.state === 'done') return 'happy'
+  return last && asleep ? 'asleep' : 'idle'
+}
 
 /** O quadrado colorido da ferramenta, com o selo do estado embaixo à direita (rodando: um arco laranja em volta). */
 function ToolTile({ tool, state, label, small }: { tool: AgentTool | null; state?: 'wait' | 'run' | 'done' | 'fail'; label?: string; small?: boolean }) {
@@ -258,6 +288,8 @@ interface Props {
   onOpenChat: (id: string) => void
   onNewChat: () => void
   onDeleteChat: (id: string) => void
+  /** O motor dormindo (memória livre): o Cue dorme junto. */
+  asleep?: boolean
 }
 
 /** Planos que a pessoa mandou parar no meio. Fora do componente: a página fecha quando a pessoa abre um resultado e o plano segue. */
@@ -301,8 +333,14 @@ export function liveTurns(all: AgentTurn[], ev: AgentLive): AgentTurn[] {
   })
 }
 
-export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow, goBack, openCarousel, memory, setMemory, chats, onOpenChat, onNewChat, onDeleteChat }: Props) {
+export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow, goBack, openCarousel, memory, setMemory, chats, onOpenChat, onNewChat, onDeleteChat, asleep = false }: Props) {
   const [text, setText] = useState('')
+  // O campo com o foco: o Cue olha para ele. Também devolve o foco quando o campo troca de lugar (do começo para o pé da conversa).
+  const [focused, setFocused] = useState(false)
+  const hadFocus = useRef(false)
+  // Anexar: os resultados mais novos do Histórico, para o agente trabalhar num deles.
+  const [recent, setRecent] = useState<Entry[] | null>(null)
+  const attach = useRef<HTMLButtonElement>(null)
   // Pinos numerados na imagem aberta ("deixa o 1 vermelho"): somem quando outra imagem abre.
   const [pins, setPins] = useState<AgentPin[]>([])
   const [pinning, setPinning] = useState(false)
@@ -346,6 +384,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     // Um pedido por vez: enquanto um plano roda, o próximo espera (pensar e escolher a imagem dividem o mesmo cancelar).
     // Sem modelo de texto local: Enter não manda (o botão já fica desligado).
     if (!request || busy || running || !info?.brain) return
+    hadFocus.current = document.activeElement === field.current
     setText('')
     stick.current = true
     const history = turns
@@ -545,28 +584,184 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     await window.api.setAgentWeb(on).catch(() => setInfo({ ...info, web: !on }))
   }
 
+  // A caixa troca de lugar ao mandar o primeiro pedido: o foco vai junto.
+  const started = turns.length > 0
+  useEffect(() => {
+    if (hadFocus.current) field.current?.focus()
+    hadFocus.current = false
+  }, [started])
+
   const thinkingFor = (t: AgentTurn) => (t.since ? Math.max(0, Math.floor((now - t.since) / 1000)) : 0)
   const runOf = (id: string | null | undefined) => (id ? runs.find(r => r.id === id) : undefined)
+
+  // A caixa de texto: no começo fica no meio da página, entre a pergunta e os cartões; com conversa, presa embaixo.
+  const composer = (
+      <form
+        className="composer agent-composer"
+        onSubmit={e => {
+          e.preventDefault()
+          void send(text)
+        }}
+      >
+        {open && (
+          <div className="agent-open">
+            <Thumb e={open} />
+            <span>
+              {tr('Working on')}
+              <b>{open.prompt}</b>
+            </span>
+            {open.kind !== 'video' && (
+              <button type="button" className="btn small" aria-pressed={pinning} onClick={() => setPinning(p => !p)} title={tr('Put numbered pins on the image, then say “make 1 red, remove 2”')}>
+                <MapPinIcon size={14} />
+                {pins.length ? tr('Pins · {0}', num(pins.length)) : tr('Pins')}
+              </button>
+            )}
+            <button type="button" className="btn small icon-only" onClick={() => setOpen(null)} aria-label={tr('Stop using this image')} title={tr('Stop using this image')}>
+              <XIcon size={14} />
+            </button>
+          </div>
+        )}
+        {open && pinning && open.kind !== 'video' && (
+          // Clique na imagem põe o próximo número; clique num pino tira. Os números seguem o que a pessoa diz ("o 1", "pin 2").
+          <div className="agent-pins">
+            <div
+              className="agent-pin-board"
+              style={{ aspectRatio: `${open.width} / ${open.height}` }}
+              onClick={e => {
+                if (pins.length >= MAX_PINS) return
+                const box = e.currentTarget.getBoundingClientRect()
+                const n = [1, 2, 3, 4, 5, 6].find(k => !pins.some(p => p.n === k)) ?? pins.length + 1
+                setPins(all => [...all, { n, x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.height }])
+              }}
+            >
+              <img src={`frames://output/${encodeURIComponent(open.file)}`} alt={open.prompt} draggable={false} />
+              {pins.map(p => (
+                <button
+                  key={p.n}
+                  type="button"
+                  className="agent-pin"
+                  style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
+                  onClick={e => {
+                    e.stopPropagation()
+                    setPins(all => all.filter(x => x.n !== p.n))
+                  }}
+                  aria-label={tr('Remove pin {0}', num(p.n))}
+                >
+                  {num(p.n)}
+                </button>
+              ))}
+            </div>
+            <small>{tr('Click to put a pin. Then ask: “make 1 red, remove 2”.')}</small>
+          </div>
+        )}
+        <textarea
+          ref={field}
+          rows={2}
+          value={text}
+          maxLength={2000}
+          placeholder={open ? tr('What should the agent do with this image, or make new?') : tr('Describe your idea or add a reference…')}
+          aria-label={tr('Message to the agent')}
+          onChange={e => setText(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              void send(text)
+            }
+          }}
+        />
+        <div className="composer-row">
+          {/* Anexar: uma imagem do Histórico vira a imagem em que o agente trabalha. */}
+          <button type="button" ref={attach} className="agent-ctl agent-attach" popoverTarget="agent-attach" onClick={() => void window.api.history().then(all => setRecent(all.filter(e => e.tool !== 'loop').slice(0, 12)), () => setRecent([]))}>
+            <PlusIcon size={18} />
+            {tr('Attach')}
+          </button>
+          <div className="menu agent-attach-menu" id="agent-attach" popover="auto">
+            <b>{tr('From the History')}</b>
+            {recent?.length ? (
+              <span className="agent-results">
+                {recent.map((e, k) => (
+                  <button
+                    type="button"
+                    key={e.file}
+                    onClick={ev => {
+                      ;(ev.currentTarget.closest('[popover]') as HTMLElement | null)?.hidePopover()
+                      setOpen(e)
+                    }}
+                    aria-label={tr('Use image {0}', num(k + 1))}
+                    title={e.prompt}
+                  >
+                    <Thumb e={e} />
+                  </button>
+                ))}
+              </span>
+            ) : (
+              recent && <p>{tr('Nothing in the History yet.')}</p>
+            )}
+          </div>
+          {/* Revisar antes ou rodar sem perguntar: o mesmo interruptor de antes, como uma escolha entre dois modos. */}
+          <div className="agent-switch">
+            <button type="button" className="agent-ctl agent-run" popoverTarget="agent-run" title={tr('Plans run as soon as they are ready. The agent can only create: it never downloads, deletes or changes settings.')}>
+              {auto ? tr('Run plans without asking') : tr('Review before running')}
+              <CaretDownIcon className="caret" size={14} weight="bold" aria-hidden="true" />
+            </button>
+            <div className="menu agent-run-menu" id="agent-run" popover="auto" role="radiogroup" aria-label={tr('When the plan runs')}>
+              {[true, false].map(on => (
+                <label key={String(on)}>
+                  <input
+                    type="radio"
+                    name="agent-run"
+                    checked={auto === on}
+                    onChange={e => {
+                      setAuto(on)
+                      localStorage.setItem(AUTO, on ? '1' : '0')
+                      ;(e.currentTarget.closest('[popover]') as HTMLElement | null)?.hidePopover()
+                    }}
+                  />
+                  <span>
+                    <b>{on ? tr('Run plans without asking') : tr('Review before running')}</b>
+                    <small>{on ? tr('Plans run as soon as they are ready. The agent can only create: it never downloads, deletes or changes settings.') : tr('Cue shows the plan and waits for your click.')}</small>
+                  </span>
+                  <CheckIcon className="tick" size={16} weight="bold" aria-hidden="true" />
+                </label>
+              ))}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="agent-web"
+            aria-pressed={!!info?.web}
+            onClick={() => void toggleWeb()}
+            disabled={!info}
+            title={info?.web ? tr('The agent can look things up on Wikipedia. Only the search words leave this computer.') : tr('Let the agent look things up on Wikipedia. Only the search words leave this computer.')}
+          >
+            <GlobeHemisphereWestIcon size={18} />
+            {tr('Wikipedia')}
+          </button>
+          <span className="grow" />
+          {busy ? (
+            <button type="button" className="agent-send" onClick={() => void window.api.agentCancel()} aria-label={tr('Stop')} title={tr('Stop')}>
+              <StopIcon size={16} weight="fill" />
+            </button>
+          ) : (
+            <button className="agent-send" disabled={!text.trim() || !info?.brain || running} aria-label={tr('Send')} title={tr('Send (Enter)')}>
+              <ArrowUpIcon size={18} weight="bold" />
+            </button>
+          )}
+        </div>
+      </form>
+  )
 
   return (
     <section className="page agent">
       <header className="agent-head">
         <h1>{tr('Agent')}</h1>
-        {info && (
-          <span className="agent-brain">
-            {info.brain ? tr('{0} · on this computer', info.brain) : tr('No local text model yet')}
-            {info.sees && (
-              <span title={tr('Sees the open image and checks the results')}>
-                <EyeIcon size={14} aria-label={tr('Sees images')} />
-              </span>
-            )}
-          </span>
-        )}
         <span className="grow" />
         {/* O que o agente lembra (a pessoa pediu): vale para os próximos pedidos; cada item sai com o ×. */}
-        <button className="btn small" popoverTarget="agent-memory" title={tr('What the agent remembers between requests')}>
-          <BookmarkSimpleIcon size={15} />
-          {memory.length ? tr('Remembers {0}', num(memory.length)) : tr('Remembers')}
+        <button className="agent-ctl icon" popoverTarget="agent-memory" title={tr('What the agent remembers between requests')} aria-label={memory.length ? tr('Remembers {0}', num(memory.length)) : tr('Remembers')}>
+          <BookmarkSimpleIcon size={18} />
+          {memory.length > 0 && <i className="agent-count">{num(memory.length)}</i>}
         </button>
         <div className="menu agent-memory" id="agent-memory" popover="auto">
           {memory.length ? (
@@ -586,9 +781,8 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         </div>
         {chats.length > 0 && (
           <>
-            <button className="btn small" popoverTarget="agent-chats" title={tr('Earlier chats')}>
-              <ChatsIcon size={15} />
-              {tr('Chats')}
+            <button className="agent-ctl icon" popoverTarget="agent-chats" title={tr('Earlier chats')} aria-label={tr('Chats')}>
+              <ChatsIcon size={18} />
             </button>
             <div className="menu agent-chats" id="agent-chats" popover="auto">
               {chats.map(ch => (
@@ -611,12 +805,32 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
             </div>
           </>
         )}
-        {turns.length > 0 && (
-          <button className="btn small agent-new" onClick={onNewChat} disabled={busy || running}>
-            <NotePencilIcon size={15} />
-            {tr('New chat')}
-          </button>
+        {/* O modelo que pensa: o nome vem do motor; o menu diz onde roda e o que ele consegue. */}
+        {info && (
+          <>
+            <button className="agent-ctl agent-model" popoverTarget="agent-model">
+              <span className="agent-brain">
+                {info.brain ? tr('{0} · Local', info.brain) : tr('No local text model yet')}
+                {info.sees && <EyeIcon size={16} aria-label={tr('Sees images')} />}
+              </span>
+              <CaretDownIcon className="caret" size={14} weight="bold" aria-hidden="true" />
+            </button>
+            <div className="menu agent-model-menu" id="agent-model" popover="auto">
+              <p>{info.brain ? tr('{0} · on this computer', info.brain) : tr('No local text model yet')}</p>
+              {info.sees && (
+                <p>
+                  <EyeIcon size={14} aria-hidden="true" />
+                  {tr('Sees the open image and checks the results')}
+                </p>
+              )}
+            </div>
+          </>
         )}
+        {/* Sem conversa ainda, já é uma conversa nova: o botão fica, desligado. */}
+        <button className="agent-ctl agent-new" onClick={onNewChat} disabled={!turns.length || busy || running}>
+          <PlusIcon size={18} />
+          {tr('New chat')}
+        </button>
       </header>
 
       <ol
@@ -630,25 +844,47 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
       >
         {!turns.length && (
           <li className="agent-empty">
-            <span className="agent-glyph" aria-hidden="true">
-              <NavIcon name="agent" />
-            </span>
-            <h2>{open ? tr('What should we do with this image?') : tr('What should we make?')}</h2>
-            <p>{tr('Ask in your own words. The agent plans the steps with a model on this computer and shows them to you before anything runs.')}</p>
-            <ul className="agent-suggestions">
-              {SUGGESTIONS.filter(s => open || !s.needsOpen).map(s => (
-                <li key={s.text}>
-                  <button onClick={() => void send(tr(s.text))} disabled={!info?.brain || running}>
-                    <ToolTile tool={s.tool} />
-                    <span>{tr(s.text)}</span>
-                    <ArrowUpIcon className="go" size={14} weight="bold" />
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <Cue mood={asleep ? 'asleep' : focused ? 'listening' : 'idle'} size={124} watch={field} typed={text.length} className="agent-cue" />
+            <h2>{open ? tr('What should we do with this image?') : tr('What shall we create?')}</h2>
+            <p>{tr('I’m Cue. Describe the idea and I’ll prepare a plan for your approval.')}</p>
+            {composer}
+            {open ? (
+              <ul className="agent-suggestions" data-open="">
+                {SUGGESTIONS.map(s => (
+                  <li key={s.text}>
+                    <button onClick={() => void send(tr(s.text))} disabled={!info?.brain || running}>
+                      <ToolTile tool={s.tool} />
+                      <span>{tr(s.text)}</span>
+                      <ArrowUpRightIcon className="go" size={16} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <ul className="agent-suggestions">
+                {STARTS.map(s => (
+                  <li key={s.label}>
+                    <button
+                      onClick={() => (s.text ? void send(tr(s.text)) : attach.current?.click())}
+                      disabled={s.text ? !info?.brain || running : false}
+                      title={s.text ? tr(s.text) : tr('Choose an image from the History')}
+                    >
+                      <span className="pic">
+                        <img src={s.img} alt="" draggable={false} />
+                      </span>
+                      <span className="cap">
+                        <s.icon size={18} aria-hidden="true" />
+                        <span>{tr(s.label)}</span>
+                        <ArrowUpRightIcon className="go" size={16} aria-hidden="true" />
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
         )}
-        {turns.map(t => {
+        {turns.map((t, n) => {
           if (t.role === 'person')
             return (
               <li key={t.id} className="agent-person">
@@ -659,10 +895,11 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
           const live = t.state === 'thinking'
           return (
             <li key={t.id} className="agent-turn" data-state={t.state ?? 'answered'}>
-              <span className="agent-avatar" data-busy={live || t.state === 'running' || t.reviewing || undefined} aria-hidden="true">
-                <NavIcon name="agent" />
+              <span className="agent-avatar" data-busy={live || t.state === 'running' || t.reviewing || undefined}>
+                <Cue mood={turnMood(t, n === turns.length - 1, focused, asleep)} size={28} beat={t.results?.filter(Boolean).length ?? 0} watch={field} typed={text.length} />
               </span>
               <div className="agent-body">
+                <span className="agent-name">{NAME}</span>
                 {!!t.activity?.length && (
                   <ul className="agent-tools">
                     {t.activity.map((a, k) => (
@@ -864,116 +1101,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         })}
       </ol>
 
-      <form
-        className="composer agent-composer"
-        onSubmit={e => {
-          e.preventDefault()
-          void send(text)
-        }}
-      >
-        {open && (
-          <div className="agent-open">
-            <Thumb e={open} />
-            <span>
-              {tr('Working on')}
-              <b>{open.prompt}</b>
-            </span>
-            {open.kind !== 'video' && (
-              <button type="button" className="btn small" aria-pressed={pinning} onClick={() => setPinning(p => !p)} title={tr('Put numbered pins on the image, then say “make 1 red, remove 2”')}>
-                <MapPinIcon size={14} />
-                {pins.length ? tr('Pins · {0}', num(pins.length)) : tr('Pins')}
-              </button>
-            )}
-            <button type="button" className="btn small icon-only" onClick={() => setOpen(null)} aria-label={tr('Stop using this image')} title={tr('Stop using this image')}>
-              <XIcon size={14} />
-            </button>
-          </div>
-        )}
-        {open && pinning && open.kind !== 'video' && (
-          // Clique na imagem põe o próximo número; clique num pino tira. Os números seguem o que a pessoa diz ("o 1", "pin 2").
-          <div className="agent-pins">
-            <div
-              className="agent-pin-board"
-              style={{ aspectRatio: `${open.width} / ${open.height}` }}
-              onClick={e => {
-                if (pins.length >= MAX_PINS) return
-                const box = e.currentTarget.getBoundingClientRect()
-                const n = [1, 2, 3, 4, 5, 6].find(k => !pins.some(p => p.n === k)) ?? pins.length + 1
-                setPins(all => [...all, { n, x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.height }])
-              }}
-            >
-              <img src={`frames://output/${encodeURIComponent(open.file)}`} alt={open.prompt} draggable={false} />
-              {pins.map(p => (
-                <button
-                  key={p.n}
-                  type="button"
-                  className="agent-pin"
-                  style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
-                  onClick={e => {
-                    e.stopPropagation()
-                    setPins(all => all.filter(x => x.n !== p.n))
-                  }}
-                  aria-label={tr('Remove pin {0}', num(p.n))}
-                >
-                  {num(p.n)}
-                </button>
-              ))}
-            </div>
-            <small>{tr('Click to put a pin. Then ask: “make 1 red, remove 2”.')}</small>
-          </div>
-        )}
-        <textarea
-          ref={field}
-          rows={2}
-          value={text}
-          maxLength={2000}
-          placeholder={open ? tr('What should the agent do with this image, or make new?') : tr('What should the agent make?')}
-          aria-label={tr('Message to the agent')}
-          onChange={e => setText(e.target.value)}
-          onKeyDown={e => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault()
-              void send(text)
-            }
-          }}
-        />
-        <div className="composer-row">
-          <label className="agent-switch" title={tr('Plans run as soon as they are ready. The agent can only create: it never downloads, deletes or changes settings.')}>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={auto}
-              onChange={e => {
-                setAuto(e.target.checked)
-                localStorage.setItem(AUTO, e.target.checked ? '1' : '0')
-              }}
-            />
-            <span className="track" aria-hidden="true" />
-            {tr('Run plans without asking')}
-          </label>
-          <button
-            type="button"
-            className="agent-web"
-            aria-pressed={!!info?.web}
-            onClick={() => void toggleWeb()}
-            disabled={!info}
-            title={info?.web ? tr('The agent can look things up on Wikipedia. Only the search words leave this computer.') : tr('Let the agent look things up on Wikipedia. Only the search words leave this computer.')}
-          >
-            <GlobeHemisphereWestIcon size={15} />
-            {tr('Wikipedia')}
-          </button>
-          <span className="grow" />
-          {busy ? (
-            <button type="button" className="agent-send" onClick={() => void window.api.agentCancel()} aria-label={tr('Stop')} title={tr('Stop')}>
-              <StopIcon size={14} weight="fill" />
-            </button>
-          ) : (
-            <button className="agent-send" disabled={!text.trim() || !info?.brain || running} aria-label={tr('Send')} title={tr('Send (Enter)')}>
-              <ArrowUpIcon size={16} weight="bold" />
-            </button>
-          )}
-        </div>
-      </form>
+      {turns.length > 0 && composer}
     </section>
   )
 }

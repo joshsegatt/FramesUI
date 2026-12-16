@@ -1,137 +1,253 @@
-/* FramesUI Agent (AgentChat.tsx): separado de styles.css, que é importado antes (main.tsx). */
+/* FramesUI Agent (AgentChat.tsx) e o Cue (Cue.tsx): separado de styles.css, que é importado antes (main.tsx). */
 
-/* FramesUI Agent (AgentChat.tsx), no molde dos agentes de código: uma coluna de leitura, a mensagem do agente como registro do que
-   ele fez (linhas de ferramenta com giro e visto), a resposta escrita ao vivo, o plano como lista de tarefas que anda com a fila e a
-   caixa de texto presa embaixo. Laranja só para estado: o que está rodando, o que ficou pronto, o foco. */
+/* A página do Cue (folha do dono, 2026-12-16): o título "Agente" em tamanho de seção com o modelo e "Nova conversa" à direita; no
+   começo, o Cue grande no meio, a pergunta, a caixa de texto e três cartões com imagem. Com conversa, uma coluna de leitura de 780px
+   (a barra de rolagem fica na borda da página) e a caixa presa embaixo. Laranja só para estado e para o botão de mandar. */
 .page.agent {
   flex: 1;
   min-height: 0;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 12px;
-  width: min(100%, 780px);
-  margin: 0 auto;
+  width: 100%;
+  padding: 16px 16px 0;
 }
 .agent-head {
-  align-items: baseline;
+  align-items: center;
+  gap: 8px;
 }
-.agent-brain {
+.page.agent > .agent-head h1 {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.agent-head > .grow,
+.agent-composer .grow {
+  flex: 1;
+}
+/* Controle da folha: 40px, painel com o fio da divisória, canto de 9px. */
+.agent-ctl {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--control);
+  padding: 0 14px;
+  border-radius: var(--r-s);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+.agent-ctl:hover:not(:disabled) {
+  background: #23252b;
+}
+.agent-ctl:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.agent-ctl:disabled {
+  color: var(--text-3);
+  cursor: default;
+}
+.agent-ctl:disabled svg {
+  opacity: 0.6;
+}
+.agent-ctl:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.agent-ctl.icon {
+  width: var(--control);
+  padding: 0;
+  color: var(--text-2);
+}
+.agent-ctl.icon:hover:not(:disabled) {
+  color: var(--text);
+}
+.agent-ctl .caret {
+  color: var(--text-2);
+  transition: rotate 0.25s var(--ease);
+}
+.agent-ctl:has(+ :popover-open) .caret,
+.agent-switch:has(:popover-open) .caret {
+  rotate: 180deg;
+}
+/* Quantas coisas ele lembra: um número pequeno no canto do ícone. */
+.agent-count {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.agent-model {
+  padding-right: 12px;
+  gap: 10px;
+}
+.agent-head .agent-brain {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--text-3);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
+  gap: 8px;
+  color: inherit;
+  font-size: 14px;
+  font-variant-numeric: normal;
 }
 .agent-brain svg {
   color: var(--text-2);
-}
-.agent-new {
-  margin-left: auto;
-  align-self: center;
 }
 .agent-log {
   display: grid;
   align-content: start;
   gap: 26px;
   min-height: 0;
-  padding: 16px 6px 28px 2px;
+  padding: 16px max(8px, calc((100% - 780px) / 2)) 28px;
   mask-image: linear-gradient(transparent, #000 16px, #000 calc(100% - 24px), transparent);
   overflow-y: auto;
   list-style: none;
   scrollbar-gutter: stable;
 }
 
-/* Começo: o desenho do agente, a pergunta e quatro pedidos prontos em lista (um clique manda). */
+/* Começo: o Cue, a pergunta, a caixa de texto e três cartões com imagem (um clique manda o pedido). */
 .agent-empty {
   display: grid;
   justify-items: center;
-  gap: 12px;
-  padding: clamp(12px, 6vh, 64px) 8px 8px;
+  align-content: start;
+  padding: clamp(8px, 7vh, 72px) 0 16px;
   text-align: center;
   animation: agent-in 0.6s var(--ease) both;
 }
-.agent-glyph {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  margin-bottom: 6px;
-  border-radius: 18px;
-  background: var(--raised);
-  box-shadow: var(--raised-shadow);
-  color: var(--accent);
-}
-.agent-glyph .nav-icon {
-  width: 28px;
-  height: 28px;
+.agent-cue {
+  margin-bottom: 28px;
 }
 .agent-empty h2 {
+  margin: 0;
   font-size: 30px;
-  font-weight: 640;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
   text-wrap: balance;
 }
 .agent-empty > p {
-  max-width: 46ch;
+  max-width: 60ch;
+  margin-top: 10px;
   color: var(--text-2);
-  font-size: 15px;
+  font-size: 14px;
   text-wrap: pretty;
+}
+.agent-empty > .agent-composer {
+  width: min(100%, 740px);
+  margin-top: 32px;
+  text-align: left;
 }
 .agent-suggestions {
   display: grid;
-  width: min(100%, 520px);
-  margin-top: 18px;
-  padding: 4px;
-  border-radius: var(--r-l);
-  background: var(--slab);
-  box-shadow: var(--slab-shadow);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  width: min(100%, 740px);
+  margin-top: 32px;
+  padding: 0;
   list-style: none;
   text-align: left;
 }
-.agent-suggestions li + li {
-  box-shadow: inset 0 1px 0 var(--line);
-}
 .agent-suggestions button {
-  display: flex;
-  align-items: center;
+  display: grid;
   gap: 12px;
   width: 100%;
+  color: var(--text);
   text-align: left;
-  padding: 12px 14px;
-  border-radius: var(--r-m);
-  color: var(--text-2);
-  font-size: 14px;
-  transition: background 0.2s var(--ease), color 0.2s var(--ease);
 }
-.agent-suggestions button > span:not(.agent-tool) {
-  flex: 1;
+.agent-suggestions .pic {
+  display: block;
+  aspect-ratio: 2.1;
+  overflow: hidden;
+  border-radius: var(--r-s);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.agent-suggestions .pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s var(--ease), filter 0.3s var(--ease);
+}
+.agent-suggestions .cap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 2px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.agent-suggestions .cap > svg:first-child {
+  flex: none;
+  color: var(--text-2);
 }
 .agent-suggestions .go {
-  opacity: 0;
-  transform: translateY(3px);
-  transition: opacity 0.2s var(--ease), transform 0.3s var(--ease);
+  flex: none;
+  margin-left: auto;
+  color: var(--text-2);
+  transition: translate 0.3s var(--ease), color 0.2s var(--ease);
 }
-.agent-suggestions button:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.045);
-  color: var(--text);
+.agent-suggestions button:hover:not(:disabled) .pic img {
+  transform: scale(1.04);
 }
 .agent-suggestions button:hover:not(:disabled) .go {
-  opacity: 1;
-  transform: none;
+  color: var(--accent);
+  translate: 2px -2px;
+}
+.agent-suggestions button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: var(--r-s);
 }
 .agent-suggestions button:disabled {
   opacity: 0.5;
+  cursor: default;
+}
+/* Com uma imagem aberta: pedidos sobre ela, em cartões de texto. */
+.agent-suggestions[data-open] button {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  height: 100%;
+  padding: 14px;
+  border-radius: var(--r-m);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  font-size: 14px;
+  line-height: 1.4;
+  transition: background 0.2s var(--ease);
+}
+.agent-suggestions[data-open] button:hover:not(:disabled) {
+  background: #23252b;
+}
+.agent-suggestions[data-open] button > span:not(.agent-tool) {
+  flex: 1;
+  padding-top: 2px;
 }
 
-/* A pessoa: pílula à direita. */
+/* A pessoa: balão liso à direita. */
 .agent-person {
   justify-self: end;
   max-width: 78%;
   padding: 10px 16px;
-  border-radius: 20px 20px 6px 20px;
-  background: var(--raised);
-  box-shadow: var(--raised-shadow);
+  border-radius: var(--r-l) var(--r-l) 6px var(--r-l);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
   color: var(--text);
   font-size: 15px;
   line-height: 1.5;
@@ -140,7 +256,7 @@
   animation: agent-in 0.35s var(--ease) both;
 }
 
-/* O agente: o desenho dele numa coluna estreita e o registro ao lado. */
+/* O Cue: pequeno ao lado de cada mensagem dele, com o nome em cima do registro. */
 .agent-turn {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
@@ -152,52 +268,19 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: 9px;
-  background: var(--raised);
-  box-shadow: var(--raised-shadow);
-  color: var(--text-2);
-  transition: color 0.3s var(--ease);
-}
-.agent-avatar .nav-icon {
-  width: 17px;
-  height: 17px;
-}
-.agent-avatar {
-  position: relative;
-}
-.agent-avatar[data-busy] {
-  color: var(--accent);
-}
-.agent-avatar[data-busy]::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: 12px;
-  padding: 1px;
-  background: conic-gradient(from 0deg, transparent 0 40%, var(--accent) 100%);
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  animation: agent-turn 2.4s linear infinite;
-}
-.agent-avatar[data-busy] .spark {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: agent-spark 1.4s var(--ease) infinite;
-}
-@keyframes agent-spark {
-  0%,
-  100% {
-    transform: scale(1) rotate(0);
-  }
-  50% {
-    transform: scale(1.35) rotate(45deg);
-  }
 }
 .agent-body {
   display: grid;
   justify-items: start;
   gap: 10px;
   min-width: 0;
-  padding-top: 3px;
+  padding-top: 4px;
+}
+.agent-name {
+  margin-bottom: -4px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
 }
 
 /* Registro: uma linha por coisa que o agente fez, como as ferramentas de um agente de código. */
@@ -467,7 +550,8 @@
 }
 .agent-plan > ol > li:hover {
   background: rgb(255 255 255 / 0.025);
-}@keyframes agent-pop {
+}
+@keyframes agent-pop {
   from {
     transform: scale(0.6);
   }
@@ -633,42 +717,185 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A caixa de texto: a imagem em que trabalha, o campo e, embaixo, os dois interruptores e o botão redondo de mandar. */
+/* A caixa de texto (folha do dono): cartão liso do painel; dentro, a imagem em que trabalha, o campo sem moldura e, embaixo, Anexar,
+   o modo de rodar, Wikipédia e o botão laranja de mandar. */
 .agent-composer {
   display: grid;
-  gap: 8px;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--r-l);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  transition: box-shadow 0.2s var(--ease);
+}
+.page.agent > .agent-composer {
+  width: min(100%, 780px);
+  justify-self: center;
+  margin-bottom: 16px;
+}
+/* Presa embaixo da conversa: o campo começa com uma linha a menos. */
+.page.agent > .agent-composer textarea {
+  min-height: 44px;
+}
+.agent-composer:focus-within {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, var(--divider));
 }
 .agent-composer textarea {
+  min-height: 64px;
   max-height: 30vh;
+  padding: 2px 2px 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 15px;
   field-sizing: content;
-  min-height: calc(2lh + 28px);
+}
+.agent-composer textarea:focus-visible {
+  box-shadow: none;
 }
 .agent-composer .composer-row {
-  gap: 10px;
-  margin-top: 2px;
-  padding-left: 6px;
+  gap: 8px;
+  margin-top: 0;
+  padding-left: 0;
 }
-.agent-composer .grow {
+.agent-composer .agent-ctl {
+  background: transparent;
+}
+.agent-composer .agent-ctl:hover:not(:disabled) {
+  background: var(--track);
+}
+.agent-attach {
+  padding-left: 12px;
+}
+.agent-attach svg {
+  color: var(--text-2);
+}
+.agent-switch {
+  display: contents;
+}
+.agent-run {
+  gap: 10px;
+  padding-right: 12px;
+}
+/* Menus da caixa: abrem para baixo no começo (caixa no meio) e para cima com a caixa presa embaixo. */
+.menu.agent-attach-menu,
+.menu.agent-run-menu {
+  position-area: bottom span-right;
+  position-try-fallbacks: flip-block;
+  margin: 8px 0;
+  gap: 4px;
+}
+.agent-attach-menu {
+  width: 340px;
+  padding: 10px;
+}
+.agent-attach-menu > b,
+.agent-model-menu > b {
+  padding: 2px 4px 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.agent-attach-menu p {
+  padding: 4px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.agent-attach-menu .agent-results {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 0;
+}
+.menu.agent-attach-menu .agent-results button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border-radius: var(--r-s);
+}
+.agent-attach-menu .agent-results button:hover {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.agent-run-menu {
+  width: 320px;
+}
+.agent-run-menu label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--r-s);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background 0.15s var(--ease);
+}
+.agent-run-menu label:hover,
+.agent-run-menu label:has(:focus-visible) {
+  background: var(--s3);
+}
+.agent-run-menu input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.agent-run-menu label > span {
+  display: grid;
   flex: 1;
+  gap: 3px;
+}
+.agent-run-menu b {
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.agent-run-menu small {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.agent-run-menu .tick {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+  opacity: 0;
+}
+.agent-run-menu label:has(:checked) .tick {
+  opacity: 1;
+}
+.agent-model-menu {
+  width: 300px;
+  padding: 12px;
+  gap: 6px;
+}
+.agent-model-menu p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.agent-model-menu p svg {
+  flex: none;
 }
 .agent-open {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 6px 2px;
+  padding: 0 0 4px;
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .agent-open > .btn {
   margin-left: auto;
 }
 .agent-open img,
 .agent-open video {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 8px;
   background: repeating-conic-gradient(#2a2a30 0 25%, #1b1b20 0 50%) 0 0 / 10px 10px;
-  box-shadow: 0 0 0 1px var(--line);
+  box-shadow: 0 0 0 1px var(--divider);
   object-fit: cover;
 }
 .agent-open span {
@@ -683,51 +910,58 @@
   white-space: nowrap;
 }
 
+/* Wikipédia: texto que liga e desliga; ligada, o globo laranja num véu dele. */
 .agent-web {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 99px;
-  background: var(--track);
-  color: var(--text-3);
-  font-size: 12.5px;
-  font-weight: 600;
+  gap: 8px;
+  height: var(--control);
+  padding: 0 12px;
+  border-radius: var(--r-s);
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 500;
   transition: background 0.2s var(--ease), color 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
 .agent-web:hover:not(:disabled) {
+  background: var(--track);
   color: var(--text);
 }
 .agent-web[aria-pressed='true'] {
-  background: rgb(255 106 26 / 0.1);
-  box-shadow: inset 0 0 0 1px rgb(255 106 26 / 0.35);
+  background: rgb(255 128 46 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(255 128 46 / 0.35);
   color: var(--text);
 }
 .agent-web[aria-pressed='true'] svg {
   color: var(--accent);
 }
+.agent-web:focus-visible,
+.agent-send:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Mandar: o botão principal da folha (laranja, texto escuro); desligado, cinza. */
 .agent-send {
   display: grid;
   flex: none;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 99px;
-  background: var(--raised);
-  box-shadow: var(--raised-shadow);
-  color: var(--accent);
-  transition: transform 0.25s var(--ease), filter 0.2s var(--ease), color 0.2s var(--ease);
+  width: 52px;
+  height: var(--control);
+  border-radius: var(--r-s);
+  background: var(--accent);
+  color: var(--accent-ink);
+  transition: transform 0.2s var(--ease), background 0.2s var(--ease), color 0.2s var(--ease);
 }
 .agent-send:hover:not(:disabled) {
-  filter: brightness(1.16);
+  background: #ff9248;
 }
 .agent-send:active:not(:disabled) {
-  transform: scale(0.95);
+  transform: scale(0.96);
 }
 .agent-send:disabled {
-  background: var(--s2);
-  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--raised);
   color: var(--text-3);
+  cursor: default;
 }
 
 @keyframes agent-in {
@@ -747,11 +981,9 @@
   .agent-tool svg,
   .agent-tool::after,
   .agent-badge,
-  .agent-avatar::after,
   .shimmer,
   .agent-reply[data-live]::after,
-  .agent-bar i,
-  .agent-avatar .spark {
+  .agent-bar i {
     animation: none !important;
   }
   .shimmer {
@@ -812,14 +1044,9 @@
 }
 
 /* Agente: o que ele lembra e as conversas guardadas, em menus que abrem para baixo do cabeçalho. */
-.agent-head > .btn {
-  align-self: center;
-}
-.agent-head > .agent-new {
-  margin-left: 0;
-}
 .menu.agent-memory,
-.menu.agent-chats {
+.menu.agent-chats,
+.menu.agent-model-menu {
   position-area: bottom span-left;
   margin: 8px 0 0;
   width: 340px;
@@ -961,6 +1188,250 @@
   color: var(--text-3);
   font-size: 12px;
 }
-.agent-head > .grow {
-  flex: 1;
+
+/* Cue (Cue.tsx): a marca viva. O F em laranja é o corpo; o rosto é o quadro solto do meio, num laranja claro, com olhos escuros.
+   O JavaScript mexe só no olhar e na inclinação; respirar, flutuar e cada expressão são daqui. Expressão em data-face. */
+.cue {
+  --skin: color-mix(in oklch, var(--accent) 62%, #fff);
+  flex: none;
+  overflow: visible;
+  cursor: pointer;
+}
+/* O F com os cantos macios: o mesmo laranja num traço de junta redonda. */
+.cue-frame {
+  fill: var(--accent);
+  stroke: var(--accent);
+  stroke-width: 8;
+  stroke-linejoin: round;
+}
+.cue-skin,
+.cue-lid {
+  fill: var(--skin);
+}
+.cue-pupil {
+  fill: var(--bg);
+}
+.cue-glint {
+  fill: #fff;
+  opacity: 0.9;
+}
+.cue-arc,
+.cue-shut,
+.cue-mouth {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity 0.2s var(--ease), d 0.35s var(--ease);
+}
+.cue-blush {
+  fill: color-mix(in oklch, var(--accent) 70%, #ff2a4a);
+  opacity: 0;
+  transition: opacity 0.3s var(--ease);
+}
+.cue-shadow {
+  fill: #000;
+  opacity: 0.32;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cue-shadow 4.2s ease-in-out infinite alternate;
+}
+.cue-zz path {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.cue-float,
+.cue-hop,
+.cue-breath {
+  transform-box: view-box;
+  transform-origin: 88px 153px;
+}
+.cue-face {
+  transform-box: view-box;
+  transform-origin: 114px 146px;
+  transition: transform 0.45s var(--ease);
+}
+.cue-iris,
+.cue-blink,
+.cue-lid {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.cue-iris,
+.cue-lid,
+.cue-scan {
+  transition: transform 0.4s var(--ease), opacity 0.2s var(--ease);
+}
+.cue-blink {
+  transition: opacity 0.15s var(--ease);
+}
+/* Parado: flutua e respira. */
+.cue-float {
+  animation: cue-float 4.2s ease-in-out infinite alternate;
+}
+.cue-breath {
+  animation: cue-breath 3.4s ease-in-out infinite;
+}
+@keyframes cue-float {
+  to {
+    transform: translateY(-9px);
+  }
+}
+@keyframes cue-shadow {
+  to {
+    transform: scale(0.86);
+    opacity: 0.2;
+  }
+}
+@keyframes cue-breath {
+  50% {
+    transform: scale(1.012, 1.03);
+  }
+}
+/* Com o mouse em cima: olhos curiosos (a inclinação vem do script). */
+.cue[data-hover] .cue-iris {
+  transform: scale(1.08);
+}
+/* Escutando (a pessoa escreve): olhos maiores, o rosto se inclina para o campo. */
+.cue[data-face='listening'] .cue-iris {
+  transform: scale(1.12);
+}
+.cue[data-face='listening'] .cue-face {
+  transform: translateY(3px);
+}
+/* Pensando (o plano sendo escrito): olha para cima, de um lado ao outro, um olho meio fechado, o rosto balança devagar. */
+.cue[data-face='thinking'] .cue-scan {
+  animation: cue-scan 2.6s ease-in-out infinite alternate;
+}
+.cue[data-face='thinking'] .cue-face {
+  animation: cue-wobble 2.2s ease-in-out infinite alternate;
+}
+.cue[data-face='thinking'] .cue-lid[data-side='l'] {
+  transform: translateY(17px) rotate(9deg);
+}
+@keyframes cue-scan {
+  from {
+    transform: translate(-5px, -7px);
+  }
+  to {
+    transform: translate(5px, -8px);
+  }
+}
+@keyframes cue-wobble {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+/* Trabalhando (os passos rodando): olhos baixos e apertados de foco, o rosto acena no ritmo. */
+.cue[data-face='working'] .cue-scan {
+  transform: translate(0, 4px);
+}
+.cue[data-face='working'] .cue-lid {
+  transform: translateY(27px);
+}
+.cue[data-face='working'] .cue-face {
+  animation: cue-nod 1.3s ease-in-out infinite;
+}
+@keyframes cue-nod {
+  50% {
+    transform: translateY(2.5px);
+  }
+}
+/* Feliz (pronto) e afago: olhos de sorriso, boca e bochechas. */
+.cue:is([data-face='happy'], [data-face='pet']) .cue-blink {
+  opacity: 0;
+}
+.cue:is([data-face='happy'], [data-face='pet']) :is(.cue-arc, .cue-mouth) {
+  opacity: 1;
+}
+.cue:is([data-face='happy'], [data-face='pet']) .cue-blush {
+  opacity: 0.55;
+}
+.cue[data-face='pet'] .cue-mouth {
+  d: path('M100 125Q114 140 128 125');
+}
+/* Desculpa (erro): olhos caídos, olhar para baixo, boca triste, o rosto desce um pouco. Sem tremer. */
+.cue[data-face='sorry'] .cue-scan {
+  transform: translate(0, 5px);
+}
+.cue[data-face='sorry'] .cue-lid[data-side='l'] {
+  transform: translateY(28px) rotate(-15deg);
+}
+.cue[data-face='sorry'] .cue-lid[data-side='r'] {
+  transform: translateY(28px) rotate(15deg);
+}
+.cue[data-face='sorry'] .cue-mouth {
+  opacity: 1;
+  d: path('M105 133Q114 126 123 133');
+}
+.cue[data-face='sorry'] .cue-face {
+  transform: translateY(4px);
+}
+/* Dormindo (o motor dormiu): olhos fechados, cabeça de lado, respiração funda e os zês subindo. */
+.cue[data-face='asleep'] .cue-blink {
+  opacity: 0;
+}
+.cue[data-face='asleep'] .cue-shut {
+  opacity: 1;
+}
+.cue[data-face='asleep'] .cue-face {
+  transform: translateY(4px) rotate(-5deg);
+}
+.cue[data-face='asleep'] .cue-breath {
+  animation-duration: 5.2s;
+}
+.cue[data-face='asleep'] .cue-float {
+  animation-duration: 6s;
+}
+.cue[data-face='asleep'] .cue-zz path {
+  animation: cue-z 3.2s ease-out infinite;
+}
+.cue[data-face='asleep'] .cue-zz path + path {
+  animation-delay: 1.6s;
+}
+@keyframes cue-z {
+  0% {
+    opacity: 0;
+    transform: translate(0, 8px) scale(0.6);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(8px, -12px) scale(1.1);
+  }
+}
+/* Pequeno (ao lado das mensagens): traços mais grossos, sem brilho nem bochechas. */
+.cue[data-small] :is(.cue-arc, .cue-shut, .cue-mouth) {
+  stroke-width: 10;
+}
+.cue[data-small] :is(.cue-glint, .cue-blush) {
+  display: none;
+}
+.cue[data-small] .cue-zz path {
+  stroke-width: 9;
+}
+/* Fora da tela: nada anda. */
+.cue[data-still],
+.cue[data-still] * {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cue,
+  .cue * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

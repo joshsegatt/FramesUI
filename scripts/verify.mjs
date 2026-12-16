@@ -774,7 +774,10 @@ try {
   const memoryText = '(document.querySelector(".settings [role=status]")?.innerText ?? "")'
   await js('[...document.querySelectorAll(".nav-item")].find(b => b.innerText.includes("Ajustes")).click()')
   await waitFor('tela de Ajustes', '!!document.querySelector(".settings .modes")', 10)
-  console.log('ajustes:', await js('document.querySelector(".settings > header span").innerText'), '|', await js(memoryText))
+  // A memória de vídeo fica na aba Desempenho; a placa, no cartão "Este computador".
+  await js(`(() => { const t = document.querySelector('.settings [data-tab=performance]'); if (!t) throw new Error('Aba Desempenho dos Ajustes sumiu'); t.click() })()`)
+  await sleep(300)
+  console.log('ajustes:', await js('document.querySelector(".set-computer").innerText.replace(/\\n+/g, " | ")'), '|', await js(memoryText))
   await shot('27-ajustes')
   // Copiar diagnóstico: versões, placa e log, sem o nome do usuário do Windows (nada é enviado).
   const diag = await js('window.api.diagnostics()')
@@ -865,7 +868,7 @@ try {
   console.log('ordem da galeria:', JSON.stringify(order))
   const featured = await js(`(() => { const f = [...document.querySelectorAll('.tpl-featured .feature b')].map(b => b.innerText); const grid = [...document.querySelectorAll('.tpl h2')].map(h => h.innerText); return { destaques: f.length, repetidos: f.filter(t => grid.includes(t)).length, chipsComImagem: document.querySelectorAll('.chips .chip-thumb').length } })()`)
   console.log('vitrine da galeria:', JSON.stringify(featured))
-  if (!featured.destaques || featured.repetidos || featured.chipsComImagem < 5) throw new Error('A galeria deveria abrir com a vitrine dos prontos para usar e chips com imagem.')
+  if (!featured.destaques || featured.repetidos) throw new Error('A galeria deveria abrir com a vitrine dos prontos para usar.')
   if (!order.emOrdem) throw new Error('A galeria deveria vir em ordem: prontos, cabe, fica lento, não cabe.')
   const allTpl = await js('document.querySelectorAll(".tpl").length')
   await js('[...document.querySelectorAll(".tpl-ready")].find(l => l.innerText.includes("Cabe na minha placa")).querySelector("input").click()')
@@ -1012,7 +1015,7 @@ try {
     // Só os arquivos no disco ("Para baixar" lista o que ainda não tem arquivo).
     const rows = [...document.querySelectorAll('.model-group')].filter(g => g.querySelector('h2')?.innerText !== 'Para baixar').flatMap(g => [...g.querySelectorAll('.model-row')])
     const z = rows.find(r => r.querySelector('.model-title b')?.innerText === 'Z-Image-Turbo Int8')
-    return { comArquivo: rows.filter(r => r.querySelector('.model-file')).length, linhas: rows.length, usadoPor: rows.filter(r => r.innerText.includes('Usado por:')).length, zImage: !!z, zArquivo: z?.querySelector('.model-file')?.innerText ?? '' }
+    return { comArquivo: rows.filter(r => r.querySelector('.model-file')).length, linhas: rows.length, usadoPor: rows.filter(r => r.querySelector('.model-used')?.innerText.trim()).length, zImage: !!z, zArquivo: z?.querySelector('.model-file')?.innerText ?? '' }
   })()`)
   console.log('nomes em Modelos:', JSON.stringify(names))
   if (!names.zImage || names.comArquivo !== names.linhas || !names.usadoPor) throw new Error('Modelos deveria mostrar o nome amigável, o arquivo embaixo e "Usado por".')

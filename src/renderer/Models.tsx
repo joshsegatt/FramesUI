@@ -1,11 +1,11 @@
-import { CheckIcon, CubeIcon, EyeIcon, FilmStripIcon, ImageSquareIcon, MagicWandIcon, SparkleIcon, StackIcon, TextAaIcon, WrenchIcon } from '@phosphor-icons/react'
+import { CheckIcon, CubeIcon, DotsThreeIcon, EyeIcon, FilmStripIcon, HardDrivesIcon, ImageSquareIcon, MagicWandIcon, MagnifyingGlassIcon, SparkleIcon, StackIcon, TextAaIcon, TrashIcon, WarningIcon, WrenchIcon, XIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { fitOf, gbs, modelName, size } from './fit'
+import { fitOf, gbs, modelName, size, type Fit } from './fit'
 import { MAKER_ICONS } from './makerIcons'
 import { makerOf, sealsOf, type Maker } from './makers'
 import { downloadText } from '../engine/speed.mjs'
 import { msg, num, tr, trn } from '../i18n.mjs'
-import type { BootInfo, DownloadEvent, ImageModel, ModelFileInfo, VideoStatus } from './frames'
+import type { BootInfo, DownloadEvent, ImageModel, ModelFileInfo, Status, VideoStatus } from './frames'
 
 // O Electron prefixa os erros do processo principal; o usuário só precisa da mensagem.
 const message = (err: unknown) => String(err instanceof Error ? err.message : err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
@@ -36,6 +36,7 @@ const VARIANT: Record<string, string> = { Turbo: 'Turbo', Distilled: msg('Distil
 const categoryOf = (f: ModelFileInfo): Category => (PART_FOLDERS.includes(f.folder) ? 'parts' : f.objective)
 // Pastas de modelo principal: só nelas o "cabe na placa" diz alguma coisa (o arquivo inteiro vai para a placa).
 const MAIN_FOLDERS = ['checkpoints', 'diffusion_models', 'unet']
+const FIT_ICON = { ok: <CheckIcon size={14} weight="bold" />, slow: <WarningIcon size={14} weight="bold" />, no: <XIcon size={14} weight="bold" /> }
 
 /** A marca de quem fez o modelo, numa peça em relevo; sem marca conhecida, o ícone do que ele é. */
 function MakerMark({ maker, fallback }: { maker: Maker | null; fallback: ReactNode }) {
@@ -43,6 +44,20 @@ function MakerMark({ maker, fallback }: { maker: Maker | null; fallback: ReactNo
   return (
     <span className="maker" title={maker?.name} aria-hidden="true">
       {url ? <i style={{ maskImage: `url("${url}")`, WebkitMaskImage: `url("${url}")` }} /> : fallback}
+    </span>
+  )
+}
+
+/** Coluna da placa: cabe, fica lento ou não cabe (só para o modelo principal; peça pequena não diz nada aqui). */
+function FitCell({ fit }: { fit: Fit | null }) {
+  return (
+    <span className="model-fit">
+      {fit && (
+        <b className="tpl-fit" data-level={fit.level} title={fit.text}>
+          {FIT_ICON[fit.level]}
+          {fit.short}
+        </b>
+      )}
     </span>
   )
 }
@@ -68,7 +83,14 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
   const [progress, setProgress] = useState<Record<string, Progress>>({})
   const [category, setCategory] = useState<Category | ''>('')
   const [query, setQuery] = useState('')
+  // Espaço livre no disco da pasta de dados (onde ficam os modelos), lido do sistema.
+  const [disk, setDisk] = useState<Pick<Status, 'disk' | 'diskFreeGb'> | null>(null)
 
+  const readDisk = () =>
+    window.api
+      .status()
+      .then(s => s && setDisk({ disk: s.disk, diskFreeGb: s.diskFreeGb }))
+      .catch(() => {})
   const load = () =>
     window.api
       .modelFiles()
@@ -76,12 +98,16 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
       .catch(err => setError(message(err)))
   useEffect(() => {
     load()
+    readDisk()
     return window.api.onDownload(ev => {
       if ('received' in ev) setProgress(p => ({ ...p, [ev.template]: ev }))
       else {
         setProgress(({ [ev.template]: _, ...rest }) => rest)
         if ('error' in ev) setError(ev.error)
-        else load()
+        else {
+          load()
+          readDisk()
+        }
       }
     })
   }, [])
@@ -95,6 +121,7 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
       onRemoved(f)
       if (info) onBoot(info)
       await load()
+      readDisk()
     } catch (err) {
       setError(message(err))
     } finally {
@@ -131,58 +158,74 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
   const row = (x: (typeof all)[number], fallback: ReactNode) => {
     const { f, maker, title } = x
     const key = `${f.folder}/${f.name}`
+    const menu = `model-menu-${key.replace(/[^\w-]/g, '_')}`
     const fit = MAIN_FOLDERS.includes(f.folder) ? fitOf(f.bytes, boot.vramGb, boot.ramGb) : null
     const inUse = f.use && (f.use === 'ckpt' ? current === f.name : current === f.use)
     const seals = sealsOf(f.name)
     return (
       <li key={key} className="model-row" data-in-use={inUse || undefined}>
-        <MakerMark maker={maker} fallback={fallback} />
-        <div className="model-info">
-          <span className="model-title">
-            <b>{title}</b>
-            {seals.map(s => (
-              <i key={s.text} className="seal" data-kind={s.kind}>
-                {s.kind === 'variant' ? tr(VARIANT[s.text] ?? s.text) : s.text}
-              </i>
-            ))}
-          </span>
-          <small>
-            {maker && (
-              <>
-                <span className="model-maker">{maker.name}</span>
-                {' · '}
-              </>
-            )}
-            <span className="model-file">{fileName(f.name)}</span>
-            {' · '}
-            {f.bytes ? size(f.bytes) : tr('unknown size')}
-            {fit && (
-              <>
-                {' · '}
-                <b className="tpl-fit" data-level={fit.level} title={fit.text}>
-                  {fit.short}
-                </b>
-              </>
-            )}
-            {!f.own && ` · ${tr('from another installation')}`}
-          </small>
-          {f.usedBy.length > 0 && <small title={f.usedBy.join('\n')}>{tr('Used by: {0}', names(f.usedBy))}</small>}
+        <div className="model-name">
+          <MakerMark maker={maker} fallback={fallback} />
+          <div className="model-info">
+            <span className="model-title">
+              <b>{title}</b>
+              {seals.map(s => (
+                <i key={s.text} className="seal" data-kind={s.kind}>
+                  {s.kind === 'variant' ? tr(VARIANT[s.text] ?? s.text) : s.text}
+                </i>
+              ))}
+            </span>
+            <small>
+              {maker && (
+                <>
+                  <span className="model-maker">{maker.name}</span>
+                  {' · '}
+                </>
+              )}
+              <span className="model-file">{fileName(f.name)}</span>
+              {!f.own && ` · ${tr('from another installation')}`}
+            </small>
+          </div>
         </div>
+        <small className="model-used" title={f.usedBy.length ? tr('Used by: {0}', f.usedBy.join(', ')) : undefined}>
+          {f.usedBy.length > 0 && (
+            <>
+              <span className="sr-only">{tr('Used by')} </span>
+              {names(f.usedBy)}
+            </>
+          )}
+        </small>
+        <span className="model-size">{f.bytes ? size(f.bytes) : tr('unknown size')}</span>
+        <FitCell fit={fit} />
         <div className="model-actions">
           {inUse ? (
-            <small className="in-use">
-              <CheckIcon size={14} weight="bold" />
-              {tr('In use')}
-            </small>
+            <small className="in-use">{tr('In use')}</small>
           ) : f.use ? (
             <button className="btn small" onClick={() => onUse(f.use === 'ckpt' ? f.name : f.use!)}>
               {tr('Use')}
             </button>
           ) : null}
           {f.own && (
-            <button className="btn small" disabled={busy} onClick={() => setConfirm(key)}>
-              {tr('Remove')}
-            </button>
+            <>
+              <button className="model-more" popoverTarget={menu} aria-label={tr('More actions')} title={tr('More actions')}>
+                <DotsThreeIcon size={20} weight="bold" />
+              </button>
+              {/* Menu nativo (popover): fecha com Esc ou clique fora. */}
+              <div className="menu model-menu" id={menu} popover="auto">
+                <button
+                  className="btn danger"
+                  disabled={busy}
+                  onClick={e => {
+                    const pop = e.currentTarget.parentElement as HTMLElement
+                    if (pop.matches(':popover-open')) pop.hidePopover()
+                    setConfirm(key)
+                  }}
+                >
+                  <TrashIcon size={16} />
+                  {tr('Remove')}
+                </button>
+              </div>
+            </>
           )}
         </div>
         {confirm === key && (
@@ -206,12 +249,33 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
   }
 
   const shown = CATEGORIES.filter(c => (!category || c.key === category) && counts[c.key])
+  const downloads = toDownload.length > 0 && !words && !category
 
   return (
     <section className="page models">
       <header>
-        <h1>{tr('Models')}</h1>
-        <span>{files ? trn(files.length, '{0} file · {1} in the FramesUI folder', '{0} files · {1} in the FramesUI folder', gbs(own)) : tr('Loading…')}</span>
+        <div className="page-title">
+          <h1>{tr('Models')}</h1>
+          <span>{files ? trn(files.length, '{0} file · {1} in the FramesUI folder', '{0} files · {1} in the FramesUI folder', gbs(own)) : tr('Loading…')}</span>
+        </div>
+        {files && files.length > 0 && (
+          <div className="models-tools">
+            <label className="search-box">
+              <MagnifyingGlassIcon size={18} aria-hidden="true" />
+              <input className="tpl-search" type="search" placeholder={tr('Search by name, maker or file')} value={query} onChange={e => setQuery(e.target.value)} aria-label={tr('Search models')} />
+            </label>
+            <div className="chips" role="group" aria-label={tr('Category')}>
+              <button aria-pressed={category === ''} onClick={() => setCategory('')}>
+                {tr('All')} <span className="chip-count">{num(found.length)}</span>
+              </button>
+              {CATEGORIES.filter(c => counts[c.key] || c.key === category).map(c => (
+                <button key={c.key} aria-pressed={category === c.key} onClick={() => setCategory(category === c.key ? '' : c.key)}>
+                  {tr(c.title)} <span className="chip-count">{num(counts[c.key]?.n ?? 0)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </header>
       {error && (
         <p className="error" role="alert">
@@ -219,106 +283,106 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
         </p>
       )}
 
-      {files && files.length > 0 && (
-        <div className="models-tools">
-          <input className="tpl-search" type="search" placeholder={tr('Search by name, maker or file')} value={query} onChange={e => setQuery(e.target.value)} aria-label={tr('Search models')} />
-          <div className="chips" role="group" aria-label={tr('Category')}>
-            <button aria-pressed={category === ''} onClick={() => setCategory('')}>
-              {tr('All')} <span className="chip-count">{num(found.length)}</span>
-            </button>
-            {CATEGORIES.filter(c => counts[c.key] || c.key === category).map(c => (
-              <button key={c.key} aria-pressed={category === c.key} onClick={() => setCategory(category === c.key ? '' : c.key)}>
-                {tr(c.title)} <span className="chip-count">{num(counts[c.key]?.n ?? 0)}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       {files && files.length > 0 && !shown.length && <p className="muted">{words ? tr('Nothing found for "{0}".', query.trim()) : tr('No files in this category.')}</p>}
 
-      {shown.map(c => {
-        const list = found.filter(x => x.category === c.key)
-        return (
-          <section key={c.key} className="model-group" aria-label={tr(c.title)}>
-            <h2>
-              {tr(c.title)}
-              <small>{trn(counts[c.key]!.n, '{0} file · {1}', '{0} files · {1}', gbs(counts[c.key]!.bytes))}</small>
-            </h2>
-            {c.hint && <p className="muted">{tr(c.hint)}</p>}
-            {c.key === 'parts' ? (
-              PARTS.map(p => {
-                const part = list.filter(x => p.folders.includes(x.f.folder))
-                if (!part.length) return null
-                return (
-                  <div key={p.title} className="model-part">
-                    <h3>{tr(p.title)}</h3>
-                    <ul className="rows">{part.map(x => row(x, p.icon))}</ul>
-                  </div>
-                )
-              })
-            ) : (
-              <ul className="rows">{list.map(x => row(x, c.icon))}</ul>
-            )}
-          </section>
-        )
-      })}
+      {(shown.length > 0 || downloads) && (
+        <div className="models-table">
+          {/* Cabeçalho das colunas (só para a vista: cada célula já se explica, e "Usado por" vai escrito para o leitor de tela). */}
+          <div className="models-head" aria-hidden="true">
+            <span>{tr('Model')}</span>
+            <span>{tr('Used by')}</span>
+            <span>{tr('Size')}</span>
+            <span>{boot.vramGb > 0 && tr('{0} GB card', num(boot.vramGb))}</span>
+            <span />
+          </div>
 
-      {toDownload.length > 0 && !words && !category && (
-        <section className="model-group" aria-label={tr('To download')}>
-          <h2>{tr('To download')}</h2>
-          <ul className="rows">
-            {toDownload.map(m => {
-              const fit = fitOf(m.size, boot.vramGb, boot.ramGb)
-              const p = progress[m.name]
-              const pct = p?.total ? Math.floor((p.received / p.total) * 100) : 0
-              return (
-                <li key={m.name} className="model-row">
-                  <MakerMark maker={makerOf('checkpoints', m.name)} fallback={<ImageSquareIcon size={20} />} />
-                  <div className="model-info">
-                    <span className="model-title">
-                      <b>{m.title}</b>
-                    </span>
-                    <small>
-                      {trn(m.missing, '{1} in total · {0} file missing', '{1} in total · {0} files missing', gbs(m.size))}
-                      {fit && (
-                        <>
-                          {' · '}
-                          <b className="tpl-fit" data-level={fit.level} title={fit.text}>
-                            {fit.short}
-                          </b>
-                        </>
-                      )}
-                    </small>
-                    {m.note && <small>{tr(m.note)}</small>}
-                  </div>
-                  <div className="model-actions">
-                    {p ? (
-                      <>
+          {shown.map(c => {
+            const list = found.filter(x => x.category === c.key)
+            return (
+              <section key={c.key} className="model-group" aria-label={tr(c.title)}>
+                <h2>
+                  {tr(c.title)}
+                  <small>{trn(counts[c.key]!.n, '{0} file · {1}', '{0} files · {1}', gbs(counts[c.key]!.bytes))}</small>
+                </h2>
+                {c.hint && <p className="muted">{tr(c.hint)}</p>}
+                {c.key === 'parts' ? (
+                  PARTS.map(p => {
+                    const part = list.filter(x => p.folders.includes(x.f.folder))
+                    if (!part.length) return null
+                    return (
+                      <div key={p.title} className="model-part">
+                        <h3>{tr(p.title)}</h3>
+                        <ul className="rows">{part.map(x => row(x, p.icon))}</ul>
+                      </div>
+                    )
+                  })
+                ) : (
+                  <ul className="rows">{list.map(x => row(x, c.icon))}</ul>
+                )}
+              </section>
+            )
+          })}
+
+          {downloads && (
+            <section className="model-group" aria-label={tr('To download')}>
+              <h2>{tr('To download')}</h2>
+              <ul className="rows">
+                {toDownload.map(m => {
+                  const fit = fitOf(m.size, boot.vramGb, boot.ramGb)
+                  const p = progress[m.name]
+                  const pct = p?.total ? Math.floor((p.received / p.total) * 100) : 0
+                  return (
+                    <li key={m.name} className="model-row">
+                      <div className="model-name">
+                        <MakerMark maker={makerOf('checkpoints', m.name)} fallback={<ImageSquareIcon size={20} />} />
+                        <div className="model-info">
+                          <span className="model-title">
+                            <b>{m.title}</b>
+                          </span>
+                          <small>{trn(m.missing, '{1} in total · {0} file missing', '{1} in total · {0} files missing', gbs(m.size))}</small>
+                          {m.note && <small>{tr(m.note)}</small>}
+                        </div>
+                      </div>
+                      {p ? (
                         <div className="tpl-progress" role="progressbar" aria-label={tr('Downloading {0}', m.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
                           <span>{downloadText(p)}</span>
                           <i style={{ width: `${pct}%` }} />
                         </div>
-                        <button className="btn small" onClick={() => window.api.cancelDownload(m.name)} aria-label={tr('Cancel: {0}', m.title)}>
-                          {tr('Cancel')}
-                        </button>
-                      </>
-                    ) : (
-                      <button className="btn small" onClick={() => window.api.download(m.name, true).catch(err => setError(message(err)))}>
-                        {tr('Download')}
-                      </button>
-                    )}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
+                      ) : (
+                        <small className="model-used" />
+                      )}
+                      <span className="model-size">{gbs(m.size)}</span>
+                      <FitCell fit={fit} />
+                      <div className="model-actions">
+                        {p ? (
+                          <button className="btn small" onClick={() => window.api.cancelDownload(m.name)} aria-label={tr('Cancel: {0}', m.title)}>
+                            {tr('Cancel')}
+                          </button>
+                        ) : (
+                          <button className="btn small" onClick={() => window.api.download(m.name, true).catch(err => setError(message(err)))}>
+                            {tr('Download')}
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
+        </div>
       )}
 
-      <button className="btn models-folder" onClick={() => window.api.openModelsFolder('checkpoints')}>
-        {tr('Open models folder')}
-      </button>
+      <section className="models-storage" aria-label={tr('Local storage')}>
+        <HardDrivesIcon size={20} aria-hidden="true" />
+        <div>
+          <b>{tr('Local storage')}</b>
+          {disk && <small>{tr('Drive {0} · {1} GB free', disk.disk, num(disk.diskFreeGb))}</small>}
+        </div>
+        <button className="btn models-folder" onClick={() => window.api.openModelsFolder('checkpoints')}>
+          {tr('Open models folder')}
+        </button>
+      </section>
     </section>
   )
 }

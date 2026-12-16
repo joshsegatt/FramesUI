@@ -32,8 +32,8 @@ try {
   await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Agente'); if (!b) throw new Error('Item da lateral sumiu: Agente'); b.click() })()`)
   await waitFor('página do agente', `document.querySelector('.page.agent h1')?.innerText === 'Agente'`, 10)
   // A conversa salva volta ao abrir: a prova começa uma nova (e confere que a de antes ficou em Conversas).
-  if (await js(`!!document.querySelector('.agent-new')`)) {
-    await js(`document.querySelector('.agent-new').click()`)
+  if (await js(`!!document.querySelector('.agent-new:not(:disabled)')`)) {
+    await js(`document.querySelector('.agent-new:not(:disabled)').click()`)
     await waitFor('conversa nova', `!!document.querySelector('.agent-empty')`, 5)
     fail(await js(`!!document.querySelector('[popovertarget=agent-chats]')`), 'A conversa de antes deveria ficar em Conversas.')
   }

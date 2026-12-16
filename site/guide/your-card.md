@@ -28,7 +28,7 @@ The label is an estimate made from the size of the files. Image size, count and 
 ## With 6 to 8 GB
 
 - Keep **Resolution** (**Quality** in the Video tab) on **Draft**. FramesUI already starts there.
-- Leave the memory mode on **Automatic** in **Settings**: up to 8 GB, it uses Economy.
+- Leave the memory mode on **Automatic** in **Settings → Performance**: up to 8 GB, it uses Economy.
 - Make one image at a time.
 - The first model suggested is FLUX.2 Klein 4B: one download (about 9.4 GB) for images and for every editing tool.
 - **Upscale** starts on **Fast** (Real-ESRGAN, 67 MB): it runs on any card. **More detail** (SeedVR2) is still there.
@@ -46,7 +46,7 @@ On GeForce RTX 50 cards, which compute in 4 bits (NVFP4), FramesUI downloads Z-I
 
 ## Memory mode
 
-In **Settings**, under **Graphics card memory**:
+In **Settings → Performance**, under **Graphics card memory**:
 
 - **Automatic**: Economy on cards with up to 8 GB, Maximum quality on larger ones.
 - **Economy**: the model uses about half the memory, with a small loss of detail.

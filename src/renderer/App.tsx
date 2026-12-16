@@ -2349,6 +2349,7 @@ export function App() {
           />
         ) : view === 'agent' ? (
           <AgentChat
+            asleep={status?.engine === 'asleep'}
             turns={agentTurns}
             setTurns={setAgentTurns}
             open={agentOpen}
@@ -2909,7 +2910,7 @@ export function App() {
                     : chosenStyle
                     ? tr('The {0} style adds: {1}', tr(chosenStyle.label), chosenStyle.add)
                     : getLang() === 'en' || anyLanguage
-                      ? 'Ctrl + Enter'
+                      ? tr('Ctrl + Enter')
                       : tr('Write in English: the models understand it best · Ctrl + Enter')}
                 </span>
                 {live && (
