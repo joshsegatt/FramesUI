@@ -20,6 +20,7 @@
     "verify:sleep": "vite build && node scripts/verify-sleep.mjs",
     "verify:mcp": "vite build && node scripts/verify-mcp.mjs",
     "verify:agent": "vite build && node scripts/verify-agent.mjs",
+    "verify:carousel": "vite build && node scripts/verify-carousel.mjs",
     "eval:agent": "node scripts/eval-agent.mjs",
     "icons": "electron scripts/build-icons.mjs",
     "dist": "vite build && electron-builder --win --publish never",

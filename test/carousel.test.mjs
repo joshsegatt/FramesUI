@@ -67,6 +67,7 @@ test('carrossel: capa sem referência sai do texto; slide com referência usa a 
   assert.equal(cover.guide.inputs.positive[0], 'text')
   const slide = slidePrompt({ scene: 'a glass of water', encoder: 'e', seed: 2, format: '1:1', refs: [{ image: 'capa.png', kind: 'style', width: 1024, height: 1280 }] })
   assert.equal(slide.ref1In.inputs.image, 'capa.png')
+  assert.match(slide.text.inputs.text, /new composition/, 'o slide não copia o enquadramento da capa')
   assert.equal(slide.save.inputs.filename_prefix, 'Frames_carousel')
   assert.deepEqual([slide.start.inputs.width, slide.start.inputs.height], [1024, 1024])
 })

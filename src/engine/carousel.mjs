@@ -105,7 +105,9 @@ export function readCarousel(answer, { slides }) {
 export function slidePrompt({ scene, encoder, seed, format, refs }) {
   const [width, height] = CAROUSEL_FORMATS[format].size
   if (refs.length) {
-    const graph = referencePrompt({ refs: refs.slice(0, 3), encoder, text: scene, seed, width, height })
+    // Com a capa como estilo, o Klein copiava o enquadramento dela: cada slide pede uma composição nova, com o mesmo visual.
+    const fresh = `${scene.trim().replace(/[.\s]+$/, '')}. Use a new composition, framing and camera angle for this scene; do not repeat the layout of image 1`
+    const graph = referencePrompt({ refs: refs.slice(0, 3), encoder, text: fresh, seed, width, height })
     graph.save.inputs.filename_prefix = 'Frames_carousel'
     return graph
   }

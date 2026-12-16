@@ -2359,7 +2359,9 @@ action(
     input: obj({ title: str(80), slides: list(bytes, MAX_SLIDES), caption: str(3000), ext: oneOf(['jpg', 'png']) }, ['title', 'slides']),
   },
   async ({ title, slides, caption = '', ext = 'jpg' }) => {
-    const pick = await dialog.showOpenDialog(/** @type {BrowserWindow} */ (win), { title: tr('Choose where to save the carousel'), properties: ['openDirectory', 'createDirectory'] })
+    // A prova (verify:carousel) diz a pasta por FRAMES_TEST_EXPORT_DIR, sem a janela de escolher.
+    const forced = process.env.FRAMES_TEST_EXPORT_DIR
+    const pick = forced ? { canceled: false, filePaths: [forced] } : await dialog.showOpenDialog(/** @type {BrowserWindow} */ (win), { title: tr('Choose where to save the carousel'), properties: ['openDirectory', 'createDirectory'] })
     if (pick.canceled || !pick.filePaths[0]) return null
     const name = String(title).replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim().slice(0, 60) || 'Carrossel'
     let dir = path.join(pick.filePaths[0], name)
@@ -2367,7 +2369,7 @@ action(
     mkdirSync(dir, { recursive: true })
     slides.forEach((/** @type {Uint8Array} */ b, /** @type {number} */ i) => writeFileSync(path.join(dir, `${String(i + 1).padStart(2, '0')}.${ext}`), b))
     if (caption) writeFileSync(path.join(dir, `${tr('caption')}.txt`), caption)
-    void shell.openPath(dir)
+    if (!forced) void shell.openPath(dir)
     return dir
   },
 )
@@ -2558,7 +2560,7 @@ const { startMcp, askWindow, close: closeMcp } = mcpHost({
   writeSettings,
 })
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'frames', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } }])
+protocol.registerSchemesAsPrivileged([{ scheme: 'frames', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } }])
 
 app.whenReady().then(async () => {
   applyLang(process.env.FRAMES_LANG || readSettings().lang)
@@ -2575,13 +2577,18 @@ app.whenReady().then(async () => {
   } catch (err) {
     writeLog(`History: ${/** @type {Error} */ (err).message}`)
   }
-  protocol.handle('frames', request => {
+  protocol.handle('frames', async request => {
     const url = new URL(request.url)
     const name = path.basename(decodeURIComponent(url.pathname))
     // frames://template/<arquivo>: miniatura de fluxo pronto; frames://input/<arquivo>: imagem de entrada; frames://output/<arquivo>: gerada.
     const file = url.hostname === 'template' ? thumbFiles().get(name) : url.hostname === 'input' ? path.join(inputDir, name) : outputFile(name)
     if (!file || !existsSync(file)) return new Response('', { status: 404 })
-    return net.fetch(pathToFileURL(file).href)
+    // A janela (file://) lê os pixels destas imagens num canvas (o texto do Carrossel escolhe a cor pelo fundo, a exportação desenha o
+    // slide): sem a liberação, o canvas fica "contaminado" e recusa getImageData e a exportação.
+    const res = await net.fetch(pathToFileURL(file).href)
+    const headers = new Headers(res.headers)
+    headers.set('Access-Control-Allow-Origin', '*')
+    return new Response(res.body, { status: res.status, headers })
   })
   Menu.setApplicationMenu(null)
   win = new BrowserWindow({

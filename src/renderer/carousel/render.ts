@@ -112,6 +112,8 @@ export async function slideBytes(art: SlideArt, w: number, h: number, type: 'ima
 export async function loadBitmap(url: string): Promise<ImageBitmap | null> {
   try {
     const img = new Image()
+    // Pedida com CORS (o endereço frames:// libera): o canvas pode ler os pixels e exportar.
+    img.crossOrigin = 'anonymous'
     img.src = url
     await img.decode()
     return await createImageBitmap(img)
