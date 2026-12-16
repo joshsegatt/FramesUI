@@ -85,12 +85,12 @@ test('Klein da aba Imagem: sem o base no PC e com o destilado (ou o fp8 do Edita
 })
 test('versão da placa: NVFP4 só nas RTX 50; leitor de texto em 4 bits só nas NVIDIA de até 8 GB e só no Z-Image', async () => {
   const { cardKinds, cardSwaps, forCard, swapFiles } = await import('../src/engine/image.mjs')
-  assert.deepEqual(cardKinds('NVIDIA GeForce RTX 5070 Ti', 16), ['fp4'])
-  assert.deepEqual(cardKinds('NVIDIA GeForce RTX 5060', 8), ['fp4', 'small'])
-  assert.deepEqual(cardKinds('NVIDIA GeForce RTX 4060', 8), ['small'])
-  assert.deepEqual(cardKinds('NVIDIA GeForce RTX 3090', 24), [])
-  assert.deepEqual(cardKinds('AMD Radeon RX 9070', 16), [])
-  assert.deepEqual(cardKinds('AMD Radeon RX 7600', 8), [], 'AMD fica de fora até a prova numa delas')
+  assert.deepEqual(cardKinds('NVIDIA GeForce RTX 5070 Ti', 16), ['fp4', 'any'])
+  assert.deepEqual(cardKinds('NVIDIA GeForce RTX 5060', 8), ['fp4', 'small', 'any'])
+  assert.deepEqual(cardKinds('NVIDIA GeForce RTX 4060', 8), ['small', 'any'])
+  assert.deepEqual(cardKinds('NVIDIA GeForce RTX 3090', 24), ['any'])
+  assert.deepEqual(cardKinds('AMD Radeon RX 9070', 16), ['any'])
+  assert.deepEqual(cardKinds('AMD Radeon RX 7600', 8), ['any'], 'NVFP4 e o leitor de 4 bits ficam de fora da AMD até a prova numa delas')
   const all = () => true
   assert.deepEqual(cardSwaps(['fp4'], all), { 'z_image_turbo_int8_convrot.safetensors': 'z_image_turbo_nvfp4.safetensors', 'seedvr2_3b_int8_convrot.safetensors': 'seedvr2_3b_nvfp4.safetensors' })
   assert.deepEqual(cardSwaps(['fp4'], () => false), {}, 'sem a versão no disco, nada troca')
@@ -104,4 +104,13 @@ test('versão da placa: NVFP4 só nas RTX 50; leitor de texto em 4 bits só nas 
   const graph = { model: { class_type: 'UNETLoader', inputs: { unet_name: 'seedvr2_3b_int8_convrot.safetensors', x: ['a', 0] } } }
   assert.equal(swapFiles(graph, { 'seedvr2_3b_int8_convrot.safetensors': 'seedvr2_3b_nvfp4.safetensors' }).model.inputs.unet_name, 'seedvr2_3b_nvfp4.safetensors')
   assert.equal(graph.model.inputs.unet_name, 'seedvr2_3b_int8_convrot.safetensors', 'o pedido original não muda')
+})
+
+test('versão da placa: o leitor de texto int8 do vídeo Wan vale em toda placa, só no vídeo', async () => {
+  const { cardKinds, cardSwaps, forCard } = await import('../src/engine/image.mjs')
+  const all = () => true
+  assert.equal(cardSwaps(cardKinds('AMD Radeon RX 9070', 16), all, 'video_wan2_2_5B_ti2v')['umt5_xxl_fp8_e4m3fn_scaled.safetensors'], 'umt5_xxl_int8_convrot.safetensors')
+  assert.equal(cardSwaps(cardKinds('AMD Radeon RX 9070', 16), all, 'image_z_image_turbo_int8')['umt5_xxl_fp8_e4m3fn_scaled.safetensors'], undefined, 'fora do vídeo, nada troca')
+  const m = forCard({ name: 'umt5_xxl_fp8_e4m3fn_scaled.safetensors', url: 'x', directory: 'text_encoders' }, cardKinds('NVIDIA GeForce RTX 3060', 12), 'video_wan2_2_5B_ti2v')
+  assert.equal(m.name, 'umt5_xxl_int8_convrot.safetensors', 'quem ainda não tem o vídeo já baixa o int8')
 })

@@ -16,6 +16,10 @@ interface Props {
   leave: (id: string) => void
   onResults: (entries: Entry[]) => void
   onDownloadKlein: () => void
+  /** Tema pedido pelo Agente ("faz um carrossel sobre..."): preenche o começo; quem planeja continua sendo a pessoa. */
+  start?: { brief: string; slides?: number; at: number } | null
+  /** O tema já foi usado: quem guarda solta (voltar à página não o põe de novo por cima do que a pessoa escreveu). */
+  onStarted?: () => void
 }
 
 const FORMATS: CarouselFormat[] = ['4:5', '1:1', '3:4']
@@ -114,11 +118,19 @@ const validDoc = (d: unknown): d is CarouselDoc => {
   return !!x && typeof x.id === 'string' && Array.isArray(x.slides) && x.slides.length > 0 && Object.hasOwn(CAROUSEL_FORMATS, String(x.format))
 }
 
-export function Carousel({ history, klein, enqueue, leave, onResults, onDownloadKlein }: Props) {
+export function Carousel({ history, klein, enqueue, leave, onResults, onDownloadKlein, start, onStarted }: Props) {
   const { doc, covers: coverSet, making } = useSyncExternalStore(subscribe, () => work)
   const [saved, setSaved] = useState<CarouselDoc[]>([])
   const [brief, setBrief] = useState('')
   const [count, setCount] = useState(6)
+  // O Agente mandou um tema: abre o começo com ele (um carrossel aberto fica aberto; o tema espera em "Novo carrossel").
+  useEffect(() => {
+    if (!start) return
+    setBrief(start.brief.slice(0, 1500))
+    if (start.slides) setCount(Math.min(MAX_SLIDES, Math.max(MIN_SLIDES, start.slides)))
+    setWork(w => (w.doc ? w : { ...w, covers: null }))
+    onStarted?.()
+  }, [start?.at]) // eslint-disable-line react-hooks/exhaustive-deps
   const [format, setFormat] = useState<CarouselFormat>('4:5')
   const [anchor, setAnchor] = useState<{ bytes: Uint8Array; name: string; width: number; height: number; url: string; kind: RefKind } | null>(null)
   // Foto de uma pessoa: só com a confirmação de que ela autorizou (o processo principal confere de novo).

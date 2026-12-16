@@ -1,5 +1,5 @@
 // Avaliação do FramesUI Agent no motor de verdade: cada caso de test/agent-evals/cases.json vira um plano com o modelo de texto local
-// e é conferido contra o esperado. Precisa de placa de vídeo. Uso: npm run eval:agent [-- --model <arquivo>] [-- --only <trecho do pedido>]
+// e é conferido contra o esperado. Precisa de placa de vídeo. Uso: npm run eval:agent [-- --model <arquivo> [--type <tipo>]] [-- --only <trecho do pedido>]
 // Rodar a cada mudança no prompt (src/engine/agent.mjs) ou no modelo. Sai com erro abaixo da meta.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
@@ -25,7 +25,10 @@ let failed = false
 try {
   const have = await options(engine.url, 'CLIPLoader', 'clip_name')
   const wanted = arg('--model')
-  const brains = BRAINS.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type })).filter(b => b.name && (!wanted || path.basename(b.name) === wanted))
+  // --model de fora de BRAINS (um candidato, como o Gemma 4): mede com o tipo de --type (o motor reconhece pelo arquivo com stable_diffusion).
+  const listed = BRAINS.some(([file]) => file === wanted)
+  const pool = wanted && !listed ? [[wanted, arg('--type') ?? 'stable_diffusion']] : BRAINS
+  const brains = pool.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type })).filter(b => b.name && (!wanted || path.basename(b.name) === wanted))
   if (!brains.length) throw new Error('No local text model to evaluate.')
   /** @type {Record<string, unknown>[]} */
   const report = []
@@ -42,7 +45,8 @@ try {
     const started = Date.now()
     for (const c of list) {
       // history: a conversa antes do pedido; recent: o que mostram os resultados do pedido anterior; klein: false sem o Klein.
-      const s = { lang: c.lang, open: c.open ? open : null, video: !!c.video, history: c.history ?? [], web: !!c.web, klein: c.klein !== false, recent: c.recent ?? [], tags: !!c.tags }
+      // open: "video" abre um vídeo (o GIF parte dele); memory: o que a pessoa pediu para lembrar; pins: pinos na imagem aberta.
+      const s = { lang: c.lang, open: c.open === 'video' ? { title: 'waves crashing on rocks at sunset', width: 1280, height: 720, kind: 'video' } : c.open ? open : null, video: !!c.video, history: c.history ?? [], web: !!c.web, klein: c.klein !== false, recent: c.recent ?? [], tags: !!c.tags, memory: c.memory ?? [], pins: c.pins ?? [] }
       const t0 = Date.now()
       let misses
       /** @type {any} */
@@ -57,6 +61,8 @@ try {
         // ask: o certo é perguntar (sem passos, com opções ou uma pergunta na resposta).
         if (c.ask && !misses.length && !(plan.ask?.length || /\?|？/.test(plan.reply))) misses.push('should ask the person, but did not')
         if (c.lack && made.lack !== c.lack) misses.push(`should say that it lacks ${c.lack}, got ${made.lack ?? 'nothing'}`)
+        // remember~: o plano guarda uma preferência que bate com a expressão.
+        if (c['remember~'] && !new RegExp(c['remember~'], 'i').test(plan.remember ?? '')) misses.push(`should remember /${c['remember~']}/, got ${JSON.stringify(plan.remember ?? null)}`)
       } catch (err) {
         misses = [/** @type {Error} */ (err).message]
       }

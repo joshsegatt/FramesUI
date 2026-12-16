@@ -1,6 +1,6 @@
 // @ts-check
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, Notification, powerSaveBlocker, protocol, session, shell } from 'electron'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { checkpoints, options, runGraph, txt2img } from './engine/client.mjs'
@@ -17,12 +17,13 @@ import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_TEMPLATE
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { blendPatch, bounds, changedMask, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, paintedPatch, pastePrompt, roomAround } from './engine/edit.mjs'
 import { backdropPrompt, BACKDROPS, fillBlur } from './engine/backdrop.mjs'
+import { freeName, libraryPath } from './engine/library.mjs'
 import { letteringPrompt, MAX_LETTERING, MAX_TRIES, readPrompt, readSystem, readText, textScore } from './engine/lettering.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
-import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
+import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
-import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
+import { memoryArgs, simulatedCard, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, librariesStale, readExtensions, removeExtension, restoreLibraries, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
 import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
@@ -30,13 +31,14 @@ import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_FORMATS, carouselPrompt, carouselSystem, MAX_SLIDES, MIN_SLIDES, readCarousel, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
-import { BRAIN_INFO, BRAINS, brainGraph, EYES, looksForeign, makePlan, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
+import { BRAIN_INFO, BRAINS, brainGraph, EYES, looksForeign, makePlan, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
 import { extraModelDirs, fileObjective } from './engine/models.mjs'
 import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
 import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { mcpHost } from './engine/mcphost.mjs'
+import { agentHost } from './engine/agenthost.mjs'
 
 // Um Frames só: dois abertos seriam dois motores disputando a placa e o mesmo histórico. O segundo traz a janela do primeiro e sai.
 if (!app.requestSingleInstanceLock()) app.exit(0)
@@ -114,12 +116,42 @@ const forScreen = list => list.map(({ graph: _, ...e }) => e)
  * @param {Entry[]} entries
  */
 function addHistory(entries) {
+  // Salvar automaticamente (Ajustes): cada resultado novo ganha a cópia na pasta da pessoa, organizada (src/engine/library.mjs).
+  if (readSettings().autoSave) for (const e of entries) if (!e.saved) e.saved = saveCopy(e) ?? undefined
   const old = new Map(readHistory().map(e => [e.file, e]))
   for (const e of entries) {
     if (old.get(e.file)?.fav) e.fav = true
     old.delete(e.file)
   }
   writeEntries(historyFile, [...entries, ...old.values()])
+}
+
+// Pasta de resultados da pessoa (src/engine/library.mjs). As provas usam uma pasta à parte (FRAMES_TEST_LIBRARY), para não encher
+// a pasta Imagens de quem roda.
+const libraryRoot = () => process.env.FRAMES_TEST_LIBRARY || readSettings().library || path.join(app.getPath('pictures'), 'FramesUI')
+const kindNames = () => ({ image: tr('Images'), video: tr('Videos'), gif: tr('GIFs') })
+/**
+ * Copia um resultado para a pasta da pessoa: um link do Windows no mesmo disco (não ocupa espaço), uma cópia em outro.
+ * Devolve onde ficou, ou null se o arquivo do resultado não está mais no disco ou a pasta não aceita.
+ * @param {Entry} e
+ */
+function saveCopy(e) {
+  const from = outputFile(e.file)
+  if (!existsSync(from)) return null
+  try {
+    const want = libraryPath(libraryRoot(), e, { names: kindNames(), byMonth: readSettings().byMonth })
+    const to = freeName(want, existsSync)
+    mkdirSync(path.dirname(to), { recursive: true })
+    try {
+      linkSync(from, to)
+    } catch {
+      copyFileSync(from, to)
+    }
+    return to
+  } catch (err) {
+    writeLog(`Library: could not save a result: ${inEnglish(err instanceof Error ? err.message : String(err))}`)
+    return null
+  }
 }
 
 /** @type {BrowserWindow | undefined} */
@@ -277,8 +309,13 @@ function boot() {
     }
     send('frames:phase', 'starting')
     const settings = readSettings()
-    const argsFor = (/** @type {string} */ name, /** @type {number} */ gb) => memoryArgs(memoryMode(settings.memory, gb), name, gb)
-    let memArgs = argsFor(settings.gpu, settings.vramGb)
+    // Provas na RX 9070: FRAMES_VRAM_GB simula uma placa menor e FRAMES_HEADROOM_GB testa outra folga da AMD (scripts/verify-amd.mjs).
+    const headroom = Number(process.env.FRAMES_HEADROOM_GB) || undefined
+    // A placa simulada não vai para os ajustes, então os ajustes guardam a memória real: a reserva já sai certa na primeira ligada.
+    const simulated = simulatedCard(settings.vramGb ?? 0, process.env.FRAMES_VRAM_GB)
+    let reserve = simulated.reserve
+    const argsFor = (/** @type {string} */ name, /** @type {number} */ gb) => memoryArgs(memoryMode(settings.memory, gb), name, gb, { headroom, reserve })
+    let memArgs = argsFor(settings.gpu, simulated.vramGb)
     // Extensões: o motor liga só as que o usuário ligou e cujo código bate com a versão revisada (com modo seguro).
     /** @type {string[]} */
     let extArgs = []
@@ -299,10 +336,13 @@ function boot() {
       engine = await startSafe()
     }
     const device = (await (await fetch(`${engine.url}/system_stats`)).json()).devices?.[0]
-    const vramGb = Math.round((device?.vram_total ?? 0) / 2 ** 30)
+    const card = simulatedCard(Math.round((device?.vram_total ?? 0) / 2 ** 30), process.env.FRAMES_VRAM_GB)
+    const vramGb = card.vramGb
+    reserve = card.reserve
     // "cuda:0 AMD Radeon RX 9070 : native" -> "AMD Radeon RX 9070"
     const gpu = String(device?.name ?? tr('Unknown graphics card')).replace(/^\w+:\d+\s+/, '').replace(/\s+:.*$/, '')
-    if (vramGb !== settings.vramGb || gpu !== settings.gpu) writeSettings({ ...readSettings(), vramGb, gpu })
+    // Placa simulada da prova (FRAMES_VRAM_GB) não fica nos ajustes: a próxima abertura normal começa com a placa de verdade.
+    if (!process.env.FRAMES_VRAM_GB && (vramGb !== settings.vramGb || gpu !== settings.gpu)) writeSettings({ ...readSettings(), vramGb, gpu })
     // Primeira vez nesta placa: só agora se sabe qual é e quanta memória tem. Se as opções certas são outras, liga de novo.
     if (argsFor(gpu, vramGb).join() !== memArgs.join()) {
       memArgs = argsFor(gpu, vramGb)
@@ -1531,6 +1571,8 @@ createAction(
     seed,
     image,
   })
+  // Versões por placa (CARD_FILES): o leitor de texto int8 do Wan, quando está no disco (provado na RX 9070 com a mesma seed).
+  built.prompt = swapFiles(built.prompt, swapsNow(VIDEO_TEMPLATE))
   const { outputs, seconds } = await run(built.prompt)
   const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
   if (!video) throw new Error(tr('The engine finished without returning the video.'))
@@ -1596,7 +1638,10 @@ action('frames:tools', { name: 'tools.list', description: 'Upscale, Remove backg
   const have = await installed(['checkpoints'])
   // Seleção no Editar: assunto e fundo com o modelo do Remover fundo; objeto clicado com o SAM 3.1, baixado na primeira vez.
   const pick = { template: PICK_TOOL, size: PICK_SIZE, missing: have.get('checkpoints')?.has(PICK_MODEL.name) ? 0 : 1 }
-  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo(), pick }
+  // Ampliar leve (Real-ESRGAN): a outra opção do menu, o padrão nas placas pequenas.
+  const gan = await toolInfo(GAN_TEMPLATE)
+  const vram = readSettings().vramGb
+  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS, gan, light: !!vram && vram < LIGHT_VRAM }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo(), pick }
 })
 
 // Seleção no Editar (src/engine/select.mjs): a máscara do assunto, do fundo ou do objeto clicado, em PNG cinza (branco onde
@@ -1666,9 +1711,17 @@ const sourceFields = { file: str(300), image: bytes, name: str(300), width: int(
 // input: a imagem, com o tamanho dela quando é foto do PC, e factor 2 ou 4.
 createAction(
   'frames:upscale',
-  { name: 'tools.upscale', description: 'Upscale an image 2x or 4x (SeedVR2): a history file, or a photo with its size.', risk: 'create', args: ['...'], input: obj({ ...sourceFields, factor: oneOf([2, 4]) }) },
+  {
+    name: 'tools.upscale',
+    description: 'Upscale an image 2x or 4x: a history file, or a photo with its size. engine: seedvr2 (recreates detail) or gan (Real-ESRGAN: fast, light); without it, the one that suits the card.',
+    risk: 'create',
+    args: ['...'],
+    input: obj({ ...sourceFields, factor: oneOf([2, 4]), engine: oneOf(['seedvr2', 'gan']) }),
+  },
   async (input, { job: { run } }) => {
-  const info = await toolInfo(UPSCALE_TEMPLATE)
+  const [seed2, gan] = [await toolInfo(UPSCALE_TEMPLATE), await toolInfo(GAN_TEMPLATE)]
+  const engineName = input?.engine === 'gan' || input?.engine === 'seedvr2' ? input.engine : upscalerFor({ vramGb: readSettings().vramGb, seedvr2: !!seed2 && !seed2.missing, gan: !!gan && !gan.missing })
+  const info = engineName === 'gan' ? gan : seed2
   if (!info) throw new Error(tr('The upscale workflow did not come with the installed engine.'))
   if (info.missing) throw new Error(tr('Download the upscale model first.'))
   const factor = input?.factor === 4 ? 4 : 2
@@ -1678,8 +1731,8 @@ createAction(
   const image = await uploadImage(bytes, 'frames_ampliar', entry ? 200 : 25)
   const seed = newSeed()
   // PNG com canal de transparência: tipo de cor 4 ou 6 no cabeçalho.
-  const graph = swapFiles(upscalePrompt({ image, factor, seed, alpha: pngHasAlpha(bytes) }), swapsNow())
-  return keepToolResult(await run(graph), { tool: 'upscale', factor, prompt: title, seed, model: UPSCALE_MODEL, graph, startImage: image, parent: entry?.file })
+  const graph = engineName === 'gan' ? ganPrompt({ image, factor, alpha: pngHasAlpha(bytes) }) : swapFiles(upscalePrompt({ image, factor, seed, alpha: pngHasAlpha(bytes) }), swapsNow())
+  return keepToolResult(await run(graph), { tool: 'upscale', factor, prompt: title, seed: engineName === 'gan' ? 0 : seed, model: engineName === 'gan' ? GAN_MODEL : UPSCALE_MODEL, graph, startImage: image, parent: entry?.file })
   },
 )
 
@@ -1807,6 +1860,8 @@ createAction(
   let best = null
   let seconds = 0
   let tries = 0
+  // O modelo de visão respondeu ao menos uma vez (mesmo que a resposta não sirva): o texto foi conferido.
+  let read0 = false
   for (let checked = true; tries < (lettering && checked ? MAX_TRIES : 1); ) {
     tries++
     const seed = newSeed()
@@ -1817,7 +1872,9 @@ createAction(
     if (!files.before || !files.after) throw new Error(tr('The engine finished without returning an image.'))
     const before = pixelsOf(files.before.bytes)
     // Modo Texto com pintura: cola a placa pintada inteira (paintedPatch); o resto, o que mudou encostado nela (findEdit).
-    const found = lettering && seen ? paintedPatch(over(pixelsOf(files.after.bytes), before), seen) : findEdit(before, over(pixelsOf(files.after.bytes), before), seen)
+    const after = over(pixelsOf(files.after.bytes), before)
+    const loose = findEdit(before, after, seen)
+    const found = lettering && seen ? paintedPatch(after, seen, loose && !loose.whole ? loose.alpha : null) : loose
     if (!found) continue
     let read = null
     let score = 1
@@ -1828,6 +1885,7 @@ createAction(
       // Sem modelo que enxerga: uma tentativa só, sem conferência (a tela avisa que não foi conferido).
       if (answer === null) checked = false
       else {
+        read0 = true
         read = readText(answer)
         score = read === null ? 0 : textScore(lettering, read)
         writeLog(`Edit text: try ${tries}, score ${score.toFixed(2)}.`)
@@ -1839,7 +1897,7 @@ createAction(
   if (!best) throw new Error(tr('Nothing changed in the image. Try saying it another way, or paint the place.'))
   // Modo Texto conferido e nenhuma tentativa chegou perto: melhor dizer do que devolver a imagem sem o texto. (Uma placa de madeira
   // no meio do céu: o Klein põe a placa num muro, fora da pintura, e a colagem fica sem nada.)
-  if (lettering && best.read !== null && best.score < 0.5) throw new Error(tr('The text did not come out in the painted place. Paint a place where text fits, like a wall, a sign or a shirt, or describe it another way.'))
+  if (lettering && read0 && best.score < 0.5) throw new Error(tr('The text did not come out in the painted place. Paint a place where text fits, like a wall, a sign or a shirt, or describe it another way.'))
   const { seed, graph, found } = best
   const size = { width: plan.width, height: plan.height }
   const patch = await uploadImage(new Uint8Array(nativeImage.createFromBitmap(Buffer.from(found.patch), size).toPNG()), 'frames_colagem')
@@ -1864,7 +1922,8 @@ createAction(
   const changedFile = changed && (await uploadImage(grayPng(changed.data, changed.width, changed.height), 'frames_mudou'))
   return keepToolResult({ outputs: done.outputs, seconds: seconds + done.seconds }, {
     tool: 'edit',
-    prompt: text,
+    // Sem estilo, o título do resultado é o texto escrito (lista, busca e versões não ficam em branco).
+    prompt: text || `“${lettering}”`,
     ...(sent && sent !== text ? { english: sent } : {}),
     seed,
     steps: EDIT_STEPS,
@@ -1874,7 +1933,7 @@ createAction(
     startSize: [width, height],
     mask: paintFile,
     ...(changedFile ? { changed: changedFile } : {}),
-    ...(lettering ? { lettering: { text: lettering, read: best.read, ok: best.read === null ? null : best.score === 1, tries } } : {}),
+    ...(lettering ? { lettering: { text: lettering, read: best.read, ok: read0 ? best.score === 1 : null, tries } } : {}),
     // De qual resultado do histórico veio (refazer mantém o mesmo): a faixa de versões e o Ctrl+Z andam por aqui.
     parent: old ? old.parent : source?.entry?.file,
   })
@@ -1990,7 +2049,7 @@ async function videoReady() {
   const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
   if (!t) return false
   const have = await installed(t.models.map(m => m.directory))
-  return t.models.every(m => have.get(m.directory)?.has(m.name))
+  return t.models.every(m => isThere(have, m, t.name))
 }
 /**
  * Pergunta ao modelo de texto local pelo motor, com as imagens que ele olha, e devolve a resposta inteira. Enquanto ele escreve,
@@ -2009,258 +2068,36 @@ async function askBrain(brain, system, prompt, { images = [], max, job, live }) 
   })
   return String(answer ?? '')
 }
-/** Resultado do histórico que ainda está no disco (o agente só olha e só parte do que é da pessoa). @param {unknown} name */
-const keptEntry = name => {
-  const entry = name ? readHistory().find(e => e.file === path.basename(String(name))) : null
-  return entry && existsSync(outputFile(entry.file)) ? entry : null
-}
-// O que a tela do agente mostra no topo: com que modelo ele pensa, se enxerga imagem e se pode consultar a Wikipédia.
-action('frames:agent-info', { name: 'agent.info', description: 'Which local text model the agent uses and whether it may look things up on Wikipedia.', risk: 'read', ui: true, input: obj() }, async () => {
-  await boot()
-  const brain = await agentBrain()
-  return { brain: brain?.label ?? null, sees: !!brain?.sees, web: readSettings().agentWeb }
+// As ações da tela do Agente (src/engine/agenthost.mjs).
+agentHost({
+  data,
+  inputDir,
+  getEngine: () => engine,
+  MAX_PIXELS,
+  boot,
+  readSettings,
+  writeSettings,
+  writeLog,
+  send,
+  track,
+  jobs,
+  cancelEngineJob,
+  getLang,
+  action,
+  createAction,
+  actions,
+  askWindow: (def, input) => askWindow(def, input),
+  agentBrain,
+  askBrain,
+  videoReady,
+  editInfo,
+  readHistory,
+  outputFile,
+  uploadImage,
+  pixelsOf,
+  installed,
 })
-// Ajustes lê sem acordar o motor.
-action('frames:agent-web', { name: 'agent.web-status', description: 'Whether the agent may look things up on Wikipedia.', risk: 'read', ui: true, input: obj() }, () => readSettings().agentWeb)
-action('frames:set-agent-web', { name: 'agent.web', description: 'Let the agent look things up on Wikipedia, or not.', risk: 'system', ui: true, args: ['on'], input: obj({ on: bool }) }, ({ on }) => {
-  writeSettings({ ...readSettings(), agentWeb: !!on })
-  writeLog(`Agent: Wikipedia lookups ${on ? 'on' : 'off'}.`)
-})
-// A fonte que o agente consultou: só artigo da Wikipédia abre no navegador.
-action('frames:agent-source', { name: 'agent.source', description: 'Open the Wikipedia article the agent used, in the browser.', risk: 'read', ui: true, args: ['url'], input: obj({ url: str(500) }, ['url']) }, async ({ url }) => {
-  if (!isWikiUrl(url)) throw new Error(tr('Invalid request.'))
-  await shell.openExternal(String(url))
-})
-const agentMessage = obj({ role: oneOf(['person', 'agent']), text: str(2000) }, ['role', 'text'])
-action(
-  'frames:agent-plan',
-  {
-    name: 'agent.plan',
-    description: 'Turn a request in words into a short plan of FramesUI steps, with the local text model. Nothing runs until the person confirms.',
-    risk: 'read',
-    ui: true,
-    args: ['...'],
-    input: obj({ request: str(2000), open: orNull(str(300)), history: list(agentMessage, 12), turn: str(100), recent: list(str(300), MAX_RECENT), template: orNull(str(200)) }, ['request']),
-  },
-  async ({ request, open, history = [], turn = '', recent = [], template = null }) => {
-    await boot()
-    const text = String(request).trim()
-    if (!text) throw new Error(tr('Write what you want.'))
-    const brain = await agentBrain()
-    if (!brain || !engine) throw new Error(tr('The agent needs a local text model. Download any current image model first: they come with one.'))
-    // A imagem aberta: só um resultado do histórico que ainda está no disco. O modelo que enxerga olha a imagem junto.
-    const seen = keptEntry(open)
-    const look = !!(seen && brain.sees && seen.kind !== 'video')
-    const web = readSettings().agentWeb
-    // Resultados do pedido anterior ("amplia a segunda"): só os que ainda estão no disco, na ordem.
-    const before = /** @type {string[]} */ (recent).map(f => keptEntry(f)).filter(e => e && e.kind !== 'video')
-    const edit = await editInfo()
-    /** @type {import('./engine/agent.mjs').Situation} */
-    const s = {
-      lang: REPLY_LANGS[getLang()] ?? 'English',
-      open: seen ? { title: seen.prompt, width: seen.width, height: seen.height, kind: seen.kind === 'video' ? 'video' : 'image' } : null,
-      video: await videoReady(),
-      history,
-      seen: look,
-      web,
-      klein: !!edit && !edit.missing,
-      recent: before.map(e => String(e?.english ?? e?.prompt ?? '')),
-      // O Anima lê tags (anime); os outros modelos atuais, frases.
-      tags: /anima/i.test(String(template ?? '')),
-    }
-    /** @param {Record<string, unknown>} event */
-    const tell = event => send('frames:agent-live', { turn, ...event })
-    if (look) tell({ type: 'look', title: seen?.prompt ?? '' })
-    const job = track('agent:plan')
-    try {
-      const started = Date.now()
-      const made = await makePlan(text, s, (system, prompt) => askBrain(brain, system, prompt, { images: look && seen ? [{ file: seen.file, cut: seen.tool === 'cutout' }] : [], job, live: t => tell({ type: 'text', ...peekPlan(t) }) }), {
-        lookup: web ? q => lookup(q, { signal: job.signal }) : undefined,
-        onEvent: e => {
-          if (e.type === 'lookup') writeLog('Agent: looked up a term on Wikipedia.')
-          tell(e.type === 'repair' ? { type: 'repair' } : e)
-        },
-      })
-      const ms = Date.now() - started
-      writeLog(`Agent: plan with ${made.plan.steps.length} steps in ${ms} ms (${made.tries} tries, ${made.facts.length} lookups, ${brain.label}${look ? ', with the image' : ''}).`)
-      // Pediu o que não há: a resposta é da tela, no idioma dela.
-      const reply =
-        made.lack === 'open'
-          ? tr('Open an image first (in the Image tab or the History), then ask again. Or ask for a new one.')
-          : made.lack === 'video'
-            ? tr('The video model is not on this computer yet: download it in the Video tab, then ask again.')
-            : made.lack === 'klein'
-              ? tr('This needs FLUX.2 Klein, the edit model: open Edit on any image to download it, then ask again.')
-              : made.plan.reply
-      return { ...made.plan, reply, open: seen ? seen.file : null, recent: before.map(e => String(e?.file)), ms, brain: brain.label }
-    } catch (err) {
-      if (job.signal.aborted) throw new Error(tr('Canceled.'))
-      if (err && typeof err === 'object' && 'planErrors' in err) {
-        writeLog(`Agent: ${String(/** @type {any} */ (err).message)}`)
-        throw new Error(tr('The agent could not turn that into steps. Try saying it another way.'))
-      }
-      throw err
-    } finally {
-      job.done()
-    }
-  },
-)
-// Antes de um passo que parte de um passo com várias imagens: o modelo olha todas e escolhe a melhor para seguir.
-action(
-  'frames:agent-pick',
-  {
-    name: 'agent.pick',
-    description: 'Look at several results and choose the best one for the next step of an agent plan.',
-    risk: 'read',
-    ui: true,
-    args: ['...'],
-    input: obj({ request: str(2000), next: str(300), files: list(str(300), MAX_SEEN) }, ['request', 'next', 'files']),
-  },
-  async ({ request, next, files }) => {
-    await boot()
-    const brain = await agentBrain(EYES)
-    const kept = /** @type {string[]} */ (files).map(f => keptEntry(f))
-    if (!brain?.sees || kept.length < 2 || kept.some(e => !e || e.kind === 'video')) return null
-    const job = track('agent:pick')
-    try {
-      const answer = await askBrain(brain, pickSystem(REPLY_LANGS[getLang()] ?? 'English'), pickPrompt(String(request), String(next), kept.length), { images: kept.map(e => ({ file: String(e?.file), cut: e?.tool === 'cutout' })), max: 200, job })
-      return readPick(answer, kept.length)
-    } catch (err) {
-      if (job.signal.aborted) throw new Error(tr('Canceled.'))
-      writeLog(`Agent: pick failed: ${inEnglish(/** @type {Error} */ (err).message)}`)
-      return null
-    } finally {
-      job.done()
-    }
-  },
-)
-// Depois do plano: o modelo olha o que saiu, diz como ficou e sugere o próximo passo. Sem modelo que enxerga: nada.
-action(
-  'frames:agent-review',
-  {
-    name: 'agent.review',
-    description: 'Look at the results of an agent plan and say how they came out, with follow-up suggestions.',
-    risk: 'read',
-    ui: true,
-    args: ['...'],
-    input: obj({ request: str(2000), steps: list(str(400), MAX_STEPS), files: list(str(300), MAX_STEPS * 4), turn: str(100) }, ['request', 'steps', 'files']),
-  },
-  async ({ request, steps, files, turn = '' }) => {
-    await boot()
-    const brain = await agentBrain(EYES)
-    if (!brain?.sees) return null
-    const kept = /** @type {string[]} */ (files).map(f => keptEntry(f))
-    const images = kept.flatMap(e => (e && e.kind !== 'video' ? [{ file: e.file, cut: e.tool === 'cutout' }] : [])).slice(-MAX_SEEN)
-    const job = track('agent:review')
-    try {
-      const answer = await askBrain(brain, reviewSystem(REPLY_LANGS[getLang()] ?? 'English', await videoReady()), reviewPrompt(String(request), steps.map(String), images.length, REPLY_LANGS[getLang()] ?? 'English'), {
-        images,
-        max: 400,
-        job,
-        live: t => send('frames:agent-live', { turn, type: 'review', reply: peekPlan(t).reply }),
-      })
-      return readReview(answer)
-    } catch (err) {
-      if (job.signal.aborted) throw new Error(tr('Canceled.'))
-      writeLog(`Agent: review failed: ${inEnglish(/** @type {Error} */ (err).message)}`)
-      return null
-    } finally {
-      job.done()
-    }
-  },
-)
-action('frames:agent-cancel', { name: 'agent.cancel', description: 'Stop what the agent is thinking about.', risk: 'create', ui: true, input: obj() }, () => {
-  // Plano, escolha e conferência: cada um com a sua chave, e Parar cancela o que estiver rodando.
-  for (const [key, job] of jobs) {
-    if (!key.startsWith('agent:')) continue
-    job.ctrl.abort()
-    if (job.id) void cancelEngineJob(job.id)
-  }
-})
-// Um passo do plano já confirmado: a janela resolve "from" (o arquivo da imagem aberta ou do passo anterior) e o manda aqui.
-createAction(
-  'frames:agent-step',
-  {
-    name: 'agent.step',
-    description: 'Run one confirmed step of an agent plan, as the matching FramesUI action.',
-    risk: 'create',
-    ui: true,
-    args: ['...'],
-    input: obj({ step: anyObject, source: orNull(str(300)), template: orNull(str(200)), model: str(500) }, ['step']),
-  },
-  async ({ step, source, template, model }, { job }) => {
-    // O plano pode ter esperado o clique mais que os 10 minutos do motor: sem ele, o SAM e a tradução não rodariam.
-    await boot()
-    // A pessoa mudou o texto do passo antes de rodar, talvez no idioma dela: vai para o inglês antes da conferência.
-    if (step?.edited) {
-      for (const k of ['prompt', 'change', 'text']) {
-        if (typeof step[k] !== 'string' || !step[k].trim()) continue
-        step[k] = await job.english(step[k], String(template ?? EDIT_TEMPLATE), { edit: k === 'change' })
-        // Tradução desligada em Ajustes (ou sem modelo de texto): o texto ficou no idioma da pessoa.
-        if (looksForeign(step[k])) throw new Error(tr('Write the step in English, or turn on translation in Settings.'))
-      }
-      delete step.edited
-    }
-    // O passo passa de novo pela conferência do plano, sozinho: "from" já virou o arquivo.
-    const alone = { ...step, ...(step?.from !== undefined ? { from: 'open' } : {}) }
-    // Passo sem "from" não parte de nada: um arquivo mandado junto é ignorado (um vídeo viraria o primeiro quadro).
-    const file = source && step?.from !== undefined ? path.basename(String(source)) : null
-    const entry = file ? readHistory().find(e => e.file === file) : null
-    if (file && (!entry || !existsSync(outputFile(file)))) throw new Error(tr('That image is no longer in the history.'))
-    const read = readPlan(JSON.stringify({ reply: '-', steps: [alone] }), {
-      lang: 'English',
-      open: entry ? { title: entry.prompt, width: entry.width, height: entry.height, kind: entry.kind === 'video' ? 'video' : 'image' } : null,
-      video: await videoReady(),
-    })
-    if (!read.plan) throw new Error(`${tr('Invalid request.')} ${(read.errors ?? []).join(' ')}`)
-    const call = toAction(read.plan.steps[0], file, { template, model, size: entry ? [entry.width, entry.height] : null })
-    // Primeiro quadro do vídeo: o resultado do histórico vai à pasta de entrada do motor com o limite de resultado do FramesUI
-    // (uma imagem ampliada 4x passa dos 25 MB de foto de fora) e o vídeo recebe o nome.
-    if (call.frame) {
-      await boot()
-      call.input.imageName = await uploadImage(new Uint8Array(readFileSync(outputFile(call.frame))), 'frames_agente', 200)
-    }
-    // Edição de uma coisa só ("the cup"): com o SAM no PC, ele acha a coisa e ela vira a pintura, e a edição ganha o recorte e
-    // o zoom do Editar. Sem o SAM, ou se ele não achar, a edição vale para a imagem toda, como antes.
-    // Antes do SAM (1,75 GB na placa), o que já recusaria a edição: Klein fora do PC ou imagem grande demais.
-    if (call.name === 'tools.edit' && call.place && file && entry && entry.width * entry.height <= MAX_PIXELS && !(await editInfo())?.missing) {
-      const paint = await placePaint(file, call.place, job).catch(err => {
-        const text = err instanceof Error ? err.message : String(err)
-        if (text === tr('Generation canceled.')) throw err // Parar vale também durante a busca
-        writeLog(`Agent: could not find "${call.place}": ${inEnglish(text)}`)
-        return null
-      })
-      if (paint) call.input.paint = paint
-    }
-    return actions.call(call.name, call.input, { origin: 'agent', job, confirm: askWindow })
-  },
-)
 
-/**
- * A pintura de uma edição do Agente: a coisa descrita, achada pelo SAM 3.1 na imagem do histórico (PNG, branco onde mudar).
- * Null sem o SAM, ou quando a máscara não serve (vazia, ou quase a imagem toda).
- * @param {string} file @param {string} place em inglês @param {{ run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>> }> }} job
- */
-async function placePaint(file, place, job) {
-  const have = await installed(['checkpoints'])
-  if (!have.get('checkpoints')?.has(PICK_MODEL.name)) return null
-  const image = await uploadImage(new Uint8Array(readFileSync(outputFile(file))), 'frames_agente', 200)
-  /** @type {Awaited<ReturnType<typeof runGraph>>} */
-  let outputs
-  try {
-    ;({ outputs } = await job.run(findPrompt(image, place)))
-  } finally {
-    rmSync(path.join(inputDir, image), { force: true }) // a cópia só servia à busca (a edição manda a dela)
-  }
-  const mask = outputs.find(o => /\.png$/i.test(o.filename))
-  if (!mask) return null
-  const { data, width, height } = pixelsOf(mask.bytes)
-  let on = 0
-  for (let i = 0; i < data.length; i += 4) if (data[i] > 127) on++
-  const share = on / (width * height)
-  writeLog(`Agent: found "${place}" on ${Math.round(share * 1000) / 10}% of the image.`)
-  return share > 0.002 && share < 0.9 ? new Uint8Array(mask.bytes) : null
-}
 
 // Referências (src/engine/reference.mjs): imagem nova guiada por 1 a 3 fotos, cada uma com um papel. Cada foto é do histórico
 // (file), do PC (image, com nome e tamanho) ou, na variação, a mesma de antes (imageName, já na pasta de entrada).
@@ -2482,7 +2319,10 @@ action(
   async ({ title, slides, caption = '', ext = 'jpg' }) => {
     // A prova (verify:carousel) diz a pasta por FRAMES_TEST_EXPORT_DIR, sem a janela de escolher.
     const forced = process.env.FRAMES_TEST_EXPORT_DIR
-    const pick = forced ? { canceled: false, filePaths: [forced] } : await dialog.showOpenDialog(/** @type {BrowserWindow} */ (win), { title: tr('Choose where to save the carousel'), properties: ['openDirectory', 'createDirectory'] })
+    // A janela abre na pasta de resultados da pessoa, em Carrosséis (cada carrossel numa pasta com o título dele).
+    const shelf = path.join(libraryRoot(), tr('Carousels'))
+    if (!forced) mkdirSync(shelf, { recursive: true })
+    const pick = forced ? { canceled: false, filePaths: [forced] } : await dialog.showOpenDialog(/** @type {BrowserWindow} */ (win), { title: tr('Choose where to save the carousel'), defaultPath: shelf, properties: ['openDirectory', 'createDirectory'] })
     if (pick.canceled || !pick.filePaths[0]) return null
     // Nome de pasta que o Windows aceita: sem caracteres proibidos, sem só pontos e sem os nomes reservados (CON, NUL…).
     const clean = String(title).replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/[. ]+$/, '').trim().slice(0, 60)
@@ -2551,9 +2391,56 @@ action('frames:download-cancel', { name: 'models.cancel-download', description: 
   downloads.get(name)?.abort(),
 )
 
-action('frames:reveal', { name: 'history.reveal', description: 'Show a result in Windows Explorer.', risk: 'read', ui: true, args: ['name'], input: obj({ name: str(300) }, ['name']) }, ({ name }) =>
-  shell.showItemInFolder(outputFile(name)),
-)
+// Mostrar na pasta: a cópia na pasta da pessoa, quando há; senão, o arquivo do Histórico.
+action('frames:reveal', { name: 'history.reveal', description: 'Show a result in Windows Explorer.', risk: 'read', ui: true, args: ['name'], input: obj({ name: str(300) }, ['name']) }, ({ name }) => {
+  const saved = readHistory().find(e => e.file === path.basename(String(name)))?.saved
+  shell.showItemInFolder(saved && existsSync(saved) ? saved : outputFile(name))
+})
+
+// Pasta de resultados: onde fica, salvar automaticamente, separar por mês, trocar de pasta, salvar um resultado e organizar os antigos.
+action('frames:library', { name: 'library.info', description: 'Where results are saved, and whether each one is saved there automatically.', risk: 'read', ui: true, input: obj() }, () => {
+  const s = readSettings()
+  return { folder: libraryRoot(), custom: !!s.library, auto: s.autoSave, byMonth: s.byMonth, unsaved: readHistory().filter(e => !(e.saved && existsSync(e.saved))).length }
+})
+action('frames:set-library', { name: 'library.set', description: 'Turn automatic saving or one folder per month on or off, or go back to the default folder.', risk: 'system', ui: true, args: ['...'], input: obj({ auto: bool, byMonth: bool, reset: bool }) }, ({ auto, byMonth, reset }) => {
+  const s = readSettings()
+  writeSettings({ ...s, ...(auto !== undefined ? { autoSave: !!auto } : {}), ...(byMonth !== undefined ? { byMonth: !!byMonth } : {}), ...(reset ? { library: '' } : {}) })
+})
+action('frames:library-pick', { name: 'library.pick', description: 'Choose the folder (or disk) where results are saved.', risk: 'system', ui: true, input: obj() }, async () => {
+  const pick = await dialog.showOpenDialog(/** @type {BrowserWindow} */ (win), { title: tr('Choose where to save your results'), defaultPath: libraryRoot(), properties: ['openDirectory', 'createDirectory'] })
+  if (pick.canceled || !pick.filePaths[0]) return null
+  writeSettings({ ...readSettings(), library: pick.filePaths[0] })
+  writeLog('Library: folder changed.')
+  return pick.filePaths[0]
+})
+action('frames:library-open', { name: 'library.open', description: 'Open the results folder in Windows Explorer.', risk: 'read', ui: true, input: obj() }, async () => {
+  mkdirSync(libraryRoot(), { recursive: true })
+  await shell.openPath(libraryRoot())
+})
+/** Grava no Histórico onde ficou a cópia de cada resultado salvo agora. @param {Map<string, string>} saved */
+const noteSaved = saved => writeEntries(historyFile, readHistory().map(e => (saved.has(e.file) ? { ...e, saved: saved.get(e.file) } : e)))
+action('frames:save-result', { name: 'library.save', description: 'Save one result from the history to the results folder.', risk: 'create', ui: true, args: ['name'], input: obj({ name: str(300) }, ['name']) }, ({ name }) => {
+  const entry = readHistory().find(e => e.file === path.basename(String(name)))
+  if (!entry) throw new Error(tr('That image is no longer in the history.'))
+  if (entry.saved && existsSync(entry.saved)) return entry.saved
+  const to = saveCopy(entry)
+  if (!to) throw new Error(tr('Could not save in the results folder. Choose another folder in Settings.'))
+  noteSaved(new Map([[entry.file, to]]))
+  return to
+})
+// Os resultados de antes (ou feitos com o salvar automático desligado) vão para a pasta de uma vez.
+action('frames:save-all', { name: 'library.save-all', description: 'Save every result of the history that is not in the results folder yet.', risk: 'create', ui: true, input: obj() }, () => {
+  /** @type {Map<string, string>} */
+  const saved = new Map()
+  for (const e of [...readHistory()].reverse()) {
+    if (e.saved && existsSync(e.saved)) continue
+    const to = saveCopy(e)
+    if (to) saved.set(e.file, to)
+  }
+  if (saved.size) noteSaved(saved)
+  writeLog(`Library: saved ${saved.size} earlier results.`)
+  return saved.size
+})
 
 // Página Modelos: tudo o que o motor enxerga no disco, por pasta, com tamanho e onde está.
 const MODEL_FOLDERS = ['checkpoints', 'diffusion_models', 'unet', 'loras', 'text_encoders', 'clip', 'vae', 'upscale_models', 'controlnet', 'model_patches', 'clip_vision', 'background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow']

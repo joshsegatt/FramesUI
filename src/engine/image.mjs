@@ -82,31 +82,35 @@ const HF = 'https://huggingface.co'
  *   4,3 s e 5,1 GB, detalhe igual. O FLUX.2 Klein em NVFP4 ficou de fora: na edição com texto, pôs a placa duas vezes, uma errada.
  * - small: o leitor de texto do Z-Image em 4 bits (3,5 GB em vez de 5,6) nas placas NVIDIA de até 8 GB; a imagem muda a composição
  *   como outra seed, sem perder qualidade. Fica fora das AMD até a prova numa delas.
+ * - any: toda placa. O leitor de texto do vídeo Wan em int8 (1 GB menor que o fp8): na RX 9070 (2026-12-16, mesma seed) a mesma cena,
+ *   o mesmo detalhe e o mesmo movimento, em 93 s contra 98 s.
  * O arquivo do fluxo continua sendo o nome que vale: a troca acontece no pedido, e só com a versão no disco (ou no download).
  * only: os fluxos em que a troca foi provada (o mesmo leitor de texto serve ao Editar, que não foi testado com o de 4 bits).
  */
-export const CARD_FILES = /** @type {Record<string, { folder: string, file: string, url: string, card: 'fp4' | 'small', only?: string[] }>} */ ({
+export const CARD_FILES = /** @type {Record<string, { folder: string, file: string, url: string, card: 'fp4' | 'small' | 'any', only?: string[] }>} */ ({
   'z_image_turbo_int8_convrot.safetensors': { folder: 'diffusion_models', file: 'z_image_turbo_nvfp4.safetensors', url: `${HF}/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/diffusion_models/z_image_turbo_nvfp4.safetensors`, card: 'fp4' },
   'seedvr2_3b_int8_convrot.safetensors': { folder: 'diffusion_models', file: 'seedvr2_3b_nvfp4.safetensors', url: `${HF}/Comfy-Org/SeedVR2/resolve/main/diffusion_models/seedvr2_3b_nvfp4.safetensors`, card: 'fp4' },
   'qwen_3_4b_fp8_mixed.safetensors': { folder: 'text_encoders', file: 'qwen_3_4b_fp4_mixed.safetensors', url: `${HF}/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/text_encoders/qwen_3_4b_fp4_mixed.safetensors`, card: 'small', only: ['image_z_image_turbo_int8', 'image_z_image_turbo'] },
+  'umt5_xxl_fp8_e4m3fn_scaled.safetensors': { folder: 'text_encoders', file: 'umt5_xxl_int8_convrot.safetensors', url: `${HF}/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/text_encoders/umt5_xxl_int8_convrot.safetensors`, card: 'any', only: ['video_wan2_2_5B_ti2v'] },
 })
 
 /**
- * O que a placa aproveita: fp4 (RTX 50) e small (NVIDIA de até 8 GB). Pelo nome que o motor dá à placa.
- * @param {string} gpu @param {number} vramGb @returns {('fp4' | 'small')[]}
+ * O que a placa aproveita: fp4 (RTX 50), small (NVIDIA de até 8 GB) e any (toda placa). Pelo nome que o motor dá à placa.
+ * @param {string} gpu @param {number} vramGb @returns {('fp4' | 'small' | 'any')[]}
  */
 export function cardKinds(gpu, vramGb) {
   const nvidia = /NVIDIA|GeForce|RTX/i.test(gpu)
-  /** @type {('fp4' | 'small')[]} */
+  /** @type {('fp4' | 'small' | 'any')[]} */
   const kinds = []
   if (nvidia && /RTX\s*50\d0/i.test(gpu)) kinds.push('fp4')
   if (nvidia && vramGb > 0 && vramGb <= 8) kinds.push('small')
+  kinds.push('any')
   return kinds
 }
 
 /**
  * Trocas que valem para esta placa: arquivo do fluxo -> versão da placa, só com a versão no disco.
- * @param {('fp4' | 'small')[]} kinds @param {(folder: string, file: string) => boolean} has @param {string} [template] o fluxo (sem ele, só as trocas que valem em todo fluxo)
+ * @param {('fp4' | 'small' | 'any')[]} kinds @param {(folder: string, file: string) => boolean} has @param {string} [template] o fluxo (sem ele, só as trocas que valem em todo fluxo)
  * @returns {Record<string, string>}
  */
 export function cardSwaps(kinds, has, template) {
@@ -118,14 +122,14 @@ export function cardSwaps(kinds, has, template) {
 
 /**
  * O arquivo a baixar nesta placa: a versão dela, quando há uma; senão, o do fluxo.
- * @template {{ name: string, url: string, directory: string }} M @param {M} m @param {('fp4' | 'small')[]} kinds @param {string} [template] @returns {M}
+ * @template {{ name: string, url: string, directory: string }} M @param {M} m @param {('fp4' | 'small' | 'any')[]} kinds @param {string} [template] @returns {M}
  */
 export function forCard(m, kinds, template) {
   const v = CARD_FILES[m.name]
   return v && cardFits(v, kinds, template) ? { ...m, name: v.file, url: v.url } : m
 }
 
-/** A versão vale para esta placa e este fluxo. @param {{ card: 'fp4' | 'small', only?: string[] }} v @param {('fp4' | 'small')[]} kinds @param {string} [template] */
+/** A versão vale para esta placa e este fluxo. @param {{ card: 'fp4' | 'small' | 'any', only?: string[] }} v @param {('fp4' | 'small' | 'any')[]} kinds @param {string} [template] */
 const cardFits = (v, kinds, template) => kinds.includes(v.card) && (!v.only || (!!template && v.only.includes(template)))
 
 /**

@@ -5,15 +5,16 @@
 /** @typedef {import('./run.mjs').MemorySetting} MemorySetting */
 /**
  * mcp: agentes de fora (FramesUI MCP) ligados em Ajustes; agentWeb: o FramesUI Agent pode consultar a Wikipédia.
- * vramGb e gpu: a placa vista na última vez (para ligar o motor já no modo certo).
- * @typedef {{ memory: MemorySetting, vramGb: number, gpu: string, lang: string, translate: boolean, mcp: boolean, agentWeb: boolean }} Settings
+ * vramGb e gpu: a placa vista na última vez (para ligar o motor já no modo certo). library: a pasta de resultados escolhida ('' é a
+ * padrão, Imagens\FramesUI); autoSave: cada resultado vai para ela sozinho; byMonth: uma pasta por mês dentro de cada tipo.
+ * @typedef {{ memory: MemorySetting, vramGb: number, gpu: string, lang: string, translate: boolean, mcp: boolean, agentWeb: boolean, library: string, autoSave: boolean, byMonth: boolean }} Settings
  */
 
 /** @type {MemorySetting[]} */
 export const MEMORY = ['auto', 'economy', 'max']
 
 /** Primeira vez, ou arquivo estragado. @type {Settings} */
-export const DEFAULT_SETTINGS = Object.freeze({ memory: 'auto', vramGb: 0, gpu: '', lang: 'auto', translate: true, mcp: false, agentWeb: false })
+export const DEFAULT_SETTINGS = Object.freeze({ memory: 'auto', vramGb: 0, gpu: '', lang: 'auto', translate: true, mcp: false, agentWeb: false, library: '', autoSave: true, byMonth: true })
 
 /**
  * Ajustes a partir do texto do arquivo. Campo desconhecido ou de outro tipo volta ao padrão; mcp e Wikipédia só ligam com true.
@@ -36,5 +37,8 @@ export function parseSettings(text, langs) {
     translate: s.translate !== false,
     mcp: s.mcp === true,
     agentWeb: s.agentWeb === true,
+    library: typeof s.library === 'string' && /^([a-zA-Z]:[\\/]|\\\\)/.test(s.library) ? s.library.slice(0, 500) : '',
+    autoSave: s.autoSave !== false,
+    byMonth: s.byMonth !== false,
   }
 }

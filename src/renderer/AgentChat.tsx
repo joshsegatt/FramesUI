@@ -5,7 +5,17 @@
 import {
   ArrowBendDownRightIcon,
   ArrowClockwiseIcon,
+  ArrowCounterClockwiseIcon,
   ArrowSquareOutIcon,
+  BookmarkSimpleIcon,
+  CardsIcon,
+  ChatsIcon,
+  GifIcon,
+  HandPointingIcon,
+  MapPinIcon,
+  SelectionBackgroundIcon,
+  TextAaIcon,
+  TrashIcon,
   ArrowsOutSimpleIcon,
   ArrowUpIcon,
   BookOpenTextIcon,
@@ -36,12 +46,12 @@ import { NavIcon } from './NavIcon'
 import { formatLabel, lightLabel } from './Retouch'
 import { newRun, STAGES, type Run } from './queue'
 import { getLang, msg, num, tr, trn } from '../i18n.mjs'
-import { dropStep } from '../engine/agent.mjs'
-import type { AgentInfo, AgentLive, AgentPlan, AgentReview, AgentStep, AgentTool, Entry, ExpandFormat } from './frames.d.ts'
+import { dropStep, MAX_MEMORY, MAX_PINS, TOOLS } from '../engine/agent.mjs'
+import type { AgentChatInfo, AgentInfo, AgentLive, AgentPin, AgentPlan, AgentReview, AgentStep, AgentTool, Entry, ExpandFormat } from './frames.d.ts'
 
 /** Uma linha do registro do agente: o que ele fez enquanto pensava ou rodava. */
 export interface AgentActivityRow {
-  kind: 'look' | 'lookup' | 'repair' | 'pick' | 'review'
+  kind: 'look' | 'lookup' | 'repair' | 'pick' | 'review' | 'remember' | 'check'
   state: 'run' | 'done' | 'fail'
   text: string
   url?: string | null
@@ -78,6 +88,8 @@ export interface AgentTurn {
   retried?: boolean
   /** Pedido feito com "rodar sem perguntar" ligado: só esses tentam de novo sozinhos. */
   auto?: boolean
+  /** Esperando a pessoa escolher, entre as imagens de um passo (from), a que segue para o passo step. */
+  choosing?: { step: number; from: number }
   /** Quando começou a pensar (para o tempo na tela). */
   since?: number
 }
@@ -96,9 +108,16 @@ const TOOL_LOOK: Record<AgentTool, { icon: Icon; family: 'create' | 'change' | '
   relight: { icon: SunHorizonIcon, family: 'change' },
   upscale: { icon: ArrowsOutSimpleIcon, family: 'finish' },
   cutout: { icon: ScissorsIcon, family: 'finish' },
+  text: { icon: TextAaIcon, family: 'change' },
+  backdrop: { icon: SelectionBackgroundIcon, family: 'change' },
+  loop: { icon: GifIcon, family: 'finish' },
+  back: { icon: ArrowCounterClockwiseIcon, family: 'change' },
+  carousel: { icon: CardsIcon, family: 'create' },
 }
+/** Passos que mudam uma imagem e podem sair errados: com "rodar sem perguntar", o agente confere cada um antes de seguir. */
+const CHECKED: AgentTool[] = ['edit', 'text', 'backdrop', 'relight', 'expand', 'ref']
 /** O que o agente faz enquanto pensa: família neutra. */
-const THINK_ICON: Record<AgentActivityRow['kind'], Icon> = { look: EyeIcon, lookup: BookOpenTextIcon, repair: WrenchIcon, pick: CheckSquareOffsetIcon, review: SealCheckIcon }
+const THINK_ICON: Record<AgentActivityRow['kind'], Icon> = { look: EyeIcon, lookup: BookOpenTextIcon, repair: WrenchIcon, pick: CheckSquareOffsetIcon, review: SealCheckIcon, remember: BookmarkSimpleIcon, check: SealCheckIcon }
 
 const SUGGESTIONS: { text: string; tool: AgentTool | null; needsOpen?: boolean }[] = [
   { text: msg('A red fox in the snow, 4 options'), tool: 'image' },
@@ -147,11 +166,29 @@ export function stepText(step: AgentStep, withSource = true): string {
                 ? tr('Expand: {0}', formatLabel((step.format ?? 'more') as ExpandFormat))
                 : step.tool === 'relight'
                   ? tr('Relight: {0}', step.light ? lightLabel(step.light) : (step.text ?? ''))
-                  : step.kind === 'product'
-                    ? tr('New image with this product')
-                    : step.kind === 'style'
-                      ? tr('New image in this style')
-                      : tr('New image with this character')
+                  : step.tool === 'text'
+                    ? tr('Write “{0}”', step.words ?? '')
+                    : step.tool === 'backdrop'
+                      ? step.scene
+                        ? tr('New background: {0}', step.scene)
+                        : step.blur
+                          ? tr('Blur the background')
+                          : tr('New background: {0}', step.color ?? '#ffffff')
+                      : step.tool === 'loop'
+                        ? step.format === 'webp'
+                          ? tr('Make an animated WebP')
+                          : tr('Make a GIF')
+                        : step.tool === 'back'
+                          ? step.to === 'original'
+                            ? tr('Back to the original')
+                            : tr('Back to the previous version')
+                          : step.tool === 'carousel'
+                            ? tr('Carousel: {0}', step.brief ?? '')
+                            : step.kind === 'product'
+                              ? tr('New image with this product')
+                              : step.kind === 'style'
+                                ? tr('New image in this style')
+                                : tr('New image with this character')
   if (!withSource) return what
   const from =
     step.from === 'open'
@@ -209,10 +246,24 @@ interface Props {
   leave: (id: string) => void
   onResults: (entries: Entry[]) => void
   onShow: (e: Entry) => void
+  /** Desfazer pela conversa: a versão anterior ou a original da imagem aberta (null: não há). */
+  goBack: (to: 'previous' | 'original') => Entry | null
+  /** Abre o Carrossel com o tema. */
+  openCarousel: (brief: string, slides?: number) => void
+  /** O que a pessoa pediu para o agente lembrar. */
+  memory: string[]
+  setMemory: Dispatch<SetStateAction<string[]>>
+  /** Conversas guardadas: a lista, abrir uma, começar outra e apagar. */
+  chats: AgentChatInfo[]
+  onOpenChat: (id: string) => void
+  onNewChat: () => void
+  onDeleteChat: (id: string) => void
 }
 
 /** Planos que a pessoa mandou parar no meio. Fora do componente: a página fecha quando a pessoa abre um resultado e o plano segue. */
 const stopped = new Set<string>()
+/** Planos esperando a pessoa escolher uma imagem para o passo seguinte: o número escolhido, 'agent' (o agente escolhe) ou 'stop'. */
+const choosers = new Map<string, (choice: number | 'agent' | 'stop') => void>()
 
 /**
  * O que o agente faz enquanto pensa (texto ao vivo, a imagem que ele olha, a consulta), aplicado à conversa. Quem assina é o App,
@@ -250,8 +301,15 @@ export function liveTurns(all: AgentTurn[], ev: AgentLive): AgentTurn[] {
   })
 }
 
-export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow }: Props) {
+export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow, goBack, openCarousel, memory, setMemory, chats, onOpenChat, onNewChat, onDeleteChat }: Props) {
   const [text, setText] = useState('')
+  // Pinos numerados na imagem aberta ("deixa o 1 vermelho"): somem quando outra imagem abre.
+  const [pins, setPins] = useState<AgentPin[]>([])
+  const [pinning, setPinning] = useState(false)
+  useEffect(() => {
+    setPins([])
+    setPinning(false)
+  }, [open?.file])
   const [auto, setAuto] = useState(() => localStorage.getItem(AUTO) === '1')
   const [info, setInfo] = useState<AgentInfo | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -300,9 +358,22 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     const id = crypto.randomUUID()
     setTurns(all => [...all, { id: crypto.randomUUID(), role: 'person', text: request }, { id, role: 'agent', text: '', request, state: 'thinking', activity: [], since: Date.now(), auto, retried: retry }])
     try {
-      const plan = await window.api.agentPlan({ request, open: open?.file ?? null, history, turn: id, recent: recent.slice(0, 4).map(e => e.file), template: prefs.template })
+      const usePins = open && open.kind !== 'video' ? pins : []
+      const plan = await window.api.agentPlan({ request, open: open?.file ?? null, history, turn: id, recent: recent.slice(0, 4).map(e => e.file), template: prefs.template, memory, pins: usePins })
       const ready = plan.steps.length > 0
-      patch(id, { text: plan.reply, plan, draft: undefined, state: ready ? 'ready' : undefined, results: plan.steps.map(() => null), runIds: plan.steps.map(() => null), picked: plan.steps.map(() => null) })
+      // Pediu para lembrar: entra na lista (que a pessoa vê e apaga) e vale para os próximos pedidos.
+      const kept = plan.remember && !memory.includes(plan.remember) ? plan.remember : null
+      if (kept) setMemory(m => [...m.filter(x => x !== kept), kept].slice(-MAX_MEMORY))
+      patch(id, t => ({
+        text: plan.reply,
+        plan: { ...plan, pins: usePins },
+        draft: undefined,
+        state: ready ? 'ready' : undefined,
+        results: plan.steps.map(() => null),
+        runIds: plan.steps.map(() => null),
+        picked: plan.steps.map(() => null),
+        activity: kept ? [...(t.activity ?? []), { kind: 'remember', state: 'done', text: tr('Will remember: {0}', kept) }] : t.activity,
+      }))
       if (ready && auto) void run(id, plan, request)
     } catch (err) {
       patch(id, t => ({ state: 'error', draft: undefined, error: String((err as Error)?.message ?? err), activity: (t.activity ?? []).map(a => (a.state === 'run' ? { ...a, state: 'fail' } : a)) }))
@@ -315,56 +386,132 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     stick.current = true
     patch(id, { state: 'running', at: start, error: undefined, failedAt: undefined })
     const made: (Entry[] | null)[] = plan.steps.map((_, k) => prior[k] ?? null)
+    /** A imagem (ou o vídeo) de um passo anterior para o passo i: com várias, a pessoa escolhe, ou o agente (com "rodar sem perguntar"). */
+    /** O que já foi escolhido de cada passo (uma referência a mais que parte do mesmo passo não pergunta de novo). */
+    const chosenOf = new Map<number, Entry>()
+    const fromStep = async (i: number, step: AgentStep, n: number, video: boolean): Promise<Entry | null> => {
+      const pool = (made[n - 1] ?? []).filter(e => (e.kind === 'video') === video)
+      if (pool.length < 2) return pool[0] ?? null
+      const before = chosenOf.get(n)
+      if (before && pool.includes(before)) return before
+      let choice: number | 'agent' | 'stop' = 'agent'
+      if (!auto) {
+        patch(id, { at: i, choosing: { step: i, from: n - 1 } })
+        choice = await new Promise(resolve => choosers.set(id, resolve))
+        choosers.delete(id)
+        patch(id, { choosing: undefined })
+        if (choice === 'stop') return null
+      }
+      let best = typeof choice === 'number' ? choice : 0
+      if (choice === 'agent' && info?.sees) {
+        patch(id, t => ({ at: i, activity: [...(t.activity ?? []), { kind: 'pick', state: 'run', text: tr('Choosing the best of {0} images', pool.length) }] }))
+        const pick = await window.api.agentPick({ request, next: stepText(step, false), files: pool.slice(0, 4).map(e => e.file) }).catch(() => null)
+        best = pick?.best ?? 0
+        patch(id, t => ({
+          activity: (t.activity ?? []).map(a =>
+            a.kind === 'pick' && a.state === 'run' ? { ...a, state: 'done', text: pick ? (pick.why ? tr('Chose image {0}: {1}', best + 1, pick.why) : tr('Chose image {0}', best + 1)) : tr('Went on with the first image') } : a,
+          ),
+        }))
+      }
+      patch(id, t => ({ picked: (t.picked ?? []).map((p, k) => (k === n - 1 ? best : p)) }))
+      const chosen = pool[best] ?? pool[0]
+      chosenOf.set(n, chosen)
+      return chosen
+    }
+    /** O arquivo de uma imagem do plano: a aberta, um resultado do pedido anterior ou a escolhida de um passo. */
+    const fileOf = async (i: number, step: AgentStep, from: AgentStep['from'], video = false) =>
+      from === 'open'
+        ? plan.open
+        : typeof from === 'string' && /^r\d$/.test(from)
+          ? (plan.recent?.[Number(from.slice(1)) - 1] ?? null)
+          : typeof from === 'number'
+            ? ((await fromStep(i, step, from, video))?.file ?? null)
+            : null
     for (const [i, step] of plan.steps.entries()) {
       if (i < start) continue
       if (stopped.has(id)) return patch(id, { state: 'stopped', at: undefined })
-      // De onde o passo parte: o arquivo aberto quando o plano foi feito, um resultado do pedido anterior ("r2") ou a melhor
-      // imagem de um passo anterior.
-      let source = step.from === 'open' ? plan.open : typeof step.from === 'string' && /^r\d$/.test(step.from) ? (plan.recent?.[Number(step.from.slice(1)) - 1] ?? null) : null
-      if (typeof step.from === 'number') {
-        const before = made[step.from - 1] ?? []
-        const images = before.filter(e => e.kind !== 'video')
-        let best = 0
-        if (images.length > 1 && info?.sees) {
-          patch(id, t => ({ at: i, activity: [...(t.activity ?? []), { kind: 'pick', state: 'run', text: tr('Choosing the best of {0} images', images.length) }] }))
-          const choice = await window.api.agentPick({ request, next: stepText(step, false), files: images.slice(0, 4).map(e => e.file) }).catch(() => null)
-          best = choice?.best ?? 0
-          const from = step.from - 1
-          patch(id, t => ({
-            picked: (t.picked ?? []).map((p, k) => (k === from ? best : p)),
-            activity: (t.activity ?? []).map(a =>
-              a.kind === 'pick' && a.state === 'run' ? { ...a, state: 'done', text: choice ? (choice.why ? tr('Chose image {0}: {1}', best + 1, choice.why) : tr('Chose image {0}', best + 1)) : tr('Went on with the first image') } : a,
-            ),
-          }))
+      // Passos que a própria tela faz: voltar a uma versão e abrir o Carrossel.
+      if (step.tool === 'back' || step.tool === 'carousel') {
+        patch(id, { at: i })
+        if (step.tool === 'carousel') {
+          openCarousel(step.brief ?? '', step.slides)
+          made[i] = []
+        } else {
+          const to = goBack(step.to ?? 'previous')
+          if (!to) return patch(id, { state: 'error', error: tr('This image has no earlier version.'), at: undefined, failedAt: i })
+          made[i] = [to]
+          setOpen(to)
         }
-        source = images[best]?.file ?? null
+        patch(id, t => ({ results: (t.results ?? []).map((r, k) => (k === i ? made[i] : r)) }))
+        continue
+      }
+      // De onde o passo parte: o arquivo aberto quando o plano foi feito, um resultado do pedido anterior ("r2") ou a imagem de um
+      // passo anterior (a escolhida, quando ele fez várias). O GIF parte de um vídeo.
+      const video = TOOLS[step.tool]?.takes === 'video'
+      const source = await fileOf(i, step, step.from, video)
+      if (stopped.has(id)) return patch(id, { state: 'stopped', at: undefined })
+      if (typeof step.from === 'number') {
         // A imagem escolhida é a que fica aberta (não a primeira do lote).
-        if (images[best]) setOpen(images[best])
+        const chosen = made[step.from - 1]?.find(e => e.file === source)
+        if (chosen && chosen.kind !== 'video') setOpen(chosen)
+      }
+      // As imagens a mais da referência ("esta pessoa no estilo da r2").
+      const extra: { file: string; kind: string }[] = []
+      for (const w of step.with ?? []) {
+        const file = await fileOf(i, step, w.from)
+        if (file) extra.push({ file, kind: w.kind })
       }
       if (stopped.has(id)) return patch(id, { state: 'stopped', at: undefined })
-      const runId = crypto.randomUUID()
-      enqueue(newRun(runId, step.tool === 'video' ? 'video' : 'image', tr('Agent: {0}', stepText(step, false))))
-      patch(id, t => ({ at: i, runIds: (t.runIds ?? []).map((r, k) => (k === i ? runId : r)) }))
+      /** Roda o passo na fila e devolve o que saiu. */
+      const once = async () => {
+        const runId = crypto.randomUUID()
+        enqueue(newRun(runId, step.tool === 'video' ? 'video' : 'image', tr('Agent: {0}', stepText(step, false))))
+        patch(id, t => ({ at: i, runIds: (t.runIds ?? []).map((r, k) => (k === i ? runId : r)) }))
+        try {
+          const all = [await window.api.agentStep(runId, { step, source, template: prefs.template, model: prefs.model, extra, pins: plan.pins ?? [] })].flat()
+          const extraMade = all.filter(e => e.byproduct)
+          if (extraMade.length) onResults(extraMade)
+          return all.filter(e => !e.byproduct)
+        } finally {
+          leave(runId)
+          patch(id, t => ({ runIds: (t.runIds ?? []).map((r, k) => (k === i ? null : r)) }))
+        }
+      }
       try {
-        const entries = [await window.api.agentStep(runId, { step, source, template: prefs.template, model: prefs.model })].flat()
-        made[i] = entries
+        let entries = await once()
         onResults(entries)
-        const last = entries.find(e => e.kind !== 'video')
+        // Com "rodar sem perguntar" e um passo que muda a imagem, confere antes de seguir: se não saiu, tenta de novo uma vez.
+        if (auto && info?.sees && CHECKED.includes(step.tool) && i < plan.steps.length - 1) {
+          patch(id, t => ({ activity: [...(t.activity ?? []), { kind: 'check', state: 'run', text: tr('Checking step {0}', num(i + 1)) }] }))
+          // O pedido inteiro tem passos que ainda não rodaram: a conferência é só sobre este passo.
+          const about = [stepText(step, false), step.prompt ?? step.change ?? step.words ?? step.scene ?? ''].filter(Boolean).join(': ')
+          const seen = await window.api.agentReview({ request: about, steps: [stepText(step, false)], files: entries.map(e => e.file), turn: '' }).catch(() => null)
+          const ok = !seen || seen.ok
+          patch(id, t => ({
+            activity: (t.activity ?? []).map(a => (a.kind === 'check' && a.state === 'run' ? { ...a, state: ok ? 'done' : 'fail', text: ok ? tr('Step {0} came out right', num(i + 1)) : tr('Step {0} did not come out right: trying again', num(i + 1)) } : a)),
+          }))
+          if (!ok && !stopped.has(id)) {
+            entries = await once()
+            onResults(entries)
+          }
+        }
+        made[i] = entries
+        // GIF e WebP animado não são imagem para o próximo passo (o motor leria os quadros): a aberta continua a de antes.
+        const last = entries.find(e => e.kind !== 'video' && e.tool !== 'loop')
         if (last) setOpen(last)
         patch(id, t => ({ results: (t.results ?? []).map((r, k) => (k === i ? entries : r)) }))
       } catch (err) {
         const why = String((err as Error)?.message ?? err)
         patch(id, stopped.has(id) ? { state: 'stopped', at: undefined } : { state: 'error', error: why, at: undefined, failedAt: i, results: made.map((r, k) => (k < i ? r : null)) })
         return
-      } finally {
-        leave(runId)
-        patch(id, t => ({ runIds: (t.runIds ?? []).map((r, k) => (k === i ? null : r)) }))
       }
     }
     patch(id, { state: 'done', at: undefined })
     // Confere o que saiu: só com modelo que enxerga.
     if (!info?.sees) return
     const files = made.flat().flatMap(e => (e ? [e.file] : []))
+    // Plano que não fez nada para olhar (abrir o Carrossel, voltar a uma versão): nada a conferir.
+    if (!files.length || plan.steps.every(s => s.tool === 'carousel' || s.tool === 'back')) return
     patch(id, t => ({ reviewing: true, reviewText: '', activity: [...(t.activity ?? []), { kind: 'review', state: 'run', text: tr('Checking the result') }] }))
     const review = await window.api.agentReview({ request, steps: plan.steps.map(s => stepText(s, false)), files, turn: id }).catch(() => null)
     patch(id, t => ({
@@ -385,6 +532,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
 
   function stop(t: AgentTurn) {
     stopped.add(t.id)
+    choosers.get(t.id)?.('stop')
     const current = t.runIds?.find(r => r)
     if (current) void window.api.cancel(current)
     else void window.api.agentCancel()
@@ -414,8 +562,57 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
             )}
           </span>
         )}
+        <span className="grow" />
+        {/* O que o agente lembra (a pessoa pediu): vale para os próximos pedidos; cada item sai com o ×. */}
+        <button className="btn small" popoverTarget="agent-memory" title={tr('What the agent remembers between requests')}>
+          <BookmarkSimpleIcon size={15} />
+          {memory.length ? tr('Remembers {0}', num(memory.length)) : tr('Remembers')}
+        </button>
+        <div className="menu agent-memory" id="agent-memory" popover="auto">
+          {memory.length ? (
+            <ul>
+              {memory.map(m => (
+                <li key={m}>
+                  <span>{m}</span>
+                  <button className="btn small icon-only" onClick={() => setMemory(all => all.filter(x => x !== m))} aria-label={tr('Forget: {0}', m)} title={tr('Forget')}>
+                    <XIcon size={13} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>{tr('Nothing yet. Say “remember that my posts are 4:5” and the agent keeps it for the next requests.')}</p>
+          )}
+        </div>
+        {chats.length > 0 && (
+          <>
+            <button className="btn small" popoverTarget="agent-chats" title={tr('Earlier chats')}>
+              <ChatsIcon size={15} />
+              {tr('Chats')}
+            </button>
+            <div className="menu agent-chats" id="agent-chats" popover="auto">
+              {chats.map(ch => (
+                <span key={ch.id} className="agent-chat-row">
+                  <button
+                    onClick={e => {
+                      ;(e.currentTarget.closest('[popover]') as HTMLElement | null)?.hidePopover()
+                      onOpenChat(ch.id)
+                    }}
+                    disabled={busy || running}
+                  >
+                    <b>{ch.title || tr('Chat')}</b>
+                    <small>{new Date(ch.at).toLocaleString(getLang(), { dateStyle: 'short', timeStyle: 'short' })}</small>
+                  </button>
+                  <button className="btn small icon-only" onClick={() => onDeleteChat(ch.id)} aria-label={tr('Delete chat {0}', ch.title)} title={tr('Delete')}>
+                    <TrashIcon size={13} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </>
+        )}
         {turns.length > 0 && (
-          <button className="btn small agent-new" onClick={() => setTurns([])} disabled={busy || running}>
+          <button className="btn small agent-new" onClick={onNewChat} disabled={busy || running}>
             <NotePencilIcon size={15} />
             {tr('New chat')}
           </button>
@@ -518,7 +715,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                         const state = done ? 'done' : t.at === i && t.state === 'running' ? 'run' : t.state === 'error' && t.failedAt === i ? 'fail' : 'wait'
                         const detail = s.prompt || s.change || (s.tool === 'expand' || s.tool === 'relight' ? s.text : '')
                         // Plano esperando o clique: o texto do passo é editável e o passo pode sair (o "from" dos seguintes acerta sozinho).
-                        const field = t.state === 'ready' ? (['prompt', 'change', 'text'] as const).find(k => typeof s[k] === 'string') : undefined
+                        const field = t.state === 'ready' ? (['prompt', 'change', 'text', 'words', 'scene', 'brief'] as const).find(k => typeof s[k] === 'string') : undefined
                         const setStep = (next: AgentStep | null) => {
                           const plan: AgentPlan = next ? { ...t.plan!, steps: t.plan!.steps.map((x, k) => (k === i ? next : x)) } : (dropStep(t.plan! as never, i) as unknown as AgentPlan)
                           patch(t.id, { plan, results: plan.steps.map(() => null), runIds: plan.steps.map(() => null), picked: plan.steps.map(() => null) })
@@ -533,7 +730,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                             )}
                             <div className="agent-step">
                               {/* Com o campo de texto, o título não repete o texto. */}
-                              <b>{field === 'change' ? tr('Edit') : field === 'text' && s.tool === 'relight' ? tr('Relight') : stepText(s)}</b>
+                              <b>{field === 'change' ? tr('Edit') : field === 'text' && s.tool === 'relight' ? tr('Relight') : field === 'words' ? tr('Write') : field === 'scene' ? tr('New background') : field === 'brief' ? tr('Carousel') : stepText(s)}</b>
                               {field ? (
                                 <textarea
                                   className="agent-step-edit"
@@ -570,6 +767,24 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                         )
                       })}
                     </ol>
+                    {t.choosing && t.results?.[t.choosing.from] && (
+                      <div className="agent-choose" role="group" aria-label={tr('Choose the image for the next step')}>
+                        <p>
+                          <HandPointingIcon size={15} />
+                          {tr('Which one goes on to step {0}?', num(t.choosing.step + 1))}
+                        </p>
+                        <span className="agent-results">
+                          {t.results[t.choosing.from]!.filter(e => e.kind !== 'video').map((e, k) => (
+                            <button key={e.file} onClick={() => choosers.get(t.id)?.(k)} aria-label={tr('Use image {0}', num(k + 1))} title={tr('Use image {0}', num(k + 1))}>
+                              <Thumb e={e} />
+                            </button>
+                          ))}
+                        </span>
+                        <button className="btn small" onClick={() => choosers.get(t.id)?.('agent')}>
+                          {info?.sees ? tr('Let the agent choose') : tr('Use the first one')}
+                        </button>
+                      </div>
+                    )}
                     {t.state === 'ready' && (
                       <div className="agent-actions">
                         <button className="btn primary" onClick={() => run(t.id, t.plan!, t.request ?? '')} disabled={busy || running || t.id !== turns[turns.length - 1]?.id}>
@@ -663,9 +878,48 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
               {tr('Working on')}
               <b>{open.prompt}</b>
             </span>
+            {open.kind !== 'video' && (
+              <button type="button" className="btn small" aria-pressed={pinning} onClick={() => setPinning(p => !p)} title={tr('Put numbered pins on the image, then say “make 1 red, remove 2”')}>
+                <MapPinIcon size={14} />
+                {pins.length ? tr('Pins · {0}', num(pins.length)) : tr('Pins')}
+              </button>
+            )}
             <button type="button" className="btn small icon-only" onClick={() => setOpen(null)} aria-label={tr('Stop using this image')} title={tr('Stop using this image')}>
               <XIcon size={14} />
             </button>
+          </div>
+        )}
+        {open && pinning && open.kind !== 'video' && (
+          // Clique na imagem põe o próximo número; clique num pino tira. Os números seguem o que a pessoa diz ("o 1", "pin 2").
+          <div className="agent-pins">
+            <div
+              className="agent-pin-board"
+              style={{ aspectRatio: `${open.width} / ${open.height}` }}
+              onClick={e => {
+                if (pins.length >= MAX_PINS) return
+                const box = e.currentTarget.getBoundingClientRect()
+                const n = [1, 2, 3, 4, 5, 6].find(k => !pins.some(p => p.n === k)) ?? pins.length + 1
+                setPins(all => [...all, { n, x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.height }])
+              }}
+            >
+              <img src={`frames://output/${encodeURIComponent(open.file)}`} alt={open.prompt} draggable={false} />
+              {pins.map(p => (
+                <button
+                  key={p.n}
+                  type="button"
+                  className="agent-pin"
+                  style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
+                  onClick={e => {
+                    e.stopPropagation()
+                    setPins(all => all.filter(x => x.n !== p.n))
+                  }}
+                  aria-label={tr('Remove pin {0}', num(p.n))}
+                >
+                  {num(p.n)}
+                </button>
+              ))}
+            </div>
+            <small>{tr('Click to put a pin. Then ask: “make 1 red, remove 2”.')}</small>
           </div>
         )}
         <textarea
@@ -722,4 +976,39 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
       </form>
     </section>
   )
+}
+
+/**
+ * A conversa como vai para o disco: sem o que só vale enquanto roda (texto ao vivo, pedidos na fila), e cada resultado só com o
+ * que a tela usa (o grafo do motor de cada imagem fica no Histórico, não aqui). Um plano que rodava volta como parado.
+ */
+export function keptTurns(turns: AgentTurn[]): unknown[] {
+  const slim = (e: Entry) => ({ file: e.file, prompt: e.prompt, kind: e.kind, tool: e.tool, startImage: e.startImage, width: e.width, height: e.height, seed: e.seed, at: e.at })
+  return turns
+    .filter(t => t.state !== 'thinking')
+    .map(t => ({
+      id: t.id,
+      role: t.role,
+      text: t.text,
+      request: t.request,
+      plan: t.plan,
+      state: t.state === 'running' ? 'stopped' : t.state,
+      activity: (t.activity ?? []).map(a => (a.state === 'run' ? { ...a, state: 'done' } : a)),
+      results: t.results?.map(r => r?.map(slim) ?? null),
+      picked: t.picked,
+      review: t.review,
+      error: t.error,
+      failedAt: t.failedAt,
+    }))
+}
+
+/** A conversa lida do disco, conferida o bastante para a tela não quebrar com um arquivo antigo ou estragado. */
+export function restoreTurns(raw: unknown[]): AgentTurn[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap(x => {
+    const t = x as AgentTurn
+    if (!t || typeof t.id !== 'string' || (t.role !== 'person' && t.role !== 'agent') || typeof t.text !== 'string') return []
+    const steps = t.plan?.steps?.length ?? 0
+    return [{ ...t, state: t.state === 'thinking' || t.state === 'running' ? 'stopped' : t.state, runIds: Array.from({ length: steps }, () => null), reviewing: false, choosing: undefined }]
+  })
 }

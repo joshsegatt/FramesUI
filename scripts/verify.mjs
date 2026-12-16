@@ -33,6 +33,13 @@ try {
   }
 
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
+  // O app abre na última aba usada, e abrir um vídeo do histórico leva à aba Vídeo (na RX 9070, o mais recente é um vídeo):
+  // a prova vai para a aba Imagem no começo e de novo antes de gerar.
+  const toImageTab = async () => {
+    await js(`(() => { const b = [...document.querySelectorAll('.top .tabs button')].find(b => b.innerText.trim() === 'Imagem'); if (!b) throw new Error('Aba Imagem sumiu'); b.click() })()`)
+    await waitFor('aba Imagem', `[...document.querySelectorAll('.top .tabs button')].find(b => b.innerText.trim() === 'Imagem')?.getAttribute('aria-selected') === 'true'`, 5)
+  }
+  await toImageTab()
   console.log('rodapé:', await js('document.querySelector(".foot").innerText.replace(/\\n/g, " | ")'))
   await sleep(1200) // arte do início assentada
   // O app abre na vitrine: cena em vídeo tocando, com ou sem histórico.
@@ -113,6 +120,7 @@ try {
   await shot('10-estilo')
   await js('document.querySelector(".cards .card:nth-child(3)").click()')
 
+  await toImageTab()
   await generate(PROMPTS[0])
   await waitFor('contagem de passos', '/\\d/.test(document.querySelector(".count")?.innerText ?? "")', 300)
   await waitFor('prévia ao vivo da geração', '!!document.querySelector(".running .preview")', 120)
@@ -220,6 +228,16 @@ try {
   await js('document.querySelectorAll(".recent .grid button")[0].click()')
   await sleep(400)
 
+  // Pasta de resultados (Ajustes > Onde salvar): com o salvar automático, que vem ligado, a imagem gerada já está lá, em Imagens/<ano-mês>,
+  // com data, hora e o começo do pedido no nome. As provas usam uma pasta à parte (FRAMES_TEST_LIBRARY, em cdp.mjs).
+  {
+    const lib = await js('window.api.library()')
+    if (!lib.auto) throw new Error('Salvar automaticamente deveria vir ligado.')
+    const salvo = await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Salvo")?.title ?? ""')
+    const arquivo = /^Salvo em (.+)\. Clique/.exec(salvo)?.[1] ?? ''
+    console.log('pasta de resultados:', lib.folder, '|', arquivo)
+    if (!/[\\/]Imagens[\\/]\d{4}-\d{2}[\\/]\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}/.test(arquivo) || !existsSync(arquivo)) throw new Error('A imagem gerada deveria estar salva na pasta de resultados, em Imagens e na pasta do mês: ' + salvo)
+  }
   // Ampliar um resultado: entra na fila, mostra a original enquanto trabalha e abre lado a lado com ela.
   await waitFor('botão Ampliar', '!!document.querySelector("[popovertarget=upscale]")', 20)
   const antes = await js('document.querySelector(".caption-meta").innerText.match(/(\\d+)×(\\d+)/).slice(1).map(Number)')
@@ -274,6 +292,20 @@ try {
     })()`)
     if (alfa[0] !== 0 || alfa[1] !== 255) throw new Error(`Ampliar deveria manter a transparência: canto ${alfa[0]}, centro ${alfa[1]}`)
     console.log('foto ampliada:', await js('document.querySelector(".caption-prompt").innerText + " | " + document.querySelector(".caption-meta").innerText'))
+    // O Ampliar leve (Real-ESRGAN): a aba "Rápido" do menu, na ampliada de 1280×960; a transparência continua.
+    await js('document.querySelector("[popovertarget=upscale]").click()')
+    await sleep(300)
+    if (await js('![...document.querySelectorAll("#upscale .upscale-engine button")].some(b => b.innerText.trim() === "Rápido")')) throw new Error('O menu do Ampliar deveria ter a aba Rápido (Real-ESRGAN).')
+    await js('[...document.querySelectorAll("#upscale .upscale-engine button")].find(b => b.innerText.trim() === "Rápido").click()')
+    await sleep(300)
+    await shot('56b-ampliar-rapido')
+    if (await js('/Baixar/.test(document.querySelector("#upscale").innerText)')) console.log('ampliar rápido: modelo não baixado, sem a prova')
+    else {
+      await pick(2)
+      await waitFor('ampliada pelo Real-ESRGAN', `(${ready}) && /Real-ESRGAN/.test(document.querySelector(".caption-meta").innerText) && /2560×1920/.test(document.querySelector(".caption-meta").innerText) || !!document.querySelector(".error")`, 120)
+      if (await js('!!document.querySelector(".error")')) throw new Error('Ampliar rápido falhou: ' + (await js('document.querySelector(".error").innerText')))
+      console.log('ampliar rápido:', await js('document.querySelector(".caption-meta").innerText'))
+    }
   }
   // Remover fundo de uma foto do PC: abre sobre o xadrez, com o canto transparente e o assunto inteiro.
   await js(`(async () => {
@@ -434,26 +466,33 @@ try {
     await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 2 })
     await waitFor('Ctrl+Z volta uma versão', `decodeURIComponent(document.querySelector(".result > img")?.src.split("/").pop() ?? "") === "${antes}"`, 5)
 
-    // Modo Texto: a frase exata na parede pintada; o modelo de visão lê o que saiu (e tenta de novo se a grafia não bate).
-    await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Editar").click()')
+    // Modo Texto: a frase exata gravada na pedra de uma foto de produto (superfície real: numa parede lisa feita à mão o Klein 4B
+    // quase nunca escreve); o modelo de visão lê o que saiu e tenta de novo se a grafia não bate.
+    const produto = readFileSync(path.join('src', 'renderer', 'assets', 'styles', 'produto.jpg')).toString('base64')
+    await js(`(async () => {
+      const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob('${produto}'), c => c.charCodeAt(0))], 'produto.jpg', { type: 'image/jpeg' }))
+      const el = document.querySelector('.starts input[type=file]'); el.files = d.files; el.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await waitFor('foto do produto', '/produto.jpg/.test(document.querySelector(".caption-prompt")?.innerText ?? "")', 10)
+    await js('[...document.querySelectorAll(".result .btn")].find(b => b.innerText.trim() === "Editar").click()')
     await waitFor('editor para o texto', '!!document.querySelector(".editing canvas")', 10)
     await js('[...document.querySelectorAll(".composer .btn")].find(b => b.innerText.trim() === "Texto").click()')
     await waitFor('campo do texto exato', '!!document.querySelector(".composer input.lettering") && /Pinte onde o texto vai/.test(document.querySelector(".composer .hint").innerText)', 5)
     await js(`(() => {
       const set = (el, v) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })) }
       set(document.querySelector('.composer input.lettering'), 'FRAMES')
-      set(document.querySelector('.composer textarea'), 'pintado na parede')
+      set(document.querySelector('.composer textarea'), 'gravado na pedra')
     })()`)
     await js('[...document.querySelectorAll(".editing .btn")].find(b => b.getAttribute("aria-label") === "Retângulo").click()')
     await sleep(300)
     const tela2 = await js('(() => { const r = document.querySelector(".editing canvas").getBoundingClientRect(); return [r.left, r.top, r.width, r.height] })()')
     const p2 = (x, y) => ({ x: tela2[0] + x * tela2[2], y: tela2[1] + y * tela2[3] })
     // O mouse chega por cima do quadro antes de apertar, como a mão faz (sem isso o arrasto do retângulo não pegava).
-    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p2(0.2, 0.08) })
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p2(0.12, 0.72) })
     await sleep(150)
-    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...p2(0.2, 0.08), button: 'left', buttons: 1, clickCount: 1 })
-    for (const k of [0.3, 0.5, 0.7, 1]) await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p2(0.2 + 0.6 * k, 0.08 + 0.22 * k), button: 'left', buttons: 1 })
-    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...p2(0.8, 0.3), button: 'left', clickCount: 1 })
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...p2(0.12, 0.72), button: 'left', buttons: 1, clickCount: 1 })
+    for (const k of [0.3, 0.5, 0.7, 1]) await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p2(0.12 + 0.5 * k, 0.72 + 0.1 * k), button: 'left', buttons: 1 })
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...p2(0.62, 0.82), button: 'left', clickCount: 1 })
     await waitFor('placa pintada', '/O texto é conferido/.test(document.querySelector(".composer .hint").innerText)', 5)
     await sleep(300)
     await shot('59e-modo-texto')
@@ -466,6 +505,16 @@ try {
     await shot('59f-texto-escrito')
   }
   // De volta a uma imagem gerada, para o resto da prova.
+  /** Abre um resultado pelo arquivo: nos Recentes ou, se as ferramentas já o empurraram de lá, no Histórico. */
+  const openFile = async file => {
+    const src = JSON.stringify(encodeURIComponent(file))
+    if (await js(`[...document.querySelectorAll('.recent .grid button')].some(b => b.querySelector('img')?.src.endsWith(${src}))`)) {
+      return js(`[...document.querySelectorAll('.recent .grid button')].find(b => b.querySelector('img')?.src.endsWith(${src})).click()`)
+    }
+    await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Histórico'); if (!b) throw new Error('Item da lateral sumiu: Histórico'); b.click() })()`)
+    await waitFor('resultado no Histórico', `[...document.querySelectorAll('.page.gallery .tiles button')].some(b => b.querySelector('img')?.src.endsWith(${src}))`, 10)
+    await js(`[...document.querySelectorAll('.page.gallery .tiles button')].find(b => b.querySelector('img')?.src.endsWith(${src})).click()`)
+  }
   // Nos Recentes, ou no Histórico (os resultados das ferramentas podem ter tomado os Recentes).
   if (await js(`![...document.querySelectorAll('.recent .grid button')].some(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? ''))`)) {
     await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Histórico'); if (!b) throw new Error('Item da lateral sumiu: Histórico'); b.click() })()`)
@@ -527,7 +576,7 @@ try {
     if (!buttons.includes('Variação') || buttons.includes('Comparar')) throw new Error('A expandida deveria ter Variação e não Comparar (tamanhos diferentes): ' + buttons.join(' | '))
 
     // Trocar a luz da imagem gerada: noite deixa a imagem mais escura e o resto igual.
-    await js(`[...document.querySelectorAll('.recent .grid button')].find(b => b.querySelector('img')?.src.endsWith(${JSON.stringify(encodeURIComponent(original))})).click()`)
+    await openFile(original)
     await waitFor('imagem gerada de volta', `document.querySelector(".result > img")?.src.endsWith(${JSON.stringify(encodeURIComponent(original))})`, 10)
     await clickResult('Trocar a luz')
     await waitFor('menu do Trocar a luz', '!!document.querySelector("#relight:popover-open")', 5)
@@ -547,7 +596,7 @@ try {
     if (Math.abs(night.size[0] / night.size[1] - before.size[0] / before.size[1]) > 0.03) throw new Error('Trocar a luz deveria manter o formato da imagem.')
     await clickResult('Comparar')
     await waitFor('original e luz nova lado a lado', '[...document.querySelectorAll(".compare-tag")].map(t => t.innerText).join() === "Original,Luz nova"', 10)
-    await js(`[...document.querySelectorAll('.recent .grid button')].find(b => b.querySelector('img')?.src.endsWith(${JSON.stringify(encodeURIComponent(original))})).click()`)
+    await openFile(original)
     await waitFor('imagem gerada de volta', `document.querySelector(".result > img")?.src.endsWith(${JSON.stringify(encodeURIComponent(original))})`, 10)
     await sleep(500)
   }
@@ -602,12 +651,15 @@ try {
   // Um modelo que ainda não está no PC: aviso de memória, Baixar e Gerar desligado.
   // Qual falta depende do PC (o Klein do Editar já serve à aba Imagem): o primeiro da lista com arquivo faltando.
   const faltando = await js('window.api.imageModels().then(l => l.find(m => m.missing > 0)?.name ?? null)')
-  if (!faltando) throw new Error('A prova precisa de um modelo da aba Imagem que ainda não esteja no PC.')
-  if ((await choose(`tpl:${faltando}`)) !== `tpl:${faltando}`) throw new Error(`Modelo ${faltando} não está no seletor.`)
-  await waitFor('aviso de memória e Baixar', '[...document.querySelectorAll(".panel .btn")].some(b => b.innerText.startsWith("Baixar")) && !!document.querySelector(".panel .model-card + small")', 10)
-  console.log('modelo para baixar:', await js('document.querySelector(".panel .model-card b").innerText'), '|', await js('document.querySelector(".panel .model-card small").innerText'), '|', await js('document.querySelector(".panel .model-card + small").innerText'), '| Gerar habilitado:', await js('!document.querySelector(".composer .btn.primary").disabled'))
-  await sleep(400)
-  await shot('25-modelo-atual')
+  // Num PC com todos os modelos da aba Imagem baixados (a RX 9070 da sessão Frames), não há o que mostrar: a parte é pulada, dizendo.
+  if (!faltando) console.log('modelo para baixar: todos os modelos da aba Imagem já estão no PC, parte pulada')
+  else {
+    if ((await choose(`tpl:${faltando}`)) !== `tpl:${faltando}`) throw new Error(`Modelo ${faltando} não está no seletor.`)
+    await waitFor('aviso de memória e Baixar', '[...document.querySelectorAll(".panel .btn")].some(b => b.innerText.startsWith("Baixar")) && !!document.querySelector(".panel .model-card + small")', 10)
+    console.log('modelo para baixar:', await js('document.querySelector(".panel .model-card b").innerText'), '|', await js('document.querySelector(".panel .model-card small").innerText'), '|', await js('document.querySelector(".panel .model-card + small").innerText'), '| Gerar habilitado:', await js('!document.querySelector(".composer .btn.primary").disabled'))
+    await sleep(400)
+    await shot('25-modelo-atual')
+  }
 
   // Z-Image Turbo Int8 já baixado: gera de verdade com um modelo atual.
   if ((await choose('tpl:image_z_image_turbo_int8')) !== 'tpl:image_z_image_turbo_int8') throw new Error('Z-Image Turbo não está no seletor.')

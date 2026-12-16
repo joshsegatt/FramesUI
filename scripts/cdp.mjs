@@ -2,6 +2,7 @@
 // Usado por scripts/verify.mjs (prova de tela) e scripts/bench.mjs (medição de leveza).
 import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import electron from 'electron'
 
@@ -69,7 +70,7 @@ export async function launch() {
   // O Windows marca a janela como escondida quando a tela apaga ou fica atrás de outra; aí o Chromium pausa
   // medições e animações e o editor não desenha as ligações. O teste não pode depender de alguém olhando a tela.
   const FLAGS = ['--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding', '--disable-background-timer-throttling']
-  const app = spawn(/** @type {any} */ (electron), [`--remote-debugging-port=${PORT}`, PROFILE, ...FLAGS, '.'], { stdio: 'ignore', env: { FRAMES_LANG: 'pt-BR', ...process.env, FRAMES_TEST_VISIBLE: '1' } })
+  const app = spawn(/** @type {any} */ (electron), [`--remote-debugging-port=${PORT}`, PROFILE, ...FLAGS, '.'], { stdio: 'ignore', env: { FRAMES_LANG: 'pt-BR', FRAMES_TEST_LIBRARY: path.join(os.tmpdir(), 'frames-prova-resultados'), ...process.env, FRAMES_TEST_VISIBLE: '1' } })
   // Tela apagada deixa a página oculta e pausa o desenho, e a flag acima não cobre isso: FRAMES_TEST_VISIBLE faz a janela
   // contar como visível (main.mjs). Aqui só se pede que o PC não durma; a tela pode apagar.
   // Script em base64 (-EncodedCommand): sem briga de aspas entre JS, PowerShell e C#. Sai junto com este processo,

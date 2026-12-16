@@ -49,19 +49,20 @@ import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { newRun, onRunEvent, runState, STAGES, type Run } from './queue'
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
 import { cellOf, installedModels, liveRivals, MAX_COMPARE, settled, sharedSeed, toggleRival, TPL, type Slot } from './compare'
-import { Compare, UpscaleButton, Wipe } from './Upscale'
-import { getLang, LANGS, msg, num, setLang, tr, trn } from '../i18n.mjs'
+import { Compare, UpscaleButton, Wipe, type Upscaler } from './Upscale'
+import { getLang, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { downloadText, paceText } from '../engine/speed.mjs'
 import { versionsOf } from './versions'
 import { VIDEO_SIZES } from '../engine/video.mjs'
 import { MAX_REFS } from '../engine/reference.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
 import { LoopButton } from './Loop'
-import { AgentChat, liveTurns, type AgentTurn } from './AgentChat'
+import { AgentChat, keptTurns, liveTurns, restoreTurns, type AgentTurn } from './AgentChat'
 import { BackdropMenu, ExpandIcon, ExpandMenu, openMenu, RelightIcon, RelightMenu } from './Retouch'
 import { changedView } from './changed'
-import { AgentAsks, AgentsSettings } from './Agents'
-import type { AppInfo, AppRequest, Backdrop, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import { AgentAsks } from './Agents'
+import { Settings } from './Settings'
+import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
@@ -200,11 +201,6 @@ const icons = {
 /** Abas de cima, na ordem em que aparecem. */
 const TABS: ('image' | 'video' | 'flow')[] = ['image', 'video', 'flow']
 
-const MEMORY_MODES: { key: MemorySetting; label: string; text: string }[] = [
-  { key: 'auto', label: msg('Automatic'), text: msg('Economy on cards with up to 8 GB; Maximum quality on larger ones.') },
-  { key: 'economy', label: msg('Economy'), text: msg('Model weights in fp8: uses about half the memory, with a small loss of detail.') },
-  { key: 'max', label: msg('Maximum quality'), text: msg("Weights at their original precision. What does not fit on the card stays in the PC's memory, more slowly.") },
-]
 
 /** Foto do PC aberta na tela. */
 type Photo = { url: string; bytes: Uint8Array; name: string; width: number; height: number }
@@ -232,6 +228,46 @@ export function App() {
   // O que o agente faz enquanto pensa chega aqui, e não na página Agente: ela fecha quando a pessoa abre um resultado.
   useEffect(() => window.api.onAgentLive(ev => setAgentTurns(all => liveTurns(all, ev))), [])
   const [agentOpen, setAgentOpen] = useState<Entry | null>(null)
+  // O que o agente lembra e as conversas guardadas (data/frames-agent.json): a conversa volta ao abrir o app.
+  const [agentMemory, setAgentMemory] = useState<string[]>([])
+  const [agentChats, setAgentChats] = useState<AgentChatInfo[]>([])
+  const [agentChatId, setAgentChatId] = useState<string>(() => crypto.randomUUID())
+  const agentLoaded = useRef(false)
+  useEffect(() => {
+    window.api.agentChats().then(
+      d => {
+        setAgentMemory(d.memory)
+        setAgentChats(d.chats)
+        // Só retoma a última conversa se nenhuma começou enquanto a lista chegava (senão a nova seria gravada por cima da antiga).
+        if (d.last) {
+          const last = d.last
+          setAgentTurns(t => {
+            if (t.length) return t
+            setAgentChatId(last.id)
+            return restoreTurns(last.turns)
+          })
+        }
+        agentLoaded.current = true
+      },
+      () => (agentLoaded.current = true),
+    )
+  }, [])
+  // Guarda a conversa e a memória a cada mudança, com uma folga (o texto ao vivo muda muitas vezes por segundo).
+  useEffect(() => {
+    if (!agentLoaded.current) return
+    const t = setTimeout(() => {
+      const turns = keptTurns(agentTurns)
+      const title = agentTurns.find(x => x.role === 'person')?.text.slice(0, 80) ?? ''
+      void window.api
+        .agentChatSave({ id: agentChatId, title, turns, memory: agentMemory })
+        .then(() => window.api.agentChats())
+        .then(d => setAgentChats(d.chats))
+        .catch(() => {})
+    }, 800)
+    return () => clearTimeout(t)
+  }, [agentTurns, agentMemory, agentChatId])
+  // Tema que o Agente mandou para o Carrossel.
+  const [carouselStart, setCarouselStart] = useState<{ brief: string; slides?: number; at: number } | null>(null)
   const [format, setFormat] = useState('16:9')
   const [quality, setQuality] = useState<'draft' | 'full'>('full')
   const [steps, setSteps] = useState(25)
@@ -841,8 +877,8 @@ export function App() {
     })
   const kindOf = (id: string, kind: RefKind) => setRefs(list => list.map(r => (r.id === id ? { ...r, ref: { ...r.ref, kind } } : r)))
   const nameOf = (from: Entry | Photo) => ('file' in from ? from.prompt : from.name)
-  const upscale = (factor: 2 | 4, from: Entry | Photo) =>
-    useTool(from, tr('Upscaling'), tr('Upscale {0}x: {1}', factor, nameOf(from)), (run, source) => window.api.upscale(run, { factor, ...source }))
+  const upscale = (factor: 2 | 4, from: Entry | Photo, engine?: Upscaler) =>
+    useTool(from, tr('Upscaling'), tr('Upscale {0}x: {1}', factor, nameOf(from)), (run, source) => window.api.upscale(run, { factor, ...(engine ? { engine } : {}), ...source }))
   /** Seleção pelo motor no Editar: a máscara cinza vira área pintada (alfa), pronta para a pintura. */
   async function selectIn(from: Entry | Photo, what: SelectWhat): Promise<string | null> {
     try {
@@ -1029,10 +1065,10 @@ export function App() {
       width={from.width}
       height={from.height}
       info={upscaler}
-      download={upscaler ? modelDl[upscaler.template] : undefined}
-      onPick={factor => upscale(factor, from)}
-      onDownload={() => upscaler && window.api.download(upscaler.template).catch(err => setError(message(err)))}
-      onCancelDownload={() => upscaler && window.api.cancelDownload(upscaler.template)}
+      downloads={modelDl}
+      onPick={(factor, engine) => upscale(factor, from, engine)}
+      onDownload={template => window.api.download(template).catch(err => setError(message(err)))}
+      onCancelDownload={template => window.api.cancelDownload(template)}
     />
   )
 
@@ -1133,6 +1169,19 @@ export function App() {
     setHistory(list)
     const flip = (c: Entry | null) => (c && c.file === entry.file ? { ...c, fav: !entry.fav } : c)
     setShown(s => ({ image: flip(s.image), video: flip(s.video) }))
+  }
+
+  // Salva o resultado na pasta da pessoa (Ajustes > Onde salvar), organizado por tipo e mês.
+  async function saveResult(entry: Entry) {
+    try {
+      const saved = await window.api.saveResult(entry.file)
+      const mark = (c: Entry | null) => (c && c.file === entry.file ? { ...c, saved } : c)
+      setHistory(h => h.map(e => (e.file === entry.file ? { ...e, saved } : e)))
+      setShown(s => ({ image: mark(s.image), video: mark(s.video) }))
+      setAnnounce(tr('Saved in your results folder.'))
+    } catch (err) {
+      setError(message(err))
+    }
   }
 
   // Manda o resultado para a Lixeira do Windows (dá para recuperar de lá) e tira do histórico.
@@ -2012,7 +2061,8 @@ export function App() {
           )}
           {nav('agent', tr('Agent'), 'agent', () => {
             // Entrar no agente: ele trabalha na imagem que estava no palco, se ainda não tem uma.
-            setAgentOpen(o => o ?? (current && current.kind !== 'video' && !current.tool?.includes('loop') ? current : null))
+            // Vídeo também (o agente faz GIF de um vídeo aberto).
+            setAgentOpen(o => o ?? (current && current.tool !== 'loop' ? current : null))
             go('agent')
           })}
           {nav('carousel', tr('Carousel'), 'carousel')}
@@ -2199,7 +2249,7 @@ export function App() {
             turns={agentTurns}
             setTurns={setAgentTurns}
             open={agentOpen}
-            setOpen={setAgentOpen}
+            setOpen={entry => setAgentOpen(entry && (history.find(h => h.file === entry.file) ?? entry))}
             prefs={{ template: tplName, model: tplName ? '' : model }}
             runs={runs}
             enqueue={run => setRuns(list => [...list, run])}
@@ -2208,10 +2258,39 @@ export function App() {
               addSaved(entries)
               setAnnounce(entries[0]?.kind === 'video' ? tr('Done: video generated.') : tr('Done: image generated.'))
             }}
-            onShow={openEntry}
+            // Conversa restaurada guarda só o essencial de cada resultado: na tela vai o registro inteiro do Histórico.
+            onShow={entry => openEntry(history.find(h => h.file === entry.file) ?? entry)}
+            goBack={to => {
+              // Desfazer pela conversa: a corrente de versões da imagem em que o agente trabalha.
+              if (!agentOpen) return null
+              const { chain } = versionsOf(history, agentOpen.file)
+              const target = to === 'original' ? chain[0] : chain.at(-2)
+              return target && target.file !== agentOpen.file ? target : null
+            }}
+            openCarousel={(brief, slides) => {
+              setCarouselStart({ brief, slides, at: Date.now() })
+              go('carousel')
+            }}
+            memory={agentMemory}
+            setMemory={setAgentMemory}
+            chats={agentChats.filter(x => x.id !== agentChatId)}
+            onOpenChat={id =>
+              void window.api.agentChat({ id }).then(ch => {
+                if (!ch) return
+                setAgentChatId(ch.id)
+                setAgentTurns(restoreTurns(ch.turns))
+              })
+            }
+            onNewChat={() => {
+              setAgentChatId(crypto.randomUUID())
+              setAgentTurns([])
+            }}
+            onDeleteChat={id => void window.api.agentChatDelete({ id }).then(() => setAgentChats(all => all.filter(x => x.id !== id)))}
           />
         ) : view === 'carousel' ? (
           <Carousel
+            start={carouselStart}
+            onStarted={() => setCarouselStart(null)}
             history={history}
             klein={editor}
             enqueue={run => setRuns(list => [...list, run])}
@@ -2264,84 +2343,22 @@ export function App() {
         ) : view === 'extensions' ? (
           <Extensions boot={boot} onBoot={setBoot} focus={extFocus} onFocusDone={() => setExtFocus(null)} />
         ) : view === 'settings' ? (
-          <section className="page settings">
-            <header>
-              <h1>{tr('Settings')}</h1>
-              <span>
-                {tr('{0} · {1} GB on the card · {2} GB in the PC', boot.gpu, boot.vramGb, boot.ramGb)}
-              </span>
-            </header>
-            <h2 id="lang-title">{tr('Language')}</h2>
-            <div className="field lang">
-              <select value={langSetting} onChange={e => changeLang(e.target.value)} aria-labelledby="lang-title">
-                <option value="auto">{tr('Same as Windows')}</option>
-                {Object.entries(LANGS).map(([key, name]) => (
-                  <option key={key} value={key} lang={key}>{name}</option>
-                ))}
-              </select>
-            </div>
-            <h2>{tr('Write in your language')}</h2>
-            <label className="switch">
-              <input
-                type="checkbox"
-                role="switch"
-                checked={translate.on}
-                onChange={e => {
-                  const on = e.target.checked
-                  setTranslate(t => ({ ...t, on }))
-                  window.api.setTranslate(on).catch(err => setError(message(err)))
-                }}
-              />
-              <span className="track" aria-hidden="true" />
-              {tr('Translate what I write into English before generating')}
-            </label>
-            <p className="muted">
-              {translate.ready
-                ? tr('The models follow English best. The translation is done on your computer, by a model you already have, and the result shows the English text.')
-                : tr('None of the models on this computer can translate yet. Download Z-Image-Turbo or Krea-2 on the Models page: they bring one that can.')}
-            </p>
-            <h2>{tr('Agent')}</h2>
-            <label className="switch">
-              <input
-                type="checkbox"
-                role="switch"
-                checked={agentWeb}
-                onChange={e => {
-                  const on = e.target.checked
-                  setAgentWeb(on)
-                  window.api.setAgentWeb(on).catch(err => (setAgentWeb(!on), setError(message(err))))
-                }}
-              />
-              <span className="track" aria-hidden="true" />
-              {tr('Let the agent look things up on Wikipedia')}
-            </label>
-            <p className="muted">{tr('Off until you turn it on. When the agent does not know a real place, person or work, it searches the English Wikipedia. Only the search words leave this computer: not your images, your history or what you wrote.')}</p>
-            <h2>{tr('Graphics card memory')}</h2>
-            <div className="modes" role="radiogroup" aria-label={tr('Memory mode')}>
-              {MEMORY_MODES.map(m => (
-                <button key={m.key} role="radio" aria-checked={boot.memory.setting === m.key} onClick={() => changeMemory(m.key)} disabled={memoryBusy || busy}>
-                  <b>{tr(m.label)}</b>
-                  <small>{tr(m.text)}</small>
-                </button>
-              ))}
-            </div>
-            <p className="muted" role="status">
-              {memoryBusy
-                ? tr('Starting the engine again in the chosen mode…')
-                : (boot.memory.setting === 'auto'
-                  ? tr('In use now: {0}, chosen for the {1} GB card.', modeName, boot.vramGb)
-                  : tr('In use now: {0}.', modeName))}
-            </p>
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
-            <AgentsSettings onError={setError} />
-            <h2>{tr('Something went wrong?')}</h2>
-            <p className="muted">{tr('Copies versions, card, disk and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.')}</p>
-            {diagButton}
-          </section>
+          <Settings
+            boot={boot}
+            langSetting={langSetting}
+            changeLang={next => void changeLang(next)}
+            translate={translate}
+            setTranslate={setTranslate}
+            agentWeb={agentWeb}
+            setAgentWeb={setAgentWeb}
+            memoryBusy={memoryBusy}
+            busy={busy}
+            changeMemory={next => void changeMemory(next)}
+            modeName={modeName}
+            error={error}
+            setError={setError}
+            diagButton={diagButton}
+          />
         ) : view === 'models' ? (
           <Models
             boot={boot}
@@ -2627,6 +2644,16 @@ export function App() {
                             {tr('Variation')}
                           </button>
                         )}
+                        {/* Salvar: na pasta da pessoa (com o salvar automático ligado, já vem salvo); salvo, abre a pasta no arquivo. */}
+                        <button
+                          className="btn small"
+                          aria-pressed={!!current.saved}
+                          onClick={() => (current.saved ? window.api.reveal(current.file) : void saveResult(current))}
+                          title={current.saved ? tr('Saved in {0}. Click to show it in the folder.', current.saved) : tr('Save in your results folder')}
+                        >
+                          <Icon size={15}>{current.saved ? icons.check : icons.download}</Icon>
+                          {current.saved ? tr('Saved') : tr('Save')}
+                        </button>
                         <button className="btn small" aria-pressed={!!current.fav} onClick={() => toggleFav(current)}>
                           <Icon size={15} weight={current.fav ? 'fill' : 'duotone'}>
                             {icons.star}

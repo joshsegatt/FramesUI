@@ -12,7 +12,7 @@ Write what you want to see and click **Generate**. The only thing missing the fi
 
 A model is the file that knows how to draw. With none on your computer, **Home** shows a suggestion under the opening scenes. Click **Download and generate**: it downloads once, and your first image starts on its own when it finishes. You can change the text until then.
 
-The suggestion is usually **Z-Image-Turbo**: an 11.3 GB download, fast, and free for commercial use.
+The suggestion is usually **Z-Image-Turbo**: an 11.3 GB download, fast, and free for commercial use. On cards with up to 8 GB it is **FLUX.2 Klein 4B** (about 9.4 GB): the same files then serve Edit, Expand, Relight, Text and the Carousel, with no other download.
 
 ## 2. Write
 

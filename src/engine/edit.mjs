@@ -434,11 +434,12 @@ export function blendPatch(before, { patch, alpha }) {
 /**
  * Colagem do modo Texto: a área pintada inteira (com uma borda curta e suave), sem o filtro do findEdit. O texto é a mudança que a
  * pessoa pediu ali, e o filtro, feito para objetos, deixava letras de fora ("SALE 50%" virou "50%" perto de um rosto). Se o modelo
- * escreveu fora da placa, a leitura do que foi colado acusa e vem outra tentativa.
- * @param {Pixels} after @param {Paint} paint pintura no recorte, em qualquer tamanho
+ * escreveu fora da placa, a leitura do que foi colado acusa e vem outra tentativa. also: o que mudou encostado na pintura (a
+ * transparência do findEdit), somado: a letra que passa um pouco da borda pintada entra inteira ("FRAMES" saía "FRAM").
+ * @param {Pixels} after @param {Paint} paint pintura no recorte, em qualquer tamanho @param {Uint8Array | null} [also]
  * @returns {{ patch: Uint8Array, alpha: Uint8Array, whole: false }}
  */
-export function paintedPatch(after, paint) {
+export function paintedPatch(after, paint, also = null) {
   const { width, height } = after
   const [w, h] = [Math.ceil(width / 2), Math.ceil(height / 2)]
   let area = new Uint8Array(w * h)
@@ -451,7 +452,7 @@ export function paintedPatch(after, paint) {
   for (let y = 0, i = 0; y < height; y++)
     for (let x = 0; x < width; x++, i++) {
       patch[i * 4 + 3] = 255
-      alpha[i] = Math.round(Math.min(255, sample(soft, w, h, x, y)))
+      alpha[i] = Math.max(also?.[i] ?? 0, Math.round(Math.min(255, sample(soft, w, h, x, y))))
     }
   return { patch, alpha, whole: false }
 }

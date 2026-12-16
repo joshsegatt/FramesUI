@@ -42,3 +42,13 @@ test('primeiro modelo indicado: nunca um de licença que limita o uso comercial,
   assert.equal(starterOf(list, 16, 32)?.name, 'image_z_image_turbo_int8')
   assert.equal(starterOf(list, 4, 8)?.name, 'image_z_image_turbo_int8', 'nada cabe bem: o menor de uso livre, não o Anima')
 })
+test('primeiro modelo em placa de até 8 GB: o FLUX.2 Klein (os arquivos do Editar), que já serve às ferramentas', async () => {
+  const { starterOf } = await import('../src/renderer/fit.ts')
+  const list = [
+    { name: 'image_z_image_turbo_int8', size: 11.3 * GB },
+    { name: 'image_flux2_klein_text_to_image', size: 9.4 * GB },
+  ]
+  assert.equal(starterOf(list, 8, 16)?.name, 'image_flux2_klein_text_to_image')
+  assert.equal(starterOf(list, 6, 16)?.name, 'image_flux2_klein_text_to_image')
+  assert.equal(starterOf(list, 12, 32)?.name, 'image_z_image_turbo_int8', 'placa maior: o Z-Image, como antes')
+})

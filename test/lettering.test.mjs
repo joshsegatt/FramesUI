@@ -92,3 +92,28 @@ test('fundo desfocado: o lugar do assunto se enche com o fundo, sem a cor dele v
   assert.deepEqual(at(60, 40), [0, 200, 0], 'no lugar do assunto: o verde do fundo, nada do azul')
   assert.deepEqual(at(46, 40), [0, 200, 0], 'em volta do assunto: sem halo')
 })
+
+test('modo Texto: a letra que passa da borda pintada entra junto (o que mudou encostado nela)', () => {
+  const after = { data: new Uint8Array(400 * 400 * 4).fill(200), width: 400, height: 400 }
+  const paint = { data: new Uint8Array(200 * 200), width: 200, height: 200 }
+  for (let y = 80; y < 120; y++) for (let x = 50; x < 150; x++) paint.data[y * 200 + x] = 255
+  const also = new Uint8Array(400 * 400)
+  for (let y = 170; y < 230; y++) for (let x = 300; x < 340; x++) also[y * 400 + x] = 255
+  const { alpha } = paintedPatch(after, paint, also)
+  assert.equal(alpha[200 * 400 + 320], 255, 'fora da pintura, mas mudou encostado nela: entra')
+  assert.equal(alpha[20 * 400 + 20], 0)
+})
+
+test('Ampliar leve: Real-ESRGAN amplia 4x (2x é a metade) e é o padrão nas placas pequenas', async () => {
+  const { ganPrompt, upscalerFor } = await import('../src/engine/upscale.mjs')
+  const four = ganPrompt({ image: 'a.png', factor: 4 })
+  assert.equal(four.model.inputs.model_name, 'RealESRGAN_x4plus.safetensors')
+  assert.deepEqual(four.save.inputs.images, ['up', 0])
+  const two = ganPrompt({ image: 'a.png', factor: 2, alpha: true })
+  assert.equal(two.half.inputs.scale_by, 0.5)
+  assert.deepEqual(two.cut.inputs.alpha, ['in', 1], 'o recorte continua transparente')
+  assert.equal(upscalerFor({ vramGb: 6, seedvr2: true, gan: true }), 'gan')
+  assert.equal(upscalerFor({ vramGb: 16, seedvr2: true, gan: true }), 'seedvr2')
+  assert.equal(upscalerFor({ vramGb: 16, seedvr2: false, gan: true }), 'gan', 'só o leve no PC: ele')
+  assert.equal(upscalerFor({ vramGb: 6, seedvr2: true, gan: false }), 'seedvr2')
+})

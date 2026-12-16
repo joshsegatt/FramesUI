@@ -15,10 +15,15 @@ const fail = (ok, text) => {
 }
 
 let app
+/** A Wikipédia estava ligada antes da prova (volta a ficar no fim). */
+let webBefore = false
 try {
   app = await launch()
   const { js, shot, waitFor } = app
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
+  // A prova usa a pasta de dados de verdade: a Wikipédia começa desligada aqui e volta a como estava no fim.
+  webBefore = await js('window.api.agentWeb()')
+  if (webBefore) await js('window.api.setAgentWeb(false)')
   // Uma imagem gerada no palco: o agente trabalha nela.
   await openGenerated(app)
   await waitFor('imagem no palco', String.raw`/Frames_\d+_\.png$/.test(document.querySelector(".result > img")?.src ?? "")`, 10)
@@ -26,6 +31,12 @@ try {
 
   await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Agente'); if (!b) throw new Error('Item da lateral sumiu: Agente'); b.click() })()`)
   await waitFor('página do agente', `document.querySelector('.page.agent h1')?.innerText === 'Agente'`, 10)
+  // A conversa salva volta ao abrir: a prova começa uma nova (e confere que a de antes ficou em Conversas).
+  if (await js(`!!document.querySelector('.agent-new')`)) {
+    await js(`document.querySelector('.agent-new').click()`)
+    await waitFor('conversa nova', `!!document.querySelector('.agent-empty')`, 5)
+    fail(await js(`!!document.querySelector('[popovertarget=agent-chats]')`), 'A conversa de antes deveria ficar em Conversas.')
+  }
   await waitFor('imagem em que ele trabalha', `!!document.querySelector('.agent-open img')?.src.endsWith(${JSON.stringify(encodeURIComponent(opened))})`, 5)
   fail(!(await js(`document.querySelector('.agent-switch input').checked`)), 'Executar sem perguntar deveria começar desligado.')
   fail(await js(`!!document.querySelector('.agent-empty .agent-suggestions button')`), 'Os pedidos prontos do começo sumiram.')
@@ -139,7 +150,7 @@ try {
   fail(!off.steps.length && off.reply.length > 0 && !off.error, 'Pergunta fora do assunto: resposta sem passos.')
 
   // Sem imagem aberta, uma mudança: a tela pede para abrir uma.
-  await js(`document.querySelector('.agent-open button').click()`)
+  await js(`document.querySelector('.agent-open button[aria-label="Parar de usar esta imagem"]').click()`)
   await waitFor('sem imagem aberta', `!document.querySelector('.agent-open')`, 5)
   const none = await ask('amplia 2x')
   console.log('sem imagem:', JSON.stringify(none))
@@ -170,6 +181,7 @@ try {
   console.error('verify:agent: FALHOU -', /** @type {Error} */ (err).message)
   process.exitCode = 1
 } finally {
+  if (webBefore) await app?.js('window.api.setAgentWeb(true)').catch(() => {})
   app?.close()
   await sleep(1500)
 }

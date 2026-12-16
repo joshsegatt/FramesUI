@@ -100,8 +100,8 @@ test('registro: ação só da janela não sai para agentes', async () => {
 })
 
 test('todo canal da interface passa pelo registro de ações', () => {
-  // O lado do app do MCP (mcphost.mjs) registra as ações dele com o mesmo action() do main, recuado dentro da função.
-  const main = ['../src/main.mjs', '../src/engine/mcphost.mjs'].map(p => readFileSync(new URL(p, import.meta.url), 'utf8')).join('\n')
+  // O lado do app do MCP (mcphost.mjs) e o do Agente (agenthost.mjs) registram as ações deles com o mesmo action() do main.
+  const main = ['../src/main.mjs', '../src/engine/mcphost.mjs', '../src/engine/agenthost.mjs'].map(p => readFileSync(new URL(p, import.meta.url), 'utf8')).join('\n')
   const preload = readFileSync(new URL('../src/preload.cjs', import.meta.url), 'utf8')
   const used = new Set([...preload.matchAll(/(?:invoke|call)\('(frames:[\w-]+)'/g)].map(m => m[1]))
   assert.ok(used.size > 40, `canais lidos do preload: ${used.size}`)
