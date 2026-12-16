@@ -63,12 +63,18 @@ export function drawSlide(g: CanvasRenderingContext2D, art: SlideArt, w: number,
     const y0 = top ? 0 : b.box.y - pad * 3
     const y1 = top ? b.box.y + b.box.h + pad * 3 : h
     const grad = g.createLinearGradient(0, top ? y0 : y1, 0, top ? y1 : y0)
-    grad.addColorStop(0, dark ? 'rgba(0,0,0,0.62)' : 'rgba(255,255,255,0.7)')
+    grad.addColorStop(0, dark ? 'rgba(0,0,0,0.78)' : 'rgba(255,255,255,0.82)')
     grad.addColorStop(1, dark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0)')
     g.fillStyle = grad
     g.fillRect(0, place === 'middle' ? b.box.y - pad * 3 : y0, w, place === 'middle' ? b.box.h + pad * 6 : y1 - y0)
   }
   g.fillStyle = color
+  // Texto claro sobre foto: uma sombra suave segura a leitura onde o fundo varia (folhas, céu, reflexos).
+  if (color === '#ffffff') {
+    g.shadowColor = 'rgba(0,0,0,0.45)'
+    g.shadowBlur = Math.round(w * 0.014)
+    g.shadowOffsetY = Math.round(w * 0.003)
+  }
   g.textBaseline = 'top'
   g.textAlign = art.role === 'cover' || art.role === 'quote' || art.role === 'cta' ? 'center' : 'left'
   const x = g.textAlign === 'center' ? w / 2 : b.box.x
