@@ -1,3 +1,10 @@
+/* Inter: a fonte da interface (dono, 2026-12-16). A Geist fica para o texto dos slides do Carrossel. */
+@font-face {
+  font-family: 'Inter';
+  src: url('./assets/fonts/Inter-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
 @font-face {
   font-family: 'Geist';
   src: url('./assets/fonts/Geist-Variable.woff2') format('woff2');
@@ -6,46 +13,55 @@
 }
 
 :root {
-  --bg: #0a0a0c;
-  --s1: #111114;
-  --s2: #1b1b1f;
-  --s3: #2a2a30;
-  --line: rgb(255 255 255 / 0.07);
-  --text: #f4f4f6;
-  --text-2: #a6a6ae;
-  --text-3: #86868f;
-  --accent: #ff6a1a;
-  --ok: #35d07f;
+  /* Paleta do dono (folha de componentes, 2026-12-16): fundo, navegação, painel, divisória, secundário, texto, ação, sucesso. */
+  --bg: #101114;
+  --nav: #16171b;
+  --panel: #1c1e23;
+  --divider: #303239;
+  --s1: #16171b;
+  --s2: #1c1e23;
+  --s3: #303239;
+  --line: #26282e;
+  --text: #f5f5f7;
+  --text-2: #acb0bb;
+  --text-3: #868a95;
+  --accent: #ff802e;
+  --accent-ink: #101114;
+  --ok: #79dfb4;
   --danger: #ff7b72;
 
-  --r-s: 10px;
+  /* Raios 9 / 14 / 16; espaços 4 / 8 / 12 / 16 / 24 / 32; controles de 38 a 40 px, botão principal de 42 px. */
+  --r-s: 9px;
   --r-m: 14px;
-  --r-l: 22px;
+  --r-l: 16px;
+  --control: 40px;
+  --cta: 42px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   /* Peça que desliza até outro lugar: sai firme e assenta devagar, sem passar do ponto. */
   --glide: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Medidas da moldura: o processo principal usa as mesmas (TOP, SIDE, FOOT) para encaixar o modo Fluxo. */
-  --top: 56px;
+  --top: 60px;
   --side: 224px;
   --foot: 32px;
 
   /* Grafite macio. O fundo não é preto puro para a sombra existir; a profundidade vem de sombra em camadas e um fio de luz em cima. */
-  --raised: linear-gradient(180deg, #2d2d32, #28282d);
-  --raised-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.28), 0 4px 12px -4px rgb(0 0 0 / 0.35);
+  --raised: #2a2c33;
+  --raised-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.3);
   /* Popover (Fila, menus, listas abertas): grafite um pouco acima da laje, fio de luz em cima e em volta, sombra longa. */
-  --pop: linear-gradient(180deg, #232327, #1d1d21);
+  --pop: #1f2126;
   --pop-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 0 0 1px rgb(255 255 255 / 0.06), 0 2px 6px rgb(0 0 0 / 0.4), 0 16px 36px -10px rgb(0 0 0 / 0.75);
   /* Laje: o plano onde ficam os controles. */
-  --slab: linear-gradient(180deg, #17171a, #141417);
-  --slab-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.55);
+  /* Painel: plano liso com o fio da divisória, sem degradê. */
+  --slab: var(--panel);
+  --slab-shadow: inset 0 0 0 1px var(--divider);
   --lift-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 2px 4px rgb(0 0 0 / 0.3), 0 22px 44px -14px rgb(0 0 0 / 0.75);
   /* Campo: afundado dentro da laje. Trilho: véu claro onde uma peça corre ou onde o fundo já é escuro. */
-  --well: #0c0c0f;
-  --well-shadow: inset 0 1px 2px rgb(0 0 0 / 0.45), inset 0 0 0 1px rgb(255 255 255 / 0.045);
-  --track: rgb(255 255 255 / 0.05);
+  --well: #16171b;
+  --well-shadow: inset 0 0 0 1px var(--divider);
+  --track: rgb(255 255 255 / 0.04);
 
-  --font: 'Geist', 'Segoe UI', system-ui, sans-serif;
+  --font: 'Inter', 'Segoe UI', system-ui, sans-serif;
 
   color-scheme: dark;
 }
@@ -95,10 +111,11 @@ body,
 
 body {
   /* Luz ambiente vinda de cima, quase imperceptível: dá chão e teto ao preto. */
-  background: radial-gradient(120% 70% at 50% -20%, #16161a 0%, var(--bg) 60%);
+  background: var(--bg);
   color: var(--text);
   font: 400 14px/1.45 var(--font);
-  font-feature-settings: 'ss01', 'cv11';
+  /* Inter: 1 e 4 abertos (cv01, cv02); o a de dois andares, como na folha de componentes. */
+  font-feature-settings: 'cv01', 'cv02';
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
   user-select: none;
@@ -106,7 +123,7 @@ body {
 }
 
 ::selection {
-  background: rgb(255 106 26 / 0.35);
+  background: rgb(255 128 46 / 0.35);
 }
 
 ::-webkit-scrollbar {
@@ -167,11 +184,11 @@ output,
 
 h1,
 h2 {
-  font-weight: 640;
+  font-weight: 650;
   letter-spacing: -0.02em;
 }
 h2 {
-  font-size: 15px;
+  font-size: 18px;
 }
 
 /* Transição entre telas (View Transitions do Chromium) */
@@ -186,11 +203,16 @@ h2 {
 .app {
   height: 100%;
   display: grid;
-  grid-template: var(--top) minmax(0, 1fr) var(--foot) / var(--side) minmax(0, 1fr) 320px;
-  grid-template-areas: 'side top top' 'side work panel' 'foot foot foot';
+  /* A barra do topo cruza a janela inteira; embaixo, lateral, trabalho e painel. */
+  grid-template: var(--top) minmax(0, 1fr) / var(--side) minmax(0, 1fr) 336px;
+  grid-template-areas: 'top top top' 'side work panel';
 }
 .app:not([data-panel]) {
-  grid-template-areas: 'side top top' 'side work work' 'foot foot foot';
+  grid-template-areas: 'top top top' 'side work work';
+}
+/* Lateral só com os ícones, pelo botão ao lado da marca. */
+.app[data-slim] {
+  --side: 76px;
 }
 
 .side {
@@ -199,10 +221,29 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  padding: 0 12px 16px;
-  background: #0e0e11;
+  padding: 16px 12px 12px;
+  background: var(--nav);
   box-shadow: inset -1px 0 0 var(--line);
   overflow: hidden auto;
+}
+/* Rótulo de grupo (Biblioteca, Favoritos recentes): caixa alta pequena, espaçada. */
+.side-group {
+  margin: 18px 0 6px;
+  padding: 0 16px;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.side-list .side-group {
+  margin-top: 0;
+}
+/* Ajustes e a placa ficam no pé da lateral. */
+.side-end {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
 }
 
 .brand {
@@ -210,12 +251,23 @@ h2 {
   align-items: center;
   gap: 10px;
   flex: none;
+  width: calc(var(--side) - 16px);
   height: var(--top);
-  padding-left: 8px;
-  font-size: 19px;
-  font-weight: 720;
-  letter-spacing: -0.04em;
+  padding-left: 4px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   -webkit-app-region: drag;
+}
+.brand .side-toggle {
+  margin-left: auto;
+  -webkit-app-region: no-drag;
+}
+.app[data-slim] .brand {
+  width: auto;
+}
+.app[data-slim] .brand-name {
+  display: none;
 }
 .brand-name span {
   margin-left: 0.03em;
@@ -237,9 +289,8 @@ h2 {
   z-index: -1;
   position-anchor: --nav;
   inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
-  border-radius: 12px;
-  background: rgb(255 255 255 / 0.08);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  border-radius: var(--r-s);
+  background: rgb(255 255 255 / 0.07);
   transition: inset 0.46s var(--glide);
 }
 .side nav:not(:has([aria-current]))::before {
@@ -251,9 +302,11 @@ h2 {
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 10px 12px;
-  border-radius: 12px;
+  min-height: 42px;
+  padding: 10px 16px;
+  border-radius: var(--r-s);
   color: var(--text-2);
+  font-size: 14.5px;
   font-weight: 500;
   text-align: left;
   transition: color 0.25s var(--ease), background 0.25s var(--ease), scale 0.25s var(--ease);
@@ -291,12 +344,12 @@ h2 {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
+  gap: 12px;
+  padding: 6px 10px;
   border-radius: var(--r-s);
   text-align: left;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 14px;
   transition: background 0.2s var(--ease), color 0.2s var(--ease);
 }
 .side-list button:hover {
@@ -309,9 +362,9 @@ h2 {
 .side-list img,
 .side-list video {
   flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
   object-fit: cover;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
   transition: scale 0.35s var(--ease);
@@ -324,41 +377,65 @@ h2 {
   white-space: nowrap;
 }
 
-.disk {
+/* A placa no pé da lateral: nome e estado em cima, memória de vídeo e a barra dela embaixo. */
+.side .foot {
   display: grid;
-  gap: 2px;
-  flex: none;
-  margin-top: auto;
-  padding: 12px 14px;
-  border-radius: var(--r-m);
-  background: var(--slab);
-  box-shadow: var(--slab-shadow);
-  font-size: 12px;
-  color: var(--text-3);
+  gap: 6px;
+  padding: 14px 16px 16px;
+  box-shadow: inset 0 1px 0 var(--line);
+  font-size: 12.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
 }
-.disk strong {
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+.foot-gpu {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--text);
+  font-size: 13px;
 }
-/* Quanto do disco já está ocupado; laranja quando sobra menos de 10%. */
-.disk i {
+.foot-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.foot-bar {
   height: 4px;
-  margin-top: 8px;
+  margin-top: 4px;
   border-radius: 99px;
   background: rgb(255 255 255 / 0.08);
   overflow: hidden;
 }
-.disk b {
+.foot-bar b {
   display: block;
   height: 100%;
+  min-width: 4px;
   border-radius: inherit;
-  background: rgb(255 255 255 / 0.42);
+  background: var(--text-2);
   transition: width 0.6s var(--ease);
 }
-.disk [data-low] b {
-  background: var(--accent);
+.side .foot .link {
+  justify-self: start;
+  font-size: 12px;
+  text-align: left;
+}
+.app[data-slim] .side .foot :is(.foot-name, .foot-vram, .foot-bar, .link) {
+  display: none;
+}
+.app[data-slim] .side-group,
+.app[data-slim] .nav-label,
+.app[data-slim] .side-list span {
+  display: none;
+}
+.app[data-slim] :is(.nav-item, .side-list button) {
+  justify-content: center;
+  padding-inline: 0;
+}
+.app[data-slim] .side .foot {
+  justify-items: center;
+  padding-inline: 0;
 }
 
 /* Só a barra do app: "top" também é classe de controles do React Flow (alças de redimensionar). */
@@ -368,6 +445,8 @@ h2 {
   align-items: center;
   gap: 12px;
   padding: 0 156px 0 16px; /* à direita ficam os botões da janela */
+  background: var(--nav);
+  box-shadow: inset 0 -1px 0 var(--line);
   -webkit-app-region: drag;
 }
 .app > .top > * {
@@ -806,18 +885,6 @@ button.reading[data-on] svg {
   }
 }
 
-.foot {
-  grid-area: foot;
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 0 16px;
-  background: #0c0c0f;
-  box-shadow: inset 0 1px 0 var(--line);
-  font-size: 12px;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
 .ready {
   display: inline-flex;
   align-items: center;
@@ -826,11 +893,10 @@ button.reading[data-on] svg {
   font-weight: 600;
 }
 .dot {
-  width: 7px;
-  height: 7px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--ok);
-  box-shadow: 0 0 0 3px rgb(53 208 127 / 0.16);
 }
 /* Motor dormindo ou acordando: estado neutro, sem o verde de "pronta". */
 .ready[data-engine]:not([data-engine='on']) {
@@ -2576,14 +2642,13 @@ input[type='range']:active::-webkit-slider-thumb {
   .app:not([data-panel]) {
     --side: 64px;
     grid-template-columns: var(--side) minmax(0, 1fr);
-    grid-template-areas: 'side top' 'side work' 'foot foot';
+    grid-template-areas: 'top top' 'side work';
   }
   .side {
     padding-inline: 8px;
   }
   .brand {
-    justify-content: center;
-    padding-left: 0;
+    width: auto;
   }
   .nav-item {
     justify-content: center;
@@ -2591,9 +2656,15 @@ input[type='range']:active::-webkit-slider-thumb {
   }
   .nav-label,
   .brand-name,
+  .side-toggle,
+  .side-group,
   .side-list,
-  .disk {
+  .side .foot :is(.foot-name, .foot-vram, .foot-bar, .link) {
     display: none;
+  }
+  .side .foot {
+    justify-items: center;
+    padding-inline: 0;
   }
   .work > .panel {
     flex: none;

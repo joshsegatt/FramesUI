@@ -228,6 +228,14 @@ export function App() {
   // O que o agente faz enquanto pensa chega aqui, e não na página Agente: ela fecha quando a pessoa abre um resultado.
   useEffect(() => window.api.onAgentLive(ev => setAgentTurns(all => liveTurns(all, ev))), [])
   const [agentOpen, setAgentOpen] = useState<Entry | null>(null)
+  // Lateral só com os ícones (botão ao lado da marca); lembrada entre aberturas.
+  const [slim, setSlimState] = useState(() => localStorage.getItem('frames:slim') === '1')
+  const setSlim = (f: (s: boolean) => boolean) =>
+    setSlimState(s => {
+      const next = f(s)
+      localStorage.setItem('frames:slim', next ? '1' : '0')
+      return next
+    })
   // O que o agente lembra e as conversas guardadas (data/frames-agent.json): a conversa volta ao abrir o app.
   const [agentMemory, setAgentMemory] = useState<string[]>([])
   const [agentChats, setAgentChats] = useState<AgentChatInfo[]>([])
@@ -1996,6 +2004,7 @@ export function App() {
       className="app"
       data-view={view}
       data-panel={panelBeside || undefined}
+      data-slim={slim || undefined}
       onDragStart={() => (ownDrag.current = true)}
       onDragEnd={() => (ownDrag.current = false)}
       // O navegador não avisa o fim quando a miniatura arrastada saiu da tela; durante um arraste não há pointermove.
@@ -2034,16 +2043,6 @@ export function App() {
         </button>
       )}
       <aside className="side">
-        <div className="brand">
-          {/* Marca oficial (brand/frames-mark.svg). */}
-          <svg width="27" height="23.5" viewBox="0 0 176 153" fill="#ff6200" aria-hidden="true">
-            <path d="M44 0h132v44H46v109H0V44A44 44 0 0 1 44 0Z" />
-            <path d="M60 60h108v40H60z" />
-          </svg>
-          <span className="brand-name">
-            Frames<span>UI</span>
-          </span>
-        </div>
         <nav aria-label={tr('Sections')}>
           {nav(
             'image',
@@ -2067,18 +2066,21 @@ export function App() {
           })}
           {nav('carousel', tr('Carousel'), 'carousel')}
           {nav('templates', tr('Templates'), 'templates')}
+          {/* Rótulo de grupo, não título: o título da tela vem primeiro para quem navega pelos títulos. */}
+          <p className="side-group" aria-hidden="true">
+            {tr('Library')}
+          </p>
           {nav('history', tr('History'), 'history')}
           {nav('favorites', tr('Favorites'), 'favorites')}
           {nav('models', tr('Models'), 'models')}
           {nav('extensions', tr('Extensions'), 'extensions')}
-          {nav('settings', tr('Settings'), 'settings')}
         </nav>
 
         {favorites.length > 0 && (
           <section className="side-list" aria-label={tr('Recent favorites')}>
             {/* Rótulo, não título: o título da tela vem primeiro para quem navega pelos títulos. */}
-            <p className="side-list-title" aria-hidden="true">
-              {tr('Favorites')}
+            <p className="side-group" aria-hidden="true">
+              {tr('Recent favorites')}
             </p>
             {favorites.slice(0, 4).map((e, i) => (
               <button key={e.file} onClick={() => open(e)} title={e.prompt} aria-label={favNames[i]}>
@@ -2089,18 +2091,62 @@ export function App() {
           </section>
         )}
 
-        {status && (
-          <div className="disk">
-            <span>{tr('Free space on {0}', status.disk)}</span>
-            <strong>{tr('{0} GB', num(status.diskFreeGb))}</strong>
-            <i data-low={status.diskFreeGb / status.diskTotalGb < 0.1 || undefined} aria-hidden="true">
-              <b style={{ width: `${(1 - status.diskFreeGb / status.diskTotalGb) * 100}%` }} />
-            </i>
-          </div>
-        )}
+        <div className="side-end">
+          {nav('settings', tr('Settings'), 'settings')}
+          {/* A placa no pé da lateral (o rodapé de estado do desenho anterior): estado do motor, nome, memória de vídeo em uso. */}
+          <footer className="foot">
+            {boot ? (
+              <>
+                <span className="foot-gpu">
+                  <span className="foot-name" title={boot.gpu}>
+                    {boot.gpu.replace(/^(AMD|NVIDIA)\s+(GeForce\s+)?/i, '')}
+                  </span>
+                  <span
+                    className="ready"
+                    data-engine={status?.engine ?? 'on'}
+                    role="img"
+                    aria-label={{ on: tr('GPU ready'), waking: tr('Waking the engine'), asleep: tr('Engine asleep, memory free') }[status?.engine ?? 'on']}
+                    title={status?.engine === 'asleep' ? tr("Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.") : { on: tr('GPU ready'), waking: tr('Waking the engine') }[status?.engine ?? 'on']}
+                  >
+                    <i className="dot" />
+                  </span>
+                </span>
+                <span className="foot-vram">
+                  {status?.engine === 'on' ? tr('{0} / {1} GB of VRAM', num(status.vramUsedGb, 1), boot.vramGb) : status?.engine === 'asleep' ? tr('Engine asleep, memory free') : tr('Waking the engine')}
+                </span>
+                <i className="foot-bar" aria-hidden="true">
+                  <b style={{ width: `${Math.min(100, ((status?.engine === 'on' ? status.vramUsedGb : 0) / Math.max(1, boot.vramGb)) * 100)}%` }} />
+                </i>
+                {boot.extensions.off.length + boot.extensions.refused.length > 0 && (
+                  <button className="link" onClick={() => go('extensions')}>
+                    {tr('The engine started without an extension: see why')}
+                  </button>
+                )}
+              </>
+            ) : (
+              !bootError && <span className="foot-vram">{preflight.length ? tr('Installation paused') : phase === 'installing' ? tr('Installing the engine') : tr('Starting the engine')}</span>
+            )}
+          </footer>
+        </div>
       </aside>
 
       <header className="top">
+        <div className="brand">
+          {/* Marca oficial (brand/frames-mark.svg). */}
+          <svg width="27" height="23.5" viewBox="0 0 176 153" fill="#ff802e" aria-hidden="true">
+            <path d="M44 0h132v44H46v109H0V44A44 44 0 0 1 44 0Z" />
+            <path d="M60 60h108v40H60z" />
+          </svg>
+          <span className="brand-name">
+            Frames<span>UI</span>
+          </span>
+          <button className="icon-btn side-toggle" onClick={() => setSlim(s => !s)} aria-pressed={slim} aria-label={slim ? tr('Show the sidebar labels') : tr('Hide the sidebar labels')} title={slim ? tr('Show the sidebar labels') : tr('Hide the sidebar labels')}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+              <path d="M9.5 4.5v15" />
+            </svg>
+          </button>
+        </div>
         {/* Imagem, Vídeo e Fluxo: pílula no centro da janela; setas trocam o foco, Enter abre (abrir o Fluxo monta o editor). */}
         <div
           className="tabs slide mode"
@@ -2898,31 +2944,6 @@ export function App() {
 
       {!narrow && panel}
 
-      <footer className="foot">
-        {boot ? (
-          <>
-            <span className="ready" data-engine={status?.engine ?? 'on'} title={status?.engine === 'asleep' ? tr("Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.") : undefined}>
-              <i className="dot" />
-              {{ on: tr('GPU ready'), waking: tr('Waking the engine'), asleep: tr('Engine asleep, memory free') }[status?.engine ?? 'on']}
-            </span>
-            <span>{boot.gpu}</span>
-            {status?.engine === 'on' && (
-              <span>
-                VRAM {tr('{0} GB', `${num(status.vramUsedGb, 1)} / ${boot.vramGb}`)}
-              </span>
-            )}
-            {boot.extensions.off.length + boot.extensions.refused.length > 0 && (
-              <button className="link" onClick={() => go('extensions')}>
-                {tr('The engine started without an extension: see why')}
-              </button>
-            )}
-            <span className="push">{tr('Completed: {0}', history.length)}</span>
-            <span>FramesUI {boot.version}</span>
-          </>
-        ) : (
-          !bootError && <span>{preflight.length ? tr('Installation paused') : phase === 'installing' ? tr('Installing the engine') : tr('Starting the engine')}</span>
-        )}
-      </footer>
     </div>
   )
 }

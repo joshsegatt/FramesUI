@@ -45,9 +45,9 @@ if (!app.requestSingleInstanceLock()) app.exit(0)
 app.on('second-instance', () => showWindow())
 
 const dir = import.meta.dirname
-const BG = '#0a0a0c'
+const BG = '#16171b'
 // Altura da barra superior do renderer (styles.css: --top), usada pelos botões da janela.
-const TOP = 56
+const TOP = 60
 
 // Tamanhos nativos do SDXL por formato. O renderer escolhe a chave; os números ficam aqui.
 /** @type {Record<string, [number, number]>} */
