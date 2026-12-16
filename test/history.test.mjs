@@ -80,3 +80,11 @@ test('o que o limite antigo cortou volta, lido de dentro dos arquivos', () => {
   // Histórico estragado (vazio): volta tudo o que tem o pedido dentro do arquivo.
   assert.deepEqual(recoverCut([], out, '').map(e => e.file), ['Frames_nova.png', 'Frames_video_1_.mp4', 'Frames_antiga.png'])
 })
+
+test('configurações da tela no histórico: só objeto simples e pequeno', async () => {
+  const { keepParams } = await import('../src/engine/history.mjs')
+  assert.deepEqual(keepParams({ kind: 'image', ui: { prompt: 'a' } }), { kind: 'image', ui: { prompt: 'a' } })
+  assert.equal(keepParams(null), undefined)
+  assert.equal(keepParams([1, 2]), undefined)
+  assert.equal(keepParams({ big: 'x'.repeat(20_001) }), undefined)
+})

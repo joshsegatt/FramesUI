@@ -9,8 +9,10 @@ import { speedometer } from './engine/speed.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
 import { checkSetup, ENGINE_TAG, enginePaths, framesHome, gpuNames, install, installPlan, preflight, rollbackEngine } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
-import { entryFromGraph, firstValue, graphInFile, isVideoFile, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
+import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
+import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
+import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
 import { adjustImage, branchSkips, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, LIGHTER, lighterSwaps, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, usedModels, withBranch, withLighter } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { bounds, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, over, pastePrompt, roomAround } from './engine/edit.mjs'
@@ -26,7 +28,7 @@ import { EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
 import { BRAIN_INFO, BRAINS, brainGraph, EYES, makePlan, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
-import { fileObjective } from './engine/models.mjs'
+import { extraModelDirs, fileObjective } from './engine/models.mjs'
 import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
 import os from 'node:os'
 import nodeNet from 'node:net'
@@ -68,15 +70,13 @@ const writeLog = (/** @type {string} */ line) => {
 process.on('unhandledRejection', err => writeLog(`Unhandled error: ${err instanceof Error ? err.message : String(err)}`))
 
 /** @typedef {import('./engine/run.mjs').MemorySetting} MemorySetting */
-const MEMORY = ['auto', 'economy', 'max']
-/** mcp: agentes de fora (FramesUI MCP) ligados em Ajustes; agentWeb: o FramesUI Agent pode consultar a Wikipédia. @typedef {{ memory: MemorySetting, vramGb: number, gpu: string, lang: string, translate: boolean, mcp: boolean, agentWeb: boolean }} Settings */
+/** @typedef {import('./engine/settings.mjs').Settings} Settings */
 /** Ajustes do usuário e a placa vista na última vez (para ligar o motor já no modo certo). @returns {Settings} */
 function readSettings() {
   try {
-    const s = JSON.parse(readFileSync(settingsFile, 'utf8'))
-    return { memory: MEMORY.includes(s.memory) ? s.memory : 'auto', vramGb: Number(s.vramGb) || 0, gpu: String(s.gpu ?? ''), lang: Object.hasOwn(LANGS, s.lang) ? s.lang : 'auto', translate: s.translate !== false, mcp: s.mcp === true, agentWeb: s.agentWeb === true }
+    return parseSettings(readFileSync(settingsFile, 'utf8'), LANGS)
   } catch {
-    return { memory: 'auto', vramGb: 0, gpu: '', lang: 'auto', translate: true, mcp: false, agentWeb: false } // primeira vez, ou arquivo corrompido
+    return { ...DEFAULT_SETTINGS } // primeira vez: o arquivo ainda não existe
   }
 }
 /** @param {Settings} s */
@@ -92,13 +92,6 @@ const applyLang = (/** @type {string} */ setting) => setLang(Object.hasOwn(LANGS
 ipcMain.on('frames:lang', e => (e.returnValue = { setting: readSettings().lang, lang: getLang() }))
 
 /** @typedef {import('./engine/history.mjs').Entry} Entry */
-
-/** Configurações da tela, como vieram: só objeto simples e pequeno vai para o histórico. @param {unknown} p */
-const keepParams = p => {
-  if (!p || typeof p !== 'object' || Array.isArray(p)) return undefined
-  const json = JSON.stringify(p)
-  return json.length <= 20_000 ? JSON.parse(json) : undefined
-}
 
 // Amostradores oferecidos na interface: nome do motor e o agendador que combina com ele.
 /** @type {Record<string, [string, string]>} */
@@ -632,13 +625,6 @@ action('frames:set-translate', { name: 'translate.set', description: 'Turn trans
   writeSettings({ ...readSettings(), translate: !!on }),
 )
 
-/**
- * A etapa que a tela mostra, pelo nó que o motor está executando. Os pesos só vão para a placa quando o amostrador começa: até o
- * primeiro passo, ele está carregando o modelo.
- * @param {string} type
- */
-const stageOf = type => (/Sampler(?!Select)/.test(type) ? 'load' : /Decode|^Save|^CreateVideo/.test(type) ? 'finish' : null)
-
 /** @param {string | null} id */
 const cancelEngineJob = async id => {
   if (engine && id) await fetch(`${engine.url}/api/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }).catch(() => {})
@@ -791,10 +777,6 @@ const asRuns = t => {
 }
 /** Fluxo pronto como veio com o motor, com a versão leve de um arquivo quando só ela está no PC (withLighter). @param {string} name */
 const readTemplate = name => withLighter(withBranch(name, JSON.parse(readFileSync(path.join(templatesDir, `${name}.json`), 'utf8')), onDisk), swapsNow())
-
-/** Nome curto do modelo, igual em todo idioma: o título em inglês do fluxo pronto sem "text to image", que na aba Imagem é óbvio. @param {string} title */
-// Sem colchetes ("FLUX.2 [Klein] 4B" vira "FLUX.2 Klein 4B"): um nome só para o mesmo modelo em toda tela.
-const modelTitle = title => title.replace(/[\s:·-]*(text|image)[- ]to[- ](image|video)( generation)?$/i, '').replace(/\[([^\]]+)\]/g, '$1').trim() || title
 
 /** Arquivos que a aba Imagem usa deste fluxo (menos que o fluxo inteiro quando ele traz um modelo que reescreve o texto). @param {Template} t @param {Record<string, any>} known */
 const imageFiles = (t, known) => {
@@ -1124,26 +1106,14 @@ action('frames:flow-save', { name: 'flow.save', description: 'Save a workflow wh
 
 // Fluxos prontos: os modelos de fluxo que vêm com o motor, só os que rodam no PC (sem nó de serviço pago).
 
-/** @typedef {{ name: string, url: string, directory: string }} ModelFile */
+/** @typedef {import('./engine/templates.mjs').ModelFile} ModelFile */
 /**
  * objective: para que serve, na língua do Frames; app: em qual aba roda no modo simples (null: só nos nós, com o motivo).
  * model: nome curto do modelo, igual em todo idioma; category: a do motor, no idioma da tela (só para a busca); area: a mesma em inglês.
  * @typedef {{ name: string, model: string, area: string, title: string, description: string, summary: string, category: string, objective: Objective, tags: string[],
  *   size: number, thumb: string | null, models: ModelFile[], inputs: string[], app: 'image' | 'video' | null, appReason: string | null }} Template
- * @typedef {'create' | 'edit' | 'video' | 'tools' | 'other'} Objective
+ * @typedef {import('./engine/templates.mjs').Objective} Objective
  */
-
-/** Objetivo de um fluxo, a partir da categoria do motor e de ele receber imagem. @param {string} category @param {boolean} takesImage @returns {Objective} */
-const objectiveOf = (category, takesImage) =>
-  category === 'Image' ? (takesImage ? 'edit' : 'create') : category === 'Characters & Avatars' ? 'edit' : category === 'Video' ? 'video' : / Tools$/.test(category) ? 'tools' : 'other'
-
-/** Primeira frase da descrição, curta. @param {string} text */
-const summaryOf = text => {
-  const first = text.split(/(?<=[.!?])\s/)[0].trim()
-  return first.length > 140 ? `${first.slice(0, 137).trimEnd()}…` : first
-}
-
-const rebrand = (/** @type {unknown} */ s) => String(s ?? '').replace(/ComfyUI/g, 'FramesUI')
 
 /** Miniaturas por nome de arquivo, espalhadas pelos pacotes de mídia do motor. @type {Map<string, string> | undefined} */
 let thumbs
@@ -1156,16 +1126,6 @@ const thumbFiles = () => {
     if (existsSync(dir)) for (const f of readdirSync(dir)) thumbs.set(f, path.join(dir, f))
   }
   return thumbs
-}
-
-/** Modelos que um fluxo pede (o editor do ComfyUI guarda nos nós, inclusive dentro de subgrafos). @param {any} wf */
-const templateModels = wf => {
-  /** @type {Map<string, ModelFile>} */
-  const found = new Map()
-  for (const n of [...(wf.nodes ?? []), ...(wf.definitions?.subgraphs ?? []).flatMap((/** @type {any} */ s) => s.nodes ?? [])]) {
-    for (const m of n.properties?.models ?? []) if (m?.name && m?.url && m?.directory) found.set(m.name, { name: m.name, url: m.url, directory: m.directory })
-  }
-  return [...found.values()]
 }
 
 /** @type {Promise<Template[]> | undefined} */
@@ -2210,15 +2170,7 @@ function modelDirs(folder) {
   const dirs = [{ dir: path.join(data, 'models', folder), own: true }]
   const yaml = path.join(home, 'extra_model_paths.yaml')
   if (!existsSync(yaml)) return dirs
-  // shortcut: lê só "base_path" e "pasta: caminho" de uma linha por seção; listas com "|" ficam de fora até alguém precisar.
-  let base = ''
-  for (const line of readFileSync(yaml, 'utf8').split(/\r?\n/)) {
-    const m = /^\s+([\w-]+):\s*(.+?)\s*$/.exec(line)
-    if (!m) continue
-    if (m[1] === 'base_path') base = m[2]
-    else if (m[1] === folder && base) dirs.push({ dir: path.resolve(base, m[2]), own: false })
-  }
-  return dirs
+  return [...dirs, ...extraModelDirs(readFileSync(yaml, 'utf8'), folder).map(dir => ({ dir, own: false }))]
 }
 
 action('frames:model-files', { name: 'models.files', description: 'Every model file the engine sees, by folder, with size, owner folder and which workflows use it.', risk: 'read', input: obj() }, async () => {

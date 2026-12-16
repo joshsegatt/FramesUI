@@ -3,6 +3,8 @@
 // o mesmo da galeria), e, sem fluxo, da pasta em que ele está. Nada inventado: um arquivo que ninguém usa e que a pasta não
 // explica fica em "other".
 
+import path from 'node:path'
+
 /** @typedef {'create' | 'edit' | 'video' | 'tools' | 'other'} Objective */
 
 /** Desempate quando os fluxos que usam o arquivo se dividem: o que o modelo faz de mais próprio vem antes. @type {Objective[]} */
@@ -28,4 +30,22 @@ export function fileObjective(folder, objectives) {
     return /** @type {Objective} */ (ORDER.find(o => count[o] === most) ?? 'other')
   }
   return folder === 'checkpoints' ? 'create' : 'other'
+}
+
+/**
+ * Pastas de outras instalações para uma pasta de modelo, lidas do extra_model_paths.yaml (formato do motor).
+ * Lê só "base_path" e "pasta: caminho" de uma linha por seção; listas com "|" ficam de fora até alguém precisar.
+ * @param {string} yaml texto do arquivo @param {string} folder @returns {string[]}
+ */
+export function extraModelDirs(yaml, folder) {
+  /** @type {string[]} */
+  const dirs = []
+  let base = ''
+  for (const line of yaml.split(/\r?\n/)) {
+    const m = /^\s+([\w-]+):\s*(.+?)\s*$/.exec(line)
+    if (!m || /^[|>]/.test(m[2])) continue // lista em várias linhas: fora, como diz acima
+    if (m[1] === 'base_path') base = m[2]
+    else if (m[1] === folder && base) dirs.push(path.resolve(base, m[2]))
+  }
+  return dirs
 }

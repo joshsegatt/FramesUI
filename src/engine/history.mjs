@@ -33,6 +33,13 @@ export function readEntries(file, outputDir) {
   }
 }
 
+/** Configurações da tela, como vieram: só objeto simples e pequeno vai para o histórico. @param {unknown} p */
+export const keepParams = p => {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return undefined
+  const json = JSON.stringify(p)
+  return json.length <= 20_000 ? JSON.parse(json) : undefined
+}
+
 /** @param {string} file @param {Entry[]} list */
 export const writeEntries = (file, list) => writeWhole(file, JSON.stringify(list))
 
