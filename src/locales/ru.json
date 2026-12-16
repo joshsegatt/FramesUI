@@ -904,5 +904,22 @@
   "Invert: what was painted stays, the rest changes": "Инвертировать: закрашенное остаётся, меняется остальное",
   "Invert": "Инвертировать",
   "Before and after": "До и после",
-  "{0}% original": "{0}% оригинала"
+  "{0}% original": "{0}% оригинала",
+  "Versions": "Версии",
+  "Top left": "Вверху слева",
+  "Top": "Вверху",
+  "Top right": "Вверху справа",
+  "Left": "Слева",
+  "Center": "По центру",
+  "Right": "Справа",
+  "Bottom left": "Внизу слева",
+  "Bottom": "Внизу",
+  "Bottom right": "Внизу справа",
+  "From the left": "Слева",
+  "From the right": "Справа",
+  "From above": "Сверху",
+  "From the front": "Спереди",
+  "From behind": "Сзади",
+  "Where the original goes": "Где будет оригинал",
+  "Where the light comes from": "Откуда свет"
 }

@@ -859,5 +859,22 @@
   "Invert: what was painted stays, the rest changes": "反选：涂抹处保留，其余修改",
   "Invert": "反选",
   "Before and after": "前后对比",
-  "{0}% original": "原图占 {0}%"
+  "{0}% original": "原图占 {0}%",
+  "Versions": "版本",
+  "Top left": "左上",
+  "Top": "上方",
+  "Top right": "右上",
+  "Left": "左侧",
+  "Center": "居中",
+  "Right": "右侧",
+  "Bottom left": "左下",
+  "Bottom": "下方",
+  "Bottom right": "右下",
+  "From the left": "从左侧",
+  "From the right": "从右侧",
+  "From above": "从上方",
+  "From the front": "从正面",
+  "From behind": "从背后",
+  "Where the original goes": "原图位置",
+  "Where the light comes from": "光线方向"
 }

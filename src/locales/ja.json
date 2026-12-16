@@ -859,5 +859,22 @@
   "Invert: what was painted stays, the rest changes": "反転：塗った部分はそのままで、残りが変わります",
   "Invert": "反転",
   "Before and after": "変更前と変更後",
-  "{0}% original": "元の画像 {0}%"
+  "{0}% original": "元の画像 {0}%",
+  "Versions": "バージョン",
+  "Top left": "左上",
+  "Top": "上",
+  "Top right": "右上",
+  "Left": "左",
+  "Center": "中央",
+  "Right": "右",
+  "Bottom left": "左下",
+  "Bottom": "下",
+  "Bottom right": "右下",
+  "From the left": "左から",
+  "From the right": "右から",
+  "From above": "上から",
+  "From the front": "正面から",
+  "From behind": "後ろから",
+  "Where the original goes": "元の画像の位置",
+  "Where the light comes from": "光の向き"
 }

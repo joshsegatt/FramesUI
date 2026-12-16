@@ -4589,3 +4589,110 @@ input[type='checkbox']:checked {
 .pick-download > .btn {
   justify-self: start;
 }
+
+/* Versões de um resultado (Original → 1 → 2): miniaturas pequenas embaixo da legenda; a aberta com o anel laranja. */
+.versions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 2px;
+}
+.version {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-s);
+  overflow: hidden;
+  background: var(--well);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+  cursor: pointer;
+  transition: box-shadow 0.2s var(--ease), translate 0.2s var(--ease);
+}
+.version:hover {
+  translate: 0 -2px;
+}
+.version[aria-current='true'] {
+  box-shadow: 0 0 0 2px var(--accent);
+  cursor: default;
+}
+.version:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.version img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.version span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 1px 0;
+  background: rgb(0 0 0 / 0.62);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Expandir: a grade 3×3 de onde a original fica (o quadrado claro é ela). Trocar a luz: de onde vem a luz, em botões pequenos. */
+.retouch-anchor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 2px 10px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.anchor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 22px);
+  gap: 3px;
+  padding: 4px;
+  border-radius: var(--r-s);
+  background: var(--track);
+}
+.anchor-grid button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.anchor-grid button i {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.22);
+  transition: background 0.15s var(--ease), scale 0.15s var(--ease);
+}
+.anchor-grid button:hover i {
+  background: rgb(255 255 255 / 0.5);
+}
+.anchor-grid button[aria-checked='true'] {
+  background: var(--raised);
+  box-shadow: var(--raised-shadow);
+}
+.anchor-grid button[aria-checked='true'] i {
+  width: 12px;
+  height: 12px;
+  background: var(--accent);
+}
+.anchor-grid button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.retouch-from {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0 10px;
+}

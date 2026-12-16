@@ -874,5 +874,22 @@
   "Invert: what was painted stays, the rest changes": "Invertir: lo pintado se queda, el resto cambia",
   "Invert": "Invertir",
   "Before and after": "Antes y después",
-  "{0}% original": "{0}% de la original"
+  "{0}% original": "{0}% de la original",
+  "Versions": "Versiones",
+  "Top left": "Arriba a la izquierda",
+  "Top": "Arriba",
+  "Top right": "Arriba a la derecha",
+  "Left": "A la izquierda",
+  "Center": "En el centro",
+  "Right": "A la derecha",
+  "Bottom left": "Abajo a la izquierda",
+  "Bottom": "Abajo",
+  "Bottom right": "Abajo a la derecha",
+  "From the left": "Desde la izquierda",
+  "From the right": "Desde la derecha",
+  "From above": "Desde arriba",
+  "From the front": "De frente",
+  "From behind": "Desde atrás",
+  "Where the original goes": "Dónde queda la original",
+  "Where the light comes from": "De dónde viene la luz"
 }

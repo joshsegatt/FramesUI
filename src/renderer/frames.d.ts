@@ -74,6 +74,8 @@ export interface Entry {
   engine?: string
   params?: SavedParams
   startImage?: string | null
+  /** Resultado do histórico de onde a ferramenta partiu (versões do Editar). */
+  parent?: string
 }
 
 /** Arquivo de modelo no disco: pasta do motor, tamanho real e se é da pasta do Frames (own) ou de outra instalação. */
@@ -124,6 +126,8 @@ export interface AppRequest {
 export type RefKind = (typeof import('../engine/reference.mjs').REF_KINDS)[number]
 /** Formatos do Expandir e luzes do Trocar a luz (os mesmos de src/engine/expand.mjs e relight.mjs). */
 export type ExpandFormat = (typeof import('../engine/expand.mjs').EXPAND_FORMATS)[number]
+export type ExpandAnchor = (typeof import('../engine/expand.mjs').EXPAND_ANCHORS)[number]
+export type LightFrom = (typeof import('../engine/relight.mjs').LIGHT_FROM)[number]
 export type Light = import('../engine/relight.mjs').Light
 /** Uma foto das Referências: do histórico (file), do PC (image, com tamanho) ou a mesma de antes (imageName, com tamanho). */
 export type RefImage = { kind: RefKind } & ({ file: string } | { image: Uint8Array; name: string; width: number; height: number } | { imageName: string; width: number; height: number })
@@ -382,8 +386,8 @@ declare global {
       select(input: { file?: string; image?: Uint8Array; width?: number; height?: number; what: 'subject' | 'background' | 'point'; x?: number; y?: number }): Promise<Uint8Array>
       upscale(run: string, input: { factor: 2 | 4 } & ToolSource): Promise<Entry>
       cutout(run: string, input: ToolSource): Promise<Entry>
-  expand(run: string, input: (ToolSource & { format: ExpandFormat; text: string }) | { again: string }): Promise<Entry>
-  relight(run: string, input: (ToolSource & { light: Light | null; text: string }) | { again: string }): Promise<Entry>
+  expand(run: string, input: (ToolSource & { format: ExpandFormat; text: string; anchor?: ExpandAnchor }) | { again: string }): Promise<Entry>
+  relight(run: string, input: (ToolSource & { light: Light | null; text: string; from?: LightFrom }) | { again: string }): Promise<Entry>
   /** FramesUI Agent: o pedido vira um plano (nada roda); cada passo confirmado roda na fila como a ação dele. */
   agentPlan(input: { request: string; open: string | null; history: AgentMessage[]; turn: string; recent: string[]; template: string | null }): Promise<AgentPlan>
   agentInfo(): Promise<AgentInfo>

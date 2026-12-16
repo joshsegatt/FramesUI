@@ -48,6 +48,7 @@ import { cellOf, installedModels, liveRivals, MAX_COMPARE, settled, sharedSeed, 
 import { Compare, UpscaleButton, Wipe } from './Upscale'
 import { getLang, LANGS, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { downloadText, paceText } from '../engine/speed.mjs'
+import { versionsOf } from './versions'
 import { VIDEO_SIZES } from '../engine/video.mjs'
 import { MAX_REFS } from '../engine/reference.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
@@ -55,7 +56,7 @@ import { LoopButton } from './Loop'
 import { AgentChat, liveTurns, type AgentTurn } from './AgentChat'
 import { ExpandIcon, ExpandMenu, openMenu, RelightIcon, RelightMenu } from './Retouch'
 import { AgentAsks, AgentsSettings } from './Agents'
-import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, ExpandFormat, GenerateParams, Light, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'agent' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
@@ -288,6 +289,21 @@ export function App() {
   // Ampliar: o modelo dele, a comparação com a original e a foto do PC aberta no palco.
   const [upscaler, setUpscaler] = useState<UpscaleInfo | null>(null)
   const [comparing, setComparing] = useState(true)
+  // Versões do resultado aberto (src/renderer/versions.ts): a faixa embaixo da legenda e o Ctrl+Z da tela.
+  const versionsRef = useRef<{ chain: Entry[]; next: Entry[] } | null>(null)
+  useEffect(() => {
+    const on = (e: globalThis.KeyboardEvent) => {
+      const v = versionsRef.current
+      const typing = e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement
+      if (!v || typing || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return
+      const to = e.shiftKey ? v.next.at(-1) : v.chain.at(-2)
+      if (!to) return
+      e.preventDefault()
+      openRef.current(to)
+    }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [])
   // Segurar \ mostra a original de um resultado de ferramenta (como no Photoshop).
   const [peek, setPeek] = useState(false)
   useEffect(() => {
@@ -347,6 +363,8 @@ export function App() {
   // tela mostra o último desta aba. No modo simples recém-aberto, nada: o palco mostra a capa do fluxo.
   const [opening, setOpening] = useState(true)
   const current = (isVideo ? shown.video : shown.image) ?? (appActive || opening ? null : (history.find(e => (e.kind === 'video') === isVideo) ?? null))
+  // O Editar aberto tem o seu próprio Ctrl+Z (a pintura): as versões só andam com ele fechado.
+  const versions = useMemo(() => (current && !isVideo ? versionsOf(history, current.file) : null), [current, isVideo, history])
   // Imagem parada: as ferramentas de imagem (Editar, Ampliar, Remover fundo, Referência, Copiar) não valem para vídeo nem GIF.
   const still = !!current && current.kind !== 'video' && current.tool !== 'loop'
   useEffect(() => {
@@ -366,6 +384,7 @@ export function App() {
   const live = away === view ? undefined : runs.find(r => r.view === view && !r.id.startsWith('agent-'))
   // Com o editor aberto, o texto e o botão são dele.
   const editOpen = !!editing && view === 'image' && !live
+  versionsRef.current = editOpen || view !== 'image' ? null : versions // o editor de nós tem o seu Ctrl+Z
   // A grade da comparação toma o palco da aba Imagem enquanto não for fechada nem trocada por outro resultado.
   const showLineup = lineupOpen && !!lineup && view === 'image' && !editOpen && !photo
   const liveState = live && runState(runs, live, status?.engine ?? 'on', status?.flow ?? 0)
@@ -918,10 +937,10 @@ export function App() {
     )
   const editAgain = (entry: Entry) => void useTool(entry, tr('Editing'), tr('Edit: {0}', entry.prompt), run => window.api.edit(run, { again: entry.file }))
   // Expandir e Trocar a luz: o Klein refaz a imagem inteira; a variação usa a mesma original e o mesmo pedido.
-  const expand = (from: Entry | Photo, format: ExpandFormat, text: string) =>
-    void useTool(from, tr('Expanding'), tr('Expand: {0}', nameOf(from)), (run, source) => window.api.expand(run, { ...source, format, text }))
-  const relight = (from: Entry | Photo, light: Light | null, text: string) =>
-    void useTool(from, tr('Changing the light'), tr('Relight: {0}', nameOf(from)), (run, source) => window.api.relight(run, { ...source, light, text }))
+  const expand = (from: Entry | Photo, format: ExpandFormat, text: string, anchor: ExpandAnchor) =>
+    void useTool(from, tr('Expanding'), tr('Expand: {0}', nameOf(from)), (run, source) => window.api.expand(run, { ...source, format, text, anchor }))
+  const relight = (from: Entry | Photo, light: Light | null, text: string, lightFrom: LightFrom | null) =>
+    void useTool(from, tr('Changing the light'), tr('Relight: {0}', nameOf(from)), (run, source) => window.api.relight(run, { ...source, light, text, ...(lightFrom ? { from: lightFrom } : {}) }))
   const retouchAgain = (entry: Entry) =>
     void (entry.tool === 'expand'
       ? useTool(entry, tr('Expanding'), tr('Expand: {0}', entry.prompt), run => window.api.expand(run, { again: entry.file }))
@@ -938,7 +957,7 @@ export function App() {
           download={modelDl[editor.template]}
           onDownload={() => window.api.download(editor.template, true).catch(err => setError(message(err)))}
           onCancelDownload={() => window.api.cancelDownload(editor.template)}
-          onPick={(format, text) => expand(from, format, text)}
+          onPick={(format, text, anchor) => expand(from, format, text, anchor)}
         />
         <RelightMenu
           key={`relight-${'file' in from ? from.file : from.url}`}
@@ -947,7 +966,7 @@ export function App() {
           download={modelDl[editor.template]}
           onDownload={() => window.api.download(editor.template, true).catch(err => setError(message(err)))}
           onCancelDownload={() => window.api.cancelDownload(editor.template)}
-          onPick={(light, text) => relight(from, light, text)}
+          onPick={(light, text, lightFrom) => relight(from, light, text, lightFrom)}
         />
       </>
     )
@@ -2439,6 +2458,23 @@ export function App() {
                       {current.model && `${modelLabel(current.model)} · `}
                       {facts(current)}
                     </span>
+                    {versions && (versions.chain.length > 1 || versions.next.length > 0) && (
+                      // Versões: a corrente de edições até aqui e as feitas a partir desta. Ctrl+Z volta uma, Ctrl+Shift+Z avança.
+                      <nav className="versions" aria-label={tr('Versions')}>
+                        {[...versions.chain, ...versions.next].map((e, i) => (
+                          <button
+                            key={e.file}
+                            className="version"
+                            aria-current={e.file === current.file ? 'true' : undefined}
+                            onClick={() => e.file !== current.file && openEntry(e)}
+                            title={i === 0 && !e.parent ? tr('Original') : e.prompt}
+                          >
+                            <img src={src(e)} alt="" loading="lazy" />
+                            <span>{i === 0 && !e.parent ? tr('Original') : i < versions.chain.length ? String(i) : '+'}</span>
+                          </button>
+                        ))}
+                      </nav>
+                    )}
                     {confirmTrash ? (
                       <span className="confirm" role="group" aria-label={tr('Confirm deletion')}>
                         {tr('Send to the Recycle Bin? You can restore it from there.')}

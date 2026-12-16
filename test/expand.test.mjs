@@ -20,7 +20,7 @@ test('expandir: a tela tem o formato pedido, a original inteira no meio e no tam
     // No meio: as sobras dos dois lados diferem no máximo um ponto.
     assert.ok(Math.abs(width - box.width - 2 * box.x) <= 1 && Math.abs(height - box.height - 2 * box.y) <= 1, `${format}: no meio`)
   }
-  assert.deepEqual(expandPlan(1344, 768, '1:1'), { width: 1344, height: 1344, box: { x: 0, y: 288, width: 1344, height: 768 } })
+  assert.deepEqual(expandPlan(1344, 768, '1:1'), { width: 1344, height: 1344, anchor: 'center', box: { x: 0, y: 288, width: 1344, height: 768 } })
   const tall = expandPlan(1344, 768, '9:16')
   assert.ok(Math.abs(tall.width / tall.height - 9 / 16) < 0.02)
   // Imagem pequena sobe para perto de 1 megapixel; o formato que já é o dela vira mais espaço.
@@ -60,4 +60,29 @@ test('trocar a luz: a foto inteira, a luz pronta ou a da pessoa, e o resto igual
   assert.match(own.text.inputs.text, /^Relight this photo with the red glow of a fireplace on the left\. Keep/)
   // Sem luz e sem texto, a de estúdio (nunca um pedido vazio).
   assert.match(relightPrompt({ image: 'a.png', encoder: 'e', light: null, text: ' ', seed: 3, width: 800, height: 600 }).text.inputs.text, /softbox/)
+})
+
+test('expandir com âncora: a original vai para a borda ou o canto pedido, e a área nova para o outro lado', async () => {
+  const { expandPlan, expandPrompt, EXPAND_ANCHORS } = await import('../src/engine/expand.mjs')
+  const top = expandPlan(1344, 768, '1:1', 'top')
+  assert.deepEqual(top.box, { x: 0, y: 0, width: 1344, height: 768 }, 'em cima: tudo de novo fica embaixo')
+  const corner = expandPlan(1024, 1024, 'more', 'bottom-right')
+  assert.equal(corner.box.x + corner.box.width, corner.width)
+  assert.equal(corner.box.y + corner.box.height, corner.height)
+  for (const a of EXPAND_ANCHORS) {
+    const p = expandPlan(1024, 768, 'more', a)
+    assert.ok(p.box.x >= 0 && p.box.y >= 0 && p.box.x + p.box.width <= p.width && p.box.y + p.box.height <= p.height, `${a}: a original cabe na tela`)
+  }
+  const graph = expandPrompt({ image: 'a.png', encoder: 'e', text: '', seed: 1, plan: corner })
+  assert.match(graph.text.inputs.text, /at the bottom right\.$/, 'o pedido diz onde a original está')
+  assert.equal(graph.pad.inputs.right, 0)
+  assert.equal(graph.pad.inputs.bottom, 0)
+})
+
+test('trocar a luz com direção: uma frase a mais no pedido; sem direção, o pedido de antes', async () => {
+  const { relightPrompt } = await import('../src/engine/relight.mjs')
+  const base = { image: 'a.png', encoder: 'e', light: 'studio', text: '', seed: 1, width: 1024, height: 1024 }
+  assert.match(relightPrompt({ ...base, from: 'left' }).text.inputs.text, /The main light comes from the left\.$/)
+  assert.match(relightPrompt({ ...base, from: 'behind' }).text.inputs.text, /behind the subject\.$/)
+  assert.doesNotMatch(relightPrompt(base).text.inputs.text, /main light comes from/)
 })

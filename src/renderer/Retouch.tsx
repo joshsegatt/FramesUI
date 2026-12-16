@@ -3,10 +3,10 @@ import { FrameCorners, SunHorizon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { gbs } from './fit'
 import { downloadText } from '../engine/speed.mjs'
-import { EXPAND_FORMATS, expandPlan, sameShape } from '../engine/expand.mjs'
-import { LIGHT_NAMES } from '../engine/relight.mjs'
+import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, sameShape } from '../engine/expand.mjs'
+import { LIGHT_FROM, LIGHT_NAMES } from '../engine/relight.mjs'
 import { msg, tr } from '../i18n.mjs'
-import type { Downloading, EditInfo, ExpandFormat, Light } from './frames.d.ts'
+import type { Downloading, EditInfo, ExpandAnchor, ExpandFormat, Light, LightFrom } from './frames.d.ts'
 
 export const ExpandIcon = FrameCorners
 export const RelightIcon = SunHorizon
@@ -67,8 +67,24 @@ function NeedsKlein({ info, download, onDownload, onCancelDownload }: Omit<Commo
   )
 }
 
-export function ExpandMenu({ width, height, onPick, ...common }: Common & { width: number; height: number; onPick: (format: ExpandFormat, text: string) => void }) {
+// Nomes da grade de onde a original fica, na ordem em que a grade aparece (3 por linha).
+const ANCHOR_NAMES: Record<ExpandAnchor, string> = {
+  'top-left': msg('Top left'),
+  top: msg('Top'),
+  'top-right': msg('Top right'),
+  left: msg('Left'),
+  center: msg('Center'),
+  right: msg('Right'),
+  'bottom-left': msg('Bottom left'),
+  bottom: msg('Bottom'),
+  'bottom-right': msg('Bottom right'),
+}
+const GRID = Object.keys(ANCHOR_NAMES) as ExpandAnchor[]
+const FROM_NAMES: Record<LightFrom, string> = { left: msg('From the left'), right: msg('From the right'), top: msg('From above'), front: msg('From the front'), behind: msg('From behind') }
+
+export function ExpandMenu({ width, height, onPick, ...common }: Common & { width: number; height: number; onPick: (format: ExpandFormat, text: string, anchor: ExpandAnchor) => void }) {
   const [text, setText] = useState('')
+  const [anchor, setAnchor] = useState<ExpandAnchor>('center')
   // O formato que já é o da imagem sai da lista: "mais espaço" faz o mesmo.
   const formats = EXPAND_FORMATS.filter(f => f === 'more' || !sameShape(width, height, f))
   return (
@@ -82,15 +98,26 @@ export function ExpandMenu({ width, height, onPick, ...common }: Common & { widt
             <span>{tr('In the new area (optional)')}</span>
             <input value={text} onChange={e => setText(e.target.value)} placeholder={tr('e.g. a small village on the left')} maxLength={1000} />
           </label>
+          {/* Onde a original fica na tela nova: no meio, numa borda ou num canto; a cena nova cresce para o outro lado. */}
+          <div className="retouch-anchor">
+            <span>{tr('Where the original goes')}</span>
+            <div className="anchor-grid" role="radiogroup" aria-label={tr('Where the original goes')}>
+              {GRID.filter(a => EXPAND_ANCHORS.includes(a)).map(a => (
+                <button key={a} role="radio" aria-checked={anchor === a} aria-label={tr(ANCHOR_NAMES[a])} title={tr(ANCHOR_NAMES[a])} onClick={() => setAnchor(a)}>
+                  <i aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="retouch-grid">
             {formats.map(f => {
-              const plan = expandPlan(width, height, f)
+              const plan = expandPlan(width, height, f, anchor)
               return (
                 <button
                   key={f}
                   onClick={e => {
                     close(e.currentTarget)
-                    onPick(f, text.trim())
+                    onPick(f, text.trim(), anchor)
                   }}
                 >
                   <i className="shape" style={{ aspectRatio: `${plan.width} / ${plan.height}` }} aria-hidden="true" />
@@ -106,8 +133,9 @@ export function ExpandMenu({ width, height, onPick, ...common }: Common & { widt
   )
 }
 
-export function RelightMenu({ onPick, ...common }: Common & { onPick: (light: Light | null, text: string) => void }) {
+export function RelightMenu({ onPick, ...common }: Common & { onPick: (light: Light | null, text: string, from: LightFrom | null) => void }) {
   const [text, setText] = useState('')
+  const [from, setFrom] = useState<LightFrom | null>(null)
   return (
     <div className="menu retouch" id={common.id} popover="auto">
       {common.info.missing > 0 ? (
@@ -115,6 +143,14 @@ export function RelightMenu({ onPick, ...common }: Common & { onPick: (light: Li
       ) : (
         <>
           <p>{tr('The same image with other lighting.')}</p>
+          {/* De onde vem a luz (opcional): clicar de novo tira. */}
+          <div className="retouch-from" role="group" aria-label={tr('Where the light comes from')}>
+            {LIGHT_FROM.map(f => (
+              <button key={f} className="btn small" aria-pressed={from === f} onClick={() => setFrom(now => (now === f ? null : f))}>
+                {tr(FROM_NAMES[f])}
+              </button>
+            ))}
+          </div>
           <div className="retouch-grid">
             {LIGHT_NAMES.map(l => (
               <button
@@ -122,7 +158,7 @@ export function RelightMenu({ onPick, ...common }: Common & { onPick: (light: Li
                 data-light={l}
                 onClick={e => {
                   close(e.currentTarget)
-                  onPick(l, '')
+                  onPick(l, '', from)
                 }}
               >
                 <i className="swatch" aria-hidden="true" />
@@ -136,7 +172,7 @@ export function RelightMenu({ onPick, ...common }: Common & { onPick: (light: Li
               e.preventDefault()
               if (!text.trim()) return
               close(e.currentTarget)
-              onPick(null, text.trim())
+              onPick(null, text.trim(), from)
             }}
           >
             <span>{tr('Or describe the light')}</span>

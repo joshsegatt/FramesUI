@@ -25,8 +25,8 @@ import { EXTENSIONS, extensionsFor, installExtension, librariesStale, readExtens
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
 import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
-import { EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
-import { LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
+import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
+import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
 import { BRAIN_INFO, BRAINS, brainGraph, EYES, makePlan, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
 import { extraModelDirs, fileObjective } from './engine/models.mjs'
@@ -1664,7 +1664,7 @@ createAction(
   const seed = newSeed()
   // PNG com canal de transparência: tipo de cor 4 ou 6 no cabeçalho.
   const graph = swapFiles(upscalePrompt({ image, factor, seed, alpha: pngHasAlpha(bytes) }), swapsNow())
-  return keepToolResult(await run(graph), { tool: 'upscale', factor, prompt: title, seed, model: UPSCALE_MODEL, graph, startImage: image })
+  return keepToolResult(await run(graph), { tool: 'upscale', factor, prompt: title, seed, model: UPSCALE_MODEL, graph, startImage: image, parent: entry?.file })
   },
 )
 
@@ -1678,7 +1678,7 @@ createAction(
   const { entry, bytes, title } = toolSource(input)
   const image = await uploadImage(bytes, 'frames_fundo', entry ? 200 : 25)
   const graph = cutoutPrompt(image)
-  return keepToolResult(await run(graph), { tool: 'cutout', prompt: title, seed: 0, model: CUTOUT_MODEL, graph, startImage: image })
+  return keepToolResult(await run(graph), { tool: 'cutout', prompt: title, seed: 0, model: CUTOUT_MODEL, graph, startImage: image, parent: entry?.file })
   },
 )
 
@@ -1772,6 +1772,8 @@ createAction(
     startImage: image,
     startSize: [width, height],
     mask: paintFile,
+    // De qual resultado do histórico veio (refazer mantém o mesmo): a faixa de versões e o Ctrl+Z andam por aqui.
+    parent: old ? old.parent : source?.entry?.file,
   })
   },
 )
@@ -1788,11 +1790,11 @@ function redoOf(input, tool) {
 /** A imagem que a ferramenta recebe, já na pasta de entrada, e o tamanho dela. @param {any} input @param {Entry | null} old @param {string} prefix */
 async function kleinSource(input, old, prefix) {
   const info = await requireKlein(tr('Download FLUX.2 Klein first: it is the model that expands and relights.'))
-  if (old?.startImage && old.startSize) return { image: old.startImage, size: old.startSize, title: old.prompt }
+  if (old?.startImage && old.startSize) return { image: old.startImage, size: old.startSize, title: old.prompt, parent: old.parent }
   const source = toolSource(input)
   const size = /** @type {[number, number]} */ (source.entry ? [source.entry.width, source.entry.height] : [Number(input?.width), Number(input?.height)])
   if (!(size[0] > 0) || !(size[1] > 0) || size[0] * size[1] > MAX_PIXELS) throw new Error(tr('This image is too large for this tool.'))
-  return { image: await uploadImage(source.bytes, prefix, source.entry ? 200 : 25), size, title: source.title }
+  return { image: await uploadImage(source.bytes, prefix, source.entry ? 200 : 25), size, title: source.title, parent: source.entry?.file }
 }
 
 createAction(
@@ -1803,16 +1805,18 @@ createAction(
       'Expand an image: more scene around it, in a new format (1:1, 4:3, 3:4, 16:9, 9:16) or with more space in the same format (more). text: what goes in the new area (optional). again: an earlier expansion to redo with a new seed. FLUX.2 Klein.',
     risk: 'create',
     args: ['...'],
-    input: obj({ ...sourceFields, format: oneOf([...EXPAND_FORMATS]), text: str(1000), again: str(300) }),
+    input: obj({ ...sourceFields, format: oneOf([...EXPAND_FORMATS]), anchor: oneOf([...EXPAND_ANCHORS]), text: str(1000), again: str(300) }),
   },
   async (input, { job: { run, english } }) => {
     const old = redoOf(input, 'expand')
-    const { image, size, title } = await kleinSource(input, old, 'frames_expandir')
+    const { image, size, title, parent } = await kleinSource(input, old, 'frames_expandir')
     const format = old?.expand?.format ?? (EXPAND_FORMATS.includes(input?.format) ? input.format : 'more')
+    // Onde a original fica (refazer mantém o de antes).
+    const anchor = old ? (old.expand?.anchor ?? 'center') : EXPAND_ANCHORS.includes(input?.anchor) ? input.anchor : 'center'
     const text = old ? (old.expand?.text ?? '') : String(input?.text ?? '').trim().slice(0, 1000)
     const sent = old ? (old.expand?.english ?? text) : text ? await english(text, EDIT_TEMPLATE) : ''
     const seed = newSeed()
-    const graph = expandPrompt({ image, encoder: (await editFiles()).encoder, text: sent, seed, plan: expandPlan(size[0], size[1], format) })
+    const graph = expandPrompt({ image, encoder: (await editFiles()).encoder, text: sent, seed, plan: expandPlan(size[0], size[1], format, anchor) })
     return keepToolResult(await run(graph), {
       tool: 'expand',
       prompt: title,
@@ -1822,7 +1826,8 @@ createAction(
       graph,
       startImage: image,
       startSize: size,
-      expand: { format, text, ...(sent !== text ? { english: sent } : {}) },
+      expand: { format, ...(anchor !== 'center' ? { anchor } : {}), text, ...(sent !== text ? { english: sent } : {}) },
+      parent,
     })
   },
 )
@@ -1834,17 +1839,18 @@ createAction(
     description: `Relight an image: the same picture with other lighting. light: ${LIGHT_NAMES.join(', ')}; or text: the light described in words. again: an earlier relight to redo with a new seed. FLUX.2 Klein.`,
     risk: 'create',
     args: ['...'],
-    input: obj({ ...sourceFields, light: oneOf([...LIGHT_NAMES]), text: str(500), again: str(300) }),
+    input: obj({ ...sourceFields, light: oneOf([...LIGHT_NAMES]), from: oneOf([...LIGHT_FROM]), text: str(500), again: str(300) }),
   },
   async (input, { job: { run, english } }) => {
     const old = redoOf(input, 'relight')
     const light = old ? (old.light?.name ?? null) : LIGHT_NAMES.includes(input?.light) ? input.light : null
     const text = old ? (old.light?.text ?? '') : String(input?.text ?? '').trim().slice(0, 500)
+    const from = old ? (old.light?.from ?? null) : LIGHT_FROM.includes(input?.from) ? input.from : null
     if (!light && !text) throw new Error(tr('Pick a light or describe one.'))
-    const { image, size, title } = await kleinSource(input, old, 'frames_luz')
+    const { image, size, title, parent } = await kleinSource(input, old, 'frames_luz')
     const sent = light ? '' : old ? (old.light?.english ?? text) : await english(text, EDIT_TEMPLATE)
     const seed = newSeed()
-    const graph = relightPrompt({ image, encoder: (await editFiles()).encoder, light, text: sent, seed, width: size[0], height: size[1] })
+    const graph = relightPrompt({ image, encoder: (await editFiles()).encoder, light, text: sent, seed, width: size[0], height: size[1], from })
     return keepToolResult(await run(graph), {
       tool: 'relight',
       prompt: title,
@@ -1854,7 +1860,8 @@ createAction(
       graph,
       startImage: image,
       startSize: size,
-      light: { name: light, text: light ? '' : text, ...(!light && sent !== text ? { english: sent } : {}) },
+      light: { name: light, text: light ? '' : text, ...(!light && sent !== text ? { english: sent } : {}), ...(from ? { from } : {}) },
+      parent,
     })
   },
 )
