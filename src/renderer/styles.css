@@ -3801,7 +3801,7 @@ input[type='checkbox']:checked {
   font-size: 13px;
   animation: agent-in 0.3s var(--ease) both;
 }
-.agent-tools li > span:not(.agent-spin) {
+.agent-tools li > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3821,16 +3821,6 @@ input[type='checkbox']:checked {
   padding: 2px 4px;
 }
 
-/* Giro: um arco laranja que corre, para o que está acontecendo agora. */
-.agent-spin {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 99px;
-  background: conic-gradient(from 0deg, transparent 0 20%, var(--accent) 100%);
-  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
-  animation: agent-turn 0.9s linear infinite;
-}
 @keyframes agent-turn {
   to {
     transform: rotate(1turn);
@@ -4395,7 +4385,6 @@ input[type='checkbox']:checked {
   .agent-plan > ol > li,
   .agent-results button,
   .agent-mark,
-  .agent-spin,
   .agent-tool svg,
   .agent-tool::after,
   .agent-badge,
