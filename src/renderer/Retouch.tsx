@@ -1,12 +1,14 @@
-// Expandir e Trocar a luz: os menus com o formato novo ou a luz, e o download do FLUX.2 Klein na primeira vez (o mesmo do Editar).
-import { FrameCorners, SunHorizon } from '@phosphor-icons/react'
-import { useState } from 'react'
+// Expandir, Trocar a luz e Fundo novo: os menus com o formato novo, a luz ou o fundo, e o download do FLUX.2 Klein na primeira vez
+// (o mesmo do Editar).
+import { Aperture, FrameCorners, SunHorizon } from '@phosphor-icons/react'
+import { useState, type CSSProperties } from 'react'
 import { gbs } from './fit'
 import { downloadText } from '../engine/speed.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, sameShape } from '../engine/expand.mjs'
 import { LIGHT_FROM, LIGHT_NAMES } from '../engine/relight.mjs'
+import { BACKDROP_COLORS } from '../engine/backdrop.mjs'
 import { msg, tr } from '../i18n.mjs'
-import type { Downloading, EditInfo, ExpandAnchor, ExpandFormat, Light, LightFrom } from './frames.d.ts'
+import type { Backdrop, Downloading, EditInfo, ExpandAnchor, ExpandFormat, Light, LightFrom } from './frames.d.ts'
 
 export const ExpandIcon = FrameCorners
 export const RelightIcon = SunHorizon
@@ -185,6 +187,75 @@ export function RelightMenu({ onPick, ...common }: Common & { onPick: (light: Li
           </form>
         </>
       )}
+    </div>
+  )
+}
+
+/**
+ * Fundo novo para um recorte: uma cor (as prontas ou qualquer outra), a foto desfocada, ou um lugar descrito (este usa o Klein do
+ * Editar; sem ele no PC, só cor e desfoque).
+ */
+export function BackdropMenu({ id, klein, onPick }: { id: string; klein: EditInfo | null; onPick: (kind: Backdrop, value: string) => void }) {
+  const [text, setText] = useState('')
+  const [color, setColor] = useState('#ffffff')
+  const scene = !!klein && klein.missing === 0
+  return (
+    <div className="menu retouch backdrop" id={id} popover="auto">
+      <p>{tr('A new background behind the cutout. The subject stays exactly as it is.')}</p>
+      <div className="backdrop-colors" role="group" aria-label={tr('Color')}>
+        {BACKDROP_COLORS.map(c => (
+          <button
+            key={c}
+            style={{ '--c': c } as CSSProperties}
+            aria-label={tr('Color {0}', c)}
+            title={c}
+            onClick={e => {
+              close(e.currentTarget)
+              onPick('color', c)
+            }}
+          />
+        ))}
+        <label className="backdrop-pick" title={tr('Another color')}>
+          <input type="color" value={color} onChange={e => setColor(e.target.value)} aria-label={tr('Another color')} />
+        </label>
+        <button
+          className="btn small"
+          onClick={e => {
+            close(e.currentTarget)
+            onPick('color', color)
+          }}
+        >
+          {tr('Use this color')}
+        </button>
+      </div>
+      <button
+        className="btn small backdrop-blur"
+        onClick={e => {
+          close(e.currentTarget)
+          onPick('blur', '')
+        }}
+      >
+        <Aperture size={15} weight="duotone" aria-hidden="true" />
+        {tr('Blur the original background')}
+      </button>
+      <form
+        className="retouch-text"
+        onSubmit={e => {
+          e.preventDefault()
+          if (!text.trim() || !scene) return
+          close(e.currentTarget)
+          onPick('scene', text.trim())
+        }}
+      >
+        <span>{tr('Or describe a place')}</span>
+        <span className="retouch-row">
+          <input value={text} onChange={e => setText(e.target.value)} placeholder={tr('e.g. on a marble counter by a sunny window')} maxLength={500} disabled={!scene} />
+          <button className="btn small" disabled={!text.trim() || !scene}>
+            {tr('Create')}
+          </button>
+        </span>
+        {!scene && <small>{tr('Describing a place uses {0}, the model of Edit.', klein?.title ?? 'FLUX.2 Klein')}</small>}
+      </form>
     </div>
   )
 }

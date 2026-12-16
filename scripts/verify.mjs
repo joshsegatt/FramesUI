@@ -304,6 +304,27 @@ try {
     await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Comparar").click()')
     // O recorte compara na cortina: a original por cima do recorte, com a alça.
     await waitFor('original e recorte na cortina', 'document.querySelectorAll(".wipe img").length === 2 && [...document.querySelectorAll(".wipe .compare-tag")].map(t => t.innerText).join() === "Original,Sem fundo"', 10)
+    await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Comparar").click()')
+    // Fundo novo atrás do recorte: o branco das cores prontas; o assunto fica com os pixels dele.
+    if (await js('![...document.querySelectorAll(".result figcaption > .btn")].some(b => b.innerText.trim() === "Fundo novo")')) throw new Error('O recorte deveria ter o botão Fundo novo.')
+    await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Fundo novo").click()')
+    await waitFor('menu do fundo novo', '!!document.querySelector("#backdrop:popover-open .backdrop-colors button")', 5)
+    await sleep(300)
+    await shot('57b-fundo-novo-menu')
+    await js('document.querySelector("#backdrop .backdrop-colors button").click()')
+    await waitFor('fundo novo pronto', '/fundo novo/.test(document.querySelector(".caption-meta")?.innerText ?? "") && !!document.querySelector(".result > img")?.complete || !!document.querySelector(".stage .error")', 120)
+    if (await js('!!document.querySelector(".stage .error")')) throw new Error('Fundo novo falhou: ' + (await js('document.querySelector(".stage .error").innerText')))
+    const fundo = await js('decodeURIComponent(document.querySelector(".result > img").src.split("/").pop())')
+    const fpng = readFileSync(path.join(enginePaths(framesHome()).data, 'output', fundo)).toString('base64')
+    const fcores = await js(`(async () => {
+      const b = await createImageBitmap(new Blob([Uint8Array.from(atob('${fpng}'), c => c.charCodeAt(0))]))
+      const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0)
+      return [[...c.getImageData(8, 8, 1, 1).data].slice(0, 4), [...c.getImageData(320, 240, 1, 1).data].slice(0, 3)]
+    })()`)
+    console.log('fundo novo:', JSON.stringify(fcores))
+    if (fcores[0].join() !== '255,255,255,255' || Math.abs(fcores[1][0] - 0xd8) > 6 || Math.abs(fcores[1][2] - 0x2b) > 6) throw new Error(`O fundo deveria ser branco e a bola, a mesma: ${JSON.stringify(fcores)}`)
+    await sleep(800)
+    await shot('57c-fundo-novo')
   }
   // Editar uma foto do PC: pinta por cima, pede em português e só aquilo muda; o resto fica com os pixels da original.
   await js(`(async () => {
@@ -352,7 +373,24 @@ try {
     console.log('editada:', JSON.stringify(cores), '|', await js('document.querySelector(".caption-english").innerText'), '|', await js('document.querySelector(".caption-meta").innerText'))
     if (cores.tamanho.join() !== '1000,700' || cores.fora.join() !== '205,184,146,138,106,68') throw new Error('Fora da mudança, os pixels deveriam ser os da original.')
     if (!(cores.meio[1] > cores.meio[0] && cores.meio[1] > cores.meio[2])) throw new Error(`No lugar da bola deveria haver uma maçã verde: ${cores.meio}`)
-    if (!(await js('["Comparar", "Editar", "Variação"].every(t => [...document.querySelectorAll(".result figcaption > .btn")].some(b => b.innerText.trim() === t))'))) throw new Error('A edição deveria ter Comparar, Editar e Variação.')
+    if (!(await js('["Comparar", "Editar", "Variação", "O que mudou"].every(t => [...document.querySelectorAll(".result figcaption > .btn")].some(b => b.innerText.trim() === t))'))) throw new Error('A edição deveria ter Comparar, Editar, Variação e O que mudou.')
+    // "O que mudou": a vista acende a área da maçã e escurece o resto; desligar volta ao resultado.
+    await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "O que mudou").click()')
+    await waitFor('vista do que mudou', '!!document.querySelector(".result > img[data-changed]")?.complete', 10)
+    const vista = await js(`(async () => {
+      const img = document.querySelector('.result > img[data-changed]')
+      const b = await createImageBitmap(img)
+      const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0)
+      const k = b.width / 1000
+      const lum = (x, y) => { const d = c.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data; return d[0] + d[1] + d[2] }
+      return { meio: lum(500, 380), fora: lum(60, 60) }
+    })()`)
+    console.log('o que mudou:', JSON.stringify(vista))
+    if (!(vista.fora < 300)) throw new Error('Fora da edição deveria ficar escurecido: ' + JSON.stringify(vista))
+    await sleep(400)
+    await shot('59a-o-que-mudou')
+    await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "O que mudou").click()')
+    await waitFor('resultado de volta', '!document.querySelector(".result > img[data-changed]")', 5)
 
     // Cortina de antes e depois: Comparar numa edição mostra as duas sobrepostas, com a alça no meio.
     await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Comparar").click()')
@@ -367,6 +405,11 @@ try {
     // Seleção do assunto (BiRefNet, o modelo do Remover fundo) e uma edição a partir da editada: a faixa de versões aparece.
     await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Editar").click()')
     await waitFor('editor aberto de novo', '!!document.querySelector(".editing canvas")', 10)
+    // A pintura da edição anterior volta com um clique (mesmo formato de imagem).
+    if (await js('![...document.querySelectorAll(".editing .btn")].some(b => b.innerText.trim() === "Última pintura")')) throw new Error('Faltou o botão Última pintura no Editar.')
+    await js('[...document.querySelectorAll(".editing .btn")].find(b => b.innerText.trim() === "Última pintura").click()')
+    await waitFor('última pintura de volta', 'document.querySelector(".editing canvas").getContext("2d").getImageData(512, 350, 1, 1).data[3] > 0', 5)
+    await js('[...document.querySelectorAll(".editing .btn")].find(b => b.innerText.trim() === "Limpar").click()')
     if (await js('![...document.querySelectorAll(".editing .btn")].some(b => b.innerText.trim() === "Assunto")')) throw new Error('Faltou o botão Assunto no Editar.')
     await js('[...document.querySelectorAll(".editing .btn")].find(b => b.innerText.trim() === "Assunto").click()')
     await waitFor('assunto selecionado', '(() => { const g = document.querySelector(".editing canvas").getContext("2d"); return g.getImageData(500, 380, 1, 1).data[3] > 0 && g.getImageData(20, 20, 1, 1).data[3] === 0 })() || !!document.querySelector(".stage .error")', 60)
@@ -390,6 +433,33 @@ try {
     // Ctrl+Z volta para a versão de antes.
     await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 2 })
     await waitFor('Ctrl+Z volta uma versão', `decodeURIComponent(document.querySelector(".result > img")?.src.split("/").pop() ?? "") === "${antes}"`, 5)
+
+    // Modo Texto: a frase exata na parede pintada; o modelo de visão lê o que saiu (e tenta de novo se a grafia não bate).
+    await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Editar").click()')
+    await waitFor('editor para o texto', '!!document.querySelector(".editing canvas")', 10)
+    await js('[...document.querySelectorAll(".composer .btn")].find(b => b.innerText.trim() === "Texto").click()')
+    await waitFor('campo do texto exato', '!!document.querySelector(".composer input.lettering") && /Pinte onde o texto vai/.test(document.querySelector(".composer .hint").innerText)', 5)
+    await js(`(() => {
+      const set = (el, v) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })) }
+      set(document.querySelector('.composer input.lettering'), 'FRAMES')
+      set(document.querySelector('.composer textarea'), 'pintado na parede')
+    })()`)
+    await js('[...document.querySelectorAll(".editing .btn")].find(b => b.getAttribute("aria-label") === "Retângulo").click()')
+    const tela2 = await js('(() => { const r = document.querySelector(".editing canvas").getBoundingClientRect(); return [r.left, r.top, r.width, r.height] })()')
+    const p2 = (x, y) => ({ x: tela2[0] + x * tela2[2], y: tela2[1] + y * tela2[3] })
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...p2(0.2, 0.08), button: 'left', buttons: 1, clickCount: 1 })
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p2(0.8, 0.3), button: 'left', buttons: 1 })
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...p2(0.8, 0.3), button: 'left', clickCount: 1 })
+    await waitFor('placa pintada', '/O texto é conferido/.test(document.querySelector(".composer .hint").innerText)', 5)
+    await sleep(300)
+    await shot('59e-modo-texto')
+    await js('document.querySelector(".composer .btn.primary").click()')
+    await waitFor('texto escrito', '!!document.querySelector(".caption-check") || !!document.querySelector(".stage .error")', 400)
+    if (await js('!!document.querySelector(".stage .error")')) throw new Error('O modo Texto falhou: ' + (await js('document.querySelector(".stage .error").innerText')))
+    console.log('modo texto:', await js('document.querySelector(".caption-check").innerText'), '|', await js('document.querySelector(".caption-meta").innerText'))
+    if (!/texto escrito/.test(await js('document.querySelector(".caption-meta").innerText'))) throw new Error('O resultado do modo Texto deveria dizer "texto escrito".')
+    await sleep(1300)
+    await shot('59f-texto-escrito')
   }
   // De volta a uma imagem gerada, para o resto da prova.
   await js(`[...document.querySelectorAll('.recent .grid button')].find(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? '')).click()`)

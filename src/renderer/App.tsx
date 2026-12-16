@@ -16,6 +16,9 @@ import {
   PencilSimple,
   Play,
   Scissors,
+  SelectionBackground,
+  TextAa,
+  Eye,
   Queue,
   Square,
   SquareHalf,
@@ -55,9 +58,10 @@ import { MAX_REFS } from '../engine/reference.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
 import { LoopButton } from './Loop'
 import { AgentChat, liveTurns, type AgentTurn } from './AgentChat'
-import { ExpandIcon, ExpandMenu, openMenu, RelightIcon, RelightMenu } from './Retouch'
+import { BackdropMenu, ExpandIcon, ExpandMenu, openMenu, RelightIcon, RelightMenu } from './Retouch'
+import { changedView } from './changed'
 import { AgentAsks, AgentsSettings } from './Agents'
-import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import type { AppInfo, AppRequest, Backdrop, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
@@ -187,6 +191,9 @@ const icons = {
   expand: ExpandIcon,
   light: RelightIcon,
   remove: X,
+  text: TextAa,
+  backdrop: SelectionBackground,
+  changed: Eye,
 } satisfies Record<string, PhosphorIcon>
 
 
@@ -333,6 +340,13 @@ export function App() {
   const [editing, setEditing] = useState<{ from: Entry | Photo; url: string; strokes: Stroke[] } | null>(null)
   const [editText, setEditText] = useState('')
   const [editCount, setEditCount] = useState(1)
+  // Modo Texto do Editar: a frase exata, escrita na imagem e conferida (o campo de baixo vira o estilo dela).
+  const [letterMode, setLetterMode] = useState(false)
+  const [lettering, setLettering] = useState('')
+  // A pintura da última edição: "Última pintura" pinta o mesmo lugar de novo, numa imagem do mesmo formato.
+  const [lastPaint, setLastPaint] = useState<{ png: Uint8Array; ratio: number } | null>(null)
+  // "O que mudou": a vista pronta do resultado aberto (endereço blob).
+  const [changed, setChanged] = useState<{ file: string; url: string } | null>(null)
   // Extensão para abrir em destaque na tela Extensões (vinda do editor: "este fluxo precisa da extensão X").
   const [extFocus, setExtFocus] = useState<string | null>(null)
   // Modo App: um fluxo pronto aberto no modo simples, com os controles dele no painel.
@@ -744,7 +758,7 @@ export function App() {
     const [first] = entries
     addSaved(entries)
     if (awayRef.current !== (first.kind === 'video' ? 'video' : 'image')) transition(() => show(first))
-    setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'edit' ? tr('Done: image edited.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool === 'loop' ? tr('Done: animation ready.') : first.tool === 'expand' ? tr('Done: image expanded.') : first.tool === 'relight' ? tr('Done: light changed.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
+    setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'edit' ? tr('Done: image edited.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool === 'loop' ? tr('Done: animation ready.') : first.tool === 'expand' ? tr('Done: image expanded.') : first.tool === 'relight' ? tr('Done: light changed.') : first.tool === 'backdrop' ? tr('Done: new background.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
   }
 
   // Agente de fora terminou: o resultado entra no histórico (Recentes), sem trocar o que está no palco; a falha fica com o agente.
@@ -846,6 +860,7 @@ export function App() {
     closeEdit()
     setError('')
     setEditText('')
+    setLettering('')
     setEditing({ from, url: 'file' in from ? src(from) : URL.createObjectURL(new Blob([from.bytes as BlobPart])), strokes: [] })
     setAway('image')
   }
@@ -853,15 +868,17 @@ export function App() {
     if (editing?.url.startsWith('blob:')) URL.revokeObjectURL(editing.url)
     setEditing(null)
   }
-  const canEdit = !!editing && !!editText.trim() && editor?.missing === 0
+  const canEdit = !!editing && (!!editText.trim() || (letterMode && !!lettering.trim())) && editor?.missing === 0
   async function runEdit() {
     if (!editing || !canEdit) return
     const { from, strokes } = editing
     const text = editText.trim()
+    const words = letterMode ? lettering.trim() : ''
     const paint = await paintPng(strokes, from.width, from.height)
+    if (paint) setLastPaint({ png: paint, ratio: from.width / from.height })
     // Várias versões: cada uma entra na fila com outra seed; basta uma dar certo para a pintura sair.
     const many = editCount > 1
-    const runs = Array.from({ length: editCount }, () => useTool(from, tr('Editing'), tr('Edit: {0}', text), (run, source) => window.api.edit(run, { ...source, text, paint }), many))
+    const runs = Array.from({ length: editCount }, () => useTool(from, words ? tr('Writing the text') : tr('Editing'), words ? tr('Text: {0}', words) : tr('Edit: {0}', text), (run, source) => window.api.edit(run, { ...source, text, paint, ...(words ? { lettering: words } : {}) }), many))
     const ok = (await Promise.all(runs)).some(Boolean)
     // Nenhuma das versões saiu: o aviso e a foto do PC voltam uma vez só.
     if (many && !ok) {
@@ -949,6 +966,29 @@ export function App() {
         {tr('Edit')}
       </button>
     )
+  // Fundo novo atrás de um recorte: cor, a foto desfocada ou um lugar descrito (Klein); a variação refaz a cena com outra seed.
+  const backdrop = (from: Entry, kind: Backdrop, value: string) =>
+    void useTool(from, tr('Changing the background'), tr('New background: {0}', nameOf(from)), run =>
+      window.api.backdrop(run, { file: from.file, kind, ...(kind === 'color' ? { color: value } : kind === 'scene' ? { text: value } : {}) }),
+    )
+  const backdropAgain = (entry: Entry) => void useTool(entry, tr('Changing the background'), tr('New background: {0}', entry.prompt), run => window.api.backdrop(run, { again: entry.file }))
+  /** Liga e desliga "O que mudou" no resultado aberto. */
+  async function toggleChanged(entry: Entry) {
+    if (changed?.file === entry.file) {
+      URL.revokeObjectURL(changed.url)
+      return setChanged(null)
+    }
+    try {
+      const url = await changedView(src(entry), inputSrc(String(entry.changed)))
+      setComparing(false)
+      setChanged(now => {
+        if (now) URL.revokeObjectURL(now.url)
+        return { file: entry.file, url }
+      })
+    } catch {
+      setError(tr('Could not show what changed in this edit.'))
+    }
+  }
   const editAgain = (entry: Entry) => void useTool(entry, tr('Editing'), tr('Edit: {0}', entry.prompt), run => window.api.edit(run, { again: entry.file }))
   // Expandir e Trocar a luz: o Klein refaz a imagem inteira; a variação usa a mesma original e o mesmo pedido.
   const expand = (from: Entry | Photo, format: ExpandFormat, text: string, anchor: ExpandAnchor) =>
@@ -1894,6 +1934,14 @@ export function App() {
     </button>
   )
 
+  // A vista "O que mudou" é de um resultado só: abrir outro a solta.
+  useEffect(() => {
+    if (changed && changed.file !== current?.file) {
+      URL.revokeObjectURL(changed.url)
+      setChanged(null)
+    }
+  }, [current?.file]) // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div
       className="app"
@@ -2400,6 +2448,7 @@ export function App() {
                   onStrokes={strokes => setEditing(e => e && { ...e, strokes })}
                   onClose={closeEdit}
                   select={{ run: what => selectIn(editing!.from, what), pick: picker?.missing === 0 }}
+                  lastPaint={lastPaint && Math.abs(Math.log((lastPaint.ratio * editing!.from.height) / editing!.from.width)) < 0.01 ? lastPaint.png : null}
                 />
               ) : photo && !isVideo ? (
                 <figure className="result" key={photo.url}>
@@ -2466,6 +2515,8 @@ export function App() {
                   ) : peek && current.tool && current.startImage ? (
                     // Segurando \: a original no lugar do resultado, para ver o que mudou num piscar.
                     <img src={inputSrc(current.startImage)} alt={`${tr('Original')}: ${current.prompt}`} data-peek />
+                  ) : changed?.file === current.file ? (
+                    <img src={changed.url} alt={`${tr('What changed')}: ${current.prompt}`} data-changed />
                   ) : (
                     <img src={src(current)} alt={current.prompt} data-cutout={current.tool === 'cutout' || undefined} data-loop={current.tool === 'loop' || undefined} />
                   )}
@@ -2485,6 +2536,16 @@ export function App() {
                       {current.model && `${modelLabel(current.model)} · `}
                       {facts(current)}
                     </span>
+                    {current.lettering && (
+                      // Modo Texto: o que o modelo de visão leu no resultado.
+                      <span className="caption-check" data-ok={current.lettering.ok ?? undefined}>
+                        {current.lettering.ok
+                          ? tr('Text checked: it reads “{0}”.', current.lettering.read ?? '')
+                          : current.lettering.ok === false
+                            ? tr('It reads “{0}”, not “{1}”. Try Variation.', current.lettering.read ?? '', current.lettering.text)
+                            : tr('Text not checked: no model that reads images on this computer.')}
+                      </span>
+                    )}
                     {versions && (versions.chain.length > 1 || versions.next.length > 0) && (
                       // Versões: a corrente de edições até aqui e as feitas a partir desta. Ctrl+Z volta uma, Ctrl+Shift+Z avança.
                       <nav className="versions" aria-label={tr('Versions')}>
@@ -2530,6 +2591,24 @@ export function App() {
                           </button>
                         )}
                         {still && current.tool !== 'cutout' && current.width > 0 && editButton(current)}
+                        {still && current.tool === 'cutout' && (
+                          <button className="btn small" onClick={e => openMenu('backdrop', e.currentTarget)} title={tr('A color, the original blurred, or a place you describe')}>
+                            <Icon size={15}>{icons.backdrop}</Icon>
+                            {tr('New background')}
+                          </button>
+                        )}
+                        {current.tool === 'edit' && current.changed && (
+                          <button className="btn small" aria-pressed={changed?.file === current.file} onClick={() => void toggleChanged(current)} title={tr('Lights up what the edit changed')}>
+                            <Icon size={15}>{icons.changed}</Icon>
+                            {tr('What changed')}
+                          </button>
+                        )}
+                        {current.tool === 'backdrop' && current.backdrop?.kind === 'scene' && (
+                          <button className="btn small" onClick={() => backdropAgain(current)} title={tr('Does the same again, with another result')}>
+                            <Icon size={15}>{icons.dice}</Icon>
+                            {tr('Variation')}
+                          </button>
+                        )}
                         {(current.tool === 'expand' || current.tool === 'relight') && (
                           <button className="btn small" onClick={() => retouchAgain(current)} title={tr('Does the same again, with another result')}>
                             <Icon size={15}>{icons.dice}</Icon>
@@ -2557,6 +2636,7 @@ export function App() {
                         {still && current.width > 0 && upscaleButton(current)}
                         {current.kind === 'video' && current.width > 0 && <LoopButton width={current.width} height={current.height} onPick={(format, size) => makeLoop(current, format, size)} />}
                         {still && current.tool !== 'cutout' && current.width > 0 && retouchMenus(current)}
+                        {still && current.tool === 'cutout' && <BackdropMenu key={`backdrop-${current.file}`} id="backdrop" klein={editor} onPick={(kind, value) => backdrop(current, kind, value)} />}
                         <button ref={moreButton} className="btn small icon-only" popoverTarget="result-more" aria-label={tr('More actions')} title={tr('More actions')}>
                           <Icon size={15}>{icons.more}</Icon>
                         </button>
@@ -2566,6 +2646,7 @@ export function App() {
                             editor && still && current.tool !== 'cutout' && current.width > 0 && { label: tr('Expand'), icon: icons.expand, act: () => openMenu('expand', moreButton.current) },
                             editor && still && current.tool !== 'cutout' && current.width > 0 && { label: tr('Relight'), icon: icons.light, act: () => openMenu('relight', moreButton.current) },
                             cutter && still && current.tool !== 'cutout' && { label: tr('Remove background'), icon: icons.cutout, act: () => removeBackground(current) },
+                            still && current.tool === 'cutout' && { label: tr('New background'), icon: icons.backdrop, act: () => openMenu('backdrop', moreButton.current) },
                             still && current.width > 0 && refs.length < MAX_REFS && { label: tr('Use as reference'), icon: icons.refs, act: () => useAsRef(current) },
                             !current.tool && { label: tr('Use settings'), icon: icons.seed, act: () => useSettings(current) },
                             { label: tr('Open in Workflow'), icon: icons.flow, act: () => openInFlow(current) },
@@ -2649,13 +2730,29 @@ export function App() {
             )}
 
             <div className="composer">
+              {editOpen && letterMode && (
+                <input
+                  className="lettering"
+                  value={lettering}
+                  onChange={e => setLettering(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key !== 'Enter') return
+                    e.preventDefault()
+                    void runEdit()
+                  }}
+                  maxLength={60}
+                  spellCheck={false}
+                  placeholder={tr('The exact text, e.g. CAFÉ ABERTO')}
+                  aria-label={tr('Exact text to write in the image')}
+                />
+              )}
               <textarea
                 spellCheck={false}
                 value={editOpen ? editText : prompt}
                 onChange={e => (editOpen ? setEditText : setPrompt)(e.target.value)}
                 onKeyDown={onPromptKey}
                 placeholder={
-                  editOpen ? tr('Say what to change: remove the bicycle, change the jacket to red') : anyLanguage
+                  editOpen && letterMode ? tr('How the text looks (optional): neon sign, chalk on a blackboard, carved in wood') : editOpen ? tr('Say what to change: remove the bicycle, change the jacket to red') : anyLanguage
                     ? isVideo ? tr('Describe the scene and the camera movement: a fox running through the snow') : tr('Describe the image: a lighthouse on a cliff at sunset')
                     : isVideo ? 'Describe the scene and camera motion in English: a fox running through snow, slow tracking shot' : 'Describe the image in English: a lighthouse on a cliff at sunset'
                 }
@@ -2665,7 +2762,9 @@ export function App() {
               />
               <div className="composer-row">
                 <span className="hint">
-                  {editOpen
+                  {editOpen && letterMode
+                    ? editing!.strokes.length ? tr('The text is read back and tried again when a letter comes out wrong') : tr('Paint where the text goes: a wall, a sign, a shirt')
+                    : editOpen
                     ? editing!.strokes.length ? tr('Only what you painted changes') : tr('Paint the place if you want; without paint, the whole image can change')
                     : appActive && !appHas('text')
                     ? tr('This workflow does not use text: choose the image in the panel and generate')
@@ -2685,6 +2784,10 @@ export function App() {
                 )}
                 {editOpen ? (
                   <>
+                    <button className="btn small" aria-pressed={letterMode} onClick={() => setLetterMode(m => !m)} title={tr('Write a word or phrase in the image; it is read back and fixed when a letter comes out wrong')}>
+                      <Icon size={15}>{icons.text}</Icon>
+                      {tr('Text')}
+                    </button>
                     {/* Quantas versões da mesma edição, cada uma com outra seed: aparecem lado a lado na faixa de versões. */}
                     <div className="tabs slide edit-count" role="group" aria-label={tr('How many versions')} style={{ '--i': [1, 2, 4].indexOf(editCount), '--n': 3 } as CSSProperties}>
                       {[1, 2, 4].map(n => (

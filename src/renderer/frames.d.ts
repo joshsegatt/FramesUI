@@ -63,7 +63,9 @@ export interface Entry {
   fav?: boolean
   kind?: 'video'
   /** Feita por uma ferramenta a partir de startImage (não de um texto): sem variação nem configurações. */
-  tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight'
+  tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop'
+  /** Fundo novo de um recorte: cor, a foto desfocada ou uma cena descrita. */
+  backdrop?: { kind: Backdrop; color?: string; text?: string; english?: string }
   /** Expandir: o formato e o que a pessoa pediu para a área nova (english: o que foi ao modelo). */
   expand?: { format: ExpandFormat; text: string; english?: string }
   /** Trocar a luz: a luz pronta, ou a descrita pela pessoa. */
@@ -76,6 +78,13 @@ export interface Entry {
   startImage?: string | null
   /** Resultado do histórico de onde a ferramenta partiu (versões do Editar). */
   parent?: string
+  /** Carrossel: de qual carrossel e em que posição saiu. */
+  carousel?: string
+  slide?: number
+  /** Editar: o que mudou (máscara cinza na pasta de entrada), para mostrar por cima do resultado. */
+  changed?: string
+  /** Modo Texto do Editar: a frase pedida, o que o modelo de visão leu (null: não conferido), se bate e quantas tentativas. */
+  lettering?: { text: string; read: string | null; ok: boolean | null; tries: number }
 }
 
 /** Arquivo de modelo no disco: pasta do motor, tamanho real e se é da pasta do Frames (own) ou de outra instalação. */
@@ -276,6 +285,7 @@ export interface AgentStep {
   /** A pessoa mudou o texto antes de rodar: pode estar no idioma dela (o passo traduz antes). */
   edited?: boolean
 }
+export type Backdrop = (typeof import('../engine/backdrop.mjs').BACKDROPS)[number]
 export type CarouselFormat = keyof typeof import('../engine/carousel.mjs').CAROUSEL_FORMATS
 export type SlideRole = 'cover' | 'point' | 'quote' | 'cta'
 export interface CarouselPlan {
@@ -360,7 +370,7 @@ export interface AgentMessage {
 export type ToolSource = { file: string } | { image: Uint8Array; name: string; width: number; height: number }
 
 /** Andamento de um pedido das abas Imagem e Vídeo. start: saiu da fila e começou a rodar. */
-export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translating' } | { type: 'stage'; stage: 'load' | 'finish' } | { type: 'progress'; done: number; total: number } | { type: 'preview'; src: string })
+export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translating' } | { type: 'checking' } | { type: 'stage'; stage: 'load' | 'finish' } | { type: 'progress'; done: number; total: number } | { type: 'preview'; src: string })
 
 type Unsubscribe = () => void
 
@@ -441,7 +451,9 @@ declare global {
   agentCancel(): Promise<void>
   agentStep(run: string, input: { step: AgentStep; source: string | null; template: string | null; model: string }): Promise<Entry | Entry[]>
       /** paint: PNG com branco onde mudar, ou null para a imagem toda; again: edição para refazer com outra seed. */
-      edit(run: string, input: (ToolSource & { text: string; paint: Uint8Array | null }) | { again: string }): Promise<Entry>
+      edit(run: string, input: (ToolSource & { text: string; lettering?: string; paint: Uint8Array | null }) | { again: string }): Promise<Entry>
+      /** Fundo novo atrás de um recorte do Histórico (Remover fundo). */
+      backdrop(run: string, input: { file: string; kind: Backdrop; color?: string; text?: string } | { again: string }): Promise<Entry>
   reference(run: string, input: ReferenceParams): Promise<Entry[]>
   loop(run: string, input: { file: string; format: 'gif' | 'webp'; size: 'small' | 'medium' | 'large' }): Promise<Entry>
   /** Carrossel: o plano do modelo local (src/engine/carousel.mjs). */

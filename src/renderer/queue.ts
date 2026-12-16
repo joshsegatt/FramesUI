@@ -11,6 +11,8 @@ export interface Run {
   started: number | null
   /** Passando o texto para o inglês, antes de começar. */
   translating?: boolean
+  /** O modelo de visão está lendo o resultado (modo Texto do Editar). */
+  checking?: boolean
   progress: { done: number; total: number } | null
   /** Onde está, em STAGES: 0 preparando, 1 carregando o modelo, 2 criando, 3 finalizando. */
   stage: number
@@ -39,8 +41,10 @@ export const onRunEvent = (runs: Run[], ev: RunEvent, now = Date.now()): Run[] =
       ? r
       : ev.type === 'translating'
         ? { ...r, translating: true }
+        : ev.type === 'checking'
+          ? { ...r, started: r.started ?? now, checking: true }
         : ev.type === 'start' || r.tool
-          ? { ...r, started: r.started ?? now }
+          ? { ...r, started: r.started ?? now, checking: false }
           : ev.type === 'progress'
             ? { ...r, started: r.started ?? now, stage: 2, progress: { done: ev.done, total: ev.total } }
             : ev.type === 'stage'
@@ -54,6 +58,8 @@ export const onRunEvent = (runs: Run[], ev: RunEvent, now = Date.now()): Run[] =
  * @param flow execuções da aba Fluxo no motor: podem estar na frente do primeiro da fila
  */
 export function runState(runs: Run[], run: Run, engine: 'on' | 'waking' | 'asleep', flow: number): { title: string; detail: string } {
+  // O modo Texto do Editar: o modelo de visão lê o que saiu antes de aceitar (e pede outra tentativa se a grafia não bate).
+  if (run.checking) return { title: tr('Checking the result'), detail: tr('A vision model reads what came out') }
   if (run.tool && run.started) return { title: run.tool, detail: '' }
   if (run.stage === 3) return { title: tr('Finishing'), detail: tr('Turning the result into an image or video') }
   if (run.progress) return { title: `${run.progress.done} / ${run.progress.total}`, detail: tr('steps') }

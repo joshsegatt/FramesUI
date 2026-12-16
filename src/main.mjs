@@ -15,7 +15,9 @@ import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
 import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, LIGHTER, lighterSwaps, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, swapFiles, usedModels, withBranch, withLighter } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
-import { bounds, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, pastePrompt, roomAround } from './engine/edit.mjs'
+import { blendPatch, bounds, changedMask, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, paintedPatch, pastePrompt, roomAround } from './engine/edit.mjs'
+import { backdropPrompt, BACKDROPS, fillBlur } from './engine/backdrop.mjs'
+import { letteringPrompt, MAX_LETTERING, MAX_TRIES, readPrompt, readSystem, readText, textScore } from './engine/lettering.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
 import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
@@ -480,11 +482,16 @@ function track(key) {
 // Vez de entregar ao motor: os pedidos chegam a ele na ordem dos cliques, mesmo que um leve mais tempo para ser montado.
 let turn = Promise.resolve()
 /**
+ * O que um pedido na fila recebe. run: entrega o grafo ao motor; english: o texto em inglês para o modelo; see: pergunta ao melhor
+ * modelo que enxerga (EYES) sobre imagens, dentro do mesmo cancelar (null se não há nenhum no PC).
+ * @typedef {{ run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number }[], max?: number) => Promise<string | null> }} CreateJob
+ */
+/**
  * Geração das abas Imagem e Vídeo. Quem enfileira é o motor (um por vez, na ordem); cada pedido tem o id da interface e avisa
  * o próprio andamento em frames:run. O trabalho é registrado antes de tudo e o cancelar responde na hora, mesmo esperando a
  * vez ou com o motor ainda acordando (aí o pedido nem chega a ele: runGraph recusa sinal já cancelado).
  * @param {string} channel
- * @param {(job: { run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string> }, ...args: any[]) => Promise<unknown>} fn
+ * @param {(job: CreateJob, ...args: any[]) => Promise<unknown>} fn
  *   run: entrega o grafo ao motor e espera; seconds conta só enquanto ele roda, sem a espera na fila.
  *   english: o texto em inglês para este modelo (o mesmo, se já serve ou se não dá para traduzir); foreign: o pedido ao lado
  *   foi traduzido, então um texto curto sem pista de língua ("borrado, feio") também é; edit: é um pedido de edição
@@ -492,7 +499,7 @@ let turn = Promise.resolve()
 const handleCreate = (channel, fn) => handle(channel, (_e, runId, ...args) => startCreate(runId, job => fn(job, ...args)))
 /**
  * Um pedido de geração na fila, venha da janela (handleCreate) ou de um agente (MCP): mesma vez, mesmo cancelar, mesmo aviso.
- * @param {unknown} runId @param {(job: { run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string> }) => Promise<unknown>} fn
+ * @param {unknown} runId @param {(job: CreateJob) => Promise<unknown>} fn
  */
 const startCreate = async (runId, fn) => {
   const id = String(runId ?? '').slice(0, 40)
@@ -541,8 +548,15 @@ const startCreate = async (runId, fn) => {
     return { outputs, seconds: Math.round((Date.now() - started) / 1000) }
   }
   const english = (/** @type {string} */ text, /** @type {string} */ model, hint = {}) => toEnglish(text, model, hint, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating' }) })
+  /** @type {CreateJob['see']} */
+  const see = async (system, prompt, images, max = 200) => {
+    const brain = await agentBrain(EYES)
+    if (!brain?.sees) return null
+    tell({ type: 'checking' })
+    return askBrain(brain, system, prompt, { images, max, job: { signal: job.signal, queued: job.queued } })
+  }
   try {
-    const work = myTurn.then(() => (job.signal.aborted ? undefined : fn({ run, english })))
+    const work = myTurn.then(() => (job.signal.aborted ? undefined : fn({ run, english, see })))
     work.catch(() => {}) // cancelado: o trabalho que ainda corre termina sozinho, sem erro solto
     const result = await Promise.race([work, canceled])
     finished.push(.../** @type {Entry[]} */ ([result].flat()))
@@ -563,7 +577,7 @@ const creates = new Set()
 /**
  * Geração do registro (handleCreate): a ação recebe em ctx.job o run e o english do pedido.
  * @param {string} channel @param {Omit<import('./engine/actions.mjs').ActionDef, 'handler' | 'channel'>} def
- * @param {(input: any, ctx: import('./engine/actions.mjs').CallContext & { job: { run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string> } }) => Promise<unknown>} fn
+ * @param {(input: any, ctx: import('./engine/actions.mjs').CallContext & { job: CreateJob }) => Promise<unknown>} fn
  */
 const createAction = (channel, def, fn) => {
   creates.add(def.name)
@@ -1683,6 +1697,56 @@ createAction(
   },
 )
 
+// Fundo novo para um recorte (src/engine/backdrop.mjs): cor, a foto desfocada ou uma cena (Klein). O assunto volta com os pixels do
+// recorte. again: um fundo novo para refazer com outra seed (a cena), com o mesmo recorte e o mesmo pedido.
+createAction(
+  'frames:backdrop',
+  {
+    name: 'tools.backdrop',
+    description: 'Put a new background behind a cutout from Remove background: a color (#rrggbb), the original photo blurred, or a described scene (FLUX.2 Klein); again: an earlier one to redo with a new seed.',
+    risk: 'create',
+    args: ['...'],
+    input: obj({ file: str(300), kind: oneOf([...BACKDROPS]), color: str(7), text: str(500), again: str(300) }),
+  },
+  async (input, { job: { run, english } }) => {
+    const old = input?.again ? readHistory().find(e => e.tool === 'backdrop' && e.file === path.basename(String(input.again))) : null
+    const cutName = old ? old.parent : path.basename(String(input?.file ?? ''))
+    const cut = readHistory().find(e => e.tool === 'cutout' && e.file === cutName)
+    if (!cut || !existsSync(outputFile(cut.file))) throw new Error(tr('Remove the background first: the new background goes behind the cutout.'))
+    const kind = /** @type {import('./engine/backdrop.mjs').Backdrop} */ (old?.backdrop?.kind ?? (BACKDROPS.includes(input?.kind) ? input.kind : 'color'))
+    const color = old?.backdrop?.color ?? String(input?.color ?? '#ffffff')
+    const text = String(old?.backdrop?.text ?? input?.text ?? '').trim().slice(0, 500)
+    if (kind === 'scene' && !text) throw new Error(tr('Describe the new background.'))
+    if (kind === 'blur' && !(cut.startImage && existsSync(path.join(inputDir, cut.startImage)))) throw new Error(tr('The input image from that generation is no longer on this computer.'))
+    if (kind === 'scene') await requireKlein(tr('Download FLUX.2 Klein first: it is the model that makes the new background.'))
+    const sent = kind === 'scene' ? (old?.backdrop?.english ?? (await english(text, EDIT_TEMPLATE, { edit: true }))) : ''
+    const seed = kind === 'scene' ? newSeed() : 0
+    const encoder = kind === 'scene' ? (await editFiles()).encoder : ''
+    // Desfoque: feito aqui, numa cópia pequena, sem o assunto (fillBlur); o motor amplia e põe o recorte por cima.
+    let blurred = null
+    if (kind === 'blur') {
+      const k = Math.min(1, 480 / Math.max(cut.width, cut.height))
+      const size = { width: Math.max(1, Math.round(cut.width * k)), height: Math.max(1, Math.round(cut.height * k)) }
+      const photo = nativeImage.createFromPath(path.join(inputDir, String(cut.startImage))).resize({ ...size, quality: 'good' })
+      const shape = nativeImage.createFromPath(outputFile(cut.file)).resize({ ...size, quality: 'good' })
+      if (photo.isEmpty() || shape.isEmpty()) throw new Error(tr('The input image from that generation is no longer on this computer.'))
+      const back = fillBlur({ data: photo.toBitmap(), ...size }, shape.toBitmap())
+      blurred = await uploadImage(new Uint8Array(nativeImage.createFromBitmap(Buffer.from(back), size).toPNG()), 'frames_desfoque')
+    }
+    const graph = backdropPrompt({ kind, cut: cut.file, blurred: blurred ?? undefined, color, text: sent, encoder, seed, width: cut.width, height: cut.height })
+    const made = await run(graph).finally(() => blurred && rmSync(path.join(inputDir, blurred), { force: true }))
+    return keepToolResult(made, {
+      tool: 'backdrop',
+      prompt: kind === 'scene' ? text : cut.prompt,
+      seed,
+      ...(kind === 'scene' ? { steps: EDIT_STEPS, model: EDIT_MODEL } : { model: 'FramesUI' }),
+      graph,
+      parent: cut.file,
+      backdrop: { kind, ...(kind === 'color' ? { color } : {}), ...(kind === 'scene' ? { text, ...(sent !== text ? { english: sent } : {}) } : {}) },
+    })
+  },
+)
+
 /** Imagem cinza (um byte por ponto) em PNG, para o motor. @param {Uint8Array} gray @param {number} width @param {number} height */
 const grayPng = (gray, width, height) => {
   const data = Buffer.alloc(gray.length * 4, 255)
@@ -1702,19 +1766,21 @@ createAction(
   'frames:edit',
   {
     name: 'tools.edit',
-    description: 'Edit an image by saying what to change (FLUX.2 Klein); paint: PNG, white where to change, or null for the whole image; again: an earlier edit to redo with a new seed.',
+    description: 'Edit an image by saying what to change (FLUX.2 Klein); paint: PNG, white where to change, or null for the whole image; lettering: exact words to write in the painted place (text then says the style), read back by a vision model and retried when misspelled; again: an earlier edit to redo with a new seed.',
     risk: 'create',
     args: ['...'],
-    input: obj({ ...sourceFields, text: str(), paint: orNull(bytes), again: str(300) }),
+    input: obj({ ...sourceFields, text: str(), lettering: str(MAX_LETTERING), paint: orNull(bytes), again: str(300) }),
   },
-  async (input, { job: { run, english } }) => {
-  const info = await requireKlein(tr('Download the edit model first.'))
+  async (input, { job: { run, english, see } }) => {
+  await requireKlein(tr('Download the edit model first.'))
   const old = input?.again ? readHistory().find(e => e.tool === 'edit' && e.file === path.basename(String(input.again))) : null
   const kept = [old?.startImage, old?.mask].filter(f => f != null)
   if (input?.again && !(old?.startImage && kept.every(f => existsSync(path.join(inputDir, f))))) throw new Error(tr('The input image from that generation is no longer on this computer.'))
   const source = old ? null : toolSource(input)
   const text = String(old ? old.prompt : (input?.text ?? '')).trim().slice(0, 5000)
-  if (!text) throw new Error(tr('Write what you want to change.'))
+  // Modo Texto: a frase exata que vai escrita na imagem (nunca traduzida); text, se houver, diz o estilo.
+  const lettering = String(old ? (old.lettering?.text ?? '') : (input?.lettering ?? '')).replace(/\s+/g, ' ').trim().slice(0, MAX_LETTERING)
+  if (!text && !lettering) throw new Error(tr('Write what you want to change.'))
   const [width, height] = old?.startSize ?? (source?.entry ? [source.entry.width, source.entry.height] : [Number(input?.width), Number(input?.height)])
   if (!(width > 0) || !(height > 0) || width * height > MAX_PIXELS) throw new Error(tr('This image is too large to edit.'))
   const image = old?.startImage ?? (await uploadImage(/** @type {Uint8Array} */ (source?.bytes), 'frames_editar', source?.entry ? 200 : 25))
@@ -1731,19 +1797,50 @@ createAction(
   const plan = editPlan(width, height, paint)
   const seen = paint && cropPaint(paint, width, height, plan.box, Math.round(plan.width / 64) * 32, Math.round(plan.height / 64) * 32)
   const mask = seen && (await uploadImage(grayPng(seen.data, seen.width, seen.height), 'frames_mascara'))
-  const sent = old?.english ?? (await english(text, EDIT_TEMPLATE, { edit: true }))
-  const seed = newSeed()
+  const sent = old?.english ?? (text ? await english(text, EDIT_TEMPLATE, { edit: true }) : '')
+  const words = lettering ? letteringPrompt(lettering, sent) : null
   const around = seen && roomAround(seen)
   const room = around && (await uploadImage(grayPng(around.data, around.width, around.height), 'frames_folga'))
-  const graph = editPrompt({ image, mask, room, encoder: (await editFiles()).encoder, text: sent, seed, plan })
-  const made = await run(graph)
-  const [before, after] = ['before', 'after'].map(node => {
-    const file = made.outputs.find(o => o.node === node)
-    if (!file) throw new Error(tr('The engine finished without returning an image.'))
-    return pixelsOf(file.bytes)
-  })
-  const found = findEdit(before, over(after, before), seen)
-  if (!found) throw new Error(tr('Nothing changed in the image. Try saying it another way, or paint the place.'))
+  const encoder = (await editFiles()).encoder
+  // Modo Texto com um modelo que enxerga: ele lê o recorte que saiu, e a grafia errada pede outra seed (até MAX_TRIES). Fica a melhor.
+  /** @type {{ seed: number, graph: Record<string, any>, made: Awaited<ReturnType<typeof run>>, found: NonNullable<ReturnType<typeof findEdit>>, read: string | null, score: number } | null} */
+  let best = null
+  let seconds = 0
+  let tries = 0
+  for (let checked = true; tries < (lettering && checked ? MAX_TRIES : 1); ) {
+    tries++
+    const seed = newSeed()
+    const graph = editPrompt({ image, mask, room, encoder, text: words ? words.ask : sent, rules: words?.rules, seed, plan })
+    const made = await run(graph)
+    seconds += made.seconds
+    const files = Object.fromEntries(['before', 'after'].map(node => [node, made.outputs.find(o => o.node === node)]))
+    if (!files.before || !files.after) throw new Error(tr('The engine finished without returning an image.'))
+    const before = pixelsOf(files.before.bytes)
+    // Modo Texto com pintura: cola a placa pintada inteira (paintedPatch); o resto, o que mudou encostado nela (findEdit).
+    const found = lettering && seen ? paintedPatch(over(pixelsOf(files.after.bytes), before), seen) : findEdit(before, over(pixelsOf(files.after.bytes), before), seen)
+    if (!found) continue
+    let read = null
+    let score = 1
+    if (lettering) {
+      // Lê o recorte já colado (o que vai ficar), não o que o modelo devolveu inteiro.
+      const look = await uploadImage(new Uint8Array(nativeImage.createFromBitmap(Buffer.from(blendPatch(before, found)), { width: before.width, height: before.height }).toPNG()), 'frames_leitura')
+      const answer = await see(readSystem, readPrompt, [{ file: look, folder: 'input', mp: 1 }], 120).finally(() => rmSync(path.join(inputDir, look), { force: true }))
+      // Sem modelo que enxerga: uma tentativa só, sem conferência (a tela avisa que não foi conferido).
+      if (answer === null) checked = false
+      else {
+        read = readText(answer)
+        score = read === null ? 0 : textScore(lettering, read)
+        writeLog(`Edit text: try ${tries}, score ${score.toFixed(2)}.`)
+      }
+    }
+    if (!best || score > best.score) best = { seed, graph, made, found, read, score }
+    if (score === 1) break
+  }
+  if (!best) throw new Error(tr('Nothing changed in the image. Try saying it another way, or paint the place.'))
+  // Modo Texto conferido e nenhuma tentativa chegou perto: melhor dizer do que devolver a imagem sem o texto. (Uma placa de madeira
+  // no meio do céu: o Klein põe a placa num muro, fora da pintura, e a colagem fica sem nada.)
+  if (lettering && best.read !== null && best.score < 0.5) throw new Error(tr('The text did not come out in the painted place. Paint a place where text fits, like a wall, a sign or a shirt, or describe it another way.'))
+  const { seed, graph, found } = best
   const size = { width: plan.width, height: plan.height }
   const patch = await uploadImage(new Uint8Array(nativeImage.createFromBitmap(Buffer.from(found.patch), size).toPNG()), 'frames_colagem')
   const all = plan.box.width === width && plan.box.height === height
@@ -1762,10 +1859,13 @@ createAction(
     // O pedaço colado só serve para esta colagem.
     for (const n of Object.values(paste)) if (n.class_type === 'LoadImage' && String(n.inputs.image).startsWith('frames_colagem')) rmSync(path.join(inputDir, String(n.inputs.image)), { force: true })
   }
-  return keepToolResult({ outputs: done.outputs, seconds: made.seconds + done.seconds }, {
+  // O que mudou, na imagem inteira: a tela mostra por cima do resultado ("O que mudou").
+  const changed = found.whole && all ? null : changedMask(found.alpha, plan, width, height)
+  const changedFile = changed && (await uploadImage(grayPng(changed.data, changed.width, changed.height), 'frames_mudou'))
+  return keepToolResult({ outputs: done.outputs, seconds: seconds + done.seconds }, {
     tool: 'edit',
     prompt: text,
-    ...(sent !== text ? { english: sent } : {}),
+    ...(sent && sent !== text ? { english: sent } : {}),
     seed,
     steps: EDIT_STEPS,
     model: EDIT_MODEL,
@@ -1773,6 +1873,8 @@ createAction(
     startImage: image,
     startSize: [width, height],
     mask: paintFile,
+    ...(changedFile ? { changed: changedFile } : {}),
+    ...(lettering ? { lettering: { text: lettering, read: best.read, ok: best.read === null ? null : best.score === 1, tries } } : {}),
     // De qual resultado do histórico veio (refazer mantém o mesmo): a faixa de versões e o Ctrl+Z andam por aqui.
     parent: old ? old.parent : source?.entry?.file,
   })
@@ -1894,7 +1996,7 @@ async function videoReady() {
  * Pergunta ao modelo de texto local pelo motor, com as imagens que ele olha, e devolve a resposta inteira. Enquanto ele escreve,
  * live recebe o texto até ali (a tela mostra ao vivo).
  * @param {{ name: string, type: string }} brain @param {string} system @param {string} prompt
- * @param {{ images?: { file: string, cut?: boolean }[], max?: number, job: { signal: AbortSignal, queued: (id: string) => void }, live?: (text: string) => void }} opts
+ * @param {{ images?: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number }[], max?: number, job: { signal: AbortSignal, queued: (id: string) => void }, live?: (text: string) => void }} opts
  */
 async function askBrain(brain, system, prompt, { images = [], max, job, live }) {
   if (!engine) throw new Error(tr('The engine is not running.'))
