@@ -217,7 +217,8 @@ let failure = ''
 /** Guardado enquanto está na tela: sem isso o clique nele se perde. @type {Notification | undefined} */
 let notice
 async function notifyDone() {
-  const seen = !win || win.isDestroyed() || win.isFocused() // o que termina com a janela em uso já foi visto
+  // O que termina com a janela em uso já foi visto. Minimizada não conta como em uso: o Windows pode deixá-la em foco mesmo assim.
+  const seen = !win || win.isDestroyed() || (win.isFocused() && !win.isMinimized() && win.isVisible())
   if (jobs.size && !seen) return
   const [done, error] = [finished, failure]
   finished = []
