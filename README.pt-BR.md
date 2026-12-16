@@ -137,6 +137,10 @@ Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. 
 
 <img src="site/public/media/pt-BR/extensions.jpg" alt="Extensões" width="100%">
 
+### Carrossel
+
+Posts do Instagram com vários slides, do tema até os arquivos para subir. O modelo de texto local planeja os slides (o gancho na capa, uma ideia por slide, uma chamada no fim, a legenda e até 5 hashtags); o FLUX.2 Klein faz as imagens, todas no visual da capa que você escolhe entre 4 opções; e o FramesUI escreve o texto nelas, então as letras saem sempre certas e continuam editáveis. Você vê o post como ele aparece no celular e exporta `01.jpg`, `02.jpg`… em 1080×1350 com a legenda. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/carousel).
+
 ### Agente
 
 Peça com suas palavras: "deixa de noite e depois tira o fundo", ou "uma raposa na neve, 4 opções". O **Agente** planeja os passos com um modelo de texto no seu computador, mostra para você e só executa quando você confirma. Ele gera, edita, amplia, tira o fundo, expande, troca a luz e faz vídeo, e encadeia um passo no outro. Entende pedido escrito às pressas (erro de digitação, gíria, idiomas misturados), lembra da conversa ("agora em aquarela", "amplia a segunda"), escolhe o formato pela finalidade da imagem e só faz uma pergunta curta quando não há com o que trabalhar. Você vê o trabalho: a resposta sai escrita ao vivo, cada passo mostra a prévia do motor e, com o Qwen3-VL, ele olha a sua imagem antes de planejar e confere o resultado depois. Ele também consulta lugares e pessoas reais na Wikipédia, desligado até você ligar; só as palavras da busca saem do seu computador. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/agent).
@@ -197,6 +201,7 @@ npm run verify       # abre o app real, gera imagens e salva prints em .verify/
 npm run verify:first # primeira imagem, histórico grande e avisos, numa pasta de dados à parte
 npm run verify:lang  # passa por todos os idiomas no app real
 npm run verify:agent # o Agente no app real: plano, confirmação, execução
+npm run verify:carousel # um carrossel de 3 slides no app real: plano, capas, slides e exportação
 npm run eval:agent   # quantas vezes o modelo local planeja certo (70 pedidos em 8 idiomas)
 npm run bench        # desempenho do editor de nós com 315 nós
 npm run dist         # instalador do Windows em release/ (não publica nada)
