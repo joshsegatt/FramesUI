@@ -32,12 +32,18 @@ const by16 = (/** @type {number} */ n) => Math.max(16, Math.round(n / 16) * 16)
 /** O formato já é o da imagem (até 4% de diferença): vira mais espaço nesse formato. @param {number} width @param {number} height @param {ExpandFormat} format */
 export const sameShape = (width, height, format) => format !== 'more' && Math.abs(Math.log(width / height / RATIOS[format])) < 0.04
 
+/** Onde a original fica na tela nova (Expandir): no meio, numa borda ou num canto. A área nova vai para o outro lado. */
+export const EXPAND_ANCHORS = /** @type {const} */ (['center', 'top', 'bottom', 'left', 'right', 'top-left', 'top-right', 'bottom-left', 'bottom-right'])
+/** @typedef {(typeof EXPAND_ANCHORS)[number]} ExpandAnchor */
+/** @param {ExpandAnchor} anchor @returns {[number, number]} fração da sobra à esquerda e em cima */
+const anchorAt = anchor => [anchor.includes('left') ? 0 : anchor.includes('right') ? 1 : 0.5, anchor.startsWith('top') ? 0 : anchor.startsWith('bottom') ? 1 : 0.5]
+
 /**
- * A tela nova e onde a original fica nela (no meio).
- * @param {number} width @param {number} height @param {ExpandFormat} format
- * @returns {{ width: number, height: number, box: Box }}
+ * A tela nova e onde a original fica nela (no meio, numa borda ou num canto).
+ * @param {number} width @param {number} height @param {ExpandFormat} format @param {ExpandAnchor} [anchor]
+ * @returns {{ width: number, height: number, anchor: ExpandAnchor, box: Box }}
  */
-export function expandPlan(width, height, format) {
+export function expandPlan(width, height, format, anchor = /** @type {ExpandAnchor} */ ('center')) {
   let [cw, ch] = [width, height]
   if (format === 'more' || sameShape(width, height, format)) [cw, ch] = [width * MORE, height * MORE]
   else {
@@ -48,7 +54,8 @@ export function expandPlan(width, height, format) {
   const scale = area > MAX_PIXELS ? Math.sqrt(MAX_PIXELS / area) : area < MIN_PIXELS ? Math.sqrt(MIN_PIXELS / area) : 1
   const [W, H] = [by16(cw * scale), by16(ch * scale)]
   const [bw, bh] = [Math.min(W, Math.round(width * scale)), Math.min(H, Math.round(height * scale))]
-  return { width: W, height: H, box: { x: Math.floor((W - bw) / 2), y: Math.floor((H - bh) / 2), width: bw, height: bh } }
+  const [ax, ay] = anchorAt(anchor)
+  return { width: W, height: H, anchor, box: { x: Math.floor((W - bw) * ax), y: Math.floor((H - bh) * ay), width: bw, height: bh } }
 }
 
 /**
@@ -59,7 +66,7 @@ export function expandPlan(width, height, format) {
  */
 export function expandPrompt({ image, encoder, text, seed, plan }) {
   const add = text.trim().replace(/[.\s]+$/, '')
-  const how = `Zoom out: show more of the scene around image 1, continuing it naturally beyond its borders with the same style, light and perspective.${add ? ` In the new areas: ${add}.` : ''} Keep the content of image 1 identical, at the center.`
+  const how = `Zoom out: show more of the scene around image 1, continuing it naturally beyond its borders with the same style, light and perspective.${add ? ` In the new areas: ${add}.` : ''} Keep the content of image 1 identical, at the ${plan.anchor === 'center' ? 'center' : plan.anchor.replace('-', ' ')}.`
   const { width, height, box } = plan
   const [left, top] = [box.x, box.y]
   const [right, bottom] = [width - box.width - left, height - box.height - top]

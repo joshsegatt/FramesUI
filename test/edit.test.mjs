@@ -108,3 +108,19 @@ test('os pedidos ao motor só ligam em nós que existem', () => {
   assert.equal(all[0].start.class_type, 'EmptyFlux2LatentImage')
   assert.equal(all[1].start.class_type, 'SetLatentNoiseMask')
 })
+
+test('seleção: máscara sólida serve; vazia ou com ruído espalhado, não', async () => {
+  const { maskLooksBad } = await import('../src/renderer/mask.ts')
+  const W = 200
+  const H = 200
+  const img = fill => {
+    const d = new Uint8ClampedArray(W * H * 4)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) d[(y * W + x) * 4] = fill(x, y) ? 255 : 0
+    return d
+  }
+  assert.equal(maskLooksBad(img((x, y) => (x - 100) ** 2 + (y - 100) ** 2 < 60 ** 2), W, H), false, 'um objeto inteiro')
+  assert.equal(maskLooksBad(img(() => false), W, H), true, 'nada selecionado')
+  let seed = 7
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  assert.equal(maskLooksBad(img(() => rand() < 0.3), W, H), true, 'pontinhos espalhados')
+})

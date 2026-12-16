@@ -17,6 +17,7 @@ import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_TEMPLATE
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { bounds, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, pastePrompt, roomAround } from './engine/edit.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
+import { PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
 import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
 import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
@@ -24,8 +25,8 @@ import { EXTENSIONS, extensionsFor, installExtension, librariesStale, readExtens
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
 import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
-import { EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
-import { LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
+import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
+import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
 import { BRAIN_INFO, BRAINS, brainGraph, EYES, makePlan, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
 import { extraModelDirs, fileObjective } from './engine/models.mjs'
@@ -1213,6 +1214,7 @@ const loadTemplates = () =>
 async function imageCheckpoints(url) {
   const list = await loadTemplates().catch(() => [])
   return (await checkpoints(url)).filter(file => {
+    if (path.basename(file) === PICK_MODEL.name) return false // o SAM da seleção do Editar mora em checkpoints, mas não gera imagem
     const users = list.filter(t => t.models.some(m => m.directory === 'checkpoints' && m.name === path.basename(file)))
     return !users.length || users.some(t => t.area === 'Image')
   })
@@ -1406,7 +1408,8 @@ action(
   },
   async ({ name, simple }) => {
   await boot()
-  const t = (await loadTemplates()).find(x => x.name === name)
+  // A seleção por clique do Editar (SAM 3.1) não vem de um fluxo pronto: baixa pelo mesmo caminho, com o nome dela.
+  const t = name === PICK_TOOL ? /** @type {Template} */ (/** @type {unknown} */ ({ name: PICK_TOOL, size: PICK_SIZE, models: [PICK_MODEL] })) : (await loadTemplates()).find(x => x.name === name)
   if (!t) throw new Error(tr('Template not found.'))
   if (downloads.has(name)) return
   const ctrl = new AbortController()
@@ -1575,8 +1578,46 @@ async function editInfo() {
 }
 action('frames:tools', { name: 'tools.list', description: 'Upscale, Remove background and Edit: whether each is available and what is left to download.', risk: 'read', input: obj() }, async () => {
   const upscale = await toolInfo(UPSCALE_TEMPLATE)
-  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo() }
+  const have = await installed(['checkpoints'])
+  // Seleção no Editar: assunto e fundo com o modelo do Remover fundo; objeto clicado com o SAM 3.1, baixado na primeira vez.
+  const pick = { template: PICK_TOOL, size: PICK_SIZE, missing: have.get('checkpoints')?.has(PICK_MODEL.name) ? 0 : 1 }
+  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo(), pick }
 })
+
+// Seleção no Editar (src/engine/select.mjs): a máscara do assunto, do fundo ou do objeto clicado, em PNG cinza (branco onde
+// selecionou). Não entra no histórico nem na fila da tela: é um passo da pintura.
+action(
+  'frames:select',
+  {
+    name: 'edit.select',
+    description: 'Select the subject, the background or the object at a point of an image, as a grayscale mask PNG.',
+    risk: 'read',
+    ui: true,
+    args: ['...'],
+    input: obj({ file: str(300), image: bytes, width: int(1, 100_000), height: int(1, 100_000), what: oneOf(['subject', 'background', 'point']), x: num(0, 1), y: num(0, 1) }, ['what']),
+  },
+  async input => {
+    await boot()
+    if (!engine) throw new Error(tr('The engine is not running.'))
+    const entry = input.file ? readHistory().find(e => e.file === path.basename(String(input.file))) : null
+    if (input.file && (!entry || !existsSync(outputFile(entry.file)))) throw new Error(tr('That image is no longer in the history.'))
+    const bytes = entry ? new Uint8Array(readFileSync(outputFile(entry.file))) : input.image
+    if (!(bytes instanceof Uint8Array)) throw new Error(tr('Invalid request.'))
+    // Tamanho para o ponto em pixels: o do PNG, o do histórico ou o que a tela leu da foto (JPG e WEBP não trazem no começo).
+    const [pw, ph] = pngSize(bytes)
+    const size = { width: pw || entry?.width || Number(input.width) || 0, height: ph || entry?.height || Number(input.height) || 0 }
+    const image = await uploadImage(bytes, 'frames_selecao', entry ? 200 : 25)
+    if (input.what === 'point') {
+      const have = await installed(['checkpoints'])
+      if (!have.get('checkpoints')?.has(PICK_MODEL.name)) throw new Error(tr('Download the selection model first.'))
+    } else if ((await toolInfo(CUTOUT_TEMPLATE))?.missing) throw new Error(tr('Download the Remove background model first: it is the one that finds the subject.'))
+    const graph = input.what === 'point' ? objectPrompt(image, Number(input.x) * size.width, Number(input.y) * size.height) : subjectPrompt(image, input.what)
+    const outs = await runGraph(engine.url, graph)
+    const mask = outs.find(o => /\.png$/i.test(o.filename))
+    if (!mask) throw new Error(tr('The engine finished without returning an image.'))
+    return mask.bytes
+  },
+)
 
 /**
  * Imagem que uma ferramenta recebe: { file } (do histórico) ou { image, name } (foto do PC).
@@ -1623,7 +1664,7 @@ createAction(
   const seed = newSeed()
   // PNG com canal de transparência: tipo de cor 4 ou 6 no cabeçalho.
   const graph = swapFiles(upscalePrompt({ image, factor, seed, alpha: pngHasAlpha(bytes) }), swapsNow())
-  return keepToolResult(await run(graph), { tool: 'upscale', factor, prompt: title, seed, model: UPSCALE_MODEL, graph, startImage: image })
+  return keepToolResult(await run(graph), { tool: 'upscale', factor, prompt: title, seed, model: UPSCALE_MODEL, graph, startImage: image, parent: entry?.file })
   },
 )
 
@@ -1637,7 +1678,7 @@ createAction(
   const { entry, bytes, title } = toolSource(input)
   const image = await uploadImage(bytes, 'frames_fundo', entry ? 200 : 25)
   const graph = cutoutPrompt(image)
-  return keepToolResult(await run(graph), { tool: 'cutout', prompt: title, seed: 0, model: CUTOUT_MODEL, graph, startImage: image })
+  return keepToolResult(await run(graph), { tool: 'cutout', prompt: title, seed: 0, model: CUTOUT_MODEL, graph, startImage: image, parent: entry?.file })
   },
 )
 
@@ -1731,6 +1772,8 @@ createAction(
     startImage: image,
     startSize: [width, height],
     mask: paintFile,
+    // De qual resultado do histórico veio (refazer mantém o mesmo): a faixa de versões e o Ctrl+Z andam por aqui.
+    parent: old ? old.parent : source?.entry?.file,
   })
   },
 )
@@ -1747,11 +1790,11 @@ function redoOf(input, tool) {
 /** A imagem que a ferramenta recebe, já na pasta de entrada, e o tamanho dela. @param {any} input @param {Entry | null} old @param {string} prefix */
 async function kleinSource(input, old, prefix) {
   const info = await requireKlein(tr('Download FLUX.2 Klein first: it is the model that expands and relights.'))
-  if (old?.startImage && old.startSize) return { image: old.startImage, size: old.startSize, title: old.prompt }
+  if (old?.startImage && old.startSize) return { image: old.startImage, size: old.startSize, title: old.prompt, parent: old.parent }
   const source = toolSource(input)
   const size = /** @type {[number, number]} */ (source.entry ? [source.entry.width, source.entry.height] : [Number(input?.width), Number(input?.height)])
   if (!(size[0] > 0) || !(size[1] > 0) || size[0] * size[1] > MAX_PIXELS) throw new Error(tr('This image is too large for this tool.'))
-  return { image: await uploadImage(source.bytes, prefix, source.entry ? 200 : 25), size, title: source.title }
+  return { image: await uploadImage(source.bytes, prefix, source.entry ? 200 : 25), size, title: source.title, parent: source.entry?.file }
 }
 
 createAction(
@@ -1759,19 +1802,21 @@ createAction(
   {
     name: 'tools.expand',
     description:
-      'Expand an image: more scene around it, in a new format (1:1, 4:3, 3:4, 16:9, 9:16) or with more space in the same format (more). text: what goes in the new area (optional). again: an earlier expansion to redo with a new seed. FLUX.2 Klein.',
+      'Expand an image: more scene around it, in a new format (1:1, 4:3, 3:4, 16:9, 9:16) or with more space in the same format (more). text: what goes in the new area (optional). anchor: where the original stays (center, a side or a corner such as top-left; the new scene grows on the other side). again: an earlier expansion to redo with a new seed. FLUX.2 Klein.',
     risk: 'create',
     args: ['...'],
-    input: obj({ ...sourceFields, format: oneOf([...EXPAND_FORMATS]), text: str(1000), again: str(300) }),
+    input: obj({ ...sourceFields, format: oneOf([...EXPAND_FORMATS]), anchor: oneOf([...EXPAND_ANCHORS]), text: str(1000), again: str(300) }),
   },
   async (input, { job: { run, english } }) => {
     const old = redoOf(input, 'expand')
-    const { image, size, title } = await kleinSource(input, old, 'frames_expandir')
+    const { image, size, title, parent } = await kleinSource(input, old, 'frames_expandir')
     const format = old?.expand?.format ?? (EXPAND_FORMATS.includes(input?.format) ? input.format : 'more')
+    // Onde a original fica (refazer mantém o de antes).
+    const anchor = old ? (old.expand?.anchor ?? 'center') : EXPAND_ANCHORS.includes(input?.anchor) ? input.anchor : 'center'
     const text = old ? (old.expand?.text ?? '') : String(input?.text ?? '').trim().slice(0, 1000)
     const sent = old ? (old.expand?.english ?? text) : text ? await english(text, EDIT_TEMPLATE) : ''
     const seed = newSeed()
-    const graph = expandPrompt({ image, encoder: (await editFiles()).encoder, text: sent, seed, plan: expandPlan(size[0], size[1], format) })
+    const graph = expandPrompt({ image, encoder: (await editFiles()).encoder, text: sent, seed, plan: expandPlan(size[0], size[1], format, anchor) })
     return keepToolResult(await run(graph), {
       tool: 'expand',
       prompt: title,
@@ -1781,7 +1826,8 @@ createAction(
       graph,
       startImage: image,
       startSize: size,
-      expand: { format, text, ...(sent !== text ? { english: sent } : {}) },
+      expand: { format, ...(anchor !== 'center' ? { anchor } : {}), text, ...(sent !== text ? { english: sent } : {}) },
+      parent,
     })
   },
 )
@@ -1790,20 +1836,21 @@ createAction(
   'frames:relight',
   {
     name: 'tools.relight',
-    description: `Relight an image: the same picture with other lighting. light: ${LIGHT_NAMES.join(', ')}; or text: the light described in words. again: an earlier relight to redo with a new seed. FLUX.2 Klein.`,
+    description: `Relight an image: the same picture with other lighting. light: ${LIGHT_NAMES.join(', ')}; or text: the light described in words. from: where the main light comes from (left, right, top, front, behind), optional. again: an earlier relight to redo with a new seed. FLUX.2 Klein.`,
     risk: 'create',
     args: ['...'],
-    input: obj({ ...sourceFields, light: oneOf([...LIGHT_NAMES]), text: str(500), again: str(300) }),
+    input: obj({ ...sourceFields, light: oneOf([...LIGHT_NAMES]), from: oneOf([...LIGHT_FROM]), text: str(500), again: str(300) }),
   },
   async (input, { job: { run, english } }) => {
     const old = redoOf(input, 'relight')
     const light = old ? (old.light?.name ?? null) : LIGHT_NAMES.includes(input?.light) ? input.light : null
     const text = old ? (old.light?.text ?? '') : String(input?.text ?? '').trim().slice(0, 500)
+    const from = old ? (old.light?.from ?? null) : LIGHT_FROM.includes(input?.from) ? input.from : null
     if (!light && !text) throw new Error(tr('Pick a light or describe one.'))
-    const { image, size, title } = await kleinSource(input, old, 'frames_luz')
+    const { image, size, title, parent } = await kleinSource(input, old, 'frames_luz')
     const sent = light ? '' : old ? (old.light?.english ?? text) : await english(text, EDIT_TEMPLATE)
     const seed = newSeed()
-    const graph = relightPrompt({ image, encoder: (await editFiles()).encoder, light, text: sent, seed, width: size[0], height: size[1] })
+    const graph = relightPrompt({ image, encoder: (await editFiles()).encoder, light, text: sent, seed, width: size[0], height: size[1], from })
     return keepToolResult(await run(graph), {
       tool: 'relight',
       prompt: title,
@@ -1813,7 +1860,8 @@ createAction(
       graph,
       startImage: image,
       startSize: size,
-      light: { name: light, text: light ? '' : text, ...(!light && sent !== text ? { english: sent } : {}) },
+      light: { name: light, text: light ? '' : text, ...(!light && sent !== text ? { english: sent } : {}), ...(from ? { from } : {}) },
+      parent,
     })
   },
 )

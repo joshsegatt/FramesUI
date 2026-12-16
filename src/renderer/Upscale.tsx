@@ -1,6 +1,6 @@
 // Ampliar: o botão com a escolha de 2x ou 4x (e o download na primeira vez) e a comparação com a original.
 import { ArrowsOutSimple } from '@phosphor-icons/react'
-import { useEffect, useRef, type PointerEvent, type UIEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type UIEvent } from 'react'
 import { gbs } from './fit'
 import { downloadText } from '../engine/speed.mjs'
 import { tr } from '../i18n.mjs'
@@ -112,6 +112,57 @@ export function Compare({ before, after, label, width, height, alt }: { before: 
     <div className="compare">
       {pane(left, before, tr('Original'))}
       {pane(right, after, label)}
+    </div>
+  )
+}
+
+/**
+ * Antes e depois um sobre o outro, com uma cortina: arrastar (ou as setas do teclado) mostra mais de um ou de outro. Para o que
+ * muda no lugar (Editar, Trocar a luz, Remover fundo); no Ampliar fica o lado a lado, que mostra o detalhe no tamanho real.
+ */
+export function Wipe({ before, after, label, width, height, alt, cutout = false }: { before: string; after: string; label: string; width: number; height: number; alt: string; cutout?: boolean }) {
+  const [at, setAt] = useState(50)
+  const box = useRef<HTMLDivElement>(null)
+  const drag = useRef(false)
+  const move = (clientX: number) => {
+    const r = box.current?.getBoundingClientRect()
+    if (r) setAt(Math.min(100, Math.max(0, ((clientX - r.left) / r.width) * 100)))
+  }
+  return (
+    <div
+      className="wipe"
+      ref={box}
+      style={{ '--r': width / height, '--at': `${at}%` } as CSSProperties}
+      onPointerDown={e => {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        drag.current = true
+        move(e.clientX)
+      }}
+      onPointerMove={e => drag.current && move(e.clientX)}
+      onPointerUp={() => (drag.current = false)}
+      onPointerCancel={() => (drag.current = false)}
+    >
+      <img src={after} alt={`${label}: ${alt}`} draggable={false} data-cutout={cutout || undefined} />
+      <img className="wipe-before" src={before} alt={`${tr('Original')}: ${alt}`} draggable={false} />
+      <div
+        className="wipe-handle"
+        role="slider"
+        tabIndex={0}
+        aria-label={tr('Before and after')}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(at)}
+        aria-valuetext={tr('{0}% original', Math.round(at))}
+        onKeyDown={e => {
+          const step = e.shiftKey ? 10 : 2
+          const next = e.key === 'ArrowLeft' ? at - step : e.key === 'ArrowRight' ? at + step : e.key === 'Home' ? 0 : e.key === 'End' ? 100 : null
+          if (next === null) return
+          e.preventDefault()
+          setAt(Math.min(100, Math.max(0, next)))
+        }}
+      />
+      <span className="compare-tag wipe-tag-before">{tr('Original')}</span>
+      <span className="compare-tag wipe-tag-after">{label}</span>
     </div>
   )
 }

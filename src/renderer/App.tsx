@@ -33,7 +33,7 @@ import produto from './assets/styles/produto.jpg'
 import realista from './assets/styles/realista.jpg'
 import retrato from './assets/styles/retrato.jpg'
 import { FlowEditor } from './flow/FlowEditor'
-import { Editor, paintPng, type Stroke } from './Editor'
+import { Editor, grayToAlpha, paintPng, type SelectWhat, type Stroke } from './Editor'
 import { Mark3D } from './Mark3D'
 import { NavIcon, type NavIconName } from './NavIcon'
 import { Showcase } from './Showcase'
@@ -45,9 +45,10 @@ import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { newRun, onRunEvent, runState, STAGES, type Run } from './queue'
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
 import { cellOf, installedModels, liveRivals, MAX_COMPARE, settled, sharedSeed, toggleRival, TPL, type Slot } from './compare'
-import { Compare, UpscaleButton } from './Upscale'
+import { Compare, UpscaleButton, Wipe } from './Upscale'
 import { getLang, LANGS, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { downloadText, paceText } from '../engine/speed.mjs'
+import { versionsOf } from './versions'
 import { VIDEO_SIZES } from '../engine/video.mjs'
 import { MAX_REFS } from '../engine/reference.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
@@ -55,7 +56,7 @@ import { LoopButton } from './Loop'
 import { AgentChat, liveTurns, type AgentTurn } from './AgentChat'
 import { ExpandIcon, ExpandMenu, openMenu, RelightIcon, RelightMenu } from './Retouch'
 import { AgentAsks, AgentsSettings } from './Agents'
-import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, ExpandFormat, GenerateParams, Light, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import type { AppInfo, AppRequest, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'agent' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
@@ -288,15 +289,49 @@ export function App() {
   // Ampliar: o modelo dele, a comparação com a original e a foto do PC aberta no palco.
   const [upscaler, setUpscaler] = useState<UpscaleInfo | null>(null)
   const [comparing, setComparing] = useState(true)
+  // Versões do resultado aberto (src/renderer/versions.ts): a faixa embaixo da legenda e o Ctrl+Z da tela.
+  const versionsRef = useRef<{ chain: Entry[]; next: Entry[] } | null>(null)
+  useEffect(() => {
+    const on = (e: globalThis.KeyboardEvent) => {
+      const v = versionsRef.current
+      const typing = e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement
+      if (!v || typing || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return
+      const to = e.shiftKey ? v.next.at(-1) : v.chain.at(-2)
+      if (!to) return
+      e.preventDefault()
+      openRef.current(to)
+    }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [])
+  // Segurar \ mostra a original de um resultado de ferramenta (como no Photoshop).
+  const [peek, setPeek] = useState(false)
+  useEffect(() => {
+    const typing = (e: globalThis.KeyboardEvent) => e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement
+    const down = (e: globalThis.KeyboardEvent) => e.key === '\\' && !e.repeat && !typing(e) && setPeek(true)
+    const up = (e: globalThis.KeyboardEvent) => e.key === '\\' && setPeek(false)
+    const blur = () => setPeek(false)
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', blur)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', blur)
+    }
+  }, [])
   // Remover fundo: o modelo dele e a imagem que espera o download (na primeira vez).
   const [cutter, setCutter] = useState<ToolInfo | null>(null)
   const [cutWait, setCutWait] = useState<{ from: Entry | Photo; downloading: boolean } | null>(null)
   const [photo, setPhoto] = useState<Photo | null>(null)
   // Editar: a imagem no palco com o pincel. url é uma cópia própria quando a imagem é uma foto do PC.
   const [editor, setEditor] = useState<EditInfo | null>(null)
+  // Seleção por clique no Editar (SAM 3.1): baixada na primeira vez.
+  const [picker, setPicker] = useState<{ template: string; size: number; missing: number } | null>(null)
   const moreButton = useRef<HTMLButtonElement>(null)
   const [editing, setEditing] = useState<{ from: Entry | Photo; url: string; strokes: Stroke[] } | null>(null)
   const [editText, setEditText] = useState('')
+  const [editCount, setEditCount] = useState(1)
   // Extensão para abrir em destaque na tela Extensões (vinda do editor: "este fluxo precisa da extensão X").
   const [extFocus, setExtFocus] = useState<string | null>(null)
   // Modo App: um fluxo pronto aberto no modo simples, com os controles dele no painel.
@@ -329,6 +364,8 @@ export function App() {
   // tela mostra o último desta aba. No modo simples recém-aberto, nada: o palco mostra a capa do fluxo.
   const [opening, setOpening] = useState(true)
   const current = (isVideo ? shown.video : shown.image) ?? (appActive || opening ? null : (history.find(e => (e.kind === 'video') === isVideo) ?? null))
+  // O Editar aberto tem o seu próprio Ctrl+Z (a pintura): as versões só andam com ele fechado.
+  const versions = useMemo(() => (current && !isVideo ? versionsOf(history, current.file) : null), [current, isVideo, history])
   // Imagem parada: as ferramentas de imagem (Editar, Ampliar, Remover fundo, Referência, Copiar) não valem para vídeo nem GIF.
   const still = !!current && current.kind !== 'video' && current.tool !== 'loop'
   useEffect(() => {
@@ -348,6 +385,9 @@ export function App() {
   const live = away === view ? undefined : runs.find(r => r.view === view && !r.id.startsWith('agent-'))
   // Com o editor aberto, o texto e o botão são dele.
   const editOpen = !!editing && view === 'image' && !live
+  // Só com um resultado aberto e nada por cima: nem foto do PC, nem Editar (o dele desfaz a pintura), nem comparação, nem
+  // geração em andamento (a pintura de uma edição que falhar fica para tentar de novo). O editor de nós tem o seu Ctrl+Z.
+  versionsRef.current = editing || photo || lineupOpen || live || view !== 'image' ? null : versions
   // A grade da comparação toma o palco da aba Imagem enquanto não for fechada nem trocada por outro resultado.
   const showLineup = lineupOpen && !!lineup && view === 'image' && !editOpen && !photo
   const liveState = live && runState(runs, live, status?.engine ?? 'on', status?.flow ?? 0)
@@ -455,6 +495,7 @@ export function App() {
           setUpscaler(t.upscale)
           setCutter(t.cutout)
           setEditor(t.edit)
+          setPicker(t.pick)
         })
         .catch(() => {})
         .then(() => window.api.translator())
@@ -729,7 +770,8 @@ export function App() {
   }
 
   // Ferramentas (Ampliar, Remover fundo) num resultado ou na foto do PC que está no palco.
-  async function useTool(from: Entry | Photo, title: string, label: string, call: (run: string, source: ToolSource) => Promise<Entry>): Promise<boolean> {
+  /** many: uma de várias (Editar com 2 ou 4 versões); quem chamou decide o erro e a foto no fim, se nenhuma deu certo. */
+  async function useTool(from: Entry | Photo, title: string, label: string, call: (run: string, source: ToolSource) => Promise<Entry>, many = false): Promise<boolean> {
     const saved = 'file' in from
     const run = crypto.randomUUID()
     setLineupOpen(false)
@@ -742,6 +784,7 @@ export function App() {
       finish([await call(run, saved ? { file: from.file } : { image: from.bytes, name: from.name, width: from.width, height: from.height })])
       return true
     } catch (err) {
+      if (many) return false
       setError(message(err))
       // Falhou ou foi cancelada: a foto do PC volta ao palco, em vez de sumir e precisar ser escolhida de novo.
       if (!saved) {
@@ -785,6 +828,19 @@ export function App() {
   const nameOf = (from: Entry | Photo) => ('file' in from ? from.prompt : from.name)
   const upscale = (factor: 2 | 4, from: Entry | Photo) =>
     useTool(from, tr('Upscaling'), tr('Upscale {0}x: {1}', factor, nameOf(from)), (run, source) => window.api.upscale(run, { factor, ...source }))
+  /** Seleção pelo motor no Editar: a máscara cinza vira área pintada (alfa), pronta para a pintura. */
+  async function selectIn(from: Entry | Photo, what: SelectWhat): Promise<string | null> {
+    try {
+      const source = 'file' in from ? { file: from.file } : { image: from.bytes, width: from.width, height: from.height }
+      const gray = await window.api.select(typeof what === 'string' ? { ...source, what } : { ...source, what: 'point', x: what.x, y: what.y })
+      const mask = await grayToAlpha(gray)
+      if (!mask) setError(typeof what === 'string' ? tr('Nothing to select was found in this image.') : tr('No object found there. Try clicking closer to the middle of it.'))
+      return mask
+    } catch (err) {
+      setError(message(err))
+      return null
+    }
+  }
   const startEdit = (from: Entry | Photo) => {
     closeEdit()
     setError('')
@@ -802,7 +858,15 @@ export function App() {
     const { from, strokes } = editing
     const text = editText.trim()
     const paint = await paintPng(strokes, from.width, from.height)
-    const ok = await useTool(from, tr('Editing'), tr('Edit: {0}', text), (run, source) => window.api.edit(run, { ...source, text, paint }))
+    // Várias versões: cada uma entra na fila com outra seed; basta uma dar certo para a pintura sair.
+    const many = editCount > 1
+    const runs = Array.from({ length: editCount }, () => useTool(from, tr('Editing'), tr('Edit: {0}', text), (run, source) => window.api.edit(run, { ...source, text, paint }), many))
+    const ok = (await Promise.all(runs)).some(Boolean)
+    // Nenhuma das versões saiu: o aviso e a foto do PC voltam uma vez só.
+    if (many && !ok) {
+      setError(tr('The edit did not come out. Try again.'))
+      if (!('file' in from)) setPhoto(now => now ?? { ...from, url: URL.createObjectURL(new Blob([from.bytes as BlobPart])) })
+    }
     // Falhou ou foi cancelada: a pintura e o texto continuam lá para tentar de novo.
     if (ok)
       setEditing(now => {
@@ -886,10 +950,10 @@ export function App() {
     )
   const editAgain = (entry: Entry) => void useTool(entry, tr('Editing'), tr('Edit: {0}', entry.prompt), run => window.api.edit(run, { again: entry.file }))
   // Expandir e Trocar a luz: o Klein refaz a imagem inteira; a variação usa a mesma original e o mesmo pedido.
-  const expand = (from: Entry | Photo, format: ExpandFormat, text: string) =>
-    void useTool(from, tr('Expanding'), tr('Expand: {0}', nameOf(from)), (run, source) => window.api.expand(run, { ...source, format, text }))
-  const relight = (from: Entry | Photo, light: Light | null, text: string) =>
-    void useTool(from, tr('Changing the light'), tr('Relight: {0}', nameOf(from)), (run, source) => window.api.relight(run, { ...source, light, text }))
+  const expand = (from: Entry | Photo, format: ExpandFormat, text: string, anchor: ExpandAnchor) =>
+    void useTool(from, tr('Expanding'), tr('Expand: {0}', nameOf(from)), (run, source) => window.api.expand(run, { ...source, format, text, anchor }))
+  const relight = (from: Entry | Photo, light: Light | null, text: string, lightFrom: LightFrom | null) =>
+    void useTool(from, tr('Changing the light'), tr('Relight: {0}', nameOf(from)), (run, source) => window.api.relight(run, { ...source, light, text, ...(lightFrom ? { from: lightFrom } : {}) }))
   const retouchAgain = (entry: Entry) =>
     void (entry.tool === 'expand'
       ? useTool(entry, tr('Expanding'), tr('Expand: {0}', entry.prompt), run => window.api.expand(run, { again: entry.file }))
@@ -906,7 +970,7 @@ export function App() {
           download={modelDl[editor.template]}
           onDownload={() => window.api.download(editor.template, true).catch(err => setError(message(err)))}
           onCancelDownload={() => window.api.cancelDownload(editor.template)}
-          onPick={(format, text) => expand(from, format, text)}
+          onPick={(format, text, anchor) => expand(from, format, text, anchor)}
         />
         <RelightMenu
           key={`relight-${'file' in from ? from.file : from.url}`}
@@ -915,7 +979,7 @@ export function App() {
           download={modelDl[editor.template]}
           onDownload={() => window.api.download(editor.template, true).catch(err => setError(message(err)))}
           onCancelDownload={() => window.api.cancelDownload(editor.template)}
-          onPick={(light, text) => relight(from, light, text)}
+          onPick={(light, text, lightFrom) => relight(from, light, text, lightFrom)}
         />
       </>
     )
@@ -1283,6 +1347,24 @@ export function App() {
                 </button>
               ))}
             <small>{tr('What is outside the change keeps the pixels of the original. Text between quotes is written in the image as it is.')}</small>
+            {/* Seleção por clique (SAM 3.1): um clique no objeto pinta ele inteiro. Baixa na primeira vez. */}
+            {picker && picker.missing > 0 && (
+              <div className="pick-download">
+                <span>{tr('Click to select an object')}</span>
+                {picker.template in modelDl ? (
+                  <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', tr('Click to select an object'))} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[picker.template].pct}>
+                    <span>{downloadText(modelDl[picker.template])}</span>
+                    <i style={{ width: `${modelDl[picker.template].pct}%` }} />
+                    <button className="btn small" onClick={() => window.api.cancelDownload(picker.template)}>{tr('Cancel')}</button>
+                  </div>
+                ) : (
+                  <button className="btn small" onClick={() => window.api.download(picker.template, true).catch(err => setError(message(err)))}>
+                    <Icon size={15}>{icons.download}</Icon>
+                    {tr('Download {0}', gbs(picker.size))}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         ) : appActive ? (
           <>
@@ -2303,6 +2385,7 @@ export function App() {
                   strokes={editing!.strokes}
                   onStrokes={strokes => setEditing(e => e && { ...e, strokes })}
                   onClose={closeEdit}
+                  select={{ run: what => selectIn(editing!.from, what), pick: picker?.missing === 0 }}
                 />
               ) : photo && !isVideo ? (
                 <figure className="result" key={photo.url}>
@@ -2361,7 +2444,14 @@ export function App() {
                   {current.kind === 'video' ? (
                     <video src={src(current)} controls autoPlay loop muted playsInline aria-label={current.prompt} />
                   ) : current.tool && current.startImage && comparing ? (
-                    <Compare before={inputSrc(current.startImage)} after={src(current)} label={current.tool === 'cutout' ? tr('No background') : current.tool === 'edit' ? tr('Edited') : current.tool === 'relight' ? tr('New light') : tr('Upscaled')} width={current.width} height={current.height} alt={current.prompt} />
+                    current.tool === 'upscale' ? (
+                      <Compare before={inputSrc(current.startImage)} after={src(current)} label={tr('Upscaled')} width={current.width} height={current.height} alt={current.prompt} />
+                    ) : (
+                      <Wipe cutout={current.tool === 'cutout'} before={inputSrc(current.startImage)} after={src(current)} label={current.tool === 'cutout' ? tr('No background') : current.tool === 'edit' ? tr('Edited') : current.tool === 'relight' ? tr('New light') : tr('Result')} width={current.width} height={current.height} alt={current.prompt} />
+                    )
+                  ) : peek && current.tool && current.startImage ? (
+                    // Segurando \: a original no lugar do resultado, para ver o que mudou num piscar.
+                    <img src={inputSrc(current.startImage)} alt={`${tr('Original')}: ${current.prompt}`} data-peek />
                   ) : (
                     <img src={src(current)} alt={current.prompt} data-cutout={current.tool === 'cutout' || undefined} data-loop={current.tool === 'loop' || undefined} />
                   )}
@@ -2381,6 +2471,24 @@ export function App() {
                       {current.model && `${modelLabel(current.model)} · `}
                       {facts(current)}
                     </span>
+                    {versions && (versions.chain.length > 1 || versions.next.length > 0) && (
+                      // Versões: a corrente de edições até aqui e as feitas a partir desta. Ctrl+Z volta uma, Ctrl+Shift+Z avança.
+                      <nav className="versions" aria-label={tr('Versions')}>
+                        {[...versions.chain, ...versions.next].map((e, i) => (
+                          <button
+                            key={e.file}
+                            className="version"
+                            aria-current={e.file === current.file ? 'true' : undefined}
+                            onClick={() => e.file !== current.file && openEntry(e)}
+                            title={i === 0 && !e.parent && !e.tool ? tr('Original') : e.prompt}
+                          >
+                            {/* Ampliada tem dezenas de megapixels: a miniatura usa a original, como a galeria. */}
+                            <img src={e.tool === 'upscale' && e.startImage ? inputSrc(e.startImage) : src(e)} alt="" loading="lazy" />
+                            <span>{i === 0 && !e.parent && !e.tool ? tr('Original') : i < versions.chain.length ? num(i + (versions.chain[0].parent || versions.chain[0].tool ? 1 : 0)) : '+'}</span>
+                          </button>
+                        ))}
+                      </nav>
+                    )}
                     {confirmTrash ? (
                       <span className="confirm" role="group" aria-label={tr('Confirm deletion')}>
                         {tr('Send to the Recycle Bin? You can restore it from there.')}
@@ -2402,7 +2510,7 @@ export function App() {
                           </button>
                         )}
                         {current.tool && current.tool !== 'expand' && current.startImage && (
-                          <button className="btn small" aria-pressed={comparing} onClick={() => setComparing(c => !c)}>
+                          <button className="btn small" aria-pressed={comparing} onClick={() => setComparing(c => !c)} title={tr('Hold \\ to see the original')}>
                             <Icon size={15}>{icons.compare}</Icon>
                             {tr('Compare')}
                           </button>
@@ -2562,10 +2670,20 @@ export function App() {
                   </button>
                 )}
                 {editOpen ? (
-                  <button className="btn primary" onClick={() => runEdit()} disabled={!canEdit}>
-                    <Icon>{icons.edit}</Icon>
-                    {tr('Edit')}
-                  </button>
+                  <>
+                    {/* Quantas versões da mesma edição, cada uma com outra seed: aparecem lado a lado na faixa de versões. */}
+                    <div className="tabs slide edit-count" role="group" aria-label={tr('How many versions')} style={{ '--i': [1, 2, 4].indexOf(editCount), '--n': 3 } as CSSProperties}>
+                      {[1, 2, 4].map(n => (
+                        <button key={n} aria-pressed={editCount === n} onClick={() => setEditCount(n)} title={trn(n, '{0} version', '{0} versions')}>
+                          {num(n)}
+                        </button>
+                      ))}
+                    </div>
+                    <button className="btn primary" onClick={() => runEdit()} disabled={!canEdit}>
+                      <Icon>{icons.edit}</Icon>
+                      {editCount > 1 ? tr('Edit · {0} versions', editCount) : tr('Edit')}
+                    </button>
+                  </>
                 ) : (
                 <button className="btn primary" onClick={() => generate()} disabled={!canGenerate}>
                   <Icon weight="fill">{icons.play}</Icon>

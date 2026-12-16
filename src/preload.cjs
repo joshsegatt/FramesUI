@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld('api', {
   onExtension: on('frames:extension'),
   generateVideo: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:generate-video', run, input),
   tools: call('frames:tools'),
+  select: call('frames:select'),
   edit: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:edit', run, input),
   reference: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:reference', run, input),
   loop: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:loop', run, input),

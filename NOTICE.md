@@ -23,3 +23,9 @@ The interface uses **Phosphor Icons** (@phosphor-icons/react, Phosphor Icons), l
 ## Model makers' marks
 
 The Models page shows each model maker's mark, in the one-color versions from **Lobe Icons** (@lobehub/icons-static-svg 1.107.0, LobeHub), licensed under the MIT license; the license ships with the files in `src/renderer/makers/LICENSE`. The marks themselves belong to their companies (Black Forest Labs, Alibaba, Qwen, Lightricks, Meta, Krea, Stability AI, Tencent, ByteDance, Google, Bria, NVIDIA, Ideogram, OpenAI, Microsoft, StepFun, DeepSeek, Zhipu AI, Mistral AI) and are shown only to say who made each model. FramesUI is not affiliated with or endorsed by them.
+
+## Object selection in Edit
+
+**Click to select an object** in Edit uses **SAM 3.1** (Segment Anything, Meta), downloaded the first time from Hugging Face (`Comfy-Org/sam3.1`) and run by the engine's own `SAM3_Detect` node. FramesUI does not ship the model. It is licensed under the **SAM License** (Meta), which allows commercial use and asks that its text go along with the model; the full text is in `licenses/SAM-LICENSE.txt`. Under that license, SAM may not be used for activities subject to ITAR or for end uses prohibited by trade controls, including military or warfare purposes, nuclear applications, espionage, or weapons, and not by anyone who is the target of sanctions.
+
+**Select subject** and **Select background** use **BiRefNet**, the same model as Remove background.

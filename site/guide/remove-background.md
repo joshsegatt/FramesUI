@@ -13,7 +13,7 @@ Cuts out the subject and saves a PNG with a transparent background, ready for a 
 1. Open a result, or a photo of yours.
 2. Click **⋯**, then **Remove background**. On a photo of yours, the button is right there.
 
-The squares behind the subject show what is transparent. **Compare** shows the original next to it.
+The squares behind the subject show what is transparent. **Compare** puts the original over it, with a slider you drag.
 
 The first time, it downloads the model: BiRefNet, 410 MB. After that it takes a few seconds at most.
 

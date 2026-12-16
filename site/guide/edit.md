@@ -12,9 +12,22 @@ Open a result or a photo of yours, say what should change, and only that changes
 
 1. Open an image and click **Edit**. For a photo of yours, drag it into the window or paste it with <kbd>Ctrl</kbd> + <kbd>V</kbd>.
 2. Paint the place that should change. This is optional. While you have paint on the image, a new photo you paste or drop is not opened: close Edit first, so the painting is not lost.
-3. Write the change and click **Edit**.
+3. Write the change and click **Edit**. Next to the button, **1**, **2** or **4** makes that many versions at once, each with another seed.
 
-The result goes to your history as a new image. **Compare** shows it next to the original, and **Variation** tries the same edit again.
+The result goes to your history as a new image. **Compare** puts it over the original with a slider you drag (or move with the arrow keys), and holding <kbd>\\</kbd> shows the original for as long as you hold it. **Variation** tries the same edit again.
+
+## Mark the place
+
+- **Brush** (<kbd>B</kbd>) paints; **Eraser** takes paint away. <kbd>[</kbd> and <kbd>]</kbd> change its size.
+- **Lasso** (<kbd>L</kbd>): draw around the place. **Rectangle** (<kbd>M</kbd>): drag a box. Hold <kbd>Alt</kbd> to take an area away instead.
+- **Subject** selects the main subject of the image; **Background** selects everything else. They use the Remove background model.
+- **Object**: click an object and it is selected whole. The first time, FramesUI downloads the selection model, SAM 3.1 (1.75 GB). <kbd>Alt</kbd>-click takes an object away. If the click lands between things, FramesUI says so instead of painting noise: click closer to the middle of the object.
+- **Invert** swaps the painted area and the rest: paint what should stay, invert, and edit everything else.
+- <kbd>Ctrl</kbd> + <kbd>Z</kbd> undoes the last mark.
+
+## Versions
+
+Each edit remembers which image it came from. Under the result, a strip shows the versions: the original, each edit after it and the versions made from the one that is open. Click one to open it. With Edit closed, <kbd>Ctrl</kbd> + <kbd>Z</kbd> goes back one version and <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> goes to the newest one made from it.
 
 ## With paint or without
 

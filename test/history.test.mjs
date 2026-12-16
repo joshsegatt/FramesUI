@@ -96,3 +96,14 @@ test('PNG com transparência: pelo tipo de cor do cabeçalho', async () => {
   assert.equal(pngHasAlpha(png(2)), false, 'cor sem alfa')
   assert.equal(pngHasAlpha(Uint8Array.from([0xff, 0xd8])), false, 'JPG')
 })
+
+test('versões: a corrente até o resultado e as feitas a partir dele, só com o que está no histórico', async () => {
+  const { versionsOf } = await import('../src/renderer/versions.ts')
+  // Do mais novo ao mais velho, como o histórico.
+  const h = [{ file: 'e3', parent: 'e1' }, { file: 'e2', parent: 'e1' }, { file: 'e1', parent: 'a' }, { file: 'a' }, { file: 'x', parent: 'sumiu' }, { file: 'l', parent: 'l' }]
+  assert.deepEqual(versionsOf(h, 'e2').chain.map(e => e.file), ['a', 'e1', 'e2'])
+  assert.deepEqual(versionsOf(h, 'e1').next.map(e => e.file), ['e2', 'e3'], 'na ordem em que foram feitas')
+  assert.deepEqual(versionsOf(h, 'x').chain.map(e => e.file), ['x'], 'origem que saiu do histórico')
+  assert.deepEqual(versionsOf(h, 'l').chain.map(e => e.file), ['l'], 'laço não trava')
+  assert.deepEqual(versionsOf(h, 'nada').chain, [])
+})
