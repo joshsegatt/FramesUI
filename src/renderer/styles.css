@@ -4592,6 +4592,9 @@ input[type='checkbox']:checked {
 
 /* Versões de um resultado (Original → 1 → 2): miniaturas pequenas embaixo da legenda; a aberta com o anel laranja. */
 .versions {
+  /* Linha própria, acima dos botões do resultado. */
+  flex-basis: 100%;
+  width: 100%;
   display: flex;
   justify-content: center;
   flex-wrap: wrap;

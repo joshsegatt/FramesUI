@@ -2480,11 +2480,11 @@ export function App() {
                             className="version"
                             aria-current={e.file === current.file ? 'true' : undefined}
                             onClick={() => e.file !== current.file && openEntry(e)}
-                            title={i === 0 && !e.parent ? tr('Original') : e.prompt}
+                            title={i === 0 && !e.parent && !e.tool ? tr('Original') : e.prompt}
                           >
                             {/* Ampliada tem dezenas de megapixels: a miniatura usa a original, como a galeria. */}
                             <img src={e.tool === 'upscale' && e.startImage ? inputSrc(e.startImage) : src(e)} alt="" loading="lazy" />
-                            <span>{i === 0 && !e.parent ? tr('Original') : i < versions.chain.length ? num(i + (versions.chain[0].parent ? 1 : 0)) : '+'}</span>
+                            <span>{i === 0 && !e.parent && !e.tool ? tr('Original') : i < versions.chain.length ? num(i + (versions.chain[0].parent || versions.chain[0].tool ? 1 : 0)) : '+'}</span>
                           </button>
                         ))}
                       </nav>
