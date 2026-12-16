@@ -139,7 +139,7 @@ Community node packs, only from a curated list and in a reviewed version. Frames
 
 ### Carousel
 
-Instagram posts with several slides, from a topic to the files you upload. The local text model plans the slides (the hook on the cover, one idea per slide, a call to action at the end, the caption and up to 5 hashtags); FLUX.2 Klein makes the pictures, all in the look of the cover you pick from 4 options; and FramesUI writes the text on them, so the letters are always right and stay editable. You see the post as it shows on a phone, and export `01.jpg`, `02.jpg`… in 1080×1350 with the caption. [How it works](https://joshsegatt.github.io/FramesUI/guide/carousel).
+Instagram posts with several slides, from a topic to the files you upload. The local text model plans the slides (the hook on the cover, one idea per slide, a call to action at the end, the caption and up to 5 hashtags); FLUX.2 Klein makes the pictures, all in the look of the cover you pick from 4 options; and FramesUI writes the text on them, so the letters are always right and stay editable. You see the post as it shows on a phone, and export `01.jpg`, `02.jpg`… in 1080×1350 with the caption. Safety rules run on your computer: unsafe topics are declined, a photo of a person needs their consent, and every file carries the "made with AI" mark Instagram reads. [How it works](https://joshsegatt.github.io/FramesUI/guide/carousel).
 
 ### Agent
 

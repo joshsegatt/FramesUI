@@ -14,11 +14,15 @@ A post with several slides for Instagram, from a topic to the files you upload. 
    - **4:5** (1080×1350), the feed format most posts use.
    - **1:1** (1080×1080).
    - **3:4** (1080×1440), only when you post from the Instagram app.
-3. Optional: under **Same person or product in every slide**, add a photo and say what to keep from it: the person, the product or the style.
-4. Click **Plan the slides**. In a few seconds you get the slides with their role (cover, point, quote, call to action), a title and a smaller text for each, plus the caption and up to 5 hashtags. Change anything you want.
+3. Optional: under **Same person or product in every slide**, add a photo and say what to keep from it: the person, the product or the style. For a person, tick **The person in this photo agreed to appear in the carousel** first.
+4. Click **Plan the slides**. In a few seconds you get the slides with their role (cover, point, quote, call to action), a title and a smaller text for each, the caption, up to 5 hashtags and the **Look of every picture** (medium, colors, light and mood). Change anything you want.
 5. Click **Make the cover (4 options)** and pick one. Its look goes to every slide.
 6. Click **Make N slides in the cover style**. Each slide is a new picture with the cover as its style reference.
 7. Click **Export the carousel** and choose a folder. You get `01.jpg`, `02.jpg`… in order, ready to upload, and a text file with the caption and the hashtags.
+
+## How the pictures stay together
+
+Every picture is asked for the same way: what is in it, the **Look of every picture**, which slide it is, where the empty space goes (where the text will be), and no letters, logos or watermarks. The slides after the cover get the cover as a style reference (its colors, light and technique, not its layout), so each one is a new scene in the same look.
 
 ## The text
 
@@ -30,6 +34,7 @@ A post with several slides for Instagram, from a topic to the files you upload. 
 
 ## Each slide
 
+- **Picture of this slide** shows what was asked for that picture. Change one thing at a time (in any language) and click **↻**.
 - **↻** makes that picture again with another seed. On the cover, it brings back the 4 options.
 - **↑ ↓** change the order. The cover always stays first.
 - The bin takes the slide out (a carousel keeps at least 3).
@@ -38,6 +43,15 @@ A post with several slides for Instagram, from a topic to the files you upload. 
 ## Preview
 
 On the right, the post as it shows in a phone: slide sideways to go through the slides, with the caption cut after 125 characters, as in the app.
+
+## Safety
+
+Everything runs on your computer, so the rules are in FramesUI itself, not on a server:
+
+- The text model declines topics that do not belong in a public feed (sexual content, anything suggestive with children, hate, graphic violence, self-harm, extremism, fake screenshots, documents or news, made-up scenes with real public figures) and tells you why.
+- A picture description with nudity, gore or hate symbols, or with children in private situations, is not sent to the image model, whether the text model wrote it or you did.
+- A photo of a person is used only after you confirm that the person agreed.
+- Every exported JPEG carries a "made with AI" mark in its metadata (IPTC Digital Source Type), the signal Instagram and Facebook read for their AI label. **Say in the caption that the pictures were made with AI** adds a visible line too; it is on by default. You can also turn on Instagram's own AI label when you post.
 
 ## Good to know
 

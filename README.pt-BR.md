@@ -139,7 +139,7 @@ Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. 
 
 ### Carrossel
 
-Posts do Instagram com vários slides, do tema até os arquivos para subir. O modelo de texto local planeja os slides (o gancho na capa, uma ideia por slide, uma chamada no fim, a legenda e até 5 hashtags); o FLUX.2 Klein faz as imagens, todas no visual da capa que você escolhe entre 4 opções; e o FramesUI escreve o texto nelas, então as letras saem sempre certas e continuam editáveis. Você vê o post como ele aparece no celular e exporta `01.jpg`, `02.jpg`… em 1080×1350 com a legenda. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/carousel).
+Posts do Instagram com vários slides, do tema até os arquivos para subir. O modelo de texto local planeja os slides (o gancho na capa, uma ideia por slide, uma chamada no fim, a legenda e até 5 hashtags); o FLUX.2 Klein faz as imagens, todas no visual da capa que você escolhe entre 4 opções; e o FramesUI escreve o texto nelas, então as letras saem sempre certas e continuam editáveis. Você vê o post como ele aparece no celular e exporta `01.jpg`, `02.jpg`… em 1080×1350 com a legenda. As regras de segurança rodam no seu computador: tema impróprio é recusado, foto de pessoa precisa da autorização dela e todo arquivo leva a marca "feito com IA" que o Instagram lê. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/carousel).
 
 ### Agente
 
