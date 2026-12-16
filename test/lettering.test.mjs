@@ -103,3 +103,17 @@ test('modo Texto: a letra que passa da borda pintada entra junto (o que mudou en
   assert.equal(alpha[200 * 400 + 320], 255, 'fora da pintura, mas mudou encostado nela: entra')
   assert.equal(alpha[20 * 400 + 20], 0)
 })
+
+test('Ampliar leve: Real-ESRGAN amplia 4x (2x é a metade) e é o padrão nas placas pequenas', async () => {
+  const { ganPrompt, upscalerFor } = await import('../src/engine/upscale.mjs')
+  const four = ganPrompt({ image: 'a.png', factor: 4 })
+  assert.equal(four.model.inputs.model_name, 'RealESRGAN_x4plus.safetensors')
+  assert.deepEqual(four.save.inputs.images, ['up', 0])
+  const two = ganPrompt({ image: 'a.png', factor: 2, alpha: true })
+  assert.equal(two.half.inputs.scale_by, 0.5)
+  assert.deepEqual(two.cut.inputs.alpha, ['in', 1], 'o recorte continua transparente')
+  assert.equal(upscalerFor({ vramGb: 6, seedvr2: true, gan: true }), 'gan')
+  assert.equal(upscalerFor({ vramGb: 16, seedvr2: true, gan: true }), 'seedvr2')
+  assert.equal(upscalerFor({ vramGb: 16, seedvr2: false, gan: true }), 'gan', 'só o leve no PC: ele')
+  assert.equal(upscalerFor({ vramGb: 6, seedvr2: true, gan: false }), 'seedvr2')
+})

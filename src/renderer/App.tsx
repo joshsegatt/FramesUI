@@ -238,9 +238,14 @@ export function App() {
       d => {
         setAgentMemory(d.memory)
         setAgentChats(d.chats)
+        // Só retoma a última conversa se nenhuma começou enquanto a lista chegava (senão a nova seria gravada por cima da antiga).
         if (d.last) {
-          setAgentChatId(d.last.id)
-          setAgentTurns(t => (t.length ? t : restoreTurns(d.last!.turns)))
+          const last = d.last
+          setAgentTurns(t => {
+            if (t.length) return t
+            setAgentChatId(last.id)
+            return restoreTurns(last.turns)
+          })
         }
         agentLoaded.current = true
       },
@@ -2044,7 +2049,7 @@ export function App() {
           {nav('agent', tr('Agent'), 'agent', () => {
             // Entrar no agente: ele trabalha na imagem que estava no palco, se ainda não tem uma.
             // Vídeo também (o agente faz GIF de um vídeo aberto).
-            setAgentOpen(o => o ?? current ?? null)
+            setAgentOpen(o => o ?? (current && current.tool !== 'loop' ? current : null))
             go('agent')
           })}
           {nav('carousel', tr('Carousel'), 'carousel')}
@@ -2231,7 +2236,7 @@ export function App() {
             turns={agentTurns}
             setTurns={setAgentTurns}
             open={agentOpen}
-            setOpen={setAgentOpen}
+            setOpen={entry => setAgentOpen(entry && (history.find(h => h.file === entry.file) ?? entry))}
             prefs={{ template: tplName, model: tplName ? '' : model }}
             runs={runs}
             enqueue={run => setRuns(list => [...list, run])}
@@ -2240,7 +2245,8 @@ export function App() {
               addSaved(entries)
               setAnnounce(entries[0]?.kind === 'video' ? tr('Done: video generated.') : tr('Done: image generated.'))
             }}
-            onShow={openEntry}
+            // Conversa restaurada guarda só o essencial de cada resultado: na tela vai o registro inteiro do Histórico.
+            onShow={entry => openEntry(history.find(h => h.file === entry.file) ?? entry)}
             goBack={to => {
               // Desfazer pela conversa: a corrente de versões da imagem em que o agente trabalha.
               if (!agentOpen) return null
@@ -2271,6 +2277,7 @@ export function App() {
         ) : view === 'carousel' ? (
           <Carousel
             start={carouselStart}
+            onStarted={() => setCarouselStart(null)}
             history={history}
             klein={editor}
             enqueue={run => setRuns(list => [...list, run])}

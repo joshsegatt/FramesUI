@@ -280,9 +280,11 @@ function boot() {
     const settings = readSettings()
     // Provas na RX 9070: FRAMES_VRAM_GB simula uma placa menor e FRAMES_HEADROOM_GB testa outra folga da AMD (scripts/verify-amd.mjs).
     const headroom = Number(process.env.FRAMES_HEADROOM_GB) || undefined
-    let reserve = 0
+    // A placa simulada não vai para os ajustes, então os ajustes guardam a memória real: a reserva já sai certa na primeira ligada.
+    const simulated = simulatedCard(settings.vramGb ?? 0, process.env.FRAMES_VRAM_GB)
+    let reserve = simulated.reserve
     const argsFor = (/** @type {string} */ name, /** @type {number} */ gb) => memoryArgs(memoryMode(settings.memory, gb), name, gb, { headroom, reserve })
-    let memArgs = argsFor(settings.gpu, settings.vramGb)
+    let memArgs = argsFor(settings.gpu, simulated.vramGb)
     // Extensões: o motor liga só as que o usuário ligou e cujo código bate com a versão revisada (com modo seguro).
     /** @type {string[]} */
     let extArgs = []
@@ -308,7 +310,8 @@ function boot() {
     reserve = card.reserve
     // "cuda:0 AMD Radeon RX 9070 : native" -> "AMD Radeon RX 9070"
     const gpu = String(device?.name ?? tr('Unknown graphics card')).replace(/^\w+:\d+\s+/, '').replace(/\s+:.*$/, '')
-    if (vramGb !== settings.vramGb || gpu !== settings.gpu) writeSettings({ ...readSettings(), vramGb, gpu })
+    // Placa simulada da prova (FRAMES_VRAM_GB) não fica nos ajustes: a próxima abertura normal começa com a placa de verdade.
+    if (!process.env.FRAMES_VRAM_GB && (vramGb !== settings.vramGb || gpu !== settings.gpu)) writeSettings({ ...readSettings(), vramGb, gpu })
     // Primeira vez nesta placa: só agora se sabe qual é e quanta memória tem. Se as opções certas são outras, liga de novo.
     if (argsFor(gpu, vramGb).join() !== memArgs.join()) {
       memArgs = argsFor(gpu, vramGb)
@@ -1830,6 +1833,8 @@ createAction(
   let best = null
   let seconds = 0
   let tries = 0
+  // O modelo de visão respondeu ao menos uma vez (mesmo que a resposta não sirva): o texto foi conferido.
+  let read0 = false
   for (let checked = true; tries < (lettering && checked ? MAX_TRIES : 1); ) {
     tries++
     const seed = newSeed()
@@ -1853,6 +1858,7 @@ createAction(
       // Sem modelo que enxerga: uma tentativa só, sem conferência (a tela avisa que não foi conferido).
       if (answer === null) checked = false
       else {
+        read0 = true
         read = readText(answer)
         score = read === null ? 0 : textScore(lettering, read)
         writeLog(`Edit text: try ${tries}, score ${score.toFixed(2)}.`)
@@ -1864,7 +1870,7 @@ createAction(
   if (!best) throw new Error(tr('Nothing changed in the image. Try saying it another way, or paint the place.'))
   // Modo Texto conferido e nenhuma tentativa chegou perto: melhor dizer do que devolver a imagem sem o texto. (Uma placa de madeira
   // no meio do céu: o Klein põe a placa num muro, fora da pintura, e a colagem fica sem nada.)
-  if (lettering && best.read !== null && best.score < 0.5) throw new Error(tr('The text did not come out in the painted place. Paint a place where text fits, like a wall, a sign or a shirt, or describe it another way.'))
+  if (lettering && read0 && best.score < 0.5) throw new Error(tr('The text did not come out in the painted place. Paint a place where text fits, like a wall, a sign or a shirt, or describe it another way.'))
   const { seed, graph, found } = best
   const size = { width: plan.width, height: plan.height }
   const patch = await uploadImage(new Uint8Array(nativeImage.createFromBitmap(Buffer.from(found.patch), size).toPNG()), 'frames_colagem')
@@ -1889,7 +1895,8 @@ createAction(
   const changedFile = changed && (await uploadImage(grayPng(changed.data, changed.width, changed.height), 'frames_mudou'))
   return keepToolResult({ outputs: done.outputs, seconds: seconds + done.seconds }, {
     tool: 'edit',
-    prompt: text,
+    // Sem estilo, o título do resultado é o texto escrito (lista, busca e versões não ficam em branco).
+    prompt: text || `“${lettering}”`,
     ...(sent && sent !== text ? { english: sent } : {}),
     seed,
     steps: EDIT_STEPS,
@@ -1899,7 +1906,7 @@ createAction(
     startSize: [width, height],
     mask: paintFile,
     ...(changedFile ? { changed: changedFile } : {}),
-    ...(lettering ? { lettering: { text: lettering, read: best.read, ok: best.read === null ? null : best.score === 1, tries } } : {}),
+    ...(lettering ? { lettering: { text: lettering, read: best.read, ok: read0 ? best.score === 1 : null, tries } } : {}),
     // De qual resultado do histórico veio (refazer mantém o mesmo): a faixa de versões e o Ctrl+Z andam por aqui.
     parent: old ? old.parent : source?.entry?.file,
   })

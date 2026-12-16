@@ -78,6 +78,8 @@ export interface Entry {
   startImage?: string | null
   /** Resultado do histórico de onde a ferramenta partiu (versões do Editar). */
   parent?: string
+  /** Feito no caminho de um passo do Agente (o recorte antes do fundo novo): entra no Histórico, mas não é o resultado do passo. */
+  byproduct?: boolean
   /** Carrossel: de qual carrossel e em que posição saiu. */
   carousel?: string
   slide?: number

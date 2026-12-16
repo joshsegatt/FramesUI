@@ -387,9 +387,13 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     patch(id, { state: 'running', at: start, error: undefined, failedAt: undefined })
     const made: (Entry[] | null)[] = plan.steps.map((_, k) => prior[k] ?? null)
     /** A imagem (ou o vídeo) de um passo anterior para o passo i: com várias, a pessoa escolhe, ou o agente (com "rodar sem perguntar"). */
+    /** O que já foi escolhido de cada passo (uma referência a mais que parte do mesmo passo não pergunta de novo). */
+    const chosenOf = new Map<number, Entry>()
     const fromStep = async (i: number, step: AgentStep, n: number, video: boolean): Promise<Entry | null> => {
       const pool = (made[n - 1] ?? []).filter(e => (e.kind === 'video') === video)
       if (pool.length < 2) return pool[0] ?? null
+      const before = chosenOf.get(n)
+      if (before && pool.includes(before)) return before
       let choice: number | 'agent' | 'stop' = 'agent'
       if (!auto) {
         patch(id, { at: i, choosing: { step: i, from: n - 1 } })
@@ -410,7 +414,9 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         }))
       }
       patch(id, t => ({ picked: (t.picked ?? []).map((p, k) => (k === n - 1 ? best : p)) }))
-      return pool[best] ?? pool[0]
+      const chosen = pool[best] ?? pool[0]
+      chosenOf.set(n, chosen)
+      return chosen
     }
     /** O arquivo de uma imagem do plano: a aberta, um resultado do pedido anterior ou a escolhida de um passo. */
     const fileOf = async (i: number, step: AgentStep, from: AgentStep['from'], video = false) =>
@@ -462,7 +468,10 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         enqueue(newRun(runId, step.tool === 'video' ? 'video' : 'image', tr('Agent: {0}', stepText(step, false))))
         patch(id, t => ({ at: i, runIds: (t.runIds ?? []).map((r, k) => (k === i ? runId : r)) }))
         try {
-          return [await window.api.agentStep(runId, { step, source, template: prefs.template, model: prefs.model, extra, pins: plan.pins ?? [] })].flat()
+          const all = [await window.api.agentStep(runId, { step, source, template: prefs.template, model: prefs.model, extra, pins: plan.pins ?? [] })].flat()
+          const extraMade = all.filter(e => e.byproduct)
+          if (extraMade.length) onResults(extraMade)
+          return all.filter(e => !e.byproduct)
         } finally {
           leave(runId)
           patch(id, t => ({ runIds: (t.runIds ?? []).map((r, k) => (k === i ? null : r)) }))
@@ -474,7 +483,9 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         // Com "rodar sem perguntar" e um passo que muda a imagem, confere antes de seguir: se não saiu, tenta de novo uma vez.
         if (auto && info?.sees && CHECKED.includes(step.tool) && i < plan.steps.length - 1) {
           patch(id, t => ({ activity: [...(t.activity ?? []), { kind: 'check', state: 'run', text: tr('Checking step {0}', num(i + 1)) }] }))
-          const seen = await window.api.agentReview({ request, steps: [stepText(step, false)], files: entries.map(e => e.file), turn: '' }).catch(() => null)
+          // O pedido inteiro tem passos que ainda não rodaram: a conferência é só sobre este passo.
+          const about = [stepText(step, false), step.prompt ?? step.change ?? step.words ?? step.scene ?? ''].filter(Boolean).join(': ')
+          const seen = await window.api.agentReview({ request: about, steps: [stepText(step, false)], files: entries.map(e => e.file), turn: '' }).catch(() => null)
           const ok = !seen || seen.ok
           patch(id, t => ({
             activity: (t.activity ?? []).map(a => (a.kind === 'check' && a.state === 'run' ? { ...a, state: ok ? 'done' : 'fail', text: ok ? tr('Step {0} came out right', num(i + 1)) : tr('Step {0} did not come out right: trying again', num(i + 1)) } : a)),
@@ -485,7 +496,8 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
           }
         }
         made[i] = entries
-        const last = entries.find(e => e.kind !== 'video')
+        // GIF e WebP animado não são imagem para o próximo passo (o motor leria os quadros): a aberta continua a de antes.
+        const last = entries.find(e => e.kind !== 'video' && e.tool !== 'loop')
         if (last) setOpen(last)
         patch(id, t => ({ results: (t.results ?? []).map((r, k) => (k === i ? entries : r)) }))
       } catch (err) {
@@ -498,6 +510,8 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     // Confere o que saiu: só com modelo que enxerga.
     if (!info?.sees) return
     const files = made.flat().flatMap(e => (e ? [e.file] : []))
+    // Plano que não fez nada para olhar (abrir o Carrossel, voltar a uma versão): nada a conferir.
+    if (!files.length || plan.steps.every(s => s.tool === 'carousel' || s.tool === 'back')) return
     patch(id, t => ({ reviewing: true, reviewText: '', activity: [...(t.activity ?? []), { kind: 'review', state: 'run', text: tr('Checking the result') }] }))
     const review = await window.api.agentReview({ request, steps: plan.steps.map(s => stepText(s, false)), files, turn: id }).catch(() => null)
     patch(id, t => ({

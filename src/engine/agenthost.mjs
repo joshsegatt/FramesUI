@@ -312,11 +312,17 @@ export function agentHost(deps) {
         if (paint) call.input.paint = paint
       }
       // Fundo novo: precisa de um recorte. Se o passo parte de uma imagem que não é recorte, recorta antes (fica no Histórico também).
-      if (call.cutFirst && entry?.tool !== 'cutout') {
-        const cut = /** @type {Entry} */ (await actions.call('tools.cutout', { file }, { origin: 'agent', job, confirm: askWindow }))
-        call.input.file = cut.file
+      // Um fundo novo sobre outro fundo novo parte do mesmo recorte (recortar a imagem composta apagaria o fundo que se quer trocar).
+      /** @type {Entry | null} */
+      let made = null
+      if (call.cutFirst && entry?.tool === 'backdrop' && entry.parent && keptEntry(entry.parent)?.tool === 'cutout') call.input.file = entry.parent
+      else if (call.cutFirst && entry?.tool !== 'cutout') {
+        made = /** @type {Entry} */ (await actions.call('tools.cutout', { file }, { origin: 'agent', job, confirm: askWindow }))
+        call.input.file = made.file
       }
-      return actions.call(call.name, call.input, { origin: 'agent', job, confirm: askWindow })
+      const result = await actions.call(call.name, call.input, { origin: 'agent', job, confirm: askWindow })
+      // O recorte feito no caminho vai para o Histórico da tela também (byproduct: não é o resultado do passo).
+      return made ? [result, { ...made, byproduct: true }] : result
     },
   )
 

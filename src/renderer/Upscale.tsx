@@ -26,9 +26,10 @@ interface Props {
  * disponível no motor, a escolha some. O modelo escolhido que falta mostra o download dele.
  */
 export function UpscaleButton({ width, height, info, downloads, onPick, onDownload, onCancelDownload }: Props) {
-  const [engine, setEngine] = useState<Upscaler>(() => (info?.light && info.gan ? 'gan' : 'seedvr2'))
+  // null até a pessoa escolher: o padrão sai da placa quando as informações chegam (no primeiro desenho ainda não chegaram).
+  const [engine, setEngine] = useState<Upscaler | null>(null)
   if (!info) return null
-  const pick = info.gan ? engine : 'seedvr2'
+  const pick = info.gan ? (engine ?? (info.light ? 'gan' : 'seedvr2')) : 'seedvr2'
   const tool = pick === 'gan' && info.gan ? info.gan : info
   const download = downloads[tool.template]
   return (
