@@ -1,0 +1,302 @@
+// @ts-check
+// FramesUI MCP, o lado do app (src/engine/mcp.mjs, src/mcp/): agentes de fora (Claude Code, Claude Desktop, Cursor…) usam as ações
+// do registro por um named pipe, só depois de provar o token guardado na pasta de configurações. Desligado por padrão. Ler e criar
+// passam; baixar, apagar e mudar ajustes esperam a pessoa permitir na janela. Gerações entram na mesma fila da janela e aparecem nela.
+// O processo principal (main.mjs) entrega aqui o que é dele: a janela, o registro de ações, a fila e o histórico.
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import nodeNet from 'node:net'
+import path from 'node:path'
+import { app, nativeImage } from 'electron'
+import { inEnglish, tr } from '../i18n.mjs'
+import { acceptLink, dropToken, newToken, pipeName, readLines, readToken, writeLine } from '../mcp/link.mjs'
+import { ActionError, bool, check, obj, str } from './actions.mjs'
+import { createMcpServer, hints, unsafeTarget } from './mcp.mjs'
+
+/** @typedef {import('./history.mjs').Entry} Entry */
+const MAX_ACTIVITY = 200
+/** Quanto a janela espera a pessoa responder um pedido do agente: sem resposta, nega. */
+const ASK_MS = 2 * 60_000
+/** Ligações abertas ao mesmo tempo (agentes e tentativas). */
+const MAX_LINKS = 8
+/** @typedef {{ at: number, tool: string, outcome: string, ms: number, message?: string }} Activity */
+
+/**
+ * Liga o MCP ao app: registra as ações da página Agentes e devolve como ligar e desligar o servidor.
+ * @param {{
+ *   data: string, userData: string, formats: string[],
+ *   writeLog: (line: string) => void, send: (channel: string, payload: unknown) => void,
+ *   getWin: () => import('electron').BrowserWindow | undefined, showWindow: () => void,
+ *   actions: ReturnType<typeof import('./actions.mjs').createActions>, creates: Set<string>, action: (channel: string, def: any, fn: (input: any) => any) => void,
+ *   startCreate: (runId: unknown, fn: (job: any) => Promise<unknown>) => Promise<unknown>,
+ *   startWork: () => void, endWork: () => void,
+ *   readHistory: () => Entry[], outputFile: (name: unknown) => string, forScreen: (list: Entry[]) => unknown[],
+ *   readSettings: () => { mcp: boolean }, writeSettings: (s: any) => void,
+ * }} deps
+ */
+export function mcpHost({ data, userData, formats, writeLog, send, getWin, showWindow, actions, creates, action, startCreate, startWork, endWork, readHistory, outputFile, forScreen, readSettings, writeSettings }) {
+  const activityFile = path.join(data, 'mcp-activity.json')
+  /** @returns {Activity[]} */
+  const readActivity = () => {
+    try {
+      const list = JSON.parse(readFileSync(activityFile, 'utf8'))
+      return Array.isArray(list) ? list.slice(0, MAX_ACTIVITY) : []
+    } catch {
+      return []
+    }
+  }
+  /** @type {Activity[] | null} */
+  let activity = null
+  /** @param {string} tool @param {string} outcome @param {number} ms @param {string} [message] */
+  const noteActivity = (tool, outcome, ms, message) => {
+    activity ??= readActivity()
+    const item = { at: Date.now(), tool, outcome, ms, ...(message ? { message: message.slice(0, 300) } : {}) }
+    activity.unshift(item)
+    activity.length = Math.min(activity.length, MAX_ACTIVITY)
+    try {
+      mkdirSync(data, { recursive: true })
+      writeFileSync(activityFile, JSON.stringify(activity))
+    } catch {
+      // disco cheio: a lista fica só na memória
+    }
+    writeLog(`MCP: ${tool} ${outcome} in ${ms} ms${message ? `: ${message.slice(0, 200)}` : ''}`)
+    send('frames:agent-activity', item)
+  }
+
+  /** Entrada do pedido para mostrar na janela: sem os bytes das fotos e curta. @param {unknown} input */
+  const shortInput = input =>
+    JSON.stringify(input, (_k, v) => (v instanceof Uint8Array ? `<${v.length} bytes>` : typeof v === 'string' && v.length > 200 ? `${v.slice(0, 200)}…` : v))?.slice(0, 600) ?? ''
+  /** @type {Map<string, (ok: boolean) => void>} */
+  const asks = new Map()
+  /**
+   * O agente pediu algo que só a pessoa decide: um cartão na janela, que vem para a frente. Sem janela ou sem resposta, nega.
+   * @param {Omit<import('./actions.mjs').ActionDef, 'handler'>} def @param {any} input
+   */
+  function askWindow(def, input) {
+    const win = getWin()
+    if (!win || win.isDestroyed()) return false
+    const id = randomUUID()
+    // Inteiro, sem cortar: é o que a pessoa está permitindo (unsafeTarget já recusou nome com caminho ou caractere escondido).
+    const what = String(input?.name ?? input?.file ?? input?.id ?? input?.setting ?? '')
+    const title =
+      def.risk === 'download'
+        ? tr('An agent wants to download {0}', what)
+        : def.risk === 'destructive'
+          ? tr('An agent wants to delete {0}', what)
+          : tr('An agent wants to change a setting: {0}', def.name)
+    showWindow()
+    win.flashFrame(true)
+    send('frames:agent-ask', { id, risk: def.risk, title, action: def.name, detail: shortInput(input) })
+    return new Promise(resolve => {
+      const timer = setTimeout(() => finish(false), ASK_MS)
+      /** @param {boolean} ok */
+      const finish = ok => {
+        clearTimeout(timer)
+        asks.delete(id)
+        send('frames:agent-ask-done', { id })
+        writeLog(`MCP: the person ${ok ? 'allowed' : 'did not allow'} ${def.name}.`)
+        resolve(ok)
+      }
+      asks.set(id, finish)
+    })
+  }
+
+  /** Entradas do histórico num resultado (uma ou várias). @param {unknown} result @returns {Entry[]} */
+  const entriesOf = result => /** @type {Entry[]} */ ([result].flat().filter(e => e && typeof e === 'object' && 'file' in e && 'at' in e && 'seed' in e))
+  /** Para o agente: sem o pedido ao motor e com o caminho do arquivo (ele roda neste PC, com a mesma pessoa). @param {Entry} e */
+  const forAgent = e => {
+    const { graph: _, ...rest } = e
+    return { ...rest, path: outputFile(e.file) }
+  }
+  let agentRuns = 0
+  /**
+   * Chama uma ação para o agente: as que geram entram na fila da janela (e aparecem nela); o erro volta em inglês.
+   * @param {string} name @param {any} input
+   */
+  async function mcpCall(name, input) {
+    startWork()
+    try {
+      /** @type {import('./actions.mjs').CallContext} */
+      const ctx = { origin: 'mcp', confirm: askWindow }
+      // O alvo que a pessoa vê no cartão é o que a ação usa: nada de caminho escondido no nome (revisão de segurança).
+      const unsafe = unsafeTarget(name, input)
+      if (unsafe) throw new ActionError('invalid', `Invalid input for ${name}: ${unsafe}`, [unsafe])
+      if (!creates.has(name)) return await actions.call(name, input, ctx)
+      // Entrada errada não chega a aparecer na fila.
+      const def = actions.list().find(d => d.name === name)
+      const errors = def ? check(def.input, input) : []
+      if (errors.length) throw new ActionError('invalid', `Invalid input for ${name}: ${errors.join('; ')}`, errors)
+      const run = `agent-${Date.now().toString(36)}-${++agentRuns}`
+      const about = String(input?.prompt ?? input?.text ?? input?.name ?? input?.file ?? '').slice(0, 200)
+      send('frames:agent-run', { run, view: name === 'video.generate' ? 'video' : 'image', label: tr('Agent: {0}', about) })
+      try {
+        const result = await startCreate(run, job => actions.call(name, input, { ...ctx, job }))
+        send('frames:agent-done', { run, entries: forScreen(entriesOf(result)) })
+        return result
+      } catch (err) {
+        send('frames:agent-done', { run, error: err instanceof Error ? err.message : String(err) })
+        throw err
+      }
+    } catch (err) {
+      if (err instanceof Error) err.message = inEnglish(err.message)
+      throw err
+    } finally {
+      endWork()
+    }
+  }
+  /** @param {string} _name @param {unknown} result @returns {import('./mcp.mjs').Content[]} */
+  const present = (_name, result) => {
+    const entries = entriesOf(result)
+    const value = entries.length ? (Array.isArray(result) ? entries.map(forAgent) : forAgent(entries[0])) : result
+    return [{ type: 'text', text: value === undefined ? 'Done.' : JSON.stringify(value) }]
+  }
+  /** Miniatura de um resultado para o agente enxergar: no máximo 1024 px, em JPEG. @param {string} file */
+  async function thumbnail(file) {
+    let image = /\.(png|jpe?g)$/i.test(file) ? nativeImage.createFromPath(file) : nativeImage.createEmpty()
+    if (image.isEmpty()) image = await nativeImage.createThumbnailFromPath(file, { width: 1024, height: 1024 })
+    const { width, height } = image.getSize()
+    const scale = Math.min(1, 1024 / Math.max(width, height, 1))
+    if (scale < 1) image = image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'good' })
+    return image.toJPEG(85).toString('base64')
+  }
+  /** @type {import('./mcp.mjs').ExtraTool[]} */
+  const agentTools = [
+    {
+      name: 'history_search',
+      description: 'Find results in the FramesUI history, newest first: text in the prompt or model, kind, favorites. Each entry has the path of its file.',
+      risk: 'read',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', maxLength: 200 },
+          kind: { enum: ['image', 'video'] },
+          favorites: { type: 'boolean' },
+          limit: { type: 'integer', minimum: 1, maximum: 50 },
+          offset: { type: 'integer', minimum: 0 },
+        },
+        additionalProperties: false,
+      },
+      run: args => {
+        const query = String(args?.query ?? '').toLowerCase().trim()
+        const found = readHistory().filter(
+          e =>
+            (!args?.kind || (e.kind ?? 'image') === args.kind) /* imagem não tem kind */ &&
+            (!args?.favorites || e.fav) &&
+            (!query || [e.prompt, e.english, e.model, e.file].some(s => String(s ?? '').toLowerCase().includes(query))),
+        )
+        const offset = Math.max(0, Math.round(Number(args?.offset)) || 0)
+        const limit = Math.min(50, Math.max(1, Math.round(Number(args?.limit)) || 20))
+        return [{ type: 'text', text: JSON.stringify({ total: found.length, offset, entries: found.slice(offset, offset + limit).map(forAgent) }) }]
+      },
+    },
+    {
+      name: 'history_image',
+      description: 'Look at a result from the history (a video shows its first frame), with its details.',
+      risk: 'read',
+      inputSchema: { type: 'object', properties: { file: { type: 'string', maxLength: 300 } }, required: ['file'], additionalProperties: false },
+      run: async args => {
+        const name = path.basename(String(args?.file ?? ''))
+        const entry = readHistory().find(e => e.file === name)
+        if (!entry || !existsSync(outputFile(name))) throw new Error('That result is not in the history.')
+        return [
+          { type: 'image', data: await thumbnail(outputFile(name)), mimeType: 'image/jpeg' },
+          { type: 'text', text: JSON.stringify(forAgent(entry)) },
+        ]
+      },
+    },
+  ]
+
+  /** @type {import('node:net').Server | null} */
+  let mcpServer = null
+  /** Ligações abertas e as já provadas (agentes ligados). */
+  const mcpSockets = new Set()
+  const mcpLinked = new Set()
+  const tellLinks = () => send('frames:agent-links', mcpLinked.size)
+  function startMcp() {
+    if (mcpServer) return
+    if (!readToken(userData)) newToken(userData)
+    const server = nodeNet.createServer(socket => {
+      if (mcpSockets.size >= MAX_LINKS) return socket.destroy()
+      mcpSockets.add(socket)
+      socket.on('error', () => {})
+      socket.on('close', () => {
+        mcpSockets.delete(socket)
+        if (mcpLinked.delete(socket)) tellLinks()
+      })
+      const token = readToken(userData)
+      if (!token) return socket.destroy()
+      acceptLink(socket, token).then(
+        () => {
+          mcpLinked.add(socket)
+          tellLinks()
+          writeLog('MCP: an agent connected.')
+          const mcp = createMcpServer({ defs: () => actions.list(), tips: hints(formats), extra: agentTools, call: mcpCall, present, onCall: noteActivity, version: app.getVersion() })
+          readLines(
+            socket,
+            msg =>
+              void mcp
+                .handle(msg)
+                .then(reply => reply && !socket.destroyed && writeLine(socket, reply))
+                .catch(err => writeLog(`MCP: ${err instanceof Error ? err.message : String(err)}`)),
+            err => {
+              writeLog(`MCP: ${err.message}`)
+              socket.destroy()
+            },
+          )
+        },
+        err => writeLog(`MCP: connection refused (${err.message})`),
+      )
+    })
+    server.on('error', err => {
+      writeLog(`MCP: ${err.message}`)
+      if (mcpServer === server) mcpServer = null
+    })
+    server.listen(pipeName(userData))
+    mcpServer = server
+    writeLog('MCP: on.')
+  }
+  function stopMcp() {
+    mcpServer?.close()
+    mcpServer = null
+    for (const s of mcpSockets) /** @type {import('node:net').Socket} */ (s).destroy()
+    mcpSockets.clear()
+    mcpLinked.clear()
+    // Ponte já configurada não liga mais até a pessoa ligar de novo (um token novo).
+    dropToken(userData)
+    for (const finish of asks.values()) finish(false)
+    writeLog('MCP: off.')
+  }
+  /** Como ligar um agente: o trecho para o arquivo de configuração e a linha do Claude Code, com os caminhos deste PC. */
+  function mcpSetup() {
+    // No app instalado a ponte fica fora do pacote (asarUnpack): o executável em modo Node lê o arquivo direto.
+    const script = path.join(import.meta.dirname, '..', 'mcp', 'stdio.mjs').replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`)
+    /** @type {Record<string, string>} */
+    const env = { ELECTRON_RUN_AS_NODE: '1', FRAMES_MCP_DIR: userData, ...(app.isPackaged ? {} : { FRAMES_MCP_APP: app.getAppPath() }) }
+    const json = JSON.stringify({ mcpServers: { framesui: { command: process.execPath, args: [script], env } } }, null, 2)
+    const claude = `claude mcp add framesui --scope user ${Object.entries(env)
+      .map(([k, v]) => `-e "${k}=${v}"`)
+      .join(' ')} -- "${process.execPath}" "${script}"`
+    return { json, claude }
+  }
+  const agentsState = () => ({ on: readSettings().mcp, links: mcpLinked.size, setup: mcpSetup(), activity: (activity ??= readActivity()).slice(0, 50) })
+  action('frames:agents', { name: 'agents.state', description: 'Whether outside agents (MCP) are on, how to connect one, and what they did.', risk: 'read', ui: true, input: obj() }, agentsState)
+  action(
+    'frames:set-agents',
+    { name: 'agents.set', description: 'Turn outside agents (MCP) on or off.', risk: 'system', ui: true, args: ['on'], input: obj({ on: bool }, ['on']) },
+    ({ on }) => {
+      writeSettings({ ...readSettings(), mcp: !!on })
+      if (on) startMcp()
+      else stopMcp()
+      return agentsState()
+    },
+  )
+  action(
+    'frames:agent-answer',
+    { name: 'agents.answer', description: "Answer an outside agent's request in the window: allow or not.", risk: 'system', ui: true, args: ['id', 'ok'], input: obj({ id: str(64), ok: bool }, ['id', 'ok']) },
+    ({ id, ok }) => {
+      asks.get(String(id))?.(ok === true)
+    },
+  )
+  // askWindow: o FramesUI Agent da janela também pergunta à pessoa pelo mesmo cartão; close: fechar o app.
+  return { startMcp, stopMcp, askWindow, close: () => mcpServer?.close() }
+}
