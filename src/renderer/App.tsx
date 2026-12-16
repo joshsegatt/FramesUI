@@ -57,11 +57,11 @@ import { VIDEO_SIZES } from '../engine/video.mjs'
 import { MAX_REFS } from '../engine/reference.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
 import { LoopButton } from './Loop'
-import { AgentChat, liveTurns, type AgentTurn } from './AgentChat'
+import { AgentChat, keptTurns, liveTurns, restoreTurns, type AgentTurn } from './AgentChat'
 import { BackdropMenu, ExpandIcon, ExpandMenu, openMenu, RelightIcon, RelightMenu } from './Retouch'
 import { changedView } from './changed'
 import { AgentAsks, AgentsSettings } from './Agents'
-import type { AppInfo, AppRequest, Backdrop, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
@@ -232,6 +232,41 @@ export function App() {
   // O que o agente faz enquanto pensa chega aqui, e não na página Agente: ela fecha quando a pessoa abre um resultado.
   useEffect(() => window.api.onAgentLive(ev => setAgentTurns(all => liveTurns(all, ev))), [])
   const [agentOpen, setAgentOpen] = useState<Entry | null>(null)
+  // O que o agente lembra e as conversas guardadas (data/frames-agent.json): a conversa volta ao abrir o app.
+  const [agentMemory, setAgentMemory] = useState<string[]>([])
+  const [agentChats, setAgentChats] = useState<AgentChatInfo[]>([])
+  const [agentChatId, setAgentChatId] = useState<string>(() => crypto.randomUUID())
+  const agentLoaded = useRef(false)
+  useEffect(() => {
+    window.api.agentChats().then(
+      d => {
+        setAgentMemory(d.memory)
+        setAgentChats(d.chats)
+        if (d.last) {
+          setAgentChatId(d.last.id)
+          setAgentTurns(t => (t.length ? t : restoreTurns(d.last!.turns)))
+        }
+        agentLoaded.current = true
+      },
+      () => (agentLoaded.current = true),
+    )
+  }, [])
+  // Guarda a conversa e a memória a cada mudança, com uma folga (o texto ao vivo muda muitas vezes por segundo).
+  useEffect(() => {
+    if (!agentLoaded.current) return
+    const t = setTimeout(() => {
+      const turns = keptTurns(agentTurns)
+      const title = agentTurns.find(x => x.role === 'person')?.text.slice(0, 80) ?? ''
+      void window.api
+        .agentChatSave({ id: agentChatId, title, turns, memory: agentMemory })
+        .then(() => window.api.agentChats())
+        .then(d => setAgentChats(d.chats))
+        .catch(() => {})
+    }, 800)
+    return () => clearTimeout(t)
+  }, [agentTurns, agentMemory, agentChatId])
+  // Tema que o Agente mandou para o Carrossel.
+  const [carouselStart, setCarouselStart] = useState<{ brief: string; slides?: number; at: number } | null>(null)
   const [format, setFormat] = useState('16:9')
   const [quality, setQuality] = useState<'draft' | 'full'>('full')
   const [steps, setSteps] = useState(25)
@@ -2012,7 +2047,8 @@ export function App() {
           )}
           {nav('agent', tr('Agent'), 'agent', () => {
             // Entrar no agente: ele trabalha na imagem que estava no palco, se ainda não tem uma.
-            setAgentOpen(o => o ?? (current && current.kind !== 'video' && !current.tool?.includes('loop') ? current : null))
+            // Vídeo também (o agente faz GIF de um vídeo aberto).
+            setAgentOpen(o => o ?? current ?? null)
             go('agent')
           })}
           {nav('carousel', tr('Carousel'), 'carousel')}
@@ -2209,9 +2245,36 @@ export function App() {
               setAnnounce(entries[0]?.kind === 'video' ? tr('Done: video generated.') : tr('Done: image generated.'))
             }}
             onShow={openEntry}
+            goBack={to => {
+              // Desfazer pela conversa: a corrente de versões da imagem em que o agente trabalha.
+              if (!agentOpen) return null
+              const { chain } = versionsOf(history, agentOpen.file)
+              const target = to === 'original' ? chain[0] : chain.at(-2)
+              return target && target.file !== agentOpen.file ? target : null
+            }}
+            openCarousel={(brief, slides) => {
+              setCarouselStart({ brief, slides, at: Date.now() })
+              go('carousel')
+            }}
+            memory={agentMemory}
+            setMemory={setAgentMemory}
+            chats={agentChats.filter(x => x.id !== agentChatId)}
+            onOpenChat={id =>
+              void window.api.agentChat({ id }).then(ch => {
+                if (!ch) return
+                setAgentChatId(ch.id)
+                setAgentTurns(restoreTurns(ch.turns))
+              })
+            }
+            onNewChat={() => {
+              setAgentChatId(crypto.randomUUID())
+              setAgentTurns([])
+            }}
+            onDeleteChat={id => void window.api.agentChatDelete({ id }).then(() => setAgentChats(all => all.filter(x => x.id !== id)))}
           />
         ) : view === 'carousel' ? (
           <Carousel
+            start={carouselStart}
             history={history}
             klein={editor}
             enqueue={run => setRuns(list => [...list, run])}

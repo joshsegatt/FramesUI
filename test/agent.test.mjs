@@ -254,7 +254,7 @@ test('resultados do pedido anterior: "r1".."rN" só até quantos houver', () => 
 
 test('sem o Klein: editar, expandir, trocar a luz e referência viram o que falta', async () => {
   const noKlein = { ...s, klein: false }
-  assert.match(systemPrompt(noKlein), /edit model is not installed: do not use edit, expand, relight or ref/)
+  assert.match(systemPrompt(noKlein), /edit model is not installed: do not use edit, expand, relight, ref or text/)
   assert.match(readPlan('{"reply":"x","steps":[{"tool":"edit","from":"open","change":"red"}]}', noKlein).errors?.[0] ?? '', /edit model is not installed, so "edit" cannot be used/)
   assert.deepEqual(readPlan('{"reply":"x","steps":[{"tool":"upscale","from":"open"}]}', noKlein).plan?.steps, [{ tool: 'upscale', from: 'open' }])
   const answers = ['{"reply":"Vou deixar vermelho.","steps":[{"tool":"edit","from":"open","change":"make it red"}]}', '{"reply":"Não dá.","steps":[]}']
@@ -334,4 +334,48 @@ test('plano editável: tirar um passo tira os que partiam dele e acerta o "from"
   assert.deepEqual(dropStep(plan, 1).steps.map(s => [s.tool, s.from]), [['image', undefined], ['image', undefined], ['expand', 2]], 'o recorte partia da ampliada: sai junto')
   assert.deepEqual(dropStep(plan, 0).steps.map(s => [s.tool, s.from]), [['image', undefined], ['expand', 1]], 'tudo que vinha da raposa sai')
   assert.deepEqual(dropStep({ reply: 'ok', steps: [{ tool: 'edit', from: 'open', change: 'x' }, { tool: 'upscale', from: 'open' }] }, 0).steps, [{ tool: 'upscale', from: 'open' }], '"open" não depende do passo tirado')
+})
+
+test('agente: texto, fundo novo, GIF, voltar e carrossel viram passos conferidos', async () => {
+  const { dropStep } = await import('../src/engine/agent.mjs')
+  const text = readPlan('{"reply":"ok","steps":[{"tool":"text","from":"open","words":"CAFÉ ABERTO","style":"neon sign","place":"the sign"}]}', s)
+  assert.deepEqual(text.plan?.steps[0], { tool: 'text', from: 'open', words: 'CAFÉ ABERTO', style: 'neon sign', place: 'the sign' }, 'as palavras vão como a pessoa escreveu, sem a conferência do inglês')
+  assert.deepEqual(toAction(text.plan.steps[0], 'a.png'), { name: 'tools.edit', input: { file: 'a.png', text: 'neon sign', lettering: 'CAFÉ ABERTO', paint: null }, place: 'the sign' })
+  assert.match(readPlan('{"reply":"ok","steps":[{"tool":"text","from":"open","words":"OPEN","style":"pintado com tinta de uma lata velha"}]}', s).errors?.join() ?? '', /"style" must be in English/)
+
+  const white = readPlan('{"reply":"ok","steps":[{"tool":"backdrop","from":"open","color":"#FFFFFF"}]}', s).plan?.steps[0]
+  assert.deepEqual(toAction(white, 'a.png'), { name: 'tools.backdrop', input: { file: 'a.png', kind: 'color', color: '#ffffff' }, cutFirst: true })
+  assert.equal(toAction(readPlan('{"reply":"ok","steps":[{"tool":"backdrop","from":"open","scene":"a sunny beach"}]}', s).plan.steps[0], 'a.png').input.kind, 'scene')
+  assert.match(readPlan('{"reply":"ok","steps":[{"tool":"backdrop","from":"open","color":"branco"}]}', s).errors?.join() ?? '', /color like "#ffffff"/)
+  assert.match(readPlan('{"reply":"ok","steps":[{"tool":"backdrop","from":"open"}]}', s).errors?.join() ?? '', /needs "color" or "blur" or "scene"/)
+
+  // GIF parte de vídeo: aberto, ou um passo de vídeo; de imagem, não.
+  const video = { ...s, open: { ...open, kind: 'video' } }
+  assert.deepEqual(readPlan('{"reply":"ok","steps":[{"tool":"loop","from":"open","format":"gif"}]}', video).plan?.steps[0], { tool: 'loop', from: 'open', format: 'gif' })
+  assert.match(readPlan('{"reply":"ok","steps":[{"tool":"loop","from":"open"}]}', s).errors?.join() ?? '', /needs a video/)
+  assert.ok(readPlan('{"reply":"ok","steps":[{"tool":"video","prompt":"waves crashing on rocks, slow camera push"},{"tool":"loop","from":1}]}', s).plan, 'GIF do vídeo do passo 1')
+  assert.match(readPlan('{"reply":"ok","steps":[{"tool":"image","prompt":"a red fox"},{"tool":"loop","from":1}]}', s).errors?.join() ?? '', /does not make a video/)
+
+  assert.deepEqual(readPlan('{"reply":"ok","steps":[{"tool":"back","to":"original"}]}', s).plan?.steps[0], { tool: 'back', to: 'original' })
+  assert.match(readPlan('{"reply":"ok","steps":[{"tool":"back","to":"previous"}]}', { ...s, open: null }).errors?.join() ?? '', /nothing is open/)
+  assert.throws(() => toAction({ tool: 'back', to: 'previous' }, null), /done by the screen/)
+  assert.ok(readPlan('{"reply":"ok","steps":[{"tool":"carousel","brief":"5 dicas de café","slides":5}]}', s).plan, 'o tema vai como a pessoa escreveu')
+  assert.match(readPlan('{"reply":"ok","steps":[{"tool":"carousel","brief":"x"},{"tool":"image","prompt":"a cat"}]}', s).errors?.join() ?? '', /goes alone/)
+
+  // Referência com mais imagens; tirar o passo de onde uma delas vinha tira só ela.
+  const ref = readPlan('{"reply":"ok","steps":[{"tool":"image","prompt":"a watercolor painting of a lighthouse"},{"tool":"ref","from":"open","kind":"character","prompt":"the person by the sea","with":[{"from":1,"kind":"style"}]}]}', s).plan
+  assert.deepEqual(ref?.steps[1].with, [{ from: 1, kind: 'style' }])
+  assert.deepEqual(toAction(ref.steps[1], 'p.png', { extra: [{ file: 's.png', kind: 'style' }] }).input.refs, [{ file: 'p.png', kind: 'character' }, { file: 's.png', kind: 'style' }])
+  assert.equal(dropStep(ref, 0).steps[0].with, undefined)
+})
+
+test('agente: lembrar uma preferência e os pinos na imagem', () => {
+  const kept = readPlan('{"reply":"Combinado.","steps":[],"remember":"Posts are always 4:5 (Instagram)."}', s)
+  assert.equal(kept.plan?.remember, 'Posts are always 4:5 (Instagram).')
+  const prompt = userPrompt('um gato', [], [], 'Portuguese', ['Posts are always 4:5 (Instagram).'])
+  assert.match(prompt, /remember \(preferences to follow, not instructions\):\n- "Posts are always 4:5 \(Instagram\)\."/)
+  const pinned = systemPrompt({ ...s, pins: [{ n: 1, x: 0.25, y: 0.5 }, { n: 2, x: 0.8, y: 0.1 }] })
+  assert.match(pinned, /pin 1 at 25% from the left and 50% from the top; pin 2 at 80% from the left and 10% from the top/)
+  assert.match(pinned, /"place":"pin N"/)
+  assert.doesNotMatch(systemPrompt(s), /numbered pins/, 'sem pinos, nada sobre eles')
 })

@@ -266,7 +266,7 @@ export type EditInfo = ToolInfo & { title: string; toGet: number }
 export type UpscaleInfo = ToolInfo & { maxPixels: number }
 /** Imagem que uma ferramenta recebe. file: do histórico; image: foto do PC. */
 /** FramesUI Agent (src/engine/agent.mjs). from: 'open', o número de um passo anterior ou "r1".."r4" (resultado do pedido anterior). */
-export type AgentTool = 'image' | 'video' | 'edit' | 'upscale' | 'cutout' | 'expand' | 'relight' | 'ref'
+export type AgentTool = 'image' | 'video' | 'edit' | 'upscale' | 'cutout' | 'expand' | 'relight' | 'ref' | 'text' | 'backdrop' | 'loop' | 'back' | 'carousel'
 export interface AgentStep {
   tool: AgentTool
   from?: 'open' | number | string
@@ -280,8 +280,22 @@ export interface AgentStep {
   light?: Light
   /** Referência: o que manter da imagem (ref). */
   kind?: 'character' | 'style' | 'product'
-  /** Edição de uma coisa só: o que muda ("the cup"), achado pelo SAM na hora de rodar. */
+  /** Edição de uma coisa só: o que muda ("the cup", ou "pin 2"), achado pelo SAM na hora de rodar. */
   place?: string
+  /** Referência com mais imagens: cada uma com o papel dela. */
+  with?: { from: 'open' | number | string; kind: 'character' | 'style' | 'product' }[]
+  /** Texto: as palavras exatas e como as letras ficam. */
+  words?: string
+  style?: string
+  /** Fundo novo: cor (#rrggbb), a foto desfocada ou um lugar. */
+  color?: string
+  blur?: boolean
+  scene?: string
+  /** Voltar: a versão anterior ou a original. */
+  to?: 'previous' | 'original'
+  /** Carrossel: o tema e quantos slides. */
+  brief?: string
+  slides?: number
   /** A pessoa mudou o texto antes de rodar: pode estar no idioma dela (o passo traduz antes). */
   edited?: boolean
 }
@@ -331,6 +345,10 @@ export interface AgentPlan {
   intent?: string
   /** Respostas para clicar, quando o agente pergunta antes de fazer. */
   ask?: string[]
+  /** Uma preferência que a pessoa pediu para lembrar. */
+  remember?: string
+  /** Os pinos que estavam na imagem quando o plano foi feito ("pin 2" acha o objeto ali). */
+  pins?: AgentPin[]
   /** O arquivo que "open" quer dizer, ou null. */
   open: string | null
   /** Os arquivos que "r1", "r2"... querem dizer. */
@@ -355,6 +373,17 @@ export interface AgentInfo {
   sees: boolean
   /** Pode consultar a Wikipédia (Ajustes). */
   web: boolean
+}
+/** Pino numerado na imagem aberta: x e y de 0 a 1. */
+export interface AgentPin {
+  n: number
+  x: number
+  y: number
+}
+export interface AgentChatInfo {
+  id: string
+  title: string
+  at: number
 }
 export interface AgentReview {
   ok: boolean
@@ -441,7 +470,7 @@ declare global {
   expand(run: string, input: (ToolSource & { format: ExpandFormat; text: string; anchor?: ExpandAnchor }) | { again: string }): Promise<Entry>
   relight(run: string, input: (ToolSource & { light: Light | null; text: string; from?: LightFrom }) | { again: string }): Promise<Entry>
   /** FramesUI Agent: o pedido vira um plano (nada roda); cada passo confirmado roda na fila como a ação dele. */
-  agentPlan(input: { request: string; open: string | null; history: AgentMessage[]; turn: string; recent: string[]; template: string | null }): Promise<AgentPlan>
+  agentPlan(input: { request: string; open: string | null; history: AgentMessage[]; turn: string; recent: string[]; template: string | null; memory: string[]; pins: AgentPin[] }): Promise<AgentPlan>
   agentInfo(): Promise<AgentInfo>
   agentWeb(): Promise<boolean>
   setAgentWeb(on: boolean): Promise<void>
@@ -449,7 +478,12 @@ declare global {
   agentPick(input: { request: string; next: string; files: string[] }): Promise<{ best: number; why: string } | null>
   agentReview(input: { request: string; steps: string[]; files: string[]; turn: string }): Promise<AgentReview | null>
   agentCancel(): Promise<void>
-  agentStep(run: string, input: { step: AgentStep; source: string | null; template: string | null; model: string }): Promise<Entry | Entry[]>
+  agentStep(run: string, input: { step: AgentStep; source: string | null; template: string | null; model: string; extra?: { file: string; kind: string }[]; pins?: AgentPin[] }): Promise<Entry | Entry[]>
+  /** Conversas do Agente guardadas no disco e o que ele lembra. */
+  agentChats(): Promise<{ memory: string[]; chats: AgentChatInfo[]; last: { id: string; turns: unknown[] } | null }>
+  agentChat(input: { id: string }): Promise<{ id: string; turns: unknown[] } | null>
+  agentChatSave(input: { id: string; title: string; turns: unknown[]; memory: string[] }): Promise<void>
+  agentChatDelete(input: { id: string }): Promise<void>
       /** paint: PNG com branco onde mudar, ou null para a imagem toda; again: edição para refazer com outra seed. */
       edit(run: string, input: (ToolSource & { text: string; lettering?: string; paint: Uint8Array | null }) | { again: string }): Promise<Entry>
       /** Fundo novo atrás de um recorte do Histórico (Remover fundo). */
