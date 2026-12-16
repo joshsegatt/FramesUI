@@ -236,7 +236,9 @@ try {
   for (let i = 0; i < 240 && (history().length < before + 2 || shown() === start); i++) await sleep(500)
   await sleep(1500)
   console.log('fila de 2 com a janela minimizada:', history().length - before, 'imagens,', shown() - start, 'aviso(s)')
-  fail(history().length === before + 2 && shown() - start === 1, 'Deveria sair um aviso só, no fim da fila.')
+  // Na falha, o que o log diz do aviso (o Windows pode segurar avisos com Não incomodar, por exemplo de madrugada).
+  const why = log().split('\n').filter(l => /Windows notification/.test(l)).slice(-3).join(' | ') || 'nenhuma linha de aviso no log'
+  fail(history().length === before + 2 && shown() - start === 1, `Deveria sair um aviso só, no fim da fila. Log: ${why}`)
 
   // Escrito em português: o modelo recebeu inglês, com o trecho entre aspas intacto, e a tela mostra os dois.
   const [made] = history()
@@ -260,7 +262,7 @@ try {
   const calm = shown()
   // Tradução desligada em Ajustes: o texto vai como foi escrito.
   await nav('Ajustes')
-  await js(`[...document.querySelectorAll('.settings .tpl-ready input')][0].click()`)
+  await js(`(() => { const i = [...document.querySelectorAll('.settings .switch input')].find(i => /traduzir/i.test(i.closest('label')?.innerText ?? '')); if (!i) throw new Error('Interruptor sumiu: Traduzir em Ajustes'); i.click() })()`)
   await sleep(300)
   await shot('68-ajustes-traducao')
   await nav('Início')

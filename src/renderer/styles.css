@@ -114,9 +114,14 @@ body {
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--s3);
+  background: transparent;
   border-radius: 99px;
   border: 3px solid transparent;
+  background-clip: content-box;
+}
+/* A barra aparece só com o mouse sobre a área que rola. */
+:hover::-webkit-scrollbar-thumb {
+  background: var(--s3);
   background-clip: content-box;
 }
 
@@ -678,8 +683,9 @@ h2 {
   font-variant-numeric: tabular-nums;
 }
 button.reading {
-  padding: 8px 12px;
-  border-radius: var(--r-s);
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 99px;
   transition: color 0.2s var(--ease), background 0.2s var(--ease);
 }
 button.reading:hover,
@@ -1056,7 +1062,7 @@ button.reading[data-on] svg {
 }
 
 .panel-title {
-  margin: 2px 4px -8px;
+  margin: 2px 0 -8px;
   color: var(--text-2);
   font-size: 13px;
   font-weight: 600;
@@ -1499,8 +1505,11 @@ button.reading[data-on] svg {
 }
 
 /* Ações do resultado: 3 à vista, o resto no menu "Mais". */
-.btn.icon-only {
-  padding-inline: 8px;
+.btn.icon-only,
+.btn.small.icon-only {
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
 }
 .menu {
   inset: auto;
@@ -2181,8 +2190,14 @@ button.reading[data-on] svg {
   position: relative;
   transition: background 0.2s var(--ease);
 }
-.modes button + button {
-  box-shadow: inset 0 1px 0 var(--line);
+.modes button + button::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 44px;
+  right: 14px;
+  height: 1px;
+  background: var(--line);
 }
 /* Marcador de rádio desenhado: anel vazio, e o escolhido com miolo laranja. */
 .modes button::before {
@@ -2407,6 +2422,9 @@ label.model-card:hover > svg {
   white-space: nowrap;
 }
 .model-card small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   /* Sobre a peça clara, o cinza mais fraco fica abaixo de 4,5:1. */
   color: var(--text-2);
@@ -3590,7 +3608,8 @@ input[type='checkbox']:checked {
   align-content: start;
   gap: 26px;
   min-height: 0;
-  padding: 10px 6px 28px 2px;
+  padding: 16px 6px 28px 2px;
+  mask-image: linear-gradient(transparent, #000 16px, #000 calc(100% - 24px), transparent);
   overflow-y: auto;
   list-style: none;
   scrollbar-gutter: stable;
@@ -3601,7 +3620,7 @@ input[type='checkbox']:checked {
   display: grid;
   justify-items: center;
   gap: 12px;
-  padding: clamp(24px, 9vh, 96px) 8px 8px;
+  padding: clamp(12px, 6vh, 64px) 8px 8px;
   text-align: center;
   animation: agent-in 0.6s var(--ease) both;
 }
@@ -3659,7 +3678,7 @@ input[type='checkbox']:checked {
   font-size: 14px;
   transition: background 0.2s var(--ease), color 0.2s var(--ease);
 }
-.agent-suggestions button span {
+.agent-suggestions button > span:not(.agent-tool) {
   flex: 1;
 }
 .agent-suggestions .go {
@@ -4224,6 +4243,9 @@ input[type='checkbox']:checked {
   color: var(--text-3);
   font-size: 12.5px;
 }
+.agent-open > .btn {
+  margin-left: auto;
+}
 .agent-open img,
 .agent-open video {
   width: 34px;
@@ -4376,4 +4398,33 @@ input[type='checkbox']:checked {
   .shimmer {
     color: var(--text-2);
   }
+}
+
+/* Plano esperando o clique: as cores das ferramentas aparecem inteiras (é quando a pessoa lê o plano); apagadas só durante a execução. */
+.agent-turn[data-state='ready'] .agent-tool[data-state='wait'] {
+  opacity: 1;
+  filter: none;
+}
+.agent-turn[data-state='ready'] .agent-step b {
+  color: var(--text);
+}
+/* Executar e Cancelar do plano na mesma linha de altura (40 e 36, como Gerar e Cancelar no compositor). */
+.agent-actions .btn.small {
+  min-height: 36px;
+  padding: 6px 16px;
+  font-size: 13px;
+}
+/* Fila mais larga e com os Cancelar quietos: o relevo volta na linha sob o mouse. */
+.queue-pop {
+  width: 380px;
+}
+.queue-pop li .btn.small {
+  background: none;
+  box-shadow: none;
+  color: var(--text-2);
+}
+.queue-pop li:hover .btn.small {
+  background: var(--raised);
+  box-shadow: var(--raised-shadow);
+  color: var(--text);
 }

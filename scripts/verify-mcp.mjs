@@ -96,7 +96,7 @@ try {
   agent.notify('notifications/initialized')
   console.log('initialize:', init.result.serverInfo.title, init.result.serverInfo.version, init.result.protocolVersion)
   fail(init.result.serverInfo.name === 'framesui' && !/comfy/i.test(JSON.stringify(init)), 'A resposta do initialize está errada.')
-  await waitFor('agente ligado na tela', `document.querySelector('.agent-links')?.innerText === '1 agente ligado'`, 10)
+  await waitFor('agente ligado na tela', `document.querySelector('.agent-links')?.innerText === '1 agente conectado'`, 10)
   const tools = (await agent.ask('tools/list')).result.tools.map(t => t.name)
   console.log(`ferramentas (${tools.length}):`, tools.join(', '))
   for (const t of ['image_generate', 'image_models', 'history_search', 'history_image', 'tools_upscale', 'models_download']) fail(tools.includes(t), `Faltou a ferramenta ${t}.`)

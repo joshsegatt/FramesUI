@@ -390,7 +390,7 @@ Controles com peso físico: o que se aperta tem volume e reflexo, o que se preen
 
 ### Chips
 - **Interruptor:** liga e desliga uma opção ("Rodar os planos sem perguntar", "Permitir agentes de fora"): trilho de 32×20 em `s3`, polegar branco de 16px que desliza; ligado, trilho em `accent`. O rótulo fica ao lado, em 13px `text-2`.
-- **Leitura da fila:** texto plano à direita da barra superior, sem material: ícone e "Fila" em `text-2` (13px, 600), contagem em `text` tabular. Não é clicável, por isso não tem relevo.
+- **Fila:** à direita da barra superior, uma pílula de 36px sem material: ícone e "Fila" em `text-2` (13px, 600), contagem em `text` tabular; hover e aberta, fundo `s2`. Abre o popover da Fila (380px), onde o Cancelar de cada pedido fica quieto e ganha relevo na linha sob o mouse.
 
 ### Cards / Containers
 - **Palco:** laje com canto de 22px, conteúdo recortado. Mostra um de três estados: arte de abertura com título, geração em andamento ou resultado.
@@ -426,7 +426,7 @@ Controles com peso físico: o que se aperta tem volume e reflexo, o que se preen
 ### Agente
 - **Conversa:** coluna de leitura. A pessoa em pílula à direita; o agente com avatar de 28px em relevo (um arco laranja gira em volta enquanto ele pensa ou roda), o registro do que fez, a resposta ao vivo e o plano.
 - **Ferramenta:** quadrado de 24px com canto de 8px: o ícone da ferramenta em duotone, na cor da família, sobre um véu dela a 14% e um fio dela a 24% (pensar: trilho e fio `line`). No registro, 20px com canto de 6px.
-- **Estados do passo:** esperando a 55% e menos saturado; rodando com o ícone respirando e um arco laranja que corre em volta do quadrado; pronto com o selo laranja de visto (13px) no canto de baixo; falhou com o selo vermelho de X, sem tremer. Tudo para com movimento reduzido.
+- **Estados do passo:** com o plano esperando o clique, as cores inteiras (é quando a pessoa lê o plano); esperando durante a execução, a 55% e menos saturado; rodando com o ícone respirando e um arco laranja que corre em volta do quadrado; pronto com o selo laranja de visto (13px) no canto de baixo; falhou com o selo vermelho de X, sem tremer. Tudo para com movimento reduzido.
 - **Pergunta de volta:** as respostas como botões pequenos logo abaixo da frase; "Tentar de novo" e "Tentar de novo do passo N" no mesmo molde.
 
 ### Opções de formato
@@ -439,6 +439,7 @@ Enquanto gera, o palco mostra a prévia ao vivo da imagem (contida, canto de 14p
 Faixa ancorada na base do palco, a 16px das bordas: canto de 10px, padding 10px 14px, texto `danger` de 13px sobre o fundo derivado de `danger`. Texto selecionável.
 
 ### Superfícies do navegador
+- **Barra de rolagem:** o polegar some até o mouse passar sobre a área que rola; então aparece em `s3`, 4px dentro do trilho de 10px.
 Seleção de texto em `accent` a 35%, cursor em `accent`, barra de rolagem de 10px com polegar `s3` em pílula. Texto da interface não é selecionável, exceto mensagens de erro e metadados do resultado.
 
 ### Movimento
