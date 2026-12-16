@@ -78,6 +78,13 @@ const DRAW = {
       </g>
     </>
   ),
+  carousel: (
+    <>
+      <rect className="soft line" x="7.6" y="5" width="9" height="13.5" rx="2" />
+      <path d="M5 7.3v9M19.2 7.3v9" />
+      <path className="dot" d="M10.6 21h.01M12.1 21h.01M13.6 21h.01" />
+    </>
+  ),
   flow: (
     <>
       <path className="wire" d="M8.3 12h2.2a2 2 0 0 0 2-2V8.6a2 2 0 0 1 2-2h.9M10.5 12a2 2 0 0 1 2 2v1.4a2 2 0 0 0 2 2h.9" />
