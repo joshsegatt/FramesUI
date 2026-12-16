@@ -27,19 +27,24 @@ const freePort = () =>
  */
 export const memoryMode = (setting, vramGb) => (setting === 'auto' ? (vramGb > 0 && vramGb <= 8 ? 'economy' : 'max') : setting)
 
+/** Folga da AMD em GB: 2 nas placas de até 8 GB, metade nas maiores, até 8. @param {number} vramGb */
+export const amdHeadroom = vramGb => (vramGb <= 8 ? 2 : Math.min(8, vramGb / 2))
+
 /**
  * Opções do motor por modo. Economia: pesos em fp8 (metade da memória, perda pequena de detalhe) e modo de pouca VRAM
  * (só age onde a memória dinâmica do motor não funciona). O motor já tira da placa o que não cabe nos dois modos.
  * Placa AMD: no Windows o motor não vê a memória que os outros programas usam, enche a placa e ela transborda para a
  * memória do PC, muito mais lenta. Metade da placa fica de folga, até 8 GB (medido: imagem de 24-43 s cai para 8,5 s na
- * RX 9070 de 16 GB). Na NVIDIA o motor já conta os outros programas.
+ * RX 9070 de 16 GB), menos nas de até 8 GB, que ficam com 2 GB: medido na RX 9070 simulada em 8 GB (2026-12-16), imagem e edição
+ * em 33 s e 12 s com 2 GB contra 39 s e 14 s com metade da placa (4 GB). Na de 12 GB, metade (6 GB) segue a melhor: 33 e 12 s
+ * contra 42 e 20 s com 2 GB. Na NVIDIA o motor já conta os outros programas.
  * headroom: a folga da AMD em GB, quando a prova escolhe outra (FRAMES_HEADROOM_GB); reserve: GB que o motor deixa de usar, para
  * a prova simular uma placa menor (FRAMES_VRAM_GB).
  * @param {'economy' | 'max'} mode @param {string} [gpu] @param {number} [vramGb] @param {{ headroom?: number, reserve?: number }} [test]
  */
 export const memoryArgs = (mode, gpu = '', vramGb = 0, test = {}) => [
   ...(mode === 'economy' ? ['--fp8_e4m3fn-unet', '--fp8_e4m3fn-text-enc', '--lowvram'] : []),
-  ...(/amd|radeon/i.test(gpu) && vramGb > 0 ? ['--vram-headroom', String(test.headroom ?? Math.min(8, vramGb / 2))] : []),
+  ...(/amd|radeon/i.test(gpu) && vramGb > 0 ? ['--vram-headroom', String(test.headroom ?? amdHeadroom(vramGb))] : []),
   ...(test.reserve && test.reserve > 0 ? ['--reserve-vram', String(test.reserve)] : []),
 ]
 

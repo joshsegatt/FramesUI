@@ -3,15 +3,13 @@
 //    e o eval do Agente;
 // 2. a folga da AMD (--vram-headroom) em placas simuladas de 8 e 12 GB (FRAMES_VRAM_GB faz o motor reservar o resto): a folga de
 //    hoje (metade da placa) contra folgas fixas de 2 e 1 GB, medindo uma imagem e uma edição em cada;
-// 3. o leitor de texto do vídeo Wan: o fp8 de hoje contra o int8 (1 GB menor), com a mesma seed, se o modelo de vídeo estiver no PC.
-//    O int8 (5,7 GB) é baixado na primeira vez para models/text_encoders.
+// 3. um vídeo com o leitor de texto int8 do Wan (comparado com o fp8 nesta placa em 2026-12-16; a versão por placa troca sozinha).
 // O relatório fica em .verify/amd-report.md (e .json), com os vídeos e as imagens da comparação em .verify/amd/.
 // Uso: npm run verify:amd  (só o passo 2 ou 3: npm run verify:amd -- headroom | umt5; sem o passo 3 e o download: -- sem-umt5)
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
-import { fetchFile } from '../src/engine/download.mjs'
 import { launch } from './cdp.mjs'
 
 const skipUmt5 = process.argv.includes('sem-umt5')
@@ -106,38 +104,27 @@ if (!only || only === 'headroom') {
 }
 
 if ((!only || only === 'umt5') && !skipUmt5) {
-  // O leitor de texto do Wan: fp8 de hoje contra o int8, mesma seed e mesmo pedido.
-  const encoders = path.join(paths.data, 'models', 'text_encoders')
-  const file = path.join(encoders, 'umt5_xxl_int8_convrot.safetensors')
+  // O leitor de texto do Wan em int8 (CARD_FILES, comparado com o fp8 nesta placa em 2026-12-16): o vídeo sai com ele, se está no disco.
   const t0 = Date.now()
   try {
-    const hasVideo = await withApp({}, async ({ js }) => js('window.api.videoStatus().then(s => !!s?.ready)'))
-    if (!hasVideo) report.push({ part: 'vídeo', name: 'leitor de texto do Wan', ok: true, seconds: 0, note: 'modelo de vídeo fora do PC: comparação não feita' })
+    const r = await withApp({}, async ({ js }) => {
+      if (!(await js('window.api.videoStatus().then(s => !!s?.ready)'))) return { skip: true }
+      return js(`(async () => {
+        const t = Date.now()
+        try {
+          const v = await window.api.generateVideo(crypto.randomUUID(), { prompt: 'waves crashing on dark rocks at sunset, slow camera push in', negative: '', format: '16:9', quality: 'draft', seconds: 3, steps: 0, seed: 7, image: null })
+          const graph = JSON.stringify(v.graph ?? '')
+          return { s: Math.round((Date.now() - t) / 1000), file: v.file, int8: /umt5_xxl_int8_convrot/.test(graph) }
+        } catch (e) { return { error: String(e.message ?? e).slice(0, 300) } }
+      })()`, 1800)
+    })
+    if (r.skip) report.push({ part: 'vídeo', name: 'vídeo com o leitor int8', ok: true, seconds: 0, note: 'modelo de vídeo fora do PC' })
     else {
-      if (!existsSync(file)) {
-        mkdirSync(encoders, { recursive: true })
-        console.log('baixando umt5_xxl_int8_convrot (5,7 GB)…')
-        await fetchFile('https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/text_encoders/umt5_xxl_int8_convrot.safetensors', file, {})
-      }
-      /** @type {Record<string, any>} */
-      const runs = {}
-      for (const kind of ['fp8', 'int8']) {
-        runs[kind] = await withApp(kind === 'int8' ? { FRAMES_TRY_UMT5: 'int8' } : {}, async ({ js }) =>
-          js(`(async () => {
-            const t = Date.now()
-            try {
-              const [v] = [await window.api.generateVideo(crypto.randomUUID(), { prompt: 'waves crashing on dark rocks at sunset, slow camera push in', negative: '', format: '16:9', quality: 'draft', seconds: 3, steps: 0, seed: 7, image: null })].flat()
-              return { s: Math.round((Date.now() - t) / 1000), file: v.file }
-            } catch (e) { return { error: String(e.message ?? e).slice(0, 300) } }
-          })()`, 1800),
-        )
-        if (runs[kind].file) copyFileSync(path.join(output, runs[kind].file), path.join(out, `wan-${kind}${path.extname(runs[kind].file)}`))
-      }
-      const ok = !runs.fp8.error && !runs.int8.error
-      report.push({ part: 'vídeo', name: 'leitor de texto do Wan (fp8 contra int8, seed 7)', ok, seconds: Math.round((Date.now() - t0) / 1000), note: ok ? `fp8 ${runs.fp8.s}s, int8 ${runs.int8.s}s; os dois vídeos em .verify/amd/wan-*` : JSON.stringify(runs) })
+      if (r.file) copyFileSync(path.join(output, r.file), path.join(out, `wan-int8${path.extname(r.file)}`))
+      report.push({ part: 'vídeo', name: 'vídeo com o leitor int8', ok: !r.error, seconds: Math.round((Date.now() - t0) / 1000), note: r.error ? `erro: ${r.error}` : `${r.s}s; leitor int8 no pedido: ${r.int8 ? 'sim' : 'não (o arquivo não está no disco)'}` })
     }
   } catch (err) {
-    report.push({ part: 'vídeo', name: 'leitor de texto do Wan', ok: false, seconds: Math.round((Date.now() - t0) / 1000), note: String(err.message ?? err).slice(0, 300) })
+    report.push({ part: 'vídeo', name: 'vídeo com o leitor int8', ok: false, seconds: Math.round((Date.now() - t0) / 1000), note: String(err.message ?? err).slice(0, 300) })
   }
 }
 

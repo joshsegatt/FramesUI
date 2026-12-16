@@ -1571,12 +1571,8 @@ createAction(
     seed,
     image,
   })
-  // Prova na RX 9070 (scripts/verify-amd.mjs): FRAMES_TRY_UMT5=int8 troca o leitor de texto do Wan pelo int8 (1 GB menor), para
-  // comparar com a mesma seed antes de a troca entrar para todos. Sem a variável (ou sem o arquivo), nada muda.
-  if (process.env.FRAMES_TRY_UMT5 === 'int8' && (await installed(['text_encoders'])).get('text_encoders')?.has('umt5_xxl_int8_convrot.safetensors')) {
-    built.prompt = swapFiles(built.prompt, { 'umt5_xxl_fp8_e4m3fn_scaled.safetensors': 'umt5_xxl_int8_convrot.safetensors' })
-    writeLog('Video: trying the int8 text encoder (FRAMES_TRY_UMT5).')
-  }
+  // Versões por placa (CARD_FILES): o leitor de texto int8 do Wan, quando está no disco (provado na RX 9070 com a mesma seed).
+  built.prompt = swapFiles(built.prompt, swapsNow(VIDEO_TEMPLATE))
   const { outputs, seconds } = await run(built.prompt)
   const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
   if (!video) throw new Error(tr('The engine finished without returning the video.'))
@@ -2053,7 +2049,7 @@ async function videoReady() {
   const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
   if (!t) return false
   const have = await installed(t.models.map(m => m.directory))
-  return t.models.every(m => have.get(m.directory)?.has(m.name))
+  return t.models.every(m => isThere(have, m, t.name))
 }
 /**
  * Pergunta ao modelo de texto local pelo motor, com as imagens que ele olha, e devolve a resposta inteira. Enquanto ele escreve,

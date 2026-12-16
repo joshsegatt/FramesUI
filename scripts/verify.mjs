@@ -643,12 +643,15 @@ try {
   // Um modelo que ainda não está no PC: aviso de memória, Baixar e Gerar desligado.
   // Qual falta depende do PC (o Klein do Editar já serve à aba Imagem): o primeiro da lista com arquivo faltando.
   const faltando = await js('window.api.imageModels().then(l => l.find(m => m.missing > 0)?.name ?? null)')
-  if (!faltando) throw new Error('A prova precisa de um modelo da aba Imagem que ainda não esteja no PC.')
-  if ((await choose(`tpl:${faltando}`)) !== `tpl:${faltando}`) throw new Error(`Modelo ${faltando} não está no seletor.`)
-  await waitFor('aviso de memória e Baixar', '[...document.querySelectorAll(".panel .btn")].some(b => b.innerText.startsWith("Baixar")) && !!document.querySelector(".panel .model-card + small")', 10)
-  console.log('modelo para baixar:', await js('document.querySelector(".panel .model-card b").innerText'), '|', await js('document.querySelector(".panel .model-card small").innerText'), '|', await js('document.querySelector(".panel .model-card + small").innerText'), '| Gerar habilitado:', await js('!document.querySelector(".composer .btn.primary").disabled'))
-  await sleep(400)
-  await shot('25-modelo-atual')
+  // Num PC com todos os modelos da aba Imagem baixados (a RX 9070 da sessão Frames), não há o que mostrar: a parte é pulada, dizendo.
+  if (!faltando) console.log('modelo para baixar: todos os modelos da aba Imagem já estão no PC, parte pulada')
+  else {
+    if ((await choose(`tpl:${faltando}`)) !== `tpl:${faltando}`) throw new Error(`Modelo ${faltando} não está no seletor.`)
+    await waitFor('aviso de memória e Baixar', '[...document.querySelectorAll(".panel .btn")].some(b => b.innerText.startsWith("Baixar")) && !!document.querySelector(".panel .model-card + small")', 10)
+    console.log('modelo para baixar:', await js('document.querySelector(".panel .model-card b").innerText'), '|', await js('document.querySelector(".panel .model-card small").innerText'), '|', await js('document.querySelector(".panel .model-card + small").innerText'), '| Gerar habilitado:', await js('!document.querySelector(".composer .btn.primary").disabled'))
+    await sleep(400)
+    await shot('25-modelo-atual')
+  }
 
   // Z-Image Turbo Int8 já baixado: gera de verdade com um modelo atual.
   if ((await choose('tpl:image_z_image_turbo_int8')) !== 'tpl:image_z_image_turbo_int8') throw new Error('Z-Image Turbo não está no seletor.')

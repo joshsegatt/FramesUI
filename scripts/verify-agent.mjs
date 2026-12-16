@@ -15,10 +15,15 @@ const fail = (ok, text) => {
 }
 
 let app
+/** A Wikipédia estava ligada antes da prova (volta a ficar no fim). */
+let webBefore = false
 try {
   app = await launch()
   const { js, shot, waitFor } = app
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
+  // A prova usa a pasta de dados de verdade: a Wikipédia começa desligada aqui e volta a como estava no fim.
+  webBefore = await js('window.api.agentWeb()')
+  if (webBefore) await js('window.api.setAgentWeb(false)')
   // Uma imagem gerada no palco: o agente trabalha nela.
   await openGenerated(app)
   await waitFor('imagem no palco', String.raw`/Frames_\d+_\.png$/.test(document.querySelector(".result > img")?.src ?? "")`, 10)
@@ -176,6 +181,7 @@ try {
   console.error('verify:agent: FALHOU -', /** @type {Error} */ (err).message)
   process.exitCode = 1
 } finally {
+  if (webBefore) await app?.js('window.api.setAgentWeb(true)').catch(() => {})
   app?.close()
   await sleep(1500)
 }
