@@ -377,7 +377,9 @@ declare global {
       videoStatus(): Promise<VideoStatus>
       generateVideo(run: string, params: VideoParams): Promise<Entry>
       /** null: o motor instalado não trouxe o fluxo da ferramenta. */
-      tools(): Promise<{ upscale: UpscaleInfo | null; cutout: ToolInfo | null; edit: EditInfo | null }>
+      tools(): Promise<{ upscale: UpscaleInfo | null; cutout: ToolInfo | null; edit: EditInfo | null; pick: { template: string; size: number; missing: number } }>
+      /** Máscara (PNG cinza, branco onde selecionou) do assunto, do fundo ou do objeto num ponto (x e y de 0 a 1). */
+      select(input: { file?: string; image?: Uint8Array; width?: number; height?: number; what: 'subject' | 'background' | 'point'; x?: number; y?: number }): Promise<Uint8Array>
       upscale(run: string, input: { factor: 2 | 4 } & ToolSource): Promise<Entry>
       cutout(run: string, input: ToolSource): Promise<Entry>
   expand(run: string, input: (ToolSource & { format: ExpandFormat; text: string }) | { again: string }): Promise<Entry>

@@ -4489,3 +4489,103 @@ input[type='checkbox']:checked {
 .model-info .tpl-fit {
   white-space: nowrap;
 }
+
+/* Cortina de antes e depois (Editar, Trocar a luz, Remover fundo): a original por cima, cortada até a alça. */
+.wipe {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: var(--r);
+  height: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: var(--r-m);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  animation: reveal-result 1.1s var(--ease);
+}
+.result .wipe img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  border-radius: 0;
+  box-shadow: none;
+}
+.result .wipe .wipe-before {
+  clip-path: inset(0 calc(100% - var(--at)) 0 0);
+}
+.wipe-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--at);
+  width: 2px;
+  margin-left: -1px;
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: 0 0 12px rgb(0 0 0 / 0.5);
+}
+.wipe-handle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.95) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l-6 6 6 6M15 6l6 6-6 6'/%3E%3C/svg%3E") center / 16px no-repeat;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
+  translate: -50% -50%;
+}
+.wipe-handle:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.wipe-tag-before {
+  right: auto;
+}
+.wipe-tag-after {
+  left: auto;
+  right: 10px;
+}
+
+/* Editar: as ferramentas em grupos (marcar, selecionar, pintura), e a linha de baixar a seleção por clique no painel. */
+.editing figcaption {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.editing-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.editing-group + .editing-group {
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+.editing[data-tool='lasso'] canvas,
+.editing[data-tool='rect'] canvas,
+.editing[data-tool='pick'] canvas {
+  cursor: crosshair;
+}
+.editing[aria-busy='true'] canvas {
+  cursor: progress;
+}
+.editing .btn[aria-busy='true'] {
+  opacity: 0.7;
+}
+.pick-download {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.pick-download > .btn {
+  justify-self: start;
+}

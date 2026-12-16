@@ -33,7 +33,7 @@ import produto from './assets/styles/produto.jpg'
 import realista from './assets/styles/realista.jpg'
 import retrato from './assets/styles/retrato.jpg'
 import { FlowEditor } from './flow/FlowEditor'
-import { Editor, paintPng, type Stroke } from './Editor'
+import { Editor, grayToAlpha, paintPng, type SelectWhat, type Stroke } from './Editor'
 import { Mark3D } from './Mark3D'
 import { NavIcon, type NavIconName } from './NavIcon'
 import { Showcase } from './Showcase'
@@ -45,7 +45,7 @@ import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { newRun, onRunEvent, runState, STAGES, type Run } from './queue'
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
 import { cellOf, installedModels, liveRivals, MAX_COMPARE, settled, sharedSeed, toggleRival, TPL, type Slot } from './compare'
-import { Compare, UpscaleButton } from './Upscale'
+import { Compare, UpscaleButton, Wipe } from './Upscale'
 import { getLang, LANGS, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { downloadText, paceText } from '../engine/speed.mjs'
 import { VIDEO_SIZES } from '../engine/video.mjs'
@@ -288,12 +288,30 @@ export function App() {
   // Ampliar: o modelo dele, a comparação com a original e a foto do PC aberta no palco.
   const [upscaler, setUpscaler] = useState<UpscaleInfo | null>(null)
   const [comparing, setComparing] = useState(true)
+  // Segurar \ mostra a original de um resultado de ferramenta (como no Photoshop).
+  const [peek, setPeek] = useState(false)
+  useEffect(() => {
+    const typing = (e: globalThis.KeyboardEvent) => e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement
+    const down = (e: globalThis.KeyboardEvent) => e.key === '\\' && !e.repeat && !typing(e) && setPeek(true)
+    const up = (e: globalThis.KeyboardEvent) => e.key === '\\' && setPeek(false)
+    const blur = () => setPeek(false)
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', blur)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', blur)
+    }
+  }, [])
   // Remover fundo: o modelo dele e a imagem que espera o download (na primeira vez).
   const [cutter, setCutter] = useState<ToolInfo | null>(null)
   const [cutWait, setCutWait] = useState<{ from: Entry | Photo; downloading: boolean } | null>(null)
   const [photo, setPhoto] = useState<Photo | null>(null)
   // Editar: a imagem no palco com o pincel. url é uma cópia própria quando a imagem é uma foto do PC.
   const [editor, setEditor] = useState<EditInfo | null>(null)
+  // Seleção por clique no Editar (SAM 3.1): baixada na primeira vez.
+  const [picker, setPicker] = useState<{ template: string; size: number; missing: number } | null>(null)
   const moreButton = useRef<HTMLButtonElement>(null)
   const [editing, setEditing] = useState<{ from: Entry | Photo; url: string; strokes: Stroke[] } | null>(null)
   const [editText, setEditText] = useState('')
@@ -455,6 +473,7 @@ export function App() {
           setUpscaler(t.upscale)
           setCutter(t.cutout)
           setEditor(t.edit)
+          setPicker(t.pick)
         })
         .catch(() => {})
         .then(() => window.api.translator())
@@ -785,6 +804,19 @@ export function App() {
   const nameOf = (from: Entry | Photo) => ('file' in from ? from.prompt : from.name)
   const upscale = (factor: 2 | 4, from: Entry | Photo) =>
     useTool(from, tr('Upscaling'), tr('Upscale {0}x: {1}', factor, nameOf(from)), (run, source) => window.api.upscale(run, { factor, ...source }))
+  /** Seleção pelo motor no Editar: a máscara cinza vira área pintada (alfa), pronta para a pintura. */
+  async function selectIn(from: Entry | Photo, what: SelectWhat): Promise<string | null> {
+    try {
+      const source = 'file' in from ? { file: from.file } : { image: from.bytes, width: from.width, height: from.height }
+      const gray = await window.api.select(typeof what === 'string' ? { ...source, what } : { ...source, what: 'point', x: what.x, y: what.y })
+      const mask = await grayToAlpha(gray)
+      if (!mask) setError(typeof what === 'string' ? tr('Nothing to select was found in this image.') : tr('No object found there. Try clicking closer to the middle of it.'))
+      return mask
+    } catch (err) {
+      setError(message(err))
+      return null
+    }
+  }
   const startEdit = (from: Entry | Photo) => {
     closeEdit()
     setError('')
@@ -1283,6 +1315,24 @@ export function App() {
                 </button>
               ))}
             <small>{tr('What is outside the change keeps the pixels of the original. Text between quotes is written in the image as it is.')}</small>
+            {/* Seleção por clique (SAM 3.1): um clique no objeto pinta ele inteiro. Baixa na primeira vez. */}
+            {picker && picker.missing > 0 && (
+              <div className="pick-download">
+                <span>{tr('Click to select an object')}</span>
+                {picker.template in modelDl ? (
+                  <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', tr('Click to select an object'))} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[picker.template].pct}>
+                    <span>{downloadText(modelDl[picker.template])}</span>
+                    <i style={{ width: `${modelDl[picker.template].pct}%` }} />
+                    <button className="btn small" onClick={() => window.api.cancelDownload(picker.template)}>{tr('Cancel')}</button>
+                  </div>
+                ) : (
+                  <button className="btn small" onClick={() => window.api.download(picker.template, true).catch(err => setError(message(err)))}>
+                    <Icon size={15}>{icons.download}</Icon>
+                    {tr('Download {0}', gbs(picker.size))}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         ) : appActive ? (
           <>
@@ -2303,6 +2353,7 @@ export function App() {
                   strokes={editing!.strokes}
                   onStrokes={strokes => setEditing(e => e && { ...e, strokes })}
                   onClose={closeEdit}
+                  select={{ run: what => selectIn(editing!.from, what), pick: picker?.missing === 0 }}
                 />
               ) : photo && !isVideo ? (
                 <figure className="result" key={photo.url}>
@@ -2361,7 +2412,14 @@ export function App() {
                   {current.kind === 'video' ? (
                     <video src={src(current)} controls autoPlay loop muted playsInline aria-label={current.prompt} />
                   ) : current.tool && current.startImage && comparing ? (
-                    <Compare before={inputSrc(current.startImage)} after={src(current)} label={current.tool === 'cutout' ? tr('No background') : current.tool === 'edit' ? tr('Edited') : current.tool === 'relight' ? tr('New light') : tr('Upscaled')} width={current.width} height={current.height} alt={current.prompt} />
+                    current.tool === 'upscale' ? (
+                      <Compare before={inputSrc(current.startImage)} after={src(current)} label={tr('Upscaled')} width={current.width} height={current.height} alt={current.prompt} />
+                    ) : (
+                      <Wipe before={inputSrc(current.startImage)} after={src(current)} label={current.tool === 'cutout' ? tr('No background') : current.tool === 'edit' ? tr('Edited') : current.tool === 'relight' ? tr('New light') : tr('Result')} width={current.width} height={current.height} alt={current.prompt} />
+                    )
+                  ) : peek && current.tool && current.startImage ? (
+                    // Segurando \: a original no lugar do resultado, para ver o que mudou num piscar.
+                    <img src={inputSrc(current.startImage)} alt={`${tr('Original')}: ${current.prompt}`} data-peek />
                   ) : (
                     <img src={src(current)} alt={current.prompt} data-cutout={current.tool === 'cutout' || undefined} data-loop={current.tool === 'loop' || undefined} />
                   )}
@@ -2402,7 +2460,7 @@ export function App() {
                           </button>
                         )}
                         {current.tool && current.tool !== 'expand' && current.startImage && (
-                          <button className="btn small" aria-pressed={comparing} onClick={() => setComparing(c => !c)}>
+                          <button className="btn small" aria-pressed={comparing} onClick={() => setComparing(c => !c)} title={tr('Hold \\ to see the original')}>
                             <Icon size={15}>{icons.compare}</Icon>
                             {tr('Compare')}
                           </button>

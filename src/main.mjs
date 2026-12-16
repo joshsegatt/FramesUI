@@ -17,6 +17,7 @@ import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_TEMPLATE
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { bounds, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, pastePrompt, roomAround } from './engine/edit.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
+import { PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
 import { MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
 import { memoryArgs, memoryMode, startEngine } from './engine/run.mjs'
@@ -1213,6 +1214,7 @@ const loadTemplates = () =>
 async function imageCheckpoints(url) {
   const list = await loadTemplates().catch(() => [])
   return (await checkpoints(url)).filter(file => {
+    if (path.basename(file) === PICK_MODEL.name) return false // o SAM da seleção do Editar mora em checkpoints, mas não gera imagem
     const users = list.filter(t => t.models.some(m => m.directory === 'checkpoints' && m.name === path.basename(file)))
     return !users.length || users.some(t => t.area === 'Image')
   })
@@ -1406,7 +1408,8 @@ action(
   },
   async ({ name, simple }) => {
   await boot()
-  const t = (await loadTemplates()).find(x => x.name === name)
+  // A seleção por clique do Editar (SAM 3.1) não vem de um fluxo pronto: baixa pelo mesmo caminho, com o nome dela.
+  const t = name === PICK_TOOL ? /** @type {Template} */ (/** @type {unknown} */ ({ name: PICK_TOOL, size: PICK_SIZE, models: [PICK_MODEL] })) : (await loadTemplates()).find(x => x.name === name)
   if (!t) throw new Error(tr('Template not found.'))
   if (downloads.has(name)) return
   const ctrl = new AbortController()
@@ -1575,8 +1578,46 @@ async function editInfo() {
 }
 action('frames:tools', { name: 'tools.list', description: 'Upscale, Remove background and Edit: whether each is available and what is left to download.', risk: 'read', input: obj() }, async () => {
   const upscale = await toolInfo(UPSCALE_TEMPLATE)
-  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo() }
+  const have = await installed(['checkpoints'])
+  // Seleção no Editar: assunto e fundo com o modelo do Remover fundo; objeto clicado com o SAM 3.1, baixado na primeira vez.
+  const pick = { template: PICK_TOOL, size: PICK_SIZE, missing: have.get('checkpoints')?.has(PICK_MODEL.name) ? 0 : 1 }
+  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo(), pick }
 })
+
+// Seleção no Editar (src/engine/select.mjs): a máscara do assunto, do fundo ou do objeto clicado, em PNG cinza (branco onde
+// selecionou). Não entra no histórico nem na fila da tela: é um passo da pintura.
+action(
+  'frames:select',
+  {
+    name: 'edit.select',
+    description: 'Select the subject, the background or the object at a point of an image, as a grayscale mask PNG.',
+    risk: 'read',
+    ui: true,
+    args: ['...'],
+    input: obj({ file: str(300), image: bytes, width: int(1, 20000), height: int(1, 20000), what: oneOf(['subject', 'background', 'point']), x: num(0, 1), y: num(0, 1) }, ['what']),
+  },
+  async input => {
+    await boot()
+    if (!engine) throw new Error(tr('The engine is not running.'))
+    const entry = input.file ? readHistory().find(e => e.file === path.basename(String(input.file))) : null
+    if (input.file && (!entry || !existsSync(outputFile(entry.file)))) throw new Error(tr('That image is no longer in the history.'))
+    const bytes = entry ? new Uint8Array(readFileSync(outputFile(entry.file))) : input.image
+    if (!(bytes instanceof Uint8Array)) throw new Error(tr('Invalid request.'))
+    // Tamanho para o ponto em pixels: o do PNG, o do histórico ou o que a tela leu da foto (JPG e WEBP não trazem no começo).
+    const [pw, ph] = pngSize(bytes)
+    const size = { width: pw || entry?.width || Number(input.width) || 0, height: ph || entry?.height || Number(input.height) || 0 }
+    const image = await uploadImage(bytes, 'frames_selecao', entry ? 200 : 25)
+    if (input.what === 'point') {
+      const have = await installed(['checkpoints'])
+      if (!have.get('checkpoints')?.has(PICK_MODEL.name)) throw new Error(tr('Download the selection model first.'))
+    } else if ((await toolInfo(CUTOUT_TEMPLATE))?.missing) throw new Error(tr('Download the Remove background model first: it is the one that finds the subject.'))
+    const graph = input.what === 'point' ? objectPrompt(image, Number(input.x) * size.width, Number(input.y) * size.height) : subjectPrompt(image, input.what)
+    const outs = await runGraph(engine.url, graph)
+    const mask = outs.find(o => /\.png$/i.test(o.filename))
+    if (!mask) throw new Error(tr('The engine finished without returning an image.'))
+    return mask.bytes
+  },
+)
 
 /**
  * Imagem que uma ferramenta recebe: { file } (do histórico) ou { image, name } (foto do PC).
