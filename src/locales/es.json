@@ -616,9 +616,6 @@
   "There is not enough disk space for {0}: it needs {1} GB more.": "No hay suficiente espacio en el disco para {0}: faltan {1} GB.",
   "The connection dropped while downloading {0}. Try again to continue where it stopped.": "Se cortó la conexión al descargar {0}. Inténtalo de nuevo para continuar donde se detuvo.",
   "The file {0} changed on the server during the download. Try again.": "El archivo {0} cambió en el servidor durante la descarga. Inténtalo de nuevo.",
-  "Astronaut in the desert": "Astronauta en el desierto",
-  "Silk in motion": "Seda en movimiento",
-  "Whale above the clouds": "Ballena sobre las nubes",
   "Portrait in the rain": "Retrato bajo la lluvia",
   "Play the video": "Reproducir el video",
   "Pause the video": "Pausar el video",
@@ -1121,5 +1118,10 @@
   "Review before running": "Revisar antes de ejecutar",
   "When the plan runs": "Cuándo se ejecuta el plan",
   "Cue shows the plan and waits for your click.": "Cue muestra el plan y espera tu clic.",
-  "{0} · Local": "{0} · Local"
+  "{0} · Local": "{0} · Local",
+  "Cliffs at golden hour": "Acantilado al atardecer",
+  "Silk in the wind": "Seda al viento",
+  "Coastal drive": "Carretera junto al mar",
+  "Amber perfume": "Perfume ámbar",
+  "Jellyfish of light": "Medusa de luz"
 }

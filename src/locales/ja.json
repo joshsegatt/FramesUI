@@ -605,9 +605,6 @@
   "There is not enough disk space for {0}: it needs {1} GB more.": "{0} のためのディスク容量が足りません：あと {1} GB 必要です。",
   "The connection dropped while downloading {0}. Try again to continue where it stopped.": "{0} のダウンロード中に接続が切れました。もう一度試すと、続きから再開します。",
   "The file {0} changed on the server during the download. Try again.": "ダウンロード中にサーバー上のファイル {0} が変更されました。もう一度お試しください。",
-  "Astronaut in the desert": "砂漠の宇宙飛行士",
-  "Silk in motion": "舞うシルク",
-  "Whale above the clouds": "雲の上のクジラ",
   "Portrait in the rain": "雨の中のポートレート",
   "Play the video": "動画を再生",
   "Pause the video": "動画を一時停止",
@@ -1102,5 +1099,10 @@
   "Review before running": "実行前に確認",
   "When the plan runs": "プランを実行するタイミング",
   "Cue shows the plan and waits for your click.": "Cue がプランを見せて、クリックを待ちます。",
-  "{0} · Local": "{0} · ローカル"
+  "{0} · Local": "{0} · ローカル",
+  "Cliffs at golden hour": "夕暮れの断崖",
+  "Silk in the wind": "風になびくシルク",
+  "Coastal drive": "海沿いのドライブ",
+  "Amber perfume": "アンバーの香水",
+  "Jellyfish of light": "光のクラゲ"
 }

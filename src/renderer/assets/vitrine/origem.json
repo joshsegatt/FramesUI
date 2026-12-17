@@ -1,22 +1,32 @@
 {
-  "deserto": {
-    "origin": "Gerada pelo motor do FramesUI em 2026-12-14: imagem no Z-Image-Turbo Int8 (1536×864, 8 passos, seed 7); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5 s, seed 11). Som retirado.",
-    "prompt": "Cinematic wide shot, a lone astronaut seen from behind walking across vast orange sand dunes at dusk toward a colossal glowing rectangular portal of warm white light standing upright in the desert, long shadow, footprints, dust haze, volumetric light, anamorphic lens, film grain, deep teal sky with first stars, epic scale, shot on 65mm film",
-    "motion": "The astronaut walks steadily away from the camera toward the glowing portal, footsteps pressing into the sand, dust drifting in the wind, the portal light gently pulsing, slow cinematic dolly forward, smooth natural motion"
+  "falesia": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-17: imagem no Z-Image-Turbo Int8 (1344×768, 8 passos, seed 202, a melhor de quatro); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5,8 s, seed 11, a melhor de duas); ampliada 1,5x no SeedVR2 3B e reduzida para 1280×704 no app (1920×1056 no site). Som retirado.",
+    "prompt": "Breathtaking aerial wide shot at golden hour, a dramatic sea cliff coastline with turquoise waves crashing against black rocks, a lone lighthouse on the edge, mist rising, warm low sun flare, cinematic color grade, shot on ARRI Alexa 65, ultra detailed, epic scale",
+    "motion": "A fast FPV drone shot flies low over the turquoise waves crashing on the black rocks, then rises smoothly up the cliff toward the lighthouse, sea spray and mist in the air, warm sun flare, continuous fluid aerial motion, cinematic"
   },
   "seda": {
-    "origin": "Gerada pelo motor do FramesUI em 2026-12-14: imagem no Z-Image-Turbo Int8 (1536×864, 8 passos, seed 21); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5 s, seed 11). Som retirado.",
-    "prompt": "Cinematic full body shot of a contemporary dancer leaping in mid-air in a huge dark industrial hall, long flowing orange silk fabric sweeping around her, one strong light beam from a high window, floating dust, dramatic shadows, high fashion editorial film still",
-    "motion": "The dancer lands softly and spins, the long orange silk billows and flows through the beam of light in slow motion, dust particles float in the air, slow orbiting camera, elegant continuous motion"
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-17: imagem no Z-Image-Turbo Int8 (1344×768, 8 passos, seed 101, a melhor de quatro); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5,8 s, seed 11, a melhor de duas); ampliada 1,5x no SeedVR2 3B e reduzida para 1280×704 no app (1920×1056 no site). Som retirado.",
+    "prompt": "Cinematic medium-wide shot of a model in a flowing translucent burnt-orange silk gown standing in a field of tall golden grass at sunset, strong backlight rim light through her hair, fabric catching the wind, warm haze, shallow depth of field, fashion film still, 85mm, Kodak Vision3",
+    "motion": "Slow cinematic orbit around the model as a warm wind lifts her long burnt-orange silk gown in slow motion, the fabric ripples and flows, her hair blows softly, golden grass sways, backlight flickers through the fabric, elegant natural motion"
   },
-  "baleia": {
-    "origin": "Gerada pelo motor do FramesUI em 2026-12-14: imagem no Z-Image-Turbo Int8 (1536×864, 8 passos, seed 21); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5 s, seed 11). Som retirado.",
-    "prompt": "Cinematic surreal wide shot, a gigantic humpback whale gliding through golden clouds above a misty mountain valley with a tiny village at sunrise, god rays, birds flying beside it, awe, volumetric light, matte film color grade, photorealistic, IMAX",
-    "motion": "The giant whale glides slowly forward through the clouds, its tail and fins moving gracefully, clouds drifting, birds flying, sunlight rays shifting, slow aerial camera move, majestic"
+  "estrada": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-17: imagem no Z-Image-Turbo Int8 (1344×768, 8 passos, seed 404, a melhor de quatro); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5,8 s, seed 22, a melhor de duas); ampliada 1,5x no SeedVR2 3B e reduzida para 1280×704 no app (1920×1056 no site). Som retirado.",
+    "prompt": "Low angle cinematic tracking shot of a vintage silver 1970s sports coupe driving on a winding coastal cliff road at sunset, pastel village on the hillside, sea glowing gold, motion blur on the road, anamorphic lens flare, car commercial film still, ultra sharp car body reflections",
+    "motion": "The silver coupe drives forward along the coastal road toward the camera and through the curve, wheels turning, road motion blur, the camera tracks smoothly alongside at a low angle, sun flare sliding across the lens, car commercial"
+  },
+  "perfume": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-17: imagem no Z-Image-Turbo Int8 (1344×768, 8 passos, seed 202, a melhor de quatro); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5,8 s, seed 11, a melhor de duas); ampliada 1,5x no SeedVR2 3B e reduzida para 1280×704 no app (1920×1056 no site). Som retirado.",
+    "prompt": "Extreme macro product shot of an amber glass perfume bottle with a brushed gold cap on wet black stone, golden liquid droplets suspended in the air around it, hard rim light, caustic light refractions, dark moody studio, luxury commercial, razor sharp, 100mm macro",
+    "motion": "Slow macro push in toward the perfume bottle, golden droplets fall in slow motion and splash softly on the wet black stone, light refractions dance through the amber glass, luxury commercial, smooth"
+  },
+  "medusa": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-17: imagem no Z-Image-Turbo Int8 (1344×768, 8 passos, seed 303, a melhor de quatro); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5,8 s, seed 22, a melhor de duas); ampliada 1,5x no SeedVR2 3B e reduzida para 1280×704 no app (1920×1056 no site). Som retirado.",
+    "prompt": "Ethereal underwater shot of a giant glowing jellyfish drifting in the deep dark ocean, bioluminescent orange and cyan tentacles flowing, tiny particles floating, soft god rays from far above, majestic and calm, National Geographic style, ultra detailed, 8k",
+    "motion": "The glowing jellyfish pulses gently and glides upward through the dark water, its long tentacles trailing and swaying gracefully, tiny particles drift, light rays shimmer, the camera slowly drifts along with it, calm and majestic"
   },
   "chuva": {
-    "origin": "Gerada pelo motor do FramesUI em 2026-12-14: imagem no Z-Image-Turbo Int8 (1536×864, 8 passos, seed 7); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5 s, seed 11). Som retirado.",
-    "prompt": "Extreme cinematic close-up portrait of a young woman with wet dark hair in heavy night rain, water droplets on her skin, amber and teal neon light reflecting in her eyes, shallow depth of field, anamorphic oval bokeh, film still, skin texture, 85mm lens, moody, shot on 35mm film",
-    "motion": "Rain falls in slow motion, water droplets run down her face, she slowly blinks and turns her eyes to the camera, neon lights shimmer in the background, very slow push in, subtle natural motion"
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-17: imagem no Z-Image-Turbo Int8 (1344×768, 8 passos, seed 404, a melhor de quatro); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5,8 s, seed 22, a melhor de duas); ampliada 1,5x no SeedVR2 3B e reduzida para 1280×704 no app (1920×1056 no site). Som retirado.",
+    "prompt": "Extreme cinematic close-up of a young woman in heavy night rain in a neon-lit city, water running down her face, amber and teal neon reflections in her eyes, anamorphic oval bokeh, skin texture, moody, 85mm lens, shot on 35mm film, cinematic color grade",
+    "motion": "Heavy rain falls in slow motion, water runs down her face, she slowly lifts her eyes to look straight into the camera and blinks, neon bokeh shimmers behind her, very slow push in, subtle natural motion"
   }
 }

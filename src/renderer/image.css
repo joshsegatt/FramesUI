@@ -280,9 +280,9 @@ label.model-card:hover {
   font-size: 18px;
 }
 .cards {
-  /* Os seis estilos numa linha; em janela estreita, rolam. */
-  grid-template-columns: repeat(6, minmax(140px, 1fr));
-  gap: 16px;
+  /* Os seis estilos numa linha até a janela de 1440 px com o painel aberto; mais estreita que isso, rolam. */
+  grid-template-columns: repeat(6, minmax(108px, 1fr));
+  gap: 14px;
   padding: 2px 2px 12px;
 }
 .card {

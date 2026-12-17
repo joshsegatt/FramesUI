@@ -77,9 +77,18 @@ try {
       await sleep(22)
     }
   }
-  const nav = async (/** @type {number} */ i) => {
-    await click(`document.querySelectorAll('.nav-item')[${i}]`)
+  /** Item da lateral pelo ícone (home, agent, carousel, templates, history, favorites, models, extensions, settings): a ordem muda, o ícone não. */
+  const nav = async (/** @type {string} */ icon) => {
+    await click(`document.querySelector('.nav-item:has([data-icon=${icon}])')`)
     await sleep(900)
+  }
+  /** Gera uma imagem do texto na aba Imagem e espera ela aparecer. */
+  const make = async (/** @type {string} */ text) => {
+    await nav('home')
+    const before = await shownSrc()
+    await write(text)
+    await click('document.querySelector(".composer .btn.primary")')
+    await result(before)
   }
   const tab = (/** @type {number} */ i) => click(`document.querySelectorAll('.app > .top .tabs button')[${i}]`)
   const model = value => js(`(() => { const s = document.querySelector('.model-card select'); const o = [...s.options].find(o => ${value}.test(o.innerText)); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value); s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
@@ -92,7 +101,7 @@ try {
   }
   /** Abre um resultado pelo começo do texto, pelo Histórico (os Recentes do Início não mostram todos). */
   const open = async (/** @type {string} */ text) => {
-    await nav(2)
+    await nav('history')
     // Só o que foi gerado do texto: edições e ampliadas têm o mesmo texto e outro nome de arquivo.
     await js(`[...document.querySelectorAll('.tiles button')].find(b => b.innerText.includes(${JSON.stringify(text)}) && /Frames_\\d/.test(b.querySelector('img')?.src ?? '')).click()`)
     await waitFor('resultado aberto', '!!document.querySelector(".result")', 10)
@@ -115,7 +124,7 @@ try {
       await write('a paper boat on a puddle, city lights')
       await click('document.querySelector(".composer .btn.primary")')
       await result(before)
-      await nav(0)
+      await nav('home')
       before = await shownSrc()
       await film('generate', async () => {
         await sleep(500)
@@ -133,7 +142,7 @@ try {
       await open(fox)
       const cold = await shownSrc()
       await click(button(tr('Edit'), '.result .btn'))
-      await write('make the fox slightly darker')
+      await write('make the snow slightly brighter')
       await click('document.querySelector(".composer .btn.primary")')
       await result(cold)
       await open(fox)
@@ -143,9 +152,10 @@ try {
         await sleep(700)
         const [x, y, w, h] = await box('document.querySelector(".editing canvas")')
         const p = (a, b) => [x + w * a, y + h * b]
-        await glide(...p(0.07, 0.8))
+        // Pinta o pescoço da raposa (no meio da imagem) para o cachecol.
+        await glide(...p(0.55, 0.42))
         await mouse(...at, 'mousePressed', { button: 'left', buttons: 1, clickCount: 1 })
-        for (const [a, b] of [[0.08, 0.45], [0.12, 0.85], [0.16, 0.45], [0.2, 0.85], [0.24, 0.45], [0.26, 0.85], [0.08, 0.6], [0.26, 0.6]]) {
+        for (const [a, b] of [[0.68, 0.42], [0.68, 0.5], [0.55, 0.5], [0.55, 0.58], [0.68, 0.58], [0.66, 0.46], [0.57, 0.54]]) {
           const [x0, y0] = at
           const [x1, y1] = p(a, b)
           for (let i = 1; i <= 12; i++) {
@@ -154,7 +164,7 @@ try {
           }
         }
         await mouse(...at, 'mouseReleased', { button: 'left', clickCount: 1 })
-        await write(tr('add a wooden signpost that says "HELLO"'))
+        await write(lang === 'pt-BR' ? 'coloque um cachecol de tricô vermelho no pescoço da raposa' : 'put a red knitted scarf around the fox\'s neck')
         writeFileSync(path.join(out, 'edit.jpg'), await grab(88))
         await click('document.querySelector(".composer .btn.primary")')
         await result(before)
@@ -163,7 +173,7 @@ try {
       await still('edited')
     },
     upscale: async () => {
-      await open('Extreme cinematic close-up')
+      await make('editorial portrait of a woman with short platinum hair and freckles, gold hoop earring, olive green backdrop, soft window light')
       const before = await shownSrc()
       await click('document.querySelector("[popovertarget=upscale]")')
       await js(`[...document.querySelectorAll("#upscale button")].find(b => /^2x/.test(b.innerText)).click()`)
@@ -172,7 +182,7 @@ try {
       await still('upscale')
     },
     cutout: async () => {
-      await open('High-end product')
+      await make('a luxury amber perfume bottle with a gold cap on a travertine ledge, studio product photography')
       const before = await shownSrc()
       await js('document.querySelector(".result figcaption [popovertarget]:not([popovertarget=upscale])").click()')
       await js(`${button(tr('Remove background'))}.click()`)
@@ -189,31 +199,43 @@ try {
       await js('document.querySelector(".work").scrollTo(0, 0)')
     },
     templates: async () => {
-      await nav(1)
+      await nav('templates')
       await waitFor('galeria', 'document.querySelectorAll(".tpl").length > 50', 60)
       await sleep(1500)
       await still('templates')
-      await js(`[...document.querySelectorAll('.tpl')].find(t => /LTX-2.3/.test(t.innerText) && /${tr('Ready')}/.test(t.innerText)).querySelector('.btn.primary, .tpl-foot .btn').click()`)
+      // Um fluxo pronto que já está no PC e abre no modo simples (botão Usar).
+      await js(`(() => { const b = [...document.querySelectorAll('.tpl')].filter(t => t.querySelector('.tpl-status.ok')).flatMap(t => [...t.querySelectorAll('.tpl-foot .btn')]).find(b => b.innerText.trim() === ${JSON.stringify(tr('Use'))}); if (!b) throw new Error('Nenhum fluxo pronto no PC com Usar'); b.click() })()`)
       await sleep(2500)
       await still('simple-mode')
     },
+    // O fluxo pronto do LTX-2.3 (imagem para vídeo) no formulário simples: imagem, formato, duração e seed.
+    'app-simple-mode': async () => {
+      await nav('templates')
+      await waitFor('galeria', 'document.querySelectorAll(".tpl").length > 50', 60)
+      await click(`document.querySelector('.tpl-search')`)
+      for (const ch of 'LTX-2.3') await cdp('Input.insertText', { text: ch })
+      await sleep(1200)
+      await js(`(() => { const t = [...document.querySelectorAll('.tpl')].find(t => /LTX-2\\.3/.test(t.querySelector('h2')?.innerText ?? '') && t.querySelector('.tpl-status.ok') && /${tr('Image to video').slice(0, 6)}|image to video|imagem para v/i.test(t.innerText)); if (!t) throw new Error('LTX-2.3 imagem para vídeo não está pronto no PC'); [...t.querySelectorAll('.tpl-foot .btn')].find(b => b.innerText.trim() === ${JSON.stringify(tr('Use'))}).click() })()`)
+      await sleep(2500)
+      await still('app-simple-mode')
+    },
     history: async () => {
-      await nav(2)
+      await nav('history')
       await sleep(900)
       await still('history')
     },
     models: async () => {
-      await nav(4)
+      await nav('models')
       await waitFor('modelos', '!!document.querySelector(".model-row")', 30)
       await still('models')
     },
     extensions: async () => {
-      await nav(5)
+      await nav('extensions')
       await waitFor('extensões', '!!document.querySelector(".ext-list li")', 30)
       await still('extensions')
     },
     settings: async () => {
-      await nav(6)
+      await nav('settings')
       await still('settings')
     },
     editor: async () => {
@@ -227,13 +249,58 @@ try {
       await still('editor')
     },
     video: async () => {
+      await nav('home')
       await tab(1)
       await sleep(1500)
+      if (!(await js('window.api.videoStatus().then(s => !!s?.ready)'))) {
+        await still('video')
+        await tab(0)
+        return
+      }
       const before = await shownSrc()
       await write(tr('waves rolling onto a black sand beach at dusk, slow dolly forward, cinematic'))
       await click('document.querySelector(".composer .btn.primary")')
       await result(before, 900)
       await still('video')
+      await tab(0)
+    },
+    agent: async () => {
+      await nav('agent')
+      await js(`document.querySelector('.agent-new:not(:disabled)')?.click()`)
+      // O Cue 3D carrega na primeira vez: espera o canvas e deixa ele olhar para o mouse.
+      await waitFor('Cue em 3D', '!!document.querySelector(".agent-empty canvas")', 20)
+      await sleep(1500)
+      await glide(1100, 260, 900)
+      await sleep(1400)
+      writeFileSync(path.join(out, 'agent.jpg'), await grab(88))
+      console.log('agent.jpg')
+    },
+    carousel: async () => {
+      await nav('carousel')
+      await waitFor('Carrossel', '!!document.querySelector(".carousel-start")', 15)
+      await js(`(() => {
+        const t = document.querySelector('.carousel-start textarea')
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ${JSON.stringify(lang === 'pt-BR' ? '3 dicas para regar plantas no verão, para uma loja de jardinagem' : '3 tips to water plants in summer, for a garden shop')})
+        t.dispatchEvent(new Event('input', { bubbles: true }))
+        const s = document.querySelector('.carousel-start select')
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '3')
+        s.dispatchEvent(new Event('change', { bubbles: true }))
+      })()`)
+      await js(`${button(tr('Plan the slides'), '.carousel-start .btn')}.click()`)
+      await waitFor('plano', `document.querySelectorAll('.carousel-list > li').length === 3 || !!document.querySelector('.carousel .error')`, 180)
+      await js(`${button(tr('Make the cover (4 options)'), '.carousel-actions .btn')}.click()`)
+      await waitFor('capas', `document.querySelectorAll('.carousel-covers button').length === 4 || !!document.querySelector('.carousel .error')`, 400)
+      await js(`document.querySelectorAll('.carousel-covers button')[1].click()`)
+      await waitFor('capa escolhida', `!!document.querySelector('.carousel-list > li:first-child canvas')`, 10)
+      // Com a capa escolhida, o botão das ações passa a ser "Fazer N slides no estilo da capa".
+      await waitFor('botão dos slides', `!!document.querySelector('.carousel-actions .btn.primary:not(:disabled)') && !document.querySelector('.carousel-covers')`, 15)
+      await js(`document.querySelector('.carousel-actions .btn.primary:not(:disabled)').click()`)
+      await waitFor('slides', `[...document.querySelectorAll('.carousel-list > li')].every(li => li.querySelector('canvas')) || !!document.querySelector('.carousel .error')`, 400)
+      const error = await js(`document.querySelector('.carousel .error')?.innerText`)
+      if (error) throw new Error(error)
+      await sleep(1500)
+      await js('document.querySelector(".work").scrollTo(0, 0)')
+      await still('carousel')
     },
   }
   for (const [name, scene] of Object.entries(scenes)) if (!only.length || only.includes(name)) await scene()

@@ -605,9 +605,6 @@
   "There is not enough disk space for {0}: it needs {1} GB more.": "磁盘空间不足，无法下载 {0}：还差 {1} GB。",
   "The connection dropped while downloading {0}. Try again to continue where it stopped.": "下载 {0} 时连接中断。请重试，将从中断处继续。",
   "The file {0} changed on the server during the download. Try again.": "下载期间服务器上的文件 {0} 发生了变化。请重试。",
-  "Astronaut in the desert": "沙漠中的宇航员",
-  "Silk in motion": "飘动的丝绸",
-  "Whale above the clouds": "云端之鲸",
   "Portrait in the rain": "雨中肖像",
   "Play the video": "播放视频",
   "Pause the video": "暂停视频",
@@ -1102,5 +1099,10 @@
   "Review before running": "运行前先检查",
   "When the plan runs": "计划何时运行",
   "Cue shows the plan and waits for your click.": "Cue 会展示计划，等你点击。",
-  "{0} · Local": "{0} · 本地"
+  "{0} · Local": "{0} · 本地",
+  "Cliffs at golden hour": "黄金时刻的海崖",
+  "Silk in the wind": "风中的丝绸",
+  "Coastal drive": "海岸公路",
+  "Amber perfume": "琥珀香水",
+  "Jellyfish of light": "发光的水母"
 }
