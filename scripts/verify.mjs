@@ -87,7 +87,7 @@ try {
   const recreated = await js('document.querySelector(".composer textarea").value')
   const free = await js(`(() => { const box = s => document.querySelector(s).getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(document.querySelector('.hero p')); return Math.round(box('.credit').left - Math.max(range.getBoundingClientRect().right, box('.hero h2').left)) })()`)
   console.log('vitrine:', JSON.stringify({ firstScene, pausedScene, folga: free }), '| recriar:', recreated.slice(0, 60))
-  if (!firstScene.tocando || firstScene.largura !== 1280 || pausedScene.tocando || !/dancer/.test(recreated)) throw new Error('A vitrine deveria tocar, pausar e levar a descrição para o campo.')
+  if (!firstScene.tocando || firstScene.largura !== 1280 || pausedScene.tocando || !/silk/.test(recreated)) throw new Error('A vitrine deveria tocar, pausar e levar a descrição para o campo.')
   if (free < 8) throw new Error('O texto da abertura encosta no crédito da cena.')
   await js(`(() => { const t = document.querySelector('.composer textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ''); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   // Escolher um resultado tira a vitrine de cena.
@@ -755,7 +755,7 @@ try {
   const { root } = await cdp('DOM.getDocument')
   const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '.panel input[type=file]:not(.refs-field *)' })
   if (!nodeId) throw new Error('Campo de imagem de entrada sumiu.')
-  await cdp('DOM.setFileInputFiles', { nodeId, files: [path.resolve('src/renderer/assets/vitrine/deserto.jpg')] })
+  await cdp('DOM.setFileInputFiles', { nodeId, files: [path.resolve('src/renderer/assets/vitrine/falesia.jpg')] })
   await waitFor('imagem de entrada no painel', '!!document.querySelector(".panel .start-img img")', 10)
   await js(`(() => {
     const r = document.querySelector('.panel input[aria-label="Força da mudança"]')

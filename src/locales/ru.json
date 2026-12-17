@@ -638,9 +638,6 @@
   "There is not enough disk space for {0}: it needs {1} GB more.": "Недостаточно места на диске для {0}: не хватает {1} ГБ.",
   "The connection dropped while downloading {0}. Try again to continue where it stopped.": "Соединение прервалось при скачивании {0}. Попробуйте снова, чтобы продолжить с того же места.",
   "The file {0} changed on the server during the download. Try again.": "Файл {0} изменился на сервере во время скачивания. Попробуйте ещё раз.",
-  "Astronaut in the desert": "Астронавт в пустыне",
-  "Silk in motion": "Шёлк в движении",
-  "Whale above the clouds": "Кит над облаками",
   "Portrait in the rain": "Портрет под дождём",
   "Play the video": "Включить видео",
   "Pause the video": "Поставить видео на паузу",
@@ -1159,5 +1156,10 @@
   "Review before running": "Проверить перед запуском",
   "When the plan runs": "Когда выполнять план",
   "Cue shows the plan and waits for your click.": "Cue покажет план и дождётся вашего нажатия.",
-  "{0} · Local": "{0} · Локально"
+  "{0} · Local": "{0} · Локально",
+  "Cliffs at golden hour": "Скалы в золотой час",
+  "Silk in the wind": "Шёлк на ветру",
+  "Coastal drive": "Дорога вдоль побережья",
+  "Amber perfume": "Янтарный парфюм",
+  "Jellyfish of light": "Светящаяся медуза"
 }

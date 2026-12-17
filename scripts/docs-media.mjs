@@ -207,6 +207,17 @@ try {
       await sleep(2500)
       await still('simple-mode')
     },
+    // O fluxo pronto do LTX-2.3 (imagem para vídeo) no formulário simples: imagem, formato, duração e seed.
+    'app-simple-mode': async () => {
+      await nav('templates')
+      await waitFor('galeria', 'document.querySelectorAll(".tpl").length > 50', 60)
+      await click(`document.querySelector('.tpl-search')`)
+      for (const ch of 'LTX-2.3') await cdp('Input.insertText', { text: ch })
+      await sleep(1200)
+      await js(`(() => { const t = [...document.querySelectorAll('.tpl')].find(t => /LTX-2\\.3/.test(t.querySelector('h2')?.innerText ?? '') && t.querySelector('.tpl-status.ok') && /${tr('Image to video').slice(0, 6)}|image to video|imagem para v/i.test(t.innerText)); if (!t) throw new Error('LTX-2.3 imagem para vídeo não está pronto no PC'); [...t.querySelectorAll('.tpl-foot .btn')].find(b => b.innerText.trim() === ${JSON.stringify(tr('Use'))}).click() })()`)
+      await sleep(2500)
+      await still('app-simple-mode')
+    },
     history: async () => {
       await nav('history')
       await sleep(900)

@@ -2,20 +2,26 @@
 import { Pause, Play } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { msg, tr } from '../i18n.mjs'
-import whaleImg from './assets/vitrine/baleia.jpg'
-import whale from './assets/vitrine/baleia.mp4'
 import rainImg from './assets/vitrine/chuva.jpg'
 import rain from './assets/vitrine/chuva.mp4'
-import desertImg from './assets/vitrine/deserto.jpg'
-import desert from './assets/vitrine/deserto.mp4'
+import roadImg from './assets/vitrine/estrada.jpg'
+import road from './assets/vitrine/estrada.mp4'
+import cliffImg from './assets/vitrine/falesia.jpg'
+import cliff from './assets/vitrine/falesia.mp4'
+import jellyImg from './assets/vitrine/medusa.jpg'
+import jelly from './assets/vitrine/medusa.mp4'
 import origin from './assets/vitrine/origem.json'
+import perfumeImg from './assets/vitrine/perfume.jpg'
+import perfume from './assets/vitrine/perfume.mp4'
 import silkImg from './assets/vitrine/seda.jpg'
 import silk from './assets/vitrine/seda.mp4'
 
 const SCENES = [
-  { video: desert, image: desertImg, title: msg('Astronaut in the desert'), ...origin.deserto },
-  { video: silk, image: silkImg, title: msg('Silk in motion'), ...origin.seda },
-  { video: whale, image: whaleImg, title: msg('Whale above the clouds'), ...origin.baleia },
+  { video: cliff, image: cliffImg, title: msg('Cliffs at golden hour'), ...origin.falesia },
+  { video: silk, image: silkImg, title: msg('Silk in the wind'), ...origin.seda },
+  { video: road, image: roadImg, title: msg('Coastal drive'), ...origin.estrada },
+  { video: perfume, image: perfumeImg, title: msg('Amber perfume'), ...origin.perfume },
+  { video: jelly, image: jellyImg, title: msg('Jellyfish of light'), ...origin.medusa },
   { video: rain, image: rainImg, title: msg('Portrait in the rain'), ...origin.chuva },
 ]
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches

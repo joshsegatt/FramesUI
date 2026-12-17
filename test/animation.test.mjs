@@ -169,7 +169,7 @@ test('animação: o pedido lê o vídeo da pasta de saída; WebP no fps do víde
 })
 
 test('animação: duração do MP4 pelo cabeçalho', () => {
-  const seconds = videoSeconds(readFileSync('src/renderer/assets/vitrine/deserto.mp4'))
+  const seconds = videoSeconds(readFileSync('src/renderer/assets/vitrine/falesia.mp4'))
   assert.ok(seconds > 1 && seconds < 20, String(seconds))
   assert.equal(videoSeconds(new Uint8Array(100)), null)
 })
