@@ -68,10 +68,13 @@ export function AgentsSettings({ onError }: { onError: (text: string) => void })
             <button
               className="btn small"
               onClick={() =>
-                navigator.clipboard.writeText(text).then(() => {
-                  setCopied(true)
-                  setTimeout(() => setCopied(false), 1600)
-                })
+                window.api.copyText(text).then(
+                  () => {
+                    setCopied(true)
+                    setTimeout(() => setCopied(false), 1600)
+                  },
+                  err => onError(String(err?.message ?? err)),
+                )
               }
             >
               {copied ? <CheckIcon size={14} aria-hidden="true" /> : <CopyIcon size={14} aria-hidden="true" />}

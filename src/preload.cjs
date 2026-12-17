@@ -90,6 +90,7 @@ contextBridge.exposeInMainWorld('api', {
   reveal: call('frames:reveal'),
   trash: call('frames:trash'),
   copy: call('frames:copy'),
+  copyText: call('frames:copy-text'),
   openModelsFolder: call('frames:models-folder'),
   modelFiles: call('frames:model-files'),
   removeModel: (/** @type {string} */ folder, /** @type {string} */ name) => ipcRenderer.invoke('frames:model-remove', folder, name),

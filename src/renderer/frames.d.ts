@@ -529,6 +529,8 @@ declare global {
       /** Manda o resultado para a Lixeira e devolve o histórico sem ele. */
       trash(file: string): Promise<Entry[]>
       copy(file: string): Promise<void>
+      /** Copia o texto pelo processo principal (a página não tem permissão de área de transferência). */
+      copyText(text: string): Promise<void>
       openModelsFolder(kind: 'checkpoints' | 'loras'): Promise<void>
       onPhase(cb: (phase: 'installing' | 'starting') => void): Unsubscribe
       /** O motor ligou de novo sem alguma extensão. */

@@ -1,13 +1,18 @@
 // Prova do FramesUI MCP no app real: liga em Ajustes, roda a ponte do jeito que o trecho de Ajustes manda (o executável em modo
 // Node), gera uma imagem como agente (aparece na fila da janela e entra no histórico), olha o resultado, pede um download e a
 // pessoa nega no cartão, tenta arquivo fora do histórico e ligação com token errado, e desliga. Uso: npm run verify:mcp
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { openLink, pipeName } from '../src/mcp/link.mjs'
 import { launch, sleep } from './cdp.mjs'
+
+/** Texto da área de transferência do Windows, sem a quebra de linha que o PowerShell põe no fim. */
+const readClipboard = () => execFileSync('powershell', ['-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Clipboard -Raw'], { encoding: 'utf8' }).replace(/\r?\n$/, '')
+/** @param {string} text */
+const writeClipboard = text => text && execFileSync('powershell', ['-NoProfile', '-Command', '[Console]::InputEncoding=[Text.Encoding]::UTF8; Set-Clipboard -Value ([Console]::In.ReadToEnd())'], { input: text })
 
 mkdirSync('.verify', { recursive: true })
 const data = enginePaths(framesHome()).data
@@ -82,6 +87,13 @@ try {
   await js(`${toggle}.click()`)
   await waitFor('trecho do Claude Code', `/claude mcp add framesui/.test(document.querySelector('.agent-setup pre')?.innerText ?? '')`, 10)
   const claudeLine = await js(`document.querySelector('.agent-setup pre').innerText`)
+  // Copiar põe o trecho na área de transferência do Windows (a página sozinha não tem permissão; um usuário achou o botão mudo).
+  const clipboardBefore = readClipboard()
+  await js(`document.querySelector('.agent-setup button').click()`)
+  await waitFor('botão Copiado', `/Copiado/.test(document.querySelector('.agent-setup button')?.innerText ?? '')`, 5)
+  const copied = readClipboard()
+  writeClipboard(clipboardBefore)
+  fail(copied === claudeLine.trim(), `Copiar deveria pôr o trecho na área de transferência; veio: ${copied.slice(0, 80)}`)
   await js(`[...document.querySelectorAll('.agents .tabs button')].find(b => b.innerText.trim() === 'Outros apps (JSON)').click()`)
   await sleep(300)
   const config = JSON.parse(await js(`document.querySelector('.agent-setup pre').innerText`)).mcpServers.framesui
@@ -102,7 +114,7 @@ try {
   const tools = (await agent.ask('tools/list')).result.tools.map(t => t.name)
   console.log(`ferramentas (${tools.length}):`, tools.join(', '))
   for (const t of ['image_generate', 'image_models', 'history_search', 'history_image', 'tools_upscale', 'models_download']) fail(tools.includes(t), `Faltou a ferramenta ${t}.`)
-  for (const t of ['flow_open', 'agents_set', 'agents_answer', 'engine_boot', 'app_diagnostics', 'history_copy']) fail(!tools.includes(t), `${t} não deveria estar à vista de um agente.`)
+  for (const t of ['flow_open', 'agents_set', 'agents_answer', 'engine_boot', 'app_diagnostics', 'app_copy', 'history_copy']) fail(!tools.includes(t), `${t} não deveria estar à vista de um agente.`)
   fail(tools.every(t => /^[a-zA-Z0-9_-]{1,64}$/.test(t)), 'Nome de ferramenta fora do padrão da API do Claude.')
 
   // Gera como agente: aparece na fila da janela e entra no histórico.

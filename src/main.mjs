@@ -2539,6 +2539,11 @@ action('frames:models-folder', { name: 'models.folder', description: 'Open the c
   await shell.openPath(folder)
 })
 
+// Copiar texto da tela (o trecho de ligar um agente): a página não tem permissão de área de transferência, então copia daqui.
+action('frames:copy-text', { name: 'app.copy', description: 'Copy text to the clipboard.', risk: 'read', ui: true, args: ['text'], input: obj({ text: str(20_000) }, ['text']) }, ({ text }) => {
+  clipboard.writeText(text)
+})
+
 action('frames:copy', { name: 'history.copy', description: 'Copy a result image to the clipboard.', risk: 'read', ui: true, args: ['name'], input: obj({ name: str(300) }, ['name']) }, ({ name }) => {
   const image = nativeImage.createFromPath(outputFile(name))
   if (image.isEmpty()) throw new Error(tr('I could not find the image file.'))
