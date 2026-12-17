@@ -1,10 +1,14 @@
 // Mede a qualidade das imagens no motor de verdade: cada pedido de test/image-evals/prompts.json é gerado com seed fixa pelo
 // mesmo fluxo pronto que a aba Imagem usa (readyTemplate, imagePrompt), e o juiz local (src/engine/judge.mjs) confere item por
-// item, dá nota a rostos e mãos e à qualidade, e lê de volta o texto pedido. Precisa de placa de vídeo e do FramesUI fechado
+// item (rostos e mãos à parte) e lê de volta o texto pedido. Precisa de placa de vídeo e do FramesUI fechado
 // (dois motores disputariam a placa). Nada entra no Histórico: as imagens vão para .verify/eval-image/<rodada>/, com uma página.
 // Mudança no pedido (tradução, reescrita, estilo) ou no modelo de imagem só entra se a nota não cair: rode antes e depois com
 // --against last (ou o arquivo da rodada de antes) e a saída é erro quando caiu mais que o aceito (MAX_DROP em judge.mjs).
+// O juiz também é medido: --gold julga só os casos de test/image-evals/judge-gold.json (rotulados olhando as imagens) e diz quantos
+// itens errados ele pega e quantos defeitos vê; --rejudge <rodada|last> julga de novo as imagens de uma rodada, sem gerar (para
+// mexer nas regras do juiz). Mudou judgeSystem ou o modelo de EYES: npm run eval:image -- --rejudge last --gold, e só entra na meta.
 // Uso: npm run eval:image [-- --model <fluxo>] [--n <quantos>] [--tag <tipo>] [--seed <n>] [--against last|<result.json>]
+//      [--rejudge last|<pasta da rodada>] [--gold]
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -12,7 +16,7 @@ import { brainGraph, EYES } from '../src/engine/agent.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
 import { cardKinds, IMAGE_SIZES, imagePrompt, readyTemplate } from '../src/engine/image.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
-import { caseScore, compareRuns, judgePrompt, judgeSystem, readScore, summarize } from '../src/engine/judge.mjs'
+import { caseScore, compareRuns, GOLD_ACCEPTED, GOLD_CAUGHT, goldAgreement, judgePrompt, judgeSystem, readScore, summarize } from '../src/engine/judge.mjs'
 import { readPrompt, readSystem, readText } from '../src/engine/lettering.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
 
@@ -21,8 +25,27 @@ const arg = (/** @type {string} */ name) => {
   return i > 0 ? process.argv[i + 1] : undefined
 }
 const root = path.join(import.meta.dirname, '..')
-const model = arg('--model') ?? 'image_z_image_turbo_int8'
-const seed = Number(arg('--seed') ?? 1)
+const evalDir = path.join(root, '.verify', 'eval-image')
+/** Rodadas já feitas, da mais antiga à mais nova. @param {string} [prefix] */
+const runs = prefix =>
+  (existsSync(evalDir) ? readdirSync(evalDir) : [])
+    .filter(d => (!prefix || d.startsWith(prefix)) && existsSync(path.join(evalDir, d, 'result.json')))
+    .sort((a, b) => statSync(path.join(evalDir, a, 'result.json')).mtimeMs - statSync(path.join(evalDir, b, 'result.json')).mtimeMs)
+// --rejudge: as imagens já geradas de outra rodada (o modelo e a seed vêm dela).
+const rejudgeArg = arg('--rejudge')
+/** @type {any} */
+let source = null
+if (rejudgeArg) {
+  const dir = rejudgeArg === 'last' ? (runs().at(-1) ? path.join(evalDir, /** @type {string} */ (runs().at(-1))) : '') : path.resolve(rejudgeArg)
+  if (!dir || !existsSync(path.join(dir, 'result.json'))) throw new Error(`No run to judge again (${rejudgeArg}).`)
+  source = { ...JSON.parse(readFileSync(path.join(dir, 'result.json'), 'utf8')), dir }
+}
+const goldOn = process.argv.includes('--gold')
+/** @type {{ model: string, seed: number, cases: { id: number, checks: (boolean | null)[] }[] }} */
+const gold = JSON.parse(readFileSync(path.join(root, 'test', 'image-evals', 'judge-gold.json'), 'utf8'))
+const model = source?.model ?? (goldOn ? gold.model : arg('--model') ?? 'image_z_image_turbo_int8')
+const seed = Number(source?.seed ?? (goldOn ? gold.seed : arg('--seed') ?? 1))
+if (goldOn && (model !== gold.model || seed !== gold.seed)) throw new Error(`The answer key is for ${gold.model} with seed ${gold.seed}.`)
 const tag = arg('--tag')
 const n = Number(arg('--n') ?? 0)
 
@@ -31,6 +54,8 @@ const bank = JSON.parse(readFileSync(path.join(root, 'test', 'image-evals', 'pro
 let cases = bank.cases.filter(c => !tag || c.tag === tag)
 // --n: uma amostra espalhada pela lista inteira (os tipos de pedido continuam todos lá), sempre a mesma.
 if (n > 0 && n < cases.length) cases = Array.from({ length: n }, (_, i) => cases[Math.floor((i * cases.length) / n)])
+if (source) cases = cases.filter(c => source.results.some((/** @type {any} */ r) => r.id === c.id && r.file))
+if (goldOn) cases = cases.filter(c => gold.cases.some(g => g.id === c.id))
 if (!cases.length) throw new Error(`No cases${tag ? ` with tag ${tag}` : ''}.`)
 
 const home = framesHome()
@@ -43,7 +68,6 @@ const has = (/** @type {string} */ folder, /** @type {string} */ file) => exists
 const template = readyTemplate(model, JSON.parse(readFileSync(templateFile, 'utf8')), has, cardKinds(settings.gpu ?? '', settings.vramGb ?? 0))
 
 const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
-const evalDir = path.join(root, '.verify', 'eval-image')
 const runName = `${model}-${stamp}`
 const runDir = path.join(evalDir, runName)
 mkdirSync(runDir, { recursive: true })
@@ -59,9 +83,8 @@ if (againstArg) {
   const read = (/** @type {string} */ file) => ({ ...JSON.parse(readFileSync(file, 'utf8')), dir: path.dirname(file) })
   if (againstArg === 'last') {
     before =
-      readdirSync(evalDir)
-        .filter(d => d.startsWith(`${model}-`) && d !== runName && existsSync(path.join(evalDir, d, 'result.json')))
-        .sort((a, b) => statSync(path.join(evalDir, a)).mtimeMs - statSync(path.join(evalDir, b)).mtimeMs)
+      runs(`${model}-`)
+        .filter(d => d !== runName)
         .map(d => read(path.join(evalDir, d, 'result.json')))
         .filter(r => r.seed === seed && r.results.map((/** @type {any} */ x) => x.id).join(',') === ids)
         .at(-1) ?? null
@@ -84,6 +107,13 @@ try {
   const objectInfo = await (await fetch(`${engine.url}/object_info`)).json()
   // 1. Gerar tudo (o modelo de imagem fica carregado), depois julgar tudo (o juiz fica carregado).
   for (const [i, c] of cases.entries()) {
+    if (source) {
+      // Julgar de novo: a imagem da outra rodada volta à pasta do motor só para o juiz olhar (sai no fim, como as geradas).
+      const old = source.results.find((/** @type {any} */ r) => r.id === c.id)
+      copyFileSync(path.join(source.dir, old.file), path.join(outputDir, old.file))
+      results.push({ id: c.id, tag: c.tag, prompt: c.prompt, file: old.file, seconds: old.seconds, score: null })
+      continue
+    }
     const [width, height] = IMAGE_SIZES[/** @type {any} */ (c).format ?? '1:1']
     const graph = imagePrompt(template, objectInfo, { prompt: c.prompt, width, height, batch: 1, seed }).prompt
     for (const node of Object.values(graph)) if (node.class_type.startsWith('SaveImage')) node.inputs.filename_prefix = 'FramesEval'
@@ -94,7 +124,7 @@ try {
     results.push({ id: c.id, tag: c.tag, prompt: c.prompt, file: out.filename, seconds: (Date.now() - t) / 1000, score: null })
     process.stdout.write(`\rgenerated ${i + 1}/${cases.length}`)
   }
-  process.stdout.write('\n')
+  if (!source) process.stdout.write('\n')
 
   const have = await options(engine.url, 'CLIPLoader', 'clip_name')
   const judge = EYES.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type })).find(e => e.name)
@@ -133,13 +163,14 @@ try {
 
 const summary = summarize(results)
 const times = results.map(r => Number(r.seconds)).sort((a, b) => a - b)
-const result = { model, seed, judge: judgeName, gpu: settings.gpu ?? '', at: new Date().toISOString(), median_seconds: times[times.length >> 1], summary, results: results.map(({ raw, ...r }) => ({ ...r, raw: r.score ? undefined : raw })) }
+const agreement = goldOn ? goldAgreement(gold.cases, results) : null
+const result = { model, seed, ...(source ? { rejudged: path.basename(source.dir) } : {}), ...(agreement ? { gold: agreement } : {}), judge: judgeName, gpu: settings.gpu ?? '', at: new Date().toISOString(), median_seconds: times[times.length >> 1], summary, results: results.map(({ raw, ...r }) => ({ ...r, raw: r.score ? undefined : raw })) }
 writeFileSync(path.join(runDir, 'result.json'), JSON.stringify(result, null, 2))
 const cmp = before ? compareRuns(before, result) : null
 writeFileSync(path.join(runDir, 'index.html'), page(result, cases, before, cmp))
 
 const fmt = (/** @type {number | null} */ v) => (v === null ? '-' : v.toFixed(2))
-console.log(`${model} (seed ${seed}, judge ${judgeName}): total ${fmt(summary.total)} | match ${fmt(summary.match)} | text ${fmt(summary.text)} | people ${fmt(summary.people)} | look ${fmt(summary.look)} | ${summary.judged}/${summary.cases} judged | ${result.median_seconds}s per image`)
+console.log(`${model} (seed ${seed}, judge ${judgeName}): total ${fmt(summary.total)} | match ${fmt(summary.match)} | text ${fmt(summary.text)} | people ${fmt(summary.people)} (not in the total) | ${summary.judged}/${summary.cases} judged | ${result.median_seconds}s per image`)
 console.log(`  by tag: ${Object.entries(summary.byTag).map(([k, v]) => `${k} ${fmt(v)}`).join(', ')}`)
 console.log(`  page: ${path.join(runDir, 'index.html')}`)
 if (cmp) {
@@ -147,6 +178,15 @@ if (cmp) {
   for (const d of cmp.changed.slice(0, 5)) if (Number(d.after) < Number(d.before)) console.log(`  dropped: case ${d.id} ${d.before} -> ${d.after}`)
   if (cmp.worse) {
     console.log('eval:image: the score dropped')
+    process.exit(1)
+  }
+}
+if (agreement) {
+  const pct = (/** @type {number} */ a, /** @type {number} */ b) => `${a}/${b} (${b ? Math.round((100 * a) / b) : 0}%)`
+  console.log(`  judge against the answer key: caught ${pct(agreement.caught, agreement.wrong)} wrong items, accepted ${pct(agreement.accepted, agreement.right)} right ones${agreement.unjudged ? `, ${agreement.unjudged} not judged` : ''}`)
+  for (const m of agreement.misses) console.log(`    ${m}`)
+  if (!agreement.ok) {
+    console.log(`eval:image: the judge is below the goal (catch ${GOLD_CAUGHT * 100}%, accept ${GOLD_ACCEPTED * 100}%)`)
     process.exit(1)
   }
 }
@@ -161,9 +201,12 @@ function page(run, list, prev, diff) {
   const esc = (/** @type {unknown} */ s) => String(s ?? '').replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`)
   const fmt = (/** @type {unknown} */ v) => (typeof v === 'number' ? v.toFixed(2) : '-')
   const prevById = new Map((prev?.results ?? []).map((/** @type {any} */ r) => [r.id, r]))
-  // Endereço completo: a rodada de antes pode estar em outro disco.
-  const prevSrc = (/** @type {string} */ file) => pathToFileURL(path.join(prev.dir, file)).href
-  const axes = ['total', 'match', 'text', 'people', 'look']
+  // Caminho relativo (abre em qualquer visualizador); endereço completo só quando a rodada de antes está em outro disco.
+  const prevSrc = (/** @type {string} */ file) => {
+    const rel = path.relative(runDir, path.join(prev.dir, file))
+    return path.isAbsolute(rel) ? pathToFileURL(rel).href : rel.replaceAll(path.sep, '/')
+  }
+  const axes = ['total', 'match', 'text', 'people']
   const head = axes.map(k => `<th>${k}</th>`).join('')
   const row = (/** @type {string} */ name, /** @type {any} */ s) => `<tr><td>${esc(name)}</td>${axes.map(k => `<td>${fmt(s[k])}</td>`).join('')}</tr>`
   const cards = run.results
