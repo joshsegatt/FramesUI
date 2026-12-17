@@ -241,16 +241,29 @@ async function main(argv) {
     return print(await call('engine_status', {}), s => `Engine: ${s.engine}  Video memory in use: ${Number(s.vramUsedGb).toFixed(1)} GB  Queue: ${s.queue}  Free disk: ${s.diskFreeGb} GB (${s.disk})`)
 }
 
+/**
+ * Sai depois que a saída terminou de ser escrita: no terminal do Windows (e em pipe no Linux e no Mac) a escrita é assíncrona, e
+ * process.exit logo depois de um write grande cortava a resposta com o código 0 (um --json de 500 KB chegava pela metade).
+ * Escrita vazia: o aviso dela só vem depois de tudo o que foi escrito antes.
+ * @param {number} code
+ */
+function exitWhenWritten(code) {
+  let left = 2
+  const done = () => void (--left === 0 && process.exit(code))
+  process.stdout.write('', done)
+  process.stderr.write('', done)
+}
+
 main(process.argv.slice(2)).then(
   () => {
     socket?.end()
-    process.exit(0)
+    exitWhenWritten(0)
   },
   err => {
     if (canceling) return
     clearStatus()
     const code = err instanceof UsageError ? 2 : err instanceof LinkError ? 3 : 1
     process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n${code === 2 ? 'See: framesui --help\n' : ''}`)
-    process.exit(code)
+    exitWhenWritten(code)
   },
 )

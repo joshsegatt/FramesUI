@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import net from 'node:net'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { cmdShim, imageSize, readCommand, UsageError } from '../src/cli/args.mjs'
+import { acceptLink, newToken, pipeName, readLines, writeLine } from '../src/mcp/link.mjs'
 
 test('CLI: comando, texto e opções conferidas', () => {
   assert.deepEqual(readCommand(['image', 'a', 'fox', '--format', '4:5', '--count', '2', '--seed', '7', '--draft', '--out', 'saida', '--json']), {
@@ -144,4 +146,35 @@ test('CLI de verdade: "-" lê o pedido da entrada padrão; Unknown command sai c
   const version = run(['--version'], '')
   assert.equal(version.status, 0)
   assert.match(version.stdout, /^FramesUI \d+\.\d+\.\d+/)
+})
+
+test('CLI de verdade: resposta grande por pipe chega inteira antes de sair (no Linux e no Mac o pipe é assíncrono)', async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'frames-cli-grande-'))
+  const token = newToken(dir)
+  // O app de mentira: aceita o token e responde a lista de modelos com uns 2 MB.
+  const models = Array.from({ length: 20_000 }, (_, i) => ({ name: `model_${i}`, title: `Model number ${i} with a long title`, missing: i % 3 }))
+  const sockets = new Set()
+  const server = net.createServer(socket => {
+    sockets.add(socket)
+    socket.on('error', () => {})
+    acceptLink(socket, token).then(() =>
+      readLines(
+        socket,
+        (/** @type {any} */ msg) => writeLine(socket, { jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: JSON.stringify(models) }] } }),
+        () => socket.destroy(),
+      ),
+    )
+  })
+  await new Promise(resolve => server.listen(pipeName(dir), () => resolve(undefined)))
+  try {
+    const child = spawn(process.execPath, [path.resolve('src/cli/main.mjs'), 'models', '--json'], { env: { ...process.env, FRAMES_MCP_DIR: dir } })
+    let out = ''
+    child.stdout.setEncoding('utf8').on('data', chunk => (out += chunk))
+    const code = await new Promise(resolve => child.on('close', resolve))
+    assert.equal(code, 0)
+    assert.equal(JSON.parse(out).length, models.length, `chegaram ${out.length} caracteres`)
+  } finally {
+    for (const s of sockets) s.destroy()
+    await new Promise(resolve => server.close(() => resolve(undefined)))
+  }
 })
