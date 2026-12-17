@@ -142,7 +142,7 @@ try {
       await open(fox)
       const cold = await shownSrc()
       await click(button(tr('Edit'), '.result .btn'))
-      await write('make the fox slightly darker')
+      await write('make the snow slightly brighter')
       await click('document.querySelector(".composer .btn.primary")')
       await result(cold)
       await open(fox)
@@ -152,9 +152,10 @@ try {
         await sleep(700)
         const [x, y, w, h] = await box('document.querySelector(".editing canvas")')
         const p = (a, b) => [x + w * a, y + h * b]
-        await glide(...p(0.07, 0.8))
+        // Pinta o pescoço da raposa (no meio da imagem) para o cachecol.
+        await glide(...p(0.55, 0.42))
         await mouse(...at, 'mousePressed', { button: 'left', buttons: 1, clickCount: 1 })
-        for (const [a, b] of [[0.08, 0.45], [0.12, 0.85], [0.16, 0.45], [0.2, 0.85], [0.24, 0.45], [0.26, 0.85], [0.08, 0.6], [0.26, 0.6]]) {
+        for (const [a, b] of [[0.68, 0.42], [0.68, 0.5], [0.55, 0.5], [0.55, 0.58], [0.68, 0.58], [0.66, 0.46], [0.57, 0.54]]) {
           const [x0, y0] = at
           const [x1, y1] = p(a, b)
           for (let i = 1; i <= 12; i++) {
@@ -163,7 +164,7 @@ try {
           }
         }
         await mouse(...at, 'mouseReleased', { button: 'left', clickCount: 1 })
-        await write(tr('add a wooden signpost that says "HELLO"'))
+        await write(lang === 'pt-BR' ? 'coloque um cachecol de tricô vermelho no pescoço da raposa' : 'put a red knitted scarf around the fox\'s neck')
         writeFileSync(path.join(out, 'edit.jpg'), await grab(88))
         await click('document.querySelector(".composer .btn.primary")')
         await result(before)
