@@ -13,7 +13,7 @@ import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, pngHa
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
-import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, LIGHTER, lighterSwaps, OLD_IMAGE_TEMPLATES, REAL_SIZES, rightVersions, swapFiles, usedModels, withBranch, withLighter } from './engine/image.mjs'
+import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_SIZES, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, LIGHTER, lighterSwaps, OLD_IMAGE_TEMPLATES, readyTemplate, REAL_SIZES, rightVersions, swapFiles, usedModels } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { blendPatch, bounds, changedMask, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, paintedPatch, pastePrompt, roomAround } from './engine/edit.mjs'
 import { backdropPrompt, BACKDROPS, fillBlur } from './engine/backdrop.mjs'
@@ -49,9 +49,8 @@ const BG = '#16171b'
 // Altura da barra superior do renderer (styles.css: --top), usada pelos botões da janela.
 const TOP = 60
 
-// Tamanhos nativos do SDXL por formato. O renderer escolhe a chave; os números ficam aqui.
-/** @type {Record<string, [number, number]>} */
-const FORMATS = { '16:9': [1344, 768], '1:1': [1024, 1024], '4:5': [896, 1152], '9:16': [768, 1344], '4:3': [1152, 896] }
+// Tamanho em pixels de cada formato (image.mjs). O renderer escolhe a chave; os números ficam aqui.
+const FORMATS = IMAGE_SIZES
 
 const home = framesHome()
 const { data, engine: engineDir } = enginePaths(home)
@@ -850,7 +849,7 @@ const asRuns = t => {
   return { models, size: files.reduce((sum, f) => sum + statSync(f).size, 0) }
 }
 /** Fluxo pronto como veio com o motor, com a versão leve de um arquivo quando só ela está no PC (withLighter). @param {string} name */
-const readTemplate = name => withLighter(withBranch(name, JSON.parse(readFileSync(path.join(templatesDir, `${name}.json`), 'utf8')), onDisk), swapsNow(name))
+const readTemplate = name => readyTemplate(name, JSON.parse(readFileSync(path.join(templatesDir, `${name}.json`), 'utf8')), onDisk, cardNow())
 
 /** Arquivos que a aba Imagem usa deste fluxo (menos que o fluxo inteiro quando ele traz um modelo que reescreve o texto). @param {Template} t @param {Record<string, any>} known */
 const imageFiles = (t, known) => {
