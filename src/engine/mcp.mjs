@@ -78,6 +78,22 @@ export function unsafeTarget(action, input) {
 
 /** Nome da ação como ferramenta: o ponto vira sublinhado (a API do Claude não aceita ponto). @param {string} action */
 export const toolName = action => action.replace('.', '_')
+/** Marca no _meta de um pedido que pode ser cancelado (a CLI manda, com Ctrl+C). */
+export const CANCELABLE = 'framesui/cancelable'
+
+/**
+ * Um evento da fila (frames:run) em texto para o agente e a CLI, em inglês como o resto do protocolo; null para o que não é
+ * andamento (a prévia da imagem).
+ * @param {{ type?: unknown, done?: unknown, total?: unknown, stage?: unknown }} ev @returns {string | null}
+ */
+export function progressText(ev) {
+  if (ev.type === 'translating') return 'Translating the prompt'
+  if (ev.type === 'start') return 'Loading the model'
+  if (ev.type === 'checking') return 'Checking the result'
+  if (ev.type === 'stage') return ev.stage === 'finish' ? 'Finishing' : null
+  if (ev.type === 'progress' && Number(ev.total) > 0) return `Step ${Number(ev.done)} of ${Number(ev.total)}`
+  return null
+}
 
 /**
  * Schema do registro -> JSON Schema para o agente: bytes viram texto em base64.
@@ -130,6 +146,7 @@ export function fromWire(schema, value) {
  * Ferramenta escrita à mão no main (o que precisa de arquivo ou imagem): mesmo formato, sem passar pelo registro.
  * @typedef {{ name: string, description: string, inputSchema: Record<string, unknown>, risk: 'read', run: (args: any) => Promise<Content[]> | Content[] }} ExtraTool
  * @typedef {{ type: 'text', text: string } | { type: 'image', data: string, mimeType: string }} Content
+ * @typedef {{ progress?: (message: string) => void, onCancel: (stop: () => void) => void }} CallOpts
  */
 
 /**
@@ -179,17 +196,22 @@ const failure = (id, code, message) => ({
 /**
  * O servidor de uma ligação. call: chama a ação pelo nome do registro, com a origem mcp (o main põe fila e confirmação);
  * present: o que volta ao agente para um resultado (texto JSON por padrão); onCall: para o registro de atividade.
+ * notify: manda uma notificação ao agente (o andamento, quando o pedido traz progressToken); cancel: o agente desistiu de um pedido
+ * (notifications/cancelled) e a geração que ele começou para.
  * @param {{
  *   defs: () => Omit<import('./actions.mjs').ActionDef, 'handler'>[],
  *   tips: Record<string, string>,
  *   extra?: ExtraTool[],
- *   call: (action: string, input: unknown) => Promise<unknown>,
+ *   call: (action: string, input: unknown, opts?: CallOpts) => Promise<unknown>,
  *   present?: (action: string, result: unknown) => Content[],
  *   onCall?: (tool: string, outcome: 'ok' | 'denied' | 'invalid' | 'error', ms: number, message?: string) => void,
  *   version: string,
+ *   notify?: (msg: unknown) => void,
  * }} opts
  */
-export function createMcpServer({ defs, tips, extra = [], call, present, onCall, version }) {
+export function createMcpServer({ defs, tips, extra = [], call, present, onCall, version, notify }) {
+  /** Pedidos em andamento: o que cancela cada um, pelo id do pedido. @type {Map<unknown, () => void>} */
+  const running = new Map()
   /** @param {unknown} result @returns {Content[]} */
   const asText = result => [
     {
@@ -206,7 +228,11 @@ export function createMcpServer({ defs, tips, extra = [], call, present, onCall,
     const { id, method, params } = /** @type {{ id?: unknown, method?: unknown, params?: any }} */ (msg)
     const notification = id === undefined
     if (typeof method !== 'string') return notification ? null : failure(id, -32600, 'Invalid request.')
-    if (notification) return null // initialized, cancelled: nada a responder
+    if (notification) {
+      // O agente desistiu (Ctrl+C na CLI, pedido abandonado): a geração daquele pedido para. initialized: nada a fazer.
+      if (method === 'notifications/cancelled') running.get(params?.requestId)?.()
+      return null
+    }
     const ok = (/** @type {unknown} */ result) => ({
       jsonrpc: '2.0',
       id,
@@ -236,7 +262,7 @@ export function createMcpServer({ defs, tips, extra = [], call, present, onCall,
       const action = /** @type {NonNullable<typeof def>} */ (def)
       const content = own
         ? await own.run(args)
-        : (present ?? ((/** @type {string} */ _, /** @type {unknown} */ r) => asText(r)))(action.name, await call(action.name, fromWire(action.input, args)))
+        : (present ?? ((/** @type {string} */ _, /** @type {unknown} */ r) => asText(r)))(action.name, await call(action.name, fromWire(action.input, args), callOpts(id, params?._meta)))
       onCall?.(name, 'ok', Date.now() - started)
       return ok({ content, isError: false })
     } catch (err) {
@@ -248,7 +274,26 @@ export function createMcpServer({ defs, tips, extra = [], call, present, onCall,
         content: [{ type: 'text', text: e.message || String(err) }],
         isError: true,
       })
+    } finally {
+      running.delete(id)
     }
+  }
+  /**
+   * O que a ação recebe para avisar o andamento e ser cancelada. Andamento só com progressToken (como o protocolo manda), com
+   * o número sempre subindo (passos de um modelo e do seguinte não voltam a barra) e o texto do passo. Cancelar, só pedido com
+   * a marca framesui/cancelable (a CLI): a SDK do MCP manda notifications/cancelled quando o próprio prazo estoura (60 s), e um
+   * vídeo pedido por um agente assim terminaria jogado fora em vez de ir para o Histórico.
+   * @param {unknown} id @param {any} meta @returns {CallOpts}
+   */
+  function callOpts(id, meta) {
+    const token = meta?.progressToken
+    const cancelable = meta?.[CANCELABLE] === true
+    let count = 0
+    const progress =
+      notify && (typeof token === 'string' || typeof token === 'number')
+        ? (/** @type {string} */ message) => notify({ jsonrpc: '2.0', method: 'notifications/progress', params: { progressToken: token, progress: ++count, message } })
+        : undefined
+    return { progress, onCancel: stop => void (cancelable && running.set(id, stop)) }
   }
   return { handle }
 }

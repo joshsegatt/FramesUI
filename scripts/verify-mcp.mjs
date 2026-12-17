@@ -188,7 +188,7 @@ try {
   await sleep(500)
   const off = await agent.ask('tools/call', { name: 'image_models', arguments: {} }, 20)
   console.log('desligado:', off.error?.message)
-  fail(/MCP is off/.test(off.error?.message ?? ''), 'Desligado, a ponte deveria dizer como ligar.')
+  fail(/MCP and CLI are off/.test(off.error?.message ?? ''), 'Desligado, a ponte deveria dizer como ligar.')
   console.log('verify:mcp: ok')
 } catch (err) {
   console.error('verify:mcp: FALHOU -', err.message)

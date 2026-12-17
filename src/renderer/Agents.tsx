@@ -1,12 +1,15 @@
 // FramesUI MCP na tela: a chave em Ajustes (com o jeito de ligar um agente e o que ele fez) e o cartão em que a pessoa decide o
 // que o agente pediu e só ela pode permitir (baixar, apagar, mudar ajustes).
-import { CheckIcon, CopyIcon, RobotIcon } from '@phosphor-icons/react'
+import { CheckIcon, CopyIcon, RobotIcon, TerminalWindowIcon } from '@phosphor-icons/react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { msg, tr, trn } from '../i18n.mjs'
 import type { AgentActivity, AgentAsk, AgentsState } from './frames.d.ts'
 
 // Nome do produto: igual em todos os idiomas.
 const CLAUDE_CODE = 'Claude Code'
+// O comando e o exemplo: iguais em todos os idiomas (é o que se digita).
+const CLI = 'framesui'
+const CLI_EXAMPLE = 'framesui image "a red paper boat on a lake"'
 const OUTCOMES: Record<string, string> = { ok: msg('done'), denied: msg('not allowed'), invalid: msg('wrong request'), error: msg('failed') }
 const time = (at: number) => new Date(at).toLocaleTimeString(document.documentElement.lang || undefined, { hour: '2-digit', minute: '2-digit' })
 
@@ -28,6 +31,16 @@ export function AgentsSettings({ onError }: { onError: (text: string) => void })
 
   if (!state) return null
   const text = tab === 'claude' ? state.setup.claude : state.setup.json
+  const installCli = async (on: boolean) => {
+    setBusy(true)
+    try {
+      setState(await window.api.cliInstall(on))
+    } catch (err) {
+      onError(String((err as Error)?.message ?? err))
+    } finally {
+      setBusy(false)
+    }
+  }
   const toggle = async (on: boolean) => {
     setBusy(true)
     try {
@@ -45,7 +58,7 @@ export function AgentsSettings({ onError }: { onError: (text: string) => void })
       <label className="switch">
         <input type="checkbox" role="switch" checked={state.on} disabled={busy} onChange={e => toggle(e.target.checked)} />
         <span className="track" aria-hidden="true" />
-        {tr('Allow outside agents')}
+        {tr('Allow outside agents and the command line')}
       </label>
       {state.on && (
         <>
@@ -80,6 +93,20 @@ export function AgentsSettings({ onError }: { onError: (text: string) => void })
               {copied ? <CheckIcon size={14} aria-hidden="true" /> : <CopyIcon size={14} aria-hidden="true" />}
               {copied ? tr('Copied') : tr('Copy')}
             </button>
+          </div>
+          <h3>{tr('Command line')}</h3>
+          <p className="muted">{tr('Generate, edit and upscale from any terminal with the {0} command, for example:', CLI)}</p>
+          <code className="agent-cli-example">{CLI_EXAMPLE}</code>
+          <div className="agent-cli" data-installed={state.cli.installed || undefined}>
+            <button className="btn small" disabled={busy} onClick={() => installCli(!state.cli.installed)}>
+              <TerminalWindowIcon size={14} aria-hidden="true" />
+              {state.cli.installed ? tr('Remove the command') : tr('Install the {0} command', CLI)}
+            </button>
+            {state.cli.installed && (
+              <span className="muted" role="status">
+                {tr('Installed. Open a new terminal to use it.')}
+              </span>
+            )}
           </div>
         </>
       )}

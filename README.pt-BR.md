@@ -153,6 +153,10 @@ Peça com suas palavras: "deixa de noite e depois tira o fundo", ou "uma raposa 
 
 Agentes de IA do seu computador, como o Claude Code, o Claude Desktop ou o Cursor, podem gerar, editar e ver seus resultados pelo MCP. Fica desligado até você ligar em Ajustes, nada fica aberto na rede, e baixar, apagar e mudar ajustes sempre pedem sua permissão na janela antes. [Como ligar um](https://joshsegatt.github.io/FramesUI/guide/agents).
 
+### Linha de comando
+
+O comando `framesui` usa o FramesUI de qualquer terminal, para scripts e lotes: `framesui image "a red paper boat on a lake" --count 4 --out barcos`, `framesui upscale foto.jpg`, `framesui cutout foto.jpg`, `framesui edit foto.jpg "deixa de noite"`, `framesui history raposa --json`. Ele passa pela mesma fila, pelo mesmo histórico e pelos mesmos limites da janela, mostra cada passo enquanto trabalha e se instala em Ajustes com um clique. [Como usar](https://joshsegatt.github.io/FramesUI/guide/cli).
+
 ---
 
 ## Feito para a sua placa

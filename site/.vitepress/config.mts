@@ -81,6 +81,7 @@ export default defineConfig({
           { text: 'Models', link: '/guide/models' },
           { text: 'Extensions', link: '/guide/extensions' },
           { text: 'Outside agents (MCP)', link: '/guide/agents' },
+          { text: 'Command line (CLI)', link: '/guide/cli' },
           { text: 'Updates and your data', link: '/guide/data' },
         ],
       },

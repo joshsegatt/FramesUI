@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { ActionError, bytes, createActions, int, obj, oneOf, orNull, str } from '../src/engine/actions.mjs'
-import { createMcpServer, fromWire, hints, MCP_VERSIONS, toJsonSchema, toolName, toolsFrom, unsafeTarget } from '../src/engine/mcp.mjs'
+import { createMcpServer, fromWire, hints, MCP_VERSIONS, progressText, toJsonSchema, toolName, toolsFrom, unsafeTarget } from '../src/engine/mcp.mjs'
 
 /** Registro pequeno com um de cada risco, como o do main. */
 function registry() {
@@ -344,4 +344,70 @@ test('toolsFrom: dicas não se repetem e escondidos ficam de fora', () => {
     ['models_download'],
   )
   assert.equal(tools[0].description, 'Get. Needs the person to allow it in the FramesUI window.')
+})
+
+test('andamento: com progressToken, cada passo vira notifications/progress subindo; sem token, nada', async () => {
+  const { actions } = registry()
+  const sent = []
+  const mcp = createMcpServer({
+    defs: () => actions.list(),
+    tips: {},
+    notify: msg => sent.push(msg),
+    call: async (_name, _input, opts) => {
+      opts?.progress?.('Loading the model')
+      opts?.progress?.('Step 1 of 8')
+      return [{ file: 'Frames_00002_.png' }]
+    },
+    version: '1',
+  })
+  const reply = await mcp.handle({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'image_generate', arguments: { prompt: 'x' }, _meta: { progressToken: 'p3' } } })
+  assert.equal(reply.result.isError, false)
+  assert.deepEqual(sent, [
+    { jsonrpc: '2.0', method: 'notifications/progress', params: { progressToken: 'p3', progress: 1, message: 'Loading the model' } },
+    { jsonrpc: '2.0', method: 'notifications/progress', params: { progressToken: 'p3', progress: 2, message: 'Step 1 of 8' } },
+  ])
+  sent.length = 0
+  await mcp.handle({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'image_generate', arguments: { prompt: 'x' } } })
+  assert.deepEqual(sent, [])
+})
+
+test('cancelar: notifications/cancelled para o pedido da CLI em andamento; sem a marca ou depois de responder, nada', async () => {
+  const { actions } = registry()
+  const stopped = []
+  let finish = () => {}
+  const mcp = createMcpServer({
+    defs: () => actions.list(),
+    tips: {},
+    call: (_name, _input, opts) => {
+      opts?.onCancel(() => stopped.push('parou'))
+      return new Promise(resolve => (finish = () => resolve([{ file: 'Frames_00003_.png' }])))
+    },
+    version: '1',
+  })
+  // Sem a marca (um agente com prazo próprio): desistir não joga a geração fora.
+  const agent = mcp.handle({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'image_generate', arguments: { prompt: 'x' } } })
+  await new Promise(r => setImmediate(r))
+  const finishAgent = finish
+  const pending = mcp.handle({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'image_generate', arguments: { prompt: 'x' }, _meta: { 'framesui/cancelable': true } } })
+  await new Promise(r => setImmediate(r))
+  assert.equal(await mcp.handle({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 8 } }), null)
+  assert.deepEqual(stopped, [], 'pedido sem a marca não cancela')
+  await mcp.handle({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 9 } })
+  assert.deepEqual(stopped, ['parou'])
+  finish()
+  finishAgent()
+  await Promise.all([pending, agent])
+  await mcp.handle({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 9 } })
+  assert.deepEqual(stopped, ['parou'], 'pedido já respondido não cancela de novo')
+})
+
+test('texto do andamento: o passo, carregar, traduzir, conferir e terminar; a prévia não', () => {
+  assert.equal(progressText({ type: 'progress', done: 3, total: 8 }), 'Step 3 of 8')
+  assert.equal(progressText({ type: 'start' }), 'Loading the model')
+  assert.equal(progressText({ type: 'translating' }), 'Translating the prompt')
+  assert.equal(progressText({ type: 'checking' }), 'Checking the result')
+  assert.equal(progressText({ type: 'stage', stage: 'finish' }), 'Finishing')
+  assert.equal(progressText({ type: 'stage', stage: 'load' }), null)
+  assert.equal(progressText({ type: 'preview' }), null)
+  assert.equal(progressText({ type: 'progress', done: 1, total: 0 }), null)
 })

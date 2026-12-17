@@ -54,6 +54,7 @@ contextBridge.exposeInMainWorld('api', {
   carouselExport: call('frames:carousel-export'),
   agents: call('frames:agents'),
   setAgents: call('frames:set-agents'),
+  cliInstall: call('frames:cli-install'),
   agentAnswer: (/** @type {string} */ id, /** @type {boolean} */ ok) => ipcRenderer.invoke('frames:agent-answer', id, ok),
   cutout: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:cutout', run, input),
   backdrop: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:backdrop', run, input),

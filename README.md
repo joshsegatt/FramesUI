@@ -153,6 +153,10 @@ Ask in your own words: "make it night, then remove the background", or "a red fo
 
 AI agents on your computer, like Claude Code, Claude Desktop or Cursor, can generate, edit and look at your results through MCP. It is off until you turn it on in Settings, nothing listens on the network, and downloads, deletions and setting changes always ask you in the window first. [How to connect one](https://joshsegatt.github.io/FramesUI/guide/agents).
 
+### Command line
+
+The `framesui` command uses FramesUI from any terminal, for scripts and batches: `framesui image "a red paper boat on a lake" --count 4 --out boats`, `framesui upscale photo.jpg`, `framesui cutout photo.jpg`, `framesui edit photo.jpg "make it night"`, `framesui history fox --json`. It goes through the same queue, history and limits as the window, shows each step while it works, and installs from Settings with one click. [How to use it](https://joshsegatt.github.io/FramesUI/guide/cli).
+
 ---
 
 ## Made for your card

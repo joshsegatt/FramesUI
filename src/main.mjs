@@ -539,9 +539,10 @@ let turn = Promise.resolve()
 const handleCreate = (channel, fn) => handle(channel, (_e, runId, ...args) => startCreate(runId, job => fn(job, ...args)))
 /**
  * Um pedido de geração na fila, venha da janela (handleCreate) ou de um agente (MCP): mesma vez, mesmo cancelar, mesmo aviso.
- * @param {unknown} runId @param {(job: CreateJob) => Promise<unknown>} fn
+ * listen: quem mais acompanha o andamento além da janela (o agente que pediu, pelo MCP).
+ * @param {unknown} runId @param {(job: CreateJob) => Promise<unknown>} fn @param {(ev: Record<string, unknown>) => void} [listen]
  */
-const startCreate = async (runId, fn) => {
+const startCreate = async (runId, fn, listen) => {
   const id = String(runId ?? '').slice(0, 40)
   if (!id || jobs.has(`create:${id}`)) throw new Error(tr('Invalid request.'))
   const job = track(`create:${id}`)
@@ -550,7 +551,10 @@ const startCreate = async (runId, fn) => {
   turn = new Promise(resolve => (pass = resolve))
   const canceled = new Promise((_, reject) => job.signal.addEventListener('abort', () => reject(new Error(tr('Generation canceled.')))))
   /** @param {Record<string, unknown>} ev */
-  const tell = ev => send('frames:run', { run: id, ...ev })
+  const tell = ev => {
+    send('frames:run', { run: id, ...ev })
+    listen?.(ev)
+  }
   /** @param {Record<string, unknown>} graph */
   const run = async graph => {
     if (!engine) await boot() // o motor dormiu: todo canal de geração o acorda aqui, sem precisar lembrar

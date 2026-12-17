@@ -682,7 +682,12 @@
   "failed": "échec",
   "Outside agents (MCP)": "Agents externes (MCP)",
   "Let AI agents on this computer, like Claude Code or Cursor, use FramesUI: generate, edit and look at your results. Only programs set up here can connect, and nothing listens on the network.": "Laissez des agents d’IA de cet ordinateur, comme Claude Code ou Cursor, utiliser FramesUI : générer, modifier et voir vos résultats. Seuls les programmes configurés ici peuvent se connecter, et rien n’est ouvert sur le réseau.",
-  "Allow outside agents": "Autoriser les agents externes",
+  "Allow outside agents and the command line": "Autoriser les agents externes et la ligne de commande",
+  "Command line": "Ligne de commande",
+  "Generate, edit and upscale from any terminal with the {0} command, for example:": "Générez, modifiez et agrandissez depuis n’importe quel terminal avec la commande {0}, par exemple :",
+  "Install the {0} command": "Installer la commande {0}",
+  "Remove the command": "Retirer la commande",
+  "Installed. Open a new terminal to use it.": "Installée. Ouvrez un nouveau terminal pour l’utiliser.",
   "{0} agents connected": {
     "one": "{0} agent connecté",
     "other": "{0} agents connectés"

@@ -422,6 +422,8 @@ export interface AgentsState {
   links: number
   /** Como ligar um agente: a linha do Claude Code e o trecho de configuração, com os caminhos deste PC. */
   setup: { claude: string; json: string }
+  /** O comando framesui (FramesUI CLI): se está instalado e em qual arquivo. */
+  cli: { installed: boolean; file: string }
   activity: AgentActivity[]
 }
 /** Pedido do agente que só a pessoa decide. */
@@ -513,6 +515,8 @@ declare global {
   carouselExport(input: { title: string; slides: Uint8Array[]; caption: string; ext: 'jpg' | 'png' }): Promise<string | null>
   agents(): Promise<AgentsState>
   setAgents(on: boolean): Promise<AgentsState>
+  /** Instala ou tira o framesui.cmd. */
+  cliInstall(on: boolean): Promise<AgentsState>
   agentAnswer(id: string, ok: boolean): Promise<void>
       uploadImage(bytes: Uint8Array): Promise<string>
       entryGraph(file: string): Promise<Record<string, unknown> | null>
