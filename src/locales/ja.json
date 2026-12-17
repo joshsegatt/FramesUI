@@ -670,7 +670,12 @@
   "failed": "失敗",
   "Outside agents (MCP)": "外部エージェント（MCP）",
   "Let AI agents on this computer, like Claude Code or Cursor, use FramesUI: generate, edit and look at your results. Only programs set up here can connect, and nothing listens on the network.": "この PC の AI エージェント（Claude Code や Cursor など）が FramesUI を使えるようにします。生成、編集、結果の確認ができます。ここで設定したプログラムだけが接続でき、ネットワークには何も公開しません。",
-  "Allow outside agents": "外部エージェントを許可",
+  "Allow outside agents and the command line": "外部エージェントとコマンドラインを許可",
+  "Command line": "コマンドライン",
+  "Generate, edit and upscale from any terminal with the {0} command, for example:": "どのターミナルからでも {0} コマンドで生成・編集・拡大できます。例:",
+  "Install the {0} command": "{0} コマンドをインストール",
+  "Remove the command": "コマンドを削除",
+  "Installed. Open a new terminal to use it.": "インストールしました。新しいターミナルを開いて使ってください。",
   "{0} agents connected": {
     "other": "{0} 個のエージェントが接続中"
   },

@@ -706,7 +706,12 @@
   "failed": "ошибка",
   "Outside agents (MCP)": "Внешние агенты (MCP)",
   "Let AI agents on this computer, like Claude Code or Cursor, use FramesUI: generate, edit and look at your results. Only programs set up here can connect, and nothing listens on the network.": "Разрешите ИИ-агентам на этом компьютере, например Claude Code или Cursor, пользоваться FramesUI: создавать, редактировать и смотреть ваши результаты. Подключиться могут только программы, настроенные здесь, и ничего не открыто в сети.",
-  "Allow outside agents": "Разрешить подключение агентов",
+  "Allow outside agents and the command line": "Разрешить подключение агентов и командную строку",
+  "Command line": "Командная строка",
+  "Generate, edit and upscale from any terminal with the {0} command, for example:": "Создавайте, редактируйте и увеличивайте из любого терминала командой {0}, например:",
+  "Install the {0} command": "Установить команду {0}",
+  "Remove the command": "Удалить команду",
+  "Installed. Open a new terminal to use it.": "Установлено. Откройте новый терминал, чтобы им пользоваться.",
   "{0} agents connected": {
     "one": "Подключён {0} агент",
     "few": "Подключено {0} агента",

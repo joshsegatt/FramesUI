@@ -670,7 +670,12 @@
   "failed": "失败",
   "Outside agents (MCP)": "外部智能体（MCP）",
   "Let AI agents on this computer, like Claude Code or Cursor, use FramesUI: generate, edit and look at your results. Only programs set up here can connect, and nothing listens on the network.": "让这台电脑上的 AI 智能体（如 Claude Code 或 Cursor）使用 FramesUI：生成、编辑和查看你的结果。只有在这里设置的程序才能连接，且不会在网络上监听。",
-  "Allow outside agents": "允许外部智能体",
+  "Allow outside agents and the command line": "允许外部智能体和命令行",
+  "Command line": "命令行",
+  "Generate, edit and upscale from any terminal with the {0} command, for example:": "在任意终端中用 {0} 命令生成、编辑和放大，例如：",
+  "Install the {0} command": "安装 {0} 命令",
+  "Remove the command": "移除命令",
+  "Installed. Open a new terminal to use it.": "已安装。打开新的终端即可使用。",
   "{0} agents connected": {
     "other": "已连接 {0} 个智能体"
   },

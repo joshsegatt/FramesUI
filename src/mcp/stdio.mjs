@@ -5,13 +5,11 @@
 // FramesUI fechado: a ponte abre o app e espera. MCP desligado em Ajustes (sem token): responde dizendo como ligar.
 // Ambiente (o trecho pronto em Ajustes já traz): FRAMES_MCP_DIR, a pasta de configurações do FramesUI; FRAMES_MCP_APP, só rodando
 // do código, a pasta do app.
-import { spawn } from 'node:child_process'
-import net from 'node:net'
-import { openLink, pipeName, readLines, readToken, writeLine } from './link.mjs'
+import { connectApp } from './connect.mjs'
+import { readLines, writeLine } from './link.mjs'
 
 const dir = process.env.FRAMES_MCP_DIR ?? ''
 const WAIT_MS = Number(process.env.FRAMES_MCP_WAIT_MS) || 120_000 // o app abrindo pela primeira vez pode levar um tempo
-const OFF = 'FramesUI MCP is off. Turn on "Outside agents (MCP)" in FramesUI Settings, then restart this connection.'
 
 /** @param {unknown} msg */
 const out = msg => process.stdout.write(`${JSON.stringify(msg)}\n`)
@@ -20,55 +18,16 @@ const note = text => process.stderr.write(`[framesui-mcp] ${text}\n`)
 
 /** Pedidos enviados ao app que ainda não voltaram: se o app fechar, cada um recebe um erro. @type {Set<unknown>} */
 const waiting = new Set()
-/** @type {net.Socket | null} */
+/** @type {import('node:net').Socket | null} */
 let link = null
-/** @type {Promise<net.Socket> | null} */
+/** @type {Promise<import('node:net').Socket> | null} */
 let linking = null
 /** @type {unknown[]} */
 const queue = []
 
-/** @param {string} name */
-const tryConnect = name =>
-  /** @type {Promise<net.Socket>} */ (
-    new Promise((resolve, reject) => {
-      const socket = net.connect(name)
-      socket.once('connect', () => resolve(socket))
-      socket.once('error', reject)
-    })
-  )
-
-/** Abre o FramesUI (sem o modo Node) e solta: ele segue aberto depois que o agente sair. */
-function launchApp() {
-  // O mesmo perfil: a pasta de configurações é a do token (e a trava de um FramesUI só vale por perfil).
-  const args = [...(process.env.FRAMES_MCP_APP ? [process.env.FRAMES_MCP_APP] : []), `--user-data-dir=${dir}`]
-  const env = { ...process.env }
-  delete env.ELECTRON_RUN_AS_NODE
-  delete env.FRAMES_MCP_DIR
-  delete env.FRAMES_MCP_APP
-  note('FramesUI is not open: opening it.')
-  spawn(process.execPath, args, { detached: true, stdio: 'ignore', env }).unref()
-}
-
-/** Liga ao app (abrindo-o se preciso) e prova o token. */
+/** Liga ao app (abrindo-o se preciso), prova o token e repassa ao agente o que o app responde. */
 async function connect() {
-  if (!dir) throw new Error('FRAMES_MCP_DIR is not set: copy the setup from FramesUI Settings.')
-  const token = readToken(dir)
-  if (!token) throw new Error(OFF)
-  const name = pipeName(dir)
-  let socket
-  try {
-    socket = await tryConnect(name)
-  } catch {
-    launchApp()
-    const until = Date.now() + WAIT_MS
-    while (!socket) {
-      if (Date.now() > until) throw new Error('FramesUI did not open in time. Open it and try again.')
-      await new Promise(r => setTimeout(r, 500))
-      socket = await tryConnect(name).catch(() => null)
-    }
-  }
-  await openLink(socket, token)
-  socket.on('error', () => {})
+  const socket = await connectApp({ dir, appPath: process.env.FRAMES_MCP_APP, waitMs: WAIT_MS, note })
   readLines(
     socket,
     msg => {

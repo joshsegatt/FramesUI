@@ -11,7 +11,7 @@ It is off until you turn it on.
 ## Turn it on
 
 1. Open **Settings**, tab **MCP integrations**, and find **Outside agents (MCP)**.
-2. Tick **Allow outside agents**.
+2. Tick **Allow outside agents and the command line**. The same switch turns on the [`framesui` command](./cli).
 3. Under **Connect an agent**, copy the setup:
    - **Claude Code**: run the line once in a terminal.
    - **Other apps (JSON)**: paste the block into the MCP settings of the app, for example `claude_desktop_config.json` for Claude Desktop or `mcp.json` for Cursor.

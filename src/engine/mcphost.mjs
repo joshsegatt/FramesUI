@@ -4,14 +4,15 @@
 // passam; baixar, apagar e mudar ajustes esperam a pessoa permitir na janela. Gerações entram na mesma fila da janela e aparecem nela.
 // O processo principal (main.mjs) entrega aqui o que é dele: a janela, o registro de ações, a fila e o histórico.
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import nodeNet from 'node:net'
 import path from 'node:path'
 import { app, nativeImage } from 'electron'
 import { inEnglish, tr } from '../i18n.mjs'
+import { cmdShim } from '../cli/args.mjs'
 import { acceptLink, dropToken, newToken, pipeName, readLines, readToken, writeLine } from '../mcp/link.mjs'
 import { ActionError, bool, check, obj, str } from './actions.mjs'
-import { createMcpServer, hints, unsafeTarget } from './mcp.mjs'
+import { createMcpServer, hints, progressText, unsafeTarget } from './mcp.mjs'
 
 /** @typedef {import('./history.mjs').Entry} Entry */
 const MAX_ACTIVITY = 200
@@ -28,7 +29,7 @@ const MAX_LINKS = 8
  *   writeLog: (line: string) => void, send: (channel: string, payload: unknown) => void,
  *   getWin: () => import('electron').BrowserWindow | undefined, showWindow: () => void,
  *   actions: ReturnType<typeof import('./actions.mjs').createActions>, creates: Set<string>, action: (channel: string, def: any, fn: (input: any) => any) => void,
- *   startCreate: (runId: unknown, fn: (job: any) => Promise<unknown>) => Promise<unknown>,
+ *   startCreate: (runId: unknown, fn: (job: any) => Promise<unknown>, listen?: (ev: Record<string, unknown>) => void) => Promise<unknown>,
  *   startWork: () => void, endWork: () => void,
  *   readHistory: () => Entry[], outputFile: (name: unknown) => string, forScreen: (list: Entry[]) => unknown[],
  *   readSettings: () => { mcp: boolean }, writeSettings: (s: any) => void,
@@ -110,10 +111,11 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
   }
   let agentRuns = 0
   /**
-   * Chama uma ação para o agente: as que geram entram na fila da janela (e aparecem nela); o erro volta em inglês.
-   * @param {string} name @param {any} input
+   * Chama uma ação para o agente: as que geram entram na fila da janela (e aparecem nela), avisam o andamento ao agente e param se
+   * ele desistir; o erro volta em inglês.
+   * @param {string} name @param {any} input @param {import('./mcp.mjs').CallOpts} [opts]
    */
-  async function mcpCall(name, input) {
+  async function mcpCall(name, input, opts) {
     startWork()
     try {
       /** @type {import('./actions.mjs').CallContext} */
@@ -129,8 +131,17 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
       const run = `agent-${Date.now().toString(36)}-${++agentRuns}`
       const about = String(input?.prompt ?? input?.text ?? input?.name ?? input?.file ?? '').slice(0, 200)
       send('frames:agent-run', { run, view: name === 'video.generate' ? 'video' : 'image', label: tr('Agent: {0}', about) })
+      opts?.onCancel(() => void actions.call('job.cancel', { run }, { origin: 'ui' }).catch(() => {}))
+      opts?.progress?.('Waiting in the queue')
       try {
-        const result = await startCreate(run, job => actions.call(name, input, { ...ctx, job }))
+        const result = await startCreate(
+          run,
+          job => actions.call(name, input, { ...ctx, job }),
+          ev => {
+            const text = progressText(ev)
+            if (text) opts?.progress?.(text)
+          },
+        )
         send('frames:agent-done', { run, entries: forScreen(entriesOf(result)) })
         return result
       } catch (err) {
@@ -230,7 +241,16 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
           mcpLinked.add(socket)
           tellLinks()
           writeLog('MCP: an agent connected.')
-          const mcp = createMcpServer({ defs: () => actions.list(), tips: hints(formats), extra: agentTools, call: mcpCall, present, onCall: noteActivity, version: app.getVersion() })
+          const mcp = createMcpServer({
+            defs: () => actions.list(),
+            tips: hints(formats),
+            extra: agentTools,
+            call: mcpCall,
+            present,
+            onCall: noteActivity,
+            version: app.getVersion(),
+            notify: msg => !socket.destroyed && writeLine(socket, msg),
+          })
           readLines(
             socket,
             msg =>
@@ -266,10 +286,11 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
     for (const finish of asks.values()) finish(false)
     writeLog('MCP: off.')
   }
+  /** Arquivo de src fora do pacote (asarUnpack): o executável em modo Node lê o arquivo direto. @param {...string} parts */
+  const unpacked = (...parts) => path.join(import.meta.dirname, '..', ...parts).replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`)
   /** Como ligar um agente: o trecho para o arquivo de configuração e a linha do Claude Code, com os caminhos deste PC. */
   function mcpSetup() {
-    // No app instalado a ponte fica fora do pacote (asarUnpack): o executável em modo Node lê o arquivo direto.
-    const script = path.join(import.meta.dirname, '..', 'mcp', 'stdio.mjs').replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`)
+    const script = unpacked('mcp', 'stdio.mjs')
     /** @type {Record<string, string>} */
     const env = { ELECTRON_RUN_AS_NODE: '1', FRAMES_MCP_DIR: userData, ...(app.isPackaged ? {} : { FRAMES_MCP_APP: app.getAppPath() }) }
     const json = JSON.stringify({ mcpServers: { framesui: { command: process.execPath, args: [script], env } } }, null, 2)
@@ -278,7 +299,27 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
       .join(' ')} -- "${process.execPath}" "${script}"`
     return { json, claude }
   }
-  const agentsState = () => ({ on: readSettings().mcp, links: mcpLinked.size, setup: mcpSetup(), activity: (activity ??= readActivity()).slice(0, 50) })
+  // FramesUI CLI (src/cli): o framesui.cmd numa pasta que já está no PATH do Windows 10 e 11, sem administrador nem instalador.
+  // A desinstalação do app apaga o arquivo (build/installer.nsh). FRAMES_TEST_CLI_DIR: as provas instalam numa pasta à parte.
+  const cliFile = () => path.join(process.env.FRAMES_TEST_CLI_DIR || path.join(process.env.LOCALAPPDATA ?? '', 'Microsoft', 'WindowsApps'), 'framesui.cmd')
+  const cliState = () => ({ installed: existsSync(cliFile()), file: cliFile() })
+  const agentsState = () => ({ on: readSettings().mcp, links: mcpLinked.size, setup: mcpSetup(), cli: cliState(), activity: (activity ??= readActivity()).slice(0, 50) })
+  action(
+    'frames:cli-install',
+    { name: 'cli.install', description: 'Install or remove the framesui command (a framesui.cmd in a folder on the PATH).', risk: 'system', ui: true, args: ['on'], input: obj({ on: bool }, ['on']) },
+    ({ on }) => {
+      const file = cliFile()
+      if (on) {
+        mkdirSync(path.dirname(file), { recursive: true })
+        writeFileSync(file, cmdShim({ exe: process.execPath, script: unpacked('cli', 'main.mjs'), dir: userData, appPath: app.isPackaged ? undefined : app.getAppPath(), env: process.env }))
+        writeLog('CLI: framesui command installed.')
+      } else {
+        rmSync(file, { force: true })
+        writeLog('CLI: framesui command removed.')
+      }
+      return agentsState()
+    },
+  )
   action('frames:agents', { name: 'agents.state', description: 'Whether outside agents (MCP) are on, how to connect one, and what they did.', risk: 'read', ui: true, input: obj() }, agentsState)
   action(
     'frames:set-agents',

@@ -308,6 +308,15 @@ label.model-card:hover {
   font-size: 14.5px;
   font-weight: 500;
 }
+/* Na janela mínima o cartão fica com 108 px (1440 px: 127): o nome mais comprido (Monocromático, Монохромный) cabe com a letra um pouco menor. */
+.cards .card {
+  container-type: inline-size;
+}
+@container (max-width: 112px) {
+  .card span b {
+    font-size: 13px;
+  }
+}
 .card span small {
   display: none;
 }
