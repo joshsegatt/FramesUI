@@ -8,6 +8,10 @@ import { msg, tr } from '../i18n.mjs'
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
 /** @typedef {import('../renderer/flow/graph.mjs').Catalog} Catalog */
 
+// Tamanhos nativos do SDXL por formato (a aba Imagem, a CLI e o eval:image).
+/** @type {Record<string, [number, number]>} */
+export const IMAGE_SIZES = { '16:9': [1344, 768], '1:1': [1024, 1024], '4:5': [896, 1152], '9:16': [768, 1344], '4:3': [1152, 896] }
+
 // Fluxos prontos de texto para imagem oferecidos na aba Imagem, do mais leve ao mais pesado.
 // shortcut: lista fixa e curada; abrir para qualquer fluxo compatível quando a galeria marcar "funciona no modo simples".
 export const IMAGE_TEMPLATES = [
@@ -200,7 +204,16 @@ export function withLighter(template, swaps) {
   for (const n of nodes) if (Array.isArray(n.widgets_values)) n.widgets_values = n.widgets_values.map((/** @type {unknown} */ v) => (typeof v === 'string' && swaps[v] ? swaps[v] : v))
   return out
 }
-export const isLink = (/** @type {unknown} */ v) => Array.isArray(v) && v.length === 2 && typeof v[0] === 'string'
+
+/**
+ * O fluxo pronto como roda neste PC: o caminho que tem arquivo (withBranch), a versão da placa (cardSwaps) e a versão leve que outra
+ * ferramenta já baixou (lighterSwaps). O app e o eval:image montam o pedido por aqui, para medir o mesmo que a pessoa usa.
+ * @template T @param {string} name @param {T} template @param {(folder: string, file: string) => boolean} has
+ * @param {('fp4' | 'small' | 'any')[]} kinds @returns {T}
+ */
+export const readyTemplate = (name, template, has, kinds) => withLighter(withBranch(name, template, has), { ...cardSwaps(kinds, has, name), ...lighterSwaps(has) })
+
+export const isLink =(/** @type {unknown} */ v) => Array.isArray(v) && v.length === 2 && typeof v[0] === 'string'
 
 /**
  * Nó de texto que alimenta uma entrada de condicionamento, subindo pelas ligações de CONDITIONING.
