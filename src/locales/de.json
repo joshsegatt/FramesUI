@@ -260,7 +260,6 @@
   "Open a photo of yours": "Eigenes Foto öffnen",
   "Open folder": "Ordner öffnen",
   "Open in Workflow": "Im Workflow öffnen",
-  "Open in nodes": "In den Nodes öffnen",
   "Open models folder": "Modellordner öffnen",
   "Open this workflow in the node editor": "Diesen Workflow im Node-Editor öffnen",
   "Open workflow": "Workflow öffnen",
@@ -1188,5 +1187,10 @@
   "Turn this slide into a 5-second video (LTX-2.3)": "Diese Folie in ein 5-Sekunden-Video verwandeln (LTX-2.3)",
   "Use the still picture again": "Wieder das Standbild verwenden",
   "Video of slide {0}": "Video von Folie {0}",
-  "Causal Forcing · fast image to video, 480p": "Causal Forcing · schnelles Bild zu Video, 480p"
+  "Causal Forcing · fast image to video, 480p": "Causal Forcing · schnelles Bild zu Video, 480p",
+  "For the next image.": "Für das nächste Bild.",
+  "For the next video.": "Für das nächste Video.",
+  "Use the ones from this result": "Die dieses Ergebnisses übernehmen",
+  "Fewer slides": "Weniger Folien",
+  "More slides": "Mehr Folien"
 }

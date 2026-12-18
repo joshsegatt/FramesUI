@@ -10,12 +10,12 @@ A post with several slides for Instagram, from a topic to the files you upload. 
 ## How to do it
 
 1. Click **Carousel** in the sidebar.
-2. Write what the carousel is about, for example *5 tips to water plants in summer, for a garden shop*. Pick how many **Slides** (3 to 20, the most Instagram takes in one post) and the **Format**:
+2. Write what the carousel is about, for example *5 tips to water plants in summer, for a garden shop*. Pick how many **Slides** with **−** and **+** (3 to 20, the most Instagram takes in one post) and the **Format**:
    - **4:5** (1080×1350), the feed format most posts use.
    - **1:1** (1080×1080).
    - **3:4** (1080×1440), only when you post from the Instagram app.
 3. Optional: under **Same person or product in every slide**, add a photo and say what to keep from it: the person, the product or the style. For a person, tick **The person in this photo agreed to appear in the carousel** first.
-4. Optional: tick **Continuous panorama across the slides** for one wide picture cut into the slides (see [Panorama](#panorama)), and set up your **Brand kit** (see [Brand kit](#brand-kit)).
+4. Optional: turn on **Continuous panorama across the slides** for one wide picture cut into the slides (see [Panorama](#panorama)), and set up your **Brand kit** (see [Brand kit](#brand-kit)).
 5. Click **Plan the slides**. In a few seconds you get the slides with their layout (see [Layouts](#layouts)), a title and a smaller text for each, the caption, up to 5 hashtags, a typeface that fits the topic and the **Look of every picture** (medium, colors, light and mood). Change anything you want.
 6. Click **Make the cover (4 options)** and pick one. Its look goes to every slide.
 7. Click **Make N slides in the cover style**. Each slide is a new picture with the cover as its style reference. Then FramesUI checks each slide against the cover (see [Checking the look](#checking-the-look)).

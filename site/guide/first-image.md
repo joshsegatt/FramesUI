@@ -39,7 +39,7 @@ The first image after opening the app takes longer, because of **Load**. The nex
 
 ![A result with its text, model and actions](/media/en/result.jpg)
 
-Under the image you have the text, the model, the size, the steps, the seed and how long it took. From there:
+Under the image you have the text, the model, the size, the steps, the seed, how long it took and **Saved** (click it to see the file in its folder). The **Configuration** panel on the right is for the next image, not the one on screen: **Use the ones from this result** brings this image's settings back to it. From there:
 
 - **Variation** makes another one with everything the same and a new seed.
 - **Edit** changes a part of it. See [Edit](./edit).

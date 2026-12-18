@@ -8,7 +8,7 @@ Want the same person in a new scene, the look of a photo you like, or your produ
 
 ## How to do it
 
-1. In the **Image** tab, under **Basic**, click **+ Reference** next to the text field.
+1. In the **Image** tab, click **+ Reference** next to the text field. In **Advanced**, the panel goes back to **Basic**, where References live.
 2. The photo appears in **References**, in the panel. Under each one, choose what to keep from it:
    - **The person**: the same face, age, hair and eyes.
    - **The style**: the same colors, light, time of day, weather and technique.

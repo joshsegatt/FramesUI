@@ -260,7 +260,6 @@
   "Open a photo of yours": "Открыть своё фото",
   "Open folder": "Открыть папку",
   "Open in Workflow": "Открыть как рабочий процесс",
-  "Open in nodes": "Открыть узлы",
   "Open models folder": "Открыть папку моделей",
   "Open this workflow in the node editor": "Открыть этот рабочий процесс в редакторе узлов",
   "Open workflow": "Открыть рабочий процесс",
@@ -1226,5 +1225,10 @@
   "Turn this slide into a 5-second video (LTX-2.3)": "Превратить слайд в 5-секундное видео (LTX-2.3)",
   "Use the still picture again": "Вернуть неподвижную картинку",
   "Video of slide {0}": "Видео слайда {0}",
-  "Causal Forcing · fast image to video, 480p": "Causal Forcing · быстрое видео из изображения, 480p"
+  "Causal Forcing · fast image to video, 480p": "Causal Forcing · быстрое видео из изображения, 480p",
+  "For the next image.": "Для следующего изображения.",
+  "For the next video.": "Для следующего видео.",
+  "Use the ones from this result": "Взять из этого результата",
+  "Fewer slides": "Меньше слайдов",
+  "More slides": "Больше слайдов"
 }
