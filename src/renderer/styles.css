@@ -1575,7 +1575,7 @@ button.reading[data-on] svg {
   cursor: help;
 }
 /* Já salvo na pasta: aviso na ficha técnica, que abre a pasta no arquivo. */
-.caption-saved {
+.caption-meta .caption-saved {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1584,7 +1584,7 @@ button.reading[data-on] svg {
   font-weight: 500;
   color: var(--text-3);
 }
-.caption-saved:hover {
+.caption-meta .caption-saved:hover {
   color: var(--text);
 }
 .caption-meta {
@@ -4076,6 +4076,10 @@ input[type='checkbox']:checked {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+.stepper .btn {
+  width: var(--control);
+  height: var(--control);
 }
 .stepper output {
   min-width: 3ch;

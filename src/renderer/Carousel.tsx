@@ -650,11 +650,11 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
               <span id="carousel-slides">{tr('Slides')}</span>
               {/* Menos e mais em vez de uma lista de 18 números. */}
               <div className="stepper" role="group" aria-labelledby="carousel-slides">
-                <button className="btn small icon-only" onClick={() => setCount(Math.max(MIN_SLIDES, slides - 1))} disabled={slides <= MIN_SLIDES} aria-label={tr('Fewer slides')}>
+                <button className="btn small icon-only" onClick={() => setCount(c => Math.max(MIN_SLIDES, Math.min(c, panorama ? MAX_PANORAMA : MAX_SLIDES) - 1))} disabled={slides <= MIN_SLIDES} aria-label={tr('Fewer slides')}>
                   <MinusIcon size={14} weight="bold" />
                 </button>
                 <output aria-live="polite">{num(slides)}</output>
-                <button className="btn small icon-only" onClick={() => setCount(Math.min(panorama ? MAX_PANORAMA : MAX_SLIDES, slides + 1))} disabled={slides >= (panorama ? MAX_PANORAMA : MAX_SLIDES)} aria-label={tr('More slides')}>
+                <button className="btn small icon-only" onClick={() => setCount(c => Math.min(panorama ? MAX_PANORAMA : MAX_SLIDES, c + 1))} disabled={slides >= (panorama ? MAX_PANORAMA : MAX_SLIDES)} aria-label={tr('More slides')}>
                   <PlusIcon size={14} weight="bold" />
                 </button>
               </div>

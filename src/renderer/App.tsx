@@ -1477,10 +1477,10 @@ export function App() {
           </h2>
         )}
         {/* O painel é a próxima geração, não o resultado aberto: dito em uma linha, com o atalho para trazer as configurações dele. */}
-        {!editOpen && current && !live && !photo && !current.tool && (
+        {!editOpen && current && !live && !photo && (
           <p className="panel-next">
             {isVideo ? tr('For the next video.') : tr('For the next image.')}{' '}
-            {current.params && (
+            {!current.tool && current.params && (
               <button className="link" onClick={() => useSettings(current)}>
                 {tr('Use the ones from this result')}
               </button>
