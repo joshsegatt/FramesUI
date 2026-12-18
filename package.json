@@ -1,6 +1,6 @@
 {
   "name": "frames",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "FramesUI: desktop app for AI image and video generation on your own computer",
   "license": "GPL-3.0-only",
   "private": true,
