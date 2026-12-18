@@ -1055,6 +1055,9 @@ createAction(
       return null
     })
     if (chosen) entries.unshift(...entries.splice(chosen.index, 1).map(e => ({ ...e, best: chosen.best })))
+    // O motor pode terminar a última conferência depois do cancelar (runGraph não confere o sinal depois do sucesso): nada vai
+    // para o Histórico nem para a pasta de resultados.
+    if (signal.aborted) throw new Error(tr('Generation canceled.'))
   }
   addHistory(entries)
   return entries
