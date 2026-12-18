@@ -3451,7 +3451,7 @@ input[type='checkbox']:checked {
 .version span {
   position: relative;
   display: block;
-  margin-top: 28px;
+  margin-top: 27px;
   padding: 1px 5px;
   white-space: nowrap;
   background: rgb(0 0 0 / 0.62);
