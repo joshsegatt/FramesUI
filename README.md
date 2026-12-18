@@ -119,7 +119,7 @@ Add up to three photos under **References**, in the **Image** tab, and say what 
 
 ### Video
 
-Text to video and image to video with Wan 2.2 or, with sound, LTX 2.3, in widescreen, vertical or square. A first frame becomes the start of the video. **Make GIF** turns a video into an animated GIF or WebP, without sound, to share anywhere.
+Text to video and image to video with Wan 2.2 or, with sound, LTX 2.3, in widescreen, vertical or square; Causal Forcing makes a fast 480p image-to-video draft. A first frame becomes the start of the video. **Make GIF** turns a video into an animated GIF or WebP, without sound, to share anywhere.
 
 <img src="site/public/media/en/video.jpg" alt="Generated video" width="100%">
 

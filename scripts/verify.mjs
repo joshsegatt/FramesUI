@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { expandPlan } from '../src/engine/expand.mjs'
+import { CARD_FILES, LIGHTER } from '../src/engine/image.mjs'
 import { launch, sleep } from './cdp.mjs'
 
 const PROMPTS = ['portrait of a red fox in the snow, soft morning light, wildlife photo', 'a small wooden cabin by a mountain lake at dawn, mist, landscape photo']
@@ -956,8 +957,18 @@ try {
   await sleep(800)
   console.log('vídeo:', await js('(document.querySelector(".notice h1") ?? document.querySelector(".panel .model-card b")).innerText'))
   await shot('21-video')
-  // Sem o modelo, o painel continua na página (invisível, com o cartão do Wan): quem decide é o aviso de download.
-  if (await js('!document.querySelector(".notice h1") && !!document.querySelector(".panel .model-card b")')) {
+  // Quem decide se o Wan está no PC são os arquivos dele no disco: com um vídeo no Histórico (o LTX, o Causal Forcing), a aba mostra
+  // o vídeo em vez do aviso de download, e o painel do Wan fica sem poder gerar.
+  const wanTemplate = JSON.parse(readFileSync(path.join(enginePaths(framesHome()).engine, '.venv', 'Lib', 'site-packages', 'comfyui_workflow_templates_json', 'templates', 'video_wan2_2_5B_ti2v.json'), 'utf8'))
+  /** @type {{ name: string, directory: string }[]} */
+  const wanFiles = []
+  const walk = (/** @type {any} */ o) => (Array.isArray(o) ? o.forEach(walk) : o && typeof o === 'object' ? (Array.isArray(o.models) && wanFiles.push(...o.models), Object.values(o).forEach(walk)) : null)
+  walk(wanTemplate)
+  // As mesmas trocas que o app aceita: a versão da placa (o leitor int8 do Wan) e a versão mais leve.
+  const onDisk = (/** @type {string} */ dir, /** @type {string} */ name) => existsSync(path.join(enginePaths(framesHome()).data, 'models', dir, name))
+  const wanReady = wanFiles.length > 0 && wanFiles.every(m => onDisk(m.directory, m.name) || [CARD_FILES[m.name], LIGHTER[m.name]].some(alt => alt && onDisk(alt.folder, alt.file)))
+  console.log('Wan 2.2 5B no PC:', wanReady)
+  if (wanReady) {
     // Modelo instalado: gera um vídeo curto de verdade (Rascunho, 2 s).
     await js(`(() => {
       const t = document.querySelector('.composer textarea')

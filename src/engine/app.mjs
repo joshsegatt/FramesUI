@@ -58,9 +58,23 @@ const isCalc = (prompt, v) => isLink(v) && valueOf(prompt, v) === undefined && !
 const rewriteSwitches = prompt =>
   Object.values(prompt).filter(n => n.class_type === 'ComfySwitchNode' && isLink(n.inputs.on_false) && isLink(n.inputs.on_true) && prompt[/** @type {[string, number]} */ (n.inputs.on_true)[0]]?.class_type.startsWith('TextGenerate'))
 
-/** Latente com tamanho: o que define largura, altura e (em vídeo) o número de quadros. @param {Prompt} prompt */
+/**
+ * Latente com tamanho: o que define largura, altura e (em vídeo) o número de quadros. O do Causal Forcing (ARVideoI2V, o vídeo
+ * autorregressivo do motor) monta o latente sem "Latent" no nome. @param {Prompt} prompt
+ */
 function sizeNode(prompt) {
-  return Object.entries(prompt).find(([, n]) => 'width' in n.inputs && 'height' in n.inputs && !('upscale_method' in n.inputs) && /Latent/i.test(n.class_type))
+  return Object.entries(prompt).find(([, n]) => 'width' in n.inputs && 'height' in n.inputs && !('upscale_method' in n.inputs) && /Latent|^ARVideo/i.test(n.class_type))
+}
+
+/**
+ * O teto de segundos que a conta de quadros do fluxo impõe ("min(a * 16 + 1, 81)": no máximo 81 quadros, 5 s a 16 por segundo), ou
+ * null sem teto. Sem ele a tela ofereceria 10 s e o vídeo sairia com 5. @param {Prompt} prompt @param {unknown} v
+ */
+function secondsCap(prompt, v) {
+  if (!isLink(v)) return null
+  const math = prompt[/** @type {[string, number]} */ (v)[0]]
+  const m = math?.class_type === 'ComfyMathExpression' ? /min\(\s*a\s*\*\s*(\d+)\s*\+\s*1\s*,\s*(\d+)\s*\)/.exec(String(math.inputs.expression ?? '')) : null
+  return m ? Math.max(1, Math.floor((Number(m[2]) - 1) / Number(m[1]))) : null
 }
 
 /**
@@ -140,7 +154,7 @@ export function appSpec(template, objectInfo) {
     fps = Number(Object.values(prompt).map(n => numberOf(prompt, n.inputs.fps ?? n.inputs.frame_rate)).find(v => v > 0) ?? 0)
     if (output === 'video' && isCalc(prompt, latent[1].inputs.length) && length <= 30) {
       // A conta parte dos segundos: o valor já é a duração.
-      controls.push({ id: 'duration', kind: 'duration', label: tr('Duration'), value: Math.round(length), min: 1, max: 10 })
+      controls.push({ id: 'duration', kind: 'duration', label: tr('Duration'), value: Math.round(length), min: 1, max: Math.min(10, secondsCap(prompt, latent[1].inputs.length) ?? 10) })
     } else if (output === 'video' && length > 1 && fps > 0) {
       // Modelos de vídeo pedem quadros em múltiplos de 8 ou 4 (+1); segue o padrão do próprio fluxo.
       frameStep = (length - 1) % 8 === 0 ? 8 : (length - 1) % 4 === 0 ? 4 : 1
@@ -197,7 +211,8 @@ export function appPrompt(spec, v) {
     }
   }
   const duration = spec.controls.find(c => c.kind === 'duration')
-  const seconds = duration ? Math.min(10, Math.max(1, Math.round(v.seconds || Number(duration.value)))) : null
+  // O teto do fluxo vale aqui também (o Causal Forcing para em 5 s): pedido de fora da tela (MCP, CLI) não sai rotulado com mais.
+  const seconds = duration ? Math.min(duration.max ?? 10, Math.max(1, Math.round(v.seconds || Number(duration.value)))) : null
   if (seconds && v.seconds) {
     const latent = sizeNode(prompt)
     if (latent && isCalc(prompt, latent[1].inputs.length)) Object.assign(sourceOf(prompt, latent[1].inputs.length) ?? {}, { value: seconds })

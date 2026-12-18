@@ -17,6 +17,9 @@ export const IMAGE_SIZES = { '16:9': [1344, 768], '1:1': [1024, 1024], '4:5': [8
 export const IMAGE_TEMPLATES = [
   'image_anima_base_v1',
   'image_z_image_turbo_int8',
+  // Mage-Flow Turbo (Microsoft, MIT): no eval:image de 2026-12-18, 4,64 contra 4,62 do Z-Image Turbo na mesma seed, em 1,1 s por imagem
+  // contra 2,7 s, com o leitor de texto fp8 que o Agente já baixa (LIGHTER).
+  'image_mage_flow_turbo_t2i_int8',
   'image_moss_image_t2i',
   'image_flux2_klein_text_to_image',
   'image_qwen_image_2_1_turbo_t2i',
@@ -77,6 +80,8 @@ export function rightVersions(list, vramGb, setting) {
 export const LIGHTER = /** @type {Record<string, { folder: string, file: string }>} */ ({
   'flux-2-klein-4b.safetensors': { folder: 'diffusion_models', file: 'flux-2-klein-4b-fp8.safetensors' },
   'qwen_3_4b.safetensors': { folder: 'text_encoders', file: 'qwen_3_4b_fp8_mixed.safetensors' },
+  // O leitor de texto do Mage-Flow é o Qwen3-VL 4B, o mesmo que o Agente já baixa em fp8 (8,9 GB a menos).
+  'qwen3vl_4b_bf16.safetensors': { folder: 'text_encoders', file: 'qwen3vl_4b_fp8_scaled.safetensors' },
 })
 
 const HF = 'https://huggingface.co'
@@ -244,11 +249,11 @@ export function samplerOf(prompt) {
   const samplers = Object.values(prompt).filter(n => n.class_type === 'KSampler' || n.class_type === 'SamplerCustomAdvanced')
   if (samplers.length !== 1) return null
   const s = samplers[0]
-  if (s.class_type === 'KSampler') return { positive: s.inputs.positive, negative: s.inputs.negative }
+  if (s.class_type === 'KSampler') return { positive: s.inputs.positive, negative: s.inputs.negative, latent: s.inputs.latent_image }
   // SamplerCustomAdvanced: o texto chega pelo guia (CFGGuider tem positivo e negativo; BasicGuider só condicionamento).
   const guider = isLink(s.inputs.guider) ? prompt[/** @type {[string, number]} */ (s.inputs.guider)[0]] : null
   if (!guider) return null
-  return { positive: guider.inputs.positive ?? guider.inputs.conditioning, negative: guider.inputs.negative }
+  return { positive: guider.inputs.positive ?? guider.inputs.conditioning, negative: guider.inputs.negative, latent: s.inputs.latent_image }
 }
 
 /**
@@ -333,7 +338,12 @@ export function adjustImage(prompt, catalog, p) {
   const hasNegative = !!negative && negative !== positive
   if (hasNegative && p.negative?.trim()) putText(prompt, negative, p.negative)
 
-  const latents = Object.entries(prompt).filter(([, n]) => n.class_type.startsWith('Empty') && 'batch_size' in n.inputs && 'width' in n.inputs)
+  let latents = Object.entries(prompt).filter(([, n]) => n.class_type.startsWith('Empty') && 'batch_size' in n.inputs && 'width' in n.inputs)
+  // Mage-Flow: o próprio nó de texto entrega o latente, com largura, altura e lote (TextEncodeMageFlowEdit).
+  if (!latents.length && isLink(s.latent)) {
+    const id = String(/** @type {[string, number]} */ (s.latent)[0])
+    if (prompt[id] && 'batch_size' in prompt[id].inputs && 'width' in prompt[id].inputs) latents = [[id, prompt[id]]]
+  }
   if (latents.length !== 1) throw new Error(simple)
   const [latentId, latent] = latents[0]
   // Tamanho em todo nó que o usa (latente, agendadores que dependem da resolução).
@@ -347,6 +357,8 @@ export function adjustImage(prompt, catalog, p) {
   setAll(prompt, ['seed', 'noise_seed'], p.seed)
   for (const node of Object.values(prompt)) if (node.class_type.startsWith('SaveImage')) node.inputs.filename_prefix = 'Frames'
 
+  // O latente sai do nó de texto: tirá-lo para pôr a imagem levaria o texto junto.
+  if (p.image && latent === positive) throw new Error(tr('This model does not accept an input image in simple mode.'))
   if (p.image) {
     const decode = Object.values(prompt).find(n => n.class_type === 'VAEDecode' && isLink(n.inputs.vae))
     const strength = Math.min(1, Math.max(0.05, p.strength ?? 0.6))

@@ -20,6 +20,7 @@ The label is an estimate made from the size of the files. Image size, count and 
 |---|---|---|
 | Anima Base v1 | 5.4 GB | Anime and illustration. Non-commercial license |
 | Z-Image-Turbo Int8 | 11.3 GB | Fast and photographic. Good first choice |
+| Mage-Flow Turbo Int8 | 4.5 GB with the Agent model already on the computer, 13.4 GB without it | Microsoft, MIT license. In our test as good as Z-Image-Turbo, and more than twice as fast (1.1 s against 2.7 s per image on an RTX 5070 Ti). Does not take an input image |
 | MOSS-Image | 12.1 GB | Also edits images, as a template |
 | FLUX.2 Klein 4B | 15.9 GB | The same family that **Edit** uses |
 | Qwen Image 2.1 Turbo | 16.1 GB | Non-commercial license |
