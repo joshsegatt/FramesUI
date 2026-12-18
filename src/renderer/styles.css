@@ -42,6 +42,8 @@
   --s2: #1c1e23;
   --s3: #303239;
   --line: #26282e;
+  /* Borda de campo de digitar ou escolher: 3:1 contra o fundo, o painel e a navegação (WCAG 1.4.11). Divisória e linha continuam discretas. */
+  --field-edge: #666a75;
   --text: #f5f5f7;
   --text-2: #acb0bb;
   --text-3: #868a95;
@@ -1157,9 +1159,6 @@ button.reading[data-on] svg {
   font-size: 36px;
   letter-spacing: -0.035em;
 }
-.hero.cover p {
-  max-width: 60ch;
-}
 
 .panel-title {
   margin: 2px 0 -8px;
@@ -1375,6 +1374,10 @@ button.reading[data-on] svg {
   transition: width 0.4s var(--ease);
 }
 
+/* Com um resultado, o palco cresce: a imagem é o que a pessoa veio ver. O campo de texto continua à vista logo abaixo. */
+.stage:has(> .result) {
+  height: clamp(300px, 66vh, 820px);
+}
 .result {
   width: 100%;
   height: 100%;
@@ -1570,6 +1573,19 @@ button.reading[data-on] svg {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   cursor: help;
+}
+/* Já salvo na pasta: aviso na ficha técnica, que abre a pasta no arquivo. */
+.caption-meta .caption-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  font-size: inherit;
+  font-weight: 500;
+  color: var(--text-3);
+}
+.caption-meta .caption-saved:hover {
+  color: var(--text);
 }
 .caption-meta {
   /* Ficha técnica numa linha; as ações embaixo, numa linha só. */
@@ -2611,6 +2627,7 @@ input[type='range']:active::-webkit-slider-thumb {
   border-radius: var(--r-m);
   outline: 0;
   background: var(--track);
+  box-shadow: inset 0 0 0 1px var(--field-edge);
   font-size: 14px;
 }
 .tpl-search:focus-visible {
@@ -3434,12 +3451,12 @@ input[type='checkbox']:checked {
 .version span {
   position: relative;
   display: block;
-  margin-top: 28px;
+  margin-top: 27px;
   padding: 1px 5px;
   white-space: nowrap;
   background: rgb(0 0 0 / 0.62);
   color: var(--text);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   text-align: center;
 }
@@ -4048,4 +4065,27 @@ input[type='checkbox']:checked {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Carrossel: as opções liga/desliga usam o interruptor da casa; o número de slides, menos e mais. */
+.carousel-check.switch {
+  align-items: center;
+  color: var(--text-2);
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.stepper .btn {
+  width: var(--control);
+  height: var(--control);
+}
+.stepper output {
+  min-width: 3ch;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }

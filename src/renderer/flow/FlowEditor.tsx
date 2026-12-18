@@ -57,6 +57,7 @@ import { importFlow, readFlowFile, toFramesFile, type FlowGroup, type Imported }
 import { Mark3D } from '../Mark3D'
 import './flow.css'
 import { getLang, msg, num, tr, trn } from '../../i18n.mjs'
+import { FileButton } from '../FileButton'
 
 type Status = 'running' | 'done' | 'error'
 // ms: tempo da última execução; cached: veio pronto de uma execução anterior.
@@ -69,8 +70,10 @@ type AnyNode = FNode | GNode
 const STORE = 'frames.flow.v2'
 // Folga do enquadramento em pixels (no React Flow 13 número é pixel, não fração); em cima e embaixo ficam as barras e o aviso.
 const FIT_PADDING = { top: 76, bottom: 76, left: 32, right: 32 }
-// Ajustar à tela não afasta além de 60%: abaixo disso o texto dos nós fica com menos de 8 px. Fluxo maior: o minimapa mostra o resto.
-const FIT = { padding: FIT_PADDING, minZoom: 0.6 }
+// Ao abrir, o enquadramento não afasta além de 90%: o texto dos nós fica com pelo menos 11 px (a 67% tinha 8 e não se lia). Fluxo maior: o minimapa mostra o resto.
+const FIT = { padding: FIT_PADDING, minZoom: 0.9 }
+// O botão "Ajustar à tela" mostra o fluxo inteiro, até 60% (abaixo disso o texto fica com menos de 8 px).
+const FIT_ALL = { padding: FIT_PADDING, minZoom: 0.6 }
 
 // Nomes simples, traduzidos, para os nós e campos mais usados; o resto vem do motor, em inglês.
 const TITLES: Record<string, string> = {
@@ -217,10 +220,9 @@ function ImageField({ value, options, onSet }: { value: string; options: string[
             <option key={o} value={o}>{o}</option>
           ))}
         </select>
-        <label className="btn small file nodrag">
+        <FileButton className="btn small file nodrag" onFile={f => pick(f)}>
           {tr('Choose')}
-          <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pick(e.target.files?.[0])} />
-        </label>
+        </FileButton>
       </div>
       {err && <small className="fnode-image-error">{err}</small>}
     </div>
@@ -526,7 +528,7 @@ function ZoomControls() {
       <button className="btn icon" onClick={() => flow.zoomIn({ duration: 200 })} aria-label={tr('Zoom in')} title={tr('Zoom in')}>
         <Icon of={Plus} />
       </button>
-      <button className="btn icon" onClick={() => flow.fitView({ ...FIT, duration: 400 })} aria-label={tr('Fit to screen')} title={tr('Fit to screen')}>
+      <button className="btn icon" onClick={() => flow.fitView({ ...FIT_ALL, duration: 400 })} aria-label={tr('Fit to screen')} title={tr('Fit to screen')}>
         <Icon of={CornersOut} />
       </button>
     </div>

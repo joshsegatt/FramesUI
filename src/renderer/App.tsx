@@ -69,6 +69,7 @@ import { BackdropMenu, ExpandIcon, ExpandMenu, openMenu, RelightIcon, RelightMen
 import { changedView } from './changed'
 import { AgentAsks } from './Agents'
 import { Settings } from './Settings'
+import { FileButton } from './FileButton'
 import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
@@ -1475,6 +1476,17 @@ export function App() {
             <Icon>{icons.sliders}</Icon>
           </h2>
         )}
+        {/* O painel é a próxima geração, não o resultado aberto: dito em uma linha, com o atalho para trazer as configurações dele. */}
+        {!editOpen && !showLineup && current && !live && !photo && (
+          <p className="panel-next">
+            {isVideo ? tr('For the next video.') : tr('For the next image.')}{' '}
+            {!current.tool && current.params && (
+              <button className="link" onClick={() => useSettings(current)}>
+                {tr('Use the ones from this result')}
+              </button>
+            )}
+          </p>
+        )}
         {editOpen && editor ? (
           <div className="field">
             <span>{tr('Model')}</span>
@@ -1572,17 +1584,15 @@ export function App() {
                   {appImages[c.id] ? (
                     <div className="start-img">
                       <img src={appImages[c.id].url} alt={c.label} />
-                      <label className="btn small file">
+                      <FileButton onFile={f => pickAppImage(c.id, f)}>
                         {tr('Change')}
-                        <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pickAppImage(c.id, e.target.files?.[0])} />
-                      </label>
+                      </FileButton>
                     </div>
                   ) : (
-                    <label className="btn small file">
+                    <FileButton onFile={f => pickAppImage(c.id, f)}>
                       <Icon size={15}>{icons.image}</Icon>
                       {tr('Choose image')}
-                      <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pickAppImage(c.id, e.target.files?.[0])} />
-                    </label>
+                    </FileButton>
                   )}
                 </div>
               ))}
@@ -1708,11 +1718,10 @@ export function App() {
                   <button className="btn small" onClick={clearStart}>{tr('Remove')}</button>
                 </div>
               ) : (
-                <label className="btn small file">
+                <FileButton onFile={f => pickStart(f)}>
                   <Icon size={15}>{icons.image}</Icon>
                   {tr('Choose image')}
-                  <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pickStart(e.target.files?.[0])} />
-                </label>
+                </FileButton>
               )}
               <small>{tr('Optional. It becomes the first frame of the video.')}</small>
             </div>
@@ -1763,11 +1772,10 @@ export function App() {
                 </ul>
               )}
               {refs.length < MAX_REFS && (
-                <label className="btn small file">
+                <FileButton onFile={f => pickRef(f)}>
                   <Icon size={15}>{icons.refs}</Icon>
                   {refs.length ? tr('Add another photo') : tr('Add a photo')}
-                  <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => (pickRef(e.target.files?.[0]), (e.target.value = ''))} />
-                </label>
+                </FileButton>
               )}
               <small>
                 {refs.length
@@ -2020,11 +2028,10 @@ export function App() {
                   </>
                 ) : (
                   <>
-                    <label className="btn small file">
+                    <FileButton onFile={f => pickIn(f)}>
                       <Icon size={15}>{icons.image}</Icon>
                       {tr('Choose image')}
-                      <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pickIn(e.target.files?.[0])} />
-                    </label>
+                    </FileButton>
                     <small>{tr('Optional. The model starts from it instead of from scratch.')}</small>
                   </>
                 )}
@@ -2753,6 +2760,15 @@ export function App() {
                     <span className="caption-meta">
                       {current.model && `${modelLabel(current.model)} · `}
                       {facts(current)}
+                      {current.saved && (
+                        <>
+                          {' · '}
+                          <button className="link caption-saved" onClick={() => window.api.reveal(current.file)} title={tr('Saved in {0}. Click to show it in the folder.', current.saved)}>
+                            <Icon size={13}>{icons.check}</Icon>
+                            {tr('Saved')}
+                          </button>
+                        </>
+                      )}
                     </span>
                     {current.lettering && (
                       // Modo Texto: o que o modelo de visão leu no resultado.
@@ -2845,16 +2861,13 @@ export function App() {
                             {tr('Variation')}
                           </button>
                         )}
-                        {/* Salvar: na pasta da pessoa (com o salvar automático ligado, já vem salvo); salvo, abre a pasta no arquivo. */}
-                        <button
-                          className="btn small"
-                          aria-pressed={!!current.saved}
-                          onClick={() => (current.saved ? window.api.reveal(current.file) : void saveResult(current))}
-                          title={current.saved ? tr('Saved in {0}. Click to show it in the folder.', current.saved) : tr('Save in your results folder')}
-                        >
-                          <Icon size={15}>{current.saved ? icons.check : icons.download}</Icon>
-                          {current.saved ? tr('Saved') : tr('Save')}
-                        </button>
+                        {/* Salvar: na pasta da pessoa. Já salvo (o padrão, com o salvar automático), vira um aviso na ficha técnica. */}
+                        {!current.saved && (
+                          <button className="btn small" onClick={() => void saveResult(current)} title={tr('Save in your results folder')}>
+                            <Icon size={15}>{icons.download}</Icon>
+                            {tr('Save')}
+                          </button>
+                        )}
                         <button className="btn small" aria-pressed={!!current.fav} onClick={() => toggleFav(current)}>
                           <Icon size={15} weight={current.fav ? 'fill' : 'duotone'}>
                             {icons.star}
@@ -2905,7 +2918,7 @@ export function App() {
                 <div className="hero cover">
                   {app!.thumb && <img src={app!.thumb} alt="" />}
                   <h2>{app!.title}</h2>
-                  {app!.summary && <p>{app!.summary}</p>}
+                  {/* A descrição do fluxo (texto do motor) fica só no painel, em letra pequena. */}
                 </div>
               ) : (
                 <div className="hero">
@@ -2990,12 +3003,12 @@ export function App() {
               />
               <div className="composer-row">
                 {/* Referências: a foto entra pelo campo de texto; a lista e o que guardar de cada uma ficam no painel. */}
-                {!isVideo && !editOpen && !appActive && level === 'basic' && refs.length < MAX_REFS && (
-                  <label className="btn outline file composer-ref">
+                {/* No Avançado também: as referências vivem no Básico, então a foto escolhida volta o painel para lá. */}
+                {!isVideo && !editOpen && !appActive && refs.length < MAX_REFS && (
+                  <FileButton className="btn outline file composer-ref" onFile={f => (setLevel('basic'), pickRef(f))}>
                     <Icon size={17} weight="bold">{icons.plus}</Icon>
                     {tr('Reference')}
-                    <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => (pickRef(e.target.files?.[0]), (e.target.value = ''))} />
-                  </label>
+                  </FileButton>
                 )}
                 <span className="hint">
                   {editOpen && letterMode
@@ -3051,19 +3064,10 @@ export function App() {
                 <h2>{tr('Styles')}</h2>
                 <span>{tr('Pick a style. If the field is empty, it brings a ready-made example.')}</span>
                 {!isVideo && (
-                  <label className="btn small file">
+                  <FileButton onFile={f => openPhoto(f)}>
                     <Icon size={15}>{icons.image}</Icon>
                     {tr('Open a photo of yours')}
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      hidden
-                      onChange={e => {
-                        openPhoto(e.target.files?.[0])
-                        e.target.value = '' // a mesma foto pode ser aberta de novo
-                      }}
-                    />
-                  </label>
+                  </FileButton>
                 )}
               </header>
               <div className="cards" role="group" aria-label={tr('Style')}>

@@ -47,7 +47,7 @@
   padding: 0 12px 0 40px;
   border-radius: var(--r-s);
   background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--divider);
+  box-shadow: inset 0 0 0 1px var(--field-edge);
   font-size: 14px;
 }
 .search-box .tpl-search::placeholder {
