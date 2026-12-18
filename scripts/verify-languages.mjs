@@ -113,11 +113,18 @@ try {
     await shot(`idioma-${lang}-editor`)
     cut[lang].push(...(await js(CUT)))
 
-    for (const [icon, ready, name] of [['models', '.model-row', 'modelos'], ['agent', '.agent-empty .agent-suggestions button', 'agente'], ['extensions', '.ext-list li', 'extensoes']]) {
+    for (const [icon, ready, name] of [['models', '.model-row', 'modelos'], ['agent', '.agent-empty .agent-suggestions button', 'agente'], ['carousel', '.carousel-start .carousel-brand, .carousel-empty', 'carrossel'], ['extensions', '.ext-list li', 'extensoes']]) {
       await nav(icon)
       // A conversa do Agente volta ao abrir o app: Nova conversa mostra o começo (os pedidos prontos), que é o que a prova olha.
       if (icon === 'agent') await js(`document.querySelector('.agent-new')?.click()`)
+      // O Carrossel no começo, com o kit da marca aberto (cores, tipografia, logo e o panorama: os rótulos mais longos).
+      if (icon === 'carousel') await js(`document.querySelector('.carousel > header .btn')?.click()`)
       await waitFor(`página ${name} carregada`, `!!document.querySelector('${ready}')`, 30)
+      if (icon === 'carousel') {
+        // Sem o Klein a página mostra o download: não há kit para abrir.
+        await js(`(() => { const d = document.querySelector('.carousel-start .carousel-brand'); if (d) d.open = true })()`)
+        await sleep(300)
+      }
       await shot(`idioma-${lang}-${name}`)
       cut[lang].push(...(await js(CUT)))
     }

@@ -32,7 +32,9 @@ import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.m
 import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
-import { CAROUSEL_FORMATS, carouselPrompt, carouselSystem, MAX_SLIDES, MIN_SLIDES, readCarousel, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
+import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
+import { zipStore } from './engine/zip.mjs'
+import { GAN_FILE } from './engine/upscale.mjs'
 import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
 import { BRAIN_INFO, BRAINS, brainGraph, EYES, looksForeign, makePlan, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
@@ -2282,26 +2284,28 @@ action(
   'frames:carousel-plan',
   {
     name: 'carousel.plan',
-    description: 'Plan an Instagram carousel with the local text model: role, picture and text of each slide, caption and hashtags.',
+    description: 'Plan an Instagram carousel with the local text model: layout, picture and text of each slide, caption, hashtags and typeface. panorama: the pictures form one continuous landscape across the slides.',
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ brief: str(1500), slides: int(MIN_SLIDES, MAX_SLIDES), format: oneOf(Object.keys(CAROUSEL_FORMATS)), anchors: list(oneOf([...REF_KINDS]), 3) }, ['brief', 'slides']),
+    input: obj({ brief: str(1500), slides: int(MIN_SLIDES, MAX_SLIDES), format: oneOf(Object.keys(CAROUSEL_FORMATS)), anchors: list(oneOf([...REF_KINDS]), 3), panorama: bool }, ['brief', 'slides']),
   },
-  async ({ brief, slides, format = '4:5', anchors = [] }) => {
+  async ({ brief, slides, format = '4:5', anchors = [], panorama = false }) => {
+    if (panorama === true && Number(slides) > MAX_PANORAMA) throw new Error(tr('A panorama has at most {0} slides.', MAX_PANORAMA))
     await boot()
     const brain = await agentBrain(BRAINS)
     if (!brain) throw new Error(tr('No local text model yet'))
     /** @type {Record<string, string>} */
     const what = { character: 'the person', product: 'the product', style: 'the style' }
-    const system = carouselSystem({ lang: REPLY_LANGS[getLang()] ?? 'English', slides: Number(slides), anchors: [...new Set(anchors)].map(k => what[k]) })
-    let prompt = carouselPrompt(String(brief), /** @type {any} */ (format))
+    const system = carouselSystem({ lang: REPLY_LANGS[getLang()] ?? 'English', slides: Number(slides), anchors: [...new Set(anchors)].map(k => what[k]), panorama: panorama === true })
+    let prompt = carouselPrompt(String(brief), /** @type {any} */ (format), Number(slides))
     const job = track('carousel:plan')
     try {
       // Como o plano do Agente: até 3 respostas, com os problemas da anterior de volta ao modelo.
       for (let tries = 1; ; tries++) {
-        const answer = await askBrain(brain, system, prompt, { max: 1600, job })
-        const read = readCarousel(answer, { slides: Number(slides) })
+        // 20 slides passam de 1600 marcas: o limite cresce com o número de slides (eval:carousel).
+        const answer = await askBrain(brain, system, prompt, { max: Math.max(1600, 300 + 130 * Number(slides)), job })
+        const read = readCarousel(answer, { slides: Number(slides), panorama: panorama === true, brief: String(brief) })
         if (read.refused) {
           writeLog('Carousel: the text model declined the topic.')
           throw new Error(tr('This carousel will not be made: {0}', read.refused))
@@ -2314,7 +2318,7 @@ action(
           writeLog(`Carousel: no valid plan: ${(read.errors ?? []).join(' ')}`)
           throw new Error(tr('The text model could not plan this carousel. Try saying it another way.'))
         }
-        prompt = `${carouselPrompt(String(brief), /** @type {any} */ (format))}\nYour last answer had these problems, fix them: ${(read.errors ?? []).join(' ')}`
+        prompt = `${carouselPrompt(String(brief), /** @type {any} */ (format), Number(slides))}\nYour last answer had these problems, fix them: ${(read.errors ?? []).join(' ')}`
       }
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))
@@ -2329,7 +2333,7 @@ createAction(
   'frames:carousel-slide',
   {
     name: 'carousel.slide',
-    description: 'Make the picture of one carousel slide with FLUX.2 Klein: the scene in English, the format, and the cover and anchor photos as references.',
+    description: 'Make the picture of one carousel slide with FLUX.2 Klein: the scene in English, the format, and the cover and anchor photos as references. scenes: a panorama instead, one wide picture cut into the slides, one scene per slide from left to right.',
     risk: 'create',
     ui: true,
     args: ['...'],
@@ -2345,6 +2349,7 @@ createAction(
         format: oneOf(Object.keys(CAROUSEL_FORMATS)),
         seed: int(0, 2 ** 32 - 1),
         cover: str(300),
+        scenes: list(str(800), MAX_PANORAMA),
         anchors: list(obj({ ...sourceFields, kind: oneOf([...REF_KINDS]) }), 3),
       },
       ['carousel', 'slide', 'scene'],
@@ -2361,6 +2366,42 @@ createAction(
     // Foto de uma pessoa só entra com a confirmação de que quem aparece nela autorizou (a tela pede antes).
     if ((Array.isArray(input?.anchors) ? input.anchors : []).some((/** @type {any} */ a) => a?.kind === 'character') && input?.consent !== true)
       throw new Error(tr('Confirm that the person in the photo agreed to appear in the carousel.'))
+    const seed = seedOf(input?.seed)
+    const place = /** @type {import('./engine/carousel.mjs').Place} */ (['top', 'middle', 'bottom'].includes(input?.place) ? input.place : Number(input.slide) === 0 ? 'bottom' : 'top')
+    const total = Number(input?.total) || Number(input.slide) + 1
+    const [width, height] = CAROUSEL_FORMATS[format].size
+    /** @param {Record<string, unknown>} graph */
+    const keep = async graph => {
+      const { outputs, seconds } = await run(graph)
+      const file = outputs.find(o => o.type === 'output' && !o.subfolder)
+      if (!file) throw new Error(tr('The engine finished without returning an image.'))
+      /** @type {Entry} */
+      const entry = { file: file.filename, prompt: scene, seed, steps: EDIT_STEPS, cfg: 0, model: EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: ENGINE_TAG, carousel: String(input.carousel).slice(0, 40), slide: Number(input.slide) }
+      addHistory([entry])
+      return [entry]
+    }
+    // Panorama: a paisagem inteira numa faixa só, cortada nos slides (src/engine/carousel.mjs, panoramaPrompt). Sem a capa nem as
+    // fotos-âncora: é ela mesma a capa. Ampliada com o Real-ESRGAN do Ampliar quando ele está no PC.
+    if (Array.isArray(input?.scenes) && input.scenes.length) {
+      if (input.scenes.length < MIN_SLIDES) throw new Error(tr('Invalid request.'))
+      /** @type {string[]} */
+      const scenes = []
+      for (const one of input.scenes) scenes.push((await english(String(one ?? '').trim().slice(0, 800), EDIT_TEMPLATE)) || PANORAMA_FILL)
+      if (scenes.some(x => unsafeScene(x))) throw new Error(tr('This picture is not allowed in a carousel: it is not safe for a public feed.'))
+      const gan = (await installed(['upscale_models'])).get('upscale_models')?.has(GAN_FILE) ? GAN_FILE : null
+      const graph = panoramaPrompt({ scenes, look, encoder: (await editFiles()).encoder, seed, format, gan })
+      const { outputs, seconds } = await run(graph)
+      const at = Date.now()
+      const entries = scenes.map((x, i) => {
+        const file = outputs.find(o => o.node === `slide${i}` && o.type === 'output')
+        if (!file) throw new Error(tr('The engine finished without returning an image.'))
+        /** @type {Entry} */
+        const entry = { file: file.filename, prompt: x, seed, steps: EDIT_STEPS, cfg: 0, model: EDIT_MODEL, width, height, seconds, at: at + i, graph, engine: ENGINE_TAG, carousel: String(input.carousel).slice(0, 40), slide: i }
+        return entry
+      })
+      addHistory(entries)
+      return entries
+    }
     /** @type {{ image: string, kind: import('./engine/reference.mjs').RefKind, width: number, height: number }[]} */
     const refs = []
     // A capa (do Histórico) entra como estilo: todos os slides ficam com o visual dela.
@@ -2374,17 +2415,116 @@ createAction(
       refs.push({ image: await uploadImage(source.bytes, 'frames_carrossel', source.entry ? 200 : 25), kind: REF_KINDS.includes(a?.kind) ? a.kind : 'character', width: w, height: h })
     }
     if (refs.some(r => !(r.width > 0 && r.height > 0 && r.width * r.height <= MAX_PIXELS))) throw new Error(tr('Could not read the size of a reference image.'))
-    const seed = seedOf(input?.seed)
-    const place = /** @type {import('./engine/carousel.mjs').Place} */ (['top', 'middle', 'bottom'].includes(input?.place) ? input.place : Number(input.slide) === 0 ? 'bottom' : 'top')
-    const graph = slidePrompt({ scene, look, place, n: Number(input.slide) + 1, total: Number(input?.total) || Number(input.slide) + 1, encoder: (await editFiles()).encoder, seed, format, refs })
-    const { outputs, seconds } = await run(graph)
-    const file = outputs.find(o => o.type === 'output' && !o.subfolder)
-    if (!file) throw new Error(tr('The engine finished without returning an image.'))
-    const [width, height] = CAROUSEL_FORMATS[format].size
+    return keep(slidePrompt({ scene, look, place, n: Number(input.slide) + 1, total, encoder: (await editFiles()).encoder, seed, format, refs }))
+  },
+)
+
+// Slide em vídeo: a imagem do slide ganha movimento no LTX-2.3 (o fluxo pronto de imagem para vídeo, pelo Modo App), e o texto do
+// slide, desenhado pela tela numa camada transparente, entra em cada quadro no próprio motor. Sem som. Entra no Histórico como vídeo,
+// com carousel e slide.
+createAction(
+  'frames:carousel-video',
+  {
+    name: 'carousel.video',
+    description: 'Turn one carousel slide into a short silent video with LTX-2.3: the slide picture comes alive and the slide text, drawn by the app, is burned into every frame.',
+    risk: 'create',
+    ui: true,
+    args: ['...'],
+    input: obj(
+      { carousel: str(40), slide: int(0, MAX_SLIDES - 1), file: str(300), overlay: bytes, scene: str(800), look: str(400), format: oneOf(Object.keys(CAROUSEL_FORMATS)), seed: int(0, 2 ** 32 - 1) },
+      ['carousel', 'slide', 'file', 'overlay', 'scene'],
+    ),
+  },
+  async (input, { job: { run, english } }) => {
+    await boot()
+    if (!engine) throw new Error(tr('The engine is not running.'))
+    const { t, missing } = await appTemplate(CAROUSEL_VIDEO)
+    if (missing.length) throw new Error(tr("Download this workflow's models first ({0} missing).", missing.length))
+    const spec = appSpec(readTemplate(t.name), await knownNodes())
+    const picture = spec.controls.find(c => c.kind === 'image')
+    if (!picture) throw new Error(tr("The engine's video workflow changed and no longer opens: {0}", 'image'))
+    const format = /** @type {import('./engine/carousel.mjs').CarouselFormat} */ (Object.hasOwn(CAROUSEL_FORMATS, String(input?.format)) ? input.format : '4:5')
+    const scene = await english(String(input.scene).trim().slice(0, 800), t.name)
+    const look = input?.look ? await english(String(input.look).trim().slice(0, 400), t.name) : ''
+    if (unsafeScene(`${scene} ${look}`)) throw new Error(tr('This picture is not allowed in a carousel: it is not safe for a public feed.'))
+    const source = toolSource({ file: input.file })
+    const image = await uploadImage(source.bytes, 'frames_carrossel', 200)
+    const overlay = await uploadImage(input.overlay, 'frames_carrossel_texto', 25)
+    const text = videoText(scene, look)
+    const { prompt, seed, size } = appPrompt(spec, { text, images: { [picture.id]: image }, format: videoFormat(format), seconds: VIDEO_SECONDS, seed: Number.isSafeInteger(input?.seed) ? input.seed : undefined })
+    if (!withOverlay(prompt, overlay)) throw new Error(tr("The engine's video workflow does not have the node {0}.", 'CreateVideo'))
+    const { outputs, seconds } = await run(prompt)
+    const file = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
+    if (!file) throw new Error(tr('The engine finished without returning the video.'))
+    const [width, height] = size ?? [0, 0]
     /** @type {Entry} */
-    const entry = { file: file.filename, prompt: scene, seed, steps: EDIT_STEPS, cfg: 0, model: EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: ENGINE_TAG, carousel: String(input.carousel).slice(0, 40), slide: Number(input.slide) }
+    const entry = { kind: 'video', duration: VIDEO_SECONDS, file: file.filename, prompt: scene, seed, steps: 0, cfg: 0, model: t.model, width, height, seconds, at: Date.now(), graph: prompt, engine: ENGINE_TAG, startImage: image, carousel: String(input.carousel).slice(0, 40), slide: Number(input.slide) }
     addHistory([entry])
-    return [entry]
+    return entry
+  },
+)
+
+// Conferência de consistência: o modelo que vê compara cada slide com a capa (src/engine/carousel.mjs, checkSystem; medida no
+// eval:carousel). Sem modelo que vê no PC: null, e a tela não confere.
+action(
+  'frames:carousel-check',
+  {
+    name: 'carousel.check',
+    description: 'Check with the local vision model whether each slide looks like the same series as the cover.',
+    risk: 'read',
+    ui: true,
+    args: ['...'],
+    input: obj({ cover: str(300), slides: list(str(300), MAX_SLIDES), look: str(400) }, ['cover', 'slides']),
+  },
+  async ({ cover, slides, look = '' }) => {
+    await boot()
+    const eyes = await agentBrain(EYES)
+    if (!eyes?.sees) return null
+    // Só arquivos do Histórico: o nome vai ao motor, que lê da pasta de resultados.
+    const known = new Set(readHistory().map(e => e.file))
+    const files = [cover, ...slides].map(f => path.basename(String(f)))
+    if (files.some(f => !known.has(f) || !existsSync(outputFile(f)))) throw new Error(tr('This picture is no longer in the History.'))
+    // Uma chave por conferência: a automática e a de um slide refeito à mão podem correr juntas.
+    const job = track(`carousel:check:${randomUUID()}`)
+    try {
+      /** @type {{ file: string, same: boolean, why: string }[]} */
+      const out = []
+      for (const file of files.slice(1)) {
+        const answer = await askBrain(eyes, checkSystem, checkPrompt(String(look)), { images: [{ file: files[0], mp: 0.5 }, { file, mp: 0.5 }], max: 120, job })
+        const read = readCheck(answer)
+        // Fora do formato: o slide fica como está (não se refaz por uma resposta que não se leu).
+        out.push({ file, same: read?.same ?? true, why: read?.why ?? '' })
+      }
+      writeLog(`Carousel: checked ${out.length} slides against the cover, ${out.filter(c => !c.same).length} looked different (${eyes.label}).`)
+      return out
+    } catch (err) {
+      if (job.signal.aborted) throw new Error(tr('Canceled.'))
+      throw err
+    } finally {
+      job.done()
+    }
+  },
+)
+
+// O kit da marca (cores, tipografia e logo), o mesmo para todo carrossel, em data/carousel-brand.json. O logo vai junto como
+// data URL (PNG, JPEG ou WebP, até 1 MB): a tela desenha sem pedir arquivo nenhum.
+const brandFile = path.join(data, 'carousel-brand.json')
+action('frames:carousel-brand', { name: 'carousel.brand', description: 'The saved brand kit for carousels.', risk: 'read', ui: true, input: obj() }, () => {
+  if (!existsSync(brandFile)) return null
+  try {
+    return readBrand(JSON.parse(readFileSync(brandFile, 'utf8')))
+  } catch {
+    return null
+  }
+})
+action(
+  'frames:carousel-brand-save',
+  { name: 'carousel.save-brand', description: 'Save the brand kit for carousels.', risk: 'create', ui: true, args: ['...'], input: obj({ kit: anyObject }, ['kit']) },
+  ({ kit }) => {
+    if (typeof kit?.logo === 'string' && kit.logo.length > MAX_LOGO) throw new Error(tr('The logo is too large: use an image under 1 MB.'))
+    const clean = readBrand(kit)
+    writeWhole(brandFile, JSON.stringify(clean))
+    return clean
   },
 )
 
@@ -2402,13 +2542,13 @@ action('frames:carousels', { name: 'carousel.list', description: 'The saved caro
     })
     .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))
 })
-action('frames:carousel-save', { name: 'carousel.save', description: 'Save a carousel document.', risk: 'create', ui: true, args: ['doc'], input: obj({ doc: anyObject }, ['doc']) }, ({ doc }) => {
+action('frames:carousel-save', { name: 'carousel.save', description: 'Save a carousel document.', risk: 'create', ui: true, args: ['...'], input: obj({ doc: anyObject }, ['doc']) }, ({ doc }) => {
   const json = JSON.stringify({ ...doc, at: Date.now() })
   if (!doc?.id || json.length > 200_000) throw new Error(tr('Invalid request.'))
   mkdirSync(carouselsDir, { recursive: true })
   writeWhole(carouselFile(doc.id), json)
 })
-action('frames:carousel-delete', { name: 'carousel.delete', description: 'Delete a carousel document (its images stay in the history).', risk: 'destructive', ui: true, args: ['id'], input: obj({ id: str(40) }, ['id']) }, ({ id }) => {
+action('frames:carousel-delete', { name: 'carousel.delete', description: 'Delete a carousel document (its images stay in the history).', risk: 'destructive', ui: true, args: ['...'], input: obj({ id: str(40) }, ['id']) }, ({ id }) => {
   rmSync(carouselFile(id), { force: true })
 })
 // Exportar: a tela desenha cada slide com o texto e manda os bytes; aqui viram 01.jpg… numa pasta que a pessoa escolhe, com a
@@ -2421,9 +2561,9 @@ action(
     risk: 'create',
     ui: true,
     args: ['...'],
-    input: obj({ title: str(80), slides: list(bytes, MAX_SLIDES), caption: str(3000), ext: oneOf(['jpg', 'png']) }, ['title', 'slides']),
+    input: obj({ title: str(80), slides: list(bytes, MAX_SLIDES), caption: str(3000), ext: oneOf(['jpg', 'png']), zip: bool, videos: list(obj({ at: int(0, MAX_SLIDES - 1), file: str(300) }, ['at', 'file']), MAX_SLIDES) }, ['title', 'slides']),
   },
-  async ({ title, slides, caption = '', ext = 'jpg' }) => {
+  async ({ title, slides, caption = '', ext = 'jpg', zip = false, videos = [] }) => {
     // A prova (verify:carousel) diz a pasta por FRAMES_TEST_EXPORT_DIR, sem a janela de escolher.
     const forced = process.env.FRAMES_TEST_EXPORT_DIR
     // A janela abre na pasta de resultados da pessoa, em Carrosséis (cada carrossel numa pasta com o título dele).
@@ -2435,12 +2575,35 @@ action(
     const clean = String(title).replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/[. ]+$/, '').trim().slice(0, 60)
     const name = !clean || /^\.+$/.test(clean) ? tr('Carousel') : /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(clean) ? `_${clean}` : clean
     const kind = ext === 'png' ? 'png' : 'jpg'
+    // Cada JPEG sai com a marca de origem de IA (IPTC no XMP), que o Instagram lê para o rótulo: nunca sai sem ela.
+    // Slide em vídeo: o MP4 do Histórico (já com o texto) no lugar da imagem parada, com o mesmo número.
+    const known = new Map(readHistory().map(e => [e.file, e]))
+    /** @type {Map<number, string>} */
+    const clips = new Map()
+    for (const v of videos) {
+      const e = known.get(path.basename(String(v?.file)))
+      if (!e || e.kind !== 'video' || !existsSync(outputFile(e.file))) throw new Error(tr('That video is no longer in the history.'))
+      clips.set(Number(v.at), e.file)
+    }
+    const files = slides.map((/** @type {Uint8Array} */ b, /** @type {number} */ i) => {
+      const n = String(i + 1).padStart(2, '0')
+      const clip = clips.get(i)
+      if (clip) return { name: `${n}${path.extname(clip).toLowerCase()}`, data: new Uint8Array(readFileSync(outputFile(clip))) }
+      return { name: `${n}.${kind}`, data: kind === 'jpg' ? withAiMark(new Uint8Array(b)) : new Uint8Array(b) }
+    })
+    if (caption) files.push({ name: `${tr('caption')}.txt`, data: new TextEncoder().encode(caption) })
+    // Num arquivo só: o .zip com os slides e a legenda, para mandar ou subir de uma vez.
+    if (zip) {
+      let file = path.join(pick.filePaths[0], `${name}.zip`)
+      for (let n = 2; existsSync(file); n++) file = path.join(pick.filePaths[0], `${name} (${n}).zip`)
+      writeFileSync(file, zipStore(files))
+      if (!forced) shell.showItemInFolder(file)
+      return file
+    }
     let dir = path.join(pick.filePaths[0], name)
     for (let n = 2; existsSync(dir); n++) dir = path.join(pick.filePaths[0], `${name} (${n})`)
     mkdirSync(dir, { recursive: true })
-    // Cada JPEG sai com a marca de origem de IA (IPTC no XMP), que o Instagram lê para o rótulo: nunca sai sem ela.
-    slides.forEach((/** @type {Uint8Array} */ b, /** @type {number} */ i) => writeFileSync(path.join(dir, `${String(i + 1).padStart(2, '0')}.${kind}`), kind === 'jpg' ? withAiMark(new Uint8Array(b)) : b))
-    if (caption) writeFileSync(path.join(dir, `${tr('caption')}.txt`), caption)
+    for (const f of files) writeFileSync(path.join(dir, f.name), f.data)
     if (!forced) void shell.openPath(dir)
     return dir
   },

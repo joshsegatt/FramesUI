@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { fit, ink, layout, luminance, margin, wrap } from '../src/renderer/carousel/layout.ts'
+import { fit, ink, layout, luminance, margin, markLines, parseMarks, richLayout, wrap } from '../src/renderer/carousel/layout.ts'
 
 // Cada letra mede 0,55 do tamanho (perto da Geist): basta para provar a quebra e o encaixe.
 const measure = (text, size) => text.length * size * 0.55
@@ -48,4 +48,68 @@ test('capa quadrada: o título fica dentro do recorte 3:4 que o perfil mostra (c
   assert.ok(square.box.x + square.box.w <= 1080 - crop, 'termina antes do corte da direita')
   const point = layout({ role: 'point', headline: 'Regue cedo', place: 'top', width: 1080, height: 1080, measure })
   assert.ok(point.box.w > square.box.w, 'só a capa estreita')
+})
+
+test('layouts de texto: lista, passo a passo, número e comparação ficam dentro do slide e do painel', () => {
+  const W = 1080
+  const H = 1350
+  const inside = (r, full) => {
+    for (const op of r.ops) {
+      if (op.kind !== 'text') continue
+      const w = measure(op.text, op.size)
+      const left = op.align === 'center' ? op.x - w / 2 : op.x
+      assert.ok(left >= margin(W, H) - 1 && left + w <= W - margin(W, H) + 1, `"${op.text}" dentro da margem`)
+      assert.ok(op.y >= r.panel.y - 1 && op.y + op.size <= r.panel.y + r.panel.h + 1, `"${op.text}" dentro do painel`)
+    }
+    if (!full) assert.ok(r.panel.y >= margin(W, H) && r.panel.y + r.panel.h <= H - margin(W, H))
+  }
+  const list = richLayout({ role: 'list', headline: 'O que levar na trilha', items: ['Água', 'Protetor solar', 'Um casaco leve para o fim da tarde'], place: 'bottom', width: W, height: H, full: false, measure })
+  inside(list, false)
+  assert.equal(list.tooLong, false)
+  assert.equal(list.ops.filter(o => o.kind === 'dot').length, 3, 'um marcador por item')
+  const steps = richLayout({ role: 'steps', headline: 'Como regar', items: ['Cedo', 'Na raiz', 'Devagar'], place: 'top', width: W, height: H, full: true, measure })
+  inside(steps, true)
+  assert.deepEqual(steps.ops.filter(o => o.kind === 'badge').map(o => o.n), ['1', '2', '3'])
+  const num = richLayout({ role: 'number', headline: 'menos água perdida de manhã', stat: '30%', place: 'middle', width: W, height: H, full: true, measure })
+  inside(num, true)
+  const stat = num.ops.find(o => o.kind === 'text' && o.text === '30%')
+  assert.ok(stat && stat.color === 'accent' && stat.size > 200, 'a figura grande, na cor de destaque')
+  const cmp = richLayout({ role: 'compare', headline: 'Manhã ou noite?', columns: [{ label: 'Manhã', items: ['Evapora menos', 'Folhas secam'] }, { label: 'Noite', items: ['Fungos'] }], place: 'bottom', width: W, height: H, full: false, measure })
+  inside(cmp, false)
+  const labels = cmp.ops.filter(o => o.kind === 'text' && o.color === 'accent')
+  assert.ok(labels[1].x > W / 2, 'o segundo lado fica na metade da direita')
+})
+
+test('layouts de texto: lista comprida diminui até caber; o logo reserva o canto', () => {
+  const long = Array.from({ length: 5 }, (_, i) => `Item número ${i + 1} com um texto bem mais comprido que o normal para ver o encaixe`)
+  const r = richLayout({ role: 'list', headline: 'Uma lista comprida', items: long, place: 'bottom', width: 1080, height: 1080, full: true, measure })
+  assert.equal(r.tooLong, false)
+  const first = richLayout({ role: 'list', headline: 'Curta', items: ['a', 'b'], place: 'bottom', width: 1080, height: 1350, full: true, measure })
+  const head = first.ops.find(o => o.kind === 'text')
+  assert.ok(head.size > r.ops.find(o => o.kind === 'text').size, 'a curta fica maior')
+  const kept = richLayout({ role: 'list', headline: 'Curta', items: ['a', 'b'], place: 'bottom', width: 1080, height: 1350, full: false, measure, reserve: { top: 0, bottom: 120 } })
+  assert.ok(kept.panel.y + kept.panel.h <= 1350 - margin(1080, 1350) - 120, 'o painel não passa por cima do logo')
+})
+
+test('destaque no título: *palavras* saem marcadas, linha a linha, e asterisco sem par some', () => {
+  const { plain, em } = parseMarks('4 tipos de *carrossel viral* em 2026')
+  assert.equal(plain, '4 tipos de carrossel viral em 2026')
+  assert.equal(em.length, plain.length)
+  const lines = wrap(plain, 300, 40, 800, measure)
+  const runs = markLines(lines, plain, em)
+  assert.deepEqual(runs.flat().filter(r => r.em).map(r => r.text.trim()).join(' '), 'carrossel viral')
+  assert.deepEqual(runs.map(r => r.map(x => x.text).join('')), lines, 'o texto de cada linha não muda')
+  assert.equal(parseMarks('sem *fim').plain, 'sem fim')
+  assert.ok(parseMarks('sem *fim').em.every(e => !e))
+  const long = parseMarks('*Donaudampfschifffahrtsgesellschaft* fährt')
+  const cut = markLines(wrap(long.plain, 200, 40, 800, measure), long.plain, long.em)
+  assert.ok(cut.slice(0, -1).every(line => line[0].em), 'a palavra cortada com hífen continua em destaque')
+  assert.equal(cut.at(-1).at(-1).em, false, 'a palavra depois dela não')
+})
+
+test('layouts de texto: item que passa do limite de linhas diminui e nunca some', () => {
+  const r = richLayout({ role: 'compare', headline: 'Antes de comprar', columns: [{ label: 'Pense', items: ['Choose sustainable materials and compare their durability carefully before purchasing anything'] }, { label: 'Evite', items: ['Pressa'] }], place: 'bottom', width: 1080, height: 1350, full: false, measure })
+  const shown = r.ops.filter(o => o.kind === 'text').map(o => o.text).join(' ')
+  assert.match(shown, /purchasing anything/, 'nenhum texto some: no menor tamanho, vai sem limite de linhas')
+  assert.ok(r.panel.y + r.panel.h <= 1350, 'e ainda cabe no slide')
 })

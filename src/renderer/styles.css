@@ -5,6 +5,26 @@
   font-weight: 100 900;
   font-display: block;
 }
+/* Anton (condensada) e Instrument Serif (itálica): os títulos do Carrossel, como nas referências do dono (OFL, NOTICE.md). */
+@font-face {
+  font-family: 'Anton';
+  src: url('./assets/fonts/Anton-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  src: url('./assets/fonts/InstrumentSerif-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  src: url('./assets/fonts/InstrumentSerif-Italic.ttf') format('truetype');
+  font-weight: 400;
+  font-style: italic;
+  font-display: block;
+}
 @font-face {
   font-family: 'Geist';
   src: url('./assets/fonts/Geist-Variable.woff2') format('woff2');
@@ -3802,6 +3822,119 @@ input[type='checkbox']:checked {
   accent-color: var(--accent);
 }
 
+/* Carrossel 2: o layout de cada slide, os campos dos layouts de texto, o aviso de slide que destoa e o kit da marca. */
+.carousel-role {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.carousel-role select {
+  padding-block: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.carousel-text .carousel-stat {
+  width: 9em;
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.carousel-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.carousel-columns > div {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.carousel-odd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.carousel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.carousel-status {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.carousel-brand {
+  display: grid;
+  gap: 8px;
+}
+.carousel-brand summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  color: var(--text-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+.carousel-brand summary:hover {
+  color: var(--text);
+}
+.carousel-brand p {
+  max-width: 60ch;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.brand-kit {
+  display: grid;
+  gap: 12px;
+}
+.brand-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.brand-color {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.brand-color input {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  box-shadow: var(--well-shadow);
+  cursor: pointer;
+}
+.brand-color input::-webkit-color-swatch-wrapper {
+  padding: 3px;
+}
+.brand-color input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 6px;
+}
+.brand-logo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.brand-logo img {
+  max-width: 64px;
+  max-height: 36px;
+  object-fit: contain;
+  padding: 3px;
+  border-radius: var(--r-s);
+  background: var(--well);
+  box-shadow: var(--well-shadow);
+}
+
 /* Modo Texto do Editar: a frase exata, em cima do campo do estilo, com cara de letreiro. */
 .composer .lettering {
   display: block;
@@ -3889,4 +4022,30 @@ input[type='checkbox']:checked {
 /* Ampliar: a escolha entre o SeedVR2 (mais detalhe) e o Real-ESRGAN (rápido), no alto do menu. */
 .menu.upscale .upscale-engine {
   margin: 4px 6px 6px;
+}
+
+/* Carrossel: as opções de panorama, cada uma a faixa inteira (os slides lado a lado, sem vão, como a paisagem que se desliza). */
+.carousel-panoramas > div {
+  grid-template-columns: minmax(0, 1fr);
+}
+.carousel-panoramas button {
+  display: flex;
+}
+.carousel-panoramas img {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Carrossel: o slide em vídeo, na miniatura e no celular da prévia (o texto já vem gravado no vídeo). */
+.carousel-thumb .carousel-video {
+  display: block;
+  width: 120px;
+  height: auto;
+  border-radius: var(--r-s);
+}
+.phone-slide .carousel-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }

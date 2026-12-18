@@ -14,6 +14,8 @@ The interface uses the **Inter** font (Rasmus Andersson), licensed under the SIL
 
 Carousel slides can use the **Geist** font (Vercel, in collaboration with basement.studio), licensed under the SIL Open Font License 1.1. The license ships with the file in `src/renderer/assets/fonts/Geist-OFL.txt`.
 
+Carousel slides can also use the **Anton** font (The Anton Project Authors) and the **Instrument Serif** font (The Instrument Serif Project Authors), both from Google Fonts and licensed under the SIL Open Font License 1.1. The licenses ship with the files in `src/renderer/assets/fonts/Anton-OFL.txt` and `src/renderer/assets/fonts/InstrumentSerif-OFL.txt`.
+
 ## Node editor
 
 The node editor uses **React Flow** (@xyflow/react, xyflow), licensed under the MIT license.
