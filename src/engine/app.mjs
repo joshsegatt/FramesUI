@@ -211,7 +211,8 @@ export function appPrompt(spec, v) {
     }
   }
   const duration = spec.controls.find(c => c.kind === 'duration')
-  const seconds = duration ? Math.min(10, Math.max(1, Math.round(v.seconds || Number(duration.value)))) : null
+  // O teto do fluxo vale aqui também (o Causal Forcing para em 5 s): pedido de fora da tela (MCP, CLI) não sai rotulado com mais.
+  const seconds = duration ? Math.min(duration.max ?? 10, Math.max(1, Math.round(v.seconds || Number(duration.value)))) : null
   if (seconds && v.seconds) {
     const latent = sizeNode(prompt)
     if (latent && isCalc(prompt, latent[1].inputs.length)) Object.assign(sourceOf(prompt, latent[1].inputs.length) ?? {}, { value: seconds })

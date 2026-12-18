@@ -92,6 +92,8 @@ test('Causal Forcing (vídeo autorregressivo): formato e duração pelo ARVideoI
   const image = spec.controls.find(c => c.kind === 'image')
   const { prompt, size } = appPrompt(spec, { text: 'praia', images: { [image.id]: 'x.png' }, format: '4:5', seconds: 3, seed: 1 })
   assert.deepEqual(size, [560, 704])
+  // Pedido de fora da tela (MCP, CLI) com mais que o teto: sai com o teto, e é ele que vai para o Histórico.
+  assert.equal(appPrompt(spec, { text: 'praia', images: { [image.id]: 'x.png' }, seconds: 10 }).seconds, 5)
   const [ar] = byType(prompt, 'ARVideoI2V')
   const width = Number(prompt[ar.inputs.width?.[0]]?.inputs.value ?? ar.inputs.width)
   assert.equal(width, 560)

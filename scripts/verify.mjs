@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { expandPlan } from '../src/engine/expand.mjs'
+import { CARD_FILES, LIGHTER } from '../src/engine/image.mjs'
 import { launch, sleep } from './cdp.mjs'
 
 const PROMPTS = ['portrait of a red fox in the snow, soft morning light, wildlife photo', 'a small wooden cabin by a mountain lake at dawn, mist, landscape photo']
@@ -963,7 +964,9 @@ try {
   const wanFiles = []
   const walk = (/** @type {any} */ o) => (Array.isArray(o) ? o.forEach(walk) : o && typeof o === 'object' ? (Array.isArray(o.models) && wanFiles.push(...o.models), Object.values(o).forEach(walk)) : null)
   walk(wanTemplate)
-  const wanReady = wanFiles.length > 0 && wanFiles.every(m => existsSync(path.join(enginePaths(framesHome()).data, 'models', m.directory, m.name)))
+  // As mesmas trocas que o app aceita: a versão da placa (o leitor int8 do Wan) e a versão mais leve.
+  const onDisk = (/** @type {string} */ dir, /** @type {string} */ name) => existsSync(path.join(enginePaths(framesHome()).data, 'models', dir, name))
+  const wanReady = wanFiles.length > 0 && wanFiles.every(m => onDisk(m.directory, m.name) || [CARD_FILES[m.name], LIGHTER[m.name]].some(alt => alt && onDisk(alt.folder, alt.file)))
   console.log('Wan 2.2 5B no PC:', wanReady)
   if (wanReady) {
     // Modelo instalado: gera um vídeo curto de verdade (Rascunho, 2 s).
