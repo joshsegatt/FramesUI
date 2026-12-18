@@ -1,6 +1,6 @@
 # Frames Engine: plano
 
-Status: aprovado pelo dono em 2026-12-18. **Fases 1 e 2 feitas** no repositório [joshsegatt/frames-engine](https://github.com/joshsegatt/frames-engine): os ramos `upstream` (ComfyUI v0.48.0) e `main`, o CI, o teste de igualdade (9 casos iguais pixel a pixel) e as mudanças mínimas na base (sem a interface web e a documentação embutida, a versão do Frames Engine 1.0.0 no log e no `/system_stats`, e `tools/frames/sync.py`, provado trazendo a v0.49.3 numa cópia descartável). Testes de engenharia da fase 2: a igualdade na configuração real (motor sem a interface e a documentação), um controle negativo (escurecer a imagem em 0,1% é pego), todas as rotas do servidor comparadas com o ComfyUI (`tools/frames/routes.py`, 62 rotas, 2 diferenças esperadas), e testes de unidade da página, das dependências, da versão e das falhas do `sync.py`, cada um conferido desfazendo a mudança que cobre. As fases 3 a 6 ainda não começaram.
+Status: aprovado pelo dono em 2026-12-18. **Fases 1 e 2 feitas** no repositório [joshsegatt/frames-engine](https://github.com/joshsegatt/frames-engine): os ramos `upstream` (ComfyUI v0.48.0) e `main`, o CI, o teste de igualdade (9 casos iguais pixel a pixel) e as mudanças mínimas na base (sem a interface web e a documentação embutida, a versão do Frames Engine 1.0.0 no log e no `/system_stats`, e `tools/frames/sync.py`, provado trazendo a v0.49.3 numa cópia descartável). Testes de engenharia da fase 2: a igualdade na configuração real (motor sem a interface e a documentação), um controle negativo (escurecer a imagem em 0,1% é pego), todas as rotas do servidor comparadas com o ComfyUI (`tools/frames/routes.py`, 62 rotas, 2 diferenças esperadas), e testes de unidade da página, das dependências, da versão e das falhas do `sync.py`, cada um conferido desfazendo a mudança que cobre. **Fase 3 em andamento** (branch `nvidia/frames-engine-fase-3`): o app aceita os dois motores (`ENGINES` em `src/engine/install.mjs`, pasta `engine-frames`, chave `FRAMES_ENGINE=frames`), cada motor com a sua foto das bibliotecas das extensões e o registro de quais extensões estão no Python dele (`base.libs`). As fases 4 a 6 ainda não começaram.
 
 ## O que é
 
@@ -34,7 +34,7 @@ Cada mudança é um commit pequeno, com o porquê escrito em `PATCHES.md`. A met
 | Mudança | Como | Mexe no código deles? |
 |---|---|---|
 | Sem a interface web deles (138 MB do `comfyui-frontend-package`) e sem a documentação embutida (86 MB do `comfyui-embedded-docs`) | `--front-end-root` aponta para uma página mínima nossa; os dois pacotes saem do nosso `requirements.txt` | Só o `requirements.txt` |
-| Sem os nós pagos de nuvem | `--offline` (ou `--disable-partner-nodes`), já no motor, que o app passa ao ligar (fase 3) | Não |
+| Sem os nós pagos de nuvem | `--offline` (ou `--disable-partner-nodes`), já no motor. **Adiado (fase 3):** o app esconde os fluxos prontos pagos pelo `python_module` desses nós no `/object_info` (`main.mjs`); com eles desligados, o filtro não os reconhece e os fluxos pagos passariam a aparecer. Só entra com um filtro novo e teste próprio, por decisão do dono | Não |
 | A marca nos textos que alguém vê (log de início, nome do servidor, `/system_stats`) | Troca de texto, sem renomear módulos | Poucos arquivos |
 | Padrões do Frames ao ligar (`--disable-auto-launch`, prévia, extensões só da lista curada) | Hoje vêm de `src/engine/run.mjs`; continuam vindo de lá | Não |
 
@@ -172,6 +172,7 @@ As fases 1 a 3 não mexem no que o usuário vê. A fase 5 é a única que muda o
 ## Decisões que ficam com o dono
 
 1. Aprovar este plano e a mudança da regra de arquitetura (só na fase 5).
+3. **Nós pagos de nuvem (`--offline`):** ligar no Frames Engine, com um filtro dos fluxos pagos que não dependa do `/object_info`, ou deixar como hoje (os nós carregados e os fluxos escondidos pelo app).
 2. **Prova na RX 9070 na fase 5.** A troca de motor mexe em tudo, inclusive na AMD. A sugestão é fazer essa prova, mesmo dispensada para os blocos de hoje.
 3. O texto público do README e do site (fase 6).
 4. Criar o repositório `joshsegatt/frames-engine` no GitHub. É público e leva o nome do projeto, então precisa do sim antes.
