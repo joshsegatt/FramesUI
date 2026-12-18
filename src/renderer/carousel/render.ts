@@ -1,20 +1,94 @@
 // Carrossel: desenha um slide (a imagem e o texto por cima) num canvas. A prévia e a exportação usam a mesma função: o que se vê
 // é o que vai para o Instagram.
-import { ink, layout, luminance, type Place, type Role } from './layout'
+import { ink, isRich, layout, luminance, margin, markLines, parseMarks, richLayout, type Op, type Place, type Role } from './layout'
+import type { BrandKit } from '../frames.d.ts'
+
+export type SlideRole = Role | 'list' | 'steps' | 'number' | 'compare'
+/** A tipografia do slide: geist (moderna) e serif (clássica) vêm de antes; bold, elegant e editorial são da tipografia por tema. */
+export type Font = 'geist' | 'serif' | 'bold' | 'elegant' | 'editorial'
 
 export interface SlideArt {
-  role: Role
+  role: SlideRole
   headline: string
   body?: string
+  items?: string[]
+  stat?: string
+  columns?: { label: string; items: string[] }[]
   place: Place
-  /** A imagem do slide; sem ela (citação, chamada final), o fundo é a capa desfocada e escurecida. */
+  /** A imagem do slide; sem ela (citação, chamada final, layouts de texto), o fundo é a cor da marca ou a capa desfocada. */
   image: ImageBitmap | null
   cover: ImageBitmap | null
-  font: 'geist' | 'serif'
+  font: Font
   handle: string
+  /** A posição do slide (0 é a capa) e quantos são: o contador "1/10" no canto e a seta de deslizar na capa. */
+  index?: number
+  total?: number
+  /** Mostra o contador; sem ele, o slide fica só com o texto. */
+  counter?: boolean
+  /** O kit da marca, quando o carrossel usa: cor de destaque, fundo, texto e o logo (já carregado). */
+  brand?: (BrandKit & { mark: ImageBitmap | null }) | null
 }
 
-const FAMILY = { geist: "'Geist', 'Segoe UI', sans-serif", serif: "Georgia, 'Times New Roman', serif" }
+const SANS = "'Geist', 'Segoe UI', sans-serif"
+const SERIF = "Georgia, 'Times New Roman', serif"
+// A condensada pesada: a Bahnschrift vem no Windows 10 e 11; a Impact fica de reserva.
+const CONDENSED = "'Bahnschrift Condensed', Impact, 'Arial Narrow', sans-serif"
+/**
+ * Cada tipografia, no jeito dos carrosséis que mais circulam (referências do dono, 2026-12-18): título grande, alinhado à esquerda,
+ * linhas juntas (lead) e letras um pouco mais próximas (track, em fração do tamanho); a condensada em maiúsculas. em: como sai a
+ * palavra em destaque, na cor de destaque (color) ou na serifa itálica, também na cor de destaque (serif): a editorial mistura a
+ * condensada com a itálica no mesmo título.
+ */
+const TYPE: Record<Font, { head: string; headWeight: string; body: string; upper?: boolean; lead: number; track: number; em: 'color' | 'serif' }> = {
+  geist: { head: SANS, headWeight: '800', body: SANS, lead: 1.0, track: -0.035, em: 'color' },
+  serif: { head: SERIF, headWeight: '700', body: SERIF, lead: 1.04, track: -0.015, em: 'serif' },
+  bold: { head: CONDENSED, headWeight: '700', body: SANS, upper: true, lead: 0.92, track: 0, em: 'color' },
+  elegant: { head: SERIF, headWeight: 'italic 400', body: SANS, lead: 1.02, track: -0.015, em: 'color' },
+  editorial: { head: CONDENSED, headWeight: '700', body: SANS, upper: true, lead: 0.95, track: 0, em: 'serif' },
+}
+/** A fonte do canvas de um tamanho e peso: peso 700 ou mais é o título (a família e o peso do tema); o resto, o texto menor. */
+const fontOf = (font: Font, size: number, weight: number) => {
+  const t = TYPE[font] ?? TYPE.geist
+  return weight >= 700 ? `${t.headWeight} ${size}px ${t.head}` : `${weight} ${size}px ${t.body}`
+}
+/** A fonte da palavra em destaque na tipografia que a troca pela serifa itálica. */
+const emFont = (font: Font, size: number) => `italic ${font === 'serif' ? 700 : 400} ${Math.round(size * (TYPE[font].upper ? 1.02 : 1))}px ${SERIF}`
+/** Liga a fonte no canvas, com o espaço entre letras do título (o texto menor fica sem). */
+function useFont(g: CanvasRenderingContext2D, font: Font, size: number, weight: number) {
+  g.font = fontOf(font, size, weight)
+  g.letterSpacing = weight >= 700 ? `${Math.round(TYPE[font].track * size * 10) / 10}px` : '0px'
+}
+
+/**
+ * Uma linha do título em pedaços: o comum na fonte do tema (em maiúsculas, se ela pede) e o destaque na cor de destaque ou na
+ * serifa itálica. A linha que passa da largura (a itálica é mais larga que a condensada) diminui até caber.
+ */
+function drawTitleLine(g: CanvasRenderingContext2D, runs: { text: string; em: boolean }[], o: { x: number; y: number; size: number; width: number; align: 'left' | 'center'; font: Font; color: string; accent: string }) {
+  const t = TYPE[o.font]
+  const pieces = runs.map(r => ({ ...r, text: t.upper && !(r.em && t.em === 'serif') ? r.text.toLocaleUpperCase() : r.text }))
+  const set = (r: { em: boolean }, size: number) => {
+    if (r.em && t.em === 'serif') {
+      g.font = emFont(o.font, size)
+      g.letterSpacing = '0px'
+    } else useFont(g, o.font, size, 800)
+  }
+  const widthAt = (size: number) =>
+    pieces.reduce((sum, r) => {
+      set(r, size)
+      return sum + g.measureText(r.text).width
+    }, 0)
+  let size = o.size
+  const full = widthAt(size)
+  if (full > o.width) size = Math.floor((size * o.width) / full)
+  let x = o.align === 'center' ? o.x - widthAt(size) / 2 : o.x
+  g.textAlign = 'left'
+  for (const r of pieces) {
+    set(r, size)
+    g.fillStyle = r.em ? o.accent : o.color
+    g.fillText(r.text, x, o.y + (o.size - size))
+    x += g.measureText(r.text).width
+  }
+}
 
 /** A imagem cobrindo o slide inteiro, cortada no meio (como o Instagram mostra). */
 function cover(g: CanvasRenderingContext2D, img: ImageBitmap, w: number, h: number) {
@@ -40,76 +114,236 @@ function areaLuminance(g: CanvasRenderingContext2D, x: number, y: number, w: num
   return [mean, Math.sqrt(Math.max(0, sq / n - mean * mean))]
 }
 
+/** Luminância de uma cor #rrggbb. */
+const lumOf = (hex: string) => luminance(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16))
+
+/** O logo da marca no canto escolhido: até 16% da largura e 7% da altura, dentro da margem segura. Devolve o espaço que ocupa. */
+function logoBox(art: SlideArt, w: number, h: number) {
+  const mark = art.brand?.mark
+  if (!mark) return null
+  const k = Math.min((w * 0.16) / mark.width, (h * 0.07) / mark.height)
+  const [lw, lh] = [Math.round(mark.width * k), Math.round(mark.height * k)]
+  const m = margin(w, h)
+  const corner = art.brand?.corner ?? 'bottom-right'
+  return { x: corner.endsWith('left') ? m : w - m - lw, y: corner.startsWith('top') ? m : h - m - lh, w: lw, h: lh, top: corner.startsWith('top') }
+}
+
 /** Desenha o slide no tamanho pedido. Devolve se o texto não coube (a tela avisa). */
 export function drawSlide(g: CanvasRenderingContext2D, art: SlideArt, w: number, h: number): { tooLong: boolean } {
   g.save()
+  const brand = art.brand ?? null
+  const font = TYPE[art.font] ? art.font : 'geist'
+  const upper = (t: string) => (TYPE[font].upper ? t.toLocaleUpperCase() : t)
   g.fillStyle = '#16161a'
   g.fillRect(0, 0, w, h)
   if (art.image) cover(g, art.image, w, h)
-  else if (art.cover) {
+  else if (brand) {
+    // Sem imagem própria e com a marca: o fundo é a cor dela, liso.
+    g.fillStyle = brand.background
+    g.fillRect(0, 0, w, h)
+  } else if (art.cover) {
     // Citação ou chamada final sem imagem própria: a capa, bem desfocada e escura, deixa o texto no centro das atenções.
     g.filter = `blur(${Math.round(w * 0.03)}px) brightness(0.55)`
     cover(g, art.cover, w, h)
     g.filter = 'none'
   }
-  const family = FAMILY[art.font]
   const measure = (text: string, size: number, weight: number) => {
-    g.font = `${weight} ${size}px ${family}`
-    return g.measureText(text).width
+    useFont(g, font, size, weight)
+    return g.measureText(weight >= 700 && TYPE[font].upper ? text.toLocaleUpperCase() : text).width
   }
-  const place = art.image ? art.place : 'middle'
-  const b = layout({ role: art.role, headline: art.headline, body: art.body, place, width: w, height: h, measure })
-  const pad = Math.round(w * 0.04)
-  const { color, scrim } = ink(...areaLuminance(g, b.box.x - pad, b.box.y - pad, b.box.w + 2 * pad, b.box.h + 2 * pad))
-  if (scrim) {
-    // Degradê do lado do texto: o texto lê bem sem tampar a foto inteira.
-    const dark = color === '#ffffff'
-    const top = place === 'top'
-    const y0 = top ? 0 : b.box.y - pad * 3
-    const y1 = top ? b.box.y + b.box.h + pad * 3 : h
-    const grad = g.createLinearGradient(0, top ? y0 : y1, 0, top ? y1 : y0)
-    grad.addColorStop(0, dark ? 'rgba(0,0,0,0.82)' : 'rgba(255,255,255,0.82)')
-    grad.addColorStop(0.55, dark ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.5)')
-    grad.addColorStop(1, dark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0)')
-    g.fillStyle = grad
-    g.fillRect(0, place === 'middle' ? b.box.y - pad * 3 : y0, w, place === 'middle' ? b.box.h + pad * 6 : y1 - y0)
-  }
-  g.fillStyle = color
-  // Texto claro sobre foto: uma sombra suave segura a leitura onde o fundo varia (folhas, céu, reflexos).
-  if (color === '#ffffff') {
-    g.shadowColor = 'rgba(0,0,0,0.45)'
-    g.shadowBlur = Math.round(w * 0.014)
-    g.shadowOffsetY = Math.round(w * 0.003)
-  }
-  g.textBaseline = 'top'
-  g.textAlign = art.role === 'cover' || art.role === 'quote' || art.role === 'cta' ? 'center' : 'left'
-  const x = g.textAlign === 'center' ? w / 2 : b.box.x
-  let y = b.box.y
-  g.font = `800 ${b.head.size}px ${family}`
-  for (const line of b.head.lines) {
-    g.fillText(art.role === 'quote' ? line : line, x, y)
-    y += Math.round(b.head.size * 1.15)
-  }
-  if (b.body) {
-    y += Math.round(w * 0.03)
-    g.font = `500 ${b.body.size}px ${family}`
-    g.globalAlpha = 0.92
-    for (const line of b.body.lines) {
-      g.fillText(line, x, y)
-      y += Math.round(b.body.size * 1.15)
+  const logo = logoBox(art, w, h)
+  const gapLogo = Math.round(w * 0.025)
+  // Em cima, a conta (na capa) e o contador; embaixo, na capa, a seta de deslizar: o texto não passa por cima deles.
+  const metaSize = Math.round(w * 0.026)
+  const counter = art.counter !== false && (art.total ?? 0) > 1
+  const topMeta = counter || (art.role === 'cover' && !!art.handle) ? metaSize + Math.round(w * 0.035) : 0
+  const arrow = art.role === 'cover' && (art.total ?? 0) > 1 ? Math.round(w * 0.075) + gapLogo : 0
+  const reserve = { top: Math.max(logo?.top ? logo.h + gapLogo : 0, topMeta), bottom: Math.max(logo && !logo.top ? logo.h + gapLogo : 0, arrow) }
+  /** A cor do destaque: a da marca, se ela não for a do próprio texto; sem marca, amarelo no texto claro e laranja no escuro. */
+  const accentFor = (text: string) => (brand && brand.accent.toLowerCase() !== text.toLowerCase() ? brand.accent : text === '#ffffff' ? '#ffd23f' : '#c2410c')
+  let tooLong = false
+  let metaColor = '#ffffff'
+
+  if (isRich(art.role)) {
+    const full = !art.image
+    const r = richLayout({
+      role: art.role,
+      headline: upper(parseMarks(art.headline).plain),
+      body: art.body,
+      items: art.items,
+      stat: art.stat,
+      columns: art.columns?.map(c => ({ label: upper(c.label), items: c.items })),
+      place: art.place,
+      width: w,
+      height: h,
+      full,
+      measure,
+      reserve,
+    })
+    tooLong = r.tooLong
+    // Com imagem, o texto vai num painel: a cor de fundo da marca ou um escuro, quase opaco, de cantos arredondados.
+    // Sem marca e sem imagem, o fundo é a capa desfocada e escura: conta como fundo escuro.
+    const base = brand?.background ?? (full ? '#1a1a1e' : '#101014')
+    if (!full) {
+      g.globalAlpha = 0.9
+      g.fillStyle = base
+      g.beginPath()
+      g.roundRect(r.panel.x, r.panel.y, r.panel.w, r.panel.h, Math.round(w * 0.03))
+      g.fill()
+      g.globalAlpha = 1
     }
-    g.globalAlpha = 1
+    // O texto: a cor da marca no fundo dela; sem marca, claro ou escuro pelo fundo.
+    const text = brand ? brand.text : ink(lumOf(base)).color
+    const accent = accentFor(text)
+    const onAccent = ink(lumOf(accent)).color
+    for (const op of r.ops) drawOp(g, op, { text, accent, onAccent, font })
+    metaColor = full ? text : '#ffffff'
+  } else {
+    const place = art.image ? art.place : 'middle'
+    const title = parseMarks(art.headline)
+    const b = layout({ role: art.role as Role, headline: title.plain, body: art.body, place, width: w, height: h, measure, reserve, lead: TYPE[font].lead })
+    tooLong = b.tooLong
+    const pad = Math.round(w * 0.04)
+    // Sem imagem e com a marca: a cor do texto dela; no resto, claro ou escuro pelo que está atrás, com o degradê se precisar.
+    const picked = ink(...areaLuminance(g, b.box.x - pad, b.box.y - pad, b.box.w + 2 * pad, b.box.h + 2 * pad))
+    const { color, scrim } = !art.image && brand ? { color: brand.text, scrim: false } : picked
+    if (scrim) {
+      // Degradê do lado do texto: o texto lê bem sem tampar a foto inteira.
+      const dark = color === '#ffffff'
+      const top = place === 'top'
+      const y0 = top ? 0 : b.box.y - pad * 3
+      const y1 = top ? b.box.y + b.box.h + pad * 3 : h
+      const grad = g.createLinearGradient(0, top ? y0 : y1, 0, top ? y1 : y0)
+      grad.addColorStop(0, dark ? 'rgba(0,0,0,0.82)' : 'rgba(255,255,255,0.82)')
+      grad.addColorStop(0.55, dark ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.5)')
+      grad.addColorStop(1, dark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0)')
+      g.fillStyle = grad
+      g.fillRect(0, place === 'middle' ? b.box.y - pad * 3 : y0, w, place === 'middle' ? b.box.h + pad * 6 : y1 - y0)
+    }
+    g.textBaseline = 'top'
+    // Alinhado à esquerda, como os carrosséis que circulam; citação e chamada final no meio.
+    const align = art.role === 'quote' || art.role === 'cta' ? 'center' : 'left'
+    const x = align === 'center' ? w / 2 : b.box.x
+    const accent = accentFor(color)
+    metaColor = color
+    // A marca na capa: um traço curto na cor de destaque, logo acima do título.
+    if (brand && art.role === 'cover') {
+      const bw = Math.round(w * 0.12)
+      g.fillStyle = accent
+      g.fillRect(align === 'center' ? w / 2 - bw / 2 : x, b.box.y - Math.round(w * 0.035), bw, Math.max(4, Math.round(w * 0.008)))
+    }
+    g.fillStyle = color
+    // Texto claro sobre foto: uma sombra suave segura a leitura onde o fundo varia (folhas, céu, reflexos).
+    if (color === '#ffffff' && art.image) {
+      g.shadowColor = 'rgba(0,0,0,0.45)'
+      g.shadowBlur = Math.round(w * 0.014)
+      g.shadowOffsetY = Math.round(w * 0.003)
+    }
+    let y = b.box.y
+    for (const runs of markLines(b.head.lines, title.plain, title.em)) {
+      drawTitleLine(g, runs, { x, y, size: b.head.size, width: b.box.w, align, font, color, accent })
+      y += Math.round(b.head.size * TYPE[font].lead)
+    }
+    if (b.body) {
+      y += Math.round(w * 0.035)
+      useFont(g, font, b.body.size, 500)
+      g.textAlign = align
+      g.fillStyle = color
+      g.globalAlpha = 0.92
+      for (const line of b.body.lines) {
+        g.fillText(line, x, y)
+        y += Math.round(b.body.size * 1.2)
+      }
+      g.globalAlpha = 1
+    }
   }
-  // A conta na capa, pequena, embaixo: quem vê o post sabe de quem é.
-  if (art.role === 'cover' && art.handle) {
-    g.font = `600 ${Math.round(w * 0.028)}px ${family}`
-    g.textAlign = 'center'
-    g.globalAlpha = 0.85
-    g.fillText(`@${art.handle}`, w / 2, h - Math.round(w * 0.07))
-    g.globalAlpha = 1
+  drawMeta(g, art, w, h, { color: metaColor, font, size: metaSize, counter, logo, photo: !!art.image })
+  g.shadowColor = 'transparent'
+  if (logo && brand?.mark) g.drawImage(brand.mark, logo.x, logo.y, logo.w, logo.h)
+  g.restore()
+  return { tooLong }
+}
+
+/**
+ * O que fica nos cantos, pequeno: o contador ("3/10") em cima, à direita; na capa, a conta em cima, à esquerda, e a seta de
+ * deslizar embaixo. O canto do logo fica com o logo: o que ia nele passa para o outro lado.
+ */
+function drawMeta(g: CanvasRenderingContext2D, art: SlideArt, w: number, h: number, o: { color: string; font: Font; size: number; counter: boolean; logo: ReturnType<typeof logoBox>; photo: boolean }) {
+  const m = margin(w, h)
+  const logoAt = o.logo ? `${o.logo.top ? 'top' : 'bottom'}-${o.logo.x < w / 2 ? 'left' : 'right'}` : ''
+  const left: string[] = []
+  const right: string[] = []
+  if (art.role === 'cover' && art.handle) (logoAt === 'top-left' ? right : left).push(`@${art.handle}`)
+  if (o.counter) (logoAt === 'top-right' ? left : right).push(`${(art.index ?? 0) + 1}/${art.total}`)
+  g.save()
+  if (o.photo && o.color === '#ffffff') {
+    g.shadowColor = 'rgba(0,0,0,0.45)'
+    g.shadowBlur = Math.round(w * 0.01)
+  }
+  useFont(g, o.font, o.size, 600)
+  g.letterSpacing = `${Math.round(o.size * 0.04)}px`
+  g.textBaseline = 'top'
+  g.fillStyle = o.color
+  g.globalAlpha = 0.86
+  if (left.length) {
+    g.textAlign = 'left'
+    g.fillText(left.join('  ·  '), m, m)
+  }
+  if (right.length) {
+    g.textAlign = 'right'
+    g.fillText(right.join('  ·  '), w - m, m)
+  }
+  // A seta de deslizar na capa: um círculo fino com a seta, sem texto (vale em qualquer idioma).
+  if (art.role === 'cover' && (art.total ?? 0) > 1) {
+    const r = Math.round(w * 0.034)
+    const cx = logoAt === 'bottom-right' ? m + r : w - m - r
+    const cy = h - m - r
+    g.globalAlpha = 0.9
+    g.strokeStyle = o.color
+    g.lineWidth = Math.max(2, Math.round(w * 0.0028))
+    g.beginPath()
+    g.arc(cx, cy, r, 0, Math.PI * 2)
+    g.moveTo(cx - r * 0.42, cy)
+    g.lineTo(cx + r * 0.42, cy)
+    g.moveTo(cx + r * 0.12, cy - r * 0.3)
+    g.lineTo(cx + r * 0.42, cy)
+    g.lineTo(cx + r * 0.12, cy + r * 0.3)
+    g.stroke()
   }
   g.restore()
-  return { tooLong: b.tooLong }
+}
+
+/** Um pedaço de um layout de texto (src/renderer/carousel/layout.ts, richLayout). */
+function drawOp(g: CanvasRenderingContext2D, op: Op, c: { text: string; accent: string; onAccent: string; font: Font }) {
+  if (op.kind === 'text') {
+    useFont(g, c.font, op.size, op.weight)
+    g.textAlign = op.align
+    g.textBaseline = 'top'
+    g.fillStyle = op.color === 'accent' ? c.accent : c.text
+    g.globalAlpha = op.color === 'dim' ? 0.78 : 1
+    g.fillText(op.text, op.x, op.y)
+    g.globalAlpha = 1
+  } else if (op.kind === 'badge') {
+    g.fillStyle = c.accent
+    g.beginPath()
+    g.arc(op.x, op.y, op.r, 0, Math.PI * 2)
+    g.fill()
+    g.fillStyle = c.onAccent
+    g.font = fontOf('geist', Math.round(op.r * 1.1), 700)
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText(op.n, op.x, op.y + 1)
+  } else if (op.kind === 'dot') {
+    g.fillStyle = c.accent
+    g.beginPath()
+    g.arc(op.x, op.y, op.r, 0, Math.PI * 2)
+    g.fill()
+  } else {
+    g.fillStyle = op.color === 'accent' ? c.accent : c.text
+    g.globalAlpha = op.color === 'dim' ? 0.3 : 1
+    g.fillRect(op.x, op.y, op.w, op.h)
+    g.globalAlpha = 1
+  }
 }
 
 /** O slide pronto para o Instagram: JPEG de alta qualidade (ou PNG), na largura de 1080. */

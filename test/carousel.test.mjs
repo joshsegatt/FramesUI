@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CAROUSEL_FORMATS, carouselSystem, MAX_TAGS, readCarousel, slidePrompt, slideText, unsafeScene, withAiMark } from '../src/engine/carousel.mjs'
+import { widen, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_SLIDES, MAX_TAGS, MAX_PANORAMA, PANORAMA_FILL, panoramaPrompt, panoramaSize, readBrand, readCarousel, readCheck, slidePrompt, slideText, unsafeScene, withAiMark } from '../src/engine/carousel.mjs'
 
 const good = {
   title: 'Rotina da manhã',
@@ -121,4 +121,117 @@ test('carrossel: slide a mais é cortado (capa, primeiros pontos e a chamada fin
   const r = readCarousel(JSON.stringify(extra), { slides: 3 })
   assert.deepEqual(r.plan?.slides.map(s => s.role), ['cover', 'point', 'cta'])
   assert.ok(readCarousel(JSON.stringify(good), { slides: 4 }).errors?.some(e => /exactly 4 slides, it has 3/.test(e)))
+})
+
+test('carrossel: os layouts de texto (lista, passo a passo, número, comparação) chegam com os campos deles', () => {
+  const slides = [
+    good.slides[0],
+    { role: 'list', headline: 'O que levar', items: ['Água', ' Protetor  solar ', '', 'Chapéu', 'Boné', 'Óculos', 'Mapa'] },
+    { role: 'steps', headline: 'Como regar', items: ['Cedo', 'Na raiz'], scene: 'a watering can pouring water at the base of a tomato plant, close-up' },
+    { role: 'number', headline: 'menos água perdida de manhã', stat: '30%' },
+    { role: 'compare', headline: 'Manhã ou noite?', columns: [{ label: 'Manhã', items: ['Evapora menos'] }, { label: 'Noite', items: ['Fungos', 'Lesmas', 'Mofo', 'Mais'] }] },
+    good.slides[2],
+  ]
+  const r = readCarousel(JSON.stringify({ ...good, type: 'bold', slides }), { slides: 6, brief: 'regar de manhã perde 30% menos água' })
+  assert.ok(r.plan, JSON.stringify(r.errors))
+  assert.equal(r.plan.type, 'bold')
+  assert.deepEqual(r.plan.slides[1].items, ['Água', 'Protetor solar', 'Chapéu', 'Boné', 'Óculos'], 'vazio fora, espaço arrumado, no máximo 5')
+  assert.equal(r.plan.slides[1].scene, undefined, 'a lista pode ficar sem cena')
+  assert.equal(r.plan.slides[3].stat, '30%')
+  assert.deepEqual(r.plan.slides[4].columns?.[1].items, ['Fungos', 'Lesmas', 'Mofo'], 'até 3 de cada lado')
+  assert.equal(readCarousel(JSON.stringify({ ...good, type: 'gótico' }), { slides: 3 }).plan?.type, 'modern', 'tipografia desconhecida: a moderna')
+})
+
+test('carrossel: layout sem os campos dele volta ao modelo', () => {
+  const bad = [
+    good.slides[0],
+    { role: 'list', headline: 'x', items: ['só um'] },
+    { role: 'number', headline: 'y' },
+    { role: 'compare', headline: 'z', columns: [{ label: 'A', items: ['a'] }] },
+  ]
+  const errors = readCarousel(JSON.stringify({ ...good, slides: bad }), { slides: 4 }).errors ?? []
+  assert.ok(errors.some(e => /Slide 2: a "list" slide needs "items"/.test(e)))
+  assert.ok(errors.some(e => /Slide 3: a "number" slide needs "stat"/.test(e)))
+  assert.ok(errors.some(e => /Slide 4: a "compare" slide needs "columns"/.test(e)))
+})
+
+test('carrossel: até 20 slides; as regras falam dos layouts, da tipografia e, no panorama, da paisagem contínua', () => {
+  assert.equal(MAX_SLIDES, 20)
+  const many = { ...good, slides: [good.slides[0], ...Array.from({ length: 18 }, (_, i) => ({ ...good.slides[1], headline: `${i + 1}. Dica` })), good.slides[2]] }
+  assert.equal(readCarousel(JSON.stringify(many), { slides: 20 }).plan?.slides.length, 20)
+  const s = carouselSystem({ lang: 'English', slides: 20, anchors: [] })
+  assert.match(s, /"steps"/)
+  assert.match(s, /Never invent a statistic/)
+  assert.match(s, /"type" is the typeface/)
+  assert.doesNotMatch(s, /panorama/)
+  const p = carouselSystem({ lang: 'English', slides: 5, anchors: [], panorama: true })
+  assert.match(p, /ONE continuous wide panorama/)
+  assert.doesNotMatch(p, /may leave out "scene"/, 'no panorama todo slide tem cena')
+})
+
+test('carrossel: no panorama o slide de texto sem cena continua a paisagem', () => {
+  const r = readCarousel(JSON.stringify(good), { slides: 3, panorama: true })
+  assert.equal(r.plan?.slides[2].scene, PANORAMA_FILL)
+  assert.equal(readCarousel(JSON.stringify(good), { slides: 3 }).plan?.slides[2].scene, undefined)
+})
+
+test('carrossel: a conferência de consistência lê sim e não, e o resto fica de fora', () => {
+  assert.deepEqual(readCheck('{"same": false, "why": "photo against a flat illustration"}'), { same: false, why: 'photo against a flat illustration' })
+  assert.deepEqual(readCheck('<think>hm</think>```json\n{"same": true}\n```'), { same: true, why: '' })
+  assert.equal(readCheck('{"same": "yes"}'), null)
+  assert.equal(readCheck('não sei'), null)
+  assert.match(checkPrompt('pastel photo'), /pastel photo/)
+  assert.match(checkSystem, /different scenes on purpose/)
+})
+
+test('kit da marca: só cor #rrggbb, logo só imagem PNG, JPEG ou WebP, e o resto no padrão', () => {
+  const k = readBrand({ accent: '#FF802E', background: 'red', text: '#fff', type: 'elegant', logo: 'data:image/png;base64,iVBORw0KGgo=', corner: 'top-left' })
+  assert.deepEqual(k, { accent: '#ff802e', background: '#16161a', text: '#ffffff', type: 'elegant', logo: 'data:image/png;base64,iVBORw0KGgo=', corner: 'top-left' })
+  assert.equal(readBrand({ logo: 'data:image/svg+xml;base64,PHN2Zz4=' }).logo, undefined, 'SVG não: pode trazer script')
+  assert.equal(readBrand({ logo: `data:image/png;base64,${'A'.repeat(MAX_LOGO)}` }).logo, undefined, 'logo grande demais')
+  assert.equal(readBrand(null).corner, 'bottom-right')
+})
+
+test('carrossel: figura que não está no tema volta ao modelo; "sem texto" na cena sai em vez de barrar', () => {
+  const plan = (/** @type {any} */ slide) => JSON.stringify({ ...good, slides: [good.slides[0], slide, good.slides[2]] })
+  const invented = readCarousel(plan({ role: 'number', headline: 'das lesões vêm do começo', stat: '80%' }), { slides: 3, brief: 'erros ao começar a correr' })
+  assert.ok(invented.errors?.some(e => /Slide 2: the figure "80%" is not in the topic/.test(e)))
+  assert.equal(readCarousel(plan({ role: 'number', headline: 'dicas', stat: '5' }), { slides: 3, brief: '5 dicas para regar' }).plan?.slides[1].stat, '5')
+  assert.ok(readCarousel(plan({ role: 'number', headline: 'menos água', stat: '1,5 L' }), { slides: 3, brief: 'economize 1.5 litros por dia' }).plan, 'vírgula e ponto valem o mesmo')
+  const clean = readCarousel(plan({ ...good.slides[1], scene: 'an old stone mill in a sunlit barn, no text or signs visible' }), { slides: 3 })
+  assert.equal(clean.plan?.slides[1].scene, 'an old stone mill in a sunlit barn')
+  assert.ok(readCarousel(plan({ role: 'compare', headline: '', columns: [{ label: 'A', items: ['a'] }, { label: 'B', items: ['b'] }] }), { slides: 3 }).plan, 'comparação sem título passa: os rótulos explicam')
+  assert.match(carouselPrompt('tema', '4:5', 7), /Slides: exactly 7/)
+  const marks = readCarousel(plan({ ...good.slides[1], headline: '4. *Use *drenagem*' }), { slides: 3 })
+  assert.equal(marks.plan?.slides[1].headline, '4. Use *drenagem*', 'asterisco a mais: o primeiro sai')
+})
+
+test('carrossel: no panorama, cena de perto ou dividida vira o lugar que continua, sem refazer o plano', () => {
+  const pano = { ...good, slides: [good.slides[0], { ...good.slides[1], scene: 'Close-up of bare feet walking through soft sand' }, { ...good.slides[2], scene: 'Split view: dunes on the left, the pier on the right' }] }
+  const r = readCarousel(JSON.stringify(pano), { slides: 3, panorama: true })
+  assert.equal(r.plan?.slides[1].scene, PANORAMA_FILL)
+  assert.equal(r.plan?.slides[2].scene, PANORAMA_FILL)
+  assert.equal(readCarousel(JSON.stringify(pano), { slides: 3 }).plan?.slides[1].scene, 'Close-up of bare feet walking through soft sand', 'fora do panorama, close-up pode')
+  assert.equal(widen('detailed dunes at dawn'), 'detailed dunes at dawn', 'palavra parecida não conta')
+})
+
+
+test('panorama: a paisagem numa faixa só, ampliada e cortada nos slides, na ordem', () => {
+  const size = panoramaSize('4:5', 4)
+  assert.ok(size.width % 16 === 0 && size.height % 16 === 0)
+  assert.ok(Math.abs(size.width * size.height - 2_000_000) < 150_000, 'perto de 2 megapixels')
+  assert.ok(Math.abs(size.width / size.height - 3.2) < 0.05, '4 slides de 4:5 lado a lado')
+  const g = panoramaPrompt({ scenes: ['dunes at dawn', 'the wide beach', 'the pier'], look: 'film photo', encoder: 'e', seed: 3, format: '4:5', gan: 'RealESRGAN_x4plus.safetensors' })
+  assert.match(g.text.inputs.text, /seen from left to right: dunes at dawn; then the wide beach; then the pier\./)
+  assert.match(g.text.inputs.text, /not a collage/)
+  assert.doesNotMatch(g.text.inputs.text, /part 1/i, 'dividir em partes fazia painéis')
+  assert.deepEqual(g.up.inputs.image, ['decode', 0], 'ampliada antes de cortar')
+  assert.deepEqual([g.strip.inputs.width, g.strip.inputs.height], [3 * 1024, 1280])
+  assert.deepEqual([0, 1, 2].map(i => [g[`cut${i}`].inputs.x, g[`slide${i}`].inputs.images[0]]), [[0, 'cut0'], [1024, 'cut1'], [2048, 'cut2']])
+  assert.equal(g.slide0.inputs.filename_prefix, 'Frames_carousel')
+  const plain = panoramaPrompt({ scenes: ['a', 'b', 'c'], encoder: 'e', seed: 3, format: '1:1' })
+  assert.equal(plain.up, undefined, 'sem o Real-ESRGAN no PC: só lanczos')
+  assert.deepEqual(plain.strip.inputs.image, ['decode', 0])
+  assert.equal(MAX_PANORAMA, 5)
+  assert.match(carouselSystem({ lang: 'English', slides: 4, anchors: [], panorama: true }), /never a close-up/)
 })

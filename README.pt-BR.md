@@ -143,7 +143,7 @@ Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. 
 
 ### Carrossel
 
-Posts do Instagram com vários slides, do tema até os arquivos para subir. O modelo de texto local planeja os slides (o gancho na capa, uma ideia por slide, uma chamada no fim, a legenda e até 5 hashtags); o FLUX.2 Klein faz as imagens, todas no visual da capa que você escolhe entre 4 opções; e o FramesUI escreve o texto nelas, então as letras saem sempre certas e continuam editáveis. Você vê o post como ele aparece no celular e exporta `01.jpg`, `02.jpg`… em 1080×1350 com a legenda. As regras de segurança rodam no seu computador: tema impróprio é recusado, foto de pessoa precisa da autorização dela e todo arquivo leva a marca "feito com IA" que o Instagram lê. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/carousel).
+Posts do Instagram com até 20 slides, do tema até os arquivos para subir. O modelo de texto local planeja os slides (o gancho na capa, layouts como lista, passo a passo, número grande e comparação, uma chamada no fim, uma tipografia para o tema, a legenda e até 5 hashtags); o FLUX.2 Klein faz as imagens, todas no visual da capa que você escolhe entre 4 opções, ou como um panorama contínuo entre os slides; o modelo de visão local confere cada slide com a capa e refaz o que destoa; e o FramesUI escreve o texto nelas com o seu kit da marca (cores, tipografia e logo), então as letras saem sempre certas e continuam editáveis. Você vê o post como ele aparece no celular e exporta `01.jpg`, `02.jpg`… em 1080×1350 com a legenda, numa pasta ou num `.zip`. As regras de segurança rodam no seu computador: tema impróprio é recusado, foto de pessoa precisa da autorização dela e todo arquivo leva a marca "feito com IA" que o Instagram lê. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/carousel).
 
 ### Agente
 
@@ -209,7 +209,7 @@ npm run verify       # abre o app real, gera imagens e salva prints em .verify/
 npm run verify:first # primeira imagem, histórico grande e avisos, numa pasta de dados à parte
 npm run verify:lang  # passa por todos os idiomas no app real
 npm run verify:agent # o Agente no app real: plano, confirmação, execução
-npm run verify:carousel # um carrossel de 3 slides no app real: plano, capas, slides e exportação
+npm run verify:carousel # kit da marca, um carrossel de 10 slides com a conferência do visual, exportação em pasta e .zip, e um panorama, no app real
 npm run eval:agent   # quantas vezes o modelo local planeja certo (70 pedidos em 8 idiomas)
 npm run bench        # desempenho do editor de nós com 315 nós
 npm run dist         # instalador do Windows em release/ (não publica nada)

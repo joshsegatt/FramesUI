@@ -116,3 +116,17 @@ test('todo canal da interface passa pelo registro de ações', () => {
   const registry = createActions()
   for (const name of names) assert.doesNotThrow(() => registry.define({ name, description: 'x', risk: 'read', input: { type: 'object' }, handler: () => {} }), `nome de ação inválido em main.mjs: ${name}`)
 })
+
+test('a tela manda um objeto só para ações que leem o objeto inteiro (args "..."), não para as que leem um campo', () => {
+  // O Carrossel mandava { doc } e { id } para ações com args ['doc'] e ['id']: o documento chegava dentro de outro e nunca era
+  // salvo, sem erro na tela. A ponte (call) passa um argumento só; a ação com um nome de campo o lê como o próprio valor.
+  const main = readFileSync(new URL('../src/main.mjs', import.meta.url), 'utf8')
+  const preload = readFileSync(new URL('../src/preload.cjs', import.meta.url), 'utf8')
+  const types = readFileSync(new URL('../src/renderer/frames.d.ts', import.meta.url), 'utf8')
+  const channelOf = new Map([...preload.matchAll(/^\s*(\w+): call\('(frames:[\w-]+)'\)/gm)].map(m => [m[1], m[2]]))
+  const takesObject = new Set([...types.matchAll(/^\s*(\w+)\(input: \{/gm)].map(m => m[1]))
+  const oneField = new Set([...main.matchAll(/action\(\s*'(frames:[\w-]+)',\s*\{[^}]*?args: \['(\w+)'\]/g)].map(m => m[1]))
+  const wrong = [...takesObject].filter(name => oneField.has(channelOf.get(name) ?? ''))
+  assert.ok(takesObject.has('carouselSave') && channelOf.get('carouselSave') === 'frames:carousel-save', 'o teste lê os nomes')
+  assert.deepEqual(wrong, [])
+})

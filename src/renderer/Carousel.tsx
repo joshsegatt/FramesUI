@@ -1,13 +1,15 @@
-// Carrossel para Instagram: do tema ao post pronto. O modelo de texto local planeja os slides; a capa sai em 4 opções e a escolhida
-// dá o visual de todos (referência de estilo do Klein); o texto de cada slide é desenhado aqui (carousel/render.ts) e continua
-// editável; a prévia mostra o post num celular; exportar grava 01.jpg… e a legenda numa pasta.
+// Carrossel para Instagram: do tema ao post pronto. O modelo de texto local planeja os slides (layout, texto e imagem de cada um,
+// e a tipografia do tema); a capa sai em 4 opções e a escolhida dá o visual de todos (referência de estilo do Klein), ou, no
+// panorama, cada slide continua o anterior; o modelo de visão confere cada slide contra a capa e o que destoa é refeito uma vez;
+// o texto de cada slide é desenhado aqui (carousel/render.ts), com o kit da marca, e continua editável; a prévia mostra o post num
+// celular; exportar grava 01.jpg… e a legenda numa pasta, ou tudo num .zip.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
-import { ArrowDownIcon, ArrowUpIcon, ArrowClockwiseIcon, DownloadSimpleIcon, ImagesIcon, SparkleIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowDownIcon, ArrowUpIcon, ArrowClockwiseIcon, DownloadSimpleIcon, FileZipIcon, ImagesIcon, PaletteIcon, SparkleIcon, TrashIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import { newRun, type Run } from './queue'
-import { drawSlide, loadBitmap, slideBytes, type SlideArt } from './carousel/render'
-import { CAROUSEL_FORMATS, MAX_SLIDES, MAX_TAGS, MIN_SLIDES } from '../engine/carousel.mjs'
+import { drawSlide, loadBitmap, slideBytes, type Font, type SlideArt } from './carousel/render'
+import { CAROUSEL_FORMATS, LOGO_CORNERS, MAX_ITEMS, MAX_PANORAMA, MAX_SLIDES, MAX_TAGS, MIN_SLIDES, PANORAMA_OPTIONS, TEXT_ROLES } from '../engine/carousel.mjs'
 import { msg, num, tr, trn } from '../i18n.mjs'
-import type { CarouselDoc, CarouselFormat, CarouselSlide, EditInfo, Entry, RefKind } from './frames.d.ts'
+import type { BrandKit, CarouselDoc, CarouselFormat, CarouselSlide, EditInfo, Entry, RefKind, SlideRole, TypeTheme } from './frames.d.ts'
 
 interface Props {
   history: Entry[]
@@ -23,13 +25,37 @@ interface Props {
 }
 
 const FORMATS: CarouselFormat[] = ['4:5', '1:1', '3:4']
-const ROLE_NAMES = { cover: msg('Cover'), point: msg('Point'), quote: msg('Quote'), cta: msg('Call to action') }
+const ROLE_NAMES: Record<SlideRole, string> = {
+  cover: msg('Cover'),
+  point: msg('Point'),
+  quote: msg('Quote'),
+  cta: msg('Call to action'),
+  list: msg('List'),
+  steps: msg('Step by step'),
+  number: msg('Big number'),
+  compare: msg('Comparison'),
+}
+/** Os layouts que a pessoa pode escolher depois da capa. */
+const LAYOUTS: SlideRole[] = ['point', 'list', 'steps', 'number', 'compare', 'quote', 'cta']
+const FONTS: { id: Font; name: string }[] = [
+  { id: 'geist', name: msg('Modern') },
+  { id: 'serif', name: msg('Classic') },
+  { id: 'bold', name: msg('Bold') },
+  { id: 'elegant', name: msg('Elegant') },
+  { id: 'editorial', name: msg('Editorial') },
+]
+/** A tipografia do plano (e do kit) na fonte do slide: moderna e clássica são as de antes. */
+const FONT_OF: Record<TypeTheme, Font> = { modern: 'geist', classic: 'serif', bold: 'bold', elegant: 'elegant', editorial: 'editorial' }
+const THEME_OF: Record<Font, TypeTheme> = { geist: 'modern', serif: 'classic', bold: 'bold', elegant: 'elegant', editorial: 'editorial' }
+const CORNER_NAMES = { 'top-left': msg('Top left'), 'top-right': msg('Top right'), 'bottom-left': msg('Bottom left'), 'bottom-right': msg('Bottom right') }
+const textOnly = (role: SlideRole) => (TEXT_ROLES as string[]).includes(role)
 const newId = () => crypto.randomUUID().slice(0, 12)
 const newSeed = () => Math.floor(Math.random() * 2 ** 31)
 
 // O carrossel aberto fica fora do componente: as imagens levam minutos, e sair para o Histórico no meio não pode perder o
 // trabalho (o resultado chega e entra no slide certo, pelo id do carrossel e do slide, mesmo com a página fechada).
-type Work = { doc: CarouselDoc | null; covers: { docId: string; files: string[] } | null; making: Set<string>; dirty: boolean }
+// covers.sets: no panorama, cada opção é a faixa inteira, já cortada nos slides.
+type Work = { doc: CarouselDoc | null; covers: { docId: string; files: string[]; sets?: string[][] } | null; making: Set<string>; dirty: boolean }
 let work: Work = { doc: null, covers: null, making: new Set(), dirty: false }
 const listeners = new Set<() => void>()
 const setWork = (fn: (w: Work) => Work) => {
@@ -44,9 +70,14 @@ const subscribe = (l: () => void) => {
 }
 /** Mudança feita pela pessoa: só esta grava (abrir um carrossel salvo não regrava o arquivo dele por cima). */
 const editDoc = (fn: (d: CarouselDoc) => CarouselDoc) => setWork(w => (w.doc ? { ...w, doc: fn(w.doc), dirty: true } : w))
-/** Põe o arquivo no slide certo (pelo id), só se o carrossel ainda for o aberto. */
-const setSlideFile = (docId: string, slideId: string, file: string | undefined) =>
-  setWork(w => (w.doc?.id === docId ? { ...w, dirty: true, doc: { ...w.doc, slides: w.doc.slides.map(s => (s.id === slideId ? { ...s, file } : s)) } } : w))
+/** Muda um slide (pelo id), só se o carrossel ainda for o aberto. */
+const patchById = (docId: string, slideId: string, change: Partial<CarouselSlide>) =>
+  setWork(w => (w.doc?.id === docId ? { ...w, dirty: true, doc: { ...w.doc, slides: w.doc.slides.map(s => (s.id === slideId ? { ...s, ...change } : s)) } } : w))
+/** Põe o arquivo no slide certo; imagem nova tira o aviso de que destoava. */
+const setSlideFile = (docId: string, slideId: string, file: string | undefined) => patchById(docId, slideId, { file, odd: undefined })
+/** O slide como está agora (as imagens chegam enquanto outras são feitas). */
+const slideNow = (docId: string, slideId: string) => (work.doc?.id === docId ? work.doc.slides.find(s => s.id === slideId) : undefined)
+const setMaking = (ids: string[], on: boolean) => setWork(w => ({ ...w, making: on ? new Set([...w.making, ...ids]) : new Set([...w.making].filter(k => !ids.includes(k))) }))
 // Gravar o documento a cada mudança, com uma folga para não gravar a cada letra; sair da página não perde a última.
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 subscribe(() => {
@@ -79,11 +110,13 @@ function bitmapOf(file: string, at = 0) {
   return got
 }
 
+type Brand = (BrandKit & { mark: ImageBitmap | null }) | null
+
 /**
  * Um slide desenhado em tamanho cheio (o mesmo da exportação) e mostrado reduzido: a cor do texto, a sombra e o desfoque saem
  * iguais aos do arquivo final. O canvas visível tem a densidade da tela, para não ficar borrado.
  */
-function SlideCanvas({ slide, doc, width, label, at }: { slide: CarouselSlide; doc: CarouselDoc; width: number; label: string; at: (file?: string) => number }) {
+function SlideCanvas({ slide, doc, brand, width, label, at }: { slide: CarouselSlide; doc: CarouselDoc; brand: Brand; width: number; label: string; at: (file?: string) => number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const [w, h] = CAROUSEL_FORMATS[doc.format].out
   const dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -96,7 +129,7 @@ function SlideCanvas({ slide, doc, width, label, at }: { slide: CarouselSlide; d
       const c = ref.current
       if (!live || !c) return
       const full = new OffscreenCanvas(w, h)
-      drawSlide(full.getContext('2d') as unknown as CanvasRenderingContext2D, artOf(slide, doc, image, coverImg), w, h)
+      drawSlide(full.getContext('2d') as unknown as CanvasRenderingContext2D, artOf(slide, doc, image, coverImg, brand), w, h)
       const g = c.getContext('2d')!
       g.imageSmoothingQuality = 'high'
       g.drawImage(full, 0, 0, cw, ch)
@@ -105,12 +138,30 @@ function SlideCanvas({ slide, doc, width, label, at }: { slide: CarouselSlide; d
       live = false
       clearTimeout(t)
     }
-  }, [slide, doc.font, doc.handle, doc.format, cover, cw, ch, w, h]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [slide, doc.font, doc.handle, doc.format, doc.counter, doc.slides.length, doc.slides.indexOf(slide), cover, brand, cw, ch, w, h]) // eslint-disable-line react-hooks/exhaustive-deps
   return <canvas ref={ref} width={cw} height={ch} style={{ width }} aria-label={label} role="img" />
 }
 
-function artOf(slide: CarouselSlide, doc: CarouselDoc, image: ImageBitmap | null, cover: ImageBitmap | null): SlideArt {
-  return { role: slide.role, headline: slide.headline, body: slide.body, place: slide.place ?? (slide.role === 'cover' ? 'bottom' : 'top'), image, cover, font: doc.font, handle: doc.handle }
+function artOf(slide: CarouselSlide, doc: CarouselDoc, image: ImageBitmap | null, cover: ImageBitmap | null, brand: Brand): SlideArt {
+  return {
+    role: slide.role,
+    headline: slide.headline,
+    body: slide.body,
+    // A caixa de itens guarda as linhas como a pessoa digita (com a vazia do fim): no slide, só as que têm texto, sem os
+    // asteriscos de destaque (o destaque é só do título).
+    items: slide.items?.map(t => t.replace(/\*/g, '').trim()).filter(Boolean),
+    stat: slide.stat?.replace(/\*/g, ''),
+    columns: slide.columns?.map(c => ({ label: c.label.replace(/\*/g, ''), items: c.items.map(t => t.replace(/\*/g, '').trim()).filter(Boolean) })),
+    place: slide.place ?? (slide.role === 'cover' ? 'bottom' : 'top'),
+    image,
+    cover,
+    font: doc.font,
+    handle: doc.handle,
+    index: doc.slides.indexOf(slide),
+    total: doc.slides.length,
+    counter: doc.counter !== false,
+    brand,
+  }
 }
 /** Documento salvo que se pode abrir (o arquivo é só do app, mas um estragado não derruba a página). */
 const validDoc = (d: unknown): d is CarouselDoc => {
@@ -118,11 +169,93 @@ const validDoc = (d: unknown): d is CarouselDoc => {
   return !!x && typeof x.id === 'string' && Array.isArray(x.slides) && x.slides.length > 0 && Object.hasOwn(CAROUSEL_FORMATS, String(x.format))
 }
 
+/** O logo de um data URL, carregado uma vez. */
+const marks = new Map<string, Promise<ImageBitmap | null>>()
+const markOf = (url?: string) => {
+  if (!url) return Promise.resolve(null)
+  if (!marks.has(url)) marks.set(url, loadBitmap(url))
+  return marks.get(url) as Promise<ImageBitmap | null>
+}
+
+/** O kit da marca: cores, tipografia e logo, os mesmos em todo carrossel. Cada mudança é gravada. */
+function BrandPanel({ kit, onChange }: { kit: BrandKit; onChange: (kit: BrandKit) => void }) {
+  const [error, setError] = useState('')
+  async function pickLogo(file: File | undefined) {
+    if (!file) return
+    setError('')
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setError(tr('Use a PNG, JPEG or WebP image.'))
+    if (file.size > 1_000_000) return setError(tr('The logo is too large: use an image under 1 MB.'))
+    const url = await new Promise<string>(resolve => {
+      const r = new FileReader()
+      r.onload = () => resolve(String(r.result))
+      r.readAsDataURL(file)
+    })
+    onChange({ ...kit, logo: url })
+  }
+  const color = (key: 'accent' | 'background' | 'text', label: string) => (
+    <label className="brand-color">
+      <input type="color" value={kit[key]} onChange={e => onChange({ ...kit, [key]: e.target.value })} />
+      <span>{label}</span>
+    </label>
+  )
+  return (
+    <div className="brand-kit">
+      <div className="brand-colors">
+        {color('accent', tr('Highlight'))}
+        {color('background', tr('Background'))}
+        {color('text', tr('Text'))}
+      </div>
+      <div className="carousel-options">
+        <label className="field">
+          <span>{tr('Typeface')}</span>
+          <select value={FONT_OF[kit.type]} onChange={e => onChange({ ...kit, type: THEME_OF[e.target.value as Font] })}>
+            {FONTS.map(f => (
+              <option key={f.id} value={f.id}>
+                {tr(f.name)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="field">
+          <span>{tr('Logo')}</span>
+          <div className="brand-logo">
+            {kit.logo ? <img src={kit.logo} alt="" /> : null}
+            <label className="btn small">
+              <ImagesIcon size={15} />
+              {kit.logo ? tr('Change') : tr('Add a logo')}
+              <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => void pickLogo(e.target.files?.[0])} />
+            </label>
+            {kit.logo ? (
+              <button className="btn small icon-only" onClick={() => onChange({ ...kit, logo: undefined })} aria-label={tr('Remove the logo')}>
+                <XIcon size={14} />
+              </button>
+            ) : null}
+          </div>
+        </div>
+        {kit.logo ? (
+          <label className="field">
+            <span>{tr('Logo corner')}</span>
+            <select value={kit.corner} onChange={e => onChange({ ...kit, corner: e.target.value as BrandKit['corner'] })}>
+              {LOGO_CORNERS.map(c => (
+                <option key={c} value={c}>
+                  {tr(CORNER_NAMES[c])}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </div>
+      {error && <small className="warn">{error}</small>}
+    </div>
+  )
+}
+
 export function Carousel({ history, klein, enqueue, leave, onResults, onDownloadKlein, start, onStarted }: Props) {
   const { doc, covers: coverSet, making } = useSyncExternalStore(subscribe, () => work)
   const [saved, setSaved] = useState<CarouselDoc[]>([])
   const [brief, setBrief] = useState('')
   const [count, setCount] = useState(6)
+  const [panorama, setPanorama] = useState(false)
   // O Agente mandou um tema: abre o começo com ele (um carrossel aberto fica aberto; o tema espera em "Novo carrossel").
   useEffect(() => {
     if (!start) return
@@ -143,6 +276,27 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
   const [tags, setTags] = useState('')
   useEffect(() => setTags(doc?.hashtags.join(' ') ?? ''), [doc?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const covers = coverSet && doc && coverSet.docId === doc.id ? coverSet.files : []
+  const panoramas = coverSet && doc && coverSet.docId === doc.id ? (coverSet.sets ?? []) : []
+
+  // O kit da marca (um só, para todo carrossel) e o logo já carregado para desenhar.
+  const [kit, setKit] = useState<BrandKit | null>(null)
+  const [mark, setMark] = useState<ImageBitmap | null>(null)
+  useEffect(() => void window.api.carouselBrand().then(setKit, () => {}), [])
+  useEffect(() => {
+    let live = true
+    void markOf(kit?.logo).then(b => live && setMark(b))
+    return () => {
+      live = false
+    }
+  }, [kit?.logo])
+  const kitTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const saveKit = (next: BrandKit) => {
+    setKit(next)
+    clearTimeout(kitTimer.current)
+    kitTimer.current = setTimeout(() => void window.api.carouselBrandSave({ kit: next }).catch(err => setError(message(err))), 400)
+  }
+  const brand: Brand = useMemo(() => (doc?.brand && kit ? { ...kit, mark } : null), [doc?.brand, kit, mark])
+  const emptyKit: BrandKit = { accent: '#ffffff', background: '#16161a', text: '#ffffff', type: 'modern', corner: 'bottom-right' }
 
   // A lista dos salvos é lida de novo sempre que se volta a ela (depois de editar um, a lista mostra a versão nova).
   useEffect(() => {
@@ -160,7 +314,8 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     setBusy('plan')
     setError('')
     try {
-      const p = await window.api.carouselPlan({ brief: brief.trim(), slides: count, format, anchors: anchor ? [anchor.kind] : [] })
+      const slides = panorama ? Math.min(count, MAX_PANORAMA) : count
+      const p = await window.api.carouselPlan({ brief: brief.trim(), slides, format, anchors: anchor ? [anchor.kind] : [], panorama })
       const next: CarouselDoc = {
         id: newId(),
         title: p.title,
@@ -172,7 +327,10 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
         slides: p.slides.map(s => ({ ...s, id: newId() })),
         seed: newSeed(),
         handle: '',
-        font: 'geist',
+        // Com o kit da marca, a tipografia dele; sem, a que o modelo escolheu pelo tema.
+        font: kit ? FONT_OF[kit.type] : FONT_OF[p.type] ?? 'geist',
+        ...(kit ? { brand: true } : {}),
+        ...(panorama ? { panorama: true } : {}),
       }
       // Carrossel novo: grava já (entra na lista dos salvos).
       setWork(w => ({ ...w, doc: next, covers: null, dirty: true }))
@@ -183,7 +341,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     }
   }
 
-  /** Uma imagem de slide na fila. cover: a capa escolhida, que dá o visual (sem ela, é a própria capa). */
+  /** Uma imagem de slide na fila. cover: a capa escolhida, que dá o visual. */
   async function makeImage(d: CarouselDoc, s: CarouselSlide, n: number, seed: number, cover?: string): Promise<string | null> {
     if (!s.scene) return null
     const run = crypto.randomUUID()
@@ -191,9 +349,38 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     try {
       const anchors = anchor ? [{ image: anchor.bytes, name: anchor.name, width: anchor.width, height: anchor.height, kind: anchor.kind }] : []
       const place = s.place ?? (s.role === 'cover' ? 'bottom' : 'top')
-      const [e] = await window.api.carouselSlide(run, { carousel: d.id, slide: n, scene: s.scene, look: d.look ?? '', place, total: d.slides.length, consent, format: d.format, seed, ...(cover ? { cover } : {}), anchors })
+      const [e] = await window.api.carouselSlide(run, {
+        carousel: d.id,
+        slide: n,
+        scene: s.scene,
+        look: d.look ?? '',
+        place,
+        total: d.slides.length,
+        consent,
+        format: d.format,
+        seed,
+        ...(cover ? { cover } : {}),
+        anchors,
+      })
       onResults([e])
       return e.file
+    } catch (err) {
+      setError(message(err))
+      return null
+    } finally {
+      leave(run)
+    }
+  }
+
+  /** Um panorama inteiro na fila: a faixa larga cortada nos slides, na ordem (src/engine/carousel.mjs, panoramaPrompt). */
+  async function makePanorama(d: CarouselDoc, seed: number): Promise<string[] | null> {
+    const run = crypto.randomUUID()
+    enqueue(newRun(run, 'image', tr('Carousel: panorama')))
+    try {
+      const scenes = d.slides.map(s => s.scene ?? '')
+      const list = await window.api.carouselSlide(run, { carousel: d.id, slide: 0, scene: scenes[0], scenes, look: d.look ?? '', total: d.slides.length, format: d.format, seed })
+      onResults(list)
+      return [...list].sort((a, b) => (a.slide ?? 0) - (b.slide ?? 0)).map(e => e.file)
     } catch (err) {
       setError(message(err))
       return null
@@ -207,6 +394,13 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     const d = doc
     setError('')
     setBusy('covers')
+    if (d.panorama) {
+      setWork(w => ({ ...w, covers: { docId: d.id, files: [], sets: [] } }))
+      const sets = await Promise.all(Array.from({ length: PANORAMA_OPTIONS }, (_, k) => makePanorama(d, d.seed + 100 * k)))
+      setWork(w => ({ ...w, covers: { docId: d.id, files: [], sets: sets.filter((x): x is string[] => !!x && x.length === d.slides.length) } }))
+      setBusy(null)
+      return
+    }
     setWork(w => ({ ...w, covers: { docId: d.id, files: [] } }))
     const files = await Promise.all([0, 1, 2, 3].map(k => makeImage(d, d.slides[0], 0, d.seed + 100 * k)))
     // As capas são deste carrossel: se outro foi aberto enquanto isso, não aparecem nele.
@@ -214,20 +408,69 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     setBusy(null)
   }
 
+  /** Uma imagem de slide, marcando o slide como "fazendo" enquanto isso; a capa dá o visual. */
+  async function remake(d: CarouselDoc, s: CarouselSlide, seed: number) {
+    const n = d.slides.findIndex(x => x.id === s.id)
+    setMaking([s.id], true)
+    const file = await makeImage(d, slideNow(d.id, s.id) ?? s, n, seed, n === 0 ? undefined : slideNow(d.id, d.slides[0].id)?.file)
+    if (file) setSlideFile(d.id, s.id, file)
+    setMaking([s.id], false)
+    return file
+  }
+
+  /** Os outros slides, todos de uma vez na fila, com a capa de referência, e depois a conferência contra a capa. */
   async function makeRest(only?: string) {
     if (!doc?.slides[0]?.file) return
     const d = doc
+    setError('')
     const list = d.slides.filter((s, i) => (only ? s.id === only : i > 0 && s.scene && !(s.file && byFile.has(s.file))))
-    setWork(w => ({ ...w, making: new Set([...w.making, ...list.map(s => s.id)]) }))
-    await Promise.all(
-      list.map(async s => {
-        const n = d.slides.indexOf(s)
-        // Refazer usa outra seed; a primeira vez usa a seed base + a posição, para sair igual de novo.
-        const file = await makeImage(d, s, n, only ? newSeed() : d.seed + n, n === 0 ? undefined : d.slides[0].file)
-        if (file) setSlideFile(d.id, s.id, file)
-        setWork(w => ({ ...w, making: new Set([...w.making].filter(k => k !== s.id)) }))
-      }),
+    setMaking(
+      list.map(s => s.id),
+      true,
     )
+    // Refazer usa outra seed; a primeira vez usa a seed base + a posição, para sair igual de novo.
+    const made = await Promise.all(list.map(async s => ({ id: s.id, file: await remake(d, s, only ? newSeed() : d.seed + d.slides.indexOf(s)) })))
+    // Refeito à mão: só avisa se destoar (refazer de novo sozinho jogaria fora a imagem que a pessoa pediu).
+    await checkLook(
+      d,
+      made.filter((m): m is { id: string; file: string } => !!m.file),
+      !only,
+    )
+  }
+
+  /**
+   * O modelo de visão compara cada slide novo com a capa (medido no eval:carousel: 24 de 24 destoantes pegos, 17 de 18 certos
+   * aceitos). O que destoa é refeito uma vez, com outra seed, e conferido de novo; se ainda destoar, o slide mostra o aviso.
+   */
+  async function checkLook(d: CarouselDoc, made: { id: string; file: string }[], retry: boolean) {
+    const cover = slideNow(d.id, d.slides[0].id)?.file
+    if (!cover || !made.length) return
+    setBusy('check')
+    try {
+      const res = await window.api.carouselCheck({ cover, slides: made.map(m => m.file), look: d.look ?? '' })
+      if (!res) return
+      const odd = made.map((m, i) => ({ ...m, why: res[i]?.same === false ? res[i].why || 'different style' : '' })).filter(m => m.why)
+      if (!odd.length) return
+      if (retry) {
+        // Só o slide que ainda está no carrossel aberto (outro aberto no meio: nada é refeito).
+        const again = await Promise.all(
+          odd.map(async m => {
+            const s = slideNow(d.id, m.id)
+            return { id: m.id, file: s ? await remake(d, s, newSeed()) : null }
+          }),
+        )
+        return await checkLook(
+          d,
+          again.filter((m): m is { id: string; file: string } => !!m.file),
+          false,
+        )
+      }
+      for (const m of odd) patchById(d.id, m.id, { odd: m.why })
+    } catch (err) {
+      setError(message(err))
+    } finally {
+      setBusy(null)
+    }
   }
 
   function move(i: number, by: -1 | 1) {
@@ -241,9 +484,28 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     })
   }
 
-  async function exportAll() {
+  /** Troca o layout de um slide: o que o novo pede e ainda não existe começa vazio. */
+  function setRole(i: number, role: SlideRole) {
+    const s = doc?.slides[i]
+    if (!s) return
+    patchSlide(i, {
+      role,
+      ...((role === 'list' || role === 'steps') && !s.items?.length ? { items: [''] } : {}),
+      ...(role === 'number' && !s.stat ? { stat: '' } : {}),
+      ...(role === 'compare' && s.columns?.length !== 2
+        ? {
+            columns: [
+              { label: '', items: [''] },
+              { label: '', items: [''] },
+            ],
+          }
+        : {}),
+    })
+  }
+
+  async function exportAll(zip = false) {
     if (!doc) return
-    setBusy('export')
+    setBusy(zip ? 'zip' : 'export')
     setError('')
     try {
       const [w, h] = CAROUSEL_FORMATS[doc.format].out
@@ -253,10 +515,10 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
       for (const s of doc.slides) {
         const image = s.file ? await bitmapOf(s.file, at(s.file)) : null
         if (s.file && !image) throw new Error(tr('This picture is no longer in the History.'))
-        slides.push(await slideBytes(artOf(s, doc, image, cover), w, h))
+        slides.push(await slideBytes(artOf(s, doc, image, cover, brand), w, h))
       }
       const caption = [doc.caption, aiNote ? tr('Pictures made with AI.') : '', doc.hashtags.join(' ')].filter(Boolean).join('\n\n')
-      await window.api.carouselExport({ title: doc.title, slides, caption, ext: 'jpg' })
+      await window.api.carouselExport({ title: doc.title, slides, caption, ext: 'jpg', zip })
     } catch (err) {
       setError(message(err))
     } finally {
@@ -275,10 +537,14 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
   }
   /** Hashtags do campo: com #, sem repetir, no máximo 5. */
   const readTags = (text: string) => [...new Set(text.split(/[\s,]+/).filter(Boolean).map(t => `#${t.replace(/^#+/, '')}`))].slice(0, MAX_TAGS)
+  /** Linhas de uma caixa de itens, no máximo as que o layout mostra. */
+  const lines = (text: string, max: number) => text.split('\n').slice(0, max)
 
-  const ready = !!doc?.slides[0]?.file
+  // No panorama os slides chegam juntos (a faixa cortada): pronto é com todos.
+  const ready = doc?.panorama ? doc.slides.every(s => s.file && byFile.has(s.file)) : !!doc?.slides[0]?.file
   // Falta: sem imagem, ou com uma que saiu do Histórico (exportar sairia com o fundo errado).
-  const missing = doc ? doc.slides.filter((s, i) => i > 0 && s.scene && !(s.file && byFile.has(s.file))).length : 0
+  // No panorama não há slide avulso para fazer: faltou algum, a faixa inteira é feita de novo (pronto deixa de valer).
+  const missing = doc && !doc.panorama ? doc.slides.filter((s, i) => i > 0 && s.scene && !(s.file && byFile.has(s.file))).length : 0
   const usable = byFile
 
   if (klein && klein.missing > 0)
@@ -296,6 +562,17 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
         </div>
       </section>
     )
+
+  const brandBlock = (
+    <details className="carousel-brand">
+      <summary>
+        <PaletteIcon size={15} />
+        {tr('Brand kit')}
+      </summary>
+      <p>{tr('Colors, typeface and logo for every carousel: the highlight goes on numbers and markers, the background on slides without a picture.')}</p>
+      <BrandPanel kit={kit ?? emptyKit} onChange={saveKit} />
+    </details>
+  )
 
   return (
     <section className="page carousel">
@@ -324,8 +601,8 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
           <div className="carousel-options">
             <label className="field">
               <span>{tr('Slides')}</span>
-              <select value={count} onChange={e => setCount(Number(e.target.value))}>
-                {Array.from({ length: MAX_SLIDES - MIN_SLIDES + 1 }, (_, k) => k + MIN_SLIDES).map(n => (
+              <select value={Math.min(count, panorama ? MAX_PANORAMA : MAX_SLIDES)} onChange={e => setCount(Number(e.target.value))}>
+                {Array.from({ length: (panorama ? MAX_PANORAMA : MAX_SLIDES) - MIN_SLIDES + 1 }, (_, k) => k + MIN_SLIDES).map(n => (
                   <option key={n} value={n}>
                     {num(n)}
                   </option>
@@ -372,6 +649,11 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
               )}
             </div>
           </div>
+          <label className="carousel-check" title={tr('One wide picture cut into the slides, so swiping feels like moving along one landscape. Up to {0} slides.', num(MAX_PANORAMA))}>
+            <input type="checkbox" checked={panorama} onChange={e => setPanorama(e.target.checked)} />
+            {tr('Continuous panorama across the slides')}
+          </label>
+          {brandBlock}
           <button className="btn primary" onClick={() => void plan()} disabled={!brief.trim() || !!busy || (anchor?.kind === 'character' && !consent)} aria-busy={busy === 'plan'}>
             <SparkleIcon size={16} weight="fill" />
             {busy === 'plan' ? tr('Planning the slides…') : tr('Plan the slides')}
@@ -409,20 +691,47 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
               {!ready ? (
                 <button className="btn primary" onClick={() => void makeCovers()} disabled={!!busy} aria-busy={busy === 'covers'}>
                   <SparkleIcon size={16} weight="fill" />
-                  {busy === 'covers' ? tr('Making 4 covers…') : tr('Make the cover (4 options)')}
+                  {doc.panorama
+                    ? busy === 'covers'
+                      ? tr('Making {0} panoramas…', num(PANORAMA_OPTIONS))
+                      : tr('Make the panorama ({0} options)', num(PANORAMA_OPTIONS))
+                    : busy === 'covers'
+                      ? tr('Making 4 covers…')
+                      : tr('Make the cover (4 options)')}
                 </button>
               ) : missing > 0 ? (
-                <button className="btn primary" onClick={() => void makeRest()} disabled={making.size > 0}>
+                <button className="btn primary" onClick={() => void makeRest()} disabled={making.size > 0 || !!busy}>
                   <SparkleIcon size={16} weight="fill" />
                   {trn(missing, 'Make {0} slide in the cover style', 'Make {0} slides in the cover style')}
                 </button>
               ) : (
-                <button className="btn primary" onClick={() => void exportAll()} disabled={!!busy} aria-busy={busy === 'export'}>
-                  <DownloadSimpleIcon size={16} />
-                  {tr('Export the carousel')}
-                </button>
+                <>
+                  <button className="btn primary" onClick={() => void exportAll()} disabled={!!busy || making.size > 0} aria-busy={busy === 'export'}>
+                    <DownloadSimpleIcon size={16} />
+                    {tr('Export the carousel')}
+                  </button>
+                  <button className="btn" onClick={() => void exportAll(true)} disabled={!!busy || making.size > 0} aria-busy={busy === 'zip'}>
+                    <FileZipIcon size={16} />
+                    {tr('Export as .zip')}
+                  </button>
+                </>
               )}
+              {busy === 'check' && <span className="carousel-status">{tr('Checking each slide against the cover…')}</span>}
             </div>
+            {panoramas.length > 0 && !ready && (
+              <div className="carousel-covers carousel-panoramas" role="group" aria-label={tr('Choose the panorama')}>
+                <p>{tr('Choose the panorama: it is cut into the slides, from left to right.')}</p>
+                <div>
+                  {panoramas.map(set => (
+                    <button key={set[0]} onClick={() => setWork(w => (w.doc?.id === doc.id ? { ...w, dirty: true, doc: { ...w.doc, slides: w.doc.slides.map((s, i) => ({ ...s, file: set[i], odd: undefined })) } } : w))} aria-label={tr('Use this panorama')}>
+                      {set.map(f => (
+                        <img key={f} src={`frames://output/${encodeURIComponent(f)}`} alt="" />
+                      ))}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {covers.length > 0 && !ready && (
               <div className="carousel-covers" role="group" aria-label={tr('Choose the cover')}>
                 <p>{tr('Choose the cover: its look goes to every slide.')}</p>
@@ -444,8 +753,8 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
               {doc.slides.map((s, i) => (
                 <li key={s.id} data-role={s.role}>
                   <div className="carousel-thumb">
-                    {s.file || (s.role !== 'cover' && s.role !== 'point' && ready) ? (
-                      <SlideCanvas slide={s} doc={doc} width={120} label={tr('Slide {0}', i + 1)} at={at} />
+                    {s.file || (textOnly(s.role) && !s.scene && ready) ? (
+                      <SlideCanvas slide={s} doc={doc} brand={brand} width={120} label={tr('Slide {0}', i + 1)} at={at} />
                     ) : (
                       <span className="carousel-hole" aria-busy={making.has(s.id)}>
                         {making.has(s.id) ? tr('Making…') : num(i + 1)}
@@ -453,9 +762,58 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                     )}
                   </div>
                   <div className="carousel-text">
-                    <span className="carousel-role">{num(i + 1)} · {tr(ROLE_NAMES[s.role])}</span>
-                    <input value={s.headline} onChange={e => patchSlide(i, { headline: e.target.value })} maxLength={120} aria-label={tr('Title of slide {0}', i + 1)} />
-                    <textarea value={s.body ?? ''} onChange={e => patchSlide(i, { body: e.target.value || undefined })} rows={2} maxLength={300} placeholder={tr('Smaller text (optional)')} aria-label={tr('Text of slide {0}', i + 1)} />
+                    <div className="carousel-role">
+                      <span>{num(i + 1)}</span>
+                      {i === 0 ? (
+                        <span>{tr(ROLE_NAMES.cover)}</span>
+                      ) : (
+                        <select value={s.role} onChange={e => setRole(i, e.target.value as SlideRole)} aria-label={tr('Layout of slide {0}', i + 1)}>
+                          {LAYOUTS.map(r => (
+                            <option key={r} value={r}>
+                              {tr(ROLE_NAMES[r])}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                    {s.role === 'number' && (
+                      <input className="carousel-stat" value={s.stat ?? ''} onChange={e => patchSlide(i, { stat: e.target.value })} maxLength={12} placeholder={tr('The figure, e.g. 3x or 80%')} aria-label={tr('Figure of slide {0}', i + 1)} />
+                    )}
+                    <input value={s.headline} onChange={e => patchSlide(i, { headline: e.target.value })} maxLength={120} aria-label={tr('Title of slide {0}', i + 1)} title={tr('Words between *asterisks* get the highlight color.')} />
+                    {(s.role === 'list' || s.role === 'steps') && (
+                      <textarea
+                        value={(s.items ?? []).join('\n')}
+                        onChange={e => patchSlide(i, { items: lines(e.target.value, MAX_ITEMS) })}
+                        rows={3}
+                        placeholder={tr('One item per line (up to 5)')}
+                        aria-label={tr('Items of slide {0}', i + 1)}
+                      />
+                    )}
+                    {s.role === 'compare' && (
+                      <div className="carousel-columns">
+                        {(s.columns ?? []).slice(0, 2).map((c, k) => (
+                          <div key={k}>
+                            <input
+                              value={c.label}
+                              onChange={e => patchSlide(i, { columns: (s.columns ?? []).map((x, j) => (j === k ? { ...x, label: e.target.value } : x)) })}
+                              maxLength={40}
+                              placeholder={k === 0 ? tr('Left side') : tr('Right side')}
+                              aria-label={k === 0 ? tr('Left side of slide {0}', i + 1) : tr('Right side of slide {0}', i + 1)}
+                            />
+                            <textarea
+                              value={c.items.join('\n')}
+                              onChange={e => patchSlide(i, { columns: (s.columns ?? []).map((x, j) => (j === k ? { ...x, items: lines(e.target.value, 3) } : x)) })}
+                              rows={2}
+                              placeholder={tr('One item per line (up to 3)')}
+                              aria-label={k === 0 ? tr('Items on the left of slide {0}', i + 1) : tr('Items on the right of slide {0}', i + 1)}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {s.role !== 'compare' && (
+                      <textarea value={s.body ?? ''} onChange={e => patchSlide(i, { body: e.target.value || undefined })} rows={2} maxLength={300} placeholder={tr('Smaller text (optional)')} aria-label={tr('Text of slide {0}', i + 1)} />
+                    )}
                     {s.scene !== undefined && (
                       <details className="carousel-scene">
                         <summary>{tr('Picture of this slide')}</summary>
@@ -463,24 +821,42 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                         <small>{tr('Change one thing at a time, then make the picture again.')}</small>
                       </details>
                     )}
+                    {s.odd && (
+                      <small className="warn carousel-odd" title={s.odd}>
+                        <WarningIcon size={13} />
+                        {tr('This slide looks different from the cover. Make it again?')}
+                      </small>
+                    )}
                     <div className="carousel-row">
                       <select value={s.place ?? (s.role === 'cover' ? 'bottom' : 'top')} onChange={e => patchSlide(i, { place: e.target.value as CarouselSlide['place'] })} aria-label={tr('Where the text goes')}>
                         <option value="top">{tr('Text at the top')}</option>
                         <option value="middle">{tr('Text in the middle')}</option>
                         <option value="bottom">{tr('Text at the bottom')}</option>
                       </select>
-                      {s.scene && (s.file || i === 0) && ready && (
-                        <button className="btn small icon-only" onClick={() => (i === 0 ? setSlideFile(doc.id, s.id, undefined) : void makeRest(s.id))} disabled={making.has(s.id)} title={i === 0 ? tr('Choose another cover') : tr('Make this picture again')} aria-label={tr('Make slide {0} again', i + 1)}>
+                      {s.scene && (s.file || i === 0) && ready && (!doc.panorama || i === 0) && (
+                        <button
+                          className="btn small icon-only"
+                          onClick={() =>
+                            doc.panorama
+                              ? setWork(w => (w.doc?.id === doc.id ? { ...w, dirty: true, doc: { ...w.doc, slides: w.doc.slides.map(x => ({ ...x, file: undefined })) } } : w))
+                              : i === 0
+                                ? setSlideFile(doc.id, s.id, undefined)
+                                : void makeRest(s.id)
+                          }
+                          disabled={making.has(s.id) || (!!busy && busy !== 'check')}
+                          title={doc.panorama ? tr('Choose another panorama') : i === 0 ? tr('Choose another cover') : tr('Make this picture again')}
+                          aria-label={tr('Make slide {0} again', i + 1)}
+                        >
                           <ArrowClockwiseIcon size={14} />
                         </button>
                       )}
-                      <button className="btn small icon-only" onClick={() => move(i, -1)} disabled={i < 2} aria-label={tr('Move slide {0} up', i + 1)}>
+                      <button className="btn small icon-only" onClick={() => move(i, -1)} disabled={i < 2 || !!doc.panorama} aria-label={tr('Move slide {0} up', i + 1)}>
                         <ArrowUpIcon size={14} />
                       </button>
-                      <button className="btn small icon-only" onClick={() => move(i, 1)} disabled={i < 1 || i >= doc.slides.length - 1} aria-label={tr('Move slide {0} down', i + 1)}>
+                      <button className="btn small icon-only" onClick={() => move(i, 1)} disabled={i < 1 || i >= doc.slides.length - 1 || !!doc.panorama} aria-label={tr('Move slide {0} down', i + 1)}>
                         <ArrowDownIcon size={14} />
                       </button>
-                      <button className="btn small icon-only" onClick={() => editDoc(d => ({ ...d, slides: d.slides.filter((_, k) => k !== i) }))} disabled={i === 0 || doc.slides.length <= MIN_SLIDES} aria-label={tr('Delete slide {0}', i + 1)}>
+                      <button className="btn small icon-only" onClick={() => editDoc(d => ({ ...d, slides: d.slides.filter((_, k) => k !== i) }))} disabled={i === 0 || doc.slides.length <= MIN_SLIDES || !!doc.panorama} aria-label={tr('Delete slide {0}', i + 1)}>
                         <TrashIcon size={14} />
                       </button>
                     </div>
@@ -506,12 +882,24 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                 </label>
                 <label className="field">
                   <span>{tr('Font')}</span>
-                  <select value={doc.font} onChange={e => editDoc(d => ({ ...d, font: e.target.value as CarouselDoc['font'] }))}>
-                    <option value="geist">{tr('Modern')}</option>
-                    <option value="serif">{tr('Classic')}</option>
+                  <select value={doc.font} onChange={e => editDoc(d => ({ ...d, font: e.target.value as Font }))}>
+                    {FONTS.map(f => (
+                      <option key={f.id} value={f.id}>
+                        {tr(f.name)}
+                      </option>
+                    ))}
                   </select>
                 </label>
               </div>
+              <label className="carousel-check">
+                <input type="checkbox" checked={doc.counter !== false} onChange={e => editDoc(d => ({ ...d, counter: e.target.checked }))} />
+                {tr('Slide number in the corner (1/10)')}
+              </label>
+              <label className="carousel-check">
+                <input type="checkbox" checked={!!doc.brand} onChange={e => editDoc(d => ({ ...d, brand: e.target.checked, ...(e.target.checked && kit ? { font: FONT_OF[kit.type] } : {}) }))} />
+                {tr('Use the brand kit')}
+              </label>
+              {doc.brand ? brandBlock : null}
               <label className="carousel-check">
                 <input type="checkbox" checked={aiNote} onChange={e => setAiNote(e.target.checked)} />
                 {tr('Say in the caption that the pictures were made with AI')}
@@ -527,7 +915,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
             <div className="phone-slides" tabIndex={0} aria-label={tr('Slides, scroll sideways')}>
               {doc.slides.map((s, i) => (
                 <div key={s.id} className="phone-slide" style={{ aspectRatio: CAROUSEL_FORMATS[doc.format].out.join(' / ') }}>
-                  {ready || s.file ? <SlideCanvas slide={s} doc={doc} width={312} label={tr('Slide {0}', i + 1)} at={at} /> : <span className="carousel-hole">{num(i + 1)}</span>}
+                  {ready || s.file ? <SlideCanvas slide={s} doc={doc} brand={brand} width={312} label={tr('Slide {0}', i + 1)} at={at} /> : <span className="carousel-hole">{num(i + 1)}</span>}
                 </div>
               ))}
             </div>

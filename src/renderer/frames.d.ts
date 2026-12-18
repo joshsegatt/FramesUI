@@ -315,13 +315,17 @@ export interface AgentStep {
 export type Backdrop = (typeof import('../engine/backdrop.mjs').BACKDROPS)[number]
 export type CarouselFormat = keyof typeof import('../engine/carousel.mjs').CAROUSEL_FORMATS
 export type SlideRole = import('../engine/carousel.mjs').SlideRole
+export type TypeTheme = import('../engine/carousel.mjs').TypeTheme
+export type BrandKit = import('../engine/carousel.mjs').BrandKit
 export interface CarouselPlan {
   title: string
   caption: string
   hashtags: string[]
   /** O visual da série (em inglês), repetido no pedido de cada slide. */
   look: string
-  slides: { role: SlideRole; headline: string; body?: string; scene?: string }[]
+  /** A tipografia que o modelo escolheu pelo tema. */
+  type: TypeTheme
+  slides: { role: SlideRole; headline: string; body?: string; scene?: string; items?: string[]; stat?: string; columns?: { label: string; items: string[] }[] }[]
 }
 /** Um slide no documento: o plano dele, a imagem escolhida (arquivo do Histórico) e o texto como a pessoa deixou. */
 export interface CarouselSlide {
@@ -330,7 +334,13 @@ export interface CarouselSlide {
   headline: string
   body?: string
   scene?: string
+  /** Lista e passo a passo: os itens; número: a figura; comparação: os dois lados. */
+  items?: string[]
+  stat?: string
+  columns?: { label: string; items: string[] }[]
   file?: string
+  /** O modelo de visão achou este slide diferente da capa (e o motivo, em inglês); some quando a imagem é refeita. */
+  odd?: string
   /** Texto no alto, no meio ou embaixo; claro ou escuro sai sozinho do fundo. */
   place?: 'top' | 'middle' | 'bottom'
 }
@@ -348,7 +358,14 @@ export interface CarouselDoc {
   seed: number
   /** Nome da conta que aparece na prévia (sem @). */
   handle: string
-  font: 'geist' | 'serif'
+  /** A tipografia: moderna (geist), clássica (serif), condensada (bold) ou elegante. */
+  font: 'geist' | 'serif' | 'bold' | 'elegant' | 'editorial'
+  /** O contador "1/10" no canto de cada slide (ligado se não disser). */
+  counter?: boolean
+  /** Usa o kit da marca (cores, tipografia e logo). */
+  brand?: boolean
+  /** As imagens formam uma paisagem contínua: cada slide continua o anterior. */
+  panorama?: boolean
   at?: number
 }
 export interface AgentPlan {
@@ -515,14 +532,18 @@ declare global {
   reference(run: string, input: ReferenceParams): Promise<Entry[]>
   loop(run: string, input: { file: string; format: 'gif' | 'webp'; size: 'small' | 'medium' | 'large' }): Promise<Entry>
   /** Carrossel: o plano do modelo local (src/engine/carousel.mjs). */
-  carouselPlan(input: { brief: string; slides: number; format: CarouselFormat; anchors: RefKind[] }): Promise<CarouselPlan>
+  carouselPlan(input: { brief: string; slides: number; format: CarouselFormat; anchors: RefKind[]; panorama?: boolean }): Promise<CarouselPlan>
   /** A imagem de um slide, na fila: a capa (do Histórico) e as fotos-âncora como referência. */
-  carouselSlide(run: string, input: { carousel: string; slide: number; scene: string; look?: string; place?: 'top' | 'middle' | 'bottom'; total?: number; consent?: boolean; format: CarouselFormat; seed?: number; cover?: string; anchors?: (ToolSource & { kind: RefKind })[] }): Promise<Entry[]>
+  carouselSlide(run: string, input: { carousel: string; slide: number; scene: string; look?: string; place?: 'top' | 'middle' | 'bottom'; total?: number; consent?: boolean; format: CarouselFormat; seed?: number; cover?: string; scenes?: string[]; anchors?: (ToolSource & { kind: RefKind })[] }): Promise<Entry[]>
   carousels(): Promise<CarouselDoc[]>
   carouselSave(input: { doc: CarouselDoc }): Promise<void>
   carouselDelete(input: { id: string }): Promise<void>
   /** Os slides prontos (com o texto) numa pasta que a pessoa escolhe; null se ela desistiu. */
-  carouselExport(input: { title: string; slides: Uint8Array[]; caption: string; ext: 'jpg' | 'png' }): Promise<string | null>
+  carouselExport(input: { title: string; slides: Uint8Array[]; caption: string; ext: 'jpg' | 'png'; zip?: boolean }): Promise<string | null>
+  /** Cada slide comparado com a capa pelo modelo de visão; null sem modelo que vê no PC. */
+  carouselCheck(input: { cover: string; slides: string[]; look?: string }): Promise<{ file: string; same: boolean; why: string }[] | null>
+  carouselBrand(): Promise<BrandKit | null>
+  carouselBrandSave(input: { kit: BrandKit }): Promise<BrandKit>
   agents(): Promise<AgentsState>
   setAgents(on: boolean): Promise<AgentsState>
   /** Instala ou tira o framesui.cmd. */
