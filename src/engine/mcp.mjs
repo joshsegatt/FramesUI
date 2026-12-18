@@ -84,12 +84,12 @@ export const CANCELABLE = 'framesui/cancelable'
 /**
  * Um evento da fila (frames:run) em texto para o agente e a CLI, em inglês como o resto do protocolo; null para o que não é
  * andamento (a prévia da imagem).
- * @param {{ type?: unknown, done?: unknown, total?: unknown, stage?: unknown, improve?: unknown }} ev @returns {string | null}
+ * @param {{ type?: unknown, done?: unknown, total?: unknown, stage?: unknown, improve?: unknown, best?: unknown }} ev @returns {string | null}
  */
 export function progressText(ev) {
   if (ev.type === 'translating') return ev.improve ? 'Improving the prompt' : 'Translating the prompt'
   if (ev.type === 'start') return 'Loading the model'
-  if (ev.type === 'checking') return 'Checking the result'
+  if (ev.type === 'checking') return ev.best ? 'Choosing the best option' : 'Checking the result'
   if (ev.type === 'stage') return ev.stage === 'finish' ? 'Finishing' : null
   if (ev.type === 'progress' && Number(ev.total) > 0) return `Step ${Number(ev.done)} of ${Number(ev.total)}`
   return null

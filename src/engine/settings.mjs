@@ -6,15 +6,15 @@
 /**
  * mcp: agentes de fora (FramesUI MCP) ligados em Ajustes; agentWeb: o FramesUI Agent pode consultar a Wikipédia.
  * vramGb e gpu: a placa vista na última vez (para ligar o motor já no modo certo). library: a pasta de resultados escolhida ('' é a
- * padrão, Imagens\FramesUI); enhance: Melhorar o pedido (enhance.mjs); autoSave: cada resultado vai para ela sozinho; byMonth: uma pasta por mês dentro de cada tipo.
- * @typedef {{ memory: MemorySetting, vramGb: number, gpu: string, lang: string, translate: boolean, enhance: boolean, mcp: boolean, agentWeb: boolean, library: string, autoSave: boolean, byMonth: boolean }} Settings
+ * padrão, Imagens\FramesUI); enhance: Melhorar o pedido (enhance.mjs); best: Melhor resultado (best.mjs); autoSave: cada resultado vai para ela sozinho; byMonth: uma pasta por mês dentro de cada tipo.
+ * @typedef {{ memory: MemorySetting, vramGb: number, gpu: string, lang: string, translate: boolean, enhance: boolean, best: boolean, mcp: boolean, agentWeb: boolean, library: string, autoSave: boolean, byMonth: boolean }} Settings
  */
 
 /** @type {MemorySetting[]} */
 export const MEMORY = ['auto', 'economy', 'max']
 
 /** Primeira vez, ou arquivo estragado. @type {Settings} */
-export const DEFAULT_SETTINGS = Object.freeze({ memory: 'auto', vramGb: 0, gpu: '', lang: 'auto', translate: true, enhance: false, mcp: false, agentWeb: false, library: '', autoSave: true, byMonth: true })
+export const DEFAULT_SETTINGS = Object.freeze({ memory: 'auto', vramGb: 0, gpu: '', lang: 'auto', translate: true, enhance: false, best: false, mcp: false, agentWeb: false, library: '', autoSave: true, byMonth: true })
 
 /**
  * Ajustes a partir do texto do arquivo. Campo desconhecido ou de outro tipo volta ao padrão; mcp, Wikipédia e Melhorar o pedido só ligam com true.
@@ -36,6 +36,7 @@ export function parseSettings(text, langs) {
     lang: typeof s.lang === 'string' && Object.hasOwn(langs, s.lang) ? s.lang : 'auto',
     translate: s.translate !== false,
     enhance: s.enhance === true,
+    best: s.best === true,
     mcp: s.mcp === true,
     agentWeb: s.agentWeb === true,
     library: typeof s.library === 'string' && /^([a-zA-Z]:[\\/]|\\\\)/.test(s.library) ? s.library.slice(0, 500) : '',

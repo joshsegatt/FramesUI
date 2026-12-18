@@ -41,6 +41,7 @@ If FramesUI is closed when you run a command, it opens by itself and the command
 | `--count <1-4>` | image | How many images |
 | `--seed <number>` | image, video | The same seed gives the same image again |
 | `--draft` | image | Faster, lower quality |
+| `--best` | image | Best result: makes 2 or 4 options and lists first the one a local vision model finds closest to the prompt (see [Best result](./prompts#best-result)) |
 | `--negative "text"` | image, video | What to avoid |
 | `--image <file>` | image, video | Start from an image (the first frame, for a video) |
 | `--seconds <2-5>` | video | Length of the video |

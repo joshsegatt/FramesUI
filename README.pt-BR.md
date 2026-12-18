@@ -63,7 +63,7 @@ Descreva a imagem, escolha a proporção e clique em **Gerar imagem**. Embaixo d
 
 ### Escreva na sua língua
 
-Os modelos entendem melhor o inglês, então o FramesUI traduz o que você escreve antes de gerar. Isso acontece no seu computador, com um modelo de texto que já vem com o Z-Image-Turbo ou o Krea-2, e leva poucos segundos. O resultado mostra o seu texto e o em inglês; o que está entre aspas fica como você escreveu. Com **Melhorar o prompt** ligado, o mesmo modelo também transforma um prompt curto numa descrição completa, do jeito que cada modelo de imagem entende melhor (vem desligado; medido com o teste de qualidade de imagem do `npm run eval:image`).
+Os modelos entendem melhor o inglês, então o FramesUI traduz o que você escreve antes de gerar. Isso acontece no seu computador, com um modelo de texto que já vem com o Z-Image-Turbo ou o Krea-2, e leva poucos segundos. O resultado mostra o seu texto e o em inglês; o que está entre aspas fica como você escreveu. Com **Melhorar o prompt** ligado, o mesmo modelo também transforma um prompt curto numa descrição completa, do jeito que cada modelo de imagem entende melhor (vem desligado; medido com o teste de qualidade de imagem do `npm run eval:image`). Com **Melhor resultado** ligado, ele faz várias opções e um modelo de visão local põe primeiro a mais fiel ao prompt.
 
 ### Estilos de estúdio
 

@@ -406,6 +406,7 @@ test('texto do andamento: o passo, carregar, traduzir, conferir e terminar; a pr
   assert.equal(progressText({ type: 'start' }), 'Loading the model')
   assert.equal(progressText({ type: 'translating' }), 'Translating the prompt')
   assert.equal(progressText({ type: 'checking' }), 'Checking the result')
+  assert.equal(progressText({ type: 'checking', best: true }), 'Choosing the best option')
   assert.equal(progressText({ type: 'stage', stage: 'finish' }), 'Finishing')
   assert.equal(progressText({ type: 'stage', stage: 'load' }), null)
   assert.equal(progressText({ type: 'preview' }), null)

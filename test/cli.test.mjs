@@ -17,6 +17,8 @@ test('CLI: comando, texto e opções conferidas', () => {
     options: { format: '4:5', count: 2, seed: 7, draft: true },
   })
   assert.deepEqual(readCommand(['upscale', 'foto.png', '--factor', '4', '--fast']).options, { factor: 4, fast: true })
+  assert.deepEqual(readCommand(['image', 'a', 'fox', '--best']).options, { best: true })
+  assert.throws(() => readCommand(['image', 'a', 'fox', '--best', '--count', '2']), /without --count/)
   assert.deepEqual(readCommand(['history']).words, [])
   assert.deepEqual(readCommand(['history', 'raposa', '--kind', 'video', '--limit', '5']).options, { kind: 'video', limit: 5 })
   assert.equal(readCommand(['status']).command, 'status')

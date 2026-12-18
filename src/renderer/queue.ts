@@ -15,6 +15,8 @@ export interface Run {
   improving?: boolean
   /** O modelo de visão está lendo o resultado (modo Texto do Editar). */
   checking?: boolean
+  /** ... comparando as opções do Melhor resultado. */
+  choosing?: boolean
   progress: { done: number; total: number } | null
   /** Onde está, em STAGES: 0 preparando, 1 carregando o modelo, 2 criando, 3 finalizando. */
   stage: number
@@ -44,7 +46,7 @@ export const onRunEvent = (runs: Run[], ev: RunEvent, now = Date.now()): Run[] =
       : ev.type === 'translating'
         ? { ...r, translating: true, improving: !!ev.improve }
         : ev.type === 'checking'
-          ? { ...r, started: r.started ?? now, checking: true }
+          ? { ...r, started: r.started ?? now, checking: true, choosing: !!ev.best }
         : ev.type === 'start' || r.tool
           ? { ...r, started: r.started ?? now, checking: false }
           : ev.type === 'progress'
@@ -61,6 +63,7 @@ export const onRunEvent = (runs: Run[], ev: RunEvent, now = Date.now()): Run[] =
  */
 export function runState(runs: Run[], run: Run, engine: 'on' | 'waking' | 'asleep', flow: number): { title: string; detail: string } {
   // O modo Texto do Editar: o modelo de visão lê o que saiu antes de aceitar (e pede outra tentativa se a grafia não bate).
+  if (run.checking && run.choosing) return { title: tr('Choosing the best option'), detail: tr('A vision model compares the options with your prompt') }
   if (run.checking) return { title: tr('Checking the result'), detail: tr('A vision model reads what came out') }
   if (run.tool && run.started) return { title: run.tool, detail: '' }
   if (run.stage === 3) return { title: tr('Finishing'), detail: tr('Turning the result into an image or video') }

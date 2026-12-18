@@ -1115,5 +1115,10 @@
   "Improved prompt: {0}": "优化后的提示词：{0}",
   "A local model rewrites short prompts into a full description in the way each image model reads best. Text in quotes stays as written, and the result shows the prompt that was used.": "本地模型会把简短的提示词改写成完整描述，采用各图像模型最容易理解的写法。引号中的文字保持原样，结果会显示实际使用的提示词。",
   "Improving the prompt": "正在优化提示词",
-  "A local model writes the full description. Text in quotes stays as is.": "本地模型写出完整描述，引号中的文字保持不变。"
+  "A local model writes the full description. Text in quotes stays as is.": "本地模型写出完整描述，引号中的文字保持不变。",
+  "Choosing the best option": "正在挑选最佳结果",
+  "A vision model compares the options with your prompt": "视觉模型正在将各个结果与提示词对比",
+  "Best result": "最佳结果",
+  "Makes {0} options; a local model keeps the closest to your prompt first. Takes longer.": "生成 {0} 个结果，由本地模型把最符合提示词的排在第一。耗时更长。",
+  "Best of {0}: {1} of {2} checks passed": "{0} 选 1：{2} 项中符合 {1} 项"
 }
