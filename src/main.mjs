@@ -23,6 +23,7 @@ import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs
 import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
 import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
+import { canImprove, enhanceGraph, familyOf, readEnhanced } from './engine/enhance.mjs'
 import { memoryArgs, simulatedCard, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, librariesStale, readExtensions, removeExtension, restoreLibraries, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
@@ -521,9 +522,10 @@ function track(key) {
 // Vez de entregar ao motor: os pedidos chegam a ele na ordem dos cliques, mesmo que um leve mais tempo para ser montado.
 let turn = Promise.resolve()
 /**
- * O que um pedido na fila recebe. run: entrega o grafo ao motor; english: o texto em inglês para o modelo; see: pergunta ao melhor
- * modelo que enxerga (EYES) sobre imagens, dentro do mesmo cancelar (null se não há nenhum no PC).
- * @typedef {{ run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number }[], max?: number) => Promise<string | null> }} CreateJob
+ * O que um pedido na fila recebe. run: entrega o grafo ao motor; english: o texto em inglês para o modelo; improve: o pedido
+ * reescrito para o modelo (Melhorar o pedido, já em inglês), ou null quando está desligado, a família não foi medida ou não deu;
+ * see: pergunta ao melhor modelo que enxerga (EYES) sobre imagens, dentro do mesmo cancelar (null se não há nenhum no PC).
+ * @typedef {{ run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, improve: (text: string, template: string) => Promise<string | null>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number }[], max?: number) => Promise<string | null> }} CreateJob
  */
 /**
  * Geração das abas Imagem e Vídeo. Quem enfileira é o motor (um por vez, na ordem); cada pedido tem o id da interface e avisa
@@ -591,6 +593,7 @@ const startCreate = async (runId, fn, listen) => {
     return { outputs, seconds: Math.round((Date.now() - started) / 1000) }
   }
   const english = (/** @type {string} */ text, /** @type {string} */ model, hint = {}) => toEnglish(text, model, hint, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating' }) })
+  const improve = (/** @type {string} */ text, /** @type {string} */ template) => improveText(text, template, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating', improve: true }) })
   /** @type {CreateJob['see']} */
   const see = async (system, prompt, images, max = 200) => {
     const brain = await agentBrain(EYES)
@@ -599,7 +602,7 @@ const startCreate = async (runId, fn, listen) => {
     return askBrain(brain, system, prompt, { images, max, job: { signal: job.signal, queued: job.queued } })
   }
   try {
-    const work = myTurn.then(() => (job.signal.aborted ? undefined : fn({ run, english, see })))
+    const work = myTurn.then(() => (job.signal.aborted ? undefined : fn({ run, english, improve, see })))
     work.catch(() => {}) // cancelado: o trabalho que ainda corre termina sozinho, sem erro solto
     const result = await Promise.race([work, canceled])
     finished.push(.../** @type {Entry[]} */ ([result].flat()))
@@ -678,11 +681,55 @@ async function toEnglish(text, model, { foreign = false, edit = false }, { signa
   }
   return text
 }
-// Situação para a tela: ligado em Ajustes e se há no PC um modelo que traduz.
-action('frames:translator', { name: 'translate.status', description: 'Whether prompts in other languages are translated, and if a local model can translate.', risk: 'read', input: obj() }, async () => {
+// Melhorar o pedido (src/engine/enhance.mjs): o mesmo modelo de texto reescreve o pedido curto no jeito que o modelo de imagem lê
+// melhor, já em inglês. Só nos fluxos medidos no eval:image (MEASURED: Z-Image Turbo e FLUX.2 Klein): em 2026-12-18, +0,085 ± 0,045 na nota
+// (Z-Image em duas seeds e FLUX.2 Klein, 360 pares), mais nos pedidos com truque de linguagem e contagem; desligado por padrão,
+// porque às vezes ele inventa um detalhe e custa cerca de 1 s.
+/** Reescritas já feitas. @type {Map<string, string>} */
+const improved = new Map()
+/**
+ * @param {string} text @param {string} template o fluxo pronto (a família diz o jeito de escrever)
+ * @param {{ signal: AbortSignal, queued: (id: string) => void, started: () => void }} job
+ * Quem pede decide (enhance no pedido: a chave da aba Imagem, ou o agente); o ajuste só guarda a chave ligada.
+ * @returns {Promise<string | null>} null: fluxo não medido ou resposta que não serve (aí vai a tradução)
+ */
+async function improveText(text, template, { signal, queued, started }) {
+  const family = familyOf(template)
+  if (!canImprove(template) || !text.trim()) return null
+  const key = `${family}:${text}`
+  const known = improved.get(key)
+  if (known) return known
+  try {
+    const by = await translator()
+    if (!by || !engine) return null
+    started()
+    /** @type {unknown} */
+    let answer
+    await runGraph(engine.url, enhanceGraph(by.name, by.type, text, family), undefined, undefined, undefined, queued, { signal, onOutputs: o => (answer = o.out?.text?.[0]) })
+    const better = readEnhanced(answer, text)
+    if (!better) {
+      writeLog('Improve prompt: the answer was not usable; the prompt went as written.')
+      return null
+    }
+    if (improved.size > 200) improved.clear()
+    improved.set(key, better)
+    return better
+  } catch (err) {
+    if (signal.aborted) throw err
+    writeLog(`Improve prompt: ${inEnglish(/** @type {Error} */ (err).message)}`)
+    return null
+  }
+}
+
+// Situação para a tela: ligado em Ajustes e se há no PC um modelo que traduz (o mesmo que melhora o pedido).
+action('frames:translator', { name: 'translate.status', description: 'Whether prompts in other languages are translated, whether prompts are improved, and if a local model can do it.', risk: 'read', input: obj() }, async () => {
   await boot()
-  return { on: readSettings().translate, ready: !!(await translator()) }
+  const s = readSettings()
+  return { on: s.translate, enhance: s.enhance, ready: !!(await translator()) }
 })
+action('frames:set-enhance', { name: 'enhance.set', description: 'Turn on or off rewriting short image prompts into a full description for the chosen model.', risk: 'system', args: ['on'], input: obj({ on: bool }) }, ({ on }) =>
+  writeSettings({ ...readSettings(), enhance: !!on }),
+)
 action('frames:set-translate', { name: 'translate.set', description: 'Turn translation of prompts into English on or off.', risk: 'system', args: ['on'], input: obj({ on: bool }) }, ({ on }) =>
   writeSettings({ ...readSettings(), translate: !!on }),
 )
@@ -912,7 +959,7 @@ createAction(
   'frames:generate',
   {
     name: 'image.generate',
-    description: 'Generate images from a prompt with a current model (template) or a checkpoint; optionally from an input image.',
+    description: 'Generate images from a prompt with a current model (template) or a checkpoint; optionally from an input image. enhance: rewrite a short prompt into a full description first (only some templates).',
     risk: 'create',
     args: ['...'],
     input: obj(
@@ -920,6 +967,7 @@ createAction(
         ...promptFields,
         model: str(500),
         template: orNull(str(200)),
+        enhance: bool,
         steps: int(1, 200),
         cfg: num(0, 30),
         batch: int(1, 4),
@@ -932,7 +980,7 @@ createAction(
       ['prompt'],
     ),
   },
-  async (input, { job: { run, english } }) => {
+  async (input, { job: { run, english, improve } }) => {
   const { models, loras, samplers } = await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   // Só passam ao motor os campos esperados, já validados.
@@ -958,10 +1006,12 @@ createAction(
   if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error(tr('The input image from that generation is no longer on this computer.'))
   const strength = Math.min(1, Math.max(0.05, Number(input?.strength) || 0.6))
   const model = template?.name ?? ckpt
-  const sent = await english(prompt, model)
+  // Melhorar o pedido (só fluxo pronto de família medida); sem ele, ou se não deu, a tradução.
+  const better = template && input?.enhance === true ? await improve(prompt, template.name) : null
+  const sent = better ?? (await english(prompt, model))
   const styled = withStyle(input)
   // O pedido é montado antes de enviar a imagem nova: modelo que não aceita imagem recusa sem deixar arquivo para trás.
-  const fit = { prompt: styled(sent), negative: await english(negative, model, { foreign: sent !== prompt }), width, height, batch, seed, image: input?.image ? 'frames_pendente.png' : reuse, strength }
+  const fit = { prompt: styled(sent), negative: await english(negative, model, { foreign: better ? needsEnglish(prompt, { ui: getLang() }) : sent !== prompt }), width, height, batch, seed, image: input?.image ? 'frames_pendente.png' : reuse, strength }
 
   let graph
   if (template) {
@@ -984,7 +1034,7 @@ createAction(
     : { steps, cfg, model: ckpt }
   if (template) used.model = template.model
   /** @type {Entry[]} */
-  const entries = images.map(img => ({ file: img.filename, prompt: styled(prompt), ...(sent !== prompt ? { english: styled(sent) } : {}), seed, ...used, width, height, seconds, at: Date.now(), graph, engine: ENGINE_TAG, params, startImage: image }))
+  const entries = images.map(img => ({ file: img.filename, prompt: styled(prompt), ...(sent !== prompt ? { english: styled(sent) } : {}), ...(better ? { enhanced: true } : {}), seed, ...used, width, height, seconds, at: Date.now(), graph, engine: ENGINE_TAG, params, startImage: image }))
   addHistory(entries)
   return entries
   },

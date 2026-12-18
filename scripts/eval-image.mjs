@@ -8,17 +8,21 @@
 // itens errados ele pega e quantos defeitos vê; --rejudge <rodada|last> julga de novo as imagens de uma rodada, sem gerar (para
 // mexer nas regras do juiz). Mudou judgeSystem ou o modelo de EYES: npm run eval:image -- --rejudge last --gold, e só entra na meta.
 // Uso: npm run eval:image [-- --model <fluxo>] [--n <quantos>] [--tag <tipo>] [--seed <n>] [--against last|<result.json>]
-//      [--rejudge last|<pasta da rodada>] [--gold]
+//      [--rejudge last|<pasta da rodada>] [--gold] [--enhance]
+// --enhance: cada pedido passa antes pelo Melhorar o pedido (src/engine/enhance.mjs), com o modelo de texto da tradução; o juiz
+// confere contra o pedido original.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { brainGraph, EYES } from '../src/engine/agent.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
 import { cardKinds, IMAGE_SIZES, imagePrompt, readyTemplate } from '../src/engine/image.mjs'
+import { enhanceGraph, familyOf, readEnhanced } from '../src/engine/enhance.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { caseScore, compareRuns, GOLD_ACCEPTED, GOLD_CAUGHT, goldAgreement, judgePrompt, judgeSystem, readScore, summarize } from '../src/engine/judge.mjs'
 import { readPrompt, readSystem, readText } from '../src/engine/lettering.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
+import { TRANSLATORS } from '../src/engine/translate.mjs'
 
 const arg = (/** @type {string} */ name) => {
   const i = process.argv.indexOf(name)
@@ -41,6 +45,8 @@ if (rejudgeArg) {
   source = { ...JSON.parse(readFileSync(path.join(dir, 'result.json'), 'utf8')), dir }
 }
 const goldOn = process.argv.includes('--gold')
+const enhanceOn = process.argv.includes('--enhance')
+if (enhanceOn && (rejudgeArg || goldOn)) throw new Error('--enhance makes new images: use it without --rejudge or --gold (the answer key is for the images of the prompts as written).')
 /** @type {{ model: string, seed: number, cases: { id: number, checks: (boolean | null)[] }[] }} */
 const gold = JSON.parse(readFileSync(path.join(root, 'test', 'image-evals', 'judge-gold.json'), 'utf8'))
 const model = source?.model ?? (goldOn ? gold.model : arg('--model') ?? 'image_z_image_turbo_int8')
@@ -99,12 +105,35 @@ if (againstArg) {
 
 const vram = Number(settings.vramGb) || 0
 const engine = await startEngine({ log: () => {}, extraArgs: memoryArgs(memoryMode(settings.memory ?? 'auto', vram), settings.gpu ?? '', vram) })
-/** @type {{ id: number, tag: string, prompt: string, file?: string, seconds?: number, error?: string, score: import('../src/engine/judge.mjs').Score | null, judged?: any, read?: string | null, raw?: string }[]} */
+/** @type {{ id: number, tag: string, prompt: string, sent?: string, enhanceSeconds?: number, file?: string, seconds?: number, error?: string, score: import('../src/engine/judge.mjs').Score | null, judged?: any, read?: string | null, raw?: string }[]} */
 const results = []
 /** @type {string} */
 let judgeName = ''
+/** @type {string} */
+let writerName = ''
 try {
   const objectInfo = await (await fetch(`${engine.url}/object_info`)).json()
+  // 0. Com --enhance, reescrever tudo antes (o modelo de texto fica carregado).
+  /** @type {Map<number, { sent: string, seconds: number }>} */
+  const enhanced = new Map()
+  if (enhanceOn) {
+    const have = await options(engine.url, 'CLIPLoader', 'clip_name')
+    const writer = TRANSLATORS.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type })).find(w => w.name)
+    if (!writer?.name) throw new Error('No local text model to rewrite with (TRANSLATORS in src/engine/translate.mjs).')
+    writerName = path.basename(writer.name)
+    let kept = 0
+    for (const [i, c] of cases.entries()) {
+      /** @type {unknown} */
+      let answer
+      const t = Date.now()
+      await runGraph(engine.url, enhanceGraph(/** @type {string} */ (writer.name), writer.type, c.prompt, familyOf(model)), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
+      const text = readEnhanced(answer, c.prompt)
+      if (!text) kept++
+      enhanced.set(c.id, { sent: text ?? c.prompt, seconds: (Date.now() - t) / 1000 })
+      process.stdout.write(`\rrewritten ${i + 1}/${cases.length}`)
+    }
+    process.stdout.write(`\n${kept ? `  ${kept} answers out of format: those went as written\n` : ''}`)
+  }
   // 1. Gerar tudo (o modelo de imagem fica carregado), depois julgar tudo (o juiz fica carregado).
   for (const [i, c] of cases.entries()) {
     if (source) {
@@ -115,13 +144,14 @@ try {
       continue
     }
     const [width, height] = IMAGE_SIZES[/** @type {any} */ (c).format ?? '1:1']
-    const graph = imagePrompt(template, objectInfo, { prompt: c.prompt, width, height, batch: 1, seed }).prompt
+    const sent = enhanced.get(c.id)
+    const graph = imagePrompt(template, objectInfo, { prompt: sent?.sent ?? c.prompt, width, height, batch: 1, seed }).prompt
     for (const node of Object.values(graph)) if (node.class_type.startsWith('SaveImage')) node.inputs.filename_prefix = 'FramesEval'
     const t = Date.now()
     const outputs = await runGraph(engine.url, graph)
     const out = outputs.find(o => o.type === 'output' && !o.subfolder)
     if (!out) throw new Error(`The engine returned no image for case ${c.id}.`)
-    results.push({ id: c.id, tag: c.tag, prompt: c.prompt, file: out.filename, seconds: (Date.now() - t) / 1000, score: null })
+    results.push({ id: c.id, tag: c.tag, prompt: c.prompt, ...(sent ? { sent: sent.sent, enhanceSeconds: sent.seconds } : {}), file: out.filename, seconds: (Date.now() - t) / 1000, score: null })
     process.stdout.write(`\rgenerated ${i + 1}/${cases.length}`)
   }
   if (!source) process.stdout.write('\n')
@@ -164,13 +194,13 @@ try {
 const summary = summarize(results)
 const times = results.map(r => Number(r.seconds)).sort((a, b) => a - b)
 const agreement = goldOn ? goldAgreement(gold.cases, results) : null
-const result = { model, seed, ...(source ? { rejudged: path.basename(source.dir) } : {}), ...(agreement ? { gold: agreement } : {}), judge: judgeName, gpu: settings.gpu ?? '', at: new Date().toISOString(), median_seconds: times[times.length >> 1], summary, results: results.map(({ raw, ...r }) => ({ ...r, raw: r.score ? undefined : raw })) }
+const result = { model, seed, ...(enhanceOn ? { enhance: writerName } : {}), ...(source ? { rejudged: path.basename(source.dir) } : {}), ...(agreement ? { gold: agreement } : {}), judge: judgeName, gpu: settings.gpu ?? '', at: new Date().toISOString(), median_seconds: times[times.length >> 1], summary, results: results.map(({ raw, ...r }) => ({ ...r, raw: r.score ? undefined : raw })) }
 writeFileSync(path.join(runDir, 'result.json'), JSON.stringify(result, null, 2))
 const cmp = before ? compareRuns(before, result) : null
 writeFileSync(path.join(runDir, 'index.html'), page(result, cases, before, cmp))
 
 const fmt = (/** @type {number | null} */ v) => (v === null ? '-' : v.toFixed(2))
-console.log(`${model} (seed ${seed}, judge ${judgeName}): total ${fmt(summary.total)} | match ${fmt(summary.match)} | text ${fmt(summary.text)} | people ${fmt(summary.people)} (not in the total) | ${summary.judged}/${summary.cases} judged | ${result.median_seconds}s per image`)
+console.log(`${model}${enhanceOn ? ` + enhance (${writerName})` : ''} (seed ${seed}, judge ${judgeName}): total ${fmt(summary.total)} | match ${fmt(summary.match)} | text ${fmt(summary.text)} | people ${fmt(summary.people)} (not in the total) | ${summary.judged}/${summary.cases} judged | ${result.median_seconds}s per image`)
 console.log(`  by tag: ${Object.entries(summary.byTag).map(([k, v]) => `${k} ${fmt(v)}`).join(', ')}`)
 console.log(`  page: ${path.join(runDir, 'index.html')}`)
 if (cmp) {
@@ -218,6 +248,7 @@ function page(run, list, prev, diff) {
       return `<article class="${delta < 0 ? 'down' : delta > 0 ? 'up' : ''}">
 <div class="imgs">${old?.file ? `<figure><img loading="lazy" src="${esc(prevSrc(old.file))}"><figcaption>before ${fmt(old.score?.total)}</figcaption></figure>` : ''}<figure><img loading="lazy" src="${esc(r.file)}"><figcaption>${prev ? 'now ' : ''}${fmt(r.score?.total)}</figcaption></figure></div>
 <p class="prompt"><b>#${r.id}</b> <i>${esc(r.tag)}</i> ${esc(r.prompt)}</p>
+${r.sent ? `<p class="why">Sent: ${esc(r.sent)}</p>` : ''}
 <p class="scores">${axes.slice(1).map(k => (r.score?.[k] === undefined ? '' : `${k} ${fmt(r.score[k])}`)).filter(Boolean).join(' · ')} · ${fmt(r.seconds)}s</p>
 ${missed.length ? `<p class="miss">Not seen: ${missed.map(esc).join('; ')}</p>` : ''}
 ${c.text ? `<p class="read">Asked: ${c.text.map((/** @type {string} */ t) => `“${esc(t)}”`).join(', ')} · read: “${esc(r.read ?? '')}”</p>` : ''}
@@ -236,7 +267,7 @@ article{background:#1c1e23;border-radius:14px;padding:12px;border:1px solid #303
 p{margin:8px 0 0}.prompt i{color:#ff802e;font-style:normal}.scores,.why{color:#acb0bb;font-size:12px}.miss{color:#ff9b8f;font-size:12px}.read{font-size:12px}
 </style>
 <h1>eval:image · ${esc(run.model)}</h1>
-<p class="meta">seed ${esc(run.seed)} · judge ${esc(run.judge)} · ${esc(run.gpu)} · ${esc(run.at)} · ${fmt(run.median_seconds)}s per image${prev ? ` · against ${esc(path.basename(prev.dir))}` : ''}</p>
+<p class="meta">seed ${esc(run.seed)}${run.enhance ? ` · enhance ${esc(run.enhance)}` : ''} · judge ${esc(run.judge)} · ${esc(run.gpu)} · ${esc(run.at)} · ${fmt(run.median_seconds)}s per image${prev ? ` · against ${esc(path.basename(prev.dir))}` : ''}</p>
 <table><tr><th></th>${head}</tr>${prev ? row('before', prev.summary) : ''}${row(prev ? 'now' : 'all', run.summary)}${diff ? `<tr><td>change</td>${axes.map(k => `<td>${diff.delta[k] === undefined ? '-' : (diff.delta[k] >= 0 ? '+' : '') + diff.delta[k].toFixed(2)}</td>`).join('')}</tr>` : ''}</table>
 <table><tr><th>tag</th><th>total</th>${prev ? '<th>before</th>' : ''}</tr>${Object.entries(run.summary.byTag).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${fmt(v)}</td>${prev ? `<td>${fmt(prev.summary.byTag[k])}</td>` : ''}</tr>`).join('')}</table>
 <main>

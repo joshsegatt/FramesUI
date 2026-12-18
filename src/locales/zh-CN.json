@@ -1109,5 +1109,11 @@
   "Silk in the wind": "风中的丝绸",
   "Coastal drive": "海岸公路",
   "Amber perfume": "琥珀香水",
-  "Jellyfish of light": "发光的水母"
+  "Jellyfish of light": "发光的水母",
+  "Improve prompt": "优化提示词",
+  "No model on this computer can do this yet.": "这台电脑上还没有能做到这一点的模型。",
+  "Improved prompt: {0}": "优化后的提示词：{0}",
+  "A local model rewrites short prompts into a full description in the way each image model reads best. Text in quotes stays as written, and the result shows the prompt that was used.": "本地模型会把简短的提示词改写成完整描述，采用各图像模型最容易理解的写法。引号中的文字保持原样，结果会显示实际使用的提示词。",
+  "Improving the prompt": "正在优化提示词",
+  "A local model writes the full description. Text in quotes stays as is.": "本地模型写出完整描述，引号中的文字保持不变。"
 }

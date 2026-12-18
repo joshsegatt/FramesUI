@@ -39,6 +39,12 @@ The models understand English best, so FramesUI translates your text before gene
 
 To turn it off, switch off **Translate prompt** in the panel of the Image tab, or **Translate to English** in **Settings → General**.
 
+## Let FramesUI write the details
+
+Short prompts work, but the models follow a full description better: the subject and what it does, the setting, the light, the style. Switch on **Improve prompt** in the panel of the Image tab (or in **Settings → General**) and the same text model rewrites your prompt in the way the chosen model reads best, already in English. Text between quotes stays exactly as you wrote it. The result shows the prompt that was used, under **Improved prompt**.
+
+It is off until you turn it on. It adds about a second, appears with Z-Image-Turbo and FLUX.2 Klein (the models where it was measured to help), and helps most with prompts that count things or play with words ("a shoe rack without any shoes"). Sometimes it adds a detail you did not ask for: if a result goes the wrong way, switch it off and write that detail yourself.
+
 ## Change one thing at a time
 
 Found something close to what you want? Click **⋯**, then **Use settings**: the text, the size and the seed come back to the panel. The **seed** is the number that starts the drawing. With the same seed and the same text you get the same image, so you can change one word and see what that word does. In **Basic** mode a fixed seed shows as a small chip above the panel (**Fixed seed: …**); click its **×** to go back to a random seed.

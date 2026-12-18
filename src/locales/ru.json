@@ -1166,5 +1166,11 @@
   "Silk in the wind": "Шёлк на ветру",
   "Coastal drive": "Дорога вдоль побережья",
   "Amber perfume": "Янтарный парфюм",
-  "Jellyfish of light": "Светящаяся медуза"
+  "Jellyfish of light": "Светящаяся медуза",
+  "Improve prompt": "Улучшить запрос",
+  "No model on this computer can do this yet.": "Пока ни одна модель на этом компьютере не умеет этого.",
+  "Improved prompt: {0}": "Улучшенный запрос: {0}",
+  "A local model rewrites short prompts into a full description in the way each image model reads best. Text in quotes stays as written, and the result shows the prompt that was used.": "Локальная модель переписывает короткие запросы в полное описание так, как его лучше всего понимает каждая модель изображений. Текст в кавычках остаётся как есть, а у результата виден использованный запрос.",
+  "Improving the prompt": "Улучшаем запрос",
+  "A local model writes the full description. Text in quotes stays as is.": "Локальная модель пишет полное описание. Текст в кавычках не меняется."
 }

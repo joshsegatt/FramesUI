@@ -11,6 +11,8 @@ export interface Run {
   started: number | null
   /** Passando o texto para o inglês, antes de começar. */
   translating?: boolean
+  /** O texto está sendo reescrito (Melhorar o pedido), não só traduzido. */
+  improving?: boolean
   /** O modelo de visão está lendo o resultado (modo Texto do Editar). */
   checking?: boolean
   progress: { done: number; total: number } | null
@@ -40,7 +42,7 @@ export const onRunEvent = (runs: Run[], ev: RunEvent, now = Date.now()): Run[] =
     r.id !== ev.run
       ? r
       : ev.type === 'translating'
-        ? { ...r, translating: true }
+        ? { ...r, translating: true, improving: !!ev.improve }
         : ev.type === 'checking'
           ? { ...r, started: r.started ?? now, checking: true }
         : ev.type === 'start' || r.tool
@@ -65,7 +67,7 @@ export function runState(runs: Run[], run: Run, engine: 'on' | 'waking' | 'aslee
   if (run.progress) return { title: `${run.progress.done} / ${run.progress.total}`, detail: tr('steps') }
   const ahead = runs.findIndex(r => r.id === run.id)
   if (ahead > 0) return { title: tr('Queued'), detail: trn(ahead, 'Starts when the generation ahead finishes', 'Starts after {0} generations') }
-  if (run.translating && !run.started) return { title: tr('Translating to English'), detail: tr('On your computer, before generating') }
+  if (run.translating && !run.started) return { title: run.improving ? tr('Improving the prompt') : tr('Translating to English'), detail: tr('On your computer, before generating') }
   if (engine !== 'on') return { title: tr('Waking the engine'), detail: tr('It was asleep to free memory') }
   if (!run.started && flow > 0) return { title: tr('Queued'), detail: tr('Starts when the Workflow tab finishes') }
   if (run.stage === 0 && run.started) return { title: tr('Preparing'), detail: tr('Opening the files and reading your description') }

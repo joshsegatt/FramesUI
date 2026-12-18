@@ -56,6 +56,7 @@ import { newRun, onRunEvent, runState, STAGES, type Run } from './queue'
 import { cellOf, installedModels, liveRivals, MAX_COMPARE, settled, sharedSeed, toggleRival, TPL, type Slot } from './compare'
 import { Compare, UpscaleButton, Wipe, type Upscaler } from './Upscale'
 import { getLang, msg, num, setLang, tr, trn } from '../i18n.mjs'
+import { canImprove } from '../engine/enhance.mjs'
 import { downloadText, paceText } from '../engine/speed.mjs'
 import { versionsOf } from './versions'
 import { VIDEO_SIZES } from '../engine/video.mjs'
@@ -352,7 +353,7 @@ export function App() {
   const [strength, setStrength] = useState(0.6)
   const [memoryBusy, setMemoryBusy] = useState(false)
   // Escrever em qualquer língua: ligado em Ajustes e com um modelo no PC que traduz.
-  const [translate, setTranslate] = useState({ on: true, ready: false })
+  const [translate, setTranslate] = useState({ on: true, enhance: false, ready: false })
   const [agentWeb, setAgentWeb] = useState(false)
   // A consulta à Wikipédia do agente: lida ao abrir Ajustes (o Agente pode ter mudado), sem acordar o motor.
   useEffect(() => {
@@ -628,6 +629,8 @@ export function App() {
   const addSaved = useCallback((entries: Entry[]) => setHistory(list => [...entries, ...list.filter(e => !entries.some(n => n.file === e.file))]), [])
 
   const tplName = model.startsWith(TPL) ? model.slice(TPL.length) : null
+  // Melhorar o prompt vale nos fluxos prontos medidos no eval:image (MEASURED em enhance.mjs).
+  const improvable = !!tplName && canImprove(tplName)
   const cutterRef = useRef(cutter?.template)
   cutterRef.current = cutter?.template
   const editorRef = useRef(editor?.template)
@@ -651,6 +654,9 @@ export function App() {
   const installed = installedModels(imageModels, boot?.models ?? [])
   const titleOf = (m: string) => (m.startsWith(TPL) ? (imageModels.find(t => TPL + t.name === m)?.title ?? m.slice(TPL.length)) : modelName(m))
   const others = !isVideo && !appActive && level === 'basic' && !useRefs ? liveRivals(rivals, installed, model) : []
+  // Melhorar o prompt vai no pedido só quando a chave aparece: um modelo medido, sem Referências (outro caminho) e sem comparar
+  // (os modelos lado a lado recebem o mesmo texto).
+  const enhanceShown = improvable && !useRefs && others.length === 0
   // Estilo de um resultado antigo (antes de 2026-12-16): some dos cards, mas "Usar ajustes" repete o que ele acrescentava.
   const chosenStyle = STYLES.find(s => s.key === style) ?? OLD_STYLES.find(s => s.key === style)
   const fmt = FORMATS.find(f => f.key === format)!
@@ -735,6 +741,7 @@ export function App() {
               sampler,
               seed: seed === '' ? null : Number(seed),
               lora: lora ? { name: lora, strength: loraStrength } : null,
+              enhance: enhanceShown && translate.enhance && translate.ready,
             }
       // Imagem de entrada: a da tela (nova ou reaproveitada) ou, na variação, a mesma do resultado.
       const own = takesImage ? inImage : null
@@ -1931,6 +1938,28 @@ export function App() {
               </div>
             )}
 
+            {/* Melhorar o pedido: só nos modelos em que foi medido (enhance.mjs); o texto entre aspas fica como foi escrito. */}
+            {enhanceShown && (
+              <div className="panel-switch" data-enhance>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={translate.enhance}
+                    disabled={!translate.ready}
+                    onChange={e => {
+                      const on = e.target.checked
+                      setTranslate(t => ({ ...t, enhance: on }))
+                      window.api.setEnhance(on).catch(err => setError(message(err)))
+                    }}
+                  />
+                  <span className="track" aria-hidden="true" />
+                  {tr('Improve prompt')}
+                </label>
+                <small>{translate.ready ? tr('A local model writes the full description. Text in quotes stays as is.') : tr('No model on this computer can do this yet.')}</small>
+              </div>
+            )}
+
             {takesImage && !useRefs && (
               <div className="field">
                 <span>{tr('Input image')}</span>
@@ -2670,7 +2699,7 @@ export function App() {
                     )}
                     {current.english && (
                       <p className="caption-english" title={current.english}>
-                        {tr('In English: {0}', current.english)}
+                        {current.enhanced ? tr('Improved prompt: {0}', current.english) : tr('In English: {0}', current.english)}
                       </p>
                     )}
                     <span className="caption-meta">
