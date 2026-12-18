@@ -300,6 +300,8 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
   }, [kit?.logo])
   const kitTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const saveKit = (next: BrandKit) => {
+    // A tipografia do kit vale para o carrossel aberto que usa o kit (o slide desenha com doc.font).
+    if (work.doc?.brand && next.type !== kit?.type) editDoc(d => ({ ...d, font: FONT_OF[next.type] }))
     setKit(next)
     clearTimeout(kitTimer.current)
     kitTimer.current = setTimeout(() => void window.api.carouselBrandSave({ kit: next }).catch(err => setError(message(err))), 400)

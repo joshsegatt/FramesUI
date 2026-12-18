@@ -106,3 +106,10 @@ test('destaque no título: *palavras* saem marcadas, linha a linha, e asterisco 
   assert.ok(cut.slice(0, -1).every(line => line[0].em), 'a palavra cortada com hífen continua em destaque')
   assert.equal(cut.at(-1).at(-1).em, false, 'a palavra depois dela não')
 })
+
+test('layouts de texto: item que passa do limite de linhas diminui e nunca some', () => {
+  const r = richLayout({ role: 'compare', headline: 'Antes de comprar', columns: [{ label: 'Pense', items: ['Choose sustainable materials and compare their durability carefully before purchasing anything'] }, { label: 'Evite', items: ['Pressa'] }], place: 'bottom', width: 1080, height: 1350, full: false, measure })
+  const shown = r.ops.filter(o => o.kind === 'text').map(o => o.text).join(' ')
+  assert.match(shown, /purchasing anything/, 'nenhum texto some: no menor tamanho, vai sem limite de linhas')
+  assert.ok(r.panel.y + r.panel.h <= 1350, 'e ainda cabe no slide')
+})

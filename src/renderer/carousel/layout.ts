@@ -156,14 +156,20 @@ export function richLayout(o: {
   const reserve = o.reserve ?? { top: 0, bottom: 0 }
   const inner = W - 2 * m - 2 * pad
   const maxH = o.full ? o.height - 2 * m - reserve.top - reserve.bottom : Math.round(o.height * 0.72) - 2 * pad
-  let built: { ops: Op[]; h: number } = { ops: [], h: 0 }
+  let built: { ops: Op[]; h: number; cut: boolean } = { ops: [], h: 0, cut: false }
   let tooLong = true
   for (let k = 1; k >= 0.5; k -= 0.05) {
     built = build(o, inner, W * k, o.measure)
-    if (built.h <= maxH && !built.ops.some(op => op.kind === 'text' && o.measure(op.text, op.size, op.weight) > inner + 1)) {
+    // Linha que sobrou do limite de um bloco também é "não coube": diminui antes de cortar texto.
+    if (!built.cut && built.h <= maxH && !built.ops.some(op => op.kind === 'text' && o.measure(op.text, op.size, op.weight) > inner + 1)) {
       tooLong = false
       break
     }
+  }
+  // Nem no menor coube: vai sem limite de linhas, para nenhum texto sumir; a tela avisa se passou do painel.
+  if (tooLong) {
+    built = build(o, inner, W * 0.5, o.measure, false)
+    tooLong = built.h > maxH
   }
   const panelH = built.h + 2 * pad
   const top = m + reserve.top
@@ -175,12 +181,15 @@ export function richLayout(o: {
 }
 
 /** Monta os pedidos de desenho a partir de (0, 0), com u (a largura do slide vezes a escala) como unidade de tamanho. */
-function build(o: Parameters<typeof richLayout>[0], w: number, u: number, measure: Measure): { ops: Op[]; h: number } {
+function build(o: Parameters<typeof richLayout>[0], w: number, u: number, measure: Measure, limit = true): { ops: Op[]; h: number; cut: boolean } {
   const ops: Op[] = []
   let y = 0
+  let cut = false
   const center = o.role === 'number' || o.full
   const text = (t: string, size: number, weight: number, color: 'ink' | 'accent' | 'dim', maxLines: number, x0 = 0, width = w, align: 'left' | 'center' = center ? 'center' : 'left') => {
-    const lines = wrap(t, width, size, weight, measure).slice(0, maxLines)
+    const all = wrap(t, width, size, weight, measure)
+    if (all.length > maxLines) cut = true
+    const lines = limit ? all.slice(0, maxLines) : all
     for (const line of lines) {
       ops.push({ kind: 'text', text: line, x: align === 'center' ? x0 + width / 2 : x0, y, size, weight, align, color })
       y += lh(size)
@@ -200,7 +209,7 @@ function build(o: Parameters<typeof richLayout>[0], w: number, u: number, measur
       y += gap
       text(o.body, Math.round(u * 0.038), 500, 'dim', 4)
     }
-    return { ops, h: y }
+    return { ops, h: y, cut }
   }
   if (o.headline) {
     text(o.headline, head, 800, 'ink', 3)
@@ -243,7 +252,7 @@ function build(o: Parameters<typeof richLayout>[0], w: number, u: number, measur
     y += gap
     text(o.body, Math.round(u * 0.036), 500, 'dim', 3)
   }
-  return { ops, h: y }
+  return { ops, h: y, cut }
 }
 
 /**
