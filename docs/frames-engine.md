@@ -1,0 +1,177 @@
+# Frames Engine: plano
+
+Status: aprovado pelo dono em 2026-12-18. **Fase 1 feita** no mesmo dia: o repositório [joshsegatt/frames-engine](https://github.com/joshsegatt/frames-engine) com o ramo `upstream` (ComfyUI v0.48.0) e o `main` (o mesmo código, mais o CI, README, NOTICE, PATCHES e o teste de igualdade), e os 9 casos do teste de igualdade iguais pixel a pixel. As outras fases ainda não começaram.
+
+## O que é
+
+O **Frames Engine** é o motor oficial do FramesUI, no repositório público `joshsegatt/frames-engine` (GPL-3). Ele é um fork do ComfyUI que acompanha a origem.
+
+| O que queremos | Como fica |
+|---|---|
+| Marca | FramesUI |
+| Recursos | os do FramesUI, dentro do motor |
+| Comunidade | própria |
+| Versões | no nosso ritmo |
+| Relação com o ComfyUI | idêntico a ele, para trazer cada atualização que valer a pena (modelos novos, correções, velocidade) |
+
+O modelo é o do Brave com o Chromium. A base é deles e quase intocada. O que é nosso fica em camadas separadas, pequenas e listadas, reaplicadas a cada versão que decidirmos trazer.
+
+## O que não muda (garantias)
+
+- **O app só troca quando estiver provado.** Ele continua ligando o ComfyUI de hoje (`ENGINE_TAG` em `src/engine/install.mjs`) até o Frames Engine passar em todas as provas e evals. A troca é uma decisão do dono.
+- **A conversa entre app e motor continua a mesma.** O app fala com o motor só pela API HTTP/WebSocket (`src/engine/client.mjs`). O Frames Engine mantém essa API igual, então nada do app que monta pedidos muda.
+- **Extensões e fluxos da comunidade continuam funcionando.** Os nomes internos do motor (`comfy`, `comfy_extras`, o formato dos nós e o `/object_info`) ficam iguais. As extensões importam esses nomes, e renomeá-los quebraria todas elas.
+- **Os dados de quem usa ficam onde estão.** Modelos, histórico e ajustes ficam em `FRAMES_HOME/data`. O motor novo é instalado numa pasta ao lado, e o antigo fica de reserva por uma versão.
+
+## Arquitetura: duas camadas sobre a base
+
+### Base
+O ComfyUI numa versão fixa (começando pela `v0.48.0`, a mesma do app hoje), espelhada no ramo `upstream` do nosso repositório.
+
+### Camada 1: núcleo, mudanças mínimas e listadas
+Cada mudança é um commit pequeno, com o porquê escrito em `PATCHES.md`. A meta é poucas mudanças, para trazer as versões deles sem conflito.
+
+| Mudança | Como | Mexe no código deles? |
+|---|---|---|
+| Sem a interface web deles (138 MB do `comfyui-frontend-package`) e sem a documentação embutida (86 MB do `comfyui-embedded-docs`) | `--front-end-root` aponta para uma página mínima nossa; os dois pacotes saem do nosso `requirements.txt` | Só o `requirements.txt` |
+| Sem os nós pagos de nuvem | `--offline` (ou `--disable-partner-nodes`), já no motor | Não |
+| A marca nos textos que alguém vê (log de início, nome do servidor, `/system_stats`) | Troca de texto, sem renomear módulos | Poucos arquivos |
+| Padrões do Frames ao ligar (`--disable-auto-launch`, prévia, extensões só da lista curada) | Hoje vêm de `src/engine/run.mjs`; continuam vindo de lá | Não |
+
+O `rebrand` do app (`src/engine/templates.mjs`) continua valendo para os títulos dos fluxos prontos, que vêm do pacote de fluxos prontos (MIT).
+
+### Camada 2: `frames_nodes/`, os recursos do Frames
+Um pacote nosso dentro do motor, carregado como os nós nativos (`comfy_extras`), sem alterar arquivos deles. Os candidatos, um a um:
+
+- **GIF:** hoje o processo principal monta o GIF com os quadros que o motor devolve (`src/engine/animation.mjs`). Vira um nó `FramesSaveGIF`.
+- **Recorte por números estável:** o panorama do Carrossel usa o `ImageCrop`, que o motor marcou como obsoleto. Vira um nó nosso, que não muda sem aviso.
+- **Camada de texto sobre vídeo:** hoje são três nós padrão (`withOverlay`). Vira um nó `FramesTextLayer`.
+- **Conferência das extensões pela impressão digital:** hoje é feita pelo app antes de ligar (`src/engine/extensions.mjs`). Pode ir para o motor como segunda barreira.
+- **Recursos novos que só o Frames tem:** entram aqui, com teste.
+
+Um recurso só vai para o motor quando ganha algo com isso (velocidade, menos memória, um passo a menos). O resto continua no app.
+
+### Marca e atribuição
+- **Nome:** "ComfyUI" é marca da Comfy Org. O Frames Engine não usa o nome nem o logo deles como se fossem nossos.
+- **Atribuição:** o README e o `NOTICE.md` dizem de onde vem o código e qual a versão base, como pede a GPL-3 (o mesmo que o `NOTICE.md` do app já faz).
+
+## Repositório `joshsegatt/frames-engine`
+
+**Ramos**
+- `upstream`: o espelho das tags da Comfy-Org, sem nenhuma mudança.
+- `main`: o `upstream` mais a nossa pilha (camada 1 e `frames_nodes/`).
+
+**Versões**
+- O número é nosso: Frames Engine 1.0.0, 1.1.0…
+- Cada versão diz a base nas notas ("base ComfyUI v0.48.0") e no `/system_stats`.
+
+**Arquivos nossos no repositório**
+- `PATCHES.md`: cada mudança na base e por quê.
+- `tools/sync`: traz uma tag nova da origem, reaplica a pilha e para listando os conflitos, se houver.
+- Testes do `frames_nodes/`.
+- Teste de igualdade (abaixo).
+- README, CONTRIBUTING, código de conduta, SECURITY, modelos de issue e PR, notas de versão.
+
+**CI (GitHub Actions)**
+- Roda os testes deles (`tests-unit`), os nossos e a importação de todos os nós.
+- Gera o pacote da versão (zip), que o app baixa como baixa o ComfyUI hoje (git ou zip, `install.mjs`).
+
+## "Idêntico", com prova
+
+Um teste de igualdade roda no PC com placa, como as provas do app.
+
+1. **Pedidos fixos, com seed fixa:**
+   - imagem: Z-Image Turbo, FLUX.2 Klein, Mage-Flow Turbo;
+   - edição, ampliar, remover fundo;
+   - um vídeo curto: Causal Forcing e um LTX curto;
+   - texto: o Qwen3-VL do Agente.
+2. Cada pedido roda no ComfyUI da versão base e no Frames Engine da mesma base, e o teste compara os arquivos (hash dos pixels, quadros e texto).
+3. **O piso de ruído vem antes.** A placa pode dar pequenas diferenças entre duas rodadas do mesmo motor. Por isso o teste mede primeiro a base contra ela mesma. A regra é: o Frames Engine não pode diferir da base mais do que a base difere dela mesma.
+4. Isso roda a cada versão nossa e a cada sincronização com a origem.
+
+## No app (FramesUI)
+
+**Duas fontes de motor no instalador**
+- `install.mjs` passa a ter duas fontes: `comfy` (hoje) e `frames` (repo, zip e tag do Frames Engine).
+- O motor novo instala em `FRAMES_HOME/engine-frames`, ao lado do atual.
+- A escolha do PyTorch por placa (`torchArgs`) e as bibliotecas travadas das extensões continuam iguais.
+
+**Chave escondida para testar**
+- `FRAMES_ENGINE=frames` (nas provas e para o dono) liga o motor novo.
+- Ninguém mais vê essa opção até a troca.
+
+**Provas nos dois motores**, com a chave:
+- todas as `verify*`;
+- `eval:image`, `eval:agent` e `eval:carousel`, que precisam dar a mesma nota.
+
+**A troca**
+- Numa versão do app, o padrão vira `frames`.
+- A atualização instala o motor novo ao lado e só troca depois de ele ligar. Esse caminho já existe para a troca de versão ("a versão nova não ficou pronta, a atual foi mantida"), e o mecanismo de motor que não ligou (`held`) já cobre a volta.
+- O ComfyUI antigo fica de reserva por uma versão e depois é apagado para liberar espaço.
+
+**Depois da troca**
+- O `CLAUDE.md` muda a regra de arquitetura ("ComfyUI intacto, não é fork" passa a "Frames Engine, fork que acompanha o ComfyUI").
+- A atualização do motor continua sendo trocar uma tag: a do Frames Engine.
+
+## Ritmo de atualização
+
+**Quando trazer uma versão nova do ComfyUI**
+- **Normal:** a cada duas semanas, ou quando sair um modelo que importa.
+- **Correção de segurança:** assim que sair.
+
+**Cada sincronização segue os mesmos passos**
+1. `tools/sync` com a tag nova.
+2. Testes e teste de igualdade.
+3. Versão nova do Frames Engine.
+4. O app sobe a tag num PR, com as provas.
+
+**Versões deles que quebram algo** (nó obsoleto, fluxo pronto que mudou): esperam a correção ou entram com um ajuste em `frames_nodes/`. Nunca na pressa.
+
+## Comunidade
+
+- **Repositório público, GPL-3.** O README explica o que é o Frames Engine, a relação com o ComfyUI e a atribuição.
+- **Para contribuir:** CONTRIBUTING (como rodar, testar e propor um nó), modelos de issue e PR, e GitHub Discussions para começar.
+- **Para acompanhar:** um roteiro público e notas de versão que dizem a base e o que é nosso.
+- **No site:** uma seção sobre o Frames Engine no site do FramesUI.
+- **Compatibilidade:** as extensões do ComfyUI continuam funcionando no motor. A lista curada do app (`extensions.json`) continua sendo o que o app libera.
+
+## Fases (cada uma com o que conta como pronta)
+
+1. **Repositório e espelho**
+   - Feito: `joshsegatt/frames-engine` com `upstream` na `v0.48.0` e o `main` igual a ela.
+   - Pronto quando: o CI roda os testes deles, e o teste de igualdade passa (o `main` ainda é a base pura).
+2. **Camada 1**
+   - Feito: sem a interface web e a documentação embutida, offline, a marca nos textos, `PATCHES.md` e `tools/sync`.
+   - Pronto quando: o teste de igualdade passa, e a instalação fica uns 220 MB menor.
+3. **O app aceita os dois motores**
+   - Feito: duas fontes em `install.mjs`, a pasta `engine-frames` e a chave `FRAMES_ENGINE`.
+   - Pronto quando: todas as provas e evals passam com a chave ligada, e as notas dos evals batem.
+4. **`frames_nodes/`**
+   - Feito: os nós do GIF, do recorte estável e da camada de texto, com teste. O app passa a usá-los quando o motor é o Frames Engine.
+   - Pronto quando: as provas passam nos dois motores, porque o app ainda precisa funcionar no ComfyUI até a troca.
+5. **A troca**
+   - Feito: uma versão do app com o padrão `frames`, o motor antigo de reserva e a regra do `CLAUDE.md` atualizada.
+   - Pronto quando: a atualização de uma instalação 0.10.0 real passa para o motor novo sem perder modelos, histórico ou ajustes.
+6. **Comunidade**
+   - Feito: README, CONTRIBUTING, Discussions, roteiro e a seção no site.
+   - Pronto quando: o dono aprova o texto público.
+
+As fases 1 a 3 não mexem no que o usuário vê. A fase 5 é a única que muda o padrão.
+
+## Riscos
+
+| Risco | Como lidar |
+|---|---|
+| Conflito ao trazer versões deles | Mudanças mínimas na base; o que é nosso fica em `frames_nodes/`; `tools/sync` para e lista os conflitos |
+| Custo de manutenção (cada sincronização leva tempo) | Ritmo fixo e o teste de igualdade automático |
+| Diferenças da placa no teste de igualdade | Medir o piso de ruído da base antes de comparar |
+| A origem remover algo que usamos (o `ImageCrop` antigo, um fluxo pronto) | Nó estável nosso; o teste de igualdade e as provas acusam antes da versão |
+| Pacotes pip da Comfy-Org (`comfy-kitchen` Apache-2.0, `comfy-aimdo`, fluxos prontos MIT) | Continuam vindo da origem; conferir a licença de cada um na fase 1 |
+| Uso indevido da marca "ComfyUI" | Só a atribuição; nenhum nome ou logo deles como nosso |
+
+## Decisões que ficam com o dono
+
+1. Aprovar este plano e a mudança da regra de arquitetura (só na fase 5).
+2. **Prova na RX 9070 na fase 5.** A troca de motor mexe em tudo, inclusive na AMD. A sugestão é fazer essa prova, mesmo dispensada para os blocos de hoje.
+3. O texto público do README e do site (fase 6).
+4. Criar o repositório `joshsegatt/frames-engine` no GitHub. É público e leva o nome do projeto, então precisa do sim antes.
