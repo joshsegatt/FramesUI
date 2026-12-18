@@ -11,7 +11,7 @@ export const HELP = `Usage: framesui <command> [options]
 Make images and videos with the FramesUI app on this computer. FramesUI opens if it is closed.
 
 Commands:
-  image "prompt"             Generate images (--model, --format, --count 1-4, --seed, --draft, --negative, --image file)
+  image "prompt"             Generate images (--model, --format, --count 1-4, --seed, --draft, --best, --negative, --image file)
   video "prompt"             Generate a video with the Video tab model (--image file, --seconds 2-5, --format, --seed)
   upscale <file>             Upscale an image 2x or 4x (--factor 2|4, --fast)
   cutout <file>              Remove the background (transparent PNG)
@@ -39,7 +39,7 @@ const COMMON = {
 }
 /** @type {Record<string, { options: Record<string, { type: 'string' | 'boolean', short?: string }>, min: number, max: number }>} */
 const COMMANDS = {
-  image: { options: { model: { type: 'string' }, format: { type: 'string' }, count: { type: 'string' }, seed: { type: 'string' }, draft: { type: 'boolean' }, negative: { type: 'string' }, image: { type: 'string' } }, min: 1, max: Infinity },
+  image: { options: { model: { type: 'string' }, format: { type: 'string' }, count: { type: 'string' }, seed: { type: 'string' }, draft: { type: 'boolean' }, best: { type: 'boolean' }, negative: { type: 'string' }, image: { type: 'string' } }, min: 1, max: Infinity },
   video: { options: { image: { type: 'string' }, seconds: { type: 'string' }, format: { type: 'string' }, seed: { type: 'string' }, negative: { type: 'string' } }, min: 1, max: Infinity },
   upscale: { options: { factor: { type: 'string' }, fast: { type: 'boolean' } }, min: 1, max: 1 },
   cutout: { options: {}, min: 1, max: 1 },
@@ -82,6 +82,7 @@ export function readCommand(argv) {
   if (words.length > spec.max) throw new UsageError(`Too many arguments for ${first}: put the prompt in quotes.`)
   if (v.format !== undefined && !FORMATS.includes(v.format)) throw new UsageError(`--format must be one of ${FORMATS.join(', ')}.`)
   if (v.kind !== undefined && v.kind !== 'image' && v.kind !== 'video') throw new UsageError('--kind must be image or video.')
+  if (v.best && v.count !== undefined) throw new UsageError('--best picks the number of options by the card: use it without --count.')
   if (v.factor !== undefined && v.factor !== '2' && v.factor !== '4') throw new UsageError('--factor must be 2 or 4.')
   /** @type {Record<string, unknown>} */
   const options = {

@@ -57,6 +57,7 @@ import { cellOf, installedModels, liveRivals, MAX_COMPARE, settled, sharedSeed, 
 import { Compare, UpscaleButton, Wipe, type Upscaler } from './Upscale'
 import { getLang, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { canImprove, savedEnhance } from '../engine/enhance.mjs'
+import { bestCount } from '../engine/best.mjs'
 import { downloadText, paceText } from '../engine/speed.mjs'
 import { versionsOf } from './versions'
 import { VIDEO_SIZES } from '../engine/video.mjs'
@@ -353,7 +354,7 @@ export function App() {
   const [strength, setStrength] = useState(0.6)
   const [memoryBusy, setMemoryBusy] = useState(false)
   // Escrever em qualquer língua: ligado em Ajustes e com um modelo no PC que traduz.
-  const [translate, setTranslate] = useState({ on: true, enhance: false, ready: false })
+  const [translate, setTranslate] = useState({ on: true, enhance: false, ready: false, best: false, sees: false })
   const [agentWeb, setAgentWeb] = useState(false)
   // A consulta à Wikipédia do agente: lida ao abrir Ajustes (o Agente pode ter mudado), sem acordar o motor.
   useEffect(() => {
@@ -657,6 +658,9 @@ export function App() {
   // Melhorar o prompt vai no pedido só quando a chave aparece: um modelo medido, sem Referências (outro caminho) e sem comparar
   // (os modelos lado a lado recebem o mesmo texto).
   const enhanceShown = improvable && !useRefs && others.length === 0
+  // Melhor resultado: só no pedido comum da aba Imagem (Referências, o modo App e comparar seguem por outros caminhos).
+  const bestShown = !isVideo && !appActive && !useRefs && others.length === 0
+  const bestOn = bestShown && translate.best && translate.sees
   // Estilo de um resultado antigo (antes de 2026-12-16): some dos cards, mas "Usar ajustes" repete o que ele acrescentava.
   const chosenStyle = STYLES.find(s => s.key === style) ?? OLD_STYLES.find(s => s.key === style)
   const fmt = FORMATS.find(f => f.key === format)!
@@ -742,6 +746,7 @@ export function App() {
               seed: seed === '' ? null : Number(seed),
               lora: lora ? { name: lora, strength: loraStrength } : null,
               enhance: enhanceShown && translate.enhance && translate.ready,
+              best: bestOn,
             }
       // Imagem de entrada: a da tela (nova ou reaproveitada) ou, na variação, a mesma do resultado.
       const own = takesImage ? inImage : null
@@ -1156,6 +1161,12 @@ export function App() {
       if (enhance !== null && enhance !== translate.enhance) {
         setTranslate(t => ({ ...t, enhance }))
         window.api.setEnhance(enhance).catch(err => setError(message(err)))
+      }
+      // Melhor resultado também: com ele, a mesma seed dá as mesmas opções e a mesma escolhida.
+      if (!!r.best !== translate.best && translate.sees) {
+        const best = !!r.best
+        setTranslate(t => ({ ...t, best }))
+        window.api.setBest(best).catch(err => setError(message(err)))
       }
       if (view !== 'image') go('image')
     } else if (p.kind === 'video') {
@@ -1900,7 +1911,7 @@ export function App() {
               </label>
             )}
 
-            <fieldset className="field" hidden={useRefs}>
+            <fieldset className="field" hidden={useRefs || bestOn}>
               <legend>
                 {tr('Count')} <output>{batch}</output>
               </legend>
@@ -1963,6 +1974,28 @@ export function App() {
                   {tr('Improve prompt')}
                 </label>
                 <small>{translate.ready ? tr('A local model writes the full description. Text in quotes stays as is.') : tr('No model on this computer can do this yet.')}</small>
+              </div>
+            )}
+
+            {/* Melhor resultado (best.mjs): várias opções e o modelo de visão local deixa primeiro a mais fiel ao pedido. */}
+            {bestShown && (
+              <div className="panel-switch" data-best>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={translate.best && translate.sees}
+                    disabled={!translate.sees}
+                    onChange={e => {
+                      const on = e.target.checked
+                      setTranslate(t => ({ ...t, best: on }))
+                      window.api.setBest(on).catch(err => setError(message(err)))
+                    }}
+                  />
+                  <span className="track" aria-hidden="true" />
+                  {tr('Best result')}
+                </label>
+                <small>{translate.sees ? tr('Makes {0} options; a local model keeps the closest to your prompt first. Takes longer.', num(bestCount(boot?.vramGb ?? 0))) : tr('No model on this computer can do this yet.')}</small>
               </div>
             )}
 
@@ -2706,6 +2739,11 @@ export function App() {
                     {current.english && (
                       <p className="caption-english" title={current.english}>
                         {current.enhanced ? tr('Improved prompt: {0}', current.english) : tr('In English: {0}', current.english)}
+                      </p>
+                    )}
+                    {current.best && (
+                      <p className="caption-best" title={current.best.checks.map((c, i) => `${current.best!.passed[i] ? '✓' : '✗'} ${c}`).join('\n')}>
+                        {tr('Best of {0}: {1} of {2} checks passed', num(current.best.of), num(current.best.passed.filter(Boolean).length), num(current.best.checks.length))}
                       </p>
                     )}
                     <span className="caption-meta">

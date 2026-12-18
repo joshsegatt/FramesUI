@@ -1527,7 +1527,8 @@ button.reading[data-on] svg {
   font-size: 12.5px;
 }
 .caption-prompt,
-.caption-english {
+.caption-english,
+.caption-best {
   flex-basis: 100%;
   max-width: 72ch;
   margin: 0 auto;
@@ -1542,6 +1543,13 @@ button.reading[data-on] svg {
 .caption-english {
   color: var(--text-3);
   font-size: 12px;
+}
+/* Melhor resultado: quantos itens a escolhida passou (a lista fica no título, ao parar o mouse). */
+.caption-best {
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: help;
 }
 .caption-meta {
   /* Ficha técnica numa linha; as ações embaixo, numa linha só. */

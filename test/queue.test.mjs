@@ -33,3 +33,10 @@ test('fila: quem espera diz quantos faltam; o primeiro diz por que ainda não co
   const [ending] = onRunEvent([running], { run: 'a', type: 'stage', stage: 'finish' })
   assert.equal(runState([ending], ending, 'on', 0).title, 'Finishing')
 })
+
+test('fila: Melhor resultado diz que está escolhendo; o modo Texto do Editar, que está conferindo', () => {
+  const [choosing] = onRunEvent(runs, { run: 'a', type: 'checking', best: true })
+  assert.equal(runState([choosing], choosing, 'on', 0).title, 'Choosing the best option')
+  const [checking] = onRunEvent(runs, { run: 'a', type: 'checking' })
+  assert.equal(runState([checking], checking, 'on', 0).title, 'Checking the result')
+})

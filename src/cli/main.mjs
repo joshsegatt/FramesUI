@@ -200,6 +200,7 @@ async function main(argv) {
           ...(o.count ? { batch: o.count } : {}),
           ...(o.seed !== undefined ? { seed: o.seed } : {}),
           ...(o.draft ? { quality: 'draft' } : {}),
+          ...(o.best ? { best: true } : {}),
           ...(o.negative ? { negative: o.negative } : {}),
           ...(o.image ? { image: bytesOf(String(o.image)) } : {}),
         },

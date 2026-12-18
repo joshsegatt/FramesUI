@@ -11,6 +11,9 @@
 //      [--rejudge last|<pasta da rodada>] [--gold] [--enhance]
 // --enhance: cada pedido passa antes pelo Melhorar o pedido (src/engine/enhance.mjs), com o modelo de texto da tradução; o juiz
 // confere contra o pedido original.
+// --best <N>: o modo Melhor resultado (src/engine/best.mjs). Cada pedido sai em N opções (lote, a mesma seed); o juiz escreve a
+// própria lista de itens a partir do pedido e escolhe uma, como no app. Depois todas as opções são julgadas com a lista do banco:
+// a rodada diz a nota da primeira opção (o que sai sem o modo), a média das opções (escolher ao acaso) e a da escolhida.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -18,6 +21,7 @@ import { brainGraph, EYES } from '../src/engine/agent.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
 import { cardKinds, IMAGE_SIZES, imagePrompt, readyTemplate } from '../src/engine/image.mjs'
 import { enhanceGraph, familyOf, readEnhanced } from '../src/engine/enhance.mjs'
+import { checklistPrompt, checklistSystem, optionScore, pickBest, readChecklist, wantedText } from '../src/engine/best.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { caseScore, compareRuns, GOLD_ACCEPTED, GOLD_CAUGHT, goldAgreement, judgePrompt, judgeSystem, readScore, summarize } from '../src/engine/judge.mjs'
 import { readPrompt, readSystem, readText } from '../src/engine/lettering.mjs'
@@ -30,10 +34,14 @@ const arg = (/** @type {string} */ name) => {
 }
 const root = path.join(import.meta.dirname, '..')
 const evalDir = path.join(root, '.verify', 'eval-image')
-/** Rodadas já feitas, da mais antiga à mais nova. @param {string} [prefix] */
-const runs = prefix =>
+/**
+ * Rodadas já feitas, da mais antiga à mais nova. As do --best ficam à parte: a imagem delas é a escolhida entre várias, então não
+ * servem de linha de base para uma rodada comum nem para o gabarito do juiz (e vice-versa).
+ * @param {string} [prefix] @param {boolean} [best]
+ */
+const runs = (prefix, best = false) =>
   (existsSync(evalDir) ? readdirSync(evalDir) : [])
-    .filter(d => (!prefix || d.startsWith(prefix)) && existsSync(path.join(evalDir, d, 'result.json')))
+    .filter(d => (!prefix || d.startsWith(prefix)) && /-best\d-/.test(d) === best && existsSync(path.join(evalDir, d, 'result.json')))
     .sort((a, b) => statSync(path.join(evalDir, a, 'result.json')).mtimeMs - statSync(path.join(evalDir, b, 'result.json')).mtimeMs)
 // --rejudge: as imagens já geradas de outra rodada (o modelo e a seed vêm dela).
 const rejudgeArg = arg('--rejudge')
@@ -46,6 +54,9 @@ if (rejudgeArg) {
 }
 const goldOn = process.argv.includes('--gold')
 const enhanceOn = process.argv.includes('--enhance')
+const bestN = Math.min(4, Math.max(0, Math.round(Number(arg('--best') ?? 0)) || 0))
+if (bestN && (rejudgeArg || goldOn)) throw new Error('--best makes new images: use it without --rejudge or --gold.')
+if (bestN === 1) throw new Error('--best needs 2 to 4 options.')
 if (enhanceOn && (rejudgeArg || goldOn)) throw new Error('--enhance makes new images: use it without --rejudge or --gold (the answer key is for the images of the prompts as written).')
 /** @type {{ model: string, seed: number, cases: { id: number, checks: (boolean | null)[] }[] }} */
 const gold = JSON.parse(readFileSync(path.join(root, 'test', 'image-evals', 'judge-gold.json'), 'utf8'))
@@ -74,7 +85,7 @@ const has = (/** @type {string} */ folder, /** @type {string} */ file) => exists
 const template = readyTemplate(model, JSON.parse(readFileSync(templateFile, 'utf8')), has, cardKinds(settings.gpu ?? '', settings.vramGb ?? 0))
 
 const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
-const runName = `${model}-${stamp}`
+const runName = `${model}${bestN ? `-best${bestN}` : ''}-${stamp}`
 const runDir = path.join(evalDir, runName)
 mkdirSync(runDir, { recursive: true })
 const outputDir = path.join(data, 'output')
@@ -89,7 +100,7 @@ if (againstArg) {
   const read = (/** @type {string} */ file) => ({ ...JSON.parse(readFileSync(file, 'utf8')), dir: path.dirname(file) })
   if (againstArg === 'last') {
     before =
-      runs(`${model}-`)
+      runs(`${model}-`, bestN > 0)
         .filter(d => d !== runName)
         .map(d => read(path.join(evalDir, d, 'result.json')))
         .filter(r => r.seed === seed && r.results.map((/** @type {any} */ x) => x.id).join(',') === ids)
@@ -105,7 +116,7 @@ if (againstArg) {
 
 const vram = Number(settings.vramGb) || 0
 const engine = await startEngine({ log: () => {}, extraArgs: memoryArgs(memoryMode(settings.memory ?? 'auto', vram), settings.gpu ?? '', vram) })
-/** @type {{ id: number, tag: string, prompt: string, sent?: string, enhanceSeconds?: number, file?: string, seconds?: number, error?: string, score: import('../src/engine/judge.mjs').Score | null, judged?: any, read?: string | null, raw?: string }[]} */
+/** @type {{ id: number, tag: string, prompt: string, sent?: string, enhanceSeconds?: number, file?: string, files?: string[], seconds?: number, pickSeconds?: number, error?: string, score: import('../src/engine/judge.mjs').Score | null, judged?: any, read?: string | null, raw?: string, checklist?: string[] | null, options?: { file: string, pick: number | null, people: number | null, gold: import('../src/engine/judge.mjs').Score | null }[], picked?: number }[]} */
 const results = []
 /** @type {string} */
 let judgeName = ''
@@ -145,13 +156,13 @@ try {
     }
     const [width, height] = IMAGE_SIZES[/** @type {any} */ (c).format ?? '1:1']
     const sent = enhanced.get(c.id)
-    const graph = imagePrompt(template, objectInfo, { prompt: sent?.sent ?? c.prompt, width, height, batch: 1, seed }).prompt
+    const graph = imagePrompt(template, objectInfo, { prompt: sent?.sent ?? c.prompt, width, height, batch: bestN || 1, seed }).prompt
     for (const node of Object.values(graph)) if (node.class_type.startsWith('SaveImage')) node.inputs.filename_prefix = 'FramesEval'
     const t = Date.now()
     const outputs = await runGraph(engine.url, graph)
-    const out = outputs.find(o => o.type === 'output' && !o.subfolder)
-    if (!out) throw new Error(`The engine returned no image for case ${c.id}.`)
-    results.push({ id: c.id, tag: c.tag, prompt: c.prompt, ...(sent ? { sent: sent.sent, enhanceSeconds: sent.seconds } : {}), file: out.filename, seconds: (Date.now() - t) / 1000, score: null })
+    const outs = outputs.filter(o => o.type === 'output' && !o.subfolder)
+    if (!outs.length) throw new Error(`The engine returned no image for case ${c.id}.`)
+    results.push({ id: c.id, tag: c.tag, prompt: c.prompt, ...(sent ? { sent: sent.sent, enhanceSeconds: sent.seconds } : {}), file: outs[0].filename, ...(bestN ? { files: outs.map(o => o.filename) } : {}), seconds: (Date.now() - t) / 1000, score: null })
     process.stdout.write(`\rgenerated ${i + 1}/${cases.length}`)
   }
   if (!source) process.stdout.write('\n')
@@ -160,15 +171,44 @@ try {
   const judge = EYES.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type })).find(e => e.name)
   if (!judge?.name) throw new Error('No local vision model to judge with (EYES in src/engine/agent.mjs).')
   judgeName = path.basename(judge.name)
-  /** @param {string} system @param {string} prompt @param {string} file @param {number} max */
+  /** @param {string} system @param {string} prompt @param {string | null} file sem imagem: null @param {number} max */
   const ask = async (system, prompt, file, max) => {
     /** @type {unknown} */
     let answer
-    await runGraph(engine.url, brainGraph(/** @type {string} */ (judge.name), judge.type, system, prompt, { images: [{ file, mp: 1 }], max }), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
+    await runGraph(engine.url, brainGraph(/** @type {string} */ (judge.name), judge.type, system, prompt, { images: file ? [{ file, mp: 1 }] : [], max }), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
     return String(answer ?? '')
   }
   for (const [i, r] of results.entries()) {
     const c = cases[i]
+    if (bestN) {
+      // Como no app: a lista sai do pedido, sem ver as opções; cada opção é conferida contra ela e o texto pedido é lido de volta.
+      const t = Date.now()
+      const list = readChecklist(await ask(checklistSystem, checklistPrompt(c.prompt), null, 300))
+      const want = wantedText(c.prompt)
+      r.checklist = list
+      r.options = []
+      /** @type {(string | null)[]} */
+      const reads = []
+      for (const file of r.files ?? []) {
+        const read = want.length || c.text?.length ? readText(await ask(readSystem, readPrompt, file, 160)) : null
+        const mine = list ? readScore(await ask(judgeSystem, judgePrompt(c.prompt, list), file, 500), list.length) : null
+        reads.push(read)
+        r.options.push({ file, pick: optionScore(mine, want, read), people: mine?.people ?? null, gold: null })
+      }
+      r.pickSeconds = (Date.now() - t) / 1000
+      // O gabarito do banco, em todas as opções (fora do tempo da escolha).
+      for (const [k, o] of r.options.entries()) {
+        const judged = readScore(await ask(judgeSystem, judgePrompt(c.prompt, c.checks), o.file, 500), c.checks.length)
+        o.gold = judged ? caseScore(c, judged, reads[k]) : null
+      }
+      const { index } = pickBest(r.options.map(o => ({ score: o.pick, people: o.people })))
+      r.picked = index
+      r.file = r.options[index].file
+      r.score = r.options[index].gold
+      r.read = reads[index]
+      process.stdout.write(`\rjudged ${i + 1}/${results.length}`)
+      continue
+    }
     const file = /** @type {string} */ (r.file)
     r.raw = await ask(judgeSystem, judgePrompt(c.prompt, c.checks), file, 500)
     r.judged = readScore(r.raw, c.checks.length)
@@ -181,11 +221,10 @@ try {
 } finally {
   await engine.stop()
   // As imagens saem da pasta do motor: ficam só na pasta da rodada.
-  for (const r of results) {
-    if (!r.file) continue
-    const from = path.join(outputDir, r.file)
+  for (const file of results.flatMap(r => r.files ?? (r.file ? [r.file] : []))) {
+    const from = path.join(outputDir, file)
     if (existsSync(from)) {
-      copyFileSync(from, path.join(runDir, r.file))
+      copyFileSync(from, path.join(runDir, file))
       rmSync(from)
     }
   }
@@ -194,13 +233,20 @@ try {
 const summary = summarize(results)
 const times = results.map(r => Number(r.seconds)).sort((a, b) => a - b)
 const agreement = goldOn ? goldAgreement(gold.cases, results) : null
-const result = { model, seed, ...(enhanceOn ? { enhance: writerName } : {}), ...(source ? { rejudged: path.basename(source.dir) } : {}), ...(agreement ? { gold: agreement } : {}), judge: judgeName, gpu: settings.gpu ?? '', at: new Date().toISOString(), median_seconds: times[times.length >> 1], summary, results: results.map(({ raw, ...r }) => ({ ...r, raw: r.score ? undefined : raw })) }
+// --best: a escolhida contra a primeira opção, a média das opções e a melhor possível (tudo pelo gabarito do banco).
+const best = bestN ? bestReport(results) : null
+const result = { model, seed, ...(enhanceOn ? { enhance: writerName } : {}), ...(source ? { rejudged: path.basename(source.dir) } : {}), ...(agreement ? { gold: agreement } : {}), ...(best ? { best: { n: bestN, ...best } } : {}), judge: judgeName, gpu: settings.gpu ?? '', at: new Date().toISOString(), median_seconds: times[times.length >> 1], summary, results: results.map(({ raw, ...r }) => ({ ...r, raw: r.score ? undefined : raw })) }
 writeFileSync(path.join(runDir, 'result.json'), JSON.stringify(result, null, 2))
 const cmp = before ? compareRuns(before, result) : null
 writeFileSync(path.join(runDir, 'index.html'), page(result, cases, before, cmp))
 
 const fmt = (/** @type {number | null} */ v) => (v === null ? '-' : v.toFixed(2))
 console.log(`${model}${enhanceOn ? ` + enhance (${writerName})` : ''} (seed ${seed}, judge ${judgeName}): total ${fmt(summary.total)} | match ${fmt(summary.match)} | text ${fmt(summary.text)} | people ${fmt(summary.people)} (not in the total) | ${summary.judged}/${summary.cases} judged | ${result.median_seconds}s per image`)
+if (best) {
+  const sign = (/** @type {number} */ v) => `${v >= 0 ? '+' : ''}${v.toFixed(3)}`
+  console.log(`  best of ${bestN}: picked ${best.picked.toFixed(2)} | first option ${best.first.toFixed(2)} | mean of the options ${best.mean.toFixed(2)} | best possible ${best.oracle.toFixed(2)}`)
+  console.log(`  picked - first ${sign(best.gain)} ± ${best.se.toFixed(3)} (${best.up} up, ${best.down} down, ${best.same} same) | picked - mean ${sign(best.overMean)} | checklist out of format ${best.noList} | ${best.pickSeconds}s to pick (median)`)
+}
 console.log(`  by tag: ${Object.entries(summary.byTag).map(([k, v]) => `${k} ${fmt(v)}`).join(', ')}`)
 console.log(`  page: ${path.join(runDir, 'index.html')}`)
 if (cmp) {
@@ -274,4 +320,34 @@ p{margin:8px 0 0}.prompt i{color:#ff802e;font-style:normal}.scores,.why{color:#a
 ${cards}
 </main></html>
 `
+}
+
+/**
+ * Resumo do --best: média do total pelo gabarito na escolhida, na primeira opção, na média das opções e na melhor de cada caso;
+ * a diferença escolhida - primeira com o erro padrão (pares do mesmo pedido).
+ * @param {any[]} list
+ */
+function bestReport(list) {
+  const done = list.filter(r => r.options?.length && r.options.every((/** @type {any} */ o) => o.gold))
+  const mean = (/** @type {number[]} */ v) => v.reduce((a, b) => a + b, 0) / Math.max(1, v.length)
+  const totals = done.map(r => r.options.map((/** @type {any} */ o) => o.gold.total))
+  const diffs = done.map((r, i) => totals[i][r.picked] - totals[i][0])
+  const avg = mean(diffs)
+  const sd = Math.sqrt(mean(diffs.map(d => (d - avg) ** 2)) * (diffs.length / Math.max(1, diffs.length - 1)))
+  const secs = list.map(r => Number(r.pickSeconds)).filter(Number.isFinite).sort((a, b) => a - b)
+  return {
+    cases: done.length,
+    picked: mean(done.map((r, i) => totals[i][r.picked])),
+    first: mean(totals.map(t => t[0])),
+    mean: mean(totals.map(t => mean(t))),
+    oracle: mean(totals.map(t => Math.max(...t))),
+    gain: avg,
+    se: sd / Math.sqrt(Math.max(1, diffs.length)),
+    overMean: mean(done.map((r, i) => totals[i][r.picked] - mean(totals[i]))),
+    up: diffs.filter(d => d > 0).length,
+    down: diffs.filter(d => d < 0).length,
+    same: diffs.filter(d => d === 0).length,
+    noList: list.filter(r => r.options && !r.checklist).length,
+    pickSeconds: secs[secs.length >> 1] ?? 0,
+  }
 }

@@ -63,7 +63,7 @@ Describe the image, choose the aspect ratio and click **Generate image**. Under 
 
 ### Write in your language
 
-The models understand English best, so FramesUI translates what you write before generating. It happens on your computer, with a text model that already comes with Z-Image-Turbo or Krea-2, and takes a few seconds. The result shows your text and the English one; what is between quotes stays as you wrote it. With **Improve prompt** on, the same model also turns a short prompt into a full description in the way each image model reads best (off by default; measured with the image quality test in `npm run eval:image`).
+The models understand English best, so FramesUI translates what you write before generating. It happens on your computer, with a text model that already comes with Z-Image-Turbo or Krea-2, and takes a few seconds. The result shows your text and the English one; what is between quotes stays as you wrote it. With **Improve prompt** on, the same model also turns a short prompt into a full description in the way each image model reads best (off by default; measured with the image quality test in `npm run eval:image`). With **Best result** on, it makes several options and a local vision model puts first the one closest to your prompt.
 
 ### Studio styles
 

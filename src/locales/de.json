@@ -1134,5 +1134,10 @@
   "Improved prompt: {0}": "Verbesserter Prompt: {0}",
   "A local model rewrites short prompts into a full description in the way each image model reads best. Text in quotes stays as written, and the result shows the prompt that was used.": "Ein lokales Modell schreibt kurze Prompts zu einer vollständigen Beschreibung um, so wie jedes Bildmodell sie am besten versteht. Text in Anführungszeichen bleibt, wie er ist, und beim Ergebnis steht der verwendete Prompt.",
   "Improving the prompt": "Prompt wird verbessert",
-  "A local model writes the full description. Text in quotes stays as is.": "Ein lokales Modell schreibt die ganze Beschreibung. Text in Anführungszeichen bleibt."
+  "A local model writes the full description. Text in quotes stays as is.": "Ein lokales Modell schreibt die ganze Beschreibung. Text in Anführungszeichen bleibt.",
+  "Choosing the best option": "Wählt die beste Option",
+  "A vision model compares the options with your prompt": "Ein Bildmodell vergleicht die Optionen mit deinem Prompt",
+  "Best result": "Bestes Ergebnis",
+  "Makes {0} options; a local model keeps the closest to your prompt first. Takes longer.": "Erstellt {0} Optionen; ein lokales Modell zeigt die passendste zuerst. Dauert länger.",
+  "Best of {0}: {1} of {2} checks passed": "Beste von {0}: {1} von {2} Punkten erfüllt"
 }

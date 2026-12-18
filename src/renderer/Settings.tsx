@@ -34,8 +34,8 @@ interface Props {
   boot: BootInfo
   langSetting: string
   changeLang: (next: string) => void
-  translate: { on: boolean; enhance: boolean; ready: boolean }
-  setTranslate: Dispatch<SetStateAction<{ on: boolean; enhance: boolean; ready: boolean }>>
+  translate: { on: boolean; enhance: boolean; ready: boolean; best: boolean; sees: boolean }
+  setTranslate: Dispatch<SetStateAction<{ on: boolean; enhance: boolean; ready: boolean; best: boolean; sees: boolean }>>
   agentWeb: boolean
   setAgentWeb: Dispatch<SetStateAction<boolean>>
   memoryBusy: boolean

@@ -24,6 +24,8 @@ import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPromp
 import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
 import { canImprove, enhanceGraph, familyOf, readEnhanced } from './engine/enhance.mjs'
+import { bestCount, checklistPrompt, checklistSystem, optionScore, pickBest, readChecklist, wantedText } from './engine/best.mjs'
+import { judgePrompt, judgeSystem, readScore } from './engine/judge.mjs'
 import { memoryArgs, simulatedCard, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, librariesStale, readExtensions, removeExtension, restoreLibraries, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
@@ -525,7 +527,7 @@ let turn = Promise.resolve()
  * O que um pedido na fila recebe. run: entrega o grafo ao motor; english: o texto em inglês para o modelo; improve: o pedido
  * reescrito para o modelo (Melhorar o pedido, já em inglês), ou null quando está desligado, a família não foi medida ou não deu;
  * see: pergunta ao melhor modelo que enxerga (EYES) sobre imagens, dentro do mesmo cancelar (null se não há nenhum no PC).
- * @typedef {{ run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, improve: (text: string, template: string) => Promise<string | null>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number }[], max?: number) => Promise<string | null> }} CreateJob
+ * @typedef {{ run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, improve: (text: string, template: string) => Promise<string | null>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number }[], max?: number, ev?: Record<string, unknown>) => Promise<string | null>, signal: AbortSignal }} CreateJob
  */
 /**
  * Geração das abas Imagem e Vídeo. Quem enfileira é o motor (um por vez, na ordem); cada pedido tem o id da interface e avisa
@@ -595,14 +597,14 @@ const startCreate = async (runId, fn, listen) => {
   const english = (/** @type {string} */ text, /** @type {string} */ model, hint = {}) => toEnglish(text, model, hint, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating' }) })
   const improve = (/** @type {string} */ text, /** @type {string} */ template) => improveText(text, template, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating', improve: true }) })
   /** @type {CreateJob['see']} */
-  const see = async (system, prompt, images, max = 200) => {
+  const see = async (system, prompt, images, max = 200, ev = {}) => {
     const brain = await agentBrain(EYES)
     if (!brain?.sees) return null
-    tell({ type: 'checking' })
+    tell({ type: 'checking', ...ev })
     return askBrain(brain, system, prompt, { images, max, job: { signal: job.signal, queued: job.queued } })
   }
   try {
-    const work = myTurn.then(() => (job.signal.aborted ? undefined : fn({ run, english, improve, see })))
+    const work = myTurn.then(() => (job.signal.aborted ? undefined : fn({ run, english, improve, see, signal: job.signal })))
     work.catch(() => {}) // cancelado: o trabalho que ainda corre termina sozinho, sem erro solto
     const result = await Promise.race([work, canceled])
     finished.push(.../** @type {Entry[]} */ ([result].flat()))
@@ -722,13 +724,16 @@ async function improveText(text, template, { signal, queued, started }) {
 }
 
 // Situação para a tela: ligado em Ajustes e se há no PC um modelo que traduz (o mesmo que melhora o pedido).
-action('frames:translator', { name: 'translate.status', description: 'Whether prompts in other languages are translated, whether prompts are improved, and if a local model can do it.', risk: 'read', input: obj() }, async () => {
+action('frames:translator', { name: 'translate.status', description: 'Whether prompts in other languages are translated, whether prompts are improved, and if a local model can do it; whether Best result is on, and if a local vision model can pick.', risk: 'read', input: obj() }, async () => {
   await boot()
   const s = readSettings()
-  return { on: s.translate, enhance: s.enhance, ready: !!(await translator()) }
+  return { on: s.translate, enhance: s.enhance, ready: !!(await translator()), best: s.best, sees: !!(await agentBrain(EYES))?.sees }
 })
 action('frames:set-enhance', { name: 'enhance.set', description: 'Turn on or off rewriting short image prompts into a full description for the chosen model.', risk: 'system', args: ['on'], input: obj({ on: bool }) }, ({ on }) =>
   writeSettings({ ...readSettings(), enhance: !!on }),
+)
+action('frames:set-best', { name: 'best.set', description: 'Turn Best result on or off: make several options and let a local vision model keep the one that follows the prompt best.', risk: 'system', args: ['on'], input: obj({ on: bool }) }, ({ on }) =>
+  writeSettings({ ...readSettings(), best: !!on }),
 )
 action('frames:set-translate', { name: 'translate.set', description: 'Turn translation of prompts into English on or off.', risk: 'system', args: ['on'], input: obj({ on: bool }) }, ({ on }) =>
   writeSettings({ ...readSettings(), translate: !!on }),
@@ -959,7 +964,7 @@ createAction(
   'frames:generate',
   {
     name: 'image.generate',
-    description: 'Generate images from a prompt with a current model (template) or a checkpoint; optionally from an input image. enhance: rewrite a short prompt into a full description first (only some templates).',
+    description: 'Generate images from a prompt with a current model (template) or a checkpoint; optionally from an input image. enhance: rewrite a short prompt into a full description first (only some templates). best: make 2 or 4 options (by the card) and keep first the one a local vision model finds closest to the prompt.',
     risk: 'create',
     args: ['...'],
     input: obj(
@@ -968,6 +973,7 @@ createAction(
         model: str(500),
         template: orNull(str(200)),
         enhance: bool,
+        best: bool,
         steps: int(1, 200),
         cfg: num(0, 30),
         batch: int(1, 4),
@@ -980,7 +986,7 @@ createAction(
       ['prompt'],
     ),
   },
-  async (input, { job: { run, english, improve } }) => {
+  async (input, { job: { run, english, improve, see, signal } }) => {
   const { models, loras, samplers } = await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   // Só passam ao motor os campos esperados, já validados.
@@ -994,7 +1000,11 @@ createAction(
   if (input?.quality === 'draft') [width, height] = [snap(width * 0.75), snap(height * 0.75)]
   const steps = Math.min(60, Math.max(4, Math.round(Number(input?.steps)) || 25))
   const cfg = Math.min(15, Math.max(1, Number(input?.cfg) || 6))
-  const batch = Math.min(4, Math.max(1, Math.round(Number(input?.batch)) || 1))
+  // Melhor resultado: o número de opções vem da placa (best.mjs), no lugar da quantidade escolhida.
+  // Sem modelo que veja, o pedido segue com a quantidade pedida (escolher não daria). A placa é a mesma que a memória usa (simulada
+  // nas provas com FRAMES_VRAM_GB).
+  const best = input?.best === true && !!(await agentBrain(EYES))?.sees
+  const batch = best ? bestCount(simulatedCard(readSettings().vramGb ?? 0, process.env.FRAMES_VRAM_GB).vramGb) : Math.min(4, Math.max(1, Math.round(Number(input?.batch)) || 1))
   const seed = seedOf(input?.seed)
   const negative = String(input?.negative ?? '').slice(0, 5000)
   const [sampler, scheduler] = SAMPLERS[samplers.includes(input?.sampler) ? input.sampler : 'balanced']
@@ -1035,10 +1045,54 @@ createAction(
   if (template) used.model = template.model
   /** @type {Entry[]} */
   const entries = images.map(img => ({ file: img.filename, prompt: styled(prompt), ...(sent !== prompt ? { english: styled(sent) } : {}), ...(better ? { enhanced: true } : {}), seed, ...used, width, height, seconds, at: Date.now(), graph, engine: ENGINE_TAG, params, startImage: image }))
+  if (best && entries.length > 1) {
+    // Escolher que deu erro (o modelo de visão não carregou, faltou memória) não perde as opções prontas: ficam na ordem do motor.
+    // A lista sai do pedido em inglês, como no eval:image (em português o modelo errava o JSON); melhorado não: ele inventa detalhe.
+    const request = better ? await english(prompt, model) : sent
+    const chosen = await pickOption(request, entries, see).catch(err => {
+      if (signal.aborted) throw err // cancelado: nada vai para o Histórico
+      writeLog(`best: ${inEnglish(err instanceof Error ? err.message : String(err))}`)
+      return null
+    })
+    if (chosen) entries.unshift(...entries.splice(chosen.index, 1).map(e => ({ ...e, best: chosen.best })))
+    // O motor pode terminar a última conferência depois do cancelar (runGraph não confere o sinal depois do sucesso): nada vai
+    // para o Histórico nem para a pasta de resultados.
+    if (signal.aborted) throw new Error(tr('Generation canceled.'))
+  }
   addHistory(entries)
   return entries
   },
 )
+
+/**
+ * Melhor resultado (best.mjs): o modelo de visão escreve a lista do que o pedido pede, sem ver as opções; confere cada opção contra
+ * ela e lê de volta o texto entre aspas. Devolve qual fica e o que foi conferido nela; null quando não há modelo que veja ou a
+ * lista saiu fora do formato (a ordem fica como o motor devolveu).
+ * @param {string} prompt o pedido em inglês, sem estilo nem reescrita @param {Entry[]} entries @param {CreateJob['see']} see
+ */
+async function pickOption(prompt, entries, see) {
+  const choosing = { best: true }
+  const checks = readChecklist(await see(checklistSystem, checklistPrompt(prompt), [], 300, choosing))
+  if (!checks) {
+    writeLog('best: the checklist came back out of format; options kept in engine order')
+    return null
+  }
+  const want = wantedText(prompt)
+  const options = []
+  for (const e of entries) {
+    const look = [{ file: e.file, mp: 1 }]
+    const read = want.length ? readText(await see(readSystem, readPrompt, look, 160, choosing)) : null
+    const judged = readScore(await see(judgeSystem, judgePrompt(prompt, checks), look, 500, choosing), checks.length)
+    options.push({ score: optionScore(judged, want, read), people: judged?.people ?? null, passed: judged?.checks ?? [], read })
+  }
+  const { index, picked } = pickBest(options)
+  if (!picked) {
+    writeLog('best: no option could be judged; options kept in engine order')
+    return null
+  }
+  const o = options[index]
+  return { index, best: { of: entries.length, checks, passed: o.passed, ...(want.length ? { text: want.map(w => ({ want: w, read: o.read })) } : {}) } }
+}
 
 const fileInput = obj({ file: str(300) }, ['file'])
 // Fluxo exato de um resultado, para abrir no editor. Gerações antigas: o pedido que o motor gravou dentro do arquivo.

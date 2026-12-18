@@ -700,6 +700,36 @@ try {
       await js(`window.api.setEnhance(${JSON.stringify(enhanceWas)})`)
     }
     if ((await js('window.api.translator().then(t => t.enhance)')) !== enhanceWas) throw new Error('O ajuste Melhorar o prompt não voltou a como estava.')
+
+    // Melhor resultado: liga, a quantidade some (o número de opções vem da placa), gera, e a escolhida chega primeiro com a legenda
+    // do que o modelo de visão conferiu. O ajuste volta a como estava no fim.
+    const bestWas = await js('window.api.translator().then(t => t.best)')
+    try {
+      await waitFor('chave Melhor resultado', '!!document.querySelector(".panel [data-best] input") && /Melhor resultado/.test(document.querySelector(".panel [data-best]").innerText)', 10)
+      if (await js('document.querySelector(".panel [data-best] input").disabled')) throw new Error('Melhor resultado desligado: nenhum modelo de visão no PC.')
+      await js(`(() => { const i = document.querySelector('.panel [data-best] input'); if (!i.checked) i.click() })()`)
+      // A quantidade precisa existir (escondida): sem achar o campo, a prova falha.
+      await waitFor('Melhor resultado ligado, sem a quantidade', '(() => { const count = [...document.querySelectorAll(".panel fieldset")].filter(f => /Quantidade/.test(f.textContent)); return document.querySelector(".panel [data-best] input").checked && count.length === 1 && count[0].hidden })()', 5)
+      await js('document.querySelector(".panel [data-best]").scrollIntoView({ block: "center" })')
+      await sleep(300)
+      await shot('30c-melhor-resultado')
+      const beforeB = await generate('três xícaras azuis numa mesa de madeira, foto')
+      await waitFor('escolhendo a melhor opção', '/Escolhendo a melhor opção/.test(document.body.innerText) || !!document.querySelector(".error")', 900)
+      await waitFor('a escolhida', `!!document.querySelector(".caption-best") && document.querySelector(".result img").src !== ${JSON.stringify(beforeB)} || !!document.querySelector(".error")`, 900)
+      await sleep(1200)
+      if (await js('!!document.querySelector(".error")')) throw new Error(`Geração com Melhor resultado falhou: ${await js('document.querySelector(".error").innerText')}`)
+      const bestCaption = await js('document.querySelector(".caption-best").innerText')
+      const bestTitle = await js('document.querySelector(".caption-best").title')
+      console.log('melhor resultado:', bestCaption, '|', bestTitle.replace(/\n/g, ' | '))
+      const m = bestCaption.match(/^Melhor de (\d): (\d) de (\d) itens conferidos$/)
+      if (!m || !['2', '4'].includes(m[1]) || Number(m[2]) > Number(m[3]) || bestTitle.split('\n').length !== Number(m[3])) throw new Error(`A legenda deveria dizer de quantas opções e quantos itens, veio: ${bestCaption}`)
+      await shot('30d-melhor-escolhida')
+    } finally {
+      await js(`(() => { const i = document.querySelector('.panel [data-best] input'); if (i && i.checked !== ${JSON.stringify(bestWas)}) i.click() })()`)
+      await sleep(300)
+      await js(`window.api.setBest(${JSON.stringify(bestWas)})`)
+    }
+    if ((await js('window.api.translator().then(t => t.best)')) !== bestWas) throw new Error('O ajuste Melhor resultado não voltou a como estava.')
   } else console.log('Z-Image Turbo Int8: não baixado, geração com modelo atual pulada')
   await choose(checkpoint)
 
