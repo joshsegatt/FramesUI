@@ -30,6 +30,13 @@ export const MEASURED = /^image_(z_image_turbo|flux2_klein_text_to_image)/
 /** A chave vale para este fluxo pronto. @param {string} template */
 export const canImprove = template => MEASURED.test(template)
 
+/**
+ * Como a chave fica em "Usar configurações": a do resultado, para gerar de novo igual.
+ * null quando o fluxo não tem a chave (ela fica como está).
+ * @param {{ template?: string | null, enhance?: boolean }} request
+ */
+export const savedEnhance = request => (request.template && canImprove(request.template) ? request.enhance === true : null)
+
 /** Como cada família lê melhor. */
 const STYLE = /** @type {Record<Family, string>} */ ({
   zimage: 'Write one dense paragraph of 50 to 110 words: the main subject and what it does first, then its look (materials, clothing, colors), the setting, the light, and the camera or art style.',

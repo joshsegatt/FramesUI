@@ -56,7 +56,7 @@ import { newRun, onRunEvent, runState, STAGES, type Run } from './queue'
 import { cellOf, installedModels, liveRivals, MAX_COMPARE, settled, sharedSeed, toggleRival, TPL, type Slot } from './compare'
 import { Compare, UpscaleButton, Wipe, type Upscaler } from './Upscale'
 import { getLang, msg, num, setLang, tr, trn } from '../i18n.mjs'
-import { canImprove } from '../engine/enhance.mjs'
+import { canImprove, savedEnhance } from '../engine/enhance.mjs'
 import { downloadText, paceText } from '../engine/speed.mjs'
 import { versionsOf } from './versions'
 import { VIDEO_SIZES } from '../engine/video.mjs'
@@ -1151,6 +1151,12 @@ export function App() {
       setSampler(r.sampler)
       setLora(r.lora?.name ?? '')
       if (r.lora) setLoraStrength(r.lora.strength)
+      // A chave Melhorar o prompt volta como estava no resultado: sem ela, o mesmo seed sai com outro texto.
+      const enhance = savedEnhance(r)
+      if (enhance !== null && enhance !== translate.enhance) {
+        setTranslate(t => ({ ...t, enhance }))
+        window.api.setEnhance(enhance).catch(err => setError(message(err)))
+      }
       if (view !== 'image') go('image')
     } else if (p.kind === 'video') {
       const r = p.request

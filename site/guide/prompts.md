@@ -47,4 +47,4 @@ It is off until you turn it on. It adds about a second, appears with Z-Image-Tur
 
 ## Change one thing at a time
 
-Found something close to what you want? Click **⋯**, then **Use settings**: the text, the size and the seed come back to the panel. The **seed** is the number that starts the drawing. With the same seed and the same text you get the same image, so you can change one word and see what that word does. In **Basic** mode a fixed seed shows as a small chip above the panel (**Fixed seed: …**); click its **×** to go back to a random seed.
+Found something close to what you want? Click **⋯**, then **Use settings**: the text, the size, the seed and the **Improve prompt** switch come back to the panel. The **seed** is the number that starts the drawing. With the same seed and the same text you get the same image, so you can change one word and see what that word does. In **Basic** mode a fixed seed shows as a small chip above the panel (**Fixed seed: …**); click its **×** to go back to a random seed.

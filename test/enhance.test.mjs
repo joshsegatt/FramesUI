@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canImprove, enhanceGraph, enhanceSystem, familyOf, readEnhanced } from '../src/engine/enhance.mjs'
+import { canImprove, enhanceGraph, enhanceSystem, familyOf, readEnhanced, savedEnhance } from '../src/engine/enhance.mjs'
 
 test('familyOf: o jeito de escrever vem da família do fluxo', () => {
   assert.equal(familyOf('image_z_image_turbo_int8'), 'zimage')
@@ -55,4 +55,12 @@ test('canImprove: só os fluxos medidos', () => {
   assert.equal(canImprove('image_flux2_klein_text_to_image'), true)
   assert.equal(canImprove('image_krea2_turbo_t2i_int8'), false, 'ainda não medido')
   assert.equal(canImprove('image_qwen_image_2_1_turbo_t2i'), false, 'ainda não medido')
+})
+
+test('savedEnhance: Usar configurações volta a chave do resultado', () => {
+  assert.equal(savedEnhance({ template: 'image_z_image_turbo_int8', enhance: true }), true)
+  assert.equal(savedEnhance({ template: 'image_z_image_turbo_int8', enhance: false }), false)
+  assert.equal(savedEnhance({ template: 'image_flux2_klein_text_to_image' }), false, 'resultado de antes da chave: sem reescrita')
+  assert.equal(savedEnhance({ template: 'image_krea2_turbo_t2i_int8', enhance: false }), null, 'fluxo sem a chave: não mexe')
+  assert.equal(savedEnhance({ template: '', enhance: true }), null, 'modelo solto: não mexe')
 })
