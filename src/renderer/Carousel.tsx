@@ -326,7 +326,6 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     setBusy('plan')
     setError('')
     try {
-      const slides = panorama ? Math.min(count, MAX_PANORAMA) : count
       const p = await window.api.carouselPlan({ brief: brief.trim(), slides, format, anchors: anchor ? [anchor.kind] : [], panorama })
       const next: CarouselDoc = {
         id: newId(),

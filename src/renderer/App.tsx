@@ -1477,7 +1477,7 @@ export function App() {
           </h2>
         )}
         {/* O painel é a próxima geração, não o resultado aberto: dito em uma linha, com o atalho para trazer as configurações dele. */}
-        {!editOpen && current && !live && !photo && (
+        {!editOpen && !showLineup && current && !live && !photo && (
           <p className="panel-next">
             {isVideo ? tr('For the next video.') : tr('For the next image.')}{' '}
             {!current.tool && current.params && (

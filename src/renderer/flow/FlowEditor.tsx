@@ -70,8 +70,10 @@ type AnyNode = FNode | GNode
 const STORE = 'frames.flow.v2'
 // Folga do enquadramento em pixels (no React Flow 13 número é pixel, não fração); em cima e embaixo ficam as barras e o aviso.
 const FIT_PADDING = { top: 76, bottom: 76, left: 32, right: 32 }
-// Ajustar à tela não afasta além de 90%: o texto dos nós fica com pelo menos 11 px (a 67% tinha 8 e não se lia). Fluxo maior: o minimapa mostra o resto.
+// Ao abrir, o enquadramento não afasta além de 90%: o texto dos nós fica com pelo menos 11 px (a 67% tinha 8 e não se lia). Fluxo maior: o minimapa mostra o resto.
 const FIT = { padding: FIT_PADDING, minZoom: 0.9 }
+// O botão "Ajustar à tela" mostra o fluxo inteiro, até 60% (abaixo disso o texto fica com menos de 8 px).
+const FIT_ALL = { padding: FIT_PADDING, minZoom: 0.6 }
 
 // Nomes simples, traduzidos, para os nós e campos mais usados; o resto vem do motor, em inglês.
 const TITLES: Record<string, string> = {
@@ -526,7 +528,7 @@ function ZoomControls() {
       <button className="btn icon" onClick={() => flow.zoomIn({ duration: 200 })} aria-label={tr('Zoom in')} title={tr('Zoom in')}>
         <Icon of={Plus} />
       </button>
-      <button className="btn icon" onClick={() => flow.fitView({ ...FIT, duration: 400 })} aria-label={tr('Fit to screen')} title={tr('Fit to screen')}>
+      <button className="btn icon" onClick={() => flow.fitView({ ...FIT_ALL, duration: 400 })} aria-label={tr('Fit to screen')} title={tr('Fit to screen')}>
         <Icon of={CornersOut} />
       </button>
     </div>
