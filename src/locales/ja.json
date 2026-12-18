@@ -1163,5 +1163,10 @@
   "Use this panorama": "このパノラマを使う",
   "Choose another panorama": "別のパノラマを選ぶ",
   "One wide picture cut into the slides, so swiping feels like moving along one landscape. Up to {0} slides.": "1 枚の横長の画像をスライドに切り分けます。スワイプすると 1 つの風景を進むように見えます。最大 {0} 枚。",
-  "A panorama has at most {0} slides.": "パノラマは最大 {0} 枚です。"
+  "A panorama has at most {0} slides.": "パノラマは最大 {0} 枚です。",
+  "Carousel: video of slide {0}": "カルーセル：スライド {0} の動画",
+  "The text changed after the video was made. Make the video again.": "動画を作った後に文字が変わりました。動画を作り直してください。",
+  "Turn this slide into a 5-second video (LTX-2.3)": "このスライドを 5 秒の動画にする（LTX-2.3）",
+  "Use the still picture again": "静止画に戻す",
+  "Video of slide {0}": "スライド {0} の動画"
 }

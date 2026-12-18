@@ -1182,5 +1182,10 @@
   "Use this panorama": "Dieses Panorama verwenden",
   "Choose another panorama": "Anderes Panorama wählen",
   "One wide picture cut into the slides, so swiping feels like moving along one landscape. Up to {0} slides.": "Ein breites Bild, in die Folien geschnitten: Beim Wischen geht man durch eine einzige Landschaft. Bis zu {0} Folien.",
-  "A panorama has at most {0} slides.": "Ein Panorama hat höchstens {0} Folien."
+  "A panorama has at most {0} slides.": "Ein Panorama hat höchstens {0} Folien.",
+  "Carousel: video of slide {0}": "Karussell: Video von Folie {0}",
+  "The text changed after the video was made. Make the video again.": "Der Text hat sich nach dem Video geändert. Mach das Video neu.",
+  "Turn this slide into a 5-second video (LTX-2.3)": "Diese Folie in ein 5-Sekunden-Video verwandeln (LTX-2.3)",
+  "Use the still picture again": "Wieder das Standbild verwenden",
+  "Video of slide {0}": "Video von Folie {0}"
 }

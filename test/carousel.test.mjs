@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { widen, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_SLIDES, MAX_TAGS, MAX_PANORAMA, PANORAMA_FILL, panoramaPrompt, panoramaSize, readBrand, readCarousel, readCheck, slidePrompt, slideText, unsafeScene, withAiMark } from '../src/engine/carousel.mjs'
+import { videoFormat, videoText, withOverlay, widen, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_SLIDES, MAX_TAGS, MAX_PANORAMA, PANORAMA_FILL, panoramaPrompt, panoramaSize, readBrand, readCarousel, readCheck, slidePrompt, slideText, unsafeScene, withAiMark } from '../src/engine/carousel.mjs'
 
 const good = {
   title: 'Rotina da manhã',
@@ -234,4 +234,23 @@ test('panorama: a paisagem numa faixa só, ampliada e cortada nos slides, na ord
   assert.deepEqual(plain.strip.inputs.image, ['decode', 0])
   assert.equal(MAX_PANORAMA, 5)
   assert.match(carouselSystem({ lang: 'English', slides: 4, anchors: [], panorama: true }), /never a close-up/)
+})
+
+test('slide em vídeo: o texto por cima de cada quadro, ampliado ao quadro, e sem som', () => {
+  const prompt = {
+    decode: { class_type: 'VAEDecodeTiled', inputs: {} },
+    audio: { class_type: 'LTXVAudioVAEDecode', inputs: {} },
+    make: { class_type: 'CreateVideo', inputs: { images: ['decode', 0], audio: ['audio', 0], fps: 25 } },
+    save: { class_type: 'SaveVideo', inputs: { video: ['make', 0] } },
+  }
+  assert.equal(withOverlay(prompt, 'frames_texto_1.png'), true)
+  assert.deepEqual(prompt.make.inputs.images, ['textOn', 0])
+  assert.equal(prompt.make.inputs.audio, undefined, 'sem som')
+  assert.deepEqual(prompt.textOn.inputs.destination, ['decode', 0])
+  assert.equal(prompt.textOn.inputs.resize_source, true)
+  assert.deepEqual(prompt.textAlpha.inputs.mask, ['textLayer', 1])
+  assert.equal(withOverlay({ save: { class_type: 'SaveImage', inputs: {} } }, 'x.png'), false)
+  assert.match(videoText('a watering can over a pot.', 'warm photo'), /^a watering can over a pot\. warm photo\. The scene comes alive/)
+  assert.equal(videoFormat('3:4'), '4:5')
+  assert.equal(videoFormat('1:1'), '1:1')
 })

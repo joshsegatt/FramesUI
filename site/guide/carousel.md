@@ -75,6 +75,16 @@ With **Continuous panorama across the slides**, the pictures form one wide lands
 - When the fast upscaler of [Upscale](./upscale) (Real-ESRGAN) is on your computer, the landscape is enlarged with it before it is cut, so each slide is as sharp as a normal one. Without it, the slides are a little softer.
 - **↻** on the first slide brings back the options. The order of the slides is fixed, and slides cannot be deleted, so the landscape still joins up.
 
+## Video slides
+
+A slide with a picture can become a short video: click the camera button next to it. LTX-2.3 brings the picture to life for about 5 seconds (water pouring, leaves moving, the camera slowly moving in), and FramesUI puts the slide's text, logo and slide number on every frame. The video has no sound.
+
+- It needs the models of the ready-made workflow *LTX-2.3 image to video*. If they are missing, FramesUI says how many and you can download them from **Ready-made workflows**. It took about a minute per slide on an RTX 5070 Ti.
+- The preview and the slide in the list play the video. When you export, that slide comes out as `02.mp4` (with its number) in place of the picture, in the folder and in the `.zip`.
+- If you change the slide's text, font or brand after making the video, the slide says so and the export uses the still picture until you make the video again.
+- Click the camera button again to go back to the still picture.
+- Video files do not carry the "made with AI" mark in their metadata: turn on Instagram's AI label when you post.
+
 ## Brand kit
 
 Your colors, typeface and logo, saved once and used in every carousel:

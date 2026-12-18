@@ -341,6 +341,9 @@ export interface CarouselSlide {
   file?: string
   /** O modelo de visão achou este slide diferente da capa (e o motivo, em inglês); some quando a imagem é refeita. */
   odd?: string
+  /** Slide em vídeo: o MP4 do Histórico, com o texto já gravado; videoKey é o texto e o visual de quando foi feito. */
+  video?: string
+  videoKey?: string
   /** Texto no alto, no meio ou embaixo; claro ou escuro sai sozinho do fundo. */
   place?: 'top' | 'middle' | 'bottom'
 }
@@ -539,7 +542,9 @@ declare global {
   carouselSave(input: { doc: CarouselDoc }): Promise<void>
   carouselDelete(input: { id: string }): Promise<void>
   /** Os slides prontos (com o texto) numa pasta que a pessoa escolhe; null se ela desistiu. */
-  carouselExport(input: { title: string; slides: Uint8Array[]; caption: string; ext: 'jpg' | 'png'; zip?: boolean }): Promise<string | null>
+  carouselExport(input: { title: string; slides: Uint8Array[]; caption: string; ext: 'jpg' | 'png'; zip?: boolean; videos?: { at: number; file: string }[] }): Promise<string | null>
+  /** Um slide vira vídeo curto (LTX-2.3), com a camada do texto por cima de cada quadro. */
+  carouselVideo(run: string, input: { carousel: string; slide: number; file: string; overlay: Uint8Array; scene: string; look?: string; format: CarouselFormat; seed?: number }): Promise<Entry>
   /** Cada slide comparado com a capa pelo modelo de visão; null sem modelo que vê no PC. */
   carouselCheck(input: { cover: string; slides: string[]; look?: string }): Promise<{ file: string; same: boolean; why: string }[] | null>
   carouselBrand(): Promise<BrandKit | null>

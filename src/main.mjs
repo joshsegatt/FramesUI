@@ -32,7 +32,7 @@ import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.m
 import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
-import { CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
+import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
 import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
@@ -2419,6 +2419,51 @@ createAction(
   },
 )
 
+// Slide em vídeo: a imagem do slide ganha movimento no LTX-2.3 (o fluxo pronto de imagem para vídeo, pelo Modo App), e o texto do
+// slide, desenhado pela tela numa camada transparente, entra em cada quadro no próprio motor. Sem som. Entra no Histórico como vídeo,
+// com carousel e slide.
+createAction(
+  'frames:carousel-video',
+  {
+    name: 'carousel.video',
+    description: 'Turn one carousel slide into a short silent video with LTX-2.3: the slide picture comes alive and the slide text, drawn by the app, is burned into every frame.',
+    risk: 'create',
+    ui: true,
+    args: ['...'],
+    input: obj(
+      { carousel: str(40), slide: int(0, MAX_SLIDES - 1), file: str(300), overlay: bytes, scene: str(800), look: str(400), format: oneOf(Object.keys(CAROUSEL_FORMATS)), seed: int(0, 2 ** 32 - 1) },
+      ['carousel', 'slide', 'file', 'overlay', 'scene'],
+    ),
+  },
+  async (input, { job: { run, english } }) => {
+    await boot()
+    if (!engine) throw new Error(tr('The engine is not running.'))
+    const { t, missing } = await appTemplate(CAROUSEL_VIDEO)
+    if (missing.length) throw new Error(tr("Download this workflow's models first ({0} missing).", missing.length))
+    const spec = appSpec(readTemplate(t.name), await knownNodes())
+    const picture = spec.controls.find(c => c.kind === 'image')
+    if (!picture) throw new Error(tr("The engine's video workflow changed and no longer opens: {0}", 'image'))
+    const format = /** @type {import('./engine/carousel.mjs').CarouselFormat} */ (Object.hasOwn(CAROUSEL_FORMATS, String(input?.format)) ? input.format : '4:5')
+    const scene = await english(String(input.scene).trim().slice(0, 800), t.name)
+    const look = input?.look ? await english(String(input.look).trim().slice(0, 400), t.name) : ''
+    if (unsafeScene(`${scene} ${look}`)) throw new Error(tr('This picture is not allowed in a carousel: it is not safe for a public feed.'))
+    const source = toolSource({ file: input.file })
+    const image = await uploadImage(source.bytes, 'frames_carrossel', 200)
+    const overlay = await uploadImage(input.overlay, 'frames_carrossel_texto', 25)
+    const text = videoText(scene, look)
+    const { prompt, seed, size } = appPrompt(spec, { text, images: { [picture.id]: image }, format: videoFormat(format), seconds: VIDEO_SECONDS, seed: Number.isSafeInteger(input?.seed) ? input.seed : undefined })
+    if (!withOverlay(prompt, overlay)) throw new Error(tr("The engine's video workflow does not have the node {0}.", 'CreateVideo'))
+    const { outputs, seconds } = await run(prompt)
+    const file = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
+    if (!file) throw new Error(tr('The engine finished without returning the video.'))
+    const [width, height] = size ?? [0, 0]
+    /** @type {Entry} */
+    const entry = { kind: 'video', duration: VIDEO_SECONDS, file: file.filename, prompt: scene, seed, steps: 0, cfg: 0, model: t.model, width, height, seconds, at: Date.now(), graph: prompt, engine: ENGINE_TAG, startImage: image, carousel: String(input.carousel).slice(0, 40), slide: Number(input.slide) }
+    addHistory([entry])
+    return entry
+  },
+)
+
 // Conferência de consistência: o modelo que vê compara cada slide com a capa (src/engine/carousel.mjs, checkSystem; medida no
 // eval:carousel). Sem modelo que vê no PC: null, e a tela não confere.
 action(
@@ -2516,9 +2561,9 @@ action(
     risk: 'create',
     ui: true,
     args: ['...'],
-    input: obj({ title: str(80), slides: list(bytes, MAX_SLIDES), caption: str(3000), ext: oneOf(['jpg', 'png']), zip: bool }, ['title', 'slides']),
+    input: obj({ title: str(80), slides: list(bytes, MAX_SLIDES), caption: str(3000), ext: oneOf(['jpg', 'png']), zip: bool, videos: list(obj({ at: int(0, MAX_SLIDES - 1), file: str(300) }, ['at', 'file']), MAX_SLIDES) }, ['title', 'slides']),
   },
-  async ({ title, slides, caption = '', ext = 'jpg', zip = false }) => {
+  async ({ title, slides, caption = '', ext = 'jpg', zip = false, videos = [] }) => {
     // A prova (verify:carousel) diz a pasta por FRAMES_TEST_EXPORT_DIR, sem a janela de escolher.
     const forced = process.env.FRAMES_TEST_EXPORT_DIR
     // A janela abre na pasta de resultados da pessoa, em Carrosséis (cada carrossel numa pasta com o título dele).
@@ -2531,7 +2576,21 @@ action(
     const name = !clean || /^\.+$/.test(clean) ? tr('Carousel') : /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(clean) ? `_${clean}` : clean
     const kind = ext === 'png' ? 'png' : 'jpg'
     // Cada JPEG sai com a marca de origem de IA (IPTC no XMP), que o Instagram lê para o rótulo: nunca sai sem ela.
-    const files = slides.map((/** @type {Uint8Array} */ b, /** @type {number} */ i) => ({ name: `${String(i + 1).padStart(2, '0')}.${kind}`, data: kind === 'jpg' ? withAiMark(new Uint8Array(b)) : new Uint8Array(b) }))
+    // Slide em vídeo: o MP4 do Histórico (já com o texto) no lugar da imagem parada, com o mesmo número.
+    const known = new Map(readHistory().map(e => [e.file, e]))
+    /** @type {Map<number, string>} */
+    const clips = new Map()
+    for (const v of videos) {
+      const e = known.get(path.basename(String(v?.file)))
+      if (!e || e.kind !== 'video' || !existsSync(outputFile(e.file))) throw new Error(tr('That video is no longer in the history.'))
+      clips.set(Number(v.at), e.file)
+    }
+    const files = slides.map((/** @type {Uint8Array} */ b, /** @type {number} */ i) => {
+      const n = String(i + 1).padStart(2, '0')
+      const clip = clips.get(i)
+      if (clip) return { name: `${n}${path.extname(clip).toLowerCase()}`, data: new Uint8Array(readFileSync(outputFile(clip))) }
+      return { name: `${n}.${kind}`, data: kind === 'jpg' ? withAiMark(new Uint8Array(b)) : new Uint8Array(b) }
+    })
     if (caption) files.push({ name: `${tr('caption')}.txt`, data: new TextEncoder().encode(caption) })
     // Num arquivo só: o .zip com os slides e a legenda, para mandar ou subir de uma vez.
     if (zip) {

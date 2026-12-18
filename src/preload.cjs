@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld('api', {
   carouselDelete: call('frames:carousel-delete'),
   carouselExport: call('frames:carousel-export'),
   carouselCheck: call('frames:carousel-check'),
+  carouselVideo: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:carousel-video', run, input),
   carouselBrand: call('frames:carousel-brand'),
   carouselBrandSave: call('frames:carousel-brand-save'),
   agents: call('frames:agents'),

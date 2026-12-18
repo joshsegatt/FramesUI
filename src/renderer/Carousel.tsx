@@ -4,9 +4,9 @@
 // o texto de cada slide é desenhado aqui (carousel/render.ts), com o kit da marca, e continua editável; a prévia mostra o post num
 // celular; exportar grava 01.jpg… e a legenda numa pasta, ou tudo num .zip.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
-import { ArrowDownIcon, ArrowUpIcon, ArrowClockwiseIcon, DownloadSimpleIcon, FileZipIcon, ImagesIcon, PaletteIcon, SparkleIcon, TrashIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowDownIcon, ArrowUpIcon, ArrowClockwiseIcon, DownloadSimpleIcon, FileZipIcon, ImagesIcon, PaletteIcon, SparkleIcon, TrashIcon, VideoCameraIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import { newRun, type Run } from './queue'
-import { drawSlide, fontsReady, loadBitmap, slideBytes, type Font, type SlideArt } from './carousel/render'
+import { drawSlide, fontsReady, loadBitmap, overlayBytes, slideBytes, type Font, type SlideArt } from './carousel/render'
 import { CAROUSEL_FORMATS, LOGO_CORNERS, MAX_ITEMS, MAX_PANORAMA, MAX_SLIDES, MAX_TAGS, MIN_SLIDES, PANORAMA_OPTIONS, TEXT_ROLES } from '../engine/carousel.mjs'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { BrandKit, CarouselDoc, CarouselFormat, CarouselSlide, EditInfo, Entry, RefKind, SlideRole, TypeTheme } from './frames.d.ts'
@@ -73,8 +73,8 @@ const editDoc = (fn: (d: CarouselDoc) => CarouselDoc) => setWork(w => (w.doc ? {
 /** Muda um slide (pelo id), só se o carrossel ainda for o aberto. */
 const patchById = (docId: string, slideId: string, change: Partial<CarouselSlide>) =>
   setWork(w => (w.doc?.id === docId ? { ...w, dirty: true, doc: { ...w.doc, slides: w.doc.slides.map(s => (s.id === slideId ? { ...s, ...change } : s)) } } : w))
-/** Põe o arquivo no slide certo; imagem nova tira o aviso de que destoava. */
-const setSlideFile = (docId: string, slideId: string, file: string | undefined) => patchById(docId, slideId, { file, odd: undefined })
+/** Põe o arquivo no slide certo; imagem nova tira o aviso de que destoava e o vídeo feito da imagem de antes. */
+const setSlideFile = (docId: string, slideId: string, file: string | undefined) => patchById(docId, slideId, { file, odd: undefined, video: undefined, videoKey: undefined })
 /** O slide como está agora (as imagens chegam enquanto outras são feitas). */
 const slideNow = (docId: string, slideId: string) => (work.doc?.id === docId ? work.doc.slides.find(s => s.id === slideId) : undefined)
 const setMaking = (ids: string[], on: boolean) => setWork(w => ({ ...w, making: on ? new Set([...w.making, ...ids]) : new Set([...w.making].filter(k => !ids.includes(k))) }))
@@ -163,6 +163,15 @@ function artOf(slide: CarouselSlide, doc: CarouselDoc, image: ImageBitmap | null
     brand,
   }
 }
+/**
+ * O que o texto gravado num slide em vídeo depende: mudou depois do vídeo, o vídeo fica velho (a tela avisa e a exportação usa a
+ * imagem parada até fazer de novo).
+ */
+const videoKey = (slide: CarouselSlide, doc: CarouselDoc, brand: Brand) =>
+  JSON.stringify([slide.role, slide.headline, slide.body, slide.items, slide.stat, slide.columns, slide.place, doc.font, doc.handle, doc.counter, doc.slides.length, doc.slides.indexOf(slide), brand && [brand.accent, brand.background, brand.text, brand.corner, brand.logo?.length]])
+/** O vídeo do slide, se ainda vale (feito com o texto de agora e ainda no Histórico). */
+const freshVideo = (slide: CarouselSlide, doc: CarouselDoc, brand: Brand, has: (file: string) => boolean) => (slide.video && slide.videoKey === videoKey(slide, doc, brand) && has(slide.video) ? slide.video : null)
+
 /** Documento salvo que se pode abrir (o arquivo é só do app, mas um estragado não derruba a página). */
 const validDoc = (d: unknown): d is CarouselDoc => {
   const x = d as CarouselDoc
@@ -418,6 +427,36 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     return file
   }
 
+  /**
+   * Slide em vídeo: a imagem do slide ganha movimento no LTX-2.3 e o texto, desenhado aqui numa camada transparente, entra em cada
+   * quadro no motor. Clicar de novo num slide que já tem vídeo volta para a imagem parada.
+   */
+  async function makeVideo(i: number, again = false) {
+    if (!doc) return
+    const d = doc
+    const s = d.slides[i]
+    if (s.video && !again) return patchById(d.id, s.id, { video: undefined, videoKey: undefined })
+    if (!s.file || !s.scene) return
+    setError('')
+    setMaking([s.id], true)
+    const run = crypto.randomUUID()
+    enqueue(newRun(run, 'video', tr('Carousel: video of slide {0}', i + 1)))
+    try {
+      const [w, h] = CAROUSEL_FORMATS[d.format].out
+      const coverFile = d.slides[0]?.file
+      const [image, cover] = await Promise.all([bitmapOf(s.file, at(s.file)), coverFile ? bitmapOf(coverFile, at(coverFile)) : null])
+      const overlay = await overlayBytes(artOf(s, d, image, cover, brand), w, h)
+      const e = await window.api.carouselVideo(run, { carousel: d.id, slide: i, file: s.file, overlay, scene: s.scene, look: d.look ?? '', format: d.format })
+      onResults([e])
+      patchById(d.id, s.id, { video: e.file, videoKey: videoKey(s, d, brand) })
+    } catch (err) {
+      setError(message(err))
+    } finally {
+      leave(run)
+      setMaking([s.id], false)
+    }
+  }
+
   /** Os outros slides, todos de uma vez na fila, com a capa de referência, e depois a conferência contra a capa. */
   async function makeRest(only?: string) {
     if (!doc?.slides[0]?.file) return
@@ -518,7 +557,12 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
         slides.push(await slideBytes(artOf(s, doc, image, cover, brand), w, h))
       }
       const caption = [doc.caption, aiNote ? tr('Pictures made with AI.') : '', doc.hashtags.join(' ')].filter(Boolean).join('\n\n')
-      await window.api.carouselExport({ title: doc.title, slides, caption, ext: 'jpg', zip })
+      // Slide em vídeo (feito com o texto de agora): o MP4 no lugar da imagem parada.
+      const videos = doc.slides.flatMap((s, i) => {
+        const v = freshVideo(s, doc, brand, f => byFile.has(f))
+        return v ? [{ at: i, file: v }] : []
+      })
+      await window.api.carouselExport({ title: doc.title, slides, caption, ext: 'jpg', zip, videos })
     } catch (err) {
       setError(message(err))
     } finally {
@@ -753,7 +797,9 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
               {doc.slides.map((s, i) => (
                 <li key={s.id} data-role={s.role}>
                   <div className="carousel-thumb">
-                    {s.file || (textOnly(s.role) && !s.scene && ready) ? (
+                    {freshVideo(s, doc, brand, f => byFile.has(f)) ? (
+                      <video className="carousel-video" src={`frames://output/${encodeURIComponent(s.video ?? '')}`} muted autoPlay loop playsInline width={120} aria-label={tr('Slide {0}', i + 1)} />
+                    ) : s.file || (textOnly(s.role) && !s.scene && ready) ? (
                       <SlideCanvas slide={s} doc={doc} brand={brand} width={120} label={tr('Slide {0}', i + 1)} at={at} />
                     ) : (
                       <span className="carousel-hole" aria-busy={making.has(s.id)}>
@@ -821,6 +867,12 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                         <small>{tr('Change one thing at a time, then make the picture again.')}</small>
                       </details>
                     )}
+                    {s.video && s.videoKey !== videoKey(s, doc, brand) && (
+                      <small className="warn carousel-odd">
+                        <WarningIcon size={13} />
+                        {tr('The text changed after the video was made. Make the video again.')}
+                      </small>
+                    )}
                     {s.odd && (
                       <small className="warn carousel-odd" title={s.odd}>
                         <WarningIcon size={13} />
@@ -848,6 +900,19 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                           aria-label={tr('Make slide {0} again', i + 1)}
                         >
                           <ArrowClockwiseIcon size={14} />
+                        </button>
+                      )}
+                      {s.file && s.scene && (
+                        <button
+                          className="btn small icon-only"
+                          // Vídeo com o texto velho: o clique faz de novo; com o texto de agora, volta à imagem parada.
+                          onClick={() => void makeVideo(i, !!s.video && s.videoKey !== videoKey(s, doc, brand))}
+                          disabled={making.has(s.id) || (!!busy && busy !== 'check')}
+                          aria-pressed={!!s.video}
+                          title={s.video && s.videoKey === videoKey(s, doc, brand) ? tr('Use the still picture again') : tr('Turn this slide into a 5-second video (LTX-2.3)')}
+                          aria-label={tr('Video of slide {0}', i + 1)}
+                        >
+                          <VideoCameraIcon size={14} />
                         </button>
                       )}
                       <button className="btn small icon-only" onClick={() => move(i, -1)} disabled={i < 2 || !!doc.panorama} aria-label={tr('Move slide {0} up', i + 1)}>
@@ -915,7 +980,13 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
             <div className="phone-slides" tabIndex={0} aria-label={tr('Slides, scroll sideways')}>
               {doc.slides.map((s, i) => (
                 <div key={s.id} className="phone-slide" style={{ aspectRatio: CAROUSEL_FORMATS[doc.format].out.join(' / ') }}>
-                  {ready || s.file ? <SlideCanvas slide={s} doc={doc} brand={brand} width={312} label={tr('Slide {0}', i + 1)} at={at} /> : <span className="carousel-hole">{num(i + 1)}</span>}
+                  {freshVideo(s, doc, brand, f => byFile.has(f)) ? (
+                    <video className="carousel-video" src={`frames://output/${encodeURIComponent(s.video ?? '')}`} muted autoPlay loop playsInline aria-label={tr('Slide {0}', i + 1)} />
+                  ) : ready || s.file ? (
+                    <SlideCanvas slide={s} doc={doc} brand={brand} width={312} label={tr('Slide {0}', i + 1)} at={at} />
+                  ) : (
+                    <span className="carousel-hole">{num(i + 1)}</span>
+                  )}
                 </div>
               ))}
             </div>

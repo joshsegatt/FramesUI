@@ -1163,5 +1163,10 @@
   "Use this panorama": "使用这个全景",
   "Choose another panorama": "选择其他全景",
   "One wide picture cut into the slides, so swiping feels like moving along one landscape. Up to {0} slides.": "一张宽幅图片切成多张幻灯片，滑动时就像沿着同一片风景前行。最多 {0} 张。",
-  "A panorama has at most {0} slides.": "全景最多 {0} 张幻灯片。"
+  "A panorama has at most {0} slides.": "全景最多 {0} 张幻灯片。",
+  "Carousel: video of slide {0}": "轮播：第 {0} 张幻灯片的视频",
+  "The text changed after the video was made. Make the video again.": "视频生成后文字已更改。请重新生成视频。",
+  "Turn this slide into a 5-second video (LTX-2.3)": "把这张幻灯片变成 5 秒视频（LTX-2.3）",
+  "Use the still picture again": "改回静态图片",
+  "Video of slide {0}": "第 {0} 张幻灯片的视频"
 }

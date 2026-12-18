@@ -4035,3 +4035,17 @@ input[type='checkbox']:checked {
   flex: 1 1 0;
   min-width: 0;
 }
+
+/* Carrossel: o slide em vídeo, na miniatura e no celular da prévia (o texto já vem gravado no vídeo). */
+.carousel-thumb .carousel-video {
+  display: block;
+  width: 120px;
+  height: auto;
+  border-radius: var(--r-s);
+}
+.phone-slide .carousel-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

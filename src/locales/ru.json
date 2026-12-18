@@ -1220,5 +1220,10 @@
   "Use this panorama": "Использовать эту панораму",
   "Choose another panorama": "Выбрать другую панораму",
   "One wide picture cut into the slides, so swiping feels like moving along one landscape. Up to {0} slides.": "Одна широкая картинка, разрезанная на слайды: при пролистывании будто идёшь по одному пейзажу. До {0} слайдов.",
-  "A panorama has at most {0} slides.": "В панораме не больше {0} слайдов."
+  "A panorama has at most {0} slides.": "В панораме не больше {0} слайдов.",
+  "Carousel: video of slide {0}": "Карусель: видео слайда {0}",
+  "The text changed after the video was made. Make the video again.": "Текст изменился после создания видео. Сделайте видео заново.",
+  "Turn this slide into a 5-second video (LTX-2.3)": "Превратить слайд в 5-секундное видео (LTX-2.3)",
+  "Use the still picture again": "Вернуть неподвижную картинку",
+  "Video of slide {0}": "Видео слайда {0}"
 }

@@ -1,7 +1,7 @@
 // Prova do Carrossel no app real, em duas partes, com a exportação numa pasta à parte, apagada no fim.
 // 1. Kit da marca (cor e logo, guardado e de volta como estava no fim); um carrossel de 10 slides em português, conferindo o plano
 //    (modelo de texto local), as 4 capas, a escolha, os outros 9 no estilo dela e a conferência contra a capa; troca um slide para
-//    lista e um texto; exporta 01.jpg a 10.jpg com a legenda e, de novo, num .zip.
+//    lista e um texto; o slide 2 vira vídeo (LTX-2.3); exporta 01.jpg a 10.jpg (02.mp4) com a legenda e, de novo, num .zip.
 // 2. Panorama de 4 slides: 3 opções da faixa inteira, a escolhida cortada nos slides de uma vez.
 // Precisa do FLUX.2 Klein, de um modelo de texto e de um que vê. Uso: npm run verify:carousel
 import { execFileSync } from 'node:child_process'
@@ -146,6 +146,14 @@ try {
   // A tipografia editorial (condensada com as palavras em destaque em serifa itálica) nos arquivos exportados.
   await setValue(`[...document.querySelectorAll('.carousel-post select')].find(s => [...s.options].some(o => o.value === 'editorial'))`, 'editorial', 'change')
   await sleep(600)
+  // Slide em vídeo: o slide 2 ganha movimento no LTX-2.3, com o texto gravado em cada quadro, e sai como 02.mp4.
+  await js(`(() => { const b = document.querySelectorAll('.carousel-list > li')[1].querySelector('button[aria-label^="Vídeo do slide"]'); if (!b) throw new Error('O botão de vídeo do slide sumiu.'); b.click() })()`)
+  await waitFor('vídeo do slide 2', `!!document.querySelectorAll('.carousel-list > li')[1].querySelector('video') || !!document.querySelector('.carousel .error')`, 1200)
+  await failed('O vídeo do slide')
+  const clip = readHistory().find(e => e.carousel === covers[0].carousel && e.slide === 1 && e.kind === 'video')
+  fail(!!clip && JSON.stringify(clip.graph).includes('"textOn"'), 'O vídeo do slide deveria entrar no Histórico com a camada do texto.')
+  console.log('vídeo do slide 2:', clip.file, `${clip.seconds} s`)
+  await shot('104b-carrossel-video')
   // Exportar: 01.jpg a 10.jpg em 1080×1350 e a legenda; depois o mesmo num .zip.
   await click('.carousel-actions .btn', '/^Exportar o carrossel/')
   let dir = ''
@@ -161,19 +169,21 @@ try {
   await sleep(500)
   const files = readdirSync(dir).sort()
   console.log('exportado:', files.join(', '))
-  const want = Array.from({ length: 10 }, (_, i) => `${String(i + 1).padStart(2, '0')}.jpg`)
+  const want = Array.from({ length: 10 }, (_, i) => `${String(i + 1).padStart(2, '0')}.${i === 1 ? 'mp4' : 'jpg'}`)
   fail(
     want.every(f => files.includes(f)),
-    'Deveriam sair 01.jpg a 10.jpg.',
+    'Deveriam sair 01.jpg a 10.jpg, com 02.mp4 no lugar da imagem do slide em vídeo.',
   )
-  for (const f of want) {
+  const mp4 = readFileSync(path.join(dir, '02.mp4'))
+  fail(mp4.subarray(4, 8).toString() === 'ftyp' && !mp4.includes('soun'), 'O 02.mp4 deveria ser um MP4 sem faixa de som.')
+  for (const f of want.filter(f => f.endsWith('.jpg'))) {
     const b = readFileSync(path.join(dir, f))
     const size = jpegSize(b)
     fail(size?.[0] === 1080 && size?.[1] === 1350 && b.length < 8 * 2 ** 20, `${f} deveria ter 1080×1350 e menos de 8 MB (tem ${size}, ${b.length} bytes).`)
     fail(b.includes('compositeWithTrainedAlgorithmicMedia'), `${f} deveria levar a marca de origem de IA (IPTC no XMP).`)
   }
   // Os slides exportados ficam em .verify para olhar a tipografia em tamanho real.
-  for (const f of ['01.jpg', '03.jpg', '10.jpg']) copyFileSync(path.join(dir, f), path.join('.verify', `carrossel-${f}`))
+  for (const f of ['01.jpg', '02.mp4', '03.jpg', '10.jpg']) copyFileSync(path.join(dir, f), path.join('.verify', `carrossel-${f}`))
   const txt = files.find(f => f.endsWith('.txt'))
   fail(!!txt, 'A legenda deveria sair num arquivo de texto.')
   fail(/Imagens feitas com IA\./.test(readFileSync(path.join(dir, String(txt)), 'utf8')), 'A legenda deveria avisar que as imagens são de IA (ligado por padrão).')
@@ -189,7 +199,7 @@ try {
   const tar = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
   const inside = execFileSync(tar, ['-tf', path.join(out, zip)], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean)
   console.log('no .zip:', inside.join(', '))
-  fail(want.every(f => inside.includes(f)) && inside.some(f => f.endsWith('.txt')), 'O .zip deveria ter 01.jpg a 10.jpg e a legenda.')
+  fail(want.every(f => inside.includes(f)) && inside.some(f => f.endsWith('.txt')), 'O .zip deveria ter os 10 slides (com 02.mp4) e a legenda.')
   const unzipped = path.join(out, 'unzip')
   mkdirSync(unzipped)
   execFileSync(tar, ['-xf', path.join(out, zip), '-C', unzipped])

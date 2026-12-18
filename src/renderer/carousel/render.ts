@@ -139,7 +139,7 @@ function logoBox(art: SlideArt, w: number, h: number) {
 }
 
 /** Desenha o slide no tamanho pedido. Devolve se o texto não coube (a tela avisa). */
-export function drawSlide(g: CanvasRenderingContext2D, art: SlideArt, w: number, h: number): { tooLong: boolean } {
+export function drawSlide(g: CanvasRenderingContext2D, art: SlideArt, w: number, h: number, overlay = false): { tooLong: boolean } {
   g.save()
   const brand = art.brand ?? null
   const font = TYPE[art.font] ? art.font : 'geist'
@@ -174,8 +174,10 @@ export function drawSlide(g: CanvasRenderingContext2D, art: SlideArt, w: number,
   let tooLong = false
   let metaColor = '#ffffff'
 
+  // Camada do slide em vídeo: a imagem serve só para escolher a cor do texto; o que sai é o texto num fundo transparente.
   if (isRich(art.role)) {
     const full = !art.image
+    if (overlay && art.image) g.clearRect(0, 0, w, h)
     const r = richLayout({
       role: art.role,
       headline: upper(parseMarks(art.headline).plain),
@@ -217,6 +219,7 @@ export function drawSlide(g: CanvasRenderingContext2D, art: SlideArt, w: number,
     // Sem imagem e com a marca: a cor do texto dela; no resto, claro ou escuro pelo que está atrás, com o degradê se precisar.
     const picked = ink(...areaLuminance(g, b.box.x - pad, b.box.y - pad, b.box.w + 2 * pad, b.box.h + 2 * pad))
     const { color, scrim } = !art.image && brand ? { color: brand.text, scrim: false } : picked
+    if (overlay && art.image) g.clearRect(0, 0, w, h)
     if (scrim) {
       // Degradê do lado do texto: o texto lê bem sem tampar a foto inteira.
       const dark = color === '#ffffff'
@@ -354,6 +357,14 @@ function drawOp(g: CanvasRenderingContext2D, op: Op, c: { text: string; accent: 
     g.fillRect(op.x, op.y, op.w, op.h)
     g.globalAlpha = 1
   }
+}
+
+/** A camada de texto do slide em vídeo: PNG transparente no tamanho do slide (o motor amplia ao quadro do vídeo). */
+export async function overlayBytes(art: SlideArt, w: number, h: number): Promise<Uint8Array> {
+  await fontsReady()
+  const c = new OffscreenCanvas(w, h)
+  drawSlide(c.getContext('2d') as unknown as CanvasRenderingContext2D, art, w, h, true)
+  return new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer())
 }
 
 /** O slide pronto para o Instagram: JPEG de alta qualidade (ou PNG), na largura de 1080. */
