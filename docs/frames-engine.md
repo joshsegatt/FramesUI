@@ -1,6 +1,6 @@
 # Frames Engine: plano
 
-Status: aprovado pelo dono em 2026-12-18. **Fases 1 e 2 feitas** no repositório [joshsegatt/frames-engine](https://github.com/joshsegatt/frames-engine): os ramos `upstream` (ComfyUI v0.48.0) e `main`, o CI, o teste de igualdade (9 casos iguais pixel a pixel) e as mudanças mínimas na base (sem a interface web e a documentação embutida, a versão do Frames Engine 1.0.0 no log e no `/system_stats`, e `tools/frames/sync.py`, provado trazendo a v0.49.3 numa cópia descartável). As fases 3 a 6 ainda não começaram.
+Status: aprovado pelo dono em 2026-12-18. **Fases 1 e 2 feitas** no repositório [joshsegatt/frames-engine](https://github.com/joshsegatt/frames-engine): os ramos `upstream` (ComfyUI v0.48.0) e `main`, o CI, o teste de igualdade (9 casos iguais pixel a pixel) e as mudanças mínimas na base (sem a interface web e a documentação embutida, a versão do Frames Engine 1.0.0 no log e no `/system_stats`, e `tools/frames/sync.py`, provado trazendo a v0.49.3 numa cópia descartável). Testes de engenharia da fase 2: a igualdade na configuração real (motor sem a interface e a documentação), um controle negativo (escurecer a imagem em 0,1% é pego), todas as rotas do servidor comparadas com o ComfyUI (`tools/frames/routes.py`, 62 rotas, 2 diferenças esperadas), e testes de unidade da página, das dependências, da versão e das falhas do `sync.py`, cada um conferido desfazendo a mudança que cobre. As fases 3 a 6 ainda não começaram.
 
 ## O que é
 
