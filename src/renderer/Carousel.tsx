@@ -9,6 +9,7 @@ import { newRun, type Run } from './queue'
 import { drawSlide, fontsReady, loadBitmap, overlayBytes, slideBytes, type Font, type SlideArt } from './carousel/render'
 import { CAROUSEL_FORMATS, LOGO_CORNERS, MAX_ITEMS, MAX_PANORAMA, MAX_SLIDES, MAX_TAGS, MIN_SLIDES, PANORAMA_OPTIONS, TEXT_ROLES } from '../engine/carousel.mjs'
 import { msg, num, tr, trn } from '../i18n.mjs'
+import { FileButton } from './FileButton'
 import type { BrandKit, CarouselDoc, CarouselFormat, CarouselSlide, EditInfo, Entry, RefKind, SlideRole, TypeTheme } from './frames.d.ts'
 
 interface Props {
@@ -229,11 +230,10 @@ function BrandPanel({ kit, onChange }: { kit: BrandKit; onChange: (kit: BrandKit
           <span>{tr('Logo')}</span>
           <div className="brand-logo">
             {kit.logo ? <img src={kit.logo} alt="" /> : null}
-            <label className="btn small">
+            <FileButton className="btn small" onFile={f => void pickLogo(f)}>
               <ImagesIcon size={15} />
               {kit.logo ? tr('Change') : tr('Add a logo')}
-              <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => void pickLogo(e.target.files?.[0])} />
-            </label>
+            </FileButton>
             {kit.logo ? (
               <button className="btn small icon-only" onClick={() => onChange({ ...kit, logo: undefined })} aria-label={tr('Remove the logo')}>
                 <XIcon size={14} />
@@ -687,11 +687,10 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                 </label>
               ) : null}
               {anchor ? null : (
-                <label className="btn small">
+                <FileButton className="btn small" onFile={f => void pickAnchor(f)}>
                   <ImagesIcon size={15} />
                   {tr('Add a photo')}
-                  <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => void pickAnchor(e.target.files?.[0])} />
-                </label>
+                </FileButton>
               )}
             </div>
           </div>

@@ -57,6 +57,7 @@ import { importFlow, readFlowFile, toFramesFile, type FlowGroup, type Imported }
 import { Mark3D } from '../Mark3D'
 import './flow.css'
 import { getLang, msg, num, tr, trn } from '../../i18n.mjs'
+import { FileButton } from '../FileButton'
 
 type Status = 'running' | 'done' | 'error'
 // ms: tempo da última execução; cached: veio pronto de uma execução anterior.
@@ -217,10 +218,9 @@ function ImageField({ value, options, onSet }: { value: string; options: string[
             <option key={o} value={o}>{o}</option>
           ))}
         </select>
-        <label className="btn small file nodrag">
+        <FileButton className="btn small file nodrag" onFile={f => pick(f)}>
           {tr('Choose')}
-          <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pick(e.target.files?.[0])} />
-        </label>
+        </FileButton>
       </div>
       {err && <small className="fnode-image-error">{err}</small>}
     </div>

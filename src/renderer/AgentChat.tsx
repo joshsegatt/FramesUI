@@ -706,7 +706,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
           </div>
           {/* Revisar antes ou rodar sem perguntar: o mesmo interruptor de antes, como uma escolha entre dois modos. */}
           <div className="agent-switch">
-            <button type="button" className="agent-ctl agent-run" popoverTarget="agent-run" title={tr('Plans run as soon as they are ready. The agent can only create: it never downloads, deletes or changes settings.')}>
+            <button type="button" className="agent-ctl agent-run" popoverTarget="agent-run">
               {auto ? tr('Run plans without asking') : tr('Review before running')}
               <CaretDownIcon className="caret" size={14} weight="bold" aria-hidden="true" />
             </button>
