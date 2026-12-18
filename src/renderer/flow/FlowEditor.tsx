@@ -70,8 +70,8 @@ type AnyNode = FNode | GNode
 const STORE = 'frames.flow.v2'
 // Folga do enquadramento em pixels (no React Flow 13 número é pixel, não fração); em cima e embaixo ficam as barras e o aviso.
 const FIT_PADDING = { top: 76, bottom: 76, left: 32, right: 32 }
-// Ajustar à tela não afasta além de 60%: abaixo disso o texto dos nós fica com menos de 8 px. Fluxo maior: o minimapa mostra o resto.
-const FIT = { padding: FIT_PADDING, minZoom: 0.6 }
+// Ajustar à tela não afasta além de 90%: o texto dos nós fica com pelo menos 11 px (a 67% tinha 8 e não se lia). Fluxo maior: o minimapa mostra o resto.
+const FIT = { padding: FIT_PADDING, minZoom: 0.9 }
 
 // Nomes simples, traduzidos, para os nós e campos mais usados; o resto vem do motor, em inglês.
 const TITLES: Record<string, string> = {
