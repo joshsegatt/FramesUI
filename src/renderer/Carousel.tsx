@@ -4,7 +4,7 @@
 // o texto de cada slide é desenhado aqui (carousel/render.ts), com o kit da marca, e continua editável; a prévia mostra o post num
 // celular; exportar grava 01.jpg… e a legenda numa pasta, ou tudo num .zip.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
-import { ArrowDownIcon, ArrowUpIcon, ArrowClockwiseIcon, DownloadSimpleIcon, FileZipIcon, ImagesIcon, PaletteIcon, SparkleIcon, TrashIcon, VideoCameraIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowDownIcon, ArrowUpIcon, ArrowClockwiseIcon, DownloadSimpleIcon, FileZipIcon, ImagesIcon, MinusIcon, PaletteIcon, PlusIcon, SparkleIcon, TrashIcon, VideoCameraIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import { newRun, type Run } from './queue'
 import { drawSlide, fontsReady, loadBitmap, overlayBytes, slideBytes, type Font, type SlideArt } from './carousel/render'
 import { CAROUSEL_FORMATS, LOGO_CORNERS, MAX_ITEMS, MAX_PANORAMA, MAX_SLIDES, MAX_TAGS, MIN_SLIDES, PANORAMA_OPTIONS, TEXT_ROLES } from '../engine/carousel.mjs'
@@ -265,6 +265,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
   const [brief, setBrief] = useState('')
   const [count, setCount] = useState(6)
   const [panorama, setPanorama] = useState(false)
+  const slides = Math.min(count, panorama ? MAX_PANORAMA : MAX_SLIDES)
   // O Agente mandou um tema: abre o começo com ele (um carrossel aberto fica aberto; o tema espera em "Novo carrossel").
   useEffect(() => {
     if (!start) return
@@ -645,16 +646,19 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
             <textarea value={brief} onChange={e => setBrief(e.target.value)} rows={3} maxLength={1500} placeholder={tr('e.g. 5 tips to water plants in summer, for a garden shop')} />
           </label>
           <div className="carousel-options">
-            <label className="field">
-              <span>{tr('Slides')}</span>
-              <select value={Math.min(count, panorama ? MAX_PANORAMA : MAX_SLIDES)} onChange={e => setCount(Number(e.target.value))}>
-                {Array.from({ length: (panorama ? MAX_PANORAMA : MAX_SLIDES) - MIN_SLIDES + 1 }, (_, k) => k + MIN_SLIDES).map(n => (
-                  <option key={n} value={n}>
-                    {num(n)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="field">
+              <span id="carousel-slides">{tr('Slides')}</span>
+              {/* Menos e mais em vez de uma lista de 18 números. */}
+              <div className="stepper" role="group" aria-labelledby="carousel-slides">
+                <button className="btn small icon-only" onClick={() => setCount(Math.max(MIN_SLIDES, slides - 1))} disabled={slides <= MIN_SLIDES} aria-label={tr('Fewer slides')}>
+                  <MinusIcon size={14} weight="bold" />
+                </button>
+                <output aria-live="polite">{num(slides)}</output>
+                <button className="btn small icon-only" onClick={() => setCount(Math.min(panorama ? MAX_PANORAMA : MAX_SLIDES, slides + 1))} disabled={slides >= (panorama ? MAX_PANORAMA : MAX_SLIDES)} aria-label={tr('More slides')}>
+                  <PlusIcon size={14} weight="bold" />
+                </button>
+              </div>
+            </div>
             <div className="field">
               <span>{tr('Format')}</span>
               <div className="tabs slide" role="group" aria-label={tr('Format')} style={{ '--i': FORMATS.indexOf(format), '--n': FORMATS.length } as CSSProperties}>
@@ -694,8 +698,9 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
               )}
             </div>
           </div>
-          <label className="carousel-check" title={tr('One wide picture cut into the slides, so swiping feels like moving along one landscape. Up to {0} slides.', num(MAX_PANORAMA))}>
-            <input type="checkbox" checked={panorama} onChange={e => setPanorama(e.target.checked)} />
+          <label className="carousel-check switch" title={tr('One wide picture cut into the slides, so swiping feels like moving along one landscape. Up to {0} slides.', num(MAX_PANORAMA))}>
+            <input type="checkbox" role="switch" checked={panorama} onChange={e => setPanorama(e.target.checked)} />
+            <span className="track" aria-hidden="true" />
             {tr('Continuous panorama across the slides')}
           </label>
           {brandBlock}
@@ -957,12 +962,14 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                   </select>
                 </label>
               </div>
-              <label className="carousel-check">
-                <input type="checkbox" checked={doc.counter !== false} onChange={e => editDoc(d => ({ ...d, counter: e.target.checked }))} />
+              <label className="carousel-check switch">
+                <input type="checkbox" role="switch" checked={doc.counter !== false} onChange={e => editDoc(d => ({ ...d, counter: e.target.checked }))} />
+                <span className="track" aria-hidden="true" />
                 {tr('Slide number in the corner (1/10)')}
               </label>
-              <label className="carousel-check">
-                <input type="checkbox" checked={!!doc.brand} onChange={e => editDoc(d => ({ ...d, brand: e.target.checked, ...(e.target.checked && kit ? { font: FONT_OF[kit.type] } : {}) }))} />
+              <label className="carousel-check switch">
+                <input type="checkbox" role="switch" checked={!!doc.brand} onChange={e => editDoc(d => ({ ...d, brand: e.target.checked, ...(e.target.checked && kit ? { font: FONT_OF[kit.type] } : {}) }))} />
+                <span className="track" aria-hidden="true" />
                 {tr('Use the brand kit')}
               </label>
               {doc.brand ? brandBlock : null}

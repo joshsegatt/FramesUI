@@ -222,7 +222,7 @@ export function Templates({ boot, onUse, onNodes, onExtension }: Props) {
                     </button>
                   ) : (
                     <button className="btn small" onClick={() => onNodes(t.name, t.title)} title={t.appReason ?? undefined}>
-                      {tr('Open in nodes')}
+                      {tr('View nodes')}
                     </button>
                   )}
                 </div>

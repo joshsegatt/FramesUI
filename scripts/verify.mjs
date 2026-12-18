@@ -235,7 +235,7 @@ try {
   {
     const lib = await js('window.api.library()')
     if (!lib.auto) throw new Error('Salvar automaticamente deveria vir ligado.')
-    const salvo = await js('[...document.querySelectorAll(".result figcaption > .btn")].find(b => b.innerText.trim() === "Salvo")?.title ?? ""')
+    const salvo = await js('document.querySelector(".caption-saved")?.title ?? ""')
     const arquivo = /^Salvo em (.+)\. Clique/.exec(salvo)?.[1] ?? ''
     console.log('pasta de resultados:', lib.folder, '|', arquivo)
     if (!/[\\/]Imagens[\\/]\d{4}-\d{2}[\\/]\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}/.test(arquivo) || !existsSync(arquivo)) throw new Error('A imagem gerada deveria estar salva na pasta de resultados, em Imagens e na pasta do mês: ' + salvo)

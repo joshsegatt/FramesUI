@@ -1476,6 +1476,17 @@ export function App() {
             <Icon>{icons.sliders}</Icon>
           </h2>
         )}
+        {/* O painel é a próxima geração, não o resultado aberto: dito em uma linha, com o atalho para trazer as configurações dele. */}
+        {!editOpen && current && !live && !photo && !current.tool && (
+          <p className="panel-next">
+            {isVideo ? tr('For the next video.') : tr('For the next image.')}{' '}
+            {current.params && (
+              <button className="link" onClick={() => useSettings(current)}>
+                {tr('Use the ones from this result')}
+              </button>
+            )}
+          </p>
+        )}
         {editOpen && editor ? (
           <div className="field">
             <span>{tr('Model')}</span>
@@ -2749,6 +2760,15 @@ export function App() {
                     <span className="caption-meta">
                       {current.model && `${modelLabel(current.model)} · `}
                       {facts(current)}
+                      {current.saved && (
+                        <>
+                          {' · '}
+                          <button className="link caption-saved" onClick={() => window.api.reveal(current.file)} title={tr('Saved in {0}. Click to show it in the folder.', current.saved)}>
+                            <Icon size={13}>{icons.check}</Icon>
+                            {tr('Saved')}
+                          </button>
+                        </>
+                      )}
                     </span>
                     {current.lettering && (
                       // Modo Texto: o que o modelo de visão leu no resultado.
@@ -2841,16 +2861,13 @@ export function App() {
                             {tr('Variation')}
                           </button>
                         )}
-                        {/* Salvar: na pasta da pessoa (com o salvar automático ligado, já vem salvo); salvo, abre a pasta no arquivo. */}
-                        <button
-                          className="btn small"
-                          aria-pressed={!!current.saved}
-                          onClick={() => (current.saved ? window.api.reveal(current.file) : void saveResult(current))}
-                          title={current.saved ? tr('Saved in {0}. Click to show it in the folder.', current.saved) : tr('Save in your results folder')}
-                        >
-                          <Icon size={15}>{current.saved ? icons.check : icons.download}</Icon>
-                          {current.saved ? tr('Saved') : tr('Save')}
-                        </button>
+                        {/* Salvar: na pasta da pessoa. Já salvo (o padrão, com o salvar automático), vira um aviso na ficha técnica. */}
+                        {!current.saved && (
+                          <button className="btn small" onClick={() => void saveResult(current)} title={tr('Save in your results folder')}>
+                            <Icon size={15}>{icons.download}</Icon>
+                            {tr('Save')}
+                          </button>
+                        )}
                         <button className="btn small" aria-pressed={!!current.fav} onClick={() => toggleFav(current)}>
                           <Icon size={15} weight={current.fav ? 'fill' : 'duotone'}>
                             {icons.star}
@@ -2901,7 +2918,7 @@ export function App() {
                 <div className="hero cover">
                   {app!.thumb && <img src={app!.thumb} alt="" />}
                   <h2>{app!.title}</h2>
-                  {app!.summary && <p>{app!.summary}</p>}
+                  {/* A descrição do fluxo (texto do motor) fica só no painel, em letra pequena. */}
                 </div>
               ) : (
                 <div className="hero">
@@ -2986,8 +3003,9 @@ export function App() {
               />
               <div className="composer-row">
                 {/* Referências: a foto entra pelo campo de texto; a lista e o que guardar de cada uma ficam no painel. */}
-                {!isVideo && !editOpen && !appActive && level === 'basic' && refs.length < MAX_REFS && (
-                  <FileButton className="btn outline file composer-ref" onFile={f => pickRef(f)}>
+                {/* No Avançado também: as referências vivem no Básico, então a foto escolhida volta o painel para lá. */}
+                {!isVideo && !editOpen && !appActive && refs.length < MAX_REFS && (
+                  <FileButton className="btn outline file composer-ref" onFile={f => (setLevel('basic'), pickRef(f))}>
                     <Icon size={17} weight="bold">{icons.plus}</Icon>
                     {tr('Reference')}
                   </FileButton>
