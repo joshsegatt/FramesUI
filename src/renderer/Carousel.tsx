@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, ArrowClockwiseIcon, DownloadSimpleIcon, FileZipIcon, ImagesIcon, PaletteIcon, SparkleIcon, TrashIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import { newRun, type Run } from './queue'
-import { drawSlide, loadBitmap, slideBytes, type Font, type SlideArt } from './carousel/render'
+import { drawSlide, fontsReady, loadBitmap, slideBytes, type Font, type SlideArt } from './carousel/render'
 import { CAROUSEL_FORMATS, LOGO_CORNERS, MAX_ITEMS, MAX_PANORAMA, MAX_SLIDES, MAX_TAGS, MIN_SLIDES, PANORAMA_OPTIONS, TEXT_ROLES } from '../engine/carousel.mjs'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { BrandKit, CarouselDoc, CarouselFormat, CarouselSlide, EditInfo, Entry, RefKind, SlideRole, TypeTheme } from './frames.d.ts'
@@ -125,7 +125,7 @@ function SlideCanvas({ slide, doc, brand, width, label, at }: { slide: CarouselS
   useEffect(() => {
     let live = true
     const t = setTimeout(async () => {
-      const [image, coverImg] = await Promise.all([slide.file ? bitmapOf(slide.file, at(slide.file)) : null, cover ? bitmapOf(cover, at(cover)) : null])
+      const [image, coverImg] = await Promise.all([slide.file ? bitmapOf(slide.file, at(slide.file)) : null, cover ? bitmapOf(cover, at(cover)) : null, fontsReady()])
       const c = ref.current
       if (!live || !c) return
       const full = new OffscreenCanvas(w, h)

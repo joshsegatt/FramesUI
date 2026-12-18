@@ -31,8 +31,10 @@ export interface SlideArt {
 
 const SANS = "'Geist', 'Segoe UI', sans-serif"
 const SERIF = "Georgia, 'Times New Roman', serif"
-// A condensada pesada: a Bahnschrift vem no Windows 10 e 11; a Impact fica de reserva.
-const CONDENSED = "'Bahnschrift Condensed', Impact, 'Arial Narrow', sans-serif"
+// A condensada pesada (Anton) e a serifa fina de revista (Instrument Serif) vêm com o app (OFL, NOTICE.md); a Bahnschrift e a
+// Georgia, do Windows, ficam de reserva para as letras que elas não têm (cirílico, japonês, chinês).
+const CONDENSED = "'Anton', 'Bahnschrift Condensed', Impact, 'Arial Narrow', sans-serif"
+const DISPLAY_SERIF = "'Instrument Serif', Georgia, 'Times New Roman', serif"
 /**
  * Cada tipografia, no jeito dos carrosséis que mais circulam (referências do dono, 2026-12-18): título grande, alinhado à esquerda,
  * linhas juntas (lead) e letras um pouco mais próximas (track, em fração do tamanho); a condensada em maiúsculas. em: como sai a
@@ -42,9 +44,9 @@ const CONDENSED = "'Bahnschrift Condensed', Impact, 'Arial Narrow', sans-serif"
 const TYPE: Record<Font, { head: string; headWeight: string; body: string; upper?: boolean; lead: number; track: number; em: 'color' | 'serif' }> = {
   geist: { head: SANS, headWeight: '800', body: SANS, lead: 1.0, track: -0.035, em: 'color' },
   serif: { head: SERIF, headWeight: '700', body: SERIF, lead: 1.04, track: -0.015, em: 'serif' },
-  bold: { head: CONDENSED, headWeight: '700', body: SANS, upper: true, lead: 0.92, track: 0, em: 'color' },
-  elegant: { head: SERIF, headWeight: 'italic 400', body: SANS, lead: 1.02, track: -0.015, em: 'color' },
-  editorial: { head: CONDENSED, headWeight: '700', body: SANS, upper: true, lead: 0.95, track: 0, em: 'serif' },
+  bold: { head: CONDENSED, headWeight: '400', body: SANS, upper: true, lead: 0.98, track: 0.005, em: 'color' },
+  elegant: { head: DISPLAY_SERIF, headWeight: 'italic 400', body: SANS, lead: 0.98, track: -0.01, em: 'color' },
+  editorial: { head: CONDENSED, headWeight: '400', body: SANS, upper: true, lead: 0.98, track: 0.005, em: 'serif' },
 }
 /** A fonte do canvas de um tamanho e peso: peso 700 ou mais é o título (a família e o peso do tema); o resto, o texto menor. */
 const fontOf = (font: Font, size: number, weight: number) => {
@@ -52,7 +54,15 @@ const fontOf = (font: Font, size: number, weight: number) => {
   return weight >= 700 ? `${t.headWeight} ${size}px ${t.head}` : `${weight} ${size}px ${t.body}`
 }
 /** A fonte da palavra em destaque na tipografia que a troca pela serifa itálica. */
-const emFont = (font: Font, size: number) => `italic ${font === 'serif' ? 700 : 400} ${Math.round(size * (TYPE[font].upper ? 1.02 : 1))}px ${SERIF}`
+const emFont = (font: Font, size: number) => (font === 'serif' ? `italic 700 ${size}px ${SERIF}` : `italic 400 ${Math.round(size * (TYPE[font].upper ? 1.08 : 1))}px ${DISPLAY_SERIF}`)
+
+/**
+ * As fontes do app carregadas antes de desenhar: o canvas não espera a fonte como a página, e o primeiro slide sairia na
+ * reserva. Uma vez só; falha (arquivo que não abriu) desenha com a reserva.
+ */
+let fontsLoad: Promise<unknown> | null = null
+export const fontsReady = () =>
+  (fontsLoad ??= Promise.all(["400 40px 'Anton'", "400 40px 'Instrument Serif'", "italic 400 40px 'Instrument Serif'", "800 40px 'Geist'", "500 40px 'Geist'"].map(f => document.fonts.load(f))).catch(() => {}))
 /** Liga a fonte no canvas, com o espaço entre letras do título (o texto menor fica sem). */
 function useFont(g: CanvasRenderingContext2D, font: Font, size: number, weight: number) {
   g.font = fontOf(font, size, weight)
@@ -348,6 +358,7 @@ function drawOp(g: CanvasRenderingContext2D, op: Op, c: { text: string; accent: 
 
 /** O slide pronto para o Instagram: JPEG de alta qualidade (ou PNG), na largura de 1080. */
 export async function slideBytes(art: SlideArt, w: number, h: number, type: 'image/jpeg' | 'image/png' = 'image/jpeg'): Promise<Uint8Array> {
+  await fontsReady()
   const c = new OffscreenCanvas(w, h)
   drawSlide(c.getContext('2d') as unknown as CanvasRenderingContext2D, art, w, h)
   const blob = await c.convertToBlob({ type, quality: 0.92 })
