@@ -34,8 +34,8 @@ interface Props {
   boot: BootInfo
   langSetting: string
   changeLang: (next: string) => void
-  translate: { on: boolean; ready: boolean }
-  setTranslate: Dispatch<SetStateAction<{ on: boolean; ready: boolean }>>
+  translate: { on: boolean; enhance: boolean; ready: boolean }
+  setTranslate: Dispatch<SetStateAction<{ on: boolean; enhance: boolean; ready: boolean }>>
   agentWeb: boolean
   setAgentWeb: Dispatch<SetStateAction<boolean>>
   memoryBusy: boolean
@@ -78,6 +78,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
       tab: 'general',
       text: [sections.lang, tr('Translate to English'), tr('The models follow English best. The translation is done on your computer, by a model you already have, and the result shows the English text.')],
     },
+    { id: 'enhance', tab: 'general', text: [sections.lang, tr('Improve prompt'), tr('A local model rewrites short prompts into a full description in the way each image model reads best. Text in quotes stays as written, and the result shows the prompt that was used.')] },
     { id: 'folder', tab: 'general', text: [sections.library, tr('Results folder'), library?.folder ?? '', tr('Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.')] },
     { id: 'auto-save', tab: 'general', text: [sections.library, tr('Save every result automatically'), tr('Every image, video and GIF you make goes to this folder.'), tr('Only what you save with the Save button goes to this folder. Everything stays in the History either way.')] },
     { id: 'by-month', tab: 'general', text: [sections.library, tr('One folder per month'), tr('Inside Images, Videos and GIFs, a folder for each month.')] },
@@ -157,7 +158,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
           {typed && found.size === 0 && <p className="set-none">{tr('No setting matches “{0}”.', typed)}</p>}
 
           {/* Geral */}
-          <section className="set-section" hidden={!any('lang', 'translate')}>
+          <section className="set-section" hidden={!any('lang', 'translate', 'enhance')}>
             {tabLabel('general', sections.lang)}
             <h2>{sections.lang}</h2>
             <div className="set-card">
@@ -189,6 +190,20 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
                 onChange={on => {
                   setTranslate(t => ({ ...t, on }))
                   window.api.setTranslate(on).catch(err => setError(message(err)))
+                }}
+              />
+              <Toggle
+                hidden={!show('enhance')}
+                label={tr('Improve prompt')}
+                desc={
+                  translate.ready
+                    ? tr('A local model rewrites short prompts into a full description in the way each image model reads best. Text in quotes stays as written, and the result shows the prompt that was used.')
+                    : tr('None of the models on this computer can translate yet. Download Z-Image-Turbo or Krea-2 on the Models page: they bring one that can.')
+                }
+                checked={translate.enhance}
+                onChange={on => {
+                  setTranslate(t => ({ ...t, enhance: on }))
+                  window.api.setEnhance(on).catch(err => setError(message(err)))
                 }}
               />
             </div>

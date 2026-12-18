@@ -52,6 +52,8 @@ export interface Entry {
   prompt: string
   /** O que o modelo recebeu, quando o texto foi traduzido. */
   english?: string
+  /** english é o pedido reescrito por Melhorar o pedido, não só traduzido. */
+  enhanced?: boolean
   seed: number
   steps: number
   cfg: number
@@ -189,6 +191,8 @@ export interface GenerateParams {
   lora: { name: string; strength: number } | null
   /** Fluxo pronto (modelo atual); sem ele, usa o checkpoint em model. */
   template?: string | null
+  /** Melhorar o prompt neste pedido (só vale nos fluxos medidos, canImprove). */
+  enhance?: boolean
   strength?: number
   image?: Uint8Array | null
   imageName?: string | null
@@ -404,7 +408,7 @@ export interface AgentMessage {
 export type ToolSource = { file: string } | { image: Uint8Array; name: string; width: number; height: number }
 
 /** Andamento de um pedido das abas Imagem e Vídeo. start: saiu da fila e começou a rodar. */
-export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translating' } | { type: 'checking' } | { type: 'stage'; stage: 'load' | 'finish' } | { type: 'progress'; done: number; total: number } | { type: 'preview'; src: string })
+export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translating'; improve?: boolean } | { type: 'checking' } | { type: 'stage'; stage: 'load' | 'finish' } | { type: 'progress'; done: number; total: number } | { type: 'preview'; src: string })
 
 type Unsubscribe = () => void
 
@@ -449,8 +453,9 @@ declare global {
       generate(run: string, params: GenerateParams): Promise<Entry[]>
       imageModels(): Promise<ImageModel[]>
       /** Tradução do pedido para o inglês: ligada em Ajustes e com um modelo no PC que traduz. */
-      translator(): Promise<{ on: boolean; ready: boolean }>
+      translator(): Promise<{ on: boolean; enhance: boolean; ready: boolean }>
       setTranslate(on: boolean): Promise<void>
+      setEnhance(on: boolean): Promise<void>
       setMemory(setting: MemorySetting): Promise<BootInfo>
       extensions(): Promise<ExtensionInfo[]>
       installExtension(id: string): Promise<{ list: ExtensionInfo[]; boot: BootInfo }>

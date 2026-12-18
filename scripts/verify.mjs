@@ -673,6 +673,33 @@ try {
     console.log('Z-Image Turbo Int8:', await js('document.querySelector(".error")?.innerText ?? document.querySelector(".caption-meta").innerText'))
     if (await js('!!document.querySelector(".error")')) throw new Error('Geração com o Z-Image Turbo falhou.')
     await shot('30-z-image')
+
+    // Melhorar o prompt: a chave aparece com o Z-Image (fluxo medido), liga, gera, e a legenda mostra o prompt melhorado.
+    // O ajuste volta a como estava no fim.
+    const enhanceWas = await js('window.api.translator().then(t => t.enhance)')
+    try {
+      await waitFor('chave Melhorar o prompt', '!!document.querySelector(".panel [data-enhance] input") && /Melhorar o prompt/.test(document.querySelector(".panel [data-enhance]").innerText)', 10)
+      if (await js('document.querySelector(".panel [data-enhance] input").disabled')) throw new Error('Melhorar o prompt desligado: nenhum modelo de texto no PC.')
+      await js(`(() => { const i = document.querySelector('.panel [data-enhance] input'); if (!i.checked) i.click() })()`)
+      await waitFor('Melhorar o prompt ligado', 'document.querySelector(".panel [data-enhance] input").checked', 5)
+      await js('document.querySelector(".panel [data-enhance]").scrollIntoView({ block: "center" })')
+      await sleep(300)
+      await shot('30a-melhorar-prompt')
+      const beforeE = await generate('lanterna velha numa mesa de madeira')
+      await waitFor('imagem com o prompt melhorado', `!!document.querySelector(".result img") && document.querySelector(".result img").src !== ${JSON.stringify(beforeE)} || !!document.querySelector(".error")`, 900)
+      await sleep(1200)
+      if (await js('!!document.querySelector(".error")')) throw new Error(`Geração com Melhorar o prompt falhou: ${await js('document.querySelector(".error").innerText')}`)
+      const improvedCaption = await js('document.querySelector(".caption-english")?.innerText ?? ""')
+      console.log('prompt melhorado:', improvedCaption)
+      if (!/^Prompt melhorado: \S/.test(improvedCaption) || improvedCaption.split(' ').length < 12) throw new Error(`A legenda deveria mostrar o prompt melhorado, veio: ${improvedCaption}`)
+      await shot('30b-prompt-melhorado')
+    } finally {
+      // O ajuste volta a como estava mesmo se algo acima falhar: pela chave (a tela acompanha) e direto, se a chave sumiu.
+      await js(`(() => { const i = document.querySelector('.panel [data-enhance] input'); if (i && i.checked !== ${JSON.stringify(enhanceWas)}) i.click() })()`)
+      await sleep(300)
+      await js(`window.api.setEnhance(${JSON.stringify(enhanceWas)})`)
+    }
+    if ((await js('window.api.translator().then(t => t.enhance)')) !== enhanceWas) throw new Error('O ajuste Melhorar o prompt não voltou a como estava.')
   } else console.log('Z-Image Turbo Int8: não baixado, geração com modelo atual pulada')
   await choose(checkpoint)
 

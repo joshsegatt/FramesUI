@@ -1109,5 +1109,11 @@
   "Silk in the wind": "風になびくシルク",
   "Coastal drive": "海沿いのドライブ",
   "Amber perfume": "アンバーの香水",
-  "Jellyfish of light": "光のクラゲ"
+  "Jellyfish of light": "光のクラゲ",
+  "Improve prompt": "プロンプトを改善",
+  "No model on this computer can do this yet.": "このコンピューターにはまだこれができるモデルがありません。",
+  "Improved prompt: {0}": "改善したプロンプト：{0}",
+  "A local model rewrites short prompts into a full description in the way each image model reads best. Text in quotes stays as written, and the result shows the prompt that was used.": "ローカルモデルが短いプロンプトを、各画像モデルが最もよく理解できる詳しい説明に書き直します。引用符内のテキストはそのまま残り、結果には使ったプロンプトが表示されます。",
+  "Improving the prompt": "プロンプトを改善中",
+  "A local model writes the full description. Text in quotes stays as is.": "ローカルモデルが詳しい説明を書きます。引用符内はそのままです。"
 }

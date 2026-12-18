@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('api', {
   imageModels: call('frames:image-models'),
   translator: call('frames:translator'),
   setTranslate: call('frames:set-translate'),
+  setEnhance: call('frames:set-enhance'),
   setMemory: call('frames:set-memory'),
   extensions: call('frames:extensions'),
   installExtension: call('frames:extension-install'),

@@ -1128,5 +1128,11 @@
   "Silk in the wind": "Soie dans le vent",
   "Coastal drive": "Route côtière",
   "Amber perfume": "Parfum ambré",
-  "Jellyfish of light": "Méduse de lumière"
+  "Jellyfish of light": "Méduse de lumière",
+  "Improve prompt": "Améliorer le prompt",
+  "No model on this computer can do this yet.": "Aucun modèle de cet ordinateur ne peut encore le faire.",
+  "Improved prompt: {0}": "Prompt amélioré : {0}",
+  "A local model rewrites short prompts into a full description in the way each image model reads best. Text in quotes stays as written, and the result shows the prompt that was used.": "Un modèle local réécrit les prompts courts en une description complète, de la façon que chaque modèle d’image comprend le mieux. Le texte entre guillemets reste tel quel, et le résultat montre le prompt utilisé.",
+  "Improving the prompt": "Amélioration du prompt",
+  "A local model writes the full description. Text in quotes stays as is.": "Un modèle local écrit la description complète. Le texte entre guillemets ne change pas."
 }

@@ -21,6 +21,7 @@ Click a card under **Styles**: Editorial, Cinema, Product, Analog, Anime or Mono
 - **Count**: how many images at once, up to 4.
 - **Style**: the same styles as the cards.
 - **Translate prompt**: what you write in your language goes to the model in English, translated on your computer.
+- **Improve prompt**: a short prompt becomes a full description for the chosen model, written on your computer. Text between quotes stays as you wrote it. See [Write a good prompt](./prompts#let-framesui-write-the-details).
 - **Open in the workflow editor**: the result, or the model's ready-made workflow, as nodes in the **Workflow** tab.
 - **Input image**: the model starts from your picture instead of from scratch. **Strength** says how much it may change: low keeps the image, high changes almost everything.
 

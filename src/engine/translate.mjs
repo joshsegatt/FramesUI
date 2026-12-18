@@ -48,7 +48,7 @@ export function needsEnglish(text, { ui, chinese = false }) {
 }
 
 /** Troca cada trecho entre aspas por uma marca, para a tradução não mexer nele. @param {string} text */
-function hideQuotes(text) {
+export function hideQuotes(text) {
   /** @type {string[]} */
   const quotes = []
   return { text: text.replace(/"[^"\n]+"|“[^”\n]+”|«[^»\n]+»|「[^」\n]+」/g, q => `[T${quotes.push(q)}]`), quotes }
