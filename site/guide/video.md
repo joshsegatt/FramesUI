@@ -4,14 +4,15 @@ description: Format, quality, duration, first frame and sound in FramesUI videos
 
 # Video
 
-Two models, two uses: **Wan 2.2 5B** for everyday video, and **LTX 2.3** when you want sound or more finish.
+Three models: **Wan 2.2 5B** for everyday video, **LTX 2.3** when you want sound or more finish, and **Causal Forcing** for a fast image-to-video draft.
 
 | Model | Download | Good for |
 |---|---|---|
 | Wan 2.2 5B | 16.9 GB | Text to video and image to video. Lighter |
 | LTX 2.3 | 44 GB | Text or image to video, **with sound** |
+| Causal Forcing | 12.7 GB | Image to video at 480p, up to 5 seconds, no sound. About twice as fast as LTX 2.3 (24 s against 46 s for 5 seconds on an RTX 5070 Ti), but it follows the description less: good to try a movement before the final video |
 
-Choose it in **Video model**, in the panel. LTX opens as a [template](./templates), with its own controls.
+Choose it in **Video model**, in the panel. LTX and Causal Forcing open as a [template](./templates), with their own controls.
 
 ## Settings
 

@@ -23,6 +23,7 @@
     "cli": "node src/cli/main.mjs",
     "verify:agent": "vite build && node scripts/verify-agent.mjs",
     "verify:carousel": "vite build && node scripts/verify-carousel.mjs",
+    "verify:light": "vite build && node scripts/verify-light.mjs",
     "verify:amd": "vite build && node scripts/verify-amd.mjs",
     "eval:agent": "node scripts/eval-agent.mjs",
     "eval:image": "node scripts/eval-image.mjs",

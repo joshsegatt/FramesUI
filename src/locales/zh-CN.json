@@ -1168,5 +1168,6 @@
   "The text changed after the video was made. Make the video again.": "视频生成后文字已更改。请重新生成视频。",
   "Turn this slide into a 5-second video (LTX-2.3)": "把这张幻灯片变成 5 秒视频（LTX-2.3）",
   "Use the still picture again": "改回静态图片",
-  "Video of slide {0}": "第 {0} 张幻灯片的视频"
+  "Video of slide {0}": "第 {0} 张幻灯片的视频",
+  "Causal Forcing · fast image to video, 480p": "Causal Forcing · 快速图生视频，480p"
 }

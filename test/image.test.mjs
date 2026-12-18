@@ -114,3 +114,23 @@ test('versão da placa: o leitor de texto int8 do vídeo Wan vale em toda placa,
   const m = forCard({ name: 'umt5_xxl_fp8_e4m3fn_scaled.safetensors', url: 'x', directory: 'text_encoders' }, cardKinds('NVIDIA GeForce RTX 3060', 12), 'video_wan2_2_5B_ti2v')
   assert.equal(m.name, 'umt5_xxl_int8_convrot.safetensors', 'quem ainda não tem o vídeo já baixa o int8')
 })
+
+test('Mage-Flow: o leitor de texto bf16 vira o Qwen3-VL 4B fp8 que o Agente já baixou', () => {
+  const disk = new Set(['text_encoders/qwen3vl_4b_fp8_scaled.safetensors'])
+  const swaps = lighterSwaps((folder, file) => disk.has(`${folder}/${file}`))
+  assert.equal(swaps['qwen3vl_4b_bf16.safetensors'], 'qwen3vl_4b_fp8_scaled.safetensors')
+  const template = { nodes: [{ type: 'CLIPLoader', widgets_values: ['qwen3vl_4b_bf16.safetensors', 'mage', 'default'] }] }
+  assert.deepEqual(withLighter(template, swaps).nodes[0].widgets_values, ['qwen3vl_4b_fp8_scaled.safetensors', 'mage', 'default'])
+  disk.add('text_encoders/qwen3vl_4b_bf16.safetensors')
+  assert.equal(lighterSwaps((folder, file) => disk.has(`${folder}/${file}`))['qwen3vl_4b_bf16.safetensors'], undefined, 'com o bf16 no PC, vale o bf16')
+})
+
+test('Mage-Flow Turbo na aba Imagem: o nó de texto entrega o latente; tamanho e lote vão nele, e imagem de entrada é recusada', () => {
+  const info = JSON.parse(readFileSync(new URL('./fixtures/catalog.json', import.meta.url), 'utf8'))
+  const template = JSON.parse(readFileSync(new URL('./fixtures/comfy/image_mage_flow_turbo_t2i_int8.json', import.meta.url), 'utf8'))
+  const { prompt } = imagePrompt(template, info, { prompt: 'um farol', width: 1024, height: 1280, batch: 2, seed: 5 })
+  const [text] = Object.values(prompt).filter(n => n.class_type === 'TextEncodeMageFlowEdit')
+  assert.equal(text.inputs.prompt, 'um farol')
+  assert.deepEqual([text.inputs.width, text.inputs.height, text.inputs.batch_size], [1024, 1280, 2])
+  assert.throws(() => imagePrompt(template, info, { prompt: 'x', width: 1024, height: 1024, batch: 1, seed: 1, image: 'a.png' }), /does not accept an input image/)
+})

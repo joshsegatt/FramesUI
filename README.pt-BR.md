@@ -119,7 +119,7 @@ Adicione até três fotos em **Referências**, na aba **Imagem**, e diga o que m
 
 ### Vídeo
 
-Texto para vídeo e imagem para vídeo com o Wan 2.2 ou, com som, o LTX 2.3, em formato widescreen, vertical ou quadrado. Uma imagem inicial vira o primeiro quadro. **Fazer GIF** transforma um vídeo em GIF ou WebP animado, sem som, para mandar em qualquer lugar.
+Texto para vídeo e imagem para vídeo com o Wan 2.2 ou, com som, o LTX 2.3, em formato widescreen, vertical ou quadrado; o Causal Forcing faz um rascunho rápido de imagem para vídeo em 480p. Uma imagem inicial vira o primeiro quadro. **Fazer GIF** transforma um vídeo em GIF ou WebP animado, sem som, para mandar em qualquer lugar.
 
 <img src="site/public/media/pt-BR/video.jpg" alt="Vídeo gerado" width="100%">
 

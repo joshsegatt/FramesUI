@@ -1168,5 +1168,6 @@
   "The text changed after the video was made. Make the video again.": "動画を作った後に文字が変わりました。動画を作り直してください。",
   "Turn this slide into a 5-second video (LTX-2.3)": "このスライドを 5 秒の動画にする（LTX-2.3）",
   "Use the still picture again": "静止画に戻す",
-  "Video of slide {0}": "スライド {0} の動画"
+  "Video of slide {0}": "スライド {0} の動画",
+  "Causal Forcing · fast image to video, 480p": "Causal Forcing · 高速な画像から動画、480p"
 }

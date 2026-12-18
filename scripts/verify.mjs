@@ -956,8 +956,16 @@ try {
   await sleep(800)
   console.log('vídeo:', await js('(document.querySelector(".notice h1") ?? document.querySelector(".panel .model-card b")).innerText'))
   await shot('21-video')
-  // Sem o modelo, o painel continua na página (invisível, com o cartão do Wan): quem decide é o aviso de download.
-  if (await js('!document.querySelector(".notice h1") && !!document.querySelector(".panel .model-card b")')) {
+  // Quem decide se o Wan está no PC são os arquivos dele no disco: com um vídeo no Histórico (o LTX, o Causal Forcing), a aba mostra
+  // o vídeo em vez do aviso de download, e o painel do Wan fica sem poder gerar.
+  const wanTemplate = JSON.parse(readFileSync(path.join(enginePaths(framesHome()).engine, '.venv', 'Lib', 'site-packages', 'comfyui_workflow_templates_json', 'templates', 'video_wan2_2_5B_ti2v.json'), 'utf8'))
+  /** @type {{ name: string, directory: string }[]} */
+  const wanFiles = []
+  const walk = (/** @type {any} */ o) => (Array.isArray(o) ? o.forEach(walk) : o && typeof o === 'object' ? (Array.isArray(o.models) && wanFiles.push(...o.models), Object.values(o).forEach(walk)) : null)
+  walk(wanTemplate)
+  const wanReady = wanFiles.length > 0 && wanFiles.every(m => existsSync(path.join(enginePaths(framesHome()).data, 'models', m.directory, m.name)))
+  console.log('Wan 2.2 5B no PC:', wanReady)
+  if (wanReady) {
     // Modelo instalado: gera um vídeo curto de verdade (Rascunho, 2 s).
     await js(`(() => {
       const t = document.querySelector('.composer textarea')

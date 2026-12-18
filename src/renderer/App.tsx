@@ -114,6 +114,8 @@ const VIDEO_TEMPLATE = 'video_wan2_2_5B_ti2v'
 const VIDEO_APPS = [
   { name: 'video_ltx2_3_t2v', label: msg('LTX 2.3 · text to video, with sound') },
   { name: 'video_ltx2_3_i2v', label: msg('LTX 2.3 · image to video, with sound') },
+  // Causal Forcing (Wan 2.1 1.3B destilado, Apache-2.0): 480p em 24 s contra 46 s do LTX na RTX 5070 Ti, até 5 s, sem som; segue menos o pedido.
+  { name: 'video_causal_forcing_i2v', label: msg('Causal Forcing · fast image to video, 480p') },
 ]
 
 const SAMPLER_NAMES: Record<string, string> = {
@@ -694,7 +696,7 @@ export function App() {
                 add,
                 negative,
                 format: appHas('format') ? appFormat : undefined,
-                seconds: appHas('duration') ? appSeconds : undefined,
+                seconds: appHas('duration') ? Math.min(appSeconds, appMaxSeconds) : undefined,
                 seed: seed === '' ? null : Number(seed),
               }
         const images: AppRequest['images'] =
@@ -1333,6 +1335,7 @@ export function App() {
 
   // Arrastar ou colar uma foto: abre no palco, ou entra onde a aba pede uma imagem (primeiro quadro do vídeo, fluxo aberto).
   const appSlots = appActive ? app!.controls.filter(c => c.kind === 'image') : []
+  const appMaxSeconds = (appActive && app!.controls.find(c => c.kind === 'duration')?.max) || 10
   const dropText = !boot || (view !== 'image' && view !== 'video') || videoGate
     ? null
     : appSlots.length
@@ -1602,9 +1605,10 @@ export function App() {
             {appHas('duration') && (
               <label className="field">
                 <span>
-                  {tr('Duration')} <output>{appSeconds}s</output>
+                  {tr('Duration')} <output>{Math.min(appSeconds, appMaxSeconds)}s</output>
                 </span>
-                <input type="range" min={1} max={10} value={appSeconds} onChange={e => setAppSeconds(Number(e.target.value))} style={fill(appSeconds, 1, 10)} />
+                {/* O teto vem do fluxo (o Causal Forcing para em 5 s); sem teto, 10. */}
+                <input type="range" min={1} max={appMaxSeconds} value={Math.min(appSeconds, appMaxSeconds)} onChange={e => setAppSeconds(Number(e.target.value))} style={fill(Math.min(appSeconds, appMaxSeconds), 1, appMaxSeconds)} />
                 <small>{tr('More seconds take much longer to generate.')}</small>
               </label>
             )}
