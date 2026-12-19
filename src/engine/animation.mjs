@@ -1,9 +1,10 @@
 // @ts-check
 // Animação a partir de um vídeo do histórico: GIF ou WebP animado, sem som, num tamanho menor que o vídeo.
 // - WebP: tudo no motor (LoadVideo -> GetVideoComponents -> ImageScale -> SaveAnimatedWEBP, no fps do vídeo).
-// - GIF: o motor não tem nó de GIF. Ele entrega os quadros (PreviewImage) e o GIF é montado aqui, sem dependência:
+// - GIF: o ComfyUI não tem nó de GIF. Ele entrega os quadros (PreviewImage) e o GIF é montado aqui, sem dependência:
 //   uma paleta só para o clipe inteiro (corte pela mediana num histograma de 15 bits), para as cores não piscarem de um
 //   quadro para outro; pontilhado ordenado 4x4, que não "anda" entre quadros como o de difusão de erro; e LZW.
+//   No Frames Engine, o nó FramesSaveGIF faz o mesmo GIF, byte a byte, dentro do motor (gifNode): os quadros não saem como PNG.
 
 export const LOOP_FORMATS = /** @type {const} */ (['gif', 'webp'])
 /** @typedef {typeof LOOP_FORMATS[number]} LoopFormat */
@@ -21,10 +22,11 @@ export function loopSize(/** @type {number} */ width, /** @type {number} */ heig
 }
 
 /**
- * Pedido ao motor. file: o vídeo na pasta de saída do motor.
- * @param {{ file: string, format: LoopFormat, width: number, height: number }} p
+ * Pedido ao motor. file: o vídeo na pasta de saída do motor. gifNode: o motor tem o FramesSaveGIF; seconds: a duração gravada
+ * no vídeo, que dá o tempo de cada quadro (sem ela, 24 quadros por segundo, como o GIF montado no app).
+ * @param {{ file: string, format: LoopFormat, width: number, height: number, gifNode?: boolean, seconds?: number | null }} p
  */
-export function loopPrompt({ file, format, width, height }) {
+export function loopPrompt({ file, format, width, height, gifNode = false, seconds = null }) {
   /** @type {Record<string, { class_type: string, inputs: Record<string, unknown> }>} */
   const g = {
     video: { class_type: 'LoadVideo', inputs: { file: `${file} [output]` } },
@@ -33,6 +35,8 @@ export function loopPrompt({ file, format, width, height }) {
   }
   if (format === 'webp') {
     g.save = { class_type: 'SaveAnimatedWEBP', inputs: { images: ['scale', 0], filename_prefix: 'Frames_loop', fps: ['parts', 2], lossless: false, quality: 85, method: 'default' } }
+  } else if (gifNode) {
+    g.save = { class_type: 'FramesSaveGIF', inputs: { images: ['scale', 0], filename_prefix: 'Frames_loop', fps: 24, seconds: seconds && seconds > 0 ? seconds : 0 } }
   } else {
     g.frames = { class_type: 'PreviewImage', inputs: { images: ['scale', 0] } }
   }

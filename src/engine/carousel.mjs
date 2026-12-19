@@ -406,16 +406,21 @@ export const videoText = (scene, look = '') =>
 /**
  * O texto do slide por cima de cada quadro do vídeo, e sem som: a camada que a tela desenhou (PNG transparente, na pasta de
  * entrada) entra antes do CreateVideo, ampliada ao tamanho do quadro (ImageCompositeMasked repete a camada em cada quadro), e a
- * entrada de áudio sai (o som do LTX é aleatório para um slide). Muda o pedido; devolve se achou onde pôr.
- * @param {Prompt} prompt @param {string} overlay o nome do PNG na pasta de entrada
+ * entrada de áudio sai (o som do LTX é aleatório para um slide). Muda o pedido; devolve se achou onde pôr. layerNode: o motor
+ * tem o FramesLayerOnFrames, que faz a mesma conta num nó só, sem copiar o vídeo inteiro várias vezes.
+ * @param {Prompt} prompt @param {string} overlay o nome do PNG na pasta de entrada @param {boolean} [layerNode]
  */
-export function withOverlay(prompt, overlay) {
+export function withOverlay(prompt, overlay, layerNode = false) {
   const create = Object.values(prompt).find(n => n.class_type === 'CreateVideo')
   if (!create || !Array.isArray(create.inputs.images)) return false
   prompt.textLayer = { class_type: 'LoadImage', inputs: { image: overlay } }
-  // A máscara do LoadImage é o contrário da transparência: invertida, diz onde a camada aparece.
-  prompt.textAlpha = { class_type: 'InvertMask', inputs: { mask: ['textLayer', 1] } }
-  prompt.textOn = { class_type: 'ImageCompositeMasked', inputs: { destination: create.inputs.images, source: ['textLayer', 0], x: 0, y: 0, resize_source: true, mask: ['textAlpha', 0] } }
+  if (layerNode) {
+    prompt.textOn = { class_type: 'FramesLayerOnFrames', inputs: { images: create.inputs.images, layer: ['textLayer', 0], mask: ['textLayer', 1] } }
+  } else {
+    // A máscara do LoadImage é o contrário da transparência: invertida, diz onde a camada aparece.
+    prompt.textAlpha = { class_type: 'InvertMask', inputs: { mask: ['textLayer', 1] } }
+    prompt.textOn = { class_type: 'ImageCompositeMasked', inputs: { destination: create.inputs.images, source: ['textLayer', 0], x: 0, y: 0, resize_source: true, mask: ['textAlpha', 0] } }
+  }
   create.inputs.images = ['textOn', 0]
   delete create.inputs.audio
   return true

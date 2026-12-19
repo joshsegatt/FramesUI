@@ -40,6 +40,7 @@ import { BRAIN_INFO, BRAINS, brainGraph, EYES, looksForeign, makePlan, MAX_MEMOR
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
 import { extraModelDirs, fileObjective } from './engine/models.mjs'
 import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
+import { framesNodes, withFramesCrop } from './engine/framesnodes.mjs'
 import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { mcpHost } from './engine/mcphost.mjs'
@@ -1153,6 +1154,8 @@ function knownNodes() {
     throw err
   }))
 }
+/** Os nós do Frames que o motor tem (só o Frames Engine); sem o catálogo, nenhum: o pedido sai do jeito de antes. */
+const framesNodesNow = async () => framesNodes(await knownNodes().catch(() => ({})))
 action('frames:catalog', { name: 'flow.catalog', description: 'Every node type the engine knows, with its inputs and outputs.', risk: 'read', input: obj() }, async () => {
   await boot()
   return knownNodes()
@@ -1978,7 +1981,7 @@ createAction(
   for (let checked = true; tries < (lettering && checked ? MAX_TRIES : 1); ) {
     tries++
     const seed = newSeed()
-    const graph = editPrompt({ image, mask, room, encoder, text: words ? words.ask : sent, rules: words?.rules, seed, plan })
+    const graph = withFramesCrop(editPrompt({ image, mask, room, encoder, text: words ? words.ask : sent, rules: words?.rules, seed, plan }), await framesNodesNow())
     const made = await run(graph)
     seconds += made.seconds
     const files = Object.fromEntries(['before', 'after'].map(node => [node, made.outputs.find(o => o.node === node)]))
@@ -2125,7 +2128,7 @@ createAction(
     const { image, size, title, parent } = await kleinSource(input, old, 'frames_luz')
     const sent = light ? '' : old ? (old.light?.english ?? text) : await english(text, EDIT_TEMPLATE)
     const seed = newSeed()
-    const graph = relightPrompt({ image, encoder: (await editFiles()).encoder, light, text: sent, seed, width: size[0], height: size[1], from })
+    const graph = withFramesCrop(relightPrompt({ image, encoder: (await editFiles()).encoder, light, text: sent, seed, width: size[0], height: size[1], from }), await framesNodesNow())
     return keepToolResult(await run(graph), {
       tool: 'relight',
       prompt: title,
@@ -2393,7 +2396,7 @@ createAction(
       for (const one of input.scenes) scenes.push((await english(String(one ?? '').trim().slice(0, 800), EDIT_TEMPLATE)) || PANORAMA_FILL)
       if (scenes.some(x => unsafeScene(x))) throw new Error(tr('This picture is not allowed in a carousel: it is not safe for a public feed.'))
       const gan = (await installed(['upscale_models'])).get('upscale_models')?.has(GAN_FILE) ? GAN_FILE : null
-      const graph = panoramaPrompt({ scenes, look, encoder: (await editFiles()).encoder, seed, format, gan })
+      const graph = withFramesCrop(panoramaPrompt({ scenes, look, encoder: (await editFiles()).encoder, seed, format, gan }), await framesNodesNow())
       const { outputs, seconds } = await run(graph)
       const at = Date.now()
       const entries = scenes.map((x, i) => {
@@ -2456,7 +2459,7 @@ createAction(
     const overlay = await uploadImage(input.overlay, 'frames_carrossel_texto', 25)
     const text = videoText(scene, look)
     const { prompt, seed, size } = appPrompt(spec, { text, images: { [picture.id]: image }, format: videoFormat(format), seconds: VIDEO_SECONDS, seed: Number.isSafeInteger(input?.seed) ? input.seed : undefined })
-    if (!withOverlay(prompt, overlay)) throw new Error(tr("The engine's video workflow does not have the node {0}.", 'CreateVideo'))
+    if (!withOverlay(prompt, overlay, (await framesNodesNow()).has('FramesLayerOnFrames'))) throw new Error(tr("The engine's video workflow does not have the node {0}.", 'CreateVideo'))
     const { outputs, seconds } = await run(prompt)
     const file = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
     if (!file) throw new Error(tr('The engine finished without returning the video.'))
@@ -2638,16 +2641,18 @@ createAction(
   const format = input?.format === 'webp' ? 'webp' : 'gif'
   const size = /** @type {import('./engine/animation.mjs').LoopSize} */ (Object.hasOwn(LOOP_SIZES, String(input?.size)) ? input.size : 'medium')
   const { width, height } = loopSize(video.width, video.height, size)
-  const graph = loopPrompt({ file: video.file, format, width, height })
+  // O tempo de cada quadro do GIF vem da duração gravada no próprio vídeo; sem ela, a pedida na geração.
+  const length = videoSeconds(readFileSync(outputFile(video.file))) ?? video.duration
+  // No Frames Engine o GIF sai pronto do motor (FramesSaveGIF), igual ao montado aqui.
+  const gifNode = format === 'gif' && (await framesNodesNow()).has('FramesSaveGIF')
+  const graph = loopPrompt({ file: video.file, format, width, height, gifNode, seconds: length })
   const done = await run(graph)
   let file
-  if (format === 'webp') {
-    file = done.outputs.find(o => o.type === 'output' && !o.subfolder && /\.webp$/i.test(o.filename))?.filename
+  if (format === 'webp' || gifNode) {
+    file = done.outputs.find(o => o.type === 'output' && !o.subfolder && (format === 'webp' ? /\.webp$/i : /\.gif$/i).test(o.filename))?.filename
   } else {
     const frames = done.outputs.filter(o => o.type === 'temp').map(o => pixelsOf(o.bytes))
     if (frames.length) {
-      // O tempo de cada quadro vem da duração gravada no próprio vídeo; sem ela, a pedida na geração.
-      const length = videoSeconds(readFileSync(outputFile(video.file))) ?? video.duration
       const { picks, delays } = gifTiming(frames.length, length ? frames.length / length : 24)
       file = freeOutputName('Frames_loop', 'gif')
       writeFileSync(path.join(outputDir, file), encodeGif(picks.map(i => frames[i]), delays, { bgra: true }))
