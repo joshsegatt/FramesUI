@@ -1,0 +1,256 @@
+// Fase 3 do Frames Engine (docs/frames-engine.md): o app aceita os dois motores, escolhidos pela chave FRAMES_ENGINE.
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { noteLibraries, librariesStale } from '../src/engine/extensions.mjs'
+import { activateStaged, ENGINE_TAG, engineId, engineKind, ENGINES, enginePaths, engineVersion, installPlan, isInstalled, rollbackEngine } from '../src/engine/install.mjs'
+
+const PY = process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python'
+
+/** Roda fn com a chave FRAMES_ENGINE neste valor (undefined: sem a chave) e volta a como estava. */
+function withKey(value, fn) {
+  const before = process.env.FRAMES_ENGINE
+  if (value === undefined) delete process.env.FRAMES_ENGINE
+  else process.env.FRAMES_ENGINE = value
+  try {
+    return fn()
+  } finally {
+    if (before === undefined) delete process.env.FRAMES_ENGINE
+    else process.env.FRAMES_ENGINE = before
+  }
+}
+
+/** Código falso de motor: o Frames Engine traz os dois arquivos de versão (o da base e o dele). */
+function codeAt(dir, kind, version, marker = version) {
+  mkdirSync(path.join(dir, '.venv', path.dirname(PY)), { recursive: true })
+  writeFileSync(path.join(dir, '.venv', PY), '')
+  writeFileSync(path.join(dir, 'main.py'), '')
+  if (kind === 'comfy') writeFileSync(path.join(dir, 'comfyui_version.py'), `__version__ = "${version.slice(1)}"\n`)
+  else {
+    writeFileSync(path.join(dir, 'comfyui_version.py'), '__version__ = "0.48.0"\n')
+    writeFileSync(path.join(dir, 'frames_engine_version.py'), `__version__ = "${version.slice(1)}"\n`)
+  }
+  if (marker) writeFileSync(path.join(dir, '.frames-installed'), marker)
+}
+
+const tempHome = () => mkdtempSync(path.join(os.tmpdir(), 'frames-engines-'))
+
+test('a chave: sem ela ou "comfy" é o ComfyUI, "frames" é o Frames Engine, qualquer outra coisa para', () => {
+  assert.equal(engineKind({}), 'comfy')
+  assert.equal(engineKind({ FRAMES_ENGINE: '' }), 'comfy')
+  assert.equal(engineKind({ FRAMES_ENGINE: 'comfy' }), 'comfy')
+  assert.equal(engineKind({ FRAMES_ENGINE: 'frames' }), 'frames')
+  for (const wrong of ['Frames', 'FRAMES', ' frames', 'frames ', 'framez', 'frames-engine', '1', 'true'])
+    assert.throws(() => engineKind({ FRAMES_ENGINE: wrong }), /FRAMES_ENGINE must be/, `"${wrong}" não pode cair no ComfyUI calado`)
+  assert.equal(withKey('frames', () => engineKind()), 'frames', 'o padrão lê a chave do processo')
+  assert.equal(withKey(undefined, () => engineKind()), 'comfy')
+})
+
+test('o ComfyUI continua exatamente como antes (mesma versão, endereços e pasta)', () => {
+  assert.equal(ENGINE_TAG, 'v0.48.0')
+  assert.deepEqual(
+    { tag: ENGINES.comfy.tag, repo: ENGINES.comfy.repo, zip: ENGINES.comfy.zip, dir: ENGINES.comfy.dir, extensions: ENGINES.comfy.extensions },
+    { tag: 'v0.48.0', repo: 'https://github.com/Comfy-Org/ComfyUI.git', zip: 'https://github.com/Comfy-Org/ComfyUI/archive/refs/tags/v0.48.0.zip', dir: 'engine', extensions: 'extensions' },
+  )
+  assert.equal(engineId('comfy'), 'v0.48.0', 'o histórico guarda a mesma versão de sempre')
+})
+
+test('o Frames Engine: repositório, zip da mesma tag, pasta e pasta de extensões próprias', () => {
+  const f = ENGINES.frames
+  assert.equal(f.repo, 'https://github.com/joshsegatt/frames-engine.git')
+  assert.equal(f.zip, `https://github.com/joshsegatt/frames-engine/archive/refs/tags/${f.tag}.zip`, 'git e zip trazem a mesma versão')
+  assert.match(f.tag, /^v\d+\.\d+\.\d+$/)
+  assert.notEqual(f.dir, ENGINES.comfy.dir)
+  assert.notEqual(f.extensions, ENGINES.comfy.extensions)
+  assert.equal(engineId('frames'), `frames-${f.tag}`)
+})
+
+test('pastas: cada motor na sua, os dados são os mesmos', () => {
+  const home = path.join(os.tmpdir(), 'casa')
+  const comfy = enginePaths(home, 'comfy')
+  const frames = enginePaths(home, 'frames')
+  assert.equal(comfy.engine, path.join(home, 'engine'))
+  assert.equal(frames.engine, path.join(home, 'engine-frames'))
+  assert.equal(frames.python, path.join(home, 'engine-frames', '.venv', PY))
+  assert.equal(frames.data, comfy.data, 'modelos, histórico e ajustes são os mesmos')
+  assert.equal(comfy.extensions, path.join(home, 'data', 'extensions'))
+  assert.equal(frames.extensions, path.join(home, 'data', 'extensions-frames'))
+  assert.equal(withKey('frames', () => enginePaths(home).engine), frames.engine, 'sem dizer o motor, vale a chave')
+  assert.equal(withKey(undefined, () => enginePaths(home).engine), comfy.engine)
+})
+
+test('versão: o Frames Engine pela versão dele, não pela da base que ele também traz', () => {
+  const home = tempHome()
+  try {
+    const dir = path.join(home, 'engine-frames')
+    codeAt(dir, 'frames', 'v1.0.0')
+    assert.equal(engineVersion(dir, 'frames'), 'v1.0.0')
+    assert.equal(engineVersion(dir, 'comfy'), 'v0.48.0', 'o arquivo da base continua lá')
+    const comfyOnly = path.join(home, 'engine')
+    codeAt(comfyOnly, 'comfy', 'v0.48.0')
+    assert.equal(engineVersion(comfyOnly, 'frames'), null, 'ComfyUI puro não passa por Frames Engine')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('instalação: o plano de um motor não depende do outro', () => {
+  const home = tempHome()
+  try {
+    codeAt(path.join(home, 'engine'), 'comfy', ENGINES.comfy.tag)
+    assert.equal(installPlan(home, 'comfy'), 'ready')
+    assert.equal(installPlan(home, 'frames'), 'fresh', 'o ComfyUI instalado não conta como Frames Engine')
+    codeAt(path.join(home, 'engine-frames'), 'frames', ENGINES.frames.tag, null)
+    assert.equal(installPlan(home, 'frames'), 'resume', 'código certo, instalação não terminou')
+    writeFileSync(path.join(home, 'engine-frames', '.frames-installed'), ENGINES.frames.tag)
+    assert.equal(installPlan(home, 'frames'), 'ready')
+    assert.ok(isInstalled(home, 'frames') && isInstalled(home, 'comfy'))
+    // O marcador do ComfyUI dentro da pasta do Frames Engine não serve.
+    writeFileSync(path.join(home, 'engine-frames', '.frames-installed'), ENGINES.comfy.tag)
+    assert.equal(isInstalled(home, 'frames'), false)
+    writeFileSync(path.join(home, 'engine-frames', '.frames-installed'), ENGINES.frames.tag)
+    // Frames Engine de versão antiga: troca de versão, sem mexer no ComfyUI.
+    codeAt(path.join(home, 'engine-frames'), 'frames', 'v0.9.0')
+    assert.equal(installPlan(home, 'frames'), 'upgrade')
+    assert.equal(installPlan(home, 'comfy'), 'ready')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('trocar e voltar versão do Frames Engine acontece em engine-frames e não toca no ComfyUI', () => {
+  const home = tempHome()
+  try {
+    codeAt(path.join(home, 'engine'), 'comfy', ENGINES.comfy.tag)
+    codeAt(path.join(home, 'engine-frames'), 'frames', 'v0.9.0')
+    codeAt(path.join(home, 'engine-frames.next'), 'frames', ENGINES.frames.tag)
+    activateStaged(home, 'frames')
+    assert.equal(engineVersion(path.join(home, 'engine-frames'), 'frames'), ENGINES.frames.tag)
+    assert.equal(engineVersion(path.join(home, 'engine-frames.old'), 'frames'), 'v0.9.0')
+    assert.equal(rollbackEngine(home, 'frames'), true)
+    assert.equal(engineVersion(path.join(home, 'engine-frames'), 'frames'), 'v0.9.0')
+    assert.equal(readFileSync(path.join(home, 'engine-frames.failed-version'), 'utf8'), ENGINES.frames.tag)
+    assert.equal(installPlan(home, 'frames'), 'held')
+    assert.equal(installPlan(home, 'comfy'), 'ready', 'o ComfyUI segue intacto')
+    assert.equal(rollbackEngine(home, 'comfy'), false, 'o ComfyUI não tem para onde voltar')
+    // A versão do ComfyUI no lugar errado não ativa o Frames Engine.
+    codeAt(path.join(home, 'engine-frames.next'), 'comfy', 'v0.48.0')
+    assert.throws(() => activateStaged(home, 'frames'), /not ready/)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+/** Casa com os dois motores instalados e as extensões dadas (nome: pasta existe?). */
+function homeWithExtensions(installed) {
+  const home = tempHome()
+  codeAt(path.join(home, 'engine'), 'comfy', ENGINES.comfy.tag)
+  codeAt(path.join(home, 'engine-frames'), 'frames', ENGINES.frames.tag)
+  setInstalled(home, installed)
+  return home
+}
+
+function setInstalled(home, installed) {
+  const data = path.join(home, 'data')
+  mkdirSync(path.join(data, 'custom_nodes'), { recursive: true })
+  for (const id of installed) mkdirSync(path.join(data, 'custom_nodes', id), { recursive: true })
+  writeFileSync(path.join(data, 'frames-extensions.json'), JSON.stringify({ installed: Object.fromEntries(installed.map(id => [id, { commit: 'c', enabled: true }])), last: null }))
+}
+
+/** A foto das bibliotecas de um motor como a instalação ou a volta delas deixa. */
+function photo(home, kind, libs, tag = kind === 'comfy' ? ENGINES.comfy.tag : ENGINES.frames.tag) {
+  const work = enginePaths(home, kind).extensions
+  mkdirSync(work, { recursive: true })
+  writeFileSync(path.join(work, 'base.txt'), 'torch==2\n')
+  writeFileSync(path.join(work, 'base.tag'), tag)
+  if (libs) writeFileSync(path.join(work, 'base.libs'), [...libs].sort().join('\n'))
+}
+
+const stale = (home, kind) => withKey(kind, () => librariesStale(home))
+
+test('extensões: a primeira vez no Frames Engine instala as bibliotecas delas no Python dele', () => {
+  const home = homeWithExtensions(['Boa'])
+  try {
+    photo(home, 'comfy', ['Boa'])
+    assert.equal(stale(home, 'comfy'), false)
+    assert.equal(stale(home, 'frames'), true, 'sem foto, o Python do Frames Engine nunca recebeu as bibliotecas da extensão')
+    photo(home, 'frames', ['Boa'])
+    assert.equal(stale(home, 'frames'), false, 'depois da volta, nada a refazer')
+    assert.equal(stale(home, 'comfy'), false, 'a foto do Frames Engine não estraga a do ComfyUI')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('extensões: sem nenhuma instalada, o Frames Engine sem foto não tem o que refazer', () => {
+  const home = homeWithExtensions([])
+  try {
+    assert.equal(stale(home, 'frames'), false)
+    setInstalled(home, ['Sumiu'])
+    rmSync(path.join(home, 'data', 'custom_nodes', 'Sumiu'), { recursive: true })
+    assert.equal(stale(home, 'frames'), false, 'instalada no estado mas sem a pasta não conta')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('extensões: instalar ou remover num motor faz o outro acertar ao ligar', () => {
+  const home = homeWithExtensions(['Boa'])
+  try {
+    photo(home, 'comfy', ['Boa'])
+    photo(home, 'frames', ['Boa'])
+    // Instalada no ComfyUI: o Python do Frames Engine não tem as bibliotecas dela.
+    setInstalled(home, ['Boa', 'Nova'])
+    photo(home, 'comfy', ['Boa', 'Nova'])
+    assert.equal(stale(home, 'comfy'), false)
+    assert.equal(stale(home, 'frames'), true, 'a extensão nova não carregaria no Frames Engine')
+    photo(home, 'frames', ['Boa', 'Nova'])
+    assert.equal(stale(home, 'frames'), false)
+    // Removida no Frames Engine: o Python do ComfyUI ainda tem as bibliotecas dela.
+    setInstalled(home, ['Nova'])
+    rmSync(path.join(home, 'data', 'custom_nodes', 'Boa'), { recursive: true })
+    photo(home, 'frames', ['Nova'])
+    assert.equal(stale(home, 'comfy'), true, 'remover tem de voltar as bibliotecas também no outro motor')
+    // Removidas todas: ainda há o que limpar no outro.
+    setInstalled(home, [])
+    rmSync(path.join(home, 'data', 'custom_nodes', 'Nova'), { recursive: true })
+    photo(home, 'frames', [])
+    assert.equal(stale(home, 'frames'), false)
+    assert.equal(stale(home, 'comfy'), true, 'a última removida no outro motor também conta')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('extensões: a foto de antes desta versão do app (sem base.libs) não pede nada e ganha o registro na abertura', () => {
+  const home = homeWithExtensions(['Boa'])
+  try {
+    photo(home, 'comfy', null)
+    assert.equal(stale(home, 'comfy'), false, 'as bibliotecas acompanhavam as instaladas')
+    withKey('comfy', () => noteLibraries(home))
+    assert.equal(readFileSync(path.join(enginePaths(home, 'comfy').extensions, 'base.libs'), 'utf8'), 'Boa')
+    setInstalled(home, ['Boa', 'Nova'])
+    assert.equal(stale(home, 'comfy'), true, 'com o registro, a troca de motor é vista')
+    // noteLibraries nunca reescreve um registro que existe (só a instalação, a remoção e a volta escrevem).
+    withKey('comfy', () => noteLibraries(home))
+    assert.equal(readFileSync(path.join(enginePaths(home, 'comfy').extensions, 'base.libs'), 'utf8'), 'Boa')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('extensões: as regras de antes continuam (versão do motor trocada, volta pela metade, sem Python)', () => {
+  const home = homeWithExtensions(['Boa'])
+  try {
+    photo(home, 'frames', ['Boa'], 'v0.9.0')
+    assert.equal(stale(home, 'frames'), true, 'foto de outra versão do Frames Engine')
+    photo(home, 'frames', ['Boa'], 'pending')
+    assert.equal(stale(home, 'frames'), true, 'a volta ficou pela metade')
+    rmSync(path.join(home, 'engine-frames', '.venv'), { recursive: true })
+    assert.equal(stale(home, 'frames'), false, 'sem o Python do motor não há onde instalar')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})

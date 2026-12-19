@@ -14,7 +14,8 @@ const home = `${real}-verify`
 const ITEMS = 700
 const { data } = enginePaths(home)
 const historyFile = path.join(data, 'frames-history.json')
-const engineLink = path.join(home, 'engine')
+// O motor da prova é o de verdade (o ComfyUI, ou o Frames Engine com FRAMES_ENGINE=frames), por um atalho.
+const engineLink = enginePaths(home).engine
 const clean = () => {
   if (existsSync(engineLink)) unlinkSync(engineLink) // só o atalho: o motor de verdade fica
   rmSync(home, { recursive: true, force: true })
@@ -44,7 +45,7 @@ const win32 = (pid, what) =>
 mkdirSync('.verify', { recursive: true })
 clean()
 for (const d of ['output', 'input', 'models/vae', 'models/background_removal', 'models/text_encoders', 'models/diffusion_models']) mkdirSync(path.join(data, d), { recursive: true })
-symlinkSync(path.join(real, 'engine'), engineLink, 'junction')
+symlinkSync(enginePaths(real).engine, engineLink, 'junction')
 const art = path.resolve('src/renderer/assets/vitrine/falesia.jpg')
 const first = path.join(data, 'output', 'Frames_0.jpg')
 copyFileSync(art, first)

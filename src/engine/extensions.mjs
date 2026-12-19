@@ -49,11 +49,27 @@ export function packDigest(dir) {
   return `sha256:${all.digest('hex')}`
 }
 
-/** @param {string} home */
+/**
+ * Pastas das extensões. nodes e state são as mesmas nos dois motores (o código baixado e o que está instalado e ligado);
+ * work é a do motor ativo, porque a foto das bibliotecas (base.txt) é do Python dele.
+ * @param {string} home
+ */
 const paths = home => {
-  const { data, python } = enginePaths(home)
-  return { python, nodes: path.join(data, 'custom_nodes'), work: path.join(data, 'extensions'), state: path.join(data, 'frames-extensions.json') }
+  const { data, python, extensions } = enginePaths(home)
+  return { python, nodes: path.join(data, 'custom_nodes'), work: extensions, state: path.join(data, 'frames-extensions.json') }
 }
+
+/** Extensões instaladas cuja pasta existe, em ordem. @param {string} home */
+const presentIds = home => {
+  const { nodes } = paths(home)
+  return Object.keys(readExtensions(home).installed).filter(id => existsSync(path.join(nodes, id))).sort()
+}
+
+/** Quais extensões têm as bibliotecas no Python deste motor (base.libs, uma por linha). @param {string} work */
+const libsFile = work => path.join(work, 'base.libs')
+
+/** @param {string} work @param {string[]} ids */
+const writeLibs = (work, ids) => writeFileSync(libsFile(work), ids.join('\n'))
 
 /** @param {string} home @returns {ExtState} */
 export function readExtensions(home) {
@@ -274,6 +290,7 @@ export async function installExtension(home, id, { log, step, hosts = [HOST], fe
   state.installed[ext.id] = { commit: ext.commit, enabled: true }
   state.last = ext.id
   writeExtensions(home, state)
+  writeLibs(work, presentIds(home))
 }
 
 /**
@@ -299,14 +316,17 @@ export async function removeExtension(home, id, { log, step }) {
     const dir = path.join(nodes, other)
     if (existsSync(dir)) await tools.install(requirementsOf(dir), protectedPins(original))
   }
+  writeLibs(work, presentIds(home))
 }
 
 // Atualizar o motor cria um Python novo (.venv), sem as bibliotecas das extensões, e a foto base.txt continua a do motor
 // antigo: as extensões perdiam os nós e remover uma voltava bibliotecas do motor antigo. A foto guarda a versão do motor
 // instalado de fato (base.tag; depois de voltar para a versão anterior, é ela) e, quando muda, é refeita no Python novo e as
 // bibliotecas das extensões instaladas voltam. A versão só é gravada depois que tudo voltou: se cair no meio, tenta de novo.
+// Com dois motores (FRAMES_ENGINE), cada um tem o seu Python e a sua foto, e base.libs diz quais extensões têm as
+// bibliotecas nele: instalar ou remover uma num motor deixa o Python do outro para trás, e ele acerta ao ligar.
 
-/** Versão do motor instalado agora (a pasta engine). @param {string} home */
+/** Versão do motor instalado agora (a pasta do motor ativo). @param {string} home */
 const installedVersion = home => engineVersion(enginePaths(home).engine) ?? ''
 
 // Enquanto as bibliotecas voltam, a versão gravada é esta marca: se o app fechar no meio, a próxima abertura tenta de novo,
@@ -327,14 +347,33 @@ function saveBase(home, freeze, tag = installedVersion(home)) {
  * @param {string} home
  */
 export function librariesStale(home) {
-  const { python, nodes, work } = paths(home)
+  const { python, work } = paths(home)
+  if (!existsSync(python)) return false
+  const present = presentIds(home)
   const base = path.join(work, 'base.txt')
-  if (!existsSync(base) || !existsSync(python)) return false
-  if (!Object.keys(readExtensions(home).installed).some(id => existsSync(path.join(nodes, id)))) return false
+  // A instalação tira a foto antes da primeira biblioteca: sem foto, este Python nunca recebeu as de extensão (o outro motor instalou).
+  if (!existsSync(base)) return present.length > 0
+  const libs = libsFile(work)
+  if (!present.length && !existsSync(libs)) return false
   const tag = path.join(work, 'base.tag')
-  if (existsSync(tag)) return readFileSync(tag, 'utf8').trim() !== installedVersion(home)
-  const venv = path.dirname(path.dirname(python))
-  return statSync(venv).birthtimeMs > statSync(base).mtimeMs
+  if (existsSync(tag)) {
+    if (readFileSync(tag, 'utf8').trim() !== installedVersion(home)) return true
+  } else {
+    const venv = path.dirname(path.dirname(python))
+    if (statSync(venv).birthtimeMs > statSync(base).mtimeMs) return true
+  }
+  // Extensão instalada ou removida no outro motor. Sem base.libs (antes desta versão do app), as bibliotecas acompanhavam as instaladas.
+  return existsSync(libs) && readFileSync(libs, 'utf8') !== present.join('\n')
+}
+
+/**
+ * Depois da conferência na abertura, com nada a refazer: grava base.libs se faltar (foto de antes desta versão do app),
+ * para a troca de motor saber o que este Python tem.
+ * @param {string} home
+ */
+export function noteLibraries(home) {
+  const { work } = paths(home)
+  if (existsSync(path.join(work, 'base.txt')) && !existsSync(libsFile(work))) writeLibs(work, presentIds(home))
 }
 
 /**
@@ -345,15 +384,21 @@ export function librariesStale(home) {
 export async function restoreLibraries(home, { log }) {
   const { nodes, work } = paths(home)
   const tools = await pythonTools(home, log)
-  const tag = path.join(work, 'base.tag')
-  const resumed = existsSync(tag) && readFileSync(tag, 'utf8').trim() === PENDING
-  const clean = resumed ? readFileSync(path.join(work, 'base.txt'), 'utf8') : await tools.freeze()
+  const tagFile = path.join(work, 'base.tag')
+  const baseFile = path.join(work, 'base.txt')
+  const tag = existsSync(tagFile) ? readFileSync(tagFile, 'utf8').trim() : ''
+  let clean
+  if (tag === PENDING) clean = readFileSync(baseFile, 'utf8') // a volta caiu no meio: a foto já é a deste Python
+  else if (existsSync(baseFile) && tag === installedVersion(home)) {
+    // O mesmo Python, com bibliotecas de extensões que saíram no outro motor: volta à foto antes de reinstalar.
+    clean = readFileSync(baseFile, 'utf8')
+    await tools.restore(clean)
+  } else clean = await tools.freeze() // Python novo (outra versão ou o outro motor pela primeira vez): ainda limpo
   saveBase(home, clean, PENDING)
-  for (const id of Object.keys(readExtensions(home).installed)) {
-    const dir = path.join(nodes, id)
-    if (existsSync(dir)) await tools.install(requirementsOf(dir), protectedPins(clean))
-  }
+  const present = presentIds(home)
+  for (const id of present) await tools.install(requirementsOf(path.join(nodes, id)), protectedPins(clean))
   saveBase(home, clean)
+  writeLibs(work, present)
 }
 /** Extensões da lista que trazem estes nós (para "este fluxo precisa da extensão X"). @param {string[]} types */
 export const extensionsFor = types => EXTENSIONS.filter(e => types.some(t => e.nodes.includes(t)))

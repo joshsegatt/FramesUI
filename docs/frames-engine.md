@@ -1,6 +1,6 @@
 # Frames Engine: plano
 
-Status: aprovado pelo dono em 2026-12-18. **Fase 1 feita** no mesmo dia: o repositório [joshsegatt/frames-engine](https://github.com/joshsegatt/frames-engine) com o ramo `upstream` (ComfyUI v0.48.0) e o `main` (o mesmo código, mais o CI, README, NOTICE, PATCHES e o teste de igualdade), e os 9 casos do teste de igualdade iguais pixel a pixel. As outras fases ainda não começaram.
+Status: aprovado pelo dono em 2026-12-18. **Fases 1 e 2 feitas** no repositório [joshsegatt/frames-engine](https://github.com/joshsegatt/frames-engine): os ramos `upstream` (ComfyUI v0.48.0) e `main`, o CI, o teste de igualdade (9 casos iguais pixel a pixel) e as mudanças mínimas na base (sem a interface web e a documentação embutida, a versão do Frames Engine 1.0.0 no log e no `/system_stats`, e `tools/frames/sync.py`, provado trazendo a v0.49.3 numa cópia descartável). Testes de engenharia da fase 2: a igualdade na configuração real (motor sem a interface e a documentação), um controle negativo (escurecer a imagem em 0,1% é pego), todas as rotas do servidor comparadas com o ComfyUI (`tools/frames/routes.py`, 62 rotas, 2 diferenças esperadas), e testes de unidade da página, das dependências, da versão e das falhas do `sync.py`, cada um conferido desfazendo a mudança que cobre. **Fase 3 feita** (branch `nvidia/frames-engine-fase-3`, tag `v1.0.0` do Frames Engine): o app aceita os dois motores (`ENGINES` em `src/engine/install.mjs`, pasta `engine-frames`, chave `FRAMES_ENGINE=frames`), cada motor com a sua foto das bibliotecas das extensões e o registro de quais extensões estão no Python dele (`base.libs`). Com a chave ligada, na RTX 5070 Ti em 2026-12-19: `verify`, `verify:lang`, `verify:first`, `verify:sleep`, `verify:cli`, `verify:mcp`, `verify:agent`, `verify:carousel` e `verify:light` passam; `eval:image` dá 4,62 com as 120 imagens iguais byte a byte às do ComfyUI; `eval:agent` dá os mesmos 90/93/90/85%; `eval:carousel` dá 100% dos planos, 10 de 12 iguais (os 2 panoramas mudam a cada rodada também no ComfyUI). O motor liga em 5 a 8 s, como o ComfyUI. Sem a chave, `verify` continua passando no ComfyUI. Não rodou: `verify:ext` (pede a KJNodes fora do PC, e ela está instalada) e a prova na RX 9070 (fase 5). As fases 4 a 6 ainda não começaram.
 
 ## O que é
 
@@ -34,7 +34,7 @@ Cada mudança é um commit pequeno, com o porquê escrito em `PATCHES.md`. A met
 | Mudança | Como | Mexe no código deles? |
 |---|---|---|
 | Sem a interface web deles (138 MB do `comfyui-frontend-package`) e sem a documentação embutida (86 MB do `comfyui-embedded-docs`) | `--front-end-root` aponta para uma página mínima nossa; os dois pacotes saem do nosso `requirements.txt` | Só o `requirements.txt` |
-| Sem os nós pagos de nuvem | `--offline` (ou `--disable-partner-nodes`), já no motor | Não |
+| Sem os nós pagos de nuvem | `--offline` (ou `--disable-partner-nodes`), já no motor. **Adiado (fase 3):** o app esconde os fluxos prontos pagos pelo `python_module` desses nós no `/object_info` (`main.mjs`); com eles desligados, o filtro não os reconhece e os fluxos pagos passariam a aparecer. Só entra com um filtro novo e teste próprio, por decisão do dono | Não |
 | A marca nos textos que alguém vê (log de início, nome do servidor, `/system_stats`) | Troca de texto, sem renomear módulos | Poucos arquivos |
 | Padrões do Frames ao ligar (`--disable-auto-launch`, prévia, extensões só da lista curada) | Hoje vêm de `src/engine/run.mjs`; continuam vindo de lá | Não |
 
@@ -67,7 +67,7 @@ Um recurso só vai para o motor quando ganha algo com isso (velocidade, menos me
 
 **Arquivos nossos no repositório**
 - `PATCHES.md`: cada mudança na base e por quê.
-- `tools/sync`: traz uma tag nova da origem, reaplica a pilha e para listando os conflitos, se houver.
+- `tools/frames/sync.py`: traz uma tag nova da origem com um merge (não rebase, para não reescrever o histórico público), resolve sozinho o conflito do `requirements.txt` e para listando os outros, se houver.
 - Testes do `frames_nodes/`.
 - Teste de igualdade (abaixo).
 - README, CONTRIBUTING, código de conduta, SECURITY, modelos de issue e PR, notas de versão.
@@ -120,7 +120,7 @@ Um teste de igualdade roda no PC com placa, como as provas do app.
 - **Correção de segurança:** assim que sair.
 
 **Cada sincronização segue os mesmos passos**
-1. `tools/sync` com a tag nova.
+1. `tools/frames/sync.py` com a tag nova.
 2. Testes e teste de igualdade.
 3. Versão nova do Frames Engine.
 4. O app sobe a tag num PR, com as provas.
@@ -141,7 +141,7 @@ Um teste de igualdade roda no PC com placa, como as provas do app.
    - Feito: `joshsegatt/frames-engine` com `upstream` na `v0.48.0` e o `main` igual a ela.
    - Pronto quando: o CI roda os testes deles, e o teste de igualdade passa (o `main` ainda é a base pura).
 2. **Camada 1**
-   - Feito: sem a interface web e a documentação embutida, offline, a marca nos textos, `PATCHES.md` e `tools/sync`.
+   - Feito: sem a interface web e a documentação embutida, offline, a marca nos textos, `PATCHES.md` e `tools/frames/sync.py`.
    - Pronto quando: o teste de igualdade passa, e a instalação fica uns 220 MB menor.
 3. **O app aceita os dois motores**
    - Feito: duas fontes em `install.mjs`, a pasta `engine-frames` e a chave `FRAMES_ENGINE`.
@@ -162,7 +162,7 @@ As fases 1 a 3 não mexem no que o usuário vê. A fase 5 é a única que muda o
 
 | Risco | Como lidar |
 |---|---|
-| Conflito ao trazer versões deles | Mudanças mínimas na base; o que é nosso fica em `frames_nodes/`; `tools/sync` para e lista os conflitos |
+| Conflito ao trazer versões deles | Mudanças mínimas na base; o que é nosso fica em `frames_nodes/`; `tools/frames/sync.py` para e lista os conflitos (o do `requirements.txt`, que se repete a cada versão, ele resolve sozinho) |
 | Custo de manutenção (cada sincronização leva tempo) | Ritmo fixo e o teste de igualdade automático |
 | Diferenças da placa no teste de igualdade | Medir o piso de ruído da base antes de comparar |
 | A origem remover algo que usamos (o `ImageCrop` antigo, um fluxo pronto) | Nó estável nosso; o teste de igualdade e as provas acusam antes da versão |
@@ -172,6 +172,7 @@ As fases 1 a 3 não mexem no que o usuário vê. A fase 5 é a única que muda o
 ## Decisões que ficam com o dono
 
 1. Aprovar este plano e a mudança da regra de arquitetura (só na fase 5).
+3. **Nós pagos de nuvem (`--offline`):** ligar no Frames Engine, com um filtro dos fluxos pagos que não dependa do `/object_info`, ou deixar como hoje (os nós carregados e os fluxos escondidos pelo app).
 2. **Prova na RX 9070 na fase 5.** A troca de motor mexe em tudo, inclusive na AMD. A sugestão é fazer essa prova, mesmo dispensada para os blocos de hoje.
 3. O texto público do README e do site (fase 6).
 4. Criar o repositório `joshsegatt/frames-engine` no GitHub. É público e leva o nome do projeto, então precisa do sim antes.
