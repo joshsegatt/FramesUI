@@ -375,7 +375,7 @@ Sombra sem deslocamento, na cor de quem emite. São cinco, todos em estado aceso
 
 **A Regra da Luz de Cima.** Aresta clara e reflexo ficam na parte de cima, aresta escura e sombra embaixo; na cavidade, a sombra interna cai do topo; a luz ambiente vem do teto. Nenhuma peça inverte essa direção.
 
-**A Regra do Aceso.** Brilho colorido só sai do que está em estado aceso e na cor desse estado. Peça em repouso não brilha.
+**A Regra do Aceso.** Brilho colorido só sai do que está em estado aceso e na cor desse estado. Peça em repouso não brilha. A única exceção é o botão do Agente na lateral (dono, 2026-12-19): é o diferencial do app e brilha sempre, com uma luz laranja que corre devagar pela borda (5 s por volta) e um halo laranja que respira; com movimento reduzido e na aba Fluxo, a borda fica acesa e parada (qualquer animação constante tirava de 10% a 15% dos quadros do editor de nós no bench).
 
 ## Shapes
 
@@ -485,7 +485,7 @@ Seleção de texto em `accent` a 35%, cursor em `accent`, barra de rolagem de 10
 - **Don't** usar roxo nem gradiente de duas cores; o único degradê colorido é o laranja sobre laranja da barra de passos.
 - **Don't** introduzir um segundo acento; laranja, `ok` e `danger` são toda a cor da interface.
 - **Don't** usar `accent` como fundo de botão ou cor de texto.
-- **Don't** dar brilho colorido a peça em repouso; brilho é de estado aceso e na cor do estado.
+- **Don't** dar brilho colorido a peça em repouso; brilho é de estado aceso e na cor do estado. A exceção é só o botão do Agente na lateral.
 - **Don't** usar superfície translúcida com desfoque fora de texto sobre imagem ao vivo; painéis, cards e barras são opacos.
 - **Don't** inverter a luz (aresta clara embaixo, escura em cima) nem dar relevo ao que se preenche.
 - **Don't** usar curva com quique ou que ultrapasse o alvo.
