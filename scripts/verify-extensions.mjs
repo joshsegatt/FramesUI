@@ -10,7 +10,7 @@ import { launch, sleep } from './cdp.mjs'
 
 const ID = 'ComfyUI-KJNodes'
 const home = framesHome()
-const { data, python } = enginePaths(home)
+const { data, python, extensions } = enginePaths(home)
 const uv = await ensureUv(home, () => {})
 const freeze = () =>
   new Promise((ok, fail) => {
@@ -103,7 +103,7 @@ try {
   await waitFor('aviso antes de remover', `!!${row}.querySelector('.ext-confirm')`, 5)
   await js(`[...${row}.querySelectorAll('.ext-confirm .btn')].find(b => b.innerText === 'Remover').click()`)
   await waitState('Não instalada', 900)
-  const base = readFileSync(path.join(data, 'extensions', 'base.txt'), 'utf8')
+  const base = readFileSync(path.join(extensions, 'base.txt'), 'utf8') // a foto é do Python do motor ativo (cada motor tem a sua pasta)
   const now = await freeze()
   console.log('removida: pasta', existsSync(path.join(data, 'custom_nodes', ID)) ? 'AINDA EXISTE' : 'apagada', '| bibliotecas', now === base ? 'iguais à foto de antes' : 'DIFERENTES', '| nós do motor', await nodeCount())
   if (now !== base || existsSync(path.join(data, 'custom_nodes', ID))) throw new Error('Remover não deixou o motor como antes.')

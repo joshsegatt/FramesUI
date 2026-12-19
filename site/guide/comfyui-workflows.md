@@ -4,7 +4,7 @@ description: Open ComfyUI .json workflows and .png images in FramesUI, and use t
 
 # Open a ComfyUI workflow
 
-FramesUI runs on the ComfyUI engine, with no changes to it. The workflows you already have, or find on the internet, open here.
+FramesUI runs on Frames Engine, its own engine built on ComfyUI and kept in step with it. The workflows you already have, or find on the internet, open here.
 
 ## Open the file
 
@@ -29,7 +29,7 @@ Choose a file you have in the node's list, or download the one the workflow asks
 
 ## Use the models you already have
 
-If you have another installation with models, you do not need to copy them. Create a file called `extra_model_paths.yaml` in the `Frames` folder (the one with `engine` and `data` inside, such as `D:\Frames`), in the same format ComfyUI uses:
+If you have another installation with models, you do not need to copy them. Create a file called `extra_model_paths.yaml` in the `Frames` folder (the one with `engine-frames` and `data` inside, such as `D:\Frames`), in the same format ComfyUI uses:
 
 ```yaml
 my_models:

@@ -12,10 +12,12 @@ import { launch, PROFILE, sleep } from './cdp.mjs'
 const real = framesHome()
 const home = `${real}-verify`
 const ITEMS = 700
-const { data } = enginePaths(home)
+// O motor da prova é o da instalação de verdade (a pasta à parte está vazia: sozinha, ela escolheria o Frames Engine).
+const kind = engineKind(process.env, real)
+const { data } = enginePaths(home, kind)
 const historyFile = path.join(data, 'frames-history.json')
-// O motor da prova é o de verdade (o ComfyUI, ou o Frames Engine com FRAMES_ENGINE=frames), por um atalho.
-const engineLink = enginePaths(home).engine
+// O motor da prova é o de verdade, por um atalho.
+const engineLink = enginePaths(home, kind).engine
 const clean = () => {
   if (existsSync(engineLink)) unlinkSync(engineLink) // só o atalho: o motor de verdade fica
   rmSync(home, { recursive: true, force: true })
@@ -45,7 +47,7 @@ const win32 = (pid, what) =>
 mkdirSync('.verify', { recursive: true })
 clean()
 for (const d of ['output', 'input', 'models/vae', 'models/background_removal', 'models/text_encoders', 'models/diffusion_models']) mkdirSync(path.join(data, d), { recursive: true })
-symlinkSync(enginePaths(real).engine, engineLink, 'junction')
+symlinkSync(enginePaths(real, kind).engine, engineLink, 'junction')
 const art = path.resolve('src/renderer/assets/vitrine/falesia.jpg')
 const first = path.join(data, 'output', 'Frames_0.jpg')
 copyFileSync(art, first)
@@ -58,7 +60,7 @@ copyFileSync(path.resolve('src/renderer/assets/vitrine/chuva.mp4'), path.join(da
 const video = { ...entry(1), kind: 'video', file: VIDEO, prompt: 'woman in the night rain, slow push in', seed: 11, steps: 0, width: 1280, height: 704, duration: 5, model: 'LTX-2.3' }
 writeFileSync(historyFile, JSON.stringify([...Array(ITEMS - 1).keys()].map(n => (n === 1 ? video : entry(n))).concat({ ...entry(ITEMS - 1), prompt: 'Farol ao pôr do sol', fav: true })))
 // O modelo indicado, com o último arquivo interrompido no meio: o clique baixa só os 40 MB que faltam.
-const models = path.join(enginePaths(real).data, 'models')
+const models = path.join(enginePaths(real, kind).data, 'models')
 for (const f of ['text_encoders/qwen_3_4b_fp8_mixed.safetensors', 'diffusion_models/z_image_turbo_int8_convrot.safetensors']) linkSync(path.join(models, f), path.join(data, 'models', f))
 cutCopy(path.join(models, 'vae/ae.safetensors'), path.join(data, 'models/vae/ae.safetensors.part'), 40 * 2 ** 20)
 
@@ -66,6 +68,8 @@ cutCopy(path.join(models, 'vae/ae.safetensors'), path.join(data, 'models/vae/ae.
 cutCopy(path.join(models, 'background_removal/birefnet.safetensors'), path.join(data, 'models/background_removal/birefnet.safetensors.part'), 20 * 2 ** 20)
 
 process.env.FRAMES_HOME = home
+// O app abre no motor do atalho: sem a chave, ele olharia a pasta à parte e instalaria o Frames Engine ao lado nela.
+process.env.FRAMES_ENGINE = kind
 process.env.FRAMES_TEST_IDLE_MS = '20000' // o GIF é pedido com o motor dormindo (no app de verdade, 10 minutos)
 let app
 try {

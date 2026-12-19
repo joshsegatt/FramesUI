@@ -1,11 +1,15 @@
-// Fase 3 do Frames Engine (docs/frames-engine.md): o app aceita os dois motores, escolhidos pela chave FRAMES_ENGINE.
+// Frames Engine (docs/frames-engine.md): o app aceita os dois motores (fase 3) e, sem a chave FRAMES_ENGINE, escolhe
+// sozinho, com o ComfyUI de reserva para quem veio de antes da troca (fase 5).
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { noteLibraries, librariesStale } from '../src/engine/extensions.mjs'
-import { activateStaged, ENGINE_TAG, engineId, engineKind, ENGINES, enginePaths, engineVersion, installPlan, isInstalled, rollbackEngine } from '../src/engine/install.mjs'
+import { activateStaged, autoEngine, comfyUsable, ENGINE_TAG, engineForced, engineId, engineKind, ENGINES, enginePaths, engineVersion, installPlan, isInstalled, markSwitchFailed, NEED_GB, needsAside, rollbackEngine, switchBack, switchFailed } from '../src/engine/install.mjs'
+
+/** Disco com espaço de sobra (a troca não depende do disco de quem roda o teste). */
+const PLENTY = 1000 * 2 ** 30
 
 const PY = process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python'
 
@@ -37,15 +41,113 @@ function codeAt(dir, kind, version, marker = version) {
 
 const tempHome = () => mkdtempSync(path.join(os.tmpdir(), 'frames-engines-'))
 
-test('a chave: sem ela ou "comfy" é o ComfyUI, "frames" é o Frames Engine, qualquer outra coisa para', () => {
-  assert.equal(engineKind({}), 'comfy')
-  assert.equal(engineKind({ FRAMES_ENGINE: '' }), 'comfy')
-  assert.equal(engineKind({ FRAMES_ENGINE: 'comfy' }), 'comfy')
-  assert.equal(engineKind({ FRAMES_ENGINE: 'frames' }), 'frames')
-  for (const wrong of ['Frames', 'FRAMES', ' frames', 'frames ', 'framez', 'frames-engine', '1', 'true'])
-    assert.throws(() => engineKind({ FRAMES_ENGINE: wrong }), /FRAMES_ENGINE must be/, `"${wrong}" não pode cair no ComfyUI calado`)
-  assert.equal(withKey('frames', () => engineKind()), 'frames', 'o padrão lê a chave do processo')
-  assert.equal(withKey(undefined, () => engineKind()), 'comfy')
+test('a chave: "comfy" é o ComfyUI, "frames" é o Frames Engine, qualquer outra coisa para; sem ela, o disco decide', () => {
+  const home = tempHome()
+  try {
+    codeAt(enginePaths(home, 'comfy').engine, 'comfy', 'v0.48.0')
+    assert.equal(engineKind({ FRAMES_ENGINE: 'comfy' }, home), 'comfy')
+    assert.equal(engineKind({ FRAMES_ENGINE: 'frames' }, home), 'frames', 'a chave manda mesmo com o ComfyUI de reserva ali')
+    for (const wrong of ['Frames', 'FRAMES', ' frames', 'frames ', 'framez', 'frames-engine', '1', 'true', 'auto'])
+      assert.throws(() => engineKind({ FRAMES_ENGINE: wrong }, home), /FRAMES_ENGINE must be/, `"${wrong}" não pode cair num motor calado`)
+    assert.equal(engineKind({}, home), 'comfy', 'sem a chave: ComfyUI de reserva, o Frames Engine ainda não está aqui')
+    assert.equal(engineKind({ FRAMES_ENGINE: '' }, home), 'comfy', 'chave vazia é sem a chave')
+    assert.equal(withKey('frames', () => engineKind(process.env, home)), 'frames', 'o padrão lê a chave do processo')
+    assert.equal(engineForced({ FRAMES_ENGINE: 'comfy' }), true)
+    assert.equal(engineForced({ FRAMES_ENGINE: '' }), false)
+    assert.equal(engineForced({}), false)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('a troca (fase 5): PC novo vai direto ao Frames Engine; quem veio do ComfyUI fica nele até o Frames Engine estar pronto ao lado', () => {
+  const at = (/** @type {(home: string) => void} */ setup) => {
+    const home = tempHome()
+    try {
+      setup(home)
+      return { kind: autoEngine(home), aside: needsAside(home, PLENTY) }
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  }
+  const comfy = (home, version = 'v0.48.0', marker = version) => codeAt(enginePaths(home, 'comfy').engine, 'comfy', version, marker)
+  const frames = (home, version = ENGINES.frames.tag, marker = version) => codeAt(enginePaths(home, 'frames').engine, 'frames', version, marker)
+  const F = ENGINES.frames.tag
+
+  assert.deepEqual(at(() => {}), { kind: 'frames', aside: true }, 'PC novo: instala o Frames Engine pela tela de instalação (o boot instala o motor escolhido)')
+  assert.deepEqual(at(h => comfy(h)), { kind: 'comfy', aside: true }, 'atualização de antes da troca: ComfyUI agora, Frames Engine ao lado')
+  assert.deepEqual(at(h => comfy(h, 'v0.40.0')), { kind: 'comfy', aside: true }, 'ComfyUI de outra versão também serve de reserva (não é atualizado)')
+  assert.deepEqual(at(h => (comfy(h), frames(h))), { kind: 'frames', aside: false }, 'Frames Engine pronto: liga nele')
+  assert.deepEqual(at(h => (comfy(h), frames(h, F, null))), { kind: 'comfy', aside: true }, 'Frames Engine pela metade (sem o marcador): continua ao lado')
+  assert.deepEqual(at(h => (comfy(h, 'v0.48.0', null), frames(h, F, null))), { kind: 'frames', aside: true }, 'ComfyUI pela metade não é reserva: termina o Frames Engine na tela')
+  const home = tempHome()
+  try {
+    comfy(home)
+    assert.equal(needsAside(home, (NEED_GB - 1) * 2 ** 30), false, 'disco com menos de NEED_GB livres: não instala ao lado (encheria o disco); fica no ComfyUI')
+    assert.equal(needsAside(home, NEED_GB * 2 ** 30), true, 'com NEED_GB livres instala')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+  assert.deepEqual(at(h => comfy(h, 'v0.48.0', 'v0.47.0')), { kind: 'frames', aside: true }, 'marcador de outra versão: o ComfyUI não está completo')
+
+  // Frames Engine que não ligou na troca: ComfyUI até sair outra versão.
+  assert.deepEqual(at(h => (comfy(h), frames(h), markSwitchFailed(h))), { kind: 'comfy', aside: false }, 'falhou nesta versão: ComfyUI, sem reinstalar ao lado')
+  assert.deepEqual(
+    at(h => (comfy(h), frames(h, 'v1.0.0'), writeFileSync(`${enginePaths(h, 'frames').engine}.switch-failed`, 'v1.0.0'))),
+    { kind: 'frames', aside: true },
+    'falhou na troca numa versão anterior: a nova é tentada (o boot atualiza; se não ligar, volta ao ComfyUI)',
+  )
+  assert.deepEqual(
+    at(h => (comfy(h), frames(h, F, null), writeFileSync(`${enginePaths(h, 'frames').engine}.switch-failed`, 'v1.0.0'))),
+    { kind: 'comfy', aside: true },
+    'a versão nova pela metade ao lado continua ao lado',
+  )
+  assert.deepEqual(
+    at(h => (comfy(h), frames(h, 'v1.0.0'), writeFileSync(`${enginePaths(h, 'frames').engine}.failed-version`, F), markSwitchFailed(h))),
+    { kind: 'comfy', aside: false },
+    'a anterior que ficou (held) também não ligou: ComfyUI, sem reabrir em volta',
+  )
+  assert.deepEqual(at(h => (frames(h), markSwitchFailed(h))), { kind: 'frames', aside: false }, 'sem ComfyUI para voltar: segue no Frames Engine (o erro aparece)')
+
+  // Atualização do próprio Frames Engine: o caminho de sempre (held) continua valendo.
+  assert.deepEqual(
+    at(h => (comfy(h), frames(h, 'v1.0.0'), writeFileSync(`${enginePaths(h, 'frames').engine}.failed-version`, F))),
+    { kind: 'frames', aside: false },
+    'versão nova do Frames Engine que não ligou: fica na anterior dele (held), não volta ao ComfyUI',
+  )
+  assert.deepEqual(at(h => (comfy(h), frames(h, 'v1.0.0'))), { kind: 'frames', aside: true }, 'Frames Engine anterior pronto: liga nele e o boot atualiza (como sempre)')
+})
+
+test('a escolha sem a chave é uma por processo: o Frames Engine terminar ao lado não troca o motor no meio', () => {
+  const home = tempHome()
+  try {
+    codeAt(enginePaths(home, 'comfy').engine, 'comfy', 'v0.48.0')
+    assert.equal(engineKind({}, home), 'comfy')
+    codeAt(enginePaths(home, 'frames').engine, 'frames', ENGINES.frames.tag)
+    assert.equal(autoEngine(home), 'frames', 'a próxima abertura liga no Frames Engine')
+    assert.equal(engineKind({}, home), 'comfy', 'esta abertura continua no ComfyUI')
+    assert.equal(switchFailed(home), false)
+    markSwitchFailed(home)
+    assert.equal(switchFailed(home), true)
+    assert.equal(comfyUsable(home), true)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('sem a chave, as pastas e o plano seguem a pasta que recebem, não a pasta padrão do PC', () => {
+  const home = tempHome()
+  try {
+    codeAt(enginePaths(home, 'comfy').engine, 'comfy', 'v0.48.0')
+    withKey(undefined, () => {
+      assert.equal(engineKind(process.env, home), 'comfy', 'só o ComfyUI aqui: reserva')
+      assert.equal(enginePaths(home).kind, 'comfy', 'enginePaths(home) usa o motor desta pasta')
+      assert.equal(installPlan(home), 'ready', 'o plano é o do ComfyUI desta pasta, pronto')
+      assert.equal(isInstalled(home), true)
+    })
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
 })
 
 test('o ComfyUI continua exatamente como antes (mesma versão, endereços e pasta)', () => {
@@ -78,7 +180,7 @@ test('pastas: cada motor na sua, os dados são os mesmos', () => {
   assert.equal(comfy.extensions, path.join(home, 'data', 'extensions'))
   assert.equal(frames.extensions, path.join(home, 'data', 'extensions-frames'))
   assert.equal(withKey('frames', () => enginePaths(home).engine), frames.engine, 'sem dizer o motor, vale a chave')
-  assert.equal(withKey(undefined, () => enginePaths(home).engine), comfy.engine)
+  assert.equal(withKey('comfy', () => enginePaths(home).engine), comfy.engine)
 })
 
 test('versão: o Frames Engine pela versão dele, não pela da base que ele também traz', () => {
@@ -252,5 +354,25 @@ test('extensões: as regras de antes continuam (versão do motor trocada, volta 
     assert.equal(stale(home, 'frames'), false, 'sem o Python do motor não há onde instalar')
   } finally {
     rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('a volta ao ComfyUI só vale na troca, antes de o Frames Engine ligar neste processo', () => {
+  const home = tempHome()
+  try {
+    codeAt(enginePaths(home, 'comfy').engine, 'comfy', 'v0.48.0')
+    codeAt(enginePaths(home, 'frames').engine, 'frames', ENGINES.frames.tag)
+    assert.equal(switchBack(home, false, {}), true, 'não ligou na troca: volta ao ComfyUI')
+    assert.equal(switchBack(home, true, {}), false, 'já ligou neste processo: falha ao religar (dormiu, caiu, trocou o modo) não reabre o app')
+    assert.equal(switchBack(home, false, { FRAMES_ENGINE: 'frames' }), false, 'motor escolhido pela chave: sem troca automática')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+  const alone = tempHome()
+  try {
+    codeAt(enginePaths(alone, 'frames').engine, 'frames', ENGINES.frames.tag)
+    assert.equal(switchBack(alone, false, {}), false, 'sem ComfyUI para onde voltar: o erro aparece na tela')
+  } finally {
+    rmSync(alone, { recursive: true, force: true })
   }
 })

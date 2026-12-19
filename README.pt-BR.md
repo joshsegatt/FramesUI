@@ -196,7 +196,7 @@ O FramesUI confere as versões publicadas aqui no GitHub, ao abrir e de tempos e
 
 ## Como funciona
 
-O FramesUI é a casca: um app Electron com interface e editor de nós próprios. A geração é feita pelo **[ComfyUI](https://github.com/Comfy-Org/ComfyUI)**, usado como motor sem nenhuma modificação, numa versão fixada. O FramesUI instala o motor numa pasta de dados (no disco com mais espaço), liga ele só neste computador e conversa com ele pela API local.
+O FramesUI é a casca: um app Electron com interface e editor de nós próprios. A geração é feita pelo **[Frames Engine](https://github.com/joshsegatt/frames-engine)**, o motor do próprio FramesUI: um fork do **[ComfyUI](https://github.com/Comfy-Org/ComfyUI)** que acompanha as versões dele, com poucas mudanças listadas e nós próprios, numa versão fixada. O FramesUI instala o motor numa pasta de dados (no disco com mais espaço), liga ele só neste computador e conversa com ele pela API local.
 
 ## Para desenvolvedores
 
@@ -225,7 +225,7 @@ O texto no código é em inglês, e cada idioma é um arquivo em [`src/locales`]
 
 O FramesUI é software livre sob a **[GPL-3.0](LICENSE)**.
 
-- Motor: [ComfyUI](https://github.com/Comfy-Org/ComfyUI) (GPL-3.0), de comfyanonymous e colaboradores.
+- Motor: [Frames Engine](https://github.com/joshsegatt/frames-engine) (GPL-3.0), fork do [ComfyUI](https://github.com/Comfy-Org/ComfyUI) (GPL-3.0), de comfyanonymous e colaboradores.
 - Editor de nós: [React Flow](https://github.com/xyflow/xyflow) (MIT).
 - Ícones: [Phosphor Icons](https://phosphoricons.com) (MIT).
 - Fonte: [Geist](https://vercel.com/font) (SIL OFL 1.1).
