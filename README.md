@@ -196,7 +196,7 @@ FramesUI checks the versions published here on GitHub, when it opens and every f
 
 ## How it works
 
-FramesUI is the shell: an Electron app with its own interface and node editor. The generation is done by **[ComfyUI](https://github.com/Comfy-Org/ComfyUI)**, used as the engine with no changes, at a pinned version. FramesUI installs the engine in a data folder (on the disk with the most space), starts it only on this computer and talks to it through the local API.
+FramesUI is the shell: an Electron app with its own interface and node editor. The generation is done by **[Frames Engine](https://github.com/joshsegatt/frames-engine)**, FramesUI's own engine: a fork of **[ComfyUI](https://github.com/Comfy-Org/ComfyUI)** that follows its releases, with a few listed changes and its own nodes, at a pinned version. FramesUI installs the engine in a data folder (on the disk with the most space), starts it only on this computer and talks to it through the local API.
 
 ## For developers
 
@@ -225,7 +225,7 @@ The text in the code is English, and each language is one file in [`src/locales`
 
 FramesUI is free software under the **[GPL-3.0](LICENSE)**.
 
-- Engine: [ComfyUI](https://github.com/Comfy-Org/ComfyUI) (GPL-3.0), by comfyanonymous and contributors.
+- Engine: [Frames Engine](https://github.com/joshsegatt/frames-engine) (GPL-3.0), a fork of [ComfyUI](https://github.com/Comfy-Org/ComfyUI) (GPL-3.0), by comfyanonymous and contributors.
 - Node editor: [React Flow](https://github.com/xyflow/xyflow) (MIT).
 - Icons: [Phosphor Icons](https://phosphoricons.com) (MIT).
 - Font: [Geist](https://vercel.com/font) (SIL OFL 1.1).

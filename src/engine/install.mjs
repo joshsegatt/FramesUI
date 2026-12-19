@@ -1,5 +1,5 @@
 // @ts-check
-// Instala o motor numa pasta de dados do Frames: o ComfyUI (GPL-3) intacto ou, com FRAMES_ENGINE=frames, o Frames Engine.
+// Instala o motor numa pasta de dados do Frames: o Frames Engine (o padrão desde a fase 5) ou o ComfyUI (GPL-3), de reserva.
 // Roda pelo app (import) ou pelo terminal: `npm run engine:install`.
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from 'node:fs'
@@ -11,8 +11,9 @@ import { fetchFile } from './download.mjs'
 import { paceText, speedometer } from './speed.mjs'
 
 /**
- * As duas fontes do motor (docs/frames-engine.md). comfy: o ComfyUI intacto, o padrão. frames: o Frames Engine, o fork
- * que acompanha o ComfyUI, instalado ao lado em engine-frames e ligado só pela chave FRAMES_ENGINE=frames até a troca.
+ * As duas fontes do motor (docs/frames-engine.md). frames: o Frames Engine, o fork que acompanha o ComfyUI, em
+ * engine-frames, o padrão desde a fase 5. comfy: o ComfyUI intacto, em engine, de reserva para quem veio de uma versão de
+ * antes da troca (engineKind diz quando ele ainda é usado).
  * Cada um tem a sua pasta, o seu Python e a sua versão (lida do arquivo de versão dele: o Frames Engine também traz o
  * comfyui_version.py, da base). Sem git no PC, o mesmo código vem como zip da versão fixada.
  * Os dados (modelos, histórico, ajustes, extensões baixadas) ficam em <home>/data, os mesmos para os dois.
@@ -40,18 +41,81 @@ export const ENGINES = {
 /** @typedef {keyof typeof ENGINES} EngineKind */
 
 /**
- * Qual motor usar: FRAMES_ENGINE=frames liga o Frames Engine; sem a chave (ou "comfy"), o ComfyUI.
- * Outro valor para tudo, em vez de cair no ComfyUI calado: uma prova "no Frames Engine" rodaria no motor errado.
- * @param {NodeJS.ProcessEnv} [env] @returns {EngineKind}
+ * Qual motor usar. A chave FRAMES_ENGINE ("frames" ou "comfy") manda, para as provas e para o dono; outro valor para
+ * tudo, em vez de cair num motor calado (uma prova "no Frames Engine" rodaria no motor errado). Sem a chave, quem
+ * decide é o disco (autoEngine), uma vez por processo e pasta: o motor não pode mudar no meio, nem quando o Frames
+ * Engine termina de instalar ao lado.
+ * @param {NodeJS.ProcessEnv} [env] @param {string} [home] @returns {EngineKind}
  */
-export function engineKind(env = process.env) {
+export function engineKind(env = process.env, home) {
   const value = env.FRAMES_ENGINE ?? ''
-  if (value === '' || value === 'comfy') return 'comfy'
-  if (value === 'frames') return 'frames'
-  throw new Error(`FRAMES_ENGINE must be "frames" or "comfy", not "${value}".`)
+  if (value === 'comfy' || value === 'frames') return value
+  if (value !== '') throw new Error(`FRAMES_ENGINE must be "frames" or "comfy", not "${value}".`)
+  const where = home ?? (defaultHome ??= framesHome())
+  let kind = chosen.get(where)
+  if (!kind) chosen.set(where, (kind = autoEngine(where)))
+  return kind
+}
+/** @type {Map<string, EngineKind>} */
+const chosen = new Map()
+/** @type {string | undefined} a pasta de dados deste processo, lida uma vez (framesHome olha o espaço de cada disco) */
+let defaultHome
+
+/** O motor veio da chave FRAMES_ENGINE (sem a troca automática nem a instalação ao lado). @param {NodeJS.ProcessEnv} [env] */
+export const engineForced = (env = process.env) => (env.FRAMES_ENGINE ?? '') !== ''
+
+/**
+ * O motor sem a chave (fase 5): o Frames Engine quando ele está pronto aqui, ou quando não há ComfyUI que funcione (PC
+ * novo: instala direto o Frames Engine). Com um ComfyUI instalado e o Frames Engine ainda não pronto (atualização de uma
+ * versão de antes da troca) ou que não ligou neste PC (switchFailed), fica no ComfyUI, de reserva.
+ * @param {string} home @returns {EngineKind}
+ */
+export function autoEngine(home) {
+  return framesUsable(home) || !comfyUsable(home) ? 'frames' : 'comfy'
 }
 
-/** Versão fixada do ComfyUI, o motor padrão. */
+/**
+ * O Frames Engine pode ligar: há um completo, em qualquer versão (uma anterior o boot atualiza, como sempre, com a volta
+ * para ela se a nova não ligar), e esta versão não falhou na troca.
+ * @param {string} home
+ */
+export const framesUsable = home => complete(home, 'frames') && !switchFailed(home)
+
+/** Há um ComfyUI completo, em qualquer versão: serve de reserva (o app não o atualiza). @param {string} home */
+export const comfyUsable = home => complete(home, 'comfy')
+
+/** O motor terminou de instalar numa versão (o marcador do fim da instalação bate com o código). @param {string} home @param {EngineKind} kind */
+function complete(home, kind) {
+  const { engine, marker } = enginePaths(home, kind)
+  const version = engineVersion(engine, kind)
+  return Boolean(version) && existsSync(marker) && readFileSync(marker, 'utf8') === version
+}
+
+/** Onde fica a versão do Frames Engine que não ligou na troca (à parte do failed-version das atualizações dele). @param {string} home */
+const switchFile = home => `${enginePaths(home, 'frames').engine}.switch-failed`
+
+/** Esta versão do Frames Engine já não ligou neste PC na troca: fica no ComfyUI até sair outra. @param {string} home */
+export function switchFailed(home) {
+  const file = switchFile(home)
+  return existsSync(file) && readFileSync(file, 'utf8') === ENGINES.frames.tag
+}
+
+/** Grava que esta versão do Frames Engine não ligou aqui (a próxima abertura volta ao ComfyUI). @param {string} home */
+export function markSwitchFailed(home) {
+  writeFileSync(switchFile(home), ENGINES.frames.tag)
+}
+
+/**
+ * Falta instalar o Frames Engine ao lado (o app no ComfyUI de reserva faz isso sem parar nada): ele não está pronto nem
+ * ficou numa versão anterior.
+ * @param {string} home
+ */
+export function needsAside(home) {
+  const plan = installPlan(home, 'frames')
+  return plan !== 'ready' && plan !== 'held'
+}
+
+/** Versão fixada do ComfyUI, o motor de reserva. */
 export const ENGINE_TAG = ENGINES.comfy.tag
 
 /**
@@ -340,9 +404,11 @@ export async function fetchEngine(home, engine, log, { preferDownload = false, k
 /**
  * Instala o motor. Pode rodar de novo: retoma do passo que faltou.
  * Não exige nada instalado além do Windows: sem git, baixa o zip do motor; sem uv, baixa o uv.
- * @param {{ home?: string, log?: (line: string) => void, step?: StepFn, kind?: EngineKind }} [opts]
+ * preferDownload: o zip da versão em vez do git, para a instalação ao lado, que pode ser cortada a qualquer hora (o zip
+ * só vira a pasta do motor inteiro; um git clone cortado deixa a pasta pela metade).
+ * @param {{ home?: string, log?: (line: string) => void, step?: StepFn, kind?: EngineKind, preferDownload?: boolean }} [opts]
  */
-export async function install({ home = framesHome(), log = console.log, step = /** @type {StepFn} */ (() => {}), kind = engineKind() } = {}) {
+export async function install({ home = framesHome(), log = console.log, step = /** @type {StepFn} */ (() => {}), kind = engineKind(), preferDownload = false } = {}) {
   const { name, tag } = ENGINES[kind]
   const plan = installPlan(home, kind)
   if (plan === 'ready') return log(`${name} ${tag} already installed in ${home}`)
@@ -358,7 +424,7 @@ export async function install({ home = framesHome(), log = console.log, step = /
   if (!existsSync(path.join(target, 'main.py'))) {
     if (existsSync(target)) throw new Error(tr('The folder {0} exists but is incomplete. Delete it and try again.', target))
     step(1, 4, tr('Downloading the engine'))
-    await fetchEngine(home, target, log, { kind })
+    await fetchEngine(home, target, log, { kind, preferDownload })
   }
   if (engineVersion(target, kind) !== tag) throw new Error(tr('The downloaded code is version {0}, not {1}.', engineVersion(target, kind), tag))
   await setup(home, target, log, step, tag)
@@ -441,8 +507,9 @@ async function setup(home, dir, log, step, tag) {
   writeFileSync(path.join(dir, '.frames-installed'), tag)
 }
 
+// npm run engine:install: o motor padrão (o Frames Engine), ou o da chave FRAMES_ENGINE. O ComfyUI de reserva é só do app.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  install().catch(err => {
+  install({ kind: engineForced() ? engineKind() : 'frames' }).catch(err => {
     console.error(err.message)
     process.exit(1)
   })

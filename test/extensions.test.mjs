@@ -5,6 +5,10 @@ import path from 'node:path'
 import test from 'node:test'
 import { EXTENSIONS, extensionArgs, extensionsFor, librariesStale, packDigest, protectedPins, requirementsOf, startWithExtensions } from '../src/engine/extensions.mjs'
 
+// Estes casos usam as pastas do ComfyUI (engine, extensions). Sem a chave, o motor viria do disco de quem roda (fase 5);
+// os do Frames Engine e a escolha automática estão em engines.test.mjs.
+process.env.FRAMES_ENGINE = 'comfy'
+
 /** Pasta temporária com arquivos. */
 function folder(files) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'frames-ext-'))

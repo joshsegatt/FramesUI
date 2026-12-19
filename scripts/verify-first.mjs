@@ -66,6 +66,8 @@ cutCopy(path.join(models, 'vae/ae.safetensors'), path.join(data, 'models/vae/ae.
 cutCopy(path.join(models, 'background_removal/birefnet.safetensors'), path.join(data, 'models/background_removal/birefnet.safetensors.part'), 20 * 2 ** 20)
 
 process.env.FRAMES_HOME = home
+// O app abre no motor do atalho: sem a chave, ele olharia a pasta à parte e instalaria o Frames Engine ao lado nela.
+process.env.FRAMES_ENGINE = engineKind()
 process.env.FRAMES_TEST_IDLE_MS = '20000' // o GIF é pedido com o motor dormindo (no app de verdade, 10 minutos)
 let app
 try {

@@ -4,9 +4,9 @@ FramesUI is distributed under the GPL-3.0 (see `LICENSE`).
 
 ## Engine
 
-FramesUI uses **ComfyUI** (https://github.com/Comfy-Org/ComfyUI), by comfyanonymous and contributors, licensed under the GPL-3.0, as its generation engine. FramesUI downloads the engine's code without modifying it, at the version pinned in `ENGINE_TAG` (`src/engine/install.mjs`), and runs it as a local process. The interface and the node editor belong to FramesUI; the engine only runs the workflows. No engine file is changed.
+FramesUI's generation engine is **Frames Engine** (https://github.com/joshsegatt/frames-engine), a fork of **ComfyUI** (https://github.com/Comfy-Org/ComfyUI), by comfyanonymous and contributors, licensed under the GPL-3.0. Frames Engine follows ComfyUI's releases with a few listed changes (its `PATCHES.md`) and its own nodes in `frames_nodes/`, and is licensed under the GPL-3.0 too. FramesUI downloads it at the version pinned in `ENGINES` (`src/engine/install.mjs`) and runs it as a local process. The interface and the node editor belong to FramesUI; the engine only runs the workflows.
 
-The engine's copyright notices and license stay intact in the `<FRAMES_HOME>/engine` folder.
+Installations from before Frames Engine keep the unmodified ComfyUI, at the version pinned in `ENGINE_TAG`, as a fallback. The copyright notices and licenses stay intact in the `<FRAMES_HOME>/engine-frames` and `<FRAMES_HOME>/engine` folders.
 
 ## Font
 

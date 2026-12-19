@@ -5,6 +5,10 @@ import path from 'node:path'
 import test from 'node:test'
 import { activateStaged, ENGINE_TAG, engineVersion, installPlan, rollbackEngine } from '../src/engine/install.mjs'
 
+// Estes casos usam as pastas do ComfyUI (engine, extensions). Sem a chave, o motor viria do disco de quem roda (fase 5);
+// os do Frames Engine e a escolha automática estão em engines.test.mjs.
+process.env.FRAMES_ENGINE = 'comfy'
+
 /** Pasta de motor falsa: código com a versão pedida e, se quiser, o marcador do Frames. */
 function engineAt(dir, version, marker = version) {
   mkdirSync(dir, { recursive: true })

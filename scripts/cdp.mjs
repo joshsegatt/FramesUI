@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import electron from 'electron'
 
-const PORT = 9333
+export const PORT = 9333
 // Perfil próprio das provas: o Frames do usuário pode ficar aberto (a trava de um Frames só vale por perfil) e o fluxo dele não muda.
 export const PROFILE = `--user-data-dir=${path.resolve('.verify', 'perfil')}`
 export const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -26,7 +26,7 @@ export async function openGenerated({ js, waitFor }) {
 }
 
 /** Abre uma sessão de depuração numa página do app. */
-async function connect(target) {
+export async function connect(target) {
   const ws = new WebSocket(target.webSocketDebuggerUrl)
   await new Promise((ok, fail) => Object.assign(ws, { onopen: ok, onerror: fail }))
   let nextId = 0

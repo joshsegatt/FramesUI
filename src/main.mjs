@@ -7,7 +7,7 @@ import { checkpoints, options, runGraph, txt2img } from './engine/client.mjs'
 import { downloadModel } from './engine/download.mjs'
 import { speedometer } from './engine/speed.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
-import { checkSetup, engineId, engineKind, ENGINES, enginePaths, framesHome, gpuNames, install, installPlan, preflight, rollbackEngine } from './engine/install.mjs'
+import { checkSetup, comfyUsable, engineForced, engineId, engineKind, ENGINES, enginePaths, framesHome, gpuNames, install, installPlan, markSwitchFailed, needsAside, preflight, rollbackEngine } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
 import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, pngHasAlpha, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
@@ -59,8 +59,12 @@ const TOP = 60
 const FORMATS = IMAGE_SIZES
 
 const home = framesHome()
-// O motor: o ComfyUI, ou o Frames Engine com a chave FRAMES_ENGINE=frames (docs/frames-engine.md, fase 3).
-const ENGINE = ENGINES[engineKind()]
+// O motor (docs/frames-engine.md, fase 5): o Frames Engine; o ComfyUI de reserva enquanto o Frames Engine instala ao lado
+// (atualização de uma versão de antes da troca) ou quando ele não ligou neste PC. A chave FRAMES_ENGINE escolhe à mão.
+const KIND = engineKind(process.env, home)
+const ENGINE = ENGINES[KIND]
+// No ComfyUI de reserva o app não atualiza o ComfyUI (vai sair dele) e instala o Frames Engine ao lado.
+const RESERVE = KIND === 'comfy' && !engineForced()
 // O que vai no histórico, no log e no diagnóstico: a versão no ComfyUI (como sempre foi), frames-<versão> no Frames Engine.
 const ENGINE_ID = engineId()
 const { data, engine: engineDir } = enginePaths(home)
@@ -307,7 +311,7 @@ function boot() {
     await closing // o motor que foi dormir ainda pode estar soltando a placa
     const plan = installPlan(home)
     if (plan === 'held') log(`${ENGINE.name} ${ENGINE.tag} did not start on this computer; using the previous one.`)
-    else if (plan !== 'ready') {
+    else if (plan !== 'ready' && !RESERVE) {
       send('frames:phase', 'installing')
       await awake(() => install({ home, log, step: (n, total, label) => send('frames:install-step', { n, total, label }) }))
     }
@@ -339,11 +343,31 @@ function boot() {
     try {
       engine = await startSafe()
     } catch (err) {
+      /** @type {unknown} */
+      let failed = err
       // Motor recém-atualizado que não liga: volta para a versão anterior guardada e tenta de novo.
-      if (!rollbackEngine(home)) throw err
-      log('The new engine version did not start; going back to the previous one.')
-      engine = await startSafe()
+      if (rollbackEngine(home)) {
+        log('The new engine version did not start; going back to the previous one.')
+        try {
+          engine = await startSafe()
+          failed = undefined
+        } catch (again) {
+          failed = again
+        }
+      }
+      if (failed && KIND === 'frames' && !engineForced() && comfyUsable(home)) {
+        // A troca: o Frames Engine não ligou e o ComfyUI de antes está aqui. Esta versão fica marcada e o app abre de
+        // novo no ComfyUI (o motor é escolhido uma vez por processo); a próxima versão do Frames Engine tenta outra vez.
+        markSwitchFailed(home)
+        log(`${ENGINE.name} ${ENGINE.tag} did not start on this computer; opening again on the previous engine. ${failed instanceof Error ? failed.message : failed}`)
+        app.relaunch()
+        app.exit(0)
+        return new Promise(() => {})
+      }
+      if (failed) throw failed
     }
+    if (!engine) throw new Error(tr('The engine did not start.'))
+    if (RESERVE) installAside()
     const device = (await (await fetch(`${engine.url}/system_stats`)).json()).devices?.[0]
     const card = simulatedCard(Math.round((device?.vram_total ?? 0) / 2 ** 30), process.env.FRAMES_VRAM_GB)
     const vramGb = card.vramGb
@@ -1555,6 +1579,23 @@ createAction(
 const downloads = new Map()
 /** Arquivos sendo baixados: fluxos diferentes pedem o mesmo arquivo e não podem gravar o mesmo .part juntos. @type {Map<string, Promise<unknown>>} */
 const fileJobs = new Map()
+
+/** @type {Promise<void> | undefined} a instalação do Frames Engine ao lado, uma por abertura */
+let aside
+/**
+ * No ComfyUI de reserva: instala o Frames Engine ao lado, sem tela de instalação e sem parar o app; ele liga na próxima
+ * abertura. Vem do zip (pode ser cortada a qualquer hora: fechar o app continua dali na próxima). Erro fica no log e a
+ * próxima abertura tenta de novo.
+ */
+function installAside() {
+  if (aside || !needsAside(home)) return
+  const log = (/** @type {string} */ line) => writeLog(`Frames Engine (aside): ${line.replace(/\x1b\[[\d;]*m/g, '')}`)
+  writeLog('Installing Frames Engine next to the current engine; it starts the next time the app opens.')
+  aside = awake(() => install({ home, log, kind: 'frames', preferDownload: true })).then(
+    () => writeLog(`Frames Engine ${ENGINES.frames.tag} ready; it starts the next time the app opens.`),
+    err => writeLog(`Frames Engine was not installed: ${err instanceof Error ? err.message : err}`),
+  )
+}
 
 /** O PC não dorme no meio de um download longo (a tela pode apagar). @template T @param {() => Promise<T>} job @returns {Promise<T>} */
 async function awake(job) {
