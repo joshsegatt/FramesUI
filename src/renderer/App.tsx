@@ -2135,7 +2135,7 @@ export function App() {
     go(key)
   }
   const nav = (key: View, label: string, icon: NavIconName, onClick = () => switchTo(key), active = view === key) => (
-    <button className="nav-item" aria-current={active ? 'page' : undefined} onClick={onClick} aria-label={label} title={label}>
+    <button className={icon === 'agent' ? 'nav-item glows' : 'nav-item'} aria-current={active ? 'page' : undefined} onClick={onClick} aria-label={label} title={label}>
       <NavIcon name={icon} />
       <span className="nav-label">{label}</span>
     </button>
