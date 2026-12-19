@@ -135,6 +135,21 @@ test('a escolha sem a chave é uma por processo: o Frames Engine terminar ao lad
   }
 })
 
+test('sem a chave, as pastas e o plano seguem a pasta que recebem, não a pasta padrão do PC', () => {
+  const home = tempHome()
+  try {
+    codeAt(enginePaths(home, 'comfy').engine, 'comfy', 'v0.48.0')
+    withKey(undefined, () => {
+      assert.equal(engineKind(process.env, home), 'comfy', 'só o ComfyUI aqui: reserva')
+      assert.equal(enginePaths(home).kind, 'comfy', 'enginePaths(home) usa o motor desta pasta')
+      assert.equal(installPlan(home), 'ready', 'o plano é o do ComfyUI desta pasta, pronto')
+      assert.equal(isInstalled(home), true)
+    })
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
 test('o ComfyUI continua exatamente como antes (mesma versão, endereços e pasta)', () => {
   assert.equal(ENGINE_TAG, 'v0.48.0')
   assert.deepEqual(

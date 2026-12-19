@@ -247,7 +247,7 @@ export function framesHome() {
  * (a foto das bibliotecas é do Python dele).
  * @param {string} home @param {EngineKind} [kind]
  */
-export const enginePaths = (home, kind = engineKind()) => {
+export const enginePaths = (home, kind = engineKind(process.env, home)) => {
   const engine = path.join(home, ENGINES[kind].dir)
   const data = path.join(home, 'data')
   return {
@@ -272,7 +272,7 @@ export function engineVersion(dir, kind = engineKind()) {
 }
 
 /** Pronto quando o marcador E o código do motor batem com a versão pedida. @param {string} home @param {EngineKind} [kind] */
-export const isInstalled = (home, kind = engineKind()) => {
+export const isInstalled = (home, kind = engineKind(process.env, home)) => {
   const { engine, marker } = enginePaths(home, kind)
   const { tag } = ENGINES[kind]
   return existsSync(marker) && readFileSync(marker, 'utf8') === tag && engineVersion(engine, kind) === tag
@@ -286,7 +286,7 @@ const failedFile = engine => `${engine}.failed-version`
  * 'held': esta versão já falhou aqui e a anterior está instalada; fica nela até sair uma versão nova.
  * @param {string} home @param {EngineKind} [kind] @returns {'ready' | 'resume' | 'fresh' | 'upgrade' | 'held'}
  */
-export function installPlan(home, kind = engineKind()) {
+export function installPlan(home, kind = engineKind(process.env, home)) {
   if (isInstalled(home, kind)) return 'ready'
   const { engine, marker } = enginePaths(home, kind)
   const { tag } = ENGINES[kind]
@@ -302,7 +302,7 @@ export function installPlan(home, kind = engineKind()) {
  * Troca para a versão preparada em <engine>.next, guardando a atual em <engine>.old para voltar se precisar.
  * @param {string} home @param {EngineKind} [kind]
  */
-export function activateStaged(home, kind = engineKind()) {
+export function activateStaged(home, kind = engineKind(process.env, home)) {
   const { engine } = enginePaths(home, kind)
   const next = `${engine}.next`
   const old = `${engine}.old`
@@ -316,7 +316,7 @@ export function activateStaged(home, kind = engineKind()) {
  * Volta para a versão anterior (quando a nova não liga). Devolve true se havia para onde voltar.
  * @param {string} home @param {EngineKind} [kind]
  */
-export function rollbackEngine(home, kind = engineKind()) {
+export function rollbackEngine(home, kind = engineKind(process.env, home)) {
   const { engine } = enginePaths(home, kind)
   const old = `${engine}.old`
   if (!existsSync(path.join(old, 'main.py'))) return false
@@ -392,7 +392,7 @@ export async function ensureUv(home, log, { preferDownload = false } = {}) {
  * @param {string} home @param {string} engine @param {(line: string) => void} log
  * @param {{ preferDownload?: boolean, kind?: EngineKind }} [opts]
  */
-export async function fetchEngine(home, engine, log, { preferDownload = false, kind = engineKind() } = {}) {
+export async function fetchEngine(home, engine, log, { preferDownload = false, kind = engineKind(process.env, home) } = {}) {
   const source = ENGINES[kind]
   if (!preferDownload && (await has('git'))) return run('git', ['clone', '--depth', '1', '--branch', source.tag, source.repo, engine], { log })
   const zip = path.join(home, `${source.dir}.zip`)
@@ -419,7 +419,7 @@ export async function fetchEngine(home, engine, log, { preferDownload = false, k
  * só vira a pasta do motor inteiro; um git clone cortado deixa a pasta pela metade).
  * @param {{ home?: string, log?: (line: string) => void, step?: StepFn, kind?: EngineKind, preferDownload?: boolean }} [opts]
  */
-export async function install({ home = framesHome(), log = console.log, step = /** @type {StepFn} */ (() => {}), kind = engineKind(), preferDownload = false } = {}) {
+export async function install({ home = framesHome(), log = console.log, step = /** @type {StepFn} */ (() => {}), kind = engineKind(process.env, home), preferDownload = false } = {}) {
   const { name, tag } = ENGINES[kind]
   const plan = installPlan(home, kind)
   if (plan === 'ready') return log(`${name} ${tag} already installed in ${home}`)

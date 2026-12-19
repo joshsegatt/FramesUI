@@ -66,7 +66,7 @@ const ENGINE = ENGINES[KIND]
 // No ComfyUI de reserva o app não atualiza o ComfyUI (vai sair dele) e instala o Frames Engine ao lado.
 const RESERVE = KIND === 'comfy' && !engineForced()
 // O que vai no histórico, no log e no diagnóstico: a versão no ComfyUI (como sempre foi), frames-<versão> no Frames Engine.
-const ENGINE_ID = engineId()
+const ENGINE_ID = engineId(KIND)
 const { data, engine: engineDir } = enginePaths(home)
 const sitePackages = path.join(engineDir, '.venv', 'Lib', 'site-packages')
 const templatesDir = path.join(sitePackages, 'comfyui_workflow_templates_json', 'templates')
