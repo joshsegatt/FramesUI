@@ -6,7 +6,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { closeSync, copyFileSync, existsSync, linkSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
 import path from 'node:path'
 import electron from 'electron'
-import { enginePaths, framesHome } from '../src/engine/install.mjs'
+import { engineKind, enginePaths, framesHome } from '../src/engine/install.mjs'
 import { launch, PROFILE, sleep } from './cdp.mjs'
 
 const real = framesHome()
@@ -217,6 +217,9 @@ try {
   await waitFor('motor dormindo antes do GIF', 'document.querySelector(".foot .ready")?.dataset.engine === "asleep"', 90)
   const gif = await makeLoop('GIF', 'Médio', '70-menu-gif')
   fail(gif.bytes.subarray(0, 6).toString() === 'GIF89a' && gif.made.width === 480 && gif.made.height === 264, 'O GIF deveria ter 480x264.')
+  // No Frames Engine o GIF sai pronto do motor (FramesSaveGIF); no ComfyUI, dos quadros montados no app.
+  const gifNode = engineKind() === 'frames' ? 'FramesSaveGIF' : 'PreviewImage'
+  fail(Object.values(gif.made.graph ?? {}).some((/** @type {any} */ n) => n.class_type === gifNode), `O GIF deveria sair do ${gifNode}.`)
   fail(/^GIF · animado, sem som · 480×264/.test(gif.meta), `Legenda do GIF errada: ${gif.meta}`)
   fail(await js(`!document.querySelector('.result figcaption .btn[popovertarget="upscale"]') && ![...document.querySelectorAll('.result figcaption .btn')].some(b => b.innerText.trim() === 'Editar')`), 'Num GIF, Editar e Ampliar não valem.')
   await sleep(1500) // a entrada do resultado desfoca por 1,1 s

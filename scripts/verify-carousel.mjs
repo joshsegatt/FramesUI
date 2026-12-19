@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { enginePaths, framesHome } from '../src/engine/install.mjs'
+import { engineKind, enginePaths, framesHome } from '../src/engine/install.mjs'
 import { launch, sleep } from './cdp.mjs'
 
 mkdirSync('.verify', { recursive: true })
@@ -16,6 +16,10 @@ const out = path.join(os.tmpdir(), `frames-carrossel-${Date.now()}`)
 mkdirSync(out, { recursive: true })
 process.env.FRAMES_TEST_EXPORT_DIR = out
 const { data } = enginePaths(framesHome())
+// No Frames Engine, o recorte e a camada do texto saem dos nós do Frames; no ComfyUI, dos de antes.
+const onFrames = engineKind() === 'frames'
+const CROP = onFrames ? 'FramesCrop' : 'ImageCrop'
+const LAYER = onFrames ? 'FramesLayerOnFrames' : 'ImageCompositeMasked'
 const historyFile = path.join(data, 'frames-history.json')
 const readHistory = () => JSON.parse(readFileSync(historyFile, 'utf8'))
 // O kit da marca é da pessoa: volta a como estava no fim.
@@ -152,6 +156,7 @@ try {
   await failed('O vídeo do slide')
   const clip = readHistory().find(e => e.carousel === covers[0].carousel && e.slide === 1 && e.kind === 'video')
   fail(!!clip && JSON.stringify(clip.graph).includes('"textOn"'), 'O vídeo do slide deveria entrar no Histórico com a camada do texto.')
+  fail(clip.graph.textOn?.class_type === LAYER, `A camada do texto deveria sair do ${LAYER} (saiu do ${clip.graph.textOn?.class_type}).`)
   console.log('vídeo do slide 2:', clip.file, `${clip.seconds} s`)
   await shot('104b-carrossel-video')
   // Exportar: 01.jpg a 10.jpg em 1080×1350 e a legenda; depois o mesmo num .zip.
@@ -232,7 +237,8 @@ try {
   const entries = panoFiles.map((/** @type {string} */ f) => strip.find(e => e.file === f))
   fail(entries.every((/** @type {any} */ e, /** @type {number} */ i) => e?.slide === i), 'Os slides escolhidos deveriam vir da mesma faixa, na ordem.')
   const g = JSON.stringify(entries[0].graph)
-  fail(g.includes('EmptyFlux2LatentImage') && (g.match(/"ImageCrop"/g) ?? []).length === 4, 'O panorama deveria ser uma faixa só, cortada em 4.')
+  const cuts = Object.values(entries[0].graph).filter((/** @type {any} */ n) => /Crop$/.test(n.class_type)).map((/** @type {any} */ n) => n.class_type)
+  fail(g.includes('EmptyFlux2LatentImage') && cuts.length === 4 && cuts.every(c => c === CROP), `O panorama deveria ser uma faixa só, cortada em 4 pelo ${CROP} (cortes: ${cuts.join(', ')}).`)
   console.log('panorama:', panoFiles.join(' → '), g.includes('ImageUpscaleWithModel') ? '(ampliado com o Real-ESRGAN)' : '(sem o Real-ESRGAN)')
   writeFileSync(path.join('.verify', 'carrossel-panorama.json'), JSON.stringify(panoFiles))
   await shot('105-carrossel-panorama')
