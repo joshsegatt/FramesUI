@@ -7,7 +7,7 @@ import { checkpoints, options, runGraph, txt2img } from './engine/client.mjs'
 import { downloadModel } from './engine/download.mjs'
 import { speedometer } from './engine/speed.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
-import { checkSetup, comfyUsable, engineForced, engineId, engineKind, ENGINES, enginePaths, framesHome, gpuNames, install, installPlan, markSwitchFailed, needsAside, preflight, rollbackEngine } from './engine/install.mjs'
+import { checkSetup, comfyUsable, engineForced, engineId, engineKind, ENGINES, enginePaths, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
 import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, pngHasAlpha, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
@@ -1588,7 +1588,8 @@ let aside
  * próxima abertura tenta de novo.
  */
 function installAside() {
-  if (aside || !needsAside(home)) return
+  if (aside || !needsAside(home, Infinity)) return
+  if (!needsAside(home)) return writeLog(`Frames Engine waits for ${NEED_GB} GB free on the data drive to install next to the current engine; it tries again the next time the app opens.`)
   const log = (/** @type {string} */ line) => writeLog(`Frames Engine (aside): ${line.replace(/\x1b\[[\d;]*m/g, '')}`)
   writeLog('Installing Frames Engine next to the current engine; it starts the next time the app opens.')
   aside = awake(() => install({ home, log, kind: 'frames', preferDownload: true })).then(

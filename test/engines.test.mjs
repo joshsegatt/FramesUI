@@ -6,7 +6,10 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { noteLibraries, librariesStale } from '../src/engine/extensions.mjs'
-import { activateStaged, autoEngine, comfyUsable, ENGINE_TAG, engineForced, engineId, engineKind, ENGINES, enginePaths, engineVersion, installPlan, isInstalled, markSwitchFailed, needsAside, rollbackEngine, switchFailed } from '../src/engine/install.mjs'
+import { activateStaged, autoEngine, comfyUsable, ENGINE_TAG, engineForced, engineId, engineKind, ENGINES, enginePaths, engineVersion, installPlan, isInstalled, markSwitchFailed, NEED_GB, needsAside, rollbackEngine, switchFailed } from '../src/engine/install.mjs'
+
+/** Disco com espaço de sobra (a troca não depende do disco de quem roda o teste). */
+const PLENTY = 1000 * 2 ** 30
 
 const PY = process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python'
 
@@ -62,7 +65,7 @@ test('a troca (fase 5): PC novo vai direto ao Frames Engine; quem veio do ComfyU
     const home = tempHome()
     try {
       setup(home)
-      return { kind: autoEngine(home), aside: needsAside(home) }
+      return { kind: autoEngine(home), aside: needsAside(home, PLENTY) }
     } finally {
       rmSync(home, { recursive: true, force: true })
     }
@@ -77,6 +80,14 @@ test('a troca (fase 5): PC novo vai direto ao Frames Engine; quem veio do ComfyU
   assert.deepEqual(at(h => (comfy(h), frames(h))), { kind: 'frames', aside: false }, 'Frames Engine pronto: liga nele')
   assert.deepEqual(at(h => (comfy(h), frames(h, F, null))), { kind: 'comfy', aside: true }, 'Frames Engine pela metade (sem o marcador): continua ao lado')
   assert.deepEqual(at(h => (comfy(h, 'v0.48.0', null), frames(h, F, null))), { kind: 'frames', aside: true }, 'ComfyUI pela metade não é reserva: termina o Frames Engine na tela')
+  const home = tempHome()
+  try {
+    comfy(home)
+    assert.equal(needsAside(home, (NEED_GB - 1) * 2 ** 30), false, 'disco com menos de NEED_GB livres: não instala ao lado (encheria o disco); fica no ComfyUI')
+    assert.equal(needsAside(home, NEED_GB * 2 ** 30), true, 'com NEED_GB livres instala')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
   assert.deepEqual(at(h => comfy(h, 'v0.48.0', 'v0.47.0')), { kind: 'frames', aside: true }, 'marcador de outra versão: o ComfyUI não está completo')
 
   // Frames Engine que não ligou na troca: ComfyUI até sair outra versão.

@@ -107,12 +107,23 @@ export function markSwitchFailed(home) {
 
 /**
  * Falta instalar o Frames Engine ao lado (o app no ComfyUI de reserva faz isso sem parar nada): ele não está pronto nem
- * ficou numa versão anterior.
- * @param {string} home
+ * ficou numa versão anterior, e o disco tem NEED_GB livres (o motor e o Python ocupam até ~10 GB: num disco quase cheio
+ * a instalação o zeraria e quebraria a geração e o histórico; o ComfyUI continua até haver espaço).
+ * @param {string} home @param {number} [free] bytes livres no disco da pasta de dados
  */
-export function needsAside(home) {
+export function needsAside(home, free = freeBytes(home)) {
   const plan = installPlan(home, 'frames')
-  return plan !== 'ready' && plan !== 'held'
+  return plan !== 'ready' && plan !== 'held' && free >= NEED_GB * 2 ** 30
+}
+
+/** Bytes livres no disco da pasta de dados; 0 se o disco não está lá. @param {string} home */
+export function freeBytes(home) {
+  try {
+    const s = statfsSync(path.parse(path.resolve(home)).root)
+    return s.bavail * s.bsize
+  } catch {
+    return 0
+  }
 }
 
 /** Versão fixada do ComfyUI, o motor de reserva. */
