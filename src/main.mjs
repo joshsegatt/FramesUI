@@ -7,7 +7,7 @@ import { checkpoints, options, runGraph, txt2img } from './engine/client.mjs'
 import { downloadModel } from './engine/download.mjs'
 import { speedometer } from './engine/speed.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
-import { checkSetup, comfyUsable, engineForced, engineId, engineKind, ENGINES, enginePaths, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine } from './engine/install.mjs'
+import { checkSetup, engineForced, engineId, engineKind, ENGINES, enginePaths, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
 import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, pngHasAlpha, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
@@ -298,6 +298,8 @@ const noteFailure = err => {
 
 // Extensão sendo instalada ou removida: o motor fica desligado até terminar (ninguém liga ele no meio).
 let maintenance = false
+// O motor já ligou neste processo (a volta ao ComfyUI na troca só vale antes disso: switchBack).
+let started = false
 
 function boot() {
   if (maintenance && !booting) return Promise.reject(new Error(tr('The engine is restarting for the extensions. Try again in a moment.')))
@@ -355,7 +357,7 @@ function boot() {
           failed = again
         }
       }
-      if (failed && KIND === 'frames' && !engineForced() && comfyUsable(home)) {
+      if (failed && switchBack(home, started)) {
         // A troca: o Frames Engine não ligou e o ComfyUI de antes está aqui. Esta versão fica marcada e o app abre de
         // novo no ComfyUI (o motor é escolhido uma vez por processo); a próxima versão do Frames Engine tenta outra vez.
         markSwitchFailed(home)
@@ -367,6 +369,7 @@ function boot() {
       if (failed) throw failed
     }
     if (!engine) throw new Error(tr('The engine did not start.'))
+    started = true
     if (RESERVE) installAside()
     const device = (await (await fetch(`${engine.url}/system_stats`)).json()).devices?.[0]
     const card = simulatedCard(Math.round((device?.vram_total ?? 0) / 2 ** 30), process.env.FRAMES_VRAM_GB)

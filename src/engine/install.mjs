@@ -100,6 +100,14 @@ export function switchFailed(home) {
   return existsSync(file) && readFileSync(file, 'utf8') === ENGINES.frames.tag
 }
 
+/**
+ * O Frames Engine não ligou: voltar ao ComfyUI (marcar a versão e reabrir o app) só na troca, antes de ele ligar neste
+ * processo. Depois de ligar uma vez ele funciona aqui, e uma falha ao religar (depois de dormir, cair ou trocar o modo de
+ * memória) não pode reabrir o app no meio do uso nem prender o ComfyUI até a próxima versão.
+ * @param {string} home @param {boolean} startedHere @param {NodeJS.ProcessEnv} [env]
+ */
+export const switchBack = (home, startedHere, env = process.env) => !startedHere && !engineForced(env) && engineKind(env, home) === 'frames' && comfyUsable(home)
+
 /** Grava que esta versão do Frames Engine não ligou aqui (a próxima abertura volta ao ComfyUI). @param {string} home */
 export function markSwitchFailed(home) {
   writeFileSync(switchFile(home), ENGINES.frames.tag)

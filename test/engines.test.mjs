@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { noteLibraries, librariesStale } from '../src/engine/extensions.mjs'
-import { activateStaged, autoEngine, comfyUsable, ENGINE_TAG, engineForced, engineId, engineKind, ENGINES, enginePaths, engineVersion, installPlan, isInstalled, markSwitchFailed, NEED_GB, needsAside, rollbackEngine, switchFailed } from '../src/engine/install.mjs'
+import { activateStaged, autoEngine, comfyUsable, ENGINE_TAG, engineForced, engineId, engineKind, ENGINES, enginePaths, engineVersion, installPlan, isInstalled, markSwitchFailed, NEED_GB, needsAside, rollbackEngine, switchBack, switchFailed } from '../src/engine/install.mjs'
 
 /** Disco com espaço de sobra (a troca não depende do disco de quem roda o teste). */
 const PLENTY = 1000 * 2 ** 30
@@ -354,5 +354,25 @@ test('extensões: as regras de antes continuam (versão do motor trocada, volta 
     assert.equal(stale(home, 'frames'), false, 'sem o Python do motor não há onde instalar')
   } finally {
     rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('a volta ao ComfyUI só vale na troca, antes de o Frames Engine ligar neste processo', () => {
+  const home = tempHome()
+  try {
+    codeAt(enginePaths(home, 'comfy').engine, 'comfy', 'v0.48.0')
+    codeAt(enginePaths(home, 'frames').engine, 'frames', ENGINES.frames.tag)
+    assert.equal(switchBack(home, false, {}), true, 'não ligou na troca: volta ao ComfyUI')
+    assert.equal(switchBack(home, true, {}), false, 'já ligou neste processo: falha ao religar (dormiu, caiu, trocou o modo) não reabre o app')
+    assert.equal(switchBack(home, false, { FRAMES_ENGINE: 'frames' }), false, 'motor escolhido pela chave: sem troca automática')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+  const alone = tempHome()
+  try {
+    codeAt(enginePaths(alone, 'frames').engine, 'frames', ENGINES.frames.tag)
+    assert.equal(switchBack(alone, false, {}), false, 'sem ComfyUI para onde voltar: o erro aparece na tela')
+  } finally {
+    rmSync(alone, { recursive: true, force: true })
   }
 })
