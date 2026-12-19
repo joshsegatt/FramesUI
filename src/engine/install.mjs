@@ -227,19 +227,42 @@ export function gpuNames() {
   return out.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
 }
 
-/** Pasta de dados: FRAMES_HOME, ou `Frames` no disco com mais espaço (motor e modelos pesam dezenas de GB). */
+/**
+ * Pasta de dados: FRAMES_HOME; senão a pasta `Frames` que já existe num disco (a da instalação: o app não pode trocar de
+ * disco quando outro passa a ter mais espaço, nem quando a instalação do motor ao lado ocupa o disco dela); senão
+ * `Frames` no disco com mais espaço (motor e modelos pesam dezenas de GB).
+ */
 export function framesHome() {
   if (process.env.FRAMES_HOME) return process.env.FRAMES_HOME
   if (process.platform !== 'win32') return path.join(os.homedir(), 'Frames')
-  let best = 'C:\\', bestFree = -1
+  /** @type {{ root: string, free: number }[]} */
+  const drives = []
   for (const letter of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {
     try {
       const s = statfsSync(`${letter}:\\`)
-      const free = s.bavail * s.bsize
-      if (free > bestFree) [best, bestFree] = [`${letter}:\\`, free]
+      drives.push({ root: `${letter}:\\`, free: s.bavail * s.bsize })
     } catch { /* letra sem disco */ }
   }
-  return path.join(best, 'Frames')
+  return pickHome(drives)
+}
+
+/**
+ * Qual `Frames` usar entre os discos: a com histórico, depois a com algum motor ou dados, e só então o disco com mais
+ * espaço; no empate, o mais espaçoso. Pura para o teste (exists troca o disco de verdade).
+ * @param {{ root: string, free: number }[]} drives @param {(file: string) => boolean} [exists]
+ */
+export function pickHome(drives, exists = existsSync) {
+  const used = (/** @type {string} */ root) => {
+    const home = path.join(root, 'Frames')
+    if (exists(path.join(home, 'data', 'frames-history.json'))) return 2
+    return ['data', 'engine', 'engine-frames'].some(dir => exists(path.join(home, dir))) ? 1 : 0
+  }
+  let best = { root: 'C:\\', free: -1, score: -1 }
+  for (const drive of drives) {
+    const score = used(drive.root)
+    if (score > best.score || (score === best.score && drive.free > best.free)) best = { ...drive, score }
+  }
+  return path.join(best.root, 'Frames')
 }
 
 /**
