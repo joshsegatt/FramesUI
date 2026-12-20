@@ -4,7 +4,7 @@ description: Open ComfyUI .json workflows and .png images in FramesUI, and use t
 
 # Open a ComfyUI workflow
 
-FramesUI runs on Frames Engine, its own engine built on ComfyUI and kept in step with it. The workflows you already have, or find on the internet, open here.
+FramesUI runs on [Frames Engine](./frames-engine), its own engine built on ComfyUI and kept in step with it. The workflows you already have, or find on the internet, open here.
 
 ## Open the file
 

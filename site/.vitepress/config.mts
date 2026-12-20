@@ -83,6 +83,7 @@ export default defineConfig({
           { text: 'Outside agents (MCP)', link: '/guide/agents' },
           { text: 'Command line (CLI)', link: '/guide/cli' },
           { text: 'Updates and your data', link: '/guide/data' },
+          { text: 'Frames Engine', link: '/guide/frames-engine' },
         ],
       },
       { text: 'Help', items: [{ text: 'Troubleshooting', link: '/guide/troubleshooting' }] },
