@@ -4,7 +4,7 @@
 // Antes, suba a versão: `npm version 0.2.0 --no-git-tag-version`, commit e push.
 // `npm run release -- --dry` confere tudo sem gerar nem enviar nada.
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 const dry = process.argv.includes('--dry')
@@ -43,15 +43,19 @@ try {
 }
 if (exists) fail(`a versão ${tag} já existe no GitHub. Suba a versão com \`npm version <nova> --no-git-tag-version\`.`)
 
+// FramesUI-Setup.exe: o mesmo instalador com nome fixo, para os botões de download do site irem direto ao arquivo da versão
+// publicada mais nova (releases/latest/download/FramesUI-Setup.exe). O atualizador do app usa o latest.yml, não ele.
+const fixed = path.join('release', 'FramesUI-Setup.exe')
 const files = [`FramesUI-Setup-${version}.exe`, `FramesUI-Setup-${version}.exe.blockmap`, 'latest.yml'].map(f => path.join('release', f))
 if (dry) {
   console.log(`release (--dry): tudo certo para ${tag} a partir de ${commit.slice(0, 7)}.`)
-  console.log(`Geraria o instalador (npm run dist) e criaria o rascunho ${tag} com:\n  ${files.join('\n  ')}`)
+  console.log(`Geraria o instalador (npm run dist) e criaria o rascunho ${tag} com:\n  ${[...files, fixed].join('\n  ')}`)
   process.exit(0)
 }
 
 run('npm', ['run', 'dist'])
 const missing = files.filter(f => !existsSync(f))
 if (missing.length) fail(`o instalador não gerou: ${missing.join(', ')}`)
-run('gh', ['release', 'create', tag, ...files, '--draft', '--target', commit, '--title', `FramesUI ${version}`, '--generate-notes'])
+copyFileSync(files[0], fixed)
+run('gh', ['release', 'create', tag, ...files, fixed, '--draft', '--target', commit, '--title', `FramesUI ${version}`, '--generate-notes'])
 console.log(`\nRascunho ${tag} criado (ninguém vê ainda). Teste o instalador e publique no GitHub quando aprovar.`)

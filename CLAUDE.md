@@ -55,7 +55,7 @@ App desktop (Electron) de geração de imagem e vídeo. Código aberto, GPL-3.0.
 - `npm test` e `npm run typecheck`: checks do projeto.
 - `npm run icons`: gera `build/icon.ico`, `build/icon.png` e a marca a partir de `brand/*.svg`.
 - `npm run dist`: gera o instalador do Windows em `release/` (NSIS, sem assinatura digital); não publica nada.
-- `npm run release`: da main limpa e igual ao GitHub, gera o instalador e cria a versão no GitHub **como rascunho** (`--dry` só confere). Suba a versão antes: `npm version 0.2.0 --no-git-tag-version`, commit e push. Publicar o rascunho é decisão do dono, depois de testar o instalador.
+- `npm run release`: da main limpa e igual ao GitHub, gera o instalador e cria a versão no GitHub **como rascunho** (`--dry` só confere), com uma cópia de nome fixo, `FramesUI-Setup.exe`: os botões de download do site, do framesui.org e do README apontam para `releases/latest/download/FramesUI-Setup.exe`, então versão sem ela deixa o botão em 404. Suba a versão antes: `npm version 0.2.0 --no-git-tag-version`, commit e push. Publicar o rascunho é decisão do dono, depois de testar o instalador.
 - `npm run verify`: abre o app real, gera imagens e salva prints em `.verify/`. Mudança visual só está pronta com esses prints.
 - `npm run verify:ext`: prova das extensões no app real (instala a KJNodes, executa um nó, desliga, liga e remove conferindo as bibliotecas). Mexe no motor de verdade.
 - `npm run verify:lang`: passa pelos 8 idiomas no app real e acusa texto cortado, botão quebrado em duas linhas e idioma que não pegou.

@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { withBase } from 'vitepress'
 
-const DOWNLOAD = 'https://github.com/joshsegatt/FramesUI/releases/latest'
+const DOWNLOAD = 'https://github.com/joshsegatt/FramesUI/releases/latest/download/FramesUI-Setup.exe'
 const SCENES = ['deserto', 'seda', 'baleia', 'chuva']
 const now = ref(0)
 const still = ref(true)
