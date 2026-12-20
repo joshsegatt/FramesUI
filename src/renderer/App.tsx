@@ -263,6 +263,10 @@ export function App() {
       localStorage.setItem('frames:slim', next ? '1' : '0')
       return next
     })
+  // Na aba Fluxo a lateral fica só com os ícones, como no ComfyUI: o editor ganha a largura. O botão abre os nomes ali sem mudar a escolha das outras abas.
+  const [flowWide, setFlowWide] = useState(false)
+  // Nome do item da lateral estreita sob o mouse ou o foco (a dica do sistema demora e sai longe do ícone).
+  const [tip, setTip] = useState<{ label: string; y: number } | null>(null)
   // O que o agente lembra e as conversas guardadas (data/frames-agent.json): a conversa volta ao abrir o app.
   const [agentMemory, setAgentMemory] = useState<string[]>([])
   const [agentChats, setAgentChats] = useState<AgentChatInfo[]>([])
@@ -2134,8 +2138,16 @@ export function App() {
     }
     go(key)
   }
+  const iconsOnly = view === 'flow' ? !flowWide : slim
+  const showTip = (target: EventTarget) => {
+    const el = iconsOnly ? (target as HTMLElement).closest?.('.side .nav-item, .side .side-list button') : null
+    const label = el?.getAttribute('aria-label') ?? el?.getAttribute('title')
+    if (!el || !label) return setTip(null)
+    const r = el.getBoundingClientRect()
+    setTip({ label, y: r.top + r.height / 2 })
+  }
   const nav = (key: View, label: string, icon: NavIconName, onClick = () => switchTo(key), active = view === key) => (
-    <button className={icon === 'agent' ? 'nav-item glows' : 'nav-item'} aria-current={active ? 'page' : undefined} onClick={onClick} aria-label={label} title={label}>
+    <button className={icon === 'agent' ? 'nav-item glows' : 'nav-item'} aria-current={active ? 'page' : undefined} onClick={onClick} aria-label={label} title={iconsOnly ? undefined : label}>
       <NavIcon name={icon} />
       <span className="nav-label">{label}</span>
     </button>
@@ -2154,7 +2166,7 @@ export function App() {
       className="app"
       data-view={view}
       data-panel={panelBeside || undefined}
-      data-slim={slim || undefined}
+      data-slim={iconsOnly || undefined}
       onDragStart={() => (ownDrag.current = true)}
       onDragEnd={() => (ownDrag.current = false)}
       // O navegador não avisa o fim quando a miniatura arrastada saiu da tela; durante um arraste não há pointermove.
@@ -2192,7 +2204,7 @@ export function App() {
           {tr('Skip to the text field')}
         </button>
       )}
-      <aside className="side">
+      <aside className="side" onScroll={() => setTip(null)} onPointerOver={e => showTip(e.target)} onPointerLeave={() => setTip(null)} onFocus={e => showTip(e.target)} onBlur={() => setTip(null)}>
         <nav aria-label={tr('Sections')}>
           {nav(
             'image',
@@ -2284,6 +2296,11 @@ export function App() {
           </footer>
         </div>
       </aside>
+      {iconsOnly && tip && (
+        <span className="side-tip" style={{ top: tip.y }} aria-hidden="true">
+          {tip.label}
+        </span>
+      )}
 
       <header className="top">
         <div className="brand">
@@ -2295,7 +2312,7 @@ export function App() {
           <span className="brand-name">
             Frames<span>UI</span>
           </span>
-          <button className="icon-btn side-toggle" onClick={() => setSlim(s => !s)} aria-pressed={slim} aria-label={slim ? tr('Show the sidebar labels') : tr('Hide the sidebar labels')} title={slim ? tr('Show the sidebar labels') : tr('Hide the sidebar labels')}>
+          <button className="icon-btn side-toggle" onClick={() => (setTip(null), view === 'flow' ? setFlowWide(w => !w) : setSlim(s => !s))} aria-pressed={iconsOnly} aria-label={iconsOnly ? tr('Show the sidebar labels') : tr('Hide the sidebar labels')} title={iconsOnly ? tr('Show the sidebar labels') : tr('Hide the sidebar labels')}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
               <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
               <path d="M9.5 4.5v15" />

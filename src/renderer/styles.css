@@ -4157,3 +4157,40 @@ input[type='checkbox']:checked {
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
+
+/* Lateral estreita (botão ao lado da marca, e sempre na aba Fluxo): ícones do tamanho dos do ComfyUI, e o nome ao lado do ícone
+   sob o mouse ou o foco. */
+.app[data-slim] .side .nav-icon {
+  width: 24px;
+  height: 24px;
+}
+.app[data-slim] .side :is(.nav-item, .side-list button) {
+  min-height: 48px;
+}
+.side-tip {
+  position: fixed;
+  z-index: 60;
+  left: calc(var(--side) - 6px);
+  translate: 0 -50%;
+  padding: 6px 11px;
+  border-radius: var(--r-s);
+  background: var(--pop);
+  box-shadow: var(--pop-shadow);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: side-tip-in 0.18s var(--ease);
+}
+@keyframes side-tip-in {
+  from {
+    opacity: 0;
+    translate: -4px -50%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .side-tip {
+    animation: none;
+  }
+}
