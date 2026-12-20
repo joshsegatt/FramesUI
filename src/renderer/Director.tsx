@@ -1,17 +1,34 @@
-// Modo Diretor (src/engine/director.mjs, docs/modo-diretor.md): da ideia ao filme, uma etapa por vez e nada antes do clique.
-// 1. Roteiro: o modelo de texto local escreve os planos; a pessoa edita enquadramento, câmera, segundos e ação.
+// Modo Diretor (src/engine/director.mjs, docs/modo-diretor.md), dentro do Studio: da ideia ao filme, uma etapa por vez e nada
+// antes do clique.
+// 1. Roteiro: o modelo de texto local escreve os planos.
 // 2. Elenco: a folha de cada personagem e a imagem de cada lugar, para aprovar ou refazer antes de qualquer vídeo.
 // 3. Storyboard: o primeiro quadro de cada plano, com as folhas de referência; o modelo que vê confere cada um e refaz uma vez o
 //    que não bate. O plano que continua o anterior começa no último quadro dele (feito na etapa dos vídeos).
 // 4. Planos: cada quadro vira vídeo no Wan 2.2 5B, com o movimento de câmera do plano.
 // 5. Filme: os planos juntos, na ordem, num vídeo só.
-import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react'
-import { ArrowClockwiseIcon, ArrowLeftIcon, FilmSlateIcon, SparkleIcon, TrashIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
+// O filme aberto é a mesa: as etapas no topo, o elenco em fichas, os planos em cartões ligados (linha cheia continua, tracejada
+// corta; clicar na linha troca; arrastar o cartão muda a ordem), a linha do tempo embaixo e, à direita, o painel do que está
+// escolhido. As regras do que deixa de valer a cada mudança estão em director.mjs (moveShot, editShot, duplicateShot, dropShot).
+import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import {
+  ArrowClockwiseIcon,
+  ArrowLeftIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  CheckIcon,
+  CopySimpleIcon,
+  FilmSlateIcon,
+  LinkSimpleIcon,
+  ScissorsIcon,
+  SparkleIcon,
+  TrashIcon,
+  WarningIcon,
+} from '@phosphor-icons/react'
 import { Studio, type StudioKey } from './Studio'
 import { newRun, type Run } from './queue'
-import { CAMERAS, FILM_FORMATS, MAX_FILM, MAX_SHOT, MIN_FILM, MIN_SHOT, SIZES } from '../engine/director.mjs'
+import { CAMERAS, dropShot, duplicateShot, editShot, FILM_FORMATS, MAX_FILM, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, SIZES } from '../engine/director.mjs'
 import { msg, num, tr, trn } from '../i18n.mjs'
-import type { Camera, EditInfo, Entry, FilmDoc, FilmFormat, FilmPlan, FilmShot, ShotSize } from './frames.d.ts'
+import type { Camera, EditInfo, Entry, FilmDoc, FilmFormat, FilmPlan, ShotSize } from './frames.d.ts'
 
 interface Props {
   history: Entry[]
@@ -41,7 +58,9 @@ const CAMERA_NAMES: Record<Camera, string> = {
   orbit: msg('Orbit'),
   handheld: msg('Handheld'),
 }
+const STEPS = [msg('Cast'), msg('Storyboard'), msg('Shots'), msg('Film')]
 const LENGTHS = [10, 15, 20, 30].filter(s => s >= MIN_FILM && s <= MAX_FILM)
+const SECONDS = Array.from({ length: MAX_SHOT - MIN_SHOT + 1 }, (_, k) => MIN_SHOT + k)
 const newId = () => crypto.randomUUID().slice(0, 12)
 const newSeed = () => Math.floor(Math.random() * 2 ** 31)
 const message = (err: unknown) => (err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err))
@@ -61,11 +80,22 @@ const subscribe = (l: () => void) => {
   listeners.add(l)
   return () => void listeners.delete(l)
 }
-/** Muda o filme aberto, só se ele ainda for o mesmo (o resultado de outro filme não entra neste). */
-const patch = (id: string, fn: (d: FilmDoc) => FilmDoc) => setWork(w => (w.doc?.id === id ? { ...w, doc: fn(w.doc), dirty: true } : w))
+// Filmes fechados enquanto alguma etapa deles roda: o resultado que chega entra no filme e vai para o disco, e abrir de novo mostra.
+const shelf = new Map<string, FilmDoc>()
+/** Muda um filme: o aberto na tela, ou o fechado com trabalho em andamento (gravado na hora). */
+const patch = (id: string, fn: (d: FilmDoc) => FilmDoc) => {
+  if (work.doc?.id === id) return setWork(w => ({ ...w, doc: fn(w.doc!), dirty: true }))
+  const d = shelf.get(id)
+  if (!d) return
+  const next = fn(d)
+  shelf.set(id, next)
+  void window.api.filmSave({ doc: next }).catch(() => {})
+}
+const docNow = (id: string) => (work.doc?.id === id ? work.doc : (shelf.get(id) ?? null))
+/** O que está sendo feito, por filme: `<filme>:frame2`, `<filme>:clips`... */
+const mk = (id: string, key: string) => `${id}:${key}`
 const setAt = <T,>(list: T[], i: number, v: T) => list.map((x, k) => (k === i ? v : x))
 const setMaking = (keys: string[], on: boolean) => setWork(w => ({ ...w, making: on ? new Set([...w.making, ...keys]) : new Set([...w.making].filter(k => !keys.includes(k))) }))
-const docNow = (id: string) => (work.doc?.id === id ? work.doc : null)
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 subscribe(() => {
   if (!work.doc || !work.dirty) return
@@ -74,25 +104,37 @@ subscribe(() => {
   saveTimer = setTimeout(() => void window.api.filmSave({ doc }).catch(() => {}), 500)
 })
 
-/** O plano começa no último quadro do anterior. @param {FilmPlan} plan @param {number} i */
+/** O plano começa no último quadro do anterior. */
 const continues = (plan: FilmPlan, i: number) => i > 0 && plan.shots[i - 1].after === 'continue'
+
+type Pick = { kind: 'film' } | { kind: 'shot'; i: number } | { kind: 'member'; id: string }
 
 export function Director({ history, klein, enqueue, leave, onResults, onDownloadKlein }: Props) {
   const { doc, studio, making } = useSyncExternalStore(subscribe, () => work)
   const [idea, setIdea] = useState('')
   const [format, setFormat] = useState<FilmFormat>('9:16')
   const [seconds, setSeconds] = useState(15)
-  const [busy, setBusy] = useState<string | null>(null)
+  const [writing, setWriting] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState<FilmDoc[]>([])
+  const [pick, setPick] = useState<Pick>({ kind: 'film' })
+  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null)
   const known = useMemo(() => new Set(history.map(e => e.file)), [history])
   useEffect(() => {
     if (!doc) window.api.films().then(setSaved, () => {})
   }, [doc])
+  useEffect(() => setPick({ kind: 'film' }), [doc?.id])
 
-  // Os filmes de hoje são todos do Cinema, o único studio pronto.
-  const open = (next: FilmDoc | null) => setWork(w => ({ ...w, doc: next, studio: next ? 'cinema' : w.studio, dirty: false }))
-  const home = () => setWork(w => ({ ...w, doc: null, studio: null, dirty: false }))
+  // Os filmes de hoje são todos do Cinema, o único studio pronto. O filme que sai da tela fica na prateleira (shelf).
+  const shelve = () => work.doc && shelf.set(work.doc.id, work.doc)
+  const open = (next: FilmDoc | null) => {
+    shelve()
+    setWork(w => ({ ...w, doc: next && (shelf.get(next.id) ?? next), studio: next ? 'cinema' : w.studio, dirty: false }))
+  }
+  const home = () => {
+    shelve()
+    setWork(w => ({ ...w, doc: null, studio: null, dirty: false }))
+  }
 
   if (!doc && !studio)
     return (
@@ -103,6 +145,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           onPick={key => setWork(w => ({ ...w, studio: key }))}
           onOpen={open}
           onDelete={d => {
+            shelf.delete(d.id)
             void window.api.filmDelete({ id: d.id })
             setSaved(list => list.filter(x => x.id !== d.id))
           }}
@@ -111,8 +154,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     )
 
   async function write() {
-    if (!idea.trim() || busy) return
-    setBusy('plan')
+    if (!idea.trim() || writing) return
+    setWriting(true)
     setError('')
     try {
       const plan = await window.api.directorPlan({ idea: idea.trim(), format, seconds })
@@ -121,7 +164,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     } catch (err) {
       setError(message(err))
     } finally {
-      setBusy(null)
+      setWriting(false)
     }
   }
 
@@ -143,11 +186,11 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
 
   /** Folha do personagem ou imagem do lugar. */
   async function makeSheet(d: FilmDoc, id: string, seed: number) {
-    setMaking([id], true)
+    setMaking([mk(d.id, id)], true)
     const name = [...d.plan.cast, ...d.plan.places].find(m => m.id === id)?.name ?? id
     const e = await queued('image', tr('Director: {0}', name), run => window.api.directorStill(run, { film: d.id, plan: d.plan, format: d.format, id, seed }))
     if (e) patch(d.id, x => ({ ...x, sheets: { ...x.sheets, [id]: e.file }, frames: x.frames.map(() => null), odd: x.odd.map(() => null), clips: x.clips.map(() => null), film: undefined }))
-    setMaking([id], false)
+    setMaking([mk(d.id, id)], false)
   }
   async function makeCast(only?: string) {
     if (!doc) return
@@ -159,7 +202,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
 
   /** O primeiro quadro de um plano, conferido contra as folhas; o que não bate é refeito uma vez, e se ainda não bater fica o aviso. */
   async function makeFrame(d: FilmDoc, i: number, seed: number, retry = true): Promise<void> {
-    const key = `frame${i}`
+    const key = mk(d.id, `frame${i}`)
     setMaking([key], true)
     const e = await queued('image', tr('Director: shot {0}', num(i + 1)), run => window.api.directorStill(run, { film: d.id, plan: d.plan, format: d.format, shot: i, sheets: d.sheets, seed }))
     if (e) patch(d.id, x => ({ ...x, frames: setAt(x.frames, i, e.file), odd: setAt(x.odd, i, null), clips: setAt(x.clips, i, null), film: undefined }))
@@ -186,18 +229,18 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     await Promise.all(list.map(i => makeFrame(d, i, only === undefined ? d.seed + 100 + i : newSeed())))
   }
 
-  /** Os vídeos na ordem: o plano que continua o anterior ganha antes o último quadro dele. */
+  /** Os vídeos na ordem: o plano que continua o anterior ganha antes o último quadro dele. Segue com o filme fechado. */
   async function makeClips(only?: number) {
     if (!doc) return
     const id = doc.id
     setError('')
-    setBusy('clips')
+    setMaking([mk(id, 'clips')], true)
     try {
       for (let i = 0; i < doc.plan.shots.length; i++) {
         const d = docNow(id)
         if (!d) return
         if (only !== undefined ? i !== only : d.clips[i] && known.has(d.clips[i]!)) continue
-        const key = `clip${i}`
+        const key = mk(id, `clip${i}`)
         setMaking([key], true)
         let frame = d.frames[i]
         if (continues(d.plan, i)) {
@@ -219,7 +262,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         setMaking([key], false)
       }
     } finally {
-      setBusy(null)
+      setMaking([mk(id, 'clips')], false)
     }
   }
 
@@ -227,17 +270,13 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     if (!doc) return
     const d = doc
     setError('')
-    setBusy('film')
+    setMaking([mk(d.id, 'film')], true)
     const e = await queued('video', tr('Director: film'), run => window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c) }))
     if (e) patch(d.id, x => ({ ...x, film: e.file }))
-    setBusy(null)
+    if (e && work.doc?.id === d.id) setPick({ kind: 'film' })
+    setMaking([mk(d.id, 'film')], false)
   }
 
-  /** Mudou o plano: o que foi feito dele (e o filme) sai, para não ficar um quadro de outro roteiro. */
-  function editShot(i: number, change: Partial<FilmShot>) {
-    if (!doc) return
-    patch(doc.id, x => ({ ...x, plan: { ...x.plan, shots: setAt(x.plan.shots, i, { ...x.plan.shots[i], ...change }) }, frames: setAt(x.frames, i, null), odd: setAt(x.odd, i, null), clips: setAt(x.clips, i, null), film: undefined }))
-  }
   function editMember(kind: 'cast' | 'places', id: string, look: string) {
     if (!doc) return
     patch(doc.id, x => {
@@ -245,12 +284,6 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
       delete sheets[id]
       return { ...x, sheets, plan: { ...x.plan, [kind]: x.plan[kind].map(m => (m.id === id ? { ...m, look } : m)) } }
     })
-  }
-  function dropShot(i: number) {
-    if (!doc || doc.plan.shots.length <= 2) return
-    const drop = <T,>(l: T[]) => l.filter((_, k) => k !== i)
-    // O plano antes do tirado continuava nele: só continua no seguinte se for o mesmo lugar.
-    patch(doc.id, x => ({ ...x, plan: { ...x.plan, shots: drop(x.plan.shots).map((s, k, all) => (s.after === 'continue' && all[k + 1]?.place !== s.place ? { ...s, after: 'cut' } : s)) }, frames: drop(x.frames), odd: drop(x.odd), clips: drop(x.clips), film: undefined }))
   }
 
   if (klein?.missing)
@@ -272,37 +305,22 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
       </section>
     )
 
-  const plan = doc?.plan
-  const members = plan ? [...plan.cast.map(m => ({ ...m, kind: 'cast' as const })), ...plan.places.map(m => ({ ...m, kind: 'places' as const }))] : []
-  const has = (f: string | null | undefined) => !!f && known.has(f)
-  const castReady = !!doc && members.every(m => has(doc.sheets[m.id]))
-  const framesReady = !!doc && plan!.shots.every((_, i) => continues(plan!, i) || has(doc.frames[i]))
-  const clipsReady = !!doc && doc.clips.every(has)
-  const total = plan ? plan.shots.reduce((s, x) => s + x.seconds, 0) : 0
-  const thumb = (file: string | null | undefined) => (has(file) ? `frames://output/${encodeURIComponent(file!)}` : null)
-
-  return (
-    <section className="page director" data-format={doc?.format ?? format}>
-      <header>
-        <button className="link studio-back" onClick={home}>
-          <ArrowLeftIcon size={14} />
-          {tr('Studio')}
-        </button>
-        <h1>{tr('Cinema')}</h1>
-        <span>{tr('From an idea to a short film: script, cast, storyboard, shots and the cut, on your computer.')}</span>
-        {doc && (
-          <button className="btn small" onClick={() => open(null)}>
-            <XIcon size={14} />
-            {tr('New film')}
+  if (!doc)
+    return (
+      <section className="page director" data-format={format}>
+        <header>
+          <button className="link studio-back" onClick={home}>
+            <ArrowLeftIcon size={14} />
+            {tr('Studio')}
           </button>
+          <h1>{tr('Cinema')}</h1>
+          <span>{tr('From an idea to a short film: script, cast, storyboard, shots and the cut, on your computer.')}</span>
+        </header>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
         )}
-      </header>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {!doc || !plan ? (
         <div className="carousel-start">
           <label className="field">
             <span>{tr('What is the film about?')}</span>
@@ -330,156 +348,353 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
               </div>
             </div>
           </div>
-          <button className="btn primary" onClick={() => void write()} disabled={!idea.trim() || !!busy} aria-busy={busy === 'plan'}>
+          <button className="btn primary" onClick={() => void write()} disabled={!idea.trim() || writing} aria-busy={writing}>
             <SparkleIcon size={16} weight="fill" />
-            {busy === 'plan' ? tr('Writing the script…') : tr('Write the script')}
+            {writing ? tr('Writing the script…') : tr('Write the script')}
           </button>
         </div>
-      ) : (
-        <div className="director-work">
-          <div className="director-title">
-            <h2>{plan.title}</h2>
-            <p>{plan.logline}</p>
-            <p className="director-look">
-              {tr('Look')}: {plan.look} · {trn(plan.shots.length, '{0} shot', '{0} shots')} · {tr('{0} s', num(total))}
-            </p>
-          </div>
+      </section>
+    )
 
-          <section className="director-step" aria-labelledby="director-cast">
-            <div className="director-step-head">
-              <h3 id="director-cast">{tr('Cast and places')}</h3>
-              <p>{tr('Approve how each character and place looks before any video: they are the reference of every shot.')}</p>
-              {!castReady && (
-                <button className="btn primary" onClick={() => void makeCast()} disabled={making.size > 0 || !!busy}>
-                  <SparkleIcon size={16} weight="fill" />
-                  {tr('Make the cast')}
+  // A mesa do filme aberto.
+  const plan = doc.plan
+  const members = [...plan.cast.map(m => ({ ...m, kind: 'cast' as const })), ...plan.places.map(m => ({ ...m, kind: 'places' as const }))]
+  const has = (f: string | null | undefined) => !!f && known.has(f)
+  const src = (file: string | null | undefined) => (has(file) ? `frames://output/${encodeURIComponent(file!)}` : null)
+  const doing = (key: string) => making.has(mk(doc.id, key))
+  // Enquanto alguma etapa deste filme roda, a ordem dos planos fica parada: os resultados chegam pelo número do plano.
+  const busy = [...making].some(k => k.startsWith(`${doc.id}:`))
+  const castReady = members.every(m => has(doc.sheets[m.id]))
+  const framesReady = plan.shots.every((_, i) => continues(plan, i) || has(doc.frames[i]))
+  const clipsReady = doc.clips.every(has)
+  const step = !castReady ? 0 : !framesReady ? 1 : !clipsReady ? 2 : 3
+  const filmDone = has(doc.film)
+  const total = plan.shots.reduce((s, x) => s + x.seconds, 0)
+  const change = (fn: (d: FilmDoc) => FilmDoc) => patch(doc.id, fn)
+  // Continuar só com o seguinte no mesmo lugar (o último plano sempre corta).
+  const canContinue = (i: number) => i + 1 < plan.shots.length && plan.shots[i + 1].place === plan.shots[i].place
+
+  const next: { label: string; run: () => void; icon: ReactNode } =
+    step === 0
+      ? { label: tr('Make the cast'), run: () => void makeCast(), icon: <SparkleIcon size={16} weight="fill" /> }
+      : step === 1
+        ? { label: tr('Make the storyboard'), run: () => void makeFrames(), icon: <SparkleIcon size={16} weight="fill" /> }
+        : step === 2
+          ? { label: tr('Film the shots'), run: () => void makeClips(), icon: <FilmSlateIcon size={16} weight="fill" /> }
+          : { label: filmDone ? tr('Assemble again') : tr('Assemble the film'), run: () => void assemble(), icon: <FilmSlateIcon size={16} weight="fill" /> }
+
+  const media = (i: number, controls = false) => {
+    const clip = src(doc.clips[i])
+    const pic = src(doc.frames[i])
+    if (clip) return <video src={clip} poster={pic ?? undefined} muted={!controls} loop playsInline controls={controls} preload="metadata" aria-label={tr('Shot {0}', num(i + 1))} />
+    if (pic) return <img src={pic} alt={tr('Shot {0}', num(i + 1))} />
+    return <span className="desk-empty">{doing(`frame${i}`) || doing(`clip${i}`) ? tr('Making…') : continues(plan, i) ? tr('Starts where shot {0} ends', num(i)) : tr('No frame yet')}</span>
+  }
+
+  const shot = pick.kind === 'shot' && plan.shots[pick.i] ? { s: plan.shots[pick.i], i: pick.i } : null
+  const member = pick.kind === 'member' ? members.find(m => m.id === pick.id) : undefined
+
+  return (
+    <section className="page director desk-page" data-format={doc.format}>
+      <header className="desk-head">
+        <button className="link studio-back" onClick={home}>
+          <ArrowLeftIcon size={14} />
+          {tr('Studio')} · {tr('Cinema')}
+        </button>
+        <div className="desk-title">
+          <h1>{plan.title}</h1>
+          <p>{plan.logline}</p>
+        </div>
+        <ol className="desk-steps" aria-label={tr('Steps')}>
+          {STEPS.map((s, k) => {
+            const done = k < step || (k === 3 && filmDone)
+            return (
+              <li key={s} data-state={done ? 'done' : k === step ? 'now' : 'todo'}>
+                <i aria-hidden="true">{done ? <CheckIcon size={11} weight="bold" /> : num(k + 1)}</i>
+                {tr(s)}
+              </li>
+            )
+          })}
+        </ol>
+        <button className="btn primary desk-next" onClick={next.run} disabled={busy} aria-busy={busy}>
+          {next.icon}
+          {busy ? (doing('clips') ? tr('Filming the shots…') : tr('Making…')) : next.label}
+        </button>
+      </header>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="desk">
+        <div className="desk-main">
+          <ul className="desk-cast" aria-label={tr('Cast and places')}>
+            {members.map(m => (
+              <li key={m.id}>
+                <button className="desk-chip" aria-pressed={pick.kind === 'member' && pick.id === m.id} aria-busy={doing(m.id)} onClick={() => setPick({ kind: 'member', id: m.id })}>
+                  <span className="desk-avatar">{src(doc.sheets[m.id]) ? <img src={src(doc.sheets[m.id])!} alt="" /> : null}</span>
+                  <span>
+                    <strong>{m.name}</strong>
+                    <small>{doing(m.id) ? tr('Making…') : m.kind === 'cast' ? tr('Character') : tr('Place')}</small>
+                  </span>
                 </button>
-              )}
-            </div>
-            <ul className="director-cast">
-              {members.map(m => (
-                <li key={m.id}>
-                  <div className="director-pic" aria-busy={making.has(m.id)}>
-                    {thumb(doc.sheets[m.id]) ? <img src={thumb(doc.sheets[m.id])!} alt={m.name} /> : <span>{making.has(m.id) ? tr('Making…') : m.kind === 'cast' ? tr('Character') : tr('Place')}</span>}
-                  </div>
-                  <strong>{m.name}</strong>
-                  <textarea value={m.look} onChange={e => editMember(m.kind, m.id, e.target.value)} rows={3} aria-label={tr('How {0} looks', m.name)} />
-                  {has(doc.sheets[m.id]) && (
-                    <button className="btn small" onClick={() => void makeCast(m.id)} disabled={making.has(m.id)}>
-                      <ArrowClockwiseIcon size={14} />
-                      {tr('Redo')}
+              </li>
+            ))}
+          </ul>
+
+          <div className="desk-board">
+            <ol className="desk-shots" aria-label={tr('Shots')}>
+              {plan.shots.map((s, i) => (
+                <li
+                  key={i}
+                  className="desk-slot"
+                  data-over={drag && drag.over === i && drag.from !== i ? (drag.from < i ? 'after' : 'before') : undefined}
+                  onDragOver={e => {
+                    if (!drag) return
+                    e.preventDefault()
+                    if (drag.over !== i) setDrag({ ...drag, over: i })
+                  }}
+                  onDrop={e => {
+                    e.preventDefault()
+                    if (drag) change(x => moveShot(x, drag.from, i))
+                    setDrag(null)
+                    setPick({ kind: 'shot', i })
+                  }}
+                >
+                  <button
+                    className="desk-card"
+                    draggable={!busy}
+                    aria-pressed={shot?.i === i}
+                    aria-busy={doing(`frame${i}`) || doing(`clip${i}`)}
+                    aria-label={`${tr('Shot {0}', num(i + 1))}: ${s.beat || s.action}`}
+                    onClick={() => setPick({ kind: 'shot', i })}
+                    onDragStart={e => {
+                      e.dataTransfer.effectAllowed = 'move'
+                      setDrag({ from: i, over: i })
+                    }}
+                    onDragEnd={() => setDrag(null)}
+                    onPointerEnter={e => void e.currentTarget.querySelector('video')?.play().catch(() => {})}
+                    onPointerLeave={e => e.currentTarget.querySelector('video')?.pause()}
+                  >
+                    <span className="desk-media">{media(i)}</span>
+                    <span className="desk-card-head">
+                      <b>{num(i + 1)}</b>
+                      <span>{tr(SIZE_NAMES[s.size])}</span>
+                      <span>{tr('{0} s', num(s.seconds))}</span>
+                      {doc.odd[i] && <WarningIcon size={14} weight="fill" className="desk-warn" aria-label={tr('Check this frame: {0}', doc.odd[i]!)} />}
+                    </span>
+                    <span className="desk-beat">{s.beat || s.action}</span>
+                  </button>
+                  {i + 1 < plan.shots.length && (
+                    <button
+                      className="desk-link"
+                      data-after={s.after}
+                      disabled={busy || (s.after === 'cut' && !canContinue(i))}
+                      onClick={() => change(x => editShot(x, i, { after: s.after === 'continue' ? 'cut' : 'continue' }))}
+                      aria-label={s.after === 'continue' ? tr('Shot {0} continues into shot {1}: click to cut', num(i + 1), num(i + 2)) : tr('Cut from shot {0} to shot {1}: click to continue', num(i + 1), num(i + 2))}
+                      title={s.after === 'cut' && !canContinue(i) ? tr('Only a cut: the next shot is in another place') : s.after === 'continue' ? tr('Continues: the next shot starts on the last frame of this one. Click to cut.') : tr('Cut. Click to continue into the next shot.')}
+                    >
+                      <i aria-hidden="true" />
+                      {s.after === 'continue' ? <LinkSimpleIcon size={13} weight="bold" /> : <ScissorsIcon size={13} weight="bold" />}
                     </button>
                   )}
                 </li>
               ))}
-            </ul>
-          </section>
-
-          <section className="director-step" aria-labelledby="director-shots">
-            <div className="director-step-head">
-              <h3 id="director-shots">{tr('Shots')}</h3>
-              <p>{tr('The first frame of each shot comes from the cast; then each frame becomes video with its camera move.')}</p>
-              {castReady && !framesReady && making.size === 0 && (
-                <button className="btn primary" onClick={() => void makeFrames()} disabled={making.size > 0 || !!busy}>
-                  <SparkleIcon size={16} weight="fill" />
-                  {tr('Make the storyboard')}
-                </button>
-              )}
-              {castReady && framesReady && !clipsReady && making.size === 0 && (
-                <button className="btn primary" onClick={() => void makeClips()} disabled={making.size > 0 || !!busy} aria-busy={busy === 'clips'}>
-                  <FilmSlateIcon size={16} weight="fill" />
-                  {busy === 'clips' ? tr('Filming the shots…') : tr('Film the shots')}
-                </button>
-              )}
-            </div>
-            <ol className="director-shots">
-              {plan.shots.map((s, i) => {
-                const pic = thumb(doc.clips[i] ? null : doc.frames[i])
-                const clip = thumb(doc.clips[i])
-                const busyHere = making.has(`frame${i}`) || making.has(`clip${i}`)
-                return (
-                  <li key={i}>
-                    <div className="director-pic" aria-busy={busyHere}>
-                      {clip ? (
-                        <video src={clip} muted loop playsInline controls aria-label={tr('Shot {0}', num(i + 1))} />
-                      ) : pic ? (
-                        <img src={pic} alt={tr('Shot {0}', num(i + 1))} />
-                      ) : (
-                        <span>{busyHere ? tr('Making…') : continues(plan, i) ? tr('Starts where shot {0} ends', num(i)) : num(i + 1)}</span>
-                      )}
-                    </div>
-                    <div className="director-shot">
-                      <div className="carousel-row">
-                        <strong>{tr('Shot {0}', num(i + 1))}</strong>
-                        <select value={s.size} onChange={e => editShot(i, { size: e.target.value as ShotSize })} aria-label={tr('Framing')}>
-                          {SIZES.map(x => (
-                            <option key={x} value={x}>
-                              {tr(SIZE_NAMES[x as ShotSize])}
-                            </option>
-                          ))}
-                        </select>
-                        <select value={s.camera} onChange={e => editShot(i, { camera: e.target.value as Camera })} aria-label={tr('Camera')}>
-                          {CAMERAS.map(x => (
-                            <option key={x} value={x}>
-                              {tr(CAMERA_NAMES[x as Camera])}
-                            </option>
-                          ))}
-                        </select>
-                        <select value={s.seconds} onChange={e => editShot(i, { seconds: Number(e.target.value) })} aria-label={tr('Seconds')}>
-                          {Array.from({ length: MAX_SHOT - MIN_SHOT + 1 }, (_, k) => MIN_SHOT + k).map(x => (
-                            <option key={x} value={x}>
-                              {tr('{0} s', num(x))}
-                            </option>
-                          ))}
-                        </select>
-                        <button className="btn small icon-only" onClick={() => dropShot(i)} disabled={plan.shots.length <= 2 || busyHere} aria-label={tr('Remove shot {0}', num(i + 1))}>
-                          <TrashIcon size={14} />
-                        </button>
-                      </div>
-                      {s.beat && <p className="director-beat">{s.beat}</p>}
-                      <textarea value={s.action} onChange={e => editShot(i, { action: e.target.value })} rows={2} aria-label={tr('What happens in shot {0}', num(i + 1))} />
-                      {doc.odd[i] && (
-                        <p className="director-odd">
-                          <WarningIcon size={14} weight="fill" />
-                          {tr('Check this frame: {0}', doc.odd[i]!)}
-                        </p>
-                      )}
-                      <div className="carousel-row">
-                        {castReady && !continues(plan, i) && has(doc.frames[i]) && (
-                          <button className="btn small" onClick={() => void makeFrames(i)} disabled={busyHere || !!busy}>
-                            <ArrowClockwiseIcon size={14} />
-                            {tr('Redo the frame')}
-                          </button>
-                        )}
-                        {has(doc.clips[i]) && (
-                          <button className="btn small" onClick={() => void makeClips(i)} disabled={busyHere || !!busy}>
-                            <ArrowClockwiseIcon size={14} />
-                            {tr('Redo the video')}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </li>
-                )
-              })}
             </ol>
-          </section>
+            <p className="desk-hint">{tr('Drag a shot to change the order. The line between two shots cuts or continues.')}</p>
+          </div>
 
-          {clipsReady && (
-            <section className="director-step" aria-labelledby="director-film">
-              <div className="director-step-head">
-                <h3 id="director-film">{tr('Film')}</h3>
-                <p>{tr('The shots joined in order. The film is in the History, like every shot.')}</p>
-                <button className="btn primary" onClick={() => void assemble()} disabled={making.size > 0 || !!busy} aria-busy={busy === 'film'}>
-                  <FilmSlateIcon size={16} weight="fill" />
-                  {doc.film ? tr('Assemble again') : tr('Assemble the film')}
+          <div className="desk-time" aria-label={tr('Timeline')}>
+            <ol>
+              {plan.shots.map((s, i) => (
+                <li key={i} style={{ flexGrow: s.seconds }} data-join={continues(plan, i) || undefined}>
+                  <button
+                    aria-pressed={shot?.i === i}
+                    onClick={() => setPick({ kind: 'shot', i })}
+                    aria-label={`${tr('Shot {0}', num(i + 1))} · ${tr('{0} s', num(s.seconds))}`}
+                    style={src(doc.frames[i]) ? { backgroundImage: `url("${src(doc.frames[i])}")` } : undefined}
+                  >
+                    <span>
+                      {num(i + 1)} · {tr('{0} s', num(s.seconds))}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <button className="desk-total" aria-pressed={pick.kind === 'film'} onClick={() => setPick({ kind: 'film' })} title={tr('The film')}>
+              <FilmSlateIcon size={15} />
+              {trn(plan.shots.length, '{0} shot', '{0} shots')} · {tr('{0} s', num(total))}
+            </button>
+          </div>
+        </div>
+
+        <aside className="desk-panel" aria-label={tr('Details')}>
+          {shot ? (
+            <>
+              <div className="desk-preview">{media(shot.i, true)}</div>
+              <div className="desk-panel-head">
+                <h2>{tr('Shot {0}', num(shot.i + 1))}</h2>
+                <div className="desk-tools">
+                  <button className="icon-btn" onClick={() => (change(x => moveShot(x, shot.i, shot.i - 1)), setPick({ kind: 'shot', i: shot.i - 1 }))} disabled={busy || shot.i === 0} aria-label={tr('Move left')} title={tr('Move left')}>
+                    <CaretLeftIcon size={15} />
+                  </button>
+                  <button className="icon-btn" onClick={() => (change(x => moveShot(x, shot.i, shot.i + 1)), setPick({ kind: 'shot', i: shot.i + 1 }))} disabled={busy || shot.i === plan.shots.length - 1} aria-label={tr('Move right')} title={tr('Move right')}>
+                    <CaretRightIcon size={15} />
+                  </button>
+                  <button
+                    className="icon-btn"
+                    onClick={() => (change(x => duplicateShot(x, shot.i)), setPick({ kind: 'shot', i: shot.i + 1 }))}
+                    disabled={busy || plan.shots.length >= MAX_SHOTS || total + shot.s.seconds > MAX_FILM}
+                    aria-label={tr('Duplicate')}
+                    title={tr('Duplicate')}
+                  >
+                    <CopySimpleIcon size={15} />
+                  </button>
+                  <button className="icon-btn" onClick={() => (change(x => dropShot(x, shot.i)), setPick({ kind: 'film' }))} disabled={busy || plan.shots.length <= 2} aria-label={tr('Remove shot {0}', num(shot.i + 1))} title={tr('Remove shot {0}', num(shot.i + 1))}>
+                    <TrashIcon size={15} />
+                  </button>
+                </div>
+              </div>
+              {shot.s.beat && <p className="desk-panel-beat">{shot.s.beat}</p>}
+              {doc.odd[shot.i] && (
+                <p className="director-odd">
+                  <WarningIcon size={14} weight="fill" />
+                  {tr('Check this frame: {0}', doc.odd[shot.i]!)}
+                </p>
+              )}
+              <label className="field">
+                <span>{tr('What happens')}</span>
+                <textarea value={shot.s.action} onChange={e => change(x => editShot(x, shot.i, { action: e.target.value }))} rows={4} maxLength={400} aria-label={tr('What happens in shot {0}', num(shot.i + 1))} disabled={busy} />
+              </label>
+              <div className="desk-fields">
+                <label className="field">
+                  <span>{tr('Framing')}</span>
+                  <select value={shot.s.size} onChange={e => change(x => editShot(x, shot.i, { size: e.target.value as ShotSize }))} disabled={busy}>
+                    {SIZES.map(x => (
+                      <option key={x} value={x}>
+                        {tr(SIZE_NAMES[x as ShotSize])}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>{tr('Camera')}</span>
+                  <select value={shot.s.camera} onChange={e => change(x => editShot(x, shot.i, { camera: e.target.value as Camera }))} disabled={busy}>
+                    {CAMERAS.map(x => (
+                      <option key={x} value={x}>
+                        {tr(CAMERA_NAMES[x as Camera])}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>{tr('Place')}</span>
+                  <select value={shot.s.place} onChange={e => change(x => editShot(x, shot.i, { place: e.target.value }))} disabled={busy}>
+                    {plan.places.map(p => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="field">
+                <span>{tr('Seconds')}</span>
+                <div className="tabs slide" role="group" aria-label={tr('Seconds')} style={{ '--i': SECONDS.indexOf(shot.s.seconds), '--n': SECONDS.length } as CSSProperties}>
+                  {SECONDS.map(x => (
+                    <button key={x} aria-pressed={shot.s.seconds === x} onClick={() => change(d => editShot(d, shot.i, { seconds: x }))} disabled={busy || (x > shot.s.seconds && total - shot.s.seconds + x > MAX_FILM)}>
+                      {tr('{0} s', num(x))}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {plan.cast.length > 0 && (
+                <div className="field">
+                  <span>{tr('Who is in the shot (up to {0})', num(MAX_IN_SHOT))}</span>
+                  <div className="desk-who">
+                    {plan.cast.map(c => {
+                      const on = shot.s.cast.includes(c.id)
+                      return (
+                        <button
+                          key={c.id}
+                          className="desk-who-chip"
+                          aria-pressed={on}
+                          disabled={busy || (!on && shot.s.cast.length >= MAX_IN_SHOT)}
+                          onClick={() => change(x => editShot(x, shot.i, { cast: on ? shot.s.cast.filter(id => id !== c.id) : [...shot.s.cast, c.id] }))}
+                        >
+                          <span className="desk-avatar">{src(doc.sheets[c.id]) ? <img src={src(doc.sheets[c.id])!} alt="" /> : null}</span>
+                          {c.name}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+              <div className="desk-actions">
+                {castReady && !continues(plan, shot.i) && (
+                  <button className="btn small" onClick={() => void makeFrames(shot.i)} disabled={busy}>
+                    <ArrowClockwiseIcon size={14} />
+                    {has(doc.frames[shot.i]) ? tr('Redo the frame') : tr('Make the frame')}
+                  </button>
+                )}
+                {has(doc.clips[shot.i]) && (
+                  <button className="btn small" onClick={() => void makeClips(shot.i)} disabled={busy}>
+                    <ArrowClockwiseIcon size={14} />
+                    {tr('Redo the video')}
+                  </button>
+                )}
+              </div>
+            </>
+          ) : member ? (
+            <>
+              <div className="desk-preview desk-sheet" aria-busy={doing(member.id)}>
+                {src(doc.sheets[member.id]) ? <img src={src(doc.sheets[member.id])!} alt={member.name} /> : <span className="desk-empty">{doing(member.id) ? tr('Making…') : tr('No picture yet')}</span>}
+              </div>
+              <div className="desk-panel-head">
+                <h2>{member.name}</h2>
+                <span className="desk-kind">{member.kind === 'cast' ? tr('Character') : tr('Place')}</span>
+              </div>
+              <p className="desk-panel-beat">{member.kind === 'cast' ? tr('Every shot with {0} uses this sheet as the reference.', member.name) : tr('Every shot here takes its colors and light from this picture.')}</p>
+              <label className="field">
+                <span>{tr('How {0} looks', member.name)}</span>
+                <textarea value={member.look} onChange={e => editMember(member.kind, member.id, e.target.value)} rows={6} maxLength={600} disabled={busy} />
+              </label>
+              <div className="desk-actions">
+                <button className="btn small" onClick={() => void makeCast(member.id)} disabled={busy}>
+                  <ArrowClockwiseIcon size={14} />
+                  {has(doc.sheets[member.id]) ? tr('Redo') : tr('Make')}
                 </button>
               </div>
-              {thumb(doc.film) && <video className="director-film" src={thumb(doc.film)!} controls playsInline aria-label={plan.title} />}
-            </section>
+            </>
+          ) : (
+            <>
+              <div className="desk-preview">
+                {filmDone ? <video src={src(doc.film)!} controls playsInline className="director-film" aria-label={plan.title} /> : <span className="desk-empty">{step === 3 ? tr('All shots are filmed: assemble the film.') : tr('The film appears here when the shots are assembled.')}</span>}
+              </div>
+              <div className="desk-panel-head">
+                <h2>{tr('The film')}</h2>
+                <span className="desk-kind">{doc.format === '9:16' ? tr('Vertical 9:16') : tr('Horizontal 16:9')}</span>
+              </div>
+              <dl className="desk-facts">
+                <dt>{tr('Look')}</dt>
+                <dd>{plan.look}</dd>
+                <dt>{tr('Length')}</dt>
+                <dd>
+                  {trn(plan.shots.length, '{0} shot', '{0} shots')} · {tr('{0} s', num(total))}
+                </dd>
+                {doc.idea && (
+                  <>
+                    <dt>{tr('Idea')}</dt>
+                    <dd>{doc.idea}</dd>
+                  </>
+                )}
+              </dl>
+              <p className="desk-panel-beat">{tr('Pick a shot or a character to change it.')}</p>
+            </>
           )}
-        </div>
-      )}
+        </aside>
+      </div>
     </section>
   )
 }

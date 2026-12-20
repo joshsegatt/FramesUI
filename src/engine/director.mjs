@@ -199,6 +199,67 @@ export function readDirector(answer, { seconds, english: inEnglish = true }) {
   return { plan: { title: text(raw?.title, 80) || shots[0].beat, logline: text(raw?.logline, 300), genre, look, cast: clean(cast), places: clean(places), shots } }
 }
 
+// Mexer no filme pela mesa do Studio. O que foi feito de cada plano (quadro, conferência, vídeo) anda junto com ele; o que deixou de
+// valer sai: o plano que continua o anterior começa no último quadro dele, então trocar o vizinho, o corte ou o plano de antes
+// apaga o quadro e o vídeo do que continua. O filme montado sai a cada mudança.
+/** @typedef {{ plan: { shots: { place: string, after: 'cut' | 'continue' }[] }, frames: (string | null)[], odd: (string | null)[], clips: (string | null)[], film?: string }} Cut */
+
+/** Corte onde "continuar" não vale (o último plano, ou o seguinte em outro lugar). @template {{ place: string, after: string }} S @param {S[]} shots */
+export const tidyAfter = shots => shots.map((s, k, all) => (s.after === 'continue' && all[k + 1]?.place !== s.place ? { ...s, after: 'cut' } : s))
+
+/** @template {Cut} D @param {D} doc @param {number[]} order o índice antigo de cada plano, na ordem nova @param {Set<number>} [stale] planos novos sem o que foi feito */
+const rebuild = (doc, order, stale = new Set()) => {
+  const pick = (/** @type {(string | null)[]} */ list) => order.map((k, i) => (k < 0 || stale.has(i) ? null : (list[k] ?? null)))
+  const shots = tidyAfter(order.map(k => doc.plan.shots[k < 0 ? -k - 1 : k]))
+  // Continua de outro vizinho que o de antes: o quadro dele era o último do vídeo de outro plano.
+  shots.forEach((_, i) => i > 0 && shots[i - 1].after === 'continue' && order[i - 1] !== order[i] - 1 && stale.add(i))
+  return { ...doc, plan: { ...doc.plan, shots }, frames: pick(doc.frames), odd: pick(doc.odd), clips: pick(doc.clips), film: undefined }
+}
+
+/** Leva o plano `from` para a posição `to`. @template {Cut} D @param {D} doc @param {number} from @param {number} to @returns {D} */
+export function moveShot(doc, from, to) {
+  const n = doc.plan.shots.length
+  if (from === to || ![from, to].every(x => Number.isInteger(x) && x >= 0 && x < n)) return doc
+  const order = [...Array(n).keys()]
+  order.splice(to, 0, ...order.splice(from, 1))
+  return rebuild(doc, order)
+}
+
+/** Uma cópia do plano logo depois dele, ainda sem quadro nem vídeo (até MAX_SHOTS). @template {Cut} D @param {D} doc @param {number} i @returns {D} */
+export function duplicateShot(doc, i) {
+  const n = doc.plan.shots.length
+  if (n >= MAX_SHOTS || !(i >= 0 && i < n)) return doc
+  // -i-1: a cópia do plano i, que entra sem nada feito.
+  return rebuild(doc, [...[...Array(n).keys()].slice(0, i + 1), -i - 1, ...[...Array(n).keys()].slice(i + 1)])
+}
+
+/** Tira o plano (o filme fica com pelo menos 2). @template {Cut} D @param {D} doc @param {number} i @returns {D} */
+export function dropShot(doc, i) {
+  const n = doc.plan.shots.length
+  if (n <= 2 || !(i >= 0 && i < n)) return doc
+  return rebuild(
+    doc,
+    [...Array(n).keys()].filter(k => k !== i),
+  )
+}
+
+/**
+ * Muda um plano: ele perde o que foi feito, e o seguinte também quando continuava dele (o último quadro mudaria). Corte e
+ * continuação mudam aqui também (`after`); continuar só vale com o seguinte no mesmo lugar.
+ * @template {Cut} D @param {D} doc @param {number} i @param {Partial<D['plan']['shots'][number]>} change @returns {D}
+ */
+export function editShot(doc, i, change) {
+  const old = doc.plan.shots[i]
+  if (!old) return doc
+  const order = [...doc.plan.shots.keys()]
+  const next = { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((s, k) => (k === i ? { ...s, ...change } : s)) } }
+  const stale = new Set([i])
+  if (old.after === 'continue' || change.after === 'continue') stale.add(i + 1)
+  // Só a continuação mudou: o quadro do próprio plano continua valendo.
+  if (Object.keys(change).every(k => k === 'after')) stale.delete(i)
+  return rebuild(next, order, stale)
+}
+
 const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')
 // O Klein punha crachá e letras tortas na roupa do personagem mesmo com "no letters" (eval:director, 2026-12-20): a roupa é dita à parte.
 const NO_TEXT = 'Constraints: no letters, numbers, logos, watermarks, captions or subtitles anywhere in the picture; clothes are plain, with no printed words, name tags or badges.'
