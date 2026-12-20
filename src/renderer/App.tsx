@@ -42,6 +42,7 @@ import mono from './assets/styles/mono.jpg'
 import produto from './assets/styles/produto.jpg'
 import { FlowEditor } from './flow/FlowEditor'
 import { Carousel } from './Carousel'
+import { Director } from './Director'
 import { Editor, grayToAlpha, paintPng, type SelectWhat, type Stroke } from './Editor'
 import { Mark3D } from './Mark3D'
 import { NavIcon, type NavIconName } from './NavIcon'
@@ -72,7 +73,7 @@ import { Settings } from './Settings'
 import { FileButton } from './FileButton'
 import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
-type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
+type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'director' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
 const FORMATS = [
   { key: '16:9', label: msg('Widescreen'), w: 18, h: 10, size: [1344, 768] },
@@ -2227,6 +2228,7 @@ export function App() {
             go('agent')
           })}
           {nav('carousel', tr('Carousel'), 'carousel')}
+          {nav('director', tr('Director'), 'director')}
           {nav('templates', tr('Templates'), 'templates')}
           {/* Rótulo de grupo, não título: o título da tela vem primeiro para quem navega pelos títulos. */}
           <p className="side-group" aria-hidden="true">
@@ -2519,6 +2521,18 @@ export function App() {
             onResults={entries => {
               addSaved(entries)
               setAnnounce(tr('Done: image generated.'))
+            }}
+            onDownloadKlein={() => editor && window.api.download(editor.template, true).catch(err => setError(message(err)))}
+          />
+        ) : view === 'director' ? (
+          <Director
+            history={history}
+            klein={editor}
+            enqueue={run => setRuns(list => [...list, run])}
+            leave={leave}
+            onResults={entries => {
+              addSaved(entries)
+              setAnnounce(entries[0]?.kind === 'video' ? tr('Done: video generated.') : tr('Done: image generated.'))
             }}
             onDownloadKlein={() => editor && window.api.download(editor.template, true).catch(err => setError(message(err)))}
           />

@@ -30,6 +30,8 @@
     "eval:agent": "node scripts/eval-agent.mjs",
     "eval:image": "node scripts/eval-image.mjs",
     "eval:carousel": "node scripts/eval-carousel.mjs",
+    "eval:director": "node scripts/eval-director.mjs",
+    "verify:director": "node scripts/verify-director.mjs",
     "icons": "electron scripts/build-icons.mjs",
     "dist": "vite build && electron-builder --win --publish never",
     "dist:linux": "vite build && electron-builder --linux --publish never",

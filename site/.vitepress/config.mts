@@ -55,6 +55,7 @@ export default defineConfig({
         items: [
           { text: 'Agent', link: '/guide/agent' },
           { text: 'Carousel', link: '/guide/carousel' },
+          { text: 'Director', link: '/guide/director' },
           { text: 'Write a good prompt', link: '/guide/prompts' },
           { text: 'Styles and settings', link: '/guide/styles' },
           { text: 'Compare models', link: '/guide/compare' },

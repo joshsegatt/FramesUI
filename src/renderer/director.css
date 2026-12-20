@@ -1,0 +1,183 @@
+/* Modo Diretor: o começo reaproveita o do Carrossel (.carousel-start); depois, o título do filme e as etapas em lajes, uma abaixo
+   da outra, cada uma com o botão da próxima ação. Quadros no formato do filme (data-format). */
+.director > header .btn {
+  margin-left: auto;
+  align-self: center;
+}
+.director-work {
+  display: grid;
+  gap: 18px;
+  max-width: 1080px;
+}
+.director-title h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.director-title p {
+  margin: 4px 0 0;
+  max-width: 72ch;
+  color: var(--text-2);
+}
+.director-title .director-look {
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.director-step {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--r-l);
+  background: var(--slab);
+  box-shadow: var(--slab-shadow);
+}
+.director-step-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  align-items: center;
+}
+.director-step-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+}
+.director-step-head p {
+  grid-column: 1;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.director-step-head .btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.director-cast {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.director-cast > li {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.director-cast .btn {
+  justify-self: start;
+}
+/* Folha deitada e lugar no formato do filme lado a lado: a mesma altura, a imagem inteira dentro (cortar mostrava só o céu do lugar). */
+.director-cast > li {
+  min-width: 0;
+}
+.director .director-cast .director-pic {
+  aspect-ratio: auto;
+  height: 168px;
+}
+.director .director-cast .director-pic img {
+  height: 168px;
+  object-fit: contain;
+}
+.director-pic {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 9 / 16;
+  border-radius: var(--r-m);
+  background: var(--well);
+  box-shadow: var(--well-shadow);
+  color: var(--text-3);
+  font-size: 13px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.director[data-format='16:9'] .director-pic {
+  aspect-ratio: 16 / 9;
+}
+.director-pic[aria-busy='true'] {
+  animation: carousel-wait 1.4s ease-in-out infinite;
+}
+.director-pic span {
+  padding: 8px;
+}
+.director-pic img,
+.director-pic video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.director textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--well);
+  box-shadow: var(--well-shadow);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+  field-sizing: content;
+  min-height: 2.6em;
+}
+.director-shots {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.director-shots > li {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 14px;
+  padding: 10px;
+  border-radius: var(--r-m);
+  background: var(--ambient);
+}
+.director[data-format='16:9'] .director-shots > li {
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+.director-shot {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  align-content: start;
+}
+.director-shot .carousel-row strong {
+  margin-right: auto;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.director-shot .carousel-row select {
+  margin-right: 0;
+}
+.director-beat {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.director-odd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--accent-light, var(--accent));
+  font-size: 12.5px;
+}
+.director-film {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  border-radius: var(--r-m);
+  background: #000;
+}
+.director[data-format='9:16'] .director-film {
+  justify-self: center;
+}

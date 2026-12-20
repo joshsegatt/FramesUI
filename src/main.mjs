@@ -33,6 +33,7 @@ import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num,
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
+import { castText, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, FILM_FORMATS, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, placeText, readDirector, readShotCheck, SHEET_SIZE, stillPrompt } from './engine/director.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
 import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
@@ -2629,6 +2630,272 @@ action(
     }
   },
 )
+
+// Modo Diretor (src/engine/director.mjs, docs/modo-diretor.md): o modelo de texto local escreve o roteiro em planos; a folha de
+// cada personagem e a imagem de cada lugar saem do Klein; o primeiro quadro de cada plano usa as folhas como referência (ou o último
+// quadro do plano anterior, quando ele continua); o modelo que vê confere o quadro contra as folhas; o Wan 2.2 5B da aba Vídeo anima
+// cada quadro; o motor junta os planos. Tudo entra no Histórico com director e shot; o documento fica em data/films. A tela
+// conduz cada passo, e nada roda antes do clique.
+const filmsDir = path.join(data, 'films')
+const filmFile = (/** @type {unknown} */ id) => {
+  const name = String(id).replace(/[^\w-]/g, '').slice(0, 40)
+  if (!name) throw new Error(tr('Invalid request.'))
+  return path.join(filmsDir, `${name}.json`)
+}
+/**
+ * O roteiro que a tela manda (editado pela pessoa) passa de novo pela leitura do roteiro: campos, ids e segurança. O que a pessoa
+ * reescreveu no idioma dela vai ao inglês antes (o Klein e o Wan leem inglês).
+ * @param {unknown} raw @param {((text: string, model: string) => Promise<string>) | null} english null: sem tradução e sem
+ *   conferir o idioma (a conferência do quadro, que não gera nada)
+ * @returns {Promise<import('./engine/director.mjs').FilmPlan>}
+ */
+async function filmPlan(raw, english) {
+  const p = /** @type {any} */ (raw)
+  if (!p || typeof p !== 'object' || !Array.isArray(p.shots)) throw new Error(tr('Invalid request.'))
+  // toEnglish decide se precisa (e guarda a tradução): o texto do modelo, já em inglês, passa direto.
+  const en = async (/** @type {unknown} */ t) => (english && typeof t === 'string' ? english(t.slice(0, 600), EDIT_TEMPLATE) : t)
+  const fixed = {
+    ...p,
+    look: await en(p.look),
+    cast: await Promise.all((Array.isArray(p.cast) ? p.cast : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look) }))),
+    places: await Promise.all((Array.isArray(p.places) ? p.places : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look) }))),
+    shots: await Promise.all(p.shots.map(async (/** @type {any} */ s) => ({ ...s, action: await en(s?.action) }))),
+  }
+  const total = fixed.shots.reduce((/** @type {number} */ n, /** @type {any} */ s) => n + (Number(s?.seconds) || 0), 0)
+  const read = readDirector(JSON.stringify(fixed), { seconds: total, english: !!english })
+  if (!read.plan) throw new Error(tr('This shot list has a problem: {0}', (read.errors ?? [read.refused]).join(' ')))
+  return read.plan
+}
+/** Um arquivo do Histórico (o nome vai ao motor, que lê da pasta de resultados). @param {unknown} file @param {'image' | 'video'} kind */
+function filmEntry(file, kind) {
+  const name = path.basename(String(file ?? ''))
+  const e = readHistory().find(x => x.file === name)
+  if (!e || (kind === 'video') !== (e.kind === 'video') || !existsSync(outputFile(name))) throw new Error(tr('This picture is no longer in the History.'))
+  return e
+}
+const filmFormat = (/** @type {unknown} */ f) => /** @type {import('./engine/director.mjs').FilmFormat} */ (FILM_FORMATS.includes(/** @type {any} */ (f)) ? f : '9:16')
+
+action(
+  'frames:director-plan',
+  {
+    name: 'director.plan',
+    description: 'Write a short film as a shot list with the local text model: characters, places and each shot (size, camera, action, seconds).',
+    risk: 'read',
+    ui: true,
+    args: ['...'],
+    input: obj({ idea: str(2000), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM) }, ['idea']),
+  },
+  async ({ idea, format = '9:16', seconds = 15 }) => {
+    await boot()
+    const brain = await agentBrain(BRAINS)
+    if (!brain) throw new Error(tr('No local text model yet'))
+    const system = directorSystem({ lang: REPLY_LANGS[getLang()] ?? 'English' })
+    let prompt = directorPrompt(String(idea), filmFormat(format), Number(seconds))
+    const job = track('director:plan')
+    try {
+      // Como o Carrossel: até 3 respostas, com os problemas da anterior de volta ao modelo (eval:director: 12 de 12 na 1ª ou 2ª).
+      for (let tries = 1; ; tries++) {
+        const answer = await askBrain(brain, system, prompt, { max: 2400, job })
+        const read = readDirector(answer, { seconds: Number(seconds) })
+        if (read.refused) throw new Error(tr('This film will not be made: {0}', read.refused))
+        if (read.plan) {
+          writeLog(`Director: plan with ${read.plan.shots.length} shots in ${tries} tries (${brain.label}).`)
+          return read.plan
+        }
+        if (tries >= 3) {
+          writeLog(`Director: no valid plan: ${(read.errors ?? []).join(' ')}`)
+          throw new Error(tr('The text model could not write this film. Try saying it another way.'))
+        }
+        prompt = `${directorPrompt(String(idea), filmFormat(format), Number(seconds))}\nYour last answer had these problems, fix them: ${(read.errors ?? []).join(' ')}`
+      }
+    } catch (err) {
+      if (job.signal.aborted) throw new Error(tr('Canceled.'))
+      throw err
+    } finally {
+      job.done()
+    }
+  },
+)
+
+createAction(
+  'frames:director-still',
+  {
+    name: 'director.still',
+    description: "Make one picture of a film with FLUX.2 Klein: a character sheet or a place (id), or the first frame of a shot (shot), with the character sheets and the place picture as references. from: the previous shot's video, whose last frame starts this shot.",
+    risk: 'create',
+    ui: true,
+    args: ['...'],
+    input: obj(
+      { film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), id: str(20), shot: int(0, MAX_SHOTS - 1), sheets: anyObject, from: str(300), seed: int(0, 2 ** 32 - 1) },
+      ['film', 'plan'],
+    ),
+  },
+  async (input, { job: { run, english } }) => {
+    await requireKlein(tr('Download FLUX.2 Klein first: it makes the cast and the storyboard.'))
+    const plan = await filmPlan(input.plan, english)
+    const format = filmFormat(input?.format)
+    const [w, h] = filmSize(format)
+    const seed = seedOf(input?.seed)
+    const n = Number.isInteger(input?.shot) ? Number(input.shot) : -1
+    const shot = plan.shots[n]
+    const member = [...plan.cast, ...plan.places].find(m => m.id === input?.id)
+    if (!shot && !member) throw new Error(tr('Invalid request.'))
+    /** @type {Record<string, unknown>} */
+    let graph
+    let [width, height] = [w, h]
+    let prompt = ''
+    if (shot && input?.from) {
+      // O plano anterior continua neste: o primeiro quadro é o último dele (mesma luz e posição).
+      const prev = filmEntry(input.from, 'video')
+      graph = lastFramePrompt(prev.file, Number(prev.duration) || plan.shots[n - 1]?.seconds || 3)
+      prompt = shot.action
+    } else if (shot) {
+      const sheets = /** @type {Record<string, unknown>} */ (input?.sheets && typeof input.sheets === 'object' ? input.sheets : {})
+      const refs = []
+      for (const id of [...shot.cast, shot.place]) {
+        if (!sheets[id]) continue
+        const e = filmEntry(sheets[id], 'image')
+        refs.push({ image: `${e.file} [output]`, width: e.width, height: e.height, kind: /** @type {'style' | 'character'} */ (id === shot.place ? 'style' : 'character') })
+      }
+      const withSheets = shot.cast.some(id => sheets[id])
+      prompt = frameText(plan, shot, withSheets)
+      graph = stillPrompt({ text: prompt, encoder: (await editFiles()).encoder, seed, width: w, height: h, refs: refs.slice(0, 3) })
+    } else {
+      const isCast = plan.cast.includes(/** @type {any} */ (member))
+      prompt = isCast ? castText(/** @type {any} */ (member), plan.look) : placeText(/** @type {any} */ (member), plan.look)
+      ;[width, height] = isCast ? SHEET_SIZE : [w, h]
+      graph = stillPrompt({ text: prompt, encoder: (await editFiles()).encoder, seed, width, height, refs: [] })
+    }
+    const { outputs, seconds } = await run(graph)
+    const file = outputs.find(o => o.type === 'output' && !o.subfolder)
+    if (!file) throw new Error(tr('The engine finished without returning an image.'))
+    /** @type {Entry} */
+    const entry = { file: file.filename, prompt, seed, steps: EDIT_STEPS, cfg: 0, model: input?.from ? 'Wan 2.2 5B' : EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: ENGINE_ID, director: String(input.film).slice(0, 40), ...(shot ? { shot: n } : {}) }
+    addHistory([entry])
+    return entry
+  },
+)
+
+// Conferência do quadro: o modelo que vê compara com a folha de cada personagem e com o plano. Sem modelo que vê: null.
+action(
+  'frames:director-check',
+  {
+    name: 'director.check',
+    description: 'Check with the local vision model whether the first frame of a shot shows the right characters (against their sheets) and the shot asked for.',
+    risk: 'read',
+    ui: true,
+    args: ['...'],
+    input: obj({ plan: anyObject, shot: int(0, MAX_SHOTS - 1), frame: str(300), sheets: anyObject }, ['plan', 'shot', 'frame']),
+  },
+  async input => {
+    await boot()
+    const eyes = await agentBrain(EYES)
+    if (!eyes?.sees) return null
+    const plan = await filmPlan(input.plan, null)
+    const shot = plan.shots[Number(input.shot)]
+    if (!shot) throw new Error(tr('Invalid request.'))
+    const sheets = /** @type {Record<string, unknown>} */ (input?.sheets && typeof input.sheets === 'object' ? input.sheets : {})
+    const cast = shot.cast.filter(id => sheets[id])
+    const images = [...cast.map(id => ({ file: filmEntry(sheets[id], 'image').file, mp: 0.5 })), { file: filmEntry(input.frame, 'image').file, mp: 0.5 }]
+    const job = track(`director:check:${randomUUID()}`)
+    try {
+      const answer = await askBrain(eyes, checkShotSystem, checkShotPrompt(plan, { ...shot, cast }), { images, max: 120, job })
+      const read = readShotCheck(answer)
+      writeLog(`Director: shot ${Number(input.shot) + 1} checked: ${read ? (read.ok ? 'ok' : `off (${read.why})`) : 'unread'} (${eyes.label}).`)
+      return read
+    } catch (err) {
+      if (job.signal.aborted) throw new Error(tr('Canceled.'))
+      throw err
+    } finally {
+      job.done()
+    }
+  },
+)
+
+createAction(
+  'frames:director-clip',
+  {
+    name: 'director.clip',
+    description: 'Turn the first frame of a shot into its video with Wan 2.2 5B: the action and the camera move of the shot, no sound.',
+    risk: 'create',
+    ui: true,
+    args: ['...'],
+    input: obj({ film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), shot: int(0, MAX_SHOTS - 1), frame: str(300), seed: int(0, 2 ** 32 - 1) }, ['film', 'plan', 'shot', 'frame']),
+  },
+  async (input, { job: { run, english } }) => {
+    await boot()
+    if (!engine) throw new Error(tr('The engine is not running.'))
+    const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
+    if (!t) throw new Error(tr('The video workflow did not come with the installed engine.'))
+    const have = await installed(t.models.map(m => m.directory))
+    if (t.models.some(m => !have.get(m.directory)?.has(m.name))) throw new Error(tr('Download the video model first (Wan 2.2 5B).'))
+    const plan = await filmPlan(input.plan, english)
+    const n = Number(input.shot)
+    const shot = plan.shots[n]
+    if (!shot) throw new Error(tr('Invalid request.'))
+    const frame = filmEntry(input.frame, 'image')
+    const seed = seedOf(input?.seed)
+    const template = JSON.parse(readFileSync(path.join(templatesDir, `${t.name}.json`), 'utf8'))
+    const text = motionText(plan, shot)
+    const built = videoPrompt(template, await knownNodes(), { prompt: text, format: filmFormat(input?.format), quality: 'full', seconds: shot.seconds, seed, image: `${frame.file} [output]` })
+    built.prompt = swapFiles(built.prompt, swapsNow(VIDEO_TEMPLATE))
+    const { outputs, seconds } = await run(built.prompt)
+    const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
+    if (!video) throw new Error(tr('The engine finished without returning the video.'))
+    const ks = built.prompt[built.samplerId].inputs
+    /** @type {Entry} */
+    const entry = { kind: 'video', file: video.filename, prompt: text, seed, steps: Number(ks.steps), cfg: Number(ks.cfg), width: built.width, height: built.height, duration: built.seconds, model: 'Wan 2.2 5B', seconds, at: Date.now(), graph: built.prompt, engine: ENGINE_ID, startImage: `${frame.file}`, director: String(input.film).slice(0, 40), shot: n }
+    addHistory([entry])
+    return entry
+  },
+)
+
+createAction(
+  'frames:director-film',
+  {
+    name: 'director.film',
+    description: 'Join the shot videos of a film, in order, into one video (no re-encoding).',
+    risk: 'create',
+    ui: true,
+    args: ['...'],
+    input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS) }, ['film', 'clips']),
+  },
+  async (input, { job: { run } }) => {
+    const clips = (Array.isArray(input?.clips) ? input.clips : []).map((/** @type {unknown} */ f) => filmEntry(f, 'video'))
+    if (clips.length < 2) throw new Error(tr('Invalid request.'))
+    const { outputs, seconds } = await run(joinPrompt(clips.map((/** @type {Entry} */ e) => e.file)))
+    const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
+    if (!video) throw new Error(tr('The engine finished without returning the video.'))
+    const duration = clips.reduce((/** @type {number} */ s, /** @type {Entry} */ e) => s + (Number(e.duration) || 0), 0)
+    /** @type {Entry} */
+    const entry = { kind: 'video', file: video.filename, prompt: String(input?.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: clips[0].width, height: clips[0].height, duration, model: 'Wan 2.2 5B', seconds, at: Date.now(), engine: ENGINE_ID, director: String(input.film).slice(0, 40) }
+    addHistory([entry])
+    return entry
+  },
+)
+
+action('frames:films', { name: 'director.list', description: 'The saved films, newest first.', risk: 'read', ui: true, input: obj() }, () => {
+  if (!existsSync(filmsDir)) return []
+  return readdirSync(filmsDir)
+    .filter(f => f.endsWith('.json'))
+    .flatMap(f => {
+      try {
+        return [JSON.parse(readFileSync(path.join(filmsDir, f), 'utf8'))]
+      } catch {
+        return []
+      }
+    })
+    .sort((a, b) => (Number(b?.at) || 0) - (Number(a?.at) || 0))
+})
+action('frames:film-save', { name: 'director.save', description: 'Save a film document.', risk: 'create', ui: true, args: ['...'], input: obj({ doc: anyObject }, ['doc']) }, ({ doc }) => {
+  const json = JSON.stringify({ ...doc, at: Date.now() })
+  if (!doc?.id || json.length > 200_000) throw new Error(tr('Invalid request.'))
+  mkdirSync(filmsDir, { recursive: true })
+  writeWhole(filmFile(doc.id), json)
+})
+action('frames:film-delete', { name: 'director.delete', description: 'Delete a film document (its pictures and videos stay in the history).', risk: 'destructive', ui: true, args: ['...'], input: obj({ id: str(40) }, ['id']) }, ({ id }) => {
+  rmSync(filmFile(id), { force: true })
+})
 
 // O kit da marca (cores, tipografia e logo), o mesmo para todo carrossel, em data/carousel-brand.json. O logo vai junto como
 // data URL (PNG, JPEG ou WebP, até 1 MB): a tela desenha sem pedir arquivo nenhum.

@@ -147,6 +147,10 @@ Community node packs, only from a curated list and in a reviewed version. Frames
 
 Instagram posts with up to 20 slides, from a topic to the files you upload. The local text model plans the slides (the hook on the cover, layouts such as list, step by step, big number and comparison, a call to action at the end, a typeface for the topic, the caption and up to 5 hashtags); FLUX.2 Klein makes the pictures, all in the look of the cover you pick from 4 options, or as one continuous panorama across the slides; the local vision model checks each slide against the cover and remakes the one that looks different; and FramesUI writes the text on them with your brand kit (colors, typeface and logo), so the letters are always right and stay editable. You see the post as it shows on a phone, and export `01.jpg`, `02.jpg`… in 1080×1350 with the caption, in a folder or one `.zip`. Any slide can become a short silent video with LTX-2.3, with its text on every frame. Safety rules run on your computer: unsafe topics are declined, a photo of a person needs their consent, and every file carries the "made with AI" mark Instagram reads. [How it works](https://joshsegatt.github.io/FramesUI/guide/carousel).
 
+### Director (beta)
+
+A short film from one idea, shot by shot, on your computer. The local text model writes the script (characters, places and each shot with its framing, camera move and seconds); FLUX.2 Klein draws a three-view sheet of each character and a picture of each place, which you approve before any video; then the first frame of each shot, with the sheets as references, checked by the local vision model against the cast; Wan 2.2 turns each frame into video with its camera move, and a shot that continues starts on the last frame of the one before; FramesUI joins the shots into the film. Vertical 9:16 or horizontal 16:9, up to 30 seconds, no sound yet. [How it works](https://joshsegatt.github.io/FramesUI/guide/director).
+
 ### Agent
 
 Ask in your own words: "make it night, then remove the background", or "a red fox in the snow, 4 options". The **Agent** plans the steps with a text model on your computer, shows them to you, and runs them only when you confirm. It can generate, edit, upscale, remove backgrounds, expand, relight and make videos, and chain one step into the next. It understands requests written in a hurry (typos, slang, mixed languages), remembers the conversation ("now in watercolor", "upscale the second one"), picks the format from what the image is for and asks a short question only when you give it nothing to work with. You watch it work: the answer is written live, each step shows the engine's preview, and with Qwen3-VL it looks at your image before planning and checks the results after. It can also look up real places and people on Wikipedia, off until you turn it on; only the search words leave your computer. [How it works](https://joshsegatt.github.io/FramesUI/guide/agent).
@@ -212,6 +216,7 @@ npm run verify:first # first image, large history and notifications, in a separa
 npm run verify:lang  # goes through every language in the real app
 npm run verify:agent # the Agent in the real app: plan, confirm, run
 npm run verify:carousel # brand kit, a 10-slide carousel with the look check, folder and .zip export, and a panorama, in the real app
+npm run eval:director # the script of 12 film ideas in 7 languages; with --film, one whole film through the engine
 npm run eval:agent   # how often the local model plans right (70 requests in 8 languages)
 npm run bench        # node editor performance with 315 nodes
 npm run dist         # Windows installer in release/ (publishes nothing)

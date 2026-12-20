@@ -147,6 +147,10 @@ Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. 
 
 Posts do Instagram com até 20 slides, do tema até os arquivos para subir. O modelo de texto local planeja os slides (o gancho na capa, layouts como lista, passo a passo, número grande e comparação, uma chamada no fim, uma tipografia para o tema, a legenda e até 5 hashtags); o FLUX.2 Klein faz as imagens, todas no visual da capa que você escolhe entre 4 opções, ou como um panorama contínuo entre os slides; o modelo de visão local confere cada slide com a capa e refaz o que destoa; e o FramesUI escreve o texto nelas com o seu kit da marca (cores, tipografia e logo), então as letras saem sempre certas e continuam editáveis. Você vê o post como ele aparece no celular e exporta `01.jpg`, `02.jpg`… em 1080×1350 com a legenda, numa pasta ou num `.zip`. Qualquer slide pode virar um vídeo curto e sem som no LTX-2.3, com o texto em cada quadro. As regras de segurança rodam no seu computador: tema impróprio é recusado, foto de pessoa precisa da autorização dela e todo arquivo leva a marca "feito com IA" que o Instagram lê. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/carousel).
 
+### Diretor (beta)
+
+Um filme curto a partir de uma ideia, plano a plano, no seu computador. O modelo de texto local escreve o roteiro (personagens, lugares e cada plano com enquadramento, movimento de câmera e segundos); o FLUX.2 Klein desenha a folha de cada personagem em três vistas e a imagem de cada lugar, que você aprova antes de qualquer vídeo; depois, o primeiro quadro de cada plano, com as folhas de referência, conferido pelo modelo de visão local contra o elenco; o Wan 2.2 transforma cada quadro em vídeo com o movimento de câmera dele, e o plano que continua começa no último quadro do anterior; o FramesUI junta os planos no filme. Vertical 9:16 ou horizontal 16:9, até 30 segundos, ainda sem som. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/director).
+
 ### Agente
 
 Peça com suas palavras: "deixa de noite e depois tira o fundo", ou "uma raposa na neve, 4 opções". O **Agente** planeja os passos com um modelo de texto no seu computador, mostra para você e só executa quando você confirma. Ele gera, edita, amplia, tira o fundo, expande, troca a luz e faz vídeo, e encadeia um passo no outro. Entende pedido escrito às pressas (erro de digitação, gíria, idiomas misturados), lembra da conversa ("agora em aquarela", "amplia a segunda"), escolhe o formato pela finalidade da imagem e só faz uma pergunta curta quando não há com o que trabalhar. Você vê o trabalho: a resposta sai escrita ao vivo, cada passo mostra a prévia do motor e, com o Qwen3-VL, ele olha a sua imagem antes de planejar e confere o resultado depois. Ele também consulta lugares e pessoas reais na Wikipédia, desligado até você ligar; só as palavras da busca saem do seu computador. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/agent).
@@ -212,6 +216,7 @@ npm run verify:first # primeira imagem, histórico grande e avisos, numa pasta d
 npm run verify:lang  # passa por todos os idiomas no app real
 npm run verify:agent # o Agente no app real: plano, confirmação, execução
 npm run verify:carousel # kit da marca, um carrossel de 10 slides com a conferência do visual, exportação em pasta e .zip, e um panorama, no app real
+npm run eval:director # o roteiro de 12 ideias de filme em 7 idiomas; com --film, um filme inteiro pelo motor
 npm run eval:agent   # quantas vezes o modelo local planeja certo (70 pedidos em 8 idiomas)
 npm run bench        # desempenho do editor de nós com 315 nós
 npm run dist         # instalador do Windows em release/ (não publica nada)
