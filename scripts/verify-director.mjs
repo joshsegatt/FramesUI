@@ -46,14 +46,33 @@ try {
   }
 
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
-  // Um projeto montado com o filme mais novo do Histórico, para a entrada mostrar "Seus projetos" com a capa (sai no fim).
+  // Um projeto montado com o filme mais novo do Histórico (folhas, quadros, vídeos e o filme), para a entrada mostrar "Seus
+  // projetos" com a capa e a mesa ter o que mostrar (sai no fim).
   const last = readHistory().find((/** @type {any} */ e) => e.director)?.director
   if (last) {
     const own = readHistory().filter((/** @type {any} */ e) => e.director === last)
-    const frames = own.filter((/** @type {any} */ e) => Number.isInteger(e.shot) && /\.png$/.test(e.file)).sort((/** @type {any} */ a, /** @type {any} */ b) => a.shot - b.shot)
-    const shots = [...new Set(frames.map((/** @type {any} */ e) => e.shot))]
+    const at = (/** @type {RegExp} */ ext, /** @type {number} */ k) => own.find((/** @type {any} */ e) => e.shot === k && ext.test(e.file))?.file ?? null
+    const shots = [...new Set(own.filter((/** @type {any} */ e) => Number.isInteger(e.shot)).map((/** @type {any} */ e) => e.shot))].sort()
+    const sheets = own.filter((/** @type {any} */ e) => !Number.isInteger(e.shot) && /\.png$/.test(e.file))
+    const shot = (/** @type {number} */ k) => ({ seconds: 3 + (k % 2), size: k ? 'close' : 'wide', camera: k ? 'push_in' : 'static', place: 'p1', cast: ['c1'], action: `Mara walks toward the glowing door, step ${k + 1}`, beat: `Momento ${k + 1}`, after: k === 0 ? 'continue' : 'cut' })
     mkdirSync(path.join(data, 'films'), { recursive: true })
-    writeFileSync(studioDoc, JSON.stringify({ id: 'verify-studio', idea: '', format: '9:16', seconds: 10, at: Date.now(), plan: { title: 'Prova do Studio', shots: shots.map(() => ({})) }, sheets: {}, frames: shots.map(k => frames.find((/** @type {any} */ e) => e.shot === k).file), film: own.find((/** @type {any} */ e) => /film/.test(e.file))?.file }))
+    writeFileSync(
+      studioDoc,
+      JSON.stringify({
+        id: 'verify-studio',
+        idea: 'uma astronauta acha uma porta de luz no deserto',
+        format: '9:16',
+        seconds: 10,
+        at: Date.now(),
+        seed: 1,
+        plan: { title: 'Prova do Studio', logline: 'Uma astronauta acha uma porta de luz no deserto.', genre: 'scifi', look: 'anamorphic 35mm film, ochre and teal', cast: [{ id: 'c1', name: 'Mara', look: 'a woman in a white spacesuit' }], places: [{ id: 'p1', name: 'Deserto', look: 'sand dunes at sunset' }], shots: shots.map(shot) },
+        sheets: { c1: sheets[1]?.file, p1: sheets[0]?.file },
+        frames: shots.map(k => at(/\.png$/, k)),
+        odd: shots.map(() => null),
+        clips: shots.map(k => at(/\.mp4$/, k)),
+        film: own.find((/** @type {any} */ e) => /film/.test(e.file))?.file,
+      }),
+    )
   }
   // O Diretor mora na aba Studio da pílula do topo (contornada): a entrada tem um cartão por studio e só o Cinema abre.
   await js(`(() => { const b = document.querySelector('.top .tabs.mode [role=tab][data-studio]'); if (!b) throw new Error('Aba sumiu: Studio'); b.click() })()`)
@@ -71,6 +90,50 @@ try {
   await waitFor('vídeo do Cinema tocando', `(() => { const v = document.querySelector('.studio-card video'); return !v.paused && v.currentTime > 0.3 })()`, 15)
   await shot('119-studio-cinema-foco')
   if (process.argv.includes('--entry')) {
+    // A mesa do projeto: etapas, elenco, cartões ligados, linha do tempo e o painel; mexer grava no documento.
+    if (last) {
+      await js(`document.querySelector('.studio-project').click()`)
+      await waitFor('mesa', `document.querySelectorAll('.desk-shots > li').length >= 2`, 10)
+      const n = Number(await js(`document.querySelectorAll('.desk-shots > li').length`))
+      fail(await js(`document.querySelectorAll('.desk-steps li').length === 4 && document.querySelectorAll('.desk-steps li[data-state=done]').length === 4`), 'As 4 etapas deveriam estar feitas.')
+      fail(await js(`document.querySelectorAll('.desk-link').length === ${n - 1} && document.querySelector('.desk-link').dataset.after === 'continue'`), 'Os planos deveriam estar ligados, o primeiro continuando.')
+      fail(await js(`document.querySelectorAll('.desk-time li').length === ${n} && !!document.querySelector('.desk-panel video.director-film')`), 'A linha do tempo e o filme no painel deveriam aparecer.')
+      await new Promise(r => setTimeout(r, 1200))
+      await shot('121-mesa')
+      await js(`document.querySelectorAll('.desk-card')[1].click()`)
+      await waitFor('painel do plano 2', `document.querySelector('.desk-panel h2')?.innerText === 'Plano 2'`, 5)
+      await shot('122-mesa-plano')
+      // Mover para a direita: o plano 2 vira o 3 e o documento grava a ordem nova.
+      const before = String(await js(`document.querySelectorAll('.desk-beat')[1].innerText`))
+      await js(`document.querySelector('.desk-tools [aria-label="Mover para a direita"]').click()`)
+      await waitFor('plano movido', `document.querySelectorAll('.desk-beat')[2].innerText === ${JSON.stringify(before)}`, 5)
+      // Arrastar o terceiro cartão para o começo (os mesmos eventos que o mouse manda).
+      const third = String(await js(`document.querySelectorAll('.desk-beat')[2].innerText`))
+      await js(`(() => {
+        const cards = document.querySelectorAll('.desk-card'), slots = document.querySelectorAll('.desk-slot'), data = new DataTransfer()
+        cards[2].dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: data }))
+        slots[0].dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: data }))
+      })()`)
+      await js(`document.querySelectorAll('.desk-slot')[0].dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }))`)
+      await waitFor('cartão arrastado', `document.querySelectorAll('.desk-beat')[0].innerText === ${JSON.stringify(third)}`, 5)
+      // E de volta, para a ordem conferida abaixo.
+      await js(`document.querySelector('.desk-card').click()`)
+      await js(`document.querySelector('.desk-tools [aria-label="Mover para a direita"]').click()`)
+      await js(`document.querySelectorAll('.desk-card')[1].click()`)
+      await js(`document.querySelector('.desk-tools [aria-label="Mover para a direita"]').click()`)
+      await waitFor('ordem de volta', `document.querySelectorAll('.desk-beat')[2].innerText === ${JSON.stringify(third)}`, 5)
+      // Corte e continuação: a primeira ligação vira corte.
+      await js(`document.querySelector('.desk-link').click()`)
+      await waitFor('corte', `document.querySelector('.desk-link').dataset.after === 'cut'`, 5)
+      await new Promise(r => setTimeout(r, 900))
+      const saved = JSON.parse(readFileSync(studioDoc, 'utf8'))
+      fail(saved.plan.shots[2].beat === 'Momento 2' && saved.plan.shots[0].after === 'cut' && !saved.film, 'A ordem nova e o corte deveriam ser gravados, sem o filme montado antes.')
+      await js(`document.querySelector('.desk-chip').click()`)
+      await waitFor('painel do personagem', `document.querySelector('.desk-panel h2')?.innerText === 'Mara'`, 5)
+      await shot('123-mesa-personagem')
+      await js(`document.querySelector('.studio-back').click()`)
+      await waitFor('volta ao Studio', `!!document.querySelector('.studio-cards')`, 10)
+    }
     await js(`document.querySelector('.studio-card').click()`)
     await waitFor('Cinema', `document.querySelector('.page.director h1')?.innerText === 'Cinema'`, 10)
     await shot('120-studio-cinema')
@@ -91,44 +154,50 @@ try {
   await click('.director .carousel-start .tabs button', '/^10/')
   await shot('110-diretor-ideia')
   await click('.director .carousel-start .btn.primary', '/Escrever o roteiro/')
-  await waitFor('roteiro', `document.querySelectorAll('.director-shots > li').length >= 2 || !!document.querySelector('.director .error')`, 240)
+  await waitFor('roteiro', `document.querySelectorAll('.desk-shots > li').length >= 2 || !!document.querySelector('.director .error')`, 240)
   await failed('O roteiro')
-  const shots = Number(await js(`document.querySelectorAll('.director-shots > li').length`))
-  const cast = Number(await js(`document.querySelectorAll('.director-cast > li').length`))
-  console.log(`roteiro: ${shots} planos, ${cast} personagens e lugares: ${await js(`document.querySelector('.director-title h2').innerText`)}`)
+  const shots = Number(await js(`document.querySelectorAll('.desk-shots > li').length`))
+  const cast = Number(await js(`document.querySelectorAll('.desk-cast > li').length`))
+  console.log(`roteiro: ${shots} planos, ${cast} personagens e lugares: ${await js(`document.querySelector('.desk-title h1').innerText`)}`)
   fail(cast >= 1, 'O roteiro deveria ter pelo menos um lugar.')
   // A pessoa troca a câmera do primeiro plano: vale no roteiro gravado.
-  await setValue(`document.querySelectorAll('.director-shots > li')[0].querySelectorAll('select')[1]`, 'push_in', 'change')
+  await js(`document.querySelector('.desk-card').click()`)
+  await setValue(`document.querySelectorAll('.desk-panel select')[1]`, 'push_in', 'change')
   await shot('111-diretor-roteiro')
   for (let i = 0; i < 20 && !made; i++) {
     await new Promise(r => setTimeout(r, 300))
-    made =String(await js(`(async () => (await window.api.films())[0]?.id ?? '')()`))
+    made = String(await js(`(async () => (await window.api.films()).find(f => f.id !== 'verify-studio')?.id ?? '')()`))
   }
   fail(!!made, 'O filme deveria ser gravado em data/films.')
-  const doc = JSON.parse(readFileSync(path.join(data, 'films', `${made}.json`), 'utf8'))
-  fail(doc.plan.shots[0].camera === 'push_in', `A câmera trocada deveria ser gravada (está ${doc.plan.shots[0].camera}).`)
+  // A tela grava meio segundo depois da última mudança.
+  let camera = ''
+  for (let i = 0; i < 20 && camera !== 'push_in'; i++) {
+    await new Promise(r => setTimeout(r, 300))
+    camera = JSON.parse(readFileSync(path.join(data, 'films', `${made}.json`), 'utf8')).plan.shots[0].camera
+  }
+  fail(camera === 'push_in', `A câmera trocada deveria ser gravada (está ${camera}).`)
 
   // 2. O elenco.
-  await click('.director-step .btn.primary', '/Fazer o elenco/')
-  await waitFor('elenco', `[...document.querySelectorAll('.director-cast .director-pic')].every(p => p.querySelector('img')) || !!document.querySelector('.director .error')`, 600)
+  await click('.desk-next', '/Fazer o elenco/')
+  await waitFor('elenco', `[...document.querySelectorAll('.desk-cast .desk-avatar')].every(p => p.querySelector('img')) || !!document.querySelector('.director .error')`, 600)
   await failed('O elenco')
   await shot('112-diretor-elenco')
 
   // 3. O storyboard, com a conferência.
-  await click('.director-step .btn.primary', '/Fazer o storyboard/')
-  await waitFor('storyboard', `!![...document.querySelectorAll('.director-step .btn.primary')].find(b => /Filmar os planos/.test(b.innerText)) || !!document.querySelector('.director .error')`, 900)
+  await click('.desk-next', '/Fazer o storyboard/')
+  await waitFor('storyboard', `/Filmar os planos/.test(document.querySelector('.desk-next').innerText) && !document.querySelector('.desk-next').disabled || !!document.querySelector('.director .error')`, 900)
   await failed('O storyboard')
   await shot('113-diretor-storyboard')
 
   // 4. Os vídeos de cada plano.
-  await click('.director-step .btn.primary', '/Filmar os planos/')
-  await waitFor('planos filmados', `!![...document.querySelectorAll('.director-step .btn.primary')].find(b => /Montar o filme/.test(b.innerText)) || !!document.querySelector('.director .error')`, 3600)
+  await click('.desk-next', '/Filmar os planos/')
+  await waitFor('planos filmados', `/Montar o filme/.test(document.querySelector('.desk-next').innerText) && !document.querySelector('.desk-next').disabled || !!document.querySelector('.director .error')`, 3600)
   await failed('Os vídeos')
-  fail(await js(`document.querySelectorAll('.director-shots video').length === ${shots}`), 'Cada plano deveria mostrar o vídeo dele.')
+  fail(await js(`document.querySelectorAll('.desk-shots video').length === ${shots}`), 'Cada plano deveria mostrar o vídeo dele.')
   await shot('114-diretor-planos')
 
   // 5. O filme.
-  await click('.director-step .btn.primary', '/Montar o filme/')
+  await click('.desk-next', '/Montar o filme/')
   await waitFor('filme', `!!document.querySelector('video.director-film') || !!document.querySelector('.director .error')`, 600)
   await failed('A montagem')
   await js(`(() => { const v = document.querySelector('video.director-film'); v.scrollIntoView({ block: 'center' }); v.currentTime = 1 })()`)

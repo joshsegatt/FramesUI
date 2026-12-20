@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { castText, checkShotPrompt, directorPrompt, directorSystem, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, motionText, placeText, readDirector, readShotCheck, stillPrompt } from '../src/engine/director.mjs'
+import { castText, checkShotPrompt, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, placeText, readDirector, readShotCheck, stillPrompt } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
@@ -127,4 +127,81 @@ test('diretor: id do modelo fora de ordem aponta para o personagem certo; soma n
   assert.deepEqual(r.plan?.shots[0].cast, ['c1'], 'o "c2" do modelo é a Ana, o primeiro da lista')
   const long = { ...good, shots: [...good.shots, ...good.shots, ...good.shots].map(s => ({ ...s, seconds: 5, after: 'cut' })) }
   assert.ok(readDirector(JSON.stringify(long), { seconds: 0 }).plan, '45 s editados pela pessoa passam')
+})
+
+// A mesa do Studio: o que foi feito anda com o plano; o que deixa de valer sai.
+const desk = () => ({
+  plan: {
+    shots: [
+      { place: 'p1', after: 'continue', action: 'a' },
+      { place: 'p1', after: 'cut', action: 'b' },
+      { place: 'p2', after: 'cut', action: 'c' },
+      { place: 'p1', after: 'cut', action: 'd' },
+    ],
+  },
+  frames: ['f0', 'f1', 'f2', 'f3'],
+  odd: [null, 'x', null, null],
+  clips: ['v0', 'v1', 'v2', 'v3'],
+  film: 'film',
+})
+
+test('mesa: mover leva quadro e vídeo junto; quem continua de outro vizinho perde os dele; o filme sai', () => {
+  const r = moveShot(desk(), 3, 2)
+  assert.deepEqual(r.plan.shots.map(s => s.action), ['a', 'b', 'd', 'c'])
+  assert.deepEqual(r.frames, ['f0', 'f1', 'f3', 'f2'])
+  assert.deepEqual(r.clips, ['v0', 'v1', 'v3', 'v2'])
+  assert.equal(r.film, undefined)
+  // O plano 1 continuava no 2: tirar o 2 do lugar dele faz o 1 continuar em outro, que perde o quadro (era o último do vídeo do 1).
+  const s = moveShot(desk(), 1, 3)
+  assert.deepEqual(s.plan.shots.map(x => x.action), ['a', 'c', 'd', 'b'])
+  assert.equal(s.plan.shots[0].after, 'cut', 'continuar num plano de outro lugar vira corte')
+  assert.deepEqual(s.frames, ['f0', 'f2', 'f3', 'f1'])
+  // Agora d (p1) vai antes de b (p1); continuar entre eles exige escolher de novo, nada continua sozinho.
+  assert.ok(s.plan.shots.every((x, k, all) => x.after !== 'continue' || all[k + 1]?.place === x.place))
+  const same = desk()
+  assert.equal(moveShot(same, 1, 1), same, 'mesmo lugar não muda nada')
+  assert.equal(moveShot(same, 2, 9), same, 'posição fora do filme não muda nada')
+})
+
+test('mesa: mover o plano que continua para outro vizinho apaga o quadro dele', () => {
+  const d = desk()
+  d.plan.shots[2] = { place: 'p1', after: 'cut', action: 'c' }
+  d.plan.shots[3] = { place: 'p1', after: 'cut', action: 'd' }
+  // b continuava de a; leva c para entre a e b: c passa a continuar de a (sem quadro) e b não continua mais de ninguém.
+  const r = moveShot(d, 2, 1)
+  assert.deepEqual(r.plan.shots.map(x => x.action), ['a', 'c', 'b', 'd'])
+  assert.equal(r.frames[1], null)
+  assert.equal(r.clips[1], null)
+  assert.equal(r.frames[2], 'f1', 'b agora começa num corte e o quadro dele ainda serve')
+})
+
+test('mesa: duplicar põe a cópia sem nada feito logo depois, e quem continuava da original passa a continuar da cópia', () => {
+  const r = duplicateShot(desk(), 0)
+  assert.deepEqual(r.plan.shots.map(s => s.action), ['a', 'a', 'b', 'c', 'd'])
+  assert.deepEqual(r.frames, ['f0', null, null, 'f2', 'f3'], 'b continuava de a; agora continua da cópia e perde o quadro')
+  assert.deepEqual(r.clips, ['v0', null, null, 'v2', 'v3'])
+  let full = desk()
+  for (let k = 0; k < 10; k++) full = duplicateShot(full, 0)
+  assert.equal(full.plan.shots.length, MAX_SHOTS)
+})
+
+test('mesa: tirar um plano deixa pelo menos 2, e o que continuava nele vira corte', () => {
+  const r = dropShot(desk(), 1)
+  assert.deepEqual(r.plan.shots.map(s => s.action), ['a', 'c', 'd'])
+  assert.equal(r.plan.shots[0].after, 'cut')
+  const two = dropShot(dropShot(desk(), 0), 0)
+  assert.equal(dropShot(two, 0), two)
+})
+
+test('mesa: mudar um plano apaga o que foi feito dele e do seguinte que continuava; só o corte não apaga o próprio quadro', () => {
+  const r = editShot(desk(), 0, { action: 'outra' })
+  assert.deepEqual(r.frames, [null, null, 'f2', 'f3'])
+  assert.equal(r.odd[1], null)
+  const c = editShot(desk(), 0, { after: 'cut' })
+  assert.deepEqual(c.frames, ['f0', null, 'f2', 'f3'], 'o plano 2 precisa do primeiro quadro próprio agora')
+  const k = editShot(desk(), 2, { action: 'x' })
+  assert.deepEqual(k.frames, ['f0', 'f1', null, 'f3'])
+  // Mudar o lugar do plano 2 para outro: a continuação do 1 para o 2 vira corte.
+  const p = editShot(desk(), 1, { place: 'p9' })
+  assert.equal(p.plan.shots[0].after, 'cut')
 })

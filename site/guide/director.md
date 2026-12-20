@@ -13,13 +13,24 @@ The Director lives in **Studio**, the outlined tab next to **Image**, **Video** 
 
 1. Click **Studio** at the top, then the **Cinema** card.
 2. Write what the film is about, for example *a lone astronaut finds a glowing door in the desert and steps through it*. Pick the **Format** (**Vertical 9:16** for reels, **Horizontal 16:9**) and the **Length** (10, 15, 20 or 30 seconds).
-3. Click **Write the script**. You get the title, the story in one sentence, the **Look** of the whole film (film stock, colors, light, era), the characters, the places and the shots. Each shot has its **Framing**, **Camera** move, **Seconds** and what happens in it. Change anything you want, or remove a shot.
-4. Click **Make the cast**. Each character gets a sheet with three views (front, three-quarters and side) and each place a picture with nobody in it. If one is not right, change how it looks and click **Redo**. They are the reference of every shot, so this is the moment to get them right.
-5. Click **Make the storyboard**. Each shot gets its first frame, with the cast sheets and the place as references. FramesUI checks each frame against the sheets (see [Checking the cast](#checking-the-cast)). Click **Redo the frame** on any shot you do not like.
+3. Click **Write the script**. The film opens on its desk (see [The desk](#the-desk)): the title, the story in one sentence, the characters and places, and the shots as cards in order. Click a shot to change what happens in it, its **Framing**, **Camera** move, **Place**, **Seconds** and who is in it.
+4. Click **Make the cast** at the top right. Each character gets a sheet with three views (front, three-quarters and side) and each place a picture with nobody in it. Click a character or a place above the shots to see it; if one is not right, change how it looks and click **Redo**. They are the reference of every shot, so this is the moment to get them right.
+5. Click **Make the storyboard**. Each shot gets its first frame, with the cast sheets and the place as references. FramesUI checks each frame against the sheets (see [Checking the cast](#checking-the-cast)). Pick a shot and click **Redo the frame** if you do not like it.
 6. Click **Film the shots**. Each frame becomes a video with the camera move of its shot. **Redo the video** makes one shot again without touching the others.
-7. Click **Assemble the film**. The shots are joined in order into one video. The film, every shot, frame and sheet are in the [History](/guide/data), and the film is saved like any video.
+7. Click **Assemble the film**. The shots are joined in order into one video, which plays in the panel on the right. The film, every shot, frame and sheet are in the [History](/guide/data), and the film is saved like any video.
 
-Your films are listed under **Your projects** on the Studio page, with a picture of each one and *Film ready* when it is assembled: open one to continue where you stopped. **← Studio**, above the title, takes you back there.
+Your films are listed under **Your projects** on the Studio page, with a picture of each one and *Film ready* when it is assembled: open one to continue where you stopped. **← Studio · Cinema**, above the title, takes you back there. A step that is still running when you leave goes on, and what it makes is in the film when you open it again.
+
+## The desk
+
+- **Steps** at the top: Cast, Storyboard, Shots and Film, with a check on each one that is done. The button beside them always does the next step.
+- **Cast and places** above the shots. Click one to see its sheet and change how it looks.
+- **Shots** as cards on a dotted board, each with its first frame or video (it plays when the mouse is over it), framing, seconds and what it means in the story. A warning on a card means the check did not pass.
+- **The line between two shots** is a cut (dashed) or a continuation (solid orange): the next shot starts on the last frame of this one. Click the line to switch. A shot can only continue into one in the same place.
+- **Drag a card** to change the order, or use the arrows in the panel. **Duplicate** copies a shot next to it, and the bin removes it (a film keeps at least 2 shots).
+- **The timeline** at the bottom shows every shot at its real length, and the total. Click the total to see the film and its look.
+- Changing a shot clears its frame and video, and those of the next shot when it continues from it. Moving shots clears the frame of a shot that now continues from another one. The assembled film is cleared on every change, so the film always matches the shots.
+- While a step runs, the order of the shots and their settings are locked.
 
 ## How the shots stay together
 

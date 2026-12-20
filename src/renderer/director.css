@@ -1,117 +1,6 @@
-/* Modo Diretor: o começo reaproveita o do Carrossel (.carousel-start); depois, o título do filme e as etapas em lajes, uma abaixo
-   da outra, cada uma com o botão da próxima ação. Quadros no formato do filme (data-format). */
-.director > header .btn {
-  margin-left: auto;
-  align-self: center;
-}
-.director-work {
-  display: grid;
-  gap: 18px;
-  max-width: 1080px;
-}
-.director-title h2 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-.director-title p {
-  margin: 4px 0 0;
-  max-width: 72ch;
-  color: var(--text-2);
-}
-.director-title .director-look {
-  color: var(--text-3);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-}
-.director-step {
-  display: grid;
-  gap: 14px;
-  padding: 16px;
-  border-radius: var(--r-l);
-  background: var(--slab);
-  box-shadow: var(--slab-shadow);
-}
-.director-step-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 16px;
-  align-items: center;
-}
-.director-step-head h3 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 640;
-  letter-spacing: -0.02em;
-}
-.director-step-head p {
-  grid-column: 1;
-  margin: 0;
-  color: var(--text-2);
-  font-size: 13px;
-}
-.director-step-head .btn {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-.director-cast {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.director-cast > li {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-}
-.director-cast .btn {
-  justify-self: start;
-}
-/* Folha deitada e lugar no formato do filme lado a lado: a mesma altura, a imagem inteira dentro (cortar mostrava só o céu do lugar). */
-.director-cast > li {
-  min-width: 0;
-}
-.director .director-cast .director-pic {
-  aspect-ratio: auto;
-  height: 168px;
-}
-.director .director-cast .director-pic img {
-  height: 168px;
-  object-fit: contain;
-}
-.director-pic {
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  aspect-ratio: 9 / 16;
-  border-radius: var(--r-m);
-  background: var(--well);
-  box-shadow: var(--well-shadow);
-  color: var(--text-3);
-  font-size: 13px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.director[data-format='16:9'] .director-pic {
-  aspect-ratio: 16 / 9;
-}
-.director-pic[aria-busy='true'] {
-  animation: carousel-wait 1.4s ease-in-out infinite;
-}
-.director-pic span {
-  padding: 8px;
-}
-.director-pic img,
-.director-pic video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
+/* Modo Diretor. O começo (a ideia) reaproveita o do Carrossel (.carousel-start); o filme aberto é a mesa: etapas no topo, o elenco
+   em fichas, os planos em cartões ligados sobre um quadro de pontos (o fundo do editor de nós), a linha do tempo embaixo e o painel
+   do que está escolhido à direita. Cartões e quadros no formato do filme (data-format). */
 .director textarea {
   width: 100%;
   padding: 8px 10px;
@@ -126,60 +15,607 @@
   field-sizing: content;
   min-height: 2.6em;
 }
-.director-shots {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.director-shots > li {
-  display: grid;
-  grid-template-columns: 132px minmax(0, 1fr);
-  gap: 14px;
-  padding: 10px;
-  border-radius: var(--r-m);
-  background: var(--ambient);
-}
-.director[data-format='16:9'] .director-shots > li {
-  grid-template-columns: 220px minmax(0, 1fr);
-}
-.director-shot {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  align-content: start;
-}
-.director-shot .carousel-row strong {
-  margin-right: auto;
-  font-size: 13.5px;
-  font-variant-numeric: tabular-nums;
-}
-.director-shot .carousel-row select {
-  margin-right: 0;
-}
-.director-beat {
-  margin: 0;
-  color: var(--text-2);
-  font-size: 12.5px;
-}
 .director-odd {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 0;
-  color: var(--accent-light, var(--accent));
+  color: var(--accent);
   font-size: 12.5px;
 }
 .director-film {
   display: block;
-  max-width: 100%;
-  max-height: 70vh;
-  border-radius: var(--r-m);
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   background: #000;
 }
-.director[data-format='9:16'] .director-film {
-  justify-self: center;
+
+.page > .desk-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: 'back back back' 'title steps next';
+  align-items: end;
+  gap: 8px 18px;
+}
+.desk-head .studio-back {
+  grid-area: back;
+  flex-basis: auto;
+  justify-self: start;
+}
+.desk-title {
+  grid-area: title;
+  min-width: 0;
+}
+.desk-head .desk-title h1 {
+  margin: 0;
+  overflow: hidden;
+  font-family: 'Anton', var(--font);
+  font-size: 42px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.005em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.desk-title p {
+  display: -webkit-box;
+  margin: 6px 0 0;
+  max-width: 72ch;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 13.5px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.desk-steps {
+  grid-area: steps;
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 4px;
+  border-radius: 99px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  list-style: none;
+}
+.desk-steps li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 5px;
+  border-radius: 99px;
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.desk-steps i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.desk-steps li[data-state='done'] {
+  color: var(--text-2);
+}
+.desk-steps li[data-state='done'] i {
+  background: rgb(121 223 180 / 0.14);
+  color: var(--ok);
+  box-shadow: none;
+}
+.desk-steps li[data-state='now'] {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--raised-shadow);
+}
+.desk-steps li[data-state='now'] i {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+.desk-next {
+  grid-area: next;
+}
+
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+.desk-main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.desk-cast {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.desk-chip,
+.desk-who-chip {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 14px 5px 5px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--s1);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 0.2s var(--ease), background 0.2s var(--ease);
+}
+.desk-chip strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.desk-chip small {
+  display: block;
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+.desk-chip:hover,
+.desk-who-chip:hover:not(:disabled) {
+  background: var(--s2);
+}
+.desk-chip[aria-pressed='true'],
+.desk-who-chip[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.desk-chip[aria-busy='true'] .desk-avatar {
+  animation: carousel-wait 1.4s ease-in-out infinite;
+}
+.desk-avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--s3);
+}
+/* A folha tem três vistas lado a lado: o recorte mostra o rosto da do meio. */
+.desk-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 8%;
+  scale: 2.4;
+  transform-origin: 50% 8%;
+}
+
+.desk-board {
+  position: relative;
+  padding: 24px 22px 14px;
+  overflow-x: auto;
+  border-radius: var(--r-l);
+  background-color: var(--bg);
+  background-image: radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.08) 1px, transparent 0);
+  background-size: 18px 18px;
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.desk-shots {
+  display: flex;
+  align-items: flex-start;
+  width: max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.desk-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+}
+.desk-card {
+  --card-w: 150px;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  width: var(--card-w);
+  padding: 6px 6px 10px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--panel);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 0 1px var(--divider), 0 12px 26px -14px rgb(0 0 0 / 0.9);
+  color: var(--text);
+  text-align: left;
+  cursor: grab;
+  transition: box-shadow 0.2s var(--ease), translate 0.2s var(--ease);
+}
+.desk-page[data-format='16:9'] .desk-card {
+  --card-w: 236px;
+}
+.desk-card:hover {
+  translate: 0 -2px;
+}
+.desk-card:active {
+  cursor: grabbing;
+}
+.desk-card[aria-pressed='true'] {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 0 1.5px var(--accent), 0 14px 30px -14px rgb(0 0 0 / 0.95);
+}
+.desk-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.desk-media {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--s2);
+}
+.desk-page[data-format='16:9'] .desk-media {
+  aspect-ratio: 16 / 9;
+}
+.desk-card[aria-busy='true'] .desk-media {
+  animation: carousel-wait 1.4s ease-in-out infinite;
+}
+.desk-media img,
+.desk-media video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.desk-empty {
+  padding: 10px;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+.desk-card-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 4px;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.desk-card-head b {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+.desk-warn {
+  flex: none;
+  margin-left: auto;
+  color: var(--accent);
+}
+.desk-beat {
+  display: -webkit-box;
+  padding: 0 4px;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* A ligação entre dois planos: tracejada é corte, cheia e laranja é continuação. */
+.desk-link {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.desk-link i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 2px dashed var(--s3);
+}
+.desk-link[data-after='continue'] i {
+  border-top: 2px solid var(--accent);
+}
+.desk-link svg {
+  position: relative;
+  box-sizing: content-box;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  transition: box-shadow 0.2s var(--ease), color 0.2s var(--ease);
+}
+.desk-link[data-after='continue'] svg {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px rgb(255 128 46 / 0.6);
+}
+.desk-link:hover:not(:disabled) svg {
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.desk-link:disabled {
+  cursor: default;
+}
+.desk-link:disabled svg {
+  opacity: 0.5;
+}
+/* Onde o cartão arrastado vai entrar. */
+.desk-slot[data-over]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.desk-slot[data-over='before']::before {
+  left: -6px;
+}
+.desk-slot[data-over='after']::before {
+  left: calc(var(--card-w, 150px) + 4px);
+}
+.desk-page[data-format='16:9'] .desk-slot[data-over='after']::before {
+  left: 240px;
+}
+.desk-hint {
+  position: sticky;
+  left: 0;
+  margin: 14px 0 0;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.desk-time {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.desk-time ol {
+  display: flex;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--s1);
+  box-shadow: inset 0 0 0 1px var(--line);
+  list-style: none;
+}
+.desk-time li {
+  display: flex;
+  min-width: 0;
+}
+.desk-time li[data-join] {
+  margin-left: -3px; /* o plano que continua encosta no anterior */
+}
+.desk-time ol button {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background-color: var(--s2);
+  background-position: center;
+  background-size: cover;
+  color: #fff;
+  cursor: pointer;
+}
+.desk-time ol button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.65), rgb(0 0 0 / 0.05));
+}
+.desk-time ol button span {
+  position: absolute;
+  left: 7px;
+  bottom: 5px;
+  z-index: 1;
+  overflow: hidden;
+  max-width: calc(100% - 10px);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-time ol button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.desk-time ol button[aria-pressed='true']::after {
+  z-index: 1;
+  box-shadow: inset 0 0 0 2px var(--accent);
+  border-radius: 8px;
+}
+.desk-total {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 52px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--s1);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.desk-total:hover {
+  background: var(--s2);
+}
+.desk-total[aria-pressed='true'] {
+  color: var(--text);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.desk-panel {
+  position: sticky;
+  top: 8px;
+  display: grid;
+  gap: 14px;
+  max-height: calc(100vh - var(--top) - 32px);
+  padding: 14px;
+  overflow-y: auto;
+  border-radius: var(--r-l);
+  background: var(--slab);
+  box-shadow: var(--slab-shadow);
+}
+.desk-preview {
+  display: grid;
+  place-items: center;
+  height: 300px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+}
+.desk-preview[aria-busy='true'] {
+  animation: carousel-wait 1.4s ease-in-out infinite;
+}
+.desk-preview img,
+.desk-preview video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.desk-page[data-format='16:9'] .desk-preview:not(.desk-sheet) {
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+.desk-sheet {
+  height: auto;
+  aspect-ratio: 1344 / 768;
+}
+.desk-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.desk-panel-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.desk-tools {
+  display: flex;
+  gap: 4px;
+}
+.desk-tools .icon-btn {
+  width: 32px;
+  height: 32px;
+}
+.desk-kind {
+  padding: 3px 9px;
+  border-radius: 99px;
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.desk-panel-beat {
+  margin: -6px 0 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.desk-panel .field {
+  display: grid;
+  gap: 6px;
+}
+.desk-panel .field > span {
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.desk-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.desk-fields .field:last-child {
+  grid-column: 1 / -1;
+}
+.desk-panel .tabs.slide {
+  grid-template-columns: repeat(var(--n), 1fr);
+}
+.desk-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.desk-who-chip {
+  padding-right: 12px;
+  font-size: 13px;
+}
+.desk-who-chip .desk-avatar {
+  width: 24px;
+  height: 24px;
+}
+.desk-who-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.desk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.desk-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  font-size: 13px;
+}
+.desk-facts dt {
+  color: var(--text-3);
+}
+.desk-facts dd {
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+@media (max-width: 1199px) {
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desk-panel {
+    position: static;
+    max-height: none;
+  }
+  .page > .desk-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'back back' 'title title' 'steps next';
+  }
 }
 
 /* Entrada do Studio: o título em Anton (a mesma do Carrossel), os studios em cartões com a arte feita no app e o nome por cima da
