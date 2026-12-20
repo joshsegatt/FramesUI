@@ -66,7 +66,7 @@ import { FileButton } from '../FileButton'
 type Status = 'running' | 'done' | 'error'
 // ms: tempo da última execução; cached: veio pronto de uma execução anterior.
 // mode: 2 silenciado, 4 pulado (como no ComfyUI).
-type FData = { type: string; values: Record<string, unknown>; mode?: number; status?: Status; error?: string; images?: string[]; ms?: number; cached?: boolean }
+type FData = { type: string; values: Record<string, unknown>; mode?: number; io?: FlowNode['io']; status?: Status; error?: string; images?: string[]; ms?: number; cached?: boolean }
 type FNode = Node<FData, 'frames'>
 type GData = { title: string; color: string }
 type GNode = Node<GData, 'fgroup'>
@@ -414,7 +414,7 @@ const GroupNode = memo(function GroupNode({ id, data, selected }: NodeProps<GNod
 const nodeTypes = { frames: FramesNode, fgroup: GroupNode }
 
 const isFrames = (n: AnyNode): n is FNode => n.type === 'frames'
-const toNodes = (list: FlowNode[]): FNode[] => list.map(n => ({ id: n.id, type: 'frames', position: n.position, data: { type: n.type, values: n.values, ...(n.mode ? { mode: n.mode } : {}) } }))
+const toNodes = (list: FlowNode[]): FNode[] => list.map(n => ({ id: n.id, type: 'frames', position: n.position, data: { type: n.type, values: n.values, ...(n.mode ? { mode: n.mode } : {}), ...(n.io ? { io: n.io } : {}) } }))
 const toGroups = (list: FlowGroup[]): GNode[] =>
   // zIndex bem baixo: mesmo selecionado (o React Flow sobe 1000), o grupo fica atrás dos nós.
   list.map(g => ({ id: g.id, type: 'fgroup', position: { x: g.x, y: g.y }, width: g.w, height: g.h, zIndex: -1001, dragHandle: '.fgroup-header', data: { title: g.title, color: g.color } }))
@@ -429,7 +429,7 @@ const outType = (catalog: Catalog, nodes: AnyNode[], e: { source: string | null;
   return catalog[src.data.type]?.outputs[Number((e.sourceHandle ?? 'o0').slice(1))]?.type || ''
 }
 const styled = (catalog: Catalog, nodes: AnyNode[], edges: FlowEdge[]): Edge[] => edges.map(e => ({ ...e, style: { stroke: color(outType(catalog, nodes, e, edges)) } }))
-const plainNodes = (nodes: AnyNode[]): FlowNode[] => nodes.filter(isFrames).map(n => ({ id: n.id, type: n.data.type, position: n.position, values: n.data.values, ...(n.data.mode ? { mode: n.data.mode } : {}) }))
+const plainNodes = (nodes: AnyNode[]): FlowNode[] => nodes.filter(isFrames).map(n => ({ id: n.id, type: n.data.type, position: n.position, values: n.data.values, ...(n.data.mode ? { mode: n.data.mode } : {}), ...(n.data.io ? { io: n.data.io } : {}) }))
 const plainGroups = (nodes: AnyNode[]): FlowGroup[] =>
   nodes
     .filter((n): n is GNode => n.type === 'fgroup')
@@ -855,10 +855,12 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       // O .json do ComfyUI traz o endereço de cada modelo nos nós: o que falta no PC pode ser baixado daqui.
       setNeed(null)
       const list = got.kind === 'comfy' ? (templateModels(json) as ModelRef[]) : []
+      // A conferência leva segundos (pergunta o tamanho ao servidor): se outro fluxo abriu nesse meio-tempo, a resposta é descartada.
+      const gen = generation.current
       if (list.length)
         window.api
           .flowModels(list)
-          .then(r => setNeed(r.files.length || r.manual.length ? { list, files: r.files, manual: r.manual } : null))
+          .then(r => gen === generation.current && setNeed(r.files.length || r.manual.length ? { list, files: r.files, manual: r.manual } : null))
           .catch(() => {})
       // Sem o nome do motor na tela: o formato é dito pelo tipo de arquivo.
       const from = { frames: tr('FramesUI workflow'), comfy: tr('Imported workflow'), 'comfy-api': tr('Imported workflow (API format)') }[got.kind]

@@ -239,7 +239,9 @@ export function fromWorkflow(workflow, catalog) {
     if (typeof values.filename_prefix === 'string') values.filename_prefix = (values.filename_prefix.split(/[\\/]/).pop() || 'Frames').replace(/ComfyUI/g, 'Frames')
     const pos = Array.isArray(n.pos) ? n.pos : n.pos ? [n.pos[0], n.pos[1]] : [0, 0]
     const mode = n.mode === 2 || n.mode === 4 ? { mode: n.mode } : {}
-    return { id: String(n.id), type: n.type, position: { x: Number(pos[0]) || 0, y: Number(pos[1]) || 0 }, values, ...mode }
+    // Nó que o motor não tem: guarda os tipos das portas do arquivo (pulado, ele ainda liga a entrada à saída do mesmo tipo).
+    const io = def ? {} : { io: { inputs: Object.fromEntries((n.inputs ?? []).filter(i => i.name).map(i => [i.name, String(i.type ?? '*')])), outputs: (n.outputs ?? []).map(o => String(o.type ?? '*')) } }
+    return { id: String(n.id), type: n.type, position: { x: Number(pos[0]) || 0, y: Number(pos[1]) || 0 }, values, ...mode, ...io }
   })
 
   const byId = new Map(ui.map(n => [n.id, n]))
