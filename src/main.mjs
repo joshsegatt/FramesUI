@@ -33,7 +33,7 @@ import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num,
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
-import { castText, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, FILM_FORMATS, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, placeText, readDirector, readShotCheck, SHEET_SIZE, stillPrompt } from './engine/director.mjs'
+import { castText, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, placeText, readDirector, readElement, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from './engine/director.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
 import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
@@ -2657,7 +2657,7 @@ async function filmPlan(raw, english) {
   const fixed = {
     ...p,
     look: await en(p.look),
-    cast: await Promise.all((Array.isArray(p.cast) ? p.cast : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look) }))),
+    cast: await Promise.all((Array.isArray(p.cast) ? p.cast : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look), ...(c?.traits && typeof c.traits === 'object' ? { traits: await englishTraits(c.traits, en) } : {}) }))),
     places: await Promise.all((Array.isArray(p.places) ? p.places : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look) }))),
     shots: await Promise.all(p.shots.map(async (/** @type {any} */ s) => ({ ...s, action: await en(s?.action) }))),
   }
@@ -2666,6 +2666,40 @@ async function filmPlan(raw, english) {
   if (!read.plan) throw new Error(tr('This shot list has a problem: {0}', (read.errors ?? [read.refused]).join(' ')))
   return read.plan
 }
+/** A ficha em inglês, campo a campo (o que já está em inglês passa direto pelo toEnglish). @param {any} traits @param {(t: unknown) => Promise<unknown>} en */
+const englishTraits = async (traits, en) => Object.fromEntries(await Promise.all(TRAITS.filter(t => typeof traits[t] === 'string' && traits[t].trim()).map(async t => [t, await en(traits[t])])))
+
+// Elementos do Studio: personagens e lugares salvos, com a folha, em data/elements.json.
+const elementsFile = path.join(data, 'elements.json')
+/** @returns {import('./engine/director.mjs').Element[]} */
+function readElements() {
+  try {
+    const list = JSON.parse(readFileSync(elementsFile, 'utf8'))
+    return Array.isArray(list) ? list.flatMap(e => readElement(e).element ?? []) : []
+  } catch {
+    return []
+  }
+}
+action('frames:elements', { name: 'element.list', description: 'The saved characters and places of the Studio.', risk: 'read', ui: true, input: obj() }, () => readElements())
+action(
+  'frames:element-save',
+  { name: 'element.save', description: 'Save a character or a place of a film to use it in other films.', risk: 'create', ui: true, args: ['...'], input: obj({ element: anyObject }, ['element']) },
+  ({ element }) => {
+    // Guardado como a pessoa escreveu: o filme que usar o elemento leva o texto ao inglês (filmPlan).
+    const read = readElement(element)
+    if (!read.element) throw new Error(tr('Invalid request.'))
+    const next = { ...read.element, id: read.element.id || randomUUID().slice(0, 12) }
+    if (next.sheet) next.sheet = filmEntry(next.sheet, 'image').file
+    const list = readElements().filter(x => x.id !== next.id)
+    if (list.length >= MAX_ELEMENTS) throw new Error(tr('You have {0} saved elements, the most there can be. Delete one first.', String(MAX_ELEMENTS)))
+    writeWhole(elementsFile, JSON.stringify([next, ...list]))
+    return next
+  },
+)
+action('frames:element-delete', { name: 'element.delete', description: 'Delete a saved character or place (its picture stays in the history).', risk: 'destructive', ui: true, args: ['...'], input: obj({ id: str(40) }, ['id']) }, ({ id }) => {
+  writeWhole(elementsFile, JSON.stringify(readElements().filter(x => x.id !== id)))
+})
+
 /** Um arquivo do Histórico (o nome vai ao motor, que lê da pasta de resultados). @param {unknown} file @param {'image' | 'video'} kind */
 function filmEntry(file, kind) {
   const name = path.basename(String(file ?? ''))
@@ -2683,30 +2717,34 @@ action(
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ idea: str(2000), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM) }, ['idea']),
+    input: obj({ idea: str(2000), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), elements: list(anyObject, 6) }, ['idea']),
   },
-  async ({ idea, format = '9:16', seconds = 15 }) => {
+  async ({ idea, format = '9:16', seconds = 15, elements = [] }) => {
     await boot()
     const brain = await agentBrain(BRAINS)
     if (!brain) throw new Error(tr('No local text model yet'))
+    // Os elementos escolhidos com "@" vêm do arquivo, não da tela: só o id conta.
+    const all = readElements()
+    const saved = /** @type {any[]} */ (elements).map(e => all.find(x => x.id === e?.id)).filter(e => !!e)
     const system = directorSystem({ lang: REPLY_LANGS[getLang()] ?? 'English' })
-    let prompt = directorPrompt(String(idea), filmFormat(format), Number(seconds))
+    const ask = () => directorPrompt(String(idea), filmFormat(format), Number(seconds), saved)
+    let prompt = ask()
     const job = track('director:plan')
     try {
       // Como o Carrossel: até 3 respostas, com os problemas da anterior de volta ao modelo (eval:director: 12 de 12 na 1ª ou 2ª).
       for (let tries = 1; ; tries++) {
-        const answer = await askBrain(brain, system, prompt, { max: 2400, job })
+        const answer = await askBrain(brain, system, prompt, { max: 3600, job })
         const read = readDirector(answer, { seconds: Number(seconds) })
         if (read.refused) throw new Error(tr('This film will not be made: {0}', read.refused))
         if (read.plan) {
           writeLog(`Director: plan with ${read.plan.shots.length} shots in ${tries} tries (${brain.label}).`)
-          return read.plan
+          return keepSaved(read.plan, saved)
         }
         if (tries >= 3) {
           writeLog(`Director: no valid plan: ${(read.errors ?? []).join(' ')}`)
           throw new Error(tr('The text model could not write this film. Try saying it another way.'))
         }
-        prompt = `${directorPrompt(String(idea), filmFormat(format), Number(seconds))}\nYour last answer had these problems, fix them: ${(read.errors ?? []).join(' ')}`
+        prompt = `${ask()}\nYour last answer had these problems, fix them: ${(read.errors ?? []).join(' ')}`
       }
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))

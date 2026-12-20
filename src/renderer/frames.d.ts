@@ -353,10 +353,22 @@ export interface CarouselSlide {
 export type FilmFormat = '9:16' | '16:9'
 export type ShotSize = 'wide' | 'medium' | 'close' | 'extreme_close' | 'over_shoulder'
 export type Camera = 'static' | 'push_in' | 'pull_out' | 'pan_left' | 'pan_right' | 'tilt_up' | 'tilt_down' | 'tracking' | 'orbit' | 'handheld'
+export type Trait = 'face' | 'skin' | 'eyes' | 'hair' | 'body' | 'hands' | 'outfit' | 'feet' | 'movement'
 export interface FilmMember {
   id: string
   name: string
   look: string
+  /** A ficha do personagem (src/engine/director.mjs, TRAITS); os filmes de antes dela não têm. */
+  traits?: Partial<Record<Trait, string>>
+}
+/** Personagem ou lugar salvo para usar em outros filmes, com a folha já feita. */
+export interface FilmElement {
+  id: string
+  kind: 'cast' | 'places'
+  name: string
+  look: string
+  traits?: Partial<Record<Trait, string>>
+  sheet?: string
 }
 export interface FilmShot {
   seconds: number
@@ -393,6 +405,8 @@ export interface FilmDoc {
   film?: string
   seed: number
   at?: number
+  /** O elemento salvo de cada personagem ou lugar deste filme (id do filme -> id do elemento). */
+  elements?: Record<string, string>
 }
 export interface CarouselDoc {
   id: string
@@ -595,7 +609,8 @@ declare global {
   /** Cada slide comparado com a capa pelo modelo de visão; null sem modelo que vê no PC. */
   carouselCheck(input: { cover: string; slides: string[]; look?: string }): Promise<{ file: string; same: boolean; why: string }[] | null>
   /** Modo Diretor: o roteiro do modelo local (src/engine/director.mjs). */
-  directorPlan(input: { idea: string; format: FilmFormat; seconds: number }): Promise<FilmPlan>
+  /** elements: os escolhidos com @ (só o id conta: o resto vem do arquivo). */
+  directorPlan(input: { idea: string; format: FilmFormat; seconds: number; elements?: { id: string }[] }): Promise<FilmPlan>
   /** Folha (id), lugar (id) ou primeiro quadro de um plano (shot), na fila; from: o vídeo do plano anterior, que continua neste. */
   directorStill(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; id?: string; shot?: number; sheets?: Record<string, string>; from?: string; seed?: number }): Promise<Entry>
   /** O quadro conferido contra as folhas pelo modelo que vê; null sem modelo que vê no PC. */
@@ -605,6 +620,9 @@ declare global {
   films(): Promise<FilmDoc[]>
   filmSave(input: { doc: FilmDoc }): Promise<void>
   filmDelete(input: { id: string }): Promise<void>
+  elements(): Promise<FilmElement[]>
+  elementSave(input: { element: Omit<FilmElement, 'id'> & { id?: string } }): Promise<FilmElement>
+  elementDelete(input: { id: string }): Promise<void>
   carouselBrand(): Promise<BrandKit | null>
   carouselBrandSave(input: { kit: BrandKit }): Promise<BrandKit>
   agents(): Promise<AgentsState>

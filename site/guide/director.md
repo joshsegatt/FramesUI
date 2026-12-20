@@ -24,7 +24,7 @@ Your films are listed under **Your projects** on the Studio page, with a picture
 ## The desk
 
 - **Steps** at the top: Cast, Storyboard, Shots and Film, with a check on each one that is done. The button beside them always does the next step.
-- **Cast and places** above the shots. Click one to see its sheet and change how it looks.
+- **Cast and places** above the shots. Click one to see its sheet and change how it looks. A character also has a [locked profile](#locked-profile).
 - **Shots** as cards on a dotted board, each with its first frame or video (it plays when the mouse is over it), framing, seconds and what it means in the story. A warning on a card means the check did not pass.
 - **The line between two shots** is a cut (dashed) or a continuation (solid orange): the next shot starts on the last frame of this one. Click the line to switch. A shot can only continue into one in the same place.
 - **Drag a card** to change the order, or use the arrows in the panel. **Duplicate** copies a shot next to it, and the bin removes it (a film keeps at least 2 shots).
@@ -38,6 +38,26 @@ Your films are listed under **Your projects** on the Studio page, with a picture
 - **One look for the whole film.** The **Look** is repeated in every picture and every video, so the shots share one film stock, palette and light.
 - **Shots that continue.** When the script says a shot continues into the next one (same place, the action goes on), the next shot starts on the last frame of the previous video instead of a new picture. You see *Starts where shot N ends* on it until the shots are filmed.
 - **Framing and camera in film words.** Wide, medium, close-up, extreme close-up and over the shoulder; a still camera, push in, pull out, pans, tilts, tracking, orbit and handheld. Each becomes the words the image and video models understand.
+
+## Locked profile
+
+Each character comes with a profile of the things that must stay the same in every shot: **Face**, **Skin**, **Eyes**, **Hair**, **Body**, **Hands**, **Outfit**, **Feet** and **Movement**. The script writes it in exact words (a precise skin tone, eye color, hair color, length and style, the exact clothes and shoes), and you can change any field in the panel; the five marked *empty* when missing are the ones that matter most.
+
+- The sheet is drawn from the profile.
+- Every frame repeats the profile of the people in it, with a line for natural hands and feet.
+- The video of each shot repeats their hair, clothes and way of moving.
+- The check compares the frame with the sheet item by item and says which one is wrong, for example *Mara: long hair, the sheet has a short bob*.
+
+Films made before the profile keep working with their description.
+
+## My elements
+
+Click **Save to my elements** on a character or a place to keep it, with its sheet and profile, for other films. Saved elements are listed under **My elements** on the Studio page.
+
+- Click one to start a Cinema film with it.
+- Or type **@** in the idea and pick it from the list: *@Mara goes back to the desert at night*.
+
+The element comes into the new film with the same name, description, profile and sheet, so the cast step does not draw it again. Deleting an element keeps its picture in the History.
 
 ## Checking the cast
 

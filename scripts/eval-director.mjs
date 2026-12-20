@@ -1,7 +1,8 @@
 // Mede o Modo Diretor no motor, sem o app (feche o FramesUI antes: a placa fica com este script).
 // 1. Roteiros: o modelo de texto local (o primeiro de BRAINS que cabe na placa, como no app) escreve o roteiro de ideias em vários
-//    idiomas, gêneros, formatos e durações; conta quantos saem certos em até 3 respostas (como o app tenta), o tempo, os planos e a
-//    soma dos segundos. Meta: PLAN_GOAL.
+//    idiomas, gêneros, formatos e durações; conta quantos saem certos em até 3 respostas (como o app tenta), o tempo, os planos, a
+//    soma dos segundos e quantos itens da ficha de cada personagem vieram; a última ideia usa um personagem salvo (Elementos), que
+//    tem de estar no filme. Meta: PLAN_GOAL.
 // 2. --film: um filme inteiro pelo mesmo caminho do app, a partir do roteiro da primeira ideia (ou de --idea): folha de cada
 //    personagem e de cada lugar no Klein, o primeiro quadro de cada plano com as folhas de referência (ou o último quadro do plano
 //    anterior, quando ele continua), a conferência de cada quadro pelo modelo que vê (refeito uma vez quando reprova), um vídeo
@@ -12,7 +13,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import path from 'node:path'
 import { BRAIN_INFO, BRAINS, brainGraph, EYES } from '../src/engine/agent.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
-import { castText, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, filmSize, frameText, joinPrompt, lastFramePrompt, motionText, placeText, readDirector, readShotCheck, SHEET_SIZE, stillPrompt } from '../src/engine/director.mjs'
+import { castText, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, motionText, placeText, readDirector, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
@@ -39,6 +40,14 @@ const IDEAS = [
   { lang: 'German', idea: 'ein Roboter repariert nachts eine alte Straßenlaterne in einer leeren Stadt', seconds: 20, format: '16:9' },
   { lang: 'Japanese', idea: '雪の降る夜、小さなラーメン屋に最後の客がやって来る', seconds: 15, format: '9:16' },
   { lang: 'Simplified Chinese', idea: '一只小狐狸在秋天的森林里寻找回家的路', seconds: 20, format: '16:9' },
+  // Com um personagem salvo (Elementos, chamado com @ na ideia): ele tem de estar no filme, com a ficha salva.
+  {
+    lang: 'Brazilian Portuguese',
+    idea: '@Mara volta ao deserto à noite e encontra a porta de luz apagada',
+    seconds: 15,
+    format: '9:16',
+    saved: [{ kind: 'cast', name: 'Mara', look: 'a determined woman astronaut in her thirties', traits: { face: 'oval face, small scar on the left eyebrow', skin: 'warm light olive skin', eyes: 'dark brown almond eyes', hair: 'short black chin-length bob', outfit: 'worn white spacesuit with orange stripes, no helmet', feet: 'heavy white space boots' } }],
+  },
 ].slice(0, n)
 
 const home = framesHome()
@@ -73,21 +82,23 @@ try {
   }
   const brain = pick(BRAINS)
   if (!brain?.name) throw new Error('No local text model (BRAINS in src/engine/agent.mjs).')
-  /** Roteiro como o app faz: até 3 respostas, com os problemas de volta. @param {{ lang: string, idea: string, seconds: number, format: any }} b */
+  /** Roteiro como o app faz: até 3 respostas, com os problemas de volta. @param {{ lang: string, idea: string, seconds: number, format: any, saved?: any[] }} b */
   const planOf = async b => {
     const system = directorSystem({ lang: b.lang })
-    let prompt = directorPrompt(b.idea, b.format, b.seconds)
+    const first = () => directorPrompt(b.idea, b.format, b.seconds, b.saved ?? [])
+    let prompt = first()
     /** @type {any} */
     let read = null
     let tries = 0
     const answers = []
     for (tries = 1; tries <= 3; tries++) {
-      const answer = await ask(brain, system, prompt, 2400)
+      const answer = await ask(brain, system, prompt, 3600)
       answers.push(answer)
       read = readDirector(answer, { seconds: b.seconds })
       if (read.plan || read.refused) break
-      prompt = `${directorPrompt(b.idea, b.format, b.seconds)}\nYour last answer had these problems, fix them: ${read.errors.join(' ')}`
+      prompt = `${first()}\nYour last answer had these problems, fix them: ${read.errors.join(' ')}`
     }
+    if (read?.plan && b.saved?.length) read = { ...read, plan: keepSaved(read.plan, b.saved) }
     return { read, tries: Math.min(tries, 3), answers }
   }
 
@@ -96,13 +107,18 @@ try {
     const plans = []
     for (const b of IDEAS) {
       const t = Date.now()
-      const { read, tries, answers } = await planOf(b)
+      let { read, tries, answers } = await planOf(b)
       const seconds = (Date.now() - t) / 1000
-      const plan = read?.plan
+      // O personagem salvo tem de estar no filme (o nome é o que liga a ficha salva).
+      const lost = (b.saved ?? []).filter((/** @type {any} */ e) => !read?.plan?.[e.kind].some((/** @type {any} */ m) => m.name.toLowerCase() === e.name.toLowerCase())).map((/** @type {any} */ e) => e.name)
+      const plan = lost.length ? null : read?.plan
+      if (lost.length) read = { errors: [`saved element not in the film: ${lost.join(', ')}`] }
+      // Quantos itens da ficha o modelo preencheu, de 9 por personagem.
+      const traits = plan?.cast.length ? plan.cast.reduce((/** @type {number} */ s, /** @type {any} */ c) => s + Object.keys(c.traits ?? {}).length, 0) / plan.cast.length : 0
       const total = plan ? plan.shots.reduce((/** @type {number} */ s, /** @type {any} */ x) => s + x.seconds, 0) : 0
       const sizes = plan ? plan.shots.map((/** @type {any} */ s) => `${s.size}/${s.camera}${s.after === 'continue' ? '+' : ''}`) : []
-      plans.push({ ...b, ok: !!plan, tries, seconds, total, sizes, errors: plan ? [] : (read?.errors ?? [read?.refused]), plan, answers })
-      console.log(`${plan ? 'ok ' : 'FAIL'} ${b.lang.slice(0, 10).padEnd(10)} ${b.seconds}s->${total}s ${tries}x ${seconds.toFixed(1)}s ${plan ? `${plan.genre} cast ${plan.cast.length} places ${plan.places.length} [${sizes.join(' ')}]` : (read?.errors ?? [read?.refused]).slice(0, 2).join(' ')}`)
+      plans.push({ ...b, ok: !!plan, tries, seconds, total, sizes, traits, errors: plan ? [] : (read?.errors ?? [read?.refused]), plan, answers })
+      console.log(`${plan ? 'ok ' : 'FAIL'} ${b.lang.slice(0, 10).padEnd(10)} ${b.seconds}s->${total}s ${tries}x ${seconds.toFixed(1)}s ${plan ? `${plan.genre} cast ${plan.cast.length} (${traits.toFixed(1)}/${TRAITS.length} traits) places ${plan.places.length} [${sizes.join(' ')}]` : (read?.errors ?? [read?.refused]).slice(0, 2).join(' ')}`)
     }
     const ok = plans.filter(p => p.ok).length / plans.length
     console.log(`plans: ${(ok * 100).toFixed(0)}% ok (goal ${PLAN_GOAL * 100}%), ${(plans.reduce((s, p) => s + p.tries, 0) / plans.length).toFixed(2)} answers per plan, ${(plans.reduce((s, p) => s + p.seconds, 0) / plans.length).toFixed(1)} s per plan`)

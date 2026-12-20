@@ -10,7 +10,7 @@ import perfumeImg from './assets/vitrine/perfume.jpg'
 import animeImg from './assets/studio/anime.jpg'
 import dramaImg from './assets/studio/drama.jpg'
 import { msg, tr, trn } from '../i18n.mjs'
-import type { FilmDoc } from './frames.d.ts'
+import type { FilmDoc, FilmElement } from './frames.d.ts'
 
 export type StudioKey = 'cinema' | 'anime' | 'drama' | 'ad'
 
@@ -40,9 +40,12 @@ interface Props {
   onPick: (studio: StudioKey) => void
   onOpen: (doc: FilmDoc) => void
   onDelete: (doc: FilmDoc) => void
+  elements: FilmElement[]
+  onUseElement: (e: FilmElement) => void
+  onDeleteElement: (e: FilmElement) => void
 }
 
-export function Studio({ films, known, onPick, onOpen, onDelete }: Props) {
+export function Studio({ films, known, onPick, onOpen, onDelete, elements, onUseElement, onDeleteElement }: Props) {
   // Capa do projeto: o primeiro quadro que ainda está no Histórico, ou a primeira folha do elenco.
   const cover = (d: FilmDoc) => [...d.frames, ...Object.values(d.sheets)].find(f => !!f && known.has(f))
   return (
@@ -98,6 +101,27 @@ export function Studio({ films, known, onPick, onOpen, onDelete }: Props) {
                 </li>
               )
             })}
+          </ul>
+        </section>
+      )}
+
+      {elements.length > 0 && (
+        <section className="studio-projects studio-elements" aria-labelledby="studio-elements">
+          <h2 id="studio-elements">{tr('My elements')}</h2>
+          <p className="studio-sub">{tr('Characters and places you saved. Click one to start a film with it, or type @ in the idea.')}</p>
+          <ul>
+            {elements.map(e => (
+              <li key={e.id}>
+                <button className="studio-project" onClick={() => onUseElement(e)}>
+                  <span className="studio-cover studio-sheet">{e.sheet && known.has(e.sheet) ? <img src={`frames://output/${encodeURIComponent(e.sheet)}`} alt="" /> : <FilmSlateIcon size={28} aria-hidden="true" />}</span>
+                  <span className="studio-project-title">{e.name}</span>
+                  <span className="studio-project-meta">{e.kind === 'cast' ? tr('Character') : tr('Place')}</span>
+                </button>
+                <button className="icon-btn studio-delete" onClick={() => onDeleteElement(e)} aria-label={tr('Delete {0}', e.name)} title={tr('Deletes the element; its picture stays in the History')}>
+                  <TrashIcon size={15} />
+                </button>
+              </li>
+            ))}
           </ul>
         </section>
       )}

@@ -1,13 +1,20 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { castText, checkShotPrompt, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, placeText, readDirector, readShotCheck, stillPrompt } from '../src/engine/director.mjs'
+import { castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, placeText, readDirector, readShotCheck, stillPrompt } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
   logline: 'Uma astronauta acha uma porta de luz no deserto.',
   genre: 'scifi',
   look: 'anamorphic 35mm film, desaturated ochre and teal palette, hard low sun, long shadows, mysterious mood',
-  cast: [{ id: 'mara', name: 'Mara', look: 'a woman in her thirties, short dark hair, worn white spacesuit with orange stripes, no helmet' }],
+  cast: [
+    {
+      id: 'mara',
+      name: 'Mara',
+      look: 'a determined woman astronaut in her thirties',
+      traits: { face: 'oval face, small scar on the left eyebrow', skin: 'warm light olive skin', eyes: 'dark brown almond eyes', hair: 'short black chin-length bob', outfit: 'worn white spacesuit with orange stripes, no helmet', feet: 'heavy white space boots', movement: 'long careful steps' },
+    },
+  ],
   places: [{ id: 'desert', name: 'Deserto', look: 'an endless sand desert with low dunes at sunset, a tall door of white light standing alone' }],
   shots: [
     { seconds: 4, size: 'wide', camera: 'static', place: 'desert', cast: ['mara'], action: 'Mara walks slowly across the dunes toward the glowing door', beat: 'Ela acha a porta', after: 'continue' },
@@ -76,11 +83,11 @@ test('diretor: pedido e regras levam idioma, duração e formato', () => {
 
 test('diretor: textos do Klein e do Wan levam o visual do filme e nenhuma letra', () => {
   const { plan } = /** @type {any} */ (readDirector(JSON.stringify(good), { seconds: 12 }))
-  assert.match(castText(plan.cast[0], plan.look), /^Character reference sheet of one single person: a woman in her thirties/)
+  assert.match(castText(plan.cast[0], plan.look), /^Character reference sheet of one single person: a determined woman astronaut in her thirties; face oval face/)
   assert.match(placeText(plan.places[0], plan.look), /Nobody in the picture/)
   const frame = frameText(plan, plan.shots[1], true)
   assert.match(frame, /close-up on the face/)
-  assert.match(frame, /Mara \(the person in image 1\) is a woman/)
+  assert.match(frame, /Mara \(the person in image 1\): a determined woman astronaut/)
   assert.match(frame, /Look: anamorphic 35mm film/)
   assert.match(frame, /no letters/)
   const motion = motionText(plan, plan.shots[1])
@@ -122,7 +129,7 @@ test('diretor: a conferência lê o roteiro como a pessoa escreveu, sem pedir in
 })
 
 test('diretor: id do modelo fora de ordem aponta para o personagem certo; soma não conferida no roteiro editado', () => {
-  const swapped = { ...good, cast: [{ id: 'c2', name: 'Ana', look: good.cast[0].look }, { id: 'c1', name: 'Bo', look: 'a tall old man with a white beard and a long gray coat' }], shots: good.shots.map(s => ({ ...s, cast: ['c2'] })) }
+  const swapped = { ...good, cast: [{ id: 'c2', name: 'Ana', look: good.cast[0].look, traits: good.cast[0].traits }, { id: 'c1', name: 'Bo', look: 'a tall old man with a white beard', traits: { ...good.cast[0].traits, outfit: 'a long gray coat' } }], shots: good.shots.map(s => ({ ...s, cast: ['c2'] })) }
   const r = readDirector(JSON.stringify(swapped), { seconds: 12 })
   assert.deepEqual(r.plan?.shots[0].cast, ['c1'], 'o "c2" do modelo é a Ana, o primeiro da lista')
   const long = { ...good, shots: [...good.shots, ...good.shots, ...good.shots].map(s => ({ ...s, seconds: 5, after: 'cut' })) }
@@ -204,4 +211,51 @@ test('mesa: mudar um plano apaga o que foi feito dele e do seguinte que continua
   // Mudar o lugar do plano 2 para outro: a continuação do 1 para o 2 vira corte.
   const p = editShot(desk(), 1, { place: 'p9' })
   assert.equal(p.plan.shots[0].after, 'cut')
+})
+
+test('ficha: o roteiro novo exige os itens principais; o editado e os filmes de antes passam sem ficha', () => {
+  const noHair = { ...good, cast: [{ ...good.cast[0], traits: { ...good.cast[0].traits, hair: '' } }] }
+  assert.match(String(readDirector(JSON.stringify(noHair), { seconds: 12 }).errors), /Character c1: "traits.hair" is required/)
+  const old = { ...good, cast: [{ id: 'mara', name: 'Mara', look: 'a woman in a white spacesuit' }] }
+  const r = readDirector(JSON.stringify(old), { seconds: 0 })
+  assert.ok(r.plan, JSON.stringify(r.errors))
+  assert.equal(r.plan.cast[0].traits, undefined)
+  const pt = { ...good, cast: [{ ...good.cast[0], traits: { ...good.cast[0].traits, hair: 'ela tem o cabelo preto e curto, com uma franja que cobre a testa' } }] }
+  assert.match(String(readDirector(JSON.stringify(pt), { seconds: 12 }).errors), /"traits.hair" must be in English/)
+  assert.deepEqual(REQUIRED_TRAITS, ['face', 'skin', 'eyes', 'hair', 'outfit'])
+})
+
+test('ficha: entra na folha, no quadro, no vídeo e na conferência', () => {
+  const { plan } = readDirector(JSON.stringify(good), { seconds: 12 })
+  const mara = plan.cast[0]
+  assert.equal(describe(mara, ['hair', 'feet']), 'a determined woman astronaut in her thirties; hair short black chin-length bob; feet heavy white space boots')
+  assert.match(castText(mara, plan.look), /skin warm light olive skin; eyes dark brown almond eyes; hair short black/)
+  assert.match(castText(mara, plan.look), /five fingers/)
+  assert.doesNotMatch(castText(mara, plan.look), /movement/, 'a folha é parada: o jeito de andar vai só no vídeo')
+  assert.match(frameText(plan, plan.shots[0], true), /Mara \(the person in image 1\): .*outfit worn white spacesuit/)
+  assert.match(motionText(plan, plan.shots[0]), /Mara: .*movement long careful steps/)
+  assert.match(checkShotPrompt(plan, plan.shots[0]), /Mara must have: .*skin warm light olive skin.*feet heavy white space boots/)
+  // Sem ficha (filme de antes): só a descrição, como era.
+  assert.equal(describe({ id: 'c1', name: 'X', look: 'a tall man.' }, ['hair']), 'a tall man')
+})
+
+test('ficha: personagens salvos vão ao modelo com nome, descrição e ficha', () => {
+  const p = directorPrompt('um filme', '9:16', 15, [{ kind: 'cast', name: 'Mara', look: 'a woman', traits: { hair: 'short bob' } }, { kind: 'places', name: 'Deserto', look: 'dunes' }])
+  assert.match(p, /Use these saved characters and places/)
+  assert.match(p, /"cast":\[\{"name":"Mara","look":"a woman","traits":\{"hair":"short bob"\}\}\]/)
+  assert.match(p, /"places":\[\{"name":"Deserto","look":"dunes"\}\]/)
+  assert.doesNotMatch(directorPrompt('um filme', '9:16', 15), /saved/)
+})
+
+test('elementos: o salvo é conferido, e o roteiro fica com a ficha salva do personagem de mesmo nome', () => {
+  assert.equal(readElement({ kind: 'x', name: 'a', look: 'b' }).error, 'kind must be cast or places')
+  assert.ok(readElement({ kind: 'cast', name: 'Mara', look: 'a woman holding a sign that says hello' }).error)
+  const ok = readElement({ id: 'e/1', kind: 'cast', name: ' Mara ', look: 'a woman', traits: { hair: 'short bob', wings: 'x' }, sheet: 'Frames_director_00001_.png' })
+  assert.deepEqual(ok.element, { id: 'e1', kind: 'cast', name: 'Mara', look: 'a woman', traits: { hair: 'short bob' }, sheet: 'Frames_director_00001_.png' })
+  const { plan } = readDirector(JSON.stringify(good), { seconds: 12 })
+  const kept = keepSaved(plan, [{ kind: 'cast', name: 'mara', look: 'the saved Mara', traits: { hair: 'long red braid' } }, { kind: 'places', name: 'Deserto', look: 'the saved desert' }])
+  assert.equal(kept.cast[0].look, 'the saved Mara')
+  assert.deepEqual(kept.cast[0].traits, { hair: 'long red braid' })
+  assert.equal(kept.places[0].look, 'the saved desert')
+  assert.equal(kept.cast[0].id, 'c1', 'o id do filme continua')
 })

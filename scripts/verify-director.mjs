@@ -4,7 +4,7 @@
 // (director e shot em cada entrada, o filme com a soma das durações) e tira os prints de cada etapa. O documento do filme sai da
 // lista "Seus projetos" no fim; as imagens e os vídeos ficam no Histórico, como os do Carrossel.
 // Precisa do FLUX.2 Klein, do Wan 2.2 5B e de um modelo de texto (e de um que vê, para a conferência). Uso: npm run verify:director [-- --entry] (--entry: só a aba Studio e a entrada, sem gerar nada)
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { launch } from './cdp.mjs'
@@ -13,6 +13,10 @@ mkdirSync('.verify', { recursive: true })
 const { data } = enginePaths(framesHome())
 const readHistory = () => JSON.parse(readFileSync(path.join(data, 'frames-history.json'), 'utf8'))
 const studioDoc = path.join(data, 'films', 'verify-studio.json')
+// Os Elementos da pessoa: a prova salva um e devolve o arquivo como estava.
+const elementsFile = path.join(data, 'elements.json')
+const elementsBefore = existsSync(elementsFile) ? readFileSync(elementsFile, 'utf8') : null
+const restoreElements = () => (elementsBefore === null ? rmSync(elementsFile, { force: true }) : writeFileSync(elementsFile, elementsBefore))
 /** O filme que esta prova criou: sai da lista no fim. */
 let made = ''
 /** @param {boolean} ok @param {string} text */
@@ -130,7 +134,25 @@ try {
       fail(saved.plan.shots[2].beat === 'Momento 2' && saved.plan.shots[0].after === 'cut' && !saved.film, 'A ordem nova e o corte deveriam ser gravados, sem o filme montado antes.')
       await js(`document.querySelector('.desk-chip').click()`)
       await waitFor('painel do personagem', `document.querySelector('.desk-panel h2')?.innerText === 'Mara'`, 5)
+      // A ficha: filme de antes dela mostra os campos vazios; preencher o cabelo grava no filme e tira a folha antiga.
+      fail(await js(`document.querySelectorAll('.desk-traits input').length === 9 && document.querySelectorAll('.desk-traits .desk-missing').length === 5`), 'A ficha deveria ter 9 campos, 5 obrigatórios vazios.')
+      await setValue(`[...document.querySelectorAll('.desk-traits .field')].find(f => /Cabelo/.test(f.innerText)).querySelector('input')`, 'short black chin-length bob')
       await shot('123-mesa-personagem')
+      // Salvar nos Elementos: volta em "Meus elementos" na entrada, e clicar abre o Cinema com ele escolhido.
+      await js(`[...document.querySelectorAll('.desk-actions .btn')].find(b => /Salvar nos meus elementos/.test(b.innerText)).click()`)
+      await waitFor('elemento salvo', `!![...document.querySelectorAll('.desk-actions .btn')].find(b => /Atualizar nos meus elementos/.test(b.innerText))`, 10)
+      const kept = JSON.parse(readFileSync(elementsFile, 'utf8'))[0]
+      fail(kept.name === 'Mara' && kept.kind === 'cast' && kept.traits?.hair === 'short black chin-length bob', 'O elemento deveria ser gravado com a ficha.')
+      await js(`document.querySelector('.studio-back').click()`)
+      await waitFor('volta ao Studio', `!!document.querySelector('.studio-cards')`, 10)
+      await waitFor('meus elementos', `/Mara/.test(document.querySelector('.studio-elements')?.innerText ?? '')`, 10)
+      await js(`document.querySelector('.studio-elements .studio-project').click()`)
+      await waitFor('Cinema com Mara', `/Mara/.test(document.querySelector('.studio-picked')?.innerText ?? '')`, 10)
+      // O "@" na ideia mostra a lista dos elementos.
+      await js(`(() => { const t = document.querySelector('#studio-idea'); t.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, 'um filme com @Ma'); t.setSelectionRange(16, 16); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+      await waitFor('lista do @', `/Mara/.test(document.querySelector('.studio-mention')?.innerText ?? '')`, 5)
+      await shot('124-studio-arroba')
+      await js(`document.querySelector('.studio-picked .icon-btn').click()`)
       await js(`document.querySelector('.studio-back').click()`)
       await waitFor('volta ao Studio', `!!document.querySelector('.studio-cards')`, 10)
     }
@@ -141,6 +163,7 @@ try {
     await waitFor('volta ao Studio', `!!document.querySelector('.studio-cards')`, 10)
     console.log('verify:director --entry: ok')
     rmSync(studioDoc, { force: true })
+    restoreElements()
     await app.close()
     process.exit(0)
   }
@@ -219,6 +242,7 @@ try {
   process.exitCode = 1
 } finally {
   rmSync(studioDoc, { force: true })
+  restoreElements()
   await app?.close()
   if (made) rmSync(path.join(data, 'films', `${made}.json`), { force: true })
 }
