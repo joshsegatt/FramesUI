@@ -277,6 +277,7 @@
   object-fit: cover;
   transition: scale 0.8s var(--ease), filter 0.3s var(--ease);
 }
+.studio-card:disabled .studio-art video,
 .studio-card:disabled .studio-art img {
   filter: saturate(0.55) brightness(0.7);
 }
