@@ -181,3 +181,244 @@
 .director[data-format='9:16'] .director-film {
   justify-self: center;
 }
+
+/* Entrada do Studio: o título em Anton (a mesma do Carrossel), os studios em cartões com a arte feita no app e o nome por cima da
+   imagem, como capa de filme; os projetos embaixo, com a capa de cada um. */
+.studio {
+  display: grid;
+  gap: 32px;
+  max-width: 1180px;
+}
+.studio-hero {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: end;
+  gap: 12px 14px;
+  margin-top: 16px;
+}
+.studio-hero h1 {
+  margin: 0;
+  font-family: 'Anton', var(--font, sans-serif);
+  font-size: 64px;
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
+}
+.studio-beta {
+  justify-self: start;
+  margin-bottom: 8px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  box-shadow: inset 0 0 0 1px rgb(255 128 46 / 0.55);
+}
+.studio-hero p {
+  grid-column: 1 / -1;
+  max-width: 62ch;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.studio-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 1199px) {
+  .studio-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.studio-card {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.studio-card:disabled {
+  cursor: default;
+}
+.studio-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: var(--r-l);
+  background: var(--s1);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 14px 32px -14px rgb(0 0 0 / 0.8);
+  transition: box-shadow 0.3s var(--ease);
+}
+.studio-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.72) 0%, rgb(0 0 0 / 0) 58%);
+  pointer-events: none;
+}
+.studio-art video,
+.studio-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale 0.8s var(--ease), filter 0.3s var(--ease);
+}
+.studio-card:disabled .studio-art img {
+  filter: saturate(0.55) brightness(0.7);
+}
+.studio-card:not(:disabled):hover .studio-art,
+.studio-card:focus-visible .studio-art {
+  box-shadow: 0 0 0 1.5px var(--accent), 0 18px 40px -14px rgb(0 0 0 / 0.85);
+}
+.studio-card:not(:disabled):hover .studio-art video,
+.studio-card:focus-visible .studio-art video {
+  scale: 1.04;
+}
+.studio-card:focus-visible {
+  outline: none;
+}
+.studio-name {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 12px;
+  z-index: 1;
+  color: #fff;
+  font-family: 'Anton', var(--font, sans-serif);
+  font-size: clamp(28px, 2.5vw, 40px);
+  line-height: 1;
+  text-transform: uppercase;
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.55);
+}
+.studio-soon {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: rgb(10 10 12 / 0.78);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+.studio-about {
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.studio-card:disabled .studio-about {
+  color: var(--text-3);
+}
+.studio-projects h2 {
+  margin: 0 0 14px;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.studio-projects ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.studio-projects li {
+  position: relative;
+}
+.studio-project {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.studio-cover {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4; /* pôster: cabe o quadro vertical e o horizontal */
+  margin-bottom: 6px;
+  overflow: hidden;
+  border-radius: var(--r-m);
+  background: var(--s1);
+  color: var(--text-3);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
+  transition: box-shadow 0.3s var(--ease);
+}
+.studio-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.studio-project:hover .studio-cover,
+.studio-project:focus-visible .studio-cover {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.studio-project:focus-visible {
+  outline: none;
+}
+.studio-project-title {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio-project-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.studio-project-meta b {
+  color: var(--ok);
+  font-weight: 600;
+}
+.studio-delete {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  opacity: 0;
+  transition: opacity 0.2s var(--ease);
+}
+.studio-projects li:hover .studio-delete,
+.studio-projects li:focus-within .studio-delete {
+  opacity: 1;
+}
+/* Voltar ao Studio, acima do título do studio aberto. */
+.director > header {
+  flex-wrap: wrap;
+}
+.studio-back {
+  display: inline-flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-start;
+}
+.studio-back + h1 {
+  margin-top: -6px;
+}

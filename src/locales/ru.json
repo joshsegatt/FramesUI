@@ -1267,7 +1267,6 @@
   "Check this frame: {0}": "Проверьте этот кадр: {0}",
   "Close-up": "Крупный план",
   "Deletes the film; its pictures and videos stay in the History": "Удаляет фильм; его изображения и видео остаются в истории",
-  "Director": "Режиссёр",
   "Director: film": "Режиссёр: фильм",
   "Director: shot {0}": "Режиссёр: план {0}",
   "Director: video of shot {0}": "Режиссёр: видео плана {0}",
@@ -1318,12 +1317,22 @@
   "Wide": "Общий план",
   "Write the script": "Написать сценарий",
   "Writing the script…": "Пишем сценарий…",
-  "Your films": "Ваши фильмы",
   "e.g. a lone astronaut finds a glowing door in the desert and steps through it": "например: одинокая женщина-астронавт находит в пустыне светящуюся дверь и проходит в неё",
   "{0} shots": {
     "one": "{0} план",
     "few": "{0} плана",
     "many": "{0} планов",
     "other": "{0} плана"
-  }
+  },
+  "Short drama": "Короткая драма",
+  "Ad": "Реклама",
+  "Beta": "Бета",
+  "Coming soon": "Скоро",
+  "Your projects": "Ваши проекты",
+  "Film ready": "Фильм готов",
+  "A short film from one idea, with the same characters in every shot.": "Короткий фильм из одной идеи, с одними и теми же персонажами в каждом плане.",
+  "Your story drawn as anime, frame by frame.": "Ваша история, нарисованная как аниме, кадр за кадром.",
+  "Vertical episodes with characters that come back.": "Вертикальные эпизоды с постоянными персонажами.",
+  "A product in motion, from one photo.": "Товар в движении по одной фотографии.",
+  "Direct a film on your computer: pick a studio, write the idea, and approve every shot before it is filmed.": "Снимайте фильм на своём компьютере: выберите студию, опишите идею и одобряйте каждый план до съёмки."
 }

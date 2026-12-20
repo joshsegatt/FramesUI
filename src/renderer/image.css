@@ -8,7 +8,7 @@
   border-radius: var(--r-m);
   background: var(--bg);
   box-shadow: inset 0 0 0 1px var(--divider);
-  grid-template-columns: repeat(3, minmax(124px, 1fr));
+  grid-template-columns: repeat(4, minmax(124px, 1fr));
 }
 .app > .top .tabs.mode.slide::before {
   border-radius: var(--r-s);
@@ -26,6 +26,22 @@
 }
 .app > .top .tabs.mode button[aria-selected='true'] .soft {
   fill-opacity: 0;
+}
+/* Studio (o modo Diretor): outro modo, então contornado em laranja, com a palavra e o ícone na cor da marca; escolhido, a peça
+   ganha o mesmo fio. */
+.app > .top .tabs.mode button[data-studio] {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px rgb(255 128 46 / 0.55);
+}
+.app > .top .tabs.mode button[data-studio] .nav-icon {
+  color: var(--accent);
+}
+.app > .top .tabs.mode button[data-studio][aria-selected='true'] {
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0 18px rgb(255 128 46 / 0.18);
+}
+.app > .top .tabs.mode button[data-studio]:hover:not([aria-selected='true']) {
+  background: rgb(255 128 46 / 0.08);
 }
 
 /* Seletor segmentado (Básico/Avançado, Quantidade): caixa com fio, peça clara. */

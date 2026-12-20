@@ -1207,7 +1207,6 @@
   "Check this frame: {0}": "このフレームを確認してください：{0}",
   "Close-up": "クローズアップ",
   "Deletes the film; its pictures and videos stay in the History": "映画を削除します。画像と動画は履歴に残ります",
-  "Director": "監督",
   "Director: film": "監督：映画",
   "Director: shot {0}": "監督：ショット {0}",
   "Director: video of shot {0}": "監督：ショット {0} の動画",
@@ -1258,9 +1257,19 @@
   "Wide": "ロング",
   "Write the script": "脚本を書く",
   "Writing the script…": "脚本を書いています…",
-  "Your films": "あなたの映画",
   "e.g. a lone astronaut finds a glowing door in the desert and steps through it": "例：ひとりの宇宙飛行士が砂漠で光る扉を見つけ、中へ入っていく",
   "{0} shots": {
     "other": "{0} ショット"
-  }
+  },
+  "Short drama": "ショートドラマ",
+  "Ad": "広告",
+  "Beta": "ベータ",
+  "Coming soon": "近日公開",
+  "Your projects": "あなたのプロジェクト",
+  "Film ready": "映画完成",
+  "A short film from one idea, with the same characters in every shot.": "ひとつのアイデアから短編映画を。どのカットでも同じキャラクターのまま。",
+  "Your story drawn as anime, frame by frame.": "あなたの物語を、1コマずつアニメに。",
+  "Vertical episodes with characters that come back.": "同じキャラクターが登場する縦型エピソード。",
+  "A product in motion, from one photo.": "1枚の写真から、動く商品映像を。",
+  "Direct a film on your computer: pick a studio, write the idea, and approve every shot before it is filmed.": "パソコンで映画を監督しよう。スタジオを選び、アイデアを書き、撮影前にすべてのカットを確認できます。"
 }

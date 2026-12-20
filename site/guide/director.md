@@ -7,11 +7,11 @@ description: Make a short film in FramesUI from one idea, with a script in shots
 
 A short film from one idea, made shot by shot on your computer. The text model writes the script, FLUX.2 Klein draws the cast and the first frame of each shot, Wan 2.2 turns each frame into video, and FramesUI joins the shots. Nothing runs before you click, and you approve each step before the next one.
 
-The Director is in beta: films up to 30 seconds, without sound.
+The Director lives in **Studio**, the outlined tab next to **Image**, **Video** and **Workflow** at the top. It is in beta: films up to 30 seconds, without sound. **Cinema** is the studio ready today; **Anime**, **Short drama** and **Ad** show *Coming soon*.
 
 ## How to do it
 
-1. Click **Director** in the sidebar.
+1. Click **Studio** at the top, then the **Cinema** card.
 2. Write what the film is about, for example *a lone astronaut finds a glowing door in the desert and steps through it*. Pick the **Format** (**Vertical 9:16** for reels, **Horizontal 16:9**) and the **Length** (10, 15, 20 or 30 seconds).
 3. Click **Write the script**. You get the title, the story in one sentence, the **Look** of the whole film (film stock, colors, light, era), the characters, the places and the shots. Each shot has its **Framing**, **Camera** move, **Seconds** and what happens in it. Change anything you want, or remove a shot.
 4. Click **Make the cast**. Each character gets a sheet with three views (front, three-quarters and side) and each place a picture with nobody in it. If one is not right, change how it looks and click **Redo**. They are the reference of every shot, so this is the moment to get them right.
@@ -19,7 +19,7 @@ The Director is in beta: films up to 30 seconds, without sound.
 6. Click **Film the shots**. Each frame becomes a video with the camera move of its shot. **Redo the video** makes one shot again without touching the others.
 7. Click **Assemble the film**. The shots are joined in order into one video. The film, every shot, frame and sheet are in the [History](/guide/data), and the film is saved like any video.
 
-Your films are listed under **Your films** when you start a new one: open one to continue where you stopped.
+Your films are listed under **Your projects** on the Studio page, with a picture of each one and *Film ready* when it is assembled: open one to continue where you stopped. **← Studio**, above the title, takes you back there.
 
 ## How the shots stay together
 

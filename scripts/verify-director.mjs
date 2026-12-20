@@ -2,9 +2,9 @@
 // plano); o elenco (folha de cada personagem e imagem de cada lugar); o storyboard com a conferência contra as folhas; os vídeos de
 // cada plano no Wan 2.2 5B (o plano que continua começa no último quadro do anterior); e o filme montado. Confere o Histórico
 // (director e shot em cada entrada, o filme com a soma das durações) e tira os prints de cada etapa. O documento do filme sai da
-// lista "Seus filmes" no fim; as imagens e os vídeos ficam no Histórico, como os do Carrossel.
-// Precisa do FLUX.2 Klein, do Wan 2.2 5B e de um modelo de texto (e de um que vê, para a conferência). Uso: npm run verify:director
-import { mkdirSync, readFileSync, rmSync } from 'node:fs'
+// lista "Seus projetos" no fim; as imagens e os vídeos ficam no Histórico, como os do Carrossel.
+// Precisa do FLUX.2 Klein, do Wan 2.2 5B e de um modelo de texto (e de um que vê, para a conferência). Uso: npm run verify:director [-- --entry] (--entry: só a aba Studio e a entrada, sem gerar nada)
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { launch } from './cdp.mjs'
@@ -12,6 +12,7 @@ import { launch } from './cdp.mjs'
 mkdirSync('.verify', { recursive: true })
 const { data } = enginePaths(framesHome())
 const readHistory = () => JSON.parse(readFileSync(path.join(data, 'frames-history.json'), 'utf8'))
+const studioDoc = path.join(data, 'films', 'verify-studio.json')
 /** O filme que esta prova criou: sai da lista no fim. */
 let made = ''
 /** @param {boolean} ok @param {string} text */
@@ -45,8 +46,43 @@ try {
   }
 
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
-  await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Diretor'); if (!b) throw new Error('Item da lateral sumiu: Diretor'); b.click() })()`)
-  await waitFor('página do Diretor', `document.querySelector('.page.director h1')?.innerText === 'Diretor'`, 10)
+  // Um projeto montado com o filme mais novo do Histórico, para a entrada mostrar "Seus projetos" com a capa (sai no fim).
+  const last = readHistory().find((/** @type {any} */ e) => e.director)?.director
+  if (last) {
+    const own = readHistory().filter((/** @type {any} */ e) => e.director === last)
+    const frames = own.filter((/** @type {any} */ e) => Number.isInteger(e.shot) && /\.png$/.test(e.file)).sort((/** @type {any} */ a, /** @type {any} */ b) => a.shot - b.shot)
+    const shots = [...new Set(frames.map((/** @type {any} */ e) => e.shot))]
+    mkdirSync(path.join(data, 'films'), { recursive: true })
+    writeFileSync(studioDoc, JSON.stringify({ id: 'verify-studio', idea: '', format: '9:16', seconds: 10, at: Date.now(), plan: { title: 'Prova do Studio', shots: shots.map(() => ({})) }, sheets: {}, frames: shots.map(k => frames.find((/** @type {any} */ e) => e.shot === k).file), film: own.find((/** @type {any} */ e) => /film/.test(e.file))?.file }))
+  }
+  // O Diretor mora na aba Studio da pílula do topo (contornada): a entrada tem um cartão por studio e só o Cinema abre.
+  await js(`(() => { const b = document.querySelector('.top .tabs.mode [role=tab][data-studio]'); if (!b) throw new Error('Aba sumiu: Studio'); b.click() })()`)
+  await waitFor('entrada do Studio', `document.querySelectorAll('.studio-cards .studio-card').length === 4`, 10)
+  fail(await js(`document.querySelector('.top .tabs.mode [data-studio]').innerText.trim() === 'Estúdio'`), 'A aba deveria se chamar Estúdio.')
+  fail(await js(`![...document.querySelectorAll('.side .nav-item')].some(b => /Diretor/.test(b.innerText + b.getAttribute('aria-label')))`), 'O Diretor não deveria estar mais na lateral.')
+  fail(await js(`[...document.querySelectorAll('.studio-card')].map(b => b.disabled).join() === 'false,true,true,true'`), 'Só o Cinema deveria abrir.')
+  fail(await js(`document.querySelectorAll('.studio-card .studio-soon').length === 3 && [...document.querySelectorAll('.studio-soon')].every(s => s.innerText.trim() === 'Em breve')`), 'Os três que faltam deveriam dizer Em breve.')
+  fail(await js(`[...document.querySelectorAll('.studio-art')].every(a => a.querySelector('video')?.poster || a.querySelector('img')?.complete)`), 'Todo cartão deveria ter a arte parada.')
+  await new Promise(r => setTimeout(r, 1200)) // a troca de página termina antes do print
+  await shot('118-studio-entrada')
+  if (last) fail(await js(`document.querySelector('.studio-projects .studio-cover img')?.complete && /Prova do Studio/.test(document.querySelector('.studio-projects').innerText) && /Filme pronto/.test(document.querySelector('.studio-projects').innerText)`), 'Seus projetos deveria mostrar o projeto com a capa e Filme pronto.')
+  // Foco no cartão: o vídeo dele toca.
+  await js(`document.querySelector('.studio-card').focus()`)
+  await waitFor('vídeo do Cinema tocando', `(() => { const v = document.querySelector('.studio-card video'); return !v.paused && v.currentTime > 0.3 })()`, 15)
+  await shot('119-studio-cinema-foco')
+  if (process.argv.includes('--entry')) {
+    await js(`document.querySelector('.studio-card').click()`)
+    await waitFor('Cinema', `document.querySelector('.page.director h1')?.innerText === 'Cinema'`, 10)
+    await shot('120-studio-cinema')
+    await js(`document.querySelector('.studio-back').click()`)
+    await waitFor('volta ao Studio', `!!document.querySelector('.studio-cards')`, 10)
+    console.log('verify:director --entry: ok')
+    rmSync(studioDoc, { force: true })
+    await app.close()
+    process.exit(0)
+  }
+  await js(`document.querySelector('.studio-card').click()`)
+  await waitFor('página do Cinema', `document.querySelector('.page.director h1')?.innerText === 'Cinema'`, 10)
   if (await js(`!document.querySelector('.director .carousel-start')`)) throw new Error('O FLUX.2 Klein não está no PC: a prova precisa dele.')
 
   // 1. A ideia e o roteiro.
@@ -113,6 +149,7 @@ try {
   if (app) await app.shot('falha').catch(() => {})
   process.exitCode = 1
 } finally {
+  rmSync(studioDoc, { force: true })
   await app?.close()
   if (made) rmSync(path.join(data, 'films', `${made}.json`), { force: true })
 }

@@ -1,0 +1,10 @@
+{
+  "anime": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-20 pela CLI (framesui image): Z-Image-Turbo Int8 (Apache-2.0), 1344×768, seed 31, a quarta de um lote de quatro; reduzida para 960×549 no app. Cartão do studio Anime.",
+    "prompt": "Anime film still, hand-painted background, cel shading: a young woman with short silver hair and a long red scarf blowing in the wind stands on a rooftop at dusk above a glowing city, warm orange sunset sky fading to deep blue, vibrant colors, dramatic cinematic composition"
+  },
+  "drama": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-20 pela CLI (framesui image): Z-Image-Turbo Int8 (Apache-2.0), 1344×768, seed 41, a segunda de um lote de quatro (a carta saiu sem letras); reduzida para 960×549 no app. Cartão do studio Drama curto.",
+    "prompt": "Cinematic still from a romantic drama series, a young woman in a white dress holds an open letter and looks out a rain-streaked window at night, warm lamp light on her face, a tear on her cheek, shallow depth of field, 35mm film, Kodak Vision3, moody and emotional"
+  }
+}
