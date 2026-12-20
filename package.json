@@ -3,6 +3,7 @@
   "version": "0.13.0",
   "description": "FramesUI: desktop app for AI image and video generation on your own computer",
   "license": "GPL-3.0-only",
+  "homepage": "https://framesui.org",
   "private": true,
   "type": "module",
   "main": "src/main.mjs",
