@@ -38,7 +38,7 @@ export default defineConfig({
     nav: [
       { text: 'Docs', link: '/guide/install', activeMatch: '/guide/' },
       { text: 'Help', link: '/guide/troubleshooting' },
-      { text: 'Download', link: `${REPO}/releases/latest` },
+      { text: 'Download', link: `${REPO}/releases/latest/download/FramesUI-Setup.exe` },
     ],
     sidebar: [
       {

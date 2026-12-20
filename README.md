@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/joshsegatt/FramesUI/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20and%2011-ff6a1a?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/joshsegatt/FramesUI/releases/latest/download/FramesUI-Setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20and%2011-ff6a1a?style=for-the-badge&logo=windows&logoColor=white"></a>
 </p>
 
 <p align="center">
