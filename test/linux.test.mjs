@@ -6,6 +6,7 @@ import test from 'node:test'
 import { shShim } from '../src/cli/args.mjs'
 import { diskOf, linuxGpus, torchArgs, uvPackage } from '../src/engine/install.mjs'
 import { pipeName } from '../src/mcp/link.mjs'
+import { torchIsCpu } from '../src/engine/run.mjs'
 
 test('Linux: placas pelo nvidia-smi, pelo rocminfo (só Radeon) e pelo lspci, sem repetir', () => {
   assert.deepEqual(linuxGpus('NVIDIA GeForce RTX 5070 Ti\n', '', ''), ['NVIDIA GeForce RTX 5070 Ti'])
@@ -56,4 +57,11 @@ test('comando framesui do Linux: script do sh com as aspas certas', () => {
   const sh = shShim({ exe: '/opt/FramesUI/framesui', script: "/home/jo'se/cli/main.mjs", dir: '/home/x/.config/frames', appPath: '/src/app' })
   assert.ok(sh.startsWith('#!/bin/sh\n'))
   assert.match(sh, /ELECTRON_RUN_AS_NODE=1 FRAMES_MCP_DIR='\/home\/x\/\.config\/frames' FRAMES_MCP_APP='\/src\/app' exec '\/opt\/FramesUI\/framesui' '\/home\/jo'\\''se\/cli\/main\.mjs' "\$@"/)
+})
+
+test('PyTorch do processador liga o motor com --cpu; com CUDA ou ROCm, não', () => {
+  const cpu = "cuda: Optional[str] = None\nhip: Optional[str] = None\nxpu: Optional[str] = None\n"
+  assert.equal(torchIsCpu(cpu), true)
+  assert.equal(torchIsCpu("cuda: Optional[str] = '13.0'\nhip: Optional[str] = None\nxpu: Optional[str] = None\n"), false)
+  assert.equal(torchIsCpu("cuda: Optional[str] = None\nhip: Optional[str] = '7.15.26333'\nxpu: Optional[str] = None\n"), false)
 })

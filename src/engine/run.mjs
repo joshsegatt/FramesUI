@@ -1,7 +1,7 @@
 // @ts-check
 // Liga o motor como processo filho, só em 127.0.0.1, e espera ele responder.
 import { spawn } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import { enginePaths, framesHome } from './install.mjs'
@@ -59,6 +59,21 @@ export function simulatedCard(realGb, env) {
 }
 
 /**
+ * O PyTorch instalado é o do processador (sem CUDA, ROCm nem XPU)? Lido do torch/version.py da pasta do motor: sem placa
+ * compatível ("Instalar mesmo assim"), o motor precisa do --cpu, ou para ao ligar procurando a placa.
+ * @param {string} engine
+ */
+export function cpuTorch(engine) {
+  const lib = path.join(engine, '.venv', process.platform === 'win32' ? 'Lib' : 'lib')
+  const site = process.platform === 'win32' ? [path.join(lib, 'site-packages')] : (existsSync(lib) ? readdirSync(lib) : []).filter(d => d.startsWith('python')).map(d => path.join(lib, d, 'site-packages'))
+  const file = site.map(d => path.join(d, 'torch', 'version.py')).find(f => existsSync(f))
+  if (!file) return false
+  return torchIsCpu(readFileSync(file, 'utf8'))
+}
+/** @param {string} text o torch/version.py */
+export const torchIsCpu = text => ['cuda', 'hip', 'xpu'].every(k => new RegExp(`^${k}(: [^=]+)? = None`, 'm').test(text))
+
+/**
  * @param {{ home?: string, log?: (line: string) => void, extraArgs?: string[] }} [opts]
  * @returns {Promise<{ url: string, stop: () => Promise<void>, gone: Promise<void> }>} gone: o processo fechou (por pedido ou sozinho)
  */
@@ -79,6 +94,7 @@ export async function startEngine({ home = framesHome(), log = console.log, extr
   const extra = path.join(home, 'extra_model_paths.yaml')
   if (existsSync(extra)) args.push('--extra-model-paths-config', extra)
   args.push(...extraArgs)
+  if (cpuTorch(engine) && !args.includes('--cpu')) args.push('--cpu')
 
   // Placa AMD: sem a biblioteca de convoluções dela (MIOpen), que o motor desliga por padrão, montar um vídeo do LTX pede uns
   // 26 GB, derruba o motor e trava o driver da placa; com ela, 6 a 12 GB. Custa uns 8 s na primeira geração depois de ligar.
