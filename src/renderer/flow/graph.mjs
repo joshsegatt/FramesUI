@@ -13,7 +13,9 @@ import { rebrand } from '../../engine/templates.mjs'
  * @typedef {{ type: string, title: string, category: string, description: string, outputNode: boolean, inputs: InputDef[], outputs: OutputDef[], virtual?: boolean }} NodeDef
  * @typedef {Record<string, NodeDef>} Catalog
  * Modo do nó, como no ComfyUI: 2 silenciado (não roda), 4 pulado (a entrada passa direto para a saída do mesmo tipo).
- * @typedef {{ id: string, type: string, position: { x: number, y: number }, values: Record<string, unknown>, mode?: number }} FlowNode
+ * io: os tipos das portas que vieram no arquivo, só para o nó que o motor não tem (pulado, ele ainda passa a entrada adiante).
+ * @typedef {{ id: string, type: string, position: { x: number, y: number }, values: Record<string, unknown>, mode?: number,
+ *   io?: { inputs: Record<string, string>, outputs: string[] } }} FlowNode
  * @typedef {{ id: string, source: string, sourceHandle: string, target: string, targetHandle: string }} FlowEdge
  * @typedef {Record<string, { class_type: string, inputs: Record<string, unknown> }>} Prompt
  */
@@ -190,12 +192,13 @@ export function runnable(nodes, edges, catalog) {
     const inputs = inputsOf(b)
     const typeIn = (/** @type {FlowEdge} */ e) => {
       const input = inputs.find(i => `i:${i.name}` === e.targetHandle)
-      return input && inputType(input)
+      return (input && inputType(input)) || b.io?.inputs[e.targetHandle.slice(2)]
     }
     es = es.flatMap(e => {
       if (e.target === b.id) return []
       if (e.source !== b.id) return [e]
-      const type = catalog[b.type]?.outputs[Number(e.sourceHandle.slice(1))]?.type
+      const k = Number(e.sourceHandle.slice(1))
+      const type = catalog[b.type]?.outputs[k]?.type ?? b.io?.outputs[k]
       const src = type ? ins.find(i => typeIn(i) === type) : undefined
       return src ? [{ ...e, source: src.source, sourceHandle: src.sourceHandle }] : []
     })

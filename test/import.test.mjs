@@ -241,3 +241,19 @@ test('salvar para o ComfyUI e abrir de novo devolve o mesmo fluxo (notas, rerout
     assert.deepEqual(toApi(nodes, got.edges, catalog), toPrompt(nodes, got.edges, catalog))
   }
 })
+
+test('nó pulado de uma extensão que não está no PC: a entrada ainda passa para a saída do mesmo tipo', () => {
+  const wf = fixture('image_sdxl_simple.json')
+  const decode = wf.nodes.find(n => n.type === 'VAEDecode')
+  const save = wf.nodes.find(n => n.type === 'SaveImage')
+  const ext = { id: 900, type: 'SomeMissingUpscaler', mode: 4, pos: [0, 0], inputs: [{ name: 'image', type: 'IMAGE', link: 901 }], outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [902] }], widgets_values: [2] }
+  const toSave = wf.links.find(l => (Array.isArray(l) ? l[3] : l.target_id) === save.id)
+  const links = wf.links.filter(l => l !== toSave).concat([[901, decode.id, 0, 900, 0, 'IMAGE'], [902, 900, 0, save.id, 0, 'IMAGE']])
+  const got = importFlow({ ...wf, nodes: [...wf.nodes, ext], links }, catalog)
+  const { prompt, errors } = toPrompt(got.nodes, got.edges, catalog)
+  assert.deepEqual(errors, {})
+  assert.deepEqual(prompt[String(save.id)].inputs.images, [String(decode.id), 0])
+  // O formato do FramesUI guarda os tipos das portas: abrir de novo roda igual.
+  const again = importFlow(JSON.parse(JSON.stringify(toFramesFile('x', got.nodes, got.edges))), catalog)
+  assert.deepEqual(toPrompt(again.nodes, again.edges, catalog).prompt, prompt)
+})
