@@ -54,24 +54,23 @@ const same = (a, b) => typeof a === 'string' && a.length === b.length && timingS
  * @param {import('node:net').Socket} socket @param {(msg: unknown) => void} onMessage @param {(err: Error) => void} onError
  */
 export function readLines(socket, onMessage, onError) {
-  let buffer = ''
+  // O que chegou da linha ainda aberta, em pedaços: só vira um texto quando a linha fecha. Emendar a cada pedaço e procurar a
+  // quebra no texto todo obrigava o Node a remontar a mensagem inteira a cada vez (64 MB em milhares de pedaços levavam 12 s).
+  /** @type {string[]} */
+  let parts = []
+  let size = 0
   let stopped = false
   // Um caractere de vários bytes (é, 日) pode vir partido entre dois pedaços: o decodificador guarda a metade até o resto chegar.
   const utf8 = new StringDecoder('utf8')
   const onData = (/** @type {Buffer | string} */ chunk) => {
     if (stopped) return
-    // A quebra de linha só pode estar no que acabou de chegar (o que sobrou antes não tinha): procurar no texto todo a cada pedaço
-    // ficava lento demais com pedaços pequenos (o socket do Linux entrega a mensagem enorme em milhares deles).
-    const from = buffer.length
-    buffer += typeof chunk === 'string' ? chunk : utf8.write(chunk)
-    let end = buffer.indexOf('\n', from)
-    if (end < 0 && buffer.length > MAX_LINE) {
-      socket.off('data', onData)
-      return onError(new Error('Message too large.'))
-    }
-    for (; !stopped && end >= 0; end = buffer.indexOf('\n')) {
-      const line = buffer.slice(0, end).trim()
-      buffer = buffer.slice(end + 1)
+    let text = typeof chunk === 'string' ? chunk : utf8.write(chunk)
+    let end
+    while (!stopped && (end = text.indexOf('\n')) >= 0) {
+      const line = (parts.join('') + text.slice(0, end)).trim()
+      parts = []
+      size = 0
+      text = text.slice(end + 1)
       if (!line) continue
       let msg
       try {
@@ -81,6 +80,13 @@ export function readLines(socket, onMessage, onError) {
         return onError(new Error('Invalid message.'))
       }
       onMessage(msg)
+    }
+    if (stopped || !text) return
+    parts.push(text)
+    size += text.length
+    if (size > MAX_LINE) {
+      socket.off('data', onData)
+      onError(new Error('Message too large.'))
     }
   }
   socket.on('data', onData)
