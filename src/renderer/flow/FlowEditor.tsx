@@ -924,7 +924,8 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       window.api.onDownload(d => {
         if (d.template !== 'flow') return
         if ('done' in d) {
-          setNeed(null)
+          // O que só baixa à mão continua na tela.
+          setNeed(m => (m?.manual.length ? { ...m, files: [], got: undefined } : null))
           setNote({ kind: 'ok', text: tr('Models downloaded. The workflow is ready to run.') })
         } else if ('error' in d) setNeed(m => m && { ...m, got: undefined, error: d.error })
         else setNeed(m => m && { ...m, error: undefined, got: tr('Downloading file {0} of {1} · {2}%', d.index, d.count, d.total ? Math.floor((d.received / d.total) * 100) : 0) })
