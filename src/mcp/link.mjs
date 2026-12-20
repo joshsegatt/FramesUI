@@ -60,13 +60,16 @@ export function readLines(socket, onMessage, onError) {
   const utf8 = new StringDecoder('utf8')
   const onData = (/** @type {Buffer | string} */ chunk) => {
     if (stopped) return
+    // A quebra de linha só pode estar no que acabou de chegar (o que sobrou antes não tinha): procurar no texto todo a cada pedaço
+    // ficava lento demais com pedaços pequenos (o socket do Linux entrega a mensagem enorme em milhares deles).
+    const from = buffer.length
     buffer += typeof chunk === 'string' ? chunk : utf8.write(chunk)
-    if (buffer.length > MAX_LINE && !buffer.includes('\n')) {
+    let end = buffer.indexOf('\n', from)
+    if (end < 0 && buffer.length > MAX_LINE) {
       socket.off('data', onData)
       return onError(new Error('Message too large.'))
     }
-    let end
-    while (!stopped && (end = buffer.indexOf('\n')) >= 0) {
+    for (; !stopped && end >= 0; end = buffer.indexOf('\n')) {
       const line = buffer.slice(0, end).trim()
       buffer = buffer.slice(end + 1)
       if (!line) continue
