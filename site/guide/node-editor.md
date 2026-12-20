@@ -1,5 +1,5 @@
 ---
-description: Build and run your own workflows in the FramesUI node editor, with search, groups, queue and shortcuts.
+description: Build and run your own workflows in the FramesUI node editor, with search, groups, notes, skipped nodes, queue and shortcuts.
 ---
 
 # Node editor
@@ -17,6 +17,17 @@ Open any result, click **⋯** and then **Open in Workflow**. You get the exact 
 - Press <kbd>/</kbd> or double-click the background to search for a node.
 - Drag from a dot on the right side of a node to a dot on the left side of another. Only dots of the same type connect, and the colors help.
 - Select some nodes and press <kbd>Ctrl</kbd> + <kbd>G</kbd> to group them.
+- Search for **Note** to leave a text on the canvas. Notes never run.
+- Double-click a line to add a **Reroute**, a small point that carries the line, so you can route it around other nodes.
+
+## Skip or mute a node
+
+Select one or more nodes and:
+
+- <kbd>Ctrl</kbd> + <kbd>B</kbd> **skips** them: the input passes straight to the output of the same type, as if the node were not there. Useful to try the workflow without an upscale or a filter.
+- <kbd>Ctrl</kbd> + <kbd>M</kbd> **mutes** them: they do not run, and neither does what needs them. The rest of the workflow still runs.
+
+The node stays in place, faded, with **Skipped** or **Muted** in its title. Press the same shortcut again to turn it back on. Both are saved with the workflow.
 
 ## Run
 
@@ -26,7 +37,12 @@ Run again while one is going and it joins the queue, with a thumbnail of each.
 
 ## Save
 
-<kbd>Ctrl</kbd> + <kbd>S</kbd> saves a `.frames` file. You can also open the `.json` files and images of ComfyUI: see [Open a ComfyUI workflow](./comfyui-workflows).
+<kbd>Ctrl</kbd> + <kbd>S</kbd> saves a `.frames` file, with groups, notes, reroutes and skipped or muted nodes. You can also open the `.json` files and images of ComfyUI: see [Open a ComfyUI workflow](./comfyui-workflows).
+
+To take a workflow to ComfyUI, click **Export**:
+
+- **Workflow (.json)**: opens in the ComfyUI editor, with notes, groups, reroutes and skipped nodes.
+- **API format (.json)**: only what the engine runs, for scripts and the ComfyUI API.
 
 ## Shortcuts
 
@@ -38,5 +54,8 @@ Run again while one is going and it joins the queue, with a thumbnail of each.
 | <kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd> / <kbd>D</kbd> | Copy / cut / paste / duplicate |
 | <kbd>Ctrl</kbd> + <kbd>A</kbd> | Select all |
 | <kbd>Ctrl</kbd> + <kbd>G</kbd> | Group |
+| <kbd>Ctrl</kbd> + <kbd>B</kbd> | Skip or unskip |
+| <kbd>Ctrl</kbd> + <kbd>M</kbd> | Mute or unmute |
+| Double-click a line | Add a reroute |
 | <kbd>Shift</kbd> + drag | Select an area |
 | <kbd>Ctrl</kbd> + <kbd>O</kbd> / <kbd>S</kbd> | Open / save |

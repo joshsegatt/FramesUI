@@ -100,7 +100,6 @@
   "Downloads from {0} are not allowed.": "{0} からのダウンロードは許可されていません。",
   "Draft": "ドラフト",
   "Draft uses about half the pixels: faster, and it fits smaller cards.": "ドラフトはピクセル数が約半分です。速く、メモリの少ない GPU にも収まります。",
-  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+Z undoes · Ctrl+C / Ctrl+V copy": "ワークフローをドロップして開く · 「/」でノード追加 · Shift + ドラッグで選択 · Ctrl+G でグループ化 · Ctrl+Z で元に戻す · Ctrl+C / Ctrl+V でコピー",
   "Drop to open the photo": "ドロップして写真を開く",
   "Drop to open the workflow": "ドロップしてワークフローを開く",
   "Drop to use it as the first frame": "ドロップして最初のフレームにする",
@@ -1173,5 +1172,28 @@
   "For the next video.": "次の動画の設定です。",
   "Use the ones from this result": "この結果の設定を使う",
   "Fewer slides": "スライドを減らす",
-  "More slides": "スライドを増やす"
+  "More slides": "スライドを増やす",
+  "Workflow (JSON)": "ワークフロー (JSON)",
+  "API format (JSON)": "API 形式 (JSON)",
+  "Note": "メモ",
+  "Reroute": "リルート",
+  "Skipped: the input passes straight to the output. Ctrl+B turns it back on.": "スキップ中：入力がそのまま出力に渡ります。Ctrl+B で戻します。",
+  "Skipped": "スキップ",
+  "Muted: it does not run, nor what needs it. Ctrl+M turns it back on.": "ミュート中：実行されず、これに依存するノードも実行されません。Ctrl+M で戻します。",
+  "Muted": "ミュート",
+  "Write a note": "メモを書く",
+  "Saved as {0}.json": "{0}.json として保存しました",
+  "Models downloaded. The workflow is ready to run.": "モデルをダウンロードしました。ワークフローを実行できます。",
+  "This node is skipped or muted, so it does not run.": "このノードはスキップまたはミュート中のため、実行されません。",
+  "Save in another format": "別の形式で保存",
+  "Export": "書き出し",
+  "Workflow (.json)": "ワークフロー (.json)",
+  "Opens in other node editors, with notes, groups and skipped nodes.": "他のノードエディターで開けます。メモ、グループ、スキップしたノードも含みます。",
+  "API format (.json)": "API 形式 (.json)",
+  "Only what the engine runs, for scripts and the engine API.": "エンジンが実行する部分だけ。スクリプトやエンジンの API 用です。",
+  "Not downloaded from here (only .safetensors from Hugging Face): {0}. Put them in the models folder.": "ここからはダウンロードできません（Hugging Face の .safetensors のみ）：{0}。モデルフォルダーに入れてください。",
+  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Ctrl+Z undoes": "ワークフローをドロップで開く ·「/」でノード追加 · Shift + ドラッグで選択 · Ctrl+G でグループ化 · Ctrl+B でスキップ · Ctrl+M でミュート · Ctrl+Z で元に戻す",
+  "This workflow uses {0} models that are not on this computer.": {
+    "other": "このワークフローは、このコンピューターにないモデルを {0} 個使います。"
+  }
 }

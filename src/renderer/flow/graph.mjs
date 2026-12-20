@@ -10,9 +10,10 @@ import { rebrand } from '../../engine/templates.mjs'
  * @typedef {{ type: string, names: string[], min: number }} Grow
  * @typedef {{ name: string, optional: boolean, link?: string, widget?: Widget, dynamic?: Record<string, InputDef[]>, grow?: Grow }} InputDef
  * @typedef {{ name: string, type: string }} OutputDef
- * @typedef {{ type: string, title: string, category: string, description: string, outputNode: boolean, inputs: InputDef[], outputs: OutputDef[] }} NodeDef
+ * @typedef {{ type: string, title: string, category: string, description: string, outputNode: boolean, inputs: InputDef[], outputs: OutputDef[], virtual?: boolean }} NodeDef
  * @typedef {Record<string, NodeDef>} Catalog
- * @typedef {{ id: string, type: string, position: { x: number, y: number }, values: Record<string, unknown> }} FlowNode
+ * Modo do nó, como no ComfyUI: 2 silenciado (não roda), 4 pulado (a entrada passa direto para a saída do mesmo tipo).
+ * @typedef {{ id: string, type: string, position: { x: number, y: number }, values: Record<string, unknown>, mode?: number }} FlowNode
  * @typedef {{ id: string, source: string, sourceHandle: string, target: string, targetHandle: string }} FlowEdge
  * @typedef {Record<string, { class_type: string, inputs: Record<string, unknown> }>} Prompt
  */
@@ -89,6 +90,14 @@ function parseInputs(specs, order, prefix = '') {
   return inputs
 }
 
+const note = (/** @type {string} */ type) => ({ type, title: 'Note', category: 'utils', description: '', outputNode: false, virtual: true, inputs: [{ name: 'text', optional: true, widget: { kind: /** @type {const} */ ('text'), accepts: 'STRING', default: '', multiline: true, socketless: true } }], outputs: [] })
+/** Nós que só existem no editor, como no ComfyUI: nota e ponto de passagem das ligações. Nunca vão ao motor. @type {Catalog} */
+export const VIRTUAL = {
+  Note: note('Note'),
+  MarkdownNote: note('MarkdownNote'),
+  Reroute: { type: 'Reroute', title: 'Reroute', category: 'utils', description: '', outputNode: false, virtual: true, inputs: [{ name: 'in', optional: false, link: '*' }], outputs: [{ name: '', type: '*' }] },
+}
+
 /**
  * Converte o /object_info do motor no catálogo do editor.
  * @param {Record<string, any>} info
@@ -108,6 +117,7 @@ export function parseCatalog(info) {
       outputs: (def.output ?? []).map((/** @type {unknown} */ t, /** @type {number} */ i) => ({ name: String(def.output_name?.[i] ?? t), type: Array.isArray(t) ? 'COMBO' : String(t) })),
     }
   }
+  for (const [type, def] of Object.entries(VIRTUAL)) catalog[type] ??= def
   return catalog
 }
 
@@ -147,12 +157,75 @@ export const inputType = i => i.link ?? (i.widget && !i.widget.socketless ? i.wi
 export const compatible = (out, input) => out === '*' || input === '*' || input.split(',').includes(out) || out.split(',').includes(input)
 
 /**
+ * O grafo que de fato roda: sem notas, com cada reroute trocado pelo que entra nele, cada nó pulado (modo 4) trocado
+ * pela entrada do mesmo tipo de cada saída, e sem os nós silenciados (modo 2) nem os que precisam deles numa entrada
+ * obrigatória (como o ComfyUI, que roda só as saídas que ainda fecham).
+ * @param {FlowNode[]} nodes @param {FlowEdge[]} edges @param {Catalog} catalog
+ * @returns {{ nodes: FlowNode[], edges: FlowEdge[] }}
+ */
+export function runnable(nodes, edges, catalog) {
+  const byId = new Map(nodes.map(n => [n.id, n]))
+  const isVirtual = (/** @type {string} */ id) => !!catalog[byId.get(id)?.type ?? '']?.virtual
+  /** @param {FlowEdge} e @returns {FlowEdge | null} */
+  const upstream = e => {
+    const seen = new Set()
+    let cur = e
+    while (byId.get(cur.source)?.type === 'Reroute') {
+      if (seen.has(cur.source)) return null // reroutes em círculo
+      seen.add(cur.source)
+      const into = edges.find(x => x.target === cur.source)
+      if (!into) return null
+      cur = { ...e, source: into.source, sourceHandle: into.sourceHandle }
+    }
+    return cur
+  }
+  let es = edges.filter(e => !isVirtual(e.target)).flatMap(e => upstream(e) ?? [])
+  /** Entradas de um nó agora, com o que está ligado nele. @param {FlowNode} n */
+  const inputsOf = n => {
+    const def = catalog[n.type]
+    return def ? activeInputs(def.inputs, n.values, new Set(es.filter(e => e.target === n.id).map(e => e.targetHandle.slice(2)))) : []
+  }
+  for (const b of nodes.filter(n => n.mode === 4 && !isVirtual(n.id))) {
+    const ins = es.filter(e => e.target === b.id)
+    const inputs = inputsOf(b)
+    const typeIn = (/** @type {FlowEdge} */ e) => {
+      const input = inputs.find(i => `i:${i.name}` === e.targetHandle)
+      return input && inputType(input)
+    }
+    es = es.flatMap(e => {
+      if (e.target === b.id) return []
+      if (e.source !== b.id) return [e]
+      const type = catalog[b.type]?.outputs[Number(e.sourceHandle.slice(1))]?.type
+      const src = type ? ins.find(i => typeIn(i) === type) : undefined
+      return src ? [{ ...e, source: src.source, sourceHandle: src.sourceHandle }] : []
+    })
+  }
+  const live = nodes.filter(n => n.mode !== 4 && !isVirtual(n.id))
+  const off = new Set(live.filter(n => n.mode === 2).map(n => n.id))
+  for (let grew = true; grew; ) {
+    grew = false
+    for (const n of live) {
+      if (off.has(n.id)) continue
+      const inputs = inputsOf(n)
+      const needs = es.some(e => {
+        if (e.target !== n.id || !off.has(e.source)) return false
+        const input = inputs.find(i => `i:${i.name}` === e.targetHandle)
+        return !!input && !input.optional && !input.widget
+      })
+      if (needs) off.add(n.id), (grew = true)
+    }
+  }
+  return { nodes: live.filter(n => !off.has(n.id)), edges: es.filter(e => !off.has(e.source) && !off.has(e.target)) }
+}
+
+/**
  * Converte o grafo do editor no pedido que o motor executa. Só entram os nós que levam a um nó de saída;
  * nó solto e incompleto no canto do canvas não impede a execução.
- * @param {FlowNode[]} nodes @param {FlowEdge[]} edges @param {Catalog} catalog
+ * @param {FlowNode[]} graphNodes @param {FlowEdge[]} graphEdges @param {Catalog} catalog
  * @returns {{ prompt: Prompt, errors: Record<string, string> }}
  */
-export function toPrompt(nodes, edges, catalog) {
+export function toPrompt(graphNodes, graphEdges, catalog) {
+  const { nodes, edges } = runnable(graphNodes, graphEdges, catalog)
   /** @type {Record<string, string>} */
   const errors = {}
   const byId = new Map(nodes.map(n => [n.id, n]))

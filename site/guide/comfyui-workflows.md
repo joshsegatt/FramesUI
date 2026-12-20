@@ -15,7 +15,7 @@ Drag it into the **Workflow** tab, or press <kbd>Ctrl</kbd> + <kbd>O</kbd>. Thes
 - a `.png` image made in ComfyUI, with the workflow inside;
 - a `.frames` file.
 
-Subgraphs open as normal nodes, and nodes that were turned off stay out.
+Subgraphs open as normal nodes. Notes, reroutes and skipped or muted nodes open as they were.
 
 ## If nodes are missing
 
@@ -25,7 +25,9 @@ FramesUI does not install packs outside that list, because they are programs tha
 
 ## If models are missing
 
-Choose a file you have in the node's list, or download the one the workflow asks for and put it in the [folder of its type](./models#add-a-file-you-already-have).
+Many workflows carry the address of each model they use. When one of them is not on your computer, FramesUI says how many and their size, and **Download** gets them into the right folder. Then the workflow runs as it is, with nothing to choose by hand.
+
+Only `.safetensors` files from Hugging Face download from here. For the others, FramesUI lists the names: download each one and put it in the [folder of its type](./models#add-a-file-you-already-have), or choose a file you have in the node's list.
 
 ## Use the models you already have
 

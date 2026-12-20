@@ -163,7 +163,8 @@ function flatten(graph, subgraphs, prefix, warnings, depth = 0) {
 }
 
 /**
- * Remove nós que só existem no editor do ComfyUI ou estão desligados, refazendo as ligações em volta.
+ * Remove o que o editor do Frames não tem como nó, refazendo as ligações em volta. Notas, reroutes e nós pulados ou
+ * silenciados ficam como estão (o editor mostra; `runnable` resolve ao rodar).
  * @param {UiNode[]} nodes @param {Link[]} links @param {Catalog} catalog @param {string[]} warnings
  */
 function simplify(nodes, links, catalog, warnings) {
@@ -174,19 +175,7 @@ function simplify(nodes, links, catalog, warnings) {
       links = links.filter(l => l.origin_id !== node.id && l.target_id !== node.id)
     }
     const outs = links.filter(l => l.origin_id === node.id)
-    if (node.type === 'Reroute' || node.mode === 4) {
-      // Passagem (Reroute) ou nó contornado: cada saída passa a vir do que entrava com o mesmo tipo.
-      const ins = links.filter(l => l.target_id === node.id)
-      const rewired = outs.flatMap(o => {
-        const type = node.outputs?.[o.origin_slot]?.type
-        const src = node.type === 'Reroute' ? ins[0] : ins.find(i => node.inputs?.[i.target_slot]?.type === type)
-        return src ? [{ ...o, id: `${o.id}~`, origin_id: src.origin_id, origin_slot: src.origin_slot }] : []
-      })
-      drop()
-      links.push(...rewired)
-    } else if (node.mode === 2) {
-      drop() // desligado (mudo) no ComfyUI: não executa
-    } else if (node.type === 'PrimitiveNode') {
+    if (node.type === 'PrimitiveNode') {
       // Valor que o editor do ComfyUI espalha em campos de outros nós.
       const value = Array.isArray(node.widgets_values) ? node.widgets_values[0] : undefined
       for (const o of outs) {
@@ -249,7 +238,8 @@ export function fromWorkflow(workflow, catalog) {
     // saída. Prompts e nomes de modelo ficam como estão.
     if (typeof values.filename_prefix === 'string') values.filename_prefix = (values.filename_prefix.split(/[\\/]/).pop() || 'Frames').replace(/ComfyUI/g, 'Frames')
     const pos = Array.isArray(n.pos) ? n.pos : n.pos ? [n.pos[0], n.pos[1]] : [0, 0]
-    return { id: String(n.id), type: n.type, position: { x: Number(pos[0]) || 0, y: Number(pos[1]) || 0 }, values }
+    const mode = n.mode === 2 || n.mode === 4 ? { mode: n.mode } : {}
+    return { id: String(n.id), type: n.type, position: { x: Number(pos[0]) || 0, y: Number(pos[1]) || 0 }, values, ...mode }
   })
 
   const byId = new Map(ui.map(n => [n.id, n]))
@@ -257,7 +247,9 @@ export function fromWorkflow(workflow, catalog) {
   const edges = []
   let lost = 0
   for (const l of links) {
-    const name = byId.get(l.target_id)?.inputs?.[l.target_slot]?.name
+    // A entrada do reroute não tem nome no ComfyUI.
+    const target = byId.get(l.target_id)
+    const name = target?.type === 'Reroute' ? 'in' : target?.inputs?.[l.target_slot]?.name
     if (!name || !byId.has(l.origin_id)) {
       lost++
       continue

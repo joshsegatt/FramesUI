@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSyn
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { checkpoints, options, runGraph, txt2img } from './engine/client.mjs'
-import { downloadModel } from './engine/download.mjs'
+import { checkModelFile, downloadModel } from './engine/download.mjs'
 import { speedometer } from './engine/speed.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
 import { checkSetup, engineForced, engineId, engineKind, ENGINES, enginePaths, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
@@ -1300,21 +1300,28 @@ action('frames:flow-open', { name: 'flow.open', description: 'Ask the person for
   return { name: path.basename(file), bytes: readFileSync(file) }
 })
 
-action('frames:flow-save', { name: 'flow.save', description: 'Save a workflow where the person chooses (Windows dialog).', risk: 'create', ui: true, args: ['name', 'content'], input: obj({ name: str(500), content: anyObject }, ['content']) }, async ({ name, content }) => {
+// kind: o formato do FramesUI (.frames), o .json do editor do ComfyUI ou o pedido de API (.json).
+const SAVE_AS = {
+  frames: { ext: 'frames', suffix: '', filter: () => tr('FramesUI workflow'), ok: (/** @type {any} */ c) => c?.format === 'frames-flow' && Array.isArray(c.nodes) },
+  comfy: { ext: 'json', suffix: '', filter: () => tr('Workflow (JSON)'), ok: (/** @type {any} */ c) => Array.isArray(c?.nodes) && Array.isArray(c?.links) },
+  api: { ext: 'json', suffix: ' (API)', filter: () => tr('API format (JSON)'), ok: (/** @type {any} */ c) => !!c && typeof c === 'object' && Object.values(c).every(n => typeof (/** @type {any} */ (n))?.class_type === 'string') },
+}
+action('frames:flow-save', { name: 'flow.save', description: 'Save a workflow where the person chooses (Windows dialog).', risk: 'create', ui: true, args: ['name', 'content', 'kind'], input: obj({ name: str(500), content: anyObject, kind: oneOf(['frames', 'comfy', 'api']) }, ['content']) }, async ({ name, content, kind = 'frames' }) => {
   if (!win) return null
-  if (content?.format !== 'frames-flow' || !Array.isArray(content.nodes)) throw new Error(tr('Invalid workflow.'))
+  const as = SAVE_AS[/** @type {keyof typeof SAVE_AS} */ (kind)]
+  if (!as.ok(content)) throw new Error(tr('Invalid workflow.'))
   const text = JSON.stringify(content, null, 2)
   if (text.length > 20 * 2 ** 20) throw new Error(tr('The workflow is too large.'))
   // Nome vem do editor: sem caracteres que o Windows recusa em arquivo.
   const safe = String(name ?? '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim().slice(0, 80) || tr('Workflow')
   const res = await dialog.showSaveDialog(win, {
     title: tr('Save workflow'),
-    defaultPath: path.join(app.getPath('documents'), `${safe}.frames`),
-    filters: [{ name: tr('FramesUI workflow'), extensions: ['frames'] }],
+    defaultPath: path.join(app.getPath('documents'), `${safe}${as.suffix}.${as.ext}`),
+    filters: [{ name: as.filter(), extensions: [as.ext] }],
   })
   if (res.canceled || !res.filePath) return null
   writeFileSync(res.filePath, text)
-  return path.basename(res.filePath).replace(/\.frames$/i, '')
+  return path.basename(res.filePath).replace(/\.(frames|json)$/i, '')
 })
 
 // Fluxos prontos: os modelos de fluxo que vêm com o motor, só os que rodam no PC (sem nó de serviço pago).
@@ -1663,6 +1670,70 @@ action(
   }
   },
 )
+
+// Modelos que um fluxo aberto no editor pede (o .json do ComfyUI traz o endereço de cada um nos nós). O endereço vem de um
+// arquivo de fora: só baixa .safetensors do Hugging Face, numa pasta de modelo conhecida, com nome sem caminho (checkModelFile).
+const FLOW_DOWNLOAD = 'flow'
+const modelList = list(obj({ name: str(300), url: str(2000), directory: str(80) }, ['name', 'url', 'directory']), 60)
+/** @param {{ name: string, url: string, directory: string }[]} models */
+async function flowMissing(models) {
+  await boot()
+  const have = await installed(models.map(m => m.directory))
+  const missing = models.filter(m => !have.get(m.directory)?.has(m.name))
+  /** @param {{ name: string, url: string, directory: string }} m */
+  const allowed = m => {
+    try {
+      checkModelFile(m)
+      return /\.safetensors$/i.test(m.name)
+    } catch {
+      return false
+    }
+  }
+  return { files: missing.filter(allowed), manual: missing.filter(m => !allowed(m)).map(m => m.name) }
+}
+action('frames:flow-models', { name: 'flow.models', description: 'Which models an opened workflow lists that are not on this computer, with their size.', risk: 'read', ui: true, args: ['models'], input: obj({ models: modelList }, ['models']) }, async ({ models }) => {
+  const { files, manual } = await flowMissing(models)
+  // Tamanho pelo cabeçalho do servidor; sem resposta em pouco tempo, a tela mostra sem o tamanho.
+  const sized = await Promise.all(
+    files.map(async m => {
+      try {
+        const res = await fetch(m.url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(8000) })
+        const size = Number(res.headers.get('x-linked-size') ?? res.headers.get('content-length'))
+        return { name: m.name, directory: m.directory, size: res.ok && size > 0 ? size : null }
+      } catch {
+        return { name: m.name, directory: m.directory, size: null }
+      }
+    }),
+  )
+  return { files: sized, manual }
+})
+action('frames:flow-download', { name: 'flow.download', description: 'Download the models an opened workflow lists and this computer lacks. Progress comes as download events.', risk: 'download', ui: true, args: ['models'], input: obj({ models: modelList }, ['models']) }, async ({ models }) => {
+  const { files } = await flowMissing(models)
+  if (downloads.has(FLOW_DOWNLOAD)) return
+  const ctrl = new AbortController()
+  downloads.set(FLOW_DOWNLOAD, ctrl)
+  try {
+    for (const [i, m] of files.entries()) {
+      const key = path.join(m.directory, m.name)
+      const stop = new Promise(resolve => ctrl.signal.addEventListener('abort', resolve, { once: true }))
+      while (fileJobs.has(key) && !ctrl.signal.aborted) await Promise.race([fileJobs.get(key)?.catch(() => {}), stop])
+      ctrl.signal.throwIfAborted()
+      const meter = speedometer(pace => send('frames:download', { template: FLOW_DOWNLOAD, file: m.name, index: i + 1, count: files.length, ...pace }))
+      const job = awake(() => downloadModel(m, path.join(data, 'models'), { signal: ctrl.signal, onProgress: meter.onProgress }))
+      fileJobs.set(key, job)
+      await job.finally(() => {
+        meter.stop()
+        fileJobs.delete(key)
+      })
+    }
+    catalog = undefined
+    send('frames:download', { template: FLOW_DOWNLOAD, done: true })
+  } catch (err) {
+    send('frames:download', { template: FLOW_DOWNLOAD, error: ctrl.signal.aborted ? tr('Download canceled. Click Download to continue where it stopped.') : /** @type {Error} */ (err).message })
+  } finally {
+    downloads.delete(FLOW_DOWNLOAD)
+  }
+})
 
 // Vídeo: Wan 2.2 5B, montado a partir do fluxo pronto que vem com o motor.
 

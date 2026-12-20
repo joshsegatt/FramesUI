@@ -100,7 +100,6 @@
   "Downloads from {0} are not allowed.": "No se permiten descargas desde {0}.",
   "Draft": "Borrador",
   "Draft uses about half the pixels: faster, and it fits smaller cards.": "Borrador usa cerca de la mitad de los píxeles: es más rápido y cabe en GPU con menos memoria.",
-  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+Z undoes · Ctrl+C / Ctrl+V copy": "Arrastra un flujo para abrirlo · “/” agrega un nodo · Shift + arrastrar selecciona · Ctrl+G agrupa · Ctrl+Z deshace · Ctrl+C / Ctrl+V copian y pegan",
   "Drop to open the photo": "Suelta para abrir la foto",
   "Drop to open the workflow": "Suelta para abrir el flujo",
   "Drop to use it as the first frame": "Suelta para usarla como primer fotograma",
@@ -1192,5 +1191,29 @@
   "For the next video.": "Para el próximo video.",
   "Use the ones from this result": "Usar las de este resultado",
   "Fewer slides": "Menos diapositivas",
-  "More slides": "Más diapositivas"
+  "More slides": "Más diapositivas",
+  "Workflow (JSON)": "Flujo (JSON)",
+  "API format (JSON)": "Formato de API (JSON)",
+  "Note": "Nota",
+  "Reroute": "Reroute",
+  "Skipped: the input passes straight to the output. Ctrl+B turns it back on.": "Omitido: la entrada pasa directo a la salida. Ctrl+B lo vuelve a activar.",
+  "Skipped": "Omitido",
+  "Muted: it does not run, nor what needs it. Ctrl+M turns it back on.": "Silenciado: no se ejecuta, ni lo que depende de él. Ctrl+M lo vuelve a activar.",
+  "Muted": "Silenciado",
+  "Write a note": "Escribe una nota",
+  "Saved as {0}.json": "Guardado como {0}.json",
+  "Models downloaded. The workflow is ready to run.": "Modelos descargados. El flujo está listo para ejecutarse.",
+  "This node is skipped or muted, so it does not run.": "Este nodo está omitido o silenciado, así que no se ejecuta.",
+  "Save in another format": "Guardar en otro formato",
+  "Export": "Exportar",
+  "Workflow (.json)": "Flujo (.json)",
+  "Opens in other node editors, with notes, groups and skipped nodes.": "Se abre en otros editores de nodos, con notas, grupos y nodos omitidos.",
+  "API format (.json)": "Formato de API (.json)",
+  "Only what the engine runs, for scripts and the engine API.": "Solo lo que ejecuta el motor, para scripts y la API del motor.",
+  "Not downloaded from here (only .safetensors from Hugging Face): {0}. Put them in the models folder.": "No se descarga desde aquí (solo .safetensors de Hugging Face): {0}. Ponlos en la carpeta de modelos.",
+  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Ctrl+Z undoes": "Suelta un flujo para abrirlo · \"/\" añade un nodo · Shift + arrastrar selecciona · Ctrl+G agrupa · Ctrl+B omite · Ctrl+M silencia · Ctrl+Z deshace",
+  "This workflow uses {0} models that are not on this computer.": {
+    "one": "Este flujo usa {0} modelo que no está en este equipo.",
+    "other": "Este flujo usa {0} modelos que no están en este equipo."
+  }
 }

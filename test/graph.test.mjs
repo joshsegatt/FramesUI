@@ -79,3 +79,63 @@ test('layout não sobrepõe nós da mesma coluna', async () => {
     }
   }
 })
+
+// Fluxo padrão (txt2img) com mais um ramo: Decodificar -> Inverter -> Salvar.
+function withBranch(mode) {
+  const { nodes, edges } = fromPrompt(txt2img({ ckpt: 'm.safetensors', prompt: 'a fox', seed: 3 }), catalog)
+  const decode = nodes.find(n => n.type === 'VAEDecode')
+  const extra = [
+    { id: 'inv', type: 'ImageInvert', position: { x: 0, y: 0 }, values: {}, ...(mode ? { mode } : {}) },
+    { id: 'save2', type: 'SaveImage', position: { x: 0, y: 0 }, values: { filename_prefix: 'b' } },
+  ]
+  const links = [
+    { id: 'a', source: decode.id, sourceHandle: 'o0', target: 'inv', targetHandle: 'i:image' },
+    { id: 'b', source: 'inv', sourceHandle: 'o0', target: 'save2', targetHandle: 'i:images' },
+  ]
+  return { nodes: [...nodes, ...extra], edges: [...edges, ...links], decode }
+}
+
+test('nó silenciado não roda, nem o que depende dele; o resto do fluxo roda', () => {
+  const { nodes, edges } = withBranch(2)
+  const { prompt, errors } = toPrompt(nodes, edges, catalog)
+  assert.deepEqual(errors, {})
+  assert.equal('inv' in prompt, false)
+  assert.equal('save2' in prompt, false)
+  assert.ok(Object.values(prompt).some(n => n.class_type === 'SaveImage'), 'o Salvar do ramo principal roda')
+})
+
+test('nó pulado: a saída vem da entrada do mesmo tipo', () => {
+  const { nodes, edges, decode } = withBranch(4)
+  const { prompt, errors } = toPrompt(nodes, edges, catalog)
+  assert.deepEqual(errors, {})
+  assert.equal('inv' in prompt, false)
+  assert.deepEqual(prompt.save2.inputs.images, [decode.id, 0])
+})
+
+test('reroutes encadeados levam a ligação à origem; reroute em círculo não trava', () => {
+  const { nodes, edges, decode } = withBranch()
+  const r = id => ({ id, type: 'Reroute', position: { x: 0, y: 0 }, values: {} })
+  const chain = edges.filter(e => e.id !== 'b').concat([
+    { id: 'r1', source: 'inv', sourceHandle: 'o0', target: 'ra', targetHandle: 'i:in' },
+    { id: 'r2', source: 'ra', sourceHandle: 'o0', target: 'rb', targetHandle: 'i:in' },
+    { id: 'r3', source: 'rb', sourceHandle: 'o0', target: 'save2', targetHandle: 'i:images' },
+  ])
+  const { prompt } = toPrompt([...nodes, r('ra'), r('rb')], chain, catalog)
+  assert.deepEqual(prompt.save2.inputs.images, ['inv', 0])
+  assert.deepEqual(prompt.inv.inputs.image, [decode.id, 0])
+  assert.equal('ra' in prompt || 'rb' in prompt, false)
+  const loop = edges.filter(e => e.id !== 'b').concat([
+    { id: 'x1', source: 'ra', sourceHandle: 'o0', target: 'rb', targetHandle: 'i:in' },
+    { id: 'x2', source: 'rb', sourceHandle: 'o0', target: 'ra', targetHandle: 'i:in' },
+    { id: 'x3', source: 'rb', sourceHandle: 'o0', target: 'save2', targetHandle: 'i:images' },
+  ])
+  const looped = toPrompt([...nodes, r('ra'), r('rb')], loop, catalog)
+  assert.match(looped.errors.save2, /images/)
+})
+
+test('nota fica no editor e não vai ao motor', () => {
+  const { nodes, edges } = withBranch()
+  const { prompt, errors } = toPrompt([...nodes, { id: 'memo', type: 'Note', position: { x: 0, y: 0 }, values: { text: 'oi' } }], edges, catalog)
+  assert.deepEqual(errors, {})
+  assert.equal('memo' in prompt, false)
+})

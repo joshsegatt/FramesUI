@@ -100,7 +100,6 @@
   "Downloads from {0} are not allowed.": "不允许从 {0} 下载。",
   "Draft": "草稿",
   "Draft uses about half the pixels: faster, and it fits smaller cards.": "草稿使用约一半的像素：速度更快，小显存显卡也能运行。",
-  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+Z undoes · Ctrl+C / Ctrl+V copy": "拖入工作流即可打开 · “/”添加节点 · Shift + 拖动框选 · Ctrl+G 分组 · Ctrl+Z 撤销 · Ctrl+C / Ctrl+V 复制粘贴",
   "Drop to open the photo": "松开即可打开照片",
   "Drop to open the workflow": "松开即可打开工作流",
   "Drop to use it as the first frame": "松开即可用作首帧",
@@ -1173,5 +1172,28 @@
   "For the next video.": "用于下一个视频。",
   "Use the ones from this result": "使用此结果的设置",
   "Fewer slides": "减少幻灯片",
-  "More slides": "增加幻灯片"
+  "More slides": "增加幻灯片",
+  "Workflow (JSON)": "工作流 (JSON)",
+  "API format (JSON)": "API 格式 (JSON)",
+  "Note": "备注",
+  "Reroute": "中继点",
+  "Skipped: the input passes straight to the output. Ctrl+B turns it back on.": "已跳过：输入直接传到输出。Ctrl+B 重新启用。",
+  "Skipped": "已跳过",
+  "Muted: it does not run, nor what needs it. Ctrl+M turns it back on.": "已静音：它不运行，依赖它的节点也不运行。Ctrl+M 重新启用。",
+  "Muted": "已静音",
+  "Write a note": "写一条备注",
+  "Saved as {0}.json": "已保存为 {0}.json",
+  "Models downloaded. The workflow is ready to run.": "模型已下载。工作流可以运行了。",
+  "This node is skipped or muted, so it does not run.": "此节点已跳过或静音，因此不会运行。",
+  "Save in another format": "以其他格式保存",
+  "Export": "导出",
+  "Workflow (.json)": "工作流 (.json)",
+  "Opens in other node editors, with notes, groups and skipped nodes.": "可在其他节点编辑器中打开，包含备注、分组和已跳过的节点。",
+  "API format (.json)": "API 格式 (.json)",
+  "Only what the engine runs, for scripts and the engine API.": "只包含引擎运行的内容，用于脚本和引擎 API。",
+  "Not downloaded from here (only .safetensors from Hugging Face): {0}. Put them in the models folder.": "无法在此下载（仅支持 Hugging Face 的 .safetensors）：{0}。请放入模型文件夹。",
+  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Ctrl+Z undoes": "拖入工作流即可打开 · “/” 添加节点 · Shift + 拖动 框选 · Ctrl+G 分组 · Ctrl+B 跳过 · Ctrl+M 静音 · Ctrl+Z 撤销",
+  "This workflow uses {0} models that are not on this computer.": {
+    "other": "此工作流使用了 {0} 个本机没有的模型。"
+  }
 }
