@@ -26,8 +26,10 @@ function assertEdgesValid(nodes, edges) {
 test('fluxo simples do ComfyUI: nós, ligações e valores dos campos', () => {
   const { nodes, edges, warnings, kind } = importFlow(fixture('image_sdxl_simple.json'), catalog)
   assert.equal(kind, 'comfy')
-  assert.equal(nodes.length, 7, 'a nota fica de fora')
-  assert.ok(warnings.some(w => /note/.test(w)))
+  assert.equal(nodes.length, 8, 'a nota entra no editor')
+  const memo = nodes.find(n => n.type === 'MarkdownNote')
+  assert.match(String(memo.values.text), /^Guide: \[Subgraph\]/)
+  assert.equal(warnings.some(w => /note/.test(w)), false)
   assertEdgesValid(nodes, edges)
   const ks = nodes.find(n => n.type === 'KSampler')
   // widgets_values: [seed, "randomize", 25, 7, "dpmpp_2m", "karras", 1]: o "randomize" é pulado.
@@ -37,8 +39,9 @@ test('fluxo simples do ComfyUI: nós, ligações e valores dos campos', () => {
   assert.equal(ks.values.sampler_name, 'dpmpp_2m')
   assert.equal(ks.values.scheduler, 'karras')
   assert.equal(ks.values.denoise, 1)
-  const { errors } = toPrompt(nodes, edges, catalog)
+  const { prompt, errors } = toPrompt(nodes, edges, catalog)
   assert.deepEqual(errors, {})
+  assert.equal(memo.id in prompt, false, 'a nota não vai ao motor')
 })
 
 test('fluxo com subgrafo: o grupo vira nós normais, ligados por dentro e por fora', () => {
@@ -58,12 +61,39 @@ test('fluxo com subgrafo: o grupo vira nós normais, ligados por dentro e por fo
   assert.equal(new Set(nodes.map(n => `${n.position.x},${n.position.y}`)).size, nodes.length)
 })
 
-test('passagem (Reroute) some e a ligação vai direto da origem ao destino', () => {
+test('passagem (Reroute) fica no editor e, ao rodar, a ligação vai direto da origem ao destino', () => {
   const { nodes, edges } = importFlow(fixture('templates-character_sheet.json'), catalog)
-  assert.equal(nodes.some(n => n.type === 'Reroute'), false)
+  const reroutes = nodes.filter(n => n.type === 'Reroute')
+  assert.ok(reroutes.length > 0)
+  assertEdgesValid(nodes, edges)
+  // Toda passagem recebe a sua ligação (a entrada dela não tem nome no ComfyUI).
+  for (const r of reroutes) assert.ok(edges.some(e => e.target === r.id && e.targetHandle === 'i:in'), `reroute ${r.id} sem entrada`)
+  const { prompt } = toPrompt(nodes, edges, catalog)
   const stitch = nodes.find(n => n.type === 'ImageStitch')
-  const into = edges.filter(e => e.target === stitch.id).map(e => `${e.source}>${e.targetHandle}`).sort()
-  assert.deepEqual(into, ['5>i:image2', '7>i:image1'])
+  assert.deepEqual(prompt[stitch.id].inputs.image1, ['7', 0])
+  assert.deepEqual(prompt[stitch.id].inputs.image2, ['5', 0])
+  for (const r of reroutes) assert.equal(r.id in prompt, false)
+})
+
+test('nó pulado e silenciado do ComfyUI: ficam no editor com o modo, e rodam como no ComfyUI', () => {
+  const wf = fixture('image_sdxl_simple.json')
+  const decode = wf.nodes.find(n => n.type === 'VAEDecode')
+  const save = wf.nodes.find(n => n.type === 'SaveImage')
+  // Um nó a mais entre decodificar e salvar, pulado: a imagem passa direto.
+  const inv = { id: 900, type: 'ImageInvert', mode: 4, pos: [0, 0], inputs: [{ name: 'image', type: 'IMAGE', link: 901 }], outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [902] }] }
+  const toSave = wf.links.find(l => (Array.isArray(l) ? l[3] : l.target_id) === save.id)
+  const links = wf.links.filter(l => l !== toSave).concat([[901, decode.id, 0, 900, 0, 'IMAGE'], [902, 900, 0, save.id, 0, 'IMAGE']])
+  const skipped = importFlow({ ...wf, nodes: [...wf.nodes, inv], links }, catalog)
+  assert.equal(skipped.nodes.find(n => n.id === '900').mode, 4)
+  const p = toPrompt(skipped.nodes, skipped.edges, catalog)
+  assert.deepEqual(p.errors, {})
+  assert.equal('900' in p.prompt, false)
+  assert.deepEqual(p.prompt[String(save.id)].inputs.images, [String(decode.id), 0])
+  // Silenciado: não roda, nem o Salvar que depende só dele; sem outra saída, o editor pede uma.
+  const muted = importFlow({ ...wf, nodes: [...wf.nodes, { ...inv, mode: 2 }], links }, catalog)
+  const q = toPrompt(muted.nodes, muted.edges, catalog)
+  assert.deepEqual(q.prompt, {})
+  assert.ok(q.errors[''])
 })
 
 test('pedido de API do ComfyUI (o que fica dentro das imagens do Frames) também abre', () => {
@@ -186,4 +216,28 @@ test('sem o nome do motor: título de grupo e prefixo de arquivo viram Frames; n
   assert.equal(got.nodes.find(n => n.type === 'SaveImage').values.filename_prefix, 'Frames')
   assert.equal(got.nodes.find(n => n.type === 'CheckpointLoaderSimple').values.ckpt_name, 'ComfyUI_modelo.safetensors')
   assert.equal(got.groups[0].title, 'FramesUI Step 1')
+})
+
+test('salvar para o ComfyUI e abrir de novo devolve o mesmo fluxo (notas, reroutes, modos e grupos)', async () => {
+  const { toWorkflow, toApi } = await import('../src/renderer/flow/export.mjs')
+  for (const name of ['image_sdxl_simple.json', 'templates-character_sheet.json']) {
+    const got = importFlow(fixture(name), catalog)
+    const nodes = got.nodes.map((n, i) => (i === 1 ? { ...n, mode: 4 } : i === 2 ? { ...n, mode: 2 } : n))
+    const wf = JSON.parse(JSON.stringify(toWorkflow(nodes, got.edges, got.groups, catalog)))
+    assert.equal(wf.version, 0.4)
+    assert.ok(wf.nodes.every(n => Number.isInteger(n.id)) && wf.links.every(l => l.length === 6))
+    const back = importFlow(wf, catalog)
+    assert.equal(back.kind, 'comfy')
+    assert.deepEqual(back.warnings, [])
+    const id = new Map(nodes.map((n, i) => [n.id, String(i + 1)]))
+    assert.deepEqual(
+      back.nodes.map(n => [n.type, n.values, n.mode]),
+      nodes.map(n => [n.type, n.values, n.mode]),
+    )
+    const key = e => `${e.source}:${e.sourceHandle}>${e.target}:${e.targetHandle}`
+    assert.deepEqual(back.edges.map(key).sort(), got.edges.map(e => key({ ...e, source: id.get(e.source), target: id.get(e.target) })).sort())
+    assert.deepEqual(back.groups.map(g => g.title), got.groups.map(g => g.title))
+    // O pedido de API é o mesmo que rodaria no editor.
+    assert.deepEqual(toApi(nodes, got.edges, catalog), toPrompt(nodes, got.edges, catalog))
+  }
 })
