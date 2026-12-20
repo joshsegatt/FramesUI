@@ -564,7 +564,10 @@ declare global {
       /** simple: só os arquivos que a aba Imagem usa do fluxo. */
       download(name: string, simple?: boolean): Promise<void>
       cancelDownload(name: string): Promise<void>
-      saveFlow(name: string, content: unknown): Promise<string | null>
+      saveFlow(name: string, content: unknown, kind?: 'frames' | 'comfy' | 'api'): Promise<string | null>
+      /** Modelos que um fluxo aberto lista e o PC não tem: os que dá para baixar (com o tamanho, quando o servidor diz) e os que não. */
+      flowModels(models: { name: string; url: string; directory: string }[]): Promise<{ files: { name: string; directory: string; size: number | null }[]; manual: string[] }>
+      flowDownload(models: { name: string; url: string; directory: string }[]): Promise<void>
       reveal(file: string): Promise<void>
       /** Manda o resultado para a Lixeira e devolve o histórico sem ele. */
       trash(file: string): Promise<Entry[]>

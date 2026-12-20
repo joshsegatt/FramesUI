@@ -100,7 +100,6 @@
   "Downloads from {0} are not allowed.": "Downloads von {0} sind nicht erlaubt.",
   "Draft": "Entwurf",
   "Draft uses about half the pixels: faster, and it fits smaller cards.": "Entwurf nutzt etwa halb so viele Pixel: schneller und passt auf kleinere GPUs.",
-  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+Z undoes · Ctrl+C / Ctrl+V copy": "Workflow hierher ziehen zum Öffnen · „/“ fügt einen Node hinzu · Umschalt + Ziehen markiert · Strg+G gruppiert · Strg+Z macht rückgängig · Strg+C / Strg+V kopieren und einfügen",
   "Drop to open the photo": "Loslassen, um das Foto zu öffnen",
   "Drop to open the workflow": "Loslassen, um den Workflow zu öffnen",
   "Drop to use it as the first frame": "Loslassen, um es als erstes Bild des Videos zu verwenden",
@@ -1192,5 +1191,29 @@
   "For the next video.": "Für das nächste Video.",
   "Use the ones from this result": "Die dieses Ergebnisses übernehmen",
   "Fewer slides": "Weniger Folien",
-  "More slides": "Mehr Folien"
+  "More slides": "Mehr Folien",
+  "Workflow (JSON)": "Workflow (JSON)",
+  "API format (JSON)": "API-Format (JSON)",
+  "Note": "Notiz",
+  "Reroute": "Reroute",
+  "Skipped: the input passes straight to the output. Ctrl+B turns it back on.": "Übersprungen: Der Eingang geht direkt zum Ausgang. Strg+B schaltet ihn wieder ein.",
+  "Skipped": "Übersprungen",
+  "Muted: it does not run, nor what needs it. Ctrl+M turns it back on.": "Stummgeschaltet: Er läuft nicht, und was ihn braucht, auch nicht. Strg+M schaltet ihn wieder ein.",
+  "Muted": "Stumm",
+  "Write a note": "Notiz schreiben",
+  "Saved as {0}.json": "Gespeichert als {0}.json",
+  "Models downloaded. The workflow is ready to run.": "Modelle heruntergeladen. Der Workflow ist bereit.",
+  "This node is skipped or muted, so it does not run.": "Dieser Knoten ist übersprungen oder stumm und läuft deshalb nicht.",
+  "Save in another format": "In einem anderen Format speichern",
+  "Export": "Exportieren",
+  "Workflow (.json)": "Workflow (.json)",
+  "Opens in other node editors, with notes, groups and skipped nodes.": "Öffnet sich in anderen Knoteneditoren, mit Notizen, Gruppen und übersprungenen Knoten.",
+  "API format (.json)": "API-Format (.json)",
+  "Only what the engine runs, for scripts and the engine API.": "Nur was die Engine ausführt, für Skripte und die Engine-API.",
+  "Not downloaded from here (only .safetensors from Hugging Face): {0}. Put them in the models folder.": "Nicht von hier ladbar (nur .safetensors von Hugging Face): {0}. Lege sie in den Modellordner.",
+  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Ctrl+Z undoes": "Workflow ablegen zum Öffnen · „/“ fügt einen Knoten hinzu · Umschalt + Ziehen wählt aus · Strg+G gruppiert · Strg+B überspringt · Strg+M schaltet stumm · Strg+Z macht rückgängig",
+  "This workflow uses {0} models that are not on this computer.": {
+    "one": "Dieser Workflow nutzt {0} Modell, das auf diesem Computer fehlt.",
+    "other": "Dieser Workflow nutzt {0} Modelle, die auf diesem Computer fehlen."
+  }
 }

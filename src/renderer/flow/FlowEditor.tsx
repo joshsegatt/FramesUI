@@ -28,6 +28,7 @@ import {
   ArrowCounterClockwise,
   ArrowsCounterClockwise,
   CornersOut,
+  Export,
   FloppyDisk,
   FolderOpen,
   Minus,
@@ -54,6 +55,9 @@ import {
   type NodeDef,
 } from './graph.mjs'
 import { importFlow, readFlowFile, toFramesFile, type FlowGroup, type Imported } from './import.mjs'
+import { toApi, toWorkflow } from './export.mjs'
+import { templateModels } from '../../engine/templates.mjs'
+import { size } from '../fit'
 import { Mark3D } from '../Mark3D'
 import './flow.css'
 import { getLang, msg, num, tr, trn } from '../../i18n.mjs'
@@ -61,7 +65,8 @@ import { FileButton } from '../FileButton'
 
 type Status = 'running' | 'done' | 'error'
 // ms: tempo da última execução; cached: veio pronto de uma execução anterior.
-type FData = { type: string; values: Record<string, unknown>; status?: Status; error?: string; images?: string[]; ms?: number; cached?: boolean }
+// mode: 2 silenciado, 4 pulado (como no ComfyUI).
+type FData = { type: string; values: Record<string, unknown>; mode?: number; status?: Status; error?: string; images?: string[]; ms?: number; cached?: boolean }
 type FNode = Node<FData, 'frames'>
 type GData = { title: string; color: string }
 type GNode = Node<GData, 'fgroup'>
@@ -100,6 +105,9 @@ const TITLES: Record<string, string> = {
   VAELoader: msg('Load VAE'),
   CLIPSetLastLayer: msg('CLIP final layer'),
   ImageInvert: msg('Invert image'),
+  Note: msg('Note'),
+  MarkdownNote: msg('Note'),
+  Reroute: msg('Reroute'),
 }
 const LABELS: Record<string, string> = {
   ckpt_name: msg('model'),
@@ -283,6 +291,15 @@ const FramesNode = memo(function FramesNode({ id, data, selected }: NodeProps<FN
   const conns = useNodeConnections({ handleType: 'target' })
   const connected = useMemo(() => new Set(conns.map(c => (c.targetHandle ?? '').slice(2))), [conns])
   const def = catalog[data.type]
+  if (data.type === 'Reroute') {
+    return (
+      <div className="freroute" data-selected={selected || undefined} title={tr('Reroute')}>
+        <Handle type="target" position={Position.Left} id="i:in" />
+        <Handle type="source" position={Position.Right} id="o0" />
+      </div>
+    )
+  }
+  if (def?.virtual) return <NoteNode id={id} text={String(data.values.text ?? '')} selected={selected} />
   if (!def) {
     return (
       <div className="fnode" data-status="error">
@@ -295,9 +312,11 @@ const FramesNode = memo(function FramesNode({ id, data, selected }: NodeProps<FN
   const links = inputs.filter(i => i.link)
   const widgets = inputs.filter(i => i.widget)
   return (
-    <div className="fnode" data-status={data.status} data-selected={selected || undefined} data-output={def.outputNode || undefined}>
+    <div className="fnode" data-status={data.status} data-selected={selected || undefined} data-output={def.outputNode || undefined} data-mode={MODES[data.mode ?? 0]}>
       <header title={def.description || undefined}>
         <span>{title(def)}</span>
+        {data.mode === 4 && <small className="fnode-mode" title={tr('Skipped: the input passes straight to the output. Ctrl+B turns it back on.')}>{tr('Skipped')}</small>}
+        {data.mode === 2 && <small className="fnode-mode" title={tr('Muted: it does not run, nor what needs it. Ctrl+M turns it back on.')}>{tr('Muted')}</small>}
         {data.status === 'running' && <i className="fnode-run" aria-label={tr('Running')} />}
         <button className="fnode-play nodrag" onClick={() => runTo(id)} title={tr('Run up to here')} aria-label={tr('Run up to {0}', title(def))}>
           <svg width="12" height="12" viewBox="0 0 20 20" aria-hidden="true">
@@ -364,6 +383,19 @@ const FramesNode = memo(function FramesNode({ id, data, selected }: NodeProps<FN
   )
 })
 
+const MODES: Record<number, string | undefined> = { 2: 'mute', 4: 'bypass' }
+
+/** Nota: texto livre no canvas, como a do ComfyUI. Não vai ao motor. */
+function NoteNode({ id, text, selected }: { id: string; text: string; selected: boolean }) {
+  const { setValue } = useContext(Ctx)
+  return (
+    <div className="fnote" data-selected={selected || undefined}>
+      <header>{tr('Note')}</header>
+      <textarea className="nodrag nowheel" rows={5} value={text} placeholder={tr('Write a note')} onChange={e => setValue(id, 'text', e.target.value)} aria-label={tr('Note')} spellCheck={false} />
+    </div>
+  )
+}
+
 /** Grupo: arrasta pelo título (e leva os nós de dentro), redimensiona pelos cantos quando selecionado. */
 const GroupNode = memo(function GroupNode({ id, data, selected }: NodeProps<GNode>) {
   const { setGroup, commit } = useContext(Ctx)
@@ -382,16 +414,22 @@ const GroupNode = memo(function GroupNode({ id, data, selected }: NodeProps<GNod
 const nodeTypes = { frames: FramesNode, fgroup: GroupNode }
 
 const isFrames = (n: AnyNode): n is FNode => n.type === 'frames'
-const toNodes = (list: FlowNode[]): FNode[] => list.map(n => ({ id: n.id, type: 'frames', position: n.position, data: { type: n.type, values: n.values } }))
+const toNodes = (list: FlowNode[]): FNode[] => list.map(n => ({ id: n.id, type: 'frames', position: n.position, data: { type: n.type, values: n.values, ...(n.mode ? { mode: n.mode } : {}) } }))
 const toGroups = (list: FlowGroup[]): GNode[] =>
   // zIndex bem baixo: mesmo selecionado (o React Flow sobe 1000), o grupo fica atrás dos nós.
   list.map(g => ({ id: g.id, type: 'fgroup', position: { x: g.x, y: g.y }, width: g.w, height: g.h, zIndex: -1001, dragHandle: '.fgroup-header', data: { title: g.title, color: g.color } }))
-const outType = (catalog: Catalog, nodes: AnyNode[], e: { source: string | null; sourceHandle?: string | null }) => {
+// Tipo que sai de uma porta; de um reroute, o tipo do que entra nele (qualquer, sem nada ligado).
+const outType = (catalog: Catalog, nodes: AnyNode[], e: { source: string | null; sourceHandle?: string | null }, edges: { source: string; target: string; sourceHandle?: string | null }[] = [], depth = 0): string => {
   const src = nodes.find(n => n.id === e.source)
-  return (src && isFrames(src) && catalog[src.data.type]?.outputs[Number((e.sourceHandle ?? 'o0').slice(1))]?.type) || ''
+  if (!src || !isFrames(src)) return ''
+  if (src.data.type === 'Reroute') {
+    const into = edges.find(x => x.target === src.id)
+    return (into && depth < 50 && outType(catalog, nodes, into, edges, depth + 1)) || '*'
+  }
+  return catalog[src.data.type]?.outputs[Number((e.sourceHandle ?? 'o0').slice(1))]?.type || ''
 }
-const styled = (catalog: Catalog, nodes: AnyNode[], edges: FlowEdge[]): Edge[] => edges.map(e => ({ ...e, style: { stroke: color(outType(catalog, nodes, e)) } }))
-const plainNodes = (nodes: AnyNode[]): FlowNode[] => nodes.filter(isFrames).map(n => ({ id: n.id, type: n.data.type, position: n.position, values: n.data.values }))
+const styled = (catalog: Catalog, nodes: AnyNode[], edges: FlowEdge[]): Edge[] => edges.map(e => ({ ...e, style: { stroke: color(outType(catalog, nodes, e, edges)) } }))
+const plainNodes = (nodes: AnyNode[]): FlowNode[] => nodes.filter(isFrames).map(n => ({ id: n.id, type: n.data.type, position: n.position, values: n.data.values, ...(n.data.mode ? { mode: n.data.mode } : {}) }))
 const plainGroups = (nodes: AnyNode[]): FlowGroup[] =>
   nodes
     .filter((n): n is GNode => n.type === 'fgroup')
@@ -480,6 +518,7 @@ function Icon({ of: Glyph }: { of: PhosphorIcon }) {
   return <Glyph size={17} weight="duotone" aria-hidden="true" />
 }
 
+type ModelRef = { name: string; url: string; directory: string }
 type Incoming = { key: number; name: string; json: unknown } | null
 type EditorProps = {
   catalog: Catalog
@@ -553,6 +592,9 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
   const [note, setNote] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null)
   // Extensões da lista do Frames que trazem nós que faltam no fluxo aberto.
   const [needs, setNeeds] = useState<ExtensionInfo[]>([])
+  // Modelos que o fluxo aberto lista (com o endereço) e o PC não tem; o andamento do download, quando baixando.
+  const [need, setNeed] = useState<{ list: ModelRef[]; files: { name: string; size: number | null }[]; manual: string[]; got?: string; error?: string } | null>(null)
+  const [saveMenu, setSaveMenu] = useState(false)
   const flow = useReactFlow()
   const wrap = useRef<HTMLDivElement>(null)
 
@@ -672,7 +714,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
     const def = catalog[dst.data.type]
     const linkedHere = new Set(edges.filter(e => e.target === dst.id).map(e => (e.targetHandle ?? '').slice(2)))
     const inp = def && activeInputs(def.inputs, dst.data.values, linkedHere).find(i => `i:${i.name}` === c.targetHandle)
-    const out = outType(catalog, nodes, c)
+    const out = outType(catalog, nodes, c, edges)
     const accepts = inp && inputType(inp)
     return c.source !== c.target && !!out && !!accepts && compatible(out, accepts)
   }
@@ -682,7 +724,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
     // Cada entrada recebe uma ligação só: a nova substitui a antiga.
     setEdges(list =>
       addEdge(
-        { ...c, id: `${c.source}:${c.sourceHandle}-${c.target}:${c.targetHandle}`, style: { stroke: color(outType(catalog, nodes, c)) } },
+        { ...c, id: `${c.source}:${c.sourceHandle}-${c.target}:${c.targetHandle}`, style: { stroke: color(outType(catalog, nodes, c, edges)) } },
         list.filter(e => !(e.target === c.target && e.targetHandle === c.targetHandle)),
       ),
     )
@@ -758,6 +800,30 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
     setNodes(list => [{ ...group, selected: true }, ...list.map(n => ({ ...n, selected: false }))])
   }
 
+  // Duplo clique numa ligação: um ponto de passagem (reroute) no meio dela, para arrumar o caminho.
+  const rerouteEdge = (e: React.MouseEvent, edge: Edge) => {
+    commit()
+    const id = `r${Date.now().toString(36)}`
+    const at = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY })
+    const stroke = edge.style?.stroke
+    setNodes(list => [...list.map(n => ({ ...n, selected: false })), { id, type: 'frames', position: { x: at.x - 12, y: at.y - 9 }, data: { type: 'Reroute', values: {} } }])
+    setEdges(list => [
+      ...list.filter(x => x.id !== edge.id),
+      { id: `${edge.source}:${edge.sourceHandle}-${id}:i:in`, source: edge.source, sourceHandle: edge.sourceHandle, target: id, targetHandle: 'i:in', style: { stroke } },
+      { id: `${id}:o0-${edge.target}:${edge.targetHandle}`, source: id, sourceHandle: 'o0', target: edge.target, targetHandle: edge.targetHandle, style: { stroke } },
+    ])
+  }
+
+  // Ctrl+B pula e Ctrl+M silencia os nós selecionados; se todos já estão assim, voltam ao normal.
+  const toggleMode = (mode: 2 | 4) => {
+    const picked = now.current.nodes.filter((n): n is FNode => n.selected === true && isFrames(n) && !catalog[n.data.type]?.virtual)
+    if (!picked.length) return
+    commit()
+    const ids = new Set(picked.map(n => n.id))
+    const off = picked.every(n => n.data.mode === mode)
+    patchNodes(n => (ids.has(n.id) ? { mode: off ? undefined : mode } : null))
+  }
+
   // Cada fluxo aberto ganha um número: resultados de execuções de um fluxo anterior não caem nos nós deste.
   const generation = useRef(0)
   const runGeneration = useRef(new Map<string, number>())
@@ -775,6 +841,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
     show(defaultFlow(catalog, models), '')
     setNote(null)
     setNeeds([])
+    setNeed(null)
   }
 
   // Abre um fluxo já lido (arquivo, imagem ou fluxo pronto da galeria).
@@ -785,6 +852,14 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       const missing = [...new Set(got.nodes.map(n => n.type).filter(t => !(t in catalog)))]
       setNeeds([])
       if (missing.length) window.api.extensionsFor(missing).then(setNeeds).catch(() => {})
+      // O .json do ComfyUI traz o endereço de cada modelo nos nós: o que falta no PC pode ser baixado daqui.
+      setNeed(null)
+      const list = got.kind === 'comfy' ? (templateModels(json) as ModelRef[]) : []
+      if (list.length)
+        window.api
+          .flowModels(list)
+          .then(r => setNeed(r.files.length || r.manual.length ? { list, files: r.files, manual: r.manual } : null))
+          .catch(() => {})
       // Sem o nome do motor na tela: o formato é dito pelo tipo de arquivo.
       const from = { frames: tr('FramesUI workflow'), comfy: tr('Imported workflow'), 'comfy-api': tr('Imported workflow (API format)') }[got.kind]
       setNote({ kind: missing.length ? 'error' : 'ok', text: [trn(got.nodes.length, '{1} opened: {0} node.', '{1} opened: {0} nodes.', from), ...got.warnings].join(' ') })
@@ -817,16 +892,49 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
     }
   }
 
-  const saveFile = async () => {
+  // kind: o formato do FramesUI (o nome do fluxo passa a ser o do arquivo) ou, para levar ao ComfyUI (sem o nome dele na tela), o .json do editor dele ou o pedido de API.
+  const saveFile = async (kind: 'frames' | 'comfy' | 'api' = 'frames') => {
+    setSaveMenu(false)
     try {
-      const saved = await window.api.saveFlow(name || tr('Workflow'), toFramesFile(name, plainNodes(nodes), plainEdges(edges), plainGroups(nodes)))
-      if (saved) {
-        setName(saved)
-        setNote({ kind: 'ok', text: tr('Saved as {0}.frames', saved) })
+      const list = plainNodes(nodes)
+      const links = plainEdges(edges)
+      let content: unknown = toFramesFile(name, list, links, plainGroups(nodes))
+      if (kind === 'comfy') content = toWorkflow(list, links, plainGroups(nodes), catalog)
+      if (kind === 'api') {
+        const { prompt, errors } = toApi(list, links, catalog)
+        if (Object.keys(errors).length) {
+          setNote({ kind: 'error', text: errors[''] ?? tr('Some nodes have missing inputs. They are marked in red.') })
+          patchNodes(n => (errors[n.id] ? { status: 'error', error: errors[n.id] } : null))
+          return
+        }
+        content = prompt
       }
+      const saved = await window.api.saveFlow(name || tr('Workflow'), content, kind)
+      if (!saved) return
+      if (kind === 'frames') setName(saved)
+      setNote({ kind: 'ok', text: kind === 'frames' ? tr('Saved as {0}.frames', saved) : tr('Saved as {0}.json', saved) })
     } catch (err) {
       setNote({ kind: 'error', text: message(err) })
     }
+  }
+
+  // Baixar os modelos que faltam: o andamento chega pelo mesmo canal dos outros downloads.
+  useEffect(
+    () =>
+      window.api.onDownload(d => {
+        if (d.template !== 'flow') return
+        if ('done' in d) {
+          setNeed(null)
+          setNote({ kind: 'ok', text: tr('Models downloaded. The workflow is ready to run.') })
+        } else if ('error' in d) setNeed(m => m && { ...m, got: undefined, error: d.error })
+        else setNeed(m => m && { ...m, error: undefined, got: tr('Downloading file {0} of {1} · {2}%', d.index, d.count, d.total ? Math.floor((d.received / d.total) * 100) : 0) })
+      }),
+    [],
+  )
+  const downloadModels = () => {
+    if (!need) return
+    setNeed({ ...need, error: undefined, got: tr('Downloading') })
+    window.api.flowDownload(need.list).catch(err => setNeed(m => m && { ...m, got: undefined, error: message(err) }))
   }
 
   // Muda só os nós que mudam de fato: os outros mantêm o mesmo objeto e não redesenham.
@@ -875,6 +983,11 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
     patchNodes(n => (relevant[n.id] ? { status: 'error', error: relevant[n.id] } : n.data.status === 'error' ? { status: undefined, error: undefined } : null))
     if (Object.keys(relevant).length) {
       setNote({ kind: 'error', text: relevant[''] ?? tr('Some nodes have missing inputs. They are marked in red.') })
+      return
+    }
+    const picked = target ? nodes.find(n => n.id === target) : undefined
+    if (picked && isFrames(picked) && picked.data.mode) {
+      setNote({ kind: 'error', text: tr('This node is skipped or muted, so it does not run.') })
       return
     }
     let request: Record<string, unknown> = prompt
@@ -942,7 +1055,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
   const selectAll = () => setNodes(list => list.map(n => (n.selected ? n : { ...n, selected: true })))
 
   // Atalhos: Ctrl+Enter executa; Ctrl+Z/Y desfaz e refaz; Ctrl+C/X/V/D copia, recorta, cola e duplica;
-  // Ctrl+A seleciona tudo; Ctrl+G agrupa; Ctrl+O abre; Ctrl+S salva; "/" abre a busca de nós.
+  // Ctrl+A seleciona tudo; Ctrl+G agrupa; Ctrl+B pula e Ctrl+M silencia nós; Ctrl+O abre; Ctrl+S salva; "/" abre a busca de nós.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = !!(e.target as HTMLElement).closest('input, textarea, select')
@@ -962,6 +1075,8 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       else if (mod && k === 'd') copy() && paste({ x: 40, y: 40 })
       else if (mod && k === 'a') selectAll()
       else if (mod && k === 'g') groupSelected()
+      else if (mod && k === 'b') toggleMode(4)
+      else if (mod && k === 'm') toggleMode(2)
       else if (e.key === '/') openPalette()
       else return
       e.preventDefault()
@@ -1004,6 +1119,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
           onConnect={onConnect}
           onNodeDragStart={onNodeDragStart}
           onNodeDrag={onNodeDrag}
+          onEdgeDoubleClick={rerouteEdge}
           isValidConnection={isValidConnection}
           deleteKeyCode={['Delete', 'Backspace']}
           // Shift ou Ctrl + arrastar no fundo desenha a seleção; Ctrl + clique soma à seleção.
@@ -1029,10 +1145,28 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
             <Icon of={FolderOpen} />
             <span className="lbl">{tr('Open')}</span>
           </button>
-          <button className="btn" onClick={saveFile} title={tr('Save (Ctrl+S)')} aria-label={tr('Save')}>
+          <button className="btn" onClick={() => saveFile()} title={tr('Save (Ctrl+S)')} aria-label={tr('Save')}>
             <Icon of={FloppyDisk} />
             <span className="lbl">{tr('Save')}</span>
           </button>
+          <div className="flow-menu-wrap" onBlur={e => !e.currentTarget.contains(e.relatedTarget as globalThis.Node | null) && setSaveMenu(false)} onKeyDown={e => e.key === 'Escape' && setSaveMenu(false)}>
+            <button className="btn" onClick={() => setSaveMenu(o => !o)} aria-expanded={saveMenu} aria-haspopup="menu" title={tr('Save in another format')}>
+              <Icon of={Export} />
+              <span className="lbl">{tr('Export')}</span>
+            </button>
+            {saveMenu && (
+              <div className="flow-menu" role="menu">
+                <button role="menuitem" autoFocus onClick={() => saveFile('comfy')}>
+                  <b>{tr('Workflow (.json)')}</b>
+                  <small>{tr('Opens in other node editors, with notes, groups and skipped nodes.')}</small>
+                </button>
+                <button role="menuitem" onClick={() => saveFile('api')}>
+                  <b>{tr('API format (.json)')}</b>
+                  <small>{tr('Only what the engine runs, for scripts and the engine API.')}</small>
+                </button>
+              </div>
+            )}
+          </div>
           <span className="flow-sep" />
           <button className="btn icon" onClick={undo} title={tr('Undo (Ctrl+Z)')} aria-label={tr('Undo')}>
             <Icon of={ArrowCounterClockwise} />
@@ -1099,8 +1233,32 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
           </section>
         )}
 
-        {needs.length > 0 && (
+        {(needs.length > 0 || need) && (
           <div className="flow-need" role="alert">
+            {need && need.files.length > 0 && (
+              <p>
+                <span>
+                  {trn(need.files.length, 'This workflow uses {0} model that is not on this computer.', 'This workflow uses {0} models that are not on this computer.')}
+                  {need.files.every(f => f.size) && <small> {size(need.files.reduce((a, f) => a + (f.size ?? 0), 0))}</small>}
+                  {need.error && <small className="flow-need-error">{need.error}</small>}
+                  {need.got && <small>{need.got}</small>}
+                </span>
+                {need.got ? (
+                  <button className="btn small" onClick={() => window.api.cancelDownload('flow')}>
+                    {tr('Cancel')}
+                  </button>
+                ) : (
+                  <button className="btn small primary" onClick={downloadModels}>
+                    {tr('Download')}
+                  </button>
+                )}
+              </p>
+            )}
+            {need && need.manual.length > 0 && (
+              <p>
+                <span>{tr('Not downloaded from here (only .safetensors from Hugging Face): {0}. Put them in the models folder.', need.manual.join(', '))}</span>
+              </p>
+            )}
             {needs.map(x => (
               <p key={x.id}>
                 <span>
@@ -1119,7 +1277,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
           </p>
         )}
         <p className="flow-hint">
-          {tr('Drop a workflow to open it · "/" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+Z undoes · Ctrl+C / Ctrl+V copy')}
+          {tr('Drop a workflow to open it · "/" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Ctrl+Z undoes')}
         </p>
         {dragging && (
           <div className="flow-drop" aria-hidden="true">

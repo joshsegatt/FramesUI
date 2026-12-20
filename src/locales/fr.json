@@ -100,7 +100,6 @@
   "Downloads from {0} are not allowed.": "Les téléchargements depuis {0} ne sont pas autorisés.",
   "Draft": "Brouillon",
   "Draft uses about half the pixels: faster, and it fits smaller cards.": "Brouillon utilise environ moitié moins de pixels : plus rapide, et adapté aux cartes plus petites.",
-  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+Z undoes · Ctrl+C / Ctrl+V copy": "Déposez un workflow pour l’ouvrir · « / » ajoute un nœud · Maj + glisser sélectionne · Ctrl+G groupe · Ctrl+Z annule · Ctrl+C / Ctrl+V copient",
   "Drop to open the photo": "Déposez pour ouvrir la photo",
   "Drop to open the workflow": "Déposez pour ouvrir le workflow",
   "Drop to use it as the first frame": "Déposez pour l’utiliser comme image de départ",
@@ -1192,5 +1191,29 @@
   "For the next video.": "Pour la prochaine vidéo.",
   "Use the ones from this result": "Reprendre celles de ce résultat",
   "Fewer slides": "Moins de diapositives",
-  "More slides": "Plus de diapositives"
+  "More slides": "Plus de diapositives",
+  "Workflow (JSON)": "Workflow (JSON)",
+  "API format (JSON)": "Format API (JSON)",
+  "Note": "Note",
+  "Reroute": "Reroute",
+  "Skipped: the input passes straight to the output. Ctrl+B turns it back on.": "Ignoré : l'entrée passe directement à la sortie. Ctrl+B le réactive.",
+  "Skipped": "Ignoré",
+  "Muted: it does not run, nor what needs it. Ctrl+M turns it back on.": "Désactivé : il ne s'exécute pas, ni ce qui en dépend. Ctrl+M le réactive.",
+  "Muted": "Désactivé",
+  "Write a note": "Écrivez une note",
+  "Saved as {0}.json": "Enregistré sous {0}.json",
+  "Models downloaded. The workflow is ready to run.": "Modèles téléchargés. Le workflow est prêt à être exécuté.",
+  "This node is skipped or muted, so it does not run.": "Ce nœud est ignoré ou désactivé, il ne s'exécute donc pas.",
+  "Save in another format": "Enregistrer dans un autre format",
+  "Export": "Exporter",
+  "Workflow (.json)": "Workflow (.json)",
+  "Opens in other node editors, with notes, groups and skipped nodes.": "S'ouvre dans d'autres éditeurs de nœuds, avec notes, groupes et nœuds ignorés.",
+  "API format (.json)": "Format API (.json)",
+  "Only what the engine runs, for scripts and the engine API.": "Seulement ce que le moteur exécute, pour les scripts et l'API du moteur.",
+  "Not downloaded from here (only .safetensors from Hugging Face): {0}. Put them in the models folder.": "Non téléchargé ici (uniquement les .safetensors de Hugging Face) : {0}. Placez-les dans le dossier des modèles.",
+  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Ctrl+Z undoes": "Déposez un workflow pour l’ouvrir · « / » ajoute un nœud · Maj + glisser sélectionne · Ctrl+G groupe · Ctrl+B ignore · Ctrl+M désactive · Ctrl+Z annule",
+  "This workflow uses {0} models that are not on this computer.": {
+    "one": "Ce workflow utilise {0} modèle absent de cet ordinateur.",
+    "other": "Ce workflow utilise {0} modèles absents de cet ordinateur."
+  }
 }
