@@ -167,6 +167,17 @@ export function imageSize(bytes) {
 }
 
 /**
+ * O comando framesui do Linux (~/.local/bin): o mesmo que o .cmd, num script do sh. Aspas simples protegem tudo; uma aspa simples
+ * no caminho vira '\''.
+ * @param {{ exe: string, script: string, dir: string, appPath?: string }} p
+ */
+export function shShim({ exe, script, dir, appPath }) {
+  const q = (/** @type {string} */ s) => `'${s.replaceAll("'", "'\\''")}'`
+  const env = [`ELECTRON_RUN_AS_NODE=1`, `FRAMES_MCP_DIR=${q(dir)}`, ...(appPath ? [`FRAMES_MCP_APP=${q(appPath)}`] : [])]
+  return `#!/bin/sh\n${env.join(' ')} exec ${q(exe)} ${q(script)} "$@"\n`
+}
+
+/**
  * O framesui.cmd que Ajustes instala numa pasta do PATH: roda a CLI com o executável do FramesUI em modo Node. As pastas do
  * perfil entram como %LOCALAPPDATA%, %APPDATA% e %USERPROFILE% (o cmd lê o arquivo na página de código do console, e um nome
  * como "José" estragaria o caminho); se ainda sobrar letra fora do ASCII, o arquivo troca para UTF-8 e volta no fim. Um % de

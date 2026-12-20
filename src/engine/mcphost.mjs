@@ -4,12 +4,13 @@
 // passam; baixar, apagar e mudar ajustes esperam a pessoa permitir na janela. Gerações entram na mesma fila da janela e aparecem nela.
 // O processo principal (main.mjs) entrega aqui o que é dele: a janela, o registro de ações, a fila e o histórico.
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import nodeNet from 'node:net'
+import os from 'node:os'
 import path from 'node:path'
 import { app, nativeImage } from 'electron'
 import { inEnglish, tr } from '../i18n.mjs'
-import { cmdShim } from '../cli/args.mjs'
+import { cmdShim, shShim } from '../cli/args.mjs'
 import { acceptLink, dropToken, newToken, pipeName, readLines, readToken, writeLine } from '../mcp/link.mjs'
 import { ActionError, bool, check, obj, str } from './actions.mjs'
 import { createMcpServer, hints, progressText, unsafeTarget } from './mcp.mjs'
@@ -271,7 +272,10 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
       writeLog(`MCP: ${err.message}`)
       if (mcpServer === server) mcpServer = null
     })
-    server.listen(pipeName(userData))
+    const name = pipeName(userData)
+    // Socket do Linux que sobrou de um FramesUI que caiu: o arquivo impede de escutar de novo (um FramesUI só por perfil).
+    if (process.platform !== 'win32') rmSync(name, { force: true })
+    server.listen(name, () => process.platform !== 'win32' && chmodSync(name, 0o600))
     mcpServer = server
     writeLog('MCP: on.')
   }
@@ -288,20 +292,35 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
   }
   /** Arquivo de src fora do pacote (asarUnpack): o executável em modo Node lê o arquivo direto. @param {...string} parts */
   const unpacked = (...parts) => path.join(import.meta.dirname, '..', ...parts).replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`)
+  // AppImage: o app roda de uma pasta montada que muda a cada abertura. A ponte e a CLI vão para uma pasta fixa do perfil (copiadas a
+  // cada abertura, para acompanhar as versões) e rodam pelo arquivo .AppImage, que não muda de lugar.
+  const runner = () => {
+    if (!process.env.APPIMAGE) return { exe: process.execPath, script: unpacked }
+    const root = path.join(userData, 'bin')
+    for (const sub of ['mcp', 'cli']) {
+      mkdirSync(path.join(root, sub), { recursive: true })
+      for (const f of readdirSync(unpacked(sub))) if (f.endsWith('.mjs')) copyFileSync(unpacked(sub, f), path.join(root, sub, f))
+    }
+    return { exe: process.env.APPIMAGE, script: (/** @type {string[]} */ ...parts) => path.join(root, ...parts) }
+  }
   /** Como ligar um agente: o trecho para o arquivo de configuração e a linha do Claude Code, com os caminhos deste PC. */
   function mcpSetup() {
-    const script = unpacked('mcp', 'stdio.mjs')
+    const run = runner()
+    const script = run.script('mcp', 'stdio.mjs')
     /** @type {Record<string, string>} */
     const env = { ELECTRON_RUN_AS_NODE: '1', FRAMES_MCP_DIR: userData, ...(app.isPackaged ? {} : { FRAMES_MCP_APP: app.getAppPath() }) }
-    const json = JSON.stringify({ mcpServers: { framesui: { command: process.execPath, args: [script], env } } }, null, 2)
+    const json = JSON.stringify({ mcpServers: { framesui: { command: run.exe, args: [script], env } } }, null, 2)
     const claude = `claude mcp add framesui --scope user ${Object.entries(env)
       .map(([k, v]) => `-e "${k}=${v}"`)
-      .join(' ')} -- "${process.execPath}" "${script}"`
+      .join(' ')} -- "${run.exe}" "${script}"`
     return { json, claude }
   }
-  // FramesUI CLI (src/cli): o framesui.cmd numa pasta que já está no PATH do Windows 10 e 11, sem administrador nem instalador.
-  // A desinstalação do app apaga o arquivo (build/installer.nsh). FRAMES_TEST_CLI_DIR: as provas instalam numa pasta à parte.
-  const cliFile = () => path.join(process.env.FRAMES_TEST_CLI_DIR || path.join(process.env.LOCALAPPDATA ?? '', 'Microsoft', 'WindowsApps'), 'framesui.cmd')
+  // FramesUI CLI (src/cli): o framesui.cmd numa pasta que já está no PATH do Windows 10 e 11, sem administrador nem instalador
+  // (a desinstalação do app apaga o arquivo, build/installer.nsh); no Linux, o script framesui em ~/.local/bin, que as distribuições
+  // põem no PATH. FRAMES_TEST_CLI_DIR: as provas instalam numa pasta à parte.
+  const win = process.platform === 'win32'
+  const cliFile = () =>
+    path.join(process.env.FRAMES_TEST_CLI_DIR || (win ? path.join(process.env.LOCALAPPDATA ?? '', 'Microsoft', 'WindowsApps') : path.join(os.homedir(), '.local', 'bin')), win ? 'framesui.cmd' : 'framesui')
   const cliState = () => ({ installed: existsSync(cliFile()), file: cliFile() })
   const agentsState = () => ({ on: readSettings().mcp, links: mcpLinked.size, setup: mcpSetup(), cli: cliState(), activity: (activity ??= readActivity()).slice(0, 50) })
   action(
@@ -311,7 +330,9 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
       const file = cliFile()
       if (on) {
         mkdirSync(path.dirname(file), { recursive: true })
-        writeFileSync(file, cmdShim({ exe: process.execPath, script: unpacked('cli', 'main.mjs'), dir: userData, appPath: app.isPackaged ? undefined : app.getAppPath(), env: process.env }))
+        const run = runner()
+        const shim = { exe: run.exe, script: run.script('cli', 'main.mjs'), dir: userData, appPath: app.isPackaged ? undefined : app.getAppPath() }
+        writeFileSync(file, win ? cmdShim({ ...shim, env: process.env }) : shShim(shim), win ? undefined : { mode: 0o755 })
         writeLog('CLI: framesui command installed.')
       } else {
         rmSync(file, { force: true })

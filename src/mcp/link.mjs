@@ -1,11 +1,12 @@
 // @ts-check
-// Ligação entre o FramesUI aberto e a ponte do MCP (src/mcp/stdio.mjs): um named pipe do Windows e um token guardado na pasta de
-// configurações da pessoa (userData, em %APPDATA%: só ela lê). Nada escuta na rede.
+// Ligação entre o FramesUI aberto e a ponte do MCP (src/mcp/stdio.mjs): um named pipe no Windows (um socket do sistema no Linux) e
+// um token guardado na pasta de configurações da pessoa (userData: só ela lê). Nada escuta na rede.
 // O token nunca passa pelo pipe: cada lado prova que o conhece (HMAC sobre números novos dos dois lados), então um programa que
 // abra o pipe antes do FramesUI não aprende o token nem engana a ponte, e quem não tem o token não passa do primeiro passo.
 // Só módulos do Node: a ponte roda com o executável do app em modo Node, fora do pacote (asarUnpack).
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 
@@ -14,8 +15,15 @@ export const PROTOCOL = 'framesui-mcp/1'
 export const MAX_LINE = 64 * 2 ** 20
 const HANDSHAKE_MS = 5000
 
-/** Pipe por perfil e por pessoa: a pasta de configurações entra no nome. @param {string} userData */
-export const pipeName = userData => `\\\\.\\pipe\\framesui-mcp-${createHash('sha256').update(path.resolve(userData).toLowerCase()).digest('hex').slice(0, 16)}`
+/**
+ * Pipe por perfil e por pessoa: a pasta de configurações entra no nome. No Linux, um socket na pasta de execução da pessoa
+ * ($XDG_RUNTIME_DIR, que só ela abre; sem ela, a pasta temporária, e aí quem não tem o token não passa do primeiro passo).
+ * @param {string} userData @param {NodeJS.Platform} [platform]
+ */
+export const pipeName = (userData, platform = process.platform) => {
+  const id = `framesui-mcp-${createHash('sha256').update(path.resolve(userData).toLowerCase()).digest('hex').slice(0, 16)}`
+  return platform === 'win32' ? `\\\\.\\pipe\\${id}` : path.join(process.env.XDG_RUNTIME_DIR || os.tmpdir(), `${id}.sock`)
+}
 /** @param {string} userData */
 export const tokenFile = userData => path.join(userData, 'mcp-token')
 

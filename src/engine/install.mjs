@@ -124,10 +124,23 @@ export function needsAside(home, free = freeBytes(home)) {
   return plan !== 'ready' && plan !== 'held' && free >= NEED_GB * 2 ** 30
 }
 
+/**
+ * Onde medir o espaço da pasta de dados: a raiz do disco no Windows (C:\, D:\); no Linux, a pasta mais perto dela que já
+ * existe (a raiz / mentia com /home em outra partição).
+ * @param {string} home @param {NodeJS.Platform} [platform]
+ */
+export function diskOf(home, platform = process.platform) {
+  const full = path.resolve(home)
+  if (platform === 'win32') return path.parse(full).root
+  let dir = full
+  while (!existsSync(dir) && path.dirname(dir) !== dir) dir = path.dirname(dir)
+  return dir
+}
+
 /** Bytes livres no disco da pasta de dados; 0 se o disco não está lá. @param {string} home */
 export function freeBytes(home) {
   try {
-    const s = statfsSync(path.parse(path.resolve(home)).root)
+    const s = statfsSync(diskOf(home))
     return s.bavail * s.bsize
   } catch {
     return 0
@@ -145,7 +158,9 @@ export const ENGINE_TAG = ENGINES.comfy.tag
 export const engineId = (kind = engineKind()) => (kind === 'comfy' ? ENGINES.comfy.tag : `frames-${ENGINES.frames.tag}`)
 // Sem uv no PC: o uv oficial, versão fixada (instala o Python e as bibliotecas do motor).
 export const UV_VERSION = '0.11.7'
-const UV_ZIP = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-pc-windows-msvc.zip`
+/** O pacote do uv para o sistema: zip no Windows, .tar.gz (com uma pasta dentro) no Linux. @param {NodeJS.Platform} [platform] */
+export const uvPackage = (platform = process.platform) =>
+  `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${platform === 'win32' ? 'uv-x86_64-pc-windows-msvc.zip' : 'uv-x86_64-unknown-linux-gnu.tar.gz'}`
 
 // Tabela do docs/installation.md do ComfyUI (ROCm 10 no Windows).
 /** @type {[RegExp, string][]} */
@@ -159,14 +174,16 @@ const AMD_TARGETS = [
 
 /**
  * Argumentos do `pip install` do PyTorch certo para a placa.
- * NVIDIA ganha quando há as duas (notebook com vídeo integrado AMD).
- * @param {string[]} gpuNames
+ * NVIDIA ganha quando há as duas (notebook com vídeo integrado AMD). AMD no Linux: o ROCm oficial do PyTorch (o caminho
+ * principal da AMD no Linux, docs/installation.md do motor); no Windows, o ROCm 10 da AMD.
+ * @param {string[]} gpuNames @param {NodeJS.Platform} [platform]
  */
-export function torchArgs(gpuNames) {
+export function torchArgs(gpuNames, platform = process.platform) {
   const names = gpuNames.join(' | ')
   if (/nvidia|geforce|rtx|gtx/i.test(names)) {
     return ['torch', 'torchvision', 'torchaudio', '--extra-index-url', 'https://download.pytorch.org/whl/cu130']
   }
+  if (/amd|radeon/i.test(names) && platform !== 'win32') return ['torch', 'torchvision', 'torchaudio', '--index-url', 'https://download.pytorch.org/whl/rocm7.2']
   if (/amd|radeon/i.test(names)) {
     const dev = `device-${AMD_TARGETS.find(([re]) => re.test(names))?.[1] ?? 'all'}`
     return [
@@ -210,7 +227,7 @@ export function checkSetup({ freeBytes, drive, gpus }) {
 
 /** checkSetup com o disco da pasta de dados e as placas deste PC. @param {string} home */
 export function preflight(home) {
-  const drive = path.parse(path.resolve(home)).root
+  const drive = diskOf(home)
   let s
   try {
     s = statfsSync(drive)
@@ -229,10 +246,38 @@ export function preflight(home) {
 
 /** Nomes das placas de vídeo. */
 export function gpuNames() {
-  // shortcut: só Windows; em Linux/macOS cai no PyTorch padrão. Trocar quando houver build para eles.
-  if (process.platform !== 'win32') return []
-  const out = execFileSync('powershell', ['-NoProfile', '-Command', '(Get-CimInstance Win32_VideoController).Name'], { encoding: 'utf8' })
-  return out.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+  if (process.platform === 'win32') {
+    const out = execFileSync('powershell', ['-NoProfile', '-Command', '(Get-CimInstance Win32_VideoController).Name'], { encoding: 'utf8' })
+    return out.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+  }
+  // Linux: NVIDIA pelo driver; AMD pelo ROCm (nome comercial) e, sem ele, pelo lspci. O que não existir no PC é pulado.
+  /** @param {string} cmd @param {string[]} args */
+  const read = (cmd, args) => {
+    try {
+      return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000 })
+    } catch {
+      return ''
+    }
+  }
+  return linuxGpus(read('nvidia-smi', ['--query-gpu=name', '--format=csv,noheader']), read('rocminfo', []), read('lspci', ['-mm']))
+}
+
+/**
+ * Nomes das placas a partir do que nvidia-smi, rocminfo e lspci -mm escreveram (puro, para os testes).
+ * @param {string} nvidia @param {string} rocm @param {string} lspci
+ */
+export function linuxGpus(nvidia, rocm, lspci) {
+  const names = nvidia.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+  // rocminfo: "Marketing Name:          AMD Radeon RX 9070" (o processador também aparece; fica só o que é Radeon).
+  for (const m of rocm.matchAll(/Marketing Name:\s*(.+)/g)) if (/radeon/i.test(m[1])) names.push(m[1].trim())
+  // lspci -mm: "03:00.0 "VGA compatible controller" "Advanced Micro Devices, Inc. [AMD/ATI]" "Navi 48 [Radeon RX 9070/9070 XT/9070 GRE]" ..."
+  for (const line of lspci.split(/\r?\n/)) {
+    const f = [...line.matchAll(/"([^"]*)"/g)].map(m => m[1])
+    if (!/VGA|3D|Display/i.test(f[0] ?? '')) continue
+    const name = `${f[1] ?? ''} ${f[2] ?? ''}`.replace(/\s+/g, ' ').trim()
+    if (name && !names.some(n => n.toLowerCase() === name.toLowerCase())) names.push(name)
+  }
+  return [...new Set(names)]
 }
 
 /**
@@ -410,9 +455,11 @@ export async function ensureUv(home, log, { preferDownload = false } = {}) {
   const exe = path.join(dir, process.platform === 'win32' ? 'uv.exe' : 'uv')
   if (existsSync(exe)) return exe
   mkdirSync(dir, { recursive: true })
-  const zip = path.join(dir, 'uv.zip')
-  await fetchTo(UV_ZIP, zip, log)
-  await run(tar(), ['-xf', zip, '-C', dir], { log })
+  const win = process.platform === 'win32'
+  const zip = path.join(dir, win ? 'uv.zip' : 'uv.tar.gz')
+  await fetchTo(uvPackage(), zip, log)
+  // O .tar.gz do Linux traz uma pasta (uv-x86_64-unknown-linux-gnu/uv); o zip do Windows, o uv.exe solto.
+  await run(tar(), ['-xf', zip, '-C', dir, ...(win ? [] : ['--strip-components=1'])], { log })
   rmSync(zip, { force: true })
   if (!existsSync(exe)) throw new Error(tr('The uv package did not include uv.exe.'))
   return exe
@@ -426,11 +473,13 @@ export async function ensureUv(home, log, { preferDownload = false } = {}) {
 export async function fetchEngine(home, engine, log, { preferDownload = false, kind = engineKind(process.env, home) } = {}) {
   const source = ENGINES[kind]
   if (!preferDownload && (await has('git'))) return run('git', ['clone', '--depth', '1', '--branch', source.tag, source.repo, engine], { log })
-  const zip = path.join(home, `${source.dir}.zip`)
+  // O tar do Linux não abre zip: lá vem o .tar.gz da mesma versão (o GitHub gera os dois).
+  const archive = process.platform === 'win32' ? source.zip : source.zip.replace(/\.zip$/, '.tar.gz')
+  const zip = path.join(home, `${source.dir}${process.platform === 'win32' ? '.zip' : '.tar.gz'}`)
   const tmp = path.join(home, `${source.dir}.tmp`)
   rmSync(tmp, { recursive: true, force: true })
   mkdirSync(tmp, { recursive: true })
-  await fetchTo(source.zip, zip, log)
+  await fetchTo(archive, zip, log)
   await run(tar(), ['-xf', zip, '-C', tmp], { log })
   // O zip traz uma pasta só (ComfyUI-<versão> ou frames-engine-<versão>); ela vira a pasta do motor.
   const [inner] = (await import('node:fs')).readdirSync(tmp)

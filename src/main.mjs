@@ -362,7 +362,8 @@ function boot() {
         // novo no ComfyUI (o motor é escolhido uma vez por processo); a próxima versão do Frames Engine tenta outra vez.
         markSwitchFailed(home)
         log(`${ENGINE.name} ${ENGINE.tag} did not start on this computer; opening again on the previous engine. ${failed instanceof Error ? failed.message : failed}`)
-        app.relaunch()
+        // AppImage: o executável de agora some quando o app fecha; quem reabre é o arquivo .AppImage.
+        app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE } : undefined)
         app.exit(0)
         return new Promise(() => {})
       }
@@ -2977,7 +2978,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'frames', privileges: { standard
 app.whenReady().then(async () => {
   applyLang(process.env.FRAMES_LANG || readSettings().lang)
   // O Windows só mostra aviso de programa que ele reconhece: o atalho do instalador (appId) ou, no código, o próprio Electron.
-  app.setAppUserModelId(app.isPackaged ? 'app.frames.desktop' : process.execPath)
+  if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? 'app.frames.desktop' : process.execPath)
   // Até a 0.3.0 o histórico guardava só 500: traz de volta o que saiu da tela e continua na pasta.
   try {
     const list = readHistory()
@@ -3002,6 +3003,8 @@ app.whenReady().then(async () => {
     headers.set('Access-Control-Allow-Origin', '*')
     return new Response(res.body, { status: res.status, headers })
   })
+  // Ícone da janela: .ico no Windows, .png no Linux (build/icon.png, gerado por npm run icons).
+  const ICON = process.platform === 'win32' ? 'icon.ico' : 'icon.png'
   Menu.setApplicationMenu(null)
   win = new BrowserWindow({
     width: 1440,
@@ -3010,8 +3013,8 @@ app.whenReady().then(async () => {
     minHeight: 700,
     backgroundColor: BG,
     title: 'FramesUI',
-    // No app instalado o ícone vem do executável; rodando do código, do arquivo gerado em build/.
-    ...(existsSync(path.join(dir, '..', 'build', 'icon.ico')) ? { icon: path.join(dir, '..', 'build', 'icon.ico') } : {}),
+    // No Windows instalado o ícone vem do executável; rodando do código, e no Linux, do arquivo gerado em build/.
+    ...(existsSync(path.join(dir, '..', 'build', ICON)) ? { icon: path.join(dir, '..', 'build', ICON) } : {}),
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: BG, symbolColor: '#9b9ba1', height: TOP },
     webPreferences: { preload: path.join(dir, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !process.env.FRAMES_TEST_VISIBLE },
