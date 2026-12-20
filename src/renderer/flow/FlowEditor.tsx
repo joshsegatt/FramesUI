@@ -1132,7 +1132,9 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
           maxZoom={2}
           proOptions={{ hideAttribution: true }}
         >
-          <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} color="#26262b" />
+          {/* Grade como a do ComfyUI: linhas finas a cada 16 px e mais marcadas a cada 80, para os nós se destacarem do fundo. */}
+          <Background id="grade-fina" variant={BackgroundVariant.Lines} gap={16} lineWidth={1} color="#1b1c21" />
+          <Background id="grade-forte" variant={BackgroundVariant.Lines} gap={80} lineWidth={1} color="#2a2c32" />
           <MiniMap className="flow-minimap" nodeColor={minimapColor} nodeStrokeWidth={0} nodeBorderRadius={6} bgColor="#0b0b0d" maskColor="rgb(0 0 0 / 0.55)" pannable zoomable ariaLabel={tr('Workflow minimap')} />
           <Panel position="bottom-left">
             <ZoomControls />
