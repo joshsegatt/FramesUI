@@ -36,7 +36,7 @@ It is called `Frames` and sits on the drive that had the most free space when yo
 | `data\models` | The models |
 | `data\input` | Photos you used as a starting point |
 | `data\logs` | The app's log |
-| `engine-frames` | The engine (Frames Engine). Do not change files here |
+| `engine-frames` | The engine ([Frames Engine](./frames-engine)). Do not change files here |
 | `engine` | Only if you updated from a version before Frames Engine: the previous engine, kept in case Frames Engine does not start on your computer. Do not change files here |
 
 To use another place:
