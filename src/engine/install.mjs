@@ -528,6 +528,8 @@ const BIG = 50 * 2 ** 20
 
 /** Endereços dos pacotes .whl num pylock.toml. @param {string} lock */
 export const wheelsIn = lock => [...lock.matchAll(/^wheels = \[\{ url = "(https:[^"]+\.whl)"/gm)].map(m => m[1])
+/** sha256 que a lista do uv traz para um pacote (o arquivo baixado é conferido por ele). @param {string} lock @param {string} url */
+export const wheelSha = (lock, url) => lock.split('\n').find(l => l.includes(`url = "${url}"`))?.match(/sha256 = "([0-9a-f]{64})"/)?.[1]
 
 /**
  * Baixa para dir os pacotes grandes que o uv precisaria (o PyTorch tem 2 GB): o uv usa uma conexão por pacote e recomeça do zero
@@ -559,7 +561,7 @@ export async function fetchWheels(uv, where, want, dir, { log, env, onProgress }
   for (const { url, size } of files) {
     const dest = path.join(dir, decodeURIComponent(path.basename(new URL(url).pathname)))
     log(`Downloading ${url}`)
-    if (!existsSync(dest)) await fetchFile(url, dest, { onProgress: p => onProgress({ received: before + p.received, total }) })
+    if (!existsSync(dest)) await fetchFile(url, dest, { sha256: wheelSha(lock, url), onProgress: p => onProgress({ received: before + p.received, total }) })
     before += size
   }
   return files.length > 0

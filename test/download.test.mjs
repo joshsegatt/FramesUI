@@ -4,7 +4,8 @@ import { createServer } from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { checkModelFile, downloadModel } from '../src/engine/download.mjs'
+import { createHash } from 'node:crypto'
+import { checkModelFile, downloadModel, fetchFile } from '../src/engine/download.mjs'
 
 // Um .safetensors válido de ~50 KB: cabeçalho JSON + dados (o download confere o formato no fim).
 const PAYLOAD = Buffer.from(Array.from({ length: 50_000 }, (_, i) => i % 251))
@@ -243,3 +244,16 @@ test('safetensors: aceita arquivo inteiro e recusa cortado ou com lixo', async (
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('PyPI: versão do servidor (ETag) diferente entre os pedaços; com o sha256 conferido no fim, o download passa', () =>
+  // O PyPI responde com uma ETag no começo do arquivo e outra no resto (o arquivo grande fica guardado em partes no servidor).
+  lab({ data: model(80 * 2 ** 20), hook: (n, { req, head }) => void (!/^bytes=0-/.test(req.headers.range ?? '') && (head.etag = '"outra"')) }, async ({ seen, url, dest }) => {
+    const sha256 = createHash('sha256').update(seen.data).digest('hex')
+    await fetchFile(url, dest, { sha256, pause: 5 })
+    assert.ok(readFileSync(dest).equals(seen.data))
+    rmSync(dest)
+    // sha256 errado: recusa e não deixa nada pela metade; sem sha256, a ETag diferente continua parando o download.
+    await assert.rejects(fetchFile(url, dest, { sha256: '0'.repeat(64), pause: 5 }), /corrupted|corrompido/)
+    assert.equal(existsSync(dest) || existsSync(`${dest}.part`), false)
+    await assert.rejects(fetchFile(url, dest, { pause: 5 }), /changed|mudou/)
+  }))

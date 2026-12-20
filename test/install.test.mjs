@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { torchArgs, wheelsIn } from '../src/engine/install.mjs'
+import { torchArgs, wheelSha, wheelsIn } from '../src/engine/install.mjs'
 
 test('AMD RX 9070 usa ROCm com o alvo da placa', () => {
   const args = torchArgs(['AMD Radeon RX 9070'], 'win32')
@@ -49,4 +49,11 @@ name = "torch"
 wheels = [{ url = "https://download-r2.pytorch.org/whl/cu130/torch-2.14.1%2Bcu130-cp313-cp313-win_amd64.whl", hashes = {} }]
 `
   assert.deepEqual(wheelsIn(lock).map(u => u.split('/').at(-1)), ['filelock-4-py3-none-any.whl', 'torch-2.14.1%2Bcu130-cp313-cp313-win_amd64.whl'])
+})
+
+test('pacote do PyTorch: o sha256 da lista do uv acompanha o endereço', () => {
+  const url = 'https://files.pythonhosted.org/packages/5b/52/ff/torch-2.16.0-cp313-cp313-manylinux_2_28_x86_64.whl'
+  const lock = `wheels = [{ url = "${url}", upload-time = 2026-12-17T15:31:30Z, size = 547190759, hashes = { sha256 = "4c4330ee8de55bd59ba1eef3b77fa1c3d4c5c9599e0ab57c9d26276e9e30b85e" } }]\nwheels = [{ url = "https://x/other.whl", hashes = {} }]`
+  assert.equal(wheelSha(lock, url), '4c4330ee8de55bd59ba1eef3b77fa1c3d4c5c9599e0ab57c9d26276e9e30b85e')
+  assert.equal(wheelSha(lock, 'https://x/other.whl'), undefined)
 })

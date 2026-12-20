@@ -2,6 +2,7 @@
 // Baixa arquivos grandes: em várias conexões ao mesmo tempo, retomando de onde parou e voltando sozinho quando a internet cai.
 // Medido em 2026-12-14 com um modelo de 8 GB do Hugging Face, numa placa de rede de 2,5 Gb (teto de ~270 MB/s): 1 conexão 42 MB/s,
 // 8 conexões 190 a 265 MB/s, 12 ou mais de 90 a 190 MB/s.
+import { createHash } from 'node:crypto'
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import path from 'node:path'
@@ -92,14 +93,29 @@ class Fatal extends Error {}
 
 /** @typedef {{ at: number, end: number }} Span de at (inclusive) até end (exclusive) */
 
+/** sha256 de um arquivo, lido em blocos (o PyTorch tem centenas de MB). @param {string} file */
+export function sha256Of(file) {
+  const hash = createHash('sha256')
+  const buf = Buffer.alloc(8 * 2 ** 20)
+  const fd = openSync(file, 'r')
+  try {
+    for (let n; (n = readSync(fd, buf, 0, buf.length, null)) > 0; ) hash.update(buf.subarray(0, n))
+  } finally {
+    closeSync(fd)
+  }
+  return hash.digest('hex')
+}
+
 /**
  * Baixa url para dest. Grava em "<dest>.part", com o mapa do que falta em "<dest>.part.json", e só renomeia no fim.
  * @param {string | URL} url @param {string} dest
- * @param {{ onProgress?: (p: Progress) => void, signal?: AbortSignal, check?: (part: string) => void, stall?: number, giveUp?: number, pause?: number }} [opts]
- *   check: confere o .part antes de virar o arquivo final; stall, giveUp e pause (primeira espera entre tentativas, ms): só os testes mudam
+ * @param {{ onProgress?: (p: Progress) => void, signal?: AbortSignal, check?: (part: string) => void, sha256?: string, stall?: number, giveUp?: number, pause?: number }} [opts]
+ *   check: confere o .part antes de virar o arquivo final; sha256: o arquivo inteiro é conferido por ele no fim, e a versão do
+ *   servidor (ETag) deixa de valer entre os pedaços (o PyPI responde com uma no começo do arquivo e outra no resto);
+ *   stall, giveUp e pause (primeira espera entre tentativas, ms): só os testes mudam
  * @returns {Promise<string>} dest
  */
-export async function fetchFile(url, dest, { onProgress = () => {}, signal, check = () => {}, stall = STALL, giveUp = GIVE_UP, pause = 1000 } = {}) {
+export async function fetchFile(url, dest, { onProgress = () => {}, signal, check = () => {}, sha256, stall = STALL, giveUp = GIVE_UP, pause = 1000 } = {}) {
   const name = path.basename(dest)
   const part = `${dest}.part`
   const map = `${part}.json`
@@ -244,7 +260,7 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
     try {
       const res = await ask(`${span.at}-${span.end - 1}`, w.signal)
       if (!res.headers.get('content-range')?.startsWith(`bytes ${span.at}-`) || !res.headers.get('content-range')?.endsWith(`/${total}`) || !res.body) throw new Error('unexpected range')
-      if (etag && res.headers.get('etag') !== etag) throw new Fatal(tr('The file {0} changed on the server during the download. Try again.', name))
+      if (etag && !sha256 && res.headers.get('etag') !== etag) throw new Fatal(tr('The file {0} changed on the server during the download. Try again.', name))
       /** @type {Uint8Array[]} */
       let batch = []
       let waiting = 0
@@ -343,6 +359,7 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
   /** Confere o .part e o promove a arquivo final. */
   function finish() {
     try {
+      if (sha256 && sha256Of(part) !== sha256.toLowerCase()) throw new Error(tr('The file {0} arrived corrupted.', name))
       check(part)
     } catch (err) {
       rmSync(part, { force: true }) // corrompido: o próximo download começa do zero
