@@ -87,6 +87,9 @@ export interface Entry {
   /** Carrossel: de qual carrossel e em que posição saiu. */
   carousel?: string
   slide?: number
+  /** Filme do Modo Diretor e o plano dele (folhas e lugares não têm plano). */
+  director?: string
+  shot?: number
   /** Onde ficou a cópia na pasta de resultados da pessoa (Salvar, ou salvar automaticamente). */
   saved?: string
   /** Editar: o que mudou (máscara cinza na pasta de entrada), para mostrar por cima do resultado. */
@@ -347,6 +350,50 @@ export interface CarouselSlide {
   /** Texto no alto, no meio ou embaixo; claro ou escuro sai sozinho do fundo. */
   place?: 'top' | 'middle' | 'bottom'
 }
+export type FilmFormat = '9:16' | '16:9'
+export type ShotSize = 'wide' | 'medium' | 'close' | 'extreme_close' | 'over_shoulder'
+export type Camera = 'static' | 'push_in' | 'pull_out' | 'pan_left' | 'pan_right' | 'tilt_up' | 'tilt_down' | 'tracking' | 'orbit' | 'handheld'
+export interface FilmMember {
+  id: string
+  name: string
+  look: string
+}
+export interface FilmShot {
+  seconds: number
+  size: ShotSize
+  camera: Camera
+  place: string
+  cast: string[]
+  action: string
+  beat: string
+  after: 'cut' | 'continue'
+}
+export interface FilmPlan {
+  title: string
+  logline: string
+  genre: string
+  look: string
+  cast: FilmMember[]
+  places: FilmMember[]
+  shots: FilmShot[]
+}
+/** Um filme do Modo Diretor (src/engine/director.mjs): o roteiro e o que já foi feito de cada etapa, por id ou por plano. */
+export interface FilmDoc {
+  id: string
+  idea: string
+  format: FilmFormat
+  seconds: number
+  plan: FilmPlan
+  /** Folha de cada personagem e imagem de cada lugar, por id. */
+  sheets: Record<string, string>
+  /** Primeiro quadro, aviso da conferência e vídeo de cada plano. */
+  frames: (string | null)[]
+  odd: (string | null)[]
+  clips: (string | null)[]
+  film?: string
+  seed: number
+  at?: number
+}
 export interface CarouselDoc {
   id: string
   title: string
@@ -547,6 +594,17 @@ declare global {
   carouselVideo(run: string, input: { carousel: string; slide: number; file: string; overlay: Uint8Array; scene: string; look?: string; format: CarouselFormat; seed?: number }): Promise<Entry>
   /** Cada slide comparado com a capa pelo modelo de visão; null sem modelo que vê no PC. */
   carouselCheck(input: { cover: string; slides: string[]; look?: string }): Promise<{ file: string; same: boolean; why: string }[] | null>
+  /** Modo Diretor: o roteiro do modelo local (src/engine/director.mjs). */
+  directorPlan(input: { idea: string; format: FilmFormat; seconds: number }): Promise<FilmPlan>
+  /** Folha (id), lugar (id) ou primeiro quadro de um plano (shot), na fila; from: o vídeo do plano anterior, que continua neste. */
+  directorStill(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; id?: string; shot?: number; sheets?: Record<string, string>; from?: string; seed?: number }): Promise<Entry>
+  /** O quadro conferido contra as folhas pelo modelo que vê; null sem modelo que vê no PC. */
+  directorCheck(input: { plan: FilmPlan; shot: number; frame: string; sheets: Record<string, string> }): Promise<{ ok: boolean; why: string } | null>
+  directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; seed?: number }): Promise<Entry>
+  directorFilm(run: string, input: { film: string; title: string; clips: string[] }): Promise<Entry>
+  films(): Promise<FilmDoc[]>
+  filmSave(input: { doc: FilmDoc }): Promise<void>
+  filmDelete(input: { id: string }): Promise<void>
   carouselBrand(): Promise<BrandKit | null>
   carouselBrandSave(input: { kit: BrandKit }): Promise<BrandKit>
   agents(): Promise<AgentsState>

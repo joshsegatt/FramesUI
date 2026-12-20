@@ -3855,7 +3855,8 @@ input[type='checkbox']:checked {
 }
 
 /* Os seletores do Carrossel com o desenho dos campos do app. */
-.carousel select {
+.carousel select,
+.director select {
   padding: 7px 28px 7px 10px;
   border: 0;
   border-radius: var(--r-s);
