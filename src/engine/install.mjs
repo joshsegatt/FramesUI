@@ -193,7 +193,9 @@ export function torchArgs(gpuNames, platform = process.platform) {
       'torchaudio==2.11.0.2+rocm10.0.0',
     ]
   }
-  return ['torch', 'torchvision', 'torchaudio']
+  // Sem placa compatível: no Windows o PyTorch padrão já é o do processador; no Linux o padrão é o da NVIDIA (uns 3 GB a mais), que
+  // nem liga sem o driver dela.
+  return platform === 'win32' ? ['torch', 'torchvision', 'torchaudio'] : ['torch', 'torchvision', 'torchaudio', '--index-url', 'https://download.pytorch.org/whl/cpu']
 }
 
 // Espaço para instalar e gerar a primeira imagem: motor e Python (~10 GB) mais um modelo atual (~6 a 12 GB).

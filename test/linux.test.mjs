@@ -29,6 +29,9 @@ test('PyTorch por sistema: AMD no Linux usa o ROCm oficial; Windows e NVIDIA com
   assert.ok(torchArgs(['AMD Radeon RX 9070'], 'win32').some(a => a.includes('rocm10')))
   assert.ok(torchArgs(['NVIDIA GeForce RTX 5070 Ti'], 'linux').includes('https://download.pytorch.org/whl/cu130'))
   assert.deepEqual(torchArgs(['NVIDIA GeForce RTX 5070 Ti'], 'linux'), torchArgs(['NVIDIA GeForce RTX 5070 Ti'], 'win32'))
+  // Sem placa: o PyTorch do processador (no Linux o padrão do PyPI é o da NVIDIA, que nem liga sem o driver).
+  assert.deepEqual(torchArgs(['Microsoft Corporation Basic Render Driver'], 'linux'), ['torch', 'torchvision', 'torchaudio', '--index-url', 'https://download.pytorch.org/whl/cpu'])
+  assert.deepEqual(torchArgs([], 'win32'), ['torch', 'torchvision', 'torchaudio'])
 })
 
 test('espaço livre: a raiz do disco no Windows; no Linux, a pasta mais perto que já existe', () => {
