@@ -467,7 +467,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                     draggable={!busy}
                     aria-pressed={shot?.i === i}
                     aria-busy={doing(`frame${i}`) || doing(`clip${i}`)}
-                    aria-label={`${tr('Shot {0}', num(i + 1))}: ${s.beat || s.action}`}
+                    aria-label={`${tr('Shot {0}', num(i + 1))}: ${s.beat || s.action}${doc.odd[i] ? `. ${tr('Check this frame: {0}', doc.odd[i]!)}` : ''}`}
                     onClick={() => setPick({ kind: 'shot', i })}
                     onDragStart={e => {
                       e.dataTransfer.effectAllowed = 'move'

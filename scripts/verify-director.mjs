@@ -107,6 +107,21 @@ try {
       const before = String(await js(`document.querySelectorAll('.desk-beat')[1].innerText`))
       await js(`document.querySelector('.desk-tools [aria-label="Mover para a direita"]').click()`)
       await waitFor('plano movido', `document.querySelectorAll('.desk-beat')[2].innerText === ${JSON.stringify(before)}`, 5)
+      // Arrastar o terceiro cartão para o começo (os mesmos eventos que o mouse manda).
+      const third = String(await js(`document.querySelectorAll('.desk-beat')[2].innerText`))
+      await js(`(() => {
+        const cards = document.querySelectorAll('.desk-card'), slots = document.querySelectorAll('.desk-slot'), data = new DataTransfer()
+        cards[2].dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: data }))
+        slots[0].dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: data }))
+      })()`)
+      await js(`document.querySelectorAll('.desk-slot')[0].dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }))`)
+      await waitFor('cartão arrastado', `document.querySelectorAll('.desk-beat')[0].innerText === ${JSON.stringify(third)}`, 5)
+      // E de volta, para a ordem conferida abaixo.
+      await js(`document.querySelector('.desk-card').click()`)
+      await js(`document.querySelector('.desk-tools [aria-label="Mover para a direita"]').click()`)
+      await js(`document.querySelectorAll('.desk-card')[1].click()`)
+      await js(`document.querySelector('.desk-tools [aria-label="Mover para a direita"]').click()`)
+      await waitFor('ordem de volta', `document.querySelectorAll('.desk-beat')[2].innerText === ${JSON.stringify(third)}`, 5)
       // Corte e continuação: a primeira ligação vira corte.
       await js(`document.querySelector('.desk-link').click()`)
       await waitFor('corte', `document.querySelector('.desk-link').dataset.after === 'cut'`, 5)
@@ -151,11 +166,16 @@ try {
   await shot('111-diretor-roteiro')
   for (let i = 0; i < 20 && !made; i++) {
     await new Promise(r => setTimeout(r, 300))
-    made =String(await js(`(async () => (await window.api.films())[0]?.id ?? '')()`))
+    made = String(await js(`(async () => (await window.api.films()).find(f => f.id !== 'verify-studio')?.id ?? '')()`))
   }
   fail(!!made, 'O filme deveria ser gravado em data/films.')
-  const doc = JSON.parse(readFileSync(path.join(data, 'films', `${made}.json`), 'utf8'))
-  fail(doc.plan.shots[0].camera === 'push_in', `A câmera trocada deveria ser gravada (está ${doc.plan.shots[0].camera}).`)
+  // A tela grava meio segundo depois da última mudança.
+  let camera = ''
+  for (let i = 0; i < 20 && camera !== 'push_in'; i++) {
+    await new Promise(r => setTimeout(r, 300))
+    camera = JSON.parse(readFileSync(path.join(data, 'films', `${made}.json`), 'utf8')).plan.shots[0].camera
+  }
+  fail(camera === 'push_in', `A câmera trocada deveria ser gravada (está ${camera}).`)
 
   // 2. O elenco.
   await click('.desk-next', '/Fazer o elenco/')
