@@ -18,8 +18,8 @@ test('NVIDIA usa CUDA, mesmo com vídeo integrado AMD', () => {
   assert.ok(!args.some(a => a.includes('rocm')))
 })
 
-test('sem placa conhecida usa o PyTorch padrão', () => {
-  assert.deepEqual(torchArgs([]), ['torch', 'torchvision', 'torchaudio'])
+test('sem placa conhecida no Windows usa o PyTorch padrão (no Linux, o do processador: linux.test.mjs)', () => {
+  assert.deepEqual(torchArgs([], 'win32'), ['torch', 'torchvision', 'torchaudio'])
 })
 
 test('primeira instalação: avisa falta de espaço e placa sem suporte antes de baixar', async () => {
