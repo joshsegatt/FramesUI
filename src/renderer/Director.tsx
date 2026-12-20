@@ -6,7 +6,8 @@
 // 4. Planos: cada quadro vira vídeo no Wan 2.2 5B, com o movimento de câmera do plano.
 // 5. Filme: os planos juntos, na ordem, num vídeo só.
 import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react'
-import { ArrowClockwiseIcon, FilmSlateIcon, SparkleIcon, TrashIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowClockwiseIcon, ArrowLeftIcon, FilmSlateIcon, SparkleIcon, TrashIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
+import { Studio, type StudioKey } from './Studio'
 import { newRun, type Run } from './queue'
 import { CAMERAS, FILM_FORMATS, MAX_FILM, MAX_SHOT, MIN_FILM, MIN_SHOT, SIZES } from '../engine/director.mjs'
 import { msg, num, tr, trn } from '../i18n.mjs'
@@ -45,9 +46,10 @@ const newId = () => crypto.randomUUID().slice(0, 12)
 const newSeed = () => Math.floor(Math.random() * 2 ** 31)
 const message = (err: unknown) => (err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err))
 
-// O filme aberto fica fora do componente: cada etapa leva minutos, e sair da página no meio não pode perder o que chega.
-type Work = { doc: FilmDoc | null; making: Set<string>; dirty: boolean }
-let work: Work = { doc: null, making: new Set(), dirty: false }
+// O filme aberto (e o studio escolhido) fica fora do componente: cada etapa leva minutos, e sair da página no meio não pode perder o
+// que chega.
+type Work = { doc: FilmDoc | null; studio: StudioKey | null; making: Set<string>; dirty: boolean }
+let work: Work = { doc: null, studio: null, making: new Set(), dirty: false }
 const listeners = new Set<() => void>()
 const setWork = (fn: (w: Work) => Work) => {
   const next = fn(work)
@@ -76,7 +78,7 @@ subscribe(() => {
 const continues = (plan: FilmPlan, i: number) => i > 0 && plan.shots[i - 1].after === 'continue'
 
 export function Director({ history, klein, enqueue, leave, onResults, onDownloadKlein }: Props) {
-  const { doc, making } = useSyncExternalStore(subscribe, () => work)
+  const { doc, studio, making } = useSyncExternalStore(subscribe, () => work)
   const [idea, setIdea] = useState('')
   const [format, setFormat] = useState<FilmFormat>('9:16')
   const [seconds, setSeconds] = useState(15)
@@ -88,7 +90,25 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     if (!doc) window.api.films().then(setSaved, () => {})
   }, [doc])
 
-  const open = (next: FilmDoc | null) => setWork(w => ({ ...w, doc: next, dirty: false }))
+  // Os filmes de hoje são todos do Cinema, o único studio pronto.
+  const open = (next: FilmDoc | null) => setWork(w => ({ ...w, doc: next, studio: next ? 'cinema' : w.studio, dirty: false }))
+  const home = () => setWork(w => ({ ...w, doc: null, studio: null, dirty: false }))
+
+  if (!doc && !studio)
+    return (
+      <section className="page director">
+        <Studio
+          films={saved}
+          known={known}
+          onPick={key => setWork(w => ({ ...w, studio: key }))}
+          onOpen={open}
+          onDelete={d => {
+            void window.api.filmDelete({ id: d.id })
+            setSaved(list => list.filter(x => x.id !== d.id))
+          }}
+        />
+      </section>
+    )
 
   async function write() {
     if (!idea.trim() || busy) return
@@ -237,7 +257,11 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     return (
       <section className="page director">
         <header>
-          <h1>{tr('Director')}</h1>
+          <button className="link studio-back" onClick={home}>
+            <ArrowLeftIcon size={14} />
+            {tr('Studio')}
+          </button>
+          <h1>{tr('Cinema')}</h1>
         </header>
         <div className="carousel-empty">
           <p>{tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', `${num(Math.round(klein.toGet / 1e8) / 10)} GB`)}</p>
@@ -260,7 +284,11 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   return (
     <section className="page director" data-format={doc?.format ?? format}>
       <header>
-        <h1>{tr('Director')}</h1>
+        <button className="link studio-back" onClick={home}>
+          <ArrowLeftIcon size={14} />
+          {tr('Studio')}
+        </button>
+        <h1>{tr('Cinema')}</h1>
         <span>{tr('From an idea to a short film: script, cast, storyboard, shots and the cut, on your computer.')}</span>
         {doc && (
           <button className="btn small" onClick={() => open(null)}>
@@ -306,31 +334,6 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
             <SparkleIcon size={16} weight="fill" />
             {busy === 'plan' ? tr('Writing the script…') : tr('Write the script')}
           </button>
-          {saved.length > 0 && (
-            <div className="carousel-saved">
-              <h2>{tr('Your films')}</h2>
-              <ul>
-                {saved.map(d => (
-                  <li key={d.id}>
-                    <button className="btn small" onClick={() => open(d)}>
-                      {d.plan.title} · {trn(d.plan.shots.length, '{0} shot', '{0} shots')}
-                    </button>
-                    <button
-                      className="btn small icon-only"
-                      onClick={() => {
-                        void window.api.filmDelete({ id: d.id })
-                        setSaved(list => list.filter(x => x.id !== d.id))
-                      }}
-                      aria-label={tr('Delete {0}', d.plan.title)}
-                      title={tr('Deletes the film; its pictures and videos stay in the History')}
-                    >
-                      <TrashIcon size={14} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
         </div>
       ) : (
         <div className="director-work">

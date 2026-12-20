@@ -225,7 +225,7 @@ const icons = {
 
 
 /** Abas de cima, na ordem em que aparecem. */
-const TABS: ('image' | 'video' | 'flow')[] = ['image', 'video', 'flow']
+const TABS: ('image' | 'video' | 'flow' | 'director')[] = ['image', 'video', 'flow', 'director']
 
 
 /** Foto do PC aberta na tela. */
@@ -1451,7 +1451,7 @@ export function App() {
   }
   const fill = (value: number, min: number, max: number) => ({ '--fill': `${((value - min) / (max - min)) * 100}%` }) as CSSProperties
   const homeActive = view === 'image' || view === 'video' || view === 'flow'
-  const tabIndex = ['image', 'video', 'flow'].indexOf(view)
+  const tabIndex = TABS.indexOf(view as (typeof TABS)[number])
 
   // "Copiar diagnóstico": em Ajustes e na tela de erro do motor (quando mais se precisa dele, Ajustes nem abre).
   const diagButton = (
@@ -2228,7 +2228,6 @@ export function App() {
             go('agent')
           })}
           {nav('carousel', tr('Carousel'), 'carousel')}
-          {nav('director', tr('Director'), 'director')}
           {nav('templates', tr('Templates'), 'templates')}
           {/* Rótulo de grupo, não título: o título da tela vem primeiro para quem navega pelos títulos. */}
           <p className="side-group" aria-hidden="true">
@@ -2322,12 +2321,12 @@ export function App() {
             </svg>
           </button>
         </div>
-        {/* Imagem, Vídeo e Fluxo: pílula no centro da janela; setas trocam o foco, Enter abre (abrir o Fluxo monta o editor). */}
+        {/* Imagem, Vídeo, Fluxo e Studio (o modo Diretor, contornado: é outro modo): pílula no centro da janela; setas trocam o foco, Enter abre (abrir o Fluxo monta o editor). */}
         <div
           className="tabs slide mode"
           role="tablist"
           aria-label={tr('Mode')}
-          style={{ '--i': tabIndex, '--n': 3 } as CSSProperties}
+          style={{ '--i': tabIndex, '--n': TABS.length } as CSSProperties}
           data-none={tabIndex < 0 || undefined}
           onKeyDown={e => {
             const keys = { ArrowLeft: -1, ArrowRight: 1, Home: -9, End: 9 } as Record<string, number>
@@ -2348,9 +2347,10 @@ export function App() {
               tabIndex={view === key || (tabIndex < 0 && k === 0) ? 0 : -1}
               onClick={() => switchTo(key)}
               disabled={key === 'flow' && !boot}
+              data-studio={key === 'director' || undefined}
             >
               <NavIcon name={key} />
-              {{ image: tr('Image'), video: tr('Video'), flow: tr('Workflow') }[key]}
+              {{ image: tr('Image'), video: tr('Video'), flow: tr('Workflow'), director: tr('Studio') }[key]}
             </button>
           ))}
         </div>

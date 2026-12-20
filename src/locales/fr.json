@@ -1227,7 +1227,6 @@
   "Check this frame: {0}": "Vérifiez cette image : {0}",
   "Close-up": "Gros plan",
   "Deletes the film; its pictures and videos stay in the History": "Supprime le film ; ses images et vidéos restent dans l’Historique",
-  "Director": "Réalisateur",
   "Director: film": "Réalisateur : film",
   "Director: shot {0}": "Réalisateur : plan {0}",
   "Director: video of shot {0}": "Réalisateur : vidéo du plan {0}",
@@ -1278,10 +1277,20 @@
   "Wide": "Plan large",
   "Write the script": "Écrire le scénario",
   "Writing the script…": "Écriture du scénario…",
-  "Your films": "Vos films",
   "e.g. a lone astronaut finds a glowing door in the desert and steps through it": "ex. : une astronaute seule trouve une porte lumineuse dans le désert et la franchit",
   "{0} shots": {
     "one": "{0} plan",
     "other": "{0} plans"
-  }
+  },
+  "Short drama": "Drama court",
+  "Ad": "Publicité",
+  "Beta": "Bêta",
+  "Coming soon": "Bientôt",
+  "Your projects": "Vos projets",
+  "Film ready": "Film prêt",
+  "A short film from one idea, with the same characters in every shot.": "Un court métrage à partir d’une idée, avec les mêmes personnages dans chaque plan.",
+  "Your story drawn as anime, frame by frame.": "Votre histoire dessinée en anime, image par image.",
+  "Vertical episodes with characters that come back.": "Des épisodes verticaux avec des personnages récurrents.",
+  "A product in motion, from one photo.": "Un produit en mouvement, à partir d’une photo.",
+  "Direct a film on your computer: pick a studio, write the idea, and approve every shot before it is filmed.": "Réalisez un film sur votre ordinateur : choisissez un studio, écrivez l’idée et validez chaque plan avant qu’il soit tourné."
 }

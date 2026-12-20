@@ -1227,7 +1227,6 @@
   "Check this frame: {0}": "Prüfe dieses Bild: {0}",
   "Close-up": "Nahaufnahme",
   "Deletes the film; its pictures and videos stay in the History": "Löscht den Film; seine Bilder und Videos bleiben im Verlauf",
-  "Director": "Regie",
   "Director: film": "Regie: Film",
   "Director: shot {0}": "Regie: Einstellung {0}",
   "Director: video of shot {0}": "Regie: Video von Einstellung {0}",
@@ -1278,10 +1277,20 @@
   "Wide": "Totale",
   "Write the script": "Drehbuch schreiben",
   "Writing the script…": "Drehbuch wird geschrieben…",
-  "Your films": "Deine Filme",
   "e.g. a lone astronaut finds a glowing door in the desert and steps through it": "z. B. eine einsame Astronautin findet in der Wüste eine leuchtende Tür und geht hindurch",
   "{0} shots": {
     "one": "{0} Einstellung",
     "other": "{0} Einstellungen"
-  }
+  },
+  "Short drama": "Kurzdrama",
+  "Ad": "Werbung",
+  "Beta": "Beta",
+  "Coming soon": "Bald verfügbar",
+  "Your projects": "Deine Projekte",
+  "Film ready": "Film fertig",
+  "A short film from one idea, with the same characters in every shot.": "Ein Kurzfilm aus einer Idee, mit denselben Figuren in jeder Einstellung.",
+  "Your story drawn as anime, frame by frame.": "Deine Geschichte als Anime gezeichnet, Bild für Bild.",
+  "Vertical episodes with characters that come back.": "Hochformat-Episoden mit wiederkehrenden Figuren.",
+  "A product in motion, from one photo.": "Ein Produkt in Bewegung, aus einem Foto.",
+  "Direct a film on your computer: pick a studio, write the idea, and approve every shot before it is filmed.": "Dreh einen Film auf deinem Computer: Wähle ein Studio, schreib die Idee und gib jede Einstellung frei, bevor sie gedreht wird."
 }

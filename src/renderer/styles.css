@@ -785,7 +785,7 @@ h2 {
   position: absolute;
   left: 50%; /* a barra cruza a janela inteira: o centro é o da janela */
   translate: -50% 0;
-  grid-template-columns: repeat(3, minmax(112px, 1fr)); /* iguais, na largura do idioma mais comprido */
+  grid-template-columns: repeat(4, minmax(112px, 1fr)); /* iguais, na largura do idioma mais comprido */
   height: 40px;
   padding: 4px;
   border-radius: 99px;

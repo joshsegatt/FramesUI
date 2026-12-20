@@ -1207,7 +1207,6 @@
   "Check this frame: {0}": "请检查这一帧：{0}",
   "Close-up": "特写",
   "Deletes the film; its pictures and videos stay in the History": "删除影片；其中的图片和视频仍保留在历史记录中",
-  "Director": "导演",
   "Director: film": "导演：成片",
   "Director: shot {0}": "导演：镜头 {0}",
   "Director: video of shot {0}": "导演：镜头 {0} 的视频",
@@ -1258,9 +1257,19 @@
   "Wide": "全景",
   "Write the script": "写剧本",
   "Writing the script…": "正在写剧本…",
-  "Your films": "你的影片",
   "e.g. a lone astronaut finds a glowing door in the desert and steps through it": "例如：一位孤独的宇航员在沙漠中发现一扇发光的门并走了进去",
   "{0} shots": {
     "other": "{0} 个镜头"
-  }
+  },
+  "Short drama": "短剧",
+  "Ad": "广告",
+  "Beta": "测试版",
+  "Coming soon": "即将推出",
+  "Your projects": "你的项目",
+  "Film ready": "影片已完成",
+  "A short film from one idea, with the same characters in every shot.": "一个想法就能拍成短片，每个镜头里的角色都保持一致。",
+  "Your story drawn as anime, frame by frame.": "把你的故事画成动漫，一帧一帧。",
+  "Vertical episodes with characters that come back.": "竖屏剧集，角色反复登场。",
+  "A product in motion, from one photo.": "一张照片，让产品动起来。",
+  "Direct a film on your computer: pick a studio, write the idea, and approve every shot before it is filmed.": "在你的电脑上导演一部影片：选择影棚，写下想法，每个镜头拍摄前都由你确认。"
 }
