@@ -229,7 +229,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   function dropShot(i: number) {
     if (!doc || doc.plan.shots.length <= 2) return
     const drop = <T,>(l: T[]) => l.filter((_, k) => k !== i)
-    patch(doc.id, x => ({ ...x, plan: { ...x.plan, shots: drop(x.plan.shots).map((s, k, all) => (k === all.length - 1 ? { ...s, after: 'cut' } : s)) }, frames: drop(x.frames), odd: drop(x.odd), clips: drop(x.clips), film: undefined }))
+    // O plano antes do tirado continuava nele: só continua no seguinte se for o mesmo lugar.
+    patch(doc.id, x => ({ ...x, plan: { ...x.plan, shots: drop(x.plan.shots).map((s, k, all) => (s.after === 'continue' && all[k + 1]?.place !== s.place ? { ...s, after: 'cut' } : s)) }, frames: drop(x.frames), odd: drop(x.odd), clips: drop(x.clips), film: undefined }))
   }
 
   if (klein?.missing)
@@ -375,13 +376,13 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
             <div className="director-step-head">
               <h3 id="director-shots">{tr('Shots')}</h3>
               <p>{tr('The first frame of each shot comes from the cast; then each frame becomes video with its camera move.')}</p>
-              {castReady && !framesReady && (
+              {castReady && !framesReady && making.size === 0 && (
                 <button className="btn primary" onClick={() => void makeFrames()} disabled={making.size > 0 || !!busy}>
                   <SparkleIcon size={16} weight="fill" />
                   {tr('Make the storyboard')}
                 </button>
               )}
-              {castReady && framesReady && !clipsReady && (
+              {castReady && framesReady && !clipsReady && making.size === 0 && (
                 <button className="btn primary" onClick={() => void makeClips()} disabled={making.size > 0 || !!busy} aria-busy={busy === 'clips'}>
                   <FilmSlateIcon size={16} weight="fill" />
                   {busy === 'clips' ? tr('Filming the shots…') : tr('Film the shots')}

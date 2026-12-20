@@ -2661,8 +2661,8 @@ async function filmPlan(raw, english) {
     places: await Promise.all((Array.isArray(p.places) ? p.places : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look) }))),
     shots: await Promise.all(p.shots.map(async (/** @type {any} */ s) => ({ ...s, action: await en(s?.action) }))),
   }
-  const total = fixed.shots.reduce((/** @type {number} */ n, /** @type {any} */ s) => n + (Number(s?.seconds) || 0), 0)
-  const read = readDirector(JSON.stringify(fixed), { seconds: total, english: !!english })
+  // A soma não é conferida de novo: a pessoa pode ter mudado os segundos de cada plano.
+  const read = readDirector(JSON.stringify(fixed), { seconds: 0, english: !!english })
   if (!read.plan) throw new Error(tr('This shot list has a problem: {0}', (read.errors ?? [read.refused]).join(' ')))
   return read.plan
 }
@@ -2770,7 +2770,7 @@ createAction(
     const file = outputs.find(o => o.type === 'output' && !o.subfolder)
     if (!file) throw new Error(tr('The engine finished without returning an image.'))
     /** @type {Entry} */
-    const entry = { file: file.filename, prompt, seed, steps: EDIT_STEPS, cfg: 0, model: input?.from ? 'Wan 2.2 5B' : EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: ENGINE_ID, director: String(input.film).slice(0, 40), ...(shot ? { shot: n } : {}) }
+    const entry = { file: file.filename, prompt, seed, steps: input?.from ? 0 : EDIT_STEPS, cfg: 0, model: input?.from ? 'Wan 2.2 5B' : EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: ENGINE_ID, director: String(input.film).slice(0, 40), ...(shot ? { shot: n } : {}) }
     addHistory([entry])
     return entry
   },

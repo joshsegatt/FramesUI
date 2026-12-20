@@ -120,3 +120,11 @@ test('diretor: a conferência lê o roteiro como a pessoa escreveu, sem pedir in
   const unsafe = { ...pt, shots: [{ ...pt.shots[0], action: 'Mara lies naked on the sand' }, good.shots[1]] }
   assert.match(String(readDirector(JSON.stringify(unsafe), { seconds: 7, english: false }).errors), /must stay safe/)
 })
+
+test('diretor: id do modelo fora de ordem aponta para o personagem certo; soma não conferida no roteiro editado', () => {
+  const swapped = { ...good, cast: [{ id: 'c2', name: 'Ana', look: good.cast[0].look }, { id: 'c1', name: 'Bo', look: 'a tall old man with a white beard and a long gray coat' }], shots: good.shots.map(s => ({ ...s, cast: ['c2'] })) }
+  const r = readDirector(JSON.stringify(swapped), { seconds: 12 })
+  assert.deepEqual(r.plan?.shots[0].cast, ['c1'], 'o "c2" do modelo é a Ana, o primeiro da lista')
+  const long = { ...good, shots: [...good.shots, ...good.shots, ...good.shots].map(s => ({ ...s, seconds: 5, after: 'cut' })) }
+  assert.ok(readDirector(JSON.stringify(long), { seconds: 0 }).plan, '45 s editados pela pessoa passam')
+})

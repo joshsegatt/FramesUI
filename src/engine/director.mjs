@@ -107,7 +107,7 @@ const WORDS_ON_SCREEN = /["“”«»]|\b(text|words?|letters?|title|captions?|s
 
 /**
  * Lê e confere o roteiro: os problemas voltam em inglês para o modelo corrigir (como no Agente e no Carrossel).
- * @param {unknown} answer @param {{ seconds: number, english?: boolean }} s
+ * @param {unknown} answer @param {{ seconds: number, english?: boolean }} s seconds: 0 não confere a soma (o roteiro já editado pela pessoa)
  *   english: false não confere o idioma (a conferência do quadro lê o roteiro como a pessoa escreveu; a segurança continua)
  * @returns {{ plan: FilmPlan, errors?: undefined, refused?: undefined } | { plan?: undefined, errors: string[], refused?: undefined } | { plan?: undefined, errors?: undefined, refused: string }}
  */
@@ -145,8 +145,15 @@ export function readDirector(answer, { seconds, english: inEnglish = true }) {
   const cast = members(raw?.cast, 'c', MAX_CAST, 'Character')
   const places = members(raw?.places, 'p', MAX_PLACES, 'Place')
   if (!places.length) errors.push(`"places" must have 1 to ${MAX_PLACES} places.`)
-  /** O id que o modelo usou (ou o da posição) -> o id do app. @param {{ id: string, said: string }[]} list */
-  const ids = list => new Map(/** @type {[string, string][]} */ (list.flatMap(m => [[m.said, m.id], [m.id, m.id]])).filter(([k]) => k))
+  /**
+   * O id que o modelo usou -> o id do app; só sem ele, o id do app (roteiro já gravado). Num Map só, o "c2" do modelo (o 1º da lista)
+   * era sobrescrito pelo "c2" do app (o 2º). @param {{ id: string, said: string }[]} list
+   */
+  const ids = list => {
+    const said = new Map(list.filter(m => m.said).map(m => [m.said, m.id]))
+    const own = new Set(list.map(m => m.id))
+    return { get: (/** @type {string} */ k) => said.get(k) ?? (own.has(k) ? k : undefined) }
+  }
   const castIds = ids(cast)
   const placeIds = ids(places)
   const list = Array.isArray(raw?.shots) ? raw.shots.slice(0, MAX_SHOTS) : []
@@ -185,7 +192,7 @@ export function readDirector(answer, { seconds, english: inEnglish = true }) {
   })
   const total = shots.reduce((sum, s) => sum + s.seconds, 0)
   // A soma pode passar um pouco do pedido; muito longe, volta ao modelo.
-  if (shots.length >= 2 && (total < seconds * 0.7 || total > Math.min(MAX_FILM, seconds * 1.3) + 1)) errors.push(`The shots add up to ${total} seconds; they must add up to about ${seconds}.`)
+  if (shots.length >= 2 && seconds > 0 && (total < seconds * 0.7 || total > Math.min(MAX_FILM, seconds * 1.3) + 1)) errors.push(`The shots add up to ${total} seconds; they must add up to about ${seconds}.`)
   if (errors.length) return { errors }
   const genre = GENRES.includes(raw?.genre) ? raw.genre : 'drama'
   const clean = (/** @type {{ id: string, name: string, look: string }[]} */ l) => l.map(({ id, name, look }) => ({ id, name, look }))
