@@ -294,7 +294,10 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
   const unpacked = (...parts) => path.join(import.meta.dirname, '..', ...parts).replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`)
   // AppImage: o app roda de uma pasta montada que muda a cada abertura. A ponte e a CLI vão para uma pasta fixa do perfil (copiadas a
   // cada abertura, para acompanhar as versões) e rodam pelo arquivo .AppImage, que não muda de lugar.
-  const runner = () => {
+  /** @type {{ exe: string, script: (...parts: string[]) => string } | null} */
+  let ran = null
+  const runner = () => (ran ??= copyRunner())
+  const copyRunner = () => {
     if (!process.env.APPIMAGE) return { exe: process.execPath, script: unpacked }
     const root = path.join(userData, 'bin')
     for (const sub of ['mcp', 'cli']) {

@@ -60,6 +60,10 @@ if (missing.length) fail(`o instalador não gerou: ${missing.join(', ')}`)
 copyFileSync(files[0], fixed)
 run('gh', ['release', 'create', tag, ...files, fixed, '--draft', '--target', commit, '--title', `FramesUI ${version}`, '--generate-notes'])
 // O AppImage só sai de uma máquina Linux: o GitHub gera os instaladores do Linux e sobe no mesmo rascunho.
-run('gh', ['workflow', 'run', 'linux-release.yml', '--ref', 'main', '-f', `tag=${tag}`, '-f', `commit=${commit}`])
+try {
+  run('gh', ['workflow', 'run', 'linux-release.yml', '--ref', 'main', '-f', `tag=${tag}`, '-f', `commit=${commit}`])
+} catch {
+  console.log(`\nO rascunho do Windows foi criado, mas os instaladores do Linux não começaram. Rode à mão:\n  gh workflow run linux-release.yml --ref main -f tag=${tag} -f commit=${commit}`)
+}
 console.log(`\nRascunho ${tag} criado (ninguém vê ainda). Os instaladores do Linux entram nele em uns 10 minutos (linux-release.yml).`)
 console.log('Teste os instaladores e publique no GitHub quando aprovar.')
