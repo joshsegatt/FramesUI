@@ -52,3 +52,10 @@ test('diagnóstico sem nome com acento, barra dobrada do Python nem nome curto d
   // Sem pasta de usuário conhecida, ainda tira o trecho de pasta.
   assert.doesNotMatch(redact('em C:/Users/Bia/Frames', ''), /Bia/)
 })
+
+test('diagnóstico no Linux: a pasta /home/<nome> e o nome solto saem', () => {
+  const out = redact('erro em /home/maria/Frames/engine; abriu maria; outro /home/bia/x', '/home/maria')
+  assert.doesNotMatch(out, /maria|bia/)
+  assert.match(out, /erro em ~\/Frames\/engine/)
+  assert.match(out, /\/home\/<user>\/x/)
+})

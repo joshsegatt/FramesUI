@@ -29,11 +29,14 @@ export function redact(text, homedir) {
   if (homedir) {
     out = out.replace(new RegExp(escape(homedir), 'gi'), '~').replace(new RegExp(escape(homedir.replace(/\\/g, '/')), 'gi'), '~')
   }
-  // Qualquer pasta de usuário do Windows, em qualquer forma: C:\Users\X, C:\\Users\\X (Python), C:/Users/X e o nome curto (JOSHSE~1).
-  out = out.replace(/([A-Za-z]:(?:\\{1,2}|\/)Users(?:\\{1,2}|\/))[^\\/'"\s]+/gi, '$1<user>')
+  // Qualquer pasta de usuário do Windows, em qualquer forma: C:\Users\X, C:\\Users\\X (Python), C:/Users/X e o nome curto (JOSHSE~1);
+  // e a do Linux, /home/X.
+  out = out.replace(/([A-Za-z]:(?:\\{1,2}|\/)Users(?:\\{1,2}|\/))[^\\/'"\s]+/gi, '$1<user>').replace(/(\/home\/)[^/'"\s]+/g, '$1<user>')
   if (!homedir) return out
-  // O nome solto, com limite de palavra que entende acento (André, José): o \b comum só conhece letras sem acento.
-  const user = path.basename(homedir)
+  // O nome solto, com limite de palavra que entende acento (André, José): o \b comum só conhece letras sem acento. O nome sai pelas
+  // duas barras (path.basename do Linux não corta a barra do Windows, e vice-versa).
+  const user = homedir.split(/[\\/]/).filter(Boolean).pop() ?? ''
+  if (!user) return out
   return out.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${escape(user)}(?![\\p{L}\\p{N}_])`, 'giu'), '<user>')
 }
 

@@ -39,7 +39,8 @@ export function parseSettings(text, langs) {
     best: s.best === true,
     mcp: s.mcp === true,
     agentWeb: s.agentWeb === true,
-    library: typeof s.library === 'string' && /^([a-zA-Z]:[\\/]|\\\\)/.test(s.library) ? s.library.slice(0, 500) : '',
+    // Caminho absoluto: C:\ ou \\servidor no Windows, /home/... no Linux.
+    library: typeof s.library === 'string' && (process.platform === 'win32' ? /^([a-zA-Z]:[\\/]|\\\\)/ : /^\//).test(s.library) ? s.library.slice(0, 500) : '',
     autoSave: s.autoSave !== false,
     byMonth: s.byMonth !== false,
   }

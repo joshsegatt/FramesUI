@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { torchArgs, wheelsIn } from '../src/engine/install.mjs'
+import { torchArgs, wheelSha, wheelsIn } from '../src/engine/install.mjs'
 
 test('AMD RX 9070 usa ROCm com o alvo da placa', () => {
-  const args = torchArgs(['AMD Radeon RX 9070'])
+  const args = torchArgs(['AMD Radeon RX 9070'], 'win32')
   assert.ok(args.includes('torch[device-gfx1201]==2.13.0+rocm10.0.0'))
   assert.ok(args.includes('https://stable.repo.amd.com/rocm/whl-next/'))
 })
 
 test('AMD fora da tabela instala todos os alvos', () => {
-  assert.ok(torchArgs(['AMD Radeon RX 6800 XT']).includes('torch[device-all]==2.13.0+rocm10.0.0'))
+  assert.ok(torchArgs(['AMD Radeon RX 6800 XT'], 'win32').includes('torch[device-all]==2.13.0+rocm10.0.0'))
 })
 
 test('NVIDIA usa CUDA, mesmo com vídeo integrado AMD', () => {
@@ -18,8 +18,8 @@ test('NVIDIA usa CUDA, mesmo com vídeo integrado AMD', () => {
   assert.ok(!args.some(a => a.includes('rocm')))
 })
 
-test('sem placa conhecida usa o PyTorch padrão', () => {
-  assert.deepEqual(torchArgs([]), ['torch', 'torchvision', 'torchaudio'])
+test('sem placa conhecida no Windows usa o PyTorch padrão (no Linux, o do processador: linux.test.mjs)', () => {
+  assert.deepEqual(torchArgs([], 'win32'), ['torch', 'torchvision', 'torchaudio'])
 })
 
 test('primeira instalação: avisa falta de espaço e placa sem suporte antes de baixar', async () => {
@@ -49,4 +49,11 @@ name = "torch"
 wheels = [{ url = "https://download-r2.pytorch.org/whl/cu130/torch-2.14.1%2Bcu130-cp313-cp313-win_amd64.whl", hashes = {} }]
 `
   assert.deepEqual(wheelsIn(lock).map(u => u.split('/').at(-1)), ['filelock-4-py3-none-any.whl', 'torch-2.14.1%2Bcu130-cp313-cp313-win_amd64.whl'])
+})
+
+test('pacote do PyTorch: o sha256 da lista do uv acompanha o endereço', () => {
+  const url = 'https://files.pythonhosted.org/packages/5b/52/ff/torch-2.16.0-cp313-cp313-manylinux_2_28_x86_64.whl'
+  const lock = `wheels = [{ url = "${url}", upload-time = 2026-12-17T15:31:30Z, size = 547190759, hashes = { sha256 = "4c4330ee8de55bd59ba1eef3b77fa1c3d4c5c9599e0ab57c9d26276e9e30b85e" } }]\nwheels = [{ url = "https://x/other.whl", hashes = {} }]`
+  assert.equal(wheelSha(lock, url), '4c4330ee8de55bd59ba1eef3b77fa1c3d4c5c9599e0ab57c9d26276e9e30b85e')
+  assert.equal(wheelSha(lock, 'https://x/other.whl'), undefined)
 })

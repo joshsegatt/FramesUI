@@ -35,11 +35,13 @@
 
 **[Get the installer from the releases page](https://github.com/joshsegatt/FramesUI/releases/latest)** and open `FramesUI-Setup-<version>.exe`.
 
+**Linux (beta):** the same page has an AppImage (`chmod +x` and open it; it updates itself) and a `.deb` for Ubuntu and Debian (`sudo apt install ./FramesUI-<version>-amd64.deb`). See [Install on Linux](https://joshsegatt.github.io/FramesUI/guide/install#linux).
+
 The first time it opens, FramesUI installs everything the engine needs (Python, PyTorch for your card and the libraries) and shows which step it is on. You do not need anything installed beforehand.
 
 **What you need**
 
-- Windows 10 or 11, 64-bit.
+- Windows 10 or 11, 64-bit, or Linux on a 64-bit PC (beta).
 - An **NVIDIA** (GeForce RTX or GTX) or **AMD** (Radeon RX 7000 or 9000) graphics card.
 - About **25 GB free**: the engine takes close to 10 GB, and each image model 6 to 12 GB.
 

@@ -3,6 +3,7 @@
   "version": "0.13.0",
   "description": "FramesUI: desktop app for AI image and video generation on your own computer",
   "license": "GPL-3.0-only",
+  "homepage": "https://framesui.org",
   "private": true,
   "type": "module",
   "main": "src/main.mjs",
@@ -31,6 +32,7 @@
     "eval:carousel": "node scripts/eval-carousel.mjs",
     "icons": "electron scripts/build-icons.mjs",
     "dist": "vite build && electron-builder --win --publish never",
+    "dist:linux": "vite build && electron-builder --linux --publish never",
     "release": "node scripts/release.mjs"
   },
   "devDependencies": {
@@ -74,6 +76,7 @@
       "src/renderer/flow/import.mjs",
       "licenses/**",
       "build/icon.ico",
+      "build/icon.png",
       "package.json",
       "!**/*.map"
     ],
@@ -92,6 +95,33 @@
         }
       ],
       "icon": "build/icon.ico"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Graphics",
+      "executableName": "framesui",
+      "synopsis": "AI images and video on your own computer",
+      "maintainer": "FramesUI <https://github.com/joshsegatt/FramesUI>"
+    },
+    "appImage": {
+      "artifactName": "FramesUI-${version}-x86_64.AppImage"
+    },
+    "deb": {
+      "artifactName": "FramesUI-${version}-amd64.deb"
     },
     "nsis": {
       "oneClick": false,

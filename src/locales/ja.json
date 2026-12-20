@@ -1195,5 +1195,7 @@
   "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Ctrl+Z undoes": "ワークフローをドロップで開く ·「/」でノード追加 · Shift + ドラッグで選択 · Ctrl+G でグループ化 · Ctrl+B でスキップ · Ctrl+M でミュート · Ctrl+Z で元に戻す",
   "This workflow uses {0} models that are not on this computer.": {
     "other": "このワークフローは、このコンピューターにないモデルを {0} 個使います。"
-  }
+  },
+  "Processor": "プロセッサー",
+  "{0} / {1} GB of memory": "メモリ {0} / {1} GB"
 }

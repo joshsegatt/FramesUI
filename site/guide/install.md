@@ -1,14 +1,14 @@
 ---
-description: What you need to run FramesUI, how to install it on Windows, and what happens the first time it opens.
+description: What you need to run FramesUI, how to install it on Windows or Linux, and what happens the first time it opens.
 ---
 
 # Install
 
-FramesUI installs like any Windows app. The first time it opens, it also sets up the engine that makes the images, with no steps for you to follow.
+FramesUI installs like any app on Windows, and on Linux as an AppImage or a .deb package. The first time it opens, it also sets up the engine that makes the images, with no steps for you to follow.
 
 ## What you need
 
-- **Windows 10 or 11**, 64-bit.
+- **Windows 10 or 11**, 64-bit, or **Linux** on a 64-bit PC (see [Linux](#linux) below).
 - A graphics card: **NVIDIA** GeForce RTX or GTX, or **AMD** Radeon RX 7000 or 9000.
 - About **25 GB of free space**. The engine takes close to 10 GB, and each image model takes 5 to 20 GB more.
 
@@ -26,6 +26,22 @@ You can still click **Install anyway**. The engine then runs on the processor: i
 ::: warning Windows protected your PC
 The installer is not digitally signed yet, so Windows may show this screen. Click **More info**, then **Run anyway**. Only do this with a file you downloaded from the release page above.
 :::
+
+## Linux
+
+Linux support is new (beta). Two packages come with each version:
+
+- **AppImage**: download `FramesUI-<version>-x86_64.AppImage`, make it executable (`chmod +x FramesUI-*.AppImage`) and open it. It updates itself, like on Windows.
+- **.deb** (Ubuntu, Debian, Mint, Pop!_OS): download it and install with `sudo apt install ./FramesUI-*.deb`. FramesUI appears in the app menu, and the `framesui` command is ready in the terminal. Updates come from the next `.deb`.
+
+What the card needs on Linux:
+
+- **NVIDIA**: the proprietary driver, so that `nvidia-smi` works in a terminal.
+- **AMD** Radeon RX 7000 or 9000: the driver that comes with the system. FramesUI installs PyTorch with ROCm for you.
+
+Without a supported card, the engine runs on the processor, and the bottom of the sidebar shows **Processor** and the computer's memory instead of the card.
+
+The engine, the models and everything you make go to `~/Frames`. To use another place, set `FRAMES_HOME` before opening FramesUI.
 
 ## The first time it opens
 

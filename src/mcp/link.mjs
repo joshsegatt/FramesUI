@@ -1,11 +1,12 @@
 // @ts-check
-// Ligação entre o FramesUI aberto e a ponte do MCP (src/mcp/stdio.mjs): um named pipe do Windows e um token guardado na pasta de
-// configurações da pessoa (userData, em %APPDATA%: só ela lê). Nada escuta na rede.
+// Ligação entre o FramesUI aberto e a ponte do MCP (src/mcp/stdio.mjs): um named pipe no Windows (um socket do sistema no Linux) e
+// um token guardado na pasta de configurações da pessoa (userData: só ela lê). Nada escuta na rede.
 // O token nunca passa pelo pipe: cada lado prova que o conhece (HMAC sobre números novos dos dois lados), então um programa que
 // abra o pipe antes do FramesUI não aprende o token nem engana a ponte, e quem não tem o token não passa do primeiro passo.
 // Só módulos do Node: a ponte roda com o executável do app em modo Node, fora do pacote (asarUnpack).
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 
@@ -14,8 +15,15 @@ export const PROTOCOL = 'framesui-mcp/1'
 export const MAX_LINE = 64 * 2 ** 20
 const HANDSHAKE_MS = 5000
 
-/** Pipe por perfil e por pessoa: a pasta de configurações entra no nome. @param {string} userData */
-export const pipeName = userData => `\\\\.\\pipe\\framesui-mcp-${createHash('sha256').update(path.resolve(userData).toLowerCase()).digest('hex').slice(0, 16)}`
+/**
+ * Pipe por perfil e por pessoa: a pasta de configurações entra no nome. No Linux, um socket na pasta de execução da pessoa
+ * ($XDG_RUNTIME_DIR, que só ela abre; sem ela, a pasta temporária, e aí quem não tem o token não passa do primeiro passo).
+ * @param {string} userData @param {NodeJS.Platform} [platform]
+ */
+export const pipeName = (userData, platform = process.platform) => {
+  const id = `framesui-mcp-${createHash('sha256').update(path.resolve(userData).toLowerCase()).digest('hex').slice(0, 16)}`
+  return platform === 'win32' ? `\\\\.\\pipe\\${id}` : path.join(process.env.XDG_RUNTIME_DIR || os.tmpdir(), `${id}.sock`)
+}
 /** @param {string} userData */
 export const tokenFile = userData => path.join(userData, 'mcp-token')
 
@@ -46,21 +54,23 @@ const same = (a, b) => typeof a === 'string' && a.length === b.length && timingS
  * @param {import('node:net').Socket} socket @param {(msg: unknown) => void} onMessage @param {(err: Error) => void} onError
  */
 export function readLines(socket, onMessage, onError) {
-  let buffer = ''
+  // O que chegou da linha ainda aberta, em pedaços: só vira um texto quando a linha fecha. Emendar a cada pedaço e procurar a
+  // quebra no texto todo obrigava o Node a remontar a mensagem inteira a cada vez (64 MB em milhares de pedaços levavam 12 s).
+  /** @type {string[]} */
+  let parts = []
+  let size = 0
   let stopped = false
   // Um caractere de vários bytes (é, 日) pode vir partido entre dois pedaços: o decodificador guarda a metade até o resto chegar.
   const utf8 = new StringDecoder('utf8')
   const onData = (/** @type {Buffer | string} */ chunk) => {
     if (stopped) return
-    buffer += typeof chunk === 'string' ? chunk : utf8.write(chunk)
-    if (buffer.length > MAX_LINE && !buffer.includes('\n')) {
-      socket.off('data', onData)
-      return onError(new Error('Message too large.'))
-    }
+    let text = typeof chunk === 'string' ? chunk : utf8.write(chunk)
     let end
-    while (!stopped && (end = buffer.indexOf('\n')) >= 0) {
-      const line = buffer.slice(0, end).trim()
-      buffer = buffer.slice(end + 1)
+    while (!stopped && (end = text.indexOf('\n')) >= 0) {
+      const line = (parts.join('') + text.slice(0, end)).trim()
+      parts = []
+      size = 0
+      text = text.slice(end + 1)
       if (!line) continue
       let msg
       try {
@@ -70,6 +80,13 @@ export function readLines(socket, onMessage, onError) {
         return onError(new Error('Invalid message.'))
       }
       onMessage(msg)
+    }
+    if (stopped || !text) return
+    parts.push(text)
+    size += text.length
+    if (size > MAX_LINE) {
+      socket.off('data', onData)
+      onError(new Error('Message too large.'))
     }
   }
   socket.on('data', onData)

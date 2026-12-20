@@ -6,12 +6,14 @@
 // ligação com o app.
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { text as readStdin } from 'node:stream/consumers'
+import os from 'node:os'
 import path from 'node:path'
 import { connectApp } from '../mcp/connect.mjs'
 import { readLines, writeLine } from '../mcp/link.mjs'
 import { HELP, imageSize, readCommand, UsageError } from './args.mjs'
 
-const dir = process.env.FRAMES_MCP_DIR || (process.env.APPDATA ? path.join(process.env.APPDATA, 'frames') : '')
+// Pasta de configurações do FramesUI: %APPDATA%\frames no Windows, ~/.config/frames no Linux (o padrão do Electron).
+const dir = process.env.FRAMES_MCP_DIR || (process.env.APPDATA ? path.join(process.env.APPDATA, 'frames') : process.platform === 'win32' ? '' : path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'frames'))
 const tty = process.stderr.isTTY
 // FRAMES_TEST_PROGRESS: a prova (verify:cli) lê o andamento sem terminal, uma linha por passo.
 const lines = !tty && !!process.env.FRAMES_TEST_PROGRESS

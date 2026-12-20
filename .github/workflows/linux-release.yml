@@ -1,0 +1,40 @@
+# Instaladores do Linux para uma versão em rascunho: o AppImage só sai de uma máquina Linux. `npm run release` cria o rascunho
+# no Windows e dispara este fluxo com a versão e o commit; ele gera o AppImage e o .deb e sobe os dois, o latest-linux.yml
+# (o que o AppImage lê para se atualizar) e a cópia FramesUI.AppImage, de nome fixo, para o botão de download do site.
+name: Linux release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Versão em rascunho (v0.14.0)
+        required: true
+      commit:
+        description: Commit da versão
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:linux
+      - name: Sobe para o rascunho
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release view "$TAG" --json isDraft --jq '.isDraft' | grep -qx true || { echo "A versão $TAG não é um rascunho."; exit 1; }
+          cp release/FramesUI-*-x86_64.AppImage release/FramesUI.AppImage
+          gh release upload "$TAG" release/FramesUI-*-x86_64.AppImage release/FramesUI-*-amd64.deb release/latest-linux.yml release/FramesUI.AppImage --clobber

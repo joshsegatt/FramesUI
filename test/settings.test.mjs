@@ -19,11 +19,15 @@ test('ajustes: arquivo estragado ou idioma com nome herdado não quebram nada', 
 })
 
 test('ajustes: a pasta de resultados só aceita um caminho de disco; salvar automático e por mês ligados por padrão', () => {
-  const s = parseSettings(JSON.stringify({ library: 'D:\\Fotos\\FramesUI', autoSave: false, byMonth: false }), LANGS)
-  assert.equal(s.library, 'D:\\Fotos\\FramesUI')
+  // Caminho absoluto do sistema em que roda: C:\ ou \\servidor no Windows, /home/... no Linux.
+  const win = process.platform === 'win32'
+  const folder = win ? 'D:\\Fotos\\FramesUI' : '/home/maria/Imagens/FramesUI'
+  const s = parseSettings(JSON.stringify({ library: folder, autoSave: false, byMonth: false }), LANGS)
+  assert.equal(s.library, folder)
   assert.equal(s.autoSave, false)
   assert.equal(s.byMonth, false)
   assert.equal(parseSettings(JSON.stringify({ library: '../../Windows' }), LANGS).library, '', 'caminho relativo não serve')
-  assert.equal(parseSettings(JSON.stringify({ library: '\\\\nas\\fotos' }), LANGS).library, '\\\\nas\\fotos', 'pasta de rede serve')
+  if (win) assert.equal(parseSettings(JSON.stringify({ library: '\\\\nas\\fotos' }), LANGS).library, '\\\\nas\\fotos', 'pasta de rede serve')
+  else assert.equal(parseSettings(JSON.stringify({ library: 'D:\\Fotos' }), LANGS).library, '', 'caminho do Windows não serve no Linux')
   assert.equal(DEFAULT_SETTINGS.autoSave, true)
 })

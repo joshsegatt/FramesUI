@@ -26,7 +26,8 @@ function launchApp(dir, appPath) {
   const args = [...(appPath ? [appPath] : []), `--user-data-dir=${dir}`]
   const env = { ...process.env }
   for (const key of ['ELECTRON_RUN_AS_NODE', 'FRAMES_MCP_DIR', 'FRAMES_MCP_APP']) delete env[key]
-  spawn(process.execPath, args, { detached: true, stdio: 'ignore', env }).unref()
+  // AppImage: o executável de agora some quando esta CLI sair; quem abre o app é o arquivo .AppImage.
+  spawn(process.env.APPIMAGE || process.execPath, args, { detached: true, stdio: 'ignore', env }).unref()
 }
 
 /**

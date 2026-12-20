@@ -2261,7 +2261,8 @@ export function App() {
               <>
                 <span className="foot-gpu">
                   <span className="foot-name" title={boot.gpu}>
-                    {boot.gpu.replace(/^(AMD|NVIDIA)\s+(GeForce\s+)?/i, '')}
+                    {/* Sem placa compatível o motor roda no processador, e o que ele chama de VRAM é a memória do PC. */}
+                    {boot.gpu === 'cpu' ? tr('Processor') : boot.gpu.replace(/^(AMD|NVIDIA)\s+(GeForce\s+)?/i, '')}
                   </span>
                   <span
                     className="ready"
@@ -2274,7 +2275,7 @@ export function App() {
                   </span>
                 </span>
                 <span className="foot-vram">
-                  {!status ? null : status.engine === 'on' ? tr('{0} / {1} GB of VRAM', num(status.vramUsedGb, 1), num(boot.vramGb)) : status.engine === 'asleep' ? tr('Engine asleep, memory free') : tr('Waking the engine')}
+                  {!status ? null : status.engine === 'on' ? (boot.gpu === 'cpu' ? tr('{0} / {1} GB of memory', num(status.vramUsedGb, 1), num(boot.vramGb)) : tr('{0} / {1} GB of VRAM', num(status.vramUsedGb, 1), num(boot.vramGb))) : status.engine === 'asleep' ? tr('Engine asleep, memory free') : tr('Waking the engine')}
                 </span>
                 <i className="foot-bar" aria-hidden="true">
                   <b style={{ width: `${Math.min(100, ((status?.engine === 'on' ? status.vramUsedGb : 0) / Math.max(1, boot.vramGb)) * 100)}%` }} />

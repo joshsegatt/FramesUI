@@ -65,10 +65,10 @@ test('token: novo, lido de volta, e apagado ao desligar', () => {
 })
 
 test('nome do pipe: por perfil, sem a pasta no nome', () => {
-  const a = pipeName('C:\\Users\\ana\\AppData\\Roaming\\frames')
+  const a = pipeName('C:\\Users\\ana\\AppData\\Roaming\\frames', 'win32')
   assert.match(a, /^\\\\\.\\pipe\\framesui-mcp-[0-9a-f]{16}$/)
-  assert.equal(a, pipeName('c:\\users\\ana\\appdata\\roaming\\frames'))
-  assert.notEqual(a, pipeName('C:\\Users\\bia\\AppData\\Roaming\\frames'))
+  assert.equal(a, pipeName('c:\\users\\ana\\appdata\\roaming\\frames', 'win32'))
+  assert.notEqual(a, pipeName('C:\\Users\\bia\\AppData\\Roaming\\frames', 'win32'))
   assert.ok(!a.includes('ana'))
 })
 
