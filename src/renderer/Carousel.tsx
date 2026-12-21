@@ -78,6 +78,12 @@ const patchById = (docId: string, slideId: string, change: Partial<CarouselSlide
 const setSlideFile = (docId: string, slideId: string, file: string | undefined) => patchById(docId, slideId, { file, odd: undefined, video: undefined, videoKey: undefined })
 /** O slide como está agora (as imagens chegam enquanto outras são feitas). */
 const slideNow = (docId: string, slideId: string) => (work.doc?.id === docId ? work.doc.slides.find(s => s.id === slideId) : undefined)
+/**
+ * A foto (pessoa, estilo ou produto) e a autorização de cada carrossel, pelo id: fica fora do componente, como o trabalho, e vale só
+ * para o carrossel planejado com ela (sair e voltar não a perde; um salvo aberto depois não a herda da tela inicial).
+ */
+type Anchor = { bytes: Uint8Array; name: string; width: number; height: number; url: string; kind: RefKind }
+const anchorOf = new Map<string, { anchor: Anchor; consent: boolean }>()
 const setMaking = (ids: string[], on: boolean) => setWork(w => ({ ...w, making: on ? new Set([...w.making, ...ids]) : new Set([...w.making].filter(k => !ids.includes(k))) }))
 // Gravar o documento a cada mudança, com uma folga para não gravar a cada letra; sair da página não perde a última.
 let saveTimer: ReturnType<typeof setTimeout> | undefined
@@ -275,7 +281,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     onStarted?.()
   }, [start?.at]) // eslint-disable-line react-hooks/exhaustive-deps
   const [format, setFormat] = useState<CarouselFormat>('4:5')
-  const [anchor, setAnchor] = useState<{ bytes: Uint8Array; name: string; width: number; height: number; url: string; kind: RefKind } | null>(null)
+  const [anchor, setAnchor] = useState<Anchor | null>(null)
   // Foto de uma pessoa: só com a confirmação de que ela autorizou (o processo principal confere de novo).
   const [consent, setConsent] = useState(false)
   // Aviso visível na legenda de que as imagens são de IA (a marca no arquivo sai sempre; ela sozinha não avisa quem lê).
@@ -343,7 +349,8 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
         ...(kit ? { brand: true } : {}),
         ...(panorama ? { panorama: true } : {}),
       }
-      // Carrossel novo: grava já (entra na lista dos salvos).
+      // Carrossel novo: grava já (entra na lista dos salvos). A foto da tela inicial passa a ser dele.
+      if (anchor) anchorOf.set(next.id, { anchor, consent })
       setWork(w => ({ ...w, doc: next, covers: null, dirty: true }))
     } catch (err) {
       setError(message(err))
@@ -358,7 +365,8 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     const run = crypto.randomUUID()
     enqueue(newRun(run, 'image', tr('Carousel: slide {0}', n + 1)))
     try {
-      const anchors = anchor ? [{ image: anchor.bytes, name: anchor.name, width: anchor.width, height: anchor.height, kind: anchor.kind }] : []
+      const held = anchorOf.get(d.id)
+      const anchors = held ? [{ image: held.anchor.bytes, name: held.anchor.name, width: held.anchor.width, height: held.anchor.height, kind: held.anchor.kind }] : []
       const place = s.place ?? (s.role === 'cover' ? 'bottom' : 'top')
       const [e] = await window.api.carouselSlide(run, {
         carousel: d.id,
@@ -367,7 +375,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
         look: d.look ?? '',
         place,
         total: d.slides.length,
-        consent,
+        consent: held?.consent ?? false,
         format: d.format,
         seed,
         ...(cover ? { cover } : {}),
@@ -626,7 +634,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
         <h1>{tr('Carousel')}</h1>
         <span>{tr('Instagram posts with several slides: the model makes the pictures, FramesUI writes the text.')}</span>
         {doc && (
-          <button className="btn small" onClick={() => setDoc(null)}>
+          <button className="btn small" onClick={() => setDoc(null)} disabled={making.size > 0}>
             <XIcon size={14} />
             {tr('New carousel')}
           </button>
