@@ -1342,5 +1342,11 @@
   "Change to {0}? The cast, the storyboard and the shots are made again; what was made stays in the History.": "切换为 {0}？角色、分镜和镜头会重新制作；已完成的内容保留在历史记录中。",
   "Check this shot: {0}": "检查这个镜头：{0}",
   "Not in the place: {0}": "不在该地点：{0}",
-  "The video leaves the place: {0}": "视频离开了该地点：{0}"
+  "The video leaves the place: {0}": "视频离开了该地点：{0}",
+  "Decoding": "正在解码",
+  "Building the video": "正在生成视频",
+  "Saving": "正在保存",
+  "Opening the model files": "正在打开模型文件",
+  "Reading your description": "正在读取你的描述",
+  "Reading your image": "正在读取你的图片"
 }

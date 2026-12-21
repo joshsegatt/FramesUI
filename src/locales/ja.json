@@ -1342,5 +1342,11 @@
   "Change to {0}? The cast, the storyboard and the shots are made again; what was made stays in the History.": "{0} に変更しますか？キャスト、絵コンテ、ショットを作り直します。作ったものは履歴に残ります。",
   "Check this shot: {0}": "このショットを確認: {0}",
   "Not in the place: {0}": "場所が違います: {0}",
-  "The video leaves the place: {0}": "動画が場所から外れています: {0}"
+  "The video leaves the place: {0}": "動画が場所から外れています: {0}",
+  "Decoding": "デコード中",
+  "Building the video": "動画を作成中",
+  "Saving": "保存中",
+  "Opening the model files": "モデルのファイルを開いています",
+  "Reading your description": "説明を読み取っています",
+  "Reading your image": "画像を読み取っています"
 }

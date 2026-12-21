@@ -138,6 +138,8 @@ body {
   font: 400 14px/1.45 var(--font);
   /* Inter: 1 e 4 abertos (cv01, cv02); o a de dois andares, como na folha de componentes. */
   font-feature-settings: 'cv01', 'cv02';
+  /* Algarismos da mesma largura no app inteiro: passo, tempo, porcentagem e VRAM contam sem o texto pular (como no ComfyUI). */
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
   user-select: none;
