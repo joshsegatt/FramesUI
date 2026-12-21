@@ -631,11 +631,18 @@ export function App() {
   }, [busy])
 
   // Entre as abas de cima, a área de trabalho entra pelo lado para onde a peça desliza.
-  const go = (next: View) => pageTransition(() => setView(next), Math.sign(TABS.findIndex(t => t === next) - TABS.findIndex(t => t === view)) * Number(TABS.some(t => t === next) && TABS.some(t => t === view)))
+  // Cada troca de tela pedida conta: o que foi adiado para depois de uma transição (abrir um resultado dos Recentes) confere se a
+  // pessoa não foi para outra tela nesse meio-tempo, para não puxá-la de volta.
+  const navSeq = useRef(0)
+  const go = (next: View) => {
+    navSeq.current++
+    pageTransition(() => setView(next), Math.sign(TABS.findIndex(t => t === next) - TABS.findIndex(t => t === view)) * Number(TABS.some(t => t === next) && TABS.some(t => t === view)))
+  }
   // Funções estáveis para o editor de nós: prévia ou rodapé que mudam aqui não redesenham o editor.
   const clearIncoming = useCallback(() => setIncoming(null), [])
   const needExtension = useCallback((id: string) => {
     setExtFocus(id)
+    navSeq.current++
     transition(() => setView('extensions'))
   }, [])
   const addSaved = useCallback((entries: Entry[]) => setHistory(list => [...entries, ...list.filter(e => !entries.some(n => n.file === e.file))]), [])
@@ -1413,16 +1420,22 @@ export function App() {
   // Cabe na placa? Download inteiro (modelo, texto e VAE) contra a memória da placa e do PC, os dois lidos do motor e do sistema.
   const fitOf = (bytes: number) => (boot ? fitOf_(bytes, boot.vramGb, boot.ramGb) : null)
 
-  const open = (entry: Entry) => {
+  /** stay: mostra o resultado sem trocar de tela (a pessoa já foi para outra depois do clique). */
+  const open = (entry: Entry, stay = false) => {
     setLineupOpen(false)
     setError('') // o erro de antes era de outro resultado
     setAway(a => awayFrom(a, entry.kind === 'video' ? 'video' : 'image'))
     if (entry.kind !== 'video') closeEdit()
     if (entry.kind !== 'video') closePhoto()
     show(entry)
-    go(entry.kind === 'video' ? 'video' : 'image')
+    if (!stay) go(entry.kind === 'video' ? 'video' : 'image')
   }
 
+  // Abrir com a transição do resultado: open roda só no quadro seguinte. Um clique em outra tela nesse intervalo vale mais.
+  const openSoon = (entry: Entry) => {
+    const at = navSeq.current
+    transition(() => open(entry, navSeq.current !== at))
+  }
   const openRef = useRef(open)
   openRef.current = open
   const openEntry = useCallback((e: Entry) => openRef.current(e), [])
@@ -3135,7 +3148,7 @@ export function App() {
                 <ul className="grid">
                   {history.slice(0, 8).map((e, i) => (
                     <li key={e.file}>
-                      <button aria-pressed={current?.file === e.file} onClick={() => transition(() => open(e))} title={e.prompt} aria-label={recentNames[i]}>
+                      <button aria-pressed={current?.file === e.file} onClick={() => openSoon(e)} title={e.prompt} aria-label={recentNames[i]}>
                         <Thumb e={e} />
                       </button>
                     </li>

@@ -63,6 +63,19 @@ test('histórico estragado é guardado ao lado em vez de sumir', () => {
   assert.equal(readFileSync(`${file}.bad`, 'utf8'), '[{"file":"Frames_1.p')
 })
 
+test('pasta de saída que não dá para ler agora não apaga o histórico (antes virava "estragado" e a lista vazia)', () => {
+  const list = [entry(1), entry(2)]
+  writeEntries(file, list)
+  rmSync(`${file}.bad`, { force: true })
+  const back = readEntries(file, path.join(out, 'pasta-que-nao-existe'))
+  assert.equal(back.length, 2, 'a lista vem inteira')
+  assert.ok(!existsSync(`${file}.bad`), 'o histórico não é tratado como estragado')
+  // JSON que não é lista: estragado.
+  writeFileSync(file, '{"file":"x"}')
+  assert.deepEqual(readEntries(file, out), [])
+  assert.ok(existsSync(`${file}.bad`))
+})
+
 test('o que o limite antigo cortou volta, lido de dentro dos arquivos', () => {
   const list = Array.from({ length: 500 }, (_, n) => entry(n))
   save('Frames_antiga.png', png(graph), 1000)

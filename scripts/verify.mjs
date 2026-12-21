@@ -1385,6 +1385,21 @@ try {
   await sleep(1200)
   console.log('fluxo da imagem executado:', await lastRun())
   await shot('17-fluxo-da-imagem')
+  // Clique em outra tela logo depois de abrir um resultado dos Recentes: a abertura roda só depois da transição e não pode
+  // puxar a tela de volta (os dois cliques no mesmo instante, o pior caso).
+  await js('document.querySelectorAll(".top .tabs button")[0].click()')
+  await waitFor('aba Imagem com Recentes', '!!document.querySelector(".recent .grid button")', 10)
+  await sleep(600)
+  await js(`(() => {
+    const recent = document.querySelector('.recent .grid button')
+    const agent = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Agente')
+    if (!recent || !agent) throw new Error('Recentes ou o item Agente da lateral sumiram')
+    recent.click()
+    agent.click()
+  })()`)
+  await sleep(1500)
+  if (!(await js(`!!document.querySelector('.page.agent')`))) throw new Error('O clique em Agente logo depois de abrir um resultado dos Recentes foi desfeito: a tela voltou para a Imagem.')
+  console.log('clique logo depois de abrir um resultado: a tela ficou no Agente')
   console.log('verify: ok')
 } catch (err) {
   console.error('verify: FALHOU -', err.message)
