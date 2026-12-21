@@ -99,7 +99,9 @@ subscribe(() => {
   if (!work.doc || !work.dirty) return
   clearTimeout(saveTimer)
   const doc = work.doc
-  saveTimer = setTimeout(() => void window.api.filmSave({ doc }).catch(() => {}), 500)
+  // Grava o filme como ele está quando o timer dispara, não como estava 500 ms antes: fechado com uma etapa rodando, o resultado
+  // que chegou nesse meio tempo já foi para o disco (patch) e a cópia velha o apagava (achado do Codex no #80).
+  saveTimer = setTimeout(() => void window.api.filmSave({ doc: docNow(doc.id) ?? doc }).catch(() => {}), 500)
 })
 
 /** O look pronto que o texto do filme é (nenhum: o roteiro escreveu o dele, ou a pessoa mudou). */
