@@ -26,7 +26,7 @@ export function decodeInBlocks(node) {
 }
 
 /**
- * @typedef {{ prompt: string, negative?: string, format?: string, quality?: 'draft' | 'full', seconds?: number, steps?: number, seed: number, image?: string | null }} VideoParams
+ * @typedef {{ prompt: string, negative?: string, avoid?: string, format?: string, quality?: 'draft' | 'full', seconds?: number, steps?: number, seed: number, image?: string | null }} VideoParams
  */
 
 /**
@@ -62,6 +62,8 @@ export function videoPrompt(template, objectInfo, p) {
   const seconds = Math.min(5, Math.max(1, Math.round(p.seconds ?? 3)))
   textOf('positive').inputs.text = p.prompt
   if (p.negative?.trim()) textOf('negative').inputs.text = p.negative
+  // avoid soma ao negativo (o do fluxo pronto ou o da pessoa), sem trocar.
+  if (p.avoid?.trim()) textOf('negative').inputs.text = [textOf('negative').inputs.text, p.avoid].filter(t => String(t ?? '').trim()).join('，')
   Object.assign(latent.inputs, { width, height, length: seconds * VIDEO_FPS + 1, batch_size: 1 })
   Object.assign(sampler.inputs, { seed: p.seed, ...(p.steps ? { steps: Math.min(50, Math.max(4, Math.round(p.steps))) } : {}) })
   for (const [, n] of byType('CreateVideo')) n.inputs.fps = VIDEO_FPS

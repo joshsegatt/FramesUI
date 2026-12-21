@@ -9,23 +9,25 @@ A short film from one idea, made shot by shot on your computer. The text model w
 
 The Director lives in **Studio**, the outlined tab next to **Image**, **Video** and **Workflow** at the top. It is in beta: films up to 30 seconds, without sound. **Cinema** is the studio ready today; **Anime**, **Short drama** and **Ad** show *Coming soon*.
 
+The Studio page opens with scenes made in FramesUI playing in a fan at the top, the **Cinema** creation bar right under the title, and a card for each studio, each with its own video playing. Videos only play while they are on screen, and with reduced motion turned on in Windows nothing plays: you see still pictures.
+
 ## How to do it
 
-1. Click **Studio** at the top, then the **Cinema** card.
-2. Write what the film is about, for example *a lone astronaut finds a glowing door in the desert and steps through it*. Pick the **Format** (**Vertical 9:16** for reels, **Horizontal 16:9**) and the **Length** (10, 15, 20 or 30 seconds).
-3. Click **Write the script**. The film opens on its desk (see [The desk](#the-desk)): the title, the story in one sentence, the characters and places, and the shots as cards in order. Click a shot to change what happens in it, its **Framing**, **Camera** move, **Place**, **Seconds** and who is in it.
+1. Click **Studio** at the top. You can write the idea in the bar right there, or click the **Cinema** card for the Cinema page, which has the same bar.
+2. Write what the film is about, for example *a lone astronaut finds a glowing door in the desert and steps through it*. Pick the **Format** (**Vertical 9:16** for reels, **Horizontal 16:9**) and the **Length** (10, 15, 20 or 30 seconds) under the idea, and the **Look** above it (see [Looks](#looks)).
+3. Click **Write the script**. The film opens on its desk (see [The desk](#the-desk)): the title, the story in one sentence, the characters and places, and the shots as cards in order. Click a shot to change what happens in it, its **Framing**, **Camera** move, **Place**, **Seconds** and who is in it. **Framing** and **Camera** open a grid where you pick by looking: the same scene in each framing, and a short video of each camera move.
 4. Click **Make the cast** at the top right. Each character gets a sheet with three views (front, three-quarters and side) and each place a picture with nobody in it. Click a character or a place above the shots to see it; if one is not right, change how it looks and click **Redo**. They are the reference of every shot, so this is the moment to get them right.
-5. Click **Make the storyboard**. Each shot gets its first frame, with the cast sheets and the place as references. FramesUI checks each frame against the sheets (see [Checking the cast](#checking-the-cast)). Pick a shot and click **Redo the frame** if you do not like it.
-6. Click **Film the shots**. Each frame becomes a video with the camera move of its shot. **Redo the video** makes one shot again without touching the others.
-7. Click **Assemble the film**. The shots are joined in order into one video, which plays in the panel on the right. The film, every shot, frame and sheet are in the [History](/guide/data), and the film is saved like any video.
+5. Click **Make the storyboard**. Each shot gets its first frame, with the cast sheets and the place as references. FramesUI checks each frame against the sheets and the place (see [Checking the shots](#checking-the-shots)). Pick a shot and click **Redo the frame** if you do not like it.
+6. Click **Film the shots**. Each frame becomes a video with the camera move of its shot, and FramesUI checks that the video ends in the same place. **Redo the video** makes one shot again without touching the others.
+7. Click **Assemble the film**. The shots are joined in order into one video, which plays in the panel on the right. **Watch the premiere** shows it big, with its title, like in a theater. The film, every shot, frame and sheet are in the [History](/guide/data), and the film is saved like any video.
 
 Your films are listed under **Your projects** on the Studio page, with a picture of each one and *Film ready* when it is assembled: open one to continue where you stopped. **← Studio · Cinema**, above the title, takes you back there. A step that is still running when you leave goes on, and what it makes is in the film when you open it again.
 
 ## The desk
 
 - **Steps** at the top: Cast, Storyboard, Shots and Film, with a check on each one that is done. The button beside them always does the next step.
-- **Cast and places** above the shots. Click one to see its sheet and change how it looks.
-- **Shots** as cards on a dotted board, each with its first frame or video (it plays when the mouse is over it), framing, seconds and what it means in the story. A warning on a card means the check did not pass.
+- **Cast and places** above the shots. Click one to see its sheet and change how it looks. A character also has a [locked profile](#locked-profile).
+- **Shots** as cards on a dotted board, each with its first frame or video (videos play on their own while the board is on screen), framing, seconds and what it means in the story. A warning on a card means a check did not pass.
 - **The line between two shots** is a cut (dashed) or a continuation (solid orange): the next shot starts on the last frame of this one. Click the line to switch. A shot can only continue into one in the same place.
 - **Drag a card** to change the order, or use the arrows in the panel. **Duplicate** copies a shot next to it, and the bin removes it (a film keeps at least 2 shots).
 - **The timeline** at the bottom shows every shot at its real length, and the total. Click the total to see the film and its look.
@@ -39,9 +41,44 @@ Your films are listed under **Your projects** on the Studio page, with a picture
 - **Shots that continue.** When the script says a shot continues into the next one (same place, the action goes on), the next shot starts on the last frame of the previous video instead of a new picture. You see *Starts where shot N ends* on it until the shots are filmed.
 - **Framing and camera in film words.** Wide, medium, close-up, extreme close-up and over the shoulder; a still camera, push in, pull out, pans, tilts, tracking, orbit and handheld. Each becomes the words the image and video models understand.
 
-## Checking the cast
+## Looks
 
-With a model that sees on your computer (Qwen3-VL), FramesUI compares each new frame with the sheets of the characters in it. When a character clearly is not the same person (another face, hair or clothes), is missing, or the frame is a collage, the frame is made once more with another seed and checked again. If it still does not match, the shot shows **Check this frame** with the reason, and you decide.
+The **Look** is the one visual style of the whole film: the medium, the colors and the light. Click **Look** in the creation bar to pick one by its picture: **Golden hour**, **Noir**, **Neon night**, **Desert epic**, **Cold thriller**, **Pastel dream**, **70s film** or **Moonlit tale**. Each one shows a frame of the same scene in that look, made in FramesUI, with the strip of its colors under it. **Auto** lets the script choose the look that fits the story.
+
+On the desk, the film panel shows the look of the film. Changing it there makes the cast, the storyboard and the shots again, because they were made in the old look, so FramesUI asks first (**Change the look**); what was made stays in the History. A character from **My elements** keeps its sheet; a place is drawn again in the new look. While the script is being written, the look can no longer change.
+
+## Camera and framing
+
+Each camera move in the **Camera** grid is a real clip made by Wan 2.2 5B, the model that films your shots, from the same picture: what you see is what the model does with that move. The **Framing** grid shows the same scene in wide, medium, close-up, extreme close-up and over the shoulder.
+
+## Locked profile
+
+Each character comes with a profile of the things that must stay the same in every shot: **Face**, **Skin**, **Eyes**, **Hair**, **Body**, **Hands**, **Outfit**, **Feet** and **Movement**. The script writes it in exact words (a precise skin tone, eye color, hair color, length and style, the exact clothes and shoes), and you can change any field in the panel; the five marked *empty* when missing are the ones that matter most.
+
+- The sheet is drawn from the profile.
+- Every frame repeats the profile of the people in it, with a line for natural hands and feet.
+- The video of each shot repeats their hair, clothes and way of moving.
+- The check compares the frame with the sheet item by item and says which one is wrong, for example *Mara: long hair, the sheet has a short bob*.
+
+Films made before the profile keep working with their description.
+
+## My elements
+
+Click **Save to my elements** on a character or a place to keep it, with its sheet and profile, for other films. Saved elements are listed under **My elements** on the Studio page.
+
+- Click one to start a Cinema film with it.
+- Or type **@** in the idea and pick it from the list: *@Mara goes back to the desert at night*.
+
+The element comes into the new film with the same name, description, profile and sheet, so the cast step does not draw it again. Deleting an element keeps its picture in the History.
+
+## Checking the shots
+
+With a model that sees on your computer (Qwen3-VL), FramesUI checks every shot twice:
+
+- **The first frame** against the sheets of the characters in it and the picture of the place. When a character clearly is not the same person (another face, hair or clothes), is missing, the frame is a collage, or the frame is clearly somewhere else than the place, the frame is made once more with another seed and checked again.
+- **The last frame of the video** against the picture of the place. A video model can wander off during a move (a walk toward a door that ends inside a room the place does not have). When the video ends somewhere else, it is made once more with another seed. The next shot that continues from it starts on a new frame instead of that last frame, so the mistake does not carry on.
+
+If a check still does not pass, the shot shows **Check this shot** with the reason, and you decide.
 
 ## What it uses
 
@@ -58,4 +95,4 @@ All of them are free to use commercially. Each shot is 2 to 5 seconds long; a 15
 
 - No sound yet: no dialogue, music or effects.
 - Up to 3 characters in the film and 2 in one shot. With more people in the same frame, faces drift.
-- The checking looks at the first frame of each shot, not at the whole video: a face can still change during a long move.
+- The checking looks at the first and the last frame of each shot, not at every frame: a face can still change in the middle of a long move.

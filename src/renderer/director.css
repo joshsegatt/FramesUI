@@ -479,6 +479,7 @@
   position: sticky;
   top: 8px;
   display: grid;
+  grid-auto-rows: max-content; /* o quadro com proporção não encolhe quando o painel passa da altura */
   gap: 14px;
   max-height: calc(100vh - var(--top) - 32px);
   padding: 14px;
@@ -620,46 +621,6 @@
 
 /* Entrada do Studio: o título em Anton (a mesma do Carrossel), os studios em cartões com a arte feita no app e o nome por cima da
    imagem, como capa de filme; os projetos embaixo, com a capa de cada um. */
-.studio {
-  display: grid;
-  gap: 32px;
-  max-width: 1180px;
-}
-.studio-hero {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: end;
-  gap: 12px 14px;
-  margin-top: 16px;
-}
-.studio-hero h1 {
-  margin: 0;
-  font-family: 'Anton', var(--font, sans-serif);
-  font-size: 64px;
-  font-weight: 400;
-  line-height: 0.95;
-  letter-spacing: 0.005em;
-  text-transform: uppercase;
-}
-.studio-beta {
-  justify-self: start;
-  margin-bottom: 8px;
-  padding: 3px 9px;
-  border-radius: 99px;
-  color: var(--accent);
-  font-size: 11.5px;
-  font-weight: 650;
-  letter-spacing: 0.02em;
-  box-shadow: inset 0 0 0 1px rgb(255 128 46 / 0.55);
-}
-.studio-hero p {
-  grid-column: 1 / -1;
-  max-width: 62ch;
-  margin: 0;
-  color: var(--text-2);
-  font-size: 15px;
-  line-height: 1.5;
-}
 .studio-cards {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -858,4 +819,766 @@
 }
 .studio-back + h1 {
   margin-top: -6px;
+}
+
+/* A ficha do personagem no painel da mesa: os campos em duas colunas, roupa e jeito de andar na linha toda. */
+.desk-traits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--s1);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.desk-traits legend {
+  float: left;
+  grid-column: 1 / -1;
+  width: 100%;
+  margin-bottom: 2px;
+  padding: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+.desk-traits .field[data-wide] {
+  grid-column: 1 / -1;
+}
+.desk-traits .field > span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.desk-traits input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--well);
+  box-shadow: var(--well-shadow);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.desk-traits input:focus-visible,
+.director textarea:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.desk-missing {
+  color: var(--accent);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+/* "@" na ideia: a lista dos elementos salvos embaixo do campo, e os escolhidos em fichas. */
+.studio-idea {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+.studio-idea > label {
+  font-weight: 600;
+}
+.studio-idea-box {
+  position: relative;
+}
+.studio-idea-box textarea {
+  display: block;
+}
+.studio-mention {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  display: grid;
+  gap: 2px;
+  min-width: 280px;
+  margin: 0;
+  padding: 6px;
+  border-radius: var(--r-m);
+  background: var(--pop);
+  box-shadow: var(--pop-shadow);
+  list-style: none;
+}
+.studio-mention li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 6px;
+  border-radius: var(--r-s);
+  cursor: pointer;
+}
+.studio-mention li[aria-selected='true'] {
+  background: var(--raised);
+}
+.studio-mention strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.studio-mention small {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.studio-mention .studio-mention-empty {
+  max-width: 320px;
+  color: var(--text-3);
+  font-size: 12.5px;
+  cursor: default;
+}
+.studio-picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.studio-picked li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 4px;
+  border-radius: 99px;
+  background: var(--s1);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.studio-picked .desk-avatar {
+  width: 26px;
+  height: 26px;
+}
+.studio-picked .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+.studio-hint {
+  color: var(--text-3);
+  font-size: 12px;
+}
+.studio-sub {
+  margin: -8px 0 14px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.studio-elements ul {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+.studio-cover.studio-sheet {
+  aspect-ratio: 1344 / 768;
+  background: #e9e9ec;
+}
+.studio-cover.studio-sheet img {
+  object-fit: contain;
+}
+
+/* Studio beta (docs/studio-beta.md): o palco da entrada (vitrine em leque, título e barra de criação), as fichas com miniatura, os
+   seletores em grade (look, enquadramento, câmera) e a estreia do filme pronto. Laranja só no botão principal e no escolhido. */
+.studio {
+  display: grid;
+  gap: 40px;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding-bottom: 32px;
+}
+.studio-stage {
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+  padding-top: 10px;
+}
+.studio-reel {
+  position: relative;
+  width: min(100%, 860px);
+  height: clamp(190px, 24vw, 268px);
+}
+.studio-reel-card {
+  --w: clamp(250px, 32vw, 420px);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--w);
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-l);
+  overflow: hidden;
+  background: var(--s1);
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 48px -18px rgb(0 0 0 / 0.9);
+  translate: calc(-50% + var(--x, 0px)) -50%;
+  scale: var(--s, 1);
+  rotate: var(--r, 0deg);
+  z-index: var(--z, 1);
+  filter: brightness(var(--b, 1)) saturate(var(--sat, 1));
+  transition: translate 0.9s var(--ease), scale 0.9s var(--ease), rotate 0.9s var(--ease), filter 0.4s var(--ease), box-shadow 0.9s var(--ease);
+}
+/* Os de lado viram para o meio no clique: acendem ao passar o mouse. */
+.studio-reel-card:not([data-d='0']):hover {
+  --b: 0.9;
+  --sat: 1;
+}
+.studio-reel-card[data-d='0'] {
+  --z: 5;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16), 0 34px 70px -22px rgb(0 0 0 / 0.95);
+  cursor: default;
+}
+.studio-reel-card[data-d='-1'] { --x: calc(var(--w) * -0.6); --s: 0.78; --r: -4deg; --z: 4; --b: 0.62; --sat: 0.8; }
+.studio-reel-card[data-d='1'] { --x: calc(var(--w) * 0.6); --s: 0.78; --r: 4deg; --z: 4; --b: 0.62; --sat: 0.8; }
+.studio-reel-card[data-d='-2'] { --x: calc(var(--w) * -0.98); --s: 0.6; --r: -8deg; --z: 3; --b: 0.38; --sat: 0.6; }
+.studio-reel-card[data-d='2'] { --x: calc(var(--w) * 0.98); --s: 0.6; --r: 8deg; --z: 3; --b: 0.38; --sat: 0.6; }
+.studio-reel-card video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.studio-hero {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.studio-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.studio-hero h1 {
+  max-width: min(100%, 15em);
+  margin: 0;
+  font-family: 'Anton', var(--font, sans-serif);
+  font-size: clamp(40px, 5vw, 64px);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  /* O degradê só pinta dentro da caixa: sem a folga em cima, o acento das maiúsculas (HISTÓRIA) some. */
+  padding-top: 0.14em;
+  background: linear-gradient(180deg, #fff 30%, #b9bcc6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.studio-beta {
+  padding: 3px 9px;
+  border-radius: 99px;
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  box-shadow: inset 0 0 0 1px rgb(255 128 46 / 0.55);
+}
+.studio-hero p {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.studio-section {
+  margin: 0 0 14px;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+/* A barra de criação: uma laje com as fichas em cima, a ideia e o botão grande, e o formato e a duração embaixo. */
+.studio-composer {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 880px);
+  padding: 10px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #1d1f24, #17181c);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px rgb(255 255 255 / 0.06), 0 30px 60px -28px rgb(0 0 0 / 0.9);
+  text-align: left;
+}
+.studio-composer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.studio-composer-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: stretch;
+}
+.studio-composer .studio-idea textarea {
+  min-height: 92px;
+  padding: 12px 14px;
+  border-radius: var(--r-m);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.studio-write.btn {
+  align-self: stretch;
+  min-width: 168px;
+  min-height: 92px;
+  padding: 0 22px;
+  border-radius: var(--r-m);
+  font-size: 15px;
+  flex-direction: column;
+  gap: 6px;
+}
+.studio-composer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.studio-composer-foot .studio-hint {
+  margin-left: auto;
+}
+.studio-composer > .error {
+  margin: 0;
+}
+.studio-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 5px 14px 5px 5px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--s2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  transition: background 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.studio-chip:hover:not(:disabled) {
+  background: #24262c;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+.studio-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.studio-chip:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.studio-chip-thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-2);
+}
+.studio-chip-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.studio-chip-blank {
+  width: 100%;
+  height: 100%;
+  background: conic-gradient(from 200deg, #ff802e55, #79dfb455, #6d8cff55, #ff802e55);
+  filter: blur(2px);
+}
+.studio-chip-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+.studio-chip-text small {
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.studio-chip-text strong {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-fields .studio-chip {
+  width: 100%;
+}
+
+/* A página do Cinema: a barra no meio e as etapas do caminho embaixo. */
+.director-start {
+  justify-items: center;
+}
+.director-start > .studio-composer {
+  justify-self: center;
+}
+.director-start > header {
+  width: min(100%, 880px);
+  justify-self: center;
+}
+.studio-flow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 22px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.studio-flow li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.studio-flow i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 99px;
+  background: var(--s2);
+  color: var(--text);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 650;
+}
+
+/* Os seletores em grade: por cima de tudo, com o quadro (ou o vídeo) de cada opção e o nome embaixo. */
+.studio-picker,
+.studio-premiere {
+  /* No meio da janela: o reset global zera a margem automática dos diálogos. */
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+}
+.studio-picker {
+  width: min(920px, calc(100vw - 48px));
+  max-height: min(760px, calc(100vh - 64px));
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--pop);
+  color: var(--text);
+  box-shadow: var(--pop-shadow);
+  overflow: hidden;
+}
+.studio-picker-wide {
+  width: min(1080px, calc(100vw - 48px));
+}
+.studio-picker::backdrop {
+  background: rgb(5 5 7 / 0.72);
+  backdrop-filter: blur(6px);
+}
+.studio-picker[open] {
+  animation: studio-pop 0.28s var(--ease);
+}
+@keyframes studio-pop {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+    scale: 0.98;
+  }
+}
+.studio-picker-body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  max-height: inherit;
+}
+.studio-picker header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 12px;
+}
+.studio-picker h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.studio-picker header p,
+.studio-picker-now {
+  margin: 4px 0 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.studio-picker-now {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: var(--r-s);
+  background: var(--bg);
+  font-size: 12.5px;
+}
+.studio-picker-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 0 20px 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-m);
+  background: rgb(255 128 46 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(255 128 46 / 0.4);
+  font-size: 13px;
+}
+.studio-picker-confirm span {
+  flex: 1 1 280px;
+}
+.studio-picker-body:has(.studio-picker-confirm) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.studio-klein {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.studio-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 4px 20px 20px;
+  overflow: auto;
+  list-style: none;
+}
+.studio-tile {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.studio-tile-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--r-m);
+  background: var(--bg);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
+  transition: box-shadow 0.2s var(--ease);
+}
+.studio-tile-art img,
+.studio-tile-art video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale 0.6s var(--ease);
+}
+.studio-tile:hover .studio-tile-art img,
+.studio-tile:hover .studio-tile-art video {
+  scale: 1.04;
+}
+.studio-tile:hover .studio-tile-art {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2);
+}
+.studio-tile[aria-pressed='true'] .studio-tile-art {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.studio-tile:focus-visible {
+  outline: none;
+}
+.studio-tile:focus-visible .studio-tile-art {
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 5px rgb(255 128 46 / 0.25);
+}
+.studio-tile-on {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.studio-tile-auto {
+  padding: 0 16px;
+  color: var(--text-2);
+  font-size: 13px;
+  text-align: center;
+}
+.studio-tile-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.studio-tile[aria-pressed='true'] .studio-tile-name {
+  color: var(--accent);
+}
+.studio-swatches {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.studio-swatches i {
+  flex: 1;
+}
+
+/* A estreia: o filme pronto em tela grande, com o título como num cartaz. */
+.studio-premiere {
+  width: min(1180px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: #050506;
+  color: var(--text);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 40px 90px -20px #000;
+}
+.studio-premiere::backdrop {
+  background: rgb(0 0 0 / 0.86);
+  backdrop-filter: blur(10px);
+}
+.studio-premiere[open] {
+  animation: studio-pop 0.4s var(--ease);
+}
+.studio-premiere-body {
+  display: grid;
+  gap: 16px;
+  padding: 26px 28px 20px;
+}
+.studio-premiere header {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.studio-premiere header span {
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.studio-premiere h2 {
+  margin: 0;
+  font-family: 'Anton', var(--font, sans-serif);
+  font-size: clamp(36px, 4.6vw, 60px);
+  font-weight: 400;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.studio-premiere header p {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14px;
+}
+.studio-premiere .director-film {
+  max-height: calc(100vh - 290px);
+  border-radius: var(--r-m);
+}
+.studio-premiere footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.studio-premiere-open.btn {
+  width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-reel-card,
+  .studio-tile-art img,
+  .studio-tile-art video {
+    transition: none;
+  }
+  .studio-picker[open],
+  .studio-premiere[open] {
+    animation: none;
+  }
+}
+
+/* Toque, do estudo do Higgsfield Cinema (2026-12-21): o que se clica encolhe a 96% no aperto, em 150 ms. */
+.studio-chip,
+.studio-tile,
+.studio-card,
+.studio-write.btn {
+  transition-property: background, box-shadow, scale, filter;
+  transition-duration: 0.2s, 0.2s, 0.15s, 0.2s;
+  transition-timing-function: var(--ease), var(--ease), ease-out, var(--ease);
+}
+.studio-chip:active:not(:disabled),
+.studio-tile:active,
+.studio-card:active:not(:disabled),
+.studio-write.btn:active:not(:disabled) {
+  scale: 0.96;
+}
+.studio-chip-thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.studio-tile-use {
+  position: absolute;
+  inset: auto 8px 8px;
+  z-index: 1;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgb(16 17 20 / 0.78);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  opacity: 0;
+  translate: 0 6px;
+  transition: opacity 0.18s cubic-bezier(0.23, 1, 0.32, 1), translate 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+  pointer-events: none;
+}
+.studio-tile:hover .studio-tile-use,
+.studio-tile:focus-visible .studio-tile-use {
+  opacity: 1;
+  translate: 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-tile-use {
+    transition: none;
+  }
+  .studio-chip:active:not(:disabled),
+  .studio-tile:active,
+  .studio-card:active:not(:disabled),
+  .studio-write.btn:active:not(:disabled) {
+    scale: none;
+  }
 }
