@@ -495,7 +495,9 @@ export interface AgentMessage {
 export type ToolSource = { file: string } | { image: Uint8Array; name: string; width: number; height: number }
 
 /** Andamento de um pedido das abas Imagem e Vídeo. start: saiu da fila e começou a rodar. */
-export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translating'; improve?: boolean } | { type: 'checking'; best?: boolean } | { type: 'stage'; stage: 'load' | 'finish' } | { type: 'progress'; done: number; total: number } | { type: 'preview'; src: string })
+export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translating'; improve?: boolean } | { type: 'checking'; best?: boolean } | { type: 'stage'; stage: 'load' | 'finish' } | { type: 'progress'; done: number; total: number } | { type: 'node'; done: number; total: number; doing?: Phase } | { type: 'preview'; src: string })
+/** Etapa do nó que o motor roda agora (phaseOf em src/engine/progress.mjs). */
+export type Phase = 'load' | 'read' | 'see' | 'sample' | 'decode' | 'upscale' | 'video' | 'save'
 
 type Unsubscribe = () => void
 

@@ -1363,5 +1363,11 @@
   "Change to {0}? The cast, the storyboard and the shots are made again; what was made stays in the History.": "¿Cambiar a {0}? El reparto, el guion gráfico y los planos se vuelven a hacer; lo hecho sigue en el Historial.",
   "Check this shot: {0}": "Revisa este plano: {0}",
   "Not in the place: {0}": "Fuera del lugar: {0}",
-  "The video leaves the place: {0}": "El video sale del lugar: {0}"
+  "The video leaves the place: {0}": "El video sale del lugar: {0}",
+  "Decoding": "Decodificando",
+  "Building the video": "Montando el vídeo",
+  "Saving": "Guardando",
+  "Opening the model files": "Abriendo los archivos del modelo",
+  "Reading your description": "Leyendo tu descripción",
+  "Reading your image": "Leyendo tu imagen"
 }

@@ -13,6 +13,7 @@ import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, hasAl
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
+import { nodesToRun, phaseOf, tally } from './engine/progress.mjs'
 import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_SIZES, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, LIGHTER, lighterSwaps, OLD_IMAGE_TEMPLATES, readyTemplate, REAL_SIZES, rightVersions, swapFiles, usedModels } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { blendPatch, bounds, changedMask, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, paintedPatch, pastePrompt, roomAround } from './engine/edit.mjs'
@@ -600,6 +601,10 @@ const startCreate = async (runId, fn, listen) => {
     if (!engine) await boot() // o motor dormiu: todo canal de geração o acorda aqui, sem precisar lembrar
     if (!engine) throw new Error(tr('The engine is not running.'))
     let started = Date.now()
+    // Etapa em palavras e quantos dos nós que o motor vai rodar já terminaram (a barra do total na fila).
+    // O catálogo diz quais nós são saída; se ainda não foi lido, contam todos e ele é pedido para a próxima, sem esperar.
+    if (!catalogRead) void knownNodes().catch(() => {})
+    const count = tally(nodesToRun(graph, catalogRead ?? {}))
     const outputs = await runGraph(
       engine.url,
       graph,
@@ -612,6 +617,8 @@ const startCreate = async (runId, fn, listen) => {
         const type = String(/** @type {any} */ (graph[node ?? ''])?.class_type ?? '')
         const stage = stageOf(type)
         if (stage) tell({ type: 'stage', stage })
+        const doing = phaseOf(type)
+        tell({ type: 'node', ...count.executing(node), ...(doing && { doing }) })
       },
       engineId => {
         job.queued(engineId)
@@ -619,7 +626,8 @@ const startCreate = async (runId, fn, listen) => {
       },
       {
         signal: job.signal,
-        onMessage: type => {
+        onMessage: (type, data) => {
+          if (type === 'execution_cached' && Array.isArray(data?.nodes) && data.nodes.length) tell({ type: 'node', ...count.cached(data.nodes) })
           if (type !== 'execution_start') return
           started = Date.now()
           tell({ type: 'start' })
@@ -1183,6 +1191,8 @@ action('frames:cancel-run', { name: 'flow.cancel', description: 'Cancel one node
 
 /** @type {Promise<Record<string, any>> | undefined} */
 let catalog
+/** O catálogo já lido, para quem não pode esperar por ele (a contagem de nós de cada geração). @type {Record<string, any> | undefined} */
+let catalogRead
 /** Catálogo de nós do motor, lido uma vez. Pedido que falhou (motor dormindo ou caindo) não fica guardado. */
 function knownNodes() {
   return (catalog ??= (async () => {
@@ -1190,7 +1200,7 @@ function knownNodes() {
     if (!engine) throw new Error(tr('The engine is not running.'))
     const res = await fetch(`${engine.url}/object_info`)
     if (!res.ok) throw new Error(tr('The engine is not running.'))
-    return /** @type {Promise<Record<string, any>>} */ (res.json())
+    return (catalogRead = /** @type {Record<string, any>} */ (await res.json()))
   })().catch(err => {
     catalog = undefined
     throw err

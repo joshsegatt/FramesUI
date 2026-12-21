@@ -619,19 +619,7 @@
   background: linear-gradient(90deg, #ff8a3d, var(--accent));
   transition: width 0.4s var(--ease);
 }
-/* Sem medida ainda (fila, carregando): uma luz corre pela barra. */
-.agent-bar:not([data-measured]) i {
-  width: 30%;
-  animation: agent-sweep 1.4s var(--ease) infinite;
-}
-@keyframes agent-sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(340%);
-  }
-}
+/* Sem medida ainda (fila, carregando): a luz que corre mora em loading.css. */
 .agent-progress small {
   color: var(--text-3);
   font-size: 12px;

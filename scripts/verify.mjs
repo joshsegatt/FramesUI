@@ -207,6 +207,12 @@ try {
   await js('document.querySelector("button.reading").click()')
   await waitFor('painel da fila', 'document.querySelectorAll("#queue:popover-open li").length === 3', 5)
   console.log('fila aberta:', await js('[...document.querySelectorAll("#queue li")].map(l => l.querySelector(".queue-name").innerText.slice(0, 18) + ": " + l.querySelector(".queue-state").innerText).join(" | ")'), '| botão:', await js('document.querySelector(".composer .btn.primary").innerText.trim()'))
+  // Barra dupla: o pedido rodando tem a conta de nós do motor (fundo da linha) e o botão Fila leva o total; quem espera, nada.
+  await waitFor('barra dupla na fila', '!!document.querySelector("#queue li[data-on][data-share]") && !!document.querySelector("button.reading[data-share]")', 60)
+  const share = await js('(() => { const l = document.querySelector("#queue li[data-on][data-share]"); return { total: Number(l.style.getPropertyValue("--total")), now: Number(l.style.getPropertyValue("--now")) } })()')
+  console.log('barra dupla:', JSON.stringify(share))
+  if (!(share.total > 0 && share.total <= 1 && share.now >= 0 && share.now <= 1)) throw new Error('A barra do total do pedido rodando deveria estar entre 0 e 1.')
+  if (await js('[...document.querySelectorAll("#queue li:not([data-on])")].some(l => l.hasAttribute("data-share"))')) throw new Error('Pedido esperando a vez não deveria ter barra.')
   await sleep(300)
   await shot('52-fila')
   await js(`[...document.querySelectorAll('#queue li')].find(l => l.innerText.includes('green pear')).querySelector('.btn').click()`)

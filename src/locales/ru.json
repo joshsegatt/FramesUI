@@ -1405,5 +1405,11 @@
   "Change to {0}? The cast, the storyboard and the shots are made again; what was made stays in the History.": "Сменить на {0}? Актёры, раскадровка и планы будут сделаны заново; сделанное останется в истории.",
   "Check this shot: {0}": "Проверьте этот план: {0}",
   "Not in the place: {0}": "Не то место: {0}",
-  "The video leaves the place: {0}": "Видео уходит из места: {0}"
+  "The video leaves the place: {0}": "Видео уходит из места: {0}",
+  "Decoding": "Декодируем",
+  "Building the video": "Собираем видео",
+  "Saving": "Сохраняем",
+  "Opening the model files": "Открываем файлы модели",
+  "Reading your description": "Читаем ваше описание",
+  "Reading your image": "Читаем ваше изображение"
 }

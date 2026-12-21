@@ -52,7 +52,7 @@ import { Extensions } from './Extensions'
 import { Models } from './Models'
 import { facts, Gallery, inputSrc, modelLabel, src, Thumb } from './Gallery'
 import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
-import { awayFrom, backTo, NO_AWAY, newRun, onRunEvent, runState, STAGES, type Away, type Run } from './queue'
+import { awayFrom, backTo, NO_AWAY, newRun, onRunEvent, runShare, runState, STAGES, type Away, type Run } from './queue'
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
 import { cellOf, installedModels, liveRivals, MAX_COMPARE, settled, sharedSeed, toggleRival, TPL, type Slot } from './compare'
 import { Compare, UpscaleButton, Wipe, type Upscaler } from './Upscale'
@@ -230,6 +230,12 @@ const TABS: ('image' | 'video' | 'flow' | 'director')[] = ['image', 'video', 'fl
 
 /** Foto do PC aberta na tela. */
 type Photo = { url: string; bytes: Uint8Array; name: string; width: number; height: number }
+
+/** Barra dupla de um pedido (total no fundo e o nó rodando no fio de baixo), em variáveis do CSS; sem medida do motor, nada. */
+function shareProps(run: Run | undefined) {
+  const share = run && runShare(run)
+  return share ? { 'data-share': '', style: { '--total': share.total.toFixed(3), '--now': share.now.toFixed(3) } as CSSProperties } : {}
+}
 
 export function App() {
   const [boot, setBoot] = useState<BootInfo | null>(null)
@@ -2390,7 +2396,7 @@ export function App() {
             </span>
           )
         )}
-        <button className="reading" popoverTarget="queue" data-on={queued > 0 || undefined}>
+        <button className="reading" popoverTarget="queue" data-on={queued > 0 || undefined} {...shareProps(runs.find(r => r.started))}>
           <Icon>{icons.queue}</Icon>
           {tr('Queue')} <b>{queued}</b>
         </button>
@@ -2401,7 +2407,7 @@ export function App() {
               {runs.map(r => {
                 const st = runState(runs, r, status?.engine ?? 'on', status?.flow ?? 0)
                 return (
-                  <li key={r.id} data-on={!!r.started || undefined}>
+                  <li key={r.id} data-on={!!r.started || undefined} {...shareProps(r)}>
                     <button
                       className="queue-item"
                       title={r.label}

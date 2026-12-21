@@ -176,9 +176,6 @@
 .desk-who-chip[aria-pressed='true'] {
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
-.desk-chip[aria-busy='true'] .desk-avatar {
-  animation: carousel-wait 1.4s ease-in-out infinite;
-}
 .desk-avatar {
   flex: none;
   width: 32px;
@@ -263,9 +260,6 @@
 }
 .desk-page[data-format='16:9'] .desk-media {
   aspect-ratio: 16 / 9;
-}
-.desk-card[aria-busy='true'] .desk-media {
-  animation: carousel-wait 1.4s ease-in-out infinite;
 }
 .desk-media img,
 .desk-media video {
@@ -495,9 +489,6 @@
   overflow: hidden;
   border-radius: 12px;
   background: #000;
-}
-.desk-preview[aria-busy='true'] {
-  animation: carousel-wait 1.4s ease-in-out infinite;
 }
 .desk-preview img,
 .desk-preview video {
