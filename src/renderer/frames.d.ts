@@ -448,7 +448,7 @@ export interface AgentPlan {
   /** O arquivo que "open" quer dizer, ou null. */
   open: string | null
   /** Os arquivos que "r1", "r2"... querem dizer. */
-  recent?: string[]
+  recent?: (string | null)[]
   /** Quanto o modelo levou para planejar (ms) e qual modelo planejou. */
   ms?: number
   brain?: string

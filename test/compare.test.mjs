@@ -46,3 +46,11 @@ test('comparar: cada quadro mostra pronto, erro, andamento ou espera', () => {
   assert.equal(settled([{ model: 'm1', run: 'a', entry }, { model: 'm2', run: 'b' }]), false)
   assert.equal(settled([{ model: 'm1', run: 'a', entry }, { model: 'm2', run: 'b', error: '' }]), true)
 })
+
+test('comparação: o quadro mostra o registro de agora, e o que foi para a Lixeira sai', () => {
+  const entry = { file: 'a.png', prompt: 'x', fav: false }
+  const slot = { model: 'm1', run: 'a', entry }
+  assert.deepEqual(cellOf(slot, [], [{ ...entry, fav: true }]), { kind: 'done', entry: { ...entry, fav: true } }, 'favoritado depois')
+  assert.deepEqual(cellOf(slot, [], [{ file: 'b.png' }]), { kind: 'gone' })
+  assert.deepEqual(cellOf(slot, []), { kind: 'done', entry }, 'sem histórico, o guardado')
+})

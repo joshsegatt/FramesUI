@@ -139,3 +139,26 @@ test('nota fica no editor e não vai ao motor', () => {
   assert.deepEqual(errors, {})
   assert.equal('memo' in prompt, false)
 })
+
+test('rodar até um nó que não é de saída: o caminho até ele entra, mesmo sem saída depois dele', () => {
+  const at = { x: 0, y: 0 }
+  const nodes = [
+    { id: 'a', type: 'EmptyLatentImage', position: at, values: {} },
+    { id: 'v', type: 'VAELoader', position: at, values: { vae_name: 'x.safetensors' } },
+    { id: 'd', type: 'VAEDecode', position: at, values: {} },
+  ]
+  const edges = [
+    { id: 'e1', source: 'a', sourceHandle: 'o0', target: 'd', targetHandle: 'i:samples' },
+    { id: 'e2', source: 'v', sourceHandle: 'o0', target: 'd', targetHandle: 'i:vae' },
+  ]
+  // Antes: sem saída nenhuma, o pedido saía vazio (só a saída temporária, ligada a um nó que não estava nele).
+  const alone = toPrompt(nodes, edges, catalog, ['d'])
+  assert.deepEqual(Object.keys(alone.prompt).sort(), ['a', 'd', 'v'])
+  assert.deepEqual(alone.errors, {})
+  // Com uma saída em outro galho: o galho do nó entra também.
+  const more = [...nodes, { id: 'l2', type: 'EmptyImage', position: at, values: {} }, { id: 's', type: 'SaveImage', position: at, values: {} }]
+  const other = toPrompt(more, [...edges, { id: 'e3', source: 'l2', sourceHandle: 'o0', target: 's', targetHandle: 'i:images' }], catalog, ['d'])
+  assert.ok('d' in other.prompt && 'a' in other.prompt && 'v' in other.prompt)
+  // Sem alvo, continua pedindo uma saída.
+  assert.match(toPrompt(nodes, edges, catalog).errors[''], /Save image/)
+})

@@ -122,8 +122,12 @@ export function agentHost(deps) {
       const seen = keptEntry(open)
       const look = !!(seen && brain.sees && seen.kind !== 'video')
       const web = readSettings().agentWeb
-      // Resultados do pedido anterior ("amplia a segunda"): só os que ainda estão no disco, na ordem.
-      const before = /** @type {string[]} */ (recent).map(f => keptEntry(f)).filter(e => e && e.kind !== 'video')
+      // Resultados do pedido anterior ("amplia a segunda"), na ordem: o que saiu do disco fica como null no lugar, para "a terceira"
+      // continuar sendo a terceira que a pessoa viu.
+      const before = /** @type {string[]} */ (recent).map(f => {
+        const e = keptEntry(f)
+        return e && e.kind !== 'video' ? e : null
+      })
       const edit = await editInfo()
       /** @type {import('./agent.mjs').Situation} */
       const s = {
@@ -134,7 +138,7 @@ export function agentHost(deps) {
         seen: look,
         web,
         klein: !!edit && !edit.missing,
-        recent: before.map(e => String(e?.english ?? e?.prompt ?? '')),
+        recent: before.map(e => (e ? String(e.english ?? e.prompt ?? '') : null)),
         // O Anima lê tags (anime); os outros modelos atuais, frases.
         tags: /anima/i.test(String(template ?? '')),
         memory: /** @type {string[]} */ (memory),
@@ -165,7 +169,7 @@ export function agentHost(deps) {
               : made.lack === 'klein'
                 ? tr('This needs FLUX.2 Klein, the edit model: open Edit on any image to download it, then ask again.')
                 : made.plan.reply
-        return { ...made.plan, reply, open: seen ? seen.file : null, recent: before.map(e => String(e?.file)), ms, brain: brain.label }
+        return { ...made.plan, reply, open: seen ? seen.file : null, recent: before.map(e => (e ? String(e.file) : null)), ms, brain: brain.label }
       } catch (err) {
         if (job.signal.aborted) throw new Error(tr('Canceled.'))
         if (err && typeof err === 'object' && 'planErrors' in err) {

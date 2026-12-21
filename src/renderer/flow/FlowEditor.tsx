@@ -979,7 +979,8 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
   // Executar: entra na fila do motor; dá para continuar editando e executar de novo enquanto roda.
   const counter = useRef(0)
   async function run(target?: string) {
-    const { prompt, errors } = toPrompt(plainNodes(nodes), plainEdges(edges), catalog)
+    // Até um nó: o caminho até ele entra no pedido mesmo sem nó de saída nenhum depois dele.
+    const { prompt, errors } = toPrompt(plainNodes(nodes), plainEdges(edges), catalog, target ? [target] : [])
     // Até um nó: só importam os erros do que esse nó precisa.
     const needed = target ? ancestors(target, edges) : null
     const relevant = Object.fromEntries(Object.entries(errors).filter(([id]) => !needed || needed.has(id)))

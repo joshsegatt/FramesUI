@@ -2627,7 +2627,7 @@ export function App() {
               {showLineup ? (
                 <div className="lineup" role="group" aria-label={tr('Comparison')} style={{ '--n': lineup!.slots.length } as CSSProperties}>
                   {lineup!.slots.map(slot => {
-                    const cell = cellOf(slot, runs)
+                    const cell = cellOf(slot, runs, history)
                     return (
                       <figure key={slot.run} data-kind={cell.kind}>
                         {cell.kind === 'done' ? (
@@ -2640,6 +2640,8 @@ export function App() {
                           <div className="lineup-wait">
                             {cell.kind === 'failed' ? (
                               <p className="error-text">{cell.message}</p>
+                            ) : cell.kind === 'gone' ? (
+                              <p>{tr('That result is no longer in the history.')}</p>
                             ) : cell.kind === 'running' ? (
                               <p className="loading">{cell.total ? `${cell.done} / ${cell.total}` : tr('Generating')}</p>
                             ) : (

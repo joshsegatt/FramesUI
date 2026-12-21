@@ -252,6 +252,16 @@ test('resultados do pedido anterior: "r1".."rN" só até quantos houver', () => 
   assert.match(systemPrompt(withRecent), /"r1" \(a fox in snow\), "r2" \(a fox in snow\)/)
 })
 
+test('resultado anterior apagado: os outros guardam o número que a pessoa viu, e o apagado não pode ser usado', () => {
+  const gap = { ...s, recent: ['a red fox', null, 'a blue fox'] }
+  assert.deepEqual(readPlan('{"reply":"x","steps":[{"tool":"upscale","from":"r3","factor":2}]}', gap).plan?.steps, [{ tool: 'upscale', from: 'r3', factor: 2 }], 'a terceira continua r3')
+  assert.match(readPlan('{"reply":"x","steps":[{"tool":"upscale","from":"r2"}]}', gap).errors?.[0] ?? '', /"from" must be "open", "r1", "r3" or the number/)
+  assert.match(systemPrompt(gap), /"r1" \(a red fox\), "r3" \(a blue fox\)/)
+  assert.doesNotMatch(systemPrompt(gap), /"r2" \(/, "o apagado não aparece na lista")
+  // Todos apagados: como se não houvesse pedido anterior.
+  assert.match(readPlan('{"reply":"x","steps":[{"tool":"upscale","from":"r1"}]}', { ...s, recent: [null, null] }).errors?.[0] ?? '', /"from" must be "open" or the number/)
+})
+
 test('sem o Klein: editar, expandir, trocar a luz e referência viram o que falta', async () => {
   const noKlein = { ...s, klein: false }
   assert.match(systemPrompt(noKlein), /edit model is not installed: do not use edit, expand, relight, ref or text/)

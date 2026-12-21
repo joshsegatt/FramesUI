@@ -223,16 +223,17 @@ export function runnable(nodes, edges, catalog) {
 
 /**
  * Converte o grafo do editor no pedido que o motor executa. Só entram os nós que levam a um nó de saída;
- * nó solto e incompleto no canto do canvas não impede a execução.
- * @param {FlowNode[]} graphNodes @param {FlowEdge[]} graphEdges @param {Catalog} catalog
+ * nó solto e incompleto no canto do canvas não impede a execução. roots: nós que também contam como fim do caminho (rodar até um nó
+ * que não é de saída, num galho sem saída nenhuma).
+ * @param {FlowNode[]} graphNodes @param {FlowEdge[]} graphEdges @param {Catalog} catalog @param {string[]} [roots]
  * @returns {{ prompt: Prompt, errors: Record<string, string> }}
  */
-export function toPrompt(graphNodes, graphEdges, catalog) {
+export function toPrompt(graphNodes, graphEdges, catalog, roots = []) {
   const { nodes, edges } = runnable(graphNodes, graphEdges, catalog)
   /** @type {Record<string, string>} */
   const errors = {}
   const byId = new Map(nodes.map(n => [n.id, n]))
-  const outputs = nodes.filter(n => catalog[n.type]?.outputNode)
+  const outputs = nodes.filter(n => catalog[n.type]?.outputNode || roots.includes(n.id))
   if (!outputs.length) return { prompt: {}, errors: { '': tr('Add an output node, such as Save image.') } }
 
   // Caminha para trás a partir das saídas.
