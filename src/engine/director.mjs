@@ -80,7 +80,7 @@ const TRAIT_ASK = {
   skin: 'exact skin tone',
   eyes: 'eye color and shape',
   hair: 'hair color, length and style',
-  body: 'height and build',
+  body: 'height and build in words, no numbers or units',
   hands: 'hands: rings, gloves, nails',
   outfit: 'the exact clothes, colors and materials',
   feet: 'the exact shoes or bare feet',
@@ -139,13 +139,15 @@ const WORDS_ON_SCREEN = /["“”«»]|\b(text|words?|letters?|title|captions?|s
  */
 export function readDirector(answer, { seconds, english: inEnglish = true }) {
   const json = firstObject(String(answer ?? '').replace(/<think>[\s\S]*?<\/think>/g, ''))
-  if (!json) return { errors: ['The answer has no JSON object.'] }
+  // A altura em pés e polegadas (5'2") fechava o texto antes da hora: o erro diz o que consertar, senão o modelo repete.
+  const broken = 'Every string must be closed and must not contain a double quote: write sizes and heights in words (not 5\'2").'
+  if (!json) return { errors: [`The answer has no complete JSON object. ${broken}`] }
   /** @type {any} */
   let raw
   try {
     raw = JSON.parse(json)
   } catch {
-    return { errors: ['The JSON is not valid.'] }
+    return { errors: [`The JSON is not valid. ${broken}`] }
   }
   if (typeof raw?.refuse === 'string' && raw.refuse.trim()) return { refused: text(raw.refuse, 300) }
   /** @type {string[]} */

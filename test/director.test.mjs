@@ -259,3 +259,10 @@ test('elementos: o salvo é conferido, e o roteiro fica com a ficha salva do per
   assert.equal(kept.places[0].look, 'the saved desert')
   assert.equal(kept.cast[0].id, 'c1', 'o id do filme continua')
 })
+
+test('ficha: altura em polegadas quebra o JSON, e o erro diz ao modelo o que consertar', () => {
+  const answer = JSON.stringify(good).replace('"face":', '"body":"slim, 5\'2"","face":')
+  const r = readDirector(answer, { seconds: 12 })
+  assert.match(String(r.errors), /must not contain a double quote: write sizes and heights in words/)
+  assert.match(directorSystem({ lang: 'French' }), /"body": "<height and build in words, no numbers or units>"/)
+})
