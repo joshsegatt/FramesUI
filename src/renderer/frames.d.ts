@@ -424,8 +424,10 @@ export interface CarouselDoc {
   seed: number
   /** Nome da conta que aparece na prévia (sem @). */
   handle: string
-  /** A tipografia: moderna (geist), clássica (serif), condensada (bold) ou elegante. */
-  font: 'geist' | 'serif' | 'bold' | 'elegant' | 'editorial'
+  /** A tipografia: moderna (geist), clássica (serif), condensada (bold), elegante, editorial, ou a de um modelo pronto (luxe, paper, tech). */
+  font: import('../engine/carousel-templates.mjs').SlideFont
+  /** O modelo pronto (carousel-templates.mjs): cores, foto em cartão ou cobrindo, enfeites e contador. Sem ele, o desenho de antes. */
+  template?: string
   /** O contador "1/10" no canto de cada slide (ligado se não disser). */
   counter?: boolean
   /** Usa o kit da marca (cores, tipografia e logo). */
@@ -600,9 +602,9 @@ declare global {
   reference(run: string, input: ReferenceParams): Promise<Entry[]>
   loop(run: string, input: { file: string; format: 'gif' | 'webp'; size: 'small' | 'medium' | 'large' }): Promise<Entry>
   /** Carrossel: o plano do modelo local (src/engine/carousel.mjs). */
-  carouselPlan(input: { brief: string; slides: number; format: CarouselFormat; anchors: RefKind[]; panorama?: boolean }): Promise<CarouselPlan>
+  carouselPlan(input: { brief: string; slides: number; format: CarouselFormat; anchors: RefKind[]; panorama?: boolean; template?: string }): Promise<CarouselPlan>
   /** A imagem de um slide, na fila: a capa (do Histórico) e as fotos-âncora como referência. */
-  carouselSlide(run: string, input: { carousel: string; slide: number; scene: string; look?: string; place?: 'top' | 'middle' | 'bottom'; total?: number; consent?: boolean; format: CarouselFormat; seed?: number; cover?: string; scenes?: string[]; anchors?: (ToolSource & { kind: RefKind })[] }): Promise<Entry[]>
+  carouselSlide(run: string, input: { carousel: string; slide: number; scene: string; look?: string; place?: 'top' | 'middle' | 'bottom'; total?: number; consent?: boolean; format: CarouselFormat; seed?: number; cover?: string; scenes?: string[]; anchors?: (ToolSource & { kind: RefKind })[]; open?: boolean; template?: string }): Promise<Entry[]>
   carousels(): Promise<CarouselDoc[]>
   carouselSave(input: { doc: CarouselDoc }): Promise<void>
   carouselDelete(input: { id: string }): Promise<void>

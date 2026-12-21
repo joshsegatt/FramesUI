@@ -34,6 +34,7 @@ import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num,
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
+import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-templates.mjs'
 import { castText, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, placeText, readDirector, readElement, readPlaceCheck, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from './engine/director.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
@@ -2434,13 +2435,15 @@ action(
   'frames:carousel-plan',
   {
     name: 'carousel.plan',
-    description: 'Plan an Instagram carousel with the local text model: layout, picture and text of each slide, caption, hashtags and typeface. panorama: the pictures form one continuous landscape across the slides.',
+    description: 'Plan an Instagram carousel with the local text model: layout, picture and text of each slide, caption, hashtags and typeface. panorama: the pictures form one continuous landscape across the slides. template: a ready-made style (its visual look replaces the one the model writes).',
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ brief: str(1500), slides: int(MIN_SLIDES, MAX_SLIDES), format: oneOf(Object.keys(CAROUSEL_FORMATS)), anchors: list(oneOf([...REF_KINDS]), 3), panorama: bool }, ['brief', 'slides']),
+    input: obj({ brief: str(1500), slides: int(MIN_SLIDES, MAX_SLIDES), format: oneOf(Object.keys(CAROUSEL_FORMATS)), anchors: list(oneOf([...REF_KINDS]), 3), panorama: bool, template: oneOf(CAROUSEL_TEMPLATES.map(t => t.id)) }, ['brief', 'slides']),
   },
-  async ({ brief, slides, format = '4:5', anchors = [], panorama = false }) => {
+  async ({ brief, slides, format = '4:5', anchors = [], panorama = false, template }) => {
+    // O modelo pronto: o visual dele vai no pedido (as cenas combinam) e fica no plano no lugar do que o modelo escrever.
+    const style = templateOf(template)
     if (panorama === true && Number(slides) > MAX_PANORAMA) throw new Error(tr('A panorama has at most {0} slides.', MAX_PANORAMA))
     await boot()
     const brain = await agentBrain(BRAINS)
@@ -2448,27 +2451,27 @@ action(
     /** @type {Record<string, string>} */
     const what = { character: 'the person', product: 'the product', style: 'the style' }
     const system = carouselSystem({ lang: REPLY_LANGS[getLang()] ?? 'English', slides: Number(slides), anchors: [...new Set(anchors)].map(k => what[k]), panorama: panorama === true })
-    let prompt = carouselPrompt(String(brief), /** @type {any} */ (format), Number(slides))
+    let prompt = withTemplate(carouselPrompt(String(brief), /** @type {any} */ (format), Number(slides)), style)
     const job = track('carousel:plan')
     try {
       // Como o plano do Agente: até 3 respostas, com os problemas da anterior de volta ao modelo.
       for (let tries = 1; ; tries++) {
         // 20 slides passam de 1600 marcas: o limite cresce com o número de slides (eval:carousel).
         const answer = await askBrain(brain, system, prompt, { max: Math.max(1600, 300 + 130 * Number(slides)), job })
-        const read = readCarousel(answer, { slides: Number(slides), panorama: panorama === true, brief: String(brief) })
+        const read = readCarousel(answer, { slides: Number(slides), panorama: panorama === true, brief: String(brief), template: style, lenient: tries >= 3 })
         if (read.refused) {
           writeLog('Carousel: the text model declined the topic.')
           throw new Error(tr('This carousel will not be made: {0}', read.refused))
         }
         if (read.plan) {
-          writeLog(`Carousel: plan with ${read.plan.slides.length} slides in ${tries} tries (${brain.label}).`)
-          return read.plan
+          writeLog(`Carousel: plan with ${read.plan.slides.length} slides in ${tries} tries (${brain.label})${style ? `, template ${style.id}` : ''}.`)
+          return style ? { ...read.plan, look: style.look } : read.plan
         }
         if (tries >= 3) {
           writeLog(`Carousel: no valid plan: ${(read.errors ?? []).join(' ')}`)
           throw new Error(tr('The text model could not plan this carousel. Try saying it another way.'))
         }
-        prompt = `${carouselPrompt(String(brief), /** @type {any} */ (format), Number(slides))}\nYour last answer had these problems, fix them: ${(read.errors ?? []).join(' ')}`
+        prompt = `${withTemplate(carouselPrompt(String(brief), /** @type {any} */ (format), Number(slides)), style)}\nYour last answer had these problems, fix them: ${(read.errors ?? []).join(' ')}`
       }
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))
@@ -2501,6 +2504,8 @@ createAction(
         cover: str(300),
         scenes: list(str(800), MAX_PANORAMA),
         anchors: list(obj({ ...sourceFields, kind: oneOf([...REF_KINDS]) }), 3),
+        open: bool,
+        template: oneOf(CAROUSEL_TEMPLATES.map(t => t.id)),
       },
       ['carousel', 'slide', 'scene'],
     ),
@@ -2565,7 +2570,9 @@ createAction(
       refs.push({ image: await uploadImage(source.bytes, 'frames_carrossel', source.entry ? 200 : 25), kind: REF_KINDS.includes(a?.kind) ? a.kind : 'character', width: w, height: h })
     }
     if (refs.some(r => !(r.width > 0 && r.height > 0 && r.width * r.height <= MAX_PIXELS))) throw new Error(tr('Could not read the size of a reference image.'))
-    return keep(slidePrompt({ scene, look, place, n: Number(input.slide) + 1, total, encoder: (await editFiles()).encoder, seed, format, refs }))
+    // O modelo pronto diz a composição de toda imagem e os enquadramentos que giram (rules em carousel-templates.mjs).
+    const rules = templateOf(input?.template)?.rules
+    return keep(slidePrompt({ scene, look, place, n: Number(input.slide) + 1, total, encoder: (await editFiles()).encoder, seed, format, refs, open: input?.open !== false, frame: rules?.frame, shots: rules?.shots }))
   },
 )
 

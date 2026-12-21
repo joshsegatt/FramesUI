@@ -10,16 +10,37 @@ A post with several slides for Instagram, from a topic to the files you upload. 
 ## How to do it
 
 1. Click **Carousel** in the sidebar.
-2. Write what the carousel is about, for example *5 tips to water plants in summer, for a garden shop*. Pick how many **Slides** with **−** and **+** (3 to 20, the most Instagram takes in one post) and the **Format**:
+2. Optional: pick a **Template** (see [Templates](#templates)), in the gallery under the bar or in the **Template** chip. **Auto** lets the plan pick the typeface and the look from the topic.
+3. Write what the carousel is about, for example *5 tips to water plants in summer, for a garden shop*. Pick how many **Slides** with **−** and **+** (3 to 20, the most Instagram takes in one post) and the **Format**:
    - **4:5** (1080×1350), the feed format most posts use.
    - **1:1** (1080×1080).
    - **3:4** (1080×1440), only when you post from the Instagram app.
-3. Optional: under **Same person or product in every slide**, add a photo and say what to keep from it: the person, the product or the style. For a person, tick **The person in this photo agreed to appear in the carousel** first.
-4. Optional: turn on **Continuous panorama across the slides** for one wide picture cut into the slides (see [Panorama](#panorama)), and set up your **Brand kit** (see [Brand kit](#brand-kit)).
-5. Click **Plan the slides**. In a few seconds you get the slides with their layout (see [Layouts](#layouts)), a title and a smaller text for each, the caption, up to 5 hashtags, a typeface that fits the topic and the **Look of every picture** (medium, colors, light and mood). Change anything you want.
-6. Click **Make the cover (4 options)** and pick one. Its look goes to every slide.
-7. Click **Make N slides in the cover style**. Each slide is a new picture with the cover as its style reference. Then FramesUI checks each slide against the cover (see [Checking the look](#checking-the-look)).
-8. Click **Export the carousel** and choose a folder. You get `01.jpg`, `02.jpg`… in order, ready to upload, and a text file with the caption and the hashtags. **Export as .zip** puts the same files in one `.zip`, easy to send or upload at once.
+4. Optional: with **Add a photo** (same person or product in every slide), add a photo and say what to keep from it: the person, the product or the style. For a person, tick **The person in this photo agreed to appear in the carousel** first.
+5. Optional: turn on **Continuous panorama across the slides** for one wide picture cut into the slides (see [Panorama](#panorama)), and set up your **Brand kit** (see [Brand kit](#brand-kit)).
+6. Click **Plan the slides**. In a few seconds you get the slides with their layout (see [Layouts](#layouts)), a title and a smaller text for each, the caption, up to 5 hashtags, a typeface that fits the topic and the **Look of every picture** (medium, colors, light and mood). Change anything you want.
+7. Click **Make the cover (4 options)** and pick one. Its look goes to every slide.
+8. Click **Make N slides in the cover style**. Each slide is a new picture with the cover as its style reference. Then FramesUI checks each slide against the cover (see [Checking the look](#checking-the-look)).
+9. Click **Export the carousel** and choose a folder. You get `01.jpg`, `02.jpg`… in order, ready to upload, and a text file with the caption and the hashtags. **Export as .zip** puts the same files in one `.zip`, easy to send or upload at once.
+
+## Templates
+
+A template is a whole series decided in advance: the typeface, the colors, the look of the pictures, where the photo goes, the small details (lines, paper, film grain) and how the slide number looks. The text model still writes the slides and the scenes for your topic; the template's look goes into every picture. The gallery shows three slides of each one, drawn in your language; hover a template to see them side by side.
+
+| Template | Looks like | Good for |
+| --- | --- | --- |
+| **Quiet luxury** | Thin serif, cream and soft window light | Beauty, fashion, interiors |
+| **Bold poster** | Huge condensed capitals and hard light | Fitness, sport, strong opinions |
+| **Swiss grid** | Photo in a frame, thin grid lines and one red | Education, design, technology |
+| **Warm paper** | Paper, a highlighter and a handwritten page number | Step by step, study, habits |
+| **Vintage newspaper** | Black and white photos under a printed masthead | Stories, history, opinion |
+| **Grainy film** | 35 mm at golden hour, with film grain | Travel, food, everyday life |
+| **Midnight tech** | Dark, sharp, with lime highlights | AI, software, finance, data |
+| **Neo-brutalist** | Thick black border, hard shadow, cobalt blue | Marketing, lists, personal brand |
+| **Agency** | A 3D object on a plain backdrop, huge type, cream and black slides | Brands, services, launches |
+
+Every template frames the series the same way on every slide: your account at the top with its initial (or your logo, with the brand kit), the slide number, dots at the bottom showing where you are, and a **Swipe** button on the cover. The cover headline is the biggest thing in the series. Text slides (list, step by step, big number, comparison, quote) never stay empty: they get the cover picture darkened behind them, a strip of it on top, or the template's background with the slide number large, and some templates alternate light and dark slides. The last slide closes with the cover picture, the call to action large and a button with your account. In the templates with the photo in a frame (Swiss grid, Warm paper, Vintage newspaper, Neo-brutalist), the text sits under the photo, so the pictures are made without an empty area for it, and slides can't become videos. For a landscape that continues as you swipe, use **Continuous panorama across the slides**: it works without a template, so turning it on goes back to **Auto**, and picking a template turns it off.
+
+With a template, the **Brand kit** is off for that carousel; turn on **Use the brand kit** to put your colors and logo on it. In an open carousel, **Template** changes the colors, typeface and details at once; the pictures stay as they are.
 
 ## How the pictures stay together
 

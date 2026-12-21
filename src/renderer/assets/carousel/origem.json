@@ -1,0 +1,65 @@
+{
+  "luxe": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-21 (scripts/carousel-templates.mjs): FLUX.2 Klein 4B (Apache-2.0), formato 4:5, seed 7301; reduzida para 540 px de largura. O texto é desenhado pela galeria na hora.",
+    "look": "quiet luxury editorial photography, soft diffused window light, beige stone, linen and warm cream tones, muted low saturation, generous negative space, calm and refined",
+    "scenes": [
+      "a linen-covered bed in a sunlit room with beige stone walls, a ceramic cup on a wooden stool, soft morning light"
+    ]
+  },
+  "poster": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-21 (scripts/carousel-templates.mjs): FLUX.2 Klein 4B (Apache-2.0), formato 4:5, seed 7302; reduzida para 540 px de largura. O texto é desenhado pela galeria na hora.",
+    "look": "dramatic cinematic photography, a single strong subject, hard side light, deep black shadows, high contrast, warm orange highlights, gritty and intense",
+    "scenes": [
+      "a boxer wrapping his hands in a dark gym, hard side light from a window, sweat on the skin, low angle"
+    ]
+  },
+  "swiss": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-21 (scripts/carousel-templates.mjs): FLUX.2 Klein 4B (Apache-2.0), formato 4:5, seed 7301; reduzida para 540 px de largura. O texto é desenhado pela galeria na hora.",
+    "look": "clean studio photography on a seamless light grey backdrop, even soft light, precise geometry, neutral colors with one red detail, minimal and sharp",
+    "scenes": [
+      "a single red chair on a seamless light grey studio backdrop, even soft light, centered, lots of empty space"
+    ]
+  },
+  "paper": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-21 (scripts/carousel-templates.mjs): FLUX.2 Klein 4B (Apache-2.0), formato 4:5, seed 7302; reduzida para 540 px de largura. O texto é desenhado pela galeria na hora.",
+    "look": "top-down flat lay photography on warm kraft paper and a wooden desk, pencils, notebooks and coffee, natural daylight, soft film grain, cozy and handmade",
+    "scenes": [
+      "top-down view of an open notebook with pencils, sticky notes and a cup of coffee on a wooden desk, natural daylight"
+    ]
+  },
+  "news": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-21 (scripts/carousel-templates.mjs): FLUX.2 Klein 4B (Apache-2.0), formato 4:5, seed 7302; reduzida para 540 px de largura. O texto é desenhado pela galeria na hora.",
+    "look": "black and white 1970s documentary press photography, natural light, visible film grain, candid moments, strong contrast, timeless",
+    "scenes": [
+      "a crowded city street at dusk with old cars and people looking up at unlit buildings, documentary photo"
+    ]
+  },
+  "film": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-21 (scripts/carousel-templates.mjs): FLUX.2 Klein 4B (Apache-2.0), formato 4:5, seed 7301; reduzida para 540 px de largura. O texto é desenhado pela galeria na hora.",
+    "look": "35mm analog film photography, golden hour, warm faded colors, soft halation, candid and nostalgic, natural film grain",
+    "scenes": [
+      "a woman in a linen dress walking along a seaside promenade at golden hour, warm sun flare, candid from behind"
+    ]
+  },
+  "tech": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-21 (scripts/carousel-templates.mjs): FLUX.2 Klein 4B (Apache-2.0), formato 4:5, seed 7301; reduzida para 540 px de largura. O texto é desenhado pela galeria na hora.",
+    "look": "dark sleek 3D render, glass and brushed metal, cool blue rim light, soft bokeh, deep navy background, futuristic and precise",
+    "scenes": [
+      "a sleek glass cube glowing with soft blue light floating above a dark brushed metal desk, deep navy background, bokeh"
+    ]
+  },
+  "brutal": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-21 (scripts/carousel-templates.mjs): FLUX.2 Klein 4B (Apache-2.0), formato 4:5, seed 7302; reduzida para 540 px de largura. O texto é desenhado pela galeria na hora.",
+    "look": "bold flat-color studio photography, a single subject on a saturated cobalt blue backdrop, hard light, crisp shadows, playful pop-art energy",
+    "scenes": [
+      "a yellow retro telephone on a saturated cobalt blue backdrop, hard studio light, crisp shadow, centered"
+    ]
+  },
+  "agency": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-21 (scripts/carousel-templates.mjs): FLUX.2 Klein 4B (Apache-2.0), formato 4:5, seed 7303; reduzida para 540 px de largura. O texto é desenhado pela galeria na hora.",
+    "look": "premium 3D render of one single glossy object on a seamless warm cream backdrop, soft studio light, gentle contact shadow, orange accents, clean commercial advertising look",
+    "scenes": [
+      "a glossy 3D light bulb with a warm orange glow inside, standing alone in the lower half of a seamless warm cream studio backdrop, soft contact shadow"
+    ]
+  }
+}

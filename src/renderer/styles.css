@@ -31,6 +31,19 @@
   font-weight: 100 900;
   font-display: block;
 }
+/* Só nos slides do Carrossel: a manuscrita do modelo Caderno e a mono dos números do modelo Técnico (OFL, NOTICE.md). */
+@font-face {
+  font-family: 'Caveat';
+  src: url('./assets/fonts/Caveat-Variable.ttf') format('truetype');
+  font-weight: 400 700;
+  font-display: block;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('./assets/fonts/JetBrainsMono-Variable.ttf') format('truetype');
+  font-weight: 100 800;
+  font-display: block;
+}
 
 :root {
   /* Paleta do dono (folha de componentes, 2026-12-16): fundo, navegação, painel, divisória, secundário, texto, ação, sucesso. */
@@ -3559,11 +3572,6 @@ input[type='checkbox']:checked {
 .carousel > header .btn {
   margin-left: auto;
   align-self: center;
-}
-.carousel-start {
-  display: grid;
-  gap: 14px;
-  max-width: 760px;
 }
 .carousel-options {
   display: flex;

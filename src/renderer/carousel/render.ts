@@ -1,11 +1,16 @@
 // Carrossel: desenha um slide (a imagem e o texto por cima) num canvas. A prévia e a exportação usam a mesma função: o que se vê
 // é o que vai para o Instagram.
-import { ink, isRich, layout, luminance, margin, markLines, parseMarks, richLayout, type Op, type Place, type Role } from './layout'
+import { CJK, ink, isRich, layout, luminance, margin, markLines, parseMarks, richLayout, type Op, type Place, type Role } from './layout'
 import type { BrandKit } from '../frames.d.ts'
+import type { CarouselStyle } from '../../engine/carousel-templates.mjs'
+import { drawStyled } from './styled'
 
 export type SlideRole = Role | 'list' | 'steps' | 'number' | 'compare'
-/** A tipografia do slide: geist (moderna) e serif (clássica) vêm de antes; bold, elegant e editorial são da tipografia por tema. */
-export type Font = 'geist' | 'serif' | 'bold' | 'elegant' | 'editorial'
+/**
+ * A tipografia do slide: geist (moderna) e serif (clássica) vêm de antes; bold, elegant e editorial são da tipografia por tema;
+ * luxe, paper e tech, dos modelos prontos (carousel-templates.mjs).
+ */
+export type Font = 'geist' | 'serif' | 'bold' | 'elegant' | 'editorial' | 'luxe' | 'paper' | 'tech'
 
 export interface SlideArt {
   role: SlideRole
@@ -27,6 +32,8 @@ export interface SlideArt {
   counter?: boolean
   /** O kit da marca, quando o carrossel usa: cor de destaque, fundo, texto e o logo (já carregado). */
   brand?: (BrandKit & { mark: ImageBitmap | null }) | null
+  /** O modelo pronto (carousel-templates.mjs): cores, onde a foto fica, enfeites e contador. As cores da marca, se ligada, valem. */
+  style?: CarouselStyle | null
 }
 
 const SANS = "'Geist', 'Segoe UI', sans-serif"
@@ -34,22 +41,31 @@ const SERIF = "Georgia, 'Times New Roman', serif"
 // A condensada pesada (Anton) e a serifa fina de revista (Instrument Serif) vêm com o app (OFL, NOTICE.md); a Bahnschrift e a
 // Georgia, do Windows, ficam de reserva para as letras que elas não têm (cirílico, japonês, chinês).
 const CONDENSED = "'Anton', 'Bahnschrift Condensed', Impact, 'Arial Narrow', sans-serif"
-const DISPLAY_SERIF = "'Instrument Serif', Georgia, 'Times New Roman', serif"
+export const DISPLAY_SERIF = "'Instrument Serif', Georgia, 'Times New Roman', serif"
+// Dos modelos prontos (OFL, NOTICE.md): a manuscrita do contador do Caderno e a mono dos números do Técnico e do Filme.
+export const HAND = "'Caveat', 'Segoe Print', cursive"
+export const MONO = "'JetBrains Mono', Consolas, monospace"
 /**
  * Cada tipografia, no jeito dos carrosséis que mais circulam (referências do dono, 2026-12-18): título grande, alinhado à esquerda,
  * linhas juntas (lead) e letras um pouco mais próximas (track, em fração do tamanho); a condensada em maiúsculas. em: como sai a
  * palavra em destaque, na cor de destaque (color) ou na serifa itálica, também na cor de destaque (serif): a editorial mistura a
  * condensada com a itálica no mesmo título.
  */
-const TYPE: Record<Font, { head: string; headWeight: string; body: string; upper?: boolean; lead: number; track: number; em: 'color' | 'serif' }> = {
+export const TYPE: Record<Font, { head: string; headWeight: string; body: string; upper?: boolean; lead: number; track: number; em: 'color' | 'serif' | 'mark' }> = {
   geist: { head: SANS, headWeight: '800', body: SANS, lead: 1.0, track: -0.035, em: 'color' },
   serif: { head: SERIF, headWeight: '700', body: SERIF, lead: 1.04, track: -0.015, em: 'serif' },
   bold: { head: CONDENSED, headWeight: '400', body: SANS, upper: true, lead: 0.98, track: 0.005, em: 'color' },
   elegant: { head: DISPLAY_SERIF, headWeight: 'italic 400', body: SANS, lead: 0.98, track: -0.01, em: 'color' },
   editorial: { head: CONDENSED, headWeight: '400', body: SANS, upper: true, lead: 0.98, track: 0.005, em: 'serif' },
+  // Serifa fina reta, com o destaque na itálica da mesma família (Luxo discreto).
+  luxe: { head: DISPLAY_SERIF, headWeight: '400', body: SANS, lead: 1.0, track: -0.01, em: 'serif' },
+  // A mesma serifa, com o destaque passado a marca-texto (Caderno).
+  paper: { head: DISPLAY_SERIF, headWeight: '400', body: SANS, lead: 1.0, track: -0.01, em: 'mark' },
+  // Sem serifa pesada e apertada (Técnico).
+  tech: { head: SANS, headWeight: '800', body: SANS, lead: 1.0, track: -0.04, em: 'color' },
 }
 /** A fonte do canvas de um tamanho e peso: peso 700 ou mais é o título (a família e o peso do tema); o resto, o texto menor. */
-const fontOf = (font: Font, size: number, weight: number) => {
+export const fontOf = (font: Font, size: number, weight: number) => {
   const t = TYPE[font] ?? TYPE.geist
   return weight >= 700 ? `${t.headWeight} ${size}px ${t.head}` : `${weight} ${size}px ${t.body}`
 }
@@ -62,9 +78,9 @@ const emFont = (font: Font, size: number) => (font === 'serif' ? `italic 700 ${s
  */
 let fontsLoad: Promise<unknown> | null = null
 export const fontsReady = () =>
-  (fontsLoad ??= Promise.all(["400 40px 'Anton'", "400 40px 'Instrument Serif'", "italic 400 40px 'Instrument Serif'", "800 40px 'Geist'", "500 40px 'Geist'"].map(f => document.fonts.load(f))).catch(() => {}))
+  (fontsLoad ??= Promise.all(["400 40px 'Anton'", "400 40px 'Instrument Serif'", "italic 400 40px 'Instrument Serif'", "800 40px 'Geist'", "500 40px 'Geist'", "600 40px 'Caveat'", "500 40px 'JetBrains Mono'"].map(f => document.fonts.load(f))).catch(() => {}))
 /** Liga a fonte no canvas, com o espaço entre letras do título (o texto menor fica sem). */
-function useFont(g: CanvasRenderingContext2D, font: Font, size: number, weight: number) {
+export function useFont(g: CanvasRenderingContext2D, font: Font, size: number, weight: number) {
   g.font = fontOf(font, size, weight)
   g.letterSpacing = weight >= 700 ? `${Math.round(TYPE[font].track * size * 10) / 10}px` : '0px'
 }
@@ -73,11 +89,11 @@ function useFont(g: CanvasRenderingContext2D, font: Font, size: number, weight: 
  * Uma linha do título em pedaços: o comum na fonte do tema (em maiúsculas, se ela pede) e o destaque na cor de destaque ou na
  * serifa itálica. A linha que passa da largura (a itálica é mais larga que a condensada) diminui até caber.
  */
-function drawTitleLine(g: CanvasRenderingContext2D, runs: { text: string; em: boolean }[], o: { x: number; y: number; size: number; width: number; align: 'left' | 'center'; font: Font; color: string; accent: string }) {
+export function drawTitleLine(g: CanvasRenderingContext2D, runs: { text: string; em: boolean }[], o: { x: number; y: number; size: number; width: number; align: 'left' | 'center'; font: Font; color: string; accent: string; mark?: string; label?: { fill: string; ink: string; k: number }; upright?: boolean }) {
   const t = TYPE[o.font]
   const pieces = runs.map(r => ({ ...r, text: t.upper && !(r.em && t.em === 'serif') ? r.text.toLocaleUpperCase() : r.text }))
-  const set = (r: { em: boolean }, size: number) => {
-    if (r.em && t.em === 'serif') {
+  const set = (r: { text: string; em: boolean }, size: number) => {
+    if (r.em && t.em === 'serif' && !(o.label === undefined && o.upright && CJK.test(r.text))) {
       g.font = emFont(o.font, size)
       g.letterSpacing = '0px'
     } else useFont(g, o.font, size, 800)
@@ -94,21 +110,56 @@ function drawTitleLine(g: CanvasRenderingContext2D, runs: { text: string; em: bo
   g.textAlign = 'left'
   for (const r of pieces) {
     set(r, size)
-    g.fillStyle = r.em ? o.accent : o.color
+    const wide = g.measureText(r.text).width
+    // Marca-texto: uma faixa na metade de baixo da palavra, um pouco além dela; a palavra fica na cor do texto.
+    const marker = r.em && t.em === 'mark'
+    // Etiqueta (Pôster): a palavra num bloco da cor de destaque, levemente torto, com a letra na cor que lê sobre ele.
+    if (r.em && o.label && r.text.trim()) {
+      const lead = r.text.length - r.text.trimStart().length
+      const skip = lead ? g.measureText(r.text.slice(0, lead)).width : 0
+      const span = g.measureText(r.text.trim()).width
+      const pad = size * 0.09
+      g.save()
+      g.shadowColor = 'transparent'
+      g.translate(x + skip + span / 2, o.y + (o.size - size) + size * 0.5)
+      g.rotate(Math.round(o.label.k / 7) % 2 ? 0.026 : -0.022)
+      g.fillStyle = o.label.fill
+      // O bloco segue a altura real das letras (acento do francês, ideograma): nenhuma parte da palavra escapa dele.
+      const box = g.measureText(r.text.trim())
+      const top = -size * 0.5 - box.actualBoundingBoxAscent
+      const tall = box.actualBoundingBoxAscent + box.actualBoundingBoxDescent
+      g.fillRect(-span / 2 - pad, top - size * 0.07, span + 2 * pad, tall + size * 0.14)
+      g.fillStyle = o.label.ink
+      g.fillText(r.text.trim(), -span / 2, -size * 0.5)
+      g.restore()
+      x += wide
+      continue
+    }
+    if (marker && r.text.trim()) {
+      const lead = r.text.length - r.text.trimStart().length
+      const skip = lead ? g.measureText(r.text.slice(0, lead)).width : 0
+      const span = g.measureText(r.text.trim()).width
+      g.save()
+      g.shadowColor = 'transparent'
+      g.fillStyle = o.mark ?? o.accent
+      g.fillRect(x + skip - size * 0.06, o.y + (o.size - size) + size * 0.5, span + size * 0.12, size * 0.42)
+      g.restore()
+    }
+    g.fillStyle = marker ? ink(lumOf(o.mark ?? o.accent)).color : r.em ? o.accent : o.color
     g.fillText(r.text, x, o.y + (o.size - size))
-    x += g.measureText(r.text).width
+    x += wide
   }
 }
 
 /** A imagem cobrindo o slide inteiro, cortada no meio (como o Instagram mostra). */
-function cover(g: CanvasRenderingContext2D, img: ImageBitmap, w: number, h: number) {
+export function cover(g: CanvasRenderingContext2D, img: ImageBitmap, w: number, h: number) {
   const k = Math.max(w / img.width, h / img.height)
   const [dw, dh] = [img.width * k, img.height * k]
   g.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh)
 }
 
 /** A luminância média de uma área e o quanto ela varia (desvio padrão): fundo agitado pede o degradê. */
-function areaLuminance(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): [number, number] {
+export function areaLuminance(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): [number, number] {
   const d = g.getImageData(Math.max(0, x), Math.max(0, y), Math.max(1, w), Math.max(1, h)).data
   let sum = 0
   let sq = 0
@@ -125,10 +176,10 @@ function areaLuminance(g: CanvasRenderingContext2D, x: number, y: number, w: num
 }
 
 /** Luminância de uma cor #rrggbb. */
-const lumOf = (hex: string) => luminance(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16))
+export const lumOf = (hex: string) => luminance(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16))
 
 /** O logo da marca no canto escolhido: até 16% da largura e 7% da altura, dentro da margem segura. Devolve o espaço que ocupa. */
-function logoBox(art: SlideArt, w: number, h: number) {
+export function logoBox(art: SlideArt, w: number, h: number) {
   const mark = art.brand?.mark
   if (!mark) return null
   const k = Math.min((w * 0.16) / mark.width, (h * 0.07) / mark.height)
@@ -140,6 +191,8 @@ function logoBox(art: SlideArt, w: number, h: number) {
 
 /** Desenha o slide no tamanho pedido. Devolve se o texto não coube (a tela avisa). */
 export function drawSlide(g: CanvasRenderingContext2D, art: SlideArt, w: number, h: number, overlay = false): { tooLong: boolean } {
+  // Com um modelo pronto, o desenho dos modelos (styled.ts); sem modelo, o de sempre, igual ao de antes dos modelos.
+  if (art.style) return drawStyled(g, art, w, h, overlay)
   g.save()
   const brand = art.brand ?? null
   const font = TYPE[art.font] ? art.font : 'geist'
@@ -327,7 +380,7 @@ function drawMeta(g: CanvasRenderingContext2D, art: SlideArt, w: number, h: numb
 }
 
 /** Um pedaço de um layout de texto (src/renderer/carousel/layout.ts, richLayout). */
-function drawOp(g: CanvasRenderingContext2D, op: Op, c: { text: string; accent: string; onAccent: string; font: Font }) {
+export function drawOp(g: CanvasRenderingContext2D, op: Op, c: { text: string; accent: string; onAccent: string; font: Font }) {
   if (op.kind === 'text') {
     useFont(g, c.font, op.size, op.weight)
     g.textAlign = op.align

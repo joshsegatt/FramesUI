@@ -16,6 +16,8 @@ Carousel slides can use the **Geist** font (Vercel, in collaboration with baseme
 
 Carousel slides can also use the **Anton** font (The Anton Project Authors) and the **Instrument Serif** font (The Instrument Serif Project Authors), both from Google Fonts and licensed under the SIL Open Font License 1.1. The licenses ship with the files in `src/renderer/assets/fonts/Anton-OFL.txt` and `src/renderer/assets/fonts/InstrumentSerif-OFL.txt`.
 
+Carousel templates also use the **Caveat** font (The Caveat Project Authors) and the **JetBrains Mono** font (The JetBrains Mono Project Authors), both from Google Fonts and licensed under the SIL Open Font License 1.1. The licenses ship with the files in `src/renderer/assets/fonts/Caveat-OFL.txt` and `src/renderer/assets/fonts/JetBrainsMono-OFL.txt`.
+
 ## Node editor
 
 The node editor uses **React Flow** (@xyflow/react, xyflow), licensed under the MIT license.

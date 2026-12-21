@@ -113,3 +113,28 @@ test('layouts de texto: item que passa do limite de linhas diminui e nunca some'
   assert.match(shown, /purchasing anything/, 'nenhum texto some: no menor tamanho, vai sem limite de linhas')
   assert.ok(r.panel.y + r.panel.h <= 1350, 'e ainda cabe no slide')
 })
+
+test('japonês e chinês: a linha quebra entre ideogramas, sem hífen, e sinal de fim não abre linha', () => {
+  // Cada caractere CJK mede 40 (largura cheia), como na fonte de reserva do sistema.
+  const wide = (text, size) => [...text].reduce((sum, ch) => sum + (/[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? size : size * 0.5), 0)
+  const ja = wrap('ゆっくりした朝のすすめ。', 200, 40, 800, wide)
+  assert.ok(ja.length > 1, 'quebrou')
+  assert.ok(ja.every(l => !l.endsWith('-')), 'sem hífen')
+  assert.equal(ja.join(''), 'ゆっくりした朝のすすめ。', 'nenhum caractere some nem ganha espaço')
+  assert.ok(ja.every(l => !/^[。、！？」]/.test(l)), 'sinal de fim não começa linha')
+  assert.ok(ja.every(l => wide(l, 40) <= 200), 'cabe na largura')
+  const zh = wrap('从主题到成品帖子，全部在你的电脑上完成', 240, 40, 800, wide)
+  assert.equal(zh.join(''), '从主题到成品帖子，全部在你的电脑上完成')
+  assert.ok(zh.every(l => !/^[，。]/.test(l)))
+  // Misturado: a palavra latina continua inteira e o espaço dela fica.
+  const mix = wrap('你的电脑现在是一个 AI 实验室', 200, 40, 800, wide)
+  assert.equal(mix.join('').replace(/\s/g, ''), '你的电脑现在是一个AI实验室', 'nenhum caractere some')
+  assert.ok(mix.some(l => l.includes('AI')))
+  // O destaque no meio de uma frase japonesa fica só na palavra marcada.
+  const { plain, em } = parseMarks('*ゆっくり*した朝のすすめ')
+  const runs = markLines(wrap(plain, 160, 40, 800, wide), plain, em)
+  assert.equal(runs.flat().filter(r => r.em).map(r => r.text).join(''), 'ゆっくり')
+  assert.equal(runs.map(r => r.map(x => x.text).join('')).join(''), plain)
+  // Russo continua quebrando entre palavras.
+  assert.deepEqual(wrap('Искусство неспешных утр', 300, 40, 800, (t, s) => t.length * s * 0.5), ['Искусство', 'неспешных утр'])
+})

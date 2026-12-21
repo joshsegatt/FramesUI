@@ -9,22 +9,70 @@ export type Measure = (text: string, size: number, weight: number) => number
 /** Margem segura: 6% do lado menor, longe da borda que o Instagram corta nos cantos arredondados. */
 export const margin = (width: number, height: number) => Math.round(Math.min(width, height) * 0.06)
 
+// Japonês e chinês não separam palavras com espaço: a linha quebra entre dois ideogramas (ou kana), sem hífen, e os sinais que não
+// podem abrir linha (。、！？」 e afins) ficam grudados no caractere de antes (kinsoku). Nas outras línguas, entre palavras, como antes.
+export const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f]/
+const CJK_PIECES = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f][\u3001\u3002\uff0c\uff0e\uff01\uff1f\uff09\u300d\u300f\u3011\u3009\u300b\u30fc\u30fb\uff1a\uff1b\u2026,.!?)\]」』”]*|[^\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f]+/g
+
+/** Sinal que não abre linha (» ! ? do francês, separados por espaço) e o que não fecha («). */
+const CLOSES = /^[»!?:;%…]+$/
+const OPENS = /^[«¿¡]+$/
+const OPENS_CJK = /[「『（【〈《“]$/
+
+/** Uma frase japonesa ou chinesa em palavras (Intl.Segmenter), com a partícula e o sinal grudados na palavra de antes. */
+function cjkWords(text: string): string[] {
+  const words = [...new Intl.Segmenter(/[\u3040-\u30ff]/.test(text) ? 'ja' : 'zh', { granularity: 'word' }).segment(text)]
+  const out: string[] = []
+  for (const { segment: t, isWordLike } of words) {
+    const last = out.at(-1)
+    const joins = last !== undefined && (OPENS_CJK.test(last) || (!isWordLike && !OPENS_CJK.test(t)) || (/^[\u3040-\u309f]{1,2}$/.test(t) && last.length + t.length <= 6))
+    if (joins) out[out.length - 1] += t
+    else out.push(t)
+  }
+  return out
+}
+
+/** Os pedaços que podem ir para a linha seguinte: palavras. sp: vai um espaço antes dele. */
+function pieces(text: string): { t: string; sp: boolean; cjk: boolean }[] {
+  const out: { t: string; sp: boolean; cjk: boolean }[] = []
+  let glue = false
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    if (out.length && (glue || CLOSES.test(word))) out[out.length - 1].t += ` ${word}`
+    else if (!CJK.test(word)) out.push({ t: word, sp: out.length > 0, cjk: false })
+    else for (const [k, t] of cjkWords(word).entries()) out.push({ t, sp: k === 0 && out.length > 0, cjk: CJK.test(t) })
+    glue = OPENS.test(word)
+  }
+  return out
+}
+
 /**
  * Quebra o texto em linhas que cabem na largura. Palavra mais longa que a linha (alemão, russo) é cortada com hífen.
  */
 export function wrap(text: string, width: number, size: number, weight: number, measure: Measure): string[] {
   const lines: string[] = []
   let line = ''
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const next = line ? `${line} ${word}` : word
+  for (const p of pieces(text)) {
+    const next = line ? `${line}${p.sp ? ' ' : ''}${p.t}` : p.t
     if (measure(next, size, weight) <= width) {
       line = next
       continue
     }
     if (line) lines.push(line)
+    // Palavra japonesa ou chinesa maior que a linha: quebra entre caracteres, sem hífen.
+    if (p.cjk && measure(p.t, size, weight) > width) {
+      line = ''
+      for (const c of p.t.match(CJK_PIECES) ?? [p.t]) {
+        if (line && measure(line + c, size, weight) > width) {
+          lines.push(line)
+          line = ''
+        }
+        line += c
+      }
+      continue
+    }
     // Palavra sozinha maior que a linha: quebra com hífen.
-    let rest = word
-    while (measure(rest, size, weight) > width && rest.length > 3) {
+    let rest = p.t
+    while (!p.cjk && measure(rest, size, weight) > width && rest.length > 3) {
       let cut = rest.length - 1
       while (cut > 2 && measure(`${rest.slice(0, cut)}-`, size, weight) > width) cut--
       lines.push(`${rest.slice(0, cut)}-`)
@@ -40,13 +88,22 @@ export function wrap(text: string, width: number, size: number, weight: number, 
  * O maior tamanho (de max até min) em que o texto cabe em até maxLines linhas. Não coube nem no mínimo: devolve o mínimo e
  * tooLong, e a tela avisa (em vez de o texto vazar do slide).
  */
-export function fit(text: string, width: number, max: number, min: number, maxLines: number, weight: number, measure: Measure) {
+export function fit(text: string, width: number, max: number, min: number, maxLines: number, weight: number, measure: Measure, whole = false) {
+  // whole: o título diminui (até 55% do tamanho) antes de cortar uma palavra com hífen, para russo, alemão e francês.
+  if (whole)
+    for (let size = max; size >= Math.max(min, max * 0.55); size -= 2) {
+      const lines = wrap(text, width, size, weight, measure)
+      if (lines.length <= maxLines && !hyphenated(lines, text) && !(lines.length > 1 && CJK.test(lines[lines.length - 1]) && lines[lines.length - 1].length === 1)) return { size, lines, tooLong: false }
+    }
   for (let size = max; size >= min; size -= 2) {
     const lines = wrap(text, width, size, weight, measure)
     if (lines.length <= maxLines) return { size, lines, tooLong: false }
   }
   return { size: min, lines: wrap(text, width, min, weight, measure), tooLong: true }
 }
+
+/** Alguma linha termina num hífen que a quebra pôs (e não o do próprio texto). */
+export const hyphenated = (lines: string[], text: string) => lines.some(l => l.endsWith('-') && !text.includes(l))
 
 /** Contraste WCAG entre duas luminâncias relativas. */
 export const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
@@ -86,7 +143,17 @@ export interface Block {
  * Onde e em que tamanho fica o texto de um slide. A capa usa títulos maiores; o número de um ponto ("1.") fica no título como a
  * pessoa escreveu. Tudo dentro da margem segura; a capa, dentro do recorte 3:4 que o perfil mostra.
  */
-export function layout(o: { role: Role; headline: string; body?: string; place: Place; width: number; height: number; measure: Measure; reserve?: { top: number; bottom: number }; lead?: number }): Block {
+export function layout(o: { role: Role; headline: string; body?: string; place: Place; width: number; height: number; measure: Measure; reserve?: { top: number; bottom: number }; lead?: number; big?: number; whole?: boolean }): Block {
+  // A área que sobra para o texto (entre o que está reservado em cima e embaixo): o título encolhe até caber nela, como no modelo
+  // em que a foto fica num cartão em cima e o texto embaixo. Sem nada reservado, a área é o slide e nada muda.
+  for (let k = 1; ; k -= 0.06) {
+    const b = layoutAt(o, k)
+    const room = o.height - 2 * margin(o.width, o.height) - (o.reserve?.top ?? 0) - (o.reserve?.bottom ?? 0)
+    if (b.box.h <= room || k <= 0.5) return k < 1 && b.box.h > room ? { ...b, tooLong: true } : b
+  }
+}
+
+function layoutAt(o: Parameters<typeof layout>[0], k: number): Block {
   const m = margin(o.width, o.height)
   // O perfil mostra a capa cortada em 3:4 no meio: o título da capa fica dentro dessa área.
   const coverCrop = o.role === 'cover' ? Math.max(0, (o.height - (o.width * 4) / 3) / 2) : 0
@@ -94,8 +161,8 @@ export function layout(o: { role: Role; headline: string; body?: string; place: 
   const sideCrop = o.role === 'cover' ? Math.max(0, (o.width - (o.height * 3) / 4) / 2) : 0
   const w = o.width - 2 * (m + sideCrop)
   // Título grande, como nos carrosséis que circulam: a capa ocupa a largura quase toda.
-  const big = o.role === 'cover' ? 0.13 : o.role === 'quote' ? 0.08 : 0.09
-  const head = fit(o.headline, w, Math.round(o.width * big), Math.round(o.width * 0.045), o.role === 'cover' ? 4 : 3, 800, o.measure)
+  const big = o.big ?? (o.role === 'cover' ? 0.13 : o.role === 'quote' ? 0.08 : 0.09)
+  const head = fit(o.headline, w, Math.round(o.width * big * k), Math.round(o.width * 0.045), o.role === 'cover' ? 4 : 3, 800, o.measure, o.whole)
   const body = o.body ? fit(o.body, w, Math.round(o.width * 0.042), Math.round(o.width * 0.03), 5, 500, o.measure) : null
   // Linhas do título juntas (lead, da tipografia); o texto menor com folga.
   const lh = (s: number, title = false) => Math.round(s * (title ? (o.lead ?? 1.15) : 1.2))
@@ -149,6 +216,9 @@ export function richLayout(o: {
   full: boolean
   measure: Measure
   reserve?: { top: number; bottom: number }
+  /** Letra maior que a do painel (os modelos prontos, no fundo liso: o texto é a peça do slide) e o alinhamento à esquerda. */
+  scale?: number
+  align?: 'left' | 'center'
 }): Rich {
   const W = o.width
   const m = margin(W, o.height)
@@ -158,7 +228,8 @@ export function richLayout(o: {
   const maxH = o.full ? o.height - 2 * m - reserve.top - reserve.bottom : Math.round(o.height * 0.72) - 2 * pad
   let built: { ops: Op[]; h: number; cut: boolean } = { ops: [], h: 0, cut: false }
   let tooLong = true
-  for (let k = 1; k >= 0.5; k -= 0.05) {
+  const big = o.scale ?? 1
+  for (let k = big; k >= 0.5; k -= 0.05) {
     built = build(o, inner, W * k, o.measure)
     // Linha que sobrou do limite de um bloco também é "não coube": diminui antes de cortar texto.
     if (!built.cut && built.h <= maxH && !built.ops.some(op => op.kind === 'text' && o.measure(op.text, op.size, op.weight) > inner + 1)) {
@@ -185,7 +256,7 @@ function build(o: Parameters<typeof richLayout>[0], w: number, u: number, measur
   const ops: Op[] = []
   let y = 0
   let cut = false
-  const center = o.role === 'number' || o.full
+  const center = o.align ? o.align === 'center' : o.role === 'number' || o.full
   const text = (t: string, size: number, weight: number, color: 'ink' | 'accent' | 'dim', maxLines: number, x0 = 0, width = w, align: 'left' | 'center' = center ? 'center' : 'left') => {
     const all = wrap(t, width, size, weight, measure)
     if (all.length > maxLines) cut = true
@@ -290,6 +361,8 @@ export function parseMarks(text: string): { plain: string; em: boolean[] } {
  * palavras vizinhas do mesmo jeito. O hífen da palavra cortada fica com a parte de antes.
  */
 export function markLines(lines: string[], plain: string, em: boolean[]): { text: string; em: boolean }[][] {
+  // Caractere a caractere (o japonês e o chinês quebram no meio do que seria uma "palavra"): a quebra come os espaços entre as linhas
+  // e põe um hífen no fim da palavra cortada, que fica com o destaque dela.
   let at = 0
   return lines.map(line => {
     const runs: { text: string; em: boolean }[] = []
@@ -298,15 +371,13 @@ export function markLines(lines: string[], plain: string, em: boolean[]): { text
       if (last && last.em === on) last.text += text
       else runs.push({ text, em: on })
     }
-    const tokens = line.split(' ')
-    tokens.forEach((token, k) => {
-      while (plain[at] === ' ') at++
-      const cut = token.endsWith('-') && plain.slice(at, at + token.length) !== token
-      const word = cut ? token.slice(0, -1) : token
-      const on = em[at] ?? false
-      push(`${k ? ' ' : ''}${word}${cut ? '-' : ''}`, on)
-      at += word.length
-    })
+    while (plain[at] === ' ') at++
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i]
+      if (ch === plain[at]) push(ch, em[at++] ?? false)
+      else if (ch === '-' && i === line.length - 1) push(ch, em[at - 1] ?? false)
+      else push(ch, false)
+    }
     return runs
   })
 }
