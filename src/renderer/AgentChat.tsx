@@ -435,7 +435,8 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     const made: (Entry[] | null)[] = plan.steps.map((_, k) => prior[k] ?? null)
     // A imagem em que o plano trabalha agora: muda a cada passo (setOpen só chega à tela no próximo desenho, e dois "voltar" seguidos
     // precisam partir um do outro).
-    let now: Entry | null = open
+    // Parte da imagem com que o plano foi feito (a mesma dos passos "open"), não da que está aberta agora.
+    let now: Entry | null = open?.file === plan.open ? open : (history.find(h => h.file === plan.open) ?? null)
     const openNow = (e: Entry) => {
       now = e
       setOpen(e)
