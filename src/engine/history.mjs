@@ -27,14 +27,25 @@ export function readEntries(file, outputDir) {
   } catch {
     return [] // sem histórico ainda
   }
+  /** @type {Entry[]} */
+  let list
   try {
-    const have = new Set(readdirSync(outputDir))
-    return JSON.parse(text).filter((/** @type {Entry} */ e) => have.has(e.file))
+    list = JSON.parse(text)
+    if (!Array.isArray(list)) throw new Error('not a list')
   } catch {
     // Arquivo estragado: a próxima geração grava por cima, então ele é guardado ao lado para dar para recuperar.
     copyFileSync(file, `${file}.bad`)
     return []
   }
+  // Só o que ainda está na pasta de saída. Pasta que não dá para ler agora (antivírus, disco saindo) não é histórico estragado:
+  // a lista vai inteira, senão a próxima geração gravaria por cima só com ela.
+  let have
+  try {
+    have = new Set(readdirSync(outputDir))
+  } catch {
+    return list
+  }
+  return list.filter(e => have.has(e.file))
 }
 
 /** Configurações da tela, como vieram: só objeto simples e pequeno vai para o histórico. @param {unknown} p */
