@@ -204,6 +204,7 @@ export function drawStyled(g: CanvasRenderingContext2D, art: SlideArt, w: number
   const foot = Math.round(w * 0.05)
   const logo = logoBox(art, w, h)
   const reserve = { top: head + Math.round(w * 0.045), bottom: foot + Math.round(w * 0.04) }
+  if (logo?.top) reserve.top = Math.max(reserve.top, logo.h + Math.round(w * 0.04))
   if (logo && !logo.top) reserve.bottom = Math.max(reserve.bottom, logo.h + Math.round(w * 0.04))
   // Os fios de jornal e da grade suíça, logo abaixo da marca.
   const rule = m + head + Math.round(w * 0.02)
@@ -443,7 +444,9 @@ function chrome(g: CanvasRenderingContext2D, art: SlideArt, w: number, h: number
     g.font = kind === 'page' ? `600 ${size}px ${HAND}` : kind === 'mono' || kind === 'stamp' ? `500 ${size}px ${MONO}` : `650 ${size}px 'Geist', 'Segoe UI', sans-serif`
     g.letterSpacing = kind === 'padded' ? `${Math.round(size * 0.08)}px` : '0px'
     const tw = g.measureText(text).width
-    const right = w - m
+    // Com o logo da marca no canto de cima à direita, o contador vai para a esquerda (o monograma já não aparece com o logo).
+    const wide = o.onPhoto || kind === 'pill' ? tw + Math.round(w * 0.048) * 0.9 : tw
+    const right = o.logo?.top && o.logo.x > w / 2 ? m + wide : w - m
     const pill = o.onPhoto || kind === 'pill'
     const ph = Math.round(w * 0.048)
     if (pill) {
@@ -471,7 +474,8 @@ function chrome(g: CanvasRenderingContext2D, art: SlideArt, w: number, h: number
   if (t > 1 && t <= 12) {
     const d = Math.round(w * 0.011)
     const gap = Math.round(w * 0.009)
-    let x = m
+    // O logo no canto de baixo à esquerda empurra os pontos para o lado dele.
+    let x = o.logo && !o.logo.top && o.logo.x < w / 2 ? m + o.logo.w + Math.round(w * 0.03) : m
     for (let i = 1; i <= t; i++) {
       const long = i === n ? Math.round(w * 0.032) : d
       g.fillStyle = hexA(o.onPhoto ? '#ffffff' : color, i === n ? 0.95 : 0.32)
@@ -499,6 +503,6 @@ function chrome(g: CanvasRenderingContext2D, art: SlideArt, w: number, h: number
     g.textBaseline = 'middle'
     g.fillText(label, x0 + size * 1.1, fy + 1)
     arrowRight(g, x0 + size * 1.1 + tw + size * 0.7, fy, size * 1.1, inkOn)
-  } else if (art.role !== 'cta' && n < t) arrowRight(g, w - m - w * 0.05, fy, w * 0.05, hexA(o.onPhoto ? '#ffffff' : color, 0.85))
+  } else if (art.role !== 'cta' && n < t && !(o.logo && !o.logo.top && o.logo.x > w / 2)) arrowRight(g, w - m - w * 0.05, fy, w * 0.05, hexA(o.onPhoto ? '#ffffff' : color, 0.85))
   g.restore()
 }

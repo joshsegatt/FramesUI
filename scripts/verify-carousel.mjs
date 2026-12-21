@@ -71,6 +71,12 @@ try {
   fail(await js(`${chip} === 'Automático'`), 'O Carrossel deveria começar no modelo Automático.')
   await js(`document.querySelectorAll('.cr-card')[1].click()`)
   await waitFor('modelo escolhido', `${chip} === 'Pôster' && document.querySelectorAll('.cr-card')[1].getAttribute('aria-pressed') === 'true'`, 5)
+  // Modelo e panorama se excluem: ligar o panorama volta para Automático, e escolher um modelo desliga o panorama.
+  const wide = `[...document.querySelectorAll('.carousel-start .carousel-check')].find(l => /anorama/.test(l.innerText)).querySelector('input')`
+  await js(`${wide}.click()`)
+  await waitFor('panorama ligado sem modelo', `${wide}.checked && ${chip} === 'Automático'`, 5)
+  await js(`document.querySelectorAll('.cr-card')[1].click()`)
+  await waitFor('modelo desliga o panorama', `!${wide}.checked && ${chip} === 'Pôster'`, 5)
   await js(`document.querySelector('.carousel-composer .studio-chip').click()`)
   await waitFor('janela dos modelos', `document.querySelectorAll('.cr-picker[open] .studio-tile').length === 10`, 5)
   await js(`document.querySelector('.cr-picker[open] .studio-tile').click()`)

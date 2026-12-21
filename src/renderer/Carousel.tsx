@@ -176,7 +176,7 @@ function artOf(slide: CarouselSlide, doc: CarouselDoc, image: ImageBitmap | null
     total: doc.slides.length,
     counter: doc.counter !== false,
     brand,
-    style: templateOf(doc.template)?.style ?? null,
+    style: doc.panorama ? null : (templateOf(doc.template)?.style ?? null),
   }
 }
 /**
@@ -286,11 +286,11 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
   const [picking, setPicking] = useState(false)
   const chosen = templateOf(template)
   const ideaBox = useRef<HTMLTextAreaElement>(null)
-  /** Escolhe o modelo: o Panorama liga o panorama, os outros desligam o que o Panorama ligou. */
+  /** Escolhe o modelo. Modelo e panorama se excluem: o desenho dos modelos (cartão, capa escurecida) quebraria a paisagem contínua. */
   const useTemplate = (id: string, focus = false) => {
     const t = templateOf(id)
     setTemplate(t ? t.id : 'auto')
-    setPanorama(p => (t?.panorama ? true : templateOf(template)?.panorama ? false : p))
+    if (t) setPanorama(false)
     if (focus) {
       ideaBox.current?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' })
       ideaBox.current?.focus({ preventScroll: true })
@@ -702,7 +702,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
           </button>
         </div>
         <label className="carousel-check switch" title={tr('One wide picture cut into the slides, so swiping feels like moving along one landscape. Up to {0} slides.', num(MAX_PANORAMA))}>
-          <input type="checkbox" role="switch" checked={panorama} disabled={!!chosen?.panorama} onChange={e => setPanorama(e.target.checked)} />
+          <input type="checkbox" role="switch" checked={panorama} onChange={e => (setPanorama(e.target.checked), e.target.checked && setTemplate('auto'))} />
           <span className="track" aria-hidden="true" />
           {tr('Continuous panorama across the slides')}
         </label>
@@ -1001,7 +1001,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                     é o do plano). Automático volta ao desenho sem modelo. */}
                 <label className="field">
                   <span>{tr('Template')}</span>
-                  <select value={doc.template ?? 'auto'} onChange={e => editDoc(d => { const t = templateOf(e.target.value); const { template: _, ...rest } = d; return t ? { ...rest, template: t.id, font: t.font, brand: false } : rest })}>
+                  <select value={doc.template ?? 'auto'} disabled={!!doc.panorama} onChange={e => editDoc(d => { const t = templateOf(e.target.value); const { template: _, ...rest } = d; return t ? { ...rest, template: t.id, font: t.font, brand: false } : rest })}>
                     <option value="auto">{tr('Auto')}</option>
                     {CAROUSEL_TEMPLATES.map(t => (
                       <option key={t.id} value={t.id}>
