@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { existsSync, readFileSync } from 'node:fs'
+import { CAMERAS, LOOK_KEYS, LOOKS, restyle, SIZES } from '../src/engine/director.mjs'
+import { unsafeScene } from '../src/engine/carousel.mjs'
 import { castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, placeText, readDirector, readShotCheck, stillPrompt } from '../src/engine/director.mjs'
 
 const good = {
@@ -265,4 +268,53 @@ test('ficha: altura em polegadas quebra o JSON, e o erro diz ao modelo o que con
   const r = readDirector(answer, { seconds: 12 })
   assert.match(String(r.errors), /must not contain a double quote: write sizes and heights in words/)
   assert.match(directorSystem({ lang: 'French' }), /"body": "<height and build in words, no numbers or units>"/)
+})
+
+test('studio: o look pronto troca o do filme e tira o que foi feito no de antes; a folha de personagem salvo fica, a de lugar sai', () => {
+  const doc = {
+    plan: { ...good, shots: good.shots.map(s => ({ ...s })) },
+    sheets: { mara: 'Frames_mara.png', desert: 'Frames_desert.png' },
+    elements: { mara: 'el1', desert: 'el2' },
+    frames: good.shots.map((_, i) => `f${i}.png`),
+    odd: good.shots.map(() => 'x'),
+    clips: good.shots.map((_, i) => `c${i}.mp4`),
+    film: 'film.mp4',
+  }
+  const next = restyle(doc, LOOKS.noir)
+  assert.equal(next.plan.look, LOOKS.noir)
+  assert.deepEqual(next.sheets, { mara: 'Frames_mara.png' })
+  assert.ok(next.frames.every(f => f === null) && next.clips.every(c => c === null) && next.odd.every(o => o === null))
+  assert.equal(next.film, undefined)
+  assert.equal(next.plan.shots.length, good.shots.length)
+  // O mesmo look, ou um vazio, não mexe em nada (nem tira o que foi feito).
+  assert.equal(restyle(doc, good.look), doc)
+  assert.equal(restyle(doc, '   '), doc)
+  // Sem elementos salvos, toda folha sai.
+  assert.deepEqual(restyle({ ...doc, elements: undefined }, LOOKS.neon).sheets, {})
+})
+
+test('studio: os looks prontos são inglês, sem letra na tela e passam pela mesma barreira das cenas', () => {
+  assert.equal(LOOK_KEYS.length, 8)
+  for (const k of LOOK_KEYS) {
+    const t = LOOKS[k]
+    assert.ok(t.split(/\s+/).length >= 10 && t.split(/\s+/).length <= 30, `${k}: 10 a 30 palavras, como o look do roteiro`)
+    assert.doesNotMatch(t, /\b(text|letters?|words?|logo|caption|subtitle)\b/i, k)
+    assert.ok(!unsafeScene(t), k)
+  }
+})
+
+test('studio: todo look, enquadramento e movimento de câmera tem o recurso feito no app, com a origem', () => {
+  const dir = new URL('../src/renderer/assets/studio/', import.meta.url)
+  const origin = JSON.parse(readFileSync(new URL('origem.json', dir), 'utf8'))
+  const need = [...LOOK_KEYS.map(k => `look-${k}.jpg`), ...SIZES.map(k => `size-${k}.jpg`), ...CAMERAS.flatMap(k => [`camera-${k}.mp4`, `camera-${k}.jpg`])]
+  for (const file of need) {
+    assert.ok(existsSync(new URL(file, dir)), `falta ${file} (node scripts/studio-media.mjs)`)
+    const key = file.replace(/\.(jpg|mp4)$/, '')
+    assert.match(origin[key]?.origin ?? '', /Gerada pelo motor do FramesUI/, `origem de ${key}`)
+  }
+  // Os cartões que só tinham imagem ganham vídeo, com a origem dele ao lado da da imagem.
+  for (const key of ['anime', 'drama']) {
+    assert.ok(existsSync(new URL(`${key}.mp4`, dir)), `falta ${key}.mp4`)
+    assert.match(origin[key]?.video ?? '', /Wan 2\.2/, `origem do vídeo de ${key}`)
+  }
 })

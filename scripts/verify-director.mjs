@@ -89,7 +89,30 @@ try {
   await new Promise(r => setTimeout(r, 1200)) // a troca de página termina antes do print
   await shot('118-studio-entrada')
   if (last) fail(await js(`document.querySelector('.studio-projects .studio-cover img')?.complete && /Prova do Studio/.test(document.querySelector('.studio-projects').innerText) && /Filme pronto/.test(document.querySelector('.studio-projects').innerText)`), 'Seus projetos deveria mostrar o projeto com a capa e Filme pronto.')
-  // Foco no cartão: o vídeo dele toca.
+  // O palco: a vitrine em leque (5 cenas, a do meio na frente) tocando sozinha, o título e a barra de criação do Cinema.
+  fail(await js(`document.querySelectorAll('.studio-reel .studio-reel-card').length === 5 && document.querySelectorAll('.studio-reel [data-d="0"]').length === 1`), 'A vitrine deveria ter 5 cenas, uma no meio.')
+  fail(await js(`/Leve sua história para a tela/i.test(document.querySelector('.studio-hero h1').innerText) && !!document.querySelector('.studio-stage .studio-composer #studio-idea')`), 'O palco deveria ter o título e a barra de criação.')
+  await waitFor('vitrine tocando', `(() => { const v = document.querySelector('.studio-reel [data-d="0"] video'); return !v.paused && v.currentTime > 0.3 })()`, 15)
+  // Os cartões tocam sozinhos (sem mouse nem foco), os quatro, com vídeo feito no app.
+  await js(`document.querySelector('.studio-cards').scrollIntoView({ block: 'center' })`)
+  await waitFor('cartões tocando', `[...document.querySelectorAll('.studio-card video')].length === 4 && [...document.querySelectorAll('.studio-card video')].every(v => !v.paused && v.currentTime > 0.3)`, 20)
+  await shot('119-studio-cartoes')
+  // Fora da tela, para: a vitrine sai da vista (deslocada para cima) e todos os vídeos dela param; de volta, tocam de novo.
+  await js(`document.querySelector('.studio-reel').style.translate = '0 -300vh'`)
+  await waitFor('vitrine parada fora da tela', `[...document.querySelectorAll('.studio-reel video')].every(v => v.paused)`, 10)
+  await js(`document.querySelector('.studio-reel').style.translate = ''; document.querySelector('.studio-stage').scrollIntoView({ block: 'start' })`)
+  await waitFor('vitrine tocando de novo', `!document.querySelector('.studio-reel [data-d="0"] video').paused`, 10)
+  // O look: a ficha abre a grade com Automático e os 8 prontos, cada um com o quadro e a faixa de cores tirada dele.
+  await js(`[...document.querySelectorAll('.studio-stage .studio-chip')].find(b => /Visual/.test(b.innerText)).click()`)
+  await waitFor('grade de looks', `document.querySelector('.studio-picker[open]')?.querySelectorAll('.studio-tile').length === 9 && [...document.querySelectorAll('.studio-picker[open] .studio-tile img')].every(i => i.complete && i.naturalWidth > 0) && [...document.querySelectorAll('.studio-picker[open] .studio-swatches')].filter(s => s.children.length === 7).length === 8`, 10)
+  await shot('125-studio-looks')
+  await js(`[...document.querySelectorAll('.studio-picker[open] .studio-tile')].find(b => /Noir/.test(b.innerText)).click()`)
+  await waitFor('look escolhido', `!document.querySelector('.studio-picker[open]') && /Noir/.test([...document.querySelectorAll('.studio-stage .studio-chip')].find(b => /Visual/.test(b.innerText)).innerText)`, 5)
+  await js(`[...document.querySelectorAll('.studio-stage .studio-chip')].find(b => /Visual/.test(b.innerText)).click()`)
+  await waitFor('grade de looks de novo', `!!document.querySelector('.studio-picker[open]')`, 5)
+  await js(`[...document.querySelectorAll('.studio-picker[open] .studio-tile')].find(b => /Automático/.test(b.innerText)).click()`)
+  await waitFor('look automático', `/Automático/.test([...document.querySelectorAll('.studio-stage .studio-chip')].find(b => /Visual/.test(b.innerText)).innerText)`, 5)
+  // Foco no cartão do Cinema: o vídeo dele segue tocando.
   await js(`document.querySelector('.studio-card').focus()`)
   await waitFor('vídeo do Cinema tocando', `(() => { const v = document.querySelector('.studio-card video'); return !v.paused && v.currentTime > 0.3 })()`, 15)
   await shot('119-studio-cinema-foco')
@@ -102,10 +125,30 @@ try {
       fail(await js(`document.querySelectorAll('.desk-steps li').length === 4 && document.querySelectorAll('.desk-steps li[data-state=done]').length === 4`), 'As 4 etapas deveriam estar feitas.')
       fail(await js(`document.querySelectorAll('.desk-link').length === ${n - 1} && document.querySelector('.desk-link').dataset.after === 'continue'`), 'Os planos deveriam estar ligados, o primeiro continuando.')
       fail(await js(`document.querySelectorAll('.desk-time li').length === ${n} && !!document.querySelector('.desk-panel video.director-film')`), 'A linha do tempo e o filme no painel deveriam aparecer.')
+      // Os cartões dos planos tocam sozinhos (sem mouse em cima).
+      await waitFor('cartões dos planos tocando', `[...document.querySelectorAll('.desk-card video')].length > 0 && [...document.querySelectorAll('.desk-card video')].every(v => !v.paused)`, 15)
+      // A estreia: o filme em tela grande com o título, tocando; fecha no botão.
+      await js(`document.querySelector('.studio-premiere-open').click()`)
+      await waitFor('estreia tocando', `(() => { const d = document.querySelector('.studio-premiere[open]'); const v = d?.querySelector('video'); return !!v && !v.paused && v.currentTime > 0.3 && /Prova do Studio/i.test(d.querySelector('h2').innerText) })()`, 15)
+      await shot('128-studio-estreia')
+      await js(`[...document.querySelectorAll('.studio-premiere[open] .btn')].find(b => /Fechar/.test(b.innerText)).click()`)
+      await waitFor('estreia fechada e parada', `!document.querySelector('.studio-premiere[open]') && document.querySelector('.studio-premiere video').paused`, 5)
+      // O look do filme na mesa: a ficha mostra "Do roteiro" (o look da prova não é um dos prontos).
+      fail(await js(`/Do roteiro/.test([...document.querySelectorAll('.desk-panel .studio-chip')].find(b => /Visual/.test(b.innerText))?.innerText ?? '')`), 'A ficha do look deveria dizer Do roteiro.')
       await new Promise(r => setTimeout(r, 1200))
       await shot('121-mesa')
       await js(`document.querySelectorAll('.desk-card')[1].click()`)
       await waitFor('painel do plano 2', `document.querySelector('.desk-panel h2')?.innerText === 'Plano 2'`, 5)
+      // Enquadramento e câmera em grade: 5 quadros e 10 vídeos da mesma cena, os vídeos tocando enquanto o seletor está aberto.
+      await js(`[...document.querySelectorAll('.desk-panel .studio-chip')].find(b => /Enquadramento/.test(b.innerText)).click()`)
+      await waitFor('grade de enquadramentos', `document.querySelector('.studio-picker[open]')?.querySelectorAll('.studio-tile img').length === 5 && [...document.querySelectorAll('.studio-picker[open] .studio-tile img')].every(i => i.complete && i.naturalWidth > 0)`, 10)
+      await shot('126-studio-enquadramento')
+      await js(`document.querySelector('.studio-picker[open] header .icon-btn').click()`)
+      await js(`[...document.querySelectorAll('.desk-panel .studio-chip')].find(b => /Câmera/.test(b.innerText)).click()`)
+      await waitFor('vídeos de câmera tocando', `(() => { const v = [...document.querySelectorAll('.studio-picker[open] .studio-tile video')]; return v.length === 10 && v.slice(0, 4).every(x => !x.paused && x.currentTime > 0.2) })()`, 20)
+      await shot('127-studio-camera')
+      await js(`document.querySelector('.studio-picker[open] header .icon-btn').click()`)
+      await waitFor('seletor fechado, vídeos parados', `!document.querySelector('.studio-picker[open]') && !document.querySelector('.studio-picker video')`, 5)
       await shot('122-mesa-plano')
       // Mover para a direita: o plano 2 vira o 3 e o documento grava a ordem nova.
       const before = String(await js(`document.querySelectorAll('.desk-beat')[1].innerText`))
@@ -143,11 +186,36 @@ try {
       await waitFor('elemento salvo', `!![...document.querySelectorAll('.desk-actions .btn')].find(b => /Atualizar nos meus elementos/.test(b.innerText))`, 10)
       const kept = JSON.parse(readFileSync(elementsFile, 'utf8'))[0]
       fail(kept.name === 'Mara' && kept.kind === 'cast' && kept.traits?.hair === 'short black chin-length bob', 'O elemento deveria ser gravado com a ficha.')
+      // Trocar o look do filme feito: o clique só escolhe e pede confirmação; Cancelar não muda nada; Trocar refaz tudo, menos a
+      // folha da Mara (agora nos Elementos), se ela tiver uma (a ficha mudada acima já tirou); a imagem do lugar sai.
+      await new Promise(r => setTimeout(r, 1200)) // a tela grava meio segundo depois da última mudança
+      const beforeLook = JSON.parse(readFileSync(studioDoc, 'utf8'))
+      await js(`document.querySelector('.desk-total').click()`)
+      await js(`[...document.querySelectorAll('.desk-panel .studio-chip')].find(b => /Visual/.test(b.innerText)).click()`)
+      await waitFor('looks na mesa', `document.querySelector('.studio-picker[open]')?.querySelectorAll('.studio-tile').length === 8`, 5)
+      await js(`[...document.querySelectorAll('.studio-picker[open] .studio-tile')].find(b => /Noir/.test(b.innerText)).click()`)
+      await waitFor('confirmação do look', `/Trocar para Noir/.test(document.querySelector('.studio-picker[open] .studio-picker-confirm')?.innerText ?? '')`, 5)
+      await shot('129-studio-trocar-look')
+      await js(`[...document.querySelectorAll('.studio-picker-confirm .btn')].find(b => /Cancelar/.test(b.innerText)).click()`)
+      await waitFor('confirmação cancelada', `!document.querySelector('.studio-picker-confirm')`, 5)
+      fail(JSON.parse(readFileSync(studioDoc, 'utf8')).plan.look === 'anamorphic 35mm film, ochre and teal', 'Cancelar não deveria trocar o look.')
+      await js(`[...document.querySelectorAll('.studio-picker[open] .studio-tile')].find(b => /Noir/.test(b.innerText)).click()`)
+      await waitFor('confirmação de novo', `!!document.querySelector('.studio-picker-confirm')`, 5)
+      await js(`[...document.querySelectorAll('.studio-picker-confirm .btn')].find(b => /Trocar o visual/.test(b.innerText)).click()`)
+      await waitFor('look trocado', `!document.querySelector('.studio-picker[open]') && document.querySelectorAll('.desk-steps li[data-state=done]').length === 0`, 5)
+      let restyled = null
+      for (let i = 0; i < 20 && !/black and white/.test(restyled?.plan.look ?? ''); i++) {
+        await new Promise(r => setTimeout(r, 300))
+        restyled = JSON.parse(readFileSync(studioDoc, 'utf8'))
+      }
+      fail(/black and white/.test(restyled?.plan.look ?? ''), 'O look novo deveria ser gravado.')
+      fail(restyled.frames.every((/** @type {any} */ f) => f === null) && restyled.clips.every((/** @type {any} */ c) => c === null) && !restyled.film, 'Trocar o look deveria tirar quadros, vídeos e o filme.')
+      fail(restyled.sheets.c1 === beforeLook.sheets.c1 && !!beforeLook.sheets.p1 && !restyled.sheets.p1, `A folha da Mara (salva) deveria ficar como estava e a imagem do lugar sair: ${JSON.stringify({ before: beforeLook.sheets, sheets: restyled.sheets, elements: restyled.elements })}`)
       await js(`document.querySelector('.studio-back').click()`)
       await waitFor('volta ao Studio', `!!document.querySelector('.studio-cards')`, 10)
       await waitFor('meus elementos', `/Mara/.test(document.querySelector('.studio-elements')?.innerText ?? '')`, 10)
       await js(`document.querySelector('.studio-elements .studio-project').click()`)
-      await waitFor('Cinema com Mara', `/Mara/.test(document.querySelector('.studio-picked')?.innerText ?? '')`, 10)
+      await waitFor('Cinema com Mara', `!!document.querySelector('.director-start') && /Mara/.test(document.querySelector('.director-start .studio-picked')?.innerText ?? '')`, 10)
       // O "@" na ideia mostra a lista dos elementos.
       await js(`(() => { const t = document.querySelector('#studio-idea'); t.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, 'um filme com @Ma'); t.setSelectionRange(16, 16); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
       await waitFor('lista do @', `/Mara/.test(document.querySelector('.studio-mention')?.innerText ?? '')`, 5)
@@ -169,14 +237,14 @@ try {
   }
   await js(`document.querySelector('.studio-card').click()`)
   await waitFor('página do Cinema', `document.querySelector('.page.director h1')?.innerText === 'Cinema'`, 10)
-  if (await js(`!document.querySelector('.director .carousel-start')`)) throw new Error('O FLUX.2 Klein não está no PC: a prova precisa dele.')
+  if (await js(`!document.querySelector('.director-start .studio-composer')`)) throw new Error('O FLUX.2 Klein não está no PC: a prova precisa dele.')
 
   // 1. A ideia e o roteiro.
-  await setValue(`document.querySelector('.director .carousel-start textarea')`, 'uma astronauta sozinha encontra uma porta de luz no deserto e atravessa, clima de cinema e mistério')
-  await click('.director .carousel-start .tabs button', '/Vertical/')
-  await click('.director .carousel-start .tabs button', '/^10/')
+  await setValue(`document.querySelector('.director-start .studio-composer textarea')`, 'uma astronauta sozinha encontra uma porta de luz no deserto e atravessa, clima de cinema e mistério')
+  await click('.director-start .studio-composer .tabs button', '/Vertical/')
+  await click('.director-start .studio-composer .tabs button', '/^10/')
   await shot('110-diretor-ideia')
-  await click('.director .carousel-start .btn.primary', '/Escrever o roteiro/')
+  await click('.director-start .studio-composer .btn.primary', '/Escrever o roteiro/')
   await waitFor('roteiro', `document.querySelectorAll('.desk-shots > li').length >= 2 || !!document.querySelector('.director .error')`, 240)
   await failed('O roteiro')
   const shots = Number(await js(`document.querySelectorAll('.desk-shots > li').length`))
@@ -185,7 +253,10 @@ try {
   fail(cast >= 1, 'O roteiro deveria ter pelo menos um lugar.')
   // A pessoa troca a câmera do primeiro plano: vale no roteiro gravado.
   await js(`document.querySelector('.desk-card').click()`)
-  await setValue(`document.querySelectorAll('.desk-panel select')[1]`, 'push_in', 'change')
+  await js(`[...document.querySelectorAll('.desk-panel .studio-chip')].find(b => /Câmera/.test(b.innerText)).click()`)
+  await waitFor('seletor de câmera', `document.querySelector('.studio-picker[open]')?.querySelectorAll('.studio-tile').length === 10`, 5)
+  await js(`[...document.querySelectorAll('.studio-picker[open] .studio-tile')].find(b => /Aproximar|Push in/.test(b.innerText)).click()`)
+  await waitFor('câmera escolhida', `!document.querySelector('.studio-picker[open]') && /Aproximar|Push in/.test([...document.querySelectorAll('.desk-panel .studio-chip')].find(b => /Câmera/.test(b.innerText)).innerText)`, 5)
   await shot('111-diretor-roteiro')
   for (let i = 0; i < 20 && !made; i++) {
     await new Promise(r => setTimeout(r, 300))

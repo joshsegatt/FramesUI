@@ -337,6 +337,40 @@ export function editShot(doc, i, change) {
   return rebuild(next, order, stale)
 }
 
+/**
+ * Visuais prontos do Studio (a ficha "Look" da ideia, como as paletas dos estúdios de cinema): o texto troca o "look" que o roteiro
+ * escreveu, em inglês e no mesmo jeito (meio, paleta, luz, época, clima). O quadro de exemplo de cada um foi feito no app com este
+ * mesmo texto (assets/studio/origem.json). Sem palavra de texto na tela: o NO_TEXT vale para todos.
+ */
+export const LOOKS = /** @type {const} */ ({
+  golden: 'warm 35mm film, golden hour sunlight, amber and soft teal palette, gentle lens flare, nostalgic and tender mood',
+  noir: 'black and white 35mm film, deep shadows, hard side light, high contrast, wet night streets, 1940s film noir mood',
+  neon: 'anamorphic lens, neon magenta and cyan city lights at night, wet reflections, shallow depth of field, moody and electric',
+  epic: 'anamorphic 65mm film, ochre and teal palette, hard low sun, long shadows, vast quiet landscape, epic and mysterious mood',
+  cold: 'digital cinema, desaturated steel blue and green palette, overcast diffused light, cold and tense thriller mood',
+  pastel: 'soft pastel palette, airy diffused daylight, light film grain, clean symmetrical framing, dreamy and whimsical mood',
+  retro: '1970s 16mm film, faded warm browns and oranges, heavy grain, soft natural light, retro and intimate mood',
+  moon: 'moonlit night, deep blue and silver palette, soft haze and fog, glowing rim light, quiet fantasy fairy tale mood',
+})
+/** @typedef {keyof typeof LOOKS} LookKey */
+export const LOOK_KEYS = /** @type {LookKey[]} */ (Object.keys(LOOKS))
+
+/**
+ * Troca o visual do filme inteiro. Tudo que foi feito no visual de antes sai: folhas, quadros, vídeos e o filme. A folha de um
+ * personagem salvo nos Elementos fica, porque ela é a identidade dele; a imagem de um lugar sai mesmo salvo, porque ela é a
+ * referência de cor e luz de cada quadro (com a de antes, o storyboard sairia misturado).
+ * @template {Cut & { sheets: Record<string, string>, elements?: Record<string, string>, plan: { look: string, cast: { id: string }[] } }} D @param {D} doc @param {string} look
+ * @returns {D}
+ */
+export function restyle(doc, look) {
+  const text = look.trim().slice(0, 400)
+  if (!text || text === doc.plan.look) return doc
+  const n = doc.plan.shots.length
+  const keep = new Set(Object.keys(doc.elements ?? {}).filter(id => doc.plan.cast.some(c => c.id === id)))
+  const none = () => /** @type {(string | null)[]} */ (Array(n).fill(null))
+  return { ...doc, plan: { ...doc.plan, look: text }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => keep.has(id))), frames: none(), odd: none(), clips: none(), film: undefined }
+}
+
 const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')
 // O Klein punha crachá e letras tortas na roupa do personagem mesmo com "no letters" (eval:director, 2026-12-20): a roupa é dita à parte.
 const NO_TEXT = 'Constraints: no letters, numbers, logos, watermarks, captions or subtitles anywhere in the picture; clothes are plain, with no printed words, name tags or badges.'
