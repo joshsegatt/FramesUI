@@ -1152,7 +1152,16 @@ action('frames:favorite', { name: 'history.favorite', description: 'Mark or unma
 action('frames:trash', { name: 'history.trash', description: 'Send a result to the Recycle Bin and take it out of the history.', risk: 'destructive', args: ['file'], input: fileInput }, async ({ file }) => {
   const name = path.basename(String(file))
   if (!readHistory().some(e => e.file === name)) throw new Error(tr('That result is no longer in the history.'))
-  await shell.trashItem(outputFile(name))
+  // O vídeo que acabou de sair da tela pode segurar o arquivo por um instante: tenta de novo antes de desistir.
+  for (let tries = 0; ; tries++) {
+    try {
+      await shell.trashItem(outputFile(name))
+      break
+    } catch (err) {
+      if (tries >= 3 || !existsSync(outputFile(name))) throw err
+      await new Promise(done => setTimeout(done, 300))
+    }
+  }
   // readHistory já descarta o que saiu do disco; gravar a lista limpa tira a entrada de vez.
   const list = readHistory()
   writeEntries(historyFile, list)
@@ -2024,7 +2033,12 @@ createAction(
       blurred = await uploadImage(new Uint8Array(nativeImage.createFromBitmap(Buffer.from(back), size).toPNG()), 'frames_desfoque')
     }
     const graph = backdropPrompt({ kind, cut: cut.file, blurred: blurred ?? undefined, color, text: sent, encoder, seed, width: cut.width, height: cut.height })
-    const made = await run(graph).finally(() => blurred && rmSync(path.join(inputDir, blurred), { force: true }))
+    // O desfoque fica na pasta de entrada quando dá certo: o grafo guardado no Histórico o carrega (Abrir no Fluxo roda de novo).
+    // Pequeno (até 480 px de lado); só sai quando a geração falha.
+    const made = await run(graph).catch(err => {
+      if (blurred) rmSync(path.join(inputDir, blurred), { force: true })
+      throw err
+    })
     return keepToolResult(made, {
       tool: 'backdrop',
       prompt: kind === 'scene' ? text : cut.prompt,

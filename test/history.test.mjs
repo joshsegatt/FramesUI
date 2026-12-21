@@ -168,3 +168,21 @@ test('item recuperado: o texto vem do leitor de texto que o amostrador usa, tamb
   assert.equal(promptOf({ x: { class_type: 'TextGenerate', inputs: { prompt: 'só gerar texto' } } }), undefined, 'o prompt do TextGenerate não é o pedido')
   assert.equal(promptOf({ s: { class_type: 'Anything', inputs: { text: 'solto' } } }), 'solto')
 })
+
+test('Agente: dois "voltar" seguidos andam um a partir do outro, e voltar depois de editar volta à imagem de antes da edição', async () => {
+  const { backTarget } = await import('../src/renderer/versions.ts')
+  const A = { file: 'a.png' }
+  const B = { file: 'b.png', parent: 'a.png' }
+  const C = { file: 'c.png', parent: 'b.png' }
+  const history = [C, B, A]
+  // [back, back] sobre A→B→C: cada passo parte do resultado do anterior.
+  const first = backTarget(history, C, 'previous')
+  assert.equal(first?.file, 'b.png')
+  assert.equal(backTarget(history, first, 'previous')?.file, 'a.png')
+  assert.equal(backTarget(history, A, 'previous'), null, 'a original não tem anterior')
+  assert.equal(backTarget(history, C, 'original')?.file, 'a.png')
+  // [edit, back]: a edição nova (D) ainda não está no histórico da tela; vem pelo que o plano fez.
+  const D = { file: 'd.png', parent: 'c.png' }
+  assert.equal(backTarget(history, D, 'previous'), null, 'sem o que o plano fez, não acha')
+  assert.equal(backTarget([D, ...history], D, 'previous')?.file, 'c.png')
+})

@@ -52,7 +52,7 @@ import { Extensions } from './Extensions'
 import { Models } from './Models'
 import { facts, Gallery, inputSrc, modelLabel, src, Thumb } from './Gallery'
 import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
-import { newRun, onRunEvent, runState, STAGES, type Run } from './queue'
+import { awayFrom, backTo, NO_AWAY, newRun, onRunEvent, runState, STAGES, type Away, type Run } from './queue'
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
 import { cellOf, installedModels, liveRivals, MAX_COMPARE, settled, sharedSeed, toggleRival, TPL, type Slot } from './compare'
 import { Compare, UpscaleButton, Wipe, type Upscaler } from './Upscale'
@@ -60,7 +60,7 @@ import { getLang, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { canImprove, savedEnhance } from '../engine/enhance.mjs'
 import { bestCount } from '../engine/best.mjs'
 import { downloadText, paceText } from '../engine/speed.mjs'
-import { versionsOf } from './versions'
+import { backTarget, versionsOf } from './versions'
 import { VIDEO_SIZES } from '../engine/video.mjs'
 import { MAX_REFS } from '../engine/reference.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
@@ -320,7 +320,7 @@ export function App() {
 
   // Fila das abas Imagem e Vídeo. O palco acompanha a geração da aba até o usuário abrir outro resultado nela (away).
   const [runs, setRuns] = useState<Run[]>([])
-  const [away, setAway] = useState<Run['view'] | null>(null)
+  const [away, setAway] = useState<Away>(NO_AWAY)
   const awayRef = useRef(away)
   awayRef.current = away
   const busy = runs.length > 0
@@ -414,6 +414,7 @@ export function App() {
   const [picker, setPicker] = useState<{ template: string; size: number; missing: number } | null>(null)
   const moreButton = useRef<HTMLButtonElement>(null)
   const [editing, setEditing] = useState<{ from: Entry | Photo; url: string; strokes: Stroke[] } | null>(null)
+  const [selecting, setSelecting] = useState(false)
   const [editText, setEditText] = useState('')
   const [editCount, setEditCount] = useState(1)
   // Modo Texto do Editar: a frase exata, escrita na imagem e conferida (o campo de baixo vira o estilo dela).
@@ -454,7 +455,9 @@ export function App() {
   // O app abre na vitrine; ela sai quando o primeiro resultado é gerado ou escolhido. Daí em diante, sem resultado escolhido, a
   // tela mostra o último desta aba. No modo simples recém-aberto, nada: o palco mostra a capa do fluxo.
   const [opening, setOpening] = useState(true)
-  const current = (isVideo ? shown.video : shown.image) ?? (appActive || opening ? null : (history.find(e => (e.kind === 'video') === isVideo) ?? null))
+  // Indo para a Lixeira: sai da tela já (o último da aba não pode voltar como "o mais novo" enquanto o arquivo ainda está lá).
+  const [trashing, setTrashing] = useState<string[]>([])
+  const current = (isVideo ? shown.video : shown.image) ?? (appActive || opening ? null : (history.find(e => (e.kind === 'video') === isVideo && !trashing.includes(e.file)) ?? null))
   // O Editar aberto tem o seu próprio Ctrl+Z (a pintura): as versões só andam com ele fechado.
   const versions = useMemo(() => (current && !isVideo ? versionsOf(history, current.file) : null), [current, isVideo, history])
   // Imagem parada: as ferramentas de imagem (Editar, Ampliar, Remover fundo, Referência, Copiar) não valem para vídeo nem GIF.
@@ -473,7 +476,7 @@ export function App() {
   const videoGate = isVideo && !appActive && !videoStatus?.ready && !shown.video
   // Geração desta aba no palco: a que roda ou, se for de outra aba, a primeira que espera aqui.
   // Geração de agente de fora (MCP, id "agent-"): fica na fila e no Histórico, sem tomar o palco de quem está usando a janela.
-  const live = away === view ? undefined : runs.find(r => r.view === view && !r.id.startsWith('agent-'))
+  const live = (view === 'image' || view === 'video') && away[view] ? undefined : runs.find(r => r.view === view && !r.id.startsWith('agent-'))
   // Com o editor aberto, o texto e o botão são dele.
   const editOpen = !!editing && view === 'image' && !live
   // Só com um resultado aberto e nada por cima: nem foto do PC, nem Editar (o dele desfaz a pintura), nem comparação, nem
@@ -833,7 +836,7 @@ export function App() {
   // Entra na fila e o palco da aba passa a acompanhar.
   const enqueue = (run: Run) => {
     setRuns(list => [...list, run])
-    setAway(null)
+    setAway(a => backTo(a, run.view))
     if (run.view === 'image') closePhoto()
   }
   const leave = (id: string) => {
@@ -844,7 +847,7 @@ export function App() {
   const finish = (entries: Entry[]) => {
     const [first] = entries
     addSaved(entries)
-    if (awayRef.current !== (first.kind === 'video' ? 'video' : 'image')) transition(() => show(first))
+    if (!awayRef.current[first.kind === 'video' ? 'video' : 'image']) transition(() => show(first))
     setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'edit' ? tr('Done: image edited.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool === 'loop' ? tr('Done: animation ready.') : first.tool === 'expand' ? tr('Done: image expanded.') : first.tool === 'relight' ? tr('Done: light changed.') : first.tool === 'backdrop' ? tr('Done: new background.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
   }
 
@@ -888,10 +891,11 @@ export function App() {
     } catch (err) {
       if (many) return false
       setError(message(err))
-      // Falhou ou foi cancelada: a foto do PC volta ao palco, em vez de sumir e precisar ser escolhida de novo.
-      if (!saved) {
+      // Falhou ou foi cancelada: a foto do PC volta ao palco, em vez de sumir e precisar ser escolhida de novo. Só se a pessoa não
+      // abriu outro resultado nesse meio-tempo (a aba Imagem ainda acompanha a fila): a foto antiga esconderia o escolhido.
+      if (!saved && !awayRef.current.image) {
         setPhoto(now => now ?? { ...from, url: URL.createObjectURL(new Blob([from.bytes as BlobPart])) })
-        setAway('image')
+        setAway(a => awayFrom(a, 'image'))
       }
       return false
     } finally {
@@ -949,13 +953,14 @@ export function App() {
     setEditText('')
     setLettering('')
     setEditing({ from, url: 'file' in from ? src(from) : URL.createObjectURL(new Blob([from.bytes as BlobPart])), strokes: [] })
-    setAway('image')
+    setAway(a => awayFrom(a, 'image'))
   }
   const closeEdit = () => {
     if (editing?.url.startsWith('blob:')) URL.revokeObjectURL(editing.url)
     setEditing(null)
   }
-  const canEdit = !!editing && (!!editText.trim() || (letterMode && !!lettering.trim())) && editor?.missing === 0
+  // Com a seleção ainda rodando, Editar espera: a máscara chega depois e a edição sairia na imagem toda.
+  const canEdit = !!editing && !selecting && (!!editText.trim() || (letterMode && !!lettering.trim())) && editor?.missing === 0
   async function runEdit() {
     if (!editing || !canEdit) return
     const { from, strokes } = editing
@@ -970,7 +975,7 @@ export function App() {
     // Nenhuma das versões saiu: o aviso e a foto do PC voltam uma vez só.
     if (many && !ok) {
       setError(tr('The edit did not come out. Try again.'))
-      if (!('file' in from)) setPhoto(now => now ?? { ...from, url: URL.createObjectURL(new Blob([from.bytes as BlobPart])) })
+      if (!('file' in from) && !awayRef.current.image) setPhoto(now => now ?? { ...from, url: URL.createObjectURL(new Blob([from.bytes as BlobPart])) })
     }
     // Falhou ou foi cancelada: a pintura e o texto continuam lá para tentar de novo.
     if (ok)
@@ -979,7 +984,7 @@ export function App() {
         if (now.url.startsWith('blob:')) URL.revokeObjectURL(now.url) // a cópia da foto do PC não serve mais
         return null
       })
-    else setAway('image')
+    else setAway(a => awayFrom(a, 'image'))
   }
   // Na primeira vez falta o modelo: a imagem espera o download e segue sozinha.
   const removeBackground = (from: Entry | Photo) => {
@@ -1040,7 +1045,7 @@ export function App() {
     closePhoto()
     closeEdit()
     setPhoto(got)
-    setAway('image')
+    setAway(a => awayFrom(a, 'image'))
   }
   const closePhoto = () => {
     if (photo) URL.revokeObjectURL(photo.url)
@@ -1254,11 +1259,16 @@ export function App() {
     const before = shown
     const drop = (c: Entry | null) => (c?.file === entry.file ? null : c)
     setShown(s => ({ image: drop(s.image), video: drop(s.video) }))
+    setTrashing(list => [...list, entry.file])
     try {
+      // O vídeo sai da página antes de pedir: espera a tela desenhar sem ele.
+      await new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)))
       setHistory(await window.api.trash(entry.file))
     } catch (err) {
       setShown(before)
       setError(message(err))
+    } finally {
+      setTrashing(list => list.filter(f => f !== entry.file))
     }
   }
 
@@ -1406,7 +1416,7 @@ export function App() {
   const open = (entry: Entry) => {
     setLineupOpen(false)
     setError('') // o erro de antes era de outro resultado
-    setAway(entry.kind === 'video' ? 'video' : 'image')
+    setAway(a => awayFrom(a, entry.kind === 'video' ? 'video' : 'image'))
     if (entry.kind !== 'video') closeEdit()
     if (entry.kind !== 'video') closePhoto()
     show(entry)
@@ -2212,7 +2222,7 @@ export function App() {
             tr('Home'),
             'home',
             () => {
-              setAway(null)
+              setAway(NO_AWAY)
               closePhoto()
               closeEdit()
               transition(() => setShown({ image: null, video: null }))
@@ -2384,7 +2394,7 @@ export function App() {
                       title={r.label}
                       onClick={e => {
                         e.currentTarget.closest<HTMLElement>('[popover]')!.hidePopover()
-                        setAway(null)
+                        setAway(a => backTo(a, r.view))
                         if (view !== r.view) go(r.view)
                       }}
                     >
@@ -2483,13 +2493,8 @@ export function App() {
             }}
             // Conversa restaurada guarda só o essencial de cada resultado: na tela vai o registro inteiro do Histórico.
             onShow={entry => openEntry(history.find(h => h.file === entry.file) ?? entry)}
-            goBack={to => {
-              // Desfazer pela conversa: a corrente de versões da imagem em que o agente trabalha.
-              if (!agentOpen) return null
-              const { chain } = versionsOf(history, agentOpen.file)
-              const target = to === 'original' ? chain[0] : chain.at(-2)
-              return target && target.file !== agentOpen.file ? target : null
-            }}
+            // Desfazer pela conversa: a corrente de versões da imagem em que o plano está agora, com o que ele acabou de fazer.
+            goBack={(to, from, made) => backTarget([...made, ...history], from, to)}
             openCarousel={(brief, slides) => {
               setCarouselStart({ brief, slides, at: Date.now() })
               go('carousel')
@@ -2700,6 +2705,7 @@ export function App() {
                   onStrokes={strokes => setEditing(e => e && { ...e, strokes })}
                   onClose={closeEdit}
                   select={{ run: what => selectIn(editing!.from, what), pick: picker?.missing === 0 }}
+                  onSelecting={setSelecting}
                   lastPaint={lastPaint && Math.abs(Math.log((lastPaint.ratio * editing!.from.height) / editing!.from.width)) < 0.01 ? lastPaint.png : null}
                 />
               ) : photo && !isVideo ? (
@@ -2758,15 +2764,15 @@ export function App() {
                 <figure className="result" key={current.file}>
                   {current.kind === 'video' ? (
                     <video src={src(current)} controls autoPlay loop muted playsInline aria-label={current.prompt} />
+                  ) : peek && current.tool && current.startImage ? (
+                    // Segurando \: a original no lugar do resultado, para ver o que mudou num piscar (também com a comparação aberta).
+                    <img src={inputSrc(current.startImage)} alt={`${tr('Original')}: ${current.prompt}`} data-peek />
                   ) : current.tool && current.startImage && comparing ? (
                     current.tool === 'upscale' ? (
                       <Compare before={inputSrc(current.startImage)} after={src(current)} label={tr('Upscaled')} width={current.width} height={current.height} alt={current.prompt} />
                     ) : (
                       <Wipe cutout={current.tool === 'cutout'} before={inputSrc(current.startImage)} after={src(current)} label={current.tool === 'cutout' ? tr('No background') : current.tool === 'edit' ? tr('Edited') : current.tool === 'relight' ? tr('New light') : tr('Result')} width={current.width} height={current.height} alt={current.prompt} />
                     )
-                  ) : peek && current.tool && current.startImage ? (
-                    // Segurando \: a original no lugar do resultado, para ver o que mudou num piscar.
-                    <img src={inputSrc(current.startImage)} alt={`${tr('Original')}: ${current.prompt}`} data-peek />
                   ) : changed?.file === current.file ? (
                     <img src={changed.url} alt={`${tr('What changed')}: ${current.prompt}`} data-changed />
                   ) : (

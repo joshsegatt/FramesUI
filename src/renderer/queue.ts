@@ -76,3 +76,14 @@ export function runState(runs: Run[], run: Run, engine: 'on' | 'waking' | 'aslee
   if (run.stage === 0 && run.started) return { title: tr('Preparing'), detail: tr('Opening the files and reading your description') }
   return { title: tr('Loading the model'), detail: tr('The first generation takes longer') }
 }
+
+/**
+ * Abas em que a pessoa abriu outro resultado: ali o palco não acompanha a geração. Cada aba tem a sua (abrir um vídeo antigo não
+ * pode soltar a imagem escolhida, e entrar um vídeo na fila não pode tirar a proteção da aba Imagem).
+ */
+export type Away = Record<Run['view'], boolean>
+export const NO_AWAY: Away = { image: false, video: false }
+/** Abriu outro resultado nesta aba. */
+export const awayFrom = (a: Away, tab: Run['view']): Away => (a[tab] ? a : { ...a, [tab]: true })
+/** Voltou a acompanhar a geração desta aba (pediu outra, ou clicou nela na fila). */
+export const backTo = (a: Away, tab: Run['view']): Away => (a[tab] ? { ...a, [tab]: false } : a)
