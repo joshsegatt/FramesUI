@@ -1025,31 +1025,7 @@ button.reading[data-on] svg {
   overflow-y: auto;
 }
 
-/* Gerando: uma luz laranja percorre a borda do palco. */
-@property --spin {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-.stage[data-busy]::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  padding: 1.5px;
-  border-radius: inherit;
-  background: conic-gradient(from var(--spin), transparent 0 72%, rgb(255 106 26 / 0.15) 80%, rgb(255 106 26 / 0.95) 92%, transparent 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: spin 3.2s linear infinite;
-  pointer-events: none;
-}
-@keyframes spin {
-  to {
-    --spin: 360deg;
-  }
-}
+/* Gerando: a luz que dá a volta no palco mora em loading.css, com o resto do carregamento. */
 .stage {
   position: relative;
   flex: none;
@@ -1412,19 +1388,6 @@ button.reading[data-on] svg {
 }
 .stages li[data-state='done'] b {
   width: 100%;
-}
-.stages li[data-state='now'] i:not([data-known]) b {
-  width: 45%;
-  background: linear-gradient(90deg, transparent, var(--accent), #ffd9bd, var(--accent), transparent);
-  animation: working 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-}
-@keyframes working {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(225%);
-  }
 }
 .bar {
   position: absolute;
@@ -2857,12 +2820,7 @@ input[type='checkbox']:checked {
   white-space: nowrap;
 }
 .ext-spin {
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  border: 2px solid rgb(255 106 26 / 0.3);
-  border-top-color: var(--accent);
-  animation: spin 0.8s linear infinite;
+  --spinner: 13px;
 }
 .ext-confirm {
   grid-column: 1 / -1;
@@ -3458,9 +3416,6 @@ input[type='checkbox']:checked {
 .editing[aria-busy='true'] canvas {
   cursor: progress;
 }
-.editing .btn[aria-busy='true'] {
-  opacity: 0.7;
-}
 .pick-download {
   display: grid;
   gap: 6px;
@@ -3721,9 +3676,6 @@ input[type='checkbox']:checked {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.carousel-hole[aria-busy='true'] {
-  animation: carousel-wait 1.4s ease-in-out infinite;
-}
 .carousel-text {
   display: grid;
   gap: 6px;
@@ -3843,14 +3795,6 @@ input[type='checkbox']:checked {
 @media (prefers-reduced-motion: reduce) {
   .carousel-covers button {
     transition: none;
-  }
-  .carousel-hole[aria-busy='true'] {
-    animation: none;
-  }
-}
-@keyframes carousel-wait {
-  50% {
-    opacity: 0.55;
   }
 }
 

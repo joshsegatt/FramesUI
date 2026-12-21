@@ -9,6 +9,7 @@ import './templates.css'
 import './models.css'
 import './settings.css'
 import './director.css'
+import './loading.css'
 
 setLang(window.api.lang.lang)
 document.documentElement.lang = window.api.lang.lang

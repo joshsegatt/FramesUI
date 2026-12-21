@@ -1,25 +1,90 @@
 /* Aba Imagem e controles comuns no desenho de 2026-12-16 (folha de componentes do dono): painel liso com fio da divisória,
    campos de 40 px, botão principal laranja de 42 px com texto escuro, proporção em teclas com o laranja na escolhida. */
 
-/* Barra do topo: Imagem, Vídeo e Fluxo numa caixa com fio; a escolhida é uma peça clara, sem laranja no ícone. */
+/* Barra do topo (2026-12-21): Imagem, Vídeo, Fluxo e Studio numa pílula escura e funda. A escolhida é uma peça usinada, com luz
+   no fio de cima e sombra embaixo, que desliza entre as quatro. No Studio a peça vira brasa: fundo quente, fio laranja e uma luz
+   que corre em volta, a mesma da caixa de pedido. Fora de escolhido, o Studio não tem caixa própria: só palavra e ícone na cor da
+   marca, para não parecer um botão solto dentro da pílula. */
+@property --pill-orbit {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
 .app > .top .tabs.mode {
   height: 44px;
   padding: 4px;
-  border-radius: var(--r-m);
-  background: var(--bg);
-  box-shadow: inset 0 0 0 1px var(--divider);
+  border-radius: 99px;
+  background: linear-gradient(180deg, #0b0c0e, #121317);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.06),
+    inset 0 2px 4px rgb(0 0 0 / 0.45),
+    0 1px 0 rgb(255 255 255 / 0.035),
+    0 12px 28px -16px rgb(0 0 0 / 0.9);
   grid-template-columns: repeat(4, minmax(124px, 1fr));
 }
+.app > .top .tabs.mode.slide::before,
+.app > .top .tabs.mode.slide::after {
+  border-radius: 99px;
+  transition: transform 0.5s var(--glide), opacity 0.4s var(--ease), scale 0.25s var(--ease);
+}
 .app > .top .tabs.mode.slide::before {
-  border-radius: var(--r-s);
-  background: var(--raised);
-  box-shadow: none;
+  background: linear-gradient(180deg, #363840, #26282e);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.11),
+    inset 0 0 0 1px rgb(255 255 255 / 0.05),
+    0 6px 14px -6px rgb(0 0 0 / 0.75),
+    0 1px 2px rgb(0 0 0 / 0.5);
+}
+/* A brasa do Studio: uma segunda peça no mesmo lugar, que aparece por cima quando o Studio é o escolhido. */
+.app > .top .tabs.mode.slide::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--n));
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  background:
+    radial-gradient(80% 120% at 50% 0%, rgb(255 150 80 / 0.22), transparent 70%) padding-box,
+    linear-gradient(180deg, #3a2418, #22160f) padding-box,
+    conic-gradient(from var(--pill-orbit), rgb(255 128 46 / 0.45) 0deg 200deg, #ff9a55 285deg, #fff0e4 318deg, rgb(255 128 46 / 0.45) 360deg) border-box;
+  box-shadow:
+    inset 0 1px 0 rgb(255 210 170 / 0.12),
+    0 8px 20px -8px rgb(255 110 30 / 0.5),
+    0 1px 2px rgb(0 0 0 / 0.5);
+  transform: translateX(calc(var(--i) * 100%));
+  opacity: 0;
+  pointer-events: none;
+  animation: pill-orbit 4.5s linear infinite;
+}
+.app > .top .tabs.mode.slide:has(button[data-studio][aria-selected='true'])::after {
+  opacity: 1;
+}
+.app > .top .tabs.mode.slide:has(button[data-studio][aria-selected='true'])::before {
+  opacity: 0;
+}
+.app > .top .tabs.mode.slide:has(button[aria-selected='true']:active)::after {
+  scale: 0.97;
+}
+@keyframes pill-orbit {
+  to {
+    --pill-orbit: 360deg;
+  }
 }
 .app > .top .tabs.mode button {
   height: 36px;
-  border-radius: var(--r-s);
+  border-radius: 99px;
   font-size: 14px;
   font-weight: 550;
+  letter-spacing: -0.01em;
+}
+.app > .top .tabs.mode button:hover:not(:disabled):not([aria-selected='true']) {
+  background: rgb(255 255 255 / 0.035);
+}
+.app > .top .tabs.mode button[aria-selected='true'] {
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.45);
 }
 .app > .top .tabs.mode button[aria-selected='true'] .nav-icon {
   color: var(--text);
@@ -27,21 +92,24 @@
 .app > .top .tabs.mode button[aria-selected='true'] .soft {
   fill-opacity: 0;
 }
-/* Studio (o modo Diretor): outro modo, então contornado em laranja, com a palavra e o ícone na cor da marca; escolhido, a peça
-   ganha o mesmo fio. */
 .app > .top .tabs.mode button[data-studio] {
-  color: var(--accent);
-  box-shadow: inset 0 0 0 1px rgb(255 128 46 / 0.55);
+  color: #ffa063;
 }
-.app > .top .tabs.mode button[data-studio] .nav-icon {
+.app > .top .tabs.mode button[data-studio] .nav-icon,
+.app > .top .tabs.mode button[data-studio][aria-selected='true'] .nav-icon {
   color: var(--accent);
 }
 .app > .top .tabs.mode button[data-studio][aria-selected='true'] {
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--accent), 0 0 18px rgb(255 128 46 / 0.18);
+  color: #fff6ef;
 }
 .app > .top .tabs.mode button[data-studio]:hover:not([aria-selected='true']) {
   background: rgb(255 128 46 / 0.08);
+  color: #ffb98c;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app > .top .tabs.mode.slide::after {
+    animation: none;
+  }
 }
 
 /* Seletor segmentado (Básico/Avançado, Quantidade): caixa com fio, peça clara. */
