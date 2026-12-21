@@ -22,7 +22,7 @@ import { letteringPrompt, MAX_LETTERING, MAX_TRIES, readPrompt, readSystem, read
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
 import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor } from './engine/upscale.mjs'
-import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
+import { needsEnglish, readsChinese, readTranslation, TRANSLATE_ONLY, translateGraph, TRANSLATORS } from './engine/translate.mjs'
 import { canImprove, enhanceGraph, familyOf, readEnhanced } from './engine/enhance.mjs'
 import { bestCount, checklistPrompt, checklistSystem, optionScore, pickBest, readChecklist, wantedText } from './engine/best.mjs'
 import { judgePrompt, judgeSystem, readScore } from './engine/judge.mjs'
@@ -740,7 +740,8 @@ async function improveText(text, template, { signal, queued, started }) {
   if (known) return known
   try {
     const by = await translator()
-    if (!by || !engine) return null
+    // O leitor que só traduz (medido só na tradução): o pedido vai como foi escrito.
+    if (!by || !engine || TRANSLATE_ONLY.has(path.basename(by.name))) return null
     started()
     /** @type {unknown} */
     let answer
