@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { checkpoints, options, runGraph, txt2img } from './engine/client.mjs'
 import { checkModelFile, downloadModel } from './engine/download.mjs'
 import { speedometer } from './engine/speed.mjs'
-import { VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
+import { VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
 import { checkSetup, engineForced, engineId, engineKind, ENGINES, enginePaths, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
 import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, pngHasAlpha, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
@@ -33,7 +33,7 @@ import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num,
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
-import { castText, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, placeText, readDirector, readElement, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from './engine/director.mjs'
+import { castText, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, placeText, readDirector, readElement, readPlaceCheck, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from './engine/director.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
 import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
@@ -2814,32 +2814,47 @@ createAction(
   },
 )
 
-// Conferência do quadro: o modelo que vê compara com a folha de cada personagem e com o plano. Sem modelo que vê: null.
+// Conferência do plano: o modelo que vê compara o primeiro quadro com a folha de cada personagem e com a imagem do lugar, ou (clip)
+// o último quadro do vídeo com a imagem do lugar: o Wan levava a pessoa a outro lugar no meio do plano. Sem modelo que vê ou sem
+// nada para comparar: null. Reprovado: { ok: false, why, place } (place: o que reprovou foi o lugar).
 action(
   'frames:director-check',
   {
     name: 'director.check',
-    description: 'Check with the local vision model whether the first frame of a shot shows the right characters (against their sheets) and the shot asked for.',
+    description: "Check with the local vision model whether the first frame of a shot shows the right characters (against their sheets) in the right place (against the place picture), or (clip) whether the shot's video still ends in that place.",
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ plan: anyObject, shot: int(0, MAX_SHOTS - 1), frame: str(300), sheets: anyObject }, ['plan', 'shot', 'frame']),
+    input: obj({ plan: anyObject, shot: int(0, MAX_SHOTS - 1), frame: str(300), clip: str(300), sheets: anyObject }, ['plan', 'shot']),
   },
   async input => {
     await boot()
     const eyes = await agentBrain(EYES)
     if (!eyes?.sees) return null
     const plan = await filmPlan(input.plan, null)
-    const shot = plan.shots[Number(input.shot)]
-    if (!shot) throw new Error(tr('Invalid request.'))
+    const n = Number(input.shot)
+    const shot = plan.shots[n]
+    if (!shot || !!input?.frame === !!input?.clip) throw new Error(tr('Invalid request.'))
     const sheets = /** @type {Record<string, unknown>} */ (input?.sheets && typeof input.sheets === 'object' ? input.sheets : {})
-    const cast = shot.cast.filter(id => sheets[id])
-    const images = [...cast.map(id => ({ file: filmEntry(sheets[id], 'image').file, mp: 0.5 })), { file: filmEntry(input.frame, 'image').file, mp: 0.5 }]
+    const cast = input?.clip ? [] : shot.cast.filter(id => sheets[id])
+    const place = plan.places.find(p => p.id === shot.place && sheets[p.id])
+    // O que é olhado: o quadro, ou o último quadro do vídeo (o mesmo que o plano seguinte usa quando continua).
+    const clip = input?.clip ? filmEntry(input.clip, 'video') : null
+    const seen = clip ? { file: clip.file, frame: Math.round((Number(clip.duration) || shot.seconds) * VIDEO_FPS), mp: 0.5 } : { file: filmEntry(input.frame, 'image').file, mp: 0.5 }
+    if (!cast.length && !place) return null
     const job = track(`director:check:${randomUUID()}`)
     try {
-      const answer = await askBrain(eyes, checkShotSystem, checkShotPrompt(plan, { ...shot, cast }), { images, max: 120, job })
-      const read = readShotCheck(answer)
-      writeLog(`Director: shot ${Number(input.shot) + 1} checked: ${read ? (read.ok ? 'ok' : `off (${read.why})`) : 'unread'} (${eyes.label}).`)
+      /** @type {{ ok: boolean, why: string, place?: boolean } | null} */
+      let read = null
+      if (cast.length) {
+        const images = [...cast.map(id => ({ file: filmEntry(sheets[id], 'image').file, mp: 0.5 })), seen]
+        read = readShotCheck(await askBrain(eyes, checkShotSystem, checkShotPrompt(plan, { ...shot, cast }), { images, max: 120, job }))
+      }
+      if (place && read?.ok !== false) {
+        const where = readPlaceCheck(await askBrain(eyes, checkPlaceSystem, checkPlacePrompt(place), { images: [{ file: filmEntry(sheets[place.id], 'image').file, mp: 0.5 }, seen], max: 120, job }))
+        if (where) read = where.ok ? (read ?? where) : { ...where, place: true }
+      }
+      writeLog(`Director: shot ${n + 1} ${clip ? 'video' : 'frame'} checked: ${read ? (read.ok ? 'ok' : `off (${read.place ? 'place: ' : ''}${read.why})`) : 'unread'} (${eyes.label}).`)
       return read
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))
@@ -2875,7 +2890,7 @@ createAction(
     const seed = seedOf(input?.seed)
     const template = JSON.parse(readFileSync(path.join(templatesDir, `${t.name}.json`), 'utf8'))
     const text = motionText(plan, shot)
-    const built = videoPrompt(template, await knownNodes(), { prompt: text, format: filmFormat(input?.format), quality: 'full', seconds: shot.seconds, seed, image: `${frame.file} [output]` })
+    const built = videoPrompt(template, await knownNodes(), { prompt: text, avoid: DRIFT_NEGATIVE, format: filmFormat(input?.format), quality: 'full', seconds: shot.seconds, seed, image: `${frame.file} [output]` })
     built.prompt = swapFiles(built.prompt, swapsNow(VIDEO_TEMPLATE))
     const { outputs, seconds } = await run(built.prompt)
     const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))

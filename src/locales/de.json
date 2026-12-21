@@ -1223,7 +1223,6 @@
   "Camera": "Kamera",
   "Cast and places": "Besetzung und Orte",
   "Character": "Figur",
-  "Check this frame: {0}": "Prüfe dieses Bild: {0}",
   "Close-up": "Nahaufnahme",
   "Deletes the film; its pictures and videos stay in the History": "Löscht den Film; seine Bilder und Videos bleiben im Verlauf",
   "Director: film": "Regie: Film",
@@ -1361,5 +1360,8 @@
   "From the script": "Aus dem Drehbuch",
   "Directed on FramesUI": "Gedreht mit FramesUI",
   "Change the look": "Look ändern",
-  "Change to {0}? The cast, the storyboard and the shots are made again; what was made stays in the History.": "Zu {0} wechseln? Besetzung, Storyboard und Einstellungen werden neu erstellt; das Bisherige bleibt im Verlauf."
+  "Change to {0}? The cast, the storyboard and the shots are made again; what was made stays in the History.": "Zu {0} wechseln? Besetzung, Storyboard und Einstellungen werden neu erstellt; das Bisherige bleibt im Verlauf.",
+  "Check this shot: {0}": "Diese Einstellung prüfen: {0}",
+  "Not in the place: {0}": "Nicht am Ort: {0}",
+  "The video leaves the place: {0}": "Das Video verlässt den Ort: {0}"
 }

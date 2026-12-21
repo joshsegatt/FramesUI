@@ -1,0 +1,335 @@
+{
+ "note": "Answer key for the place check (npm run eval:director -- --only gold). Labelled by looking on 2026-12-21: frames and last frames of videos from eval:director runs 20261221-065056 (clips) and 20261221-002542 (film), plus frames of one place checked against the picture of another. same: the frame is in the place of the picture (any angle, people, objects added on the spot).",
+ "places": {
+  "desert": {
+   "file": "place-desert.jpg",
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand"
+  },
+  "street": {
+   "file": "place-street.jpg",
+   "look": "narrow city street at night, rain pouring, streetlights flickering, wet pavement reflecting neon signs, distant bus stop with a red stop sign"
+  },
+  "lighthouse": {
+   "file": "place-lighthouse.jpg",
+   "look": "towering stone lighthouse with rusted iron stairs, storm clouds above, wind howling, lightning flashes, sea crashing below"
+  },
+  "ocean": {
+   "file": "place-ocean.jpg",
+   "look": "open ocean at night, dark waves, distant ship’s lights, moonlight glinting on water, no land in sight"
+  },
+  "desert2": {
+   "file": "place-desert2.jpg",
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand"
+  }
+ },
+ "cases": [
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert.jpg",
+   "frame": "c0-frame.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert.jpg",
+   "frame": "c0-last0.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert.jpg",
+   "frame": "c0-last1.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert.jpg",
+   "frame": "c0-last2.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert.jpg",
+   "frame": "c0-last3.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert.jpg",
+   "frame": "c1-frame.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert.jpg",
+   "frame": "c1-last0.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert.jpg",
+   "frame": "c1-last1.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert.jpg",
+   "frame": "c1-last2.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert.jpg",
+   "frame": "c1-last3.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "narrow city street at night, rain pouring, streetlights flickering, wet pavement reflecting neon signs, distant bus stop with a red stop sign",
+   "place": "place-street.jpg",
+   "frame": "c2-frame.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "narrow city street at night, rain pouring, streetlights flickering, wet pavement reflecting neon signs, distant bus stop with a red stop sign",
+   "place": "place-street.jpg",
+   "frame": "c2-last0.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "narrow city street at night, rain pouring, streetlights flickering, wet pavement reflecting neon signs, distant bus stop with a red stop sign",
+   "place": "place-street.jpg",
+   "frame": "c2-last1.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "narrow city street at night, rain pouring, streetlights flickering, wet pavement reflecting neon signs, distant bus stop with a red stop sign",
+   "place": "place-street.jpg",
+   "frame": "c2-last2.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "narrow city street at night, rain pouring, streetlights flickering, wet pavement reflecting neon signs, distant bus stop with a red stop sign",
+   "place": "place-street.jpg",
+   "frame": "c2-last3.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "narrow city street at night, rain pouring, streetlights flickering, wet pavement reflecting neon signs, distant bus stop with a red stop sign",
+   "place": "place-street.jpg",
+   "frame": "c3-frame.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "narrow city street at night, rain pouring, streetlights flickering, wet pavement reflecting neon signs, distant bus stop with a red stop sign",
+   "place": "place-street.jpg",
+   "frame": "c3-last0.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "narrow city street at night, rain pouring, streetlights flickering, wet pavement reflecting neon signs, distant bus stop with a red stop sign",
+   "place": "place-street.jpg",
+   "frame": "c3-last1.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "narrow city street at night, rain pouring, streetlights flickering, wet pavement reflecting neon signs, distant bus stop with a red stop sign",
+   "place": "place-street.jpg",
+   "frame": "c3-last2.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "narrow city street at night, rain pouring, streetlights flickering, wet pavement reflecting neon signs, distant bus stop with a red stop sign",
+   "place": "place-street.jpg",
+   "frame": "c3-last3.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "towering stone lighthouse with rusted iron stairs, storm clouds above, wind howling, lightning flashes, sea crashing below",
+   "place": "place-lighthouse.jpg",
+   "frame": "c4-frame.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "towering stone lighthouse with rusted iron stairs, storm clouds above, wind howling, lightning flashes, sea crashing below",
+   "place": "place-lighthouse.jpg",
+   "frame": "c4-last0.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "towering stone lighthouse with rusted iron stairs, storm clouds above, wind howling, lightning flashes, sea crashing below",
+   "place": "place-lighthouse.jpg",
+   "frame": "c4-last1.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "towering stone lighthouse with rusted iron stairs, storm clouds above, wind howling, lightning flashes, sea crashing below",
+   "place": "place-lighthouse.jpg",
+   "frame": "c4-last2.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "towering stone lighthouse with rusted iron stairs, storm clouds above, wind howling, lightning flashes, sea crashing below",
+   "place": "place-lighthouse.jpg",
+   "frame": "c4-last3.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "open ocean at night, dark waves, distant ship’s lights, moonlight glinting on water, no land in sight",
+   "place": "place-ocean.jpg",
+   "frame": "c5-frame.jpg",
+   "same": false,
+   "why": "beach with people; the place is open ocean with no land"
+  },
+  {
+   "look": "open ocean at night, dark waves, distant ship’s lights, moonlight glinting on water, no land in sight",
+   "place": "place-ocean.jpg",
+   "frame": "c5-last0.jpg",
+   "same": false,
+   "why": "beach with people; the place is open ocean with no land"
+  },
+  {
+   "look": "open ocean at night, dark waves, distant ship’s lights, moonlight glinting on water, no land in sight",
+   "place": "place-ocean.jpg",
+   "frame": "c5-last1.jpg",
+   "same": false,
+   "why": "beach with people; the place is open ocean with no land"
+  },
+  {
+   "look": "open ocean at night, dark waves, distant ship’s lights, moonlight glinting on water, no land in sight",
+   "place": "place-ocean.jpg",
+   "frame": "c5-last2.jpg",
+   "same": false,
+   "why": "beach with people; the place is open ocean with no land"
+  },
+  {
+   "look": "open ocean at night, dark waves, distant ship’s lights, moonlight glinting on water, no land in sight",
+   "place": "place-ocean.jpg",
+   "frame": "c5-last3.jpg",
+   "same": false,
+   "why": "beach with people; the place is open ocean with no land"
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert2.jpg",
+   "frame": "f1-last.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert2.jpg",
+   "frame": "f2-last.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert2.jpg",
+   "frame": "f3-frame.jpg",
+   "same": true,
+   "why": ""
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert2.jpg",
+   "frame": "f3-last.jpg",
+   "same": false,
+   "why": "white indoor room; the place is an open desert"
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert2.jpg",
+   "frame": "f4-mid.jpg",
+   "same": false,
+   "why": "white indoor room; the place is an open desert"
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert2.jpg",
+   "frame": "f4-last.jpg",
+   "same": false,
+   "why": "white indoor room; the place is an open desert"
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert.jpg",
+   "frame": "c2-last0.jpg",
+   "same": false,
+   "why": "a frame from another film"
+  },
+  {
+   "look": "an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand",
+   "place": "place-desert.jpg",
+   "frame": "c4-last1.jpg",
+   "same": false,
+   "why": "a frame from another film"
+  },
+  {
+   "look": "narrow city street at night, rain pouring, streetlights flickering, wet pavement reflecting neon signs, distant bus stop with a red stop sign",
+   "place": "place-street.jpg",
+   "frame": "c0-last0.jpg",
+   "same": false,
+   "why": "a frame from another film"
+  },
+  {
+   "look": "narrow city street at night, rain pouring, streetlights flickering, wet pavement reflecting neon signs, distant bus stop with a red stop sign",
+   "place": "place-street.jpg",
+   "frame": "c4-last0.jpg",
+   "same": false,
+   "why": "a frame from another film"
+  },
+  {
+   "look": "towering stone lighthouse with rusted iron stairs, storm clouds above, wind howling, lightning flashes, sea crashing below",
+   "place": "place-lighthouse.jpg",
+   "frame": "c2-last1.jpg",
+   "same": false,
+   "why": "a frame from another film"
+  },
+  {
+   "look": "towering stone lighthouse with rusted iron stairs, storm clouds above, wind howling, lightning flashes, sea crashing below",
+   "place": "place-lighthouse.jpg",
+   "frame": "c1-last0.jpg",
+   "same": false,
+   "why": "a frame from another film"
+  },
+  {
+   "look": "open ocean at night, dark waves, distant ship’s lights, moonlight glinting on water, no land in sight",
+   "place": "place-ocean.jpg",
+   "frame": "c4-last2.jpg",
+   "same": false,
+   "why": "a frame from another film"
+  },
+  {
+   "look": "open ocean at night, dark waves, distant ship’s lights, moonlight glinting on water, no land in sight",
+   "place": "place-ocean.jpg",
+   "frame": "c0-last2.jpg",
+   "same": false,
+   "why": "a frame from another film"
+  }
+ ]
+}

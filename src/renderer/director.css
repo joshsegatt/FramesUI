@@ -1020,7 +1020,12 @@
   rotate: var(--r, 0deg);
   z-index: var(--z, 1);
   filter: brightness(var(--b, 1)) saturate(var(--sat, 1));
-  transition: translate 0.9s var(--ease), scale 0.9s var(--ease), rotate 0.9s var(--ease), filter 0.9s var(--ease), box-shadow 0.9s var(--ease);
+  transition: translate 0.9s var(--ease), scale 0.9s var(--ease), rotate 0.9s var(--ease), filter 0.4s var(--ease), box-shadow 0.9s var(--ease);
+}
+/* Os de lado viram para o meio no clique: acendem ao passar o mouse. */
+.studio-reel-card:not([data-d='0']):hover {
+  --b: 0.9;
+  --sat: 1;
 }
 .studio-reel-card[data-d='0'] {
   --z: 5;
@@ -1520,5 +1525,60 @@
   .studio-picker[open],
   .studio-premiere[open] {
     animation: none;
+  }
+}
+
+/* Toque, do estudo do Higgsfield Cinema (2026-12-21): o que se clica encolhe a 96% no aperto, em 150 ms. */
+.studio-chip,
+.studio-tile,
+.studio-card,
+.studio-write.btn {
+  transition-property: background, box-shadow, scale, filter;
+  transition-duration: 0.2s, 0.2s, 0.15s, 0.2s;
+  transition-timing-function: var(--ease), var(--ease), ease-out, var(--ease);
+}
+.studio-chip:active:not(:disabled),
+.studio-tile:active,
+.studio-card:active:not(:disabled),
+.studio-write.btn:active:not(:disabled) {
+  scale: 0.96;
+}
+.studio-chip-thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.studio-tile-use {
+  position: absolute;
+  inset: auto 8px 8px;
+  z-index: 1;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgb(16 17 20 / 0.78);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  opacity: 0;
+  translate: 0 6px;
+  transition: opacity 0.18s cubic-bezier(0.23, 1, 0.32, 1), translate 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+  pointer-events: none;
+}
+.studio-tile:hover .studio-tile-use,
+.studio-tile:focus-visible .studio-tile-use {
+  opacity: 1;
+  translate: 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-tile-use {
+    transition: none;
+  }
+  .studio-chip:active:not(:disabled),
+  .studio-tile:active,
+  .studio-card:active:not(:disabled),
+  .studio-write.btn:active:not(:disabled) {
+    scale: none;
   }
 }

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { existsSync, readFileSync } from 'node:fs'
-import { CAMERAS, LOOK_KEYS, LOOKS, restyle, SIZES } from '../src/engine/director.mjs'
+import { CAMERAS, checkPlacePrompt, checkPlaceSystem, clipEndPrompt, DRIFT_NEGATIVE, LOOK_KEYS, LOOKS, readPlaceCheck, restyle, settingText, SIZES } from '../src/engine/director.mjs'
+import { brainGraph } from '../src/engine/agent.mjs'
 import { unsafeScene } from '../src/engine/carousel.mjs'
 import { castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, placeText, readDirector, readShotCheck, stillPrompt } from '../src/engine/director.mjs'
 
@@ -317,4 +318,57 @@ test('studio: todo look, enquadramento e movimento de câmera tem o recurso feit
     assert.ok(existsSync(new URL(`${key}.mp4`, dir)), `falta ${key}.mp4`)
     assert.match(origin[key]?.video ?? '', /Wan 2\.2/, `origem do vídeo de ${key}`)
   }
+  // As cenas de cinema dos cartões (scripts/studio-scenes.mjs): vídeo, quadro parado e origem, as quatro.
+  for (const key of ['cinema', 'anime', 'drama', 'ad']) {
+    for (const ext of ['mp4', 'jpg']) assert.ok(existsSync(new URL(`card-${key}.${ext}`, dir)), `falta card-${key}.${ext} (node scripts/studio-scenes.mjs)`)
+    assert.match(origin[`card-${key}`]?.origin ?? '', /Gerada pelo motor do FramesUI.*LTX-2\.3/, `origem de card-${key}`)
+    assert.ok(!unsafeScene(`${origin[`card-${key}`].prompt} ${origin[`card-${key}`].motion}`), `card-${key} passa pela barreira das cenas`)
+  }
+})
+
+test('lugar: o vídeo do Wan leva o lugar do plano, e o quadro do Klein diz o lugar logo depois da ação, antes do elenco', () => {
+  const plan = readDirector(JSON.stringify(good), { seconds: 11 }).plan
+  const place = plan.places[0]
+  const motion = motionText(plan, plan.shots[2])
+  assert.ok(motion.includes(`Setting: ${place.look}.`), motion)
+  assert.match(motion, /stays in this same place/)
+  const frame = frameText(plan, plan.shots[0], true)
+  const at = (/** @type {string} */ t) => frame.indexOf(t)
+  assert.ok(at(plan.shots[0].action) >= 0 && at(plan.shots[0].action) < at(settingText(place)) && at(settingText(place)) < at('Mara (the person in image 1)'), frame)
+  // O lugar aparece uma vez só no quadro (antes ia no fim, como "Setting").
+  assert.equal(frame.split(place.look).length - 1, 1)
+  // Plano sem lugar conhecido: nada de frase vazia.
+  const lost = { ...plan, places: [] }
+  assert.doesNotMatch(motionText(lost, plan.shots[0]), /Setting/)
+  assert.doesNotMatch(frameText(lost, plan.shots[0]), /Setting/)
+  assert.match(DRIFT_NEGATIVE, /scene change/)
+})
+
+test('lugar: o roteiro pede objeto com o nome do lugar, e o exemplo segue a regra', () => {
+  const system = directorSystem({ lang: 'English' })
+  assert.match(system, /same words as in that place's "look"/)
+  const example = JSON.parse(system.slice(system.indexOf('Example (English, 15 seconds): ') + 'Example (English, 15 seconds): '.length))
+  for (const s of example.shots) if (/\bdoor\b/.test(s.action)) assert.match(s.action, /door of white light/, s.action)
+  assert.ok(readDirector(JSON.stringify(example), { seconds: 15 }).plan)
+})
+
+test('lugar: a conferência lê "same", aceita o pensamento antes e recusa o que não tem resposta', () => {
+  assert.deepEqual(readPlaceCheck('{"same": false, "why": "a white indoor room"}'), { ok: false, why: 'a white indoor room' })
+  assert.deepEqual(readPlaceCheck('<think>{"same": false}</think> ok: {"same": true, "why": ""}'), { ok: true, why: '' })
+  assert.equal(readPlaceCheck('{"ok": true}'), null)
+  assert.equal(readPlaceCheck('sim'), null)
+  assert.equal(readPlaceCheck('{"same": "yes"}'), null)
+  assert.match(checkPlaceSystem, /Image 1 is the place/)
+  assert.match(checkPlacePrompt({ id: 'p1', name: 'x', look: 'a rainy street at night.' }), /"a rainy street at night"/)
+  // O último quadro conferido não vai para os resultados com o nome dos quadros do Diretor.
+  assert.equal(clipEndPrompt('Frames_video_00001_.mp4', 4).save.inputs.filename_prefix, 'Frames_check')
+})
+
+test('lugar: o modelo que vê olha um quadro de um vídeo sem arquivo novo (LoadVideo e ImageFromBatch)', () => {
+  const g = brainGraph('qwen.safetensors', 'qwen3_vl', 'sys', 'p', { images: [{ file: 'place.png', mp: 0.5 }, { file: 'clip.mp4', frame: 96, mp: 0.5 }] })
+  assert.deepEqual(g.see1, { class_type: 'LoadImage', inputs: { image: 'place.png [output]' } })
+  assert.deepEqual(g.video2, { class_type: 'LoadVideo', inputs: { file: 'clip.mp4 [output]' } })
+  assert.deepEqual(g.see2, { class_type: 'ImageFromBatch', inputs: { image: ['parts2', 0], batch_index: 96, length: 1 } })
+  assert.deepEqual(g.write.inputs['images.image2'], ['small2', 0])
+  assert.equal(g.small2.inputs.megapixels, 0.5)
 })

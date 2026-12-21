@@ -1203,7 +1203,6 @@
   "Camera": "镜头运动",
   "Cast and places": "角色与场景",
   "Character": "角色",
-  "Check this frame: {0}": "请检查这一帧：{0}",
   "Close-up": "特写",
   "Deletes the film; its pictures and videos stay in the History": "删除影片；其中的图片和视频仍保留在历史记录中",
   "Director: film": "导演：成片",
@@ -1340,5 +1339,8 @@
   "From the script": "来自剧本",
   "Directed on FramesUI": "在 FramesUI 中执导",
   "Change the look": "更换视觉风格",
-  "Change to {0}? The cast, the storyboard and the shots are made again; what was made stays in the History.": "切换为 {0}？角色、分镜和镜头会重新制作；已完成的内容保留在历史记录中。"
+  "Change to {0}? The cast, the storyboard and the shots are made again; what was made stays in the History.": "切换为 {0}？角色、分镜和镜头会重新制作；已完成的内容保留在历史记录中。",
+  "Check this shot: {0}": "检查这个镜头：{0}",
+  "Not in the place: {0}": "不在该地点：{0}",
+  "The video leaves the place: {0}": "视频离开了该地点：{0}"
 }

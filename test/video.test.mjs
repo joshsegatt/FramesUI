@@ -46,3 +46,16 @@ test('duração fica entre 1 e 5 segundos', () => {
   assert.equal(len(0), 25)
   assert.equal(len(99), 121)
 })
+
+test('avoid soma ao negativo do fluxo (ou ao da pessoa) sem apagar o que ele tinha', () => {
+  const negOf = p => {
+    const ks = find(p, 'KSampler')
+    return p[ks.inputs.negative[0]].inputs.text
+  }
+  const base = negOf(videoPrompt(template, info, { prompt: 'x', seed: 1 }).prompt)
+  const both = negOf(videoPrompt(template, info, { prompt: 'x', avoid: 'scene change', seed: 1 }).prompt)
+  assert.ok(base.length > 20)
+  assert.ok(both.startsWith(base) && both.endsWith('scene change'))
+  assert.equal(negOf(videoPrompt(template, info, { prompt: 'x', negative: 'blurry', avoid: 'scene change', seed: 1 }).prompt), 'blurry，scene change')
+  assert.equal(negOf(videoPrompt(template, info, { prompt: 'x', avoid: '  ', seed: 1 }).prompt), base)
+})

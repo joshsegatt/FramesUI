@@ -65,7 +65,7 @@ export function useLoops<T extends HTMLElement>() {
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     const seen = new Map<HTMLVideoElement, boolean>()
     const sync = (v: HTMLVideoElement) => {
-      if (seen.get(v) && !document.hidden && !motion.matches) void v.play().catch(() => {})
+      if (seen.get(v) && !v.hasAttribute('data-still') && !document.hidden && !motion.matches) void v.play().catch(() => {})
       else if (!v.paused) v.pause()
     }
     const io = new IntersectionObserver(
@@ -90,8 +90,11 @@ export function useLoops<T extends HTMLElement>() {
       })
     }
     watch()
-    const mo = new MutationObserver(watch)
-    mo.observe(root, { childList: true, subtree: true })
+    const mo = new MutationObserver(list => {
+      watch()
+      for (const m of list) if (m.type === 'attributes' && m.target instanceof HTMLVideoElement && seen.has(m.target)) sync(m.target)
+    })
+    mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-still'] })
     const all = () => seen.forEach((_, v) => sync(v))
     document.addEventListener('visibilitychange', all)
     motion.addEventListener('change', all)
@@ -107,8 +110,8 @@ export function useLoops<T extends HTMLElement>() {
 }
 
 /** Um vídeo que entra no useLoops: mudo, em loop, sem som e fora da leitura de tela. */
-export const Loop = ({ src, poster, className }: { src: string; poster?: string; className?: string }) => (
-  <video data-loop="" className={className} src={src} poster={poster} muted loop playsInline preload="metadata" aria-hidden="true" tabIndex={-1} disablePictureInPicture />
+export const Loop = ({ src, poster, className, still }: { src: string; poster?: string; className?: string; still?: boolean }) => (
+  <video data-loop="" data-still={still ? '' : undefined} className={className} src={src} poster={poster} muted loop playsInline preload="metadata" aria-hidden="true" tabIndex={-1} disablePictureInPicture />
 )
 
 /** A faixa de cores de um quadro: os pixels em ordem de luz, em n grupos, a média de cada um. */
@@ -160,9 +163,18 @@ const Swatches = ({ src }: { src?: string }) => {
 
 /** Ficha da barra de criação: miniatura, o nome do ajuste em cima e o valor embaixo. */
 export function Chip({ thumb, label, value, onClick, disabled, busy }: { thumb: ReactNode; label: string; value: string; onClick: () => void; disabled?: boolean; busy?: boolean }) {
+  const art = useRef<HTMLSpanElement>(null)
+  const hot = (on: boolean) =>
+    art.current?.querySelectorAll('video').forEach(v => {
+      if (on && !reduced()) void v.play().catch(() => {})
+      else {
+        v.pause()
+        v.currentTime = 0
+      }
+    })
   return (
-    <button type="button" className="studio-chip" onClick={onClick} disabled={disabled} aria-busy={busy} aria-haspopup="dialog">
-      <span className="studio-chip-thumb" aria-hidden="true">
+    <button type="button" className="studio-chip" onClick={onClick} disabled={disabled} aria-busy={busy} aria-haspopup="dialog" onPointerEnter={() => hot(true)} onPointerLeave={() => hot(false)} onFocus={() => hot(true)} onBlur={() => hot(false)}>
+      <span className="studio-chip-thumb" aria-hidden="true" ref={art}>
         {thumb}
       </span>
       <span className="studio-chip-text">
@@ -218,9 +230,13 @@ const Tile = ({ on, onPick, name, children, sub }: { on: boolean; onPick: () => 
     <button type="button" className="studio-tile" aria-pressed={on} onClick={onPick}>
       <span className="studio-tile-art">
         {children}
-        {on && (
+        {on ? (
           <span className="studio-tile-on" aria-hidden="true">
             <CheckIcon size={12} weight="bold" />
+          </span>
+        ) : (
+          <span className="studio-tile-use" aria-hidden="true">
+            {tr('Use')}
           </span>
         )}
       </span>
@@ -300,7 +316,8 @@ export function ShotPicker<K extends ShotSize | Camera>({ open, onClose, kind, k
 }
 
 /** A miniatura de um ajuste na ficha: a do look, do enquadramento ou da câmera (parada, a primeira imagem do vídeo). */
-export const Thumb = ({ src }: { src?: string }) => (src ? <img src={src} alt="" /> : <i className="studio-chip-blank" />)
+export const Thumb = ({ src, clip }: { src?: string; clip?: string }) =>
+  clip ? <video src={clip} poster={src} muted loop playsInline preload="none" tabIndex={-1} disablePictureInPicture /> : src ? <img src={src} alt="" /> : <i className="studio-chip-blank" />
 
 /** Arte e reduced-motion para quem monta a vitrine. */
 export { reduced }

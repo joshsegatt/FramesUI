@@ -1203,7 +1203,6 @@
   "Camera": "カメラ",
   "Cast and places": "キャストと場所",
   "Character": "キャラクター",
-  "Check this frame: {0}": "このフレームを確認してください：{0}",
   "Close-up": "クローズアップ",
   "Deletes the film; its pictures and videos stay in the History": "映画を削除します。画像と動画は履歴に残ります",
   "Director: film": "監督：映画",
@@ -1340,5 +1339,8 @@
   "From the script": "脚本のまま",
   "Directed on FramesUI": "FramesUI で監督",
   "Change the look": "ビジュアルを変更",
-  "Change to {0}? The cast, the storyboard and the shots are made again; what was made stays in the History.": "{0} に変更しますか？キャスト、絵コンテ、ショットを作り直します。作ったものは履歴に残ります。"
+  "Change to {0}? The cast, the storyboard and the shots are made again; what was made stays in the History.": "{0} に変更しますか？キャスト、絵コンテ、ショットを作り直します。作ったものは履歴に残ります。",
+  "Check this shot: {0}": "このショットを確認: {0}",
+  "Not in the place: {0}": "場所が違います: {0}",
+  "The video leaves the place: {0}": "動画が場所から外れています: {0}"
 }

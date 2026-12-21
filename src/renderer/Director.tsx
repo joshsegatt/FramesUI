@@ -228,14 +228,14 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     if (e) patch(d.id, x => ({ ...x, frames: setAt(x.frames, i, e.file), odd: setAt(x.odd, i, null), clips: setAt(x.clips, i, null), film: undefined }))
     setMaking([key], false)
     const shot = d.plan.shots[i]
-    if (!e || !shot.cast.some(id => d.sheets[id])) return
+    if (!e || ![...shot.cast, shot.place].some(id => d.sheets[id])) return
     try {
       setMaking([key], true)
       const check = await window.api.directorCheck({ plan: d.plan, shot: i, frame: e.file, sheets: d.sheets })
       setMaking([key], false)
       if (check?.ok !== false) return
       if (retry && docNow(d.id)?.frames[i] === e.file) return makeFrame(d, i, newSeed(), false)
-      patch(d.id, x => (x.frames[i] === e.file ? { ...x, odd: setAt(x.odd, i, check.why || tr('Does not match the cast')) } : x))
+      patch(d.id, x => (x.frames[i] === e.file ? { ...x, odd: setAt(x.odd, i, check.place ? tr('Not in the place: {0}', check.why) : check.why || tr('Does not match the cast')) } : x))
     } catch (err) {
       setMaking([key], false)
       setError(message(err))
@@ -256,6 +256,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     setError('')
     setMaking([mk(id, 'clips')], true)
     try {
+      /** Planos cujo vídeo saiu do lugar nesta rodada: o seguinte não continua dele. */
+      const drifted = new Set<number>()
       for (let i = 0; i < doc.plan.shots.length; i++) {
         const d = docNow(id)
         if (!d) return
@@ -263,7 +265,11 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         const key = mk(id, `clip${i}`)
         setMaking([key], true)
         let frame = d.frames[i]
-        if (continues(d.plan, i)) {
+        if (continues(d.plan, i) && drifted.has(i - 1)) {
+          await makeFrame(d, i, newSeed())
+          frame = docNow(id)?.frames[i] ?? null
+          setMaking([key], true)
+        } else if (continues(d.plan, i)) {
           const prev = d.clips[i - 1]
           if (!prev) {
             setMaking([key], false)
@@ -273,11 +279,19 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           frame = e?.file ?? null
           if (e) patch(id, x => ({ ...x, frames: setAt(x.frames, i, e.file) }))
         }
-        if (frame) {
+        for (let attempt = 0; frame && attempt < 2; attempt++) {
           const f = frame
-          const e = await queued('video', tr('Director: video of shot {0}', num(i + 1)), run => window.api.directorClip(run, { film: id, plan: d.plan, format: d.format, shot: i, frame: f, seed: only === undefined ? d.seed + 200 + i : newSeed() }))
+          const seed = only === undefined && attempt === 0 ? d.seed + 200 + i : newSeed()
+          const e = await queued('video', tr('Director: video of shot {0}', num(i + 1)), run => window.api.directorClip(run, { film: id, plan: d.plan, format: d.format, shot: i, frame: f, seed }))
+          if (!e) break
           // O plano seguinte que continua este começava no último quadro do vídeo de antes: sai, para ser feito de novo.
-          if (e) patch(id, x => (x.plan.shots[i].after === 'continue' && i + 1 < x.clips.length ? { ...x, clips: setAt(setAt(x.clips, i, e.file), i + 1, null), frames: setAt(x.frames, i + 1, null), film: undefined } : { ...x, clips: setAt(x.clips, i, e.file), film: undefined }))
+          patch(id, x => (x.plan.shots[i].after === 'continue' && i + 1 < x.clips.length ? { ...x, clips: setAt(setAt(x.clips, i, e.file), i + 1, null), frames: setAt(x.frames, i + 1, null), film: undefined } : { ...x, clips: setAt(x.clips, i, e.file), film: undefined }))
+          const check = d.sheets[d.plan.shots[i].place] ? await window.api.directorCheck({ plan: d.plan, shot: i, clip: e.file, sheets: d.sheets }).catch(() => null) : null
+          if (check?.ok !== false || docNow(id)?.clips[i] !== e.file) break
+          if (attempt === 1) {
+            drifted.add(i)
+            patch(id, x => (x.clips[i] === e.file ? { ...x, odd: setAt(x.odd, i, tr('The video leaves the place: {0}', check.why)) } : x))
+          }
         }
         setMaking([key], false)
       }
@@ -451,7 +465,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         </div>
         {elements.length > 0 && <small className="studio-hint">{tr('Type @ to bring in your saved characters and places.')}</small>}
       </div>
-      {klein?.missing && (
+      {!!klein?.missing && (
         <p className="studio-klein">
           {tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', `${num(Math.round(klein.toGet / 1e8) / 10)} GB`)}
           <button className="btn small" onClick={onDownloadKlein}>
@@ -650,7 +664,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                     draggable={!busy}
                     aria-pressed={shot?.i === i}
                     aria-busy={doing(`frame${i}`) || doing(`clip${i}`)}
-                    aria-label={`${tr('Shot {0}', num(i + 1))}: ${s.beat || s.action}${doc.odd[i] ? `. ${tr('Check this frame: {0}', doc.odd[i]!)}` : ''}`}
+                    aria-label={`${tr('Shot {0}', num(i + 1))}: ${s.beat || s.action}${doc.odd[i] ? `. ${tr('Check this shot: {0}', doc.odd[i]!)}` : ''}`}
                     onClick={() => setPick({ kind: 'shot', i })}
                     onDragStart={e => {
                       e.dataTransfer.effectAllowed = 'move'
@@ -663,7 +677,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                       <b>{num(i + 1)}</b>
                       <span>{tr(SIZE_NAMES[s.size])}</span>
                       <span>{tr('{0} s', num(s.seconds))}</span>
-                      {doc.odd[i] && <WarningIcon size={14} weight="fill" className="desk-warn" aria-label={tr('Check this frame: {0}', doc.odd[i]!)} />}
+                      {doc.odd[i] && <WarningIcon size={14} weight="fill" className="desk-warn" aria-label={tr('Check this shot: {0}', doc.odd[i]!)} />}
                     </span>
                     <span className="desk-beat">{s.beat || s.action}</span>
                   </button>
@@ -741,7 +755,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
               {doc.odd[shot.i] && (
                 <p className="director-odd">
                   <WarningIcon size={14} weight="fill" />
-                  {tr('Check this frame: {0}', doc.odd[shot.i]!)}
+                  {tr('Check this shot: {0}', doc.odd[shot.i]!)}
                 </p>
               )}
               <label className="field">
@@ -753,7 +767,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   <Chip thumb={<Thumb src={sizeArt(shot.s.size)} />} label={tr('Framing')} value={tr(SIZE_NAMES[shot.s.size])} onClick={() => setPicker('size')} disabled={busy} />
                 </div>
                 <div className="field">
-                  <Chip thumb={<Thumb src={cameraArt(shot.s.camera).poster} />} label={tr('Camera')} value={tr(CAMERA_NAMES[shot.s.camera])} onClick={() => setPicker('camera')} disabled={busy} />
+                  <Chip thumb={<Thumb src={cameraArt(shot.s.camera).poster} clip={cameraArt(shot.s.camera).clip} />} label={tr('Camera')} value={tr(CAMERA_NAMES[shot.s.camera])} onClick={() => setPicker('camera')} disabled={busy} />
                 </div>
                 <label className="field">
                   <span>{tr('Place')}</span>

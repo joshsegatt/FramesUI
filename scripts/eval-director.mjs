@@ -8,18 +8,32 @@
 //    anterior, quando ele continua), a conferência de cada quadro pelo modelo que vê (refeito uma vez quando reprova), um vídeo
 //    por plano no Wan 2.2 5B e a montagem no motor. Mede o tempo de cada etapa e quantos quadros passaram de primeira.
 // Resultado, imagens e vídeos em .verify/eval-director/<rodada>/ (saem da pasta do motor e nunca entram no Histórico).
-// Uso: npm run eval:director [-- --film] [--only plans|film] [--n <ideias>] [--idea "<texto>"] [--seconds 15] [--format 9:16]
+// 3. --only clips: o lugar segura no vídeo? Para cada ideia de CLIP_IDEAS, o roteiro, as folhas e o primeiro quadro dos planos que
+//    mexem (câmera ou gente andando); cada quadro vira vídeo com o texto de antes (sem o lugar) e o de agora, nas mesmas seeds. O
+//    último quadro de cada vídeo é conferido contra a imagem do lugar (checkPlaceSystem); faixas de quadros e uma página em
+//    clips.html para olhar. Também guarda o quadro de antes e o de agora (frameText) de cada plano.
+// 4. --only gold: mede a conferência do lugar contra test/director-evals/place-gold.json (quadros rotulados olhando).
+// Uso: npm run eval:director [-- --film] [--only plans|film|clips|gold] [--n <ideias>] [--idea "<texto>"] [--seconds 15] [--format 9:16] [--seeds 2]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { BRAIN_INFO, BRAINS, brainGraph, EYES } from '../src/engine/agent.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
-import { castText, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, motionText, placeText, readDirector, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
+import { castText, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, motionText, placeText, readDirector, readPlaceCheck, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from '../src/engine/video.mjs'
 
 const PLAN_GOAL = 0.85
+// A conferência do lugar: pega quantos quadros fora do lugar e aceita quantos certos (como o juiz do eval:image).
+const PLACE_CATCH_GOAL = 0.7
+const PLACE_ACCEPT_GOAL = 0.9
+/** As ideias do --only clips: histórias diferentes da do exemplo do roteiro, com gente andando, porta, rua e chuva. */
+const CLIP_IDEAS = [
+  { lang: 'English', idea: 'a lone astronaut finds a glowing door in the desert and steps through it, cinematic and mysterious', seconds: 15, format: '9:16' },
+  { lang: 'Brazilian Portuguese', idea: 'uma menina corre na chuva para pegar o último ônibus da noite, suspense e alívio no fim', seconds: 15, format: '9:16' },
+  { lang: 'English', idea: 'an old lighthouse keeper climbs the stairs of his lighthouse in a storm to fix the lamp, then watches a ship pass safely', seconds: 15, format: '16:9' },
+]
 
 const args = process.argv.slice(2)
 const arg = (/** @type {string} */ name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
@@ -49,6 +63,17 @@ const IDEAS = [
     saved: [{ kind: 'cast', name: 'Mara', look: 'a determined woman astronaut in her thirties', traits: { face: 'oval face, small scar on the left eyebrow', skin: 'warm light olive skin', eyes: 'dark brown almond eyes', hair: 'short black chin-length bob', outfit: 'worn white spacesuit with orange stripes, no helmet', feet: 'heavy white space boots' } }],
   },
 ].slice(0, n)
+
+const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')
+/** O vídeo como era: sem o lugar. @param {any} plan @param {any} shot */
+const motionBefore = (plan, shot) => {
+  const now = motionText(plan, shot)
+  const place = plan.places.find((/** @type {any} */ p) => p.id === shot.place)
+  if (!place) return now
+  const sentence = ` Setting: ${end(place.look)}. The whole shot stays in this same place: the background and the surroundings never change.`
+  if (!now.includes(sentence)) throw new Error('motionBefore: the setting sentence changed, update the baseline')
+  return now.replace(sentence, '')
+}
 
 const home = framesHome()
 const { data, engine: engineDir } = enginePaths(home)
@@ -203,6 +228,114 @@ try {
     const checked = shots.filter(s => s.check)
     console.log(`film: ${film}; first-pass ok ${checked.filter(s => !s.redone).length}/${checked.length}; times ${JSON.stringify(Object.fromEntries(Object.entries(times).map(([k, v]) => [k, Math.round(v)])))} s, total ${Math.round((Date.now() - t0) / 1000)} s`)
     result.film = { idea: b, plan, sheets, shots, film, times }
+  }
+  if (only === 'clips') {
+    const encoder = EDIT_ENCODERS.map(e => have.find(f => path.basename(f) === e)).find(Boolean)
+    if (!encoder) throw new Error('No FLUX.2 Klein text encoder.')
+    const eyes = pick(EYES)
+    if (!eyes?.name) throw new Error('No vision model (EYES).')
+    const seeds = Number(arg('--seeds')) || 2
+    const template = JSON.parse(readFileSync(path.join(templatesDir, `${VIDEO_TEMPLATE}.json`), 'utf8'))
+    const objectInfo = await (await fetch(`${engine.url}/object_info`)).json()
+    /** @param {Record<string, any>} graph @param {RegExp} kind */
+    const make = async (graph, kind = /\.png$/i) => {
+      const out = (await runGraph(engine.url, graph)).find(o => o.type === 'output' && !o.subfolder && kind.test(o.filename))
+      if (!out) throw new Error('The engine returned nothing.')
+      made.add(out.filename)
+      return out.filename
+    }
+    // O texto do quadro de antes: o lugar no fim, sem a frase de regra.
+    const frameBefore = (/** @type {any} */ plan, /** @type {any} */ shot, /** @type {boolean} */ sheets) => {
+      const now = frameText(plan, shot, sheets)
+      const place = plan.places.find((/** @type {any} */ p) => p.id === shot.place)
+      if (!place) return now
+      const rule = `Setting: ${end(place.look)}. The action happens in this place, and every object it names is the one described here; nothing else is added. `
+      if (!now.includes(rule)) throw new Error('frameBefore: the setting sentence changed, update the baseline')
+      return now.replace(rule, '').replace(` Look: ${end(plan.look)}.`, ` Setting: ${end(place.look)}. Look: ${end(plan.look)}.`)
+    }
+    const cases = []
+    let seed = 9100
+    for (const b of CLIP_IDEAS.slice(0, n)) {
+      const { read } = await planOf(b)
+      if (!read?.plan) throw new Error(`No film plan for "${b.idea}": ${JSON.stringify(read?.errors ?? read?.refused)}`)
+      const plan = read.plan
+      const [w, h] = filmSize(/** @type {any} */ (b.format))
+      /** @type {Record<string, string>} */
+      const sheets = {}
+      for (const c of plan.cast) sheets[c.id] = await make(stillPrompt({ text: castText(c, plan.look), encoder, seed: seed++, width: SHEET_SIZE[0], height: SHEET_SIZE[1], refs: [] }))
+      for (const p of plan.places) sheets[p.id] = await make(stillPrompt({ text: placeText(p, plan.look), encoder, seed: seed++, width: w, height: h, refs: [] }))
+      // Os planos que mais levam a outro lugar: câmera que anda ou gente que anda, corre, entra ou sobe.
+      const moving = plan.shots
+        .map((/** @type {any} */ s, /** @type {number} */ i) => ({ s, i, score: (['tracking', 'orbit', 'handheld', 'pan_left', 'pan_right', 'push_in', 'pull_out'].includes(s.camera) ? 2 : 0) + (/\b(walk|run|enter|step|climb|go|reach|open|cross|follow)/i.test(s.action) ? 1 : 0) }))
+        .sort((/** @type {any} */ a, /** @type {any} */ c) => c.score - a.score)
+        .slice(0, 2)
+      console.log(`"${plan.title}" [${plan.places.map((/** @type {any} */ p) => p.id + ': ' + p.look).join(' | ')}]`)
+      for (const { s: shot, i } of moving) {
+        const refs = [
+          ...shot.cast.map((/** @type {string} */ id) => ({ image: `${sheets[id]} [output]`, width: SHEET_SIZE[0], height: SHEET_SIZE[1], kind: /** @type {const} */ ('character') })),
+          ...(sheets[shot.place] ? [{ image: `${sheets[shot.place]} [output]`, width: w, height: h, kind: /** @type {const} */ ('style') }] : []),
+        ].slice(0, 3)
+        const frameSeed = seed++
+        const frameOld = await make(stillPrompt({ text: frameBefore(plan, shot, shot.cast.length > 0), encoder, seed: frameSeed, width: w, height: h, refs }))
+        const frame = await make(stillPrompt({ text: frameText(plan, shot, shot.cast.length > 0), encoder, seed: frameSeed, width: w, height: h, refs }))
+        const place = plan.places.find((/** @type {any} */ p) => p.id === shot.place)
+        const clips = []
+        for (let k = 0; k < seeds; k++) {
+          const clipSeed = seed++
+          for (const variant of /** @type {const} */ (['before', 'now'])) {
+            const t = Date.now()
+            const built = videoPrompt(template, objectInfo, { prompt: variant === 'now' ? motionText(plan, shot) : motionBefore(plan, shot), ...(variant === 'now' ? { avoid: DRIFT_NEGATIVE } : {}), format: b.format, quality: 'full', seconds: shot.seconds, seed: clipSeed, image: `${frame} [output]` })
+            const clip = await make(built.prompt, /\.(mp4|webm)$/i)
+            const last = await make(lastFramePrompt(clip, shot.seconds))
+            const check = place && sheets[place.id] ? readPlaceCheck(await ask(eyes, checkPlaceSystem, checkPlacePrompt(place), 120, [{ file: sheets[place.id], mp: 0.5 }, { file: last, mp: 0.5 }])) : null
+            clips.push({ variant, seed: clipSeed, clip, last, check, seconds: (Date.now() - t) / 1000 })
+            console.log(`  shot ${i + 1} ${shot.size}/${shot.camera} seed ${clipSeed} ${variant.padEnd(6)} place ${check ? (check.ok ? 'same' : `OFF (${check.why})`) : '?'} ${((Date.now() - t) / 1000).toFixed(0)} s`)
+          }
+        }
+        cases.push({ idea: b.idea, title: plan.title, shot: i, size: shot.size, camera: shot.camera, action: shot.action, place: place?.look, placeSheet: place ? sheets[place.id] : null, frameOld, frame, clips })
+      }
+    }
+    const rate = (/** @type {string} */ v) => {
+      const all = cases.flatMap(c => c.clips.filter(x => x.variant === v && x.check))
+      return { off: all.filter(x => !x.check?.ok).length, of: all.length }
+    }
+    const before = rate('before')
+    const now = rate('now')
+    console.log(`place held (vision check of the last frame): before ${before.of - before.off}/${before.of}, now ${now.of - now.off}/${now.of}`)
+    result.clips = { eyes: path.basename(eyes.name), seeds, cases, before, now }
+    // A página para olhar: o lugar, o quadro de antes e o de agora, e o último quadro de cada vídeo.
+    const img = (/** @type {string} */ f, /** @type {string} */ label) => `<figure><img src="${f}" loading="lazy"><figcaption>${label}</figcaption></figure>`
+    const vid = (/** @type {any} */ x) => `<figure><video src="${x.clip}" controls loop muted></video><figcaption>${x.variant} seed ${x.seed}: ${x.check ? (x.check.ok ? 'same place' : 'OFF: ' + x.check.why) : '?'}</figcaption></figure>`
+    writeFileSync(
+      path.join(runDir, 'clips.html'),
+      `<!doctype html><meta charset="utf-8"><title>eval:director clips ${stamp}</title><style>body{font:14px system-ui;background:#111;color:#eee;margin:24px}section{margin:0 0 40px}div{display:flex;gap:10px;flex-wrap:wrap}figure{margin:0;width:220px}img,video{width:100%}figcaption{font-size:12px;color:#aaa}</style><h1>Place held: before ${before.of - before.off}/${before.of}, now ${now.of - now.off}/${now.of}</h1>${cases.map(c => `<section><h2>${c.title}, shot ${c.shot + 1} (${c.size}/${c.camera})</h2><p>${c.action}<br><small>${c.place}</small></p><div>${c.placeSheet ? img(c.placeSheet, 'place') : ''}${img(c.frameOld, 'frame before')}${img(c.frame, 'frame now (clips start here)')}${c.clips.map(x => vid(x) + img(x.last, x.variant + ' last frame')).join('')}</div></section>`).join('')}`,
+    )
+  }
+
+  if (only === 'gold') {
+    const eyes = pick(EYES)
+    if (!eyes?.name) throw new Error('No vision model (EYES).')
+    const goldFile = path.join(import.meta.dirname, '..', 'test', 'director-evals', 'place-gold.json')
+    const gold = JSON.parse(readFileSync(goldFile, 'utf8'))
+    const dir = path.dirname(goldFile)
+    const rows = []
+    for (const g of gold.cases) {
+      // As imagens do gabarito vão para a pasta de entrada do motor só durante a medida.
+      const input = path.join(data, 'input')
+      for (const f of [g.place, g.frame]) copyFileSync(path.join(dir, f), path.join(input, `eval-place-${f}`))
+      const answer = await ask(eyes, checkPlaceSystem, checkPlacePrompt({ id: 'p1', name: '', look: g.look }), 120, [{ file: `eval-place-${g.place}`, folder: /** @type {const} */ ('input'), mp: 0.5 }, { file: `eval-place-${g.frame}`, folder: /** @type {const} */ ('input'), mp: 0.5 }])
+      const check = readPlaceCheck(answer)
+      rows.push({ ...g, check })
+      console.log(`${g.same ? 'same' : 'OFF '} ${check ? (check.ok === g.same ? 'right' : 'WRONG') : 'unread'} ${g.frame} ${check?.why ?? ''}`)
+    }
+    for (const g of gold.cases) for (const f of [g.place, g.frame]) rmSync(path.join(data, 'input', `eval-place-${f}`), { force: true })
+    const off = rows.filter(r => !r.same)
+    const same = rows.filter(r => r.same)
+    const caught = off.filter(r => r.check?.ok === false).length / (off.length || 1)
+    const accepted = same.filter(r => r.check?.ok === true).length / (same.length || 1)
+    console.log(`place check: caught ${off.filter(r => r.check?.ok === false).length}/${off.length} off (goal ${PLACE_CATCH_GOAL * 100}%), accepted ${same.filter(r => r.check?.ok === true).length}/${same.length} same (goal ${PLACE_ACCEPT_GOAL * 100}%)`)
+    result.gold = { eyes: path.basename(eyes.name), caught, accepted, rows }
+    if (caught < PLACE_CATCH_GOAL || accepted < PLACE_ACCEPT_GOAL) failed = true
   }
 } catch (err) {
   console.error('eval:director:', /** @type {Error} */ (err).message)

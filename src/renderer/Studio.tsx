@@ -25,16 +25,19 @@ import type { FilmDoc, FilmElement } from './frames.d.ts'
 
 export type StudioKey = 'cinema' | 'anime' | 'drama' | 'ad'
 
+const byName = (found: Record<string, unknown>) => Object.fromEntries(Object.entries(found).map(([k, v]) => [k.slice(k.lastIndexOf('/') + 1, k.lastIndexOf('.')), String(v)])) as Record<string, string>
 // O vídeo dos cartões que nasceram só com imagem (scripts/studio-media.mjs cards); sem ele, fica a imagem.
-const cardClips = Object.fromEntries(
-  Object.entries(import.meta.glob('./assets/studio/{anime,drama}.mp4', { eager: true, import: 'default' })).map(([k, v]) => [k.slice(k.lastIndexOf('/') + 1, -4), String(v)]),
-) as Record<string, string>
+const cardClips = byName(import.meta.glob('./assets/studio/{anime,drama}.mp4', { eager: true, import: 'default' }))
+// As cenas de cinema de cada cartão (scripts/studio-scenes.mjs: Z-Image Turbo e LTX-2.3): quando existem, valem no lugar das de antes.
+const sceneClips = byName(import.meta.glob('./assets/studio/card-*.mp4', { eager: true, import: 'default' }))
+const sceneStills = byName(import.meta.glob('./assets/studio/card-*.jpg', { eager: true, import: 'default' }))
+const art = (key: StudioKey, video: string | undefined, image: string) => (sceneClips[`card-${key}`] ? { video: sceneClips[`card-${key}`], image: sceneStills[`card-${key}`] ?? image } : { video, image })
 
 const STUDIOS: { key: StudioKey; name: string; about: string; video?: string; image: string; ready: boolean }[] = [
-  { key: 'cinema', name: msg('Cinema'), about: msg('A short film from one idea, with the same characters in every shot.'), video: rain, image: rainImg, ready: true },
-  { key: 'anime', name: msg('Anime'), about: msg('Your story drawn as anime, frame by frame.'), video: cardClips.anime, image: animeImg, ready: false },
-  { key: 'drama', name: msg('Short drama'), about: msg('Vertical episodes with characters that come back.'), video: cardClips.drama, image: dramaImg, ready: false },
-  { key: 'ad', name: msg('Ad'), about: msg('A product in motion, from one photo.'), video: perfume, image: perfumeImg, ready: false },
+  { key: 'cinema', name: msg('Cinema'), about: msg('A short film from one idea, with the same characters in every shot.'), ...art('cinema', rain, rainImg), ready: true },
+  { key: 'anime', name: msg('Anime'), about: msg('Your story drawn as anime, frame by frame.'), ...art('anime', cardClips.anime, animeImg), ready: false },
+  { key: 'drama', name: msg('Short drama'), about: msg('Vertical episodes with characters that come back.'), ...art('drama', cardClips.drama, dramaImg), ready: false },
+  { key: 'ad', name: msg('Ad'), about: msg('A product in motion, from one photo.'), ...art('ad', perfume, perfumeImg), ready: false },
 ]
 
 // A vitrine: as cenas da abertura do app, feitas nele mesmo.
@@ -65,7 +68,7 @@ function Reel() {
         if (d < -REEL.length / 2) d += REEL.length
         return (
           <button key={i} type="button" tabIndex={-1} className="studio-reel-card" data-d={d} onClick={() => setAt(i)}>
-            <Loop src={r.video} poster={r.image} />
+            <Loop src={r.video} poster={r.image} still={d !== 0} />
           </button>
         )
       })}

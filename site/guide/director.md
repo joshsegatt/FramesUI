@@ -17,8 +17,8 @@ The Studio page opens with scenes made in FramesUI playing in a fan at the top, 
 2. Write what the film is about, for example *a lone astronaut finds a glowing door in the desert and steps through it*. Pick the **Format** (**Vertical 9:16** for reels, **Horizontal 16:9**) and the **Length** (10, 15, 20 or 30 seconds) under the idea, and the **Look** above it (see [Looks](#looks)).
 3. Click **Write the script**. The film opens on its desk (see [The desk](#the-desk)): the title, the story in one sentence, the characters and places, and the shots as cards in order. Click a shot to change what happens in it, its **Framing**, **Camera** move, **Place**, **Seconds** and who is in it. **Framing** and **Camera** open a grid where you pick by looking: the same scene in each framing, and a short video of each camera move.
 4. Click **Make the cast** at the top right. Each character gets a sheet with three views (front, three-quarters and side) and each place a picture with nobody in it. Click a character or a place above the shots to see it; if one is not right, change how it looks and click **Redo**. They are the reference of every shot, so this is the moment to get them right.
-5. Click **Make the storyboard**. Each shot gets its first frame, with the cast sheets and the place as references. FramesUI checks each frame against the sheets (see [Checking the cast](#checking-the-cast)). Pick a shot and click **Redo the frame** if you do not like it.
-6. Click **Film the shots**. Each frame becomes a video with the camera move of its shot. **Redo the video** makes one shot again without touching the others.
+5. Click **Make the storyboard**. Each shot gets its first frame, with the cast sheets and the place as references. FramesUI checks each frame against the sheets and the place (see [Checking the shots](#checking-the-shots)). Pick a shot and click **Redo the frame** if you do not like it.
+6. Click **Film the shots**. Each frame becomes a video with the camera move of its shot, and FramesUI checks that the video ends in the same place. **Redo the video** makes one shot again without touching the others.
 7. Click **Assemble the film**. The shots are joined in order into one video, which plays in the panel on the right. **Watch the premiere** shows it big, with its title, like in a theater. The film, every shot, frame and sheet are in the [History](/guide/data), and the film is saved like any video.
 
 Your films are listed under **Your projects** on the Studio page, with a picture of each one and *Film ready* when it is assembled: open one to continue where you stopped. **← Studio · Cinema**, above the title, takes you back there. A step that is still running when you leave goes on, and what it makes is in the film when you open it again.
@@ -27,7 +27,7 @@ Your films are listed under **Your projects** on the Studio page, with a picture
 
 - **Steps** at the top: Cast, Storyboard, Shots and Film, with a check on each one that is done. The button beside them always does the next step.
 - **Cast and places** above the shots. Click one to see its sheet and change how it looks. A character also has a [locked profile](#locked-profile).
-- **Shots** as cards on a dotted board, each with its first frame or video (videos play on their own while the board is on screen), framing, seconds and what it means in the story. A warning on a card means the check did not pass.
+- **Shots** as cards on a dotted board, each with its first frame or video (videos play on their own while the board is on screen), framing, seconds and what it means in the story. A warning on a card means a check did not pass.
 - **The line between two shots** is a cut (dashed) or a continuation (solid orange): the next shot starts on the last frame of this one. Click the line to switch. A shot can only continue into one in the same place.
 - **Drag a card** to change the order, or use the arrows in the panel. **Duplicate** copies a shot next to it, and the bin removes it (a film keeps at least 2 shots).
 - **The timeline** at the bottom shows every shot at its real length, and the total. Click the total to see the film and its look.
@@ -71,9 +71,14 @@ Click **Save to my elements** on a character or a place to keep it, with its she
 
 The element comes into the new film with the same name, description, profile and sheet, so the cast step does not draw it again. Deleting an element keeps its picture in the History.
 
-## Checking the cast
+## Checking the shots
 
-With a model that sees on your computer (Qwen3-VL), FramesUI compares each new frame with the sheets of the characters in it. When a character clearly is not the same person (another face, hair or clothes), is missing, or the frame is a collage, the frame is made once more with another seed and checked again. If it still does not match, the shot shows **Check this frame** with the reason, and you decide.
+With a model that sees on your computer (Qwen3-VL), FramesUI checks every shot twice:
+
+- **The first frame** against the sheets of the characters in it and the picture of the place. When a character clearly is not the same person (another face, hair or clothes), is missing, the frame is a collage, or the frame is clearly somewhere else than the place, the frame is made once more with another seed and checked again.
+- **The last frame of the video** against the picture of the place. A video model can wander off during a move (a walk toward a door that ends inside a room the place does not have). When the video ends somewhere else, it is made once more with another seed. The next shot that continues from it starts on a new frame instead of that last frame, so the mistake does not carry on.
+
+If a check still does not pass, the shot shows **Check this shot** with the reason, and you decide.
 
 ## What it uses
 
@@ -90,4 +95,4 @@ All of them are free to use commercially. Each shot is 2 to 5 seconds long; a 15
 
 - No sound yet: no dialogue, music or effects.
 - Up to 3 characters in the film and 2 in one shot. With more people in the same frame, faces drift.
-- The checking looks at the first frame of each shot, not at the whole video: a face can still change during a long move.
+- The checking looks at the first and the last frame of each shot, not at every frame: a face can still change in the middle of a long move.

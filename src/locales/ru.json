@@ -1263,7 +1263,6 @@
   "Camera": "Камера",
   "Cast and places": "Персонажи и места",
   "Character": "Персонаж",
-  "Check this frame: {0}": "Проверьте этот кадр: {0}",
   "Close-up": "Крупный план",
   "Deletes the film; its pictures and videos stay in the History": "Удаляет фильм; его изображения и видео остаются в истории",
   "Director: film": "Режиссёр: фильм",
@@ -1403,5 +1402,8 @@
   "From the script": "Из сценария",
   "Directed on FramesUI": "Снято в FramesUI",
   "Change the look": "Сменить стиль",
-  "Change to {0}? The cast, the storyboard and the shots are made again; what was made stays in the History.": "Сменить на {0}? Актёры, раскадровка и планы будут сделаны заново; сделанное останется в истории."
+  "Change to {0}? The cast, the storyboard and the shots are made again; what was made stays in the History.": "Сменить на {0}? Актёры, раскадровка и планы будут сделаны заново; сделанное останется в истории.",
+  "Check this shot: {0}": "Проверьте этот план: {0}",
+  "Not in the place: {0}": "Не то место: {0}",
+  "The video leaves the place: {0}": "Видео уходит из места: {0}"
 }

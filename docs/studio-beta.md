@@ -68,3 +68,15 @@ O botão principal é grande e laranja: "Escrever o roteiro".
 3. Recursos visuais na placa: looks, enquadramentos, movimentos e vídeos dos cartões.
 4. Provas, idiomas, guia (`site/guide/director.md`), READMEs, CLAUDE.md.
 5. Revisão e relatório. Push e PR só com o sim do Josh.
+
+## O toque do Higgsfield (estudo de 2026-12-21, lido nas classes da página)
+
+O que muda com o mouse e o clique em higgsfield.ai/cinema-studio, tirado das classes Tailwind de cada peça (a folha de estilo deles vem de outro domínio e não se lê):
+
+- **Fichas da barra** (Film setup, Camera): dois desenhos, um parado e um animado; o animado aparece com o mouse em cima ou com a ficha ativa (`group-hover:block`). Fundo de 5% para 8% de branco em 150 ms, e o clique encolhe a 96% (`active:scale-96`).
+- **Gerar**: escurece a 90% com o mouse e a 80% no clique (`brightness`, 200 ms).
+- **Grade de movimentos de câmera**: 33 vídeos com `preload="none"` e quadro parado; só os 8 à vista tocam. Com o mouse, a borda acende (branco 15%) e aparece uma pílula "Put on prompt" embaixo (`opacity` 0 a 1).
+- **Vitrine**: só a do meio toca; as de lado ficam paradas, a 72% do tamanho e a 64% de distância, e as de fora da vista somem (`opacity: 0`). Na do meio, o mouse escurece 30% e mostra "Explore", que cresce de 95% a 100% em 180 ms com `cubic-bezier(0.23, 1, 0.32, 1)`.
+- **Janelas**: entram e saem esmaecendo (`animate-fade-in`).
+
+No FramesUI, com a nossa cara (laranja, não o verde deles): a ficha da Câmera toca o vídeo do movimento com o mouse em cima e volta ao começo quando ele sai; todo quadro da grade mostra "Usar" com o mouse; só a cena do meio da vitrine toca, e a de lado acende com o mouse e vem para o meio no clique; o que se clica (fichas, quadros, cartões, Escrever o roteiro) encolhe a 96%. Sem "Explore" na vitrine: as cenas dela não abrem nada, e botão sem destino seria mentira. Tudo provado no `verify:director -- --entry` com o mouse de verdade (CDP).

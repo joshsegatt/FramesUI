@@ -444,7 +444,8 @@ export const SEEN_MP = 0.4
  * @param {string} file nome do modelo como o motor lista @param {string} type @param {string} system @param {string} prompt
  * Ler texto (o modo Texto do Editar) pede mais detalhe: mp por imagem; folder 'temp' olha o recorte que o Editar ainda não salvou.
  * audios: arquivos de som na pasta de entrada (o Gemma 4 ouve; o Qwen3-VL não).
- * @param {{ images?: (string | { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number })[], max?: number, audios?: string[] }} [opts]
+ * frame: o arquivo é um vídeo, e o modelo olha este quadro dele (a conferência do lugar no fim de cada plano do Diretor).
+ * @param {{ images?: (string | { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number, frame?: number })[], max?: number, audios?: string[] }} [opts]
  */
 export const brainGraph = (file, type, system, prompt, { images = [], max = 1200, audios = [] } = {}) => {
   /** @type {Record<string, any>} */
@@ -458,9 +459,13 @@ export const brainGraph = (file, type, system, prompt, { images = [], max = 1200
     out: { class_type: 'PreviewAny', inputs: { source: ['write', 0] } },
   }
   images.slice(0, MAX_SEEN).forEach((item, i) => {
-    const { file: name, cut = false, folder = 'output', mp = SEEN_MP } = typeof item === 'string' ? { file: item } : item
+    const { file: name, cut = false, folder = 'output', mp = SEEN_MP, frame } = typeof item === 'string' ? { file: item, frame: undefined } : item
     const n = i + 1
-    graph[`see${n}`] = { class_type: 'LoadImage', inputs: { image: folder === 'input' ? name : `${name} [${folder}]` } }
+    if (frame !== undefined) {
+      graph[`video${n}`] = { class_type: 'LoadVideo', inputs: { file: folder === 'input' ? name : `${name} [${folder}]` } }
+      graph[`parts${n}`] = { class_type: 'GetVideoComponents', inputs: { video: [`video${n}`, 0] } }
+      graph[`see${n}`] = { class_type: 'ImageFromBatch', inputs: { image: [`parts${n}`, 0], batch_index: Math.max(0, Math.round(frame)), length: 1 } }
+    } else graph[`see${n}`] = { class_type: 'LoadImage', inputs: { image: folder === 'input' ? name : `${name} [${folder}]` } }
     let shown = [`see${n}`, 0]
     if (cut) {
       // A máscara do LoadImage é o contrário da transparência: invertida, diz o que ficou.

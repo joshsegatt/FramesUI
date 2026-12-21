@@ -28,6 +28,13 @@ let app
 try {
   app = await launch()
   const { js, shot, waitFor } = app
+  /** O mouse de verdade (CDP) em cima do elemento, para o :hover e o pointerenter; mouseAway tira ele de cima. */
+  const hoverOn = async (/** @type {string} */ el) => {
+    await js(`${el}.scrollIntoView({ block: 'center' })`)
+    const [x, y] = await js(`(() => { const b = ${el}.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2] })()`)
+    await app.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+  }
+  const mouseAway = () => app.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2 })
   /** Valor num campo controlado pelo React. @param {string} sel @param {string} value @param {'input' | 'change'} [ev] */
   const setValue = (sel, value, ev = 'input') =>
     js(`(() => {
@@ -92,7 +99,14 @@ try {
   // O palco: a vitrine em leque (5 cenas, a do meio na frente) tocando sozinha, o título e a barra de criação do Cinema.
   fail(await js(`document.querySelectorAll('.studio-reel .studio-reel-card').length === 5 && document.querySelectorAll('.studio-reel [data-d="0"]').length === 1`), 'A vitrine deveria ter 5 cenas, uma no meio.')
   fail(await js(`/Leve sua história para a tela/i.test(document.querySelector('.studio-hero h1').innerText) && !!document.querySelector('.studio-stage .studio-composer #studio-idea')`), 'O palco deveria ter o título e a barra de criação.')
+  // Nada solto na barra: um número sozinho numa linha é condição do React que imprimiu 0 (a nota do Klein imprimia).
+  fail(await js(`!document.querySelector('.studio-stage .studio-composer').innerText.split('\\n').some(l => /^\\d+$/.test(l.trim()))`), 'A barra de criação tem um número solto.')
   await waitFor('vitrine tocando', `(() => { const v = document.querySelector('.studio-reel [data-d="0"] video'); return !v.paused && v.currentTime > 0.3 })()`, 15)
+  // Só a do meio toca, como a do Higgsfield (as de lado ficam no primeiro quadro); clicar numa de lado traz ela para o meio, tocando.
+  fail(await js(`[...document.querySelectorAll('.studio-reel-card:not([data-d="0"]) video')].every(v => v.paused)`), 'As cenas de lado da vitrine deveriam ficar paradas.')
+  const side = await js(`[...document.querySelectorAll('.studio-reel-card')].findIndex(c => c.dataset.d === '1')`)
+  await js(`document.querySelectorAll('.studio-reel-card')[${side}].click()`)
+  await waitFor('cena de lado no meio, tocando', `(() => { const c = document.querySelectorAll('.studio-reel-card')[${side}]; return c.dataset.d === '0' && !c.querySelector('video').paused && [...document.querySelectorAll('.studio-reel-card:not([data-d="0"]) video')].every(x => x.paused) })()`, 10)
   // Os cartões tocam sozinhos (sem mouse nem foco), os quatro, com vídeo feito no app.
   await js(`document.querySelector('.studio-cards').scrollIntoView({ block: 'center' })`)
   await waitFor('cartões tocando', `[...document.querySelectorAll('.studio-card video')].length === 4 && [...document.querySelectorAll('.studio-card video')].every(v => !v.paused && v.currentTime > 0.3)`, 20)
@@ -144,9 +158,23 @@ try {
       await waitFor('grade de enquadramentos', `document.querySelector('.studio-picker[open]')?.querySelectorAll('.studio-tile img').length === 5 && [...document.querySelectorAll('.studio-picker[open] .studio-tile img')].every(i => i.complete && i.naturalWidth > 0)`, 10)
       await shot('126-studio-enquadramento')
       await js(`document.querySelector('.studio-picker[open] header .icon-btn').click()`)
+      // A ficha da câmera: o quadro parado vira o vídeo do movimento com o mouse em cima e volta ao começo quando ele sai.
+      const camChip = `[...document.querySelectorAll('.desk-panel .studio-chip')].find(b => /Câmera/.test(b.innerText))`
+      fail(await js(`!!${camChip}.querySelector('video')?.paused`), 'A ficha da câmera deveria ter o vídeo parado.')
+      await hoverOn(camChip)
+      await waitFor('ficha da câmera tocando com o mouse', `(() => { const v = ${camChip}.querySelector('video'); return !v.paused && v.currentTime > 0.2 })()`, 8)
+      await mouseAway()
+      await waitFor('ficha da câmera parada sem o mouse', `(() => { const v = ${camChip}.querySelector('video'); return v.paused && v.currentTime === 0 })()`, 5)
       await js(`[...document.querySelectorAll('.desk-panel .studio-chip')].find(b => /Câmera/.test(b.innerText)).click()`)
       await waitFor('vídeos de câmera tocando', `(() => { const v = [...document.querySelectorAll('.studio-picker[open] .studio-tile video')]; return v.length === 10 && v.slice(0, 4).every(x => !x.paused && x.currentTime > 0.2) })()`, 20)
+      // "Usar" aparece no quadro com o mouse em cima, menos no já escolhido.
+      const other = `[...document.querySelectorAll('.studio-picker[open] .studio-tile')].find(t => t.getAttribute('aria-pressed') !== 'true')`
+      fail(await js(`getComputedStyle(${other}.querySelector('.studio-tile-use')).opacity === '0'`), 'Usar deveria estar escondido sem o mouse.')
+      await hoverOn(other)
+      await waitFor('Usar no quadro com o mouse', `getComputedStyle(${other}.querySelector('.studio-tile-use')).opacity === '1' && ${other}.querySelector('.studio-tile-use').innerText.trim() === 'Usar'`, 3)
+      fail(await js(`!document.querySelector('.studio-picker[open] .studio-tile[aria-pressed="true"] .studio-tile-use')`), 'O quadro escolhido não deveria ter Usar.')
       await shot('127-studio-camera')
+      await mouseAway()
       await js(`document.querySelector('.studio-picker[open] header .icon-btn').click()`)
       await waitFor('seletor fechado, vídeos parados', `!document.querySelector('.studio-picker[open]') && !document.querySelector('.studio-picker video')`, 5)
       await shot('122-mesa-plano')
