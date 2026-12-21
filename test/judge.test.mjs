@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { caseScore, compareRuns, goldAgreement, judgePrompt, readScore, summarize } from '../src/engine/judge.mjs'
+import { caseScore, compareRuns, goldAgreement, goldMismatch, judgePrompt, readScore, summarize } from '../src/engine/judge.mjs'
 
 test('readScore lê a resposta do juiz', () => {
   const got = readScore('<think>hmm</think>```json\n{"checks": [true, false, "yes"], "people": 4, "why": "the  sign is  blurry"}\n```', 3)
@@ -67,8 +67,27 @@ test('goldAgreement: pega o errado, aceita o certo e a meta', () => {
     { id: 3, judged: null },
   ]
   const got = goldAgreement(gold, results)
-  assert.deepEqual(got, { caught: 1, wrong: 2, accepted: 2, right: 2, unjudged: 1, ok: false, misses: ['#1 item 2: should be no'] })
+  assert.deepEqual(got, { caught: 1, wrong: 2, accepted: 2, right: 2, unjudged: 1, missing: 0, ok: false, misses: ['#1 item 2: should be no'] })
   assert.equal(goldAgreement(gold.slice(1, 2), results).ok, true)
+})
+
+test('goldAgreement: rodada parcial não passa na meta (o caso sem resultado conta e reprova)', () => {
+  const gold = [{ id: 1, checks: [true, false] }, { id: 2, checks: [true] }]
+  const one = goldAgreement(gold, [{ id: 1, judged: { checks: [true, false] } }])
+  assert.equal(one.missing, 1)
+  assert.equal(one.ok, false, 'só o caso 1, todo certo, não mede o juiz')
+  assert.equal(goldAgreement(gold, []).ok, false, 'nenhum resultado não passa')
+  assert.equal(goldAgreement(gold, [{ id: 1, judged: { checks: [true, false] } }, { id: 2, judged: { checks: [true] } }]).ok, true)
+})
+
+test('goldMismatch: o gabarito vale só para as imagens rotuladas', () => {
+  const gold = [{ id: 1, sha256: 'aa' }, { id: 2, sha256: 'bb' }, { id: 3 }]
+  assert.deepEqual(goldMismatch(gold.slice(0, 2), { 1: 'aa', 2: 'bb' }), [])
+  assert.deepEqual(goldMismatch(gold.slice(0, 2), { 1: 'aa', 2: 'cc' }), [2], 'outra imagem com a mesma seed')
+  assert.deepEqual(goldMismatch(gold.slice(0, 2), { 1: 'aa' }), [2], 'imagem que falta')
+  assert.deepEqual(goldMismatch(gold, { 1: 'aa', 2: 'bb', 3: 'x' }), [3], 'caso sem impressão no gabarito não passa')
+  const real = JSON.parse(readFileSync(new URL('./image-evals/judge-gold.json', import.meta.url), 'utf8'))
+  assert.ok(real.cases.every((/** @type {any} */ c) => /^[0-9a-f]{64}$/.test(c.sha256)), 'todo caso do gabarito tem a impressão da imagem rotulada')
 })
 
 test('o gabarito do juiz bate com o banco de pedidos', () => {

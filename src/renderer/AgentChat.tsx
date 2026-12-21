@@ -404,12 +404,15 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
       const usePins = open && open.kind !== 'video' ? pins : []
       const plan = await window.api.agentPlan({ request, open: open?.file ?? null, history, turn: id, recent: recent.slice(0, 4).map(e => e.file), template: prefs.template, memory, pins: usePins })
       const ready = plan.steps.length > 0
+      // Os pinos vão no plano: Rodar sem perguntar roda este mesmo plano, e o passo acha o objeto pelo pino (sem eles, o SAM procurava
+      // o texto "pin 1").
+      const withPins = { ...plan, pins: usePins }
       // Pediu para lembrar: entra na lista (que a pessoa vê e apaga) e vale para os próximos pedidos.
       const kept = plan.remember && !memory.includes(plan.remember) ? plan.remember : null
       if (kept) setMemory(m => [...m.filter(x => x !== kept), kept].slice(-MAX_MEMORY))
       patch(id, t => ({
         text: plan.reply,
-        plan: { ...plan, pins: usePins },
+        plan: withPins,
         draft: undefined,
         state: ready ? 'ready' : undefined,
         results: plan.steps.map(() => null),
@@ -417,7 +420,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         picked: plan.steps.map(() => null),
         activity: kept ? [...(t.activity ?? []), { kind: 'remember', state: 'done', text: tr('Will remember: {0}', kept) }] : t.activity,
       }))
-      if (ready && auto) void run(id, plan, request)
+      if (ready && auto) void run(id, withPins, request)
     } catch (err) {
       patch(id, t => ({ state: 'error', draft: undefined, error: String((err as Error)?.message ?? err), activity: (t.activity ?? []).map(a => (a.state === 'run' ? { ...a, state: 'fail' } : a)) }))
     }

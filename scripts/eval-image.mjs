@@ -14,6 +14,7 @@
 // --best <N>: o modo Melhor resultado (src/engine/best.mjs). Cada pedido sai em N opções (lote, a mesma seed); o juiz escreve a
 // própria lista de itens a partir do pedido e escolhe uma, como no app. Depois todas as opções são julgadas com a lista do banco:
 // a rodada diz a nota da primeira opção (o que sai sem o modo), a média das opções (escolher ao acaso) e a da escolhida.
+import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -23,7 +24,7 @@ import { cardKinds, IMAGE_SIZES, imagePrompt, readyTemplate } from '../src/engin
 import { enhanceGraph, familyOf, readEnhanced } from '../src/engine/enhance.mjs'
 import { checklistPrompt, checklistSystem, optionScore, pickBest, readChecklist, wantedText } from '../src/engine/best.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
-import { caseScore, compareRuns, GOLD_ACCEPTED, GOLD_CAUGHT, goldAgreement, judgePrompt, judgeSystem, readScore, summarize } from '../src/engine/judge.mjs'
+import { caseScore, compareRuns, GOLD_ACCEPTED, GOLD_CAUGHT, goldAgreement, goldMismatch, judgePrompt, judgeSystem, readScore, summarize } from '../src/engine/judge.mjs'
 import { readPrompt, readSystem, readText } from '../src/engine/lettering.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
 import { TRANSLATORS } from '../src/engine/translate.mjs'
@@ -65,6 +66,19 @@ const seed = Number(source?.seed ?? (goldOn ? gold.seed : arg('--seed') ?? 1))
 if (goldOn && (model !== gold.model || seed !== gold.seed)) throw new Error(`The answer key is for ${gold.model} with seed ${gold.seed}.`)
 const tag = arg('--tag')
 const n = Number(arg('--n') ?? 0)
+// O gabarito vale para as imagens que foram olhadas: imagem nova (outra placa, outro arquivo, outro código) e parte da lista não medem o juiz.
+if (goldOn && !source) throw new Error('--gold judges the labelled images again: use it with --rejudge <run that has them>.')
+if (goldOn && (tag || n)) throw new Error('--gold measures the whole answer key: use it without --tag or --n.')
+if (goldOn) {
+  const hashes = Object.fromEntries(
+    source.results.map((/** @type {any} */ r) => {
+      const file = r.file && path.join(source.dir, r.file)
+      return [r.id, file && existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null]
+    }),
+  )
+  const off = goldMismatch(gold.cases, hashes)
+  if (off.length) throw new Error(`${off.length} of ${gold.cases.length} images in ${path.basename(source.dir)} are not the labelled ones (cases ${off.slice(0, 8).join(', ')}${off.length > 8 ? '...' : ''}): rejudge the run the answer key was made from.`)
+}
 
 /** @type {{ cases: (import("../src/engine/judge.mjs").EvalCase & { format?: string })[] }} */
 const bank = JSON.parse(readFileSync(path.join(root, 'test', 'image-evals', 'prompts.json'), 'utf8'))
@@ -259,7 +273,7 @@ if (cmp) {
 }
 if (agreement) {
   const pct = (/** @type {number} */ a, /** @type {number} */ b) => `${a}/${b} (${b ? Math.round((100 * a) / b) : 0}%)`
-  console.log(`  judge against the answer key: caught ${pct(agreement.caught, agreement.wrong)} wrong items, accepted ${pct(agreement.accepted, agreement.right)} right ones${agreement.unjudged ? `, ${agreement.unjudged} not judged` : ''}`)
+  console.log(`  judge against the answer key: caught ${pct(agreement.caught, agreement.wrong)} wrong items, accepted ${pct(agreement.accepted, agreement.right)} right ones${agreement.unjudged ? `, ${agreement.unjudged} not judged` : ''}${agreement.missing ? `, ${agreement.missing} missing from the run` : ''}`)
   for (const m of agreement.misses) console.log(`    ${m}`)
   if (!agreement.ok) {
     console.log(`eval:image: the judge is below the goal (catch ${GOLD_CAUGHT * 100}%, accept ${GOLD_ACCEPTED * 100}%)`)
