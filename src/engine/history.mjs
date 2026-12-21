@@ -57,8 +57,32 @@ export function writeWhole(file, text) {
   }
 }
 
-/** PNG com transparência (cinza ou cor com alfa, no cabeçalho). @param {Uint8Array} bytes */
-export const pngHasAlpha = bytes => bytes[0] === 0x89 && (bytes[25] === 4 || bytes[25] === 6)
+/**
+ * Imagem com transparência: PNG com alfa no tipo de cor (cinza ou cor com alfa) ou com o bloco tRNS (paleta, cinza ou cor com uma
+ * cor transparente), e WEBP com alfa (VP8X com a marca de alfa, ou VP8L com o bit de alfa). JPEG e WEBP com perda simples, não.
+ * @param {Uint8Array} bytes
+ */
+export function hasAlpha(bytes) {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length)
+  if (b.length > 25 && b.readUInt32BE(0) === 0x89504e47) {
+    if (b[25] === 4 || b[25] === 6) return true
+    // Os blocos até a imagem: tRNS sempre vem antes do primeiro IDAT.
+    for (let at = 8; at + 8 <= b.length; ) {
+      const size = b.readUInt32BE(at)
+      const kind = b.toString('latin1', at + 4, at + 8)
+      if (kind === 'tRNS') return true
+      if (kind === 'IDAT' || kind === 'IEND') return false
+      at += 12 + size
+    }
+    return false
+  }
+  if (b.length > 24 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') {
+    const kind = b.toString('latin1', 12, 16)
+    if (kind === 'VP8X') return (b[20] & 0x10) !== 0
+    if (kind === 'VP8L') return ((b.readUInt32LE(21) >>> 28) & 1) === 1
+  }
+  return false
+}
 
 /** Largura e altura de um PNG, lidas do cabeçalho. @param {Uint8Array} bytes */
 export const pngSize = bytes => {
@@ -73,6 +97,30 @@ export const firstValue = (prompt, names) => {
 
 export const isVideoFile = (/** @type {string} */ name) => /\.(mp4|webm|mov)$/i.test(name)
 
+const ENCODER = /TextEncode/
+/** O texto de um nó que lê o pedido (`text` no CLIPTextEncode, `prompt` nos leitores de modelo novo, como o do Qwen-Image 2.1). */
+const textIn = (/** @type {any} */ node) => [node?.inputs?.text, node?.inputs?.prompt].find(v => typeof v === 'string' && v.trim())
+
+/**
+ * O pedido escrito, lido do grafo: segue a entrada positiva do amostrador até o nó que lê o texto (passando por guia, referência e
+ * afins); sem amostrador que leve a ele, o primeiro leitor de texto; por fim, o primeiro campo `text`. O `prompt` solto não serve:
+ * o TextGenerate também tem um. @param {Record<string, any>} graph @returns {string | undefined}
+ */
+export function promptOf(graph) {
+  for (const node of Object.values(graph)) {
+    let at = node?.inputs?.positive
+    for (let hop = 0; Array.isArray(at) && hop < 8; hop++) {
+      const up = graph[at[0]]
+      if (!up) break
+      if (ENCODER.test(up.class_type ?? '') && textIn(up)) return textIn(up)
+      at = up.inputs?.conditioning ?? up.inputs?.positive
+    }
+  }
+  for (const node of Object.values(graph)) if (ENCODER.test(node?.class_type ?? '') && textIn(node)) return textIn(node)
+  const text = firstValue(graph, ['text'])
+  return text === undefined ? undefined : String(text)
+}
+
 /**
  * Entrada a partir só do pedido que foi ao motor (aba Fluxo e itens recuperados): texto, seed e tamanho saem dos nós.
  * @param {{ file: string, bytes: Uint8Array, graph: Record<string, any>, seconds: number, at: number, untitled: string }} r @returns {Entry}
@@ -86,7 +134,7 @@ export function entryFromGraph({ file, bytes, graph, seconds, at, untitled }) {
   return {
     ...(video ? { kind: /** @type {const} */ ('video'), ...(frames > 0 && fps > 0 ? { duration: Math.round((frames / fps) * 10) / 10 } : {}) } : {}),
     file,
-    prompt: String(firstValue(graph, ['text']) ?? untitled),
+    prompt: promptOf(graph) ?? untitled,
     seed: Number(firstValue(graph, ['seed', 'noise_seed']) ?? 0),
     steps: Number(firstValue(graph, ['steps']) ?? 0),
     cfg: Number(firstValue(graph, ['cfg']) ?? 0),

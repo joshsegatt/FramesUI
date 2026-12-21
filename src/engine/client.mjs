@@ -294,3 +294,9 @@ async function runOnce(url, graph, onProgress = () => {}, onPreview = () => {}, 
     ws.close()
   }
 }
+
+/** Força da LoRA de 0 a 2: 0 é uma força de verdade (o controle começa nele); só o que não é número vira 1. @param {unknown} v */
+export function loraStrength(v) {
+  const n = v === '' || v === null || v === undefined || typeof v === 'boolean' ? NaN : Number(v)
+  return Number.isFinite(n) ? Math.min(2, Math.max(0, n)) : 1
+}

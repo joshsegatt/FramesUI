@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { noteLibraries, librariesStale } from '../src/engine/extensions.mjs'
-import { activateStaged, autoEngine, comfyUsable, ENGINE_TAG, engineForced, engineId, engineKind, ENGINES, enginePaths, engineVersion, installPlan, isInstalled, markSwitchFailed, NEED_GB, needsAside, rollbackEngine, switchBack, switchFailed } from '../src/engine/install.mjs'
+import { activateStaged, autoEngine, comfyUsable, ENGINE_TAG, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, installPlan, isInstalled, markSwitchFailed, NEED_GB, needsAside, rollbackEngine, switchBack, switchFailed } from '../src/engine/install.mjs'
 
 /** Disco com espaço de sobra (a troca não depende do disco de quem roda o teste). */
 const PLENTY = 1000 * 2 ** 30
@@ -375,4 +375,14 @@ test('a volta ao ComfyUI só vale na troca, antes de o Frames Engine ligar neste
   } finally {
     rmSync(alone, { recursive: true, force: true })
   }
+})
+
+test('o motor no histórico e no diagnóstico é o que está no disco: a versão pedida pode não ter ligado', () => {
+  const f = ENGINES.frames
+  assert.equal(engineId('frames', 'v0.1.0'), 'frames-v0.1.0', 'voltou à de antes: o histórico diz a que rodou')
+  assert.equal(engineId('comfy', 'v0.47.0'), 'v0.47.0')
+  assert.equal(engineLabel('frames', f.tag), `frames-${f.tag}`)
+  assert.equal(engineLabel('frames', 'v0.1.0'), `frames-v0.1.0 (wanted ${f.tag})`)
+  assert.equal(engineLabel('comfy', 'v0.47.0'), 'v0.47.0 (wanted v0.48.0)', 'o ComfyUI de reserva não é atualizado')
+  assert.equal(engineLabel('frames', null), `frames-${f.tag} (not installed)`)
 })

@@ -1191,7 +1191,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
 
         <div className="flow-bar right">
           {active.length > 0 && (
-            <button className="btn" onClick={() => window.api.cancel('flow')} title={tr("Cancels everything in the editor's queue")}>
+            <button className="btn" onClick={() => active.forEach(r => void window.api.cancelRun(r.id))} title={tr("Cancels everything in the editor's queue")}>
               {tr('Cancel all')}
             </button>
           )}

@@ -98,7 +98,6 @@ test('os pedidos ao motor só ligam em nós que existem', () => {
   const all = [
     editPrompt({ image: 'a.png', mask: null, room: null, encoder: 'e', text: 'Remove the bike.', seed: 1, plan }),
     editPrompt({ image: 'a.png', mask: 'm.png', room: 'r.png', encoder: 'e', text: 'Remove the bike.', seed: 1, plan }),
-    pastePrompt({ patch: 'p.png' }),
     pastePrompt({ image: 'a.png', patch: 'p.png', alpha: 'q.png', box: plan.box, transparent: true }),
   ]
   for (const p of all) for (const n of Object.values(p)) for (const v of Object.values(n.inputs)) if (Array.isArray(v)) assert.ok(v[0] in p, `${n.class_type} liga em ${v[0]}`)
@@ -107,6 +106,15 @@ test('os pedidos ao motor só ligam em nós que existem', () => {
   assert.ok(!/mask|white/i.test(all[1].text.inputs.text), '"mask" vira máscara no rosto, "white" desenha a pintura na foto')
   assert.equal(all[0].start.class_type, 'EmptyFlux2LatentImage')
   assert.equal(all[1].start.class_type, 'SetLatentNoiseMask')
+})
+
+test('edição da imagem toda volta ao tamanho da original (antes saía com ~1 MP e a proporção do modelo)', () => {
+  const plan = editPlan(4000, 3000, null)
+  assert.ok(plan.width * plan.height < 4000 * 3000 / 4, 'o modelo trabalha menor')
+  const p = pastePrompt({ image: 'a.png', patch: 'p.png', alpha: 'q.png', box: plan.box, transparent: true })
+  assert.deepEqual([p.patchFit.inputs.width, p.patchFit.inputs.height], [4000, 3000])
+  assert.equal(p.paste.inputs.destination[0], 'in')
+  assert.deepEqual(p.save.inputs.images, ['cut', 0], 'a transparência da original volta')
 })
 
 test('seleção: máscara sólida serve; vazia ou com ruído espalhado, não', async () => {
