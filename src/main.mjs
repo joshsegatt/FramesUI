@@ -3,13 +3,13 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net,
 import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { checkpoints, options, runGraph, txt2img } from './engine/client.mjs'
+import { checkpoints, loraStrength, options, runGraph, txt2img } from './engine/client.mjs'
 import { checkModelFile, downloadModel } from './engine/download.mjs'
 import { speedometer } from './engine/speed.mjs'
 import { VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
-import { checkSetup, engineForced, engineId, engineKind, ENGINES, enginePaths, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
+import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
-import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, pngHasAlpha, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
+import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, hasAlpha, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
@@ -22,7 +22,7 @@ import { letteringPrompt, MAX_LETTERING, MAX_TRIES, readPrompt, readSystem, read
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
 import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor } from './engine/upscale.mjs'
-import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from './engine/translate.mjs'
+import { needsEnglish, readsChinese, readTranslation, TRANSLATE_ONLY, translateGraph, TRANSLATORS } from './engine/translate.mjs'
 import { canImprove, enhanceGraph, familyOf, readEnhanced } from './engine/enhance.mjs'
 import { bestCount, checklistPrompt, checklistSystem, optionScore, pickBest, readChecklist, wantedText } from './engine/best.mjs'
 import { judgePrompt, judgeSystem, readScore } from './engine/judge.mjs'
@@ -66,9 +66,10 @@ const KIND = engineKind(process.env, home)
 const ENGINE = ENGINES[KIND]
 // No ComfyUI de reserva o app não atualiza o ComfyUI (vai sair dele) e instala o Frames Engine ao lado.
 const RESERVE = KIND === 'comfy' && !engineForced()
-// O que vai no histórico, no log e no diagnóstico: a versão no ComfyUI (como sempre foi), frames-<versão> no Frames Engine.
-const ENGINE_ID = engineId(KIND)
 const { data, engine: engineDir } = enginePaths(home)
+// O que vai no histórico e no log: a versão no ComfyUI (como sempre foi), frames-<versão> no Frames Engine; a que está no disco
+// (a pedida pode não ter ligado e o motor ter voltado à de antes).
+const engineNow = () => engineId(KIND, engineVersion(engineDir, KIND) ?? undefined)
 const sitePackages = path.join(engineDir, '.venv', 'Lib', 'site-packages')
 const templatesDir = path.join(sitePackages, 'comfyui_workflow_templates_json', 'templates')
 const outputDir = path.join(data, 'output')
@@ -468,7 +469,7 @@ action('frames:diagnostics', { name: 'app.diagnostics', description: 'Copy the d
   const text = diagnosticText(
     {
       app: app.getVersion(),
-      engine: ENGINE_ID,
+      engine: engineLabel(KIND, engineVersion(engineDir, KIND)),
       electron: process.versions.electron,
       os: `${os.version()} ${os.release()}`,
       gpu,
@@ -739,7 +740,8 @@ async function improveText(text, template, { signal, queued, started }) {
   if (known) return known
   try {
     const by = await translator()
-    if (!by || !engine) return null
+    // O leitor que só traduz (medido só na tradução): o pedido vai como foi escrito.
+    if (!by || !engine || TRANSLATE_ONLY.has(path.basename(by.name))) return null
     started()
     /** @type {unknown} */
     let answer
@@ -863,9 +865,11 @@ async function extensionJob(id, work) {
   try {
     // Motor desligado durante o trabalho: no Windows, biblioteca nativa carregada por ele fica travada e não pode ser trocada.
     step(tr('Stopping the engine'))
-    await stopEngine()
+    // Em manutenção antes de parar: enquanto o processo do motor fecha, nenhum pedido (catálogo, geração) liga outro em cima das
+    // bibliotecas que vão mudar.
     maintenance = true
     try {
+      await stopEngine()
       await work(log, step)
     } finally {
       maintenance = false
@@ -1045,7 +1049,7 @@ createAction(
   const negative = String(input?.negative ?? '').slice(0, 5000)
   const [sampler, scheduler] = SAMPLERS[samplers.includes(input?.sampler) ? input.sampler : 'balanced']
   const loraName = input?.lora?.name
-  const lora = loraName ? { name: String(loraName), strength: Math.min(2, Math.max(0, Number(input.lora.strength) || 1)) } : null
+  const lora = loraName ? { name: String(loraName), strength: loraStrength(input.lora.strength) } : null
   if (lora && !loras.includes(lora.name)) throw new Error(tr('Choose a LoRA from the list.'))
   // Imagem de entrada: nova (bytes) ou a mesma de uma geração anterior (nome na pasta de entrada).
   const reuse = input?.imageName ? path.basename(String(input.imageName)) : null
@@ -1080,7 +1084,7 @@ createAction(
     : { steps, cfg, model: ckpt }
   if (template) used.model = template.model
   /** @type {Entry[]} */
-  const entries = images.map(img => ({ file: img.filename, prompt: styled(prompt), ...(sent !== prompt ? { english: styled(sent) } : {}), ...(better ? { enhanced: true } : {}), seed, ...used, width, height, seconds, at: Date.now(), graph, engine: ENGINE_ID, params, startImage: image }))
+  const entries = images.map(img => ({ file: img.filename, prompt: styled(prompt), ...(sent !== prompt ? { english: styled(sent) } : {}), ...(better ? { enhanced: true } : {}), seed, ...used, width, height, seconds, at: Date.now(), graph, engine: engineNow(), params, startImage: image }))
   if (best && entries.length > 1) {
     // Escolher que deu erro (o modelo de visão não carregou, faltou memória) não perde as opções prontas: ficam na ordem do motor.
     // A lista sai do pedido em inglês, como no eval:image (em português o modelo errava o JSON); melhorado não: ele inventa detalhe.
@@ -1149,7 +1153,16 @@ action('frames:favorite', { name: 'history.favorite', description: 'Mark or unma
 action('frames:trash', { name: 'history.trash', description: 'Send a result to the Recycle Bin and take it out of the history.', risk: 'destructive', args: ['file'], input: fileInput }, async ({ file }) => {
   const name = path.basename(String(file))
   if (!readHistory().some(e => e.file === name)) throw new Error(tr('That result is no longer in the history.'))
-  await shell.trashItem(outputFile(name))
+  // O vídeo que acabou de sair da tela pode segurar o arquivo por um instante: tenta de novo antes de desistir.
+  for (let tries = 0; ; tries++) {
+    try {
+      await shell.trashItem(outputFile(name))
+      break
+    } catch (err) {
+      if (tries >= 3 || !existsSync(outputFile(name))) throw err
+      await new Promise(done => setTimeout(done, 300))
+    }
+  }
   // readHistory já descarta o que saiu do disco; gravar a lista limpa tira a entrada de vez.
   const list = readHistory()
   writeEntries(historyFile, list)
@@ -1264,7 +1277,7 @@ action(
       const results = images.map(img => {
         // Só o que vai para a pasta de saída entra no histórico; prévias (pasta temporária) voltam como imagem embutida.
         if (img.type === 'output' && !img.subfolder) {
-          saved.push({ ...entryFromGraph({ file: img.filename, bytes: img.bytes, graph: prompt, seconds, at: Date.now(), untitled: tr('Workflow') }), engine: ENGINE_ID })
+          saved.push({ ...entryFromGraph({ file: img.filename, bytes: img.bytes, graph: prompt, seconds, at: Date.now(), untitled: tr('Workflow') }), engine: engineNow() })
           return { node: img.node, src: `frames://output/${encodeURIComponent(img.filename)}` }
         }
         const mime = /\.webp$/i.test(img.filename) ? 'image/webp' : /\.jpe?g$/i.test(img.filename) ? 'image/jpeg' : isVideoFile(img.filename) ? null : 'image/png'
@@ -1574,7 +1587,7 @@ createAction(
       seconds,
       at: Date.now(),
       graph: prompt,
-      engine: ENGINE_ID,
+      engine: engineNow(),
       // Com as imagens usadas (nome na pasta de entrada): Variação e Usar configurações reaproveitam.
       params: keepParams(
         input?.params?.request ? { ...input.params, request: { ...input.params.request, images: Object.fromEntries(Object.entries(images).map(([k, v]) => [k, { name: v }])) } } : undefined,
@@ -1825,7 +1838,7 @@ createAction(
     duration: built.seconds,
     model: 'Wan 2.2 5B',
     graph: built.prompt,
-    engine: ENGINE_ID,
+    engine: engineNow(),
     params: keepParams(input?.params),
     startImage: image,
     seconds,
@@ -1935,7 +1948,7 @@ function keepToolResult({ outputs, seconds }, rest) {
   if (!file) throw new Error(tr('The engine finished without returning an image.'))
   const [width, height] = pngSize(file.bytes)
   /** @type {Entry} */
-  const entry = { steps: 0, cfg: 0, ...rest, file: file.filename, width, height, seconds, at: Date.now(), engine: ENGINE_ID }
+  const entry = { steps: 0, cfg: 0, ...rest, file: file.filename, width, height, seconds, at: Date.now(), engine: engineNow() }
   addHistory([entry])
   return entry
 }
@@ -1965,7 +1978,7 @@ createAction(
   const image = await uploadImage(bytes, 'frames_ampliar', entry ? 200 : 25)
   const seed = newSeed()
   // PNG com canal de transparência: tipo de cor 4 ou 6 no cabeçalho.
-  const graph = engineName === 'gan' ? ganPrompt({ image, factor, alpha: pngHasAlpha(bytes) }) : swapFiles(upscalePrompt({ image, factor, seed, alpha: pngHasAlpha(bytes) }), swapsNow())
+  const graph = engineName === 'gan' ? ganPrompt({ image, factor, alpha: hasAlpha(bytes) }) : swapFiles(upscalePrompt({ image, factor, seed, alpha: hasAlpha(bytes) }), swapsNow())
   return keepToolResult(await run(graph), { tool: 'upscale', factor, prompt: title, seed: engineName === 'gan' ? 0 : seed, model: engineName === 'gan' ? GAN_MODEL : UPSCALE_MODEL, graph, startImage: image, parent: entry?.file })
   },
 )
@@ -2021,7 +2034,12 @@ createAction(
       blurred = await uploadImage(new Uint8Array(nativeImage.createFromBitmap(Buffer.from(back), size).toPNG()), 'frames_desfoque')
     }
     const graph = backdropPrompt({ kind, cut: cut.file, blurred: blurred ?? undefined, color, text: sent, encoder, seed, width: cut.width, height: cut.height })
-    const made = await run(graph).finally(() => blurred && rmSync(path.join(inputDir, blurred), { force: true }))
+    // O desfoque fica na pasta de entrada quando dá certo: o grafo guardado no Histórico o carrega (Abrir no Fluxo roda de novo).
+    // Pequeno (até 480 px de lado); só sai quando a geração falha.
+    const made = await run(graph).catch(err => {
+      if (blurred) rmSync(path.join(inputDir, blurred), { force: true })
+      throw err
+    })
     return keepToolResult(made, {
       tool: 'backdrop',
       prompt: kind === 'scene' ? text : cut.prompt,
@@ -2136,14 +2154,11 @@ createAction(
   const size = { width: plan.width, height: plan.height }
   const patch = await uploadImage(new Uint8Array(nativeImage.createFromBitmap(Buffer.from(found.patch), size).toPNG()), 'frames_colagem')
   const all = plan.box.width === width && plan.box.height === height
-  let paste
-  if (found.whole && all) paste = pastePrompt({ patch })
-  else {
-    if (found.whole) fadeEdges(found.alpha, plan.width, plan.height, plan.box, width, height)
-    const bytes = readFileSync(path.join(inputDir, image))
-    const alpha = await uploadImage(grayPng(found.alpha, plan.width, plan.height), 'frames_colagem_onde')
-    paste = pastePrompt({ image, patch, alpha, box: plan.box, transparent: pngHasAlpha(bytes) })
-  }
+  // A imagem toda também passa pela colagem: o pedaço sai do modelo com ~1 MP e volta ao tamanho e à transparência da original.
+  if (found.whole) fadeEdges(found.alpha, plan.width, plan.height, plan.box, width, height)
+  const bytes = readFileSync(path.join(inputDir, image))
+  const alpha = await uploadImage(grayPng(found.alpha, plan.width, plan.height), 'frames_colagem_onde')
+  const paste = pastePrompt({ image, patch, alpha, box: plan.box, transparent: hasAlpha(bytes) })
   let done
   try {
     done = await run(paste)
@@ -2389,7 +2404,7 @@ createAction(
   const saved = keepParams(input?.params)
   const params = saved?.request ? { ...saved, request: { ...saved.request, refs: refs.map(r => ({ imageName: r.image, kind: r.kind, width: r.width, height: r.height })) } } : undefined
   /** @type {Entry} */
-  const entry = { file: file.filename, prompt: styled(prompt), ...(sent !== prompt ? { english: styled(sent) } : {}), seed, steps: EDIT_STEPS, cfg: 0, model: EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: ENGINE_ID, params }
+  const entry = { file: file.filename, prompt: styled(prompt), ...(sent !== prompt ? { english: styled(sent) } : {}), seed, steps: EDIT_STEPS, cfg: 0, model: EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: engineNow(), params }
   addHistory([entry])
   return [entry]
   },
@@ -2501,7 +2516,7 @@ createAction(
       const file = outputs.find(o => o.type === 'output' && !o.subfolder)
       if (!file) throw new Error(tr('The engine finished without returning an image.'))
       /** @type {Entry} */
-      const entry = { file: file.filename, prompt: scene, seed, steps: EDIT_STEPS, cfg: 0, model: EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: ENGINE_ID, carousel: String(input.carousel).slice(0, 40), slide: Number(input.slide) }
+      const entry = { file: file.filename, prompt: scene, seed, steps: EDIT_STEPS, cfg: 0, model: EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: engineNow(), carousel: String(input.carousel).slice(0, 40), slide: Number(input.slide) }
       addHistory([entry])
       return [entry]
     }
@@ -2521,7 +2536,7 @@ createAction(
         const file = outputs.find(o => o.node === `slide${i}` && o.type === 'output')
         if (!file) throw new Error(tr('The engine finished without returning an image.'))
         /** @type {Entry} */
-        const entry = { file: file.filename, prompt: x, seed, steps: EDIT_STEPS, cfg: 0, model: EDIT_MODEL, width, height, seconds, at: at + i, graph, engine: ENGINE_ID, carousel: String(input.carousel).slice(0, 40), slide: i }
+        const entry = { file: file.filename, prompt: x, seed, steps: EDIT_STEPS, cfg: 0, model: EDIT_MODEL, width, height, seconds, at: at + i, graph, engine: engineNow(), carousel: String(input.carousel).slice(0, 40), slide: i }
         return entry
       })
       addHistory(entries)
@@ -2583,7 +2598,7 @@ createAction(
     if (!file) throw new Error(tr('The engine finished without returning the video.'))
     const [width, height] = size ?? [0, 0]
     /** @type {Entry} */
-    const entry = { kind: 'video', duration: VIDEO_SECONDS, file: file.filename, prompt: scene, seed, steps: 0, cfg: 0, model: t.model, width, height, seconds, at: Date.now(), graph: prompt, engine: ENGINE_ID, startImage: image, carousel: String(input.carousel).slice(0, 40), slide: Number(input.slide) }
+    const entry = { kind: 'video', duration: VIDEO_SECONDS, file: file.filename, prompt: scene, seed, steps: 0, cfg: 0, model: t.model, width, height, seconds, at: Date.now(), graph: prompt, engine: engineNow(), startImage: image, carousel: String(input.carousel).slice(0, 40), slide: Number(input.slide) }
     addHistory([entry])
     return entry
   },
@@ -2808,7 +2823,7 @@ createAction(
     const file = outputs.find(o => o.type === 'output' && !o.subfolder)
     if (!file) throw new Error(tr('The engine finished without returning an image.'))
     /** @type {Entry} */
-    const entry = { file: file.filename, prompt, seed, steps: input?.from ? 0 : EDIT_STEPS, cfg: 0, model: input?.from ? 'Wan 2.2 5B' : EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: ENGINE_ID, director: String(input.film).slice(0, 40), ...(shot ? { shot: n } : {}) }
+    const entry = { file: file.filename, prompt, seed, steps: input?.from ? 0 : EDIT_STEPS, cfg: 0, model: input?.from ? 'Wan 2.2 5B' : EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: engineNow(), director: String(input.film).slice(0, 40), ...(shot ? { shot: n } : {}) }
     addHistory([entry])
     return entry
   },
@@ -2897,7 +2912,7 @@ createAction(
     if (!video) throw new Error(tr('The engine finished without returning the video.'))
     const ks = built.prompt[built.samplerId].inputs
     /** @type {Entry} */
-    const entry = { kind: 'video', file: video.filename, prompt: text, seed, steps: Number(ks.steps), cfg: Number(ks.cfg), width: built.width, height: built.height, duration: built.seconds, model: 'Wan 2.2 5B', seconds, at: Date.now(), graph: built.prompt, engine: ENGINE_ID, startImage: `${frame.file}`, director: String(input.film).slice(0, 40), shot: n }
+    const entry = { kind: 'video', file: video.filename, prompt: text, seed, steps: Number(ks.steps), cfg: Number(ks.cfg), width: built.width, height: built.height, duration: built.seconds, model: 'Wan 2.2 5B', seconds, at: Date.now(), graph: built.prompt, engine: engineNow(), startImage: `${frame.file}`, director: String(input.film).slice(0, 40), shot: n }
     addHistory([entry])
     return entry
   },
@@ -2921,7 +2936,7 @@ createAction(
     if (!video) throw new Error(tr('The engine finished without returning the video.'))
     const duration = clips.reduce((/** @type {number} */ s, /** @type {Entry} */ e) => s + (Number(e.duration) || 0), 0)
     /** @type {Entry} */
-    const entry = { kind: 'video', file: video.filename, prompt: String(input?.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: clips[0].width, height: clips[0].height, duration, model: 'Wan 2.2 5B', seconds, at: Date.now(), engine: ENGINE_ID, director: String(input.film).slice(0, 40) }
+    const entry = { kind: 'video', file: video.filename, prompt: String(input?.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: clips[0].width, height: clips[0].height, duration, model: 'Wan 2.2 5B', seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40) }
     addHistory([entry])
     return entry
   },
@@ -3097,7 +3112,7 @@ createAction(
   }
   if (!file) throw new Error(tr('The engine finished without returning an image.'))
   /** @type {Entry} */
-  const entry = { tool: 'loop', file, prompt: video.prompt, seed: video.seed, model: format === 'gif' ? 'GIF' : 'WebP', width, height, steps: 0, cfg: 0, duration: video.duration, seconds: done.seconds, at: Date.now(), engine: ENGINE_ID, graph }
+  const entry = { tool: 'loop', file, prompt: video.prompt, seed: video.seed, model: format === 'gif' ? 'GIF' : 'WebP', width, height, steps: 0, cfg: 0, duration: video.duration, seconds: done.seconds, at: Date.now(), engine: engineNow(), graph }
   addHistory([entry])
   return entry
   },
@@ -3348,7 +3363,7 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, ok) => ok(false))
   await win.loadFile(indexHtml)
   if (readSettings().mcp) startMcp()
-  writeLog(`FramesUI ${app.getVersion()} opened (engine ${ENGINE_ID})`)
+  writeLog(`FramesUI ${app.getVersion()} opened (engine ${engineNow()})`)
   checkUpdates().catch(err => writeLog(`Update: ${err.message}`))
 })
 

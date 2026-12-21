@@ -88,13 +88,49 @@ test('configurações da tela no histórico: só objeto simples e pequeno', asyn
   assert.equal(keepParams([1, 2]), undefined)
   assert.equal(keepParams({ big: 'x'.repeat(20_001) }), undefined)
 })
-test('PNG com transparência: pelo tipo de cor do cabeçalho', async () => {
-  const { pngHasAlpha } = await import('../src/engine/history.mjs')
-  const png = type => Uint8Array.from({ length: 33 }, (_, i) => (i === 0 ? 0x89 : i === 25 ? type : 0))
-  assert.equal(pngHasAlpha(png(6)), true, 'cor com alfa')
-  assert.equal(pngHasAlpha(png(4)), true, 'cinza com alfa')
-  assert.equal(pngHasAlpha(png(2)), false, 'cor sem alfa')
-  assert.equal(pngHasAlpha(Uint8Array.from([0xff, 0xd8])), false, 'JPG')
+test('imagem com transparência: tipo de cor e tRNS do PNG, e alfa do WEBP', async () => {
+  const { hasAlpha } = await import('../src/engine/history.mjs')
+  const chunk = (/** @type {string} */ kind, /** @type {number} */ size) => {
+    const b = Buffer.alloc(12 + size)
+    b.writeUInt32BE(size, 0)
+    b.write(kind, 4, 'latin1')
+    return b
+  }
+  const png = (/** @type {number} */ type, /** @type {Buffer[]} */ more = []) => {
+    const ihdr = chunk('IHDR', 13)
+    ihdr[8 + 9] = type // byte 25 do arquivo: o tipo de cor
+    return new Uint8Array(Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), ihdr, ...more, chunk('IDAT', 4), chunk('IEND', 0)]))
+  }
+  assert.equal(hasAlpha(png(6)), true, 'cor com alfa')
+  assert.equal(hasAlpha(png(4)), true, 'cinza com alfa')
+  assert.equal(hasAlpha(png(2)), false, 'cor sem alfa')
+  assert.equal(hasAlpha(png(3, [chunk('PLTE', 6), chunk('tRNS', 2)])), true, 'paleta com tRNS')
+  assert.equal(hasAlpha(png(3, [chunk('PLTE', 6)])), false, 'paleta sem tRNS')
+  assert.equal(hasAlpha(png(2, [chunk('tRNS', 6)])), true, 'cor com uma cor transparente')
+  const webp = (/** @type {string} */ kind, /** @type {(b: Buffer) => void} */ set) => {
+    const b = Buffer.alloc(40)
+    b.write('RIFF', 0, 'latin1')
+    b.write('WEBP', 8, 'latin1')
+    b.write(kind, 12, 'latin1')
+    set(b)
+    return new Uint8Array(b)
+  }
+  assert.equal(hasAlpha(webp('VP8X', b => (b[20] = 0x10))), true, 'WEBP estendido com alfa')
+  assert.equal(hasAlpha(webp('VP8X', b => (b[20] = 0x08))), false, 'WEBP estendido sem alfa')
+  assert.equal(hasAlpha(webp('VP8L', b => b.writeUInt32LE(1 << 28, 21))), true, 'WEBP sem perda com alfa')
+  assert.equal(hasAlpha(webp('VP8L', b => b.writeUInt32LE(0x0fffffff, 21))), false, 'WEBP sem perda sem alfa')
+  assert.equal(hasAlpha(webp('VP8 ', () => {})), false, 'WEBP com perda simples')
+  assert.equal(hasAlpha(Uint8Array.from([0xff, 0xd8])), false, 'JPG')
+})
+
+test('LoRA: força 0 continua 0; só o que não é número vira 1', async () => {
+  const { loraStrength } = await import('../src/engine/client.mjs')
+  assert.equal(loraStrength(0), 0)
+  assert.equal(loraStrength('0'), 0)
+  assert.equal(loraStrength(0.35), 0.35)
+  assert.equal(loraStrength(3), 2)
+  assert.equal(loraStrength(-1), 0)
+  for (const v of [undefined, null, '', 'x', true]) assert.equal(loraStrength(v), 1, String(v))
 })
 
 test('versões: a corrente até o resultado e as feitas a partir dele, só com o que está no histórico', async () => {
@@ -106,4 +142,47 @@ test('versões: a corrente até o resultado e as feitas a partir dele, só com o
   assert.deepEqual(versionsOf(h, 'x').chain.map(e => e.file), ['x'], 'origem que saiu do histórico')
   assert.deepEqual(versionsOf(h, 'l').chain.map(e => e.file), ['l'], 'laço não trava')
   assert.deepEqual(versionsOf(h, 'nada').chain, [])
+})
+
+test('item recuperado: o texto vem do leitor de texto que o amostrador usa, também no Qwen-Image 2.1 (campo prompt)', async () => {
+  const { entryFromGraph, promptOf } = await import('../src/engine/history.mjs')
+  const { imagePrompt } = await import('../src/engine/image.mjs')
+  const { readFileSync } = await import('node:fs')
+  const info = JSON.parse(readFileSync(new URL('./fixtures/catalog.json', import.meta.url), 'utf8'))
+  const base = { prompt: 'um farol na neblina', negative: 'borrado', width: 1152, height: 896, batch: 1, seed: 1234 }
+  for (const name of ['image_qwen_image_2_1_turbo_t2i', 'image_z_image_turbo']) {
+    const flow = JSON.parse(readFileSync(new URL(`./fixtures/comfy/${name}.json`, import.meta.url), 'utf8'))
+    const { prompt } = imagePrompt(flow, info, base)
+    const e = entryFromGraph({ file: 'Frames_00001_.png', bytes: new Uint8Array(32), graph: prompt, seconds: 0, at: 0, untitled: 'Workflow' })
+    assert.equal(e.prompt, 'um farol na neblina', name)
+  }
+  // O negativo vem antes no grafo: o positivo do amostrador ganha.
+  const g = {
+    neg: { class_type: 'CLIPTextEncode', inputs: { text: 'borrado', clip: ['c', 0] } },
+    pos: { class_type: 'CLIPTextEncode', inputs: { text: 'um gato', clip: ['c', 0] } },
+    guide: { class_type: 'FluxGuidance', inputs: { conditioning: ['pos', 0], guidance: 3 } },
+    k: { class_type: 'KSampler', inputs: { positive: ['guide', 0], negative: ['neg', 0] } },
+    gen: { class_type: 'TextGenerate', inputs: { prompt: 'escreva um poema' } },
+  }
+  assert.equal(promptOf(g), 'um gato')
+  assert.equal(promptOf({ x: { class_type: 'TextGenerate', inputs: { prompt: 'só gerar texto' } } }), undefined, 'o prompt do TextGenerate não é o pedido')
+  assert.equal(promptOf({ s: { class_type: 'Anything', inputs: { text: 'solto' } } }), 'solto')
+})
+
+test('Agente: dois "voltar" seguidos andam um a partir do outro, e voltar depois de editar volta à imagem de antes da edição', async () => {
+  const { backTarget } = await import('../src/renderer/versions.ts')
+  const A = { file: 'a.png' }
+  const B = { file: 'b.png', parent: 'a.png' }
+  const C = { file: 'c.png', parent: 'b.png' }
+  const history = [C, B, A]
+  // [back, back] sobre A→B→C: cada passo parte do resultado do anterior.
+  const first = backTarget(history, C, 'previous')
+  assert.equal(first?.file, 'b.png')
+  assert.equal(backTarget(history, first, 'previous')?.file, 'a.png')
+  assert.equal(backTarget(history, A, 'previous'), null, 'a original não tem anterior')
+  assert.equal(backTarget(history, C, 'original')?.file, 'a.png')
+  // [edit, back]: a edição nova (D) ainda não está no histórico da tela; vem pelo que o plano fez.
+  const D = { file: 'd.png', parent: 'c.png' }
+  assert.equal(backTarget(history, D, 'previous'), null, 'sem o que o plano fez, não acha')
+  assert.equal(backTarget([D, ...history], D, 'previous')?.file, 'c.png')
 })

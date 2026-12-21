@@ -10,8 +10,17 @@ export const TRANSLATORS = [
   // Tipo genérico, como no fluxo de texto do motor: 'qwen_image' carrega o leitor de imagem do Qwen-Image, não o que escreve.
   ['qwen3vl_8b_int8_convrot.safetensors', 'stable_diffusion'],
   ['qwen_3_4b_fp8_mixed.safetensors', 'lumina2'],
+  // O leitor do Z-Image em 4 bits, o que as NVIDIA de até 8 GB baixam (CARD_FILES): sem ele aqui, elas ficavam sem tradução.
+  // Em 2026-12-21, 16 pedidos em 7 línguas lado a lado com o fp8: as mesmas traduções (aspas intactas), 1,2 s contra 0,9 s.
+  ['qwen_3_4b_fp4_mixed.safetensors', 'lumina2'],
   ['qwen_3_4b.safetensors', 'lumina2'],
 ]
+
+/**
+ * Traduzem, mas não planejam nem reescrevem: medidos só na tradução. O fp4 planejou 112 de 136 no eval:agent (82%, meta 85%) e a
+ * reescrita do pedido nunca foi medida com ele.
+ */
+export const TRANSLATE_ONLY = new Set(['qwen_3_4b_fp4_mixed.safetensors'])
 
 /** Modelos que leem chinês tão bem quanto inglês (mesmo teste): para eles, texto em chinês vai como está. @param {string} name */
 export const readsChinese = name => /z_image|qwen|moss|krea|wan/i.test(name)

@@ -40,3 +40,15 @@ test('fila: Melhor resultado diz que está escolhendo; o modo Texto do Editar, q
   const [checking] = onRunEvent(runs, { run: 'a', type: 'checking' })
   assert.equal(runState([checking], checking, 'on', 0).title, 'Checking the result')
 })
+
+test('palco: cada aba guarda se a pessoa abriu outro resultado nela', async () => {
+  const { awayFrom, backTo, NO_AWAY } = await import('../src/renderer/queue.ts')
+  // Imagem e vídeo na fila; abre uma imagem antiga e depois um vídeo antigo.
+  let a = awayFrom(awayFrom(NO_AWAY, 'image'), 'video')
+  assert.equal(a.image, true, 'a imagem escolhida continua protegida depois de abrir um vídeo')
+  // Entra outro vídeo na fila: só a aba Vídeo volta a acompanhar.
+  a = backTo(a, 'video')
+  assert.deepEqual(a, { image: true, video: false })
+  assert.deepEqual(backTo(a, 'image'), NO_AWAY)
+  assert.equal(awayFrom(a, 'image'), a, 'sem mudança, o mesmo objeto (o React não redesenha)')
+})

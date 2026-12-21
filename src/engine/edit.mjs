@@ -161,13 +161,13 @@ export function editPrompt({ image, mask, room, encoder, text, seed, plan, rules
 }
 
 /**
- * Pedido que cola o pedaço editado na original, no tamanho dela. Sem original (a imagem toda mudou), o pedaço é o resultado.
- * @param {{ image: string, patch: string, alpha: string, box: Box, transparent: boolean } | { patch: string }} p @returns {Prompt}
+ * Pedido que cola o pedaço editado na original, no tamanho dela. A imagem toda mudou: o mesmo caminho, com o recorte do tamanho da
+ * imagem e a pintura toda cheia (o pedaço sai do modelo com ~1 MP e volta ao tamanho e à transparência da original).
+ * @param {{ image: string, patch: string, alpha: string, box: Box, transparent: boolean }} p @returns {Prompt}
  */
 export function pastePrompt(p) {
   const save = (/** @type {[string, number]} */ images) => ({ class_type: 'SaveImage', inputs: { images, filename_prefix: 'Frames_edit' } })
   const patch = { class_type: 'LoadImage', inputs: { image: p.patch } }
-  if (!('image' in p)) return { patch, save: save(['patch', 0]) }
   const { x, y, width, height } = p.box
   const fit = (/** @type {string} */ from) => ({ class_type: 'ImageScale', inputs: { image: [from, 0], upscale_method: 'lanczos', width, height, crop: 'disabled' } })
   return {

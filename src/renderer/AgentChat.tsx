@@ -279,7 +279,8 @@ interface Props {
   onResults: (entries: Entry[]) => void
   onShow: (e: Entry) => void
   /** Desfazer pela conversa: a versão anterior ou a original da imagem aberta (null: não há). */
-  goBack: (to: 'previous' | 'original') => Entry | null
+  /** Voltar a uma versão a partir da imagem em que o plano está agora (from) e com o que ele já fez (made: ainda não está no histórico da tela). */
+  goBack: (to: 'previous' | 'original', from: Entry | null, made: Entry[]) => Entry | null
   /** Abre o Carrossel com o tema. */
   openCarousel: (brief: string, slides?: number) => void
   /** O que a pessoa pediu para o agente lembrar. */
@@ -404,12 +405,15 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
       const usePins = open && open.kind !== 'video' ? pins : []
       const plan = await window.api.agentPlan({ request, open: open?.file ?? null, history, turn: id, recent: recent.slice(0, 4).map(e => e.file), template: prefs.template, memory, pins: usePins })
       const ready = plan.steps.length > 0
+      // Os pinos vão no plano: Rodar sem perguntar roda este mesmo plano, e o passo acha o objeto pelo pino (sem eles, o SAM procurava
+      // o texto "pin 1").
+      const withPins = { ...plan, pins: usePins }
       // Pediu para lembrar: entra na lista (que a pessoa vê e apaga) e vale para os próximos pedidos.
       const kept = plan.remember && !memory.includes(plan.remember) ? plan.remember : null
       if (kept) setMemory(m => [...m.filter(x => x !== kept), kept].slice(-MAX_MEMORY))
       patch(id, t => ({
         text: plan.reply,
-        plan: { ...plan, pins: usePins },
+        plan: withPins,
         draft: undefined,
         state: ready ? 'ready' : undefined,
         results: plan.steps.map(() => null),
@@ -417,7 +421,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         picked: plan.steps.map(() => null),
         activity: kept ? [...(t.activity ?? []), { kind: 'remember', state: 'done', text: tr('Will remember: {0}', kept) }] : t.activity,
       }))
-      if (ready && auto) void run(id, plan, request)
+      if (ready && auto) void run(id, withPins, request)
     } catch (err) {
       patch(id, t => ({ state: 'error', draft: undefined, error: String((err as Error)?.message ?? err), activity: (t.activity ?? []).map(a => (a.state === 'run' ? { ...a, state: 'fail' } : a)) }))
     }
@@ -429,6 +433,14 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     stick.current = true
     patch(id, { state: 'running', at: start, error: undefined, failedAt: undefined })
     const made: (Entry[] | null)[] = plan.steps.map((_, k) => prior[k] ?? null)
+    // A imagem em que o plano trabalha agora: muda a cada passo (setOpen só chega à tela no próximo desenho, e dois "voltar" seguidos
+    // precisam partir um do outro).
+    // Parte da imagem com que o plano foi feito (a mesma dos passos "open"), não da que está aberta agora.
+    let now: Entry | null = open?.file === plan.open ? open : (history.find(h => h.file === plan.open) ?? null)
+    const openNow = (e: Entry) => {
+      now = e
+      setOpen(e)
+    }
     /** A imagem (ou o vídeo) de um passo anterior para o passo i: com várias, a pessoa escolhe, ou o agente (com "rodar sem perguntar"). */
     /** O que já foi escolhido de cada passo (uma referência a mais que parte do mesmo passo não pergunta de novo). */
     const chosenOf = new Map<number, Entry>()
@@ -480,10 +492,10 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
           openCarousel(step.brief ?? '', step.slides)
           made[i] = []
         } else {
-          const to = goBack(step.to ?? 'previous')
+          const to = goBack(step.to ?? 'previous', now, made.flat().filter((e): e is Entry => !!e))
           if (!to) return patch(id, { state: 'error', error: tr('This image has no earlier version.'), at: undefined, failedAt: i })
           made[i] = [to]
-          setOpen(to)
+          openNow(to)
         }
         patch(id, t => ({ results: (t.results ?? []).map((r, k) => (k === i ? made[i] : r)) }))
         continue
@@ -496,7 +508,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
       if (typeof step.from === 'number') {
         // A imagem escolhida é a que fica aberta (não a primeira do lote).
         const chosen = made[step.from - 1]?.find(e => e.file === source)
-        if (chosen && chosen.kind !== 'video') setOpen(chosen)
+        if (chosen && chosen.kind !== 'video') openNow(chosen)
       }
       // As imagens a mais da referência ("esta pessoa no estilo da r2").
       const extra: { file: string; kind: string }[] = []
@@ -541,7 +553,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         made[i] = entries
         // GIF e WebP animado não são imagem para o próximo passo (o motor leria os quadros): a aberta continua a de antes.
         const last = entries.find(e => e.kind !== 'video' && e.tool !== 'loop')
-        if (last) setOpen(last)
+        if (last) openNow(last)
         patch(id, t => ({ results: (t.results ?? []).map((r, k) => (k === i ? entries : r)) }))
       } catch (err) {
         const why = String((err as Error)?.message ?? err)

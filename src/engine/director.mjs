@@ -265,14 +265,18 @@ export function readElement(raw) {
 
 /**
  * O roteiro com os elementos escolhidos travados: o personagem (ou lugar) de mesmo nome fica com a descrição e a ficha salvas, mesmo
- * que o modelo tenha reescrito alguma palavra. @param {FilmPlan} plan @param {Pick<Element, 'kind' | 'name' | 'look' | 'traits'>[]} saved
+ * que o modelo tenha reescrito alguma palavra; sem ficha salva, o personagem fica sem ficha. @param {FilmPlan} plan @param {Pick<Element, 'kind' | 'name' | 'look' | 'traits'>[]} saved
  * @returns {FilmPlan}
  */
 export function keepSaved(plan, saved) {
   const find = (/** @type {'cast' | 'places'} */ kind, /** @type {string} */ name) => saved.find(e => e.kind === kind && e.name.trim().toLowerCase() === name.trim().toLowerCase())
   const lock = (/** @type {'cast' | 'places'} */ kind) => (/** @type {Member} */ m) => {
     const e = find(kind, m.name)
-    return e ? { ...m, look: e.look, ...(e.traits ? { traits: e.traits } : {}) } : m
+    if (!e) return m
+    // A ficha é a salva, inteira: personagem salvo antes da ficha volta sem nenhuma, e não com a que o roteiro novo inventou (cabelo,
+    // roupa e rosto que a folha salva não tem).
+    const { traits: _, ...rest } = m
+    return { ...rest, look: e.look, ...(e.traits ? { traits: e.traits } : {}) }
   }
   return { ...plan, cast: plan.cast.map(lock('cast')), places: plan.places.map(lock('places')) }
 }
@@ -280,7 +284,14 @@ export function keepSaved(plan, saved) {
 // Mexer no filme pela mesa do Studio. O que foi feito de cada plano (quadro, conferência, vídeo) anda junto com ele; o que deixou de
 // valer sai: o plano que continua o anterior começa no último quadro dele, então trocar o vizinho, o corte ou o plano de antes
 // apaga o quadro e o vídeo do que continua. O filme montado sai a cada mudança.
-/** @typedef {{ plan: { shots: { place: string, after: 'cut' | 'continue' }[] }, frames: (string | null)[], odd: (string | null)[], clips: (string | null)[], film?: string }} Cut */
+/** @typedef {{ plan: { shots: { place: string, after: 'cut' | 'continue' }[] }, frames: (string | null)[], odd: (string | null)[], clips: (string | null)[], strayed?: (string | null)[], film?: string }} Cut */
+
+/**
+ * O plano `i` continua de um vídeo que saiu do lugar nas duas tentativas: ele ganha quadro novo das folhas, e não o último quadro
+ * desse vídeo. A marca é o arquivo do vídeo reprovado (`strayed`), guardada no filme: vale entre uma rodada e outra e some sozinha
+ * quando o vídeo do plano de antes é trocado. @param {Cut} doc @param {number} i
+ */
+export const strayedBefore = (doc, i) => i > 0 && !!doc.clips[i - 1] && doc.strayed?.[i - 1] === doc.clips[i - 1]
 
 /** Corte onde "continuar" não vale (o último plano, ou o seguinte em outro lugar). @template {{ place: string, after: string }} S @param {S[]} shots */
 export const tidyAfter = shots => shots.map((s, k, all) => (s.after === 'continue' && all[k + 1]?.place !== s.place ? { ...s, after: 'cut' } : s))
@@ -291,7 +302,7 @@ const rebuild = (doc, order, stale = new Set()) => {
   const shots = tidyAfter(order.map(k => doc.plan.shots[k < 0 ? -k - 1 : k]))
   // Continua de outro vizinho que o de antes: o quadro dele era o último do vídeo de outro plano.
   shots.forEach((_, i) => i > 0 && shots[i - 1].after === 'continue' && order[i - 1] !== order[i] - 1 && stale.add(i))
-  return { ...doc, plan: { ...doc.plan, shots }, frames: pick(doc.frames), odd: pick(doc.odd), clips: pick(doc.clips), film: undefined }
+  return { ...doc, plan: { ...doc.plan, shots }, frames: pick(doc.frames), odd: pick(doc.odd), clips: pick(doc.clips), ...(doc.strayed ? { strayed: pick(doc.strayed) } : {}), film: undefined }
 }
 
 /** Leva o plano `from` para a posição `to`. @template {Cut} D @param {D} doc @param {number} from @param {number} to @returns {D} */
@@ -369,7 +380,7 @@ export function restyle(doc, look) {
   const n = doc.plan.shots.length
   const keep = new Set(Object.keys(doc.elements ?? {}).filter(id => doc.plan.cast.some(c => c.id === id)))
   const none = () => /** @type {(string | null)[]} */ (Array(n).fill(null))
-  return { ...doc, plan: { ...doc.plan, look: text }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => keep.has(id))), frames: none(), odd: none(), clips: none(), film: undefined }
+  return { ...doc, plan: { ...doc.plan, look: text }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => keep.has(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), film: undefined }
 }
 
 const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')

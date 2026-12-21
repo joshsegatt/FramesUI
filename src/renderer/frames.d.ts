@@ -402,6 +402,8 @@ export interface FilmDoc {
   frames: (string | null)[]
   odd: (string | null)[]
   clips: (string | null)[]
+  /** O vídeo de cada plano que saiu do lugar nas duas tentativas (o arquivo): o plano que continua dele ganha quadro novo. */
+  strayed?: (string | null)[]
   film?: string
   seed: number
   at?: number
@@ -446,7 +448,7 @@ export interface AgentPlan {
   /** O arquivo que "open" quer dizer, ou null. */
   open: string | null
   /** Os arquivos que "r1", "r2"... querem dizer. */
-  recent?: string[]
+  recent?: (string | null)[]
   /** Quanto o modelo levou para planejar (ms) e qual modelo planejou. */
   ms?: number
   brain?: string

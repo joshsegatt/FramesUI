@@ -149,6 +149,16 @@ test('parar no meio e continuar depois só baixa o que falta', () =>
     assert.ok(readFileSync(dest).equals(seen.data))
   }))
 
+test('cancelar logo no começo rejeita e não promove o .part incompleto (antes saía um arquivo de 0 bytes sem erro)', () =>
+  lab({ data: model(8 * 2 ** 20) }, async ({ get, dest, part, seen }) => {
+    const ctrl = new AbortController()
+    await assert.rejects(get({ signal: ctrl.signal, onProgress: () => ctrl.abort() }))
+    assert.ok(!existsSync(dest), 'nada de arquivo final')
+    assert.ok(existsSync(part) && existsSync(`${part}.json`), 'o que veio fica para continuar')
+    await get()
+    assert.ok(readFileSync(dest).equals(seen.data), 'continuar depois termina igual ao do servidor')
+  }))
+
 test('arquivo que mudou no servidor começa de novo, sem misturar as versões', () =>
   lab({ data: model(40 * 2 ** 20) }, async ({ get, dest, seen }) => {
     const ctrl = new AbortController()

@@ -132,6 +132,13 @@ export function compareRuns(before, after) {
   return { delta, worse, changed }
 }
 
+/**
+ * Os casos do gabarito cuja imagem não é a que foi rotulada (outra placa, outro arquivo do modelo, outra versão do código: com a
+ * mesma seed sai outra imagem). @param {{ id: number, sha256?: string }[]} gold @param {Record<number, string | null | undefined>} hashes
+ * @returns {number[]}
+ */
+export const goldMismatch = (gold, hashes) => gold.filter(g => !g.sha256 || hashes[g.id] !== g.sha256).map(g => g.id)
+
 /** Meta do juiz contra o gabarito: pegar ao menos esta parte dos itens errados na imagem... */
 export const GOLD_CAUGHT = 0.7
 /** ...e aceitar ao menos esta parte dos certos. */
@@ -140,16 +147,20 @@ export const GOLD_ACCEPTED = 0.97
 /**
  * O juiz contra o gabarito (test/image-evals/judge-gold.json, rotulado olhando as imagens): quantos itens errados na imagem ele
  * pega (o que importa: quase tudo sai certo, e um juiz que sempre diz sim acertaria 93% dos itens) e quantos certos ele aceita.
- * Item que o gabarito deixa em null não conta.
+ * Item que o gabarito deixa em null não conta. Caso do gabarito sem resultado (rodada parcial) conta em `missing` e reprova: a meta é
+ * sobre o gabarito inteiro.
  * @param {{ id: number, checks: (boolean | null)[] }[]} gold
  * @param {{ id: number, judged?: { checks: boolean[] } | null }[]} results
  */
 export function goldAgreement(gold, results) {
   const misses = /** @type {string[]} */ ([])
-  const out = { caught: 0, wrong: 0, accepted: 0, right: 0, unjudged: 0, ok: false, misses }
+  const out = { caught: 0, wrong: 0, accepted: 0, right: 0, unjudged: 0, missing: 0, ok: false, misses }
   for (const g of gold) {
     const r = results.find(x => x.id === g.id)
-    if (!r) continue
+    if (!r) {
+      out.missing++
+      continue
+    }
     if (!r.judged) {
       out.unjudged++
       continue
@@ -164,6 +175,6 @@ export function goldAgreement(gold, results) {
       else out.misses.push(`#${g.id} item ${i + 1}: should be ${want ? 'yes' : 'no'}`)
     })
   }
-  out.ok = !out.unjudged && out.caught >= GOLD_CAUGHT * out.wrong && out.accepted >= GOLD_ACCEPTED * out.right
+  out.ok = !out.unjudged && !out.missing && out.caught >= GOLD_CAUGHT * out.wrong && out.accepted >= GOLD_ACCEPTED * out.right
   return out
 }

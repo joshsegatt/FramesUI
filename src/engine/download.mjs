@@ -312,7 +312,9 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
   const running = []
   /** @param {number} id */
   const work = async id => {
-    for (let span = take(); span && !halt.aborted; span = id < limit || !todo.length ? take() : null) {
+    // Parou: nenhum pedaço sai da lista (tirado e não baixado, ele sumia do mapa e o arquivo saía com o buraco).
+    const next = () => (halt.aborted ? null : take())
+    for (let span = next(); span; span = id < limit || !todo.length ? next() : null) {
       const mine = span
       active.add(mine)
       await insist(() => bring(mine))
@@ -347,6 +349,8 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
     addLanes()
     for (let i = 0; i < running.length; i++) await running[i]
     if (failure) throw failure
+    // Cancelado entre um pedaço e outro: as conexões saem sem erro, e o .part incompleto não pode virar o arquivo final.
+    halt.throwIfAborted()
   } finally {
     clearInterval(timer)
     clearInterval(meter)

@@ -53,6 +53,12 @@ test('diagnóstico sem nome com acento, barra dobrada do Python nem nome curto d
   assert.doesNotMatch(redact('em C:/Users/Bia/Frames', ''), /Bia/)
 })
 
+test('diagnóstico: nome com espaço sai inteiro, também no caminho com barra dobrada do Python', () => {
+  const homedir = 'C:\\Users\\Maria Silva'
+  const out = redact('File "C:\\\\Users\\\\Maria Silva\\\\x.py" e C:/Users/Maria Silva/y e Maria Silva', homedir)
+  assert.doesNotMatch(out, /Maria|Silva/)
+})
+
 test('diagnóstico no Linux: a pasta /home/<nome> e o nome solto saem', () => {
   const out = redact('erro em /home/maria/Frames/engine; abriu maria; outro /home/bia/x', '/home/maria')
   assert.doesNotMatch(out, /maria|bia/)

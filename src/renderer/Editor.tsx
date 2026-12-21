@@ -29,6 +29,8 @@ interface Props {
   onClose: () => void
   /** Seleção pelo motor; sem ela, os botões de seleção não aparecem. pick: dá para clicar num objeto (precisa do modelo). */
   select?: { run: (what: SelectWhat) => Promise<string | null>; pick: boolean }
+  /** Seleção em andamento (até a máscara entrar na pintura): quem edita espera, ou a edição sairia sem ela. */
+  onSelecting?: (busy: boolean) => void
   /** A pintura da última edição (PNG, branco onde mudar), quando a imagem tem o mesmo formato: um clique a põe de volta. */
   lastPaint?: Uint8Array | null
 }
@@ -136,13 +138,18 @@ export async function paintPng(strokes: Stroke[], width: number, height: number)
 
 type Tool = 'brush' | 'erase' | 'lasso' | 'rect' | 'pick'
 
-export function Editor({ url, alt, width, height, strokes, onStrokes, onClose, select, lastPaint }: Props) {
+export function Editor({ url, alt, width, height, strokes, onStrokes, onClose, select, onSelecting, lastPaint }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const ring = useRef<HTMLDivElement>(null)
   const live = useRef<Stroke | null>(null)
   const { w, h } = paintSize(width, height)
   const [tool, setTool] = useState<Tool>('brush')
   const [busy, setBusy] = useState<string | null>(null)
+  // A seleção só termina depois que a máscara entrou na pintura (setBusy(null) vem depois de onStrokes); fechado no meio, termina.
+  useEffect(() => {
+    onSelecting?.(!!busy)
+    return () => onSelecting?.(false)
+  }, [busy]) // eslint-disable-line react-hooks/exhaustive-deps
   // Limpar ou desfazer tudo: sem pintura, a borracha (desligada) não pode continuar escolhida.
   useEffect(() => {
     if (!strokes.length && tool === 'erase') setTool('brush')

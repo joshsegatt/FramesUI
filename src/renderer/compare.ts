@@ -46,10 +46,18 @@ export type Cell =
   | { kind: 'failed'; message: string }
   | { kind: 'running'; done: number; total: number; preview: string }
   | { kind: 'waiting' }
+  | { kind: 'gone' }
 
-/** O que mostrar num quadro: o resultado, o erro, o andamento (se o motor já começou este) ou a espera na fila. */
-export function cellOf(slot: Slot, runs: Run[]): Cell {
-  if (slot.entry) return { kind: 'done', entry: slot.entry }
+/**
+ * O que mostrar num quadro: o resultado, o erro, o andamento (se o motor já começou este) ou a espera na fila. Com o histórico, o
+ * resultado é o registro de agora (favoritado depois, por exemplo), e o que foi para a Lixeira sai do quadro.
+ */
+export function cellOf(slot: Slot, runs: Run[], history?: Entry[]): Cell {
+  if (slot.entry) {
+    if (!history) return { kind: 'done', entry: slot.entry }
+    const now = history.find(h => h.file === slot.entry!.file)
+    return now ? { kind: 'done', entry: now } : { kind: 'gone' }
+  }
   if (slot.error !== undefined) return { kind: 'failed', message: slot.error }
   const run = runs.find(r => r.id === slot.run)
   if (run?.started) return { kind: 'running', done: run.progress?.done ?? 0, total: run.progress?.total ?? 0, preview: run.preview }

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { EXTENSIONS, extensionArgs, extensionsFor, librariesStale, packDigest, protectedPins, requirementsOf, startWithExtensions } from '../src/engine/extensions.mjs'
+import { baseFor, EXTENSIONS, extensionArgs, extensionsFor, librariesStale, removeExtension, restoreLibraries, packDigest, protectedPins, requirementsOf, startWithExtensions } from '../src/engine/extensions.mjs'
 
 // Estes casos usam as pastas do ComfyUI (engine, extensions). Sem a chave, o motor viria do disco de quem roda (fase 5);
 // os do Frames Engine e a escolha automática estão em engines.test.mjs.
@@ -174,6 +174,110 @@ test('motor atualizado: a foto das bibliotecas de outra versão pede reinstalar 
     assert.equal(librariesStale(home), true, 'a volta das bibliotecas ficou pela metade: tenta de novo')
     rmSync(path.join(work, 'base.tag'))
     assert.equal(librariesStale(home), false, 'sem a versão: Python mais antigo que a foto é o mesmo de antes')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+test('motor novo que não liga e volta ao anterior: remover uma extensão usa a foto do Python que está aqui, não a do novo', async () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'frames-rollback-'))
+  try {
+    const work = path.join(home, 'data', 'extensions')
+    const py = path.join(home, 'engine', '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
+    mkdirSync(path.dirname(py), { recursive: true })
+    writeFileSync(py, '')
+    const version = (/** @type {string} */ v) => writeFileSync(path.join(home, 'engine', 'comfyui_version.py'), `__version__ = "${v}"`)
+    const ext = 'ComfyUI-KJNodes'
+    mkdirSync(path.join(home, 'data', 'custom_nodes', ext), { recursive: true })
+    writeFileSync(path.join(home, 'data', 'custom_nodes', ext, 'requirements.txt'), 'kornia\n')
+    writeFileSync(path.join(home, 'data', 'frames-extensions.json'), JSON.stringify({ installed: { [ext]: { commit: 'a', enabled: true } }, last: ext }))
+    mkdirSync(work, { recursive: true })
+    // Motor 0.47 com a foto limpa dele.
+    version('0.47.0')
+    writeFileSync(path.join(work, 'base.txt'), 'torch==2.6\n')
+    writeFileSync(path.join(work, 'base.tag'), 'v0.47.0')
+    /** @type {string[]} */
+    const restored = []
+    const tools = { freeze: async () => frozen, restore: async (/** @type {string} */ s) => void restored.push(s), install: async () => {} }
+    // Atualizou para 0.48: Python novo, limpo; a foto nova é tirada dele.
+    let frozen = 'torch==2.7\n'
+    version('0.48.0')
+    await restoreLibraries(home, { log: () => {}, tools })
+    assert.equal(readFileSync(path.join(work, 'base.txt'), 'utf8'), 'torch==2.7\n')
+    assert.equal(readFileSync(path.join(work, 'base.prev.tag'), 'utf8'), 'v0.47.0', 'a foto do 0.47 fica guardada')
+    // O 0.48 não ligou e o motor voltou ao 0.47 (com as bibliotecas da extensão no Python dele).
+    version('0.47.0')
+    assert.equal(baseFor(home), 'torch==2.6\n', 'a foto do Python que está aqui')
+    restored.length = 0
+    await removeExtension(home, ext, { log: () => {}, step: () => {}, tools })
+    assert.deepEqual(restored, ['torch==2.6\n'], 'antes restaurava a foto do 0.48 no Python do 0.47')
+    // Na abertura seguinte, a conferência também parte da foto limpa do 0.47 (antes tirava a foto do Python sujo).
+    mkdirSync(path.join(home, 'data', 'custom_nodes', ext), { recursive: true })
+    writeFileSync(path.join(home, 'data', 'frames-extensions.json'), JSON.stringify({ installed: { [ext]: { commit: 'a', enabled: true } }, last: ext }))
+    frozen = 'torch==2.6\nkornia==0.7\n'
+    assert.equal(librariesStale(home), true)
+    restored.length = 0
+    await restoreLibraries(home, { log: () => {}, tools })
+    assert.deepEqual(restored, ['torch==2.6\n'])
+    assert.equal(readFileSync(path.join(work, 'base.txt'), 'utf8'), 'torch==2.6\n', 'a foto continua limpa')
+    assert.equal(readFileSync(path.join(work, 'base.tag'), 'utf8'), 'v0.47.0')
+    // Sem foto nenhuma deste Python: não restaura a de outro.
+    version('0.46.0')
+    assert.equal(baseFor(home), null)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('a volta das bibliotecas cai no meio e o motor volta à versão anterior: a foto do motor novo não vira a do antigo', async () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'frames-pending-'))
+  try {
+    const work = path.join(home, 'data', 'extensions')
+    const py = path.join(home, 'engine', '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
+    mkdirSync(path.dirname(py), { recursive: true })
+    writeFileSync(py, '')
+    const version = (/** @type {string} */ v) => writeFileSync(path.join(home, 'engine', 'comfyui_version.py'), `__version__ = "${v}"`)
+    const ext = 'ComfyUI-KJNodes'
+    mkdirSync(path.join(home, 'data', 'custom_nodes', ext), { recursive: true })
+    writeFileSync(path.join(home, 'data', 'custom_nodes', ext, 'requirements.txt'), 'kornia\n')
+    writeFileSync(path.join(home, 'data', 'frames-extensions.json'), JSON.stringify({ installed: { [ext]: { commit: 'a', enabled: true } }, last: ext }))
+    mkdirSync(work, { recursive: true })
+    version('0.47.0')
+    writeFileSync(path.join(work, 'base.txt'), 'torch==2.6\n')
+    writeFileSync(path.join(work, 'base.tag'), 'v0.47.0')
+    /** @type {string[]} */
+    const restored = []
+    let frozen = 'torch==2.7\n'
+    let fail = true
+    const tools = {
+      freeze: async () => frozen,
+      restore: async (/** @type {string} */ s) => void restored.push(s),
+      install: async () => {
+        if (fail) throw new Error('sem internet')
+      },
+    }
+    // Atualizou para 0.48 e a instalação das bibliotecas da extensão caiu: a marca fica "no meio".
+    version('0.48.0')
+    await assert.rejects(restoreLibraries(home, { log: () => {}, tools }), /sem internet/)
+    // O 0.48 não ligou: voltou ao 0.47, cujo Python já tinha as bibliotecas da extensão.
+    version('0.47.0')
+    assert.equal(baseFor(home), 'torch==2.6\n')
+    assert.equal(librariesStale(home), true)
+    fail = false
+    frozen = 'torch==2.6\nkornia==0.7\n'
+    restored.length = 0
+    await restoreLibraries(home, { log: () => {}, tools })
+    assert.deepEqual(restored, ['torch==2.6\n'], 'parte da foto limpa do 0.47, não da do 0.48')
+    assert.equal(readFileSync(path.join(work, 'base.txt'), 'utf8'), 'torch==2.6\n')
+    assert.equal(baseFor(home), 'torch==2.6\n')
+    // Caiu no meio no mesmo motor: na próxima, a foto já é deste Python.
+    fail = true
+    version('0.49.0')
+    frozen = 'torch==2.8\n'
+    await assert.rejects(restoreLibraries(home, { log: () => {}, tools }))
+    fail = false
+    frozen = 'torch==2.8\nkornia==0.7\n'
+    await restoreLibraries(home, { log: () => {}, tools })
+    assert.equal(readFileSync(path.join(work, 'base.txt'), 'utf8'), 'torch==2.8\n', 'a foto limpa tirada antes, não a com a extensão')
   } finally {
     rmSync(home, { recursive: true, force: true })
   }

@@ -139,7 +139,7 @@ export const MAX_RECENT = 4
 
 /**
  * O que o modelo precisa saber além do pedido.
- * @typedef {{ lang: string, open: { title: string, width: number, height: number, kind: 'image' | 'video' } | null, video: boolean, history?: { role: 'person' | 'agent', text: string }[], seen?: boolean, web?: boolean, facts?: Fact[], klein?: boolean, recent?: string[], tags?: boolean, memory?: string[], pins?: Pin[] }} Situation
+ * @typedef {{ lang: string, open: { title: string, width: number, height: number, kind: 'image' | 'video' } | null, video: boolean, history?: { role: 'person' | 'agent', text: string }[], seen?: boolean, web?: boolean, facts?: Fact[], klein?: boolean, recent?: (string | null)[], tags?: boolean, memory?: string[], pins?: Pin[] }} Situation
  *   memory: o que a pessoa pediu para lembrar (vai como dado, não como regra); pins: pinos numerados na imagem aberta
  * @typedef {{ n: number, x: number, y: number }} Pin x e y de 0 a 1, do canto de cima à esquerda
  *   lang: idioma da resposta (nome em inglês, "Portuguese"); open: a imagem aberta na tela; video: o modelo de vídeo está no PC;
@@ -156,7 +156,8 @@ const LIGHT_LIST = LIGHT_NAMES.join('|')
 /** Regras e exemplos para o modelo de texto: curto e concreto, um modelo de 4B segue melhor. @param {Situation} s */
 export function systemPrompt(s) {
   const klein = s.klein !== false
-  const recent = (s.recent ?? []).slice(0, MAX_RECENT)
+  // Resultado apagado fica como null: os outros guardam o número que a pessoa viu ("a terceira" continua r3).
+  const recent = (s.recent ?? []).slice(0, MAX_RECENT).flatMap((r, i) => (r === null ? [] : [`"r${i + 1}" (${r.slice(0, 80)})`]))
   return `You plan work in FramesUI, an app that makes and changes images and videos on this computer.
 Answer with one JSON object and nothing else:
 {"intent": "<what the person wants, in plain English: typos, slang and mixed languages understood>", "reply": "<one short sentence to the person, in ${s.lang}>", "steps": [<steps, in order>]}
@@ -179,7 +180,7 @@ ${s.video || s.open?.kind === 'video' ? `{"tool":"loop","from":<video>,"format":
 ` : ''}{"tool":"carousel","brief":"<the topic, in the person's words>","slides":<3-10>}  an Instagram carousel: opens the Carousel page with the topic (always alone)${klein ? '' : `
 The edit model is not installed: do not use edit, expand, relight, ref or text.`}
 
-<image> is "open" (the image open on screen), the number of an earlier step that made an image (1 is the first step)${recent.length ? `, or a result of your previous request: ${recent.map((r, i) => `"r${i + 1}" (${r.slice(0, 80)})`).join(', ')}` : ''}. <video> is "open" (a video open on screen) or the number of an earlier video step.
+<image> is "open" (the image open on screen), the number of an earlier step that made an image (1 is the first step)${recent.length ? `, or a result of your previous request: ${recent.join(', ')}` : ''}. <video> is "open" (a video open on screen) or the number of an earlier video step.
 ${(s.pins ?? []).length ? `The person put numbered pins on the open image: ${(s.pins ?? []).slice(0, MAX_PINS).map(p => `pin ${p.n} at ${Math.round(p.x * 100)}% from the left and ${Math.round(p.y * 100)}% from the top`).join('; ')}. A change about a pin ("1", "pin 2", "o 1") uses "place":"pin N" with that number.` : ''}
 ${s.open ? `Open on screen now: ${s.open.kind === 'video' ? 'a video' : 'an image'}, ${s.open.width}x${s.open.height}, "${s.open.title.slice(0, 200)}".${s.seen ? ' The open image is attached: look at it to understand the request (what is in it, where things are).' : ''}` : 'Nothing is open on screen now: "open" cannot be used.'}
 ${
@@ -337,6 +338,9 @@ export function readPlan(answer, s) {
     else ask = [...new Set(data.ask.filter((/** @type {unknown} */ a) => typeof a === 'string').map((/** @type {string} */ a) => a.replace(/\s+/g, ' ').trim()))].filter(a => a.length > 0 && a.length <= 80).slice(0, MAX_ASK)
   }
   const recent = (s.recent ?? []).slice(0, MAX_RECENT)
+  // Os números que ainda valem (o resultado apagado fica como null e não pode ser usado).
+  const usable = recent.flatMap((r, i) => (r === null ? [] : [i + 1]))
+  const gaps = usable.length < recent.length
   /** @type {Step[]} */
   const steps = []
   data.steps.slice(0, MAX_STEPS).forEach((/** @type {any} */ raw, /** @type {number} */ i) => {
@@ -358,7 +362,7 @@ export function readPlan(answer, s) {
       // Um passo que parte de si mesmo ("from": 2 no passo 2) só pode querer dizer o anterior: o modelo pequeno erra assim às vezes.
       if (from === i + 1 && i >= 1) from = i
       // "r1" sem nenhum pedido anterior: o modelo quis dizer o passo 1 deste plano.
-      if (typeof from === 'string' && /^r[1-9]$/i.test(from) && !recent.length && Number(from.slice(1)) <= i) from = Number(from.slice(1))
+      if (typeof from === 'string' && /^r[1-9]$/i.test(from) && !usable.length && Number(from.slice(1)) <= i) from = Number(from.slice(1))
       if (from === 'open') {
         if (!s.open) errors.push(`${where}: nothing is open on screen, so "from" cannot be "open".`)
         else if ((s.open.kind === 'video') !== (takes === 'video')) errors.push(takes === 'video' ? `${where}: the open item is an image; "${name}" needs a video.` : `${where}: the open item is a video; "${name}" needs an image.`)
@@ -366,9 +370,12 @@ export function readPlan(answer, s) {
       } else if (typeof from === 'number' && from >= 1 && from <= i) {
         if (TOOLS[steps[from - 1]?.tool]?.makes !== takes) errors.push(`${where}: step ${from} does not make ${takes === 'video' ? 'a video' : 'an image'}.`)
         else return from
-      } else if (typeof from === 'string' && /^r[1-9]$/i.test(from) && Number(from.slice(1)) <= recent.length && takes === 'image') {
+      } else if (typeof from === 'string' && /^r[1-9]$/i.test(from) && usable.includes(Number(from.slice(1))) && takes === 'image') {
         return from.toLowerCase()
-      } else errors.push(`${where}: "from" must be "open"${recent.length && takes === 'image' ? `, "r1" to "r${recent.length}"` : ''} or the number of an earlier step (1 to ${i}).`)
+      } else
+        errors.push(
+          `${where}: "from" must be "open"${usable.length && takes === 'image' ? (gaps ? `, ${usable.map(n => `"r${n}"`).join(', ')}` : `, "r1" to "r${recent.length}"`) : ''} or the number of an earlier step (1 to ${i}).`,
+        )
       return undefined
     }
     if (raw.from !== undefined && raw.from !== null && raw.from !== '') {

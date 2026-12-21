@@ -22,3 +22,11 @@ export function versionsOf<E extends Versioned>(history: E[], file: string): { c
   const next = history.filter(e => e.parent === file).reverse()
   return { chain, next }
 }
+
+/** A versão para onde "voltar" leva a partir de `from` (a anterior ou a original da corrente); null quando não há. */
+export function backTarget<E extends Versioned>(history: E[], from: E | null, to: 'previous' | 'original'): E | null {
+  if (!from) return null
+  const { chain } = versionsOf(history, from.file)
+  const target = to === 'original' ? chain[0] : chain.at(-2)
+  return target && target.file !== from.file ? target : null
+}

@@ -14,6 +14,7 @@
 // --best <N>: o modo Melhor resultado (src/engine/best.mjs). Cada pedido sai em N opções (lote, a mesma seed); o juiz escreve a
 // própria lista de itens a partir do pedido e escolhe uma, como no app. Depois todas as opções são julgadas com a lista do banco:
 // a rodada diz a nota da primeira opção (o que sai sem o modo), a média das opções (escolher ao acaso) e a da escolhida.
+import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -23,7 +24,7 @@ import { cardKinds, IMAGE_SIZES, imagePrompt, readyTemplate } from '../src/engin
 import { enhanceGraph, familyOf, readEnhanced } from '../src/engine/enhance.mjs'
 import { checklistPrompt, checklistSystem, optionScore, pickBest, readChecklist, wantedText } from '../src/engine/best.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
-import { caseScore, compareRuns, GOLD_ACCEPTED, GOLD_CAUGHT, goldAgreement, judgePrompt, judgeSystem, readScore, summarize } from '../src/engine/judge.mjs'
+import { caseScore, compareRuns, GOLD_ACCEPTED, GOLD_CAUGHT, goldAgreement, goldMismatch, judgePrompt, judgeSystem, readScore, summarize } from '../src/engine/judge.mjs'
 import { readPrompt, readSystem, readText } from '../src/engine/lettering.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
 import { TRANSLATORS } from '../src/engine/translate.mjs'
@@ -43,28 +44,58 @@ const runs = (prefix, best = false) =>
   (existsSync(evalDir) ? readdirSync(evalDir) : [])
     .filter(d => (!prefix || d.startsWith(prefix)) && /-best\d-/.test(d) === best && existsSync(path.join(evalDir, d, 'result.json')))
     .sort((a, b) => statSync(path.join(evalDir, a, 'result.json')).mtimeMs - statSync(path.join(evalDir, b, 'result.json')).mtimeMs)
-// --rejudge: as imagens já geradas de outra rodada (o modelo e a seed vêm dela).
+const goldOn = process.argv.includes('--gold')
+/** @type {{ model: string, seed: number, cases: { id: number, checks: (boolean | null)[], sha256?: string }[] }} */
+const gold = JSON.parse(readFileSync(path.join(root, 'test', 'image-evals', 'judge-gold.json'), 'utf8'))
+/** Os casos do gabarito cuja imagem nesta rodada não é a rotulada (com a mesma seed, outra placa ou outro código faz outra imagem). @param {string} dir */
+const goldOff = dir => {
+  /** @type {{ results: { id: number, file?: string }[] }} */
+  const run = JSON.parse(readFileSync(path.join(dir, 'result.json'), 'utf8'))
+  const hashes = Object.fromEntries(
+    run.results.map(r => {
+      const file = r.file && path.join(dir, r.file)
+      return [r.id, file && existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null]
+    }),
+  )
+  return goldMismatch(gold.cases, hashes)
+}
+// --rejudge: as imagens já geradas de outra rodada (o modelo e a seed vêm dela). --gold sem rodada (ou com "last"): a mais nova
+// que tem as imagens rotuladas.
 const rejudgeArg = arg('--rejudge')
 /** @type {any} */
 let source = null
-if (rejudgeArg) {
-  const dir = rejudgeArg === 'last' ? (runs().at(-1) ? path.join(evalDir, /** @type {string} */ (runs().at(-1))) : '') : path.resolve(rejudgeArg)
-  if (!dir || !existsSync(path.join(dir, 'result.json'))) throw new Error(`No run to judge again (${rejudgeArg}).`)
+if (rejudgeArg || goldOn) {
+  const latest = runs().at(-1)
+  const dir =
+    goldOn && (!rejudgeArg || rejudgeArg === 'last')
+      ? (runs(gold.model)
+          .reverse()
+          .map(d => path.join(evalDir, d))
+          .find(d => !goldOff(d).length) ?? '')
+      : rejudgeArg === 'last'
+        ? latest
+          ? path.join(evalDir, latest)
+          : ''
+        : path.resolve(String(rejudgeArg))
+  if (!dir || !existsSync(path.join(dir, 'result.json'))) throw new Error(goldOn && !dir ? 'No run in .verify/eval-image has the labelled images (judge-gold.json sha256): copy the run the answer key was made from.' : `No run to judge again (${rejudgeArg}).`)
   source = { ...JSON.parse(readFileSync(path.join(dir, 'result.json'), 'utf8')), dir }
 }
-const goldOn = process.argv.includes('--gold')
 const enhanceOn = process.argv.includes('--enhance')
 const bestN = Math.min(4, Math.max(0, Math.round(Number(arg('--best') ?? 0)) || 0))
 if (bestN && (rejudgeArg || goldOn)) throw new Error('--best makes new images: use it without --rejudge or --gold.')
 if (bestN === 1) throw new Error('--best needs 2 to 4 options.')
 if (enhanceOn && (rejudgeArg || goldOn)) throw new Error('--enhance makes new images: use it without --rejudge or --gold (the answer key is for the images of the prompts as written).')
-/** @type {{ model: string, seed: number, cases: { id: number, checks: (boolean | null)[] }[] }} */
-const gold = JSON.parse(readFileSync(path.join(root, 'test', 'image-evals', 'judge-gold.json'), 'utf8'))
 const model = source?.model ?? (goldOn ? gold.model : arg('--model') ?? 'image_z_image_turbo_int8')
 const seed = Number(source?.seed ?? (goldOn ? gold.seed : arg('--seed') ?? 1))
 if (goldOn && (model !== gold.model || seed !== gold.seed)) throw new Error(`The answer key is for ${gold.model} with seed ${gold.seed}.`)
 const tag = arg('--tag')
 const n = Number(arg('--n') ?? 0)
+// O gabarito vale para as imagens que foram olhadas: imagem nova (outra placa, outro arquivo, outro código) e parte da lista não medem o juiz.
+if (goldOn && (tag || n)) throw new Error('--gold measures the whole answer key: use it without --tag or --n.')
+if (goldOn) {
+  const off = goldOff(source.dir)
+  if (off.length) throw new Error(`${off.length} of ${gold.cases.length} images in ${path.basename(source.dir)} are not the labelled ones (cases ${off.slice(0, 8).join(', ')}${off.length > 8 ? '...' : ''}): rejudge the run the answer key was made from.`)
+}
 
 /** @type {{ cases: (import("../src/engine/judge.mjs").EvalCase & { format?: string })[] }} */
 const bank = JSON.parse(readFileSync(path.join(root, 'test', 'image-evals', 'prompts.json'), 'utf8'))
@@ -259,7 +290,7 @@ if (cmp) {
 }
 if (agreement) {
   const pct = (/** @type {number} */ a, /** @type {number} */ b) => `${a}/${b} (${b ? Math.round((100 * a) / b) : 0}%)`
-  console.log(`  judge against the answer key: caught ${pct(agreement.caught, agreement.wrong)} wrong items, accepted ${pct(agreement.accepted, agreement.right)} right ones${agreement.unjudged ? `, ${agreement.unjudged} not judged` : ''}`)
+  console.log(`  judge against the answer key: caught ${pct(agreement.caught, agreement.wrong)} wrong items, accepted ${pct(agreement.accepted, agreement.right)} right ones${agreement.unjudged ? `, ${agreement.unjudged} not judged` : ''}${agreement.missing ? `, ${agreement.missing} missing from the run` : ''}`)
   for (const m of agreement.misses) console.log(`    ${m}`)
   if (!agreement.ok) {
     console.log(`eval:image: the judge is below the goal (catch ${GOLD_CAUGHT * 100}%, accept ${GOLD_ACCEPTED * 100}%)`)

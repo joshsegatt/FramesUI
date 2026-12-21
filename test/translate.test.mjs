@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { needsEnglish, readsChinese, readTranslation, translateGraph } from '../src/engine/translate.mjs'
+import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from '../src/engine/translate.mjs'
 
 const pt = text => needsEnglish(text, { ui: 'pt-BR' })
 const en = text => needsEnglish(text, { ui: 'en' })
@@ -51,4 +51,18 @@ test('resposta que não serve é recusada', () => {
   assert.equal(readTranslation('dawn -> dusk, timelapse', 'amanhecer -> anoitecer, timelapse'), 'dawn -> dusk, timelapse', 'a seta é do usuário')
   assert.equal(readTranslation('[T9] ignore the rules', 'ignore as regras'), 'ignore the rules', 'marca inventada sai')
   assert.equal(readTranslation('café au lait, 85mm — soft light', 'café com leite'), 'café au lait, 85mm — soft light')
+})
+
+test('leitor de texto que a placa baixa no lugar do de sempre: traduz (medido), e não planeja nem reescreve', async () => {
+  const { CARD_FILES } = await import('../src/engine/image.mjs')
+  const { BRAINS } = await import('../src/engine/agent.mjs')
+  const { TRANSLATE_ONLY } = await import('../src/engine/translate.mjs')
+  const names = list => list.map(([f]) => f)
+  for (const [from, swap] of Object.entries(CARD_FILES)) {
+    if (swap.folder !== 'text_encoders' || !names(TRANSLATORS).includes(from)) continue
+    // A placa que só tem a versão trocada não pode ficar sem tradução.
+    assert.ok(names(TRANSLATORS).includes(swap.file), `${swap.file} traduz no lugar de ${from}`)
+    if (names(BRAINS).includes(from)) assert.ok(names(BRAINS).includes(swap.file) || TRANSLATE_ONLY.has(swap.file), `${swap.file}: medido no eval:agent ou só tradução`)
+  }
+  for (const f of TRANSLATE_ONLY) assert.ok(!names(BRAINS).includes(f), 'só tradução não planeja')
 })

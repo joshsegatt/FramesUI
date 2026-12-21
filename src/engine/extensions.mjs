@@ -3,7 +3,7 @@
 // impressão digital; o motor liga só as que o usuário ligou; o PyTorch nunca é trocado; dá para voltar atrás.
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -296,9 +296,9 @@ export async function installExtension(home, id, { log, step, hosts = [HOST], fe
 /**
  * Remove uma extensão: apaga a pasta, volta as bibliotecas do motor à foto de antes da primeira extensão
  * e reinstala só as bibliotecas das que continuam.
- * @param {string} home @param {string} id @param {{ log: (line: string) => void, step: (text: string) => void }} opts
+ * @param {string} home @param {string} id @param {{ log: (line: string) => void, step: (text: string) => void, tools?: { restore: (s: string) => Promise<void>, install: (reqs: string[], pins: string) => Promise<void> } }} opts
  */
-export async function removeExtension(home, id, { log, step }) {
+export async function removeExtension(home, id, { log, step, tools: given }) {
   byId(id)
   const { nodes, work } = paths(home)
   const state = readExtensions(home)
@@ -306,11 +306,12 @@ export async function removeExtension(home, id, { log, step }) {
   delete state.installed[id]
   if (state.last === id) state.last = null
   writeExtensions(home, state)
-  const base = path.join(work, 'base.txt')
-  if (!existsSync(base)) return
+  // A foto do Python que está aqui: depois de o motor voltar à versão anterior, a de antes da atualização. Sem foto dele, nada é
+  // restaurado agora (a de outro Python estragaria este); a conferência da próxima abertura acerta (librariesStale).
+  const original = baseFor(home)
+  if (original === null) return
   step(tr("Restoring the engine's libraries"))
-  const tools = await pythonTools(home, log)
-  const original = readFileSync(base, 'utf8')
+  const tools = given ?? (await pythonTools(home, log))
   await tools.restore(original)
   for (const other of Object.keys(state.installed)) {
     const dir = path.join(nodes, other)
@@ -332,13 +333,42 @@ const installedVersion = home => engineVersion(enginePaths(home).engine) ?? ''
 // Enquanto as bibliotecas voltam, a versão gravada é esta marca: se o app fechar no meio, a próxima abertura tenta de novo,
 // partindo da foto já refeita (o Python, a essa altura, tem parte das bibliotecas das extensões).
 const PENDING = 'pending'
+// A marca leva a versão do motor da foto: depois de uma volta caída no meio e de o motor voltar à versão anterior, a foto não é
+// deste Python (a de antes de app sem a versão na marca: PENDING sozinho).
+const pendingOf = (/** @type {string} */ version) => `${PENDING}:${version}`
+const isPending = (/** @type {string} */ tag) => tag === PENDING || tag.startsWith(`${PENDING}:`)
 
-/** Grava a foto das bibliotecas do motor sem extensões e a versão do motor em que foi tirada. @param {string} home @param {string} freeze @param {string} [tag] */
+/**
+ * Grava a foto das bibliotecas do motor sem extensões e a versão do motor em que foi tirada. A foto de outra versão vai para
+ * base.prev: se o motor novo não ligar e voltar ao anterior, a foto dele ainda está aqui (baseFor).
+ * @param {string} home @param {string} freeze @param {string} [tag]
+ */
 function saveBase(home, freeze, tag = installedVersion(home)) {
   const { work } = paths(home)
   mkdirSync(work, { recursive: true })
+  const [base, baseTag] = [path.join(work, 'base.txt'), path.join(work, 'base.tag')]
+  const old = existsSync(baseTag) ? readFileSync(baseTag, 'utf8').trim() : ''
+  if (old && !isPending(old) && old !== tag && existsSync(base)) {
+    copyFileSync(base, path.join(work, 'base.prev.txt'))
+    writeFileSync(path.join(work, 'base.prev.tag'), old)
+  }
   writeFileSync(path.join(work, 'base.txt'), freeze)
   writeFileSync(path.join(work, 'base.tag'), tag)
+}
+
+/**
+ * A foto das bibliotecas do Python do motor instalado agora: a atual quando é dele (ou sem versão gravada, de antes desta versão do
+ * app), a anterior quando o motor voltou para a versão de antes; null quando não há foto dele.
+ * @param {string} home @returns {string | null}
+ */
+export function baseFor(home) {
+  const { work } = paths(home)
+  const read = (/** @type {string} */ name) => (existsSync(path.join(work, name)) ? readFileSync(path.join(work, name), 'utf8') : null)
+  const now = installedVersion(home)
+  const tag = read('base.tag')?.trim()
+  if (read('base.txt') !== null && (tag === undefined || tag === now || tag === pendingOf(now))) return read('base.txt')
+  if (read('base.prev.tag')?.trim() === now && read('base.prev.txt') !== null) return read('base.prev.txt')
+  return null
 }
 
 /**
@@ -379,22 +409,31 @@ export function noteLibraries(home) {
 /**
  * Depois de atualizar o motor: foto nova das bibliotecas (o Python novo ainda está limpo) e as bibliotecas de cada
  * extensão instalada de volta, com o PyTorch travado. A versão só é gravada no fim.
- * @param {string} home @param {{ log: (line: string) => void }} opts
+ * @param {string} home @param {{ log: (line: string) => void, tools?: { freeze: () => Promise<string>, restore: (s: string) => Promise<void>, install: (reqs: string[], pins: string) => Promise<void> } }} opts
  */
-export async function restoreLibraries(home, { log }) {
+export async function restoreLibraries(home, { log, tools: given }) {
   const { nodes, work } = paths(home)
-  const tools = await pythonTools(home, log)
+  const tools = given ?? (await pythonTools(home, log))
   const tagFile = path.join(work, 'base.tag')
   const baseFile = path.join(work, 'base.txt')
   const tag = existsSync(tagFile) ? readFileSync(tagFile, 'utf8').trim() : ''
+  const now = installedVersion(home)
+  const prevFile = path.join(work, 'base.prev.tag')
+  const prevTag = existsSync(prevFile) ? readFileSync(prevFile, 'utf8').trim() : ''
   let clean
-  if (tag === PENDING) clean = readFileSync(baseFile, 'utf8') // a volta caiu no meio: a foto já é a deste Python
-  else if (existsSync(baseFile) && tag === installedVersion(home)) {
+  // A volta caiu no meio neste mesmo Python: a foto já é a dele. (Marca antiga, sem versão: só se a anterior não for deste motor.)
+  if (tag === pendingOf(now) || (tag === PENDING && prevTag !== now)) clean = readFileSync(baseFile, 'utf8')
+  else if (existsSync(baseFile) && tag === now) {
     // O mesmo Python, com bibliotecas de extensões que saíram no outro motor: volta à foto antes de reinstalar.
     clean = readFileSync(baseFile, 'utf8')
     await tools.restore(clean)
+  } else if (prevTag === now) {
+    // O motor voltou à versão de antes (o novo não ligou): este Python já tinha as bibliotecas das extensões, e a foto limpa dele é
+    // a anterior. Tirar a foto agora a sujaria com elas.
+    clean = readFileSync(path.join(work, 'base.prev.txt'), 'utf8')
+    await tools.restore(clean)
   } else clean = await tools.freeze() // Python novo (outra versão ou o outro motor pela primeira vez): ainda limpo
-  saveBase(home, clean, PENDING)
+  saveBase(home, clean, pendingOf(now))
   const present = presentIds(home)
   for (const id of present) await tools.install(requirementsOf(path.join(nodes, id)), protectedPins(clean))
   saveBase(home, clean)

@@ -152,10 +152,18 @@ export const ENGINE_TAG = ENGINES.comfy.tag
 
 /**
  * O que identifica o motor no histórico, no log e no diagnóstico: a versão pura no ComfyUI (como sempre foi) e
- * frames-<versão> no Frames Engine.
- * @param {EngineKind} [kind]
+ * frames-<versão> no Frames Engine. A versão é a instalada quando o app a conhece (a pedida pode não ter ligado e o motor ter
+ * voltado à de antes, ou o ComfyUI de reserva não ser atualizado); sem ela, a pedida.
+ * @param {EngineKind} [kind] @param {string} [version]
  */
-export const engineId = (kind = engineKind()) => (kind === 'comfy' ? ENGINES.comfy.tag : `frames-${ENGINES.frames.tag}`)
+export const engineId = (kind = engineKind(), version = ENGINES[kind].tag) => (kind === 'comfy' ? version : `frames-${version}`)
+
+/**
+ * O motor no diagnóstico: o que está no disco e, quando não é a versão pedida, a pedida ao lado.
+ * @param {EngineKind} kind @param {string | null} installed a de `engineVersion`
+ */
+export const engineLabel = (kind, installed) =>
+  installed ? `${engineId(kind, installed)}${installed !== ENGINES[kind].tag ? ` (wanted ${ENGINES[kind].tag})` : ''}` : `${engineId(kind)} (not installed)`
 // Sem uv no PC: o uv oficial, versão fixada (instala o Python e as bibliotecas do motor).
 export const UV_VERSION = '0.11.7'
 /** O pacote do uv para o sistema: zip no Windows, .tar.gz (com uma pasta dentro) no Linux. @param {NodeJS.Platform} [platform] */
