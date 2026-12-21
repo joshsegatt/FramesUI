@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { CAMERAS, checkPlacePrompt, checkPlaceSystem, clipEndPrompt, DRIFT_NEGATIVE, LOOK_KEYS, LOOKS, readPlaceCheck, restyle, settingText, SIZES } from '../src/engine/director.mjs'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { unsafeScene } from '../src/engine/carousel.mjs'
-import { castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, placeText, readDirector, readShotCheck, stillPrompt } from '../src/engine/director.mjs'
+import { strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, placeText, readDirector, readShotCheck, stillPrompt } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
@@ -264,6 +264,17 @@ test('elementos: o salvo é conferido, e o roteiro fica com a ficha salva do per
   assert.equal(kept.cast[0].id, 'c1', 'o id do filme continua')
 })
 
+test('elementos: personagem salvo antes da ficha volta sem ficha, não com a que o roteiro novo inventou', () => {
+  const plan = readDirector(JSON.stringify(good), { seconds: 12 }).plan
+  assert.ok(plan.cast[0].traits?.hair, 'o roteiro novo escreveu a ficha')
+  const kept = keepSaved(plan, [{ kind: 'cast', name: 'Mara', look: 'the saved Mara' }])
+  assert.equal(kept.cast[0].look, 'the saved Mara')
+  assert.equal(kept.cast[0].traits, undefined)
+  assert.ok(!('traits' in kept.cast[0]))
+  assert.doesNotMatch(describe(kept.cast[0], ['face', 'hair', 'outfit']), /chin-length bob|spacesuit/)
+  assert.deepEqual(keepSaved(plan, []).cast[0].traits, plan.cast[0].traits, 'sem elemento salvo, nada muda')
+})
+
 test('ficha: altura em polegadas quebra o JSON, e o erro diz ao modelo o que consertar', () => {
   const answer = JSON.stringify(good).replace('"face":', '"body":"slim, 5\'2"","face":')
   const r = readDirector(answer, { seconds: 12 })
@@ -371,4 +382,25 @@ test('lugar: o modelo que vê olha um quadro de um vídeo sem arquivo novo (Load
   assert.deepEqual(g.see2, { class_type: 'ImageFromBatch', inputs: { image: ['parts2', 0], batch_index: 96, length: 1 } })
   assert.deepEqual(g.write.inputs['images.image2'], ['small2', 0])
   assert.equal(g.small2.inputs.megapixels, 0.5)
+})
+
+test('lugar: o vídeo que saiu do lugar fica marcado no filme, entre uma rodada e outra, até ser trocado', () => {
+  // Plano 0 continua no 1; o vídeo v0 saiu do lugar duas vezes (a tela guarda o arquivo em strayed).
+  const d = { ...desk(), clips: ['v0', null, 'v2', 'v3'], frames: ['f0', null, 'f2', 'f3'], strayed: ['v0', null, null, null] }
+  assert.equal(strayedBefore(d, 1), true, 'o plano 1 ganha quadro novo, não o último quadro de v0')
+  assert.equal(strayedBefore(d, 0), false)
+  assert.equal(strayedBefore(d, 2), false)
+  // O vídeo do plano 0 foi refeito e passou: a marca de antes não vale mais.
+  assert.equal(strayedBefore({ ...d, clips: ['v0b', null, 'v2', 'v3'] }, 1), false)
+  assert.equal(strayedBefore({ ...d, clips: [null, null, 'v2', 'v3'] }, 1), false)
+  // Filme salvo antes da marca.
+  const { strayed: _, ...old } = d
+  assert.equal(strayedBefore(old, 1), false)
+  assert.ok(!('strayed' in moveShot(old, 2, 3)), 'filme sem a marca continua sem ela')
+  // Mexer na mesa leva a marca junto com o plano, e ela sai com o vídeo.
+  const moved = moveShot(d, 2, 3)
+  assert.deepEqual(moved.strayed, ['v0', null, null, null])
+  assert.equal(strayedBefore(moved, 1), true)
+  assert.deepEqual(editShot(d, 0, { action: 'outra' }).strayed, [null, null, null, null])
+  assert.deepEqual(restyle({ ...d, sheets: {}, plan: { ...d.plan, look: 'old', cast: [] } }, 'new look').strayed, [null, null, null, null])
 })

@@ -30,7 +30,7 @@ import {
 } from '@phosphor-icons/react'
 import { Studio, type StudioKey } from './Studio'
 import { newRun, type Run } from './queue'
-import { CAMERAS, dropShot, duplicateShot, editShot, FILM_FORMATS, LOOK_KEYS, LOOKS, MAX_FILM, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS } from '../engine/director.mjs'
+import { CAMERAS, strayedBefore, dropShot, duplicateShot, editShot, FILM_FORMATS, LOOK_KEYS, LOOKS, MAX_FILM, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS } from '../engine/director.mjs'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { Camera, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmPlan, ShotSize, Trait } from './frames.d.ts'
@@ -258,8 +258,6 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     setError('')
     setMaking([mk(id, 'clips')], true)
     try {
-      /** Planos cujo vídeo saiu do lugar nesta rodada: o seguinte não continua dele. */
-      const drifted = new Set<number>()
       for (let i = 0; i < doc.plan.shots.length; i++) {
         const d = docNow(id)
         if (!d) return
@@ -267,7 +265,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         const key = mk(id, `clip${i}`)
         setMaking([key], true)
         let frame = d.frames[i]
-        if (continues(d.plan, i) && drifted.has(i - 1)) {
+        // O vídeo de antes saiu do lugar (nesta rodada ou numa de antes): o seguinte não continua dele.
+        if (continues(d.plan, i) && strayedBefore(d, i)) {
           await makeFrame(d, i, newSeed())
           frame = docNow(id)?.frames[i] ?? null
           setMaking([key], true)
@@ -290,10 +289,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           patch(id, x => (x.plan.shots[i].after === 'continue' && i + 1 < x.clips.length ? { ...x, clips: setAt(setAt(x.clips, i, e.file), i + 1, null), frames: setAt(x.frames, i + 1, null), film: undefined } : { ...x, clips: setAt(x.clips, i, e.file), film: undefined }))
           const check = d.sheets[d.plan.shots[i].place] ? await window.api.directorCheck({ plan: d.plan, shot: i, clip: e.file, sheets: d.sheets }).catch(() => null) : null
           if (check?.ok !== false || docNow(id)?.clips[i] !== e.file) break
-          if (attempt === 1) {
-            drifted.add(i)
-            patch(id, x => (x.clips[i] === e.file ? { ...x, odd: setAt(x.odd, i, tr('The video leaves the place: {0}', check.why)) } : x))
-          }
+          if (attempt === 1)
+            patch(id, x => (x.clips[i] === e.file ? { ...x, odd: setAt(x.odd, i, tr('The video leaves the place: {0}', check.why)), strayed: setAt(x.strayed ?? x.clips.map(() => null), i, e.file) } : x))
         }
         setMaking([key], false)
       }
