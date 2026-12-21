@@ -144,12 +144,12 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     window.api.films().then(setSaved, () => {})
     window.api.elements().then(setElements, () => {})
   }, [doc])
-  useEffect(() => setPick({ kind: 'film' }), [doc?.id])
 
   // Os filmes de hoje são todos do Cinema, o único studio pronto. O filme que sai da tela fica na prateleira (shelf).
   const shelve = () => work.doc && shelf.set(work.doc.id, work.doc)
   const open = (next: FilmDoc | null) => {
     shelve()
+    setPick({ kind: 'film' })
     setWork(w => ({ ...w, doc: next && (shelf.get(next.id) ?? next), studio: next ? 'cinema' : w.studio, dirty: false }))
   }
   const home = () => {
@@ -203,6 +203,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         }
       setWork(w => ({ ...w, dirty: true, doc: { id: newId(), idea: idea.trim(), format, seconds, plan, sheets, elements: linked, frames: Array(n).fill(null), odd: Array(n).fill(null), clips: Array(n).fill(null), seed: newSeed() } }))
       setPicked([])
+      setPick({ kind: 'film' })
     } catch (err) {
       setError(message(err))
     } finally {
