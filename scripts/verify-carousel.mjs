@@ -64,8 +64,17 @@ try {
 
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
   await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Carrossel'); if (!b) throw new Error('Item da lateral sumiu: Carrossel'); b.click() })()`)
-  await waitFor('página do carrossel', `document.querySelector('.page.carousel h1')?.innerText === 'Carrossel'`, 10)
+  await waitFor('página do carrossel', `!!document.querySelector('.page.carousel.carousel-home .studio-hero h1') && document.querySelectorAll('.cr-card').length === 9`, 10)
   if (await js(`!document.querySelector('.carousel-start')`)) throw new Error('O FLUX.2 Klein não está no PC: a prova precisa dele.')
+  // Os modelos prontos: escolher um na galeria marca o cartão e muda a ficha da barra; Automático, na janela, volta.
+  const chip = `document.querySelector('.carousel-composer .studio-chip strong')?.innerText`
+  fail(await js(`${chip} === 'Automático'`), 'O Carrossel deveria começar no modelo Automático.')
+  await js(`document.querySelectorAll('.cr-card')[1].click()`)
+  await waitFor('modelo escolhido', `${chip} === 'Pôster' && document.querySelectorAll('.cr-card')[1].getAttribute('aria-pressed') === 'true'`, 5)
+  await js(`document.querySelector('.carousel-composer .studio-chip').click()`)
+  await waitFor('janela dos modelos', `document.querySelectorAll('.cr-picker[open] .studio-tile').length === 10`, 5)
+  await js(`document.querySelector('.cr-picker[open] .studio-tile').click()`)
+  await waitFor('Automático de volta', `${chip} === 'Automático' && !document.querySelector('.cr-picker[open]')`, 5)
   await shot('100-carrossel')
 
   // 1. Kit da marca: a cor de destaque e um logo (um PNG feito na página), guardados para todo carrossel.
@@ -91,7 +100,7 @@ try {
 
   // O tema e 10 slides; o formato padrão é o do feed (4:5).
   await setValue(`document.querySelector('.carousel-start textarea')`, '10 dicas para regar plantas no verão, para uma loja de jardinagem')
-  await js(`(async () => { const st = document.querySelector('.carousel-start .stepper'); if (!st) throw new Error('O número de slides sumiu.'); const [less, more] = st.querySelectorAll('button'); const now = () => Number(st.querySelector('output').textContent); for (let i = 0; i < 30 && now() !== 10; i++) { (now() > 10 ? less : more).click(); await new Promise(r => setTimeout(r, 30)) } if (now() !== 10) throw new Error('Não chegou a 10 slides.') })()`)
+  await js(`(async () => { const st = document.querySelector('.carousel-start .stepper'); if (!st) throw new Error('O número de slides sumiu.'); const [less, more] = st.querySelectorAll('button'); const now = () => parseInt(st.querySelector('output').textContent, 10); for (let i = 0; i < 30 && now() !== 10; i++) { (now() > 10 ? less : more).click(); await new Promise(r => setTimeout(r, 30)) } if (now() !== 10) throw new Error('Não chegou a 10 slides.') })()`)
   fail(await js(`[...document.querySelectorAll('.carousel-start .tabs button')].find(b => b.getAttribute('aria-pressed') === 'true')?.innerText === '4:5'`), 'O formato padrão deveria ser 4:5.')
   const before = readHistory().length
   await click('.carousel-start .btn.primary', '/Planejar/')
@@ -214,7 +223,7 @@ try {
   await click('.carousel > header .btn', '/Novo carrossel/')
   await waitFor('começo', `!!document.querySelector('.carousel-start')`, 10)
   await setValue(`document.querySelector('.carousel-start textarea')`, 'uma caminhada pela praia ao amanhecer, das dunas até o píer')
-  await js(`(async () => { const st = document.querySelector('.carousel-start .stepper'); if (!st) throw new Error('O número de slides sumiu.'); const [less, more] = st.querySelectorAll('button'); const now = () => Number(st.querySelector('output').textContent); for (let i = 0; i < 30 && now() !== 4; i++) { (now() > 4 ? less : more).click(); await new Promise(r => setTimeout(r, 30)) } if (now() !== 4) throw new Error('Não chegou a 4 slides.') })()`)
+  await js(`(async () => { const st = document.querySelector('.carousel-start .stepper'); if (!st) throw new Error('O número de slides sumiu.'); const [less, more] = st.querySelectorAll('button'); const now = () => parseInt(st.querySelector('output').textContent, 10); for (let i = 0; i < 30 && now() !== 4; i++) { (now() > 4 ? less : more).click(); await new Promise(r => setTimeout(r, 30)) } if (now() !== 4) throw new Error('Não chegou a 4 slides.') })()`)
   await js(`(() => { const l = [...document.querySelectorAll('.carousel-start .carousel-check')].find(l => /anorama/.test(l.innerText)); if (!l) throw new Error('A opção do panorama sumiu.'); l.querySelector('input').click() })()`)
   await click('.carousel-start .btn.primary', '/Planejar/')
   await waitFor('plano do panorama', `document.querySelectorAll('.carousel-list > li').length === 4 || !!document.querySelector('.carousel .error')`, 240)

@@ -9,6 +9,9 @@ import { newRun, type Run } from './queue'
 import { drawSlide, fontsReady, loadBitmap, overlayBytes, slideBytes, type Font, type SlideArt } from './carousel/render'
 import { CAROUSEL_FORMATS, LOGO_CORNERS, MAX_ITEMS, MAX_PANORAMA, MAX_SLIDES, MAX_TAGS, MIN_SLIDES, PANORAMA_OPTIONS, TEXT_ROLES } from '../engine/carousel.mjs'
 import { msg, num, tr, trn } from '../i18n.mjs'
+import { CAROUSEL_TEMPLATES, templateOf } from '../engine/carousel-templates.mjs'
+import { CarouselEntry, TemplatePicker, TemplateSlide } from './carousel/Entry'
+import { Chip, reduced } from './StudioKit'
 import { FileButton } from './FileButton'
 import type { BrandKit, CarouselDoc, CarouselFormat, CarouselSlide, EditInfo, Entry, RefKind, SlideRole, TypeTheme } from './frames.d.ts'
 
@@ -44,10 +47,15 @@ const FONTS: { id: Font; name: string }[] = [
   { id: 'bold', name: msg('Bold') },
   { id: 'elegant', name: msg('Elegant') },
   { id: 'editorial', name: msg('Editorial') },
+  // As dos modelos prontos (carousel-templates.mjs): dá para trocar para elas, e o kit da marca fica com as cinco de antes.
+  { id: 'luxe', name: msg('Refined') },
+  { id: 'paper', name: msg('Notebook') },
+  { id: 'tech', name: msg('Technical') },
 ]
+const KIT_FONTS = FONTS.slice(0, 5)
 /** A tipografia do plano (e do kit) na fonte do slide: moderna e clássica são as de antes. */
 const FONT_OF: Record<TypeTheme, Font> = { modern: 'geist', classic: 'serif', bold: 'bold', elegant: 'elegant', editorial: 'editorial' }
-const THEME_OF: Record<Font, TypeTheme> = { geist: 'modern', serif: 'classic', bold: 'bold', elegant: 'elegant', editorial: 'editorial' }
+const THEME_OF: Record<string, TypeTheme> = { geist: 'modern', serif: 'classic', bold: 'bold', elegant: 'elegant', editorial: 'editorial' }
 const CORNER_NAMES = { 'top-left': msg('Top left'), 'top-right': msg('Top right'), 'bottom-left': msg('Bottom left'), 'bottom-right': msg('Bottom right') }
 const textOnly = (role: SlideRole) => (TEXT_ROLES as string[]).includes(role)
 const newId = () => crypto.randomUUID().slice(0, 12)
@@ -145,7 +153,7 @@ function SlideCanvas({ slide, doc, brand, width, label, at }: { slide: CarouselS
       live = false
       clearTimeout(t)
     }
-  }, [slide, doc.font, doc.handle, doc.format, doc.counter, doc.slides.length, doc.slides.indexOf(slide), cover, brand, cw, ch, w, h]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [slide, doc.font, doc.template, doc.handle, doc.format, doc.counter, doc.slides.length, doc.slides.indexOf(slide), cover, brand, cw, ch, w, h]) // eslint-disable-line react-hooks/exhaustive-deps
   return <canvas ref={ref} width={cw} height={ch} style={{ width }} aria-label={label} role="img" />
 }
 
@@ -168,6 +176,7 @@ function artOf(slide: CarouselSlide, doc: CarouselDoc, image: ImageBitmap | null
     total: doc.slides.length,
     counter: doc.counter !== false,
     brand,
+    style: templateOf(doc.template)?.style ?? null,
   }
 }
 /**
@@ -175,7 +184,7 @@ function artOf(slide: CarouselSlide, doc: CarouselDoc, image: ImageBitmap | null
  * imagem parada até fazer de novo).
  */
 const videoKey = (slide: CarouselSlide, doc: CarouselDoc, brand: Brand) =>
-  JSON.stringify([slide.role, slide.headline, slide.body, slide.items, slide.stat, slide.columns, slide.place, doc.font, doc.handle, doc.counter, doc.slides.length, doc.slides.indexOf(slide), brand && [brand.accent, brand.background, brand.text, brand.corner, brand.logo?.length]])
+  JSON.stringify([slide.role, slide.headline, slide.body, slide.items, slide.stat, slide.columns, slide.place, doc.font, ...(doc.template ? [doc.template] : []), doc.handle, doc.counter, doc.slides.length, doc.slides.indexOf(slide), brand && [brand.accent, brand.background, brand.text, brand.corner, brand.logo?.length]])
 /** O vídeo do slide, se ainda vale (feito com o texto de agora e ainda no Histórico). */
 const freshVideo = (slide: CarouselSlide, doc: CarouselDoc, brand: Brand, has: (file: string) => boolean) => (slide.video && slide.videoKey === videoKey(slide, doc, brand) && has(slide.video) ? slide.video : null)
 
@@ -224,8 +233,8 @@ function BrandPanel({ kit, onChange }: { kit: BrandKit; onChange: (kit: BrandKit
       <div className="carousel-options">
         <label className="field">
           <span>{tr('Typeface')}</span>
-          <select value={FONT_OF[kit.type]} onChange={e => onChange({ ...kit, type: THEME_OF[e.target.value as Font] })}>
-            {FONTS.map(f => (
+          <select value={FONT_OF[kit.type]} onChange={e => onChange({ ...kit, type: THEME_OF[e.target.value] })}>
+            {KIT_FONTS.map(f => (
               <option key={f.id} value={f.id}>
                 {tr(f.name)}
               </option>
@@ -272,6 +281,21 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
   const [count, setCount] = useState(6)
   const [panorama, setPanorama] = useState(false)
   const slides = Math.min(count, panorama ? MAX_PANORAMA : MAX_SLIDES)
+  // O modelo pronto da série ('auto': o plano escolhe a tipografia e o visual, como antes) e a janela de escolher.
+  const [template, setTemplate] = useState('auto')
+  const [picking, setPicking] = useState(false)
+  const chosen = templateOf(template)
+  const ideaBox = useRef<HTMLTextAreaElement>(null)
+  /** Escolhe o modelo: o Panorama liga o panorama, os outros desligam o que o Panorama ligou. */
+  const useTemplate = (id: string, focus = false) => {
+    const t = templateOf(id)
+    setTemplate(t ? t.id : 'auto')
+    setPanorama(p => (t?.panorama ? true : templateOf(template)?.panorama ? false : p))
+    if (focus) {
+      ideaBox.current?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' })
+      ideaBox.current?.focus({ preventScroll: true })
+    }
+  }
   // O Agente mandou um tema: abre o começo com ele (um carrossel aberto fica aberto; o tema espera em "Novo carrossel").
   useEffect(() => {
     if (!start) return
@@ -332,7 +356,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     setBusy('plan')
     setError('')
     try {
-      const p = await window.api.carouselPlan({ brief: brief.trim(), slides, format, anchors: anchor ? [anchor.kind] : [], panorama })
+      const p = await window.api.carouselPlan({ brief: brief.trim(), slides, format, anchors: anchor ? [anchor.kind] : [], panorama, ...(chosen ? { template: chosen.id } : {}) })
       const next: CarouselDoc = {
         id: newId(),
         title: p.title,
@@ -341,12 +365,16 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
         caption: p.caption,
         hashtags: p.hashtags,
         look: p.look,
-        slides: p.slides.map(s => ({ ...s, id: newId() })),
+        // O modelo que põe o título da capa em cima (Agência) pede a imagem da capa com o vazio em cima.
+        slides: p.slides.map((s, i) => ({ ...s, id: newId(), ...(i === 0 && chosen?.style.coverPlace ? { place: chosen.style.coverPlace } : {}),
+          // Com modelo pronto, a chamada final fecha com a foto da capa: não gasta uma imagem.
+          ...(chosen && s.role === 'cta' && !panorama ? { scene: '' } : {}) })),
         seed: newSeed(),
         handle: '',
-        // Com o kit da marca, a tipografia dele; sem, a que o modelo escolheu pelo tema.
-        font: kit ? FONT_OF[kit.type] : FONT_OF[p.type] ?? 'geist',
-        ...(kit ? { brand: true } : {}),
+        // Com um modelo pronto, a tipografia e as cores dele (o kit da marca fica desligado e liga no carrossel, se a pessoa
+        // quiser); sem modelo, com o kit, a tipografia dele; sem nada, a que o plano escolheu pelo tema.
+        font: chosen ? chosen.font : kit ? FONT_OF[kit.type] : (FONT_OF[p.type] ?? 'geist'),
+        ...(chosen ? { template: chosen.id } : kit ? { brand: true } : {}),
         ...(panorama ? { panorama: true } : {}),
       }
       // Carrossel novo: grava já (entra na lista dos salvos). A foto da tela inicial passa a ser dele.
@@ -380,6 +408,10 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
         seed,
         ...(cover ? { cover } : {}),
         anchors,
+        // No modelo com a foto num cartão, o texto fica fora dela: a imagem não reserva espaço vazio.
+        ...(templateOf(d.template)?.style.frame === 'card' ? { open: false } : {}),
+        // A composição do modelo pronto (só id que esta versão conhece: o de outra versão seria recusado no processo principal).
+        ...(templateOf(d.template) ? { template: d.template } : {}),
       })
       onResults([e])
       return e.file
@@ -628,6 +660,107 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     </details>
   )
 
+  const composer = (
+    <div className="studio-composer carousel-composer">
+      <div className="studio-composer-chips">
+        <Chip
+          thumb={chosen ? <TemplateSlide t={chosen} i={0} width={28} /> : <SparkleIcon size={18} weight="fill" />}
+          label={tr('Template')}
+          value={chosen ? tr(chosen.name) : tr('Auto')}
+          onClick={() => setPicking(true)}
+          disabled={busy === 'plan'}
+        />
+      </div>
+      <div className="studio-composer-main">
+        <div className="field studio-idea">
+          <label htmlFor="carousel-idea" className="sr-only">
+            {tr('What is the carousel about?')}
+          </label>
+          <textarea id="carousel-idea" ref={ideaBox} value={brief} onChange={e => setBrief(e.target.value)} rows={3} maxLength={1500} placeholder={tr('e.g. 5 tips to water plants in summer, for a garden shop')} />
+        </div>
+        <button className="btn primary studio-write" onClick={() => void plan()} disabled={!brief.trim() || !!busy || (anchor?.kind === 'character' && !consent)} aria-busy={busy === 'plan'}>
+          <SparkleIcon size={18} weight="fill" />
+          {busy === 'plan' ? tr('Planning the slides…') : tr('Plan the slides')}
+        </button>
+      </div>
+      <div className="studio-composer-foot">
+        <div className="tabs slide" role="group" aria-label={tr('Format')} style={{ '--i': FORMATS.indexOf(format), '--n': FORMATS.length } as CSSProperties}>
+          {FORMATS.map(f => (
+            <button key={f} aria-pressed={format === f} onClick={() => setFormat(f)} title={f === '3:4' ? tr('Only when posting from the Instagram app') : undefined}>
+              {f}
+            </button>
+          ))}
+        </div>
+        {/* Menos e mais em vez de uma lista de 18 números. */}
+        <div className="stepper" role="group" aria-label={tr('Slides')}>
+          <button className="btn small icon-only" onClick={() => setCount(c => Math.max(MIN_SLIDES, Math.min(c, panorama ? MAX_PANORAMA : MAX_SLIDES) - 1))} disabled={slides <= MIN_SLIDES} aria-label={tr('Fewer slides')}>
+            <MinusIcon size={14} weight="bold" />
+          </button>
+          <output aria-live="polite">{trn(slides, '{0} slide', '{0} slides')}</output>
+          <button className="btn small icon-only" onClick={() => setCount(c => Math.min(panorama ? MAX_PANORAMA : MAX_SLIDES, c + 1))} disabled={slides >= (panorama ? MAX_PANORAMA : MAX_SLIDES)} aria-label={tr('More slides')}>
+            <PlusIcon size={14} weight="bold" />
+          </button>
+        </div>
+        <label className="carousel-check switch" title={tr('One wide picture cut into the slides, so swiping feels like moving along one landscape. Up to {0} slides.', num(MAX_PANORAMA))}>
+          <input type="checkbox" role="switch" checked={panorama} disabled={!!chosen?.panorama} onChange={e => setPanorama(e.target.checked)} />
+          <span className="track" aria-hidden="true" />
+          {tr('Continuous panorama across the slides')}
+        </label>
+        {anchor ? (
+          <div className="carousel-anchor">
+            <img src={anchor.url} alt="" />
+            <select value={anchor.kind} onChange={e => setAnchor(a => a && { ...a, kind: e.target.value as RefKind })} aria-label={tr('What to keep from this photo')}>
+              <option value="character">{tr('The person')}</option>
+              <option value="product">{tr('The product')}</option>
+              <option value="style">{tr('The style')}</option>
+            </select>
+            <button className="btn small icon-only" onClick={() => setAnchor(null)} aria-label={tr('Remove')}>
+              <XIcon size={14} />
+            </button>
+          </div>
+        ) : (
+          <span className="carousel-photo" title={tr('Same person or product in every slide (optional)')}>
+            <FileButton className="btn small" onFile={f => void pickAnchor(f)}>
+              <ImagesIcon size={15} />
+              {tr('Add a photo')}
+            </FileButton>
+          </span>
+        )}
+      </div>
+      {anchor?.kind === 'character' ? (
+        <label className="carousel-check">
+          <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
+          {tr('The person in this photo agreed to appear in the carousel.')}
+        </label>
+      ) : null}
+      {brandBlock}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <TemplatePicker open={picking} onClose={() => setPicking(false)} value={template} onPick={id => (useTemplate(id), setPicking(false))} />
+    </div>
+  )
+
+  if (!doc)
+    return (
+      <section className="page carousel carousel-home">
+        <CarouselEntry
+          template={template}
+          onTemplate={id => useTemplate(id, true)}
+          composer={composer}
+          saved={saved}
+          thumb={d => <SlideCanvas slide={d.slides[0]} doc={d} brand={d.brand && kit ? { ...kit, mark } : null} width={150} label={d.title} at={at} />}
+          onOpen={d => setDoc(d)}
+          onDelete={d => {
+            void window.api.carouselDelete({ id: d.id })
+            setSaved(list => list.filter(x => x.id !== d.id))
+          }}
+        />
+      </section>
+    )
+
   return (
     <section className="page carousel">
       <header>
@@ -646,102 +779,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
         </p>
       )}
 
-      {!doc ? (
-        <div className="carousel-start">
-          <label className="field">
-            <span>{tr('What is the carousel about?')}</span>
-            <textarea value={brief} onChange={e => setBrief(e.target.value)} rows={3} maxLength={1500} placeholder={tr('e.g. 5 tips to water plants in summer, for a garden shop')} />
-          </label>
-          <div className="carousel-options">
-            <div className="field">
-              <span id="carousel-slides">{tr('Slides')}</span>
-              {/* Menos e mais em vez de uma lista de 18 números. */}
-              <div className="stepper" role="group" aria-labelledby="carousel-slides">
-                <button className="btn small icon-only" onClick={() => setCount(c => Math.max(MIN_SLIDES, Math.min(c, panorama ? MAX_PANORAMA : MAX_SLIDES) - 1))} disabled={slides <= MIN_SLIDES} aria-label={tr('Fewer slides')}>
-                  <MinusIcon size={14} weight="bold" />
-                </button>
-                <output aria-live="polite">{num(slides)}</output>
-                <button className="btn small icon-only" onClick={() => setCount(c => Math.min(panorama ? MAX_PANORAMA : MAX_SLIDES, c + 1))} disabled={slides >= (panorama ? MAX_PANORAMA : MAX_SLIDES)} aria-label={tr('More slides')}>
-                  <PlusIcon size={14} weight="bold" />
-                </button>
-              </div>
-            </div>
-            <div className="field">
-              <span>{tr('Format')}</span>
-              <div className="tabs slide" role="group" aria-label={tr('Format')} style={{ '--i': FORMATS.indexOf(format), '--n': FORMATS.length } as CSSProperties}>
-                {FORMATS.map(f => (
-                  <button key={f} aria-pressed={format === f} onClick={() => setFormat(f)} title={f === '3:4' ? tr('Only when posting from the Instagram app') : undefined}>
-                    {f}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="field">
-              <span>{tr('Same person or product in every slide (optional)')}</span>
-              {anchor ? (
-                <div className="carousel-anchor">
-                  <img src={anchor.url} alt="" />
-                  <select value={anchor.kind} onChange={e => setAnchor(a => a && { ...a, kind: e.target.value as RefKind })} aria-label={tr('What to keep from this photo')}>
-                    <option value="character">{tr('The person')}</option>
-                    <option value="product">{tr('The product')}</option>
-                    <option value="style">{tr('The style')}</option>
-                  </select>
-                  <button className="btn small icon-only" onClick={() => setAnchor(null)} aria-label={tr('Remove')}>
-                    <XIcon size={14} />
-                  </button>
-                </div>
-              ) : null}
-              {anchor?.kind === 'character' ? (
-                <label className="carousel-check">
-                  <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
-                  {tr('The person in this photo agreed to appear in the carousel.')}
-                </label>
-              ) : null}
-              {anchor ? null : (
-                <FileButton className="btn small" onFile={f => void pickAnchor(f)}>
-                  <ImagesIcon size={15} />
-                  {tr('Add a photo')}
-                </FileButton>
-              )}
-            </div>
-          </div>
-          <label className="carousel-check switch" title={tr('One wide picture cut into the slides, so swiping feels like moving along one landscape. Up to {0} slides.', num(MAX_PANORAMA))}>
-            <input type="checkbox" role="switch" checked={panorama} onChange={e => setPanorama(e.target.checked)} />
-            <span className="track" aria-hidden="true" />
-            {tr('Continuous panorama across the slides')}
-          </label>
-          {brandBlock}
-          <button className="btn primary" onClick={() => void plan()} disabled={!brief.trim() || !!busy || (anchor?.kind === 'character' && !consent)} aria-busy={busy === 'plan'}>
-            <SparkleIcon size={16} weight="fill" />
-            {busy === 'plan' ? tr('Planning the slides…') : tr('Plan the slides')}
-          </button>
-          {saved.length > 0 && (
-            <div className="carousel-saved">
-              <h2>{tr('Your carousels')}</h2>
-              <ul>
-                {saved.map(d => (
-                  <li key={d.id}>
-                    <button className="btn small" onClick={() => setDoc(d)}>
-                      {d.title} · {trn(d.slides.length, '{0} slide', '{0} slides')}
-                    </button>
-                    <button
-                      className="btn small icon-only"
-                      onClick={() => {
-                        void window.api.carouselDelete({ id: d.id })
-                        setSaved(list => list.filter(x => x.id !== d.id))
-                      }}
-                      aria-label={tr('Delete {0}', d.title)}
-                      title={tr('Deletes the carousel; its images stay in the History')}
-                    >
-                      <TrashIcon size={14} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      ) : (
+      {doc && (
         <div className="carousel-work">
           <div className="carousel-slides">
             <div className="carousel-actions">
@@ -915,7 +953,8 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                           <ArrowClockwiseIcon size={14} />
                         </button>
                       )}
-                      {s.file && s.scene && (
+                      {/* Nos modelos com a foto num cartão, o vídeo ocuparia o quadro inteiro e o cartão sumiria: ali não há slide em vídeo. */}
+                      {s.file && s.scene && templateOf(doc.template)?.style.frame !== 'card' && (
                         <button
                           className="btn small icon-only"
                           // Vídeo com o texto velho: o clique faz de novo; com o texto de agora, volta à imagem parada.
@@ -957,6 +996,19 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                 <label className="field">
                   <span>{tr('Account name')}</span>
                   <input value={doc.handle} onChange={e => editDoc(d => ({ ...d, handle: e.target.value.replace(/^@/, '').slice(0, 30) }))} placeholder={tr('your account')} />
+                </label>
+                {/* O modelo do carrossel aberto: trocar muda cores, tipografia, enfeites e contador na hora; as imagens ficam (o visual delas
+                    é o do plano). Automático volta ao desenho sem modelo. */}
+                <label className="field">
+                  <span>{tr('Template')}</span>
+                  <select value={doc.template ?? 'auto'} onChange={e => editDoc(d => { const t = templateOf(e.target.value); const { template: _, ...rest } = d; return t ? { ...rest, template: t.id, font: t.font, brand: false } : rest })}>
+                    <option value="auto">{tr('Auto')}</option>
+                    {CAROUSEL_TEMPLATES.map(t => (
+                      <option key={t.id} value={t.id}>
+                        {tr(t.name)}
+                      </option>
+                    ))}
+                  </select>
                 </label>
                 <label className="field">
                   <span>{tr('Font')}</span>

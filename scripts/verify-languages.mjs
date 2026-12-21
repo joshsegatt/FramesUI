@@ -13,8 +13,10 @@ const settings = () => JSON.parse(readFileSync(settingsFile, 'utf8'))
 const before = settings().lang ?? 'auto'
 const PROMPT = 'a lighthouse on a cliff at sunset'
 // Texto cortado: botão, aba, rótulo ou título mais largo que a própria caixa (fora os que cortam de propósito, com reticências).
+// A vitrine do Carrossel (cr-reel-card) tem os slides em fila fora da vista, sem texto; botão com o ícone em cima do texto (coluna)
+// tem a altura dos dois, e só passa dela quando o texto quebra.
 const CUT = `[...document.querySelectorAll('button, .nav-label, .tabs button, h1, h2, .field > span, legend, .foot span, label.btn')]
-  .filter(e => e.offsetParent && !e.classList.contains('sr-only') && !e.closest('[popover]:not(:popover-open)') && getComputedStyle(e).textOverflow !== 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')
+  .filter(e => e.offsetParent && !e.classList.contains('sr-only') && !e.classList.contains('cr-reel-card') && !e.closest('[popover]:not(:popover-open)') && getComputedStyle(e).textOverflow !== 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')
   .map(e => (e.className || e.tagName) + ': ' + e.innerText.trim().slice(0, 40))
   .concat([...document.querySelectorAll('.tabs button, .btn, .nav-item, .chips button, .link')].filter(e => {
     if (!e.offsetParent || e.closest('[popover]:not(:popover-open)')) return false
@@ -22,7 +24,7 @@ const CUT = `[...document.querySelectorAll('button, .nav-label, .tabs button, h1
     const range = document.createRange()
     range.selectNodeContents(e)
     const text = [...range.getClientRects()].filter(r => r.width > 1)
-    return Math.max(...text.map(r => r.bottom)) - Math.min(...text.map(r => r.top)) > 34 || [...e.querySelectorAll('svg')].some(s => s.getBoundingClientRect().width < 8)
+    return Math.max(...text.map(r => r.bottom)) - Math.min(...text.map(r => r.top)) > (getComputedStyle(e).flexDirection === 'column' ? 50 : 34) || [...e.querySelectorAll('svg')].some(s => s.getBoundingClientRect().width < 8)
   }).map(e => 'apertado: ' + e.innerText.trim().slice(0, 40)))`
 let app
 try {

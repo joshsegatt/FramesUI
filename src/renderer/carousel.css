@@ -1,0 +1,225 @@
+/* Entrada do Carrossel (2026-12-21, carousel/Entry.tsx): o mesmo palco do Studio (título em Anton, barra de criação), com a vitrine
+   em leque feita de carrosséis dos modelos prontos, o do meio passando os slides; a galeria dos modelos, cada um em leque de três
+   slides que se abre ao passar o mouse; e os carrosséis da pessoa com a capa de verdade. Laranja só no botão e no escolhido. */
+.carousel-home {
+  padding-top: 8px;
+}
+/* Item de grade com margem automática encolhe até o conteúdo: a galeria precisa da largura toda (até o limite do Studio). */
+.carousel-home .carousel-start {
+  width: 100%;
+}
+
+/* A vitrine: cartões em pé (4:5), o do meio na frente. */
+.cr-reel {
+  position: relative;
+  width: min(100%, 900px);
+  height: calc(var(--rw) * 1.25 + 24px);
+  --rw: clamp(190px, 19vw, 244px);
+}
+.cr-reel-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--rw);
+  aspect-ratio: 4 / 5;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--s1);
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 48px -18px rgb(0 0 0 / 0.9);
+  translate: calc(-50% + var(--x, 0px)) -50%;
+  scale: var(--s, 1);
+  rotate: var(--r, 0deg);
+  z-index: var(--z, 1);
+  filter: brightness(var(--b, 1)) saturate(var(--sat, 1));
+  transition: translate 0.9s var(--ease), scale 0.9s var(--ease), rotate 0.9s var(--ease), filter 0.4s var(--ease), box-shadow 0.9s var(--ease);
+}
+.cr-reel-card:not([data-d='0']):hover {
+  --b: 0.92;
+  --sat: 1;
+}
+.cr-reel-card[data-d='0'] {
+  --z: 5;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16), 0 34px 70px -22px rgb(0 0 0 / 0.95);
+}
+.cr-reel-card[data-d='-1'] { --x: calc(var(--rw) * -0.82); --s: 0.84; --r: -4deg; --z: 4; --b: 0.6; --sat: 0.85; }
+.cr-reel-card[data-d='1'] { --x: calc(var(--rw) * 0.82); --s: 0.84; --r: 4deg; --z: 4; --b: 0.6; --sat: 0.85; }
+.cr-reel-card[data-d='-2'] { --x: calc(var(--rw) * -1.48); --s: 0.68; --r: -8deg; --z: 3; --b: 0.36; --sat: 0.6; }
+.cr-reel-card[data-d='2'] { --x: calc(var(--rw) * 1.48); --s: 0.68; --r: 8deg; --z: 3; --b: 0.36; --sat: 0.6; }
+/* Os três slides lado a lado; o do meio desliza de um para o outro, como no Instagram. */
+.cr-reel-strip {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: translate 0.7s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.cr-reel-strip canvas {
+  flex: none;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cr-reel-dots {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  display: flex;
+  gap: 5px;
+  translate: -50% 0;
+}
+.cr-reel-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.45);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25);
+  transition: width 0.4s var(--ease), background 0.4s var(--ease);
+}
+.cr-reel-dots i[data-on] {
+  width: 16px;
+  background: #fff;
+}
+
+/* A galeria: cada modelo num leque de três slides, que se abre ao passar o mouse. */
+.cr-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+  gap: 18px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cr-card {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.cr-fan {
+  position: relative;
+  display: block;
+  aspect-ratio: 5 / 4;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: radial-gradient(120% 90% at 50% 0%, #22242a, #16171b);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 0 1px rgb(255 255 255 / 0.06);
+  transition: box-shadow 0.25s var(--ease);
+}
+.cr-fan canvas {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 46%;
+  aspect-ratio: 4 / 5;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 14px 28px -12px rgb(0 0 0 / 0.85), 0 0 0 1px rgb(0 0 0 / 0.2);
+  translate: calc(-50% + var(--x, 0%)) -50%;
+  rotate: var(--r, 0deg);
+  scale: var(--s, 1);
+  transition: translate 0.5s var(--glide), rotate 0.5s var(--glide), scale 0.5s var(--glide), filter 0.3s var(--ease);
+}
+/* Em repouso, o leque: a capa na frente, os outros dois aparecendo atrás, o conjunto no meio do quadro. Ao passar o mouse, os três
+   se alinham lado a lado, como a série no feed, sem cortar nem cobrir um ao outro. */
+.cr-fan .cr-fan-0 { z-index: 3; --x: -14%; }
+.cr-fan .cr-fan-1 { z-index: 2; --x: 4%; --r: 5deg; --s: 0.94; filter: brightness(0.72); }
+.cr-fan .cr-fan-2 { z-index: 1; --x: 20%; --r: 10deg; --s: 0.88; filter: brightness(0.5); }
+.cr-card:hover .cr-fan .cr-fan-0,
+.cr-card:focus-visible .cr-fan .cr-fan-0 { --x: -72%; --r: 0deg; --s: 0.66; }
+.cr-card:hover .cr-fan .cr-fan-1,
+.cr-card:focus-visible .cr-fan .cr-fan-1 { --x: 0%; --r: 0deg; --s: 0.66; filter: none; }
+.cr-card:hover .cr-fan .cr-fan-2,
+.cr-card:focus-visible .cr-fan .cr-fan-2 { --x: 72%; --r: 0deg; --s: 0.66; filter: none; }
+.cr-card:hover .cr-fan {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 0 1px rgb(255 255 255 / 0.16);
+}
+.cr-card[aria-pressed='true'] .cr-fan {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 0 2px var(--accent), 0 18px 40px -22px rgb(255 110 30 / 0.55);
+}
+.cr-card:focus-visible {
+  outline: none;
+}
+.cr-card:focus-visible .cr-fan {
+  box-shadow: 0 0 0 2px var(--text);
+}
+.cr-card-name {
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.cr-card-about {
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+/* A janela dos modelos: ladrilhos em pé, com a capa do exemplo. */
+.cr-picker .studio-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+}
+.cr-picker .studio-tile-art {
+  aspect-ratio: 4 / 5;
+}
+.cr-picker .studio-tile-art canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cr-picker .studio-tile-auto {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  text-align: center;
+}
+.cr-picker .studio-tile-auto svg {
+  color: var(--accent);
+}
+
+/* A miniatura do modelo na ficha da barra. */
+.carousel-composer .studio-chip-thumb canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.carousel-composer .studio-composer-foot .stepper output {
+  min-width: 7ch;
+  text-align: center;
+}
+.carousel-composer .carousel-brand {
+  margin: 2px 4px 0;
+}
+.carousel-composer > .carousel-check {
+  margin: 0 4px;
+}
+
+/* Os carrosséis da pessoa: a capa de verdade, com o texto, em pé. */
+.carousel-saved .studio-cover {
+  aspect-ratio: 4 / 5;
+}
+.carousel-saved .studio-cover canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cr-reel-card,
+  .cr-reel-strip,
+  .cr-fan canvas {
+    transition: none;
+  }
+}

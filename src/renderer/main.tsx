@@ -9,6 +9,7 @@ import './templates.css'
 import './models.css'
 import './settings.css'
 import './director.css'
+import './carousel.css'
 import './loading.css'
 
 setLang(window.api.lang.lang)

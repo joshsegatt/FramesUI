@@ -101,6 +101,14 @@ test('carrossel: o pedido de cada slide em seções, como o guia de prompts da O
   assert.match(t, /no letters, numbers, logos, watermarks/)
   assert.match(slideText({ scene: 'x', place: 'bottom', format: '1:1' }), /the lower third/)
   assert.doesNotMatch(slideText({ scene: 'x', format: '1:1' }), /new composition/, 'a capa não tem de quem fugir')
+  // Modelo com a foto num cartão: o texto fica fora dela, e o espaço vazio pedido virava uma faixa lisa no meio da foto.
+  const card = slideText({ scene: 'x', place: 'top', format: '4:5', fresh: true, open: false })
+  assert.doesNotMatch(card, /negative space|calm, plain/)
+  assert.match(card, /a full, balanced frame/)
+  assert.match(card, /new composition/, 'a série continua pedindo enquadramento novo')
+  assert.match(card, /no letters, numbers, logos/)
+  // O padrão continua o de antes (quem não manda open).
+  assert.equal(slideText({ scene: 'x', place: 'top', format: '4:5' }), slideText({ scene: 'x', place: 'top', format: '4:5', open: true }))
 })
 
 test('carrossel: o JPEG exportado leva a marca de origem de IA (IPTC no XMP) logo depois do JFIF', () => {
@@ -253,4 +261,71 @@ test('slide em vídeo: o texto por cima de cada quadro, ampliado ao quadro, e se
   assert.match(videoText('a watering can over a pot.', 'warm photo'), /^a watering can over a pot\. warm photo\. The scene comes alive/)
   assert.equal(videoFormat('3:4'), '4:5')
   assert.equal(videoFormat('1:1'), '1:1')
+})
+
+test('carrossel: sem modelo pronto, o pedido de cada slide é o de antes, byte a byte', () => {
+  assert.equal(
+    slideText({ scene: 'a glass of water on a nightstand.', look: 'soft pastel photo', place: 'top', n: 2, total: 5, format: '4:5', fresh: true }),
+    'Scene: a glass of water on a nightstand. Look: soft pastel photo. Use: picture 2 of 5 in one Instagram carousel series, a portrait 4:5 image. Composition: keep the upper third calm, plain and low in detail, as clean negative space. Use a new composition, framing and camera angle for this scene; do not repeat the layout of image 1. Constraints: no letters, numbers, logos, watermarks, signs or captions anywhere in the picture.',
+  )
+  assert.equal(
+    slideText({ scene: 'x', place: 'middle', n: 3, total: 6, format: '1:1', fresh: true, open: false, frame: '', shots: undefined }),
+    'Scene: x. Use: picture 3 of 6 in one Instagram carousel series, a square image. Composition: a full, balanced frame with the subject well placed. Use a new composition, framing and camera angle for this scene; do not repeat the layout of image 1. Constraints: no letters, numbers, logos, watermarks, signs or captions anywhere in the picture.',
+  )
+})
+
+test('carrossel: o modelo pronto diz a composição de toda imagem; o enquadramento gira depois da capa, e o ângulo fixo não muda', () => {
+  const shots = ['a tight close-up', 'a low-angle shot', 'a silhouette against the light']
+  const frame = 'a single subject, hard side light, deep black shadows over the rest of the frame'
+  const cover = slideText({ scene: 'a boxer in a dark gym', place: 'bottom', n: 1, total: 6, format: '4:5', frame, shots })
+  assert.match(cover, /Composition: a single subject, hard side light, deep black shadows over the rest of the frame\. Keep the lower third calm/, 'a capa: a composição e o espaço do texto')
+  assert.doesNotMatch(cover, /close-up|new composition/, 'a capa não gira nem foge de ninguém')
+  const at = (/** @type {number} */ n, scene = 'a boxer wrapping his hands') => slideText({ scene, place: 'top', n, total: 6, format: '4:5', fresh: true, frame, shots })
+  assert.match(at(2), /rest of the frame, a tight close-up\. Keep the upper third/)
+  assert.match(at(3), /, a low-angle shot\./)
+  assert.match(at(5), /, a tight close-up\./, 'a lista recomeça')
+  assert.match(at(2), /Use a new composition, framing and camera angle/)
+  assert.doesNotMatch(at(2, 'a wide shot of the empty ring'), /tight close-up/, 'a cena que diz o enquadramento fica com o dela')
+  // Ângulo fixo (o Papel, de cima): o slide novo muda o assunto e o arranjo, nunca o ângulo.
+  const paper = slideText({ scene: 'an open notebook and pencils', place: 'top', n: 3, total: 6, format: '4:5', fresh: true, open: false, frame: 'a top-down flat lay seen from directly above', shots: [] })
+  assert.match(paper, /Composition: a top-down flat lay seen from directly above\. Keep the camera angle of image 1, with a new subject and a new arrangement/)
+  assert.doesNotMatch(paper, /negative space|camera angle for this scene/)
+  // slidePrompt leva a composição ao Klein.
+  const g = slidePrompt({ scene: 'a red chair', encoder: 'e', seed: 1, format: '4:5', refs: [{ image: 'capa.png', kind: 'style', width: 1024, height: 1280 }], n: 2, open: false, frame: 'one object centered on a seamless light grey backdrop', shots: [] })
+  assert.match(g.text.inputs.text, /Composition: one object centered on a seamless light grey backdrop\. Keep the camera angle of image 1/)
+})
+
+test('wordless: com modelo pronto, o trecho da cena que pede letras sai sem voltar ao modelo', async () => {
+  const { wordless, readCarousel } = await import('../src/engine/carousel.mjs')
+  const { templateOf } = await import('../src/engine/carousel-templates.mjs')
+  assert.equal(wordless('a laptop on a desk showing a slide with the title, soft light, top-down view'), 'a laptop on a desk showing a slide, soft light, top-down view')
+  assert.equal(wordless('a yellow phone on a blue backdrop, a sign that says SALE, hard light'), 'a yellow phone on a blue backdrop, hard light')
+  // Quase nada sobraria: a cena volta como veio, e a conferência devolve ao modelo.
+  assert.equal(wordless('a minimalist poster with bold text'), 'a minimalist poster with bold text')
+  assert.equal(wordless('close-up of hands typing on a keyboard'), 'close-up of hands typing on a keyboard')
+  const answer = JSON.stringify({ title: 'T', caption: 'C', hashtags: ['#a'], look: 'x', type: 'modern', slides: [
+    { role: 'cover', headline: 'Bom design é *menos* design', scene: 'a red chair on a seamless grey backdrop, with a caption below, even light' },
+    { role: 'point', headline: 'Tire um *elemento*', scene: 'a white desk with one red pencil, centered, even soft light' },
+    { role: 'cta', headline: '*Compartilhe* com a equipe' },
+  ] })
+  const withT = readCarousel(answer, { slides: 3, brief: 'design', template: templateOf('swiss') })
+  assert.ok(withT.plan, JSON.stringify(withT.errors))
+  assert.doesNotMatch(withT.plan.slides[0].scene, /caption/)
+  // Sem modelo pronto, a conferência de antes: a cena com legenda volta ao modelo.
+  assert.match(readCarousel(answer, { slides: 3, brief: 'design' }).errors?.join(' ') ?? '', /must not ask for words/)
+})
+
+test('modelo pronto: na última resposta, regra de estilo não impede o carrossel; erro de verdade impede', async () => {
+  const { readCarousel } = await import('../src/engine/carousel.mjs')
+  const { templateOf } = await import('../src/engine/carousel-templates.mjs')
+  const plan = headline => JSON.stringify({ title: 'T', caption: 'C', hashtags: ['#a'], type: 'modern', slides: [
+    { role: 'cover', headline, scene: 'a glossy object on a plain backdrop, soft light' },
+    { role: 'point', headline: 'Uma *ideia*', scene: 'a single red pencil on a white desk, soft light' },
+    { role: 'cta', headline: '*Salve*' },
+  ] })
+  const template = templateOf('agency')
+  const long = plan('Um *título* muito mais comprido do que este modelo aceita na capa dele')
+  assert.ok(readCarousel(long, { slides: 3, template }).errors, 'antes da última, volta ao modelo')
+  assert.ok(readCarousel(long, { slides: 3, template, lenient: true }).plan)
+  assert.ok(readCarousel(plan(''), { slides: 3, template, lenient: true }).errors, 'sem título, não passa')
 })

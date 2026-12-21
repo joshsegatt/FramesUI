@@ -22,7 +22,11 @@ export async function openGenerated({ js, waitFor }) {
   if (await js(pick('.recent .grid button'))) return
   await js(`(() => { const b = document.querySelector('.nav-item:has([data-icon=history])'); if (!b) throw new Error('Item da lateral sumiu: Histórico'); b.click() })()`)
   await waitFor('Histórico', `!!document.querySelector('.page.gallery .tiles button')`, 10)
-  if (!(await js(pick('.page.gallery .tiles button')))) throw new Error('Nenhuma imagem gerada comum no Histórico para a prova.')
+  // Outra prova pode ter deixado mais de cem imagens de carrossel no topo: a busca pelo nome do arquivo acha a comum.
+  await js(`(() => { const i = document.querySelector('.page.gallery .tpl-search'); if (!i) throw new Error('Busca do Histórico sumiu'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'Frames_0'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await sleep(600)
+  if (await js(pick('.page.gallery .tiles button'))) return
+  throw new Error('Nenhuma imagem gerada comum no Histórico para a prova.')
 }
 
 /** Abre uma sessão de depuração numa página do app. */

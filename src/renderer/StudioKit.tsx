@@ -186,7 +186,7 @@ export function Chip({ thumb, label, value, onClick, disabled, busy }: { thumb: 
 }
 
 /** Janela de escolha em grade, como as dos estúdios: abre por cima de tudo, fecha no Esc, no X ou ao escolher. */
-function Picker({ open, onClose, title, about, note, children, className }: { open: boolean; onClose: () => void; title: string; about: string; note?: string; children: ReactNode; className?: string }) {
+export function Picker({ open, onClose, title, about, note, children, className }: { open: boolean; onClose: () => void; title: string; about: string; note?: string; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
   const loops = useLoops<HTMLDivElement>()
   // Se a tela já fechou esta janela (open falso), o aviso dela não fecha mais nada: pode já ser outra a aberta.
@@ -225,7 +225,7 @@ function Picker({ open, onClose, title, about, note, children, className }: { op
   )
 }
 
-const Tile = ({ on, onPick, name, children, sub }: { on: boolean; onPick: () => void; name: string; children: ReactNode; sub?: ReactNode }) => (
+export const Tile = ({ on, onPick, name, children, sub }: { on: boolean; onPick: () => void; name: string; children: ReactNode; sub?: ReactNode }) => (
   <li>
     <button type="button" className="studio-tile" aria-pressed={on} onClick={onPick}>
       <span className="studio-tile-art">

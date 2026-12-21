@@ -5,6 +5,7 @@
 // Pesquisa de 2026-12-16 (ver o PR da Fase 6): até 20 slides, 4:5 (1080×1350) é o padrão do feed, todos os slides tomam o formato
 // do primeiro, o perfil mostra a capa cortada em 3:4, e no máximo 5 hashtags por post desde dezembro de 2025.
 import { firstObject, looksForeign } from './agent.mjs'
+import { fitTemplate } from './carousel-templates.mjs'
 import { kleinBase, kleinSample } from './edit.mjs'
 import { referencePrompt } from './reference.mjs'
 
@@ -124,11 +125,12 @@ export const carouselPrompt = (brief, format, slides) =>
 
 /**
  * Lê e confere o plano: os problemas voltam em inglês para o modelo corrigir (como no Agente).
- * @param {unknown} answer @param {{ slides: number, panorama?: boolean, brief?: string }} s
- *   brief: o tema, para conferir que a figura de um slide "number" veio dele
+ * @param {unknown} answer @param {{ slides: number, panorama?: boolean, brief?: string, template?: import('./carousel-templates.mjs').CarouselTemplate | null, lenient?: boolean }} s
+ *   brief: o tema, para conferir que a figura de um slide "number" veio dele; template: o modelo pronto, cujas regras também valem
+ *   (fitTemplate); sem ele, a conferência de antes, byte a byte
  * @returns {{ plan: CarouselPlan, errors?: undefined, refused?: undefined } | { plan?: undefined, errors: string[], refused?: undefined } | { plan?: undefined, errors?: undefined, refused: string }}
  */
-export function readCarousel(answer, { slides, panorama = false, brief = '' }) {
+export function readCarousel(answer, { slides, panorama = false, brief = '', template = null, lenient = false }) {
   const json = firstObject(String(answer ?? ''))
   if (!json) return { errors: ['The answer has no JSON object.'] }
   /** @type {any} */
@@ -143,7 +145,8 @@ export function readCarousel(answer, { slides, panorama = false, brief = '' }) {
   if (typeof raw?.refuse === 'string' && raw.refuse.trim()) return { refused: text(raw.refuse, 300) }
   /** @type {string[]} */
   const errors = []
-  const look = text(raw?.look, 400)
+  // Com o modelo pronto, o visual é o dele (o processo principal troca): o que o modelo de texto escreveu não gasta uma resposta.
+  const look = template?.look ?? text(raw?.look, 400)
   if (!look) errors.push('"look" is required: the one visual style of the carousel, in English.')
   else if (looksForeign(look)) errors.push('"look" must be in English.')
   else if (unsafeScene(look)) errors.push('"look" must stay safe for a public feed.')
@@ -164,7 +167,10 @@ export function readCarousel(answer, { slides, panorama = false, brief = '' }) {
     // No panorama todo slide tem um pedaço da paisagem: o de texto sem cena continua o lugar, calmo. "No text or signs" na cena
     // sai: o pedido de cada slide já proíbe letras, e a negação fazia a cena voltar ao modelo como se pedisse texto.
     const clean = text(s?.scene, 600).replace(NO_TEXT, '').replace(/\s+,/g, ',').trim()
-    const scene = (panorama ? widen(clean) : clean) || (panorama && TEXT_ROLES.includes(role) ? PANORAMA_FILL : '')
+    const wide = (panorama ? widen(clean) : clean) || (panorama && TEXT_ROLES.includes(role) ? PANORAMA_FILL : '')
+    // Com modelo pronto, o trecho da cena que pede texto ("a laptop showing a slide with text") sai sem voltar ao modelo: no
+    // eval:carousel --only templates, era o erro que mais gastava respostas (temas de slides, posts e marcas).
+    const scene = template ? wordless(wide) : wide
     if (!scene && !TEXT_ROLES.includes(role)) errors.push(`${at}: a "${role}" slide needs "scene".`)
     else if (scene && looksForeign(scene)) errors.push(`${at}: "scene" must be in English.`)
     // Texto no meio da cena vira letra torta na imagem: a cena não pode pedir palavras.
@@ -194,6 +200,10 @@ export function readCarousel(answer, { slides, panorama = false, brief = '' }) {
     return slide
   })
   if (out[0] && out[0].role !== 'cover') errors.push('Slide 1 must be the "cover".')
+  // As regras do modelo pronto (carousel-templates.mjs): acerta o que dá sem o modelo e devolve o resto, como as de cima.
+  // lenient (a última resposta): o que falta de estilo não impede o carrossel, só os erros de cima.
+  const style = template ? fitTemplate(out, template, { brief, count: slides }) : []
+  if (!lenient) errors.push(...style)
   const tags = (Array.isArray(raw?.hashtags) ? raw.hashtags : [])
     .map((/** @type {unknown} */ t) => String(t ?? '').replace(/\s+/g, '').replace(/^#*/, '#'))
     .filter((/** @type {string} */ t) => /^#[\p{L}\p{N}_]{2,40}$/u.test(t))
@@ -202,6 +212,20 @@ export function readCarousel(answer, { slides, panorama = false, brief = '' }) {
   return { plan: { title: text(raw?.title, 80) || out[0].headline, caption: text(raw?.caption, 1500), hashtags: [...new Set(tags)].slice(0, MAX_TAGS), look, type, slides: out } }
 }
 
+/** O que na cena pede letras na imagem. */
+const WORDY = /["“”«»]|\b(text|words?|letters?|title|caption|logo|sign that says|written)\b/i
+/**
+ * A cena sem os trechos (separados por vírgula, ponto e vírgula ou "with") que pedem letras; se sobrar quase nada, a cena como veio
+ * (e a conferência devolve ao modelo). @param {string} scene
+ */
+export function wordless(scene) {
+  if (!WORDY.test(scene)) return scene
+  const kept = scene.split(/\s*[,;]\s*|\s+(?=with\b)/i).filter(part => !WORDY.test(part)).join(', ').trim()
+  return kept.split(/\s+/).length >= 4 ? kept : scene
+}
+
+/** A cena que já diz o enquadramento: o modelo pronto não troca o dela. */
+const FRAMING = /\b(?:close[- ]?ups?|macro|wide|medium shot|low[- ]angle|high[- ]angle|top[- ]down|overhead|from above|aerial|silhouette|profile|three[- ]quarter|detail)\b/i
 const ZONES = /** @type {const} */ ({ top: 'the upper third', middle: 'a calm horizontal band across the middle', bottom: 'the lower third' })
 const SHAPES = /** @type {const} */ ({ '4:5': 'a portrait 4:5', '1:1': 'a square', '3:4': 'a portrait 3:4' })
 
@@ -209,16 +233,34 @@ const SHAPES = /** @type {const} */ ({ '4:5': 'a portrait 4:5', '1:1': 'a square
  * O texto do pedido de um slide, em seções, como o guia de prompts do GPT-Image da OpenAI recomenda para séries (2026-12-16):
  * o resultado e o uso primeiro, o visual da série repetido em todo slide (não confiar em "o mesmo estilo de antes"), o espaço
  * vazio onde a tela vai escrever, e o que não pode aparecer dito sempre.
- * @param {{ scene: string, look?: string, place?: Place, n?: number, total?: number, format: CarouselFormat, fresh?: boolean }} p
+ * open: deixa a área do texto calma (o texto vai sobre a foto); falso nos modelos em que a foto fica num cartão e o texto embaixo:
+ * ali o espaço vazio pedido virava uma faixa lisa no meio da foto (prévias do Jornal e do Pastel, 2026-12-21).
+ * frame e shots: a composição do modelo pronto (rules em carousel-templates.mjs), dita em toda imagem; o enquadramento de shots gira
+ * nos slides depois da capa cuja cena não diz o seu, para o Klein não repetir o da capa. shots vazio é ângulo fixo (a vista de cima
+ * do Papel, o objeto de frente do Suíço): ali "ângulo novo" tirava a imagem do modelo, então o slide novo muda o assunto e o arranjo.
+ * Sem frame nem shots, o pedido de antes, byte a byte.
+ * @param {{ scene: string, look?: string, place?: Place, n?: number, total?: number, format: CarouselFormat, fresh?: boolean, open?: boolean, frame?: string, shots?: string[] }} p
  */
-export function slideText({ scene, look, place = 'bottom', n = 1, total = 1, format, fresh = false }) {
+export function slideText({ scene, look, place = 'bottom', n = 1, total = 1, format, fresh = false, open = true, frame = '', shots }) {
   const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')
+  const shot = shots?.length && n > 1 && !FRAMING.test(scene) ? shots[(n - 2) % shots.length] : ''
+  const zone = `keep ${ZONES[place]} calm, plain and low in detail, as clean negative space.`
+  const composition = frame
+    ? `${end(frame)}${shot ? `, ${shot}` : ''}.${open ? ` ${zone[0].toUpperCase()}${zone.slice(1)}` : ''}`
+    : open
+      ? zone
+      : 'a full, balanced frame with the subject well placed.'
+  const again = !fresh
+    ? ''
+    : shots && !shots.length
+      ? ' Keep the camera angle of image 1, with a new subject and a new arrangement; do not repeat the layout of image 1.'
+      : ` Use a new composition, framing and camera angle for this scene; do not repeat the layout of image 1.${frame ? ' Show the subject of this scene, not the object of image 1: take only the light, palette and style from it.' : ''}`
   return [
     `Scene: ${end(scene)}.`,
     look ? `Look: ${end(look)}.` : '',
     `Use: picture ${n} of ${total} in one Instagram carousel series, ${SHAPES[format]} image.`,
-    `Composition: keep ${ZONES[place]} calm, plain and low in detail, as clean negative space.${fresh ? ' Use a new composition, framing and camera angle for this scene; do not repeat the layout of image 1.' : ''}`,
-    'Constraints: no letters, numbers, logos, watermarks, signs or captions anywhere in the picture.',
+    `Composition: ${composition}${again}`,
+    `Constraints: no letters, numbers, logos, watermarks, signs or captions anywhere in the picture${frame ? '; cups, boxes, packages and screens are plain and blank' : ''}.`,
   ]
     .filter(Boolean)
     .join(' ')
@@ -227,15 +269,15 @@ export function slideText({ scene, look, place = 'bottom', n = 1, total = 1, for
 /**
  * Pedido de um slide ao motor. Sem referência (a capa sem fotos-âncora): o Klein gera do texto. Com referências: a capa como
  * estilo e as fotos-âncora da pessoa, o mesmo caminho da aba Imagem (Referências).
- * @param {{ scene: string, look?: string, place?: Place, n?: number, total?: number, encoder: string, seed: number, format: CarouselFormat,
- *   refs: { image: string, kind: import('./reference.mjs').RefKind, width: number, height: number }[] }} p
+ * @param {{ scene: string, look?: string, place?: Place, n?: number, total?: number, encoder: string, seed: number, format: CarouselFormat, open?: boolean,
+ *   frame?: string, shots?: string[], refs: { image: string, kind: import('./reference.mjs').RefKind, width: number, height: number }[] }} p
  * @returns {Prompt}
  */
-export function slidePrompt({ scene, look, place, n, total, encoder, seed, format, refs }) {
+export function slidePrompt({ scene, look, place, n, total, encoder, seed, format, refs, open = true, frame, shots }) {
   const [width, height] = CAROUSEL_FORMATS[format].size
   // Com a capa como estilo, o Klein copiava o enquadramento dela: cada slide pede uma composição nova, com o mesmo visual.
   const fresh = refs.some(r => r.kind === 'style')
-  const text = slideText({ scene, look, place, n, total, format, fresh })
+  const text = slideText({ scene, look, place, n, total, format, fresh, open, frame, shots })
   if (refs.length) {
     const graph = referencePrompt({ refs: refs.slice(0, 3), encoder, text, seed, width, height })
     graph.save.inputs.filename_prefix = 'Frames_carousel'

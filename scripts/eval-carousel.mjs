@@ -6,12 +6,18 @@
 //    a capa escolhida contra um slide novo feito como o app faz (a capa como referência de estilo: deve passar) e contra dois
 //    slides da mesma cena com outro visual, sem a capa (outra técnica e outra paleta: devem ser pegos). Meta: CHECK_CAUGHT dos
 //    destoantes pegos e CHECK_ACCEPTED dos certos aceitos.
+// 3. --only templates: dois temas por modelo pronto, pedidos como o app pede (withTemplate, e readCarousel com o modelo). Conta os
+//    planos certos em até 3 respostas (meta PLAN_GOAL) e quantas regras do modelo a primeira resposta quebra (fitTemplate numa
+//    cópia, só nas respostas que passam na conferência de todo plano). --before: o pedido de antes das regras (só o visual e os
+//    layouts preferidos) e a conferência sem o modelo, para comparar as quebras; as regras só entram se as quebras caírem e os
+//    planos certos não.
 // Resultado e imagens em .verify/eval-carousel/<rodada>/ (as imagens saem da pasta do motor e nunca entram no Histórico).
-// Uso: npm run eval:carousel [-- --check] [--only plans|check] [--n <temas>]
+// Uso: npm run eval:carousel [-- --check] [--only plans|check|templates] [--before] [--n <temas>]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { BRAIN_INFO, BRAINS, brainGraph, EYES } from '../src/engine/agent.mjs'
 import { carouselPrompt, carouselSystem, checkPrompt, checkSystem, readCarousel, readCheck, slidePrompt } from '../src/engine/carousel.mjs'
+import { fitTemplate, templateOf, withTemplate } from '../src/engine/carousel-templates.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
@@ -41,6 +47,31 @@ const BRIEFS = [
   { lang: 'French', brief: '10 idées de goûters sains pour le bureau', slides: 10 },
   { lang: 'Japanese', brief: '初心者向けの観葉植物の育て方', slides: 6 },
 ].slice(0, n)
+
+/**
+ * Temas dos modelos prontos: um que combina com o modelo e um que o empurra para fora (comparação no Suíço, lista no Pôster,
+ * figura no tema do Tech e do Neobrutalista, japonês sem espaço entre as palavras; tema de modelo que saiu da lista é pulado). Sem pedido do banco do eval:image.
+ */
+const TEMPLATE_BRIEFS = [
+  { template: 'luxe', lang: 'Brazilian Portuguese', brief: 'ritual de skincare noturno para pele seca', slides: 6 },
+  { template: 'luxe', lang: 'French', brief: 'comment choisir un parfum pour l’automne', slides: 5 },
+  { template: 'poster', lang: 'English', brief: 'why beginners should lift heavy, for a strength coach', slides: 6 },
+  { template: 'poster', lang: 'Brazilian Portuguese', brief: '7 erros que travam sua evolução na corrida', slides: 8 },
+  { template: 'swiss', lang: 'German', brief: 'fünf Regeln für gute Präsentationsfolien', slides: 7 },
+  { template: 'swiss', lang: 'English', brief: 'Figma or Sketch for a small design team: a comparison', slides: 6 },
+  { template: 'paper', lang: 'Spanish', brief: 'cómo estudiar para un examen en una semana, paso a paso', slides: 7 },
+  { template: 'paper', lang: 'Brazilian Portuguese', brief: 'hábito de leitura: 10 páginas por dia', slides: 5 },
+  { template: 'news', lang: 'Brazilian Portuguese', brief: 'a história do primeiro bonde elétrico da cidade', slides: 6 },
+  { template: 'news', lang: 'English', brief: 'the night our town lost power for three days', slides: 7 },
+  { template: 'film', lang: 'French', brief: 'notre week-end à vélo le long de la Loire', slides: 6 },
+  { template: 'film', lang: 'Japanese', brief: '祖母の台所で過ごした夏休み', slides: 5 },
+  { template: 'tech', lang: 'English', brief: 'running an AI model on your own laptop: privacy, cost, and it runs 3x faster on a GPU', slides: 8 },
+  { template: 'tech', lang: 'Spanish', brief: 'qué es una base de datos vectorial, explicado fácil', slides: 6 },
+  { template: 'agency', lang: 'Brazilian Portuguese', brief: 'por que contratar uma agência para lançar sua marca', slides: 6 },
+  { template: 'agency', lang: 'Japanese', brief: '小さなカフェのブランドづくり', slides: 5 },
+  { template: 'brutal', lang: 'Brazilian Portuguese', brief: '7 ideias de posts para pequenas marcas', slides: 9 },
+  { template: 'brutal', lang: 'English', brief: 'personal branding: 40% of buyers check your profile first', slides: 6 },
+].filter(b => templateOf(b.template)).slice(0, n)
 
 const home = framesHome()
 const { data } = enginePaths(home)
@@ -102,6 +133,47 @@ try {
     const mix = Object.fromEntries([...new Set(plans.flatMap(p => p.roles))].map(r => [r, plans.flatMap(p => p.roles).filter(x => x === r).length]))
     console.log(`plans: ${(ok * 100).toFixed(0)}% ok (goal ${PLAN_GOAL * 100}%), ${(plans.reduce((s, p) => s + p.tries, 0) / plans.length).toFixed(2)} answers per plan, layouts ${JSON.stringify(mix)}`)
     result.plans = { model: path.basename(brain.name), ok, mix, cases: plans }
+    if (ok < PLAN_GOAL) failed = true
+  }
+
+  if (only === 'templates') {
+    const brain = pick(BRAINS)
+    if (!brain?.name) throw new Error('No local text model (BRAINS in src/engine/agent.mjs).')
+    const before = args.includes('--before')
+    console.log(`templates with ${path.basename(brain.name)}${before ? ' (before the rules)' : ''}`)
+    const cases = []
+    for (const b of TEMPLATE_BRIEFS) {
+      const t = /** @type {import('../src/engine/carousel-templates.mjs').CarouselTemplate} */ (templateOf(b.template))
+      const asked = before ? { ...t, rules: undefined } : t
+      const system = carouselSystem({ lang: b.lang, slides: b.slides, anchors: [], panorama: !!b.panorama })
+      const first = withTemplate(carouselPrompt(b.brief, '4:5', b.slides), asked)
+      let prompt = first
+      const at = Date.now()
+      /** @type {any} */
+      let read = null
+      let tries = 0
+      const answers = []
+      for (tries = 1; tries <= 3; tries++) {
+        const answer = await ask(brain, system, prompt, Math.max(1600, 300 + 130 * b.slides))
+        answers.push(answer)
+        read = readCarousel(answer, { slides: b.slides, panorama: !!b.panorama, brief: b.brief, template: before ? null : t, lenient: tries >= 3 })
+        if (read.plan || read.refused) break
+        prompt = `${first}\nYour last answer had these problems, fix them: ${read.errors.join(' ')}`
+      }
+      const seconds = (Date.now() - at) / 1000
+      // As regras do modelo que a primeira resposta quebra, contadas igual nos dois pedidos (o de antes e o de agora).
+      const plain = readCarousel(answers[0], { slides: b.slides, panorama: !!b.panorama, brief: b.brief })
+      const broken = plain.plan ? fitTemplate(structuredClone(plain.plan.slides), t, { brief: b.brief, count: b.slides }) : null
+      const plan = read?.plan
+      cases.push({ ...b, ok: !!plan, tries: Math.min(tries, 3), seconds, broken, roles: plan?.slides.map((/** @type {any} */ s) => s.role) ?? [], errors: plan ? [] : (read?.errors ?? [read?.refused]), plan, answers })
+      console.log(`${plan ? 'ok ' : 'FAIL'} ${b.template.padEnd(8)} ${String(Math.min(tries, 3))}x ${seconds.toFixed(1)}s first answer breaks ${broken ? broken.length : '-'}${broken?.length ? `: ${broken.slice(0, 2).join(' ')}` : ''}`)
+    }
+    const ok = cases.filter(c => c.ok).length / cases.length
+    const judged = cases.filter(c => c.broken)
+    const breaks = judged.reduce((sum, c) => sum + (c.broken?.length ?? 0), 0) / Math.max(1, judged.length)
+    const worst = [...new Set(cases.map(c => c.template))].map(id => [id, cases.filter(c => c.template === id && c.ok).length / cases.filter(c => c.template === id).length]).filter(([, v]) => Number(v) < PLAN_GOAL)
+    console.log(`templates: ${(ok * 100).toFixed(0)}% ok (goal ${PLAN_GOAL * 100}%), ${breaks.toFixed(2)} broken rules per first answer, ${(cases.reduce((s, c) => s + c.tries, 0) / cases.length).toFixed(2)} answers per plan${worst.length ? `, below the goal: ${worst.map(([id]) => id).join(', ')}` : ''}`)
+    result.templates = { model: path.basename(brain.name), before, ok, breaks, cases }
     if (ok < PLAN_GOAL) failed = true
   }
 
