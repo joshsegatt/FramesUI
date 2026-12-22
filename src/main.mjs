@@ -152,7 +152,7 @@ function addHistory(entries) {
   if (batch) {
     batch.made.push(...entries)
     // Cancelada no último instante: ninguém mais vai buscar este resultado.
-    if (batch.closed) for (const e of entries) rmSync(outputFile(e.file), { force: true })
+    if (batch.closed) for (const e of entries) dropFile(outputFile(e.file))
     return
   }
   // Salvar automaticamente (Ajustes): cada resultado novo ganha a cópia na pasta da pessoa, organizada (src/engine/library.mjs).
@@ -3570,7 +3570,20 @@ action('frames:reveal', { name: 'history.reveal', description: 'Show a result in
 const batchFile = path.join(data, 'frames-batch.json')
 /** @type {import('./engine/batch.mjs').Batch | null} */
 let batch = existsSync(batchFile) ? parseBatch(readFileSync(batchFile, 'utf8')) : null
-for (const f of batch?.left ?? []) rmSync(path.join(inputDir, f), { force: true })
+/**
+ * Apaga um arquivo de passagem. O antivírus ou o indexador do Windows pode segurá-lo por um instante: tenta de novo e, se não der,
+ * segue em frente, porque a imagem da pessoa já está salva. @param {string} file
+ */
+function dropFile(file) {
+  try {
+    rmSync(file, { force: true, recursive: true, maxRetries: 5, retryDelay: 100 })
+    return true
+  } catch (err) {
+    writeLog(`Could not delete a temporary file: ${/** @type {any} */ (err)?.code}`)
+    return false
+  }
+}
+if (batch?.left) batch.left = batch.left.filter(f => !dropFile(path.join(inputDir, f)))
 /** A pasta escolhida, à espera do Começar. @type {{ from: string, images: import('./engine/batch.mjs').BatchImage[] } | null} */
 let batchPicked = null
 /** @type {{ ctrl: AbortController, now: string, times: number[] } | null} */
@@ -3628,7 +3641,7 @@ async function batchOne(b, item, signal) {
   if (signal.aborted) throw new Error(tr('Generation canceled.')) // parou enquanto o arquivo era lido
   const { tool, ...options } = b.work
   const run = `batch-${randomUUID().slice(0, 12)}`
-  const scope = { made: /** @type {Entry[]} */ ([]), uploads: (b.left = /** @type {string[]} */ ([])), closed: false, note: () => writeWhole(batchFile, JSON.stringify(b)) }
+  const scope = { made: /** @type {Entry[]} */ ([]), uploads: (b.left = (b.left ?? []).slice(0, 50)), closed: false, note: () => writeWhole(batchFile, JSON.stringify(b)) }
   const stop = () => void cancel(`create:${run}`)
   signal.addEventListener('abort', stop)
   try {
@@ -3652,9 +3665,9 @@ async function batchOne(b, item, signal) {
   } finally {
     signal.removeEventListener('abort', stop)
     scope.closed = true
-    for (const e of scope.made) rmSync(outputFile(e.file), { force: true })
-    for (const name of scope.uploads) rmSync(path.join(inputDir, path.basename(name)), { force: true })
-    b.left = []
+    for (const e of scope.made) dropFile(outputFile(e.file))
+    // A que não saiu agora fica anotada e sai na próxima imagem ou na próxima abertura.
+    b.left = scope.uploads.filter(name => !dropFile(path.join(inputDir, path.basename(name))))
   }
 }
 /** Roda até acabar ou parar. O pedido da tela fica aberto o tempo todo, e com ele o motor não dorme. */
