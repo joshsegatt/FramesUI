@@ -33,7 +33,6 @@
   "Checking the code": "Code wird geprüft",
   "Checking the video model": "Videomodell wird geprüft",
   "Choose": "Auswählen",
-  "Choose a LoRA from the list.": "Wähle ein LoRA aus der Liste.",
   "Choose a model": "Wähle ein Modell",
   "Choose a model from the list.": "Wähle ein Modell aus der Liste.",
   "Choose an image.": "Wähle ein Bild.",
@@ -200,7 +199,6 @@
   "Language": "Sprache",
   "Leave editing": "Bearbeitung verlassen",
   "License for non-commercial use only": "Lizenz nur für nicht kommerzielle Nutzung",
-  "LoRA strength": "LoRA-Stärke",
   "Load ControlNet": "ControlNet laden",
   "Load VAE": "VAE laden",
   "Load image": "Bild laden",
@@ -227,7 +225,6 @@
   "More than 250 utility nodes (masks, images, text, model adjustments) used in many community workflows.": "Mehr als 250 Hilfs-Nodes (Masken, Bilder, Text, Modellanpassungen), die in vielen Community-Workflows genutzt werden.",
   "More than 80 results": "Mehr als 80 Ergebnisse",
   "Most used": "Häufig verwendet",
-  "No LoRA installed.": "Kein LoRA installiert.",
   "No background": "Ohne Hintergrund",
   "No image": "Kein Bild",
   "No model": "Kein Modell",
@@ -1588,5 +1585,23 @@
   "{0} carousels and films": {
     "one": "{0} Karussell oder Film",
     "other": "{0} Karussells und Filme"
+  },
+  "For this model": "Für dieses Modell",
+  "Could not check": "Nicht überprüfbar",
+  "For another model": "Für ein anderes Modell",
+  "This file is no longer in the folder. Remove it to generate.": "Diese Datei ist nicht mehr im Ordner. Zum Erstellen entfernen.",
+  "Made for another model: it will probably change nothing here.": "Für ein anderes Modell gemacht: Hier ändert es wahrscheinlich nichts.",
+  "Add to the prompt": "Zur Beschreibung hinzufügen",
+  "Add its activation words: {0}": "Aktivierungswörter hinzufügen: {0}",
+  "This model does not take LoRAs in simple mode. Open its workflow in the Workflow tab.": "Dieses Modell unterstützt im einfachen Modus keine LoRAs. Öffne seinen Workflow im Tab Workflow.",
+  "No LoRA on this computer. Put the files in the folder and they show up here.": "Kein LoRA auf diesem Computer. Lege die Dateien in den Ordner, dann erscheinen sie hier.",
+  "Up to {0} LoRAs at a time.": "Bis zu {0} LoRAs gleichzeitig.",
+  "Add LoRA": "LoRA hinzufügen",
+  "Strength of {0}": "Stärke von {0}",
+  "Remove all LoRAs": "Alle LoRAs entfernen",
+  "The LoRA {0} is not in the folder. Remove it from the list or put the file back.": "Das LoRA {0} ist nicht im Ordner. Entferne es aus der Liste oder lege die Datei zurück.",
+  "{0} LoRAs on": {
+    "one": "{0} LoRA aktiv",
+    "other": "{0} LoRAs aktiv"
   }
 }

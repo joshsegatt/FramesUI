@@ -3,7 +3,8 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net,
 import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { checkpoints, loraStrength, options, runGraph, txt2img } from './engine/client.mjs'
+import { checkpoints, options, runGraph, txt2img } from './engine/client.mjs'
+import { addLoras, loraFit, loraShapes, lorasOf, loraTarget, MAX_LORAS, modelShapes, readTensors, triggerOf } from './engine/loras.mjs'
 import { checkModelFile, downloadModel } from './engine/download.mjs'
 import { speedometer } from './engine/speed.mjs'
 import { VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
@@ -1068,6 +1069,74 @@ action('frames:image-models', { name: 'image.models', description: 'The current 
   return rightVersions(out, vramGb, memory.setting)
 })
 
+/** Cabeçalhos já lidos (formas das camadas), por arquivo; o tamanho e a data dizem se ele mudou. @type {Map<string, { stamp: string, tensors: ReturnType<typeof readTensors> }>} */
+const headers = new Map()
+/** O cabeçalho de um arquivo de modelo, achado nas pastas do Frames e de outras instalações. @param {string} folder @param {string} name */
+function headerOf(folder, name) {
+  const file = [folder, ...(folder === 'diffusion_models' ? ['unet'] : [])].flatMap(f => modelDirs(f)).map(d => path.join(d.dir, name)).find(f => existsSync(f))
+  if (!file) return null
+  const { size, mtimeMs } = statSync(file)
+  const stamp = `${size}:${mtimeMs}`
+  const seen = headers.get(file)
+  if (seen?.stamp === stamp) return seen.tensors
+  const tensors = readTensors(file)
+  headers.set(file, { stamp, tensors })
+  return tensors
+}
+/** As LoRAs que o motor enxerga agora: arquivo posto na pasta há pouco já vale. @returns {Promise<string[]>} */
+const loraNames = async () => (engine ? options(engine.url, 'LoraLoader', 'lora_name') : [])
+
+/** As LoRAs do pedido, conferidas contra a pasta, dizendo quais mexem também no modelo de texto. @param {any} input */
+async function readyLoras(input) {
+  const wanted = lorasOf(input)
+  if (!wanted.length) return []
+  const names = await loraNames()
+  return wanted.map(l => {
+    if (!names.includes(l.name)) throw new Error(tr('The LoRA {0} is not in the folder. Remove it from the list or put the file back.', l.name))
+    const head = headerOf('loras', l.name)
+    return { ...l, text: !!head && loraShapes(head.tensors).text }
+  })
+}
+/** @param {import('./renderer/flow/graph.mjs').Prompt} graph @param {Awaited<ReturnType<typeof readyLoras>>} loras */
+function useLoras(graph, loras) {
+  if (!addLoras(graph, loras)) throw new Error(tr('This model does not take LoRAs in simple mode. Open its workflow in the Workflow tab.'))
+}
+
+action(
+  'frames:loras',
+  {
+    name: 'loras.list',
+    description: 'The LoRAs on this computer for a model (template from image.models or templates.list, or a checkpoint): fits says whether each one was made for it, trigger is the activation phrase written in the file. supported is false when the model takes no LoRA.',
+    risk: 'read',
+    args: ['...'],
+    input: obj({ template: orNull(str(200)), model: str(500) }),
+  },
+  async ({ template, model }) => {
+    const { models } = await boot()
+    const names = await loraNames()
+    /** @type {{ folder: string, file: string } | null} */
+    let target = null
+    if (template) {
+      const t = (await loadTemplates()).find(x => x.name === template)
+      if (!t) throw new Error(tr('Template not found.'))
+      const known = await knownNodes()
+      const graph = IMAGE_TEMPLATES.includes(t.name) ? imagePrompt(readTemplate(t.name), known, { prompt: 'x', width: 1024, height: 1024, batch: 1, seed: 0 }).prompt : appSpec(readTemplate(t.name), known).prompt
+      target = loraTarget(graph)
+    } else if (models.includes(String(model))) target = { folder: 'checkpoints', file: String(model) }
+    if (!target) return { supported: false, max: MAX_LORAS, loras: [] }
+    const head = headerOf(target.folder, target.file)
+    const shapes = head && modelShapes(head.tensors)
+    return {
+      supported: true,
+      max: MAX_LORAS,
+      loras: names.map(name => {
+        const lora = headerOf('loras', name)
+        return { name, fits: lora && shapes ? loraFit(loraShapes(lora.tensors), shapes) : 'unknown', trigger: lora ? triggerOf(lora.meta) : '' }
+      }),
+    }
+  },
+)
+
 /** Termos do estilo escolhido, em inglês, depois do texto (que pode ter sido traduzido). @param {any} input */
 const withStyle = input => {
   const add = String(input?.add ?? '').slice(0, 500)
@@ -1075,6 +1144,8 @@ const withStyle = input => {
 }
 
 // Campos de pedido que as abas Imagem e Vídeo repetem.
+const loraItem = obj({ name: str(500), strength: num(0, 2) }, ['name'])
+const loraList = list(loraItem, MAX_LORAS)
 const promptFields = { prompt: str(), add: str(1000), negative: str(), format: str(10), seed: orNull(int(0)), quality: oneOf(['draft', 'full']), params: anyObject }
 createAction(
   'frames:generate',
@@ -1094,7 +1165,9 @@ createAction(
         cfg: num(0, 30),
         batch: int(1, 4),
         sampler: str(50),
-        lora: orNull(obj({ name: str(500), strength: num(0, 2) }, ['name'])),
+        // lora: a única de antes (resultados antigos do Histórico); loras: a lista.
+        lora: orNull(loraItem),
+        loras: loraList,
         strength: num(0, 1),
         image: orNull(bytes),
         imageName: orNull(str(300)),
@@ -1103,7 +1176,7 @@ createAction(
     ),
   },
   async (input, { job: { run, english, improve, see, signal } }) => {
-  const { models, loras, samplers } = await boot()
+  const { models, samplers } = await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   // Só passam ao motor os campos esperados, já validados.
   const template = input?.template ? await imageTemplate(input.template) : null
@@ -1124,9 +1197,7 @@ createAction(
   const seed = seedOf(input?.seed)
   const negative = String(input?.negative ?? '').slice(0, 5000)
   const [sampler, scheduler] = SAMPLERS[samplers.includes(input?.sampler) ? input.sampler : 'balanced']
-  const loraName = input?.lora?.name
-  const lora = loraName ? { name: String(loraName), strength: loraStrength(input.lora.strength) } : null
-  if (lora && !loras.includes(lora.name)) throw new Error(tr('Choose a LoRA from the list.'))
+  const loras = await readyLoras(input)
   // Imagem de entrada: nova (bytes) ou a mesma de uma geração anterior (nome na pasta de entrada).
   const reuse = input?.imageName ? path.basename(String(input.imageName)) : null
   if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error(tr('The input image from that generation is no longer on this computer.'))
@@ -1143,9 +1214,10 @@ createAction(
   if (template) {
     graph = imagePrompt(readTemplate(template.name), await knownNodes(), fit).prompt
   } else {
-    graph = txt2img({ ckpt, prompt: fit.prompt, negative: fit.negative, width, height, steps, cfg, seed, batch, sampler, scheduler, lora })
+    graph = txt2img({ ckpt, prompt: fit.prompt, negative: fit.negative, width, height, steps, cfg, seed, batch, sampler, scheduler })
     if (fit.image) adjustImage(graph, parseCatalog(await knownNodes()), fit)
   }
+  useLoras(graph, loras)
   const image = input?.image ? await uploadImage(input.image, 'frames_imagem') : reuse
   if (input?.image) graph.frames_in.inputs.image = image
   const { outputs, seconds } = await run(graph)
@@ -1763,6 +1835,7 @@ createAction(
         seconds: num(0, 600),
         seed: orNull(int(0)),
         images: { type: 'object', additionalProperties: obj({ bytes: orNull(bytes), name: str(300) }) },
+        loras: loraList,
         params: anyObject,
       },
       ['name'],
@@ -1773,6 +1846,7 @@ createAction(
   if (!engine) throw new Error(tr('The engine is not running.'))
   const { t, missing } = await appTemplate(name)
   if (missing.length) throw new Error(tr("Download this workflow's models first ({0} missing).", missing.length))
+  const loras = await readyLoras(input)
   const spec = appSpec(readTemplate(t.name), await knownNodes())
   // Imagens de entrada: novas (bytes, enviadas ao motor) ou reaproveitadas de uma geração anterior (nome na pasta de entrada).
   /** @type {Record<string, string>} */
@@ -1800,6 +1874,7 @@ createAction(
     seconds: Number(input?.seconds) || undefined,
     seed: Number.isSafeInteger(input?.seed) && input.seed >= 0 ? input.seed : undefined,
   })
+  useLoras(prompt, loras)
   const { outputs, seconds } = await run(prompt)
   const files = outputs.filter(o => o.type === 'output' && !o.subfolder)
   if (!files.length) throw new Error(tr('The engine finished without returning a result.'))
@@ -2025,7 +2100,7 @@ createAction(
     description: 'Generate a video with the Video tab model (Wan 2.2 5B) from a prompt, optionally starting from an image.',
     risk: 'create',
     args: ['...'],
-    input: obj({ ...promptFields, seconds: num(0, 60), steps: int(1, 200), image: orNull(bytes), imageName: orNull(str(300)) }, ['prompt']),
+    input: obj({ ...promptFields, seconds: num(0, 60), steps: int(1, 200), loras: loraList, image: orNull(bytes), imageName: orNull(str(300)) }, ['prompt']),
   },
   async (input, { job: { run, english } }) => {
   await boot()
@@ -2036,6 +2111,7 @@ createAction(
   if (t.models.some(m => !have.get(m.directory)?.has(m.name))) throw new Error(tr('Download the video model first (Wan 2.2 5B).'))
   const prompt = String(input?.prompt ?? '').trim().slice(0, 5000)
   if (!prompt) throw new Error(tr('Write what you want to see in the video.'))
+  const loras = await readyLoras(input)
   const seed = seedOf(input?.seed)
   // Imagem inicial: nova (bytes) ou a mesma de uma geração anterior (nome na pasta de entrada).
   const reuse = input?.imageName ? path.basename(String(input.imageName)) : null
@@ -2057,6 +2133,7 @@ createAction(
   })
   // Versões por placa (CARD_FILES): o leitor de texto int8 do Wan, quando está no disco (provado na RX 9070 com a mesma seed).
   built.prompt = swapFiles(built.prompt, swapsNow(VIDEO_TEMPLATE))
+  useLoras(built.prompt, loras)
   const { outputs, seconds } = await run(built.prompt)
   const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
   if (!video) throw new Error(tr('The engine finished without returning the video.'))

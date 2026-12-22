@@ -105,6 +105,16 @@ try {
   const piped = cli(['image', '-', '--draft', '--seed', '5', '--json'], 300, 'a "paper" lantern & a candle on a wooden table\n')
   fail(piped.code === 0 && JSON.parse(piped.stdout)[0]?.prompt === 'a "paper" lantern & a candle on a wooden table', `O pedido pela entrada padrão deveria chegar inteiro: ${piped.stdout || piped.stderr}`)
 
+  // LoRAs: a lista do modelo, a escolha por parte do nome e o nome que não existe.
+  const loras = cli(['loras', '--model', 'krea', '--json'], 60)
+  fail(loras.code === 0 && JSON.parse(loras.stdout).loras.some((/** @type {any} */ l) => l.name === 'krea2_darkbrush.safetensors' && l.fits === 'fits'), `A lista de LoRAs do Krea-2: ${loras.stdout || loras.stderr}`)
+  const styled = cli(['image', 'a castle', '--model', 'krea', '--lora', 'darkbrush:0.7', '--draft', '--seed', '3', '--json'])
+  fail(styled.code === 0, `Gerar com LoRA pela CLI: ${styled.stderr}`)
+  const newest = JSON.parse(readFileSync(path.join(path.dirname(settingsFile), 'frames-history.json'), 'utf8'))[0]
+  fail(newest.graph?.frames_lora1?.inputs.strength_model === 0.7, 'A LoRA pedida pela CLI deveria entrar no pedido ao motor.')
+  const noLora = cli(['image', 'a castle', '--model', 'krea', '--lora', 'nao_existe'], 60)
+  fail(noLora.code === 2 && /No LoRA matches/.test(noLora.stderr), `LoRA que não existe deveria sair com 2: ${noLora.code} ${noLora.stderr}`)
+
   // Desligado: a CLI diz como ligar e sai com 3.
   await js(`${toggle}.click()`)
   await waitFor('chave desligada', `!${toggle}.checked && !${toggle}.disabled`, 10)

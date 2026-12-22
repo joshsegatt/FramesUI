@@ -31,6 +31,11 @@ try {
   app = await launch()
   const { cdp, js, shot, waitFor } = app
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
+  // O editor de nós abre no fluxo padrão: outra prova pode ter deixado abas dela no mesmo perfil.
+  await js(`for (const k of Object.keys(localStorage)) if (k.startsWith('frames.flow')) localStorage.removeItem(k)`)
+  await js('location.reload()')
+  await sleep(1500)
+  await waitFor('app de volta', '!!document.querySelector(".foot .ready")', 60)
   // Pelo ícone, não pela posição: item novo na lateral não muda o que a prova abre.
   const nav = async (/** @type {string} */ icon) => {
     await js(`(() => { const b = document.querySelector('.nav-item:has([data-icon=${icon}])'); if (!b) throw new Error('Item da lateral sumiu: ${icon}'); b.click() })()`)
@@ -94,6 +99,21 @@ try {
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1120, height: 700, deviceScaleFactor: 1, mobile: false })
     await sleep(500)
     cut[lang].push(...(await js(CUT)).map(t => 'janela mínima, ' + t))
+    // O painel Avançado com uma LoRA na lista (a escolhida segue de um idioma para o outro).
+    const level = (/** @type {number} */ n) => js(`document.querySelectorAll('.panel .tabs.slide.wide button')[${n}].click()`)
+    await level(1)
+    await waitFor(`LoRAs em ${lang}`, `!!document.querySelector('[data-loras] select, [data-loras] .lora')`, 20)
+    if (!(await js(`!!document.querySelector('.lora')`))) {
+      await js(`(() => { const s = document.querySelector('[data-loras] select'); const o = [...s.querySelectorAll('optgroup')].at(-1).children[0]; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value); s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    }
+    await sleep(400)
+    await js(`document.querySelector('[data-loras]').scrollIntoView({ block: 'center' })`)
+    await sleep(200)
+    cut[lang].push(...(await js(CUT)).map(t => 'LoRAs, janela mínima, ' + t))
+    await shot(`idioma-${lang}-loras`)
+    const wide = await js(`(() => { const f = document.querySelector('[data-loras]').getBoundingClientRect(); return [...document.querySelectorAll('[data-loras] > *')].filter(e => e.getBoundingClientRect().right > f.right + 0.5).length })()`)
+    if (wide) throw new Error(`O painel de LoRAs passa da largura dos outros campos em ${lang}.`)
+    await level(0)
     await cdp('Emulation.clearDeviceMetricsOverride')
 
     await nav('templates')

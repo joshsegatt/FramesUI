@@ -138,6 +138,7 @@ export interface AppRequest {
   format?: string
   seconds?: number
   seed: number | null
+  loras?: LoraPick[]
   images?: Record<string, { bytes?: Uint8Array | null; name?: string }>
 }
 
@@ -200,6 +201,17 @@ export interface Status {
   disk: string
 }
 
+export interface LoraPick {
+  name: string
+  strength: number
+}
+/** As LoRAs do PC para um modelo (frames:loras). fits: pela forma das camadas do arquivo. */
+export interface LoraInfo {
+  supported: boolean
+  max: number
+  loras: { name: string; fits: 'fits' | 'other' | 'unknown'; trigger: string }[]
+}
+
 export interface GenerateParams {
   model: string
   prompt: string
@@ -212,7 +224,9 @@ export interface GenerateParams {
   batch: number
   quality: 'draft' | 'full'
   sampler: string
-  lora: { name: string; strength: number } | null
+  loras?: LoraPick[]
+  /** A única LoRA de antes: só em resultados antigos do Histórico. */
+  lora?: LoraPick | null
   /** Fluxo pronto (modelo atual); sem ele, usa o checkpoint em model. */
   template?: string | null
   /** Melhorar o prompt neste pedido (só vale nos fluxos medidos, canImprove). */
@@ -255,6 +269,7 @@ export interface VideoParams {
   quality: 'draft' | 'full'
   seconds: number
   steps: number
+  loras?: LoraPick[]
   seed: number | null
   image: Uint8Array | null
   imageName?: string | null
@@ -557,6 +572,7 @@ declare global {
   setLang(setting: string): Promise<LangInfo>
   boot(): Promise<BootInfo>
   modelLists(): Promise<{ models: string[]; loras: string[] } | null>
+  loras(of: { template?: string | null; model?: string }): Promise<LoraInfo>
       history(): Promise<Entry[]>
       status(): Promise<Status | null>
       /** run: id do pedido, dado pela interface (andamento em onRun, cancelar com cancel). */

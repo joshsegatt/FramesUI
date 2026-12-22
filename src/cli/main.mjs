@@ -137,6 +137,24 @@ async function pickModel(wanted) {
 }
 
 /**
+ * As LoRAs pedidas, pelo nome do arquivo ou parte dele. As feitas para o modelo vêm antes; avisa quando a achada é de outro.
+ * @param {{ name: string, strength: number }[]} wanted @param {string} template
+ */
+async function pickLoras(wanted, template) {
+  const { supported, max, loras } = /** @type {any} */ (await call('loras_list', { template }))
+  if (!supported) throw new UsageError('This model does not take LoRAs.')
+  if (wanted.length > max) throw new UsageError(`Up to ${max} LoRAs at a time.`)
+  const list = /** @type {{ name: string, fits: string }[]} */ ([...loras].sort((a, b) => Number(b.fits === 'fits') - Number(a.fits === 'fits')))
+  return wanted.map(({ name, strength }) => {
+    const w = name.toLowerCase()
+    const found = list.find(l => l.name.toLowerCase() === w) ?? list.find(l => l.name.toLowerCase().includes(w))
+    if (!found) throw new UsageError(`No LoRA matches "${name}". See: framesui loras`)
+    if (found.fits === 'other') process.stderr.write(`${found.name} was made for another model: it will probably change nothing.\n`)
+    return { name: found.name, strength }
+  })
+}
+
+/**
  * Entradas do histórico com o arquivo: copia para --out (se pedido) e devolve o que mostrar.
  * @param {any} result @param {string | undefined} out
  */
@@ -192,6 +210,7 @@ async function main(argv) {
   if (command === 'image') {
     const model = await pickModel(/** @type {string | undefined} */ (o.model))
     if (!json) process.stderr.write(`${model.title}\n`)
+    const loras = o.lora ? await pickLoras(/** @type {{ name: string, strength: number }[]} */ (o.lora), model.name) : []
     return results(
       await call(
         'image_generate',
@@ -203,6 +222,7 @@ async function main(argv) {
           ...(o.seed !== undefined ? { seed: o.seed } : {}),
           ...(o.draft ? { quality: 'draft' } : {}),
           ...(o.best ? { best: true } : {}),
+          ...(loras.length ? { loras } : {}),
           ...(o.negative ? { negative: o.negative } : {}),
           ...(o.image ? { image: bytesOf(String(o.image)) } : {}),
         },
@@ -240,6 +260,12 @@ async function main(argv) {
   }
   if (command === 'models')
     return print(await call('image_models', {}), list => list.map((/** @type {any} */ m) => `${m.missing ? '  ' : '* '}${m.title}  (${m.name})${m.missing ? `  ${m.missing} file(s) to download` : ''}`).join('\n'))
+  if (command === 'loras') {
+    const model = await pickModel(/** @type {string | undefined} */ (o.model))
+    const found = /** @type {any} */ (await call('loras_list', { template: model.name }))
+    const note = /** @type {Record<string, string>} */ ({ fits: '* ', unknown: '? ', other: '  ' })
+    return print(found, f => `${model.title}\n${!f.supported ? 'This model does not take LoRAs.' : f.loras.map((/** @type {any} */ l) => `${note[l.fits]}${l.name}${l.trigger ? `  (${l.trigger})` : ''}`).join('\n') || 'No LoRA on this computer.'}`)
+  }
   if (command === 'status')
     return print(await call('engine_status', {}), s => `Engine: ${s.engine}  Video memory in use: ${Number(s.vramUsedGb).toFixed(1)} GB  Queue: ${s.queue}  Free disk: ${s.diskFreeGb} GB (${s.disk})`)
 }

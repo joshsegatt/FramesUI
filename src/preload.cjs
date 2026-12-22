@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('api', {
   setLang: call('frames:set-lang'),
   boot: call('frames:boot'),
   modelLists: call('frames:model-lists'),
+  loras: call('frames:loras'),
   history: call('frames:history'),
   status: call('frames:status'),
   generate: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:generate', run, input),

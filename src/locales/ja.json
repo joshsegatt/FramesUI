@@ -33,7 +33,6 @@
   "Checking the code": "コードを検証中",
   "Checking the video model": "動画モデルを確認中",
   "Choose": "選択",
-  "Choose a LoRA from the list.": "リストから LoRA を選んでください。",
   "Choose a model": "モデルを選択",
   "Choose a model from the list.": "リストからモデルを選んでください。",
   "Choose an image.": "画像を選んでください。",
@@ -200,7 +199,6 @@
   "Language": "言語",
   "Leave editing": "編集を終了",
   "License for non-commercial use only": "非商用利用のみのライセンス",
-  "LoRA strength": "LoRA の強度",
   "Load ControlNet": "ControlNet を読み込み",
   "Load VAE": "VAE を読み込み",
   "Load image": "画像を読み込み",
@@ -227,7 +225,6 @@
   "More than 250 utility nodes (masks, images, text, model adjustments) used in many community workflows.": "250 個以上のユーティリティノード（マスク、画像、テキスト、モデル調整）を収録。多くのコミュニティ製ワークフローで使われています。",
   "More than 80 results": "80 件以上の結果",
   "Most used": "よく使うもの",
-  "No LoRA installed.": "インストール済みの LoRA はありません。",
   "No background": "背景なし",
   "No image": "画像なし",
   "No model": "モデルなし",
@@ -1554,5 +1551,22 @@
   },
   "{0} carousels and films": {
     "other": "カルーセルと映画 {0} 件"
+  },
+  "For this model": "このモデル用",
+  "Could not check": "確認できませんでした",
+  "For another model": "別のモデル用",
+  "This file is no longer in the folder. Remove it to generate.": "このファイルはフォルダーにありません。生成するには外してください。",
+  "Made for another model: it will probably change nothing here.": "別のモデル用に作られています。ここではおそらく何も変わりません。",
+  "Add to the prompt": "プロンプトに追加",
+  "Add its activation words: {0}": "起動ワードを追加: {0}",
+  "This model does not take LoRAs in simple mode. Open its workflow in the Workflow tab.": "このモデルはシンプルモードでLoRAを使えません。ワークフロータブでワークフローを開いてください。",
+  "No LoRA on this computer. Put the files in the folder and they show up here.": "このパソコンにLoRAはありません。ファイルをフォルダーに入れると、ここに表示されます。",
+  "Up to {0} LoRAs at a time.": "同時に使えるLoRAは{0}個までです。",
+  "Add LoRA": "LoRAを追加",
+  "Strength of {0}": "{0}の強さ",
+  "Remove all LoRAs": "すべてのLoRAを外す",
+  "The LoRA {0} is not in the folder. Remove it from the list or put the file back.": "LoRA {0} がフォルダーにありません。リストから外すか、ファイルを戻してください。",
+  "{0} LoRAs on": {
+    "other": "LoRA {0}個を使用中"
   }
 }

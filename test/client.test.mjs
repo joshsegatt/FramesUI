@@ -77,27 +77,6 @@ test('parsePreview ignora outros eventos e pacotes curtos ou cortados', async ()
   assert.equal(parsePreview(cut), null)
 })
 
-test('txt2img com LoRA põe o LoRA entre o modelo e o resto do grafo', () => {
-  const graph = txt2img({ ckpt: 'm.safetensors', prompt: 'x', seed: 1, batch: 3, lora: { name: 'estilo.safetensors', strength: 0.8 } })
-  assert.deepEqual(graph.lora.inputs.model, ['ckpt', 0])
-  assert.deepEqual(graph.sampler.inputs.model, ['lora', 0])
-  assert.deepEqual(graph.pos.inputs.clip, ['lora', 1])
-  assert.deepEqual(graph.neg.inputs.clip, ['lora', 1])
-  assert.equal(graph.lora.inputs.strength_model, 0.8)
-  assert.equal(graph.latent.inputs.batch_size, 3)
-  for (const [id, node] of Object.entries(graph)) {
-    for (const [name, value] of Object.entries(node.inputs)) {
-      if (Array.isArray(value)) assert.ok(value[0] in graph, `${id}.${name} aponta para "${value[0]}", que não existe`)
-    }
-  }
-})
-
-test('txt2img sem LoRA não cria o nó', () => {
-  const graph = txt2img({ ckpt: 'm.safetensors', prompt: 'x', seed: 1 })
-  assert.equal('lora' in graph, false)
-  assert.deepEqual(graph.sampler.inputs.model, ['ckpt', 0])
-})
-
 test('prova na AMD: placa simulada menor e folga escolhida', async () => {
   const { simulatedCard } = await import('../src/engine/run.mjs')
   assert.deepEqual(simulatedCard(16, '8'), { vramGb: 8, reserve: 8 })

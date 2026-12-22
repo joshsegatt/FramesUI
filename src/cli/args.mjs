@@ -11,18 +11,22 @@ export const HELP = `Usage: framesui <command> [options]
 Make images and videos with the FramesUI app on this computer. FramesUI opens if it is closed.
 
 Commands:
-  image "prompt"             Generate images (--model, --format, --count 1-4, --seed, --draft, --best, --negative, --image file)
+  image "prompt"             Generate images (--model, --format, --count 1-4, --seed, --draft, --best, --negative, --image file, --lora)
   video "prompt"             Generate a video with the Video tab model (--image file, --seconds 2-5, --format, --seed)
   upscale <file>             Upscale an image 2x or 4x (--factor 2|4, --fast)
   cutout <file>              Remove the background (transparent PNG)
   edit <file> "change"       Edit an image by saying what to change
   history [text]             Find results, newest first (--limit, --favorites, --kind image|video)
   models                     The image models and what is missing
+  loras                      The LoRAs made for a model (--model)
   status                     Engine state, video memory, queue and free disk
 
 <file> is an image on disk (PNG, JPG or WEBP) or the name of a FramesUI result.
 Use - as the prompt to read it from standard input, for text that comes from elsewhere:
   Get-Content prompt.txt | framesui image -
+
+--lora takes the name, or part of it, with an optional strength from 0 to 2, and can repeat:
+  framesui image "a castle" --lora darkbrush:0.8 --lora grain
 
 Options for every command:
   --out <folder>             Copy the results to this folder
@@ -31,21 +35,22 @@ Options for every command:
 
 Downloads, deletions and setting changes are not done here: they ask the person in the FramesUI window.`
 
-/** Opções que todo comando aceita. @type {Record<string, { type: 'string' | 'boolean', short?: string }>} */
+/** Opções que todo comando aceita. @type {Record<string, { type: 'string' | 'boolean', short?: string, multiple?: boolean }>} */
 const COMMON = {
   out: { type: 'string' },
   json: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
 }
-/** @type {Record<string, { options: Record<string, { type: 'string' | 'boolean', short?: string }>, min: number, max: number }>} */
+/** @type {Record<string, { options: Record<string, { type: 'string' | 'boolean', short?: string, multiple?: boolean }>, min: number, max: number }>} */
 const COMMANDS = {
-  image: { options: { model: { type: 'string' }, format: { type: 'string' }, count: { type: 'string' }, seed: { type: 'string' }, draft: { type: 'boolean' }, best: { type: 'boolean' }, negative: { type: 'string' }, image: { type: 'string' } }, min: 1, max: Infinity },
+  image: { options: { model: { type: 'string' }, format: { type: 'string' }, count: { type: 'string' }, seed: { type: 'string' }, draft: { type: 'boolean' }, best: { type: 'boolean' }, negative: { type: 'string' }, image: { type: 'string' }, lora: { type: 'string', multiple: true } }, min: 1, max: Infinity },
   video: { options: { image: { type: 'string' }, seconds: { type: 'string' }, format: { type: 'string' }, seed: { type: 'string' }, negative: { type: 'string' } }, min: 1, max: Infinity },
   upscale: { options: { factor: { type: 'string' }, fast: { type: 'boolean' } }, min: 1, max: 1 },
   cutout: { options: {}, min: 1, max: 1 },
   edit: { options: {}, min: 2, max: Infinity },
   history: { options: { limit: { type: 'string' }, favorites: { type: 'boolean' }, kind: { type: 'string' } }, min: 0, max: Infinity },
   models: { options: {}, min: 0, max: 0 },
+  loras: { options: { model: { type: 'string' } }, min: 0, max: 0 },
   status: { options: {}, min: 0, max: 0 },
 }
 export const FORMATS = ['16:9', '1:1', '4:5', '9:16', '4:3']
@@ -56,6 +61,14 @@ function whole(text, name, min, max) {
   const n = Number(text)
   if (!Number.isInteger(n) || n < min || n > max) throw new UsageError(`--${name} must be a whole number from ${min} to ${max}.`)
   return n
+}
+
+/** "nome:0.8" ou só "nome" (força 1). Só o que vem depois do último ":" e é número conta como força. @param {string} text */
+function loraOf(text) {
+  const m = /^(.+):([^:\\/]*)$/.exec(text)
+  const strength = m ? (m[2].trim() ? Number(m[2]) : NaN) : 1
+  if (!text.trim() || !(strength >= 0 && strength <= 2)) throw new UsageError('--lora must be a name, or name:strength with a strength from 0 to 2.')
+  return { name: m ? m[1] : text, strength }
 }
 
 /**
@@ -90,6 +103,7 @@ export function readCommand(argv) {
     count: whole(v.count, 'count', 1, 4),
     seed: whole(v.seed, 'seed', 0, Number.MAX_SAFE_INTEGER),
     limit: whole(v.limit, 'limit', 1, 50),
+    lora: v.lora?.map(loraOf),
     factor: v.factor === undefined ? undefined : Number(v.factor),
     seconds: v.seconds === undefined ? undefined : Number(v.seconds),
   }

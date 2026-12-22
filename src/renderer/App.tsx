@@ -72,7 +72,8 @@ import { AgentAsks } from './Agents'
 import { ConfirmHost } from './Confirm'
 import { Settings } from './Settings'
 import { FileButton } from './FileButton'
-import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import { Loras } from './Loras'
+import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, LoraPick, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'director' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
@@ -322,8 +323,8 @@ export function App() {
   const [cfg, setCfg] = useState(6)
   const [seed, setSeed] = useState('')
   const [sampler, setSampler] = useState('balanced')
-  const [lora, setLora] = useState('')
-  const [loraStrength, setLoraStrength] = useState(1)
+  // Cada modelo guarda as suas LoRAs: trocar de modelo não leva a LoRA de um para o outro.
+  const [loras, setLoras] = useState<Record<string, LoraPick[]>>({})
 
   // Fila das abas Imagem e Vídeo. O palco acompanha a geração da aba até o usuário abrir outro resultado nela (away).
   const [runs, setRuns] = useState<Run[]>([])
@@ -696,6 +697,20 @@ export function App() {
   // Melhor resultado: só no pedido comum da aba Imagem (Referências, o modo App e comparar seguem por outros caminhos).
   const bestShown = !isVideo && !appActive && !useRefs && others.length === 0
   const bestOn = bestShown && translate.best && translate.sees
+  const loraKey = appActive ? `app:${app!.name}` : isVideo ? VIDEO_TEMPLATE : model
+  const myLoras = loras[loraKey] ?? []
+  const putLoras = (key: string, list: LoraPick[]) => setLoras(all => ({ ...all, [key]: list }))
+  const loraField = (
+    <Loras
+      template={appActive ? app!.name : isVideo ? VIDEO_TEMPLATE : tplName}
+      model={model}
+      files={boot?.loras ?? []}
+      value={myLoras}
+      onChange={list => putLoras(loraKey, list)}
+      prompt={prompt}
+      onTrigger={words => setPrompt(p => (p.trim() ? `${p.trimEnd()}, ${words}` : words))}
+    />
+  )
   // Estilo de um resultado antigo (antes de 2026-12-16): some dos cards, mas "Usar ajustes" repete o que ele acrescentava.
   const chosenStyle = STYLES.find(s => s.key === style) ?? OLD_STYLES.find(s => s.key === style)
   const fmt = FORMATS.find(f => f.key === format)!
@@ -730,6 +745,7 @@ export function App() {
                 negative,
                 format: appHas('format') ? appFormat : undefined,
                 seconds: appHas('duration') ? Math.min(appSeconds, appMaxSeconds) : undefined,
+                loras: myLoras,
                 seed: seed === '' ? null : Number(seed),
               }
         const images: AppRequest['images'] =
@@ -752,7 +768,7 @@ export function App() {
         const request: Omit<VideoParams, 'image' | 'imageName' | 'params'> =
           saved?.kind === 'video'
             ? { ...saved.request, seed: null }
-            : { prompt: prompt.trim(), add, negative, format: vFormat, quality: vQuality, seconds: vSeconds, steps: vSteps, seed: seed === '' ? null : Number(seed) }
+            : { prompt: prompt.trim(), add, negative, format: vFormat, quality: vQuality, seconds: vSeconds, steps: vSteps, loras: myLoras, seed: seed === '' ? null : Number(seed) }
         const entry = await window.api.generateVideo(run, {
           ...request,
           image: from ? null : (startImage?.bytes ?? null),
@@ -779,7 +795,7 @@ export function App() {
               cfg,
               sampler,
               seed: seed === '' ? null : Number(seed),
-              lora: lora ? { name: lora, strength: loraStrength } : null,
+              loras: myLoras,
               enhance: enhanceShown && translate.enhance && translate.ready,
               best: bestOn,
             }
@@ -833,7 +849,7 @@ export function App() {
           cfg,
           sampler,
           seed: seedNum,
-          lora: null, // a LoRA é de um modelo só
+          loras: [], // a LoRA é de um modelo só
         }
         const takes = template ? !!imageModels.find(t => t.name === template)?.img2img : true
         try {
@@ -1191,8 +1207,7 @@ export function App() {
       setBatch(r.batch)
       setCfg(r.cfg)
       setSampler(r.sampler)
-      setLora(r.lora?.name ?? '')
-      if (r.lora) setLoraStrength(r.lora.strength)
+      putLoras(r.template ? TPL + r.template : r.model, r.loras ?? (r.lora ? [r.lora] : []))
       // A chave Melhorar o prompt volta como estava no resultado: sem ela, o mesmo seed sai com outro texto.
       const enhance = savedEnhance(r)
       if (enhance !== null && enhance !== translate.enhance) {
@@ -1213,6 +1228,7 @@ export function App() {
       setVQuality(r.quality)
       setVSeconds(r.seconds)
       setVSteps(r.steps)
+      putLoras(VIDEO_TEMPLATE, r.loras ?? [])
       setStartImage(entry.startImage ? { url: `frames://input/${encodeURIComponent(entry.startImage)}`, bytes: null, name: entry.startImage } : null)
       if (view !== 'video') go('video')
     }
@@ -1361,6 +1377,7 @@ export function App() {
       const info = await window.api.appSpec(name)
       const value = (kind: string) => info.controls.find(c => c.kind === kind)?.value
       setApp(info)
+      if (request) putLoras(`app:${info.name}`, request.loras ?? [])
       setAppImages(
         Object.fromEntries(
           Object.entries(request?.images ?? {}).map(([k, v]) => [k, { url: `frames://input/${encodeURIComponent(v.name)}`, bytes: null, name: v.name }]),
@@ -1746,6 +1763,7 @@ export function App() {
                 <small>{tr('The same number repeats the same result.')}</small>
               </div>
             )}
+            {loraField}
           </>
         ) : isVideo ? (
           <>
@@ -1834,6 +1852,7 @@ export function App() {
               <span>{tr('Avoid')}</span>
               <textarea value={negative} onChange={e => setNegative(e.target.value)} placeholder={tr("Empty uses the model's default")} rows={3} maxLength={5000} />
             </label>
+            {loraField}
           </>
         ) : (
           <>
@@ -1842,6 +1861,14 @@ export function App() {
           <button aria-pressed={level === 'advanced'} onClick={() => setLevel('advanced')}>{tr('Advanced')}</button>
         </div>
         {/* Seed fixa (veio de "Usar ajustes") fica à vista no Básico, onde o campo não aparece: senão toda geração repetiria a mesma. */}
+        {level === 'basic' && !useRefs && !others.length && myLoras.length > 0 && (
+          <div className="seed-chip" data-lora-chip>
+            <span>{trn(myLoras.length, '{0} LoRA on', '{0} LoRAs on')}</span>
+            <button className="btn small icon-only" onClick={() => putLoras(loraKey, [])} title={tr('Remove all LoRAs')} aria-label={tr('Remove all LoRAs')}>
+              <Icon size={14}>{icons.remove}</Icon>
+            </button>
+          </div>
+        )}
         {level === 'basic' && seed && (
           <div className="seed-chip">
             <span>{tr('Fixed seed: {0}', seed)}</span>
@@ -2178,38 +2205,10 @@ export function App() {
                   </select>
                   <small>{tr('The method that turns noise into an image. Balanced works for almost everything.')}</small>
                 </label>
-
-                <div className="field">
-                  <span>LoRA</span>
-                  {boot?.loras.length ? (
-                    <>
-                      <select value={lora} onChange={e => setLora(e.target.value)} aria-label="LoRA">
-                        <option value="">{tr('None')}</option>
-                        {boot.loras.map(l => (
-                          <option key={l} value={l}>{modelName(l)}</option>
-                        ))}
-                      </select>
-                      {lora && (
-                        <>
-                          <span className="sub">
-                            {tr('Strength')} <output>{num(loraStrength, 2)}</output>
-                          </span>
-                          <input type="range" min={0} max={2} step={0.05} value={loraStrength} onChange={e => setLoraStrength(Number(e.target.value))} style={fill(loraStrength, 0, 2)} aria-label={tr('LoRA strength')} />
-                        </>
-                      )}
-                    </>
-                  ) : (
-                    <div className="inline-empty">
-                      <small>{tr('No LoRA installed.')}</small>
-                      <button className="btn small" onClick={() => window.api.openModelsFolder('loras')}>
-                        <Icon size={15}>{icons.folder}</Icon>
-                        {tr('Open folder')}
-                      </button>
-                    </div>
-                  )}
-                </div>
               </>
             )}
+
+            {loraField}
 
             <label className="field">
               <span>{tr('Avoid')}</span>
