@@ -28,6 +28,7 @@ If FramesUI is closed when you run a command, it opens by itself and the command
 | `framesui edit <file> "change"` | Edits by saying what to change |
 | `framesui history [text]` | Finds results, newest first |
 | `framesui models` | Lists the Image models and what is missing |
+| `framesui loras` | Lists your LoRAs; `*` marks the ones made for the model (`--model`) |
 | `framesui status` | Engine state, video memory, queue and free disk |
 
 `<file>` is an image on your computer (PNG, JPG or WEBP) or the name of a FramesUI result, like `Frames_00748_.png`.
@@ -37,6 +38,7 @@ If FramesUI is closed when you run a command, it opens by itself and the command
 | Option | Commands | What it does |
 |---|---|---|
 | `--model <name>` | image | The model, by name or part of it (`framesui models` lists them). Without it, the first one installed |
+| `--lora <name[:strength]>` | image | A LoRA, by name or part of it, with a strength from 0 to 2 (1 without it). Repeat it to use several |
 | `--format <ratio>` | image, video | `16:9`, `1:1`, `4:5`, `9:16` or `4:3` |
 | `--count <1-4>` | image | How many images |
 | `--seed <number>` | image, video | The same seed gives the same image again |

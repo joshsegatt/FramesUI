@@ -4,26 +4,21 @@ import { msg, tr } from '../i18n.mjs'
 
 /**
  * @typedef {{ ckpt: string, prompt: string, negative?: string, width?: number, height?: number, steps?: number, cfg?: number, seed?: number,
- *   batch?: number, sampler?: string, scheduler?: string, lora?: { name: string, strength: number } | null }} Txt2ImgParams
+ *   batch?: number, sampler?: string, scheduler?: string }} Txt2ImgParams
  */
 
 /**
- * Grafo "texto para imagem" para modelos do tipo checkpoint (SD 1.5, SDXL). Com LoRA, ele entra entre o modelo e o resto.
+ * Grafo "texto para imagem" para modelos do tipo checkpoint (SD 1.5, SDXL). As LoRAs entram depois (addLoras em loras.mjs).
  * @param {Txt2ImgParams} p
  */
 export function txt2img({ ckpt, prompt, negative = '', width = 1024, height = 1024, steps = 25, cfg = 6, seed = Math.floor(Math.random() * 2 ** 32),
-  batch = 1, sampler = 'dpmpp_2m', scheduler = 'karras', lora = null }) {
+  batch = 1, sampler = 'dpmpp_2m', scheduler = 'karras' }) {
   /** @type {Record<string, { class_type: string, inputs: Record<string, unknown> }>} */
   const graph = {
     ckpt: { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: ckpt } },
   }
-  let model = ['ckpt', 0]
-  let clip = ['ckpt', 1]
-  if (lora) {
-    graph.lora = { class_type: 'LoraLoader', inputs: { model, clip, lora_name: lora.name, strength_model: lora.strength, strength_clip: lora.strength } }
-    model = ['lora', 0]
-    clip = ['lora', 1]
-  }
+  const model = ['ckpt', 0]
+  const clip = ['ckpt', 1]
   Object.assign(graph, {
     pos: { class_type: 'CLIPTextEncode', inputs: { text: prompt, clip } },
     neg: { class_type: 'CLIPTextEncode', inputs: { text: negative, clip } },

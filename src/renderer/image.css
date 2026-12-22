@@ -521,3 +521,53 @@ label.model-card:hover {
     animation: none;
   }
 }
+
+/* LoRAs: uma linha por arquivo, com o nome, a força e o tirar; a lista para somar outra vem embaixo. */
+.loras,
+.lora {
+  grid-template-columns: minmax(0, 1fr); /* o controle de força tem largura mínima e alargava a coluna na janela pequena */
+}
+.lora input {
+  min-width: 0;
+  width: 100%;
+}
+.loras > span {
+  align-items: center;
+}
+.lora {
+  display: grid;
+  gap: 8px;
+  padding: 8px 8px 12px 12px;
+  border-radius: 9px;
+  background: var(--nav);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.lora-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lora-head b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+}
+.lora-words {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.lora-words:hover {
+  color: var(--text);
+}

@@ -32,5 +32,18 @@ Some of these appear only with models that let you choose them:
 - **Prompt adherence (CFG)**: high follows the text closely; low gives the model more freedom.
 - **Seed**: the same number repeats the same image. Empty means a new one each time.
 - **Sampler**: the method that turns noise into an image. **Balanced** works for almost everything.
-- **LoRA**: a small file that teaches the model a style or a character. The panel has the button that opens the folder for yours.
+- **LoRA**: a small file that teaches the model a style or a character. See [LoRAs](#loras).
 - **Avoid**: what you do not want to see.
+
+## LoRAs
+
+A LoRA is a small file that teaches a model a style, a character or an object. You can use up to 8 at the same time, on the Image tab (under **Advanced**), on the Video tab and in the ready workflows that open as simple controls.
+
+1. Click the folder button next to **LoRA** and put your `.safetensors` files there.
+2. Back in FramesUI, choose one in **Add LoRA**. Add others the same way.
+3. Set the strength of each one, from 0 (no effect) to 2. Start at 1 and lower it if the result looks burnt or distorted.
+
+- **For this model**: a LoRA only works with the model it was made for. FramesUI reads the file and lists first the ones that match. One made for another model is marked, because it usually changes nothing.
+- **Activation words**: some LoRAs need a word in the prompt. When the file says which, a button adds it.
+- Each model keeps its own LoRAs until you close the app, and **Use the ones from this result** brings back the ones that made a result.
+- [Compare models](./compare) and **References** do not use LoRAs. Models that work in two parts, such as Wan 2.2 14B, take them only in the [Workflow tab](./node-editor).

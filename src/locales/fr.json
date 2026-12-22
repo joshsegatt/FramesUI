@@ -33,7 +33,6 @@
   "Checking the code": "Vérification du code",
   "Checking the video model": "Vérification du modèle vidéo",
   "Choose": "Choisir",
-  "Choose a LoRA from the list.": "Choisissez un LoRA dans la liste.",
   "Choose a model": "Choisissez un modèle",
   "Choose a model from the list.": "Choisissez un modèle dans la liste.",
   "Choose an image.": "Choisissez une image.",
@@ -200,7 +199,6 @@
   "Language": "Langue",
   "Leave editing": "Quitter l’édition",
   "License for non-commercial use only": "Licence réservée à un usage non commercial",
-  "LoRA strength": "Intensité du LoRA",
   "Load ControlNet": "Charger ControlNet",
   "Load VAE": "Charger le VAE",
   "Load image": "Charger une image",
@@ -227,7 +225,6 @@
   "More than 250 utility nodes (masks, images, text, model adjustments) used in many community workflows.": "Plus de 250 nœuds utilitaires (masques, images, texte, réglages de modèle) utilisés dans de nombreux workflows de la communauté.",
   "More than 80 results": "Plus de 80 résultats",
   "Most used": "Les plus utilisés",
-  "No LoRA installed.": "Aucun LoRA installé.",
   "No background": "Sans arrière-plan",
   "No image": "Aucune image",
   "No model": "Aucun modèle",
@@ -1588,5 +1585,23 @@
   "{0} carousels and films": {
     "one": "{0} carrousel ou film",
     "other": "{0} carrousels et films"
+  },
+  "For this model": "Pour ce modèle",
+  "Could not check": "Vérification impossible",
+  "For another model": "Pour un autre modèle",
+  "This file is no longer in the folder. Remove it to generate.": "Ce fichier n’est plus dans le dossier. Retirez-le pour générer.",
+  "Made for another model: it will probably change nothing here.": "Conçu pour un autre modèle : il ne changera sans doute rien ici.",
+  "Add to the prompt": "Ajouter à la description",
+  "Add its activation words: {0}": "Ajouter ses mots d’activation : {0}",
+  "This model does not take LoRAs in simple mode. Open its workflow in the Workflow tab.": "Ce modèle n’accepte pas de LoRA en mode simple. Ouvrez son workflow dans l’onglet Workflow.",
+  "No LoRA on this computer. Put the files in the folder and they show up here.": "Aucun LoRA sur cet ordinateur. Placez les fichiers dans le dossier et ils apparaîtront ici.",
+  "Up to {0} LoRAs at a time.": "Jusqu’à {0} LoRA à la fois.",
+  "Add LoRA": "Ajouter un LoRA",
+  "Strength of {0}": "Intensité de {0}",
+  "Remove all LoRAs": "Retirer tous les LoRA",
+  "The LoRA {0} is not in the folder. Remove it from the list or put the file back.": "Le LoRA {0} n’est pas dans le dossier. Retirez-le de la liste ou remettez le fichier.",
+  "{0} LoRAs on": {
+    "one": "{0} LoRA actif",
+    "other": "{0} LoRA actifs"
   }
 }

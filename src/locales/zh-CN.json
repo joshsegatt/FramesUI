@@ -33,7 +33,6 @@
   "Checking the code": "正在检查代码",
   "Checking the video model": "正在检查视频模型",
   "Choose": "选择",
-  "Choose a LoRA from the list.": "请从列表中选择一个 LoRA。",
   "Choose a model": "选择模型",
   "Choose a model from the list.": "请从列表中选择一个模型。",
   "Choose an image.": "请选择一张图像。",
@@ -200,7 +199,6 @@
   "Language": "语言",
   "Leave editing": "退出编辑",
   "License for non-commercial use only": "许可证仅限非商业用途",
-  "LoRA strength": "LoRA 强度",
   "Load ControlNet": "加载 ControlNet",
   "Load VAE": "加载 VAE",
   "Load image": "加载图像",
@@ -227,7 +225,6 @@
   "More than 250 utility nodes (masks, images, text, model adjustments) used in many community workflows.": "超过 250 个实用节点（蒙版、图像、文本、模型调整），许多社区工作流都在用。",
   "More than 80 results": "超过 80 个结果",
   "Most used": "最常用",
-  "No LoRA installed.": "未安装 LoRA。",
   "No background": "无背景",
   "No image": "无图像",
   "No model": "无模型",
@@ -1554,5 +1551,22 @@
   },
   "{0} carousels and films": {
     "other": "{0} 个轮播图和影片"
+  },
+  "For this model": "适用于此模型",
+  "Could not check": "无法确认",
+  "For another model": "适用于其他模型",
+  "This file is no longer in the folder. Remove it to generate.": "此文件已不在文件夹中。请移除后再生成。",
+  "Made for another model: it will probably change nothing here.": "为其他模型制作：在这里可能不会有任何变化。",
+  "Add to the prompt": "添加到描述",
+  "Add its activation words: {0}": "添加触发词：{0}",
+  "This model does not take LoRAs in simple mode. Open its workflow in the Workflow tab.": "此模型在简单模式下不支持 LoRA。请在“工作流”标签页中打开它的工作流。",
+  "No LoRA on this computer. Put the files in the folder and they show up here.": "这台电脑上没有 LoRA。把文件放进文件夹，就会显示在这里。",
+  "Up to {0} LoRAs at a time.": "最多同时使用 {0} 个 LoRA。",
+  "Add LoRA": "添加 LoRA",
+  "Strength of {0}": "{0} 的强度",
+  "Remove all LoRAs": "移除所有 LoRA",
+  "The LoRA {0} is not in the folder. Remove it from the list or put the file back.": "LoRA {0} 不在文件夹中。请将它从列表中移除，或把文件放回去。",
+  "{0} LoRAs on": {
+    "other": "已启用 {0} 个 LoRA"
   }
 }
