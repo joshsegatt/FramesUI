@@ -53,4 +53,4 @@ Click **Generate image** as many times as you like, with different texts. One ru
 
 To see the same prompt in several of your models, side by side, see [Compare models](./compare).
 
-To keep a person, a style or a product from your own photos, see [References](./references).
+To keep a person, a style or a product from your own photos, see [References](./references). To follow the outline, the depth or the pose of a photo, see [Guide from a photo](./guide-photo).

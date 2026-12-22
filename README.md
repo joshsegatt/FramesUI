@@ -121,6 +121,10 @@ Under **Compare models**, in the **Image** tab, pick up to three more of your mo
 
 Add up to three photos under **References**, in the **Image** tab, and say what to keep from each: the person, the style or the product. FLUX.2 Klein generates a new image that keeps them, such as the same person in another scene or your product in an ad.
 
+### Guide from a photo
+
+In the **Image** tab, with Z-Image Turbo, choose a photo under **Guide from a photo** and the new image follows its **Outline**, its **Depth** or the **Pose** of the people in it. The panel shows what the image will follow before you generate.
+
 ### Video
 
 Text to video and image to video with Wan 2.2 or, with sound, LTX 2.3, in widescreen, vertical or square; Causal Forcing makes a fast 480p image-to-video draft. A first frame becomes the start of the video. **Make GIF** turns a video into an animated GIF or WebP, without sound, to share anywhere.
