@@ -145,6 +145,10 @@ Community node packs, only from a curated list and in a reviewed version. Frames
 
 <img src="site/public/media/en/extensions.jpg" alt="Extensions" width="100%">
 
+### Batch
+
+One tool on every image of a folder: **Upscale**, **Remove background** or the same **Edit** in all of them. Results go to a new folder with the original names, and the originals never change. You see how many are ready and the time left, can stop and continue later (even after closing the app), and an image that fails does not stop the others. [How it works](https://joshsegatt.github.io/FramesUI/guide/batch).
+
 ### Carousel
 
 Instagram posts with up to 20 slides, from a topic to the files you upload, with 9 ready-made templates (quiet luxury, bold poster, Swiss grid, warm paper, vintage newspaper, grainy film, midnight tech, neo-brutalist and agency) or a style picked from the topic. The local text model plans the slides (the hook on the cover, layouts such as list, step by step, big number and comparison, a call to action at the end, a typeface for the topic, the caption and up to 5 hashtags); FLUX.2 Klein makes the pictures, all in the look of the cover you pick from 4 options, or as one continuous panorama across the slides; the local vision model checks each slide against the cover and remakes the one that looks different; and FramesUI writes the text on them with your brand kit (colors, typeface and logo), so the letters are always right and stay editable. You see the post as it shows on a phone, and export `01.jpg`, `02.jpg`… in 1080×1350 with the caption, in a folder or one `.zip`. Any slide can become a short silent video with LTX-2.3, with its text on every frame. Safety rules run on your computer: unsafe topics are declined, a photo of a person needs their consent, and every file carries the "made with AI" mark Instagram reads. [How it works](https://joshsegatt.github.io/FramesUI/guide/carousel).
@@ -217,6 +221,7 @@ npm run verify       # opens the real app, generates images and saves screenshot
 npm run verify:first # first image, large history and notifications, in a separate data folder
 npm run verify:lang  # goes through every language in the real app
 npm run verify:agent # the Agent in the real app: plan, confirm, run
+npm run verify:batch    # a folder of images through Upscale, Remove background and Edit, stopping, closing and failing on the way
 npm run verify:carousel # brand kit, a 10-slide carousel with the look check, folder and .zip export, and a panorama, in the real app
 npm run eval:director # the script of 12 film ideas in 7 languages; with --film, one whole film through the engine
 npm run eval:agent   # how often the local model plans right (70 requests in 8 languages)

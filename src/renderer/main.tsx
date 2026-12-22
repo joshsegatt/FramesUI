@@ -11,6 +11,7 @@ import './models.css'
 import './settings.css'
 import './director.css'
 import './carousel.css'
+import './batch.css'
 import './confirm.css'
 import './loading.css'
 

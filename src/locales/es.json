@@ -1647,5 +1647,67 @@
   "{0} LoRAs on": {
     "one": "{0} LoRA activo",
     "other": "{0} LoRA activos"
-  }
+  },
+  "The drive is almost full: less than {0} GB free. Free some space and continue.": "El disco está casi lleno: menos de {0} GB libres. Libera espacio y continúa.",
+  "The folder with the images was not found: {0}": "No se encontró la carpeta con las imágenes: {0}",
+  "The file is no longer in the folder, or another program is using it.": "El archivo ya no está en la carpeta u otro programa lo está usando.",
+  "Could not save in the results folder: {0}": "No se pudo guardar en la carpeta de resultados: {0}",
+  "Batch finished": "Lote terminado",
+  "The batch stopped": "El lote se detuvo",
+  "{0} of {1} images ready": "{0} de {1} imágenes listas",
+  "Choose the folder with the images": "Elige la carpeta con las imágenes",
+  "This folder could not be opened: {0}": "No se pudo abrir esta carpeta: {0}",
+  "A batch is already running.": "Ya hay un lote en marcha.",
+  "No image in this folder can go through this tool.": "Ninguna imagen de esta carpeta puede pasar por esta herramienta.",
+  "Batches": "Lotes",
+  "The results folder was not found.": "No se encontró la carpeta de resultados.",
+  "Batch": "Lote",
+  "One tool on every image of a folder. The originals stay as they are, and the results go to a new folder, not to the History.": "Una herramienta en todas las imágenes de una carpeta. Los originales quedan como están y los resultados van a una carpeta nueva, no al Historial.",
+  "Last image ready: {0}": "Última imagen lista: {0}",
+  "Stopping…": "Deteniendo…",
+  "Stopped. What is ready stays in the folder.": "Detenido. Lo que está listo sigue en la carpeta.",
+  "Showing the first {0}.": "Se muestran las primeras {0}.",
+  "Continue": "Continuar",
+  "Try the failed ones again": "Reintentar las que fallaron",
+  "New batch": "Nuevo lote",
+  "Choose folder": "Elegir carpeta",
+  "PNG, JPG and WEBP images. Folders inside it are not read.": "Imágenes PNG, JPG y WEBP. No se leen las carpetas que haya dentro.",
+  "Tool": "Herramienta",
+  "What to change in every image": "Qué cambiar en todas las imágenes",
+  "Example: put the product on a plain light gray background": "Ejemplo: pon el producto sobre un fondo liso gris claro",
+  "This tool did not come with the installed engine.": "Esta herramienta no vino con el motor instalado.",
+  "Download the model · {0}": "Descargar el modelo · {0}",
+  "{0} failed": {
+    "one": "{0} falló",
+    "other": "{0} fallaron"
+  },
+  "{0} images failed": {
+    "one": "{0} imagen falló",
+    "other": "{0} imágenes fallaron"
+  },
+  "{0} images": {
+    "one": "{0} imagen",
+    "other": "{0} imágenes"
+  },
+  "{0} files of other types left out": {
+    "one": "{0} archivo de otro tipo queda fuera",
+    "other": "{0} archivos de otros tipos quedan fuera"
+  },
+  "{0} images that do not open or are over 100 MB": {
+    "one": "{0} imagen que no se abre o supera 100 MB",
+    "other": "{0} imágenes que no se abren o superan 100 MB"
+  },
+  "{0} past the limit of 2,000": {
+    "one": "{0} por encima del límite de 2000",
+    "other": "{0} por encima del límite de 2000"
+  },
+  "{0} images are too large for this choice and stay out.": {
+    "one": "{0} imagen es demasiado grande para esta opción y queda fuera.",
+    "other": "{0} imágenes son demasiado grandes para esta opción y quedan fuera."
+  },
+  "Start with {0} images": {
+    "one": "Empezar con {0} imagen",
+    "other": "Empezar con {0} imágenes"
+  },
+  "The file is incomplete: part of the image is missing.": "El archivo está incompleto: falta parte de la imagen."
 }

@@ -1647,5 +1647,67 @@
   "{0} LoRAs on": {
     "one": "{0} LoRA aktiv",
     "other": "{0} LoRAs aktiv"
-  }
+  },
+  "The drive is almost full: less than {0} GB free. Free some space and continue.": "Das Laufwerk ist fast voll: weniger als {0} GB frei. Gib Speicherplatz frei und mach weiter.",
+  "The folder with the images was not found: {0}": "Der Ordner mit den Bildern wurde nicht gefunden: {0}",
+  "The file is no longer in the folder, or another program is using it.": "Die Datei ist nicht mehr im Ordner oder wird von einem anderen Programm verwendet.",
+  "Could not save in the results folder: {0}": "Speichern im Ergebnisordner nicht möglich: {0}",
+  "Batch finished": "Stapel fertig",
+  "The batch stopped": "Der Stapel wurde angehalten",
+  "{0} of {1} images ready": "{0} von {1} Bildern fertig",
+  "Choose the folder with the images": "Wähle den Ordner mit den Bildern",
+  "This folder could not be opened: {0}": "Dieser Ordner konnte nicht geöffnet werden: {0}",
+  "A batch is already running.": "Es läuft bereits ein Stapel.",
+  "No image in this folder can go through this tool.": "Kein Bild in diesem Ordner eignet sich für dieses Werkzeug.",
+  "Batches": "Stapel",
+  "The results folder was not found.": "Der Ergebnisordner wurde nicht gefunden.",
+  "Batch": "Stapel",
+  "One tool on every image of a folder. The originals stay as they are, and the results go to a new folder, not to the History.": "Ein Werkzeug für alle Bilder eines Ordners. Die Originale bleiben unverändert, und die Ergebnisse kommen in einen neuen Ordner, nicht in den Verlauf.",
+  "Last image ready: {0}": "Zuletzt fertiges Bild: {0}",
+  "Stopping…": "Wird angehalten…",
+  "Stopped. What is ready stays in the folder.": "Angehalten. Was fertig ist, bleibt im Ordner.",
+  "Showing the first {0}.": "Die ersten {0} werden angezeigt.",
+  "Continue": "Weiter",
+  "Try the failed ones again": "Fehlgeschlagene erneut versuchen",
+  "New batch": "Neuer Stapel",
+  "Choose folder": "Ordner wählen",
+  "PNG, JPG and WEBP images. Folders inside it are not read.": "PNG-, JPG- und WEBP-Bilder. Unterordner werden nicht gelesen.",
+  "Tool": "Werkzeug",
+  "What to change in every image": "Was in jedem Bild geändert werden soll",
+  "Example: put the product on a plain light gray background": "Beispiel: Produkt vor einen einfarbigen hellgrauen Hintergrund setzen",
+  "This tool did not come with the installed engine.": "Dieses Werkzeug ist in der installierten Engine nicht enthalten.",
+  "Download the model · {0}": "Modell herunterladen · {0}",
+  "{0} failed": {
+    "one": "{0} fehlgeschlagen",
+    "other": "{0} fehlgeschlagen"
+  },
+  "{0} images failed": {
+    "one": "{0} Bild fehlgeschlagen",
+    "other": "{0} Bilder fehlgeschlagen"
+  },
+  "{0} images": {
+    "one": "{0} Bild",
+    "other": "{0} Bilder"
+  },
+  "{0} files of other types left out": {
+    "one": "{0} Datei eines anderen Typs ausgelassen",
+    "other": "{0} Dateien anderer Typen ausgelassen"
+  },
+  "{0} images that do not open or are over 100 MB": {
+    "one": "{0} Bild lässt sich nicht öffnen oder ist größer als 100 MB",
+    "other": "{0} Bilder lassen sich nicht öffnen oder sind größer als 100 MB"
+  },
+  "{0} past the limit of 2,000": {
+    "one": "{0} über der Grenze von 2.000",
+    "other": "{0} über der Grenze von 2.000"
+  },
+  "{0} images are too large for this choice and stay out.": {
+    "one": "{0} Bild ist für diese Auswahl zu groß und bleibt außen vor.",
+    "other": "{0} Bilder sind für diese Auswahl zu groß und bleiben außen vor."
+  },
+  "Start with {0} images": {
+    "one": "Mit {0} Bild starten",
+    "other": "Mit {0} Bildern starten"
+  },
+  "The file is incomplete: part of the image is missing.": "Die Datei ist unvollständig: Ein Teil des Bildes fehlt."
 }

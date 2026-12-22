@@ -145,6 +145,10 @@ Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. 
 
 <img src="site/public/media/pt-BR/extensions.jpg" alt="Extensões" width="100%">
 
+### Lote
+
+Uma ferramenta em todas as imagens de uma pasta: **Ampliar**, **Remover fundo** ou a mesma mudança do **Editar** em todas. Os resultados vão para uma pasta nova com os nomes das originais, e as originais nunca mudam. Você vê quantas estão prontas e quanto tempo falta, pode parar e continuar depois (mesmo fechando o app), e uma imagem que falha não para as outras. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/batch).
+
 ### Carrossel
 
 Posts do Instagram com até 20 slides, do tema até os arquivos para subir, com 9 modelos prontos (luxo discreto, pôster, grade suíça, papel, jornal antigo, filme granulado, noite tech, neo-brutalista e agência) ou um estilo escolhido pelo tema. O modelo de texto local planeja os slides (o gancho na capa, layouts como lista, passo a passo, número grande e comparação, uma chamada no fim, uma tipografia para o tema, a legenda e até 5 hashtags); o FLUX.2 Klein faz as imagens, todas no visual da capa que você escolhe entre 4 opções, ou como um panorama contínuo entre os slides; o modelo de visão local confere cada slide com a capa e refaz o que destoa; e o FramesUI escreve o texto nelas com o seu kit da marca (cores, tipografia e logo), então as letras saem sempre certas e continuam editáveis. Você vê o post como ele aparece no celular e exporta `01.jpg`, `02.jpg`… em 1080×1350 com a legenda, numa pasta ou num `.zip`. Qualquer slide pode virar um vídeo curto e sem som no LTX-2.3, com o texto em cada quadro. As regras de segurança rodam no seu computador: tema impróprio é recusado, foto de pessoa precisa da autorização dela e todo arquivo leva a marca "feito com IA" que o Instagram lê. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/carousel).
@@ -217,6 +221,7 @@ npm run verify       # abre o app real, gera imagens e salva prints em .verify/
 npm run verify:first # primeira imagem, histórico grande e avisos, numa pasta de dados à parte
 npm run verify:lang  # passa por todos os idiomas no app real
 npm run verify:agent # o Agente no app real: plano, confirmação, execução
+npm run verify:batch    # uma pasta de imagens em Ampliar, Remover fundo e Editar, parando, fechando e falhando no caminho
 npm run verify:carousel # kit da marca, um carrossel de 10 slides com a conferência do visual, exportação em pasta e .zip, e um panorama, no app real
 npm run eval:director # o roteiro de 12 ideias de filme em 7 idiomas; com --film, um filme inteiro pelo motor
 npm run eval:agent   # quantas vezes o modelo local planeja certo (70 pedidos em 8 idiomas)

@@ -1612,5 +1612,59 @@
   "The LoRA {0} is not in the folder. Remove it from the list or put the file back.": "LoRA {0} 不在文件夹中。请将它从列表中移除，或把文件放回去。",
   "{0} LoRAs on": {
     "other": "已启用 {0} 个 LoRA"
-  }
+  },
+  "The drive is almost full: less than {0} GB free. Free some space and continue.": "磁盘快满了：可用空间不足 {0} GB。请先腾出空间，然后继续。",
+  "The folder with the images was not found: {0}": "找不到图像所在的文件夹：{0}",
+  "The file is no longer in the folder, or another program is using it.": "文件已不在文件夹中，或正被其他程序使用。",
+  "Could not save in the results folder: {0}": "无法保存到结果文件夹：{0}",
+  "Batch finished": "批处理已完成",
+  "The batch stopped": "批处理已停止",
+  "{0} of {1} images ready": "已完成 {0} / {1} 张图像",
+  "Choose the folder with the images": "选择图像所在的文件夹",
+  "This folder could not be opened: {0}": "无法打开此文件夹：{0}",
+  "A batch is already running.": "已有批处理正在运行。",
+  "No image in this folder can go through this tool.": "此文件夹中没有可用此工具处理的图像。",
+  "Batches": "批处理",
+  "The results folder was not found.": "找不到结果文件夹。",
+  "Batch": "批处理",
+  "One tool on every image of a folder. The originals stay as they are, and the results go to a new folder, not to the History.": "对文件夹中的每张图像使用同一个工具。原图保持不变，结果保存到新文件夹，不进入历史记录。",
+  "Last image ready: {0}": "最近完成的图像：{0}",
+  "Stopping…": "正在停止…",
+  "Stopped. What is ready stays in the folder.": "已停止。已完成的图像仍在文件夹中。",
+  "Showing the first {0}.": "仅显示前 {0} 张。",
+  "Continue": "继续",
+  "Try the failed ones again": "重试失败的图像",
+  "New batch": "新建批处理",
+  "Choose folder": "选择文件夹",
+  "PNG, JPG and WEBP images. Folders inside it are not read.": "PNG、JPG 和 WEBP 图像。不读取其中的子文件夹。",
+  "Tool": "工具",
+  "What to change in every image": "每张图像要修改什么",
+  "Example: put the product on a plain light gray background": "例如：把产品放在纯浅灰色背景上",
+  "This tool did not come with the installed engine.": "已安装的引擎不包含此工具。",
+  "Download the model · {0}": "下载模型 · {0}",
+  "{0} failed": {
+    "other": "{0} 张失败"
+  },
+  "{0} images failed": {
+    "other": "{0} 张图像失败"
+  },
+  "{0} images": {
+    "other": "{0} 张图像"
+  },
+  "{0} files of other types left out": {
+    "other": "已跳过 {0} 个其他类型的文件"
+  },
+  "{0} images that do not open or are over 100 MB": {
+    "other": "{0} 张图像无法打开或超过 100 MB"
+  },
+  "{0} past the limit of 2,000": {
+    "other": "超出 2,000 张上限 {0} 张"
+  },
+  "{0} images are too large for this choice and stay out.": {
+    "other": "{0} 张图像对此选项来说太大，将被跳过。"
+  },
+  "Start with {0} images": {
+    "other": "开始处理 {0} 张图像"
+  },
+  "The file is incomplete: part of the image is missing.": "文件不完整：图像缺少一部分。"
 }

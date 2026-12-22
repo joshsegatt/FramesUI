@@ -24,6 +24,7 @@ Besides the History, every result goes to a folder of yours, organized:
 - Results from before go to the folder at once with **Save the N results from before**.
 - On the same disk as FramesUI, a saved result takes no extra space (it is a link to the same file). On another disk, it is a copy.
 - Deleting a result from the History does not delete it from your folder: that file is yours. When you delete several at once, you can choose to delete the copies too.
+- A [batch](./batch) saves its results to `Batches`, inside the same folder.
 - Carousels are exported to `Carousels`, inside the same folder, each one in a folder with its title.
 
 ## The data folder

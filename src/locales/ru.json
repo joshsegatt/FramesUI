@@ -1717,5 +1717,83 @@
     "few": "Включены {0} LoRA",
     "many": "Включено {0} LoRA",
     "other": "Включено {0} LoRA"
-  }
+  },
+  "The drive is almost full: less than {0} GB free. Free some space and continue.": "Диск почти заполнен: свободно меньше {0} ГБ. Освободите место и продолжите.",
+  "The folder with the images was not found: {0}": "Папка с изображениями не найдена: {0}",
+  "The file is no longer in the folder, or another program is using it.": "Файла больше нет в папке, или его использует другая программа.",
+  "Could not save in the results folder: {0}": "Не удалось сохранить в папку результатов: {0}",
+  "Batch finished": "Пакет готов",
+  "The batch stopped": "Пакет остановлен",
+  "{0} of {1} images ready": "Готово изображений: {0} из {1}",
+  "Choose the folder with the images": "Выберите папку с изображениями",
+  "This folder could not be opened: {0}": "Не удалось открыть эту папку: {0}",
+  "A batch is already running.": "Пакет уже выполняется.",
+  "No image in this folder can go through this tool.": "Ни одно изображение в этой папке не подходит для этого инструмента.",
+  "Batches": "Пакеты",
+  "The results folder was not found.": "Папка результатов не найдена.",
+  "Batch": "Пакет",
+  "One tool on every image of a folder. The originals stay as they are, and the results go to a new folder, not to the History.": "Один инструмент для всех изображений в папке. Оригиналы не меняются, а результаты попадают в новую папку, а не в Историю.",
+  "Last image ready: {0}": "Последнее готовое изображение: {0}",
+  "Stopping…": "Остановка…",
+  "Stopped. What is ready stays in the folder.": "Остановлено. Готовое остаётся в папке.",
+  "Showing the first {0}.": "Показаны первые {0}.",
+  "Continue": "Продолжить",
+  "Try the failed ones again": "Повторить неудавшиеся",
+  "New batch": "Новый пакет",
+  "Choose folder": "Выбрать папку",
+  "PNG, JPG and WEBP images. Folders inside it are not read.": "Изображения PNG, JPG и WEBP. Вложенные папки не читаются.",
+  "Tool": "Инструмент",
+  "What to change in every image": "Что изменить на каждом изображении",
+  "Example: put the product on a plain light gray background": "Пример: поместить товар на однотонный светло-серый фон",
+  "This tool did not come with the installed engine.": "Этого инструмента нет в установленном движке.",
+  "Download the model · {0}": "Скачать модель · {0}",
+  "{0} failed": {
+    "one": "{0} не удалось",
+    "few": "{0} не удалось",
+    "many": "{0} не удалось",
+    "other": "{0} не удалось"
+  },
+  "{0} images failed": {
+    "one": "{0} изображение не удалось",
+    "few": "{0} изображения не удалось",
+    "many": "{0} изображений не удалось",
+    "other": "{0} изображения не удалось"
+  },
+  "{0} images": {
+    "one": "{0} изображение",
+    "few": "{0} изображения",
+    "many": "{0} изображений",
+    "other": "{0} изображения"
+  },
+  "{0} files of other types left out": {
+    "one": "пропущен {0} файл другого типа",
+    "few": "пропущено {0} файла других типов",
+    "many": "пропущено {0} файлов других типов",
+    "other": "пропущено {0} файла других типов"
+  },
+  "{0} images that do not open or are over 100 MB": {
+    "one": "{0} изображение не открывается или больше 100 МБ",
+    "few": "{0} изображения не открываются или больше 100 МБ",
+    "many": "{0} изображений не открываются или больше 100 МБ",
+    "other": "{0} изображения не открываются или больше 100 МБ"
+  },
+  "{0} past the limit of 2,000": {
+    "one": "{0} сверх лимита в 2000",
+    "few": "{0} сверх лимита в 2000",
+    "many": "{0} сверх лимита в 2000",
+    "other": "{0} сверх лимита в 2000"
+  },
+  "{0} images are too large for this choice and stay out.": {
+    "one": "{0} изображение слишком велико для этого варианта и будет пропущено.",
+    "few": "{0} изображения слишком велики для этого варианта и будут пропущены.",
+    "many": "{0} изображений слишком велики для этого варианта и будут пропущены.",
+    "other": "{0} изображения слишком велики для этого варианта и будут пропущены."
+  },
+  "Start with {0} images": {
+    "one": "Начать: {0} изображение",
+    "few": "Начать: {0} изображения",
+    "many": "Начать: {0} изображений",
+    "other": "Начать: {0} изображения"
+  },
+  "The file is incomplete: part of the image is missing.": "Файл неполный: часть изображения отсутствует."
 }

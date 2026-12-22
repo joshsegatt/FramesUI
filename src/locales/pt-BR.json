@@ -1647,5 +1647,67 @@
   "{0} LoRAs on": {
     "one": "{0} LoRA ligada",
     "other": "{0} LoRAs ligadas"
-  }
+  },
+  "The drive is almost full: less than {0} GB free. Free some space and continue.": "O disco está quase cheio: menos de {0} GB livres. Libere espaço e continue.",
+  "The folder with the images was not found: {0}": "A pasta com as imagens não foi encontrada: {0}",
+  "The file is no longer in the folder, or another program is using it.": "O arquivo não está mais na pasta, ou outro programa está usando.",
+  "Could not save in the results folder: {0}": "Não deu para salvar na pasta de resultados: {0}",
+  "Batch finished": "Lote pronto",
+  "The batch stopped": "O lote parou",
+  "{0} of {1} images ready": "{0} de {1} imagens prontas",
+  "Choose the folder with the images": "Escolha a pasta com as imagens",
+  "This folder could not be opened: {0}": "Não deu para abrir esta pasta: {0}",
+  "A batch is already running.": "Já há um lote rodando.",
+  "No image in this folder can go through this tool.": "Nenhuma imagem desta pasta pode passar por esta ferramenta.",
+  "Batches": "Lotes",
+  "The results folder was not found.": "A pasta de resultados não foi encontrada.",
+  "Batch": "Lote",
+  "One tool on every image of a folder. The originals stay as they are, and the results go to a new folder, not to the History.": "Uma ferramenta em todas as imagens de uma pasta. As originais ficam como estão, e os resultados vão para uma pasta nova, não para o Histórico.",
+  "Last image ready: {0}": "Última imagem pronta: {0}",
+  "Stopping…": "Parando…",
+  "Stopped. What is ready stays in the folder.": "Parado. O que está pronto continua na pasta.",
+  "Showing the first {0}.": "Mostrando as primeiras {0}.",
+  "Continue": "Continuar",
+  "Try the failed ones again": "Tentar de novo as que falharam",
+  "New batch": "Novo lote",
+  "Choose folder": "Escolher pasta",
+  "PNG, JPG and WEBP images. Folders inside it are not read.": "Imagens PNG, JPG e WEBP. As pastas dentro dela não são lidas.",
+  "Tool": "Ferramenta",
+  "What to change in every image": "O que mudar em todas as imagens",
+  "Example: put the product on a plain light gray background": "Exemplo: coloque o produto num fundo liso cinza-claro",
+  "This tool did not come with the installed engine.": "Esta ferramenta não veio com o motor instalado.",
+  "Download the model · {0}": "Baixar o modelo · {0}",
+  "{0} failed": {
+    "one": "{0} falhou",
+    "other": "{0} falharam"
+  },
+  "{0} images failed": {
+    "one": "{0} imagem falhou",
+    "other": "{0} imagens falharam"
+  },
+  "{0} images": {
+    "one": "{0} imagem",
+    "other": "{0} imagens"
+  },
+  "{0} files of other types left out": {
+    "one": "{0} arquivo de outro tipo ficou de fora",
+    "other": "{0} arquivos de outros tipos ficaram de fora"
+  },
+  "{0} images that do not open or are over 100 MB": {
+    "one": "{0} imagem que não abre ou passa de 100 MB",
+    "other": "{0} imagens que não abrem ou passam de 100 MB"
+  },
+  "{0} past the limit of 2,000": {
+    "one": "{0} além do limite de 2.000",
+    "other": "{0} além do limite de 2.000"
+  },
+  "{0} images are too large for this choice and stay out.": {
+    "one": "{0} imagem é grande demais para esta opção e fica de fora.",
+    "other": "{0} imagens são grandes demais para esta opção e ficam de fora."
+  },
+  "Start with {0} images": {
+    "one": "Começar com {0} imagem",
+    "other": "Começar com {0} imagens"
+  },
+  "The file is incomplete: part of the image is missing.": "O arquivo está incompleto: falta parte da imagem."
 }
