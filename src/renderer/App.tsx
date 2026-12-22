@@ -13,6 +13,7 @@ import {
   Hash,
   Image as ImageIcon,
   Images,
+  PersonSimpleRun,
   PencilSimple,
   Play,
   Scissors,
@@ -60,6 +61,8 @@ import { Compare, UpscaleButton, Wipe, type Upscaler } from './Upscale'
 import { getLang, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { canImprove, savedEnhance } from '../engine/enhance.mjs'
 import { bestCount } from '../engine/best.mjs'
+import { Guide, newGuide, type GuideState } from './Guide'
+import { controlSize } from '../engine/control.mjs'
 import { downloadText, paceText } from '../engine/speed.mjs'
 import { backTarget, versionsOf } from './versions'
 import { VIDEO_SIZES } from '../engine/video.mjs'
@@ -74,7 +77,7 @@ import { ConfirmHost } from './Confirm'
 import { Settings } from './Settings'
 import { FileButton } from './FileButton'
 import { Loras } from './Loras'
-import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BatchView, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, LoraPick, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BatchView, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, GuideFiles, GuideSource, Light, LightFrom, LoraPick, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'batch' | 'director' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
@@ -213,6 +216,7 @@ const icons = {
   cutout: Scissors,
   edit: PencilSimple,
   refs: Images,
+  guide: PersonSimpleRun,
   expand: ExpandIcon,
   light: RelightIcon,
   remove: X,
@@ -458,6 +462,9 @@ export function App() {
   const [appImages, setAppImages] = useState<Record<string, { url: string; bytes: Uint8Array | null; name: string }>>({})
   // Referências: até 3 fotos (personagem, estilo ou produto) que o FLUX.2 Klein segue na próxima imagem. url é a miniatura.
   const [refs, setRefs] = useState<{ id: string; url: string; ref: RefImage }[]>([])
+  // Guiar por uma foto: a imagem nova segue o contorno, a profundidade ou a pose dela (só nos modelos com guide).
+  const [guide, setGuide] = useState<GuideState | null>(null)
+  const [guideFiles, setGuideFiles] = useState<GuideFiles | null>(null)
   // Comparar modelos: os outros modelos escolhidos (além do do painel) e a grade da última comparação.
   const [rivals, setRivals] = useState<string[]>([])
   const [lineup, setLineup] = useState<{ prompt: string; slots: Slot[] } | null>(null)
@@ -618,6 +625,7 @@ export function App() {
           setCutter(t.cutout)
           setEditor(t.edit)
           setPicker(t.pick)
+          setGuideFiles(t.guide)
         })
         .catch(() => {})
         .then(() => window.api.translator())
@@ -630,7 +638,7 @@ export function App() {
         setModelDl(({ [ev.template]: _, ...rest }) => rest)
         // Download do modelo escolhido na aba Imagem, ou do Editar, que parou: o motivo aparece, em vez de o botão só voltar.
         if ('error' in ev) {
-          if (ev.template === tplRef.current || ev.template === editorRef.current) setError(ev.error)
+          if (ev.template === tplRef.current || ev.template === editorRef.current || ev.template.startsWith('control:')) setError(ev.error)
           setFirstModel(f => (f === ev.template ? null : f))
           if (ev.template === cutterRef.current) {
             setError(ev.error)
@@ -695,13 +703,15 @@ export function App() {
     app!.controls.filter(c => c.kind === 'image').every(c => appImages[c.id])
   // Com fotos de referência, quem gera é o FLUX.2 Klein (o mesmo do Editar), e não o modelo do seletor.
   const useRefs = view === 'image' && !appActive && level === 'basic' && refs.length > 0
+  const guideShown = view === 'image' && !appActive && !useRefs && !!tpl?.guide
+  const guideOn = guideShown && !!guide
   const canGenerate = appActive
     ? !!boot && appReady
-    : !!boot && prompt.trim().length > 0 && (isVideo ? !!videoStatus?.ready : useRefs ? !!editor && !editor.missing : !!model && (!tplName || tpl?.missing === 0))
+    : !!boot && prompt.trim().length > 0 && (isVideo ? !!videoStatus?.ready : useRefs ? !!editor && !editor.missing : !!model && (!tplName || tpl?.missing === 0) && (!guideOn || guideFiles?.[guide!.kind].missing === 0))
   // Comparar: só na aba Imagem, sem fluxo aberto no modo simples e com o modelo do painel já no PC.
   const installed = installedModels(imageModels, boot?.models ?? [])
   const titleOf = (m: string) => (m.startsWith(TPL) ? (imageModels.find(t => TPL + t.name === m)?.title ?? m.slice(TPL.length)) : modelName(m))
-  const others = !isVideo && !appActive && level === 'basic' && !useRefs ? liveRivals(rivals, installed, model) : []
+  const others = !isVideo && !appActive && level === 'basic' && !useRefs && !guideOn ? liveRivals(rivals, installed, model) : []
   // Melhorar o prompt vai no pedido só quando a chave aparece: um modelo medido, sem Referências (outro caminho) e sem comparar
   // (os modelos lado a lado recebem o mesmo texto).
   const enhanceShown = improvable && !useRefs && others.length === 0
@@ -722,9 +732,29 @@ export function App() {
       onTrigger={words => setPrompt(p => (p.trim() ? `${p.trimEnd()}, ${words}` : words))}
     />
   )
+  const fmt = FORMATS.find(f => f.key === format)!
+  /** O tamanho que sai: o do formato ou, com a guia, o da foto dela. */
+  const sizeAt = (draft: boolean) => {
+    if (!guideOn) return draft ? fmt.size.map(n => snap(n * 0.75)) : fmt.size
+    const { width, height } = controlSize(guide!.source.width, guide!.source.height, draft)
+    return [width, height]
+  }
+  const guideField = guideShown && (
+    <Guide
+      value={guide}
+      draft={quality === 'draft'}
+      ready={tpl?.missing === 0}
+      files={guideFiles}
+      downloads={modelDl}
+      gbs={gbs}
+      onPick={f => void pickGuide(f)}
+      onChange={patch => setGuide(g => g && { ...g, ...patch })}
+      onRemove={() => clearGuide()}
+      onError={err => setError(message(err))}
+    />
+  )
   // Estilo de um resultado antigo (antes de 2026-12-16): some dos cards, mas "Usar ajustes" repete o que ele acrescentava.
   const chosenStyle = STYLES.find(s => s.key === style) ?? OLD_STYLES.find(s => s.key === style)
-  const fmt = FORMATS.find(f => f.key === format)!
   const [outW, outH] = quality === 'draft' ? fmt.size.map(n => snap(n * 0.75)) : fmt.size
 
   /**
@@ -809,9 +839,10 @@ export function App() {
               loras: myLoras,
               enhance: enhanceShown && translate.enhance && translate.ready,
               best: bestOn,
+              guide: guideOn ? { ...guide!.source, kind: guide!.kind, strength: guide!.strength } : null,
             }
       // Imagem de entrada: a da tela (nova ou reaproveitada) ou, na variação, a mesma do resultado.
-      const own = takesImage ? inImage : null
+      const own = takesImage && !guideOn ? inImage : null
       const entries = await window.api.generate(run, {
         ...request,
         image: from ? null : (own?.bytes ?? null),
@@ -957,6 +988,7 @@ export function App() {
   // Referências: foto do PC, resultado do histórico ou a foto aberta no palco. Começa como estilo; o papel muda no painel.
   // O painel só existe na aba Imagem, sem fluxo pronto aberto: escolher uma referência fecha o fluxo de imagem e vai para lá.
   const addRef = (url: string, ref: RefImage) => {
+    clearGuide() // outro caminho: com Referências, quem gera é o Klein
     setRefs(list => (list.length >= MAX_REFS ? list : [...list, { id: crypto.randomUUID(), url, ref }]))
     setLevel('basic')
     if (app?.app === 'image') closeApp()
@@ -967,6 +999,27 @@ export function App() {
       for (const r of list) if (r.url.startsWith('blob:')) URL.revokeObjectURL(r.url)
       return []
     })
+  const clearGuide = () => {
+    if (guide?.url.startsWith('blob:')) URL.revokeObjectURL(guide.url)
+    setGuide(null)
+  }
+  // A foto da guia: do PC, do Histórico ou a aberta no palco. Vale uma coisa só por vez: guia ou Referências.
+  const putGuide = (url: string, source: GuideSource) => {
+    clearRefs()
+    clearGuide()
+    setGuide(newGuide(url, source))
+    setLevel('basic')
+    if (app?.app === 'image') closeApp()
+    if (view !== 'image') go('image')
+  }
+  async function pickGuide(file: File | undefined) {
+    const p = file && (await readPhoto(file))
+    if (p) putGuide(p.url, { image: p.bytes, width: p.width, height: p.height })
+  }
+  const useAsGuide = (from: Entry | Photo) =>
+    'file' in from
+      ? putGuide(src(from), { file: from.file, width: from.width, height: from.height })
+      : putGuide(URL.createObjectURL(new Blob([from.bytes as BlobPart])), { image: from.bytes, width: from.width, height: from.height })
   async function pickRef(file: File | undefined) {
     const p = file && (await readPhoto(file))
     if (p) addRef(p.url, { kind: 'style', image: p.bytes, name: p.name, width: p.width, height: p.height })
@@ -1211,6 +1264,12 @@ export function App() {
       if (app?.app === 'image') closeApp() // senão Gerar rodaria o fluxo aberto, não o modelo deste resultado
       setModel(r.template ? TPL + r.template : r.model)
       setStrength(r.strength ?? 0.6)
+      clearRefs() // senão Gerar iria pelo Klein, não por este modelo
+      clearGuide()
+      if (r.guide && 'imageName' in r.guide) {
+        const { kind, strength, ...source } = r.guide
+        setGuide({ ...newGuide(inputSrc(source.imageName), source), kind, strength })
+      }
       setInImage(entry.startImage ? { url: `frames://input/${encodeURIComponent(entry.startImage)}`, bytes: null, name: entry.startImage } : null)
       setFormat(r.format)
       setQuality(r.quality)
@@ -1997,13 +2056,13 @@ export function App() {
             </div>
 
             {/* Comparar: os outros modelos do PC entram ao lado, com o mesmo pedido e a mesma seed. */}
-            {!useRefs && installed.includes(model) && installed.length > 1 && !compareOpen && others.length === 0 && (
+            {!useRefs && !guideOn && installed.includes(model) && installed.length > 1 && !compareOpen && others.length === 0 && (
               <button className="link compare-open" onClick={() => setCompareOpen(true)}>
                 <Icon size={16} weight="bold">{icons.plus}</Icon>
                 {tr('Compare models')}
               </button>
             )}
-            {!useRefs && installed.includes(model) && installed.length > 1 && (compareOpen || others.length > 0) && (
+            {!useRefs && !guideOn && installed.includes(model) && installed.length > 1 && (compareOpen || others.length > 0) && (
               <fieldset className="field">
                 <legend>
                   {tr('Compare with')} {others.length > 0 && <output>{trn(others.length + 1, '{0} model', '{0} models')}</output>}
@@ -2031,7 +2090,9 @@ export function App() {
               </fieldset>
             )}
 
-            <fieldset className="field">
+            {/* Com uma foto de guia, a imagem sai na proporção dela: a guia fica no lugar da proporção. */}
+            {guideOn && guideField}
+            <fieldset className="field" hidden={guideOn}>
               <legend>{tr('Aspect ratio')}</legend>
               <div className="formats">
                 {FORMATS.map(f => (
@@ -2046,8 +2107,8 @@ export function App() {
             <label className="field">
               <span>{tr('Resolution')}</span>
               <select value={quality} onChange={e => setQuality(e.target.value as typeof quality)}>
-                <option value="full">{tr('{0} × {1} px · Standard', num(fmt.size[0]), num(fmt.size[1]))}</option>
-                <option value="draft">{tr('{0} × {1} px · Draft', ...fmt.size.map(n => num(snap(n * 0.75))))}</option>
+                <option value="full">{tr('{0} × {1} px · Standard', ...sizeAt(false).map(n => num(n)))}</option>
+                <option value="draft">{tr('{0} × {1} px · Draft', ...sizeAt(true).map(n => num(n)))}</option>
               </select>
               {quality === 'draft' && <small>{tr('Draft uses about half the pixels: faster, and it fits smaller cards.')}</small>}
               {quality === 'full' && !!boot && boot.vramGb > 0 && boot.vramGb <= 6 && (
@@ -2153,7 +2214,9 @@ export function App() {
               </div>
             )}
 
-            {takesImage && !useRefs && (
+            {!guideOn && guideField}
+
+            {takesImage && !useRefs && !guideOn && (
               <div className="field">
                 <span>{tr('Input image')}</span>
                 {inImage ? (
@@ -2893,6 +2956,12 @@ export function App() {
                             {tr('Use as input image')}
                           </button>
                         )}
+                        {guideShown && (
+                          <button className="btn small" onClick={() => useAsGuide(photo)} title={tr('The next image follows the outline, depth or pose of this photo')}>
+                            <Icon size={15}>{icons.guide}</Icon>
+                            {tr('Use as guide')}
+                          </button>
+                        )}
                         {refs.length < MAX_REFS && (
                           <button className="btn small" onClick={() => useAsRef(photo)} title={tr('The next image keeps a person, a style or a product from this photo')}>
                             <Icon size={15}>{icons.refs}</Icon>
@@ -3073,6 +3142,7 @@ export function App() {
                             cutter && still && current.tool !== 'cutout' && { label: tr('Remove background'), icon: icons.cutout, act: () => removeBackground(current) },
                             still && current.tool === 'cutout' && { label: tr('New background'), icon: icons.backdrop, act: () => openMenu('backdrop', moreButton.current) },
                             still && current.width > 0 && refs.length < MAX_REFS && { label: tr('Use as reference'), icon: icons.refs, act: () => useAsRef(current) },
+                            guideShown && still && current.width > 0 && { label: tr('Use as guide'), icon: icons.guide, act: () => useAsGuide(current) },
                             !current.tool && { label: tr('Use settings'), icon: icons.seed, act: () => useSettings(current) },
                             { label: tr('Open in Workflow'), icon: icons.flow, act: () => openInFlow(current) },
                             still && { label: copied ? tr('Image copied') : tr('Copy image'), icon: copied ? icons.check : icons.copy, act: () => copy(current.file) },

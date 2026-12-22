@@ -41,6 +41,8 @@ export interface ImageModel {
   size: number
   missing: number
   img2img: boolean
+  /** Aceita uma foto de guia (contorno, profundidade ou pose). */
+  guide: boolean
   /** O que a licença do modelo limita, ou null (uso livre). */
   note: string | null
 }
@@ -236,8 +238,16 @@ export interface GenerateParams {
   strength?: number
   image?: Uint8Array | null
   imageName?: string | null
+  /** Guiar por uma foto; no pedido guardado, sempre com imageName. */
+  guide?: ({ kind: ControlKind; strength: number } & GuideSource) | null
   params?: SavedParams
 }
+
+export type ControlKind = import('../engine/control.mjs').ControlKind
+/** A foto da guia: do Histórico, já enviada ou do PC, com o tamanho dela. */
+export type GuideSource = { width: number; height: number } & ({ file: string } | { imageName: string } | { image: Uint8Array })
+/** Por guia: o nome do download, quanto falta em bytes e em arquivos. */
+export type GuideFiles = Record<ControlKind, { template: string; size: number; missing: number }>
 
 export type FlowRun =
   | { ok: true; results: { node: string; src: string }[]; saved: Entry[]; seconds: number }
@@ -655,7 +665,9 @@ declare global {
       videoStatus(): Promise<VideoStatus>
       generateVideo(run: string, params: VideoParams): Promise<Entry>
       /** null: o motor instalado não trouxe o fluxo da ferramenta. */
-      tools(): Promise<{ upscale: UpscaleInfo | null; cutout: ToolInfo | null; edit: EditInfo | null; pick: { template: string; size: number; missing: number } }>
+      tools(): Promise<{ upscale: UpscaleInfo | null; cutout: ToolInfo | null; edit: EditInfo | null; pick: { template: string; size: number; missing: number }; guide: GuideFiles }>
+      /** O mapa que a imagem vai seguir (PNG) e o nome da foto na pasta de entrada; map null: a pose não achou ninguém. */
+      guideMap(input: { kind: ControlKind; draft?: boolean } & GuideSource): Promise<{ image: string; map: Uint8Array | null }>
       /** Máscara (PNG cinza, branco onde selecionou) do assunto, do fundo ou do objeto num ponto (x e y de 0 a 1). */
       select(input: { file?: string; image?: Uint8Array; width?: number; height?: number; what: 'subject' | 'background' | 'point'; x?: number; y?: number }): Promise<Uint8Array>
       upscale(run: string, input: { factor: 2 | 4; engine?: 'seedvr2' | 'gan' } & ToolSource): Promise<Entry>

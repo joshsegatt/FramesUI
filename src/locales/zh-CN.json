@@ -1666,5 +1666,28 @@
   "Start with {0} images": {
     "other": "开始处理 {0} 张图像"
   },
-  "The file is incomplete: part of the image is missing.": "文件不完整：图像缺少一部分。"
+  "The file is incomplete: part of the image is missing.": "文件不完整：图像缺少一部分。",
+  "Use a guide photo or an input image, not both.": "引导照片和输入图像只能用一个。",
+  "This model does not follow a guide photo. Choose Z-Image Turbo.": "此模型不支持引导照片。请选择 Z-Image Turbo。",
+  "I found no person in the guide photo. Use Outline or Depth.": "引导照片中没有找到人物。请使用轮廓或深度。",
+  "Download the files of this guide first.": "请先下载此引导方式所需的文件。",
+  "The guide photo from that generation is no longer on this computer.": "那次生成所用的引导照片已不在这台电脑上。",
+  "Choose the photo that guides the image.": "请选择用来引导图像的照片。",
+  "Could not read the size of the guide photo.": "无法读取引导照片的尺寸。",
+  "Guide from a photo": "用照片引导",
+  "The next image follows the outline, depth or pose of this photo": "下一张图像会遵循这张照片的轮廓、深度或姿势",
+  "Use as guide": "用作引导",
+  "Outline": "轮廓",
+  "Follows the lines of the photo: buildings, products, drawings.": "遵循照片的线条：建筑、产品、图画。",
+  "Depth": "深度",
+  "Follows what is near and far; shapes and surfaces are free.": "遵循远近关系；形状和表面可自由变化。",
+  "Pose": "姿势",
+  "Follows only the position of the people, hands included.": "只遵循人物的姿势，包括双手。",
+  "Choose a photo": "选择照片",
+  "Optional. The new image follows the outline, the depth or the pose of the photo.": "可选。新图像会遵循照片的轮廓、深度或姿势。",
+  "Guide photo": "引导照片",
+  "What the image follows": "图像遵循的内容",
+  "What to follow": "遵循什么",
+  "How closely": "遵循程度",
+  "Keeps the shape of the photo: {0} × {1}.": "保持照片的比例：{0} × {1}。"
 }

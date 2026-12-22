@@ -1666,5 +1666,28 @@
   "Start with {0} images": {
     "other": "{0} 枚で始める"
   },
-  "The file is incomplete: part of the image is missing.": "ファイルが不完全です。画像の一部が欠けています。"
+  "The file is incomplete: part of the image is missing.": "ファイルが不完全です。画像の一部が欠けています。",
+  "Use a guide photo or an input image, not both.": "ガイド写真と入力画像は、どちらか一方だけ使えます。",
+  "This model does not follow a guide photo. Choose Z-Image Turbo.": "このモデルはガイド写真に対応していません。Z-Image Turbo を選んでください。",
+  "I found no person in the guide photo. Use Outline or Depth.": "ガイド写真に人物が見つかりません。輪郭か奥行きを使ってください。",
+  "Download the files of this guide first.": "先にこのガイドのファイルをダウンロードしてください。",
+  "The guide photo from that generation is no longer on this computer.": "その生成で使ったガイド写真は、このコンピューターにありません。",
+  "Choose the photo that guides the image.": "画像のガイドにする写真を選んでください。",
+  "Could not read the size of the guide photo.": "ガイド写真のサイズを読み取れませんでした。",
+  "Guide from a photo": "写真でガイド",
+  "The next image follows the outline, depth or pose of this photo": "次の画像は、この写真の輪郭、奥行き、ポーズに沿います",
+  "Use as guide": "ガイドに使う",
+  "Outline": "輪郭",
+  "Follows the lines of the photo: buildings, products, drawings.": "写真の線に沿います：建物、製品、イラスト。",
+  "Depth": "奥行き",
+  "Follows what is near and far; shapes and surfaces are free.": "遠近に沿います。形や質感は自由です。",
+  "Pose": "ポーズ",
+  "Follows only the position of the people, hands included.": "人物の姿勢だけに沿います（手も含む）。",
+  "Choose a photo": "写真を選ぶ",
+  "Optional. The new image follows the outline, the depth or the pose of the photo.": "任意。新しい画像は、写真の輪郭、奥行き、ポーズに沿います。",
+  "Guide photo": "ガイド写真",
+  "What the image follows": "画像が沿うもの",
+  "What to follow": "沿うもの",
+  "How closely": "沿う強さ",
+  "Keeps the shape of the photo: {0} × {1}.": "写真の比率を保ちます：{0} × {1}。"
 }

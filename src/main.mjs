@@ -38,6 +38,7 @@ import { memoryArgs, simulatedCard, memoryMode, startEngine } from './engine/run
 import { EXTENSIONS, extensionsFor, installExtension, librariesStale, noteLibraries, readExtensions, removeExtension, restoreLibraries, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
 import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
+import { addGuide, anyPeople, canGuide, CONTROL_KINDS, CONTROL_STRENGTH, CONTROL_TEMPLATES, controlDownload, controlFiles, controlOf, controlSize, guideNodes, MIN_STRENGTH, peoplePrompt, READER_FILES } from './engine/control.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
@@ -1084,7 +1085,7 @@ action('frames:image-models', { name: 'image.models', description: 'The current 
     }
     const missing = files.filter(m => !have.get(m.directory)?.has(m.name)).length
     if (missing && OLD_IMAGE_TEMPLATES.includes(name)) continue
-    out.push({ name, title: t.model, size: REAL_SIZES[name] ?? asRuns(t).size, missing, img2img, note: LICENSE_NOTES[name] ?? null })
+    out.push({ name, title: t.model, size: REAL_SIZES[name] ?? asRuns(t).size, missing, img2img, guide: CONTROL_TEMPLATES.includes(name) && canGuide(known), note: LICENSE_NOTES[name] ?? null })
   }
   return rightVersions(out, vramGb, memory.setting)
 })
@@ -1166,12 +1167,14 @@ const withStyle = input => {
 // Campos de pedido que as abas Imagem e Vídeo repetem.
 const loraItem = obj({ name: str(500), strength: num(0, 2) }, ['name'])
 const loraList = list(loraItem, MAX_LORAS)
+// Imagem que uma ferramenta recebe (toolSource): file, do histórico, ou a foto do PC com nome e tamanho.
+const sourceFields = { file: str(300), image: bytes, name: str(300), width: int(1, 100_000), height: int(1, 100_000) }
 const promptFields = { prompt: str(), add: str(1000), negative: str(), format: str(10), seed: orNull(int(0)), quality: oneOf(['draft', 'full']), params: anyObject }
 createAction(
   'frames:generate',
   {
     name: 'image.generate',
-    description: 'Generate images from a prompt with a current model (template) or a checkpoint; optionally from an input image. enhance: rewrite a short prompt into a full description first (only some templates). best: make 2 or 4 options (by the card) and keep first the one a local vision model finds closest to the prompt.',
+    description: 'Generate images from a prompt with a current model (template) or a checkpoint; optionally from an input image. guide: follow the outline (edges), depth or pose of a photo (only templates with guide: true in image.models; the image keeps the proportion of the photo). enhance: rewrite a short prompt into a full description first (only some templates). best: make 2 or 4 options (by the card) and keep first the one a local vision model finds closest to the prompt.',
     risk: 'create',
     args: ['...'],
     input: obj(
@@ -1191,6 +1194,7 @@ createAction(
         strength: num(0, 1),
         image: orNull(bytes),
         imageName: orNull(str(300)),
+        guide: orNull(obj({ ...sourceFields, imageName: str(300), kind: oneOf([...CONTROL_KINDS]), strength: num(0, 1) }, ['kind'])),
       },
       ['prompt'],
     ),
@@ -1222,6 +1226,13 @@ createAction(
   const reuse = input?.imageName ? path.basename(String(input.imageName)) : null
   if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error(tr('The input image from that generation is no longer on this computer.'))
   const strength = Math.min(1, Math.max(0.05, Number(input?.strength) || 0.6))
+  // Guiar por uma foto: a imagem sai na proporção dela, e o mapa é lido nesse tamanho.
+  if (input?.guide && (input?.image || reuse)) throw new Error(tr('Use a guide photo or an input image, not both.'))
+  if (input?.guide && !(template && CONTROL_TEMPLATES.includes(template.name) && canGuide(await knownNodes()))) throw new Error(tr('This model does not follow a guide photo. Choose Z-Image Turbo.'))
+  const photo = input?.guide ? await guidePhoto(input.guide) : null
+  if (photo) ({ width, height } = controlSize(photo.width, photo.height, input?.quality === 'draft'))
+  if (photo?.kind === 'pose' && !(await hasPeople(photo.image, { width, height }, signal))) throw new Error(tr('I found no person in the guide photo. Use Outline or Depth.'))
+  const guide = photo && { ...photo, strength: Math.min(1, Math.max(MIN_STRENGTH, Number(input.guide.strength) || CONTROL_STRENGTH[photo.kind])) }
   const model = template?.name ?? ckpt
   // Melhorar o pedido (só fluxo pronto de família medida); sem ele, ou se não deu, a tradução.
   const better = template && input?.enhance === true ? await improve(prompt, template.name, String(input?.add ?? '').slice(0, 500)) : null
@@ -1238,6 +1249,7 @@ createAction(
     if (fit.image) adjustImage(graph, parseCatalog(await knownNodes()), fit)
   }
   useLoras(graph, loras)
+  if (guide && !addGuide(graph, { ...guide, width, height })) throw new Error(tr('This model does not follow a guide photo. Choose Z-Image Turbo.'))
   const image = input?.image ? await uploadImage(input.image, 'frames_imagem') : reuse
   if (input?.image) graph.frames_in.inputs.image = image
   const { outputs, seconds } = await run(graph)
@@ -1245,7 +1257,9 @@ createAction(
   const images = outputs.filter(o => o.type === 'output' && !o.subfolder)
   if (!images.length) throw new Error(tr('The engine finished without returning an image.'))
   // Em lote, o motor usa a mesma seed e muda o ruído por posição; cada imagem guarda a seed do pedido.
-  const params = keepParams(input?.params)
+  const kept = keepParams(input?.params)
+  // A variação usa a mesma foto de guia, já na pasta de entrada.
+  const params = guide && kept?.request ? { ...kept, request: { ...kept.request, guide: { imageName: guide.image, kind: guide.kind, strength: guide.strength, width: guide.width, height: guide.height } } } : kept
   // Fluxo pronto: passos e CFG são os do fluxo (0 quando ele calcula, e a tela não mostra).
   const used = template
     ? { steps: Number(firstValue(graph, ['steps']) ?? 0) || 0, cfg: Number(firstValue(graph, ['cfg']) ?? 0) || 0, model: template.title }
@@ -1761,7 +1775,8 @@ const loadTemplates = () =>
 async function imageCheckpoints(url) {
   const list = await loadTemplates().catch(() => [])
   return (await checkpoints(url)).filter(file => {
-    if (path.basename(file) === PICK_MODEL.name) return false // o SAM da seleção do Editar mora em checkpoints, mas não gera imagem
+    // O SAM da seleção do Editar e o leitor de pose moram em checkpoints, mas não geram imagem.
+    if ([PICK_MODEL.name, ...READER_FILES].includes(path.basename(file))) return false
     const users = list.filter(t => t.models.some(m => m.directory === 'checkpoints' && m.name === path.basename(file)))
     return !users.length || users.some(t => t.area === 'Image')
   })
@@ -1979,7 +1994,8 @@ action(
   // A seleção por clique do Editar (SAM 3.1) e os modelos de texto de Ajustes não vêm de um fluxo pronto: baixam pelo mesmo caminho,
   // com o nome deles e o endereço da lista do app.
   const own = textDownload(name)
-  const t = own ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: own.size, models: [{ name: own.file, url: own.url, directory: 'text_encoders' }] })) : name === PICK_TOOL ? /** @type {Template} */ (/** @type {unknown} */ ({ name: PICK_TOOL, size: PICK_SIZE, models: [PICK_MODEL] })) : (await loadTemplates()).find(x => x.name === name)
+  const guided = controlOf(name)
+  const t = own ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: own.size, models: [{ name: own.file, url: own.url, directory: 'text_encoders' }] })) : name === PICK_TOOL ? /** @type {Template} */ (/** @type {unknown} */ ({ name: PICK_TOOL, size: PICK_SIZE, models: [PICK_MODEL] })) : guided ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: 0, models: controlFiles(guided) })) : (await loadTemplates()).find(x => x.name === name)
   if (!t) throw new Error(tr('Template not found.'))
   if (downloads.has(name)) return
   const ctrl = new AbortController()
@@ -2311,6 +2327,78 @@ async function editInfo() {
   const sum = (/** @type {ModelFile[]} */ list) => list.reduce((n, m) => n + (EDIT_SIZES[m.name] ?? 0), 0)
   return { template: EDIT_TEMPLATE, title: EDIT_MODEL, size: sum(files), missing: missing.length, toGet: sum(missing) }
 }
+/** O que cada guia (Guiar por uma foto) ainda precisa baixar. */
+async function guideInfo() {
+  const files = CONTROL_KINDS.flatMap(controlFiles)
+  const have = await installed(files.map(f => f.directory))
+  return Object.fromEntries(
+    CONTROL_KINDS.map(kind => {
+      const left = controlFiles(kind).filter(f => !have.get(f.directory)?.has(f.name))
+      return [kind, { template: controlDownload(kind), size: left.reduce((sum, f) => sum + f.size, 0), missing: left.length }]
+    }),
+  )
+}
+
+/**
+ * A foto que guia a imagem, na pasta de entrada do motor, com o tamanho dela: imageName (já enviada), file do Histórico ou bytes.
+ * @param {any} guide
+ */
+async function guidePhoto(guide) {
+  const kind = CONTROL_KINDS.find(k => k === guide?.kind)
+  if (!kind) throw new Error(tr('Invalid request.'))
+  if ((await guideInfo())[kind].missing) throw new Error(tr('Download the files of this guide first.'))
+  let [width, height] = [Number(guide.width), Number(guide.height)]
+  let image
+  if (guide.imageName) {
+    image = path.basename(String(guide.imageName))
+    if (!existsSync(path.join(inputDir, image))) throw new Error(tr('The guide photo from that generation is no longer on this computer.'))
+  } else {
+    const source = toolSource(guide)
+    if (source.entry) [width, height] = [source.entry.width, source.entry.height]
+    if (!(source.bytes instanceof Uint8Array)) throw new Error(tr('Choose the photo that guides the image.'))
+    if (!(width > 0 && height > 0)) [width, height] = pngSize(source.bytes)
+    if (width > 0 && height > 0 && width * height <= MAX_PIXELS) image = await uploadImage(source.bytes, 'frames_guia', source.entry ? 200 : 25)
+  }
+  if (!image || !(width > 0 && height > 0 && width * height <= MAX_PIXELS)) throw new Error(tr('Could not read the size of the guide photo.'))
+  return { kind, image, width, height }
+}
+
+/** A foto tem alguém? Só a pose precisa saber. @param {string} image @param {{ width: number, height: number }} size @param {AbortSignal} [signal] */
+async function hasPeople(image, size, signal) {
+  if (!engine) throw new Error(tr('The engine is not running.'))
+  let text = ''
+  await runGraph(engine.url, peoplePrompt(image, size.width, size.height), undefined, undefined, undefined, undefined, {
+    signal,
+    onOutputs: out => (text = String(out.guide_seen?.text?.[0] ?? '')),
+  })
+  return anyPeople(text)
+}
+
+// Guiar por uma foto: o mapa que a imagem nova vai seguir, para a pessoa ver antes de gerar. A foto fica na pasta de entrada, e o
+// pedido de gerar usa o mesmo nome: o motor não lê a foto de novo. Não entra no Histórico nem na fila da tela.
+action(
+  'frames:guide-map',
+  {
+    name: 'image.guide-map',
+    description: 'What a photo gives as a guide: its outline, depth or pose, as a PNG. map is null when a pose guide finds nobody.',
+    risk: 'read',
+    ui: true,
+    args: ['...'],
+    input: obj({ ...sourceFields, imageName: str(300), kind: oneOf([...CONTROL_KINDS]), draft: bool }, ['kind']),
+  },
+  async input => {
+    await boot()
+    const { kind, image, ...photo } = await guidePhoto(input)
+    if (!engine) throw new Error(tr('The engine is not running.'))
+    const size = controlSize(photo.width, photo.height, input.draft === true)
+    if (kind === 'pose' && !(await hasPeople(image, size))) return { image, map: null }
+    const outs = await runGraph(engine.url, { ...guideNodes(kind, image, size.width, size.height), guide_show: { class_type: 'PreviewImage', inputs: { images: ['guide_map', 0] } } })
+    const map = outs.find(o => /\.png$/i.test(o.filename))
+    if (!map) throw new Error(tr('The engine finished without returning an image.'))
+    return { image, map: map.bytes }
+  },
+)
+
 action('frames:tools', { name: 'tools.list', description: 'Upscale, Remove background and Edit: whether each is available and what is left to download.', risk: 'read', input: obj() }, async () => {
   const upscale = await toolInfo(UPSCALE_TEMPLATE)
   const have = await installed(['checkpoints'])
@@ -2319,7 +2407,7 @@ action('frames:tools', { name: 'tools.list', description: 'Upscale, Remove backg
   // Ampliar leve (Real-ESRGAN): a outra opção do menu, o padrão nas placas pequenas.
   const gan = await toolInfo(GAN_TEMPLATE)
   const vram = readSettings().vramGb
-  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS, gan, light: !!vram && vram < LIGHT_VRAM }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo(), pick }
+  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS, gan, light: !!vram && vram < LIGHT_VRAM }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo(), pick, guide: await guideInfo() }
 })
 
 // Seleção no Editar (src/engine/select.mjs): a máscara do assunto, do fundo ou do objeto clicado, em PNG cinza (branco onde
@@ -2384,8 +2472,6 @@ function keepToolResult({ outputs, seconds }, rest) {
   return entry
 }
 
-// Imagem que uma ferramenta recebe (toolSource): file, do histórico, ou a foto do PC com nome e tamanho.
-const sourceFields = { file: str(300), image: bytes, name: str(300), width: int(1, 100_000), height: int(1, 100_000) }
 // input: a imagem, com o tamanho dela quando é foto do PC, e factor 2 ou 4.
 createAction(
   'frames:upscale',
@@ -3880,8 +3966,8 @@ action('frames:model-files', { name: 'models.files', description: 'Every model f
         // O mesmo nome da aba Imagem e da legenda; sem fluxo da lista, a interface usa o nome do arquivo.
         title: main ? tpl.model : null,
         // Para que serve, pelos fluxos que o usam (a página Modelos agrupa por isso).
-        objective: fileObjective(folder, users.map(t => t.objective)),
-        usedBy: users.map(t => t.title),
+        objective: READER_FILES.includes(base) ? 'tools' : fileObjective(folder, users.map(t => t.objective)),
+        usedBy: [...users.map(t => t.title), ...(CONTROL_KINDS.some(k => controlFiles(k).some(f => f.name === base)) ? [tr('Guide from a photo')] : [])],
         // Fluxos com tudo baixado que param de funcionar sem este arquivo.
         breaks: users.filter(ready).map(t => t.title),
       })

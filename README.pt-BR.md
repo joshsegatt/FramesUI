@@ -121,6 +121,10 @@ Em **Comparar modelos**, na aba **Imagem**, escolha até mais três dos seus mod
 
 Adicione até três fotos em **Referências**, na aba **Imagem**, e diga o que manter de cada uma: a pessoa, o estilo ou o produto. O FLUX.2 Klein gera uma imagem nova que mantém isso, como a mesma pessoa em outra cena ou o seu produto num anúncio.
 
+### Guiar por uma foto
+
+Na aba **Imagem**, com o Z-Image Turbo, escolha uma foto em **Guiar por uma foto** e a imagem nova segue o **Contorno**, a **Profundidade** ou a **Pose** das pessoas dela. O painel mostra o que a imagem vai seguir antes de gerar.
+
 ### Vídeo
 
 Texto para vídeo e imagem para vídeo com o Wan 2.2 ou, com som, o LTX 2.3, em formato widescreen, vertical ou quadrado; o Causal Forcing faz um rascunho rápido de imagem para vídeo em 480p. Uma imagem inicial vira o primeiro quadro. **Fazer GIF** transforma um vídeo em GIF ou WebP animado, sem som, para mandar em qualquer lugar.

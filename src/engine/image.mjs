@@ -256,6 +256,15 @@ export function samplerOf(prompt) {
   return { positive: guider.inputs.positive ?? guider.inputs.conditioning, negative: guider.inputs.negative, latent: s.inputs.latent_image }
 }
 
+/** O nó que entrega o modelo ao amostrador: o KSampler, ou o guia do SamplerCustomAdvanced. @param {Prompt} prompt */
+export function samplerModel(prompt) {
+  const samplers = Object.values(prompt).filter(n => n.class_type === 'KSampler' || n.class_type === 'SamplerCustomAdvanced')
+  if (samplers.length !== 1) return null
+  const [s] = samplers
+  const node = s.class_type === 'KSampler' ? s : isLink(s.inputs.guider) ? prompt[/** @type {[string, number]} */ (s.inputs.guider)[0]] : null
+  return node && isLink(node.inputs.model) ? node : null
+}
+
 /**
  * Põe um valor num campo; se o campo vem ligado a um nó de valor (PrimitiveInt, PrimitiveStringMultiline...), muda o valor lá.
  * Texto montado por StringConcatenate: o texto do usuário é a segunda parte (a primeira é a instrução fixa do modelo).

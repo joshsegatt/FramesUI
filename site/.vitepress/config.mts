@@ -60,6 +60,7 @@ export default defineConfig({
           { text: 'Styles and settings', link: '/guide/styles' },
           { text: 'Compare models', link: '/guide/compare' },
           { text: 'References', link: '/guide/references' },
+          { text: 'Guide from a photo', link: '/guide/guide-photo' },
           { text: 'Edit', link: '/guide/edit' },
           { text: 'Upscale', link: '/guide/upscale' },
           { text: 'Remove background', link: '/guide/remove-background' },
