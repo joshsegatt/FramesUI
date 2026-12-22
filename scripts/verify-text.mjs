@@ -5,6 +5,7 @@
 // 3. Escolher o E2B vale no Carrossel e não no Agente, e o plano feito diz isso no registro; apagado do disco, volta ao automático.
 // 4. Melhorar o prompt em português: com o Upsampler, com texto entre aspas (vai no de sempre), com estilo, e na escolha "tradução".
 // 5. Reabrindo como placa de 8 GB, o Automático fica com os leves.
+// 6. Só com o E2B no disco, a tela diz que o Carrossel tem modelo e o Agente e o Studio não; sem o Upsampler, a parte dele some.
 // Uso: npm run verify:text   (precisa do motor, do Z-Image Turbo Int8, do Qwen3-VL 4B, dos dois Gemma e do Upsampler no PC)
 import { closeSync, existsSync, linkSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
 import path from 'node:path'
@@ -56,17 +57,17 @@ const saved = () => JSON.parse(readFileSync(settingsFile, 'utf8'))
 /** @type {Awaited<ReturnType<typeof launch>> | undefined} */
 let app
 /** Abre o app e a parte de modelos de texto em Ajustes. */
-async function open() {
+async function open(rows = 6) {
   app = await launch()
   await app.waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
-  await settings()
+  await settings(rows)
 }
-async function settings() {
+async function settings(rows = 6) {
   const { js, waitFor } = /** @type {NonNullable<typeof app>} */ (app)
   await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Ajustes'); if (!b) throw new Error('Item da lateral sumiu: Ajustes'); b.click() })()`)
   await waitFor('Ajustes', `!!document.querySelector('.set-tabs [data-tab=performance]')`, 20)
   await js(`document.querySelector('.set-tabs [data-tab=performance]').click()`)
-  await waitFor('lista de modelos de texto', `document.querySelectorAll('[data-model]').length >= 6`, 20)
+  await waitFor('lista de modelos de texto', `document.querySelectorAll('[data-model]').length >= ${rows}`, 20)
   await js(`document.querySelector('[data-model=auto][data-group=text]').scrollIntoView({ block: 'center' })`)
   await sleep(500)
 }
@@ -163,6 +164,17 @@ try {
   fail(/Qwen3-VL 4B/.test(await status(1)), 'Em 8 GB, quem melhora o pedido deveria ser o de sempre.')
   fail(/12 GB ou mais/.test(await js(`${row('gemma-e4b')}.innerText`)), 'Em 8 GB, o E4B deveria avisar que é para placas maiores.')
   await shot('124-placa-de-8gb')
+
+  // 6. PC só com o Gemma E2B (sem outro leitor nem o Upsampler).
+  app?.close()
+  await sleep(4000)
+  for (const f of ['qwen_3_4b_fp8_mixed.safetensors', ...['qwen3vl-4b', 'gemma-e4b', 'flux3-upsampler'].map(file)]) unlinkSync(path.join(data, 'models/text_encoders', f))
+  await open(4)
+  ;({ js, shot, waitFor } = /** @type {NonNullable<typeof app>} */ (app))
+  console.log('só o E2B:', await status())
+  fail(/Nenhum no Agente, Gemma 4 E2B no Carrossel, Nenhum no Estúdio/.test(await status()), 'Só com o E2B, o Carrossel tem modelo e o Agente e o Studio não.')
+  fail(await js(`!document.querySelector('[data-group=prompt]')`), 'Sem o Upsampler e sem endereço para baixar, a parte dele não deveria aparecer.')
+  await shot('125-so-o-e2b')
   console.log('Modelos de texto: tudo certo.')
 } catch (err) {
   console.error(err instanceof Error ? err.message : err)

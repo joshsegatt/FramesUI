@@ -113,11 +113,11 @@ export function TextModels({ showText, showPrompt, setError }: { showText: boole
           {info.texts.map(m => option('text', m.id, m.label, tr(TEXT_MODEL_TEXT[m.id]), info.text, window.api.setTextModel, m))}
         </div>
         <p className="set-status" role="status">
-          {!inUse.agent
+          {!inUse.agent && !inUse.carousel && !inUse.director
             ? tr('No local text model yet')
             : same
               ? tr('In use now: {0}.', inUse.agent)
-              : tr('In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.', inUse.agent, inUse.carousel ?? '', inUse.director ?? '')}
+              : tr('In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.', inUse.agent ?? tr('None'), inUse.carousel ?? tr('None'), inUse.director ?? tr('None'))}
         </p>
       </div>
       {info.prompts.length > 0 && (
