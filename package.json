@@ -79,6 +79,7 @@
       "src/cli/**",
       "src/renderer/flow/graph.mjs",
       "src/renderer/flow/import.mjs",
+      "src/renderer/flow/look.mjs",
       "licenses/**",
       "build/icon.ico",
       "build/icon.png",

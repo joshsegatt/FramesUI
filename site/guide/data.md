@@ -69,7 +69,7 @@ Once the **Undo** message is gone, you can still restore the files from the Recy
 In **Settings → General → Backup**:
 
 - **Back up** copies what you made to a folder you choose, such as one on an external drive: the History with its images and videos, Agent chats, carousels, films, saved elements, your brand kit and settings. It creates a normal folder named `FramesUI backup` with the date, and you can open the files in it.
-- **Restore…** asks for that folder, tells you what is in it and adds it to what is already on this computer. Nothing is replaced or deleted, and restoring the same backup twice does not duplicate anything. The language and writing settings become the ones in the backup.
+- **Restore…** asks for that folder, tells you what is in it and adds it to what is already on this computer. Nothing is replaced or deleted, and restoring the same backup twice does not duplicate anything. FramesUI keeps up to 20 Agent chats: the ones already here stay, and the newest from the backup fill the remaining places. The language and writing settings become the ones in the backup.
 
 Use it to move to a new computer: back up on the old one, install FramesUI on the new one and restore.
 

@@ -105,7 +105,8 @@ test('troca de nomes: valor inteiro ou endereço, nunca no meio de um texto', ()
 test('a cópia da pasta de resultados só vem junto se for o mesmo arquivo', async t => {
   const dir = place(t)
   const [a, b, to, lib] = ['a', 'b', 'copia', 'lib'].map(d => path.join(dir, d))
-  fill(lib, { 'minha.png': 'imagem 1', 'outra.png': 'foto de outra coisa', 'nota.txt': 'imagem 3' })
+  // outra.png tem o mesmo tamanho do resultado 2, com outro conteúdo.
+  fill(lib, { 'minha.png': 'imagem 1', 'outra.png': 'imagem X', 'nota.txt': 'imagem 3' })
   fill(a, {
     'output/1.png': 'imagem 1',
     'output/2.png': 'imagem 2',
@@ -116,4 +117,41 @@ test('a cópia da pasta de resultados só vem junto se for o mesmo arquivo', asy
   await makeBackup({ data: a, to, version: '1' })
   await restoreBackup({ data: b, from: to, ...limits })
   assert.deepEqual(json(path.join(b, 'frames-history.json')).map((/** @type {any} */ e) => e.saved && path.basename(e.saved)), ['minha.png', undefined, undefined, undefined])
+})
+
+test('restaurar nunca tira uma conversa daqui para dar lugar às do backup', async t => {
+  const dir = place(t)
+  const [a, b, to] = ['a', 'b', 'copia'].map(d => path.join(dir, d))
+  const chat = (/** @type {string} */ id, /** @type {number} */ at) => ({ id, at, title: id, turns: [] })
+  fill(a, { 'frames-agent.json': { memory: [], chats: [chat('n1', 90), chat('n2', 95), chat('n3', 99)] } })
+  fill(b, { 'frames-agent.json': { memory: [], chats: [chat('v1', 2), chat('v2', 1)] } })
+  await makeBackup({ data: a, to, version: '1' })
+  const ids = () => json(path.join(b, 'frames-agent.json')).chats.map((/** @type {any} */ c) => c.id)
+  assert.equal((await restoreBackup({ data: b, from: to, ...limits, maxChats: 2 })).chats, 0)
+  assert.deepEqual(ids(), ['v1', 'v2'])
+  assert.equal((await restoreBackup({ data: b, from: to, ...limits, maxChats: 3 })).chats, 1)
+  assert.deepEqual(ids(), ['n3', 'v1', 'v2'])
+})
+
+test('o que muda durante o backup: resultado novo fica fora inteiro, e apagado não derruba a cópia', async t => {
+  const dir = place(t)
+  const [a, to] = ['a', 'copia'].map(d => path.join(dir, d))
+  fill(a, pcA)
+  let first = true
+  const made = await makeBackup({
+    data: a,
+    to,
+    version: '1',
+    step: () => {
+      if (!first) return
+      first = false
+      const gone = readdirSync(path.join(to, 'output'))[0] === 'Frames_00001_.png' ? 'Frames_00002_.png' : 'Frames_00001_.png'
+      rmSync(path.join(a, 'output', gone))
+      fill(a, { 'output/novo.png': 'chegou agora', 'frames-history.json': [entry('novo.png', 99), ...pcA['frames-history.json']] })
+    },
+  })
+  assert.equal(made.results, 1)
+  assert.equal(readBackup(to)?.results, 1)
+  assert.deepEqual(json(path.join(to, 'frames-history.json')).map((/** @type {any} */ e) => e.file), ['Frames_00002_.png', 'Frames_00001_.png'])
+  assert.equal(existsSync(path.join(to, 'output/novo.png')), false)
 })

@@ -52,6 +52,9 @@ const documents = (/** @type {string} */ dir) => (existsSync(dir) ? readdirSync(
  * @param {{ data: string, to: string, version: string, step?: Step, signal?: AbortSignal }} opts
  */
 export async function makeBackup({ data, to, version, step = () => {}, signal }) {
+  // Os documentos são lidos todos agora, antes de copiar: uma geração que termina durante a cópia fica fora do backup inteira, e não
+  // com a entrada no Histórico e sem o arquivo.
+  const docs = [...FILES, ...DOCS.flatMap(d => documents(path.join(data, d)).map(f => path.join(d, f)))].flatMap(f => (existsSync(path.join(data, f)) ? [{ f, body: readFileSync(path.join(data, f)) }] : []))
   const history = readJson(path.join(data, 'frames-history.json'))
   const listed = new Set((Array.isArray(history) ? history : []).map(e => e?.file))
   const media = [...mediaIn(path.join(data, 'output')).filter(f => listed.has(f.name)).map(f => ({ ...f, dir: 'output' })), ...mediaIn(path.join(data, 'input')).map(f => ({ ...f, dir: 'input' }))]
@@ -62,21 +65,27 @@ export async function makeBackup({ data, to, version, step = () => {}, signal })
   try {
     for (const d of ['output', 'input', ...DOCS]) mkdirSync(path.join(to, d))
     let done = 0
+    let results = 0
     for (const f of media) {
       stopped(signal)
-      await copyFile(path.join(data, f.dir, f.name), path.join(to, f.dir, f.name))
+      try {
+        await copyFile(path.join(data, f.dir, f.name), path.join(to, f.dir, f.name))
+        if (f.dir === 'output') results++
+      } catch (err) {
+        // Apagado pela pessoa durante o backup: fica de fora. Qualquer outro erro para tudo.
+        if (existsSync(path.join(data, f.dir, f.name))) throw err
+      }
       step((done += f.size), bytes)
     }
     stopped(signal)
-    for (const f of FILES) if (existsSync(path.join(data, f))) await copyFile(path.join(data, f), path.join(to, f))
-    for (const d of DOCS) for (const f of documents(path.join(data, d))) await copyFile(path.join(data, d, f), path.join(to, d, f))
+    for (const { f, body } of docs) writeFileSync(path.join(to, f), body)
     // Por último: sem este arquivo, a pasta não é um backup.
-    writeFileSync(path.join(to, MANIFEST), JSON.stringify({ format: BACKUP_FORMAT, version: 1, app: version, at: Date.now(), results: media.filter(f => f.dir === 'output').length, bytes }))
+    writeFileSync(path.join(to, MANIFEST), JSON.stringify({ format: BACKUP_FORMAT, version: 1, app: version, at: Date.now(), results, bytes }))
+    return { folder: to, results, bytes }
   } catch (err) {
     rmSync(to, { recursive: true, force: true })
     throw err
   }
-  return { folder: to, results: media.filter(f => f.dir === 'output').length, bytes }
 }
 
 /** O que há num backup, ou null se a pasta não é um. @param {string} from */
@@ -116,10 +125,14 @@ const joined = (here, there) => {
   const ids = new Set(here.map(x => x?.id))
   return [...here, ...there.filter(x => typeof x?.id === 'string' && !ids.has(x.id))]
 }
-/** @param {string} a @param {string} b */
-const sameSize = (a, b) => {
-  const s = lstatSync(a, { throwIfNoEntry: false })
-  return !!s?.isFile() && path.extname(a).toLowerCase() === path.extname(b).toLowerCase() && s.size === lstatSync(b).size
+/** O mesmo arquivo, conferido pelo conteúdo. @param {string} a @param {string} b */
+const sameFile = async (a, b) => {
+  try {
+    const s = lstatSync(a)
+    return s.isFile() && path.extname(a).toLowerCase() === path.extname(b).toLowerCase() && s.size === lstatSync(b).size && (await digest(a)) === (await digest(b))
+  } catch {
+    return false // não existe aqui, ou não abre
+  }
 }
 const array = (/** @type {unknown} */ v) => (Array.isArray(v) ? v : [])
 
@@ -170,25 +183,31 @@ export async function restoreBackup({ data, from, maxChats, maxMemory, maxElemen
   }
   const there = (/** @type {string} */ f) => renameIn(readJson(path.join(from, f)), names)
 
+  // A cópia da pasta de resultados era de outro PC: só vale se for este mesmo arquivo. Apagar com as cópias levaria outro embora.
+  const incoming = array(there('frames-history.json')).filter(e => typeof e?.file === 'string' && e.file === path.basename(e.file))
+  /** @type {Set<string>} */
+  const copies = new Set()
+  for (const e of incoming) if (typeof e.saved === 'string' && (await sameFile(e.saved, path.join(data, 'output', e.file)))) copies.add(e.file)
+
   // Os documentos: lidos e gravados de uma vez só, sem espera no meio, para uma geração que termina agora não se perder.
   const historyFile = path.join(data, 'frames-history.json')
   const here = readJson(historyFile)
   if (here === null && existsSync(historyFile)) await copyFile(historyFile, `${historyFile}.bad`)
   const mine = array(readJson(historyFile))
   const have = new Set(mine.map(e => e?.file))
-  const added = array(there('frames-history.json'))
-    .filter(e => typeof e?.file === 'string' && e.file === path.basename(e.file) && !have.has(e.file) && existsSync(path.join(data, 'output', e.file)))
-    // A cópia da pasta de resultados era de outro PC: só vale se for este mesmo arquivo. Apagar com as cópias levaria outro embora.
-    .map(({ saved, ...e }) => (typeof saved === 'string' && sameSize(saved, path.join(data, 'output', e.file)) ? { ...e, saved } : e))
+  const added = incoming
+    .filter(e => !have.has(e.file) && existsSync(path.join(data, 'output', e.file)))
+    .map(({ saved, ...e }) => (copies.has(e.file) ? { ...e, saved } : e))
     .map(e => ({ ...e, prompt: String(e.prompt ?? ''), model: String(e.model ?? '') }))
   if (added.length) writeWhole(historyFile, JSON.stringify([...mine, ...added].sort((a, b) => (b.at || 0) - (a.at || 0))))
 
   const agentFile = path.join(data, 'frames-agent.json')
   const [agent, agentThere] = [readJson(agentFile), there('frames-agent.json')]
   const chats = array(agent?.chats)
-  const allChats = joined(chats, array(agentThere?.chats).filter(x => Array.isArray(x?.turns)))
-    .sort((a, b) => (b.at || 0) - (a.at || 0))
-    .slice(0, maxChats)
+  // As daqui ficam todas; do backup entram as mais novas que ainda couberem.
+  const newest = (/** @type {any} */ a, /** @type {any} */ b) => (b.at || 0) - (a.at || 0)
+  const more = joined(chats, array(agentThere?.chats).filter(x => Array.isArray(x?.turns))).slice(chats.length).sort(newest).slice(0, Math.max(0, maxChats - chats.length))
+  const allChats = [...chats, ...more].sort(newest)
   if (agentThere) writeWhole(agentFile, JSON.stringify({ memory: [...new Set([...array(agent?.memory), ...array(agentThere.memory)])].slice(0, maxMemory), chats: allChats }))
 
   let docs = 0
@@ -206,10 +225,9 @@ export async function restoreBackup({ data, from, maxChats, maxMemory, maxElemen
   if (brand && !existsSync(path.join(data, 'carousel-brand.json'))) writeWhole(path.join(data, 'carousel-brand.json'), JSON.stringify(brand))
 
   const settings = readJson(path.join(from, 'frames-settings.json')) ?? {}
-  const before = new Set(chats.map(x => x?.id))
   return {
     results: added.length,
-    chats: allChats.filter(x => !before.has(x.id)).length,
+    chats: more.length,
     documents: docs,
     settings: Object.fromEntries(PORTABLE.filter(k => k in settings).map(k => [k, settings[k]])),
   }

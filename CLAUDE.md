@@ -94,6 +94,7 @@ O GitHub roda typecheck, testes e build em todo PR e na main (`.github/workflows
 - Texto novo da interface: em inglês no código, com a tradução nos 7 arquivos de `src/locales` (o teste acusa o que faltar). README em inglês (`README.md`) e português (`README.pt-BR.md`): mudou um, muda o outro. Título de PR em inglês: é ele que vira a nota da versão.
 - Todo número na tela vem do motor ou do disco. Nada decorativo ou inventado.
 - Mudou como o pedido de imagem é montado (tradução, reescrita, estilo, versão de arquivo) ou entrou modelo de imagem novo: `npm run eval:image` antes e depois (`--against last`). Só entra se a nota não cair.
+- Arquivo novo fora de `src/engine`, `src/mcp`, `src/cli` e `src/locales` importado pelo processo principal entra em `build.files` do `package.json`: sem ele o app instalado não abre, e as provas (que rodam do código) não percebem. `test/package.test.mjs` acusa.
 - `scripts/verify.mjs` precisa falhar quando um seletor some: uma checagem que não acha o elemento não pode passar em silêncio.
 - Testado em RX 9070 e RTX 5070 Ti (16 GB, 2026-12-14: instalação, imagem, tradução, Ampliar, Remover fundo e motor que dorme; vídeo só na AMD).
 - Suporte a placa NVIDIA e AMD é requisito: a escolha do PyTorch por placa mora em `torchArgs` e tem teste.
