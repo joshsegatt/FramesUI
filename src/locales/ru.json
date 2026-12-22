@@ -1488,5 +1488,18 @@
   "Content that converts": "Контент, который продаёт",
   "Campaigns that last": "Кампании, которые живут долго",
   "Let's *talk.*": "Давайте *поговорим.*",
-  "Your next idea starts here.": "Ваша следующая идея начинается здесь."
+  "Your next idea starts here.": "Ваша следующая идея начинается здесь.",
+  "Text models": "Текстовые модели",
+  "Who writes the texts": "Кто пишет тексты",
+  "Who improves the image prompt": "Кто улучшает запрос на изображение",
+  "The best model on this computer for your card.": "Лучшая модель на этом компьютере для вашей видеокарты.",
+  "The translation model": "Модель перевода",
+  "Light and fast: the one that already translates your prompts.": "Лёгкая и быстрая: та, что уже переводит ваши запросы.",
+  "The lightest. Writes the Carousel texts; the Agent and Studio keep their own model, because this one plans less well.": "Самая лёгкая. Пишет тексты карусели; у Агента и Студии остаётся своя модель, потому что эта планирует хуже.",
+  "Light. Writes for the Agent, the Carousel and Studio, and comes with Krea-2.": "Лёгкая. Пишет для Агента, карусели и Студии и идёт вместе с Krea-2.",
+  "The best writer in our tests, for the Agent and the Carousel. Studio keeps its own model, because this one gets more scripts wrong.": "Лучше всех писала в наших тестах, для Агента и карусели. У Студии остаётся своя модель, потому что эта чаще ошибается в сценариях.",
+  "Follows the prompt best in our tests, and takes a few seconds more. Prompts with text in quotes stay with the translation model, which gets letters right more often.": "Точнее всех следовала запросу в наших тестах, но работает на несколько секунд дольше. Запросы с текстом в кавычках остаются за моделью перевода: она чаще пишет буквы правильно.",
+  "Made for cards with {0} GB or more: on yours it runs slower.": "Для видеокарт от {0} ГБ: на вашей будет работать медленнее.",
+  "In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.": "Сейчас используются: {0} в Агенте, {1} в карусели, {2} в Студии.",
+  "In use when Improve prompt is on: {0}.": "Используется, когда включено улучшение запроса: {0}."
 }

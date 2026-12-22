@@ -1425,5 +1425,18 @@
   "Content that converts": "成果につながるコンテンツ",
   "Campaigns that last": "長く続くキャンペーン",
   "Let's *talk.*": "*話しましょう。*",
-  "Your next idea starts here.": "次のアイデアはここから。"
+  "Your next idea starts here.": "次のアイデアはここから。",
+  "Text models": "テキストモデル",
+  "Who writes the texts": "文章を書くモデル",
+  "Who improves the image prompt": "画像プロンプトを改善するモデル",
+  "The best model on this computer for your card.": "このパソコンにある、お使いのカードに最適なモデル。",
+  "The translation model": "翻訳に使うモデル",
+  "Light and fast: the one that already translates your prompts.": "軽くて速い、すでにプロンプトを翻訳しているモデルです。",
+  "The lightest. Writes the Carousel texts; the Agent and Studio keep their own model, because this one plans less well.": "最も軽いモデル。カルーセルの文章を書きます。計画は苦手なため、エージェントとスタジオは別のモデルのままです。",
+  "Light. Writes for the Agent, the Carousel and Studio, and comes with Krea-2.": "軽量。エージェント、カルーセル、スタジオの文章を書きます。Krea-2 に付属しています。",
+  "The best writer in our tests, for the Agent and the Carousel. Studio keeps its own model, because this one gets more scripts wrong.": "テストで最も文章がうまかったモデル。エージェントとカルーセルで使います。脚本では失敗が多いため、スタジオは別のモデルのままです。",
+  "Follows the prompt best in our tests, and takes a few seconds more. Prompts with text in quotes stay with the translation model, which gets letters right more often.": "テストで最もプロンプトに忠実でしたが、数秒長くかかります。引用符付きの文字があるプロンプトは、文字をより正確に書ける翻訳モデルが担当します。",
+  "Made for cards with {0} GB or more: on yours it runs slower.": "{0} GB 以上のカード向けです。お使いのカードでは遅くなります。",
+  "In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.": "現在使用中：エージェントは {0}、カルーセルは {1}、スタジオは {2}。",
+  "In use when Improve prompt is on: {0}.": "「プロンプトを改善」がオンのときに使用：{0}。"
 }

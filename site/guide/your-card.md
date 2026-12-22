@@ -45,6 +45,20 @@ On GeForce RTX 50 cards, which compute in 4 bits (NVFP4), FramesUI downloads Z-I
 
 **Standard** quality and the Int8 models are the place to start. Video in 720p is where 12 GB gets tight. Below that, FramesUI warns you in the panel.
 
+## Text models
+
+The Agent, the Carousel and Studio write with a text model that runs on your computer. The one that comes with the image models works on any card, and in **Settings → Performance → Text models** you can download another:
+
+| Model | Download | Writes for | Card |
+| --- | --- | --- | --- |
+| Gemma 4 E2B | 4.8 GB | the Carousel | any |
+| Qwen3-VL 4B | 4.9 GB | the Agent, the Carousel and Studio | any |
+| Gemma 4 E4B | 7.5 GB | the Agent and the Carousel | 12 GB or more |
+
+With **Automatic**, FramesUI uses the best one on your computer that fits your card, and never downloads one by itself. If you choose a model, it is used wherever it did well in our tests, even on a smaller card, where it runs slower. The line under the list says which one is in use in each place.
+
+**Who improves the image prompt** is a separate choice, for when **Improve prompt** is on. If you have the FLUX 3 Prompt Upsampler in FramesUI's format, it appears there; FramesUI does not offer it as a download yet. Prompts with text between quotes stay with the translation model, which gets the letters right more often.
+
 ## Memory mode
 
 In **Settings → Performance**, under **Graphics card memory**:

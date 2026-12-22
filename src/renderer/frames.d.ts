@@ -168,6 +168,25 @@ export type SavedParams =
   | { kind: 'image'; request: Omit<GenerateParams, 'params' | 'image' | 'imageName'>; ui: { prompt: string; style: string } }
   | { kind: 'video'; request: Omit<VideoParams, 'params' | 'image' | 'imageName'>; ui: { prompt: string; style: string } }
 
+/** Um modelo de texto de Ajustes (src/engine/textmodels.mjs). download: o nome dele em frames:download, ou null sem endereço. */
+export interface TextModelRow {
+  id: string
+  label: string
+  size: number
+  installed: boolean
+  uses: ('agent' | 'carousel' | 'director')[]
+  minVram: number
+  download: string | null
+}
+export interface TextModels {
+  text: string
+  prompt: string
+  vram: number
+  inUse: { agent: string | null; carousel: string | null; director: string | null; prompt: string | null }
+  texts: TextModelRow[]
+  prompts: TextModelRow[]
+}
+
 export interface Status {
   /** asleep: parado há um tempo, memória liberada; waking: ligando de novo porque alguém pediu. */
   engine: 'on' | 'waking' | 'asleep'
@@ -547,6 +566,9 @@ declare global {
       translator(): Promise<{ on: boolean; enhance: boolean; ready: boolean; best: boolean; sees: boolean }>
       setTranslate(on: boolean): Promise<void>
       setEnhance(on: boolean): Promise<void>
+      textModels(): Promise<TextModels>
+      setTextModel(id: string): Promise<void>
+      setPromptModel(id: string): Promise<void>
       setBest(on: boolean): Promise<void>
       setMemory(setting: MemorySetting): Promise<BootInfo>
       extensions(): Promise<ExtensionInfo[]>

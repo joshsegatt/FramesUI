@@ -16,7 +16,8 @@
 // Uso: npm run eval:director [-- --film] [--only plans|film|clips|gold] [--n <ideias>] [--idea "<texto>"] [--seconds 15] [--format 9:16] [--seeds 2]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { BRAIN_INFO, BRAINS, brainGraph, EYES } from '../src/engine/agent.mjs'
+import { brainGraph, EYES } from '../src/engine/agent.mjs'
+import { brainsFor, pickBrain } from '../src/engine/textmodels.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
 import { castText, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, motionText, placeText, readDirector, readPlaceCheck, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
@@ -94,10 +95,7 @@ let failed = false
 try {
   const have = await options(engine.url, 'CLIPLoader', 'clip_name')
   /** @param {[string, string][]} list */
-  const pick = list => {
-    const found = list.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type, info: /** @type {any} */ (BRAIN_INFO)[file] })).filter(b => b.name)
-    return found.find(b => !b.info?.minVram || !vram || vram >= b.info.minVram) ?? found[0]
-  }
+  const pick = list => pickBrain(list, have, vram)
   /** @param {{ name?: string, type: string }} brain @param {string} system @param {string} prompt @param {number} max @param {any[]} [images] */
   const ask = async (brain, system, prompt, max, images = []) => {
     /** @type {unknown} */
@@ -105,8 +103,10 @@ try {
     await runGraph(engine.url, brainGraph(/** @type {string} */ (brain.name), brain.type, system, prompt, { images, max }), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
     return String(answer ?? '')
   }
-  const brain = pick(BRAINS)
-  if (!brain?.name) throw new Error('No local text model (BRAINS in src/engine/agent.mjs).')
+  // --model <arquivo> [--type <tipo>]: mede um candidato no lugar do que o app usaria.
+  const wanted = arg('--model')
+  const brain = pick(wanted ? [brainsFor('director').find(([file]) => file === wanted) ?? [wanted, arg('--type') ?? 'stable_diffusion']] : brainsFor('director'))
+  if (!brain?.name) throw new Error('No local text model (brainsFor in src/engine/textmodels.mjs).')
   /** Roteiro como o app faz: até 3 respostas, com os problemas de volta. @param {{ lang: string, idea: string, seconds: number, format: any, saved?: any[] }} b */
   const planOf = async b => {
     const system = directorSystem({ lang: b.lang })

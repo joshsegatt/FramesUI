@@ -10,7 +10,10 @@
 // Uso: npm run eval:image [-- --model <fluxo>] [--n <quantos>] [--tag <tipo>] [--seed <n>] [--against last|<result.json>]
 //      [--rejudge last|<pasta da rodada>] [--gold] [--enhance]
 // --enhance: cada pedido passa antes pelo Melhorar o pedido (src/engine/enhance.mjs), com o modelo de texto da tradução; o juiz
-// confere contra o pedido original.
+// confere contra o pedido original. --writer <arquivo> [--type <tipo>]: outro modelo de texto reescreve, com as regras do app; com --rules <json>, as
+// regras do fabricante (t2i: as regras; prefix: o que vem antes do pedido): o pedido vai inteiro, com as aspas, e só volta ao original se a resposta perder um trecho.
+// Com o arquivo do Upsampler e sem --rules, o caminho é o do app: pedido com texto e resposta recusada vão ao reescritor de sempre.
+// --captions <json>: textos já reescritos fora do motor ({ writer, captions: { id: { text, seconds } } }), com a mesma conferência.
 // --best <N>: o modo Melhor resultado (src/engine/best.mjs). Cada pedido sai em N opções (lote, a mesma seed); o juiz escreve a
 // própria lista de itens a partir do pedido e escolhe uma, como no app. Depois todas as opções são julgadas com a lista do banco:
 // a rodada diz a nota da primeira opção (o que sai sem o modo), a média das opções (escolher ao acaso) e a da escolhida.
@@ -27,7 +30,9 @@ import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { caseScore, compareRuns, GOLD_ACCEPTED, GOLD_CAUGHT, goldAgreement, goldMismatch, judgePrompt, judgeSystem, readScore, summarize } from '../src/engine/judge.mjs'
 import { readPrompt, readSystem, readText } from '../src/engine/lettering.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
+import { PROMPT_MODELS } from '../src/engine/textmodels.mjs'
 import { TRANSLATORS } from '../src/engine/translate.mjs'
+import { hasLettering, readUpsampled, upsampleGraph } from '../src/engine/upsampler.mjs'
 
 const arg = (/** @type {string} */ name) => {
   const i = process.argv.indexOf(name)
@@ -81,6 +86,17 @@ if (rejudgeArg || goldOn) {
   source = { ...JSON.parse(readFileSync(path.join(dir, 'result.json'), 'utf8')), dir }
 }
 const enhanceOn = process.argv.includes('--enhance')
+const writerArg = arg('--writer')
+const rulesArg = arg('--rules')
+const captionsArg = arg('--captions')
+if (captionsArg && (!enhanceOn || writerArg || rulesArg)) throw new Error('--captions needs --enhance, without --writer or --rules.')
+/** @type {{ writer: string, captions: Record<string, { text: string, seconds: number }> } | null} */
+const ready = captionsArg ? JSON.parse(readFileSync(path.resolve(captionsArg), 'utf8')) : null
+if ((writerArg || rulesArg) && !enhanceOn) throw new Error('--writer and --rules need --enhance.')
+if (rulesArg && !writerArg) throw new Error('--rules needs --writer.')
+/** @type {{ t2i?: string, prefix?: string } | null} */
+const rules = rulesArg ? JSON.parse(readFileSync(path.resolve(rulesArg), 'utf8')) : null
+if (rules && !rules.t2i && !rules.prefix) throw new Error('--rules: no "t2i" or "prefix" text in the file.')
 const bestN = Math.min(4, Math.max(0, Math.round(Number(arg('--best') ?? 0)) || 0))
 if (bestN && (rejudgeArg || goldOn)) throw new Error('--best makes new images: use it without --rejudge or --gold.')
 if (bestN === 1) throw new Error('--best needs 2 to 4 options.')
@@ -158,18 +174,62 @@ try {
   // 0. Com --enhance, reescrever tudo antes (o modelo de texto fica carregado).
   /** @type {Map<number, { sent: string, seconds: number }>} */
   const enhanced = new Map()
-  if (enhanceOn) {
+  if (ready) {
+    writerName = ready.writer
+    let kept = 0
+    for (const c of cases) {
+      const got = ready.captions[c.id]
+      if (!got) throw new Error(`--captions: no text for case ${c.id}.`)
+      const ok = got.text.length > 20 && wantedText(c.prompt).every(q => got.text.includes(q))
+      if (!ok) kept++
+      enhanced.set(c.id, { sent: ok ? got.text : c.prompt, seconds: got.seconds })
+    }
+    console.log(`${cases.length} ready texts, ${kept} went as written`)
+  } else if (enhanceOn) {
     const have = await options(engine.url, 'CLIPLoader', 'clip_name')
-    const writer = TRANSLATORS.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type })).find(w => w.name)
+    const list = writerArg ? [TRANSLATORS.find(([file]) => file === writerArg) ?? [writerArg, arg('--type') ?? 'stable_diffusion']] : TRANSLATORS
+    const writer = list.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type })).find(w => w.name)
     if (!writer?.name) throw new Error('No local text model to rewrite with (TRANSLATORS in src/engine/translate.mjs).')
     writerName = path.basename(writer.name)
     let kept = 0
+    // O Upsampler como no app (improveText em main.mjs), em duas voltas para não trocar de modelo a cada pedido.
+    const upsampler = !rules && PROMPT_MODELS.find(m => m.file === writerName)
+    /** @type {Map<number, { text: string, seconds: number }>} */
+    const done = new Map()
+    let usual = writer
+    if (upsampler) {
+      let refused = 0
+      for (const c of cases.filter(c => !hasLettering(c.prompt))) {
+        /** @type {unknown} */
+        let answer
+        const t = Date.now()
+        await runGraph(engine.url, upsampleGraph(/** @type {string} */ (writer.name), writer.type, c.prompt), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
+        const text = readUpsampled(answer, c.prompt)
+        if (text) done.set(c.id, { text, seconds: (Date.now() - t) / 1000 })
+        else {
+          refused++
+          console.log(`\nrefused ${c.id}: ${String(answer ?? '').slice(-160)}`)
+        }
+        process.stdout.write(`\rupsampled ${done.size}`)
+      }
+      const other = TRANSLATORS.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type })).find(w => w.name)
+      if (!other?.name) throw new Error('No local text model for the prompts with lettering (TRANSLATORS).')
+      usual = other
+      console.log(`\n${done.size} by the upsampler, ${refused} refused, ${cases.length - done.size} by ${path.basename(other.name)}`)
+    }
     for (const [i, c] of cases.entries()) {
+      const ready = done.get(c.id)
+      if (ready) {
+        enhanced.set(c.id, { sent: ready.text, seconds: ready.seconds })
+        continue
+      }
       /** @type {unknown} */
       let answer
       const t = Date.now()
-      await runGraph(engine.url, enhanceGraph(/** @type {string} */ (writer.name), writer.type, c.prompt, familyOf(model)), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
-      const text = readEnhanced(answer, c.prompt)
+      const graph = rules ? brainGraph(/** @type {string} */ (writer.name), writer.type, rules.t2i ?? '', (rules.prefix ?? '') + c.prompt, { max: 1200 }) : enhanceGraph(/** @type {string} */ (usual.name), usual.type, c.prompt, familyOf(model))
+      await runGraph(engine.url, graph, undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
+      const own = String(answer ?? '').replace(/\s+/g, ' ').trim()
+      const text = rules ? (own.length > 20 && wantedText(c.prompt).every(q => own.includes(q)) ? own : null) : readEnhanced(answer, c.prompt)
       if (!text) kept++
       enhanced.set(c.id, { sent: text ?? c.prompt, seconds: (Date.now() - t) / 1000 })
       process.stdout.write(`\rrewritten ${i + 1}/${cases.length}`)

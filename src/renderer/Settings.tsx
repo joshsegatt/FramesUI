@@ -7,6 +7,7 @@ import { CpuIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { AgentsSettings } from './Agents'
 import { search } from './search'
+import { TEXT_MODEL_ROWS, TextModels } from './TextModels'
 import { LANGS, msg, num, tr, trn } from '../i18n.mjs'
 import type { BootInfo, MemorySetting, Status, UpdateState } from './frames.d.ts'
 
@@ -84,6 +85,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
     { id: 'by-month', tab: 'general', text: [sections.library, tr('One folder per month'), tr('Inside Images, Videos and GIFs, a folder for each month.')] },
     ...(library && library.unsaved > 0 ? [{ id: 'save-all', tab: 'general' as Tab, text: [sections.library, tr('Results from before'), tr('{0} in the History are not in this folder yet.', num(library.unsaved))] }] : []),
     ...MEMORY_MODES.map(m => ({ id: `mode-${m.key}`, tab: 'performance' as Tab, text: [sections.memory, tr('Memory mode'), tr(m.label), tr(m.text)] })),
+    ...TEXT_MODEL_ROWS.map(r => ({ id: r.id, tab: 'performance' as Tab, text: [tr('Performance'), ...r.text()] })),
     {
       id: 'wiki',
       tab: 'agent',
@@ -294,6 +296,13 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
                 {memoryBusy ? tr('Starting the engine again in the chosen mode…') : boot.memory.setting === 'auto' ? tr('In use now: {0}, chosen for the {1} GB card.', modeName, boot.vramGb) : tr('In use now: {0}.', modeName)}
               </p>
             </div>
+          </section>
+
+          {/* Modelos de texto, por nível de PC (TextModels.tsx). */}
+          <section className="set-section" hidden={!any('text-models', 'prompt-models')}>
+            {tabLabel('performance', tr('Text models'))}
+            <h2>{tr('Text models')}</h2>
+            <TextModels showText={show('text-models')} showPrompt={show('prompt-models')} setError={setError} />
           </section>
 
           {/* Agente */}

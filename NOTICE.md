@@ -39,3 +39,9 @@ The Models page shows each model maker's mark, in the one-color versions from **
 ## Image quality test prompts
 
 `test/image-evals/prompts.json`, used only by the `eval:image` test script and not shipped with the app, includes 84 prompts from **PartiPrompts** (Google Research, github.com/google-research/parti), licensed under the Apache License 2.0. The checks next to each prompt were written for FramesUI.
+
+## Text models and the prompt upsampler
+
+**Settings → Performance → Text models** can download **Gemma 4 E2B** and **Gemma 4 E4B** (Google), licensed under the Apache License 2.0, from the engine-format files in `Comfy-Org/gemma-4` on Hugging Face. FramesUI does not ship them.
+
+When the file is on the computer, **Improve prompt** can use the **FLUX 3 Image Klein Prompt Upsampler** (Black Forest Labs, `black-forest-labs/flux-3-image-klein-pup`), licensed under the Apache License 2.0. FramesUI does not ship the model. Its text-to-image system prompt is included unchanged in `src/engine/upsampler.mjs`, under the same license, followed by one rule of our own about lettering.

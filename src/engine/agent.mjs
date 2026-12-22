@@ -13,6 +13,8 @@ import { LIGHT_NAMES } from './relight.mjs'
 
 /** Modelos de texto locais que planejam, do melhor para o pior (npm run eval:agent): arquivo e o tipo com que o motor carrega. */
 export const BRAINS = /** @type {[string, string][]} */ ([
+  // Em 2026-12-22, 141 pedidos: 98% contra 91% do Qwen3-VL 4B. Só em placa de 12 GB ou mais, e só se a pessoa baixou (textmodels.mjs).
+  ['gemma4_e4b_it_int8_convrot.safetensors', 'stable_diffusion'],
   // Em 2026-12-15, 70 pedidos: o 4B acertou 100% (0,7 s por plano) e o 8B 97% (0,8 s), por isso o 4B vem antes.
   ['qwen3vl_4b_fp8_scaled.safetensors', 'krea2'],
   // O 8B com o tipo genérico, como no fluxo de texto do próprio motor (llm_qwen3vl_text_gen): os tipos de modelo de imagem trocam o leitor.
@@ -41,6 +43,9 @@ export const EYES = /** @type {[string, string][]} */ ([
  * @type {Record<string, { label: string, sees: boolean, minVram?: number }>}
  */
 export const BRAIN_INFO = {
+  'gemma4_e4b_it_int8_convrot.safetensors': { label: 'Gemma 4 E4B', sees: true, minVram: 12 },
+  // Só no Carrossel (textmodels.mjs): no Agente ficou abaixo da meta.
+  'gemma4_e2b_it_int8_convrot.safetensors': { label: 'Gemma 4 E2B', sees: false },
   'qwen3vl_8b_int8_convrot.safetensors': { label: 'Qwen3-VL 8B', sees: true, minVram: 12 },
   'qwen3vl_8b_w4a8.safetensors': { label: 'Qwen3-VL 8B', sees: true, minVram: 8 },
   'qwen3vl_4b_fp8_scaled.safetensors': { label: 'Qwen3-VL 4B', sees: true },
@@ -278,6 +283,11 @@ export function looksForeign(text) {
   return new Set(words.filter(w => w === w.toLowerCase() && NOT_ENGLISH.has(w))).size >= 2
 }
 
+/** Ferramentas que devolvem a mesma imagem mudada. */
+const IN_PLACE = ['edit', 'upscale', 'cutout', 'expand', 'relight', 'text', 'backdrop']
+/** O pedido entendido fala em resultados separados ("one version at night and another without background"). */
+const SEPARATE = /\b(versions?|another|separate(ly)?|each|variations?|variants?|cop(y|ies)|images|options)\b/i
+
 /** O primeiro objeto JSON da resposta (o modelo às vezes põe ```json ou uma frase antes). @param {string} text */
 export function firstObject(text) {
   const start = text.indexOf('{')
@@ -382,7 +392,14 @@ export function readPlan(answer, s) {
       if (!tool.from) errors.push(`${at}: "${name}" does not take "from".`)
       else {
         const from = source(raw.from, at)
-        if (from !== undefined) step.from = from
+        // "Deixa de noite e depois tira o fundo": o Gemma 4 E4B põe os dois passos partindo da imagem aberta, e a noite se perdia
+        // (3 de 3 em 2026-12-22). Duas mudanças seguidas na mesma imagem são uma só, a não ser que o pedido fale em versões.
+        const before = steps[i - 1]
+        // De que imagem o passo anterior veio, no começo da corrente: a aberta ou um resultado ("r2").
+        let root = before?.from
+        while (typeof root === 'number') root = steps[root - 1]?.from
+        const chained = typeof from === 'string' && from === root && IN_PLACE.includes(name) && IN_PLACE.includes(before.tool) && !SEPARATE.test(intent)
+        if (from !== undefined) step.from = chained ? i : from
       }
     } else if (tool.from === 'required') errors.push(`${at}: "${name}" needs "from": "open" or the number of an earlier step.`)
     // Os campos da ferramenta.

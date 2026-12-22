@@ -1446,5 +1446,18 @@
   "Content that converts": "Contenido que convierte",
   "Campaigns that last": "Campañas que perduran",
   "Let's *talk.*": "*Hablemos.*",
-  "Your next idea starts here.": "Tu próxima idea empieza aquí."
+  "Your next idea starts here.": "Tu próxima idea empieza aquí.",
+  "Text models": "Modelos de texto",
+  "Who writes the texts": "Quién escribe los textos",
+  "Who improves the image prompt": "Quién mejora el prompt de imagen",
+  "The best model on this computer for your card.": "El mejor modelo de este ordenador para tu tarjeta.",
+  "The translation model": "El modelo de la traducción",
+  "Light and fast: the one that already translates your prompts.": "Ligero y rápido: el que ya traduce tus prompts.",
+  "The lightest. Writes the Carousel texts; the Agent and Studio keep their own model, because this one plans less well.": "El más ligero. Escribe los textos del Carrusel; el Agente y el Estudio conservan su modelo, porque este planifica peor.",
+  "Light. Writes for the Agent, the Carousel and Studio, and comes with Krea-2.": "Ligero. Escribe para el Agente, el Carrusel y el Estudio, y viene con Krea-2.",
+  "The best writer in our tests, for the Agent and the Carousel. Studio keeps its own model, because this one gets more scripts wrong.": "El que mejor escribió en nuestras pruebas, para el Agente y el Carrusel. El Estudio conserva su modelo, porque este falla más guiones.",
+  "Follows the prompt best in our tests, and takes a few seconds more. Prompts with text in quotes stay with the translation model, which gets letters right more often.": "El que mejor siguió el prompt en nuestras pruebas; tarda unos segundos más. Los prompts con texto entre comillas se quedan con el modelo de la traducción, que acierta más las letras.",
+  "Made for cards with {0} GB or more: on yours it runs slower.": "Pensado para tarjetas de {0} GB o más: en la tuya va más lento.",
+  "In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.": "En uso ahora: {0} en el Agente, {1} en el Carrusel, {2} en el Estudio.",
+  "In use when Improve prompt is on: {0}.": "En uso con Mejorar el prompt activado: {0}."
 }

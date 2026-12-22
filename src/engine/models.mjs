@@ -34,16 +34,30 @@ export function fileObjective(folder, objectives) {
 
 /**
  * Pastas de outras instalações para uma pasta de modelo, lidas do extra_model_paths.yaml (formato do motor).
- * Lê só "base_path" e "pasta: caminho" de uma linha por seção; listas com "|" ficam de fora até alguém precisar.
+ * Lê "base_path" e "pasta: caminho" de cada seção, numa linha só ou em lista com "|" (um caminho por linha, mais recuado que a pasta).
  * @param {string} yaml texto do arquivo @param {string} folder @returns {string[]}
  */
 export function extraModelDirs(yaml, folder) {
   /** @type {string[]} */
   const dirs = []
   let base = ''
+  /** A lista aberta: o recuo da pasta e se é a que se procura. @type {{ indent: number, wanted: boolean } | null} */
+  let block = null
   for (const line of yaml.split(/\r?\n/)) {
+    if (block) {
+      if (!line.trim()) continue
+      if (line.search(/\S/) > block.indent) {
+        if (block.wanted && base) dirs.push(path.resolve(base, line.trim()))
+        continue
+      }
+      block = null
+    }
     const m = /^\s+([\w-]+):\s*(.+?)\s*$/.exec(line)
-    if (!m || /^[|>]/.test(m[2])) continue // lista em várias linhas: fora, como diz acima
+    if (!m) continue
+    if (/^[|>]/.test(m[2])) {
+      block = { indent: line.search(/\S/), wanted: m[1] === folder }
+      continue
+    }
     if (m[1] === 'base_path') base = m[2]
     else if (m[1] === folder && base) dirs.push(path.resolve(base, m[2]))
   }

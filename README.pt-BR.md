@@ -67,6 +67,8 @@ Descreva a imagem, escolha a proporção e clique em **Gerar imagem**. Embaixo d
 
 Os modelos entendem melhor o inglês, então o FramesUI traduz o que você escreve antes de gerar. Isso acontece no seu computador, com um modelo de texto que já vem com o Z-Image-Turbo ou o Krea-2, e leva poucos segundos. O resultado mostra o seu texto e o em inglês; o que está entre aspas fica como você escreveu. Com **Melhorar o prompt** ligado, o mesmo modelo também transforma um prompt curto numa descrição completa, do jeito que cada modelo de imagem entende melhor (vem desligado; medido com o teste de qualidade de imagem do `npm run eval:image`). Com **Melhor resultado** ligado, ele faz várias opções e um modelo de visão local põe primeiro a mais fiel ao prompt.
 
+Qual modelo de texto escreve para o Agente, o Carrossel e o Estúdio depende da sua placa: **Ajustes → Desempenho → Modelos de texto** mostra cada um com o tamanho e o que ele faz, e dá para baixar um mais leve ou um melhor. O Automático usa o melhor que você tem para a sua placa. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/your-card#text-models).
+
 ### Estilos de estúdio
 
 Seis estilos (Editorial, Cinema, Produto, Analógico, Anime e Monocromático): cada um traz um exemplo pronto e acrescenta o que a foto precisa (luz, lente, acabamento). As imagens dos cards foram geradas pelo próprio FramesUI.
