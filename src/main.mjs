@@ -5,7 +5,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { checkpoints, options, runGraph, txt2img } from './engine/client.mjs'
 import { addLoras, loraFit, loraShapes, lorasOf, loraTarget, MAX_LORAS, modelShapes, readTensors, triggerOf } from './engine/loras.mjs'
-import { checkModelFile, downloadModel, hashFile } from './engine/download.mjs'
+import { checkModelFile, downloadModel, fileHash } from './engine/download.mjs'
 import { isLinkPage, LINK_FOLDERS, LINK_HOSTS, peekFile, folderOf, readLink } from './engine/link.mjs'
 import { speedometer } from './engine/speed.mjs'
 import { VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
@@ -2079,10 +2079,9 @@ async function linkInfo(link) {
   linksRead.set(link, { at: Date.now(), info })
   return info
 }
-// Até este tamanho, o arquivo de mesmo nome e tamanho é conferido pelo sha256: LoRAs do mesmo treino repetem os dois.
-const LINK_HASH_MAX = 2 ** 30
 /**
  * Onde o arquivo vai parar: já está no PC, ou o nome livre (outro arquivo com o mesmo nome não é trocado nem confundido com este).
+ * Mesmo nome e tamanho ainda pode ser outro treino, de qualquer tamanho: quem decide é o sha256 do site.
  * @param {import('./engine/link.mjs').LinkFile} f @param {string} folder
  */
 async function linkPlace(f, folder) {
@@ -2092,7 +2091,7 @@ async function linkPlace(f, folder) {
     const found = modelDirs(folder).map(d => path.join(d.dir, name)).find(p => existsSync(p))
     if (!found) return { name, installed: false }
     const size = statSync(found).size
-    if (!f.size || (size === f.size && (!f.sha256 || size > LINK_HASH_MAX || (await hashFile(found)) === f.sha256))) return { name, installed: true }
+    if (!f.size || (size === f.size && (!f.sha256 || (await fileHash(found)) === f.sha256))) return { name, installed: true }
   }
 }
 /** @param {import('./engine/link.mjs').LinkFile} f @param {string} [asked] */

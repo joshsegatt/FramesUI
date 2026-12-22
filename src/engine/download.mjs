@@ -113,6 +113,19 @@ export async function hashFile(file, signal) {
   return hash.digest('hex')
 }
 
+/** @type {Map<string, { stamp: string, sum: string }>} */
+const known = new Map()
+/** O sha256 de um arquivo que já está no PC. Um modelo grande leva segundos, então a conta fica guardada enquanto ele não mudar. @param {string} file */
+export async function fileHash(file) {
+  const { size, mtimeMs } = statSync(file)
+  const stamp = `${size}:${mtimeMs}`
+  const old = known.get(file)
+  if (old?.stamp === stamp) return old.sum
+  const sum = await hashFile(file)
+  known.set(file, { stamp, sum })
+  return sum
+}
+
 /**
  * Baixa url para dest. Grava em "<dest>.part", com o mapa do que falta em "<dest>.part.json", e só renomeia no fim.
  * @param {string | URL} url @param {string} dest

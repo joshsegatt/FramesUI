@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { checkModelFile, downloadModel, fetchFile, MODEL_DIRS } from '../src/engine/download.mjs'
+import { checkModelFile, downloadModel, fetchFile, fileHash, MODEL_DIRS } from '../src/engine/download.mjs'
 import { civitaiFolder, folderOf, isLinkPage, LINK_FOLDERS, LINK_HOSTS, parseLink, pathFolder, peekFile, readLink, safeName } from '../src/engine/link.mjs'
 import { unsafeTarget } from '../src/engine/mcp.mjs'
 
@@ -248,4 +248,20 @@ test('agente: link com caractere escondido não chega ao cartão', () => {
   assert.equal(unsafeTarget('models.link-download', { link: 'https://huggingface.co/a/b', pick: 'loras/b.safetensors', folder: 'loras' }), null)
   assert.match(unsafeTarget('models.link-download', { link: 'https://huggingface.co/a/b\u202E' }) ?? '', /hidden/)
   assert.match(unsafeTarget('models.link-download', { link: 'a/b', pick: 'x\u200B' }) ?? '', /hidden/)
+})
+
+test('o sha256 guardado de um arquivo do PC é refeito quando o arquivo muda, mesmo com o mesmo tamanho', async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'frames-hash-'))
+  try {
+    const file = path.join(dir, 'a.safetensors')
+    const sum = text => createHash('sha256').update(text).digest('hex')
+    writeFileSync(file, 'um')
+    assert.equal(await fileHash(file), sum('um'))
+    assert.equal(await fileHash(file), sum('um'))
+    writeFileSync(file, 'ze')
+    utimesSync(file, new Date(), new Date(Date.now() + 5000))
+    assert.equal(await fileHash(file), sum('ze'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

@@ -5,10 +5,11 @@
 // --live: só lê (sem baixar) uma página de verdade de cada site, para saber se as APIs ainda respondem como o app espera.
 // Uso: npm run verify:link [-- --live]
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import { engineKind, enginePaths, framesHome } from '../src/engine/install.mjs'
+import { hashFile } from '../src/engine/download.mjs'
 import { readLink } from '../src/engine/link.mjs'
 import { LANGS } from '../src/i18n.mjs'
 import { launch, sleep } from './cdp.mjs'
@@ -59,6 +60,11 @@ const FILES = {
   misterio: tensors([['coisa.weight', [4, 4]]]),
   grande: lora(60 * 2 ** 20),
 }
+// Modelo de mais de 1 GB (quase todo vazio no disco): o que está no PC e outro treino, com o mesmo nome e tamanho.
+const BIG = 2 ** 30 + 2 ** 20
+const bigFile = path.join(models, 'loras/gigante.safetensors')
+/** @type {string} */
+let bigSum = ''
 let slow = false
 let down = false
 /** @param {string} name @param {Buffer} b @param {string} [sum] */
@@ -70,11 +76,12 @@ const PAGES = {
   '/hf/api/models/bia/estilo': repo('bia/estilo', [sib('estilo.safetensors', FILES.outro)]),
   '/hf/api/models/ana/varios': repo('ana/varios', [sib('split_files/vae/meu_vae.safetensors', FILES.vae), sib('misterio.safetensors', FILES.misterio), sib('grande.safetensors', FILES.grande)]),
   '/hf/api/models/ana/trocado': repo('ana/trocado', [sib('trocado.safetensors', FILES.estilo, 'd'.repeat(64))]),
+  '/hf/api/models/bia/gigante': repo('bia/gigante', [{ rfilename: 'gigante.safetensors', size: BIG, lfs: { size: BIG, sha256: 'b'.repeat(64) } }]),
   '/hf/api/models/ana/enorme': repo('ana/enorme', [{ rfilename: 'enorme.safetensors', size: 9e14, lfs: { size: 9e14, sha256: 'e'.repeat(64) } }]),
   '/civitai/api/v1/models/7': { id: 7, name: 'Estilo do Civitai', type: 'LORA', creator: { username: 'caio' }, allowCommercialUse: ['RentCivit'], modelVersions: [{ id: 70, name: 'v1', baseModel: 'Pony', trainedWords: ['zug'], files: [{ id: 700, name: 'fechado.safetensors', sizeKB: 2000, type: 'Model', primary: true }] }] },
 }
 /** @type {Record<string, Buffer>} */
-const BYTES = { 'ana/estilo': FILES.estilo, 'bia/estilo': FILES.outro, 'ana/trocado': FILES.estilo, 'ana/enorme': FILES.estilo, 'meu_vae.safetensors': FILES.vae, 'misterio.safetensors': FILES.misterio, 'grande.safetensors': FILES.grande }
+const BYTES = { 'ana/estilo': FILES.estilo, 'bia/estilo': FILES.outro, 'ana/trocado': FILES.estilo, 'ana/enorme': FILES.estilo, 'ana/gigante': FILES.estilo, 'bia/gigante': FILES.estilo, 'meu_vae.safetensors': FILES.vae, 'misterio.safetensors': FILES.misterio, 'grande.safetensors': FILES.grande }
 const srv = createServer(async (req, res) => {
   const where = decodeURIComponent((req.url ?? '').split('?')[0]).replace(/\/revision\/main$/, '')
   if (down) return void res.writeHead(503).end('{}')
@@ -100,6 +107,10 @@ clean()
 for (const d of ['output', 'input', 'models/loras', 'models/checkpoints']) mkdirSync(path.join(data, d), { recursive: true })
 symlinkSync(enginePaths(real, kind).engine, engineLink, 'junction')
 writeFileSync(path.join(data, 'frames-history.json'), '[]')
+writeFileSync(bigFile, FILES.estilo)
+truncateSync(bigFile, BIG)
+bigSum = await hashFile(bigFile)
+PAGES['/hf/api/models/ana/gigante'] = repo('ana/gigante', [{ rfilename: 'gigante.safetensors', size: BIG, lfs: { size: BIG, sha256: bigSum } }])
 process.env.FRAMES_HOME = home
 process.env.FRAMES_ENGINE = kind
 process.env.FRAMES_LANG = ''
@@ -163,6 +174,12 @@ try {
   fail(same('loras/estilo-2.safetensors', FILES.outro) && same('loras/estilo.safetensors', FILES.estilo), 'Um arquivo trocou o outro.')
   await look('ana/estilo')
   fail(await js(`!!document.querySelector('.model-link-done')`), 'O que já está no PC deveria aparecer assim.')
+
+  // O mesmo acima de 1 GB: só o sha256 diz se é este o arquivo.
+  await look('bia/gigante')
+  fail((await text()).includes('gigante-2.safetensors') && !(await js(`!!document.querySelector('.model-link-done')`)), `Outro treino de mais de 1 GB passou por já baixado: ${await text()}`)
+  await look('ana/gigante')
+  fail(await js(`!!document.querySelector('.model-link-done')`), 'O modelo de mais de 1 GB que já está no PC deveria aparecer assim.')
 
   // Vários arquivos: escolher primeiro; o que não diz o tipo pede o tipo.
   await look('https://huggingface.co/ana/varios')
