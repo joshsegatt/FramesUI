@@ -5,7 +5,7 @@
 // 3. Escolher o E2B vale no Carrossel e não no Agente, e o plano feito diz isso no registro; apagado do disco, volta ao automático.
 // 4. Melhorar o prompt em português: com o Upsampler, com texto entre aspas (vai no de sempre), com estilo, e na escolha "tradução".
 // 5. Reabrindo como placa de 8 GB, o Automático fica com os leves.
-// 6. Só com o E2B no disco, a tela diz que o Carrossel tem modelo e o Agente e o Studio não; sem o Upsampler, a parte dele some.
+// 6. Só com o E2B, vindo da pasta "clip" de outra instalação, a tela diz que o Carrossel tem modelo e o Agente e o Studio não; sem o Upsampler, a parte dele some.
 // Uso: npm run verify:text   (precisa do motor, do Z-Image Turbo Int8, do Qwen3-VL 4B, dos dois Gemma e do Upsampler no PC)
 import { closeSync, existsSync, linkSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
 import path from 'node:path'
@@ -169,11 +169,18 @@ try {
   app?.close()
   await sleep(4000)
   for (const f of ['qwen_3_4b_fp8_mixed.safetensors', ...['qwen3vl-4b', 'gemma-e4b', 'flux3-upsampler'].map(file)]) unlinkSync(path.join(data, 'models/text_encoders', f))
+  // O E2B vem de outra instalação, pela pasta "clip" (o nome antigo de text_encoders), em lista de várias linhas.
+  const other = path.join(home, 'outra')
+  mkdirSync(path.join(other, 'models/clip'), { recursive: true })
+  linkSync(E2B, path.join(other, 'models/clip', file('gemma-e2b')))
+  unlinkSync(E2B)
+  writeFileSync(path.join(home, 'extra_model_paths.yaml'), `comfyui:\n  base_path: ${other.replaceAll('\\', '/')}\n  clip: |\n    models/nada\n    models/clip\n`)
   await open(4)
   ;({ js, shot, waitFor } = /** @type {NonNullable<typeof app>} */ (app))
   console.log('só o E2B:', await status())
   fail(/Nenhum no Agente, Gemma 4 E2B no Carrossel, Nenhum no Estúdio/.test(await status()), 'Só com o E2B, o Carrossel tem modelo e o Agente e o Studio não.')
   fail(await js(`!document.querySelector('[data-group=prompt]')`), 'Sem o Upsampler e sem endereço para baixar, a parte dele não deveria aparecer.')
+  fail((await js(`window.api.carouselPlan({ brief: 'como guardar café em casa', slides: 5, format: '4:5', anchors: [] }).then(p => p.slides.length)`)) === 5, 'O motor deveria escrever com o E2B da outra instalação.')
   await shot('125-so-o-e2b')
   console.log('Modelos de texto: tudo certo.')
 } catch (err) {

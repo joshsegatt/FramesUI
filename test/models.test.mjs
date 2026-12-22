@@ -68,6 +68,11 @@ test('pastas de outras instalações: base_path e "pasta: caminho" de cada seç�
   const yaml = ['comfyui:', '  base_path: D:/ComfyUI', '  checkpoints: models/checkpoints', '  loras: models/loras', 'a1111:', '  base_path: E:/sd', '  checkpoints: models/Stable-diffusion', '  vae: |', '    models/VAE'].join('\n')
   assert.deepEqual(extraModelDirs(yaml, 'checkpoints'), [path.resolve('D:/ComfyUI', 'models/checkpoints'), path.resolve('E:/sd', 'models/Stable-diffusion')])
   assert.deepEqual(extraModelDirs(yaml, 'loras'), [path.resolve('D:/ComfyUI', 'models/loras')])
-  assert.deepEqual(extraModelDirs(yaml, 'vae'), [], 'lista com | fica de fora')
+  assert.deepEqual(extraModelDirs(yaml, 'vae'), [path.resolve('E:/sd', 'models/VAE')], 'lista com |')
+  // O exemplo do ComfyUI: lista no meio da seção, linha vazia, caminho completo e a pasta seguinte ainda lida.
+  const list = ['comfyui:', '    base_path: D:/ComfyUI/', '    text_encoders: |', '        models/text_encoders/', '', '        F:/outros/clip', '    clip: models/clip/', '    vae: models/vae/'].join('\r\n')
+  assert.deepEqual(extraModelDirs(list, 'text_encoders'), [path.resolve('D:/ComfyUI/models/text_encoders'), path.resolve('F:/outros/clip')])
+  assert.deepEqual(extraModelDirs(list, 'clip'), [path.resolve('D:/ComfyUI/models/clip')])
+  assert.deepEqual(extraModelDirs(list, 'vae'), [path.resolve('D:/ComfyUI/models/vae')], 'a lista de outra pasta não vaza')
   assert.deepEqual(extraModelDirs('', 'checkpoints'), [])
 })

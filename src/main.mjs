@@ -819,7 +819,8 @@ action('frames:set-translate', { name: 'translate.set', description: 'Turn trans
 // Modelos de texto por nível de PC (src/engine/textmodels.mjs), em Ajustes > Desempenho. O que está no PC é lido do
 // disco (a pasta do app e as de outras instalações): abrir Ajustes não acorda o motor.
 action('frames:text-models', { name: 'text.models', description: 'The local models that write texts (Agent, Carousel, Studio) and that rewrite image prompts: size, whether each is on this computer, what each does, and which one is in use.', risk: 'read', input: obj() }, () => {
-  const have = modelDirs('text_encoders').flatMap(({ dir }) => (existsSync(dir) ? readdirSync(dir, { recursive: true }).map(f => path.basename(String(f))) : []))
+  // "clip" é o nome antigo da mesma pasta, e o motor lê as duas.
+  const have = ['text_encoders', 'clip'].flatMap(modelDirs).flatMap(({ dir }) => (existsSync(dir) ? readdirSync(dir, { recursive: true }).map(f => path.basename(String(f))) : []))
   const s = readSettings()
   const vram = simulatedCard(s.vramGb, process.env.FRAMES_VRAM_GB).vramGb
   const isHere = (/** @type {string} */ file) => have.includes(file)
