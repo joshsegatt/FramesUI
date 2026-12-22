@@ -300,6 +300,23 @@ export type DownloadEvent =
   | { template: string; done: true }
   | { template: string; error: string }
 
+/** O que há num link de modelo. sells: o autor deixa vender as imagens (null: o site não diz); more: arquivos que não couberam na lista. */
+export interface ModelLink {
+  site: string
+  title: string
+  by: string
+  page: string
+  license: string
+  sells: boolean | null
+  base: string
+  words: string[]
+  files: { id: string; label: string; size: number }[]
+  pick: string
+  more: number
+  /** O arquivo escolhido. locked: o site pede login; folder: null quando nem o arquivo nem o site dizem. */
+  file: { id: string; name: string; size: number; locked: boolean; folder: string | null; installed: boolean } | null
+}
+
 /** Download em andamento, como a tela guarda. */
 export type Downloading = Extract<DownloadEvent, { received: number }> & { pct: number }
 
@@ -690,6 +707,10 @@ declare global {
       /** Modelos que um fluxo aberto lista e o PC não tem: os que dá para baixar (com o tamanho, quando o servidor diz) e os que não. */
       flowModels(models: { name: string; url: string; directory: string }[]): Promise<{ files: { name: string; directory: string; size: number | null }[]; manual: string[] }>
       flowDownload(models: { name: string; url: string; directory: string }[]): Promise<void>
+      /** O que há num link do Hugging Face ou do Civitai, sem baixar; pick: qual arquivo; folder: a pasta que a pessoa escolheu. */
+      readLink(input: { link: string; pick?: string; folder?: string }): Promise<ModelLink>
+      linkDownload(input: { link: string; pick?: string; folder?: string }): Promise<{ name: string; folder: string; installed: boolean }>
+      linkOpen(url: string): Promise<void>
       reveal(file: string): Promise<void>
       /** Manda o resultado para a Lixeira e devolve o histórico sem ele. */
       trash(file: string): Promise<Entry[]>

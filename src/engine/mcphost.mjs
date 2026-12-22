@@ -79,7 +79,7 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
     if (!win || win.isDestroyed()) return false
     const id = randomUUID()
     // Inteiro, sem cortar: é o que a pessoa está permitindo (unsafeTarget já recusou nome com caminho ou caractere escondido).
-    const what = String(input?.name ?? input?.file ?? input?.id ?? input?.setting ?? '')
+    const what = String(input?.name ?? input?.link ?? input?.file ?? input?.id ?? input?.setting ?? '')
     const title =
       def.risk === 'download'
         ? tr('An agent wants to download {0}', what)

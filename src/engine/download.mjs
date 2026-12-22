@@ -3,7 +3,7 @@
 // Medido em 2026-12-14 com um modelo de 8 GB do Hugging Face, numa placa de rede de 2,5 Gb (teto de ~270 MB/s): 1 conexão 42 MB/s,
 // 8 conexões 190 a 265 MB/s, 12 ou mais de 90 a 190 MB/s.
 import { createHash } from 'node:crypto'
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -103,6 +103,13 @@ export function sha256Of(file) {
   } finally {
     closeSync(fd)
   }
+  return hash.digest('hex')
+}
+
+/** O mesmo sem travar o app: um modelo tem gigabytes. @param {string} file @param {AbortSignal} [signal] */
+export async function hashFile(file, signal) {
+  const hash = createHash('sha256')
+  for await (const chunk of createReadStream(file, { highWaterMark: 4 * 2 ** 20, signal })) hash.update(chunk)
   return hash.digest('hex')
 }
 
@@ -216,7 +223,8 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
     try {
       const old = JSON.parse(readFileSync(map, 'utf8'))
       // Outra versão do arquivo no servidor: começa de novo, sem misturar as duas.
-      if (old.total === total && old.etag === etag) todo = old.todo
+      // Com sha256, ele diz se é o mesmo arquivo: o Civitai entrega de mais de um servidor, cada um com a sua versão (ETag).
+      if (old.total === total && (sha256 && old.sha256 ? old.sha256 === sha256 : old.etag === etag)) todo = old.todo
     } catch {
       // mapa ilegível: começa de novo
     }
@@ -235,7 +243,7 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
   const save = async () => {
     const missing = [...active, ...todo].filter(s => s.at < s.end).map(({ at, end }) => ({ at, end }))
     await file.datasync()
-    writeFileSync(`${map}.new`, JSON.stringify({ total, etag, todo: missing }))
+    writeFileSync(`${map}.new`, JSON.stringify({ total, etag, sha256, todo: missing }))
     renameSync(`${map}.new`, map)
   }
   /** Próximo pedaço; sem nenhum na lista, metade do que falta para a conexão mais atrasada. @returns {Span | null} */
@@ -361,11 +369,12 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
   return finish()
 
   /** Confere o .part e o promove a arquivo final. */
-  function finish() {
+  async function finish() {
     try {
-      if (sha256 && sha256Of(part) !== sha256.toLowerCase()) throw new Error(tr('The file {0} arrived corrupted.', name))
+      if (sha256 && (await hashFile(part, signal)) !== sha256.toLowerCase()) throw new Error(tr('The file {0} arrived corrupted.', name))
       check(part)
     } catch (err) {
+      signal?.throwIfAborted() // cancelado enquanto conferia: o arquivo inteiro fica para continuar
       rmSync(part, { force: true }) // corrompido: o próximo download começa do zero
       rmSync(map, { force: true })
       throw err
@@ -379,7 +388,7 @@ export async function fetchFile(url, dest, { onProgress = () => {}, signal, chec
 /**
  * Baixa um modelo para <models>/<pasta>/<nome>. Pode rodar de novo: continua de onde parou, e arquivo completo não é baixado outra vez.
  * @param {ModelFile} file @param {string} modelsDir
- * @param {{ onProgress?: (p: Progress) => void, signal?: AbortSignal, hosts?: string[], stall?: number, giveUp?: number, pause?: number }} [opts]
+ * @param {{ onProgress?: (p: Progress) => void, signal?: AbortSignal, hosts?: string[], sha256?: string, stall?: number, giveUp?: number, pause?: number }} [opts]
  * @returns {Promise<string>} caminho final
  */
 export async function downloadModel(file, modelsDir, { hosts, ...opts } = {}) {

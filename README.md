@@ -57,7 +57,7 @@ Before downloading anything, FramesUI checks your disk space and your card and t
 
 ### Write and generate
 
-No model yet? FramesUI suggests one that fits your card: one click downloads it and makes your first image. Downloads use several connections at once, show speed and time left, and pick up where they stopped if the internet drops.
+No model yet? FramesUI suggests one that fits your card: one click downloads it and makes your first image. Downloads use several connections at once, show speed and time left, and pick up where they stopped if the internet drops. Found another one on Hugging Face or Civitai? Paste its link on the **Models** page.
 
 Describe the image, choose the aspect ratio and click **Generate image**. Under each result you see the text and the model that made it; **Variation** generates again with everything the same and a new seed, and **Use settings** brings everything back to the panel. Click **Generate image** as many times as you like: requests wait in the **Queue**, where each one can be canceled. If you go do something else, Windows tells you when the queue is done.
 
@@ -181,7 +181,7 @@ FramesUI was tested on an AMD Radeon RX 9070 and on an NVIDIA GeForce RTX 5070 T
 ## Privacy
 
 - Everything runs on your computer. The engine only listens on `127.0.0.1`, and your images, videos and texts never leave the PC.
-- FramesUI uses the internet to download the engine, the models you choose and the updates (checked on GitHub). Some extension nodes download models from Hugging Face when you use them; the Extensions page says which ones.
+- FramesUI uses the internet to download the engine, the models you choose and the updates (checked on GitHub). When you paste a model link, it reads that page on Hugging Face or Civitai. Some extension nodes download models from Hugging Face when you use them; the Extensions page says which ones.
 - **Copy diagnostics** (in Settings and on the error screen) gathers versions, card and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.
 
 ## Updates

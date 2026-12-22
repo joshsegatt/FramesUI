@@ -288,3 +288,119 @@
 .models-storage .btn:hover:not(:disabled) {
   background: rgb(255 255 255 / 0.06);
 }
+
+/* Modelo por link: uma linha para colar e, embaixo, o que há na página antes de baixar. */
+.model-link {
+  display: grid;
+  gap: 16px;
+  padding: 20px 24px;
+  border: 1px solid var(--divider);
+  border-radius: var(--r-l);
+  background: var(--panel);
+}
+.model-link form {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(240px, 1.2fr) auto;
+  align-items: center;
+  gap: 16px;
+}
+.model-link form > svg {
+  color: var(--text-2);
+}
+.model-link form > div,
+.model-link-found > header > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.model-link b {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 600;
+}
+.model-link small {
+  color: var(--text-2);
+  font-size: 13px;
+  text-wrap: pretty;
+}
+.model-link input {
+  width: 100%;
+  max-width: none;
+  height: var(--control);
+  padding: 0 12px;
+  border-radius: var(--r-s);
+  box-shadow: inset 0 0 0 1px var(--field-edge);
+  font-size: 14px;
+}
+.model-link .error {
+  position: static;
+  margin: 0;
+}
+.model-link-run {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  align-items: center;
+  gap: 16px;
+}
+.model-link-found {
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--divider);
+}
+.model-link-found > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.model-link-found > header .btn {
+  flex: none;
+}
+.model-link-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.model-link-pick .field {
+  min-width: 0;
+}
+.model-link-pick select {
+  width: 100%;
+  min-width: 0;
+}
+.model-link dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+}
+.model-link dt {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.model-link dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.model-link-note {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  text-wrap: pretty;
+}
+.model-link-note svg {
+  flex: none;
+  color: var(--accent);
+}
+.model-link-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ok, var(--text));
+  font-size: 14px;
+}

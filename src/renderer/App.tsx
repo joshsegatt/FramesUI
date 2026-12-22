@@ -578,7 +578,7 @@ export function App() {
     window.api.videoStatus().then(setVideoStatus).catch(() => {})
     return window.api.onDownload(ev => {
       // Modelo novo no disco: a lista de modelos que o motor devolve já inclui ele.
-      if ('done' in ev) window.api.boot().then(info => setBoot(b => (b ? { ...b, models: info.models } : b))).catch(() => {})
+      if ('done' in ev) window.api.boot().then(info => setBoot(b => (b ? { ...b, models: info.models, loras: info.loras } : b))).catch(() => {})
       if (ev.template !== VIDEO_TEMPLATE) return
       if ('received' in ev) setVideoDl({ pct: ev.total ? Math.floor((ev.received / ev.total) * 100) : 0, index: ev.index, count: ev.count })
       else {
