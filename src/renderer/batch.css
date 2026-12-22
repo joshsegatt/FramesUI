@@ -1,0 +1,182 @@
+/* Lote (Batch.tsx): um cartão só, com a pasta e a ferramenta antes de começar e com o andamento depois. */
+.page.batch {
+  max-width: 920px;
+}
+.batch-card {
+  display: grid;
+  gap: 18px;
+  padding: 20px 24px;
+  border: 1px solid var(--divider);
+  border-radius: var(--r-l);
+  background: var(--panel);
+}
+.batch-card h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.batch-card p {
+  margin: 0;
+}
+.batch-card .muted {
+  max-width: 70ch;
+  font-size: 13px;
+}
+.batch-card footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.batch-card footer .dl {
+  flex: 1 1 320px;
+}
+.batch-folder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+.batch-folder > div {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.batch-thumbs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.batch-thumbs img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--r-s);
+  background: var(--nav);
+  object-fit: cover;
+}
+.batch-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.batch-card .tabs {
+  justify-self: start;
+}
+.batch-card textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+.batch-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.batch-note svg,
+.batch-failed summary svg {
+  flex: none;
+  color: var(--accent);
+}
+
+/* Andamento: a última imagem pronta ao lado da conta. */
+.batch-now {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+.batch-pic {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--r-s);
+  background: var(--nav);
+}
+.batch-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.batch-pic img[data-cutout] {
+  background: repeating-conic-gradient(#2a2c33 0 25%, #212329 0 50%) 0 0 / 16px 16px;
+}
+.batch-what {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.batch-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+.batch-count svg {
+  color: var(--ok, #79dfb4);
+}
+.batch-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--track);
+}
+.batch-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.3s var(--ease);
+}
+.batch-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.batch-file span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.batch-failed summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  font-size: 13px;
+  cursor: pointer;
+}
+.batch-failed ul {
+  display: grid;
+  gap: 8px;
+  max-height: 220px;
+  margin: 12px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: 13px;
+}
+.batch-failed li {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.batch-failed li span {
+  color: var(--text-2);
+}
+
+/* Quantas já foram, no item da lateral, enquanto o lote roda. */
+.nav-count {
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.app[data-slim] .nav-count {
+  display: none;
+}

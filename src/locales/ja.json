@@ -1612,5 +1612,59 @@
   "The LoRA {0} is not in the folder. Remove it from the list or put the file back.": "LoRA {0} がフォルダーにありません。リストから外すか、ファイルを戻してください。",
   "{0} LoRAs on": {
     "other": "LoRA {0}個を使用中"
-  }
+  },
+  "The drive is almost full: less than {0} GB free. Free some space and continue.": "ドライブの空きが {0} GB 未満です。空き容量を増やしてから続けてください。",
+  "The folder with the images was not found: {0}": "画像のフォルダーが見つかりません：{0}",
+  "The file is no longer in the folder, or another program is using it.": "ファイルがフォルダーにないか、ほかのプログラムが使用中です。",
+  "Could not save in the results folder: {0}": "結果フォルダーに保存できませんでした：{0}",
+  "Batch finished": "一括処理が終わりました",
+  "The batch stopped": "一括処理が止まりました",
+  "{0} of {1} images ready": "{1} 枚中 {0} 枚が完成",
+  "Choose the folder with the images": "画像のフォルダーを選んでください",
+  "This folder could not be opened: {0}": "このフォルダーを開けませんでした：{0}",
+  "A batch is already running.": "すでに一括処理が動いています。",
+  "No image in this folder can go through this tool.": "このフォルダーには、このツールで処理できる画像がありません。",
+  "Batches": "一括処理",
+  "The results folder was not found.": "結果フォルダーが見つかりません。",
+  "Batch": "一括処理",
+  "One tool on every image of a folder. The originals stay as they are, and the results go to a new folder, not to the History.": "フォルダー内のすべての画像に同じツールを使います。元の画像は変わらず、結果は履歴ではなく新しいフォルダーに保存されます。",
+  "Last image ready: {0}": "最後に完成した画像：{0}",
+  "Stopping…": "停止しています…",
+  "Stopped. What is ready stays in the folder.": "停止しました。完成した画像はフォルダーに残っています。",
+  "Showing the first {0}.": "最初の {0} 件を表示しています。",
+  "Continue": "続ける",
+  "Try the failed ones again": "失敗した画像をやり直す",
+  "New batch": "新しい一括処理",
+  "Choose folder": "フォルダーを選ぶ",
+  "PNG, JPG and WEBP images. Folders inside it are not read.": "PNG、JPG、WEBP の画像。中のフォルダーは読み込みません。",
+  "Tool": "ツール",
+  "What to change in every image": "すべての画像で変えること",
+  "Example: put the product on a plain light gray background": "例：商品を無地の薄いグレーの背景に置く",
+  "This tool did not come with the installed engine.": "インストール済みのエンジンにこのツールは含まれていません。",
+  "Download the model · {0}": "モデルをダウンロード · {0}",
+  "{0} failed": {
+    "other": "{0} 枚失敗"
+  },
+  "{0} images failed": {
+    "other": "{0} 枚の画像が失敗しました"
+  },
+  "{0} images": {
+    "other": "画像 {0} 枚"
+  },
+  "{0} files of other types left out": {
+    "other": "ほかの種類のファイル {0} 件は対象外"
+  },
+  "{0} images that do not open or are over 100 MB": {
+    "other": "開けないか 100 MB を超える画像 {0} 枚"
+  },
+  "{0} past the limit of 2,000": {
+    "other": "上限 2,000 枚を {0} 枚超過"
+  },
+  "{0} images are too large for this choice and stay out.": {
+    "other": "{0} 枚の画像はこの設定には大きすぎるため、対象外になります。"
+  },
+  "Start with {0} images": {
+    "other": "{0} 枚で始める"
+  },
+  "The file is incomplete: part of the image is missing.": "ファイルが不完全です。画像の一部が欠けています。"
 }

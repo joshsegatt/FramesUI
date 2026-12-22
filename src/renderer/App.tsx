@@ -46,6 +46,7 @@ import { Director } from './Director'
 import { Editor, grayToAlpha, paintPng, type SelectWhat, type Stroke } from './Editor'
 import { Mark3D } from './Mark3D'
 import { NavIcon, type NavIconName } from './NavIcon'
+import { Batch } from './Batch'
 import { Showcase } from './Showcase'
 import { Templates } from './Templates'
 import { Extensions } from './Extensions'
@@ -73,9 +74,9 @@ import { ConfirmHost } from './Confirm'
 import { Settings } from './Settings'
 import { FileButton } from './FileButton'
 import { Loras } from './Loras'
-import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, LoraPick, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BatchView, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, LoraPick, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
-type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'director' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
+type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'batch' | 'director' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
 const FORMATS = [
   { key: '16:9', label: msg('Widescreen'), w: 18, h: 10, size: [1344, 768] },
@@ -389,6 +390,15 @@ export function App() {
   const [langSetting, setLangSetting] = useState(window.api.lang.setting)
   // Ampliar: o modelo dele, a comparação com a original e a foto do PC aberta no palco.
   const [upscaler, setUpscaler] = useState<UpscaleInfo | null>(null)
+  const goRef = useRef<(next: View) => void>(() => {})
+  /** O lote rodando (página Lote), para a conta na lateral. */
+  const [batchCount, setBatchCount] = useState('')
+  useEffect(() => {
+    const read = (b: BatchView | null) => setBatchCount(b?.state === 'running' ? `${num(b.done + b.failedCount)}/${num(b.total)}` : '')
+    window.api.batchState().then(read, () => {})
+    const offs = [window.api.onBatch(read), window.api.onBatchShow(() => goRef.current('batch'))]
+    return () => offs.forEach(off => off())
+  }, [])
   const [comparing, setComparing] = useState(true)
   // Versões do resultado aberto (src/renderer/versions.ts): a faixa embaixo da legenda e o Ctrl+Z da tela.
   const versionsRef = useRef<{ chain: Entry[]; next: Entry[] } | null>(null)
@@ -656,6 +666,7 @@ export function App() {
     navSeq.current++
     pageTransition(() => setView(next), Math.sign(TABS.findIndex(t => t === next) - TABS.findIndex(t => t === view)) * Number(TABS.some(t => t === next) && TABS.some(t => t === view)))
   }
+  goRef.current = go
   // Funções estáveis para o editor de nós: prévia ou rodapé que mudam aqui não redesenham o editor.
   const clearIncoming = useCallback(() => setIncoming(null), [])
   const needExtension = useCallback((id: string) => {
@@ -2245,10 +2256,11 @@ export function App() {
     const r = el.getBoundingClientRect()
     setTip({ label, y: r.top + r.height / 2 })
   }
-  const nav = (key: View, label: string, icon: NavIconName, onClick = () => switchTo(key), active = view === key) => (
+  const nav = (key: View, label: string, icon: NavIconName, onClick = () => switchTo(key), active = view === key, count = '') => (
     <button className={icon === 'agent' ? 'nav-item glows' : 'nav-item'} aria-current={active ? 'page' : undefined} onClick={onClick} aria-label={label} title={iconsOnly ? undefined : label}>
       <NavIcon name={icon} />
       <span className="nav-label">{label}</span>
+      {count && <span className="nav-count">{count}</span>}
     </button>
   )
 
@@ -2344,6 +2356,7 @@ export function App() {
             go('agent')
           })}
           {nav('carousel', tr('Carousel'), 'carousel')}
+          {nav('batch', tr('Batch'), 'batch', undefined, undefined, batchCount)}
           {nav('templates', tr('Templates'), 'templates')}
           {/* Rótulo de grupo, não título: o título da tela vem primeiro para quem navega pelos títulos. */}
           <p className="side-group" aria-hidden="true">
@@ -2649,6 +2662,8 @@ export function App() {
             }}
             onDownloadKlein={() => editor && window.api.download(editor.template, true).catch(err => setError(message(err)))}
           />
+        ) : view === 'batch' ? (
+          <Batch upscaler={upscaler} cutter={cutter} editor={editor} downloads={modelDl} />
         ) : view === 'director' ? (
           <Director
             history={history}

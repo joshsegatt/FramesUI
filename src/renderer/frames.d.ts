@@ -321,6 +321,40 @@ export interface ModelLink {
 export type Downloading = Extract<DownloadEvent, { received: number }> & { pct: number }
 
 /** Ferramenta (Ampliar, Remover fundo, Editar): fluxo com os arquivos, tamanho do download e quantos faltam. */
+/** Lote (src/engine/batch.mjs): a mesma ferramenta em todas as imagens de uma pasta. */
+export interface BatchWork {
+  tool: 'upscale' | 'cutout' | 'edit'
+  factor?: 2 | 4
+  engine?: 'seedvr2' | 'gan'
+  text?: string
+}
+/** fit: quantas imagens cada escolha aceita (o limite de tamanho do resultado). thumbs: as primeiras, como data URL. */
+export interface BatchFolder {
+  folder: string
+  images: number
+  others: number
+  broken: number
+  more: number
+  fit: { upscale2: number; upscale4: number; cutout: number; edit: number }
+  thumbs: string[]
+}
+/** each: segundos por imagem, medidos neste lote. why: por que parou sozinho. */
+export interface BatchView {
+  id: string
+  work: BatchWork
+  folder: string
+  to: string
+  total: number
+  done: number
+  failedCount: number
+  failed: { name: string; error: string }[]
+  state: 'running' | 'stopped' | 'done'
+  stopping: boolean
+  why: string
+  now: string
+  each: number | null
+  last: { name: string; src: string } | null
+}
 export interface ToolInfo {
   template: string
   size: number
@@ -721,6 +755,16 @@ declare global {
       /** Traz de volta o que acabou de ser apagado; missing: os que não deram para trazer da Lixeira. */
       trashUndo(input: { files: string[] }): Promise<{ back: number; missing: number; list: Entry[] }>
       /** null: a pessoa fechou a escolha da pasta ou parou. */
+      batchState(): Promise<BatchView | null>
+      batchPick(): Promise<BatchFolder | null>
+      /** Volta quando o lote acaba ou para; o andamento vem em onBatch. */
+      batchStart(work: BatchWork): Promise<BatchView | null>
+      batchResume(input: { failed?: boolean }): Promise<BatchView | null>
+      batchStop(): Promise<void>
+      batchClear(): Promise<void>
+      batchOpen(): Promise<void>
+      onBatch(fn: (b: BatchView | null) => void): () => void
+      onBatchShow(fn: () => void): () => void
       backupMake(): Promise<{ folder: string; results: number; bytes: number } | null>
       backupPick(): Promise<{ at: number; results: number; chats: number; documents: number } | null>
       backupRestore(): Promise<{ results: number; chats: number; documents: number; lang: string; setting: string } | null>

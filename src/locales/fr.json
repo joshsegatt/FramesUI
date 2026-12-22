@@ -1647,5 +1647,67 @@
   "{0} LoRAs on": {
     "one": "{0} LoRA actif",
     "other": "{0} LoRA actifs"
-  }
+  },
+  "The drive is almost full: less than {0} GB free. Free some space and continue.": "Le disque est presque plein : moins de {0} Go libres. Libérez de l’espace et continuez.",
+  "The folder with the images was not found: {0}": "Le dossier des images est introuvable : {0}",
+  "The file is no longer in the folder, or another program is using it.": "Le fichier n’est plus dans le dossier ou un autre programme l’utilise.",
+  "Could not save in the results folder: {0}": "Impossible d’enregistrer dans le dossier des résultats : {0}",
+  "Batch finished": "Lot terminé",
+  "The batch stopped": "Le lot s’est arrêté",
+  "{0} of {1} images ready": "{0} images prêtes sur {1}",
+  "Choose the folder with the images": "Choisissez le dossier des images",
+  "This folder could not be opened: {0}": "Impossible d’ouvrir ce dossier : {0}",
+  "A batch is already running.": "Un lot est déjà en cours.",
+  "No image in this folder can go through this tool.": "Aucune image de ce dossier ne peut passer par cet outil.",
+  "Batches": "Lots",
+  "The results folder was not found.": "Le dossier des résultats est introuvable.",
+  "Batch": "Lot",
+  "One tool on every image of a folder. The originals stay as they are, and the results go to a new folder, not to the History.": "Un outil sur toutes les images d’un dossier. Les originaux restent tels quels, et les résultats vont dans un nouveau dossier, pas dans l’Historique.",
+  "Last image ready: {0}": "Dernière image prête : {0}",
+  "Stopping…": "Arrêt…",
+  "Stopped. What is ready stays in the folder.": "Arrêté. Ce qui est prêt reste dans le dossier.",
+  "Showing the first {0}.": "Affichage des {0} premières.",
+  "Continue": "Continuer",
+  "Try the failed ones again": "Réessayer celles qui ont échoué",
+  "New batch": "Nouveau lot",
+  "Choose folder": "Choisir un dossier",
+  "PNG, JPG and WEBP images. Folders inside it are not read.": "Images PNG, JPG et WEBP. Les sous-dossiers ne sont pas lus.",
+  "Tool": "Outil",
+  "What to change in every image": "Ce qu’il faut changer dans chaque image",
+  "Example: put the product on a plain light gray background": "Exemple : placer le produit sur un fond uni gris clair",
+  "This tool did not come with the installed engine.": "Cet outil n’est pas fourni avec le moteur installé.",
+  "Download the model · {0}": "Télécharger le modèle · {0}",
+  "{0} failed": {
+    "one": "{0} échec",
+    "other": "{0} échecs"
+  },
+  "{0} images failed": {
+    "one": "{0} image a échoué",
+    "other": "{0} images ont échoué"
+  },
+  "{0} images": {
+    "one": "{0} image",
+    "other": "{0} images"
+  },
+  "{0} files of other types left out": {
+    "one": "{0} fichier d’un autre type ignoré",
+    "other": "{0} fichiers d’autres types ignorés"
+  },
+  "{0} images that do not open or are over 100 MB": {
+    "one": "{0} image illisible ou de plus de 100 Mo",
+    "other": "{0} images illisibles ou de plus de 100 Mo"
+  },
+  "{0} past the limit of 2,000": {
+    "one": "{0} au-delà de la limite de 2 000",
+    "other": "{0} au-delà de la limite de 2 000"
+  },
+  "{0} images are too large for this choice and stay out.": {
+    "one": "{0} image est trop grande pour ce choix et reste de côté.",
+    "other": "{0} images sont trop grandes pour ce choix et restent de côté."
+  },
+  "Start with {0} images": {
+    "one": "Commencer avec {0} image",
+    "other": "Commencer avec {0} images"
+  },
+  "The file is incomplete: part of the image is missing.": "Le fichier est incomplet : il manque une partie de l’image."
 }
