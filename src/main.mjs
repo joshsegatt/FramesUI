@@ -5,7 +5,8 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { checkpoints, options, runGraph, txt2img } from './engine/client.mjs'
 import { addLoras, loraFit, loraShapes, lorasOf, loraTarget, MAX_LORAS, modelShapes, readTensors, triggerOf } from './engine/loras.mjs'
-import { checkModelFile, downloadModel } from './engine/download.mjs'
+import { checkModelFile, downloadModel, fileHash } from './engine/download.mjs'
+import { isLinkPage, LINK_FOLDERS, LINK_HOSTS, peekFile, folderOf, readLink } from './engine/link.mjs'
 import { speedometer } from './engine/speed.mjs'
 import { VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
 import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
@@ -2062,6 +2063,96 @@ action('frames:flow-download', { name: 'flow.download', description: 'Download t
   }
 })
 
+// Modelo por link (Hugging Face e Civitai): primeiro o que há na página, depois o download para a pasta certa (src/engine/link.mjs).
+// FRAMES_TEST_LINKS põe um servidor local no lugar dos dois sites, só nas provas.
+const linkTest = process.env.FRAMES_TEST_LINKS
+const linkOpts = linkTest ? { hf: `${linkTest}/hf`, civitai: `${linkTest}/civitai` } : {}
+const LINK_KEEP_MS = 10 * 60_000
+/** Páginas lidas há pouco: escolher outro arquivo e baixar não leem o site de novo. @type {Map<string, { at: number, info: import('./engine/link.mjs').LinkInfo }>} */
+const linksRead = new Map()
+/** @param {string} link */
+async function linkInfo(link) {
+  const old = linksRead.get(link)
+  if (old && Date.now() - old.at < LINK_KEEP_MS) return old.info
+  const info = await readLink(link, linkOpts)
+  if (linksRead.size > 20) linksRead.clear()
+  linksRead.set(link, { at: Date.now(), info })
+  return info
+}
+/**
+ * Onde o arquivo vai parar: já está no PC, ou o nome livre (outro arquivo com o mesmo nome não é trocado nem confundido com este).
+ * Mesmo nome e tamanho ainda pode ser outro treino, de qualquer tamanho: quem decide é o sha256 do site.
+ * @param {import('./engine/link.mjs').LinkFile} f @param {string} folder
+ */
+async function linkPlace(f, folder) {
+  const stem = f.name.replace(/\.safetensors$/i, '')
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? f.name : `${stem}-${n}.safetensors`
+    const found = modelDirs(folder).map(d => path.join(d.dir, name)).find(p => existsSync(p))
+    if (!found) return { name, installed: false }
+    const size = statSync(found).size
+    if (!f.size || (size === f.size && (!f.sha256 || (await fileHash(found)) === f.sha256))) return { name, installed: true }
+  }
+}
+/** @param {import('./engine/link.mjs').LinkFile} f @param {string} [asked] */
+async function linkFile(f, asked) {
+  const { locked, keys } = await peekFile(f.url)
+  const folder = asked || (keys && folderOf(keys)) || f.hint
+  return { id: f.id, size: f.size, locked, folder, ...(folder ? await linkPlace(f, folder) : { name: f.name, installed: false }) }
+}
+const linkFields = { link: { ...str(1000), description: 'A model page or file on Hugging Face or Civitai.' }, pick: { ...str(600), description: 'id of a file, when the link has several.' }, folder: { ...oneOf(LINK_FOLDERS), description: 'Model folder; without it, the one the file itself says.' } }
+
+action('frames:link', { name: 'models.link', description: 'What a Hugging Face or Civitai link has, without downloading: files with size, maker, license, which model it was made for, activation words and the folder of the chosen file.', risk: 'read', args: ['...'], input: obj(linkFields, ['link']) }, async ({ link, pick, folder }) => {
+  const info = await linkInfo(String(link).trim())
+  const f = info.files.find(x => x.id === (pick || info.pick))
+  if (pick && !f) throw new Error(tr('That file is not at this link.'))
+  // O endereço de baixar fica aqui: quem pede o download manda só o link e o arquivo.
+  const { files, ...rest } = info
+  return { ...rest, base: f?.base ?? info.base, words: f?.words ?? info.words, files: files.map(({ id, label, size }) => ({ id, label, size })), file: f ? await linkFile(f, folder) : null }
+})
+
+action('frames:link-download', { name: 'models.link-download', description: 'Download a model file from a Hugging Face or Civitai link to its folder. Progress comes as download events.', risk: 'download', args: ['...'], input: obj(linkFields, ['link']) }, async ({ link, pick, folder }) => {
+  const info = await linkInfo(String(link).trim())
+  const f = info.files.find(x => x.id === (pick || info.pick))
+  if (!f) throw new Error(tr('Choose which file to download.'))
+  const at = await linkFile(f, folder)
+  if (at.locked) throw new Error(tr('{0} only gives this file to people signed in to its site. Download it in your browser and put it in the models folder.', info.site))
+  if (!at.folder) throw new Error(tr('Choose the type of this file.'))
+  if (at.installed) return { name: at.name, folder: at.folder, installed: true }
+  const key = path.join(at.folder, at.name)
+  const template = `link:${at.folder}/${at.name}`
+  if (downloads.has(template) || fileJobs.has(key)) throw new Error(tr('This file is already being downloaded.'))
+  const ctrl = new AbortController()
+  downloads.set(template, ctrl)
+  const meter = speedometer(pace => send('frames:download', { template, file: at.name, index: 1, count: 1, ...pace }))
+  try {
+    const job = awake(() => downloadModel({ name: at.name, url: f.url, directory: at.folder ?? '' }, path.join(data, 'models'), { hosts: linkTest ? [...LINK_HOSTS, '127.0.0.1'] : LINK_HOSTS, sha256: f.sha256, signal: ctrl.signal, onProgress: meter.onProgress }))
+    fileJobs.set(key, job)
+    await job
+    writeLog(`Model from ${info.site}: ${at.folder}/${at.name}`)
+    // Arquivo novo: o catálogo e as listas do motor são lidos de novo (com o motor dormindo, quando ele ligar).
+    catalog = undefined
+    const ready = engine && booting ? await booting.catch(() => null) : null
+    if (ready && engine) Object.assign(ready, { models: await imageCheckpoints(engine.url), loras: await options(engine.url, 'LoraLoader', 'lora_name') })
+    send('frames:download', { template, done: true })
+    return { name: at.name, folder: at.folder, installed: true }
+  } catch (err) {
+    const error = ctrl.signal.aborted ? tr('Download canceled. Click Download to continue where it stopped.') : /** @type {Error} */ (err).message
+    send('frames:download', { template, error })
+    if (ctrl.signal.aborted) return { name: at.name, folder: at.folder, installed: false }
+    throw new Error(error)
+  } finally {
+    meter.stop()
+    fileJobs.delete(key)
+    downloads.delete(template)
+  }
+})
+
+action('frames:link-open', { name: 'models.link-open', description: 'Open a model page in the browser.', risk: 'read', ui: true, args: ['url'], input: obj({ url: str(500) }, ['url']) }, async ({ url }) => {
+  if (!isLinkPage(url)) throw new Error(tr('Invalid request.'))
+  await shell.openExternal(String(url))
+})
+
 // Vídeo: Wan 2.2 5B, montado a partir do fluxo pronto que vem com o motor.
 
 action('frames:video-status', { name: 'video.status', description: 'Whether the Video tab model is installed, and what is missing.', risk: 'read', input: obj() }, async () => {
@@ -3493,7 +3584,7 @@ action('frames:save-all', { name: 'library.save-all', description: 'Save every r
 })
 
 // Página Modelos: tudo o que o motor enxerga no disco, por pasta, com tamanho e onde está.
-const MODEL_FOLDERS = ['checkpoints', 'diffusion_models', 'unet', 'loras', 'text_encoders', 'clip', 'vae', 'upscale_models', 'controlnet', 'model_patches', 'clip_vision', 'background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow']
+const MODEL_FOLDERS = ['checkpoints', 'diffusion_models', 'unet', 'loras', 'text_encoders', 'clip', 'vae', 'upscale_models', 'controlnet', 'model_patches', 'clip_vision', 'background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow', 'latent_upscale_models', 'embeddings']
 
 /** Pastas de modelos: a do Frames e as de outras instalações (extra_model_paths.yaml, formato do motor). @param {string} folder */
 function modelDirs(folder) {

@@ -37,6 +37,32 @@ Open **More actions** (the **…** at the end of the row) and click **Remove**. 
 
 Files that come from another installation appear in the list, but FramesUI never deletes them.
 
+## Add a model by link
+
+Found a model or a LoRA on Hugging Face or Civitai? Copy the link of its page, or of the file, paste it under **Add a model by link** and click **Look at the link**. Nothing is downloaded yet. FramesUI shows what the site and the file say:
+
+- the size, the license and the model it was made for;
+- the activation words, when the author wrote them;
+- on Civitai, whether the author allows selling the images;
+- the type, read from the file itself. It decides the folder, and you can change it.
+
+If the page has several files, choose one. Then click **Download**. It works like the other downloads: it continues where it stopped, and when the site publishes the file's checksum, FramesUI checks the file against it before using it.
+
+Where to find it afterwards:
+
+| Type | Where it appears |
+|---|---|
+| Complete model (checkpoint) | Model list of the **Image** tab |
+| LoRA | **LoRAs**, in the **Advanced** settings of the **Image** and **Video** tabs |
+| Image or video model without the other parts | **Workflow** tab, or the template that asks for that file |
+| The others | **Workflow** tab |
+
+Some limits:
+
+- Only `.safetensors` files, because the other formats can carry code. Models split into several parts are not supported either.
+- Some files are only for people signed in to the site. FramesUI says so and does not ask for your account: click **Open page**, download it in your browser and put it in the folder below.
+- A model with a new design may need a newer version of the engine to run.
+
 ## Add a file you already have
 
 Put it in the folder of its type, inside `data\models`:

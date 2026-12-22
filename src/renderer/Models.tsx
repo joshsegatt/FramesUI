@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { fitOf, gbs, modelName, size, type Fit } from './fit'
 import { MAKER_ICONS } from './makerIcons'
 import { makerOf, sealsOf, type Maker } from './makers'
+import { ModelLinkBox } from './ModelLink'
 import { downloadText } from '../engine/speed.mjs'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { BootInfo, DownloadEvent, ImageModel, ModelFileInfo, Status, VideoStatus } from './frames'
@@ -28,6 +29,7 @@ const PARTS: { title: string; folders: string[]; hint: string; icon: ReactNode }
   { title: msg('Text encoders'), folders: ['text_encoders', 'clip'], hint: msg('They read your description for the model. They come with the current models.'), icon: <TextAaIcon size={20} /> },
   { title: 'VAE', folders: ['vae'], hint: msg("They turn the model's result into an image or video."), icon: <StackIcon size={20} /> },
   { title: msg('Vision encoders'), folders: ['clip_vision'], hint: msg('They read an input image for the models that start from one.'), icon: <EyeIcon size={20} /> },
+  { title: msg('Embeddings'), folders: ['embeddings'], hint: msg('Words a checkpoint learned. In the description, write embedding: and the file name.'), icon: <TextAaIcon size={20} /> },
   { title: 'LoRAs', folders: ['loras'], hint: msg('Small adjustments that give the model a style or a character.'), icon: <SparkleIcon size={20} /> },
 ]
 const PART_FOLDERS = PARTS.flatMap(p => p.folders)
@@ -103,7 +105,8 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
       if ('received' in ev) setProgress(p => ({ ...p, [ev.template]: ev }))
       else {
         setProgress(({ [ev.template]: _, ...rest }) => rest)
-        if ('error' in ev) setError(ev.error)
+        // Download por link: o erro aparece no próprio cartão dele.
+        if ('error' in ev) !ev.template.startsWith('link:') && setError(ev.error)
         else {
           load()
           readDisk()
@@ -282,6 +285,8 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
           {error}
         </p>
       )}
+
+      <ModelLinkBox freeGb={disk?.diskFreeGb ?? null} />
 
       {files && files.length > 0 && !shown.length && <p className="muted">{words ? tr('Nothing found for "{0}".', query.trim()) : tr('No files in this category.')}</p>}
 

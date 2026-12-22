@@ -29,6 +29,7 @@
     "verify:editor": "vite build && node scripts/verify-editor.mjs",
     "verify:text": "vite build && node scripts/verify-text.mjs",
     "verify:loras": "vite build && node scripts/verify-loras.mjs",
+    "verify:link": "vite build && node scripts/verify-link.mjs",
     "verify:light": "vite build && node scripts/verify-light.mjs",
     "verify:amd": "vite build && node scripts/verify-amd.mjs",
     "eval:agent": "node scripts/eval-agent.mjs",

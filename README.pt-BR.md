@@ -57,7 +57,7 @@ Antes de baixar qualquer coisa, o FramesUI confere o espaço e a placa e avisa s
 
 ### Escreva e gere
 
-Ainda não tem modelo? O FramesUI indica um que cabe na sua placa: um clique baixa e já faz a primeira imagem. Os downloads usam várias conexões ao mesmo tempo, mostram a velocidade e o tempo que falta, e continuam de onde pararam se a internet cair.
+Ainda não tem modelo? O FramesUI indica um que cabe na sua placa: um clique baixa e já faz a primeira imagem. Os downloads usam várias conexões ao mesmo tempo, mostram a velocidade e o tempo que falta, e continuam de onde pararam se a internet cair. Achou outro no Hugging Face ou no Civitai? Cole o link na página **Modelos**.
 
 Descreva a imagem, escolha a proporção e clique em **Gerar imagem**. Embaixo de cada resultado fica o texto e o modelo que o geraram; **Variação** gera de novo com tudo igual e seed nova, e **Usar configurações** devolve tudo ao painel. Dá para clicar em **Gerar imagem** várias vezes seguidas: os pedidos esperam na **Fila**, onde cada um pode ser cancelado. Se você for fazer outra coisa, o Windows avisa quando a fila termina.
 
@@ -181,7 +181,7 @@ O FramesUI foi testado numa AMD Radeon RX 9070 e numa NVIDIA GeForce RTX 5070 Ti
 ## Privacidade
 
 - Tudo roda no seu computador. O motor só escuta em `127.0.0.1`, e as suas imagens, vídeos e textos não saem do PC.
-- O FramesUI usa a internet para baixar o motor, os modelos que você escolher e as atualizações (conferidas no GitHub). Alguns nós de extensão baixam modelos do Hugging Face quando você os usa; a página Extensões avisa quais.
+- O FramesUI usa a internet para baixar o motor, os modelos que você escolher e as atualizações (conferidas no GitHub). Ao colar o link de um modelo, ele lê aquela página no Hugging Face ou no Civitai. Alguns nós de extensão baixam modelos do Hugging Face quando você os usa; a página Extensões avisa quais.
 - **Copiar diagnóstico** (em Ajustes e na tela de erro) junta versões, placa e os últimos erros, sem a sua pasta nem o seu nome. Nada é enviado: você cola onde quiser.
 
 ## Atualizações

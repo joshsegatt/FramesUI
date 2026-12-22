@@ -43,6 +43,8 @@ export const hints = formats => {
     'app.run': `name: a template from templates_list. images: { node id: { bytes: base64 } or { name: a name from image_upload } }. ${result}`,
     'image.upload': 'bytes: base64 PNG, JPG or WEBP. Returns the name to pass as imageName or in app_run images.',
     'models.download': 'The person must allow it in the FramesUI window; without an answer it is refused.',
+    'models.link': 'Reads a page before downloading. pick: the id of one of files, when there are several; then file says the folder, the size and whether the site asks for a sign-in (locked).',
+    'models.link-download': 'Call models_link first and pass the same link and pick. The person must allow it in the FramesUI window; without an answer it is refused.',
     'models.remove': 'The person must allow it in the FramesUI window.',
     'history.trash': 'Sends the file to the Recycle Bin. The person must allow it in the FramesUI window.',
     'job.cancel': 'run: the id that a generation returned while running, or from engine_status.',
@@ -61,6 +63,7 @@ const HIDDEN_CHARS = /[\p{Cc}\p{Cf}]/u
 export function unsafeTarget(action, input) {
   if (!input || typeof input !== 'object') return null
   const fields = /** @type {Record<string, unknown>} */ (input)
+  for (const key of ['link', 'pick']) if (typeof fields[key] === 'string' && HIDDEN_CHARS.test(/** @type {string} */ (fields[key]))) return `${key}: hidden or control characters are not allowed.`
   for (const key of ['name', 'file', 'imageName', 'again', 'id', 'folder']) {
     const value = fields[key]
     if (typeof value !== 'string') continue
