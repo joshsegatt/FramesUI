@@ -3,10 +3,10 @@ import { CheckIcon } from '@phosphor-icons/react'
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { modelName } from './fit'
 import { Mark3D } from './Mark3D'
-import { search } from './search'
+import { filterEntries, search, type Kind, type When } from './search'
 import { lightLabel } from './Retouch'
 import { confirmDelete } from './Confirm'
-import { num, tr, trn } from '../i18n.mjs'
+import { msg, num, tr, trn } from '../i18n.mjs'
 import type { Entry } from './frames'
 
 // Nome do modelo para gente: arquivo vira nome legível; fluxo pronto já vem com o título.
@@ -56,6 +56,8 @@ export function Thumb({ e, style }: { e: Entry; style?: CSSProperties }) {
 }
 
 const PAGE = 60
+const KINDS: [Kind, string][] = [['all', msg('All types')], ['image', msg('Images')], ['video', msg('Videos')], ['animation', msg('GIFs')], ['edited', msg('Edits')]]
+const WHENS: [When, string][] = [['all', msg('Any date')], ['today', msg('Today')], ['week', msg('Last 7 days')], ['month', msg('Last 30 days')]]
 
 /** Apaga: manda para a Lixeira e conta quantos já foram; step devolve false para parar. */
 export type DeleteMany = (entries: Entry[], copies: boolean, step: (done: number) => boolean) => Promise<void>
@@ -65,7 +67,10 @@ export const Gallery = memo(function Gallery({ title, list, empty, onOpen, onDel
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(PAGE)
   const end = useRef<HTMLDivElement>(null)
-  const found = search(list, query, e => `${e.prompt} ${e.english ?? ''} ${modelLabel(e.model)} ${e.file}`)
+  const [kind, setKind] = useState<Kind>('all')
+  const [when, setWhen] = useState<When>('all')
+  const filtered = kind !== 'all' || when !== 'all'
+  const found = search(filterEntries(list, kind, when), query, e => `${e.prompt} ${e.english ?? ''} ${modelLabel(e.model)} ${e.file}`)
   const more = found.length > limit
   // Selecionar: null é o modo normal. Clicar marca, Shift+clique marca o trecho, "Selecionar tudo" vale para a busca inteira, não só para
   // o que já rolou na tela.
@@ -98,7 +103,7 @@ export const Gallery = memo(function Gallery({ title, list, empty, onOpen, onDel
     const yes = await confirmDelete({
       title: trn(chosen.length, 'Delete {0} result?', 'Delete {0} results?'),
       text: [
-        tr('The files go to the Recycle Bin, and you can restore them from there. They leave the History for good.'),
+        tr('The files go to the Recycle Bin and leave the History. Right after, you can still undo.'),
         ...(favs ? [trn(favs, '{0} of them is a favorite.', '{0} of them are favorites.')] : []),
         ...(used ? [trn(used, '{0} of them is part of a carousel or film, which will be left without it.', '{0} of them are part of a carousel or film, which will be left without them.')] : []),
       ],
@@ -113,6 +118,11 @@ export const Gallery = memo(function Gallery({ title, list, empty, onOpen, onDel
     } finally {
       setGoing(null)
     }
+  }
+  // Mudou o que aparece: volta ao começo, e o que saiu da vista não pode ir junto numa exclusão sem a pessoa ver.
+  const narrowed = () => {
+    setLimit(PAGE)
+    if (picked) setPicked(new Set())
   }
   // Chegando perto do fim, entra mais uma parte.
   useEffect(() => {
@@ -135,10 +145,23 @@ export const Gallery = memo(function Gallery({ title, list, empty, onOpen, onDel
             value={query}
             onChange={e => {
               setQuery(e.target.value)
-              setLimit(PAGE)
-              if (picked) setPicked(new Set()) // o que saiu da busca não pode ir junto sem a pessoa ver
+              narrowed()
             }}
           />
+        )}
+        {list.length > 0 && (
+          <div className="field gallery-filters">
+            <select className="gallery-filter" data-filter="kind" data-on={kind !== 'all' || undefined} value={kind} aria-label={tr('Type')} onChange={e => (setKind(e.target.value as Kind), narrowed())}>
+              {KINDS.map(([k, name]) => (
+                <option key={k} value={k}>{tr(name)}</option>
+              ))}
+            </select>
+            <select className="gallery-filter" data-filter="when" data-on={when !== 'all' || undefined} value={when} aria-label={tr('Date')} onChange={e => (setWhen(e.target.value as When), narrowed())}>
+              {WHENS.map(([k, name]) => (
+                <option key={k} value={k}>{tr(name)}</option>
+              ))}
+            </select>
+          </div>
         )}
         {list.length > 0 && !picked && !going && (
           <button className="btn gallery-select" onClick={() => setPicked(new Set())}>
@@ -193,7 +216,12 @@ export const Gallery = memo(function Gallery({ title, list, empty, onOpen, onDel
       ) : (
         <div className="empty">
           <Mark3D top={0.38} />
-          <p>{query.trim() && list.length ? tr('Nothing found for "{0}".', query.trim()) : empty}</p>
+          <p>{filtered && list.length ? tr('Nothing here with these filters.') : query.trim() && list.length ? tr('Nothing found for "{0}".', query.trim()) : empty}</p>
+          {filtered && list.length > 0 && (
+            <button className="btn small" onClick={() => (setKind('all'), setWhen('all'), narrowed())}>
+              {tr('Clear filters')}
+            </button>
+          )}
         </div>
       )}
       {more && <div ref={end} />}

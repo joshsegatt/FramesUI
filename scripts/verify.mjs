@@ -1153,7 +1153,7 @@ try {
   await waitFor('fluxo padrão', 'document.querySelectorAll(".react-flow__node").length === 7', 10)
   // Até 60 s: com a página oculta o navegador desenha devagar (as ligações chegam, só que depois).
   await waitFor('ligações do editor', 'document.querySelectorAll(".react-flow__edge").length >= 9', 60).catch(async err => {
-    console.log('diagnóstico:', await js(`JSON.stringify({ visibilidade: window.__vis, nós: document.querySelectorAll('.react-flow__node').length, medidos: [...document.querySelectorAll('.react-flow__node')].filter(n => n.offsetWidth).length, ligaçõesNaTela: document.querySelectorAll('.react-flow__edge').length, ligaçõesSalvas: JSON.parse(localStorage.getItem('frames.flow.v2') ?? '{}').edges?.length, alças: document.querySelectorAll('.react-flow__handle').length, visível: document.visibilityState, foco: document.hasFocus() })`))
+    console.log('diagnóstico:', await js(`JSON.stringify({ visibilidade: window.__vis, nós: document.querySelectorAll('.react-flow__node').length, medidos: [...document.querySelectorAll('.react-flow__node')].filter(n => n.offsetWidth).length, ligaçõesNaTela: document.querySelectorAll('.react-flow__edge').length, ligaçõesSalvas: JSON.parse(localStorage.getItem('frames.flow.tab.' + JSON.parse(localStorage.getItem('frames.flow.tabs') ?? '{}').active) ?? '{}').edges?.length, alças: document.querySelectorAll('.react-flow__handle').length, visível: document.visibilityState, foco: document.hasFocus() })`))
     throw err
   })
   await sleep(800)

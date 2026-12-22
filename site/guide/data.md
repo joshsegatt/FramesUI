@@ -50,7 +50,9 @@ Then you can delete the old folder.
 
 ## History
 
-**History** has no limit, and the search finds results by text or by model. **Delete** sends the file to the Recycle Bin.
+**History** has no limit, and the search finds results by text or by model. Next to it, two filters narrow the list by type (images, videos, GIFs, edits) and by date.
+
+**Delete** sends the file to the Recycle Bin. For about 15 seconds after that, **Undo** brings it back to the History, in the same place.
 
 To delete several, click **Select** in the History or in Favorites:
 
@@ -58,9 +60,20 @@ To delete several, click **Select** in the History or in Favorites:
 2. Click **Delete**. FramesUI tells you how many there are, how many are favorites and how many are used in a carousel or film.
 3. The copies in your results folder stay, unless you turn on **Also delete the copies in my results folder**.
 
-The files go to the Recycle Bin, and you can restore them from there, but they do not come back to the History. A file that is open in another program stays, and FramesUI tells you.
+Once the **Undo** message is gone, you can still restore the files from the Recycle Bin, but they do not come back to the History. A file that is open in another program stays, and FramesUI tells you.
 
 ![The History page](/media/en/history.jpg)
+
+## Backup
+
+In **Settings → General → Backup**:
+
+- **Back up** copies what you made to a folder you choose, such as one on an external drive: the History with its images and videos, Agent chats, carousels, films, saved elements, your brand kit and settings. It creates a normal folder named `FramesUI backup` with the date, and you can open the files in it.
+- **Restore…** asks for that folder, tells you what is in it and adds it to what is already on this computer. Nothing is replaced or deleted, and restoring the same backup twice does not duplicate anything. The language and writing settings become the ones in the backup.
+
+Use it to move to a new computer: back up on the old one, install FramesUI on the new one and restore.
+
+Models and the engine are not included, because they can be downloaded again. Workflows open in the editor are not included either: save them to a file.
 
 ## What uses the internet
 

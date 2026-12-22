@@ -2,6 +2,8 @@
 
 Levantamento de 2026-12-20: o ComfyUI de hoje (núcleo v0.49.0 de 15/12, interface v1.62.3; o nosso motor está na v0.48.0), o código do FramesUI e o que falta para rodar no Linux. Fontes do ComfyUI: docs.comfy.org e os repositórios Comfy-Org (releases). Os pontos marcados "a medir" não foram provados.
 
+**Feito desde então (2026-12-22):** no editor, os itens 1 a 5 e 9 (menos fixar nó, estilo das ligações e colar entre apps) e o áudio do item 6; o Linux em beta. Continuam faltando: 3D e pré-visualização de vídeo no editor, máscara no editor, subfluxos, e as listas de modelos e tipos de resultado abaixo.
+
 ## Onde o FramesUI já está na frente
 
 - **Sem nuvem e sem conta.** O Agente, o MCP e a CLI rodam no PC. No ComfyUI, o agente da janela manda os dados para o serviço deles, o MCP hospedado pede conta e o MCP local não tem senha nenhuma.

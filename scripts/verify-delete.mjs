@@ -6,9 +6,11 @@
 // 4. Agente: o modelo que pensa trocado no cabeçalho, o que falta com o botão de baixar, e a escolha guardada.
 // 5. Tela que quebra mostra Recarregar e volta; processo da janela que cai recarrega sozinho; os dois vão para o registro.
 //    Recarregar no meio de uma geração não perde o resultado.
+// 6. Desfazer a exclusão (com e sem as cópias), filtros por tipo e data, e o backup: feito com tudo no lugar, restaurado depois de tudo
+//    apagado, e restaurado de novo sem duplicar nada.
 // Uso: npm run verify:delete   (precisa do motor, do Z-Image Turbo Int8 e do Qwen3-VL 4B no PC; deixa uns 70 arquivos pequenos na Lixeira)
 import { execFileSync, spawn } from 'node:child_process'
-import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { engineKind, enginePaths, framesHome } from '../src/engine/install.mjs'
 import { TEXT_MODELS } from '../src/engine/textmodels.mjs'
@@ -43,7 +45,7 @@ linkSync(path.join(models, file('qwen3vl-4b')), path.join(data, 'models/text_enc
 const art = path.resolve('src/renderer/assets/styles/casa.jpg')
 const ITEMS = 70 // mais que uma página da galeria (60): "Selecionar tudo" vale para o que ainda não rolou na tela
 const entries = [...Array(ITEMS).keys()].map(n => {
-  const e = { file: `Frames_prova_${n}.jpg`, prompt: n >= 50 ? `lighthouse ${n}` : `forest ${n}`, seed: n, steps: 8, cfg: 1, width: 768, height: 768, model: 'Z-Image-Turbo Int8', seconds: 5, at: Date.now() - n * 60_000, fav: n === 1, saved: path.join(library, `copia-${n}.jpg`) }
+  const e = { file: `Frames_prova_${n}.jpg`, prompt: n >= 50 ? `lighthouse ${n}` : `forest ${n}`, seed: n, steps: 8, cfg: 1, width: 768, height: 768, model: 'Z-Image-Turbo Int8', seconds: 5, at: Date.now() - n * 60_000, fav: n === 1, ...(n === 5 ? { tool: 'upscale' } : {}), saved: path.join(library, `copia-${n}.jpg`) }
   copyFileSync(art, path.join(out, e.file))
   copyFileSync(art, e.saved)
   return e
@@ -57,6 +59,9 @@ writeFileSync(agentFile, JSON.stringify({ memory: ['Prefere fotos claras'], chat
 process.env.FRAMES_HOME = home
 process.env.FRAMES_ENGINE = kind
 process.env.FRAMES_TEST_LIBRARY = library
+const backups = path.join(home, 'copias')
+mkdirSync(backups)
+process.env.FRAMES_TEST_BACKUP = backups
 const history = () => JSON.parse(readFileSync(historyFile, 'utf8'))
 const agent = () => JSON.parse(readFileSync(agentFile, 'utf8'))
 const log = () => readFileSync(path.join(data, 'logs', 'frames.log'), 'utf8')
@@ -94,6 +99,48 @@ try {
   const { waitFor, shot, cdp } = app
 
   // ---- 1. Histórico
+  await nav('Histórico')
+  await waitFor('galeria', `document.querySelectorAll('.tiles li').length === 60`, 10)
+  // ---- 6. Filtros, Desfazer e backup, com tudo ainda no lugar
+  const filter = (/** @type {string} */ name, /** @type {string} */ value) =>
+    js(`(() => { const s = document.querySelector('[data-filter=${name}]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '${value}'); s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  await filter('kind', 'edited')
+  await waitFor('só a ampliada', `document.querySelectorAll('.tiles li').length === 1`, 5)
+  await filter('kind', 'video')
+  await waitFor('nenhum vídeo', `document.querySelectorAll('.tiles li').length === 0 && /com estes filtros/.test(document.querySelector('.gallery').innerText)`, 5)
+  await shot('d0-filtro-vazio')
+  await clickText('.gallery .btn', 'Limpar filtros')
+  await waitFor('tudo de novo', `document.querySelectorAll('.tiles li').length === 60`, 5)
+  for (const copies of [false, true]) {
+    await clickText('.gallery-select', 'Selecionar')
+    await click('.tiles li:nth-child(2) button')
+    await click('.tiles li:nth-child(3) button')
+    await clickText('.gallery-bar button', 'Excluir')
+    await ask('')
+    if (copies) await click('.confirm-box label input')
+    await clickText('.confirm-box button', 'Excluir')
+    await waitFor('aviso com Desfazer', `!!document.querySelector('.toast.undo button')`, 30)
+    await sleep(300)
+    fail(history().length === ITEMS - 2 && !existsSync(path.join(out, 'Frames_prova_1.jpg')) && existsSync(path.join(library, 'copia-1.jpg')) === !copies, 'Dois a menos antes de desfazer.')
+    if (copies) await shot('d0-desfazer')
+    await click('.toast.undo button')
+    await waitFor('de volta', `document.querySelector('.gallery header span').innerText.startsWith('70')`, 30)
+    fail(history().length === ITEMS && history()[1].file === 'Frames_prova_1.jpg' && history()[1].fav === true, 'O desfeito volta ao mesmo lugar, com o favorito.')
+    fail([1, 2].every(n => readFileSync(path.join(out, `Frames_prova_${n}.jpg`)).equals(readFileSync(art)) && existsSync(path.join(library, `copia-${n}.jpg`))), 'Os arquivos e as cópias voltam inteiros.')
+    fail(!(await js(`!!document.querySelector('.alarm')`)), 'Desfazer sem aviso de falta.')
+  }
+  await js(`[...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Ajustes').click()`)
+  await waitFor('backup em Ajustes', `!!document.querySelector('[data-backup=make] button')`, 10)
+  await click('[data-backup=make] button')
+  await waitFor('backup pronto', `/Backup pronto: 70 resultados/.test(document.querySelector('.backup-done')?.innerText ?? '')`, 60)
+  await js(`document.querySelector('[data-backup=make]').scrollIntoView({ block: 'center' })`)
+  await sleep(400)
+  await shot('d0-backup')
+  // A pasta que guarda os backups não é um backup: restaurar dela é recusado com o motivo.
+  await click('[data-backup=restore] button')
+  await waitFor('recusa', `/não é um backup/.test(document.querySelector('.set-error')?.innerText ?? '')`, 10)
+  const made = readdirSync(backups)
+  fail(made.length === 1 && existsSync(path.join(backups, made[0], 'output', 'Frames_prova_69.jpg')) && !existsSync(path.join(backups, made[0], 'output', 'Frames_solto.jpg')), `Um backup só, com os resultados: ${made}`)
   await nav('Histórico')
   await waitFor('galeria', `document.querySelectorAll('.tiles li').length === 60`, 10)
   await clickText('.gallery-select', 'Selecionar')
@@ -232,6 +279,7 @@ try {
 
   // ---- 2. Reabrindo
   await close()
+  process.env.FRAMES_TEST_BACKUP = path.join(backups, readdirSync(backups)[0])
   await open()
   await nav('Histórico')
   await sleep(1000)
@@ -241,7 +289,25 @@ try {
   await app.waitFor('agente vazio', `!!document.querySelector('.agent-empty') && !document.querySelector('[popovertarget=agent-chats]')`, 30)
   await click('[popovertarget=agent-model]')
   await app.waitFor('escolha guardada', `document.querySelector('#agent-model [data-brain=qwen3vl-4b] input')?.checked`, 20)
-  console.log('APROVADO: apagar no Histórico e no Agente, modelo no cabeçalho e tela que quebra.')
+  await click('[popovertarget=agent-model]')
+
+  // ---- 6. Restaurar o backup depois de tudo apagado, duas vezes: a segunda não duplica.
+  for (const again of [false, true]) {
+    await js(`[...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Ajustes').click()`)
+    await app.waitFor('restaurar', `!!document.querySelector('[data-backup=restore] button')`, 10)
+    await click('[data-backup=restore] button')
+    const asked = await ask(again ? '' : 'd9-restaurar')
+    fail(/70 resultados · 4 conversas do Agente/.test(asked), `A pergunta diz o que há no backup: ${asked}`)
+    await clickText('.confirm-box button', 'Restaurar')
+    await app.waitFor('restaurado', again ? `/já estava aqui/.test(document.querySelector('.backup-done')?.innerText ?? '')` : `/Restaurado: 70 resultados/.test(document.querySelector('.backup-done')?.innerText ?? '')`, 60)
+    await sleep(1200)
+    fail(history().length === 71 && agent().chats.length === 4 && existsSync(path.join(out, 'Frames_prova_69.jpg')), `71 resultados e 4 conversas: ${history().length}, ${agent().chats.length}`)
+    fail(JSON.parse(readFileSync(path.join(data, 'frames-settings.json'), 'utf8')).library === undefined || !JSON.stringify(readFileSync(path.join(data, 'frames-settings.json'), 'utf8')).includes('copias'), 'A pasta de resultados não vem do backup.')
+  }
+  await nav('Histórico')
+  await app.waitFor('Histórico de volta', `document.querySelector('.gallery header span').innerText.startsWith('71')`, 15)
+  await app.shot('d10-restaurado')
+  console.log('APROVADO: apagar no Histórico e no Agente, desfazer, filtros, backup, modelo no cabeçalho e tela que quebra.')
 } finally {
   lock?.kill()
   app?.close()

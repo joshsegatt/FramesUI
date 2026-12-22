@@ -6,6 +6,7 @@
 import { CpuIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { AgentsSettings } from './Agents'
+import { Backup, BACKUP_ROWS } from './Backup'
 import { search } from './search'
 import { TEXT_MODEL_ROWS, TextModels } from './TextModels'
 import { LANGS, msg, num, tr, trn } from '../i18n.mjs'
@@ -46,9 +47,10 @@ interface Props {
   error: string
   setError: (text: string) => void
   diagButton: ReactNode
+  onRestored: (now: { lang: string; setting: string }) => void
 }
 
-export function Settings({ boot, langSetting, changeLang, translate, setTranslate, agentWeb, setAgentWeb, memoryBusy, busy, changeMemory, modeName, error, setError, diagButton }: Props) {
+export function Settings({ boot, langSetting, changeLang, translate, setTranslate, agentWeb, setAgentWeb, memoryBusy, busy, changeMemory, modeName, error, setError, diagButton, onRestored }: Props) {
   const [tab, setTab] = useState<Tab>('general')
   const [query, setQuery] = useState('')
   const [library, setLibrary] = useState<LibraryInfo | null>(null)
@@ -84,6 +86,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
     { id: 'auto-save', tab: 'general', text: [sections.library, tr('Save every result automatically'), tr('Every image, video and GIF you make goes to this folder.'), tr('Only what you save with the Save button goes to this folder. Everything stays in the History either way.')] },
     { id: 'by-month', tab: 'general', text: [sections.library, tr('One folder per month'), tr('Inside Images, Videos and GIFs, a folder for each month.')] },
     ...(library && library.unsaved > 0 ? [{ id: 'save-all', tab: 'general' as Tab, text: [sections.library, tr('Results from before'), tr('{0} in the History are not in this folder yet.', num(library.unsaved))] }] : []),
+    ...BACKUP_ROWS.map(r => ({ id: r.id, tab: 'general' as Tab, text: r.text() })),
     ...MEMORY_MODES.map(m => ({ id: `mode-${m.key}`, tab: 'performance' as Tab, text: [sections.memory, tr('Memory mode'), tr(m.label), tr(m.text)] })),
     ...TEXT_MODEL_ROWS.map(r => ({ id: r.id, tab: 'performance' as Tab, text: [tr('Performance'), ...r.text()] })),
     {
@@ -275,6 +278,13 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
               </div>
             </section>
           )}
+
+          {/* Backup (Backup.tsx) */}
+          <section className="set-section" hidden={!any('backup-make', 'backup-restore')}>
+            {tabLabel('general', tr('Backup'))}
+            <h2>{tr('Backup')}</h2>
+            <Backup show={show} setError={setError} onRestored={onRestored} />
+          </section>
 
           {/* Desempenho */}
           <section className="set-section" hidden={!any(...MEMORY_MODES.map(m => `mode-${m.key}`))}>

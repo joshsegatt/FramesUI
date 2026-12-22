@@ -1190,7 +1190,6 @@
   "API format (.json)": "API 格式 (.json)",
   "Only what the engine runs, for scripts and the engine API.": "只包含引擎运行的内容，用于脚本和引擎 API。",
   "Not downloaded from here (only .safetensors from Hugging Face): {0}. Put them in the models folder.": "无法在此下载（仅支持 Hugging Face 的 .safetensors）：{0}。请放入模型文件夹。",
-  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Ctrl+Z undoes": "拖入工作流即可打开 · “/” 添加节点 · Shift + 拖动 框选 · Ctrl+G 分组 · Ctrl+B 跳过 · Ctrl+M 静音 · Ctrl+Z 撤销",
   "This workflow uses {0} models that are not on this computer.": {
     "other": "此工作流使用了 {0} 个本机没有的模型。"
   },
@@ -1450,7 +1449,6 @@
   "Reload": "重新加载",
   "The film is deleted for good. Its pictures and videos stay in the History.": "影片会被永久删除。其中的图片和视频仍保留在历史记录中。",
   "The element is deleted for good. Its picture stays in the History.": "元素会被永久删除。它的图片仍保留在历史记录中。",
-  "The files go to the Recycle Bin, and you can restore them from there. They leave the History for good.": "文件会移到回收站，你可以从那里恢复。它们会从历史记录中永久移除。",
   "Also delete the copies in my results folder": "同时删除我的结果文件夹中的副本",
   "Off: the copies stay there.": "关闭时：副本会保留。",
   "Selection": "选择",
@@ -1481,5 +1479,80 @@
   },
   "{0} selected": {
     "other": "已选 {0} 个"
+  },
+  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Right-click opens the menu": "拖入工作流即可打开 · “/” 添加节点 · Shift + 拖动 框选 · Ctrl+G 分组 · Ctrl+B 跳过 · Ctrl+M 静音 · 右键打开菜单",
+  "A backup is already running.": "已有备份正在进行。",
+  "Not enough free space: {0} GB needed.": "可用空间不足：需要 {0} GB。",
+  "The backup could not be finished: {0}": "备份未能完成：{0}",
+  "Choose where to put the backup": "选择备份存放位置",
+  "Choose a folder outside the FramesUI data folder.": "请选择 FramesUI 数据文件夹以外的文件夹。",
+  "Choose the backup folder": "选择备份文件夹",
+  "This folder is not a FramesUI backup. Choose the folder whose name starts with \"FramesUI backup\".": "此文件夹不是 FramesUI 备份。请选择名称以“FramesUI backup”开头的文件夹。",
+  "Backup": "备份",
+  "Back up what you made": "备份你的作品",
+  "Copies your History with the images and videos, Agent chats, carousels, films and settings to a folder you choose. Models are not included: they can be downloaded again.": "将历史记录（含图片和视频）、智能体对话、轮播图、影片和设置复制到你选择的文件夹。不包含模型：可以重新下载。",
+  "Restore a backup": "恢复备份",
+  "Adds what is in the backup to what is already here. Nothing is replaced or deleted.": "将备份内容添加到现有内容中，不会替换或删除任何内容。",
+  "Restore this backup?": "恢复此备份？",
+  "Made on {0}.": "创建于 {0}。",
+  "Everything is added to what is already here, and nothing is deleted. Language and writing settings become the ones in the backup.": "所有内容都会添加到现有内容中，不会删除任何内容。语言和文字设置将变为备份中的设置。",
+  "Restore": "恢复",
+  "Restore…": "恢复…",
+  "Back up": "备份",
+  "Everything in this backup was already here.": "此备份中的内容都已存在。",
+  "Restored: {0}.": "已恢复：{0}。",
+  "All types": "所有类型",
+  "Edits": "编辑结果",
+  "Any date": "任何日期",
+  "Today": "今天",
+  "Last 7 days": "最近 7 天",
+  "Last 30 days": "最近 30 天",
+  "The files go to the Recycle Bin and leave the History. Right after, you can still undo.": "文件会移到回收站并从历史记录中移除。之后短时间内仍可撤销。",
+  "Type": "类型",
+  "Date": "日期",
+  "Nothing here with these filters.": "没有符合这些筛选条件的内容。",
+  "Clear filters": "清除筛选",
+  "A new seed on every run. Click to keep this one.": "每次运行使用新种子。点击可保留当前种子。",
+  "Always this seed. Click for a new one on every run.": "始终使用此种子。点击可在每次运行时使用新种子。",
+  "New seed on every run": "每次运行使用新种子",
+  "Node name": "节点名称",
+  "Expand {0}": "展开 {0}",
+  "Node audio": "节点音频",
+  "No color": "无颜色",
+  "There is no room to keep this workflow for next time. Save it to a file, or close some tabs.": "没有空间为下次保留此工作流。请将其保存到文件，或关闭一些标签页。",
+  "You have {0} workflows open, the most there can be. Close one first.": "已打开 {0} 个工作流，达到上限。请先关闭一个。",
+  "Close “{0}”?": "关闭“{0}”？",
+  "It has changes that are not in a file. They will be lost.": "其中有未保存到文件的更改，这些更改将丢失。",
+  "What you already made stays in the History.": "已生成的内容仍保留在历史记录中。",
+  "Paste": "粘贴",
+  "Select all": "全选",
+  "New workflow": "新建工作流",
+  "Rename": "重命名",
+  "Collapse": "折叠",
+  "Stop skipping": "取消跳过",
+  "Skip": "跳过",
+  "Unmute": "取消静音",
+  "Mute": "静音",
+  "Align to the left": "左对齐",
+  "Align to the top": "顶部对齐",
+  "Arrange in a row": "排成一行",
+  "Arrange in a column": "排成一列",
+  "Open workflows": "已打开的工作流",
+  "Not saved to a file": "未保存到文件",
+  "Close {0}": "关闭 {0}",
+  "{0} results could not be brought back from the Recycle Bin.": {
+    "other": "有 {0} 个结果无法从回收站恢复。"
+  },
+  "{0} results are back in the History": {
+    "other": "{0} 个结果已回到历史记录"
+  },
+  "Backup ready: {0} results, {1}.": {
+    "other": "备份完成：{0} 个结果，{1}。"
+  },
+  "{0} Agent chats": {
+    "other": "{0} 个智能体对话"
+  },
+  "{0} carousels and films": {
+    "other": "{0} 个轮播图和影片"
   }
 }

@@ -342,6 +342,13 @@ export function App() {
   const [toast, setToast] = useState('')
   // O que falhou fora do palco (Histórico, Agente): fica na tela até a pessoa fechar. O `error` só aparece no palco.
   const [alarm, setAlarm] = useState('')
+  // Desfazer a última exclusão: fica um tempo na tela, e a exclusão seguinte toma o lugar.
+  const [undo, setUndo] = useState<{ files: string[]; busy?: boolean } | null>(null)
+  useEffect(() => {
+    if (!undo || undo.busy) return
+    const t = setTimeout(() => setUndo(null), 15_000)
+    return () => clearTimeout(t)
+  }, [undo])
   // Aviso de fim para o leitor de tela (a linha de status só fala no começo, a cada 25% e no fim).
   const [announce, setAnnounce] = useState('')
   // Excluir pede confirmação no próprio rodapé do resultado.
@@ -1269,6 +1276,24 @@ export function App() {
     }
   }
 
+  async function undoTrash() {
+    if (!undo || undo.busy) return
+    setUndo({ ...undo, busy: true })
+    try {
+      const r = await window.api.trashUndo({ files: undo.files })
+      setHistory(r.list)
+      if (r.missing) setAlarm(trn(r.missing, '{0} result could not be brought back from the Recycle Bin.', '{0} results could not be brought back from the Recycle Bin.'))
+      if (r.back) {
+        setToast(trn(r.back, '{0} result is back in the History', '{0} results are back in the History'))
+        setTimeout(() => setToast(''), 3000)
+      }
+    } catch (err) {
+      setAlarm(message(err))
+    } finally {
+      setUndo(null)
+    }
+  }
+
   // Manda o resultado para a Lixeira do Windows (dá para recuperar de lá) e tira do histórico.
   async function trash(entry: Entry) {
     setConfirmTrash(false)
@@ -1281,6 +1306,7 @@ export function App() {
       // O vídeo sai da página antes de pedir: espera a tela desenhar sem ele.
       await new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)))
       setHistory(await window.api.trash(entry.file))
+      setUndo({ files: [entry.file] })
     } catch (err) {
       setShown(before)
       setError(message(err))
@@ -1299,7 +1325,7 @@ export function App() {
     setShown(s => ({ image: drop(s.image), video: drop(s.video) }))
     setAgentOpen(drop)
     setHistory(h => h.filter(e => !going.has(e.file)))
-    let gone = 0
+    const gone: string[] = []
     let failed = 0
     let kept = 0
     try {
@@ -1309,7 +1335,7 @@ export function App() {
         const r = await window.api.trashMany({ files: part, copies })
         failed += r.failed.length
         kept += r.kept
-        gone += part.length - r.failed.length
+        gone.push(...part.filter(f => !r.failed.includes(f)))
         if (!step(Math.min(files.length, i + 20))) break
       }
       if (failed || kept)
@@ -1326,9 +1352,7 @@ export function App() {
     } finally {
       await window.api.history().then(setHistory, () => {})
     }
-    if (!gone) return
-    setToast(trn(gone, '{0} result moved to the Recycle Bin', '{0} results moved to the Recycle Bin'))
-    setTimeout(() => setToast(''), 3000)
+    if (gone.length) setUndo({ files: gone })
   }, [])
 
   // Abre um fluxo pronto no modo simples (aba Imagem ou Vídeo). Com request: volta as configurações de um resultado.
@@ -2272,6 +2296,15 @@ export function App() {
           </button>
         </div>
       )}
+      {undo && !toast && (
+        <div className="toast undo" role="status">
+          <Icon>{icons.check}</Icon>
+          <span>{trn(undo.files.length, '{0} result moved to the Recycle Bin', '{0} results moved to the Recycle Bin')}</span>
+          <button className="btn small" onClick={() => void undoTrash()} disabled={undo.busy} aria-busy={undo.busy}>
+            {tr('Undo')}
+          </button>
+        </div>
+      )}
       {toast && (
         <div className="toast" role="status">
           <Icon>{icons.check}</Icon>
@@ -2686,6 +2719,15 @@ export function App() {
             error={error}
             setError={setError}
             diagButton={diagButton}
+            onRestored={now => {
+              // O que veio do backup aparece sem reabrir o app; a memória entra aqui para a próxima gravação da conversa não a desfazer.
+              setLang(now.lang)
+              document.documentElement.lang = now.lang
+              setLangSetting(now.setting)
+              void window.api.history().then(setHistory, () => {})
+              void window.api.agentChats().then(d => (setAgentMemory(d.memory), setAgentChats(d.chats)), () => {})
+              void window.api.translator().then(setTranslate, () => {})
+            }}
           />
         ) : view === 'models' ? (
           <Models

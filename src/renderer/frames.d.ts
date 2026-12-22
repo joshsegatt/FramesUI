@@ -681,6 +681,15 @@ declare global {
       screenError(input: { text: string }): Promise<void>
       /** Até 50 por vez. failed: os que continuam no Histórico; kept: cópias da pasta de resultados que não saíram. */
       trashMany(input: { files: string[]; copies: boolean }): Promise<{ failed: string[]; kept: number }>
+      /** Traz de volta o que acabou de ser apagado; missing: os que não deram para trazer da Lixeira. */
+      trashUndo(input: { files: string[] }): Promise<{ back: number; missing: number; list: Entry[] }>
+      /** null: a pessoa fechou a escolha da pasta ou parou. */
+      backupMake(): Promise<{ folder: string; results: number; bytes: number } | null>
+      backupPick(): Promise<{ at: number; results: number; chats: number; documents: number } | null>
+      backupRestore(): Promise<{ results: number; chats: number; documents: number; lang: string; setting: string } | null>
+      backupStop(): Promise<void>
+      backupOpen(): Promise<void>
+      onBackupStep(fn: (s: { done: number; total: number }) => void): () => void
       copy(file: string): Promise<void>
       /** Copia o texto pelo processo principal (a página não tem permissão de área de transferência). */
       copyText(text: string): Promise<void>

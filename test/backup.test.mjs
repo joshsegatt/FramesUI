@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+import { makeBackup, readBackup, renameIn, restoreBackup } from '../src/engine/backup.mjs'
+
+const limits = { maxChats: 20, maxMemory: 12, maxElements: 50 }
+const json = (/** @type {string} */ f) => JSON.parse(readFileSync(f, 'utf8'))
+/** @param {import('node:test').TestContext} t */
+const place = t => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'frames-backup-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  return dir
+}
+/** @param {string} data @param {Record<string, unknown>} files */
+const fill = (data, files) => {
+  for (const [f, v] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(data, f)), { recursive: true })
+    writeFileSync(path.join(data, f), typeof v === 'string' ? v : JSON.stringify(v))
+  }
+}
+const entry = (/** @type {string} */ file, /** @type {number} */ at, more = {}) => ({ file, at, prompt: file, model: 'm', ...more })
+const pcA = {
+  'output/Frames_00001_.png': 'imagem A1',
+  'output/Frames_00002_.png': 'igual nos dois',
+  'output/solto.png': 'fora do histórico',
+  'output/nota.txt': 'não é imagem',
+  'input/foto.png': 'foto A',
+  'frames-history.json': [entry('Frames_00002_.png', 20, { startImage: 'foto.png', parent: 'Frames_00001_.png' }), entry('Frames_00001_.png', 10, { saved: 'Q:\\outro\\pc.png' })],
+  'frames-agent.json': { memory: ['posts em 4:5'], chats: [{ id: 'c1', title: 'A', at: 5, turns: [{ src: 'frames://output/Frames_00001_.png' }] }] },
+  'frames-settings.json': { lang: 'pt-BR', enhance: true, mcp: true, library: 'Q:\\x', gpu: 'RTX', memory: 'max' },
+  'carousels/k1.json': { id: 'k1', slides: [{ file: 'Frames_00001_.png' }] },
+  'carousels/quebrado.json': '{',
+}
+
+test('backup e volta num PC vazio: tudo igual, sem o que não é da pessoa', async t => {
+  const dir = place(t)
+  const [a, b, to] = ['a', 'b', 'copia'].map(d => path.join(dir, d))
+  fill(a, pcA)
+  /** @type {number[]} */
+  const steps = []
+  const made = await makeBackup({ data: a, to, version: '1', step: (d, n) => steps.push(d / n) })
+  assert.equal(made.results, 2)
+  assert.equal(steps.at(-1), 1)
+  assert.deepEqual(readdirSync(path.join(to, 'output')).sort(), ['Frames_00001_.png', 'Frames_00002_.png'])
+  assert.deepEqual({ ...readBackup(to), at: 0 }, { at: 0, results: 2, chats: 1, documents: 2 })
+  const r = await restoreBackup({ data: b, from: to, ...limits })
+  assert.deepEqual([r.results, r.chats, r.documents], [2, 1, 1])
+  // Permissão, pasta e placa não viajam.
+  assert.deepEqual(r.settings, { lang: 'pt-BR', enhance: true })
+  assert.deepEqual(json(path.join(b, 'frames-history.json')).map((/** @type {any} */ e) => [e.file, e.saved]), [['Frames_00002_.png', undefined], ['Frames_00001_.png', undefined]])
+  // De novo: nada em dobro.
+  const again = await restoreBackup({ data: b, from: to, ...limits })
+  assert.deepEqual([again.results, again.chats, again.documents], [0, 0, 0])
+  assert.equal(readdirSync(path.join(b, 'output')).length, 2)
+})
+
+test('nome repetido com outro conteúdo: os dois ficam e os documentos seguem o nome novo', async t => {
+  const dir = place(t)
+  const [a, b, to] = ['a', 'b', 'copia'].map(d => path.join(dir, d))
+  fill(a, pcA)
+  fill(b, { 'output/Frames_00001_.png': 'imagem B1', 'output/Frames_00002_.png': 'igual nos dois', 'input/foto.png': 'foto B', 'frames-history.json': [entry('Frames_00001_.png', 15)], 'frames-agent.json': { memory: ['do B'], chats: [{ id: 'c1', title: 'B', at: 9, turns: [] }] } })
+  await makeBackup({ data: a, to, version: '1' })
+  const r = await restoreBackup({ data: b, from: to, ...limits })
+  assert.deepEqual([r.results, r.chats, r.documents], [2, 0, 1])
+  const read = (/** @type {string} */ f) => readFileSync(path.join(b, f), 'utf8')
+  assert.equal(read('output/Frames_00001_.png'), 'imagem B1')
+  assert.equal(read('output/Frames_00001__b1.png'), 'imagem A1')
+  assert.equal(read('input/foto_b1.png'), 'foto A')
+  const h = json(path.join(b, 'frames-history.json'))
+  assert.deepEqual(h.map((/** @type {any} */ e) => e.file), ['Frames_00002_.png', 'Frames_00001_.png', 'Frames_00001__b1.png'])
+  assert.equal(h[0].startImage, 'foto_b1.png')
+  assert.equal(h[0].parent, 'Frames_00001__b1.png')
+  assert.equal(json(path.join(b, 'carousels/k1.json')).slides[0].file, 'Frames_00001__b1.png')
+  assert.deepEqual(json(path.join(b, 'frames-agent.json')).memory, ['do B', 'posts em 4:5'])
+  assert.equal(json(path.join(b, 'frames-agent.json')).chats[0].title, 'B')
+})
+
+test('parar no meio: o backup pela metade some, e a volta pela metade não deixa nada', async t => {
+  const dir = place(t)
+  const [a, b, to] = ['a', 'b', 'copia'].map(d => path.join(dir, d))
+  fill(a, pcA)
+  const half = () => {
+    const c = new AbortController()
+    return { signal: c.signal, step: () => c.abort() }
+  }
+  await assert.rejects(makeBackup({ data: a, to, version: '1', ...half() }), { stopped: true })
+  assert.equal(existsSync(to), false)
+  await makeBackup({ data: a, to, version: '1' })
+  await assert.rejects(makeBackup({ data: a, to, version: '1' }), /EEXIST/)
+  assert.ok(readBackup(to), 'o backup que já existia não pode sumir')
+  await assert.rejects(restoreBackup({ data: b, from: to, ...limits, ...half() }), { stopped: true })
+  assert.deepEqual(readdirSync(path.join(b, 'output')), [])
+  assert.equal(existsSync(path.join(b, 'frames-history.json')), false)
+  assert.equal(readBackup(a), null)
+  await assert.rejects(restoreBackup({ data: b, from: a, ...limits }), /not a backup/)
+})
+
+test('troca de nomes: valor inteiro ou endereço, nunca no meio de um texto', () => {
+  const names = new Map([['a b.png', 'c d.png']])
+  assert.deepEqual(renameIn({ x: ['a b.png', 'frames://output/a%20b.png', 'veja a b.png', 'frames://output/%zz', 3, null] }, names), { x: ['c d.png', 'frames://output/c%20d.png', 'veja a b.png', 'frames://output/%zz', 3, null] })
+})
+
+test('a cópia da pasta de resultados só vem junto se for o mesmo arquivo', async t => {
+  const dir = place(t)
+  const [a, b, to, lib] = ['a', 'b', 'copia', 'lib'].map(d => path.join(dir, d))
+  fill(lib, { 'minha.png': 'imagem 1', 'outra.png': 'foto de outra coisa', 'nota.txt': 'imagem 3' })
+  fill(a, {
+    'output/1.png': 'imagem 1',
+    'output/2.png': 'imagem 2',
+    'output/3.png': 'imagem 3',
+    'output/4.png': 'imagem 4',
+    'frames-history.json': [entry('1.png', 4, { saved: path.join(lib, 'minha.png') }), entry('2.png', 3, { saved: path.join(lib, 'outra.png') }), entry('3.png', 2, { saved: path.join(lib, 'nota.txt') }), entry('4.png', 1, { saved: lib })],
+  })
+  await makeBackup({ data: a, to, version: '1' })
+  await restoreBackup({ data: b, from: to, ...limits })
+  assert.deepEqual(json(path.join(b, 'frames-history.json')).map((/** @type {any} */ e) => e.saved && path.basename(e.saved)), ['minha.png', undefined, undefined, undefined])
+})

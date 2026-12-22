@@ -26,6 +26,7 @@
     "verify:agent": "vite build && node scripts/verify-agent.mjs",
     "verify:carousel": "vite build && node scripts/verify-carousel.mjs",
     "verify:delete": "vite build && node scripts/verify-delete.mjs",
+    "verify:editor": "vite build && node scripts/verify-editor.mjs",
     "verify:text": "vite build && node scripts/verify-text.mjs",
     "verify:light": "vite build && node scripts/verify-light.mjs",
     "verify:amd": "vite build && node scripts/verify-amd.mjs",

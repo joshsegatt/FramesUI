@@ -1190,7 +1190,6 @@
   "API format (.json)": "API 形式 (.json)",
   "Only what the engine runs, for scripts and the engine API.": "エンジンが実行する部分だけ。スクリプトやエンジンの API 用です。",
   "Not downloaded from here (only .safetensors from Hugging Face): {0}. Put them in the models folder.": "ここからはダウンロードできません（Hugging Face の .safetensors のみ）：{0}。モデルフォルダーに入れてください。",
-  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Ctrl+Z undoes": "ワークフローをドロップで開く ·「/」でノード追加 · Shift + ドラッグで選択 · Ctrl+G でグループ化 · Ctrl+B でスキップ · Ctrl+M でミュート · Ctrl+Z で元に戻す",
   "This workflow uses {0} models that are not on this computer.": {
     "other": "このワークフローは、このコンピューターにないモデルを {0} 個使います。"
   },
@@ -1450,7 +1449,6 @@
   "Reload": "再読み込み",
   "The film is deleted for good. Its pictures and videos stay in the History.": "映画は完全に削除されます。画像と動画は履歴に残ります。",
   "The element is deleted for good. Its picture stays in the History.": "エレメントは完全に削除されます。画像は履歴に残ります。",
-  "The files go to the Recycle Bin, and you can restore them from there. They leave the History for good.": "ファイルはごみ箱に移動し、そこから元に戻せます。履歴からは完全に消えます。",
   "Also delete the copies in my results folder": "結果フォルダーのコピーも削除する",
   "Off: the copies stay there.": "オフ：コピーは残ります。",
   "Selection": "選択",
@@ -1481,5 +1479,80 @@
   },
   "{0} selected": {
     "other": "{0} 件を選択中"
+  },
+  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Right-click opens the menu": "ワークフローをドロップで開く ·「/」でノード追加 · Shift + ドラッグで選択 · Ctrl+G でグループ化 · Ctrl+B でスキップ · Ctrl+M でミュート · 右クリックでメニュー",
+  "A backup is already running.": "バックアップはすでに実行中です。",
+  "Not enough free space: {0} GB needed.": "空き容量が足りません。{0} GB 必要です。",
+  "The backup could not be finished: {0}": "バックアップを完了できませんでした: {0}",
+  "Choose where to put the backup": "バックアップの保存先を選択",
+  "Choose a folder outside the FramesUI data folder.": "FramesUI のデータフォルダーの外にあるフォルダーを選んでください。",
+  "Choose the backup folder": "バックアップのフォルダーを選択",
+  "This folder is not a FramesUI backup. Choose the folder whose name starts with \"FramesUI backup\".": "このフォルダーは FramesUI のバックアップではありません。名前が「FramesUI backup」で始まるフォルダーを選んでください。",
+  "Backup": "バックアップ",
+  "Back up what you made": "作ったものをバックアップ",
+  "Copies your History with the images and videos, Agent chats, carousels, films and settings to a folder you choose. Models are not included: they can be downloaded again.": "画像と動画を含む履歴、エージェントの会話、カルーセル、映画、設定を、選んだフォルダーにコピーします。モデルは含まれません。もう一度ダウンロードできます。",
+  "Restore a backup": "バックアップを復元",
+  "Adds what is in the backup to what is already here. Nothing is replaced or deleted.": "バックアップの内容を今あるものに追加します。置き換えや削除はしません。",
+  "Restore this backup?": "このバックアップを復元しますか？",
+  "Made on {0}.": "作成日時: {0}",
+  "Everything is added to what is already here, and nothing is deleted. Language and writing settings become the ones in the backup.": "すべて今あるものに追加され、何も削除されません。言語と文章の設定はバックアップのものになります。",
+  "Restore": "復元",
+  "Restore…": "復元…",
+  "Back up": "バックアップする",
+  "Everything in this backup was already here.": "このバックアップの内容はすべてすでにあります。",
+  "Restored: {0}.": "復元しました: {0}",
+  "All types": "すべての種類",
+  "Edits": "編集",
+  "Any date": "すべての日付",
+  "Today": "今日",
+  "Last 7 days": "過去 7 日間",
+  "Last 30 days": "過去 30 日間",
+  "The files go to the Recycle Bin and leave the History. Right after, you can still undo.": "ファイルはごみ箱に移動し、履歴から消えます。直後なら元に戻せます。",
+  "Type": "種類",
+  "Date": "日付",
+  "Nothing here with these filters.": "この条件に合うものはありません。",
+  "Clear filters": "絞り込みを解除",
+  "A new seed on every run. Click to keep this one.": "実行のたびに新しいシードを使います。クリックするとこのシードを保ちます。",
+  "Always this seed. Click for a new one on every run.": "常にこのシードを使います。クリックすると実行のたびに新しくなります。",
+  "New seed on every run": "実行のたびに新しいシード",
+  "Node name": "ノード名",
+  "Expand {0}": "{0} を展開",
+  "Node audio": "ノードの音声",
+  "No color": "色なし",
+  "There is no room to keep this workflow for next time. Save it to a file, or close some tabs.": "このワークフローを次回まで保持する空きがありません。ファイルに保存するか、タブをいくつか閉じてください。",
+  "You have {0} workflows open, the most there can be. Close one first.": "ワークフローを上限の {0} 個開いています。先にどれかを閉じてください。",
+  "Close “{0}”?": "「{0}」を閉じますか？",
+  "It has changes that are not in a file. They will be lost.": "ファイルに保存していない変更があります。変更は失われます。",
+  "What you already made stays in the History.": "すでに作ったものは履歴に残ります。",
+  "Paste": "貼り付け",
+  "Select all": "すべて選択",
+  "New workflow": "新しいワークフロー",
+  "Rename": "名前を変更",
+  "Collapse": "折りたたむ",
+  "Stop skipping": "スキップをやめる",
+  "Skip": "スキップ",
+  "Unmute": "ミュートを解除",
+  "Mute": "ミュート",
+  "Align to the left": "左に揃える",
+  "Align to the top": "上に揃える",
+  "Arrange in a row": "横一列に並べる",
+  "Arrange in a column": "縦一列に並べる",
+  "Open workflows": "開いているワークフロー",
+  "Not saved to a file": "ファイルに未保存",
+  "Close {0}": "{0} を閉じる",
+  "{0} results could not be brought back from the Recycle Bin.": {
+    "other": "{0} 件の結果をごみ箱から戻せませんでした。"
+  },
+  "{0} results are back in the History": {
+    "other": "{0} 件の結果を履歴に戻しました"
+  },
+  "Backup ready: {0} results, {1}.": {
+    "other": "バックアップ完了: 結果 {0} 件、{1}"
+  },
+  "{0} Agent chats": {
+    "other": "エージェントの会話 {0} 件"
+  },
+  "{0} carousels and films": {
+    "other": "カルーセルと映画 {0} 件"
   }
 }

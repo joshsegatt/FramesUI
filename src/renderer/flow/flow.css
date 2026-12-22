@@ -901,3 +901,196 @@
 .flow-need .flow-need-error {
   color: var(--danger);
 }
+
+/* Abas de fluxo, acima do editor */
+
+.flow-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  min-width: 0;
+  margin-bottom: -8px;
+  padding: 0 4px;
+}
+.flow-tab {
+  display: flex;
+  align-items: center;
+  min-width: 56px;
+  max-width: 220px;
+  border-radius: 9px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.flow-tab:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+.flow-tab[data-on] {
+  background: var(--raised);
+  box-shadow: var(--raised-shadow);
+  color: var(--text);
+}
+.flow-tab [role='tab'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 7px 4px 7px 12px;
+}
+.flow-tab span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.flow-tab i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.flow-tab-close,
+.flow-tab-new {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--text-3);
+}
+.flow-tab-close {
+  margin-right: 3px;
+}
+.flow-tab-close:hover,
+.flow-tab-new:hover {
+  background: rgb(255 255 255 / 0.09);
+  color: var(--text);
+}
+
+/* Menu do botão direito */
+
+.flow-menu.context {
+  z-index: 30;
+  width: 230px;
+  max-height: calc(100% - 16px);
+  gap: 0;
+  overflow-y: auto;
+}
+.flow-menu.context > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 10px;
+}
+.flow-menu.context kbd {
+  color: var(--text-3);
+  font: inherit;
+  font-size: 12px;
+}
+.flow-menu.context .danger {
+  color: var(--danger);
+}
+.flow-menu.context hr {
+  width: 100%;
+  height: 1px;
+  margin: 5px 0;
+  border: 0;
+  background: var(--line);
+}
+.flow-colors {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+}
+.flow-menu .flow-colors button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+}
+.flow-menu .flow-colors button:is(:hover, :focus-visible) {
+  box-shadow: 0 0 0 2px var(--pop), 0 0 0 4px var(--text);
+}
+.flow-menu .flow-colors .none {
+  background: linear-gradient(135deg, transparent 46%, var(--text-2) 46% 54%, transparent 54%);
+  box-shadow: inset 0 0 0 1.5px var(--text-2);
+}
+
+/* Nó com cor, renomeado ou recolhido; seed nova a cada execução; áudio */
+
+.fnode[data-tint] header {
+  border-radius: var(--r-m) var(--r-m) 0 0;
+  background: color-mix(in srgb, var(--tint) 45%, transparent);
+}
+.fnode[data-collapsed] header {
+  border-radius: var(--r-m);
+  box-shadow: none;
+}
+.fnode-name {
+  flex: 1;
+  min-width: 0;
+  margin: -4px 0 -4px -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  outline: 0;
+  background: var(--well);
+  box-shadow: 0 0 0 1px var(--accent);
+  font: inherit;
+  user-select: text;
+}
+.fnode-open {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: -2px 0 -2px -6px;
+  border-radius: 6px;
+  color: var(--text-2);
+}
+.fnode-open:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+.fnode-folded {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.fnode-folded .react-flow__handle {
+  --c: var(--text-3);
+}
+.fnode-seed {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.fnode-seed button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--text-3);
+}
+.fnode-seed button:hover {
+  background: rgb(255 255 255 / 0.07);
+  color: var(--text);
+}
+.fnode-seed button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.fnode-audio {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.fnode-audio audio {
+  color-scheme: dark;
+  width: 100%;
+  height: 40px;
+}

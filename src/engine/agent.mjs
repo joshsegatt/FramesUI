@@ -126,6 +126,8 @@ export const TOOLS = {
 export const KLEIN_TOOLS = /** @type {ToolName[]} */ (['edit', 'expand', 'relight', 'ref', 'text'])
 /** No máximo, preferências que a pessoa pede para o agente lembrar ("meus posts são 4:5"). */
 export const MAX_MEMORY = 12
+/** Quantas conversas ficam guardadas. */
+export const MAX_CHATS = 20
 /** No máximo, pinos numerados na imagem aberta. */
 export const MAX_PINS = 6
 /** No máximo, perguntas de volta (opções para a pessoa clicar). */

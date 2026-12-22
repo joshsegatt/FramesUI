@@ -8,6 +8,8 @@ export interface Question {
   title: string
   text: string[]
   action?: string
+  /** O que não apaga nada (restaurar um backup): botão comum em vez do vermelho. */
+  safe?: boolean
   option?: { label: string; hint?: string }
 }
 type Asked = Question & { answer: (yes: false | { option: boolean }) => void }
@@ -78,7 +80,7 @@ export function ConfirmHost() {
           <button className="btn" ref={cancel} onClick={() => done(false)}>
             {tr('Cancel')}
           </button>
-          <button className="btn danger" onClick={() => done({ option })}>
+          <button className={asked.safe ? 'btn primary' : 'btn danger'} onClick={() => done({ option })}>
             {asked.action ?? tr('Delete')}
           </button>
         </footer>

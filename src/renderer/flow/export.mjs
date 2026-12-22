@@ -11,10 +11,10 @@ import { activeInputs, inputType, nodeHeight, toPrompt } from './graph.mjs'
 
 /**
  * Valores dos campos na ordem que o editor do ComfyUI guarda: a dos campos, entrando nos revelados por cada combo dinâmico
- * logo depois dele, e com o "controle após gerar" depois de cada seed (fixo: o valor salvo é o que roda).
- * @param {InputDef[]} inputs @param {Record<string, unknown>} values
+ * logo depois dele, e com o "controle após gerar" depois de cada seed.
+ * @param {InputDef[]} inputs @param {Record<string, unknown>} values @param {string[]} [random] as seeds sorteadas a cada execução
  */
-function widgetValues(inputs, values) {
+function widgetValues(inputs, values, random = []) {
   /** @type {unknown[]} */
   const out = []
   /** @param {InputDef[]} list */
@@ -22,7 +22,7 @@ function widgetValues(inputs, values) {
     for (const input of list) {
       if (input.widget) {
         out.push(values[input.name] ?? input.widget.default)
-        if (input.widget.control) out.push('fixed')
+        if (input.widget.control) out.push(random.includes(input.name) ? 'randomize' : 'fixed')
       }
       if (input.dynamic) walk(input.dynamic[String(values[input.name] ?? input.widget?.default)] ?? [])
     }
@@ -76,13 +76,15 @@ export function toWorkflow(nodes, edges, groups, catalog) {
       type: n.type,
       pos: [Math.round(n.position.x), Math.round(n.position.y)],
       size: n.type === 'Reroute' ? [75, 26] : virtual ? [400, 160] : [300, nodeHeight(def)],
-      flags: {},
+      flags: n.collapsed ? { collapsed: true } : {},
+      ...(n.title ? { title: n.title } : {}),
+      ...(n.color ? { color: n.color, bgcolor: n.color } : {}),
       order,
       mode: n.mode === 2 || n.mode === 4 ? n.mode : 0,
       inputs,
       outputs,
       properties: n.type === 'Reroute' ? { showOutputText: false, horizontal: false } : virtual ? {} : { 'Node name for S&R': n.type },
-      widgets_values: n.type === 'Reroute' ? [] : def ? widgetValues(def.inputs, n.values) : [],
+      widgets_values: n.type === 'Reroute' ? [] : def ? widgetValues(def.inputs, n.values, n.random) : [],
     }
   })
   return {
