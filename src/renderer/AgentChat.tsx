@@ -54,7 +54,10 @@ import portrait from './assets/styles/editorial.jpg'
 import scene from './assets/styles/cinema.jpg'
 import house from './assets/styles/casa.jpg'
 import { formatLabel, lightLabel } from './Retouch'
+import { confirmDelete } from './Confirm'
+import { gbs } from './fit'
 import { newRun, STAGES, type Run } from './queue'
+import { GetModel, TEXT_MODEL_TEXT, useTextModels } from './TextModels'
 import { getLang, msg, num, tr, trn } from '../i18n.mjs'
 import { dropStep, MAX_MEMORY, MAX_PINS, TOOLS } from '../engine/agent.mjs'
 import type { AgentChatInfo, AgentInfo, AgentLive, AgentPin, AgentPlan, AgentReview, AgentStep, AgentTool, Entry, ExpandFormat } from './frames.d.ts'
@@ -290,7 +293,11 @@ interface Props {
   chats: AgentChatInfo[]
   onOpenChat: (id: string) => void
   onNewChat: () => void
-  onDeleteChat: (id: string) => void
+  /** 'all': todas. */
+  onDeleteChat: (id: string) => Promise<void>
+  /** A conversa aberta agora. */
+  chatId: string
+  setError: (text: string) => void
   /** O motor dormindo (memória livre): o Cue dorme junto. */
   asleep?: boolean
   /** Histórico do App (do mais novo): Anexar mostra os 12 mais novos sem pedir tudo de novo. */
@@ -338,7 +345,7 @@ export function liveTurns(all: AgentTurn[], ev: AgentLive): AgentTurn[] {
   })
 }
 
-export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow, goBack, openCarousel, memory, setMemory, chats, onOpenChat, onNewChat, onDeleteChat, asleep = false, history = [] }: Props) {
+export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow, goBack, openCarousel, memory, setMemory, chats, onOpenChat, onNewChat, onDeleteChat, chatId, setError, asleep = false, history = [] }: Props) {
   const [text, setText] = useState('')
   // O campo com o foco: o Cue olha para ele. Também devolve o foco quando o campo troca de lugar (do começo para o pé da conversa).
   const [focused, setFocused] = useState(false)
@@ -363,9 +370,23 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   const busy = turns.some(t => t.state === 'thinking' || t.reviewing)
   const running = turns.some(t => t.state === 'running')
 
+  // Os modelos que planejam (Ajustes > Desempenho), para trocar aqui mesmo. A escolha, ou um que acabou de baixar, muda quem pensa.
+  const models = useTextModels(setError)
+  const thinks = models.info?.inUse.agent
   useEffect(() => {
     window.api.agentInfo().then(setInfo, () => setInfo({ brain: null, sees: false, web: false }))
-  }, [])
+  }, [thinks])
+  const deleteChat = async (id: string, title: string) => {
+    const yes = await confirmDelete(
+      id === 'all'
+        ? { title: trn(chats.length, 'Delete {0} chat?', 'Delete all {0} chats?'), text: [tr('The chats are deleted for good. The images stay in the History, and what Cue remembers stays too.')] }
+        : { title: tr('Delete “{0}”?', title), text: [tr('The chat is deleted for good. Its images stay in the History.')] },
+    )
+    if (!yes) return
+    await onDeleteChat(id)
+    // A pergunta fecha o menu: ele volta para quem está apagando várias.
+    if (id !== 'all' && chats.length > 1) document.getElementById('agent-chats')?.showPopover()
+  }
 
   // Relógio de quanto está pensando: só anda enquanto pensa.
   useEffect(() => {
@@ -798,27 +819,36 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         </div>
         {chats.length > 0 && (
           <>
-            <button className="agent-ctl icon" popoverTarget="agent-chats" title={tr('Earlier chats')} aria-label={tr('Chats')}>
+            <button className="agent-ctl icon" popoverTarget="agent-chats" title={tr('Chats')} aria-label={tr('Chats')}>
               <ChatsIcon size={18} />
             </button>
             <div className="menu agent-chats" id="agent-chats" popover="auto">
               {chats.map(ch => (
-                <span key={ch.id} className="agent-chat-row">
+                <span key={ch.id} className="agent-chat-row" data-chat={ch.id} data-now={ch.id === chatId || undefined}>
                   <button
                     onClick={e => {
                       ;(e.currentTarget.closest('[popover]') as HTMLElement | null)?.hidePopover()
-                      onOpenChat(ch.id)
+                      if (ch.id !== chatId) onOpenChat(ch.id)
                     }}
                     disabled={busy || running}
                   >
                     <b>{ch.title || tr('Chat')}</b>
-                    <small>{new Date(ch.at).toLocaleString(getLang(), { dateStyle: 'short', timeStyle: 'short' })}</small>
+                    <small>
+                      {ch.id === chatId && `${tr('Open now')} · `}
+                      {new Date(ch.at).toLocaleString(getLang(), { dateStyle: 'short', timeStyle: 'short' })}
+                    </small>
                   </button>
-                  <button className="btn small icon-only" onClick={() => onDeleteChat(ch.id)} aria-label={tr('Delete chat {0}', ch.title)} title={tr('Delete')}>
+                  <button className="btn small icon-only" onClick={() => void deleteChat(ch.id, ch.title || tr('Chat'))} disabled={ch.id === chatId && (busy || running)} aria-label={tr('Delete chat {0}', ch.title)} title={tr('Delete')}>
                     <TrashIcon size={13} />
                   </button>
                 </span>
               ))}
+              {chats.length > 1 && (
+                <button className="danger agent-chats-clear" onClick={() => void deleteChat('all', '')} disabled={busy || running}>
+                  <TrashIcon size={14} />
+                  {tr('Delete all chats')}
+                </button>
+              )}
             </div>
           </>
         )}
@@ -833,7 +863,48 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
               <CaretDownIcon className="caret" size={14} weight="bold" aria-hidden="true" />
             </button>
             <div className="menu agent-model-menu" id="agent-model" popover="auto">
-              <p>{info.brain ? tr('{0} · on this computer', info.brain) : tr('No local text model yet')}</p>
+              <b>{tr('Who thinks for the Agent')}</b>
+              {models.info && (
+                <div role="radiogroup" aria-label={tr('Who thinks for the Agent')}>
+                  {/* O melhor que cabe na placa primeiro; o que passa dela, no fim. */}
+                  {[null, ...models.info.texts.filter(m => m.uses.includes('agent')).sort((a, b) => Number(models.info!.vram > 0 && models.info!.vram < a.minVram) - Number(models.info!.vram > 0 && models.info!.vram < b.minVram) || b.minVram - a.minVram)].map(m => {
+                    const id = m?.id ?? 'auto'
+                    const words = (
+                      <span>
+                        <b>
+                          {m ? m.label : tr('Automatic')}
+                          {m && <em>{gbs(m.size)}</em>}
+                        </b>
+                        <small>{m ? tr(TEXT_MODEL_TEXT[m.id]) : tr('The best model on this computer for your card.')}</small>
+                        {m && models.info!.vram > 0 && models.info!.vram < m.minVram && <small>{tr('Made for cards with {0} GB or more: on yours it runs slower.', num(m.minVram))}</small>}
+                      </span>
+                    )
+                    if (m && !m.installed && m.download)
+                      return (
+                        <div key={id} className="agent-get" data-brain={id}>
+                          {words}
+                          <GetModel name={m.download} label={m.label} models={models} />
+                        </div>
+                      )
+                    return (
+                      <label key={id} data-brain={id}>
+                        <input
+                          type="radio"
+                          name="agent-brain"
+                          value={id}
+                          // Escolhido em Ajustes um que não planeja (só escreve o Carrossel): aqui vale o automático.
+                          checked={models.info!.text === id || (id === 'auto' && !models.info!.texts.some(x => x.id === models.info!.text && x.uses.includes('agent')))}
+                          disabled={busy || running}
+                          onChange={() => void models.choose(window.api.setTextModel, id)}
+                        />
+                        {words}
+                        <CheckIcon className="tick" size={16} weight="bold" aria-hidden="true" />
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
+              <p>{tr('The same choice as in Settings: it also applies to the Carousel texts.')}</p>
               {info.sees && (
                 <p>
                   <EyeIcon size={14} aria-hidden="true" />

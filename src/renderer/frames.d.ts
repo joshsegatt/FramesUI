@@ -617,6 +617,7 @@ declare global {
   agentChat(input: { id: string }): Promise<{ id: string; turns: unknown[] } | null>
   agentChatSave(input: { id: string; title: string; turns: unknown[]; memory: string[] }): Promise<void>
   agentChatDelete(input: { id: string }): Promise<void>
+  agentChatsClear(): Promise<void>
       /** paint: PNG com branco onde mudar, ou null para a imagem toda; again: edição para refazer com outra seed. */
       edit(run: string, input: (ToolSource & { text: string; lettering?: string; paint: Uint8Array | null }) | { again: string }): Promise<Entry>
       /** Fundo novo atrás de um recorte do Histórico (Remover fundo). */
@@ -676,6 +677,19 @@ declare global {
       reveal(file: string): Promise<void>
       /** Manda o resultado para a Lixeira e devolve o histórico sem ele. */
       trash(file: string): Promise<Entry[]>
+      /** Tela que quebrou (Crash.tsx): vai para o registro local. */
+      screenError(input: { text: string }): Promise<void>
+      /** Até 50 por vez. failed: os que continuam no Histórico; kept: cópias da pasta de resultados que não saíram. */
+      trashMany(input: { files: string[]; copies: boolean }): Promise<{ failed: string[]; kept: number }>
+      /** Traz de volta o que acabou de ser apagado; missing: os que não deram para trazer da Lixeira. */
+      trashUndo(input: { files: string[] }): Promise<{ back: number; missing: number; list: Entry[] }>
+      /** null: a pessoa fechou a escolha da pasta ou parou. */
+      backupMake(): Promise<{ folder: string; results: number; bytes: number } | null>
+      backupPick(): Promise<{ at: number; results: number; chats: number; documents: number } | null>
+      backupRestore(): Promise<{ results: number; chats: number; documents: number; lang: string; setting: string } | null>
+      backupStop(): Promise<void>
+      backupOpen(): Promise<void>
+      onBackupStep(fn: (s: { done: number; total: number }) => void): () => void
       copy(file: string): Promise<void>
       /** Copia o texto pelo processo principal (a página não tem permissão de área de transferência). */
       copyText(text: string): Promise<void>
@@ -697,6 +711,8 @@ declare global {
       onRun(cb: (ev: RunEvent) => void): Unsubscribe
       onAgentRun(cb: (ev: { run: string; view: 'image' | 'video'; label: string }) => void): Unsubscribe
       onAgentDone(cb: (ev: { run: string; entries?: Entry[]; error?: string }) => void): Unsubscribe
+      /** Só depois de a página ser recarregada: resultado de um pedido feito antes. */
+      onHistoryAdded(cb: (entries: Entry[]) => void): () => void
       onAgentAsk(cb: (ask: AgentAsk) => void): Unsubscribe
       onAgentAskDone(cb: (ev: { id: string }) => void): Unsubscribe
       onAgentLinks(cb: (links: number) => void): Unsubscribe

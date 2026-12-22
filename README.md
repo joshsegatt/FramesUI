@@ -89,7 +89,7 @@ More than 270 workflows from the engine, organized by goal: create image, edit i
 
 ### History and favorites
 
-Everything you generate stays in **History**, with no limit, and you find it by a word of the text or by the model. What you star stays in **Favorites**.
+Everything you generate stays in **History**, with no limit, and you find it by a word of the text or by the model. What you star stays in **Favorites**. **Select** deletes several at once, or everything, to the Recycle Bin, and **Undo** brings them back. **Settings → General → Backup** copies all you made to a folder, to restore here or on another computer.
 
 Each result is also saved, organized, in a folder you choose (by default `Pictures\FramesUI`): images, videos and GIFs in separate folders, one per month, with the date and the start of what you asked in the file name. Turn off automatic saving to keep only what you save with the **Save** button.
 

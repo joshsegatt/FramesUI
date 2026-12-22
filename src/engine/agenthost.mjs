@@ -7,7 +7,7 @@ import path from 'node:path'
 import { shell } from 'electron'
 import { inEnglish, tr } from '../i18n.mjs'
 import { anyObject, bool, int, list, num, obj, oneOf, orNull, str } from './actions.mjs'
-import { EYES, looksForeign, makePlan, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './agent.mjs'
+import { EYES, looksForeign, makePlan, MAX_CHATS, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './agent.mjs'
 import { EDIT_TEMPLATE } from './edit.mjs'
 import { writeWhole } from './history.mjs'
 import { REF_KINDS } from './reference.mjs'
@@ -49,7 +49,6 @@ export function agentHost(deps) {
   // Conversas do Agente e o que ele lembra, no disco (<FRAMES_HOME>/data/frames-agent.json): fechar o app não apaga a conversa, e a
   // lista "Lembrar" (preferências que a pessoa pediu, como "posts em 4:5") vale para as próximas. Até MAX_CHATS conversas.
   const agentFile = path.join(data, 'frames-agent.json')
-  const MAX_CHATS = 20
   /** @returns {{ memory: string[], chats: { id: string, title: string, at: number, turns: unknown[] }[] }} */
   function readAgentData() {
     try {
@@ -88,6 +87,9 @@ export function agentHost(deps) {
     const d = readAgentData()
     writeWhole(agentFile, JSON.stringify({ memory: d.memory, chats: d.chats.filter(x => x.id !== id) }))
   })
+  action('frames:agent-chats-clear', { name: 'agent.chats-clear', description: 'Delete every saved agent chat (the images and what the agent remembers stay).', risk: 'destructive', ui: true, input: obj() }, () =>
+    writeWhole(agentFile, JSON.stringify({ memory: readAgentData().memory, chats: [] })),
+  )
   // Ajustes lê sem acordar o motor.
   action('frames:agent-web', { name: 'agent.web-status', description: 'Whether the agent may look things up on Wikipedia.', risk: 'read', ui: true, input: obj() }, () => readSettings().agentWeb)
   action('frames:set-agent-web', { name: 'agent.web', description: 'Let the agent look things up on Wikipedia, or not.', risk: 'system', ui: true, args: ['on'], input: obj({ on: bool }) }, ({ on }) => {

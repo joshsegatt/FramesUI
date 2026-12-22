@@ -774,7 +774,6 @@
   "Checking the result": "Prüft das Ergebnis",
   "Checked the result": "Hat das Ergebnis geprüft",
   "Could not check the result": "Konnte das Ergebnis nicht prüfen",
-  "{0} · on this computer": "{0} · auf diesem Computer",
   "No local text model yet": "Noch kein lokales Textmodell",
   "Sees the open image and checks the results": "Sieht das geöffnete Bild und prüft die Ergebnisse",
   "Sees images": "Sieht Bilder",
@@ -1010,7 +1009,6 @@
   "Forget: {0}": "Vergessen: {0}",
   "Forget": "Vergessen",
   "Nothing yet. Say “remember that my posts are 4:5” and the agent keeps it for the next requests.": "Noch nichts. Sag „merk dir, dass meine Posts 4:5 sind“, und der Agent behält es für die nächsten Anfragen.",
-  "Earlier chats": "Frühere Chats",
   "Chats": "Chats",
   "Chat": "Chat",
   "Delete chat {0}": "Chat {0} löschen",
@@ -1211,7 +1209,6 @@
   "API format (.json)": "API-Format (.json)",
   "Only what the engine runs, for scripts and the engine API.": "Nur was die Engine ausführt, für Skripte und die Engine-API.",
   "Not downloaded from here (only .safetensors from Hugging Face): {0}. Put them in the models folder.": "Nicht von hier ladbar (nur .safetensors von Hugging Face): {0}. Lege sie in den Modellordner.",
-  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Ctrl+Z undoes": "Workflow ablegen zum Öffnen · „/“ fügt einen Knoten hinzu · Umschalt + Ziehen wählt aus · Strg+G gruppiert · Strg+B überspringt · Strg+M schaltet stumm · Strg+Z macht rückgängig",
   "This workflow uses {0} models that are not on this computer.": {
     "one": "Dieser Workflow nutzt {0} Modell, das auf diesem Computer fehlt.",
     "other": "Dieser Workflow nutzt {0} Modelle, die auf diesem Computer fehlen."
@@ -1459,5 +1456,137 @@
   "Follows the prompt best in our tests, and takes a few seconds more. Prompts with text in quotes stay with the translation model, which gets letters right more often.": "Folgte dem Prompt in unseren Tests am besten und braucht ein paar Sekunden länger. Prompts mit Text in Anführungszeichen bleiben beim Übersetzungsmodell, das Buchstaben öfter richtig trifft.",
   "Made for cards with {0} GB or more: on yours it runs slower.": "Für Karten mit {0} GB oder mehr gedacht: Auf deiner läuft es langsamer.",
   "In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.": "Jetzt aktiv: {0} im Agenten, {1} im Karussell, {2} in Studio.",
-  "In use when Improve prompt is on: {0}.": "Aktiv, wenn „Prompt verbessern“ an ist: {0}."
+  "In use when Improve prompt is on: {0}.": "Aktiv, wenn „Prompt verbessern“ an ist: {0}.",
+  "The chats are deleted for good. The images stay in the History, and what Cue remembers stays too.": "Die Chats werden endgültig gelöscht. Die Bilder bleiben im Verlauf, und was Cue sich merkt, bleibt auch.",
+  "Delete “{0}”?": "„{0}“ löschen?",
+  "The chat is deleted for good. Its images stay in the History.": "Der Chat wird endgültig gelöscht. Seine Bilder bleiben im Verlauf.",
+  "Open now": "Jetzt offen",
+  "Delete all chats": "Alle Chats löschen",
+  "Who thinks for the Agent": "Wer für den Agenten denkt",
+  "The same choice as in Settings: it also applies to the Carousel texts.": "Dieselbe Auswahl wie in den Einstellungen: Sie gilt auch für die Texte im Karussell.",
+  "The carousel is deleted for good. Its images stay in the History.": "Das Karussell wird endgültig gelöscht. Seine Bilder bleiben im Verlauf.",
+  "This screen stopped working": "Diese Ansicht funktioniert nicht mehr",
+  "Your images and chats are safe. Reload to go on: what is being generated continues and shows up in the History.": "Deine Bilder und Chats sind sicher. Lade neu, um weiterzumachen: Was gerade erzeugt wird, läuft weiter und erscheint im Verlauf.",
+  "Reload": "Neu laden",
+  "The film is deleted for good. Its pictures and videos stay in the History.": "Der Film wird endgültig gelöscht. Seine Bilder und Videos bleiben im Verlauf.",
+  "The element is deleted for good. Its picture stays in the History.": "Das Element wird endgültig gelöscht. Sein Bild bleibt im Verlauf.",
+  "Also delete the copies in my results folder": "Auch die Kopien in meinem Ergebnisordner löschen",
+  "Off: the copies stay there.": "Aus: Die Kopien bleiben dort.",
+  "Selection": "Auswahl",
+  "Deleting {0} of {1}…": "{0} von {1} gelöscht…",
+  "Click the images you want to select": "Klicke auf die Bilder, die du auswählen willst",
+  "Clear selection": "Auswahl aufheben",
+  "Select all ({0})": "Alle auswählen ({0})",
+  "Delete all {0} chats?": {
+    "one": "{0} Chat löschen?",
+    "other": "Alle {0} Chats löschen?"
+  },
+  "{0} results could not be deleted. They may be open in another program.": {
+    "one": "{0} Ergebnis konnte nicht gelöscht werden. Vielleicht ist es in einem anderen Programm geöffnet.",
+    "other": "{0} Ergebnisse konnten nicht gelöscht werden. Vielleicht sind sie in einem anderen Programm geöffnet."
+  },
+  "{0} copies in your results folder could not be deleted.": {
+    "one": "{0} Kopie in deinem Ergebnisordner konnte nicht gelöscht werden.",
+    "other": "{0} Kopien in deinem Ergebnisordner konnten nicht gelöscht werden."
+  },
+  "{0} results moved to the Recycle Bin": {
+    "one": "{0} Ergebnis in den Papierkorb verschoben",
+    "other": "{0} Ergebnisse in den Papierkorb verschoben"
+  },
+  "Delete {0} results?": {
+    "one": "{0} Ergebnis löschen?",
+    "other": "{0} Ergebnisse löschen?"
+  },
+  "{0} of them are favorites.": {
+    "one": "{0} davon ist ein Favorit.",
+    "other": "{0} davon sind Favoriten."
+  },
+  "{0} of them are part of a carousel or film, which will be left without them.": {
+    "one": "{0} davon gehört zu einem Karussell oder Film und fehlt dort dann.",
+    "other": "{0} davon gehören zu einem Karussell oder Film und fehlen dort dann."
+  },
+  "{0} selected": {
+    "one": "{0} ausgewählt",
+    "other": "{0} ausgewählt"
+  },
+  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Right-click opens the menu": "Workflow ablegen zum Öffnen · „/“ fügt einen Knoten hinzu · Umschalt + Ziehen wählt aus · Strg+G gruppiert · Strg+B überspringt · Strg+M schaltet stumm · Rechtsklick öffnet das Menü",
+  "A backup is already running.": "Es läuft bereits eine Sicherung.",
+  "Not enough free space: {0} GB needed.": "Nicht genug freier Speicherplatz: {0} GB nötig.",
+  "The backup could not be finished: {0}": "Die Sicherung konnte nicht abgeschlossen werden: {0}",
+  "Choose where to put the backup": "Speicherort für die Sicherung wählen",
+  "Choose a folder outside the FramesUI data folder.": "Wähle einen Ordner außerhalb des Datenordners von FramesUI.",
+  "Choose the backup folder": "Sicherungsordner wählen",
+  "This folder is not a FramesUI backup. Choose the folder whose name starts with \"FramesUI backup\".": "Dieser Ordner ist keine FramesUI-Sicherung. Wähle den Ordner, dessen Name mit „FramesUI backup“ beginnt.",
+  "Backup": "Sicherung",
+  "Back up what you made": "Deine Arbeit sichern",
+  "Copies your History with the images and videos, Agent chats, carousels, films and settings to a folder you choose. Models are not included: they can be downloaded again.": "Kopiert deinen Verlauf mit Bildern und Videos, Agent-Chats, Karussells, Filme und Einstellungen in einen Ordner deiner Wahl. Modelle sind nicht dabei: Sie lassen sich erneut herunterladen.",
+  "Restore a backup": "Sicherung wiederherstellen",
+  "Adds what is in the backup to what is already here. Nothing is replaced or deleted.": "Fügt den Inhalt der Sicherung zu dem hinzu, was schon da ist. Nichts wird ersetzt oder gelöscht.",
+  "Restore this backup?": "Diese Sicherung wiederherstellen?",
+  "Made on {0}.": "Erstellt am {0}.",
+  "Everything is added to what is already here, and nothing is deleted. Language and writing settings become the ones in the backup.": "Alles wird zum Vorhandenen hinzugefügt, nichts wird gelöscht. Sprache und Texteinstellungen werden aus der Sicherung übernommen.",
+  "Restore": "Wiederherstellen",
+  "Restore…": "Wiederherstellen…",
+  "Back up": "Sichern",
+  "Everything in this backup was already here.": "Alles aus dieser Sicherung war schon da.",
+  "Restored: {0}.": "Wiederhergestellt: {0}.",
+  "All types": "Alle Typen",
+  "Edits": "Bearbeitungen",
+  "Any date": "Jedes Datum",
+  "Today": "Heute",
+  "Last 7 days": "Letzte 7 Tage",
+  "Last 30 days": "Letzte 30 Tage",
+  "The files go to the Recycle Bin and leave the History. Right after, you can still undo.": "Die Dateien kommen in den Papierkorb und verschwinden aus dem Verlauf. Direkt danach kannst du es noch rückgängig machen.",
+  "Type": "Typ",
+  "Date": "Datum",
+  "Nothing here with these filters.": "Nichts mit diesen Filtern.",
+  "Clear filters": "Filter zurücksetzen",
+  "A new seed on every run. Click to keep this one.": "Bei jedem Lauf ein neuer Seed. Klicken, um diesen zu behalten.",
+  "Always this seed. Click for a new one on every run.": "Immer dieser Seed. Klicken für einen neuen bei jedem Lauf.",
+  "New seed on every run": "Neuer Seed bei jedem Lauf",
+  "Node name": "Name des Nodes",
+  "Expand {0}": "{0} ausklappen",
+  "Node audio": "Audio des Nodes",
+  "No color": "Keine Farbe",
+  "There is no room to keep this workflow for next time. Save it to a file, or close some tabs.": "Es ist kein Platz, um diesen Workflow für das nächste Mal zu behalten. Speichere ihn in einer Datei oder schließe einige Tabs.",
+  "You have {0} workflows open, the most there can be. Close one first.": "Du hast {0} Workflows geöffnet, mehr geht nicht. Schließe zuerst einen.",
+  "Close “{0}”?": "„{0}“ schließen?",
+  "It has changes that are not in a file. They will be lost.": "Es gibt Änderungen, die in keiner Datei stehen. Sie gehen verloren.",
+  "What you already made stays in the History.": "Was du bereits erstellt hast, bleibt im Verlauf.",
+  "Paste": "Einfügen",
+  "Select all": "Alles auswählen",
+  "New workflow": "Neuer Workflow",
+  "Rename": "Umbenennen",
+  "Collapse": "Einklappen",
+  "Stop skipping": "Nicht mehr überspringen",
+  "Skip": "Überspringen",
+  "Unmute": "Stummschaltung aufheben",
+  "Mute": "Stummschalten",
+  "Align to the left": "Links ausrichten",
+  "Align to the top": "Oben ausrichten",
+  "Arrange in a row": "In einer Reihe anordnen",
+  "Arrange in a column": "In einer Spalte anordnen",
+  "Open workflows": "Geöffnete Workflows",
+  "Not saved to a file": "Nicht in einer Datei gespeichert",
+  "Close {0}": "{0} schließen",
+  "{0} results could not be brought back from the Recycle Bin.": {
+    "one": "{0} Ergebnis konnte nicht aus dem Papierkorb zurückgeholt werden.",
+    "other": "{0} Ergebnisse konnten nicht aus dem Papierkorb zurückgeholt werden."
+  },
+  "{0} results are back in the History": {
+    "one": "{0} Ergebnis ist wieder im Verlauf",
+    "other": "{0} Ergebnisse sind wieder im Verlauf"
+  },
+  "Backup ready: {0} results, {1}.": {
+    "one": "Sicherung fertig: {0} Ergebnis, {1}.",
+    "other": "Sicherung fertig: {0} Ergebnisse, {1}."
+  },
+  "{0} Agent chats": {
+    "one": "{0} Agent-Chat",
+    "other": "{0} Agent-Chats"
+  },
+  "{0} carousels and films": {
+    "one": "{0} Karussell oder Film",
+    "other": "{0} Karussells und Filme"
+  }
 }

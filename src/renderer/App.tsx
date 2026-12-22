@@ -50,7 +50,7 @@ import { Showcase } from './Showcase'
 import { Templates } from './Templates'
 import { Extensions } from './Extensions'
 import { Models } from './Models'
-import { facts, Gallery, inputSrc, modelLabel, src, Thumb } from './Gallery'
+import { type DeleteMany, facts, Gallery, inputSrc, modelLabel, src, Thumb } from './Gallery'
 import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { awayFrom, backTo, NO_AWAY, newRun, onRunEvent, runShare, runState, STAGES, type Away, type Run } from './queue'
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
@@ -69,6 +69,7 @@ import { AgentChat, keptTurns, liveTurns, restoreTurns, type AgentTurn } from '.
 import { BackdropMenu, ExpandIcon, ExpandMenu, openMenu, RelightIcon, RelightMenu } from './Retouch'
 import { changedView } from './changed'
 import { AgentAsks } from './Agents'
+import { ConfirmHost } from './Confirm'
 import { Settings } from './Settings'
 import { FileButton } from './FileButton'
 import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, Light, LightFrom, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
@@ -339,6 +340,15 @@ export function App() {
   const [copied, setCopied] = useState(false)
   // Aviso curto no pé da tela (o menu que pediu já fechou): "Imagem copiada".
   const [toast, setToast] = useState('')
+  // O que falhou fora do palco (Histórico, Agente): fica na tela até a pessoa fechar. O `error` só aparece no palco.
+  const [alarm, setAlarm] = useState('')
+  // Desfazer a última exclusão: fica um tempo na tela, e a exclusão seguinte toma o lugar.
+  const [undo, setUndo] = useState<{ files: string[]; busy?: boolean } | null>(null)
+  useEffect(() => {
+    if (!undo || undo.busy) return
+    const t = setTimeout(() => setUndo(null), 15_000)
+    return () => clearTimeout(t)
+  }, [undo])
   // Aviso de fim para o leitor de tela (a linha de status só fala no começo, a cada 25% e no fim).
   const [announce, setAnnounce] = useState('')
   // Excluir pede confirmação no próprio rodapé do resultado.
@@ -531,6 +541,7 @@ export function App() {
       // Geração pedida por um agente (MCP): entra na fila como as da janela, sem tirar a pessoa do que ela está vendo.
       window.api.onAgentRun(ev => setRuns(list => [...list, newRun(ev.run, ev.view, ev.label)])),
       window.api.onAgentDone(ev => agentDoneRef.current(ev)),
+      window.api.onHistoryAdded(addSaved),
       window.api.onOpen(e => openRef.current(e)),
     ]
     window.api.updateState().then(u => u && setUpdate(u)).catch(() => {})
@@ -1265,6 +1276,24 @@ export function App() {
     }
   }
 
+  async function undoTrash() {
+    if (!undo || undo.busy) return
+    setUndo({ ...undo, busy: true })
+    try {
+      const r = await window.api.trashUndo({ files: undo.files })
+      setHistory(r.list)
+      if (r.missing) setAlarm(trn(r.missing, '{0} result could not be brought back from the Recycle Bin.', '{0} results could not be brought back from the Recycle Bin.'))
+      if (r.back) {
+        setToast(trn(r.back, '{0} result is back in the History', '{0} results are back in the History'))
+        setTimeout(() => setToast(''), 3000)
+      }
+    } catch (err) {
+      setAlarm(message(err))
+    } finally {
+      setUndo(null)
+    }
+  }
+
   // Manda o resultado para a Lixeira do Windows (dá para recuperar de lá) e tira do histórico.
   async function trash(entry: Entry) {
     setConfirmTrash(false)
@@ -1277,6 +1306,7 @@ export function App() {
       // O vídeo sai da página antes de pedir: espera a tela desenhar sem ele.
       await new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)))
       setHistory(await window.api.trash(entry.file))
+      setUndo({ files: [entry.file] })
     } catch (err) {
       setShown(before)
       setError(message(err))
@@ -1284,6 +1314,46 @@ export function App() {
       setTrashing(list => list.filter(f => f !== entry.file))
     }
   }
+
+  // Vários de uma vez (Selecionar, no Histórico e nos Favoritos), em partes. Saem da tela antes, como o de um só; o que não deu para
+  // apagar volta com a lista do disco.
+  const trashMany = useCallback<DeleteMany>(async (entries, copies, step) => {
+    const files = entries.map(e => e.file)
+    const going = new Set(files)
+    const drop = (c: Entry | null) => (c && going.has(c.file) ? null : c)
+    setAlarm('')
+    setShown(s => ({ image: drop(s.image), video: drop(s.video) }))
+    setAgentOpen(drop)
+    setHistory(h => h.filter(e => !going.has(e.file)))
+    const gone: string[] = []
+    let failed = 0
+    let kept = 0
+    try {
+      await new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)))
+      for (let i = 0; i < files.length; i += 20) {
+        const part = files.slice(i, i + 20)
+        const r = await window.api.trashMany({ files: part, copies })
+        failed += r.failed.length
+        kept += r.kept
+        gone.push(...part.filter(f => !r.failed.includes(f)))
+        if (!step(Math.min(files.length, i + 20))) break
+      }
+      if (failed || kept)
+        setAlarm(
+          [
+            failed && trn(failed, '{0} result could not be deleted. It may be open in another program.', '{0} results could not be deleted. They may be open in another program.'),
+            kept && trn(kept, '{0} copy in your results folder could not be deleted.', '{0} copies in your results folder could not be deleted.'),
+          ]
+            .filter(Boolean)
+            .join(' '),
+        )
+    } catch (err) {
+      setAlarm(message(err))
+    } finally {
+      await window.api.history().then(setHistory, () => {})
+    }
+    if (gone.length) setUndo({ files: gone })
+  }, [])
 
   // Abre um fluxo pronto no modo simples (aba Imagem ou Vídeo). Com request: volta as configurações de um resultado.
   async function openApp(name: string, request?: Extract<SavedParams, { kind: 'app' }>['request']) {
@@ -2217,6 +2287,24 @@ export function App() {
       }}
     >
       <AgentAsks />
+      <ConfirmHost />
+      {alarm && (
+        <div className="toast alarm" role="alert">
+          <span>{alarm}</span>
+          <button className="btn small" onClick={() => setAlarm('')}>
+            {tr('Close')}
+          </button>
+        </div>
+      )}
+      {undo && !toast && (
+        <div className="toast undo" role="status">
+          <Icon>{icons.check}</Icon>
+          <span>{trn(undo.files.length, '{0} result moved to the Recycle Bin', '{0} results moved to the Recycle Bin')}</span>
+          <button className="btn small" onClick={() => void undoTrash()} disabled={undo.busy} aria-busy={undo.busy}>
+            {tr('Undo')}
+          </button>
+        </div>
+      )}
       {toast && (
         <div className="toast" role="status">
           <Icon>{icons.check}</Icon>
@@ -2520,7 +2608,8 @@ export function App() {
             }}
             memory={agentMemory}
             setMemory={setAgentMemory}
-            chats={agentChats.filter(x => x.id !== agentChatId)}
+            chats={agentChats}
+            chatId={agentChatId}
             onOpenChat={id =>
               void window.api.agentChat({ id }).then(ch => {
                 if (!ch) return
@@ -2532,7 +2621,20 @@ export function App() {
               setAgentChatId(crypto.randomUUID())
               setAgentTurns([])
             }}
-            onDeleteChat={id => void window.api.agentChatDelete({ id }).then(() => setAgentChats(all => all.filter(x => x.id !== id)))}
+            // Apagar a conversa aberta começa outra antes: senão a gravação de cada mudança a traria de volta.
+            onDeleteChat={async id => {
+              if (id === agentChatId || id === 'all') {
+                setAgentChatId(crypto.randomUUID())
+                setAgentTurns([])
+              }
+              try {
+                await (id === 'all' ? window.api.agentChatsClear() : window.api.agentChatDelete({ id }))
+                setAgentChats(all => (id === 'all' ? [] : all.filter(x => x.id !== id)))
+              } catch (err) {
+                setAlarm(message(err))
+              }
+            }}
+            setError={setAlarm}
           />
         ) : view === 'carousel' ? (
           <Carousel
@@ -2596,9 +2698,9 @@ export function App() {
             )}
           </div>
         ) : view === 'history' ? (
-          <Gallery key="history" title={tr('History')} list={history} empty={tr('Nothing generated yet. The images you create show up here.')} onOpen={openEntry} />
+          <Gallery key="history" title={tr('History')} list={history} empty={tr('Nothing generated yet. The images you create show up here.')} onOpen={openEntry} onDelete={trashMany} />
         ) : view === 'favorites' ? (
-          <Gallery key="favorites" title={tr('Favorites')} list={favorites} empty={tr('Mark an image with the star and it stays saved here.')} onOpen={openEntry} />
+          <Gallery key="favorites" title={tr('Favorites')} list={favorites} empty={tr('Mark an image with the star and it stays saved here.')} onOpen={openEntry} onDelete={trashMany} />
         ) : view === 'extensions' ? (
           <Extensions boot={boot} onBoot={setBoot} focus={extFocus} onFocusDone={() => setExtFocus(null)} />
         ) : view === 'settings' ? (
@@ -2617,6 +2719,15 @@ export function App() {
             error={error}
             setError={setError}
             diagButton={diagButton}
+            onRestored={now => {
+              // O que veio do backup aparece sem reabrir o app; a memória entra aqui para a próxima gravação da conversa não a desfazer.
+              setLang(now.lang)
+              document.documentElement.lang = now.lang
+              setLangSetting(now.setting)
+              void window.api.history().then(setHistory, () => {})
+              void window.api.agentChats().then(d => (setAgentMemory(d.memory), setAgentChats(d.chats)), () => {})
+              void window.api.translator().then(setTranslate, () => {})
+            }}
           />
         ) : view === 'models' ? (
           <Models

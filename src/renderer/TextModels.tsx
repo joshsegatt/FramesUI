@@ -23,7 +23,8 @@ export const TEXT_MODEL_ROWS = [
 
 const message = (err: unknown) => String(err instanceof Error ? err.message : err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
-export function TextModels({ showText, showPrompt, setError }: { showText: boolean; showPrompt: boolean; setError: (text: string) => void }) {
+/** A lista, os downloads em andamento e a escolha: o mesmo estado para Ajustes e para o menu do Agente. */
+export function useTextModels(setError: (text: string) => void) {
   const [info, setInfo] = useState<Info | null>(null)
   const [dl, setDl] = useState<Record<string, Downloading | null>>({})
   // Download que parou (ou foi cancelado): o motivo na linha do modelo, porque o aviso do topo da página pode estar fora da vista.
@@ -45,10 +46,9 @@ export function TextModels({ showText, showPrompt, setError }: { showText: boole
     return () => ((mounted.current = false), off())
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!info) return null
   const choose = (set: (id: string) => Promise<void>, id: string) => {
     setError('')
-    void set(id).then(load, err => setError(message(err)))
+    return set(id).then(load, err => setError(message(err)))
   }
   const download = (name: string) => {
     setStopped(({ [name]: _, ...rest }) => rest)
@@ -59,6 +59,33 @@ export function TextModels({ showText, showPrompt, setError }: { showText: boole
       setStopped(s => ({ ...s, [name]: message(err) }))
     })
   }
+  return { info, dl, stopped, choose, download }
+}
+
+/** Baixar no lugar do rádio: o andamento, o motivo de ter parado e o botão. */
+export function GetModel({ name, label, models: { dl, stopped, download } }: { name: string; label: string; models: ReturnType<typeof useTextModels> }) {
+  const going = name in dl
+  return (
+      <span className="set-get">
+        {going && <small role="status">{dl[name] ? downloadText(dl[name]!) : tr('Starting the download…')}</small>}
+        {!going && stopped[name] && <small role="alert">{stopped[name]}</small>}
+        {going ? (
+          <button className="btn small" onClick={() => void window.api.cancelDownload(name)}>
+            {tr('Cancel')}
+          </button>
+        ) : (
+          <button className="btn small" onClick={() => download(name)} aria-label={tr('Download {0}', label)}>
+            {tr('Download')}
+          </button>
+        )}
+      </span>
+  )
+}
+
+export function TextModels({ showText, showPrompt, setError }: { showText: boolean; showPrompt: boolean; setError: (text: string) => void }) {
+  const models = useTextModels(setError)
+  const { info, choose } = models
+  if (!info) return null
   const heavy = (m: TextModelRow) => info.vram > 0 && info.vram < m.minVram
 
   const option = (group: string, id: string, label: string, text: string, now: string, set: (id: string) => Promise<void>, m?: TextModelRow) => {
@@ -73,29 +100,15 @@ export function TextModels({ showText, showPrompt, setError }: { showText: boole
       </span>
     )
     if (m && !m.installed && m.download) {
-      const name = m.download
-      const going = name in dl
       return (
         <div key={id} className="set-row" data-model={id}>
           {words}
-          <span className="set-get">
-            {going && <small role="status">{dl[name] ? downloadText(dl[name]!) : tr('Starting the download…')}</small>}
-            {!going && stopped[name] && <small role="alert">{stopped[name]}</small>}
-            {going ? (
-              <button className="btn small" onClick={() => void window.api.cancelDownload(name)}>
-                {tr('Cancel')}
-              </button>
-            ) : (
-              <button className="btn small" onClick={() => download(name)} aria-label={tr('Download {0}', label)}>
-                {tr('Download')}
-              </button>
-            )}
-          </span>
+          <GetModel name={m.download} label={label} models={models} />
         </div>
       )
     }
     return (
-      <button key={id} className="set-row" role="radio" data-model={id} data-group={group} aria-checked={now === id} onClick={() => choose(set, id)}>
+      <button key={id} className="set-row" role="radio" data-model={id} data-group={group} aria-checked={now === id} onClick={() => void choose(set, id)}>
         {words}
         <i className="set-radio" aria-hidden="true" />
       </button>

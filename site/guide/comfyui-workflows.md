@@ -15,7 +15,9 @@ Drag it into the **Workflow** tab, or press <kbd>Ctrl</kbd> + <kbd>O</kbd>. Thes
 - a `.png` image made in ComfyUI, with the workflow inside;
 - a `.frames` file.
 
-Subgraphs open as normal nodes. Notes, reroutes and skipped or muted nodes open as they were.
+Subgraphs open as normal nodes. Notes, reroutes and skipped or muted nodes open as they were, and so do the names and colors you gave to nodes, collapsed nodes and seeds set to `randomize`.
+
+If the open workflow has changes, the file opens in a new tab.
 
 ## If nodes are missing
 

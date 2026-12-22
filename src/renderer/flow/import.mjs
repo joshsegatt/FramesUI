@@ -2,6 +2,7 @@
 // Abrir fluxos: formato do Frames, fluxo do editor do ComfyUI (.json, com subgrafos) e pedido de API do ComfyUI,
 // inclusive embutidos numa imagem .png. Puro e sem Buffer, para rodar no navegador e nos testes.
 import { defaultValues, fromPrompt, layout } from './graph.mjs'
+import { lookOf } from './look.mjs'
 import { tr, trn } from '../../i18n.mjs'
 
 /** @typedef {import('./graph.mjs').Catalog} Catalog */
@@ -82,7 +83,7 @@ export function readFlowFile(name, bytes) {
 
 /**
  * @typedef {{ id: string, origin_id: string, origin_slot: number, target_id: string, target_slot: number, type?: string }} Link
- * @typedef {{ id: string, type: string, pos?: any, mode?: number, inputs?: { name: string, type?: string, link?: unknown }[],
+ * @typedef {{ id: string, type: string, title?: string, color?: string, flags?: { collapsed?: boolean }, pos?: any, mode?: number, inputs?: { name: string, type?: string, link?: unknown }[],
  *   outputs?: { name: string, type?: string }[], widgets_values?: unknown, properties?: any, overrides?: Record<string, unknown> }} UiNode
  */
 
@@ -212,6 +213,8 @@ export function fromWorkflow(workflow, catalog) {
     if (!def) missing.add(n.type)
     /** @type {Record<string, unknown>} */
     const values = def ? defaultValues(def) : {}
+    /** Seeds que o ComfyUI sorteia a cada execução. @type {string[]} */
+    const random = []
     if (def && n.widgets_values && typeof n.widgets_values === 'object') {
       if (Array.isArray(n.widgets_values)) {
         // Na ordem dos campos, entrando nos campos revelados por cada combo dinâmico logo depois dele.
@@ -223,7 +226,7 @@ export function fromWorkflow(workflow, catalog) {
           for (const input of list) {
             if (input.widget && i < wv.length) {
               values[input.name] = wv[i++]
-              if (input.widget.control) i++
+              if (input.widget.control && wv[i++] === 'randomize') random.push(input.name)
             }
             if (input.dynamic) walk(input.dynamic[String(values[input.name] ?? input.widget?.default)] ?? [])
           }
@@ -238,10 +241,14 @@ export function fromWorkflow(workflow, catalog) {
     // saída. Prompts e nomes de modelo ficam como estão.
     if (typeof values.filename_prefix === 'string') values.filename_prefix = (values.filename_prefix.split(/[\\/]/).pop() || 'Frames').replace(/ComfyUI/g, 'Frames')
     const pos = Array.isArray(n.pos) ? n.pos : n.pos ? [n.pos[0], n.pos[1]] : [0, 0]
+    // O nome só quando a pessoa trocou: o padrão aparece traduzido.
+    const plain = !!def?.virtual || n.type === 'Reroute'
+    const named = typeof n.title === 'string' && n.title !== n.type && n.title !== def?.title && !plain ? n.title.replace(/ComfyUI/g, 'FramesUI') : undefined
+    const look = lookOf({ title: named, color: n.color, collapsed: !!n.flags?.collapsed && !plain, random })
     const mode = n.mode === 2 || n.mode === 4 ? { mode: n.mode } : {}
     // Nó que o motor não tem: guarda os tipos das portas do arquivo (pulado, ele ainda liga a entrada à saída do mesmo tipo).
     const io = def ? {} : { io: { inputs: Object.fromEntries((n.inputs ?? []).filter(i => i.name).map(i => [i.name, String(i.type ?? '*')])), outputs: (n.outputs ?? []).map(o => String(o.type ?? '*')) } }
-    return { id: String(n.id), type: n.type, position: { x: Number(pos[0]) || 0, y: Number(pos[1]) || 0 }, values, ...mode, ...io }
+    return { id: String(n.id), type: n.type, position: { x: Number(pos[0]) || 0, y: Number(pos[1]) || 0 }, values, ...mode, ...io, ...look }
   })
 
   const byId = new Map(ui.map(n => [n.id, n]))
@@ -283,7 +290,8 @@ export function importFlow(json, catalog) {
   const data = /** @type {any} */ (json)
   if (data?.format === FRAMES_FORMAT && Array.isArray(data.nodes) && Array.isArray(data.edges)) {
     const missing = [...new Set(data.nodes.map((/** @type {FlowNode} */ n) => n.type).filter((/** @type {string} */ t) => !(t in catalog)))]
-    return { nodes: data.nodes, edges: data.edges, groups: cleanGroups(data.groups), warnings: missing.length ? [tr('The installed engine does not have: {0}.', missing.join(', '))] : [], kind: 'frames' }
+    const nodes = data.nodes.map((/** @type {any} */ { title, color, collapsed, random, ...n }) => ({ ...n, ...lookOf({ title, color, collapsed, random }) }))
+    return { nodes, edges: data.edges, groups: cleanGroups(data.groups), warnings: missing.length ? [tr('The installed engine does not have: {0}.', missing.join(', '))] : [], kind: 'frames' }
   }
   if (Array.isArray(data?.nodes)) return fromWorkflow(data, catalog)
   const values = data && typeof data === 'object' ? Object.values(data) : []

@@ -1,0 +1,179 @@
+/* A confirmação antes de apagar (Confirm.tsx), a tela que quebrou (Crash.tsx) e a barra de seleção do Histórico (Gallery.tsx). */
+.btn.danger {
+  background: color-mix(in srgb, var(--danger) 16%, var(--panel));
+  color: var(--danger);
+}
+.btn.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 26%, var(--panel));
+}
+.confirm-box {
+  margin: auto;
+  width: min(440px, calc(100vw - 48px));
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-l);
+  background: var(--pop);
+  box-shadow: var(--pop-shadow);
+  color: var(--text);
+}
+.confirm-box::backdrop {
+  background: rgb(8 9 11 / 0.6);
+}
+.confirm-box > div {
+  display: grid;
+  gap: 14px;
+  padding: 22px;
+}
+.confirm-box h2 {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.confirm-box p {
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.confirm-box p + p {
+  margin-top: 6px;
+}
+.confirm-box label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--r-s);
+  background: var(--panel);
+  font-size: 14px;
+  cursor: pointer;
+}
+.confirm-box label input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+.confirm-box label small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+.confirm-box footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.crash {
+  display: grid;
+  gap: 14px;
+  place-content: center;
+  justify-items: start;
+  max-width: 520px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 24px;
+}
+.crash p {
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.crash code {
+  color: var(--text-3);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.gallery-select {
+  align-self: center;
+}
+.gallery > header:not(:has(.tpl-search)) .gallery-select {
+  margin-left: auto;
+}
+.gallery-bar {
+  position: sticky;
+  z-index: 3;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 16px;
+  border-radius: var(--r-m);
+  background: var(--pop);
+  box-shadow: var(--pop-shadow);
+}
+.gallery-bar b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.gallery-bar .grow {
+  flex: 1;
+}
+.tiles button[aria-pressed] {
+  position: relative;
+}
+.tiles button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.tile-check {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  left: 16px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 99px;
+  background: rgb(12 13 16 / 0.72);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.75);
+  color: transparent;
+}
+[aria-pressed='true'] > .tile-check {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--accent-ink);
+}
+/* O que falhou fora do palco: no lugar do aviso curto, mas fica até a pessoa fechar. */
+.toast.alarm {
+  bottom: 76px;
+  max-width: min(640px, calc(100vw - 48px));
+  color: var(--danger);
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+
+/* Desfazer a exclusão: o aviso que se clica. */
+.toast.undo {
+  padding: 6px 6px 6px 14px;
+  pointer-events: auto;
+}
+.toast.undo .btn {
+  margin-left: 6px;
+}
+
+/* Filtros do Histórico e dos Favoritos */
+.gallery-filters {
+  display: flex;
+  align-self: center;
+}
+.field .gallery-filter {
+  align-items: center;
+  width: auto;
+  height: var(--control);
+  max-width: 190px;
+  padding-block: 0;
+  background-color: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--field-edge);
+  color: var(--text-2);
+  font-size: 14px;
+  cursor: pointer;
+}
+.field .gallery-filter[data-on] {
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}

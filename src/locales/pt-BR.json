@@ -774,7 +774,6 @@
   "Checking the result": "Conferindo o resultado",
   "Checked the result": "Conferiu o resultado",
   "Could not check the result": "Não conseguiu conferir o resultado",
-  "{0} · on this computer": "{0} · neste computador",
   "No local text model yet": "Ainda sem modelo de texto local",
   "Sees the open image and checks the results": "Vê a imagem aberta e confere os resultados",
   "Sees images": "Vê imagens",
@@ -1010,7 +1009,6 @@
   "Forget: {0}": "Esquecer: {0}",
   "Forget": "Esquecer",
   "Nothing yet. Say “remember that my posts are 4:5” and the agent keeps it for the next requests.": "Nada ainda. Diga “lembra que meus posts são 4:5” e o agente guarda isso para os próximos pedidos.",
-  "Earlier chats": "Conversas anteriores",
   "Chats": "Conversas",
   "Chat": "Conversa",
   "Delete chat {0}": "Apagar a conversa {0}",
@@ -1211,7 +1209,6 @@
   "API format (.json)": "Formato de API (.json)",
   "Only what the engine runs, for scripts and the engine API.": "Só o que o motor executa, para scripts e para a API do motor.",
   "Not downloaded from here (only .safetensors from Hugging Face): {0}. Put them in the models folder.": "Não baixa por aqui (só .safetensors do Hugging Face): {0}. Coloque na pasta de modelos.",
-  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Ctrl+Z undoes": "Solte um fluxo para abrir · \"/\" adiciona um nó · Shift + arrastar seleciona · Ctrl+G agrupa · Ctrl+B pula · Ctrl+M silencia · Ctrl+Z desfaz",
   "This workflow uses {0} models that are not on this computer.": {
     "one": "Este fluxo usa {0} modelo que não está neste computador.",
     "other": "Este fluxo usa {0} modelos que não estão neste computador."
@@ -1459,5 +1456,137 @@
   "Follows the prompt best in our tests, and takes a few seconds more. Prompts with text in quotes stay with the translation model, which gets letters right more often.": "O que mais seguiu o pedido nos nossos testes; leva alguns segundos a mais. Pedidos com texto entre aspas ficam com o modelo da tradução, que acerta mais as letras.",
   "Made for cards with {0} GB or more: on yours it runs slower.": "Feito para placas de {0} GB ou mais: na sua, roda mais devagar.",
   "In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.": "Em uso agora: {0} no Agente, {1} no Carrossel, {2} no Estúdio.",
-  "In use when Improve prompt is on: {0}.": "Em uso com Melhorar o prompt ligado: {0}."
+  "In use when Improve prompt is on: {0}.": "Em uso com Melhorar o prompt ligado: {0}.",
+  "The chats are deleted for good. The images stay in the History, and what Cue remembers stays too.": "As conversas são apagadas de vez. As imagens continuam no Histórico, e o que o Cue lembra também fica.",
+  "Delete “{0}”?": "Excluir “{0}”?",
+  "The chat is deleted for good. Its images stay in the History.": "A conversa é apagada de vez. As imagens dela continuam no Histórico.",
+  "Open now": "Aberta agora",
+  "Delete all chats": "Excluir todas as conversas",
+  "Who thinks for the Agent": "Quem pensa pelo Agente",
+  "The same choice as in Settings: it also applies to the Carousel texts.": "A mesma escolha de Ajustes: vale também para os textos do Carrossel.",
+  "The carousel is deleted for good. Its images stay in the History.": "O carrossel é apagado de vez. As imagens dele continuam no Histórico.",
+  "This screen stopped working": "Esta tela parou de funcionar",
+  "Your images and chats are safe. Reload to go on: what is being generated continues and shows up in the History.": "Suas imagens e conversas estão salvas. Recarregue para continuar: o que está sendo gerado segue e aparece no Histórico.",
+  "Reload": "Recarregar",
+  "The film is deleted for good. Its pictures and videos stay in the History.": "O filme é apagado de vez. As imagens e os vídeos dele continuam no Histórico.",
+  "The element is deleted for good. Its picture stays in the History.": "O elemento é apagado de vez. A imagem dele continua no Histórico.",
+  "Also delete the copies in my results folder": "Excluir também as cópias na minha pasta de resultados",
+  "Off: the copies stay there.": "Desligado: as cópias continuam lá.",
+  "Selection": "Seleção",
+  "Deleting {0} of {1}…": "Excluindo {0} de {1}…",
+  "Click the images you want to select": "Clique nas imagens que quer selecionar",
+  "Clear selection": "Limpar seleção",
+  "Select all ({0})": "Selecionar tudo ({0})",
+  "Delete all {0} chats?": {
+    "one": "Excluir {0} conversa?",
+    "other": "Excluir todas as {0} conversas?"
+  },
+  "{0} results could not be deleted. They may be open in another program.": {
+    "one": "{0} resultado não pôde ser excluído. Talvez esteja aberto em outro programa.",
+    "other": "{0} resultados não puderam ser excluídos. Talvez estejam abertos em outro programa."
+  },
+  "{0} copies in your results folder could not be deleted.": {
+    "one": "{0} cópia na sua pasta de resultados não pôde ser excluída.",
+    "other": "{0} cópias na sua pasta de resultados não puderam ser excluídas."
+  },
+  "{0} results moved to the Recycle Bin": {
+    "one": "{0} resultado foi para a Lixeira",
+    "other": "{0} resultados foram para a Lixeira"
+  },
+  "Delete {0} results?": {
+    "one": "Excluir {0} resultado?",
+    "other": "Excluir {0} resultados?"
+  },
+  "{0} of them are favorites.": {
+    "one": "{0} deles é favorito.",
+    "other": "{0} deles são favoritos."
+  },
+  "{0} of them are part of a carousel or film, which will be left without them.": {
+    "one": "{0} deles faz parte de um carrossel ou filme, que vai ficar sem ele.",
+    "other": "{0} deles fazem parte de um carrossel ou filme, que vai ficar sem eles."
+  },
+  "{0} selected": {
+    "one": "{0} selecionado",
+    "other": "{0} selecionados"
+  },
+  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Right-click opens the menu": "Solte um fluxo para abrir · \"/\" adiciona um nó · Shift + arrastar seleciona · Ctrl+G agrupa · Ctrl+B pula · Ctrl+M silencia · Botão direito abre o menu",
+  "A backup is already running.": "Já há um backup em andamento.",
+  "Not enough free space: {0} GB needed.": "Falta espaço livre: são precisos {0} GB.",
+  "The backup could not be finished: {0}": "O backup não pôde ser concluído: {0}",
+  "Choose where to put the backup": "Escolha onde pôr o backup",
+  "Choose a folder outside the FramesUI data folder.": "Escolha uma pasta fora da pasta de dados do FramesUI.",
+  "Choose the backup folder": "Escolha a pasta do backup",
+  "This folder is not a FramesUI backup. Choose the folder whose name starts with \"FramesUI backup\".": "Esta pasta não é um backup do FramesUI. Escolha a pasta cujo nome começa com “FramesUI backup”.",
+  "Backup": "Backup",
+  "Back up what you made": "Guardar uma cópia do que você fez",
+  "Copies your History with the images and videos, Agent chats, carousels, films and settings to a folder you choose. Models are not included: they can be downloaded again.": "Copia o Histórico com as imagens e os vídeos, as conversas do Agente, os carrosséis, os filmes e os ajustes para uma pasta que você escolhe. Os modelos ficam de fora: dá para baixar de novo.",
+  "Restore a backup": "Restaurar um backup",
+  "Adds what is in the backup to what is already here. Nothing is replaced or deleted.": "Junta o que está no backup com o que já está aqui. Nada é substituído nem apagado.",
+  "Restore this backup?": "Restaurar este backup?",
+  "Made on {0}.": "Feito em {0}.",
+  "Everything is added to what is already here, and nothing is deleted. Language and writing settings become the ones in the backup.": "Tudo é somado ao que já está aqui, e nada é apagado. O idioma e os ajustes de texto passam a ser os do backup.",
+  "Restore": "Restaurar",
+  "Restore…": "Restaurar…",
+  "Back up": "Fazer backup",
+  "Everything in this backup was already here.": "Tudo o que está neste backup já estava aqui.",
+  "Restored: {0}.": "Restaurado: {0}.",
+  "All types": "Todos os tipos",
+  "Edits": "Edições",
+  "Any date": "Qualquer data",
+  "Today": "Hoje",
+  "Last 7 days": "Últimos 7 dias",
+  "Last 30 days": "Últimos 30 dias",
+  "The files go to the Recycle Bin and leave the History. Right after, you can still undo.": "Os arquivos vão para a Lixeira e saem do Histórico. Logo depois, ainda dá para desfazer.",
+  "Type": "Tipo",
+  "Date": "Data",
+  "Nothing here with these filters.": "Nada aqui com estes filtros.",
+  "Clear filters": "Limpar filtros",
+  "A new seed on every run. Click to keep this one.": "Uma seed nova a cada execução. Clique para manter esta.",
+  "Always this seed. Click for a new one on every run.": "Sempre esta seed. Clique para uma nova a cada execução.",
+  "New seed on every run": "Seed nova a cada execução",
+  "Node name": "Nome do nó",
+  "Expand {0}": "Expandir {0}",
+  "Node audio": "Áudio do nó",
+  "No color": "Sem cor",
+  "There is no room to keep this workflow for next time. Save it to a file, or close some tabs.": "Não há espaço para guardar este fluxo para a próxima vez. Salve em um arquivo ou feche algumas abas.",
+  "You have {0} workflows open, the most there can be. Close one first.": "Você tem {0} fluxos abertos, o máximo possível. Feche um primeiro.",
+  "Close “{0}”?": "Fechar “{0}”?",
+  "It has changes that are not in a file. They will be lost.": "Há mudanças que não estão em um arquivo. Elas vão se perder.",
+  "What you already made stays in the History.": "O que você já gerou continua no Histórico.",
+  "Paste": "Colar",
+  "Select all": "Selecionar tudo",
+  "New workflow": "Novo fluxo",
+  "Rename": "Renomear",
+  "Collapse": "Recolher",
+  "Stop skipping": "Parar de pular",
+  "Skip": "Pular",
+  "Unmute": "Reativar",
+  "Mute": "Silenciar",
+  "Align to the left": "Alinhar à esquerda",
+  "Align to the top": "Alinhar pelo topo",
+  "Arrange in a row": "Pôr em linha",
+  "Arrange in a column": "Pôr em coluna",
+  "Open workflows": "Fluxos abertos",
+  "Not saved to a file": "Não salvo em arquivo",
+  "Close {0}": "Fechar {0}",
+  "{0} results could not be brought back from the Recycle Bin.": {
+    "one": "{0} resultado não pôde ser trazido de volta da Lixeira.",
+    "other": "{0} resultados não puderam ser trazidos de volta da Lixeira."
+  },
+  "{0} results are back in the History": {
+    "one": "{0} resultado voltou ao Histórico",
+    "other": "{0} resultados voltaram ao Histórico"
+  },
+  "Backup ready: {0} results, {1}.": {
+    "one": "Backup pronto: {0} resultado, {1}.",
+    "other": "Backup pronto: {0} resultados, {1}."
+  },
+  "{0} Agent chats": {
+    "one": "{0} conversa do Agente",
+    "other": "{0} conversas do Agente"
+  },
+  "{0} carousels and films": {
+    "one": "{0} carrossel ou filme",
+    "other": "{0} carrosséis e filmes"
+  }
 }

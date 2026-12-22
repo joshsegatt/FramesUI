@@ -774,7 +774,6 @@
   "Checking the result": "Vérification du résultat",
   "Checked the result": "A vérifié le résultat",
   "Could not check the result": "N’a pas pu vérifier le résultat",
-  "{0} · on this computer": "{0} · sur cet ordinateur",
   "No local text model yet": "Pas encore de modèle de texte local",
   "Sees the open image and checks the results": "Voit l’image ouverte et vérifie les résultats",
   "Sees images": "Voit les images",
@@ -1010,7 +1009,6 @@
   "Forget: {0}": "Oublier : {0}",
   "Forget": "Oublier",
   "Nothing yet. Say “remember that my posts are 4:5” and the agent keeps it for the next requests.": "Rien pour l’instant. Dites « retiens que mes posts sont en 4:5 » et l’agent le garde pour les prochaines demandes.",
-  "Earlier chats": "Conversations précédentes",
   "Chats": "Conversations",
   "Chat": "Conversation",
   "Delete chat {0}": "Supprimer la conversation {0}",
@@ -1211,7 +1209,6 @@
   "API format (.json)": "Format API (.json)",
   "Only what the engine runs, for scripts and the engine API.": "Seulement ce que le moteur exécute, pour les scripts et l'API du moteur.",
   "Not downloaded from here (only .safetensors from Hugging Face): {0}. Put them in the models folder.": "Non téléchargé ici (uniquement les .safetensors de Hugging Face) : {0}. Placez-les dans le dossier des modèles.",
-  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Ctrl+Z undoes": "Déposez un workflow pour l’ouvrir · « / » ajoute un nœud · Maj + glisser sélectionne · Ctrl+G groupe · Ctrl+B ignore · Ctrl+M désactive · Ctrl+Z annule",
   "This workflow uses {0} models that are not on this computer.": {
     "one": "Ce workflow utilise {0} modèle absent de cet ordinateur.",
     "other": "Ce workflow utilise {0} modèles absents de cet ordinateur."
@@ -1459,5 +1456,137 @@
   "Follows the prompt best in our tests, and takes a few seconds more. Prompts with text in quotes stay with the translation model, which gets letters right more often.": "Celui qui a le mieux suivi le prompt dans nos tests ; il prend quelques secondes de plus. Les prompts avec du texte entre guillemets restent au modèle de traduction, qui réussit mieux les lettres.",
   "Made for cards with {0} GB or more: on yours it runs slower.": "Prévu pour les cartes de {0} Go ou plus : sur la vôtre, il est plus lent.",
   "In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.": "Utilisés maintenant : {0} dans l’Agent, {1} dans le Carrousel, {2} dans Studio.",
-  "In use when Improve prompt is on: {0}.": "Utilisé quand Améliorer le prompt est activé : {0}."
+  "In use when Improve prompt is on: {0}.": "Utilisé quand Améliorer le prompt est activé : {0}.",
+  "The chats are deleted for good. The images stay in the History, and what Cue remembers stays too.": "Les discussions sont supprimées définitivement. Les images restent dans l’Historique, et ce dont Cue se souvient aussi.",
+  "Delete “{0}”?": "Supprimer « {0} » ?",
+  "The chat is deleted for good. Its images stay in the History.": "La discussion est supprimée définitivement. Ses images restent dans l’Historique.",
+  "Open now": "Ouverte",
+  "Delete all chats": "Supprimer toutes les discussions",
+  "Who thinks for the Agent": "Qui réfléchit pour l’Agent",
+  "The same choice as in Settings: it also applies to the Carousel texts.": "Le même choix que dans les Réglages : il vaut aussi pour les textes du Carrousel.",
+  "The carousel is deleted for good. Its images stay in the History.": "Le carrousel est supprimé définitivement. Ses images restent dans l’Historique.",
+  "This screen stopped working": "Cet écran a cessé de fonctionner",
+  "Your images and chats are safe. Reload to go on: what is being generated continues and shows up in the History.": "Vos images et discussions sont en sécurité. Rechargez pour continuer : ce qui est en cours de génération se poursuit et apparaît dans l’Historique.",
+  "Reload": "Recharger",
+  "The film is deleted for good. Its pictures and videos stay in the History.": "Le film est supprimé définitivement. Ses images et vidéos restent dans l’Historique.",
+  "The element is deleted for good. Its picture stays in the History.": "L’élément est supprimé définitivement. Son image reste dans l’Historique.",
+  "Also delete the copies in my results folder": "Supprimer aussi les copies de mon dossier de résultats",
+  "Off: the copies stay there.": "Désactivé : les copies y restent.",
+  "Selection": "Sélection",
+  "Deleting {0} of {1}…": "Suppression de {0} sur {1}…",
+  "Click the images you want to select": "Cliquez sur les images à sélectionner",
+  "Clear selection": "Tout désélectionner",
+  "Select all ({0})": "Tout sélectionner ({0})",
+  "Delete all {0} chats?": {
+    "one": "Supprimer {0} discussion ?",
+    "other": "Supprimer les {0} discussions ?"
+  },
+  "{0} results could not be deleted. They may be open in another program.": {
+    "one": "{0} résultat n’a pas pu être supprimé. Il est peut-être ouvert dans un autre programme.",
+    "other": "{0} résultats n’ont pas pu être supprimés. Ils sont peut-être ouverts dans un autre programme."
+  },
+  "{0} copies in your results folder could not be deleted.": {
+    "one": "{0} copie de votre dossier de résultats n’a pas pu être supprimée.",
+    "other": "{0} copies de votre dossier de résultats n’ont pas pu être supprimées."
+  },
+  "{0} results moved to the Recycle Bin": {
+    "one": "{0} résultat déplacé vers la Corbeille",
+    "other": "{0} résultats déplacés vers la Corbeille"
+  },
+  "Delete {0} results?": {
+    "one": "Supprimer {0} résultat ?",
+    "other": "Supprimer {0} résultats ?"
+  },
+  "{0} of them are favorites.": {
+    "one": "{0} d’entre eux est un favori.",
+    "other": "{0} d’entre eux sont des favoris."
+  },
+  "{0} of them are part of a carousel or film, which will be left without them.": {
+    "one": "{0} d’entre eux fait partie d’un carrousel ou d’un film, qui ne l’aura plus.",
+    "other": "{0} d’entre eux font partie d’un carrousel ou d’un film, qui ne les aura plus."
+  },
+  "{0} selected": {
+    "one": "{0} sélectionné",
+    "other": "{0} sélectionnés"
+  },
+  "Drop a workflow to open it · \"/\" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Right-click opens the menu": "Déposez un workflow pour l’ouvrir · « / » ajoute un nœud · Maj + glisser sélectionne · Ctrl+G groupe · Ctrl+B ignore · Ctrl+M désactive · Clic droit ouvre le menu",
+  "A backup is already running.": "Une sauvegarde est déjà en cours.",
+  "Not enough free space: {0} GB needed.": "Pas assez d’espace libre : il faut {0} Go.",
+  "The backup could not be finished: {0}": "La sauvegarde n’a pas pu être terminée : {0}",
+  "Choose where to put the backup": "Choisissez où mettre la sauvegarde",
+  "Choose a folder outside the FramesUI data folder.": "Choisissez un dossier en dehors du dossier de données de FramesUI.",
+  "Choose the backup folder": "Choisissez le dossier de la sauvegarde",
+  "This folder is not a FramesUI backup. Choose the folder whose name starts with \"FramesUI backup\".": "Ce dossier n’est pas une sauvegarde de FramesUI. Choisissez le dossier dont le nom commence par « FramesUI backup ».",
+  "Backup": "Sauvegarde",
+  "Back up what you made": "Sauvegarder ce que vous avez créé",
+  "Copies your History with the images and videos, Agent chats, carousels, films and settings to a folder you choose. Models are not included: they can be downloaded again.": "Copie l’Historique avec les images et les vidéos, les conversations de l’Agent, les carrousels, les films et les réglages dans le dossier de votre choix. Les modèles ne sont pas inclus : ils peuvent être téléchargés à nouveau.",
+  "Restore a backup": "Restaurer une sauvegarde",
+  "Adds what is in the backup to what is already here. Nothing is replaced or deleted.": "Ajoute le contenu de la sauvegarde à ce qui est déjà ici. Rien n’est remplacé ni supprimé.",
+  "Restore this backup?": "Restaurer cette sauvegarde ?",
+  "Made on {0}.": "Créée le {0}.",
+  "Everything is added to what is already here, and nothing is deleted. Language and writing settings become the ones in the backup.": "Tout s’ajoute à ce qui est déjà ici, et rien n’est supprimé. La langue et les réglages de texte deviennent ceux de la sauvegarde.",
+  "Restore": "Restaurer",
+  "Restore…": "Restaurer…",
+  "Back up": "Sauvegarder",
+  "Everything in this backup was already here.": "Tout le contenu de cette sauvegarde était déjà ici.",
+  "Restored: {0}.": "Restauré : {0}.",
+  "All types": "Tous les types",
+  "Edits": "Retouches",
+  "Any date": "Toutes les dates",
+  "Today": "Aujourd’hui",
+  "Last 7 days": "7 derniers jours",
+  "Last 30 days": "30 derniers jours",
+  "The files go to the Recycle Bin and leave the History. Right after, you can still undo.": "Les fichiers vont dans la Corbeille et quittent l’Historique. Juste après, vous pouvez encore annuler.",
+  "Type": "Type",
+  "Date": "Date",
+  "Nothing here with these filters.": "Rien ici avec ces filtres.",
+  "Clear filters": "Effacer les filtres",
+  "A new seed on every run. Click to keep this one.": "Une nouvelle seed à chaque exécution. Cliquez pour garder celle-ci.",
+  "Always this seed. Click for a new one on every run.": "Toujours cette seed. Cliquez pour en avoir une nouvelle à chaque exécution.",
+  "New seed on every run": "Nouvelle seed à chaque exécution",
+  "Node name": "Nom du nœud",
+  "Expand {0}": "Déplier {0}",
+  "Node audio": "Audio du nœud",
+  "No color": "Sans couleur",
+  "There is no room to keep this workflow for next time. Save it to a file, or close some tabs.": "Il n’y a plus de place pour conserver ce workflow. Enregistrez-le dans un fichier ou fermez des onglets.",
+  "You have {0} workflows open, the most there can be. Close one first.": "Vous avez {0} workflows ouverts, le maximum. Fermez-en un d’abord.",
+  "Close “{0}”?": "Fermer « {0} » ?",
+  "It has changes that are not in a file. They will be lost.": "Il contient des modifications qui ne sont pas dans un fichier. Elles seront perdues.",
+  "What you already made stays in the History.": "Ce que vous avez déjà créé reste dans l’Historique.",
+  "Paste": "Coller",
+  "Select all": "Tout sélectionner",
+  "New workflow": "Nouveau workflow",
+  "Rename": "Renommer",
+  "Collapse": "Replier",
+  "Stop skipping": "Ne plus ignorer",
+  "Skip": "Ignorer",
+  "Unmute": "Réactiver",
+  "Mute": "Désactiver",
+  "Align to the left": "Aligner à gauche",
+  "Align to the top": "Aligner en haut",
+  "Arrange in a row": "Disposer en ligne",
+  "Arrange in a column": "Disposer en colonne",
+  "Open workflows": "Workflows ouverts",
+  "Not saved to a file": "Non enregistré dans un fichier",
+  "Close {0}": "Fermer {0}",
+  "{0} results could not be brought back from the Recycle Bin.": {
+    "one": "{0} résultat n’a pas pu être récupéré de la Corbeille.",
+    "other": "{0} résultats n’ont pas pu être récupérés de la Corbeille."
+  },
+  "{0} results are back in the History": {
+    "one": "{0} résultat est de retour dans l’Historique",
+    "other": "{0} résultats sont de retour dans l’Historique"
+  },
+  "Backup ready: {0} results, {1}.": {
+    "one": "Sauvegarde prête : {0} résultat, {1}.",
+    "other": "Sauvegarde prête : {0} résultats, {1}."
+  },
+  "{0} Agent chats": {
+    "one": "{0} conversation de l’Agent",
+    "other": "{0} conversations de l’Agent"
+  },
+  "{0} carousels and films": {
+    "one": "{0} carrousel ou film",
+    "other": "{0} carrousels et films"
+  }
 }

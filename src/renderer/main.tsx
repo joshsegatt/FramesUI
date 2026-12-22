@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { Crash } from './Crash'
 import { setLang } from '../i18n.mjs'
 import './styles.css'
 import './image.css'
@@ -10,6 +11,7 @@ import './models.css'
 import './settings.css'
 import './director.css'
 import './carousel.css'
+import './confirm.css'
 import './loading.css'
 
 setLang(window.api.lang.lang)
@@ -17,6 +19,8 @@ document.documentElement.lang = window.api.lang.lang
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Crash>
+      <App />
+    </Crash>
   </StrictMode>,
 )

@@ -11,7 +11,7 @@
   width: 100%;
   padding: 16px 16px 0;
 }
-.agent-head {
+.page.agent > .agent-head {
   align-items: center;
   gap: 8px;
 }
@@ -805,7 +805,7 @@
 .agent-run-menu {
   width: 320px;
 }
-.agent-run-menu label {
+:is(.agent-run-menu, .agent-model-menu) label {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -815,39 +815,39 @@
   cursor: pointer;
   transition: background 0.15s var(--ease);
 }
-.agent-run-menu label:hover,
-.agent-run-menu label:has(:focus-visible) {
+:is(.agent-run-menu, .agent-model-menu) label:hover,
+:is(.agent-run-menu, .agent-model-menu) label:has(:focus-visible) {
   background: var(--s3);
 }
-.agent-run-menu input {
+:is(.agent-run-menu, .agent-model-menu) input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
-.agent-run-menu label > span {
+:is(.agent-run-menu, .agent-model-menu) label > span {
   display: grid;
   flex: 1;
   gap: 3px;
 }
-.agent-run-menu b {
+:is(.agent-run-menu, .agent-model-menu) b {
   color: var(--text);
   font-size: 13.5px;
   font-weight: 600;
 }
-.agent-run-menu small {
+:is(.agent-run-menu, .agent-model-menu) small {
   font-size: 12px;
   line-height: 1.4;
 }
-.agent-run-menu .tick {
+:is(.agent-run-menu, .agent-model-menu) .tick {
   flex: none;
   margin-top: 1px;
   color: var(--accent);
   opacity: 0;
 }
-.agent-run-menu label:has(:checked) .tick {
+:is(.agent-run-menu, .agent-model-menu) label:has(:checked) .tick {
   opacity: 1;
 }
-.agent-model-menu {
+.menu.agent-model-menu {
   width: 300px;
   padding: 12px;
   gap: 6px;
@@ -1175,3 +1175,49 @@
   font-size: 12px;
 }
 
+/* Conversas: a aberta agora e apagar todas. */
+.agent-chat-row[data-now] {
+  border-radius: var(--r-s);
+  background: var(--s3);
+}
+.menu .agent-chats-clear {
+  position: sticky;
+  bottom: -6px;
+  margin-top: 4px;
+  background: var(--pop);
+}
+/* O modelo que pensa: a escolha, com baixar no lugar do rádio em quem falta. */
+.agent-model-menu [role='radiogroup'] {
+  display: grid;
+  gap: 2px;
+}
+.agent-model-menu b em {
+  margin-left: 8px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
+}
+.agent-get {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+}
+.agent-get > span:first-child {
+  display: grid;
+  gap: 3px;
+  color: var(--text-2);
+}
+.agent-get .set-get {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  align-items: center;
+  max-width: none;
+}
+.agent-get .set-get .btn {
+  color: var(--text);
+}
+.agent-get .set-get small {
+  text-align: left;
+}

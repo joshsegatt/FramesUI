@@ -89,7 +89,7 @@ Mais de 270 fluxos do motor, organizados por objetivo: criar imagem, editar imag
 
 ### Histórico e favoritos
 
-Tudo o que você gera fica no **Histórico**, sem limite, e dá para achar por uma palavra do texto ou pelo modelo. O que você marca com a estrela fica nos **Favoritos**.
+Tudo o que você gera fica no **Histórico**, sem limite, e dá para achar por uma palavra do texto ou pelo modelo. O que você marca com a estrela fica nos **Favoritos**. **Selecionar** apaga vários de uma vez, ou tudo, para a Lixeira, e **Desfazer** traz de volta. **Ajustes → Geral → Backup** copia tudo o que você fez para uma pasta, para restaurar aqui ou em outro computador.
 
 Cada resultado também fica salvo, organizado, numa pasta que você escolhe (por padrão `Imagens\FramesUI`): imagens, vídeos e GIFs em pastas separadas, uma por mês, com a data e o começo do que você pediu no nome do arquivo. Desligue o salvar automático para guardar só o que você salvar com o botão **Salvar**.
 

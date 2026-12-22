@@ -9,7 +9,7 @@ import { speedometer } from './engine/speed.mjs'
 import { VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
 import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
-import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, hasAlpha, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
+import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, hasAlpha, markCleared, mayRecover, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
@@ -41,7 +41,7 @@ import { castText, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkSho
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
 import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
-import { BRAIN_INFO, brainGraph, EYES, looksForeign, makePlan, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
+import { BRAIN_INFO, brainGraph, EYES, looksForeign, makePlan, MAX_CHATS, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
 import { extraModelDirs, fileObjective } from './engine/models.mjs'
 import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
@@ -50,6 +50,8 @@ import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { mcpHost } from './engine/mcphost.mjs'
 import { agentHost } from './engine/agenthost.mjs'
+import { makeBackup, readBackup, restoreBackup } from './engine/backup.mjs'
+import { restoreFiles } from './engine/recycle.mjs'
 
 // Um Frames só: dois abertos seriam dois motores disputando a placa e o mesmo histórico. O segundo traz a janela do primeiro e sai.
 if (!app.requestSingleInstanceLock()) app.exit(0)
@@ -143,7 +145,11 @@ function addHistory(entries) {
     old.delete(e.file)
   }
   writeEntries(historyFile, [...entries, ...old.values()])
+  // Janela recarregada no meio de uma geração (Crash.tsx): quem pediu não existe mais, então a página nova recebe o resultado por aqui.
+  if (loads > 1) send('frames:history-added', forScreen(entries))
 }
+/** Quantas vezes a página foi carregada nesta janela. */
+let loads = 0
 
 // Pasta de resultados da pessoa (src/engine/library.mjs). As provas usam uma pasta à parte (FRAMES_TEST_LIBRARY), para não encher
 // a pasta Imagens de quem roda.
@@ -1219,25 +1225,179 @@ action('frames:favorite', { name: 'history.favorite', description: 'Mark or unma
   return forScreen(list)
 })
 
-// Manda um resultado para a Lixeira (dá para recuperar de lá). Só arquivos do histórico, só da pasta de saída.
-action('frames:trash', { name: 'history.trash', description: 'Send a result to the Recycle Bin and take it out of the history.', risk: 'destructive', args: ['file'], input: fileInput }, async ({ file }) => {
-  const name = path.basename(String(file))
-  if (!readHistory().some(e => e.file === name)) throw new Error(tr('That result is no longer in the history.'))
-  // O vídeo que acabou de sair da tela pode segurar o arquivo por um instante: tenta de novo antes de desistir.
+/** Para a Lixeira. O vídeo que acabou de sair da tela pode segurar o arquivo por um instante: tenta de novo antes de desistir. @param {string} file */
+async function toTrash(file) {
   for (let tries = 0; ; tries++) {
     try {
-      await shell.trashItem(outputFile(name))
-      break
+      return await shell.trashItem(file)
     } catch (err) {
-      if (tries >= 3 || !existsSync(outputFile(name))) throw err
+      if (tries >= 3 || !existsSync(file)) throw err
       await new Promise(done => setTimeout(done, 300))
     }
   }
+}
+
+/**
+ * O que saiu do Histórico desde a abertura, para o Desfazer: a entrada inteira (com o pedido ao motor, que a tela não tem) e se a
+ * cópia da pasta de resultados foi junto. @type {Map<string, { entry: Entry, copy: boolean }>}
+ */
+const binnedEntries = new Map()
+/** @param {Entry} entry @param {boolean} copy */
+const noteBinned = (entry, copy) => {
+  binnedEntries.delete(entry.file)
+  binnedEntries.set(entry.file, { entry, copy })
+  if (binnedEntries.size > 100_000) binnedEntries.delete(/** @type {string} */ (binnedEntries.keys().next().value))
+}
+
+// Manda um resultado para a Lixeira (dá para recuperar de lá). Só arquivos do histórico, só da pasta de saída.
+action('frames:trash', { name: 'history.trash', description: 'Send a result to the Recycle Bin and take it out of the history.', risk: 'destructive', args: ['file'], input: fileInput }, async ({ file }) => {
+  const name = path.basename(String(file))
+  const entry = readHistory().find(e => e.file === name)
+  if (!entry) throw new Error(tr('That result is no longer in the history.'))
+  await toTrash(outputFile(name))
+  noteBinned(entry, false)
   // readHistory já descarta o que saiu do disco; gravar a lista limpa tira a entrada de vez.
   const list = readHistory()
   writeEntries(historyFile, list)
+  markCleared(historyFile)
   return forScreen(list)
 })
+
+action('frames:screen-error', { name: 'app.screen-error', description: 'Log an error of the window.', risk: 'read', ui: true, args: ['...'], input: obj({ text: str(2000) }, ['text']) }, ({ text }) => writeLog(`Window error: ${text}`))
+
+// Vários de uma vez (Selecionar, no Histórico), em partes: a tela pede até MAX_TRASH por vez, para mostrar o andamento e poder parar.
+// copies: também a cópia na pasta de resultados da pessoa (entry.saved, do disco, nunca da tela). Um que falha não para os outros.
+const MAX_TRASH = 50
+action(
+  'frames:trash-many',
+  { name: 'history.trash-many', description: 'Send several results to the Recycle Bin and take them out of the history.', risk: 'destructive', ui: true, args: ['...'], input: obj({ files: list(str(300), MAX_TRASH), copies: bool }, ['files']) },
+  async ({ files, copies }) => {
+    const known = new Map(readHistory().map(e => [e.file, e]))
+    /** @type {string[]} */
+    const failed = []
+    let kept = 0
+    for (const file of new Set(files.map((/** @type {string} */ f) => path.basename(f)))) {
+      const entry = known.get(file)
+      if (!entry) continue // já saiu do histórico
+      try {
+        await toTrash(outputFile(file))
+      } catch (err) {
+        writeLog(`History: could not delete a result: ${inEnglish(/** @type {Error} */ (err).message)}`)
+        failed.push(file)
+        continue
+      }
+      noteBinned(entry, false)
+      if (!copies || !entry.saved || !existsSync(entry.saved)) continue
+      try {
+        await toTrash(entry.saved)
+        noteBinned(entry, true)
+      } catch (err) {
+        writeLog(`Library: could not delete a copy: ${inEnglish(/** @type {Error} */ (err).message)}`)
+        kept++
+      }
+    }
+    writeEntries(historyFile, readHistory())
+    markCleared(historyFile)
+    return { failed, kept }
+  },
+)
+
+// Desfazer: os arquivos voltam da Lixeira (recycle.mjs) e a entrada volta ao lugar dela no Histórico, com favorito e pedido.
+action(
+  'frames:trash-undo',
+  { name: 'history.trash-undo', description: 'Bring results just deleted back from the Recycle Bin to the history.', risk: 'create', ui: true, args: ['...'], input: obj({ files: list(str(300), 100_000) }, ['files']) },
+  ({ files }) => {
+    // O motor pode ter dado o mesmo nome a um resultado novo: o apagado fica na Lixeira, nunca por cima.
+    const wanted = [...new Set(files.map((/** @type {string} */ f) => path.basename(f)))].flatMap(f => binnedEntries.get(f) ?? []).filter(b => !existsSync(outputFile(b.entry.file)))
+    const back = restoreFiles(wanted.flatMap(b => [outputFile(b.entry.file), ...(b.copy && b.entry.saved ? [b.entry.saved] : [])]))
+    const entries = wanted.filter(b => back.has(outputFile(b.entry.file))).map(b => b.entry)
+    for (const e of entries) binnedEntries.delete(e.file)
+    const names = new Set(entries.map(e => e.file))
+    if (entries.length) writeEntries(historyFile, [...readHistory().filter(e => !names.has(e.file)), ...entries].sort((a, b) => (b.at || 0) - (a.at || 0)))
+    writeLog(`History: ${entries.length} of ${files.length} deleted results brought back.`)
+    return { back: entries.length, missing: files.length - entries.length, list: forScreen(readHistory()) }
+  },
+)
+
+// Backup (backup.mjs): fazer e restaurar, um de cada vez, com o andamento em frames:backup-step.
+/** @type {AbortController | null} */
+let backingUp = null
+/** @template T @param {(job: { step: import('./engine/backup.mjs').Step, signal: AbortSignal }) => Promise<T>} work @returns {Promise<T | null>} null: a pessoa parou */
+async function backupJob(work) {
+  if (backingUp) throw new Error(tr('A backup is already running.'))
+  const job = (backingUp = new AbortController())
+  let told = 0
+  try {
+    return await work({
+      signal: job.signal,
+      step: (done, total) => {
+        if (done < total && Date.now() - told < 150) return
+        told = Date.now()
+        send('frames:backup-step', { done, total })
+      },
+    })
+  } catch (err) {
+    const e = /** @type {any} */ (err)
+    if (e?.stopped) return null
+    writeLog(`Backup: ${e?.message}`)
+    if (e?.needs !== undefined) throw new Error(tr('Not enough free space: {0} GB needed.', (e.needs / 1e9).toFixed(1)))
+    throw new Error(tr('The backup could not be finished: {0}', String(e?.message ?? e)))
+  } finally {
+    backingUp = null
+  }
+}
+/** Escolhe a pasta; nas provas, a de FRAMES_TEST_BACKUP. @param {string} title */
+async function backupFolder(title) {
+  if (process.env.FRAMES_TEST_BACKUP) return process.env.FRAMES_TEST_BACKUP
+  const pick = await dialog.showOpenDialog(/** @type {BrowserWindow} */ (win), { title, properties: ['openDirectory', 'createDirectory'] })
+  return pick.canceled ? null : pick.filePaths[0] ?? null
+}
+action('frames:backup-make', { name: 'backup.make', description: 'Copy the history, chats, carousels, films and settings to a folder the person chooses.', risk: 'create', ui: true, input: obj() }, async () => {
+  const folder = await backupFolder(tr('Choose where to put the backup'))
+  if (!folder) return null
+  // Dentro da pasta de dados, o backup iria embora junto com ela.
+  const inside = path.relative(data, folder)
+  if (!inside.startsWith('..') && !path.isAbsolute(inside)) throw new Error(tr('Choose a folder outside the FramesUI data folder.'))
+  const now = new Date()
+  const two = (/** @type {number} */ n) => String(n).padStart(2, '0')
+  const name = `FramesUI backup ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}-${two(now.getMinutes())}`
+  let to = path.join(folder, name)
+  for (let n = 2; existsSync(to); n++) to = path.join(folder, `${name} (${n})`)
+  const made = await backupJob(job => makeBackup({ data, to, version: app.getVersion(), ...job }))
+  if (made) backupMade = made.folder
+  return made
+})
+/** O último backup feito, para o Abrir pasta. @type {string | null} */
+let backupMade = null
+action('frames:backup-open', { name: 'backup.open', description: 'Open the folder of the backup just made.', risk: 'read', ui: true, input: obj() }, async () => {
+  if (backupMade) await shell.openPath(backupMade)
+})
+// A pasta escolhida fica aqui: a tela confirma o que há nela, mas nunca manda um caminho.
+/** @type {string | null} */
+let backupPicked = null
+action('frames:backup-pick', { name: 'backup.pick', description: 'Choose a backup folder and say what is in it.', risk: 'read', ui: true, input: obj() }, async () => {
+  const folder = await backupFolder(tr('Choose the backup folder'))
+  if (!folder) return null
+  const found = readBackup(folder)
+  if (!found) throw new Error(tr('This folder is not a FramesUI backup. Choose the folder whose name starts with "FramesUI backup".'))
+  backupPicked = folder
+  return found
+})
+action('frames:backup-restore', { name: 'backup.restore', description: 'Add what is in the chosen backup to this computer, without replacing anything.', risk: 'system', ui: true, input: obj() }, async () => {
+  const from = backupPicked
+  if (!from) throw new Error(tr('Invalid request.'))
+  const r = await backupJob(job => restoreBackup({ data, from, maxChats: MAX_CHATS, maxMemory: MAX_MEMORY, maxElements: MAX_ELEMENTS, ...job }))
+  if (!r) return null
+  const before = readSettings().lang
+  writeSettings(parseSettings(JSON.stringify({ ...readSettings(), ...r.settings }), LANGS))
+  if (readSettings().lang !== before) {
+    applyLang(readSettings().lang)
+    templates = undefined // vêm do motor em cada idioma
+  }
+  writeLog(`Backup: restored ${r.results} results, ${r.chats} chats and ${r.documents} documents.`)
+  return { results: r.results, chats: r.chats, documents: r.documents, lang: getLang(), setting: readSettings().lang }
+})
+action('frames:backup-stop', { name: 'backup.stop', description: 'Stop the backup or the restore that is running.', risk: 'create', ui: true, input: obj() }, () => backingUp?.abort())
 
 // Cancela só aquele pedido das abas Imagem e Vídeo, pelo id (rodando ou ainda na fila). O /interrupt do motor pararia tudo.
 const runInput = obj({ run: str(40) }, ['run'])
@@ -1250,6 +1410,8 @@ action('frames:cancel-run', { name: 'flow.cancel', description: 'Cancel one node
 )
 
 // Modo Fluxo: o editor de nós do Frames monta o grafo; o motor só executa.
+
+const audioMime = (/** @type {string} */ name) => (/\.mp3$/i.test(name) ? 'audio/mpeg' : /\.wav$/i.test(name) ? 'audio/wav' : /\.(opus|ogg)$/i.test(name) ? 'audio/ogg' : 'audio/flac')
 
 /** @type {Promise<Record<string, any>> | undefined} */
 let catalog
@@ -1336,6 +1498,7 @@ action(
         },
         {
           targets,
+          kinds: ['images', 'audio'],
           signal: job.signal,
           onMessage: (type, data) => {
             if (type === 'execution_start') tell({ type: 'start' })
@@ -1349,10 +1512,10 @@ action(
       const results = images.map(img => {
         // Só o que vai para a pasta de saída entra no histórico; prévias (pasta temporária) voltam como imagem embutida.
         if (img.type === 'output' && !img.subfolder) {
-          saved.push({ ...entryFromGraph({ file: img.filename, bytes: img.bytes, graph: prompt, seconds, at: Date.now(), untitled: tr('Workflow') }), engine: engineNow() })
+          if (img.kind === 'images') saved.push({ ...entryFromGraph({ file: img.filename, bytes: img.bytes, graph: prompt, seconds, at: Date.now(), untitled: tr('Workflow') }), engine: engineNow() })
           return { node: img.node, src: `frames://output/${encodeURIComponent(img.filename)}` }
         }
-        const mime = /\.webp$/i.test(img.filename) ? 'image/webp' : /\.jpe?g$/i.test(img.filename) ? 'image/jpeg' : isVideoFile(img.filename) ? null : 'image/png'
+        const mime = /\.webp$/i.test(img.filename) ? 'image/webp' : /\.jpe?g$/i.test(img.filename) ? 'image/jpeg' : isVideoFile(img.filename) ? null : img.kind === 'audio' ? audioMime(img.filename) : 'image/png'
         // Vídeo de prévia (pasta temporária) não vira imagem embutida: o nó fica sem resultado.
         return mime ? { node: img.node, src: `data:${mime};base64,${img.bytes.toString('base64')}` } : null
       })
@@ -3396,7 +3559,7 @@ app.whenReady().then(async () => {
   // Até a 0.3.0 o histórico guardava só 500: traz de volta o que saiu da tela e continua na pasta.
   try {
     const list = readHistory()
-    const back = recoverCut(list, outputDir, tr('Workflow'))
+    const back = mayRecover(historyFile) ? recoverCut(list, outputDir, tr('Workflow')) : []
     if (back.length) {
       writeEntries(historyFile, [...list, ...back])
       writeLog(`History: ${back.length} older results are back.`)
@@ -3434,6 +3597,24 @@ app.whenReady().then(async () => {
     webPreferences: { preload: path.join(dir, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !process.env.FRAMES_TEST_VISIBLE },
   })
   win.on('focus', () => win?.flashFrame(false))
+  // O processo da janela caiu (memória de vídeo, driver): recarrega sozinha, um instante depois (dentro do próprio
+  // aviso, a recarga cai junto). Caindo de novo em seguida, pergunta numa janela do sistema, em vez de piscar ou ficar vazia.
+  win.webContents.on('did-finish-load', () => void loads++)
+  let fell = 0
+  win.webContents.on('render-process-gone', (_e, { reason }) => {
+    if (reason === 'clean-exit') return
+    writeLog(`Window process gone: ${reason}`)
+    const again = Date.now() - fell < 30_000
+    fell = Date.now()
+    setTimeout(async () => {
+      if (!win || win.isDestroyed()) return
+      if (again) {
+        const { response } = await dialog.showMessageBox(win, { type: 'error', message: tr('This screen stopped working'), buttons: [tr('Reload'), tr('Close')], cancelId: 1 })
+        if (response !== 0) return void win?.close()
+      }
+      if (win && !win.isDestroyed()) win.webContents.reload()
+    }, 500)
+  })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   // A janela não sai da interface do Frames (link ou script não levam para outro site).
   win.webContents.on('will-navigate', (e, url) => url !== indexUrl && e.preventDefault())
