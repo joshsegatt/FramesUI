@@ -9,7 +9,7 @@ import { speedometer } from './engine/speed.mjs'
 import { VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
 import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
-import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, hasAlpha, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
+import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, hasAlpha, markCleared, mayRecover, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
@@ -143,7 +143,11 @@ function addHistory(entries) {
     old.delete(e.file)
   }
   writeEntries(historyFile, [...entries, ...old.values()])
+  // Janela recarregada no meio de uma geração (Crash.tsx): quem pediu não existe mais, então a página nova recebe o resultado por aqui.
+  if (loads > 1) send('frames:history-added', forScreen(entries))
 }
+/** Quantas vezes a página foi carregada nesta janela. */
+let loads = 0
 
 // Pasta de resultados da pessoa (src/engine/library.mjs). As provas usam uma pasta à parte (FRAMES_TEST_LIBRARY), para não encher
 // a pasta Imagens de quem roda.
@@ -1219,25 +1223,66 @@ action('frames:favorite', { name: 'history.favorite', description: 'Mark or unma
   return forScreen(list)
 })
 
+/** Para a Lixeira. O vídeo que acabou de sair da tela pode segurar o arquivo por um instante: tenta de novo antes de desistir. @param {string} file */
+async function toTrash(file) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await shell.trashItem(file)
+    } catch (err) {
+      if (tries >= 3 || !existsSync(file)) throw err
+      await new Promise(done => setTimeout(done, 300))
+    }
+  }
+}
+
 // Manda um resultado para a Lixeira (dá para recuperar de lá). Só arquivos do histórico, só da pasta de saída.
 action('frames:trash', { name: 'history.trash', description: 'Send a result to the Recycle Bin and take it out of the history.', risk: 'destructive', args: ['file'], input: fileInput }, async ({ file }) => {
   const name = path.basename(String(file))
   if (!readHistory().some(e => e.file === name)) throw new Error(tr('That result is no longer in the history.'))
-  // O vídeo que acabou de sair da tela pode segurar o arquivo por um instante: tenta de novo antes de desistir.
-  for (let tries = 0; ; tries++) {
-    try {
-      await shell.trashItem(outputFile(name))
-      break
-    } catch (err) {
-      if (tries >= 3 || !existsSync(outputFile(name))) throw err
-      await new Promise(done => setTimeout(done, 300))
-    }
-  }
+  await toTrash(outputFile(name))
   // readHistory já descarta o que saiu do disco; gravar a lista limpa tira a entrada de vez.
   const list = readHistory()
   writeEntries(historyFile, list)
+  markCleared(historyFile)
   return forScreen(list)
 })
+
+action('frames:screen-error', { name: 'app.screen-error', description: 'Log an error of the window.', risk: 'read', ui: true, args: ['...'], input: obj({ text: str(2000) }, ['text']) }, ({ text }) => writeLog(`Window error: ${text}`))
+
+// Vários de uma vez (Selecionar, no Histórico), em partes: a tela pede até MAX_TRASH por vez, para mostrar o andamento e poder parar.
+// copies: também a cópia na pasta de resultados da pessoa (entry.saved, do disco, nunca da tela). Um que falha não para os outros.
+const MAX_TRASH = 50
+action(
+  'frames:trash-many',
+  { name: 'history.trash-many', description: 'Send several results to the Recycle Bin and take them out of the history.', risk: 'destructive', ui: true, args: ['...'], input: obj({ files: list(str(300), MAX_TRASH), copies: bool }, ['files']) },
+  async ({ files, copies }) => {
+    const known = new Map(readHistory().map(e => [e.file, e]))
+    /** @type {string[]} */
+    const failed = []
+    let kept = 0
+    for (const file of new Set(files.map((/** @type {string} */ f) => path.basename(f)))) {
+      const entry = known.get(file)
+      if (!entry) continue // já saiu do histórico
+      try {
+        await toTrash(outputFile(file))
+      } catch (err) {
+        writeLog(`History: could not delete a result: ${inEnglish(/** @type {Error} */ (err).message)}`)
+        failed.push(file)
+        continue
+      }
+      if (!copies || !entry.saved || !existsSync(entry.saved)) continue
+      try {
+        await toTrash(entry.saved)
+      } catch (err) {
+        writeLog(`Library: could not delete a copy: ${inEnglish(/** @type {Error} */ (err).message)}`)
+        kept++
+      }
+    }
+    writeEntries(historyFile, readHistory())
+    markCleared(historyFile)
+    return { failed, kept }
+  },
+)
 
 // Cancela só aquele pedido das abas Imagem e Vídeo, pelo id (rodando ou ainda na fila). O /interrupt do motor pararia tudo.
 const runInput = obj({ run: str(40) }, ['run'])
@@ -3396,7 +3441,7 @@ app.whenReady().then(async () => {
   // Até a 0.3.0 o histórico guardava só 500: traz de volta o que saiu da tela e continua na pasta.
   try {
     const list = readHistory()
-    const back = recoverCut(list, outputDir, tr('Workflow'))
+    const back = mayRecover(historyFile) ? recoverCut(list, outputDir, tr('Workflow')) : []
     if (back.length) {
       writeEntries(historyFile, [...list, ...back])
       writeLog(`History: ${back.length} older results are back.`)
@@ -3434,6 +3479,24 @@ app.whenReady().then(async () => {
     webPreferences: { preload: path.join(dir, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !process.env.FRAMES_TEST_VISIBLE },
   })
   win.on('focus', () => win?.flashFrame(false))
+  // O processo da janela caiu (memória de vídeo, driver): recarrega sozinha, um instante depois (dentro do próprio
+  // aviso, a recarga cai junto). Caindo de novo em seguida, pergunta numa janela do sistema, em vez de piscar ou ficar vazia.
+  win.webContents.on('did-finish-load', () => void loads++)
+  let fell = 0
+  win.webContents.on('render-process-gone', (_e, { reason }) => {
+    if (reason === 'clean-exit') return
+    writeLog(`Window process gone: ${reason}`)
+    const again = Date.now() - fell < 30_000
+    fell = Date.now()
+    setTimeout(async () => {
+      if (!win || win.isDestroyed()) return
+      if (again) {
+        const { response } = await dialog.showMessageBox(win, { type: 'error', message: tr('This screen stopped working'), buttons: [tr('Reload'), tr('Close')], cancelId: 1 })
+        if (response !== 0) return void win?.close()
+      }
+      if (win && !win.isDestroyed()) win.webContents.reload()
+    }, 500)
+  })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   // A janela não sai da interface do Frames (link ou script não levam para outro site).
   win.webContents.on('will-navigate', (e, url) => url !== indexUrl && e.preventDefault())

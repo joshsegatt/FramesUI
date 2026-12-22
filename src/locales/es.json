@@ -774,7 +774,6 @@
   "Checking the result": "Revisando el resultado",
   "Checked the result": "Revisó el resultado",
   "Could not check the result": "No pudo revisar el resultado",
-  "{0} · on this computer": "{0} · en este equipo",
   "No local text model yet": "Aún no hay modelo de texto local",
   "Sees the open image and checks the results": "Ve la imagen abierta y revisa los resultados",
   "Sees images": "Ve imágenes",
@@ -1010,7 +1009,6 @@
   "Forget: {0}": "Olvidar: {0}",
   "Forget": "Olvidar",
   "Nothing yet. Say “remember that my posts are 4:5” and the agent keeps it for the next requests.": "Nada aún. Di “recuerda que mis posts son 4:5” y el agente lo guarda para los próximos pedidos.",
-  "Earlier chats": "Conversaciones anteriores",
   "Chats": "Conversaciones",
   "Chat": "Conversación",
   "Delete chat {0}": "Borrar la conversación {0}",
@@ -1459,5 +1457,58 @@
   "Follows the prompt best in our tests, and takes a few seconds more. Prompts with text in quotes stay with the translation model, which gets letters right more often.": "El que mejor siguió el prompt en nuestras pruebas; tarda unos segundos más. Los prompts con texto entre comillas se quedan con el modelo de la traducción, que acierta más las letras.",
   "Made for cards with {0} GB or more: on yours it runs slower.": "Pensado para tarjetas de {0} GB o más: en la tuya va más lento.",
   "In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.": "En uso ahora: {0} en el Agente, {1} en el Carrusel, {2} en el Estudio.",
-  "In use when Improve prompt is on: {0}.": "En uso con Mejorar el prompt activado: {0}."
+  "In use when Improve prompt is on: {0}.": "En uso con Mejorar el prompt activado: {0}.",
+  "The chats are deleted for good. The images stay in the History, and what Cue remembers stays too.": "Los chats se eliminan para siempre. Las imágenes siguen en el Historial y lo que Cue recuerda también se queda.",
+  "Delete “{0}”?": "¿Eliminar «{0}»?",
+  "The chat is deleted for good. Its images stay in the History.": "El chat se elimina para siempre. Sus imágenes siguen en el Historial.",
+  "Open now": "Abierto ahora",
+  "Delete all chats": "Eliminar todos los chats",
+  "Who thinks for the Agent": "Quién piensa por el Agente",
+  "The same choice as in Settings: it also applies to the Carousel texts.": "La misma elección que en Ajustes: también vale para los textos del Carrusel.",
+  "The carousel is deleted for good. Its images stay in the History.": "El carrusel se elimina para siempre. Sus imágenes siguen en el Historial.",
+  "This screen stopped working": "Esta pantalla dejó de funcionar",
+  "Your images and chats are safe. Reload to go on: what is being generated continues and shows up in the History.": "Tus imágenes y chats están a salvo. Recarga para seguir: lo que se está generando continúa y aparece en el Historial.",
+  "Reload": "Recargar",
+  "The film is deleted for good. Its pictures and videos stay in the History.": "La película se elimina para siempre. Sus imágenes y vídeos siguen en el Historial.",
+  "The element is deleted for good. Its picture stays in the History.": "El elemento se elimina para siempre. Su imagen sigue en el Historial.",
+  "The files go to the Recycle Bin, and you can restore them from there. They leave the History for good.": "Los archivos van a la Papelera y puedes recuperarlos desde allí. Del Historial salen para siempre.",
+  "Also delete the copies in my results folder": "Eliminar también las copias de mi carpeta de resultados",
+  "Off: the copies stay there.": "Desactivado: las copias se quedan ahí.",
+  "Selection": "Selección",
+  "Deleting {0} of {1}…": "Eliminando {0} de {1}…",
+  "Click the images you want to select": "Haz clic en las imágenes que quieras seleccionar",
+  "Clear selection": "Quitar selección",
+  "Select all ({0})": "Seleccionar todo ({0})",
+  "Delete all {0} chats?": {
+    "one": "¿Eliminar {0} chat?",
+    "other": "¿Eliminar los {0} chats?"
+  },
+  "{0} results could not be deleted. They may be open in another program.": {
+    "one": "No se pudo eliminar {0} resultado. Puede que esté abierto en otro programa.",
+    "other": "No se pudieron eliminar {0} resultados. Puede que estén abiertos en otro programa."
+  },
+  "{0} copies in your results folder could not be deleted.": {
+    "one": "No se pudo eliminar {0} copia de tu carpeta de resultados.",
+    "other": "No se pudieron eliminar {0} copias de tu carpeta de resultados."
+  },
+  "{0} results moved to the Recycle Bin": {
+    "one": "{0} resultado enviado a la Papelera",
+    "other": "{0} resultados enviados a la Papelera"
+  },
+  "Delete {0} results?": {
+    "one": "¿Eliminar {0} resultado?",
+    "other": "¿Eliminar {0} resultados?"
+  },
+  "{0} of them are favorites.": {
+    "one": "{0} de ellos es favorito.",
+    "other": "{0} de ellos son favoritos."
+  },
+  "{0} of them are part of a carousel or film, which will be left without them.": {
+    "one": "{0} de ellos forma parte de un carrusel o película, que se quedará sin él.",
+    "other": "{0} de ellos forman parte de un carrusel o película, que se quedará sin ellos."
+  },
+  "{0} selected": {
+    "one": "{0} seleccionado",
+    "other": "{0} seleccionados"
+  }
 }

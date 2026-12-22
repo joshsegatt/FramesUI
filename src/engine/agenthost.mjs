@@ -88,6 +88,9 @@ export function agentHost(deps) {
     const d = readAgentData()
     writeWhole(agentFile, JSON.stringify({ memory: d.memory, chats: d.chats.filter(x => x.id !== id) }))
   })
+  action('frames:agent-chats-clear', { name: 'agent.chats-clear', description: 'Delete every saved agent chat (the images and what the agent remembers stay).', risk: 'destructive', ui: true, input: obj() }, () =>
+    writeWhole(agentFile, JSON.stringify({ memory: readAgentData().memory, chats: [] })),
+  )
   // Ajustes lê sem acordar o motor.
   action('frames:agent-web', { name: 'agent.web-status', description: 'Whether the agent may look things up on Wikipedia.', risk: 'read', ui: true, input: obj() }, () => readSettings().agentWeb)
   action('frames:set-agent-web', { name: 'agent.web', description: 'Let the agent look things up on Wikipedia, or not.', risk: 'system', ui: true, args: ['on'], input: obj({ on: bool }) }, ({ on }) => {

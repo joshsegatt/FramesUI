@@ -1,10 +1,12 @@
 // Histórico e Favoritos: todas as gerações, com busca. A lista entra aos poucos conforme a rolagem, para milhares continuarem leves.
+import { CheckIcon } from '@phosphor-icons/react'
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { modelName } from './fit'
 import { Mark3D } from './Mark3D'
 import { search } from './search'
 import { lightLabel } from './Retouch'
-import { tr, trn } from '../i18n.mjs'
+import { confirmDelete } from './Confirm'
+import { num, tr, trn } from '../i18n.mjs'
 import type { Entry } from './frames'
 
 // Nome do modelo para gente: arquivo vira nome legível; fluxo pronto já vem com o título.
@@ -55,13 +57,63 @@ export function Thumb({ e, style }: { e: Entry; style?: CSSProperties }) {
 
 const PAGE = 60
 
-/** empty: o texto de quando ainda não há nada. onOpen precisa ser estável: a tela redesenha a cada segundo enquanto gera. */
-export const Gallery = memo(function Gallery({ title, list, empty, onOpen }: { title: string; list: Entry[]; empty: string; onOpen: (e: Entry) => void }) {
+/** Apaga: manda para a Lixeira e conta quantos já foram; step devolve false para parar. */
+export type DeleteMany = (entries: Entry[], copies: boolean, step: (done: number) => boolean) => Promise<void>
+
+/** empty: o texto de quando ainda não há nada. onOpen e onDelete precisam ser estáveis: a tela redesenha a cada segundo enquanto gera. */
+export const Gallery = memo(function Gallery({ title, list, empty, onOpen, onDelete }: { title: string; list: Entry[]; empty: string; onOpen: (e: Entry) => void; onDelete: DeleteMany }) {
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(PAGE)
   const end = useRef<HTMLDivElement>(null)
   const found = search(list, query, e => `${e.prompt} ${e.english ?? ''} ${modelLabel(e.model)} ${e.file}`)
   const more = found.length > limit
+  // Selecionar: null é o modo normal. Clicar marca, Shift+clique marca o trecho, "Selecionar tudo" vale para a busca inteira, não só para
+  // o que já rolou na tela.
+  const [picked, setPicked] = useState<Set<string> | null>(null)
+  const anchor = useRef<string | null>(null)
+  const [going, setGoing] = useState<{ done: number; of: number } | null>(null)
+  const stop = useRef(false)
+  const chosen = picked ? found.filter(e => picked.has(e.file)) : []
+  const selecting = picked !== null
+  useEffect(() => {
+    if (!selecting) return
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('dialog[open]') && setPicked(null)
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [selecting])
+  const toggle = (e: Entry, range: boolean) => {
+    const from = range && anchor.current ? found.findIndex(x => x.file === anchor.current) : -1
+    const to = found.findIndex(x => x.file === e.file)
+    anchor.current = e.file
+    setPicked(set => {
+      const next = new Set(set)
+      if (from >= 0) for (const x of found.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(x.file)
+      else if (!next.delete(e.file)) next.add(e.file)
+      return next
+    })
+  }
+  const remove = async () => {
+    const favs = chosen.filter(e => e.fav).length
+    const used = chosen.filter(e => e.carousel || e.director).length
+    const yes = await confirmDelete({
+      title: trn(chosen.length, 'Delete {0} result?', 'Delete {0} results?'),
+      text: [
+        tr('The files go to the Recycle Bin, and you can restore them from there. They leave the History for good.'),
+        ...(favs ? [trn(favs, '{0} of them is a favorite.', '{0} of them are favorites.')] : []),
+        ...(used ? [trn(used, '{0} of them is part of a carousel or film, which will be left without it.', '{0} of them are part of a carousel or film, which will be left without them.')] : []),
+      ],
+      option: chosen.some(e => e.saved) ? { label: tr('Also delete the copies in my results folder'), hint: tr('Off: the copies stay there.') } : undefined,
+    })
+    if (!yes) return
+    stop.current = false
+    setPicked(null)
+    setGoing({ done: 0, of: chosen.length })
+    try {
+      await onDelete(chosen, yes.option, done => (setGoing({ done, of: chosen.length }), !stop.current))
+    } finally {
+      setGoing(null)
+    }
+  }
   // Chegando perto do fim, entra mais uma parte.
   useEffect(() => {
     if (!more || !end.current) return
@@ -84,15 +136,53 @@ export const Gallery = memo(function Gallery({ title, list, empty, onOpen }: { t
             onChange={e => {
               setQuery(e.target.value)
               setLimit(PAGE)
+              if (picked) setPicked(new Set()) // o que saiu da busca não pode ir junto sem a pessoa ver
             }}
           />
         )}
+        {list.length > 0 && !picked && !going && (
+          <button className="btn gallery-select" onClick={() => setPicked(new Set())}>
+            {tr('Select')}
+          </button>
+        )}
       </header>
+      {(picked || going) && (
+        <div className="gallery-bar" role="toolbar" aria-label={tr('Selection')}>
+          {going ? (
+            <>
+              <b role="status">{tr('Deleting {0} of {1}…', num(going.done), num(going.of))}</b>
+              <span className="grow" />
+              <button className="btn small" onClick={() => (stop.current = true)}>
+                {tr('Stop')}
+              </button>
+            </>
+          ) : (
+            <>
+              <b role="status">{chosen.length ? trn(chosen.length, '{0} selected', '{0} selected') : tr('Click the images you want to select')}</b>
+              <span className="grow" />
+              <button className="btn small" onClick={() => setPicked(chosen.length === found.length ? new Set() : new Set(found.map(e => e.file)))} disabled={!found.length}>
+                {chosen.length === found.length && found.length ? tr('Clear selection') : tr('Select all ({0})', num(found.length))}
+              </button>
+              <button className="btn small danger" onClick={() => void remove()} disabled={!chosen.length}>
+                {tr('Delete')}
+              </button>
+              <button className="btn small" onClick={() => setPicked(null)}>
+                {tr('Cancel')}
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {found.length ? (
         <ul className="tiles">
           {found.slice(0, limit).map(e => (
             <li key={e.file}>
-              <button onClick={() => onOpen(e)}>
+              <button onClick={ev => (picked ? toggle(e, ev.shiftKey) : onOpen(e))} aria-pressed={picked ? picked.has(e.file) : undefined}>
+                {picked && (
+                  <i className="tile-check" aria-hidden="true">
+                    <CheckIcon size={14} weight="bold" />
+                  </i>
+                )}
                 <Thumb e={e} style={e.width ? { aspectRatio: `${e.width} / ${e.height}` } : undefined} />
                 <span>{e.prompt}</span>
                 <small>{facts(e)}</small>

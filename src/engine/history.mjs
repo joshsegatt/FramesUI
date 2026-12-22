@@ -1,7 +1,7 @@
 // @ts-check
 // Histórico das gerações: um JSON só, sem limite de itens, gravado de um jeito que uma queda de luz no meio não estraga.
 // shortcut: o arquivo inteiro é regravado a cada geração (~1,7 KB por item); trocar por banco quando passar de dezenas de milhares.
-import { copyFileSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pngText } from '../renderer/flow/import.mjs'
 
@@ -173,6 +173,25 @@ export function graphInFile(bytes) {
     return Object.values(graph).every((/** @type {any} */ n) => n?.inputs && typeof n.inputs === 'object') ? graph : null
   } catch {
     return null
+  }
+}
+
+/** Marca de que a pessoa já apagou pelo app: o que falta na lista falta de propósito. @param {string} file o arquivo do histórico */
+const clearedMark = file => `${file}.cleared`
+/** @param {string} file */
+export const markCleared = file => writeFileSync(clearedMark(file), '')
+/**
+ * Se a abertura pode procurar resultados fora da lista (recoverCut): sim até a pessoa apagar algo pelo app; depois, só com o arquivo
+ * do histórico sumido ou estragado. Sem isso, apagar tudo trazia de volta os arquivos soltos da pasta (versões que o Histórico nunca
+ * mostrou), porque o item mais velho da lista muda.
+ * @param {string} file
+ */
+export function mayRecover(file) {
+  if (!existsSync(clearedMark(file))) return true
+  try {
+    return !Array.isArray(JSON.parse(readFileSync(file, 'utf8')))
+  } catch {
+    return true
   }
 }
 

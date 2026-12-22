@@ -88,6 +88,12 @@ Not an error. After 10 idle minutes the engine closes to give the memory back, a
 
 The extension stopped it from starting, so FramesUI turned it off. The notice leads to the reason, on the **Extensions** page. Remove it and install it again.
 
+## The window
+
+### This screen stopped working
+
+Click **Reload**. Your images and chats are saved, and what was being generated continues and shows up in the History. If it happens again, open an issue with [Copy diagnostics](#copy-diagnostics): the error is in there.
+
 ## Copy diagnostics
 
 In **Settings**, in the **This computer** card, and on the error screen, **Copy diagnostics** gathers the versions, your card and the latest errors. It leaves out your folder and your name, and nothing is sent: you paste it.

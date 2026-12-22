@@ -23,7 +23,7 @@ Besides the History, every result goes to a folder of yours, organized:
 - **One folder per month** can be turned off, to keep each type in a single folder.
 - Results from before go to the folder at once with **Save the N results from before**.
 - On the same disk as FramesUI, a saved result takes no extra space (it is a link to the same file). On another disk, it is a copy.
-- Deleting a result from the History does not delete it from your folder: that file is yours.
+- Deleting a result from the History does not delete it from your folder: that file is yours. When you delete several at once, you can choose to delete the copies too.
 - Carousels are exported to `Carousels`, inside the same folder, each one in a folder with its title.
 
 ## The data folder
@@ -51,6 +51,14 @@ Then you can delete the old folder.
 ## History
 
 **History** has no limit, and the search finds results by text or by model. **Delete** sends the file to the Recycle Bin.
+
+To delete several, click **Select** in the History or in Favorites:
+
+1. Click the images you want. **Shift**+click selects everything in between, and **Select all** takes everything the search found, or the whole History when there is no search.
+2. Click **Delete**. FramesUI tells you how many there are, how many are favorites and how many are used in a carousel or film.
+3. The copies in your results folder stay, unless you turn on **Also delete the copies in my results folder**.
+
+The files go to the Recycle Bin, and you can restore them from there, but they do not come back to the History. A file that is open in another program stays, and FramesUI tells you.
 
 ![The History page](/media/en/history.jpg)
 

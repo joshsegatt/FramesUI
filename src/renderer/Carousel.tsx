@@ -14,6 +14,7 @@ import { CarouselEntry, TemplatePicker, TemplateSlide } from './carousel/Entry'
 import { Chip, reduced } from './StudioKit'
 import { FileButton } from './FileButton'
 import type { BrandKit, CarouselDoc, CarouselFormat, CarouselSlide, EditInfo, Entry, RefKind, SlideRole, TypeTheme } from './frames.d.ts'
+import { confirmDelete } from './Confirm'
 
 interface Props {
   history: Entry[]
@@ -754,8 +755,15 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
           thumb={d => <SlideCanvas slide={d.slides[0]} doc={d} brand={d.brand && kit ? { ...kit, mark } : null} width={150} label={d.title} at={at} />}
           onOpen={d => setDoc(d)}
           onDelete={d => {
-            void window.api.carouselDelete({ id: d.id })
-            setSaved(list => list.filter(x => x.id !== d.id))
+            void confirmDelete({ title: tr('Delete “{0}”?', d.title), text: [tr('The carousel is deleted for good. Its images stay in the History.')] }).then(yes => {
+              if (!yes) return
+              window.api.carouselDelete({ id: d.id }).then(
+                () => {
+                  setSaved(list => list.filter(x => x.id !== d.id))
+                },
+                err => setError(message(err)),
+              )
+            })
           }}
         />
       </section>

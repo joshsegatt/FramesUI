@@ -52,6 +52,8 @@ Ask it to remember a preference ("remember that my posts are always 4:5", "from 
 
 The conversation is saved on your computer. Closing the app keeps it; the chats button at the top (**Chats**) opens an earlier one, and **New chat** starts another.
 
+In the same list, the trash button deletes a chat, the open one included, and **Delete all chats** clears them all. FramesUI asks before deleting, and a deleted chat does not come back. The images stay in the [History](./data), and what the Agent remembers stays until you forget it with the **×**.
+
 ## It sees your images
 
 With Qwen3-VL (8B or 4B), the Agent sees what it works on:
@@ -79,7 +81,7 @@ When you open the Agent, it works on the image that was in the Image tab. After 
 ## Good to know
 
 - The plan is made on your computer with a text model that comes with the image models, Qwen3-VL 4B, so there is nothing extra to download. Without it, the Agent uses another one you have, like Qwen3-VL 8B (on cards with 12 GB or more) or Qwen 3. A plan takes about a second.
-- On a card with 12 GB or more, you can download **Gemma 4 E4B**, which planned better in our tests (98% of 141 requests right, against 91%), in **Settings → Performance → Text models**. See [Text models for your card](./your-card#text-models).
+- On a card with 12 GB or more, you can download **Gemma 4 E4B**, which planned better in our tests (98% of 141 requests right, against 91%). Click the name of the model at the top of the page to download it and to choose who thinks for the Agent: **Automatic**, Gemma 4 E4B or Qwen3-VL 4B. It is the same choice as in **Settings → Performance → Text models**, and it also applies to the Carousel texts. See [Text models for your card](./your-card#text-models).
 - **Run plans without asking** (in the **Review before running** menu under the text box, or in **Settings → Agent**) skips the confirmation. Even then, the Agent can only create: it never downloads, deletes or changes settings.
 - If you ask for something it can't do, it answers without steps.
 - **New chat** starts a new conversation; the old one stays under **Chats**. Results stay in the [History](./data).

@@ -760,7 +760,6 @@
   "Checking the result": "正在检查结果",
   "Checked the result": "检查了结果",
   "Could not check the result": "无法检查结果",
-  "{0} · on this computer": "{0} · 在这台电脑上",
   "No local text model yet": "还没有本地文本模型",
   "Sees the open image and checks the results": "能看到打开的图像并检查结果",
   "Sees images": "支持识图",
@@ -992,7 +991,6 @@
   "Forget: {0}": "忘记：{0}",
   "Forget": "忘记",
   "Nothing yet. Say “remember that my posts are 4:5” and the agent keeps it for the next requests.": "还没有。说“记住我的帖子都是 4:5”，智能体会在之后的请求里记住。",
-  "Earlier chats": "之前的对话",
   "Chats": "对话",
   "Chat": "对话",
   "Delete chat {0}": "删除对话 {0}",
@@ -1438,5 +1436,50 @@
   "Follows the prompt best in our tests, and takes a few seconds more. Prompts with text in quotes stay with the translation model, which gets letters right more often.": "在我们的测试中最忠于提示词，但要多花几秒。带引号文字的提示词仍由翻译模型处理，它写对字母的次数更多。",
   "Made for cards with {0} GB or more: on yours it runs slower.": "适合 {0} GB 或以上的显卡：在你的显卡上会更慢。",
   "In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.": "当前使用：智能体用 {0}，轮播图用 {1}，影棚用 {2}。",
-  "In use when Improve prompt is on: {0}.": "开启“优化提示词”时使用：{0}。"
+  "In use when Improve prompt is on: {0}.": "开启“优化提示词”时使用：{0}。",
+  "The chats are deleted for good. The images stay in the History, and what Cue remembers stays too.": "对话会被永久删除。图片仍保留在历史记录中，Cue 记住的内容也会保留。",
+  "Delete “{0}”?": "删除“{0}”？",
+  "The chat is deleted for good. Its images stay in the History.": "对话会被永久删除。其中的图片仍保留在历史记录中。",
+  "Open now": "当前打开",
+  "Delete all chats": "删除所有对话",
+  "Who thinks for the Agent": "为智能体思考的模型",
+  "The same choice as in Settings: it also applies to the Carousel texts.": "与设置中的选择相同：也用于轮播图的文字。",
+  "The carousel is deleted for good. Its images stay in the History.": "轮播图会被永久删除。其中的图片仍保留在历史记录中。",
+  "This screen stopped working": "此界面已停止工作",
+  "Your images and chats are safe. Reload to go on: what is being generated continues and shows up in the History.": "你的图片和对话都安全。重新加载即可继续：正在生成的内容会继续，并出现在历史记录中。",
+  "Reload": "重新加载",
+  "The film is deleted for good. Its pictures and videos stay in the History.": "影片会被永久删除。其中的图片和视频仍保留在历史记录中。",
+  "The element is deleted for good. Its picture stays in the History.": "元素会被永久删除。它的图片仍保留在历史记录中。",
+  "The files go to the Recycle Bin, and you can restore them from there. They leave the History for good.": "文件会移到回收站，你可以从那里恢复。它们会从历史记录中永久移除。",
+  "Also delete the copies in my results folder": "同时删除我的结果文件夹中的副本",
+  "Off: the copies stay there.": "关闭时：副本会保留。",
+  "Selection": "选择",
+  "Deleting {0} of {1}…": "正在删除 {0}/{1}…",
+  "Click the images you want to select": "点击要选择的图片",
+  "Clear selection": "清除选择",
+  "Select all ({0})": "全选（{0}）",
+  "Delete all {0} chats?": {
+    "other": "删除全部 {0} 个对话？"
+  },
+  "{0} results could not be deleted. They may be open in another program.": {
+    "other": "有 {0} 个结果无法删除，可能正被其他程序打开。"
+  },
+  "{0} copies in your results folder could not be deleted.": {
+    "other": "结果文件夹中有 {0} 个副本无法删除。"
+  },
+  "{0} results moved to the Recycle Bin": {
+    "other": "已将 {0} 个结果移到回收站"
+  },
+  "Delete {0} results?": {
+    "other": "删除 {0} 个结果？"
+  },
+  "{0} of them are favorites.": {
+    "other": "其中 {0} 个是收藏。"
+  },
+  "{0} of them are part of a carousel or film, which will be left without them.": {
+    "other": "其中 {0} 个属于轮播图或影片，删除后那里会缺少它们。"
+  },
+  "{0} selected": {
+    "other": "已选 {0} 个"
+  }
 }

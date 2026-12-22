@@ -34,6 +34,7 @@ import { CAMERAS, strayedBefore, dropShot, duplicateShot, editShot, FILM_FORMATS
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { Camera, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmPlan, ShotSize, Trait } from './frames.d.ts'
+import { confirmDelete } from './Confirm'
 
 interface Props {
   history: Entry[]
@@ -490,9 +491,16 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           onPick={key => setWork(w => ({ ...w, studio: key }))}
           onOpen={open}
           onDelete={d => {
-            shelf.delete(d.id)
-            void window.api.filmDelete({ id: d.id })
-            setSaved(list => list.filter(x => x.id !== d.id))
+            void confirmDelete({ title: tr('Delete “{0}”?', d.plan.title), text: [tr('The film is deleted for good. Its pictures and videos stay in the History.')] }).then(yes => {
+              if (!yes) return
+              shelf.delete(d.id)
+              window.api.filmDelete({ id: d.id }).then(
+                () => {
+                  setSaved(list => list.filter(x => x.id !== d.id))
+                },
+                err => setError(message(err)),
+              )
+            })
           }}
           elements={elements}
           onUseElement={e => {
@@ -501,9 +509,16 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           }}
           composer={composer}
           onDeleteElement={e => {
-            void window.api.elementDelete({ id: e.id })
-            setElements(list => list.filter(x => x.id !== e.id))
-            setPicked(list => list.filter(x => x.id !== e.id))
+            void confirmDelete({ title: tr('Delete “{0}”?', e.name), text: [tr('The element is deleted for good. Its picture stays in the History.')] }).then(yes => {
+              if (!yes) return
+              window.api.elementDelete({ id: e.id }).then(
+                () => {
+                  setElements(list => list.filter(x => x.id !== e.id))
+                  setPicked(list => list.filter(x => x.id !== e.id))
+                },
+                err => setError(message(err)),
+              )
+            })
           }}
         />
       </section>

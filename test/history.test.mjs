@@ -199,3 +199,19 @@ test('Agente: dois "voltar" seguidos andam um a partir do outro, e voltar depois
   assert.equal(backTarget(history, D, 'previous'), null, 'sem o que o plano fez, não acha')
   assert.equal(backTarget([D, ...history], D, 'previous')?.file, 'c.png')
 })
+
+test('depois de apagar pelo app, a abertura não traz de volta os arquivos soltos da pasta', async () => {
+  const { markCleared, mayRecover } = await import('../src/engine/history.mjs')
+  const f = path.join(dir, 'apagado.json')
+  assert.equal(mayRecover(f), true, 'sem histórico e sem marca: procura')
+  writeEntries(f, [])
+  assert.equal(mayRecover(f), true, 'lista vazia de antes da marca: procura')
+  // O caso que a marca resolve: apagou tudo, e a lista vazia faria voltar cada arquivo da pasta.
+  assert.ok(recoverCut(readEntries(f, out), out, '').length > 0, 'sem a marca, voltariam')
+  markCleared(f)
+  assert.equal(mayRecover(f), false, 'apagado de propósito: não procura')
+  writeFileSync(f, '{estragado')
+  assert.equal(mayRecover(f), true, 'histórico estragado: procura mesmo com a marca')
+  rmSync(f)
+  assert.equal(mayRecover(f), true, 'histórico sumido: procura mesmo com a marca')
+})

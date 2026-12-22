@@ -774,7 +774,6 @@
   "Checking the result": "Conferindo o resultado",
   "Checked the result": "Conferiu o resultado",
   "Could not check the result": "Não conseguiu conferir o resultado",
-  "{0} · on this computer": "{0} · neste computador",
   "No local text model yet": "Ainda sem modelo de texto local",
   "Sees the open image and checks the results": "Vê a imagem aberta e confere os resultados",
   "Sees images": "Vê imagens",
@@ -1010,7 +1009,6 @@
   "Forget: {0}": "Esquecer: {0}",
   "Forget": "Esquecer",
   "Nothing yet. Say “remember that my posts are 4:5” and the agent keeps it for the next requests.": "Nada ainda. Diga “lembra que meus posts são 4:5” e o agente guarda isso para os próximos pedidos.",
-  "Earlier chats": "Conversas anteriores",
   "Chats": "Conversas",
   "Chat": "Conversa",
   "Delete chat {0}": "Apagar a conversa {0}",
@@ -1459,5 +1457,58 @@
   "Follows the prompt best in our tests, and takes a few seconds more. Prompts with text in quotes stay with the translation model, which gets letters right more often.": "O que mais seguiu o pedido nos nossos testes; leva alguns segundos a mais. Pedidos com texto entre aspas ficam com o modelo da tradução, que acerta mais as letras.",
   "Made for cards with {0} GB or more: on yours it runs slower.": "Feito para placas de {0} GB ou mais: na sua, roda mais devagar.",
   "In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.": "Em uso agora: {0} no Agente, {1} no Carrossel, {2} no Estúdio.",
-  "In use when Improve prompt is on: {0}.": "Em uso com Melhorar o prompt ligado: {0}."
+  "In use when Improve prompt is on: {0}.": "Em uso com Melhorar o prompt ligado: {0}.",
+  "The chats are deleted for good. The images stay in the History, and what Cue remembers stays too.": "As conversas são apagadas de vez. As imagens continuam no Histórico, e o que o Cue lembra também fica.",
+  "Delete “{0}”?": "Excluir “{0}”?",
+  "The chat is deleted for good. Its images stay in the History.": "A conversa é apagada de vez. As imagens dela continuam no Histórico.",
+  "Open now": "Aberta agora",
+  "Delete all chats": "Excluir todas as conversas",
+  "Who thinks for the Agent": "Quem pensa pelo Agente",
+  "The same choice as in Settings: it also applies to the Carousel texts.": "A mesma escolha de Ajustes: vale também para os textos do Carrossel.",
+  "The carousel is deleted for good. Its images stay in the History.": "O carrossel é apagado de vez. As imagens dele continuam no Histórico.",
+  "This screen stopped working": "Esta tela parou de funcionar",
+  "Your images and chats are safe. Reload to go on: what is being generated continues and shows up in the History.": "Suas imagens e conversas estão salvas. Recarregue para continuar: o que está sendo gerado segue e aparece no Histórico.",
+  "Reload": "Recarregar",
+  "The film is deleted for good. Its pictures and videos stay in the History.": "O filme é apagado de vez. As imagens e os vídeos dele continuam no Histórico.",
+  "The element is deleted for good. Its picture stays in the History.": "O elemento é apagado de vez. A imagem dele continua no Histórico.",
+  "The files go to the Recycle Bin, and you can restore them from there. They leave the History for good.": "Os arquivos vão para a Lixeira, e você pode restaurar de lá. Do Histórico eles saem de vez.",
+  "Also delete the copies in my results folder": "Excluir também as cópias na minha pasta de resultados",
+  "Off: the copies stay there.": "Desligado: as cópias continuam lá.",
+  "Selection": "Seleção",
+  "Deleting {0} of {1}…": "Excluindo {0} de {1}…",
+  "Click the images you want to select": "Clique nas imagens que quer selecionar",
+  "Clear selection": "Limpar seleção",
+  "Select all ({0})": "Selecionar tudo ({0})",
+  "Delete all {0} chats?": {
+    "one": "Excluir {0} conversa?",
+    "other": "Excluir todas as {0} conversas?"
+  },
+  "{0} results could not be deleted. They may be open in another program.": {
+    "one": "{0} resultado não pôde ser excluído. Talvez esteja aberto em outro programa.",
+    "other": "{0} resultados não puderam ser excluídos. Talvez estejam abertos em outro programa."
+  },
+  "{0} copies in your results folder could not be deleted.": {
+    "one": "{0} cópia na sua pasta de resultados não pôde ser excluída.",
+    "other": "{0} cópias na sua pasta de resultados não puderam ser excluídas."
+  },
+  "{0} results moved to the Recycle Bin": {
+    "one": "{0} resultado foi para a Lixeira",
+    "other": "{0} resultados foram para a Lixeira"
+  },
+  "Delete {0} results?": {
+    "one": "Excluir {0} resultado?",
+    "other": "Excluir {0} resultados?"
+  },
+  "{0} of them are favorites.": {
+    "one": "{0} deles é favorito.",
+    "other": "{0} deles são favoritos."
+  },
+  "{0} of them are part of a carousel or film, which will be left without them.": {
+    "one": "{0} deles faz parte de um carrossel ou filme, que vai ficar sem ele.",
+    "other": "{0} deles fazem parte de um carrossel ou filme, que vai ficar sem eles."
+  },
+  "{0} selected": {
+    "one": "{0} selecionado",
+    "other": "{0} selecionados"
+  }
 }
