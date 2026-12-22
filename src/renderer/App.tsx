@@ -1514,6 +1514,7 @@ export function App() {
   // A foto do palco vira o ponto de partida da próxima geração (o painel mostra ela e a força da mudança).
   const startFromPhoto = () => {
     if (inImage) URL.revokeObjectURL(inImage.url)
+    clearGuide() // vale uma coisa só por vez: com a guia ligada, a imagem de entrada seria ignorada
     setInImage(photo)
     setPhoto(null)
     setLevel('basic')

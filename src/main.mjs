@@ -1257,9 +1257,10 @@ createAction(
   const images = outputs.filter(o => o.type === 'output' && !o.subfolder)
   if (!images.length) throw new Error(tr('The engine finished without returning an image.'))
   // Em lote, o motor usa a mesma seed e muda o ruído por posição; cada imagem guarda a seed do pedido.
-  const kept = keepParams(input?.params)
-  // A variação usa a mesma foto de guia, já na pasta de entrada.
-  const params = guide && kept?.request ? { ...kept, request: { ...kept.request, guide: { imageName: guide.image, kind: guide.kind, strength: guide.strength, width: guide.width, height: guide.height } } } : kept
+  // A variação usa a mesma foto de guia, já na pasta de entrada. A troca vem antes do keepParams: com os bytes da foto (gerar antes de
+  // o mapa ficar pronto), o pedido passa do limite dele e o resultado ficaria sem Variação nem Usar ajustes.
+  const asked = input?.params
+  const params = keepParams(guide && asked?.request ? { ...asked, request: { ...asked.request, guide: { imageName: guide.image, kind: guide.kind, strength: guide.strength, width: guide.width, height: guide.height } } } : asked)
   // Fluxo pronto: passos e CFG são os do fluxo (0 quando ele calcula, e a tela não mostra).
   const used = template
     ? { steps: Number(firstValue(graph, ['steps']) ?? 0) || 0, cfg: Number(firstValue(graph, ['cfg']) ?? 0) || 0, model: template.title }

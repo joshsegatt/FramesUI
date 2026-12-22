@@ -224,6 +224,40 @@ try {
   await press('Usar como guia')
   await mapDone('edges')
 
+  // Gerar com a foto ainda em bytes (antes de o mapa ficar pronto): o resultado guarda os ajustes, com o nome da foto no lugar deles.
+  const early = await js(`(async () => {
+    const m = new Image(); m.crossOrigin = 'anonymous'; m.src = 'frames://output/' + encodeURIComponent(${JSON.stringify(man.file)}); await m.decode()
+    const c = new OffscreenCanvas(m.width, m.height); c.getContext('2d').drawImage(m, 0, 0)
+    const image = new Uint8Array(await (await c.convertToBlob()).arrayBuffer())
+    const request = { ...${JSON.stringify({ ...base, prompt: ask })}, guide: { image, width: m.width, height: m.height, kind: 'edges', strength: 0.7 } }
+    return (await window.api.generate(crypto.randomUUID(), { ...request, image: null, imageName: null, params: { kind: 'image', request, ui: { prompt: 'x', style: '' } } }))[0]
+  })()`)
+  const kept = early.params?.request
+  fail(kept?.prompt === ask && kept.guide?.imageName && !kept.guide.image && existsSync(path.join(data, 'input', kept.guide.imageName)), `Gerar antes do mapa perdeu os ajustes: ${JSON.stringify(early.params)?.slice(0, 300)}`)
+
+  // Uma foto no palco como imagem de entrada: a guia sai, em vez de a escolha ser ignorada.
+  await js(`(async () => {
+    const m = new Image(); m.crossOrigin = 'anonymous'; m.src = 'frames://output/' + encodeURIComponent(${JSON.stringify(house.file)}); await m.decode()
+    const c = new OffscreenCanvas(m.width, m.height); c.getContext('2d').drawImage(m, 0, 0)
+    const t = new DataTransfer(); t.items.add(new File([await c.convertToBlob()], 'casa.png', { type: 'image/png' }))
+    const to = document.querySelector('.composer'); if (!to) throw new Error('Campo do pedido sumiu')
+    for (const type of ['dragover', 'drop']) {
+      to.dispatchEvent(new DragEvent(type, { dataTransfer: t, bubbles: true, cancelable: true }))
+      await new Promise(ok => setTimeout(ok, 300))
+    }
+  })()`)
+  fail(await js(`!!document.querySelector('[data-guide-remove]')`), 'A guia deveria seguir ligada até a escolha.')
+  await waitFor('foto no palco', `[...document.querySelectorAll('button')].some(b => b.innerText.trim() === "Usar como imagem de entrada")`, 20)
+  await press("Usar como imagem de entrada")
+  await sleep(400)
+  fail(!(await js(`!!document.querySelector('[data-guide-remove]')`)), 'A guia ficou ligada junto com a imagem de entrada.')
+  await set('.composer textarea', 'HTMLTextAreaElement', 'a house in the snow', 'input')
+  await sleep(300)
+  const was = history().length
+  await click('.composer .btn.primary')
+  await waitFor('imagem de entrada usada', `window.api.history().then(h => h.length === ${was + 1})`, 120)
+  fail(history()[0].startImage && !history()[0].graph.guide_on, 'A imagem de entrada foi ignorada.')
+
   // Página Modelos: os leitores em Ferramentas, com para que servem.
   const files = await js(`window.api.modelFiles()`)
   for (const f of controlFiles('pose')) {
