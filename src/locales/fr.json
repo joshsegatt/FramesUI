@@ -1446,5 +1446,18 @@
   "Content that converts": "Du contenu qui convertit",
   "Campaigns that last": "Des campagnes qui durent",
   "Let's *talk.*": "*Parlons-en.*",
-  "Your next idea starts here.": "Votre prochaine idée commence ici."
+  "Your next idea starts here.": "Votre prochaine idée commence ici.",
+  "Text models": "Modèles de texte",
+  "Who writes the texts": "Qui écrit les textes",
+  "Who improves the image prompt": "Qui améliore le prompt d’image",
+  "The best model on this computer for your card.": "Le meilleur modèle de cet ordinateur pour votre carte.",
+  "The translation model": "Le modèle de traduction",
+  "Light and fast: the one that already translates your prompts.": "Léger et rapide : celui qui traduit déjà vos prompts.",
+  "The lightest. Writes the Carousel texts; the Agent and Studio keep their own model, because this one plans less well.": "Le plus léger. Écrit les textes du Carrousel ; l’Agent et Studio gardent leur modèle, car celui-ci planifie moins bien.",
+  "Light. Writes for the Agent, the Carousel and Studio, and comes with Krea-2.": "Léger. Écrit pour l’Agent, le Carrousel et Studio, et vient avec Krea-2.",
+  "The best writer in our tests, for the Agent and the Carousel. Studio keeps its own model, because this one gets more scripts wrong.": "Celui qui a le mieux écrit dans nos tests, pour l’Agent et le Carrousel. Studio garde son modèle, car celui-ci rate plus de scénarios.",
+  "Follows the prompt best in our tests, and takes a few seconds more. Prompts with text in quotes stay with the translation model, which gets letters right more often.": "Celui qui a le mieux suivi le prompt dans nos tests ; il prend quelques secondes de plus. Les prompts avec du texte entre guillemets restent au modèle de traduction, qui réussit mieux les lettres.",
+  "Made for cards with {0} GB or more: on yours it runs slower.": "Prévu pour les cartes de {0} Go ou plus : sur la vôtre, il est plus lent.",
+  "In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.": "Utilisés maintenant : {0} dans l’Agent, {1} dans le Carrousel, {2} dans Studio.",
+  "In use when Improve prompt is on: {0}.": "Utilisé quand Améliorer le prompt est activé : {0}."
 }

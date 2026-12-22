@@ -84,7 +84,7 @@ If a check still does not pass, the shot shows **Check this shot** with the reas
 
 | Step | Model | Size |
 |---|---|---|
-| Script | the local text model of the [Agent](/guide/agent) | already on your computer |
+| Script | the local [text model](/guide/your-card#text-models) | already on your computer |
 | Cast and storyboard | FLUX.2 Klein 4B, the model of [Edit](/guide/edit) | downloaded once |
 | Shots | Wan 2.2 5B, the model of the [Video](/guide/video) tab, at 720p | downloaded once |
 | Checking | Qwen3-VL, the model that sees | already on your computer |

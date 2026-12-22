@@ -249,6 +249,39 @@ button.set-row {
   font-size: 13px;
 }
 
+/* Modelos de texto: o título de cada grupo dentro do cartão, o tamanho ao lado do nome e o botão de baixar no lugar do rádio. */
+.settings .set-sub {
+  margin: 0;
+  padding: 18px 0 2px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.set-text > b > small {
+  margin-left: 8px;
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.set-heavy {
+  color: var(--text-3);
+}
+.set-get {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  max-width: 200px;
+}
+.set-get .btn {
+  justify-self: end;
+}
+.set-get small {
+  color: var(--text-2);
+  font-size: 12.5px;
+  text-align: right;
+}
+
 .set-memory {
   display: grid;
   gap: 4px;

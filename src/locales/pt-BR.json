@@ -1446,5 +1446,18 @@
   "Content that converts": "Conteúdo que converte",
   "Campaigns that last": "Campanhas que duram",
   "Let's *talk.*": "Vamos *conversar.*",
-  "Your next idea starts here.": "A sua próxima ideia começa aqui."
+  "Your next idea starts here.": "A sua próxima ideia começa aqui.",
+  "Text models": "Modelos de texto",
+  "Who writes the texts": "Quem escreve os textos",
+  "Who improves the image prompt": "Quem melhora o pedido de imagem",
+  "The best model on this computer for your card.": "O melhor modelo deste computador para a sua placa.",
+  "The translation model": "O modelo da tradução",
+  "Light and fast: the one that already translates your prompts.": "Leve e rápido: o que já traduz os seus pedidos.",
+  "The lightest. Writes the Carousel texts; the Agent and Studio keep their own model, because this one plans less well.": "O mais leve. Escreve os textos do Carrossel; o Agente e o Estúdio ficam com o modelo deles, porque este planeja pior.",
+  "Light. Writes for the Agent, the Carousel and Studio, and comes with Krea-2.": "Leve. Escreve para o Agente, o Carrossel e o Estúdio, e vem com o Krea-2.",
+  "The best writer in our tests, for the Agent and the Carousel. Studio keeps its own model, because this one gets more scripts wrong.": "O que melhor escreveu nos nossos testes, para o Agente e o Carrossel. O Estúdio fica com o modelo dele, porque este erra mais roteiros.",
+  "Follows the prompt best in our tests, and takes a few seconds more. Prompts with text in quotes stay with the translation model, which gets letters right more often.": "O que mais seguiu o pedido nos nossos testes; leva alguns segundos a mais. Pedidos com texto entre aspas ficam com o modelo da tradução, que acerta mais as letras.",
+  "Made for cards with {0} GB or more: on yours it runs slower.": "Feito para placas de {0} GB ou mais: na sua, roda mais devagar.",
+  "In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.": "Em uso agora: {0} no Agente, {1} no Carrossel, {2} no Estúdio.",
+  "In use when Improve prompt is on: {0}.": "Em uso com Melhorar o prompt ligado: {0}."
 }

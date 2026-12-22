@@ -7,6 +7,20 @@ const open = { title: 'a blue cup', width: 1344, height: 768, kind: /** @type {c
 const s = { lang: 'Portuguese', open, video: true }
 const none = { lang: 'English', open: null, video: false }
 
+test('duas mudanças na mesma imagem se encadeiam, menos quando o pedido fala em versões separadas', () => {
+  const s = { lang: 'English', open: { title: 'a cup', width: 1024, height: 1024, kind: 'image' }, video: false, recent: ['a fox', 'a cat'] }
+  const froms = (intent, ...steps) => readPlan(JSON.stringify({ intent, reply: 'ok', steps }), s).plan?.steps.map(x => x.from)
+  const night = { tool: 'relight', from: 'open', light: 'night' }
+  const cut = { tool: 'cutout', from: 'open' }
+  const big = { tool: 'upscale', from: 'open', factor: 2 }
+  assert.deepEqual(froms('Make the open image night, then remove its background.', night, cut), ['open', 1])
+  assert.deepEqual(froms('Make it night, remove the background and upscale it.', night, cut, big), ['open', 1, 2])
+  assert.deepEqual(froms('Remove the background, then upscale the second one.', { ...cut, from: 'r2' }, { ...big, from: 'r2' }), ['r2', 1], 'resultado anterior também')
+  assert.deepEqual(froms('Make one version at night and another without background.', night, cut), ['open', 'open'])
+  assert.deepEqual(froms('Upscale both.', { ...big, from: 'r1' }, { ...big, from: 'r2' }), ['r1', 'r2'], 'imagens diferentes ficam como estão')
+  assert.deepEqual(froms('A new picture, and the open one without background.', { tool: 'image', prompt: 'a red fox' }, cut), [undefined, 'open'], 'imagem nova não é mudança na aberta')
+})
+
 test('plano certo: lê o JSON mesmo com texto ou ```json em volta, e limpa os campos', () => {
   const answer = 'Claro!\n```json\n{"reply":"Vou tirar o fundo e ampliar.","steps":[{"tool":"cutout","from":"open"},{"tool":"upscale","from":"1","factor":"2"}]}\n```'
   const { plan, errors } = readPlan(answer, s)

@@ -45,6 +45,8 @@ Short prompts work, but the models follow a full description better: the subject
 
 It is off until you turn it on. It adds about a second, appears with Z-Image-Turbo and FLUX.2 Klein (the models where it was measured to help), and helps most with prompts that count things or play with words ("a shoe rack without any shoes"). Sometimes it adds a detail you did not ask for: if a result goes the wrong way, switch it off and write that detail yourself.
 
+Which model rewrites your prompt is in **Settings → Performance → Text models**, under **Who improves the image prompt**. See [Text models for your card](./your-card#text-models).
+
 ## Best result
 
 Switch on **Best result** in the panel of the Image tab and FramesUI makes several options of the same prompt (4 on cards with 12 GB or more, 2 on smaller ones) and puts first the one that follows your prompt best. The others stay in **Recent**, in case you like one of them more.

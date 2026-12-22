@@ -24,6 +24,8 @@ import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs
 import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
 import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, TRANSLATE_ONLY, translateGraph, TRANSLATORS } from './engine/translate.mjs'
+import { brainsFor, chosenFile, pickBrain, PROMPT_CHOICES, PROMPT_MODELS, promptModelNow, TEXT_CHOICES, TEXT_MODELS, textDownload } from './engine/textmodels.mjs'
+import { hasLettering, readUpsampled, upsampleGraph } from './engine/upsampler.mjs'
 import { canImprove, enhanceGraph, familyOf, readEnhanced } from './engine/enhance.mjs'
 import { bestCount, checklistPrompt, checklistSystem, optionScore, pickBest, readChecklist, wantedText } from './engine/best.mjs'
 import { judgePrompt, judgeSystem, readScore } from './engine/judge.mjs'
@@ -39,7 +41,7 @@ import { castText, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkSho
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
 import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
-import { BRAIN_INFO, BRAINS, brainGraph, EYES, looksForeign, makePlan, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
+import { BRAIN_INFO, brainGraph, EYES, looksForeign, makePlan, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
 import { extraModelDirs, fileObjective } from './engine/models.mjs'
 import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
@@ -566,7 +568,7 @@ let turn = Promise.resolve()
  * O que um pedido na fila recebe. run: entrega o grafo ao motor; english: o texto em inglês para o modelo; improve: o pedido
  * reescrito para o modelo (Melhorar o pedido, já em inglês), ou null quando está desligado, a família não foi medida ou não deu;
  * see: pergunta ao melhor modelo que enxerga (EYES) sobre imagens, dentro do mesmo cancelar (null se não há nenhum no PC).
- * @typedef {{ run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, improve: (text: string, template: string) => Promise<string | null>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number }[], max?: number, ev?: Record<string, unknown>) => Promise<string | null>, signal: AbortSignal }} CreateJob
+ * @typedef {{ run: (graph: Record<string, unknown>) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, improve: (text: string, template: string, style?: string) => Promise<string | null>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number }[], max?: number, ev?: Record<string, unknown>) => Promise<string | null>, signal: AbortSignal }} CreateJob
  */
 /**
  * Geração das abas Imagem e Vídeo. Quem enfileira é o motor (um por vez, na ordem); cada pedido tem o id da interface e avisa
@@ -641,7 +643,7 @@ const startCreate = async (runId, fn, listen) => {
     return { outputs, seconds: Math.round((Date.now() - started) / 1000) }
   }
   const english = (/** @type {string} */ text, /** @type {string} */ model, hint = {}) => toEnglish(text, model, hint, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating' }) })
-  const improve = (/** @type {string} */ text, /** @type {string} */ template) => improveText(text, template, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating', improve: true }) })
+  const improve = (/** @type {string} */ text, /** @type {string} */ template, style = '') => improveText(text, template, style, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating', improve: true }) })
   /** @type {CreateJob['see']} */
   const see = async (system, prompt, images, max = 200, ev = {}) => {
     const brain = await agentBrain(EYES)
@@ -736,18 +738,47 @@ async function toEnglish(text, model, { foreign = false, edit = false }, { signa
 /** Reescritas já feitas. @type {Map<string, string>} */
 const improved = new Map()
 /**
- * @param {string} text @param {string} template o fluxo pronto (a família diz o jeito de escrever)
+ * @param {string} text @param {string} template o fluxo pronto (a família diz o jeito de escrever) @param {string} style o estilo escolhido na tela, em inglês (só o Upsampler o lê)
  * @param {{ signal: AbortSignal, queued: (id: string) => void, started: () => void }} job
  * Quem pede decide (enhance no pedido: a chave da aba Imagem, ou o agente); o ajuste só guarda a chave ligada.
  * @returns {Promise<string | null>} null: fluxo não medido ou resposta que não serve (aí vai a tradução)
  */
-async function improveText(text, template, { signal, queued, started }) {
+async function improveText(text, template, style, { signal, queued, started }) {
   const family = familyOf(template)
   if (!canImprove(template) || !text.trim()) return null
-  const key = `${family}:${text}`
-  const known = improved.get(key)
-  if (known) return known
+  /** @param {string} key @param {string} better */
+  const keep = (key, better) => {
+    if (improved.size > 200) improved.clear()
+    improved.set(key, better)
+    return better
+  }
   try {
+    // O Upsampler (upsampler.mjs) não cuida de texto na imagem; resposta dele que não serve cai no reescritor de sempre.
+    const s = readSettings()
+    const up = engine && !hasLettering(text) ? promptModelNow(s.promptModel, await options(engine.url, 'CLIPLoader', 'clip_name'), simulatedCard(s.vramGb, process.env.FRAMES_VRAM_GB).vramGb) : null
+    if (up && engine) {
+      const key = `${up.name}:${style}:${text}`
+      const known = improved.get(key)
+      if (known) return known
+      started()
+      try {
+        /** @type {unknown} */
+        let answer
+        await runGraph(engine.url, upsampleGraph(up.name, up.type, text, style), undefined, undefined, undefined, queued, { signal, onOutputs: o => (answer = o.out?.text?.[0]) })
+        const better = readUpsampled(answer, text)
+        if (better) {
+          writeLog(`Improve prompt: rewritten by ${up.label}.`)
+          return keep(key, better)
+        }
+        writeLog(`Improve prompt: the ${up.label} answer was not usable; trying the other text model.`)
+      } catch (err) {
+        if (signal.aborted) throw err
+        writeLog(`Improve prompt (${up.label}): ${inEnglish(/** @type {Error} */ (err).message)}`)
+      }
+    }
+    const key = `${family}:${text}`
+    const known = improved.get(key)
+    if (known) return known
     const by = await translator()
     // O leitor que só traduz (medido só na tradução): o pedido vai como foi escrito.
     if (!by || !engine || TRANSLATE_ONLY.has(path.basename(by.name))) return null
@@ -760,9 +791,8 @@ async function improveText(text, template, { signal, queued, started }) {
       writeLog('Improve prompt: the answer was not usable; the prompt went as written.')
       return null
     }
-    if (improved.size > 200) improved.clear()
-    improved.set(key, better)
-    return better
+    writeLog(`Improve prompt: rewritten by ${BRAIN_INFO[path.basename(by.name)]?.label ?? path.basename(by.name)}.`)
+    return keep(key, better)
   } catch (err) {
     if (signal.aborted) throw err
     writeLog(`Improve prompt: ${inEnglish(/** @type {Error} */ (err).message)}`)
@@ -784,6 +814,36 @@ action('frames:set-best', { name: 'best.set', description: 'Turn Best result on 
 )
 action('frames:set-translate', { name: 'translate.set', description: 'Turn translation of prompts into English on or off.', risk: 'system', args: ['on'], input: obj({ on: bool }) }, ({ on }) =>
   writeSettings({ ...readSettings(), translate: !!on }),
+)
+
+// Modelos de texto por nível de PC (src/engine/textmodels.mjs), em Ajustes > Desempenho. O que está no PC é lido do
+// disco (a pasta do app e as de outras instalações): abrir Ajustes não acorda o motor.
+action('frames:text-models', { name: 'text.models', description: 'The local models that write texts (Agent, Carousel, Studio) and that rewrite image prompts: size, whether each is on this computer, what each does, and which one is in use.', risk: 'read', input: obj() }, () => {
+  const have = modelDirs('text_encoders').flatMap(({ dir }) => (existsSync(dir) ? readdirSync(dir, { recursive: true }).map(f => path.basename(String(f))) : []))
+  const s = readSettings()
+  const vram = simulatedCard(s.vramGb, process.env.FRAMES_VRAM_GB).vramGb
+  const isHere = (/** @type {string} */ file) => have.includes(file)
+  /** @param {import('./engine/textmodels.mjs').TextModel} m */
+  const row = m => ({ id: m.id, label: m.label, size: m.size, installed: isHere(m.file), uses: m.uses, minVram: m.minVram, download: m.url ? `text:${m.id}` : null })
+  const labelOf = (/** @type {import('./engine/textmodels.mjs').Use} */ use) => pickBrain(brainsFor(use), have, vram, chosenFile(s.textModel, use))?.label ?? null
+  // O reescritor de sempre: o mesmo que translator() acha no motor.
+  const by = TRANSLATORS.find(([file]) => have.includes(file))?.[0]
+  const writer = by && !TRANSLATE_ONLY.has(by) ? (BRAIN_INFO[by]?.label ?? by) : null
+  return {
+    text: s.textModel,
+    prompt: s.promptModel,
+    vram,
+    inUse: { agent: labelOf('agent'), carousel: labelOf('carousel'), director: labelOf('director'), prompt: promptModelNow(s.promptModel, have, vram)?.label ?? writer },
+    texts: TEXT_MODELS.map(row),
+    // Sem endereço para baixar, só aparece para quem já tem o arquivo.
+    prompts: PROMPT_MODELS.map(row).filter(m => m.installed || m.download),
+  }
+})
+action('frames:set-text-model', { name: 'text.choose', description: 'Choose the model that writes texts (auto, or one from text.models).', risk: 'system', args: ['id'], input: obj({ id: oneOf(TEXT_CHOICES) }, ['id']) }, ({ id }) =>
+  writeSettings({ ...readSettings(), textModel: id }),
+)
+action('frames:set-prompt-model', { name: 'enhance.choose', description: 'Choose the model that rewrites image prompts (auto, text for the translation model, or one from text.models).', risk: 'system', args: ['id'], input: obj({ id: oneOf(PROMPT_CHOICES) }, ['id']) }, ({ id }) =>
+  writeSettings({ ...readSettings(), promptModel: id }),
 )
 
 /** @param {string | null} id */
@@ -1066,7 +1126,7 @@ createAction(
   const strength = Math.min(1, Math.max(0.05, Number(input?.strength) || 0.6))
   const model = template?.name ?? ckpt
   // Melhorar o pedido (só fluxo pronto de família medida); sem ele, ou se não deu, a tradução.
-  const better = template && input?.enhance === true ? await improve(prompt, template.name) : null
+  const better = template && input?.enhance === true ? await improve(prompt, template.name, String(input?.add ?? '').slice(0, 500)) : null
   const sent = better ?? (await english(prompt, model))
   const styled = withStyle(input)
   // O pedido é montado antes de enviar a imagem nova: modelo que não aceita imagem recusa sem deixar arquivo para trás.
@@ -1657,8 +1717,10 @@ action(
   },
   async ({ name, simple }) => {
   await boot()
-  // A seleção por clique do Editar (SAM 3.1) não vem de um fluxo pronto: baixa pelo mesmo caminho, com o nome dela.
-  const t = name === PICK_TOOL ? /** @type {Template} */ (/** @type {unknown} */ ({ name: PICK_TOOL, size: PICK_SIZE, models: [PICK_MODEL] })) : (await loadTemplates()).find(x => x.name === name)
+  // A seleção por clique do Editar (SAM 3.1) e os modelos de texto de Ajustes não vêm de um fluxo pronto: baixam pelo mesmo caminho,
+  // com o nome deles e o endereço da lista do app.
+  const own = textDownload(name)
+  const t = own ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: own.size, models: [{ name: own.file, url: own.url, directory: 'text_encoders' }] })) : name === PICK_TOOL ? /** @type {Template} */ (/** @type {unknown} */ ({ name: PICK_TOOL, size: PICK_SIZE, models: [PICK_MODEL] })) : (await loadTemplates()).find(x => x.name === name)
   if (!t) throw new Error(tr('Template not found.'))
   if (downloads.has(name)) return
   const ctrl = new AbortController()
@@ -2294,16 +2356,15 @@ createAction(
 /**
  * O melhor modelo de texto instalado para o agente (BRAINS, medido com npm run eval:agent). Modelo grande só em placa que tem
  * memória para ele (BRAIN_INFO.minVram); sem nenhum que caiba, o melhor instalado. Para olhar resultados, a lista é EYES.
- * @param {[string, string][]} [list]
+ * @param {[string, string][]} list @param {string} [chosen] arquivo escolhido em Ajustes
  */
-async function agentBrain(list = BRAINS) {
+async function agentBrain(list, chosen) {
   if (!engine) return null
   const have = await options(engine.url, 'CLIPLoader', 'clip_name')
-  const vram = readSettings().vramGb
-  const found = list.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type, info: BRAIN_INFO[file] })).filter(b => b.name)
-  const pick = found.find(b => !b.info?.minVram || !vram || vram >= b.info.minVram) ?? found[0]
-  return pick?.name ? { name: pick.name, type: pick.type, label: pick.info?.label ?? path.basename(pick.name), sees: !!pick.info?.sees } : null
+  return pickBrain(list, have, simulatedCard(readSettings().vramGb, process.env.FRAMES_VRAM_GB).vramGb, chosen)
 }
+/** Quem escreve numa função (Agente, Carrossel ou Studio): o escolhido em Ajustes ou o automático (textmodels.mjs). @param {import('./engine/textmodels.mjs').Use} use */
+const textBrain = use => agentBrain(brainsFor(use), chosenFile(readSettings().textModel, use))
 /** O modelo de vídeo está no PC: só então o agente oferece vídeo. */
 async function videoReady() {
   const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
@@ -2347,7 +2408,7 @@ agentHost({
   createAction,
   actions,
   askWindow: (def, input) => askWindow(def, input),
-  agentBrain,
+  agentBrain: list => (list ? agentBrain(list) : textBrain('agent')),
   askBrain,
   videoReady,
   editInfo,
@@ -2446,7 +2507,7 @@ action(
     const style = templateOf(template)
     if (panorama === true && Number(slides) > MAX_PANORAMA) throw new Error(tr('A panorama has at most {0} slides.', MAX_PANORAMA))
     await boot()
-    const brain = await agentBrain(BRAINS)
+    const brain = await textBrain('carousel')
     if (!brain) throw new Error(tr('No local text model yet'))
     /** @type {Record<string, string>} */
     const what = { character: 'the person', product: 'the product', style: 'the style' }
@@ -2753,7 +2814,7 @@ action(
   },
   async ({ idea, format = '9:16', seconds = 15, elements = [] }) => {
     await boot()
-    const brain = await agentBrain(BRAINS)
+    const brain = await textBrain('director')
     if (!brain) throw new Error(tr('No local text model yet'))
     // Os elementos escolhidos com "@" vêm do arquivo, não da tela: só o id conta.
     const all = readElements()

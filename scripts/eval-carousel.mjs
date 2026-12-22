@@ -15,7 +15,8 @@
 // Uso: npm run eval:carousel [-- --check] [--only plans|check|templates] [--before] [--n <temas>]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { BRAIN_INFO, BRAINS, brainGraph, EYES } from '../src/engine/agent.mjs'
+import { brainGraph, EYES } from '../src/engine/agent.mjs'
+import { brainsFor, pickBrain } from '../src/engine/textmodels.mjs'
 import { carouselPrompt, carouselSystem, checkPrompt, checkSystem, readCarousel, readCheck, slidePrompt } from '../src/engine/carousel.mjs'
 import { fitTemplate, templateOf, withTemplate } from '../src/engine/carousel-templates.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
@@ -90,21 +91,28 @@ let failed = false
 try {
   const have = await options(engine.url, 'CLIPLoader', 'clip_name')
   /** @param {[string, string][]} list */
-  const pick = list => {
-    const found = list.map(([file, type]) => ({ name: have.find(f => path.basename(f) === file), type, info: /** @type {any} */ (BRAIN_INFO)[file] })).filter(b => b.name)
-    return found.find(b => !b.info?.minVram || !vram || vram >= b.info.minVram) ?? found[0]
+  const pick = list => pickBrain(list, have, vram)
+  /** O modelo que planeja: o do app, ou um candidato por --model <arquivo> [--type <tipo>] (de fora da lista, o motor reconhece pelo arquivo). */
+  const planner = () => {
+    const wanted = arg('--model')
+    if (!wanted) return pick(brainsFor('carousel'))
+    return pick([brainsFor('carousel').find(([file]) => file === wanted) ?? [wanted, arg('--type') ?? 'stable_diffusion']])
   }
   /** @param {{ name?: string, type: string }} brain @param {string} system @param {string} prompt @param {number} max @param {any[]} [images] */
   const ask = async (brain, system, prompt, max, images = []) => {
     /** @type {unknown} */
     let answer
-    await runGraph(engine.url, brainGraph(/** @type {string} */ (brain.name), brain.type, system, prompt, { images, max }), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
+    // --think: o modelo raciocina antes de responder (só os que sabem), com folga de tokens para o raciocínio.
+    const think = process.argv.includes('--think') && !images.length
+    const graph = brainGraph(/** @type {string} */ (brain.name), brain.type, system, prompt, { images, max: think ? 10000 : max })
+    if (think) graph.write.inputs.thinking = true
+    await runGraph(engine.url, graph, undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
     return String(answer ?? '')
   }
 
   if (only === 'plans' || only === 'all') {
-    const brain = pick(BRAINS)
-    if (!brain?.name) throw new Error('No local text model (BRAINS in src/engine/agent.mjs).')
+    const brain = planner()
+    if (!brain?.name) throw new Error('No local text model (brainsFor in src/engine/textmodels.mjs).')
     console.log(`plans with ${path.basename(brain.name)}`)
     const plans = []
     for (const b of BRIEFS) {
@@ -137,8 +145,8 @@ try {
   }
 
   if (only === 'templates') {
-    const brain = pick(BRAINS)
-    if (!brain?.name) throw new Error('No local text model (BRAINS in src/engine/agent.mjs).')
+    const brain = planner()
+    if (!brain?.name) throw new Error('No local text model (brainsFor in src/engine/textmodels.mjs).')
     const before = args.includes('--before')
     console.log(`templates with ${path.basename(brain.name)}${before ? ' (before the rules)' : ''}`)
     const cases = []

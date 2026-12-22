@@ -137,6 +137,11 @@
     {"lang": "Portuguese", "request": "um gato no sofá", "memory": ["Posts are always 4:5 (Instagram)."], "expect": [{"tool": "image", "format": "4:5", "prompt~": "cat"}]},
     {"lang": "Portuguese", "request": "deixa o 1 vermelho", "open": true, "pins": [{"n": 1, "x": 0.5, "y": 0.55}], "expect": [{"tool": "edit", "from": "open", "change~": "red", "place": "pin 1"}]},
     {"lang": "English", "request": "remove 2", "open": true, "pins": [{"n": 1, "x": 0.5, "y": 0.55},{"n": 2, "x": 0.2, "y": 0.3}], "expect": [{"tool": "edit", "from": "open", "change~": "remove", "place": "pin 2"}]},
-    {"lang": "Portuguese", "request": "essa pessoa no estilo da segunda", "open": true, "recent": ["a watercolor painting of a harbor", "a neon cyberpunk street at night"], "expect": [{"tool": "ref", "from": "open", "kind": "character"}]}
+    {"lang": "Portuguese", "request": "essa pessoa no estilo da segunda", "open": true, "recent": ["a watercolor painting of a harbor", "a neon cyberpunk street at night"], "expect": [{"tool": "ref", "from": "open", "kind": "character"}]},
+    {"lang": "Portuguese", "request": "deixa de noite e depois tira o fundo", "open": true, "expect": [{"tool": "relight", "from": "open", "light": "night"}, {"tool": "cutout", "from": 1}]},
+    {"lang": "English", "request": "remove the background, then make it 4x bigger", "open": true, "expect": [{"tool": "cutout", "from": "open"}, {"tool": "upscale", "from": 1, "factor": 4}]},
+    {"lang": "French", "request": "mets un fond blanc puis agrandis 2x", "open": true, "expect": [{"tool": "backdrop", "from": "open", "color~": "^#"}, {"tool": "upscale", "from": 1, "factor": 2}]},
+    {"lang": "Portuguese", "request": "me dá duas versões: uma de noite e outra sem fundo", "open": true, "expect": [{"tool": "relight", "from": "open", "light": "night"}, {"tool": "cutout", "from": "open"}]},
+    {"lang": "English", "request": "make one version at night and a separate one with the background removed", "open": true, "expect": [{"tool": "relight", "from": "open", "light": "night"}, {"tool": "cutout", "from": "open"}]}
   ]
 }

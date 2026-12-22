@@ -1425,5 +1425,18 @@
   "Content that converts": "能转化的内容",
   "Campaigns that last": "经久不衰的活动",
   "Let's *talk.*": "我们*聊聊*吧。",
-  "Your next idea starts here.": "你的下一个想法从这里开始。"
+  "Your next idea starts here.": "你的下一个想法从这里开始。",
+  "Text models": "文本模型",
+  "Who writes the texts": "由谁撰写文字",
+  "Who improves the image prompt": "由谁优化图像提示词",
+  "The best model on this computer for your card.": "这台电脑上最适合你的显卡的模型。",
+  "The translation model": "翻译所用的模型",
+  "Light and fast: the one that already translates your prompts.": "轻便快速：就是已经在翻译你的提示词的那个模型。",
+  "The lightest. Writes the Carousel texts; the Agent and Studio keep their own model, because this one plans less well.": "最轻的模型。撰写轮播图的文字；智能体和影棚继续使用各自的模型，因为它的规划能力较弱。",
+  "Light. Writes for the Agent, the Carousel and Studio, and comes with Krea-2.": "轻量。为智能体、轮播图和影棚撰写文字，随 Krea-2 一起下载。",
+  "The best writer in our tests, for the Agent and the Carousel. Studio keeps its own model, because this one gets more scripts wrong.": "在我们的测试中文笔最好，用于智能体和轮播图。影棚继续使用自己的模型，因为它写剧本更容易出错。",
+  "Follows the prompt best in our tests, and takes a few seconds more. Prompts with text in quotes stay with the translation model, which gets letters right more often.": "在我们的测试中最忠于提示词，但要多花几秒。带引号文字的提示词仍由翻译模型处理，它写对字母的次数更多。",
+  "Made for cards with {0} GB or more: on yours it runs slower.": "适合 {0} GB 或以上的显卡：在你的显卡上会更慢。",
+  "In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.": "当前使用：智能体用 {0}，轮播图用 {1}，影棚用 {2}。",
+  "In use when Improve prompt is on: {0}.": "开启“优化提示词”时使用：{0}。"
 }

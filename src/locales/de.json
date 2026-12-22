@@ -1446,5 +1446,18 @@
   "Content that converts": "Content, der konvertiert",
   "Campaigns that last": "Kampagnen, die bleiben",
   "Let's *talk.*": "Lass uns *reden.*",
-  "Your next idea starts here.": "Deine nächste Idee beginnt hier."
+  "Your next idea starts here.": "Deine nächste Idee beginnt hier.",
+  "Text models": "Textmodelle",
+  "Who writes the texts": "Wer die Texte schreibt",
+  "Who improves the image prompt": "Wer den Bild-Prompt verbessert",
+  "The best model on this computer for your card.": "Das beste Modell auf diesem Computer für deine Karte.",
+  "The translation model": "Das Übersetzungsmodell",
+  "Light and fast: the one that already translates your prompts.": "Leicht und schnell: das Modell, das deine Prompts schon übersetzt.",
+  "The lightest. Writes the Carousel texts; the Agent and Studio keep their own model, because this one plans less well.": "Das leichteste. Schreibt die Karusselltexte; Agent und Studio behalten ihr eigenes Modell, weil dieses schlechter plant.",
+  "Light. Writes for the Agent, the Carousel and Studio, and comes with Krea-2.": "Leicht. Schreibt für Agent, Karussell und Studio und kommt mit Krea-2.",
+  "The best writer in our tests, for the Agent and the Carousel. Studio keeps its own model, because this one gets more scripts wrong.": "Schrieb in unseren Tests am besten, für Agent und Karussell. Studio behält sein eigenes Modell, weil diesem mehr Drehbücher misslingen.",
+  "Follows the prompt best in our tests, and takes a few seconds more. Prompts with text in quotes stay with the translation model, which gets letters right more often.": "Folgte dem Prompt in unseren Tests am besten und braucht ein paar Sekunden länger. Prompts mit Text in Anführungszeichen bleiben beim Übersetzungsmodell, das Buchstaben öfter richtig trifft.",
+  "Made for cards with {0} GB or more: on yours it runs slower.": "Für Karten mit {0} GB oder mehr gedacht: Auf deiner läuft es langsamer.",
+  "In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.": "Jetzt aktiv: {0} im Agenten, {1} im Karussell, {2} in Studio.",
+  "In use when Improve prompt is on: {0}.": "Aktiv, wenn „Prompt verbessern“ an ist: {0}."
 }
