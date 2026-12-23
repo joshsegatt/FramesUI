@@ -201,7 +201,8 @@ try {
     const before = paid().length
     await click('[data-cloud-go]')
     await alarm(answer, re)
-    await sleep(700)
+    // Mais que os 800 ms em que a tela ignora um segundo clique: a recusa daqui volta na hora.
+    await sleep(1200)
     fail(paid().length === before + 1, `${answer}: o pedido foi repetido sozinho (${paid().length - before}).`)
   }
   fail((await history()).length === 1, 'Um pedido recusado entrou no Histórico.')
