@@ -474,6 +474,18 @@ export interface FilmMember {
   look: string
   /** A ficha do personagem (src/engine/director.mjs, TRAITS); os filmes de antes dela não têm. */
   traits?: Partial<Record<Trait, string>>
+  /** Como a voz soa (Drama curto). */
+  voice?: string
+}
+export type StudioKind = 'cinema' | 'anime' | 'drama' | 'ad' | 'clip'
+/** A música de um filme: enviada (audioName) ou do Histórico (audioFile), e onde o trecho começa. */
+export interface FilmSong {
+  title: string
+  audioName?: string
+  audioFile?: string
+  start: number
+  /** Segundos da música inteira. */
+  length?: number
 }
 /** Personagem ou lugar salvo para usar em outros filmes, com a folha já feita. */
 export interface FilmElement {
@@ -493,6 +505,10 @@ export interface FilmShot {
   action: string
   beat: string
   after: 'cut' | 'continue'
+  /** Drama: quem fala e o quê. Anúncio: o produto aparece. Clipe: quem canta canta neste plano. */
+  line?: { who: string; text: string } | null
+  product?: boolean
+  sings?: boolean
 }
 export interface FilmPlan {
   title: string
@@ -502,6 +518,10 @@ export interface FilmPlan {
   cast: FilmMember[]
   places: FilmMember[]
   shots: FilmShot[]
+  /** Sem ele, o filme é do Cinema. */
+  studio?: StudioKind
+  /** O produto do Anúncio, descrito a partir da foto. */
+  product?: string
 }
 /** Um filme do Modo Diretor (src/engine/director.mjs): o roteiro e o que já foi feito de cada etapa, por id ou por plano. */
 export interface FilmDoc {
@@ -519,6 +539,9 @@ export interface FilmDoc {
   /** O vídeo de cada plano que saiu do lugar nas duas tentativas (o arquivo): o plano que continua dele ganha quadro novo. */
   strayed?: (string | null)[]
   film?: string
+  /** A foto do produto (Anúncio), na pasta de entrada do motor, e a música (o Clipe inteiro, ou a trilha dos outros). */
+  product?: string
+  song?: FilmSong | null
   seed: number
   at?: number
   /** O elemento salvo de cada personagem ou lugar deste filme (id do filme -> id do elemento). */
@@ -761,14 +784,16 @@ declare global {
   carouselCheck(input: { cover: string; slides: string[]; look?: string }): Promise<{ file: string; same: boolean; why: string }[] | null>
   /** Modo Diretor: o roteiro do modelo local (src/engine/director.mjs). */
   /** elements: os escolhidos com @ (só o id conta: o resto vem do arquivo). */
-  directorPlan(input: { idea: string; format: FilmFormat; seconds: number; elements?: { id: string }[] }): Promise<FilmPlan>
+  directorPlan(input: { idea: string; format: FilmFormat; seconds: number; elements?: { id: string }[]; studio?: StudioKind; product?: string; song?: FilmSong }): Promise<FilmPlan>
+  /** O modelo de vídeo do studio: o tamanho e quantos arquivos faltam. */
+  directorNeeds(input: { studio: StudioKind }): Promise<{ template: string; size: number; missing: number } | null>
   /** Folha (id), lugar (id) ou primeiro quadro de um plano (shot), na fila; from: o vídeo do plano anterior, que continua neste. */
-  directorStill(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; id?: string; shot?: number; sheets?: Record<string, string>; from?: string; seed?: number }): Promise<Entry>
+  directorStill(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; id?: string; shot?: number; sheets?: Record<string, string>; from?: string; product?: string; seed?: number }): Promise<Entry>
   /** O quadro conferido contra as folhas pelo modelo que vê; null sem modelo que vê no PC. */
   /** Confere o primeiro quadro (frame: elenco e lugar) ou o último quadro do vídeo (clip: o lugar). place: reprovou pelo lugar. */
   directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; sheets: Record<string, string> }): Promise<{ ok: boolean; why: string; place?: boolean } | null>
-  directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; seed?: number }): Promise<Entry>
-  directorFilm(run: string, input: { film: string; title: string; clips: string[] }): Promise<Entry>
+  directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; song?: FilmSong | null; seed?: number }): Promise<Entry>
+  directorFilm(run: string, input: { film: string; title: string; clips: string[]; studio?: StudioKind; song?: FilmSong | null }): Promise<Entry>
   films(): Promise<FilmDoc[]>
   filmSave(input: { doc: FilmDoc }): Promise<void>
   filmDelete(input: { id: string }): Promise<void>

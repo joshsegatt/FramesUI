@@ -21,9 +21,9 @@ import animeImg from './assets/studio/anime.jpg'
 import dramaImg from './assets/studio/drama.jpg'
 import { msg, tr, trn } from '../i18n.mjs'
 import { Loop, reduced, useLoops } from './StudioKit'
-import type { FilmDoc, FilmElement } from './frames.d.ts'
+import type { FilmDoc, FilmElement, StudioKind } from './frames.d.ts'
 
-export type StudioKey = 'cinema' | 'anime' | 'drama' | 'ad'
+export type StudioKey = StudioKind
 
 const byName = (found: Record<string, unknown>) => Object.fromEntries(Object.entries(found).map(([k, v]) => [k.slice(k.lastIndexOf('/') + 1, k.lastIndexOf('.')), String(v)])) as Record<string, string>
 // O vídeo dos cartões que nasceram só com imagem (scripts/studio-media.mjs cards); sem ele, fica a imagem.
@@ -33,11 +33,12 @@ const sceneClips = byName(import.meta.glob('./assets/studio/card-*.mp4', { eager
 const sceneStills = byName(import.meta.glob('./assets/studio/card-*.jpg', { eager: true, import: 'default' }))
 const art = (key: StudioKey, video: string | undefined, image: string) => (sceneClips[`card-${key}`] ? { video: sceneClips[`card-${key}`], image: sceneStills[`card-${key}`] ?? image } : { video, image })
 
-const STUDIOS: { key: StudioKey; name: string; about: string; video?: string; image: string; ready: boolean }[] = [
+export const STUDIOS: { key: StudioKey; name: string; about: string; video?: string; image: string; ready: boolean }[] = [
   { key: 'cinema', name: msg('Cinema'), about: msg('A short film from one idea, with the same characters in every shot.'), ...art('cinema', rain, rainImg), ready: true },
-  { key: 'anime', name: msg('Anime'), about: msg('Your story drawn as anime, frame by frame.'), ...art('anime', cardClips.anime, animeImg), ready: false },
-  { key: 'drama', name: msg('Short drama'), about: msg('Vertical episodes with characters that come back.'), ...art('drama', cardClips.drama, dramaImg), ready: false },
-  { key: 'ad', name: msg('Ad'), about: msg('A product in motion, from one photo.'), ...art('ad', perfume, perfumeImg), ready: false },
+  { key: 'anime', name: msg('Anime'), about: msg('Your story drawn as anime, frame by frame.'), ...art('anime', cardClips.anime, animeImg), ready: true },
+  { key: 'drama', name: msg('Short drama'), about: msg('Episodes with characters who talk, with voice and lips in sync.'), ...art('drama', cardClips.drama, dramaImg), ready: true },
+  { key: 'ad', name: msg('Ad'), about: msg('A product in motion, from one photo.'), ...art('ad', perfume, perfumeImg), ready: true },
+  { key: 'clip', name: msg('Music clip'), about: msg('Your song becomes a video, with a singer who sings it.'), ...art('clip', road, roadImg), ready: true },
 ]
 
 // A vitrine: as cenas da abertura do app, feitas nele mesmo.
@@ -142,7 +143,7 @@ export function Studio({ films, known, onPick, onOpen, onDelete, elements, onUse
                     <span className="studio-cover">{pic ? <img src={`frames://output/${encodeURIComponent(pic)}`} alt="" /> : <FilmSlateIcon size={28} aria-hidden="true" />}</span>
                     <span className="studio-project-title">{d.plan.title}</span>
                     <span className="studio-project-meta">
-                      {d.format === '9:16' ? tr('Vertical 9:16') : tr('Horizontal 16:9')} · {trn(d.plan.shots.length, '{0} shot', '{0} shots')}
+                      {tr(STUDIOS.find(s => s.key === (d.plan.studio ?? 'cinema'))!.name)} · {d.format === '9:16' ? tr('Vertical 9:16') : tr('Horizontal 16:9')} · {trn(d.plan.shots.length, '{0} shot', '{0} shots')}
                       {d.film && known.has(d.film) && <b>{tr('Film ready')}</b>}
                     </span>
                   </button>

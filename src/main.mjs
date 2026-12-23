@@ -49,7 +49,8 @@ import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-templates.mjs'
-import { castText, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, placeText, readDirector, readElement, readPlaceCheck, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from './engine/director.mjs'
+import { castText, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, placeText, readDirector, readElement, readPlaceCheck, readShotCheck, SHEET_SIZE, productSystem, readProduct, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
+import { songAt, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
 import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
@@ -3386,6 +3387,17 @@ action(
 // cada quadro; o motor junta os planos. Tudo entra no Histórico com director e shot; o documento fica em data/films. A tela
 // conduz cada passo, e nada roda antes do clique.
 const filmsDir = path.join(data, 'films')
+/** O fluxo pronto que filma os planos de cada studio. @param {import('./engine/studios.mjs').StudioKind} kind */
+const filmTemplate = kind => ({ wan: VIDEO_TEMPLATE, talk: CAROUSEL_VIDEO, song: SPEAK_TEMPLATE })[studioOf(kind).film]
+/** A foto do produto do Anúncio, já na pasta de entrada do motor. @param {unknown} name */
+function productPhoto(name) {
+  const file = path.basename(String(name ?? ''))
+  const at = path.join(inputDir, file)
+  if (!file || !existsSync(at)) throw new Error(tr('The product photo is no longer on this computer. Choose it again.'))
+  const size = imageSize(readFileSync(at))
+  if (!size) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
+  return { image: file, width: size.width, height: size.height }
+}
 const filmFile = (/** @type {unknown} */ id) => {
   const name = String(id).replace(/[^\w-]/g, '').slice(0, 40)
   if (!name) throw new Error(tr('Invalid request.'))
@@ -3403,15 +3415,18 @@ async function filmPlan(raw, english) {
   if (!p || typeof p !== 'object' || !Array.isArray(p.shots)) throw new Error(tr('Invalid request.'))
   // toEnglish decide se precisa (e guarda a tradução): o texto do modelo, já em inglês, passa direto.
   const en = async (/** @type {unknown} */ t) => (english && typeof t === 'string' ? english(t.slice(0, 600), EDIT_TEMPLATE) : t)
+  const studio = studioKind(p.studio)
+  // A fala do Drama não passa pela tradução: é dita como foi escrita.
   const fixed = {
     ...p,
+    ...(studio === 'ad' ? { product: await en(p.product) } : {}),
     look: await en(p.look),
-    cast: await Promise.all((Array.isArray(p.cast) ? p.cast : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look), ...(c?.traits && typeof c.traits === 'object' ? { traits: await englishTraits(c.traits, en) } : {}) }))),
+    cast: await Promise.all((Array.isArray(p.cast) ? p.cast : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look), ...(c?.voice ? { voice: await en(c.voice) } : {}), ...(c?.traits && typeof c.traits === 'object' ? { traits: await englishTraits(c.traits, en) } : {}) }))),
     places: await Promise.all((Array.isArray(p.places) ? p.places : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look) }))),
     shots: await Promise.all(p.shots.map(async (/** @type {any} */ s) => ({ ...s, action: await en(s?.action) }))),
   }
   // A soma não é conferida de novo: a pessoa pode ter mudado os segundos de cada plano.
-  const read = readDirector(JSON.stringify(fixed), { seconds: 0, english: !!english })
+  const read = readDirector(JSON.stringify(fixed), { seconds: 0, english: !!english, studio })
   if (!read.plan) throw new Error(tr('This shot list has a problem: {0}', (read.errors ?? [read.refused]).join(' ')))
   return read.plan
 }
@@ -3466,28 +3481,39 @@ action(
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ idea: str(2000), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), elements: list(anyObject, 6) }, ['idea']),
+    input: obj({ idea: str(2000), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), elements: list(anyObject, 6), studio: oneOf(STUDIO_KINDS), product: str(300), song: anyObject }, ['idea']),
   },
-  async ({ idea, format = '9:16', seconds = 15, elements = [] }) => {
+  async ({ idea, format = '9:16', seconds = 15, elements = [], studio: asked, product, song }) => {
+    const studio = studioKind(asked)
     await boot()
     const brain = await textBrain('director')
     if (!brain) throw new Error(tr('No local text model yet'))
     // Os elementos escolhidos com "@" vêm do arquivo, não da tela: só o id conta.
     const all = readElements()
     const saved = /** @type {any[]} */ (elements).map(e => all.find(x => x.id === e?.id)).filter(e => !!e)
-    const system = directorSystem({ lang: REPLY_LANGS[getLang()] ?? 'English' })
-    const ask = () => directorPrompt(String(idea), filmFormat(format), Number(seconds), saved)
-    let prompt = ask()
+    const system = directorSystem({ lang: REPLY_LANGS[getLang()] ?? 'English', studio })
+    const photo = studio === 'ad' ? productPhoto(product) : null
+    if (studio === 'clip') soundSource(song)
+    const eyes = photo ? await agentBrain(EYES) : null
     const job = track('director:plan')
     try {
+      // O produto é descrito olhando a foto: o modelo de texto do roteiro não a vê, e a descrição vai em todo quadro.
+      let seen = ''
+      if (photo && eyes?.sees) {
+        const answer = await askBrain(eyes, productSystem, 'Describe the product in this photo.', { images: [{ file: photo.image, folder: 'input', mp: 1 }], max: 120, job })
+        seen = readProduct(answer)
+      }
+      const about = photo ? `The product: ${seen || 'the one in the photo the person sent'}.` : studio === 'clip' ? songBrief(readHistory().find(e => e.kind === 'audio' && e.file === path.basename(String(song?.audioFile ?? '')))) : ''
+      const ask = () => directorPrompt(String(idea), filmFormat(format), Number(seconds), saved, about)
+      let prompt = ask()
       // Como o Carrossel: até 3 respostas, com os problemas da anterior de volta ao modelo (eval:director: 12 de 12 na 1ª ou 2ª).
       for (let tries = 1; ; tries++) {
         const answer = await askBrain(brain, system, prompt, { max: 3600, job })
-        const read = readDirector(answer, { seconds: Number(seconds) })
+        const read = readDirector(answer, { seconds: Number(seconds), studio })
         if (read.refused) throw new Error(tr('This film will not be made: {0}', read.refused))
         if (read.plan) {
           writeLog(`Director: plan with ${read.plan.shots.length} shots in ${tries} tries (${brain.label}).`)
-          return keepSaved(read.plan, saved)
+          return keepSaved({ ...read.plan, ...(photo ? { product: seen || 'the product in the photo' } : {}) }, saved)
         }
         if (tries >= 3) {
           writeLog(`Director: no valid plan: ${(read.errors ?? []).join(' ')}`)
@@ -3513,7 +3539,7 @@ createAction(
     ui: true,
     args: ['...'],
     input: obj(
-      { film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), id: str(20), shot: int(0, MAX_SHOTS - 1), sheets: anyObject, from: str(300), seed: int(0, 2 ** 32 - 1) },
+      { film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), id: str(20), shot: int(0, MAX_SHOTS - 1), sheets: anyObject, from: str(300), product: str(300), seed: int(0, 2 ** 32 - 1) },
       ['film', 'plan'],
     ),
   },
@@ -3538,6 +3564,7 @@ createAction(
       prompt = shot.action
     } else if (shot) {
       const sheets = /** @type {Record<string, unknown>} */ (input?.sheets && typeof input.sheets === 'object' ? input.sheets : {})
+      /** @type {{ image: string, width: number, height: number, kind: import('./engine/reference.mjs').RefKind }[]} */
       const refs = []
       for (const id of [...shot.cast, shot.place]) {
         if (!sheets[id]) continue
@@ -3545,7 +3572,10 @@ createAction(
         refs.push({ image: `${e.file} [output]`, width: e.width, height: e.height, kind: /** @type {'style' | 'character'} */ (id === shot.place ? 'style' : 'character') })
       }
       const withSheets = shot.cast.some(id => sheets[id])
-      prompt = frameText(plan, shot, withSheets)
+      // O produto vem antes do lugar: com dois personagens não sobra espaço (3 referências), e quem sai é o lugar, que vai escrito.
+      const photo = shot.product && input?.product ? productPhoto(input.product) : null
+      if (photo) refs.splice(refs.filter(r => r.kind === 'character').length, 0, { ...photo, kind: /** @type {'product'} */ ('product') })
+      prompt = frameText(plan, shot, withSheets, !!photo)
       graph = stillPrompt({ text: prompt, encoder: (await editFiles()).encoder, seed, width: w, height: h, refs: refs.slice(0, 3) })
     } else {
       const isCast = plan.cast.includes(/** @type {any} */ (member))
@@ -3614,24 +3644,70 @@ action(
   },
 )
 
+/**
+ * O plano com som, no LTX-2.3: no Drama ele faz a voz, a boca e o som do lugar; no Clipe recebe o trecho dele da música.
+ * @param {any} input @param {import('./engine/director.mjs').FilmPlan} plan @param {any} run
+ */
+async function soundShot(input, plan, run) {
+  const kind = studioKind(plan.studio)
+  const info = await toolInfo(filmTemplate(kind))
+  if (!info) throw new Error(tr('The video workflow did not come with the installed engine.'))
+  if (info.missing) throw new Error(tr('Download the video model first (LTX-2.3).'))
+  const n = Number(input.shot)
+  const shot = plan.shots[n]
+  if (!shot) throw new Error(tr('Invalid request.'))
+  const frame = filmEntry(input.frame, 'image')
+  const format = filmFormat(input?.format)
+  const seed = seedOf(input?.seed)
+  const text = soundText(plan, shot, getLang())
+  const image = `${frame.file} [output]`
+  /** @type {{ prompt: Record<string, any>, width: number, height: number }} */
+  let built
+  if (kind === 'clip') {
+    const audio = soundSource(input.song)
+    built = speakPrompt(readTemplate(SPEAK_TEMPLATE), await knownNodes(), { prompt: text, image, audio, start: songAt(plan.shots, n, Number(input.song?.start) || 0), seconds: shot.seconds, format, quality: 'full', seed, exact: true })
+  } else {
+    const spec = appSpec(readTemplate(CAROUSEL_VIDEO), await knownNodes())
+    const picture = spec.controls.find(c => c.kind === 'image')
+    if (!picture) throw new Error(tr("The engine's video workflow changed and no longer opens: {0}", 'image'))
+    const made = appPrompt(spec, { text, images: { [picture.id]: image }, format, seconds: shot.seconds, seed })
+    // O fluxo pronto grava numa subpasta; o Histórico lê a pasta de resultados.
+    for (const node of Object.values(made.prompt)) if (node.class_type === 'SaveVideo') node.inputs.filename_prefix = 'Frames_drama'
+    const [width, height] = made.size ?? filmSize(format)
+    built = { prompt: made.prompt, width, height }
+  }
+  const { outputs, seconds } = await run(built.prompt)
+  const video = outputs.find((/** @type {any} */ o) => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
+  if (!video) throw new Error(tr('The engine finished without returning the video.'))
+  /** @type {Entry} */
+  const entry = { kind: 'video', file: video.filename, prompt: text, seed, steps: 0, cfg: 0, width: built.width, height: built.height, duration: shot.seconds, model: 'LTX-2.3', seconds, at: Date.now(), graph: built.prompt, engine: engineNow(), startImage: `${frame.file}`, director: String(input.film).slice(0, 40), shot: n }
+  addHistory([entry])
+  return entry
+}
+
+/** O que falta baixar para filmar num studio. */
+action('frames:director-needs', { name: 'director.needs', description: 'Whether the video model of a studio is installed, and its size.', risk: 'read', ui: true, args: ['...'], input: obj({ studio: oneOf(STUDIO_KINDS) }, ['studio']) }, ({ studio }) => toolInfo(filmTemplate(studioKind(studio))))
+
 createAction(
   'frames:director-clip',
   {
     name: 'director.clip',
-    description: 'Turn the first frame of a shot into its video with Wan 2.2 5B: the action and the camera move of the shot, no sound.',
+    description: 'Turn the first frame of a shot into its video: Wan 2.2 5B without sound, or LTX-2.3 with the line spoken (short drama) or with its part of the song (music clip).',
     risk: 'create',
     ui: true,
     args: ['...'],
-    input: obj({ film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), shot: int(0, MAX_SHOTS - 1), frame: str(300), seed: int(0, 2 ** 32 - 1) }, ['film', 'plan', 'shot', 'frame']),
+    input: obj({ film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), shot: int(0, MAX_SHOTS - 1), frame: str(300), song: anyObject, seed: int(0, 2 ** 32 - 1) }, ['film', 'plan', 'shot', 'frame']),
   },
   async (input, { job: { run, english } }) => {
     await boot()
     if (!engine) throw new Error(tr('The engine is not running.'))
+    const plan = await filmPlan(input.plan, english)
+    const { film } = studioOf(plan.studio)
+    if (film !== 'wan') return soundShot(input, plan, run)
     const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
     if (!t) throw new Error(tr('The video workflow did not come with the installed engine.'))
     const have = await installed(t.models.map(m => m.directory))
     if (t.models.some(m => !have.get(m.directory)?.has(m.name))) throw new Error(tr('Download the video model first (Wan 2.2 5B).'))
-    const plan = await filmPlan(input.plan, english)
     const n = Number(input.shot)
     const shot = plan.shots[n]
     if (!shot) throw new Error(tr('Invalid request.'))
@@ -3656,21 +3732,24 @@ createAction(
   'frames:director-film',
   {
     name: 'director.film',
-    description: 'Join the shot videos of a film, in order, into one video (no re-encoding).',
+    description: 'Join the shot videos of a film, in order, into one video (no re-encoding), with an optional song as the soundtrack.',
     risk: 'create',
     ui: true,
     args: ['...'],
-    input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS) }, ['film', 'clips']),
+    input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject }, ['film', 'clips']),
   },
   async (input, { job: { run } }) => {
     const clips = (Array.isArray(input?.clips) ? input.clips : []).map((/** @type {unknown} */ f) => filmEntry(f, 'video'))
     if (clips.length < 2) throw new Error(tr('Invalid request.'))
-    const { outputs, seconds } = await run(joinPrompt(clips.map((/** @type {Entry} */ e) => e.file)))
+    const kind = studioKind(input?.studio)
+    const length = clips.reduce((/** @type {number} */ s, /** @type {Entry} */ e) => s + (Number(e.duration) || 0), 0)
+    const song = input?.song ? { audio: soundSource(input.song), start: Math.max(0, Number(input.song.start) || 0), seconds: length, voices: kind === 'drama' } : undefined
+    const { outputs, seconds } = await run(joinPrompt(clips.map((/** @type {Entry} */ e) => e.file), song))
     const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
     if (!video) throw new Error(tr('The engine finished without returning the video.'))
-    const duration = clips.reduce((/** @type {number} */ s, /** @type {Entry} */ e) => s + (Number(e.duration) || 0), 0)
+    const duration = length
     /** @type {Entry} */
-    const entry = { kind: 'video', file: video.filename, prompt: String(input?.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: clips[0].width, height: clips[0].height, duration, model: 'Wan 2.2 5B', seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40) }
+    const entry = { kind: 'video', file: video.filename, prompt: String(input?.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: clips[0].width, height: clips[0].height, duration, model: studioOf(kind).film === 'wan' ? 'Wan 2.2 5B' : 'LTX-2.3', seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40) }
     addHistory([entry])
     return entry
   },

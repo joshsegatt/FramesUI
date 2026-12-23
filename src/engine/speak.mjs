@@ -33,7 +33,8 @@ export const speakText = (scene = '') => `${scene.trim() ? `${scene.trim().repla
 
 /**
  * @param {any} template @param {Record<string, any>} objectInfo
- * @param {{ prompt: string, image: string, audio: string, start?: number, seconds: number, format?: string, quality?: 'draft' | 'full', seed: number, delay?: number }} p
+ * @param {{ prompt: string, image: string, audio: string, start?: number, seconds: number, format?: string, quality?: 'draft' | 'full', seed: number, delay?: number, exact?: boolean }} p
+ *   exact: o vídeo sai com os quadros da duração, sem o quadro a mais do LTX (no Clipe, um por plano atrasaria a boca da música inteira)
  *   image e audio: nomes na pasta de entrada do motor; start e seconds: o trecho do áudio
  * @returns {{ prompt: Prompt, width: number, height: number, seconds: number }}
  */
@@ -85,6 +86,11 @@ export function speakPrompt(template, objectInfo, p) {
   for (const t of ['ComfySwitchNode', 'TextGenerateLTX2Prompt', 'PreviewAny']) for (const [id] of all(t)) delete prompt[id]
   for (const [, n] of all('RandomNoise')) n.inputs.noise_seed = p.seed
   one('CreateVideo')[1].inputs.audio = [trimId, 0]
+  if (p.exact) {
+    const made = one('CreateVideo')[1].inputs
+    prompt.speak_exact = { class_type: 'ImageFromBatch', inputs: { image: made.images, batch_index: 0, length: frames } }
+    made.images = ['speak_exact', 0]
+  }
   one('SaveVideo')[1].inputs.filename_prefix = 'Frames_fala'
   return { prompt, width, height, seconds: frames / SPEAK_FPS }
 }

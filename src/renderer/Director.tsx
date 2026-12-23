@@ -28,13 +28,16 @@ import {
   PlayIcon,
   AtIcon,
 } from '@phosphor-icons/react'
-import { Studio, type StudioKey } from './Studio'
+import { Studio, STUDIOS, type StudioKey } from './Studio'
 import { newRun, type Run } from './queue'
-import { CAMERAS, strayedBefore, dropShot, duplicateShot, editShot, FILM_FORMATS, LOOK_KEYS, LOOKS, MAX_FILM, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS } from '../engine/director.mjs'
+import { CAMERAS, strayedBefore, dropShot, duplicateShot, editShot, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withSong } from '../engine/director.mjs'
+import { lineSeconds, songAt, studioOf } from '../engine/studios.mjs'
+import { ProductChip, SongChip, StudioNeeds, type Product } from './StudioExtras'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { msg, num, tr, trn } from '../i18n.mjs'
-import type { Camera, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmPlan, ShotSize, Trait } from './frames.d.ts'
+import type { Camera, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmPlan, FilmShot, FilmSong, ShotSize, Trait } from './frames.d.ts'
 import { confirmDelete } from './Confirm'
+import { clock } from './Sound'
 
 interface Props {
   history: Entry[]
@@ -58,8 +61,37 @@ const TRAIT_NAMES: Record<Trait, string> = {
   feet: msg('Feet'),
   movement: msg('Movement'),
 }
-const LENGTHS = [10, 15, 20, 30].filter(s => s >= MIN_FILM && s <= MAX_FILM)
-const SECONDS = Array.from({ length: MAX_SHOT - MIN_SHOT + 1 }, (_, k) => MIN_SHOT + k)
+const lengthsOf = (kind: StudioKey) => studioOf(kind).lengths.filter(s => s >= MIN_FILM && s <= MAX_FILM)
+const secondsOf = (kind: StudioKey) => Array.from({ length: studioOf(kind).max - MIN_SHOT + 1 }, (_, k) => MIN_SHOT + k)
+const studioName = (kind: StudioKey) => tr(STUDIOS.find(s => s.key === kind)!.name)
+/** O que cada studio diz na página dele e o exemplo no campo da ideia. */
+const WORDS: Record<StudioKey, { about: string; hint: string; ask: string }> = {
+  cinema: {
+    about: msg('From an idea to a short film: script, cast, storyboard, shots and the cut, on your computer.'),
+    hint: msg('e.g. a lone astronaut finds a glowing door in the desert and steps through it'),
+    ask: msg('What is the film about?'),
+  },
+  anime: {
+    about: msg('From an idea to an anime short: drawn characters, painted places and every shot in the same hand.'),
+    hint: msg('e.g. a girl with silver hair runs along the rooftops to catch the last flying train'),
+    ask: msg('What is the anime about?'),
+  },
+  drama: {
+    about: msg('An episode with characters who talk: each line is spoken in the shot, with the lips and the sound of the place.'),
+    hint: msg('e.g. Clara finds a stranger wearing the ring her husband was buried with'),
+    ask: msg('What happens in this episode?'),
+  },
+  ad: {
+    about: msg('A commercial from one photo of your product: the same product, in every shot it appears.'),
+    hint: msg('e.g. a morning on a sunny terrace, the light slowly reaches the bottle'),
+    ask: msg('What is the ad about?'),
+  },
+  clip: {
+    about: msg('Your song becomes a video: the singer sings it with the lips in time, and the story follows the music.'),
+    hint: msg('e.g. a singer says goodbye to the city on an empty train platform at night'),
+    ask: msg('What happens in the video?'),
+  },
+}
 const newId = () => crypto.randomUUID().slice(0, 12)
 const newSeed = () => Math.floor(Math.random() * 2 ** 31)
 const message = (err: unknown) => (err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err))
@@ -106,10 +138,24 @@ subscribe(() => {
 })
 
 /** O look pronto que o texto do filme é (nenhum: o roteiro escreveu o dele, ou a pessoa mudou). */
-const lookOf = (text: string) => LOOK_KEYS.find(k => LOOKS[k] === text) ?? null
+const lookOf = (text: string) => Object.entries({ ...looksFor(), ...looksFor('anime'), ...looksFor('ad') }).find(([, t]) => t === text)?.[0] ?? null
 
 /** O plano começa no último quadro do anterior. */
 const continues = (plan: FilmPlan, i: number) => i > 0 && plan.shots[i - 1].after === 'continue'
+
+/** Outra voz: a folha continua valendo, e os planos em que a pessoa fala são filmados de novo. */
+const withVoice = (d: FilmDoc, id: string, voice: string): FilmDoc => ({
+  ...d,
+  plan: { ...d.plan, cast: d.plan.cast.map(c => (c.id === id ? { ...c, voice } : c)) },
+  clips: d.clips.map((c, i) => (d.plan.shots[i].line?.who === id ? null : c)),
+  film: undefined,
+})
+
+/** Põe ou tira alguém do plano; quem sai não fala nem canta mais nele. */
+function castChange(s: FilmShot, id: string): Partial<FilmShot> {
+  const cast = s.cast.includes(id) ? s.cast.filter(x => x !== id) : [...s.cast, id]
+  return { cast, ...(s.line && !cast.includes(s.line.who) ? { line: null } : {}), ...(s.sings && !cast.length ? { sings: false } : {}) }
+}
 
 type Pick = { kind: 'film' } | { kind: 'shot'; i: number } | { kind: 'member'; id: string }
 
@@ -132,11 +178,22 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const [look, setLook] = useState<LookKey | 'auto'>('auto')
   const [picker, setPicker] = useState<null | 'look' | 'restyle' | 'size' | 'camera'>(null)
   const premiere = useRef<HTMLDialogElement>(null)
+  // O studio da barra de criação (na entrada, o Cinema), a foto do produto e a música do próximo filme.
+  const kind: StudioKey = studio ?? 'cinema'
+  const rules = studioOf(kind)
+  const [product, setProduct] = useState<Product | null>(null)
+  const [song, setSong] = useState<FilmSong | null>(null)
+  const songs = useMemo(() => history.filter(e => e.kind === 'audio'), [history])
   // A lista do "@" fecha um pouco depois de o campo perder o foco (o clique numa opção chega antes); a ficha Elementos cancela.
   const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const loops = useLoops<HTMLDivElement>()
   // Outro filme aberto (ou a volta ao Studio): nenhum seletor fica aberto de antes.
   useEffect(() => setPicker(null), [doc?.id, studio])
+  // Cada studio tem os seus visuais e as suas durações.
+  useEffect(() => {
+    setLook('auto')
+    setSeconds(s => (lengthsOf(kind).includes(s) ? s : 15))
+  }, [kind])
   const known = useMemo(() => new Set(history.map(e => e.file)), [history])
   useEffect(() => {
     if (doc) return
@@ -144,13 +201,13 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     window.api.elements().then(setElements, () => {})
   }, [doc])
 
-  // Os filmes de hoje são todos do Cinema, o único studio pronto. O filme que sai da tela fica na prateleira (shelf).
+  // O filme que sai da tela fica na prateleira (shelf).
   const shelve = () => work.doc && shelf.set(work.doc.id, work.doc)
   const open = (next: FilmDoc | null) => {
     shelve()
     setError('')
     setPick({ kind: 'film' })
-    setWork(w => ({ ...w, doc: next && (shelf.get(next.id) ?? next), studio: next ? 'cinema' : w.studio, dirty: false }))
+    setWork(w => ({ ...w, doc: next && (shelf.get(next.id) ?? next), studio: next ? (next.plan.studio ?? 'cinema') : w.studio, dirty: false }))
   }
   const home = () => {
     shelve()
@@ -159,13 +216,13 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   }
 
   async function write() {
-    if (!idea.trim() || writing) return
+    if (!idea.trim() || writing || lacks) return
     setWriting(true)
     setError('')
     try {
-      const written = await window.api.directorPlan({ idea: idea.trim(), format, seconds, elements: picked.map(e => ({ id: e.id })) })
+      const written = await window.api.directorPlan({ idea: idea.trim(), format, seconds, elements: picked.map(e => ({ id: e.id })), studio: kind, ...(kind === 'ad' ? { product: product!.name } : {}), ...(kind === 'clip' ? { song: song! } : {}) })
       // O look pronto troca o que o roteiro escreveu, antes de qualquer folha.
-      const plan = look === 'auto' ? written : { ...written, look: LOOKS[look] }
+      const plan = look === 'auto' ? written : { ...written, look: looksFor(kind)[look] }
       const n = plan.shots.length
       // O elemento de mesmo nome já tem a folha: ela entra no filme e o elenco não é refeito.
       const sheets: Record<string, string> = {}
@@ -181,7 +238,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
       // O filme que estava aberto (a pessoa abriu um projeto enquanto o roteiro era escrito) vai para a prateleira: o que chegar dele
       // não se perde.
       shelve()
-      setWork(w => ({ ...w, studio: 'cinema', dirty: true, doc: { id: newId(), idea: idea.trim(), format, seconds, plan, sheets, elements: linked, frames: Array(n).fill(null), odd: Array(n).fill(null), clips: Array(n).fill(null), seed: newSeed() } }))
+      setWork(w => ({ ...w, studio: kind, dirty: true, doc: { ...(kind === 'ad' ? { product: product!.name } : {}), ...(kind === 'clip' ? { song } : {}), id: newId(), idea: idea.trim(), format, seconds, plan, sheets, elements: linked, frames: Array(n).fill(null), odd: Array(n).fill(null), clips: Array(n).fill(null), seed: newSeed() } }))
       setPicked([])
       setPick({ kind: 'film' })
     } catch (err) {
@@ -227,7 +284,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   async function makeFrame(d: FilmDoc, i: number, seed: number, retry = true): Promise<void> {
     const key = mk(d.id, `frame${i}`)
     setMaking([key], true)
-    const e = await queued('image', tr('Director: shot {0}', num(i + 1)), run => window.api.directorStill(run, { film: d.id, plan: d.plan, format: d.format, shot: i, sheets: d.sheets, seed }))
+    const e = await queued('image', tr('Director: shot {0}', num(i + 1)), run => window.api.directorStill(run, { film: d.id, plan: d.plan, format: d.format, shot: i, sheets: d.sheets, ...(d.product ? { product: d.product } : {}), seed }))
     if (e) patch(d.id, x => ({ ...x, frames: setAt(x.frames, i, e.file), odd: setAt(x.odd, i, null), clips: setAt(x.clips, i, null), film: undefined }))
     setMaking([key], false)
     const shot = d.plan.shots[i]
@@ -284,7 +341,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         for (let attempt = 0; frame && attempt < 2; attempt++) {
           const f = frame
           const seed = only === undefined && attempt === 0 ? d.seed + 200 + i : newSeed()
-          const e = await queued('video', tr('Director: video of shot {0}', num(i + 1)), run => window.api.directorClip(run, { film: id, plan: d.plan, format: d.format, shot: i, frame: f, seed }))
+          const e = await queued('video', tr('Director: video of shot {0}', num(i + 1)), run => window.api.directorClip(run, { film: id, plan: d.plan, format: d.format, shot: i, frame: f, ...(d.plan.studio === 'clip' ? { song: d.song } : {}), seed }))
           if (!e) break
           // O plano seguinte que continua este começava no último quadro do vídeo de antes: sai, para ser feito de novo.
           patch(id, x => (x.plan.shots[i].after === 'continue' && i + 1 < x.clips.length ? { ...x, clips: setAt(setAt(x.clips, i, e.file), i + 1, null), frames: setAt(x.frames, i + 1, null), film: undefined } : { ...x, clips: setAt(x.clips, i, e.file), film: undefined }))
@@ -305,7 +362,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     const d = doc
     setError('')
     setMaking([mk(d.id, 'film')], true)
-    const e = await queued('video', tr('Director: film'), run => window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c) }))
+    const e = await queued('video', tr('Director: film'), run => window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c), studio: d.plan.studio ?? 'cinema', ...(d.song ? { song: d.song } : {}) }))
     if (e) patch(d.id, x => ({ ...x, film: e.file }))
     if (e && work.doc?.id === d.id) setPick({ kind: 'film' })
     setMaking([mk(d.id, 'film')], false)
@@ -334,6 +391,9 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     }
   }
 
+  /** O que falta escolher antes do roteiro: o Anúncio parte da foto, o Clipe da música. */
+  const lacks = kind === 'ad' && !product ? tr('Choose the photo of the product first.') : kind === 'clip' && !song ? tr('Choose the song first.') : ''
+
   const elementPic = (e: FilmElement) => (e.sheet && known.has(e.sheet) ? `frames://output/${encodeURIComponent(e.sheet)}` : null)
   const options = mention ? elements.filter(e => e.name.toLowerCase().startsWith(mention.query.toLowerCase())).slice(0, 6) : []
   /** Troca o "@texto" digitado pelo nome do elemento e põe ele no filme. */
@@ -355,6 +415,10 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const composer = (
     <div className="studio-composer" data-format={format}>
       <div className="studio-composer-chips">
+        {kind === 'ad' && <ProductChip value={product} onPick={setProduct} onError={setError} disabled={writing} />}
+        {kind === 'clip' && (
+          <SongChip value={song} onPick={setSong} songs={songs} seconds={seconds} label={tr('Song')} about={tr('The part of the song that becomes the video, as long as the film.')} optional={false} disabled={writing} />
+        )}
         <Chip thumb={<Thumb src={look === 'auto' ? undefined : lookArt(look)} />} label={tr('Look')} value={look === 'auto' ? tr('Auto') : tr(LOOK_NAMES[look])} onClick={() => setPicker('look')} disabled={writing} />
         {elements.length > 0 && (
           <Chip
@@ -381,7 +445,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
       <div className="studio-composer-main">
         <div className="field studio-idea">
           <label htmlFor="studio-idea" className="sr-only">
-            {tr('What is the film about?')}
+            {tr(WORDS[kind].ask)}
           </label>
       <div className="studio-idea-box">
         <textarea
@@ -409,7 +473,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           onBlur={() => (blurTimer.current = setTimeout(() => setMention(null), 150))}
           rows={3}
           maxLength={2000}
-          placeholder={tr('e.g. a lone astronaut finds a glowing door in the desert and steps through it')}
+          placeholder={tr(WORDS[kind].hint)}
           role="combobox"
           aria-expanded={!!mention}
           aria-controls="studio-mention"
@@ -443,7 +507,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         </ul>
       )}
         </div>
-        <button className="btn primary studio-write" onClick={() => void write()} disabled={!idea.trim() || writing} aria-busy={writing}>
+        <button className="btn primary studio-write" onClick={() => void write()} disabled={!idea.trim() || writing || !!lacks} title={lacks || undefined} aria-busy={writing}>
           <SparkleIcon size={18} weight="fill" />
           {writing ? tr('Writing the script…') : tr('Write the script')}
         </button>
@@ -456,9 +520,9 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
             </button>
           ))}
         </div>
-        <div className="tabs slide" role="group" aria-label={tr('Length')} style={{ '--i': LENGTHS.indexOf(seconds), '--n': LENGTHS.length } as CSSProperties}>
-          {LENGTHS.map(x => (
-            <button key={x} aria-pressed={seconds === x} onClick={() => setSeconds(x)}>
+        <div className="tabs slide" role="group" aria-label={tr('Length')} style={{ '--i': rules.lengths.indexOf(seconds), '--n': rules.lengths.length } as CSSProperties}>
+          {rules.lengths.map(x => (
+            <button key={x} aria-pressed={seconds === x} onClick={() => setSeconds(x)} disabled={kind === 'clip' && !!song?.length && song.start + x > song.length}>
               {tr('{0} s', num(x))}
             </button>
           ))}
@@ -473,12 +537,13 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           </button>
         </p>
       )}
+      {studio && <StudioNeeds studio={kind} onError={setError} />}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      <LookPicker open={picker === 'look'} onClose={() => setPicker(null)} value={look} auto onPick={k => (setLook(k), setPicker(null))} />
+      <LookPicker studio={kind} open={picker === 'look'} onClose={() => setPicker(null)} value={look} auto onPick={k => (setLook(k), setPicker(null))} />
     </div>
   )
 
@@ -532,7 +597,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
             <ArrowLeftIcon size={14} />
             {tr('Studio')}
           </button>
-          <h1>{tr('Cinema')}</h1>
+          <h1>{studioName(kind)}</h1>
         </header>
         <div className="carousel-empty">
           <p>{tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', `${num(Math.round(klein.toGet / 1e8) / 10)} GB`)}</p>
@@ -545,14 +610,14 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
 
   if (!doc)
     return (
-      <section className="page director director-start" data-format={format}>
+      <section className="page director director-start" data-format={format} data-kind={kind}>
         <header>
           <button className="link studio-back" onClick={home}>
             <ArrowLeftIcon size={14} />
             {tr('Studio')}
           </button>
-          <h1>{tr('Cinema')}</h1>
-          <span>{tr('From an idea to a short film: script, cast, storyboard, shots and the cut, on your computer.')}</span>
+          <h1>{studioName(kind)}</h1>
+          <span>{tr(WORDS[kind].about)}</span>
         </header>
         {composer}
         <ol className="studio-flow" aria-label={tr('Steps')}>
@@ -568,6 +633,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
 
   // A mesa do filme aberto.
   const plan = doc.plan
+  const shotSeconds = secondsOf(kind)
   const members = [...plan.cast.map(m => ({ ...m, kind: 'cast' as const })), ...plan.places.map(m => ({ ...m, kind: 'places' as const }))]
   const has = (f: string | null | undefined) => !!f && known.has(f)
   const src = (file: string | null | undefined) => (has(file) ? `frames://output/${encodeURIComponent(file!)}` : null)
@@ -580,6 +646,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const step = !castReady ? 0 : !framesReady ? 1 : !clipsReady ? 2 : 3
   const filmDone = has(doc.film)
   const total = plan.shots.reduce((s, x) => s + x.seconds, 0)
+  // O clipe não passa do fim da música.
+  const roof = kind === 'clip' && doc.song?.length ? Math.min(MAX_FILM, Math.floor(doc.song.length - doc.song.start)) : MAX_FILM
   const change = (fn: (d: FilmDoc) => FilmDoc) => patch(doc.id, fn)
   // Continuar só com o seguinte no mesmo lugar (o último plano sempre corta).
   const canContinue = (i: number) => i + 1 < plan.shots.length && plan.shots[i + 1].place === plan.shots[i].place
@@ -610,7 +678,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
       <header className="desk-head">
         <button className="link studio-back" onClick={home}>
           <ArrowLeftIcon size={14} />
-          {tr('Studio')} · {tr('Cinema')}
+          {tr('Studio')} · {studioName(kind)}
         </button>
         <div className="desk-title">
           <h1>{plan.title}</h1>
@@ -693,7 +761,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                       <span>{tr('{0} s', num(s.seconds))}</span>
                       {doc.odd[i] && <WarningIcon size={14} weight="fill" className="desk-warn" aria-label={tr('Check this shot: {0}', doc.odd[i]!)} />}
                     </span>
-                    <span className="desk-beat">{s.beat || s.action}</span>
+                    <span className="desk-beat">{s.line ? `“${s.line.text}”` : s.beat || s.action}</span>
                   </button>
                   {i + 1 < plan.shots.length && (
                     <button
@@ -754,7 +822,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   <button
                     className="icon-btn"
                     onClick={() => (change(x => duplicateShot(x, shot.i)), setPick({ kind: 'shot', i: shot.i + 1 }))}
-                    disabled={busy || plan.shots.length >= MAX_SHOTS || total + shot.s.seconds > MAX_FILM}
+                    disabled={busy || plan.shots.length >= MAX_SHOTS || total + shot.s.seconds > roof}
                     aria-label={tr('Duplicate')}
                     title={tr('Duplicate')}
                   >
@@ -776,6 +844,59 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 <span>{tr('What happens')}</span>
                 <textarea value={shot.s.action} onChange={e => change(x => editShot(x, shot.i, { action: e.target.value }))} rows={4} maxLength={400} aria-label={tr('What happens in shot {0}', num(shot.i + 1))} disabled={busy} />
               </label>
+              {kind === 'drama' && (
+                <div className="field desk-line">
+                  <span>{tr('Who speaks')}</span>
+                  <select
+                    value={shot.s.line?.who ?? ''}
+                    onChange={e => change(x => editShot(x, shot.i, { line: e.target.value ? { who: e.target.value, text: shot.s.line?.text ?? '' } : null }))}
+                    disabled={busy}
+                    aria-label={tr('Who speaks')}
+                  >
+                    <option value="">{tr('Nobody')}</option>
+                    {plan.cast.filter(c => shot.s.cast.includes(c.id)).map(c => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  {shot.s.line && (
+                    <textarea
+                      value={shot.s.line.text}
+                      onChange={e => {
+                        // O plano cresce até a fala caber nele.
+                        const line = { who: shot.s.line!.who, text: e.target.value }
+                        const need = Math.min(rules.max, Math.max(shot.s.seconds, Math.ceil(lineSeconds(line.text))))
+                        change(x => editShot(x, shot.i, need === shot.s.seconds ? { line } : { line, seconds: need }))
+                      }}
+                      rows={2}
+                      maxLength={200}
+                      disabled={busy}
+                      placeholder={tr('The exact words, in the language they are spoken')}
+                      aria-label={tr('What is said')}
+                    />
+                  )}
+                  {shot.s.line && lineSeconds(shot.s.line.text) > rules.max && <small className="desk-missing">{tr('This line does not fit in {0} seconds. Shorten it.', num(rules.max))}</small>}
+                </div>
+              )}
+              {kind === 'clip' && (
+                <label className="desk-check">
+                  <input type="checkbox" checked={!!shot.s.sings} onChange={e => change(x => editShot(x, shot.i, { sings: e.target.checked }))} disabled={busy || !shot.s.cast.length} />
+                  <span>
+                    {tr('Sings to the camera')}
+                    <small>{tr('This part of the song: {0} to {1}', clock(songAt(plan.shots, shot.i, doc.song?.start ?? 0)), clock(songAt(plan.shots, shot.i + 1, doc.song?.start ?? 0)))}</small>
+                  </span>
+                </label>
+              )}
+              {kind === 'ad' && (
+                <label className="desk-check">
+                  <input type="checkbox" checked={!!shot.s.product} onChange={e => change(x => editShot(x, shot.i, { product: e.target.checked }))} disabled={busy} />
+                  <span>
+                    {tr('The product is in this shot')}
+                    <small>{tr('Its photo is a reference for the frame.')}</small>
+                  </span>
+                </label>
+              )}
               <div className="desk-fields">
                 <div className="field">
                   <Chip thumb={<Thumb src={sizeArt(shot.s.size)} />} label={tr('Framing')} value={tr(SIZE_NAMES[shot.s.size])} onClick={() => setPicker('size')} disabled={busy} />
@@ -798,9 +919,9 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
               <ShotPicker open={picker === 'camera'} onClose={() => setPicker(null)} kind="camera" keys={CAMERAS as Camera[]} value={shot.s.camera} onPick={k => (change(x => editShot(x, shot.i, { camera: k })), setPicker(null))} />
               <div className="field">
                 <span>{tr('Seconds')}</span>
-                <div className="tabs slide" role="group" aria-label={tr('Seconds')} style={{ '--i': SECONDS.indexOf(shot.s.seconds), '--n': SECONDS.length } as CSSProperties}>
-                  {SECONDS.map(x => (
-                    <button key={x} aria-pressed={shot.s.seconds === x} onClick={() => change(d => editShot(d, shot.i, { seconds: x }))} disabled={busy || (x > shot.s.seconds && total - shot.s.seconds + x > MAX_FILM)}>
+                <div className="tabs slide" role="group" aria-label={tr('Seconds')} style={{ '--i': shotSeconds.indexOf(shot.s.seconds), '--n': shotSeconds.length } as CSSProperties}>
+                  {shotSeconds.map(x => (
+                    <button key={x} aria-pressed={shot.s.seconds === x} onClick={() => change(d => editShot(d, shot.i, { seconds: x }))} disabled={busy || (x > shot.s.seconds && total - shot.s.seconds + x > roof)}>
                       {tr('{0} s', num(x))}
                     </button>
                   ))}
@@ -818,7 +939,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                           className="desk-who-chip"
                           aria-pressed={on}
                           disabled={busy || (!on && shot.s.cast.length >= MAX_IN_SHOT)}
-                          onClick={() => change(x => editShot(x, shot.i, { cast: on ? shot.s.cast.filter(id => id !== c.id) : [...shot.s.cast, c.id] }))}
+                          onClick={() => change(x => editShot(x, shot.i, castChange(shot.s, c.id)))}
                         >
                           <span className="desk-avatar">{src(doc.sheets[c.id]) ? <img src={src(doc.sheets[c.id])!} alt="" /> : null}</span>
                           {c.name}
@@ -871,6 +992,12 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   ))}
                 </fieldset>
               )}
+              {kind === 'drama' && member.kind === 'cast' && (
+                <label className="field">
+                  <span>{tr('Voice')}</span>
+                  <input type="text" value={member.voice ?? ''} onChange={e => change(x => withVoice(x, member.id, e.target.value))} maxLength={160} disabled={busy} />
+                </label>
+              )}
               <div className="desk-actions">
                 <button className="btn small" onClick={() => void makeCast(member.id)} disabled={busy}>
                   <ArrowClockwiseIcon size={14} />
@@ -915,7 +1042,20 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 onClick={() => setPicker('restyle')}
                 disabled={busy}
               />
+              <SongChip
+                value={doc.song ?? null}
+                onPick={x => change(d => withSong(d, x))}
+                songs={songs}
+                seconds={total}
+                label={kind === 'clip' ? tr('Song') : tr('Soundtrack')}
+                about={kind === 'clip' ? tr('The part of the song that becomes the video, as long as the film.') : kind === 'drama' ? tr('A song from the History or a file, playing low under the voices.') : tr('A song from the History or a file, over the whole film.')}
+                optional={kind !== 'clip'}
+                disabled={busy}
+              />
+              {kind === 'ad' && doc.product && <p className="desk-panel-beat">{tr('Product: {0}', plan.product ?? '')}</p>}
+              <StudioNeeds studio={kind} onError={setError} />
               <LookPicker
+                studio={kind}
                 open={picker === 'restyle'}
                 onClose={() => setPicker(null)}
                 value={lookOf(plan.look)}
@@ -924,7 +1064,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 confirm={members.some(m => has(doc.sheets[m.id]) && !doc.elements?.[m.id]) || doc.frames.some(has) || doc.clips.some(has) || filmDone}
                 onPick={k => {
                   setPicker(null)
-                  if (k !== 'auto') change(x => restyle(x, LOOKS[k]))
+                  if (k !== 'auto') change(x => restyle(x, looksFor(kind)[k]))
                 }}
               />
               <dl className="desk-facts">

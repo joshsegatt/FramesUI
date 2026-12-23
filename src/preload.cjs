@@ -64,6 +64,7 @@ contextBridge.exposeInMainWorld('api', {
   carouselBrand: call('frames:carousel-brand'),
   carouselBrandSave: call('frames:carousel-brand-save'),
   directorPlan: call('frames:director-plan'),
+  directorNeeds: call('frames:director-needs'),
   directorStill: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:director-still', run, input),
   directorCheck: call('frames:director-check'),
   directorClip: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:director-clip', run, input),

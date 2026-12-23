@@ -156,7 +156,7 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
     read()
     const off = window.api.onDownload(ev => {
       if ('error' in ev && names.split(',').includes(ev.template)) setError(ev.error)
-      if (!('pct' in ev)) read()
+      if (!('file' in ev)) read()
     })
     return () => {
       live = false
