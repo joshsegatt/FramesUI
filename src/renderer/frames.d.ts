@@ -373,6 +373,7 @@ export interface BatchView {
 export type CloudModel = import('../engine/cloud.mjs').CloudModel
 export type CloudPrice = import('../engine/cloud.mjs').Price
 export type CloudState = import('../engine/cloudhost.mjs').CloudState
+export type AccountState = import('../engine/account.mjs').AccountState
 export interface CloudAccount {
   limit: number | null
   left: number | null
@@ -688,6 +689,12 @@ declare global {
       guideMap(input: { kind: ControlKind; draft?: boolean } & GuideSource): Promise<{ image: string; map: Uint8Array | null }>
       /** Máscara (PNG cinza, branco onde selecionou) do assunto, do fundo ou do objeto num ponto (x e y de 0 a 1). */
       select(input: { file?: string; image?: Uint8Array; width?: number; height?: number; what: 'subject' | 'background' | 'point'; x?: number; y?: number }): Promise<Uint8Array>
+      accountState(): Promise<AccountState>
+      accountCode(email: string): Promise<void>
+      accountEnter(email: string, code: string): Promise<AccountState>
+      accountLeave(): Promise<AccountState>
+      accountDelete(): Promise<AccountState>
+      onAccount(fn: (s: AccountState) => void): () => void
       cloudState(): Promise<CloudState>
       /** Abre o navegador e volta quando a conta liga. */
       cloudConnect(): Promise<CloudState>

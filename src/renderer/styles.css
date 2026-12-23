@@ -2329,7 +2329,7 @@ button.reading[data-on] svg {
 }
 
 .field select,
-.field input[type='text'],
+.field input:is([type='text'], [type='email'], [type='password']),
 .field textarea {
   width: 100%;
   padding: 11px 12px;
@@ -2344,7 +2344,7 @@ button.reading[data-on] svg {
   transition: box-shadow 0.2s var(--ease);
 }
 .field select:focus-visible,
-.field input[type='text']:focus-visible,
+.field input:is([type='text'], [type='email'], [type='password']):focus-visible,
 .field textarea:focus-visible {
   box-shadow: var(--well-shadow), 0 0 0 1px var(--accent);
 }

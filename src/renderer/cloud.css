@@ -6,6 +6,11 @@
   flex-wrap: wrap;
   align-items: center;
 }
+/* O aviso comum (.error) fica solto no pé do palco; aqui ele entra na página, junto do que falhou. */
+.cloud > .error {
+  position: static;
+  margin: 0 0 16px;
+}
 .cloud-account {
   display: flex;
   flex-wrap: wrap;

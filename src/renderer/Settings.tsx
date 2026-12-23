@@ -6,6 +6,7 @@
 import { CpuIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { AgentsSettings } from './Agents'
+import { Account, useAccount } from './Account'
 import { Backup, BACKUP_ROWS } from './Backup'
 import { search } from './search'
 import { TEXT_MODEL_ROWS, TextModels } from './TextModels'
@@ -57,6 +58,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
   const [savingAll, setSavingAll] = useState(false)
   const [auto, setAuto] = useState(() => localStorage.getItem(AUTO) === '1')
   const [memory, setMemory] = useState<string[] | null>(null)
+  const account = useAccount()
 
   const loadLibrary = () => window.api.library().then(setLibrary, () => {})
   useEffect(() => {
@@ -86,6 +88,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
     { id: 'auto-save', tab: 'general', text: [sections.library, tr('Save every result automatically'), tr('Every image, video and GIF you make goes to this folder.'), tr('Only what you save with the Save button goes to this folder. Everything stays in the History either way.')] },
     { id: 'by-month', tab: 'general', text: [sections.library, tr('One folder per month'), tr('Inside Images, Videos and GIFs, a folder for each month.')] },
     ...(library && library.unsaved > 0 ? [{ id: 'save-all', tab: 'general' as Tab, text: [sections.library, tr('Results from before'), tr('{0} in the History are not in this folder yet.', num(library.unsaved))] }] : []),
+    ...(account?.ready ? [{ id: 'account', tab: 'general' as Tab, text: [tr('Account'), tr('Sign in to FramesUI'), account.email ?? ''] }] : []),
     ...BACKUP_ROWS.map(r => ({ id: r.id, tab: 'general' as Tab, text: r.text() })),
     ...MEMORY_MODES.map(m => ({ id: `mode-${m.key}`, tab: 'performance' as Tab, text: [sections.memory, tr('Memory mode'), tr(m.label), tr(m.text)] })),
     ...TEXT_MODEL_ROWS.map(r => ({ id: r.id, tab: 'performance' as Tab, text: [tr('Performance'), ...r.text()] })),
@@ -278,6 +281,8 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
               </div>
             </section>
           )}
+
+          {account?.ready && <Account state={account} hidden={!show('account')} label={tabLabel('general', tr('Account'))} />}
 
           {/* Backup (Backup.tsx) */}
           <section className="set-section" hidden={!any('backup-make', 'backup-restore')}>

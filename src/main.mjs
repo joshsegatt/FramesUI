@@ -15,6 +15,7 @@ import { BATCH_TOOLS, fits, imageSize, isCut, MAX_FILE, MIN_FREE_GB, parseBatch,
 import { VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
 import { cleanPicture, CLOUD, imageBody, mediaType, videoBody } from './engine/cloud.mjs'
 import { createCloud } from './engine/cloudhost.mjs'
+import { ACCOUNT, createAccount } from './engine/account.mjs'
 import { SPEAK_SECONDS, SPEAK_SIZES, SPEAK_TEMPLATE, speakPrompt, speakText } from './engine/speak.mjs'
 import { MUSIC_MODEL, MUSIC_SECONDS, MUSIC_TEMPLATE, SONG_LANGS, audioType, musicPrompt } from './engine/music.mjs'
 import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
@@ -2305,6 +2306,14 @@ createAction(
 
 // Modelos pagos, na conta da pessoa no OpenRouter (src/engine/cloud.mjs, src/renderer/Cloud.tsx). Tudo aqui é ui: true: agente de fora,
 // linha de comando e o Agente não gastam o dinheiro de ninguém. A chave não sai deste processo e não vai ao log.
+/**
+ * Cifra do sistema para o que não pode ficar em claro no disco. No Linux sem chaveiro, a "cifra" do Electron usa uma senha fixa: null,
+ * e quem chama guarda só na memória.
+ */
+const systemSeal = () =>
+  safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text')
+    ? { lock: (/** @type {string} */ t) => safeStorage.encryptString(t), open: (/** @type {Buffer} */ b) => safeStorage.decryptString(b) }
+    : null
 /** @type {ReturnType<typeof createCloud> | undefined} */
 let cloudHost
 const cloud = () =>
@@ -2312,8 +2321,7 @@ const cloud = () =>
     // O endereço de mentira das provas só vale rodando do código: no app instalado, nada desvia a chave.
     base: (!app.isPackaged && process.env.FRAMES_TEST_CLOUD) || CLOUD,
     folder: app.getPath('userData'),
-    // No Linux sem chaveiro, a "cifra" do Electron usa uma senha fixa: melhor não guardar.
-    seal: safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text') ? { lock: t => safeStorage.encryptString(t), open: b => safeStorage.decryptString(b) } : null,
+    seal: systemSeal(),
     openPage: url => (process.env.FRAMES_TEST_CLOUD && !app.isPackaged ? void fetch(url).catch(() => {}) : shell.openExternal(url)),
     onChange: s => send('frames:cloud', s),
     onFail: (asked, why) => {
@@ -2380,6 +2388,22 @@ action('frames:cloud-make', { name: 'cloud.make', description: 'Make an image or
   const got = await cloud().image(String(run), imageBody(m, { prompt, ratio, size, count: Number(input?.count), pictures: photos }), asked)
   return forScreen(keepCloud(got.files, asked, got.cost, Math.round((Date.now() - started) / 1000)))
 })
+
+// Conta opcional (src/engine/account.mjs): escondida até ACCOUNT ter o projeto. O token nunca vai à tela.
+/** @type {ReturnType<typeof createAccount> | undefined} */
+let accountHost
+const account = () =>
+  (accountHost ??= createAccount({
+    config: !app.isPackaged && process.env.FRAMES_TEST_ACCOUNT ? { url: process.env.FRAMES_TEST_ACCOUNT, key: 'sb_publishable_prova' } : ACCOUNT,
+    folder: app.getPath('userData'),
+    seal: systemSeal(),
+    onChange: s => send('frames:account', s),
+  }))
+action('frames:account-state', { name: 'account.state', description: 'Whether someone is signed in.', risk: 'read', ui: true, input: noInput }, async () => account().state())
+action('frames:account-code', { name: 'account.code', description: 'Send a sign-in code by email.', risk: 'system', ui: true, args: ['email'], input: obj({ email: str(300) }, ['email']) }, async ({ email }) => account().askCode(email))
+action('frames:account-enter', { name: 'account.enter', description: 'Sign in with the code.', risk: 'system', ui: true, args: ['email', 'code'], input: obj({ email: str(300), code: str(40) }, ['email', 'code']) }, async ({ email, code }) => account().enter(email, code))
+action('frames:account-leave', { name: 'account.leave', description: 'Sign out.', risk: 'system', ui: true, input: noInput }, async () => account().leave())
+action('frames:account-delete', { name: 'account.delete', description: 'Delete the account from the server.', risk: 'destructive', ui: true, input: noInput }, async () => account().remove())
 
 // Página Som (src/renderer/Sound.tsx): a pessoa da foto fala ou canta um áudio (src/engine/speak.mjs) e música nova a partir de estilo e
 // letra (src/engine/music.mjs). O áudio enviado fica na pasta de entrada do motor, como as fotos.
