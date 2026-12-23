@@ -93,12 +93,25 @@ const HER = { face: 'heart-shaped face, small mole under the left eye', skin: 'l
 const HIM = { face: 'square face, short stubble', skin: 'fair skin', eyes: 'gray narrow eyes', hair: 'short brown hair combed back', body: 'tall and broad', hands: 'large hands, a silver ring', outfit: 'dark navy suit, open white shirt', feet: 'brown leather shoes', movement: 'slow, sure steps' }
 const shot = (/** @type {any[]} */ [seconds, size, camera, cast, action, beat], extra = {}) => ({ seconds, size, camera, place: 'p1', cast, action, beat, after: 'cut', ...extra })
 
+/** As falas do exemplo do Drama em cada idioma (os nomes de REPLY_LANGS): com o exemplo em inglês, o modelo punha as falas em inglês, ou o roteiro inteiro no idioma da pessoa. */
+const DRAMA_LINES = /** @type {Record<string, string[]>} */ ({
+  English: ['The Ring', 'Clara finds a stranger wearing the ring her husband was buried with.', 'Where did you get that ring?', 'Sit down, Clara. We need to talk.', 'My husband was buried with it.'],
+  'Brazilian Portuguese': ['O Anel', 'Clara encontra um estranho usando o anel com que o marido foi enterrado.', 'Onde você conseguiu esse anel?', 'Senta, Clara. A gente precisa conversar.', 'Meu marido foi enterrado com ele.'],
+  Spanish: ['El Anillo', 'Clara encuentra a un desconocido con el anillo con el que enterraron a su marido.', '¿De dónde sacaste ese anillo?', 'Siéntate, Clara. Tenemos que hablar.', 'Enterraron a mi marido con él.'],
+  French: ['La Bague', 'Clara croise un inconnu qui porte la bague avec laquelle son mari a été enterré.', "D'où vient cette bague ?", 'Asseyez-vous, Clara. Il faut parler.', 'Mon mari a été enterré avec.'],
+  German: ['Der Ring', 'Clara trifft einen Fremden, der den Ring ihres begrabenen Mannes trägt.', 'Woher haben Sie diesen Ring?', 'Setzen Sie sich, Clara. Wir müssen reden.', 'Mein Mann wurde damit begraben.'],
+  Russian: ['Кольцо', 'Клара встречает незнакомца с кольцом, с которым похоронили её мужа.', 'Откуда у вас это кольцо?', 'Сядьте, Клара. Нам надо поговорить.', 'С ним похоронили моего мужа.'],
+  'Simplified Chinese': ['戒指', '克拉拉发现一个陌生人戴着丈夫下葬时的戒指。', '这枚戒指你从哪来的？', '坐下，克拉拉。我们得谈谈。', '我丈夫是戴着它下葬的。'],
+  Japanese: ['指輪', 'クララは、夫と一緒に埋葬したはずの指輪をした男に出会う。', 'その指輪、どこで手に入れたの？', '座って、クララ。話がある。', '夫と一緒に埋めたはずよ。'],
+})
+
 /**
  * O exemplo de cada studio: o modelo pequeno copia o exemplo mais do que lê a regra, então cada um mostra os campos e o jeito dele. O do
- * Cinema é o de sempre (base). @param {StudioKind} kind @param {string} base o exemplo do Cinema, em JSON
+ * Cinema é o de sempre (base). @param {StudioKind} kind @param {string} base o exemplo do Cinema, em JSON @param {string} [lang] idioma da resposta (as falas do Drama)
  * @returns {{ about: string, json: string }}
  */
-export function exampleFor(kind, base) {
+export function exampleFor(kind, base, lang = 'English') {
+  const said = DRAMA_LINES[lang] ?? DRAMA_LINES.English
   if (kind === 'anime') {
     const e = JSON.parse(base)
     e.look = 'hand-drawn 2D anime film, crisp line art, cel shading, desaturated ochre and teal palette, hard low sun, painted dunes, quiet and mysterious mood'
@@ -107,9 +120,9 @@ export function exampleFor(kind, base) {
   }
   if (kind === 'drama')
     return {
-      about: 'English, 16 seconds',
+      about: `${DRAMA_LINES[lang] ? lang : 'English'}, 16 seconds`,
       json: JSON.stringify({
-        title: 'The Ring', logline: 'Clara finds a stranger wearing the ring her husband was buried with.', genre: 'drama',
+        title: said[0], logline: said[1], genre: 'drama',
         look: 'modern digital cinema, warm restaurant lamps against cold blue rain light, shallow depth of field, tense intimate mood',
         cast: [
           { id: 'c1', name: 'Clara', look: 'an anxious woman in her thirties', voice: 'warm voice of a woman in her thirties, tense', traits: HER },
@@ -117,10 +130,10 @@ export function exampleFor(kind, base) {
         ],
         places: [{ id: 'p1', name: 'Restaurant', look: 'a small elegant restaurant at night, dark wood tables, warm table lamps, rain running down a large window' }],
         shots: [
-          shot([4, 'medium', 'push_in', ['c1'], 'Clara stands beside a dark wood table, staring down in shock', 'She sees the ring'], { line: { who: 'c1', text: 'Where did you get that ring?' } }),
-          shot([4, 'close', 'static', ['c2'], 'Victor looks up slowly from the table and gives a small smile', 'He is not surprised'], { line: { who: 'c2', text: 'Sit down, Clara. We need to talk.' } }),
+          shot([4, 'medium', 'push_in', ['c1'], 'Clara stands beside a dark wood table, staring down in shock', 'She sees the ring'], { line: { who: 'c1', text: said[2] } }),
+          shot([4, 'close', 'static', ['c2'], 'Victor looks up slowly from the table and gives a small smile', 'He is not surprised'], { line: { who: 'c2', text: said[3] } }),
           shot([3, 'extreme_close', 'static', ['c2'], 'Victor turns the silver ring on his finger under the warm lamp', 'The proof'], { line: null }),
-          shot([5, 'close', 'push_in', ['c1'], 'Clara shakes her head, her eyes filling with tears', 'The hook'], { line: { who: 'c1', text: 'My husband was buried with it.' } }),
+          shot([5, 'close', 'push_in', ['c1'], 'Clara shakes her head, her eyes filling with tears', 'The hook'], { line: { who: 'c1', text: said[4] } }),
         ],
       }),
     }
@@ -203,10 +216,17 @@ export function spokenLang(text, lang) {
   const has = (/** @type {string} */ list) => list.split(' ').some(w => words.has(w))
   if (/[ãõ]/i.test(text) || has('você isso uma eu vou meu minha')) return SPOKEN['pt-BR']
   if (/[ñ¿¡]/.test(text) || has('usted pero eres qué el los')) return SPOKEN.es
-  if (/ß/.test(text) || has('ich nicht und du ist wir')) return SPOKEN.de
-  if (/œ/.test(text) || has("je vous c'est pas tu nous")) return SPOKEN.fr
+  if (/ß/.test(text) || has('ich nicht und ist wir')) return SPOKEN.de
+  if (/œ/.test(text) || has("je vous c'est pas nous")) return SPOKEN.fr
   if (has("the you is are what not this my we it don't i'm")) return SPOKEN.en
   return SPOKEN[lang] ?? 'English'
+}
+
+/** A fala está noutra língua que não a pedida? Só diz sim quando as palavras mostram; fala curta sem pista passa. @param {string} text @param {string} want nome como em SPOKEN */
+export const wrongTongue = (text, want) => {
+  // Com dois idiomas de reserva diferentes, a resposta igual é a que veio das palavras.
+  const [a, b] = [spokenLang(text, 'en'), spokenLang(text, 'ja')]
+  return a === b && a !== want
 }
 
 /** Visuais prontos de cada studio, como os do Cinema (LOOKS em director.mjs). */

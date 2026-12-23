@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { directorPrompt, directorSystem, editShot, frameText, joinPrompt, looksFor, LOOKS, motionText, moveShot, readDirector, readProduct, songBrief, soundText, withSong } from '../src/engine/director.mjs'
-import { fitShots, lineSeconds, songAt, spokenLang, STUDIO_KINDS, STUDIO_LOOKS, studioKind } from '../src/engine/studios.mjs'
+import { fitShots, lineSeconds, songAt, spokenLang, STUDIO_KINDS, STUDIO_LOOKS, studioKind, SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
 
 /** O exemplo do pedido de cada studio, com os segundos dele. @param {any} kind @returns {{ plan: any, seconds: number }} */
 const example = kind => {
@@ -83,6 +83,20 @@ test('o idioma da fala sai das palavras dela, com acento e tudo; sem pista, o do
   assert.equal(spokenLang('どこにいたの', 'en'), 'Japanese')
   assert.equal(spokenLang('Где ты был?', 'en'), 'Russian')
   assert.equal(spokenLang('Clara!', 'pt-BR'), 'Brazilian Portuguese')
+})
+
+test('Drama: o exemplo fala o idioma da pessoa, e fala noutra língua volta ao modelo', () => {
+  const names = { en: 'English', 'pt-BR': 'Brazilian Portuguese', es: 'Spanish', fr: 'French', de: 'German', ru: 'Russian', 'zh-CN': 'Simplified Chinese', ja: 'Japanese' }
+  for (const [code, lang] of Object.entries(names)) {
+    const m = /Example \(([^,]+), 16 seconds\): (.*)$/s.exec(directorSystem({ lang, studio: 'drama' }))
+    assert.equal(m?.[1], lang)
+    const r = readDirector(m[2], { seconds: 16, studio: 'drama', spoken: SPOKEN[code] })
+    assert.deepEqual(r.errors ?? [], [], lang)
+  }
+  assert.match((readDirector(JSON.stringify(example('drama').plan), { seconds: 16, studio: 'drama', spoken: SPOKEN['pt-BR'] }).errors ?? []).join('\n'), /must be in Brazilian Portuguese/)
+  // Sem pista não acusa: nome, uma palavra, e palavras que duas línguas dividem.
+  for (const t of ['Clara!', 'Tu me enganou.', 'Ok.']) assert.equal(wrongTongue(t, SPOKEN['pt-BR']), false, t)
+  assert.equal(wrongTongue('Il vient du bureau.', SPOKEN.fr), false)
 })
 
 test('o pedido do plano com som: só quem fala mexe a boca, e no clipe só quem canta', () => {

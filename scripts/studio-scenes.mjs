@@ -48,6 +48,13 @@ const SCENES = {
     motion:
       'Water splashes around the perfume bottle in slow motion, droplets catch the golden light, soft smoke drifts across the black rock. The camera slowly orbits around the bottle. Premium commercial, smooth slow motion, one continuous shot, no cuts. No text, letters or logos appear.',
   },
+  clip: {
+    note: 'Cartão do studio Clipe.',
+    still:
+      'Anamorphic music video still: a young woman singer with wavy black hair and a silver sequin jacket sings into a vintage chrome microphone on a flooded stage, eyes half closed, warm amber backlight and deep blue haze, light beams through the smoke, reflections on the black water around her, shallow depth of field, rich contrast, fine film grain. No text, no letters, no logos.',
+    motion:
+      'The singer sways gently and sings with feeling, her silver jacket glitters, smoke drifts slowly through the light beams, ripples spread on the black water and the reflections shimmer. The camera slowly pushes in. Cinematic music video, one continuous shot, no cuts. No text, no letters.',
+  },
 }
 
 const args = process.argv.slice(2)

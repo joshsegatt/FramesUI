@@ -1573,3 +1573,115 @@
     scale: none;
   }
 }
+
+/* Fichas do produto e da música, a fala de um plano e a trilha (StudioExtras.tsx). */
+.studio-file {
+  display: contents;
+}
+.studio-chip strong {
+  max-width: 220px;
+}
+.studio-songs {
+  width: min(560px, calc(100vw - 48px));
+}
+.studio-songs .studio-picker-body {
+  display: grid;
+  gap: 14px;
+}
+.studio-songs-error {
+  margin: 0;
+  color: var(--danger, #ff8d7a);
+  font-size: 13.5px;
+}
+.studio-song-now {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--r-m);
+  background: var(--s2);
+}
+.studio-song-now > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio-song-now label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.studio-song-now > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.studio-song-now .btn.primary {
+  margin-left: auto;
+}
+.studio-song-list {
+  display: grid;
+  gap: 4px;
+  max-height: 300px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.studio-song-list button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.studio-song-list button:hover,
+.studio-song-list button[aria-pressed='true'] {
+  background: var(--s2);
+}
+.studio-song-list button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.studio-song-list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio-song-list small {
+  color: var(--text-3);
+}
+.desk-line {
+  display: grid;
+  gap: 8px;
+}
+.desk-line textarea {
+  min-height: 64px;
+}
+.desk-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 4px 0 14px;
+  cursor: pointer;
+}
+.desk-check input {
+  flex: none;
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.desk-check small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: 12px;
+}

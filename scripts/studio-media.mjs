@@ -1,12 +1,13 @@
 // Recursos do Studio feitos no próprio motor, pelo mesmo caminho do Modo Diretor (feche o FramesUI antes: a placa fica com este
 // script). A mesma cena (uma mulher numa ponte de pedra) em:
 // - looks: o quadro de cada visual pronto (LOOKS), no Klein;
+// - studio-looks: o quadro de cada visual do Anime e do Anúncio (STUDIO_LOOKS), no Klein;
 // - sizes: o quadro de cada enquadramento (SIZES), no Klein, no visual golden;
 // - cameras: o vídeo de cada movimento de câmera (CAMERAS), no Wan 2.2 5B, a partir do quadro geral. É o que o nosso modelo faz de
 //   verdade com cada frase de CAMERA_WORDS (confira os quadros antes de aceitar: movimento errado não entra);
 // - cards: o vídeo dos cartões Anime e Drama curto, a partir da imagem que eles já tinham (assets/studio/*.jpg).
 // Tudo sai reduzido pelo ffmpeg em src/renderer/assets/studio, sem som, com a origem em origem.json; nada entra no Histórico.
-// Uso: node scripts/studio-media.mjs [looks] [sizes] [cameras] [cards] [--only <chave>] [--seed-add <n>]
+// Uso: node scripts/studio-media.mjs [looks] [studio-looks] [sizes] [cameras] [cards] [--only <chave>] [--seed-add <n>]
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -14,6 +15,7 @@ import { options, runGraph } from '../src/engine/client.mjs'
 import { CAMERAS, filmSize, frameText, LOOK_KEYS, LOOKS, motionText, SIZES, stillPrompt } from '../src/engine/director.mjs'
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
+import { STUDIO_LOOKS } from '../src/engine/studios.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from '../src/engine/video.mjs'
 
@@ -21,8 +23,8 @@ const args = process.argv.slice(2)
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined
 // Outra tentativa de um recurso que saiu errado (o movimento não aparece): soma ao seed de todos.
 const seedAdd = args.includes('--seed-add') ? Number(args[args.indexOf('--seed-add') + 1]) || 0 : 0
-const parts = ['looks', 'sizes', 'cameras', 'cards'].filter(p => args.includes(p))
-if (!parts.length) parts.push('looks', 'sizes', 'cameras', 'cards')
+const parts = ['looks', 'studio-looks', 'sizes', 'cameras', 'cards'].filter(p => args.includes(p))
+if (!parts.length) parts.push('looks', 'studio-looks', 'sizes', 'cameras', 'cards')
 
 const home = framesHome()
 const { data, engine: engineDir } = enginePaths(home)
@@ -81,8 +83,8 @@ try {
   }
   const [w, h] = filmSize('16:9')
   /** Quadro no Klein, reduzido para o seletor. @param {string} key @param {any} p @param {any} shot @param {number} seed @param {string} note */
-  const still = async (key, p, shot, seed, note) => {
-    const text = frameText(p, shot)
+  const still = async (key, p, shot, seed, note, product = false) => {
+    const text = frameText(p, shot, false, product)
     const file = await make(stillPrompt({ text, encoder, seed, width: w, height: h, refs: [] }))
     ffmpeg(['-i', path.join(outputDir, file), '-vf', 'scale=640:-2', '-q:v', '4', path.join(assets, `${key}.jpg`)])
     origin[key] = { origin: `Gerada pelo motor do FramesUI em ${today} (scripts/studio-media.mjs): FLUX.2 Klein 4B, ${w}×${h}, seed ${seed}; reduzida para 640 px de largura. ${note}`, prompt: text }
@@ -95,6 +97,19 @@ try {
       if (only && only !== `look-${key}`) continue
       await still(`look-${key}`, { ...plan, look: LOOKS[key] }, shotOf({}), 500 + k + seedAdd, `Look "${key}" do Studio (LOOKS em director.mjs).`)
     }
+
+  // Os visuais do Anime e do Anúncio (studios.mjs), pelas palavras do studio deles: a mesma ponte desenhada, e um frasco.
+  if (parts.includes('studio-looks')) {
+    const perfume = {
+      ...plan,
+      studio: /** @type {const} */ ('ad'),
+      product: 'a short rectangular clear glass perfume bottle with amber liquid and a round matte black cap, with no label',
+      cast: [],
+      places: [{ id: 'p1', name: 'Set', look: 'a simple advertising set that follows the look' }],
+    }
+    for (const [k, [key, look]] of Object.entries(STUDIO_LOOKS.anime).entries()) if (!only || only === `look-${key}`) await still(`look-${key}`, { ...plan, studio: 'anime', look }, shotOf({}), 540 + k + seedAdd, `Visual "${key}" do studio Anime (STUDIO_LOOKS em studios.mjs).`)
+    for (const [k, [key, look]] of Object.entries(STUDIO_LOOKS.ad).entries()) if (!only || only === `look-${key}`) await still(`look-${key}`, { ...perfume, look }, shotOf({ cast: [], action: 'The perfume bottle stands alone in the center', product: true }), 560 + k + seedAdd, `Visual "${key}" do studio Anúncio (STUDIO_LOOKS em studios.mjs).`, true)
+  }
 
   if (parts.includes('sizes'))
     for (const [k, size] of SIZES.entries()) {

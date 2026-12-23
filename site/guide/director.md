@@ -1,19 +1,19 @@
 ---
 title: Director
-description: Make a short film in FramesUI from one idea, with a script in shots, a fixed cast, a storyboard you approve and one video per shot, all on your computer.
+description: Make a short film, an anime, a drama with dialogue, an ad or a music clip in FramesUI from one idea, shot by shot, all on your computer.
 ---
 
 # Director
 
 A short film from one idea, made shot by shot on your computer. The text model writes the script, FLUX.2 Klein draws the cast and the first frame of each shot, Wan 2.2 turns each frame into video, and FramesUI joins the shots. Nothing runs before you click, and you approve each step before the next one.
 
-The Director lives in **Studio**, the outlined tab next to **Image**, **Video** and **Workflow** at the top. It is in beta: films up to 30 seconds, without sound. **Cinema** is the studio ready today; **Anime**, **Short drama** and **Ad** show *Coming soon*.
+The Director lives in **Studio**, the outlined tab next to **Image**, **Video** and **Workflow** at the top. It is in beta: films up to 30 seconds. There are five studios, **Cinema**, **Anime**, **Short drama**, **Ad** and **Music clip**: they share the same steps and the same desk, and each one changes the script, the looks, how the shots are filmed and the sound (see [The studios](#the-studios)).
 
 The Studio page opens with scenes made in FramesUI playing in a fan at the top, the **Cinema** creation bar right under the title, and a card for each studio, each with its own video playing. Videos only play while they are on screen, and with reduced motion turned on in Windows nothing plays: you see still pictures.
 
 ## How to do it
 
-1. Click **Studio** at the top. You can write the idea in the bar right there, or click the **Cinema** card for the Cinema page, which has the same bar.
+1. Click **Studio** at the top. You can write the idea in the bar right there, or click a studio card for its page, which has the same bar and what only that studio asks for.
 2. Write what the film is about, for example *a lone astronaut finds a glowing door in the desert and steps through it*. Pick the **Format** (**Vertical 9:16** for reels, **Horizontal 16:9**) and the **Length** (10, 15, 20 or 30 seconds) under the idea, and the **Look** above it (see [Looks](#looks)).
 3. Click **Write the script**. The film opens on its desk (see [The desk](#the-desk)): the title, the story in one sentence, the characters and places, and the shots as cards in order. Click a shot to change what happens in it, its **Framing**, **Camera** move, **Place**, **Seconds** and who is in it. **Framing** and **Camera** open a grid where you pick by looking: the same scene in each framing, and a short video of each camera move.
 4. Click **Make the cast** at the top right. Each character gets a sheet with three views (front, three-quarters and side) and each place a picture with nobody in it. Click a character or a place above the shots to see it; if one is not right, change how it looks and click **Redo**. They are the reference of every shot, so this is the moment to get them right.
@@ -21,7 +21,29 @@ The Studio page opens with scenes made in FramesUI playing in a fan at the top, 
 6. Click **Film the shots**. Each frame becomes a video with the camera move of its shot, and FramesUI checks that the video ends in the same place. **Redo the video** makes one shot again without touching the others.
 7. Click **Assemble the film**. The shots are joined in order into one video, which plays in the panel on the right. **Watch the premiere** shows it big, with its title, like in a theater. The film, every shot, frame and sheet are in the [History](/guide/data), and the film is saved like any video.
 
-Your films are listed under **Your projects** on the Studio page, with a picture of each one and *Film ready* when it is assembled: open one to continue where you stopped. **← Studio · Cinema**, above the title, takes you back there. A step that is still running when you leave goes on, and what it makes is in the film when you open it again.
+Your films are listed under **Your projects** on the Studio page, with a picture of each one and *Film ready* when it is assembled: open one to continue where you stopped. **← Studio**, above the title, takes you back there. A step that is still running when you leave goes on, and what it makes is in the film when you open it again.
+
+## The studios
+
+| Studio | What it makes | It also asks for | Films with | Sound |
+|---|---|---|---|---|
+| **Cinema** | A short film | | Wan 2.2 5B | A soundtrack, if you add one |
+| **Anime** | An anime short, drawn from the cast to the last shot | | Wan 2.2 5B | A soundtrack, if you add one |
+| **Short drama** | An episode with characters who talk | | LTX-2.3 | The voices and the sound of the place, made with each shot |
+| **Ad** | A commercial for your product | One photo of the product | Wan 2.2 5B | A soundtrack, if you add one |
+| **Music clip** | A video for a song, with a singer who sings it | The song | LTX-2.3 | Your song, whole, without a seam |
+
+**Short drama.** The script gives each shot at most one line, said by one character. In the shot panel, **Who speaks** and the field under it hold the exact words, in the language they are spoken; a shot grows when its line needs more time, up to 8 seconds. Each character has a **Voice**, described in words. Changing a line keeps the first frame of the shot and films only its video again. The voice is made for each shot, so the same character can sound a little different from one shot to the next.
+
+**Ad.** Click **Product** and choose one photo with the product whole and sharp. The model that sees describes it once, and the photo is a reference in every frame where **The product is in this shot** is on. Small print on a label can come out wrong: look at the frames before you film.
+
+**Music clip.** Click **Song** and pick one you made in [Sound](/guide/sound), or an audio file, and where the part starts. Each shot gets its own part of the song. In a shot with **Sings to the camera**, the lips follow it. Changing the order or the length of the shots films again only the singing shots that land on another part of the song.
+
+A studio that films with a model you do not have yet says so, with the size and a **Download** button.
+
+## Soundtrack
+
+On the desk, click the total in the timeline to open the film panel, then **Soundtrack**: pick a song from the History or an audio file, and where it starts. It covers the whole film. In a short drama it plays low under the voices. Changing it only assembles the film again; the shots stay.
 
 ## The desk
 
@@ -43,7 +65,7 @@ Your films are listed under **Your projects** on the Studio page, with a picture
 
 ## Looks
 
-The **Look** is the one visual style of the whole film: the medium, the colors and the light. Click **Look** in the creation bar to pick one by its picture: **Golden hour**, **Noir**, **Neon night**, **Desert epic**, **Cold thriller**, **Pastel dream**, **70s film** or **Moonlit tale**. Each one shows a frame of the same scene in that look, made in FramesUI, with the strip of its colors under it. **Auto** lets the script choose the look that fits the story.
+The **Look** is the one visual style of the whole film: the medium, the colors and the light. Click **Look** in the creation bar to pick one by its picture: **Golden hour**, **Noir**, **Neon night**, **Desert epic**, **Cold thriller**, **Pastel dream**, **70s film** or **Moonlit tale**. **Anime** has its own (**Endless skies**, **Storybook**, **90s cyber city**, **Battle**), and so does **Ad** (**Clean studio**, **Dark luxury**, **Fresh morning**, **City street**). Each one shows a frame of the same scene in that look, made in FramesUI, with the strip of its colors under it. **Auto** lets the script choose the look that fits the story.
 
 On the desk, the film panel shows the look of the film. Changing it there makes the cast, the storyboard and the shots again, because they were made in the old look, so FramesUI asks first (**Change the look**); what was made stays in the History. A character from **My elements** keeps its sheet; a place is drawn again in the new look. While the script is being written, the look can no longer change.
 
@@ -86,13 +108,15 @@ If a check still does not pass, the shot shows **Check this shot** with the reas
 |---|---|---|
 | Script | the local [text model](/guide/your-card#text-models) | already on your computer |
 | Cast and storyboard | FLUX.2 Klein 4B, the model of [Edit](/guide/edit) | downloaded once |
-| Shots | Wan 2.2 5B, the model of the [Video](/guide/video) tab, at 720p | downloaded once |
+| Shots in Cinema, Anime and Ad | Wan 2.2 5B, the model of the [Video](/guide/video) tab, at 720p | downloaded once |
+| Shots in Short drama and Music clip | LTX-2.3, the model of [Sound](/guide/sound) | downloaded once |
 | Checking | Qwen3-VL, the model that sees | already on your computer |
 
-All of them are free to use commercially. Each shot is 2 to 5 seconds long; a 15-second film has 4 or 5 shots.
+FLUX.2 Klein, Wan 2.2 and Qwen3-VL are free to use commercially. LTX-2.3 is free for people and companies with under US$10 million in yearly revenue; above that, Lightricks asks for a license. Each shot is 2 to 5 seconds long, up to 8 in Short drama and Music clip.
 
 ## Limits of the beta
 
-- No sound yet: no dialogue, music or effects.
+- Cinema, Anime and Ad have no sound of their own: add a soundtrack.
+- In a short drama, one person speaks per shot, and now and then a word comes out wrong: film that shot again.
 - Up to 3 characters in the film and 2 in one shot. With more people in the same frame, faces drift.
 - The checking looks at the first and the last frame of each shot, not at every frame: a face can still change in the middle of a long move.

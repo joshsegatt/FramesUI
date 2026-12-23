@@ -13,7 +13,8 @@
 //    último quadro de cada vídeo é conferido contra a imagem do lugar (checkPlaceSystem); faixas de quadros e uma página em
 //    clips.html para olhar. Também guarda o quadro de antes e o de agora (frameText) de cada plano.
 // 4. --only gold: mede a conferência do lugar contra test/director-evals/place-gold.json (quadros rotulados olhando).
-// Uso: npm run eval:director [-- --film] [--only plans|film|clips|gold] [--n <ideias>] [--idea "<texto>"] [--seconds 15] [--format 9:16] [--seeds 2]
+// 5. --studio anime|drama|ad|clip|all: os roteiros dos outros studios (STUDIO_IDEAS), com as regras de cada um (falas, produto, canto).
+// Uso: npm run eval:director [-- --film] [--studio all] [--only plans|film|clips|gold] [--n <ideias>] [--idea "<texto>"] [--seconds 15] [--format 9:16] [--seeds 2]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { brainGraph, EYES } from '../src/engine/agent.mjs'
@@ -23,6 +24,7 @@ import { castText, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkSho
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
+import { SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from '../src/engine/video.mjs'
 
 const PLAN_GOAL = 0.85
@@ -64,6 +66,36 @@ const IDEAS = [
     saved: [{ kind: 'cast', name: 'Mara', look: 'a determined woman astronaut in her thirties', traits: { face: 'oval face, small scar on the left eyebrow', skin: 'warm light olive skin', eyes: 'dark brown almond eyes', hair: 'short black chin-length bob', outfit: 'worn white spacesuit with orange stripes, no helmet', feet: 'heavy white space boots' } }],
   },
 ].slice(0, n)
+
+const COFFEE = 'The product: a matte black cylindrical coffee bag with a flat bottom, a folded top and a cream paper label on the front.'
+const BOTTLE = 'The product: a tall clear glass water bottle with a bamboo cap and a thin green silicone ring near the base.'
+const POP = 'The song: "bright pop song, female voice, synths, 110 bpm". Its words: "City lights are calling me home, I leave the past on the open road, sing it louder, never alone". The story follows them, but no words appear on screen.'
+/** Ideias dos outros studios: extra é o que o app acrescenta ao pedido (o produto da foto, a música). */
+const STUDIO_IDEAS = [
+  { studio: 'anime', lang: 'Brazilian Portuguese', idea: 'uma garota de cabelo prateado corre pelos telhados para pegar o último trem voador', seconds: 15, format: '9:16' },
+  { studio: 'anime', lang: 'Japanese', idea: '田舎の夏休み、少年が川で不思議な狐に出会う', seconds: 20, format: '16:9' },
+  { studio: 'anime', lang: 'English', idea: 'two rival swordsmen face each other in a burning field, one of them lowers his sword', seconds: 15, format: '16:9' },
+  { studio: 'anime', lang: 'Spanish', idea: 'una piloto de robot gigante defiende su ciudad al amanecer', seconds: 30, format: '16:9' },
+  { studio: 'drama', lang: 'Brazilian Portuguese', idea: 'Helena descobre que a melhor amiga vai casar com o ex-marido dela', seconds: 20, format: '9:16' },
+  { studio: 'drama', lang: 'Brazilian Portuguese', idea: 'o porteiro do prédio é o verdadeiro dono da empresa e o gerente humilha ele sem saber', seconds: 30, format: '9:16' },
+  { studio: 'drama', lang: 'English', idea: 'a nurse recognizes the patient who ruined her family ten years ago', seconds: 15, format: '9:16' },
+  { studio: 'drama', lang: 'Spanish', idea: 'un hombre vuelve a casa después de cinco años desaparecido y su hija no lo reconoce', seconds: 20, format: '9:16' },
+  { studio: 'drama', lang: 'Japanese', idea: '亡くなったはずの社長が会議室に現れる', seconds: 15, format: '9:16' },
+  { studio: 'drama', lang: 'French', idea: 'une avocate découvre que son client est son père', seconds: 20, format: '9:16' },
+  { studio: 'ad', lang: 'Brazilian Portuguese', idea: 'café artesanal numa cozinha de fazenda ao amanhecer, clima aconchegante', seconds: 15, format: '9:16', extra: COFFEE },
+  { studio: 'ad', lang: 'English', idea: 'a runner stops at the top of a hill and drinks, fresh and energetic', seconds: 15, format: '9:16', extra: BOTTLE },
+  { studio: 'ad', lang: 'German', idea: 'Kaffee in einer stillen Berghütte im Winter', seconds: 10, format: '16:9', extra: COFFEE },
+  { studio: 'ad', lang: 'Simplified Chinese', idea: '清晨的瑜伽课，安静又清新', seconds: 20, format: '9:16', extra: BOTTLE },
+  { studio: 'clip', lang: 'Brazilian Portuguese', idea: 'uma cantora dirige à noite e volta para a cidade onde cresceu', seconds: 15, format: '9:16', extra: POP },
+  { studio: 'clip', lang: 'English', idea: 'a singer performs alone on a rooftop while the city wakes up', seconds: 20, format: '16:9', extra: POP },
+  { studio: 'clip', lang: 'French', idea: 'un chanteur traverse une fête foraine vide', seconds: 30, format: '9:16', extra: POP },
+  { studio: 'clip', lang: 'Russian', idea: 'певица едет в ночном поезде и вспоминает лето', seconds: 20, format: '16:9', extra: POP },
+]
+/** O nome do idioma como em SPOKEN. @param {string} lang */
+const spokenOf = lang => (lang === 'Simplified Chinese' ? SPOKEN['zh-CN'] : lang)
+const wantStudio = arg('--studio')
+const CASES = /** @type {any[]} */ (wantStudio ? STUDIO_IDEAS.filter(i => wantStudio === 'all' || i.studio === wantStudio).slice(0, n) : IDEAS)
+if (!CASES.length) throw new Error(`No ideas for the studio "${wantStudio}".`)
 
 const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')
 /** O vídeo como era: sem o lugar. @param {any} plan @param {any} shot */
@@ -107,10 +139,10 @@ try {
   const wanted = arg('--model')
   const brain = pick(wanted ? [brainsFor('director').find(([file]) => file === wanted) ?? [wanted, arg('--type') ?? 'stable_diffusion']] : brainsFor('director'))
   if (!brain?.name) throw new Error('No local text model (brainsFor in src/engine/textmodels.mjs).')
-  /** Roteiro como o app faz: até 3 respostas, com os problemas de volta. @param {{ lang: string, idea: string, seconds: number, format: any, saved?: any[] }} b */
+  /** Roteiro como o app faz: até 3 respostas, com os problemas de volta. @param {{ lang: string, idea: string, seconds: number, format: any, saved?: any[], studio?: any, extra?: string }} b */
   const planOf = async b => {
-    const system = directorSystem({ lang: b.lang })
-    const first = () => directorPrompt(b.idea, b.format, b.seconds, b.saved ?? [])
+    const system = directorSystem({ lang: b.lang, studio: b.studio })
+    const first = () => directorPrompt(b.idea, b.format, b.seconds, b.saved ?? [], b.extra ?? '')
     let prompt = first()
     /** @type {any} */
     let read = null
@@ -119,7 +151,7 @@ try {
     for (tries = 1; tries <= 3; tries++) {
       const answer = await ask(brain, system, prompt, 3600)
       answers.push(answer)
-      read = readDirector(answer, { seconds: b.seconds })
+      read = readDirector(answer, { seconds: b.seconds, studio: b.studio, ...(tries < 3 ? { spoken: spokenOf(b.lang) } : {}) })
       if (read.plan || read.refused) break
       prompt = `${first()}\nYour last answer had these problems, fix them: ${read.errors.join(' ')}`
     }
@@ -130,13 +162,16 @@ try {
   if (only === 'plans' || only === 'all') {
     console.log(`plans with ${path.basename(brain.name)}`)
     const plans = []
-    for (const b of IDEAS) {
+    for (const b of CASES) {
       const t = Date.now()
       let { read, tries, answers } = await planOf(b)
       const seconds = (Date.now() - t) / 1000
       // O personagem salvo tem de estar no filme (o nome é o que liga a ficha salva).
       const lost = (b.saved ?? []).filter((/** @type {any} */ e) => !read?.plan?.[e.kind].some((/** @type {any} */ m) => m.name.toLowerCase() === e.name.toLowerCase())).map((/** @type {any} */ e) => e.name)
-      const plan = lost.length ? null : read?.plan
+      // Fala noutra língua que não a da pessoa: o roteiro passa na conferência na 3ª resposta, mas não conta como certo.
+      const foreign = (read?.plan?.shots ?? []).filter((/** @type {any} */ s) => s.line && wrongTongue(s.line.text, spokenOf(b.lang))).map((/** @type {any} */ s) => s.line.text)
+      const plan = lost.length || foreign.length ? null : read?.plan
+      if (foreign.length) read = { errors: [`lines in another language: ${foreign.join(' / ')}`] }
       if (lost.length) read = { errors: [`saved element not in the film: ${lost.join(', ')}`] }
       // Quantos itens da ficha o modelo preencheu, de 9 por personagem.
       const traits = plan?.cast.length ? plan.cast.reduce((/** @type {number} */ s, /** @type {any} */ c) => s + Object.keys(c.traits ?? {}).length, 0) / plan.cast.length : 0
@@ -144,6 +179,11 @@ try {
       const sizes = plan ? plan.shots.map((/** @type {any} */ s) => `${s.size}/${s.camera}${s.after === 'continue' ? '+' : ''}`) : []
       plans.push({ ...b, ok: !!plan, tries, seconds, total, sizes, traits, errors: plan ? [] : (read?.errors ?? [read?.refused]), plan, answers })
       console.log(`${plan ? 'ok ' : 'FAIL'} ${b.lang.slice(0, 10).padEnd(10)} ${b.seconds}s->${total}s ${tries}x ${seconds.toFixed(1)}s ${plan ? `${plan.genre} cast ${plan.cast.length} (${traits.toFixed(1)}/${TRAITS.length} traits) places ${plan.places.length} [${sizes.join(' ')}]` : (read?.errors ?? [read?.refused]).slice(0, 2).join(' ')}`)
+    }
+    // O que é de cada studio, para olhar: as falas, onde o produto aparece e quem canta.
+    for (const p of plans.filter(p => p.studio && p.plan)) {
+      const own = p.plan.shots.map((/** @type {any} */ s) => (p.studio === 'drama' ? `${s.seconds}s ${s.line ? `${s.line.who}: ${s.line.text}` : '-'}` : p.studio === 'ad' ? (s.product ? 'P' : '-') : p.studio === 'clip' ? `${s.seconds}s${s.sings ? ' sings' : ''}` : s.action))
+      console.log(`  ${p.studio} "${p.plan.title}": ${own.join(' | ')}`)
     }
     const ok = plans.filter(p => p.ok).length / plans.length
     console.log(`plans: ${(ok * 100).toFixed(0)}% ok (goal ${PLAN_GOAL * 100}%), ${(plans.reduce((s, p) => s + p.tries, 0) / plans.length).toFixed(2)} answers per plan, ${(plans.reduce((s, p) => s + p.seconds, 0) / plans.length).toFixed(1)} s per plan`)
