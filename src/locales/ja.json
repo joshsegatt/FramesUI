@@ -1865,7 +1865,6 @@
   "Soundtrack": "サウンドトラック",
   "A song from the History or a file, playing low under the voices.": "履歴の曲かファイルを、声の下に小さく流します。",
   "A song from the History or a file, over the whole film.": "履歴の曲かファイルを、映画全体に流します。",
-  "Product: {0}": "商品：{0}",
   "Episodes with characters who talk, with voice and lips in sync.": "話すキャラクターのエピソード。声と口の動きが合います。",
   "Music clip": "ミュージックビデオ",
   "Your song becomes a video, with a singer who sings it.": "あなたの曲が、歌い手のいるビデオになります。",
@@ -1885,5 +1884,12 @@
   "Dark luxury": "ダークラグジュアリー",
   "Fresh morning": "さわやかな朝",
   "City street": "街の通り",
-  "e.g. a nurse recognizes the patient who ruined her family ten years ago": "例：看護師は、10年前に家族を破滅させた患者に気づく"
+  "e.g. a nurse recognizes the patient who ruined her family ten years ago": "例：看護師は、10年前に家族を破滅させた患者に気づく",
+  "The connection dropped before the answer. If the request was charged, it shows in your OpenRouter activity.": "返答の前に接続が切れました。料金が発生した場合は、OpenRouter のアクティビティに表示されます。",
+  "OpenRouter no longer has this video.": "この動画はもう OpenRouter にありません。",
+  "The image was saved in {0}, but it could not enter the History: {1}": "画像は {0} に保存されましたが、履歴に追加できませんでした: {1}",
+  "The shots where someone sings will be filmed again.": "歌っているショットは撮り直しになります。",
+  "Images you paid for are still being made. If you close now, they are lost.": "支払い済みの画像をまだ作成中です。今閉じると失われます。",
+  "Close anyway": "それでも閉じる",
+  "Keep open": "開いたままにする"
 }

@@ -256,7 +256,8 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
         if (spoken && wrongTongue(said, spoken)) errors.push(`${at}: the words of "line" must be in ${spoken}.`)
         // A fala que não cabe no plano estica o plano; a que não cabe nem no plano mais longo volta ao modelo.
         const need = Math.ceil(lineSeconds(said))
-        if (need > studio.max) errors.push(`${at}: the line is too long to say in ${studio.max} seconds; use at most ${studio.max * 2} words.`)
+        // No roteiro que a pessoa editou (seconds 0), a fala longa só segura o plano dela, na hora de filmar.
+        if (need > studio.max && seconds) errors.push(`${at}: the line is too long to say in ${studio.max} seconds; use at most ${studio.max * 2} words.`)
         secs = Math.min(studio.max, Math.max(secs, need))
         own.line = { who: who ?? '', text: said }
       }
@@ -414,8 +415,8 @@ export function editShot(doc, i, change) {
   // Só a continuação mudou: o quadro do próprio plano continua valendo.
   if (Object.keys(change).every(k => k === 'after')) stale.delete(i)
   const done = rebuild(next, order, stale, doc.plan.shots)
-  // Só a fala mudou: o quadro do plano continua valendo; o vídeo, que diz a fala, não.
-  if (Object.keys(change).every(k => k === 'line') && !(i > 0 && doc.plan.shots[i - 1].after === 'continue')) return { ...done, frames: done.frames.map((f, k) => (k === i ? (doc.frames[k] ?? null) : f)), odd: done.odd.map((o, k) => (k === i ? (doc.odd[k] ?? null) : o)) }
+  // Só a fala mudou (e os segundos, quando ela pede mais): o quadro do plano continua valendo; o vídeo, que diz a fala, não.
+  if ('line' in change && Object.keys(change).every(k => k === 'line' || k === 'seconds') && !(i > 0 && doc.plan.shots[i - 1].after === 'continue')) return { ...done, frames: done.frames.map((f, k) => (k === i ? (doc.frames[k] ?? null) : f)), odd: done.odd.map((o, k) => (k === i ? (doc.odd[k] ?? null) : o)) }
   return done
 }
 
@@ -424,6 +425,15 @@ export function editShot(doc, i, change) {
  * @template {Cut} D @param {D} doc @param {any} song @returns {D}
  */
 export const withSong = (doc, song) => ({ ...doc, song, clips: doc.plan.studio === 'clip' ? doc.clips.map((c, i) => (doc.plan.shots[i].sings ? null : c)) : doc.clips, film: undefined })
+
+/**
+ * Troca a foto do produto, ou a descrição dela, no Anúncio: os planos em que ele aparece são feitos de novo.
+ * @template {Cut & { product?: string }} D @param {D} doc @param {{ file?: string, look?: string }} to @returns {D}
+ */
+export function withProduct(doc, to) {
+  const gone = (/** @type {(string | null)[]} */ list) => list.map((x, i) => (/** @type {any} */ (doc.plan.shots[i]).product || (i > 0 && doc.plan.shots[i - 1].after === 'continue' && /** @type {any} */ (doc.plan.shots[i - 1]).product) ? null : x))
+  return { ...doc, ...(to.file ? { product: to.file } : {}), plan: { ...doc.plan, ...(to.look !== undefined ? { product: to.look } : {}) }, frames: gone(doc.frames), odd: gone(doc.odd), clips: gone(doc.clips), film: undefined }
+}
 
 /**
  * Visuais prontos do Studio (a ficha "Look" da ideia, como as paletas dos estúdios de cinema): o texto troca o "look" que o roteiro
@@ -587,15 +597,18 @@ export function stillPrompt({ text: ask, encoder, seed, width, height, refs }) {
 /** A folha do personagem sai deitada (três vistas lado a lado), perto de 1 megapixel. */
 export const SHEET_SIZE = /** @type {[number, number]} */ ([1344, 768])
 
+/** Um quadro depois do fim de qualquer plano (até 4 minutos). */
+export const LAST_FRAME = 6000
 /**
  * O último quadro de um plano pronto, para o plano seguinte começar nele ("continue").
- * @param {string} file vídeo na pasta de resultados @param {number} seconds a duração pedida
+ * O índice vai além do fim de propósito: o nó do motor para no último quadro. Contar por segundos errava no LTX, que faz 25 por segundo.
+ * @param {string} file vídeo na pasta de resultados
  * @returns {Prompt}
  */
-export const lastFramePrompt = (file, seconds) => ({
+export const lastFramePrompt = file => ({
   video: { class_type: 'LoadVideo', inputs: { file: `${file} [output]` } },
   parts: { class_type: 'GetVideoComponents', inputs: { video: ['video', 0] } },
-  last: { class_type: 'ImageFromBatch', inputs: { image: ['parts', 0], batch_index: Math.max(0, seconds * VIDEO_FPS), length: 1 } },
+  last: { class_type: 'ImageFromBatch', inputs: { image: ['parts', 0], batch_index: LAST_FRAME, length: 1 } },
   save: { class_type: 'SaveImage', inputs: { images: ['last', 0], filename_prefix: 'Frames_director' } },
 })
 
@@ -693,10 +706,10 @@ export function readPlaceCheck(answer) {
 
 /**
  * O último quadro de um vídeo pronto, para conferir o lugar (o mesmo de lastFramePrompt, salvo à parte).
- * @param {string} file @param {number} seconds
+ * @param {string} file
  */
-export const clipEndPrompt = (file, seconds) => {
-  const graph = lastFramePrompt(file, seconds)
+export const clipEndPrompt = file => {
+  const graph = lastFramePrompt(file)
   graph.save.inputs.filename_prefix = 'Frames_check'
   return graph
 }

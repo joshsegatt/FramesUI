@@ -237,7 +237,7 @@ try {
       ].slice(0, 3)
       const newFrame = () => make(stillPrompt({ text: frameText(plan, shot, shot.cast.length > 0), encoder, seed: seed++, width: w, height: h, refs }))
       if (prev && plan.shots[i - 1].after === 'continue') {
-        frame = await make(lastFramePrompt(prev.clip, plan.shots[i - 1].seconds))
+        frame = await make(lastFramePrompt(prev.clip))
         from = 'last'
       } else frame = await newFrame()
       times.frames += (Date.now() - t) / 1000
@@ -326,7 +326,7 @@ try {
             const t = Date.now()
             const built = videoPrompt(template, objectInfo, { prompt: variant === 'now' ? motionText(plan, shot) : motionBefore(plan, shot), ...(variant === 'now' ? { avoid: DRIFT_NEGATIVE } : {}), format: b.format, quality: 'full', seconds: shot.seconds, seed: clipSeed, image: `${frame} [output]` })
             const clip = await make(built.prompt, /\.(mp4|webm)$/i)
-            const last = await make(lastFramePrompt(clip, shot.seconds))
+            const last = await make(lastFramePrompt(clip))
             const check = place && sheets[place.id] ? readPlaceCheck(await ask(eyes, checkPlaceSystem, checkPlacePrompt(place), 120, [{ file: sheets[place.id], mp: 0.5 }, { file: last, mp: 0.5 }])) : null
             clips.push({ variant, seed: clipSeed, clip, last, check, seconds: (Date.now() - t) / 1000 })
             console.log(`  shot ${i + 1} ${shot.size}/${shot.camera} seed ${clipSeed} ${variant.padEnd(6)} place ${check ? (check.ok ? 'same' : `OFF (${check.why})`) : '?'} ${((Date.now() - t) / 1000).toFixed(0)} s`)

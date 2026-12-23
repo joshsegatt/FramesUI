@@ -1908,7 +1908,6 @@
   "Soundtrack": "Soundtrack",
   "A song from the History or a file, playing low under the voices.": "Ein Song aus dem Verlauf oder eine Datei, leise unter den Stimmen.",
   "A song from the History or a file, over the whole film.": "Ein Song aus dem Verlauf oder eine Datei, über den ganzen Film.",
-  "Product: {0}": "Produkt: {0}",
   "Episodes with characters who talk, with voice and lips in sync.": "Folgen mit Figuren, die sprechen, Stimme und Lippen synchron.",
   "Music clip": "Musikvideo",
   "Your song becomes a video, with a singer who sings it.": "Dein Song wird zum Video, mit jemandem, der ihn singt.",
@@ -1928,5 +1927,12 @@
   "Dark luxury": "Dunkler Luxus",
   "Fresh morning": "Frischer Morgen",
   "City street": "Stadtstraße",
-  "e.g. a nurse recognizes the patient who ruined her family ten years ago": "z. B. eine Krankenschwester erkennt den Patienten, der vor zehn Jahren ihre Familie ruinierte"
+  "e.g. a nurse recognizes the patient who ruined her family ten years ago": "z. B. eine Krankenschwester erkennt den Patienten, der vor zehn Jahren ihre Familie ruinierte",
+  "The connection dropped before the answer. If the request was charged, it shows in your OpenRouter activity.": "Die Verbindung brach vor der Antwort ab. Wurde die Anfrage berechnet, steht sie in der Aktivität deines OpenRouter-Kontos.",
+  "OpenRouter no longer has this video.": "OpenRouter hat dieses Video nicht mehr.",
+  "The image was saved in {0}, but it could not enter the History: {1}": "Das Bild wurde in {0} gespeichert, kam aber nicht in den Verlauf: {1}",
+  "The shots where someone sings will be filmed again.": "Die Einstellungen, in denen jemand singt, werden neu gedreht.",
+  "Images you paid for are still being made. If you close now, they are lost.": "Bezahlte Bilder werden noch erstellt. Wenn du jetzt schließt, gehen sie verloren.",
+  "Close anyway": "Trotzdem schließen",
+  "Keep open": "Offen lassen"
 }

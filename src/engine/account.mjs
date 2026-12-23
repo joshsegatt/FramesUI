@@ -146,8 +146,11 @@ export function createAccount(o) {
     /** Sai deste PC mesmo sem rede; o servidor é avisado se der. */
     async leave() {
       const s = read()
+      const waiting = renewing
       keep(null)
-      if (s) await post('/auth/v1/logout?scope=local', {}, s.access).catch(() => {})
+      // Com o token vencido o servidor recusa a saída, e a sessão continuaria viva lá: renova antes, só para encerrar.
+      const access = async () => (waiting ? waiting : s && s.until <= now() ? sessionOf(await post('/auth/v1/token?grant_type=refresh_token', { refresh_token: s.refresh }), s.email).access : s?.access)
+      if (s) await access().then(a => post('/auth/v1/logout?scope=local', {}, a)).catch(() => {})
       return state()
     },
     /** Apaga a conta no servidor. Só sai daqui depois de ele confirmar. */

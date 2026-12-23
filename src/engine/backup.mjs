@@ -13,7 +13,7 @@ export const BACKUP_FORMAT = 'framesui-backup'
 const MANIFEST = 'framesui-backup.json'
 const FILES = ['frames-history.json', 'frames-agent.json', 'frames-settings.json', 'carousel-brand.json', 'elements.json']
 const DOCS = /** @type {const} */ (['carousels', 'films'])
-const MEDIA = /\.(png|jpe?g|webp|gif|mp4|webm|mov|mp3)$/i
+const MEDIA = /\.(png|jpe?g|webp|gif|mp4|webm|mov|mp3|wav|flac|ogg|m4a)$/i
 /** Ajustes que valem em outro PC. Ficam de fora os da máquina (placa, memória, pasta) e as permissões (MCP, Wikipédia). */
 const PORTABLE = /** @type {const} */ (['lang', 'translate', 'enhance', 'best', 'textModel', 'promptModel', 'autoSave', 'byMonth'])
 
@@ -27,7 +27,7 @@ const readJson = file => {
     return null
   }
 }
-/** Só arquivo de verdade (nem pasta nem atalho) de imagem ou vídeo. @param {string} dir @returns {{ name: string, size: number }[]} */
+/** Só arquivo de verdade (nem pasta nem atalho) de imagem, vídeo ou som. @param {string} dir @returns {{ name: string, size: number }[]} */
 const mediaIn = dir =>
   !existsSync(dir)
     ? []

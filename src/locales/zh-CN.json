@@ -1865,7 +1865,6 @@
   "Soundtrack": "配乐",
   "A song from the History or a file, playing low under the voices.": "历史记录中的歌曲或文件，在人声下轻声播放。",
   "A song from the History or a file, over the whole film.": "历史记录中的歌曲或文件，贯穿整部影片。",
-  "Product: {0}": "产品：{0}",
   "Episodes with characters who talk, with voice and lips in sync.": "角色会说话的剧集，声音与口型同步。",
   "Music clip": "音乐视频",
   "Your song becomes a video, with a singer who sings it.": "你的歌变成视频，有歌手演唱。",
@@ -1885,5 +1884,12 @@
   "Dark luxury": "暗调奢华",
   "Fresh morning": "清新早晨",
   "City street": "城市街头",
-  "e.g. a nurse recognizes the patient who ruined her family ten years ago": "例如：护士认出了十年前毁掉她家庭的病人"
+  "e.g. a nurse recognizes the patient who ruined her family ten years ago": "例如：护士认出了十年前毁掉她家庭的病人",
+  "The connection dropped before the answer. If the request was charged, it shows in your OpenRouter activity.": "连接在收到回答之前中断了。如果该请求已收费，会显示在你的 OpenRouter 活动记录中。",
+  "OpenRouter no longer has this video.": "OpenRouter 已没有这个视频。",
+  "The image was saved in {0}, but it could not enter the History: {1}": "图片已保存到 {0}，但无法加入历史记录：{1}",
+  "The shots where someone sings will be filmed again.": "有人演唱的镜头将重新拍摄。",
+  "Images you paid for are still being made. If you close now, they are lost.": "你付费的图片仍在生成。现在关闭会丢失它们。",
+  "Close anyway": "仍然关闭",
+  "Keep open": "保持打开"
 }

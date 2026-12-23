@@ -130,8 +130,8 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
       const errors = def ? check(def.input, input) : []
       if (errors.length) throw new ActionError('invalid', `Invalid input for ${name}: ${errors.join('; ')}`, errors)
       const run = `agent-${Date.now().toString(36)}-${++agentRuns}`
-      const about = String(input?.prompt ?? input?.text ?? input?.name ?? input?.file ?? '').slice(0, 200)
-      send('frames:agent-run', { run, view: name === 'video.generate' ? 'video' : 'image', label: tr('Agent: {0}', about) })
+      const about = String(input?.prompt ?? input?.text ?? input?.style ?? input?.name ?? input?.file ?? '').slice(0, 200)
+      send('frames:agent-run', { run, view: name === 'video.generate' || name.startsWith('sound.') ? 'video' : 'image', label: tr('Agent: {0}', about) })
       opts?.onCancel(() => void actions.call('job.cancel', { run }, { origin: 'ui' }).catch(() => {}))
       opts?.progress?.('Waiting in the queue')
       try {
@@ -203,13 +203,14 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
     },
     {
       name: 'history_image',
-      description: 'Look at a result from the history (a video shows its first frame), with its details.',
+      description: 'Look at a result from the history (a video shows its first frame, a song only its details), with its details.',
       risk: 'read',
       inputSchema: { type: 'object', properties: { file: { type: 'string', maxLength: 300 } }, required: ['file'], additionalProperties: false },
       run: async args => {
         const name = path.basename(String(args?.file ?? ''))
         const entry = readHistory().find(e => e.file === name)
         if (!entry || !existsSync(outputFile(name))) throw new Error('That result is not in the history.')
+        if (entry.kind === 'audio') return [{ type: 'text', text: JSON.stringify(forAgent(entry)) }]
         return [
           { type: 'image', data: await thumbnail(outputFile(name)), mimeType: 'image/jpeg' },
           { type: 'text', text: JSON.stringify(forAgent(entry)) },

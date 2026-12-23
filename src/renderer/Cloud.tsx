@@ -143,7 +143,8 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
     void window.api
       .cloudMake(run, ask)
       .then(made => made.length && onResults(made), err => message(err) !== tr('Generation canceled.') && onFail(message(err)))
-      .finally(() => setSending(''))
+      // Outro pedido pode ter saído enquanto este corria: a marca dele fica.
+      .finally(() => setSending(s => (s === run ? '' : s)))
   }
   const waiting = !!sending && !state?.jobs.some(j => j.id === sending)
   const made = history.filter(e => e.tool === 'cloud').slice(0, 24)

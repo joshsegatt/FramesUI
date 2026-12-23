@@ -6,7 +6,7 @@
  * @param {import('./cloud.mjs').Price} price @param {string} size @param {number} times imagens ou segundos @param {number} [photos]
  */
 export function costOf(price, size, times, photos = 0) {
-  if (!price) return null
+  if (!price || (photos && price.photo === null)) return null
   const each = price.each[size.toLowerCase()] ?? price.each[''] ?? Math.max(...Object.values(price.each))
-  return Math.max(price.min, each * times + price.photo * photos)
+  return Math.max(price.min, each * times + (price.photo ?? 0) * photos)
 }

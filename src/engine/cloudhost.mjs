@@ -3,7 +3,7 @@
 // que demoram e já foram cobrados. Sem Electron aqui dentro (seal, openPage), para os testes rodarem o de verdade.
 // A chave fica em <userData>/cloud-key.bin, fora do FRAMES_HOME: não entra no backup. Sem cifra do sistema, vale só até fechar.
 import { createServer } from 'node:http'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { tr } from '../i18n.mjs'
@@ -18,7 +18,7 @@ import { writeWhole } from './history.mjs'
  * @typedef {{ connected: boolean, kept: boolean, connecting: boolean, jobs: JobView[] }} CloudState
  */
 const WAIT_MS = 5 * 60_000
-/** Vídeo anotado há mais tempo que isso já não está no OpenRouter. */
+/** Vídeo anotado há mais tempo que isso, e que o OpenRouter diz não ter, sai da lista. Rede fora ou conta recusada nunca tira um. */
 const STALE_MS = 48 * 60 * 60_000
 const HOUR = 60 * 60_000
 
@@ -30,6 +30,8 @@ const HOUR = 60 * 60_000
 export function createCloud(o) {
   const keyFile = path.join(o.folder, 'cloud-key.bin')
   const jobsFile = path.join(o.folder, 'cloud-jobs.json')
+  // Pedido de vídeo cuja resposta se perdeu: só o resumo dele e a chave de não repetir, para o mesmo pedido sair com a mesma chave.
+  const doubtFile = path.join(o.folder, 'cloud-doubt.json')
   const every = o.everyMs ?? 6000
   /** undefined: ainda não lida. @type {string | null | undefined} */
   let key
@@ -44,7 +46,7 @@ export function createCloud(o) {
   let videos = []
   /** @type {Map<string, { pct: number | null, paused: string | null }>} */
   const looks = new Map()
-  /** @type {Map<string, { view: JobView, ctrl: AbortController }>} */
+  /** Imagens pedidas e vídeos ainda sendo enviados. @type {Map<string, { view: JobView, ctrl: AbortController }>} */
   const images = new Map()
   /** @type {NodeJS.Timeout | undefined} */
   let timer
@@ -101,9 +103,24 @@ export function createCloud(o) {
   }
   try {
     const old = JSON.parse(readFileSync(jobsFile, 'utf8'))
-    videos = (Array.isArray(old) ? old : []).filter(v => typeof v?.id === 'string' && typeof v.poll === 'string' && typeof v.asked?.prompt === 'string' && Date.now() - v.at < STALE_MS)
+    videos = (Array.isArray(old) ? old : []).filter(v => typeof v?.id === 'string' && typeof v.poll === 'string' && typeof v.asked?.prompt === 'string')
   } catch {
     // Nenhum vídeo pendente.
+  }
+
+  /** @returns {Record<string, { once: string, at: number }>} */
+  const readDoubts = () => {
+    try {
+      return Object.fromEntries(Object.entries(JSON.parse(readFileSync(doubtFile, 'utf8'))).filter(([, d]) => typeof d?.once === 'string' && Date.now() - d.at < STALE_MS))
+    } catch {
+      return {}
+    }
+  }
+  /** @param {Record<string, { once: string, at: number }>} all */
+  const saveDoubts = all => (Object.keys(all).length ? writeWhole(doubtFile, JSON.stringify(all)) : rmSync(doubtFile, { force: true }))
+  const settle = (/** @type {string} */ sum) => {
+    const { [sum]: _, ...rest } = readDoubts()
+    saveDoubts(rest)
   }
 
   /** Pergunta por cada vídeo. Rede fora ou conta desligada não perde nenhum: ele já foi pago e continua anotado. */
@@ -128,9 +145,11 @@ export function createCloud(o) {
         } catch (err) {
           failed = true
           const why = err instanceof Error ? err.message : String(err)
-          if (Date.now() - job.at > STALE_MS) {
+          const { status, final } = /** @type {{ status?: number, final?: boolean }} */ (err ?? {})
+          // Só sai sem o vídeo quando não há mais o que esperar: arquivo que não serve, ou velho e o servidor diz que não tem.
+          if (final || ((status === 404 || status === 410) && Date.now() - job.at > STALE_MS)) {
             drop(job.id)
-            o.onFail(job.asked, why)
+            o.onFail(job.asked, final ? why : tr('OpenRouter no longer has this video.'))
           } else looks.set(job.id, { pct: looks.get(job.id)?.pct ?? null, paused: why })
         }
         changed()
@@ -165,8 +184,10 @@ export function createCloud(o) {
             res.end(`<!doctype html><meta charset="utf-8"><title>FramesUI</title><body style="background:#101114;color:#f5f5f7;font:16px system-ui;display:grid;place-items:center;min-height:90vh"><p>${text}</p>`)
           }
           if (req.method !== 'GET' || url.pathname !== '/callback') return page(404, 'Not found')
-          if (over || url.searchParams.get('state') !== ask.state) return page(400, tr('This link is not valid. Go back to FramesUI and connect again.'))
-          const code = url.searchParams.get('code')
+          const [code, state_] = [url.searchParams.get('code'), url.searchParams.get('state')]
+          // Recusar no OpenRouter volta sem código e sem estado. Um pedido forjado assim só cancelaria a tentativa.
+          const refused = !code && state_ === null
+          if (over || (!refused && state_ !== ask.state)) return page(400, tr('This link is not valid. Go back to FramesUI and connect again.'))
           if (!code) {
             page(200, tr('Not connected. You can close this page.'))
             return end(tr('The connection was not authorized.'))
@@ -176,9 +197,17 @@ export function createCloud(o) {
             .trade(code, ask.verifier)
             .then(
               value => {
+                // Cancelou enquanto o código era trocado: a chave não fica.
+                if (connecting !== me) return page(200, tr('Not connected. You can close this page.'))
+                try {
+                  keep(value)
+                } catch (err) {
+                  key = null
+                  page(200, tr('Not connected. You can close this page.'))
+                  return end(err instanceof Error ? err.message : String(err))
+                }
                 page(200, tr('Connected. You can close this page and go back to FramesUI.'))
                 end(null)
-                keep(value)
                 ok(state())
               },
               err => {
@@ -246,6 +275,7 @@ export function createCloud(o) {
     /** @param {string} run @param {ReturnType<typeof import('./cloud.mjs').imageBody>} body @param {Asked} asked */
     async image(run, body, asked) {
       const c = client()
+      if (images.has(run)) throw new Error(tr('Invalid request.'))
       const ctrl = new AbortController()
       images.set(run, { ctrl, view: { id: run, name: asked.name, prompt: asked.prompt, kind: 'image', at: Date.now(), pct: null, paused: null } })
       changed()
@@ -256,14 +286,33 @@ export function createCloud(o) {
         changed()
       }
     },
-    /** @param {ReturnType<typeof import('./cloud.mjs').videoBody>} body @param {Asked} asked */
-    async video(body, asked) {
-      const job = await client().video(body, randomUUID())
-      videos.push({ ...job, at: Date.now(), asked })
-      saveJobs()
-      watch()
+    /** Aparece na lista desde o envio, para ninguém pedir de novo achando que não saiu. @param {string} run @param {ReturnType<typeof import('./cloud.mjs').videoBody>} body @param {Asked} asked */
+    async video(run, body, asked) {
+      const c = client()
+      const sum = createHash('sha256').update(JSON.stringify(body)).digest('hex')
+      if (images.has(run)) throw new Error(tr('Invalid request.'))
+      const doubts = readDoubts()
+      const once = doubts[sum]?.once ?? randomUUID()
+      images.set(run, { ctrl: new AbortController(), view: { id: run, name: asked.name, prompt: asked.prompt, kind: 'video', at: Date.now(), pct: null, paused: null } })
       changed()
-      return job.id
+      // Anotado antes de sair: se o app cair no meio, o mesmo pedido volta com a mesma chave.
+      saveDoubts({ ...doubts, [sum]: { once, at: Date.now() } })
+      try {
+        const job = await c.video(body, once)
+        if (!videos.some(v => v.id === job.id)) videos.push({ ...job, at: Date.now(), asked })
+        saveJobs()
+        settle(sum)
+        watch()
+        return job.id
+      } catch (err) {
+        // Recusado de verdade: não há dúvida nenhuma.
+        const { unsure, status } = /** @type {{ unsure?: boolean, status?: number }} */ (err ?? {})
+        if (!unsure && !(Number(status) >= 500)) settle(sum)
+        throw err
+      } finally {
+        images.delete(run)
+        changed()
+      }
     },
     /** Só imagem: vídeo aceito já foi cobrado e o OpenRouter não tem como cancelar. @param {string} run */
     cancel: run => images.get(run)?.ctrl.abort(),

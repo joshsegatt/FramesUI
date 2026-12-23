@@ -49,8 +49,8 @@ import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-templates.mjs'
-import { castText, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, placeText, readDirector, readElement, readPlaceCheck, readShotCheck, SHEET_SIZE, productSystem, readProduct, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
-import { songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
+import { castText, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, placeText, readDirector, readElement, readPlaceCheck, readShotCheck, SHEET_SIZE, productSystem, readProduct, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
+import { lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
 import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
@@ -2346,7 +2346,8 @@ function keepCloud(files, asked, cost, seconds) {
     const ext = mediaType(bytes)
     return ext ? [{ bytes, ext }] : []
   })
-  if (!good.length) throw new Error(tr('The provider answered without an image or video that opens. If it was charged, it shows in your OpenRouter activity.'))
+  // final: pedir o mesmo arquivo de novo não muda nada.
+  if (!good.length) throw Object.assign(new Error(tr('The provider answered without an image or video that opens. If it was charged, it shows in your OpenRouter activity.')), { final: true })
   const entries = good.map(({ bytes, ext }, i) => {
     const file = `Frames_cloud_${Date.now()}_${randomUUID().slice(0, 6)}.${ext}`
     writeFileSync(outputFile(file), bytes)
@@ -2356,7 +2357,14 @@ function keepCloud(files, asked, cost, seconds) {
     const entry = { ...(video ? { kind: /** @type {const} */ ('video'), duration: asked.seconds } : {}), tool: 'cloud', file, prompt: asked.prompt, seed: 0, steps: 0, cfg: 0, width, height, model: asked.name, cost: cost === null ? null : cost / good.length, seconds, at: Date.now() + i }
     return entry
   })
-  addHistory(entries)
+  try {
+    addHistory(entries)
+  } catch (err) {
+    // A imagem já foi paga e só existe aqui: fica no disco, e a pessoa sabe onde. O vídeo é baixado de novo depois, então este sai.
+    if (!entries.some(e => e.kind === 'video')) throw new Error(tr('The image was saved in {0}, but it could not enter the History: {1}', outputFile(entries[0].file), err instanceof Error ? err.message : String(err)))
+    for (const e of entries) rmSync(outputFile(e.file), { force: true })
+    throw err
+  }
   return entries
 }
 const noInput = obj()
@@ -2382,7 +2390,7 @@ action('frames:cloud-make', { name: 'cloud.make', description: 'Make an image or
   if (m.kind === 'video') {
     if (m.needsImage && !photos.length) throw new Error(tr('This model needs a first frame: add a photo.'))
     const body = videoBody(m, { prompt, ratio, size, seconds: Number(input?.seconds), first: photos[0] ?? null })
-    await cloud().video(body, { ...asked, seconds: body.duration })
+    await cloud().video(String(run), body, { ...asked, seconds: body.duration })
     return []
   }
   const started = Date.now()
@@ -3560,7 +3568,7 @@ createAction(
     if (shot && input?.from) {
       // O plano anterior continua neste: o primeiro quadro é o último dele (mesma luz e posição).
       const prev = filmEntry(input.from, 'video')
-      graph = lastFramePrompt(prev.file, Number(prev.duration) || plan.shots[n - 1]?.seconds || 3)
+      graph = lastFramePrompt(prev.file)
       prompt = shot.action
     } else if (shot) {
       const sheets = /** @type {Record<string, unknown>} */ (input?.sheets && typeof input.sheets === 'object' ? input.sheets : {})
@@ -3619,7 +3627,7 @@ action(
     const place = plan.places.find(p => p.id === shot.place && sheets[p.id])
     // O que é olhado: o quadro, ou o último quadro do vídeo (o mesmo que o plano seguinte usa quando continua).
     const clip = input?.clip ? filmEntry(input.clip, 'video') : null
-    const seen = clip ? { file: clip.file, frame: Math.round((Number(clip.duration) || shot.seconds) * VIDEO_FPS), mp: 0.5 } : { file: filmEntry(input.frame, 'image').file, mp: 0.5 }
+    const seen = clip ? { file: clip.file, frame: LAST_FRAME, mp: 0.5 } : { file: filmEntry(input.frame, 'image').file, mp: 0.5 }
     if (!cast.length && !place) return null
     const job = track(`director:check:${randomUUID()}`)
     try {
@@ -3661,6 +3669,8 @@ async function soundShot(input, plan, run) {
   const seed = seedOf(input?.seed)
   const text = soundText(plan, shot, getLang())
   const image = `${frame.file} [output]`
+  if (shot.line && lineSeconds(shot.line.text) > studioOf(kind).max) throw new Error(tr('This line does not fit in {0} seconds. Shorten it.', studioOf(kind).max))
+  let duration = shot.seconds
   /** @type {{ prompt: Record<string, any>, width: number, height: number }} */
   let built
   if (kind === 'clip') {
@@ -3675,12 +3685,14 @@ async function soundShot(input, plan, run) {
     for (const node of Object.values(made.prompt)) if (node.class_type === 'SaveVideo') node.inputs.filename_prefix = 'Frames_drama'
     const [width, height] = made.size ?? filmSize(format)
     built = { prompt: made.prompt, width, height }
+    // O fluxo da fala faz 25 quadros por segundo e só pares de 8 mais 1: a duração guardada é a do arquivo.
+    duration = (8 * Math.floor((shot.seconds * 25) / 8) + 1) / 25
   }
   const { outputs, seconds } = await run(built.prompt)
   const video = outputs.find((/** @type {any} */ o) => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
   if (!video) throw new Error(tr('The engine finished without returning the video.'))
   /** @type {Entry} */
-  const entry = { kind: 'video', file: video.filename, prompt: text, seed, steps: 0, cfg: 0, width: built.width, height: built.height, duration: shot.seconds, model: 'LTX-2.3', seconds, at: Date.now(), graph: built.prompt, engine: engineNow(), startImage: `${frame.file}`, director: String(input.film).slice(0, 40), shot: n }
+  const entry = { kind: 'video', file: video.filename, prompt: text, seed, steps: 0, cfg: 0, width: built.width, height: built.height, duration, model: 'LTX-2.3', seconds, at: Date.now(), graph: built.prompt, engine: engineNow(), startImage: `${frame.file}`, director: String(input.film).slice(0, 40), shot: n }
   addHistory([entry])
   return entry
 }
@@ -3743,7 +3755,9 @@ createAction(
     if (clips.length < 2) throw new Error(tr('Invalid request.'))
     const kind = studioKind(input?.studio)
     const length = clips.reduce((/** @type {number} */ s, /** @type {Entry} */ e) => s + (Number(e.duration) || 0), 0)
-    const song = input?.song ? { audio: soundSource(input.song), start: Math.max(0, Number(input.song.start) || 0), seconds: length, voices: kind === 'drama' } : undefined
+    // O filme pode ter crescido depois da escolha: o começo recua até a música dar para ele inteiro.
+    const latest = Number(input?.song?.length) > 0 ? Math.max(0, Number(input.song.length) - length) : Infinity
+    const song = input?.song ? { audio: soundSource(input.song), start: Math.min(latest, Math.max(0, Number(input.song.start) || 0)), seconds: length, voices: kind === 'drama' } : undefined
     const { outputs, seconds } = await run(joinPrompt(clips.map((/** @type {Entry} */ e) => e.file), song))
     const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
     if (!video) throw new Error(tr('The engine finished without returning the video.'))
@@ -4393,6 +4407,12 @@ app.whenReady().then(async () => {
     webPreferences: { preload: path.join(dir, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !process.env.FRAMES_TEST_VISIBLE },
   })
   win.on('focus', () => win?.flashFrame(false))
+  // Imagem paga chega inteira na resposta: fechar no meio perde o que já foi cobrado. Vídeo aceito continua anotado e volta sozinho.
+  win.on('close', ev => {
+    if (!win || !cloudHost?.state().jobs.some(j => j.kind === 'image')) return
+    const stay = dialog.showMessageBoxSync(win, { type: 'warning', message: tr('Images you paid for are still being made. If you close now, they are lost.'), buttons: [tr('Keep open'), tr('Close anyway')], defaultId: 0, cancelId: 0, noLink: true }) === 0
+    if (stay) ev.preventDefault()
+  })
   // O processo da janela caiu (memória de vídeo, driver): recarrega sozinha, um instante depois (dentro do próprio
   // aviso, a recarga cai junto). Caindo de novo em seguida, pergunta numa janela do sistema, em vez de piscar ou ficar vazia.
   win.webContents.on('did-finish-load', () => void loads++)

@@ -100,6 +100,7 @@ async function fake() {
     s.asked.push({ at: url.pathname, auth: req.headers.authorization, once: req.headers['idempotency-key'], body: text })
     if (s.down) return req.socket.destroy()
     if (url.pathname === '/api/v1/auth/keys') {
+      await s.slow
       const b = JSON.parse(text)
       const ok = s.codes.get(b.code) === createHash('sha256').update(b.code_verifier).digest('base64url')
       s.codes.delete(b.code)
@@ -108,10 +109,14 @@ async function fake() {
     if (req.headers.authorization !== `Bearer ${KEY}` || s.bad) return out(401, { error: { code: 401, message: 'no' } })
     if (url.pathname === '/api/v1/key') return out(200, { data: { label: 'x', limit: 10, limit_remaining: 7.5, usage_monthly: 2.5 } })
     if (url.pathname === '/api/v1/videos') {
+      if (s.lose) return req.socket.destroy() // aceito, e a resposta se perde
+      if (s.refuse) return out(402, { error: { code: 402, message: 'x' } })
       s.jobs.set('v1', 0)
+      if (s.oddPoll) return out(202, { id: 'v1', polling_url: 'https://evil.example/v1' })
       return out(202, { id: 'v1', polling_url: `${s.base}/api/v1/videos/v1`, status: 'pending' })
     }
     if (url.pathname === '/api/v1/videos/v1') {
+      if (s.gone) return out(404, { error: { code: 404 } })
       const n = s.jobs.get('v1')
       s.jobs.set('v1', n + 1)
       return out(200, n < 2 ? { status: 'in_progress', progress: 40 } : { status: 'completed', unsigned_urls: [`${s.base}/api/v1/videos/v1/content?index=0`], usage: { cost: 0.25 } })
@@ -208,7 +213,7 @@ test('vídeo pago não se perde: rede fora, conta desligada e app fechado', asyn
   let second
   try {
     await first.cloud.useKey(KEY)
-    await first.cloud.video({ model: 'a/v', prompt: 'x' }, { prompt: 'um barco', model: 'a/v', name: 'V' })
+    await first.cloud.video('r1', { model: 'a/v', prompt: 'x' }, { prompt: 'um barco', model: 'a/v', name: 'V' })
     assert.ok(s.asked.find(a => a.at === '/api/v1/videos').once?.length > 20)
     first.cloud.close() // o app fecha aqui
     s.down = true
@@ -234,11 +239,109 @@ test('vídeo que não coube no disco continua anotado', async () => {
   const { cloud, folder } = setup(s, { onVideo: b => { if (full) throw new Error('disco cheio'); saved.push(b) } })
   try {
     await cloud.useKey(KEY)
-    await cloud.video({}, { prompt: 'x', model: 'a/v', name: 'V' })
+    await cloud.video('r1', {}, { prompt: 'x', model: 'a/v', name: 'V' })
     await until('disco cheio avisado', () => cloud.state().jobs[0]?.paused === 'disco cheio')
     full = false
     await until('guardado', () => saved.length === 1)
   } finally {
     cloud.close(), s.close(), rmSync(folder, { recursive: true })
   }
+})
+
+test('pedido de vídeo sem resposta: avisa, e o mesmo pedido volta com a mesma chave; recusado ou aceito, chave nova', async () => {
+  const s = await fake()
+  const { cloud, folder } = setup(s, { everyMs: 100_000 })
+  const keys = () => s.asked.filter(a => a.at === '/api/v1/videos').map(a => a.once)
+  const asked = { prompt: 'x', model: 'a/v', name: 'V' }
+  try {
+    await cloud.useKey(KEY)
+    s.lose = true
+    const lost = cloud.video('r1', { prompt: 'x' }, asked)
+    assert.deepEqual(cloud.state().jobs.map(j => [j.id, j.kind]), [['r1', 'video']], 'aparece desde o envio')
+    await assert.rejects(cloud.video('r1', { prompt: 'x' }, asked), 'o mesmo clique não sai duas vezes')
+    await assert.rejects(lost, e => e.unsure === true)
+    assert.equal(cloud.state().jobs.length, 0)
+    assert.ok(!readFileSync(path.join(folder, 'cloud-doubt.json'), 'utf8').includes('"x"'), 'o texto do pedido não fica no disco')
+    s.lose = false
+    s.refuse = true
+    await assert.rejects(cloud.video('r2', { prompt: 'outro' }, asked), e => e.status === 402)
+    s.refuse = false
+    await cloud.video('r3', { prompt: 'x' }, asked)
+    await cloud.video('r4', { prompt: 'x' }, asked)
+    const [a, b, c, d] = keys()
+    assert.equal(a, c, 'o pedido em dúvida volta com a chave dele')
+    assert.equal(new Set([a, b, d]).size, 3, 'os outros, cada um com a sua')
+    assert.equal(existsSync(path.join(folder, 'cloud-doubt.json')), false)
+  } finally {
+    cloud.close(), s.close(), rmSync(folder, { recursive: true })
+  }
+})
+test('vídeo antigo: rede fora não tira da lista; só o servidor dizendo que não tem, e com aviso', async () => {
+  const s = await fake()
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'frames-cloud-'))
+  const old = Date.now() - 72 * 3600_000
+  writeFileSync(path.join(folder, 'cloud-key.bin'), seal.lock(KEY))
+  writeFileSync(path.join(folder, 'cloud-jobs.json'), JSON.stringify([{ id: 'v1', poll: `${s.base}/api/v1/videos/v1`, at: old, asked: { prompt: 'x', model: 'a/v', name: 'V' } }]))
+  s.down = true
+  const { cloud, got } = setup(s, { folder })
+  try {
+    await until('rede fora avisada', () => cloud.state().jobs[0]?.paused)
+    assert.equal(got.fails.length, 0)
+    s.down = false
+    s.gone = true
+    await until('avisado', () => got.fails.length === 1)
+    assert.equal(cloud.state().jobs.length, 0)
+  } finally {
+    cloud.close(), s.close(), rmSync(folder, { recursive: true })
+  }
+})
+test('vídeo aceito com endereço de fora é acompanhado no do OpenRouter; arquivo que não serve não é baixado sem parar', async () => {
+  const s = await fake()
+  s.oddPoll = true
+  const { cloud, got, folder } = setup(s, { onVideo: () => { throw Object.assign(new Error('não abre'), { final: true }) } })
+  try {
+    await cloud.useKey(KEY)
+    await cloud.video('r1', {}, { prompt: 'x', model: 'a/v', name: 'V' })
+    await until('fim com motivo', () => got.fails.length === 1)
+    await wait(80)
+    assert.equal(s.asked.filter(a => a.at.endsWith('/content')).length, 1)
+    assert.deepEqual([got.fails[0][1], cloud.state().jobs.length], ['não abre', 0])
+  } finally {
+    cloud.close(), s.close(), rmSync(folder, { recursive: true })
+  }
+})
+test('ligar: recusa sem o estado (como o OpenRouter manda) termina logo; cancelar durante a troca não liga', async () => {
+  const s = await fake()
+  const { cloud, got, folder } = setup(s)
+  try {
+    const no = assert.rejects(cloud.connect())
+    await until('página', () => got.pages.length)
+    await fetch(new URL(got.pages.pop()).searchParams.get('callback_url').replace('localhost', '127.0.0.1') + '?error=access_denied')
+    await no
+    let go
+    s.slow = new Promise(r => (go = r))
+    const canceled = assert.rejects(cloud.connect())
+    await until('página', () => got.pages.length)
+    const p = new URL(got.pages.pop()).searchParams
+    s.codes.set('certo', p.get('code_challenge'))
+    const page = fetch(`${p.get('callback_url').replace('localhost', '127.0.0.1')}?code=certo&state=${p.get('state')}`)
+    await until('trocando', () => s.asked.some(a => a.at === '/api/v1/auth/keys'))
+    cloud.stopConnecting()
+    await canceled
+    go()
+    await page.catch(() => {})
+    await wait(50)
+    assert.deepEqual([cloud.state().connected, readdirSync(folder)], [false, []])
+  } finally {
+    cloud.close(), s.close(), rmSync(folder, { recursive: true })
+  }
+})
+test('preço é teto: linha "_high", fornecedor sem tamanho e foto cobrada por token', () => {
+  assert.equal(videoPrice({ cents_per_output_second_high_720p: '9', cents_per_output_second_720p: '3' }, false)?.each['720p'], 0.09)
+  const out = (cost_usd, variant) => ({ billable: 'output_image', unit: 'image', cost_usd, variant })
+  const mixed = imagePrice({ endpoints: [{ pricing: [out(0.1)] }, { pricing: [out(0.04, '1k'), { billable: 'input_image', unit: 'token', cost_usd: 0.00001 }] }] })
+  assert.equal(costOf(mixed, '1K', 1), 0.1)
+  assert.equal(costOf(mixed, '1K', 1, 1), null, 'com foto, não dá para saber antes')
+  const [v] = videoModels({ data: [{ id: 'a/v', name: 'V', supported_durations: [4], generate_audio: true }] })
+  assert.equal(videoBody(v, { prompt: 'x', seconds: 4 }).generate_audio, true)
 })

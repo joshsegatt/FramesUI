@@ -18,7 +18,7 @@ const MAX_BYTES = 80 * 2 ** 20
 /**
  * price: em dólares. each: por imagem ou por segundo de vídeo, por resolução ("" vale para as outras); photo: por foto enviada; min: o
  * mínimo do pedido. null: cobrado pelo uso, sem conta antes.
- * @typedef {{ each: Record<string, number>, photo: number, min: number } | null} Price
+ * @typedef {{ each: Record<string, number>, photo: number | null, min: number } | null} Price
  * @typedef {{ id: string, name: string, kind: 'image' | 'video', about: string, ratios: string[], sizes: string[], refs: number, count: number, durations: number[], first: boolean, needsImage: boolean, audio: boolean, price: Price }} CloudModel
  */
 
@@ -59,7 +59,9 @@ export function videoPrice(skus, audio) {
     const usd = Number(value) / (m?.[1] ? 100 : 1)
     if (!m || !Number.isFinite(usd) || usd < 0) continue
     if (m[2] && (m[2] === '_with_audio') !== audio) continue
-    each[(m[4] ?? '').toLowerCase()] = usd
+    // A mesma resolução pode ter duas linhas (a "_high"): vale a mais cara, porque o preço na tela é um teto.
+    const size = (m[4] ?? '').toLowerCase()
+    each[size] = Math.max(each[size] ?? 0, usd)
   }
   const cents = (/** @type {string} */ k) => Math.max(0, Number(skus?.[k]) || 0) / 100
   return Object.keys(each).length ? { each, photo: cents('cents_per_image_input'), min: cents('minimum_cents_per_generation') } : null
@@ -71,6 +73,7 @@ export function videoPrice(skus, audio) {
 export function imagePrice(raw) {
   /** @type {Record<string, number>} */
   const each = {}
+  /** null: a foto é cobrada por token ou por tamanho, e a conta com foto não dá para fazer antes. @type {number | null} */
   let photo = 0
   for (const e of Array.isArray(raw?.endpoints) ? raw.endpoints : []) {
     const all = Array.isArray(e?.pricing) ? e.pricing : []
@@ -80,8 +83,10 @@ export function imagePrice(raw) {
       const size = /(?:^|_)(\d+(?:\.\d+)?k|\d{3})$/i.exec(String(p.variant ?? ''))?.[1].toLowerCase() ?? ''
       each[size] = Math.max(each[size] ?? 0, p.cost_usd)
     }
-    for (const p of all) if (/^input_(image|reference)$/.test(p?.billable) && p.unit === 'image' && p.cost_usd > photo) photo = p.cost_usd
+    for (const p of all) if (/^input_(image|reference)$/.test(p?.billable) && p.cost_usd > 0 && photo !== null) photo = p.unit === 'image' ? Math.max(photo, p.cost_usd) : null
   }
+  // Um fornecedor pode ter preço sem tamanho e outro por tamanho: o teto de cada tamanho conta os dois.
+  if ('' in each) for (const size of Object.keys(each)) each[size] = Math.max(each[size], each[''])
   return Object.keys(each).length ? { each, photo, min: 0 } : null
 }
 /** O pedido de ligar a conta (OAuth com PKCE): o verificador fica no app e só o resumo dele vai ao navegador. @param {string} base @param {string} back */
@@ -135,7 +140,10 @@ export function cloudClient(base, key, fetcher = fetch) {
       })
     } catch (err) {
       if (o.signal?.aborted) throw new Error(tr('Generation canceled.'))
-      if (late.aborted) throw new Error(tr('OpenRouter took too long to answer. If the request was charged, it shows in your OpenRouter activity.'))
+      if (late.aborted) throw Object.assign(new Error(tr('OpenRouter took too long to answer. If the request was charged, it shows in your OpenRouter activity.')), { unsure: true })
+      // Nem chegou a ligar: nada foi pedido. Caiu no meio de um pedido pago: ele pode ter sido aceito, e quem chama precisa saber.
+      const never = /ENOTFOUND|ECONNREFUSED|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH/.test(String(/** @type {any} */ (err)?.cause?.code))
+      if (o.method === 'POST' && !never) throw Object.assign(new Error(tr('The connection dropped before the answer. If the request was charged, it shows in your OpenRouter activity.')), { unsure: true })
       throw new Error(tr('Could not reach OpenRouter. Check your internet connection.'), { cause: err })
     }
   }
@@ -145,7 +153,7 @@ export function cloudClient(base, key, fetcher = fetch) {
     const body = /** @type {any} */ (await res.json().catch(() => null))
     // Erro que acontece durante a geração vem com 200 e o motivo no corpo.
     if (!res.ok || body?.error) throw Object.assign(new Error(cloudError(res.ok ? Number(body.error.code) || 500 : res.status, body)), { status: res.ok ? Number(body.error.code) || 500 : res.status })
-    if (!body) throw new Error(tr('OpenRouter answered with something the app does not understand.'))
+    if (!body) throw Object.assign(new Error(tr('OpenRouter answered with something the app does not understand.')), { unsure: true })
     return body
   }
   return {
@@ -168,11 +176,12 @@ export function cloudClient(base, key, fetcher = fetch) {
       const files = (Array.isArray(got.data) ? got.data : []).flatMap((/** @type {any} */ d) => (typeof d?.b64_json === 'string' && d.b64_json.length < MAX_BYTES * 1.4 ? [Buffer.from(d.b64_json, 'base64')] : []))
       return { files, cost: typeof got.usage?.cost === 'number' ? got.usage.cost : null }
     },
-    /** @param {ReturnType<typeof videoBody>} body @param {string} once a mesma chave nunca cobra duas vezes */
+    /** @param {ReturnType<typeof videoBody>} body @param {string} once a mesma para o mesmo pedido, quando a resposta de antes se perdeu */
     async video(body, once) {
       const got = await json('/api/v1/videos', { method: 'POST', body, headers: { 'Idempotency-Key': once } })
-      if (typeof got.id !== 'string' || !sameHost(base, got.polling_url)) throw new Error(tr('OpenRouter answered with something the app does not understand.'))
-      return { id: got.id, poll: String(got.polling_url) }
+      if (typeof got.id !== 'string') throw Object.assign(new Error(tr('OpenRouter answered with something the app does not understand.')), { unsure: true })
+      // O vídeo já foi aceito: sem um endereço de acompanhar que sirva, vale o padrão dele.
+      return { id: got.id, poll: sameHost(base, got.polling_url) ? String(got.polling_url) : new URL(`/api/v1/videos/${encodeURIComponent(got.id)}`, base).href }
     },
     /** @param {string} poll */
     async look(poll) {
@@ -192,8 +201,8 @@ export function cloudClient(base, key, fetcher = fetch) {
         if (to.protocol !== 'https:' && !sameHost(base, to.href)) throw new Error(tr('OpenRouter answered with something the app does not understand.'))
         res = await fetcher(to.href, { signal: AbortSignal.timeout(600_000) })
       }
-      if (!res.ok) throw new Error(cloudError(res.status, null))
-      if (Number(res.headers.get('content-length')) > MAX_BYTES * 10) throw new Error(tr('The video is too large.'))
+      if (!res.ok) throw Object.assign(new Error(cloudError(res.status, null)), { status: res.status })
+      if (Number(res.headers.get('content-length')) > MAX_BYTES * 10) throw Object.assign(new Error(tr('The video is too large.')), { final: true })
       return Buffer.from(await res.arrayBuffer())
     },
   }
@@ -226,6 +235,8 @@ export function videoBody(m, p) {
     ...(p.ratio && m.ratios.includes(p.ratio) ? { aspect_ratio: p.ratio } : {}),
     ...(p.size && m.sizes.includes(p.size) ? { resolution: p.size } : {}),
     ...(seconds ? { duration: seconds } : {}),
+    // Com som, porque o preço mostrado é o com som.
+    ...(m.audio ? { generate_audio: true } : {}),
     ...(p.first ? { frame_images: [{ ...picture(p.first), frame_type: 'first_frame' }] } : {}),
     provider,
   }

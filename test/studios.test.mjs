@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { directorPrompt, directorSystem, editShot, frameText, joinPrompt, looksFor, LOOKS, motionText, moveShot, readDirector, readProduct, songBrief, soundText, withSong } from '../src/engine/director.mjs'
+import { directorPrompt, directorSystem, editShot, frameText, joinPrompt, looksFor, LOOKS, motionText, moveShot, readDirector, readProduct, songBrief, soundText, withProduct, withSong } from '../src/engine/director.mjs'
 import { fitShots, lineSeconds, songAt, spokenLang, STUDIO_KINDS, STUDIO_LOOKS, studioKind, SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
 
 /** O exemplo do pedido de cada studio, com os segundos dele. @param {any} kind @returns {{ plan: any, seconds: number }} */
@@ -199,4 +199,27 @@ test('a página lê e toca os sons do app e os arquivos escolhidos, e não fala 
   assert.match(rule('connect-src'), /'self' frames:$/)
   assert.match(rule('media-src'), /frames: blob:$/)
   assert.doesNotMatch(csp, /https?:|\*/)
+})
+
+test('roteiro editado: fala longa num plano não trava os outros, e aumentar a fala guarda o quadro', () => {
+  const { plan } = example('drama')
+  plan.shots[0].line.text = 'palavra '.repeat(40)
+  const r = read(plan, 'drama', 0)
+  assert.ok(r.plan, String(r.errors))
+  assert.equal(r.plan.shots.length, plan.shots.length)
+  const n = r.plan.shots.length
+  const all = (/** @type {string} */ k) => r.plan.shots.map((_, i) => `${k}${i}`)
+  const doc = { plan: r.plan, frames: all('q'), odd: all('o'), clips: all('v'), film: 'f' }
+  const done = editShot(doc, 0, { line: { who: 'c1', text: 'uma fala maior' }, seconds: 5 })
+  assert.deepEqual([done.frames[0], done.clips[0], done.film], ['q0', null, undefined])
+  assert.equal(editShot(doc, 0, { seconds: 5, size: 'wide' }).frames[0], null, 'mudar o enquadramento junto refaz o quadro')
+  assert.ok(n >= 2)
+})
+
+test('Anúncio: trocar a foto refaz só os planos do produto e o que continua deles', () => {
+  const shot = (/** @type {boolean} */ product, after = 'cut') => ({ place: 'p1', seconds: 3, product, after })
+  const doc = { product: 'a.png', plan: { studio: 'ad', product: 'frasco', shots: [shot(false), shot(true, 'continue'), shot(false), shot(false)] }, frames: ['q0', 'q1', 'q2', 'q3'], odd: [null, null, null, null], clips: ['v0', 'v1', 'v2', 'v3'], film: 'f' }
+  const done = withProduct(/** @type {any} */ (doc), { file: 'b.png' })
+  assert.deepEqual([done.product, done.plan.product, done.frames, done.clips, done.film], ['b.png', 'frasco', ['q0', null, null, 'q3'], ['v0', null, null, 'v3'], undefined])
+  assert.equal(withProduct(/** @type {any} */ (doc), { look: 'lata' }).product, 'a.png')
 })

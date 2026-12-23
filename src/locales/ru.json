@@ -1994,7 +1994,6 @@
   "Soundtrack": "Саундтрек",
   "A song from the History or a file, playing low under the voices.": "Песня из истории или файл, тихо под голосами.",
   "A song from the History or a file, over the whole film.": "Песня из истории или файл на весь фильм.",
-  "Product: {0}": "Продукт: {0}",
   "Episodes with characters who talk, with voice and lips in sync.": "Серии с говорящими героями: голос и губы совпадают.",
   "Music clip": "Клип",
   "Your song becomes a video, with a singer who sings it.": "Ваша песня становится клипом, где её поют.",
@@ -2014,5 +2013,12 @@
   "Dark luxury": "Тёмная роскошь",
   "Fresh morning": "Свежее утро",
   "City street": "Городская улица",
-  "e.g. a nurse recognizes the patient who ruined her family ten years ago": "напр.: медсестра узнаёт пациента, который десять лет назад разорил её семью"
+  "e.g. a nurse recognizes the patient who ruined her family ten years ago": "напр.: медсестра узнаёт пациента, который десять лет назад разорил её семью",
+  "The connection dropped before the answer. If the request was charged, it shows in your OpenRouter activity.": "Соединение прервалось до ответа. Если запрос оплачен, он виден в активности вашего аккаунта OpenRouter.",
+  "OpenRouter no longer has this video.": "У OpenRouter больше нет этого видео.",
+  "The image was saved in {0}, but it could not enter the History: {1}": "Изображение сохранено в {0}, но не попало в историю: {1}",
+  "The shots where someone sings will be filmed again.": "Планы, где кто-то поёт, будут сняты заново.",
+  "Images you paid for are still being made. If you close now, they are lost.": "Оплаченные изображения ещё создаются. Если закрыть сейчас, они пропадут.",
+  "Close anyway": "Всё равно закрыть",
+  "Keep open": "Оставить открытым"
 }

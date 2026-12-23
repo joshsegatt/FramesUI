@@ -132,3 +132,21 @@ test('banco: toda tabela tem RLS, e as funções com mais poder não ficam abert
   }
   assert.ok(!/grant (insert|update|delete|all)[^;]*to (anon|authenticated)/.test(sql))
 })
+
+test('sair com o token vencido, ou no meio de uma renovação, encerra a sessão que vale no servidor', async () => {
+  for (const middle of [false, true]) {
+    const { account, s, folder, file } = setup()
+    try {
+      await account.enter('ana@exemplo.pt', '123456')
+      s.clock += 3700_000
+      s.slow = middle ? 20 : 0
+      const waiting = middle ? account.token().catch(() => {}) : null
+      await account.leave()
+      await waiting
+      assert.equal(s.asked.filter(a => a.at.startsWith('/auth/v1/logout')).at(-1)?.auth, 'Bearer a3', String(middle))
+      assert.deepEqual([account.state().email, existsSync(file)], [null, false])
+    } finally {
+      rmSync(folder, { recursive: true })
+    }
+  }
+})

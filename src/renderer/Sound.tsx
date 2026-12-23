@@ -62,6 +62,8 @@ export async function readSound(bytes: ArrayBuffer) {
   const loud = Math.max(0.01, ...peaks)
   return { seconds: audio.duration, peaks: peaks.map(p => p / loud) }
 }
+/** O mesmo limite do processo principal: conferido antes de abrir o arquivo na memória. */
+export const MAX_AUDIO_MB = 100
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const QUIET = Array<number>(160).fill(0)
 
@@ -202,6 +204,7 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
   const takeAudio = (file: File | undefined) =>
     file &&
     loading(async () => {
+      if (file.size > MAX_AUDIO_MB * 2 ** 20) throw new Error(tr('The audio is invalid or too large (up to {0} MB).', num(MAX_AUDIO_MB)))
       const raw = await file.arrayBuffer()
       const bytes = new Uint8Array(raw.slice(0)) // decodeAudioData esvazia o original
       const read = await readSound(raw).catch(() => {

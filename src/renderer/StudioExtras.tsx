@@ -5,7 +5,7 @@ import { MusicNotesIcon, PackageIcon, UploadSimpleIcon, XIcon } from '@phosphor-
 import { num, tr } from '../i18n.mjs'
 import { FileButton } from './FileButton'
 import { src } from './Gallery'
-import { clock, readSound } from './Sound'
+import { clock, MAX_AUDIO_MB, readSound } from './Sound'
 import { Chip, Picker } from './StudioKit'
 import type { Entry, FilmSong, StudioKind } from './frames.d.ts'
 
@@ -28,6 +28,7 @@ export function ProductChip({ value, onPick, onError, disabled }: { value: Produ
     setBusy(true)
     try {
       const name = await window.api.uploadImage(new Uint8Array(await file.arrayBuffer()))
+      if (value?.url.startsWith('blob:')) URL.revokeObjectURL(value.url)
       onPick({ name, title: file.name, url: URL.createObjectURL(file) })
     } catch (err) {
       onError(message(err))
@@ -50,9 +51,25 @@ export function ProductChip({ value, onPick, onError, disabled }: { value: Produ
   )
 }
 
+/** Onde o trecho começa de verdade: a música tem de dar para o filme inteiro. */
+const begin = (s: FilmSong, seconds: number) => Math.min(s.start, Math.max(0, Math.floor((s.length ?? Infinity) - seconds)))
+
 /** A ficha da música: uma do Histórico ou um arquivo, e onde o trecho começa. seconds: o tamanho do filme. */
-export function SongChip({ value, onPick, songs, seconds, label, about, optional, disabled }: { value: FilmSong | null; onPick: (s: FilmSong | null) => void; songs: Entry[]; seconds: number; label: string; about: string; optional: boolean; disabled?: boolean }) {
+export function SongChip({ value: picked, onPick, songs, seconds, label, about, optional, disabled, warn }: { value: FilmSong | null; onPick: (s: FilmSong | null) => void; songs: Entry[]; seconds: number; label: string; about: string; optional: boolean; disabled?: boolean; warn?: string }) {
   const [open, setOpen] = useState(false)
+  // A escolha fica só na janela até "Usar": no Clipe, trocar o trecho refaz os planos cantados, e mexer no controle não pode fazer isso.
+  const [value, setValue] = useState(picked)
+  const show = () => {
+    setValue(picked)
+    setError('')
+    setOpen(true)
+  }
+  const same = !!value && !!picked && value.audioFile === picked.audioFile && value.audioName === picked.audioName && begin(value, seconds) === begin(picked, seconds)
+  const use = () => {
+    if (disabled) return
+    if (value && !same) onPick({ ...value, start: begin(value, seconds) })
+    setOpen(false)
+  }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const trial = useRef<HTMLAudioElement>(null)
@@ -73,6 +90,7 @@ export function SongChip({ value, onPick, songs, seconds, label, about, optional
   const takeFile = (file: File | undefined) =>
     file &&
     void load(async () => {
+      if (file.size > MAX_AUDIO_MB * 2 ** 20) throw new Error(tr('The audio is invalid or too large (up to {0} MB).', num(MAX_AUDIO_MB)))
       const raw = await file.arrayBuffer()
       const bytes = new Uint8Array(raw.slice(0)) // decodeAudioData esvazia o original
       const { seconds: length } = await readSound(raw).catch(() => {
@@ -81,20 +99,21 @@ export function SongChip({ value, onPick, songs, seconds, label, about, optional
       if (!optional && length < seconds) throw new Error(tr('This song has {0}; the film needs at least {1} seconds of it.', clock(length), num(seconds)))
       const audioName = await window.api.uploadAudio(bytes)
       setLocal({ name: audioName, url: URL.createObjectURL(file) })
-      onPick({ title: file.name, audioName, start: 0, length })
+      setValue({ title: file.name, audioName, start: 0, length })
     })
   const takeSong = (e: Entry) => {
     setError('')
     const length = e.duration ?? 0
     if (!optional && length < seconds) return setError(tr('This song has {0}; the film needs at least {1} seconds of it.', clock(length), num(seconds)))
-    onPick({ title: e.prompt, audioFile: e.file, start: 0, length })
+    if (value?.audioFile === e.file) return
+    setValue({ title: e.prompt, audioFile: e.file, start: 0, length })
   }
   const last = Math.max(0, Math.floor((value?.length ?? 0) - seconds))
   const mine = value?.audioFile ? songs.find(e => e.file === value.audioFile) : null
   const url = mine ? src(mine) : value?.audioName && local?.name === value.audioName ? local.url : null
   return (
     <>
-      <Chip thumb={<MusicNotesIcon size={18} weight="bold" />} label={label} value={value ? value.title : optional ? tr('No music') : tr('Choose the song')} onClick={() => setOpen(true)} disabled={disabled} />
+      <Chip thumb={<MusicNotesIcon size={18} weight="bold" />} label={label} value={picked ? picked.title : optional ? tr('No music') : tr('Choose the song')} onClick={show} disabled={disabled} />
       <Picker open={open} onClose={() => setOpen(false)} title={label} about={about} className="studio-songs">
         {error && (
           <p className="studio-songs-error" role="alert">
@@ -107,14 +126,14 @@ export function SongChip({ value, onPick, songs, seconds, label, about, optional
             {last > 0 && (
               <label>
                 <span>{tr('Starts at')}</span>
-                <input type="range" min={0} max={last} step={1} value={Math.min(value.start, last)} onChange={e => onPick({ ...value, start: Number(e.target.value) })} />
+                <input type="range" min={0} max={last} step={1} value={Math.min(value.start, last)} onChange={e => setValue({ ...value, start: Number(e.target.value) })} />
                 <b>{clock(Math.min(value.start, last))}</b>
               </label>
             )}
             <div>
               {url && (
                 <>
-                  <audio ref={trial} src={url} onTimeUpdate={e => e.currentTarget.currentTime >= value.start + seconds && e.currentTarget.pause()} />
+                  <audio ref={trial} src={url} onTimeUpdate={e => e.currentTarget.currentTime >= begin(value, seconds) + seconds && e.currentTarget.pause()} />
                   <button
                     type="button"
                     className="btn small"
@@ -122,7 +141,7 @@ export function SongChip({ value, onPick, songs, seconds, label, about, optional
                       const a = trial.current
                       if (!a) return
                       if (!a.paused) return a.pause()
-                      a.currentTime = value.start
+                      a.currentTime = begin(value, seconds)
                       void a.play()
                     }}
                   >
@@ -131,17 +150,18 @@ export function SongChip({ value, onPick, songs, seconds, label, about, optional
                 </>
               )}
               {optional && (
-                <button type="button" className="btn small" onClick={() => onPick(null)}>
+                <button type="button" className="btn small" onClick={() => (setOpen(false), picked && onPick(null))} disabled={disabled}>
                   <XIcon size={13} />
                   {tr('No music')}
                 </button>
               )}
-              <button type="button" className="btn small primary" onClick={() => setOpen(false)}>
+              <button type="button" className="btn small primary" onClick={use} disabled={disabled}>
                 {tr('Use')}
               </button>
             </div>
           </div>
         )}
+        {warn && value && !same && <p className="desk-missing">{warn}</p>}
         <span aria-busy={busy} inert={busy || undefined}>
           <FileButton className="btn" accept={AUDIO} onFile={takeFile}>
             <UploadSimpleIcon size={16} />

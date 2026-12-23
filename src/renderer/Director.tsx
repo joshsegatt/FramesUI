@@ -30,13 +30,14 @@ import {
 } from '@phosphor-icons/react'
 import { Studio, STUDIOS, type StudioKey } from './Studio'
 import { newRun, type Run } from './queue'
-import { CAMERAS, strayedBefore, dropShot, duplicateShot, editShot, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withSong } from '../engine/director.mjs'
+import { CAMERAS, strayedBefore, dropShot, duplicateShot, editShot, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSong } from '../engine/director.mjs'
 import { lineSeconds, songAt, studioOf } from '../engine/studios.mjs'
 import { ProductChip, SongChip, StudioNeeds, type Product } from './StudioExtras'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { Camera, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmPlan, FilmShot, FilmSong, ShotSize, Trait } from './frames.d.ts'
 import { confirmDelete } from './Confirm'
+import { inputSrc } from './Gallery'
 import { clock } from './Sound'
 
 interface Props {
@@ -921,7 +922,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 <span>{tr('Seconds')}</span>
                 <div className="tabs slide" role="group" aria-label={tr('Seconds')} style={{ '--i': shotSeconds.indexOf(shot.s.seconds), '--n': shotSeconds.length } as CSSProperties}>
                   {shotSeconds.map(x => (
-                    <button key={x} aria-pressed={shot.s.seconds === x} onClick={() => change(d => editShot(d, shot.i, { seconds: x }))} disabled={busy || (x > shot.s.seconds && total - shot.s.seconds + x > roof)}>
+                    <button key={x} aria-pressed={shot.s.seconds === x} onClick={() => change(d => editShot(d, shot.i, { seconds: x }))} disabled={busy || (x > shot.s.seconds && total - shot.s.seconds + x > roof) || (!!shot.s.line && x < Math.min(rules.max, Math.ceil(lineSeconds(shot.s.line.text))))}>
                       {tr('{0} s', num(x))}
                     </button>
                   ))}
@@ -1051,8 +1052,17 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 about={kind === 'clip' ? tr('The part of the song that becomes the video, as long as the film.') : kind === 'drama' ? tr('A song from the History or a file, playing low under the voices.') : tr('A song from the History or a file, over the whole film.')}
                 optional={kind !== 'clip'}
                 disabled={busy}
+                warn={kind === 'clip' && doc.clips.some((c, i) => has(c) && plan.shots[i].sings) ? tr('The shots where someone sings will be filmed again.') : undefined}
               />
-              {kind === 'ad' && doc.product && <p className="desk-panel-beat">{tr('Product: {0}', plan.product ?? '')}</p>}
+              {kind === 'ad' && (
+                <>
+                  <ProductChip value={doc.product ? { name: doc.product, title: tr('Change photo'), url: inputSrc(doc.product) } : null} onPick={p => (URL.revokeObjectURL(p.url), change(d => withProduct(d, { file: p.name })))} onError={setError} disabled={busy} />
+                  <label className="field">
+                    <span>{tr('Product')}</span>
+                    <textarea value={plan.product ?? ''} onChange={e => change(d => withProduct(d, { look: e.target.value }))} rows={3} maxLength={400} disabled={busy} />
+                  </label>
+                </>
+              )}
               <StudioNeeds studio={kind} onError={setError} />
               <LookPicker
                 studio={kind}
