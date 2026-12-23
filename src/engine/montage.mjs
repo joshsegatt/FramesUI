@@ -3,7 +3,7 @@
 // (FramesMeasureShots: quanto se mexe, onde, e o volume), este arquivo decide, e o motor monta (FramesEditFilm). Puro e testado: o mesmo
 // filme com as mesmas medidas dá sempre a mesma montagem.
 //
-// De onde vêm os números (docs/studio-pro.md, pesquisa de 2026-12-23; os de tempo são valor de partida, acertados olhando os filmes):
+// De onde vêm os números (pesquisa de 2026-12-23; os de tempo são valor de partida, acertados olhando os filmes):
 // - Drama vertical: 67.277 planos de 10 apps têm em média 2,29 s; o nosso saía com 3,75 s e com silêncio nas pontas. Aqui o plano começa
 //   um instante antes da fala, a fala continua por cima do rosto calado de quem ouve, e o plano longo ganha um corte para mais perto.
 // - Luta de anime: carga parada, golpe em um ou dois desenhos, quadro de impacto, pausa no contato, tremida que morre, e o personagem
