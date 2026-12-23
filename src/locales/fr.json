@@ -2008,5 +2008,15 @@
   "Captions": "Sous-titres",
   "The exact words of the script, on screen while they are said.": "Les mots exacts du scénario, à l’écran pendant qu’ils sont dits.",
   "No flashes": "Sans flashs",
-  "The blows keep the pause and the shake, without the black and white flash.": "Les coups gardent la pause et la secousse, sans le flash noir et blanc."
+  "The blows keep the pause and the shake, without the black and white flash.": "Les coups gardent la pause et la secousse, sans le flash noir et blanc.",
+  "someone who is not in this shot": "quelqu’un qui n’est pas dans ce plan",
+  "an extra hand or arm": "une main ou un bras en trop",
+  "one weapon too many": "une arme en trop",
+  "a weapon nobody is holding": "une arme que personne ne tient",
+  "Drawings of this shot": "Dessins de ce plan",
+  "Drawing {0}": "Dessin {0}",
+  "Drawing {0}: {1}": "Dessin {0} : {1}",
+  "Choosing another drawing removes the video of this shot.": "Choisir un autre dessin retire la vidéo de ce plan.",
+  "Who checks the Studio frames": "Qui vérifie les images du Studio",
+  "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "Dans nos tests, il trouve deux fois plus de personnes, de mains et d’armes en trop que Qwen3-VL 8B : il reste moins de mauvaises images dans le film. Il n’écrit pas de textes."
 }

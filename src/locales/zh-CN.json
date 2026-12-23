@@ -1965,5 +1965,15 @@
   "Captions": "字幕",
   "The exact words of the script, on screen while they are said.": "剧本原句，说到时显示在画面上。",
   "No flashes": "无闪光",
-  "The blows keep the pause and the shake, without the black and white flash.": "打击保留停顿和震动，去掉黑白闪光。"
+  "The blows keep the pause and the shake, without the black and white flash.": "打击保留停顿和震动，去掉黑白闪光。",
+  "someone who is not in this shot": "出现了不属于这个镜头的人",
+  "an extra hand or arm": "多出一只手或手臂",
+  "one weapon too many": "多出一件武器",
+  "a weapon nobody is holding": "没有人握着的武器",
+  "Drawings of this shot": "这个镜头的画面",
+  "Drawing {0}": "画面 {0}",
+  "Drawing {0}: {1}": "画面 {0}：{1}",
+  "Choosing another drawing removes the video of this shot.": "选择其他画面会移除这个镜头的视频。",
+  "Who checks the Studio frames": "谁来检查 Studio 的画面",
+  "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "在我们的测试中，它找出的多余人物、手和武器是 Qwen3-VL 8B 的两倍，影片里留下的坏画面更少。它不写文本。"
 }

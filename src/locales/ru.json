@@ -2094,5 +2094,15 @@
   "Captions": "Субтитры",
   "The exact words of the script, on screen while they are said.": "Точные слова сценария на экране, пока их произносят.",
   "No flashes": "Без вспышек",
-  "The blows keep the pause and the shake, without the black and white flash.": "Удары сохраняют паузу и тряску, но без чёрно-белой вспышки."
+  "The blows keep the pause and the shake, without the black and white flash.": "Удары сохраняют паузу и тряску, но без чёрно-белой вспышки.",
+  "someone who is not in this shot": "кто-то лишний в этом кадре",
+  "an extra hand or arm": "лишняя рука",
+  "one weapon too many": "лишнее оружие",
+  "a weapon nobody is holding": "оружие, которое никто не держит",
+  "Drawings of this shot": "Рисунки этого кадра",
+  "Drawing {0}": "Рисунок {0}",
+  "Drawing {0}: {1}": "Рисунок {0}: {1}",
+  "Choosing another drawing removes the video of this shot.": "Выбор другого рисунка удалит видео этого кадра.",
+  "Who checks the Studio frames": "Кто проверяет кадры Studio",
+  "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "В наших тестах находит вдвое больше лишних людей, рук и оружия, чем Qwen3-VL 8B, поэтому в фильме остаётся меньше плохих кадров. Тексты не пишет."
 }

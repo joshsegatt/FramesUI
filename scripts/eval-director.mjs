@@ -19,9 +19,9 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { brainGraph, EYES } from '../src/engine/agent.mjs'
-import { brainsFor, pickBrain } from '../src/engine/textmodels.mjs'
+import { brainsFor, FILM_EYES, pickBrain } from '../src/engine/textmodels.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
-import { castText, craftErrors, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, motionText, placeText, readDirector, readPlaceCheck, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
+import { castText, craftErrors, placeCrop, checkFlawsPrompt, checkFlawsSystem, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, motionText, placeText, readDirector, readFlawsCheck, readPlaceCheck, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
@@ -32,6 +32,12 @@ const PLAN_GOAL = 0.85
 // A conferência do lugar: pega quantos quadros fora do lugar e aceita quantos certos (como o juiz do eval:image).
 const PLACE_CATCH_GOAL = 0.7
 const PLACE_ACCEPT_GOAL = 0.9
+/** O pedaço da imagem do lugar que o app manda em cada plano. @param {any} plan @param {number} i @param {number} width @param {number} height */
+const crop = (plan, i, width, height) => {
+  const at = placeCrop(plan, i, { width, height })
+  return at ? { crop: at } : {}
+}
+const FLAWS_ACCEPT_GOAL = 0.8
 /** As ideias do --only clips: histórias diferentes da do exemplo do roteiro, com gente andando, porta, rua e chuva. */
 const CLIP_IDEAS = [
   { lang: 'English', idea: 'a lone astronaut finds a glowing door in the desert and steps through it, cinematic and mysterious', seconds: 15, format: '9:16' },
@@ -102,6 +108,8 @@ const STUDIO_IDEAS = [
 const isFightIdea = b => b.studio === 'anime' && isFight(b.idea)
 /** O nome do idioma como em SPOKEN. @param {string} lang */
 const spokenOf = lang => (lang === 'Simplified Chinese' ? SPOKEN['zh-CN'] : lang)
+// --eyes <arquivo>: outro modelo que vê no lugar do de EYES, nas conferências.
+const eyesArg = arg('--eyes')
 const wantStudio = arg('--studio')
 const CASES = /** @type {any[]} */ (wantStudio ? STUDIO_IDEAS.filter(i => wantStudio === 'all' || i.studio === wantStudio || (wantStudio === 'fight' && isFight(i.idea))).slice(0, n) : IDEAS)
 if (!CASES.length) throw new Error(`No ideas for the studio "${wantStudio}".`)
@@ -207,7 +215,7 @@ try {
     const b = { ...IDEAS[0], ...(arg('--idea') ? { idea: String(arg('--idea')), lang: 'English' } : {}), ...(arg('--seconds') ? { seconds: Number(arg('--seconds')) } : {}), ...(arg('--format') ? { format: String(arg('--format')) } : {}) }
     const encoder = EDIT_ENCODERS.map(e => have.find(f => path.basename(f) === e)).find(Boolean)
     if (!encoder) throw new Error('No FLUX.2 Klein text encoder.')
-    const eyes = pick(EYES)
+    const eyes = pick(eyesArg ? [[eyesArg, 'stable_diffusion']] : FILM_EYES)
     const t0 = Date.now()
     const { read } = await planOf(b)
     if (!read?.plan) throw new Error(`No film plan: ${JSON.stringify(read?.errors ?? read?.refused)}`)
@@ -245,7 +253,7 @@ try {
       let from = /** @type {'refs' | 'last'} */ ('refs')
       const refs = [
         ...shot.cast.map(id => ({ image: `${sheets[id]} [output]`, width: SHEET_SIZE[0], height: SHEET_SIZE[1], kind: /** @type {const} */ ('character') })),
-        ...(sheets[shot.place] ? [{ image: `${sheets[shot.place]} [output]`, width: w, height: h, kind: /** @type {const} */ ('style') }] : []),
+        ...(sheets[shot.place] ? [{ image: `${sheets[shot.place]} [output]`, width: w, height: h, kind: /** @type {const} */ ('style'), ...crop(plan, i, w, h) }] : []),
       ].slice(0, 3)
       const newFrame = () => make(stillPrompt({ text: frameText(plan, shot, shot.cast.length > 0), encoder, seed: seed++, width: w, height: h, refs }))
       if (prev && plan.shots[i - 1].after === 'continue') {
@@ -284,7 +292,7 @@ try {
   if (only === 'clips') {
     const encoder = EDIT_ENCODERS.map(e => have.find(f => path.basename(f) === e)).find(Boolean)
     if (!encoder) throw new Error('No FLUX.2 Klein text encoder.')
-    const eyes = pick(EYES)
+    const eyes = pick(eyesArg ? [[eyesArg, 'stable_diffusion']] : FILM_EYES)
     if (!eyes?.name) throw new Error('No vision model (EYES).')
     const seeds = Number(arg('--seeds')) || 2
     const template = JSON.parse(readFileSync(path.join(templatesDir, `${VIDEO_TEMPLATE}.json`), 'utf8'))
@@ -325,7 +333,7 @@ try {
       for (const { s: shot, i } of moving) {
         const refs = [
           ...shot.cast.map((/** @type {string} */ id) => ({ image: `${sheets[id]} [output]`, width: SHEET_SIZE[0], height: SHEET_SIZE[1], kind: /** @type {const} */ ('character') })),
-          ...(sheets[shot.place] ? [{ image: `${sheets[shot.place]} [output]`, width: w, height: h, kind: /** @type {const} */ ('style') }] : []),
+          ...(sheets[shot.place] ? [{ image: `${sheets[shot.place]} [output]`, width: w, height: h, kind: /** @type {const} */ ('style'), ...crop(plan, i, w, h) }] : []),
         ].slice(0, 3)
         const frameSeed = seed++
         const frameOld = await make(stillPrompt({ text: frameBefore(plan, shot, shot.cast.length > 0), encoder, seed: frameSeed, width: w, height: h, refs }))
@@ -365,7 +373,7 @@ try {
   }
 
   if (only === 'gold') {
-    const eyes = pick(EYES)
+    const eyes = pick(eyesArg ? [[eyesArg, 'stable_diffusion']] : FILM_EYES)
     if (!eyes?.name) throw new Error('No vision model (EYES).')
     const goldFile = path.join(import.meta.dirname, '..', 'test', 'director-evals', 'place-gold.json')
     const gold = JSON.parse(readFileSync(goldFile, 'utf8'))
@@ -410,6 +418,28 @@ try {
     console.log(`cast check: caught ${hit}/${wrong.length} off (goal ${PLACE_CATCH_GOAL * 100}%), accepted ${pass}/${right.length} same (goal ${PLACE_ACCEPT_GOAL * 100}%)`)
     result.castGold = { caught: hit / wrong.length, accepted: pass / right.length, rows: castRows }
     if (hit / wrong.length < PLACE_CATCH_GOAL || pass / right.length < PLACE_ACCEPT_GOAL) failed = true
+
+    // Defeitos de desenho: gente, mão ou arma a mais.
+    const flawsGold = JSON.parse(readFileSync(path.join(dir, 'flaws-gold.json'), 'utf8'))
+    const flawRows = []
+    for (const g of flawsGold.cases) {
+      const f = `eval-flaws-${g.frame}`
+      copyFileSync(path.join(dir, 'flaws', g.frame), path.join(data, 'input', f))
+      try {
+        const shot = /** @type {any} */ ({ cast: Array(g.people).fill('c1'), action: g.action ?? 'They stand there.' })
+        const flaws = readFlawsCheck(await ask(eyes, checkFlawsSystem, checkFlawsPrompt, 120, [{ file: f, folder: /** @type {const} */ ('input'), mp: 1 }]), /** @type {any} */ ({ places: [] }), shot)
+        flawRows.push({ ...g, flaws })
+        console.log(`${g.clean ? 'clean' : 'FLAW '} ${flaws ? (!flaws.length === g.clean ? 'right' : 'WRONG') : 'unread'} ${g.frame} ${flaws?.join() ?? ''}`)
+      } finally {
+        rmSync(path.join(data, 'input', f), { force: true })
+      }
+    }
+    const [flawed, clean] = [flawRows.filter(r => !r.clean), flawRows.filter(r => r.clean)]
+    const [found, kept] = [flawed.filter(r => r.flaws?.length).length, clean.filter(r => r.flaws && !r.flaws.length).length]
+    // Só o modelo do Studio (o primeiro de FILM_EYES) precisa da meta: os de EYES acham menos, e a tela diz.
+    console.log(`flaws check: caught ${found}/${flawed.length} flawed (goal ${PLACE_CATCH_GOAL * 100}%), accepted ${kept}/${clean.length} clean (goal ${FLAWS_ACCEPT_GOAL * 100}%)`)
+    result.flawsGold = { caught: found / flawed.length, accepted: kept / clean.length, rows: flawRows }
+    if (FILM_EYES[0][0] === path.basename(eyes.name) && (found / flawed.length < PLACE_CATCH_GOAL || kept / clean.length < FLAWS_ACCEPT_GOAL)) failed = true
 
     // O lugar num close de rosto, com o fundo desfocado: contra o lugar dele e contra os outros dois.
     const closeRows = []

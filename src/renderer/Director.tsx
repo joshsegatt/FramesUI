@@ -30,7 +30,7 @@ import {
 } from '@phosphor-icons/react'
 import { Studio, STUDIOS, type StudioKey } from './Studio'
 import { newRun, type Run } from './queue'
-import { CAMERAS, strayedBefore, dropShot, duplicateShot, editShot, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, filmsHere, settleOrders, shotCost, shotPictures } from '../engine/director.mjs'
+import { CAMERAS, strayedBefore, dropShot, duplicateShot, editShot, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, filmsHere, settleOrders, shotCost, shotPictures, TAKE_TRIES, takesOf, withTake } from '../engine/director.mjs'
 import { hasMontage } from '../engine/montage.mjs'
 import { captionLayers } from './captions'
 import { TEMPO_KEYS } from '../engine/set.mjs'
@@ -133,6 +133,13 @@ const patch = (id: string, fn: (d: FilmDoc) => FilmDoc) => {
 const docNow = (id: string) => (work.doc?.id === id ? work.doc : (shelf.get(id) ?? null))
 /** O que está sendo feito, por filme: `<filme>:frame2`, `<filme>:clips`... */
 const mk = (id: string, key: string) => `${id}:${key}`
+/** O que a conferência acha errado no desenho. */
+const FLAW_TEXT = {
+  people: msg('someone who is not in this shot'),
+  hand: msg('an extra hand or arm'),
+  weapon: msg('one weapon too many'),
+  loose: msg('a weapon nobody is holding'),
+}
 const setAt = <T,>(list: T[], i: number, v: T) => list.map((x, k) => (k === i ? v : x))
 const setMaking = (keys: string[], on: boolean) => setWork(w => ({ ...w, making: on ? new Set([...w.making, ...keys]) : new Set([...w.making].filter(k => !keys.includes(k))) }))
 let saveTimer: ReturnType<typeof setTimeout> | undefined
@@ -327,33 +334,65 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     await Promise.all(ids.map((id, k) => makeSheet(d, id, only ? newSeed() : d.seed + k)))
   }
 
-  /** O primeiro quadro de um plano, conferido contra as folhas; o que não bate é refeito uma vez, e se ainda não bater fica o aviso. */
-  async function makeFrame(d: FilmDoc, i: number, seed: number, retry = true): Promise<void> {
-    const key = mk(d.id, `frame${i}`)
-    setMaking([key], true)
-    const e = await queued('image', tr('Director: shot {0}', num(i + 1)), run => window.api.directorStill(run, { film: d.id, plan: d.plan, format: d.format, shot: i, sheets: d.sheets, ...(d.product ? { product: d.product } : {}), seed }))
-    if (e) patch(d.id, x => ({ ...x, frames: setAt(x.frames, i, e.file), odd: setAt(x.odd, i, null), clips: setAt(x.clips, i, null), film: undefined }))
-    setMaking([key], false)
-    const shot = d.plan.shots[i]
-    if (!e || (![...shot.cast, shot.place].some(id => d.sheets[id]) && !(shot.product && d.product))) return
-    try {
-      setMaking([key], true)
-      const check = await window.api.directorCheck({ plan: d.plan, shot: i, frame: e.file, sheets: d.sheets, ...(d.product ? { product: d.product } : {}) })
-      setMaking([key], false)
-      if (check?.ok !== false) return
-      if (retry && docNow(d.id)?.frames[i] === e.file) return makeFrame(d, i, newSeed(), false)
-      patch(d.id, x => (x.frames[i] === e.file ? { ...x, odd: setAt(x.odd, i, check.place ? tr('Not in the place: {0}', check.why) : check.product ? tr('Not the product in the photo: {0}', check.why) : check.why || tr('Does not match the cast')) } : x))
-    } catch (err) {
-      setMaking([key], false)
-      setError(message(err))
+  /** O aviso de um quadro reprovado, no idioma da pessoa. */
+  const oddText = (check: NonNullable<Awaited<ReturnType<typeof window.api.directorCheck>>>) =>
+    check.flaws.length
+      ? check.flaws.map(f => tr(FLAW_TEXT[f])).join('; ')
+      : check.place
+        ? tr('Not in the place: {0}', check.why)
+        : check.product
+          ? tr('Not the product in the photo: {0}', check.why)
+          : check.why || tr('Does not match the cast')
+
+  /**
+   * O primeiro quadro dos planos pedidos: cada um é desenhado e conferido, e o que não passa é desenhado de novo, até TAKE_TRIES vezes.
+   * Se nenhum passa, fica o que errou menos, com o aviso. Desenhar todos antes de conferir poupa a troca de modelos na placa.
+   */
+  async function drawFrames(d: FilmDoc, list: number[], seedFor: (i: number) => number): Promise<void> {
+    const best = new Map<number, { file: string; odd: string; faults: number }>()
+    let todo = list
+    for (let round = 0; round < TAKE_TRIES && todo.length; round++) {
+      const keys = todo.map(i => mk(d.id, `frame${i}`))
+      setMaking(keys, true)
+      try {
+        const made = await Promise.all(
+          todo.map(async i => {
+            const e = await queued('image', tr('Director: shot {0}', num(i + 1)), run => window.api.directorStill(run, { film: d.id, plan: d.plan, format: d.format, shot: i, sheets: d.sheets, ...(d.product ? { product: d.product } : {}), seed: round ? newSeed() : seedFor(i) }))
+            if (e) patch(d.id, x => withTake(x, i, { file: e.file, odd: null }))
+            return { i, file: e?.file }
+          }),
+        )
+        const again = await Promise.all(
+          made.map(async ({ i, file }) => {
+            if (!file || docNow(d.id)?.frames[i] !== file) return null
+            const check = await window.api.directorCheck({ plan: d.plan, shot: i, frame: file, sheets: d.sheets, ...(d.product ? { product: d.product } : {}) })
+            if (check?.ok !== false) {
+              best.delete(i)
+              return null
+            }
+            const odd = oddText(check)
+            patch(d.id, x => (x.frames[i] === file ? withTake(x, i, { file, odd }) : x))
+            const was = best.get(i)
+            if (!was || check.faults < was.faults) best.set(i, { file, odd, faults: check.faults })
+            return i
+          }),
+        )
+        todo = again.filter(i => i !== null)
+      } catch (err) {
+        setError(message(err))
+        todo = []
+      } finally {
+        setMaking(keys, false)
+      }
     }
+    for (const [i, { file, odd }] of best) patch(d.id, x => (takesOf(x, i).some(t => t.file === file) ? withTake(x, i, { file, odd }) : x))
   }
   async function makeFrames(only?: number) {
     if (!doc) return
     const d = doc
     setError('')
     const list = d.plan.shots.map((_, i) => i).filter(i => (only === undefined ? !continues(d.plan, i) && !(d.frames[i] && known.has(d.frames[i]!)) : i === only))
-    await Promise.all(list.map(i => makeFrame(d, i, only === undefined ? d.seed + 100 + i : newSeed())))
+    await drawFrames(d, list, i => (only === undefined ? d.seed + 100 + i : newSeed()))
   }
 
   /** As imagens que vão com o plano, redesenhadas em JPEG: só elas e o texto saem do PC. */
@@ -427,7 +466,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         let frame = d.frames[i]
         // O vídeo de antes saiu do lugar (nesta rodada ou numa de antes): o seguinte não continua dele.
         if (continues(d.plan, i) && strayedBefore(d, i)) {
-          await makeFrame(d, i, newSeed())
+          await drawFrames(d, [i], () => newSeed())
           frame = docNow(id)?.frames[i] ?? null
           setMaking([key], true)
         } else if (continues(d.plan, i)) {
@@ -981,6 +1020,30 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   <WarningIcon size={14} weight="fill" />
                   {tr('Check this shot: {0}', doc.odd[shot.i]!)}
                 </p>
+              )}
+              {takesOf(doc, shot.i).filter(t => src(t.file)).length > 1 && (
+                <div className="field">
+                  <span>{tr('Drawings of this shot')}</span>
+                  <div className="desk-takes" role="group" aria-label={tr('Drawings of this shot')}>
+                    {takesOf(doc, shot.i).map((t, k) =>
+                      src(t.file) ? (
+                        <button
+                          key={t.file}
+                          className="desk-take"
+                          aria-pressed={t.file === doc.frames[shot.i]}
+                          disabled={busy}
+                          onClick={() => t.file !== doc.frames[shot.i] && change(x => withTake(x, shot.i, t))}
+                          aria-label={t.odd ? tr('Drawing {0}: {1}', num(k + 1), t.odd) : tr('Drawing {0}', num(k + 1))}
+                          title={t.odd ?? tr('Drawing {0}', num(k + 1))}
+                        >
+                          <img src={src(t.file)!} alt="" loading="lazy" />
+                          {t.odd && <WarningIcon size={13} weight="fill" className="desk-warn" />}
+                        </button>
+                      ) : null,
+                    )}
+                  </div>
+                  {doc.clips[shot.i] && <small>{tr('Choosing another drawing removes the video of this shot.')}</small>}
+                </div>
               )}
               <label className="field">
                 <span>{tr('What happens')}</span>

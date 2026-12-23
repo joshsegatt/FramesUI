@@ -35,7 +35,7 @@ import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs
 import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
 import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, TRANSLATE_ONLY, translateGraph, TRANSLATORS } from './engine/translate.mjs'
-import { brainsFor, chosenFile, pickBrain, PROMPT_CHOICES, PROMPT_MODELS, promptModelNow, TEXT_CHOICES, TEXT_MODELS, textDownload } from './engine/textmodels.mjs'
+import { brainsFor, chosenFile, pickBrain, EYE_MODELS, FILM_EYES, PROMPT_CHOICES, PROMPT_MODELS, promptModelNow, TEXT_CHOICES, TEXT_MODELS, textDownload } from './engine/textmodels.mjs'
 import { hasLettering, readUpsampled, upsampleGraph } from './engine/upsampler.mjs'
 import { canImprove, enhanceGraph, familyOf, readEnhanced } from './engine/enhance.mjs'
 import { bestCount, checklistPrompt, checklistSystem, optionScore, pickBest, readChecklist, wantedText } from './engine/best.mjs'
@@ -51,7 +51,7 @@ import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-templates.mjs'
-import { castText, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, placeCrop, placeText, readDirector, readElement, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
+import { castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
 import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
@@ -873,8 +873,9 @@ action('frames:text-models', { name: 'text.models', description: 'The local mode
     text: s.textModel,
     prompt: s.promptModel,
     vram,
-    inUse: { agent: labelOf('agent'), carousel: labelOf('carousel'), director: labelOf('director'), prompt: promptModelNow(s.promptModel, have, vram)?.label ?? writer },
+    inUse: { agent: labelOf('agent'), carousel: labelOf('carousel'), director: labelOf('director'), eyes: pickBrain(FILM_EYES, have, vram)?.label ?? null, prompt: promptModelNow(s.promptModel, have, vram)?.label ?? writer },
     texts: TEXT_MODELS.map(row),
+    eyes: EYE_MODELS.map(row),
     // Sem endereço para baixar, só aparece para quem já tem o arquivo.
     prompts: PROMPT_MODELS.map(row).filter(m => m.installed || m.download),
   }
@@ -3643,11 +3644,21 @@ action(
     const seen = clip ? { file: clip.file, frame: LAST_FRAME, mp: 0.5 } : { file: filmEntry(input.frame, 'image').file, mp: 0.5 }
     const photo = !clip && shot.product && input?.product ? productPhoto(input.product) : null
     const gone = !!clip && mustStay(plan, shot)
-    if (!cast.length && !place && !photo && !gone) return null
+    if (!cast.length && !place && !photo && !gone && (clip || !shot.cast.length)) return null
+    // Gente, personagem e lugar: o modelo que melhor vê os quadros do Studio. Produto e quem sai de cena foram medidos com o de sempre.
+    const sharp = (await agentBrain(FILM_EYES)) ?? eyes
+    let faults = 0
+    /** @type {import('./engine/director.mjs').Flaw[]} */
+    let flaws = []
     const job = track(`director:check:${randomUUID()}`)
     try {
       /** @type {{ ok: boolean, why: string, place?: boolean, product?: boolean, gone?: boolean } | null} */
       let read = null
+      if (!clip && shot.cast.length) {
+        flaws = readFlawsCheck(await askBrain(sharp, checkFlawsSystem, checkFlawsPrompt, { images: [{ ...seen, mp: 1 }], max: 120, job }), plan, shot) ?? []
+        faults += flaws.length
+        read = { ok: !flaws.length, why: '' }
+      }
       if (gone) {
         const look = async (/** @type {number} */ frame) => readStaysCheck(await askBrain(eyes, checkStaysSystem, checkStaysPrompt, { images: [{ ...seen, frame }], max: 80, job }))
         const there = await look(LAST_FRAME)
@@ -3657,18 +3668,23 @@ action(
       }
       if (photo) {
         const item = readProductCheck(await askBrain(eyes, checkProductSystem, checkProductPrompt, { images: [{ file: photo.image, folder: 'input', mp: 0.5 }, seen], max: 120, job }))
-        if (item) read = item.ok ? item : { ...item, product: true }
+        if (item && !item.ok) faults++
+        if (item && read?.ok !== false) read = item.ok ? item : { ...item, product: true }
       }
-      if (cast.length && read?.ok !== false) {
+      // Num quadro, tudo é conferido mesmo depois do primeiro erro: entre os desenhos reprovados fica o que errou menos.
+      if (cast.length) {
         const images = [...cast.map(id => ({ file: filmEntry(sheets[id], 'image').file, mp: 0.5 })), seen]
-        read = readShotCheck(await askBrain(eyes, checkShotSystem, checkShotPrompt(plan, { ...shot, cast }), { images, max: 240, job }), shot.size)
+        const who = readShotCheck(await askBrain(sharp, checkShotSystem, checkShotPrompt(plan, { ...shot, cast }), { images, max: 240, job }), shot.size)
+        if (who && !who.ok) faults++
+        if (who && read?.ok !== false) read = who
       }
-      if (place && read?.ok !== false) {
-        const where = readPlaceCheck(await askBrain(eyes, checkPlaceSystem, checkPlacePrompt(place), { images: [{ file: filmEntry(sheets[place.id], 'image').file, mp: 0.5 }, seen], max: 120, job }))
-        if (where) read = where.ok ? (read ?? where) : { ...where, place: true }
+      if (place && (!clip || read?.ok !== false)) {
+        const where = readPlaceCheck(await askBrain(sharp, checkPlaceSystem, checkPlacePrompt(place), { images: [{ file: filmEntry(sheets[place.id], 'image').file, mp: 0.5 }, seen], max: 120, job }))
+        if (where && !where.ok) faults++
+        if (where && read?.ok !== false) read = where.ok ? (read ?? where) : { ...where, place: true }
       }
-      writeLog(`Director: shot ${n + 1} ${clip ? 'video' : 'frame'} checked: ${read ? (read.ok ? 'ok' : `off (${read.place ? 'place: ' : read.product ? 'product: ' : read.gone ? 'nobody at the end: ' : ''}${read.why})`) : 'unread'} (${eyes.label}).`)
-      return read
+      writeLog(`Director: shot ${n + 1} ${clip ? 'video' : 'frame'} checked: ${read ? (read.ok ? 'ok' : `off (${flaws.length ? `${flaws.join(', ')}` : ''}${read.place ? 'place: ' : read.product ? 'product: ' : read.gone ? 'nobody at the end: ' : ''}${read.why})`) : 'unread'} (${sharp.label}).`)
+      return read && { ...read, faults, flaws }
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))
       throw err

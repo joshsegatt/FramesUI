@@ -44,6 +44,8 @@ export const EYES = /** @type {[string, string][]} */ ([
  */
 export const BRAIN_INFO = {
   'gemma4_e4b_it_int8_convrot.safetensors': { label: 'Gemma 4 E4B', sees: true, minVram: 12 },
+  // Só confere os quadros do Studio (FILM_EYES em textmodels.mjs).
+  'gemma4_12b_int8_convrot.safetensors': { label: 'Gemma 4 12B', sees: true, minVram: 16 },
   // Só no Carrossel (textmodels.mjs): no Agente ficou abaixo da meta.
   'gemma4_e2b_it_int8_convrot.safetensors': { label: 'Gemma 4 E2B', sees: false },
   'qwen3vl_8b_int8_convrot.safetensors': { label: 'Qwen3-VL 8B', sees: true, minVram: 12 },

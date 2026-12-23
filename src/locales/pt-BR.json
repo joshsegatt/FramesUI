@@ -2008,5 +2008,15 @@
   "Captions": "Legendas",
   "The exact words of the script, on screen while they are said.": "As palavras exatas do roteiro, na tela enquanto são ditas.",
   "No flashes": "Sem clarões",
-  "The blows keep the pause and the shake, without the black and white flash.": "Os golpes mantêm a pausa e a tremida, sem o clarão preto e branco."
+  "The blows keep the pause and the shake, without the black and white flash.": "Os golpes mantêm a pausa e a tremida, sem o clarão preto e branco.",
+  "someone who is not in this shot": "alguém que não está neste plano",
+  "an extra hand or arm": "uma mão ou um braço a mais",
+  "one weapon too many": "uma arma a mais",
+  "a weapon nobody is holding": "uma arma que ninguém segura",
+  "Drawings of this shot": "Desenhos deste plano",
+  "Drawing {0}": "Desenho {0}",
+  "Drawing {0}: {1}": "Desenho {0}: {1}",
+  "Choosing another drawing removes the video of this shot.": "Escolher outro desenho tira o vídeo deste plano.",
+  "Who checks the Studio frames": "Quem confere os quadros do Studio",
+  "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "Nos nossos testes, acha o dobro de gente, mãos e armas a mais do que o Qwen3-VL 8B, então sobram menos quadros ruins no filme. Não escreve textos."
 }

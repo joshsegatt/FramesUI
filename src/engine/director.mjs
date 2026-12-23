@@ -422,6 +422,39 @@ export function keepSaved(plan, saved) {
  */
 export const strayedBefore = (doc, i) => i > 0 && !!doc.clips[i - 1] && doc.strayed?.[i - 1] === doc.clips[i - 1]
 
+/**
+ * Os desenhos já feitos de cada plano, com o aviso de cada um: a pessoa troca o quadro por outro deles. Os grupos não têm número de
+ * plano: o de um plano é o que contém o quadro dele, então mover, duplicar ou apagar planos não precisa mexer aqui.
+ * @typedef {{ file: string, odd: string | null }} Take
+ */
+/** Desenhos por plano numa rodada (os que passam na conferência param antes) e guardados no filme. */
+export const TAKE_TRIES = 4
+export const MAX_TAKES = 8
+
+/** @param {{ frames: (string | null)[], takes?: Take[][] }} doc @param {number} i @returns {Take[]} */
+export const takesOf = (doc, i) => (doc.frames[i] && doc.takes?.find(g => g.some(t => t.file === doc.frames[i]))) || []
+
+/**
+ * Põe um desenho como o quadro do plano, novo ou um dos já feitos. O vídeo dele sai, e o que continua dele também: começava no
+ * último quadro desse vídeo. O mesmo quadro só troca o aviso.
+ * @template {Cut & { takes?: Take[][] }} D @param {D} doc @param {number} i @param {Take} take @returns {D}
+ */
+export function withTake(doc, i, take) {
+  const same = doc.frames[i] === take.file
+  const old = takesOf(doc, i)
+  let group = old.some(t => t.file === take.file) ? old.map(t => (t.file === take.file ? take : t)) : [...old, take]
+  if (group.length > MAX_TAKES) group = group.slice(-MAX_TAKES)
+  const [frames, odd, clips] = [[...doc.frames], [...doc.odd], [...doc.clips]]
+  frames[i] = take.file
+  odd[i] = take.odd
+  if (!same) {
+    clips[i] = null
+    for (let k = i; doc.plan.shots[k]?.after === 'continue' && k + 1 < frames.length; k++) frames[k + 1] = odd[k + 1] = clips[k + 1] = null
+  }
+  const takes = [...(doc.takes ?? []).filter(g => g !== old && g.some(t => frames.includes(t.file))), group]
+  return { ...doc, frames, odd, clips, takes, ...(same ? {} : { film: undefined }) }
+}
+
 /** Corte onde "continuar" não vale (o último plano, ou o seguinte em outro lugar). @template {{ place: string, after: string }} S @param {S[]} shots */
 export const tidyAfter = shots => shots.map((s, k, all) => (s.after === 'continue' && all[k + 1]?.place !== s.place ? { ...s, after: 'cut' } : s))
 
@@ -597,6 +630,10 @@ export const settingText = place => `Setting: ${end(place.look)}. The action hap
  */
 export const DRIFT_NEGATIVE = '场景切换，转场，换到另一个地方，背景突变，scene change, transition to another place, different location, the background changes'
 
+const ARMS = /\b(swords?|katanas?|blades?|spears?|axes?|hammers?|staff|scythes?|daggers?|bows?|guns?|chains?|whips?)\b/i
+/** A cena tem mais gente do que o elenco (uma plateia, passantes): aí ninguém conta as pessoas. @param {Shot} shot @param {Member} [place] */
+const crowded = (shot, place) => /\b(crowds?|crowded|people|audience|passers-?by|passengers|customers|guests|students|soldiers|army|villagers|strangers|children|onlookers|spectators|dancers|workers|others)\b/i.test(`${shot.action} ${place?.look ?? ''}`)
+
 /**
  * O texto do primeiro quadro de um plano. sheets: as folhas dos personagens entram como referência, na ordem do plano ("image 1"
  * é o primeiro personagem); o lugar vem descrito, e a imagem dele entra depois como estilo. product: a foto do produto também vai.
@@ -616,7 +653,7 @@ export function frameText(plan, shot, sheets = false, product = false) {
     stageText(plan, shot, cast),
     place ? settingText(place) : '',
     // A conta de gente vai antes da ficha: sem ela apareciam desconhecidos no fundo. Com a folha, a ficha é só o que se vê de longe.
-    cast.length ? `${cast.length === 1 ? 'Exactly one figure' : `Exactly ${cast.length} figures`} in the picture, nobody else.` : '',
+    cast.length && !crowded(shot, place) ? `${cast.length === 1 ? 'Exactly one figure' : `Exactly ${cast.length} figures`} in the picture, nobody else.` : '',
     ...cast.map((c, i) => `${c.name}${sheets ? ` (the person in image ${i + 1})` : ''}: ${describe(c, sheets ? ['hair', 'outfit'] : TRAITS.filter(t => t !== 'movement'))}.`),
     product && plan.product ? `The product: ${end(plan.product)}. It is whole, sharp and at its real size next to everything else. There is exactly one product in the whole picture, a single item standing alone, with no second one, no copy and no other bottle, box or package.` : '',
     shot.sings || shot.line ? 'The face is turned to the camera and the whole mouth is visible.' : '',
@@ -689,7 +726,7 @@ function stageText(plan, shot, cast) {
       ? `Staged in depth, not side by side: ${a} is close to the camera in the foreground, seen from behind and below; beyond, ${b} faces the camera and takes the blow, the whole body bending backward, a burst of light between them.`
       : `Staged in depth, not side by side: ${b} is huge in the foreground at the edge of the picture, seen from behind; ${a} comes at the camera from beyond, strongly foreshortened, speed lines around the body.`
   // "The weapon or the fists" punha um canhão na mão de quem luta de mão vazia: a arma só entra quando o roteiro fala dela.
-  const arms = /\b(swords?|katanas?|blades?|spears?|axes?|hammers?|staff|scythes?|daggers?|bows?|guns?|chains?|whips?)\b/i.exec(shot.action)?.[1].toLowerCase()
+  const arms = ARMS.exec(shot.action)?.[1].toLowerCase()
   if (shot.fx === 'charge') return `${arms ? `The ${arms} of ${a} is huge in the foreground, close to the camera and strongly foreshortened, the face behind it` : `Both hands of ${a} reach toward the camera and look bigger than the face behind them,`} lit by the gathering light: the instant before the blow.`
   if (shot.fx) return `The blow of ${a} comes straight at the camera, huge and strongly foreshortened in the foreground, the whole body stretched along one diagonal behind it.`
   return `The body of ${a} twists along one diagonal, one limb reaching toward the camera, strongly foreshortened, hair and cloth whipped by the movement.`
@@ -1026,6 +1063,41 @@ export function readShotCheck(answer, size) {
     if (j.broken === true) bad.push('deformed hand or limb')
     const why = typeof j.why === 'string' ? j.why.replace(/\s+/g, ' ').trim() : ''
     return { ok: !bad.length, why: bad.length ? `${bad.join('; ')}${why ? ` (${why})` : ''}`.slice(0, 160) : '' }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Defeitos de desenho, só com o quadro: gente, mão ou arma a mais. Medida em flaws-gold.json (eval:director --only gold). Contar
+ * espadas uma a uma, em vez de perguntar sim ou não, pegou menos.
+ */
+export const checkFlawsSystem = `You check one picture for drawing mistakes. Look carefully before answering.
+Answer with one JSON object and nothing else: {"people": <how many living figures are in the picture, with the ones far away or blurred in the background; statues do not count>, "extra_hand": true or false, "second_weapon": true or false, "loose_weapon": true or false}
+"extra_hand": a hand or an arm that belongs to nobody, or a person with three. "second_weapon": more than one sword or blade is in the picture. "loose_weapon": a sword or blade that no hand holds by the handle: it floats, or passes behind the body.`
+export const checkFlawsPrompt = 'Check this picture. JSON only.'
+
+/** @typedef {'people' | 'hand' | 'weapon' | 'loose'} Flaw */
+/**
+ * O que está errado no quadro, ou null fora do formato. A arma só conta em quem luta sozinho com uma arma no singular: com dois, cada
+ * um pode ter a sua; e a arma no chão ou no ar que o roteiro pede não é defeito.
+ * @param {unknown} answer @param {FilmPlan} plan @param {Shot} shot @returns {Flaw[] | null}
+ */
+export function readFlawsCheck(answer, plan, shot) {
+  const raw = firstObject(String(answer ?? '').replace(/<think>[\s\S]*?<\/think>/g, ''))
+  if (!raw) return null
+  try {
+    const j = JSON.parse(raw)
+    if (!Number.isFinite(j?.people) && typeof j?.extra_hand !== 'boolean') return null
+    const arm = ARMS.exec(shot.action)?.[1].toLowerCase()
+    const one = shot.cast.length === 1 && !!arm && (arm === 'staff' || !arm.endsWith('s')) && !/\b(two|twin|dual|both|pair|second|another|drops?|falls?|falling|flies|flying|floats?|floating|throws?|thrown|sheath\w*|ground)\b/i.test(shot.action)
+    /** @type {Flaw[]} */
+    const flaws = []
+    if (shot.cast.length && Number(j.people) > shot.cast.length && !crowded(shot, plan.places.find(p => p.id === shot.place))) flaws.push('people')
+    if (j.extra_hand === true) flaws.push('hand')
+    if (one && j.second_weapon === true) flaws.push('weapon')
+    if (one && j.loose_weapon === true) flaws.push('loose')
+    return flaws
   } catch {
     return null
   }

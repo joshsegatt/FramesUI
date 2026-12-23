@@ -1965,5 +1965,15 @@
   "Captions": "字幕",
   "The exact words of the script, on screen while they are said.": "脚本どおりの言葉を、話している間だけ表示します。",
   "No flashes": "フラッシュなし",
-  "The blows keep the pause and the shake, without the black and white flash.": "静止と揺れは残し、白黒のフラッシュをなくします。"
+  "The blows keep the pause and the shake, without the black and white flash.": "静止と揺れは残し、白黒のフラッシュをなくします。",
+  "someone who is not in this shot": "このショットにいないはずの人物",
+  "an extra hand or arm": "余分な手や腕",
+  "one weapon too many": "余分な武器",
+  "a weapon nobody is holding": "誰も持っていない武器",
+  "Drawings of this shot": "このショットの絵",
+  "Drawing {0}": "絵 {0}",
+  "Drawing {0}: {1}": "絵 {0}: {1}",
+  "Choosing another drawing removes the video of this shot.": "別の絵を選ぶと、このショットの動画は外れます。",
+  "Who checks the Studio frames": "Studio の絵を確認するモデル",
+  "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "テストでは、余分な人物・手・武器を Qwen3-VL 8B の2倍見つけたため、映画に残る悪い絵が減ります。文章は書きません。"
 }

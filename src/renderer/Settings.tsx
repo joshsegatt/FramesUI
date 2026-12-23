@@ -314,10 +314,10 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
           </section>
 
           {/* Modelos de texto, por nível de PC (TextModels.tsx). */}
-          <section className="set-section" hidden={!any('text-models', 'prompt-models')}>
+          <section className="set-section" hidden={!any('text-models', 'eye-models', 'prompt-models')}>
             {tabLabel('performance', tr('Text models'))}
             <h2>{tr('Text models')}</h2>
-            <TextModels showText={show('text-models')} showPrompt={show('prompt-models')} setError={setError} />
+            <TextModels showText={show('text-models')} showEyes={show('eye-models')} showPrompt={show('prompt-models')} setError={setError} />
           </section>
 
           {/* Agente */}

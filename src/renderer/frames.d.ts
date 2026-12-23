@@ -193,8 +193,10 @@ export interface TextModels {
   text: string
   prompt: string
   vram: number
-  inUse: { agent: string | null; carousel: string | null; director: string | null; prompt: string | null }
+  inUse: { agent: string | null; carousel: string | null; director: string | null; eyes: string | null; prompt: string | null }
   texts: TextModelRow[]
+  /** Quem confere os quadros do Studio: só se baixa, a escolha é automática. */
+  eyes: TextModelRow[]
   prompts: TextModelRow[]
 }
 
@@ -559,6 +561,8 @@ export interface FilmDoc {
   frames: (string | null)[]
   odd: (string | null)[]
   clips: (string | null)[]
+  /** Os desenhos feitos de cada plano (takesOf em director.mjs). */
+  takes?: { file: string; odd: string | null }[][]
   /** O vídeo de cada plano que saiu do lugar nas duas tentativas (o arquivo): o plano que continua dele ganha quadro novo. */
   strayed?: (string | null)[]
   /** O pedido pago que cada plano espera (cloud): o vídeo chega depois, até com o app fechado no meio. */
@@ -819,7 +823,7 @@ declare global {
   directorStill(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; id?: string; shot?: number; sheets?: Record<string, string>; from?: string; product?: string; seed?: number }): Promise<Entry>
   /** O quadro conferido contra as folhas pelo modelo que vê; null sem modelo que vê no PC. */
   /** Confere o primeiro quadro (frame: elenco e lugar) ou o último quadro do vídeo (clip: o lugar). place: reprovou pelo lugar. */
-  directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean } | null>
+  directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean; faults: number; flaws: ('people' | 'hand' | 'weapon' | 'loose')[] } | null>
   directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; song?: FilmSong | null; seed?: number }): Promise<Entry>
   directorFilm(run: string, input: { film: string; title: string; clips: string[]; studio?: StudioKind; song?: FilmSong | null; cut?: { plan: FilmPlan; calm?: boolean; captions?: { shot: number; text: string; png: Uint8Array }[] } }): Promise<Entry>
   /** Filma um plano num modelo pago; volta quando o pedido foi aceito. cost: o preço que a pessoa viu, o teto. */

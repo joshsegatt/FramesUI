@@ -3,7 +3,7 @@ import test from 'node:test'
 import { BRAIN_INFO, BRAINS } from '../src/engine/agent.mjs'
 import { checkModelFile } from '../src/engine/download.mjs'
 import { parseSettings } from '../src/engine/settings.mjs'
-import { brainsFor, chosenFile, pickBrain, PROMPT_MODELS, promptModelNow, TEXT_MODELS, textDownload } from '../src/engine/textmodels.mjs'
+import { brainsFor, chosenFile, EYE_MODELS, FILM_EYES, pickBrain, PROMPT_MODELS, promptModelNow, TEXT_MODELS, textDownload } from '../src/engine/textmodels.mjs'
 import { hasLettering, NO_LETTERING, readUpsampled, UPSAMPLER_RULES, upsampleGraph } from '../src/engine/upsampler.mjs'
 
 const file = id => [...TEXT_MODELS, ...PROMPT_MODELS].find(m => m.id === id).file
@@ -99,4 +99,16 @@ test('readUpsampled: aceita a descrição inteira e recusa cortada, em outro alf
   const calc = 'Close-up photograph of a hedgehog on a desk using a calculator whose display shows "128" in black digits.'
   assert.equal(readUpsampled(calc, 'a hedgehog using a calculator'), calc)
   assert.equal(readUpsampled('A plain white wall in a quiet room with the sentence "The raft floated down the river sank" on it.', 'The raft floated down the river sank.'), null, 'o pedido escrito na parede')
+})
+
+test('quem confere os quadros do Studio: o Gemma 12B quando cabe na placa, senão os de sempre; ele não escreve nada', () => {
+  const [m] = EYE_MODELS
+  const Q8 = 'qwen3vl_8b_int8_convrot.safetensors'
+  assert.equal(pickBrain(FILM_EYES, [m.file, Q8], 16)?.name, m.file)
+  assert.equal(pickBrain(FILM_EYES, [m.file, Q8], 12)?.name, Q8)
+  assert.equal(pickBrain(FILM_EYES, [Q8], 16)?.name, Q8)
+  assert.equal(pickBrain(FILM_EYES, [], 16), null)
+  assert.equal(textDownload('text:' + m.id), m)
+  checkModelFile({ name: m.file, url: /** @type {string} */ (m.url), directory: 'text_encoders' })
+  for (const use of ['agent', 'carousel', 'director']) assert.ok(!brainsFor(use).some(([f]) => f === m.file))
 })

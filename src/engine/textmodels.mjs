@@ -8,7 +8,7 @@
 // - Recusados: Gemma 4 12B, Nemotron Bolt E4B, Marketing Voice 9B, SenseNova U1.6, Z-Image-Engineer V6 (piores que os daqui) e o
 //   Qwen3.8 27B (empata com o E4B em quase o dobro do tamanho).
 import path from 'node:path'
-import { BRAIN_INFO, BRAINS } from './agent.mjs'
+import { BRAIN_INFO, BRAINS, EYES } from './agent.mjs'
 
 const HF = 'https://huggingface.co'
 /** @typedef {'agent' | 'carousel' | 'director'} Use */
@@ -30,12 +30,23 @@ export const PROMPT_MODELS = [
   { id: 'flux3-upsampler', label: 'FLUX 3 Prompt Upsampler', file: 'flux3_prompt_upsampler_w4a8.safetensors', type: 'stable_diffusion', url: null, size: 6_461_382_724, minVram: 12, uses: [] },
 ]
 
+/**
+ * Quem confere os quadros do Studio, além dos de EYES. Medido em 2026-12-23 (eval:director --only gold): o Gemma 4 12B acha gente, mão
+ * ou arma a mais em 22 de 24 quadros ruins e aceita 35 de 37 certos; o Qwen3-VL 8B, 11 de 24 e 33 de 37. No lugar e no personagem ele
+ * também passa (94% e 85% pegos, 100% e 94% aceitos). Para escrever, continua recusado. @type {TextModel[]}
+ */
+export const EYE_MODELS = [
+  { id: 'gemma-12b', label: 'Gemma 4 12B', file: 'gemma4_12b_int8_convrot.safetensors', type: 'stable_diffusion', url: `${HF}/Comfy-Org/gemma-4/resolve/main/text_encoders/gemma4_12b_int8_convrot.safetensors`, size: 12_055_234_634, minVram: 16, uses: [] },
+]
+/** @type {[string, string][]} */
+export const FILM_EYES = [...EYE_MODELS.map(m => /** @type {[string, string]} */ ([m.file, m.type])), ...EYES]
+
 /** Valores de textModel e promptModel nos ajustes. 'text': o mesmo modelo da tradução, como antes. */
 export const TEXT_CHOICES = ['auto', ...TEXT_MODELS.map(m => m.id)]
 export const PROMPT_CHOICES = ['auto', 'text', ...PROMPT_MODELS.map(m => m.id)]
 
 /** Nome de um destes downloads no canal frames:download ('text:<id>'), e o modelo dele. @param {string} name */
-export const textDownload = name => (name.startsWith('text:') ? [...TEXT_MODELS, ...PROMPT_MODELS].find(m => `text:${m.id}` === name && m.url) : undefined)
+export const textDownload = name => (name.startsWith('text:') ? [...TEXT_MODELS, ...PROMPT_MODELS, ...EYE_MODELS].find(m => `text:${m.id}` === name && m.url) : undefined)
 
 /**
  * Os modelos de uma função, na ordem em que o Automático os procura. O Carrossel aceita o E2B logo depois do E4B; o Diretor não usa o

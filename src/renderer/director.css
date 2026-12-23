@@ -585,6 +585,43 @@
   opacity: 0.5;
   cursor: default;
 }
+.desk-takes {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px;
+}
+.desk-take {
+  position: relative;
+  flex: none;
+  height: 84px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--bg);
+  cursor: pointer;
+}
+.desk-take img {
+  display: block;
+  height: 100%;
+}
+.desk-take[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.desk-take:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.desk-take:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.desk-take .desk-warn {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+}
 .desk-actions {
   display: flex;
   flex-wrap: wrap;
