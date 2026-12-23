@@ -31,7 +31,7 @@ The price comes from OpenRouter's list:
 
 Results go to the History like any other, with what each one cost. A video takes minutes: once accepted, you can close FramesUI, and it arrives when you open the app again.
 
-A request that fails is never repeated by itself, so you are not charged twice without knowing. **Stop waiting** gives up on an image, but the provider may still charge for it.
+A request that fails is never repeated by itself, so you are not charged twice without knowing. **Stop waiting** gives up on an image, but the provider may still charge for it. If the connection drops while a video request is being sent, sending the same request again does not order a second video. Closing the window with a paid image on the way asks first, because its result would be lost.
 
 ## How your key and data are protected
 

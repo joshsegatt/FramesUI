@@ -35,7 +35,7 @@ Your films are listed under **Your projects** on the Studio page, with a picture
 
 **Short drama.** The script gives each shot at most one line, said by one character. In the shot panel, **Who speaks** and the field under it hold the exact words, in the language they are spoken; a shot grows when its line needs more time, up to 8 seconds. Each character has a **Voice**, described in words. Changing a line keeps the first frame of the shot and films only its video again. The voice is made for each shot, so the same character can sound a little different from one shot to the next.
 
-**Ad.** Click **Product** and choose one photo with the product whole and sharp. The model that sees describes it once, and the photo is a reference in every frame where **The product is in this shot** is on. Small print on a label can come out wrong: look at the frames before you film.
+**Ad.** Click **Product** and choose one photo with the product whole and sharp. The model that sees describes it once, and the photo is a reference in every frame where **The product is in this shot** is on. Small print on a label can come out wrong: look at the frames before you film. On the desk, the film panel lets you change the photo and correct the description: only the shots with the product are made again.
 
 **Music clip.** Click **Song** and pick one you made in [Sound](/guide/sound), or an audio file, and where the part starts. Each shot gets its own part of the song. In a shot with **Sings to the camera**, the lips follow it. Changing the order or the length of the shots films again only the singing shots that land on another part of the song.
 
@@ -99,6 +99,8 @@ With a model that sees on your computer (Qwen3-VL), FramesUI checks every shot t
 
 - **The first frame** against the sheets of the characters in it and the picture of the place. When a character clearly is not the same person (another face, hair or clothes), is missing, the frame is a collage, or the frame is clearly somewhere else than the place, the frame is made once more with another seed and checked again.
 - **The last frame of the video** against the picture of the place. A video model can wander off during a move (a walk toward a door that ends inside a room the place does not have). When the video ends somewhere else, it is made once more with another seed. The next shot that continues from it starts on a new frame instead of that last frame, so the mistake does not carry on.
+- **The product**, in an ad: the frame must show it once, and it must be the one in your photo.
+- **Who is on screen**, in a short drama or a music clip: the video must not end with an empty picture.
 
 If a check still does not pass, the shot shows **Check this shot** with the reason, and you decide.
 
