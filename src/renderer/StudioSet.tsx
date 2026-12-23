@@ -1,13 +1,14 @@
 // A direção do filme, escolhida vendo: a câmera, a lente e a luz do filme inteiro (set.mjs), de onde a câmera olha em cada plano, o que
 // cada personagem sente e quem filma: a placa deste PC ou um modelo pago, na conta da pessoa (cloud.mjs), com o preço à vista.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { CameraIcon, CloudIcon, DesktopIcon } from '@phosphor-icons/react'
 import { cloudSeconds, filmCameras, shotCost } from '../engine/director.mjs'
+import { FX_KEYS } from '../engine/montage.mjs'
 import { ANGLE_KEYS, FEEL_KEYS, readSet, SET, SET_PARTS } from '../engine/set.mjs'
 import { msg, num, tr } from '../i18n.mjs'
 import { usd } from './cloudkit'
 import { Chip, Picker, Thumb, Tile } from './StudioKit'
-import type { Angle, CloudModel, Feel, FilmDoc, FilmFormat, FilmSet, FilmShot, Tempo } from './frames.d.ts'
+import type { Angle, CloudModel, Feel, FilmCut, FilmDoc, FilmFormat, FilmSet, FilmShot, Fx, Tempo } from './frames.d.ts'
 
 const files = (all: Record<string, unknown>, prefix: string) => Object.fromEntries(Object.entries(all).map(([k, v]) => [k.slice(k.lastIndexOf('/') + 1 + prefix.length, -4), String(v)])) as Record<string, string>
 const setImgs = files(import.meta.glob('./assets/studio/set-*.jpg', { eager: true, import: 'default' }), 'set-')
@@ -100,6 +101,74 @@ export function AngleChip({ value, onPick, disabled }: { value: Angle; onPick: (
         </ul>
       </Picker>
     </>
+  )
+}
+
+const FX_NAMES: Record<Fx, string> = { charge: msg('Charge'), strike: msg('Strike'), clash: msg('Exchange of blows'), aftermath: msg('Aftermath') }
+const FX_ABOUT: Record<Fx, string> = {
+  charge: msg('Power builds and the pose freezes for an instant.'),
+  strike: msg('The blow lands: impact frame, a pause and a shake.'),
+  clash: msg('Up to three blows in a row, each from a side.'),
+  aftermath: msg('Slow and quiet, with the weight of the blow.'),
+}
+/** O tempo da luta que o plano é (Anime): muda só o corte do que já foi filmado. */
+export function FightBeat({ value, onPick, disabled }: { value: Fx | undefined; onPick: (f: Fx | undefined) => void; disabled?: boolean }) {
+  return (
+    <label className="field desk-fx">
+      <span>{tr('Moment of the fight')}</span>
+      <select value={value ?? ''} disabled={disabled} onChange={e => onPick((e.target.value || undefined) as Fx | undefined)}>
+        <option value="">{tr('None')}</option>
+        {FX_KEYS.map(k => (
+          <option key={k} value={k}>
+            {tr(FX_NAMES[k])}
+          </option>
+        ))}
+      </select>
+      {value && <small>{tr(FX_ABOUT[value])}</small>}
+    </label>
+  )
+}
+
+/** Como o filme é montado: com os cortes do studio ou com os planos como saíram, e as opções de cada studio. */
+export function CutPanel({ studio, value, onPick, disabled, uncut }: { studio: 'anime' | 'drama'; value: FilmCut; onPick: (c: FilmCut) => void; disabled?: boolean; uncut?: boolean }) {
+  return (
+    <div className="field desk-cut">
+      <span>{tr('How it is edited')}</span>
+      <div className="tabs slide" role="group" aria-label={tr('How it is edited')} style={{ '--i': value.plain ? 1 : 0, '--n': 2 } as CSSProperties}>
+        <button aria-pressed={!value.plain} disabled={disabled} onClick={() => onPick({ ...value, plain: false })}>
+          {tr('With cuts')}
+        </button>
+        <button aria-pressed={!!value.plain} disabled={disabled} onClick={() => onPick({ ...value, plain: true })}>
+          {tr('Whole shots')}
+        </button>
+      </div>
+      <small>
+        {value.plain
+          ? tr('The shots are joined exactly as they were filmed.')
+          : studio === 'anime'
+            ? tr('Held drawings, impact frames, shake and sound effects. The film gets shorter than its shots.')
+            : tr('Cuts on the words, reactions over the voice and a hook at the end. The film gets shorter than its shots.')}
+      </small>
+      {!value.plain && uncut && <small className="desk-missing">{tr('This version of the engine cannot edit yet, so the shots were only joined.')}</small>}
+      {!value.plain && studio === 'drama' && (
+        <label className="desk-check">
+          <input type="checkbox" checked={value.captions !== false} disabled={disabled} onChange={e => onPick({ ...value, captions: e.target.checked })} />
+          <span>
+            {tr('Captions')}
+            <small>{tr('The exact words of the script, on screen while they are said.')}</small>
+          </span>
+        </label>
+      )}
+      {!value.plain && studio === 'anime' && (
+        <label className="desk-check">
+          <input type="checkbox" checked={!!value.calm} disabled={disabled} onChange={e => onPick({ ...value, calm: e.target.checked })} />
+          <span>
+            {tr('No flashes')}
+            <small>{tr('The blows keep the pause and the shake, without the black and white flash.')}</small>
+          </span>
+        </label>
+      )}
+    </div>
   )
 }
 

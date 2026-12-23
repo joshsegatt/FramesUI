@@ -31,6 +31,7 @@
     "verify:loras": "vite build && node scripts/verify-loras.mjs",
     "verify:link": "vite build && node scripts/verify-link.mjs",
     "verify:sound": "vite build && node scripts/verify-sound.mjs",
+    "verify:montage": "vite build && node scripts/verify-montage.mjs",
     "verify:studios": "vite build && node scripts/verify-studios.mjs",
     "verify:crew": "vite build && node scripts/verify-crew.mjs",
     "verify:account": "vite build && node scripts/verify-account.mjs",

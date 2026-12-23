@@ -14,6 +14,7 @@
 //    clips.html para olhar. Também guarda o quadro de antes e o de agora (frameText) de cada plano.
 // 4. --only gold: mede a conferência do lugar contra test/director-evals/place-gold.json (quadros rotulados olhando).
 // 5. --studio anime|drama|ad|clip|all: os roteiros dos outros studios (STUDIO_IDEAS), com as regras de cada um (falas, produto, canto).
+//    --studio fight: só as lutas do Anime (carga, golpe e depois; o tempo de cada plano sai na lista).
 // Uso: npm run eval:director [-- --film] [--studio all] [--only plans|film|clips|gold] [--n <ideias>] [--idea "<texto>"] [--seconds 15] [--format 9:16] [--seeds 2]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -24,7 +25,7 @@ import { castText, craftErrors, checkPlacePrompt, checkPlaceSystem, checkShotPro
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
-import { SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
+import { isFight, SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from '../src/engine/video.mjs'
 
 const PLAN_GOAL = 0.85
@@ -76,6 +77,12 @@ const STUDIO_IDEAS = [
   { studio: 'anime', lang: 'Japanese', idea: '田舎の夏休み、少年が川で不思議な狐に出会う', seconds: 20, format: '16:9' },
   { studio: 'anime', lang: 'English', idea: 'two rival swordsmen face each other in a burning field, one of them lowers his sword', seconds: 15, format: '16:9' },
   { studio: 'anime', lang: 'Spanish', idea: 'una piloto de robot gigante defiende su ciudad al amanecer', seconds: 30, format: '16:9' },
+  { studio: 'anime', lang: 'Brazilian Portuguese', idea: 'uma espadachim enfrenta um demônio de fogo no topo de um templo na chuva', seconds: 15, format: '9:16' },
+  { studio: 'anime', lang: 'English', idea: 'two rival sorcerers battle over a frozen river at night, blue light against red light', seconds: 15, format: '16:9' },
+  { studio: 'anime', lang: 'Japanese', idea: '廃駅で少年剣士と影の怪物が戦う、最後は一撃', seconds: 20, format: '9:16' },
+  { studio: 'anime', lang: 'Spanish', idea: 'una boxeadora pelea contra un gigante de hierro en una fábrica abandonada', seconds: 15, format: '9:16' },
+  { studio: 'anime', lang: 'French', idea: 'un moine affronte un dragon de vent au sommet d une montagne', seconds: 15, format: '16:9' },
+  { studio: 'anime', lang: 'Russian', idea: 'бой девушки с молнией против каменного великана на мосту', seconds: 20, format: '16:9' },
   { studio: 'drama', lang: 'Brazilian Portuguese', idea: 'Helena descobre que a melhor amiga vai casar com o ex-marido dela', seconds: 20, format: '9:16' },
   { studio: 'drama', lang: 'Brazilian Portuguese', idea: 'o porteiro do prédio é o verdadeiro dono da empresa e o gerente humilha ele sem saber', seconds: 30, format: '9:16' },
   { studio: 'drama', lang: 'English', idea: 'a nurse recognizes the patient who ruined her family ten years ago', seconds: 15, format: '9:16' },
@@ -91,10 +98,12 @@ const STUDIO_IDEAS = [
   { studio: 'clip', lang: 'French', idea: 'un chanteur traverse une fête foraine vide', seconds: 30, format: '9:16', extra: POP },
   { studio: 'clip', lang: 'Russian', idea: 'певица едет в ночном поезде и вспоминает лето', seconds: 20, format: '16:9', extra: POP },
 ]
+/** Uma luta no Anime ganha as regras dela, como no app. @param {any} b */
+const isFightIdea = b => b.studio === 'anime' && isFight(b.idea)
 /** O nome do idioma como em SPOKEN. @param {string} lang */
 const spokenOf = lang => (lang === 'Simplified Chinese' ? SPOKEN['zh-CN'] : lang)
 const wantStudio = arg('--studio')
-const CASES = /** @type {any[]} */ (wantStudio ? STUDIO_IDEAS.filter(i => wantStudio === 'all' || i.studio === wantStudio).slice(0, n) : IDEAS)
+const CASES = /** @type {any[]} */ (wantStudio ? STUDIO_IDEAS.filter(i => wantStudio === 'all' || i.studio === wantStudio || (wantStudio === 'fight' && isFight(i.idea))).slice(0, n) : IDEAS)
 if (!CASES.length) throw new Error(`No ideas for the studio "${wantStudio}".`)
 
 const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')
@@ -141,8 +150,8 @@ try {
   if (!brain?.name) throw new Error('No local text model (brainsFor in src/engine/textmodels.mjs).')
   /** Roteiro como o app faz: até 3 respostas, com os problemas de volta. @param {{ lang: string, idea: string, seconds: number, format: any, saved?: any[], studio?: any, extra?: string }} b */
   const planOf = async b => {
-    const system = directorSystem({ lang: b.lang, studio: b.studio })
-    const first = () => directorPrompt(b.idea, b.format, b.seconds, b.saved ?? [], b.extra ?? '')
+    const system = directorSystem({ lang: b.lang, studio: b.studio, fight: isFightIdea(b) })
+    const first = () => directorPrompt(b.idea, b.format, b.seconds, b.saved ?? [], b.extra ?? '', isFightIdea(b) ? 'fast' : 'auto')
     let prompt = first()
     /** @type {any} */
     let read = null
@@ -151,7 +160,7 @@ try {
     for (tries = 1; tries <= 3; tries++) {
       const answer = await ask(brain, system, prompt, 3600)
       answers.push(answer)
-      read = readDirector(answer, { seconds: b.seconds, studio: b.studio, ...(tries < 3 ? { spoken: spokenOf(b.lang) } : { lenient: true }) })
+      read = readDirector(answer, { seconds: b.seconds, studio: b.studio, fight: isFightIdea(b), ...(tries < 3 ? { spoken: spokenOf(b.lang) } : { lenient: true }) })
       if (read.plan || read.refused) break
       prompt = `${first()}\nYour last answer had these problems, fix them: ${read.errors.join(' ')}`
     }
@@ -178,14 +187,14 @@ try {
       const total = plan ? plan.shots.reduce((/** @type {number} */ s, /** @type {any} */ x) => s + x.seconds, 0) : 0
       const sizes = plan ? plan.shots.map((/** @type {any} */ s) => `${s.size}/${s.camera}/${s.angle ?? 'eye'}/${Object.values(s.feel ?? {})[0] ?? '-'}${s.after === 'continue' ? '+' : ''}`) : []
       // Regras de montagem que sobraram na 3ª resposta (o app aceita o filme assim mesmo).
-      const craft = plan ? craftErrors(plan.shots, b.studio ?? 'cinema', plan.cast.length) : []
+      const craft = plan ? craftErrors(plan.shots, b.studio ?? 'cinema', plan.cast.length, isFightIdea(b)) : []
       if (craft.length) console.log(`     craft: ${craft.join(' ')}`)
       plans.push({ ...b, craft, ok: !!plan, tries, seconds, total, sizes, traits, errors: plan ? [] : (read?.errors ?? [read?.refused]), plan, answers })
       console.log(`${plan ? 'ok ' : 'FAIL'} ${b.lang.slice(0, 10).padEnd(10)} ${b.seconds}s->${total}s ${tries}x ${seconds.toFixed(1)}s ${plan ? `${plan.genre} cast ${plan.cast.length} (${traits.toFixed(1)}/${TRAITS.length} traits) places ${plan.places.length} [${sizes.join(' ')}]` : (read?.errors ?? [read?.refused]).slice(0, 2).join(' ')}`)
     }
     // O que é de cada studio, para olhar: as falas, onde o produto aparece e quem canta.
     for (const p of plans.filter(p => p.studio && p.plan)) {
-      const own = p.plan.shots.map((/** @type {any} */ s) => (p.studio === 'drama' ? `${s.seconds}s ${s.line ? `${s.line.who}: ${s.line.text}` : '-'}` : p.studio === 'ad' ? (s.product ? 'P' : '-') : p.studio === 'clip' ? `${s.seconds}s${s.sings ? ' sings' : ''}` : s.action))
+      const own = p.plan.shots.map((/** @type {any} */ s) => (p.studio === 'drama' ? `${s.seconds}s ${s.line ? `${s.line.who}: ${s.line.text}` : '-'}` : p.studio === 'ad' ? (s.product ? 'P' : '-') : p.studio === 'clip' ? `${s.seconds}s${s.sings ? ' sings' : ''}` : `${s.fx ? `[${s.fx}] ` : ''}${s.action}`))
       console.log(`  ${p.studio} "${p.plan.title}": ${own.join(' | ')}`)
     }
     const ok = plans.filter(p => p.ok).length / plans.length

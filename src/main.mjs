@@ -52,7 +52,7 @@ import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engi
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-templates.mjs'
 import { castText, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, placeText, readDirector, readElement, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
-import { lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
+import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
 import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
@@ -60,7 +60,8 @@ import { BRAIN_INFO, brainGraph, EYES, looksForeign, makePlan, MAX_CHATS, MAX_ME
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
 import { extraModelDirs, fileObjective } from './engine/models.mjs'
 import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
-import { framesNodes, withFramesCrop } from './engine/framesnodes.mjs'
+import { cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts } from './engine/montage.mjs'
+import { canEdit, framesNodes, withFramesCrop } from './engine/framesnodes.mjs'
 import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { mcpHost } from './engine/mcphost.mjs'
@@ -603,7 +604,7 @@ let turn = Promise.resolve()
  * O que um pedido na fila recebe. run: entrega o grafo ao motor; english: o texto em inglês para o modelo; improve: o pedido
  * reescrito para o modelo (Melhorar o pedido, já em inglês), ou null quando está desligado, a família não foi medida ou não deu;
  * see: pergunta ao melhor modelo que enxerga (EYES) sobre imagens, dentro do mesmo cancelar (null se não há nenhum no PC).
- * @typedef {{ run: (graph: Record<string, unknown>, opts?: { kinds?: string[] }) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, improve: (text: string, template: string, style?: string) => Promise<string | null>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number, frame?: number }[], max?: number, ev?: Record<string, unknown>) => Promise<string | null>, signal: AbortSignal }} CreateJob
+ * @typedef {{ run: (graph: Record<string, unknown>, opts?: { kinds?: string[], onOutputs?: (outputs: Record<string, any>) => void }) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, improve: (text: string, template: string, style?: string) => Promise<string | null>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number, frame?: number }[], max?: number, ev?: Record<string, unknown>) => Promise<string | null>, signal: AbortSignal }} CreateJob
  */
 /**
  * Geração das abas Imagem e Vídeo. Quem enfileira é o motor (um por vez, na ordem); cada pedido tem o id da interface e avisa
@@ -636,7 +637,7 @@ const startCreate = async (runId, fn, listen) => {
   }
   // Num lote, a barra de tarefas e o aviso são do lote inteiro, não de cada imagem.
   const alone = !inBatch.getStore()
-  /** @param {Record<string, unknown>} graph @param {{ kinds?: string[] }} [opts] kinds: o que buscar do resultado (só imagens e vídeos, sem isto) */
+  /** @param {Record<string, unknown>} graph @param {{ kinds?: string[], onOutputs?: (outputs: Record<string, any>) => void }} [opts] kinds: o que buscar do resultado (só imagens e vídeos, sem isto); onOutputs: o que os nós devolveram, como texto */
   const run = async (graph, opts = {}) => {
     if (!engine) await boot() // o motor dormiu: todo canal de geração o acorda aqui, sem precisar lembrar
     if (!engine) throw new Error(tr('The engine is not running.'))
@@ -3507,7 +3508,10 @@ action(
     // Os elementos escolhidos com "@" vêm do arquivo, não da tela: só o id conta.
     const all = readElements()
     const saved = /** @type {any[]} */ (elements).map(e => all.find(x => x.id === e?.id)).filter(e => !!e)
-    const system = directorSystem({ lang: REPLY_LANGS[getLang()] ?? 'English', studio })
+    // Luta no Anime: as regras e o exemplo dela, e planos curtos quando a pessoa não escolheu o ritmo.
+    const fight = studio === 'anime' && isFight(idea)
+    if (fight && tempo === 'auto') tempo = 'fast'
+    const system = directorSystem({ lang: REPLY_LANGS[getLang()] ?? 'English', studio, fight })
     const photo = studio === 'ad' ? productPhoto(product) : null
     if (studio === 'clip') soundSource(song)
     const eyes = photo ? await agentBrain(EYES) : null
@@ -3525,7 +3529,7 @@ action(
       // Como o Carrossel: até 3 respostas, com os problemas da anterior de volta ao modelo (eval:director: 12 de 12 na 1ª ou 2ª).
       for (let tries = 1; ; tries++) {
         const answer = await askBrain(brain, system, prompt, { max: 3600, job })
-        const read = readDirector(answer, { seconds: Number(seconds), studio, ...(tries < 3 ? { spoken: SPOKEN[getLang()] } : { lenient: true }) })
+        const read = readDirector(answer, { seconds: Number(seconds), studio, fight, ...(tries < 3 ? { spoken: SPOKEN[getLang()] } : { lenient: true }) })
         if (read.refused) throw new Error(tr('This film will not be made: {0}', read.refused))
         if (read.plan) {
           writeLog(`Director: plan with ${read.plan.shots.length} shots in ${tries} tries (${brain.label}).`)
@@ -3812,17 +3816,58 @@ action('frames:director-orders', { name: 'director.orders', description: 'What h
   )
 })
 
+/**
+ * O filme montado com os cortes do studio (montage.mjs).
+ * @param {any} input a entrada de director.film @param {Entry[]} clips @param {string | undefined} audio a trilha, como o LoadAudio lê
+ * @param {CreateJob['run']} run @param {AbortSignal} signal
+ */
+async function editFilm(input, clips, audio, run, signal) {
+  const plan = await filmPlan({ ...input.cut.plan, studio: input.studio }, null)
+  if (plan.shots.length !== clips.length) throw new Error(tr('Invalid request.'))
+  const files = clips.map(e => e.file)
+  let text = ''
+  await run(measurePrompt(files), { onOutputs: o => (text = String(o.out?.text?.[0] ?? '')) })
+  const facts = readFacts(text, files.length)
+  if (!facts) throw new Error(tr('The engine finished without returning the video.'))
+  /** @type {{ shot: number, text: string, png: Uint8Array }[]} */
+  const captions = input.cut.captions ?? []
+  const wanted = Math.max(0, Number(input.song?.start) || 0)
+  const whole = Number(input.song?.length) || 0
+  const edit = cutFilm(plan, facts, {
+    calm: !!input.cut.calm,
+    captions,
+    seed: files.reduce((n, f) => (n * 31 + [...f].reduce((a, c) => a + c.charCodeAt(0), 0)) >>> 0, 7),
+    // O começo recua até a música dar para o filme inteiro, como na montagem simples.
+    music: audio ? seconds => (whole ? Math.min(wanted, Math.max(0, whole - seconds)) : wanted) : null,
+  })
+  /** @type {string[]} */
+  const layers = []
+  try {
+    for (const c of captions) layers.push(await uploadImage(c.png, 'frames_legenda', 5))
+    if (signal.aborted) throw new Error(tr('Generation canceled.'))
+    const { outputs, seconds } = await run(cutPrompt(files, edit, layers, audio))
+    const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
+    if (!video) throw new Error(tr('The engine finished without returning the video.'))
+    /** @type {Entry} */
+    const entry = { kind: 'video', file: video.filename, prompt: String(input.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: edit.width, height: edit.height, duration: Math.round(editSeconds(edit) * 10) / 10, model: [...new Set(clips.map(e => e.model))].join(' + '), seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40), cuts: cutsIn(edit) }
+    addHistory([entry])
+    return entry
+  } finally {
+    for (const l of layers) rmSync(path.join(inputDir, path.basename(l)), { force: true })
+  }
+}
+
 createAction(
   'frames:director-film',
   {
     name: 'director.film',
-    description: 'Join the shot videos of a film, in order, into one video (no re-encoding), with an optional song as the soundtrack.',
+    description: 'Make one video out of the shots of a film, in order, with an optional song as the soundtrack. cut: edit it (Anime and Short drama); without it, the shots are joined as they are.',
     risk: 'create',
     ui: true,
     args: ['...'],
-    input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject }, ['film', 'clips']),
+    input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, cut: obj({ plan: anyObject, calm: bool, captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
   },
-  async (input, { job: { run } }) => {
+  async (input, { job: { run, signal } }) => {
     const clips = (Array.isArray(input?.clips) ? input.clips : []).map((/** @type {unknown} */ f) => filmEntry(f, 'video'))
     if (clips.length < 2) throw new Error(tr('Invalid request.'))
     const kind = studioKind(input?.studio)
@@ -3836,11 +3881,18 @@ createAction(
       const head = mp4Info(readFileSync(outputFile(e.file)))
       return { file: e.file, width: head?.width ?? e.width, height: head?.height ?? e.height, duration: head?.seconds || Number(e.duration) || 0, audio: !!head?.audio, cloud: e.tool === 'cloud' }
     })
+    // A montagem (montage.mjs): o motor mede os planos, o app decide os cortes e o motor monta. Motor sem os nós (o ComfyUI de reserva,
+    // um Frames Engine antigo): os planos são juntados, e a entrada sem `cuts` diz isso à tela.
+    if (input?.cut && hasMontage(kind)) {
+      await boot()
+      if (canEdit(await framesNodesNow())) return await editFilm(input, clips, song?.audio, run, signal)
+    }
     const mixed = facts.some((/** @type {{ cloud: boolean }} */ f) => f.cloud)
     const { outputs, seconds } = await run(joinPrompt(mixed ? fitClips(facts) : facts.map((/** @type {{ file: string }} */ f) => f.file), song))
     const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
     if (!video) throw new Error(tr('The engine finished without returning the video.'))
-    const duration = length
+    // O tempo do arquivo, não o pedido: cada vídeo do Wan traz um quadro a mais.
+    const duration = Math.round(facts.reduce((/** @type {number} */ n, /** @type {{ duration: number }} */ f) => n + f.duration, 0) * 10) / 10
     /** @type {Entry} */
     const entry = { kind: 'video', file: video.filename, prompt: String(input?.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: clips[0].width, height: clips[0].height, duration, ...(mp4Size(video.filename)), model: [...new Set(clips.map((/** @type {Entry} */ e) => e.model))].join(' + '), seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40) }
     addHistory([entry])

@@ -41,6 +41,30 @@ Your films are listed under **Your projects** on the Studio page, with a picture
 
 A studio that films with a model you do not have yet says so, with the size and a **Download** button.
 
+## Editing
+
+In **Anime** and **Short drama** the film is edited, not only joined. FramesUI measures the motion and the sound of every shot and cuts from that. In the film panel, **How it is edited** has two choices:
+
+- **With cuts** (the default). The film gets shorter than the sum of its shots.
+- **Whole shots** joins them exactly as they were filmed.
+
+**Short drama.** The silence before and after each line goes away, the voice goes on over the face of the person who listens, long shots get a closer framing in the middle, the voices come to the same volume, and the film ends on a beat of black. **Captions** writes the exact words of the script while they are said; turn it off for a clean picture.
+
+**Anime.** The drawings are held the way hand-drawn anime holds them. In a fight, each shot can be a **Moment of the fight**, in the shot panel:
+
+| Moment | What the edit does |
+|---|---|
+| **Charge** | Power builds and the pose freezes for an instant |
+| **Strike** | The blow lands on an impact frame, a pause and a shake |
+| **Exchange of blows** | Up to three blows in a row, each from a side |
+| **Aftermath** | Slow and quiet, with the weight of the blow |
+
+The script picks the moments when your idea is a fight, and you can change them: the shots stay, only the film is assembled again. The sound effects are made by FramesUI, not taken from recordings.
+
+An impact frame is a quick black and white flash, at most one per second. **No flashes** keeps the pause and the shake without it: use it when people sensitive to flashing lights may watch.
+
+Editing needs Frames Engine 1.2.0 or later. With an older engine the shots are only joined, and the panel says so.
+
 ## Soundtrack
 
 On the desk, click the total in the timeline to open the film panel, then **Soundtrack**: pick a song from the History or an audio file, and where it starts. It covers the whole film. In a short drama it plays low under the voices. Changing it only assembles the film again; the shots stay.
@@ -143,7 +167,7 @@ FLUX.2 Klein, Wan 2.2 and Qwen3-VL are free to use commercially. LTX-2.3 is free
 
 ## Limits of the beta
 
-- Cinema, Anime and Ad have no sound of their own: add a soundtrack.
+- Cinema and Ad have no sound of their own, and Anime has only the effects of a fight: add a soundtrack.
 - In a short drama, one person speaks per shot, and now and then a word comes out wrong or someone walks out of the picture: film that shot again.
 - Up to 3 characters in the film and 2 in one shot. With more people in the same frame, faces drift.
 - The checking looks at the first and the last frame of each shot, not at every frame: a face can still change in the middle of a long move.

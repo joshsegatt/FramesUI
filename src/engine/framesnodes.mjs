@@ -5,8 +5,9 @@
 // - FramesCrop: o ImageCrop que o ComfyUI marcou como obsoleto, com as mesmas entradas, que não muda sem aviso.
 // - FramesLayerOnFrames: a camada do texto em cada quadro do vídeo do Carrossel, sem copiar o vídeo inteiro várias vezes.
 // - FramesSaveGIF: o GIF do app (encodeGif, byte a byte), sem mandar cada quadro para fora do motor como PNG.
+// - FramesMeasureShots e FramesEditFilm: a montagem do Studio (montage.mjs). Sem os dois, os planos são só juntados, como antes.
 
-export const FRAMES_NODES = /** @type {const} */ (['FramesCrop', 'FramesLayerOnFrames', 'FramesSaveGIF'])
+export const FRAMES_NODES = /** @type {const} */ (['FramesCrop', 'FramesLayerOnFrames', 'FramesSaveGIF', 'FramesMeasureShots', 'FramesEditFilm'])
 /** @typedef {typeof FRAMES_NODES[number]} FramesNode */
 
 /**
@@ -14,6 +15,9 @@ export const FRAMES_NODES = /** @type {const} */ (['FramesCrop', 'FramesLayerOnF
  * @param {Record<string, unknown>} known @returns {Set<FramesNode>}
  */
 export const framesNodes = known => new Set(FRAMES_NODES.filter(n => Object.hasOwn(known, n)))
+
+/** O motor monta o filme com os cortes do Studio? @param {Set<FramesNode>} has */
+export const canEdit = has => has.has('FramesMeasureShots') && has.has('FramesEditFilm')
 
 /**
  * Troca o ImageCrop pelo FramesCrop (as mesmas entradas e o mesmo recorte) quando o motor tem. Muda o pedido.

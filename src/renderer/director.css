@@ -221,6 +221,8 @@
 .desk-card {
   --card-w: 150px;
   display: grid;
+  /* Sem isto, um enquadramento de nome longo (russo, japonês) alargava a imagem para fora do cartão. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 8px;
   width: var(--card-w);
@@ -284,6 +286,13 @@
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.desk-card-head > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.desk-card-head > span:last-of-type {
+  flex: none;
 }
 .desk-card-head b {
   color: var(--text);

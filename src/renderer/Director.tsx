@@ -31,8 +31,10 @@ import {
 import { Studio, STUDIOS, type StudioKey } from './Studio'
 import { newRun, type Run } from './queue'
 import { CAMERAS, strayedBefore, dropShot, duplicateShot, editShot, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, filmsHere, settleOrders, shotCost, shotPictures } from '../engine/director.mjs'
+import { hasMontage } from '../engine/montage.mjs'
+import { captionLayers } from './captions'
 import { TEMPO_KEYS } from '../engine/set.mjs'
-import { AngleChip, CrewChip, Feelings, SetChip, TEMPO_NAMES, useCrew } from './StudioSet'
+import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, TEMPO_NAMES, useCrew } from './StudioSet'
 import { clean, usd } from './cloudkit'
 import { lineSeconds, songAt, studioOf } from '../engine/studios.mjs'
 import { ProductChip, SongChip, StudioNeeds, type Product } from './StudioExtras'
@@ -468,8 +470,14 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     const d = doc
     setError('')
     setMaking([mk(d.id, 'film')], true)
-    const e = await queued('video', tr('Director: film'), run => window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c), studio: d.plan.studio ?? 'cinema', ...(d.song ? { song: d.song } : {}) }))
-    if (e) patch(d.id, x => ({ ...x, film: e.file }))
+    // Anime e Drama curto: a montagem do studio, com as legendas desenhadas aqui, no tamanho do primeiro plano.
+    const cut = hasMontage(d.plan.studio) && !d.cut?.plain
+    const e = await queued('video', tr('Director: film'), async run => {
+      const first = history.find(x => x.file === d.clips[0])
+      const captions = cut && d.plan.studio === 'drama' && d.cut?.captions !== false && first ? await captionLayers(d.plan, first.width, first.height) : []
+      return window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c), studio: d.plan.studio ?? 'cinema', ...(d.song ? { song: d.song } : {}), ...(cut ? { cut: { plan: d.plan, calm: !!d.cut?.calm, captions } } : {}) })
+    })
+    if (e) patch(d.id, x => ({ ...x, film: e.file, uncut: cut && e.cuts === undefined }))
     if (e && work.doc?.id === d.id) setPick({ kind: 'film' })
     setMaking([mk(d.id, 'film')], false)
   }
@@ -1091,6 +1099,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   </div>
                 </div>
               )}
+              {kind === 'anime' && <FightBeat value={shot.s.fx} onPick={fx => change(x => editShot(x, shot.i, { fx }))} disabled={busy} />}
               <Feelings shot={shot.s} cast={plan.cast} onPick={feel => change(x => editShot(x, shot.i, { feel }))} disabled={busy} />
               <div className="desk-actions">
                 {castReady && !continues(plan, shot.i) && (
@@ -1214,6 +1223,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 disabled={busy}
                 warn={kind === 'clip' && doc.clips.some((c, i) => has(c) && plan.shots[i].sings) ? tr('The shots where someone sings will be filmed again.') : undefined}
               />
+              {(kind === 'anime' || kind === 'drama') && <CutPanel studio={kind} value={doc.cut ?? {}} onPick={cut => change(d => ({ ...d, cut, film: undefined, uncut: undefined }))} disabled={busy} uncut={doc.uncut} />}
               {kind === 'ad' && (
                 <>
                   <ProductChip value={doc.product ? { name: doc.product, title: tr('Change photo'), url: inputSrc(doc.product) } : null} onPick={p => (URL.revokeObjectURL(p.url), change(d => withProduct(d, { file: p.name })))} onError={setError} disabled={busy} />

@@ -95,6 +95,8 @@ export interface Entry {
   slide?: number
   /** Filme do Modo Diretor e o plano dele (folhas e lugares não têm plano). */
   director?: string
+  /** Filme montado com os cortes do studio: quantos ele tem. */
+  cuts?: number
   shot?: number
   /** O pedido pago que filmou o plano. */
   order?: string
@@ -515,6 +517,15 @@ export interface FilmShot {
   angle?: Angle
   feel?: Record<string, Feel>
   by?: string
+  /** Anime: o tempo da luta que o plano é (src/engine/montage.mjs). */
+  fx?: Fx
+}
+export type Fx = import('../engine/montage.mjs').Fx
+/** Como o filme é montado (Anime e Drama curto): plain junta os planos como saíram; captions false tira as legendas; calm tira os clarões. */
+export interface FilmCut {
+  plain?: boolean
+  captions?: boolean
+  calm?: boolean
 }
 export type Angle = import('../engine/set.mjs').Angle
 export type Feel = import('../engine/set.mjs').Feel
@@ -553,6 +564,9 @@ export interface FilmDoc {
   /** O pedido pago que cada plano espera (cloud): o vídeo chega depois, até com o app fechado no meio. */
   orders?: (string | null)[]
   film?: string
+  cut?: FilmCut
+  /** O motor deste PC não tem a montagem: o filme saiu com os planos só juntados. */
+  uncut?: boolean
   /** A foto do produto (Anúncio), na pasta de entrada do motor, e a música (o Clipe inteiro, ou a trilha dos outros). */
   product?: string
   song?: FilmSong | null
@@ -807,7 +821,7 @@ declare global {
   /** Confere o primeiro quadro (frame: elenco e lugar) ou o último quadro do vídeo (clip: o lugar). place: reprovou pelo lugar. */
   directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean } | null>
   directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; song?: FilmSong | null; seed?: number }): Promise<Entry>
-  directorFilm(run: string, input: { film: string; title: string; clips: string[]; studio?: StudioKind; song?: FilmSong | null }): Promise<Entry>
+  directorFilm(run: string, input: { film: string; title: string; clips: string[]; studio?: StudioKind; song?: FilmSong | null; cut?: { plan: FilmPlan; calm?: boolean; captions?: { shot: number; text: string; png: Uint8Array }[] } }): Promise<Entry>
   /** Filma um plano num modelo pago; volta quando o pedido foi aceito. cost: o preço que a pessoa viu, o teto. */
   directorCloud(input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; order: string; sheets: Record<string, string>; product?: string; pictures: Uint8Array[]; cost: number }): Promise<void>
   directorOrders(orders: string[]): Promise<Record<string, { state: 'making' | 'ready' | 'lost'; file?: string; pct?: number | null; paused?: string | null }>>

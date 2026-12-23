@@ -632,5 +632,138 @@
    "image viewer"
   ],
   "essentials_category": "Basics"
+ },
+ "FramesMeasureShots": {
+  "input": {
+   "required": {
+    "files": [
+     "STRING",
+     {
+      "tooltip": "A JSON list, such as [\"shot.mp4 [output]\"].",
+      "default": "[]",
+      "multiline": true
+     }
+    ]
+   },
+   "hidden": {
+    "prompt": [
+     "PROMPT"
+    ],
+    "extra_pnginfo": [
+     "EXTRA_PNGINFO"
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "files"
+   ],
+   "hidden": [
+    "prompt",
+    "extra_pnginfo"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "STRING"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "STRING"
+  ],
+  "output_tooltips": [
+   null
+  ],
+  "output_matchtypes": null,
+  "name": "FramesMeasureShots",
+  "display_name": "Measure Shots",
+  "description": "Measure the motion and the sound of each video, to plan the cuts of a film. The result is JSON.",
+  "python_module": "frames_nodes.nodes_frames",
+  "category": "Frames",
+  "output_node": true,
+  "deprecated": false,
+  "experimental": false,
+  "dev_only": false,
+  "api_node": false,
+  "price_badge": null,
+  "search_aliases": null,
+  "essentials_category": null,
+  "has_intermediate_output": false
+ },
+ "FramesEditFilm": {
+  "input": {
+   "required": {
+    "files": [
+     "STRING",
+     {
+      "tooltip": "A JSON list with the videos of the shots.",
+      "default": "[]",
+      "multiline": true
+     }
+    ],
+    "edit": [
+     "STRING",
+     {
+      "tooltip": "The edit, in JSON.",
+      "default": "{}",
+      "multiline": true
+     }
+    ],
+    "layers": [
+     "STRING",
+     {
+      "tooltip": "A JSON list of see-through pictures (captions).",
+      "default": "[]",
+      "multiline": true
+     }
+    ],
+    "music": [
+     "STRING",
+     {
+      "tooltip": "The soundtrack file, or nothing.",
+      "default": "",
+      "multiline": false
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "files",
+    "edit",
+    "layers",
+    "music"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "VIDEO"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "VIDEO"
+  ],
+  "output_tooltips": [
+   null
+  ],
+  "output_matchtypes": null,
+  "name": "FramesEditFilm",
+  "display_name": "Edit Film",
+  "description": "Make one film out of several videos, following an edit in JSON (frames_nodes/montage.py says each field).",
+  "python_module": "frames_nodes.nodes_frames",
+  "category": "Frames",
+  "output_node": false,
+  "deprecated": false,
+  "experimental": false,
+  "dev_only": false,
+  "api_node": false,
+  "price_badge": null,
+  "search_aliases": null,
+  "essentials_category": null,
+  "has_intermediate_output": false
  }
 }

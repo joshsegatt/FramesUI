@@ -81,9 +81,26 @@ export const studioKind = kind => (STUDIO_KINDS.includes(/** @type {any} */ (kin
 /** @param {unknown} kind */
 export const studioOf = kind => STUDIO_RULES[studioKind(kind)]
 
-/** Os campos que só um studio tem, no formato do roteiro. @param {StudioKind} kind */
-export const extraFields = kind =>
-  kind === 'drama'
+/**
+ * As regras de uma luta no Anime, só quando a ideia é uma luta: cada plano diz que tempo do golpe ele é (`fx`), e a montagem corta por
+ * isso (montage.mjs). É técnica de animação, sem obra nem personagem de ninguém.
+ */
+export const FIGHT_RULES = [
+  'This film is a fight. Each shot has "fx", the beat of the fight it shows: "charge" (someone gathers power in a pose, before a blow), "strike" (ONE blow lands), "clash" (two fighters trade blows or lock weapons), "aftermath" (stillness after the blow: dust, wind, someone breathing), or null for any other shot.',
+  'The fight has a rhythm: a "charge" comes right before a "strike", the film has 1 or 2 strikes, and the fight goes on until almost the end: at most 2 shots come after the last blow, and one of them is the "aftermath". Never put two strikes in a row with the same "size".',
+  'In a "strike" or "clash", "action" names who hits, with what, in which direction, and what it does to the other one or to the place (stone cracks, water splits, sparks fly). No blood and no wounds.',
+  'Fight shots are short, 2 or 3 seconds, and use "low", "high" or "dutch" angles. A "strike" is "medium" or "wide", so the whole blow is seen.',
+]
+/** Palavras de luta nos 8 idiomas. Arma sozinha não conta: um filme sobre um ferreiro não é uma luta. */
+const FIGHT = /(?<!\p{L})(fight|battl|duel|combat|showdown|versus|vs(?!\p{L})|lut(a|ar|am|ando|as|ou)(?!\p{L})|batalh|enfrent|pele(a|an|ar|ando)(?!\p{L})|luch|batall|bataille|se bat(tent)?(?!\p{L})|affront|kampf|kämpf|zweikampf|schlacht(?!\p{L})|(бой|боя|бою|боем|бои)(?!\p{L})|битв|дуэл|сраж|драк|дерут|поедин)|战斗|打斗|决斗|对决|交战|搏斗|戦[いうっわ]|戦闘|バトル|決闘|対決|闘[いう]/iu
+/** A ideia é uma luta? @param {unknown} idea */
+export const isFight = idea => FIGHT.test(String(idea ?? ''))
+
+/** Os campos que só um studio tem, no formato do roteiro. @param {StudioKind} kind @param {boolean} [fight] */
+export const extraFields = (kind, fight = false) =>
+  kind === 'anime' && fight
+    ? { member: '', shot: ', "fx": "charge|strike|clash|aftermath" or null' }
+    : kind === 'drama'
     ? { member: ', "voice": "<how they sound, in English>"', shot: ', "line": {"who": "<character id>", "text": "<the words, in the language of the story>"} or null' }
     : kind === 'ad'
       ? { member: '', shot: ', "product": true or false' }
@@ -109,11 +126,36 @@ const DRAMA_LINES = /** @type {Record<string, string[]>} */ ({
 
 /**
  * O exemplo de cada studio: o modelo pequeno copia o exemplo mais do que lê a regra, então cada um mostra os campos e o jeito dele. O do
- * Cinema é o de sempre (base). @param {StudioKind} kind @param {string} base o exemplo do Cinema, em JSON @param {string} [lang] idioma da resposta (as falas do Drama)
+ * Cinema é o de sempre (base). @param {StudioKind} kind @param {string} base o exemplo do Cinema, em JSON @param {string} [lang] idioma da resposta (as falas do Drama) @param {boolean} [fight] a ideia é uma luta (Anime)
  * @returns {{ about: string, json: string }}
  */
-export function exampleFor(kind, base, lang = 'English') {
+export function exampleFor(kind, base, lang = 'English', fight = false) {
   const said = DRAMA_LINES[lang] ?? DRAMA_LINES.English
+  if (kind === 'anime' && fight)
+    return {
+      about: 'English, 15 seconds',
+      json: JSON.stringify({
+        title: 'The Salt Bridge', logline: 'A bridge keeper faces the stone giant that wants to cross.', genre: 'action',
+        look: 'hand-drawn 2D anime film, bold ink lines, hard two-tone cel shading, deep indigo dusk against burning gold light, drifting embers, tense mood',
+        cast: [
+          { id: 'c1', name: 'Isao', look: 'a stubborn young bridge keeper of twenty', traits: { face: 'sharp long face, scar across the nose', skin: 'tanned skin', eyes: 'narrow amber eyes', hair: 'long tied-back white hair', body: 'lean and quick', hands: 'gray cloth wraps on both hands', outfit: 'short indigo coat with a red sash', feet: 'straw sandals', movement: 'low, sudden bursts' } },
+          { id: 'c2', name: 'Goro', look: 'a huge giant made of dark stone', traits: { face: 'square stone face without a mouth', skin: 'cracked dark gray stone', eyes: 'two glowing gold eyes', hair: 'moss instead of hair', body: 'three times taller than a person', hands: 'giant stone fists', outfit: 'a thick rope around the waist', feet: 'wide stone feet', movement: 'heavy, slow steps' } },
+        ],
+        places: [
+          { id: 'p1', name: 'Bridge', look: 'a long old stone bridge over a white salt lake at dusk, broken lanterns along the edge, gold light low on the horizon' },
+          { id: 'p2', name: 'Lake', look: 'a flat white salt lake that mirrors a dark indigo sky, thin water on the ground, gold embers in the air' },
+        ],
+        shots: [
+          shot([2, 'wide', 'tracking', ['c1', 'c2'], 'Goro swings a giant stone fist down at Isao, who slides under it as the stone bridge cracks', 'The giant attacks'], { angle: 'low', feel: null, fx: 'clash' }),
+          shot([2, 'medium', 'tracking', ['c1'], 'Isao is thrown backward and slides across the bridge, his sandals carving lines in the stone', 'He is losing'], { angle: 'dutch', feel: 'fear', fx: null }),
+          shot([2, 'extreme_close', 'static', ['c1'], 'The narrow amber eyes of Isao lock on the giant as gold light crosses them', 'He decides'], { angle: 'eye', feel: 'anger', fx: null }),
+          shot([2, 'medium', 'push_in', ['c1'], 'Isao crouches with one wrapped fist drawn back as gold light gathers around it', 'He gathers power'], { angle: 'low', feel: 'anger', fx: 'charge' }),
+          shot([2, 'wide', 'tracking', ['c1', 'c2'], 'Isao drives his glowing fist up into the chest of Goro and gold cracks burst across the stone', 'The blow'], { place: 'p2', angle: 'dutch', feel: null, fx: 'strike' }),
+          shot([2, 'medium', 'handheld', ['c2'], 'Goro falls backward and breaks apart as the thin salt water rises in a tall wall behind him', 'The giant falls'], { place: 'p2', angle: 'low', feel: null, fx: null }),
+          shot([3, 'wide', 'pull_out', ['c1'], 'Isao stands alone on the white salt lake as stone dust falls around him like snow', 'The bridge is safe'], { place: 'p2', angle: 'high', feel: null, fx: 'aftermath' }),
+        ],
+      }),
+    }
   if (kind === 'anime') {
     return {
       about: 'English, 15 seconds',
