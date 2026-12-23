@@ -157,6 +157,10 @@ One tool on every image of a folder: **Upscale**, **Remove background** or the s
 
 Optional: GPT Image, Gemini, FLUX, Seedream, Veo, Seedance and dozens more, on your own [OpenRouter](https://openrouter.ai) account. You see the price before each request and what each result cost. The key is encrypted by the system and cannot be used by outside agents or the command line, every request asks for providers that do not train on your data, and photos go without their location and camera data. FramesUI charges nothing on top. [How it works](https://joshsegatt.github.io/FramesUI/guide/paid-models).
 
+### Sound
+
+**Talking photo**: a photo and an audio become a video where the person speaks or sings it, with the lips following (LTX-2.3), up to 10 seconds at a time. **Music**: a whole song from a style and your lyrics, or an instrumental, from 10 seconds to 4 minutes (ACE-Step 1.5). Songs go to the History like the rest, and any of them can be sung by a photo. [How it works](https://joshsegatt.github.io/FramesUI/guide/sound).
+
 ### Carousel
 
 Instagram posts with up to 20 slides, from a topic to the files you upload, with 9 ready-made templates (quiet luxury, bold poster, Swiss grid, warm paper, vintage newspaper, grainy film, midnight tech, neo-brutalist and agency) or a style picked from the topic. The local text model plans the slides (the hook on the cover, layouts such as list, step by step, big number and comparison, a call to action at the end, a typeface for the topic, the caption and up to 5 hashtags); FLUX.2 Klein makes the pictures, all in the look of the cover you pick from 4 options, or as one continuous panorama across the slides; the local vision model checks each slide against the cover and remakes the one that looks different; and FramesUI writes the text on them with your brand kit (colors, typeface and logo), so the letters are always right and stay editable. You see the post as it shows on a phone, and export `01.jpg`, `02.jpg`… in 1080×1350 with the caption, in a folder or one `.zip`. Any slide can become a short silent video with LTX-2.3, with its text on every frame. Safety rules run on your computer: unsafe topics are declined, a photo of a person needs their consent, and every file carries the "made with AI" mark Instagram reads. [How it works](https://joshsegatt.github.io/FramesUI/guide/carousel).
@@ -231,9 +235,12 @@ npm run verify:lang  # goes through every language in the real app
 npm run verify:agent # the Agent in the real app: plan, confirm, run
 npm run verify:cloud    # paid models against a fake OpenRouter on this PC: key, price, double click, failures, closing the app
 npm run verify:batch    # a folder of images through Upscale, Remove background and Edit, stopping, closing and failing on the way
+npm run verify:sound    # a song, a photo that sings it, files from the computer and the refusals, in the real app
 npm run verify:carousel # brand kit, a 10-slide carousel with the look check, folder and .zip export, and a panorama, in the real app
 npm run eval:director # the script of 12 film ideas in 7 languages; with --film, one whole film through the engine
 npm run eval:agent   # how often the local model plans right (70 requests in 8 languages)
+npm run eval:lips    # how closely the lips follow the audio, against controls (-- --voices <folder of .wav>)
+npm run eval:music   # the songs: time, silence, clipping and how much of the lyrics is heard back
 npm run bench        # node editor performance with 315 nodes
 npm run dist         # Windows installer in release/ (publishes nothing)
 ```

@@ -67,3 +67,23 @@ export function lipScore(frames, loud) {
   }
   return { match: near.v, lag: near.lag, shifted: away.reduce((n, v) => n + v, 0) / away.length, talking: mean(true), silent: mean(false), faces: open.filter(o => o !== null).length / Math.max(1, open.length) }
 }
+
+/**
+ * Quanto da letra pedida aparece, na ordem, no que foi ouvido (eval:music): de 0 a 1, por palavra; em japonês e chinês, por letra.
+ * @param {string} lyrics @param {string} heard
+ */
+export function heardShare(lyrics, heard) {
+  const parts = (/** @type {string} */ t) => {
+    const clean = t.replace(/\[[^\]\n]*\]/g, ' ').toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').normalize('NFC')
+    return /[\u3040-\u30ff\u4e00-\u9fff]/.test(clean) ? [...clean].filter(c => /\p{L}/u.test(c)) : (clean.match(/[\p{L}\p{N}']+/gu) ?? [])
+  }
+  const [want, got] = [parts(lyrics), parts(heard)]
+  if (!want.length) return 0
+  let row = new Array(got.length + 1).fill(0)
+  for (const w of want) {
+    const next = [0]
+    got.forEach((g, j) => next.push(g === w ? row[j] + 1 : Math.max(row[j + 1], next[j])))
+    row = next
+  }
+  return row[got.length] / want.length
+}
