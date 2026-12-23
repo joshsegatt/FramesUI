@@ -65,6 +65,7 @@ export default defineConfig({
           { text: 'Upscale', link: '/guide/upscale' },
           { text: 'Remove background', link: '/guide/remove-background' },
           { text: 'Batch', link: '/guide/batch' },
+          { text: 'Sound', link: '/guide/sound' },
           { text: 'Expand', link: '/guide/expand' },
           { text: 'Relight', link: '/guide/relight' },
           { text: 'Video', link: '/guide/video' },

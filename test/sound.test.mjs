@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { lipScore, loudness, mouths } from '../src/engine/lips.mjs'
+import { heardShare, lipScore, loudness, mouths } from '../src/engine/lips.mjs'
 import { audioType, lyricsText, musicPrompt, tempoOf } from '../src/engine/music.mjs'
 import { SPEAK_DELAY, SPEAK_SECONDS, SPEAK_SIZES, speakPrompt, speakText } from '../src/engine/speak.mjs'
 import { filterEntries } from '../src/renderer/search.ts'
@@ -139,4 +139,12 @@ test('pedaço de arquivo: começo, fim, meio e pedidos que não servem', () => {
   assert.deepEqual(rangeOf('bytes=90-500', 100), { start: 90, end: 99 })
   for (const h of [null, '', 'bytes=-', 'bytes=100-', 'bytes=9-3', 'bytes=0-1,5-6', 'x']) assert.equal(rangeOf(h, 100), null)
   assert.equal(rangeOf('bytes=0-', 0), null)
+})
+
+test('a letra ouvida conta só o que aparece na ordem, sem acento nem seção', () => {
+  assert.equal(heardShare('[Verse]\nO café esfria', 'o cafe esfria na mesa'), 1)
+  assert.equal(heardShare('um dois três quatro', 'quatro três dois um'), 0.25)
+  assert.equal(heardShare('[Verse]\num dois', 'NONE'), 0)
+  assert.equal(heardShare('', 'qualquer coisa'), 0)
+  assert.equal(heardShare('夜の街', '夜の街を歩いて'), 1)
 })
