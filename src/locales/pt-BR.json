@@ -2018,5 +2018,6 @@
   "Drawing {0}: {1}": "Desenho {0}: {1}",
   "Choosing another drawing removes the video of this shot.": "Escolher outro desenho tira o vídeo deste plano.",
   "Who checks the Studio frames": "Quem confere os quadros do Studio",
-  "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "Nos nossos testes, acha o dobro de gente, mãos e armas a mais do que o Qwen3-VL 8B, então sobram menos quadros ruins no filme. Não escreve textos."
+  "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "Nos nossos testes, acha o dobro de gente, mãos e armas a mais do que o Qwen3-VL 8B, então sobram menos quadros ruins no filme. Não escreve textos.",
+  "Your computer can film this studio with a better model: cleaner bodies and blows, in less time ({0}).": "Seu computador pode filmar este studio com um modelo melhor: corpos e golpes mais limpos, em menos tempo ({0})."
 }

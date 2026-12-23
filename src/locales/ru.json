@@ -2104,5 +2104,6 @@
   "Drawing {0}: {1}": "Рисунок {0}: {1}",
   "Choosing another drawing removes the video of this shot.": "Выбор другого рисунка удалит видео этого кадра.",
   "Who checks the Studio frames": "Кто проверяет кадры Studio",
-  "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "В наших тестах находит вдвое больше лишних людей, рук и оружия, чем Qwen3-VL 8B, поэтому в фильме остаётся меньше плохих кадров. Тексты не пишет."
+  "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "В наших тестах находит вдвое больше лишних людей, рук и оружия, чем Qwen3-VL 8B, поэтому в фильме остаётся меньше плохих кадров. Тексты не пишет.",
+  "Your computer can film this studio with a better model: cleaner bodies and blows, in less time ({0}).": "Ваш компьютер может снимать в этой студии с лучшей моделью: более чистые тела и удары, за меньшее время ({0})."
 }

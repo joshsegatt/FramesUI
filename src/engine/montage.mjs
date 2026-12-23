@@ -13,7 +13,8 @@
 /** @typedef {'charge' | 'strike' | 'clash' | 'aftermath'} Fx */
 /** @typedef {import('./director.mjs').FilmPlan} FilmPlan */
 /** @typedef {import('./director.mjs').Shot} Shot */
-/** @typedef {{ fps: number, frames: number, width: number, height: number, motion: number[], focus: [number, number][], sound: number[] | null }} ShotFacts */
+/** @typedef {{ fps: number, frames: number, width: number, height: number, motion: number[], focus: [number, number][], sound: number[] | null, contact?: number }} ShotFacts */
+/** contact: o quadro do contato, quando quem filmou o sabe (camera.mjs): ali há um desenho limpo, e não o borrão do movimento. */
 /** @typedef {{ src: number, from: number, to: number, n: number, hold?: number, zoom?: [number, number], at?: [number, number], shake?: [number, number], flash?: 'ink' | 'invert' | 'white' | 'black', lines?: number, grade?: number, fade?: 'in' | 'out' }} Step */
 /** @typedef {{ kind: 'whoosh' | 'hit' | 'charge' | 'tail' | 'glint' | 'low' | 'wind' | 'room', at: number, seconds: number, gain: number }} Effect */
 /** @typedef {{ src: number, at: number, from: number, seconds: number, gain: number, in: number, out: number }} Sound */
@@ -80,6 +81,12 @@ export function pauseIn(sound, from, to) {
   return r3(best.t)
 }
 
+/** O quadro em que o golpe chega, na metade que vai até o contato: o maior movimento, sem os primeiros quadros. @param {number[]} motion @param {number} contact */
+export function landsAt(motion, contact) {
+  let best = Math.min(contact, 6)
+  for (let i = best; i <= contact; i++) if ((motion[i] ?? 0) > (motion[best] ?? 0)) best = i
+  return best
+}
 /**
  * O golpe: o quadro em que mais coisa se mexe, longe das pontas (o começo de um vídeo às vezes salta). Devolve o quadro e onde ele é.
  * @param {ShotFacts} f @returns {{ frame: number, at: [number, number] }}
@@ -90,6 +97,7 @@ export function contactOf(f) {
   const [a, b] = [Math.floor(n * 0.2), Math.max(Math.floor(n * 0.2), Math.floor(n * 0.85) - 1)]
   let frame = a
   for (let i = a; i <= b; i++) if (smooth[i] > smooth[frame]) frame = i
+  if (f.contact !== undefined) frame = f.contact
   const near = f.focus.slice(Math.max(0, frame - 2), frame + 3)
   return { frame, at: [r3(clamp(median(near.map(p => p[0])), 0.15, 0.85)), r3(clamp(median(near.map(p => p[1])), 0.15, 0.85))] }
 }
@@ -171,8 +179,10 @@ export function cutFilm(plan, facts, o = {}) {
   if (facts.length !== plan.shots.length || facts.length < 2) throw new Error('The montage needs the measures of every shot.')
   // O tamanho e o ritmo são os do primeiro plano; o que veio noutro tamanho é cortado para caber.
   const base = facts[0]
+  // O anime filmado a 16 quadros por segundo é montado a 24: as pausas e a tremida são contadas em quadros de 24.
+  const fps = plan.studio === 'anime' ? Math.max(24, Math.round(base.fps)) : Math.round(base.fps)
   /** @type {Edit} */
-  const edit = { fps: Math.round(base.fps), width: base.width - (base.width % 2), height: base.height - (base.height % 2), seed: (o.seed ?? 0) >>> 0, steps: [], captions: [], sounds: [], effects: [] }
+  const edit = { fps, width: base.width - (base.width % 2), height: base.height - (base.height % 2), seed: (o.seed ?? 0) >>> 0, steps: [], captions: [], sounds: [], effects: [] }
   if (plan.studio === 'drama') dramaCut(plan, facts, edit, o)
   else animeCut(plan, facts, edit, o)
   if (o.music) edit.music = { start: r3(Math.max(0, o.music(editSeconds(edit)))), gain: plan.studio === 'drama' ? 0.42 : 0.75, under: plan.studio === 'drama' ? 0.38 : 0.7 }
@@ -294,7 +304,9 @@ function animeCut(plan, facts, edit, o) {
     const sec = (/** @type {number} */ frame) => r3(clamp(frame, 0, f.frames - 1) / f.fps)
     const grade = 0.6
     const step = (/** @type {Omit<Step, 'src'>} */ x) => {
-      edit.steps.push({ src: i, grade, ...x })
+      // Filmado a 16 por segundo, o desenho já anda em quadros segurados; segurar outra vez dava engasgo.
+      const { hold, ...rest } = x
+      edit.steps.push({ src: i, grade, ...rest, ...(hold && f.fps > 16 ? { hold } : {}) })
       at += x.n
     }
     // O som do próprio vídeo (plano filmado num modelo pago) entra baixo, só onde ele corre no tempo dele.
@@ -317,7 +329,32 @@ function animeCut(plan, facts, edit, o) {
       const push = o.calm ? 0.012 : 0.03
       step({ from: sec(c.frame + 1), to: sec(c.frame + 1), n: big ? 7 : 4, at: c.at, zoom: [1.1, 1.08], shake: [r3(side * push), r3(push * 0.7)], ...(big ? { lines: 0.5 } : {}) })
     }
-    if (s.fx === 'charge') {
+    if (f.contact !== undefined && (s.fx === 'strike' || s.fx === 'clash')) {
+      // O golpe inteiro, com o contato num desenho limpo: a corrida no tempo dela, um instante parado no contato e a queda, sem segurar
+      // desenhos no meio: o movimento já é bom, e segurar o quadro inteiro parecia engasgo.
+      const c = contactOf(f)
+      const strike = s.fx === 'strike'
+      // O modelo acerta antes do fim da metade (perto do quadro 18 dos 32) e o resto é só o brilho aceso: a corrida vai até onde o
+      // movimento é maior, e dali o corte cai no desenho limpo do contato.
+      const lands = landsAt(f.motion, c.frame)
+      const run = Math.min(sec(lands) - start, strike ? 0.9 : 0.6)
+      const from = r3(sec(lands) - run)
+      hear('whoosh', now() + run - 0.22, 0.34, 0.4)
+      own(from, frames(run))
+      step({ from, to: sec(lands), n: frames(run), zoom: [1, 1.05], at: c.at })
+      hear('hit', now(), 0.7, strike ? 0.95 : 0.75)
+      const flash = !o.calm && at / fps - flashed >= FLASH_GAP
+      if (flash) {
+        flashed = at / fps
+        step({ from: sec(c.frame), to: sec(c.frame), n: 2, flash: 'ink', at: c.at, zoom: [1.1, 1.1], lines: 0.5 })
+      }
+      const push = o.calm ? 0.01 : 0.024
+      step({ from: sec(c.frame), to: sec(c.frame), n: strike ? 6 : 3, at: c.at, zoom: [1.08, 1.06], shake: [r3((i % 2 ? -1 : 1) * push), r3(push * 0.7)] })
+      const rest = Math.min(end - sec(c.frame), strike ? 1.3 : 0.8)
+      own(sec(c.frame), frames(rest))
+      hear('tail', now() + 0.1, 1.6, strike ? 0.35 : 0.2)
+      step({ from: sec(c.frame), to: r3(sec(c.frame) + rest), n: frames(rest), zoom: [1.06, 1], at: c.at })
+    } else if (s.fx === 'charge') {
       // A carga: anda em desenhos de 2 quadros, para na pose e a câmera chega perto; o brilho avisa que o golpe vem.
       const n = frames(Math.min(1.1, end - start))
       own(start, n)

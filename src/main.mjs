@@ -13,6 +13,8 @@ import { isLinkPage, LINK_FOLDERS, LINK_HOSTS, peekFile, folderOf, readLink } fr
 import { speedometer } from './engine/speed.mjs'
 import { BATCH_TOOLS, fits, imageSize, isCut, MAX_FILE, MIN_FREE_GB, parseBatch, planItems, runBatch, scanFolder, StopBatch } from './engine/batch.mjs'
 import { VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
+import { beforeText, blowTexts, CAMERA_DOWNLOAD, CAMERA_FILES, CAMERA_LABEL, cameraFits, cameraPrompt, canFilm, isBlow } from './engine/camera.mjs'
+import { canShoot, CINEMA_DOWNLOAD, CINEMA_FILES, CINEMA_LABEL, cinemaCaption, cinemaPrompt } from './engine/cinema.mjs'
 import { cleanPicture, CLOUD, imageBody, mediaType, videoBody } from './engine/cloud.mjs'
 import { createCloud } from './engine/cloudhost.mjs'
 import { ACCOUNT, createAccount } from './engine/account.mjs'
@@ -1789,7 +1791,7 @@ async function imageCheckpoints(url) {
   const list = await loadTemplates().catch(() => [])
   return (await checkpoints(url)).filter(file => {
     // O SAM da seleção do Editar e o leitor de pose moram em checkpoints, mas não geram imagem.
-    if ([PICK_MODEL.name, ...READER_FILES].includes(path.basename(file))) return false
+    if ([PICK_MODEL.name, ...READER_FILES, ...[...CAMERA_FILES, ...CINEMA_FILES].map(f => f.name)].includes(path.basename(file))) return false
     const users = list.filter(t => t.models.some(m => m.directory === 'checkpoints' && m.name === path.basename(file)))
     return !users.length || users.some(t => t.area === 'Image')
   })
@@ -2008,7 +2010,8 @@ action(
   // com o nome deles e o endereço da lista do app.
   const own = textDownload(name)
   const guided = controlOf(name)
-  const t = own ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: own.size, models: [{ name: own.file, url: own.url, directory: 'text_encoders' }] })) : name === PICK_TOOL ? /** @type {Template} */ (/** @type {unknown} */ ({ name: PICK_TOOL, size: PICK_SIZE, models: [PICK_MODEL] })) : guided ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: 0, models: controlFiles(guided) })) : (await loadTemplates()).find(x => x.name === name)
+  const camera = name === CAMERA_DOWNLOAD ? CAMERA_FILES : name === CINEMA_DOWNLOAD ? CINEMA_FILES : null
+  const t = camera ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: 0, models: camera })) : own ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: own.size, models: [{ name: own.file, url: own.url, directory: 'text_encoders' }] })) : name === PICK_TOOL ? /** @type {Template} */ (/** @type {unknown} */ ({ name: PICK_TOOL, size: PICK_SIZE, models: [PICK_MODEL] })) : guided ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: 0, models: controlFiles(guided) })) : (await loadTemplates()).find(x => x.name === name)
   if (!t) throw new Error(tr('Template not found.'))
   if (downloads.has(name)) return
   const ctrl = new AbortController()
@@ -3402,6 +3405,22 @@ action(
 const filmsDir = path.join(data, 'films')
 /** O fluxo pronto que filma os planos de cada studio. @param {import('./engine/studios.mjs').StudioKind} kind */
 const filmTemplate = kind => ({ wan: VIDEO_TEMPLATE, talk: CAROUSEL_VIDEO, song: SPEAK_TEMPLATE })[studioOf(kind).film]
+/**
+ * A câmera boa de um studio sem som: a do Anime (camera.mjs) ou a do Cinema e do Anúncio (cinema.mjs). Se cabe neste PC e quanto falta
+ * baixar. null: o studio não tem uma, ou o motor não tem os nós.
+ * @param {import('./engine/studios.mjs').StudioKind} kind @returns {Promise<{ name: string, fits: boolean, missing: number, size: number } | null>}
+ */
+async function cameraInfo(kind) {
+  if (studioOf(kind).film !== 'wan') return null
+  await boot()
+  const anime = kind === 'anime'
+  if (!(anime ? canFilm : canShoot)(await knownNodes())) return null
+  const files = anime ? CAMERA_FILES : CINEMA_FILES
+  const have = await installed(files.map(f => f.directory))
+  const left = files.filter(f => !have.get(f.directory)?.has(f.name))
+  return {
+    name: anime ? CAMERA_DOWNLOAD : CINEMA_DOWNLOAD, fits: cameraFits(simulatedCard(readSettings().vramGb ?? 0, process.env.FRAMES_VRAM_GB).vramGb, Math.round(os.totalmem() / 2 ** 30)), missing: left.length, size: left.reduce((n, f) => n + f.size, 0) }
+}
 /** A foto do produto do Anúncio, já na pasta de entrada do motor. @param {unknown} name */
 function productPhoto(name) {
   const file = path.basename(String(name ?? ''))
@@ -3739,14 +3758,77 @@ async function soundShot(input, plan, run) {
   return entry
 }
 
+/**
+ * O plano do Anime na câmera boa (camera.mjs). Num golpe, antes sai o desenho do instante anterior, feito sobre o quadro do storyboard,
+ * que é o contato; ele só serve de começo do vídeo, e não fica.
+ * @param {any} input @param {import('./engine/director.mjs').FilmPlan} plan @param {CreateJob['run']} run
+ */
+async function cameraShot(input, plan, run) {
+  const n = Number(input.shot)
+  const shot = plan.shots[n]
+  if (!shot) throw new Error(tr('Invalid request.'))
+  const frame = filmEntry(input.frame, 'image')
+  const format = filmFormat(input?.format)
+  const seed = seedOf(input?.seed)
+  const image = `${frame.file} [output]`
+  const blow = isBlow(plan, n) && !(await editInfo())?.missing
+  let before = ''
+  let drawn = 0
+  try {
+    if (blow) {
+      const [width, height] = filmSize(format)
+      const still = stillPrompt({ text: beforeText(plan, shot), encoder: (await editFiles()).encoder, seed, width, height, refs: [{ image, width: frame.width, height: frame.height, kind: 'character' }] })
+      const made = await run(withFramesCrop(still, await framesNodesNow()))
+      before = made.outputs.find(o => o.type === 'output' && !o.subfolder)?.filename ?? ''
+      if (!before) throw new Error(tr('The engine finished without returning an image.'))
+      drawn = made.seconds
+    }
+    const texts = before ? blowTexts(plan, shot) : [motionText(plan, shot)]
+    const built = cameraPrompt({ frame: image, ...(before ? { before: `${before} [output]` } : {}), texts, avoid: DRIFT_NEGATIVE, format, seconds: shot.seconds, seed })
+    const { outputs, seconds } = await run(built.prompt)
+    const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
+    if (!video) throw new Error(tr('The engine finished without returning the video.'))
+    /** @type {Entry} */
+    const entry = { kind: 'video', file: video.filename, prompt: texts.join(' '), seed, steps: 4, cfg: 1, width: built.width, height: built.height, duration: built.seconds, model: CAMERA_LABEL, seconds: seconds + drawn, at: Date.now(), graph: built.prompt, engine: engineNow(), startImage: `${frame.file}`, director: String(input.film).slice(0, 40), shot: n, ...(built.contact ? { contact: built.contact } : {}) }
+    addHistory([entry])
+    return entry
+  } finally {
+    if (before) rmSync(outputFile(before), { force: true })
+  }
+}
+
+/** O plano do Cinema e do Anúncio na câmera boa (cinema.mjs). @param {any} input @param {import('./engine/director.mjs').FilmPlan} plan @param {CreateJob['run']} run */
+async function cinemaShot(input, plan, run) {
+  const n = Number(input.shot)
+  const shot = plan.shots[n]
+  if (!shot) throw new Error(tr('Invalid request.'))
+  const frame = filmEntry(input.frame, 'image')
+  const seed = seedOf(input?.seed)
+  const caption = cinemaCaption(plan, shot)
+  const built = cinemaPrompt({ frame: `${frame.file} [output]`, caption, format: filmFormat(input?.format), seconds: shot.seconds, seed })
+  const { outputs, seconds } = await run(built.prompt)
+  const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
+  if (!video) throw new Error(tr('The engine finished without returning the video.'))
+  /** @type {Entry} */
+  const entry = { kind: 'video', file: video.filename, prompt: motionText(plan, shot), seed, steps: 8, cfg: 1, width: built.width, height: built.height, duration: built.seconds, model: CINEMA_LABEL, seconds, at: Date.now(), graph: built.prompt, engine: engineNow(), startImage: `${frame.file}`, director: String(input.film).slice(0, 40), shot: n }
+  addHistory([entry])
+  return entry
+}
+
 /** O que falta baixar para filmar num studio. */
-action('frames:director-needs', { name: 'director.needs', description: 'Whether the video model of a studio is installed, and its size.', risk: 'read', ui: true, args: ['...'], input: obj({ studio: oneOf(STUDIO_KINDS) }, ['studio']) }, ({ studio }) => toolInfo(filmTemplate(studioKind(studio))))
+action('frames:director-needs', { name: 'director.needs', description: 'Whether the video model of a studio is installed, and its size.', risk: 'read', ui: true, args: ['...'], input: obj({ studio: oneOf(STUDIO_KINDS) }, ['studio']) }, async ({ studio }) => {
+  const info = await toolInfo(filmTemplate(studioKind(studio)))
+  // Nos PCs em que ela cabe há uma câmera melhor; com a comum já no PC, ela é um convite, e não uma falta.
+  const camera = await cameraInfo(studioKind(studio))
+  if (!camera?.fits) return info
+  return { template: camera.name, size: camera.size, missing: camera.missing, better: !!info && !info.missing }
+})
 
 createAction(
   'frames:director-clip',
   {
     name: 'director.clip',
-    description: 'Turn the first frame of a shot into its video: Wan 2.2 5B without sound, or LTX-2.3 with the line spoken (short drama) or with its part of the song (music clip).',
+    description: 'Turn the first frame of a shot into its video: FastPAN2 or Wan 2.2 14B (anime) without sound when they are installed and fit the card, else Wan 2.2 5B; LTX-2.3 with the line spoken (short drama) or with its part of the song (music clip).',
     risk: 'create',
     ui: true,
     args: ['...'],
@@ -3758,6 +3840,8 @@ createAction(
     const plan = await filmPlan(input.plan, english)
     const { film } = studioOf(plan.studio)
     if (film !== 'wan') return soundShot(input, plan, run)
+    const camera = await cameraInfo(studioKind(plan.studio))
+    if (camera?.fits && !camera.missing) return plan.studio === 'anime' ? cameraShot(input, plan, run) : cinemaShot(input, plan, run)
     const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
     if (!t) throw new Error(tr('The video workflow did not come with the installed engine.'))
     const have = await installed(t.models.map(m => m.directory))
@@ -3844,8 +3928,10 @@ async function editFilm(input, clips, audio, run, signal) {
   const files = clips.map(e => e.file)
   let text = ''
   await run(measurePrompt(files), { onOutputs: o => (text = String(o.out?.text?.[0] ?? '')) })
-  const facts = readFacts(text, files.length)
-  if (!facts) throw new Error(tr('The engine finished without returning the video.'))
+  const measured = readFacts(text, files.length)
+  if (!measured) throw new Error(tr('The engine finished without returning the video.'))
+  // Golpe filmado na câmera do Anime: o quadro do contato se sabe, não se adivinha pelo movimento.
+  const facts = measured.map((f, i) => (Number.isInteger(clips[i].contact) && Number(clips[i].contact) < f.frames - 1 ? { ...f, contact: Number(clips[i].contact) } : f))
   /** @type {{ shot: number, text: string, png: Uint8Array }[]} */
   const captions = input.cut.captions ?? []
   const wanted = Math.max(0, Number(input.song?.start) || 0)
@@ -3904,7 +3990,8 @@ createAction(
       await boot()
       if (canEdit(await framesNodesNow())) return await editFilm(input, clips, song?.audio, run, signal)
     }
-    const mixed = facts.some((/** @type {{ cloud: boolean }} */ f) => f.cloud)
+    // Um filme começado com uma câmera e terminado com outra também tem tamanhos diferentes.
+    const mixed = facts.some((/** @type {{ cloud: boolean, width: number, height: number }} */ f) => f.cloud || f.width !== facts[0].width || f.height !== facts[0].height)
     const { outputs, seconds } = await run(joinPrompt(mixed ? fitClips(facts) : facts.map((/** @type {{ file: string }} */ f) => f.file), song))
     const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
     if (!video) throw new Error(tr('The engine finished without returning the video.'))

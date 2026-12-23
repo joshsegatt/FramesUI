@@ -1975,5 +1975,6 @@
   "Drawing {0}: {1}": "絵 {0}: {1}",
   "Choosing another drawing removes the video of this shot.": "別の絵を選ぶと、このショットの動画は外れます。",
   "Who checks the Studio frames": "Studio の絵を確認するモデル",
-  "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "テストでは、余分な人物・手・武器を Qwen3-VL 8B の2倍見つけたため、映画に残る悪い絵が減ります。文章は書きません。"
+  "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "テストでは、余分な人物・手・武器を Qwen3-VL 8B の2倍見つけたため、映画に残る悪い絵が減ります。文章は書きません。",
+  "Your computer can film this studio with a better model: cleaner bodies and blows, in less time ({0}).": "このパソコンなら、より良いモデルでこのスタジオを撮影できます。体や打撃がきれいになり、時間も短くなります（{0}）。"
 }

@@ -97,6 +97,8 @@ export interface Entry {
   director?: string
   /** Filme montado com os cortes do studio: quantos ele tem. */
   cuts?: number
+  /** Golpe do Anime: o quadro do vídeo em que ele acerta. */
+  contact?: number
   shot?: number
   /** O pedido pago que filmou o plano. */
   order?: string
@@ -818,7 +820,7 @@ declare global {
   /** elements: os escolhidos com @ (só o id conta: o resto vem do arquivo). */
   directorPlan(input: { idea: string; format: FilmFormat; seconds: number; elements?: { id: string }[]; studio?: StudioKind; product?: string; song?: FilmSong; tempo?: Tempo; set?: FilmSet }): Promise<FilmPlan>
   /** O modelo de vídeo do studio: o tamanho e quantos arquivos faltam. */
-  directorNeeds(input: { studio: StudioKind }): Promise<{ template: string; size: number; missing: number } | null>
+  directorNeeds(input: { studio: StudioKind }): Promise<{ template: string; size: number; missing: number; better?: boolean } | null>
   /** Folha (id), lugar (id) ou primeiro quadro de um plano (shot), na fila; from: o vídeo do plano anterior, que continua neste. */
   directorStill(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; id?: string; shot?: number; sheets?: Record<string, string>; from?: string; product?: string; seed?: number }): Promise<Entry>
   /** O quadro conferido contra as folhas pelo modelo que vê; null sem modelo que vê no PC. */
