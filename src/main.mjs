@@ -601,7 +601,7 @@ let turn = Promise.resolve()
  * O que um pedido na fila recebe. run: entrega o grafo ao motor; english: o texto em inglês para o modelo; improve: o pedido
  * reescrito para o modelo (Melhorar o pedido, já em inglês), ou null quando está desligado, a família não foi medida ou não deu;
  * see: pergunta ao melhor modelo que enxerga (EYES) sobre imagens, dentro do mesmo cancelar (null se não há nenhum no PC).
- * @typedef {{ run: (graph: Record<string, unknown>, opts?: { kinds?: string[] }) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, improve: (text: string, template: string, style?: string) => Promise<string | null>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number }[], max?: number, ev?: Record<string, unknown>) => Promise<string | null>, signal: AbortSignal }} CreateJob
+ * @typedef {{ run: (graph: Record<string, unknown>, opts?: { kinds?: string[] }) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, improve: (text: string, template: string, style?: string) => Promise<string | null>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number, frame?: number }[], max?: number, ev?: Record<string, unknown>) => Promise<string | null>, signal: AbortSignal }} CreateJob
  */
 /**
  * Geração das abas Imagem e Vídeo. Quem enfileira é o motor (um por vez, na ordem); cada pedido tem o id da interface e avisa
@@ -3041,7 +3041,7 @@ async function videoReady() {
  * Pergunta ao modelo de texto local pelo motor, com as imagens que ele olha, e devolve a resposta inteira. Enquanto ele escreve,
  * live recebe o texto até ali (a tela mostra ao vivo).
  * @param {{ name: string, type: string }} brain @param {string} system @param {string} prompt
- * @param {{ images?: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number }[], max?: number, job: { signal: AbortSignal, queued: (id: string) => void }, live?: (text: string) => void }} opts
+ * @param {{ images?: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number, frame?: number }[], max?: number, job: { signal: AbortSignal, queued: (id: string) => void }, live?: (text: string) => void }} opts
  */
 async function askBrain(brain, system, prompt, { images = [], max, job, live }) {
   if (!engine) throw new Error(tr('The engine is not running.'))
@@ -3636,8 +3636,11 @@ action(
       /** @type {{ ok: boolean, why: string, place?: boolean, product?: boolean, gone?: boolean } | null} */
       let read = null
       if (gone) {
-        const there = readStaysCheck(await askBrain(eyes, checkStaysSystem, checkStaysPrompt, { images: [seen], max: 80, job }))
-        if (there) read = there.ok ? there : { ...there, gone: true }
+        const look = async (/** @type {number} */ frame) => readStaysCheck(await askBrain(eyes, checkStaysSystem, checkStaysPrompt, { images: [{ ...seen, frame }], max: 80, job }))
+        const there = await look(LAST_FRAME)
+        // Close de uma mão já começa sem rosto: só conta como saída quem estava no primeiro quadro.
+        if (there?.ok) read = there
+        else if (there && (await look(0))?.ok) read = { ...there, gone: true }
       }
       if (photo) {
         const item = readProductCheck(await askBrain(eyes, checkProductSystem, checkProductPrompt, { images: [{ file: photo.image, folder: 'input', mp: 0.5 }, seen], max: 120, job }))
