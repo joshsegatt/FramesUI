@@ -196,7 +196,7 @@ try {
 
   // Recusas: o motivo na tela, um pedido só, e nada no Histórico.
   s.wait = 0
-  for (const [answer, re] of /** @type {[string, RegExp][]} */ ([['credito', /Falta crédito/], ['regras', /regras de conteúdo/], ['lixo', /sem uma imagem/], ['queda', /Não foi possível falar/]])) {
+  for (const [answer, re] of /** @type {[string, RegExp][]} */ ([['credito', /Falta crédito/], ['regras', /regras de conteúdo/], ['lixo', /sem uma imagem/], ['queda', /caiu antes da resposta/]])) {
     s.answer = answer
     const before = paid().length
     await click('[data-cloud-go]')
