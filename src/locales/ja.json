@@ -1891,5 +1891,7 @@
   "The shots where someone sings will be filmed again.": "歌っているショットは撮り直しになります。",
   "Images you paid for are still being made. If you close now, they are lost.": "支払い済みの画像をまだ作成中です。今閉じると失われます。",
   "Close anyway": "それでも閉じる",
-  "Keep open": "開いたままにする"
+  "Keep open": "開いたままにする",
+  "Not the product in the photo: {0}": "写真の商品と違います: {0}",
+  "The person leaves the picture before the end": "人物が最後まで画面に残りません"
 }

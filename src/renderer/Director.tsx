@@ -289,14 +289,14 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     if (e) patch(d.id, x => ({ ...x, frames: setAt(x.frames, i, e.file), odd: setAt(x.odd, i, null), clips: setAt(x.clips, i, null), film: undefined }))
     setMaking([key], false)
     const shot = d.plan.shots[i]
-    if (!e || ![...shot.cast, shot.place].some(id => d.sheets[id])) return
+    if (!e || (![...shot.cast, shot.place].some(id => d.sheets[id]) && !(shot.product && d.product))) return
     try {
       setMaking([key], true)
-      const check = await window.api.directorCheck({ plan: d.plan, shot: i, frame: e.file, sheets: d.sheets })
+      const check = await window.api.directorCheck({ plan: d.plan, shot: i, frame: e.file, sheets: d.sheets, ...(d.product ? { product: d.product } : {}) })
       setMaking([key], false)
       if (check?.ok !== false) return
       if (retry && docNow(d.id)?.frames[i] === e.file) return makeFrame(d, i, newSeed(), false)
-      patch(d.id, x => (x.frames[i] === e.file ? { ...x, odd: setAt(x.odd, i, check.place ? tr('Not in the place: {0}', check.why) : check.why || tr('Does not match the cast')) } : x))
+      patch(d.id, x => (x.frames[i] === e.file ? { ...x, odd: setAt(x.odd, i, check.place ? tr('Not in the place: {0}', check.why) : check.product ? tr('Not the product in the photo: {0}', check.why) : check.why || tr('Does not match the cast')) } : x))
     } catch (err) {
       setMaking([key], false)
       setError(message(err))
@@ -346,10 +346,10 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           if (!e) break
           // O plano seguinte que continua este começava no último quadro do vídeo de antes: sai, para ser feito de novo.
           patch(id, x => (x.plan.shots[i].after === 'continue' && i + 1 < x.clips.length ? { ...x, clips: setAt(setAt(x.clips, i, e.file), i + 1, null), frames: setAt(x.frames, i + 1, null), film: undefined } : { ...x, clips: setAt(x.clips, i, e.file), film: undefined }))
-          const check = d.sheets[d.plan.shots[i].place] ? await window.api.directorCheck({ plan: d.plan, shot: i, clip: e.file, sheets: d.sheets }).catch(() => null) : null
+          const check = d.sheets[d.plan.shots[i].place] || d.plan.shots[i].cast.length ? await window.api.directorCheck({ plan: d.plan, shot: i, clip: e.file, sheets: d.sheets }).catch(() => null) : null
           if (check?.ok !== false || docNow(id)?.clips[i] !== e.file) break
           if (attempt === 1)
-            patch(id, x => (x.clips[i] === e.file ? { ...x, odd: setAt(x.odd, i, tr('The video leaves the place: {0}', check.why)), strayed: setAt(x.strayed ?? x.clips.map(() => null), i, e.file) } : x))
+            patch(id, x => (x.clips[i] === e.file ? { ...x, odd: setAt(x.odd, i, check.gone ? tr('The person leaves the picture before the end') : tr('The video leaves the place: {0}', check.why)), strayed: setAt(x.strayed ?? x.clips.map(() => null), i, e.file) } : x))
         }
         setMaking([key], false)
       }

@@ -1934,5 +1934,7 @@
   "The shots where someone sings will be filmed again.": "Les plans où quelqu’un chante seront filmés à nouveau.",
   "Images you paid for are still being made. If you close now, they are lost.": "Des images que vous avez payées sont encore en cours de création. Si vous fermez maintenant, elles sont perdues.",
   "Close anyway": "Fermer quand même",
-  "Keep open": "Garder ouvert"
+  "Keep open": "Garder ouvert",
+  "Not the product in the photo: {0}": "Ce n'est pas le produit de la photo : {0}",
+  "The person leaves the picture before the end": "La personne sort du cadre avant la fin"
 }

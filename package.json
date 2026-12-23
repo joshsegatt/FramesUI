@@ -44,6 +44,7 @@
     "eval:lips": "node scripts/eval-lips.mjs",
     "eval:music": "node scripts/eval-music.mjs",
     "eval:talk": "node scripts/eval-talk.mjs",
+    "eval:product": "node scripts/eval-product.mjs",
     "eval:carousel": "node scripts/eval-carousel.mjs",
     "eval:director": "node scripts/eval-director.mjs",
     "verify:director": "node scripts/verify-director.mjs",

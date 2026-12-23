@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { directorPrompt, directorSystem, editShot, frameText, joinPrompt, looksFor, LOOKS, motionText, moveShot, readDirector, readProduct, songBrief, soundText, withProduct, withSong } from '../src/engine/director.mjs'
+import { directorPrompt, directorSystem, editShot, frameText, joinPrompt, looksFor, LOOKS, motionText, moveShot, readDirector, readProduct, readProductCheck, readStaysCheck, songBrief, soundText, withProduct, withSong } from '../src/engine/director.mjs'
 import { fitShots, lineSeconds, songAt, spokenLang, STUDIO_KINDS, STUDIO_LOOKS, studioKind, SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
 
 /** O exemplo do pedido de cada studio, com os segundos dele. @param {any} kind @returns {{ plan: any, seconds: number }} */
@@ -107,6 +107,14 @@ test('o pedido do plano com som: só quem fala mexe a boca, e no clipe só quem 
   assert.match(line, /Clara speaks in English.*"Where did you get that ring\?"/s)
   assert.match(line, /No music/)
   assert.match(soundText(d, d.shots[2]), /Nobody speaks/)
+  assert.match(line, /in full view until the very last frame/)
+  assert.doesNotMatch(soundText(d, { ...d.shots[0], action: 'Clara turns and walks out of the room' }), /in full view/)
+  // O jeito de andar só vai quando a ação é andar.
+  const slow = { ...d, cast: d.cast.map(c => ({ ...c, traits: { ...c.traits, movement: 'fast, jerky steps' } })) }
+  assert.doesNotMatch(soundText(slow, { ...d.shots[0], action: 'Clara grips the edge of the table' }), /jerky/)
+  assert.match(soundText(slow, { ...d.shots[0], action: 'Clara enters the room' }), /jerky/)
+  assert.match(motionText({ ...slow, studio: undefined }, { ...d.shots[0], action: 'Clara grips the edge of the table' }), /jerky/)
+  assert.deepEqual([readStaysCheck('{"face": false, "why": "empty table"}'), readStaysCheck('{"face": "no"}'), readStaysCheck('')], [{ ok: false, why: 'empty table' }, null, null])
   // Citar legenda, mesmo negando, faz o LTX escrever uma no vídeo.
   for (const s of d.shots) assert.doesNotMatch(soundText(d, s, 'pt-BR'), /subtitle|caption|text on screen/i)
   const c = read(example('clip').plan, 'clip', 16).plan
@@ -222,4 +230,16 @@ test('Anúncio: trocar a foto refaz só os planos do produto e o que continua de
   const done = withProduct(/** @type {any} */ (doc), { file: 'b.png' })
   assert.deepEqual([done.product, done.plan.product, done.frames, done.clips, done.film], ['b.png', 'frasco', ['q0', null, null, 'q3'], ['v0', null, null, 'v3'], undefined])
   assert.equal(withProduct(/** @type {any} */ (doc), { look: 'lata' }).product, 'a.png')
+})
+
+test('Anúncio: o quadro pede um produto só, e a conferência reprova dois, nenhum ou outro', () => {
+  const { plan } = example('ad')
+  const text = frameText({ ...plan, studio: 'ad', product: 'an amber bottle' }, { ...plan.shots.at(-1), cast: [] }, false, true)
+  assert.match(text, /exactly one product/)
+  const read = (/** @type {any} */ x) => readProductCheck(JSON.stringify(x))
+  assert.deepEqual(read({ count: 1, same: true, why: '' }), { ok: true, why: '' })
+  assert.equal(read({ count: 2, same: true, why: '' })?.ok, false)
+  assert.equal(read({ count: 0, same: true, why: '' })?.ok, false)
+  assert.deepEqual(read({ count: 1, same: false, why: 'round cap' }), { ok: false, why: 'round cap' })
+  for (const bad of [{ same: true }, { count: '1', same: true }, { count: 1 }, 'x']) assert.equal(read(bad), null)
 })

@@ -49,7 +49,7 @@ import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-templates.mjs'
-import { castText, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, placeText, readDirector, readElement, readPlaceCheck, readShotCheck, SHEET_SIZE, productSystem, readProduct, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
+import { castText, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, placeText, readDirector, readElement, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
 import { lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
@@ -3608,11 +3608,11 @@ action(
   'frames:director-check',
   {
     name: 'director.check',
-    description: "Check with the local vision model whether the first frame of a shot shows the right characters (against their sheets) in the right place (against the place picture), or (clip) whether the shot's video still ends in that place.",
+    description: "Check with the local vision model whether the first frame of a shot shows the right characters (against their sheets) and one right product (against its photo) in the right place (against the place picture), or (clip) whether the shot's video still ends in that place with its people in it.",
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ plan: anyObject, shot: int(0, MAX_SHOTS - 1), frame: str(300), clip: str(300), sheets: anyObject }, ['plan', 'shot']),
+    input: obj({ plan: anyObject, shot: int(0, MAX_SHOTS - 1), frame: str(300), clip: str(300), sheets: anyObject, product: str(300) }, ['plan', 'shot']),
   },
   async input => {
     await boot()
@@ -3628,12 +3628,22 @@ action(
     // O que é olhado: o quadro, ou o último quadro do vídeo (o mesmo que o plano seguinte usa quando continua).
     const clip = input?.clip ? filmEntry(input.clip, 'video') : null
     const seen = clip ? { file: clip.file, frame: LAST_FRAME, mp: 0.5 } : { file: filmEntry(input.frame, 'image').file, mp: 0.5 }
-    if (!cast.length && !place) return null
+    const photo = !clip && shot.product && input?.product ? productPhoto(input.product) : null
+    const gone = !!clip && mustStay(plan, shot)
+    if (!cast.length && !place && !photo && !gone) return null
     const job = track(`director:check:${randomUUID()}`)
     try {
-      /** @type {{ ok: boolean, why: string, place?: boolean } | null} */
+      /** @type {{ ok: boolean, why: string, place?: boolean, product?: boolean, gone?: boolean } | null} */
       let read = null
-      if (cast.length) {
+      if (gone) {
+        const there = readStaysCheck(await askBrain(eyes, checkStaysSystem, checkStaysPrompt, { images: [seen], max: 80, job }))
+        if (there) read = there.ok ? there : { ...there, gone: true }
+      }
+      if (photo) {
+        const item = readProductCheck(await askBrain(eyes, checkProductSystem, checkProductPrompt, { images: [{ file: photo.image, folder: 'input', mp: 0.5 }, seen], max: 120, job }))
+        if (item) read = item.ok ? item : { ...item, product: true }
+      }
+      if (cast.length && read?.ok !== false) {
         const images = [...cast.map(id => ({ file: filmEntry(sheets[id], 'image').file, mp: 0.5 })), seen]
         read = readShotCheck(await askBrain(eyes, checkShotSystem, checkShotPrompt(plan, { ...shot, cast }), { images, max: 120, job }))
       }
@@ -3641,7 +3651,7 @@ action(
         const where = readPlaceCheck(await askBrain(eyes, checkPlaceSystem, checkPlacePrompt(place), { images: [{ file: filmEntry(sheets[place.id], 'image').file, mp: 0.5 }, seen], max: 120, job }))
         if (where) read = where.ok ? (read ?? where) : { ...where, place: true }
       }
-      writeLog(`Director: shot ${n + 1} ${clip ? 'video' : 'frame'} checked: ${read ? (read.ok ? 'ok' : `off (${read.place ? 'place: ' : ''}${read.why})`) : 'unread'} (${eyes.label}).`)
+      writeLog(`Director: shot ${n + 1} ${clip ? 'video' : 'frame'} checked: ${read ? (read.ok ? 'ok' : `off (${read.place ? 'place: ' : read.product ? 'product: ' : read.gone ? 'nobody at the end: ' : ''}${read.why})`) : 'unread'} (${eyes.label}).`)
       return read
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))

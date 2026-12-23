@@ -2,7 +2,7 @@
 // plano dela pelo mesmo pedido do app (soundText, LTX-2.3), e o vídeo é conferido em três coisas: a fala ouvida de volta pelo Gemma 4
 // E4B (com a fala de outro plano de controle), letra queimada na imagem (o LTX às vezes põe uma legenda sem sentido), lida pelo modelo
 // que vê em dois quadros, e o volume. Uma página de quadros por plano fica junto, para olhar.
-// Uso: npm run eval:talk [-- --film .verify/studios/drama.json] [--seeds 1,2] [--shots 0,1] [--text now,before,plain]
+// Uso: npm run eval:talk [-- --film .verify/studios/drama.json] [--seeds 1,2] [--shots 0,1] [--text now,before,loose,plain]
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -29,6 +29,11 @@ const TEXTS = {
   now: t => t,
   // O controle: a frase que saiu do pedido em 2026-12-23. Num fluxo sem pedido negativo, dizer "sem legenda" chama a legenda.
   before: t => `${t} No subtitles, captions or text on screen.`,
+  // O controle da frase que segura o ator em cena.
+  loose: t => t.replace(/ [^.]+ stays? in the same spot and in full view until the very last frame\./, ''),
+  // Sem o jeito de andar da ficha, com e sem a frase que segura.
+  still: t => t.replace(/; movement [^.;]+/g, ''),
+  bare: t => TEXTS.loose(TEXTS.still(t)),
   // Sem aspas em volta da fala.
   plain: t => t.replace(/"([^"]+)"/, '$1'),
 }

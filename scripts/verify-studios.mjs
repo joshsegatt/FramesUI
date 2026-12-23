@@ -46,6 +46,25 @@ const loud = (file, start = 0, seconds = 0) => {
     return Math.sqrt(s / 160)
   })
 }
+/** O som inteiro, em amostras: o -ss do ffmpeg num MP3 cai alguns centésimos fora, então o trecho é cortado aqui. @param {string} file */
+const samples = file => {
+  const raw = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', file, '-ac', '1', '-ar', '8000', '-f', 's16le', '-'], { maxBuffer: 2 ** 28 })
+  return new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+}
+/** A onda de v contra a da música a partir de um segundo: a melhor semelhança em volta (40 ms) e o atraso dela. @param {Int16Array} v @param {Int16Array} song @param {number} from */
+const lined = (v, song, from) => {
+  let best = { same: -1, late: 0 }
+  for (let lag = -320; lag <= 320; lag += 4) {
+    let [ab, aa, bb] = [0, 0, 0]
+    for (let k = 800; k < v.length - 800; k += 3) {
+      const [x, y] = [v[k], song[k + Math.round(from * 8000) + lag] ?? 0]
+      ;(ab += x * y), (aa += x * x), (bb += y * y)
+    }
+    const same = ab / Math.sqrt(aa * bb || 1)
+    if (same > best.same) best = { same, late: lag / 8 }
+  }
+  return best
+}
 /** Semelhança do volume de dois sons. @param {number[]} a @param {number[]} b */
 const alike = (a, b) => {
   const n = Math.min(a.length, b.length)
@@ -261,12 +280,15 @@ try {
     fail(sound, 'O clipe saiu sem som.')
     fail(d.song.start === 3 && d.plan.shots.some((/** @type {any} */ s) => s.sings), 'O clipe deveria começar em 3 s da música e ter quem canta.')
     // Cada plano leva o trecho dele, e o filme a música inteira: igual no lugar certo, diferente 1,7 s fora dele.
+    const whole = samples(out(song.file))
     let from = d.song.start
     d.clips.forEach((/** @type {string} */ c, /** @type {number} */ i) => {
       const s = d.plan.shots[i].seconds
-      const v = loud(out(c))
-      const [right, wrong] = [alike(v, loud(out(song.file), from, s)), alike(v, loud(out(song.file), from + 1.7, s))]
-      fail(right > 0.9 && right > wrong + 0.2, `Plano ${i + 1}: o som não é o trecho dele (${right.toFixed(2)} certo, ${wrong.toFixed(2)} fora).`)
+      copyFileSync(out(c), path.join(keep, `clip-${i}.mp4`))
+      const v = samples(out(c))
+      const [right, wrong] = [lined(v, whole, from), lined(v, whole, from + 1.7)]
+      console.log(`  plano ${i + 1}: som ${right.same.toFixed(3)} no lugar (atraso ${right.late} ms), ${wrong.same.toFixed(3)} fora`)
+      fail(right.same > 0.95 && Math.abs(right.late) <= 10 && wrong.same < 0.6, `Plano ${i + 1}: o som não é o trecho dele.`)
       const frames = Number(probe(out(c)).streams.find((/** @type {any} */ x) => x.codec_type === 'video').nb_frames)
       fail(frames === s * 24, `Plano ${i + 1}: ${frames} quadros para ${s} s (a boca atrasaria ao longo do filme).`)
       copyFileSync(out(c), path.join(keep, `clip-${i}.mp4`))

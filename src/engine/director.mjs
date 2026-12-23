@@ -527,7 +527,7 @@ export function frameText(plan, shot, sheets = false, product = false) {
     `${end(shot.action)}.`,
     place ? settingText(place) : '',
     ...cast.map((c, i) => `${c.name}${sheets ? ` (the person in image ${i + 1})` : ''}: ${describe(c, TRAITS.filter(t => t !== 'movement'))}.`),
-    product && plan.product ? `The product: ${end(plan.product)}. It is whole, sharp and at its real size next to everything else.` : '',
+    product && plan.product ? `The product: ${end(plan.product)}. It is whole, sharp and at its real size next to everything else. There is exactly one product in the whole picture, a single item standing alone, with no second one, no copy and no other bottle, box or package.` : '',
     shot.sings || shot.line ? 'The face is turned to the camera and the whole mouth is visible.' : '',
     cast.length ? ANATOMY : '',
     `Look: ${end(plan.look)}.`,
@@ -538,13 +538,18 @@ export function frameText(plan, shot, sheets = false, product = false) {
     .join(' ')
 }
 
+// O jeito de andar da ficha ("fast, jerky steps") fazia o LTX levantar e tirar de cena quem só segurava a mesa: no Drama ele só vai
+// quando a ação é de andar (eval:talk de 2026-12-23, 4 seeds: saía em 8 de 8; sem ele e com a frase de `stays`, em 1 de 4).
+const WALKS = /\b(walk|run|enter|cross(es|ing)? the|approach|chas|rush|strid|climb|danc|arriv|pac(es|ing))/i
+
 /** O texto do vídeo de um plano: a ação, a câmera e o visual, como o Wan entende. @param {FilmPlan} plan @param {Shot} shot */
 export function motionText(plan, shot) {
+  const traits = /** @type {Trait[]} */ (['hair', 'outfit', ...(plan.studio !== 'drama' || WALKS.test(shot.action) ? ['movement'] : [])])
   const cast = shot.cast.map(id => plan.cast.find(c => c.id === id)).filter(c => !!c)
   const place = plan.places.find(p => p.id === shot.place)
   return [
     `${end(shot.action)}.`,
-    cast.length ? `${cast.map(c => `${c.name}: ${describe(c, ['hair', 'outfit', 'movement'])}`).join('; ')}.` : '',
+    cast.length ? `${cast.map(c => `${c.name}: ${describe(c, traits)}`).join('; ')}.` : '',
     place ? `Setting: ${end(place.look)}. The whole shot stays in this same place: the background and the surroundings never change.` : '',
     CAMERA_WORDS[shot.camera],
     `${SIZE_WORDS[shot.size]}.`,
@@ -555,18 +560,30 @@ export function motionText(plan, shot) {
     .join(' ')
 }
 
+// O LTX às vezes tirava o ator da cena no meio do plano e filmava a mesa vazia. Só vale quando a ação não é sair.
+const LEAVES = /\b(leav(es?|ing)|exit(s|ing)?|disappears?|vanish(es)?|(walk|run|step|storm|drive)(s|ing)? (away|out|off)|turns? away and)\b/i
+/** @param {FilmPlan} plan @param {Shot} shot */
+export const mustStay = (plan, shot) => (plan.studio === 'drama' || plan.studio === 'clip') && shot.cast.length > 0 && !LEAVES.test(shot.action)
+/** @param {FilmPlan} plan @param {Shot} shot */
+const stays = (plan, shot) => {
+  const names = shot.cast.flatMap(id => plan.cast.find(c => c.id === id)?.name ?? [])
+  return names.length && mustStay(plan, shot) ? ` ${names.join(' and ')} ${names.length > 1 ? 'stay' : 'stays'} in the same spot and in full view until the very last frame.` : ''
+}
+
 /**
  * O pedido do plano ao LTX-2.3. Drama: a fala entre aspas com o idioma e a voz, como o guia do LTX pede, e só quem fala mexe a boca.
  * Clipe: o som já é a música; o texto diz se alguém canta.
  * @param {FilmPlan} plan @param {Shot} shot @param {string} [lang] idioma do app, para a fala sem marca de idioma
  */
 export function soundText(plan, shot, lang = 'en') {
-  const scene = motionText(plan, shot)
+  const moves = motionText(plan, shot)
   if (plan.studio === 'clip') {
+    const scene = moves
     const singer = plan.cast.find(c => c.id === shot.cast[0])?.name ?? 'The singer'
     return shot.sings ? `${scene} ${singer} sings the song to the camera, the lips following every word, with emotion in the face.` : `${scene} Nobody sings or speaks: every mouth stays closed. The movement follows the rhythm of the music.`
   }
   const who = plan.cast.find(c => c.id === shot.line?.who)
+  const scene = `${moves}${stays(plan, shot)}`
   // Nunca falar em legenda aqui, nem para negar: o fluxo do LTX roda sem pedido negativo (guia 1), e "No subtitles" fazia ele escrever
   // uma legenda sem sentido no vídeo (eval:talk de 2026-12-23: 2 de 2 com a frase, 0 de 2 sem ela, na mesma seed).
   const quiet = 'No music, no narrator.'
@@ -699,6 +716,49 @@ export function readPlaceCheck(answer) {
     const j = JSON.parse(raw)
     if (typeof j?.same !== 'boolean') return null
     return { ok: j.same, why: typeof j.why === 'string' ? j.why.replace(/\s+/g, ' ').trim().slice(0, 160) : '' }
+  } catch {
+    return null
+  }
+}
+
+/** Conferência do último quadro do Drama e do Clipe: ainda tem gente em cena? */
+export const checkStaysSystem = `You look at the last frame of a film shot and say if a person is still in it.
+Answer with one JSON object and nothing else: {"face": true or false, "why": "<a few words in English>"}
+"face" is true when the head of at least one person is visible, from any side, even partly or blurred. It is false when nobody is there, or only a piece of a body without the head is left at the edge.`
+export const checkStaysPrompt = 'Is the head of a person visible in this picture? Answer with the JSON object only.'
+/** @param {unknown} answer @returns {{ ok: boolean, why: string } | null} */
+export function readStaysCheck(answer) {
+  const raw = firstObject(String(answer ?? '').replace(/<think>[\s\S]*?<\/think>/g, ''))
+  if (!raw) return null
+  try {
+    const j = JSON.parse(raw)
+    return typeof j?.face === 'boolean' ? { ok: j.face, why: typeof j.why === 'string' ? j.why.replace(/\s+/g, ' ').trim().slice(0, 160) : '' } : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Conferência do produto no Anúncio: o quadro contra a foto que a pessoa mandou. O Klein às vezes punha dois frascos, um da foto e
+ * outro do texto, com a tampa diferente (npm run eval:product).
+ */
+export const checkProductSystem = `You check one frame of a commercial against the photo of the real product. Image 1 is the photo of the product. Image 2 is the frame.
+First count how many products of this kind are in image 2, whole or partly visible: two bottles side by side count as 2, even when they look different from each other. A reflection or a shadow does not count.
+Then compare the product in image 2 with image 1: overall shape, cap or lid, main colors and label.
+Answer with one JSON object and nothing else: {"count": <number>, "same": true or false, "why": "<a few words in English>"}
+"same" is false only when something is clearly different: another shape, another cap or lid, another color, or another name on the label. A different angle, size, light or background is fine.`
+export const checkProductPrompt = 'Image 1: the product photo. Image 2: the frame. Count the products in image 2, then compare. Answer with the JSON object only.'
+
+/** A resposta da conferência do produto, ou null fora do formato. @param {unknown} answer @returns {{ ok: boolean, why: string } | null} */
+export function readProductCheck(answer) {
+  const raw = firstObject(String(answer ?? '').replace(/<think>[\s\S]*?<\/think>/g, ''))
+  if (!raw) return null
+  try {
+    const j = JSON.parse(raw)
+    if (typeof j?.same !== 'boolean' || !Number.isInteger(j.count) || j.count < 0) return null
+    const why = typeof j.why === 'string' ? j.why.replace(/\s+/g, ' ').trim().slice(0, 160) : ''
+    if (j.count !== 1) return { ok: false, why: j.count ? `${j.count} products in the picture` : 'the product is missing' }
+    return { ok: j.same, why }
   } catch {
     return null
   }
