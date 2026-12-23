@@ -116,6 +116,7 @@ async function fake() {
       return out(202, { id: 'v1', polling_url: `${s.base}/api/v1/videos/v1`, status: 'pending' })
     }
     if (url.pathname === '/api/v1/videos/v1') {
+      if (s.failed) return out(200, { id: 'v1', status: 'failed', error: { message: 'content policy' } })
       if (s.gone) return out(404, { error: { code: 404 } })
       const n = s.jobs.get('v1')
       s.jobs.set('v1', n + 1)
@@ -344,4 +345,19 @@ test('preço é teto: linha "_high", fornecedor sem tamanho e foto cobrada por t
   assert.equal(costOf(mixed, '1K', 1, 1), null, 'com foto, não dá para saber antes')
   const [v] = videoModels({ data: [{ id: 'a/v', name: 'V', supported_durations: [4], generate_audio: true }] })
   assert.equal(videoBody(v, { prompt: 'x', seconds: 4 }).generate_audio, true)
+})
+
+test('vídeo que o fornecedor recusou no meio (200 com status e motivo) sai da lista com o motivo', async () => {
+  const s = await fake()
+  s.failed = true
+  const { cloud, got, folder } = setup(s)
+  try {
+    await cloud.useKey(KEY)
+    await cloud.video('r1', {}, { prompt: 'x', model: 'a/v', name: 'V' })
+    await until('fim com motivo', () => got.fails.length === 1)
+    assert.match(got.fails[0][1], /content policy/)
+    assert.equal(cloud.state().jobs.length, 0)
+  } finally {
+    cloud.close(), s.close(), rmSync(folder, { recursive: true })
+  }
 })

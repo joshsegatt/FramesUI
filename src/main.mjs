@@ -3768,8 +3768,9 @@ createAction(
     if (clips.length < 2) throw new Error(tr('Invalid request.'))
     const kind = studioKind(input?.studio)
     const length = clips.reduce((/** @type {number} */ s, /** @type {Entry} */ e) => s + (Number(e.duration) || 0), 0)
-    // O filme pode ter crescido depois da escolha: o começo recua até a música dar para ele inteiro.
-    const latest = Number(input?.song?.length) > 0 ? Math.max(0, Number(input.song.length) - length) : Infinity
+    // O filme pode ter crescido depois da escolha: o começo recua até a música dar para ele inteiro. No Clipe não: cada boca já foi
+    // feita com o trecho dela, contado do começo escolhido.
+    const latest = kind !== 'clip' && Number(input?.song?.length) > 0 ? Math.max(0, Number(input.song.length) - length) : Infinity
     const song = input?.song ? { audio: soundSource(input.song), start: Math.min(latest, Math.max(0, Number(input.song.start) || 0)), seconds: length, voices: kind === 'drama' } : undefined
     const { outputs, seconds } = await run(joinPrompt(clips.map((/** @type {Entry} */ e) => e.file), song))
     const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))

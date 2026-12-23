@@ -147,12 +147,12 @@ export function cloudClient(base, key, fetcher = fetch) {
       throw new Error(tr('Could not reach OpenRouter. Check your internet connection.'), { cause: err })
     }
   }
-  /** @param {string} at @param {Parameters<typeof send>[1]} [o] */
-  const json = async (at, o) => {
+  /** @param {string} at @param {Parameters<typeof send>[1]} [o] @param {boolean} [status] a resposta traz o andamento: o erro dela é o do vídeo, não o do pedido */
+  const json = async (at, o, status = false) => {
     const res = await send(at, o)
     const body = /** @type {any} */ (await res.json().catch(() => null))
     // Erro que acontece durante a geração vem com 200 e o motivo no corpo.
-    if (!res.ok || body?.error) throw Object.assign(new Error(cloudError(res.ok ? Number(body.error.code) || 500 : res.status, body)), { status: res.ok ? Number(body.error.code) || 500 : res.status })
+    if (!res.ok || (body?.error && !(status && typeof body.status === 'string'))) throw Object.assign(new Error(cloudError(res.ok ? Number(body.error.code) || 500 : res.status, body)), { status: res.ok ? Number(body.error.code) || 500 : res.status })
     if (!body) throw Object.assign(new Error(tr('OpenRouter answered with something the app does not understand.')), { unsure: true })
     return body
   }
@@ -185,7 +185,7 @@ export function cloudClient(base, key, fetcher = fetch) {
     },
     /** @param {string} poll */
     async look(poll) {
-      const got = await json(poll)
+      const got = await json(poll, undefined, true)
       const cost = typeof got.usage?.cost === 'number' ? got.usage.cost : null
       if (['failed', 'cancelled', 'expired'].includes(got.status)) return { state: /** @type {const} */ ('failed'), cost, why: String(got.error?.message ?? got.error ?? got.status_detail ?? '').replace(/sk-or-[\w-]+/g, '***').slice(0, 300) }
       if (got.status !== 'completed') return { state: /** @type {const} */ ('making'), pct: typeof got.progress === 'number' ? Math.min(100, Math.max(0, got.progress)) : null }
