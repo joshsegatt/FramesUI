@@ -1685,3 +1685,97 @@
   color: var(--text-3);
   font-size: 12px;
 }
+
+/* A direção do filme: câmera, lente e luz em três fileiras, e quem filma. */
+.studio-set-rows {
+  overflow: auto;
+  padding-bottom: 4px;
+}
+.studio-set-rows h3 {
+  margin: 14px 20px 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.studio-set-rows .studio-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
+  padding-bottom: 8px;
+  overflow: visible;
+}
+.studio-set .studio-picker-confirm:not([role]) {
+  background: none;
+}
+.studio-set .studio-picker-confirm {
+  margin: 0;
+  box-shadow: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.studio-crew-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 20px 12px;
+  overflow: auto;
+  list-style: none;
+}
+.studio-crew-list button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+}
+.studio-crew-list button:hover {
+  border-color: var(--text-3);
+}
+.studio-crew-list button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.studio-crew-list span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.studio-crew-list small {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.studio-crew-list b {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.studio-crew-note {
+  margin: 0;
+  padding: 0 20px 18px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.desk-order {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-s);
+  background: var(--bg);
+  font-size: 13px;
+}
+.desk-order p {
+  margin: 0;
+}
+.desk-order small {
+  color: var(--text-2);
+}
+.studio-set .studio-picker-body {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}

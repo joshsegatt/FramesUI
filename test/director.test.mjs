@@ -90,12 +90,19 @@ test('diretor: textos do Klein e do Wan levam o visual do filme e nenhuma letra'
   assert.match(castText(plan.cast[0], plan.look), /^Character reference sheet of one single person: a determined woman astronaut in her thirties; face oval face/)
   assert.match(placeText(plan.places[0], plan.look), /Nobody in the picture/)
   const frame = frameText(plan, plan.shots[1], true)
-  assert.match(frame, /close-up on the face/)
+  // O plano fechado começa pelo corte, sem corpo nem pés na ficha e com o lugar desfocado no fundo.
+  assert.match(frame, /tight close-up portrait of the face of Mara/)
+  assert.doesNotMatch(frame, /; body |; feet /)
+  assert.match(frame, /completely out of focus/)
   assert.match(frame, /Mara \(the person in image 1\): a determined woman astronaut/)
   assert.match(frame, /Look: anamorphic 35mm film/)
   assert.match(frame, /no letters/)
   const motion = motionText(plan, plan.shots[1])
-  assert.match(motion, /The camera slowly pushes in toward the subject/)
+  // No plano fechado o vídeo não descreve o lugar nem a roupa: com eles a câmera se afastava até o corpo inteiro.
+  assert.match(motion, /^Tight close-up: the face of Mara fills the picture/)
+  assert.doesNotMatch(motion, /sand desert|outfit|white spacesuit/)
+  assert.match(motionText(plan, { ...plan.shots[1], camera: 'pull_out' }), /slowly pulls back[\s\S]*/, 'quem pede para afastar, afasta')
+  assert.match(motionText(plan, { ...plan.shots[1], size: 'medium' }), /The camera slowly pushes in toward the subject/)
   assert.match(checkShotPrompt(plan, plan.shots[1]), /Image 1: the sheet of Mara/)
 })
 
@@ -119,9 +126,15 @@ test('diretor: último quadro e montagem leem da pasta de resultados', () => {
 })
 
 test('diretor: resposta da conferência', () => {
-  assert.deepEqual(readShotCheck('<think>hm</think>{"ok": false, "why": "other hair"}'), { ok: false, why: 'other hair' })
+  const person = (/** @type {object} */ x) => JSON.stringify({ people: [{ name: 'Mara', hair: 'same', clothes: 'hidden', person: 'same', seen: 1, ...x }], broken: false, why: '' })
+  assert.deepEqual(readShotCheck(`<think>hm</think>${person({})}`), { ok: true, why: '' })
+  assert.deepEqual(readShotCheck(person({ hair: 'different' })), { ok: false, why: 'Mara: other hair' })
+  assert.match(String(readShotCheck(person({ seen: 2 }))?.why), /appears 2 times/)
+  assert.equal(readShotCheck(person({ seen: 0 }))?.ok, false, 'faltou a pessoa')
+  assert.equal(readShotCheck(person({ seen: 0 }), 'extreme_close')?.ok, true, 'num detalhe ela pode não aparecer')
+  assert.equal(readShotCheck(person({}).replace('"broken":false', '"broken":true'))?.ok, false)
   assert.equal(readShotCheck('sim'), null)
-  assert.equal(readShotCheck('{"ok": "yes"}'), null)
+  assert.equal(readShotCheck('{"ok": true}'), null)
 })
 
 test('diretor: a conferência lê o roteiro como a pessoa escreveu, sem pedir inglês, e a segurança continua', () => {
@@ -238,7 +251,7 @@ test('ficha: entra na folha, no quadro, no vídeo e na conferência', () => {
   assert.doesNotMatch(castText(mara, plan.look), /movement/, 'a folha é parada: o jeito de andar vai só no vídeo')
   assert.match(frameText(plan, plan.shots[0], true), /Mara \(the person in image 1\): .*outfit worn white spacesuit/)
   assert.match(motionText(plan, plan.shots[0]), /Mara: .*movement long careful steps/)
-  assert.match(checkShotPrompt(plan, plan.shots[0]), /Mara must have: .*skin warm light olive skin.*feet heavy white space boots/)
+  assert.match(checkShotPrompt(plan, plan.shots[0]), /Mara: .*skin warm light olive skin.*outfit worn white spacesuit/)
   // Sem ficha (filme de antes): só a descrição, como era.
   assert.equal(describe({ id: 'c1', name: 'X', look: 'a tall man.' }, ['hair']), 'a tall man')
 })

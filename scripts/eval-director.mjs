@@ -20,7 +20,7 @@ import path from 'node:path'
 import { brainGraph, EYES } from '../src/engine/agent.mjs'
 import { brainsFor, pickBrain } from '../src/engine/textmodels.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
-import { castText, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, motionText, placeText, readDirector, readPlaceCheck, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
+import { castText, craftErrors, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, motionText, placeText, readDirector, readPlaceCheck, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
@@ -151,7 +151,7 @@ try {
     for (tries = 1; tries <= 3; tries++) {
       const answer = await ask(brain, system, prompt, 3600)
       answers.push(answer)
-      read = readDirector(answer, { seconds: b.seconds, studio: b.studio, ...(tries < 3 ? { spoken: spokenOf(b.lang) } : {}) })
+      read = readDirector(answer, { seconds: b.seconds, studio: b.studio, ...(tries < 3 ? { spoken: spokenOf(b.lang) } : { lenient: true }) })
       if (read.plan || read.refused) break
       prompt = `${first()}\nYour last answer had these problems, fix them: ${read.errors.join(' ')}`
     }
@@ -176,8 +176,11 @@ try {
       // Quantos itens da ficha o modelo preencheu, de 9 por personagem.
       const traits = plan?.cast.length ? plan.cast.reduce((/** @type {number} */ s, /** @type {any} */ c) => s + Object.keys(c.traits ?? {}).length, 0) / plan.cast.length : 0
       const total = plan ? plan.shots.reduce((/** @type {number} */ s, /** @type {any} */ x) => s + x.seconds, 0) : 0
-      const sizes = plan ? plan.shots.map((/** @type {any} */ s) => `${s.size}/${s.camera}${s.after === 'continue' ? '+' : ''}`) : []
-      plans.push({ ...b, ok: !!plan, tries, seconds, total, sizes, traits, errors: plan ? [] : (read?.errors ?? [read?.refused]), plan, answers })
+      const sizes = plan ? plan.shots.map((/** @type {any} */ s) => `${s.size}/${s.camera}/${s.angle ?? 'eye'}/${Object.values(s.feel ?? {})[0] ?? '-'}${s.after === 'continue' ? '+' : ''}`) : []
+      // Regras de montagem que sobraram na 3ª resposta (o app aceita o filme assim mesmo).
+      const craft = plan ? craftErrors(plan.shots, b.studio ?? 'cinema', plan.cast.length) : []
+      if (craft.length) console.log(`     craft: ${craft.join(' ')}`)
+      plans.push({ ...b, craft, ok: !!plan, tries, seconds, total, sizes, traits, errors: plan ? [] : (read?.errors ?? [read?.refused]), plan, answers })
       console.log(`${plan ? 'ok ' : 'FAIL'} ${b.lang.slice(0, 10).padEnd(10)} ${b.seconds}s->${total}s ${tries}x ${seconds.toFixed(1)}s ${plan ? `${plan.genre} cast ${plan.cast.length} (${traits.toFixed(1)}/${TRAITS.length} traits) places ${plan.places.length} [${sizes.join(' ')}]` : (read?.errors ?? [read?.refused]).slice(0, 2).join(' ')}`)
     }
     // O que é de cada studio, para olhar: as falas, onde o produto aparece e quem canta.
@@ -246,12 +249,12 @@ try {
       let redone = false
       if (eyes?.name && shot.cast.length && from === 'refs') {
         t = Date.now()
-        const see = () => ask(eyes, checkShotSystem, checkShotPrompt(plan, shot), 120, [...shot.cast.map(id => ({ file: sheets[id], mp: 0.5 })), { file: frame, mp: 0.5 }])
-        check = { ...readShotCheck(await see()) }
+        const see = () => ask(eyes, checkShotSystem, checkShotPrompt(plan, shot), 240, [...shot.cast.map(id => ({ file: sheets[id], mp: 0.5 })), { file: frame, mp: 0.5 }])
+        check = { ...readShotCheck(await see(), shot.size) }
         if (check.ok === false) {
           frame = await newFrame()
           redone = true
-          check = { first: check, ...readShotCheck(await see()) }
+          check = { first: check, ...readShotCheck(await see(), shot.size) }
         }
         times.checks += (Date.now() - t) / 1000
       }
@@ -376,6 +379,47 @@ try {
     console.log(`place check: caught ${off.filter(r => r.check?.ok === false).length}/${off.length} off (goal ${PLACE_CATCH_GOAL * 100}%), accepted ${same.filter(r => r.check?.ok === true).length}/${same.length} same (goal ${PLACE_ACCEPT_GOAL * 100}%)`)
     result.gold = { eyes: path.basename(eyes.name), caught, accepted, rows }
     if (caught < PLACE_CATCH_GOAL || accepted < PLACE_ACCEPT_GOAL) failed = true
+
+    // A conferência do personagem: a mesma pessoa em outra pose e outro enquadramento passa; outro cabelo, outra roupa ou a pessoa repetida, não.
+    const castGold = JSON.parse(readFileSync(path.join(dir, 'cast-gold.json'), 'utf8'))
+    const castRows = []
+    for (const g of castGold.cases) {
+      const files = [`${g.who}-sheet.jpg`, g.frame]
+      for (const f of files) copyFileSync(path.join(dir, 'cast', f), path.join(data, 'input', `eval-cast-${f}`))
+      try {
+        const plan = /** @type {any} */ ({ cast: [{ id: 'c1', ...castGold.people[g.who] }], places: [], shots: [] })
+        const answer = await ask(eyes, checkShotSystem, checkShotPrompt(plan, /** @type {any} */ ({ cast: ['c1'], size: g.size, action: g.action })), 240, files.map(f => ({ file: `eval-cast-${f}`, folder: /** @type {const} */ ('input'), mp: 0.5 })))
+        const check = readShotCheck(answer, g.size)
+        castRows.push({ ...g, check })
+        console.log(`${g.same ? 'same' : 'OFF '} ${check ? (check.ok === g.same ? 'right' : 'WRONG') : 'unread'} ${g.frame} ${check?.why ?? ''}`)
+      } finally {
+        for (const f of files) rmSync(path.join(data, 'input', `eval-cast-${f}`), { force: true })
+      }
+    }
+    const [wrong, right] = [castRows.filter(r => !r.same), castRows.filter(r => r.same)]
+    const [hit, pass] = [wrong.filter(r => r.check?.ok === false).length, right.filter(r => r.check?.ok === true).length]
+    console.log(`cast check: caught ${hit}/${wrong.length} off (goal ${PLACE_CATCH_GOAL * 100}%), accepted ${pass}/${right.length} same (goal ${PLACE_ACCEPT_GOAL * 100}%)`)
+    result.castGold = { caught: hit / wrong.length, accepted: pass / right.length, rows: castRows }
+    if (hit / wrong.length < PLACE_CATCH_GOAL || pass / right.length < PLACE_ACCEPT_GOAL) failed = true
+
+    // O lugar num close de rosto, com o fundo desfocado: contra o lugar dele e contra os outros dois.
+    const closeRows = []
+    for (const g of castGold.cases.filter((/** @type {any} */ g) => g.same && g.size === 'close'))
+      for (const [where, look] of Object.entries(castGold.places)) {
+        const files = [`${where}.jpg`, g.frame]
+        for (const f of files) copyFileSync(path.join(dir, 'cast', f), path.join(data, 'input', `eval-cast-${f}`))
+        try {
+          const check = readPlaceCheck(await ask(eyes, checkPlaceSystem, checkPlacePrompt({ id: 'p1', name: '', look: String(look) }), 120, files.map(f => ({ file: `eval-cast-${f}`, folder: /** @type {const} */ ('input'), mp: 0.5 }))))
+          const same = castGold.homes[g.who] === where
+          closeRows.push({ frame: g.frame, where, same, check })
+          console.log(`${same ? 'same' : 'OFF '} ${check ? (check.ok === same ? 'right' : 'WRONG') : 'unread'} ${g.frame} in ${where} ${check?.why ?? ''}`)
+        } finally {
+          for (const f of files) rmSync(path.join(data, 'input', `eval-cast-${f}`), { force: true })
+        }
+      }
+    const count = (/** @type {boolean} */ same) => `${closeRows.filter(r => r.same === same && r.check?.ok === same).length}/${closeRows.filter(r => r.same === same).length}`
+    console.log(`place in a close-up: caught ${count(false)} off, accepted ${count(true)} same`)
+    result.closePlace = closeRows
   }
 } catch (err) {
   console.error('eval:director:', /** @type {Error} */ (err).message)

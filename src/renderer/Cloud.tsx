@@ -6,25 +6,11 @@ import { costOf } from '../engine/cloudprice.mjs'
 import { getLang, num, tr } from '../i18n.mjs'
 import { FileButton } from './FileButton'
 import { src } from './Gallery'
+import { clean, usd } from './cloudkit'
 import { search } from './search'
 import type { CloudAccount, CloudModel, CloudPrice, CloudState, Entry } from './frames'
 
 const message = (err: unknown) => String(err instanceof Error ? err.message : err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
-const usd = (n: number) => new Intl.NumberFormat(getLang(), { style: 'currency', currency: 'USD', currencyDisplay: 'code', minimumFractionDigits: 2, maximumFractionDigits: n < 0.1 ? 3 : 2 }).format(n)
-const MAX_SIDE = 2048
-
-/** A foto redesenhada em JPEG: menor, na posição certa e sem o que a câmera ou o app gravou no arquivo. */
-async function clean(blob: Blob) {
-  const pic = await createImageBitmap(blob)
-  const k = Math.min(1, MAX_SIDE / Math.max(pic.width, pic.height))
-  const canvas = new OffscreenCanvas(Math.max(1, Math.round(pic.width * k)), Math.max(1, Math.round(pic.height * k)))
-  const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = '#fff'
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
-  ctx.drawImage(pic, 0, 0, canvas.width, canvas.height)
-  pic.close()
-  return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 })).arrayBuffer())
-}
 
 const work = {
   kind: 'image' as 'image' | 'video',
@@ -107,7 +93,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
   const size = model?.sizes.includes(w.size) ? w.size : (model?.sizes.find(s => /^(1K|720p)$/i.test(s)) ?? model?.sizes[0] ?? '')
   const seconds = model?.durations.length ? (model.durations.includes(w.seconds) ? w.seconds : model.durations.reduce((a, b) => (Math.abs(b - w.seconds) < Math.abs(a - w.seconds) ? b : a))) : 0
   const count = Math.min(w.count, model?.count ?? 1)
-  const room = !model ? 0 : model.kind === 'video' ? (model.first || model.needsImage ? 1 : 0) : model.refs
+  const room = !model ? 0 : model.kind === 'video' ? model.first || model.needsImage ? 1 : model.refs : model.refs
   const photos = w.photos.slice(0, room)
   const known = price && price.id === model?.id
   const cost = known && (model.kind === 'image' || seconds) ? costOf(price.price, size, model.kind === 'image' ? count : seconds, photos.length) : null
@@ -264,7 +250,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
             </label>
             {room > 0 && (
               <div className="cloud-photos">
-                <span>{w.kind === 'video' ? tr('First frame') : tr('Reference photos (optional)')}</span>
+                <span>{model?.first ? tr('First frame') : tr('Reference photos (optional)')}</span>
                 <div className="cloud-row">
                   {photos.map((p, i) => (
                     <span key={p.url} className="cloud-photo">

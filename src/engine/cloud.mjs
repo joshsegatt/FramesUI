@@ -11,6 +11,8 @@ import { tr } from '../i18n.mjs'
 
 export const CLOUD = 'https://openrouter.ai'
 export const MAX_REFS = 8
+/** O modelo de vídeo que não aceita primeiro quadro (o Muse Video 2) recebe as fotos como referência; a lista não diz quantas cabem. */
+export const MAX_VIDEO_REFS = 4
 /** Limite de gasto sugerido na página do OpenRouter ao ligar; a pessoa muda lá. */
 export const FIRST_LIMIT = 10
 const MAX_BYTES = 80 * 2 ** 20
@@ -42,8 +44,9 @@ export function videoModels(raw) {
     if (typeof m?.id !== 'string' || typeof m.name !== 'string' || OTHER_JOB.test(m.id)) return []
     const needs = texts(m.required_input_modalities)
     if (needs.some(n => n !== 'text' && n !== 'image')) return []
+    const first = texts(m.supported_frame_images).includes('first_frame')
     const durations = (Array.isArray(m.supported_durations) ? m.supported_durations : []).filter((/** @type {unknown} */ d) => typeof d === 'number' && d > 0).sort((/** @type {number} */ a, /** @type {number} */ b) => a - b)
-    return [{ id: m.id, name: m.name, kind: /** @type {const} */ ('video'), about: String(m.description ?? ''), ratios: texts(m.supported_aspect_ratios), sizes: texts(m.supported_resolutions), refs: 0, count: 1, durations, first: texts(m.supported_frame_images).includes('first_frame'), needsImage: needs.includes('image'), audio: m.generate_audio === true, price: videoPrice(m.pricing_skus, m.generate_audio === true) }]
+    return [{ id: m.id, name: m.name, kind: /** @type {const} */ ('video'), about: String(m.description ?? ''), ratios: texts(m.supported_aspect_ratios), sizes: texts(m.supported_resolutions), refs: first || !texts(m.architecture?.input_modalities).includes('image') ? 0 : MAX_VIDEO_REFS, count: 1, durations, first, needsImage: needs.includes('image'), audio: m.generate_audio === true, price: videoPrice(m.pricing_skus, m.generate_audio === true) }]
   })
 }
 
@@ -226,7 +229,7 @@ export function imageBody(m, p) {
     provider,
   }
 }
-/** @param {CloudModel} m @param {{ prompt: string, ratio?: string, size?: string, seconds?: number, first?: Uint8Array | null }} p */
+/** @param {CloudModel} m @param {{ prompt: string, ratio?: string, size?: string, seconds?: number, first?: Uint8Array | null, pictures?: Uint8Array[] }} p first: o primeiro quadro; pictures: referências, só no modelo sem primeiro quadro */
 export function videoBody(m, p) {
   const seconds = m.durations.includes(Number(p.seconds)) ? Number(p.seconds) : m.durations[0]
   return {
@@ -238,6 +241,8 @@ export function videoBody(m, p) {
     // Com som, porque o preço mostrado é o com som.
     ...(m.audio ? { generate_audio: true } : {}),
     ...(p.first ? { frame_images: [{ ...picture(p.first), frame_type: 'first_frame' }] } : {}),
+    // Com frame_images o OpenRouter ignora as referências: vai uma coisa ou a outra.
+    ...(!p.first && m.refs && p.pictures?.length ? { input_references: p.pictures.slice(0, m.refs).map(picture) } : {}),
     provider,
   }
 }

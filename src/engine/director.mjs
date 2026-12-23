@@ -8,11 +8,13 @@
 // referência copiada ao pé da letra de uma etapa para a outra (o modelo de texto só vê o id do personagem, nunca a imagem),
 // câmera e enquadramento com nome de set, o visual do filme repetido em todo pedido, e "continue" para o plano seguinte começar
 // no último quadro do anterior.
+import { costOf } from './cloudprice.mjs'
 import { firstObject, looksForeign } from './agent.mjs'
 import { unsafeScene } from './carousel.mjs'
 import { kleinBase, kleinSample } from './edit.mjs'
 import { referencePrompt } from './reference.mjs'
 import { exampleFor, extraFields, fitShots, lineSeconds, spokenLang, songAt, studioKind, studioOf, STUDIO_LOOKS, wrongTongue } from './studios.mjs'
+import { ANGLE_KEYS, ANGLES, FEEL_KEYS, FEELS, isFeel, readSet, setText, TEMPOS } from './set.mjs'
 import { VIDEO_FPS, VIDEO_SIZES } from './video.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
@@ -24,9 +26,10 @@ import { VIDEO_FPS, VIDEO_SIZES } from './video.mjs'
  * @typedef {{ id: string, name: string, look: string, traits?: Partial<Record<Trait, string>>, voice?: string }} Member um personagem ou um lugar: look
  *   (e a ficha do personagem, traits) em inglês
  * after: "continue" faz o plano seguinte começar no último quadro deste (mesmo lugar, a ação segue); "cut" é um corte comum.
- * @typedef {{ seconds: number, size: ShotSize, camera: Camera, place: string, cast: string[], action: string, beat: string, after: 'cut' | 'continue', line?: { who: string, text: string } | null, product?: boolean, sings?: boolean }} Shot
+ * @typedef {{ seconds: number, size: ShotSize, camera: Camera, place: string, cast: string[], action: string, beat: string, after: 'cut' | 'continue', line?: { who: string, text: string } | null, product?: boolean, sings?: boolean, angle?: import('./set.mjs').Angle, feel?: Record<string, import('./set.mjs').Feel>, by?: string }} Shot
+ *   angle: de onde a câmera olha; feel: o que cada personagem sente, por id; by: o modelo da nuvem que filma (nenhum: a placa deste PC).
  *   line (Drama curto): quem fala e o quê; product (Anúncio): o produto aparece; sings (Clipe): quem canta canta neste plano.
- * @typedef {{ title: string, logline: string, genre: string, look: string, cast: Member[], places: Member[], shots: Shot[], studio?: import('./studios.mjs').StudioKind, product?: string }} FilmPlan
+ * @typedef {{ title: string, logline: string, genre: string, look: string, cast: Member[], places: Member[], shots: Shot[], studio?: import('./studios.mjs').StudioKind, product?: string, set?: import('./set.mjs').FilmSet }} FilmPlan
  *   studio: nenhum é o Cinema; product: o produto do Anúncio, descrito em inglês
  */
 
@@ -42,6 +45,8 @@ export const MAX_SHOTS = 8
 export const MAX_CAST = 3
 export const MAX_IN_SHOT = 2
 export const MAX_PLACES = 4
+/** O modelo da nuvem que filma um plano (o id no OpenRouter); sem ele, a placa deste PC. @param {unknown} v @returns {v is string} */
+export const isCrew = v => typeof v === 'string' && /^[\w.-]{1,60}\/[\w.:-]{1,80}$/.test(v)
 export const GENRES = ['drama', 'action', 'thriller', 'horror', 'comedy', 'romance', 'documentary', 'commercial', 'fantasy', 'scifi']
 export const SIZES = /** @type {ShotSize[]} */ (['wide', 'medium', 'close', 'extreme_close', 'over_shoulder'])
 export const CAMERAS = /** @type {Camera[]} */ (['static', 'push_in', 'pull_out', 'pan_left', 'pan_right', 'tilt_up', 'tilt_down', 'tracking', 'orbit', 'handheld'])
@@ -91,11 +96,11 @@ const TRAIT_ASK = {
 }
 
 /** O exemplo do Cinema; os outros studios têm o deles (exampleFor em studios.mjs). */
-const EXAMPLE = '{"title":"The Door","logline":"A lone astronaut finds a glowing door in the desert and steps through it.","genre":"scifi","look":"anamorphic 35mm film, desaturated ochre and teal palette, hard low sun, long shadows, quiet and mysterious mood","cast":[{"id":"c1","name":"Mara","look":"a determined woman astronaut in her thirties","traits":{"face":"oval face, high cheekbones, a small scar on the left eyebrow","skin":"warm light olive skin with sun freckles","eyes":"dark brown almond-shaped eyes","hair":"short straight black hair in a chin-length bob","body":"tall and slim, athletic","hands":"slender hands, bare, short nails","outfit":"worn white spacesuit with orange stripes on the arms, no helmet","feet":"heavy white space boots","movement":"walks with long, steady, careful steps"}}],"places":[{"id":"p1","name":"Desert","look":"an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand"}],"shots":[{"seconds":4,"size":"wide","camera":"static","place":"p1","cast":["c1"],"action":"Mara walks slowly across the dunes toward the door of white light far away, her shadow stretching behind her","beat":"She finds the door","after":"cut"},{"seconds":3,"size":"close","camera":"push_in","place":"p1","cast":["c1"],"action":"Mara stops and stares at the light, breathing hard, the glow reflecting on her face","beat":"Fear and wonder","after":"cut"},{"seconds":4,"size":"medium","camera":"tracking","place":"p1","cast":["c1"],"action":"Mara reaches the door of white light standing alone on the sand and raises her hand toward its glow","beat":"She decides","after":"continue"},{"seconds":4,"size":"medium","camera":"static","place":"p1","cast":["c1"],"action":"Mara steps into the door of white light and the light swallows her","beat":"She crosses","after":"cut"}]}'
+const EXAMPLE = '{"title":"The Door","logline":"A lone astronaut finds a glowing door in the desert and steps through it.","genre":"scifi","look":"anamorphic 35mm film, desaturated ochre and teal palette, hard low sun, long shadows, quiet and mysterious mood","cast":[{"id":"c1","name":"Mara","look":"a determined woman astronaut in her thirties","traits":{"face":"oval face, high cheekbones, a small scar on the left eyebrow","skin":"warm light olive skin with sun freckles","eyes":"dark brown almond-shaped eyes","hair":"short straight black hair in a chin-length bob","body":"tall and slim, athletic","hands":"slender hands, bare, short nails","outfit":"worn white spacesuit with orange stripes on the arms, no helmet","feet":"heavy white space boots","movement":"walks with long, steady, careful steps"}}],"places":[{"id":"p1","name":"Desert","look":"an endless sand desert with low dunes at sunset, a tall rectangular door of white light standing alone on the sand"}],"shots":[{"seconds":4,"size":"wide","camera":"static","place":"p1","cast":["c1"],"angle":"high","feel":null,"action":"Mara walks slowly across the dunes toward the door of white light far away, her shadow stretching behind her","beat":"She finds the door","after":"cut"},{"seconds":3,"size":"close","camera":"push_in","place":"p1","cast":["c1"],"angle":"eye","feel":"fear","action":"Mara stops and stares at the light, breathing hard, the glow reflecting on her face","beat":"Fear and wonder","after":"cut"},{"seconds":4,"size":"medium","camera":"tracking","place":"p1","cast":["c1"],"angle":"low","feel":"hope","action":"Mara reaches the door of white light standing alone on the sand and raises her hand toward its glow","beat":"She decides","after":"continue"},{"seconds":4,"size":"medium","camera":"static","place":"p1","cast":["c1"],"angle":"low","feel":null,"action":"Mara steps into the door of white light and the light swallows her","beat":"She crosses","after":"cut"}]}'
 
 /**
  * Regras do roteiro para o modelo de texto. studio: as regras, os campos e o exemplo do studio (studios.mjs); no Cinema, o texto é o de
- * antes dos outros studios, letra por letra.
+ * dele sem os campos dos outros.
  * @param {{ lang: string, studio?: import('./studios.mjs').StudioKind }} s
  */
 export const directorSystem = s => {
@@ -110,10 +115,13 @@ If the idea asks for sexual content, anything sexual or suggestive with minors, 
 
 Each character: {"id": "c1", "name": "<a short name, in ${s.lang}>", "look": "<in English, 5 to 15 words: age, gender and who they are>", "traits": {${TRAITS.map(t => `"${t}": "<${TRAIT_ASK[t]}>"`).join(', ')}}${extra.member}}
 Each place: {"id": "p1", "name": "<a short name, in ${s.lang}>", "look": "<in English, 15 to 40 words: the setting, its key objects, time of day and weather>"}
-Each shot: {"seconds": ${MIN_SHOT} to ${studio.max}, "size": "${SIZES.join('|')}", "camera": "${CAMERAS.join('|')}", "place": "<a place id>", "cast": [<0 to ${MAX_IN_SHOT} character ids seen in the shot>], "action": "<in English, 10 to 40 words: what we see happen in this shot, one simple continuous action>", "beat": "<in ${s.lang}, at most 12 words: what this shot means in the story>", "after": "cut|continue"${extra.shot}}
+Each shot: {"seconds": ${MIN_SHOT} to ${studio.max}, "size": "${SIZES.join('|')}", "camera": "${CAMERAS.join('|')}", "place": "<a place id>", "cast": [<0 to ${MAX_IN_SHOT} character ids seen in the shot>], "angle": "${ANGLE_KEYS.join('|')}", "feel": "<what the main face of the shot feels: ${FEEL_KEYS.join('|')}, or null>", "action": "<in English, 10 to 40 words: what we see happen in this shot, one simple continuous action>", "beat": "<in ${s.lang}, at most 12 words: what this shot means in the story>", "after": "cut|continue"${extra.shot}}
 
 Rules:
-- Tell a story with a beginning, a turn and an ending. Vary the shot sizes like a real film: open wide, go closer for emotion, end on a strong image.
+- Tell a story with a beginning, a turn and an ending. The first shot is a hook: someone or something already in the middle of a striking action, never an empty place waiting. The last shot is the strongest image of the film.
+- Every shot has a clear subject: at most one shot in the whole film without a character or the product.
+- Cut like a film editor: use at least 3 different sizes, and after a cut never repeat the size of the shot before with the same people in the same place. In a "close" or "extreme_close" nobody enters, walks or runs: the action is what the face or the hands do. Show the detail that matters (a hand, an object) in "extreme_close", and show how someone reacts, not only what happens.
+- "angle" is where the camera looks from: "eye" is neutral, "low" gives power, "high" makes someone small, "dutch" is unease. Use a strong angle in one or two shots, "eye" in the others.
 - One shot is one continuous action that fits its seconds. No cuts, flashbacks or several actions inside a shot.
 - "look" is written once and applies to every shot: put the medium, palette, light and era there, not in the actions.
 - Describe each character and place once, in "cast" and "places", with every detail that must stay the same. Each trait is in English, 3 to 15 words, exact and visual (a precise skin tone, eye color, hair color, length and style, the exact clothes and shoes), never vague words like "normal" or "nice". In "action", refer to them by name only and say what they do, where they look and how they move.
@@ -132,13 +140,13 @@ Example (${sample.about}): ${sample.json}`
  * extra: o que o studio acrescenta (o produto da foto, a música do clipe).
  * @param {string} idea @param {FilmFormat} format @param {number} seconds
  */
-export const directorPrompt = (idea, format, seconds, saved = /** @type {{ kind: 'cast' | 'places', name: string, look: string, traits?: Member['traits'] }[]} */ ([]), extra = '') => {
-  const shots = Math.max(3, Math.min(MAX_SHOTS, Math.round(seconds / 3.75)))
+export const directorPrompt = (idea, format, seconds, saved = /** @type {{ kind: 'cast' | 'places', name: string, look: string, traits?: Member['traits'] }[]} */ ([]), extra = '', tempo = /** @type {import('./set.mjs').Tempo} */ ('auto')) => {
+  const shots = Math.max(3, Math.min(MAX_SHOTS, Math.round(seconds / TEMPOS[tempo])))
   // Personagens e lugares salvos (os Elementos): entram como estão, e o app ainda troca pela ficha salva depois (keepSaved).
   const keep = saved.length
     ? `\nUse these saved characters and places in the film, with exactly this name, look and traits:\n${JSON.stringify({ cast: saved.filter(m => m.kind === 'cast').map(({ name, look, traits }) => ({ name, look, traits })), places: saved.filter(m => m.kind === 'places').map(({ name, look }) => ({ name, look })) })}`
     : ''
-  return `Idea: ${JSON.stringify(idea.slice(0, 2000))}${extra && `\n${extra}`}${keep}\nFormat: ${format} (${format === '9:16' ? 'vertical, for reels' : 'horizontal, widescreen'}).\nLength: about ${seconds} seconds in total, in about ${shots} shots.\nAnswer with the JSON object only.`
+  return `Idea: ${JSON.stringify(idea.slice(0, 2000))}${extra && `\n${extra}`}${keep}\nFormat: ${format} (${format === '9:16' ? 'vertical, for reels' : 'horizontal, widescreen'}).\nLength: about ${seconds} seconds in total, in about ${shots} shots${tempo === 'fast' ? ', cut fast: short shots, strong actions' : tempo === 'calm' ? ', cut slowly: long, quiet shots' : ''}.\nAnswer with the JSON object only.`
 }
 
 const text = (/** @type {unknown} */ v, /** @type {number} */ max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
@@ -157,14 +165,45 @@ export const readProduct = answer =>
 export const songBrief = song =>
   song ? `The song: ${JSON.stringify(text(song.english ?? song.prompt, 300))}.${song.lyrics ? ` Its words: ${JSON.stringify(song.lyrics.replace(/\s+/g, ' ').trim().slice(0, 900))}. The story follows them, but no words appear on screen.` : ' It is instrumental or its words are unknown.'}` : 'The song is an audio file the person chose; follow the idea.'
 
+const ENTERS = /\b(enter(s|ing)?|walk(s|ing)?|run(s|ning)?|arriv(es|ing)|leap(s|ing)?|jump(s|ing)?)\b/i
+/**
+ * As regras de montagem que o modelo pequeno esquece, conferidas no roteiro novo: foi a falta delas que deixou os filmes de 2026-12-23
+ * genéricos (o anúncio abria três segundos numa mesa vazia, o clipe repetia a mesma pessoa no mesmo enquadramento).
+ * @param {Shot[]} shots @param {import('./studios.mjs').StudioKind} kind @param {number} people quantos personagens o filme tem
+ */
+export function craftErrors(shots, kind, people) {
+  /** @type {string[]} */
+  const errors = []
+  const empty = (/** @type {Shot} */ s) => !s.cast.length && !s.product
+  // Filme sem ninguém (uma paisagem, um documentário) não tem de quem cobrar.
+  if (people || kind === 'ad') {
+    if (empty(shots[0])) errors.push(`Shot 1: open on ${kind === 'ad' ? 'the product or on someone' : 'a character'} already doing something, not on an empty place.`)
+    const bare = shots.flatMap((s, i) => (i && empty(s) ? [i + 1] : []))
+    if (bare.length > 1) errors.push(`Shots ${bare.join(', ')}: only one shot of the film can be without a character${kind === 'ad' ? ' or the product' : ''}.`)
+  }
+  shots.forEach((s, i) => {
+    // Num close o rosto já enche o quadro: "Lúcia enters" tirava a pessoa de cena para ela entrar.
+    if ((s.size === 'close' || s.size === 'extreme_close') && s.cast.length && ENTERS.test(s.action)) errors.push(`Shot ${i + 1}: a ${JSON.stringify(s.size)} cannot show someone entering or walking; write what the face or the hands do, or use "medium" or "wide".`)
+  })
+  if (shots.length >= 4 && new Set(shots.map(s => s.size)).size < 3) errors.push('Use at least 3 different values of "size" in the film.')
+  shots.forEach((s, i) => {
+    const was = shots[i - 1]
+    if (was?.after === 'cut' && was.size === s.size && was.place === s.place && was.cast.join() === s.cast.join()) errors.push(`Shot ${i + 1}: it has the same "size", people and place as shot ${i}; change its "size".`)
+  })
+  if (kind === 'ad' && shots.length >= 4 && !shots.some(s => s.product && s.size === 'extreme_close')) errors.push('One shot must be an "extreme_close" of the product.')
+  if (kind === 'drama' && people > 1 && shots.length >= 4 && !shots.some(s => !s.line && s.cast.length)) errors.push('One shot must have "line": null and show someone reacting in silence.')
+  if ((kind === 'anime' || kind === 'clip') && shots.length >= 4 && new Set(shots.map(s => s.place)).size < 2) errors.push('The shots must happen in at least 2 different places.')
+  return errors
+}
+
 /**
  * Lê e confere o roteiro: os problemas voltam em inglês para o modelo corrigir (como no Agente e no Carrossel).
- * @param {unknown} answer @param {{ seconds: number, english?: boolean, studio?: import('./studios.mjs').StudioKind, spoken?: string }} s spoken: o idioma das falas do Drama (como em SPOKEN); fala noutra língua volta ao modelo. seconds: 0 não confere a soma nem exige a ficha (o roteiro já
+ * @param {unknown} answer @param {{ seconds: number, english?: boolean, studio?: import('./studios.mjs').StudioKind, spoken?: string, lenient?: boolean }} s lenient: a última resposta, em que regra de montagem não impede o filme. spoken: o idioma das falas do Drama (como em SPOKEN); fala noutra língua volta ao modelo. seconds: 0 não confere a soma nem exige a ficha (o roteiro já
  *   editado pela pessoa, e os filmes de antes da ficha)
  *   english: false não confere o idioma (a conferência do quadro lê o roteiro como a pessoa escreveu; a segurança continua)
  * @returns {{ plan: FilmPlan, errors?: undefined, refused?: undefined } | { plan?: undefined, errors: string[], refused?: undefined } | { plan?: undefined, errors?: undefined, refused: string }}
  */
-export function readDirector(answer, { seconds, english: inEnglish = true, studio: kind = 'cinema', spoken }) {
+export function readDirector(answer, { seconds, english: inEnglish = true, studio: kind = 'cinema', spoken, lenient }) {
   const studio = studioOf(kind)
   const json = firstObject(String(answer ?? '').replace(/<think>[\s\S]*?<\/think>/g, ''))
   // A altura em pés e polegadas (5'2") fechava o texto antes da hora: o erro diz o que consertar, senão o modelo repete.
@@ -244,8 +283,11 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
     if (known.length > MAX_IN_SHOT) errors.push(`${at}: at most ${MAX_IN_SHOT} characters in one shot.`)
     const action = text(s?.action, 400)
     english(at, 'action', action)
-    /** @type {Pick<Shot, 'line' | 'product' | 'sings'>} */
+    /** @type {Pick<Shot, 'line' | 'product' | 'sings' | 'angle' | 'feel' | 'by'>} */
     const own = {}
+    // Opcionais: valor que não existe vira nenhum, sem gastar outra resposta do modelo.
+    if (Object.hasOwn(ANGLES, String(s?.angle)) && s.angle !== 'eye') own.angle = s.angle
+    if (isCrew(s?.by)) own.by = s.by
     if (kind === 'drama') {
       const said = text(s?.line?.text, 240).replace(/["“”«»]/g, '').replace(/^\s*[-–—]\s*/, '')
       own.line = null
@@ -262,6 +304,10 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
         own.line = { who: who ?? '', text: said }
       }
     }
+    // O modelo diz uma emoção por plano (de quem fala, ou do primeiro); a mesa guarda uma por personagem.
+    const feel = typeof s?.feel === 'string' ? { [own.line?.who || known[0] || '']: s.feel } : s?.feel && typeof s.feel === 'object' ? Object.fromEntries(Object.entries(s.feel).map(([id, v]) => [castIds.get(id) ?? '', v])) : {}
+    const felt = Object.fromEntries(Object.entries(feel).filter(([id, v]) => known.includes(id) && isFeel(v)))
+    if (Object.keys(felt).length) own.feel = /** @type {Shot['feel']} */ (felt)
     if (kind === 'ad') own.product = s?.product === true
     if (kind === 'clip') {
       own.sings = s?.sings === true
@@ -283,6 +329,7 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
     const count = (/** @type {(s: Shot) => unknown} */ f) => shots.filter(f).length
     if (kind === 'drama' && count(s => s.line) < shots.length / 2) errors.push('At least half of the shots must have a "line": this is a drama with dialogue.')
     if (kind === 'ad' && (count(s => s.product) < shots.length / 2 || !shots.at(-1)?.product)) errors.push('"product" must be true in at least half of the shots and in the last one.')
+    if (!lenient) errors.push(...craftErrors(shots, kind, cast.length))
     if (kind === 'clip' && (!count(s => s.sings) || count(s => s.sings) === shots.length)) errors.push('Some shots must have "sings": true and some "sings": false.')
   }
   // "continue" leva o último quadro para o plano seguinte: só faz sentido no mesmo lugar.
@@ -297,7 +344,7 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
   if (errors.length) return { errors }
   const genre = GENRES.includes(raw?.genre) ? raw.genre : 'drama'
   const clean = (/** @type {Member[]} */ l) => l.map(({ id, name, look, traits, voice }) => ({ id, name, look, ...(traits ? { traits } : {}), ...(voice ? { voice } : {}) }))
-  return { plan: { title: text(raw?.title, 80) || shots[0].beat, logline: text(raw?.logline, 300), genre, look, cast: clean(cast), places: clean(places), shots, ...(kind === 'cinema' ? {} : { studio: kind }), ...(kind === 'ad' && text(raw?.product, 400) ? { product: text(raw.product, 400) } : {}) } }
+  return { plan: { title: text(raw?.title, 80) || shots[0].beat, logline: text(raw?.logline, 300), genre, look, cast: clean(cast), places: clean(places), shots, ...(Object.keys(readSet(raw?.set)).length ? { set: readSet(raw.set) } : {}), ...(kind === 'cinema' ? {} : { studio: kind }), ...(kind === 'ad' && text(raw?.product, 400) ? { product: text(raw.product, 400) } : {}) } }
 }
 
 // Elementos: personagens e lugares salvos para usar em outros filmes (data/elements.json), com a folha já feita.
@@ -346,7 +393,7 @@ export function keepSaved(plan, saved) {
 // Mexer no filme pela mesa do Studio. O que foi feito de cada plano (quadro, conferência, vídeo) anda junto com ele; o que deixou de
 // valer sai: o plano que continua o anterior começa no último quadro dele, então trocar o vizinho, o corte ou o plano de antes
 // apaga o quadro e o vídeo do que continua. O filme montado sai a cada mudança.
-/** @typedef {{ plan: { studio?: string, shots: { place: string, seconds: number, sings?: boolean, after: 'cut' | 'continue' }[] }, frames: (string | null)[], odd: (string | null)[], clips: (string | null)[], strayed?: (string | null)[], film?: string }} Cut */
+/** @typedef {{ plan: { studio?: string, shots: { place: string, seconds: number, sings?: boolean, after: 'cut' | 'continue' }[] }, frames: (string | null)[], odd: (string | null)[], clips: (string | null)[], strayed?: (string | null)[], orders?: (string | null)[], film?: string }} Cut */
 
 /**
  * O plano `i` continua de um vídeo que saiu do lugar nas duas tentativas: ele ganha quadro novo das folhas, e não o último quadro
@@ -370,7 +417,7 @@ const rebuild = (doc, order, stale = new Set(), was = doc.plan.shots) => {
     shots.forEach((s, i) => {
       if (s.sings && order[i] >= 0 && songAt(shots, i) !== songAt(was, order[i])) clips[i] = null
     })
-  return { ...doc, plan: { ...doc.plan, shots }, frames: pick(doc.frames), odd: pick(doc.odd), clips, ...(doc.strayed ? { strayed: pick(doc.strayed) } : {}), film: undefined }
+  return { ...doc, plan: { ...doc.plan, shots }, frames: pick(doc.frames), odd: pick(doc.odd), clips, ...(doc.strayed ? { strayed: pick(doc.strayed) } : {}), ...(doc.orders ? { orders: pick(doc.orders) } : {}), film: undefined }
 }
 
 /** Leva o plano `from` para a posição `to`. @template {Cut} D @param {D} doc @param {number} from @param {number} to @returns {D} */
@@ -416,7 +463,8 @@ export function editShot(doc, i, change) {
   if (Object.keys(change).every(k => k === 'after')) stale.delete(i)
   const done = rebuild(next, order, stale, doc.plan.shots)
   // Só a fala mudou (e os segundos, quando ela pede mais): o quadro do plano continua valendo; o vídeo, que diz a fala, não.
-  if ('line' in change && Object.keys(change).every(k => k === 'line' || k === 'seconds') && !(i > 0 && doc.plan.shots[i - 1].after === 'continue')) return { ...done, frames: done.frames.map((f, k) => (k === i ? (doc.frames[k] ?? null) : f)), odd: done.odd.map((o, k) => (k === i ? (doc.odd[k] ?? null) : o)) }
+  // Quem filma também: a câmera da nuvem parte do mesmo quadro.
+  if (('line' in change || 'by' in change) && Object.keys(change).every(k => k === 'line' || k === 'seconds' || k === 'by') && !(i > 0 && doc.plan.shots[i - 1].after === 'continue')) return { ...done, frames: done.frames.map((f, k) => (k === i ? (doc.frames[k] ?? null) : f)), odd: done.odd.map((o, k) => (k === i ? (doc.odd[k] ?? null) : o)) }
   return done
 }
 
@@ -468,7 +516,20 @@ export function restyle(doc, look) {
   const n = doc.plan.shots.length
   const keep = new Set(Object.keys(doc.elements ?? {}).filter(id => doc.plan.cast.some(c => c.id === id)))
   const none = () => /** @type {(string | null)[]} */ (Array(n).fill(null))
-  return { ...doc, plan: { ...doc.plan, look: text }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => keep.has(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), film: undefined }
+  return { ...doc, plan: { ...doc.plan, look: text }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => keep.has(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), ...(doc.orders ? { orders: none() } : {}), film: undefined }
+}
+
+/**
+ * Troca o set (câmera, lente e luz) do filme inteiro: os quadros, os vídeos e as imagens dos lugares, que são a referência de luz, são
+ * feitos de novo; as folhas dos personagens ficam, porque são feitas em fundo liso com luz própria.
+ * @template {Cut & { sheets: Record<string, string>, plan: { set?: import('./set.mjs').FilmSet, places: { id: string }[] } }} D @param {D} doc @param {import('./set.mjs').FilmSet} to @returns {D}
+ */
+export function withSet(doc, to) {
+  const set = readSet(to)
+  if (setText(set) === setText(doc.plan.set)) return doc
+  const none = () => /** @type {(string | null)[]} */ (Array(doc.plan.shots.length).fill(null))
+  const places = new Set(doc.plan.places.map(p => p.id))
+  return { ...doc, plan: { ...doc.plan, set }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => !places.has(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), ...(doc.orders ? { orders: none() } : {}), film: undefined }
 }
 
 const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')
@@ -499,8 +560,9 @@ export const castText = (member, look) =>
     NO_TEXT,
   ].join(' ')
 
-/** Lugar sem ninguém, no formato do filme: a referência do cenário. @param {Member} place @param {string} look */
-export const placeText = (place, look) => [`Establishing shot of ${end(place.look)}.`, `Look: ${end(look)}.`, 'Nobody in the picture: the place is empty.', NO_TEXT].join(' ')
+const gear = (/** @type {import('./set.mjs').FilmSet | undefined} */ set) => (setText(set) ? `Camera and light: ${setText(set)}.` : '')
+/** Lugar sem ninguém, no formato do filme: a referência do cenário. @param {Member} place @param {string} look @param {import('./set.mjs').FilmSet} [set] */
+export const placeText = (place, look, set) => [`Establishing shot of ${end(place.look)}.`, ...(gear(set) ? [gear(set)] : []), `Look: ${end(look)}.`, 'Nobody in the picture: the place is empty.', NO_TEXT].join(' ')
 
 /**
  * O lugar no quadro, logo depois da ação: o Klein lia "the door" da ação como uma porta de casa e punha uma ao lado da porta de luz
@@ -522,14 +584,19 @@ export function frameText(plan, shot, sheets = false, product = false) {
   const studio = studioOf(plan.studio)
   const place = plan.places.find(p => p.id === shot.place)
   const cast = shot.cast.map(id => plan.cast.find(c => c.id === id)).filter(c => !!c)
+  const lead = tightLead(plan, shot, cast, product)
+  if (lead) return tightText(plan, shot, cast, { lead, place, sheets, product })
   return [
-    `${studio.still}, ${SIZE_WORDS[shot.size]}.`,
+    `${studio.still}, ${SIZE_WORDS[shot.size]}${ANGLES[shot.angle ?? 'eye'] && `, ${ANGLES[shot.angle ?? 'eye']}`}.`,
+    // Logo no começo: depois da ficha inteira do personagem, o Klein quase não lia a câmera e a luz (medido em 2026-12-23).
+    gear(plan.set),
     `${end(shot.action)}.`,
     place ? settingText(place) : '',
     ...cast.map((c, i) => `${c.name}${sheets ? ` (the person in image ${i + 1})` : ''}: ${describe(c, TRAITS.filter(t => t !== 'movement'))}.`),
     product && plan.product ? `The product: ${end(plan.product)}. It is whole, sharp and at its real size next to everything else. There is exactly one product in the whole picture, a single item standing alone, with no second one, no copy and no other bottle, box or package.` : '',
     shot.sings || shot.line ? 'The face is turned to the camera and the whole mouth is visible.' : '',
     cast.length ? ANATOMY : '',
+    feelText(plan, shot),
     `Look: ${end(plan.look)}.`,
     'A single frame from a movie, one continuous image, not a collage or a reference sheet.',
     product ? LABEL_ONLY : NO_TEXT,
@@ -538,6 +605,61 @@ export function frameText(plan, shot, sheets = false, product = false) {
     .join(' ')
 }
 
+/**
+ * O começo do pedido de um plano fechado, ou '' quando ele segue o pedido comum. Com a ficha e a folha de corpo inteiro, "close-up" saía
+ * com a pessoa da cintura para cima, e o detalhe virava plano aberto; repetir o enquadramento no fim ou recortar a folha não mudou nada.
+ * O que fechou (2026-12-23, 7 planos dos quatro studios em 2 seeds): começar pelo que o quadro corta, tirar da ficha o que fica fora dele
+ * e pôr o lugar no fundo desfocado. Produto em close fica no pedido comum: ele precisa aparecer inteiro.
+ * @param {FilmPlan} plan @param {Shot} shot @param {Member[]} cast @param {boolean} product
+ */
+function tightLead(plan, shot, cast, product) {
+  const still = studioOf(plan.studio).still
+  if (shot.size === 'extreme_close')
+    return product
+      ? `Macro product photograph shot from a few centimeters away: only a part of the product is in the picture, it fills the frame from edge to edge and is cut by all four edges. ${end(shot.action)}.`
+      : `${still}, macro extreme close-up shot from a few centimeters away. Only this detail is in the picture, cut by the edges of the frame: ${end(shot.action)}.`
+  if (shot.size !== 'close' || !cast.length || product) return ''
+  return cast.length === 1
+    ? `${still}, tight close-up portrait of the face of ${cast[0].name}, chin to forehead, the head cut by the top edge and the neck by the bottom edge. The moment: ${end(shot.action)}.`
+    : `${still}, tight close-up of the faces of ${cast.map(c => c.name).join(' and ')} side by side, cut at the shoulders. The moment: ${end(shot.action)}.`
+}
+
+/** @param {FilmPlan} plan @param {Shot} shot @param {Member[]} cast @param {{ lead: string, place?: Member, sheets: boolean, product: boolean }} o */
+function tightText(plan, shot, cast, { lead, place, sheets, product }) {
+  const hand = /\b(hands?|fingers?|fingertips?|palms?|fists?|knuckles?)\b/i.test(shot.action)
+  /** @type {Trait[]} */
+  const keys = ['face', 'skin', 'eyes', 'hair', ...(hand ? /** @type {Trait[]} */ (['hands']) : []), ...(sheets ? [] : /** @type {Trait[]} */ (['outfit']))]
+  const angle = ANGLES[shot.angle ?? 'eye']
+  return [
+    lead,
+    angle && `Seen from a ${angle}.`,
+    gear(plan.set),
+    // Sem o "exactly one product" do pedido comum: com ele a garrafa voltava inteira para o quadro (3 de 3 seeds).
+    product && plan.product ? `The product: ${end(plan.product)}.` : '',
+    ...cast.map((c, i) => `${c.name}${sheets ? ` (the person in image ${i + 1})` : ''}: ${describe(c, keys)}.`),
+    shot.sings || shot.line ? 'The face is turned to the camera and the whole mouth is visible.' : '',
+    hand ? 'Each hand has five fingers.' : '',
+    feelText(plan, shot),
+    place ? `Behind, far away and completely out of focus: ${end(place.look)}.` : '',
+    `Look: ${end(plan.look)}.`,
+    'A single frame from a movie, one continuous image, not a collage or a reference sheet.',
+    product ? LABEL_ONLY : NO_TEXT,
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+/** O que cada rosto do plano sente. @param {FilmPlan} plan @param {Shot} shot */
+const feelText = (plan, shot) =>
+  shot.cast
+    .flatMap(id => {
+      const [feel, who] = [shot.feel?.[id], plan.cast.find(c => c.id === id)?.name]
+      return feel && who ? [`${who} is ${FEELS[feel]}.`] : []
+    })
+    .join(' ')
+
+/** A câmera num plano fechado: sem se afastar nem sair em volta. @type {Partial<Record<Camera, string>>} */
+const TIGHT_CAMERA = { static: CAMERA_WORDS.static, push_in: 'A barely noticeable slow push-in that ends with the whole head still in the picture, from the hair to the chin.', handheld: CAMERA_WORDS.handheld }
 // O jeito de andar da ficha ("fast, jerky steps") fazia o LTX levantar e tirar de cena quem só segurava a mesa: no Drama ele só vai
 // quando a ação é de andar (eval:talk de 2026-12-23, 4 seeds: saía em 8 de 8; sem ele e com a frase de `stays`, em 1 de 4).
 const WALKS = /\b(walk|run|enter|cross(es|ing)? the|approach|chas|rush|strid|climb|danc|arriv|pac(es|ing))/i
@@ -547,9 +669,27 @@ export function motionText(plan, shot) {
   const traits = /** @type {Trait[]} */ (['hair', 'outfit', ...(plan.studio !== 'drama' || WALKS.test(shot.action) ? ['movement'] : [])])
   const cast = shot.cast.map(id => plan.cast.find(c => c.id === id)).filter(c => !!c)
   const place = plan.places.find(p => p.id === shot.place)
+  // Plano fechado: com a roupa e o lugar descritos no pedido, o vídeo começava no rosto e se afastava até o corpo todo, mesmo com o texto
+  // mandando ficar perto. Sem eles ficou no rosto (LTX-2.3, 2026-12-23). Prender o último quadro (LTXVAddGuide) congelava a pessoa.
+  if (cast.length && shot.camera !== 'pull_out' && (shot.size === 'close' || shot.size === 'extreme_close'))
+    return [
+      shot.size === 'close'
+        ? `Tight close-up: the face of ${cast.map(c => c.name).join(' and ')} fills the picture from the first frame to the last.`
+        : 'Extreme close-up of one detail: it fills the picture from the first frame to the last.',
+      `${end(shot.action)}. The person breathes, blinks and moves naturally, and the expression changes, all inside this tight frame.`,
+      feelText(plan, shot),
+      // O lugar não é descrito: o quadro já o mostra, e com a sala no pedido a câmera ia buscar a sala.
+      place ? 'The background stays the same and out of focus.' : '',
+      TIGHT_CAMERA[shot.camera] ?? 'Locked-off camera with a slight natural sway.',
+      shot.product ? 'The product keeps exactly the same shape, colors and label from the first frame to the last.' : '',
+      `${end(plan.look)}, ${studioOf(plan.studio).motion}.`,
+    ]
+      .filter(Boolean)
+      .join(' ')
   return [
     `${end(shot.action)}.`,
     cast.length ? `${cast.map(c => `${c.name}: ${describe(c, traits)}`).join('; ')}.` : '',
+    feelText(plan, shot),
     place ? `Setting: ${end(place.look)}. The whole shot stays in this same place: the background and the surroundings never change.` : '',
     CAMERA_WORDS[shot.camera],
     `${SIZE_WORDS[shot.size]}.`,
@@ -614,6 +754,79 @@ export function stillPrompt({ text: ask, encoder, seed, width, height, refs }) {
 /** A folha do personagem sai deitada (três vistas lado a lado), perto de 1 megapixel. */
 export const SHEET_SIZE = /** @type {[number, number]} */ ([1344, 768])
 
+// Filmar na nuvem: o plano sai do mesmo quadro do storyboard, num modelo pago da conta da pessoa (cloud.mjs). O vídeo demora e chega
+// depois, até com o app fechado no meio: o filme guarda o número do pedido de cada plano (orders) e settleOrders acerta quando ele chega.
+/** @typedef {import('./cloud.mjs').CloudModel} CloudModel */
+/** @typedef {{ kind: 'frame' | 'cast' | 'product' | 'place', id: string }} ShotPicture */
+
+/** Os modelos pagos que filmam um plano: no formato do filme, a partir do quadro, e com preço que dá para dizer antes. @param {CloudModel[]} list @param {FilmFormat} format */
+export const filmCameras = (list, format) => list.filter(m => m.kind === 'video' && m.ratios.includes(format) && (m.first || m.refs > 0) && m.durations.length > 0 && !!m.price)
+/** Quantos segundos o modelo filma: os do plano, ou o mais perto acima que ele faz (nada do que foi pago é cortado). @param {CloudModel} m @param {number} seconds */
+export const cloudSeconds = (m, seconds) => m.durations.find(d => d >= seconds) ?? m.durations[m.durations.length - 1]
+/** 720p, o tamanho dos planos feitos no PC. @param {CloudModel} m */
+export const cloudSize = m => m.sizes.find(s => /^720p$/i.test(s)) ?? m.sizes[0] ?? ''
+/**
+ * As imagens que vão com o plano, na ordem: o quadro e, no modelo que só aceita referências, as folhas de quem aparece, o produto e o lugar.
+ * @param {CloudModel} m @param {Shot} shot @param {{ sheets: Record<string, unknown>, product?: unknown }} have @returns {ShotPicture[]}
+ */
+export function shotPictures(m, shot, have) {
+  /** @type {ShotPicture[]} */
+  const all = [{ kind: 'frame', id: '' }]
+  if (m.first) return all
+  for (const id of shot.cast) if (have.sheets[id]) all.push({ kind: 'cast', id })
+  if (shot.product && have.product) all.push({ kind: 'product', id: '' })
+  if (have.sheets[shot.place]) all.push({ kind: 'place', id: shot.place })
+  return all.slice(0, m.refs)
+}
+/** O preço do plano, da lista do OpenRouter; null: não dá para dizer antes. @param {CloudModel} m @param {Shot} shot @param {{ sheets: Record<string, unknown>, product?: unknown }} have */
+export const shotCost = (m, shot, have) => costOf(m.price, cloudSize(m), cloudSeconds(m, shot.seconds), shotPictures(m, shot, have).length)
+/** Quem canta no Clipe é filmado no PC: a boca segue o trecho exato da música, e o modelo pago não recebe esse som. @param {FilmPlan} plan @param {Shot} shot */
+export const filmsHere = (plan, shot) => plan.studio === 'clip' && !!shot.sings
+
+/**
+ * O pedido do plano ao modelo pago. Sem primeiro quadro, cada imagem é apresentada pelo número, e a primeira é por onde o plano começa.
+ * @param {FilmPlan} plan @param {Shot} shot @param {CloudModel} m @param {ShotPicture[]} pictures @param {string} [lang]
+ */
+export function cloudText(plan, shot, m, pictures, lang = 'en') {
+  const name = (/** @type {string} */ id) => [...plan.cast, ...plan.places].find(x => x.id === id)?.name ?? ''
+  const legend = m.first
+    ? ''
+    : pictures
+        .map((p, i) =>
+          p.kind === 'frame'
+            ? `Image ${i + 1} is the opening frame: the video starts exactly on it, with the same framing, people, clothes, place and light.`
+            : p.kind === 'cast'
+              ? `Image ${i + 1} is the reference sheet of ${name(p.id)}: the same face, hair and clothes; never show the sheet itself.`
+              : p.kind === 'product'
+                ? `Image ${i + 1} is the product: the same shape, colors and label.`
+                : `Image ${i + 1} is the place.`,
+        )
+        .join(' ')
+  const scene = plan.studio === 'drama' || plan.studio === 'clip' ? soundText(plan, shot, lang) : `${motionText(plan, shot)} Nobody speaks. Only the natural sounds of the scene are heard. No music, no narrator.`
+  return [legend, scene, 'One continuous shot, no cuts.'].filter(Boolean).join(' ')
+}
+
+/**
+ * Acerta os planos pedidos à nuvem com o que o processo principal sabe de cada pedido: o vídeo que chegou entra no plano, o que não vem
+ * mais sai da espera com o aviso, e o que está sendo feito fica.
+ * @template {Cut} D @param {D} doc @param {Record<string, { state: 'making' | 'ready' | 'lost', file?: string }>} found @param {string} why o aviso do que não veio @returns {D}
+ */
+export function settleOrders(doc, found, why) {
+  let next = doc
+  doc.orders?.forEach((order, i) => {
+    const got = order ? found[order] : undefined
+    if (!got || got.state === 'making') return
+    const at = (/** @type {(string | null)[] | undefined} */ list, /** @type {number} */ k, /** @type {string | null} */ v) => doc.plan.shots.map((_, j) => (j === k ? v : (list?.[j] ?? null)))
+    next = { ...next, orders: at(next.orders, i, null) }
+    if (got.state === 'ready' && got.file) {
+      next = { ...next, clips: at(next.clips, i, got.file), odd: at(next.odd, i, null), film: undefined }
+      // O seguinte que continua deste começava no fim do vídeo de antes.
+      if (doc.plan.shots[i].after === 'continue' && i + 1 < doc.plan.shots.length) next = { ...next, clips: at(next.clips, i + 1, null), frames: at(next.frames, i + 1, null) }
+    } else next = { ...next, odd: at(next.odd, i, why) }
+  })
+  return next
+}
+
 /** Um quadro depois do fim de qualquer plano (até 4 minutos). */
 export const LAST_FRAME = 6000
 /**
@@ -629,16 +842,35 @@ export const lastFramePrompt = file => ({
   save: { class_type: 'SaveImage', inputs: { images: ['last', 0], filename_prefix: 'Frames_director' } },
 })
 
+/**
+ * O que cada plano precisa para a montagem: o tamanho do filme é o do primeiro plano feito no PC (ou o do primeiro plano), e com som em
+ * só parte dos planos os outros ganham silêncio. O tamanho que não se sabe (0) não é mexido.
+ * @param {{ file: string, width: number, height: number, duration?: number, audio: boolean, cloud?: boolean }[]} clips @returns {{ file: string, fit?: { width: number, height: number }, silent?: number }[]}
+ */
+export function fitClips(clips) {
+  const base = clips.find(c => !c.cloud && c.width) ?? clips.find(c => c.width)
+  const some = clips.some(c => c.audio)
+  return clips.map(c => ({
+    file: c.file,
+    ...(base && c.width && (c.width !== base.width || c.height !== base.height) ? { fit: { width: base.width, height: base.height } } : {}),
+    ...(some && !c.audio ? { silent: Number(c.duration) || 1 } : {}),
+  }))
+}
+
 /** Quanto a trilha baixa por baixo das falas, em decibéis. */
 const UNDER_VOICES = -16
 /**
  * O filme: os planos juntos, na ordem, sem recodificar a imagem (ConcatenateVideo, nó do motor). song: a trilha, cortada no tamanho do
  * filme; em filme com fala, ela toca baixa por baixo das vozes de cada plano.
- * @param {string[]} files vídeos na pasta de resultados
+ * Plano da nuvem pode vir noutro tamanho ou com som num filme mudo: quando os planos não batem (fits), o que difere é acertado antes.
+ * @param {(string | { file: string, fit?: { width: number, height: number, fps?: number } | null, silent?: number })[]} shots vídeos na pasta de resultados; fit: ajusta ao
+ *   tamanho do filme; silent: não tem som, e ganha esses segundos de silêncio (os outros têm)
  * @param {{ audio: string, start: number, seconds: number, voices?: boolean }} [song] audio: o nome como o LoadAudio lê
  * @returns {Prompt}
  */
-export function joinPrompt(files, song) {
+export function joinPrompt(shots, song) {
+  const list = shots.map(s => (typeof s === 'string' ? { file: s } : s))
+  const files = list.map(s => s.file)
   if (files.length < 2) throw new Error('A film needs at least two shots.')
   /** @type {Prompt} */
   const graph = {}
@@ -647,6 +879,14 @@ export function joinPrompt(files, song) {
   files.forEach((f, i) => {
     graph[`shot${i}`] = { class_type: 'LoadVideo', inputs: { file: `${f} [output]` } }
     videos[`videos.video${i}`] = [`shot${i}`, 0]
+    const { fit, silent } = list[i]
+    if (silent) graph[`quiet${i}`] = { class_type: 'EmptyAudio', inputs: { duration: silent, sample_rate: 48000, channels: 2 } }
+    if (!fit && !silent) return
+    graph[`parts${i}`] = { class_type: 'GetVideoComponents', inputs: { video: [`shot${i}`, 0] } }
+    if (fit) graph[`sized${i}`] = { class_type: 'ImageScale', inputs: { image: [`parts${i}`, 0], upscale_method: 'lanczos', width: fit.width, height: fit.height, crop: 'center' } }
+    // codec: recodificado na hora, para os quadros soltos não ficarem todos na memória até o fim.
+    graph[`made${i}`] = { class_type: 'CreateVideo', inputs: { images: [fit ? `sized${i}` : `parts${i}`, 0], fps: [`parts${i}`, 2], audio: silent ? [`quiet${i}`, 0] : [`parts${i}`, 1], codec: 'auto' } }
+    videos[`videos.video${i}`] = [`made${i}`, 0]
   })
   /** @type {[string, number] | null} */
   let track = null
@@ -656,7 +896,8 @@ export function joinPrompt(files, song) {
     track = ['songCut', 0]
     if (song.voices) {
       files.forEach((f, i) => {
-        graph[`voice${i}`] = { class_type: 'LoadAudio', inputs: { audio: `${f} [output]` } }
+        const quiet = list[i].silent
+        graph[`voice${i}`] = quiet ? { class_type: 'EmptyAudio', inputs: { duration: quiet, sample_rate: 48000, channels: 2 } } : { class_type: 'LoadAudio', inputs: { audio: `${f} [output]` } }
         if (i) graph[`voices${i}`] = { class_type: 'AudioConcat', inputs: { audio1: [i > 1 ? `voices${i - 1}` : 'voice0', 0], audio2: [`voice${i}`, 0], direction: 'after' } }
       })
       graph.songLow = { class_type: 'AudioAdjustVolume', inputs: { audio: track, volume: UNDER_VOICES } }
@@ -670,26 +911,45 @@ export function joinPrompt(files, song) {
 }
 
 /** Conferência de um quadro: o modelo que vê compara com a folha de cada personagem e com o plano pedido. */
-export const checkShotSystem = `You check one frame of a film against its references. The last image is the frame; the images before it are character reference sheets (the same person seen from the front, three-quarters and the side).
-Answer with one JSON object and nothing else: {"ok": true or false, "why": "<a few words in English>"}
-Compare each character in the frame with their sheet and their traits, item by item: face, skin tone, eyes, hair (color, length, style), clothes and shoes.
-"ok" is false only when something is clearly wrong: one of those items clearly differs from the sheet (another face, skin tone, hair, age or other clothes), a character that should be there is missing, a hand or foot is clearly deformed (extra or missing fingers, twisted limbs), the frame is a collage or a reference sheet instead of one picture, or it clearly does not show the described shot. Small differences in pose, light and angle are fine.
-In "why", name the character and the item that is wrong, for example "Mara: long hair, the sheet has a short bob".`
+export const checkShotSystem = `You compare the people in one frame of a film with their character reference sheets. The last image is the frame; the images before it are the sheets (one person seen from the front, three-quarters and the side).
+Answer with one JSON object and nothing else: {"people": [{"name": "<name>", "hair": "same" | "different" | "hidden", "clothes": "same" | "different" | "hidden", "person": "same" | "different" | "hidden", "seen": <how many times this person appears in the frame>}], "broken": true or false, "why": "<a few words in English>"}
+One entry for each sheet, in order.
+"hair": compare only the color and the length. Hair that is wet, messy, moving, tied by the wind or partly outside the picture is "same".
+"clothes": compare only what is visible of the main garments and their colors. A garment that is cropped, darker, wet, open or partly hidden is "same". It is "different" only when the person wears another garment or another color.
+"person": "different" only for clearly another age, another skin tone or another sex. Tears, emotion, dirt, light and angle never count.
+"broken": true only when a hand or a limb is clearly deformed, or the picture is a collage of several pictures.
+The pose, the action, the expression, the framing and the place are free: the sheet is a neutral pose, the frame is a scene. Never mention them.
+"why": what is different, naming the person and the item, for example "Mara: long red hair, the sheet has a short black bob"; empty when nothing is different.`
 
 /** @param {FilmPlan} plan @param {Shot} shot */
 export const checkShotPrompt = (plan, shot) => {
   const cast = shot.cast.map(id => plan.cast.find(c => c.id === id)).filter(c => !!c)
-  return `${cast.map((c, i) => `Image ${i + 1}: the sheet of ${c.name}.`).join(' ')}\n${cast.map(c => `${c.name} must have: ${describe(c, ['face', 'skin', 'eyes', 'hair', 'outfit', 'feet'])}.`).join('\n')}\nThe shot asked for: ${JSON.stringify(`${SIZE_WORDS[shot.size]}. ${shot.action}`.slice(0, 600))}\nAnswer with the JSON object only.`
+  return `${cast.map((c, i) => `Image ${i + 1}: the sheet of ${c.name}.`).join(' ')} Image ${cast.length + 1}: the frame.\n${cast.map(c => `${c.name}: ${describe(c, ['skin', 'hair', 'outfit'])}.`).join('\n')}\nAnswer with the JSON object only.`
 }
 
-/** A resposta da conferência, ou null fora do formato (o quadro fica como está). @param {unknown} answer @returns {{ ok: boolean, why: string } | null} */
-export function readShotCheck(answer) {
+/**
+ * A resposta da conferência, ou null fora do formato (o quadro fica como está). Quem decide é o app, item a item: perguntado só se
+ * estava "ok", o modelo reprovava 16 de 17 quadros certos por pose, expressão ou enquadramento (eval:director --only gold, 2026-12-23).
+ * @param {unknown} answer @param {ShotSize} [size] num detalhe a pessoa pode não aparecer @returns {{ ok: boolean, why: string } | null}
+ */
+export function readShotCheck(answer, size) {
   const raw = firstObject(String(answer ?? '').replace(/<think>[\s\S]*?<\/think>/g, ''))
   if (!raw) return null
   try {
     const j = JSON.parse(raw)
-    if (typeof j?.ok !== 'boolean') return null
-    return { ok: j.ok, why: typeof j.why === 'string' ? j.why.replace(/\s+/g, ' ').trim().slice(0, 160) : '' }
+    if (!Array.isArray(j?.people) || !j.people.length) return null
+    /** @type {string[]} */
+    const bad = []
+    for (const p of j.people) {
+      const name = String(p?.name ?? '').slice(0, 40)
+      const seen = Number(p?.seen)
+      if (seen > 1) bad.push(`${name}: appears ${seen} times`)
+      else if (seen === 0 && size !== 'extreme_close') bad.push(`${name}: not in the picture`)
+      else for (const k of ['hair', 'clothes', 'person']) if (p?.[k] === 'different') bad.push(`${name}: ${k === 'person' ? 'another person' : `other ${k}`}`)
+    }
+    if (j.broken === true) bad.push('deformed hand or limb')
+    const why = typeof j.why === 'string' ? j.why.replace(/\s+/g, ' ').trim() : ''
+    return { ok: !bad.length, why: bad.length ? `${bad.join('; ')}${why ? ` (${why})` : ''}`.slice(0, 160) : '' }
   } catch {
     return null
   }

@@ -1,0 +1,272 @@
+{
+ "note": "Answer key for the cast check (npm run eval:director -- --only gold). Made with the app (FLUX.2 Klein) and labelled by looking on 2026-12-23. same: the frame shows the person of the sheet once. *-hair-* and *-outfit-* were asked with other hair or clothes; tom-0 has a second copy of the man.",
+ "people": {
+  "lia": {
+   "name": "Lia",
+   "look": "a young woman singer",
+   "traits": {
+    "face": "oval face, soft cheekbones",
+    "skin": "light warm skin",
+    "eyes": "dark brown eyes",
+    "hair": "long wavy black hair, loose",
+    "body": "slim",
+    "hands": "slender bare hands",
+    "outfit": "cream wool coat over a dark green dress",
+    "feet": "black ankle boots",
+    "movement": "slow"
+   }
+  },
+  "helena": {
+   "name": "Helena",
+   "look": "a tense woman in her late twenties",
+   "traits": {
+    "face": "oval face",
+    "skin": "medium olive skin",
+    "eyes": "dark brown eyes",
+    "hair": "short dark brown hair, slightly messy",
+    "body": "slim, tall",
+    "hands": "bare hands",
+    "outfit": "plain gray sweater and black trousers",
+    "feet": "black flat shoes",
+    "movement": "fast"
+   }
+  },
+  "tom": {
+   "name": "Tom",
+   "look": "an old night watchman",
+   "traits": {
+    "face": "square face, deep wrinkles",
+    "skin": "fair weathered skin",
+    "eyes": "pale blue eyes",
+    "hair": "short white hair and a short white beard",
+    "body": "broad",
+    "hands": "large rough hands",
+    "outfit": "navy blue work jacket over a gray shirt, dark trousers",
+    "feet": "brown work boots",
+    "movement": "slow"
+   }
+  }
+ },
+ "cases": [
+  {
+   "who": "lia",
+   "frame": "lia-0.jpg",
+   "size": "wide",
+   "action": "Lia runs toward the camera",
+   "same": true
+  },
+  {
+   "who": "lia",
+   "frame": "lia-1.jpg",
+   "size": "medium",
+   "action": "Lia sits down and bends forward, elbows on the knees",
+   "same": true
+  },
+  {
+   "who": "lia",
+   "frame": "lia-2.jpg",
+   "size": "close",
+   "action": "Lia looks at the camera",
+   "same": true
+  },
+  {
+   "who": "lia",
+   "frame": "lia-3.jpg",
+   "size": "close",
+   "action": "Lia turns the head to the side",
+   "same": true
+  },
+  {
+   "who": "lia",
+   "frame": "lia-4.jpg",
+   "size": "extreme_close",
+   "action": "Lia draws a slow line with one finger on a wet glass",
+   "same": true
+  },
+  {
+   "who": "lia",
+   "frame": "lia-5.jpg",
+   "size": "medium",
+   "action": "Lia covers the mouth with one hand",
+   "same": true
+  },
+  {
+   "who": "lia",
+   "frame": "lia-hair-0.jpg",
+   "size": "wide",
+   "action": "Lia runs toward the camera",
+   "same": false
+  },
+  {
+   "who": "lia",
+   "frame": "lia-hair-2.jpg",
+   "size": "close",
+   "action": "Lia looks at the camera",
+   "same": false
+  },
+  {
+   "who": "lia",
+   "frame": "lia-outfit-0.jpg",
+   "size": "wide",
+   "action": "Lia runs toward the camera",
+   "same": false
+  },
+  {
+   "who": "lia",
+   "frame": "lia-outfit-2.jpg",
+   "size": "close",
+   "action": "Lia looks at the camera",
+   "same": false
+  },
+  {
+   "who": "helena",
+   "frame": "helena-0.jpg",
+   "size": "wide",
+   "action": "Helena runs toward the camera",
+   "same": true
+  },
+  {
+   "who": "helena",
+   "frame": "helena-1.jpg",
+   "size": "medium",
+   "action": "Helena sits down and bends forward, elbows on the knees",
+   "same": true
+  },
+  {
+   "who": "helena",
+   "frame": "helena-2.jpg",
+   "size": "close",
+   "action": "Helena looks at the camera",
+   "same": true
+  },
+  {
+   "who": "helena",
+   "frame": "helena-3.jpg",
+   "size": "close",
+   "action": "Helena turns the head to the side",
+   "same": true
+  },
+  {
+   "who": "helena",
+   "frame": "helena-4.jpg",
+   "size": "extreme_close",
+   "action": "Helena draws a slow line with one finger on a wet glass",
+   "same": true
+  },
+  {
+   "who": "helena",
+   "frame": "helena-5.jpg",
+   "size": "medium",
+   "action": "Helena covers the mouth with one hand",
+   "same": true
+  },
+  {
+   "who": "helena",
+   "frame": "helena-hair-0.jpg",
+   "size": "wide",
+   "action": "Helena runs toward the camera",
+   "same": false
+  },
+  {
+   "who": "helena",
+   "frame": "helena-hair-2.jpg",
+   "size": "close",
+   "action": "Helena looks at the camera",
+   "same": false
+  },
+  {
+   "who": "helena",
+   "frame": "helena-outfit-0.jpg",
+   "size": "wide",
+   "action": "Helena runs toward the camera",
+   "same": false
+  },
+  {
+   "who": "helena",
+   "frame": "helena-outfit-2.jpg",
+   "size": "close",
+   "action": "Helena looks at the camera",
+   "same": false
+  },
+  {
+   "who": "tom",
+   "frame": "tom-0.jpg",
+   "size": "wide",
+   "action": "Tom runs toward the camera",
+   "same": false
+  },
+  {
+   "who": "tom",
+   "frame": "tom-1.jpg",
+   "size": "medium",
+   "action": "Tom sits down and bends forward, elbows on the knees",
+   "same": true
+  },
+  {
+   "who": "tom",
+   "frame": "tom-2.jpg",
+   "size": "close",
+   "action": "Tom looks at the camera",
+   "same": true
+  },
+  {
+   "who": "tom",
+   "frame": "tom-3.jpg",
+   "size": "close",
+   "action": "Tom turns the head to the side",
+   "same": true
+  },
+  {
+   "who": "tom",
+   "frame": "tom-4.jpg",
+   "size": "extreme_close",
+   "action": "Tom draws a slow line with one finger on a wet glass",
+   "same": true
+  },
+  {
+   "who": "tom",
+   "frame": "tom-5.jpg",
+   "size": "medium",
+   "action": "Tom covers the mouth with one hand",
+   "same": true
+  },
+  {
+   "who": "tom",
+   "frame": "tom-hair-0.jpg",
+   "size": "wide",
+   "action": "Tom runs toward the camera",
+   "same": false
+  },
+  {
+   "who": "tom",
+   "frame": "tom-hair-2.jpg",
+   "size": "close",
+   "action": "Tom looks at the camera",
+   "same": false
+  },
+  {
+   "who": "tom",
+   "frame": "tom-outfit-0.jpg",
+   "size": "wide",
+   "action": "Tom runs toward the camera",
+   "same": false
+  },
+  {
+   "who": "tom",
+   "frame": "tom-outfit-2.jpg",
+   "size": "close",
+   "action": "Tom looks at the camera",
+   "same": false
+  }
+ ],
+ "places": {
+  "platform": "an empty old train platform at night with warm hanging lamps and fog over the rails",
+  "living": "a small cozy living room with a large window, a gray couch and a wooden table, afternoon light",
+  "workshop": "a cluttered clock workshop with wooden shelves full of clocks and a workbench under a hanging lamp"
+ },
+ "homes": {
+  "lia": "platform",
+  "helena": "living",
+  "tom": "workshop"
+ }
+}

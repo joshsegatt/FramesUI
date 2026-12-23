@@ -2761,6 +2761,7 @@ export function App() {
           <Director
             history={history}
             klein={editor}
+            onCloud={() => setView('cloud')}
             enqueue={run => setRuns(list => [...list, run])}
             leave={leave}
             onResults={entries => {

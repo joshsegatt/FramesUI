@@ -14,7 +14,7 @@ The Studio page opens with scenes made in FramesUI playing in a fan at the top, 
 ## How to do it
 
 1. Click **Studio** at the top. You can write the idea in the bar right there, or click a studio card for its page, which has the same bar and what only that studio asks for.
-2. Write what the film is about, for example *a lone astronaut finds a glowing door in the desert and steps through it*. Pick the **Format** (**Vertical 9:16** for reels, **Horizontal 16:9**) and the **Length** (10, 15, 20 or 30 seconds) under the idea, and the **Look** above it (see [Looks](#looks)).
+2. Write what the film is about, for example *a lone astronaut finds a glowing door in the desert and steps through it*. Pick the **Format** (**Vertical 9:16** for reels, **Horizontal 16:9**) and the **Length** (10, 15, 20 or 30 seconds) under the idea, the **Pace** beside them (**Calm** has fewer, longer shots; **Fast** cuts more often; a short drama follows its lines instead), and **Camera and light** and the **Look** above it (see [Looks](#looks) and [Camera and light](#camera-and-light)).
 3. Click **Write the script**. The film opens on its desk (see [The desk](#the-desk)): the title, the story in one sentence, the characters and places, and the shots as cards in order. Click a shot to change what happens in it, its **Framing**, **Camera** move, **Place**, **Seconds** and who is in it. **Framing** and **Camera** open a grid where you pick by looking: the same scene in each framing, and a short video of each camera move.
 4. Click **Make the cast** at the top right. Each character gets a sheet with three views (front, three-quarters and side) and each place a picture with nobody in it. Click a character or a place above the shots to see it; if one is not right, change how it looks and click **Redo**. They are the reference of every shot, so this is the moment to get them right.
 5. Click **Make the storyboard**. Each shot gets its first frame, with the cast sheets and the place as references. FramesUI checks each frame against the sheets and the place (see [Checking the shots](#checking-the-shots)). Pick a shot and click **Redo the frame** if you do not like it.
@@ -69,9 +69,34 @@ The **Look** is the one visual style of the whole film: the medium, the colors a
 
 On the desk, the film panel shows the look of the film. Changing it there makes the cast, the storyboard and the shots again, because they were made in the old look, so FramesUI asks first (**Change the look**); what was made stays in the History. A character from **My elements** keeps its sheet; a place is drawn again in the new look. While the script is being written, the look can no longer change.
 
+## Camera and light
+
+**Camera and light** sets the gear of the whole film, by its pictures: the camera (Super 8, black and white film), the lens (blurred background, anamorphic, vintage, red glow, fisheye) and the light (backlight, hard spotlight, window blinds, light beams). Every picture is the same scene, made by the model that draws your storyboard, and only the options that really change it are listed. **Auto** leaves the choice to the look.
+
+You can change it on the desk too, in the film panel. The places, the storyboard and the shots are made again; the sheets of the characters stay.
+
 ## Camera and framing
 
 Each camera move in the **Camera** grid is a real clip made by Wan 2.2 5B, the model that films your shots, from the same picture: what you see is what the model does with that move. The **Framing** grid shows the same scene in wide, medium, close-up, extreme close-up and over the shoulder.
+
+**Angle** is where the camera looks from: eye level, from below, from above or tilted. **What … feels** sets the face of each character in the shot (joy, hope, surprise, fear, sadness or anger). The script fills both, and you can change them in the shot panel.
+
+## Film a shot with a paid model
+
+By default your graphics card films every shot, for free. If you have an OpenRouter account connected in [Paid models](/guide/paid-models), a shot can be filmed by a paid model instead, such as Meta's Muse Video 2, Wan 3.0 or Veo.
+
+1. Click a shot, then **Filmed by**. Each model shows how long it films and its price for that shot. In the film panel, the same choice applies to every shot that is not filmed yet.
+2. Click **Film the shots**. FramesUI shows the price of each paid shot and the total, and asks for nothing until you click **Film and pay**.
+3. The video arrives in its shot when it is ready. You can close FramesUI: it comes when you open it again. **Stop waiting** frees the shot, but an accepted video is still charged and still goes to the History.
+
+::: warning What leaves your computer
+For a paid shot, its first frame and its text go to OpenRouter and to the company of the model. A model that takes no first frame, like Muse Video 2, also gets the sheets of the cast in the shot, the photo of the product and the picture of the place, as references. It can start a little different from the frame.
+:::
+
+- Some models have a minimum length: a 3-second shot in Muse Video 2 comes with 4 seconds, and all of it is used.
+- FramesUI never films a paid shot again on its own. If a check does not pass, you decide.
+- Paid videos come with sound. In a film whose other shots are silent, only those shots have it, unless you add a soundtrack.
+- In a music clip, the shots with someone singing are always filmed on your computer, so the lips follow your song.
 
 ## Locked profile
 

@@ -7,7 +7,7 @@ description: Use GPT Image, Gemini, FLUX, Veo, Seedance and other paid models in
 FramesUI is free and runs on your computer. This page is optional: it uses the paid models of other companies, on **your own** [OpenRouter](https://openrouter.ai) account. You pay OpenRouter directly, at its prices. FramesUI charges nothing on top.
 
 ::: warning Here your data leaves your computer
-The text you write and the photos you add on this page go to OpenRouter and to the company of the model you pick. In the rest of the app, images and texts stay on your computer.
+The text you write and the photos you add on this page go to OpenRouter and to the company of the model you pick. The same happens to a [Studio shot you choose to film with a paid model](/guide/director#film-a-shot-with-a-paid-model). In the rest of the app, images and texts stay on your computer.
 :::
 
 ## Connect

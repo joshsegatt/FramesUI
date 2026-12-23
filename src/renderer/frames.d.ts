@@ -96,6 +96,8 @@ export interface Entry {
   /** Filme do Modo Diretor e o plano dele (folhas e lugares não têm plano). */
   director?: string
   shot?: number
+  /** O pedido pago que filmou o plano. */
+  order?: string
   /** Onde ficou a cópia na pasta de resultados da pessoa (Salvar, ou salvar automaticamente). */
   saved?: string
   /** Editar: o que mudou (máscara cinza na pasta de entrada), para mostrar por cima do resultado. */
@@ -509,7 +511,15 @@ export interface FilmShot {
   line?: { who: string; text: string } | null
   product?: boolean
   sings?: boolean
+  /** De onde a câmera olha (sem ele, na altura dos olhos), o que cada personagem sente (por id) e o modelo pago que filma. */
+  angle?: Angle
+  feel?: Record<string, Feel>
+  by?: string
 }
+export type Angle = import('../engine/set.mjs').Angle
+export type Feel = import('../engine/set.mjs').Feel
+export type FilmSet = import('../engine/set.mjs').FilmSet
+export type Tempo = import('../engine/set.mjs').Tempo
 export interface FilmPlan {
   title: string
   logline: string
@@ -522,6 +532,8 @@ export interface FilmPlan {
   studio?: StudioKind
   /** O produto do Anúncio, descrito a partir da foto. */
   product?: string
+  /** Câmera, lente e luz do filme inteiro. */
+  set?: FilmSet
 }
 /** Um filme do Modo Diretor (src/engine/director.mjs): o roteiro e o que já foi feito de cada etapa, por id ou por plano. */
 export interface FilmDoc {
@@ -538,6 +550,8 @@ export interface FilmDoc {
   clips: (string | null)[]
   /** O vídeo de cada plano que saiu do lugar nas duas tentativas (o arquivo): o plano que continua dele ganha quadro novo. */
   strayed?: (string | null)[]
+  /** O pedido pago que cada plano espera (cloud): o vídeo chega depois, até com o app fechado no meio. */
+  orders?: (string | null)[]
   film?: string
   /** A foto do produto (Anúncio), na pasta de entrada do motor, e a música (o Clipe inteiro, ou a trilha dos outros). */
   product?: string
@@ -784,7 +798,7 @@ declare global {
   carouselCheck(input: { cover: string; slides: string[]; look?: string }): Promise<{ file: string; same: boolean; why: string }[] | null>
   /** Modo Diretor: o roteiro do modelo local (src/engine/director.mjs). */
   /** elements: os escolhidos com @ (só o id conta: o resto vem do arquivo). */
-  directorPlan(input: { idea: string; format: FilmFormat; seconds: number; elements?: { id: string }[]; studio?: StudioKind; product?: string; song?: FilmSong }): Promise<FilmPlan>
+  directorPlan(input: { idea: string; format: FilmFormat; seconds: number; elements?: { id: string }[]; studio?: StudioKind; product?: string; song?: FilmSong; tempo?: Tempo; set?: FilmSet }): Promise<FilmPlan>
   /** O modelo de vídeo do studio: o tamanho e quantos arquivos faltam. */
   directorNeeds(input: { studio: StudioKind }): Promise<{ template: string; size: number; missing: number } | null>
   /** Folha (id), lugar (id) ou primeiro quadro de um plano (shot), na fila; from: o vídeo do plano anterior, que continua neste. */
@@ -794,6 +808,9 @@ declare global {
   directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean } | null>
   directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; song?: FilmSong | null; seed?: number }): Promise<Entry>
   directorFilm(run: string, input: { film: string; title: string; clips: string[]; studio?: StudioKind; song?: FilmSong | null }): Promise<Entry>
+  /** Filma um plano num modelo pago; volta quando o pedido foi aceito. cost: o preço que a pessoa viu, o teto. */
+  directorCloud(input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; order: string; sheets: Record<string, string>; product?: string; pictures: Uint8Array[]; cost: number }): Promise<void>
+  directorOrders(orders: string[]): Promise<Record<string, { state: 'making' | 'ready' | 'lost'; file?: string; pct?: number | null; paused?: string | null }>>
   films(): Promise<FilmDoc[]>
   filmSave(input: { doc: FilmDoc }): Promise<void>
   filmDelete(input: { id: string }): Promise<void>

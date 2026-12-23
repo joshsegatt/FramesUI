@@ -43,13 +43,15 @@ import { judgePrompt, judgeSystem, readScore } from './engine/judge.mjs'
 import { memoryArgs, simulatedCard, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, librariesStale, noteLibraries, readExtensions, removeExtension, restoreLibraries, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
+import { mp4Info } from './engine/mp4.mjs'
+import { readSet, TEMPO_KEYS } from './engine/set.mjs'
 import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { addGuide, anyPeople, canGuide, CONTROL_KINDS, CONTROL_STRENGTH, CONTROL_TEMPLATES, controlDownload, controlFiles, controlOf, controlSize, guideNodes, MIN_STRENGTH, peoplePrompt, READER_FILES } from './engine/control.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-templates.mjs'
-import { castText, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, placeText, readDirector, readElement, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
+import { castText, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, placeText, readDirector, readElement, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
 import { lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
@@ -2352,9 +2354,10 @@ function keepCloud(files, asked, cost, seconds) {
     const file = `Frames_cloud_${Date.now()}_${randomUUID().slice(0, 6)}.${ext}`
     writeFileSync(outputFile(file), bytes)
     const video = isVideoFile(file)
-    const { width, height } = (!video && imageSize(bytes)) || { width: 0, height: 0 }
+    const clip = ext === 'mp4' ? mp4Info(bytes) : null
+    const { width, height } = clip ?? ((!video && imageSize(bytes)) || { width: 0, height: 0 })
     /** @type {Entry} */
-    const entry = { ...(video ? { kind: /** @type {const} */ ('video'), duration: asked.seconds } : {}), tool: 'cloud', file, prompt: asked.prompt, seed: 0, steps: 0, cfg: 0, width, height, model: asked.name, cost: cost === null ? null : cost / good.length, seconds, at: Date.now() + i }
+    const entry = { ...(video ? { kind: /** @type {const} */ ('video'), duration: clip?.seconds || asked.seconds } : {}), tool: 'cloud', ...(asked.film ? { director: asked.film, shot: asked.shot, order: asked.order } : {}), file, prompt: asked.prompt, seed: 0, steps: 0, cfg: 0, width, height, model: asked.name, cost: cost === null ? null : cost / good.length, seconds, at: Date.now() + i }
     return entry
   })
   try {
@@ -2389,7 +2392,7 @@ action('frames:cloud-make', { name: 'cloud.make', description: 'Make an image or
   const asked = { prompt, model: m.id, name: m.name, ratio, size }
   if (m.kind === 'video') {
     if (m.needsImage && !photos.length) throw new Error(tr('This model needs a first frame: add a photo.'))
-    const body = videoBody(m, { prompt, ratio, size, seconds: Number(input?.seconds), first: photos[0] ?? null })
+    const body = videoBody(m, { prompt, ratio, size, seconds: Number(input?.seconds), ...(m.first ? { first: photos[0] ?? null } : { pictures: photos }) })
     await cloud().video(String(run), body, { ...asked, seconds: body.duration })
     return []
   }
@@ -3479,6 +3482,11 @@ function filmEntry(file, kind) {
   if (!e || (e.kind ?? 'image') !== kind || !existsSync(outputFile(name))) throw new Error(tr('This picture is no longer in the History.'))
   return e
 }
+/** O tamanho de verdade de um vídeo pronto (o primeiro plano pode ser da nuvem). @param {string} file */
+const mp4Size = file => {
+  const head = mp4Info(readFileSync(outputFile(file)))
+  return head ? { width: head.width, height: head.height } : {}
+}
 const filmFormat = (/** @type {unknown} */ f) => /** @type {import('./engine/director.mjs').FilmFormat} */ (FILM_FORMATS.includes(/** @type {any} */ (f)) ? f : '9:16')
 
 action(
@@ -3489,9 +3497,9 @@ action(
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ idea: str(2000), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), elements: list(anyObject, 6), studio: oneOf(STUDIO_KINDS), product: str(300), song: anyObject }, ['idea']),
+    input: obj({ idea: str(2000), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), elements: list(anyObject, 6), studio: oneOf(STUDIO_KINDS), product: str(300), song: anyObject, tempo: oneOf(TEMPO_KEYS), set: anyObject }, ['idea']),
   },
-  async ({ idea, format = '9:16', seconds = 15, elements = [], studio: asked, product, song }) => {
+  async ({ idea, format = '9:16', seconds = 15, elements = [], studio: asked, product, song, tempo = 'auto', set }) => {
     const studio = studioKind(asked)
     await boot()
     const brain = await textBrain('director')
@@ -3512,16 +3520,16 @@ action(
         seen = readProduct(answer)
       }
       const about = photo ? `The product: ${seen || 'the one in the photo the person sent'}.` : studio === 'clip' ? songBrief(readHistory().find(e => e.kind === 'audio' && e.file === path.basename(String(song?.audioFile ?? '')))) : ''
-      const ask = () => directorPrompt(String(idea), filmFormat(format), Number(seconds), saved, about)
+      const ask = () => directorPrompt(String(idea), filmFormat(format), Number(seconds), saved, about, tempo)
       let prompt = ask()
       // Como o Carrossel: até 3 respostas, com os problemas da anterior de volta ao modelo (eval:director: 12 de 12 na 1ª ou 2ª).
       for (let tries = 1; ; tries++) {
         const answer = await askBrain(brain, system, prompt, { max: 3600, job })
-        const read = readDirector(answer, { seconds: Number(seconds), studio, ...(tries < 3 ? { spoken: SPOKEN[getLang()] } : {}) })
+        const read = readDirector(answer, { seconds: Number(seconds), studio, ...(tries < 3 ? { spoken: SPOKEN[getLang()] } : { lenient: true }) })
         if (read.refused) throw new Error(tr('This film will not be made: {0}', read.refused))
         if (read.plan) {
           writeLog(`Director: plan with ${read.plan.shots.length} shots in ${tries} tries (${brain.label}).`)
-          return keepSaved({ ...read.plan, ...(photo ? { product: seen || 'the product in the photo' } : {}) }, saved)
+          return keepSaved({ ...read.plan, ...(Object.keys(readSet(set)).length ? { set: readSet(set) } : {}), ...(photo ? { product: seen || 'the product in the photo' } : {}) }, saved)
         }
         if (tries >= 3) {
           writeLog(`Director: no valid plan: ${(read.errors ?? []).join(' ')}`)
@@ -3587,7 +3595,7 @@ createAction(
       graph = stillPrompt({ text: prompt, encoder: (await editFiles()).encoder, seed, width: w, height: h, refs: refs.slice(0, 3) })
     } else {
       const isCast = plan.cast.includes(/** @type {any} */ (member))
-      prompt = isCast ? castText(/** @type {any} */ (member), plan.look) : placeText(/** @type {any} */ (member), plan.look)
+      prompt = isCast ? castText(/** @type {any} */ (member), plan.look) : placeText(/** @type {any} */ (member), plan.look, plan.set)
       ;[width, height] = isCast ? SHEET_SIZE : [w, h]
       graph = stillPrompt({ text: prompt, encoder: (await editFiles()).encoder, seed, width, height, refs: [] })
     }
@@ -3648,7 +3656,7 @@ action(
       }
       if (cast.length && read?.ok !== false) {
         const images = [...cast.map(id => ({ file: filmEntry(sheets[id], 'image').file, mp: 0.5 })), seen]
-        read = readShotCheck(await askBrain(eyes, checkShotSystem, checkShotPrompt(plan, { ...shot, cast }), { images, max: 120, job }))
+        read = readShotCheck(await askBrain(eyes, checkShotSystem, checkShotPrompt(plan, { ...shot, cast }), { images, max: 240, job }), shot.size)
       }
       if (place && read?.ok !== false) {
         const where = readPlaceCheck(await askBrain(eyes, checkPlaceSystem, checkPlacePrompt(place), { images: [{ file: filmEntry(sheets[place.id], 'image').file, mp: 0.5 }, seen], max: 120, job }))
@@ -3753,6 +3761,57 @@ createAction(
   },
 )
 
+// O plano filmado por um modelo pago, na conta da pessoa (cloud.mjs): o quadro do storyboard vai junto, redesenhado em JPEG pela tela. O
+// clique que confirma o preço é da tela; aqui o pedido sai uma vez, e o vídeo chega depois pelo Histórico com o número (order).
+action(
+  'frames:director-cloud',
+  {
+    name: 'director.cloud',
+    description: 'Film a shot with a paid video model, on the account of the person.',
+    risk: 'create',
+    ui: true,
+    args: ['...'],
+    input: obj({ film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), shot: int(0, MAX_SHOTS - 1), order: str(60), sheets: anyObject, product: str(300), pictures: list(bytes, 4), cost: num(0, 1000) }, ['film', 'plan', 'shot', 'order', 'pictures', 'cost']),
+  },
+  async input => {
+    if (!cloud().state().connected) throw new Error(tr('Connect your OpenRouter account first.'))
+    if (!Array.isArray(input.pictures) || !input.pictures.every(cleanPicture)) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
+    await boot()
+    const n = Number(input.shot)
+    const job = track(`director:cloud:${input.order}`)
+    const plan = await filmPlan(input.plan, (text, model) => toEnglish(text, model, {}, { signal: job.signal, queued: job.queued, started: () => {} })).finally(job.done)
+    const shot = plan.shots[n]
+    if (!shot?.by || filmsHere(plan, shot)) throw new Error(tr('Invalid request.'))
+    const format = filmFormat(input.format)
+    const m = filmCameras(await cloud().models(), format).find(x => x.id === shot.by)
+    if (!m) throw new Error(tr('That model is no longer offered.'))
+    const have = { sheets: /** @type {Record<string, unknown>} */ (input.sheets ?? {}), product: input.product }
+    const wanted = shotPictures(m, shot, have)
+    if (wanted.length !== input.pictures.length) throw new Error(tr('Invalid request.'))
+    // O preço que a pessoa aceitou é o teto: se a lista mudou desde então, nada sai.
+    const cost = shotCost(m, shot, have)
+    if (cost === null || cost > Number(input.cost) + 0.0005) throw new Error(tr('The price of this model changed. Look at the new price and film again.'))
+    const seconds = cloudSeconds(m, shot.seconds)
+    const prompt = cloudText(plan, shot, m, wanted, getLang())
+    const body = videoBody(m, { prompt, ratio: format, size: cloudSize(m), seconds, ...(m.first ? { first: input.pictures[0] } : { pictures: input.pictures }) })
+    await cloud().video(String(input.order), body, { prompt, model: m.id, name: m.name, seconds, ratio: format, size: cloudSize(m), film: String(input.film).slice(0, 40), shot: n, order: String(input.order) })
+  },
+)
+/** O que aconteceu com cada pedido pago de um filme: sendo feito, pronto (no Histórico) ou perdido. */
+action('frames:director-orders', { name: 'director.orders', description: 'What happened to the paid videos a film is waiting for.', risk: 'read', ui: true, args: ['orders'], input: obj({ orders: list(str(60), MAX_SHOTS) }, ['orders']) }, async ({ orders }) => {
+  // O trabalho antes do Histórico: o vídeo entra no Histórico e só depois sai da lista, então nunca falta nos dois.
+  const jobs = cloud().state().jobs
+  const entries = readHistory()
+  return Object.fromEntries(
+    /** @type {string[]} */ (orders).map(o => {
+      const e = entries.find(x => x.order === o && existsSync(outputFile(x.file)))
+      if (e) return [o, { state: 'ready', file: e.file }]
+      const job = jobs.find(j => j.order === o || j.id === o)
+      return [o, job ? { state: 'making', pct: job.pct, paused: job.paused } : { state: 'lost' }]
+    }),
+  )
+})
+
 createAction(
   'frames:director-film',
   {
@@ -3772,12 +3831,18 @@ createAction(
     // feita com o trecho dela, contado do começo escolhido.
     const latest = kind !== 'clip' && Number(input?.song?.length) > 0 ? Math.max(0, Number(input.song.length) - length) : Infinity
     const song = input?.song ? { audio: soundSource(input.song), start: Math.min(latest, Math.max(0, Number(input.song.start) || 0)), seconds: length, voices: kind === 'drama' } : undefined
-    const { outputs, seconds } = await run(joinPrompt(clips.map((/** @type {Entry} */ e) => e.file), song))
+    // Planos da nuvem vêm noutro tamanho, e com som onde os do PC são mudos: o cabeçalho de cada arquivo diz, e só o que difere é refeito.
+    const facts = clips.map((/** @type {Entry} */ e) => {
+      const head = mp4Info(readFileSync(outputFile(e.file)))
+      return { file: e.file, width: head?.width ?? e.width, height: head?.height ?? e.height, duration: head?.seconds || Number(e.duration) || 0, audio: !!head?.audio, cloud: e.tool === 'cloud' }
+    })
+    const mixed = facts.some((/** @type {{ cloud: boolean }} */ f) => f.cloud)
+    const { outputs, seconds } = await run(joinPrompt(mixed ? fitClips(facts) : facts.map((/** @type {{ file: string }} */ f) => f.file), song))
     const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
     if (!video) throw new Error(tr('The engine finished without returning the video.'))
     const duration = length
     /** @type {Entry} */
-    const entry = { kind: 'video', file: video.filename, prompt: String(input?.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: clips[0].width, height: clips[0].height, duration, model: studioOf(kind).film === 'wan' ? 'Wan 2.2 5B' : 'LTX-2.3', seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40) }
+    const entry = { kind: 'video', file: video.filename, prompt: String(input?.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: clips[0].width, height: clips[0].height, duration, ...(mp4Size(video.filename)), model: [...new Set(clips.map((/** @type {Entry} */ e) => e.model))].join(' + '), seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40) }
     addHistory([entry])
     return entry
   },
