@@ -1,5 +1,6 @@
 // @ts-check
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { directorPrompt, directorSystem, editShot, frameText, joinPrompt, looksFor, LOOKS, motionText, moveShot, readDirector, readProduct, songBrief, soundText, withSong } from '../src/engine/director.mjs'
 import { fitShots, lineSeconds, songAt, spokenLang, STUDIO_KINDS, STUDIO_LOOKS, studioKind, SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
@@ -188,4 +189,12 @@ test('o filme com trilha: sozinha, ou baixa por baixo das vozes; sem trilha, o p
   assert.ok(Number(under.songLow.inputs.volume) < 0)
   // Toda ligação aponta para um nó que existe.
   for (const node of Object.values(under)) for (const v of Object.values(node.inputs)) if (Array.isArray(v)) assert.ok(under[v[0]], String(v[0]))
+})
+
+test('a página lê e toca os sons do app e os arquivos escolhidos, e não fala com a internet', () => {
+  const csp = /Content-Security-Policy" content="([^"]+)"/.exec(readFileSync(new URL('../src/renderer/index.html', import.meta.url), 'utf8'))?.[1] ?? ''
+  const rule = (/** @type {string} */ k) => csp.split(';').map(s => s.trim()).find(s => s.startsWith(`${k} `)) ?? ''
+  assert.match(rule('connect-src'), /'self' frames:$/)
+  assert.match(rule('media-src'), /frames: blob:$/)
+  assert.doesNotMatch(csp, /https?:|\*/)
 })
