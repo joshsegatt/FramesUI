@@ -49,6 +49,7 @@ import { Mark3D } from './Mark3D'
 import { NavIcon, type NavIconName } from './NavIcon'
 import { Batch } from './Batch'
 import { SoundPage } from './Sound'
+import { CloudPage } from './Cloud'
 import { Showcase } from './Showcase'
 import { Templates } from './Templates'
 import { Extensions } from './Extensions'
@@ -80,7 +81,7 @@ import { FileButton } from './FileButton'
 import { Loras } from './Loras'
 import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BatchView, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, GuideFiles, GuideSource, Light, LightFrom, LoraPick, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
-type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'sound' | 'batch' | 'director' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
+type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'sound' | 'cloud' | 'batch' | 'director' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
 const FORMATS = [
   { key: '16:9', label: msg('Widescreen'), w: 18, h: 10, size: [1344, 768] },
@@ -563,6 +564,7 @@ export function App() {
       window.api.onAgentRun(ev => setRuns(list => [...list, newRun(ev.run, ev.view, ev.label)])),
       window.api.onAgentDone(ev => agentDoneRef.current(ev)),
       window.api.onHistoryAdded(addSaved),
+      window.api.onCloud(ev => 'error' in ev && setAlarm(ev.error)),
       window.api.onOpen(e => openRef.current(e)),
     ]
     window.api.updateState().then(u => u && setUpdate(u)).catch(() => {})
@@ -2429,6 +2431,7 @@ export function App() {
           })}
           {nav('carousel', tr('Carousel'), 'carousel')}
           {nav('sound', tr('Sound'), 'sound')}
+          {nav('cloud', tr('Paid models'), 'cloud')}
           {nav('batch', tr('Batch'), 'batch', undefined, undefined, batchCount)}
           {nav('templates', tr('Templates'), 'templates')}
           {/* Rótulo de grupo, não título: o título da tela vem primeiro para quem navega pelos títulos. */}
@@ -2750,6 +2753,8 @@ export function App() {
             }}
             onOpenVideo={open}
           />
+        ) : view === 'cloud' ? (
+          <CloudPage history={history} onOpen={open} onFail={setAlarm} onResults={entries => (addSaved(entries), setAnnounce(tr('Done: image generated.')))} />
         ) : view === 'batch' ? (
           <Batch upscaler={upscaler} cutter={cutter} editor={editor} downloads={modelDl} />
         ) : view === 'director' ? (
@@ -3096,7 +3101,7 @@ export function App() {
                             {tr('Back to comparison')}
                           </button>
                         )}
-                        {current.tool && current.tool !== 'expand' && current.tool !== 'speak' && current.startImage && (
+                        {current.tool && current.tool !== 'expand' && current.tool !== 'speak' && current.tool !== 'cloud' && current.startImage && (
                           <button className="btn small" aria-pressed={comparing} onClick={() => setComparing(c => !c)} title={tr('Hold \\ to see the original')}>
                             <Icon size={15}>{icons.compare}</Icon>
                             {tr('Compare')}

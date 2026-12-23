@@ -1,0 +1,244 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { cleanPicture, cloudClient, cloudError, imageBody, imageModels, imagePrice, looksLikeKey, mediaType, sameHost, videoBody, videoModels, videoPrice } from '../src/engine/cloud.mjs'
+import { costOf } from '../src/engine/cloudprice.mjs'
+import { createCloud } from '../src/engine/cloudhost.mjs'
+
+const real = JSON.parse(readFileSync(new URL('./fixtures/cloud-models.json', import.meta.url), 'utf8'))
+const KEY = 'sk-or-v1-0123456789abcdef0123456789abcdef'
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
+const JPG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0])
+const wait = ms => new Promise(r => setTimeout(r, ms))
+const until = async (what, fn, ms = 4000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await wait(10)) if (fn()) return
+  assert.fail(`não aconteceu: ${what}`)
+}
+
+test('listas de verdade: só o que faz imagem ou vídeo a partir de texto', () => {
+  const [images, videos] = [imageModels(real.images), videoModels(real.videos)]
+  assert.ok(images.length >= 3 && videos.length >= 3)
+  for (const m of [...images, ...videos]) assert.ok(!/remove-background|upscale|vector|avatar/.test(m.id), m.id)
+  const veo = videos.find(m => m.id === 'google/veo-3.1-lite')
+  assert.deepEqual(veo.durations, [...veo.durations].sort((a, b) => a - b))
+  assert.equal(veo.first, true)
+  assert.deepEqual([imageModels(null), videoModels({ data: 'x' }), imageModels({ data: [null, {}, { id: 1 }] })], [[], [], []])
+})
+test('preço: por segundo, por imagem, teto das qualidades, foto à parte; sem conta possível é null', () => {
+  assert.deepEqual(videoPrice({ duration_seconds_with_audio: '0.40', duration_seconds_with_audio_4k: '0.60', duration_seconds_without_audio: '0.20' }, true)?.each, { '': 0.4, '4k': 0.6 })
+  assert.equal(videoPrice({ video_tokens: '0.0000047' }, true), null)
+  const cents = videoPrice({ cents_per_video_output_second_720p: '3', cents_per_image_input: '1', minimum_cents_per_generation: '20' }, true)
+  assert.ok(Math.abs(costOf(cents, '720p', 10, 1) - 0.31) < 1e-9)
+  assert.equal(costOf(cents, '720p', 1), 0.2, 'o mínimo do pedido')
+  const image = imagePrice({ endpoints: [{ pricing: [{ billable: 'output_image', unit: 'image', cost_usd: 0.01, variant: 'low_1k' }, { billable: 'output_image', unit: 'image', cost_usd: 0.03, variant: 'high_1k' }, { billable: 'output_image', unit: 'image', cost_usd: 0.09, variant: 'high_1.5k' }, { billable: 'input_image', unit: 'image', cost_usd: 0.002 }] }] })
+  assert.equal(costOf(image, '1K', 2), 0.06)
+  assert.equal(costOf(image, '1.5K', 1, 1), 0.092)
+  assert.equal(costOf(image, '', 1), 0.09, 'sem tamanho, o mais caro')
+  assert.equal(imagePrice({ endpoints: [{ pricing: [{ billable: 'output_image', unit: 'token', cost_usd: 0.00003 }] }] }), null)
+  assert.equal(costOf(null, '1K', 1), null)
+})
+test('pedido: só o que o modelo aceita, e sempre com fornecedor que não treina', () => {
+  const [m] = imageModels({ data: [{ id: 'a/b', name: 'B', architecture: { input_modalities: ['text', 'image'] }, supported_parameters: { aspect_ratio: { values: ['1:1'] }, resolution: { values: ['1K'] }, n: { max: 10 }, input_references: { max: 2 } } }] })
+  const body = imageBody(m, { prompt: 'x', ratio: '9:99', size: '1K', count: 50, pictures: [JPG, JPG, JPG] })
+  assert.equal(body.aspect_ratio, undefined)
+  assert.equal(body.n, 4)
+  assert.equal(body.input_references.length, 2)
+  assert.deepEqual(body.provider, { data_collection: 'deny' })
+  const [v] = videoModels({ data: [{ id: 'a/v', name: 'V', supported_durations: [8, 4], supported_frame_images: ['first_frame'] }] })
+  const clip = videoBody(v, { prompt: 'x', seconds: 5, first: JPG })
+  assert.equal(clip.duration, 4)
+  assert.equal(clip.frame_images[0].frame_type, 'first_frame')
+  assert.deepEqual(clip.provider, { data_collection: 'deny' })
+})
+test('foto sai sem os dados da câmera; arquivo recebido é reconhecido pelo conteúdo', () => {
+  assert.equal(cleanPicture(JPG), true)
+  assert.equal(cleanPicture(Buffer.concat([JPG, Buffer.from('Exif\0\0')])), false)
+  assert.equal(cleanPicture(PNG), false)
+  assert.equal(cleanPicture('x'), false)
+  assert.deepEqual([PNG, JPG, Buffer.from('<svg onload=x>'), Buffer.from('MZ')].map(mediaType), ['png', 'jpg', null, null])
+})
+test('a chave nunca aparece no erro nem vai a outro endereço', async () => {
+  assert.ok(!cloudError(500, { error: { message: `bad ${KEY}` } }).includes(KEY))
+  assert.equal(sameHost('https://openrouter.ai', 'https://openrouter.ai.evil.com/x'), false)
+  assert.equal(sameHost('https://openrouter.ai', 'http://openrouter.ai/x'), false)
+  assert.equal(looksLikeKey('sk-ant-123456789012345678'), false)
+  const seen = []
+  const c = cloudClient('https://openrouter.ai', KEY, async (url, o) => {
+    seen.push([String(url), JSON.stringify(o?.headers ?? {})])
+    if (String(url).startsWith('https://openrouter.ai')) return new Response(null, { status: 302, headers: { location: 'https://storage.example/v.mp4' } })
+    return new Response('video')
+  })
+  assert.equal(String(await c.fetchVideo('https://openrouter.ai/api/v1/videos/1/content')), 'video')
+  assert.ok(seen[0][1].includes(KEY) && !seen[1][1].includes(KEY))
+  for (const [url] of seen) assert.ok(!url.includes(KEY))
+  await assert.rejects(c.look('https://evil.example/poll'))
+  await assert.rejects(c.fetchVideo('https://evil.example/v'))
+  assert.equal(seen.length, 2, 'nenhum pedido saiu para o endereço de fora')
+})
+test('pedido pago não se repete sozinho, e erro com resposta 200 é erro', async () => {
+  let n = 0
+  const c = cloudClient('https://openrouter.ai', KEY, async () => (n++, new Response(JSON.stringify({ error: { code: 402, message: 'x' } }))))
+  await assert.rejects(c.image({}, new AbortController().signal), e => e.status === 402)
+  assert.equal(n, 1)
+  const off = cloudClient('https://openrouter.ai', KEY, async () => (n++, Promise.reject(new TypeError('fetch failed'))))
+  await assert.rejects(off.image({}, new AbortController().signal))
+  assert.equal(n, 2)
+})
+
+/** Um OpenRouter de mentira, com o PKCE conferido de verdade. */
+async function fake() {
+  const s = { codes: new Map(), asked: [], jobs: new Map(), down: false, bad: false }
+  const server = createServer(async (req, res) => {
+    let text = ''
+    for await (const c of req) text += c
+    const url = new URL(req.url, 'http://x')
+    const out = (status, body) => (res.writeHead(status, { 'content-type': 'application/json' }), res.end(JSON.stringify(body)))
+    s.asked.push({ at: url.pathname, auth: req.headers.authorization, once: req.headers['idempotency-key'], body: text })
+    if (s.down) return req.socket.destroy()
+    if (url.pathname === '/api/v1/auth/keys') {
+      const b = JSON.parse(text)
+      const ok = s.codes.get(b.code) === createHash('sha256').update(b.code_verifier).digest('base64url')
+      s.codes.delete(b.code)
+      return ok ? out(200, { key: KEY, user_id: 'u' }) : out(403, { error: { code: 403, message: 'Invalid code or code_verifier' } })
+    }
+    if (req.headers.authorization !== `Bearer ${KEY}` || s.bad) return out(401, { error: { code: 401, message: 'no' } })
+    if (url.pathname === '/api/v1/key') return out(200, { data: { label: 'x', limit: 10, limit_remaining: 7.5, usage_monthly: 2.5 } })
+    if (url.pathname === '/api/v1/videos') {
+      s.jobs.set('v1', 0)
+      return out(202, { id: 'v1', polling_url: `${s.base}/api/v1/videos/v1`, status: 'pending' })
+    }
+    if (url.pathname === '/api/v1/videos/v1') {
+      const n = s.jobs.get('v1')
+      s.jobs.set('v1', n + 1)
+      return out(200, n < 2 ? { status: 'in_progress', progress: 40 } : { status: 'completed', unsigned_urls: [`${s.base}/api/v1/videos/v1/content?index=0`], usage: { cost: 0.25 } })
+    }
+    if (url.pathname === '/api/v1/videos/v1/content') return res.end('VIDEO')
+    out(404, { error: { code: 404 } })
+  })
+  await new Promise(r => server.listen(0, '127.0.0.1', r))
+  s.base = `http://127.0.0.1:${server.address().port}`
+  s.close = () => (server.closeAllConnections(), server.close())
+  return s
+}
+const seal = { lock: t => Buffer.from([...Buffer.from(t)].map(b => b ^ 90)), open: b => String(Buffer.from([...b].map(x => x ^ 90))) }
+const setup = (s, more = {}) => {
+  const folder = more.folder ?? mkdtempSync(path.join(os.tmpdir(), 'frames-cloud-'))
+  const got = { pages: [], videos: [], fails: [], states: [] }
+  const cloud = createCloud({ base: s.base, folder, seal, everyMs: 15, openPage: u => got.pages.push(u), onChange: x => got.states.push(x), onVideo: (b, a, c) => got.videos.push([String(b), a, c]), onFail: (a, w) => got.fails.push([a, w]), ...more })
+  return { cloud, got, folder }
+}
+
+test('ligar pelo navegador: estado errado não serve, o código certo guarda a chave cifrada', async () => {
+  const s = await fake()
+  const { cloud, got, folder } = setup(s)
+  try {
+    const done = cloud.connect()
+    await until('página aberta', () => got.pages.length)
+    const url = new URL(got.pages[0])
+    const p = url.searchParams
+    assert.equal(url.origin, s.base)
+    assert.equal(p.get('code_challenge_method'), 'S256')
+    s.codes.set('certo', p.get('code_challenge'))
+    const back = q => fetch(`${p.get('callback_url').replace('localhost', '127.0.0.1')}?${new URLSearchParams(q)}`)
+    assert.equal((await back({ code: 'certo', state: 'outro' })).status, 400)
+    assert.equal(cloud.state().connected, false)
+    const res = await back({ code: 'certo', state: p.get('state') })
+    assert.ok(!(await res.text()).includes(KEY))
+    assert.deepEqual([(await done).connected, (await done).kept], [true, true])
+    assert.ok(!readFileSync(path.join(folder, 'cloud-key.bin')).includes(KEY))
+    assert.ok(!JSON.stringify(got.states).includes(KEY), 'a interface nunca recebe a chave')
+    assert.deepEqual(await cloud.account(), { limit: 10, left: 7.5, month: 2.5 })
+    assert.equal(setup(s, { folder }).cloud.state().connected, true, 'volta ligada ao reabrir')
+    cloud.disconnect()
+    assert.equal(existsSync(path.join(folder, 'cloud-key.bin')), false)
+    await assert.rejects(async () => cloud.account())
+  } finally {
+    cloud.close(), s.close(), rmSync(folder, { recursive: true })
+  }
+})
+test('ligar: recusar no navegador, código falso e cancelar terminam com o motivo e sem chave', async () => {
+  const s = await fake()
+  const { cloud, got, folder } = setup(s)
+  try {
+    for (const q of [{}, { code: 'falso' }]) {
+      const done = assert.rejects(cloud.connect())
+      await until('página', () => got.pages.length)
+      const p = new URL(got.pages.pop()).searchParams
+      await fetch(`${p.get('callback_url').replace('localhost', '127.0.0.1')}?${new URLSearchParams({ ...q, state: p.get('state') })}`)
+      await done
+    }
+    const done = assert.rejects(cloud.connect())
+    cloud.stopConnecting()
+    await done
+    assert.deepEqual([cloud.state().connected, cloud.state().connecting], [false, false])
+    await assert.rejects(cloud.useKey('sk-ant-0123456789012345'))
+    await assert.rejects(cloud.useKey('sk-or-v1-errada0123456789012'))
+    assert.deepEqual(readdirSync(folder), [])
+  } finally {
+    cloud.close(), s.close(), rmSync(folder, { recursive: true })
+  }
+})
+test('sem a cifra do sistema, a chave não vai para o disco', async () => {
+  const s = await fake()
+  const { cloud, folder } = setup(s, { seal: null })
+  try {
+    const st = await cloud.useKey(` ${KEY}\n`)
+    assert.deepEqual([st.connected, st.kept], [true, false])
+    assert.deepEqual(readdirSync(folder), [])
+  } finally {
+    cloud.close(), s.close(), rmSync(folder, { recursive: true })
+  }
+})
+test('chave estragada no disco: volta desligado, sem travar', async () => {
+  const s = await fake()
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'frames-cloud-'))
+  writeFileSync(path.join(folder, 'cloud-key.bin'), 'lixo')
+  const { cloud } = setup(s, { folder, seal: { ...seal, open: () => { throw new Error('x') } } })
+  assert.equal(cloud.state().connected, false)
+  cloud.close(), s.close(), rmSync(folder, { recursive: true })
+})
+test('vídeo pago não se perde: rede fora, conta desligada e app fechado', async () => {
+  const s = await fake()
+  const first = setup(s, { everyMs: 100_000 })
+  const { folder } = first
+  let second
+  try {
+    await first.cloud.useKey(KEY)
+    await first.cloud.video({ model: 'a/v', prompt: 'x' }, { prompt: 'um barco', model: 'a/v', name: 'V' })
+    assert.ok(s.asked.find(a => a.at === '/api/v1/videos').once?.length > 20)
+    first.cloud.close() // o app fecha aqui
+    s.down = true
+    second = setup(s, { folder })
+    await until('rede fora avisada', () => second.cloud.state().jobs[0]?.paused)
+    s.down = false
+    s.bad = true
+    await until('conta recusada avisada', () => /Connect again|de novo/.test(second.cloud.state().jobs[0]?.paused ?? ''))
+    s.bad = false
+    await until('vídeo entregue', () => second.got.videos.length)
+    assert.deepEqual([second.got.videos.length, second.got.videos[0][0], second.got.videos[0][1].prompt, second.got.videos[0][2]], [1, 'VIDEO', 'um barco', 0.25])
+    assert.equal(s.asked.filter(a => a.at === '/api/v1/videos').length, 1, 'um pedido só')
+    await until('lista limpa', () => !existsSync(path.join(folder, 'cloud-jobs.json')))
+    assert.ok(!readdirSync(folder).some(f => readFileSync(path.join(folder, f)).includes(KEY)))
+  } finally {
+    first.cloud.close(), second?.cloud.close(), s.close(), rmSync(folder, { recursive: true })
+  }
+})
+test('vídeo que não coube no disco continua anotado', async () => {
+  const s = await fake()
+  let full = true
+  const saved = []
+  const { cloud, folder } = setup(s, { onVideo: b => { if (full) throw new Error('disco cheio'); saved.push(b) } })
+  try {
+    await cloud.useKey(KEY)
+    await cloud.video({}, { prompt: 'x', model: 'a/v', name: 'V' })
+    await until('disco cheio avisado', () => cloud.state().jobs[0]?.paused === 'disco cheio')
+    full = false
+    await until('guardado', () => saved.length === 1)
+  } finally {
+    cloud.close(), s.close(), rmSync(folder, { recursive: true })
+  }
+})

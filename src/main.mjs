@@ -1,5 +1,5 @@
 // @ts-check
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, Notification, powerSaveBlocker, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, Notification, powerSaveBlocker, protocol, safeStorage, session, shell } from 'electron'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { copyFile, readFile, rename, rm } from 'node:fs/promises'
 import { copyFileSync, createReadStream, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
@@ -13,6 +13,8 @@ import { isLinkPage, LINK_FOLDERS, LINK_HOSTS, peekFile, folderOf, readLink } fr
 import { speedometer } from './engine/speed.mjs'
 import { BATCH_TOOLS, fits, imageSize, isCut, MAX_FILE, MIN_FREE_GB, parseBatch, planItems, runBatch, scanFolder, StopBatch } from './engine/batch.mjs'
 import { VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
+import { cleanPicture, CLOUD, imageBody, mediaType, videoBody } from './engine/cloud.mjs'
+import { createCloud } from './engine/cloudhost.mjs'
 import { SPEAK_SECONDS, SPEAK_SIZES, SPEAK_TEMPLATE, speakPrompt, speakText } from './engine/speak.mjs'
 import { MUSIC_MODEL, MUSIC_SECONDS, MUSIC_TEMPLATE, SONG_LANGS, audioType, musicPrompt } from './engine/music.mjs'
 import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
@@ -2301,6 +2303,84 @@ createAction(
   },
 )
 
+// Modelos pagos, na conta da pessoa no OpenRouter (src/engine/cloud.mjs, src/renderer/Cloud.tsx). Tudo aqui é ui: true: agente de fora,
+// linha de comando e o Agente não gastam o dinheiro de ninguém. A chave não sai deste processo e não vai ao log.
+/** @type {ReturnType<typeof createCloud> | undefined} */
+let cloudHost
+const cloud = () =>
+  (cloudHost ??= createCloud({
+    // O endereço de mentira das provas só vale rodando do código: no app instalado, nada desvia a chave.
+    base: (!app.isPackaged && process.env.FRAMES_TEST_CLOUD) || CLOUD,
+    folder: app.getPath('userData'),
+    // No Linux sem chaveiro, a "cifra" do Electron usa uma senha fixa: melhor não guardar.
+    seal: safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text') ? { lock: t => safeStorage.encryptString(t), open: b => safeStorage.decryptString(b) } : null,
+    openPage: url => (process.env.FRAMES_TEST_CLOUD && !app.isPackaged ? void fetch(url).catch(() => {}) : shell.openExternal(url)),
+    onChange: s => send('frames:cloud', s),
+    onFail: (asked, why) => {
+      writeLog(`Cloud: ${asked.model}: ${inEnglish(why)}`)
+      send('frames:cloud', { error: why })
+    },
+    onVideo: (bytes, asked, cost, took) => {
+      const made = keepCloud([bytes], asked, cost, took)
+      send('frames:history-added', forScreen(made))
+      finished.push(...made)
+      void notifyDone()
+    },
+  }))
+/**
+ * Guarda o que chegou no Histórico. O arquivo é reconhecido pelo conteúdo: o que não é imagem nem vídeo não entra na pasta.
+ * @param {Buffer[]} files @param {import('./engine/cloudhost.mjs').Asked} asked @param {number | null} cost @param {number} seconds
+ */
+function keepCloud(files, asked, cost, seconds) {
+  mkdirSync(outputDir, { recursive: true })
+  const good = files.flatMap(bytes => {
+    const ext = mediaType(bytes)
+    return ext ? [{ bytes, ext }] : []
+  })
+  if (!good.length) throw new Error(tr('The provider answered without an image or video that opens. If it was charged, it shows in your OpenRouter activity.'))
+  const entries = good.map(({ bytes, ext }, i) => {
+    const file = `Frames_cloud_${Date.now()}_${randomUUID().slice(0, 6)}.${ext}`
+    writeFileSync(outputFile(file), bytes)
+    const video = isVideoFile(file)
+    const { width, height } = (!video && imageSize(bytes)) || { width: 0, height: 0 }
+    /** @type {Entry} */
+    const entry = { ...(video ? { kind: /** @type {const} */ ('video'), duration: asked.seconds } : {}), tool: 'cloud', file, prompt: asked.prompt, seed: 0, steps: 0, cfg: 0, width, height, model: asked.name, cost: cost === null ? null : cost / good.length, seconds, at: Date.now() + i }
+    return entry
+  })
+  addHistory(entries)
+  return entries
+}
+const noInput = obj()
+action('frames:cloud-state', { name: 'cloud.state', description: 'Whether a paid model account is connected.', risk: 'read', ui: true, input: noInput }, async () => cloud().state())
+action('frames:cloud-connect', { name: 'cloud.connect', description: 'Connect an OpenRouter account in the browser.', risk: 'system', ui: true, input: noInput }, async () => cloud().connect())
+action('frames:cloud-stop', { name: 'cloud.stop', description: 'Stop waiting for the browser.', risk: 'system', ui: true, input: noInput }, async () => cloud().stopConnecting())
+action('frames:cloud-key', { name: 'cloud.key', description: 'Save an OpenRouter key.', risk: 'system', ui: true, args: ['key'], input: obj({ key: str(300) }, ['key']) }, async ({ key }) => cloud().useKey(key))
+action('frames:cloud-disconnect', { name: 'cloud.disconnect', description: 'Forget the OpenRouter key.', risk: 'system', ui: true, input: noInput }, async () => cloud().disconnect())
+action('frames:cloud-account', { name: 'cloud.account', description: 'Spending of the connected account.', risk: 'read', ui: true, input: noInput }, async () => cloud().account())
+action('frames:cloud-models', { name: 'cloud.models', description: 'Paid image and video models.', risk: 'read', ui: true, input: noInput }, async () => cloud().models())
+action('frames:cloud-price', { name: 'cloud.price', description: 'Price of a paid model.', risk: 'read', ui: true, args: ['model'], input: obj({ model: str(200) }, ['model']) }, async ({ model }) => cloud().price(String(model)))
+action('frames:cloud-cancel', { name: 'cloud.cancel', description: 'Stop waiting for a paid image.', risk: 'create', ui: true, args: ['run'], input: obj({ run: str(100) }, ['run']) }, async ({ run }) => cloud().cancel(String(run)))
+const cloudAsk = obj({ run: str(100), model: str(200), prompt: str(8000), ratio: str(20), size: str(20), count: int(1, 4), seconds: num(0, 60), photos: list(bytes, 8) }, ['run', 'model', 'prompt'])
+action('frames:cloud-make', { name: 'cloud.make', description: 'Make an image or video with a paid model, on the account of the person.', risk: 'create', ui: true, args: ['run', '...'], input: cloudAsk }, async ({ run, ...input }) => {
+  const m = await cloud().find(String(input?.model ?? ''))
+  const prompt = String(input?.prompt ?? '').trim().slice(0, 8000)
+  if (!prompt) throw new Error(tr('Write what you want to see.'))
+  const photos = Array.isArray(input?.photos) ? input.photos : []
+  if (!photos.every(cleanPicture)) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
+  const [ratio, size] = [String(input?.ratio ?? ''), String(input?.size ?? '')]
+  /** @type {import('./engine/cloudhost.mjs').Asked} */
+  const asked = { prompt, model: m.id, name: m.name, ratio, size }
+  if (m.kind === 'video') {
+    if (m.needsImage && !photos.length) throw new Error(tr('This model needs a first frame: add a photo.'))
+    const body = videoBody(m, { prompt, ratio, size, seconds: Number(input?.seconds), first: photos[0] ?? null })
+    await cloud().video(body, { ...asked, seconds: body.duration })
+    return []
+  }
+  const started = Date.now()
+  const got = await cloud().image(String(run), imageBody(m, { prompt, ratio, size, count: Number(input?.count), pictures: photos }), asked)
+  return forScreen(keepCloud(got.files, asked, got.cost, Math.round((Date.now() - started) / 1000)))
+})
+
 // Página Som (src/renderer/Sound.tsx): a pessoa da foto fala ou canta um áudio (src/engine/speak.mjs) e música nova a partir de estilo e
 // letra (src/engine/music.mjs). O áudio enviado fica na pasta de entrada do motor, como as fotos.
 const MAX_AUDIO = 100
@@ -4171,6 +4251,7 @@ app.whenReady().then(async () => {
   } catch (err) {
     writeLog(`History: ${/** @type {Error} */ (err).message}`)
   }
+  if (existsSync(path.join(app.getPath('userData'), 'cloud-jobs.json'))) cloud() // vídeo pago que o app fechou esperando: continua daqui
   protocol.handle('frames', async request => {
     const url = new URL(request.url)
     const name = path.basename(decodeURIComponent(url.pathname))

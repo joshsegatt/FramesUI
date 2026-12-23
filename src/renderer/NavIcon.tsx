@@ -85,6 +85,12 @@ const DRAW = {
       <path className="dot" d="M10.6 21h.01M12.1 21h.01M13.6 21h.01" />
     </>
   ),
+  cloud: (
+    <>
+      <path className="soft line" d="M7.4 17.6a3.9 3.9 0 0 1-.3-7.8 5.2 5.2 0 0 1 10-.9 4.4 4.4 0 0 1 .5 8.7z" />
+      <circle className="spark" cx="12.4" cy="13" r="1.9" />
+    </>
+  ),
   sound: (
     <>
       <path className="soft line" d="M9.2 17.4V6.2l9.6-2v11" />

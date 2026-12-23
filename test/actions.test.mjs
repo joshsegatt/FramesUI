@@ -117,6 +117,22 @@ test('todo canal da interface passa pelo registro de ações', () => {
   for (const name of names) assert.doesNotThrow(() => registry.define({ name, description: 'x', risk: 'read', input: { type: 'object' }, handler: () => {} }), `nome de ação inválido em main.mjs: ${name}`)
 })
 
+test('ação com mais de um argumento não passa pela ponte de um argumento só (call)', () => {
+  const main = readFileSync(new URL('../src/main.mjs', import.meta.url), 'utf8')
+  const preload = readFileSync(new URL('../src/preload.cjs', import.meta.url), 'utf8')
+  const single = new Set([...preload.matchAll(/call\('(frames:[\w-]+)'/g)].map(m => m[1]))
+  const many = [...main.matchAll(/^\s*action\(\s*'(frames:[\w-]+)',\s*\{[^\n]*?args: \[([^\]]*)\]/gm)].filter(m => m[2].split(',').length > 1).map(m => m[1])
+  assert.ok(many.includes('frames:cloud-make'), 'o teste não achou as ações de dois argumentos')
+  assert.deepEqual(many.filter(c => single.has(c)), [])
+})
+
+test('modelo pago só pela janela: nenhuma ação cloud.* chega a agente de fora', () => {
+  const main = readFileSync(new URL('../src/main.mjs', import.meta.url), 'utf8')
+  const defs = [...main.matchAll(/name: 'cloud\.[^\n]*/g)].map(m => m[0])
+  assert.ok(defs.length >= 9)
+  for (const d of defs) assert.match(d, /ui: true/)
+})
+
 test('a tela manda um objeto só para ações que leem o objeto inteiro (args "..."), não para as que leem um campo', () => {
   // O Carrossel mandava { doc } e { id } para ações com args ['doc'] e ['id']: o documento chegava dentro de outro e nunca era
   // salvo, sem erro na tela. A ponte (call) passa um argumento só; a ação com um nome de campo o lê como o próprio valor.

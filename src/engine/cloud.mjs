@@ -1,0 +1,243 @@
+// @ts-check
+// Modelos pagos, na conta da própria pessoa no OpenRouter: uma chave só abre os modelos de imagem e vídeo dos fabricantes.
+// Regras deste arquivo, que o resto do app não pode furar:
+// - a chave só vai para o endereço do OpenRouter (sameHost), no cabeçalho, nunca em endereço, log, erro nem na interface;
+// - pedido que custa dinheiro nunca é repetido sozinho; vídeo leva Idempotency-Key e fica anotado até ser buscado (cloudhost.mjs);
+// - todo pedido vai com data_collection "deny": só fornecedores que não treinam com o que recebem;
+// - preço na tela é o da lista do OpenRouter; quando ela não dá para calcular antes, diz isso, sem inventar.
+// Documentação lida em 2026-12-23: openrouter.ai/docs (images, video-generation, oauth, api-keys, errors-and-debugging).
+import { createHash, randomBytes } from 'node:crypto'
+import { tr } from '../i18n.mjs'
+
+export const CLOUD = 'https://openrouter.ai'
+export const MAX_REFS = 8
+/** Limite de gasto sugerido na página do OpenRouter ao ligar; a pessoa muda lá. */
+export const FIRST_LIMIT = 10
+const MAX_BYTES = 80 * 2 ** 20
+
+/**
+ * price: em dólares. each: por imagem ou por segundo de vídeo, por resolução ("" vale para as outras); photo: por foto enviada; min: o
+ * mínimo do pedido. null: cobrado pelo uso, sem conta antes.
+ * @typedef {{ each: Record<string, number>, photo: number, min: number } | null} Price
+ * @typedef {{ id: string, name: string, kind: 'image' | 'video', about: string, ratios: string[], sizes: string[], refs: number, count: number, durations: number[], first: boolean, needsImage: boolean, audio: boolean, price: Price }} CloudModel
+ */
+
+/** @param {unknown} v @returns {string[]} */
+const texts = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string') : [])
+/** Serve para fazer uma imagem a partir de texto: fora os que só tiram fundo, ampliam, editam, vetorizam ou fazem panorama. */
+const OTHER_JOB = /remove-background|upscale|vector|panorama|-edit$|styles|avatar/
+
+/** @param {any} raw a resposta de /api/v1/images/models @returns {CloudModel[]} */
+export function imageModels(raw) {
+  return (Array.isArray(raw?.data) ? raw.data : []).flatMap((/** @type {any} */ m) => {
+    if (typeof m?.id !== 'string' || typeof m.name !== 'string' || OTHER_JOB.test(m.id)) return []
+    const s = m.supported_parameters ?? {}
+    if (!texts(m.architecture?.input_modalities).includes('text')) return []
+    return [{ id: m.id, name: m.name, kind: /** @type {const} */ ('image'), about: String(m.description ?? ''), ratios: texts(s.aspect_ratio?.values).filter(r => r !== 'auto'), sizes: texts(s.resolution?.values), refs: Math.min(MAX_REFS, Number(s.input_references?.max) || 0), count: Math.min(4, Number(s.n?.max) || 1), durations: [], first: false, needsImage: false, audio: false, price: null }]
+  })
+}
+/** @param {any} raw a resposta de /api/v1/videos/models @returns {CloudModel[]} */
+export function videoModels(raw) {
+  return (Array.isArray(raw?.data) ? raw.data : []).flatMap((/** @type {any} */ m) => {
+    if (typeof m?.id !== 'string' || typeof m.name !== 'string' || OTHER_JOB.test(m.id)) return []
+    const needs = texts(m.required_input_modalities)
+    if (needs.some(n => n !== 'text' && n !== 'image')) return []
+    const durations = (Array.isArray(m.supported_durations) ? m.supported_durations : []).filter((/** @type {unknown} */ d) => typeof d === 'number' && d > 0).sort((/** @type {number} */ a, /** @type {number} */ b) => a - b)
+    return [{ id: m.id, name: m.name, kind: /** @type {const} */ ('video'), about: String(m.description ?? ''), ratios: texts(m.supported_aspect_ratios), sizes: texts(m.supported_resolutions), refs: 0, count: 1, durations, first: texts(m.supported_frame_images).includes('first_frame'), needsImage: needs.includes('image'), audio: m.generate_audio === true, price: videoPrice(m.pricing_skus, m.generate_audio === true) }]
+  })
+}
+
+/**
+ * Preço por segundo, das linhas que cobram o segundo pronto. As que cobram por token ou por pixel ficam sem conta antes.
+ * @param {Record<string, string> | null | undefined} skus @param {boolean} audio @returns {Price}
+ */
+export function videoPrice(skus, audio) {
+  /** @type {Record<string, number>} */
+  const each = {}
+  for (const [key, value] of Object.entries(skus ?? {})) {
+    const m = /^(?:(cents)_per_(?:video_)?(?:output_second|second_output)|duration_seconds|video_output_seconds)(_with_audio|_without_audio)?(?:_(high))?(?:_(\d+[pk]))?$/i.exec(key)
+    const usd = Number(value) / (m?.[1] ? 100 : 1)
+    if (!m || !Number.isFinite(usd) || usd < 0) continue
+    if (m[2] && (m[2] === '_with_audio') !== audio) continue
+    each[(m[4] ?? '').toLowerCase()] = usd
+  }
+  const cents = (/** @type {string} */ k) => Math.max(0, Number(skus?.[k]) || 0) / 100
+  return Object.keys(each).length ? { each, photo: cents('cents_per_image_input'), min: cents('minimum_cents_per_generation') } : null
+}
+/**
+ * Preço por imagem, das ofertas de um modelo: o maior entre os fornecedores e as qualidades ("low_1k", "high_1k"), porque não dá para
+ * saber qual vai atender. É um teto: o cobrado vem na resposta. @param {any} raw @returns {Price}
+ */
+export function imagePrice(raw) {
+  /** @type {Record<string, number>} */
+  const each = {}
+  let photo = 0
+  for (const e of Array.isArray(raw?.endpoints) ? raw.endpoints : []) {
+    const all = Array.isArray(e?.pricing) ? e.pricing : []
+    const out = all.filter((/** @type {any} */ p) => p?.billable === 'output_image')
+    if (!out.length || out.some((/** @type {any} */ p) => p.unit !== 'image' || typeof p.cost_usd !== 'number')) return null
+    for (const p of out) {
+      const size = /(?:^|_)(\d+(?:\.\d+)?k|\d{3})$/i.exec(String(p.variant ?? ''))?.[1].toLowerCase() ?? ''
+      each[size] = Math.max(each[size] ?? 0, p.cost_usd)
+    }
+    for (const p of all) if (/^input_(image|reference)$/.test(p?.billable) && p.unit === 'image' && p.cost_usd > photo) photo = p.cost_usd
+  }
+  return Object.keys(each).length ? { each, photo, min: 0 } : null
+}
+/** O pedido de ligar a conta (OAuth com PKCE): o verificador fica no app e só o resumo dele vai ao navegador. @param {string} base @param {string} back */
+export function connectRequest(base, back) {
+  const verifier = randomBytes(32).toString('base64url')
+  const state = randomBytes(16).toString('base64url')
+  const url = new URL('/auth', base)
+  for (const [k, v] of Object.entries({ callback_url: back, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', state, key_label: 'FramesUI', limit: String(FIRST_LIMIT) })) url.searchParams.set(k, v)
+  return { url: url.href, verifier, state }
+}
+export const looksLikeKey = (/** @type {unknown} */ v) => typeof v === 'string' && /^sk-or-[\w-]{16,200}$/.test(v)
+
+/** O endereço é do OpenRouter? A chave não vai a nenhum outro. @param {string} base @param {unknown} url */
+export function sameHost(base, url) {
+  try {
+    return new URL(String(url)).origin === new URL(base).origin
+  } catch {
+    return false
+  }
+}
+
+/** O que dizer de cada recusa. @param {number} status @param {any} body */
+export function cloudError(status, body) {
+  const said = String(body?.error?.message ?? '').replace(/sk-or-[\w-]+/g, '***').replace(/\s+/g, ' ').slice(0, 300)
+  if (status === 401) return tr('OpenRouter did not accept the key. Connect again.')
+  if (status === 402) return tr('Not enough credit in your OpenRouter account, or the limit of this key was reached.')
+  if (status === 403 && (body?.error?.metadata?.reasons || /moderat|policy|flagged/i.test(said))) return tr('The provider refused this request because of its content rules.')
+  if (status === 429) return tr('Too many requests at once. Wait a little and try again.')
+  if (status === 404 || status === 503) return tr('No provider that keeps your data out of training can run this model now. Try another one.')
+  return tr('OpenRouter answered with an error: {0}', said || String(status))
+}
+
+/**
+ * Fala com o OpenRouter. fetcher: trocado nos testes. @param {string} base @param {string | null} key
+ * @param {typeof fetch} [fetcher]
+ */
+export function cloudClient(base, key, fetcher = fetch) {
+  /** @param {string} at @param {{ method?: string, body?: unknown, signal?: AbortSignal, headers?: Record<string, string>, seconds?: number }} [o] */
+  const send = async (at, o = {}) => {
+    const url = new URL(at, base).href
+    if (!sameHost(base, url)) throw new Error(tr('Invalid request.'))
+    const late = AbortSignal.timeout((o.seconds ?? 60) * 1000)
+    try {
+      // redirect "manual": o cabeçalho com a chave não segue para outro endereço.
+      return await fetcher(url, {
+        method: o.method ?? 'GET',
+        redirect: 'manual',
+        signal: o.signal ? AbortSignal.any([o.signal, late]) : late,
+        headers: { ...(key ? { Authorization: `Bearer ${key}` } : {}), ...(o.body ? { 'Content-Type': 'application/json' } : {}), ...o.headers },
+        ...(o.body ? { body: JSON.stringify(o.body) } : {}),
+      })
+    } catch (err) {
+      if (o.signal?.aborted) throw new Error(tr('Generation canceled.'))
+      if (late.aborted) throw new Error(tr('OpenRouter took too long to answer. If the request was charged, it shows in your OpenRouter activity.'))
+      throw new Error(tr('Could not reach OpenRouter. Check your internet connection.'), { cause: err })
+    }
+  }
+  /** @param {string} at @param {Parameters<typeof send>[1]} [o] */
+  const json = async (at, o) => {
+    const res = await send(at, o)
+    const body = /** @type {any} */ (await res.json().catch(() => null))
+    // Erro que acontece durante a geração vem com 200 e o motivo no corpo.
+    if (!res.ok || body?.error) throw Object.assign(new Error(cloudError(res.ok ? Number(body.error.code) || 500 : res.status, body)), { status: res.ok ? Number(body.error.code) || 500 : res.status })
+    if (!body) throw new Error(tr('OpenRouter answered with something the app does not understand.'))
+    return body
+  }
+  return {
+    images: () => json('/api/v1/images/models').then(imageModels),
+    videos: () => json('/api/v1/videos/models').then(videoModels),
+    price: (/** @type {string} */ id) => json(`/api/v1/images/models/${id.split('/').map(encodeURIComponent).join('/')}/endpoints`).then(imagePrice),
+    trade: async (/** @type {string} */ code, /** @type {string} */ verifier) => {
+      const got = await json('/api/v1/auth/keys', { method: 'POST', body: { code, code_verifier: verifier, code_challenge_method: 'S256' } })
+      if (!looksLikeKey(got.key)) throw new Error(tr('OpenRouter answered with something the app does not understand.'))
+      return String(got.key)
+    },
+    account: async () => {
+      const { data } = await json('/api/v1/key')
+      const n = (/** @type {unknown} */ v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+      return { limit: n(data?.limit), left: n(data?.limit_remaining), month: n(data?.usage_monthly) }
+    },
+    /** @param {ReturnType<typeof imageBody>} body @param {AbortSignal} signal */
+    async image(body, signal) {
+      const got = await json('/api/v1/images', { method: 'POST', body, signal, seconds: 600 })
+      const files = (Array.isArray(got.data) ? got.data : []).flatMap((/** @type {any} */ d) => (typeof d?.b64_json === 'string' && d.b64_json.length < MAX_BYTES * 1.4 ? [Buffer.from(d.b64_json, 'base64')] : []))
+      return { files, cost: typeof got.usage?.cost === 'number' ? got.usage.cost : null }
+    },
+    /** @param {ReturnType<typeof videoBody>} body @param {string} once a mesma chave nunca cobra duas vezes */
+    async video(body, once) {
+      const got = await json('/api/v1/videos', { method: 'POST', body, headers: { 'Idempotency-Key': once } })
+      if (typeof got.id !== 'string' || !sameHost(base, got.polling_url)) throw new Error(tr('OpenRouter answered with something the app does not understand.'))
+      return { id: got.id, poll: String(got.polling_url) }
+    },
+    /** @param {string} poll */
+    async look(poll) {
+      const got = await json(poll)
+      const cost = typeof got.usage?.cost === 'number' ? got.usage.cost : null
+      if (['failed', 'cancelled', 'expired'].includes(got.status)) return { state: /** @type {const} */ ('failed'), cost, why: String(got.error?.message ?? got.error ?? got.status_detail ?? '').replace(/sk-or-[\w-]+/g, '***').slice(0, 300) }
+      if (got.status !== 'completed') return { state: /** @type {const} */ ('making'), pct: typeof got.progress === 'number' ? Math.min(100, Math.max(0, got.progress)) : null }
+      return { state: /** @type {const} */ ('ready'), cost, file: String(got.unsigned_urls?.[0] ?? '') }
+    },
+    /** @param {string} url */
+    async fetchVideo(url) {
+      if (!sameHost(base, url)) throw new Error(tr('OpenRouter answered with something the app does not understand.'))
+      let res = await send(url, { seconds: 600 })
+      // O arquivo pode morar em outro endereço: segue até lá sem a chave, e só por https.
+      const to = res.status >= 300 && res.status < 400 ? new URL(res.headers.get('location') ?? '', url) : null
+      if (to) {
+        if (to.protocol !== 'https:' && !sameHost(base, to.href)) throw new Error(tr('OpenRouter answered with something the app does not understand.'))
+        res = await fetcher(to.href, { signal: AbortSignal.timeout(600_000) })
+      }
+      if (!res.ok) throw new Error(cloudError(res.status, null))
+      if (Number(res.headers.get('content-length')) > MAX_BYTES * 10) throw new Error(tr('The video is too large.'))
+      return Buffer.from(await res.arrayBuffer())
+    },
+  }
+}
+
+const provider = /** @type {const} */ ({ data_collection: 'deny' })
+const picture = (/** @type {Uint8Array} */ jpg) => ({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${Buffer.from(jpg).toString('base64')}` } })
+/** Só JPEG: a tela redesenha a foto antes, e assim local, câmera e fluxo gravados no arquivo não saem do PC. @param {unknown} v @returns {v is Uint8Array} */
+export const cleanPicture = v => v instanceof Uint8Array && v.length > 4 && v.length < 12 * 2 ** 20 && v[0] === 0xff && v[1] === 0xd8 && !Buffer.from(v.subarray(0, 4096)).includes('Exif')
+
+/** @param {CloudModel} m @param {{ prompt: string, ratio?: string, size?: string, count?: number, pictures?: Uint8Array[] }} p */
+export function imageBody(m, p) {
+  return {
+    model: m.id,
+    prompt: p.prompt,
+    response_format: /** @type {const} */ ('b64_json'),
+    ...(p.ratio && m.ratios.includes(p.ratio) ? { aspect_ratio: p.ratio } : {}),
+    ...(p.size && m.sizes.includes(p.size) ? { resolution: p.size } : {}),
+    ...(m.count > 1 ? { n: Math.min(m.count, Math.max(1, Math.round(p.count ?? 1))) } : {}),
+    ...(p.pictures?.length ? { input_references: p.pictures.slice(0, m.refs).map(picture) } : {}),
+    provider,
+  }
+}
+/** @param {CloudModel} m @param {{ prompt: string, ratio?: string, size?: string, seconds?: number, first?: Uint8Array | null }} p */
+export function videoBody(m, p) {
+  const seconds = m.durations.includes(Number(p.seconds)) ? Number(p.seconds) : m.durations[0]
+  return {
+    model: m.id,
+    prompt: p.prompt,
+    ...(p.ratio && m.ratios.includes(p.ratio) ? { aspect_ratio: p.ratio } : {}),
+    ...(p.size && m.sizes.includes(p.size) ? { resolution: p.size } : {}),
+    ...(seconds ? { duration: seconds } : {}),
+    ...(p.first ? { frame_images: [{ ...picture(p.first), frame_type: 'first_frame' }] } : {}),
+    provider,
+  }
+}
+
+/** Tipo de um arquivo recebido, pelo começo dele: nada que não seja imagem ou vídeo conhecido vai para a pasta. @param {Uint8Array} b */
+export function mediaType(b) {
+  const at = (/** @type {number} */ i, /** @type {string} */ s) => [...s].every((c, k) => b[i + k] === c.charCodeAt(0))
+  if (at(1, 'PNG\r\n')) return 'png'
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpg'
+  if (at(0, 'RIFF') && at(8, 'WEBP')) return 'webp'
+  if (at(4, 'ftyp')) return 'mp4'
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return 'webm'
+  return null
+}

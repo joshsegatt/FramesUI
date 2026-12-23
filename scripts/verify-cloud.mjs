@@ -1,0 +1,317 @@
+// Prova dos modelos pagos no app real, com um OpenRouter de mentira neste PC (FRAMES_TEST_CLOUD): nenhum centavo é gasto e nada sai para a
+// internet. Numa pasta à parte (<FRAMES_HOME>-cloud, apagada no fim). Confere: recusar e ligar pelo navegador (PKCE conferido de verdade),
+// a chave fora da tela, do log e do disco em claro, o preço antes do clique, clique duplo que cobra uma vez, foto sem os dados da câmera,
+// recusas com o motivo e sem repetir o pedido, falha com a pessoa em outra página, vídeo que chega depois de o app fechar, desligar, e os 8 idiomas.
+// Uso: npm run verify:cloud
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import path from 'node:path'
+import { imageSize } from '../src/engine/batch.mjs'
+import { engineKind, enginePaths, framesHome } from '../src/engine/install.mjs'
+import { LANGS } from '../src/i18n.mjs'
+import { launch, sleep } from './cdp.mjs'
+
+/** @param {unknown} ok @param {string} text */
+const fail = (ok, text) => {
+  if (!ok) throw new Error(text)
+}
+const KEY = 'sk-or-v1-0123456789abcdef0123456789abcdef'
+const real = framesHome()
+const home = `${real}-cloud`
+const kind = engineKind(process.env, real)
+const { data, engine: engineLink } = enginePaths(home, kind)
+const models = path.join(data, 'models')
+const profile = path.resolve('.verify', 'perfil')
+const secrets = ['cloud-key.bin', 'cloud-jobs.json'].map(f => path.join(profile, f))
+const clean = () => {
+  for (const link of [engineLink, models]) if (existsSync(link)) unlinkSync(link) // só os atalhos: motor e modelos de verdade ficam
+  rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+  for (const f of secrets) rmSync(f, { force: true })
+}
+const mine = path.join(home, 'meus')
+const library = path.join(home, 'resultados')
+mkdirSync('.verify', { recursive: true })
+clean()
+for (const d of [path.join(data, 'output'), path.join(data, 'input'), mine]) mkdirSync(d, { recursive: true })
+symlinkSync(enginePaths(real, kind).engine, engineLink, 'junction')
+symlinkSync(path.join(enginePaths(real, kind).data, 'models'), models, 'junction')
+writeFileSync(path.join(data, 'frames-history.json'), '[]')
+
+// O OpenRouter de mentira.
+const lists = JSON.parse(readFileSync('test/fixtures/cloud-models.json', 'utf8'))
+const jpg = readFileSync('src/renderer/assets/vitrine/chuva.jpg')
+const mp4 = readFileSync('src/renderer/assets/vitrine/chuva.mp4')
+const s = { /** @type {{ at: string, auth?: string, body: any }[]} */ asked: [], codes: new Map(), refuse: true, answer: 'ok', wait: 0, looks: 0, done: false, spent: 1.25 }
+const server = createServer(async (req, res) => {
+  let text = ''
+  for await (const c of req) text += c
+  const url = new URL(req.url ?? '/', 'http://x')
+  const at = url.pathname
+  /** @param {number} status @param {any} body */
+  const out = (status, body) => (res.writeHead(status, { 'content-type': 'application/json' }), res.end(JSON.stringify(body)))
+  s.asked.push({ at, auth: req.headers.authorization, body: text ? JSON.parse(text) : null })
+  if (at === '/auth') {
+    const back = new URL(/** @type {string} */ (url.searchParams.get('callback_url')))
+    back.hostname = '127.0.0.1'
+    back.searchParams.set('state', /** @type {string} */ (url.searchParams.get('state')))
+    if (!s.refuse) {
+      s.codes.set('codigo', url.searchParams.get('code_challenge'))
+      back.searchParams.set('code', 'codigo')
+    }
+    res.writeHead(302, { location: back.href })
+    return res.end()
+  }
+  if (at === '/api/v1/auth/keys') {
+    const b = JSON.parse(text)
+    return s.codes.get(b.code) === createHash('sha256').update(b.code_verifier).digest('base64url') ? out(200, { key: KEY }) : out(403, { error: { code: 403, message: 'no' } })
+  }
+  if (at === '/api/v1/images/models') return out(200, lists.images)
+  if (at === '/api/v1/videos/models') return out(200, lists.videos)
+  if (at.endsWith('/endpoints')) return out(200, { endpoints: [{ pricing: at.includes('flux') ? [{ billable: 'output_image', unit: 'image', cost_usd: 0.03, variant: 'high_1k' }] : [{ billable: 'output_image', unit: 'token', cost_usd: 0.00003 }] }] })
+  if (req.headers.authorization !== `Bearer ${KEY}`) return out(401, { error: { code: 401, message: 'no' } })
+  if (at === '/api/v1/key') return out(200, { data: { limit: 10, limit_remaining: 10 - s.spent, usage_monthly: s.spent } })
+  if (at === '/api/v1/images') {
+    await sleep(s.wait)
+    if (s.answer === 'credito') return out(402, { error: { code: 402, message: 'Insufficient credits' } })
+    if (s.answer === 'regras') return out(403, { error: { code: 403, message: 'flagged', metadata: { reasons: ['x'] } } })
+    if (s.answer === 'lixo') return out(200, { data: [{ b64_json: Buffer.from('<html>').toString('base64') }], usage: { cost: 0.03 } })
+    if (s.answer === 'queda') return req.socket.destroy()
+    s.spent += 0.03
+    return out(200, { data: [{ b64_json: jpg.toString('base64'), media_type: 'image/jpeg' }], usage: { cost: 0.03 } })
+  }
+  if (at === '/api/v1/videos') return out(202, { id: 'v1', polling_url: `${base}/api/v1/videos/v1`, status: 'pending' })
+  if (at === '/api/v1/videos/v1') return s.looks++, out(200, s.done ? { status: 'completed', unsigned_urls: [`${base}/api/v1/videos/v1/content`], usage: { cost: 0.4 } } : { status: 'in_progress', progress: 40 })
+  if (at === '/api/v1/videos/v1/content') return res.end(mp4)
+  out(404, { error: { code: 404, message: 'nada' } })
+})
+await new Promise(r => server.listen(0, '127.0.0.1', () => r(null)))
+const base = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`
+const paid = () => s.asked.filter(a => a.at === '/api/v1/images')
+Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: kind, FRAMES_LANG: '', FRAMES_TEST_LIBRARY: library, FRAMES_TEST_CLOUD: base })
+
+/** @type {any} */
+let app
+try {
+  app = await launch()
+  let { cdp, js, shot, waitFor } = app
+  const ready = () => waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 300)
+  await ready()
+  const setLang = async (/** @type {string} */ lang) => {
+    await js(`window.api.setLang(${JSON.stringify(lang)})`)
+    await js('location.reload()')
+    await sleep(1200)
+    await waitFor('app de volta', `!!document.querySelector(".foot .ready") && document.documentElement.lang === ${JSON.stringify(lang)}`, 60)
+  }
+  const nav = async (/** @type {string} */ icon) => {
+    await js(`(() => { const b = document.querySelector('.nav-item:has([data-icon=${icon}])'); if (!b) throw new Error('Item da lateral sumiu: ${icon}'); b.click() })()`)
+    await sleep(500)
+  }
+  const click = (/** @type {string} */ sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) throw new Error('Botão sumiu: ' + ${JSON.stringify(sel)}); if (e.disabled) throw new Error('Botão desligado: ' + ${JSON.stringify(sel)}); e.click() })()`)
+  const type = (/** @type {string} */ sel, /** @type {string} */ value) =>
+    js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) throw new Error('Campo sumiu: ' + ${JSON.stringify(sel)}); Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set.call(e, ${JSON.stringify(value)}); e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  const says = (/** @type {string} */ what, /** @type {string} */ sel, /** @type {RegExp} */ re, s = 20) => waitFor(what, `${re}.test(document.querySelector(${JSON.stringify(sel)})?.innerText ?? '')`, s)
+  const alarm = async (/** @type {string} */ what, /** @type {RegExp} */ re) => {
+    await says(what, '.toast.alarm', re)
+    await click('.toast.alarm .btn')
+    await waitFor('aviso fechado', `!document.querySelector('.toast.alarm')`, 5)
+  }
+  const pick = async (/** @type {string} */ name) => {
+    await click('[data-cloud-model]')
+    await waitFor('lista de modelos', `!!document.querySelector('.cloud-list li button')`, 10)
+    await type('.cloud-list input', name)
+    await sleep(300)
+    const got = await js(`(() => { const b = document.querySelector('.cloud-list li button'); const t = b?.innerText; b?.click(); return t })()`)
+    fail(got, `A busca não achou o modelo "${name}".`)
+    await sleep(300)
+    return got
+  }
+  const history = () => js('window.api.history()')
+
+  await setLang('pt-BR')
+  await nav('cloud')
+  await says('página de ligar', '.cloud-start', /OpenRouter/)
+  fail(!s.asked.length, `Sem conta ligada, o app já falou com a internet: ${s.asked.map(a => a.at)}`)
+  await shot('160-pagos-ligar')
+
+  // Recusar no navegador; chave torta e chave que o serviço não aceita.
+  await click('[data-cloud-connect]')
+  await says('recusa no navegador', '.page.cloud [role=alert]', /não foi autorizada/)
+  await click('.cloud-start summary')
+  for (const [key, re] of /** @type {[string, RegExp][]} */ ([['sk-ant-api03-0123456789', /começa com sk-or-/], ['sk-or-v1-00000000000000000000', /não aceitou a chave/]])) {
+    await type('[data-cloud-key]', key)
+    await sleep(100)
+    await click('.cloud-start form .btn')
+    await says('chave recusada', '.page.cloud [role=alert]', re)
+    fail((await js(`document.querySelector('[data-cloud-key]').value`)) === '', 'A chave ficou no campo.')
+  }
+  fail(!existsSync(secrets[0]), 'Uma chave recusada foi guardada.')
+  s.refuse = false
+  await click('[data-cloud-connect]')
+  await waitFor('conta ligada', `document.querySelector('.page.cloud').dataset.cloud === 'on'`, 20)
+  await says('gasto do mês', '[data-cloud-spent]', /1,25.*8,75/)
+  fail(existsSync(secrets[0]) && !readFileSync(secrets[0]).includes(KEY) && !readFileSync(secrets[0]).includes(KEY.slice(9)), 'A chave não ficou cifrada no disco.')
+
+  // Preço antes do clique: fechado quando a lista cobra por imagem, "pelo uso" quando cobra por token.
+  await says('modelos', '[data-cloud-model]', /\w/)
+  await pick('GPT')
+  await says('preço pelo uso', '[data-cloud-price]', /Cobrado pelo uso/)
+  await pick('FLUX')
+  await says('preço fechado', '[data-cloud-price]', /Até.*0,03/)
+  fail(await js(`document.querySelector('[data-cloud-go]').disabled`), 'Sem descrição, gerar deveria ficar desligado.')
+
+  // Foto do PC com local gravado: sai sem ele, e menor.
+  const secret = 'GPS-SEGREDO-38.7223'
+  const exif = Buffer.concat([Buffer.from('Exif\0\0'), Buffer.from(secret)])
+  const head = Buffer.from([0xff, 0xe1, 0, exif.length + 2])
+  const photo = path.join(mine, 'foto da praia.jpg')
+  writeFileSync(photo, Buffer.concat([jpg.subarray(0, 2), head, exif, jpg.subarray(2)]))
+  const { root } = await cdp('DOM.getDocument', { depth: 0 })
+  const { nodeIds } = await cdp('DOM.querySelectorAll', { nodeId: root.nodeId, selector: '.page.cloud input[type=file]' })
+  fail(nodeIds[0], 'O botão de adicionar foto sumiu.')
+  await cdp('DOM.setFileInputFiles', { nodeId: nodeIds[0], files: [photo] })
+  await waitFor('foto na tela', `!!document.querySelector('.cloud-photo img')?.naturalWidth`, 20)
+  await type('[data-cloud-prompt]', 'um farol na tempestade')
+  await sleep(200)
+  await shot('161-pagos-pedido')
+  s.wait = 1500
+  await js(`(() => { const b = document.querySelector('[data-cloud-go]'); b.click(); b.click() })()`)
+  await sleep(150)
+  await js(`document.querySelector('[data-cloud-go]').disabled || 0`)
+  await waitFor('pedido na tela', `!!document.querySelector('[data-cloud-job=image]')`, 10)
+  await shot('162-pagos-fazendo')
+  await waitFor('imagem pronta', `!!document.querySelector('[data-cloud-made] img')?.naturalWidth`, 30)
+  await sleep(500)
+  fail(paid().length === 1, `Clique duplo pagou ${paid().length} vezes.`)
+  const sent = paid()[0].body
+  fail(sent.provider.data_collection === 'deny' && sent.prompt === 'um farol na tempestade', `Pedido: ${JSON.stringify({ ...sent, input_references: 0 })}`)
+  const bytes = Buffer.from(sent.input_references[0].image_url.url.split(',')[1], 'base64')
+  const size = imageSize(bytes)
+  fail(!bytes.includes('GPS-SEGREDO') && !bytes.includes('Exif') && size && Math.max(size.width, size.height) <= 2048, 'A foto saiu com os dados da câmera ou grande demais.')
+  const [made] = await history()
+  fail(made.tool === 'cloud' && made.cost === 0.03 && made.width > 0 && /flux/i.test(made.model) && made.prompt === 'um farol na tempestade', `Entrada: ${JSON.stringify(made)}`)
+  fail(readdirSync(library, { recursive: true }).length > 0, 'Faltou a cópia na pasta de resultados.')
+  await says('gasto novo', '[data-cloud-spent]', /1,28/)
+  await shot('163-pagos-pronto')
+
+  // Recusas: o motivo na tela, um pedido só, e nada no Histórico.
+  s.wait = 0
+  for (const [answer, re] of /** @type {[string, RegExp][]} */ ([['credito', /Falta crédito/], ['regras', /regras de conteúdo/], ['lixo', /sem uma imagem/], ['queda', /Não foi possível falar/]])) {
+    s.answer = answer
+    const before = paid().length
+    await click('[data-cloud-go]')
+    await alarm(answer, re)
+    await sleep(700)
+    fail(paid().length === before + 1, `${answer}: o pedido foi repetido sozinho (${paid().length - before}).`)
+  }
+  fail((await history()).length === 1, 'Um pedido recusado entrou no Histórico.')
+  // Falha com a pessoa em outra página, e parar de esperar.
+  s.answer = 'credito'
+  s.wait = 1500
+  await click('[data-cloud-go]')
+  await nav('history')
+  await alarm('falha em outra página', /Falta crédito/)
+  await nav('cloud')
+  s.answer = 'ok'
+  s.wait = 4000
+  await waitFor('pedido de volta', `!document.querySelector('[data-cloud-go]').disabled`, 10)
+  fail((await js(`document.querySelector('[data-cloud-prompt]').value`)) === 'um farol na tempestade', 'O pedido se perdeu ao trocar de página.')
+  await click('[data-cloud-go]')
+  await waitFor('pedido na tela', `!!document.querySelector('[data-cloud-job=image] .btn')`, 10)
+  await click('[data-cloud-job=image] .btn')
+  await waitFor('parou de esperar', `!document.querySelector('[data-cloud-job]')`, 10)
+  await sleep(4500)
+  fail((await history()).length === 1 && !(await js(`!!document.querySelector('.toast.alarm')`)), 'Parar de esperar deixou resultado ou aviso.')
+
+  // Histórico: conta como imagem, e abre no palco.
+  await nav('history')
+  await waitFor('no Histórico', `document.querySelectorAll('.page.gallery .tiles button').length > 0`, 20)
+  await shot('164-pagos-historico')
+  await nav('cloud')
+  await click('[data-cloud-made]')
+  await waitFor('aberta no palco', `!document.querySelector('.page.cloud')`, 10)
+  await sleep(800)
+  await shot('165-pagos-palco')
+
+  // Vídeo: pedido aceito, o app fecha, e ele chega na abertura seguinte.
+  await nav('cloud')
+  await click('[data-cloud-kind=video]')
+  await sleep(300)
+  await pick('Veo')
+  await says('preço do vídeo', '[data-cloud-price]', /Cerca de/)
+  await type('[data-cloud-prompt]', 'ondas batendo no farol')
+  await sleep(200)
+  await click('[data-cloud-go]')
+  await waitFor('vídeo aceito', `!!document.querySelector('[data-cloud-job=video]')`, 20)
+  await waitFor('andamento do vídeo', `/40/.test(document.querySelector('[data-cloud-job=video]')?.innerText ?? '')`, 20)
+  await shot('166-pagos-video')
+  fail(existsSync(secrets[1]) && !readFileSync(secrets[1]).includes(KEY), 'O vídeo pago não ficou anotado, ou foi com a chave.')
+  app.close()
+  await sleep(4000)
+  s.done = true
+  app = await launch()
+  ;({ cdp, js, shot, waitFor } = app)
+  await ready()
+  await waitFor('vídeo depois de reabrir', `window.api.history().then(h => h.some(e => e.kind === 'video' && e.tool === 'cloud'))`, 40)
+  const clip = (await history()).find((/** @type {any} */ e) => e.kind === 'video')
+  fail(clip.cost === 0.4 && clip.prompt === 'ondas batendo no farol' && s.asked.filter(a => a.at === '/api/v1/videos').length === 1, `Vídeo: ${JSON.stringify(clip)}`)
+  await waitFor('anotação apagada', `window.api.cloudState().then(c => !c.jobs.length)`, 10)
+  fail(!existsSync(secrets[1]), 'O vídeo entregue continua anotado.')
+  await nav('cloud')
+  await waitFor('conta lembrada', `document.querySelector('.page.cloud')?.dataset.cloud === 'on' && document.querySelectorAll('[data-cloud-made]').length === 2`, 20)
+  await sleep(800)
+  await shot('167-pagos-reaberto')
+
+  // A chave não está em lugar nenhum que a pessoa mostre ou copie.
+  const seen = await js(`(async () => document.documentElement.outerHTML + JSON.stringify([await window.api.cloudState(), await window.api.cloudAccount(), await window.api.history(), { ...localStorage }]))()`)
+  fail(!seen.includes(KEY), 'A chave apareceu na tela ou na ponte.')
+  for (const f of readdirSync(data, { recursive: true, withFileTypes: true })) {
+    const file = path.join(f.parentPath, f.name)
+    if (f.isFile() && !file.startsWith(models) && readFileSync(file).includes(KEY)) throw new Error(`A chave está em ${file}`)
+  }
+  fail(s.asked.every(a => !JSON.stringify([a.at, a.body]).includes(KEY)), 'A chave saiu no endereço ou no corpo de um pedido.')
+
+  // Os 8 idiomas na janela mínima, com a conta e sem.
+  const tight = async (/** @type {string} */ what) => {
+    await sleep(300)
+    const bad = await js(`(() => {
+      const page = document.querySelector('.page.cloud'), edge = page.getBoundingClientRect().right
+      return [...page.querySelectorAll('*')].filter(e => !e.closest('svg') && e.type !== 'file' && e.getBoundingClientRect().right > edge + 1).map(e => 'passou: ' + e.className + ' ' + e.innerText?.slice(0, 30))
+        .concat([...document.querySelectorAll('.page.cloud .btn, .page.cloud .tabs button, .nav-label')].filter(e => e.getBoundingClientRect().height > 46 || e.scrollWidth > e.clientWidth + 1).map(e => 'apertado: ' + e.innerText))
+    })()`)
+    fail(!bad.length, `${what}: ${bad.join(' | ')}`)
+  }
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1120, height: 700, deviceScaleFactor: 1, mobile: false })
+  for (const lang of Object.keys(LANGS)) {
+    await setLang(lang)
+    await nav('cloud')
+    await waitFor('conta', `!!document.querySelector('[data-cloud-spent]') && !!document.querySelector('.cloud-knobs select')`, 20)
+    await tight(`${lang}, ligada`)
+    if (['de', 'ja', 'ru'].includes(lang)) await shot(`168-pagos-${lang}`)
+  }
+  // Desligar apaga a chave, e nada mais é pedido com ela.
+  await click('[data-cloud-off]')
+  await waitFor('desligada', `document.querySelector('.page.cloud').dataset.cloud === 'off'`, 10)
+  fail(!existsSync(secrets[0]), 'Desligar não apagou a chave.')
+  const before = s.asked.length
+  fail(await js(`window.api.cloudMake('x', { model: 'black-forest-labs/flux-3-1-image', prompt: 'x' }).then(() => '', e => e.message)`), 'Sem conta, gerar deveria ser recusado.')
+  fail(s.asked.slice(before).every(a => !a.auth), 'Depois de desligar, a chave ainda foi usada.')
+  for (const lang of Object.keys(LANGS)) {
+    await setLang(lang)
+    await nav('cloud')
+    await waitFor('página de ligar', `!!document.querySelector('[data-cloud-connect]')`, 20)
+    await js(`document.querySelector('.cloud-start details').open = true`)
+    await tight(`${lang}, desligada`)
+    if (lang === 'ru') await shot('169-pagos-desligada-ru')
+  }
+  console.log('APROVADO: modelos pagos.')
+} catch (err) {
+  await app?.shot('169-pagos-falhou').catch(() => {})
+  throw err
+} finally {
+  app?.close()
+  server.closeAllConnections()
+  server.close()
+  await sleep(4000)
+  clean()
+}

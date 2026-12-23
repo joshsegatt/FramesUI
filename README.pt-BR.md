@@ -153,6 +153,10 @@ Pacotes de nós da comunidade, só de uma lista curada e numa versão revisada. 
 
 Uma ferramenta em todas as imagens de uma pasta: **Ampliar**, **Remover fundo** ou a mesma mudança do **Editar** em todas. Os resultados vão para uma pasta nova com os nomes das originais, e as originais nunca mudam. Você vê quantas estão prontas e quanto tempo falta, pode parar e continuar depois (mesmo fechando o app), e uma imagem que falha não para as outras. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/batch).
 
+### Modelos pagos
+
+Opcional: GPT Image, Gemini, FLUX, Seedream, Veo, Seedance e dezenas de outros, na sua própria conta do [OpenRouter](https://openrouter.ai). Você vê o preço antes de cada pedido e quanto cada resultado custou. A chave é cifrada pelo sistema e não pode ser usada por agentes de fora nem pela linha de comando, todo pedido exige fornecedores que não treinam com os seus dados, e as fotos vão sem o local e os dados da câmera. O FramesUI não cobra nada por cima. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/paid-models).
+
 ### Carrossel
 
 Posts do Instagram com até 20 slides, do tema até os arquivos para subir, com 9 modelos prontos (luxo discreto, pôster, grade suíça, papel, jornal antigo, filme granulado, noite tech, neo-brutalista e agência) ou um estilo escolhido pelo tema. O modelo de texto local planeja os slides (o gancho na capa, layouts como lista, passo a passo, número grande e comparação, uma chamada no fim, uma tipografia para o tema, a legenda e até 5 hashtags); o FLUX.2 Klein faz as imagens, todas no visual da capa que você escolhe entre 4 opções, ou como um panorama contínuo entre os slides; o modelo de visão local confere cada slide com a capa e refaz o que destoa; e o FramesUI escreve o texto nelas com o seu kit da marca (cores, tipografia e logo), então as letras saem sempre certas e continuam editáveis. Você vê o post como ele aparece no celular e exporta `01.jpg`, `02.jpg`… em 1080×1350 com a legenda, numa pasta ou num `.zip`. Qualquer slide pode virar um vídeo curto e sem som no LTX-2.3, com o texto em cada quadro. As regras de segurança rodam no seu computador: tema impróprio é recusado, foto de pessoa precisa da autorização dela e todo arquivo leva a marca "feito com IA" que o Instagram lê. [Como funciona](https://joshsegatt.github.io/FramesUI/guide/carousel).
@@ -188,7 +192,7 @@ O FramesUI foi testado numa AMD Radeon RX 9070 e numa NVIDIA GeForce RTX 5070 Ti
 
 ## Privacidade
 
-- Tudo roda no seu computador. O motor só escuta em `127.0.0.1`, e as suas imagens, vídeos e textos não saem do PC.
+- Tudo roda no seu computador. O motor só escuta em `127.0.0.1`, e as suas imagens, vídeos e textos não saem do PC. A única exceção é **Modelos pagos**, que só você liga: o que você escreve e coloca naquela página vai para o OpenRouter e para a empresa do modelo.
 - O FramesUI usa a internet para baixar o motor, os modelos que você escolher e as atualizações (conferidas no GitHub). Ao colar o link de um modelo, ele lê aquela página no Hugging Face ou no Civitai. Alguns nós de extensão baixam modelos do Hugging Face quando você os usa; a página Extensões avisa quais.
 - **Copiar diagnóstico** (em Ajustes e na tela de erro) junta versões, placa e os últimos erros, sem a sua pasta nem o seu nome. Nada é enviado: você cola onde quiser.
 
@@ -225,6 +229,7 @@ npm run verify       # abre o app real, gera imagens e salva prints em .verify/
 npm run verify:first # primeira imagem, histórico grande e avisos, numa pasta de dados à parte
 npm run verify:lang  # passa por todos os idiomas no app real
 npm run verify:agent # o Agente no app real: plano, confirmação, execução
+npm run verify:cloud    # modelos pagos contra um OpenRouter de mentira neste PC: chave, preço, clique duplo, falhas, fechar o app
 npm run verify:batch    # uma pasta de imagens em Ampliar, Remover fundo e Editar, parando, fechando e falhando no caminho
 npm run verify:carousel # kit da marca, um carrossel de 10 slides com a conferência do visual, exportação em pasta e .zip, e um panorama, no app real
 npm run eval:director # o roteiro de 12 ideias de filme em 7 idiomas; com --film, um filme inteiro pelo motor

@@ -71,7 +71,9 @@ export interface Entry {
   /** Letra da música (kind audio). */
   lyrics?: string
   /** Feita por uma ferramenta a partir de startImage (não de um texto): sem variação nem configurações. */
-  tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop' | 'speak'
+  tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop' | 'speak' | 'cloud'
+  /** Modelo pago: quanto o OpenRouter cobrou, em dólares (null: ele não disse). */
+  cost?: number | null
   /** Fundo novo de um recorte: cor, a foto desfocada ou uma cena descrita. */
   backdrop?: { kind: Backdrop; color?: string; text?: string; english?: string }
   /** Expandir: o formato e o que a pessoa pediu para a área nova (english: o que foi ao modelo). */
@@ -366,6 +368,15 @@ export interface BatchView {
   now: string
   each: number | null
   last: { name: string; src: string } | null
+}
+/** Modelos pagos (src/engine/cloud.mjs e cloudhost.mjs). */
+export type CloudModel = import('../engine/cloud.mjs').CloudModel
+export type CloudPrice = import('../engine/cloud.mjs').Price
+export type CloudState = import('../engine/cloudhost.mjs').CloudState
+export interface CloudAccount {
+  limit: number | null
+  left: number | null
+  month: number | null
 }
 /** Página Som: o modelo da foto que fala e o da música (null: não veio com o motor). */
 export interface SoundStatus {
@@ -677,6 +688,19 @@ declare global {
       guideMap(input: { kind: ControlKind; draft?: boolean } & GuideSource): Promise<{ image: string; map: Uint8Array | null }>
       /** Máscara (PNG cinza, branco onde selecionou) do assunto, do fundo ou do objeto num ponto (x e y de 0 a 1). */
       select(input: { file?: string; image?: Uint8Array; width?: number; height?: number; what: 'subject' | 'background' | 'point'; x?: number; y?: number }): Promise<Uint8Array>
+      cloudState(): Promise<CloudState>
+      /** Abre o navegador e volta quando a conta liga. */
+      cloudConnect(): Promise<CloudState>
+      cloudStop(): Promise<void>
+      cloudKey(key: string): Promise<CloudState>
+      cloudDisconnect(): Promise<CloudState>
+      cloudAccount(): Promise<CloudAccount>
+      cloudModels(): Promise<CloudModel[]>
+      cloudPrice(model: string): Promise<CloudPrice>
+      /** Volta com as imagens; vídeo volta vazio e chega depois pelo Histórico. */
+      cloudMake(run: string, input: { model: string; prompt: string; ratio: string; size: string; count: number; seconds: number; photos: Uint8Array[] }): Promise<Entry[]>
+      cloudCancel(run: string): Promise<void>
+      onCloud(fn: (ev: CloudState | { error: string }) => void): () => void
       soundStatus(): Promise<SoundStatus>
       /** Envia um áudio e devolve o nome dele no motor. */
       uploadAudio(bytes: Uint8Array): Promise<string>

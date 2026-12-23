@@ -1,0 +1,44 @@
+---
+description: Use GPT Image, Gemini, FLUX, Veo, Seedance and other paid models in FramesUI with your own OpenRouter account, with the price before each request.
+---
+
+# Paid models
+
+FramesUI is free and runs on your computer. This page is optional: it uses the paid models of other companies, on **your own** [OpenRouter](https://openrouter.ai) account. You pay OpenRouter directly, at its prices. FramesUI charges nothing on top.
+
+::: warning Here your data leaves your computer
+The text you write and the photos you add on this page go to OpenRouter and to the company of the model you pick. In the rest of the app, images and texts stay on your computer.
+:::
+
+## Connect
+
+1. Open **Paid models** in the sidebar and click **Connect with OpenRouter**. Your browser opens on the OpenRouter page.
+2. Sign in there and allow the connection. The page suggests a spending limit of US$ 10 for this key; change it to what you want.
+3. Go back to FramesUI. The top of the page shows what you spent this month and how much is left in the limit.
+
+If you already have a key, open **I already have a key** and paste it. FramesUI only keeps it after OpenRouter accepts it.
+
+## Make an image or video
+
+1. Pick **Image** or **Video** and the model. **Change** opens the list, with a search.
+2. Write the description. Models that accept photos show **Add photo**: references for an image, the first frame for a video.
+3. Read the price above the button and click it.
+
+The price comes from OpenRouter's list:
+
+- **Up to** or **About** a value: the model charges per image or per second of video.
+- **Charged by use**: the model charges by tokens, and the exact cost shows with the result.
+
+Results go to the History like any other, with what each one cost. A video takes minutes: once accepted, you can close FramesUI, and it arrives when you open the app again.
+
+A request that fails is never repeated by itself, so you are not charged twice without knowing. **Stop waiting** gives up on an image, but the provider may still charge for it.
+
+## How your key and data are protected
+
+- The key is encrypted by the system (Windows DPAPI, or the keyring on Linux) and stays outside the folder of the backup. If the system has no safe place for it, FramesUI uses it only until you close the app.
+- It is sent only to OpenRouter. It does not go to the screen, the log or **Copy diagnostics**.
+- Every request asks OpenRouter for providers that do not train on your data. If none can run the model, the request is refused.
+- Photos are redrawn before they leave, at up to 2048 pixels. The location, the camera and anything else saved in the file stay behind.
+- Agents connected through MCP, the command line and the built-in Agent cannot use this page or spend from your account.
+
+**Disconnect** erases the key from this computer. To cancel it for good, also delete it on the [keys page of OpenRouter](https://openrouter.ai/settings/keys).
