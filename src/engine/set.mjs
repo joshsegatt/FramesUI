@@ -54,9 +54,9 @@ export const isFeel = v => typeof v === 'string' && Object.hasOwn(FEELS, v)
 /** De onde a câmera olha: o que mais muda a força de um plano com o mesmo enquadramento. */
 export const ANGLES = /** @type {const} */ ({
   eye: '',
-  low: 'low angle: the camera is near the floor looking up at the subject, who towers over it',
-  high: 'high angle: the camera is above looking down at the subject, who looks small',
-  dutch: 'dutch angle: the camera is tilted sideways, the horizon and every vertical line are strongly slanted',
+  low: 'low angle: the camera is on the ground tilted up, seen from below, and what is overhead fills the picture behind',
+  high: 'high angle: the camera is high above tilted down, seen from above, with mostly ground behind',
+  dutch: 'dutch angle: the camera is tilted sideways, the horizon runs diagonally across the picture',
 })
 /** @typedef {keyof typeof ANGLES} Angle */
 export const ANGLE_KEYS = /** @type {Angle[]} */ (Object.keys(ANGLES))

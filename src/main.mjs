@@ -51,7 +51,7 @@ import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-templates.mjs'
-import { castText, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, placeText, readDirector, readElement, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
+import { castText, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, placeCrop, placeText, readDirector, readElement, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
 import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
@@ -3584,19 +3584,20 @@ createAction(
       prompt = shot.action
     } else if (shot) {
       const sheets = /** @type {Record<string, unknown>} */ (input?.sheets && typeof input.sheets === 'object' ? input.sheets : {})
-      /** @type {{ image: string, width: number, height: number, kind: import('./engine/reference.mjs').RefKind }[]} */
+      /** @type {{ image: string, width: number, height: number, kind: import('./engine/reference.mjs').RefKind, crop?: import('./engine/reference.mjs').Crop }[]} */
       const refs = []
       for (const id of [...shot.cast, shot.place]) {
         if (!sheets[id]) continue
         const e = filmEntry(sheets[id], 'image')
-        refs.push({ image: `${e.file} [output]`, width: e.width, height: e.height, kind: /** @type {'style' | 'character'} */ (id === shot.place ? 'style' : 'character') })
+        const crop = id === shot.place ? placeCrop(plan, n, e) : null
+        refs.push({ image: `${e.file} [output]`, width: e.width, height: e.height, kind: /** @type {'style' | 'character'} */ (id === shot.place ? 'style' : 'character'), ...(crop ? { crop } : {}) })
       }
       const withSheets = shot.cast.some(id => sheets[id])
       // O produto vem antes do lugar: com dois personagens não sobra espaço (3 referências), e quem sai é o lugar, que vai escrito.
       const photo = shot.product && input?.product ? productPhoto(input.product) : null
       if (photo) refs.splice(refs.filter(r => r.kind === 'character').length, 0, { ...photo, kind: /** @type {'product'} */ ('product') })
       prompt = frameText(plan, shot, withSheets, !!photo)
-      graph = stillPrompt({ text: prompt, encoder: (await editFiles()).encoder, seed, width: w, height: h, refs: refs.slice(0, 3) })
+      graph = withFramesCrop(stillPrompt({ text: prompt, encoder: (await editFiles()).encoder, seed, width: w, height: h, refs: refs.slice(0, 3) }), await framesNodesNow())
     } else {
       const isCast = plan.cast.includes(/** @type {any} */ (member))
       prompt = isCast ? castText(/** @type {any} */ (member), plan.look) : placeText(/** @type {any} */ (member), plan.look, plan.set)

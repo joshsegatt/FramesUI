@@ -279,10 +279,10 @@ test('o exemplo de luta passa na própria conferência, e a luta sem ritmo volta
 })
 
 test('o momento da luta muda a pose e o movimento; trocá-lo guarda o que já foi filmado', () => {
-  const plan = /** @type {any} */ ({ studio: 'anime', look: 'anime', cast: [], places: [], shots: [shot({ cast: [], size: 'wide', fx: 'strike' }), shot({ cast: [], size: 'wide' })] })
-  assert.match(frameText(plan, plan.shots[0]), /foreshortening/)
+  const plan = /** @type {any} */ ({ studio: 'anime', look: 'anime', cast: [{ id: 'c1', name: 'Rin', look: 'a girl' }], places: [], shots: [shot({ cast: ['c1'], size: 'wide', fx: 'strike' }), shot({ cast: [], size: 'wide' })] })
+  assert.match(frameText(plan, plan.shots[0]), /blow of Rin comes straight at the camera/)
   assert.match(motionText(plan, plan.shots[0]), /explosive/)
-  assert.ok(!/foreshortening/.test(frameText(plan, plan.shots[1])) && !/explosive/.test(motionText(plan, plan.shots[1])))
+  assert.ok(!/foreshortened/.test(frameText(plan, plan.shots[1])) && !/explosive/.test(motionText(plan, plan.shots[1])))
   const doc = /** @type {any} */ ({ plan, frames: ['a', 'b'], odd: [null, null], clips: ['c', 'd'], film: 'f' })
   const next = editShot(doc, 1, { fx: 'aftermath' })
   assert.deepEqual([next.frames, next.clips, next.film, next.plan.shots[1].fx], [['a', 'b'], ['c', 'd'], undefined, 'aftermath'])

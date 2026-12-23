@@ -55,8 +55,8 @@ export const CAMERAS = /** @type {Camera[]} */ (['static', 'push_in', 'pull_out'
 
 /** O enquadramento em palavras de set, para o Klein (quadro) e o Wan (vídeo). */
 const SIZE_WORDS = /** @type {Record<ShotSize, string>} */ ({
-  wide: 'wide establishing shot, the whole setting visible, people small in the frame',
-  medium: 'medium shot, framed from the waist up',
+  wide: 'wide shot, whole bodies from head to feet with the place around them',
+  medium: 'medium shot, waist up, the legs outside the picture below the bottom edge',
   close: 'close-up on the face, shallow depth of field',
   extreme_close: 'extreme close-up on a detail, very shallow depth of field',
   over_shoulder: 'over-the-shoulder shot, one person in the foreground out of focus',
@@ -578,13 +578,13 @@ export const castText = (member, look) =>
     `Character reference sheet of one single person: ${describe(member, TRAITS.filter(t => t !== 'movement'))}.`,
     'The same person shown three times side by side: front view, three-quarter view and side profile, full body from head to feet, standing in a relaxed neutral pose, on one plain light gray studio background with even soft light.',
     ANATOMY,
-    `Rendering: ${end(look)}, applied to the person only.`,
+    `Rendering: ${pictureLook(look)}, applied to the person only.`,
     NO_TEXT,
   ].join(' ')
 
 const gear = (/** @type {import('./set.mjs').FilmSet | undefined} */ set) => (setText(set) ? `Camera and light: ${setText(set)}.` : '')
 /** Lugar sem ninguém, no formato do filme: a referência do cenário. @param {Member} place @param {string} look @param {import('./set.mjs').FilmSet} [set] */
-export const placeText = (place, look, set) => [`Establishing shot of ${end(place.look)}.`, ...(gear(set) ? [gear(set)] : []), `Look: ${end(look)}.`, 'Nobody in the picture: the place is empty.', NO_TEXT].join(' ')
+export const placeText = (place, look, set) => [`Establishing shot of ${end(place.look)}.`, ...(gear(set) ? [gear(set)] : []), `Look: ${pictureLook(look)}.`, 'Nobody in the picture: the place is empty.', NO_TEXT].join(' ')
 
 /**
  * O lugar no quadro, logo depois da ação: o Klein lia "the door" da ação como uma porta de casa e punha uma ao lado da porta de luz
@@ -613,14 +613,16 @@ export function frameText(plan, shot, sheets = false, product = false) {
     // Logo no começo: depois da ficha inteira do personagem, o Klein quase não lia a câmera e a luz (medido em 2026-12-23).
     gear(plan.set),
     `${end(shot.action)}.`,
-    shot.fx ? FX_POSE[shot.fx] : '',
+    stageText(plan, shot, cast),
     place ? settingText(place) : '',
-    ...cast.map((c, i) => `${c.name}${sheets ? ` (the person in image ${i + 1})` : ''}: ${describe(c, TRAITS.filter(t => t !== 'movement'))}.`),
+    // A conta de gente vai antes da ficha: sem ela apareciam desconhecidos no fundo. Com a folha, a ficha é só o que se vê de longe.
+    cast.length ? `${cast.length === 1 ? 'Exactly one figure' : `Exactly ${cast.length} figures`} in the picture, nobody else.` : '',
+    ...cast.map((c, i) => `${c.name}${sheets ? ` (the person in image ${i + 1})` : ''}: ${describe(c, sheets ? ['hair', 'outfit'] : TRAITS.filter(t => t !== 'movement'))}.`),
     product && plan.product ? `The product: ${end(plan.product)}. It is whole, sharp and at its real size next to everything else. There is exactly one product in the whole picture, a single item standing alone, with no second one, no copy and no other bottle, box or package.` : '',
     shot.sings || shot.line ? 'The face is turned to the camera and the whole mouth is visible.' : '',
     cast.length ? ANATOMY : '',
     feelText(plan, shot),
-    `Look: ${end(plan.look)}.`,
+    `Look: ${pictureLook(plan.look)}.`,
     'A single frame from a movie, one continuous image, not a collage or a reference sheet.',
     product ? LABEL_ONLY : NO_TEXT,
   ]
@@ -664,7 +666,7 @@ function tightText(plan, shot, cast, { lead, place, sheets, product }) {
     hand ? 'Each hand has five fingers.' : '',
     feelText(plan, shot),
     place ? `Behind, far away and completely out of focus: ${end(place.look)}.` : '',
-    `Look: ${end(plan.look)}.`,
+    `Look: ${pictureLook(plan.look)}.`,
     'A single frame from a movie, one continuous image, not a collage or a reference sheet.',
     product ? LABEL_ONLY : NO_TEXT,
   ]
@@ -672,13 +674,45 @@ function tightText(plan, shot, cast, { lead, place, sheets, product }) {
     .join(' ')
 }
 
-/** O tempo da luta como desenho: a pose que o quadro tem de mostrar. @type {Record<import('./montage.mjs').Fx, string>} */
-const FX_POSE = {
-  charge: 'The body coils low with all its weight drawn back, light gathering, hair and cloth lifting in the air: the instant before the blow.',
-  strike: 'Extreme action pose at the instant of the blow: the whole body stretched along one diagonal, strong foreshortening toward the camera, a bright sweeping arc of light behind the blow, hair and cloth whipped back.',
-  clash: 'Extreme action pose: the two bodies lean hard against each other at the point of contact, a burst of light and sparks between them, debris flying outward.',
-  aftermath: 'Complete stillness after the fight, dust and small sparks hanging in the air.',
+/**
+ * Onde cada um fica no quadro de uma luta. "Os dois se chocam" saía sempre igual: dois corpos de perfil, lado a lado, na mesma altura.
+ * Dizer quem está perto da câmera, de costas, e quem vem lá do fundo é o que dá profundidade (medido em 2026-12-23: 4 planos, 2 seeds).
+ * Quem age é o primeiro nome da ação. @param {FilmPlan} plan @param {Shot} shot @param {Member[]} cast
+ */
+function stageText(plan, shot, cast) {
+  if (plan.studio !== 'anime' || !cast.length || !plan.shots.some(s => s.fx)) return ''
+  if (shot.fx === 'aftermath') return 'Complete stillness after the fight, dust and small sparks hanging in the air.'
+  const at = (/** @type {Member} */ c) => (shot.action.indexOf(c.name) + 1 || Infinity)
+  const [a, b] = [...cast].sort((x, y) => at(x) - at(y)).map(c => c.name)
+  if (b)
+    return shot.fx === 'strike'
+      ? `Staged in depth, not side by side: ${a} is close to the camera in the foreground, seen from behind and below; beyond, ${b} faces the camera and takes the blow, the whole body bending backward, a burst of light between them.`
+      : `Staged in depth, not side by side: ${b} is huge in the foreground at the edge of the picture, seen from behind; ${a} comes at the camera from beyond, strongly foreshortened, speed lines around the body.`
+  // "The weapon or the fists" punha um canhão na mão de quem luta de mão vazia: a arma só entra quando o roteiro fala dela.
+  const arms = /\b(swords?|katanas?|blades?|spears?|axes?|hammers?|staff|scythes?|daggers?|bows?|guns?|chains?|whips?)\b/i.exec(shot.action)?.[1].toLowerCase()
+  if (shot.fx === 'charge') return `${arms ? `The ${arms} of ${a} is huge in the foreground, close to the camera and strongly foreshortened, the face behind it` : `Both hands of ${a} reach toward the camera and look bigger than the face behind them,`} lit by the gathering light: the instant before the blow.`
+  if (shot.fx) return `The blow of ${a} comes straight at the camera, huge and strongly foreshortened in the foreground, the whole body stretched along one diagonal behind it.`
+  return `The body of ${a} twists along one diagonal, one limb reaching toward the camera, strongly foreshortened, hair and cloth whipped by the movement.`
 }
+
+/**
+ * O pedaço da imagem do lugar que vai de referência em cada plano. Com a imagem inteira, o Klein copiava a composição dela: o mesmo raio
+ * e as mesmas colunas em todo plano, na altura dos olhos, com qualquer ângulo pedido. Cada plano ganha outro pedaço: a altura pelo ângulo,
+ * o tamanho pelo enquadramento e o lado pela vez dele naquele lugar. null: a imagem inteira (o primeiro plano aberto do lugar).
+ * @param {FilmPlan} plan @param {number} n @param {{ width: number, height: number }} sheet @returns {import('./reference.mjs').Crop | null}
+ */
+export function placeCrop(plan, n, sheet) {
+  const shot = plan.shots[n]
+  const turn = plan.shots.slice(0, n).filter(s => s.place === shot.place).length
+  const angle = shot.angle ?? 'eye'
+  if (!turn && shot.size === 'wide' && angle === 'eye') return null
+  const zoom = shot.size === 'wide' ? 0.72 : 0.5
+  const [width, height] = [Math.round(sheet.width * zoom), Math.round(sheet.height * zoom)]
+  const x = [0, 1, 0.5][turn % 3]
+  const y = angle === 'low' ? 0 : angle === 'high' ? 1 : 0.5
+  return { x: Math.round((sheet.width - width) * x), y: Math.round((sheet.height - height) * y), width, height }
+}
+
 /** E como movimento, para quem filma. @type {Record<import('./montage.mjs').Fx, string>} */
 const FX_MOVE = {
   charge: 'The pose holds and tightens while the light grows and hair and cloth rise.',
@@ -686,6 +720,9 @@ const FX_MOVE = {
   clash: 'Fast, violent exchange of blows, each one landing with a burst of sparks and pushing the bodies back.',
   aftermath: 'Almost nothing moves: only dust, hair and cloth drift slowly in the wind.',
 }
+
+// "Phone vertical film" no visual desenhava a tela de um celular em volta do quadro, com hora e botões (4 de 8 planos de um drama).
+const pictureLook = (/** @type {string} */ look) => end(look.replace(/\b(smart|cell|mobile )?phone\b\s*(?=(vertical|film|video|footage|drama|camera|format|look|style))/gi, '').replace(/\bvertical\b\s*(9:16)?\s*(?=(film|video|format|footage|frame|drama))/gi, '').replace(/\s{2,}/g, ' ').trim())
 
 /** O que cada rosto do plano sente. @param {FilmPlan} plan @param {Shot} shot */
 const feelText = (plan, shot) =>
@@ -773,7 +810,7 @@ export function soundText(plan, shot, lang = 'en') {
 /**
  * Pedido de uma imagem do Diretor ao Klein (folha, lugar ou quadro), com até 3 referências. O texto entra inteiro como foi montado
  * aqui: as referências de personagem ganham a frase de identidade do Referências antes dele.
- * @param {{ text: string, encoder: string, seed: number, width: number, height: number, refs: { image: string, width: number, height: number, kind: import('./reference.mjs').RefKind }[] }} p
+ * @param {{ text: string, encoder: string, seed: number, width: number, height: number, refs: { image: string, width: number, height: number, kind: import('./reference.mjs').RefKind, crop?: import('./reference.mjs').Crop }[] }} p
  * @returns {Prompt}
  */
 export function stillPrompt({ text: ask, encoder, seed, width, height, refs }) {

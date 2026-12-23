@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { CAMERAS, checkPlacePrompt, checkPlaceSystem, clipEndPrompt, DRIFT_NEGATIVE, LOOK_KEYS, LOOKS, readPlaceCheck, restyle, settingText, SIZES } from '../src/engine/director.mjs'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { unsafeScene } from '../src/engine/carousel.mjs'
-import { strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, placeText, readDirector, readShotCheck, stillPrompt } from '../src/engine/director.mjs'
+import { strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, placeCrop, placeText, readDirector, readShotCheck, stillPrompt } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
@@ -416,4 +416,38 @@ test('lugar: o vídeo que saiu do lugar fica marcado no filme, entre uma rodada 
   assert.equal(strayedBefore(moved, 1), true)
   assert.deepEqual(editShot(d, 0, { action: 'outra' }).strayed, [null, null, null, null])
   assert.deepEqual(restyle({ ...d, sheets: {}, plan: { ...d.plan, look: 'old', cast: [] } }, 'new look').strayed, [null, null, null, null])
+})
+
+test('quadro: cada plano no mesmo lugar usa outro pedaço da imagem dele, sempre dentro dela', () => {
+  const { plan } = /** @type {any} */ (readDirector(JSON.stringify(good), { seconds: 12 }))
+  const sheet = { width: 704, height: 1280 }
+  assert.equal(placeCrop(plan, 0, sheet), null, 'o primeiro plano aberto mostra o lugar inteiro')
+  const shots = ['low', 'high', 'eye', 'dutch', 'low', 'high'].flatMap(angle => ['wide', 'medium', 'close'].map(size => ({ ...plan.shots[0], angle, size })))
+  const seen = shots.map((_, n) => placeCrop({ ...plan, shots }, n, sheet))
+  for (const c of seen) assert.ok(c && c.x >= 0 && c.y >= 0 && c.x + c.width <= sheet.width && c.y + c.height <= sheet.height && c.width > 300, JSON.stringify(c))
+  for (let i = 1; i < seen.length; i++) assert.notDeepEqual(seen[i], seen[i - 1], 'dois planos seguidos nunca partem do mesmo pedaço')
+  assert.equal(seen[0]?.y, 0, 'de baixo: o alto do lugar')
+  assert.equal(/** @type {any} */ (seen[3]).y + /** @type {any} */ (seen[3]).height, sheet.height, 'de cima: o chão')
+  // O pedaço entra no pedido antes de virar referência, e só na imagem que o tem.
+  const crop = { x: 10, y: 20, width: 352, height: 640 }
+  const g = stillPrompt({ text: 'x', encoder: 'e', seed: 1, width: 704, height: 1280, refs: [{ image: 'a.png', width: 1344, height: 768, kind: 'character' }, { image: 'b.png', width: 704, height: 1280, kind: 'style', crop }] })
+  assert.equal(g.ref1Crop, undefined)
+  assert.deepEqual(g.ref2Crop, { class_type: 'ImageCrop', inputs: { image: ['ref2In', 0], ...crop } })
+  assert.deepEqual(g.ref2Fit.inputs.image, ['ref2Crop', 0])
+})
+
+test('quadro: a luta é encenada em profundidade, com quem age primeiro na ação, e a arma só quando existe', () => {
+  const cast = [{ id: 'c1', name: 'Rin', look: 'a girl' }, { id: 'c2', name: 'Oni', look: 'a demon' }]
+  const shot = { seconds: 2, size: 'wide', camera: 'static', place: 'p1', cast: ['c1', 'c2'], action: 'Oni throws a punch at Rin', beat: '', after: 'cut', fx: 'strike' }
+  const plan = /** @type {any} */ ({ studio: 'anime', look: 'phone vertical film, ink lines', cast, places: [{ id: 'p1', name: 'x', look: 'a bridge' }], shots: [shot] })
+  assert.match(frameText(plan, plan.shots[0], true), /Oni is close to the camera in the foreground[\s\S]*beyond, Rin faces the camera[\s\S]*Exactly 2 figures/)
+  const alone = (/** @type {string} */ action) => frameText(plan, { ...plan.shots[0], cast: ['c1'], action, fx: 'charge' }, true)
+  assert.match(alone('Rin raises her sword'), /The sword of Rin is huge/)
+  assert.doesNotMatch(alone('Rin clenches her fists'), /sword|weapon/)
+  // O mesmo plano fora do Anime não ganha pose de luta, e "phone" no visual não vira tela de celular.
+  const film = frameText({ ...plan, studio: undefined }, { ...plan.shots[0], fx: undefined }, true)
+  assert.doesNotMatch(film, /Staged in depth/)
+  assert.doesNotMatch(film, /phone/)
+  assert.match(film, /Look: film, ink lines\./)
+  assert.match(frameText({ ...plan, look: 'warm light, a phone on the table' }, plan.shots[0]), /a phone on the table/, 'o telefone que é objeto da cena fica')
 })
