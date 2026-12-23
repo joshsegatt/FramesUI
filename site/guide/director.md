@@ -5,7 +5,7 @@ description: Make a short film, an anime, a drama with dialogue, an ad or a musi
 
 # Director
 
-A short film from one idea, made shot by shot on your computer. The text model writes the script, FLUX.2 Klein draws the cast and the first frame of each shot, Wan 2.2 turns each frame into video, and FramesUI joins the shots. Nothing runs before you click, and you approve each step before the next one.
+A short film from one idea, made shot by shot on your computer. The text model writes the script, FLUX.2 Klein draws the cast and the first frame of each shot, a video model turns each frame into video, and FramesUI joins the shots. Nothing runs before you click, and you approve each step before the next one.
 
 The Director lives in **Studio**, the outlined tab next to **Image**, **Video** and **Workflow** at the top. It is in beta: films up to 30 seconds. There are five studios, **Cinema**, **Anime**, **Short drama**, **Ad** and **Music clip**: they share the same steps and the same desk, and each one changes the script, the looks, how the shots are filmed and the sound (see [The studios](#the-studios)).
 
@@ -27,10 +27,10 @@ Your films are listed under **Your projects** on the Studio page, with a picture
 
 | Studio | What it makes | It also asks for | Films with | Sound |
 |---|---|---|---|---|
-| **Cinema** | A short film | | Wan 2.2 5B | A soundtrack, if you add one |
-| **Anime** | An anime short, drawn from the cast to the last shot | | Wan 2.2 5B | A soundtrack, if you add one |
+| **Cinema** | A short film | | FastPAN2 or Wan 2.2 5B | A soundtrack, if you add one |
+| **Anime** | An anime short, drawn from the cast to the last shot | | Wan 2.2 14B or Wan 2.2 5B | A soundtrack, if you add one |
 | **Short drama** | An episode with characters who talk | | LTX-2.3 | The voices and the sound of the place, made with each shot |
-| **Ad** | A commercial for your product | One photo of the product | Wan 2.2 5B | A soundtrack, if you add one |
+| **Ad** | A commercial for your product | One photo of the product | FastPAN2 or Wan 2.2 5B | A soundtrack, if you add one |
 | **Music clip** | A video for a song, with a singer who sings it | The song | LTX-2.3 | Your song, whole, without a seam |
 
 **Short drama.** The script gives each shot at most one line, said by one character. In the shot panel, **Who speaks** and the field under it hold the exact words, in the language they are spoken; a shot grows when its line needs more time, up to 8 seconds. Each character has a **Voice**, described in words. Changing a line keeps the first frame of the shot and films only its video again. The voice is made for each shot, so the same character can sound a little different from one shot to the next.
@@ -101,7 +101,7 @@ You can change it on the desk too, in the film panel. The places, the storyboard
 
 ## Camera and framing
 
-Each camera move in the **Camera** grid is a real clip made by Wan 2.2 5B, the model that films your shots, from the same picture: what you see is what the model does with that move. The **Framing** grid shows the same scene in wide, medium, close-up, extreme close-up and over the shoulder.
+Each camera move in the **Camera** grid is a real clip made by Wan 2.2 5B from the same picture. The larger models follow the same moves in their own way. The **Framing** grid shows the same scene in wide, medium, close-up, extreme close-up and over the shoulder.
 
 **Angle** is where the camera looks from: eye level, from below, from above or tilted. **What … feels** sets the face of each character in the shot (joy, hope, surprise, fear, sadness or anger). The script fills both, and you can change them in the shot panel.
 
@@ -160,6 +160,8 @@ If a check still does not pass, the shot shows **Check this shot** with the reas
 | Script | the local [text model](/guide/your-card#text-models) | already on your computer |
 | Cast and storyboard | FLUX.2 Klein 4B, the model of [Edit](/guide/edit) | downloaded once |
 | Shots in Cinema, Anime and Ad | Wan 2.2 5B, the model of the [Video](/guide/video) tab, at 720p | downloaded once |
+| Shots in Cinema and Ad, on a card with 16 GB and a computer with 32 GB of memory | FastPAN2, at 720p: faces, clothes and places stay the same for the whole shot | up to 38.6 GB, once |
+| Shots in Anime, on a card with 16 GB and a computer with 32 GB of memory | Wan 2.2 14B in 4 steps, enlarged with RelayVSR. A blow is filmed in two halves, before and after the hit | up to 43.3 GB, once |
 | Shots in Short drama and Music clip | LTX-2.3, the model of [Sound](/guide/sound) | downloaded once |
 | Checking | Qwen3-VL, the model that sees | already on your computer |
 
