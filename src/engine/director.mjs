@@ -557,7 +557,9 @@ export function soundText(plan, shot, lang = 'en') {
     return shot.sings ? `${scene} ${singer} sings the song to the camera, the lips following every word, with emotion in the face.` : `${scene} Nobody sings or speaks: every mouth stays closed. The movement follows the rhythm of the music.`
   }
   const who = plan.cast.find(c => c.id === shot.line?.who)
-  const quiet = 'No music, no narrator. No subtitles, captions or text on screen.'
+  // Nunca falar em legenda aqui, nem para negar: o fluxo do LTX roda sem pedido negativo (guia 1), e "No subtitles" fazia ele escrever
+  // uma legenda sem sentido no vídeo (eval:talk de 2026-12-23: 2 de 2 com a frase, 0 de 2 sem ela, na mesma seed).
+  const quiet = 'No music, no narrator.'
   if (!shot.line || !who) return `${scene} Nobody speaks. Only the natural sounds of the place are heard. ${quiet}`
   return `${scene} ${who.name} speaks in ${spokenLang(shot.line.text, lang)}${who.voice ? `, with a ${end(who.voice)}` : ''}: "${shot.line.text}" The lips follow every word.${shot.cast.length > 1 ? ` Only ${who.name} speaks; the other person listens in silence.` : ''} Natural sounds of the place in the background. ${quiet}`
 }

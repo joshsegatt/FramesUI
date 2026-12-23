@@ -107,6 +107,8 @@ test('o pedido do plano com som: só quem fala mexe a boca, e no clipe só quem 
   assert.match(line, /Clara speaks in English.*"Where did you get that ring\?"/s)
   assert.match(line, /No music/)
   assert.match(soundText(d, d.shots[2]), /Nobody speaks/)
+  // Citar legenda, mesmo negando, faz o LTX escrever uma no vídeo.
+  for (const s of d.shots) assert.doesNotMatch(soundText(d, s, 'pt-BR'), /subtitle|caption|text on screen/i)
   const c = read(example('clip').plan, 'clip', 16).plan
   assert.ok(c)
   assert.match(soundText(c, c.shots[1]), /sings the song/)

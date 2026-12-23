@@ -236,10 +236,12 @@ npm run verify:agent # o Agente no app real: plano, confirmação, execução
 npm run verify:cloud    # modelos pagos contra um OpenRouter de mentira neste PC: chave, preço, clique duplo, falhas, fechar o app
 npm run verify:batch    # uma pasta de imagens em Ampliar, Remover fundo e Editar, parando, fechando e falhando no caminho
 npm run verify:sound    # uma música, uma foto que canta, arquivos do computador e as recusas, no app real
+npm run verify:studios  # um filme em cada um dos outros estúdios, da ideia ao som final, no app real
 npm run verify:carousel # kit da marca, um carrossel de 10 slides com a conferência do visual, exportação em pasta e .zip, e um panorama, no app real
 npm run eval:director # o roteiro de 13 ideias de filme em 7 idiomas; --studio all para os outros estúdios; com --film, um filme inteiro pelo motor
 npm run eval:agent   # quantas vezes o modelo local planeja certo (70 pedidos em 8 idiomas)
 npm run eval:lips    # o quanto a boca acompanha o áudio, contra controles (-- --voices <pasta de .wav>)
+npm run eval:talk    # as falas de um drama curto: ouvidas de volta, e sem palavras queimadas na imagem
 npm run eval:music   # as músicas: tempo, silêncio, distorção e quanto da letra é ouvido de volta
 npm run bench        # desempenho do editor de nós com 315 nós
 npm run dist         # instalador do Windows em release/ (não publica nada)

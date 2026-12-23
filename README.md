@@ -236,10 +236,12 @@ npm run verify:agent # the Agent in the real app: plan, confirm, run
 npm run verify:cloud    # paid models against a fake OpenRouter on this PC: key, price, double click, failures, closing the app
 npm run verify:batch    # a folder of images through Upscale, Remove background and Edit, stopping, closing and failing on the way
 npm run verify:sound    # a song, a photo that sings it, files from the computer and the refusals, in the real app
+npm run verify:studios  # one film in each of the other studios, from the idea to the final sound, in the real app
 npm run verify:carousel # brand kit, a 10-slide carousel with the look check, folder and .zip export, and a panorama, in the real app
 npm run eval:director # the script of 13 film ideas in 7 languages; --studio all for the other studios; with --film, one whole film through the engine
 npm run eval:agent   # how often the local model plans right (70 requests in 8 languages)
 npm run eval:lips    # how closely the lips follow the audio, against controls (-- --voices <folder of .wav>)
+npm run eval:talk    # the lines of a short drama: heard back, and no words burned into the picture
 npm run eval:music   # the songs: time, silence, clipping and how much of the lyrics is heard back
 npm run bench        # node editor performance with 315 nodes
 npm run dist         # Windows installer in release/ (publishes nothing)

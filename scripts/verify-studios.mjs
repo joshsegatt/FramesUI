@@ -212,17 +212,17 @@ try {
   }
 
   if (!ui && only.includes('drama')) {
-    const doc = await film('drama', 'Clara encontra um estranho usando o anel com que o marido foi enterrado', '15')
+    const doc = await film('drama', 'Helena descobre que a melhor amiga vai casar com o ex-marido dela', '15')
     // Trocar só a fala: o quadro fica, o vídeo sai e é refeito.
     const was = await doc()
     const at = was.plan.shots.findIndex((/** @type {any} */ s) => s.line)
     fail(at >= 0, 'O drama deveria ter fala.')
     await js(`document.querySelectorAll('.desk-card')[${at}].click()`)
     await waitFor('campo da fala', `!!document.querySelector('.desk-line textarea')`, 5)
-    await type('.desk-line textarea', 'Esse anel era dele.')
+    await type('.desk-line textarea', 'Você mentiu para mim.')
     await sleep(1200)
     const now = await doc()
-    fail(now.frames[at] === was.frames[at] && !now.clips[at] && now.plan.shots[at].line.text === 'Esse anel era dele.', 'Trocar a fala deveria guardar o quadro e tirar só o vídeo.')
+    fail(now.frames[at] === was.frames[at] && !now.clips[at] && now.plan.shots[at].line.text === 'Você mentiu para mim.', 'Trocar a fala deveria guardar o quadro e tirar só o vídeo.')
     await shot('170-drama-fala')
     await waitFor('filmar de novo', `document.querySelector('.desk-next')?.innerText.includes('Filmar os planos') && !document.querySelector('.desk-next').disabled`, 20)
     await click('.desk-next')

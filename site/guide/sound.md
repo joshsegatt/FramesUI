@@ -33,7 +33,7 @@ Good to know:
 2. Write the **lyrics**, or leave them empty for an instrumental. Put section names in brackets on their own line, such as `[Verse]` and `[Chorus]`.
 3. Choose the language it is **Sung in** and the length, from 10 seconds to 4 minutes.
 
-The style can be in any language. The lyrics are sung as you wrote them. The tempo comes from the style: write it, as in `92 bpm`, to set it yourself.
+The style can be in any language. The model sings your lyrics, but it does not always say every word clearly: English comes out clearest, and Portuguese and Spanish vary a lot from one try to the next. Short lines help, and so does making the song again. The tempo comes from the style: write it, as in `92 bpm`, to set it yourself.
 
 Songs are MP3 files. They have their own filter in the History and their own folder in your results folder.
 

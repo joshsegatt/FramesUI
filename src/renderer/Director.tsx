@@ -78,7 +78,7 @@ const WORDS: Record<StudioKey, { about: string; hint: string; ask: string }> = {
   },
   drama: {
     about: msg('An episode with characters who talk: each line is spoken in the shot, with the lips and the sound of the place.'),
-    hint: msg('e.g. Clara finds a stranger wearing the ring her husband was buried with'),
+    hint: msg('e.g. a nurse recognizes the patient who ruined her family ten years ago'),
     ask: msg('What happens in this episode?'),
   },
   ad: {

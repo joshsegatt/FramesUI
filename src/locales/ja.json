@@ -1841,7 +1841,6 @@
   "e.g. a girl with silver hair runs along the rooftops to catch the last flying train": "例：銀髪の少女が最後の空飛ぶ列車に乗るため屋根の上を走る",
   "What is the anime about?": "どんなアニメですか？",
   "An episode with characters who talk: each line is spoken in the shot, with the lips and the sound of the place.": "登場人物が話すエピソード。セリフは口の動きと現場の音つきでカットの中で話されます。",
-  "e.g. Clara finds a stranger wearing the ring her husband was buried with": "例：クララは、夫と一緒に埋葬したはずの指輪をした見知らぬ男に出会う",
   "What happens in this episode?": "このエピソードで何が起きますか？",
   "A commercial from one photo of your product: the same product, in every shot it appears.": "商品の写真1枚からCMを。登場するすべてのカットで同じ商品です。",
   "e.g. a morning on a sunny terrace, the light slowly reaches the bottle": "例：日の当たるテラスの朝、光がゆっくりとボトルに届く",
@@ -1885,5 +1884,6 @@
   "Clean studio": "クリーンスタジオ",
   "Dark luxury": "ダークラグジュアリー",
   "Fresh morning": "さわやかな朝",
-  "City street": "街の通り"
+  "City street": "街の通り",
+  "e.g. a nurse recognizes the patient who ruined her family ten years ago": "例：看護師は、10年前に家族を破滅させた患者に気づく"
 }

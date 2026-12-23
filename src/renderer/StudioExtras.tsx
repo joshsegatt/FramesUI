@@ -94,7 +94,7 @@ export function SongChip({ value, onPick, songs, seconds, label, about, optional
   const url = mine ? src(mine) : value?.audioName && local?.name === value.audioName ? local.url : null
   return (
     <>
-      <Chip thumb={<MusicNotesIcon size={18} weight="bold" />} label={label} value={value ? value.title : optional ? tr('None') : tr('Choose the song')} onClick={() => setOpen(true)} disabled={disabled} />
+      <Chip thumb={<MusicNotesIcon size={18} weight="bold" />} label={label} value={value ? value.title : optional ? tr('No music') : tr('Choose the song')} onClick={() => setOpen(true)} disabled={disabled} />
       <Picker open={open} onClose={() => setOpen(false)} title={label} about={about} className="studio-songs">
         {error && (
           <p className="studio-songs-error" role="alert">

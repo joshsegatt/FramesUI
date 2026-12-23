@@ -117,6 +117,6 @@ FLUX.2 Klein, Wan 2.2 and Qwen3-VL are free to use commercially. LTX-2.3 is free
 ## Limits of the beta
 
 - Cinema, Anime and Ad have no sound of their own: add a soundtrack.
-- In a short drama, one person speaks per shot, and now and then a word comes out wrong: film that shot again.
+- In a short drama, one person speaks per shot, and now and then a word comes out wrong or someone walks out of the picture: film that shot again.
 - Up to 3 characters in the film and 2 in one shot. With more people in the same frame, faces drift.
 - The checking looks at the first and the last frame of each shot, not at every frame: a face can still change in the middle of a long move.

@@ -118,7 +118,7 @@ function Player({ entry }: { entry: Entry }) {
         />
       </div>
       <span>
-        {clock(at)} / {clock(total)}
+        {clock(at)} / {clock(Math.round(total))}
       </span>
     </div>
   )

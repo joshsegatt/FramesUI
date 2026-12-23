@@ -3,7 +3,7 @@
 Pedido do dono: áudio e música do melhor nível, com lábios sincronizados e clipes de música; modelos pagos com a chave de quem usa, guardada com segurança; login com banco livre e grátis; e os outros studios, cada um no nível de estúdio de verdade.
 
 ## Regras desta noite
-- Só commits locais, uma branch por bloco. Push, PR, versão, conta em serviço e download novo esperam o sim do dono.
+- Uma branch por bloco. O dono autorizou downloads, push, PR, merge (com tudo provado e o CI verde) e a versão até as 6h; conta em serviço continua sendo com ele.
 - Cada bloco só conta como pronto com prova no app real. O que não deu para provar fica escrito.
 
 ## Licenças, lidas no Hugging Face em 2026-12-22
