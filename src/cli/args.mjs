@@ -16,7 +16,7 @@ Commands:
   upscale <file>             Upscale an image 2x or 4x (--factor 2|4, --fast)
   cutout <file>              Remove the background (transparent PNG)
   edit <file> "change"       Edit an image by saying what to change
-  history [text]             Find results, newest first (--limit, --favorites, --kind image|video)
+  history [text]             Find results, newest first (--limit, --favorites, --kind image|video|audio)
   models                     The image models and what is missing
   loras                      The LoRAs made for a model (--model)
   status                     Engine state, video memory, queue and free disk
@@ -94,7 +94,7 @@ export function readCommand(argv) {
   if (words.length < spec.min) throw new UsageError(first === 'edit' ? 'edit needs a file and what to change.' : `${first} needs ${spec.min === 1 && first !== 'image' && first !== 'video' ? 'a file' : 'a prompt'}.`)
   if (words.length > spec.max) throw new UsageError(`Too many arguments for ${first}: put the prompt in quotes.`)
   if (v.format !== undefined && !FORMATS.includes(v.format)) throw new UsageError(`--format must be one of ${FORMATS.join(', ')}.`)
-  if (v.kind !== undefined && v.kind !== 'image' && v.kind !== 'video') throw new UsageError('--kind must be image or video.')
+  if (v.kind !== undefined && v.kind !== 'image' && v.kind !== 'video' && v.kind !== 'audio') throw new UsageError('--kind must be image, video or audio.')
   if (v.best && v.count !== undefined) throw new UsageError('--best picks the number of options by the card: use it without --count.')
   if (v.factor !== undefined && v.factor !== '2' && v.factor !== '4') throw new UsageError('--factor must be 2 or 4.')
   /** @type {Record<string, unknown>} */

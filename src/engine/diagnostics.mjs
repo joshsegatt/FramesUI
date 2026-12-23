@@ -37,7 +37,8 @@ export function redact(text, homedir) {
   // Qualquer pasta de usuário do Windows, em qualquer forma: C:\Users\X, C:\\Users\\X (Python), C:/Users/X e o nome curto (JOSHSE~1);
   // e a do Linux, /home/X.
   out = out.replace(/([A-Za-z]:(?:\\{1,2}|\/)Users(?:\\{1,2}|\/))[^\\/'"\s]+/gi, '$1<user>').replace(/(\/home\/)[^/'"\s]+/g, '$1<user>')
-  return out
+  // Chave de serviço nunca deveria chegar ao log; se chegar, não sai daqui.
+  return out.replace(/\bsk-[\w-]{12,}/g, 'sk-***')
 }
 
 /**

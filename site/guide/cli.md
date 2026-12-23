@@ -49,7 +49,7 @@ If FramesUI is closed when you run a command, it opens by itself and the command
 | `--seconds <2-5>` | video | Length of the video |
 | `--factor <2\|4>` | upscale | How much bigger |
 | `--fast` | upscale | Real-ESRGAN: fast and light, instead of SeedVR2 |
-| `--limit`, `--favorites`, `--kind image\|video` | history | Filter the search |
+| `--limit`, `--favorites`, `--kind image\|video\|audio` | history | Filter the search |
 | `--out <folder>` | all | Copy the results to this folder |
 | `--json` | all | Print JSON, for scripts |
 

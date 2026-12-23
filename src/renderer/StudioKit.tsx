@@ -4,11 +4,11 @@
 // origem em assets/studio/origem.json); a faixa de cores de cada look sai do próprio quadro, aqui, no canvas.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CheckIcon, XIcon } from '@phosphor-icons/react'
-import { LOOK_KEYS } from '../engine/director.mjs'
+import { looksFor } from '../engine/director.mjs'
 import { msg, tr } from '../i18n.mjs'
-import type { Camera, ShotSize } from './frames.d.ts'
+import type { Camera, ShotSize, StudioKind } from './frames.d.ts'
 
-export type LookKey = (typeof LOOK_KEYS)[number]
+export type LookKey = string
 
 export const SIZE_NAMES: Record<ShotSize, string> = {
   wide: msg('Wide'),
@@ -38,6 +38,14 @@ export const LOOK_NAMES: Record<LookKey, string> = {
   pastel: msg('Pastel dream'),
   retro: msg('70s film'),
   moon: msg('Moonlit tale'),
+  skies: msg('Endless skies'),
+  storybook: msg('Storybook'),
+  cyber: msg('90s cyber city'),
+  battle: msg('Battle'),
+  studio: msg('Clean studio'),
+  luxe: msg('Dark luxury'),
+  fresh: msg('Fresh morning'),
+  street: msg('City street'),
 }
 
 const files = (all: Record<string, unknown>, prefix: string, ext: string) =>
@@ -250,7 +258,7 @@ export const Tile = ({ on, onPick, name, children, sub }: { on: boolean; onPick:
  * O look do filme inteiro: os visuais prontos, cada um com o quadro de exemplo e a faixa de cores. "Auto" (só na ideia) deixa o que
  * o roteiro escrever; na mesa, o look atual do roteiro aparece escrito quando não é um dos prontos.
  */
-export function LookPicker({ open, onClose, value, onPick, auto, current, confirm }: { open: boolean; onClose: () => void; value: LookKey | 'auto' | null; onPick: (k: LookKey | 'auto') => void; auto: boolean; current?: string; confirm?: boolean }) {
+export function LookPicker({ open, onClose, value, onPick, auto, current, confirm, studio }: { studio?: StudioKind; open: boolean; onClose: () => void; value: LookKey | 'auto' | null; onPick: (k: LookKey | 'auto') => void; auto: boolean; current?: string; confirm?: boolean }) {
   // Com o filme já feito (confirm), o clique só escolhe: a troca, que refaz tudo, espera o botão da faixa de baixo.
   const [pending, setPending] = useState<LookKey | null>(null)
   useEffect(() => setPending(null), [open])
@@ -280,7 +288,7 @@ export function LookPicker({ open, onClose, value, onPick, auto, current, confir
             <span className="studio-tile-auto">{tr('The script picks the look')}</span>
           </Tile>
         )}
-        {LOOK_KEYS.map(k => (
+        {Object.keys(looksFor(studio)).map(k => (
           <Tile key={k} on={(pending ?? value) === k} onPick={() => pick(k)} name={tr(LOOK_NAMES[k])} sub={<Swatches src={lookArt(k)} />}>
             {lookArt(k) ? <img src={lookArt(k)} alt="" loading="lazy" /> : null}
           </Tile>

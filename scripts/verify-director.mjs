@@ -87,11 +87,11 @@ try {
   }
   // O Diretor mora na aba Studio da pílula do topo (contornada): a entrada tem um cartão por studio e só o Cinema abre.
   await js(`(() => { const b = document.querySelector('.top .tabs.mode [role=tab][data-studio]'); if (!b) throw new Error('Aba sumiu: Studio'); b.click() })()`)
-  await waitFor('entrada do Studio', `document.querySelectorAll('.studio-cards .studio-card').length === 4`, 10)
+  await waitFor('entrada do Studio', `document.querySelectorAll('.studio-cards .studio-card').length === 5`, 10)
   fail(await js(`document.querySelector('.top .tabs.mode [data-studio]').innerText.trim() === 'Estúdio'`), 'A aba deveria se chamar Estúdio.')
   fail(await js(`![...document.querySelectorAll('.side .nav-item')].some(b => /Diretor/.test(b.innerText + b.getAttribute('aria-label')))`), 'O Diretor não deveria estar mais na lateral.')
-  fail(await js(`[...document.querySelectorAll('.studio-card')].map(b => b.disabled).join() === 'false,true,true,true'`), 'Só o Cinema deveria abrir.')
-  fail(await js(`document.querySelectorAll('.studio-card .studio-soon').length === 3 && [...document.querySelectorAll('.studio-soon')].every(s => s.innerText.trim() === 'Em breve')`), 'Os três que faltam deveriam dizer Em breve.')
+  fail(await js(`[...document.querySelectorAll('.studio-card')].map(b => b.disabled).join() === 'false,false,false,false,false'`), 'Os cinco studios deveriam abrir.')
+  fail(await js(`!document.querySelector('.studio-card .studio-soon')`), 'Nenhum studio deveria dizer Em breve.')
   fail(await js(`[...document.querySelectorAll('.studio-art')].every(a => a.querySelector('video')?.poster || a.querySelector('img')?.complete)`), 'Todo cartão deveria ter a arte parada.')
   await new Promise(r => setTimeout(r, 1200)) // a troca de página termina antes do print
   await shot('118-studio-entrada')
@@ -107,9 +107,9 @@ try {
   const side = await js(`[...document.querySelectorAll('.studio-reel-card')].findIndex(c => c.dataset.d === '1')`)
   await js(`document.querySelectorAll('.studio-reel-card')[${side}].click()`)
   await waitFor('cena de lado no meio, tocando', `(() => { const c = document.querySelectorAll('.studio-reel-card')[${side}]; return c.dataset.d === '0' && !c.querySelector('video').paused && [...document.querySelectorAll('.studio-reel-card:not([data-d="0"]) video')].every(x => x.paused) })()`, 10)
-  // Os cartões tocam sozinhos (sem mouse nem foco), os quatro, com vídeo feito no app.
+  // Os cartões tocam sozinhos (sem mouse nem foco), todos os que têm vídeo, feito no app.
   await js(`document.querySelector('.studio-cards').scrollIntoView({ block: 'center' })`)
-  await waitFor('cartões tocando', `[...document.querySelectorAll('.studio-card video')].length === 4 && [...document.querySelectorAll('.studio-card video')].every(v => !v.paused && v.currentTime > 0.3)`, 20)
+  await waitFor('cartões tocando', `[...document.querySelectorAll('.studio-card video')].length === 5 && [...document.querySelectorAll('.studio-card video')].every(v => !v.paused && v.currentTime > 0.3)`, 20)
   await shot('119-studio-cartoes')
   // Fora da tela, para: a vitrine sai da vista (deslocada para cima) e todos os vídeos dela param; de volta, tocam de novo.
   await js(`document.querySelector('.studio-reel').style.translate = '0 -300vh'`)

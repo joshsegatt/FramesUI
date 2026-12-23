@@ -153,13 +153,21 @@ Community node packs, only from a curated list and in a reviewed version. Frames
 
 One tool on every image of a folder: **Upscale**, **Remove background** or the same **Edit** in all of them. Results go to a new folder with the original names, and the originals never change. You see how many are ready and the time left, can stop and continue later (even after closing the app), and an image that fails does not stop the others. [How it works](https://joshsegatt.github.io/FramesUI/guide/batch).
 
+### Paid models
+
+Optional: GPT Image, Gemini, FLUX, Seedream, Veo, Seedance and dozens more, on your own [OpenRouter](https://openrouter.ai) account. You see the price before each request and what each result cost. The key is encrypted by the system and cannot be used by outside agents or the command line, every request asks for providers that do not train on your data, and photos go without their location and camera data. FramesUI charges nothing on top. [How it works](https://joshsegatt.github.io/FramesUI/guide/paid-models).
+
+### Sound
+
+**Talking photo**: a photo and an audio become a video where the person speaks or sings it, with the lips following (LTX-2.3), up to 10 seconds at a time. **Music**: a whole song from a style and your lyrics, or an instrumental, from 10 seconds to 4 minutes (ACE-Step 1.5). Songs go to the History like the rest, and any of them can be sung by a photo. [How it works](https://joshsegatt.github.io/FramesUI/guide/sound).
+
 ### Carousel
 
 Instagram posts with up to 20 slides, from a topic to the files you upload, with 9 ready-made templates (quiet luxury, bold poster, Swiss grid, warm paper, vintage newspaper, grainy film, midnight tech, neo-brutalist and agency) or a style picked from the topic. The local text model plans the slides (the hook on the cover, layouts such as list, step by step, big number and comparison, a call to action at the end, a typeface for the topic, the caption and up to 5 hashtags); FLUX.2 Klein makes the pictures, all in the look of the cover you pick from 4 options, or as one continuous panorama across the slides; the local vision model checks each slide against the cover and remakes the one that looks different; and FramesUI writes the text on them with your brand kit (colors, typeface and logo), so the letters are always right and stay editable. You see the post as it shows on a phone, and export `01.jpg`, `02.jpg`… in 1080×1350 with the caption, in a folder or one `.zip`. Any slide can become a short silent video with LTX-2.3, with its text on every frame. Safety rules run on your computer: unsafe topics are declined, a photo of a person needs their consent, and every file carries the "made with AI" mark Instagram reads. [How it works](https://joshsegatt.github.io/FramesUI/guide/carousel).
 
 ### Director (beta)
 
-A short film from one idea, shot by shot, on your computer, in **Studio**, the outlined tab at the top (the **Cinema** studio; Anime, Short drama and Ad are coming). The local text model writes the script (characters, places and each shot with its framing, camera move and seconds); FLUX.2 Klein draws a three-view sheet of each character and a picture of each place, which you approve before any video; then the first frame of each shot, with the sheets as references, checked by the local vision model against the cast; Wan 2.2 turns each frame into video with its camera move, and a shot that continues starts on the last frame of the one before; FramesUI joins the shots into the film. Each film opens on a desk where the shots are cards you drag to reorder, link as a cut or a continuation, and edit one by one, with the timeline below. Every character has a locked profile (face, skin, eyes, hair, body, hands, outfit, feet and movement) that goes into every frame, video and check, and you can save characters and places to bring them into other films with @. Pick the look of the whole film by its picture (golden hour, noir, neon night and five more), and the camera move and framing of each shot from a grid of clips the same video model made. Vertical 9:16 or horizontal 16:9, up to 30 seconds, no sound yet. [How it works](https://joshsegatt.github.io/FramesUI/guide/director).
+A short film from one idea, shot by shot, on your computer, in **Studio**, the outlined tab at the top with five studios: **Cinema**, **Anime**, **Short drama** (characters who talk, with voice and lips in sync), **Ad** (from one photo of your product) and **Music clip** (your song, with a singer who sings it). The local text model writes the script (characters, places and each shot with its framing, camera move and seconds); FLUX.2 Klein draws a three-view sheet of each character and a picture of each place, which you approve before any video; then the first frame of each shot, with the sheets as references, checked by the local vision model against the cast; Wan 2.2 turns each frame into video with its camera move (LTX-2.3 when the shot has a voice or a song), and a shot that continues starts on the last frame of the one before; FramesUI joins the shots into the film. Each film opens on a desk where the shots are cards you drag to reorder, link as a cut or a continuation, and edit one by one, with the timeline below. Every character has a locked profile (face, skin, eyes, hair, body, hands, outfit, feet and movement) that goes into every frame, video and check, and you can save characters and places to bring them into other films with @. Pick the look of the whole film by its picture (golden hour, noir, neon night and five more), and the camera move and framing of each shot from a grid of clips the same video model made. Vertical 9:16 or horizontal 16:9, up to 30 seconds, with a soundtrack if you want one. [How it works](https://joshsegatt.github.io/FramesUI/guide/director).
 
 ### Agent
 
@@ -188,7 +196,7 @@ FramesUI was tested on an AMD Radeon RX 9070 and on an NVIDIA GeForce RTX 5070 T
 
 ## Privacy
 
-- Everything runs on your computer. The engine only listens on `127.0.0.1`, and your images, videos and texts never leave the PC.
+- Everything runs on your computer. The engine only listens on `127.0.0.1`, and your images, videos and texts never leave the PC. The one exception is **Paid models**, which you have to connect yourself: what you write and add on that page goes to OpenRouter and to the company of the model.
 - FramesUI uses the internet to download the engine, the models you choose and the updates (checked on GitHub). When you paste a model link, it reads that page on Hugging Face or Civitai. Some extension nodes download models from Hugging Face when you use them; the Extensions page says which ones.
 - **Copy diagnostics** (in Settings and on the error screen) gathers versions, card and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.
 
@@ -225,10 +233,16 @@ npm run verify       # opens the real app, generates images and saves screenshot
 npm run verify:first # first image, large history and notifications, in a separate data folder
 npm run verify:lang  # goes through every language in the real app
 npm run verify:agent # the Agent in the real app: plan, confirm, run
+npm run verify:cloud    # paid models against a fake OpenRouter on this PC: key, price, double click, failures, closing the app
 npm run verify:batch    # a folder of images through Upscale, Remove background and Edit, stopping, closing and failing on the way
+npm run verify:sound    # a song, a photo that sings it, files from the computer and the refusals, in the real app
+npm run verify:studios  # one film in each of the other studios, from the idea to the final sound, in the real app
 npm run verify:carousel # brand kit, a 10-slide carousel with the look check, folder and .zip export, and a panorama, in the real app
-npm run eval:director # the script of 12 film ideas in 7 languages; with --film, one whole film through the engine
+npm run eval:director # the script of 13 film ideas in 7 languages; --studio all for the other studios; with --film, one whole film through the engine
 npm run eval:agent   # how often the local model plans right (70 requests in 8 languages)
+npm run eval:lips    # how closely the lips follow the audio, against controls (-- --voices <folder of .wav>)
+npm run eval:talk    # the lines of a short drama: heard back, and no words burned into the picture
+npm run eval:music   # the songs: time, silence, clipping and how much of the lyrics is heard back
 npm run bench        # node editor performance with 315 nodes
 npm run dist         # Windows installer in release/ (publishes nothing)
 ```

@@ -491,6 +491,22 @@ button.set-row {
   margin-top: 6px;
 }
 
+/* Conta (Account.tsx) */
+.account-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding-bottom: 18px;
+}
+.account-form .field {
+  flex: 1 1 240px;
+}
+.account-error {
+  padding-top: 0;
+  color: var(--danger);
+}
+
 /* Janela estreita: "Este computador" desce para baixo das seções. */
 @media (max-width: 1100px) {
   .set-body {

@@ -109,9 +109,9 @@ test('diretor: quadro com referências usa as folhas; sem referência, o Klein d
 })
 
 test('diretor: último quadro e montagem leem da pasta de resultados', () => {
-  const last = lastFramePrompt('Frames_video_00001_.mp4', 4)
+  const last = lastFramePrompt('Frames_video_00001_.mp4')
   assert.equal(last.video.inputs.file, 'Frames_video_00001_.mp4 [output]')
-  assert.equal(last.last.inputs.batch_index, 96, '4 s a 24 por segundo: o quadro 97 é o último')
+  assert.ok(last.last.inputs.batch_index >= 240 * 25, 'além do fim: o nó do motor para no último quadro, em qualquer taxa')
   const film = joinPrompt(['a.mp4', 'b.mp4', 'c.mp4'])
   assert.deepEqual(film.join.inputs['videos.video2'], ['shot2', 0])
   assert.equal(film.shot1.inputs.file, 'b.mp4 [output]')

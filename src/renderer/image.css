@@ -199,7 +199,7 @@
   color: var(--text-2);
 }
 .field select,
-.field input[type='text'],
+.field input:is([type='text'], [type='email'], [type='password']),
 .field textarea {
   min-height: var(--control);
   background-color: var(--nav);
@@ -207,7 +207,7 @@
   font-size: 14px;
 }
 .field select:focus-visible,
-.field input[type='text']:focus-visible,
+.field input:is([type='text'], [type='email'], [type='password']):focus-visible,
 .field textarea:focus-visible {
   box-shadow: inset 0 0 0 1px var(--accent);
 }

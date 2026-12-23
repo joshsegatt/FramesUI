@@ -1,7 +1,7 @@
 // Busca do Histórico e dos Favoritos: todas as palavras, em qualquer ordem, sem ligar para acento nem maiúscula.
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
-export type Kind = 'all' | 'image' | 'video' | 'animation' | 'edited'
+export type Kind = 'all' | 'image' | 'video' | 'animation' | 'edited' | 'audio'
 export type When = 'all' | 'today' | 'week' | 'month'
 type Item = { kind?: string; tool?: string; at: number }
 
@@ -13,7 +13,7 @@ export function filterEntries<T extends Item>(list: T[], kind: Kind, when: When,
   const since = day.getTime()
   const fits = (e: T) =>
     kind === 'all' ||
-    (kind === 'video' ? e.kind === 'video' : kind === 'animation' ? e.tool === 'loop' : kind === 'edited' ? !!e.tool && e.tool !== 'loop' : e.kind !== 'video' && e.tool !== 'loop')
+    (kind === 'video' || kind === 'audio' ? e.kind === kind : kind === 'animation' ? e.tool === 'loop' : kind === 'edited' ? !!e.tool && !e.kind && e.tool !== 'loop' && e.tool !== 'cloud' : !e.kind && e.tool !== 'loop')
   return list.filter(e => (when === 'all' || e.at >= since) && fits(e))
 }
 

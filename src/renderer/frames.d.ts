@@ -67,9 +67,13 @@ export interface Entry {
   seconds: number
   at: number
   fav?: boolean
-  kind?: 'video'
+  kind?: 'video' | 'audio'
+  /** Letra da música (kind audio). */
+  lyrics?: string
   /** Feita por uma ferramenta a partir de startImage (não de um texto): sem variação nem configurações. */
-  tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop'
+  tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop' | 'speak' | 'cloud'
+  /** Modelo pago: quanto o OpenRouter cobrou, em dólares (null: ele não disse). */
+  cost?: number | null
   /** Fundo novo de um recorte: cor, a foto desfocada ou uma cena descrita. */
   backdrop?: { kind: Backdrop; color?: string; text?: string; english?: string }
   /** Expandir: o formato e o que a pessoa pediu para a área nova (english: o que foi ao modelo). */
@@ -365,6 +369,21 @@ export interface BatchView {
   each: number | null
   last: { name: string; src: string } | null
 }
+/** Modelos pagos (src/engine/cloud.mjs e cloudhost.mjs). */
+export type CloudModel = import('../engine/cloud.mjs').CloudModel
+export type CloudPrice = import('../engine/cloud.mjs').Price
+export type CloudState = import('../engine/cloudhost.mjs').CloudState
+export type AccountState = import('../engine/account.mjs').AccountState
+export interface CloudAccount {
+  limit: number | null
+  left: number | null
+  month: number | null
+}
+/** Página Som: o modelo da foto que fala e o da música (null: não veio com o motor). */
+export interface SoundStatus {
+  speak: ToolInfo | null
+  music: ToolInfo | null
+}
 export interface ToolInfo {
   template: string
   size: number
@@ -455,6 +474,18 @@ export interface FilmMember {
   look: string
   /** A ficha do personagem (src/engine/director.mjs, TRAITS); os filmes de antes dela não têm. */
   traits?: Partial<Record<Trait, string>>
+  /** Como a voz soa (Drama curto). */
+  voice?: string
+}
+export type StudioKind = 'cinema' | 'anime' | 'drama' | 'ad' | 'clip'
+/** A música de um filme: enviada (audioName) ou do Histórico (audioFile), e onde o trecho começa. */
+export interface FilmSong {
+  title: string
+  audioName?: string
+  audioFile?: string
+  start: number
+  /** Segundos da música inteira. */
+  length?: number
 }
 /** Personagem ou lugar salvo para usar em outros filmes, com a folha já feita. */
 export interface FilmElement {
@@ -474,6 +505,10 @@ export interface FilmShot {
   action: string
   beat: string
   after: 'cut' | 'continue'
+  /** Drama: quem fala e o quê. Anúncio: o produto aparece. Clipe: quem canta canta neste plano. */
+  line?: { who: string; text: string } | null
+  product?: boolean
+  sings?: boolean
 }
 export interface FilmPlan {
   title: string
@@ -483,6 +518,10 @@ export interface FilmPlan {
   cast: FilmMember[]
   places: FilmMember[]
   shots: FilmShot[]
+  /** Sem ele, o filme é do Cinema. */
+  studio?: StudioKind
+  /** O produto do Anúncio, descrito a partir da foto. */
+  product?: string
 }
 /** Um filme do Modo Diretor (src/engine/director.mjs): o roteiro e o que já foi feito de cada etapa, por id ou por plano. */
 export interface FilmDoc {
@@ -500,6 +539,9 @@ export interface FilmDoc {
   /** O vídeo de cada plano que saiu do lugar nas duas tentativas (o arquivo): o plano que continua dele ganha quadro novo. */
   strayed?: (string | null)[]
   film?: string
+  /** A foto do produto (Anúncio), na pasta de entrada do motor, e a música (o Clipe inteiro, ou a trilha dos outros). */
+  product?: string
+  song?: FilmSong | null
   seed: number
   at?: number
   /** O elemento salvo de cada personagem ou lugar deste filme (id do filme -> id do elemento). */
@@ -670,6 +712,30 @@ declare global {
       guideMap(input: { kind: ControlKind; draft?: boolean } & GuideSource): Promise<{ image: string; map: Uint8Array | null }>
       /** Máscara (PNG cinza, branco onde selecionou) do assunto, do fundo ou do objeto num ponto (x e y de 0 a 1). */
       select(input: { file?: string; image?: Uint8Array; width?: number; height?: number; what: 'subject' | 'background' | 'point'; x?: number; y?: number }): Promise<Uint8Array>
+      accountState(): Promise<AccountState>
+      accountCode(email: string): Promise<void>
+      accountEnter(email: string, code: string): Promise<AccountState>
+      accountLeave(): Promise<AccountState>
+      accountDelete(): Promise<AccountState>
+      onAccount(fn: (s: AccountState) => void): () => void
+      cloudState(): Promise<CloudState>
+      /** Abre o navegador e volta quando a conta liga. */
+      cloudConnect(): Promise<CloudState>
+      cloudStop(): Promise<void>
+      cloudKey(key: string): Promise<CloudState>
+      cloudDisconnect(): Promise<CloudState>
+      cloudAccount(): Promise<CloudAccount>
+      cloudModels(): Promise<CloudModel[]>
+      cloudPrice(model: string): Promise<CloudPrice>
+      /** Volta com as imagens; vídeo volta vazio e chega depois pelo Histórico. */
+      cloudMake(run: string, input: { model: string; prompt: string; ratio: string; size: string; count: number; seconds: number; photos: Uint8Array[] }): Promise<Entry[]>
+      cloudCancel(run: string): Promise<void>
+      onCloud(fn: (ev: CloudState | { error: string }) => void): () => void
+      soundStatus(): Promise<SoundStatus>
+      /** Envia um áudio e devolve o nome dele no motor. */
+      uploadAudio(bytes: Uint8Array): Promise<string>
+      speak(run: string, input: ({ file: string } | { image: Uint8Array; name: string }) & { audioName?: string; audioFile?: string; start: number; seconds: number; prompt: string; format: string; quality: 'draft' | 'full'; seed?: number }): Promise<Entry>
+      music(run: string, input: { style: string; lyrics: string; seconds: number; bpm?: number; key?: string; language?: string; seed?: number }): Promise<Entry>
       upscale(run: string, input: { factor: 2 | 4; engine?: 'seedvr2' | 'gan' } & ToolSource): Promise<Entry>
       cutout(run: string, input: ToolSource): Promise<Entry>
   expand(run: string, input: (ToolSource & { format: ExpandFormat; text: string; anchor?: ExpandAnchor }) | { again: string }): Promise<Entry>
@@ -718,14 +784,16 @@ declare global {
   carouselCheck(input: { cover: string; slides: string[]; look?: string }): Promise<{ file: string; same: boolean; why: string }[] | null>
   /** Modo Diretor: o roteiro do modelo local (src/engine/director.mjs). */
   /** elements: os escolhidos com @ (só o id conta: o resto vem do arquivo). */
-  directorPlan(input: { idea: string; format: FilmFormat; seconds: number; elements?: { id: string }[] }): Promise<FilmPlan>
+  directorPlan(input: { idea: string; format: FilmFormat; seconds: number; elements?: { id: string }[]; studio?: StudioKind; product?: string; song?: FilmSong }): Promise<FilmPlan>
+  /** O modelo de vídeo do studio: o tamanho e quantos arquivos faltam. */
+  directorNeeds(input: { studio: StudioKind }): Promise<{ template: string; size: number; missing: number } | null>
   /** Folha (id), lugar (id) ou primeiro quadro de um plano (shot), na fila; from: o vídeo do plano anterior, que continua neste. */
-  directorStill(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; id?: string; shot?: number; sheets?: Record<string, string>; from?: string; seed?: number }): Promise<Entry>
+  directorStill(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; id?: string; shot?: number; sheets?: Record<string, string>; from?: string; product?: string; seed?: number }): Promise<Entry>
   /** O quadro conferido contra as folhas pelo modelo que vê; null sem modelo que vê no PC. */
   /** Confere o primeiro quadro (frame: elenco e lugar) ou o último quadro do vídeo (clip: o lugar). place: reprovou pelo lugar. */
-  directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; sheets: Record<string, string> }): Promise<{ ok: boolean; why: string; place?: boolean } | null>
-  directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; seed?: number }): Promise<Entry>
-  directorFilm(run: string, input: { film: string; title: string; clips: string[] }): Promise<Entry>
+  directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean } | null>
+  directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; song?: FilmSong | null; seed?: number }): Promise<Entry>
+  directorFilm(run: string, input: { film: string; title: string; clips: string[]; studio?: StudioKind; song?: FilmSong | null }): Promise<Entry>
   films(): Promise<FilmDoc[]>
   filmSave(input: { doc: FilmDoc }): Promise<void>
   filmDelete(input: { id: string }): Promise<void>

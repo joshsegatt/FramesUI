@@ -155,3 +155,14 @@ test('o que muda durante o backup: resultado novo fica fora inteiro, e apagado n
   assert.deepEqual(json(path.join(to, 'frames-history.json')).map((/** @type {any} */ e) => e.file), ['Frames_00002_.png', 'Frames_00001_.png'])
   assert.equal(existsSync(path.join(to, 'output/novo.png')), false)
 })
+
+test('a música enviada para um filme viaja em qualquer formato de som', async t => {
+  const dir = place(t)
+  const [a, b, to] = ['a', 'b', 'copia'].map(d => path.join(dir, d))
+  const sounds = ['wav', 'flac', 'ogg', 'm4a', 'mp3'].map(x => `frames_audio_1.${x}`)
+  fill(a, { 'frames-history.json': [entry('x.mp4', 1, { kind: 'video' })], 'output/x.mp4': 'v', 'films/f.json': { id: 'f', song: { audioName: sounds[0] }, more: sounds }, ...Object.fromEntries(sounds.map(s => [`input/${s}`, s])) })
+  await makeBackup({ data: a, to, version: '1' })
+  await restoreBackup({ data: b, from: to, ...limits })
+  assert.deepEqual(readdirSync(path.join(b, 'input')).sort(), [...sounds].sort())
+  assert.equal(json(path.join(b, 'films/f.json')).song.audioName, sounds[0])
+})

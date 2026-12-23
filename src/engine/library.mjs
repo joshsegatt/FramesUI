@@ -7,11 +7,20 @@
 
 import path from 'node:path'
 
-/** @typedef {'image' | 'video' | 'gif'} LibraryKind */
-/** O que a pasta precisa saber de um resultado. @typedef {{ file: string, prompt?: string, kind?: 'video', tool?: string, at?: number }} LibraryEntry */
+/** @typedef {'image' | 'video' | 'gif' | 'audio'} LibraryKind */
+/** O que a pasta precisa saber de um resultado. @typedef {{ file: string, prompt?: string, kind?: 'video' | 'audio', tool?: string, at?: number }} LibraryEntry */
 
-/** Tipo do resultado: vídeo, GIF/WebP animado (Fazer GIF) ou imagem. @param {LibraryEntry} e @returns {LibraryKind} */
-export const kindOf = e => (e.kind === 'video' ? 'video' : e.tool === 'loop' ? 'gif' : 'image')
+/** O pedaço de arquivo que um pedido Range quer (null: o arquivo todo). @param {string | null} header @param {number} size */
+export const rangeOf = (header, size) => {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header ?? '')
+  if (!m || (!m[1] && !m[2]) || !size) return null
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]))
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1
+  return start <= end ? { start, end } : null
+}
+
+/** Tipo do resultado: áudio, vídeo, GIF/WebP animado (Fazer GIF) ou imagem. @param {LibraryEntry} e @returns {LibraryKind} */
+export const kindOf = e => (e.kind ? e.kind : e.tool === 'loop' ? 'gif' : 'image')
 
 /** Caracteres que o Windows não aceita num nome de arquivo, e nomes reservados. */
 const BAD = /[<>:"/\\|?*\x00-\x1f]/g

@@ -65,8 +65,8 @@ try {
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 })
   await js(`document.querySelector('.work').scrollTo(0, 0)`)
   console.log('visual:', JSON.stringify(look))
-  // 13 ícones próprios: os 12 de antes e o do Studio (Modo Diretor, 2026-12-20).
-  if (look.proprios !== 14 || look.cards !== 6 || look.largas !== 6 || look.nomes !== 6 || !look.sobeNoHover || look.transicao !== 'work') throw new Error('Visual de estúdio incompleto (ícones, estilos ou transição).')
+  // 16 ícones próprios: 12 na lateral (Som e Modelos pagos entraram em 2026-12-23) e 4 nas abas.
+  if (look.proprios !== 16 || look.cards !== 6 || look.largas !== 6 || look.nomes !== 6 || !look.sobeNoHover || look.transicao !== 'work') throw new Error('Visual de estúdio incompleto (ícones, estilos ou transição).')
   // Vitrine de abertura: as cenas andam sozinhas, pausam, trocam pelo traço e "Recriar" leva a descrição para o campo.
   const scene = () => js('({ cena: document.querySelector(".credit b").innerText, tocando: [...document.querySelectorAll(".film")].some(v => !v.paused), largura: document.querySelector(".film").videoWidth })')
   await js('document.querySelectorAll(".scenes button")[0].click()')
