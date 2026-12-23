@@ -2019,5 +2019,11 @@
   "Choosing another drawing removes the video of this shot.": "Escolher outro desenho tira o vídeo deste plano.",
   "Who checks the Studio frames": "Quem confere os quadros do Studio",
   "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "Nos nossos testes, acha o dobro de gente, mãos e armas a mais do que o Qwen3-VL 8B, então sobram menos quadros ruins no filme. Não escreve textos.",
-  "Your computer can film this studio with a better model: cleaner bodies and blows, in less time ({0}).": "Seu computador pode filmar este studio com um modelo melhor: corpos e golpes mais limpos, em menos tempo ({0})."
+  "Your computer can film this studio with a better model: cleaner bodies and blows, in less time ({0}).": "Seu computador pode filmar este studio com um modelo melhor: corpos e golpes mais limpos, em menos tempo ({0}).",
+  "How the shot ends": "Como o plano termina",
+  "The last picture of shot {0}": "A última imagem do plano {0}",
+  "Redo the ending": "Refazer o fim",
+  "The shot is filmed from its first frame to this picture.": "O plano é filmado do primeiro quadro até esta imagem.",
+  "Director: end of shot {0}": "Diretor: fim do plano {0}",
+  "Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).": "Seu computador pode filmar este studio com um modelo melhor: ação de verdade e roupa firme, em uns 3 minutos por plano ({0})."
 }

@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
+import { endKey, endOf } from '../src/engine/director.mjs'
 import { LANGS } from '../src/i18n.mjs'
 import { launch, sleep } from './cdp.mjs'
 
@@ -56,8 +57,45 @@ const gray = file => {
   const raw = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', file, '-vf', `scale=${w}:${h}:flags=area`, '-pix_fmt', 'gray', '-f', 'rawvideo', '-'], { maxBuffer: 2 ** 29 })
   return Array.from({ length: raw.length / (w * h) }, (_, i) => ({ w, h, px: raw.subarray(i * w * h, (i + 1) * w * h) }))
 }
-/** Quadros de impacto: quase só preto e branco. @param {string} file */
-const flashes = file => gray(file).flatMap((f, i) => (f.px.reduce((n, p) => n + (p < 25 || p > 230 ? 1 : 0), 0) / f.px.length > 0.72 && f.px.some(p => p > 230) && f.px.some(p => p < 25) ? [i] : []))
+/**
+ * Quadros de impacto: só preto e branco puros. Lidos por pontos, sem misturar vizinhos: com a imagem reduzida pela média, a chuva e os traços
+ * finos viravam cinza e o impacto sumia (69%; por pontos, 98%, contra no máximo 32% num quadro comum). @param {string} file
+ */
+const flashes = file => {
+  const [w, h] = [180, 180]
+  const raw = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', file, '-vf', `scale=${w}:${h}:flags=neighbor`, '-pix_fmt', 'gray', '-f', 'rawvideo', '-'], { maxBuffer: 2 ** 29 })
+  return Array.from({ length: raw.length / (w * h) }, (_, i) => raw.subarray(i * w * h, (i + 1) * w * h)).flatMap((px, i) => {
+    const count = { ink: 0, paper: 0 }
+    for (const p of px) p < 25 ? count.ink++ : p > 230 && count.paper++
+    return (count.ink + count.paper) / px.length > 0.85 && count.ink && count.paper / px.length > 0.05 ? [i] : []
+  })
+}
+/** Clarões no pior segundo: pares de mudança oposta de 10% ou mais da luminância em 25% da tela. O limite para epilepsia é 3. @param {string} file */
+const flashRate = file => {
+  const [w, h] = [64, 36]
+  const raw = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', file, '-vf', `fps=24,scale=${w}:${h}:flags=area`, '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], { maxBuffer: 2 ** 29 })
+  const size = w * h
+  const frame = (/** @type {number} */ i) => Float64Array.from({ length: size }, (_, k) => [0.2126, 0.7152, 0.0722].reduce((n, c, j) => n + c * (raw[(i * size + k) * 3 + j] / 255) ** 2.2, 0))
+  const [lo, hi, way] = [frame(0), frame(0), new Int8Array(size)]
+  /** @type {{ at: number, way: number }[]} */
+  const turns = []
+  for (let i = 1; i < raw.length / size / 3; i++) {
+    const y = frame(i)
+    const count = { up: 0, down: 0 }
+    for (let k = 0; k < size; k++) {
+      if (y[k] - lo[k] >= 0.1 && lo[k] < 0.8 && way[k] !== 1) (count.up++, (way[k] = 1), (lo[k] = hi[k] = y[k]))
+      else if (hi[k] - y[k] >= 0.1 && y[k] < 0.8 && way[k] !== -1) (count.down++, (way[k] = -1), (lo[k] = hi[k] = y[k]))
+      else ((lo[k] = Math.min(lo[k], y[k])), (hi[k] = Math.max(hi[k], y[k])))
+    }
+    for (const [n, d] of [[count.up, 1], [count.down, -1]]) if (n >= size / 4 && turns.at(-1)?.way !== d) turns.push({ at: i, way: d })
+  }
+  return Math.max(0, ...turns.map(t => turns.filter(u => u.at >= t.at && u.at < t.at + 24).length)) / 2
+}
+/** Um ou dois quadros pretos soltos no meio da imagem. @param {string} file */
+const blackouts = file => {
+  const lit = gray(file).map(f => f.px.reduce((n, p) => n + p, 0) / f.px.length)
+  return lit.flatMap((v, i) => (v < 5 && i && (lit[i - 1] > 15) && (lit[i + 1] > 15 || lit[i + 2] > 15) ? [i] : []))
+}
 /** O volume a cada 10 ms. @param {string} file */
 const loud = file => {
   const raw = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', file, '-ac', '1', '-ar', '16000', '-f', 's16le', '-'], { maxBuffer: 2 ** 28 })
@@ -138,7 +176,21 @@ try {
       }
       await sleep(1200)
       const doc = (await films()).find((/** @type {any} */ d) => d.plan.studio === f.studio)
-      const used = new Set([...doc.clips, ...doc.frames, ...Object.values(doc.sheets)])
+      if (f.studio === 'anime') {
+        // Cada plano com o fim escrito tem a resposta guardada, e o vídeo foi filmado até o desenho dela.
+        const all = await history()
+        const ends = doc.ends ?? []
+        fail(doc.plan.shots.every((/** @type {any} */ s) => s.end), 'Plano sem o fim escrito.')
+        const wants = new Set(doc.plan.shots.map((/** @type {any} */ _, /** @type {number} */ i) => endKey(doc, i)).filter(Boolean))
+        fail(wants.size && ends.length === wants.size, `${ends.length} desenhos do fim para ${wants.size} pedidos.`)
+
+        const drawn = ends.filter((/** @type {any} */ e) => e.file)
+        console.log(`  fim desenhado em ${drawn.length} de ${ends.length} planos; quadros: ${[...new Set(doc.frames.map((/** @type {string} */ x) => all.find((/** @type {any} */ e) => e.file === x)?.model))].join(', ')}`)
+        const graphs = await Promise.all(doc.clips.map((/** @type {string} */ c) => js(`window.api.entryGraph(${JSON.stringify(c)})`)))
+        const reached = graphs.filter(g => g?.last?.inputs?.image && drawn.some((/** @type {any} */ e) => g.last.inputs.image.startsWith(e.file))).length
+        fail(reached === drawn.length, `Só ${reached} vídeos foram filmados até o desenho do fim, de ${drawn.length}.`)
+      }
+      const used = new Set([...doc.clips, ...doc.frames, ...(doc.ends ?? []).flatMap((/** @type {any} */ e) => e.file ?? []), ...Object.values(doc.sheets)])
       const entries = (await js('window.api.history()')).filter((/** @type {any} */ e) => used.has(e.file))
       rmSync(dir, { recursive: true, force: true })
       mkdirSync(path.join(dir, 'planos'), { recursive: true })
@@ -203,6 +255,10 @@ try {
     if (key === 'luta') {
       const beats = doc.plan.shots.map((/** @type {any} */ s) => s.fx).filter(Boolean)
       fail(beats.includes('strike'), `A luta não tem golpe: ${beats}`)
+      const [worst, holes] = [flashRate(edited.file), blackouts(edited.file)]
+      console.log(`  clarões no pior segundo: ${worst} (limite 3); quadros pretos soltos: ${holes.length}`)
+      fail(worst <= 3, `Clarões demais: ${worst} num segundo.`)
+      fail(!holes.length, `Quadro preto solto no filme: ${holes}.`)
       const hot = flashes(edited.file)
       fail(hot.length >= 2, 'A luta deveria ter quadro de impacto.')
       const starts = hot.filter((x, i) => x - (hot[i - 1] ?? -99) > 6)
@@ -216,6 +272,14 @@ try {
       await js(`document.querySelectorAll('.desk-card')[0].click()`)
       await waitFor('momento da luta', `!!document.querySelector('.desk-fx select')`, 5)
       await app.shot('192-luta-momento')
+      // Como o plano termina: o texto do roteiro e, com a câmera do Anime, o desenho até onde ele foi filmado.
+      const said = await js(`document.querySelector('#desk-end')?.value ?? null`)
+      fail(said && said === (doc.plan.shots[0].end ?? ''), `A mesa deveria mostrar como o plano termina: ${said}`)
+      const drawn = !!endOf(doc, 0)?.file
+      fail((await js(`!!document.querySelector('.desk-end-pic img')?.naturalWidth`)) === drawn, 'O desenho do fim deveria aparecer na mesa.')
+      await js(`document.querySelector('.desk-end').scrollIntoView({ block: 'center' })`)
+      await sleep(400)
+      await app.shot('192-luta-fim')
       await type('.desk-fx select', 'aftermath')
       await sleep(1200)
       const now = (await films()).find((/** @type {any} */ d) => d.id === doc.id)

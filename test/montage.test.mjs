@@ -137,8 +137,7 @@ test('anime: o golpe cai no quadro em que mais coisa se mexe, com impacto, pausa
   sound(edit, f)
   const ink = edit.steps.findIndex(s => s.flash === 'ink')
   assert.ok(ink > 0 && edit.steps[ink].src === 1 && Math.abs(edit.steps[ink].from * FPS - 40) <= 1)
-  assert.equal(edit.steps[ink + 1].flash, 'invert')
-  assert.ok(edit.steps[ink + 2].shake && edit.steps[ink + 2].from === edit.steps[ink + 2].to, 'depois do impacto, a imagem para e treme')
+  assert.ok(edit.steps[ink + 1].shake && edit.steps[ink + 1].from === edit.steps[ink + 1].to, 'depois do impacto, a imagem para e treme')
   // O som do golpe cai no quadro do impacto.
   const at = edit.steps.slice(0, ink).reduce((n, s) => n + s.n, 0) / FPS
   assert.ok(edit.effects.some(e => e.kind === 'hit' && Math.abs(e.at - at) < 0.002))
@@ -177,6 +176,33 @@ test('anime: numa luta, o plano sem golpe fica só com o pedaço que mais se mex
   const joined = cutFilm(anime({ after: 'continue' }, {}, { fx: 'strike' }, {}), f, {})
   assert.ok(secs(joined, 0) > 2.7 && secs(joined, 1) > 2.7)
   assert.ok(secs(cutFilm(anime({}, {}, {}, {}), f, {}), 0) > 2.7, 'fora de uma luta o plano fica inteiro')
+})
+
+test('anime: a troca de golpes tem corrida antes do primeiro impacto, e sai mesmo com um movimento só no começo', () => {
+  const f = { ...facts(2, { hit: 30 }) }
+  for (const k of [4, 5, 6]) f.motion[k] = 0.2
+  const edit = cutFilm(anime({ fx: 'clash' }, {}), [f, facts(2)], {})
+  sound(edit, [f, facts(2)])
+  const before = edit.steps.slice(0, edit.steps.findIndex(s => s.flash)).reduce((n, s) => n + s.n, 0)
+  assert.ok(before >= 8, `impacto no quadro ${before}`)
+  const lone = facts(2)
+  lone.motion.fill(0)
+  lone.motion[10] = 0.2
+  sound(cutFilm(anime({ fx: 'clash' }, {}), [lone, facts(2)], {}), [lone, facts(2)])
+})
+
+test('anime: numa luta, o plano que anda de verdade fica mais tempo e passa um pouco mais rápido', () => {
+  const slow = { ...facts(3, { hit: 40 }), fps: 16, frames: 49 }
+  const live = { ...slow, motion: slow.motion.map(() => 0.04) }
+  const kept = (/** @type {any} */ f, /** @type {any} */ s = {}) => {
+    const e = cutFilm(anime(s, { fx: 'strike' }), [f, facts(3, { hit: 40 })], {})
+    sound(e, [f, facts(3, { hit: 40 })])
+    const x = /** @type {any} */ (e.steps.find((/** @type {any} */ k) => k.src === 0))
+    return { seen: x.to - x.from, speed: ((x.to - x.from) * e.fps) / x.n }
+  }
+  assert.ok(Math.abs(kept(slow).seen - 1.15) < 0.05 && Math.abs(kept(slow).speed - 1) < 0.05)
+  assert.ok(Math.abs(kept(live).seen - 1.7) < 0.05 && Math.abs(kept(live).speed - 1.2) < 0.05, JSON.stringify(kept(live)))
+  assert.ok(Math.abs(kept(live, { size: 'close' }).seen - 0.85) < 0.05, 'um rosto continua curto')
 })
 
 test('anime: sem luta, nada pisca nem treme; o plano parado, curto e o de um movimento só também saem', () => {

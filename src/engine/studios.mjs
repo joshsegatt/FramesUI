@@ -31,6 +31,7 @@ export const STUDIO_RULES = /** @type {Record<StudioKind, Studio>} */ ({
       'Describe characters as drawn anime characters: a clear silhouette, a distinctive hair shape and color, big readable eyes, one memorable piece of clothing.',
       'Use the language of anime: a strong pose or a rush of movement to open, an extreme close-up of the eyes before the turn, wind in hair and cloth, low and slanted angles, one clear pose per shot.',
       'Use 2 or 3 different places, each with its own painted background, so no two shots in a row look the same.',
+      'Each shot has "end": the last picture of the shot, after the action, in one sentence that starts with the framing ("Close-up of...", "Wide shot of..."), names only ONE character, even when two are in the shot (after a blow, the one who was hit), and says the pose and where the body is. It is clearly different from how the shot starts: someone moved, landed, turned, or the camera got closer.',
     ],
   },
   drama: {
@@ -86,7 +87,7 @@ export const studioOf = kind => STUDIO_RULES[studioKind(kind)]
  * isso (montage.mjs). É técnica de animação, sem obra nem personagem de ninguém.
  */
 export const FIGHT_RULES = [
-  'This film is a fight. Each shot has "fx", the beat of the fight it shows: "charge" (someone gathers power in a pose, before a blow), "strike" (ONE blow lands), "clash" (two fighters trade blows or lock weapons), "aftermath" (stillness after the blow: dust, wind, someone breathing), or null for any other shot.',
+  'This film is a fight. Each shot has "fx", the beat of the fight it shows: "charge" (someone gathers power in a pose, before a blow), "strike" (ONE blow lands), "clash" (two fighters trade several fast blows, high and low, or lock weapons), "aftermath" (stillness after the blow: dust, wind, someone breathing), or null for any other shot.',
   'The fight has a rhythm: a "charge" comes right before a "strike", the film has 1 or 2 strikes, and the fight goes on until almost the end: at most 2 shots come after the last blow, and one of them is the "aftermath". Never put two strikes in a row with the same "size".',
   'In a "strike" or "clash", "action" names who hits, with what, in which direction, and what it does to the other one or to the place (stone cracks, water splits, sparks fly). No blood and no wounds.',
   'Fight shots are short, 2 or 3 seconds, and use "low", "high" or "dutch" angles. A "strike" is "medium" or "wide", so the whole blow is seen.',
@@ -98,8 +99,8 @@ export const isFight = idea => FIGHT.test(String(idea ?? ''))
 
 /** Os campos que só um studio tem, no formato do roteiro. @param {StudioKind} kind @param {boolean} [fight] */
 export const extraFields = (kind, fight = false) =>
-  kind === 'anime' && fight
-    ? { member: '', shot: ', "fx": "charge|strike|clash|aftermath" or null' }
+  kind === 'anime'
+    ? { member: '', shot: `, "end": "<in English, 10 to 30 words: the last picture of the shot>"${fight ? ', "fx": "charge|strike|clash|aftermath" or null' : ''}` }
     : kind === 'drama'
     ? { member: ', "voice": "<how they sound, in English>"', shot: ', "line": {"who": "<character id>", "text": "<the words, in the language of the story>"} or null' }
     : kind === 'ad'
@@ -146,13 +147,13 @@ export function exampleFor(kind, base, lang = 'English', fight = false) {
           { id: 'p2', name: 'Lake', look: 'a flat white salt lake that mirrors a dark indigo sky, thin water on the ground, gold embers in the air' },
         ],
         shots: [
-          shot([2, 'wide', 'tracking', ['c1', 'c2'], 'Goro swings a giant stone fist down at Isao, who slides under it as the stone bridge cracks', 'The giant attacks'], { angle: 'low', feel: null, fx: 'clash' }),
-          shot([2, 'medium', 'tracking', ['c1'], 'Isao is thrown backward and slides across the bridge, his sandals carving lines in the stone', 'He is losing'], { angle: 'dutch', feel: 'fear', fx: null }),
-          shot([2, 'extreme_close', 'static', ['c1'], 'The narrow amber eyes of Isao lock on the giant as gold light crosses them', 'He decides'], { angle: 'eye', feel: 'anger', fx: null }),
-          shot([2, 'medium', 'push_in', ['c1'], 'Isao crouches with one wrapped fist drawn back as gold light gathers around it', 'He gathers power'], { angle: 'low', feel: 'anger', fx: 'charge' }),
-          shot([2, 'wide', 'tracking', ['c1', 'c2'], 'Isao drives his glowing fist up into the chest of Goro and gold cracks burst across the stone', 'The blow'], { place: 'p2', angle: 'dutch', feel: null, fx: 'strike' }),
-          shot([2, 'medium', 'handheld', ['c2'], 'Goro falls backward and breaks apart as the thin salt water rises in a tall wall behind him', 'The giant falls'], { place: 'p2', angle: 'low', feel: null, fx: null }),
-          shot([3, 'wide', 'pull_out', ['c1'], 'Isao stands alone on the white salt lake as stone dust falls around him like snow', 'The bridge is safe'], { place: 'p2', angle: 'high', feel: null, fx: 'aftermath' }),
+          shot([2, 'wide', 'tracking', ['c1', 'c2'], 'Goro swings a giant stone fist down at Isao, who slides under it as the stone bridge cracks', 'The giant attacks'], { angle: 'low', feel: null, end: 'Wide shot of Goro with one stone fist buried in the broken bridge, leaning far forward, dust rising around him', fx: 'clash' }),
+          shot([2, 'medium', 'tracking', ['c1'], 'Isao is thrown backward and slides across the bridge, his sandals carving lines in the stone', 'He is losing'], { angle: 'dutch', feel: 'fear', end: 'Medium shot of Isao stopped on one knee at the edge of the bridge, one hand on the ground, dust behind him', fx: null }),
+          shot([2, 'extreme_close', 'static', ['c1'], 'The narrow amber eyes of Isao lock on the giant as gold light crosses them', 'He decides'], { angle: 'eye', feel: 'anger', end: 'Macro close-up of one narrow amber eye of Isao burning with gold light', fx: null }),
+          shot([2, 'medium', 'push_in', ['c1'], 'Isao crouches with one wrapped fist drawn back as gold light gathers around it', 'He gathers power'], { angle: 'low', feel: 'anger', end: 'Close shot of Isao leaning forward, his wrapped fist blazing with gold light in front of his chest, his hair blown up', fx: 'charge' }),
+          shot([2, 'wide', 'tracking', ['c1', 'c2'], 'Isao drives his glowing fist up into the chest of Goro and gold cracks burst across the stone', 'The blow'], { place: 'p2', angle: 'dutch', feel: null, end: 'Wide shot of Goro thrown backward in the air, gold cracks all over his chest, salt water flying around him', fx: 'strike' }),
+          shot([2, 'medium', 'handheld', ['c2'], 'Goro falls backward and breaks apart as the thin salt water rises in a tall wall behind him', 'The giant falls'], { place: 'p2', angle: 'low', feel: null, end: 'Wide shot of Goro lying broken in pieces in the shallow water, a tall cloud of spray around him', fx: null }),
+          shot([3, 'wide', 'pull_out', ['c1'], 'Isao stands alone on the white salt lake as stone dust falls around him like snow', 'The bridge is safe'], { place: 'p2', angle: 'high', feel: null, end: 'Extreme wide shot of Isao very small and still in the middle of the white lake, his back turned, dust falling', fx: 'aftermath' }),
         ],
       }),
     }
@@ -168,10 +169,10 @@ export function exampleFor(kind, base, lang = 'English', fight = false) {
           { id: 'p2', name: 'Lighthouse', look: 'the round iron balcony of an old white lighthouse, a rusty railing, huge waves and storm clouds behind it' },
         ],
         shots: [
-          shot([3, 'medium', 'tracking', ['c1'], 'Yuna sprints up the grassy hill against the wind, her yellow raincoat flapping behind her', 'She is late'], { angle: 'low', feel: 'fear' }),
-          shot([3, 'extreme_close', 'static', ['c1'], 'Yuna looks up and her green eyes widen as orange light crosses them', 'She sees it'], { angle: 'eye', feel: 'surprise' }),
-          shot([4, 'wide', 'pull_out', ['c1'], 'Yuna leans over the rusty railing of the lighthouse and reaches for a torn red kite in the wind', 'The risk'], { place: 'p2', angle: 'dutch', feel: null }),
-          shot([5, 'close', 'push_in', ['c1'], 'Yuna hugs the red kite to her chest while the wind blows through her red hair', 'She has it back'], { place: 'p2', angle: 'eye', feel: 'joy' }),
+          shot([3, 'medium', 'tracking', ['c1'], 'Yuna sprints up the grassy hill against the wind, her yellow raincoat flapping behind her', 'She is late'], { angle: 'low', feel: 'fear', end: 'Medium shot of Yuna stopped at the top of the hill, leaning into the wind, one hand holding her hair' }),
+          shot([3, 'extreme_close', 'static', ['c1'], 'Yuna looks up and her green eyes widen as orange light crosses them', 'She sees it'], { angle: 'eye', feel: 'surprise', end: 'Macro close-up of one wide open green eye of Yuna full of orange light' }),
+          shot([4, 'wide', 'pull_out', ['c1'], 'Yuna leans over the rusty railing of the lighthouse and reaches for a torn red kite in the wind', 'The risk'], { place: 'p2', angle: 'dutch', feel: null, end: 'Wide shot of Yuna hanging half over the railing with the torn red kite caught in one hand, huge waves below' }),
+          shot([5, 'close', 'push_in', ['c1'], 'Yuna hugs the red kite to her chest while the wind blows through her red hair', 'She has it back'], { place: 'p2', angle: 'eye', feel: 'joy', end: 'Close-up of Yuna smiling with her eyes closed, her cheek against the red kite, calm light on her face' }),
         ],
       }),
     }

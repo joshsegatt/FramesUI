@@ -617,6 +617,16 @@
   opacity: 0.5;
   cursor: default;
 }
+.desk-end-pic {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.desk-end-pic img {
+  height: 96px;
+  border-radius: 9px;
+}
 .desk-take .desk-warn {
   position: absolute;
   right: 4px;

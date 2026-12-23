@@ -285,6 +285,8 @@ function dramaCut(plan, facts, edit, o) {
 
 // Anime
 
+/** Movimento médio de um plano que anda de verdade, na medida do motor: a câmera de antes ia até 0,019 e a de agora começa em 0,031 (21 planos). */
+const LIVELY = 0.025
 /** Segundos entre dois impactos com clarão: cada um clareia e escurece até duas vezes, e o limite é três por segundo. */
 const FLASH_GAP = 1.1
 
@@ -323,8 +325,8 @@ function animeCut(plan, facts, edit, o) {
       const flash = !o.calm && at / fps - flashed >= FLASH_GAP
       if (flash) {
         flashed = at / fps
+        // Um quadro invertido logo depois levava um golpe só a dois clarões e meio, no limite de três por segundo (medido no filme pronto).
         step({ from: sec(c.frame), to: sec(c.frame), n: 2, flash: 'ink', at: c.at, zoom: [1.12, 1.12], lines: 0.6 })
-        step({ from: sec(c.frame), to: sec(c.frame), n: 1, flash: 'invert', at: c.at, zoom: [1.12, 1.12] })
       }
       const push = o.calm ? 0.012 : 0.03
       step({ from: sec(c.frame + 1), to: sec(c.frame + 1), n: big ? 7 : 4, at: c.at, zoom: [1.1, 1.08], shake: [r3(side * push), r3(push * 0.7)], ...(big ? { lines: 0.5 } : {}) })
@@ -397,12 +399,14 @@ function animeCut(plan, facts, edit, o) {
       hear('wind', now(), n / fps + 0.4, 0.09)
       step({ from: start, to: r3(start + n / fps), n, hold: 3, zoom: [1.06, 1], at: faceOf(f) })
     } else {
-      // Numa luta, só o melhor pedaço: um rosto diz tudo em menos de um segundo, e o vídeo que mal anda esvazia o golpe seguinte.
+      // Numa luta, só o melhor pedaço: um rosto diz tudo em menos de um segundo, e o vídeo que mal anda esvazia o golpe seguinte. O plano
+      // que anda de verdade (a câmera do Anime) fica um pouco mais, e um pouco mais rápido, como nas lutas de referência.
+      const lively = fight && f.fps <= 16 && f.motion.reduce((x, v) => x + v, 0) / f.motion.length > LIVELY
       const joined = s.after === 'continue' || (i > 0 && plan.shots[i - 1].after === 'continue')
-      const keep = fight && !joined ? (s.size === 'close' || s.size === 'extreme_close' ? 0.85 : 1.15) : Infinity
+      const keep = fight && !joined ? (s.size === 'close' || s.size === 'extreme_close' ? 0.85 : lively ? 1.7 : 1.15) : Infinity
       const a = end - start > keep ? busiest(f, start, end, keep) : start
       const b = Math.min(end, a + keep)
-      const n = frames(b - a)
+      const n = frames((b - a) / (lively && !joined ? 1.2 : 1))
       own(a, n)
       step({ from: r3(a), to: r3(b), n, hold: 2, ...(s.camera === 'static' ? { zoom: /** @type {[number, number]} */ ([1, 1.04]), at: faceOf(f) } : {}) })
       if (i) hear('whoosh', now() - n / fps - 0.12, 0.3, 0.14)
@@ -436,14 +440,15 @@ function busiest(f, from, to, seconds) {
 function peaks(f, max, gap) {
   const best = contactOf(f)
   const strong = f.motion[best.frame]
-  const [a, b] = [Math.floor(f.motion.length * 0.12), Math.floor(f.motion.length * 0.9)]
-  const list = [best]
+  // Meio segundo de corrida antes do primeiro: o impacto no segundo quadro do plano não dava para entender.
+  const [a, b] = [Math.floor(f.fps * 0.5), Math.floor(f.motion.length * 0.9)]
+  const list = best.frame >= a ? [best] : []
   const order = f.motion.map((v, i) => ({ v, i })).filter(x => x.i >= a && x.i < b && x.v >= strong * 0.45).sort((x, y) => y.v - x.v)
   for (const x of order) {
     if (list.length >= max) break
     if (list.every(c => Math.abs(c.frame - x.i) >= gap)) list.push({ frame: x.i, at: /** @type {[number, number]} */ ([clamp(f.focus[x.i][0], 0.15, 0.85), clamp(f.focus[x.i][1], 0.15, 0.85)]) })
   }
-  return list.sort((x, y) => x.frame - y.frame)
+  return (list.length ? list : [best]).sort((x, y) => x.frame - y.frame)
 }
 
 // Os pedidos ao motor

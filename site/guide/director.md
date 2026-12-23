@@ -65,6 +65,16 @@ An impact frame is a quick black and white flash, at most one per second. **No f
 
 Editing needs Frames Engine 1.2.0 or later. With an older engine the shots are only joined, and the panel says so.
 
+## How a shot ends (Anime)
+
+In **Anime**, the script also writes the last picture of each shot: **How the shot ends**, in the shot panel. When your computer has the larger Anime model, **Make the storyboard** draws that picture too, from the sheets of the cast, and the shot is filmed from its first frame to it. That keeps clothes, hair and pose from drifting while the body moves fast.
+
+- Change the words and only that ending and the video are made again; the first frame stays.
+- **Redo the ending** draws it again with the same words.
+- FramesUI checks the drawing like the first frame, up to three times. If none is good, the shot is filmed without it.
+- The picture shows one character, even when two are in the shot: with both, the drawing mixed up who did what.
+- An ending far from the action can shorten the action. For several blows in one shot, end it on the last one.
+
 ## Soundtrack
 
 On the desk, click the total in the timeline to open the film panel, then **Soundtrack**: pick a song from the History or an audio file, and where it starts. It covers the whole film. In a short drama it plays low under the voices. Changing it only assembles the film again; the shots stay.
@@ -161,7 +171,8 @@ If a check still does not pass, the shot shows **Check this shot** with the reas
 | Cast and storyboard | FLUX.2 Klein 4B, the model of [Edit](/guide/edit) | downloaded once |
 | Shots in Cinema, Anime and Ad | Wan 2.2 5B, the model of the [Video](/guide/video) tab, at 720p | downloaded once |
 | Shots in Cinema and Ad, on a card with 16 GB and a computer with 32 GB of memory | FastPAN2, at 720p: faces, clothes and places stay the same for the whole shot | up to 38.6 GB, once |
-| Shots in Anime, on a card with 16 GB and a computer with 32 GB of memory | Wan 2.2 14B in 4 steps, enlarged with RelayVSR. A blow is filmed in two halves, before and after the hit | up to 43.3 GB, once |
+| Shots in Anime, on a card with 16 GB and a computer with 32 GB of memory | Wan 2.2 14B, enlarged with RelayVSR, about 3 minutes per 3-second shot on an RTX 5070 Ti. A blow is filmed in two halves, before and after the hit | up to 42.1 GB, once |
+| Finish of the drawings in Anime | Z-Image Turbo, a second pass over each frame | used only when it is already on your computer |
 | Shots in Short drama and Music clip | LTX-2.3, the model of [Sound](/guide/sound) | downloaded once |
 | Checking | Qwen3-VL, the model that sees | already on your computer |
 

@@ -212,7 +212,9 @@ export function StudioNeeds({ studio, onError }: { studio: StudioKind; onError: 
   return (
     <p className="studio-klein" data-needs={info.template}>
       {info.better
-        ? tr('Your computer can film this studio with a better model: cleaner bodies and blows, in less time ({0}).', `${num(Math.round(info.size / 1e8) / 10)} GB`)
+        ? studio === 'anime'
+          ? tr('Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).', `${num(Math.round(info.size / 1e8) / 10)} GB`)
+          : tr('Your computer can film this studio with a better model: cleaner bodies and blows, in less time ({0}).', `${num(Math.round(info.size / 1e8) / 10)} GB`)
         : tr('This studio films with a model that is not on your computer yet (up to {0}).', `${num(Math.round(info.size / 1e8) / 10)} GB`)}
       <button className="btn small" disabled={pct !== null} onClick={() => (setPct(0), void window.api.download(info.template, true).catch(err => (setPct(null), onError(message(err)))))}>
         {pct === null ? tr('Download') : `${num(Math.round(pct))}%`}

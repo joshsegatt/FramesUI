@@ -13,7 +13,7 @@ import { isLinkPage, LINK_FOLDERS, LINK_HOSTS, peekFile, folderOf, readLink } fr
 import { speedometer } from './engine/speed.mjs'
 import { BATCH_TOOLS, fits, imageSize, isCut, MAX_FILE, MIN_FREE_GB, parseBatch, planItems, runBatch, scanFolder, StopBatch } from './engine/batch.mjs'
 import { VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
-import { beforeText, blowTexts, CAMERA_DOWNLOAD, CAMERA_FILES, CAMERA_LABEL, cameraFits, cameraPrompt, canFilm, isBlow } from './engine/camera.mjs'
+import { beforeText, blowTexts, cameraText, CAMERA_DOWNLOAD, CAMERA_FILES, CAMERA_LABEL, cameraFits, cameraPrompt, canFilm, isBlow } from './engine/camera.mjs'
 import { canShoot, CINEMA_DOWNLOAD, CINEMA_FILES, CINEMA_LABEL, cinemaCaption, cinemaPrompt } from './engine/cinema.mjs'
 import { cleanPicture, CLOUD, imageBody, mediaType, videoBody } from './engine/cloud.mjs'
 import { createCloud } from './engine/cloudhost.mjs'
@@ -53,7 +53,7 @@ import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-templates.mjs'
-import { castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
+import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, finishStill, polishText, castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
 import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
@@ -3421,6 +3421,14 @@ async function cameraInfo(kind) {
   return {
     name: anime ? CAMERA_DOWNLOAD : CINEMA_DOWNLOAD, fits: cameraFits(simulatedCard(readSettings().vramGb ?? 0, process.env.FRAMES_VRAM_GB).vramGb, Math.round(os.totalmem() / 2 ** 30)), missing: left.length, size: left.reduce((n, f) => n + f.size, 0) }
 }
+/** O acabamento dos quadros do Anime (finishStill), quando o Z-Image Turbo já está no PC. @param {import('./engine/director.mjs').FilmPlan} plan */
+async function finishFiles(plan) {
+  if (plan.studio !== 'anime') return null
+  const have = await installed(['diffusion_models', 'text_encoders', 'vae'])
+  const model = FINISH_MODELS.find(f => have.get('diffusion_models')?.has(f))
+  const encoder = FINISH_ENCODERS.find(f => have.get('text_encoders')?.has(f))
+  return model && encoder && have.get('vae')?.has(FINISH_VAE) ? { model, encoder } : null
+}
 /** A foto do produto do Anúncio, já na pasta de entrada do motor. @param {unknown} name */
 function productPhoto(name) {
   const file = path.basename(String(name ?? ''))
@@ -3455,7 +3463,7 @@ async function filmPlan(raw, english) {
     look: await en(p.look),
     cast: await Promise.all((Array.isArray(p.cast) ? p.cast : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look), ...(c?.voice ? { voice: await en(c.voice) } : {}), ...(c?.traits && typeof c.traits === 'object' ? { traits: await englishTraits(c.traits, en) } : {}) }))),
     places: await Promise.all((Array.isArray(p.places) ? p.places : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look) }))),
-    shots: await Promise.all(p.shots.map(async (/** @type {any} */ s) => ({ ...s, action: await en(s?.action) }))),
+    shots: await Promise.all(p.shots.map(async (/** @type {any} */ s) => ({ ...s, action: await en(s?.action), ...(s?.end ? { end: await en(s.end) } : {}) }))),
   }
   // A soma não é conferida de novo: a pessoa pode ter mudado os segundos de cada plano.
   const read = readDirector(JSON.stringify(fixed), { seconds: 0, english: !!english, studio })
@@ -3574,12 +3582,12 @@ createAction(
   'frames:director-still',
   {
     name: 'director.still',
-    description: "Make one picture of a film with FLUX.2 Klein: a character sheet or a place (id), or the first frame of a shot (shot), with the character sheets and the place picture as references. from: the previous shot's video, whose last frame starts this shot.",
+    description: "Make one picture of a film with FLUX.2 Klein: a character sheet or a place (id), or the first frame of a shot (shot), with the character sheets and the place picture as references. from: the previous shot's video, whose last frame starts this shot. end: the last picture of the shot (anime), from the sheets.",
     risk: 'create',
     ui: true,
     args: ['...'],
     input: obj(
-      { film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), id: str(20), shot: int(0, MAX_SHOTS - 1), sheets: anyObject, from: str(300), product: str(300), seed: int(0, 2 ** 32 - 1) },
+      { film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), id: str(20), shot: int(0, MAX_SHOTS - 1), sheets: anyObject, from: str(300), end: bool, product: str(300), seed: int(0, 2 ** 32 - 1) },
       ['film', 'plan'],
     ),
   },
@@ -3597,6 +3605,9 @@ createAction(
     let graph
     let [width, height] = [w, h]
     let prompt = ''
+    let model = EDIT_MODEL
+    const last = input?.end === true
+    if (last && !(shot && endShot(plan, shot).action)) throw new Error(tr('Invalid request.'))
     if (shot && input?.from) {
       // O plano anterior continua neste: o primeiro quadro é o último dele (mesma luz e posição).
       const prev = filmEntry(input.from, 'video')
@@ -3606,7 +3617,9 @@ createAction(
       const sheets = /** @type {Record<string, unknown>} */ (input?.sheets && typeof input.sheets === 'object' ? input.sheets : {})
       /** @type {{ image: string, width: number, height: number, kind: import('./engine/reference.mjs').RefKind, crop?: import('./engine/reference.mjs').Crop }[]} */
       const refs = []
-      for (const id of [...shot.cast, shot.place]) {
+      // No Anime o lugar vai só escrito quando há gente: a imagem dele de referência prendia a câmera de frente (2026-12-23).
+      const drawn = plan.studio === 'anime' && shot.cast.some(id => sheets[id])
+      for (const id of [...(last ? endCast(plan, shot).map(c => c.id) : shot.cast), ...(drawn ? [] : [shot.place])]) {
         if (!sheets[id]) continue
         const e = filmEntry(sheets[id], 'image')
         const crop = id === shot.place ? placeCrop(plan, n, e) : null
@@ -3616,11 +3629,16 @@ createAction(
       // O produto vem antes do lugar: com dois personagens não sobra espaço (3 referências), e quem sai é o lugar, que vai escrito.
       const photo = shot.product && input?.product ? productPhoto(input.product) : null
       if (photo) refs.splice(refs.filter(r => r.kind === 'character').length, 0, { ...photo, kind: /** @type {'product'} */ ('product') })
-      prompt = frameText(plan, shot, withSheets, !!photo)
+      prompt = last ? endText(plan, shot, withSheets) : frameText(plan, shot, withSheets, !!photo)
       graph = withFramesCrop(stillPrompt({ text: prompt, encoder: (await editFiles()).encoder, seed, width: w, height: h, refs: refs.slice(0, 3) }), await framesNodesNow())
+      const finish = await finishFiles(plan)
+      if (finish) {
+        graph = finishStill(/** @type {any} */ (graph), { text: polishText(plan, shot, last), ...finish })
+        model = `${EDIT_MODEL} + Z-Image Turbo`
+      }
     } else {
       const isCast = plan.cast.includes(/** @type {any} */ (member))
-      prompt = isCast ? castText(/** @type {any} */ (member), plan.look) : placeText(/** @type {any} */ (member), plan.look, plan.set)
+      prompt = isCast ? castText(/** @type {any} */ (member), plan.look, plan.studio) : placeText(/** @type {any} */ (member), plan.look, plan.set)
       ;[width, height] = isCast ? SHEET_SIZE : [w, h]
       graph = stillPrompt({ text: prompt, encoder: (await editFiles()).encoder, seed, width, height, refs: [] })
     }
@@ -3628,7 +3646,7 @@ createAction(
     const file = outputs.find(o => o.type === 'output' && !o.subfolder)
     if (!file) throw new Error(tr('The engine finished without returning an image.'))
     /** @type {Entry} */
-    const entry = { file: file.filename, prompt, seed, steps: input?.from ? 0 : EDIT_STEPS, cfg: 0, model: input?.from ? 'Wan 2.2 5B' : EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: engineNow(), director: String(input.film).slice(0, 40), ...(shot ? { shot: n } : {}) }
+    const entry = { file: file.filename, prompt, seed, steps: input?.from ? 0 : EDIT_STEPS, cfg: 0, model: input?.from ? 'Wan 2.2 5B' : model, width, height, seconds, at: Date.now(), graph, engine: engineNow(), director: String(input.film).slice(0, 40), ...(shot ? { shot: n } : {}) }
     addHistory([entry])
     return entry
   },
@@ -3645,7 +3663,7 @@ action(
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ plan: anyObject, shot: int(0, MAX_SHOTS - 1), frame: str(300), clip: str(300), sheets: anyObject, product: str(300) }, ['plan', 'shot']),
+    input: obj({ plan: anyObject, shot: int(0, MAX_SHOTS - 1), frame: str(300), clip: str(300), end: bool, sheets: anyObject, product: str(300) }, ['plan', 'shot']),
   },
   async input => {
     await boot()
@@ -3653,7 +3671,8 @@ action(
     if (!eyes?.sees) return null
     const plan = await filmPlan(input.plan, null)
     const n = Number(input.shot)
-    const shot = plan.shots[n]
+    // end: o quadro é o desenho do fim do plano, conferido com o texto dele.
+    const shot = input?.end === true && plan.shots[n]?.end ? endShot(plan, plan.shots[n]) : plan.shots[n]
     if (!shot || !!input?.frame === !!input?.clip) throw new Error(tr('Invalid request.'))
     const sheets = /** @type {Record<string, unknown>} */ (input?.sheets && typeof input.sheets === 'object' ? input.sheets : {})
     const cast = input?.clip ? [] : shot.cast.filter(id => sheets[id])
@@ -3783,13 +3802,16 @@ async function cameraShot(input, plan, run) {
       if (!before) throw new Error(tr('The engine finished without returning an image.'))
       drawn = made.seconds
     }
-    const texts = before ? blowTexts(plan, shot) : [motionText(plan, shot)]
-    const built = cameraPrompt({ frame: image, ...(before ? { before: `${before} [output]` } : {}), texts, avoid: DRIFT_NEGATIVE, format, seconds: shot.seconds, seed })
+    // O desenho do fim que a pessoa apagou não impede o plano: ele é filmado sem.
+    const ending = input?.end ? path.basename(String(input.end)) : ''
+    const last = ending && readHistory().some(e => e.file === ending) && existsSync(outputFile(ending)) ? `${ending} [output]` : ''
+    const texts = before ? blowTexts(plan, shot) : [cameraText(plan, shot)]
+    const built = cameraPrompt({ frame: image, ...(last ? { end: last } : {}), ...(before ? { before: `${before} [output]` } : {}), texts, avoid: DRIFT_NEGATIVE, format, seconds: shot.seconds, seed })
     const { outputs, seconds } = await run(built.prompt)
     const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
     if (!video) throw new Error(tr('The engine finished without returning the video.'))
     /** @type {Entry} */
-    const entry = { kind: 'video', file: video.filename, prompt: texts.join(' '), seed, steps: 4, cfg: 1, width: built.width, height: built.height, duration: built.seconds, model: CAMERA_LABEL, seconds: seconds + drawn, at: Date.now(), graph: built.prompt, engine: engineNow(), startImage: `${frame.file}`, director: String(input.film).slice(0, 40), shot: n, ...(built.contact ? { contact: built.contact } : {}) }
+    const entry = { kind: 'video', file: video.filename, prompt: texts.join(' '), seed, steps: 10, cfg: 3.5, width: built.width, height: built.height, duration: built.seconds, model: CAMERA_LABEL, seconds: seconds + drawn, at: Date.now(), graph: built.prompt, engine: engineNow(), startImage: `${frame.file}`, director: String(input.film).slice(0, 40), shot: n, ...(built.contact ? { contact: built.contact } : {}) }
     addHistory([entry])
     return entry
   } finally {
@@ -3832,7 +3854,7 @@ createAction(
     risk: 'create',
     ui: true,
     args: ['...'],
-    input: obj({ film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), shot: int(0, MAX_SHOTS - 1), frame: str(300), song: anyObject, seed: int(0, 2 ** 32 - 1) }, ['film', 'plan', 'shot', 'frame']),
+    input: obj({ film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), shot: int(0, MAX_SHOTS - 1), frame: str(300), end: str(300), song: anyObject, seed: int(0, 2 ** 32 - 1) }, ['film', 'plan', 'shot', 'frame']),
   },
   async (input, { job: { run, english } }) => {
     await boot()

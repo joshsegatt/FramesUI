@@ -30,7 +30,8 @@ import {
 } from '@phosphor-icons/react'
 import { Studio, STUDIOS, type StudioKey } from './Studio'
 import { newRun, type Run } from './queue'
-import { CAMERAS, strayedBefore, dropShot, duplicateShot, editShot, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, filmsHere, settleOrders, shotCost, shotPictures, TAKE_TRIES, takesOf, withTake } from '../engine/director.mjs'
+import { CAMERAS, strayedBefore, dropShot, duplicateShot, editShot, endKey, endOf, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, filmsHere, settleOrders, shotCost, shotPictures, TAKE_TRIES, takesOf, withEnd, withTake } from '../engine/director.mjs'
+import { CAMERA_DOWNLOAD } from '../engine/camera.mjs'
 import { hasMontage } from '../engine/montage.mjs'
 import { captionLayers } from './captions'
 import { TEMPO_KEYS } from '../engine/set.mjs'
@@ -171,6 +172,9 @@ function castChange(s: FilmShot, id: string): Partial<FilmShot> {
   const cast = s.cast.includes(id) ? s.cast.filter(x => x !== id) : [...s.cast, id]
   return { cast, ...(s.line && !cast.includes(s.line.who) ? { line: null } : {}), ...(s.sings && !cast.length ? { sings: false } : {}) }
 }
+
+/** Vezes que o desenho do fim é tentado: ele não aparece parado no filme, então basta menos que o primeiro quadro. */
+const END_TRIES = 3
 
 type Pick = { kind: 'film' } | { kind: 'shot'; i: number } | { kind: 'member'; id: string }
 
@@ -387,12 +391,69 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     }
     for (const [i, { file, odd }] of best) patch(d.id, x => (takesOf(x, i).some(t => t.file === file) ? withTake(x, i, { file, odd }) : x))
   }
+  /**
+   * O desenho de como cada plano do Anime termina: a câmera boa filma até ele, e a roupa e a pose não se perdem no meio. Só onde ela está
+   * no PC. Conferido como o quadro; se nenhum passa, fica o que não tem erro de desenho, e sem nenhum o plano é filmado sem ele.
+   */
+  async function makeEnds(id: string, list: number[], redo = false) {
+    const d = docNow(id)
+    if (!d || d.plan.studio !== 'anime') return
+    const wants = list.filter(i => {
+      const was = endOf(d, i)
+      return endKey(d, i) && !d.plan.shots[i].by && (redo || !was || (was.file && !known.has(was.file)))
+    })
+    if (!wants.length) return
+    const needs = await window.api.directorNeeds({ studio: 'anime' }).catch(() => null)
+    if (needs?.template !== CAMERA_DOWNLOAD || needs.missing) return
+    const keys = wants.map(i => mk(id, `end${i}`))
+    setMaking(keys, true)
+    try {
+      const spare = new Map<number, { file: string; faults: number }>()
+      let todo = wants
+      for (let round = 0; round < END_TRIES && todo.length; round++) {
+        const made = await Promise.all(
+          todo.map(async i => {
+            const e = await queued('image', tr('Director: end of shot {0}', num(i + 1)), run => window.api.directorStill(run, { film: id, plan: d.plan, format: d.format, shot: i, end: true, sheets: d.sheets, seed: round || redo ? newSeed() : d.seed + 300 + i }))
+            return { i, file: e?.file }
+          }),
+        )
+        const again = await Promise.all(
+          made.map(async ({ i, file }) => {
+            // Cancelado ou com erro: fica para a próxima rodada, sem marcar que nenhum serviu.
+            if (!file) return spare.delete(i), null
+            const check = await window.api.directorCheck({ plan: d.plan, shot: i, frame: file, end: true, sheets: d.sheets })
+            if (check?.ok !== false) {
+              spare.delete(i)
+              patch(id, x => withEnd(x, i, file))
+              return null
+            }
+            const was = spare.get(i)
+            if (!check.flaws.length && (!was || check.faults < was.faults)) spare.set(i, { file, faults: check.faults })
+            return i
+          }),
+        )
+        todo = again.filter(i => i !== null)
+      }
+      for (const i of todo) patch(id, x => withEnd(x, i, spare.get(i)?.file ?? null))
+    } catch (err) {
+      setError(message(err))
+    } finally {
+      setMaking(keys, false)
+    }
+  }
   async function makeFrames(only?: number) {
     if (!doc) return
     const d = doc
     setError('')
     const list = d.plan.shots.map((_, i) => i).filter(i => (only === undefined ? !continues(d.plan, i) && !(d.frames[i] && known.has(d.frames[i]!)) : i === only))
-    await drawFrames(d, list, i => (only === undefined ? d.seed + 100 + i : newSeed()))
+    // Uma marca só para as duas etapas: sem ela o botão seguinte acendia entre uma e outra.
+    setMaking([mk(d.id, 'frames')], true)
+    try {
+      await drawFrames(d, list, i => (only === undefined ? d.seed + 100 + i : newSeed()))
+      if (only === undefined) await makeEnds(d.id, d.plan.shots.map((_, i) => i))
+    } finally {
+      setMaking([mk(d.id, 'frames')], false)
+    }
   }
 
   /** As imagens que vão com o plano, redesenhadas em JPEG: só elas e o texto saem do PC. */
@@ -454,6 +515,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     setMaking([mk(id, 'clips')], true)
     try {
       if (paid.length && !(await agree(start, paid))) return
+      await makeEnds(id, todo)
       for (let i = 0; i < doc.plan.shots.length; i++) {
         const d = docNow(id)
         if (!d) return
@@ -488,7 +550,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         for (let attempt = 0; frame && attempt < 2; attempt++) {
           const f = frame
           const seed = only === undefined && attempt === 0 ? d.seed + 200 + i : newSeed()
-          const e = await queued('video', tr('Director: video of shot {0}', num(i + 1)), run => window.api.directorClip(run, { film: id, plan: d.plan, format: d.format, shot: i, frame: f, ...(d.plan.studio === 'clip' ? { song: d.song } : {}), seed }))
+          const last = endOf(docNow(id) ?? d, i)?.file
+          const e = await queued('video', tr('Director: video of shot {0}', num(i + 1)), run => window.api.directorClip(run, { film: id, plan: d.plan, format: d.format, shot: i, frame: f, ...(last ? { end: last } : {}), ...(d.plan.studio === 'clip' ? { song: d.song } : {}), seed }))
           if (!e) break
           // O plano seguinte que continua este começava no último quadro do vídeo de antes: sai, para ser feito de novo.
           patch(id, x => (x.plan.shots[i].after === 'continue' && i + 1 < x.clips.length ? { ...x, clips: setAt(setAt(x.clips, i, e.file), i + 1, null), frames: setAt(x.frames, i + 1, null), film: undefined } : { ...x, clips: setAt(x.clips, i, e.file), film: undefined }))
@@ -1049,6 +1112,22 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 <span>{tr('What happens')}</span>
                 <textarea value={shot.s.action} onChange={e => change(x => editShot(x, shot.i, { action: e.target.value }))} rows={4} maxLength={400} aria-label={tr('What happens in shot {0}', num(shot.i + 1))} disabled={busy} />
               </label>
+              {kind === 'anime' && (
+                <div className="field desk-end">
+                  <label htmlFor="desk-end">{tr('How the shot ends')}</label>
+                  <textarea id="desk-end" value={shot.s.end ?? ''} onChange={e => change(x => editShot(x, shot.i, { end: e.target.value || undefined }))} rows={3} maxLength={300} disabled={busy} />
+                  {src(endOf(doc, shot.i)?.file) && (
+                    <div className="desk-end-pic">
+                      <img src={src(endOf(doc, shot.i)?.file)!} alt={tr('The last picture of shot {0}', num(shot.i + 1))} loading="lazy" />
+                      <button className="btn small" onClick={() => void makeEnds(doc.id, [shot.i], true)} disabled={busy}>
+                        <ArrowClockwiseIcon size={14} />
+                        {tr('Redo the ending')}
+                      </button>
+                      <small>{tr('The shot is filmed from its first frame to this picture.')}</small>
+                    </div>
+                  )}
+                </div>
+              )}
               {kind === 'drama' && (
                 <div className="field desk-line">
                   <span>{tr('Who speaks')}</span>

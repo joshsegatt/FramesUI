@@ -2019,5 +2019,11 @@
   "Choosing another drawing removes the video of this shot.": "Eine andere Zeichnung zu wählen entfernt das Video dieser Einstellung.",
   "Who checks the Studio frames": "Wer die Studio-Bilder prüft",
   "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "Findet in unseren Tests doppelt so viele überzählige Personen, Hände und Waffen wie Qwen3-VL 8B, sodass weniger schlechte Bilder im Film bleiben. Schreibt keine Texte.",
-  "Your computer can film this studio with a better model: cleaner bodies and blows, in less time ({0}).": "Ihr Computer kann dieses Studio mit einem besseren Modell filmen: sauberere Körper und Schläge, in weniger Zeit ({0})."
+  "Your computer can film this studio with a better model: cleaner bodies and blows, in less time ({0}).": "Ihr Computer kann dieses Studio mit einem besseren Modell filmen: sauberere Körper und Schläge, in weniger Zeit ({0}).",
+  "How the shot ends": "Wie die Einstellung endet",
+  "The last picture of shot {0}": "Das letzte Bild von Einstellung {0}",
+  "Redo the ending": "Ende neu machen",
+  "The shot is filmed from its first frame to this picture.": "Die Einstellung wird vom ersten Bild bis zu diesem gefilmt.",
+  "Director: end of shot {0}": "Regie: Ende von Einstellung {0}",
+  "Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).": "Ihr Computer kann dieses Studio mit einem besseren Modell filmen: echte Action und gleichbleibende Kleidung, in etwa 3 Minuten pro Einstellung ({0})."
 }

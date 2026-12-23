@@ -1,7 +1,7 @@
 // @ts-check
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { beforeText, blowTexts, CAMERA_FILES, CAMERA_FPS, cameraFits, cameraPrompt, canFilm, CONTACT, isBlow } from '../src/engine/camera.mjs'
+import { beforeText, blowTexts, cameraText, CAMERA_FILES, CAMERA_FPS, cameraFits, cameraPrompt, canFilm, CONTACT, isBlow } from '../src/engine/camera.mjs'
 import { cutFilm, editSeconds } from '../src/engine/montage.mjs'
 
 const member = (/** @type {string} */ id, /** @type {string} */ name, /** @type {string} */ look) => ({ id, name, look })
@@ -43,6 +43,7 @@ test('plano comum: uma metade só, sem contato, com 4k+1 quadros em qualquer dur
 
 test('só é golpe o plano de contato que não continua de outro', () => {
   const p = plan({ fx: 'charge' }, { fx: 'strike', after: 'continue' }, { fx: 'clash' }, { fx: 'aftermath' }, {})
+  // A troca de golpes tem vários contatos: é filmada inteira, sem um contato só.
   assert.deepEqual(p.shots.map((/** @type {any} */ _, /** @type {number} */ i) => isBlow(p, i)), [false, true, false, false, false])
   assert.equal(isBlow(p, 9), false)
 })
@@ -51,9 +52,33 @@ test('os textos dizem quem bate (o primeiro da ação) e quem recebe, também co
   const p = plan({ fx: 'strike' }, { fx: 'clash' }, { fx: 'strike', cast: ['c1'], action: 'Rina breaks the door' }, { fx: 'strike', cast: [], action: 'A fist breaks the wall' })
   assert.match(beforeText(p, p.shots[0]), /^The same picture.*Goro \(an iron giant\) has not hit yet.*Rina \(a boxer in black shorts\) stands away/)
   assert.match(blowTexts(p, p.shots[0])[1], /Rina .*thrown backward.*Goro follows through/)
-  assert.match(beforeText(p, p.shots[1]), /They have not touched yet/)
-  assert.ok(!beforeText(p, p.shots[1]).includes('iron giant'), 'no choque ninguém é descrito de novo')
   for (const s of p.shots) for (const t of [beforeText(p, s), ...blowTexts(p, s)]) assert.ok(!/undefined|\(\)|\.\.|  /.test(t), t)
+})
+
+test('o ruído alto decide o movimento sem o atalho; o baixo acaba o desenho com ele', () => {
+  const g = /** @type {any} */ (cameraPrompt({ frame: 'a.png', texts: ['x'], format: '16:9', seconds: 3, seed: 1 }).prompt)
+  assert.ok(!('high_fast' in g) && 'low_fast' in g)
+  assert.deepEqual(g.high_shift.inputs.model, ['high', 0])
+  assert.deepEqual([g.one_high, g.one_low].map(n => [n.inputs.steps, n.inputs.cfg, n.inputs.start_at_step, n.inputs.end_at_step]), [[16, 3.5, 0, 8], [4, 1, 2, 4]])
+})
+
+test('o desenho do fim fecha o plano comum e a segunda metade do golpe', () => {
+  const one = /** @type {any} */ (cameraPrompt({ frame: 'a.png', end: 'z.png', texts: ['x'], format: '16:9', seconds: 3, seed: 1 }).prompt)
+  wired(one)
+  assert.deepEqual([one.one_start.class_type, one.one_start.inputs.end_image, one.last.inputs.image], ['WanFirstLastFrameToVideo', ['last_fit', 0], 'z.png'])
+  const hit = /** @type {any} */ (cameraPrompt({ frame: 'a.png', before: 'b.png', end: 'z.png', texts: ['x', 'y'], format: '16:9', seconds: 2, seed: 1 }).prompt)
+  wired(hit)
+  // O contato continua no meio: o fim nunca toma o lugar dele.
+  assert.deepEqual([hit.one_start.inputs.end_image[0], hit.two_start.inputs.start_image[0], hit.two_start.inputs.end_image[0]], ['frame_fit', 'frame_fit', 'last_fit'])
+})
+
+test('o texto da câmera descreve cada um uma vez, mesmo quem a ação não cita', () => {
+  const p = plan({}, { action: 'The wall breaks', cast: ['c1'] }, { cast: [], action: 'Snow falls' })
+  const t = cameraText(p, p.shots[0])
+  assert.match(t, /Goro \(an iron giant\) swings his fist down at Rina \(a boxer in black shorts\)\..*exactly the same face, hair and clothes/)
+  assert.match(cameraText(p, p.shots[1]), /The wall breaks\. Rina \(a boxer in black shorts\) is in the shot\./)
+  assert.ok(!cameraText(p, p.shots[2]).includes('Every person'))
+  for (const s of p.shots) assert.ok(!/undefined|\(\)|\.\.|  /.test(cameraText(p, s)), cameraText(p, s))
 })
 
 test('cabe só onde foi medida, e precisa dos nós do motor', () => {

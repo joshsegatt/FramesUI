@@ -27,10 +27,10 @@ import { VIDEO_FPS, VIDEO_SIZES } from './video.mjs'
  * @typedef {{ id: string, name: string, look: string, traits?: Partial<Record<Trait, string>>, voice?: string }} Member um personagem ou um lugar: look
  *   (e a ficha do personagem, traits) em inglês
  * after: "continue" faz o plano seguinte começar no último quadro deste (mesmo lugar, a ação segue); "cut" é um corte comum.
- * @typedef {{ seconds: number, size: ShotSize, camera: Camera, place: string, cast: string[], action: string, beat: string, after: 'cut' | 'continue', line?: { who: string, text: string } | null, product?: boolean, sings?: boolean, angle?: import('./set.mjs').Angle, feel?: Record<string, import('./set.mjs').Feel>, by?: string, fx?: import('./montage.mjs').Fx }} Shot
+ * @typedef {{ seconds: number, size: ShotSize, camera: Camera, place: string, cast: string[], action: string, beat: string, after: 'cut' | 'continue', line?: { who: string, text: string } | null, product?: boolean, sings?: boolean, angle?: import('./set.mjs').Angle, feel?: Record<string, import('./set.mjs').Feel>, by?: string, fx?: import('./montage.mjs').Fx, end?: string }} Shot
  *   angle: de onde a câmera olha; feel: o que cada personagem sente, por id; by: o modelo da nuvem que filma (nenhum: a placa deste PC).
  *   line (Drama curto): quem fala e o quê; product (Anúncio): o produto aparece; sings (Clipe): quem canta canta neste plano.
- *   fx (Anime): o tempo da luta, que muda a pose do quadro e o corte (montage.mjs).
+ *   fx (Anime): o tempo da luta, que muda a pose do quadro e o corte (montage.mjs); end (Anime): o último quadro do plano, em inglês.
  * @typedef {{ title: string, logline: string, genre: string, look: string, cast: Member[], places: Member[], shots: Shot[], studio?: import('./studios.mjs').StudioKind, product?: string, set?: import('./set.mjs').FilmSet }} FilmPlan
  *   studio: nenhum é o Cinema; product: o produto do Anúncio, descrito em inglês
  */
@@ -62,7 +62,7 @@ const SIZE_WORDS = /** @type {Record<ShotSize, string>} */ ({
   over_shoulder: 'over-the-shoulder shot, one person in the foreground out of focus',
 })
 /** O movimento de câmera como o Wan entende (frases curtas e diretas). */
-const CAMERA_WORDS = /** @type {Record<Camera, string>} */ ({
+export const CAMERA_WORDS = /** @type {Record<Camera, string>} */ ({
   static: 'Static locked-off camera on a tripod, no camera movement.',
   push_in: 'The camera slowly pushes in toward the subject.',
   pull_out: 'The camera slowly pulls back, revealing more of the scene.',
@@ -198,6 +198,10 @@ export function craftErrors(shots, kind, people, fight = false) {
   if (kind === 'ad' && shots.length >= 4 && !shots.some(s => s.product && s.size === 'extreme_close')) errors.push('One shot must be an "extreme_close" of the product.')
   if (kind === 'drama' && people > 1 && shots.length >= 4 && !shots.some(s => !s.line && s.cast.length)) errors.push('One shot must have "line": null and show someone reacting in silence.')
   if ((kind === 'anime' || kind === 'clip') && shots.length >= 4 && new Set(shots.map(s => s.place)).size < 2) errors.push('The shots must happen in at least 2 different places.')
+  if (kind === 'anime') {
+    const loose = shots.flatMap((s, i) => (s.end ? [] : [i + 1]))
+    if (loose.length) errors.push(`Shots ${loose.join(', ')}: write "end", the last picture of the shot.`)
+  }
   if (kind === 'anime' && fight) {
     const hits = shots.flatMap((s, i) => (s.fx === 'strike' || s.fx === 'clash' ? [i] : []))
     const strike = shots.findIndex(s => s.fx === 'strike')
@@ -302,12 +306,16 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
     if (known.length > MAX_IN_SHOT) errors.push(`${at}: at most ${MAX_IN_SHOT} characters in one shot.`)
     const action = text(s?.action, 400)
     english(at, 'action', action)
-    /** @type {Pick<Shot, 'line' | 'product' | 'sings' | 'angle' | 'feel' | 'by' | 'fx'>} */
+    /** @type {Pick<Shot, 'line' | 'product' | 'sings' | 'angle' | 'feel' | 'by' | 'fx' | 'end'>} */
     const own = {}
     // Opcionais: valor que não existe vira nenhum, sem gastar outra resposta do modelo.
     if (Object.hasOwn(ANGLES, String(s?.angle)) && s.angle !== 'eye') own.angle = s.angle
     if (isCrew(s?.by)) own.by = s.by
     if (kind === 'anime' && isFx(s?.fx)) own.fx = s.fx
+    if (kind === 'anime' && text(s?.end, 300)) {
+      own.end = text(s.end, 300)
+      english(at, 'end', own.end)
+    }
     if (kind === 'drama') {
       const said = text(s?.line?.text, 240).replace(/["“”«»]/g, '').replace(/^\s*[-–—]\s*/, '')
       own.line = null
@@ -455,6 +463,49 @@ export function withTake(doc, i, take) {
   return { ...doc, frames, odd, clips, takes, ...(same ? {} : { film: undefined }) }
 }
 
+/**
+ * O desenho do fim de cada plano do Anime (`ends`), guardado com o que o fez (endKey): mudou o texto, uma folha, o visual ou o formato, ele
+ * deixa de valer sozinho, e mudar os planos de ordem não o perde. file null: nenhum desenho serviu, e o plano é filmado sem ele.
+ * @typedef {{ plan: FilmPlan, format: FilmFormat, sheets: Record<string, string>, clips: (string | null)[], frames: (string | null)[], ends?: { key: string, file: string | null }[], film?: string }} Ending
+ */
+/** @param {Ending} doc @param {number} i */
+export function endKey(doc, i) {
+  const shot = doc.plan.shots[i]
+  return shot && ending(doc.plan, shot).text ? [doc.format, ...endCast(doc.plan, shot).map(c => doc.sheets[c.id] ?? ''), endText(doc.plan, shot, true)].join('|') : ''
+}
+/** @param {Ending} doc @param {number} i @returns {{ key: string, file: string | null } | undefined} */
+export const endOf = (doc, i) => {
+  const key = endKey(doc, i)
+  return key ? doc.ends?.find(e => e.key === key) : undefined
+}
+/** Guarda o desenho do fim; trocado, o vídeo que ia até o de antes é feito de novo. @template {Ending} D @param {D} doc @param {number} i @param {string | null} file @returns {D} */
+export function withEnd(doc, i, file) {
+  const key = endKey(doc, i)
+  if (!key) return doc
+  const was = endOf(doc, i)
+  const live = new Set(doc.plan.shots.map((_, k) => endKey(doc, k)))
+  const next = { ...doc, ends: [...(doc.ends ?? []).filter(e => e.key !== key && live.has(e.key)), { key, file }] }
+  if (!was || was.file === file) return next
+  const [frames, clips] = [[...doc.frames], [...doc.clips]]
+  clips[i] = null
+  for (let k = i; doc.plan.shots[k]?.after === 'continue' && k + 1 < frames.length; k++) frames[k + 1] = clips[k + 1] = null
+  return { ...next, frames, clips, film: undefined }
+}
+/** O último quadro como um plano, para a conferência do primeiro servir nele. @param {FilmPlan} plan @param {Shot} shot @returns {Shot} */
+export const endShot = (plan, shot) => ({ ...shot, action: ending(plan, shot).text, cast: endCast(plan, shot).map(c => c.id), size: endSize(shot) })
+/** O plano fica fechado do começo ao fim. @param {Shot} shot */
+export const staysTight = shot => shot.cast.length > 0 && shot.camera !== 'pull_out' && (shot.size === 'close' || shot.size === 'extreme_close')
+/**
+ * O enquadramento do último quadro: o que o texto do fim diz, menos num plano fechado, que continua fechado. @param {Shot} shot @returns {ShotSize}
+ */
+function endSize(shot) {
+  const said = shot.end ?? ''
+  if (/\b(macro|extreme close)/i.test(said)) return 'extreme_close'
+  if (staysTight(shot)) return shot.size
+  if (/\bclose[- ]?up\b/i.test(said)) return 'close'
+  return shot.size === 'close' || shot.size === 'extreme_close' ? 'medium' : shot.size
+}
+
 /** Corte onde "continuar" não vale (o último plano, ou o seguinte em outro lugar). @template {{ place: string, after: string }} S @param {S[]} shots */
 export const tidyAfter = shots => shots.map((s, k, all) => (s.after === 'continue' && all[k + 1]?.place !== s.place ? { ...s, after: 'cut' } : s))
 
@@ -519,7 +570,8 @@ export function editShot(doc, i, change) {
   const done = rebuild(next, order, stale, doc.plan.shots)
   // Só a fala mudou (e os segundos, quando ela pede mais): o quadro do plano continua valendo; o vídeo, que diz a fala, não.
   // Quem filma também: a câmera da nuvem parte do mesmo quadro.
-  if (('line' in change || 'by' in change) && Object.keys(change).every(k => k === 'line' || k === 'seconds' || k === 'by') && !(i > 0 && doc.plan.shots[i - 1].after === 'continue')) return { ...done, frames: done.frames.map((f, k) => (k === i ? (doc.frames[k] ?? null) : f)), odd: done.odd.map((o, k) => (k === i ? (doc.odd[k] ?? null) : o)) }
+  // Como o plano termina também: só a filmagem usa.
+  if (('line' in change || 'by' in change || 'end' in change) && Object.keys(change).every(k => k === 'line' || k === 'seconds' || k === 'by' || k === 'end') && !(i > 0 && doc.plan.shots[i - 1].after === 'continue')) return { ...done, frames: done.frames.map((f, k) => (k === i ? (doc.frames[k] ?? null) : f)), odd: done.odd.map((o, k) => (k === i ? (doc.odd[k] ?? null) : o)) }
   return done
 }
 
@@ -597,6 +649,15 @@ const NO_TEXT = 'Constraints: no letters, numbers, logos, watermarks, captions o
 const ANATOMY = 'Natural anatomy: each hand has five fingers, arms, legs and feet are correct and in proportion.'
 
 /**
+ * O acabamento do desenho do Anime, em todo quadro: sem dizer linha, dobra e fundo, o Klein desenhava chapado, como um adesivo (comparado
+ * em 2026-12-23 com o mesmo plano e a mesma seed). Na luta, também a luz dura na borda.
+ */
+const FINISH = 'High budget anime feature film key frame: thin variable-width ink lines, detailed cloth folds, detailed painted background with depth haze.'
+const FIGHT_FINISH = 'High budget anime feature film key frame: thin variable-width ink lines, two tone cel shading with a strong rim light on one side and cool shadow on the other, detailed cloth folds, detailed painted background with depth haze, film grain, dramatic contrast.'
+/** @param {FilmPlan} plan */
+const finishText = plan => (plan.studio !== 'anime' ? '' : plan.shots.some(s => s.fx) ? FIGHT_FINISH : FINISH)
+
+/**
  * A ficha em texto, campo a campo (sem ficha, como os filmes de antes: só a descrição). @param {Member} m @param {Trait[]} keys
  */
 export const describe = (m, keys) => [end(m.look), ...keys.flatMap(k => (m.traits?.[k] ? [`${k} ${end(m.traits[k])}`] : []))].join('; ')
@@ -606,12 +667,13 @@ export const describe = (m, keys) => [end(m.look), ...keys.flatMap(k => (m.trait
  * aparece (o "Soul ID"/"Elements" local).
  * @param {Member} member @param {string} look o visual do filme
  */
-export const castText = (member, look) =>
+export const castText = (member, look, /** @type {import('./studios.mjs').StudioKind | undefined} */ studio = undefined) =>
   [
     `Character reference sheet of one single person: ${describe(member, TRAITS.filter(t => t !== 'movement'))}.`,
     'The same person shown three times side by side: front view, three-quarter view and side profile, full body from head to feet, standing in a relaxed neutral pose, on one plain light gray studio background with even soft light.',
     ANATOMY,
     `Rendering: ${pictureLook(look)}, applied to the person only.`,
+    ...(studio === 'anime' ? [FINISH] : []),
     NO_TEXT,
   ].join(' ')
 
@@ -660,12 +722,68 @@ export function frameText(plan, shot, sheets = false, product = false) {
     cast.length ? ANATOMY : '',
     feelText(plan, shot),
     `Look: ${pictureLook(plan.look)}.`,
+    finishText(plan),
     'A single frame from a movie, one continuous image, not a collage or a reference sheet.',
     product ? LABEL_ONLY : NO_TEXT,
   ]
     .filter(Boolean)
     .join(' ')
 }
+
+/**
+ * O último quadro do plano que dá para desenhar: uma pessoa só. Com os dois lutadores, o Klein trocava quem faz o quê (a espadachim acertava o
+ * golpe e era ela quem caía, com a espada na mão do demônio; 2 de 2 desenhos em 2026-12-23), e quem confere não vê isso. O que o texto diz do
+ * segundo sai; se não sobra uma pose, não há desenho do fim (text vazio).
+ * @param {FilmPlan} plan @param {Shot} shot @returns {{ text: string, cast: Member[] }}
+ */
+function ending(plan, shot) {
+  const said = shot.end ?? ''
+  const cast = shot.cast.flatMap(id => plan.cast.find(c => c.id === id) ?? [])
+  const named = cast.filter(c => said.includes(c.name)).sort((a, b) => said.indexOf(a.name) - said.indexOf(b.name))
+  if (named.length < 2) return named.length || cast.length < 2 ? { text: said, cast: named.length ? named : cast } : { text: '', cast: [] }
+  const [first, second] = named
+  const kept = said.slice(0, said.indexOf(second.name)).replace(/(?:[,;.]|\b(?:and|while|as|with|beside|behind|near|over|under|on|at|to|from|of|against|toward|towards|before|in front of|next to))\s*$/i, '')
+  // Uma preposição solta ("standing over") também diz do segundo: o corte volta até a vírgula, quando há uma depois do primeiro nome.
+  const comma = kept.lastIndexOf(',')
+  const text = comma > kept.indexOf(first.name) && !/[,;.]\s*$/.test(said.slice(0, said.indexOf(second.name))) ? kept.slice(0, comma) : kept.trim()
+  const pose = text.slice(text.indexOf(first.name) + first.name.length).trim().split(/\s+/).filter(Boolean)
+  return pose.length >= 3 ? { text, cast: [first] } : { text: '', cast: [] }
+}
+/** Quem está no último quadro do plano. @param {FilmPlan} plan @param {Shot} shot */
+export const endCast = (plan, shot) => ending(plan, shot).cast
+/**
+ * O texto do último quadro do plano (Anime): feito das folhas, e não do primeiro quadro, que prenderia a pose e a câmera dele.
+ * @param {FilmPlan} plan @param {Shot} shot @param {boolean} [sheets]
+ */
+export function endText(plan, shot, sheets = false) {
+  const place = plan.places.find(p => p.id === shot.place)
+  const cast = endCast(plan, shot)
+  const last = endShot(plan, shot)
+  // Num close, o pedido comum descrevia a roupa inteira e o fim saía da cintura para cima: a câmera se abria até ele (2 de 2, 2026-12-23).
+  const near = { ...last, action: last.action.replace(/^\s*(?:an? )?(?:(?:extreme|tight|wide|medium|full|long|low|high|angle)[\s-]+)*(?:close[\s-]?up|shot)(?:\s+(?:shot|portrait))?\s+(?:of|on)\s+/i, '') }
+  const lead = tightLead(plan, near, cast, false)
+  if (lead) return tightText(plan, near, cast, { lead, place, sheets, product: false })
+  return [
+    `${studioOf(plan.studio).still}. ${end(last.action)}.`,
+    gear(plan.set),
+    place ? `Setting: ${end(place.look)}.` : '',
+    cast.length && !crowded(shot, place) ? `${cast.length === 1 ? 'Exactly one figure' : `Exactly ${cast.length} figures`} in the picture, nobody else.` : '',
+    ...cast.map((c, i) => `${c.name}${sheets ? ` (the person in image ${i + 1})` : ''}: ${describe(c, sheets ? ['hair', 'outfit'] : TRAITS.filter(t => t !== 'movement'))}.`),
+    cast.length ? ANATOMY : '',
+    `Look: ${pictureLook(plan.look)}.`,
+    finishText(plan),
+    'A single frame from a movie, one continuous image, not a collage or a reference sheet.',
+    NO_TEXT,
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+/**
+ * O texto do acabamento (finishStill): quem está no quadro e o desenho, sem as referências, que o Z-Image não vê.
+ * @param {FilmPlan} plan @param {Shot} shot @param {boolean} [last] o último quadro
+ */
+export const polishText = (plan, shot, last = false) =>
+  [`${end((last && ending(plan, shot).text) || shot.action)}.`, ...(last ? endCast(plan, shot) : shot.cast.flatMap(id => plan.cast.find(c => c.id === id) ?? [])).map(c => `${c.name}: ${describe(c, ['face', 'skin', 'eyes', 'hair', 'outfit'])}.`), `Look: ${pictureLook(plan.look)}.`, finishText(plan), NO_TEXT].filter(Boolean).join(' ')
 
 /**
  * O começo do pedido de um plano fechado, ou '' quando ele segue o pedido comum. Com a ficha e a folha de corpo inteiro, "close-up" saía
@@ -704,6 +822,7 @@ function tightText(plan, shot, cast, { lead, place, sheets, product }) {
     feelText(plan, shot),
     place ? `Behind, far away and completely out of focus: ${end(place.look)}.` : '',
     `Look: ${pictureLook(plan.look)}.`,
+    finishText(plan),
     'A single frame from a movie, one continuous image, not a collage or a reference sheet.',
     product ? LABEL_ONLY : NO_TEXT,
   ]
@@ -751,7 +870,7 @@ export function placeCrop(plan, n, sheet) {
 }
 
 /** E como movimento, para quem filma. @type {Record<import('./montage.mjs').Fx, string>} */
-const FX_MOVE = {
+export const FX_MOVE = {
   charge: 'The pose holds and tightens while the light grows and hair and cloth rise.',
   strike: 'One explosive movement at full speed: the blow swings all the way through and lands with a burst of light and debris, then the end pose holds.',
   clash: 'Fast, violent exchange of blows, each one landing with a burst of sparks and pushing the bodies back.',
@@ -771,7 +890,7 @@ const feelText = (plan, shot) =>
     .join(' ')
 
 /** A câmera num plano fechado: sem se afastar nem sair em volta. @type {Partial<Record<Camera, string>>} */
-const TIGHT_CAMERA = { static: CAMERA_WORDS.static, push_in: 'A barely noticeable slow push-in that ends with the whole head still in the picture, from the hair to the chin.', handheld: CAMERA_WORDS.handheld }
+export const TIGHT_CAMERA = { static: CAMERA_WORDS.static, push_in: 'A barely noticeable slow push-in that ends with the whole head still in the picture, from the hair to the chin.', handheld: CAMERA_WORDS.handheld }
 // O jeito de andar da ficha ("fast, jerky steps") fazia o LTX levantar e tirar de cena quem só segurava a mesa: no Drama ele só vai
 // quando a ação é de andar (eval:talk de 2026-12-23, 4 seeds: saía em 8 de 8; sem ele e com a frase de `stays`, em 1 de 4).
 const WALKS = /\b(walk|run|enter|cross(es|ing)? the|approach|chas|rush|strid|climb|danc|arriv|pac(es|ing))/i
@@ -806,6 +925,7 @@ export function motionText(plan, shot) {
     place ? `Setting: ${end(place.look)}. The whole shot stays in this same place: the background and the surroundings never change.` : '',
     CAMERA_WORDS[shot.camera],
     `${SIZE_WORDS[shot.size]}.`,
+    shot.end ? `The shot ends like this: ${end(shot.end)}.` : '',
     shot.product ? 'The product keeps exactly the same shape, colors and label from the first frame to the last.' : '',
     `${end(plan.look)}, ${studioOf(plan.studio).motion}.`,
   ]
@@ -862,6 +982,33 @@ export function stillPrompt({ text: ask, encoder, seed, width, height, refs }) {
     ...kleinSample({ seed, width, height, positive: 'text', negative: 'none' }),
     save: { class_type: 'SaveImage', inputs: { images: ['decode', 0], filename_prefix: 'Frames_director' } },
   }
+}
+
+/** Os arquivos do acabamento: os do Z-Image Turbo, que quase todo PC com o app já tem. Nada é baixado por ele. */
+export const FINISH_MODELS = ['z_image_turbo_int8_convrot.safetensors', 'z_image_turbo_nvfp4.safetensors', 'z_image_turbo_bf16.safetensors']
+export const FINISH_ENCODERS = ['qwen_3_4b_fp8_mixed.safetensors', 'qwen_3_4b.safetensors', 'qwen_3_4b_fp4_mixed.safetensors']
+export const FINISH_VAE = 'ae.safetensors'
+/**
+ * O segundo passe do quadro do Anime: o Z-Image Turbo redesenha por cima do Klein com pouca força. Com 0,3 a 0,35 o traço, a luz e as
+ * dobras ficam de filme e a roupa não muda; com 0,5 ele já trocava luvas e cinto (2026-12-23). A seed é fixa: com a versão nvfp4, uma
+ * das seeds deixava um ponto no canto, e com esta não.
+ * @param {Prompt} graph o pedido de stillPrompt @param {{ text: string, model: string, encoder: string }} p @returns {Prompt}
+ */
+export function finishStill(graph, { text: ask, model, encoder }) {
+  const node = (/** @type {string} */ class_type, /** @type {Record<string, unknown>} */ inputs) => ({ class_type, inputs })
+  return /** @type {Prompt} */ ({
+    ...graph,
+    finClip: node('CLIPLoader', { clip_name: encoder, type: 'lumina2', device: 'default' }),
+    finVae: node('VAELoader', { vae_name: FINISH_VAE }),
+    finModel: node('UNETLoader', { unet_name: model, weight_dtype: 'default' }),
+    finShift: node('ModelSamplingAuraFlow', { model: ['finModel', 0], shift: 3 }),
+    finText: node('CLIPTextEncode', { clip: ['finClip', 0], text: ask }),
+    finNone: node('ConditioningZeroOut', { conditioning: ['finText', 0] }),
+    finIn: node('VAEEncode', { pixels: graph.save.inputs.images, vae: ['finVae', 0] }),
+    finPass: node('KSampler', { model: ['finShift', 0], positive: ['finText', 0], negative: ['finNone', 0], latent_image: ['finIn', 0], seed: 9, steps: 12, cfg: 1, sampler_name: 'res_multistep', scheduler: 'simple', denoise: 0.3 }),
+    finOut: node('VAEDecode', { samples: ['finPass', 0], vae: ['finVae', 0] }),
+    save: { ...graph.save, inputs: { ...graph.save.inputs, images: ['finOut', 0] } },
+  })
 }
 
 /** A folha do personagem sai deitada (três vistas lado a lado), perto de 1 megapixel. */

@@ -1976,5 +1976,11 @@
   "Choosing another drawing removes the video of this shot.": "选择其他画面会移除这个镜头的视频。",
   "Who checks the Studio frames": "谁来检查 Studio 的画面",
   "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "在我们的测试中，它找出的多余人物、手和武器是 Qwen3-VL 8B 的两倍，影片里留下的坏画面更少。它不写文本。",
-  "Your computer can film this studio with a better model: cleaner bodies and blows, in less time ({0}).": "你的电脑可以用更好的模型拍摄这个工作室：人物和打击更清晰，用时更短（{0}）。"
+  "Your computer can film this studio with a better model: cleaner bodies and blows, in less time ({0}).": "你的电脑可以用更好的模型拍摄这个工作室：人物和打击更清晰，用时更短（{0}）。",
+  "How the shot ends": "镜头如何结束",
+  "The last picture of shot {0}": "镜头 {0} 的最后画面",
+  "Redo the ending": "重做结尾",
+  "The shot is filmed from its first frame to this picture.": "镜头会从第一帧拍到这个画面。",
+  "Director: end of shot {0}": "导演：镜头 {0} 的结尾",
+  "Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).": "你的电脑可以用更好的模型拍摄这个工作室：真正的动作、稳定的服装，每个镜头约 3 分钟（{0}）。"
 }
