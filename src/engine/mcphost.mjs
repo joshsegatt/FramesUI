@@ -181,7 +181,7 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
         type: 'object',
         properties: {
           query: { type: 'string', maxLength: 200 },
-          kind: { enum: ['image', 'video'] },
+          kind: { enum: ['image', 'video', 'audio'] },
           favorites: { type: 'boolean' },
           limit: { type: 'integer', minimum: 1, maximum: 50 },
           offset: { type: 'integer', minimum: 0 },

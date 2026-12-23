@@ -45,7 +45,7 @@ test('CLI: uso errado diz o que está errado', () => {
   wrong(['image', 'x', '--seed', '-1'], /--seed/)
   wrong(['upscale', 'a.png', '--factor', '3'], /--factor must be 2 or 4/)
   wrong(['video', 'x', '--seconds', '9'], /--seconds must be from 2 to 5/)
-  wrong(['history', '--kind', 'audio'], /--kind must be image or video/)
+  wrong(['history', '--kind', 'song'], /--kind must be image, video or audio/)
   wrong(['image', 'x', '--steps', '9'], /Unknown option '--steps'/)
   wrong(['models', 'extra'], /Too many arguments/)
   for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) wrong([name], /Unknown command/)

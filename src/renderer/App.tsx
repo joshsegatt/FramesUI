@@ -48,6 +48,7 @@ import { Editor, grayToAlpha, paintPng, type SelectWhat, type Stroke } from './E
 import { Mark3D } from './Mark3D'
 import { NavIcon, type NavIconName } from './NavIcon'
 import { Batch } from './Batch'
+import { SoundPage } from './Sound'
 import { Showcase } from './Showcase'
 import { Templates } from './Templates'
 import { Extensions } from './Extensions'
@@ -79,7 +80,7 @@ import { FileButton } from './FileButton'
 import { Loras } from './Loras'
 import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BatchView, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, GuideFiles, GuideSource, Light, LightFrom, LoraPick, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
-type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'batch' | 'director' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
+type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'sound' | 'batch' | 'director' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
 const FORMATS = [
   { key: '16:9', label: msg('Widescreen'), w: 18, h: 10, size: [1344, 768] },
@@ -151,7 +152,7 @@ function useNarrow() {
 // Nome de uma miniatura para o leitor de tela: começo do texto e quando foi gerada (várias têm o mesmo texto).
 const thumbName = (e: Entry) => {
   const d = new Date(e.at)
-  const what = e.prompt.slice(0, 60) || (e.kind === 'video' ? tr('Video') : tr('Image'))
+  const what = e.prompt.slice(0, 60) || (e.kind === 'video' ? tr('Video') : e.kind === 'audio' ? tr('Audio') : tr('Image'))
   if (!e.at || Number.isNaN(d.getTime())) return what // entrada antiga sem data
   const today = d.toDateString() === new Date().toDateString()
   const time = { hour: '2-digit', minute: '2-digit', second: '2-digit' } as const
@@ -394,6 +395,8 @@ export function App() {
   const [langSetting, setLangSetting] = useState(window.api.lang.setting)
   // Ampliar: o modelo dele, a comparação com a original e a foto do PC aberta no palco.
   const [upscaler, setUpscaler] = useState<UpscaleInfo | null>(null)
+  /** A música aberta pelo Histórico, na página Som. */
+  const [soundOpen, setSoundOpen] = useState<Entry | null>(null)
   const goRef = useRef<(next: View) => void>(() => {})
   /** O lote rodando (página Lote), para a conta na lateral. */
   const [batchCount, setBatchCount] = useState('')
@@ -491,7 +494,7 @@ export function App() {
   const [opening, setOpening] = useState(true)
   // Indo para a Lixeira: sai da tela já (o último da aba não pode voltar como "o mais novo" enquanto o arquivo ainda está lá).
   const [trashing, setTrashing] = useState<string[]>([])
-  const current = (isVideo ? shown.video : shown.image) ?? (appActive || opening ? null : (history.find(e => (e.kind === 'video') === isVideo && !trashing.includes(e.file)) ?? null))
+  const current = (isVideo ? shown.video : shown.image) ?? (appActive || opening ? null : (history.find(e => (isVideo ? e.kind === 'video' : !e.kind) && !trashing.includes(e.file)) ?? null))
   // O Editar aberto tem o seu próprio Ctrl+Z (a pintura): as versões só andam com ele fechado.
   const versions = useMemo(() => (current && !isVideo ? versionsOf(history, current.file) : null), [current, isVideo, history])
   // Imagem parada: as ferramentas de imagem (Editar, Ampliar, Remover fundo, Referência, Copiar) não valem para vídeo nem GIF.
@@ -1586,6 +1589,11 @@ export function App() {
 
   /** stay: mostra o resultado sem trocar de tela (a pessoa já foi para outra depois do clique). */
   const open = (entry: Entry, stay = false) => {
+    if (entry.kind === 'audio') {
+      setSoundOpen({ ...entry })
+      if (!stay) go('sound')
+      return
+    }
     setLineupOpen(false)
     setError('') // o erro de antes era de outro resultado
     setAway(a => awayFrom(a, entry.kind === 'video' ? 'video' : 'image'))
@@ -2420,6 +2428,7 @@ export function App() {
             go('agent')
           })}
           {nav('carousel', tr('Carousel'), 'carousel')}
+          {nav('sound', tr('Sound'), 'sound')}
           {nav('batch', tr('Batch'), 'batch', undefined, undefined, batchCount)}
           {nav('templates', tr('Templates'), 'templates')}
           {/* Rótulo de grupo, não título: o título da tela vem primeiro para quem navega pelos títulos. */}
@@ -2726,6 +2735,21 @@ export function App() {
             }}
             onDownloadKlein={() => editor && window.api.download(editor.template, true).catch(err => setError(message(err)))}
           />
+        ) : view === 'sound' ? (
+          <SoundPage
+            history={history}
+            runs={runs}
+            engine={status?.engine ?? 'on'}
+            downloads={modelDl}
+            opened={soundOpen}
+            enqueue={run => setRuns(list => [...list, run])}
+            leave={leave}
+            onResults={entries => {
+              addSaved(entries)
+              setAnnounce(entries[0]?.kind === 'audio' ? tr('Done: song made.') : tr('Done: video generated.'))
+            }}
+            onOpenVideo={open}
+          />
         ) : view === 'batch' ? (
           <Batch upscaler={upscaler} cutter={cutter} editor={editor} downloads={modelDl} />
         ) : view === 'director' ? (
@@ -2979,7 +3003,7 @@ export function App() {
               ) : current ? (
                 <figure className="result" key={current.file}>
                   {current.kind === 'video' ? (
-                    <video src={src(current)} controls autoPlay loop muted playsInline aria-label={current.prompt} />
+                    <video src={src(current)} controls autoPlay loop muted={current.tool !== 'speak'} playsInline aria-label={current.prompt} />
                   ) : peek && current.tool && current.startImage ? (
                     // Segurando \: a original no lugar do resultado, para ver o que mudou num piscar (também com a comparação aberta).
                     <img src={inputSrc(current.startImage)} alt={`${tr('Original')}: ${current.prompt}`} data-peek />
@@ -3072,7 +3096,7 @@ export function App() {
                             {tr('Back to comparison')}
                           </button>
                         )}
-                        {current.tool && current.tool !== 'expand' && current.startImage && (
+                        {current.tool && current.tool !== 'expand' && current.tool !== 'speak' && current.startImage && (
                           <button className="btn small" aria-pressed={comparing} onClick={() => setComparing(c => !c)} title={tr('Hold \\ to see the original')}>
                             <Icon size={15}>{icons.compare}</Icon>
                             {tr('Compare')}

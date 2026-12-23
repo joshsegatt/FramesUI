@@ -1,5 +1,5 @@
 // Histórico e Favoritos: todas as gerações, com busca. A lista entra aos poucos conforme a rolagem, para milhares continuarem leves.
-import { CheckIcon } from '@phosphor-icons/react'
+import { CheckIcon, MusicNotesIcon } from '@phosphor-icons/react'
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { modelName } from './fit'
 import { Mark3D } from './Mark3D'
@@ -24,7 +24,9 @@ export const facts = (e: Entry) =>
     e.tool === 'loop' && tr('animated, no sound'),
     e.tool === 'expand' && tr('expanded'),
     e.tool === 'relight' && (e.light?.name ? tr('light: {0}', lightLabel(e.light.name)) : tr('new light')),
-    `${e.width}×${e.height}`,
+    e.tool === 'speak' && tr('talking photo'),
+    e.width > 0 && `${e.width}×${e.height}`,
+    e.kind === 'audio' && e.duration && tr('{0}s of audio', e.duration),
     e.kind === 'video' && e.duration && tr('{0}s of video', e.duration),
     e.steps && tr('{0} steps', e.steps),
     // Seed só onde ela muda o resultado (o Real-ESRGAN e o recorte não sorteiam nada).
@@ -37,6 +39,12 @@ export const facts = (e: Entry) =>
 /** Miniatura de uma geração: vídeo toca ao passar o mouse. */
 export function Thumb({ e, style }: { e: Entry; style?: CSSProperties }) {
   // Ampliada tem dezenas de megapixels: a miniatura usa a original.
+  if (e.kind === 'audio')
+    return (
+      <span className="thumb-audio" style={style}>
+        <MusicNotesIcon size={34} aria-hidden="true" />
+      </span>
+    )
   if (e.kind !== 'video') return <img src={e.tool === 'upscale' && e.startImage ? inputSrc(e.startImage) : src(e)} alt="" loading="lazy" style={style} />
   return (
     <video
@@ -56,7 +64,7 @@ export function Thumb({ e, style }: { e: Entry; style?: CSSProperties }) {
 }
 
 const PAGE = 60
-const KINDS: [Kind, string][] = [['all', msg('All types')], ['image', msg('Images')], ['video', msg('Videos')], ['animation', msg('GIFs')], ['edited', msg('Edits')]]
+const KINDS: [Kind, string][] = [['all', msg('All types')], ['image', msg('Images')], ['video', msg('Videos')], ['audio', msg('Audio')], ['animation', msg('GIFs')], ['edited', msg('Edits')]]
 const WHENS: [When, string][] = [['all', msg('Any date')], ['today', msg('Today')], ['week', msg('Last 7 days')], ['month', msg('Last 30 days')]]
 
 /** Apaga: manda para a Lixeira e conta quantos já foram; step devolve false para parar. */

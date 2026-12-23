@@ -85,6 +85,13 @@ const DRAW = {
       <path className="dot" d="M10.6 21h.01M12.1 21h.01M13.6 21h.01" />
     </>
   ),
+  sound: (
+    <>
+      <path className="soft line" d="M9.2 17.4V6.2l9.6-2v11" />
+      <circle cx="6.8" cy="17.4" r="2.4" />
+      <circle className="spark" cx="16.4" cy="15.2" r="2.4" />
+    </>
+  ),
   batch: (
     <>
       <path className="soft line" d="M3.9 9.6v7.6a2.3 2.3 0 0 0 2.3 2.3h11.6a2.3 2.3 0 0 0 2.3-2.3V9.6a2.3 2.3 0 0 0-2.3-2.3h-5.2l-1.9-2.2a1.8 1.8 0 0 0-1.4-.6H6.2a2.3 2.3 0 0 0-2.3 2.3Z" />

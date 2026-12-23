@@ -67,9 +67,11 @@ export interface Entry {
   seconds: number
   at: number
   fav?: boolean
-  kind?: 'video'
+  kind?: 'video' | 'audio'
+  /** Letra da música (kind audio). */
+  lyrics?: string
   /** Feita por uma ferramenta a partir de startImage (não de um texto): sem variação nem configurações. */
-  tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop'
+  tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop' | 'speak'
   /** Fundo novo de um recorte: cor, a foto desfocada ou uma cena descrita. */
   backdrop?: { kind: Backdrop; color?: string; text?: string; english?: string }
   /** Expandir: o formato e o que a pessoa pediu para a área nova (english: o que foi ao modelo). */
@@ -364,6 +366,11 @@ export interface BatchView {
   now: string
   each: number | null
   last: { name: string; src: string } | null
+}
+/** Página Som: o modelo da foto que fala e o da música (null: não veio com o motor). */
+export interface SoundStatus {
+  speak: ToolInfo | null
+  music: ToolInfo | null
 }
 export interface ToolInfo {
   template: string
@@ -670,6 +677,11 @@ declare global {
       guideMap(input: { kind: ControlKind; draft?: boolean } & GuideSource): Promise<{ image: string; map: Uint8Array | null }>
       /** Máscara (PNG cinza, branco onde selecionou) do assunto, do fundo ou do objeto num ponto (x e y de 0 a 1). */
       select(input: { file?: string; image?: Uint8Array; width?: number; height?: number; what: 'subject' | 'background' | 'point'; x?: number; y?: number }): Promise<Uint8Array>
+      soundStatus(): Promise<SoundStatus>
+      /** Envia um áudio e devolve o nome dele no motor. */
+      uploadAudio(bytes: Uint8Array): Promise<string>
+      speak(run: string, input: ({ file: string } | { image: Uint8Array; name: string }) & { audioName?: string; audioFile?: string; start: number; seconds: number; prompt: string; format: string; quality: 'draft' | 'full'; seed?: number }): Promise<Entry>
+      music(run: string, input: { style: string; lyrics: string; seconds: number; bpm?: number; key?: string; language?: string; seed?: number }): Promise<Entry>
       upscale(run: string, input: { factor: 2 | 4; engine?: 'seedvr2' | 'gan' } & ToolSource): Promise<Entry>
       cutout(run: string, input: ToolSource): Promise<Entry>
   expand(run: string, input: (ToolSource & { format: ExpandFormat; text: string; anchor?: ExpandAnchor }) | { again: string }): Promise<Entry>

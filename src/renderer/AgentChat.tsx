@@ -710,7 +710,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         />
         <div className="composer-row">
           {/* Anexar: uma imagem do Histórico vira a imagem em que o agente trabalha. */}
-          <button type="button" ref={attach} className="agent-ctl agent-attach" popoverTarget="agent-attach" onClick={() => setRecent(history.filter(e => e.tool !== 'loop').slice(0, 12))}>
+          <button type="button" ref={attach} className="agent-ctl agent-attach" popoverTarget="agent-attach" onClick={() => setRecent(history.filter(e => e.tool !== 'loop' && e.kind !== 'audio').slice(0, 12))}>
             <PlusIcon size={18} />
             {tr('Attach')}
           </button>
