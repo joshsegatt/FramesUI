@@ -6,7 +6,7 @@ description: Change part of an image by saying what you want in FramesUI, with o
 
 Open a result or a photo of yours, say what should change, and only that changes.
 
-<Clip src="/media/en/edit.mp4" poster="/media/en/edited.jpg" label="Painting the place and asking for a sign, in real time, on an RX 9070." />
+<Clip src="/media/en/edit.mp4" poster="/media/en/edited.jpg" label="Painting the place and asking for a scarf, in real time, on an RTX 5070 Ti." />
 
 ## How to do it
 

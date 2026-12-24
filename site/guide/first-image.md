@@ -6,7 +6,7 @@ description: Download a model with one click, write what you want to see and gen
 
 Write what you want to see and click **Generate image**. The only thing missing the first time is a model, and FramesUI suggests one that fits your card.
 
-<Clip src="/media/en/generate.mp4" poster="/media/en/result.jpg" label="From the text to the image, in real time, on an RX 9070." />
+<Clip src="/media/en/generate.mp4" poster="/media/en/result.jpg" label="From the text to the image, in real time, on an RTX 5070 Ti." />
 
 ## 1. Get a model
 
