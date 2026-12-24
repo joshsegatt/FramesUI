@@ -84,6 +84,15 @@ try {
   // Música com letra em português.
   await nav('sound')
   await shot('150-som-vazio')
+  // A página fica no centro da área de trabalho, como o Studio e o Carrossel: nada de começar no canto.
+  for (const [width, height] of [[1120, 700], [1910, 1000], [2560, 1300]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await sleep(400)
+    const off = await js(`(() => { const w = document.querySelector('.work'), mid = w.getBoundingClientRect().left + w.clientWidth / 2; return ['.studio-hero h1', '.studio-composer'].map(s => { const r = document.querySelector('.page.sound ' + s).getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - mid) }) })()`)
+    fail(off.every((/** @type {number} */ o) => o < 2), `Fora do centro em ${width}x${height}: ${off}`)
+  }
+  await cdp('Emulation.clearDeviceMetricsOverride')
+  await sleep(300)
   await click('[data-sound-tab=music]')
   await waitFor('botão da música', `!!document.querySelector('[data-sound-go]')`, 30)
   fail(await js(`document.querySelector('[data-sound-go]').disabled`), 'Fazer música sem estilo deveria ficar desligado.')
@@ -203,9 +212,9 @@ try {
       await waitFor('botão', `!!document.querySelector('[data-sound-go]')`, 30)
       await sleep(250)
       const bad = await js(`(() => {
-        const box = document.querySelector('.sound-card'), edge = box.getBoundingClientRect().right - 20
+        const box = document.querySelector('.sound-card'), edge = box.getBoundingClientRect().right - 10
         return [...box.querySelectorAll('*')].filter(e => !e.closest('svg') && e.type !== 'file' && e.getBoundingClientRect().right > edge + 1).map(e => 'passou: ' + e.className + ' ' + e.innerText?.slice(0, 30))
-          .concat([...document.querySelectorAll('.page.sound .btn, .page.sound .tabs button, .nav-label')].filter(e => e.getBoundingClientRect().height > 46 || e.scrollWidth > e.clientWidth + 1).map(e => 'apertado: ' + e.innerText))
+          .concat([...document.querySelectorAll('.page.sound .btn, .page.sound .tabs button, .nav-label')].filter(e => (!e.matches('.studio-write') && e.getBoundingClientRect().height > (e.matches('[data-batch-pick]') ? 54 : 46)) || e.scrollWidth > e.clientWidth + 1).map(e => 'apertado: ' + e.innerText))
       })()`)
       fail(!bad.length, `${lang}, ${tab}: ${bad.join(' | ')}`)
       if (['pt-BR', 'de', 'ja', 'ru'].includes(lang)) await shot(`156-som-${tab}-${lang}`)

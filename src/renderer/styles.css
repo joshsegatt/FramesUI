@@ -2302,7 +2302,7 @@ button.reading[data-on] svg {
   padding: 0;
   min-width: 0;
 }
-.field > span,
+.field > span:not(.sr-only),
 .field > legend,
 .field .sub {
   display: flex;

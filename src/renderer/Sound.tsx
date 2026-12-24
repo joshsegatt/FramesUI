@@ -1,6 +1,6 @@
 // Som: a pessoa de uma foto fala ou canta um áudio, com a boca acompanhando (src/engine/speak.mjs), e música nova a partir do estilo e
 // da letra (src/engine/music.mjs). O que a pessoa montou fica fora do componente: sair da página não perde a foto nem a letra.
-import { MusicNotesIcon, PauseIcon, PlayIcon, UploadSimpleIcon, UserSoundIcon } from '@phosphor-icons/react'
+import { DownloadSimpleIcon, ImageIcon, MusicNotesIcon, PauseIcon, PlayIcon, UploadSimpleIcon, UserSoundIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react'
 import { downloadText } from '../engine/speed.mjs'
 import { msg, num, tr } from '../i18n.mjs'
@@ -8,7 +8,28 @@ import { FileButton } from './FileButton'
 import { src } from './Gallery'
 import { newRun, runShare, runState, type Run } from './queue'
 import { size } from './fit'
+import { Hero, Reel } from './Stage'
+import { useLoops } from './StudioKit'
+import clip from './assets/studio/card-clip.mp4'
+import clipImg from './assets/studio/card-clip.jpg'
+import street from './assets/studio/card-drama.mp4'
+import streetImg from './assets/studio/card-drama.jpg'
+import letter from './assets/studio/drama.mp4'
+import letterImg from './assets/studio/drama.jpg'
+import rain from './assets/vitrine/chuva.mp4'
+import rainImg from './assets/vitrine/chuva.jpg'
+import silk from './assets/vitrine/seda.mp4'
+import silkImg from './assets/vitrine/seda.jpg'
 import type { Downloading, Entry, SoundStatus } from './frames'
+
+// Cenas com gente, feitas no próprio app (origem em assets/studio e assets/vitrine).
+const REEL = [
+  { video: silk, image: silkImg },
+  { video: street, image: streetImg },
+  { video: clip, image: clipImg },
+  { video: letter, image: letterImg },
+  { video: rain, image: rainImg },
+]
 
 const message = (err: unknown) => String(err instanceof Error ? err.message : err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 /** O mesmo teto do motor (SPEAK_SECONDS em speak.mjs). */
@@ -47,6 +68,8 @@ const work = {
   lyrics: '',
   seconds: 60,
   language: '',
+  /** O resultado aberto no palco; vazio, o palco mostra a vitrine. */
+  pick: '',
 }
 
 /** Duração e volume do áudio, lidos dele mesmo. */
@@ -148,8 +171,13 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
   const [status, setStatus] = useState<SoundStatus | null>(null)
   const [error, setError] = useState('')
   const [reading, setReading] = useState(false)
-  const [pick, setPick] = useState<string | null>(null)
   const trial = useRef<HTMLAudioElement>(null)
+  const loops = useLoops<HTMLDivElement>()
+  const top = useRef<HTMLElement>(null)
+  const show = (file: string) => {
+    set({ pick: file })
+    top.current?.scrollIntoView({ block: 'start' })
+  }
 
   const names = [status?.speak?.template, status?.music?.template].join()
   useEffect(() => {
@@ -167,14 +195,13 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
   }, [names])
   useEffect(() => {
     if (!opened) return
-    set({ tab: 'music' })
-    setPick(opened.file)
+    set({ tab: 'music', pick: opened.file })
   }, [opened])
 
   const songs = history.filter(e => e.kind === 'audio')
   const talks = history.filter(e => e.tool === 'speak')
   const results = w.tab === 'music' ? songs : talks
-  const shown = results.find(e => e.file === pick) ?? results[0] ?? null
+  const shown = results.find(e => e.file === w.pick) ?? null
   const info = w.tab === 'music' ? status?.music : status?.speak
   const dl = info ? downloads[info.template] : undefined
   const mine = runs.filter(r => r.id.startsWith(`sound-${w.tab}-`))
@@ -232,7 +259,7 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
     try {
       const e = await call(run)
       onResults([e])
-      setPick(e.file)
+      set({ pick: e.file })
     } catch (err) {
       setError(message(err))
     } finally {
@@ -268,41 +295,113 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
   }
 
   const formats = ['9:16', '1:1', '16:9']
+  const go = !status ? (
+    <span />
+  ) : !info ? (
+    <p className="muted sound-none">{tr('This tool did not come with the installed engine.')}</p>
+  ) : info.missing ? (
+    dl ? (
+      <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', w.tab === 'talk' ? tr('Talking photo') : tr('Music'))} aria-valuemin={0} aria-valuemax={100} aria-valuenow={dl.pct}>
+        <span>{downloadText(dl)}</span>
+        <i style={{ width: `${dl.pct}%` }} />
+        <button className="btn small" onClick={() => void window.api.cancelDownload(info.template)}>
+          {tr('Cancel')}
+        </button>
+      </div>
+    ) : (
+      <button className="btn studio-write" onClick={() => void window.api.download(info.template, true).catch(err => setError(message(err)))} data-sound-download>
+        <DownloadSimpleIcon size={18} aria-hidden="true" />
+        {tr('Download the model · {0}', size(info.size))}
+      </button>
+    )
+  ) : (
+    <button className="btn primary studio-write" disabled={w.tab === 'talk' ? !w.photo || !s || reading : !w.style.trim()} onClick={() => void (w.tab === 'talk' ? talk() : sing())} data-sound-go>
+      {w.tab === 'talk' ? <UserSoundIcon size={18} weight="fill" aria-hidden="true" /> : <MusicNotesIcon size={18} weight="fill" aria-hidden="true" />}
+      {w.tab === 'talk' ? tr('Make the video') : tr('Make the song')}
+    </button>
+  )
   return (
-    <div className="page sound" data-sound={w.tab} onDragOver={e => e.preventDefault()} onDrop={onDrop}>
-      <header>
-        <h1>{tr('Sound')}</h1>
-        <div className="tabs slide" role="group" aria-label={tr('Sound')} style={{ '--i': w.tab === 'talk' ? 0 : 1, '--n': 2 } as CSSProperties}>
-          <button aria-pressed={w.tab === 'talk'} onClick={() => set({ tab: 'talk' })} data-sound-tab="talk">
-            {tr('Talking photo')}
-          </button>
-          <button aria-pressed={w.tab === 'music'} onClick={() => set({ tab: 'music' })} data-sound-tab="music">
-            {tr('Music')}
-          </button>
-        </div>
-      </header>
-      <p className="muted">{w.tab === 'talk' ? tr('A photo and an audio become a video: the person speaks or sings it, with the lips following.') : tr('Describe the style, write the lyrics, and the song is made on your computer.')}</p>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="sound-cols">
-        <section className="sound-card" aria-label={w.tab === 'talk' ? tr('Talking photo') : tr('Music')}>
-          {w.tab === 'talk' ? (
-            <>
-              <div className="sound-photo">
-                {w.photo ? <img src={w.photo.url} alt={w.photo.name} /> : <UserSoundIcon size={36} aria-hidden="true" />}
-                <div>
-                  <h2>{tr('The person')}</h2>
-                  <p className="muted">{w.photo ? w.photo.name : tr('A clear face, looking at the camera, works best. Use photos of people who agreed to it.')}</p>
-                  <FileButton className="btn small" onFile={f => void takePhoto(f)}>
-                    {w.photo ? tr('Change photo') : tr('Choose photo')}
-                  </FileButton>
+    <div className="page stage-page sound" data-sound={w.tab} ref={loops} onDragOver={e => e.preventDefault()} onDrop={onDrop}>
+      <div className="studio">
+        <header className="studio-stage" ref={top}>
+          {shown || mine.length ? (
+            <section className="sound-stage" aria-label={tr('Result')}>
+              <h1 className="sr-only">{tr('Sound')}</h1>
+          {mine.map(r => {
+            const state = runState(runs, r, engine, 0)
+            return (
+              <div key={r.id} className="sound-run" data-sound-run>
+                <p role="status">
+                  <span className="spinner" aria-hidden="true" />
+                  <b>{state.title}</b> <span>{state.detail}</span>
+                </p>
+                <div className="batch-bar">
+                  <i style={{ width: `${(runShare(r)?.total ?? 0) * 100}%` }} />
                 </div>
+                <button className="btn small" onClick={() => void window.api.cancel(r.id)}>
+                  {tr('Cancel')}
+                </button>
               </div>
-              <div className="sound-audio">
-                <h2>{tr('The voice or the song')}</h2>
+            )
+          })}
+              {shown && (
+            <figure data-sound-result={shown.file}>
+              {shown.kind === 'audio' ? <Player key={shown.file} entry={shown} /> : <video key={shown.file} src={src(shown)} controls loop playsInline aria-label={shown.prompt} />}
+              <figcaption>
+                <b>{shown.prompt}</b>
+                {shown.lyrics && <p className="sound-lyrics">{shown.lyrics}</p>}
+                {shown.kind === 'audio' ? (
+                  <button className="btn small" onClick={() => void takeSong(shown)} data-use-song>
+                    <UserSoundIcon size={16} aria-hidden="true" />
+                    {tr('Use in Talking photo')}
+                  </button>
+                ) : (
+                  <button className="btn small" onClick={() => onOpenVideo(shown)}>
+                    {tr('Open in Video')}
+                  </button>
+                )}
+              </figcaption>
+            </figure>
+              )}
+            </section>
+          ) : (
+            <>
+              <Reel scenes={REEL} />
+              <Hero name={tr('Sound')} title={w.tab === 'talk' ? tr('Give your photo a voice') : tr('From lyrics to a song')}>
+                {w.tab === 'talk' ? tr('A photo and an audio become a video: the person speaks or sings it, with the lips following.') : tr('Describe the style, write the lyrics, and the song is made on your computer.')}
+              </Hero>
+            </>
+          )}
+          <div className="tabs slide sound-tabs" role="group" aria-label={tr('Sound')} style={{ '--i': w.tab === 'talk' ? 0 : 1, '--n': 2 } as CSSProperties}>
+            <button aria-pressed={w.tab === 'talk'} onClick={() => set({ tab: 'talk' })} data-sound-tab="talk">
+              {tr('Talking photo')}
+            </button>
+            <button aria-pressed={w.tab === 'music'} onClick={() => set({ tab: 'music' })} data-sound-tab="music">
+              {tr('Music')}
+            </button>
+          </div>
+          <section className="studio-composer sound-card" aria-label={w.tab === 'talk' ? tr('Talking photo') : tr('Music')}>
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            {w.tab === 'talk' ? (
+              <>
+                <div className="sound-slots">
+                  <div className="sound-photo">
+                    {w.photo ? <img src={w.photo.url} alt={w.photo.name} /> : <UserSoundIcon size={32} aria-hidden="true" />}
+                    <div>
+                      <h2>{tr('The person')}</h2>
+                      <p className={w.photo ? 'muted sound-file' : 'muted'}>{w.photo ? w.photo.name : tr('A clear face, looking at the camera, works best. Use photos of people who agreed to it.')}</p>
+                      <FileButton className="btn small" onFile={f => void takePhoto(f)}>
+                        <ImageIcon size={16} aria-hidden="true" />
+                        {w.photo ? tr('Change photo') : tr('Choose photo')}
+                      </FileButton>
+                    </div>
+                  </div>
+                  <div className="sound-audio">
+                    <h2>{tr('The voice or the song')}</h2>
                 {s ? (
                   <>
                     <p className="muted sound-name">
@@ -360,149 +459,105 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
                   )}
                   {reading && <span className="spinner" role="status" aria-label={tr('Reading the audio')} />}
                 </div>
-              </div>
-              <label className="field">
-                <span>{tr('Scene and mood (optional)')}</span>
-                <textarea rows={2} maxLength={2000} value={w.scene} onChange={e => set({ scene: e.target.value })} placeholder={tr('Example: a singer on a small stage, warm lights, she sings with emotion')} data-scene />
-              </label>
-              <div className="sound-row">
-                <div className="tabs slide" role="group" aria-label={tr('Format')} style={{ '--i': formats.indexOf(w.format), '--n': 3 } as CSSProperties}>
-                  {formats.map(f => (
-                    <button key={f} aria-pressed={w.format === f} onClick={() => set({ format: f })} data-format={f}>
-                      {f}
+                  </div>
+                </div>
+                <div className="studio-composer-main">
+                  <label className="field">
+                    <span className="sr-only">{tr('Scene and mood (optional)')}</span>
+                    <textarea rows={3} maxLength={2000} value={w.scene} onChange={e => set({ scene: e.target.value })} placeholder={`${tr('Scene and mood (optional)')}. ${tr('Example: a singer on a small stage, warm lights, she sings with emotion')}`} data-scene />
+                  </label>
+                  {go}
+                </div>
+                <div className="studio-composer-foot">
+                  <div className="tabs slide" role="group" aria-label={tr('Format')} style={{ '--i': formats.indexOf(w.format), '--n': 3 } as CSSProperties}>
+                    {formats.map(f => (
+                      <button key={f} aria-pressed={w.format === f} onClick={() => set({ format: f })} data-format={f}>
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="tabs slide" role="group" aria-label={tr('Quality')} style={{ '--i': w.quality === 'full' ? 1 : 0, '--n': 2 } as CSSProperties}>
+                    <button aria-pressed={w.quality === 'draft'} onClick={() => set({ quality: 'draft' })} data-quality="draft">
+                      {tr('Draft')}
+                    </button>
+                    <button aria-pressed={w.quality === 'full'} onClick={() => set({ quality: 'full' })} data-quality="full">
+                      {tr('Full')}
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="sound-row" role="group" aria-label={tr('Style ideas')}>
+                  {STYLES.map(([name, text]) => (
+                    <button key={name} className="btn small" aria-pressed={w.style === text} onClick={() => set({ style: text })}>
+                      {tr(name)}
                     </button>
                   ))}
                 </div>
-                <div className="tabs slide" role="group" aria-label={tr('Quality')} style={{ '--i': w.quality === 'full' ? 1 : 0, '--n': 2 } as CSSProperties}>
-                  <button aria-pressed={w.quality === 'draft'} onClick={() => set({ quality: 'draft' })} data-quality="draft">
-                    {tr('Draft')}
-                  </button>
-                  <button aria-pressed={w.quality === 'full'} onClick={() => set({ quality: 'full' })} data-quality="full">
-                    {tr('Full')}
-                  </button>
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              <label className="field">
-                <span>{tr('Style')}</span>
-                <textarea rows={3} maxLength={1000} value={w.style} onChange={e => set({ style: e.target.value })} placeholder={tr('Genre, instruments, voice and mood: calm bossa nova, nylon guitar, soft female voice')} data-style />
-              </label>
-              <div className="sound-row" role="group" aria-label={tr('Style ideas')}>
-                {STYLES.map(([name, text]) => (
-                  <button key={name} className="btn small" aria-pressed={w.style === text} onClick={() => set({ style: text })}>
-                    {tr(name)}
-                  </button>
-                ))}
-              </div>
-              <label className="field">
-                <span>{tr('Lyrics (empty: instrumental)')}</span>
-                <textarea rows={9} maxLength={4000} value={w.lyrics} onChange={e => set({ lyrics: e.target.value })} placeholder={tr('[Verse]\nThe first lines\n\n[Chorus]\nThe part that repeats')} data-lyrics />
-              </label>
-              <div className="sound-row">
-                {w.lyrics.trim() && (
-                  <label className="field sound-lang">
-                    <span>{tr('Sung in')}</span>
-                    <select value={sungIn} onChange={e => set({ language: e.target.value })}>
-                      {SONG_LANGS.map(([c, n]) => (
-                        <option key={c} value={c}>
-                          {n}
-                        </option>
-                      ))}
-                    </select>
+                <div className="studio-composer-main">
+                  <label className="field">
+                    <span className="sr-only">{tr('Style')}</span>
+                    <textarea rows={3} maxLength={1000} value={w.style} onChange={e => set({ style: e.target.value })} placeholder={tr('Genre, instruments, voice and mood: calm bossa nova, nylon guitar, soft female voice')} data-style />
                   </label>
-                )}
-                <label className="sound-range">
-                  <span>{tr('Length')}</span>
-                  <input type="range" min={10} max={240} step={5} value={w.seconds} onChange={e => set({ seconds: Number(e.target.value) })} data-seconds />
-                  <b>{clock(w.seconds)}</b>
+                  {go}
+                </div>
+                <label className="field">
+                  <span>{tr('Lyrics (empty: instrumental)')}</span>
+                  <textarea rows={6} maxLength={4000} value={w.lyrics} onChange={e => set({ lyrics: e.target.value })} placeholder={tr('[Verse]\nThe first lines\n\n[Chorus]\nThe part that repeats')} data-lyrics />
                 </label>
-              </div>
-            </>
-          )}
-          <footer>
-            {!status ? null : !info ? (
-              <p className="muted">{tr('This tool did not come with the installed engine.')}</p>
-            ) : info.missing ? (
-              dl ? (
-                <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', w.tab === 'talk' ? tr('Talking photo') : tr('Music'))} aria-valuemin={0} aria-valuemax={100} aria-valuenow={dl.pct}>
-                  <span>{downloadText(dl)}</span>
-                  <i style={{ width: `${dl.pct}%` }} />
-                  <button className="btn small" onClick={() => void window.api.cancelDownload(info.template)}>
-                    {tr('Cancel')}
-                  </button>
+                <div className="studio-composer-foot">
+                  <label className="sound-range">
+                    <span>{tr('Length')}</span>
+                    <input type="range" min={10} max={240} step={5} value={w.seconds} onChange={e => set({ seconds: Number(e.target.value) })} data-seconds />
+                    <b>{clock(w.seconds)}</b>
+                  </label>
+                  {w.lyrics.trim() && (
+                    <label className="field sound-lang">
+                      <span>{tr('Sung in')}</span>
+                      <select value={sungIn} onChange={e => set({ language: e.target.value })}>
+                        {SONG_LANGS.map(([c, n]) => (
+                          <option key={c} value={c}>
+                            {n}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                 </div>
-              ) : (
-                <button className="btn" onClick={() => void window.api.download(info.template, true).catch(err => setError(message(err)))} data-sound-download>
-                  {tr('Download the model · {0}', size(info.size))}
-                </button>
-              )
-            ) : (
-              <button className="btn primary" disabled={w.tab === 'talk' ? !w.photo || !s || reading : !w.style.trim()} onClick={() => void (w.tab === 'talk' ? talk() : sing())} data-sound-go>
-                {w.tab === 'talk' ? tr('Make the video') : tr('Make the song')}
-              </button>
+              </>
             )}
-          </footer>
-        </section>
+          </section>
+        </header>
 
-        <section className="sound-stage" aria-label={tr('Result')}>
-          {mine.map(r => {
-            const state = runState(runs, r, engine, 0)
-            return (
-              <div key={r.id} className="sound-run" data-sound-run>
-                <p role="status">
-                  <span className="spinner" aria-hidden="true" />
-                  <b>{state.title}</b> <span>{state.detail}</span>
-                </p>
-                <div className="batch-bar">
-                  <i style={{ width: `${(runShare(r)?.total ?? 0) * 100}%` }} />
-                </div>
-                <button className="btn small" onClick={() => void window.api.cancel(r.id)}>
-                  {tr('Cancel')}
-                </button>
-              </div>
-            )
-          })}
-          {shown ? (
-            <figure data-sound-result={shown.file}>
-              {shown.kind === 'audio' ? <Player key={shown.file} entry={shown} /> : <video key={shown.file} src={src(shown)} controls loop playsInline aria-label={shown.prompt} />}
-              <figcaption>
-                <b>{shown.prompt}</b>
-                {shown.lyrics && <p className="sound-lyrics">{shown.lyrics}</p>}
-                {shown.kind === 'audio' ? (
-                  <button className="btn small" onClick={() => void takeSong(shown)} data-use-song>
-                    <UserSoundIcon size={16} aria-hidden="true" />
-                    {tr('Use in Talking photo')}
-                  </button>
-                ) : (
-                  <button className="btn small" onClick={() => onOpenVideo(shown)}>
-                    {tr('Open in Video')}
-                  </button>
-                )}
-              </figcaption>
-            </figure>
-          ) : (
-            !mine.length && (
-              <div className="sound-empty">
-                {w.tab === 'talk' ? <UserSoundIcon size={40} aria-hidden="true" /> : <MusicNotesIcon size={40} aria-hidden="true" />}
-                <p>{w.tab === 'talk' ? tr('The video appears here, with the sound.') : tr('The song appears here, ready to play.')}</p>
-              </div>
-            )
-          )}
-          {results.length > 1 && (
-            <ul className="sound-list">
+        {results.length > 0 && (
+          <section className={w.tab === 'talk' ? 'studio-projects' : undefined} aria-labelledby="sound-made">
+            <h2 id="sound-made" className="studio-section">
+              {w.tab === 'talk' ? tr('Your videos') : tr('Your songs')}
+            </h2>
+            <ul className={w.tab === 'music' ? 'sound-list' : undefined}>
               {results.slice(0, 12).map(e => (
                 <li key={e.file}>
-                  <button aria-pressed={e.file === shown?.file} onClick={() => setPick(e.file)}>
-                    <span>{e.prompt}</span>
-                    <small>{clock(e.duration ?? 0)}</small>
-                  </button>
+                  {e.kind === 'audio' ? (
+                    <button aria-pressed={e.file === shown?.file} onClick={() => show(e.file)}>
+                      <MusicNotesIcon size={18} aria-hidden="true" />
+                      <span>{e.prompt}</span>
+                      <small>{clock(e.duration ?? 0)}</small>
+                    </button>
+                  ) : (
+                    <button className="studio-project" aria-pressed={e.file === shown?.file} onClick={() => show(e.file)}>
+                      <span className="studio-cover">
+                        <video src={src(e)} muted preload="metadata" aria-hidden="true" tabIndex={-1} />
+                      </span>
+                      <span className="studio-project-title">{e.prompt}</span>
+                      <span className="studio-project-meta">{clock(e.duration ?? 0)}</span>
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
-          )}
-        </section>
+          </section>
+        )}
       </div>
     </div>
   )

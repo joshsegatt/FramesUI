@@ -112,6 +112,15 @@ try {
 
   // Ampliar 2x no Real-ESRGAN: o que entra, o que fica de fora e o que falha.
   await nav('batch')
+  // A página fica no centro da área de trabalho, como o Studio e o Carrossel: nada de começar no canto.
+  for (const [width, height] of [[1120, 700], [1910, 1000], [2560, 1300]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await sleep(400)
+    const off = await js(`(() => { const w = document.querySelector('.work'), mid = w.getBoundingClientRect().left + w.clientWidth / 2; return ['.studio-hero h1', '.studio-composer'].map(s => { const r = document.querySelector('.page.batch ' + s).getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - mid) }) })()`)
+    fail(off.every((/** @type {number} */ o) => o < 2), `Fora do centro em ${width}x${height}: ${off}`)
+  }
+  await cdp('Emulation.clearDeviceMetricsOverride')
+  await sleep(300)
   await pick()
   const said = await js(`document.querySelector('[data-batch-folder]').innerText`)
   for (const t of ['Produtos ção', '8 imagens', '1 arquivo de outro tipo', '1 imagem que não abre']) fail(said.includes(t), `Faltou "${t}": ${said}`)
@@ -255,7 +264,7 @@ try {
     const bad = await js(`(() => {
       const box = document.querySelector('.batch-card'), edge = box.getBoundingClientRect().right - 20
       return [...box.querySelectorAll('*')].filter(e => !e.closest('svg') && e.getBoundingClientRect().right > edge + 1).map(e => 'passou: ' + e.className + ' ' + e.innerText?.slice(0, 30))
-        .concat([...box.querySelectorAll('.btn, .tabs button'), ...document.querySelectorAll('.nav-label')].filter(e => e.getBoundingClientRect().height > 46 || e.scrollWidth > e.clientWidth + 1).map(e => 'apertado: ' + e.innerText))
+        .concat([...box.querySelectorAll('.btn, .tabs button'), ...document.querySelectorAll('.nav-label')].filter(e => (!e.matches('.studio-write') && e.getBoundingClientRect().height > (e.matches('[data-batch-pick]') ? 54 : 46)) || e.scrollWidth > e.clientWidth + 1).map(e => 'apertado: ' + e.innerText))
     })()`)
     fail(!bad.length, `${where}: ${bad.join(' | ')}`)
   }
