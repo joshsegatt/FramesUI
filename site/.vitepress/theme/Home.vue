@@ -49,7 +49,7 @@ const PATHS = [
         <p>Describe the picture, in your own language if you like, and click Generate. The stages on screen come from the engine: you always know what it is doing.</p>
         <a :href="withBase('/guide/first-image')">Make your first image</a>
       </div>
-      <Clip src="/media/en/generate.mp4" poster="/media/en/result.jpg" label="Recorded in the app, in real time, on an RX 9070." />
+      <Clip src="/media/en/generate.mp4" poster="/media/en/result.jpg" label="Recorded in the app, in real time, on an RTX 5070 Ti." />
     </section>
 
     <section class="show flip">
@@ -58,7 +58,7 @@ const PATHS = [
         <p>Paint a place, or just say it: remove the bicycle, make the jacket red, write something on the sign. Outside the change, the pixels are the ones you had.</p>
         <a :href="withBase('/guide/edit')">How Edit works</a>
       </div>
-      <Clip src="/media/en/edit.mp4" poster="/media/en/edited.jpg" label="Recorded in the app, in real time, on an RX 9070." />
+      <Clip src="/media/en/edit.mp4" poster="/media/en/edited.jpg" label="Recorded in the app, in real time, on an RTX 5070 Ti." />
     </section>
 
     <section class="card">
