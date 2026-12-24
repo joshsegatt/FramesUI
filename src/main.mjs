@@ -13,6 +13,8 @@ import { isLinkPage, LINK_FOLDERS, LINK_HOSTS, peekFile, folderOf, readLink } fr
 import { speedometer } from './engine/speed.mjs'
 import { BATCH_TOOLS, fits, imageSize, isCut, MAX_FILE, MIN_FREE_GB, parseBatch, planItems, runBatch, scanFolder, StopBatch } from './engine/batch.mjs'
 import { VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
+import { beforeText, blowTexts, cameraText, CAMERA_DOWNLOAD, CAMERA_FILES, CAMERA_LABEL, cameraFits, cameraPrompt, canFilm, isBlow } from './engine/camera.mjs'
+import { canShoot, CINEMA_DOWNLOAD, CINEMA_FILES, CINEMA_LABEL, cinemaCaption, cinemaPrompt } from './engine/cinema.mjs'
 import { cleanPicture, CLOUD, imageBody, mediaType, videoBody } from './engine/cloud.mjs'
 import { createCloud } from './engine/cloudhost.mjs'
 import { ACCOUNT, createAccount } from './engine/account.mjs'
@@ -35,7 +37,7 @@ import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs
 import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
 import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, TRANSLATE_ONLY, translateGraph, TRANSLATORS } from './engine/translate.mjs'
-import { brainsFor, chosenFile, pickBrain, PROMPT_CHOICES, PROMPT_MODELS, promptModelNow, TEXT_CHOICES, TEXT_MODELS, textDownload } from './engine/textmodels.mjs'
+import { brainsFor, chosenFile, pickBrain, EYE_MODELS, FILM_EYES, studioEyes, PROMPT_CHOICES, PROMPT_MODELS, promptModelNow, TEXT_CHOICES, TEXT_MODELS, textDownload } from './engine/textmodels.mjs'
 import { hasLettering, readUpsampled, upsampleGraph } from './engine/upsampler.mjs'
 import { canImprove, enhanceGraph, familyOf, readEnhanced } from './engine/enhance.mjs'
 import { bestCount, checklistPrompt, checklistSystem, optionScore, pickBest, readChecklist, wantedText } from './engine/best.mjs'
@@ -43,14 +45,16 @@ import { judgePrompt, judgeSystem, readScore } from './engine/judge.mjs'
 import { memoryArgs, simulatedCard, memoryMode, startEngine } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, librariesStale, noteLibraries, readExtensions, removeExtension, restoreLibraries, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
+import { mp4Info } from './engine/mp4.mjs'
+import { readSet, TEMPO_KEYS } from './engine/set.mjs'
 import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { addGuide, anyPeople, canGuide, CONTROL_KINDS, CONTROL_STRENGTH, CONTROL_TEMPLATES, controlDownload, controlFiles, controlOf, controlSize, guideNodes, MIN_STRENGTH, peoplePrompt, READER_FILES } from './engine/control.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-templates.mjs'
-import { castText, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, placeText, readDirector, readElement, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
-import { lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
+import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, finishStill, polishText, castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
+import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
 import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
@@ -58,7 +62,8 @@ import { BRAIN_INFO, brainGraph, EYES, looksForeign, makePlan, MAX_CHATS, MAX_ME
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
 import { extraModelDirs, fileObjective } from './engine/models.mjs'
 import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
-import { framesNodes, withFramesCrop } from './engine/framesnodes.mjs'
+import { cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts } from './engine/montage.mjs'
+import { canEdit, framesNodes, withFramesCrop } from './engine/framesnodes.mjs'
 import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { mcpHost } from './engine/mcphost.mjs'
@@ -353,7 +358,7 @@ function boot() {
     const plan = installPlan(home)
     if (plan === 'held') log(`${ENGINE.name} ${ENGINE.tag} did not start on this computer; using the previous one.`)
     else if (plan !== 'ready' && !RESERVE) {
-      send('frames:phase', 'installing')
+      send('frames:phase', plan === 'upgrade' ? 'updating' : 'installing')
       await awake(() => install({ home, log, step: (n, total, label) => send('frames:install-step', { n, total, label }) }))
     }
     // Motor atualizado: as extensões instaladas ganham de volta as bibliotecas no Python novo (sem isso perdem os nós).
@@ -601,7 +606,7 @@ let turn = Promise.resolve()
  * O que um pedido na fila recebe. run: entrega o grafo ao motor; english: o texto em inglês para o modelo; improve: o pedido
  * reescrito para o modelo (Melhorar o pedido, já em inglês), ou null quando está desligado, a família não foi medida ou não deu;
  * see: pergunta ao melhor modelo que enxerga (EYES) sobre imagens, dentro do mesmo cancelar (null se não há nenhum no PC).
- * @typedef {{ run: (graph: Record<string, unknown>, opts?: { kinds?: string[] }) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, improve: (text: string, template: string, style?: string) => Promise<string | null>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number, frame?: number }[], max?: number, ev?: Record<string, unknown>) => Promise<string | null>, signal: AbortSignal }} CreateJob
+ * @typedef {{ run: (graph: Record<string, unknown>, opts?: { kinds?: string[], onOutputs?: (outputs: Record<string, any>) => void }) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, improve: (text: string, template: string, style?: string) => Promise<string | null>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number, frame?: number }[], max?: number, ev?: Record<string, unknown>) => Promise<string | null>, signal: AbortSignal }} CreateJob
  */
 /**
  * Geração das abas Imagem e Vídeo. Quem enfileira é o motor (um por vez, na ordem); cada pedido tem o id da interface e avisa
@@ -634,7 +639,7 @@ const startCreate = async (runId, fn, listen) => {
   }
   // Num lote, a barra de tarefas e o aviso são do lote inteiro, não de cada imagem.
   const alone = !inBatch.getStore()
-  /** @param {Record<string, unknown>} graph @param {{ kinds?: string[] }} [opts] kinds: o que buscar do resultado (só imagens e vídeos, sem isto) */
+  /** @param {Record<string, unknown>} graph @param {{ kinds?: string[], onOutputs?: (outputs: Record<string, any>) => void }} [opts] kinds: o que buscar do resultado (só imagens e vídeos, sem isto); onOutputs: o que os nós devolveram, como texto */
   const run = async (graph, opts = {}) => {
     if (!engine) await boot() // o motor dormiu: todo canal de geração o acorda aqui, sem precisar lembrar
     if (!engine) throw new Error(tr('The engine is not running.'))
@@ -870,8 +875,9 @@ action('frames:text-models', { name: 'text.models', description: 'The local mode
     text: s.textModel,
     prompt: s.promptModel,
     vram,
-    inUse: { agent: labelOf('agent'), carousel: labelOf('carousel'), director: labelOf('director'), prompt: promptModelNow(s.promptModel, have, vram)?.label ?? writer },
+    inUse: { agent: labelOf('agent'), carousel: labelOf('carousel'), director: labelOf('director'), eyes: pickBrain(FILM_EYES, have, vram)?.label ?? null, prompt: promptModelNow(s.promptModel, have, vram)?.label ?? writer },
     texts: TEXT_MODELS.map(row),
+    eyes: EYE_MODELS.map(row),
     // Sem endereço para baixar, só aparece para quem já tem o arquivo.
     prompts: PROMPT_MODELS.map(row).filter(m => m.installed || m.download),
   }
@@ -1785,7 +1791,7 @@ async function imageCheckpoints(url) {
   const list = await loadTemplates().catch(() => [])
   return (await checkpoints(url)).filter(file => {
     // O SAM da seleção do Editar e o leitor de pose moram em checkpoints, mas não geram imagem.
-    if ([PICK_MODEL.name, ...READER_FILES].includes(path.basename(file))) return false
+    if ([PICK_MODEL.name, ...READER_FILES, ...[...CAMERA_FILES, ...CINEMA_FILES].map(f => f.name)].includes(path.basename(file))) return false
     const users = list.filter(t => t.models.some(m => m.directory === 'checkpoints' && m.name === path.basename(file)))
     return !users.length || users.some(t => t.area === 'Image')
   })
@@ -2004,7 +2010,8 @@ action(
   // com o nome deles e o endereço da lista do app.
   const own = textDownload(name)
   const guided = controlOf(name)
-  const t = own ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: own.size, models: [{ name: own.file, url: own.url, directory: 'text_encoders' }] })) : name === PICK_TOOL ? /** @type {Template} */ (/** @type {unknown} */ ({ name: PICK_TOOL, size: PICK_SIZE, models: [PICK_MODEL] })) : guided ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: 0, models: controlFiles(guided) })) : (await loadTemplates()).find(x => x.name === name)
+  const camera = name === CAMERA_DOWNLOAD ? CAMERA_FILES : name === CINEMA_DOWNLOAD ? CINEMA_FILES : null
+  const t = camera ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: 0, models: camera })) : own ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: own.size, models: [{ name: own.file, url: own.url, directory: 'text_encoders' }] })) : name === PICK_TOOL ? /** @type {Template} */ (/** @type {unknown} */ ({ name: PICK_TOOL, size: PICK_SIZE, models: [PICK_MODEL] })) : guided ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: 0, models: controlFiles(guided) })) : (await loadTemplates()).find(x => x.name === name)
   if (!t) throw new Error(tr('Template not found.'))
   if (downloads.has(name)) return
   const ctrl = new AbortController()
@@ -2352,9 +2359,10 @@ function keepCloud(files, asked, cost, seconds) {
     const file = `Frames_cloud_${Date.now()}_${randomUUID().slice(0, 6)}.${ext}`
     writeFileSync(outputFile(file), bytes)
     const video = isVideoFile(file)
-    const { width, height } = (!video && imageSize(bytes)) || { width: 0, height: 0 }
+    const clip = ext === 'mp4' ? mp4Info(bytes) : null
+    const { width, height } = clip ?? ((!video && imageSize(bytes)) || { width: 0, height: 0 })
     /** @type {Entry} */
-    const entry = { ...(video ? { kind: /** @type {const} */ ('video'), duration: asked.seconds } : {}), tool: 'cloud', file, prompt: asked.prompt, seed: 0, steps: 0, cfg: 0, width, height, model: asked.name, cost: cost === null ? null : cost / good.length, seconds, at: Date.now() + i }
+    const entry = { ...(video ? { kind: /** @type {const} */ ('video'), duration: clip?.seconds || asked.seconds } : {}), tool: 'cloud', ...(asked.film ? { director: asked.film, shot: asked.shot, order: asked.order } : {}), file, prompt: asked.prompt, seed: 0, steps: 0, cfg: 0, width, height, model: asked.name, cost: cost === null ? null : cost / good.length, seconds, at: Date.now() + i }
     return entry
   })
   try {
@@ -2389,7 +2397,7 @@ action('frames:cloud-make', { name: 'cloud.make', description: 'Make an image or
   const asked = { prompt, model: m.id, name: m.name, ratio, size }
   if (m.kind === 'video') {
     if (m.needsImage && !photos.length) throw new Error(tr('This model needs a first frame: add a photo.'))
-    const body = videoBody(m, { prompt, ratio, size, seconds: Number(input?.seconds), first: photos[0] ?? null })
+    const body = videoBody(m, { prompt, ratio, size, seconds: Number(input?.seconds), ...(m.first ? { first: photos[0] ?? null } : { pictures: photos }) })
     await cloud().video(String(run), body, { ...asked, seconds: body.duration })
     return []
   }
@@ -3025,9 +3033,10 @@ createAction(
  */
 async function agentBrain(list, chosen) {
   if (!engine) return null
-  const have = await options(engine.url, 'CLIPLoader', 'clip_name')
-  return pickBrain(list, have, simulatedCard(readSettings().vramGb, process.env.FRAMES_VRAM_GB).vramGb, chosen)
+  return pickBrain(list, await options(engine.url, 'CLIPLoader', 'clip_name'), visionRam(), chosen)
 }
+/** A memória da placa que decide o modelo (a simulada, nas provas). */
+const visionRam = () => simulatedCard(readSettings().vramGb, process.env.FRAMES_VRAM_GB).vramGb
 /** Quem escreve numa função (Agente, Carrossel ou Studio): o escolhido em Ajustes ou o automático (textmodels.mjs). @param {import('./engine/textmodels.mjs').Use} use */
 const textBrain = use => agentBrain(brainsFor(use), chosenFile(readSettings().textModel, use))
 /** O modelo de vídeo está no PC: só então o agente oferece vídeo. */
@@ -3397,6 +3406,30 @@ action(
 const filmsDir = path.join(data, 'films')
 /** O fluxo pronto que filma os planos de cada studio. @param {import('./engine/studios.mjs').StudioKind} kind */
 const filmTemplate = kind => ({ wan: VIDEO_TEMPLATE, talk: CAROUSEL_VIDEO, song: SPEAK_TEMPLATE })[studioOf(kind).film]
+/**
+ * A câmera boa de um studio sem som: a do Anime (camera.mjs) ou a do Cinema e do Anúncio (cinema.mjs). Se cabe neste PC e quanto falta
+ * baixar. null: o studio não tem uma, ou o motor não tem os nós.
+ * @param {import('./engine/studios.mjs').StudioKind} kind @returns {Promise<{ name: string, fits: boolean, missing: number, size: number } | null>}
+ */
+async function cameraInfo(kind) {
+  if (studioOf(kind).film !== 'wan') return null
+  await boot()
+  const anime = kind === 'anime'
+  if (!(anime ? canFilm : canShoot)(await knownNodes())) return null
+  const files = anime ? CAMERA_FILES : CINEMA_FILES
+  const have = await installed(files.map(f => f.directory))
+  const left = files.filter(f => !have.get(f.directory)?.has(f.name))
+  return {
+    name: anime ? CAMERA_DOWNLOAD : CINEMA_DOWNLOAD, fits: cameraFits(simulatedCard(readSettings().vramGb ?? 0, process.env.FRAMES_VRAM_GB).vramGb, Math.round(os.totalmem() / 2 ** 30)), missing: left.length, size: left.reduce((n, f) => n + f.size, 0) }
+}
+/** O acabamento dos quadros do Anime (finishStill), quando o Z-Image Turbo já está no PC. @param {import('./engine/director.mjs').FilmPlan} plan */
+async function finishFiles(plan) {
+  if (plan.studio !== 'anime') return null
+  const have = await installed(['diffusion_models', 'text_encoders', 'vae'])
+  const model = FINISH_MODELS.find(f => have.get('diffusion_models')?.has(f))
+  const encoder = FINISH_ENCODERS.find(f => have.get('text_encoders')?.has(f))
+  return model && encoder && have.get('vae')?.has(FINISH_VAE) ? { model, encoder } : null
+}
 /** A foto do produto do Anúncio, já na pasta de entrada do motor. @param {unknown} name */
 function productPhoto(name) {
   const file = path.basename(String(name ?? ''))
@@ -3431,7 +3464,7 @@ async function filmPlan(raw, english) {
     look: await en(p.look),
     cast: await Promise.all((Array.isArray(p.cast) ? p.cast : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look), ...(c?.voice ? { voice: await en(c.voice) } : {}), ...(c?.traits && typeof c.traits === 'object' ? { traits: await englishTraits(c.traits, en) } : {}) }))),
     places: await Promise.all((Array.isArray(p.places) ? p.places : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look) }))),
-    shots: await Promise.all(p.shots.map(async (/** @type {any} */ s) => ({ ...s, action: await en(s?.action) }))),
+    shots: await Promise.all(p.shots.map(async (/** @type {any} */ s) => ({ ...s, action: await en(s?.action), ...(s?.end ? { end: await en(s.end) } : {}) }))),
   }
   // A soma não é conferida de novo: a pessoa pode ter mudado os segundos de cada plano.
   const read = readDirector(JSON.stringify(fixed), { seconds: 0, english: !!english, studio })
@@ -3479,6 +3512,11 @@ function filmEntry(file, kind) {
   if (!e || (e.kind ?? 'image') !== kind || !existsSync(outputFile(name))) throw new Error(tr('This picture is no longer in the History.'))
   return e
 }
+/** O tamanho de verdade de um vídeo pronto (o primeiro plano pode ser da nuvem). @param {string} file */
+const mp4Size = file => {
+  const head = mp4Info(readFileSync(outputFile(file)))
+  return head ? { width: head.width, height: head.height } : {}
+}
 const filmFormat = (/** @type {unknown} */ f) => /** @type {import('./engine/director.mjs').FilmFormat} */ (FILM_FORMATS.includes(/** @type {any} */ (f)) ? f : '9:16')
 
 action(
@@ -3489,9 +3527,9 @@ action(
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ idea: str(2000), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), elements: list(anyObject, 6), studio: oneOf(STUDIO_KINDS), product: str(300), song: anyObject }, ['idea']),
+    input: obj({ idea: str(2000), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), elements: list(anyObject, 6), studio: oneOf(STUDIO_KINDS), product: str(300), song: anyObject, tempo: oneOf(TEMPO_KEYS), set: anyObject }, ['idea']),
   },
-  async ({ idea, format = '9:16', seconds = 15, elements = [], studio: asked, product, song }) => {
+  async ({ idea, format = '9:16', seconds = 15, elements = [], studio: asked, product, song, tempo = 'auto', set }) => {
     const studio = studioKind(asked)
     await boot()
     const brain = await textBrain('director')
@@ -3499,7 +3537,10 @@ action(
     // Os elementos escolhidos com "@" vêm do arquivo, não da tela: só o id conta.
     const all = readElements()
     const saved = /** @type {any[]} */ (elements).map(e => all.find(x => x.id === e?.id)).filter(e => !!e)
-    const system = directorSystem({ lang: REPLY_LANGS[getLang()] ?? 'English', studio })
+    // Luta no Anime: as regras e o exemplo dela, e planos curtos quando a pessoa não escolheu o ritmo.
+    const fight = studio === 'anime' && isFight(idea)
+    if (fight && tempo === 'auto') tempo = 'fast'
+    const system = directorSystem({ lang: REPLY_LANGS[getLang()] ?? 'English', studio, fight })
     const photo = studio === 'ad' ? productPhoto(product) : null
     if (studio === 'clip') soundSource(song)
     const eyes = photo ? await agentBrain(EYES) : null
@@ -3512,16 +3553,16 @@ action(
         seen = readProduct(answer)
       }
       const about = photo ? `The product: ${seen || 'the one in the photo the person sent'}.` : studio === 'clip' ? songBrief(readHistory().find(e => e.kind === 'audio' && e.file === path.basename(String(song?.audioFile ?? '')))) : ''
-      const ask = () => directorPrompt(String(idea), filmFormat(format), Number(seconds), saved, about)
+      const ask = () => directorPrompt(String(idea), filmFormat(format), Number(seconds), saved, about, tempo)
       let prompt = ask()
       // Como o Carrossel: até 3 respostas, com os problemas da anterior de volta ao modelo (eval:director: 12 de 12 na 1ª ou 2ª).
       for (let tries = 1; ; tries++) {
         const answer = await askBrain(brain, system, prompt, { max: 3600, job })
-        const read = readDirector(answer, { seconds: Number(seconds), studio, ...(tries < 3 ? { spoken: SPOKEN[getLang()] } : {}) })
+        const read = readDirector(answer, { seconds: Number(seconds), studio, fight, ...(tries < 3 ? { spoken: SPOKEN[getLang()] } : { lenient: true }) })
         if (read.refused) throw new Error(tr('This film will not be made: {0}', read.refused))
         if (read.plan) {
           writeLog(`Director: plan with ${read.plan.shots.length} shots in ${tries} tries (${brain.label}).`)
-          return keepSaved({ ...read.plan, ...(photo ? { product: seen || 'the product in the photo' } : {}) }, saved)
+          return keepSaved({ ...read.plan, ...(Object.keys(readSet(set)).length ? { set: readSet(set) } : {}), ...(photo ? { product: seen || 'the product in the photo' } : {}) }, saved)
         }
         if (tries >= 3) {
           writeLog(`Director: no valid plan: ${(read.errors ?? []).join(' ')}`)
@@ -3542,12 +3583,12 @@ createAction(
   'frames:director-still',
   {
     name: 'director.still',
-    description: "Make one picture of a film with FLUX.2 Klein: a character sheet or a place (id), or the first frame of a shot (shot), with the character sheets and the place picture as references. from: the previous shot's video, whose last frame starts this shot.",
+    description: "Make one picture of a film with FLUX.2 Klein: a character sheet or a place (id), or the first frame of a shot (shot), with the character sheets and the place picture as references. from: the previous shot's video, whose last frame starts this shot. end: the last picture of the shot (anime), from the sheets.",
     risk: 'create',
     ui: true,
     args: ['...'],
     input: obj(
-      { film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), id: str(20), shot: int(0, MAX_SHOTS - 1), sheets: anyObject, from: str(300), product: str(300), seed: int(0, 2 ** 32 - 1) },
+      { film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), id: str(20), shot: int(0, MAX_SHOTS - 1), sheets: anyObject, from: str(300), end: bool, product: str(300), seed: int(0, 2 ** 32 - 1) },
       ['film', 'plan'],
     ),
   },
@@ -3565,6 +3606,9 @@ createAction(
     let graph
     let [width, height] = [w, h]
     let prompt = ''
+    let model = EDIT_MODEL
+    const last = input?.end === true
+    if (last && !(shot && endShot(plan, shot).action)) throw new Error(tr('Invalid request.'))
     if (shot && input?.from) {
       // O plano anterior continua neste: o primeiro quadro é o último dele (mesma luz e posição).
       const prev = filmEntry(input.from, 'video')
@@ -3572,22 +3616,30 @@ createAction(
       prompt = shot.action
     } else if (shot) {
       const sheets = /** @type {Record<string, unknown>} */ (input?.sheets && typeof input.sheets === 'object' ? input.sheets : {})
-      /** @type {{ image: string, width: number, height: number, kind: import('./engine/reference.mjs').RefKind }[]} */
+      /** @type {{ image: string, width: number, height: number, kind: import('./engine/reference.mjs').RefKind, crop?: import('./engine/reference.mjs').Crop }[]} */
       const refs = []
-      for (const id of [...shot.cast, shot.place]) {
+      // No Anime o lugar vai só escrito quando há gente: a imagem dele de referência prendia a câmera de frente (2026-12-23).
+      const drawn = plan.studio === 'anime' && shot.cast.some(id => sheets[id])
+      for (const id of [...(last ? endCast(plan, shot).map(c => c.id) : shot.cast), ...(drawn ? [] : [shot.place])]) {
         if (!sheets[id]) continue
         const e = filmEntry(sheets[id], 'image')
-        refs.push({ image: `${e.file} [output]`, width: e.width, height: e.height, kind: /** @type {'style' | 'character'} */ (id === shot.place ? 'style' : 'character') })
+        const crop = id === shot.place ? placeCrop(plan, n, e) : null
+        refs.push({ image: `${e.file} [output]`, width: e.width, height: e.height, kind: /** @type {'style' | 'character'} */ (id === shot.place ? 'style' : 'character'), ...(crop ? { crop } : {}) })
       }
       const withSheets = shot.cast.some(id => sheets[id])
       // O produto vem antes do lugar: com dois personagens não sobra espaço (3 referências), e quem sai é o lugar, que vai escrito.
       const photo = shot.product && input?.product ? productPhoto(input.product) : null
       if (photo) refs.splice(refs.filter(r => r.kind === 'character').length, 0, { ...photo, kind: /** @type {'product'} */ ('product') })
-      prompt = frameText(plan, shot, withSheets, !!photo)
-      graph = stillPrompt({ text: prompt, encoder: (await editFiles()).encoder, seed, width: w, height: h, refs: refs.slice(0, 3) })
+      prompt = last ? endText(plan, shot, withSheets) : frameText(plan, shot, withSheets, !!photo)
+      graph = withFramesCrop(stillPrompt({ text: prompt, encoder: (await editFiles()).encoder, seed, width: w, height: h, refs: refs.slice(0, 3) }), await framesNodesNow())
+      const finish = await finishFiles(plan)
+      if (finish) {
+        graph = finishStill(/** @type {any} */ (graph), { text: polishText(plan, shot, last), ...finish })
+        model = `${EDIT_MODEL} + Z-Image Turbo`
+      }
     } else {
       const isCast = plan.cast.includes(/** @type {any} */ (member))
-      prompt = isCast ? castText(/** @type {any} */ (member), plan.look) : placeText(/** @type {any} */ (member), plan.look)
+      prompt = isCast ? castText(/** @type {any} */ (member), plan.look, plan.studio) : placeText(/** @type {any} */ (member), plan.look, plan.set)
       ;[width, height] = isCast ? SHEET_SIZE : [w, h]
       graph = stillPrompt({ text: prompt, encoder: (await editFiles()).encoder, seed, width, height, refs: [] })
     }
@@ -3595,7 +3647,7 @@ createAction(
     const file = outputs.find(o => o.type === 'output' && !o.subfolder)
     if (!file) throw new Error(tr('The engine finished without returning an image.'))
     /** @type {Entry} */
-    const entry = { file: file.filename, prompt, seed, steps: input?.from ? 0 : EDIT_STEPS, cfg: 0, model: input?.from ? 'Wan 2.2 5B' : EDIT_MODEL, width, height, seconds, at: Date.now(), graph, engine: engineNow(), director: String(input.film).slice(0, 40), ...(shot ? { shot: n } : {}) }
+    const entry = { file: file.filename, prompt, seed, steps: input?.from ? 0 : EDIT_STEPS, cfg: 0, model: input?.from ? 'Wan 2.2 5B' : model, width, height, seconds, at: Date.now(), graph, engine: engineNow(), director: String(input.film).slice(0, 40), ...(shot ? { shot: n } : {}) }
     addHistory([entry])
     return entry
   },
@@ -3612,15 +3664,18 @@ action(
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ plan: anyObject, shot: int(0, MAX_SHOTS - 1), frame: str(300), clip: str(300), sheets: anyObject, product: str(300) }, ['plan', 'shot']),
+    input: obj({ plan: anyObject, shot: int(0, MAX_SHOTS - 1), frame: str(300), clip: str(300), end: bool, sheets: anyObject, product: str(300) }, ['plan', 'shot']),
   },
   async input => {
     await boot()
-    const eyes = await agentBrain(EYES)
-    if (!eyes?.sees) return null
+    if (!engine) return null
+    // Gente, personagem e lugar: o modelo que melhor vê os quadros do Studio. Produto e quem sai de cena foram medidos com o de sempre.
+    const { sharp, usual } = studioEyes(await options(engine.url, 'CLIPLoader', 'clip_name'), visionRam())
+    if (!sharp) return null
     const plan = await filmPlan(input.plan, null)
     const n = Number(input.shot)
-    const shot = plan.shots[n]
+    // end: o quadro é o desenho do fim do plano, conferido com o texto dele.
+    const shot = input?.end === true && plan.shots[n]?.end ? endShot(plan, plan.shots[n]) : plan.shots[n]
     if (!shot || !!input?.frame === !!input?.clip) throw new Error(tr('Invalid request.'))
     const sheets = /** @type {Record<string, unknown>} */ (input?.sheets && typeof input.sheets === 'object' ? input.sheets : {})
     const cast = input?.clip ? [] : shot.cast.filter(id => sheets[id])
@@ -3628,34 +3683,47 @@ action(
     // O que é olhado: o quadro, ou o último quadro do vídeo (o mesmo que o plano seguinte usa quando continua).
     const clip = input?.clip ? filmEntry(input.clip, 'video') : null
     const seen = clip ? { file: clip.file, frame: LAST_FRAME, mp: 0.5 } : { file: filmEntry(input.frame, 'image').file, mp: 0.5 }
-    const photo = !clip && shot.product && input?.product ? productPhoto(input.product) : null
-    const gone = !!clip && mustStay(plan, shot)
-    if (!cast.length && !place && !photo && !gone) return null
+    const photo = usual && !clip && shot.product && input?.product ? productPhoto(input.product) : null
+    const gone = usual && !!clip && mustStay(plan, shot)
+    if (!cast.length && !place && !photo && !gone && (clip || !shot.cast.length)) return null
+    let faults = 0
+    /** @type {import('./engine/director.mjs').Flaw[]} */
+    let flaws = []
     const job = track(`director:check:${randomUUID()}`)
     try {
       /** @type {{ ok: boolean, why: string, place?: boolean, product?: boolean, gone?: boolean } | null} */
       let read = null
-      if (gone) {
-        const look = async (/** @type {number} */ frame) => readStaysCheck(await askBrain(eyes, checkStaysSystem, checkStaysPrompt, { images: [{ ...seen, frame }], max: 80, job }))
+      if (!clip && shot.cast.length) {
+        flaws = readFlawsCheck(await askBrain(sharp, checkFlawsSystem, checkFlawsPrompt, { images: [{ ...seen, mp: 1 }], max: 120, job }), plan, shot) ?? []
+        faults += flaws.length
+        read = { ok: !flaws.length, why: '' }
+      }
+      if (usual && gone) {
+        const look = async (/** @type {number} */ frame) => readStaysCheck(await askBrain(usual, checkStaysSystem, checkStaysPrompt, { images: [{ ...seen, frame }], max: 80, job }))
         const there = await look(LAST_FRAME)
         // Close de uma mão já começa sem rosto: só conta como saída quem estava no primeiro quadro.
         if (there?.ok) read = there
         else if (there && (await look(0))?.ok) read = { ...there, gone: true }
       }
-      if (photo) {
-        const item = readProductCheck(await askBrain(eyes, checkProductSystem, checkProductPrompt, { images: [{ file: photo.image, folder: 'input', mp: 0.5 }, seen], max: 120, job }))
-        if (item) read = item.ok ? item : { ...item, product: true }
+      if (usual && photo) {
+        const item = readProductCheck(await askBrain(usual, checkProductSystem, checkProductPrompt, { images: [{ file: photo.image, folder: 'input', mp: 0.5 }, seen], max: 120, job }))
+        if (item && !item.ok) faults++
+        if (item && read?.ok !== false) read = item.ok ? item : { ...item, product: true }
       }
-      if (cast.length && read?.ok !== false) {
+      // Num quadro, tudo é conferido mesmo depois do primeiro erro: entre os desenhos reprovados fica o que errou menos.
+      if (cast.length) {
         const images = [...cast.map(id => ({ file: filmEntry(sheets[id], 'image').file, mp: 0.5 })), seen]
-        read = readShotCheck(await askBrain(eyes, checkShotSystem, checkShotPrompt(plan, { ...shot, cast }), { images, max: 120, job }))
+        const who = readShotCheck(await askBrain(sharp, checkShotSystem, checkShotPrompt(plan, { ...shot, cast }), { images, max: 240, job }), shot.size)
+        if (who && !who.ok) faults++
+        if (who && read?.ok !== false) read = who
       }
-      if (place && read?.ok !== false) {
-        const where = readPlaceCheck(await askBrain(eyes, checkPlaceSystem, checkPlacePrompt(place), { images: [{ file: filmEntry(sheets[place.id], 'image').file, mp: 0.5 }, seen], max: 120, job }))
-        if (where) read = where.ok ? (read ?? where) : { ...where, place: true }
+      if (place && (!clip || read?.ok !== false)) {
+        const where = readPlaceCheck(await askBrain(sharp, checkPlaceSystem, checkPlacePrompt(place), { images: [{ file: filmEntry(sheets[place.id], 'image').file, mp: 0.5 }, seen], max: 120, job }))
+        if (where && !where.ok) faults++
+        if (where && read?.ok !== false) read = where.ok ? (read ?? where) : { ...where, place: true }
       }
-      writeLog(`Director: shot ${n + 1} ${clip ? 'video' : 'frame'} checked: ${read ? (read.ok ? 'ok' : `off (${read.place ? 'place: ' : read.product ? 'product: ' : read.gone ? 'nobody at the end: ' : ''}${read.why})`) : 'unread'} (${eyes.label}).`)
-      return read
+      writeLog(`Director: shot ${n + 1} ${clip ? 'video' : 'frame'} checked: ${read ? (read.ok ? 'ok' : `off (${flaws.length ? `${flaws.join(', ')}` : ''}${read.place ? 'place: ' : read.product ? 'product: ' : read.gone ? 'nobody at the end: ' : ''}${read.why})`) : 'unread'} (${sharp.label}).`)
+      return read && { ...read, faults, flaws }
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))
       throw err
@@ -3710,18 +3778,84 @@ async function soundShot(input, plan, run) {
   return entry
 }
 
+/**
+ * O plano do Anime na câmera boa (camera.mjs). Num golpe, antes sai o desenho do instante anterior, feito sobre o quadro do storyboard,
+ * que é o contato; ele só serve de começo do vídeo, e não fica.
+ * @param {any} input @param {import('./engine/director.mjs').FilmPlan} plan @param {CreateJob['run']} run
+ */
+async function cameraShot(input, plan, run) {
+  const n = Number(input.shot)
+  const shot = plan.shots[n]
+  if (!shot) throw new Error(tr('Invalid request.'))
+  const frame = filmEntry(input.frame, 'image')
+  const format = filmFormat(input?.format)
+  const seed = seedOf(input?.seed)
+  const image = `${frame.file} [output]`
+  const blow = isBlow(plan, n) && !(await editInfo())?.missing
+  let before = ''
+  let drawn = 0
+  try {
+    if (blow) {
+      const [width, height] = filmSize(format)
+      const still = stillPrompt({ text: beforeText(plan, shot), encoder: (await editFiles()).encoder, seed, width, height, refs: [{ image, width: frame.width, height: frame.height, kind: 'character' }] })
+      const made = await run(withFramesCrop(still, await framesNodesNow()))
+      before = made.outputs.find(o => o.type === 'output' && !o.subfolder)?.filename ?? ''
+      if (!before) throw new Error(tr('The engine finished without returning an image.'))
+      drawn = made.seconds
+    }
+    // O desenho do fim que a pessoa apagou não impede o plano: ele é filmado sem.
+    const ending = input?.end ? path.basename(String(input.end)) : ''
+    const last = ending && readHistory().some(e => e.file === ending) && existsSync(outputFile(ending)) ? `${ending} [output]` : ''
+    const texts = before ? blowTexts(plan, shot) : [cameraText(plan, shot)]
+    const built = cameraPrompt({ frame: image, ...(last ? { end: last } : {}), ...(before ? { before: `${before} [output]` } : {}), texts, avoid: DRIFT_NEGATIVE, format, seconds: shot.seconds, seed })
+    const { outputs, seconds } = await run(built.prompt)
+    const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
+    if (!video) throw new Error(tr('The engine finished without returning the video.'))
+    /** @type {Entry} */
+    const entry = { kind: 'video', file: video.filename, prompt: texts.join(' '), seed, steps: 10, cfg: 3.5, width: built.width, height: built.height, duration: built.seconds, model: CAMERA_LABEL, seconds: seconds + drawn, at: Date.now(), graph: built.prompt, engine: engineNow(), startImage: `${frame.file}`, director: String(input.film).slice(0, 40), shot: n, ...(built.contact ? { contact: built.contact } : {}) }
+    addHistory([entry])
+    return entry
+  } finally {
+    if (before) rmSync(outputFile(before), { force: true })
+  }
+}
+
+/** O plano do Cinema e do Anúncio na câmera boa (cinema.mjs). @param {any} input @param {import('./engine/director.mjs').FilmPlan} plan @param {CreateJob['run']} run */
+async function cinemaShot(input, plan, run) {
+  const n = Number(input.shot)
+  const shot = plan.shots[n]
+  if (!shot) throw new Error(tr('Invalid request.'))
+  const frame = filmEntry(input.frame, 'image')
+  const seed = seedOf(input?.seed)
+  const caption = cinemaCaption(plan, shot)
+  const built = cinemaPrompt({ frame: `${frame.file} [output]`, caption, format: filmFormat(input?.format), seconds: shot.seconds, seed })
+  const { outputs, seconds } = await run(built.prompt)
+  const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
+  if (!video) throw new Error(tr('The engine finished without returning the video.'))
+  /** @type {Entry} */
+  const entry = { kind: 'video', file: video.filename, prompt: motionText(plan, shot), seed, steps: 8, cfg: 1, width: built.width, height: built.height, duration: built.seconds, model: CINEMA_LABEL, seconds, at: Date.now(), graph: built.prompt, engine: engineNow(), startImage: `${frame.file}`, director: String(input.film).slice(0, 40), shot: n }
+  addHistory([entry])
+  return entry
+}
+
 /** O que falta baixar para filmar num studio. */
-action('frames:director-needs', { name: 'director.needs', description: 'Whether the video model of a studio is installed, and its size.', risk: 'read', ui: true, args: ['...'], input: obj({ studio: oneOf(STUDIO_KINDS) }, ['studio']) }, ({ studio }) => toolInfo(filmTemplate(studioKind(studio))))
+action('frames:director-needs', { name: 'director.needs', description: 'Whether the video model of a studio is installed, and its size.', risk: 'read', ui: true, args: ['...'], input: obj({ studio: oneOf(STUDIO_KINDS) }, ['studio']) }, async ({ studio }) => {
+  const info = await toolInfo(filmTemplate(studioKind(studio)))
+  // Nos PCs em que ela cabe há uma câmera melhor; com a comum já no PC, ela é um convite, e não uma falta.
+  const camera = await cameraInfo(studioKind(studio))
+  if (!camera?.fits) return info
+  return { template: camera.name, size: camera.size, missing: camera.missing, better: !!info && !info.missing }
+})
 
 createAction(
   'frames:director-clip',
   {
     name: 'director.clip',
-    description: 'Turn the first frame of a shot into its video: Wan 2.2 5B without sound, or LTX-2.3 with the line spoken (short drama) or with its part of the song (music clip).',
+    description: 'Turn the first frame of a shot into its video: FastPAN2 or Wan 2.2 14B (anime) without sound when they are installed and fit the card, else Wan 2.2 5B; LTX-2.3 with the line spoken (short drama) or with its part of the song (music clip).',
     risk: 'create',
     ui: true,
     args: ['...'],
-    input: obj({ film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), shot: int(0, MAX_SHOTS - 1), frame: str(300), song: anyObject, seed: int(0, 2 ** 32 - 1) }, ['film', 'plan', 'shot', 'frame']),
+    input: obj({ film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), shot: int(0, MAX_SHOTS - 1), frame: str(300), end: str(300), song: anyObject, seed: int(0, 2 ** 32 - 1) }, ['film', 'plan', 'shot', 'frame']),
   },
   async (input, { job: { run, english } }) => {
     await boot()
@@ -3729,6 +3863,8 @@ createAction(
     const plan = await filmPlan(input.plan, english)
     const { film } = studioOf(plan.studio)
     if (film !== 'wan') return soundShot(input, plan, run)
+    const camera = await cameraInfo(studioKind(plan.studio))
+    if (camera?.fits && !camera.missing) return plan.studio === 'anime' ? cameraShot(input, plan, run) : cinemaShot(input, plan, run)
     const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
     if (!t) throw new Error(tr('The video workflow did not come with the installed engine.'))
     const have = await installed(t.models.map(m => m.directory))
@@ -3753,17 +3889,111 @@ createAction(
   },
 )
 
+// O plano filmado por um modelo pago, na conta da pessoa (cloud.mjs): o quadro do storyboard vai junto, redesenhado em JPEG pela tela. O
+// clique que confirma o preço é da tela; aqui o pedido sai uma vez, e o vídeo chega depois pelo Histórico com o número (order).
+action(
+  'frames:director-cloud',
+  {
+    name: 'director.cloud',
+    description: 'Film a shot with a paid video model, on the account of the person.',
+    risk: 'create',
+    ui: true,
+    args: ['...'],
+    input: obj({ film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), shot: int(0, MAX_SHOTS - 1), order: str(60), sheets: anyObject, product: str(300), pictures: list(bytes, 4), cost: num(0, 1000) }, ['film', 'plan', 'shot', 'order', 'pictures', 'cost']),
+  },
+  async input => {
+    if (!cloud().state().connected) throw new Error(tr('Connect your OpenRouter account first.'))
+    if (!Array.isArray(input.pictures) || !input.pictures.every(cleanPicture)) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
+    await boot()
+    const n = Number(input.shot)
+    const job = track(`director:cloud:${input.order}`)
+    const plan = await filmPlan(input.plan, (text, model) => toEnglish(text, model, {}, { signal: job.signal, queued: job.queued, started: () => {} })).finally(job.done)
+    const shot = plan.shots[n]
+    if (!shot?.by || filmsHere(plan, shot)) throw new Error(tr('Invalid request.'))
+    const format = filmFormat(input.format)
+    const m = filmCameras(await cloud().models(), format).find(x => x.id === shot.by)
+    if (!m) throw new Error(tr('That model is no longer offered.'))
+    const have = { sheets: /** @type {Record<string, unknown>} */ (input.sheets ?? {}), product: input.product }
+    const wanted = shotPictures(m, shot, have)
+    if (wanted.length !== input.pictures.length) throw new Error(tr('Invalid request.'))
+    // O preço que a pessoa aceitou é o teto: se a lista mudou desde então, nada sai.
+    const cost = shotCost(m, shot, have)
+    if (cost === null || cost > Number(input.cost) + 0.0005) throw new Error(tr('The price of this model changed. Look at the new price and film again.'))
+    const seconds = cloudSeconds(m, shot.seconds)
+    const prompt = cloudText(plan, shot, m, wanted, getLang())
+    const body = videoBody(m, { prompt, ratio: format, size: cloudSize(m), seconds, ...(m.first ? { first: input.pictures[0] } : { pictures: input.pictures }) })
+    await cloud().video(String(input.order), body, { prompt, model: m.id, name: m.name, seconds, ratio: format, size: cloudSize(m), film: String(input.film).slice(0, 40), shot: n, order: String(input.order) })
+  },
+)
+/** O que aconteceu com cada pedido pago de um filme: sendo feito, pronto (no Histórico) ou perdido. */
+action('frames:director-orders', { name: 'director.orders', description: 'What happened to the paid videos a film is waiting for.', risk: 'read', ui: true, args: ['orders'], input: obj({ orders: list(str(60), MAX_SHOTS) }, ['orders']) }, async ({ orders }) => {
+  // O trabalho antes do Histórico: o vídeo entra no Histórico e só depois sai da lista, então nunca falta nos dois.
+  const jobs = cloud().state().jobs
+  const entries = readHistory()
+  return Object.fromEntries(
+    /** @type {string[]} */ (orders).map(o => {
+      const e = entries.find(x => x.order === o && existsSync(outputFile(x.file)))
+      if (e) return [o, { state: 'ready', file: e.file }]
+      const job = jobs.find(j => j.order === o || j.id === o)
+      return [o, job ? { state: 'making', pct: job.pct, paused: job.paused } : { state: 'lost' }]
+    }),
+  )
+})
+
+/**
+ * O filme montado com os cortes do studio (montage.mjs).
+ * @param {any} input a entrada de director.film @param {Entry[]} clips @param {string | undefined} audio a trilha, como o LoadAudio lê
+ * @param {CreateJob['run']} run @param {AbortSignal} signal
+ */
+async function editFilm(input, clips, audio, run, signal) {
+  const plan = await filmPlan({ ...input.cut.plan, studio: input.studio }, null)
+  if (plan.shots.length !== clips.length) throw new Error(tr('Invalid request.'))
+  const files = clips.map(e => e.file)
+  let text = ''
+  await run(measurePrompt(files), { onOutputs: o => (text = String(o.out?.text?.[0] ?? '')) })
+  const measured = readFacts(text, files.length)
+  if (!measured) throw new Error(tr('The engine finished without returning the video.'))
+  // Golpe filmado na câmera do Anime: o quadro do contato se sabe, não se adivinha pelo movimento.
+  const facts = measured.map((f, i) => (Number.isInteger(clips[i].contact) && Number(clips[i].contact) < f.frames - 1 ? { ...f, contact: Number(clips[i].contact) } : f))
+  /** @type {{ shot: number, text: string, png: Uint8Array }[]} */
+  const captions = input.cut.captions ?? []
+  const wanted = Math.max(0, Number(input.song?.start) || 0)
+  const whole = Number(input.song?.length) || 0
+  const edit = cutFilm(plan, facts, {
+    calm: !!input.cut.calm,
+    captions,
+    seed: files.reduce((n, f) => (n * 31 + [...f].reduce((a, c) => a + c.charCodeAt(0), 0)) >>> 0, 7),
+    // O começo recua até a música dar para o filme inteiro, como na montagem simples.
+    music: audio ? seconds => (whole ? Math.min(wanted, Math.max(0, whole - seconds)) : wanted) : null,
+  })
+  /** @type {string[]} */
+  const layers = []
+  try {
+    for (const c of captions) layers.push(await uploadImage(c.png, 'frames_legenda', 5))
+    if (signal.aborted) throw new Error(tr('Generation canceled.'))
+    const { outputs, seconds } = await run(cutPrompt(files, edit, layers, audio))
+    const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
+    if (!video) throw new Error(tr('The engine finished without returning the video.'))
+    /** @type {Entry} */
+    const entry = { kind: 'video', file: video.filename, prompt: String(input.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: edit.width, height: edit.height, duration: Math.round(editSeconds(edit) * 10) / 10, model: [...new Set(clips.map(e => e.model))].join(' + '), seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40), cuts: cutsIn(edit) }
+    addHistory([entry])
+    return entry
+  } finally {
+    for (const l of layers) rmSync(path.join(inputDir, path.basename(l)), { force: true })
+  }
+}
+
 createAction(
   'frames:director-film',
   {
     name: 'director.film',
-    description: 'Join the shot videos of a film, in order, into one video (no re-encoding), with an optional song as the soundtrack.',
+    description: 'Make one video out of the shots of a film, in order, with an optional song as the soundtrack. cut: edit it (Anime and Short drama); without it, the shots are joined as they are.',
     risk: 'create',
     ui: true,
     args: ['...'],
-    input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject }, ['film', 'clips']),
+    input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, cut: obj({ plan: anyObject, calm: bool, captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
   },
-  async (input, { job: { run } }) => {
+  async (input, { job: { run, signal } }) => {
     const clips = (Array.isArray(input?.clips) ? input.clips : []).map((/** @type {unknown} */ f) => filmEntry(f, 'video'))
     if (clips.length < 2) throw new Error(tr('Invalid request.'))
     const kind = studioKind(input?.studio)
@@ -3772,12 +4002,26 @@ createAction(
     // feita com o trecho dela, contado do começo escolhido.
     const latest = kind !== 'clip' && Number(input?.song?.length) > 0 ? Math.max(0, Number(input.song.length) - length) : Infinity
     const song = input?.song ? { audio: soundSource(input.song), start: Math.min(latest, Math.max(0, Number(input.song.start) || 0)), seconds: length, voices: kind === 'drama' } : undefined
-    const { outputs, seconds } = await run(joinPrompt(clips.map((/** @type {Entry} */ e) => e.file), song))
+    // Planos da nuvem vêm noutro tamanho, e com som onde os do PC são mudos: o cabeçalho de cada arquivo diz, e só o que difere é refeito.
+    const facts = clips.map((/** @type {Entry} */ e) => {
+      const head = mp4Info(readFileSync(outputFile(e.file)))
+      return { file: e.file, width: head?.width ?? e.width, height: head?.height ?? e.height, duration: head?.seconds || Number(e.duration) || 0, audio: !!head?.audio, cloud: e.tool === 'cloud' }
+    })
+    // A montagem (montage.mjs): o motor mede os planos, o app decide os cortes e o motor monta. Motor sem os nós (o ComfyUI de reserva,
+    // um Frames Engine antigo): os planos são juntados, e a entrada sem `cuts` diz isso à tela.
+    if (input?.cut && hasMontage(kind)) {
+      await boot()
+      if (canEdit(await framesNodesNow())) return await editFilm(input, clips, song?.audio, run, signal)
+    }
+    // Um filme começado com uma câmera e terminado com outra também tem tamanhos diferentes.
+    const mixed = facts.some((/** @type {{ cloud: boolean, width: number, height: number }} */ f) => f.cloud || f.width !== facts[0].width || f.height !== facts[0].height)
+    const { outputs, seconds } = await run(joinPrompt(mixed ? fitClips(facts) : facts.map((/** @type {{ file: string }} */ f) => f.file), song))
     const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
     if (!video) throw new Error(tr('The engine finished without returning the video.'))
-    const duration = length
+    // O tempo do arquivo, não o pedido: cada vídeo do Wan traz um quadro a mais.
+    const duration = Math.round(facts.reduce((/** @type {number} */ n, /** @type {{ duration: number }} */ f) => n + f.duration, 0) * 10) / 10
     /** @type {Entry} */
-    const entry = { kind: 'video', file: video.filename, prompt: String(input?.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: clips[0].width, height: clips[0].height, duration, model: studioOf(kind).film === 'wan' ? 'Wan 2.2 5B' : 'LTX-2.3', seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40) }
+    const entry = { kind: 'video', file: video.filename, prompt: String(input?.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: clips[0].width, height: clips[0].height, duration, ...(mp4Size(video.filename)), model: [...new Set(clips.map((/** @type {Entry} */ e) => e.model))].join(' + '), seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40) }
     addHistory([entry])
     return entry
   },

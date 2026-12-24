@@ -12,9 +12,9 @@ import { writeWhole } from './history.mjs'
 
 /**
  * @typedef {{ lock: (text: string) => Buffer, open: (sealed: Buffer) => string }} Seal
- * @typedef {{ prompt: string, english?: string, model: string, name: string, seconds?: number, size?: string, ratio?: string, startImage?: string | null }} Asked
+ * @typedef {{ prompt: string, english?: string, model: string, name: string, seconds?: number, size?: string, ratio?: string, startImage?: string | null, film?: string, shot?: number, order?: string }} Asked film, shot, order: o plano do Studio que pediu
  * @typedef {{ id: string, poll: string, at: number, asked: Asked }} VideoJob
- * @typedef {{ id: string, name: string, prompt: string, kind: 'image' | 'video', at: number, pct: number | null, paused: string | null }} JobView
+ * @typedef {{ id: string, name: string, prompt: string, kind: 'image' | 'video', at: number, pct: number | null, paused: string | null, order?: string }} JobView
  * @typedef {{ connected: boolean, kept: boolean, connecting: boolean, jobs: JobView[] }} CloudState
  */
 const WAIT_MS = 5 * 60_000
@@ -90,7 +90,7 @@ export function createCloud(o) {
     connected: !!read(),
     kept,
     connecting: !!connecting,
-    jobs: [...[...images.values()].map(i => i.view), ...videos.map(v => ({ id: v.id, name: v.asked.name, prompt: v.asked.prompt, kind: /** @type {const} */ ('video'), at: v.at, pct: looks.get(v.id)?.pct ?? null, paused: looks.get(v.id)?.paused ?? null }))],
+    jobs: [...[...images.values()].map(i => i.view), ...videos.map(v => ({ id: v.id, name: v.asked.name, prompt: v.asked.prompt, kind: /** @type {const} */ ('video'), at: v.at, pct: looks.get(v.id)?.pct ?? null, paused: looks.get(v.id)?.paused ?? null, ...(v.asked.order ? { order: v.asked.order } : {}) }))],
   })
   const changed = () => o.onChange(state())
 

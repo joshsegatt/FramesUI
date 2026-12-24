@@ -5,7 +5,7 @@ description: Make a short film, an anime, a drama with dialogue, an ad or a musi
 
 # Director
 
-A short film from one idea, made shot by shot on your computer. The text model writes the script, FLUX.2 Klein draws the cast and the first frame of each shot, Wan 2.2 turns each frame into video, and FramesUI joins the shots. Nothing runs before you click, and you approve each step before the next one.
+A short film from one idea, made shot by shot on your computer. The text model writes the script, FLUX.2 Klein draws the cast and the first frame of each shot, a video model turns each frame into video, and FramesUI joins the shots. Nothing runs before you click, and you approve each step before the next one.
 
 The Director lives in **Studio**, the outlined tab next to **Image**, **Video** and **Workflow** at the top. It is in beta: films up to 30 seconds. There are five studios, **Cinema**, **Anime**, **Short drama**, **Ad** and **Music clip**: they share the same steps and the same desk, and each one changes the script, the looks, how the shots are filmed and the sound (see [The studios](#the-studios)).
 
@@ -14,7 +14,7 @@ The Studio page opens with scenes made in FramesUI playing in a fan at the top, 
 ## How to do it
 
 1. Click **Studio** at the top. You can write the idea in the bar right there, or click a studio card for its page, which has the same bar and what only that studio asks for.
-2. Write what the film is about, for example *a lone astronaut finds a glowing door in the desert and steps through it*. Pick the **Format** (**Vertical 9:16** for reels, **Horizontal 16:9**) and the **Length** (10, 15, 20 or 30 seconds) under the idea, and the **Look** above it (see [Looks](#looks)).
+2. Write what the film is about, for example *a lone astronaut finds a glowing door in the desert and steps through it*. Pick the **Format** (**Vertical 9:16** for reels, **Horizontal 16:9**) and the **Length** (10, 15, 20 or 30 seconds) under the idea, the **Pace** beside them (**Calm** has fewer, longer shots; **Fast** cuts more often; a short drama follows its lines instead), and **Camera and light** and the **Look** above it (see [Looks](#looks) and [Camera and light](#camera-and-light)).
 3. Click **Write the script**. The film opens on its desk (see [The desk](#the-desk)): the title, the story in one sentence, the characters and places, and the shots as cards in order. Click a shot to change what happens in it, its **Framing**, **Camera** move, **Place**, **Seconds** and who is in it. **Framing** and **Camera** open a grid where you pick by looking: the same scene in each framing, and a short video of each camera move.
 4. Click **Make the cast** at the top right. Each character gets a sheet with three views (front, three-quarters and side) and each place a picture with nobody in it. Click a character or a place above the shots to see it; if one is not right, change how it looks and click **Redo**. They are the reference of every shot, so this is the moment to get them right.
 5. Click **Make the storyboard**. Each shot gets its first frame, with the cast sheets and the place as references. FramesUI checks each frame against the sheets and the place (see [Checking the shots](#checking-the-shots)). Pick a shot and click **Redo the frame** if you do not like it.
@@ -27,10 +27,10 @@ Your films are listed under **Your projects** on the Studio page, with a picture
 
 | Studio | What it makes | It also asks for | Films with | Sound |
 |---|---|---|---|---|
-| **Cinema** | A short film | | Wan 2.2 5B | A soundtrack, if you add one |
-| **Anime** | An anime short, drawn from the cast to the last shot | | Wan 2.2 5B | A soundtrack, if you add one |
+| **Cinema** | A short film | | FastPAN2 or Wan 2.2 5B | A soundtrack, if you add one |
+| **Anime** | An anime short, drawn from the cast to the last shot | | Wan 2.2 14B or Wan 2.2 5B | A soundtrack, if you add one |
 | **Short drama** | An episode with characters who talk | | LTX-2.3 | The voices and the sound of the place, made with each shot |
-| **Ad** | A commercial for your product | One photo of the product | Wan 2.2 5B | A soundtrack, if you add one |
+| **Ad** | A commercial for your product | One photo of the product | FastPAN2 or Wan 2.2 5B | A soundtrack, if you add one |
 | **Music clip** | A video for a song, with a singer who sings it | The song | LTX-2.3 | Your song, whole, without a seam |
 
 **Short drama.** The script gives each shot at most one line, said by one character. In the shot panel, **Who speaks** and the field under it hold the exact words, in the language they are spoken; a shot grows when its line needs more time, up to 8 seconds. Each character has a **Voice**, described in words. Changing a line keeps the first frame of the shot and films only its video again. The voice is made for each shot, so the same character can sound a little different from one shot to the next.
@@ -40,6 +40,40 @@ Your films are listed under **Your projects** on the Studio page, with a picture
 **Music clip.** Click **Song** and pick one you made in [Sound](/guide/sound), or an audio file, and where the part starts. Each shot gets its own part of the song. In a shot with **Sings to the camera**, the lips follow it. Changing the order or the length of the shots films again only the singing shots that land on another part of the song.
 
 A studio that films with a model you do not have yet says so, with the size and a **Download** button.
+
+## Editing
+
+In **Anime** and **Short drama** the film is edited, not only joined. FramesUI measures the motion and the sound of every shot and cuts from that. In the film panel, **How it is edited** has two choices:
+
+- **With cuts** (the default). The film gets shorter than the sum of its shots.
+- **Whole shots** joins them exactly as they were filmed.
+
+**Short drama.** The silence before and after each line goes away, the voice goes on over the face of the person who listens, long shots get a closer framing in the middle, the voices come to the same volume, and the film ends on a beat of black. **Captions** writes the exact words of the script while they are said; turn it off for a clean picture.
+
+**Anime.** The drawings are held the way hand-drawn anime holds them. In a fight, each shot can be a **Moment of the fight**, in the shot panel:
+
+| Moment | What the edit does |
+|---|---|
+| **Charge** | Power builds and the pose freezes for an instant |
+| **Strike** | The blow lands on an impact frame, a pause and a shake |
+| **Exchange of blows** | Up to three blows in a row, each from a side |
+| **Aftermath** | Slow and quiet, with the weight of the blow |
+
+The script picks the moments when your idea is a fight, and you can change them: the shots stay, only the film is assembled again. The sound effects are made by FramesUI, not taken from recordings.
+
+An impact frame is a quick black and white flash, at most one per second. **No flashes** keeps the pause and the shake without it: use it when people sensitive to flashing lights may watch.
+
+Editing needs Frames Engine 1.2.0 or later. With an older engine the shots are only joined, and the panel says so.
+
+## How a shot ends (Anime)
+
+In **Anime**, the script also writes the last picture of each shot: **How the shot ends**, in the shot panel. When your computer has the larger Anime model, **Make the storyboard** draws that picture too, from the sheets of the cast, and the shot is filmed from its first frame to it. That keeps clothes, hair and pose from drifting while the body moves fast.
+
+- Change the words and only that ending and the video are made again; the first frame stays.
+- **Redo the ending** draws it again with the same words.
+- FramesUI checks the drawing like the first frame, up to three times. If none is good, the shot is filmed without it.
+- The picture shows one character, even when two are in the shot: with both, the drawing mixed up who did what.
+- An ending far from the action can shorten the action. For several blows in one shot, end it on the last one.
 
 ## Soundtrack
 
@@ -69,9 +103,34 @@ The **Look** is the one visual style of the whole film: the medium, the colors a
 
 On the desk, the film panel shows the look of the film. Changing it there makes the cast, the storyboard and the shots again, because they were made in the old look, so FramesUI asks first (**Change the look**); what was made stays in the History. A character from **My elements** keeps its sheet; a place is drawn again in the new look. While the script is being written, the look can no longer change.
 
+## Camera and light
+
+**Camera and light** sets the gear of the whole film, by its pictures: the camera (Super 8, black and white film), the lens (blurred background, anamorphic, vintage, red glow, fisheye) and the light (backlight, hard spotlight, window blinds, light beams). Every picture is the same scene, made by the model that draws your storyboard, and only the options that really change it are listed. **Auto** leaves the choice to the look.
+
+You can change it on the desk too, in the film panel. The places, the storyboard and the shots are made again; the sheets of the characters stay.
+
 ## Camera and framing
 
-Each camera move in the **Camera** grid is a real clip made by Wan 2.2 5B, the model that films your shots, from the same picture: what you see is what the model does with that move. The **Framing** grid shows the same scene in wide, medium, close-up, extreme close-up and over the shoulder.
+Each camera move in the **Camera** grid is a real clip made by Wan 2.2 5B from the same picture. The larger models follow the same moves in their own way. The **Framing** grid shows the same scene in wide, medium, close-up, extreme close-up and over the shoulder.
+
+**Angle** is where the camera looks from: eye level, from below, from above or tilted. **What … feels** sets the face of each character in the shot (joy, hope, surprise, fear, sadness or anger). The script fills both, and you can change them in the shot panel.
+
+## Film a shot with a paid model
+
+By default your graphics card films every shot, for free. If you have an OpenRouter account connected in [Paid models](/guide/paid-models), a shot can be filmed by a paid model instead, such as Meta's Muse Video 2, Wan 3.0 or Veo.
+
+1. Click a shot, then **Filmed by**. Each model shows how long it films and its price for that shot. In the film panel, the same choice applies to every shot that is not filmed yet.
+2. Click **Film the shots**. FramesUI shows the price of each paid shot and the total, and asks for nothing until you click **Film and pay**.
+3. The video arrives in its shot when it is ready. You can close FramesUI: it comes when you open it again. **Stop waiting** frees the shot, but an accepted video is still charged and still goes to the History.
+
+::: warning What leaves your computer
+For a paid shot, its first frame and its text go to OpenRouter and to the company of the model. A model that takes no first frame, like Muse Video 2, also gets the sheets of the cast in the shot, the photo of the product and the picture of the place, as references. It can start a little different from the frame.
+:::
+
+- Some models have a minimum length: a 3-second shot in Muse Video 2 comes with 4 seconds, and all of it is used.
+- FramesUI never films a paid shot again on its own. If a check does not pass, you decide.
+- Paid videos come with sound. In a film whose other shots are silent, only those shots have it, unless you add a soundtrack.
+- In a music clip, the shots with someone singing are always filmed on your computer, so the lips follow your song.
 
 ## Locked profile
 
@@ -111,6 +170,9 @@ If a check still does not pass, the shot shows **Check this shot** with the reas
 | Script | the local [text model](/guide/your-card#text-models) | already on your computer |
 | Cast and storyboard | FLUX.2 Klein 4B, the model of [Edit](/guide/edit) | downloaded once |
 | Shots in Cinema, Anime and Ad | Wan 2.2 5B, the model of the [Video](/guide/video) tab, at 720p | downloaded once |
+| Shots in Cinema and Ad, on a card with 16 GB and a computer with 32 GB of memory | FastPAN2, at 720p: faces, clothes and places stay the same for the whole shot | up to 38.6 GB, once |
+| Shots in Anime, on a card with 16 GB and a computer with 32 GB of memory | Wan 2.2 14B, enlarged with RelayVSR, about 3 minutes per 3-second shot on an RTX 5070 Ti. A blow is filmed in two halves, before and after the hit | up to 42.1 GB, once |
+| Finish of the drawings in Anime | Z-Image Turbo, a second pass over each frame | used only when it is already on your computer |
 | Shots in Short drama and Music clip | LTX-2.3, the model of [Sound](/guide/sound) | downloaded once |
 | Checking | Qwen3-VL, the model that sees | already on your computer |
 
@@ -118,7 +180,7 @@ FLUX.2 Klein, Wan 2.2 and Qwen3-VL are free to use commercially. LTX-2.3 is free
 
 ## Limits of the beta
 
-- Cinema, Anime and Ad have no sound of their own: add a soundtrack.
+- Cinema and Ad have no sound of their own, and Anime has only the effects of a fight: add a soundtrack.
 - In a short drama, one person speaks per shot, and now and then a word comes out wrong or someone walks out of the picture: film that shot again.
 - Up to 3 characters in the film and 2 in one shot. With more people in the same frame, faces drift.
 - The checking looks at the first and the last frame of each shot, not at every frame: a face can still change in the middle of a long move.

@@ -12,12 +12,14 @@ export const TEXT_MODEL_TEXT: Record<string, string> = {
   'gemma-e2b': msg('The lightest. Writes the Carousel texts; the Agent and Studio keep their own model, because this one plans less well.'),
   'qwen3vl-4b': msg('Light. Writes for the Agent, the Carousel and Studio, and comes with Krea-2.'),
   'gemma-e4b': msg('The best writer in our tests, for the Agent and the Carousel. Studio keeps its own model, because this one gets more scripts wrong.'),
+  'gemma-12b': msg('Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.'),
   'flux3-upsampler': msg('Follows the prompt best in our tests, and takes a few seconds more. Prompts with text in quotes stay with the translation model, which gets letters right more often.'),
 }
 
 /** O texto que a busca de Ajustes procura em cada linha. */
 export const TEXT_MODEL_ROWS = [
   { id: 'text-models', text: () => [tr('Text models'), tr('Who writes the texts'), 'Gemma', 'Qwen', ...['gemma-e2b', 'qwen3vl-4b', 'gemma-e4b'].map(id => tr(TEXT_MODEL_TEXT[id]))] },
+  { id: 'eye-models', text: () => [tr('Text models'), tr('Who checks the Studio frames'), 'Gemma', tr(TEXT_MODEL_TEXT['gemma-12b'])] },
   { id: 'prompt-models', text: () => [tr('Text models'), tr('Who improves the image prompt'), 'FLUX', tr(TEXT_MODEL_TEXT['flux3-upsampler'])] },
 ]
 
@@ -82,14 +84,13 @@ export function GetModel({ name, label, models: { dl, stopped, download } }: { n
   )
 }
 
-export function TextModels({ showText, showPrompt, setError }: { showText: boolean; showPrompt: boolean; setError: (text: string) => void }) {
+export function TextModels({ showText, showEyes, showPrompt, setError }: { showText: boolean; showEyes: boolean; showPrompt: boolean; setError: (text: string) => void }) {
   const models = useTextModels(setError)
   const { info, choose } = models
   if (!info) return null
   const heavy = (m: TextModelRow) => info.vram > 0 && info.vram < m.minVram
 
-  const option = (group: string, id: string, label: string, text: string, now: string, set: (id: string) => Promise<void>, m?: TextModelRow) => {
-    const words = (
+  const words = (label: string, text: string, m?: TextModelRow) => (
       <span className="set-text">
         <b>
           {label}
@@ -98,18 +99,20 @@ export function TextModels({ showText, showPrompt, setError }: { showText: boole
         <span className="set-desc">{text}</span>
         {m && heavy(m) && <span className="set-desc set-heavy">{tr('Made for cards with {0} GB or more: on yours it runs slower.', num(m.minVram))}</span>}
       </span>
-    )
+  )
+
+  const option = (group: string, id: string, label: string, text: string, now: string, set: (id: string) => Promise<void>, m?: TextModelRow) => {
     if (m && !m.installed && m.download) {
       return (
         <div key={id} className="set-row" data-model={id}>
-          {words}
+          {words(label, text, m)}
           <GetModel name={m.download} label={label} models={models} />
         </div>
       )
     }
     return (
       <button key={id} className="set-row" role="radio" data-model={id} data-group={group} aria-checked={now === id} onClick={() => void choose(set, id)}>
-        {words}
+        {words(label, text, m)}
         <i className="set-radio" aria-hidden="true" />
       </button>
     )
@@ -131,6 +134,20 @@ export function TextModels({ showText, showPrompt, setError }: { showText: boole
             : same
               ? tr('In use now: {0}.', inUse.agent)
               : tr('In use now: {0} in the Agent, {1} in the Carousel, {2} in Studio.', inUse.agent ?? tr('None'), inUse.carousel ?? tr('None'), inUse.director ?? tr('None'))}
+        </p>
+      </div>
+      <div className="set-card" hidden={!showEyes}>
+        <h3 className="set-sub">{tr('Who checks the Studio frames')}</h3>
+        <div className="modes">
+          {info.eyes.map(m => (
+            <div key={m.id} className="set-row" data-model={m.id}>
+              {words(m.label, tr(TEXT_MODEL_TEXT[m.id]), m)}
+              {m.installed ? <small>{tr('On this computer')}</small> : m.download && <GetModel name={m.download} label={m.label} models={models} />}
+            </div>
+          ))}
+        </div>
+        <p className="set-status" role="status">
+          {inUse.eyes ? tr('In use now: {0}.', inUse.eyes) : tr('No model on this computer can do this yet.')}
         </p>
       </div>
       {info.prompts.length > 0 && (

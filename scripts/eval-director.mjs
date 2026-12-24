@@ -14,23 +14,30 @@
 //    clips.html para olhar. Também guarda o quadro de antes e o de agora (frameText) de cada plano.
 // 4. --only gold: mede a conferência do lugar contra test/director-evals/place-gold.json (quadros rotulados olhando).
 // 5. --studio anime|drama|ad|clip|all: os roteiros dos outros studios (STUDIO_IDEAS), com as regras de cada um (falas, produto, canto).
+//    --studio fight: só as lutas do Anime (carga, golpe e depois; o tempo de cada plano sai na lista).
 // Uso: npm run eval:director [-- --film] [--studio all] [--only plans|film|clips|gold] [--n <ideias>] [--idea "<texto>"] [--seconds 15] [--format 9:16] [--seeds 2]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { brainGraph, EYES } from '../src/engine/agent.mjs'
-import { brainsFor, pickBrain } from '../src/engine/textmodels.mjs'
+import { brainsFor, FILM_EYES, pickBrain } from '../src/engine/textmodels.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
-import { castText, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, motionText, placeText, readDirector, readPlaceCheck, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
+import { castText, craftErrors, placeCrop, checkFlawsPrompt, checkFlawsSystem, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, motionText, placeText, readDirector, readFlawsCheck, readPlaceCheck, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
-import { SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
+import { isFight, SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from '../src/engine/video.mjs'
 
 const PLAN_GOAL = 0.85
 // A conferência do lugar: pega quantos quadros fora do lugar e aceita quantos certos (como o juiz do eval:image).
 const PLACE_CATCH_GOAL = 0.7
 const PLACE_ACCEPT_GOAL = 0.9
+/** O pedaço da imagem do lugar que o app manda em cada plano. @param {any} plan @param {number} i @param {number} width @param {number} height */
+const crop = (plan, i, width, height) => {
+  const at = placeCrop(plan, i, { width, height })
+  return at ? { crop: at } : {}
+}
+const FLAWS_ACCEPT_GOAL = 0.8
 /** As ideias do --only clips: histórias diferentes da do exemplo do roteiro, com gente andando, porta, rua e chuva. */
 const CLIP_IDEAS = [
   { lang: 'English', idea: 'a lone astronaut finds a glowing door in the desert and steps through it, cinematic and mysterious', seconds: 15, format: '9:16' },
@@ -76,6 +83,12 @@ const STUDIO_IDEAS = [
   { studio: 'anime', lang: 'Japanese', idea: '田舎の夏休み、少年が川で不思議な狐に出会う', seconds: 20, format: '16:9' },
   { studio: 'anime', lang: 'English', idea: 'two rival swordsmen face each other in a burning field, one of them lowers his sword', seconds: 15, format: '16:9' },
   { studio: 'anime', lang: 'Spanish', idea: 'una piloto de robot gigante defiende su ciudad al amanecer', seconds: 30, format: '16:9' },
+  { studio: 'anime', lang: 'Brazilian Portuguese', idea: 'uma espadachim enfrenta um demônio de fogo no topo de um templo na chuva', seconds: 15, format: '9:16' },
+  { studio: 'anime', lang: 'English', idea: 'two rival sorcerers battle over a frozen river at night, blue light against red light', seconds: 15, format: '16:9' },
+  { studio: 'anime', lang: 'Japanese', idea: '廃駅で少年剣士と影の怪物が戦う、最後は一撃', seconds: 20, format: '9:16' },
+  { studio: 'anime', lang: 'Spanish', idea: 'una boxeadora pelea contra un gigante de hierro en una fábrica abandonada', seconds: 15, format: '9:16' },
+  { studio: 'anime', lang: 'French', idea: 'un moine affronte un dragon de vent au sommet d une montagne', seconds: 15, format: '16:9' },
+  { studio: 'anime', lang: 'Russian', idea: 'бой девушки с молнией против каменного великана на мосту', seconds: 20, format: '16:9' },
   { studio: 'drama', lang: 'Brazilian Portuguese', idea: 'Helena descobre que a melhor amiga vai casar com o ex-marido dela', seconds: 20, format: '9:16' },
   { studio: 'drama', lang: 'Brazilian Portuguese', idea: 'o porteiro do prédio é o verdadeiro dono da empresa e o gerente humilha ele sem saber', seconds: 30, format: '9:16' },
   { studio: 'drama', lang: 'English', idea: 'a nurse recognizes the patient who ruined her family ten years ago', seconds: 15, format: '9:16' },
@@ -91,10 +104,14 @@ const STUDIO_IDEAS = [
   { studio: 'clip', lang: 'French', idea: 'un chanteur traverse une fête foraine vide', seconds: 30, format: '9:16', extra: POP },
   { studio: 'clip', lang: 'Russian', idea: 'певица едет в ночном поезде и вспоминает лето', seconds: 20, format: '16:9', extra: POP },
 ]
+/** Uma luta no Anime ganha as regras dela, como no app. @param {any} b */
+const isFightIdea = b => b.studio === 'anime' && isFight(b.idea)
 /** O nome do idioma como em SPOKEN. @param {string} lang */
 const spokenOf = lang => (lang === 'Simplified Chinese' ? SPOKEN['zh-CN'] : lang)
+// --eyes <arquivo>: outro modelo que vê no lugar do de EYES, nas conferências.
+const eyesArg = arg('--eyes')
 const wantStudio = arg('--studio')
-const CASES = /** @type {any[]} */ (wantStudio ? STUDIO_IDEAS.filter(i => wantStudio === 'all' || i.studio === wantStudio).slice(0, n) : IDEAS)
+const CASES = /** @type {any[]} */ (wantStudio ? STUDIO_IDEAS.filter(i => wantStudio === 'all' || i.studio === wantStudio || (wantStudio === 'fight' && isFight(i.idea))).slice(0, n) : IDEAS)
 if (!CASES.length) throw new Error(`No ideas for the studio "${wantStudio}".`)
 
 const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')
@@ -141,8 +158,8 @@ try {
   if (!brain?.name) throw new Error('No local text model (brainsFor in src/engine/textmodels.mjs).')
   /** Roteiro como o app faz: até 3 respostas, com os problemas de volta. @param {{ lang: string, idea: string, seconds: number, format: any, saved?: any[], studio?: any, extra?: string }} b */
   const planOf = async b => {
-    const system = directorSystem({ lang: b.lang, studio: b.studio })
-    const first = () => directorPrompt(b.idea, b.format, b.seconds, b.saved ?? [], b.extra ?? '')
+    const system = directorSystem({ lang: b.lang, studio: b.studio, fight: isFightIdea(b) })
+    const first = () => directorPrompt(b.idea, b.format, b.seconds, b.saved ?? [], b.extra ?? '', isFightIdea(b) ? 'fast' : 'auto')
     let prompt = first()
     /** @type {any} */
     let read = null
@@ -151,7 +168,7 @@ try {
     for (tries = 1; tries <= 3; tries++) {
       const answer = await ask(brain, system, prompt, 3600)
       answers.push(answer)
-      read = readDirector(answer, { seconds: b.seconds, studio: b.studio, ...(tries < 3 ? { spoken: spokenOf(b.lang) } : {}) })
+      read = readDirector(answer, { seconds: b.seconds, studio: b.studio, fight: isFightIdea(b), ...(tries < 3 ? { spoken: spokenOf(b.lang) } : { lenient: true }) })
       if (read.plan || read.refused) break
       prompt = `${first()}\nYour last answer had these problems, fix them: ${read.errors.join(' ')}`
     }
@@ -176,13 +193,16 @@ try {
       // Quantos itens da ficha o modelo preencheu, de 9 por personagem.
       const traits = plan?.cast.length ? plan.cast.reduce((/** @type {number} */ s, /** @type {any} */ c) => s + Object.keys(c.traits ?? {}).length, 0) / plan.cast.length : 0
       const total = plan ? plan.shots.reduce((/** @type {number} */ s, /** @type {any} */ x) => s + x.seconds, 0) : 0
-      const sizes = plan ? plan.shots.map((/** @type {any} */ s) => `${s.size}/${s.camera}${s.after === 'continue' ? '+' : ''}`) : []
-      plans.push({ ...b, ok: !!plan, tries, seconds, total, sizes, traits, errors: plan ? [] : (read?.errors ?? [read?.refused]), plan, answers })
+      const sizes = plan ? plan.shots.map((/** @type {any} */ s) => `${s.size}/${s.camera}/${s.angle ?? 'eye'}/${Object.values(s.feel ?? {})[0] ?? '-'}${s.after === 'continue' ? '+' : ''}`) : []
+      // Regras de montagem que sobraram na 3ª resposta (o app aceita o filme assim mesmo).
+      const craft = plan ? craftErrors(plan.shots, b.studio ?? 'cinema', plan.cast.length, isFightIdea(b)) : []
+      if (craft.length) console.log(`     craft: ${craft.join(' ')}`)
+      plans.push({ ...b, craft, ok: !!plan, tries, seconds, total, sizes, traits, errors: plan ? [] : (read?.errors ?? [read?.refused]), plan, answers })
       console.log(`${plan ? 'ok ' : 'FAIL'} ${b.lang.slice(0, 10).padEnd(10)} ${b.seconds}s->${total}s ${tries}x ${seconds.toFixed(1)}s ${plan ? `${plan.genre} cast ${plan.cast.length} (${traits.toFixed(1)}/${TRAITS.length} traits) places ${plan.places.length} [${sizes.join(' ')}]` : (read?.errors ?? [read?.refused]).slice(0, 2).join(' ')}`)
     }
     // O que é de cada studio, para olhar: as falas, onde o produto aparece e quem canta.
     for (const p of plans.filter(p => p.studio && p.plan)) {
-      const own = p.plan.shots.map((/** @type {any} */ s) => (p.studio === 'drama' ? `${s.seconds}s ${s.line ? `${s.line.who}: ${s.line.text}` : '-'}` : p.studio === 'ad' ? (s.product ? 'P' : '-') : p.studio === 'clip' ? `${s.seconds}s${s.sings ? ' sings' : ''}` : s.action))
+      const own = p.plan.shots.map((/** @type {any} */ s) => (p.studio === 'drama' ? `${s.seconds}s ${s.line ? `${s.line.who}: ${s.line.text}` : '-'}` : p.studio === 'ad' ? (s.product ? 'P' : '-') : p.studio === 'clip' ? `${s.seconds}s${s.sings ? ' sings' : ''}` : `${s.fx ? `[${s.fx}] ` : ''}${s.action}`))
       console.log(`  ${p.studio} "${p.plan.title}": ${own.join(' | ')}`)
     }
     const ok = plans.filter(p => p.ok).length / plans.length
@@ -195,7 +215,7 @@ try {
     const b = { ...IDEAS[0], ...(arg('--idea') ? { idea: String(arg('--idea')), lang: 'English' } : {}), ...(arg('--seconds') ? { seconds: Number(arg('--seconds')) } : {}), ...(arg('--format') ? { format: String(arg('--format')) } : {}) }
     const encoder = EDIT_ENCODERS.map(e => have.find(f => path.basename(f) === e)).find(Boolean)
     if (!encoder) throw new Error('No FLUX.2 Klein text encoder.')
-    const eyes = pick(EYES)
+    const eyes = pick(eyesArg ? [[eyesArg, 'stable_diffusion']] : FILM_EYES)
     const t0 = Date.now()
     const { read } = await planOf(b)
     if (!read?.plan) throw new Error(`No film plan: ${JSON.stringify(read?.errors ?? read?.refused)}`)
@@ -233,7 +253,7 @@ try {
       let from = /** @type {'refs' | 'last'} */ ('refs')
       const refs = [
         ...shot.cast.map(id => ({ image: `${sheets[id]} [output]`, width: SHEET_SIZE[0], height: SHEET_SIZE[1], kind: /** @type {const} */ ('character') })),
-        ...(sheets[shot.place] ? [{ image: `${sheets[shot.place]} [output]`, width: w, height: h, kind: /** @type {const} */ ('style') }] : []),
+        ...(sheets[shot.place] ? [{ image: `${sheets[shot.place]} [output]`, width: w, height: h, kind: /** @type {const} */ ('style'), ...crop(plan, i, w, h) }] : []),
       ].slice(0, 3)
       const newFrame = () => make(stillPrompt({ text: frameText(plan, shot, shot.cast.length > 0), encoder, seed: seed++, width: w, height: h, refs }))
       if (prev && plan.shots[i - 1].after === 'continue') {
@@ -246,12 +266,12 @@ try {
       let redone = false
       if (eyes?.name && shot.cast.length && from === 'refs') {
         t = Date.now()
-        const see = () => ask(eyes, checkShotSystem, checkShotPrompt(plan, shot), 120, [...shot.cast.map(id => ({ file: sheets[id], mp: 0.5 })), { file: frame, mp: 0.5 }])
-        check = { ...readShotCheck(await see()) }
+        const see = () => ask(eyes, checkShotSystem, checkShotPrompt(plan, shot), 240, [...shot.cast.map(id => ({ file: sheets[id], mp: 0.5 })), { file: frame, mp: 0.5 }])
+        check = { ...readShotCheck(await see(), shot.size) }
         if (check.ok === false) {
           frame = await newFrame()
           redone = true
-          check = { first: check, ...readShotCheck(await see()) }
+          check = { first: check, ...readShotCheck(await see(), shot.size) }
         }
         times.checks += (Date.now() - t) / 1000
       }
@@ -272,7 +292,7 @@ try {
   if (only === 'clips') {
     const encoder = EDIT_ENCODERS.map(e => have.find(f => path.basename(f) === e)).find(Boolean)
     if (!encoder) throw new Error('No FLUX.2 Klein text encoder.')
-    const eyes = pick(EYES)
+    const eyes = pick(eyesArg ? [[eyesArg, 'stable_diffusion']] : FILM_EYES)
     if (!eyes?.name) throw new Error('No vision model (EYES).')
     const seeds = Number(arg('--seeds')) || 2
     const template = JSON.parse(readFileSync(path.join(templatesDir, `${VIDEO_TEMPLATE}.json`), 'utf8'))
@@ -313,7 +333,7 @@ try {
       for (const { s: shot, i } of moving) {
         const refs = [
           ...shot.cast.map((/** @type {string} */ id) => ({ image: `${sheets[id]} [output]`, width: SHEET_SIZE[0], height: SHEET_SIZE[1], kind: /** @type {const} */ ('character') })),
-          ...(sheets[shot.place] ? [{ image: `${sheets[shot.place]} [output]`, width: w, height: h, kind: /** @type {const} */ ('style') }] : []),
+          ...(sheets[shot.place] ? [{ image: `${sheets[shot.place]} [output]`, width: w, height: h, kind: /** @type {const} */ ('style'), ...crop(plan, i, w, h) }] : []),
         ].slice(0, 3)
         const frameSeed = seed++
         const frameOld = await make(stillPrompt({ text: frameBefore(plan, shot, shot.cast.length > 0), encoder, seed: frameSeed, width: w, height: h, refs }))
@@ -353,7 +373,7 @@ try {
   }
 
   if (only === 'gold') {
-    const eyes = pick(EYES)
+    const eyes = pick(eyesArg ? [[eyesArg, 'stable_diffusion']] : FILM_EYES)
     if (!eyes?.name) throw new Error('No vision model (EYES).')
     const goldFile = path.join(import.meta.dirname, '..', 'test', 'director-evals', 'place-gold.json')
     const gold = JSON.parse(readFileSync(goldFile, 'utf8'))
@@ -376,6 +396,69 @@ try {
     console.log(`place check: caught ${off.filter(r => r.check?.ok === false).length}/${off.length} off (goal ${PLACE_CATCH_GOAL * 100}%), accepted ${same.filter(r => r.check?.ok === true).length}/${same.length} same (goal ${PLACE_ACCEPT_GOAL * 100}%)`)
     result.gold = { eyes: path.basename(eyes.name), caught, accepted, rows }
     if (caught < PLACE_CATCH_GOAL || accepted < PLACE_ACCEPT_GOAL) failed = true
+
+    // A conferência do personagem: a mesma pessoa em outra pose e outro enquadramento passa; outro cabelo, outra roupa ou a pessoa repetida, não.
+    const castGold = JSON.parse(readFileSync(path.join(dir, 'cast-gold.json'), 'utf8'))
+    const castRows = []
+    for (const g of castGold.cases) {
+      const files = [`${g.who}-sheet.jpg`, g.frame]
+      for (const f of files) copyFileSync(path.join(dir, 'cast', f), path.join(data, 'input', `eval-cast-${f}`))
+      try {
+        const plan = /** @type {any} */ ({ cast: [{ id: 'c1', ...castGold.people[g.who] }], places: [], shots: [] })
+        const answer = await ask(eyes, checkShotSystem, checkShotPrompt(plan, /** @type {any} */ ({ cast: ['c1'], size: g.size, action: g.action })), 240, files.map(f => ({ file: `eval-cast-${f}`, folder: /** @type {const} */ ('input'), mp: 0.5 })))
+        const check = readShotCheck(answer, g.size)
+        castRows.push({ ...g, check })
+        console.log(`${g.same ? 'same' : 'OFF '} ${check ? (check.ok === g.same ? 'right' : 'WRONG') : 'unread'} ${g.frame} ${check?.why ?? ''}`)
+      } finally {
+        for (const f of files) rmSync(path.join(data, 'input', `eval-cast-${f}`), { force: true })
+      }
+    }
+    const [wrong, right] = [castRows.filter(r => !r.same), castRows.filter(r => r.same)]
+    const [hit, pass] = [wrong.filter(r => r.check?.ok === false).length, right.filter(r => r.check?.ok === true).length]
+    console.log(`cast check: caught ${hit}/${wrong.length} off (goal ${PLACE_CATCH_GOAL * 100}%), accepted ${pass}/${right.length} same (goal ${PLACE_ACCEPT_GOAL * 100}%)`)
+    result.castGold = { caught: hit / wrong.length, accepted: pass / right.length, rows: castRows }
+    if (hit / wrong.length < PLACE_CATCH_GOAL || pass / right.length < PLACE_ACCEPT_GOAL) failed = true
+
+    // Defeitos de desenho: gente, mão ou arma a mais.
+    const flawsGold = JSON.parse(readFileSync(path.join(dir, 'flaws-gold.json'), 'utf8'))
+    const flawRows = []
+    for (const g of flawsGold.cases) {
+      const f = `eval-flaws-${g.frame}`
+      copyFileSync(path.join(dir, 'flaws', g.frame), path.join(data, 'input', f))
+      try {
+        const shot = /** @type {any} */ ({ cast: Array(g.people).fill('c1'), action: g.action ?? 'They stand there.' })
+        const flaws = readFlawsCheck(await ask(eyes, checkFlawsSystem, checkFlawsPrompt, 120, [{ file: f, folder: /** @type {const} */ ('input'), mp: 1 }]), /** @type {any} */ ({ places: [] }), shot)
+        flawRows.push({ ...g, flaws })
+        console.log(`${g.clean ? 'clean' : 'FLAW '} ${flaws ? (!flaws.length === g.clean ? 'right' : 'WRONG') : 'unread'} ${g.frame} ${flaws?.join() ?? ''}`)
+      } finally {
+        rmSync(path.join(data, 'input', f), { force: true })
+      }
+    }
+    const [flawed, clean] = [flawRows.filter(r => !r.clean), flawRows.filter(r => r.clean)]
+    const [found, kept] = [flawed.filter(r => r.flaws?.length).length, clean.filter(r => r.flaws && !r.flaws.length).length]
+    // Só o modelo do Studio (o primeiro de FILM_EYES) precisa da meta: os de EYES acham menos, e a tela diz.
+    console.log(`flaws check: caught ${found}/${flawed.length} flawed (goal ${PLACE_CATCH_GOAL * 100}%), accepted ${kept}/${clean.length} clean (goal ${FLAWS_ACCEPT_GOAL * 100}%)`)
+    result.flawsGold = { caught: found / flawed.length, accepted: kept / clean.length, rows: flawRows }
+    if (FILM_EYES[0][0] === path.basename(eyes.name) && (found / flawed.length < PLACE_CATCH_GOAL || kept / clean.length < FLAWS_ACCEPT_GOAL)) failed = true
+
+    // O lugar num close de rosto, com o fundo desfocado: contra o lugar dele e contra os outros dois.
+    const closeRows = []
+    for (const g of castGold.cases.filter((/** @type {any} */ g) => g.same && g.size === 'close'))
+      for (const [where, look] of Object.entries(castGold.places)) {
+        const files = [`${where}.jpg`, g.frame]
+        for (const f of files) copyFileSync(path.join(dir, 'cast', f), path.join(data, 'input', `eval-cast-${f}`))
+        try {
+          const check = readPlaceCheck(await ask(eyes, checkPlaceSystem, checkPlacePrompt({ id: 'p1', name: '', look: String(look) }), 120, files.map(f => ({ file: `eval-cast-${f}`, folder: /** @type {const} */ ('input'), mp: 0.5 }))))
+          const same = castGold.homes[g.who] === where
+          closeRows.push({ frame: g.frame, where, same, check })
+          console.log(`${same ? 'same' : 'OFF '} ${check ? (check.ok === same ? 'right' : 'WRONG') : 'unread'} ${g.frame} in ${where} ${check?.why ?? ''}`)
+        } finally {
+          for (const f of files) rmSync(path.join(data, 'input', `eval-cast-${f}`), { force: true })
+        }
+      }
+    const count = (/** @type {boolean} */ same) => `${closeRows.filter(r => r.same === same && r.check?.ok === same).length}/${closeRows.filter(r => r.same === same).length}`
+    console.log(`place in a close-up: caught ${count(false)} off, accepted ${count(true)} same`)
+    result.closePlace = closeRows
   }
 } catch (err) {
   console.error('eval:director:', /** @type {Error} */ (err).message)

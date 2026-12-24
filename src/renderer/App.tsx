@@ -234,6 +234,8 @@ const icons = {
 
 
 /** Abas de cima, na ordem em que aparecem. */
+/** O que o motor está fazendo antes de ligar. Atualizar não é instalar: quem já usa o app lia "Só na primeira vez". */
+const PHASE = { installing: msg('Installing the engine'), updating: msg('Updating the engine'), starting: msg('Starting the engine') }
 const TABS: ('image' | 'video' | 'flow' | 'director')[] = ['image', 'video', 'flow', 'director']
 
 
@@ -249,7 +251,7 @@ function shareProps(run: Run | undefined) {
 export function App() {
   const [boot, setBoot] = useState<BootInfo | null>(null)
   const [bootError, setBootError] = useState('')
-  const [phase, setPhase] = useState<'installing' | 'starting'>('starting')
+  const [phase, setPhase] = useState<keyof typeof PHASE>('starting')
   const [log, setLog] = useState('')
   // Primeira instalação: o passo em andamento e o que impede começar (falta de espaço, placa sem suporte).
   const [step, setStep] = useState<{ n: number; total: number; label: string } | null>(null)
@@ -2498,7 +2500,7 @@ export function App() {
                 )}
               </>
             ) : (
-              !bootError && <span className="foot-vram">{preflight.length ? tr('Installation paused') : phase === 'installing' ? tr('Installing the engine') : tr('Starting the engine')}</span>
+              !bootError && <span className="foot-vram">{preflight.length ? tr('Installation paused') : tr(PHASE[phase])}</span>
             )}
           </footer>
         </div>
@@ -2648,9 +2650,15 @@ export function App() {
         ) : !boot ? (
           <div className="notice art">
             <Mark3D top={0.3} />
-            <h1>{phase === 'installing' ? tr('Installing the engine') : tr('Starting the engine')}</h1>
-            <p>{phase === 'installing' ? tr('Only the first time. It is a download of a few GB.') : tr('It takes a few seconds.')}</p>
-            {phase === 'installing' && step && (
+            <h1>{tr(PHASE[phase])}</h1>
+            <p>
+              {phase === 'installing'
+                ? tr('Only the first time. It is a download of a few GB.')
+                : phase === 'updating'
+                  ? tr('Your images, settings and models stay as they are. It can be a download of a few GB.')
+                  : tr('It takes a few seconds.')}
+            </p>
+            {phase !== 'starting' && step && (
               <div className="install-step">
                 <b>
                   {tr('Step {0} of {1} · {2}', step.n, step.total, step.label)}
@@ -2660,7 +2668,7 @@ export function App() {
                 </div>
               </div>
             )}
-            {phase === 'installing' && <p className="log">{log}</p>}
+            {phase !== 'starting' && <p className="log">{log}</p>}
           </div>
         ) : view === 'flow' ? (
           <FlowEditor
@@ -2761,6 +2769,7 @@ export function App() {
           <Director
             history={history}
             klein={editor}
+            onCloud={() => setView('cloud')}
             enqueue={run => setRuns(list => [...list, run])}
             leave={leave}
             onResults={entries => {

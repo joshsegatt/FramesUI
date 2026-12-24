@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { directorPrompt, directorSystem, editShot, frameText, joinPrompt, looksFor, LOOKS, motionText, moveShot, readDirector, readProduct, readProductCheck, readStaysCheck, songBrief, soundText, withProduct, withSong } from '../src/engine/director.mjs'
+import { mp4Info } from '../src/engine/mp4.mjs'
+import { videoBody, videoModels } from '../src/engine/cloud.mjs'
+import { cloudSeconds, cloudText, filmCameras, filmsHere, fitClips, settleOrders, shotCost, shotPictures, withSet, directorPrompt, directorSystem, editShot, frameText, joinPrompt, looksFor, LOOKS, motionText, moveShot, readDirector, readProduct, readProductCheck, readStaysCheck, songBrief, soundText, withProduct, withSong, craftErrors } from '../src/engine/director.mjs'
 import { fitShots, lineSeconds, songAt, spokenLang, STUDIO_KINDS, STUDIO_LOOKS, studioKind, SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
 
 /** O exemplo do pedido de cada studio, com os segundos dele. @param {any} kind @returns {{ plan: any, seconds: number }} */
@@ -242,4 +244,170 @@ test('Anúncio: o quadro pede um produto só, e a conferência reprova dois, nen
   assert.equal(read({ count: 0, same: true, why: '' })?.ok, false)
   assert.deepEqual(read({ count: 1, same: false, why: 'round cap' }), { ok: false, why: 'round cap' })
   for (const bad of [{ same: true }, { count: '1', same: true }, { count: 1 }, 'x']) assert.equal(read(bad), null)
+})
+
+const models = videoModels({
+  data: [
+    { id: 'meta/muse-video-2', name: 'Muse Video 2', architecture: { input_modalities: ['text', 'image', 'video', 'audio'] }, required_input_modalities: ['text'], supported_frame_images: [], supported_aspect_ratios: ['16:9', '9:16'], supported_resolutions: ['720p'], supported_durations: [30, 4, 5, 6], generate_audio: true, pricing_skus: { video_input_seconds: '0.08', video_output_seconds_720p: '0.08' } },
+    { id: 'alibaba/wan-3', name: 'Wan 3', architecture: { input_modalities: ['text', 'image'] }, supported_frame_images: ['first_frame', 'last_frame'], supported_aspect_ratios: ['16:9', '9:16'], supported_resolutions: ['480p', '720p', '1080p'], supported_durations: [2, 5, 10], generate_audio: true, pricing_skus: { duration_seconds_720p: '0.1' } },
+    { id: 'x/only-wide', name: 'Wide', architecture: { input_modalities: ['text', 'image'] }, supported_frame_images: ['first_frame'], supported_aspect_ratios: ['16:9'], supported_resolutions: ['720p'], supported_durations: [5], pricing_skus: { duration_seconds: '0.1' } },
+    { id: 'x/text-only', name: 'Text', architecture: { input_modalities: ['text'] }, supported_frame_images: [], supported_aspect_ratios: ['9:16'], supported_resolutions: ['720p'], supported_durations: [5], pricing_skus: { duration_seconds: '0.1' } },
+    { id: 'x/no-price', name: 'Tokens', architecture: { input_modalities: ['text', 'image'] }, supported_frame_images: ['first_frame'], supported_aspect_ratios: ['9:16'], supported_resolutions: ['720p'], supported_durations: [5], pricing_skus: { video_tokens: '0.1' } },
+  ],
+})
+const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0, 0])
+const drama = () => {
+  const { plan, seconds } = example('drama')
+  const read_ = read(plan, 'drama', seconds).plan
+  assert.ok(read_)
+  return read_
+}
+
+test('nuvem no Studio: só filma quem parte do quadro, no formato do filme e com preço conhecido', () => {
+  assert.deepEqual(filmCameras(models, '9:16').map(m => m.id), ['meta/muse-video-2', 'alibaba/wan-3'])
+  assert.deepEqual(filmCameras(models, '16:9').map(m => m.id), ['meta/muse-video-2', 'alibaba/wan-3', 'x/only-wide'])
+  const [muse, wan] = models
+  assert.deepEqual([cloudSeconds(muse, 3), cloudSeconds(muse, 5), cloudSeconds(wan, 3), cloudSeconds(wan, 60)], [4, 5, 5, 10])
+  const plan = drama()
+  const shot = { ...plan.shots[0], seconds: 3, cast: ['c1', 'c2'], place: 'p1', product: true }
+  const have = { sheets: { c1: 'a', c2: 'b', p1: 'c' }, product: 'd' }
+  // Muse: 4 s a US$ 0,08, mesmo com o plano de 3 s; as fotos não custam.
+  assert.ok(Math.abs((shotCost(muse, shot, have) ?? 0) - 0.32) < 1e-9)
+  assert.deepEqual(shotPictures(muse, shot, have).map(p => p.kind), ['frame', 'cast', 'cast', 'product'])
+  assert.deepEqual(shotPictures(muse, { ...shot, cast: ['c1'], product: false }, { sheets: { p1: 'c' } }).map(p => p.kind), ['frame', 'place'], 'folha que não existe não entra')
+  assert.deepEqual(shotPictures(wan, shot, have).map(p => p.kind), ['frame'])
+  // O Muse não aceita primeiro quadro: vão as referências, e nunca as duas coisas.
+  const a = videoBody(muse, { prompt: 'x', ratio: '9:16', size: '720p', seconds: 4, pictures: [jpg, jpg, jpg, jpg, jpg] })
+  assert.equal(a.input_references?.length, 4)
+  assert.ok(!('frame_images' in a))
+  assert.equal(a.provider.data_collection, 'deny')
+  const b = videoBody(wan, { prompt: 'x', first: jpg, pictures: [jpg] })
+  assert.ok(b.frame_images && !('input_references' in b))
+  assert.ok(!('input_references' in videoBody(wan, { prompt: 'x', pictures: [jpg] })), 'modelo de primeiro quadro não recebe referência')
+  const text = cloudText(plan, shot, muse, shotPictures(muse, shot, have), 'pt')
+  assert.match(text, /^Image 1 is the opening frame/)
+  assert.match(text, new RegExp(`Image 2 is the reference sheet of ${plan.cast[0].name}`))
+  assert.match(text, /Image 4 is the product/)
+  assert.doesNotMatch(cloudText(plan, shot, wan, shotPictures(wan, shot, have)), /Image 1/)
+  assert.doesNotMatch(text, /subtitle|caption/i)
+  assert.equal(filmsHere({ ...plan, studio: 'clip' }, { ...shot, sings: true }), true)
+  assert.equal(filmsHere(plan, { ...shot, sings: true }), false)
+})
+
+test('nuvem no Studio: o vídeo que chega entra no plano certo, o perdido avisa e o que está sendo feito espera', () => {
+  const plan = drama()
+  const n = plan.shots.length
+  plan.shots[0].after = 'continue'
+  const doc = { plan, frames: plan.shots.map((_, i) => `f${i}`), odd: plan.shots.map(() => null), clips: plan.shots.map((_, i) => (i === 1 ? 'old' : null)), orders: plan.shots.map((_, i) => (i === 0 ? 'A' : i === 2 ? 'B' : null)), film: 'x' }
+  assert.equal(settleOrders(doc, { A: { state: 'making' }, B: { state: 'making' } }, 'no'), doc)
+  assert.equal(settleOrders(doc, {}, 'no'), doc, 'pedido sem resposta não é perdido')
+  const came = settleOrders(doc, { A: { state: 'ready', file: 'new.mp4' }, B: { state: 'lost' } }, 'no')
+  assert.deepEqual(came.clips.slice(0, 2), ['new.mp4', null], 'o seguinte continuava do vídeo de antes')
+  assert.equal(came.frames[1], null)
+  assert.equal(came.odd[2], 'no')
+  assert.deepEqual(came.orders, Array(n).fill(null))
+  assert.equal(came.film, undefined)
+  // Mudou a ordem com um pedido no ar: ele vai junto com o plano.
+  assert.equal(moveShot({ ...doc, plan: { ...plan, shots: plan.shots.map(s => ({ ...s, after: /** @type {const} */ ('cut') })) } }, 2, 0).orders?.[0], 'B')
+})
+
+test('nuvem no Studio: trocar quem filma guarda o quadro; mudar a ação não', () => {
+  const plan = drama()
+  plan.shots.forEach(s => (s.after = 'cut'))
+  const doc = { plan, frames: plan.shots.map((_, i) => `f${i}`), odd: plan.shots.map(() => null), clips: plan.shots.map((_, i) => `c${i}`) }
+  const by = editShot(doc, 1, { by: 'meta/muse-video-2' })
+  assert.deepEqual([by.frames[1], by.clips[1], by.clips[0]], ['f1', null, 'c0'])
+  assert.equal(editShot(doc, 1, { by: 'meta/muse-video-2', action: 'x' }).frames[1], null)
+  const again = readDirector(JSON.stringify(by.plan), { seconds: 0, english: false, studio: 'drama' })
+  assert.equal(again.plan?.shots[1].by, 'meta/muse-video-2', 'a escolha sobrevive à releitura do roteiro')
+  assert.equal(readDirector(JSON.stringify({ ...by.plan, shots: by.plan.shots.map(s => ({ ...s, by: 'https://evil.example/x' })) }), { seconds: 0, english: false, studio: 'drama' }).plan?.shots[0].by, undefined)
+})
+
+test('montagem mista: ajusta o tamanho do que veio da nuvem e dá silêncio a quem não tem som', () => {
+  const here = { file: 'a.mp4', width: 704, height: 1280, duration: 3, audio: false }
+  const paid = { file: 'b.mp4', width: 720, height: 1280, duration: 4, audio: true, cloud: true }
+  assert.deepEqual(fitClips([paid, here]), [{ file: 'b.mp4', fit: { width: 704, height: 1280 } }, { file: 'a.mp4', silent: 3 }])
+  assert.deepEqual(fitClips([here, here]), [{ file: 'a.mp4' }, { file: 'a.mp4' }])
+  const graph = joinPrompt(fitClips([paid, here]))
+  assert.deepEqual(graph.sized0.inputs, { image: ['parts0', 0], upscale_method: 'lanczos', width: 704, height: 1280, crop: 'center' })
+  assert.deepEqual(graph.made0.inputs.audio, ['parts0', 1])
+  assert.deepEqual(graph.made1.inputs.audio, ['quiet1', 0])
+  assert.deepEqual([graph.join.inputs['videos.video0'], graph.join.inputs['videos.video1']], [['made0', 0], ['made1', 0]])
+  // Sem nuvem, o pedido é o de sempre: nada é recodificado.
+  assert.deepEqual(joinPrompt(['a', 'b']), joinPrompt([{ file: 'a' }, { file: 'b' }]))
+  assert.ok(!Object.values(joinPrompt(['a', 'b'])).some(x => x.class_type === 'CreateVideo'))
+  const voices = joinPrompt(fitClips([paid, here]), { audio: 's', start: 0, seconds: 7, voices: true })
+  assert.equal(voices.voice1.class_type, 'EmptyAudio', 'plano mudo não tem faixa para ler')
+  for (const g of [graph, voices]) for (const x of Object.values(g)) for (const v of Object.values(x.inputs)) if (Array.isArray(v)) assert.ok(g[v[0]], String(v[0]))
+})
+
+test('direção: set, ângulo e emoção entram no quadro e no vídeo, sobrevivem à releitura, e valor inventado some', () => {
+  const plan = drama()
+  const id = plan.shots[0].cast[0]
+  const raw = { ...plan, set: { camera: 'super8', light: 'beams', lens: 'lava', junk: 'x' }, shots: plan.shots.map((s, i) => (i ? s : { ...s, angle: 'low', feel: { [id]: 'fear', c9: 'joy' } })) }
+  const p = readDirector(JSON.stringify(raw), { seconds: 0, english: false, studio: 'drama' }).plan
+  assert.ok(p)
+  assert.deepEqual(p.set, { camera: 'super8', light: 'beams' })
+  assert.deepEqual(p.shots[0].feel, { [id]: 'fear' })
+  for (const text of [frameText(p, p.shots[0], true, false), motionText(p, p.shots[0])]) assert.match(text, /eyes wide with fear/)
+  assert.match(frameText(p, p.shots[0], true, false), /low angle[\s\S]*Super 8[\s\S]*visible beams of light[\s\S]*Setting:/)
+  assert.equal(readDirector(JSON.stringify({ ...raw, set: undefined }), { seconds: 0, english: false, studio: 'drama' }).plan?.set, undefined)
+  const doc = { plan: p, sheets: { c1: 'x', p1: 'y' }, frames: ['a'], odd: [null], clips: ['b'], film: 'f' }
+  const other = withSet(doc, { camera: 'mono' })
+  assert.deepEqual(other.sheets, { c1: 'x' }, 'a folha do personagem fica; o lugar, que é a referência de luz, sai')
+  assert.ok(other.clips.every(c => c === null) && other.film === undefined)
+  assert.equal(withSet(doc, { light: 'beams', camera: 'super8' }), doc, 'o mesmo set não refaz nada')
+})
+
+test('montagem do roteiro: gancho, tamanhos repetidos e plano vazio voltam ao modelo; a última resposta passa', () => {
+  const { plan, seconds } = example('ad')
+  const bad = structuredClone(plan)
+  bad.shots[0].product = false
+  bad.shots[1].size = bad.shots[2].size = 'wide'
+  bad.shots[1].place = bad.shots[2].place
+  const errors = (read(bad, 'ad', seconds).errors ?? []).join('\n')
+  assert.match(errors, /Shot 1: open on the product/)
+  assert.match(errors, /same "size", people and place/)
+  assert.match(errors, /"extreme_close" of the product/)
+  assert.ok(readDirector(JSON.stringify(bad), { seconds, studio: 'ad', lenient: true }).plan)
+  // Roteiro editado pela pessoa (seconds 0) não é cobrado.
+  assert.ok(readDirector(JSON.stringify(bad), { seconds: 0, studio: 'ad' }).plan)
+  const quick = directorPrompt('x', '9:16', 15, [], '', 'fast')
+  const slow = directorPrompt('x', '9:16', 15, [], '', 'calm')
+  assert.match(quick, /about 7 shots, cut fast/)
+  assert.match(slow, /about 3 shots, cut slowly/)
+})
+
+test('mp4: lê tamanho, duração e som do cabeçalho, e não se perde com arquivo cortado', () => {
+  const box = (/** @type {string} */ type, /** @type {Buffer[]} */ ...inside) => {
+    const body = Buffer.concat(inside)
+    const head = Buffer.alloc(8)
+    head.writeUInt32BE(body.length + 8)
+    head.write(type, 4, 'latin1')
+    return Buffer.concat([head, body])
+  }
+  const mvhd = Buffer.alloc(100)
+  mvhd.writeUInt32BE(1000, 12)
+  mvhd.writeUInt32BE(4500, 16)
+  const trak = (/** @type {string} */ kind, w = 0, h = 0, turned = false) => {
+    const tkhd = Buffer.alloc(84)
+    tkhd.writeInt32BE(turned ? 65536 : 0, 44)
+    tkhd.writeUInt32BE(w * 65536, 76)
+    tkhd.writeUInt32BE(h * 65536, 80)
+    const hdlr = Buffer.alloc(24)
+    hdlr.write(kind, 8, 'latin1')
+    return box('trak', box('tkhd', tkhd), box('mdia', box('hdlr', hdlr)))
+  }
+  const file = (/** @type {Buffer[]} */ ...t) => Buffer.concat([box('ftyp', Buffer.from('isom')), box('moov', box('mvhd', mvhd), ...t)])
+  assert.deepEqual(mp4Info(file(trak('vide', 720, 1280), trak('soun'))), { width: 720, height: 1280, seconds: 4.5, audio: true })
+  assert.deepEqual(mp4Info(file(trak('vide', 1280, 720, true))), { width: 720, height: 1280, seconds: 4.5, audio: false })
+  for (const cut of [0, 5, 20, 60, 200]) assert.equal(mp4Info(file(trak('vide', 720, 1280)).subarray(0, cut)), null, String(cut))
+  assert.equal(mp4Info(Buffer.from('<html>not a video</html>')), null)
+})
+
+test('roteiro: num close ninguém entra nem anda; num plano aberto pode', () => {
+  const shot = (/** @type {any} */ size, action = 'Ana walks into the room') => /** @type {any} */ ({ seconds: 3, size, camera: 'static', place: 'p1', cast: ['c1'], action, beat: '', after: 'cut' })
+  const said = (/** @type {any[]} */ ...shots) => craftErrors(shots, 'drama', 1).join(' ')
+  assert.match(said(shot('close'), shot('wide')), /Shot 1: a "close" cannot show someone entering/)
+  assert.doesNotMatch(said(shot('close', 'Ana stares at the runway lights, lips trembling'), shot('wide')), /cannot show/)
 })

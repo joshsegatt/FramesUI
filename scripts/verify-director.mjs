@@ -1,6 +1,6 @@
 // Prova do Modo Diretor no app real: uma ideia em português, 9:16 e 10 s; o roteiro do modelo local (editável: troca a câmera de um
 // plano); o elenco (folha de cada personagem e imagem de cada lugar); o storyboard com a conferência contra as folhas; os vídeos de
-// cada plano no Wan 2.2 5B (o plano que continua começa no último quadro do anterior); e o filme montado. Confere o Histórico
+// cada plano no FastPAN2, ou no Wan 2.2 5B onde ele não está ou não cabe (o plano que continua começa no último quadro do anterior); e o filme montado. Confere o Histórico
 // (director e shot em cada entrada, o filme com a soma das durações) e tira os prints de cada etapa. O documento do filme sai da
 // lista "Seus projetos" no fim; as imagens e os vídeos ficam no Histórico, como os do Carrossel.
 // Precisa do FLUX.2 Klein, do Wan 2.2 5B e de um modelo de texto (e de um que vê, para a conferência). Uso: npm run verify:director [-- --entry] (--entry: só a aba Studio e a entrada, sem gerar nada)
@@ -331,8 +331,10 @@ try {
   const clips = mine.filter((/** @type {any} */ e) => e.kind === 'video' && Number.isInteger(e.shot))
   const film = mine.find((/** @type {any} */ e) => e.kind === 'video' && !Number.isInteger(e.shot))
   fail(new Set(clips.map((/** @type {any} */ e) => e.shot)).size === shots, `O Histórico deveria ter um vídeo por plano (tem ${clips.length}).`)
-  fail(!!film && film.duration === clips.filter((/** @type {any} */ e, /** @type {number} */ i, /** @type {any[]} */ a) => a.findIndex(x => x.shot === e.shot) === i).reduce((/** @type {number} */ s, /** @type {any} */ e) => s + e.duration, 0), 'O filme deveria entrar no Histórico com a soma das durações dos planos.')
-  fail(JSON.stringify(clips[0].graph).includes('Wan22ImageToVideoLatent'), 'Os planos deveriam sair do Wan 2.2 5B.')
+  // Os dois arredondam o tempo do arquivo (o do filme em décimos), então a soma pode diferir em até um décimo.
+  fail(!!film && Math.abs(film.duration - clips.filter((/** @type {any} */ e, /** @type {number} */ i, /** @type {any[]} */ a) => a.findIndex(x => x.shot === e.shot) === i).reduce((/** @type {number} */ s, /** @type {any} */ e) => s + e.duration, 0)) <= 0.1, 'O filme deveria entrar no Histórico com a soma das durações dos planos.')
+  fail(JSON.stringify(clips[0].graph).includes('Wan22ImageToVideoLatent'), 'Os planos deveriam sair do FastPAN2 ou do Wan 2.2 5B.')
+  console.log(`quem filmou: ${[...new Set(clips.map((/** @type {any} */ e) => e.model))].join(', ')}`)
   console.log(`filme: ${film.file}, ${film.duration} s, ${clips.length} vídeos de plano, ${mine.length} entradas no Histórico`)
   console.log('verify:director: ok')
 } catch (err) {

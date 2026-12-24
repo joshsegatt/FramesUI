@@ -140,7 +140,7 @@ try {
     if (i > 60) throw new Error('O app no ComfyUI de reserva não começou a instalar o Frames Engine ao lado.')
     await sleep(1000)
   }
-  if (await session.js('/Instalando o motor/.test(document.body.innerText)')) throw new Error('A instalação ao lado mostrou a tela de instalação.')
+  if (await session.js('/(Instalando|Atualizando) o motor/.test(document.body.innerText)')) throw new Error('A instalação ao lado mostrou a tela de instalação.')
   const during = await generate(session, 'a blue kite over green hills, while the new engine installs')
   console.log(`   gerou com o Frames Engine instalando ao lado (${during.engine})`)
   for (;;) {

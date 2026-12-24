@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { CAMERAS, checkPlacePrompt, checkPlaceSystem, clipEndPrompt, DRIFT_NEGATIVE, LOOK_KEYS, LOOKS, readPlaceCheck, restyle, settingText, SIZES } from '../src/engine/director.mjs'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { unsafeScene } from '../src/engine/carousel.mjs'
-import { strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, placeText, readDirector, readShotCheck, stillPrompt } from '../src/engine/director.mjs'
+import { strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
@@ -90,12 +90,19 @@ test('diretor: textos do Klein e do Wan levam o visual do filme e nenhuma letra'
   assert.match(castText(plan.cast[0], plan.look), /^Character reference sheet of one single person: a determined woman astronaut in her thirties; face oval face/)
   assert.match(placeText(plan.places[0], plan.look), /Nobody in the picture/)
   const frame = frameText(plan, plan.shots[1], true)
-  assert.match(frame, /close-up on the face/)
+  // O plano fechado começa pelo corte, sem corpo nem pés na ficha e com o lugar desfocado no fundo.
+  assert.match(frame, /tight close-up portrait of the face of Mara/)
+  assert.doesNotMatch(frame, /; body |; feet /)
+  assert.match(frame, /completely out of focus/)
   assert.match(frame, /Mara \(the person in image 1\): a determined woman astronaut/)
   assert.match(frame, /Look: anamorphic 35mm film/)
   assert.match(frame, /no letters/)
   const motion = motionText(plan, plan.shots[1])
-  assert.match(motion, /The camera slowly pushes in toward the subject/)
+  // No plano fechado o vídeo não descreve o lugar nem a roupa: com eles a câmera se afastava até o corpo inteiro.
+  assert.match(motion, /^Tight close-up: the face of Mara fills the picture/)
+  assert.doesNotMatch(motion, /sand desert|outfit|white spacesuit/)
+  assert.match(motionText(plan, { ...plan.shots[1], camera: 'pull_out' }), /slowly pulls back[\s\S]*/, 'quem pede para afastar, afasta')
+  assert.match(motionText(plan, { ...plan.shots[1], size: 'medium' }), /The camera slowly pushes in toward the subject/)
   assert.match(checkShotPrompt(plan, plan.shots[1]), /Image 1: the sheet of Mara/)
 })
 
@@ -119,9 +126,15 @@ test('diretor: último quadro e montagem leem da pasta de resultados', () => {
 })
 
 test('diretor: resposta da conferência', () => {
-  assert.deepEqual(readShotCheck('<think>hm</think>{"ok": false, "why": "other hair"}'), { ok: false, why: 'other hair' })
+  const person = (/** @type {object} */ x) => JSON.stringify({ people: [{ name: 'Mara', hair: 'same', clothes: 'hidden', person: 'same', seen: 1, ...x }], broken: false, why: '' })
+  assert.deepEqual(readShotCheck(`<think>hm</think>${person({})}`), { ok: true, why: '' })
+  assert.deepEqual(readShotCheck(person({ hair: 'different' })), { ok: false, why: 'Mara: other hair' })
+  assert.match(String(readShotCheck(person({ seen: 2 }))?.why), /appears 2 times/)
+  assert.equal(readShotCheck(person({ seen: 0 }))?.ok, false, 'faltou a pessoa')
+  assert.equal(readShotCheck(person({ seen: 0 }), 'extreme_close')?.ok, true, 'num detalhe ela pode não aparecer')
+  assert.equal(readShotCheck(person({}).replace('"broken":false', '"broken":true'))?.ok, false)
   assert.equal(readShotCheck('sim'), null)
-  assert.equal(readShotCheck('{"ok": "yes"}'), null)
+  assert.equal(readShotCheck('{"ok": true}'), null)
 })
 
 test('diretor: a conferência lê o roteiro como a pessoa escreveu, sem pedir inglês, e a segurança continua', () => {
@@ -238,7 +251,7 @@ test('ficha: entra na folha, no quadro, no vídeo e na conferência', () => {
   assert.doesNotMatch(castText(mara, plan.look), /movement/, 'a folha é parada: o jeito de andar vai só no vídeo')
   assert.match(frameText(plan, plan.shots[0], true), /Mara \(the person in image 1\): .*outfit worn white spacesuit/)
   assert.match(motionText(plan, plan.shots[0]), /Mara: .*movement long careful steps/)
-  assert.match(checkShotPrompt(plan, plan.shots[0]), /Mara must have: .*skin warm light olive skin.*feet heavy white space boots/)
+  assert.match(checkShotPrompt(plan, plan.shots[0]), /Mara: .*skin warm light olive skin.*outfit worn white spacesuit/)
   // Sem ficha (filme de antes): só a descrição, como era.
   assert.equal(describe({ id: 'c1', name: 'X', look: 'a tall man.' }, ['hair']), 'a tall man')
 })
@@ -403,4 +416,82 @@ test('lugar: o vídeo que saiu do lugar fica marcado no filme, entre uma rodada 
   assert.equal(strayedBefore(moved, 1), true)
   assert.deepEqual(editShot(d, 0, { action: 'outra' }).strayed, [null, null, null, null])
   assert.deepEqual(restyle({ ...d, sheets: {}, plan: { ...d.plan, look: 'old', cast: [] } }, 'new look').strayed, [null, null, null, null])
+})
+
+test('quadro: cada plano no mesmo lugar usa outro pedaço da imagem dele, sempre dentro dela', () => {
+  const { plan } = /** @type {any} */ (readDirector(JSON.stringify(good), { seconds: 12 }))
+  const sheet = { width: 704, height: 1280 }
+  assert.equal(placeCrop(plan, 0, sheet), null, 'o primeiro plano aberto mostra o lugar inteiro')
+  const shots = ['low', 'high', 'eye', 'dutch', 'low', 'high'].flatMap(angle => ['wide', 'medium', 'close'].map(size => ({ ...plan.shots[0], angle, size })))
+  const seen = shots.map((_, n) => placeCrop({ ...plan, shots }, n, sheet))
+  for (const c of seen) assert.ok(c && c.x >= 0 && c.y >= 0 && c.x + c.width <= sheet.width && c.y + c.height <= sheet.height && c.width > 300, JSON.stringify(c))
+  for (let i = 1; i < seen.length; i++) assert.notDeepEqual(seen[i], seen[i - 1], 'dois planos seguidos nunca partem do mesmo pedaço')
+  assert.equal(seen[0]?.y, 0, 'de baixo: o alto do lugar')
+  assert.equal(/** @type {any} */ (seen[3]).y + /** @type {any} */ (seen[3]).height, sheet.height, 'de cima: o chão')
+  // O pedaço entra no pedido antes de virar referência, e só na imagem que o tem.
+  const crop = { x: 10, y: 20, width: 352, height: 640 }
+  const g = stillPrompt({ text: 'x', encoder: 'e', seed: 1, width: 704, height: 1280, refs: [{ image: 'a.png', width: 1344, height: 768, kind: 'character' }, { image: 'b.png', width: 704, height: 1280, kind: 'style', crop }] })
+  assert.equal(g.ref1Crop, undefined)
+  assert.deepEqual(g.ref2Crop, { class_type: 'ImageCrop', inputs: { image: ['ref2In', 0], ...crop } })
+  assert.deepEqual(g.ref2Fit.inputs.image, ['ref2Crop', 0])
+})
+
+test('quadro: a luta é encenada em profundidade, com quem age primeiro na ação, e a arma só quando existe', () => {
+  const cast = [{ id: 'c1', name: 'Rin', look: 'a girl' }, { id: 'c2', name: 'Oni', look: 'a demon' }]
+  const shot = { seconds: 2, size: 'wide', camera: 'static', place: 'p1', cast: ['c1', 'c2'], action: 'Oni throws a punch at Rin', beat: '', after: 'cut', fx: 'strike' }
+  const plan = /** @type {any} */ ({ studio: 'anime', look: 'phone vertical film, ink lines', cast, places: [{ id: 'p1', name: 'x', look: 'a bridge' }], shots: [shot] })
+  assert.match(frameText(plan, plan.shots[0], true), /Oni is close to the camera in the foreground[\s\S]*beyond, Rin faces the camera[\s\S]*Exactly 2 figures/)
+  const alone = (/** @type {string} */ action) => frameText(plan, { ...plan.shots[0], cast: ['c1'], action, fx: 'charge' }, true)
+  assert.match(alone('Rin raises her sword'), /The sword of Rin is huge/)
+  assert.doesNotMatch(alone('Rin clenches her fists'), /sword|weapon/)
+  // O mesmo plano fora do Anime não ganha pose de luta, e "phone" no visual não vira tela de celular.
+  const film = frameText({ ...plan, studio: undefined }, { ...plan.shots[0], fx: undefined }, true)
+  assert.doesNotMatch(film, /Staged in depth/)
+  assert.doesNotMatch(film, /phone/)
+  assert.match(film, /Look: film, ink lines\./)
+  assert.match(frameText({ ...plan, look: 'warm light, a phone on the table' }, plan.shots[0]), /a phone on the table/, 'o telefone que é objeto da cena fica')
+})
+
+test('defeitos do desenho: gente, mão e arma a mais; arma só com quem luta sozinho com uma', () => {
+  const plan = /** @type {any} */ ({ places: [{ id: 'p1', name: 'x', look: 'a bridge' }, { id: 'p2', name: 'y', look: 'a market full of people' }] })
+  const shot = /** @type {any} */ ({ cast: ['c1'], place: 'p1', action: 'Rin raises her sword' })
+  const say = (/** @type {object} */ o) => JSON.stringify({ people: 1, extra_hand: false, second_weapon: false, loose_weapon: false, ...o })
+  const read = (/** @type {object} */ o, /** @type {object} */ s = {}) => readFlawsCheck(say(o), plan, { ...shot, ...s })
+  assert.deepEqual(read({}), [])
+  assert.deepEqual(read({ people: 2, extra_hand: true, second_weapon: true, loose_weapon: true }), ['people', 'hand', 'weapon', 'loose'])
+  assert.deepEqual(read({ people: 1 }, { cast: ['c1', 'c2'] }), [], 'gente a menos é da conferência do personagem')
+  assert.deepEqual(read({ second_weapon: true, loose_weapon: true }, { cast: ['c1', 'c2'] }), [], 'cada um pode ter a sua')
+  assert.deepEqual(read({ second_weapon: true }, { action: 'Rin crosses her twin swords' }), [])
+  assert.deepEqual(read({ loose_weapon: true }, { action: 'The sword falls from her hand' }), [])
+  assert.deepEqual(read({ second_weapon: true }, { action: 'Rin waits' }), [], 'sem arma no roteiro não se cobra arma')
+  assert.deepEqual(read({ people: 9 }, { place: 'p2' }), [], 'lugar cheio de gente')
+  assert.deepEqual(read({ people: 9 }, { cast: [] }), [])
+  assert.equal(readFlawsCheck('the picture is fine', plan, shot), null)
+  assert.equal(readFlawsCheck('{"ok": true}', plan, shot), null)
+  const crowd = /** @type {any} */ ({ look: 'ink', cast: [{ id: 'c1', name: 'Rin', look: 'a girl' }], places: plan.places, shots: [{ ...shot, seconds: 2, size: 'wide', camera: 'static', after: 'cut' }] })
+  assert.match(frameText(crowd, crowd.shots[0]), /Exactly one figure/)
+  assert.doesNotMatch(frameText(crowd, { ...crowd.shots[0], place: 'p2' }), /Exactly one figure/)
+})
+
+test('desenhos do plano: guardados, trocados, e o vídeo que dependia do quadro sai', () => {
+  const s = (/** @type {string} */ after) => ({ place: 'p1', seconds: 2, after })
+  const start = /** @type {any} */ ({ plan: { shots: [s('continue'), s('continue'), s('cut'), s('cut')] }, frames: ['a', 'b', 'c', 'd'], odd: [null, null, null, null], clips: ['va', 'vb', 'vc', 'vd'], film: 'f' })
+  const one = withTake({ ...start, frames: [null, 'b', 'c', 'd'] }, 0, { file: 'a1', odd: null })
+  assert.deepEqual([one.frames, one.clips, one.film], [['a1', null, null, 'd'], [null, null, null, 'vd'], undefined], 'os dois que continuavam dele também saem')
+  // Só o aviso mudou: nada mais sai.
+  const warned = withTake({ ...one, clips: ['v', null, null, 'vd'], film: 'g' }, 0, { file: 'a1', odd: 'hand' })
+  assert.deepEqual([warned.odd[0], warned.clips[0], warned.film], ['hand', 'v', 'g'])
+  const two = withTake(warned, 0, { file: 'a2', odd: null })
+  assert.deepEqual(takesOf(two, 0), [{ file: 'a1', odd: 'hand' }, { file: 'a2', odd: null }])
+  const back = withTake(two, 0, takesOf(two, 0)[0])
+  assert.deepEqual([back.frames[0], back.odd[0], takesOf(back, 0).length], ['a1', 'hand', 2])
+  // O plano muda de lugar e os desenhos vão junto; o quadro que saiu leva os dele embora.
+  const moved = moveShot(back, 3, 0)
+  assert.equal(takesOf(moved, 1).length, moved.frames[1] === 'a1' ? 2 : 0)
+  assert.deepEqual(takesOf(editShot(back, 0, { action: 'x' }), 0), [])
+  assert.equal(withTake(editShot(back, 0, { action: 'x' }), 3, { file: 'd2', odd: null }).takes?.length, 1)
+  let many = two
+  for (let k = 0; k < 20; k++) many = withTake(many, 0, { file: `n${k}`, odd: null })
+  assert.equal(takesOf(many, 0).length, MAX_TAKES)
+  assert.equal(takesOf(many, 0).at(-1)?.file, 'n19')
 })

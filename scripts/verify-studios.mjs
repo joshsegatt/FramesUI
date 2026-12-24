@@ -221,7 +221,9 @@ try {
     const d = await doc()
     const info = probe(out(d.film))
     const total = d.plan.shots.reduce((/** @type {number} */ n, /** @type {any} */ s) => n + s.seconds, 0)
-    fail(Math.abs(Number(info.format.duration) - total) < 0.6, `${key}: o filme tem ${info.format.duration} s e os planos somam ${total}.`)
+    // O Anime e o Drama montados com cortes (motor com os nós) ficam mais curtos; a montagem em si é da verify:montage.
+    const cut = (await history()).find((/** @type {any} */ e) => e.file === d.film)?.cuts !== undefined
+    fail(cut ? Number(info.format.duration) < total : Math.abs(Number(info.format.duration) - total) < 0.6, `${key}: o filme tem ${info.format.duration} s e os planos somam ${total}.`)
     copyFileSync(out(d.film), path.join(keep, `${key}.mp4`))
     writeFileSync(path.join(keep, `${key}.json`), JSON.stringify(d, null, 1))
     d.frames.forEach((/** @type {string} */ f, /** @type {number} */ i) => copyFileSync(out(f), path.join(keep, `${key}-${i}.png`)))
@@ -257,7 +259,8 @@ try {
       copyFileSync(out(c), path.join(keep, `drama-${i}.mp4`))
     })
     // A trilha entra baixa por baixo das vozes: as falas continuam no lugar.
-    const voices = loud(out(d.film))
+    const bare = await js(`window.api.directorFilm(crypto.randomUUID(), ${JSON.stringify({ film: d.id, title: d.plan.title, clips: d.clips, studio: 'drama' })})`)
+    const voices = loud(out(bare.file))
     const mixed = await js(`window.api.directorFilm(crypto.randomUUID(), ${JSON.stringify({ film: d.id, title: d.plan.title, clips: d.clips, studio: 'drama', song: { title: 's', audioFile: song.file, start: 0 } })})`)
     copyFileSync(out(mixed.file), path.join(keep, 'drama-trilha.mp4'))
     const both = loud(out(mixed.file))

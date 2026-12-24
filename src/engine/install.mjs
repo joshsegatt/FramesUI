@@ -30,9 +30,9 @@ export const ENGINES = {
   },
   frames: {
     name: 'Frames Engine',
-    tag: 'v1.1.1',
+    tag: 'v1.2.0',
     repo: 'https://github.com/joshsegatt/frames-engine.git',
-    zip: 'https://github.com/joshsegatt/frames-engine/archive/refs/tags/v1.1.1.zip',
+    zip: 'https://github.com/joshsegatt/frames-engine/archive/refs/tags/v1.2.0.zip',
     dir: 'engine-frames',
     versionFile: 'frames_engine_version.py',
     extensions: 'extensions-frames',

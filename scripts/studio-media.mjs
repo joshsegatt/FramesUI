@@ -3,11 +3,13 @@
 // - looks: o quadro de cada visual pronto (LOOKS), no Klein;
 // - studio-looks: o quadro de cada visual do Anime e do Anúncio (STUDIO_LOOKS), no Klein;
 // - sizes: o quadro de cada enquadramento (SIZES), no Klein, no visual golden;
+// - set e angles: o quadro de cada câmera, lente e luz (SET) e de cada ângulo (ANGLES), no Klein: a mesma pessoa num café à noite, na
+//   mesma seed, com um quadro sem nenhum ajuste para comparar;
 // - cameras: o vídeo de cada movimento de câmera (CAMERAS), no Wan 2.2 5B, a partir do quadro geral. É o que o nosso modelo faz de
 //   verdade com cada frase de CAMERA_WORDS (confira os quadros antes de aceitar: movimento errado não entra);
 // - cards: o vídeo dos cartões Anime e Drama curto, a partir da imagem que eles já tinham (assets/studio/*.jpg).
 // Tudo sai reduzido pelo ffmpeg em src/renderer/assets/studio, sem som, com a origem em origem.json; nada entra no Histórico.
-// Uso: node scripts/studio-media.mjs [looks] [studio-looks] [sizes] [cameras] [cards] [--only <chave>] [--seed-add <n>]
+// Uso: node scripts/studio-media.mjs [looks] [studio-looks] [sizes] [set] [angles] [cameras] [cards] [--only <chave>] [--seed-add <n>]
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -15,6 +17,7 @@ import { options, runGraph } from '../src/engine/client.mjs'
 import { CAMERAS, filmSize, frameText, LOOK_KEYS, LOOKS, motionText, SIZES, stillPrompt } from '../src/engine/director.mjs'
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
+import { ANGLE_KEYS, SET, SET_PARTS } from '../src/engine/set.mjs'
 import { STUDIO_LOOKS } from '../src/engine/studios.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from '../src/engine/video.mjs'
@@ -23,8 +26,8 @@ const args = process.argv.slice(2)
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined
 // Outra tentativa de um recurso que saiu errado (o movimento não aparece): soma ao seed de todos.
 const seedAdd = args.includes('--seed-add') ? Number(args[args.indexOf('--seed-add') + 1]) || 0 : 0
-const parts = ['looks', 'studio-looks', 'sizes', 'cameras', 'cards'].filter(p => args.includes(p))
-if (!parts.length) parts.push('looks', 'studio-looks', 'sizes', 'cameras', 'cards')
+const parts = ['looks', 'studio-looks', 'sizes', 'set', 'angles', 'cameras', 'cards'].filter(p => args.includes(p))
+if (!parts.length) parts.push('looks', 'studio-looks', 'sizes', 'set', 'angles', 'cameras', 'cards')
 
 const home = framesHome()
 const { data, engine: engineDir } = enginePaths(home)
@@ -116,6 +119,15 @@ try {
       if (only && only !== `size-${size}`) continue
       await still(`size-${size}`, plan, shotOf({ size }), 600 + k + seedAdd, `Enquadramento "${size}" do Studio (SIZES em director.mjs).`)
     }
+
+  // O café à noite tem lâmpada, janela e parede: câmera, lente e luz aparecem mais que na ponte ao sol.
+  const cafe = { ...plan, look: 'cinematic drama, muted warm and teal palette, evening, intimate mood', places: [{ id: 'p1', name: 'Cafe', look: 'a small old cafe in the evening, wooden tables, a brass table lamp, a large window with the city lights behind it' }] }
+  const sits = shotOf({ action: 'Ines sits at a wooden table beside the window and looks up' })
+  if (parts.includes('set')) {
+    if (!only || only === 'set-none') await still('set-none', cafe, sits, 11 + seedAdd, 'O quadro sem nenhum ajuste, a comparação dos outros.')
+    for (const p of SET_PARTS) for (const k of Object.keys(SET[p])) if (!only || only === `set-${p}-${k}`) await still(`set-${p}-${k}`, { ...cafe, set: { [p]: k } }, sits, 11 + seedAdd, `"${k}" de ${p} do Studio (SET em set.mjs).`)
+  }
+  if (parts.includes('angles')) for (const k of ANGLE_KEYS) if (!only || only === `angle-${k}`) await still(`angle-${k}`, cafe, { ...sits, angle: k }, 11 + seedAdd, `Ângulo "${k}" do Studio (ANGLES em set.mjs).`)
 
   if (parts.includes('cameras') || parts.includes('cards')) {
     const template = JSON.parse(readFileSync(path.join(templatesDir, `${VIDEO_TEMPLATE}.json`), 'utf8'))

@@ -30,12 +30,18 @@ import {
 } from '@phosphor-icons/react'
 import { Studio, STUDIOS, type StudioKey } from './Studio'
 import { newRun, type Run } from './queue'
-import { CAMERAS, strayedBefore, dropShot, duplicateShot, editShot, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSong } from '../engine/director.mjs'
+import { CAMERAS, strayedBefore, dropShot, duplicateShot, editShot, endKey, endOf, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, filmsHere, settleOrders, shotCost, shotPictures, TAKE_TRIES, takesOf, withEnd, withTake } from '../engine/director.mjs'
+import { CAMERA_DOWNLOAD } from '../engine/camera.mjs'
+import { hasMontage } from '../engine/montage.mjs'
+import { captionLayers } from './captions'
+import { TEMPO_KEYS } from '../engine/set.mjs'
+import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, TEMPO_NAMES, useCrew } from './StudioSet'
+import { clean, usd } from './cloudkit'
 import { lineSeconds, songAt, studioOf } from '../engine/studios.mjs'
 import { ProductChip, SongChip, StudioNeeds, type Product } from './StudioExtras'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { msg, num, tr, trn } from '../i18n.mjs'
-import type { Camera, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmPlan, FilmShot, FilmSong, ShotSize, Trait } from './frames.d.ts'
+import type { Camera, CloudModel, FilmSet, Tempo, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmPlan, FilmShot, FilmSong, ShotSize, Trait } from './frames.d.ts'
 import { confirmDelete } from './Confirm'
 import { inputSrc } from './Gallery'
 import { clock } from './Sound'
@@ -47,6 +53,8 @@ interface Props {
   leave: (id: string) => void
   onResults: (entries: Entry[]) => void
   onDownloadKlein: () => void
+  /** Abre a página dos modelos pagos, onde a conta é ligada. */
+  onCloud: () => void
 }
 
 const STEPS = [msg('Cast'), msg('Storyboard'), msg('Shots'), msg('Film')]
@@ -126,6 +134,13 @@ const patch = (id: string, fn: (d: FilmDoc) => FilmDoc) => {
 const docNow = (id: string) => (work.doc?.id === id ? work.doc : (shelf.get(id) ?? null))
 /** O que está sendo feito, por filme: `<filme>:frame2`, `<filme>:clips`... */
 const mk = (id: string, key: string) => `${id}:${key}`
+/** O que a conferência acha errado no desenho. */
+const FLAW_TEXT = {
+  people: msg('someone who is not in this shot'),
+  hand: msg('an extra hand or arm'),
+  weapon: msg('one weapon too many'),
+  loose: msg('a weapon nobody is holding'),
+}
 const setAt = <T,>(list: T[], i: number, v: T) => list.map((x, k) => (k === i ? v : x))
 const setMaking = (keys: string[], on: boolean) => setWork(w => ({ ...w, making: on ? new Set([...w.making, ...keys]) : new Set([...w.making].filter(k => !keys.includes(k))) }))
 let saveTimer: ReturnType<typeof setTimeout> | undefined
@@ -158,9 +173,12 @@ function castChange(s: FilmShot, id: string): Partial<FilmShot> {
   return { cast, ...(s.line && !cast.includes(s.line.who) ? { line: null } : {}), ...(s.sings && !cast.length ? { sings: false } : {}) }
 }
 
+/** Vezes que o desenho do fim é tentado: ele não aparece parado no filme, então basta menos que o primeiro quadro. */
+const END_TRIES = 3
+
 type Pick = { kind: 'film' } | { kind: 'shot'; i: number } | { kind: 'member'; id: string }
 
-export function Director({ history, klein, enqueue, leave, onResults, onDownloadKlein }: Props) {
+export function Director({ history, klein, enqueue, leave, onResults, onDownloadKlein, onCloud }: Props) {
   const { doc, studio, making } = useSyncExternalStore(subscribe, () => work)
   const [idea, setIdea] = useState('')
   const [format, setFormat] = useState<FilmFormat>('9:16')
@@ -179,6 +197,10 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const [look, setLook] = useState<LookKey | 'auto'>('auto')
   const [picker, setPicker] = useState<null | 'look' | 'restyle' | 'size' | 'camera'>(null)
   const premiere = useRef<HTMLDialogElement>(null)
+  // O ritmo do corte e o set (câmera, lente e luz) do próximo filme; os modelos pagos que filmam no formato do filme aberto.
+  const [tempo, setTempo] = useState<Tempo>('auto')
+  const [set, setSet] = useState<FilmSet>({})
+  const crew = useCrew(doc?.format)
   // O studio da barra de criação (na entrada, o Cinema), a foto do produto e a música do próximo filme.
   const kind: StudioKey = studio ?? 'cinema'
   const rules = studioOf(kind)
@@ -202,6 +224,41 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     window.api.elements().then(setElements, () => {})
   }, [doc])
 
+  // Planos pedidos a um modelo pago: o vídeo pode chegar com o filme fechado ou depois de o app reabrir. Quem sabe é o processo
+  // principal; a tela pergunta ao abrir o filme e a cada notícia da nuvem.
+  const [waits, setWaits] = useState<Record<string, { state: string; pct?: number | null; paused?: string | null }>>({})
+  const waiting = doc?.orders?.filter(o => !!o).join() ?? ''
+  useEffect(() => {
+    if (!doc || !waiting) return
+    const id = doc.id
+    let live = true
+    const ask = () =>
+      void window.api.directorOrders(waiting.split(',')).then(
+        found => {
+          const d = docNow(id)
+          if (!live || !d?.orders) return
+          setWaits(found)
+          const came = d.orders.flatMap((o, i) => (o && found[o]?.state === 'ready' ? [{ i, file: found[o].file! }] : []))
+          if (came.length || d.orders.some(o => o && found[o]?.state === 'lost')) patch(id, x => settleOrders(x, found, tr('The paid video did not arrive. Film this shot again.')))
+          // Conferido como os do PC, mas nunca refeito sozinho: refazer custa dinheiro.
+          for (const { i, file } of came)
+            void window.api.directorCheck({ plan: d.plan, shot: i, clip: file, sheets: d.sheets }).then(
+              check => {
+                if (check?.ok === false) patch(id, x => (x.clips[i] === file ? { ...x, odd: setAt(x.odd, i, check.gone ? tr('The person leaves the picture before the end') : tr('The video leaves the place: {0}', check.why)), strayed: setAt(x.strayed ?? x.clips.map(() => null), i, file) } : x))
+              },
+              () => {},
+            )
+        },
+        () => {},
+      )
+    ask()
+    const off = window.api.onCloud(ask)
+    return () => {
+      live = false
+      off()
+    }
+  }, [doc?.id, waiting])
+
   // O filme que sai da tela fica na prateleira (shelf).
   const shelve = () => work.doc && shelf.set(work.doc.id, work.doc)
   const open = (next: FilmDoc | null) => {
@@ -221,7 +278,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     setWriting(true)
     setError('')
     try {
-      const written = await window.api.directorPlan({ idea: idea.trim(), format, seconds, elements: picked.map(e => ({ id: e.id })), studio: kind, ...(kind === 'ad' ? { product: product!.name } : {}), ...(kind === 'clip' ? { song: song! } : {}) })
+      const written = await window.api.directorPlan({ idea: idea.trim(), format, seconds, elements: picked.map(e => ({ id: e.id })), studio: kind, tempo, set, ...(kind === 'ad' ? { product: product!.name } : {}), ...(kind === 'clip' ? { song: song! } : {}) })
       // O look pronto troca o que o roteiro escreveu, antes de qualquer folha.
       const plan = look === 'auto' ? written : { ...written, look: looksFor(kind)[look] }
       const n = plan.shots.length
@@ -281,25 +338,107 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     await Promise.all(ids.map((id, k) => makeSheet(d, id, only ? newSeed() : d.seed + k)))
   }
 
-  /** O primeiro quadro de um plano, conferido contra as folhas; o que não bate é refeito uma vez, e se ainda não bater fica o aviso. */
-  async function makeFrame(d: FilmDoc, i: number, seed: number, retry = true): Promise<void> {
-    const key = mk(d.id, `frame${i}`)
-    setMaking([key], true)
-    const e = await queued('image', tr('Director: shot {0}', num(i + 1)), run => window.api.directorStill(run, { film: d.id, plan: d.plan, format: d.format, shot: i, sheets: d.sheets, ...(d.product ? { product: d.product } : {}), seed }))
-    if (e) patch(d.id, x => ({ ...x, frames: setAt(x.frames, i, e.file), odd: setAt(x.odd, i, null), clips: setAt(x.clips, i, null), film: undefined }))
-    setMaking([key], false)
-    const shot = d.plan.shots[i]
-    if (!e || (![...shot.cast, shot.place].some(id => d.sheets[id]) && !(shot.product && d.product))) return
+  /** O aviso de um quadro reprovado, no idioma da pessoa. */
+  const oddText = (check: NonNullable<Awaited<ReturnType<typeof window.api.directorCheck>>>) =>
+    check.flaws.length
+      ? check.flaws.map(f => tr(FLAW_TEXT[f])).join('; ')
+      : check.place
+        ? tr('Not in the place: {0}', check.why)
+        : check.product
+          ? tr('Not the product in the photo: {0}', check.why)
+          : check.why || tr('Does not match the cast')
+
+  /**
+   * O primeiro quadro dos planos pedidos: cada um é desenhado e conferido, e o que não passa é desenhado de novo, até TAKE_TRIES vezes.
+   * Se nenhum passa, fica o que errou menos, com o aviso. Desenhar todos antes de conferir poupa a troca de modelos na placa.
+   */
+  async function drawFrames(d: FilmDoc, list: number[], seedFor: (i: number) => number): Promise<void> {
+    const best = new Map<number, { file: string; odd: string; faults: number }>()
+    let todo = list
+    for (let round = 0; round < TAKE_TRIES && todo.length; round++) {
+      const keys = todo.map(i => mk(d.id, `frame${i}`))
+      setMaking(keys, true)
+      try {
+        const made = await Promise.all(
+          todo.map(async i => {
+            const e = await queued('image', tr('Director: shot {0}', num(i + 1)), run => window.api.directorStill(run, { film: d.id, plan: d.plan, format: d.format, shot: i, sheets: d.sheets, ...(d.product ? { product: d.product } : {}), seed: round ? newSeed() : seedFor(i) }))
+            if (e) patch(d.id, x => withTake(x, i, { file: e.file, odd: null }))
+            return { i, file: e?.file }
+          }),
+        )
+        const again = await Promise.all(
+          made.map(async ({ i, file }) => {
+            if (!file || docNow(d.id)?.frames[i] !== file) return null
+            const check = await window.api.directorCheck({ plan: d.plan, shot: i, frame: file, sheets: d.sheets, ...(d.product ? { product: d.product } : {}) })
+            if (check?.ok !== false) {
+              best.delete(i)
+              return null
+            }
+            const odd = oddText(check)
+            patch(d.id, x => (x.frames[i] === file ? withTake(x, i, { file, odd }) : x))
+            const was = best.get(i)
+            if (!was || check.faults < was.faults) best.set(i, { file, odd, faults: check.faults })
+            return i
+          }),
+        )
+        todo = again.filter(i => i !== null)
+      } catch (err) {
+        setError(message(err))
+        todo = []
+      } finally {
+        setMaking(keys, false)
+      }
+    }
+    for (const [i, { file, odd }] of best) patch(d.id, x => (takesOf(x, i).some(t => t.file === file) ? withTake(x, i, { file, odd }) : x))
+  }
+  /**
+   * O desenho de como cada plano do Anime termina: a câmera boa filma até ele, e a roupa e a pose não se perdem no meio. Só onde ela está
+   * no PC. Conferido como o quadro; se nenhum passa, fica o que não tem erro de desenho, e sem nenhum o plano é filmado sem ele.
+   */
+  async function makeEnds(id: string, list: number[], redo = false) {
+    const d = docNow(id)
+    if (!d || d.plan.studio !== 'anime') return
+    const wants = list.filter(i => {
+      const was = endOf(d, i)
+      return endKey(d, i) && !d.plan.shots[i].by && (redo || !was || (was.file && !known.has(was.file)))
+    })
+    if (!wants.length) return
+    const needs = await window.api.directorNeeds({ studio: 'anime' }).catch(() => null)
+    if (needs?.template !== CAMERA_DOWNLOAD || needs.missing) return
+    const keys = wants.map(i => mk(id, `end${i}`))
+    setMaking(keys, true)
     try {
-      setMaking([key], true)
-      const check = await window.api.directorCheck({ plan: d.plan, shot: i, frame: e.file, sheets: d.sheets, ...(d.product ? { product: d.product } : {}) })
-      setMaking([key], false)
-      if (check?.ok !== false) return
-      if (retry && docNow(d.id)?.frames[i] === e.file) return makeFrame(d, i, newSeed(), false)
-      patch(d.id, x => (x.frames[i] === e.file ? { ...x, odd: setAt(x.odd, i, check.place ? tr('Not in the place: {0}', check.why) : check.product ? tr('Not the product in the photo: {0}', check.why) : check.why || tr('Does not match the cast')) } : x))
+      const spare = new Map<number, { file: string; faults: number }>()
+      let todo = wants
+      for (let round = 0; round < END_TRIES && todo.length; round++) {
+        const made = await Promise.all(
+          todo.map(async i => {
+            const e = await queued('image', tr('Director: end of shot {0}', num(i + 1)), run => window.api.directorStill(run, { film: id, plan: d.plan, format: d.format, shot: i, end: true, sheets: d.sheets, seed: round || redo ? newSeed() : d.seed + 300 + i }))
+            return { i, file: e?.file }
+          }),
+        )
+        const again = await Promise.all(
+          made.map(async ({ i, file }) => {
+            // Cancelado ou com erro: fica para a próxima rodada, sem marcar que nenhum serviu.
+            if (!file) return spare.delete(i), null
+            const check = await window.api.directorCheck({ plan: d.plan, shot: i, frame: file, end: true, sheets: d.sheets })
+            if (check?.ok !== false) {
+              spare.delete(i)
+              patch(id, x => withEnd(x, i, file))
+              return null
+            }
+            const was = spare.get(i)
+            if (!check.flaws.length && (!was || check.faults < was.faults)) spare.set(i, { file, faults: check.faults })
+            return i
+          }),
+        )
+        todo = again.filter(i => i !== null)
+      }
+      for (const i of todo) patch(id, x => withEnd(x, i, spare.get(i)?.file ?? null))
     } catch (err) {
-      setMaking([key], false)
       setError(message(err))
+    } finally {
+      setMaking(keys, false)
     }
   }
   async function makeFrames(only?: number) {
@@ -307,26 +446,89 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     const d = doc
     setError('')
     const list = d.plan.shots.map((_, i) => i).filter(i => (only === undefined ? !continues(d.plan, i) && !(d.frames[i] && known.has(d.frames[i]!)) : i === only))
-    await Promise.all(list.map(i => makeFrame(d, i, only === undefined ? d.seed + 100 + i : newSeed())))
+    // Uma marca só para as duas etapas: sem ela o botão seguinte acendia entre uma e outra.
+    setMaking([mk(d.id, 'frames')], true)
+    try {
+      await drawFrames(d, list, i => (only === undefined ? d.seed + 100 + i : newSeed()))
+      if (only === undefined) await makeEnds(d.id, d.plan.shots.map((_, i) => i))
+    } finally {
+      setMaking([mk(d.id, 'frames')], false)
+    }
+  }
+
+  /** As imagens que vão com o plano, redesenhadas em JPEG: só elas e o texto saem do PC. */
+  const cloudPictures = (d: FilmDoc, i: number, frame: string, m: CloudModel) =>
+    Promise.all(
+      shotPictures(m, d.plan.shots[i], d).map(async p => {
+        const url = p.kind === 'product' ? inputSrc(d.product!) : `frames://output/${encodeURIComponent(p.kind === 'frame' ? frame : d.sheets[p.id])}`
+        const res = await fetch(url)
+        if (!res.ok) throw new Error(tr('This picture is no longer in the History.'))
+        return clean(await res.blob())
+      }),
+    )
+  /** O plano pedido ao modelo pago: volta quando o pedido foi aceito, e o vídeo chega depois. */
+  async function orderShot(d: FilmDoc, i: number, frame: string, m: CloudModel) {
+    const order = crypto.randomUUID()
+    try {
+      const pictures = await cloudPictures(d, i, frame, m)
+      await window.api.directorCloud({ film: d.id, plan: d.plan, format: d.format, shot: i, order, sheets: d.sheets, ...(d.product ? { product: d.product } : {}), pictures, cost: shotCost(m, d.plan.shots[i], d) ?? 0 })
+      patch(d.id, x => ({ ...x, orders: setAt(x.orders ?? x.clips.map(() => null), i, order), odd: setAt(x.odd, i, null) }))
+      return true
+    } catch (err) {
+      setError(message(err))
+      return false
+    }
+  }
+  /** O preço dos planos pagos desta rodada, aceito antes de qualquer pedido. */
+  async function agree(d: FilmDoc, list: number[]) {
+    const cams = list.map(i => ({ i, m: crew?.find(m => m.id === d.plan.shots[i].by) }))
+    const lost = cams.find(c => !c.m)
+    if (lost) {
+      setError(crew ? tr('Shot {0}: the model chosen to film it is not available now. Choose another one.', num(lost.i + 1)) : tr('Connect your OpenRouter account in Paid models first, or film on this computer.'))
+      return false
+    }
+    const total = cams.reduce((s, c) => s + (shotCost(c.m!, d.plan.shots[c.i], d) ?? 0), 0)
+    return !!(await confirmDelete({
+      title: tr('Film for {0}?', usd(total)),
+      text: [
+        ...cams.map(c => `${tr('Shot {0}', num(c.i + 1))}: ${c.m!.name}, ${usd(shotCost(c.m!, d.plan.shots[c.i], d) ?? 0)}`),
+        tr('You pay OpenRouter for each video. The frame, the sheets of the cast and the text of the shot go to OpenRouter and to the company of the model.'),
+        tr('A video that was accepted cannot be canceled.'),
+      ],
+      action: tr('Film and pay'),
+      safe: true,
+    }))
   }
 
   /** Os vídeos na ordem: o plano que continua o anterior ganha antes o último quadro dele. Segue com o filme fechado. */
   async function makeClips(only?: number) {
     if (!doc) return
     const id = doc.id
+    // Os pagos desta rodada. O plano que continua de um pago que ainda não chegou espera por ele.
+    const start = doc
+    const todo = start.plan.shots.map((_, i) => i).filter(i => (only !== undefined ? i === only : !(start.clips[i] && known.has(start.clips[i]!)) && !start.orders?.[i]))
+    const paid: number[] = []
+    for (const i of todo) if (start.plan.shots[i].by && !(only === undefined && continues(start.plan, i) && (paid.includes(i - 1) || start.orders?.[i - 1])) && !filmsHere(start.plan, start.plan.shots[i])) paid.push(i)
     setError('')
+    // Marcado antes da pergunta: dois cliques seguidos não abrem duas rodadas.
+    if (work.making.has(mk(id, 'clips'))) return
     setMaking([mk(id, 'clips')], true)
     try {
+      if (paid.length && !(await agree(start, paid))) return
+      await makeEnds(id, todo)
       for (let i = 0; i < doc.plan.shots.length; i++) {
         const d = docNow(id)
         if (!d) return
-        if (only !== undefined ? i !== only : d.clips[i] && known.has(d.clips[i]!)) continue
+        if (only !== undefined ? i !== only : (d.clips[i] && known.has(d.clips[i]!)) || d.orders?.[i]) continue
+        // Pago que não estava na conta aceita não sai nesta rodada.
+        const by = filmsHere(d.plan, d.plan.shots[i]) ? undefined : d.plan.shots[i].by
+        if (by && !paid.includes(i)) continue
         const key = mk(id, `clip${i}`)
         setMaking([key], true)
         let frame = d.frames[i]
         // O vídeo de antes saiu do lugar (nesta rodada ou numa de antes): o seguinte não continua dele.
         if (continues(d.plan, i) && strayedBefore(d, i)) {
-          await makeFrame(d, i, newSeed())
+          await drawFrames(d, [i], () => newSeed())
           frame = docNow(id)?.frames[i] ?? null
           setMaking([key], true)
         } else if (continues(d.plan, i)) {
@@ -339,10 +541,17 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           frame = e?.file ?? null
           if (e) patch(id, x => ({ ...x, frames: setAt(x.frames, i, e.file) }))
         }
+        if (by) {
+          const m = crew?.find(c => c.id === by)
+          if (frame && m) await orderShot(docNow(id) ?? d, i, frame, m)
+          setMaking([key], false)
+          continue
+        }
         for (let attempt = 0; frame && attempt < 2; attempt++) {
           const f = frame
           const seed = only === undefined && attempt === 0 ? d.seed + 200 + i : newSeed()
-          const e = await queued('video', tr('Director: video of shot {0}', num(i + 1)), run => window.api.directorClip(run, { film: id, plan: d.plan, format: d.format, shot: i, frame: f, ...(d.plan.studio === 'clip' ? { song: d.song } : {}), seed }))
+          const last = endOf(docNow(id) ?? d, i)?.file
+          const e = await queued('video', tr('Director: video of shot {0}', num(i + 1)), run => window.api.directorClip(run, { film: id, plan: d.plan, format: d.format, shot: i, frame: f, ...(last ? { end: last } : {}), ...(d.plan.studio === 'clip' ? { song: d.song } : {}), seed }))
           if (!e) break
           // O plano seguinte que continua este começava no último quadro do vídeo de antes: sai, para ser feito de novo.
           patch(id, x => (x.plan.shots[i].after === 'continue' && i + 1 < x.clips.length ? { ...x, clips: setAt(setAt(x.clips, i, e.file), i + 1, null), frames: setAt(x.frames, i + 1, null), film: undefined } : { ...x, clips: setAt(x.clips, i, e.file), film: undefined }))
@@ -363,8 +572,14 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     const d = doc
     setError('')
     setMaking([mk(d.id, 'film')], true)
-    const e = await queued('video', tr('Director: film'), run => window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c), studio: d.plan.studio ?? 'cinema', ...(d.song ? { song: d.song } : {}) }))
-    if (e) patch(d.id, x => ({ ...x, film: e.file }))
+    // Anime e Drama curto: a montagem do studio, com as legendas desenhadas aqui, no tamanho do primeiro plano.
+    const cut = hasMontage(d.plan.studio) && !d.cut?.plain
+    const e = await queued('video', tr('Director: film'), async run => {
+      const first = history.find(x => x.file === d.clips[0])
+      const captions = cut && d.plan.studio === 'drama' && d.cut?.captions !== false && first ? await captionLayers(d.plan, first.width, first.height) : []
+      return window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c), studio: d.plan.studio ?? 'cinema', ...(d.song ? { song: d.song } : {}), ...(cut ? { cut: { plan: d.plan, calm: !!d.cut?.calm, captions } } : {}) })
+    })
+    if (e) patch(d.id, x => ({ ...x, film: e.file, uncut: cut && e.cuts === undefined }))
     if (e && work.doc?.id === d.id) setPick({ kind: 'film' })
     setMaking([mk(d.id, 'film')], false)
   }
@@ -420,6 +635,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         {kind === 'clip' && (
           <SongChip value={song} onPick={setSong} songs={songs} seconds={seconds} label={tr('Song')} about={tr('The part of the song that becomes the video, as long as the film.')} optional={false} disabled={writing} />
         )}
+        <SetChip value={set} onPick={setSet} disabled={writing} />
         <Chip thumb={<Thumb src={look === 'auto' ? undefined : lookArt(look)} />} label={tr('Look')} value={look === 'auto' ? tr('Auto') : tr(LOOK_NAMES[look])} onClick={() => setPicker('look')} disabled={writing} />
         {elements.length > 0 && (
           <Chip
@@ -528,6 +744,15 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
             </button>
           ))}
         </div>
+        {kind !== 'drama' && (
+          <div className="tabs slide" role="group" aria-label={tr('Pace')} title={tr('How fast the film cuts from one shot to the next')} style={{ '--i': TEMPO_KEYS.indexOf(tempo), '--n': TEMPO_KEYS.length } as CSSProperties} data-tempo>
+            {TEMPO_KEYS.map(t => (
+              <button key={t} aria-pressed={tempo === t} onClick={() => setTempo(t)}>
+                {tr(TEMPO_NAMES[t])}
+              </button>
+            ))}
+          </div>
+        )}
         {elements.length > 0 && <small className="studio-hint">{tr('Type @ to bring in your saved characters and places.')}</small>}
       </div>
       {!!klein?.missing && (
@@ -640,7 +865,10 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const src = (file: string | null | undefined) => (has(file) ? `frames://output/${encodeURIComponent(file!)}` : null)
   const doing = (key: string) => making.has(mk(doc.id, key))
   // Enquanto alguma etapa deste filme roda, a ordem dos planos fica parada: os resultados chegam pelo número do plano.
-  const busy = [...making].some(k => k.startsWith(`${doc.id}:`))
+  // O plano pedido a um modelo pago também: ele já foi cobrado com o quadro e o texto de agora.
+  const filming = [...making].some(k => k.startsWith(`${doc.id}:`))
+  const orders = doc.orders ?? []
+  const busy = filming || orders.some(o => !!o)
   const castReady = members.every(m => has(doc.sheets[m.id]))
   const framesReady = plan.shots.every((_, i) => continues(plan, i) || has(doc.frames[i]))
   const clipsReady = doc.clips.every(has)
@@ -668,9 +896,11 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     if (clip && !controls) return <video key={clip} data-loop="" src={clip} poster={pic ?? undefined} muted loop playsInline preload="metadata" aria-label={tr('Shot {0}', num(i + 1))} />
     if (clip) return <video src={clip} poster={pic ?? undefined} loop playsInline controls preload="metadata" aria-label={tr('Shot {0}', num(i + 1))} />
     if (pic) return <img src={pic} alt={tr('Shot {0}', num(i + 1))} />
-    return <span className="desk-empty">{doing(`frame${i}`) || doing(`clip${i}`) ? tr('Making…') : continues(plan, i) ? tr('Starts where shot {0} ends', num(i)) : tr('No frame yet')}</span>
+    return <span className="desk-empty">{doing(`frame${i}`) || doing(`clip${i}`) || orders[i] ? tr('Making…') : continues(plan, i) ? tr('Starts where shot {0} ends', num(i)) : tr('No frame yet')}</span>
   }
 
+  // Os planos ainda sem vídeo que podem ir a um modelo pago (quem canta no Clipe é sempre filmado aqui).
+  const unfilmed = plan.shots.flatMap((s, i) => (!has(doc.clips[i]) && !filmsHere(plan, s) ? [i] : []))
   const shot = pick.kind === 'shot' && plan.shots[pick.i] ? { s: plan.shots[pick.i], i: pick.i } : null
   const member = pick.kind === 'member' ? members.find(m => m.id === pick.id) : undefined
 
@@ -698,7 +928,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         </ol>
         <button className="btn primary desk-next" onClick={next.run} disabled={busy} aria-busy={busy}>
           {next.icon}
-          {busy ? (doing('clips') ? tr('Filming the shots…') : tr('Making…')) : next.label}
+          {busy ? (doing('clips') || !filming ? tr('Filming the shots…') : tr('Making…')) : next.label}
         </button>
       </header>
       {error && (
@@ -746,7 +976,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                     className="desk-card"
                     draggable={!busy}
                     aria-pressed={shot?.i === i}
-                    aria-busy={doing(`frame${i}`) || doing(`clip${i}`)}
+                    aria-busy={doing(`frame${i}`) || doing(`clip${i}`) || !!orders[i]}
+                    data-order={orders[i] ? '' : undefined}
                     aria-label={`${tr('Shot {0}', num(i + 1))}: ${s.beat || s.action}${doc.odd[i] ? `. ${tr('Check this shot: {0}', doc.odd[i]!)}` : ''}`}
                     onClick={() => setPick({ kind: 'shot', i })}
                     onDragStart={e => {
@@ -834,6 +1065,18 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   </button>
                 </div>
               </div>
+              {orders[shot.i] && (
+                <div className="desk-order" role="status">
+                  <p>
+                    {waits[orders[shot.i]!]?.paused ?? tr('Being filmed by {0}.', crew?.find(m => m.id === shot.s.by)?.name ?? shot.s.by ?? '')}
+                    {typeof waits[orders[shot.i]!]?.pct === 'number' && ` ${num(Math.round(waits[orders[shot.i]!].pct!))}%`}
+                  </p>
+                  <small>{tr('Already accepted: you can close FramesUI, it comes when you open again.')}</small>
+                  <button className="btn small" onClick={() => change(x => ({ ...x, orders: setAt(x.orders ?? [], shot.i, null) }))} title={tr('The video still goes to the History when it is ready, and it is still charged.')}>
+                    {tr('Stop waiting')}
+                  </button>
+                </div>
+              )}
               {shot.s.beat && <p className="desk-panel-beat">{shot.s.beat}</p>}
               {doc.odd[shot.i] && (
                 <p className="director-odd">
@@ -841,10 +1084,50 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   {tr('Check this shot: {0}', doc.odd[shot.i]!)}
                 </p>
               )}
+              {takesOf(doc, shot.i).filter(t => src(t.file)).length > 1 && (
+                <div className="field">
+                  <span>{tr('Drawings of this shot')}</span>
+                  <div className="desk-takes" role="group" aria-label={tr('Drawings of this shot')}>
+                    {takesOf(doc, shot.i).map((t, k) =>
+                      src(t.file) ? (
+                        <button
+                          key={t.file}
+                          className="desk-take"
+                          aria-pressed={t.file === doc.frames[shot.i]}
+                          disabled={busy}
+                          onClick={() => t.file !== doc.frames[shot.i] && change(x => withTake(x, shot.i, t))}
+                          aria-label={t.odd ? tr('Drawing {0}: {1}', num(k + 1), t.odd) : tr('Drawing {0}', num(k + 1))}
+                          title={t.odd ?? tr('Drawing {0}', num(k + 1))}
+                        >
+                          <img src={src(t.file)!} alt="" loading="lazy" />
+                          {t.odd && <WarningIcon size={13} weight="fill" className="desk-warn" />}
+                        </button>
+                      ) : null,
+                    )}
+                  </div>
+                  {doc.clips[shot.i] && <small>{tr('Choosing another drawing removes the video of this shot.')}</small>}
+                </div>
+              )}
               <label className="field">
                 <span>{tr('What happens')}</span>
                 <textarea value={shot.s.action} onChange={e => change(x => editShot(x, shot.i, { action: e.target.value }))} rows={4} maxLength={400} aria-label={tr('What happens in shot {0}', num(shot.i + 1))} disabled={busy} />
               </label>
+              {kind === 'anime' && (
+                <div className="field desk-end">
+                  <label htmlFor="desk-end">{tr('How the shot ends')}</label>
+                  <textarea id="desk-end" value={shot.s.end ?? ''} onChange={e => change(x => editShot(x, shot.i, { end: e.target.value || undefined }))} rows={3} maxLength={300} disabled={busy} />
+                  {src(endOf(doc, shot.i)?.file) && (
+                    <div className="desk-end-pic">
+                      <img src={src(endOf(doc, shot.i)?.file)!} alt={tr('The last picture of shot {0}', num(shot.i + 1))} loading="lazy" />
+                      <button className="btn small" onClick={() => void makeEnds(doc.id, [shot.i], true)} disabled={busy}>
+                        <ArrowClockwiseIcon size={14} />
+                        {tr('Redo the ending')}
+                      </button>
+                      <small>{tr('The shot is filmed from its first frame to this picture.')}</small>
+                    </div>
+                  )}
+                </div>
+              )}
               {kind === 'drama' && (
                 <div className="field desk-line">
                   <span>{tr('Who speaks')}</span>
@@ -905,6 +1188,14 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 <div className="field">
                   <Chip thumb={<Thumb src={cameraArt(shot.s.camera).poster} clip={cameraArt(shot.s.camera).clip} />} label={tr('Camera')} value={tr(CAMERA_NAMES[shot.s.camera])} onClick={() => setPicker('camera')} disabled={busy} />
                 </div>
+                <div className="field">
+                  <AngleChip value={shot.s.angle ?? 'eye'} onPick={k => change(x => editShot(x, shot.i, { angle: k }))} disabled={busy} />
+                </div>
+                {!filmsHere(plan, shot.s) && (
+                  <div className="field">
+                    <CrewChip value={shot.s.by ?? null} crew={crew} shots={[shot.s]} doc={doc} onPick={by => change(x => editShot(x, shot.i, { by: by ?? undefined }))} onConnect={onCloud} disabled={busy} />
+                  </div>
+                )}
                 <label className="field">
                   <span>{tr('Place')}</span>
                   <select value={shot.s.place} onChange={e => change(x => editShot(x, shot.i, { place: e.target.value }))} disabled={busy}>
@@ -950,6 +1241,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   </div>
                 </div>
               )}
+              {kind === 'anime' && <FightBeat value={shot.s.fx} onPick={fx => change(x => editShot(x, shot.i, { fx }))} disabled={busy} />}
+              <Feelings shot={shot.s} cast={plan.cast} onPick={feel => change(x => editShot(x, shot.i, { feel }))} disabled={busy} />
               <div className="desk-actions">
                 {castReady && !continues(plan, shot.i) && (
                   <button className="btn small" onClick={() => void makeFrames(shot.i)} disabled={busy}>
@@ -1043,6 +1336,24 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 onClick={() => setPicker('restyle')}
                 disabled={busy}
               />
+              <SetChip
+                value={plan.set}
+                onPick={s => change(x => withSet(x, s))}
+                disabled={busy}
+                warn={plan.places.some(p => has(doc.sheets[p.id])) || doc.frames.some(has) || doc.clips.some(has) ? tr('The places, the storyboard and the shots are made again; what was made stays in the History.') : undefined}
+              />
+              {unfilmed.length > 0 && (
+                <CrewChip
+                  all
+                  value={unfilmed.every(i => plan.shots[i].by === plan.shots[unfilmed[0]].by) ? (plan.shots[unfilmed[0]].by ?? null) : null}
+                  crew={crew}
+                  shots={unfilmed.map(i => plan.shots[i])}
+                  doc={doc}
+                  onPick={by => change(x => unfilmed.reduce((d, i) => (d.plan.shots[i].by === (by ?? undefined) ? d : editShot(d, i, { by: by ?? undefined })), x))}
+                  onConnect={onCloud}
+                  disabled={busy}
+                />
+              )}
               <SongChip
                 value={doc.song ?? null}
                 onPick={x => change(d => withSong(d, x))}
@@ -1054,6 +1365,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 disabled={busy}
                 warn={kind === 'clip' && doc.clips.some((c, i) => has(c) && plan.shots[i].sings) ? tr('The shots where someone sings will be filmed again.') : undefined}
               />
+              {(kind === 'anime' || kind === 'drama') && <CutPanel studio={kind} value={doc.cut ?? {}} onPick={cut => change(d => ({ ...d, cut, film: undefined, uncut: undefined }))} disabled={busy} uncut={doc.uncut} />}
               {kind === 'ad' && (
                 <>
                   <ProductChip value={doc.product ? { name: doc.product, title: tr('Change photo'), url: inputSrc(doc.product) } : null} onPick={p => (URL.revokeObjectURL(p.url), change(d => withProduct(d, { file: p.name })))} onError={setError} disabled={busy} />

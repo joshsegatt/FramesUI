@@ -48,7 +48,8 @@ export function referenceText(ask, kinds) {
 
 /**
  * Pedido ao motor.
- * @param {{ refs: { image: string, kind: RefKind, width: number, height: number }[], encoder: string, text: string, seed: number, width: number, height: number }} p
+ * @typedef {{ x: number, y: number, width: number, height: number }} Crop pedaço da foto que entra, em pixels dela
+ * @param {{ refs: { image: string, kind: RefKind, width: number, height: number, crop?: Crop }[], encoder: string, text: string, seed: number, width: number, height: number }} p
  *   refs: fotos na pasta de entrada, com o tamanho delas; text: o pedido já em inglês; width e height: a imagem que sai (múltiplos de 32)
  * @returns {Prompt}
  */
@@ -59,9 +60,10 @@ export function referencePrompt({ refs, encoder, text, seed, width, height }) {
   let [yes, no] = ['text', 'none']
   refs.forEach((r, i) => {
     const id = `ref${i + 1}`
-    const size = refSize(r.width, r.height)
+    const size = refSize(r.crop?.width ?? r.width, r.crop?.height ?? r.height)
     graph[`${id}In`] = { class_type: 'LoadImage', inputs: { image: r.image } }
-    graph[`${id}Fit`] = { class_type: 'ImageScale', inputs: { image: [`${id}In`, 0], upscale_method: 'lanczos', ...size, crop: 'disabled' } }
+    if (r.crop) graph[`${id}Crop`] = { class_type: 'ImageCrop', inputs: { image: [`${id}In`, 0], ...r.crop } }
+    graph[`${id}Fit`] = { class_type: 'ImageScale', inputs: { image: [`${id}${r.crop ? 'Crop' : 'In'}`, 0], upscale_method: 'lanczos', ...size, crop: 'disabled' } }
     graph[`${id}Latent`] = { class_type: 'VAEEncode', inputs: { pixels: [`${id}Fit`, 0], vae: ['vae', 0] } }
     graph[`${id}Yes`] = { class_type: 'ReferenceLatent', inputs: { conditioning: [yes, 0], latent: [`${id}Latent`, 0] } }
     graph[`${id}No`] = { class_type: 'ReferenceLatent', inputs: { conditioning: [no, 0], latent: [`${id}Latent`, 0] } }
