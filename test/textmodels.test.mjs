@@ -3,7 +3,7 @@ import test from 'node:test'
 import { BRAIN_INFO, BRAINS } from '../src/engine/agent.mjs'
 import { checkModelFile } from '../src/engine/download.mjs'
 import { parseSettings } from '../src/engine/settings.mjs'
-import { brainsFor, chosenFile, EYE_MODELS, FILM_EYES, pickBrain, PROMPT_MODELS, promptModelNow, TEXT_MODELS, textDownload } from '../src/engine/textmodels.mjs'
+import { brainsFor, chosenFile, EYE_MODELS, FILM_EYES, pickBrain, PROMPT_MODELS, promptModelNow, studioEyes, TEXT_MODELS, textDownload } from '../src/engine/textmodels.mjs'
 import { hasLettering, NO_LETTERING, readUpsampled, UPSAMPLER_RULES, upsampleGraph } from '../src/engine/upsampler.mjs'
 
 const file = id => [...TEXT_MODELS, ...PROMPT_MODELS].find(m => m.id === id).file
@@ -111,4 +111,17 @@ test('quem confere os quadros do Studio: o Gemma 12B quando cabe na placa, senã
   assert.equal(textDownload('text:' + m.id), m)
   checkModelFile({ name: m.file, url: /** @type {string} */ (m.url), directory: 'text_encoders' })
   for (const use of ['agent', 'carousel', 'director']) assert.ok(!brainsFor(use).some(([f]) => f === m.file))
+})
+
+test('Studio: o Gemma 4 12B sozinho confere os quadros; produto e quem sai de cena esperam um dos de sempre', () => {
+  const Q8 = 'qwen3vl_8b_int8_convrot.safetensors'
+  const g = EYE_MODELS[0].file
+  const names = (/** @type {string[]} */ have, vram = 16) => { const { sharp, usual } = studioEyes(have, vram); return [sharp?.name ?? null, usual?.name ?? null] }
+  assert.deepEqual(names([g]), [g, null])
+  assert.deepEqual(names([g, Q8]), [g, Q8])
+  assert.deepEqual(names([Q8]), [Q8, Q8])
+  assert.deepEqual(names([g, Q8], 12), [Q8, Q8])
+  assert.deepEqual(names([]), [null, null])
+  // O leitor que o Klein traz escreve o roteiro e não vê: não conta como quem confere.
+  assert.deepEqual(names(['qwen_3_4b_fp4_flux2.safetensors']), [null, null])
 })

@@ -37,7 +37,7 @@ import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs
 import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
 import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, TRANSLATE_ONLY, translateGraph, TRANSLATORS } from './engine/translate.mjs'
-import { brainsFor, chosenFile, pickBrain, EYE_MODELS, FILM_EYES, PROMPT_CHOICES, PROMPT_MODELS, promptModelNow, TEXT_CHOICES, TEXT_MODELS, textDownload } from './engine/textmodels.mjs'
+import { brainsFor, chosenFile, pickBrain, EYE_MODELS, FILM_EYES, studioEyes, PROMPT_CHOICES, PROMPT_MODELS, promptModelNow, TEXT_CHOICES, TEXT_MODELS, textDownload } from './engine/textmodels.mjs'
 import { hasLettering, readUpsampled, upsampleGraph } from './engine/upsampler.mjs'
 import { canImprove, enhanceGraph, familyOf, readEnhanced } from './engine/enhance.mjs'
 import { bestCount, checklistPrompt, checklistSystem, optionScore, pickBest, readChecklist, wantedText } from './engine/best.mjs'
@@ -3033,9 +3033,10 @@ createAction(
  */
 async function agentBrain(list, chosen) {
   if (!engine) return null
-  const have = await options(engine.url, 'CLIPLoader', 'clip_name')
-  return pickBrain(list, have, simulatedCard(readSettings().vramGb, process.env.FRAMES_VRAM_GB).vramGb, chosen)
+  return pickBrain(list, await options(engine.url, 'CLIPLoader', 'clip_name'), visionRam(), chosen)
 }
+/** A memória da placa que decide o modelo (a simulada, nas provas). */
+const visionRam = () => simulatedCard(readSettings().vramGb, process.env.FRAMES_VRAM_GB).vramGb
 /** Quem escreve numa função (Agente, Carrossel ou Studio): o escolhido em Ajustes ou o automático (textmodels.mjs). @param {import('./engine/textmodels.mjs').Use} use */
 const textBrain = use => agentBrain(brainsFor(use), chosenFile(readSettings().textModel, use))
 /** O modelo de vídeo está no PC: só então o agente oferece vídeo. */
@@ -3667,8 +3668,10 @@ action(
   },
   async input => {
     await boot()
-    const eyes = await agentBrain(EYES)
-    if (!eyes?.sees) return null
+    if (!engine) return null
+    // Gente, personagem e lugar: o modelo que melhor vê os quadros do Studio. Produto e quem sai de cena foram medidos com o de sempre.
+    const { sharp, usual } = studioEyes(await options(engine.url, 'CLIPLoader', 'clip_name'), visionRam())
+    if (!sharp) return null
     const plan = await filmPlan(input.plan, null)
     const n = Number(input.shot)
     // end: o quadro é o desenho do fim do plano, conferido com o texto dele.
@@ -3680,11 +3683,9 @@ action(
     // O que é olhado: o quadro, ou o último quadro do vídeo (o mesmo que o plano seguinte usa quando continua).
     const clip = input?.clip ? filmEntry(input.clip, 'video') : null
     const seen = clip ? { file: clip.file, frame: LAST_FRAME, mp: 0.5 } : { file: filmEntry(input.frame, 'image').file, mp: 0.5 }
-    const photo = !clip && shot.product && input?.product ? productPhoto(input.product) : null
-    const gone = !!clip && mustStay(plan, shot)
+    const photo = usual && !clip && shot.product && input?.product ? productPhoto(input.product) : null
+    const gone = usual && !!clip && mustStay(plan, shot)
     if (!cast.length && !place && !photo && !gone && (clip || !shot.cast.length)) return null
-    // Gente, personagem e lugar: o modelo que melhor vê os quadros do Studio. Produto e quem sai de cena foram medidos com o de sempre.
-    const sharp = (await agentBrain(FILM_EYES)) ?? eyes
     let faults = 0
     /** @type {import('./engine/director.mjs').Flaw[]} */
     let flaws = []
@@ -3697,15 +3698,15 @@ action(
         faults += flaws.length
         read = { ok: !flaws.length, why: '' }
       }
-      if (gone) {
-        const look = async (/** @type {number} */ frame) => readStaysCheck(await askBrain(eyes, checkStaysSystem, checkStaysPrompt, { images: [{ ...seen, frame }], max: 80, job }))
+      if (usual && gone) {
+        const look = async (/** @type {number} */ frame) => readStaysCheck(await askBrain(usual, checkStaysSystem, checkStaysPrompt, { images: [{ ...seen, frame }], max: 80, job }))
         const there = await look(LAST_FRAME)
         // Close de uma mão já começa sem rosto: só conta como saída quem estava no primeiro quadro.
         if (there?.ok) read = there
         else if (there && (await look(0))?.ok) read = { ...there, gone: true }
       }
-      if (photo) {
-        const item = readProductCheck(await askBrain(eyes, checkProductSystem, checkProductPrompt, { images: [{ file: photo.image, folder: 'input', mp: 0.5 }, seen], max: 120, job }))
+      if (usual && photo) {
+        const item = readProductCheck(await askBrain(usual, checkProductSystem, checkProductPrompt, { images: [{ file: photo.image, folder: 'input', mp: 0.5 }, seen], max: 120, job }))
         if (item && !item.ok) faults++
         if (item && read?.ok !== false) read = item.ok ? item : { ...item, product: true }
       }

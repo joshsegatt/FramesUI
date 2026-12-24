@@ -77,6 +77,16 @@ export function pickBrain(list, have, vram, chosen) {
   return pick ? { name: pick.name, type: pick.type, label: pick.info?.label ?? pick.file, sees: !!pick.info?.sees } : null
 }
 
+/**
+ * Quem olha os quadros do Studio. sharp: gente, personagem e lugar; usual: produto e quem sai de cena, medidos só com os de EYES.
+ * Um não depende do outro: com o Gemma 4 12B e sem nenhum Qwen3-VL, sharp confere e usual é null (antes nada era conferido, calado).
+ * @param {string[]} have @param {number} vram
+ */
+export function studioEyes(have, vram) {
+  const [sharp, usual] = [FILM_EYES, EYES].map(list => pickBrain(list, have, vram))
+  return { sharp: sharp?.sees ? sharp : null, usual: usual?.sees ? usual : null }
+}
+
 /** O arquivo escolhido em Ajustes para uma função, ou undefined (automático, ou não medido nela). @param {string} choice @param {Use} use */
 export const chosenFile = (choice, use) => TEXT_MODELS.find(m => m.id === choice && m.uses.includes(use))?.file
 
