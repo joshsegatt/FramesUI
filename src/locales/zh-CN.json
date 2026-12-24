@@ -1989,5 +1989,6 @@
   "Your songs": "你的歌曲",
   "Describe the image you want": "描述你想要的图片",
   "Describe the video you want": "描述你想要的视频",
-  "The browser opens the OpenRouter page, and you sign in to your own account there. OpenRouter may email that account a code: type it on its page, never here. It shows this app as localhost, which is this computer.": "浏览器会打开 OpenRouter 的页面，你在那里登录自己的账户。OpenRouter 可能会向该账户的邮箱发送验证码：请在它的页面上输入，不要在这里输入。那里把本应用显示为 localhost，也就是这台电脑。"
+  "The browser opens the OpenRouter page, and you sign in to your own account there. OpenRouter may email that account a code: type it on its page, never here. It shows this app as localhost, which is this computer.": "浏览器会打开 OpenRouter 的页面，你在那里登录自己的账户。OpenRouter 可能会向该账户的邮箱发送验证码：请在它的页面上输入，不要在这里输入。那里把本应用显示为 localhost，也就是这台电脑。",
+  "More nodes for your workflows": "为你的工作流添加更多节点"
 }

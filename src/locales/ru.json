@@ -2118,5 +2118,6 @@
   "Your songs": "Ваши песни",
   "Describe the image you want": "Опишите нужное изображение",
   "Describe the video you want": "Опишите нужное видео",
-  "The browser opens the OpenRouter page, and you sign in to your own account there. OpenRouter may email that account a code: type it on its page, never here. It shows this app as localhost, which is this computer.": "Браузер откроет страницу OpenRouter, где вы войдёте в свой аккаунт. OpenRouter может отправить код на почту этого аккаунта: введите его на той странице, а не здесь. Это приложение показано там как localhost, то есть этот компьютер."
+  "The browser opens the OpenRouter page, and you sign in to your own account there. OpenRouter may email that account a code: type it on its page, never here. It shows this app as localhost, which is this computer.": "Браузер откроет страницу OpenRouter, где вы войдёте в свой аккаунт. OpenRouter может отправить код на почту этого аккаунта: введите его на той странице, а не здесь. Это приложение показано там как localhost, то есть этот компьютер.",
+  "More nodes for your workflows": "Больше узлов для ваших процессов"
 }

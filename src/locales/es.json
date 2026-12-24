@@ -2032,5 +2032,6 @@
   "Your songs": "Tus canciones",
   "Describe the image you want": "Describe la imagen que quieres",
   "Describe the video you want": "Describe el video que quieres",
-  "The browser opens the OpenRouter page, and you sign in to your own account there. OpenRouter may email that account a code: type it on its page, never here. It shows this app as localhost, which is this computer.": "El navegador abre la página de OpenRouter y allí entras en tu propia cuenta. OpenRouter puede enviar un código al correo de esa cuenta: escríbelo en su página, nunca aquí. Allí esta app aparece como localhost, que es este ordenador."
+  "The browser opens the OpenRouter page, and you sign in to your own account there. OpenRouter may email that account a code: type it on its page, never here. It shows this app as localhost, which is this computer.": "El navegador abre la página de OpenRouter y allí entras en tu propia cuenta. OpenRouter puede enviar un código al correo de esa cuenta: escríbelo en su página, nunca aquí. Allí esta app aparece como localhost, que es este ordenador.",
+  "More nodes for your workflows": "Más nodos para tus flujos"
 }

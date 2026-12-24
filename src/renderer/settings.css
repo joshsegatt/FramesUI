@@ -4,7 +4,9 @@
    rolagem). */
 .settings {
   gap: 0;
+  width: 100%;
   max-width: 1120px;
+  margin-inline: auto;
   padding: 16px 8px 32px;
 }
 .settings > header {

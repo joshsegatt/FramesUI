@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getLang, num, tr } from '../i18n.mjs'
 import type { BootInfo, ExtensionInfo } from './frames'
+import { Hero } from './Stage'
 
 // O Electron prefixa os erros do processo principal; o usuário só precisa da mensagem.
 const message = (err: unknown) => String(err instanceof Error ? err.message : err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
@@ -52,14 +53,12 @@ export function Extensions({ boot, onBoot, focus, onFocusDone }: Props) {
   const busy = !!step || pending
 
   return (
-    <section className="page extensions">
-      <header>
-        <h1>{tr('Extensions')}</h1>
-        <span>{list ? tr('{0} of {1} installed', list.filter(e => e.installed).length, list.length) : tr('Loading…')}</span>
-      </header>
-      <p className="muted">
+    <section className="page stage-page extensions">
+      <div className="studio-stage">
+      <Hero name={tr('Extensions')} title={tr('More nodes for your workflows')}>
         {tr('Node packs made by the community. They run on your computer with your permissions, so FramesUI only installs the ones on this list, in a reviewed version, and checks the code every time the engine starts.')}
-      </p>
+      </Hero>
+      <p className="muted ext-count">{list ? tr('{0} of {1} installed', list.filter(e => e.installed).length, list.length) : tr('Loading…')}</p>
 
       {boot.extensions.off.length > 0 && (
         <p className="ext-alert" role="alert">
@@ -146,6 +145,7 @@ export function Extensions({ boot, onBoot, focus, onFocusDone }: Props) {
           })}
         </ul>
       )}
+      </div>
     </section>
   )
 }

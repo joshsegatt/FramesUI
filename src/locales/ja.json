@@ -1989,5 +1989,6 @@
   "Your songs": "あなたの曲",
   "Describe the image you want": "作りたい画像を説明してください",
   "Describe the video you want": "作りたい動画を説明してください",
-  "The browser opens the OpenRouter page, and you sign in to your own account there. OpenRouter may email that account a code: type it on its page, never here. It shows this app as localhost, which is this computer.": "ブラウザーで OpenRouter のページが開き、そこで自分のアカウントにログインします。OpenRouter からそのアカウントのメールにコードが届くことがあります。コードはここではなく、OpenRouter のページに入力してください。このアプリは localhost（このパソコン）と表示されます。"
+  "The browser opens the OpenRouter page, and you sign in to your own account there. OpenRouter may email that account a code: type it on its page, never here. It shows this app as localhost, which is this computer.": "ブラウザーで OpenRouter のページが開き、そこで自分のアカウントにログインします。OpenRouter からそのアカウントのメールにコードが届くことがあります。コードはここではなく、OpenRouter のページに入力してください。このアプリは localhost（このパソコン）と表示されます。",
+  "More nodes for your workflows": "ワークフローにノードを追加"
 }

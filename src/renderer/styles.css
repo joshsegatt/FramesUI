@@ -2770,10 +2770,20 @@ input[type='checkbox']:checked {
 }
 
 /* Tela Extensões */
+.extensions .studio-stage > :is(.ext-list, .ext-alert, .error) {
+  position: static;
+  width: min(100%, 880px);
+  max-width: none;
+  margin: 0;
+}
+.ext-count {
+  margin: 0;
+  font-size: 13px;
+}
 .ext-list {
   display: grid;
-  max-width: 860px;
-  padding: 4px 18px;
+  padding: 4px 22px;
+  text-align: left;
   border-radius: var(--r-l);
   background: var(--slab);
   box-shadow: var(--slab-shadow);
