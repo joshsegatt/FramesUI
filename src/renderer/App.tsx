@@ -54,6 +54,7 @@ import { Showcase } from './Showcase'
 import { Templates } from './Templates'
 import { Extensions } from './Extensions'
 import { Models } from './Models'
+import { useFromTop } from './scroll'
 import { type DeleteMany, facts, Gallery, inputSrc, modelLabel, src, Thumb } from './Gallery'
 import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { awayFrom, backTo, NO_AWAY, newRun, onRunEvent, runShare, runState, STAGES, type Away, type Run } from './queue'
@@ -677,6 +678,7 @@ export function App() {
   // Cada troca de tela pedida conta: o que foi adiado para depois de uma transição (abrir um resultado dos Recentes) confere se a
   // pessoa não foi para outra tela nesse meio-tempo, para não puxá-la de volta.
   const navSeq = useRef(0)
+  useFromTop(view)
   const go = (next: View) => {
     navSeq.current++
     pageTransition(() => setView(next), Math.sign(TABS.findIndex(t => t === next) - TABS.findIndex(t => t === view)) * Number(TABS.some(t => t === next) && TABS.some(t => t === view)))

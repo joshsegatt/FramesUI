@@ -39,6 +39,7 @@ import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, TEMPO_NAME
 import { clean, usd } from './cloudkit'
 import { lineSeconds, songAt, studioOf } from '../engine/studios.mjs'
 import { ProductChip, SongChip, StudioNeeds, type Product } from './StudioExtras'
+import { useFromTop } from './scroll'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { Camera, CloudModel, FilmSet, Tempo, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmPlan, FilmShot, FilmSong, ShotSize, Trait } from './frames.d.ts'
@@ -212,6 +213,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const loops = useLoops<HTMLDivElement>()
   // Outro filme aberto (ou a volta ao Studio): nenhum seletor fica aberto de antes.
   useEffect(() => setPicker(null), [doc?.id, studio])
+  useFromTop(`${studio}|${doc?.id}`)
   // Cada studio tem os seus visuais e as suas durações.
   useEffect(() => {
     setLook('auto')

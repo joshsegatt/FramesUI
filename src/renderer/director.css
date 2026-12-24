@@ -1079,15 +1079,17 @@
   height: clamp(140px, min(24vw, 22vh), 268px);
 }
 .stage-page .studio-reel-card {
-  --w: clamp(220px, min(32vw, 36vh), 420px);
+  --w: min(clamp(220px, min(32vw, 36vh), 420px), 39cqw);
 }
 .studio-reel {
   position: relative;
-  width: min(100%, 860px);
+  /* A largura é a do palco inteiro: a carta mede por ela (cqw), e o leque aberto (2,6 cartas) cabe sem fazer a página rolar de lado. */
+  container-type: inline-size;
+  width: 100%;
   height: clamp(190px, 24vw, 268px);
 }
 .studio-reel-card {
-  --w: clamp(250px, 32vw, 420px);
+  --w: min(clamp(250px, 32vw, 420px), 39cqw);
   position: absolute;
   top: 50%;
   left: 50%;
