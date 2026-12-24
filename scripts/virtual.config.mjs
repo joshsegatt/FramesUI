@@ -34,7 +34,7 @@ export default defineConfig({
   root: 'src/renderer',
   // Fora do código da interface nada é servido: o endereço pode ser aberto de outro PC da pessoa (tailscale serve), e o projeto tem
   // documentos privados. O endereço continua só neste PC; quem o leva à rede particular é o Tailscale.
-  server: { port: 5199, strictPort: true, host: '127.0.0.1', allowedHosts: ['.ts.net'], fs: { strict: true, allow: ['src', 'node_modules'].map(d => path.resolve(d)) } },
+  server: { port: 5199, strictPort: true, host: '127.0.0.1', allowedHosts: ['.ts.net'], fs: { strict: true, allow: ['src', 'node_modules', '.verify/rascunho'].map(d => path.resolve(d)) } },
   plugins: [
     {
       name: 'frames-virtual',
@@ -49,6 +49,13 @@ export default defineConfig({
             .replace('<script type="module" src="./main.tsx"></script>', `<script type="module">${bridge}\nawait import('/main.tsx')</script>`),
       },
       configureServer(server) {
+        // /rascunho: um desenho novo numa página à parte (.verify/rascunho, só neste PC), para olhar antes de mexer no app.
+        const draft = path.resolve('.verify', 'rascunho')
+        server.middlewares.use('/rascunho', async (_req, res, next) => {
+          if (!existsSync(path.join(draft, 'index.html'))) return next()
+          const html = readFileSync(path.join(draft, 'index.html'), 'utf8').replace('__DIR__', draft.replaceAll('\\', '/'))
+          res.writeHead(200, { 'content-type': 'text/html' }).end(await server.transformIndexHtml('/rascunho', html))
+        })
         server.middlewares.use('/__frames', (req, res) => {
           const file = path.resolve(root, `.${decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname)}`)
           if (!file.startsWith(root + path.sep) || !existsSync(file) || !statSync(file).isFile()) return void res.writeHead(404).end()
