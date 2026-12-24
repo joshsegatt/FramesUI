@@ -250,7 +250,11 @@ try {
   const film = probe(out(d.film))
   const want = d.clips.reduce((/** @type {number} */ sum, /** @type {string} */ f) => sum + probe(out(f)).seconds, 0)
   copyFileSync(out(d.film), '.verify/crew-film.mp4')
-  fail(film.width === 704 && film.height === 1280 && film.audio && Math.abs(film.seconds - want) < 0.6, `Filme: ${JSON.stringify(film)}, esperado ${want} s`)
+  // Com o Frames Engine 1.2.0 o drama é cortado: menor que a soma, com um corte por plano ou mais, e do tamanho que a entrada diz. No de reserva, os planos são só juntados.
+  const cutEntry = await js(`window.api.history().then(h => { const e = h.find(e => e.file === ${JSON.stringify(d.film)}); return { cuts: e.cuts, duration: e.duration } })`)
+  const right = cutEntry.cuts ? cutEntry.cuts >= n - 1 && film.seconds < want && film.seconds > n && Math.abs(film.seconds - cutEntry.duration) < 0.2 : Math.abs(film.seconds - want) < 0.6
+  console.log(`filme misto: ${film.seconds} s, ${cutEntry.cuts ?? 'sem'} cortes, de ${want.toFixed(2)} s filmados`)
+  fail(film.width === 704 && film.height === 1280 && film.audio && right, `Filme: ${JSON.stringify({ ...film, ...cutEntry })}, de ${want} s filmados`)
   await sleep(1000)
   await shot('204-filme-misto')
 

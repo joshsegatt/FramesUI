@@ -72,16 +72,17 @@ async function settings(rows = 6) {
   await sleep(500)
 }
 const row = (/** @type {string} */ id) => `document.querySelector('[data-model=${JSON.stringify(id)}]')`
-const status = (n = 0) => /** @type {any} */ (app).js(`document.querySelectorAll('.set-card:has([data-model]) .set-status')[${n}].innerText`)
+/** A linha "Em uso agora" de um grupo: textos ou pedido de imagem (entre os dois fica a de quem confere os quadros). */
+const status = (group = 'text') => /** @type {any} */ (app).js(`document.querySelector('.set-card:has([data-group=${group}]) .set-status').innerText`)
 
 try {
   await open()
   let { js, shot, waitFor } = /** @type {NonNullable<typeof app>} */ (app)
 
   // 1. A lista.
-  console.log('textos:', await status(), '| pedido:', await status(1))
+  console.log('textos:', await status(), '| pedido:', await status('prompt'))
   fail(/Gemma 4 E4B no Agente, Gemma 4 E4B no Carrossel, Qwen3-VL 4B no Estúdio/.test(await status()), 'Com 12 GB ou mais, o Automático deveria usar o Gemma 4 E4B no Agente e no Carrossel.')
-  fail(/FLUX 3 Prompt Upsampler/.test(await status(1)), 'O Automático deveria melhorar o pedido com o Upsampler.')
+  fail(/FLUX 3 Prompt Upsampler/.test(await status('prompt')), 'O Automático deveria melhorar o pedido com o Upsampler.')
   fail(await js(`${row('gemma-e2b')}.tagName === 'DIV' && /Baixar/.test(${row('gemma-e2b')}.innerText)`), 'O E2B falta: deveria ter o botão de baixar e não o rádio.')
   await shot('120-modelos-de-texto')
 
@@ -159,9 +160,9 @@ try {
   process.env.FRAMES_VRAM_GB = '8'
   await open()
   ;({ js, shot, waitFor } = /** @type {NonNullable<typeof app>} */ (app))
-  console.log('em 8 GB:', await status(), '|', await status(1))
+  console.log('em 8 GB:', await status(), '|', await status('prompt'))
   fail(/Qwen3-VL 4B no Agente, Gemma 4 E2B no Carrossel, Qwen3-VL 4B no Estúdio/.test(await status()), 'Em 8 GB, o Automático deveria ficar com os leves.')
-  fail(/Qwen3-VL 4B/.test(await status(1)), 'Em 8 GB, quem melhora o pedido deveria ser o de sempre.')
+  fail(/Qwen3-VL 4B/.test(await status('prompt')), 'Em 8 GB, quem melhora o pedido deveria ser o de sempre.')
   fail(/12 GB ou mais/.test(await js(`${row('gemma-e4b')}.innerText`)), 'Em 8 GB, o E4B deveria avisar que é para placas maiores.')
   await shot('124-placa-de-8gb')
 
