@@ -129,7 +129,7 @@ try {
     fail([1, 2].every(n => readFileSync(path.join(out, `Frames_prova_${n}.jpg`)).equals(readFileSync(art)) && existsSync(path.join(library, `copia-${n}.jpg`))), 'Os arquivos e as cópias voltam inteiros.')
     fail(!(await js(`!!document.querySelector('.alarm')`)), 'Desfazer sem aviso de falta.')
   }
-  await js(`[...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Ajustes').click()`)
+  await js(`[...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === 'Ajustes').click()`)
   await waitFor('backup em Ajustes', `!!document.querySelector('[data-backup=make] button')`, 10)
   await click('[data-backup=make] button')
   await waitFor('backup pronto', `/Backup pronto: 70 resultados/.test(document.querySelector('.backup-done')?.innerText ?? '')`, 60)
@@ -251,7 +251,7 @@ try {
 
   // ---- 5. Tela que quebra
   await js(`window.__plural = Intl.PluralRules; Intl.PluralRules = function () { throw new Error('quebra de prova') }`)
-  await js(`[...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Modelos').click()`)
+  await js(`[...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === 'Modelos').click()`)
   await waitFor('tela de erro', `!!document.querySelector('.crash button')`, 10)
   await shot('d8-tela-quebrada')
   await click('.crash button')
@@ -293,7 +293,7 @@ try {
 
   // ---- 6. Restaurar o backup depois de tudo apagado, duas vezes: a segunda não duplica.
   for (const again of [false, true]) {
-    await js(`[...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Ajustes').click()`)
+    await js(`[...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === 'Ajustes').click()`)
     await app.waitFor('restaurar', `!!document.querySelector('[data-backup=restore] button')`, 10)
     await click('[data-backup=restore] button')
     const asked = await ask(again ? '' : 'd9-restaurar')

@@ -98,7 +98,7 @@ try {
   if (last) fail(await js(`document.querySelector('.studio-projects .studio-cover img')?.complete && /Prova do Studio/.test(document.querySelector('.studio-projects').innerText) && /Filme pronto/.test(document.querySelector('.studio-projects').innerText)`), 'Seus projetos deveria mostrar o projeto com a capa e Filme pronto.')
   // O palco: a vitrine em leque (5 cenas, a do meio na frente) tocando sozinha, o título e a barra de criação do Cinema.
   fail(await js(`document.querySelectorAll('.studio-reel .studio-reel-card').length === 5 && document.querySelectorAll('.studio-reel [data-d="0"]').length === 1`), 'A vitrine deveria ter 5 cenas, uma no meio.')
-  fail(await js(`/Leve sua história para a tela/i.test(document.querySelector('.studio-hero h1').innerText) && !!document.querySelector('.studio-stage .studio-composer #studio-idea')`), 'O palco deveria ter o título e a barra de criação.')
+  fail(await js(`/Leve sua história para a tela/i.test(document.querySelector('.studio-hero h1').textContent) && !!document.querySelector('.studio-stage .studio-composer #studio-idea')`), 'O palco deveria ter o título e a barra de criação.')
   // Nada solto na barra: um número sozinho numa linha é condição do React que imprimiu 0 (a nota do Klein imprimia).
   fail(await js(`!document.querySelector('.studio-stage .studio-composer').innerText.split('\\n').some(l => /^\\d+$/.test(l.trim()))`), 'A barra de criação tem um número solto.')
   await waitFor('vitrine tocando', `(() => { const v = document.querySelector('.studio-reel [data-d="0"] video'); return !v.paused && v.currentTime > 0.3 })()`, 15)
@@ -253,7 +253,7 @@ try {
       await waitFor('volta ao Studio', `!!document.querySelector('.studio-cards')`, 10)
     }
     await js(`document.querySelector('.studio-card').click()`)
-    await waitFor('Cinema', `document.querySelector('.page.director h1')?.innerText === 'Cinema'`, 10)
+    await waitFor('Cinema', `document.querySelector('.page.director h1')?.textContent === 'Cinema'`, 10)
     await shot('120-studio-cinema')
     await js(`document.querySelector('.studio-back').click()`)
     await waitFor('volta ao Studio', `!!document.querySelector('.studio-cards')`, 10)
@@ -264,7 +264,7 @@ try {
     process.exit(0)
   }
   await js(`document.querySelector('.studio-card').click()`)
-  await waitFor('página do Cinema', `document.querySelector('.page.director h1')?.innerText === 'Cinema'`, 10)
+  await waitFor('página do Cinema', `document.querySelector('.page.director h1')?.textContent === 'Cinema'`, 10)
   if (await js(`!document.querySelector('.director-start .studio-composer')`)) throw new Error('O FLUX.2 Klein não está no PC: a prova precisa dele.')
 
   // 1. A ideia e o roteiro.
@@ -277,7 +277,7 @@ try {
   await failed('O roteiro')
   const shots = Number(await js(`document.querySelectorAll('.desk-shots > li').length`))
   const cast = Number(await js(`document.querySelectorAll('.desk-cast > li').length`))
-  console.log(`roteiro: ${shots} planos, ${cast} personagens e lugares: ${await js(`document.querySelector('.desk-title h1').innerText`)}`)
+  console.log(`roteiro: ${shots} planos, ${cast} personagens e lugares: ${await js(`document.querySelector('.desk-title h1').textContent`)}`)
   fail(cast >= 1, 'O roteiro deveria ter pelo menos um lugar.')
   // A pessoa troca a câmera do primeiro plano: vale no roteiro gravado.
   await js(`document.querySelector('.desk-card').click()`)

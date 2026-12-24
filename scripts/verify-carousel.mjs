@@ -63,7 +63,7 @@ try {
   }
 
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
-  await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Carrossel'); if (!b) throw new Error('Item da lateral sumiu: Carrossel'); b.click() })()`)
+  await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === 'Carrossel'); if (!b) throw new Error('Item da lateral sumiu: Carrossel'); b.click() })()`)
   await waitFor('página do carrossel', `!!document.querySelector('.page.carousel.carousel-home .studio-hero h1') && document.querySelectorAll('.cr-card').length === 9`, 10)
   if (await js(`!document.querySelector('.carousel-start')`)) throw new Error('O FLUX.2 Klein não está no PC: a prova precisa dele.')
   // Os modelos prontos: escolher um na galeria marca o cartão e muda a ficha da barra; Automático, na janela, volta.

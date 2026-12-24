@@ -11,6 +11,7 @@ import { CAROUSEL_FORMATS, LOGO_CORNERS, MAX_ITEMS, MAX_PANORAMA, MAX_SLIDES, MA
 import { msg, num, tr, trn } from '../i18n.mjs'
 import { CAROUSEL_TEMPLATES, templateOf } from '../engine/carousel-templates.mjs'
 import { CarouselEntry, TemplatePicker, TemplateSlide } from './carousel/Entry'
+import { useFromTop } from './scroll'
 import { Chip, reduced } from './StudioKit'
 import { FileButton } from './FileButton'
 import type { BrandKit, CarouselDoc, CarouselFormat, CarouselSlide, EditInfo, Entry, RefKind, SlideRole, TypeTheme } from './frames.d.ts'
@@ -316,6 +317,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
   // Hashtags como a pessoa digita (com o espaço do fim): viram a lista ao sair do campo.
   const [tags, setTags] = useState('')
   useEffect(() => setTags(doc?.hashtags.join(' ') ?? ''), [doc?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useFromTop(String(doc?.id))
   const covers = coverSet && doc && coverSet.docId === doc.id ? coverSet.files : []
   const panoramas = coverSet && doc && coverSet.docId === doc.id ? (coverSet.sets ?? []) : []
 

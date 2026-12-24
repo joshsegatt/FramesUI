@@ -39,7 +39,7 @@ What the card needs on Linux:
 - **NVIDIA**: the proprietary driver, so that `nvidia-smi` works in a terminal.
 - **AMD** Radeon RX 7000 or 9000: the driver that comes with the system. FramesUI installs PyTorch with ROCm for you.
 
-Without a supported card, the engine runs on the processor, and the bottom of the sidebar shows **Processor** and the computer's memory instead of the card.
+Without a supported card, the engine runs on the processor, and the top bar shows **Processor** instead of the card.
 
 The engine, the models and everything you make go to `~/Frames`. To use another place, set `FRAMES_HOME` before opening FramesUI.
 

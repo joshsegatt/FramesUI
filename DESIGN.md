@@ -1,240 +1,92 @@
 ---
 name: FramesUI
-description: App desktop de geração de imagem e vídeo por IA em grafite macio; peças com sombra em camadas, lajes de trabalho, campos afundados e um único acento laranja.
+description: App desktop de geração de imagem e vídeo por IA; quase preto quente, com a luz da própria imagem, títulos de cartaz, cards em que a arte enche tudo e um laranja só, na ação.
 colors:
-  bg: "#0a0a0c"
-  well: "#0c0c0f"
-  ambient: "#16161a"
-  side-top: "#0e0e11"
-  side-bottom: "#0c0c0f"
-  s1: "#111114"
-  s2: "#1b1b1f"
-  s3: "#2a2a30"
-  slab-top: "#17171a"
-  raised-top: "#303036"
-  raised-bottom: "#29292e"
-  line: "rgb(255 255 255 / 0.07)"
-  text: "#f4f4f6"
-  text-2: "#a6a6ae"
-  text-3: "#86868f"
-  white-top: "#ffffff"
-  white-bottom: "#efeff2"
-  accent: "#ff6a1a"
-  accent-light: "#ff8a3d"
-  ok: "#35d07f"
+  bg: "#0b0b0d"
+  nav: "#121113"
+  panel: "#191718"
+  divider: "#2d2a2b"
+  line: "#242122"
+  field-edge: "#6f6b69"
+  raised: "#2b2829"
+  pop: "#211e1f"
+  card: "#1a1716"
+  text: "#f5f5f7"
+  text-2: "#b7b2af"
+  text-3: "#918c89"
+  accent: "#ff802e"
+  accent-hover: "#ff9150"
+  accent-ink: "#1c0c02"
+  accent-soft: "#ffb27e"
+  ok: "#79dfb4"
   danger: "#ff7b72"
 typography:
-  display:
-    fontFamily: "'Geist', 'Segoe UI', system-ui, sans-serif"
-    fontSize: "88px"
-    fontWeight: 650
+  poster:
+    fontFamily: "'Anton', 'Inter', sans-serif"
+    fontSize: "clamp(50px, min(6.2vw, 11.6vh), 112px)"
+    fontWeight: 400
     lineHeight: 1
-    letterSpacing: "-0.05em"
-    fontFeature: "'ss01', 'cv11', 'tnum'"
-  display-aside:
-    fontFamily: "'Geist', 'Segoe UI', system-ui, sans-serif"
-    fontSize: "28px"
-    fontWeight: 650
-    lineHeight: 1
-    letterSpacing: "-0.02em"
-  hero:
-    fontFamily: "'Geist', 'Segoe UI', system-ui, sans-serif"
-    fontSize: "52px"
-    fontWeight: 650
-    lineHeight: 1
-    letterSpacing: "-0.045em"
-  hero-narrow:
-    fontFamily: "'Geist', 'Segoe UI', system-ui, sans-serif"
-    fontSize: "42px"
-    fontWeight: 650
-    lineHeight: 1
-    letterSpacing: "-0.045em"
   page-title:
-    fontFamily: "'Geist', 'Segoe UI', system-ui, sans-serif"
-    fontSize: "32px"
-    fontWeight: 640
-    lineHeight: 1.45
-    letterSpacing: "-0.035em"
-  headline:
-    fontFamily: "'Geist', 'Segoe UI', system-ui, sans-serif"
-    fontSize: "30px"
-    fontWeight: 640
-    lineHeight: 1.1
-    letterSpacing: "-0.02em"
-  title:
-    fontFamily: "'Geist', 'Segoe UI', system-ui, sans-serif"
-    fontSize: "18px"
-    fontWeight: 650
-    letterSpacing: "-0.02em"
+    fontFamily: "'Anton', 'Inter', sans-serif"
+    fontSize: "clamp(36px, 3.3vw, 52px)"
+    fontWeight: 400
+    lineHeight: 1.06
+  card-title:
+    fontFamily: "'Anton', 'Inter', sans-serif"
+    fontSize: "23px"
+    fontWeight: 400
   section:
-    fontFamily: "'Geist', 'Segoe UI', system-ui, sans-serif"
-    fontSize: "15px"
-    fontWeight: 640
-    letterSpacing: "-0.02em"
+    fontFamily: "'Inter', 'Segoe UI', system-ui, sans-serif"
+    fontSize: "21px"
+    fontWeight: 650
+    letterSpacing: "-0.025em"
   prompt:
-    fontFamily: "'Geist', 'Segoe UI', system-ui, sans-serif"
-    fontSize: "15.5px"
-    fontWeight: 400
-    lineHeight: 1.5
+    fontFamily: "'Inter', 'Segoe UI', system-ui, sans-serif"
+    fontSize: "17px"
+    lineHeight: 1.4
   body:
-    fontFamily: "'Geist', 'Segoe UI', system-ui, sans-serif"
+    fontFamily: "'Inter', 'Segoe UI', system-ui, sans-serif"
     fontSize: "14px"
-    fontWeight: 400
     lineHeight: 1.45
-    fontFeature: "'ss01', 'cv11'"
   control:
-    fontFamily: "'Geist', 'Segoe UI', system-ui, sans-serif"
+    fontFamily: "'Inter', 'Segoe UI', system-ui, sans-serif"
     fontSize: "13px"
-    fontWeight: 600
-    lineHeight: 1.45
-  label:
-    fontFamily: "'Geist', 'Segoe UI', system-ui, sans-serif"
-    fontSize: "12.5px"
-    fontWeight: 600
-    lineHeight: 1.45
+    fontWeight: 550
   caption:
-    fontFamily: "'Geist', 'Segoe UI', system-ui, sans-serif"
+    fontFamily: "'Inter', 'Segoe UI', system-ui, sans-serif"
     fontSize: "12px"
-    fontWeight: 400
-    lineHeight: 1.45
 rounded:
-  glyph: "3px"
   xs: "8px"
-  s: "10px"
+  s: "9px"
+  control: "10px"
   m: "14px"
-  l: "22px"
+  l: "16px"
+  bar: "20px"
   pill: "99px"
 spacing:
   xs: "4px"
   sm: "8px"
   md: "12px"
   lg: "16px"
-  xl: "20px"
-components:
-  button-primary:
-    backgroundColor: "{colors.white-top}"
-    textColor: "{colors.bg}"
-    typography: "{typography.body}"
-    rounded: "{rounded.pill}"
-    padding: "9px 30px 9px 26px"
-  button-primary-disabled:
-    backgroundColor: "{colors.s2}"
-    textColor: "{colors.text-3}"
-  button-raised:
-    backgroundColor: "{colors.raised-top}"
-    textColor: "{colors.text}"
-    typography: "{typography.body}"
-    rounded: "{rounded.pill}"
-    padding: "9px 18px"
-  button-raised-small:
-    backgroundColor: "{colors.raised-top}"
-    textColor: "{colors.text}"
-    typography: "{typography.label}"
-    rounded: "{rounded.pill}"
-    padding: "6px 12px"
-  button-icon:
-    backgroundColor: "{colors.raised-top}"
-    textColor: "{colors.text}"
-    rounded: "{rounded.s}"
-    width: "42px"
-  link:
-    textColor: "{colors.text-2}"
-    typography: "{typography.label}"
-    rounded: "{rounded.s}"
-    padding: "4px 2px"
-  link-hover:
-    textColor: "{colors.text}"
-  tabs:
-    backgroundColor: "{colors.well}"
-    textColor: "{colors.text-2}"
-    rounded: "{rounded.m}"
-    padding: "4px"
-  tabs-thumb:
-    backgroundColor: "{colors.raised-top}"
-    textColor: "{colors.text}"
-    rounded: "{rounded.s}"
-    padding: "8px 12px"
-  nav-item:
-    textColor: "{colors.text-2}"
-    typography: "{typography.body}"
-    rounded: "{rounded.m}"
-    padding: "10px 12px"
-  nav-item-current:
-    backgroundColor: "{colors.raised-top}"
-    textColor: "{colors.text}"
-  side-list-item:
-    textColor: "{colors.text-2}"
-    typography: "{typography.control}"
-    rounded: "{rounded.s}"
-    padding: "6px 8px"
-  queue-readout:
-    textColor: "{colors.text-2}"
-    typography: "{typography.control}"
-  style-card:
-    backgroundColor: "{colors.s1}"
-    textColor: "{colors.text}"
-    typography: "{typography.control}"
-    rounded: "{rounded.m}"
-  model-card:
-    backgroundColor: "{colors.raised-top}"
-    textColor: "{colors.text}"
-    typography: "{typography.body}"
-    rounded: "{rounded.m}"
-    padding: "8px 14px 8px 8px"
-  input-field:
-    backgroundColor: "{colors.well}"
-    textColor: "{colors.text}"
-    typography: "{typography.body}"
-    rounded: "{rounded.s}"
-    padding: "11px 12px"
-  format-option:
-    backgroundColor: "{colors.s2}"
-    textColor: "{colors.text-2}"
-    rounded: "{rounded.s}"
-    padding: "10px 0 8px"
-  format-option-selected:
-    backgroundColor: "{colors.raised-top}"
-    textColor: "{colors.text}"
-  composer:
-    backgroundColor: "{colors.slab-top}"
-    textColor: "{colors.text}"
-    rounded: "{rounded.l}"
-    padding: "10px"
-  composer-field:
-    backgroundColor: "{colors.well}"
-    textColor: "{colors.text}"
-    typography: "{typography.prompt}"
-    rounded: "{rounded.m}"
-    padding: "14px 16px"
-  stage:
-    backgroundColor: "{colors.slab-top}"
-    rounded: "{rounded.l}"
-  panel:
-    backgroundColor: "{colors.slab-top}"
-    rounded: "{rounded.l}"
-    padding: "12px 14px 20px"
-  rows:
-    backgroundColor: "{colors.slab-top}"
-    textColor: "{colors.text}"
-    rounded: "{rounded.l}"
-    padding: "4px 16px"
-  tile:
-    backgroundColor: "{colors.slab-top}"
-    textColor: "{colors.text}"
-    typography: "{typography.control}"
-    rounded: "{rounded.l}"
-    padding: "8px 8px 12px"
-  disk-readout:
-    backgroundColor: "{colors.slab-top}"
-    textColor: "{colors.text-3}"
-    typography: "{typography.caption}"
-    rounded: "{rounded.m}"
-    padding: "12px 14px"
+  xl: "24px"
+  row: "44px"
 ---
 
 # Design System: FramesUI
 
 ## Overview
+
+**Desenho de 2026-12-24 (dono: três referências, o rascunho em vídeo aprovado e "nenhuma página com o desenho antigo"): vale sobre tudo o que vem abaixo.**
+- A imagem manda. O Início é uma cena em vídeo com o assunto saindo da moldura; os cards são a arte inteira com o nome por cima, num degradê; o Histórico é uma parede na proporção de cada resultado, com o texto no mouse ou no foco.
+- A luz vem da imagem: no Início, a cena ilumina o fundo da página; no palco, o resultado ilumina o espaço atrás dele; nas outras páginas fica um resto dela, quente e parado, no alto.
+- Cinco superfícies quentes, com luz de 1 px em cima e sombra longa embaixo, sem fio cinza em volta. Fio de 3:1 (`field-edge`) só em campo de digitar ou de escolher; seletor é trilho com peça clara.
+- Vidro só no que fica por cima da cena: o campo de texto e a folha Ajustes finos.
+- Um laranja, na ação principal. Esperando (falta escrever, falta o modelo) ele vira brasa, nunca cinza. O ícone do Agente é a única outra peça laranja em repouso.
+- Título de página em Anton, caixa alta, cor lisa (sem degradê). Russo, chinês e japonês: Inter 800. Nada de rótulo miúdo em cima do título.
+- Movimento: o studio sob o mouse abre em 620 ms; a arte cresce 5% em 600 ms; controles em 160 a 240 ms. Vídeo só toca à vista, com a janela à vista, sem movimento reduzido e com a placa livre.
+- Menor letra: 12 px. Nenhum texto importante só no mouse: o que o card esconde aparece também no foco.
+
+**O que segue é o registro dos desenhos anteriores, do mais novo para o mais antigo.**
 
 **Desenho de 2026-12-16 (dono, com páginas de referência e a folha de componentes): vale sobre tudo o que vem abaixo.**
 - Cores: fundo `#101114`, navegação `#16171B` (lateral e barra do topo), painel `#1C1E23`, divisória `#303239`, secundário `#ACB0BB`, texto `#F5F5F7`, ação `#FF802E`, sucesso `#79DFB4`. Sem degradê nas superfícies: painel liso com fio de 1px da divisória.

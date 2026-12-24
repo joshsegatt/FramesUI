@@ -64,7 +64,7 @@ async function open(rows = 6) {
 }
 async function settings(rows = 6) {
   const { js, waitFor } = /** @type {NonNullable<typeof app>} */ (app)
-  await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Ajustes'); if (!b) throw new Error('Item da lateral sumiu: Ajustes'); b.click() })()`)
+  await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === 'Ajustes'); if (!b) throw new Error('Item da lateral sumiu: Ajustes'); b.click() })()`)
   await waitFor('Ajustes', `!!document.querySelector('.set-tabs [data-tab=performance]')`, 20)
   await js(`document.querySelector('.set-tabs [data-tab=performance]').click()`)
   await waitFor('lista de modelos de texto', `document.querySelectorAll('[data-model]').length >= ${rows}`, 20)

@@ -182,10 +182,16 @@ export function Templates({ boot, onUse, onNodes, onExtension }: Props) {
               <button className="tpl-thumb" onClick={() => (t.app ? onUse(t.name) : onNodes(t.name, t.title))} aria-label={t.app ? tr('Use {0}', t.title) : tr('Open {0} in nodes', t.title)}>
                 {t.thumb ? <img src={t.thumb} alt="" loading="lazy" /> : <span>{tr(OBJECTIVE_NAME[t.objective])}</span>}
               </button>
+              <div className="tpl-words">
               <div className="tpl-body">
                 <h2 title={t.title}>{t.title}</h2>
-                <p title={t.description}>{t.summary}</p>
                 <Meta t={t} fit={f} />
+              </div>
+              {/* O resto sobe com o mouse ou o foco (pages.css); baixando ou com erro, fica à vista. */}
+              <div className="tpl-more">
+              <div>
+              <div className="tpl-body">
+                <p title={t.description}>{t.summary}</p>
               </div>
               <div className="tpl-foot">
                 {p ? (
@@ -236,6 +242,9 @@ export function Templates({ boot, onUse, onNodes, onExtension }: Props) {
                   </button>
                 </p>
               )}
+              </div>
+              </div>
+              </div>
             </li>
           )
         })}

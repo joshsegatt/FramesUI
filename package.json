@@ -17,6 +17,8 @@
     "bench": "vite build && node scripts/bench.mjs",
     "verify:ext": "vite build && node scripts/verify-extensions.mjs",
     "verify:lang": "vite build && node scripts/verify-languages.mjs",
+    "verify:pages": "vite build && node scripts/verify-pages.mjs",
+    "verify:home": "vite build && node scripts/verify-home.mjs",
     "verify:first": "vite build && node scripts/verify-first.mjs",
     "verify:switch": "vite build && node scripts/verify-switch.mjs",
     "verify:upgrade": "vite build && node scripts/verify-upgrade.mjs",

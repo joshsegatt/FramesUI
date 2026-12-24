@@ -43,18 +43,19 @@ import mono from './assets/styles/mono.jpg'
 import produto from './assets/styles/produto.jpg'
 import { FlowEditor } from './flow/FlowEditor'
 import { Carousel } from './Carousel'
-import { Director } from './Director'
+import { Director, enterStudio } from './Director'
 import { Editor, grayToAlpha, paintPng, type SelectWhat, type Stroke } from './Editor'
 import { Mark3D } from './Mark3D'
 import { NavIcon, type NavIconName } from './NavIcon'
 import { Batch } from './Batch'
 import { SoundPage } from './Sound'
 import { CloudPage } from './Cloud'
-import { Showcase } from './Showcase'
+import { Opening, SCENES, StudioRow, TemplateRow } from './Home'
 import { Templates } from './Templates'
 import { Extensions } from './Extensions'
 import { Models } from './Models'
-import { type DeleteMany, facts, Gallery, inputSrc, modelLabel, src, Thumb } from './Gallery'
+import { useFromTop } from './scroll'
+import { type DeleteMany, facts, Gallery, inputSrc, modelLabel, shapeOf, src, Thumb } from './Gallery'
 import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { awayFrom, backTo, NO_AWAY, newRun, onRunEvent, runShare, runState, STAGES, type Away, type Run } from './queue'
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
@@ -274,17 +275,6 @@ export function App() {
   useEffect(() => window.api.onAgentLive(ev => setAgentTurns(all => liveTurns(all, ev))), [])
   const [agentOpen, setAgentOpen] = useState<Entry | null>(null)
   // Lateral só com os ícones (botão ao lado da marca); lembrada entre aberturas.
-  const [slim, setSlimState] = useState(() => localStorage.getItem('frames:slim') === '1')
-  const setSlim = (f: (s: boolean) => boolean) =>
-    setSlimState(s => {
-      const next = f(s)
-      localStorage.setItem('frames:slim', next ? '1' : '0')
-      return next
-    })
-  // Na aba Fluxo a lateral fica só com os ícones, como no ComfyUI: o editor ganha a largura. O botão abre os nomes ali sem mudar a escolha das outras abas.
-  const [flowWide, setFlowWide] = useState(false)
-  // Nome do item da lateral estreita sob o mouse ou o foco (a dica do sistema demora e sai longe do ícone).
-  const [tip, setTip] = useState<{ label: string; y: number } | null>(null)
   // O que o agente lembra e as conversas guardadas (data/frames-agent.json): a conversa volta ao abrir o app.
   const [agentMemory, setAgentMemory] = useState<string[]>([])
   const [agentChats, setAgentChats] = useState<AgentChatInfo[]>([])
@@ -492,19 +482,13 @@ export function App() {
   }, [error])
   const isVideo = view === 'video'
   const appActive = !!app && view === app.app
-  // O app abre na vitrine; ela sai quando o primeiro resultado é gerado ou escolhido. Daí em diante, sem resultado escolhido, a
-  // tela mostra o último desta aba. No modo simples recém-aberto, nada: o palco mostra a capa do fluxo.
-  const [opening, setOpening] = useState(true)
-  // Indo para a Lixeira: sai da tela já (o último da aba não pode voltar como "o mais novo" enquanto o arquivo ainda está lá).
-  const [trashing, setTrashing] = useState<string[]>([])
-  const current = (isVideo ? shown.video : shown.image) ?? (appActive || opening ? null : (history.find(e => (isVideo ? e.kind === 'video' : !e.kind) && !trashing.includes(e.file)) ?? null))
+  // O que está no palco é só o que foi gerado agora ou escolhido; sem nada, é o Início (a cena do app). O resultado mais novo não entra
+  // sozinho: ele está na fileira dos últimos resultados, e o botão Início leva sempre ao Início.
+  const current = isVideo ? shown.video : shown.image
   // O Editar aberto tem o seu próprio Ctrl+Z (a pintura): as versões só andam com ele fechado.
   const versions = useMemo(() => (current && !isVideo ? versionsOf(history, current.file) : null), [current, isVideo, history])
   // Imagem parada: as ferramentas de imagem (Editar, Ampliar, Remover fundo, Referência, Copiar) não valem para vídeo nem GIF.
   const still = !!current && current.kind !== 'video' && current.tool !== 'loop'
-  useEffect(() => {
-    if (shown.image || shown.video || runs.length) setOpening(false)
-  }, [shown, runs.length])
   // Trocou o resultado na tela: a confirmação de excluir era do anterior.
   useEffect(() => {
     setConfirmTrash(false)
@@ -529,7 +513,17 @@ export function App() {
   // Sem o motor pronto não há modelo para ajustar: o painel espera (antes mostrava "Nenhum modelo · instalado" na instalação).
   const showPanel = !!boot && (view === 'image' || (isVideo && (appActive || !!videoStatus?.ready)))
   // Janela estreita: o painel entra na área principal, embaixo do campo de texto, e a lateral fica só com ícones.
-  const panelBeside = showPanel && !narrow
+  // O Início: nada no palco ainda. A cena do app ocupa a largura toda, e o painel vira uma folha que abre pelo botão Ajustes finos.
+  const idle = showPanel && !videoGate && !showLineup && !live && !editOpen && !(photo && !isVideo) && !current && !appActive
+  const panelBeside = showPanel && !narrow && !idle
+  useEffect(() => {
+    if (!idle) return setTuning(false)
+    const close = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && !document.querySelector(':popover-open, dialog[open]') && setTuning(false)
+    addEventListener('keydown', close)
+    return () => removeEventListener('keydown', close)
+  }, [idle])
+  // A placa está gerando (aqui, no Fluxo ou no Lote): a arte do Início para, para não disputar com ela.
+  const working = queued > 0
 
   // Primeira vez: confere disco e placa antes de baixar. Falta de espaço para; placa sem suporte pede o "seguir mesmo assim".
   const start = async (anyway = false) => {
@@ -676,7 +670,11 @@ export function App() {
   // Entre as abas de cima, a área de trabalho entra pelo lado para onde a peça desliza.
   // Cada troca de tela pedida conta: o que foi adiado para depois de uma transição (abrir um resultado dos Recentes) confere se a
   // pessoa não foi para outra tela nesse meio-tempo, para não puxá-la de volta.
+  const [scene, setScene] = useState(0)
+  const [tuning, setTuning] = useState(false)
+  const [rolled, setRolled] = useState(false)
   const navSeq = useRef(0)
+  useFromTop(view)
   const go = (next: View) => {
     navSeq.current++
     pageTransition(() => setView(next), Math.sign(TABS.findIndex(t => t === next) - TABS.findIndex(t => t === view)) * Number(TABS.some(t => t === next) && TABS.some(t => t === view)))
@@ -718,6 +716,12 @@ export function App() {
   // Comparar: só na aba Imagem, sem fluxo aberto no modo simples e com o modelo do painel já no PC.
   const installed = installedModels(imageModels, boot?.models ?? [])
   const titleOf = (m: string) => (m.startsWith(TPL) ? (imageModels.find(t => TPL + t.name === m)?.title ?? m.slice(TPL.length)) : modelName(m))
+  // Foto de guia ou de referência escolhida em outro lugar (um resultado, uma foto arrastada) e a tela no Início: a folha abre, porque é
+  // nela que a foto aparece e que se diz o que guardar dela.
+  const photos = refs.length + (guideOn ? 1 : 0)
+  useEffect(() => {
+    if (idle && photos) setTuning(true)
+  }, [idle, photos])
   const others = !isVideo && !appActive && level === 'basic' && !useRefs && !guideOn ? liveRivals(rivals, installed, model) : []
   // Melhorar o prompt vai no pedido só quando a chave aparece: um modelo medido, sem Referências (outro caminho) e sem comparar
   // (os modelos lado a lado recebem o mesmo texto).
@@ -1324,7 +1328,20 @@ export function App() {
   }
 
   const onPromptKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.repeat) void (editOpen ? runEdit() : generate()) // tecla presa não enche a fila
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.repeat) void (editOpen ? runEdit() : idle ? press() : generate()) // tecla presa não enche a fila
+  }
+
+  // A ideia da cena que está no destaque vira o pedido. Sem quem traduza, vai em inglês, que é o que os modelos entendem.
+  const idea = () => (anyLanguage ? tr(SCENES[scene].idea) : SCENES[scene].idea)
+  const takeIdea = () => {
+    setPrompt(idea())
+    document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()
+  }
+  // No Início o botão nunca fica apagado: sem texto, ele traz a ideia da cena; faltando outra coisa (o modelo, a guia), abre onde ela se resolve.
+  const press = () => {
+    if (canGenerate) return void generate()
+    if (!prompt.trim()) return takeIdea()
+    setTuning(true)
   }
 
   function pickStyle(key: string) {
@@ -1394,7 +1411,6 @@ export function App() {
     const before = shown
     const drop = (c: Entry | null) => (c?.file === entry.file ? null : c)
     setShown(s => ({ image: drop(s.image), video: drop(s.video) }))
-    setTrashing(list => [...list, entry.file])
     try {
       // O vídeo sai da página antes de pedir: espera a tela desenhar sem ele.
       await new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)))
@@ -1403,8 +1419,6 @@ export function App() {
     } catch (err) {
       setShown(before)
       setError(message(err))
-    } finally {
-      setTrashing(list => list.filter(f => f !== entry.file))
     }
   }
 
@@ -1641,7 +1655,8 @@ export function App() {
   const modeName = boot?.memory.mode === 'economy' ? tr('Economy') : tr('Maximum quality')
   const favorites = useMemo(() => history.filter(e => e.fav), [history])
   const favNames = thumbNames(favorites.slice(0, 4))
-  const recentNames = thumbNames(history.slice(0, 8))
+  const recents = history.slice(0, idle ? 14 : 8)
+  const recentNames = thumbNames(recents)
   const thumbFor = (m: string) => {
     if (m.startsWith(TPL)) return `frames://template/${encodeURIComponent(`${m.slice(TPL.length)}-1.webp`)}`
     // A primeira imagem feita com ele (o histórico vem do mais novo): a miniatura não muda a cada geração.
@@ -1649,6 +1664,7 @@ export function App() {
     return made ? src(made) : editorial
   }
   const fill = (value: number, min: number, max: number) => ({ '--fill': `${((value - min) / (max - min)) * 100}%` }) as CSSProperties
+  const shape = (isVideo ? VIDEO_FORMATS.find(x => x.key === vFormat) : FORMATS.find(x => x.key === format)) ?? FORMATS[0]
   const homeActive = view === 'image' || view === 'video' || view === 'flow'
   const tabIndex = TABS.indexOf(view as (typeof TABS)[number])
 
@@ -1671,13 +1687,48 @@ export function App() {
     </button>
   )
 
+  const starterCard = starter && !isVideo && !appActive && (
+    <section className="starter" aria-label={tr('First image')}>
+      <img src={`frames://template/${encodeURIComponent(`${starter.name}-1.webp`)}`} alt="" />
+      <div>
+        <h2>{tr('Make your first image with {0}', starter.title)}</h2>
+        <p>
+          {[tr('One download of {0}', gbs(starter.size)), fitOf(starter.size)?.text].filter(Boolean).join(' · ')}
+        </p>
+        {starterFull && <p className="warn">{tr('There is not enough space on {0}: {1} GB free.', status!.disk, num(status!.diskFreeGb))}</p>}
+      </div>
+      {starter.name in modelDl || firstModel ? (
+        <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', starter.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[starter.name]?.pct ?? 0}>
+          <span>
+            {modelDl[starter.name] ? downloadText(modelDl[starter.name]) : tr('Starting the download…')}
+          </span>
+          <i style={{ width: `${modelDl[starter.name]?.pct ?? 0}%` }} />
+          {/* Antes do primeiro aviso (motor acordando) ainda não há download para cancelar. */}
+          {modelDl[starter.name] && <button className="btn small" onClick={() => window.api.cancelDownload(starter.name)}>{tr('Cancel')}</button>}
+          {firstModel && <small>{tr('The image starts on its own when it finishes. You can change the text until then.')}</small>}
+        </div>
+      ) : (
+        <button className="btn primary" onClick={() => beginWith(starter.name)} disabled={starterFull}>
+          <Icon>{icons.download}</Icon>
+          {tr('Download and generate')}
+        </button>
+      )}
+    </section>
+  )
+
   const panel = (
-      <aside className="panel" aria-label={tr('Settings')} hidden={!showPanel}>
+      <aside className="panel" aria-label={idle ? tr('Fine settings') : tr('Settings')} hidden={!showPanel} inert={idle && !tuning}>
         {/* Com um resultado na tela, o painel é o que vai sair na próxima vez (o que fez a imagem está na legenda). */}
         {!editOpen && (
           <h2 className="panel-title">
-            {tr('Configuration')}
-            <Icon>{icons.sliders}</Icon>
+            {idle ? tr('Fine settings') : tr('Configuration')}
+            {idle ? (
+              <button className="icon-btn" onClick={() => setTuning(false)} aria-label={tr('Close')} title={tr('Close')}>
+                <Icon>{icons.remove}</Icon>
+              </button>
+            ) : (
+              <Icon>{icons.sliders}</Icon>
+            )}
           </h2>
         )}
         {/* O painel é a próxima geração, não o resultado aberto: dito em uma linha, com o atalho para trazer as configurações dele. */}
@@ -2324,16 +2375,8 @@ export function App() {
     }
     go(key)
   }
-  const iconsOnly = view === 'flow' ? !flowWide : slim
-  const showTip = (target: EventTarget) => {
-    const el = iconsOnly ? (target as HTMLElement).closest?.('.side .nav-item, .side .side-list button') : null
-    const label = el?.getAttribute('aria-label') ?? el?.getAttribute('title')
-    if (!el || !label) return setTip(null)
-    const r = el.getBoundingClientRect()
-    setTip({ label, y: r.top + r.height / 2 })
-  }
   const nav = (key: View, label: string, icon: NavIconName, onClick = () => switchTo(key), active = view === key, count = '') => (
-    <button className={icon === 'agent' ? 'nav-item glows' : 'nav-item'} aria-current={active ? 'page' : undefined} onClick={onClick} aria-label={label} title={iconsOnly ? undefined : label}>
+    <button className="nav-item" aria-current={active ? 'page' : undefined} onClick={onClick} title={label}>
       <NavIcon name={icon} />
       <span className="nav-label">{label}</span>
       {count && <span className="nav-count">{count}</span>}
@@ -2353,7 +2396,8 @@ export function App() {
       className="app"
       data-view={view}
       data-panel={panelBeside || undefined}
-      data-slim={iconsOnly || undefined}
+      data-home={idle || undefined}
+      data-tuning={(idle && tuning) || undefined}
       onDragStart={() => (ownDrag.current = true)}
       onDragEnd={() => (ownDrag.current = false)}
       // O navegador não avisa o fim quando a miniatura arrastada saiu da tela; durante um arraste não há pointermove.
@@ -2409,7 +2453,7 @@ export function App() {
           {tr('Skip to the text field')}
         </button>
       )}
-      <aside className="side" onScroll={() => setTip(null)} onPointerOver={e => showTip(e.target)} onPointerLeave={() => setTip(null)} onFocus={e => showTip(e.target)} onBlur={() => setTip(null)}>
+      <aside className="side">
         <nav aria-label={tr('Sections')}>
           {nav(
             'image',
@@ -2433,85 +2477,31 @@ export function App() {
           })}
           {nav('carousel', tr('Carousel'), 'carousel')}
           {nav('sound', tr('Sound'), 'sound')}
-          {nav('cloud', tr('Paid models'), 'cloud')}
-          {nav('batch', tr('Batch'), 'batch', undefined, undefined, batchCount)}
           {nav('templates', tr('Templates'), 'templates')}
-          {/* Rótulo de grupo, não título: o título da tela vem primeiro para quem navega pelos títulos. */}
-          <p className="side-group" aria-hidden="true">
-            {tr('Library')}
-          </p>
+        </nav>
+        <nav aria-label={tr('Library')}>
           {nav('history', tr('History'), 'history')}
           {nav('favorites', tr('Favorites'), 'favorites')}
           {nav('models', tr('Models'), 'models')}
-          {nav('extensions', tr('Extensions'), 'extensions')}
         </nav>
 
-        {favorites.length > 0 && (
-          <section className="side-list" aria-label={tr('Recent favorites')}>
-            {/* Rótulo, não título: o título da tela vem primeiro para quem navega pelos títulos. */}
-            <p className="side-group" aria-hidden="true">
-              {tr('Recent favorites')}
-            </p>
-            {favorites.slice(0, 4).map((e, i) => (
-              <button key={e.file} onClick={() => open(e)} title={e.prompt} aria-label={favNames[i]}>
-                <Thumb e={e} />
-                <span>{e.prompt}</span>
-              </button>
-            ))}
-          </section>
-        )}
-
         <div className="side-end">
+          {/* O que se usa de vez em quando: um menu nativo ao lado do botão. */}
+          <button className="nav-item" popoverTarget="side-more" aria-current={['cloud', 'batch', 'extensions'].includes(view) ? 'page' : undefined} title={tr('More')}>
+            <NavIcon name="more" />
+            <span className="nav-label">{tr('More')}</span>
+            {batchCount && <span className="nav-count">{batchCount}</span>}
+          </button>
+          <nav className="menu side-more" id="side-more" popover="auto" aria-label={tr('More')} onClick={e => (e.target as Element).closest('button') && e.currentTarget.matches(':popover-open') && e.currentTarget.hidePopover()}>
+            {nav('batch', tr('Batch'), 'batch', undefined, undefined, batchCount)}
+            {nav('cloud', tr('Paid models'), 'cloud')}
+            {nav('extensions', tr('Extensions'), 'extensions')}
+          </nav>
           <nav aria-label={tr('Settings')}>{nav('settings', tr('Settings'), 'settings')}</nav>
-          {/* A placa no pé da lateral (o rodapé de estado do desenho anterior): estado do motor, nome, memória de vídeo em uso. */}
-          <footer className="foot">
-            {boot ? (
-              <>
-                <span className="foot-gpu">
-                  <span className="foot-name" title={boot.gpu}>
-                    {/* Sem placa compatível o motor roda no processador, e o que ele chama de VRAM é a memória do PC. */}
-                    {boot.gpu === 'cpu' ? tr('Processor') : boot.gpu.replace(/^(AMD|NVIDIA)\s+(GeForce\s+)?/i, '')}
-                  </span>
-                  <span
-                    className="ready"
-                    data-engine={status?.engine ?? 'on'}
-                    role="img"
-                    aria-label={{ on: tr('GPU ready'), waking: tr('Waking the engine'), asleep: tr('Engine asleep, memory free') }[status?.engine ?? 'on']}
-                    title={status?.engine === 'asleep' ? tr("Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.") : { on: tr('GPU ready'), waking: tr('Waking the engine') }[status?.engine ?? 'on']}
-                  >
-                    <i className="dot" />
-                  </span>
-                </span>
-                <span className="foot-vram">
-                  {!status ? null : status.engine === 'on' ? (boot.gpu === 'cpu' ? tr('{0} / {1} GB of memory', num(status.vramUsedGb, 1), num(boot.vramGb)) : tr('{0} / {1} GB of VRAM', num(status.vramUsedGb, 1), num(boot.vramGb))) : status.engine === 'asleep' ? tr('Engine asleep, memory free') : tr('Waking the engine')}
-                </span>
-                <i className="foot-bar" aria-hidden="true">
-                  <b style={{ width: `${Math.min(100, ((status?.engine === 'on' ? status.vramUsedGb : 0) / Math.max(1, boot.vramGb)) * 100)}%` }} />
-                </i>
-                {boot.extensions.off.length + boot.extensions.refused.length > 0 && (
-                  <>
-                    <button className="link" onClick={() => go('extensions')}>
-                      {tr('The engine started without an extension: see why')}
-                    </button>
-                    <button className="icon-btn foot-warn" onClick={() => go('extensions')} aria-label={tr('The engine started without an extension: see why')} title={tr('The engine started without an extension: see why')}>
-                      <Icon>{icons.warn}</Icon>
-                    </button>
-                  </>
-                )}
-              </>
-            ) : (
-              !bootError && <span className="foot-vram">{preflight.length ? tr('Installation paused') : tr(PHASE[phase])}</span>
-            )}
-          </footer>
         </div>
       </aside>
-      {iconsOnly && tip && (
-        <span className="side-tip" style={{ top: tip.y }} aria-hidden="true">
-          {tip.label}
-        </span>
-      )}
 
-      <header className="top">
+      <header className="top" data-rolled={rolled || undefined}>
         <div className="brand">
           {/* Marca oficial (brand/frames-mark.svg). */}
           <svg width="27" height="23.5" viewBox="0 0 176 153" fill="#ff802e" aria-hidden="true">
@@ -2521,12 +2511,6 @@ export function App() {
           <span className="brand-name">
             Frames<span>UI</span>
           </span>
-          <button className="icon-btn side-toggle" onClick={() => (setTip(null), view === 'flow' ? setFlowWide(w => !w) : setSlim(s => !s))} aria-pressed={iconsOnly} aria-label={iconsOnly ? tr('Show the sidebar labels') : tr('Hide the sidebar labels')} title={iconsOnly ? tr('Show the sidebar labels') : tr('Hide the sidebar labels')}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-              <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
-              <path d="M9.5 4.5v15" />
-            </svg>
-          </button>
         </div>
         {/* Imagem, Vídeo, Fluxo e Studio (o modo Diretor, contornado: é outro modo): pílula no centro da janela; setas trocam o foco, Enter abre (abrir o Fluxo monta o editor). */}
         <div
@@ -2574,6 +2558,46 @@ export function App() {
             </span>
           )
         )}
+        {/* A placa: estado do motor, nome e memória de vídeo em uso. */}
+        <footer className="foot">
+          {boot ? (
+            <>
+              <span className="foot-gpu">
+                <span className="foot-name" title={boot.gpu}>
+                  {/* Sem placa compatível o motor roda no processador, e o que ele chama de VRAM é a memória do PC. */}
+                  {boot.gpu === 'cpu' ? tr('Processor') : boot.gpu.replace(/^(AMD|NVIDIA)\s+(GeForce\s+)?/i, '')}
+                </span>
+                <span
+                  className="ready"
+                  data-engine={status?.engine ?? 'on'}
+                  role="img"
+                  aria-label={{ on: tr('GPU ready'), waking: tr('Waking the engine'), asleep: tr('Engine asleep, memory free') }[status?.engine ?? 'on']}
+                  title={status?.engine === 'asleep' ? tr("Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.") : { on: tr('GPU ready'), waking: tr('Waking the engine') }[status?.engine ?? 'on']}
+                >
+                  <i className="dot" />
+                </span>
+              </span>
+              <span className="foot-vram">
+                {!status ? null : status.engine === 'on' ? (boot.gpu === 'cpu' ? tr('{0} / {1} GB of memory', num(status.vramUsedGb, 1), num(boot.vramGb)) : tr('{0} / {1} GB of VRAM', num(status.vramUsedGb, 1), num(boot.vramGb))) : status.engine === 'asleep' ? tr('Engine asleep, memory free') : tr('Waking the engine')}
+              </span>
+              <i className="foot-bar" aria-hidden="true">
+                <b style={{ width: `${Math.min(100, ((status?.engine === 'on' ? status.vramUsedGb : 0) / Math.max(1, boot.vramGb)) * 100)}%` }} />
+              </i>
+              {boot.extensions.off.length + boot.extensions.refused.length > 0 && (
+                <>
+                  <button className="link" onClick={() => go('extensions')}>
+                    {tr('The engine started without an extension: see why')}
+                  </button>
+                  <button className="icon-btn foot-warn" onClick={() => go('extensions')} aria-label={tr('The engine started without an extension: see why')} title={tr('The engine started without an extension: see why')}>
+                    <Icon>{icons.warn}</Icon>
+                  </button>
+                </>
+              )}
+            </>
+          ) : (
+            !bootError && <span className="foot-vram">{preflight.length ? tr('Installation paused') : tr(PHASE[phase])}</span>
+          )}
+        </footer>
         <button className="reading" popoverTarget="queue" data-on={queued > 0 || undefined} {...shareProps(runs.find(r => r.started))}>
           <Icon>{icons.queue}</Icon>
           {tr('Queue')} <b>{queued}</b>
@@ -2622,7 +2646,7 @@ export function App() {
         </section>
       </header>
 
-      <main className="work">
+      <main className="work" onScroll={e => setRolled(e.currentTarget.scrollTop > 40)}>
         {bootError ? (
           <div className="notice">
             <h1>{tr('The engine did not start')}</h1>
@@ -2869,7 +2893,11 @@ export function App() {
             <p className="sr-only" role="status">
               {live ? (live.progress ? tr('Generating: {0}%', Math.floor((live.progress.done / live.progress.total) * 4) * 25) : live.started ? tr('Generating') : liveState!.title) : announce}
             </p>
+            {/* Uma caixa só para o palco e o campo: no Início o campo fica em vidro por cima da cena; com um resultado, ela some (contents). */}
+            <div className="front">
             <section className="stage" data-busy={!!live || undefined}>
+              {/* A luz do próprio resultado atrás dele. */}
+              {!live && !showLineup && !editOpen && !(photo && !isVideo) && current && current.tool !== 'cutout' && current.kind !== 'audio' && (current.kind === 'video' ? <video key={`luz-${current.file}`} className="stage-glow" src={src(current)} muted preload="metadata" aria-hidden="true" tabIndex={-1} /> : <img key={`luz-${current.file}`} className="stage-glow" src={current.tool === 'upscale' && current.startImage ? inputSrc(current.startImage) : src(current)} alt="" aria-hidden="true" />)}
               {showLineup ? (
                 <div className="lineup" role="group" aria-label={tr('Comparison')} style={{ '--n': lineup!.slots.length } as CSSProperties}>
                   {lineup!.slots.map(slot => {
@@ -3214,17 +3242,7 @@ export function App() {
                   {/* A descrição do fluxo (texto do motor) fica só no painel, em letra pequena. */}
                 </div>
               ) : (
-                <div className="hero">
-                  <Showcase
-                    motion={isVideo}
-                    onRecreate={text => {
-                      setPrompt(text)
-                      document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()
-                    }}
-                  />
-                  <h2>{isVideo ? tr('Create videos with AI, on your computer.') : tr('Create images with AI, on your computer.')}</h2>
-                  <p>{isVideo ? tr('Describe the scene and the movement. A first frame in the panel becomes the start of the video.') : tr('Simple to start. To build your own node workflow, use the Workflow tab.')}</p>
-                </div>
+                <Opening video={isVideo} still={working} at={scene} onScene={setScene} />
               )}
               {error && (
                 // Cancelar foi escolha do usuário: aviso neutro, não erro.
@@ -3234,34 +3252,7 @@ export function App() {
               )}
             </section>
 
-            {starter && !isVideo && !appActive && (
-              <section className="starter" aria-label={tr('First image')}>
-                <img src={`frames://template/${encodeURIComponent(`${starter.name}-1.webp`)}`} alt="" />
-                <div>
-                  <h2>{tr('Make your first image with {0}', starter.title)}</h2>
-                  <p>
-                    {[tr('One download of {0}', gbs(starter.size)), fitOf(starter.size)?.text].filter(Boolean).join(' · ')}
-                  </p>
-                  {starterFull && <p className="warn">{tr('There is not enough space on {0}: {1} GB free.', status!.disk, num(status!.diskFreeGb))}</p>}
-                </div>
-                {starter.name in modelDl || firstModel ? (
-                  <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', starter.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[starter.name]?.pct ?? 0}>
-                    <span>
-                      {modelDl[starter.name] ? downloadText(modelDl[starter.name]) : tr('Starting the download…')}
-                    </span>
-                    <i style={{ width: `${modelDl[starter.name]?.pct ?? 0}%` }} />
-                    {/* Antes do primeiro aviso (motor acordando) ainda não há download para cancelar. */}
-                    {modelDl[starter.name] && <button className="btn small" onClick={() => window.api.cancelDownload(starter.name)}>{tr('Cancel')}</button>}
-                    {firstModel && <small>{tr('The image starts on its own when it finishes. You can change the text until then.')}</small>}
-                  </div>
-                ) : (
-                  <button className="btn primary" onClick={() => beginWith(starter.name)} disabled={starterFull}>
-                    <Icon>{icons.download}</Icon>
-                    {tr('Download and generate')}
-                  </button>
-                )}
-              </section>
-            )}
+            {!idle && starterCard}
 
             <div className="composer">
               {editOpen && letterMode && (
@@ -3287,7 +3278,7 @@ export function App() {
                 onKeyDown={onPromptKey}
                 placeholder={
                   editOpen && letterMode ? tr('How the text looks (optional): neon sign, chalk on a blackboard, carved in wood') : editOpen ? tr('Say what to change: remove the bicycle, change the jacket to red') : anyLanguage
-                    ? isVideo ? tr('Describe the scene and the camera movement: a fox running through the snow') : tr('Describe the image: a lighthouse on a cliff at sunset')
+                    ? idle ? (isVideo ? tr('Describe the scene: {0}', idea()) : tr('Describe the image: {0}', idea())) : isVideo ? tr('Describe the scene and the camera movement: a fox running through the snow') : tr('Describe the image: a lighthouse on a cliff at sunset')
                     : isVideo ? 'Describe the scene and camera motion in English: a fox running through snow, slow tracking shot' : 'Describe the image in English: a lighthouse on a cliff at sunset'
                 }
                 aria-label={editOpen ? tr('What to change in the image') : tr('Description of what to generate')}
@@ -3298,10 +3289,55 @@ export function App() {
                 {/* Referências: a foto entra pelo campo de texto; a lista e o que guardar de cada uma ficam no painel. */}
                 {/* No Avançado também: as referências vivem no Básico, então a foto escolhida volta o painel para lá. */}
                 {!isVideo && !editOpen && !appActive && refs.length < MAX_REFS && (
-                  <FileButton className="btn outline file composer-ref" onFile={f => (setLevel('basic'), pickRef(f))}>
+                  <FileButton className="btn outline file composer-ref" onFile={f => (setLevel('basic'), setTuning(true), pickRef(f))}>
                     <Icon size={17} weight="bold">{icons.plus}</Icon>
                     {tr('Reference')}
                   </FileButton>
+                )}
+                {idle && (
+                  <>
+                    {isVideo && !startImage && (
+                      <FileButton className="btn outline file" onFile={f => (setTuning(true), pickStart(f))}>
+                        <Icon size={17} weight="bold">{icons.plus}</Icon>
+                        {tr('First frame')}
+                      </FileButton>
+                    )}
+                    {/* Com uma foto de guia a proporção é a dela. */}
+                    {(isVideo || !guideOn) && (
+                      <label className="pick">
+                        <i style={{ width: shape.w, height: shape.h }} aria-hidden="true" />
+                        <select value={shape.key} onChange={e => (isVideo ? setVFormat(e.target.value as typeof vFormat) : setFormat(e.target.value as typeof format))} aria-label={isVideo ? tr('Format') : tr('Aspect ratio')}>
+                          {(isVideo ? VIDEO_FORMATS : FORMATS).map(x => (
+                            <option key={x.key} value={x.key}>{x.key}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {isVideo && (
+                      <label className="pick">
+                        <select value={vSeconds} onChange={e => setVSeconds(Number(e.target.value))} aria-label={tr('Duration')}>
+                          {[2, 3, 4, 5].map(s => (
+                            <option key={s} value={s}>{tr('{0} s', num(s))}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {!isVideo && chosenStyle && (
+                      <button className="btn small on" onClick={() => setStyle('')} title={tr('The {0} style adds: {1}', tr(chosenStyle.label), chosenStyle.add)} aria-label={tr('Remove the {0} style', tr(chosenStyle.label))}>
+                        {tr(chosenStyle.label)}
+                        <Icon size={13} weight="bold">{icons.remove}</Icon>
+                      </button>
+                    )}
+                    <button className="btn small" aria-expanded={tuning} onClick={() => setTuning(o => !o)}>
+                      <Icon size={16}>{icons.sliders}</Icon>
+                      {tr('Fine settings')}
+                    </button>
+                    {!prompt && (
+                      <button className="link take-idea" onClick={takeIdea}>
+                        {tr('Use this idea')}
+                      </button>
+                    )}
+                  </>
                 )}
                 <span className="hint">
                   {editOpen && letterMode
@@ -3310,7 +3346,9 @@ export function App() {
                     ? editing!.strokes.length ? tr('Only what you painted changes') : tr('Paint the place if you want; without paint, the whole image can change')
                     : appActive && !appHas('text')
                     ? tr('This workflow does not use text: choose the image in the panel and generate')
-                    : chosenStyle
+                    : idle && (getLang() === 'en' || anyLanguage)
+                    ? ''
+                    : chosenStyle && !idle
                     ? tr('The {0} style adds: {1}', tr(chosenStyle.label), chosenStyle.add)
                     : getLang() === 'en' || anyLanguage
                       ? tr('Ctrl + Enter')
@@ -3342,7 +3380,7 @@ export function App() {
                     </button>
                   </>
                 ) : (
-                <button className="btn primary" onClick={() => generate()} disabled={!canGenerate}>
+                <button className="btn primary" onClick={() => (idle ? press() : generate())} disabled={!canGenerate && !idle} title={idle ? tr('Ctrl + Enter') : undefined}>
                   <Icon weight="fill">{icons.sparkle}</Icon>
                   {others.length ? tr('Generate in {0} models', others.length + 1) : runs.length ? tr('Generate · {0} in queue', runs.length) : isVideo ? tr('Generate video') : tr('Generate image')}
                 </button>
@@ -3350,7 +3388,11 @@ export function App() {
               </div>
             </div>
 
-            {narrow && panel}
+            </div>
+
+            {idle && starterCard}
+            {narrow && !idle && panel}
+            {idle && <StudioRow still={working} onPick={key => (enterStudio(key), go('director'))} />}
 
             <section className="starts" hidden={editOpen}>
               <header>
@@ -3386,8 +3428,8 @@ export function App() {
                   <button className="link" onClick={() => go('history')}>{tr('See all')}</button>
                 </header>
                 <ul className="grid">
-                  {history.slice(0, 8).map((e, i) => (
-                    <li key={e.file}>
+                  {recents.map((e, i) => (
+                    <li key={e.file} style={{ '--r': shapeOf(e) } as CSSProperties}>
                       <button aria-pressed={current?.file === e.file} onClick={() => openSoon(e)} title={e.prompt} aria-label={recentNames[i]}>
                         <Thumb e={e} />
                       </button>
@@ -3396,11 +3438,12 @@ export function App() {
                 </ul>
               </section>
             )}
+            {idle && <TemplateRow boot={boot} onUse={openApp} onAll={() => go('templates')} />}
           </>
         )}
       </main>
 
-      {!narrow && panel}
+      {(!narrow || idle) && panel}
 
     </div>
   )

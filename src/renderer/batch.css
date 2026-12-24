@@ -105,7 +105,7 @@
   object-fit: contain;
 }
 .batch-pic img[data-cutout] {
-  background: repeating-conic-gradient(#2a2c33 0 25%, #212329 0 50%) 0 0 / 16px 16px;
+  background: repeating-conic-gradient(#2e2c2d 0 25%, #252324 0 50%) 0 0 / 16px 16px;
 }
 .batch-what {
   display: grid;
@@ -174,14 +174,4 @@
 }
 .batch-failed li span {
   color: var(--text-2);
-}
-
-/* Quantas já foram, no item da lateral, enquanto o lote roda. */
-.nav-count {
-  margin-left: auto;
-  color: var(--text-2);
-  font-size: 12px;
-}
-.app[data-slim] .nav-count {
-  display: none;
 }

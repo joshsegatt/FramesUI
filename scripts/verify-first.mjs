@@ -78,7 +78,7 @@ try {
   const history = () => JSON.parse(readFileSync(historyFile, 'utf8'))
   const log = () => readFileSync(path.join(data, 'logs', 'frames.log'), 'utf8')
   const nav = async text => {
-    await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === ${JSON.stringify(text)}); if (!b) throw new Error('Item da lateral sumiu: ${text}'); b.click() })()`)
+    await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === ${JSON.stringify(text)}); if (!b) throw new Error('Item da lateral sumiu: ${text}'); b.click() })()`)
     await sleep(700)
   }
   const type = (selector, text) =>

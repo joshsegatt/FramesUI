@@ -91,6 +91,13 @@ const DRAW = {
       <circle className="spark" cx="12.4" cy="13" r="1.9" />
     </>
   ),
+  more: (
+    <>
+      <circle className="dot soft line" cx="5.6" cy="12" r="1.5" />
+      <circle className="dot two soft line" cx="12" cy="12" r="1.5" />
+      <circle className="dot three soft line" cx="18.4" cy="12" r="1.5" />
+    </>
+  ),
   sound: (
     <>
       <path className="soft line" d="M9.2 17.4V6.2l9.6-2v11" />

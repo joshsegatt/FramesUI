@@ -10,7 +10,7 @@ Write what you want to see and click **Generate image**. The only thing missing 
 
 ## 1. Get a model
 
-A model is the file that knows how to draw. With none on your computer, **Home** shows a suggestion under the opening scenes. Click **Download and generate**: it downloads once, and your first image starts on its own when it finishes. You can change the text until then.
+A model is the file that knows how to draw. With none on your computer, **Home** shows a suggestion under the opening scene. Click **Download and generate**: it downloads once, and your first image starts on its own when it finishes. You can change the text until then.
 
 The suggestion is usually **Z-Image-Turbo**: an 11.3 GB download, fast, and free for commercial use. On cards with up to 8 GB it is **FLUX.2 Klein 4B** (about 9.4 GB): the same files then serve Edit, Expand, Relight, Text and the Carousel, with no other download.
 
@@ -21,6 +21,8 @@ Click the field and describe the picture: who or what, where, and the light.
 > a red fox in a snowy forest, golden hour, cinematic
 
 You can write in your own language. FramesUI translates it on your computer before generating. More about that in [Write a good prompt](./prompts).
+
+With the field empty, **Use this idea** fills it with the idea of the scene on screen. **Fine settings**, next to it, opens the model, the resolution and everything else; the aspect ratio is right there, in the field.
 
 ## 3. Generate
 
@@ -44,7 +46,7 @@ Under the image you have the text, the model, the size, the steps, the seed, how
 - **Variation** makes another one with everything the same and a new seed.
 - **Edit** changes a part of it. See [Edit](./edit).
 - **Upscale** makes it larger. See [Upscale](./upscale).
-- **Favorite** keeps it in **Favorites** and in the sidebar.
+- **Favorite** keeps it in **Favorites**.
 - The **⋯** button has the rest: **Remove background**, **Use settings**, **Open in Workflow**, **Copy image**, **Show in folder** and **Delete**.
 
 ## Asking for several

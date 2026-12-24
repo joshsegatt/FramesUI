@@ -1,5 +1,5 @@
 // Histórico e Favoritos: todas as gerações, com busca. A lista entra aos poucos conforme a rolagem, para milhares continuarem leves.
-import { CheckIcon, MusicNotesIcon } from '@phosphor-icons/react'
+import { CheckIcon, MusicNotesIcon, VideoCameraIcon } from '@phosphor-icons/react'
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { modelName } from './fit'
 import { Mark3D } from './Mark3D'
@@ -36,6 +36,9 @@ export const facts = (e: Entry) =>
   ]
     .filter(Boolean)
     .join(' · ')
+
+/** Proporção da miniatura nas fileiras, sem passar do muito largo nem do muito alto; som e resultado sem medida, quadrado. */
+export const shapeOf = (e: Entry) => (e.kind === 'audio' || !e.width || !e.height ? 1 : Math.min(1.9, Math.max(0.56, e.width / e.height)))
 
 /** Miniatura de uma geração: vídeo toca ao passar o mouse. */
 export function Thumb({ e, style }: { e: Entry; style?: CSSProperties }) {
@@ -208,16 +211,24 @@ export const Gallery = memo(function Gallery({ title, list, empty, onOpen, onDel
       {found.length ? (
         <ul className="tiles">
           {found.slice(0, limit).map(e => (
-            <li key={e.file}>
+            <li key={e.file} style={{ '--r': shapeOf(e) } as CSSProperties}>
               <button onClick={ev => (picked ? toggle(e, ev.shiftKey) : onOpen(e))} aria-pressed={picked ? picked.has(e.file) : undefined}>
                 {picked && (
                   <i className="tile-check" aria-hidden="true">
                     <CheckIcon size={14} weight="bold" />
                   </i>
                 )}
-                <Thumb e={e} style={e.width ? { aspectRatio: `${e.width} / ${e.height}` } : undefined} />
-                <span>{e.prompt}</span>
-                <small>{facts(e)}</small>
+                <Thumb e={e} />
+                {(e.kind === 'video' || e.kind === 'audio') && !!e.duration && !picked && (
+                  <i className="tile-kind" aria-hidden="true">
+                    {e.kind === 'video' ? <VideoCameraIcon size={13} weight="fill" /> : <MusicNotesIcon size={13} weight="fill" />}
+                    {tr('{0} s', num(Math.round(e.duration)))}
+                  </i>
+                )}
+                <div className="tile-words">
+                  <span>{e.prompt}</span>
+                  <small>{facts(e)}</small>
+                </div>
               </button>
             </li>
           ))}

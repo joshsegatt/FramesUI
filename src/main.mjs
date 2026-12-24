@@ -76,7 +76,7 @@ if (!app.requestSingleInstanceLock()) app.exit(0)
 app.on('second-instance', () => showWindow())
 
 const dir = import.meta.dirname
-const BG = '#16171b'
+const BG = '#0b0b0d'
 // Altura da barra superior do renderer (styles.css: --top), usada pelos botões da janela.
 const TOP = 60
 
@@ -4530,6 +4530,8 @@ action('frames:model-files', { name: 'models.files', description: 'Every model f
         title: main ? tpl.model : null,
         // Para que serve, pelos fluxos que o usam (a página Modelos agrupa por isso).
         objective: READER_FILES.includes(base) ? 'tools' : fileObjective(folder, users.map(t => t.objective)),
+        // A capa do fluxo que o usa: a arte dele na página Modelos (peça compartilhada por vários fluxos não tem uma cara só).
+        art: folder === 'text_encoders' || folder === 'vae' ? null : (tpl && main ? [tpl, ...users] : users).map(t => `${t.name}-1.webp`).filter(f => thumbFiles().has(f)).map(f => `frames://template/${encodeURIComponent(f)}`)[0] ?? null,
         usedBy: [...users.map(t => t.title), ...(CONTROL_KINDS.some(k => controlFiles(k).some(f => f.name === base)) ? [tr('Guide from a photo')] : [])],
         // Fluxos com tudo baixado que param de funcionar sem este arquivo.
         breaks: users.filter(ready).map(t => t.title),
@@ -4630,8 +4632,9 @@ app.whenReady().then(async () => {
   protocol.handle('frames', async request => {
     const url = new URL(request.url)
     const name = path.basename(decodeURIComponent(url.pathname))
-    // frames://template/<arquivo>: miniatura de fluxo pronto; frames://input/<arquivo>: imagem de entrada; frames://output/<arquivo>: gerada.
-    const file = url.hostname === 'template' ? thumbFiles().get(name) : url.hostname === 'input' ? path.join(inputDir, name) : outputFile(name)
+    // frames://template/<arquivo>: miniatura de fluxo pronto; frames://input/<arquivo>: imagem de entrada; frames://output/<arquivo>: gerada;
+    // frames://art/<arquivo>: arte do próprio app, para o WebGL do Início (de file:// ele recusa: é outra origem).
+    const file = url.hostname === 'art' ? path.join(path.dirname(indexHtml), 'assets', name) : url.hostname === 'template' ? thumbFiles().get(name) : url.hostname === 'input' ? path.join(inputDir, name) : outputFile(name)
     if (!file || !existsSync(file)) return new Response('', { status: 404 })
     // A janela (file://) lê os pixels destas imagens num canvas (o texto do Carrossel escolhe a cor pelo fundo, a exportação desenha o
     // slide): sem a liberação, o canvas fica "contaminado" e recusa getImageData e a exportação.
@@ -4661,7 +4664,7 @@ app.whenReady().then(async () => {
     // No Windows instalado o ícone vem do executável; rodando do código, e no Linux, do arquivo gerado em build/.
     ...(existsSync(path.join(dir, '..', 'build', ICON)) ? { icon: path.join(dir, '..', 'build', ICON) } : {}),
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: BG, symbolColor: '#9b9ba1', height: TOP },
+    titleBarOverlay: { color: '#00000000', symbolColor: '#9b9ba1', height: TOP },
     webPreferences: { preload: path.join(dir, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !process.env.FRAMES_TEST_VISIBLE },
   })
   win.on('focus', () => win?.flashFrame(false))

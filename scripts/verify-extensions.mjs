@@ -30,7 +30,7 @@ try {
   const nodeCount = () => js('window.api.catalog().then(c => Object.keys(c).length)')
   const hasNode = () => js("window.api.catalog().then(c => 'StringConstant' in c)")
   const openExtensions = async () => {
-    await js('[...document.querySelectorAll(".nav-item")].find(b => b.innerText.includes("Extensões")).click()')
+    await js('[...document.querySelectorAll(".nav-item")].find(b => b.textContent.includes("Extensões")).click()')
     await waitFor('tela de extensões', `!!${row}`, 20)
   }
   const click = text => js(`[...${row}.querySelectorAll('.btn')].find(b => b.innerText === ${JSON.stringify(text)}).click()`)

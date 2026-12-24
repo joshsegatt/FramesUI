@@ -47,21 +47,21 @@
 
 :root {
   /* Paleta do dono (folha de componentes, 2026-12-16): fundo, navegação, painel, divisória, secundário, texto, ação, sucesso. */
-  --bg: #101114;
-  --nav: #16171b;
-  --panel: #1c1e23;
-  --divider: #303239;
-  --s1: #16171b;
-  --s2: #1c1e23;
-  --s3: #303239;
-  --line: #26282e;
+  --bg: #0b0b0d;
+  --nav: #131112;
+  --panel: #191718;
+  --divider: #2d2a2b;
+  --s1: #131112;
+  --s2: #191718;
+  --s3: #2d2a2b;
+  --line: #242122;
   /* Borda de campo de digitar ou escolher: 3:1 contra o fundo, o painel e a navegação (WCAG 1.4.11). Divisória e linha continuam discretas. */
-  --field-edge: #666a75;
+  --field-edge: #6f6b69;
   --text: #f5f5f7;
-  --text-2: #acb0bb;
-  --text-3: #868a95;
+  --text-2: #b7b2af;
+  --text-3: #918c89;
   --accent: #ff802e;
-  --accent-ink: #101114;
+  --accent-ink: #1c0c02;
   --ok: #79dfb4;
   --danger: #ff7b72;
 
@@ -75,26 +75,25 @@
   /* Peça que desliza até outro lugar: sai firme e assenta devagar, sem passar do ponto. */
   --glide: cubic-bezier(0.32, 0.72, 0, 1);
 
-  /* Medidas da moldura: o processo principal usa as mesmas (TOP, SIDE, FOOT) para encaixar o modo Fluxo. */
+  /* Medidas da moldura (shell.css): o processo principal usa a mesma altura do topo (TOP) para os botões da janela. */
   --top: 60px;
-  --side: 224px;
-  --foot: 0px; /* sem rodapé desde 2026-12-16: a placa fica no pé da lateral */
+  --side: 88px;
 
   /* Grafite macio. O fundo não é preto puro para a sombra existir; a profundidade vem de sombra em camadas e um fio de luz em cima. */
-  --raised: #2a2c33;
+  --raised: #2b2829;
   --raised-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.3);
   /* Popover (Fila, menus, listas abertas): grafite um pouco acima da laje, fio de luz em cima e em volta, sombra longa. */
-  --pop: #1f2126;
+  --pop: #211e1f;
   --pop-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 0 0 1px rgb(255 255 255 / 0.06), 0 2px 6px rgb(0 0 0 / 0.4), 0 16px 36px -10px rgb(0 0 0 / 0.75);
   /* Laje: o plano onde ficam os controles. */
   /* Painel: plano liso com o fio da divisória, sem degradê. */
   --slab: var(--panel);
-  --slab-shadow: inset 0 0 0 1px var(--divider);
+  --slab-shadow: inset 0 1px rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 26px 50px -30px #000;
   --lift-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 2px 4px rgb(0 0 0 / 0.3), 0 22px 44px -14px rgb(0 0 0 / 0.75);
   /* Campo: afundado dentro da laje. Trilho: véu claro onde uma peça corre ou onde o fundo já é escuro. */
-  --well: #16171b;
+  --well: #131112;
   --well-shadow: inset 0 0 0 1px var(--divider);
-  --track: rgb(255 255 255 / 0.04);
+  --track: rgb(255 255 255 / 0.06);
 
   --font: 'Inter', 'Segoe UI', system-ui, sans-serif;
 
@@ -234,338 +233,6 @@ h2 {
   animation-duration: 0.28s;
   animation-timing-function: var(--ease);
 }
-
-/* Moldura */
-
-.app {
-  height: 100%;
-  display: grid;
-  /* A barra do topo cruza a janela inteira; embaixo, lateral, trabalho e painel. */
-  grid-template: var(--top) minmax(0, 1fr) / var(--side) minmax(0, 1fr) 336px;
-  grid-template-areas: 'top top top' 'side work panel';
-}
-.app:not([data-panel]) {
-  grid-template-areas: 'top top top' 'side work work';
-}
-/* Lateral só com os ícones, pelo botão ao lado da marca. */
-.app[data-slim] {
-  --side: 76px;
-}
-
-.side {
-  grid-area: side;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 16px 12px 12px;
-  background: var(--nav);
-  box-shadow: inset -1px 0 0 var(--line);
-  overflow: hidden auto;
-}
-/* Rótulo de grupo (Biblioteca, Favoritos recentes): caixa alta pequena, espaçada. */
-.side-group {
-  margin: 18px 0 6px;
-  padding: 0 16px;
-  font-size: 11.5px;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-.side-list .side-group {
-  margin-top: 0;
-}
-/* Ajustes e a placa ficam no pé da lateral. */
-.side-end {
-  display: grid;
-  gap: 12px;
-  margin-top: auto;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: none;
-  width: calc(var(--side) - 16px);
-  height: var(--top);
-  padding-left: 4px;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  -webkit-app-region: drag;
-}
-.brand .side-toggle {
-  margin-left: auto;
-  -webkit-app-region: no-drag;
-}
-.app[data-slim] .brand {
-  width: auto;
-}
-.app[data-slim] .brand-name {
-  display: none;
-}
-.brand-name span {
-  margin-left: 0.03em;
-  color: var(--text-2);
-  font-weight: 380;
-}
-
-.side nav {
-  position: relative;
-  display: grid;
-  gap: 2px;
-  isolation: isolate;
-  anchor-scope: --nav;
-}
-/* Um destaque só, que desliza até a seção escolhida. */
-.side nav::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  position-anchor: --nav;
-  inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
-  border-radius: var(--r-s);
-  background: rgb(255 255 255 / 0.07);
-  transition: inset 0.46s var(--glide);
-}
-.side nav:not(:has([aria-current]))::before {
-  display: none;
-}
-
-.nav-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 42px;
-  padding: 10px 16px;
-  border-radius: var(--r-s);
-  color: var(--text-2);
-  font-size: 14.5px;
-  font-weight: 500;
-  text-align: left;
-  transition: color 0.25s var(--ease), background 0.25s var(--ease), scale 0.25s var(--ease);
-}
-.nav-item:active,
-.side-list button:active {
-  scale: 0.98;
-}
-.nav-item:hover {
-  color: var(--text);
-  background: rgb(255 255 255 / 0.04);
-}
-.nav-item[aria-current] {
-  anchor-name: --nav;
-  color: var(--text);
-  background: none;
-}
-.nav-item[aria-current] svg {
-  color: var(--accent);
-}
-
-/* O Agente brilha sempre (dono, 2026-12-19): a única peça em repouso com luz própria, porque é o diferencial do app. Uma luz laranja
-   corre devagar pela borda (::before) e o halo respira (::after); com movimento reduzido, a borda fica acesa e parada. Tudo em
-   pseudo-elementos: peça a mais dentro do botão contava como texto cortado no verify:lang. */
-@property --agent-spin {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-.nav-item.glows {
-  position: relative;
-  color: var(--text);
-  background: rgb(255 128 46 / 0.06);
-}
-.nav-item.glows:hover {
-  background: rgb(255 128 46 / 0.1);
-}
-.nav-item.glows::before,
-.nav-item.glows::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-}
-.nav-item.glows::before {
-  padding: 1px;
-  background: conic-gradient(
-    from var(--agent-spin),
-    rgb(255 128 46 / 0.2) 0deg 230deg,
-    var(--accent) 300deg,
-    #ffd6b8 330deg,
-    rgb(255 128 46 / 0.2) 360deg
-  );
-  mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
-  animation: nav-spin 5s linear infinite;
-}
-.nav-item.glows::after {
-  box-shadow: 0 4px 22px -4px rgb(255 128 46 / 0.5);
-  opacity: 0.55;
-  animation: nav-glow 3.6s ease-in-out infinite alternate;
-}
-/* Na aba Fluxo a borda fica acesa e parada e o halo some: com a luz ou o halo em movimento, o editor de nós perdia de 10% a 15% dos
-   quadros no bench (medido em 2026-12-19). */
-.app[data-view='flow'] .nav-item.glows::before {
-  background: rgb(255 128 46 / 0.55);
-  animation: none;
-}
-.app[data-view='flow'] .nav-item.glows::after {
-  display: none;
-}
-@keyframes nav-spin {
-  to {
-    --agent-spin: 360deg;
-  }
-}
-@keyframes nav-glow {
-  to {
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .nav-item.glows::before {
-    background: rgb(255 128 46 / 0.55);
-  }
-}
-
-.side-list {
-  display: grid;
-  gap: 2px;
-}
-.side-list-title {
-  padding: 0 12px 6px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--text-3);
-}
-.side-list button {
-  width: 100%;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 10px;
-  border-radius: var(--r-s);
-  text-align: left;
-  color: var(--text-2);
-  font-size: 14px;
-  transition: background 0.2s var(--ease), color 0.2s var(--ease);
-}
-.side-list button:hover {
-  background: rgb(255 255 255 / 0.045);
-  color: var(--text);
-}
-.side-list button:hover :is(img, video) {
-  scale: 1.06;
-}
-.side-list img,
-.side-list video {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  object-fit: cover;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
-  transition: scale 0.35s var(--ease);
-}
-.side-list span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* A placa no pé da lateral: nome e estado em cima, memória de vídeo e a barra dela embaixo. */
-.side .foot {
-  display: grid;
-  gap: 6px;
-  padding: 14px 16px 16px;
-  box-shadow: inset 0 1px 0 var(--line);
-  font-size: 12.5px;
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-}
-.foot-gpu {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text);
-  font-size: 13px;
-}
-.foot-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.foot-bar {
-  height: 4px;
-  margin-top: 4px;
-  border-radius: 99px;
-  background: rgb(255 255 255 / 0.08);
-  overflow: hidden;
-}
-.foot-bar b {
-  display: block;
-  height: 100%;
-  min-width: 4px;
-  border-radius: inherit;
-  background: var(--text-2);
-  transition: width 0.6s var(--ease);
-}
-.side .foot .link {
-  justify-self: start;
-  font-size: 12px;
-  text-align: left;
-}
-.app[data-slim] .side .foot :is(.foot-name, .foot-vram, .foot-bar, .link) {
-  display: none;
-}
-/* Aviso de extensão: com nomes, a frase; só com ícones, o ícone. */
-.foot-warn {
-  display: none;
-  color: var(--accent);
-}
-.app[data-slim] .foot-warn {
-  display: inline-grid;
-}
-/* Ajustes fica no pé, fora da navegação de cima: destaque próprio. */
-.side-end .nav-item[aria-current] {
-  background: rgb(255 255 255 / 0.07);
-}
-.app[data-slim] .side-group,
-.app[data-slim] .nav-label,
-.app[data-slim] .side-list span {
-  display: none;
-}
-.app[data-slim] :is(.nav-item, .side-list button) {
-  justify-content: center;
-  padding-inline: 0;
-}
-.app[data-slim] .side .foot {
-  justify-items: center;
-  padding-inline: 0;
-}
-
-/* Só a barra do app: "top" também é classe de controles do React Flow (alças de redimensionar). */
-.app > .top {
-  grid-area: top;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 156px 0 16px; /* à direita ficam os botões da janela */
-  background: var(--nav);
-  box-shadow: inset 0 -1px 0 var(--line);
-  -webkit-app-region: drag;
-}
 .app > .top > * {
   -webkit-app-region: no-drag;
 }
@@ -592,7 +259,7 @@ h2 {
 }
 /* Puxador de ajuste: tapa a linha que passa por trás. */
 .nav-icon .cover {
-  fill: var(--knob, #0e0e11);
+  fill: var(--knob, #100e0f);
   transition: fill 0.35s var(--ease);
 }
 :is(.nav-item[aria-current], .tabs button[aria-pressed='true'], .tabs button[aria-selected='true']) .nav-icon {
@@ -790,11 +457,6 @@ h2 {
 }
 .tabs[data-none]::before {
   opacity: 0;
-}
-/* Imagem, Vídeo e Fluxo: uma pílula no centro da janela (não do cabeçalho, que começa depois da lateral). A peça clara desliza
-   entre as três; passar o mouse acende a palavra e um véu leve na própria pílula. */
-.app > .top {
-  position: relative;
 }
 .app > .top .tabs.mode {
   position: absolute;
@@ -1073,110 +735,11 @@ button.reading[data-on] svg {
   object-position: 62% 45%;
   animation: reveal 1s var(--ease);
 }
-/* Vitrine de abertura (Showcase.tsx): cenas em vídeo; a nova aparece por cima da anterior, parada no último quadro. */
-.film {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 42%;
-  animation: film-in 0.9s var(--ease);
-}
-.film.under {
-  z-index: -1;
-  animation: none;
-}
-@keyframes film-in {
-  from {
-    opacity: 0;
-  }
-}
-.scenes {
-  position: absolute;
-  z-index: 2;
-  top: 12px;
-  right: 18px;
-  display: flex;
-}
-/* Barra fina, área de clique alta. */
-.scenes button {
-  width: 42px;
-  height: 24px;
-  padding: 0 3px;
-  display: grid;
-  align-items: center;
-}
-.scenes button::before,
-.scenes button::after {
-  content: '';
-  grid-area: 1 / 1;
-  height: 3px;
-  border-radius: 99px;
-  background: rgb(255 255 255 / 0.34);
-}
-.scenes button:hover::before {
-  background: rgb(255 255 255 / 0.55);
-}
-.scenes button::after {
-  background: #fff;
-  transform: scaleX(0);
-  transform-origin: left;
-}
-.scenes button[aria-pressed='true']::after {
-  animation: scene 4.84s linear both;
-}
-.scenes[data-paused] button[aria-pressed='true']::after {
-  animation-play-state: paused;
-}
-@keyframes scene {
-  to {
-    transform: scaleX(1);
-  }
-}
-.credit {
-  position: absolute;
-  z-index: 2;
-  right: 20px;
-  bottom: 20px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 7px;
-  border-radius: 99px;
-  background: rgb(16 16 19 / 0.78);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 12px 28px -10px rgb(0 0 0 / 0.7);
-}
-.credit span {
-  display: grid;
-  line-height: 1.3;
-}
-.credit b {
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.credit small {
-  color: var(--text-2);
-  font-size: 11.5px;
-}
-.credit-play {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.1);
-  transition: background 0.2s var(--ease);
-}
-.credit-play:hover {
-  background: rgb(255 255 255 / 0.18);
-}
 .hero::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(0deg, rgb(6 6 8 / 0.86) 0%, rgb(6 6 8 / 0.42) 34%, transparent 64%), linear-gradient(90deg, rgb(6 6 8 / 0.5), transparent 48%);
+  background: linear-gradient(0deg, rgb(7 6 6 / 0.86) 0%, rgb(7 6 6 / 0.42) 34%, transparent 64%), linear-gradient(90deg, rgb(7 6 6 / 0.5), transparent 48%);
   pointer-events: none;
 }
 .hero h2,
@@ -1195,22 +758,6 @@ button.reading[data-on] svg {
 .hero p {
   color: var(--text-2);
   font-size: 15px;
-}
-/* Na abertura quem fala é a cena: o texto fica pequeno no canto e deixa o meio e a direita livres. */
-.hero:has(.film) {
-  padding: 28px 30px;
-  gap: 8px;
-}
-.hero:has(.film) h2 {
-  font-size: 34px;
-  letter-spacing: -0.035em;
-  line-height: 1.04;
-}
-.hero:has(.film) p {
-  max-width: 46%;
-  color: rgb(255 255 255 / 0.76);
-  font-size: 13.5px;
-  text-wrap: pretty;
 }
 /* Fluxo pronto recém-aberto no modo simples: a capa dele no palco. */
 .hero.cover h2 {
@@ -1328,7 +875,7 @@ button.reading[data-on] svg {
   z-index: 1;
   inset: auto 0 0;
   height: 150px;
-  background: linear-gradient(0deg, rgb(10 10 12 / 0.92), transparent);
+  background: linear-gradient(0deg, rgb(11 10 10 / 0.92), transparent);
   pointer-events: none;
 }
 .count {
@@ -1367,7 +914,7 @@ button.reading[data-on] svg {
   padding: 0;
   list-style: none;
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   pointer-events: none;
 }
@@ -1571,7 +1118,7 @@ button.reading[data-on] svg {
 }
 .result img[data-cutout],
 .result .compare-side:last-child .compare-pane img {
-  background: repeating-conic-gradient(#2a2a30 0 25%, #1b1b20 0 50%) 0 0 / 20px 20px;
+  background: repeating-conic-gradient(#2d2b2c 0 25%, #1d1b1c 0 50%) 0 0 / 20px 20px;
 }
 /* O resultado chega: sai do desfoque com um clarão curto. */
 @keyframes reveal-result {
@@ -2062,164 +1609,6 @@ button.reading[data-on] svg {
   color: var(--text-3);
 }
 
-/* Comece em segundos: cards de estilo com imagem */
-
-.starts header,
-.recent header {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.starts header > span {
-  font-size: 12.5px;
-  color: var(--text-3);
-}
-.starts header .btn {
-  margin-left: auto;
-}
-.recent header {
-  justify-content: space-between;
-}
-
-/* Vitrine de estilos: faixa que corre de lado, cards altos com arte de estúdio. */
-.cards {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(176px, 1fr);
-  gap: 12px;
-  padding: 4px 2px 16px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  /* Barra fina e discreta: com mouse comum, é por ela que se chega aos últimos cards. */
-  scrollbar-width: thin;
-  scrollbar-color: var(--s3) transparent;
-}
-.card {
-  position: relative;
-  aspect-ratio: 4 / 5;
-  scroll-snap-align: start;
-  border-radius: var(--r-l);
-  overflow: hidden;
-  background: var(--s1);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 30px -12px rgb(0 0 0 / 0.65);
-  transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
-}
-.card img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.6s var(--ease);
-}
-.card span {
-  position: absolute;
-  z-index: 2;
-  left: 14px;
-  right: 14px;
-  bottom: 13px;
-  display: grid;
-  gap: 3px;
-  text-align: left;
-}
-.card span b {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-.card span svg {
-  color: var(--accent);
-}
-.card:hover:not(:disabled) {
-  transform: translateY(-3px);
-  box-shadow: 0 2px 4px rgb(0 0 0 / 0.35), 0 26px 48px -16px rgb(0 0 0 / 0.8);
-}
-.card:hover:not(:disabled) img {
-  transform: scale(1.04);
-}
-.card[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent), 0 14px 30px -12px rgb(0 0 0 / 0.65);
-}
-.card:disabled {
-  opacity: 0.6;
-}
-
-/* Recentes, histórico, favoritos e modelos */
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-}
-.grid button {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--r-m);
-  overflow: hidden;
-  background: var(--s1);
-  box-shadow: 0 0 0 1px var(--line);
-  transition: transform 0.3s var(--ease);
-}
-.grid button:hover:not(:disabled) {
-  transform: translateY(-2px);
-}
-.grid button[aria-pressed='true'] {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
-.grid img,
-.grid video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
-  align-items: start;
-}
-.tiles button {
-  display: grid;
-  gap: 8px;
-  width: 100%;
-  padding: 8px 8px 12px;
-  border-radius: var(--r-l);
-  background: var(--slab);
-  box-shadow: var(--slab-shadow);
-  text-align: left;
-  transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
-}
-.tiles button:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--lift-shadow);
-}
-.tiles img,
-.tiles video {
-  width: 100%;
-  border-radius: var(--r-m);
-}
-.tiles span {
-  padding: 0 6px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: 13px;
-}
-.tiles small {
-  padding: 0 6px;
-  font-size: 12px;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
-
 .empty {
   position: relative;
   display: grid;
@@ -2250,10 +1639,6 @@ button.reading[data-on] svg {
   display: flex;
   align-items: baseline;
   gap: 14px;
-}
-.page > header h1 {
-  font-size: 32px;
-  letter-spacing: -0.035em;
 }
 .page > header span {
   color: var(--text-3);
@@ -2361,14 +1746,14 @@ button.reading[data-on] svg {
 /* Lista aberta dos dropdowns do painel e de Ajustes no estilo do app (appearance: base-select, Chromium 135+): a superfície dos
    popovers, opções de 32 px com véu no hover e o visto laranja na escolhida. Teclado, leitor de tela e o valor continuam os do select
    nativo. Os do editor de nós ficam nativos (muitos nós na tela). */
-.field select,
-.field select::picker(select) {
+:is(.field, .pick) select,
+:is(.field, .pick) select::picker(select) {
   appearance: base-select;
 }
-.field select::picker-icon {
+:is(.field, .pick) select::picker-icon {
   display: none;
 }
-.field select::picker(select) {
+:is(.field, .pick) select::picker(select) {
   margin-block: 6px;
   padding: 6px;
   border: 0;
@@ -2380,17 +1765,17 @@ button.reading[data-on] svg {
   overflow-y: auto;
   transition: opacity 0.16s var(--ease), translate 0.2s var(--ease), display 0.2s allow-discrete, overlay 0.2s allow-discrete;
 }
-.field select:not(:open)::picker(select) {
+:is(.field, .pick) select:not(:open)::picker(select) {
   opacity: 0;
   translate: 0 -4px;
 }
 @starting-style {
-  .field select:open::picker(select) {
+  :is(.field, .pick) select:open::picker(select) {
     opacity: 0;
     translate: 0 -4px;
   }
 }
-.field select option {
+:is(.field, .pick) select option {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2401,29 +1786,29 @@ button.reading[data-on] svg {
   color: var(--text-2);
   font-size: 13px;
 }
-.field select option:hover,
-.field select option:focus-visible {
+:is(.field, .pick) select option:hover,
+:is(.field, .pick) select option:focus-visible {
   background: rgb(255 255 255 / 0.06);
   color: var(--text);
   outline: 0;
 }
-.field select option:checked {
+:is(.field, .pick) select option:checked {
   color: var(--text);
   font-weight: 600;
 }
-.field select option::checkmark {
+:is(.field, .pick) select option::checkmark {
   order: 1;
   margin-left: auto;
   color: var(--accent);
 }
-.field select optgroup {
+:is(.field, .pick) select optgroup {
   padding-top: 4px;
   background: none;
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
 }
-.field select optgroup + optgroup {
+:is(.field, .pick) select optgroup + optgroup {
   margin-top: 4px;
   box-shadow: inset 0 1px 0 var(--line);
 }
@@ -2529,7 +1914,7 @@ label.model-card:hover > svg {
   gap: 6px;
   padding: 11px 0 9px;
   border-radius: 12px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--text-2);
@@ -2605,9 +1990,6 @@ input[type='range']:active::-webkit-slider-thumb {
 
 
 @media (max-width: 1240px) {
-  .app {
-    grid-template-columns: var(--side) minmax(0, 1fr) 280px;
-  }
   .hero h2 {
     font-size: 42px;
   }
@@ -2615,36 +1997,8 @@ input[type='range']:active::-webkit-slider-thumb {
 
 /* Janela estreita ou zoom alto (o mesmo corte do useNarrow em App.tsx): lateral só com ícones, painel embaixo do campo de texto. */
 @media (max-width: 999px) {
-  .app,
-  .app:not([data-panel]) {
-    --side: 64px;
-    grid-template-columns: var(--side) minmax(0, 1fr);
-    grid-template-areas: 'top top' 'side work';
-  }
-  .side {
-    padding-inline: 8px;
-  }
-  .brand {
-    width: auto;
-  }
-  .nav-item {
-    justify-content: center;
-    padding-inline: 0;
-  }
-  .nav-label,
-  .brand-name,
-  .side-toggle,
-  .side-group,
-  .side-list,
-  .side .foot :is(.foot-name, .foot-vram, .foot-bar, .link) {
+  .nav-label {
     display: none;
-  }
-  .foot-warn {
-    display: inline-grid;
-  }
-  .side .foot {
-    justify-items: center;
-    padding-inline: 0;
   }
   .work > .panel {
     flex: none;
@@ -2770,10 +2124,20 @@ input[type='checkbox']:checked {
 }
 
 /* Tela Extensões */
+.extensions .studio-stage > :is(.ext-list, .ext-alert, .error) {
+  position: static;
+  width: min(100%, 880px);
+  max-width: none;
+  margin: 0;
+}
+.ext-count {
+  margin: 0;
+  font-size: 13px;
+}
 .ext-list {
   display: grid;
-  max-width: 860px;
-  padding: 4px 18px;
+  padding: 4px 22px;
+  text-align: left;
   border-radius: var(--r-l);
   background: var(--slab);
   box-shadow: var(--slab-shadow);
@@ -3163,7 +2527,7 @@ input[type='checkbox']:checked {
   align-items: center;
   gap: 4px;
   padding: 10px 4px 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -3191,7 +2555,7 @@ input[type='checkbox']:checked {
 [data-light='overcast'] .swatch { background: linear-gradient(#c9ced4, #8d949c); }
 [data-light='studio'] .swatch { background: radial-gradient(circle at 50% 35%, #fafafa, #b9bcc2 60%, #5d6168); }
 [data-light='night'] .swatch { background: radial-gradient(circle at 75% 25%, #ffc67a 0 8%, #1c3a6b 22%, #060d1d); }
-[data-light='neon'] .swatch { background: linear-gradient(90deg, #ff2fb4, #2a1036 50%, #22e5ff); }
+[data-light='neon'] .swatch { background: linear-gradient(90deg, #ff2fb4, #1e1c1d 50%, #22e5ff); }
 [data-light='spotlight'] .swatch { background: radial-gradient(ellipse at 50% 0%, #fff6dc, #4a4a4a 45%, #050505 70%); }
 .retouch-text {
   display: grid;
@@ -3494,7 +2858,7 @@ input[type='checkbox']:checked {
   white-space: nowrap;
   background: rgb(0 0 0 / 0.62);
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   text-align: center;
 }
@@ -3744,8 +3108,8 @@ input[type='checkbox']:checked {
   gap: 10px;
   padding: 14px 0 18px;
   border-radius: 34px;
-  background: #0d0d10;
-  box-shadow: 0 0 0 8px #1c1c21, 0 0 0 9px rgb(255 255 255 / 0.08), 0 24px 60px -18px rgb(0 0 0 / 0.8);
+  background: #0f0d0e;
+  box-shadow: 0 0 0 8px #1f1d1e, 0 0 0 9px rgb(255 255 255 / 0.08), 0 24px 60px -18px rgb(0 0 0 / 0.8);
   overflow: hidden;
 }
 .phone-head {
@@ -3777,7 +3141,7 @@ input[type='checkbox']:checked {
   scroll-snap-align: start;
   display: grid;
   place-items: center;
-  background: #16161a;
+  background: #181617;
 }
 .phone-slide canvas {
   display: block;
@@ -4056,7 +3420,7 @@ input[type='checkbox']:checked {
 }
 .retouch-text small {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 /* Ampliar: a escolha entre o SeedVR2 (mais detalhe) e o Real-ESRGAN (rápido), no alto do menu. */
@@ -4111,41 +3475,4 @@ input[type='checkbox']:checked {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: center;
-}
-
-/* Lateral estreita (botão ao lado da marca, e sempre na aba Fluxo): ícones do tamanho dos do ComfyUI, e o nome ao lado do ícone
-   sob o mouse ou o foco. */
-.app[data-slim] .side .nav-icon {
-  width: 24px;
-  height: 24px;
-}
-.app[data-slim] .side :is(.nav-item, .side-list button) {
-  min-height: 48px;
-}
-.side-tip {
-  position: fixed;
-  z-index: 60;
-  left: calc(var(--side) - 6px);
-  translate: 0 -50%;
-  padding: 6px 11px;
-  border-radius: var(--r-s);
-  background: var(--pop);
-  box-shadow: var(--pop-shadow);
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 550;
-  white-space: nowrap;
-  pointer-events: none;
-  animation: side-tip-in 0.18s var(--ease);
-}
-@keyframes side-tip-in {
-  from {
-    opacity: 0;
-    translate: -4px -50%;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .side-tip {
-    animation: none;
-  }
 }

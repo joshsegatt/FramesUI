@@ -28,7 +28,7 @@ import {
   PlayIcon,
   AtIcon,
 } from '@phosphor-icons/react'
-import { Studio, STUDIOS, type StudioKey } from './Studio'
+import { Studio, STUDIOS, type StudioKey, StudioBanner } from './Studio'
 import { newRun, type Run } from './queue'
 import { CAMERAS, strayedBefore, dropShot, duplicateShot, editShot, endKey, endOf, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, filmsHere, settleOrders, shotCost, shotPictures, TAKE_TRIES, takesOf, withEnd, withTake } from '../engine/director.mjs'
 import { CAMERA_DOWNLOAD } from '../engine/camera.mjs'
@@ -39,6 +39,7 @@ import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, TEMPO_NAME
 import { clean, usd } from './cloudkit'
 import { lineSeconds, songAt, studioOf } from '../engine/studios.mjs'
 import { ProductChip, SongChip, StudioNeeds, type Product } from './StudioExtras'
+import { useFromTop } from './scroll'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { Camera, CloudModel, FilmSet, Tempo, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmPlan, FilmShot, FilmSong, ShotSize, Trait } from './frames.d.ts'
@@ -131,6 +132,11 @@ const patch = (id: string, fn: (d: FilmDoc) => FilmDoc) => {
   shelf.set(id, next)
   void window.api.filmSave({ doc: next }).catch(() => {})
 }
+/** Do Início direto para a página de um studio; o filme que estava aberto fica na prateleira. */
+export const enterStudio = (studio: StudioKey) => {
+  if (work.doc) shelf.set(work.doc.id, work.doc)
+  setWork(w => ({ ...w, doc: null, studio, dirty: false }))
+}
 const docNow = (id: string) => (work.doc?.id === id ? work.doc : (shelf.get(id) ?? null))
 /** O que está sendo feito, por filme: `<filme>:frame2`, `<filme>:clips`... */
 const mk = (id: string, key: string) => `${id}:${key}`
@@ -212,6 +218,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const loops = useLoops<HTMLDivElement>()
   // Outro filme aberto (ou a volta ao Studio): nenhum seletor fica aberto de antes.
   useEffect(() => setPicker(null), [doc?.id, studio])
+  useFromTop(`${studio}|${doc?.id}`)
   // Cada studio tem os seus visuais e as suas durações.
   useEffect(() => {
     setLook('auto')
@@ -838,6 +845,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     return (
       <section className="page director director-start" data-format={format} data-kind={kind}>
         <header>
+          <StudioBanner studio={kind} />
           <button className="link studio-back" onClick={home}>
             <ArrowLeftIcon size={14} />
             {tr('Studio')}
