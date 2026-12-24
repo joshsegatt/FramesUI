@@ -1,16 +1,16 @@
 /* Aba Imagem e controles comuns no desenho de 2026-12-16 (folha de componentes do dono): painel liso com fio da divisória,
    campos de 40 px, botão principal laranja de 42 px com texto escuro, proporção em teclas com o laranja na escolhida. */
 
-/* Seletor segmentado (Básico/Avançado, Quantidade): caixa com fio, peça clara. */
+/* Seletor segmentado (Básico/Avançado, Quantidade): trilho sem fio, que é de campo de digitar, e a peça clara com luz em cima. */
 .tabs {
-  border-radius: var(--r-s);
-  background: var(--nav);
-  box-shadow: inset 0 0 0 1px var(--field-edge);
+  border-radius: 11px;
+  background: var(--track);
+  box-shadow: none;
 }
 .tabs.slide::before {
-  border-radius: 7px;
-  background: var(--raised);
-  box-shadow: none;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.15);
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.18), 0 4px 10px -5px rgb(0 0 0 / 0.7);
 }
 .tabs button {
   min-height: 36px;
@@ -21,11 +21,11 @@
 .btn {
   min-height: var(--control);
   border-radius: var(--r-s);
-  background: var(--nav);
-  box-shadow: inset 0 0 0 1px var(--divider);
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.1);
 }
 .btn:hover:not(:disabled) {
-  background: var(--raised);
+  background: rgb(255 255 255 / 0.16);
 }
 .btn.small {
   min-height: 34px;
@@ -43,7 +43,7 @@
   padding: 24px 22px;
   border-radius: var(--r-l);
   background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--divider);
+  box-shadow: var(--slab-shadow);
 }
 .panel-title {
   display: flex;
@@ -229,16 +229,16 @@ label.model-card:hover {
 .stage {
   border-radius: var(--r-l);
   background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--divider);
+  box-shadow: var(--slab-shadow);
 }
 .composer {
   padding: 18px 20px 18px;
   border-radius: var(--r-l);
   background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--divider);
+  box-shadow: var(--slab-shadow);
 }
 .composer:focus-within {
-  box-shadow: inset 0 0 0 1px #474a54;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
 }
 .composer textarea {
   padding: 4px 6px;

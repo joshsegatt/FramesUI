@@ -63,6 +63,17 @@ interface Props {
   composer: ReactNode
 }
 
+/** A cena do studio no alto da página dele, tocando enquanto aparece. */
+export function StudioBanner({ studio }: { studio: StudioKey }) {
+  const loops = useLoops<HTMLSpanElement>()
+  const s = STUDIOS.find(x => x.key === studio)!
+  return (
+    <span className="studio-banner" ref={loops} aria-hidden="true">
+      {s.video ? <Loop key={s.key} src={s.video} poster={s.image} /> : <img src={s.image} alt="" />}
+    </span>
+  )
+}
+
 export function Studio({ films, known, onPick, onOpen, onDelete, elements, onUseElement, onDeleteElement, composer }: Props) {
   const loops = useLoops<HTMLDivElement>()
   // Capa do projeto: o primeiro quadro que ainda está no Histórico, ou a primeira folha do elenco.
@@ -72,10 +83,8 @@ export function Studio({ films, known, onPick, onOpen, onDelete, elements, onUse
       <header className="studio-stage">
         <Reel scenes={REEL} />
         <div className="studio-hero">
-          <span className="studio-eyebrow">
-            {tr('Studio')}
-            <span className="studio-beta">{tr('Beta')}</span>
-          </span>
+          <span className="sr-only">{tr('Studio')}</span>
+          <span className="studio-beta">{tr('Beta')}</span>
           <h1>{tr('Bring your story to the screen')}</h1>
           <p>{tr('Direct a film on your computer: pick a studio, write the idea, and approve every shot before it is filmed.')}</p>
         </div>

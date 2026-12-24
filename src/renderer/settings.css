@@ -14,10 +14,6 @@
   justify-content: space-between;
   gap: 24px;
 }
-.settings > header h1 {
-  font-size: 30px;
-  letter-spacing: -0.03em;
-}
 .set-search {
   display: flex;
   align-items: center;

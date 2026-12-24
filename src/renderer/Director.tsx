@@ -28,7 +28,7 @@ import {
   PlayIcon,
   AtIcon,
 } from '@phosphor-icons/react'
-import { Studio, STUDIOS, type StudioKey } from './Studio'
+import { Studio, STUDIOS, type StudioKey, StudioBanner } from './Studio'
 import { newRun, type Run } from './queue'
 import { CAMERAS, strayedBefore, dropShot, duplicateShot, editShot, endKey, endOf, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, filmsHere, settleOrders, shotCost, shotPictures, TAKE_TRIES, takesOf, withEnd, withTake } from '../engine/director.mjs'
 import { CAMERA_DOWNLOAD } from '../engine/camera.mjs'
@@ -845,6 +845,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     return (
       <section className="page director director-start" data-format={format} data-kind={kind}>
         <header>
+          <StudioBanner studio={kind} />
           <button className="link studio-back" onClick={home}>
             <ArrowLeftIcon size={14} />
             {tr('Studio')}

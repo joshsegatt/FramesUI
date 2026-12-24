@@ -122,6 +122,8 @@ export interface ModelFileInfo {
   title: string | null
   /** Para que serve, pelos fluxos que o usam (o objetivo da galeria) ou pela pasta. */
   objective: 'create' | 'edit' | 'video' | 'tools' | 'other'
+  /** Capa de um fluxo que o usa, para a página Modelos. */
+  art: string | null
   /** Fluxos prontos que usam este arquivo. */
   usedBy: string[]
   /** Desses, os que já estão baixados e param de funcionar sem ele. */

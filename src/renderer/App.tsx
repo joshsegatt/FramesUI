@@ -55,7 +55,7 @@ import { Templates } from './Templates'
 import { Extensions } from './Extensions'
 import { Models } from './Models'
 import { useFromTop } from './scroll'
-import { type DeleteMany, facts, Gallery, inputSrc, modelLabel, src, Thumb } from './Gallery'
+import { type DeleteMany, facts, Gallery, inputSrc, modelLabel, shapeOf, src, Thumb } from './Gallery'
 import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { awayFrom, backTo, NO_AWAY, newRun, onRunEvent, runShare, runState, STAGES, type Away, type Run } from './queue'
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
@@ -150,9 +150,6 @@ function useNarrow() {
   }, [])
   return narrow
 }
-
-/** Proporção da miniatura nas fileiras do Início, sem passar do muito largo nem do muito alto; som e resultado sem medida, quadrado. */
-const shapeOf = (e: Entry) => (e.kind === 'audio' || !e.width || !e.height ? 1 : Math.min(1.9, Math.max(0.56, e.width / e.height)))
 
 // Nome de uma miniatura para o leitor de tela: começo do texto e quando foi gerada (várias têm o mesmo texto).
 const thumbName = (e: Entry) => {
@@ -2893,6 +2890,8 @@ export function App() {
             {/* Uma caixa só para o palco e o campo: no Início o campo fica em vidro por cima da cena; com um resultado, ela some (contents). */}
             <div className="front">
             <section className="stage" data-busy={!!live || undefined}>
+              {/* A luz do próprio resultado atrás dele. */}
+              {!live && !showLineup && !editOpen && !(photo && !isVideo) && current && current.tool !== 'cutout' && current.kind !== 'audio' && (current.kind === 'video' ? <video key={`luz-${current.file}`} className="stage-glow" src={src(current)} muted preload="metadata" aria-hidden="true" tabIndex={-1} /> : <img key={`luz-${current.file}`} className="stage-glow" src={current.tool === 'upscale' && current.startImage ? inputSrc(current.startImage) : src(current)} alt="" aria-hidden="true" />)}
               {showLineup ? (
                 <div className="lineup" role="group" aria-label={tr('Comparison')} style={{ '--n': lineup!.slots.length } as CSSProperties}>
                   {lineup!.slots.map(slot => {

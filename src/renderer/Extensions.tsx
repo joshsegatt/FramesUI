@@ -115,7 +115,7 @@ export function Extensions({ boot, onBoot, focus, onFocusDone }: Props) {
                       </button>
                     </>
                   ) : (
-                    <button className="btn small primary" disabled={busy} onClick={() => setConfirm({ id: e.id, action: 'install' })}>
+                    <button className="btn small" disabled={busy} onClick={() => setConfirm({ id: e.id, action: 'install' })}>
                       {tr('Install')}
                     </button>
                   )}

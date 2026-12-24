@@ -38,7 +38,8 @@ export function Reel({ scenes, still }: { scenes: Scene[]; still?: boolean }) {
 /** Nome da página, título grande e uma ou duas linhas do que ela faz. */
 export const Hero = ({ name, title, children }: { name: string; title: string; children: ReactNode }) => (
   <div className="studio-hero">
-    <span className="studio-eyebrow">{name}</span>
+    {/* O nome da página já está na lateral: aqui, só para o leitor de tela. */}
+    <span className="sr-only">{name}</span>
     <h1>{title}</h1>
     <p>{children}</p>
   </div>

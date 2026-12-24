@@ -171,7 +171,7 @@ export function CarouselEntry({ template, onTemplate, composer, saved, thumb, on
       <header className="studio-stage">
         <Reel onPick={onTemplate} />
         <div className="studio-hero">
-          <span className="studio-eyebrow">{tr('Carousel')}</span>
+          <span className="sr-only">{tr('Carousel')}</span>
           <h1>{tr('From a topic to a finished post')}</h1>
           <p>{tr('Pick a template and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.')}</p>
         </div>

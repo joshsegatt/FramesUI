@@ -109,7 +109,7 @@
   margin-bottom: 8px;
   overflow: hidden;
   border-radius: 16px;
-  background: radial-gradient(120% 90% at 50% 0%, #22242a, #16171b);
+  background: radial-gradient(120% 90% at 50% 0%, #262425, #191718);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 0 1px rgb(255 255 255 / 0.06);
   transition: box-shadow 0.25s var(--ease);
 }

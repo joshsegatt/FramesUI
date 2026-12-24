@@ -18,6 +18,7 @@ import './sound.css'
 import './cloud.css'
 import './guide.css'
 import './confirm.css'
+import './pages.css'
 import './loading.css'
 
 setLang(window.api.lang.lang)

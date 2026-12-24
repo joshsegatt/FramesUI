@@ -48,18 +48,18 @@
 :root {
   /* Paleta do dono (folha de componentes, 2026-12-16): fundo, navegação, painel, divisória, secundário, texto, ação, sucesso. */
   --bg: #0b0b0d;
-  --nav: #16171b;
-  --panel: #1c1e23;
-  --divider: #303239;
-  --s1: #16171b;
-  --s2: #1c1e23;
-  --s3: #303239;
-  --line: #26282e;
+  --nav: #131112;
+  --panel: #191718;
+  --divider: #2d2a2b;
+  --s1: #131112;
+  --s2: #191718;
+  --s3: #2d2a2b;
+  --line: #242122;
   /* Borda de campo de digitar ou escolher: 3:1 contra o fundo, o painel e a navegação (WCAG 1.4.11). Divisória e linha continuam discretas. */
-  --field-edge: #666a75;
+  --field-edge: #6f6b69;
   --text: #f5f5f7;
-  --text-2: #acb0bb;
-  --text-3: #868a95;
+  --text-2: #b7b2af;
+  --text-3: #918c89;
   --accent: #ff802e;
   --accent-ink: #1c0c02;
   --ok: #79dfb4;
@@ -80,20 +80,20 @@
   --side: 88px;
 
   /* Grafite macio. O fundo não é preto puro para a sombra existir; a profundidade vem de sombra em camadas e um fio de luz em cima. */
-  --raised: #2a2c33;
+  --raised: #2b2829;
   --raised-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.3);
   /* Popover (Fila, menus, listas abertas): grafite um pouco acima da laje, fio de luz em cima e em volta, sombra longa. */
-  --pop: #1f2126;
+  --pop: #211e1f;
   --pop-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 0 0 1px rgb(255 255 255 / 0.06), 0 2px 6px rgb(0 0 0 / 0.4), 0 16px 36px -10px rgb(0 0 0 / 0.75);
   /* Laje: o plano onde ficam os controles. */
   /* Painel: plano liso com o fio da divisória, sem degradê. */
   --slab: var(--panel);
-  --slab-shadow: inset 0 0 0 1px var(--divider);
+  --slab-shadow: inset 0 1px rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 26px 50px -30px #000;
   --lift-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 2px 4px rgb(0 0 0 / 0.3), 0 22px 44px -14px rgb(0 0 0 / 0.75);
   /* Campo: afundado dentro da laje. Trilho: véu claro onde uma peça corre ou onde o fundo já é escuro. */
-  --well: #16171b;
+  --well: #131112;
   --well-shadow: inset 0 0 0 1px var(--divider);
-  --track: rgb(255 255 255 / 0.04);
+  --track: rgb(255 255 255 / 0.06);
 
   --font: 'Inter', 'Segoe UI', system-ui, sans-serif;
 
@@ -259,7 +259,7 @@ h2 {
 }
 /* Puxador de ajuste: tapa a linha que passa por trás. */
 .nav-icon .cover {
-  fill: var(--knob, #0e0e11);
+  fill: var(--knob, #100e0f);
   transition: fill 0.35s var(--ease);
 }
 :is(.nav-item[aria-current], .tabs button[aria-pressed='true'], .tabs button[aria-selected='true']) .nav-icon {
@@ -739,7 +739,7 @@ button.reading[data-on] svg {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(0deg, rgb(6 6 8 / 0.86) 0%, rgb(6 6 8 / 0.42) 34%, transparent 64%), linear-gradient(90deg, rgb(6 6 8 / 0.5), transparent 48%);
+  background: linear-gradient(0deg, rgb(7 6 6 / 0.86) 0%, rgb(7 6 6 / 0.42) 34%, transparent 64%), linear-gradient(90deg, rgb(7 6 6 / 0.5), transparent 48%);
   pointer-events: none;
 }
 .hero h2,
@@ -875,7 +875,7 @@ button.reading[data-on] svg {
   z-index: 1;
   inset: auto 0 0;
   height: 150px;
-  background: linear-gradient(0deg, rgb(10 10 12 / 0.92), transparent);
+  background: linear-gradient(0deg, rgb(11 10 10 / 0.92), transparent);
   pointer-events: none;
 }
 .count {
@@ -1118,7 +1118,7 @@ button.reading[data-on] svg {
 }
 .result img[data-cutout],
 .result .compare-side:last-child .compare-pane img {
-  background: repeating-conic-gradient(#2a2a30 0 25%, #1b1b20 0 50%) 0 0 / 20px 20px;
+  background: repeating-conic-gradient(#2d2b2c 0 25%, #1d1b1c 0 50%) 0 0 / 20px 20px;
 }
 /* O resultado chega: sai do desfoque com um clarão curto. */
 @keyframes reveal-result {
@@ -1609,47 +1609,6 @@ button.reading[data-on] svg {
   color: var(--text-3);
 }
 
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
-  align-items: start;
-}
-.tiles button {
-  display: grid;
-  gap: 8px;
-  width: 100%;
-  padding: 8px 8px 12px;
-  border-radius: var(--r-l);
-  background: var(--slab);
-  box-shadow: var(--slab-shadow);
-  text-align: left;
-  transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
-}
-.tiles button:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--lift-shadow);
-}
-.tiles img,
-.tiles video {
-  width: 100%;
-  border-radius: var(--r-m);
-}
-.tiles span {
-  padding: 0 6px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: 13px;
-}
-.tiles small {
-  padding: 0 6px;
-  font-size: 12px;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
-
 .empty {
   position: relative;
   display: grid;
@@ -1680,10 +1639,6 @@ button.reading[data-on] svg {
   display: flex;
   align-items: baseline;
   gap: 14px;
-}
-.page > header h1 {
-  font-size: 32px;
-  letter-spacing: -0.035em;
 }
 .page > header span {
   color: var(--text-3);
@@ -2600,7 +2555,7 @@ input[type='checkbox']:checked {
 [data-light='overcast'] .swatch { background: linear-gradient(#c9ced4, #8d949c); }
 [data-light='studio'] .swatch { background: radial-gradient(circle at 50% 35%, #fafafa, #b9bcc2 60%, #5d6168); }
 [data-light='night'] .swatch { background: radial-gradient(circle at 75% 25%, #ffc67a 0 8%, #1c3a6b 22%, #060d1d); }
-[data-light='neon'] .swatch { background: linear-gradient(90deg, #ff2fb4, #2a1036 50%, #22e5ff); }
+[data-light='neon'] .swatch { background: linear-gradient(90deg, #ff2fb4, #1e1c1d 50%, #22e5ff); }
 [data-light='spotlight'] .swatch { background: radial-gradient(ellipse at 50% 0%, #fff6dc, #4a4a4a 45%, #050505 70%); }
 .retouch-text {
   display: grid;
@@ -3153,8 +3108,8 @@ input[type='checkbox']:checked {
   gap: 10px;
   padding: 14px 0 18px;
   border-radius: 34px;
-  background: #0d0d10;
-  box-shadow: 0 0 0 8px #1c1c21, 0 0 0 9px rgb(255 255 255 / 0.08), 0 24px 60px -18px rgb(0 0 0 / 0.8);
+  background: #0f0d0e;
+  box-shadow: 0 0 0 8px #1f1d1e, 0 0 0 9px rgb(255 255 255 / 0.08), 0 24px 60px -18px rgb(0 0 0 / 0.8);
   overflow: hidden;
 }
 .phone-head {
@@ -3186,7 +3141,7 @@ input[type='checkbox']:checked {
   scroll-snap-align: start;
   display: grid;
   place-items: center;
-  background: #16161a;
+  background: #181617;
 }
 .phone-slide canvas {
   display: block;

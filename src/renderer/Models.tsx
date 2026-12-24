@@ -168,7 +168,14 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
     return (
       <li key={key} className="model-row" data-in-use={inUse || undefined}>
         <div className="model-name">
-          <MakerMark maker={maker} fallback={fallback} />
+          {f.art ? (
+            <span className="model-art">
+              <img src={f.art} alt="" loading="lazy" />
+              {maker && <MakerMark maker={maker} fallback={fallback} />}
+            </span>
+          ) : (
+            <MakerMark maker={maker} fallback={fallback} />
+          )}
           <div className="model-info">
             <span className="model-title">
               <b>{title}</b>
@@ -339,7 +346,9 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
                   return (
                     <li key={m.name} className="model-row">
                       <div className="model-name">
-                        <MakerMark maker={makerOf('checkpoints', m.name)} fallback={<ImageSquareIcon size={20} />} />
+                        <span className="model-art">
+                          <img src={`frames://template/${encodeURIComponent(`${m.name}-1.webp`)}`} alt="" loading="lazy" />
+                        </span>
                         <div className="model-info">
                           <span className="model-title">
                             <b>{m.title}</b>
