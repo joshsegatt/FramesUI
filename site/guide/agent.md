@@ -9,7 +9,7 @@ The **Agent**, called **Cue**, turns a request in your own words into steps in F
 ## How to do it
 
 1. Click **Agent** in the sidebar.
-2. Write what you want, in any of the app's languages, and press **Enter**. Or click one of the cards under the text box (**Create a portrait**, **Animate a scene**, **Edit an image**). **Attach** picks an image from the History for Cue to work on. You don't need to write carefully: typos, slang and mixed languages are fine ("qero 1 imgem d um gato d oculos escuros pro insta" works).
+2. Write what you want, in any of the app's languages, and press **Enter**. Or click one of the cards under the text box (**Create a portrait**, **Animate a scene**, **Edit an image**). **Attach** picks an image from the History, or a photo from this computer; you can also drop or paste a photo into the chat. A photo you give joins the History, without a second copy in your results folder. You don't need to write carefully: typos, slang and mixed languages are fine ("qero 1 imgem d um gato d oculos escuros pro insta" works).
 3. Watch it work. Each thing it does gets a line: **Looked at the open image**, **Read "…" on Wikipedia**, **Fixed its plan**. The answer is written as it thinks, and the steps appear one by one.
 4. Read the plan. Each step has the icon of its tool, in the color of what it does (blue creates, teal changes, sand finishes), and says where it starts:
    - **from the open image**: the image shown above the text box, under **Working on**;
@@ -18,6 +18,17 @@ The **Agent**, called **Cue**, turns a request in your own words into steps in F
 5. Change what you want before it runs: the text of each step can be edited (in your language too, when **Translate to English** is on in **Settings → General**: it is translated before running), and the **×** on a step takes it out. Then click **Run N steps** to start, or **Cancel**.
 
 The steps go to the queue like any other generation. While a step runs, it shows the engine's preview and how many steps are left; each result then appears in the plan. Click a result to open it in the Image tab. **Stop** cancels the step that is running and skips the rest. If a step fails, **Try again** (or **Try again from step N**) runs it again, keeping what the steps before it made.
+
+## While it works
+
+- **Keep writing.** You can send the next request before this one is done, up to five: each waits with **Next** under it and goes by itself. The pencil brings it back to the text field, the **×** takes it out. If you stop, or a step fails, what was waiting goes back to the text field, so nothing runs without you.
+- **Stop** with the button or **Esc**, also while it thinks.
+- **Ctrl+Enter** runs the plan that is waiting. **↑** in an empty text field brings back your last request.
+- Scroll up to read and the chat stays where you are; the arrow above the text field takes you back to the end.
+
+Point at a message for its buttons. **Edit message** puts your words back in the text field, with the image that was open then; sending replaces that message and what came after it. **Answer again** asks for another answer to the last request. **Copy** copies the text. None of them deletes images: those stay in the History.
+
+When it is done, what it did folds into one line, **Worked for 12 s**. Click it to see each thing.
 
 ## What it can do
 
@@ -32,7 +43,7 @@ The steps go to the queue like any other generation. While a step runs, it shows
 - Start an [Instagram carousel](./carousel): "a carousel about 5 tips to sleep better" opens the Carousel page with the topic filled in.
 - Use more than one image in a new one: "this person in the style of the second one" keeps the person of the open image and takes the style of an earlier result.
 - Chain these: each step can start from the result of the step before. When that step made several images, you choose which one goes on (or click **Let the agent choose**); with **Run plans without asking** on, the Agent picks the best one and says why.
-- Answer questions about the open image ("what is in this image?") without running anything.
+- Answer questions, about the open image ("what is in this image?") or about FramesUI ("what's the difference between upscale and expand?"), without running anything.
 
 It writes the descriptions for the models in English, with more detail than you gave: the subject, the setting, the framing, the light and the style, without adding things you didn't ask for. Names and text in quotes stay as you wrote them.
 

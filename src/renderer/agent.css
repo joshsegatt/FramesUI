@@ -188,10 +188,16 @@
   padding-top: 2px;
 }
 
-/* A pessoa: balão liso à direita. */
+/* A pessoa: balão liso à direita, com reescrever e copiar embaixo. */
 .agent-person {
+  display: grid;
+  justify-items: end;
   justify-self: end;
+  gap: 4px;
   max-width: 78%;
+  animation: agent-in 0.35s var(--ease) both;
+}
+.agent-person > p {
   padding: 10px 16px;
   border-radius: var(--r-l) var(--r-l) 6px var(--r-l);
   background: var(--panel);
@@ -201,7 +207,69 @@
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  animation: agent-in 0.35s var(--ease) both;
+  user-select: text;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+/* Na vez: o balão só com o contorno, até ele chegar nela. */
+.agent-person[data-queued] > p {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-2);
+}
+.agent-person[data-editing] > p {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+/* Copiar, reescrever, responder de novo: na última mensagem ficam à vista; nas outras, com o ponteiro ou o foco. */
+.agent-acts {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  margin-left: -6px;
+}
+/* O espaço dos botões da pessoa não afasta a resposta. */
+.agent-person:not([data-queued]) {
+  margin-bottom: -20px;
+}
+.agent-turn .agent-acts small {
+  order: -1;
+}
+.agent-acts small {
+  padding: 0 6px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.agent-act {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--text-3);
+  opacity: 0;
+  transition: opacity 0.15s var(--ease), background 0.15s var(--ease), color 0.15s var(--ease);
+}
+.agent-turn[data-last] .agent-act,
+.agent-person[data-queued] .agent-act,
+:is(.agent-turn, .agent-person):is(:hover, :focus-within) .agent-act {
+  opacity: 1;
+}
+.agent-act:hover:not(:disabled) {
+  background: var(--track);
+  color: var(--text);
+}
+.agent-act:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+.agent-act:disabled {
+  cursor: default;
+}
+:is(.agent-turn, .agent-person) .agent-act:disabled {
+  opacity: 0;
+}
+.agent-act[data-done] {
+  color: var(--accent);
 }
 
 /* O Cue: pequeno ao lado de cada mensagem dele, com o nome em cima do registro. */
@@ -257,6 +325,40 @@
 }
 .agent-tools li[data-state='run'] {
   color: var(--text-2);
+}
+
+/* O que ele fez, dobrado no fim: uma linha com o tempo, que abre num clique. */
+.agent-worklog summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px 2px 0;
+  border-radius: 6px;
+  color: var(--text-3);
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+  transition: color 0.15s var(--ease);
+}
+.agent-worklog summary::-webkit-details-marker {
+  display: none;
+}
+.agent-worklog summary:hover,
+.agent-worklog[open] summary {
+  color: var(--text-2);
+}
+.agent-worklog summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.agent-worklog summary svg {
+  transition: rotate 0.25s var(--ease);
+}
+.agent-worklog[open] summary svg {
+  rotate: 180deg;
+}
+.agent-worklog .agent-tools {
+  padding-top: 8px;
 }
 
 .agent-tools .link {
@@ -325,8 +427,10 @@
 .agent-next .agent-fix svg {
   color: var(--text-2);
 }
-/* A resposta: corpo de leitura; ao vivo, um cursor laranja no fim. */
+/* A resposta: corpo de leitura; ao vivo, cada palavra entra num esmaecer curto e um cursor laranja anda no fim. */
 .agent-reply {
+  display: grid;
+  gap: 10px;
   max-width: 68ch;
   color: var(--text);
   font-size: 15px;
@@ -335,7 +439,39 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
-.agent-reply[data-live]::after {
+.agent-reply :is(ul, ol) {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 20px;
+  list-style: disc;
+}
+.agent-reply ol {
+  list-style: decimal;
+}
+.agent-reply li::marker {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.agent-reply strong {
+  font-weight: 650;
+}
+.agent-reply code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--track);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.88em;
+}
+.agent-reply[data-live] span > span {
+  animation: agent-word 0.32s ease-out both;
+}
+@keyframes agent-word {
+  from {
+    opacity: 0;
+  }
+}
+.agent-reply [data-end]::after {
   content: '';
   display: inline-block;
   width: 2px;
@@ -344,7 +480,7 @@
   border-radius: 2px;
   background: var(--accent);
   vertical-align: -0.15em;
-  animation: agent-caret 1s steps(2) infinite;
+  animation: agent-caret 1.1s var(--ease) infinite;
 }
 @keyframes agent-caret {
   50% {
@@ -530,6 +666,24 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
+  user-select: text;
+}
+.agent-step small[data-open] {
+  display: block;
+}
+.agent-more {
+  justify-self: start;
+  padding: 2px 0;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.agent-more:hover {
+  color: var(--text);
+}
+.agent-more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 /* O passo rodando: a prévia do motor, a barra e o que está acontecendo, em números do motor. */
@@ -609,7 +763,14 @@
   gap: 8px;
   padding-top: 2px;
 }
+.agent-actions kbd {
+  margin-left: 2px;
+  font: inherit;
+  font-size: 12px;
+  opacity: 0.65;
+}
 .agent-note {
+  font-variant-numeric: tabular-nums;
   color: var(--text-3);
   font-size: 12.5px;
 }
@@ -664,13 +825,53 @@
   box-shadow: inset 0 0 0 1px var(--divider);
   transition: box-shadow 0.2s var(--ease);
 }
-.page.agent > .agent-composer {
+.agent-foot {
+  position: relative;
   width: min(100%, 780px);
   justify-self: center;
   margin-bottom: 16px;
 }
+/* Voltar ao fim da conversa: só para quem subiu para ler. */
+.agent-end {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 99px;
+  background: var(--pop);
+  box-shadow: inset 0 0 0 1px var(--divider), 0 8px 24px rgb(0 0 0 / 0.45);
+  color: var(--text);
+  translate: -50% 0;
+  animation: agent-in 0.25s var(--ease) both;
+}
+.agent-end:hover {
+  background: var(--raised);
+}
+.agent-end:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.agent-editing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.agent-editing svg {
+  flex: none;
+  color: var(--accent);
+}
+.agent-editing .btn {
+  flex: none;
+  margin-left: auto;
+}
 /* Presa embaixo da conversa: o campo começa com uma linha a menos. */
-.page.agent > .agent-composer textarea {
+.agent-foot textarea {
   min-height: 44px;
 }
 /* Foco: a luz da borda (image.css) acende; o fio fica o mesmo. */
@@ -722,6 +923,11 @@
 .agent-attach-menu {
   width: 340px;
   padding: 10px;
+}
+.agent-from-pc {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .agent-attach-menu > b,
 .agent-model-menu > b {
@@ -898,6 +1104,15 @@
   cursor: default;
 }
 
+/* Parar: ao lado de mandar, sem disputar com ele. */
+.agent-send.agent-halt {
+  background: var(--raised);
+  color: var(--text);
+}
+.agent-send.agent-halt:hover {
+  background: #3a3738;
+}
+
 @keyframes agent-in {
   from {
     opacity: 0;
@@ -916,7 +1131,8 @@
   .agent-tool::after,
   .agent-badge,
   .shimmer,
-  .agent-reply[data-live]::after,
+  .agent-reply [data-end]::after,
+  .agent-reply span,
   .agent-bar i {
     animation: none !important;
   }

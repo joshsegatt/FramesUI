@@ -2033,5 +2033,32 @@
   "Describe the scene: {0}": "Décrivez la scène : {0}",
   "Describe the image: {0}": "Décrivez l’image : {0}",
   "Remove the {0} style": "Retirer le style {0}",
-  "More": "Plus"
+  "More": "Plus",
+  "Could not copy the text.": "Impossible de copier le texte.",
+  "Worked for {0}": "A travaillé {0}",
+  "{0} things done": {
+    "one": "{0} chose faite",
+    "other": "{0} choses faites"
+  },
+  "Show less": "Afficher moins",
+  "Show all": "Tout afficher",
+  "Editing your message. What came after it leaves the chat; the images stay in the History.": "Vous modifiez votre message. La suite quitte la conversation ; les images restent dans l’historique.",
+  "Write the next request: it goes when this one is done.": "Écrivez la demande suivante : elle partira quand celle-ci sera finie.",
+  "From this computer": "Depuis cet ordinateur",
+  "Stop (Esc)": "Arrêter (Échap)",
+  "Send next": "Envoyer ensuite",
+  "Goes when this one is done (Enter)": "Part quand celle-ci sera finie (Entrée)",
+  "Next, after this plan": "Ensuite, après ce plan",
+  "Next": "Ensuite",
+  "Back to the text field": "Remettre dans le champ de texte",
+  "Edit message": "Modifier le message",
+  "Esc to stop": "Échap pour arrêter",
+  "Step {0} of {1}": "Étape {0} sur {1}",
+  "Stopped.": "Arrêté.",
+  "Answer again": "Répondre à nouveau",
+  "Go to the end of the chat": "Aller à la fin de la conversation",
+  "Drop to give the photo to Cue": "Déposez pour donner la photo à Cue",
+  "your photo": "votre photo",
+  "Ctrl+Enter": "Ctrl+Entrée",
+  "Answered in {0} s": "Répondu en {0} s"
 }

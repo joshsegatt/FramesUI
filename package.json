@@ -26,6 +26,7 @@
     "verify:mcp": "vite build && node scripts/verify-mcp.mjs",
     "verify:cli": "vite build && node scripts/verify-cli.mjs",
     "cli": "node src/cli/main.mjs",
+    "verify:chat": "vite build && node scripts/verify-chat.mjs",
     "verify:agent": "vite build && node scripts/verify-agent.mjs",
     "verify:carousel": "vite build && node scripts/verify-carousel.mjs",
     "verify:delete": "vite build && node scripts/verify-delete.mjs",

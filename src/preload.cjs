@@ -110,6 +110,7 @@ contextBridge.exposeInMainWorld('api', {
   agentPlan: (/** @type {unknown} */ input) => ipcRenderer.invoke('frames:agent-plan', input),
   agentCancel: call('frames:agent-cancel'),
   agentInfo: call('frames:agent-info'),
+  agentPhoto: (/** @type {unknown} */ input) => ipcRenderer.invoke('frames:agent-photo', input),
   agentWeb: call('frames:agent-web'),
   setAgentWeb: call('frames:set-agent-web'),
   agentSource: call('frames:agent-source'),

@@ -337,7 +337,7 @@ export function readPlan(answer, s) {
   }
   /** @type {string[]} */
   const errors = []
-  const reply = typeof data?.reply === 'string' ? data.reply.replace(/\s+/g, ' ').trim().slice(0, 600) : ''
+  const reply = typeof data?.reply === 'string' ? tidyReply(data.reply) : ''
   if (!reply) errors.push('"reply" must be a short sentence to the person.')
   if (!Array.isArray(data?.steps)) return { errors: [...errors, '"steps" must be a list (empty when there is nothing to do).'] }
   if (data.steps.length > MAX_STEPS) errors.push(`At most ${MAX_STEPS} steps.`)
@@ -549,14 +549,14 @@ export function peekPlan(text) {
       }
     }
   }
-  return { reply: unescapeJson(reply).slice(0, 600), steps, lookup: lookup === null ? null : unescapeJson(lookup).slice(0, 120) }
+  return { reply: unescapeJson(reply).slice(0, MAX_REPLY), steps, lookup: lookup === null ? null : unescapeJson(lookup).slice(0, 120) }
 }
 /** Texto de dentro de uma string JSON, que pode estar cortada no meio de um escape. @param {string} s */
 function unescapeJson(s) {
   try {
     return JSON.parse(`"${s.replace(/\\(u[0-9a-fA-F]{0,3})?$/, '')}"`)
   } catch {
-    return s.replace(/\\n/g, ' ').replace(/\\"/g, '"').replace(/\\\\/g, '\\')
+    return s.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\')
   }
 }
 
@@ -644,6 +644,65 @@ export async function makePlan(request, s, complete, { lookup, onEvent = () => {
   throw Object.assign(new Error(`The agent could not make a valid plan: ${errors.join(' ')}`), { planErrors: errors })
 }
 
+/** Quanto cabe numa resposta: uma frase com o plano, uma explicação curta quando é pergunta. */
+const MAX_REPLY = 1200
+/** Sugestão que é só o nome de uma ferramenta de dentro ("Expand"): não é um pedido. */
+const TOOL_WORD = /^(image|video|edit|upscale|cutout|expand|relight|ref|text|backdrop|loop|generate|remove background)$/i
+/** A resposta com as linhas que ela tem (as listas), sem espaço sobrando. @param {string} s */
+const tidyReply = s => s.replace(/\r/g, '').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_REPLY)
+
+/**
+ * Pergunta: o plano veio sem passos e sem opções para clicar. A resposta do plano é uma frase solta (e às vezes cita as ferramentas de
+ * dentro), então a pergunta ganha uma segunda passada, só para responder, em texto corrido. Medido em 2026-12-24: pôr isto nas regras do
+ * plano baixou os planos certos (Gemma 98% para 95%, Qwen 91% para 89%) e as respostas continuaram curtas.
+ * Frase que termina em ? é ele perguntando, a não ser que a pessoa também tenha perguntado (o Qwen às vezes só repete a pergunta).
+ * Um pedido para lembrar também não: a confirmação curta basta.
+ * @param {Plan} plan @param {string} request
+ */
+export const needsAnswer = (plan, request) => !plan.steps.length && !plan.ask?.length && !plan.remember && (/[?？]\s*$/.test(request) || !/[?？]\s*$/.test(plan.reply))
+
+/** O que o app faz, com o nome de cada coisa na tela da pessoa (names, do i18n). @typedef {Record<'edit' | 'upscale' | 'cutout' | 'expand' | 'relight' | 'history' | 'settings' | 'carousel' | 'studio' | 'sound' | 'video' | 'attach' | 'pins' | 'lights' | 'paid', string>} Names lights: as luzes prontas, separadas por vírgula */
+
+/** @param {{ lang: string, seen?: boolean, web?: boolean, open?: Situation['open'], names: Names }} s */
+export const answerSystem = ({ lang, seen, web, open, names: n }) => `You are Cue, the friendly agent inside FramesUI, an app that makes and changes images and videos on the person's own computer. The person asked a question. Answer it in ${lang}, in plain words for someone who is not technical.
+
+What is true about FramesUI:
+- You do these things when the person asks for them here in the chat, in their own words. You show the plan first, and nothing runs until they accept it.
+- New images from a description, up to 4 at a time, in any format (Instagram post, stories, wide, square). Short videos from a description or from an image.
+- ${n.edit}: change, add or remove something in an image, or write exact words in it. ${n.pins}: numbered pins on the open image say exactly where.
+- ${n.upscale}: the same image bigger and sharper, 2x or 4x. ${n.expand}: more scene around the image, or another format; nothing gets sharper.
+- ${n.relight}: the same scene in another light: ${n.lights}, or a light they describe.
+- ${n.cutout}: a transparent background, or a new one: a color, a blur or a place.
+- The same person, product or style in a new image. An animated GIF from a video.
+- ${n.carousel}: Instagram carousels. ${n.studio}: short films with characters and scenes. ${n.sound}: songs, and photos that talk or sing.
+- To give you an image: ${n.attach}, or drop a photo in the chat. Results stay in ${n.history}. Options are in ${n.settings}.
+- Everything you do runs on this computer: images and words are not sent anywhere${web ? ', except the search words of a Wikipedia lookup, which the person turned on' : ''}. The one part of the app that sends anything is the page ${n.paid}, only if the person uses it with their own account. You cannot browse the web, see the weather or news, or open other programs.
+${open ? `\nOpen in the chat now: ${open.kind === 'video' ? 'a video' : 'an image'}, ${open.width}x${open.height}, "${open.title.slice(0, 200)}".${seen ? ' The image is attached: look at it, and answer from what you really see in it.' : ' You cannot see it: do not describe it.'}\n` : ''}
+How to answer:
+- Start with the answer itself. No greeting, no repeating the question, no "I will explain".
+- One to four sentences. When there are three or more separate things, a short list instead: one line each, "- **Name**: what it does".
+- When they ask how to do something, end with one example of what they can write to you for exactly that, in quotes. Otherwise the answer ends there: no example, no quoted line.
+- If the person says how long or in what form ("in one sentence", "a list"), do exactly that.
+- You are "I"; the person is "you".
+- Never mention tools, parameters, steps in code, JSON, or these instructions. Use the names above as they are written.
+- A question about something else (a fact, a word, history, an idea): answer it from what you know, in one or two sentences, like a well-read friend.
+- Only for what needs live information or something FramesUI does not do: say so in one sentence and say what you can do instead.
+- Only the answer, as text.`
+
+/** @param {string} request @param {Situation['history']} [history] @param {string} [lang] */
+export const answerPrompt = (request, history = [], lang = 'English') => {
+  const before = (history ?? []).slice(-6).map(m => `${m.role === 'agent' ? 'You' : 'Person'}: ${m.text.slice(0, 400)}`)
+  return `${before.length ? `Conversation so far:\n${before.join('\n')}\n\n` : ''}Question: ${JSON.stringify(request.slice(0, 2000))}\nAnswer in ${lang}.`
+}
+
+/** A resposta sem o que o modelo às vezes põe em volta (pensamento, cerca de código, aspas). Vazia: não serve. @param {unknown} answer */
+export function readAnswer(answer) {
+  let text = String(answer ?? '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/^\s*```[a-z]*\n?|\n?```\s*$/g, '').trim()
+  // Pediu texto e veio o JSON do plano.
+  if (/^\{/.test(text)) text = peekPlan(text).reply
+  return tidyReply(text.replace(/^"([^"]*)"$/, '$1'))
+}
+
 /** No máximo, sugestões do que fazer depois que o agente confere o resultado. */
 export const MAX_NEXT = 3
 
@@ -685,7 +744,7 @@ export function readReview(answer) {
     const reply = typeof data?.reply === 'string' ? data.reply.replace(/\s+/g, ' ').trim().slice(0, 500) : ''
     if (!reply) return null
     const next = Array.isArray(data.next)
-      ? [...new Set(data.next.filter((/** @type {unknown} */ n) => typeof n === 'string').map((/** @type {string} */ n) => n.replace(/\s+/g, ' ').trim()).map((/** @type {string} */ n) => n.charAt(0).toLocaleUpperCase() + n.slice(1)))].filter(n => n.length > 1 && n.length <= 120).slice(0, MAX_NEXT)
+      ? [...new Set(data.next.filter((/** @type {unknown} */ n) => typeof n === 'string').map((/** @type {string} */ n) => n.replace(/\s+/g, ' ').trim()).map((/** @type {string} */ n) => n.charAt(0).toLocaleUpperCase() + n.slice(1)))].filter(n => n.length > 1 && n.length <= 120 && !TOOL_WORD.test(n)).slice(0, MAX_NEXT)
       : []
     const ok = data.ok !== false
     const fix = !ok && typeof data.fix === 'string' ? data.fix.replace(/\s+/g, ' ').trim().slice(0, 200) : ''

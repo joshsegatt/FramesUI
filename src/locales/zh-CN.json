@@ -1990,5 +1990,31 @@
   "Describe the scene: {0}": "描述场景：{0}",
   "Describe the image: {0}": "描述画面：{0}",
   "Remove the {0} style": "移除“{0}”风格",
-  "More": "更多"
+  "More": "更多",
+  "Could not copy the text.": "无法复制文本。",
+  "Worked for {0}": "用时 {0}",
+  "{0} things done": {
+    "other": "完成了 {0} 件事"
+  },
+  "Show less": "收起",
+  "Show all": "显示全部",
+  "Editing your message. What came after it leaves the chat; the images stay in the History.": "正在编辑你的消息。它之后的内容会离开对话；图像仍保留在历史记录中。",
+  "Write the next request: it goes when this one is done.": "写下一个请求：这个完成后就会发送。",
+  "From this computer": "从这台电脑",
+  "Stop (Esc)": "停止 (Esc)",
+  "Send next": "接着发送",
+  "Goes when this one is done (Enter)": "这个完成后发送 (Enter)",
+  "Next, after this plan": "下一个，在此计划之后",
+  "Next": "下一个",
+  "Back to the text field": "放回输入框",
+  "Edit message": "编辑消息",
+  "Esc to stop": "按 Esc 停止",
+  "Step {0} of {1}": "第 {0} 步，共 {1} 步",
+  "Stopped.": "已停止。",
+  "Answer again": "重新回答",
+  "Go to the end of the chat": "跳到对话末尾",
+  "Drop to give the photo to Cue": "松开即可把照片交给 Cue",
+  "your photo": "你的照片",
+  "Ctrl+Enter": "Ctrl+Enter",
+  "Answered in {0} s": "{0} 秒内回答"
 }
