@@ -1,16 +1,24 @@
 // Modelos pagos: os dos fabricantes, na conta da própria pessoa no OpenRouter (src/engine/cloud.mjs). A chave nunca chega aqui: a
 // página só sabe se há conta ligada. O que sai do PC e o preço ficam à vista antes de cada clique.
-import { CloudIcon, KeyIcon, LockKeyIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
+import { CaretDownIcon, CloudIcon, KeyIcon, LockKeyIcon, PaperPlaneTiltIcon, PlusIcon, ShieldCheckIcon, SparkleIcon, XIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { costOf } from '../engine/cloudprice.mjs'
 import { getLang, num, tr } from '../i18n.mjs'
 import { FileButton } from './FileButton'
 import { src } from './Gallery'
 import { clean, usd } from './cloudkit'
+import { MAKER_ICONS } from './makerIcons'
 import { search } from './search'
+import { Hero } from './Stage'
 import type { CloudAccount, CloudModel, CloudPrice, CloudState, Entry } from './frames'
 
 const message = (err: unknown) => String(err instanceof Error ? err.message : err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+
+// A marca de quem fez, pelo começo do nome no OpenRouter (openai/gpt-image-2). Sem marca na lista, o ícone comum.
+const MAKERS: Record<string, string> = { openai: 'openai', google: 'google', 'black-forest-labs': 'bfl', bytedance: 'bytedance', 'bytedance-seed': 'bytedance', alibaba: 'alibaba', qwen: 'qwen', meta: 'meta', microsoft: 'microsoft', krea: 'krea', ideogram: 'ideogram', nvidia: 'nvidia', tencent: 'hunyuan', lightricks: 'lightricks' }
+const makerIcon = (id = '') => MAKERS[id.split('/')[0]] ?? ''
+const Mark = ({ icon, size = 18 }: { icon: string; size?: number }) =>
+  MAKER_ICONS[icon] ? <i className="cloud-mark" style={{ '--mark': `url("${MAKER_ICONS[icon]}")`, width: size, height: size } as CSSProperties} aria-hidden="true" /> : <CloudIcon size={size} aria-hidden="true" />
 
 const work = {
   kind: 'image' as 'image' | 'video',
@@ -137,53 +145,72 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
   const found = search(list, query, m => `${m.name} ${m.id}`)
 
   return (
-    <div className="page cloud" data-cloud={connected ? 'on' : 'off'}>
-      <header>
-        <h1>{tr('Paid models')}</h1>
-        {connected && (
-          <div className="cloud-account">
-            {account && (
-              <span data-cloud-spent>
-                {tr('{0} this month', usd(account.month ?? 0))}
-                {account.left !== null && ` · ${tr('{0} left in the limit', usd(account.left))}`}
-              </span>
-            )}
-            <button className="btn small" onClick={() => void act(async () => setState(await window.api.cloudDisconnect()))} data-cloud-off>
-              {tr('Disconnect')}
-            </button>
-          </div>
-        )}
-      </header>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {!state ? null : !connected ? (
-        <section className="cloud-card cloud-start">
-          <CloudIcon size={36} aria-hidden="true" />
-          <h2>{tr('Use the models of other companies with your own account')}</h2>
-          <p>{tr('GPT Image, Gemini, FLUX, Seedream, Veo, Seedance and dozens more, through OpenRouter. You pay OpenRouter directly, at its prices. FramesUI charges nothing and stays free with the models on your computer.')}</p>
-          <ul>
-            <li>{tr('Here your text and photos leave this computer: they go to OpenRouter and to the company of the model you pick.')}</li>
-            <li>{tr('Every request asks for providers that do not train on your data.')}</li>
-            <li>{tr('The key stays on this computer, encrypted by the system. Outside agents and the command line cannot spend with it.')}</li>
-          </ul>
-          <div className="cloud-row">
-            {state.connecting ? (
-              <>
-                <span className="spinner" role="status" aria-label={tr('Waiting for the browser')} />
-                <span>{tr('Finish in the browser that opened.')}</span>
-                <button className="btn small" onClick={() => void window.api.cloudStop()}>
-                  {tr('Cancel')}
-                </button>
-              </>
-            ) : (
-              <button className="btn primary" onClick={() => void connect()} data-cloud-connect>
-                {tr('Connect with OpenRouter')}
+    <div className="page stage-page cloud" data-cloud={connected ? 'on' : 'off'}>
+      <div className="studio">
+        <header className="studio-stage">
+          {!connected && (
+            <div className="cloud-marks" aria-hidden="true">
+              {['alibaba', 'google', 'openai', 'bfl', 'bytedance'].map(m => (
+                <span key={m}>
+                  <Mark icon={m} size={34} />
+                </span>
+              ))}
+            </div>
+          )}
+          <Hero name={tr('Paid models')} title={tr('The big models, on your account')}>
+            {tr('GPT Image, Gemini, FLUX, Seedream, Veo, Seedance and dozens more, through OpenRouter. You pay OpenRouter directly, at its prices. FramesUI charges nothing and stays free with the models on your computer.')}
+          </Hero>
+          {connected && (
+            <div className="cloud-account">
+              {account && (
+                <span data-cloud-spent>
+                  {tr('{0} this month', usd(account.month ?? 0))}
+                  {account.left !== null && ` · ${tr('{0} left in the limit', usd(account.left))}`}
+                </span>
+              )}
+              <button className="btn small" onClick={() => void act(async () => setState(await window.api.cloudDisconnect()))} data-cloud-off>
+                {tr('Disconnect')}
               </button>
-            )}
-          </div>
+            </div>
+          )}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          {!state ? null : !connected ? (
+            <section className="studio-composer cloud-start" aria-label={tr('Paid models')}>
+              <div className="studio-composer-main">
+                <ul>
+                  <li>
+                    <PaperPlaneTiltIcon size={18} aria-hidden="true" />
+                    {tr('Here your text and photos leave this computer: they go to OpenRouter and to the company of the model you pick.')}
+                  </li>
+                  <li>
+                    <ShieldCheckIcon size={18} aria-hidden="true" />
+                    {tr('Every request asks for providers that do not train on your data.')}
+                  </li>
+                  <li>
+                    <LockKeyIcon size={18} aria-hidden="true" />
+                    {tr('The key stays on this computer, encrypted by the system. Outside agents and the command line cannot spend with it.')}
+                  </li>
+                </ul>
+                {state.connecting ? (
+                  <div className="cloud-wait">
+                    <span className="spinner" role="status" aria-label={tr('Waiting for the browser')} />
+                    <span>{tr('Finish in the browser that opened.')}</span>
+                    <button className="btn small" onClick={() => void window.api.cloudStop()}>
+                      {tr('Cancel')}
+                    </button>
+                  </div>
+                ) : (
+                  <button className="btn primary studio-write" onClick={() => void connect()} data-cloud-connect>
+                    <CloudIcon size={18} weight="fill" aria-hidden="true" />
+                    {tr('Connect with OpenRouter')}
+                  </button>
+                )}
+              </div>
+              <p className="muted cloud-expect">{tr('The browser opens the OpenRouter page, and you sign in to your own account there. OpenRouter may email that account a code: type it on its page, never here. It shows this app as localhost, which is this computer.')}</p>
           <details>
             <summary>
               <KeyIcon size={16} aria-hidden="true" /> {tr('I already have a key')}
@@ -206,11 +233,11 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
               </button>
             </form>
           </details>
-        </section>
-      ) : (
-        <div className="cloud-cols">
-          <section className="cloud-card" aria-label={tr('Request')}>
-            {!state.kept && <p className="muted">{tr('This system has no safe place to keep the key, so it is used only until you close FramesUI.')}</p>}
+            </section>
+          ) : (
+            <section className="studio-composer cloud-card" aria-label={tr('Request')}>
+              {!state.kept && <p className="muted">{tr('This system has no safe place to keep the key, so it is used only until you close FramesUI.')}</p>}
+              <div className="cloud-top">
             <div className="tabs slide" role="group" aria-label={tr('What to make')} style={{ '--i': w.kind === 'image' ? 0 : 1, '--n': 2 } as CSSProperties}>
               {(['image', 'video'] as const).map(k => (
                 <button key={k} aria-pressed={w.kind === k} onClick={() => (set({ kind: k }), setPicking(false), setQuery(''))} data-cloud-kind={k}>
@@ -218,16 +245,17 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                 </button>
               ))}
             </div>
-            {noModels && (
-              <button className="btn small" onClick={load}>
-                {tr('Try again')}
-              </button>
-            )}
-            <div className="cloud-model" ref={box} onKeyDown={e => e.key === 'Escape' && setPicking(false)} onBlur={e => !box.current?.contains(e.relatedTarget) && setPicking(false)}>
-              <button className="cloud-picked" aria-expanded={picking} onClick={() => setPicking(p => !p)} disabled={!model} data-cloud-model>
-                <b>{model?.name ?? tr('Loading the models…')}</b>
-                <small>{picking ? tr('Close') : tr('Change')}</small>
-              </button>
+                <div className="cloud-model" ref={box} onKeyDown={e => e.key === 'Escape' && setPicking(false)} onBlur={e => !box.current?.contains(e.relatedTarget) && setPicking(false)}>
+                  <button className="studio-chip" aria-expanded={picking} onClick={() => setPicking(p => !p)} disabled={!model} title={model?.about} data-cloud-model>
+                    <span className="studio-chip-thumb">
+                      <Mark icon={makerIcon(model?.id)} />
+                    </span>
+                    <span className="studio-chip-text">
+                      <small>{tr('Model')}</small>
+                      <strong>{model?.name ?? tr('Loading the models…')}</strong>
+                    </span>
+                    <CaretDownIcon size={14} aria-hidden="true" />
+                  </button>
               {picking && (
                 <div className="cloud-list">
                   <input type="search" autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder={tr('Search the models')} aria-label={tr('Search the models')} />
@@ -235,6 +263,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                     {found.map(m => (
                       <li key={m.id}>
                         <button aria-pressed={m.id === model?.id} onClick={() => (set({ model: { ...work.model, [w.kind]: m.id } }), setPicking(false), setQuery(''))} title={m.about}>
+                          <Mark icon={makerIcon(m.id)} size={16} />
                           {m.name}
                         </button>
                       </li>
@@ -243,11 +272,23 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                   </ul>
                 </div>
               )}
-            </div>
-            <label className="field">
-              <span>{tr('Description')}</span>
-              <textarea rows={5} maxLength={8000} value={w.prompt} onChange={e => set({ prompt: e.target.value })} data-cloud-prompt />
-            </label>
+                </div>
+            {noModels && (
+              <button className="btn small" onClick={load}>
+                {tr('Try again')}
+              </button>
+            )}
+              </div>
+              <div className="studio-composer-main">
+                <label className="field">
+                  <span className="sr-only">{tr('Description')}</span>
+                  <textarea rows={4} maxLength={8000} value={w.prompt} onChange={e => set({ prompt: e.target.value })} placeholder={w.kind === 'image' ? tr('Describe the image you want') : tr('Describe the video you want')} data-cloud-prompt />
+                </label>
+                <button className="btn primary studio-write" aria-busy={waiting || undefined} disabled={waiting || !known || !model || !w.prompt.trim() || (model.needsImage && !photos.length)} onClick={make} data-cloud-go>
+                  <SparkleIcon size={18} weight="fill" aria-hidden="true" />
+                  {w.kind === 'image' ? tr('Generate with this model') : tr('Make the video')}
+                </button>
+              </div>
             {room > 0 && (
               <div className="cloud-photos">
                 <span>{model?.first ? tr('First frame') : tr('Reference photos (optional)')}</span>
@@ -269,26 +310,27 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                 </div>
               </div>
             )}
-            <div className="cloud-row cloud-knobs">
+              <div className="cloud-row cloud-knobs">
               {!!model?.ratios.length && <Pick label={tr('Format')} value={ratio} options={model.ratios} onChange={v => set({ ratio: v })} />}
               {!!model?.sizes.length && <Pick label={tr('Resolution')} value={size} options={model.sizes} onChange={v => set({ size: v })} />}
               {!!model?.durations.length && <Pick label={tr('Duration')} value={String(seconds)} options={model.durations.map(String)} text={v => tr('{0}s', num(Number(v)))} onChange={v => set({ seconds: Number(v) })} />}
               {(model?.count ?? 1) > 1 && <Pick label={tr('Images')} value={String(count)} options={['1', '2', '3', '4'].slice(0, model!.count)} onChange={v => set({ count: Number(v) })} />}
-            </div>
-            <footer>
-              <p className="cloud-price" data-cloud-price>
+                <p className="cloud-price" data-cloud-price>
                 {!known ? tr('Reading the price…') : price.failed ? tr('The price could not be read now. What it cost shows with the result.') : cost !== null ? (w.kind === 'image' ? tr('Up to {0}', usd(cost)) : tr('About {0}', usd(cost))) : tr('Charged by use: the exact price shows with the result.')}
-              </p>
-              <button className="btn primary" aria-busy={waiting || undefined} disabled={waiting || !known || !model || !w.prompt.trim() || (model.needsImage && !photos.length)} onClick={make} data-cloud-go>
-                {w.kind === 'image' ? tr('Generate with this model') : tr('Make the video')}
-              </button>
+                </p>
+              </div>
               <p className="muted cloud-leaves">
                 <LockKeyIcon size={14} aria-hidden="true" />
                 {photos.length ? tr('This text and these photos go to OpenRouter and to the company of the model.') : tr('This text goes to OpenRouter and to the company of the model.')}
               </p>
-            </footer>
-          </section>
-          <section className="cloud-stage" aria-label={tr('Results')}>
+            </section>
+          )}
+        </header>
+        {connected && state && (state.jobs.length > 0 || made.length > 0) && (
+          <section className="cloud-stage" aria-labelledby="cloud-made">
+            <h2 id="cloud-made" className="studio-section">
+              {tr('Results')}
+            </h2>
             {state.jobs.map(j => (
               <div key={j.id} className="cloud-job" data-cloud-job={j.kind}>
                 <p role="status">
@@ -305,7 +347,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                 )}
               </div>
             ))}
-            {made.length ? (
+            {made.length > 0 && (
               <ul className="cloud-made">
                 {made.map(e => (
                   <li key={e.file}>
@@ -319,17 +361,10 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                   </li>
                 ))}
               </ul>
-            ) : (
-              !state.jobs.length && (
-                <div className="sound-empty">
-                  <CloudIcon size={40} aria-hidden="true" />
-                  <p>{tr('The results appear here and in the History, with what each one cost.')}</p>
-                </div>
-              )
             )}
           </section>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }

@@ -1,32 +1,16 @@
-/* Som (Sound.tsx): o pedido à esquerda, o resultado tocando à direita. */
-.page.sound {
-  max-width: 1180px;
+/* Som (Sound.tsx): o palco comum (Stage.tsx); com um resultado aberto ou saindo, ele toma o lugar da vitrine. */
+.sound-tabs {
+  min-width: min(100%, 320px);
 }
-.sound > header {
-  flex-wrap: wrap;
-  align-items: center;
-}
-.sound-cols {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-.sound-card,
 .sound-stage {
   display: grid;
   gap: 18px;
+  width: min(100%, 880px);
   min-width: 0;
-}
-.sound-card {
-  padding: 20px 24px;
-  border: 1px solid var(--divider);
-  border-radius: var(--r-l);
-  background: var(--panel);
 }
 .sound-card h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
 }
 .sound-card p {
@@ -34,37 +18,48 @@
 }
 .sound-card .muted {
   font-size: 13px;
+  line-height: 1.5;
 }
-.sound-card textarea {
-  resize: vertical;
+/* A foto e o áudio, lado a lado: as duas coisas que o vídeo precisa. */
+.sound-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
-.sound-card .tabs {
-  justify-self: start;
+.sound-photo,
+.sound-audio {
+  min-width: 0;
+  padding: 14px;
+  border-radius: var(--r-m);
+  background: var(--well);
+  box-shadow: var(--well-shadow);
 }
 .sound-photo {
   display: grid;
-  grid-template-columns: 116px minmax(0, 1fr);
-  gap: 16px;
-  align-items: center;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
 }
 .sound-photo > img,
 .sound-photo > svg {
-  width: 116px;
-  height: 116px;
+  width: 96px;
+  height: 120px;
   border-radius: var(--r-s);
-  background: var(--nav);
+  background: var(--panel);
   object-fit: cover;
 }
 .sound-photo > svg {
-  padding: 40px;
+  padding: 32px;
   color: var(--text-3);
 }
 .sound-photo > div,
 .sound-audio {
   display: grid;
+  align-content: start;
   gap: 10px;
   min-width: 0;
 }
+.sound-file,
 .sound-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -77,6 +72,17 @@
   gap: 10px;
 }
 .sound-row select {
+  max-width: 220px;
+}
+.sound-card > .sound-row {
+  gap: 8px;
+}
+.sound-lang {
+  grid-template-columns: auto auto;
+  align-items: center;
+}
+.sound-none {
+  align-self: center;
   max-width: 220px;
 }
 .sound-row > .btn[aria-pressed='true'] {
@@ -158,7 +164,7 @@
 .sound-stage video {
   display: block;
   width: 100%;
-  max-height: min(66vh, 720px);
+  max-height: min(56vh, 620px);
   border-radius: var(--r-l);
   background: #000;
   object-fit: contain;
@@ -176,19 +182,6 @@
   font-size: 14px;
   line-height: 1.6;
   white-space: pre-line;
-}
-.sound-empty {
-  display: grid;
-  gap: 12px;
-  justify-items: center;
-  padding: 88px 24px;
-  border: 1px dashed var(--divider);
-  border-radius: var(--r-l);
-  color: var(--text-2);
-  text-align: center;
-}
-.sound-empty p {
-  margin: 0;
 }
 .sound-run {
   display: grid;
@@ -212,14 +205,15 @@
 }
 .sound-list {
   display: grid;
-  gap: 4px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 4px 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .sound-list button {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: 12px;
   width: 100%;
   padding: 10px 12px;
@@ -237,6 +231,19 @@
   background: var(--panel);
   color: var(--text);
 }
+.sound-list svg {
+  flex: none;
+  color: var(--accent);
+}
+.sound-list small {
+  margin-left: auto;
+}
+.sound .studio-cover video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .sound-list span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -252,8 +259,8 @@
   color: var(--accent);
   place-items: center;
 }
-@media (max-width: 1260px) {
-  .sound-cols {
+@media (max-width: 900px) {
+  .sound-slots {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -3,7 +3,7 @@
 // roteiro dali mesmo. Embaixo, um cartão por studio, cada um com o vídeo dele tocando enquanto está na tela, e os projetos e elementos
 // da pessoa. A arte é toda do app (origem em assets/vitrine/origem.json e assets/studio/origem.json). Com movimento reduzido, nada
 // toca nem troca sozinho: ficam as imagens. Studio que ainda não existe aparece como "Em breve", sem clique.
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { FilmSlateIcon, TrashIcon } from '@phosphor-icons/react'
 import rain from './assets/vitrine/chuva.mp4'
 import rainImg from './assets/vitrine/chuva.jpg'
@@ -20,7 +20,8 @@ import perfumeImg from './assets/vitrine/perfume.jpg'
 import animeImg from './assets/studio/anime.jpg'
 import dramaImg from './assets/studio/drama.jpg'
 import { msg, tr, trn } from '../i18n.mjs'
-import { Loop, reduced, useLoops } from './StudioKit'
+import { Reel } from './Stage'
+import { Loop, useLoops } from './StudioKit'
 import type { FilmDoc, FilmElement, StudioKind } from './frames.d.ts'
 
 export type StudioKey = StudioKind
@@ -49,34 +50,6 @@ const REEL = [
   { video: road, image: roadImg },
   { video: jelly, image: jellyImg },
 ]
-const TURN = 6500
-
-/** O leque: a cena do meio na frente e maior, duas de cada lado atrás; troca sozinha e com um clique na de lado. */
-function Reel() {
-  const [at, setAt] = useState(2)
-  const [hold, setHold] = useState(false)
-  useEffect(() => {
-    if (hold || reduced()) return
-    const t = setInterval(() => !document.hidden && setAt(i => (i + 1) % REEL.length), TURN)
-    return () => clearInterval(t)
-  }, [hold])
-  return (
-    <div className="studio-reel" onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} aria-hidden="true">
-      {REEL.map((r, i) => {
-        // Posição no leque: -2..2, dando a volta.
-        let d = i - at
-        if (d > REEL.length / 2) d -= REEL.length
-        if (d < -REEL.length / 2) d += REEL.length
-        return (
-          <button key={i} type="button" tabIndex={-1} className="studio-reel-card" data-d={d} onClick={() => setAt(i)}>
-            <Loop src={r.video} poster={r.image} still={d !== 0} />
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
 interface Props {
   films: FilmDoc[]
   known: Set<string>
@@ -97,7 +70,7 @@ export function Studio({ films, known, onPick, onOpen, onDelete, elements, onUse
   return (
     <div className="studio" ref={loops}>
       <header className="studio-stage">
-        <Reel />
+        <Reel scenes={REEL} />
         <div className="studio-hero">
           <span className="studio-eyebrow">
             {tr('Studio')}

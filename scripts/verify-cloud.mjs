@@ -133,6 +133,15 @@ try {
   await says('página de ligar', '.cloud-start', /OpenRouter/)
   fail(!s.asked.length, `Sem conta ligada, o app já falou com a internet: ${s.asked.map(a => a.at)}`)
   await shot('160-pagos-ligar')
+  // A página fica no centro da área de trabalho, como o Studio e o Carrossel: nada de começar no canto.
+  for (const [width, height] of [[1120, 700], [1910, 1000], [2560, 1300]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await sleep(400)
+    const off = await js(`(() => { const w = document.querySelector('.work'), mid = w.getBoundingClientRect().left + w.clientWidth / 2; return ['.studio-hero h1', '.studio-composer'].map(s => { const r = document.querySelector('.page.cloud ' + s).getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - mid) }) })()`)
+    fail(off.every((/** @type {number} */ o) => o < 2), `Fora do centro em ${width}x${height}: ${off}`)
+  }
+  await cdp('Emulation.clearDeviceMetricsOverride')
+  await sleep(300)
 
   // Recusar no navegador; chave torta e chave que o serviço não aceita.
   await click('[data-cloud-connect]')
@@ -278,7 +287,7 @@ try {
     const bad = await js(`(() => {
       const page = document.querySelector('.page.cloud'), edge = page.getBoundingClientRect().right
       return [...page.querySelectorAll('*')].filter(e => !e.closest('svg') && e.type !== 'file' && e.getBoundingClientRect().right > edge + 1).map(e => 'passou: ' + e.className + ' ' + e.innerText?.slice(0, 30))
-        .concat([...document.querySelectorAll('.page.cloud .btn, .page.cloud .tabs button, .nav-label')].filter(e => e.getBoundingClientRect().height > 46 || e.scrollWidth > e.clientWidth + 1).map(e => 'apertado: ' + e.innerText))
+        .concat([...document.querySelectorAll('.page.cloud .btn, .page.cloud .tabs button, .nav-label')].filter(e => (!e.matches('.studio-write') && e.getBoundingClientRect().height > (e.matches('[data-batch-pick]') ? 54 : 46)) || e.scrollWidth > e.clientWidth + 1).map(e => 'apertado: ' + e.innerText))
     })()`)
     fail(!bad.length, `${what}: ${bad.join(' | ')}`)
   }

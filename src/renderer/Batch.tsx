@@ -6,6 +6,15 @@ import { downloadText } from '../engine/speed.mjs'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { BatchFolder, BatchView, BatchWork, Downloading, EditInfo, ToolInfo, UpscaleInfo } from './frames'
 import { size } from './fit'
+import { Hero, Reel } from './Stage'
+import cliff from './assets/vitrine/falesia.jpg'
+import jelly from './assets/vitrine/medusa.jpg'
+import perfume from './assets/vitrine/perfume.jpg'
+import road from './assets/vitrine/estrada.jpg'
+import silk from './assets/vitrine/seda.jpg'
+
+// Fotos feitas no próprio app (origem em assets/vitrine): uma pasta de imagens, aberta em leque.
+const REEL = [cliff, silk, perfume, road, jelly].map(image => ({ image }))
 
 const message = (err: unknown) => String(err instanceof Error ? err.message : err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 const TOOLS = [
@@ -101,11 +110,12 @@ export function Batch({ upscaler, cutter, editor, downloads }: Props) {
   const fit = folder ? folder.fit[tool === 'upscale' ? (`upscale${factor}` as const) : tool] : 0
   const share = batch ? (batch.done + batch.failedCount) / Math.max(1, batch.total) : 0
   return (
-    <div className="page batch" data-batch-page>
-      <header>
-        <h1>{tr('Batch')}</h1>
-      </header>
-      <p className="muted">{tr('One tool on every image of a folder. The originals stay as they are, and the results go to a new folder, not to the History.')}</p>
+    <div className="page stage-page batch" data-batch-page>
+      <div className="studio-stage">
+      {ready && !batch && !folder && <Reel scenes={REEL} still />}
+      <Hero name={tr('Batch')} title={tr('A whole folder at once')}>
+        {tr('One tool on every image of a folder. The originals stay as they are, and the results go to a new folder, not to the History.')}
+      </Hero>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -113,7 +123,7 @@ export function Batch({ upscaler, cutter, editor, downloads }: Props) {
       )}
 
       {batch && (
-        <section className="batch-card" data-batch-state={batch.state} aria-label={tr('Batch')}>
+        <section className="studio-composer batch-card" data-batch-state={batch.state} aria-label={tr('Batch')}>
           <div className="batch-now">
             <div className="batch-pic">{batch.last?.src && <img src={batch.last.src} alt={tr('Last image ready: {0}', batch.last.name)} data-cutout={batch.work.tool === 'cutout' || undefined} />}</div>
             <div className="batch-what">
@@ -191,8 +201,8 @@ export function Batch({ upscaler, cutter, editor, downloads }: Props) {
       )}
 
       {ready && !batch && (
-        <section className="batch-card" aria-label={tr('New batch')}>
-          <div className="batch-folder">
+        <section className="studio-composer batch-card" aria-label={tr('New batch')}>
+          <div className="batch-folder" data-empty={!folder || undefined}>
             <button className={folder ? 'btn' : 'btn primary'} onClick={() => void pick()} disabled={picking || starting} aria-busy={picking || undefined} data-batch-pick>
               {!folder && <FolderOpenIcon size={18} aria-hidden="true" />}
               {folder ? tr('Change folder') : tr('Choose folder')}
@@ -224,6 +234,7 @@ export function Batch({ upscaler, cutter, editor, downloads }: Props) {
           )}
           {folder && folder.images > 0 && (
             <>
+              <div className="batch-options">
               <div className="tabs slide batch-tools" role="group" aria-label={tr('Tool')} style={{ '--i': TOOLS.findIndex(t => t.tool === tool), '--n': TOOLS.length } as CSSProperties}>
                 {TOOLS.map(t => (
                   <button key={t.tool} aria-pressed={tool === t.tool} onClick={() => setTool(t.tool)} data-tool={t.tool}>
@@ -232,7 +243,7 @@ export function Batch({ upscaler, cutter, editor, downloads }: Props) {
                 ))}
               </div>
               {tool === 'upscale' && (
-                <div className="batch-options">
+                <>
                   <div className="tabs slide" role="group" aria-label={tr('Size')} style={{ '--i': factor === 2 ? 0 : 1, '--n': 2 } as CSSProperties}>
                     {([2, 4] as const).map(f => (
                       <button key={f} aria-pressed={factor === f} onClick={() => setFactor(f)} data-factor={f}>
@@ -250,8 +261,9 @@ export function Batch({ upscaler, cutter, editor, downloads }: Props) {
                       </button>
                     </div>
                   )}
-                </div>
+                </>
               )}
+              </div>
               {tool === 'edit' && (
                 <label className="field">
                   <span>{tr('What to change in every image')}</span>
@@ -291,6 +303,7 @@ export function Batch({ upscaler, cutter, editor, downloads }: Props) {
           )}
         </section>
       )}
+      </div>
     </div>
   )
 }

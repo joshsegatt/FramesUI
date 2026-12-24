@@ -13,16 +13,16 @@ The text you write and the photos you add on this page go to OpenRouter and to t
 ## Connect
 
 1. Open **Paid models** in the sidebar and click **Connect with OpenRouter**. Your browser opens on the OpenRouter page.
-2. Sign in there and allow the connection. The page suggests a spending limit of US$ 10 for this key; change it to what you want.
+2. Sign in to your own account there and allow the connection. OpenRouter may email you a 6-digit code: type it on its page, never in FramesUI. Its page calls the app `localhost` and a number, which is FramesUI on this computer. The page suggests a spending limit of US$ 10 for this key; change it to what you want.
 3. Go back to FramesUI. The top of the page shows what you spent this month and how much is left in the limit.
 
 If you already have a key, open **I already have a key** and paste it. FramesUI only keeps it after OpenRouter accepts it.
 
 ## Make an image or video
 
-1. Pick **Image** or **Video** and the model. **Change** opens the list, with a search.
+1. Pick **Image** or **Video** and the model. Click the model to open the list, with a search.
 2. Write the description. Models that accept photos show **Add photo**: references for an image, the first frame for a video.
-3. Read the price above the button and click it.
+3. Read the price under the description and click the button.
 
 The price comes from OpenRouter's list:
 
