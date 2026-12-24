@@ -1,14 +1,14 @@
 // Prova da montagem do Studio (Anime e Drama curto) no app real, numa pasta de dados à parte (<FRAMES_HOME>-montage, apagada no fim).
 // Da ideia ao filme pela tela, com uma luta e um drama; depois, com os mesmos planos: com cortes, planos inteiros, sem clarões, sem
 // legendas, trilha por baixo, cancelar no meio, plano que sumiu e o motor sem os nós (os planos são só juntados, e a tela diz).
-// O motor é uma cópia do instalado neste PC (o Python e os modelos por atalho), com os nós do repositório do motor por cima quando o
-// instalado ainda não os tem: a pasta do motor de verdade nunca é mexida.
+// O motor é uma cópia do instalado neste PC (o Python e os modelos por atalho): a pasta do motor de verdade nunca é mexida. Ele tem de ser
+// a versão que o app pede; se não for, npm run verify:upgrade -- --keep deixa uma pasta com ela, para usar em FRAMES_HOME.
 // Os planos e os filmes ficam em .verify/montage/<luta|drama>, para olhar, ouvir e provar de novo sem filmar (--cuts).
 // Uso: npm run verify:montage [-- --only luta,drama] [-- --cuts]
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { enginePaths, framesHome } from '../src/engine/install.mjs'
+import { ENGINES, enginePaths, engineVersion, framesHome } from '../src/engine/install.mjs'
 import { endKey, endOf } from '../src/engine/director.mjs'
 import { LANGS } from '../src/i18n.mjs'
 import { launch, sleep } from './cdp.mjs'
@@ -33,17 +33,14 @@ const clean = () => {
 }
 const keep = path.resolve('.verify', 'montage')
 const nodes = path.join(engine, 'frames_nodes')
-const mine = path.resolve('..', 'frames-engine', 'frames_nodes')
+// Outra versão faria o app atualizar o motor da pasta à parte no meio da prova, com o Python de verdade ligado por atalho.
+const has = engineVersion(from.engine, kind)
+fail(has === ENGINES.frames.tag && existsSync(path.join(from.engine, 'frames_nodes', 'montage.py')), `O motor em ${from.engine} é ${has}, e o app pede ${ENGINES.frames.tag}.`)
 clean()
 for (const d of [path.join(data, 'output'), path.join(data, 'input'), keep]) mkdirSync(d, { recursive: true })
 cpSync(from.engine, engine, { recursive: true, filter: f => !/[\\/](\.venv|\.git|__pycache__)$/.test(f) })
 symlinkSync(path.join(from.engine, '.venv'), links[0], 'junction')
 symlinkSync(path.join(from.data, 'models'), links[1], 'junction')
-if (!existsSync(path.join(nodes, 'montage.py'))) {
-  fail(existsSync(path.join(mine, 'montage.py')), 'O motor instalado não tem os nós da montagem, e o repositório do motor não está ao lado.')
-  for (const f of ['montage.py', 'nodes_frames.py', 'gif.py']) copyFileSync(path.join(mine, f), path.join(nodes, f))
-  console.log('nós da montagem: do repositório do motor')
-}
 writeFileSync(path.join(data, 'frames-history.json'), '[]')
 Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: kind, FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
 

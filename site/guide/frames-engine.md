@@ -30,7 +30,7 @@ The previous engine stays in the `engine` folder for now, in case it is needed. 
 
 ## Versions
 
-The engine log starts with the version, such as `Frames Engine version: 1.1.1 (base ComfyUI 0.48.0)`, and **Copy diagnostics** in **Settings** includes it. Each FramesUI version uses one Frames Engine version, and FramesUI updates it for you.
+The engine log starts with the version, such as `Frames Engine version: 1.2.0 (base ComfyUI 0.48.0)`, and **Copy diagnostics** in **Settings** includes it. Each FramesUI version uses one Frames Engine version, and FramesUI updates it for you.
 
 What changed in each version is in the [releases](https://github.com/joshsegatt/frames-engine/releases), and what comes next is in the [roadmap](https://github.com/joshsegatt/frames-engine/blob/main/ROADMAP.md).
 

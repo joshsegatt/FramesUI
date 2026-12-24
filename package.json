@@ -19,6 +19,7 @@
     "verify:lang": "vite build && node scripts/verify-languages.mjs",
     "verify:first": "vite build && node scripts/verify-first.mjs",
     "verify:switch": "vite build && node scripts/verify-switch.mjs",
+    "verify:upgrade": "vite build && node scripts/verify-upgrade.mjs",
     "verify:sleep": "vite build && node scripts/verify-sleep.mjs",
     "verify:mcp": "vite build && node scripts/verify-mcp.mjs",
     "verify:cli": "vite build && node scripts/verify-cli.mjs",
