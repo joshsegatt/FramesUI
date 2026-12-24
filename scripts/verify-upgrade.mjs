@@ -76,6 +76,21 @@ const open = async what => {
   console.log(`  aberto em ${Math.round((Date.now() - t) / 1000)} s (${what})`)
   return logText().slice(mark)
 }
+/**
+ * Derruba o app e o que ele abriu. O taskkill dá erro quando um filho (o uv dura um instante) já saiu sozinho: o que vale é não sobrar nada.
+ * @param {number} pid
+ */
+const killTree = pid => {
+  let said = ''
+  try {
+    execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'pipe' })
+  } catch (err) {
+    said = String(/** @type {any} */ (err).stderr).trim()
+    console.log(`  taskkill: ${said}`)
+  }
+  const left = execFileSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and ($_.ProcessId -eq ${pid} -or $_.CommandLine -like '*${path.basename(home)}*engine-frames*') } | ForEach-Object { "$($_.ProcessId) $($_.Name)" }`], { encoding: 'utf8' }).trim()
+  fail(!left, `Sobrou processo do app derrubado: ${left}. ${said}`)
+}
 const portOpen = () => fetch(`http://127.0.0.1:${PORT}/json`).then(() => true, () => false)
 const close = async () => {
   await app.js('window.close()').catch(() => {})
@@ -125,13 +140,13 @@ try {
   const screen = await app.js('document.body.innerText')
   fail(/Atualizando o motor/.test(screen) && /continuam como estão/.test(screen) && !/Instalando o motor|primeira vez/.test(screen), `A tela deveria dizer que atualiza o motor: ${screen.slice(-400)}`)
   fail(/Passo \d de 4/.test(screen), 'A tela da atualização não mostra o passo.')
+  await app.shot('195-atualizando-motor')
   // O texto nos 7 idiomas traduzidos, na janela mínima: nada cortado nem para fora.
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
   const wide = await app.js(`(() => { const h = [...document.querySelectorAll('h1')].find(e => /Atualizando/.test(e.innerText)); const p = h.nextElementSibling; const bad = []; for (const [t, s] of ${JSON.stringify(TEXTS)}) { h.textContent = t; p.textContent = s; for (const e of [h, p]) { const r = e.getBoundingClientRect(); if (e.scrollWidth > e.clientWidth + 1 || r.left < 0 || r.right > innerWidth) bad.push(e.innerText) } } h.textContent = ${JSON.stringify(TEXTS[0][0])}; return bad })()`)
   fail(!wide.length, `Texto cortado: ${wide.join(' | ')}`)
   await app.cdp('Emulation.clearDeviceMetricsOverride')
-  await app.shot('195-atualizando-motor')
-  execFileSync('taskkill', ['/PID', String(app.pid), '/T', '/F'], { stdio: 'ignore' })
+  killTree(app.pid)
   app.close()
   app = undefined
   await sleep(3000)
