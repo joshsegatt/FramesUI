@@ -716,6 +716,12 @@ export function App() {
   // Comparar: só na aba Imagem, sem fluxo aberto no modo simples e com o modelo do painel já no PC.
   const installed = installedModels(imageModels, boot?.models ?? [])
   const titleOf = (m: string) => (m.startsWith(TPL) ? (imageModels.find(t => TPL + t.name === m)?.title ?? m.slice(TPL.length)) : modelName(m))
+  // Foto de guia ou de referência escolhida em outro lugar (um resultado, uma foto arrastada) e a tela no Início: a folha abre, porque é
+  // nela que a foto aparece e que se diz o que guardar dela.
+  const photos = refs.length + (guideOn ? 1 : 0)
+  useEffect(() => {
+    if (idle && photos) setTuning(true)
+  }, [idle, photos])
   const others = !isVideo && !appActive && level === 'basic' && !useRefs && !guideOn ? liveRivals(rivals, installed, model) : []
   // Melhorar o prompt vai no pedido só quando a chave aparece: um modelo medido, sem Referências (outro caminho) e sem comparar
   // (os modelos lado a lado recebem o mesmo texto).

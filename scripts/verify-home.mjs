@@ -155,7 +155,7 @@ try {
   fail((await js(`document.querySelectorAll('.studio-row .poster')[2].getBoundingClientRect().width`)) > third[2] * 1.8, 'O studio sob o mouse deveria abrir.')
   await shot('home-estudios')
   await js(`document.querySelectorAll('.studio-row .poster')[2].click()`)
-  await waitFor('Drama aberto', `document.querySelector('.top [role=tab][aria-selected=true]')?.hasAttribute('data-studio') && /Drama/i.test(document.querySelector('.work h1')?.innerText ?? '')`, 10)
+  await waitFor('Drama aberto', `document.querySelector('.top [role=tab][aria-selected=true]')?.hasAttribute('data-studio') && /Drama/i.test(document.querySelector('.work h1')?.textContent ?? '')`, 10)
 
   // 5. Fluxos prontos: só os que cabem, e o clique abre no modo simples.
   await js(`document.querySelector('.nav-item:has([data-icon=home])').click()`)

@@ -241,6 +241,7 @@
   font-weight: 650;
   line-height: 1.25;
   letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
 }
 .feature-body b {
   font-size: 19px;
@@ -457,7 +458,7 @@
   padding: 96px 18px 18px;
   background: linear-gradient(transparent, rgb(6 5 5 / 0.55) 45%, rgb(6 5 5 / 0.88));
   font-family: 'Anton', var(--font);
-  font-size: clamp(19px, 1.8vw, 30px);
+  font-size: clamp(19px, 1.8vw, 27px);
   line-height: 1.08;
   text-transform: uppercase;
   white-space: nowrap;
@@ -465,10 +466,12 @@
 }
 .studio-name:is(:lang(ru), :lang(zh), :lang(ja)) {
   font-family: var(--font);
-  font-size: clamp(17px, 1.6vw, 23px);
+  font-size: clamp(16px, 1.4vw, 20px);
   font-weight: 750;
   letter-spacing: -0.02em;
   text-transform: none;
+  white-space: normal; /* nomes compridos quebram no card fechado */
+  word-break: auto-phrase;
 }
 .studio-about {
   position: absolute;
@@ -697,4 +700,16 @@
   font-size: clamp(26px, 2.6vw, 38px);
   font-weight: 800;
   text-transform: none;
+}
+
+/* O botão de mandar do Agente espera em brasa, como os outros principais. */
+.agent-send:disabled {
+  background: rgb(255 128 46 / 0.17);
+  color: #dda27c;
+}
+
+/* O sinal final do japonês (）) passa um pouco da linha: a folga à direita não deixa cortar. */
+.page .tpl-body h2:lang(ja),
+.feature-body b:lang(ja) {
+  padding-right: 0.6em;
 }

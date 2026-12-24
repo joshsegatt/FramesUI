@@ -476,6 +476,15 @@
     font-size: 14px;
   }
 }
+/* Na janela mínima com um resultado aberto o card tem uns 110 px: o nome mais comprido (Monocromático) ainda cabe. */
+@container (max-width: 128px) {
+  .card > span {
+    padding-inline: 9px;
+  }
+  .card b {
+    font-size: 15.5px;
+  }
+}
 /* A lista ainda não chegou: a luz do carregamento passa pelos lugares dos cards (loading.css). */
 span.poster {
   opacity: 0.6;

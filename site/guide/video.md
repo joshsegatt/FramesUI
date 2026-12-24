@@ -12,7 +12,7 @@ Three models: **Wan 2.2 5B** for everyday video, **LTX 2.3** when you want sound
 | LTX 2.3 | 44 GB | Text or image to video, **with sound** |
 | Causal Forcing | 12.7 GB | Image to video at 480p, up to 5 seconds, no sound. About twice as fast as LTX 2.3 (24 s against 46 s for 5 seconds on an RTX 5070 Ti), but it follows the description less: good to try a movement before the final video |
 
-Choose it in **Video model**, in the panel. LTX and Causal Forcing open as a [template](./templates), with their own controls.
+Choose it in **Video model**, in **Fine settings**. LTX and Causal Forcing open as a [template](./templates), with their own controls.
 
 ## Settings
 

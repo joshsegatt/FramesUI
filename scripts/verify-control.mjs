@@ -8,7 +8,7 @@ import path from 'node:path'
 import { controlFiles, controlSize } from '../src/engine/control.mjs'
 import { engineKind, enginePaths, framesHome } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
-import { launch, sleep } from './cdp.mjs'
+import { launch, sleep, tune } from './cdp.mjs'
 
 const real = framesHome()
 const home = `${real}-control`
@@ -79,7 +79,8 @@ try {
   await setLang('pt-BR')
   const base = { prompt: 'x', add: '', negative: '', format: '1:1', quality: 'full', steps: 20, batch: 1, cfg: 6, sampler: 'balanced', seed: 1, model: '', template: TPL }
   const make = async (/** @type {any} */ more) => (await js(`window.api.generate(crypto.randomUUID(), ${JSON.stringify({ ...base, ...more })})`))[0]
-  const choose = () => set('.model-card select', 'HTMLSelectElement', `tpl:${TPL}`, 'change').then(() => sleep(400))
+  // A lista de modelos chega um instante depois do motor: escolher antes dela não escolhe nada.
+  const choose = async () => (await waitFor('lista de modelos', `[...document.querySelectorAll('.model-card option')].some(o => o.value === 'tpl:${TPL}')`, 30), await set('.model-card select', 'HTMLSelectElement', `tpl:${TPL}`, 'change'), await sleep(400))
 
   // O leitor de pose mora em checkpoints e não pode virar modelo de imagem.
   const list = await js(`[...document.querySelectorAll('.model-card option')].map(o => o.value)`)
@@ -96,6 +97,7 @@ try {
   const mapDone = (/** @type {string} */ k) => waitFor(`mapa ${k}`, `!!document.querySelector('[data-guide=${k}] [data-state=done] img')`, 90)
   await pickFile(man.file)
   await mapDone('edges')
+  await tune(js)
   const want = controlSize(man.width, man.height)
   fail(await js(`document.querySelector('[data-guide]').innerText.replaceAll('.', '').includes('${want.width} × ${want.height}')`), 'O tamanho da imagem não aparece na guia.')
   fail(await js(`[...document.querySelectorAll('fieldset')].find(f => f.querySelector('.formats'))?.hidden`), 'A proporção deveria sair com a guia ligada.')

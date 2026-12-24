@@ -884,11 +884,11 @@ try {
   // Lateral pelo texto do item (pela posição, um item novo no menu trocava as telas sem o teste perceber).
   const nav = text => js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === ${JSON.stringify(text)}); if (!b) throw new Error('Item da lateral sumiu: ${text}'); b.click() })()`)
   await nav('Histórico')
-  await waitFor('página Histórico', '/Histórico/.test(document.querySelector(".page > header h1")?.innerText ?? "")', 10)
+  await waitFor('página Histórico', '/Histórico/.test(document.querySelector(".page > header h1")?.textContent ?? "")', 10)
   await sleep(600)
   await shot('08-historico-pagina')
   await nav('Favoritos')
-  await waitFor('página Favoritos', '/Favoritos/.test(document.querySelector(".page > header h1")?.innerText ?? "")', 10)
+  await waitFor('página Favoritos', '/Favoritos/.test(document.querySelector(".page > header h1")?.textContent ?? "")', 10)
   await sleep(600)
   await shot('11-favoritos')
 
@@ -1025,7 +1025,7 @@ try {
   }
   await useTemplate('Z-Image-Turbo Int8')
   // Fluxo recém-aberto: o palco mostra a capa dele, não o resultado do modelo anterior.
-  const cover = await js('document.querySelector(".hero.cover h2")?.innerText ?? ""')
+  const cover = await js('document.querySelector(".hero.cover h2")?.textContent ?? ""')
   console.log('capa do fluxo:', cover)
   if (!cover.startsWith('Z-Image-Turbo Int8')) throw new Error('O modo simples deveria abrir com a capa do fluxo no palco.')
   await shot('43-capa-do-fluxo')
@@ -1058,7 +1058,7 @@ try {
 
   // Modelos: tudo no disco por categoria, com quem fez, selos, tamanho e cabe na placa; remover um arquivo de teste (nenhum modelo de verdade).
   await nav('Modelos')
-  await waitFor('página Modelos', '/Modelos/.test(document.querySelector(".page > header h1")?.innerText ?? "") && document.querySelectorAll(".model-row").length > 0', 30)
+  await waitFor('página Modelos', '/Modelos/.test(document.querySelector(".page > header h1")?.textContent ?? "") && document.querySelectorAll(".model-row").length > 0', 30)
   await sleep(800)
   console.log('modelos:', await js('document.querySelector(".page > header span").innerText'), '| grupos:', await js('[...document.querySelectorAll(".model-group h2")].map(h => h.innerText).join(", ")'))
   await shot('09-modelos')

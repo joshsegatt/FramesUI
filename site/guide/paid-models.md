@@ -12,7 +12,7 @@ The text you write and the photos you add on this page go to OpenRouter and to t
 
 ## Connect
 
-1. Open **Paid models** in the sidebar and click **Connect with OpenRouter**. Your browser opens on the OpenRouter page.
+1. Click **More** in the sidebar, then **Paid models**, and click **Connect with OpenRouter**. Your browser opens on the OpenRouter page.
 2. Sign in to your own account there and allow the connection. OpenRouter may email you a 6-digit code: type it on its page, never in FramesUI. Its page calls the app `localhost` and a number, which is FramesUI on this computer. The page suggests a spending limit of US$ 10 for this key; change it to what you want.
 3. Go back to FramesUI. The top of the page shows what you spent this month and how much is left in the limit.
 

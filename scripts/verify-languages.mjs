@@ -13,10 +13,11 @@ const settings = () => JSON.parse(readFileSync(settingsFile, 'utf8'))
 const before = settings().lang ?? 'auto'
 const PROMPT = 'a lighthouse on a cliff at sunset'
 // Texto cortado: botão, aba, rótulo ou título mais largo que a própria caixa (fora os que cortam de propósito, com reticências).
-// A vitrine do Carrossel (cr-reel-card) tem os slides em fila fora da vista, sem texto; botão com o ícone em cima do texto (coluna)
+// O card de estúdio fechado (poster) guarda a descrição para quando abre (os nomes dele são da verify:home); na lateral o ícone fica em
+// cima do nome, que ocupa até duas linhas. A vitrine do Carrossel (cr-reel-card) tem os slides em fila fora da vista, sem texto; botão com o ícone em cima do texto (coluna)
 // tem a altura dos dois, e só passa dela quando o texto quebra.
 const CUT = `[...document.querySelectorAll('button, .nav-label, .tabs button, h1, h2, .field > span, legend, .foot span, label.btn')]
-  .filter(e => e.offsetParent && !e.classList.contains('sr-only') && !e.classList.contains('cr-reel-card') && !e.closest('[popover]:not(:popover-open)') && getComputedStyle(e).textOverflow !== 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')
+  .filter(e => e.offsetParent && !e.classList.contains('sr-only') && !e.classList.contains('cr-reel-card') && !e.classList.contains('poster') && !e.closest('[popover]:not(:popover-open)') && getComputedStyle(e).textOverflow !== 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')
   .map(e => (e.className || e.tagName) + ': ' + e.innerText.trim().slice(0, 40))
   .concat([...document.querySelectorAll('.tabs button, .btn, .nav-item, .chips button, .link')].filter(e => {
     if (!e.offsetParent || e.closest('[popover]:not(:popover-open)')) return false
@@ -24,7 +25,7 @@ const CUT = `[...document.querySelectorAll('button, .nav-label, .tabs button, h1
     const range = document.createRange()
     range.selectNodeContents(e)
     const text = [...range.getClientRects()].filter(r => r.width > 1)
-    return Math.max(...text.map(r => r.bottom)) - Math.min(...text.map(r => r.top)) > (getComputedStyle(e).flexDirection === 'column' ? 50 : 34) || [...e.querySelectorAll('svg')].some(s => s.getBoundingClientRect().width < 8)
+    return Math.max(...text.map(r => r.bottom)) - Math.min(...text.map(r => r.top)) > (e.matches('.side .nav-item') ? 58 : getComputedStyle(e).flexDirection === 'column' ? 50 : 34) || [...e.querySelectorAll('svg')].some(s => s.getBoundingClientRect().width < 8)
   }).map(e => 'apertado: ' + e.innerText.trim().slice(0, 40)))`
 let app
 try {
@@ -67,7 +68,7 @@ try {
     const light = (list.text.match(/\d+/g) ?? []).slice(0, 3).every((/** @type {string} */ n) => Number(n) >= 150)
     if (list.appearance !== 'base-select' || !dark || !light) throw new Error(`Lista de Idioma sem o estilo do app: ${JSON.stringify(list)}`)
     await pick(lang)
-    await waitFor(`Ajustes em ${lang}`, `document.querySelector('.settings h1').innerText === ${JSON.stringify(tr('Settings'))} && document.documentElement.lang === '${lang}'`, 20)
+    await waitFor(`Ajustes em ${lang}`, `document.querySelector('.settings h1').textContent === ${JSON.stringify(tr('Settings'))} && document.documentElement.lang === '${lang}'`, 20)
     if (settings().lang !== lang) throw new Error(`O idioma ${lang} não ficou guardado.`)
     await sleep(500)
     await shot(`idioma-${lang}-ajustes`)
@@ -117,7 +118,7 @@ try {
     await cdp('Emulation.clearDeviceMetricsOverride')
 
     await nav('templates')
-    await waitFor(`fluxos prontos em ${lang}`, `document.querySelectorAll('.tpl').length > 50 && document.querySelector('.templates h1').innerText === ${JSON.stringify(tr('Templates'))}`, 60)
+    await waitFor(`fluxos prontos em ${lang}`, `document.querySelectorAll('.tpl').length > 50 && document.querySelector('.templates h1').textContent === ${JSON.stringify(tr('Templates'))}`, 60)
     const sample = await js(`[...document.querySelectorAll('.tpl')][0].innerText.replace(/\\n+/g, ' | ').slice(0, 140)`)
     const goals = await js(`[...document.querySelectorAll('.chips .chip-count')].map(c => Number(c.innerText))`)
     if (goals.some(n => !n)) throw new Error(`Objetivo vazio na galeria em ${lang}: ${goals}`)

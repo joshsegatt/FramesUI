@@ -97,7 +97,7 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   font-variant-numeric: tabular-nums;
   box-shadow: inset 0 0 0 1px var(--divider);
@@ -166,7 +166,7 @@
 .desk-chip small {
   display: block;
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .desk-chip:hover,
 .desk-who-chip:hover:not(:disabled) {
@@ -283,7 +283,7 @@
   gap: 7px;
   padding: 0 4px;
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -439,7 +439,7 @@
   z-index: 1;
   overflow: hidden;
   max-width: calc(100% - 10px);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
@@ -538,7 +538,7 @@
   padding: 3px 9px;
   border-radius: 99px;
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--divider);
 }
@@ -674,7 +674,7 @@
   border-radius: 99px;
   background: rgb(11 10 10 / 0.78);
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
 }
@@ -828,7 +828,7 @@
 }
 .desk-missing {
   color: var(--accent);
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 600;
 }
@@ -1071,7 +1071,7 @@
   padding: 3px 9px;
   border-radius: 99px;
   color: var(--accent);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.02em;
   text-transform: none;
@@ -1200,7 +1200,7 @@
 }
 .studio-chip-text small {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.02em;
 }
@@ -1250,7 +1250,7 @@
   border-radius: 99px;
   background: var(--s2);
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 650;
 }
@@ -1473,7 +1473,7 @@
 }
 .studio-premiere header span {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.18em;
   text-transform: uppercase;

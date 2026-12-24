@@ -4,7 +4,7 @@ description: Use the styles in FramesUI and understand aspect ratio, resolution,
 
 # Styles and settings
 
-Styles get you a good picture without knowing the vocabulary. The **Configuration** panel on the right has the rest, in two levels: **Basic** and **Advanced**.
+Styles get you a good picture without knowing the vocabulary. The rest is in **Fine settings**, in the text field of the home screen, and in the **Configuration** panel on the right once there is a result on screen. It has two levels: **Basic** and **Advanced**.
 
 ## Styles
 

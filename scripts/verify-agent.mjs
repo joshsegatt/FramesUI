@@ -30,7 +30,7 @@ try {
   const opened = await js('decodeURIComponent(document.querySelector(".result > img").src.split("/").pop())')
 
   await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === 'Agente'); if (!b) throw new Error('Item da lateral sumiu: Agente'); b.click() })()`)
-  await waitFor('página do agente', `document.querySelector('.page.agent h1')?.innerText === 'Agente'`, 10)
+  await waitFor('página do agente', `document.querySelector('.page.agent h1')?.textContent === 'Agente'`, 10)
   // A conversa salva volta ao abrir: a prova começa uma nova (e confere que a de antes ficou em Conversas).
   if (await js(`!!document.querySelector('.agent-new:not(:disabled)')`)) {
     await js(`document.querySelector('.agent-new:not(:disabled)').click()`)

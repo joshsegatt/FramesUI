@@ -8,7 +8,7 @@ Runs one tool on every image of a folder: product photos that need a clean backg
 
 ## How to do it
 
-1. Open **Batch** in the sidebar and click **Choose folder**. PNG, JPG and WEBP images go in, up to 2,000. Folders inside it are not read.
+1. Click **More** in the sidebar, then **Batch**, and click **Choose folder**. PNG, JPG and WEBP images go in, up to 2,000. Folders inside it are not read.
 2. Pick the tool:
    - **Upscale**: 2x or 4x, with **More detail** or **Fast**, as in [Upscale](./upscale).
    - **Remove background**: a transparent PNG of each image, as in [Remove background](./remove-background).
