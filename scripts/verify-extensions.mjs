@@ -51,6 +51,8 @@ try {
   const baseNodes = await nodeCount()
   await openExtensions()
   if ((await state()) !== 'Não instalada') throw new Error(`Comece com a KJNodes não instalada (está "${await state()}").`)
+  const gguf = await js(`document.querySelector('#ext-ComfyUI-GGUF .ext-state')?.innerText ?? ''`)
+  if (gguf !== 'Não instalada') throw new Error(`Comece com a GGUF não instalada (está "${gguf}"): a prova olha o aviso de que ela falta.`)
   await sleep(600)
   await shot('40-extensoes')
 

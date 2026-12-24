@@ -1,9 +1,10 @@
 // Prova da conta (Ajustes > Geral > Conta) no app real, com um servidor de contas de mentira neste PC (FRAMES_TEST_ACCOUNT). Confere: sem
 // servidor configurado a conta não aparece; código errado, sessão cifrada, volta ao reabrir, sair, apagar com a pergunta, e os 8 idiomas.
-// Usa a pasta de dados de sempre só para abrir o app: não gera nem apaga nada dela. Uso: npm run verify:account
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+// Numa pasta à parte (<FRAMES_HOME>-account, apagada no fim): trocar de idioma muda os ajustes da pasta de dados. Uso: npm run verify:account
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync } from 'node:fs'
 import { createServer } from 'node:http'
 import path from 'node:path'
+import { engineKind, enginePaths, framesHome } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
 import { launch, sleep } from './cdp.mjs'
 
@@ -12,6 +13,18 @@ const fail = (ok, text) => {
   if (!ok) throw new Error(text)
 }
 mkdirSync('.verify', { recursive: true })
+const real = framesHome()
+const home = `${real}-account`
+const kind = engineKind(process.env, real)
+const { data, engine: engineLink } = enginePaths(home, kind)
+const clean = () => {
+  if (existsSync(engineLink)) unlinkSync(engineLink) // só o atalho: o motor de verdade fica
+  rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+}
+clean()
+mkdirSync(data, { recursive: true })
+symlinkSync(enginePaths(real, kind).engine, engineLink, 'junction')
+Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: kind })
 const file = path.resolve('.verify', 'perfil', 'account.bin')
 rmSync(file, { force: true })
 /** @type {{ at: string, body: any, auth?: string }[]} */
@@ -133,4 +146,6 @@ try {
   app?.close()
   server.close()
   rmSync(file, { force: true })
+  await sleep(3000)
+  clean()
 }

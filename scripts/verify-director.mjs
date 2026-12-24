@@ -57,9 +57,9 @@ try {
   }
 
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
-  // Um projeto montado com o filme mais novo do Histórico (folhas, quadros, vídeos e o filme), para a entrada mostrar "Seus
+  // Um projeto montado com o filme pronto mais novo do Histórico (folhas, quadros, vídeos e o filme), para a entrada mostrar "Seus
   // projetos" com a capa e a mesa ter o que mostrar (sai no fim).
-  const last = readHistory().find((/** @type {any} */ e) => e.director)?.director
+  const last = readHistory().find((/** @type {any} */ e) => e.director && /film/.test(e.file))?.director
   if (last) {
     const own = readHistory().filter((/** @type {any} */ e) => e.director === last)
     const at = (/** @type {RegExp} */ ext, /** @type {number} */ k) => own.find((/** @type {any} */ e) => e.shot === k && ext.test(e.file))?.file ?? null
