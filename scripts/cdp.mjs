@@ -29,6 +29,12 @@ export async function openGenerated({ js, waitFor }) {
   throw new Error('Nenhuma imagem gerada comum no Histórico para a prova.')
 }
 
+/** No Início (nada no palco) o painel é a folha dos ajustes finos: abre, se estiver fechada. Com um resultado na tela, já está ao lado. */
+export async function tune(/** @type {(code: string) => Promise<any>} */ js) {
+  await js(`document.querySelector('.app[data-home]:not([data-tuning]) .composer-row .btn[aria-expanded]')?.click()`)
+  await sleep(400)
+}
+
 /** Abre uma sessão de depuração numa página do app. */
 export async function connect(target) {
   const ws = new WebSocket(target.webSocketDebuggerUrl)

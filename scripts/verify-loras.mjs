@@ -8,7 +8,7 @@
 import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { engineKind, enginePaths, framesHome } from '../src/engine/install.mjs'
-import { launch, sleep } from './cdp.mjs'
+import { launch, sleep, tune } from './cdp.mjs'
 
 const real = framesHome()
 const home = `${real}-loras`
@@ -151,6 +151,7 @@ try {
   await js('document.querySelectorAll(".top .tabs button")[0].click()')
   await waitFor('aba Imagem', `!!document.querySelector('.panel select[aria-label="Modelo"]')`, 20)
   await set('.panel select[aria-label="Modelo"]', 'HTMLSelectElement', 'tpl:image_z_image_turbo_int8', 'change')
+  await tune(js)
   await js(`[...document.querySelectorAll('.panel .tabs button')].find(b => b.innerText === 'Avançado').click()`)
   await waitFor('lista de LoRAs', `!!document.querySelector('[data-loras] select')`, 20)
   const groups = await js(`[...document.querySelectorAll('[data-loras] optgroup')].map(g => g.label + ': ' + g.children.length)`)
@@ -165,12 +166,14 @@ try {
   await js(`document.querySelector('[data-loras]').scrollIntoView({ block: 'center' })`)
   await shot('120-loras-aviso')
   // Cada modelo com as suas.
+  await tune(js)
   await js(`[...document.querySelectorAll('.panel .tabs button')].find(b => b.innerText === 'Básico').click()`)
   await waitFor('aviso no Básico', `/2 LoRAs/.test(document.querySelector('[data-lora-chip]')?.innerText ?? '')`, 5)
   await shot('121-loras-basico')
   await set('.panel select[aria-label="Modelo"]', 'HTMLSelectElement', 'tpl:image_krea2_turbo_t2i_int8', 'change')
   await sleep(400)
   fail(!(await js(`!!document.querySelector('[data-lora-chip]')`)), 'Trocar de modelo não deveria levar as LoRAs.')
+  await tune(js)
   await js(`[...document.querySelectorAll('.panel .tabs button')].find(b => b.innerText === 'Avançado').click()`)
   await waitFor('lista do Krea-2', `document.querySelector('[data-loras] optgroup')?.label === 'Para este modelo'`, 20)
   await set('.composer textarea', 'HTMLTextAreaElement', 'um castelo numa colina ao entardecer', 'input')
@@ -209,9 +212,11 @@ try {
 
   // Arquivo que sai da pasta: a linha avisa quando a janela volta ao foco, e gerar diz o motivo.
   // No Z-Image, que guardou as suas: a darkbrush é arquivo do próprio fluxo do Krea-2, e sem ela o modelo inteiro fica incompleto.
+  await tune(js)
   await js(`[...document.querySelectorAll('.panel .tabs button')].find(b => b.innerText === 'Básico').click()`)
   await sleep(300)
   await set('.panel select[aria-label="Modelo"]', 'HTMLSelectElement', 'tpl:image_z_image_turbo_int8', 'change')
+  await tune(js)
   await js(`[...document.querySelectorAll('.panel .tabs button')].find(b => b.innerText === 'Avançado').click()`)
   await sleep(400)
   fail((await rows())[0] === 'zimage_a.safetensors 1,00', `O Z-Image deveria guardar as LoRAs dele: ${await rows()}`)

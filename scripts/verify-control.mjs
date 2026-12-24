@@ -114,7 +114,10 @@ try {
   // Profundidade: falta o arquivo. O botão, o começo do download e o cancelar; Gerar fica desligado.
   await click('[data-guide] [data-kind=depth]')
   await waitFor('botão de baixar', `/1[,.]2 GB/.test(document.querySelector('[data-guide-download]')?.innerText ?? '')`, 20)
-  fail(await js(`document.querySelector('.composer .btn.primary').disabled`), 'Gerar sem o arquivo da guia deveria ficar desligado.')
+  // No Início o botão não apaga: sem o arquivo da guia, ele abre os ajustes finos, onde está o Baixar, e nada é gerado.
+  await js(`document.querySelector('.composer .btn.primary').click()`)
+  await sleep(800)
+  fail(await js(`!document.querySelector('.running') && document.querySelector('.reading b').innerText === '0' && (document.querySelector('.composer .btn.primary').disabled || !!document.querySelector('.app[data-tuning]'))`), 'Gerar sem o arquivo da guia deveria só levar aonde se baixa.')
   fail(/arquivos desta guia/.test(await refused(`window.api.generate(crypto.randomUUID(), ${JSON.stringify({ ...base, guide: { file: man.file, kind: 'depth' } })})`)), 'Gerar sem os arquivos deveria recusar.')
   await click('[data-guide-download]')
   await waitFor('download andando', `!!document.querySelector('[data-guide] .dl')`, 40)

@@ -80,7 +80,7 @@ try {
     if (home.gerar !== tr('Generate image') || home.abas[0] !== tr('Image')) throw new Error(`Início fora de ${lang}: ${JSON.stringify(home)}`)
     await shot(`idioma-${lang}-inicio`)
     // Uma imagem gerada (resultado de ferramenta, como o recorte, não tem Editar): outra prova pode ter deixado um por último.
-    if (await js('!!document.querySelector(".film")')) await openGenerated(app)
+    if (await js('!!document.querySelector(".opening")')) await openGenerated(app)
     cut[lang].push(...(await js(CUT)))
     // O editor de imagem tem a barra mais cheia: entra e sai, aqui e na janela mínima.
     await waitFor(`Editar em ${lang}`, `[...document.querySelectorAll('.result .btn')].some(b => b.innerText.trim() === ${JSON.stringify(tr('Edit'))})`, 60)

@@ -1,0 +1,348 @@
+/* A casca (2026-12-24, rascunho aprovado pelo dono): lateral fina com o nome embaixo de cada ícone, topo sem fundo próprio e a placa ao
+   lado da Fila. No Início ([data-home]) a área de trabalho sobe até o alto da janela, por trás do topo, para o assunto da cena sair da
+   moldura; nas outras páginas ela começa embaixo dele. */
+body {
+  background: var(--bg);
+}
+.app {
+  height: 100%;
+  display: grid;
+  grid-template: var(--top) minmax(0, 1fr) / var(--side) minmax(0, 1fr) 336px;
+  grid-template-areas: 'top top top' 'side work panel';
+  isolation: isolate;
+}
+.app:not([data-panel]) {
+  grid-template-areas: 'top top top' 'side work work';
+}
+.app[data-home] .work {
+  grid-area: 1 / 2 / -1 / -1;
+  padding: calc(var(--top) + 16px) 28px 56px 8px;
+  gap: 0;
+}
+
+/* Lateral */
+.side {
+  grid-area: side;
+  z-index: 3;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 4px 12px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.side > nav,
+.side-end {
+  display: grid;
+  gap: 2px;
+}
+.side > nav + nav {
+  padding-top: 12px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+.side-end {
+  margin-top: auto;
+}
+.nav-item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 8px 0 7px;
+  border-radius: var(--r-m);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-align: center;
+  transition: color 0.2s var(--ease), background 0.2s var(--ease);
+}
+.nav-label {
+  max-width: 100%;
+}
+.nav-item:hover,
+.side-end:has(#side-more:popover-open) > .nav-item {
+  background: rgb(255 255 255 / 0.06);
+  color: var(--text);
+}
+.nav-item[aria-current] {
+  background: rgb(255 255 255 / 0.11);
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.14), inset 0 0 0 1px rgb(255 255 255 / 0.05);
+  color: var(--text);
+}
+/* O Agente tem luz própria mesmo parado (dono, 2026-12-19): o ícone fica na cor da marca. */
+.nav-item:has([data-icon='agent']) .nav-icon {
+  color: var(--accent);
+}
+/* Quantas já foram, enquanto o lote roda. */
+.nav-count {
+  color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.side > .side-end > .nav-item > .nav-count {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+/* Mais: o que se usa de vez em quando, ao lado do botão. */
+.menu.side-more {
+  position-area: right span-top;
+  margin: 0 0 0 10px;
+}
+.menu.side-more .nav-item {
+  display: flex;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: var(--r-s);
+  font-size: 14px;
+  text-align: left;
+}
+.menu.side-more .nav-count {
+  margin-left: auto;
+}
+
+/* Topo. Só a barra do app: "top" também é classe de controles do React Flow (alças de redimensionar). */
+.app > .top {
+  grid-area: top;
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 156px 0 24px; /* à direita ficam os botões da janela */
+  -webkit-app-region: drag;
+}
+.app > .top > * {
+  -webkit-app-region: no-drag;
+}
+/* No Início, com a página rolada, um véu atrás do topo: a cena e os cards passam por baixo sem brigar com as abas. */
+.app > .top::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 100px;
+  background: linear-gradient(color-mix(in srgb, var(--bg) 95%, transparent) 58%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s var(--ease);
+}
+.app[data-home] > .top[data-rolled]::before {
+  opacity: 1;
+}
+[data-vt='page'] .app > .top {
+  view-transition-name: top;
+}
+::view-transition-group(top) {
+  z-index: 2;
+}
+::view-transition-old(top),
+::view-transition-new(top) {
+  animation: none;
+}
+::view-transition-old(top) {
+  display: none;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: var(--top);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  -webkit-app-region: drag;
+}
+.brand-name span {
+  margin-left: 0.03em;
+  color: var(--text-2);
+  font-weight: 400;
+}
+
+/* Imagem, Vídeo, Fluxo e Studio: pílula no centro da janela; a peça clara desliza entre as quatro. No Studio ela vira brasa, com a luz
+   que corre em volta. */
+@property --pill-orbit {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+.app > .top .tabs.mode {
+  height: 44px;
+  grid-template-columns: repeat(4, minmax(116px, 1fr));
+  border-radius: 99px;
+  background: rgb(18 16 16 / 0.74);
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.14), inset 0 0 0 1px rgb(255 255 255 / 0.07), 0 16px 34px -16px rgb(0 0 0 / 0.8);
+}
+.app > .top .tabs.mode.slide::before,
+.app > .top .tabs.mode.slide::after {
+  border-radius: 99px;
+  transition: transform 0.5s var(--glide), opacity 0.4s var(--ease), scale 0.25s var(--ease);
+}
+.app > .top .tabs.mode.slide::before {
+  background: linear-gradient(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.12));
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.24), 0 6px 14px -6px rgb(0 0 0 / 0.7);
+}
+.app > .top .tabs.mode.slide::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / var(--n));
+  border: 1px solid transparent;
+  background:
+    radial-gradient(80% 120% at 50% 0%, rgb(255 160 95 / 0.4), transparent 72%) padding-box,
+    linear-gradient(180deg, #4d2d19, #2a1910) padding-box,
+    conic-gradient(from var(--pill-orbit), rgb(255 128 46 / 0.45) 0deg 200deg, #ff9a55 285deg, #fff0e4 318deg, rgb(255 128 46 / 0.45) 360deg) border-box;
+  box-shadow: inset 0 1px 0 rgb(255 220 190 / 0.26), 0 8px 20px -8px rgb(255 110 30 / 0.6);
+  transform: translateX(calc(var(--i) * 100%));
+  opacity: 0;
+  pointer-events: none;
+}
+.app > .top .tabs.mode.slide:has(button[data-studio][aria-selected='true'])::after {
+  opacity: 1;
+  animation: pill-orbit 2.4s linear infinite;
+}
+.app > .top .tabs.mode.slide:has(button[data-studio][aria-selected='true'])::before {
+  opacity: 0;
+}
+.app > .top .tabs.mode.slide:has(button[aria-selected='true']:active)::after {
+  scale: 0.97;
+}
+@keyframes pill-orbit {
+  to {
+    --pill-orbit: 360deg;
+  }
+}
+.app > .top .tabs.mode button {
+  height: 36px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+}
+.app > .top .tabs.mode button:hover:not(:disabled):not([aria-selected='true']) {
+  background: rgb(255 255 255 / 0.05);
+}
+@media (max-width: 1279px) {
+  .app > .top .tabs.mode {
+    grid-template-columns: repeat(4, minmax(102px, 1fr));
+  }
+  .app > .top .tabs.mode button {
+    padding-inline: 10px;
+  }
+}
+
+/* A placa: ponto de estado, nome e memória de vídeo em uso. O aviso de extensão desligada fica só no ícone. */
+.app > .top .foot {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 99px;
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.app > .top .foot + .reading {
+  margin-left: 0;
+}
+.foot-gpu {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 550;
+}
+.foot-name {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.foot-bar,
+.foot .link {
+  display: none;
+}
+.foot-warn {
+  color: var(--accent);
+}
+button.reading {
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.05);
+}
+/* No Início o assunto da cena passa por trás do topo: a placa e a Fila ganham o fundo da pílula para continuarem legíveis. */
+.app[data-home] > .top :is(.foot, .reading) {
+  background: rgb(18 16 16 / 0.62);
+}
+/* Falta lugar ao lado da pílula: primeiro sai a memória (continua no aviso do nome), depois o nome. */
+@media (max-width: 1480px) {
+  .foot-vram {
+    display: none;
+  }
+}
+@media (max-width: 1279px) {
+  .foot-name {
+    max-width: 84px;
+  }
+  .app > .top:has(.update, .update-note) .foot {
+    display: none;
+  }
+  .app > .top :is(.update, .update-note) {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+/* Perto da largura mínima a pílula sai do centro e encosta na marca, e a placa fica só com o ponto de estado. */
+@media (max-width: 1239px) {
+  .app > .top .tabs.mode {
+    position: relative;
+    left: auto;
+    translate: none;
+  }
+  .foot-name {
+    display: none;
+  }
+}
+@media (max-width: 1240px) {
+  .app {
+    grid-template-columns: var(--side) minmax(0, 1fr) 280px;
+  }
+}
+
+/* Janela estreita ou zoom alto (o mesmo corte do useNarrow em App.tsx): só os ícones, painel embaixo do campo de texto. */
+@media (max-width: 999px) {
+  .app,
+  .app:not([data-panel]) {
+    --side: 64px;
+    grid-template-columns: var(--side) minmax(0, 1fr);
+    grid-template-areas: 'top top' 'side work';
+  }
+  .side .nav-item:not(.menu *) .nav-label,
+  .brand-name,
+  .foot-name {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app > .top .tabs.mode.slide::after {
+    animation: none;
+  }
+}

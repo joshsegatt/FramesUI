@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
-import { launch, sleep } from './cdp.mjs'
+import { launch, sleep, tune } from './cdp.mjs'
 
 const { data } = enginePaths(framesHome())
 const readHistory = () => JSON.parse(readFileSync(path.join(data, 'frames-history.json'), 'utf8'))
@@ -38,6 +38,7 @@ try {
   fail(await js(`[...document.querySelector('.panel select[aria-label="Modelo"]').options].some(o => o.value === 'tpl:image_mage_flow_turbo_t2i_int8')`), 'O Mage-Flow Turbo deveria estar na lista de modelos da aba Imagem.')
   await set('.panel select[aria-label="Modelo"]', 'HTMLSelectElement', 'tpl:image_mage_flow_turbo_t2i_int8', 'change')
   await sleep(600)
+  await tune(js)
   fail(await js(`!document.querySelector('.panel .model-card + small') || !/Baixar/.test(document.querySelector('.panel').innerText)`), 'Com o leitor fp8 do Agente no PC, o Mage-Flow não deveria pedir download.')
   await set('.composer textarea', 'HTMLTextAreaElement', 'uma xícara de café numa mesa de madeira perto da janela, foto', 'input')
   await sleep(200)
@@ -76,6 +77,7 @@ try {
     input.dispatchEvent(new Event('change', { bubbles: true }))
   })()`)
   await waitFor('imagem de entrada', `!!document.querySelector('.panel .start-img img')`, 10)
+  await tune(js)
   const formatOk = await js(`(() => { const b = [...document.querySelectorAll('.panel .formats button')].find(b => b.innerText.trim() === '4:5'); if (!b) return false; b.click(); return true })()`)
   fail(formatOk, 'O Causal Forcing deveria oferecer o formato 4:5.')
   const beforeVideo = await js('document.querySelector(".result video")?.src ?? ""')

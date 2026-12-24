@@ -132,6 +132,11 @@ const patch = (id: string, fn: (d: FilmDoc) => FilmDoc) => {
   shelf.set(id, next)
   void window.api.filmSave({ doc: next }).catch(() => {})
 }
+/** Do Início direto para a página de um studio; o filme que estava aberto fica na prateleira. */
+export const enterStudio = (studio: StudioKey) => {
+  if (work.doc) shelf.set(work.doc.id, work.doc)
+  setWork(w => ({ ...w, doc: null, studio, dirty: false }))
+}
 const docNow = (id: string) => (work.doc?.id === id ? work.doc : (shelf.get(id) ?? null))
 /** O que está sendo feito, por filme: `<filme>:frame2`, `<filme>:clips`... */
 const mk = (id: string, key: string) => `${id}:${key}`

@@ -113,7 +113,7 @@ try {
   /** @type {Record<string, () => Promise<void>>} */
   const scenes = {
     home: async () => {
-      await js('document.querySelectorAll(".scenes button")[1].click()')
+      await js('document.querySelectorAll(".opening-scenes button")[1].click()')
       await sleep(2300)
       writeFileSync(path.join(out, 'home.jpg'), await grab(90))
       console.log('home.jpg')

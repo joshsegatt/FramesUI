@@ -29,7 +29,7 @@ try {
   await waitFor('imagem no palco', String.raw`/Frames_\d+_\.png$/.test(document.querySelector(".result > img")?.src ?? "")`, 10)
   const opened = await js('decodeURIComponent(document.querySelector(".result > img").src.split("/").pop())')
 
-  await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Agente'); if (!b) throw new Error('Item da lateral sumiu: Agente'); b.click() })()`)
+  await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === 'Agente'); if (!b) throw new Error('Item da lateral sumiu: Agente'); b.click() })()`)
   await waitFor('página do agente', `document.querySelector('.page.agent h1')?.innerText === 'Agente'`, 10)
   // A conversa salva volta ao abrir: a prova começa uma nova (e confere que a de antes ficou em Conversas).
   if (await js(`!!document.querySelector('.agent-new:not(:disabled)')`)) {
@@ -74,7 +74,7 @@ try {
   await js(`[...document.querySelectorAll('.agent-turn')].pop().querySelector('.agent-actions .btn.primary').click()`)
   // Sair da página no meio do plano e voltar: o plano segue e a conversa continua a mesma (a página fecha ao sair).
   await waitFor('plano rodando', `[...document.querySelectorAll('.agent-turn')].pop().dataset.state === 'running'`, 30)
-  const nav = label => js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === ${JSON.stringify(label)}); if (!b) throw new Error('Item da lateral sumiu: ${label}'); b.click() })()`)
+  const nav = label => js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === ${JSON.stringify(label)}); if (!b) throw new Error('Item da lateral sumiu: ${label}'); b.click() })()`)
   await nav('Histórico')
   await sleep(2000)
   await nav('Agente')

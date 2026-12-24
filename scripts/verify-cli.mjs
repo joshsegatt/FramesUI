@@ -36,7 +36,7 @@ try {
   app = await launch()
   const { js, shot, waitFor } = app
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
-  await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Ajustes'); if (!b) throw new Error('Item da lateral sumiu: Ajustes'); b.click() })()`)
+  await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === 'Ajustes'); if (!b) throw new Error('Item da lateral sumiu: Ajustes'); b.click() })()`)
   await sleep(700)
   await js(`document.querySelector('.settings [data-tab=mcp]')?.click()`)
   await waitFor('seção dos agentes', `!!document.querySelector('.settings .agents input[type=checkbox]')`, 10)

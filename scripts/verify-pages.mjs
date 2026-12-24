@@ -1,6 +1,5 @@
 // Prova das páginas no app real: cada uma abre no começo (a área de trabalho é uma só e guardava a rolagem da anterior), nenhuma
-// rola de lado e nenhum nome de modelo é espremido pelos selos, da janela mínima até a larga, com a lateral aberta e recolhida, nos
-// 8 idiomas. Pasta de dados à parte (<FRAMES_HOME>-pages, apagada no fim) com atalhos para o motor de reserva e os modelos; nada é gerado.
+// rola de lado e nenhum nome de modelo é espremido pelos selos, da janela mínima até a larga, nos 8 idiomas. Pasta de dados à parte (<FRAMES_HOME>-pages, apagada no fim) com atalhos para o motor de reserva e os modelos; nada é gerado.
 // Uso: npm run verify:pages
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -37,7 +36,7 @@ try {
   const { cdp, js, shot, waitFor } = app
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 300)
   const size = (/** @type {number} */ width, /** @type {number} */ height) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
-  const icons = await js(`[...document.querySelectorAll('.nav-item [data-icon]')].map(e => e.dataset.icon)`)
+  const icons = (await js(`[...document.querySelectorAll('.nav-item [data-icon]')].map(e => e.dataset.icon)`)).filter((/** @type {string} */ i) => i !== 'more') // o Mais é um menu, não uma página
   if (icons.length < 12) throw new Error(`Faltam páginas na lateral: ${icons}`)
   // As páginas da lateral e as abas do topo.
   const all = [...icons.map((/** @type {string} */ i) => [i, `.nav-item:has([data-icon=${i}])`]), ...[0, 1, 2, 3].map(n => [`aba ${n}`, `.top [role=tab]:nth-of-type(${n + 1})`])]
@@ -94,16 +93,8 @@ try {
   }
   for (const [w, h] of [[1120, 700], [1120, 1000], [1240, 760], [1390, 1000], [1600, 950], [1910, 1000]]) {
     await size(w, h)
-    for (const slim of [false, true]) {
-      await open('.nav-item:has([data-icon=models])')
-      if (slim) await js(`document.querySelector('.side-toggle').click()`)
-      await sleep(400)
-      await check(`${w}x${h}${slim ? ' recolhida' : ''}`, all)
-      if (slim) {
-        await open('.nav-item:has([data-icon=models])')
-        await js(`document.querySelector('.side-toggle').click()`)
-      }
-    }
+    await sleep(400)
+    await check(`${w}x${h}`, all)
   }
   // 3. Idiomas, na janela mínima.
   await size(1120, 700)
@@ -120,7 +111,7 @@ try {
     }
   }
   if (bad.length) throw new Error(`\n  ${[...new Set(bad)].join('\n  ')}`)
-  console.log(`verify:pages: ok (${all.length} telas, 6 tamanhos, lateral aberta e recolhida, ${Object.keys(LANGS).length} idiomas)`)
+  console.log(`verify:pages: ok (${all.length} telas, 6 tamanhos, ${Object.keys(LANGS).length} idiomas)`)
 } catch (err) {
   console.error('verify:pages: FALHOU -', /** @type {Error} */ (err).message)
   process.exitCode = 1

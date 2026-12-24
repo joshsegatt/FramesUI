@@ -6,7 +6,7 @@ import path from 'node:path'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { expandPlan } from '../src/engine/expand.mjs'
 import { CARD_FILES, LIGHTER } from '../src/engine/image.mjs'
-import { launch, sleep } from './cdp.mjs'
+import { launch, sleep, tune } from './cdp.mjs'
 
 const PROMPTS = ['portrait of a red fox in the snow, soft morning light, wildlife photo', 'a small wooden cabin by a mountain lake at dawn, mist, landscape photo']
 
@@ -44,16 +44,16 @@ try {
   console.log('rodapé:', await js('document.querySelector(".foot").innerText.replace(/\\n/g, " | ")'))
   await sleep(1200) // arte do início assentada
   // O app abre na vitrine: cena em vídeo tocando, com ou sem histórico.
-  const firstScreen = await js('({ cena: !!document.querySelector(".hero .film"), resultado: !!document.querySelector(".result"), recentes: !!document.querySelector(".recent"), nome: document.title + " " + document.querySelector(".brand-name").innerText })')
+  const firstScreen = await js('({ cena: !!document.querySelector(".opening .depth"), resultado: !!document.querySelector(".result"), recentes: !!document.querySelector(".recent"), nome: document.title + " " + document.querySelector(".brand-name").innerText })')
   console.log('primeira tela:', JSON.stringify(firstScreen))
-  if (!firstScreen.cena || firstScreen.resultado || firstScreen.nome !== 'FramesUI FramesUI') throw new Error('O app deveria abrir na vitrine, com o nome FramesUI.')
+  if (!firstScreen.cena || firstScreen.resultado || firstScreen.nome !== 'FramesUI FramesUI') throw new Error('O app deveria abrir no Início, com o nome FramesUI.')
   await shot('01-inicio')
-  // Visual de estúdio: ícones próprios na lateral e nas abas, seis estilos com imagem larga e o nome embaixo, que sobem ao passar o mouse.
+  // Visual de estúdio: ícones próprios na lateral e nas abas, seis estilos em pé, com a imagem inteira e o nome por cima, que crescem ao passar o mouse.
   const look = await js(`(() => {
     const navIcons = [...document.querySelectorAll('.nav-item svg, .app > .top svg')]
     const cards = [...document.querySelectorAll('.cards .card')].map(c => c.getBoundingClientRect())
     const shots = [...document.querySelectorAll('.cards .card img')].map(i => i.getBoundingClientRect())
-    return { icones: navIcons.length, proprios: new Set(navIcons.filter(s => s.matches('.nav-icon')).map(s => s.dataset.icon)).size, cards: cards.length, largas: shots.filter(r => r.width > r.height).length, nomes: [...document.querySelectorAll('.cards .card b')].filter(b => b.innerText.trim()).length, transicao: (() => { document.documentElement.dataset.vt = 'page'; const n = getComputedStyle(document.querySelector('.work')).viewTransitionName; delete document.documentElement.dataset.vt; return n })() }
+    return { icones: navIcons.length, proprios: new Set(navIcons.filter(s => s.matches('.nav-icon')).map(s => s.dataset.icon)).size, cards: cards.length, altas: shots.filter(r => r.height > r.width).length, nomes: [...document.querySelectorAll('.cards .card b')].filter(b => b.innerText.trim()).length, transicao: (() => { document.documentElement.dataset.vt = 'page'; const n = getComputedStyle(document.querySelector('.work')).viewTransitionName; delete document.documentElement.dataset.vt; return n })() }
   })()`)
   await js(`document.querySelector('.starts').scrollIntoView({ block: 'center' })`)
   await sleep(500)
@@ -65,37 +65,13 @@ try {
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 })
   await js(`document.querySelector('.work').scrollTo(0, 0)`)
   console.log('visual:', JSON.stringify(look))
-  // 16 ícones próprios: 12 na lateral (Som e Modelos pagos entraram em 2026-12-23) e 4 nas abas.
-  if (look.proprios !== 16 || look.cards !== 6 || look.largas !== 6 || look.nomes !== 6 || !look.sobeNoHover || look.transicao !== 'work') throw new Error('Visual de estúdio incompleto (ícones, estilos ou transição).')
-  // Vitrine de abertura: as cenas andam sozinhas, pausam, trocam pelo traço e "Recriar" leva a descrição para o campo.
-  const scene = () => js('({ cena: document.querySelector(".credit b").innerText, tocando: [...document.querySelectorAll(".film")].some(v => !v.paused), largura: document.querySelector(".film").videoWidth })')
-  await js('document.querySelectorAll(".scenes button")[0].click()')
-  await sleep(800)
-  const firstScene = await scene()
-  await waitFor('a próxima cena', `document.querySelector('.credit b').innerText !== ${JSON.stringify(firstScene.cena)}`, 12)
-  // Voltar para a cena que acabou de passar também toca (o vídeo dela estava parado no fim).
-  await js('document.querySelectorAll(".scenes button")[0].click()')
-  await sleep(1500)
-  const again = await scene()
-  if (again.cena !== firstScene.cena || !again.tocando) throw new Error('Voltar para a cena anterior deveria tocar de novo.')
-  await js('document.querySelectorAll(".scenes button")[1].click()')
-  await sleep(1800)
-  await shot('47-vitrine-de-abertura')
-  await js('document.querySelector(".credit-play").click()')
-  await sleep(300)
-  const pausedScene = await scene()
-  await js('document.querySelector(".credit .btn").click()')
-  await sleep(200)
-  const recreated = await js('document.querySelector(".composer textarea").value')
-  const free = await js(`(() => { const box = s => document.querySelector(s).getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(document.querySelector('.hero p')); return Math.round(box('.credit').left - Math.max(range.getBoundingClientRect().right, box('.hero h2').left)) })()`)
-  console.log('vitrine:', JSON.stringify({ firstScene, pausedScene, folga: free }), '| recriar:', recreated.slice(0, 60))
-  if (!firstScene.tocando || firstScene.largura !== 1280 || pausedScene.tocando || !/silk/.test(recreated)) throw new Error('A vitrine deveria tocar, pausar e levar a descrição para o campo.')
-  if (free < 8) throw new Error('O texto da abertura encosta no crédito da cena.')
-  await js(`(() => { const t = document.querySelector('.composer textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ''); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  // 17 ícones próprios: 13 na lateral (com o Mais e o que mora nele) e 4 nas abas.
+  if (look.proprios !== 17 || look.cards !== 6 || look.altas !== 6 || look.nomes !== 6 || !look.sobeNoHover || look.transicao !== 'work') throw new Error('Visual de estúdio incompleto (ícones, estilos ou transição).')
+  // As cenas, a pausa, a ideia e os ajustes finos do Início têm a prova deles (verify:home).
   // Escolher um resultado tira a vitrine de cena.
   if (firstScreen.recentes) {
     await js('document.querySelector(".recent .grid button").click()')
-    await waitFor('resultado no lugar da vitrine', '!!document.querySelector(".result") && !document.querySelector(".film")', 10)
+    await waitFor('resultado no lugar da vitrine', '!!document.querySelector(".result") && !document.querySelector(".opening")', 10)
   }
   // Teclado: o primeiro Tab cai em "Pular para o campo de texto", e Enter leva ao campo.
   // Começa do topo da página, como ao abrir o app (o navegador lembra onde a navegação parou: foca o começo do app).
@@ -174,10 +150,9 @@ try {
   console.log('seed no campo:', seedField, '| botão copiar:', copyLabel)
   if (!seedField || copyLabel !== 'Imagem copiada') throw new Error('Ações do resultado não responderam (Usar configurações ou Copiar imagem).')
 
-  // Favoritar: o botão muda e a imagem aparece na lista da lateral (gravado em disco).
+  // Favoritar: o botão muda e a escolha fica gravada em disco.
   await clickResult('Favoritar')
-  await waitFor('favorito na lateral', '[...document.querySelectorAll(".result .btn")].some(b => b.innerText.includes("Favorita")) && !!document.querySelector(".side-list button")', 10)
-  console.log('favoritos na lateral:', await js('document.querySelectorAll(".side-list button").length'))
+  await waitFor('favorito gravado', '[...document.querySelectorAll(".result .btn")].some(b => b.innerText.includes("Favorita") && b.getAttribute("aria-pressed") === "true") && window.api.history().then(h => h.some(e => e.fav && document.querySelector(".result img").src.endsWith(encodeURIComponent(e.file))))', 10)
 
   // Variação: mesmas configurações, seed nova, imagem nova.
   const beforeVar = await js('document.querySelector(".result img").src')
@@ -520,13 +495,13 @@ try {
     if (await js(`[...document.querySelectorAll('.recent .grid button')].some(b => b.querySelector('img')?.src.endsWith(${src}))`)) {
       return js(`[...document.querySelectorAll('.recent .grid button')].find(b => b.querySelector('img')?.src.endsWith(${src})).click()`)
     }
-    await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Histórico'); if (!b) throw new Error('Item da lateral sumiu: Histórico'); b.click() })()`)
+    await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === 'Histórico'); if (!b) throw new Error('Item da lateral sumiu: Histórico'); b.click() })()`)
     await waitFor('resultado no Histórico', `[...document.querySelectorAll('.page.gallery .tiles button')].some(b => b.querySelector('img')?.src.endsWith(${src}))`, 10)
     await js(`[...document.querySelectorAll('.page.gallery .tiles button')].find(b => b.querySelector('img')?.src.endsWith(${src})).click()`)
   }
   // Nos Recentes, ou no Histórico (os resultados das ferramentas podem ter tomado os Recentes).
   if (await js(`![...document.querySelectorAll('.recent .grid button')].some(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? ''))`)) {
-    await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Histórico'); if (!b) throw new Error('Item da lateral sumiu: Histórico'); b.click() })()`)
+    await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === 'Histórico'); if (!b) throw new Error('Item da lateral sumiu: Histórico'); b.click() })()`)
     await waitFor('imagem gerada no Histórico', String.raw`[...document.querySelectorAll('.page.gallery .tiles button')].some(b => /Frames_\d+_\.png$/.test(b.querySelector('img')?.src ?? ''))`, 10)
     await js(`[...document.querySelectorAll('.page.gallery .tiles button')].find(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? '')).click()`)
   } else await js(`[...document.querySelectorAll('.recent .grid button')].find(b => /Frames_\\d+_\\.png$/.test(b.querySelector('img')?.src ?? '')).click()`)
@@ -654,6 +629,7 @@ try {
       return s.value
     })()`)
   await waitFor('modelos atuais no seletor', `[...document.querySelectorAll("${MODEL_SELECT} option")].some(o => o.value.startsWith("tpl:"))`, 60)
+  await tune(js) // o resultado foi para a Lixeira e a tela voltou ao Início
   const checkpoint = await js(`document.querySelector("${MODEL_SELECT}").value`)
   console.log('seletor:', await js(`[...document.querySelectorAll("${MODEL_SELECT} option")].map(o => o.innerText).join(" | ")`))
   if (await js(`[...document.querySelectorAll("${MODEL_SELECT} option")].some(o => /ltx/i.test(o.value))`)) throw new Error('Modelo de vídeo (LTX) apareceu no seletor da aba Imagem.')
@@ -837,7 +813,7 @@ try {
 
   // Ajustes: Economia religa o motor no modo fp8 e gera; depois volta para Automático.
   const memoryText = '(document.querySelector(".settings [role=status]")?.innerText ?? "")'
-  await js('[...document.querySelectorAll(".nav-item")].find(b => b.innerText.includes("Ajustes")).click()')
+  await js('[...document.querySelectorAll(".nav-item")].find(b => b.textContent.includes("Ajustes")).click()')
   await waitFor('tela de Ajustes', '!!document.querySelector(".settings .modes")', 10)
   // A memória de vídeo fica na aba Desempenho; a placa, no cartão "Este computador".
   await js(`(() => { const t = document.querySelector('.settings [data-tab=performance]'); if (!t) throw new Error('Aba Desempenho dos Ajustes sumiu'); t.click() })()`)
@@ -872,7 +848,7 @@ try {
     await shot(pick === checkpoint ? '29-economia-resultado' : '31-economia-z-image')
   }
   await choose(checkpoint)
-  await js('[...document.querySelectorAll(".nav-item")].find(b => b.innerText.includes("Ajustes")).click()')
+  await js('[...document.querySelectorAll(".nav-item")].find(b => b.textContent.includes("Ajustes")).click()')
   await waitFor('tela de Ajustes', '!!document.querySelector(".settings .modes")', 10)
   await js('[...document.querySelectorAll(".modes button")].find(b => b.innerText.startsWith("Automático")).click()')
   await waitFor('motor de volta no Automático', `${memoryText}.includes("escolhido para a placa")`, 600)
@@ -906,7 +882,7 @@ try {
   if (await js('!!document.querySelector(".result img")')) throw new Error('A imagem da aba Imagem apareceu na aba Vídeo.')
   await shot('04-video')
   // Lateral pelo texto do item (pela posição, um item novo no menu trocava as telas sem o teste perceber).
-  const nav = text => js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === ${JSON.stringify(text)}); if (!b) throw new Error('Item da lateral sumiu: ${text}'); b.click() })()`)
+  const nav = text => js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === ${JSON.stringify(text)}); if (!b) throw new Error('Item da lateral sumiu: ${text}'); b.click() })()`)
   await nav('Histórico')
   await waitFor('página Histórico', '/Histórico/.test(document.querySelector(".page > header h1")?.innerText ?? "")', 10)
   await sleep(600)
@@ -977,6 +953,7 @@ try {
   console.log('Wan 2.2 5B no PC:', wanReady)
   if (wanReady) {
     // Modelo instalado: gera um vídeo curto de verdade (Rascunho, 2 s).
+    await tune(js)
     await js(`(() => {
       const t = document.querySelector('.composer textarea')
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, 'a red fox walking through fresh snow in a pine forest, soft morning light, slow tracking shot')
@@ -1398,7 +1375,7 @@ try {
   await sleep(600)
   await js(`(() => {
     const recent = document.querySelector('.recent .grid button')
-    const agent = [...document.querySelectorAll('.nav-item')].find(b => b.innerText.trim() === 'Agente')
+    const agent = [...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === 'Agente')
     if (!recent || !agent) throw new Error('Recentes ou o item Agente da lateral sumiram')
     recent.click()
     agent.click()
