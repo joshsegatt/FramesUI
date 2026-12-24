@@ -281,9 +281,13 @@ try {
       await js(`${button(tr('Open in Workflow'))}.click()`)
       await waitFor('nós', 'document.querySelectorAll(".react-flow__node").length > 4', 60)
       await sleep(2000)
-      // Só a aba deste fluxo: o perfil das provas guarda as de antes.
-      while (await js('(() => { const b = document.querySelector(".flow-tab:not([data-on]) .flow-tab-close"); b?.click(); return !!b })()')) await sleep(200)
-      await waitFor('uma aba só', 'document.querySelectorAll(".flow-tab").length === 1', 10)
+      // Só a aba deste fluxo: o perfil das provas guarda as de antes. Uma por vez, e a que tem mudança pergunta antes de fechar.
+      for (let left = await js('document.querySelectorAll(".flow-tab").length'); left > 1; left--) {
+        await js('document.querySelector(".flow-tab:not([data-on]) .flow-tab-close").click()')
+        await sleep(200)
+        await js('document.querySelector(".confirm-box[open] .btn.danger")?.click()')
+        await waitFor('aba fechada', `document.querySelectorAll('.flow-tab').length === ${left - 1}`, 10)
+      }
       await js('[...document.querySelectorAll(".flow-zoom button")].at(-1).click()')
       await sleep(5000)
       await still('editor')
