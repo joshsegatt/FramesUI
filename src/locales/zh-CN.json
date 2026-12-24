@@ -1982,5 +1982,7 @@
   "Redo the ending": "重做结尾",
   "The shot is filmed from its first frame to this picture.": "镜头会从第一帧拍到这个画面。",
   "Director: end of shot {0}": "导演：镜头 {0} 的结尾",
-  "Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).": "你的电脑可以用更好的模型拍摄这个工作室：真正的动作、稳定的服装，每个镜头约 3 分钟（{0}）。"
+  "Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).": "你的电脑可以用更好的模型拍摄这个工作室：真正的动作、稳定的服装，每个镜头约 3 分钟（{0}）。",
+  "Updating the engine": "正在更新引擎",
+  "Your images, settings and models stay as they are. It can be a download of a few GB.": "你的图片、设置和模型保持不变。可能需要下载几 GB 的内容。"
 }

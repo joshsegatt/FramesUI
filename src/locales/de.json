@@ -2025,5 +2025,7 @@
   "Redo the ending": "Ende neu machen",
   "The shot is filmed from its first frame to this picture.": "Die Einstellung wird vom ersten Bild bis zu diesem gefilmt.",
   "Director: end of shot {0}": "Regie: Ende von Einstellung {0}",
-  "Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).": "Ihr Computer kann dieses Studio mit einem besseren Modell filmen: echte Action und gleichbleibende Kleidung, in etwa 3 Minuten pro Einstellung ({0})."
+  "Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).": "Ihr Computer kann dieses Studio mit einem besseren Modell filmen: echte Action und gleichbleibende Kleidung, in etwa 3 Minuten pro Einstellung ({0}).",
+  "Updating the engine": "Engine wird aktualisiert",
+  "Your images, settings and models stay as they are. It can be a download of a few GB.": "Deine Bilder, Einstellungen und Modelle bleiben, wie sie sind. Der Download kann ein paar GB groß sein."
 }

@@ -2025,5 +2025,7 @@
   "Redo the ending": "Rehacer el final",
   "The shot is filmed from its first frame to this picture.": "El plano se filma desde su primer fotograma hasta esta imagen.",
   "Director: end of shot {0}": "Director: final del plano {0}",
-  "Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).": "Tu ordenador puede filmar este estudio con un modelo mejor: acción de verdad y ropa estable, en unos 3 minutos por plano ({0})."
+  "Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).": "Tu ordenador puede filmar este estudio con un modelo mejor: acción de verdad y ropa estable, en unos 3 minutos por plano ({0}).",
+  "Updating the engine": "Actualizando el motor",
+  "Your images, settings and models stay as they are. It can be a download of a few GB.": "Tus imágenes, ajustes y modelos se quedan como están. Pueden ser unos pocos GB de descarga."
 }

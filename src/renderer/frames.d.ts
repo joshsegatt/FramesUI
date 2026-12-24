@@ -896,7 +896,7 @@ declare global {
       /** Copia o texto pelo processo principal (a página não tem permissão de área de transferência). */
       copyText(text: string): Promise<void>
       openModelsFolder(kind: 'checkpoints' | 'loras'): Promise<void>
-      onPhase(cb: (phase: 'installing' | 'starting') => void): Unsubscribe
+      onPhase(cb: (phase: 'installing' | 'updating' | 'starting') => void): Unsubscribe
       /** O motor ligou de novo sem alguma extensão. */
       onBootInfo(cb: (info: BootInfo) => void): Unsubscribe
       /** Passo da primeira instalação (1 a 4). */

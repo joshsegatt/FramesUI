@@ -63,6 +63,8 @@ fail(seeded.length >= 3, 'A prova precisa de 3 imagens no Histórico deste PC.')
 for (const e of seeded) copyFileSync(path.join(real, 'data', 'output', e.file), path.join(data, 'output', e.file))
 writeFileSync(path.join(data, 'frames-history.json'), JSON.stringify(seeded))
 
+const TEXTS = ['pt-BR', 'es', 'fr', 'de', 'ru', 'zh-CN', 'ja'].map(l => JSON.parse(readFileSync(`src/locales/${l}.json`, 'utf8'))).map(t => [t['Updating the engine'], t['Your images, settings and models stay as they are. It can be a download of a few GB.']])
+
 /** @type {any} */
 let app
 /** Abre o app, espera o motor e devolve o que o log ganhou. @param {string} what */
@@ -120,6 +122,14 @@ try {
     fail(i < 600, `A atualização não começou. Log: ${logText().slice(mark).slice(-600)}`)
     await sleep(200)
   }
+  const screen = await app.js('document.body.innerText')
+  fail(/Atualizando o motor/.test(screen) && /continuam como estão/.test(screen) && !/Instalando o motor|primeira vez/.test(screen), `A tela deveria dizer que atualiza o motor: ${screen.slice(-400)}`)
+  fail(/Passo \d de 4/.test(screen), 'A tela da atualização não mostra o passo.')
+  // O texto nos 7 idiomas traduzidos, na janela mínima: nada cortado nem para fora.
+  await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
+  const wide = await app.js(`(() => { const h = [...document.querySelectorAll('h1')].find(e => /Atualizando/.test(e.innerText)); const p = h.nextElementSibling; const bad = []; for (const [t, s] of ${JSON.stringify(TEXTS)}) { h.textContent = t; p.textContent = s; for (const e of [h, p]) { const r = e.getBoundingClientRect(); if (e.scrollWidth > e.clientWidth + 1 || r.left < 0 || r.right > innerWidth) bad.push(e.innerText) } } h.textContent = ${JSON.stringify(TEXTS[0][0])}; return bad })()`)
+  fail(!wide.length, `Texto cortado: ${wide.join(' | ')}`)
+  await app.cdp('Emulation.clearDeviceMetricsOverride')
   await app.shot('195-atualizando-motor')
   execFileSync('taskkill', ['/PID', String(app.pid), '/T', '/F'], { stdio: 'ignore' })
   app.close()

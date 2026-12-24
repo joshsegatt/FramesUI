@@ -2111,5 +2111,7 @@
   "Redo the ending": "Переделать конец",
   "The shot is filmed from its first frame to this picture.": "План снимается от первого кадра до этой картинки.",
   "Director: end of shot {0}": "Режиссёр: конец плана {0}",
-  "Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).": "Ваш компьютер может снимать эту студию моделью получше: настоящее действие и неизменная одежда, около 3 минут на план ({0})."
+  "Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).": "Ваш компьютер может снимать эту студию моделью получше: настоящее действие и неизменная одежда, около 3 минут на план ({0}).",
+  "Updating the engine": "Обновление движка",
+  "Your images, settings and models stay as they are. It can be a download of a few GB.": "Ваши изображения, настройки и модели останутся как есть. Возможно, потребуется скачать несколько ГБ."
 }

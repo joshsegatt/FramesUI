@@ -1982,5 +1982,7 @@
   "Redo the ending": "終わりを作り直す",
   "The shot is filmed from its first frame to this picture.": "ショットは最初のフレームからこの絵まで撮影されます。",
   "Director: end of shot {0}": "監督：ショット {0} の終わり",
-  "Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).": "お使いのパソコンでは、より良いモデルでこのスタジオを撮影できます。本物のアクションと崩れない服装で、1 ショット約 3 分です（{0}）。"
+  "Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).": "お使いのパソコンでは、より良いモデルでこのスタジオを撮影できます。本物のアクションと崩れない服装で、1 ショット約 3 分です（{0}）。",
+  "Updating the engine": "エンジンを更新中",
+  "Your images, settings and models stay as they are. It can be a download of a few GB.": "画像、設定、モデルはそのまま残ります。数 GB のダウンロードになることがあります。"
 }
