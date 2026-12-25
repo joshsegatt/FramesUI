@@ -162,3 +162,18 @@ export function withStory(answer, plan, lang) {
     return plan
   }
 }
+
+/**
+ * A etapa que o filme aceita agora: a pedida, ou a de antes quando falta o que ela usa. Entre uma parada e o sim, a pessoa pode ter
+ * mudado o visual ou o elenco no Studio; filmar sem o primeiro quadro não fazia nada, e a conversa ficava na mesma parada.
+ * @param {{ plan: Pick<import('./director.mjs').FilmPlan, 'cast' | 'places' | 'shots'>, sheets: Record<string, string>, frames: (string | null)[], clips: (string | null)[] }} doc
+ * @param {'cast' | 'board' | 'shoot'} what @param {(file: string | null | undefined) => boolean} has o arquivo ainda existe
+ * @returns {'cast' | 'board' | 'shoot'}
+ */
+export function stageFor(doc, what, has) {
+  const { cast, places, shots } = doc.plan
+  // Plano já filmado não precisa mais do quadro, e o que continua do anterior nasce do vídeo dele.
+  const drawn = shots.every((_, i) => has(doc.clips[i]) || (i > 0 && shots[i - 1].after === 'continue') || has(doc.frames[i]))
+  if (what === 'cast' || (what === 'shoot' && drawn)) return what
+  return [...cast, ...places].every(m => has(doc.sheets[m.id])) ? 'board' : 'cast'
+}

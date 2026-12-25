@@ -6,7 +6,7 @@
 import { ArrowClockwiseIcon, CheckIcon, FilmSlateIcon, PencilSimpleIcon, SparkleIcon, StopIcon, WarningIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { editShot, filmsHere, MAX_FILM } from '../engine/director.mjs'
-import { changedIdea, filmIdea, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
+import { changedIdea, filmIdea, stageFor, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
 import { num, tr, trn } from '../i18n.mjs'
 import { spent } from './AgentParts'
 import { continues, docNow, filmRunner, filmStep, isStopped, loadFilm, message, newSeed, patch as patchFilm, putFilm, subscribe, watchOrders, type FilmDeps } from './film'
@@ -186,7 +186,12 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
       if (!film.id) return once(turn.id, () => write(turn.id, film, auto))
       const again = turn.state !== 'ready' && film.stage !== 'script'
       const what = again || film.stage === 'shoot' ? (film.stage as Making) : NEXT[film.stage]
-      return once(turn.id, () => make(turn.id, film, what, auto))
+      return once(turn.id, async () => {
+        // O filme pode ter mudado no Studio desde a parada (outro visual tira as folhas e os quadros): vale o que ele tem agora.
+        const doc = await loadFilm(film.id!).catch(() => null)
+        const { has } = filmRunner({ ...deps, onError: () => {} })
+        await make(turn.id, film, doc ? stageFor(doc, what, has) : what, auto)
+      })
     },
     /** Refaz uma folha (o id dela) ou o primeiro quadro de um plano (o número dele), e volta à mesma parada. */
     redo: (turn: string, film: FilmTalk, which: string | number) => once(turn, async () => {

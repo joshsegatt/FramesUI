@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { MAX_FILM, MIN_FILM } from '../src/engine/director.mjs'
-import { changedIdea, CHAT_STUDIOS, filmAsk, filmIdea, filmSystem, foreignStory, maybeFilm, PLAIN_START, readFilmStart, storyPrompt, withStory } from '../src/engine/filmchat.mjs'
+import { LOOK_KEYS, MAX_FILM, MIN_FILM, restyle } from '../src/engine/director.mjs'
+import { changedIdea, CHAT_STUDIOS, filmAsk, filmIdea, filmSystem, foreignStory, maybeFilm, PLAIN_START, readFilmStart, stageFor, storyPrompt, withStory } from '../src/engine/filmchat.mjs'
 import { studioOf } from '../src/engine/studios.mjs'
 
 const { cases } = JSON.parse(readFileSync(new URL('./agent-evals/film-cases.json', import.meta.url), 'utf8'))
@@ -128,4 +128,22 @@ test('a conversa e a mesa usam a mesma condução, e nenhum caminho novo gasta s
   assert.equal(film.match(/directorCloud\(/g)?.length, 1)
   assert.doesNotMatch(chat + desk, /directorCloud\(/)
   assert.ok(film.indexOf('if (paid.length && !(await agree(start, paid))) return') > 0)
+})
+
+test('stageFor: o filme mudou no Studio entre a parada e o sim, e a conversa volta à etapa que falta', () => {
+  const shot = (/** @type {string} */ after) => ({ seconds: 3, size: 'wide', camera: 'static', place: 'p1', cast: ['c1'], action: 'Ana runs', beat: '', after })
+  const doc = /** @type {any} */ ({
+    plan: { title: 'x', logline: 'x', genre: 'drama', look: 'old look', cast: [{ id: 'c1', name: 'Ana', look: 'a woman' }], places: [{ id: 'p1', name: 'Rua', look: 'a street' }], shots: [shot('continue'), shot('cut'), shot('cut')] },
+    sheets: { c1: 'ana.png', p1: 'rua.png' }, frames: ['1.png', null, '3.png'], clips: [null, null, null], odd: [null, null, null],
+  })
+  const has = (/** @type {any} */ f) => !!f
+  assert.equal(stageFor(doc, 'shoot', has), 'shoot', 'storyboard inteiro; o plano que continua não tem quadro próprio')
+  // O caso do erro: aprovar o storyboard depois de trocar o visual no Studio.
+  const other = restyle(doc, LOOK_KEYS[0])
+  assert.equal(stageFor(other, 'shoot', has), 'cast')
+  assert.equal(stageFor(other, 'board', has), 'cast', 'e na parada do elenco')
+  assert.equal(stageFor({ ...doc, frames: ['1.png', null, null] }, 'shoot', has), 'board', 'só um quadro saiu: o elenco fica')
+  assert.equal(stageFor(doc, 'shoot', f => !!f && f !== '3.png'), 'board', 'o quadro foi apagado do Histórico')
+  assert.equal(stageFor({ ...doc, frames: [null, null, null], sheets: {}, clips: ['a', 'b', 'c'] }, 'shoot', has), 'shoot', 'tudo filmado: só falta montar')
+  assert.equal(stageFor(doc, 'cast', has), 'cast')
 })

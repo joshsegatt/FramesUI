@@ -242,6 +242,32 @@ try {
   await sleep(500)
   await app.shot('244-filme-storyboard')
 
+  // 5b. O visual trocado no Studio durante a parada tira as folhas e os quadros: aprovar aqui refaz o elenco e o storyboard, em vez de
+  // tentar filmar sem quadro nenhum e ficar na mesma parada (achado na revisão do PR 108).
+  const painted = d
+  await click('[data-studio-open]')
+  await waitFor('mesa para trocar o visual', `document.querySelectorAll('.desk-shots > li').length === ${d.plan.shots.length}`, 15)
+  await js(`document.querySelector('.desk-total').click()`)
+  await js(`[...document.querySelectorAll('.desk-panel .studio-chip')].find(b => /Visual/.test(b.innerText)).click()`)
+  await waitFor('visuais', `document.querySelectorAll('.studio-picker[open] .studio-tile').length > 2`, 5)
+  await js(`[...document.querySelectorAll('.studio-picker[open] .studio-tile')].find(b => /Noir/.test(b.innerText)).click()`)
+  await waitFor('pergunta da troca', `!!document.querySelector('.studio-picker-confirm')`, 5)
+  await js(`[...document.querySelectorAll('.studio-picker-confirm .btn')].find(b => /Trocar o visual/.test(b.innerText)).click()`)
+  await sleep(1500) // a tela grava meio segundo depois
+  d = await film()
+  fail(d.plan.look !== painted.plan.look && !Object.keys(d.sheets).length && d.frames.every((/** @type {any} */ x) => !x), 'O visual novo deveria ter tirado as folhas e os quadros.')
+  await toAgent()
+  await until('a parada do storyboard continua', 'ready', 'board', 15)
+  await click('[data-go=board]')
+  await until('de volta ao elenco', 'running', 'cast', 10)
+  await until('elenco no visual novo', 'ready', 'cast', 400)
+  await click('[data-go=cast]')
+  await until('storyboard no visual novo', 'ready', 'board', 900)
+  d = await film()
+  fail(members.every(m => d.sheets[m.id]) && d.plan.shots.every((/** @type {any} */ _, /** @type {number} */ i) => d.frames[i] || d.plan.shots[i - 1]?.after === 'continue'), 'Depois do visual novo, falta folha ou quadro.')
+  fail(!history().some((/** @type {any} */ e) => e.kind === 'video'), 'Um vídeo foi feito sem o storyboard aprovado.')
+  console.log('visual trocado no Studio: a conversa refez o elenco e o storyboard')
+
   // 6. Quem filma: sem conta, só este computador; com ela, o preço antes.
   await click('.agent-film-crew .studio-chip')
   await waitFor('quem filma', `!!document.querySelector('.studio-crew[open]')`, 5)
