@@ -131,6 +131,14 @@ const until = async (/** @type {string} */ what, /** @type {string} */ state, /*
 }
 const films = () => js('window.api.films()')
 const film = async () => (await films())[0]
+/** O filme montado, já no disco: a tela grava meio segundo depois de ficar pronto, e lido antes disso ele vinha sem o arquivo. */
+const finished = async (/** @type {string} */ not = '') => {
+  for (const end = Date.now() + 8000; ; await sleep(250)) {
+    const d = (await films()).find((/** @type {any} */ f) => f.id !== not)
+    if (d?.film) return d
+    if (Date.now() > end) throw new Error('O filme montado não foi gravado no disco.')
+  }
+}
 const setLang = async (/** @type {string} */ lang) => {
   await js(`window.api.setLang(${JSON.stringify(lang)})`)
   await js('location.reload()')
@@ -314,7 +322,7 @@ try {
     if (Date.now() > until6) throw new Error('O filme pago não ficou pronto.')
     await sleep(700)
   }
-  d = await film()
+  d = await finished()
   const paid = history().filter((/** @type {any} */ e) => e.tool === 'cloud')
   fail(s.videos.length === d.plan.shots.length && paid.length === d.plan.shots.length, `Pedidos ${s.videos.length}, no Histórico ${paid.length}, planos ${d.plan.shots.length}.`)
   fail(new Set(d.clips).size === d.plan.shots.length && existsSync(path.join(data, 'output', d.film)), 'Cada plano deveria ter o vídeo dele, e o filme estar no disco.')
@@ -348,7 +356,7 @@ try {
       if (Date.now() - t0 > 2_400_000) throw new Error('O filme na placa passou de 40 minutos.')
       await sleep(1000)
     }
-    const mine = (await films()).find((/** @type {any} */ f) => f.id !== plain)
+    const mine = await finished(plain)
     fail(mine && mine.clips.every(Boolean) && mine.plan.shots.every((/** @type {any} */ x) => !x.by), 'O filme da placa não ficou inteiro.')
     fail(s.videos.length === d.plan.shots.length, 'O modo sem perguntar gastou num modelo pago.')
     const file = path.join(data, 'output', mine.film)

@@ -1,0 +1,251 @@
+[
+ {
+  "name": "pickup",
+  "cast": [
+   [
+    "Tina",
+    "a farmer in her fifties",
+    "denim jacket"
+   ]
+  ],
+  "place": "a dirt road between corn fields",
+  "shots": [
+   {
+    "action": "a blue pickup truck crashes through the wooden fence and corn flies over the hood",
+    "cast": [],
+    "need": "inside|steering|on board"
+   },
+   {
+    "action": "Tina kicks the broken fence and laughs"
+   }
+  ]
+ },
+ {
+  "name": "freediver",
+  "cast": [
+   [
+    "Hugo",
+    "a scuba diver in his fifties",
+    "yellow wetsuit"
+   ]
+  ],
+  "place": "a coral wall dropping into deep blue water",
+  "shots": [
+   {
+    "action": "Hugo swims face to face with a huge whale and its eye opens",
+    "need": "regulator"
+   }
+  ]
+ },
+ {
+  "name": "astronaut",
+  "cast": [
+   [
+    "Zoe",
+    "a woman astronaut",
+    "white spacesuit"
+   ]
+  ],
+  "place": "open space above the Earth, a broken satellite",
+  "shots": [
+   {
+    "action": "Zoe grabs the satellite as its solar panel snaps and spins past her",
+    "need": "helmet"
+   },
+   {
+    "action": "Zoe looks at her own reflection and starts to cry",
+    "need": "helmet"
+   }
+  ]
+ },
+ {
+  "name": "speedboat",
+  "cast": [],
+  "place": "a wide river between cliffs",
+  "shots": [
+   {
+    "action": "a white speedboat flies over a wave and slams down in spray",
+    "cast": [],
+    "need": "inside|steering|on board"
+   }
+  ]
+ },
+ {
+  "name": "mountain",
+  "cast": [
+   [
+    "Emil",
+    "a climber in his forties",
+    "blue down jacket"
+   ]
+  ],
+  "place": "a sheer granite cliff over a valley",
+  "shots": [
+   {
+    "action": "Emil hangs from the overhang and reaches for the last hold",
+    "need": "rope|harness"
+   }
+  ]
+ },
+ {
+  "name": "tank",
+  "cast": [
+   [
+    "Ray",
+    "a boy of nine",
+    "striped shirt"
+   ]
+  ],
+  "place": "the dark hall of an aquarium with a wall of glass, sharks behind it",
+  "shots": [
+   {
+    "action": "Ray presses both hands on the glass and a shark turns toward him"
+   }
+  ]
+ },
+ {
+  "name": "rain",
+  "cast": [
+   [
+    "Lia",
+    "a dancer in her twenties",
+    "red dress"
+   ]
+  ],
+  "place": "a flooded street in heavy rain",
+  "shots": [
+   {
+    "action": "Lia spins and kicks a wall of water into the light"
+   },
+   {
+    "action": "Lia falls on her back into the water and laughs"
+   }
+  ]
+ },
+ {
+  "name": "ghostship",
+  "cast": [],
+  "place": "a foggy black sea",
+  "shots": [
+   {
+    "action": "a haunted wooden ship with nobody on board glides out of the fog by itself",
+    "cast": []
+   }
+  ]
+ },
+ {
+  "name": "truckkid",
+  "cast": [
+   [
+    "Noah",
+    "a boy of six",
+    "green pajamas"
+   ]
+  ],
+  "place": "a bedroom floor covered in toys",
+  "shots": [
+   {
+    "action": "a red toy truck rolls across the floor and knocks down a tower of blocks",
+    "cast": []
+   }
+  ]
+ },
+ {
+  "name": "superhero",
+  "cast": [
+   [
+    "Vega",
+    "a flying superhero in her thirties",
+    "silver suit and cape"
+   ]
+  ],
+  "place": "the sky above a burning city",
+  "shots": [
+   {
+    "action": "Vega bursts through a cloud and catches a falling helicopter"
+   }
+  ]
+ },
+ {
+  "name": "fireman",
+  "cast": [
+   [
+    "Omar",
+    "a firefighter in his thirties",
+    "yellow fire coat, helmet"
+   ]
+  ],
+  "place": "a burning house full of thick black smoke",
+  "shots": [
+   {
+    "action": "Omar crawls through the corridor and pulls a child out of the smoke",
+    "need": "mask"
+   }
+  ]
+ },
+ {
+  "name": "blacksmith",
+  "cast": [
+   [
+    "Greta",
+    "a blacksmith in her forties",
+    "leather apron"
+   ]
+  ],
+  "place": "a dark forge",
+  "shots": [
+   {
+    "action": "Greta hammers glowing steel and sparks burst around her"
+   }
+  ]
+ },
+ {
+  "name": "cyclist",
+  "cast": [
+   [
+    "Pia",
+    "a cyclist in her twenties",
+    "green jersey, helmet"
+   ]
+  ],
+  "place": "a mountain road at dawn",
+  "shots": [
+   {
+    "action": "Pia races down the bend and gravel sprays from the wheels of her bicycle",
+    "need": "handlebars"
+   }
+  ]
+ },
+ {
+  "name": "octopus",
+  "cast": [
+   [
+    "Otto",
+    "an old octopus with a missing arm",
+    "orange skin"
+   ]
+  ],
+  "place": "a sunken treasure chamber under water",
+  "shots": [
+   {
+    "action": "Otto opens a chest and gold coins float up"
+   }
+  ]
+ },
+ {
+  "name": "school",
+  "cast": [
+   [
+    "Ms. Lee",
+    "a teacher in her forties",
+    "grey dress"
+   ]
+  ],
+  "place": "a classroom full of sunlight",
+  "shots": [
+   {
+    "action": "Ms. Lee drops a glass globe and it shatters on the floor"
+   }
+  ]
+ }
+]

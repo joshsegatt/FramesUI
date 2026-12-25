@@ -54,6 +54,7 @@ import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-templates.mjs'
+import { checkSensePrompt, checkSenseSystem, readSense, readSenseCheck, sensePrompt, senseSystem } from './engine/sense.mjs'
 import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, finishStill, polishText, castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
 import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { zipStore } from './engine/zip.mjs'
@@ -3660,6 +3661,30 @@ createAction(
   },
 )
 
+// O que cada plano precisa mostrar para a cena ser possível (sense.mjs): perguntado antes de desenhar, com o roteiro como está agora.
+// Sem modelo ou sem resposta que sirva: null, e o filme segue sem a lista.
+action(
+  'frames:director-sense',
+  { name: 'director.sense', description: 'What each shot of a film must show to be physically possible (breathing gear under water, a driver in a moving car), asked to the local text model.', risk: 'read', ui: true, args: ['...'], input: obj({ plan: anyObject }, ['plan']) },
+  async ({ plan: raw }) => {
+    await boot()
+    const brain = await textBrain('director')
+    if (!brain) return null
+    const plan = await filmPlan(raw, null)
+    const job = track(`director:sense:${randomUUID()}`)
+    try {
+      const needs = readSense(await askBrain(brain, senseSystem, sensePrompt(plan), { max: 900, job }), plan)
+      writeLog(`Director: ${needs ? `${needs.filter(n => n.length).length} of ${needs.length} shots need something in sight` : 'the list of what each shot needs was unread'} (${brain.label}).`)
+      return needs
+    } catch (err) {
+      if (job.signal.aborted) throw new Error(tr('Canceled.'))
+      throw err
+    } finally {
+      job.done()
+    }
+  },
+)
+
 // Conferência do plano: o modelo que vê compara o primeiro quadro com a folha de cada personagem e com a imagem do lugar, ou (clip)
 // o último quadro do vídeo com a imagem do lugar: o Wan levava a pessoa a outro lugar no meio do plano. Sem modelo que vê ou sem
 // nada para comparar: null. Reprovado: { ok: false, why, place } (place: o que reprovou foi o lugar).
@@ -3692,18 +3717,25 @@ action(
     const seen = clip ? { file: clip.file, frame: LAST_FRAME, mp: 0.5 } : { file: filmEntry(input.frame, 'image').file, mp: 0.5 }
     const photo = usual && !clip && shot.product && input?.product ? productPhoto(input.product) : null
     const gone = usual && !!clip && mustStay(plan, shot)
-    if (!cast.length && !place && !photo && !gone && (clip || !shot.cast.length)) return null
+    const needs = clip ? [] : input?.end === true ? (shot.needs ?? []).filter(x => shot.cast.some(id => x.startsWith(plan.cast.find(c => c.id === id)?.name ?? '\0'))) : (shot.needs ?? [])
+    if (!cast.length && !place && !photo && !gone && !needs.length && (clip || !shot.cast.length)) return null
     let faults = 0
     /** @type {import('./engine/director.mjs').Flaw[]} */
     let flaws = []
     const job = track(`director:check:${randomUUID()}`)
     try {
-      /** @type {{ ok: boolean, why: string, place?: boolean, product?: boolean, gone?: boolean } | null} */
+      /** @type {{ ok: boolean, why: string, place?: boolean, product?: boolean, gone?: boolean, sense?: boolean } | null} */
       let read = null
       if (!clip && shot.cast.length) {
         flaws = readFlawsCheck(await askBrain(sharp, checkFlawsSystem, checkFlawsPrompt, { images: [{ ...seen, mp: 1 }], max: 120, job }), plan, shot) ?? []
         faults += flaws.length
         read = { ok: !flaws.length, why: '' }
+      }
+      // Falta o que torna a cena possível (o motorista, a máscara): vem antes das outras, é o erro que mais se vê.
+      if (needs.length) {
+        const missing = readSenseCheck(await askBrain(sharp, checkSenseSystem, checkSensePrompt(needs), { images: [{ ...seen, mp: 1 }], max: 160, job }), needs)
+        if (missing?.length) faults += missing.length
+        if (missing && read?.ok !== false) read = missing.length ? { ok: false, why: missing.join('; ').slice(0, 160), sense: true } : (read ?? { ok: true, why: '' })
       }
       if (usual && gone) {
         const look = async (/** @type {number} */ frame) => readStaysCheck(await askBrain(usual, checkStaysSystem, checkStaysPrompt, { images: [{ ...seen, frame }], max: 80, job }))
@@ -3729,7 +3761,7 @@ action(
         if (where && !where.ok) faults++
         if (where && read?.ok !== false) read = where.ok ? (read ?? where) : { ...where, place: true }
       }
-      writeLog(`Director: shot ${n + 1} ${clip ? 'video' : 'frame'} checked: ${read ? (read.ok ? 'ok' : `off (${flaws.length ? `${flaws.join(', ')}` : ''}${read.place ? 'place: ' : read.product ? 'product: ' : read.gone ? 'nobody at the end: ' : ''}${read.why})`) : 'unread'} (${sharp.label}).`)
+      writeLog(`Director: shot ${n + 1} ${clip ? 'video' : 'frame'} checked: ${read ? (read.ok ? 'ok' : `off (${flaws.length ? `${flaws.join(', ')}` : ''}${read.place ? 'place: ' : read.product ? 'product: ' : read.gone ? 'nobody at the end: ' : read.sense ? 'missing: ' : ''}${read.why})`) : 'unread'} (${sharp.label}).`)
       return read && { ...read, faults, flaws }
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))

@@ -236,7 +236,9 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     patch(doc.id, x => {
       const sheets = { ...x.sheets }
       delete sheets[id]
-      return { ...x, sheets, plan: { ...x.plan, [kind]: x.plan[kind].map(m => (m.id === id ? { ...m, ...change, ...(change.traits ? { traits: { ...m.traits, ...change.traits } } : {}) } : m)) } }
+      // Quem é e onde está decidem o que a cena precisa mostrar (needs): com outro texto, a pergunta é feita de novo.
+      const shots = 'look' in change || 'name' in change || change.traits?.outfit !== undefined ? x.plan.shots.map(s => ({ ...s, needs: undefined })) : x.plan.shots
+      return { ...x, sheets, plan: { ...x.plan, shots, [kind]: x.plan[kind].map(m => (m.id === id ? { ...m, ...change, ...(change.traits ? { traits: { ...m.traits, ...change.traits } } : {}) } : m)) } }
     })
   }
   /** Guarda o personagem ou o lugar nos Elementos (o mesmo elemento é atualizado se já foi guardado deste filme). */

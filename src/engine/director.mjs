@@ -16,6 +16,7 @@ import { referencePrompt } from './reference.mjs'
 import { exampleFor, extraFields, FIGHT_RULES, fitShots, lineSeconds, spokenLang, songAt, studioKind, studioOf, STUDIO_LOOKS, wrongTongue } from './studios.mjs'
 import { ANGLE_KEYS, ANGLES, FEEL_KEYS, FEELS, isFeel, readSet, setText, TEMPOS } from './set.mjs'
 import { isFx } from './montage.mjs'
+import { addsPeople, cleanNeeds, needsText } from './sense.mjs'
 import { VIDEO_FPS, VIDEO_SIZES } from './video.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
@@ -27,10 +28,11 @@ import { VIDEO_FPS, VIDEO_SIZES } from './video.mjs'
  * @typedef {{ id: string, name: string, look: string, traits?: Partial<Record<Trait, string>>, voice?: string }} Member um personagem ou um lugar: look
  *   (e a ficha do personagem, traits) em inglês
  * after: "continue" faz o plano seguinte começar no último quadro deste (mesmo lugar, a ação segue); "cut" é um corte comum.
- * @typedef {{ seconds: number, size: ShotSize, camera: Camera, place: string, cast: string[], action: string, beat: string, after: 'cut' | 'continue', line?: { who: string, text: string } | null, product?: boolean, sings?: boolean, angle?: import('./set.mjs').Angle, feel?: Record<string, import('./set.mjs').Feel>, by?: string, fx?: import('./montage.mjs').Fx, end?: string, peak?: string }} Shot
+ * @typedef {{ seconds: number, size: ShotSize, camera: Camera, place: string, cast: string[], action: string, beat: string, after: 'cut' | 'continue', line?: { who: string, text: string } | null, product?: boolean, sings?: boolean, angle?: import('./set.mjs').Angle, feel?: Record<string, import('./set.mjs').Feel>, by?: string, fx?: import('./montage.mjs').Fx, end?: string, peak?: string, needs?: string[] }} Shot
  *   angle: de onde a câmera olha; feel: o que cada personagem sente, por id; by: o modelo da nuvem que filma (nenhum: a placa deste PC).
  *   line (Drama curto): quem fala e o quê; product (Anúncio): o produto aparece; sings (Clipe): quem canta canta neste plano.
  *   peak (Cinema): o instante mais forte do plano e o que ele causa, em inglês; divide o vídeo em começo, auge e depois (cinemaCaption).
+ *   needs: o que o quadro tem de mostrar para a cena ser possível (sense.mjs), em inglês; nenhum: ainda não foi perguntado.
  *   fx (Anime): o tempo da luta, que muda a pose do quadro e o corte (montage.mjs); end (Anime): o último quadro do plano, em inglês.
  * @typedef {{ title: string, logline: string, genre: string, look: string, cast: Member[], places: Member[], shots: Shot[], studio?: import('./studios.mjs').StudioKind, product?: string, set?: import('./set.mjs').FilmSet }} FilmPlan
  *   studio: nenhum é o Cinema; product: o produto do Anúncio, descrito em inglês
@@ -345,8 +347,9 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
     if (known.length > MAX_IN_SHOT) errors.push(`${at}: at most ${MAX_IN_SHOT} characters in one shot.`)
     const action = text(s?.action, 400)
     english(at, 'action', action)
-    /** @type {Pick<Shot, 'line' | 'product' | 'sings' | 'angle' | 'feel' | 'by' | 'fx' | 'end' | 'peak'>} */
+    /** @type {Pick<Shot, 'line' | 'product' | 'sings' | 'angle' | 'feel' | 'by' | 'fx' | 'end' | 'peak' | 'needs'>} */
     const own = {}
+    if (!(seconds > 0) && Array.isArray(s?.needs)) own.needs = cleanNeeds(s.needs)
     // Opcionais: valor que não existe vira nenhum, sem gastar outra resposta do modelo.
     if (Object.hasOwn(ANGLES, String(s?.angle)) && s.angle !== 'eye') own.angle = s.angle
     if (isCrew(s?.by)) own.by = s.by
@@ -605,6 +608,8 @@ export function editShot(doc, i, change) {
   if (!old) return doc
   // O auge é da ação de antes: outra ação escrita pela pessoa não termina nele.
   if ('action' in change && !('peak' in change) && /** @type {Partial<Shot>} */ (old).peak) change = { ...change, peak: undefined }
+  // O que a cena precisa mostrar é da ação, de quem está nela e do lugar: outra cena, outra pergunta.
+  if (('action' in change || 'cast' in change || 'place' in change) && !('needs' in change) && /** @type {Partial<Shot>} */ (old).needs) change = { ...change, needs: undefined }
   // O tempo da luta diz como o plano é cortado: o que já foi feito continua valendo, e só o filme é montado de novo.
   if (Object.keys(change).every(k => k === 'fx')) return { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((s, k) => (k === i ? { ...s, ...change } : s)) }, film: undefined }
   const order = [...doc.plan.shots.keys()]
@@ -758,10 +763,11 @@ export function frameText(plan, shot, sheets = false, product = false) {
     // Logo no começo: depois da ficha inteira do personagem, o Klein quase não lia a câmera e a luz (medido em 2026-12-23).
     gear(plan.set),
     `${end(shot.action)}.`,
+    needsText(shot.needs),
     stageText(plan, shot, cast),
     place ? settingText(place) : '',
     // A conta de gente vai antes da ficha: sem ela apareciam desconhecidos no fundo. Com a folha, a ficha é só o que se vê de longe.
-    cast.length && !crowded(shot, place) ? `${cast.length === 1 ? 'Exactly one figure' : `Exactly ${cast.length} figures`} in the picture, nobody else.` : '',
+    cast.length && !crowded(shot, place) && !addsPeople(shot.needs, cast.map(c => c.name)) ? `${cast.length === 1 ? 'Exactly one figure' : `Exactly ${cast.length} figures`} in the picture, nobody else.` : '',
     ...cast.map((c, i) => `${c.name}${sheets ? ` (the person in image ${i + 1})` : ''}: ${describe(c, sheets ? ['hair', 'outfit'] : TRAITS.filter(t => t !== 'movement'))}.`),
     product && plan.product ? `The product: ${end(plan.product)}. It is whole, sharp and at its real size next to everything else. There is exactly one product in the whole picture, a single item standing alone, with no second one, no copy and no other bottle, box or package.` : '',
     shot.sings || shot.line ? 'The face is turned to the camera and the whole mouth is visible.' : '',
@@ -811,6 +817,7 @@ export function endText(plan, shot, sheets = false) {
   if (lead) return tightText(plan, near, cast, { lead, place, sheets, product: false })
   return [
     `${studioOf(plan.studio).still}. ${end(last.action)}.`,
+    needsText(shot.needs?.filter(n => cast.some(c => n.startsWith(c.name)))),
     gear(plan.set),
     place ? `Setting: ${end(place.look)}.` : '',
     cast.length && !crowded(shot, place) ? `${cast.length === 1 ? 'Exactly one figure' : `Exactly ${cast.length} figures`} in the picture, nobody else.` : '',
@@ -858,6 +865,8 @@ function tightText(plan, shot, cast, { lead, place, sheets, product }) {
   const angle = ANGLES[shot.angle ?? 'eye']
   return [
     lead,
+    // Num close só cabe o que está no corpo de quem aparece: o motorista de um carro não entra num rosto.
+    needsText(shot.needs?.filter(n => cast.some(c => n.startsWith(c.name)))),
     angle && `Seen from a ${angle}.`,
     gear(plan.set),
     // Sem o "exactly one product" do pedido comum: com ele a garrafa voltava inteira para o quadro (3 de 3 seeds).
@@ -1286,7 +1295,7 @@ export function readFlawsCheck(answer, plan, shot) {
     const one = shot.cast.length === 1 && !!arm && (arm === 'staff' || !arm.endsWith('s')) && !/\b(two|twin|dual|both|pair|second|another|drops?|falls?|falling|flies|flying|floats?|floating|throws?|thrown|sheath\w*|ground)\b/i.test(shot.action)
     /** @type {Flaw[]} */
     const flaws = []
-    if (shot.cast.length && Number(j.people) > shot.cast.length && !crowded(shot, plan.places.find(p => p.id === shot.place))) flaws.push('people')
+    if (shot.cast.length && Number(j.people) > shot.cast.length && !crowded(shot, plan.places.find(p => p.id === shot.place)) && !addsPeople(shot.needs, shot.cast.map(id => plan.cast?.find(c => c.id === id)?.name ?? id))) flaws.push('people')
     if (j.extra_hand === true) flaws.push('hand')
     if (one && j.second_weapon === true) flaws.push('weapon')
     if (one && j.loose_weapon === true) flaws.push('loose')

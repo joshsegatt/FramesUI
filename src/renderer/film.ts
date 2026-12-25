@@ -225,15 +225,33 @@ export function filmRunner(deps: FilmDeps) {
       ? check.flaws.map(f => tr(FLAW_TEXT[f])).join('; ')
       : check.place
         ? tr('Not in the place: {0}', check.why)
+        : check.sense
+          ? tr('Missing in the picture: {0}', check.why)
         : check.product
           ? tr('Not the product in the photo: {0}', check.why)
           : check.why || tr('Does not match the cast')
 
   /**
+   * Pergunta o que cada plano precisa mostrar (sense.mjs), só quando algum dos pedidos ainda não tem a resposta. Sem ela, o quadro é
+   * desenhado do mesmo jeito.
+   */
+  async function withSense(d: FilmDoc, list: number[]): Promise<FilmDoc> {
+    if (list.every(i => d.plan.shots[i].needs)) return d
+    const needs = await window.api.directorSense({ plan: d.plan }).catch(() => null)
+    if (!needs) return d
+    // Só entra no plano que ainda é o que foi perguntado.
+    const give = (x: FilmDoc) => ({ ...x, plan: { ...x.plan, shots: x.plan.shots.map((s, i) => (!s.needs && s.action === d.plan.shots[i]?.action ? { ...s, needs: needs[i] ?? [] } : s)) } })
+    patch(d.id, give)
+    return give(d)
+  }
+
+  /**
    * O primeiro quadro dos planos pedidos: cada um é desenhado e conferido, e o que não passa é desenhado de novo, até TAKE_TRIES vezes.
    * Se nenhum passa, fica o que errou menos, com o aviso. Desenhar todos antes de conferir poupa a troca de modelos na placa.
    */
-  async function drawFrames(d: FilmDoc, list: number[], seedFor: (i: number) => number): Promise<void> {
+  async function drawFrames(before: FilmDoc, list: number[], seedFor: (i: number) => number): Promise<void> {
+    const d = await withSense(before, list)
+    if (stops.has(d.id)) return
     const best = new Map<number, { file: string; odd: string; faults: number }>()
     let todo = list
     for (let round = 0; round < TAKE_TRIES && todo.length; round++) {

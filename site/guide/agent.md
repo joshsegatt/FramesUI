@@ -54,7 +54,7 @@ Ask for a film and Cue leads it from the idea to the finished video: "make a fil
 1. **Questions.** Cue asks one or two things that change the story, with answers to click. Write your own answer, or click **Surprise me**.
 2. **Script.** Read the story, shot by shot. **Change the script** rewrites it with what you ask ("swap the bicycle for a white horse"). Then click **Make the cast**.
 3. **Characters and places.** Every shot copies these pictures, so redo any that is not right. Then click **Make the storyboard**.
-4. **Storyboard.** The first frame of each shot, already checked against the characters and the place. A warning says what still looks wrong. Redo any frame, then choose who films it:
+4. **Storyboard.** The first frame of each shot, already checked against the characters, the place and common sense: a diver has a mask, a moving car has a driver. A warning says what still looks wrong. Redo any frame, then choose who films it:
    - **This computer**: free, and nothing leaves it.
    - A paid model, with your own OpenRouter account ([Paid models](./paid-models)). You see the exact price and nothing is ordered until you accept it. The frame, the pictures of the cast and the text of the shot go to OpenRouter and to the company of the model.
 5. **Film the shots.** The film appears in the chat when it is ready.
