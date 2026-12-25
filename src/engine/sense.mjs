@@ -104,6 +104,9 @@ export const cleanNeeds = list =>
 /** Alguém fora do elenco do plano entra por causa da lista (quem dirige): a conta de gente do quadro deixa de valer. @param {string[] | undefined} needs @param {string[]} names */
 export const addsPeople = (needs, names) => (needs ?? []).some(n => !names.some(name => n.startsWith(name)))
 
+/** A boca desta pessoa está ocupada ou coberta. @param {string[] | undefined} needs @param {string} name */
+export const coversMouth = (needs, name) => (needs ?? []).some(n => n.split(/ (?:both )?wears? /)[0].split(' and ').includes(name) && /\b(regulator|breathing mask|surgical mask|welding mask)\b/i.test(n))
+
 /** A lista no pedido do quadro. @param {string[] | undefined} needs */
 export const needsText = needs => (needs?.length ? `Essential, clearly visible: ${needs.join('. ')}.` : '')
 

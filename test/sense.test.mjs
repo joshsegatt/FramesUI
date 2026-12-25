@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { duplicateShot, editShot, endText, frameText, readDirector, readFlawsCheck } from '../src/engine/director.mjs'
-import { addsPeople, checkSensePrompt, readSense, readSenseCheck, sensePrompt } from '../src/engine/sense.mjs'
+import { duplicateShot, editShot, endText, frameText, motionText, readDirector, readFlawsCheck } from '../src/engine/director.mjs'
+import { addsPeople, checkSensePrompt, coversMouth, readSense, readSenseCheck, sensePrompt } from '../src/engine/sense.mjs'
 
 /** @param {any[]} shots @param {string} [look] @returns {any} */
 const film = (shots, look = 'a diver in his twenties') => ({
@@ -83,6 +83,16 @@ test('readSenseCheck: "Items" com maiúscula, item partido em dois, fora do quad
   assert.deepEqual(readSenseCheck('{"items": ["yes", "no"]}', ['a', 'b']), ['b'])
   assert.equal(readSenseCheck('{"items": ["no"]}', ['a', 'b']), null)
   assert.equal(readSenseCheck('{"items": []}', ['a']), null)
+})
+test('com o respirador na boca, a emoção fica nos olhos; o capacete de vidro não cobre a boca', () => {
+  const water = film([{ feel: { c1: 'joy' }, needs: readSense(say({ air: 'water' }), film([{}]))?.[0] }])
+  for (const text of [frameText(water, water.shots[0], true), motionText(water, water.shots[0])]) {
+    assert.match(text, /seen only in the eyes/)
+    assert.doesNotMatch(text, /open smile/)
+  }
+  for (const needs of [undefined, readSense(say({ air: 'space' }), film([{}]))?.[0]]) assert.match(frameText(film([{ needs, feel: { c1: 'joy' } }]), film([{ needs, feel: { c1: 'joy' } }]).shots[0], true), /open smile/)
+  const both = readSense(say({ air: 'water' }), film([{ cast: ['c1', 'c2'] }]))?.[0]
+  assert.ok(coversMouth(both, 'Elias') && coversMouth(both, 'Ana') && !coversMouth(both, 'Bia'))
 })
 test('a pergunta da conferência olha só o que decide, e o pedido diz quem está em cada plano', () => {
   assert.match(checkSensePrompt(["a driver is clearly visible inside the car, in the driver's seat, with both hands on the steering wheel"]), /^1\. A person is inside the car, even if only a dark shape behind the glass\./)

@@ -14,9 +14,9 @@ import { unsafeScene } from './carousel.mjs'
 import { kleinBase, kleinSample } from './edit.mjs'
 import { referencePrompt } from './reference.mjs'
 import { exampleFor, extraFields, FIGHT_RULES, fitShots, lineSeconds, spokenLang, songAt, studioKind, studioOf, STUDIO_LOOKS, wrongTongue } from './studios.mjs'
-import { ANGLE_KEYS, ANGLES, FEEL_KEYS, FEELS, isFeel, readSet, setText, TEMPOS } from './set.mjs'
+import { ANGLE_KEYS, ANGLES, EYE_FEELS, FEEL_KEYS, FEELS, isFeel, readSet, setText, TEMPOS } from './set.mjs'
 import { isFx } from './montage.mjs'
-import { addsPeople, cleanNeeds, needsText } from './sense.mjs'
+import { addsPeople, cleanNeeds, coversMouth, needsText } from './sense.mjs'
 import { VIDEO_FPS, VIDEO_SIZES } from './video.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
@@ -940,7 +940,7 @@ const feelText = (plan, shot) =>
   shot.cast
     .flatMap(id => {
       const [feel, who] = [shot.feel?.[id], plan.cast.find(c => c.id === id)?.name]
-      return feel && who ? [`${who} is ${FEELS[feel]}.`] : []
+      return feel && who ? [`${who} is ${(coversMouth(shot.needs, who) ? EYE_FEELS : FEELS)[feel]}.`] : []
     })
     .join(' ')
 

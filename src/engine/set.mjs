@@ -46,6 +46,15 @@ export const FEELS = /** @type {const} */ ({
   sadness: 'crying, wet tears rolling down both cheeks, red swollen eyes, mouth trembling downward',
   anger: 'furious, eyebrows pulled down hard, glaring eyes, clenched jaw, flared nostrils',
 })
+/** A mesma emoção com a boca coberta ou ocupada (o respirador, a máscara): só os olhos. "A wide open smile" tirava o respirador da boca. */
+export const EYE_FEELS = /** @type {Record<keyof typeof FEELS, string>} */ ({
+  joy: 'overjoyed, seen only in the eyes: crinkled, shining, the cheeks raised',
+  hope: 'hopeful, seen only in the eyes: bright and looking up',
+  surprise: 'shocked, seen only in the eyes: wide open, the eyebrows raised high',
+  fear: 'terrified, seen only in the eyes: wide with fear, the eyebrows pulled up and together',
+  sadness: 'heartbroken, seen only in the eyes: red, swollen and wet',
+  anger: 'furious, seen only in the eyes: glaring, the eyebrows pulled down hard',
+})
 /** @typedef {keyof typeof FEELS} Feel */
 export const FEEL_KEYS = /** @type {Feel[]} */ (Object.keys(FEELS))
 /** @param {unknown} v @returns {v is Feel} */
