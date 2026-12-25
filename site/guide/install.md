@@ -52,6 +52,8 @@ FramesUI checks your disk space and your card before downloading anything, and t
 3. **Installing PyTorch for your graphics card**, the largest one: up to 2 GB
 4. **Installing the engine's libraries**
 
+The screen shows how much is done, in GB and by step, and says when it is downloading and when it is writing to the disk. A scene made in FramesUI takes shape while you wait.
+
 If the internet drops, it waits and goes on by itself. If you close the app in the middle, open it again and it continues from there.
 
 ## Where things are kept

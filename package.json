@@ -28,6 +28,7 @@
     "cli": "node src/cli/main.mjs",
     "verify:chat": "vite build && node scripts/verify-chat.mjs",
     "verify:cue": "vite build && node scripts/verify-cue.mjs",
+    "verify:install": "vite build && node scripts/verify-install.mjs",
     "verify:agent": "vite build && node scripts/verify-agent.mjs",
     "verify:carousel": "vite build && node scripts/verify-carousel.mjs",
     "verify:delete": "vite build && node scripts/verify-delete.mjs",

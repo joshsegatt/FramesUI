@@ -91,7 +91,7 @@
     }
   },
   "gato": {
-    "origin": "Gerada pelo motor do FramesUI em 2026-12-25: a imagem no Z-Image Turbo (Apache-2.0), 1344×768, seed 4303; o vídeo no PAN2 inteiro de imagem para vídeo (Apache-2.0, 50 passos, guia 2,5), 1280×704, 5 s, seed 7101; o recorte de cada quadro no BiRefNet (MIT). O fim se dissolve no começo, sem som; o arquivo tem a cor em cima e o recorte embaixo (Depth.tsx).",
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-25: a imagem no Z-Image Turbo (Apache-2.0), 1344×768, seed 4303; o vídeo no PAN2 inteiro de imagem para vídeo (Apache-2.0, 50 passos, guia 2,5), 1280×704, 5 s, seed 7101; o recorte de cada quadro no BiRefNet (MIT). Os 86 primeiros quadros vão e voltam, sem som (com o fim dissolvido no começo, o gato ficava com quatro olhos na emenda); o arquivo tem a cor em cima e o recorte embaixo (Depth.tsx).",
     "prompt": "Monster film still at night: the enormous head and chest of a gigantic ginger tabby cat as tall as the skyscrapers, placed in the right third of the frame, the top of the head near the top of the frame with a little background above it, the left half of the frame is dark and open, both ears complete and visible, round glowing green eyes looking down toward the left, city buildings only reaching its chest, tiny lit windows, smoke and blue searchlights far away on the left, deep blue night sky, orange fur with warm rim light, immense scale, photoreal, no text, no letters, no logos, no watermark",
     "caption": {
       "video_style": "Monster film at night, orange fur against deep blue, immense scale. One continuous shot of 5 seconds.",

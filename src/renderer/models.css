@@ -169,7 +169,10 @@
   gap: 6px;
   font-size: 13px;
   font-weight: 500;
-  white-space: nowrap;
+  line-height: 1.3; /* em russo a frase quebra em vez de entrar embaixo do botão */
+}
+.model-fit .tpl-fit svg {
+  flex: none;
 }
 
 /* Ações: "Em uso" em laranja, ou Usar; o resto (Remover) no menu de três pontos. */

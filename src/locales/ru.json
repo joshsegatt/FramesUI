@@ -371,7 +371,6 @@
     "other": "Начнётся после {0} генераций"
   },
   "Starts when the Workflow tab finishes": "Начнётся, когда завершится запуск на вкладке «Процесс»",
-  "Step {0} of {1} · {2}": "Шаг {0} из {1} · {2}",
   "Steps": "Шаги",
   "Steps, CFG and sampler come from this model's workflow. To change them, open the workflow in the Workflow tab.": "Шаги, CFG и сэмплер берутся из рабочего процесса этой модели. Чтобы изменить их, откройте его на вкладке «Процесс».",
   "Stopping the engine": "Остановка движка",
@@ -2208,5 +2207,10 @@
     "other": "В этом фильме {0} плана. Какой изменить?"
   },
   "With this version, a shot still has to be filmed. Continue films only what is missing.": "С этой версией один план ещё не снят. «Продолжить» снимет только недостающее.",
-  "Video model ready": "Видеомодель готова"
+  "Video model ready": "Видеомодель готова",
+  "Everything is ready on this computer.": "На этом компьютере всё готово.",
+  "Finding the right packages for {0}": "Подбираем нужные пакеты для {0}",
+  "Writing to the disk: {0}": "Запись на диск: {0}",
+  "{0} of {1} MB": "{0} из {1} МБ",
+  "The engine is on": "Движок запущен"
 }

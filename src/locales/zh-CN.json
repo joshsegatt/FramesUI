@@ -368,7 +368,6 @@
     "other": "{0} 次生成之后开始"
   },
   "Starts when the Workflow tab finishes": "“工作流”标签页的运行完成后开始",
-  "Step {0} of {1} · {2}": "第 {0}/{1} 步 · {2}",
   "Steps": "步数",
   "Steps, CFG and sampler come from this model's workflow. To change them, open the workflow in the Workflow tab.": "步数、CFG 和采样器来自此模型的工作流。如需修改，请在“工作流”标签页中打开该工作流。",
   "Stopping the engine": "正在关闭引擎",
@@ -2073,5 +2072,10 @@
     "other": "这部影片有 {0} 个镜头。要改哪一个？"
   },
   "With this version, a shot still has to be filmed. Continue films only what is missing.": "使用这个版本时，还有一个镜头没有拍。点“继续”只拍缺少的部分。",
-  "Video model ready": "视频模型已就绪"
+  "Video model ready": "视频模型已就绪",
+  "Everything is ready on this computer.": "这台电脑上一切就绪。",
+  "Finding the right packages for {0}": "正在为 {0} 查找合适的软件包",
+  "Writing to the disk: {0}": "正在写入磁盘：{0}",
+  "{0} of {1} MB": "{0} / {1} MB",
+  "The engine is on": "引擎已启动"
 }

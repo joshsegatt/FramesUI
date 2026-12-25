@@ -369,7 +369,6 @@
     "other": "Démarre après {0} générations"
   },
   "Starts when the Workflow tab finishes": "Démarre quand l’onglet Workflow aura terminé",
-  "Step {0} of {1} · {2}": "Étape {0} sur {1} · {2}",
   "Steps": "Étapes",
   "Steps, CFG and sampler come from this model's workflow. To change them, open the workflow in the Workflow tab.": "Les étapes, le CFG et le sampler viennent du workflow de ce modèle. Pour les modifier, ouvrez le workflow dans l’onglet Workflow.",
   "Stopping the engine": "Arrêt du moteur",
@@ -2118,5 +2117,10 @@
     "other": "Ce film a {0} plans. Lequel faut-il changer ?"
   },
   "With this version, a shot still has to be filmed. Continue films only what is missing.": "Avec cette version, il reste un plan à filmer. Continuer ne filme que ce qui manque.",
-  "Video model ready": "Modèle vidéo prêt"
+  "Video model ready": "Modèle vidéo prêt",
+  "Everything is ready on this computer.": "Tout est prêt sur cet ordinateur.",
+  "Finding the right packages for {0}": "Recherche des bons paquets pour la {0}",
+  "Writing to the disk: {0}": "Écriture sur le disque : {0}",
+  "{0} of {1} MB": "{0} sur {1} Mo",
+  "The engine is on": "Le moteur est démarré"
 }

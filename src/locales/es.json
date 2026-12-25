@@ -369,7 +369,6 @@
     "other": "Empieza después de {0} generaciones"
   },
   "Starts when the Workflow tab finishes": "Empieza cuando termine la pestaña Flujo",
-  "Step {0} of {1} · {2}": "Paso {0} de {1} · {2}",
   "Steps": "Pasos",
   "Steps, CFG and sampler come from this model's workflow. To change them, open the workflow in the Workflow tab.": "Los pasos, el CFG y el sampler vienen del flujo de este modelo. Para cambiarlos, abre el flujo en la pestaña Flujo.",
   "Stopping the engine": "Apagando el motor",
@@ -2118,5 +2117,10 @@
     "other": "Esta película tiene {0} tomas. ¿Cuál cambia?"
   },
   "With this version, a shot still has to be filmed. Continue films only what is missing.": "Con esta versión, todavía falta rodar una toma. Continuar rueda solo lo que falta.",
-  "Video model ready": "Modelo de vídeo listo"
+  "Video model ready": "Modelo de vídeo listo",
+  "Everything is ready on this computer.": "Todo está listo en este ordenador.",
+  "Finding the right packages for {0}": "Buscando los paquetes adecuados para la {0}",
+  "Writing to the disk: {0}": "Guardando en el disco: {0}",
+  "{0} of {1} MB": "{0} de {1} MB",
+  "The engine is on": "Motor en marcha"
 }

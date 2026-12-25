@@ -233,9 +233,6 @@ h2 {
   animation-duration: 0.28s;
   animation-timing-function: var(--ease);
 }
-.app > .top > * {
-  -webkit-app-region: no-drag;
-}
 
 /* Ícones desenhados no app (NavIcon.tsx). Parados são traço; na seção atual, a peça de destaque se enche de laranja. Ao passar o mouse
    ou virar a atual, cada um faz o próprio gesto uma vez e volta ao lugar. */
@@ -459,9 +456,6 @@ h2 {
   opacity: 0;
 }
 .app > .top .tabs.mode {
-  position: absolute;
-  left: 50%; /* a barra cruza a janela inteira: o centro é o da janela */
-  translate: -50% 0;
   grid-template-columns: repeat(4, minmax(112px, 1fr)); /* iguais, na largura do idioma mais comprido */
   height: 40px;
   padding: 4px;
@@ -483,21 +477,6 @@ h2 {
 }
 .app > .top .tabs.mode button:focus-visible {
   outline-offset: -2px;
-}
-/* Janela estreita, ou com o aviso de atualização na barra: a pílula volta para o lado, sem cobrir o resto. */
-@media (max-width: 1279px) {
-  .app > .top:has(.update, .update-note) .tabs.mode {
-    position: relative; /* não static: a peça que desliza mede a largura da pílula, não a da barra */
-    left: auto;
-    translate: none;
-  }
-}
-@media (max-width: 999px) {
-  .app > .top .tabs.mode {
-    position: relative; /* não static: a peça que desliza mede a largura da pílula, não a da barra */
-    left: auto;
-    translate: none;
-  }
 }
 .tabs button {
   display: flex;
@@ -533,7 +512,6 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
   color: var(--text-2);
   font-size: 13px;
   font-weight: 600;
@@ -549,7 +527,7 @@ button.reading {
   transition: color 0.2s var(--ease), background 0.2s var(--ease);
 }
 button.reading:hover,
-button.reading:has(+ :popover-open) {
+.top-end:has(+ :popover-open) > button.reading {
   background: var(--s2);
   color: var(--text);
 }
@@ -2317,14 +2295,6 @@ input[type='checkbox']:checked {
 
 
 /* Atualização do app na barra de cima: baixando (texto) ou pronta (botão). */
-.app > .top .update,
-.app > .top .update-note {
-  margin-left: auto;
-}
-.app > .top .update + .reading,
-.app > .top .update-note + .reading {
-  margin-left: 0;
-}
 .update-note {
   color: var(--text-2);
   font-size: 12.5px;
@@ -2352,18 +2322,6 @@ input[type='checkbox']:checked {
   margin: 0;
 }
 /* Primeira instalação: o passo em andamento e quanto já foi. */
-.install-step {
-  display: grid;
-  gap: 10px;
-  width: min(420px, 80%);
-  margin-top: 8px;
-}
-.install-step b {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-/* Tela de erro do motor: tentar de novo e copiar o diagnóstico lado a lado. */
 .notice-actions {
   display: flex;
   gap: 10px;

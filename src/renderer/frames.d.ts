@@ -690,6 +690,19 @@ export type Phase = 'load' | 'read' | 'see' | 'sample' | 'decode' | 'upscale' | 
 
 type Unsubscribe = () => void
 
+/** Um passo da instalação do motor. part: quanto dele já foi, medido (null: nada para medir agora); share: a instalação inteira; os dois de 0 a 1. */
+export interface InstallStep {
+  n: number
+  total: number
+  label: string
+  part: number | null
+  share: number
+  /** A conta: "1,2 de 4,9 GB · 48 MB/s · 2 min". */
+  detail: string
+  /** A internet parou. */
+  halted: boolean
+}
+
 /** FramesUI MCP: uma chamada de agente, para a lista em Ajustes. outcome: ok, denied, invalid ou error. */
 export interface AgentActivity {
   at: number
@@ -919,7 +932,7 @@ declare global {
       /** O motor ligou de novo sem alguma extensão. */
       onBootInfo(cb: (info: BootInfo) => void): Unsubscribe
       /** Passo da primeira instalação (1 a 4). */
-      onInstallStep(cb: (s: { n: number; total: number; label: string }) => void): Unsubscribe
+      onInstallStep(cb: (s: InstallStep) => void): Unsubscribe
       /** Atualização do app: baixando ou pronta para instalar ao reiniciar. */
       onUpdate(cb: (u: UpdateState | null) => void): Unsubscribe
       /** O que impede a primeira instalação (falta de espaço bloqueia; placa sem suporte deixa seguir). */

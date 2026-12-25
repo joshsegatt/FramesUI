@@ -71,6 +71,7 @@ import { controlSize } from '../engine/control.mjs'
 import { downloadText, halted, paceText } from '../engine/speed.mjs'
 import { Cue } from './cue/Cue'
 import { CueLoading, Download } from './cue/Download'
+import { Install, LAST } from './Install'
 import { setWorking } from './cue/pulse'
 import { backTarget, versionsOf } from './versions'
 import { VIDEO_SIZES } from '../engine/video.mjs'
@@ -85,7 +86,7 @@ import { ConfirmHost } from './Confirm'
 import { Settings } from './Settings'
 import { FileButton } from './FileButton'
 import { Loras } from './Loras'
-import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BatchView, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, GuideFiles, GuideSource, Light, LightFrom, LoraPick, ImageModel, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import type { AgentChatInfo, AppInfo, AppRequest, Backdrop, BatchView, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, GuideFiles, GuideSource, Light, LightFrom, LoraPick, ImageModel, InstallStep, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'sound' | 'cloud' | 'batch' | 'director' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
 
@@ -260,9 +261,11 @@ export function App() {
   const [phase, setPhase] = useState<keyof typeof PHASE>('starting')
   const setupRan = useRef(false)
   if (phase !== 'starting') setupRan.current = true
+  // A tela da instalação fica por cima até a cena entrar na moldura do Início (Install.tsx).
+  const [settled, setSettled] = useState(false)
   const [log, setLog] = useState('')
   // Primeira instalação: o passo em andamento e o que impede começar (falta de espaço, placa sem suporte).
-  const [step, setStep] = useState<{ n: number; total: number; label: string } | null>(null)
+  const [step, setStep] = useState<InstallStep | null>(null)
   const [preflight, setPreflight] = useState<{ kind: 'disk' | 'gpu'; text: string }[]>([])
   const [update, setUpdate] = useState<UpdateState | null>(null)
   const [diagCopied, setDiagCopied] = useState(false)
@@ -554,6 +557,7 @@ export function App() {
     window.api
       .boot()
       .then(info => {
+        if (setupRan.current) setScene(LAST) // o Início abre na cena em que a instalação termina
         setBoot(info)
         setModel(m => m || info.models[0] || '')
         // Placa pequena começa no Rascunho: menos pixels, cabe e termina.
@@ -1697,6 +1701,9 @@ export function App() {
   }
   const fill = (value: number, min: number, max: number) => ({ '--fill': `${((value - min) / (max - min)) * 100}%` }) as CSSProperties
   const shape = (isVideo ? VIDEO_FORMATS.find(x => x.key === vFormat) : FORMATS.find(x => x.key === format)) ?? FORMATS[0]
+  // A tela da instalação cobre o app: até o motor ligar, o teclado também não alcança o que está atrás dela.
+  const opening = setupRan.current && !settled && !bootError && !preflight.length
+  const covered = opening && !boot
   const homeActive = view === 'image' || view === 'video' || view === 'flow'
   const tabIndex = TABS.indexOf(view as (typeof TABS)[number])
 
@@ -2461,7 +2468,7 @@ export function App() {
           {tr('Skip to the text field')}
         </button>
       )}
-      <aside className="side">
+      <aside className="side" inert={covered}>
         <nav aria-label={tr('Sections')}>
           {nav(
             'image',
@@ -2509,7 +2516,7 @@ export function App() {
         </div>
       </aside>
 
-      <header className="top" data-rolled={rolled || undefined}>
+      <header className="top" inert={covered} data-rolled={rolled || undefined}>
         <div className="brand">
           {/* Marca oficial (brand/frames-mark.svg). */}
           <svg width="27" height="23.5" viewBox="0 0 176 153" fill="#ff802e" aria-hidden="true">
@@ -2553,63 +2560,66 @@ export function App() {
             </button>
           ))}
         </div>
-        {update && (
-          // Atualização: baixa sozinha; pronta, instala ao fechar ou agora, com um clique.
-          update.state === 'ready' ? (
-            <button className="btn small update" onClick={() => window.api.updateInstall().catch(err => setError(message(err)))}>
-              <Icon size={15}>{icons.download}</Icon>
-              {tr('Restart and update to {0}', update.version)}
-            </button>
-          ) : (
-            <span className="update-note" role="status">
-              {tr('Downloading version {0} · {1}%', update.version, update.percent ?? 0)}
-            </span>
-          )
-        )}
-        {/* A placa: estado do motor, nome e memória de vídeo em uso. */}
-        <footer className="foot">
-          {boot ? (
-            <>
-              <span className="foot-gpu">
-                <span className="foot-name" title={boot.gpu}>
-                  {/* Sem placa compatível o motor roda no processador, e o que ele chama de VRAM é a memória do PC. */}
-                  {boot.gpu === 'cpu' ? tr('Processor') : boot.gpu.replace(/^(AMD|NVIDIA)\s+(GeForce\s+)?/i, '')}
-                </span>
-                <span
-                  className="ready"
-                  data-engine={status?.engine ?? 'on'}
-                  role="img"
-                  aria-label={{ on: tr('GPU ready'), waking: tr('Waking the engine'), asleep: tr('Engine asleep, memory free') }[status?.engine ?? 'on']}
-                  title={status?.engine === 'asleep' ? tr("Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.") : { on: tr('GPU ready'), waking: tr('Waking the engine') }[status?.engine ?? 'on']}
-                >
-                  <i className="dot" />
-                </span>
+        {/* O lado direito: só usa o que sobra ao lado da pílula, e o que não cabe some por ordem (shell.css). */}
+        <div className="top-end">
+          {update && (
+            // Atualização: baixa sozinha; pronta, instala ao fechar ou agora, com um clique.
+            update.state === 'ready' ? (
+              <button className="btn small update" onClick={() => window.api.updateInstall().catch(err => setError(message(err)))}>
+                <Icon size={15}>{icons.download}</Icon>
+                {tr('Restart and update to {0}', update.version)}
+              </button>
+            ) : (
+              <span className="update-note" role="status">
+                {tr('Downloading version {0} · {1}%', update.version, update.percent ?? 0)}
               </span>
-              <span className="foot-vram">
-                {!status ? null : status.engine === 'on' ? (boot.gpu === 'cpu' ? tr('{0} / {1} GB of memory', num(status.vramUsedGb, 1), num(boot.vramGb)) : tr('{0} / {1} GB of VRAM', num(status.vramUsedGb, 1), num(boot.vramGb))) : status.engine === 'asleep' ? tr('Engine asleep, memory free') : tr('Waking the engine')}
-              </span>
-              <i className="foot-bar" aria-hidden="true">
-                <b style={{ width: `${Math.min(100, ((status?.engine === 'on' ? status.vramUsedGb : 0) / Math.max(1, boot.vramGb)) * 100)}%` }} />
-              </i>
-              {boot.extensions.off.length + boot.extensions.refused.length > 0 && (
-                <>
-                  <button className="link" onClick={() => go('extensions')}>
-                    {tr('The engine started without an extension: see why')}
-                  </button>
-                  <button className="icon-btn foot-warn" onClick={() => go('extensions')} aria-label={tr('The engine started without an extension: see why')} title={tr('The engine started without an extension: see why')}>
-                    <Icon>{icons.warn}</Icon>
-                  </button>
-                </>
-              )}
-            </>
-          ) : (
-            !bootError && <span className="foot-vram">{preflight.length ? tr('Installation paused') : tr(PHASE[phase])}</span>
+            )
           )}
-        </footer>
-        <button className="reading" popoverTarget="queue" data-on={queued > 0 || undefined} {...shareProps(runs.find(r => r.started))}>
-          <Icon>{icons.queue}</Icon>
-          {tr('Queue')} <b>{queued}</b>
-        </button>
+          {/* A placa: estado do motor, nome e memória de vídeo em uso. */}
+          <footer className="foot">
+            {boot ? (
+              <>
+                <span className="foot-gpu">
+                  <span className="foot-name" title={boot.gpu}>
+                    {/* Sem placa compatível o motor roda no processador, e o que ele chama de VRAM é a memória do PC. */}
+                    {boot.gpu === 'cpu' ? tr('Processor') : boot.gpu.replace(/^(AMD|NVIDIA)\s+(GeForce\s+)?|\s+GPU$/gi, '')}
+                  </span>
+                  <span
+                    className="ready"
+                    data-engine={status?.engine ?? 'on'}
+                    role="img"
+                    aria-label={{ on: tr('GPU ready'), waking: tr('Waking the engine'), asleep: tr('Engine asleep, memory free') }[status?.engine ?? 'on']}
+                    title={status?.engine === 'asleep' ? tr("Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.") : { on: tr('GPU ready'), waking: tr('Waking the engine') }[status?.engine ?? 'on']}
+                  >
+                    <i className="dot" />
+                  </span>
+                </span>
+                <span className="foot-vram">
+                  {!status ? null : status.engine === 'on' ? (boot.gpu === 'cpu' ? tr('{0} / {1} GB of memory', num(status.vramUsedGb, 1), num(boot.vramGb)) : tr('{0} / {1} GB of VRAM', num(status.vramUsedGb, 1), num(boot.vramGb))) : status.engine === 'asleep' ? tr('Engine asleep, memory free') : tr('Waking the engine')}
+                </span>
+                <i className="foot-bar" aria-hidden="true">
+                  <b style={{ width: `${Math.min(100, ((status?.engine === 'on' ? status.vramUsedGb : 0) / Math.max(1, boot.vramGb)) * 100)}%` }} />
+                </i>
+                {boot.extensions.off.length + boot.extensions.refused.length > 0 && (
+                  <>
+                    <button className="link" onClick={() => go('extensions')}>
+                      {tr('The engine started without an extension: see why')}
+                    </button>
+                    <button className="icon-btn foot-warn" onClick={() => go('extensions')} aria-label={tr('The engine started without an extension: see why')} title={tr('The engine started without an extension: see why')}>
+                      <Icon>{icons.warn}</Icon>
+                    </button>
+                  </>
+                )}
+              </>
+            ) : (
+              !bootError && <span className="foot-vram">{preflight.length ? tr('Installation paused') : tr(PHASE[phase])}</span>
+            )}
+          </footer>
+          <button className="reading" popoverTarget="queue" data-on={queued > 0 || undefined} {...shareProps(runs.find(r => r.started))}>
+            <Icon>{icons.queue}</Icon>
+            {tr('Queue')} <b>{queued}</b>
+          </button>
+        </div>
         {/* Fila das abas Imagem e Vídeo: clicar num pedido leva a ele; a da aba Fluxo tem o painel dela. */}
         <section className="queue-pop" id="queue" popover="auto" aria-label={tr('Generation queue')}>
           {runs.length > 0 && (
@@ -2654,7 +2664,7 @@ export function App() {
         </section>
       </header>
 
-      <main className="work" onScroll={e => setRolled(e.currentTarget.scrollTop > 40)}>
+      <main className="work" inert={covered} onScroll={e => setRolled(e.currentTarget.scrollTop > 40)}>
         {bootError ? (
           <div className="notice">
             <Cue mood="sorry" size={220} />
@@ -2681,25 +2691,10 @@ export function App() {
             )}
           </div>
         ) : !boot ? (
-          <div className="notice">
-            {/* Quem acabou de instalar vê a barra se recolher e ele pousar enquanto o motor liga. */}
-            {setupRan.current ? <CueLoading share={step ? (step.n - 1) / step.total : 0} done={phase === 'starting'} /> : <Cue mood="thinking" size={240} />}
-            <h1>{tr(PHASE[phase])}</h1>
-            <p>
-              {phase === 'installing'
-                ? tr('Only the first time. It is a download of a few GB.')
-                : phase === 'updating'
-                  ? tr('Your images, settings and models stay as they are. It can be a download of a few GB.')
-                  : tr('It takes a few seconds.')}
-            </p>
-            {phase !== 'starting' && step && (
-              <div className="install-step" role="progressbar" aria-label={tr('Installation')} aria-valuemin={0} aria-valuemax={step.total} aria-valuenow={step.n - 1}>
-                <b>
-                  {tr('Step {0} of {1} · {2}', step.n, step.total, step.label)}
-                </b>
-              </div>
-            )}
-            {phase !== 'starting' && <p className="log">{log}</p>}
+          setupRan.current ? null : <div className="notice">
+            <Cue mood="thinking" size={240} />
+            <h1>{tr(PHASE.starting)}</h1>
+            <p>{tr('It takes a few seconds.')}</p>
           </div>
         ) : view === 'flow' ? (
           <FlowEditor
@@ -3465,6 +3460,16 @@ export function App() {
 
       {(!narrow || idle) && panel}
 
+      {opening && (
+        <Install
+          phase={boot ? tr('The engine is on') : tr(PHASE[phase])}
+          note={phase !== 'starting' && step && step.n > 1 ? tr('Step {0} of {1}', step.n, step.total) : phase === 'installing' ? tr('Only the first time. It is a download of a few GB.') : phase === 'updating' ? tr('Your images, settings and models stay as they are. It can be a download of a few GB.') : tr('It takes a few seconds.')}
+          step={step}
+          installed={phase === 'starting'}
+          ready={!!boot}
+          onDone={() => setSettled(true)}
+        />
+      )}
     </div>
   )
 }

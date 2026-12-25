@@ -363,7 +363,7 @@ function boot() {
     if (plan === 'held') log(`${ENGINE.name} ${ENGINE.tag} did not start on this computer; using the previous one.`)
     else if (plan !== 'ready' && !RESERVE) {
       send('frames:phase', plan === 'upgrade' ? 'updating' : 'installing')
-      await awake(() => install({ home, log, step: (n, total, label) => send('frames:install-step', { n, total, label }) }))
+      await awake(() => install({ home, log, step: (n, total, label, pace) => send('frames:install-step', { n, total, label, ...pace }) }))
     }
     // Motor atualizado: as extensões instaladas ganham de volta as bibliotecas no Python novo (sem isso perdem os nós).
     if (librariesStale(home)) {

@@ -2,13 +2,14 @@
 // Instala o motor numa pasta de dados do Frames: o Frames Engine (o padrão desde a fase 5) ou o ComfyUI (GPL-3), de reserva.
 // Roda pelo app (import) ou pelo terminal: `npm run engine:install`.
 import { execFile, execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { num, tr } from '../i18n.mjs'
 import { fetchFile } from './download.mjs'
-import { paceText, speedometer } from './speed.mjs'
+import { gitPart, NET, openSize, overall, uvReader, zipIndex } from './installpace.mjs'
+import { halted, paceText, speedometer } from './speed.mjs'
 
 /**
  * As duas fontes do motor (docs/frames-engine.md). frames: o Frames Engine, o fork que acompanha o ComfyUI, em
@@ -449,10 +450,10 @@ const has = cmd =>
 // O tar do Windows (bsdtar) abre zip; o do Git, que às vezes vem antes no PATH, não.
 export const tar = () => (process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar')
 
-/** @param {string} url @param {string} file @param {(line: string) => void} log */
-async function fetchTo(url, file, log) {
+/** @param {string} url @param {string} file @param {(line: string) => void} log @param {(p: { received: number, total: number }) => void} [onProgress] */
+async function fetchTo(url, file, log, onProgress) {
   log(`Downloading ${url}`)
-  await fetchFile(url, file)
+  await fetchFile(url, file, { onProgress })
 }
 
 /**
@@ -478,21 +479,30 @@ export async function ensureUv(home, log, { preferDownload = false } = {}) {
 /**
  * Código do motor em <engine>: git clone, ou o zip da mesma versão quando não há git.
  * @param {string} home @param {string} engine @param {(line: string) => void} log
- * @param {{ preferDownload?: boolean, kind?: EngineKind }} [opts]
+ * @param {{ preferDownload?: boolean, kind?: EngineKind, onPart?: (part: number, detail?: string) => void }} [opts]
  */
-export async function fetchEngine(home, engine, log, { preferDownload = false, kind = engineKind(process.env, home) } = {}) {
+export async function fetchEngine(home, engine, log, { preferDownload = false, kind = engineKind(process.env, home), onPart = () => {} } = {}) {
   const source = ENGINES[kind]
-  if (!preferDownload && (await has('git'))) return run('git', ['clone', '--depth', '1', '--branch', source.tag, source.repo, engine], { log })
+  if (!preferDownload && (await has('git'))) {
+    // --progress: fora de um terminal o git só diz a porcentagem se for pedido. Ela não vai para o registro: são cem linhas.
+    const say = (/** @type {string} */ line) => {
+      const part = gitPart(line)
+      if (part === null) log(line)
+      else onPart(part)
+    }
+    return run('git', ['clone', '--progress', '--depth', '1', '--branch', source.tag, source.repo, engine], { log: say })
+  }
   // O tar do Linux não abre zip: lá vem o .tar.gz da mesma versão (o GitHub gera os dois).
   const archive = process.platform === 'win32' ? source.zip : source.zip.replace(/\.zip$/, '.tar.gz')
   const zip = path.join(home, `${source.dir}${process.platform === 'win32' ? '.zip' : '.tar.gz'}`)
   const tmp = path.join(home, `${source.dir}.tmp`)
   rmSync(tmp, { recursive: true, force: true })
   mkdirSync(tmp, { recursive: true })
-  await fetchTo(archive, zip, log)
+  // O GitHub monta o pacote na hora e nem sempre diz o tamanho: aí só os MB que já vieram.
+  await fetchTo(archive, zip, log, p => onPart(p.total ? (p.received / p.total) * 0.9 : 0, p.total ? sizes(p.received, p.total) : tr('{0} MB', num(p.received / 2 ** 20))))
   await run(tar(), ['-xf', zip, '-C', tmp], { log })
   // O zip traz uma pasta só (ComfyUI-<versão> ou frames-engine-<versão>); ela vira a pasta do motor.
-  const [inner] = (await import('node:fs')).readdirSync(tmp)
+  const [inner] = readdirSync(tmp)
   if (!inner || !existsSync(path.join(tmp, inner, 'main.py'))) throw new Error(tr('The engine package arrived incomplete.'))
   renameSync(path.join(tmp, inner), engine)
   rmSync(tmp, { recursive: true, force: true })
@@ -500,7 +510,30 @@ export async function fetchEngine(home, engine, log, { preferDownload = false, k
 }
 
 /** Passos da instalação mostrados na tela (número, total e o que está fazendo). */
-/** @typedef {(n: number, total: number, label: string) => void} StepFn */
+/**
+ * part: quanto deste passo já foi, de 0 a 1, medido (null: o passo não tem o que medir agora). detail: a conta, para a segunda linha.
+ * share: a instalação inteira, de 0 a 1. halted: a internet parou.
+ * @typedef {{ part: number | null, share: number, detail: string, halted: boolean }} StepPace
+ * @typedef {(n: number, total: number, label: string, pace: StepPace) => void} StepFn
+ */
+
+/** "1,2 de 4,9 GB", em MB quando é pouco. @param {number} got @param {number} total */
+const sizes = (got, total) => (total >= 2 ** 30 ? tr('{0} of {1} GB', num(got / 2 ** 30, 1), num(total / 2 ** 30, 1)) : tr('{0} of {1} MB', num(got / 2 ** 20), num(total / 2 ** 20)))
+
+/** O andamento de cada passo vira o da instalação, sem nunca voltar atrás. @param {StepFn} step */
+function pacer(step) {
+  let share = 0
+  let last = { n: 0, at: 0 }
+  /** @param {number} n @param {string} label @param {number | null} [part] @param {string} [detail] @param {boolean} [halted] */
+  return (n, label, part = null, detail = '', halted = false) => {
+    share = Math.max(share, overall(n, part ?? 0))
+    // Um download avisa a cada pedaço, centenas de vezes por segundo: à tela bastam algumas. O começo e o fim de cada passo sempre vão.
+    const now = Date.now()
+    if (n === last.n && part !== null && part < 1 && now - last.at < 120) return
+    last = { n, at: now }
+    step(n, 4, label, { part, share, detail, halted })
+  }
+}
 
 /**
  * Instala o motor. Pode rodar de novo: retoma do passo que faltou.
@@ -516,6 +549,7 @@ export async function install({ home = framesHome(), log = console.log, step = /
   if (plan === 'held') return log(`${name} ${tag} did not start on this computer; staying on ${engineVersion(enginePaths(home, kind).engine, kind)}.`)
   const { engine } = enginePaths(home, kind)
   mkdirSync(home, { recursive: true })
+  const pace = pacer(step)
   // Troca de versão: a nova é preparada à parte; a atual segue funcionando até a nova estar completa.
   const target = plan === 'upgrade' ? `${engine}.next` : engine
   if (plan === 'upgrade') {
@@ -524,11 +558,12 @@ export async function install({ home = framesHome(), log = console.log, step = /
   }
   if (!existsSync(path.join(target, 'main.py'))) {
     if (existsSync(target)) throw new Error(tr('The folder {0} exists but is incomplete. Delete it and try again.', target))
-    step(1, 4, tr('Downloading the engine'))
-    await fetchEngine(home, target, log, { kind, preferDownload })
+    const label = tr('Downloading the engine')
+    pace(1, label)
+    await fetchEngine(home, target, log, { kind, preferDownload, onPart: (part, detail) => pace(1, label, part, detail) })
   }
   if (engineVersion(target, kind) !== tag) throw new Error(tr('The downloaded code is version {0}, not {1}.', engineVersion(target, kind), tag))
-  await setup(home, target, log, step, tag)
+  await setup(home, target, log, pace, tag)
   if (plan === 'upgrade') activateStaged(home, kind)
   log(`${name} ${tag} installed in ${home}`)
 }
@@ -577,36 +612,104 @@ export async function fetchWheels(uv, where, want, dir, { log, env, onProgress }
   return files.length > 0
 }
 
+/** O registro de sempre, com o andamento lido das linhas do uv. @param {(line: string) => void} log @param {(part: number, detail: string) => void} onPart */
+function uvLog(log, onPart) {
+  const read = uvReader()
+  return (/** @type {string} */ line) => {
+    log(line)
+    const now = read(line)
+    if (now) onPart(now.part, now.total > 2 ** 20 ? sizes(now.got, now.total) : '')
+  }
+}
+
+/** Quanto os pacotes .whl de uma pasta ocupam abertos (bytes). @param {string} dir */
+export function unpacked(dir) {
+  let sum = 0
+  for (const name of readdirSync(dir)) {
+    if (!name.endsWith('.whl')) continue
+    const file = path.join(dir, name)
+    const fd = openSync(file, 'r')
+    try {
+      const { size } = statSync(file)
+      const tail = Buffer.alloc(Math.min(size, 66_000)) // o índice do zip pode ter até 64 KB de comentário depois dele
+      readSync(fd, tail, 0, tail.length, size - tail.length)
+      const where = zipIndex(tail, size)
+      if (!where) continue
+      const index = Buffer.alloc(where.length)
+      readSync(fd, index, 0, index.length, where.from)
+      sum += openSize(index)
+    } finally {
+      closeSync(fd)
+    }
+  }
+  return sum
+}
+
+/**
+ * Conta, a cada segundo, os bytes que apareceram no cache do uv desde agora: ele abre cada pacote numa pasta .tmp* e depois a guarda em
+ * archive-v0. Só as pastas novas são medidas (o cache antigo pode ter dezenas de GB). Devolve quem para a conta.
+ * @param {string} cache @param {number} total @param {(part: number, got: number, total: number) => void} report @param {number} [every]
+ */
+export function watchDisk(cache, total, report, every = 1000) {
+  if (!total) return () => {}
+  const list = () => ['.', 'archive-v0'].flatMap(d => (existsSync(path.join(cache, d)) ? readdirSync(path.join(cache, d)).filter(n => d !== '.' || n.startsWith('.tmp')).map(n => path.join(cache, d, n)) : []))
+  const old = new Set(list())
+  let most = 0
+  const timer = setInterval(() => {
+    try {
+      let got = 0
+      for (const dir of list()) {
+        if (old.has(dir) || !statSync(dir).isDirectory()) continue
+        for (const e of readdirSync(dir, { withFileTypes: true, recursive: true })) if (e.isFile()) got += statSync(path.join(e.parentPath, e.name)).size
+      }
+      most = Math.max(most, Math.min(got, total))
+      report(most / total, most, total)
+    } catch {
+      // Uma pasta .tmp* que mudou de nome no meio da conta: a próxima volta acha.
+    }
+  }, every)
+  return () => clearInterval(timer)
+}
+
 /**
  * Python, PyTorch da placa e bibliotecas do motor dentro de <dir>, e o marcador da versão no fim.
- * @param {string} home @param {string} dir @param {(line: string) => void} log @param {StepFn} step @param {string} tag
+ * @param {string} home @param {string} dir @param {(line: string) => void} log @param {ReturnType<typeof pacer>} pace @param {string} tag
  */
-async function setup(home, dir, log, step, tag) {
+async function setup(home, dir, log, pace, tag) {
   const python = path.join(dir, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
   // Cache do uv no mesmo disco do motor: não enche o C: e permite hardlink.
   // Internet lenta: o padrão do uv desiste de uma conexão em 30 s e tenta 3 vezes.
   const env = { ...process.env, UV_CACHE_DIR: path.join(home, 'cache', 'uv'), UV_HTTP_TIMEOUT: '300', UV_HTTP_RETRIES: '10' }
-  step(2, 4, tr('Preparing Python'))
+  pace(2, tr('Preparing Python'))
   const uv = await ensureUv(home, log)
   await run(uv, ['venv', '--python', '3.13', '--allow-existing', path.join(dir, '.venv')], { log, env })
   const gpus = gpuNames()
   log(`Graphics card: ${gpus.join(', ') || 'not detected'}`)
   const label = tr('Installing PyTorch for your graphics card')
-  step(3, 4, label)
+  // O nome da placa sem a marca nem o "GPU" do fim: é o que a pessoa conhece.
+  const card = gpus[0]?.replace(/^(AMD|NVIDIA)\s+(GeForce\s+)?|\s+GPU$/gi, '')
+  pace(3, label, null, card ? tr('Finding the right packages for {0}', card) : '')
   const torch = torchArgs(gpus)
   const wheels = path.join(home, 'cache', 'wheels')
-  const meter = speedometer(p => p.total && step(3, 4, `${label} · ${tr('{0} of {1} GB', num(p.received / 2 ** 30, 1), num(p.total / 2 ** 30, 1))}${paceText(p)}`))
+  const meter = speedometer(p => p.total && pace(3, label, (p.received / p.total) * NET, sizes(p.received, p.total) + paceText(p), halted(p)))
   let local
   try {
     local = await fetchWheels(uv, ['--python', python], torch, wheels, { log, env, onProgress: meter.onProgress })
   } finally {
     meter.stop()
   }
-  if (local) step(3, 4, label)
-  await run(uv, ['pip', 'install', '--python', python, ...torch, ...(local ? ['--find-links', wheels] : [])], { log, env })
+  // Baixado: agora é o disco. O uv abre os pacotes no cache dele, e o que já abriu é contado ali.
+  const disk = local ? watchDisk(env.UV_CACHE_DIR, unpacked(wheels), (part, got, total) => pace(3, label, NET + part * (1 - NET), tr('Writing to the disk: {0}', sizes(got, total)))) : null
+  try {
+    await run(uv, ['pip', 'install', '--python', python, ...torch, ...(local ? ['--find-links', wheels] : [])], { log: local ? log : uvLog(log, (part, detail) => pace(3, label, part, detail)), env })
+  } finally {
+    disk?.()
+  }
   rmSync(wheels, { recursive: true, force: true }) // já estão no cache do uv
-  step(4, 4, tr("Installing the engine's libraries"))
-  await run(uv, ['pip', 'install', '--python', python, '-r', path.join(dir, 'requirements.txt')], { log, env })
+  const last = tr("Installing the engine's libraries")
+  pace(4, last)
+  await run(uv, ['pip', 'install', '--python', python, '-r', path.join(dir, 'requirements.txt')], { log: uvLog(log, (part, detail) => pace(4, last, part, detail)), env })
+  pace(4, last, 1)
   writeFileSync(path.join(dir, '.frames-installed'), tag)
 }
 

@@ -2,7 +2,7 @@
 // moldura, o campo de texto em vidro por cima dela e, embaixo, fileiras de cards de imagem: os estúdios, os estilos, os resultados da
 // pessoa e fluxos prontos que cabem na placa. As cenas foram feitas no próprio app (assets/destaque/origem.json).
 import { Pause, Play } from '@phosphor-icons/react'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { msg, tr } from '../i18n.mjs'
 import pilot from './assets/destaque/anime.mp4'
 import pilotImg from './assets/destaque/anime.jpg'
@@ -44,12 +44,38 @@ export function Opening({ video, still, at, onScene }: { video: boolean; still: 
     const t = setInterval(() => !document.hidden && onScene((at + 1) % SCENES.length), TURN)
     return () => clearInterval(t)
   }, [at, stop, held, onScene])
+  // O título ocupa o que há entre o alto da cena e o campo de texto, que cresce com o pedido: em janela baixa ou idioma comprido ele
+  // diminui em vez de sumir atrás do campo.
+  const words = useRef<HTMLDivElement>(null)
+  const title = video ? tr('Your idea becomes a film') : tr('Your idea becomes an image')
+  useLayoutEffect(() => {
+    const box = words.current!
+    const front = box.closest<HTMLElement>('.front')
+    const field = front?.querySelector<HTMLElement>('.composer')
+    if (!front || !field) return
+    const fit = () => {
+      const h2 = box.querySelector('h2')!
+      h2.style.fontSize = ''
+      delete box.dataset.tight
+      const room = field.getBoundingClientRect().top - box.getBoundingClientRect().top - 24
+      let size = Number.parseFloat(getComputedStyle(h2).fontSize)
+      while (box.offsetHeight > room && size > 34) h2.style.fontSize = `${(size -= 2)}px`
+      // Nem assim: a frase sai, e com o campo muito alto sai o título também.
+      if (box.offsetHeight > room) box.dataset.tight = h2.offsetHeight > room ? 'all' : 'line'
+    }
+    fit()
+    const eye = new ResizeObserver(fit)
+    eye.observe(front)
+    eye.observe(field)
+    void document.fonts.ready.then(() => box.isConnected && fit())
+    return () => eye.disconnect()
+  }, [title])
   return (
     <div className="opening" data-paused={stop || undefined} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
       <canvas ref={glow} className="glow" width={32} height={18} aria-hidden="true" />
       <Depth scenes={SCENES} at={at} over={OVER} still={stop} glow={glow} />
-      <div className="opening-words">
-        <h2>{video ? tr('Your idea becomes a film') : tr('Your idea becomes an image')}</h2>
+      <div className="opening-words" ref={words}>
+        <h2>{title}</h2>
         <p>{tr('Made entirely on your computer, with no limit on how much you create.')}</p>
       </div>
       <div className="opening-scenes" role="group" aria-label={tr('Scenes made in FramesUI')}>

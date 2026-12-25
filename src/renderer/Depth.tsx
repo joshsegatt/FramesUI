@@ -32,7 +32,25 @@ void main(){
 }`
 
 // No app instalado a página é file://, e o WebGL recusa vídeo do disco (outra origem): a cena vem pelo endereço do app, com CORS.
-const scene = (url: string) => (location.protocol === 'file:' ? `frames://art/${url.slice(url.lastIndexOf('/') + 1)}` : url)
+export const scene = (url: string) => (location.protocol === 'file:' ? `frames://art/${url.slice(url.lastIndexOf('/') + 1)}` : url)
+
+// O vídeo que outra tela já está tocando (a última cena da instalação do motor): a Depth usa o mesmo elemento, e as duas mostram o mesmo
+// quadro até a outra sair.
+const lent = new Map<string, { video: HTMLVideoElement; taken: boolean }>()
+/** Empresta o vídeo a quem for desenhar a mesma cena. Devolve o fim do empréstimo: se ninguém pegou, ele é solto ali. */
+export function lend(url: string, video: HTMLVideoElement) {
+  const loan = { video, taken: false }
+  lent.set(url, loan)
+  return () => {
+    if (lent.get(url) === loan) lent.delete(url)
+    if (!loan.taken) release(video)
+  }
+}
+function release(video: HTMLVideoElement) {
+  video.pause()
+  video.removeAttribute('src')
+  video.load()
+}
 
 export function Depth({ scenes, at, over, still, glow }: { scenes: DepthScene[]; at: number; over: number; still: boolean; glow: RefObject<HTMLCanvasElement | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -62,8 +80,9 @@ export function Depth({ scenes, at, over, still, glow }: { scenes: DepthScene[];
     const at = Object.fromEntries(['a', 'b', 'fade', 'over', 'radius', 'topA', 'topB', 'size'].map(n => [n, gl.getUniformLocation(prog, n)]))
 
     const parts = scenes.map(s => {
-      const video = Object.assign(document.createElement('video'), { crossOrigin: 'anonymous', muted: true, loop: true, playsInline: true, preload: 'auto' })
-      video.src = scene(s.video)
+      const loan = lent.get(s.video)
+      if (loan) loan.taken = true
+      const video = loan?.video ?? Object.assign(document.createElement('video'), { crossOrigin: 'anonymous', muted: true, loop: true, playsInline: true, preload: 'auto', src: scene(s.video) })
       const tex = gl.createTexture()!
       gl.bindTexture(gl.TEXTURE_2D, tex)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
@@ -157,9 +176,10 @@ export function Depth({ scenes, at, over, still, glow }: { scenes: DepthScene[];
       document.removeEventListener('visibilitychange', hide)
       box.removeEventListener('webglcontextlost', lost)
       for (const x of parts) {
-        x.video.pause()
-        x.video.removeAttribute('src')
-        x.video.load()
+        // Ainda emprestado (a tela que emprestou continua aberta): quem solta é ela.
+        const loan = [...lent.values()].find(l => l.video === x.video)
+        if (loan) loan.taken = false
+        else release(x.video)
         gl.deleteTexture(x.tex)
       }
     }
