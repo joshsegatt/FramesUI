@@ -37,7 +37,10 @@
     ],
     "action": "Elias turns his face to the light as bubbles explode upward around him",
     "beat": "",
-    "after": "cut"
+    "after": "cut",
+    "feel": {
+     "c1": "surprise"
+    }
    },
    {
     "seconds": 3,
@@ -49,7 +52,10 @@
     ],
     "action": "Elias presses the keys of the grand piano and the water vibrates around his hands",
     "beat": "",
-    "after": "cut"
+    "after": "cut",
+    "feel": {
+     "c1": "joy"
+    }
    },
    {
     "seconds": 3,
@@ -61,7 +67,10 @@
     ],
     "action": "Elias's hand presses a single key on the grand piano, a ripple of light spreading from the key",
     "beat": "",
-    "after": "cut"
+    "after": "cut",
+    "feel": {
+     "c1": "surprise"
+    }
    }
   ]
  },

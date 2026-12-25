@@ -48,7 +48,7 @@ export const FEELS = /** @type {const} */ ({
 })
 /** A mesma emoção com a boca coberta ou ocupada (o respirador, a máscara): só os olhos. "A wide open smile" tirava o respirador da boca. */
 export const EYE_FEELS = /** @type {Record<keyof typeof FEELS, string>} */ ({
-  joy: 'overjoyed, seen only in the eyes: crinkled, shining, the cheeks raised',
+  joy: 'in awe, seen only in the eyes: bright and shining; the mouth stays shut and does not smile',
   hope: 'hopeful, seen only in the eyes: bright and looking up',
   surprise: 'shocked, seen only in the eyes: wide open, the eyebrows raised high',
   fear: 'terrified, seen only in the eyes: wide with fear, the eyebrows pulled up and together',

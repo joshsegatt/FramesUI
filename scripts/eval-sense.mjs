@@ -4,7 +4,7 @@
 //   --only gold: o modelo que vê contra test/sense-evals/gold.json (quadros rotulados olhando).
 //   --only frames: os quadros de test/sense-evals/frames.json no Klein, sem a lista e com ela, nas mesmas seeds; o modelo que vê diz o que
 //   falta em cada um. As imagens ficam em .verify/eval-sense/<rodada>, para olhar.
-// Uso: npm run eval:sense -- [--only list|gold|frames] [--seeds 2] [--model <arquivo> --type <tipo>]
+// Uso: npm run eval:sense -- [--only list|gold|frames] [--title diver] [--seeds 2] [--model <arquivo> --type <tipo>]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { brainGraph } from '../src/engine/agent.mjs'
@@ -88,7 +88,7 @@ async function gold(eyes) {
 async function frames(brain, eyes, encoder) {
   const run = path.join(import.meta.dirname, '..', '.verify', 'eval-sense', new Date().toISOString().slice(0, 19).replace(/[-:T]/g, ''))
   mkdirSync(run, { recursive: true })
-  const plans = JSON.parse(readFileSync(path.join(import.meta.dirname, '..', 'test', 'sense-evals', 'frames.json'), 'utf8'))
+  const plans = JSON.parse(readFileSync(path.join(import.meta.dirname, '..', 'test', 'sense-evals', 'frames.json'), 'utf8')).filter((/** @type {any} */ p) => !arg('--title') || p.title === arg('--title'))
   const rows = []
   /** @param {any} graph */
   const draw = async graph => (await runGraph(engine.url, graph)).find((/** @type {any} */ o) => o.type === 'output').filename
