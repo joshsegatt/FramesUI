@@ -1,0 +1,1112 @@
+{
+ "films": {
+  "storm": {
+   "title": "Luz de Corda",
+   "logline": "",
+   "genre": "fantasy",
+   "look": "35mm film, deep blue against black, rain in the light",
+   "cast": [
+    {
+     "id": "c1",
+     "name": "Lia",
+     "look": "a passionate woman violinist in her twenties",
+     "traits": {
+      "face": "oval face, sharp jawline",
+      "skin": "pale skin",
+      "eyes": "green almond-shaped eyes",
+      "hair": "long wet black hair",
+      "outfit": "long flowing white dress"
+     }
+    },
+    {
+     "id": "c2",
+     "name": "Otto",
+     "look": "an old night watchman in his seventies",
+     "traits": {
+      "face": "round wrinkled face, white mustache",
+      "skin": "tanned skin",
+      "eyes": "small brown eyes",
+      "hair": "short white hair",
+      "outfit": "dark blue uniform with brass buttons"
+     }
+    }
+   ],
+   "places": [
+    {
+     "id": "p1",
+     "name": "Telhado",
+     "look": "a wet concrete rooftop at night, rain pouring down, a dark city skyline"
+    },
+    {
+     "id": "p2",
+     "name": "Escada",
+     "look": "a narrow concrete stairwell with a flickering lamp"
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 4,
+     "size": "wide",
+     "camera": "tracking",
+     "place": "p1",
+     "cast": [
+      "c1"
+     ],
+     "action": "Lia sprints across the wet rooftop with the violin in her hand, rain splashing off her feet",
+     "beat": "A tempestade começa",
+     "after": "cut"
+    },
+    {
+     "seconds": 3,
+     "size": "medium",
+     "camera": "static",
+     "place": "p1",
+     "cast": [
+      "c1"
+     ],
+     "angle": "low",
+     "feel": {
+      "c1": "fear"
+     },
+     "action": "Lia presses the bow on the violin strings as lightning tears the sky behind her",
+     "beat": "O primeiro som",
+     "after": "cut"
+    },
+    {
+     "seconds": 4,
+     "size": "medium",
+     "camera": "handheld",
+     "place": "p2",
+     "cast": [
+      "c1",
+      "c2"
+     ],
+     "action": "Otto grabs the arm of Lia and she drops the violin on the stairs",
+     "beat": "Otto a segura",
+     "after": "cut"
+    },
+    {
+     "seconds": 4,
+     "size": "wide",
+     "camera": "pull_out",
+     "place": "p1",
+     "cast": [],
+     "action": "every window of the city lights up at once around the empty rooftop",
+     "beat": "A cidade acesa",
+     "after": "cut"
+    }
+   ]
+  },
+  "bakery": {
+   "title": "Pão Quente",
+   "studio": "drama",
+   "logline": "",
+   "genre": "drama",
+   "look": "warm digital cinema, soft window light",
+   "cast": [
+    {
+     "id": "c1",
+     "name": "Nina",
+     "look": "a baker in her thirties",
+     "voice": "a warm low voice",
+     "traits": {
+      "face": "heart-shaped face",
+      "skin": "brown skin",
+      "eyes": "dark brown eyes",
+      "hair": "curly brown hair in a bun",
+      "outfit": "white apron over a blue shirt"
+     }
+    },
+    {
+     "id": "c2",
+     "name": "Téo",
+     "look": "a man in his thirties, her brother",
+     "voice": "a tired hoarse voice",
+     "traits": {
+      "face": "long face, three-day beard",
+      "skin": "brown skin",
+      "eyes": "dark eyes",
+      "hair": "short black hair",
+      "outfit": "grey suit"
+     }
+    }
+   ],
+   "places": [
+    {
+     "id": "p1",
+     "name": "Padaria",
+     "look": "a small bakery with wooden shelves full of bread, morning light through the window"
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 4,
+     "size": "medium",
+     "camera": "static",
+     "place": "p1",
+     "cast": [
+      "c1"
+     ],
+     "line": {
+      "who": "c1",
+      "text": "Você sumiu por cinco anos."
+     },
+     "action": "Nina slams the dough on the table and looks at the door",
+     "beat": "Nina o reconhece",
+     "after": "cut"
+    },
+    {
+     "seconds": 4,
+     "size": "close",
+     "camera": "push_in",
+     "place": "p1",
+     "cast": [
+      "c2"
+     ],
+     "feel": {
+      "c2": "sadness"
+     },
+     "line": {
+      "who": "c2",
+      "text": "Eu não tive escolha."
+     },
+     "action": "Téo lowers his eyes and grips the edge of the counter",
+     "beat": "Téo não a encara",
+     "after": "cut"
+    },
+    {
+     "seconds": 4,
+     "size": "over_shoulder",
+     "camera": "static",
+     "place": "p1",
+     "cast": [
+      "c1",
+      "c2"
+     ],
+     "line": null,
+     "action": "Nina pushes a loaf of bread across the counter to Téo",
+     "beat": "Um pão entre os dois",
+     "after": "cut"
+    }
+   ]
+  }
+ },
+ "cases": [
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": 0,
+   "words": "mais de perto",
+   "want": {
+    "size": [
+     "medium",
+     "close",
+     "extreme_close"
+    ]
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": 1,
+   "words": "mais de perto, só o rosto dela",
+   "want": {
+    "size": [
+     "close",
+     "extreme_close"
+    ]
+   },
+   "may": [
+    "action"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": 1,
+   "words": "ela está com raiva, não com medo",
+   "want": {
+    "feel": "anger"
+   },
+   "may": [
+    "action"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": 1,
+   "words": "câmera de cima",
+   "want": {
+    "angle": "high"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": 0,
+   "words": "deixa a câmera parada",
+   "want": {
+    "camera": "static"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": 3,
+   "words": "põe um violino esquecido na poça",
+   "want": {
+    "action": "violin"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": 2,
+   "words": "tira o Otto da cena",
+   "want": {
+    "cast": [
+     [
+      "c1"
+     ]
+    ],
+    "action": "!Otto"
+   },
+   "may": [
+    "feel"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": 1,
+   "words": "faz durar 5 segundos",
+   "want": {
+    "seconds": 5
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": 1,
+   "words": "muda para a escada",
+   "want": {
+    "place": "p2"
+   },
+   "may": [
+    "action"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": 0,
+   "words": "ela tropeça e quase cai",
+   "want": {
+    "action": "trip|stumbl|fall|slip|los"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": 3,
+   "words": "com neve no lugar da chuva",
+   "want": {
+    "action": "snow"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": 2,
+   "words": "mais tenso",
+   "want": {},
+   "may": [
+    "feel",
+    "camera",
+    "angle",
+    "size",
+    "action"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": 1,
+   "words": "não gostei",
+   "want": {
+    "ask": true
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": 0,
+   "words": "melhora isso",
+   "want": {
+    "ask": true
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": 1,
+   "words": "câmera girando em volta dela",
+   "want": {
+    "camera": "orbit"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": "c1",
+   "words": "cabelo curto e loiro",
+   "want": {
+    "hair": "short.*blond|blond.*short"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": "c1",
+   "words": "vestido vermelho",
+   "want": {
+    "outfit": "red"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": "p1",
+   "words": "de dia, com sol",
+   "want": {
+    "look": "sun|day"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": "c2",
+   "words": "deixa ele mais novo, uns 40 anos",
+   "want": {
+    "look": "fort|40"
+   },
+   "may": [
+    "face",
+    "hair",
+    "skin"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "Brazilian Portuguese",
+   "piece": 0,
+   "words": "troca a fala por: Onde você estava?",
+   "want": {
+    "line": "Onde você estava\\?"
+   }
+  },
+  {
+   "film": "bakery",
+   "lang": "Brazilian Portuguese",
+   "piece": 1,
+   "words": "ele fica em silêncio",
+   "want": {
+    "line": null
+   },
+   "may": [
+    "action"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "Brazilian Portuguese",
+   "piece": 1,
+   "words": "menos triste, com esperança",
+   "want": {
+    "feel": "hope"
+   },
+   "may": [
+    "action"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": 0,
+   "words": "closer",
+   "want": {
+    "size": [
+     "medium",
+     "close",
+     "extreme_close"
+    ]
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": 1,
+   "words": "extreme close-up of her fingers on the strings",
+   "want": {
+    "size": "extreme_close",
+    "action": "finger"
+   },
+   "may": [
+    "feel"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": 1,
+   "words": "she smiles instead",
+   "want": {
+    "feel": "joy"
+   },
+   "may": [
+    "action"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": 0,
+   "words": "seen from above",
+   "want": {
+    "angle": "high"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": 3,
+   "words": "slowly tilt up to the sky",
+   "want": {
+    "camera": "tilt_up"
+   },
+   "may": [
+    "action"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": 2,
+   "words": "Lia is alone here",
+   "want": {
+    "cast": [
+     [
+      "c1"
+     ]
+    ],
+    "action": "!Otto"
+   },
+   "may": [
+    "feel"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": 0,
+   "words": "make it two seconds",
+   "want": {
+    "seconds": 2
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": 1,
+   "words": "she plays with her eyes closed",
+   "want": {
+    "action": "closed|shut"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": 3,
+   "words": "add a black cat walking on the edge",
+   "want": {
+    "action": "cat"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": 0,
+   "words": "make it better",
+   "want": {
+    "ask": true
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": 2,
+   "words": "shaky camera is too much, keep it still",
+   "want": {
+    "camera": "static"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": "c1",
+   "words": "she wears a yellow raincoat",
+   "want": {
+    "outfit": "yellow"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": "c2",
+   "words": "give him glasses",
+   "want": {},
+   "may": [
+    "face",
+    "eyes",
+    "look",
+    "outfit"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": "p1",
+   "words": "make the rooftop full of plants and flowers",
+   "want": {
+    "look": "plant|flower"
+   }
+  },
+  {
+   "film": "bakery",
+   "lang": "English",
+   "piece": 2,
+   "words": "let Nina say: Take it and go.",
+   "want": {
+    "line": "Take it and go"
+   },
+   "may": [
+    "action"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "English",
+   "piece": 1,
+   "words": "camera does not move",
+   "want": {
+    "camera": "static"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Spanish",
+   "piece": 0,
+   "words": "más cerca",
+   "want": {
+    "size": [
+     "medium",
+     "close",
+     "extreme_close"
+    ]
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Spanish",
+   "piece": 1,
+   "words": "que llore",
+   "want": {
+    "feel": "sadness"
+   },
+   "may": [
+    "action"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Spanish",
+   "piece": 1,
+   "words": "desde abajo no, a la altura de los ojos",
+   "want": {
+    "angle": null
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Spanish",
+   "piece": 2,
+   "words": "quita a Otto",
+   "want": {
+    "cast": [
+     [
+      "c1"
+     ]
+    ],
+    "action": "!Otto"
+   },
+   "may": [
+    "feel"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Spanish",
+   "piece": 3,
+   "words": "que caiga un rayo sobre la ciudad",
+   "want": {
+    "action": "lightning|bolt"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Spanish",
+   "piece": "c1",
+   "words": "pelo rojo y corto",
+   "want": {
+    "hair": "red|short"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Spanish",
+   "piece": 0,
+   "words": "no me gusta",
+   "want": {
+    "ask": true
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Spanish",
+   "piece": 0,
+   "words": "cámara en mano",
+   "want": {
+    "camera": "handheld"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "French",
+   "piece": 0,
+   "words": "plus près",
+   "want": {
+    "size": [
+     "medium",
+     "close",
+     "extreme_close"
+    ]
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "French",
+   "piece": 1,
+   "words": "elle est en colère",
+   "want": {
+    "feel": "anger"
+   },
+   "may": [
+    "action"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "French",
+   "piece": 3,
+   "words": "la caméra avance doucement",
+   "want": {
+    "camera": "push_in"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "French",
+   "piece": 1,
+   "words": "vue de dessus",
+   "want": {
+    "angle": "high"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "French",
+   "piece": 0,
+   "words": "elle court avec un parapluie rouge",
+   "want": {
+    "action": "umbrella"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "French",
+   "piece": "c2",
+   "words": "il porte un manteau vert",
+   "want": {
+    "outfit": "green"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "French",
+   "piece": 2,
+   "words": "cinq secondes",
+   "want": {
+    "seconds": 5
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "French",
+   "piece": "p2",
+   "words": "avec des murs rouges",
+   "want": {
+    "look": "red"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "German",
+   "piece": 0,
+   "words": "näher ran",
+   "want": {
+    "size": [
+     "medium",
+     "close",
+     "extreme_close"
+    ]
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "German",
+   "piece": 1,
+   "words": "sie freut sich",
+   "want": {
+    "feel": "joy"
+   },
+   "may": [
+    "action"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "German",
+   "piece": 1,
+   "words": "die Kamera kippen, schiefer Horizont",
+   "want": {
+    "angle": "dutch"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "German",
+   "piece": 3,
+   "words": "mit einem Regenbogen am Himmel",
+   "want": {
+    "action": "rainbow"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "German",
+   "piece": 2,
+   "words": "ohne Otto",
+   "want": {
+    "cast": [
+     [
+      "c1"
+     ]
+    ],
+    "action": "!Otto"
+   },
+   "may": [
+    "feel"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "German",
+   "piece": "c1",
+   "words": "kurze blaue Haare",
+   "want": {
+    "hair": "blue"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "German",
+   "piece": 0,
+   "words": "von oben gefilmt",
+   "want": {
+    "angle": "high"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "German",
+   "piece": 1,
+   "words": "gefällt mir nicht",
+   "want": {
+    "ask": true
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Russian",
+   "piece": 0,
+   "words": "ближе",
+   "want": {
+    "size": [
+     "medium",
+     "close",
+     "extreme_close"
+    ]
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Russian",
+   "piece": 1,
+   "words": "она плачет",
+   "want": {
+    "feel": "sadness"
+   },
+   "may": [
+    "action"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Russian",
+   "piece": 0,
+   "words": "камера неподвижна",
+   "want": {
+    "camera": "static"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Russian",
+   "piece": 3,
+   "words": "пусть идёт снег",
+   "want": {
+    "action": "snow"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Russian",
+   "piece": 1,
+   "words": "вид сверху",
+   "want": {
+    "angle": "high"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Russian",
+   "piece": "c1",
+   "words": "красное платье",
+   "want": {
+    "outfit": "red"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Russian",
+   "piece": 2,
+   "words": "убери Отто",
+   "want": {
+    "cast": [
+     [
+      "c1"
+     ]
+    ],
+    "action": "!Otto"
+   },
+   "may": [
+    "feel"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Russian",
+   "piece": 0,
+   "words": "сделай лучше",
+   "want": {
+    "ask": true
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Mandarin Chinese",
+   "piece": 0,
+   "words": "拉近一点",
+   "want": {
+    "size": [
+     "medium",
+     "close",
+     "extreme_close"
+    ]
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Mandarin Chinese",
+   "piece": 1,
+   "words": "她很生气",
+   "want": {
+    "feel": "anger"
+   },
+   "may": [
+    "action"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Mandarin Chinese",
+   "piece": 1,
+   "words": "从上往下拍",
+   "want": {
+    "angle": "high"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Mandarin Chinese",
+   "piece": 3,
+   "words": "地上放一把小提琴",
+   "want": {
+    "action": "violin"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Mandarin Chinese",
+   "piece": "c1",
+   "words": "换成短发",
+   "want": {
+    "hair": "short"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Mandarin Chinese",
+   "piece": 2,
+   "words": "时长改成五秒",
+   "want": {
+    "seconds": 5
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Mandarin Chinese",
+   "piece": 2,
+   "words": "去掉奥托",
+   "want": {
+    "cast": [
+     [
+      "c1"
+     ]
+    ],
+    "action": "!Otto"
+   },
+   "may": [
+    "feel"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Japanese",
+   "piece": 0,
+   "words": "もっと近くで",
+   "want": {
+    "size": [
+     "medium",
+     "close",
+     "extreme_close"
+    ]
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Japanese",
+   "piece": 1,
+   "words": "笑顔にして",
+   "want": {
+    "feel": "joy"
+   },
+   "may": [
+    "action"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Japanese",
+   "piece": 0,
+   "words": "カメラは固定で",
+   "want": {
+    "camera": "static"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Japanese",
+   "piece": 3,
+   "words": "雪を降らせて",
+   "want": {
+    "action": "snow"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Japanese",
+   "piece": "c1",
+   "words": "赤いドレスにして",
+   "want": {
+    "outfit": "red"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Japanese",
+   "piece": 1,
+   "words": "上から見下ろす",
+   "want": {
+    "angle": "high"
+   }
+  },
+  {
+   "film": "storm",
+   "lang": "Japanese",
+   "piece": 2,
+   "words": "オットーを消して",
+   "want": {
+    "cast": [
+     [
+      "c1"
+     ]
+    ],
+    "action": "!Otto"
+   },
+   "may": [
+    "feel"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Japanese",
+   "piece": 1,
+   "words": "なんか違う",
+   "want": {
+    "ask": true
+   }
+  }
+ ]
+}

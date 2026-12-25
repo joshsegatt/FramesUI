@@ -54,6 +54,7 @@ import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-templates.mjs'
+import { changePrompt, changeSystem, readChange } from './engine/filmchange.mjs'
 import { checkSensePrompt, checkSenseSystem, readSense, readSenseCheck, sensePrompt, senseSystem } from './engine/sense.mjs'
 import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, finishStill, polishText, castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, nobodyIn, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
 import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
@@ -3658,6 +3659,48 @@ createAction(
     const entry = { file: file.filename, prompt, seed, steps: input?.from ? 0 : EDIT_STEPS, cfg: 0, model: input?.from ? 'Wan 2.2 5B' : model, width, height, seconds, at: Date.now(), graph, engine: engineNow(), director: String(input.film).slice(0, 40), ...(shot ? { shot: n } : {}) }
     addHistory([entry])
     return entry
+  },
+)
+
+// Uma peça do filme mudada em palavras (filmchange.mjs): o modelo do roteiro diz que campos mudam, e a tela aplica e refaz só o que depende
+// deles. Pedido vago: { ask }. Nada é gerado aqui.
+action(
+  'frames:director-change',
+  {
+    name: 'director.change',
+    description: 'Read a change the person asked in words for one shot, character or place of a film: which fields change, and to what.',
+    risk: 'read',
+    ui: true,
+    args: ['...'],
+    input: obj({ plan: anyObject, piece: anyObject, words: str(600) }, ['plan', 'piece', 'words']),
+  },
+  async ({ plan: raw, piece, words }) => {
+    await boot()
+    const brain = await textBrain('director')
+    if (!brain) throw new Error(tr('No local text model yet'))
+    const plan = await filmPlan(raw, null)
+    const at = piece?.kind === 'shot' ? { kind: /** @type {const} */ ('shot'), shot: Number(piece.shot) } : { kind: piece?.kind === 'places' ? /** @type {const} */ ('places') : /** @type {const} */ ('cast'), id: String(piece?.id ?? '') }
+    if (at.kind === 'shot' ? !plan.shots[at.shot] : !plan[at.kind].some(m => m.id === at.id)) throw new Error(tr('Invalid request.'))
+    const lang = SPOKEN[getLang()] ?? 'English'
+    // A chave é a do Agente: o Parar dele cancela.
+    const job = track('agent:change')
+    try {
+      let prompt = changePrompt(plan, at, String(words))
+      for (let tries = 1; ; tries++) {
+        const read = readChange(await askBrain(brain, changeSystem({ lang, plan, piece: at }), prompt, { max: 500, job }), plan, at, lang, String(words))
+        if (!read.errors) {
+          writeLog(`Director: change read in ${tries} tries (${read.ask ? 'asked back' : Object.keys(/** @type {any} */ (read).shot ?? /** @type {any} */ (read).member ?? {}).join(', ')}, ${brain.label}).`)
+          return read
+        }
+        if (tries >= 3) throw new Error(tr('I could not work out this change. Try saying it another way.'))
+        prompt = `${changePrompt(plan, at, String(words))}\nYour last answer had these problems, fix them: ${read.errors.join(' ')}`
+      }
+    } catch (err) {
+      if (job.signal.aborted) throw new Error(tr('Canceled.'))
+      throw err
+    } finally {
+      job.done()
+    }
   },
 )
 

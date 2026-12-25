@@ -39,6 +39,7 @@ import {
   ScissorsIcon,
   SealCheckIcon,
   SlidersHorizontalIcon,
+  SquaresFourIcon,
   StopIcon,
   SunHorizonIcon,
   UserFocusIcon,
@@ -48,15 +49,17 @@ import {
   XIcon,
   type Icon,
 } from '@phosphor-icons/react'
-import { lazy, Suspense, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { CopyButton, Reply, spent, StepDetail, WorkLog } from './AgentParts'
 import { FilmCard, filmTalks, type FilmTalk } from './AgentFilm'
-import { stopFilm } from './film'
+import { docNow, loadFilm, mk, stopFilm, subscribe, workNow } from './film'
 import { Thumb } from './Gallery'
 import { plainText } from './richtext.mjs'
 import { CueFlat, type CueMood } from './CueFlat'
 // O Cue em 3D (three.js) só carrega quando a tela vazia do Agente aparece: o resto do app não paga o peso dele.
 const Cue3D = lazy(() => import('./Cue3D'))
+// O quadro traz o React Flow: só vem quando a conversa tem um filme.
+const Board = lazy(() => import('./Board').then(m => ({ default: m.Board })))
 import portrait from './assets/styles/editorial.jpg'
 import scene from './assets/styles/cinema.jpg'
 import house from './assets/styles/casa.jpg'
@@ -68,8 +71,9 @@ import { useCrew } from './StudioSet'
 import { GetModel, TEXT_MODEL_TEXT, useTextModels } from './TextModels'
 import { getLang, msg, num, tr, trn } from '../i18n.mjs'
 import { maybeFilm } from '../engine/filmchat.mjs'
+import { pieceIn } from '../engine/filmchange.mjs'
 import { dropStep, MAX_MEMORY, MAX_PINS, TOOLS } from '../engine/agent.mjs'
-import type { AgentChatInfo, AgentInfo, AgentLive, AgentPin, AgentPlan, AgentReview, AgentStep, AgentTool, EditInfo, Entry, ExpandFormat, FilmDoc } from './frames.d.ts'
+import type { AgentChatInfo, AgentInfo, AgentLive, AgentPin, AgentPlan, AgentReview, AgentStep, AgentTool, EditInfo, Entry, ExpandFormat, FilmDoc, FilmPiece } from './frames.d.ts'
 
 /** Uma linha do registro do agente: o que ele fez enquanto pensava ou rodava. */
 export interface AgentActivityRow {
@@ -119,8 +123,14 @@ export interface AgentTurn {
   /** Quando começou a rodar (ou a conferir), e quanto já trabalhou neste pedido, sem a espera pelo clique. */
   runSince?: number
   ms?: number
+  /** Na vez: a peça do quadro que estava escolhida quando a pessoa escreveu. */
+  piece?: string
 }
 
+/** O quadro ao lado da conversa: aberto quando há um filme, até a pessoa o esconder. */
+const BOARD = 'frames-agent-board'
+/** A peça do quadro ("shot1", "c1", "p1") como a mudança em palavras a entende. */
+const pieceOf = (id: string): FilmPiece => (id.startsWith('shot') ? { kind: 'shot', shot: Number(id.slice(4)) } : { kind: id.startsWith('p') ? 'places' : 'cast', id })
 const AUTO = 'frames-agent-auto'
 /** Letras num pedido, no máximo: o que o modelo recebe. */
 const MAX_WORDS = 2000
@@ -337,6 +347,7 @@ interface Props {
   onCloud: () => void
 }
 
+const boardSrc = (file: string) => `frames://output/${encodeURIComponent(file)}`
 const glide = (el: HTMLElement) => el.scrollTo({ top: el.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 
 /** Planos que a pessoa mandou parar no meio. Fora do componente: a página fecha quando a pessoa abre um resultado e o plano segue. */
@@ -422,6 +433,24 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   const lastTop = useRef(0)
   const busy = turns.some(t => t.state === 'thinking' || t.reviewing)
   const running = turns.some(t => t.state === 'running')
+  // O filme do quadro: o último da conversa.
+  const filmed = useMemo(() => [...turns].reverse().find(t => t.film?.id && t.state !== 'queued'), [turns])
+  const filmId = filmed?.film?.id
+  const film = useSyncExternalStore(subscribe, () => (filmId ? docNow(filmId) : null))
+  const making = useSyncExternalStore(subscribe, () => workNow().making)
+  useEffect(() => {
+    if (filmId) void loadFilm(filmId).catch(() => {})
+  }, [filmId])
+  const doing = useMemo(() => new Set([...making].flatMap(k => (filmId && k.startsWith(mk(filmId, '')) ? [k.slice(mk(filmId, '').length)] : []))), [making, filmId])
+  const [boardOn, setBoardOn] = useState(() => localStorage.getItem(BOARD) !== '0')
+  const showBoard = !!film && boardOn
+  /** A peça escolhida no quadro: o próximo pedido é sobre ela. */
+  const [piece, setPiece] = useState<string | null>(null)
+  useEffect(() => setPiece(null), [filmId, chatId])
+  const pieceDoc = film && piece ? film : null
+  const pieceFile = pieceDoc && (piece!.startsWith('shot') ? pieceDoc.frames[Number(piece!.slice(4))] : pieceDoc.sheets[piece!])
+  const pieceName = pieceDoc && (piece!.startsWith('shot') ? tr('shot {0}', num(Number(piece!.slice(4)) + 1)) : ([...pieceDoc.plan.cast, ...pieceDoc.plan.places].find(m => m.id === piece)?.name ?? ''))
+  const known = useMemo(() => new Set(history.map(e => e.file)), [history])
   const queued = turns.filter(t => t.state === 'queued')
   const said = turns.filter(t => t.state !== 'queued')
   const latest: AgentTurn | undefined = said[said.length - 1]
@@ -479,6 +508,14 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   crewNow.current = crew
   const talks = filmTalks(patch, { history: historyNow, crew: () => crewNow.current, enqueue, leave, onResults })
 
+  /** O sim na parada: a peça escolhida é largada, e a câmera do quadro volta a seguir o Cue. */
+  const goOn = (t: AgentTurn) => {
+    setPiece(null)
+    void talks.proceed(t, auto)
+  }
+  const onVersion = useCallback((shot: number, n: number) => filmId && talks.version(filmId, shot, n), [filmId])
+  const onAssemble = useCallback(() => void (filmId && talks.assemble(filmId, setError)), [filmId])
+
   /** Soma o tempo trabalhado ao fechar um trecho. */
   const worked = (t: AgentTurn) => ({ runSince: undefined, ms: (t.ms ?? 0) + (t.runSince ? Date.now() - t.runSince : 0) })
 
@@ -487,7 +524,8 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     if (queued.length >= MAX_QUEUED) return
     setText('')
     toEnd()
-    setTurns(all => [...all, { id: crypto.randomUUID(), role: 'person', text: request, state: 'queued' }])
+    setTurns(all => [...all, { id: crypto.randomUUID(), role: 'person', text: request, state: 'queued', ...(piece ? { piece } : {}) }])
+    setPiece(null)
   }
   /** Devolve ao campo o que estava na vez (parou, deu errado ou trocou de conversa): nada segue sem a pessoa saber. */
   function giveBack(ids = queued.map(t => t.id)) {
@@ -502,7 +540,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
    * cut: a mensagem que este pedido substitui (ela e o que veio depois saem). from: a imagem aberta quando ele foi feito.
    * turn: a mensagem que estava na vez. typed: veio do campo, que fica limpo.
    */
-  async function send(words: string, { retry = false, cut = null, from = open, pins: at = pins, turn, typed = false }: { retry?: boolean; cut?: string | null; from?: Entry | null; pins?: AgentPin[]; turn?: string; typed?: boolean } = {}) {
+  async function send(words: string, { retry = false, cut = null, from = open, pins: at = pins, turn, typed = false, about = null }: { retry?: boolean; cut?: string | null; from?: Entry | null; pins?: AgentPin[]; turn?: string; typed?: boolean; about?: string | null } = {}) {
     const request = words.trim()
     // Sem modelo de texto local: Enter não manda (o botão já fica desligado).
     if (!request || !info?.brain) return
@@ -521,6 +559,11 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     if (typed && !cut && latest?.film?.stage === 'ask' && latest.state === 'ready') return talks.answer(latest.id, latest.film, request, auto)
     const recipe = filming
     setFilming(false)
+    // Uma peça do filme do quadro: a escolhida, ou a que a pessoa disse ("o segundo plano mais escuro") logo depois do filme.
+    if ((typed || turn) && !cut && !recipe && film && filmed) {
+      const said = about ? pieceOf(about) : latest?.film?.id === film.id && latest.state !== 'error' ? pieceIn(request, film.plan) : null
+      if (said) return changePiece(said, request, turn)
+    }
     const cutAt = cut ? said.findIndex(t => t.id === cut) : -1
     const turns = cutAt < 0 ? said : said.slice(0, cutAt)
     const history = turns
@@ -570,6 +613,23 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
       const halted = why.endsWith(tr('Canceled.')) || why.endsWith(tr('Generation canceled.'))
       patch(id, t => ({ state: halted ? 'stopped' : 'error', draft: undefined, ms: Date.now() - since, error: halted ? undefined : why, activity: (t.activity ?? []).map(a => (a.state === 'run' ? { ...a, state: 'fail' } : a)) }))
     }
+  }
+
+  /** Muda uma peça do filme (words) ou a refaz como está (vazio): uma mensagem nova do Cue, com o mesmo filme. */
+  async function changePiece(to: FilmPiece | { missing: number }, words: string, turn?: string) {
+    if (!film || !filmed?.film || busy || running) return
+    stick.current = true
+    const id = crypto.randomUUID()
+    // A parada de antes passa para a mensagem nova: dois botões de seguir seriam dois filmes.
+    const open = filmed.state === 'ready'
+    setTurns(all => [
+      ...all.filter(t => t.state !== 'queued').map(t => (t.id === filmed.id && open ? { ...t, state: undefined } : t)),
+      ...(words ? [{ id: crypto.randomUUID(), role: 'person' as const, text: words }] : []),
+      { id, role: 'agent' as const, text: '', request: words, film: filmed.film, state: 'missing' in to ? (filmed.film!.stage === 'done' ? 'done' : 'ready') : 'thinking', since: Date.now(), auto },
+      ...all.filter(t => t.state === 'queued' && t.id !== turn),
+    ] as AgentTurn[])
+    if ('missing' in to) return patch(id, { text: trn(film.plan.shots.length, 'This film has {0} shot. Which part should change?', 'This film has {0} shots. Which one should change?') })
+    await talks.change(id, filmed.film, to, words)
   }
 
   /** Roda o plano a partir de um passo (start > 0: tentar de novo dali, com o que os passos anteriores já fizeram). */
@@ -736,7 +796,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     const next = queued[0]
     if (!next || busy || running || !info?.brain || latest?.state === 'ready' || willRetry(latest, auto)) return
     if (latest?.state === 'error') return giveBack()
-    void send(next.text, { turn: next.id })
+    void send(next.text, { turn: next.id, about: next.piece ?? null })
   }, [turns, auto, busy, running, info?.brain])
 
   /** Parar o que estiver fazendo: pensar, conferir ou rodar. */
@@ -776,9 +836,10 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     if (e.defaultPrevented || e.isComposing || document.querySelector(':popover-open, dialog[open]')) return
     if (e.key === 'Escape' && (busy || running)) return halt()
     if (e.key === 'Escape' && (editing || changing)) return dropEdit()
+    if (e.key === 'Escape' && piece) return setPiece(null)
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !text.trim() && latest?.state === 'ready' && !busy && !running) {
       e.preventDefault()
-      if (latest.film) return void (klein?.missing || talks.proceed(latest, auto))
+      if (latest.film) return void (klein?.missing || goOn(latest))
       void run(latest.id, latest.plan!, latest.request ?? '')
     }
   }
@@ -821,9 +882,20 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         className="composer agent-composer"
         onSubmit={e => {
           e.preventDefault()
-          void send(text, { typed: true, cut: editing })
+          void send(text, { typed: true, cut: editing, about: piece })
         }}
       >
+        {showBoard && pieceDoc && !editing && !changing && (
+          <div className="board-chip">
+            {pieceFile && <img src={`frames://output/${encodeURIComponent(pieceFile)}`} alt="" />}
+            <span>
+              {tr('Changing')} <b>{pieceName}</b>
+            </span>
+            <button type="button" className="agent-act" onClick={() => setPiece(null)} aria-label={tr('Stop changing this')} title={tr('Stop changing this')}>
+              <XIcon size={15} />
+            </button>
+          </div>
+        )}
         {editing && (
           <div className="agent-editing">
             <PencilSimpleIcon size={15} />
@@ -898,7 +970,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
           rows={2}
           value={text}
           maxLength={MAX_WORDS}
-          placeholder={changing ? tr('e.g. make the ending happier') : filming ? tr('What is the film about?') : busy || running ? tr('Write the next request: it goes when this one is done.') : open ? tr('What should the agent do with this image, or make new?') : tr('Describe your idea or add a reference…')}
+          placeholder={changing ? tr('e.g. make the ending happier') : showBoard && piece ? (piece.startsWith('shot') ? tr('e.g. closer, seen from below') : tr('e.g. in a red coat')) : filming ? tr('What is the film about?') : busy || running ? tr('Write the next request: it goes when this one is done.') : open ? tr('What should the agent do with this image, or make new?') : tr('Describe your idea or add a reference…')}
           aria-label={tr('Message to the agent')}
           onChange={e => setText(e.target.value)}
           onFocus={() => setFocused(true)}
@@ -908,7 +980,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
               // Com Ctrl e o campo vazio, a tecla roda o plano (onKeys).
               if (!text.trim() && (e.ctrlKey || e.metaKey)) return
               e.preventDefault()
-              void send(text, { typed: true, cut: editing })
+              void send(text, { typed: true, cut: editing, about: piece })
             }
             // Seta para cima no campo vazio: o último pedido volta, para mandar de novo com uma mudança.
             if (e.key === 'ArrowUp' && !text && !editing) {
@@ -973,7 +1045,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
           {/* Revisar antes ou rodar sem perguntar: o mesmo interruptor de antes, como uma escolha entre dois modos. */}
           <div className="agent-switch">
             <button type="button" className="agent-ctl agent-run" popoverTarget="agent-run">
-              {auto ? tr('Run plans without asking') : tr('Review before running')}
+              <span>{auto ? tr('Run plans without asking') : tr('Review before running')}</span>
               <CaretDownIcon className="caret" size={14} weight="bold" aria-hidden="true" />
             </button>
             <div className="menu agent-run-menu" id="agent-run" popover="auto" role="radiogroup" aria-label={tr('When the plan runs')}>
@@ -1045,10 +1117,27 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   )
 
   return (
-    <section className="page agent">
+    <section className="page agent" data-board={showBoard || undefined}>
       <header className="agent-head">
         <h1>{tr('Agent')}</h1>
         <span className="grow" />
+        {film && (
+          <button
+            type="button"
+            className="agent-ctl icon"
+            data-board-toggle=""
+            aria-pressed={boardOn}
+            onClick={() => {
+              setBoardOn(!boardOn)
+              localStorage.setItem(BOARD, boardOn ? '0' : '1')
+              setPiece(null)
+            }}
+            aria-label={tr('Film board')}
+            title={boardOn ? tr('Hide the film board') : tr('Show the film board')}
+          >
+            <SquaresFourIcon size={18} weight={boardOn ? 'fill' : 'regular'} />
+          </button>
+        )}
         {/* O que o agente lembra (a pessoa pediu): vale para os próximos pedidos; cada item sai com o ×. */}
         <button className="agent-ctl icon" popoverTarget="agent-memory" title={tr('What the agent remembers between requests')} aria-label={memory.length ? tr('Remembers {0}', num(memory.length)) : tr('Remembers')}>
           <BookmarkSimpleIcon size={18} />
@@ -1310,7 +1399,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                 )}
                 {live && !t.text && (
                   <p className="agent-status">
-                    <span className="shimmer">{t.film ? tr('Writing the script…') : t.activity?.some(a => a.state === 'run') ? tr('Waiting for Wikipedia…') : tr('Thinking…')}</span>
+                    <span className="shimmer">{t.film ? (t.film.id && t.film.stage !== 'script' ? tr('Thinking…') : tr('Writing the script…')) : t.activity?.some(a => a.state === 'run') ? tr('Waiting for Wikipedia…') : tr('Thinking…')}</span>
                     <small>{tr('{0} s', num(thinkingFor(t)))}</small>
                     <small>{tr('Esc to stop')}</small>
                   </p>
@@ -1334,7 +1423,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                     klein={klein}
                     crew={crew}
                     onAnswer={words => void talks.answer(t.id, t.film!, words, auto)}
-                    onProceed={() => void talks.proceed(t, auto)}
+                    onProceed={() => goOn(t)}
                     onRedo={which => void talks.redo(t.id, t.film!, which)}
                     onChangeScript={() => {
                       setEditing(null)
@@ -1347,6 +1436,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                     onDownloadKlein={onDownloadKlein}
                     onCloud={onCloud}
                     onError={setError}
+                    onBoard={showBoard && t.film.id === filmId}
                   />
                 )}
                 {!!t.plan?.ask?.length && !t.plan.steps.length && (
@@ -1533,6 +1623,23 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         })}
       </ol>
 
+      {showBoard && film && (
+        <Suspense fallback={<div className="board" />}>
+          <Board
+            key={film.id}
+            doc={film}
+            making={doing}
+            src={boardSrc}
+            selected={piece}
+            onSelect={setPiece}
+            onVersion={onVersion}
+            onRedo={id => void changePiece(pieceOf(id), '')}
+            canRedo={!busy && !running && !doing.size}
+            canAssemble={!film.film && film.clips.every(c => !!c && known.has(c)) && !busy && !running && !doing.size}
+            onAssemble={onAssemble}
+          />
+        </Suspense>
+      )}
       {turns.length > 0 && (
         <div className="agent-foot">
           {away && (
@@ -1563,7 +1670,7 @@ export function keptTurns(turns: AgentTurn[]): unknown[] {
       plan: t.plan,
       film: t.film,
       // Fechado enquanto escrevia o roteiro: o de antes continua lá; sem nenhum, a pessoa manda continuar.
-      state: t.state === 'running' ? 'stopped' : t.state === 'thinking' ? (t.film?.id ? 'ready' : 'stopped') : t.state,
+      state: t.state === 'running' ? 'stopped' : t.state === 'thinking' ? (t.film?.id ? (t.film.stage === 'done' ? 'done' : 'ready') : 'stopped') : t.state,
       activity: (t.activity ?? []).map(a => (a.state === 'run' ? { ...a, state: 'done' } : a)),
       results: t.results?.map(r => r?.map(slim) ?? null),
       picked: t.picked,

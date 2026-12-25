@@ -558,6 +558,41 @@ function endSize(shot) {
   return shot.size === 'close' || shot.size === 'extreme_close' ? 'medium' : shot.size
 }
 
+/**
+ * As versões de um plano: cada mudança em palavras, ou refazer com o vídeo pronto, guarda o que havia (o texto do plano, o quadro e o
+ * vídeo), para comparar e voltar. Ficam no próprio plano, então mover e apagar planos não precisa mexer aqui; `take` é a de agora.
+ * @typedef {{ n: number, shot: any, frame: string, clip: string | null, odd: string | null }} Version
+ */
+export const MAX_VERSIONS = 6
+/** @param {any} shot */
+const bare = ({ versions: _, take: __, ...rest }) => rest
+/** Todas, da mais velha à mais nova, com a de agora no lugar dela. @param {{ plan: { shots: any[] }, frames: (string | null)[], clips: (string | null)[], odd: (string | null)[] }} doc @param {number} i @returns {Version[]} */
+export function versionsOf(doc, i) {
+  const s = doc.plan.shots[i]
+  if (!s) return []
+  const now = doc.frames[i] ? [{ n: s.take ?? 1, shot: bare(s), frame: doc.frames[i], clip: doc.clips[i], odd: doc.odd[i] }] : []
+  // Refazer que não deu em nada: a guardada é a mesma de agora.
+  return [...(s.versions ?? []).filter((/** @type {Version} */ v) => v.frame !== doc.frames[i]), ...now].sort((a, b) => a.n - b.n)
+}
+/** Guarda a versão de agora antes de o plano mudar (sem quadro, não há o que guardar). @template {Cut} D @param {D} doc @param {number} i @returns {D} */
+export function keepVersion(doc, i) {
+  if (!doc.frames[i]) return doc
+  const all = versionsOf(doc, i)
+  const next = { ...doc.plan.shots[i], versions: all.slice(1 - MAX_VERSIONS), take: Math.max(...all.map(v => v.n)) + 1 }
+  return { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((s, k) => (k === i ? next : s)) } }
+}
+/** Volta a uma versão: a de agora fica guardada, e o que continua deste plano é feito de novo. @template {Cut} D @param {D} doc @param {number} i @param {number} n @returns {D} */
+export function pickVersion(doc, i, n) {
+  const all = versionsOf(doc, i)
+  const to = all.find(v => v.n === n)
+  if (!to || n === (/** @type {any} */ (doc.plan.shots[i]).take ?? 1)) return doc
+  const put = (/** @type {(string | null)[]} */ list, /** @type {string | null} */ v) => list.map((x, k) => (k === i ? v : x))
+  const shot = { ...to.shot, after: doc.plan.shots[i].after, versions: all.filter(v => v !== to), take: n }
+  const [frames, clips, odd] = [put(doc.frames, to.frame), put(doc.clips, to.clip), put(doc.odd, to.odd)]
+  for (let k = i; doc.plan.shots[k]?.after === 'continue' && k + 1 < frames.length; k++) frames[k + 1] = clips[k + 1] = odd[k + 1] = null
+  return { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((s, k) => (k === i ? shot : s)) }, frames, clips, odd, film: undefined }
+}
+
 /** Corte onde "continuar" não vale (o último plano, ou o seguinte em outro lugar). @template {{ place: string, after: string }} S @param {S[]} shots */
 export const tidyAfter = shots => shots.map((s, k, all) => (s.after === 'continue' && all[k + 1]?.place !== s.place ? { ...s, after: 'cut' } : s))
 
@@ -590,7 +625,9 @@ export function duplicateShot(doc, i) {
   const n = doc.plan.shots.length
   if (n >= MAX_SHOTS || !(i >= 0 && i < n)) return doc
   // -i-1: a cópia do plano i, que entra sem nada feito.
-  return rebuild(doc, [...[...Array(n).keys()].slice(0, i + 1), -i - 1, ...[...Array(n).keys()].slice(i + 1)])
+  const next = rebuild(doc, [...[...Array(n).keys()].slice(0, i + 1), -i - 1, ...[...Array(n).keys()].slice(i + 1)])
+  // As versões são do plano copiado.
+  return { ...next, plan: { ...next.plan, shots: next.plan.shots.map((s, k) => (k === i + 1 ? bare(s) : s)) } }
 }
 
 /** Tira o plano (o filme fica com pelo menos 2). @template {Cut} D @param {D} doc @param {number} i @returns {D} */
@@ -679,7 +716,8 @@ export function restyle(doc, look) {
   const n = doc.plan.shots.length
   const keep = new Set(Object.keys(doc.elements ?? {}).filter(id => doc.plan.cast.some(c => c.id === id)))
   const none = () => /** @type {(string | null)[]} */ (Array(n).fill(null))
-  return { ...doc, plan: { ...doc.plan, look: text }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => keep.has(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), ...(doc.orders ? { orders: none() } : {}), film: undefined }
+  // As versões guardadas são do visual de antes.
+  return { ...doc, plan: { ...doc.plan, look: text, shots: doc.plan.shots.map(bare) }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => keep.has(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), ...(doc.orders ? { orders: none() } : {}), film: undefined }
 }
 
 /**
@@ -692,7 +730,7 @@ export function withSet(doc, to) {
   if (setText(set) === setText(doc.plan.set)) return doc
   const none = () => /** @type {(string | null)[]} */ (Array(doc.plan.shots.length).fill(null))
   const places = new Set(doc.plan.places.map(p => p.id))
-  return { ...doc, plan: { ...doc.plan, set }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => !places.has(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), ...(doc.orders ? { orders: none() } : {}), film: undefined }
+  return { ...doc, plan: { ...doc.plan, set, shots: doc.plan.shots.map(bare) }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => !places.has(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), ...(doc.orders ? { orders: none() } : {}), film: undefined }
 }
 
 const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')
