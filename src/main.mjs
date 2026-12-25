@@ -54,8 +54,9 @@ import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engine/expand.mjs'
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readBrand, readCarousel, readCheck, slidePrompt, unsafeScene, withAiMark } from './engine/carousel.mjs'
 import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-templates.mjs'
+import { changePrompt, changeSystem, readChange } from './engine/filmchange.mjs'
 import { checkSensePrompt, checkSenseSystem, readSense, readSenseCheck, sensePrompt, senseSystem } from './engine/sense.mjs'
-import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, finishStill, polishText, castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
+import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, finishStill, polishText, castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, nobodyIn, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
 import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
@@ -3661,6 +3662,48 @@ createAction(
   },
 )
 
+// Uma peça do filme mudada em palavras (filmchange.mjs): o modelo do roteiro diz que campos mudam, e a tela aplica e refaz só o que depende
+// deles. Pedido vago: { ask }. Nada é gerado aqui.
+action(
+  'frames:director-change',
+  {
+    name: 'director.change',
+    description: 'Read a change the person asked in words for one shot, character or place of a film: which fields change, and to what.',
+    risk: 'read',
+    ui: true,
+    args: ['...'],
+    input: obj({ plan: anyObject, piece: anyObject, words: str(600) }, ['plan', 'piece', 'words']),
+  },
+  async ({ plan: raw, piece, words }) => {
+    await boot()
+    const brain = await textBrain('director')
+    if (!brain) throw new Error(tr('No local text model yet'))
+    const plan = await filmPlan(raw, null)
+    const at = piece?.kind === 'shot' ? { kind: /** @type {const} */ ('shot'), shot: Number(piece.shot) } : { kind: piece?.kind === 'places' ? /** @type {const} */ ('places') : /** @type {const} */ ('cast'), id: String(piece?.id ?? '') }
+    if (at.kind === 'shot' ? !plan.shots[at.shot] : !plan[at.kind].some(m => m.id === at.id)) throw new Error(tr('Invalid request.'))
+    const lang = SPOKEN[getLang()] ?? 'English'
+    // A chave é a do Agente: o Parar dele cancela.
+    const job = track('agent:change')
+    try {
+      let prompt = changePrompt(plan, at, String(words))
+      for (let tries = 1; ; tries++) {
+        const read = readChange(await askBrain(brain, changeSystem({ lang, plan, piece: at }), prompt, { max: 500, job }), plan, at, lang, String(words))
+        if (!read.errors) {
+          writeLog(`Director: change read in ${tries} tries (${read.ask ? 'asked back' : Object.keys(/** @type {any} */ (read).shot ?? /** @type {any} */ (read).member ?? {}).join(', ')}, ${brain.label}).`)
+          return read
+        }
+        if (tries >= 3) throw new Error(tr('I could not work out this change. Try saying it another way.'))
+        prompt = `${changePrompt(plan, at, String(words))}\nYour last answer had these problems, fix them: ${read.errors.join(' ')}`
+      }
+    } catch (err) {
+      if (job.signal.aborted) throw new Error(tr('Canceled.'))
+      throw err
+    } finally {
+      job.done()
+    }
+  },
+)
+
 // O que cada plano precisa mostrar para a cena ser possível (sense.mjs): perguntado antes de desenhar, com o roteiro como está agora.
 // Sem modelo ou sem resposta que sirva: null, e o filme segue sem a lista.
 action(
@@ -3718,7 +3761,7 @@ action(
     const photo = usual && !clip && shot.product && input?.product ? productPhoto(input.product) : null
     const gone = usual && !!clip && mustStay(plan, shot)
     const needs = clip ? [] : input?.end === true ? (shot.needs ?? []).filter(x => shot.cast.some(id => x.startsWith(plan.cast.find(c => c.id === id)?.name ?? '\0'))) : (shot.needs ?? [])
-    if (!cast.length && !place && !photo && !gone && !needs.length && (clip || !shot.cast.length)) return null
+    if (!cast.length && !place && !photo && !gone && !needs.length && (clip || !(shot.cast.length || nobodyIn(shot, plan)))) return null
     let faults = 0
     /** @type {import('./engine/director.mjs').Flaw[]} */
     let flaws = []
@@ -3726,7 +3769,7 @@ action(
     try {
       /** @type {{ ok: boolean, why: string, place?: boolean, product?: boolean, gone?: boolean, sense?: boolean } | null} */
       let read = null
-      if (!clip && shot.cast.length) {
+      if (!clip && (shot.cast.length || nobodyIn(shot, plan))) {
         flaws = readFlawsCheck(await askBrain(sharp, checkFlawsSystem, checkFlawsPrompt, { images: [{ ...seen, mp: 1 }], max: 120, job }), plan, shot) ?? []
         faults += flaws.length
         read = { ok: !flaws.length, why: '' }

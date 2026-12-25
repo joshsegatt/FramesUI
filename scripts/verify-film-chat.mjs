@@ -154,6 +154,8 @@ const setAuto = (/** @type {boolean} */ on) => js(`(() => { const r = document.q
 try {
   await open()
   await setLang('pt-BR')
+  // O quadro ao lado tem a prova dele (verify:board): aqui é o filme na coluna da conversa.
+  await js(`localStorage.setItem('frames-agent-board', '0')`)
   await toAgent()
 
   // 1. Parece filme e não é.

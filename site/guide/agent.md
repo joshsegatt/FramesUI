@@ -57,7 +57,20 @@ Ask for a film and Cue leads it from the idea to the finished video: "make a fil
 4. **Storyboard.** The first frame of each shot, already checked against the characters, the place and common sense: a diver has a mask, a moving car has a driver. A warning says what still looks wrong. Redo any frame, then choose who films it:
    - **This computer**: free, and nothing leaves it.
    - A paid model, with your own OpenRouter account ([Paid models](./paid-models)). You see the exact price and nothing is ordered until you accept it. The frame, the pictures of the cast and the text of the shot go to OpenRouter and to the company of the model.
-5. **Film the shots.** The film appears in the chat when it is ready.
+5. **Film the shots.** The film appears on the board when it is ready.
+
+### The film board
+
+As soon as the script exists, the page splits: the chat on the left, the film on the right. The board first shows the shots in words, then fills with the characters, the places, the storyboard, the videos and the film, in the order Cue makes them.
+
+- **The camera follows Cue** to the piece it is making. Drag the board or use the mouse wheel to look around on your own; **Follow Cue** goes back to following, and **See everything** shows the whole board.
+- **Click a shot** to see, by the lines, which characters and which place it uses. Click it again to look closer.
+- **Change a piece in your words.** With a shot, a character or a place chosen, write what should change: "closer, seen from below", "take the man out", "in a red coat". Cue changes only that, makes again only what depends on it and puts the film together again. You can also name the shot without clicking it: "make shot 2 darker". If the request is not clear, Cue asks.
+- **Every version is kept**, up to six for each shot. The arrows under the shot go back and forth between them, each with its video. The film then waits for you: click it to put it together again with the versions you chose.
+- Changing a character or a place makes its picture again and goes back to the storyboard, because every shot copies it.
+- The strip at the bottom is the film in time: click a part to go to that shot, or play the film.
+
+With the keyboard, the arrows move between the pieces, **0** shows everything, **F** follows Cue and **Esc** lets go of the piece. The first button at the top of the chat hides the board and brings the film back into the chat.
 
 **Stop** keeps what is done, and **Continue** makes only what is missing, also after closing the app. **Open in the Studio** opens the same film on the desk of the [Studio](./director), where you can change everything: each shot, the camera, the light, the soundtrack.
 

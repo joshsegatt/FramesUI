@@ -531,7 +531,13 @@ export interface FilmShot {
   peak?: string
   /** O que o quadro tem de mostrar para a cena ser possível (sense.mjs), em inglês; nenhum: ainda não perguntado. */
   needs?: string[]
+  /** As outras versões deste plano, guardadas a cada mudança, e o número da de agora (versionsOf em director.mjs). */
+  versions?: FilmVersion[]
+  take?: number
 }
+export type FilmVersion = import('../engine/director.mjs').Version
+/** A peça do filme de que se fala no quadro. */
+export type FilmPiece = import('../engine/filmchange.mjs').Piece
 export type Fx = import('../engine/montage.mjs').Fx
 /** Como o filme é montado (Anime e Drama curto): plain junta os planos como saíram; captions false tira as legendas; calm tira os clarões. */
 export interface FilmCut {
@@ -840,6 +846,7 @@ declare global {
   /** O quadro conferido contra as folhas pelo modelo que vê; null sem modelo que vê no PC. */
   /** Confere o primeiro quadro (frame: elenco e lugar) ou o último quadro do vídeo (clip: o lugar). place: reprovou pelo lugar. */
   /** O que cada plano precisa mostrar para ser possível (sense.mjs); null sem modelo ou sem resposta que sirva. */
+  directorChange(input: { plan: FilmPlan; piece: FilmPiece; words: string }): Promise<{ said: string; shot?: Partial<FilmShot>; member?: Partial<Pick<FilmMember, 'look' | 'traits'>>; ask?: undefined } | { ask: string; said?: undefined; shot?: undefined; member?: undefined }>
   directorSense(input: { plan: FilmPlan }): Promise<string[][] | null>
   directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; end?: boolean; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean; sense?: boolean; faults: number; flaws: ('people' | 'hand' | 'weapon' | 'loose')[] } | null>
   directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; end?: string; song?: FilmSong | null; seed?: number }): Promise<Entry>

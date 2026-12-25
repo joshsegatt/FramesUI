@@ -314,7 +314,12 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
       }
       return member
     })
-  const cast = members(raw?.cast, 'c', MAX_CAST, 'Character')
+  // Objeto não é personagem (isThing): sai do elenco, menos quando é ele quem fala. O que faz com ele já está na ação. Só no roteiro novo:
+  // num filme já começado, tirar um mudaria o id dos outros, e as folhas são guardadas por id.
+  const spoke = new Set((Array.isArray(raw?.shots) ? raw.shots : []).map((/** @type {any} */ s) => s?.line?.who))
+  const things = !(seconds > 0) || !Array.isArray(raw?.cast) ? [] : raw.cast.filter((/** @type {any} */ m) => typeof m?.look === 'string' && !spoke.has(m?.id) && isThing(m))
+  const gone = new Set(things.map((/** @type {any} */ m) => text(m?.id, 20)))
+  const cast = members((Array.isArray(raw?.cast) ? raw.cast : []).filter((/** @type {any} */ m) => !things.includes(m)), 'c', MAX_CAST, 'Character')
   const places = members(raw?.places, 'p', MAX_PLACES, 'Place')
   if (!places.length) errors.push(`"places" must have 1 to ${MAX_PLACES} places.`)
   /**
@@ -341,7 +346,7 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
     if (!CAMERAS.includes(s?.camera)) errors.push(`${at}: "camera" must be one of ${CAMERAS.join(', ')}.`)
     const place = placeIds.get(text(s?.place, 20)) ?? (places.length === 1 ? places[0].id : '')
     if (!place) errors.push(`${at}: "place" must be one of the place ids (${places.map(p => p.id).join(', ')}).`)
-    const who = (Array.isArray(s?.cast) ? s.cast : []).map((/** @type {unknown} */ c) => text(c, 20))
+    const who = (Array.isArray(s?.cast) ? s.cast : []).map((/** @type {unknown} */ c) => text(c, 20)).filter((/** @type {string} */ c) => !gone.has(c))
     const known = [...new Set(who.map((/** @type {string} */ c) => castIds.get(c)).filter(Boolean))]
     if (known.length < who.length) errors.push(`${at}: "cast" must only use the character ids (${cast.map(c => c.id).join(', ') || 'none'}).`)
     if (known.length > MAX_IN_SHOT) errors.push(`${at}: at most ${MAX_IN_SHOT} characters in one shot.`)
@@ -553,6 +558,42 @@ function endSize(shot) {
   return shot.size === 'close' || shot.size === 'extreme_close' ? 'medium' : shot.size
 }
 
+/**
+ * As versões de um plano: cada mudança em palavras, ou refazer com o vídeo pronto, guarda o que havia (o texto do plano, o quadro e o
+ * vídeo), para comparar e voltar. Ficam no próprio plano, então mover e apagar planos não precisa mexer aqui; `take` é a de agora.
+ * @typedef {{ n: number, shot: any, frame: string, clip: string | null, odd: string | null }} Version
+ */
+export const MAX_VERSIONS = 6
+/** @param {any} shot */
+const bare = ({ versions: _, take: __, ...rest }) => rest
+/** Todas, da mais velha à mais nova, com a de agora no lugar dela. @param {{ plan: { shots: any[] }, frames: (string | null)[], clips: (string | null)[], odd: (string | null)[] }} doc @param {number} i @returns {Version[]} */
+export function versionsOf(doc, i) {
+  const s = doc.plan.shots[i]
+  if (!s) return []
+  const now = doc.frames[i] ? [{ n: s.take ?? 1, shot: bare(s), frame: doc.frames[i], clip: doc.clips[i], odd: doc.odd[i] }] : []
+  // Refazer que não deu em nada: a guardada é igual à de agora. O mesmo quadro com outra fala ou outro vídeo é outra versão.
+  const is = (/** @type {Version} */ v) => JSON.stringify([v.shot, v.frame, v.clip])
+  return [...(s.versions ?? []).filter((/** @type {Version} */ v) => !now.length || is(v) !== is(now[0])), ...now].sort((a, b) => a.n - b.n)
+}
+/** Guarda a versão de agora antes de o plano mudar (sem quadro, não há o que guardar). @template {Cut} D @param {D} doc @param {number} i @returns {D} */
+export function keepVersion(doc, i) {
+  if (!doc.frames[i]) return doc
+  const all = versionsOf(doc, i)
+  const next = { ...doc.plan.shots[i], versions: all.slice(1 - MAX_VERSIONS), take: Math.max(...all.map(v => v.n)) + 1 }
+  return { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((s, k) => (k === i ? next : s)) } }
+}
+/** Volta a uma versão: a de agora fica guardada, e o que continua deste plano é feito de novo. @template {Cut} D @param {D} doc @param {number} i @param {number} n @returns {D} */
+export function pickVersion(doc, i, n) {
+  const all = versionsOf(doc, i)
+  const to = all.find(v => v.n === n)
+  if (!to || n === (/** @type {any} */ (doc.plan.shots[i]).take ?? 1)) return doc
+  const put = (/** @type {(string | null)[]} */ list, /** @type {string | null} */ v) => list.map((x, k) => (k === i ? v : x))
+  const shot = { ...to.shot, after: doc.plan.shots[i].after, versions: all.filter(v => v !== to), take: n }
+  const [frames, clips, odd] = [put(doc.frames, to.frame), put(doc.clips, to.clip), put(doc.odd, to.odd)]
+  for (let k = i; doc.plan.shots[k]?.after === 'continue' && k + 1 < frames.length; k++) frames[k + 1] = clips[k + 1] = odd[k + 1] = null
+  return { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((s, k) => (k === i ? shot : s)) }, frames, clips, odd, film: undefined }
+}
+
 /** Corte onde "continuar" não vale (o último plano, ou o seguinte em outro lugar). @template {{ place: string, after: string }} S @param {S[]} shots */
 export const tidyAfter = shots => shots.map((s, k, all) => (s.after === 'continue' && all[k + 1]?.place !== s.place ? { ...s, after: 'cut' } : s))
 
@@ -585,7 +626,9 @@ export function duplicateShot(doc, i) {
   const n = doc.plan.shots.length
   if (n >= MAX_SHOTS || !(i >= 0 && i < n)) return doc
   // -i-1: a cópia do plano i, que entra sem nada feito.
-  return rebuild(doc, [...[...Array(n).keys()].slice(0, i + 1), -i - 1, ...[...Array(n).keys()].slice(i + 1)])
+  const next = rebuild(doc, [...[...Array(n).keys()].slice(0, i + 1), -i - 1, ...[...Array(n).keys()].slice(i + 1)])
+  // As versões são do plano copiado.
+  return { ...next, plan: { ...next.plan, shots: next.plan.shots.map((s, k) => (k === i + 1 ? bare(s) : s)) } }
 }
 
 /** Tira o plano (o filme fica com pelo menos 2). @template {Cut} D @param {D} doc @param {number} i @returns {D} */
@@ -674,7 +717,8 @@ export function restyle(doc, look) {
   const n = doc.plan.shots.length
   const keep = new Set(Object.keys(doc.elements ?? {}).filter(id => doc.plan.cast.some(c => c.id === id)))
   const none = () => /** @type {(string | null)[]} */ (Array(n).fill(null))
-  return { ...doc, plan: { ...doc.plan, look: text }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => keep.has(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), ...(doc.orders ? { orders: none() } : {}), film: undefined }
+  // As versões guardadas são do visual de antes.
+  return { ...doc, plan: { ...doc.plan, look: text, shots: doc.plan.shots.map(bare) }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => keep.has(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), ...(doc.orders ? { orders: none() } : {}), film: undefined }
 }
 
 /**
@@ -687,7 +731,7 @@ export function withSet(doc, to) {
   if (setText(set) === setText(doc.plan.set)) return doc
   const none = () => /** @type {(string | null)[]} */ (Array(doc.plan.shots.length).fill(null))
   const places = new Set(doc.plan.places.map(p => p.id))
-  return { ...doc, plan: { ...doc.plan, set }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => !places.has(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), ...(doc.orders ? { orders: none() } : {}), film: undefined }
+  return { ...doc, plan: { ...doc.plan, set, shots: doc.plan.shots.map(bare) }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => !places.has(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), ...(doc.orders ? { orders: none() } : {}), film: undefined }
 }
 
 const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')
@@ -698,6 +742,8 @@ const NO_TEXT = 'Constraints: no letters, numbers, logos, watermarks, captions o
 
 // Mãos e pés são onde o Klein e o Wan mais erram; a frase vai em todo quadro com gente.
 const ANATOMY = 'Natural anatomy: each hand has five fingers, arms, legs and feet are correct and in proportion.'
+
+const NOBODY = 'Nobody is in the picture: no person, no figure and no silhouette anywhere, near or far.'
 
 /**
  * O acabamento do desenho do Anime, em todo quadro: sem dizer linha, dobra e fundo, o Klein desenhava chapado, como um adesivo (comparado
@@ -743,9 +789,38 @@ export const settingText = place => `Setting: ${end(place.look)}. The action hap
  */
 export const DRIFT_NEGATIVE = '场景切换，转场，换到另一个地方，背景突变，scene change, transition to another place, different location, the background changes'
 
+/**
+ * Um objeto que o modelo pôs no elenco ("a classic wooden violin", com "hands: no hands"). A folha dele saía uma mulher-violino, e cada
+ * quadro em que ele "aparecia" era reprovado por não ter o cabelo dela (2026-12-25). Objeto que a história diz que fala ou anda fica.
+ */
+const LIVING = /\b(m[ae]n|wom[ae]n|boys?|girls?|child(?:ren)?|kids?|baby|person|people|teen\w*|adult|elder\w*|lady|gentleman|guy|mother|father|son|daughter|brother|sister|grand\w+|friend|king|queen|prince(?:ss)?|knight|warrior|soldier|samurai|ninja|wizard|witch|hero(?:ine)?|villain|astronaut|diver|driver|rider|pilot|singer|dancer|musician|\w+(?:ologist|inist|anist|arist|cellist|yclist)|artist|scientist|journalist|player|painter|baker|farmer|teacher|\w+m[ae]n|worker|runner|hunter|fighter|\w*fighter|gardener|welder|officer|writer|photographer|climber|surfer|boxer|courier|blacksmith|mechanic|thief|captain|doctor|surgeon|nurse|chef|student|monk|detective|robots?|android|cyborg|creature|monster|dragon|alien|ghost|spirit|demon|angel|god(?:dess)?|mermaid|fairy|elf|giant|beast|animal|cat|kitten|dog|puppy|horse|wolf|fox|bear|lion|tiger|bird|owl|crow|eagle|parrot|\w*fish|dolphin|seal|whale|shark|worm|plant|octopus|rabbit|mouse|rat|monkey|elephant|snake|turtle|frog|insect|bee|butterfly|spider|cow|pig|goat|sheep|deer|penguin|human\w*|figure|living|alive|talking|speaking|sentient|walking|cartoon|anthropomorphic|mascot|toy with|doll|puppet|snowman|skeleton|zombie|vampire)\b/i
+const THING = /\b(violin|cello|guitar|piano|drum|trumpet|flute|instrument|car|truck|bus|van|motorcycle|bike|bicycle|boat|ship|plane|train|spaceship|sword|katana|gun|knife|hammer|umbrella|book|letter|envelope|key|door|lamp|lantern|candle|clock|watch|phone|telephone|camera|mirror|ring|necklace|crown|box|chest|bag|suitcase|bottle|cup|glass|vase|chair|table|tree|flower|stone|rock|crystal|orb|statue|painting|photo\w*|balloon|kite|ball|hat|mask|shoes?|dress|city|building|house|storm|fire)\b/i
+/** @param {Member} m */
+export const isThing = m => {
+  const missing = Object.values(m.traits ?? {}).filter(v => /^(?:no|none|without|n\/a)\b/i.test(v)).length
+  // Só a palavra principal: "an old blacksmith with a hammer" é o ferreiro, não o martelo.
+  const head = m.look.split(/\b(?:with|holding|wearing|carrying|made|in|on|of|from|at|who|that|and)\b|[,;.]/i)[0].trim().split(/\s+/).at(-1) ?? ''
+  return !LIVING.test(m.look) && (THING.test(head) || missing >= 2)
+}
+
 const ARMS = /\b(swords?|katanas?|blades?|spears?|axes?|hammers?|staff|scythes?|daggers?|bows?|guns?|chains?|whips?)\b/i
 /** A cena tem mais gente do que o elenco (uma plateia, passantes): aí ninguém conta as pessoas. @param {Shot} shot @param {Member} [place] */
 const crowded = (shot, place) => /\b(crowds?|crowded|people|audience|passers-?by|passengers|customers|guests|students|soldiers|army|villagers|strangers|children|onlookers|spectators|dancers|workers|others)\b/i.test(`${shot.action} ${place?.look ?? ''}`)
+
+/** Quem não é do elenco mas a ação mostra: aí o plano sem personagem tem gente mesmo. */
+const SOMEBODY = /\b(m[ae]n|wom[ae]n|boys?|girls?|child|kid|baby|person|someone|somebody|figures?|silhouettes?|hands?|fingers?|arms?|legs?|feet|face|faces|eyes|driver|rider|pilot|sailor|dancer|singer|soldier|guard|he|she|they|his|her|their)\b/i
+/** Sem quem esteve ali e não está mais: o Klein desenhava a pessoa de "the rooftop where Lia stood". @param {string} action */
+const onceThere = action => action.replace(/\s*\bwhere\b[^,.;]*?\b(?:stood|was|were|had been|sat|played|used to \w+|once \w+)\b[^,.;]*/gi, '')
+/**
+ * O plano é de um lugar sem ninguém. "The empty rooftop where Lia stood" ganhava um homem de capuz: sem elenco, nada no pedido dizia que não
+ * havia gente, e o quadro nem era conferido (2026-12-25). @param {Shot} shot @param {FilmPlan} plan
+ */
+export function nobodyIn(shot, plan) {
+  if (shot.cast.length || shot.needs?.length || crowded(shot, plan.places.find(p => p.id === shot.place))) return false
+  const action = onceThere(shot.action)
+  if (/\b(empty|deserted|abandoned|nobody|no one|lifeless|left behind)\b/i.test(action) && !/\b(m[ae]n|wom[ae]n|boys?|girls?|someone|somebody|figures?|silhouettes?)\b/i.test(action)) return true
+  return !SOMEBODY.test(action) && !plan.cast.some(c => action.includes(c.name))
+}
 
 /**
  * O texto do primeiro quadro de um plano. sheets: as folhas dos personagens entram como referência, na ordem do plano ("image 1"
@@ -753,6 +828,7 @@ const crowded = (shot, place) => /\b(crowds?|crowded|people|audience|passers-?by
  * @param {FilmPlan} plan @param {Shot} shot @param {boolean} [sheets] @param {boolean} [product]
  */
 export function frameText(plan, shot, sheets = false, product = false) {
+  if (nobodyIn(shot, plan)) shot = { ...shot, action: onceThere(shot.action) }
   const studio = studioOf(plan.studio)
   const place = plan.places.find(p => p.id === shot.place)
   const cast = shot.cast.map(id => plan.cast.find(c => c.id === id)).filter(c => !!c)
@@ -768,6 +844,7 @@ export function frameText(plan, shot, sheets = false, product = false) {
     place ? settingText(place) : '',
     // A conta de gente vai antes da ficha: sem ela apareciam desconhecidos no fundo. Com a folha, a ficha é só o que se vê de longe.
     cast.length && !crowded(shot, place) && !addsPeople(shot.needs, cast.map(c => c.name)) ? `${cast.length === 1 ? 'Exactly one figure' : `Exactly ${cast.length} figures`} in the picture, nobody else.` : '',
+    nobodyIn(shot, plan) ? NOBODY : '',
     ...cast.map((c, i) => `${c.name}${sheets ? ` (the person in image ${i + 1})` : ''}: ${describe(c, sheets ? ['hair', 'outfit'] : TRAITS.filter(t => t !== 'movement'))}.`),
     product && plan.product ? `The product: ${end(plan.product)}. It is whole, sharp and at its real size next to everything else. There is exactly one product in the whole picture, a single item standing alone, with no second one, no copy and no other bottle, box or package.` : '',
     shot.sings || shot.line ? 'The face is turned to the camera and the whole mouth is visible.' : '',
@@ -871,6 +948,7 @@ function tightText(plan, shot, cast, { lead, place, sheets, product }) {
     gear(plan.set),
     // Sem o "exactly one product" do pedido comum: com ele a garrafa voltava inteira para o quadro (3 de 3 seeds).
     product && plan.product ? `The product: ${end(plan.product)}.` : '',
+    nobodyIn(shot, plan) ? NOBODY : '',
     ...cast.map((c, i) => `${c.name}${sheets ? ` (the person in image ${i + 1})` : ''}: ${describe(c, keys)}.`),
     shot.sings || shot.line ? 'The face is turned to the camera and the whole mouth is visible.' : '',
     hand ? 'Each hand has five fingers.' : '',
@@ -952,6 +1030,7 @@ const WALKS = /\b(walk|run|enter|cross(es|ing)? the|approach|chas|rush|strid|cli
 
 /** O texto do vídeo de um plano: a ação, a câmera e o visual, como o Wan entende. @param {FilmPlan} plan @param {Shot} shot */
 export function motionText(plan, shot) {
+  if (nobodyIn(shot, plan)) shot = { ...shot, action: onceThere(shot.action) }
   const traits = /** @type {Trait[]} */ (['hair', 'outfit', ...(plan.studio !== 'drama' || WALKS.test(shot.action) ? ['movement'] : [])])
   const cast = shot.cast.map(id => plan.cast.find(c => c.id === id)).filter(c => !!c)
   const place = plan.places.find(p => p.id === shot.place)
@@ -980,6 +1059,7 @@ export function motionText(plan, shot) {
     place ? `Setting: ${end(place.look)}. The whole shot stays in this same place: the background and the surroundings never change.` : '',
     CAMERA_WORDS[shot.camera],
     `${SIZE_WORDS[shot.size]}.`,
+    nobodyIn(shot, plan) ? 'Nobody is there, and nobody comes in.' : '',
     shot.end ? `The shot ends like this: ${end(shot.end)}.` : '',
     shot.product ? 'The product keeps exactly the same shape, colors and label from the first frame to the last.' : '',
     `${end(plan.look)}, ${studioOf(plan.studio).motion}.`,
@@ -1295,6 +1375,7 @@ export function readFlawsCheck(answer, plan, shot) {
     const one = shot.cast.length === 1 && !!arm && (arm === 'staff' || !arm.endsWith('s')) && !/\b(two|twin|dual|both|pair|second|another|drops?|falls?|falling|flies|flying|floats?|floating|throws?|thrown|sheath\w*|ground)\b/i.test(shot.action)
     /** @type {Flaw[]} */
     const flaws = []
+    if (Number(j.people) > 0 && nobodyIn(shot, plan)) flaws.push('people')
     if (shot.cast.length && Number(j.people) > shot.cast.length && !crowded(shot, plan.places.find(p => p.id === shot.place)) && !addsPeople(shot.needs, shot.cast.map(id => plan.cast?.find(c => c.id === id)?.name ?? id))) flaws.push('people')
     if (j.extra_hand === true) flaws.push('hand')
     if (one && j.second_weapon === true) flaws.push('weapon')
