@@ -12,13 +12,14 @@ export const TEXT_MODEL_TEXT: Record<string, string> = {
   'gemma-e2b': msg('The lightest. Writes the Carousel texts; the Agent and Studio keep their own model, because this one plans less well.'),
   'qwen3vl-4b': msg('Light. Writes for the Agent, the Carousel and Studio, and comes with Krea-2.'),
   'gemma-e4b': msg('The best writer in our tests, for the Agent and the Carousel. Studio keeps its own model, because this one gets more scripts wrong.'),
+  'qwen38-27b': msg('Writes the scripts of Studio and of the films made in the Agent: the stories hold together to the end and have more action in our tests. Heavy: it was tested on a 16 GB card with 32 GB of memory.'),
   'gemma-12b': msg('Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.'),
   'flux3-upsampler': msg('Follows the prompt best in our tests, and takes a few seconds more. Prompts with text in quotes stay with the translation model, which gets letters right more often.'),
 }
 
 /** O texto que a busca de Ajustes procura em cada linha. */
 export const TEXT_MODEL_ROWS = [
-  { id: 'text-models', text: () => [tr('Text models'), tr('Who writes the texts'), 'Gemma', 'Qwen', ...['gemma-e2b', 'qwen3vl-4b', 'gemma-e4b'].map(id => tr(TEXT_MODEL_TEXT[id]))] },
+  { id: 'text-models', text: () => [tr('Text models'), tr('Who writes the texts'), 'Gemma', 'Qwen', ...['gemma-e2b', 'qwen3vl-4b', 'gemma-e4b', 'qwen38-27b'].map(id => tr(TEXT_MODEL_TEXT[id]))] },
   { id: 'eye-models', text: () => [tr('Text models'), tr('Who checks the Studio frames'), 'Gemma', tr(TEXT_MODEL_TEXT['gemma-12b'])] },
   { id: 'prompt-models', text: () => [tr('Text models'), tr('Who improves the image prompt'), 'FLUX', tr(TEXT_MODEL_TEXT['flux3-upsampler'])] },
 ]

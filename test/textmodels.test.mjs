@@ -125,3 +125,14 @@ test('Studio: o Gemma 4 12B sozinho confere os quadros; produto e quem sai de ce
   // O leitor que o Klein traz escreve o roteiro e não vê: não conta como quem confere.
   assert.deepEqual(names(['qwen_3_4b_fp4_flux2.safetensors']), [null, null])
 })
+
+test('roteiro: o Qwen3.8 27B vem antes no Studio quando está no PC e cabe; nas outras funções não entra nem escolhido', () => {
+  const big = file('qwen38-27b')
+  const all = [big, Q4B, E4B]
+  assert.equal(pick('director', all, 16), 'Qwen3.8 27B')
+  assert.equal(pick('director', all, 12), 'Qwen3-VL 4B')
+  assert.equal(pick('director', all, 12, 'qwen38-27b'), 'Qwen3.8 27B', 'a escolha da pessoa passa por cima da placa')
+  assert.equal(pick('director', [Q4B], 16, 'qwen38-27b'), 'Qwen3-VL 4B', 'apagado do disco')
+  assert.equal(pick('agent', all, 16, 'qwen38-27b'), 'Gemma 4 E4B')
+  assert.equal(pick('carousel', all, 16, 'qwen38-27b'), 'Gemma 4 E4B')
+})

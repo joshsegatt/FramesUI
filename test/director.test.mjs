@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { CAMERAS, checkPlacePrompt, checkPlaceSystem, clipEndPrompt, DRIFT_NEGATIVE, LOOK_KEYS, LOOKS, readPlaceCheck, restyle, settingText, SIZES } from '../src/engine/director.mjs'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { unsafeScene } from '../src/engine/carousel.mjs'
-import { strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
+import { isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
@@ -21,9 +21,9 @@ const good = {
   ],
   places: [{ id: 'desert', name: 'Deserto', look: 'an endless sand desert with low dunes at sunset, a tall door of white light standing alone' }],
   shots: [
-    { seconds: 4, size: 'wide', camera: 'static', place: 'desert', cast: ['mara'], action: 'Mara walks slowly across the dunes toward the glowing door', beat: 'Ela acha a porta', after: 'continue' },
-    { seconds: 3, size: 'close', camera: 'push_in', place: 'desert', cast: ['mara'], action: 'Mara stops and stares at the light, breathing hard', beat: 'Medo', after: 'cut' },
-    { seconds: 4, size: 'medium', camera: 'tracking', place: 'desert', cast: ['mara'], action: 'Mara steps into the door and the light swallows her', beat: 'Ela atravessa', after: 'continue' },
+    { seconds: 4, size: 'wide', camera: 'static', place: 'desert', cast: ['mara'], action: 'Mara runs across the dunes toward the glowing door', peak: 'the light bursts out and throws the sand into the air', beat: 'Ela acha a porta', after: 'continue' },
+    { seconds: 3, size: 'close', camera: 'push_in', place: 'desert', cast: ['mara'], action: 'Mara stops and stares at the light, breathing hard', peak: 'the light bursts out and throws the sand into the air', beat: 'Medo', after: 'cut' },
+    { seconds: 4, size: 'medium', camera: 'tracking', place: 'desert', cast: ['mara'], action: 'Mara steps into the door and the light swallows her', peak: 'the light bursts out and throws the sand into the air', beat: 'Ela atravessa', after: 'continue' },
   ],
 }
 
@@ -494,4 +494,46 @@ test('desenhos do plano: guardados, trocados, e o vídeo que dependia do quadro 
   for (let k = 0; k < 20; k++) many = withTake(many, 0, { file: `n${k}`, odd: null })
   assert.equal(takesOf(many, 0).length, MAX_TAKES)
   assert.equal(takesOf(many, 0).at(-1)?.file, 'n19')
+})
+
+test('direção: dois planos parados voltam ao modelo; um respira, e a última resposta passa', () => {
+  const shots = ['Mara walks slowly across the dunes toward the glowing door', 'Mara stops and stares at the light, breathing hard', good.shots[2].action]
+  const calm = { ...good, shots: good.shots.map((s, i) => ({ ...s, action: shots[i] })) }
+  assert.match(readDirector(JSON.stringify(calm), { seconds: 11 }).errors?.join(' ') ?? '', /Shots 1, 2: too calm/)
+  assert.ok(readDirector(JSON.stringify(calm), { seconds: 11, lenient: true }).plan)
+  // O roteiro que a pessoa editou não é cobrado.
+  assert.ok(readDirector(JSON.stringify(calm), { seconds: 0 }).plan)
+  assert.ok(readDirector(JSON.stringify(good), { seconds: 11 }).plan)
+  for (const a of ['The old man looks at the sea', 'Ana gently lifts the cup']) assert.ok(isStill({ ...good.shots[0], action: a }), a)
+  for (const a of ['Mara leaps over the gap as the roof tears apart behind her', 'The wave slams into the lighthouse']) assert.ok(!isStill({ ...good.shots[0], action: a }), a)
+  // Só o Cinema: os outros studios têm a direção deles.
+  assert.match(directorSystem({ lang: 'English' }), /Direct for impact/)
+  for (const studio of ['anime', 'drama', 'ad', 'clip']) assert.doesNotMatch(directorSystem({ lang: 'English', studio }), /Direct for impact/)
+})
+
+test('auge: vai com o roteiro do Cinema, sai quando a pessoa reescreve a ação e fica nas outras mudanças', () => {
+  const { plan } = readDirector(JSON.stringify({ ...good, shots: good.shots.map(s => ({ ...s, peak: 'the door bursts open and light floods the dunes' })) }), { seconds: 11 })
+  assert.ok(plan)
+  assert.ok(plan.shots.every(s => s.peak))
+  const doc = { plan, frames: plan.shots.map(() => null), clips: plan.shots.map(() => null), odd: plan.shots.map(() => null) }
+  assert.equal(editShot(doc, 0, { action: 'Mara falls' }).plan.shots[0].peak, undefined)
+  assert.ok(editShot(doc, 0, { camera: 'static' }).plan.shots[0].peak)
+  assert.equal(readDirector(JSON.stringify({ ...good, shots: good.shots.map(s => ({ ...s, end: 'x', peak: 'the door bursts open' })) }), { seconds: 0, studio: 'anime' }).plan?.shots[0].peak, undefined)
+})
+
+test('direção: plano repetido volta ao modelo; dois momentos da mesma cena, não', () => {
+  const a = 'Lívia’s hand reaches for the bus door handle, her fingers trembling slightly as she pulls herself up'
+  assert.ok(sameAction(a, a.replace('trembling slightly', 'shaking')))
+  assert.ok(!sameAction('Lívia leaps over a puddle, her arms outstretched, rain dripping from her hood', a))
+  assert.ok(!sameAction('Mara slams both hands against the door of white light', 'Mara falls through the door of white light and the storm stops'))
+  const twice = { ...good, shots: [...good.shots, { ...good.shots[0], size: 'medium', seconds: 2 }] }
+  assert.match(readDirector(JSON.stringify(twice), { seconds: 13 }).errors?.join(' ') ?? '', /Shot 4: it repeats shot 1/)
+})
+
+test('auge noutra língua sai sem derrubar o roteiro, e o inseguro ainda volta', () => {
+  const at = (/** @type {string} */ peak) => readDirector(JSON.stringify({ ...good, shots: good.shots.map(s => ({ ...s, peak })) }), { seconds: 11 })
+  assert.equal(at('它跃过倒木时，落叶在空中划出金色弧线').plan?.shots[0].peak, undefined)
+  assert.ok(at('小狐 leaps over a fallen log, leaves exploding into the air').plan?.shots[0].peak)
+  assert.ok(at('Mara lies naked on the sand').errors)
+  assert.ok(at('').plan, 'sem auge e sem outro erro, passa')
 })

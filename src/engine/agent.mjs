@@ -48,6 +48,8 @@ export const BRAIN_INFO = {
   'gemma4_12b_int8_convrot.safetensors': { label: 'Gemma 4 12B', sees: true, minVram: 16 },
   // Só no Carrossel (textmodels.mjs): no Agente ficou abaixo da meta.
   'gemma4_e2b_it_int8_convrot.safetensors': { label: 'Gemma 4 E2B', sees: false },
+  // Só escreve roteiro (textmodels.mjs).
+  'qwen3.8_27b_wxa8_gptq.safetensors': { label: 'Qwen3.8 27B', sees: false, minVram: 16 },
   'qwen3vl_8b_int8_convrot.safetensors': { label: 'Qwen3-VL 8B', sees: true, minVram: 12 },
   'qwen3vl_8b_w4a8.safetensors': { label: 'Qwen3-VL 8B', sees: true, minVram: 8 },
   'qwen3vl_4b_fp8_scaled.safetensors': { label: 'Qwen3-VL 4B', sees: true },

@@ -2171,5 +2171,6 @@
   "Redo {0}": "Переделать: {0}",
   "Redo the frame of shot {0}": "Переделать кадр плана {0}",
   "Change the script": "Изменить сценарий",
-  "Open in the Studio": "Открыть в Studio"
+  "Open in the Studio": "Открыть в Studio",
+  "Writes the scripts of Studio and of the films made in the Agent: the stories hold together to the end and have more action in our tests. Heavy: it was tested on a 16 GB card with 32 GB of memory.": "Пишет сценарии для Studio и для фильмов, созданных в Агенте: в наших тестах истории остаются связными до конца и в них больше действия. Тяжёлая: проверена на видеокарте с 16 ГБ и 32 ГБ оперативной памяти."
 }

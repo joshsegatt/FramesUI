@@ -2039,5 +2039,6 @@
   "Redo {0}": "{0} を作り直す",
   "Redo the frame of shot {0}": "ショット {0} のコマを作り直す",
   "Change the script": "脚本を変える",
-  "Open in the Studio": "Studio で開く"
+  "Open in the Studio": "Studio で開く",
+  "Writes the scripts of Studio and of the films made in the Agent: the stories hold together to the end and have more action in our tests. Heavy: it was tested on a 16 GB card with 32 GB of memory.": "Studio と、エージェントで作る映画の脚本を書きます。テストでは、物語が最後まで筋が通り、動きも多くなりました。重いモデルです。16 GB のグラフィックカードと 32 GB のメモリで確認しています。"
 }

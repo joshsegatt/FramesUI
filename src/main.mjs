@@ -3467,7 +3467,7 @@ async function filmPlan(raw, english) {
     look: await en(p.look),
     cast: await Promise.all((Array.isArray(p.cast) ? p.cast : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look), ...(c?.voice ? { voice: await en(c.voice) } : {}), ...(c?.traits && typeof c.traits === 'object' ? { traits: await englishTraits(c.traits, en) } : {}) }))),
     places: await Promise.all((Array.isArray(p.places) ? p.places : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look) }))),
-    shots: await Promise.all(p.shots.map(async (/** @type {any} */ s) => ({ ...s, action: await en(s?.action), ...(s?.end ? { end: await en(s.end) } : {}) }))),
+    shots: await Promise.all(p.shots.map(async (/** @type {any} */ s) => ({ ...s, action: await en(s?.action), ...(s?.end ? { end: await en(s.end) } : {}), ...(s?.peak ? { peak: await en(s.peak) } : {}) }))),
   }
   // A soma não é conferida de novo: a pessoa pode ter mudado os segundos de cada plano.
   const read = readDirector(JSON.stringify(fixed), { seconds: 0, english: !!english, studio })

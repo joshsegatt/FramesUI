@@ -54,6 +54,7 @@ The Agent, the Carousel and Studio write with a text model that runs on your com
 | Gemma 4 E2B | 4.8 GB | the Carousel | any |
 | Qwen3-VL 4B | 4.9 GB | the Agent, the Carousel and Studio | any |
 | Gemma 4 E4B | 7.5 GB | the Agent and the Carousel | 12 GB or more |
+| Qwen3.8 27B | 13.6 GB | the scripts of Studio and of films made in the Agent | 16 GB, with 32 GB of memory |
 
 With **Automatic**, FramesUI uses the best one on your computer that fits your card, and never downloads one by itself. If you choose a model, it is used wherever it did well in our tests, even on a smaller card, where it runs slower. The line under the list says which one is in use in each place.
 

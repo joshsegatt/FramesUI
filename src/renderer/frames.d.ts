@@ -527,6 +527,8 @@ export interface FilmShot {
   fx?: Fx
   /** Anime: o último quadro do plano, em palavras. */
   end?: string
+  /** Cinema: o instante mais forte do plano e o que ele causa, em inglês. */
+  peak?: string
 }
 export type Fx = import('../engine/montage.mjs').Fx
 /** Como o filme é montado (Anime e Drama curto): plain junta os planos como saíram; captions false tira as legendas; calm tira os clarões. */

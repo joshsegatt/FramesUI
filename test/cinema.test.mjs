@@ -50,3 +50,17 @@ test('motor sem o leitor do FastPAN2 não oferece a câmera', () => {
   assert.equal(canShoot({ ...nodes, CLIPLoader: { input: { required: { type: [['wan', 'pan2']] } } } }), true)
   assert.ok(CINEMA_FILES.every(f => f.url.endsWith(`/${f.name}`)))
 })
+
+test('auge: o plano vira três tempos seguidos que somam a duração; sem auge, a ficha é a de antes', () => {
+  for (const seconds of [2, 3, 4, 5]) {
+    const p = film({ seconds, peak: 'the window bursts and glass flies past her.' })
+    const j = JSON.parse(cinemaCaption(p, p.shots[0]))
+    const spans = j.events.map((/** @type {any} */ e) => e.time_range_sec.split(' to ').map(Number))
+    assert.equal(spans.length, 3)
+    assert.deepEqual([spans[0][0], spans[2][1]], [0, seconds])
+    spans.forEach((/** @type {number[]} */ [a, b], /** @type {number} */ i) => assert.ok(b > a && (!i || spans[i - 1][1] === a), JSON.stringify(spans)))
+    assert.match(j.events[1].event_description, /window bursts/)
+    assert.ok(!JSON.stringify(j).includes('slowly'))
+  }
+  assert.equal(JSON.parse(cinemaCaption(film({}), film({}).shots[0])).events.length, 1)
+})
