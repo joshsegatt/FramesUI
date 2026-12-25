@@ -55,6 +55,7 @@ import { Templates } from './Templates'
 import { Extensions } from './Extensions'
 import { Models } from './Models'
 import { useFromTop } from './scroll'
+import { asPng } from './photo'
 import { type DeleteMany, facts, Gallery, inputSrc, modelLabel, shapeOf, src, Thumb } from './Gallery'
 import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { awayFrom, backTo, NO_AWAY, newRun, onRunEvent, runShare, runState, STAGES, type Away, type Run } from './queue'
@@ -1544,7 +1545,9 @@ export function App() {
   // Arrastar ou colar uma foto: abre no palco, ou entra onde a aba pede uma imagem (primeiro quadro do vídeo, fluxo aberto).
   const appSlots = appActive ? app!.controls.filter(c => c.kind === 'image') : []
   const appMaxSeconds = (appActive && app!.controls.find(c => c.kind === 'duration')?.max) || 10
-  const dropText = !boot || (view !== 'image' && view !== 'video') || videoGate
+  const dropText = boot && view === 'agent'
+    ? tr('Drop to give the photo to Cue')
+    : !boot || (view !== 'image' && view !== 'video') || videoGate
     ? null
     : appSlots.length
       ? tr('Drop to use it in the workflow')
@@ -1553,8 +1556,19 @@ export function App() {
         : appActive
           ? null // este fluxo de vídeo não recebe imagem
           : tr('Drop to use it as the first frame')
+  /** Foto do PC no Agente: redesenhada em PNG (de pé, sem os dados da câmera), entra no Histórico e fica aberta na conversa. */
+  async function photoForAgent(file: File) {
+    try {
+      const entry = await window.api.agentPhoto({ name: file.name, image: await asPng(file) })
+      addSaved([entry])
+      setAgentOpen(entry)
+    } catch (err) {
+      setAlarm(message(err))
+    }
+  }
   const takePhoto = (file: File | undefined) => {
     if (!file || !dropText) return
+    if (view === 'agent') return void photoForAgent(file)
     // Foto nova com o Editar aberto e pintado: a pintura se perderia sem a pessoa pedir.
     if (editOpen && editing?.strokes.length) return setError(tr('Close Edit before opening another photo, or the painting is lost.'))
     if (appSlots.length) void pickAppImage((appSlots.find(c => !appImages[c.id]) ?? appSlots[0]).id, file)
@@ -2706,6 +2720,7 @@ export function App() {
           <AgentChat
             asleep={status?.engine === 'asleep'}
             history={history}
+            onPhoto={file => void photoForAgent(file)}
             turns={agentTurns}
             setTurns={setAgentTurns}
             open={agentOpen}

@@ -2,14 +2,15 @@
 // FramesUI Agent, o lado do app (src/engine/agent.mjs, src/renderer/AgentChat.tsx): as ações da tela do Agente (planejar, escolher,
 // conferir, rodar um passo, conversas salvas e o que ele lembra). Planejar e rodar só pela janela (ui: true): agentes de fora usam o
 // MCP. O processo principal (main.mjs) entrega aqui o que é dele: o motor, a fila, o histórico, os ajustes e o modelo de texto.
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { shell } from 'electron'
 import { inEnglish, tr } from '../i18n.mjs'
-import { anyObject, bool, int, list, num, obj, oneOf, orNull, str } from './actions.mjs'
-import { EYES, looksForeign, makePlan, MAX_CHATS, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './agent.mjs'
+import { anyObject, bool, bytes, int, list, num, obj, oneOf, orNull, str } from './actions.mjs'
+import { answerPrompt, answerSystem, EYES, looksForeign, makePlan, MAX_CHATS, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, needsAnswer, peekPlan, readAnswer, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './agent.mjs'
 import { EDIT_TEMPLATE } from './edit.mjs'
-import { writeWhole } from './history.mjs'
+import { pngSize, writeWhole } from './history.mjs'
 import { REF_KINDS } from './reference.mjs'
 import { findPrompt, PICK_MODEL, pickPrompt as objectPrompt } from './select.mjs'
 import { isWikiUrl, lookup } from './wiki.mjs'
@@ -20,7 +21,7 @@ import { isWikiUrl, lookup } from './wiki.mjs'
 /**
  * Registra as ações do Agente.
  * @param {{
- *   data: string, inputDir: string, MAX_PIXELS: number, getEngine: () => { url: string } | null | undefined, boot: () => Promise<unknown>,
+ *   data: string, addHistory: (entries: Entry[]) => void, inputDir: string, MAX_PIXELS: number, getEngine: () => { url: string } | null | undefined, boot: () => Promise<unknown>,
  *   readSettings: () => any, writeSettings: (s: any) => void, writeLog: (line: string) => void, send: (channel: string, payload: unknown) => void,
  *   track: (key: string) => { signal: AbortSignal, queued: (id: string) => void, done: () => void }, jobs: Map<string, { id: string | null, ctrl: AbortController }>,
  *   cancelEngineJob: (id: string) => Promise<unknown>, getLang: () => string,
@@ -34,7 +35,7 @@ import { isWikiUrl, lookup } from './wiki.mjs'
  * }} deps
  */
 export function agentHost(deps) {
-  const { data, inputDir, MAX_PIXELS, getEngine, boot, readSettings, writeSettings, writeLog, send, track, jobs, cancelEngineJob, getLang, action, createAction, actions, askWindow, agentBrain, askBrain, videoReady, editInfo, readHistory, outputFile, uploadImage, pixelsOf, installed } = deps
+  const { data, addHistory, inputDir, MAX_PIXELS, getEngine, boot, readSettings, writeSettings, writeLog, send, track, jobs, cancelEngineJob, getLang, action, createAction, actions, askWindow, agentBrain, askBrain, videoReady, editInfo, readHistory, outputFile, uploadImage, pixelsOf, installed } = deps
   /** Resultado do histórico que ainda está no disco (o agente só olha e só parte do que é da pessoa). @param {unknown} name */
   const keptEntry = name => {
     const entry = name ? readHistory().find(e => e.file === path.basename(String(name))) : null
@@ -46,6 +47,27 @@ export function agentHost(deps) {
     const brain = await agentBrain()
     return { brain: brain?.label ?? null, sees: !!brain?.sees, web: readSettings().agentWeb }
   })
+  // Foto do PC para o Agente trabalhar nela. Ele só parte do que está no Histórico, então ela entra lá (tool 'photo'), com o nome do
+  // arquivo. A mesma foto duas vezes é a mesma entrada. Não acorda o motor.
+  action(
+    'frames:agent-photo',
+    { name: 'agent.photo', description: 'Add a photo from this computer (PNG) to the history, for the agent to work on.', risk: 'create', ui: true, args: ['...'], input: obj({ name: str(300), image: bytes }, ['name', 'image']) },
+    ({ name, image }) => {
+      const png = Buffer.from(image)
+      const isPng = png.length > 33 && png.length <= 150 * 1024 * 1024 && png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+      const [width, height] = isPng ? pngSize(png) : [0, 0]
+      if (!(width > 0 && height > 0 && width * height <= MAX_PIXELS)) throw new Error(tr('I could not open this image. Use PNG, JPG or WEBP.'))
+      const file = `Frames_photo_${createHash('sha256').update(png).digest('hex').slice(0, 16)}.png`
+      const before = keptEntry(file)
+      if (before) return before
+      writeFileSync(outputFile(file), png)
+      const title = path.basename(String(name)).replace(/\.[a-z0-9]{1,5}$/i, '').slice(0, 200).trim() || tr('Photo')
+      /** @type {Entry} */
+      const entry = { file, prompt: title, tool: 'photo', seed: 0, steps: 0, cfg: 0, model: '', width, height, seconds: 0, at: Date.now() }
+      addHistory([entry])
+      return entry
+    },
+  )
   // Conversas do Agente e o que ele lembra, no disco (<FRAMES_HOME>/data/frames-agent.json): fechar o app não apaga a conversa, e a
   // lista "Lembrar" (preferências que a pessoa pediu, como "posts em 4:5") vale para as próximas. Até MAX_CHATS conversas.
   const agentFile = path.join(data, 'frames-agent.json')
@@ -153,7 +175,11 @@ export function agentHost(deps) {
       const job = track('agent:plan')
       try {
         const started = Date.now()
-        const made = await makePlan(text, s, (system, prompt) => askBrain(brain, system, prompt, { images: look && seen ? [{ file: seen.file, cut: seen.tool === 'cutout' }] : [], job, live: t => tell({ type: 'text', ...peekPlan(t) }) }), {
+        const made = await makePlan(text, s, (system, prompt) => askBrain(brain, system, prompt, { images: look && seen ? [{ file: seen.file, cut: seen.tool === 'cutout' }] : [], job, live: t => {
+            // A frase só aparece quando os passos começam: sem passos é pergunta, e quem responde é a passada seguinte.
+            const now = peekPlan(t)
+            if (/"steps"\s*:\s*\[\s*\{/.test(t)) tell({ type: 'text', ...now })
+          } }), {
           lookup: web ? q => lookup(q, { signal: job.signal }) : undefined,
           onEvent: e => {
             if (e.type === 'lookup') writeLog('Agent: looked up a term on Wikipedia.')
@@ -162,6 +188,23 @@ export function agentHost(deps) {
         })
         const ms = Date.now() - started
         writeLog(`Agent: plan with ${made.plan.steps.length} steps in ${ms} ms (${made.tries} tries, ${made.facts.length} lookups, ${brain.label}${look ? ', with the image' : ''}).`)
+        /** A resposta de uma pergunta, escrita ao vivo; se não vier, vale a frase do plano. @param {string} short */
+        const answer = async short => {
+          try {
+            const names = { edit: tr('Edit'), upscale: tr('Upscale'), cutout: tr('Remove background'), expand: tr('Expand'), relight: tr('Relight'), history: tr('History'), settings: tr('Settings'), carousel: tr('Carousel'), studio: tr('Studio'), sound: tr('Sound'), video: tr('Video'), attach: tr('Attach'), pins: tr('Pins'), paid: tr('Paid models'), lights: [tr('Golden hour'), tr('Cloudy day'), tr('Studio'), tr('Night'), tr('Neon'), tr('Spotlight')].join(', ') }
+            const said = await askBrain(brain, answerSystem({ lang: s.lang, open: s.open, seen: look, web, names }), answerPrompt(text, history, s.lang, s.memory), {
+              images: look && seen ? [{ file: seen.file, cut: seen.tool === 'cutout' }] : [],
+              max: 500,
+              job,
+              live: t => tell({ type: 'text', reply: readAnswer(t), steps: [], lookup: null }),
+            })
+            return readAnswer(said) || short
+          } catch (err) {
+            if (job.signal.aborted) throw err
+            writeLog(`Agent: answer failed: ${inEnglish(/** @type {Error} */ (err).message)}`)
+            return short
+          }
+        }
         // Pediu o que não há: a resposta é da tela, no idioma dela.
         const reply =
           made.lack === 'open'
@@ -170,7 +213,9 @@ export function agentHost(deps) {
               ? tr('The video model is not on this computer yet: download it in the Video tab, then ask again.')
               : made.lack === 'klein'
                 ? tr('This needs FLUX.2 Klein, the edit model: open Edit on any image to download it, then ask again.')
-                : made.plan.reply
+                : needsAnswer(made.plan, text)
+                  ? await answer(made.plan.reply)
+                  : made.plan.reply
         return { ...made.plan, reply, open: seen ? seen.file : null, recent: before.map(e => (e ? String(e.file) : null)), ms, brain: brain.label }
       } catch (err) {
         if (job.signal.aborted) throw new Error(tr('Canceled.'))

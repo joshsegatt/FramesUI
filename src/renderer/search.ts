@@ -13,7 +13,7 @@ export function filterEntries<T extends Item>(list: T[], kind: Kind, when: When,
   const since = day.getTime()
   const fits = (e: T) =>
     kind === 'all' ||
-    (kind === 'video' || kind === 'audio' ? e.kind === kind : kind === 'animation' ? e.tool === 'loop' : kind === 'edited' ? !!e.tool && !e.kind && e.tool !== 'loop' && e.tool !== 'cloud' : !e.kind && e.tool !== 'loop')
+    (kind === 'video' || kind === 'audio' ? e.kind === kind : kind === 'animation' ? e.tool === 'loop' : kind === 'edited' ? !!e.tool && !e.kind && e.tool !== 'loop' && e.tool !== 'cloud' && e.tool !== 'photo' : !e.kind && e.tool !== 'loop')
   return list.filter(e => (when === 'all' || e.at >= since) && fits(e))
 }
 

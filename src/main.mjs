@@ -169,7 +169,8 @@ function addHistory(entries) {
     return
   }
   // Salvar automaticamente (Ajustes): cada resultado novo ganha a cópia na pasta da pessoa, organizada (src/engine/library.mjs).
-  if (readSettings().autoSave) for (const e of entries) if (!e.saved) e.saved = saveCopy(e) ?? undefined
+  // A foto que a pessoa deu ao Agente já é dela: não ganha outra cópia.
+  if (readSettings().autoSave) for (const e of entries) if (!e.saved && e.tool !== 'photo') e.saved = saveCopy(e) ?? undefined
   const old = new Map(readHistory().map(e => [e.file, e]))
   for (const e of entries) {
     if (old.get(e.file)?.fav) e.fav = true
@@ -3066,6 +3067,7 @@ async function askBrain(brain, system, prompt, { images = [], max, job, live }) 
 // As ações da tela do Agente (src/engine/agenthost.mjs).
 agentHost({
   data,
+  addHistory,
   inputDir,
   getEngine: () => engine,
   MAX_PIXELS,

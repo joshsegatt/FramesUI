@@ -71,7 +71,7 @@ export interface Entry {
   /** Letra da música (kind audio). */
   lyrics?: string
   /** Feita por uma ferramenta a partir de startImage (não de um texto): sem variação nem configurações. */
-  tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop' | 'speak' | 'cloud'
+  tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop' | 'speak' | 'cloud' | 'photo'
   /** Modelo pago: quanto o OpenRouter cobrou, em dólares (null: ele não disse). */
   cost?: number | null
   /** Fundo novo de um recorte: cor, a foto desfocada ou uma cena descrita. */
@@ -783,6 +783,8 @@ declare global {
   /** FramesUI Agent: o pedido vira um plano (nada roda); cada passo confirmado roda na fila como a ação dele. */
   agentPlan(input: { request: string; open: string | null; history: AgentMessage[]; turn: string; recent: string[]; template: string | null; memory: string[]; pins: AgentPin[] }): Promise<AgentPlan>
   agentInfo(): Promise<AgentInfo>
+  /** Foto do PC (PNG) para o Agente: entra no Histórico com tool 'photo'. */
+  agentPhoto(input: { name: string; image: Uint8Array }): Promise<Entry>
   agentWeb(): Promise<boolean>
   setAgentWeb(on: boolean): Promise<void>
   agentSource(url: string): Promise<void>

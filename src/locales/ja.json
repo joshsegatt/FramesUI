@@ -1990,5 +1990,32 @@
   "Describe the scene: {0}": "シーンを説明してください：{0}",
   "Describe the image: {0}": "画像を説明してください：{0}",
   "Remove the {0} style": "スタイル「{0}」を外す",
-  "More": "その他"
+  "More": "その他",
+  "Could not copy the text.": "テキストをコピーできませんでした。",
+  "Worked for {0}": "作業時間 {0}",
+  "{0} things done": {
+    "other": "{0} 件完了"
+  },
+  "Show less": "折りたたむ",
+  "Show all": "すべて表示",
+  "Editing your message. What came after it leaves the chat; the images stay in the History.": "メッセージを編集中です。それ以降の内容は会話から消えますが、画像は履歴に残ります。",
+  "Write the next request: it goes when this one is done.": "次の依頼を書いてください。今の作業が終わると送信されます。",
+  "From this computer": "このパソコンから",
+  "Stop (Esc)": "停止 (Esc)",
+  "Send next": "次に送信",
+  "Goes when this one is done (Enter)": "今の作業が終わると送信 (Enter)",
+  "Next, after this plan": "このプランの次",
+  "Next": "次",
+  "Back to the text field": "入力欄に戻す",
+  "Edit message": "メッセージを編集",
+  "Esc to stop": "Esc で停止",
+  "Step {0} of {1}": "ステップ {0} / {1}",
+  "Stopped.": "停止しました。",
+  "Answer again": "もう一度答える",
+  "Go to the end of the chat": "会話の最後へ",
+  "Drop to give the photo to Cue": "ドロップして写真を Cue に渡す",
+  "your photo": "あなたの写真",
+  "Ctrl+Enter": "Ctrl+Enter",
+  "Answered in {0} s": "{0} 秒で回答",
+  "This request has {0} characters; the limit is {1}. Send it in parts.": "この依頼は {0} 文字です。上限は {1} 文字なので、分けて送ってください。"
 }

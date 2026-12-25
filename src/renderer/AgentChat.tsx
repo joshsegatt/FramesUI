@@ -4,12 +4,14 @@
 // Nada roda antes de a pessoa confirmar (ou de ligar "Rodar sem perguntar"). A conversa mora no App: trocar de página não apaga.
 import {
   ArrowBendDownRightIcon,
+  ArrowDownIcon,
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
   ArrowSquareOutIcon,
   BookmarkSimpleIcon,
   CardsIcon,
   ChatsIcon,
+  FolderOpenIcon,
   GifIcon,
   HandPointingIcon,
   MapPinIcon,
@@ -46,7 +48,9 @@ import {
   type Icon,
 } from '@phosphor-icons/react'
 import { lazy, Suspense, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { CopyButton, Reply, spent, StepDetail, WorkLog } from './AgentParts'
 import { Thumb } from './Gallery'
+import { plainText } from './richtext.mjs'
 import { CueFlat, type CueMood } from './CueFlat'
 // O Cue em 3D (three.js) só carrega quando a tela vazia do Agente aparece: o resto do app não paga o peso dele.
 const Cue3D = lazy(() => import('./Cue3D'))
@@ -77,8 +81,8 @@ export interface AgentTurn {
   /** O pedido da pessoa a que esta mensagem responde (para conferir o resultado). */
   request?: string
   plan?: AgentPlan
-  /** thinking: pensando; ready: plano esperando a pessoa; running/done/stopped/error: rodando o plano. */
-  state?: 'thinking' | 'ready' | 'running' | 'done' | 'stopped' | 'error'
+  /** thinking: pensando; ready: plano esperando a pessoa; running/done/stopped/error: rodando o plano. queued: mensagem da pessoa na vez. */
+  state?: 'thinking' | 'ready' | 'running' | 'done' | 'stopped' | 'error' | 'queued'
   /** Passos que o modelo já escreveu, enquanto escreve. */
   draft?: AgentStep[]
   activity?: AgentActivityRow[]
@@ -105,9 +109,20 @@ export interface AgentTurn {
   choosing?: { step: number; from: number }
   /** Quando começou a pensar (para o tempo na tela). */
   since?: number
+  /** Quando começou a rodar (ou a conferir), e quanto já trabalhou neste pedido, sem a espera pelo clique. */
+  runSince?: number
+  ms?: number
 }
 
 const AUTO = 'frames-agent-auto'
+/** Letras num pedido, no máximo: o que o modelo recebe. */
+const MAX_WORDS = 2000
+/** Mensagens na vez, no máximo. */
+const MAX_QUEUED = 5
+/** O que estava escrito no campo: trocar de página não apaga. */
+let draft = ''
+/** Com "rodar sem perguntar", o pedido que não saiu e vai ser tentado de novo sozinho: as mensagens na vez esperam por ele. */
+const willRetry = (t: AgentTurn | undefined, auto: boolean) => auto && t?.role === 'agent' && !!t.auto && !t.retried && !!t.review && !t.review.ok && !!t.review.fix
 /**
  * Cada ferramenta com o seu ícone (os mesmos do resto do app) e a família da cor: criar (azul), mudar (verde-água), acabamento (areia).
  * As cores existem só aqui, no Agente: dizem de relance o que cada passo faz. O laranja continua sendo o estado (rodando, pronto).
@@ -244,7 +259,7 @@ function memoryOf(t: AgentTurn): string {
   // Só os prompts que geraram (edição e luz já estão no texto do passo); tudo em até 800 caracteres, o que o modelo recebe.
   const steps = (t.plan?.steps ?? []).map(s => (s.prompt ? `${stepText(s, false)}: ${s.prompt.slice(0, 300)}` : stepText(s, false)))
   const ran = t.state === 'done' ? '' : t.state === 'ready' ? ' (not run yet)' : t.state === 'stopped' || t.state === 'error' ? ' (did not finish)' : ''
-  return [t.text.slice(0, 200), steps.length ? `(${steps.join('; ')})${ran}` : '', t.review ? `Result: ${t.review.reply.slice(0, 200)}` : ''].filter(Boolean).join(' ').slice(0, 800)
+  return [plainText(t.text).slice(0, 400), steps.length ? `(${steps.join('; ')})${ran}` : '', t.review ? `Result: ${t.review.reply.slice(0, 200)}` : ''].filter(Boolean).join(' ').slice(0, 800)
 }
 
 /** Ícone da linha do registro: gira enquanto roda, vira visto ou alerta no fim. */
@@ -302,7 +317,11 @@ interface Props {
   asleep?: boolean
   /** Histórico do App (do mais novo): Anexar mostra os 12 mais novos sem pedir tudo de novo. */
   history?: Entry[]
+  /** Foto do PC para o agente trabalhar nela: entra no Histórico e fica aberta aqui. */
+  onPhoto: (file: File) => void
 }
+
+const glide = (el: HTMLElement) => el.scrollTo({ top: el.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 
 /** Planos que a pessoa mandou parar no meio. Fora do componente: a página fecha quando a pessoa abre um resultado e o plano segue. */
 const stopped = new Set<string>()
@@ -345,8 +364,18 @@ export function liveTurns(all: AgentTurn[], ev: AgentLive): AgentTurn[] {
   })
 }
 
-export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow, goBack, openCarousel, memory, setMemory, chats, onOpenChat, onNewChat, onDeleteChat, chatId, setError, asleep = false, history = [] }: Props) {
-  const [text, setText] = useState('')
+export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow, goBack, openCarousel, memory, setMemory, chats, onOpenChat, onNewChat, onDeleteChat, chatId, setError, asleep = false, history = [], onPhoto }: Props) {
+  const [text, setWords] = useState(draft)
+  const setText = (words: string) => {
+    draft = words
+    setWords(words)
+  }
+  // Mensagem sendo reescrita: ao mandar, ela e o que veio depois saem da conversa.
+  const [editing, setEditing] = useState<string | null>(null)
+  useEffect(() => setEditing(null), [chatId])
+  /** A pessoa rolou para longe do fim: aparece o botão de voltar. */
+  const [away, setAway] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
   // O campo com o foco: o Cue olha para ele. Também devolve o foco quando o campo troca de lugar (do começo para o pé da conversa).
   const [focused, setFocused] = useState(false)
   const hadFocus = useRef(false)
@@ -367,8 +396,12 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   const field = useRef<HTMLTextAreaElement>(null)
   /** A conversa segue o fim só se a pessoa estava no fim (rolar para cima e ler não é interrompido). */
   const stick = useRef(true)
+  const lastTop = useRef(0)
   const busy = turns.some(t => t.state === 'thinking' || t.reviewing)
   const running = turns.some(t => t.state === 'running')
+  const queued = turns.filter(t => t.state === 'queued')
+  const said = turns.filter(t => t.state !== 'queued')
+  const latest: AgentTurn | undefined = said[said.length - 1]
 
   // Os modelos que planejam (Ajustes > Desempenho), para trocar aqui mesmo. A escolha, ou um que acabou de baixar, muda quem pensa.
   const models = useTextModels(setError)
@@ -388,31 +421,73 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     if (id !== 'all' && chats.length > 1) document.getElementById('agent-chats')?.showPopover()
   }
 
-  // Relógio de quanto está pensando: só anda enquanto pensa.
+  // Relógio de quanto está pensando ou rodando: só anda enquanto trabalha.
   useEffect(() => {
-    if (!busy) return
+    if (!busy && !running) return
+    setNow(Date.now())
     const timer = setInterval(() => setNow(Date.now()), 250)
     return () => clearInterval(timer)
-  }, [busy])
+  }, [busy, running])
 
   // A conversa desce sozinha quando chega mensagem, texto ao vivo ou resultado, se a pessoa está no fim.
   useEffect(() => {
     const el = log.current
-    if (el && stick.current) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
-  }, [turns, runs])
+    if (!el) return
+    const follow = () => {
+      if (stick.current) glide(el)
+    }
+    follow()
+    // O texto que se escreve e as miniaturas que chegam mudam a altura depois do desenho.
+    const watch = new ResizeObserver(follow)
+    for (const li of [...el.children].slice(-3)) watch.observe(li)
+    return () => watch.disconnect()
+  }, [turns.length])
+  const toEnd = () => {
+    stick.current = true
+    setAway(false)
+    if (log.current) glide(log.current)
+  }
 
   const patch = (id: string, change: Partial<AgentTurn> | ((t: AgentTurn) => Partial<AgentTurn>)) =>
     setTurns(all => all.map(t => (t.id === id ? { ...t, ...(typeof change === 'function' ? change(t) : change) } : t)))
 
-  /** Manda um pedido. retry: é a nova tentativa automática de um pedido que não saiu (essa não tenta de novo sozinha). */
-  async function send(words: string, retry = false) {
-    const request = words.trim()
-    // Um pedido por vez: enquanto um plano roda, o próximo espera (pensar e escolher a imagem dividem o mesmo cancelar).
-    // Sem modelo de texto local: Enter não manda (o botão já fica desligado).
-    if (!request || busy || running || !info?.brain) return
-    hadFocus.current = document.activeElement === field.current
+  /** Soma o tempo trabalhado ao fechar um trecho. */
+  const worked = (t: AgentTurn) => ({ runSince: undefined, ms: (t.ms ?? 0) + (t.runSince ? Date.now() - t.runSince : 0) })
+
+  /** Põe a mensagem na vez: vai sozinha quando ele terminar o que está fazendo. */
+  function waitTurn(request: string) {
+    if (queued.length >= MAX_QUEUED) return
     setText('')
+    toEnd()
+    setTurns(all => [...all, { id: crypto.randomUUID(), role: 'person', text: request, state: 'queued' }])
+  }
+  /** Devolve ao campo o que estava na vez (parou, deu errado ou trocou de conversa): nada segue sem a pessoa saber. */
+  function giveBack(ids = queued.map(t => t.id)) {
+    const back = queued.filter(t => ids.includes(t.id))
+    if (!back.length) return
+    setText([...back.map(t => t.text), text].filter(s => s.trim()).join('\n'))
+    setTurns(all => all.filter(t => !ids.includes(t.id)))
+  }
+
+  /**
+   * Manda um pedido. retry: é a nova tentativa automática de um pedido que não saiu (essa não tenta de novo sozinha).
+   * cut: a mensagem que este pedido substitui (ela e o que veio depois saem). from: a imagem aberta quando ele foi feito.
+   * turn: a mensagem que estava na vez. typed: veio do campo, que fica limpo.
+   */
+  async function send(words: string, { retry = false, cut = null, from = open, pins: at = pins, turn, typed = false }: { retry?: boolean; cut?: string | null; from?: Entry | null; pins?: AgentPin[]; turn?: string; typed?: boolean } = {}) {
+    const request = words.trim()
+    // Sem modelo de texto local: Enter não manda (o botão já fica desligado).
+    if (!request || !info?.brain) return
+    // Várias mensagens da vez voltaram juntas ao campo: passam do limite, e quem corta é a pessoa.
+    if (request.length > MAX_WORDS) return setError(tr('This request has {0} characters; the limit is {1}. Send it in parts.', num(request.length), num(MAX_WORDS)))
+    // Um pedido por vez: enquanto um plano roda, o próximo espera na vez (pensar e escolher a imagem dividem o mesmo cancelar).
+    if (busy || running) return waitTurn(request)
+    hadFocus.current = document.activeElement === field.current
+    if (typed) setText('')
+    setEditing(null)
     stick.current = true
+    const cutAt = cut ? said.findIndex(t => t.id === cut) : -1
+    const turns = cutAt < 0 ? said : said.slice(0, cutAt)
     const history = turns
       .filter(t => t.text && t.state !== 'thinking')
       .slice(-6)
@@ -421,10 +496,16 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     const last = [...turns].reverse().find(t => t.role === 'agent' && t.results?.some(r => r?.length))
     const recent = (last?.results ?? []).filter((r): r is Entry[] => !!r?.length).map(r => r.filter(e => e.kind !== 'video')).filter(r => r.length).pop() ?? []
     const id = crypto.randomUUID()
-    setTurns(all => [...all, { id: crypto.randomUUID(), role: 'person', text: request }, { id, role: 'agent', text: '', request, state: 'thinking', activity: [], since: Date.now(), auto, retried: retry }])
+    const since = Date.now()
+    setTurns(all => [
+      ...(cutAt < 0 ? all.filter(t => t.state !== 'queued') : turns),
+      { id: crypto.randomUUID(), role: 'person', text: request },
+      { id, role: 'agent', text: '', request, state: 'thinking', activity: [], since, auto, retried: retry },
+      ...all.filter(t => t.state === 'queued' && t.id !== turn),
+    ])
     try {
-      const usePins = open && open.kind !== 'video' ? pins : []
-      const plan = await window.api.agentPlan({ request, open: open?.file ?? null, history, turn: id, recent: recent.slice(0, 4).map(e => e.file), template: prefs.template, memory, pins: usePins })
+      const usePins = from && from.kind !== 'video' ? at : []
+      const plan = await window.api.agentPlan({ request, open: from?.file ?? null, history, turn: id, recent: recent.slice(0, 4).map(e => e.file), template: prefs.template, memory, pins: usePins })
       const ready = plan.steps.length > 0
       // Os pinos vão no plano: Rodar sem perguntar roda este mesmo plano, e o passo acha o objeto pelo pino (sem eles, o SAM procurava
       // o texto "pin 1").
@@ -436,28 +517,33 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         text: plan.reply,
         plan: withPins,
         draft: undefined,
+        ms: Date.now() - since,
         state: ready ? 'ready' : undefined,
         results: plan.steps.map(() => null),
         runIds: plan.steps.map(() => null),
         picked: plan.steps.map(() => null),
         activity: kept ? [...(t.activity ?? []), { kind: 'remember', state: 'done', text: tr('Will remember: {0}', kept) }] : t.activity,
       }))
-      if (ready && auto) void run(id, withPins, request)
+      if (ready && auto) void run(id, withPins, request, 0, [], from)
     } catch (err) {
-      patch(id, t => ({ state: 'error', draft: undefined, error: String((err as Error)?.message ?? err), activity: (t.activity ?? []).map(a => (a.state === 'run' ? { ...a, state: 'fail' } : a)) }))
+      const why = String((err as Error)?.message ?? err)
+      // Parar é da pessoa: não é um erro.
+      const halted = why.endsWith(tr('Canceled.')) || why.endsWith(tr('Generation canceled.'))
+      patch(id, t => ({ state: halted ? 'stopped' : 'error', draft: undefined, ms: Date.now() - since, error: halted ? undefined : why, activity: (t.activity ?? []).map(a => (a.state === 'run' ? { ...a, state: 'fail' } : a)) }))
     }
   }
 
   /** Roda o plano a partir de um passo (start > 0: tentar de novo dali, com o que os passos anteriores já fizeram). */
-  async function run(id: string, plan: AgentPlan, request: string, start = 0, prior: (Entry[] | null)[] = []) {
+  async function run(id: string, plan: AgentPlan, request: string, start = 0, prior: (Entry[] | null)[] = [], opened: Entry | null = open) {
     stopped.delete(id)
     stick.current = true
-    patch(id, { state: 'running', at: start, error: undefined, failedAt: undefined })
+    patch(id, { state: 'running', at: start, error: undefined, failedAt: undefined, runSince: Date.now() })
+    const halted = () => patch(id, t => ({ state: 'stopped', at: undefined, ...worked(t) }))
     const made: (Entry[] | null)[] = plan.steps.map((_, k) => prior[k] ?? null)
     // A imagem em que o plano trabalha agora: muda a cada passo (setOpen só chega à tela no próximo desenho, e dois "voltar" seguidos
     // precisam partir um do outro).
     // Parte da imagem com que o plano foi feito (a mesma dos passos "open"), não da que está aberta agora.
-    let now: Entry | null = open?.file === plan.open ? open : (history.find(h => h.file === plan.open) ?? null)
+    let now: Entry | null = opened?.file === plan.open ? opened : (history.find(h => h.file === plan.open) ?? null)
     const openNow = (e: Entry) => {
       now = e
       setOpen(e)
@@ -505,7 +591,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
             : null
     for (const [i, step] of plan.steps.entries()) {
       if (i < start) continue
-      if (stopped.has(id)) return patch(id, { state: 'stopped', at: undefined })
+      if (stopped.has(id)) return halted()
       // Passos que a própria tela faz: voltar a uma versão e abrir o Carrossel.
       if (step.tool === 'back' || step.tool === 'carousel') {
         patch(id, { at: i })
@@ -514,7 +600,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
           made[i] = []
         } else {
           const to = goBack(step.to ?? 'previous', now, made.flat().filter((e): e is Entry => !!e))
-          if (!to) return patch(id, { state: 'error', error: tr('This image has no earlier version.'), at: undefined, failedAt: i })
+          if (!to) return patch(id, t => ({ state: 'error', error: tr('This image has no earlier version.'), at: undefined, failedAt: i, ...worked(t) }))
           made[i] = [to]
           openNow(to)
         }
@@ -525,7 +611,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
       // passo anterior (a escolhida, quando ele fez várias). O GIF parte de um vídeo.
       const video = TOOLS[step.tool]?.takes === 'video'
       const source = await fileOf(i, step, step.from, video)
-      if (stopped.has(id)) return patch(id, { state: 'stopped', at: undefined })
+      if (stopped.has(id)) return halted()
       if (typeof step.from === 'number') {
         // A imagem escolhida é a que fica aberta (não a primeira do lote).
         const chosen = made[step.from - 1]?.find(e => e.file === source)
@@ -537,7 +623,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         const file = await fileOf(i, step, w.from)
         if (file) extra.push({ file, kind: w.kind })
       }
-      if (stopped.has(id)) return patch(id, { state: 'stopped', at: undefined })
+      if (stopped.has(id)) return halted()
       /** Roda o passo na fila e devolve o que saiu. */
       const once = async () => {
         const runId = crypto.randomUUID()
@@ -578,20 +664,21 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         patch(id, t => ({ results: (t.results ?? []).map((r, k) => (k === i ? entries : r)) }))
       } catch (err) {
         const why = String((err as Error)?.message ?? err)
-        patch(id, stopped.has(id) ? { state: 'stopped', at: undefined } : { state: 'error', error: why, at: undefined, failedAt: i, results: made.map((r, k) => (k < i ? r : null)) })
-        return
+        if (stopped.has(id)) return halted()
+        return patch(id, t => ({ state: 'error', error: why, at: undefined, failedAt: i, results: made.map((r, k) => (k < i ? r : null)), ...worked(t) }))
       }
     }
-    patch(id, { state: 'done', at: undefined })
+    patch(id, t => ({ state: 'done', at: undefined, ...worked(t) }))
     // Confere o que saiu: só com modelo que enxerga.
     if (!info?.sees) return
     const files = made.flat().flatMap(e => (e ? [e.file] : []))
     // Plano que não fez nada para olhar (abrir o Carrossel, voltar a uma versão): nada a conferir.
     if (!files.length || plan.steps.every(s => s.tool === 'carousel' || s.tool === 'back')) return
-    patch(id, t => ({ reviewing: true, reviewText: '', activity: [...(t.activity ?? []), { kind: 'review', state: 'run', text: tr('Checking the result') }] }))
+    patch(id, t => ({ reviewing: true, runSince: Date.now(), reviewText: '', activity: [...(t.activity ?? []), { kind: 'review', state: 'run', text: tr('Checking the result') }] }))
     const review = await window.api.agentReview({ request, steps: plan.steps.map(s => stepText(s, false)), files, turn: id }).catch(() => null)
     patch(id, t => ({
       reviewing: false,
+      ...worked(t),
       review,
       activity: (t.activity ?? []).map(a => (a.kind === 'review' && a.state === 'run' ? { ...a, state: review ? 'done' : 'fail', text: review ? tr('Checked the result') : tr('Could not check the result') } : a)),
     }))
@@ -600,13 +687,68 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   // "Rodar sem perguntar": quando a conferência diz que não saiu o pedido e sugere o conserto, tenta de novo sozinho, uma vez.
   useEffect(() => {
     if (!auto || busy || running) return
-    const t = turns[turns.length - 1]
-    if (t?.role !== 'agent' || !t.auto || t.retried || !t.review || t.review.ok || !t.review.fix) return
-    patch(t.id, { retried: true })
-    void send(t.review.fix, true)
+    if (!latest || !willRetry(latest, auto)) return
+    patch(latest.id, { retried: true })
+    void send(latest.review!.fix!, { retry: true })
   }, [turns, auto, busy, running])
 
+  // A próxima da vez: vai quando ele termina. Com um plano esperando o clique, espera também; se deu errado, volta ao campo.
+  useEffect(() => {
+    const next = queued[0]
+    if (!next || busy || running || !info?.brain || latest?.state === 'ready' || willRetry(latest, auto)) return
+    if (latest?.state === 'error') return giveBack()
+    void send(next.text, { turn: next.id })
+  }, [turns, auto, busy, running, info?.brain])
+
+  /** Parar o que estiver fazendo: pensar, conferir ou rodar. */
+  function halt() {
+    const t = turns.find(x => x.state === 'running')
+    if (t) return stop(t)
+    giveBack()
+    void window.api.agentCancel()
+  }
+
+  /** A imagem aberta quando um pedido foi feito. */
+  const openedFor = (t: AgentTurn | undefined) => (!t?.plan ? open : t.plan.open ? (history.find(h => h.file === t.plan!.open) ?? null) : null)
+  /** Reescrever uma mensagem: ela volta ao campo, com a imagem que estava aberta. */
+  function rewrite(t: AgentTurn) {
+    const from = openedFor(said[said.indexOf(t) + 1])
+    if (from?.file !== open?.file) setOpen(from)
+    setEditing(t.id)
+    setText(t.text)
+    field.current?.focus()
+  }
+  const dropEdit = () => {
+    setEditing(null)
+    setText('')
+  }
+  /** Responder de novo ao último pedido, no lugar da resposta de agora. */
+  function redo(t: AgentTurn) {
+    const asked = said[said.indexOf(t) - 1]
+    const from = openedFor(t)
+    if (from?.file !== open?.file) setOpen(from)
+    void send(t.request ?? asked?.text ?? '', { cut: asked?.id ?? null, from, pins: t.plan?.pins ?? pins })
+  }
+
+  // Teclas da página: Esc para (ou larga a mensagem reescrita), Ctrl+Enter roda o plano que espera. Com menu ou janela aberta, a tecla é deles.
+  const onKeys = useRef((_e: KeyboardEvent) => {})
+  onKeys.current = e => {
+    if (e.defaultPrevented || e.isComposing || document.querySelector(':popover-open, dialog[open]')) return
+    if (e.key === 'Escape' && (busy || running)) return halt()
+    if (e.key === 'Escape' && editing) return dropEdit()
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !text.trim() && latest?.state === 'ready' && !busy && !running) {
+      e.preventDefault()
+      void run(latest.id, latest.plan!, latest.request ?? '')
+    }
+  }
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => onKeys.current(e)
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [])
+
   function stop(t: AgentTurn) {
+    giveBack()
     stopped.add(t.id)
     choosers.get(t.id)?.('stop')
     const current = t.runIds?.find(r => r)
@@ -637,9 +779,18 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         className="composer agent-composer"
         onSubmit={e => {
           e.preventDefault()
-          void send(text)
+          void send(text, { typed: true, cut: editing })
         }}
       >
+        {editing && (
+          <div className="agent-editing">
+            <PencilSimpleIcon size={15} />
+            <span>{tr('Editing your message. What came after it leaves the chat; the images stay in the History.')}</span>
+            <button type="button" className="btn small" onClick={dropEdit}>
+              {tr('Cancel')}
+            </button>
+          </div>
+        )}
         {open && (
           <div className="agent-open">
             <Thumb e={open} />
@@ -695,16 +846,25 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
           ref={field}
           rows={2}
           value={text}
-          maxLength={2000}
-          placeholder={open ? tr('What should the agent do with this image, or make new?') : tr('Describe your idea or add a reference…')}
+          maxLength={MAX_WORDS}
+          placeholder={busy || running ? tr('Write the next request: it goes when this one is done.') : open ? tr('What should the agent do with this image, or make new?') : tr('Describe your idea or add a reference…')}
           aria-label={tr('Message to the agent')}
           onChange={e => setText(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onKeyDown={e => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              // Com Ctrl e o campo vazio, a tecla roda o plano (onKeys).
+              if (!text.trim() && (e.ctrlKey || e.metaKey)) return
               e.preventDefault()
-              void send(text)
+              void send(text, { typed: true, cut: editing })
+            }
+            // Seta para cima no campo vazio: o último pedido volta, para mandar de novo com uma mudança.
+            if (e.key === 'ArrowUp' && !text && !editing) {
+              const before = [...said].reverse().find(t => t.role === 'person')
+              if (!before) return
+              e.preventDefault()
+              setText(before.text)
             }
           }}
         />
@@ -715,6 +875,17 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
             {tr('Attach')}
           </button>
           <div className="menu agent-attach-menu" id="agent-attach" popover="auto">
+            <button
+              type="button"
+              className="agent-from-pc"
+              onClick={ev => {
+                ;(ev.currentTarget.closest('[popover]') as HTMLElement | null)?.hidePopover()
+                picker.current?.click()
+              }}
+            >
+              <FolderOpenIcon size={16} />
+              {tr('From this computer')}
+            </button>
             <b>{tr('From the History')}</b>
             {recent?.length ? (
               <span className="agent-results">
@@ -737,6 +908,17 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
               recent && <p>{tr('Nothing in the History yet.')}</p>
             )}
           </div>
+          <input
+            ref={picker}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            hidden
+            onChange={e => {
+              const file = e.target.files?.[0]
+              e.target.value = '' // a mesma foto de novo também vale
+              if (file) onPhoto(file)
+            }}
+          />
           {/* Revisar antes ou rodar sem perguntar: o mesmo interruptor de antes, como uma escolha entre dois modos. */}
           <div className="agent-switch">
             <button type="button" className="agent-ctl agent-run" popoverTarget="agent-run">
@@ -778,12 +960,18 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
             {tr('Wikipedia')}
           </button>
           <span className="grow" />
-          {busy ? (
-            <button type="button" className="agent-send" onClick={() => void window.api.agentCancel()} aria-label={tr('Stop')} title={tr('Stop')}>
+          {(busy || running) && (
+            <button type="button" className="agent-send agent-halt" onClick={halt} aria-label={tr('Stop')} title={tr('Stop (Esc)')}>
               <StopIcon size={16} weight="fill" />
             </button>
-          ) : (
-            <button className="agent-send" disabled={!text.trim() || !info?.brain || running} aria-label={tr('Send')} title={tr('Send (Enter)')}>
+          )}
+          {(!(busy || running) || !!text.trim()) && (
+            <button
+              className="agent-send"
+              disabled={!text.trim() || !info?.brain || ((busy || running) && queued.length >= MAX_QUEUED)}
+              aria-label={busy || running ? tr('Send next') : tr('Send')}
+              title={busy || running ? tr('Goes when this one is done (Enter)') : tr('Send (Enter)')}
+            >
               <ArrowUpIcon size={18} weight="bold" />
             </button>
           )}
@@ -828,7 +1016,9 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                   <button
                     onClick={e => {
                       ;(e.currentTarget.closest('[popover]') as HTMLElement | null)?.hidePopover()
-                      if (ch.id !== chatId) onOpenChat(ch.id)
+                      if (ch.id === chatId) return
+                      giveBack()
+                      onOpenChat(ch.id)
                     }}
                     disabled={busy || running}
                   >
@@ -915,7 +1105,14 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
           </>
         )}
         {/* Sem conversa ainda, já é uma conversa nova: o botão fica, desligado. */}
-        <button className="agent-ctl agent-new" onClick={onNewChat} disabled={!turns.length || busy || running}>
+        <button
+          className="agent-ctl agent-new"
+          onClick={() => {
+            giveBack()
+            onNewChat()
+          }}
+          disabled={!turns.length || busy || running}
+        >
           <PlusIcon size={18} />
           {tr('New chat')}
         </button>
@@ -927,7 +1124,12 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         aria-live={turns.length ? 'polite' : undefined}
         onScroll={e => {
           const el = e.currentTarget
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+          const left = el.scrollHeight - el.scrollTop - el.clientHeight
+          // Só quem sobe larga o fim: o conteúdo que cresce enquanto a página desce não conta.
+          if (left < 80) stick.current = true
+          else if (el.scrollTop < lastTop.current - 1) stick.current = false
+          lastTop.current = el.scrollTop
+          setAway(left > 160 && !stick.current)
         }}
       >
         {!turns.length && (
@@ -974,42 +1176,78 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
             )}
           </li>
         )}
-        {turns.map((t, n) => {
+        {turns.map(t => {
           if (t.role === 'person')
             return (
-              <li key={t.id} className="agent-person">
-                {t.text}
+              <li key={t.id} className="agent-person" data-queued={t.state === 'queued' || undefined} data-editing={editing === t.id || undefined}>
+                <p>{t.text}</p>
+                <div className="agent-acts">
+                  {t.state === 'queued' ? (
+                    <>
+                      <small>{latest?.state === 'ready' ? tr('Next, after this plan') : tr('Next')}</small>
+                      <button
+                        type="button"
+                        className="agent-act"
+                        data-act="back"
+                        onClick={() => {
+                          giveBack([t.id])
+                          field.current?.focus()
+                        }}
+                        aria-label={tr('Back to the text field')}
+                        title={tr('Back to the text field')}
+                      >
+                        <PencilSimpleIcon size={15} />
+                      </button>
+                      <button type="button" className="agent-act" data-act="drop" onClick={() => setTurns(all => all.filter(x => x.id !== t.id))} aria-label={tr('Remove')} title={tr('Remove')}>
+                        <XIcon size={15} />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" className="agent-act" data-act="edit" onClick={() => rewrite(t)} disabled={busy || running} aria-label={tr('Edit message')} title={tr('Edit message')}>
+                        <PencilSimpleIcon size={15} />
+                      </button>
+                      <CopyButton text={t.text} onFail={setError} />
+                    </>
+                  )}
+                </div>
               </li>
             )
           const steps = t.plan?.steps ?? (t.state === 'thinking' ? (t.draft ?? []) : [])
           const live = t.state === 'thinking'
+          const settled = !live && t.state !== 'running' && !t.reviewing
+          const rows = t.activity ?? []
+          const words = [t.text, t.review?.reply ?? ''].filter(Boolean).map(plainText).join('\n\n')
           return (
-            <li key={t.id} className="agent-turn" data-state={t.state ?? 'answered'}>
+            <li key={t.id} className="agent-turn" data-state={t.state ?? 'answered'} data-last={t.id === latest?.id || undefined} aria-busy={live || t.reviewing || undefined}>
               <span className="agent-avatar" data-busy={live || t.state === 'running' || t.reviewing || undefined}>
-                <CueFlat mood={turnMood(t, n === turns.length - 1, focused, asleep)} size={28} beat={t.results?.filter(Boolean).length ?? 0} watch={field} typed={text.length} />
+                <CueFlat mood={turnMood(t, t.id === latest?.id, focused, asleep)} size={28} beat={t.results?.filter(Boolean).length ?? 0} watch={field} typed={text.length} />
               </span>
               <div className="agent-body">
                 <span className="agent-name">{NAME}</span>
-                {!!t.activity?.length && (
-                  <ul className="agent-tools">
-                    {t.activity.map((a, k) => (
-                      <li key={k} data-state={a.state} data-kind={a.kind}>
-                        <ActivityIcon row={a} />
-                        <span>{a.text}</span>
-                        {a.url && (
-                          <button className="link" onClick={() => void window.api.agentSource(a.url!)} title={tr('Open the article in the browser')}>
-                            {tr('Source')}
-                            <ArrowSquareOutIcon size={12} />
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+                {rows.length > 0 && (
+                  <WorkLog count={rows.length} ms={t.ms} folded={settled && rows.length > 1 && rows.every(a => a.state === 'done')}>
+                    <ul className="agent-tools">
+                      {rows.map((a, k) => (
+                        <li key={k} data-state={a.state} data-kind={a.kind}>
+                          <ActivityIcon row={a} />
+                          <span>{a.text}</span>
+                          {a.url && (
+                            <button className="link" onClick={() => void window.api.agentSource(a.url!)} title={tr('Open the article in the browser')}>
+                              {tr('Source')}
+                              <ArrowSquareOutIcon size={12} />
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </WorkLog>
                 )}
                 {live && !t.text && (
                   <p className="agent-status">
                     <span className="shimmer">{t.activity?.some(a => a.state === 'run') ? tr('Waiting for Wikipedia…') : tr('Thinking…')}</span>
                     <small>{tr('{0} s', num(thinkingFor(t)))}</small>
+                    <small>{tr('Esc to stop')}</small>
                   </p>
                 )}
                 {/* O que ele entendeu vem em inglês (é para o modelo pensar antes de planejar): na tela, só com o app em inglês. */}
@@ -1019,15 +1257,11 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                     {t.plan.intent}
                   </p>
                 )}
-                {t.text && (
-                  <p className="agent-reply" data-live={live || undefined}>
-                    {t.text}
-                  </p>
-                )}
+                {t.text && <Reply text={t.text} live={live} />}
                 {!!t.plan?.ask?.length && !t.plan.steps.length && (
                   <div className="agent-next agent-ask" role="group" aria-label={tr('Answers')}>
                     {t.plan.ask.map(a => (
-                      <button key={a} className="btn small" onClick={() => void send(a)} disabled={busy || running || t.id !== turns[turns.length - 1]?.id}>
+                      <button key={a} className="btn small" onClick={() => void send(a)} disabled={busy || running || t.id !== latest?.id}>
                         {a}
                       </button>
                     ))}
@@ -1069,7 +1303,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                                   onChange={e => setStep({ ...s, [field]: e.target.value, edited: true, ...(field === 'change' ? { place: undefined } : {}) })}
                                 />
                               ) : (
-                                detail && s.tool !== 'edit' && <small>{detail}</small>
+                                detail && s.tool !== 'edit' && <StepDetail text={detail} />
                               )}
                               {state === 'run' && (
                                 <div className="agent-progress">
@@ -1114,9 +1348,10 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                     )}
                     {t.state === 'ready' && (
                       <div className="agent-actions">
-                        <button className="btn primary" onClick={() => run(t.id, t.plan!, t.request ?? '')} disabled={busy || running || t.id !== turns[turns.length - 1]?.id}>
+                        <button className="btn primary" onClick={() => run(t.id, t.plan!, t.request ?? '')} disabled={busy || running || t.id !== latest?.id}>
                           <PlayIcon size={15} weight="fill" />
                           {trn(t.plan!.steps.length, 'Run {0} step', 'Run {0} steps')}
+                          {t.id === latest?.id && <kbd>{tr('Ctrl+Enter')}</kbd>}
                         </button>
                         <button className="btn small" onClick={() => patch(t.id, { state: 'stopped' })}>
                           {tr('Cancel')}
@@ -1129,6 +1364,10 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                           <StopIcon size={13} weight="fill" />
                           {tr('Stop')}
                         </button>
+                        <small className="agent-note">
+                          {tr('Step {0} of {1}', num(Math.min(steps.length, (t.at ?? 0) + 1)), num(steps.length))}
+                          {t.runSince ? ` · ${spent(Math.max(0, now - t.runSince))}` : ''}
+                        </small>
                       </div>
                     )}
                     {t.state === 'stopped' && <small className="agent-note">{t.results?.some(r => r) ? tr('Stopped. The steps that finished are in the History.') : tr('Not run.')}</small>}
@@ -1141,10 +1380,11 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                         <span className="shimmer">{tr('Looking at what came out…')}</span>
                       </p>
                     ) : (
-                      <p className="agent-reply" data-live={t.reviewing || undefined}>
-                        {t.review && !t.review.ok && <WarningCircleIcon size={16} aria-label={tr('Did not come out as asked')} />}
-                        {t.review?.reply ?? t.reviewText}
-                      </p>
+                      <Reply
+                        text={t.review?.reply ?? t.reviewText ?? ''}
+                        live={!!t.reviewing}
+                        lead={t.review && !t.review.ok && <WarningCircleIcon size={16} aria-label={tr('Did not come out as asked')} />}
+                      />
                     )}
                     {t.review && !t.review.ok && t.review.fix && (
                       <div className="agent-next">
@@ -1179,11 +1419,22 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                     </button>
                   </div>
                 )}
-                {t.plan?.ms !== undefined && t.state !== 'thinking' && (
-                  <small className="agent-meta">
-                    {tr('Planned in {0} s', num(Math.max(0.1, t.plan.ms / 1000), 1))}
-                    {t.plan.brain ? ` · ${t.plan.brain}` : ''}
-                  </small>
+                {t.state === 'stopped' && !t.plan && <small className="agent-note">{tr('Stopped.')}</small>}
+                {settled && (
+                  <div className="agent-acts">
+                    {words && <CopyButton text={words} onFail={setError} />}
+                    {t.id === latest?.id && (
+                      <button type="button" className="agent-act" data-act="redo" onClick={() => redo(t)} disabled={busy || running || !info?.brain} aria-label={tr('Answer again')} title={tr('Answer again')}>
+                        <ArrowClockwiseIcon size={15} />
+                      </button>
+                    )}
+                    {t.plan?.ms !== undefined && (
+                      <small className="agent-meta">
+                        {t.plan.steps.length ? tr('Planned in {0} s', num(Math.max(0.1, t.plan.ms / 1000), 1)) : tr('Answered in {0} s', num(Math.max(0.1, t.plan.ms / 1000), 1))}
+                        {t.plan.brain ? ` · ${t.plan.brain}` : ''}
+                      </small>
+                    )}
+                  </div>
                 )}
               </div>
             </li>
@@ -1191,7 +1442,16 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
         })}
       </ol>
 
-      {turns.length > 0 && composer}
+      {turns.length > 0 && (
+        <div className="agent-foot">
+          {away && (
+            <button type="button" className="agent-end" onClick={toEnd} aria-label={tr('Go to the end of the chat')} title={tr('Go to the end of the chat')}>
+              <ArrowDownIcon size={18} weight="bold" />
+            </button>
+          )}
+          {composer}
+        </div>
+      )}
     </section>
   )
 }
@@ -1203,7 +1463,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
 export function keptTurns(turns: AgentTurn[]): unknown[] {
   const slim = (e: Entry) => ({ file: e.file, prompt: e.prompt, kind: e.kind, tool: e.tool, startImage: e.startImage, width: e.width, height: e.height, seed: e.seed, at: e.at })
   return turns
-    .filter(t => t.state !== 'thinking')
+    .filter(t => t.state !== 'thinking' && t.state !== 'queued')
     .map(t => ({
       id: t.id,
       role: t.role,
@@ -1217,6 +1477,7 @@ export function keptTurns(turns: AgentTurn[]): unknown[] {
       review: t.review,
       error: t.error,
       failedAt: t.failedAt,
+      ms: t.ms,
     }))
 }
 
@@ -1227,6 +1488,6 @@ export function restoreTurns(raw: unknown[]): AgentTurn[] {
     const t = x as AgentTurn
     if (!t || typeof t.id !== 'string' || (t.role !== 'person' && t.role !== 'agent') || typeof t.text !== 'string') return []
     const steps = t.plan?.steps?.length ?? 0
-    return [{ ...t, state: t.state === 'thinking' || t.state === 'running' ? 'stopped' : t.state, runIds: Array.from({ length: steps }, () => null), reviewing: false, choosing: undefined }]
+    return [{ ...t, state: t.state === 'thinking' || t.state === 'running' ? 'stopped' : t.state, runIds: Array.from({ length: steps }, () => null), reviewing: false, runSince: undefined, choosing: undefined }]
   })
 }

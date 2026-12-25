@@ -3,7 +3,7 @@
 // Rodar a cada mudança no prompt (src/engine/agent.mjs) ou no modelo. Sai com erro abaixo da meta.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
-import { BRAINS, brainGraph, makePlan, scorePlan } from '../src/engine/agent.mjs'
+import { answerPrompt, answerSystem, BRAINS, brainGraph, looksForeign, makePlan, needsAnswer, readAnswer, scorePlan } from '../src/engine/agent.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
 import { startEngine } from '../src/engine/run.mjs'
 
@@ -19,6 +19,9 @@ const root = path.join(import.meta.dirname, '..')
 const { open, cases } = JSON.parse(readFileSync(path.join(root, 'test', 'agent-evals', 'cases.json'), 'utf8'))
 const only = arg('--only')
 const list = cases.filter((/** @type {any} */ c) => !only || c.request.includes(only))
+
+/** O nome de cada coisa na tela: na prova, os do app em inglês. */
+const NAMES = { edit: 'Edit', upscale: 'Upscale', cutout: 'Remove background', expand: 'Expand', relight: 'Relight', history: 'History', settings: 'Settings', carousel: 'Carousel', studio: 'Studio', sound: 'Sound', video: 'Video', attach: 'Attach', pins: 'Pins', paid: 'Paid models', lights: 'golden hour, overcast, studio, night, neon, spotlight' }
 
 const engine = await startEngine({ log: () => {} })
 let failed = false
@@ -60,6 +63,14 @@ try {
         misses = scorePlan(plan, c.expect)
         // ask: o certo é perguntar (sem passos, com opções ou uma pergunta na resposta).
         if (c.ask && !misses.length && !(plan.ask?.length || /\?|？/.test(plan.reply))) misses.push('should ask the person, but did not')
+        // answer: pergunta que pede uma resposta de verdade, com pelo menos tantas letras, no idioma dela e sem nada de dentro do app.
+        if (c.answer && !misses.length) {
+          plan.answer = needsAnswer(plan, c.request) ? readAnswer(await complete(answerSystem({ lang: s.lang, open: s.open, names: NAMES }), answerPrompt(c.request, s.history, s.lang, s.memory))) : plan.reply
+          if (plan.answer.length < c.answer) misses.push(`the answer is too short (${plan.answer.length}): ${plan.answer}`)
+          if (/\b(JSON|parameters?|"?from"?:|"steps")/i.test(plan.answer)) misses.push(`the answer shows the inside of the app: ${plan.answer}`)
+          if (c.lang !== 'English' && plan.answer.length > 40 && !looksForeign(plan.answer) && !/[\u00c0-\u024f\u3040-\u9fff\u0400-\u04ff]/.test(plan.answer)) misses.push(`the answer is not in ${c.lang}: ${plan.answer}`)
+          if (c['answer~'] && !new RegExp(c['answer~'], 'i').test(plan.answer)) misses.push(`the answer should match /${c['answer~']}/: ${plan.answer}`)
+        }
         if (c.lack && made.lack !== c.lack) misses.push(`should say that it lacks ${c.lack}, got ${made.lack ?? 'nothing'}`)
         // remember~: o plano guarda uma preferência que bate com a expressão.
         if (c['remember~'] && !new RegExp(c['remember~'], 'i').test(plan.remember ?? '')) misses.push(`should remember /${c['remember~']}/, got ${JSON.stringify(plan.remember ?? null)}`)
