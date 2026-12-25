@@ -215,3 +215,27 @@ test('depois de apagar pelo app, a abertura não traz de volta os arquivos solto
   rmSync(f)
   assert.equal(mayRecover(f), true, 'histórico sumido: procura mesmo com a marca')
 })
+
+test('uma linha estragada no meio do histórico não leva as outras, e o arquivo de antes fica guardado', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'frames-linha-'))
+  const file = path.join(dir, 'h.json')
+  const out = path.join(dir, 'output')
+  mkdirSync(out)
+  writeFileSync(path.join(out, 'a.png'), 'x')
+  try {
+    const broken = '[null, {"file":"a.png","prompt":"farol"}, 3, "x", {"prompt":"sem arquivo"}, {"file":7}]'
+    writeFileSync(file, broken)
+    assert.deepEqual(readEntries(file, out).map(e => e.file), ['a.png'])
+    assert.equal(readFileSync(`${file}.bad`, 'utf8'), broken)
+    // A geração seguinte volta a ser gravada.
+    writeEntries(file, [/** @type {any} */ ({ file: 'a.png' }), ...readEntries(file, out)])
+    assert.equal(readEntries(file, out).length, 2)
+    writeFileSync(file, '[null]')
+    assert.deepEqual(readEntries(file, out), [])
+    // Com a pasta de saída fora do ar também: a lista vai inteira, sem a linha ruim.
+    writeFileSync(file, broken)
+    assert.equal(readEntries(file, path.join(dir, 'nao-existe')).length, 1)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

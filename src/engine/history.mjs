@@ -37,6 +37,13 @@ export function readEntries(file, outputDir) {
     copyFileSync(file, `${file}.bad`)
     return []
   }
+  // Uma linha estragada (null, texto solto) não pode levar as outras: ela sai, e o arquivo de antes fica guardado ao lado. Sem isto o
+  // Histórico não abria, e nenhuma geração nova era gravada.
+  const good = list.filter(e => !!e && typeof e === 'object' && typeof e.file === 'string')
+  if (good.length < list.length) {
+    copyFileSync(file, `${file}.bad`)
+    list = good
+  }
   // Só o que ainda está na pasta de saída. Pasta que não dá para ler agora (antivírus, disco saindo) não é histórico estragado:
   // a lista vai inteira, senão a próxima geração gravaria por cima só com ela.
   let have
