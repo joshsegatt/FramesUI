@@ -2016,5 +2016,6 @@
   "Drop to give the photo to Cue": "ドロップして写真を Cue に渡す",
   "your photo": "あなたの写真",
   "Ctrl+Enter": "Ctrl+Enter",
-  "Answered in {0} s": "{0} 秒で回答"
+  "Answered in {0} s": "{0} 秒で回答",
+  "This request has {0} characters; the limit is {1}. Send it in parts.": "この依頼は {0} 文字です。上限は {1} 文字なので、分けて送ってください。"
 }

@@ -2016,5 +2016,6 @@
   "Drop to give the photo to Cue": "松开即可把照片交给 Cue",
   "your photo": "你的照片",
   "Ctrl+Enter": "Ctrl+Enter",
-  "Answered in {0} s": "{0} 秒内回答"
+  "Answered in {0} s": "{0} 秒内回答",
+  "This request has {0} characters; the limit is {1}. Send it in parts.": "此请求有 {0} 个字符，上限为 {1}。请分几次发送。"
 }

@@ -115,6 +115,8 @@ export interface AgentTurn {
 }
 
 const AUTO = 'frames-agent-auto'
+/** Letras num pedido, no máximo: o que o modelo recebe. */
+const MAX_WORDS = 2000
 /** Mensagens na vez, no máximo. */
 const MAX_QUEUED = 5
 /** O que estava escrito no campo: trocar de página não apaga. */
@@ -463,7 +465,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   function giveBack(ids = queued.map(t => t.id)) {
     const back = queued.filter(t => ids.includes(t.id))
     if (!back.length) return
-    setText([...back.map(t => t.text), text].filter(s => s.trim()).join('\n').slice(0, 2000))
+    setText([...back.map(t => t.text), text].filter(s => s.trim()).join('\n'))
     setTurns(all => all.filter(t => !ids.includes(t.id)))
   }
 
@@ -476,6 +478,8 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     const request = words.trim()
     // Sem modelo de texto local: Enter não manda (o botão já fica desligado).
     if (!request || !info?.brain) return
+    // Várias mensagens da vez voltaram juntas ao campo: passam do limite, e quem corta é a pessoa.
+    if (request.length > MAX_WORDS) return setError(tr('This request has {0} characters; the limit is {1}. Send it in parts.', num(request.length), num(MAX_WORDS)))
     // Um pedido por vez: enquanto um plano roda, o próximo espera na vez (pensar e escolher a imagem dividem o mesmo cancelar).
     if (busy || running) return waitTurn(request)
     hadFocus.current = document.activeElement === field.current
@@ -842,7 +846,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
           ref={field}
           rows={2}
           value={text}
-          maxLength={2000}
+          maxLength={MAX_WORDS}
           placeholder={busy || running ? tr('Write the next request: it goes when this one is done.') : open ? tr('What should the agent do with this image, or make new?') : tr('Describe your idea or add a reference…')}
           aria-label={tr('Message to the agent')}
           onChange={e => setText(e.target.value)}

@@ -2060,5 +2060,6 @@
   "Drop to give the photo to Cue": "Solte para dar a foto ao Cue",
   "your photo": "sua foto",
   "Ctrl+Enter": "Ctrl+Enter",
-  "Answered in {0} s": "Respondeu em {0} s"
+  "Answered in {0} s": "Respondeu em {0} s",
+  "This request has {0} characters; the limit is {1}. Send it in parts.": "Este pedido tem {0} letras; o limite é {1}. Mande em partes."
 }

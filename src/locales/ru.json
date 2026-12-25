@@ -2148,5 +2148,6 @@
   "Drop to give the photo to Cue": "Отпустите, чтобы дать фото Cue",
   "your photo": "ваше фото",
   "Ctrl+Enter": "Ctrl+Enter",
-  "Answered in {0} s": "Ответил за {0} с"
+  "Answered in {0} s": "Ответил за {0} с",
+  "This request has {0} characters; the limit is {1}. Send it in parts.": "В запросе {0} символов, предел — {1}. Отправьте его по частям."
 }

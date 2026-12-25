@@ -77,6 +77,7 @@
     { "lang": "Portuguese", "request": "me explica as opções de luz", "expect": [], "answer": 80, "answer~": "noite|noturn|night" },
     { "lang": "Portuguese", "request": "minhas fotos vão para a internet?", "expect": [], "answer": 30, "answer~": "não|nao" },
     { "lang": "Portuguese", "request": "qual é a capital da França?", "expect": [], "answer": 5, "answer~": "paris" },
+    { "lang": "Portuguese", "request": "qual formato eu prefiro para os meus posts?", "memory": ["Posts are always 4:5."], "expect": [], "answer": 5, "answer~": "4:5" },
     { "lang": "French", "request": "tu peux ouvrir Photoshop ?", "expect": [], "answer": 30, "answer~": "non|ne |pas" },
     { "lang": "English", "request": "a poster of the Sagrada Família at night", "web": true, "expect": [{ "tool": "image", "prompt~": "Sagrada" }] },
     { "lang": "Portuguese", "request": "o Cristo Redentor ao amanhecer, 2 opções", "web": true, "expect": [{ "tool": "image", "count": 2, "prompt~": "Christ|Cristo|Redeemer" }] },

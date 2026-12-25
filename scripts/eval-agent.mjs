@@ -65,7 +65,7 @@ try {
         if (c.ask && !misses.length && !(plan.ask?.length || /\?|？/.test(plan.reply))) misses.push('should ask the person, but did not')
         // answer: pergunta que pede uma resposta de verdade, com pelo menos tantas letras, no idioma dela e sem nada de dentro do app.
         if (c.answer && !misses.length) {
-          plan.answer = needsAnswer(plan, c.request) ? readAnswer(await complete(answerSystem({ lang: s.lang, open: s.open, names: NAMES }), answerPrompt(c.request, s.history, s.lang))) : plan.reply
+          plan.answer = needsAnswer(plan, c.request) ? readAnswer(await complete(answerSystem({ lang: s.lang, open: s.open, names: NAMES }), answerPrompt(c.request, s.history, s.lang, s.memory))) : plan.reply
           if (plan.answer.length < c.answer) misses.push(`the answer is too short (${plan.answer.length}): ${plan.answer}`)
           if (/\b(JSON|parameters?|"?from"?:|"steps")/i.test(plan.answer)) misses.push(`the answer shows the inside of the app: ${plan.answer}`)
           if (c.lang !== 'English' && plan.answer.length > 40 && !looksForeign(plan.answer) && !/[\u00c0-\u024f\u3040-\u9fff\u0400-\u04ff]/.test(plan.answer)) misses.push(`the answer is not in ${c.lang}: ${plan.answer}`)

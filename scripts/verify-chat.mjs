@@ -218,9 +218,29 @@ try {
   await answered('parado', 60)
   fail((await last()).state === 'stopped', `Esc deveria parar: ${JSON.stringify(await last())}`)
   fail((await field()) === 'e depois tira o fundo', `A da vez deveria voltar ao campo: ${await field()}`)
-  const before = (await turns()).length
+  let before = (await turns()).length
   await sleep(4000)
   fail((await turns()).length === before && history().length === list.length, 'Depois de parar, alguma coisa continuou sozinha.')
+
+  // Mensagens compridas na vez: ao parar, voltam inteiras, e passar do limite avisa em vez de cortar.
+  await write('')
+  await say('amplia 2x')
+  await answered('mais um plano')
+  await click('.agent-actions .btn.primary')
+  await waitFor('rodando', `!!document.querySelector('.agent-turn[data-state=running]')`, 5)
+  for (const c of ['a', 'b']) await say(`${`${c} `.repeat(700)}fim-${c}`)
+  await key('Escape')
+  await answered('parado de novo', 60)
+  const whole = await field()
+  fail(whole.includes('fim-a') && whole.includes('fim-b') && whole.length > 2700, `Texto da vez perdido: ${whole.length} letras`)
+  await js(`document.querySelector('.agent-composer textarea').focus()`)
+  const kept = (await turns()).length
+  await key('Enter')
+  await waitFor('aviso do limite', `!!document.querySelector('.toast.alarm')`, 5)
+  fail((await field()) === whole && (await turns()).length === kept, 'O pedido comprido demais foi mandado ou sumiu.')
+  await click('.toast.alarm .btn')
+  await write('')
+  before = (await turns()).length
 
   // 5. Reescrever a primeira mensagem: desistir não muda nada; mandar troca tudo o que veio depois.
   await write('')

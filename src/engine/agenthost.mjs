@@ -192,7 +192,7 @@ export function agentHost(deps) {
         const answer = async short => {
           try {
             const names = { edit: tr('Edit'), upscale: tr('Upscale'), cutout: tr('Remove background'), expand: tr('Expand'), relight: tr('Relight'), history: tr('History'), settings: tr('Settings'), carousel: tr('Carousel'), studio: tr('Studio'), sound: tr('Sound'), video: tr('Video'), attach: tr('Attach'), pins: tr('Pins'), paid: tr('Paid models'), lights: [tr('Golden hour'), tr('Cloudy day'), tr('Studio'), tr('Night'), tr('Neon'), tr('Spotlight')].join(', ') }
-            const said = await askBrain(brain, answerSystem({ lang: s.lang, open: s.open, seen: look, web, names }), answerPrompt(text, history, s.lang), {
+            const said = await askBrain(brain, answerSystem({ lang: s.lang, open: s.open, seen: look, web, names }), answerPrompt(text, history, s.lang, s.memory), {
               images: look && seen ? [{ file: seen.file, cut: seen.tool === 'cutout' }] : [],
               max: 500,
               job,
