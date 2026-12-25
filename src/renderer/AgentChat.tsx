@@ -513,7 +513,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     setPiece(null)
     void talks.proceed(t, auto)
   }
-  const onVersion = useCallback((shot: number, n: number) => filmId && talks.version(filmId, shot, n), [filmId])
+  const onVersion = useCallback((shot: number, n: number) => filmed?.film?.id && talks.version(filmed, shot, n), [filmed])
   const onAssemble = useCallback(() => void (filmId && talks.assemble(filmId, setError)), [filmId])
 
   /** Soma o tempo trabalhado ao fechar um trecho. */

@@ -105,9 +105,13 @@ const Shot = memo(function Shot({ id }: NodeProps) {
   const follows = i > 0 && doc.plan.shots[i - 1].after === 'continue'
   // Só o plano em foco se mexe, e com a placa livre: oito vídeos tocando juntos pesam e não se olha para nenhum.
   const live = !!clip && (selected === id || focus === id) && !playing && !making.size && !reduced()
-  const many = versionsOf(doc, i).length
+  const versions = versionsOf(doc, i)
+  const many = versions.length
+  // Sendo refeito: a versão de antes fica por baixo, apagada, até a nova chegar.
+  const ghost = !frame && !clip ? versions.at(-1)?.frame : undefined
   return (
     <button type="button" className="board-card" data-piece={id} data-ready={!!(frame || clip) || undefined} data-busy={busy || undefined} data-dim={!lit || undefined} aria-pressed={selected === id} onClick={() => pick(id)} aria-label={`${tr('Shot {0}', num(i + 1))}: ${s.beat}`}>
+      {ghost && <img src={src(ghost)} alt="" draggable={false} className="board-ghost" />}
       <Picture file={frame} busy={busy} alt="" />
       {live && <video key={clip} src={src(clip)} muted loop autoPlay playsInline />}
       {!frame && !clip && (
@@ -160,7 +164,7 @@ function Tools({ box, floor, wide }: { box: Box; floor: number; wide: number }) 
   if (!selected || selected === 'title' || selected === 'film') return null
   const i = shotOf(selected)
   const list = i >= 0 ? versionsOf(doc, i) : []
-  const at = list.findIndex(v => v.frame === doc.frames[i])
+  const at = i >= 0 && doc.frames[i] ? list.findIndex(v => v.n === (doc.plan.shots[i].take ?? 1)) : -1
   return (
     <div className="board-tools" style={{ left: Math.min(wide - 130, Math.max(130, x + (box.x + box.w / 2) * z)), top: Math.min(floor, y + (box.y + box.h) * z + 12) }}>
       {list.length > 1 && at >= 0 && (
@@ -231,7 +235,8 @@ function Stage({ doc, making, src, selected, onSelect, onVersion, onRedo, canRed
   const work = useMemo(() => {
     const ids = [...making]
     if (making.has('film')) return 'film'
-    const clip = ids.filter(k => k.startsWith('clip')).map(k => Number(k.slice(4))).sort((a, b) => a - b)[0]
+    // "clips" é a etapa inteira; só "clip0", "clip1"... são planos.
+    const clip = ids.filter(k => /^clip\d+$/.test(k)).map(k => Number(k.slice(4))).sort((a, b) => a - b)[0]
     if (clip !== undefined) return `shot${clip}`
     if (ids.some(k => k.startsWith('frame'))) return 'row'
     const sheet = [...doc.plan.cast, ...doc.plan.places].find(m => making.has(m.id))
@@ -288,6 +293,8 @@ function Stage({ doc, making, src, selected, onSelect, onVersion, onRedo, canRed
     setFree(false)
     setFollow(true)
   }
+  // Outro filme, ou nenhum: a marca do tempo volta ao começo.
+  useEffect(() => setAt(0), [doc.film])
   const toggle = useCallback(() => {
     const v = film.current
     if (!v) return onAssemble()

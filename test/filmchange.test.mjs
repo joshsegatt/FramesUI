@@ -102,6 +102,17 @@ test('versões: andam com o plano, não vão na cópia, somem com outro visual',
   assert.equal(restyle(two, 'noir').plan.shots[1].versions, undefined)
   assert.equal(keepVersion({ ...doc(), frames: [null, null, null, null] }, 1).plan.shots[1].versions, undefined, 'sem quadro, nada a guardar')
 })
+test('versões: outra fala com o mesmo quadro é outra versão; refazer que não mudou nada, não', () => {
+  const d = { ...doc(), plan: structuredClone(films.bakery), frames: ['a1', 'b1', 'c1'], clips: ['A1', 'B1', 'C1'], odd: [null, null, null] }
+  const said = editShot(keepVersion(d, 0), 0, { line: { who: 'c1', text: 'Onde você estava?' } })
+  assert.equal(said.frames[0], 'a1', 'a fala não muda o quadro')
+  const filmed = { ...said, clips: ['A2', 'B1', 'C1'] }
+  assert.deepEqual(versionsOf(filmed, 0).map(v => [v.frame, v.clip, v.shot.line.text]), [['a1', 'A1', 'Você sumiu por cinco anos.'], ['a1', 'A2', 'Onde você estava?']])
+  const back = pickVersion(filmed, 0, 1)
+  assert.deepEqual([back.clips[0], back.plan.shots[0].line.text, versionsOf(back, 0).length], ['A1', 'Você sumiu por cinco anos.', 2])
+  assert.equal(versionsOf(keepVersion(d, 0), 0).length, 1, 'parado antes de desenhar: a guardada é a de agora')
+  assert.equal(versionsOf(keepVersion(keepVersion(d, 0), 0), 0).length, 1)
+})
 test('versões: o plano que continua deste é feito de novo ao voltar', () => {
   const d = doc()
   d.plan.shots[1].after = 'continue'

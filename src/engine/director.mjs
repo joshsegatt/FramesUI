@@ -571,8 +571,9 @@ export function versionsOf(doc, i) {
   const s = doc.plan.shots[i]
   if (!s) return []
   const now = doc.frames[i] ? [{ n: s.take ?? 1, shot: bare(s), frame: doc.frames[i], clip: doc.clips[i], odd: doc.odd[i] }] : []
-  // Refazer que não deu em nada: a guardada é a mesma de agora.
-  return [...(s.versions ?? []).filter((/** @type {Version} */ v) => v.frame !== doc.frames[i]), ...now].sort((a, b) => a.n - b.n)
+  // Refazer que não deu em nada: a guardada é igual à de agora. O mesmo quadro com outra fala ou outro vídeo é outra versão.
+  const is = (/** @type {Version} */ v) => JSON.stringify([v.shot, v.frame, v.clip])
+  return [...(s.versions ?? []).filter((/** @type {Version} */ v) => !now.length || is(v) !== is(now[0])), ...now].sort((a, b) => a.n - b.n)
 }
 /** Guarda a versão de agora antes de o plano mudar (sem quadro, não há o que guardar). @template {Cut} D @param {D} doc @param {number} i @returns {D} */
 export function keepVersion(doc, i) {

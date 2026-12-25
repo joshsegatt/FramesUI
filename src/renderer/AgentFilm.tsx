@@ -241,8 +241,17 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
 
   return {
     change: (turn: string, film: FilmTalk, piece: FilmPiece, words: string) => once(turn, () => change(turn, film, piece, words)),
-    /** Volta a uma versão de um plano. O filme é montado de novo quando a pessoa pedir: ela pode estar só comparando. */
-    version: (id: string, shot: number, n: number) => patchFilm(id, d => pickVersion(d, shot, n)),
+    /**
+     * Volta a uma versão de um plano. O filme é montado de novo quando a pessoa pedir: ela pode estar só comparando. A versão que nunca foi
+     * filmada, ou o plano seguinte que continuava deste, deixa um plano sem vídeo: a mensagem do filme pronto passa a oferecer Continuar.
+     */
+    version(turn: AgentTurn, shot: number, n: number) {
+      const film = turn.film!
+      patchFilm(film.id!, d => pickVersion(d, shot, n))
+      const whole = docNow(film.id!)?.clips.every(Boolean)
+      if (turn.state === 'done' && !whole) patch(turn.id, { state: 'stopped', film: { ...film, stage: 'shoot' }, text: tr('With this version, a shot still has to be filmed. Continue films only what is missing.') })
+      else if (turn.state === 'stopped' && film.stage === 'shoot' && whole) patch(turn.id, { state: 'done', film: { ...film, stage: 'done' }, text: saying({ ...film, stage: 'done' }) })
+    },
     /** Monta de novo, sem mensagem na conversa: os planos já estão prontos. onError: a tela mostra. */
     assemble: (id: string, onError: (text: string) => void) => once(`film:${id}`, () => filmRunner({ ...deps, onError }).assemble(id)),
     /** O pedido é um filme: pergunta o que falta, ou já escreve. */
