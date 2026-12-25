@@ -1,0 +1,274 @@
+/* Um filme pela conversa com o Cue (AgentFilm.tsx): perguntas com respostas numeradas, o roteiro, as folhas, o storyboard e o filme, na
+   mesma coluna de leitura. As imagens são o conteúdo; laranja só no botão da próxima etapa, como no plano. */
+.agent-film {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.agent-film > .agent-actions:empty {
+  display: none;
+}
+
+/* O que a pessoa já respondeu: a pergunta apagada, a resposta inteira. */
+.agent-film-answers {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.agent-film-answers dt {
+  color: var(--text-3);
+  font-size: 13px;
+}
+.agent-film-answers dd {
+  margin: 2px 0 0;
+  color: var(--text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* Uma resposta por linha, com o número na frente. */
+.agent-film-options {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.agent-film-options button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 460px);
+  min-height: 44px;
+  padding: 8px 14px 8px 8px;
+  border-radius: var(--r-s);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  transition: background 0.2s var(--ease), transform 0.2s var(--ease);
+}
+.agent-film-options button:hover:not(:disabled) {
+  background: #272526;
+}
+.agent-film-options button:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.agent-film-options button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.agent-film-options button:disabled {
+  color: var(--text-3);
+  cursor: default;
+}
+.agent-film-options i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--track);
+  color: var(--text-2);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 600;
+}
+.agent-film-options button[data-any] {
+  background: transparent;
+  color: var(--text-2);
+}
+.agent-film-options small {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+/* O roteiro: aberto para ler na parada dele, dobrado depois. */
+.agent-film-script {
+  border-radius: var(--r-m);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.agent-film-script summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+.agent-film-script summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--r-m);
+}
+.agent-film-script summary b {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.agent-film-script small {
+  color: var(--text-3);
+  font-size: 12px;
+}
+.agent-film-script > p {
+  margin: 0;
+  padding: 0 16px 12px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.agent-film-script ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 2px 16px 16px 38px;
+}
+.agent-film-script li {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.agent-film-script li::marker {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.agent-film-script li > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.agent-film-script q {
+  color: var(--text-2);
+}
+
+/* Folhas e storyboard. A folha do personagem é larga (três vistas): mostrada inteira. */
+.agent-film-cast,
+.agent-film-board {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agent-film-cast {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+.agent-film-board {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.agent-film[data-format='16:9'] .agent-film-board {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+.agent-film-cast li,
+.agent-film-board li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+.agent-film-pic {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--r-s);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.agent-film-cast .agent-film-pic {
+  aspect-ratio: 7 / 4;
+}
+.agent-film-board .agent-film-pic {
+  aspect-ratio: 9 / 16;
+}
+.agent-film[data-format='16:9'] .agent-film-board .agent-film-pic {
+  aspect-ratio: 16 / 9;
+}
+.agent-film-pic img,
+.agent-film-pic video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.agent-film-board .agent-film-pic :is(img, video) {
+  object-fit: cover;
+}
+.agent-film-pic small {
+  padding: 12px;
+  color: var(--text-3);
+  font-size: 12px;
+  text-align: center;
+}
+.agent-film-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.agent-film-name b {
+  color: var(--text);
+}
+.agent-film-odd {
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.agent-film-odd svg {
+  margin-right: 4px;
+  color: var(--accent);
+  vertical-align: -2px;
+}
+/* Refazer: em cima da imagem, sempre à vista (no toque não há passar o mouse). */
+.agent-film-redo {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgb(18 16 17 / 0.82);
+  color: var(--text);
+}
+.agent-film-redo:hover:not(:disabled) {
+  background: #272526;
+}
+.agent-film-redo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.agent-film-redo:disabled {
+  opacity: 0.4;
+}
+
+.agent-film-final {
+  display: block;
+  max-width: 100%;
+  max-height: 62vh;
+  border-radius: var(--r-m);
+  background: #000;
+}
+.agent-film-crew {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+/* A receita escolhida: o mesmo botão da Wikipédia, com o nome dela aceso. */
+.agent-recipe[aria-pressed='true'] {
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-film-options button {
+    transition: none;
+  }
+}

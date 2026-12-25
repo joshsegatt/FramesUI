@@ -1,17 +1,265 @@
 {
-  "cinema": {
-    "origin": "Gerada pelo motor do FramesUI em 2026-12-24: a imagem no Z-Image Turbo (Apache-2.0), 1344×768, seed 4104; o vídeo no LTX-2.3 22B de imagem para vídeo (LTX-2 Community License), 1280×704, seed 5300; o recorte de cada quadro no BiRefNet (MIT). Os 108 primeiros quadros vão e voltam, sem som; o arquivo tem a cor em cima e o recorte embaixo (Depth.tsx).",
-    "prompt": "Cinematic film still, anamorphic widescreen: a woman astronaut in a worn burnt-orange space suit, helmet off, short dark curly hair moved by the wind, seen from the waist up, standing in the right third of the frame, her head near the top of the frame with a little sky above it, looking calmly toward the left, a vast dusk desert of dunes far behind her out of focus, dark smoky amber and charcoal sky, warm low sun as rim light on her hair and shoulders, the left half of the frame is dark open dunes and haze, rich contrast, fine film grain, no text, no logos, plain suit without patches",
-    "motion": "The wind moves her curly hair and fine dust drifts across the dunes behind her. She breathes, blinks and slowly turns her face a little toward the camera. She stays in the same place. Static locked camera. Cinematic, one continuous shot, no cuts. No text, letters or logos appear."
-  },
   "anime": {
     "origin": "Gerada pelo motor do FramesUI em 2026-12-24: a imagem no Z-Image Turbo (Apache-2.0), 1344×768, seed 4103; o vídeo no LTX-2.3 22B de imagem para vídeo (LTX-2 Community License), 1280×704, seed 5300; o recorte de cada quadro no BiRefNet (MIT). Os 72 primeiros quadros vão e voltam, sem som; o arquivo tem a cor em cima e o recorte embaixo (Depth.tsx).",
     "prompt": "Modern anime film still, painterly background, detailed cel shading with soft rim light: a teenage girl sky courier with a short messy dark teal bob haircut, freckles, brass flight goggles pushed up on her forehead, an oversized burnt orange quilted flight jacket with a cream wool collar, seen from the waist up, standing in the right third of the frame, her goggles near the top of the frame, a tiny round copper robot bird perched on her shoulder, confident half smile, looking toward the left, a dusk sky full of dark clouds and small lantern airships far behind her, the left half of the frame is dark smoky sky, sweeping cinematic composition, no text",
     "motion": "The wind moves her short hair and wool collar, the tiny robot bird tilts its head and blinks, the airships drift slowly far behind. She blinks and smiles a little. She stays in the same place. Static locked camera. Anime style, smooth, one continuous shot, no cuts. No text, letters or logos appear."
   },
-  "anuncio": {
-    "origin": "Gerada pelo motor do FramesUI em 2026-12-24: a imagem no Z-Image Turbo (Apache-2.0), 1344×768, seed 4104; o vídeo no LTX-2.3 22B de imagem para vídeo (LTX-2 Community License), 1280×704, seed 5300; o recorte de cada quadro no BiRefNet (MIT). Os 88 primeiros quadros vão e voltam, sem som; o arquivo tem a cor em cima e o recorte embaixo (Depth.tsx).",
-    "prompt": "Premium advertising photograph: a single futuristic running shoe, burnt orange knit and matte black sole, plain without any logo, floating tilted in mid-air in the right third of the frame, close to the top of the frame, a burst of orange powder exploding under it, dark charcoal studio background, the left half of the frame is empty dark studio with soft haze, hard rim light, high contrast, razor sharp, no text, no logo",
-    "motion": "The running shoe slowly turns in mid-air while the orange powder bursts and drifts in slow motion under it. The shoe stays in the same place. Static locked camera. Premium commercial, one continuous shot, no cuts. No text, letters or logos appear."
+  "noiva": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-25: a imagem no Z-Image Turbo (Apache-2.0), 1344×768, seed 4303; o vídeo no PAN2 inteiro de imagem para vídeo (Apache-2.0, 50 passos, guia 2,5), 1280×704, 5 s, seed 7101; o recorte de cada quadro no BiRefNet (MIT). O fim se dissolve no começo, sem som; o arquivo tem a cor em cima e o recorte embaixo (Depth.tsx).",
+    "prompt": "Action film still, anamorphic widescreen: a bride in a torn white wedding dress sits on a black motorcycle facing the camera, seen from the waist up behind the handlebar and the glowing headlight, placed in the right third of the frame, the top of the head near the top of the frame with a little background above it, the left half of the frame is dark and open, her long veil streaming to the left with its end on fire, calm fierce eyes, a wall of orange fire far behind her out of focus on the right, black night street with drifting embers and smoke on the left, only black, white and orange, photoreal, sharp, 85mm lens, no text, no letters, no logos, no watermark",
+    "caption": {
+      "video_style": "Action film, only black, white and orange, high contrast. One continuous shot of 5 seconds.",
+      "lighting": "Lit by the fire behind her and the headlight; the left side of the picture stays dark.",
+      "perspective_view": "Medium shot from the waist up, she stays on the right side of the picture.",
+      "subjects_lifecycle": [
+        {
+          "subject_id": "<|Subject1|>",
+          "display_name": "the bride",
+          "subject_attribute": "bride in a torn white dress with a long white veil on a black motorcycle; her face, dress and place in the picture never change"
+        },
+        {
+          "subject_id": "<|Subject2|>",
+          "display_name": "the fire",
+          "subject_attribute": "a wall of orange fire far behind her"
+        }
+      ],
+      "init_frame_visual_description": "The bride sits on the motorcycle, her long veil streaming to the left.",
+      "events": [
+        {
+          "event_index": 0,
+          "time_range_sec": "0 to 2",
+          "event_description": "grips the handlebar while the wind whips her long veil in big waves to the left and embers stream across the dark",
+          "camera_motion": [
+            {
+              "time_range_sec": "0 to 2",
+              "camera_motion": [
+                "static"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "0 to 2",
+              "action": "<|Subject1|> grips the handlebar while the wind whips her long veil in big waves to the left and embers stream across the dark"
+            }
+          ]
+        },
+        {
+          "event_index": 1,
+          "time_range_sec": "2 to 3.5",
+          "event_description": "the fire behind her erupts upward in a huge burst that lights her shoulders and hair, she does not flinch and turns her eyes to the camera",
+          "camera_motion": [
+            {
+              "time_range_sec": "2 to 3.5",
+              "camera_motion": [
+                "static"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "2 to 3.5",
+              "action": "<|Subject1|> the fire behind her erupts upward in a huge burst that lights her shoulders and hair, she does not flinch and turns her eyes to the camera"
+            }
+          ]
+        },
+        {
+          "event_index": 2,
+          "time_range_sec": "3.5 to 5",
+          "event_description": "holds the look, breathing, the veil still flying and embers drifting past",
+          "camera_motion": [
+            {
+              "time_range_sec": "3.5 to 5",
+              "camera_motion": [
+                "static"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "3.5 to 5",
+              "action": "<|Subject1|> holds the look, breathing, the veil still flying and embers drifting past"
+            }
+          ]
+        }
+      ],
+      "quality": {
+        "video_quality": "Sharp, detailed and stable. Action film, only black, white and orange, high contrast.",
+        "text_logos_overlays": null,
+        "artifacts": null
+      }
+    }
+  },
+  "gato": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-25: a imagem no Z-Image Turbo (Apache-2.0), 1344×768, seed 4303; o vídeo no PAN2 inteiro de imagem para vídeo (Apache-2.0, 50 passos, guia 2,5), 1280×704, 5 s, seed 7101; o recorte de cada quadro no BiRefNet (MIT). O fim se dissolve no começo, sem som; o arquivo tem a cor em cima e o recorte embaixo (Depth.tsx).",
+    "prompt": "Monster film still at night: the enormous head and chest of a gigantic ginger tabby cat as tall as the skyscrapers, placed in the right third of the frame, the top of the head near the top of the frame with a little background above it, the left half of the frame is dark and open, both ears complete and visible, round glowing green eyes looking down toward the left, city buildings only reaching its chest, tiny lit windows, smoke and blue searchlights far away on the left, deep blue night sky, orange fur with warm rim light, immense scale, photoreal, no text, no letters, no logos, no watermark",
+    "caption": {
+      "video_style": "Monster film at night, orange fur against deep blue, immense scale. One continuous shot of 5 seconds.",
+      "lighting": "Deep blue night, warm rim light on the fur, blue searchlights moving far away.",
+      "perspective_view": "The head and chest of the giant cat on the right side of the picture above the rooftops.",
+      "subjects_lifecycle": [
+        {
+          "subject_id": "<|Subject1|>",
+          "display_name": "the cat",
+          "subject_attribute": "a gigantic ginger tabby cat with round green eyes, taller than the buildings; its place in the picture never changes"
+        },
+        {
+          "subject_id": "<|Subject2|>",
+          "display_name": "the city",
+          "subject_attribute": "small dark buildings with lit windows"
+        }
+      ],
+      "init_frame_visual_description": "The giant cat stands behind the buildings, looking over the city.",
+      "events": [
+        {
+          "event_index": 0,
+          "time_range_sec": "0 to 2",
+          "event_description": "breathes slowly, its chest and fur moving, ears turning toward the searchlights that sweep the sky on the left",
+          "camera_motion": [
+            {
+              "time_range_sec": "0 to 2",
+              "camera_motion": [
+                "static"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "0 to 2",
+              "action": "<|Subject1|> breathes slowly, its chest and fur moving, ears turning toward the searchlights that sweep the sky on the left"
+            }
+          ]
+        },
+        {
+          "event_index": 1,
+          "time_range_sec": "2 to 3.5",
+          "event_description": "lowers its head a little and looks straight at the camera, its pupils opening wide and round",
+          "camera_motion": [
+            {
+              "time_range_sec": "2 to 3.5",
+              "camera_motion": [
+                "static"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "2 to 3.5",
+              "action": "<|Subject1|> lowers its head a little and looks straight at the camera, its pupils opening wide and round"
+            }
+          ]
+        },
+        {
+          "event_index": 2,
+          "time_range_sec": "3.5 to 5",
+          "event_description": "blinks slowly, its whiskers trembling, one ear flicking",
+          "camera_motion": [
+            {
+              "time_range_sec": "3.5 to 5",
+              "camera_motion": [
+                "static"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "3.5 to 5",
+              "action": "<|Subject1|> blinks slowly, its whiskers trembling, one ear flicking"
+            }
+          ]
+        }
+      ],
+      "quality": {
+        "video_quality": "Sharp, detailed and stable. Monster film at night, orange fur against deep blue, immense scale.",
+        "text_logos_overlays": null,
+        "artifacts": null
+      }
+    }
+  },
+  "ouro": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-25: a imagem no Z-Image Turbo (Apache-2.0), 1344×768, seed 4303; o vídeo no PAN2 inteiro de imagem para vídeo (Apache-2.0, 50 passos, guia 2,5), 1280×704, 5 s, seed 7101; o recorte de cada quadro no BiRefNet (MIT). O fim se dissolve no começo, sem som; o arquivo tem a cor em cima e o recorte embaixo (Depth.tsx).",
+    "prompt": "Luxury fragrance campaign: a dark-skinned woman with a shaved head and closed eyes, head and bare shoulders in three quarter view facing left, placed in the right third of the frame, the top of the head near the top of the frame with a little background above it, the left half of the frame is dark and open, the whole head visible with space above it, thick liquid gold pouring over her forehead and covering half of her face like a molten mask, long drops falling from her chin, pure black background, one hard light from behind drawing a bright line along her profile, only black and molten gold, razor sharp, high fashion photography, no text, no letters, no logos, no watermark",
+    "caption": {
+      "video_style": "Luxury fragrance commercial in slow motion, only black and molten gold, razor sharp. One continuous shot of 5 seconds.",
+      "lighting": "Pure black background, one hard light from behind that makes the gold flash.",
+      "perspective_view": "Head and shoulders in profile on the right side of the picture.",
+      "subjects_lifecycle": [
+        {
+          "subject_id": "<|Subject1|>",
+          "display_name": "the woman",
+          "subject_attribute": "dark skin, shaved head, closed eyes; her face and place in the picture never change"
+        },
+        {
+          "subject_id": "<|Subject2|>",
+          "display_name": "the gold",
+          "subject_attribute": "thick liquid gold, heavy, mirror bright"
+        }
+      ],
+      "init_frame_visual_description": "The woman in profile with closed eyes, a thread of gold pouring on her forehead.",
+      "events": [
+        {
+          "event_index": 0,
+          "time_range_sec": "0 to 2.5",
+          "event_description": "stays still while a heavy stream of liquid gold pours over her forehead and spreads over half of her face like a mask",
+          "camera_motion": [
+            {
+              "time_range_sec": "0 to 2.5",
+              "camera_motion": [
+                "static"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "0 to 2.5",
+              "action": "<|Subject1|> stays still while a heavy stream of liquid gold pours over her forehead and spreads over half of her face like a mask"
+            }
+          ]
+        },
+        {
+          "event_index": 1,
+          "time_range_sec": "2.5 to 4",
+          "event_description": "long drops stretch from her chin and fall while the gold flashes in the light",
+          "camera_motion": [
+            {
+              "time_range_sec": "2.5 to 4",
+              "camera_motion": [
+                "static"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "2.5 to 4",
+              "action": "<|Subject1|> long drops stretch from her chin and fall while the gold flashes in the light"
+            }
+          ]
+        },
+        {
+          "event_index": 2,
+          "time_range_sec": "4 to 5",
+          "event_description": "opens her eyes slowly and looks ahead",
+          "camera_motion": [
+            {
+              "time_range_sec": "4 to 5",
+              "camera_motion": [
+                "static"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "4 to 5",
+              "action": "<|Subject1|> opens her eyes slowly and looks ahead"
+            }
+          ]
+        }
+      ],
+      "quality": {
+        "video_quality": "Sharp, detailed and stable. Luxury fragrance commercial in slow motion, only black and molten gold, razor sharp.",
+        "text_logos_overlays": null,
+        "artifacts": null
+      }
+    }
   }
 }

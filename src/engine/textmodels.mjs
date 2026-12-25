@@ -6,7 +6,7 @@
 //   roteiros contra 100% do Qwen3-VL 4B (JSON quebrado, falta de lugares e planos): fica fora dele.
 // - Gemma 4 E2B: escreve quase como o E4B, mas planeja 82% no Agente, abaixo da meta: fica fora dele.
 // - Recusados: Gemma 4 12B, Nemotron Bolt E4B, Marketing Voice 9B, SenseNova U1.6, Z-Image-Engineer V6 (piores que os daqui) e o
-//   Qwen3.8 27B (empata com o E4B em quase o dobro do tamanho).
+//   Qwen3.8 27B no Agente e no Carrossel (empata com o E4B em quase o dobro do tamanho).
 import path from 'node:path'
 import { BRAIN_INFO, BRAINS, EYES } from './agent.mjs'
 
@@ -23,6 +23,9 @@ export const TEXT_MODELS = [
   { id: 'gemma-e2b', label: 'Gemma 4 E2B', file: 'gemma4_e2b_it_int8_convrot.safetensors', type: 'stable_diffusion', url: `${HF}/Comfy-Org/gemma-4/resolve/main/text_encoders/gemma4_e2b_it_int8_convrot.safetensors`, size: 5_199_997_904, minVram: 0, uses: ['carousel'] },
   { id: 'qwen3vl-4b', label: 'Qwen3-VL 4B', file: 'qwen3vl_4b_fp8_scaled.safetensors', type: 'krea2', url: `${HF}/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_fp8_scaled.safetensors`, size: 5_242_467_968, minVram: 0, uses: ['agent', 'carousel', 'director'] },
   { id: 'gemma-e4b', label: 'Gemma 4 E4B', file: 'gemma4_e4b_it_int8_convrot.safetensors', type: 'stable_diffusion', url: `${HF}/Comfy-Org/gemma-4/resolve/main/text_encoders/gemma4_e4b_it_int8_convrot.safetensors`, size: 8_090_965_702, minVram: 12, uses: ['agent', 'carousel'] },
+  // Só o roteiro (eval:director de 2026-12-25, 13 ideias em 7 idiomas, com a direção forte): 13 de 13, com a soma dos segundos certa e a
+  // história inteira, 21 s cada. O Qwen3-VL 8B também fez 13 de 13, mas repete o plano e perde o fio; o 4B, 11 a 13 de 13.
+  { id: 'qwen38-27b', label: 'Qwen3.8 27B', file: 'qwen3.8_27b_wxa8_gptq.safetensors', type: 'stable_diffusion', url: `${HF}/Comfy-Org/Qwen3.8-27B/resolve/main/text_encoders/qwen3.8_27b_wxa8_gptq.safetensors`, size: 14_615_851_532, minVram: 16, uses: ['director'] },
 ]
 
 /** Quem reescreve o pedido de imagem (Melhorar o prompt), além do modelo da tradução. @type {TextModel[]} */
@@ -49,13 +52,13 @@ export const PROMPT_CHOICES = ['auto', 'text', ...PROMPT_MODELS.map(m => m.id)]
 export const textDownload = name => (name.startsWith('text:') ? [...TEXT_MODELS, ...PROMPT_MODELS, ...EYE_MODELS].find(m => `text:${m.id}` === name && m.url) : undefined)
 
 /**
- * Os modelos de uma função, na ordem em que o Automático os procura. O Carrossel aceita o E2B logo depois do E4B; o Diretor não usa o
+ * Os modelos de uma função, na ordem em que o Automático os procura. O Diretor começa pelo Qwen3.8 27B. O Carrossel aceita o E2B logo depois do E4B; o Diretor não usa o
  * E4B (e não fica sem modelo: o Klein, que ele exige, traz o leitor Qwen3 4B).
  * @param {Use} use @returns {[string, string][]}
  */
 export function brainsFor(use) {
-  const [light, , heavy] = TEXT_MODELS
-  if (use === 'director') return BRAINS.filter(([file]) => file !== heavy.file)
+  const [light, , heavy, script] = TEXT_MODELS
+  if (use === 'director') return [[script.file, script.type], ...BRAINS.filter(([file]) => file !== heavy.file)]
   if (use !== 'carousel') return BRAINS
   const at = BRAINS.findIndex(([file]) => file === heavy.file) + 1
   return [...BRAINS.slice(0, at), [light.file, light.type], ...BRAINS.slice(at)]

@@ -48,6 +48,8 @@ export const BRAIN_INFO = {
   'gemma4_12b_int8_convrot.safetensors': { label: 'Gemma 4 12B', sees: true, minVram: 16 },
   // Só no Carrossel (textmodels.mjs): no Agente ficou abaixo da meta.
   'gemma4_e2b_it_int8_convrot.safetensors': { label: 'Gemma 4 E2B', sees: false },
+  // Só escreve roteiro (textmodels.mjs).
+  'qwen3.8_27b_wxa8_gptq.safetensors': { label: 'Qwen3.8 27B', sees: false, minVram: 16 },
   'qwen3vl_8b_int8_convrot.safetensors': { label: 'Qwen3-VL 8B', sees: true, minVram: 12 },
   'qwen3vl_8b_w4a8.safetensors': { label: 'Qwen3-VL 8B', sees: true, minVram: 8 },
   'qwen3vl_4b_fp8_scaled.safetensors': { label: 'Qwen3-VL 4B', sees: true },
@@ -674,9 +676,9 @@ What is true about FramesUI:
 - ${n.relight}: the same scene in another light: ${n.lights}, or a light they describe.
 - ${n.cutout}: a transparent background, or a new one: a color, a blur or a place.
 - The same person, product or style in a new image. An animated GIF from a video.
-- ${n.carousel}: Instagram carousels. ${n.studio}: short films with characters and scenes. ${n.sound}: songs, and photos that talk or sing.
+- ${n.carousel}: Instagram carousels. ${n.studio}: short films with characters, places and shots; the person can also ask you for a film here in the chat, and you lead it one step at a time. ${n.sound}: songs, and photos that talk or sing.
 - To give you an image: ${n.attach}, or drop a photo in the chat. Results stay in ${n.history}. Options are in ${n.settings}.
-- Everything you do runs on this computer: images and words are not sent anywhere${web ? ', except the search words of a Wikipedia lookup, which the person turned on' : ''}. The one part of the app that sends anything is the page ${n.paid}, only if the person uses it with their own account. You cannot browse the web, see the weather or news, or open other programs.
+- Everything you do runs on this computer: images and words are not sent anywhere${web ? ', except the search words of a Wikipedia lookup, which the person turned on' : ''}. The one thing that sends anything is a paid model (${n.paid}), only if the person connects their own account and chooses it. You cannot browse the web, see the weather or news, or open other programs.
 ${open ? `\nOpen in the chat now: ${open.kind === 'video' ? 'a video' : 'an image'}, ${open.width}x${open.height}, "${open.title.slice(0, 200)}".${seen ? ' The image is attached: look at it, and answer from what you really see in it.' : ' You cannot see it: do not describe it.'}\n` : ''}
 How to answer:
 - Start with the answer itself. No greeting, no repeating the question, no "I will explain".

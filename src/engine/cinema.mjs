@@ -37,6 +37,19 @@ const CAMERA = {
   orbit: 'The camera slowly circles the subject.',
   handheld: 'The camera is handheld, with a slight natural shake.',
 }
+/** A câmera do plano com auge: devagar, ela tirava a força do que acontece. @type {Record<import('./director.mjs').Camera, string>} */
+const FAST = {
+  static: CAMERA.static,
+  push_in: 'The camera rushes in toward the subject.',
+  pull_out: 'The camera races back and shows how big the place is.',
+  pan_left: 'The camera whips to the left with the action.',
+  pan_right: 'The camera whips to the right with the action.',
+  tilt_up: 'The camera sweeps up with the action.',
+  tilt_down: 'The camera sweeps down with the action.',
+  tracking: 'The camera races along with the subject.',
+  orbit: 'The camera sweeps around the subject.',
+  handheld: 'The camera is handheld and shakes with every impact.',
+}
 /** @type {Record<import('./director.mjs').ShotSize, string>} */
 const FRAMING = {
   wide: 'Wide shot: the whole body from head to feet and the place around it.',
@@ -50,12 +63,23 @@ const FRAMING = {
 export function cinemaCaption(plan, shot) {
   const cast = shot.cast.flatMap(id => plan.cast.find(c => c.id === id) ?? [])
   const place = plan.places.find(p => p.id === shot.place)
-  const time = `0 to ${shot.seconds}`
+  const peak = clean(shot.peak)
   const id = (/** @type {number} */ i) => `<|Subject${i + 1}|>`
   const tight = shot.size === 'close' || shot.size === 'extreme_close'
   const set = setText(plan.set)
   const style = clean(plan.look)
-  const happens = `${clean(shot.action)}. ${cast.length ? 'The movement is natural and continuous, with real weight, breathing and small changes in the face. ' : ''}${tight ? '' : 'The place stays the same. '}${CAMERA[shot.camera]}`
+  const happens = `${clean(shot.action)}. ${cast.length ? 'The movement is natural and continuous, with real weight, breathing and small changes in the face. ' : ''}${tight ? '' : 'The place stays the same. '}${(peak ? FAST : CAMERA)[shot.camera]}`
+  // Começo, auge e depois, cada um no seu tempo (2026-12-25, mesmos quadros e seeds): numa frase só o modelo fazia um movimento morno do
+  // primeiro ao último quadro.
+  const at = (/** @type {number} */ part) => Math.round(shot.seconds * part * 10) / 10
+  /** @type {[string, string, string][]} */
+  const beats = peak
+    ? [
+        [`0 to ${at(0.45)}`, `The action is already under way and gathers speed: ${happens}`, clean(shot.action)],
+        [`${at(0.45)} to ${at(0.75)}`, `The strongest instant: ${peak}.`, peak],
+        [`${at(0.75)} to ${shot.seconds}`, 'What it threw into the air falls and drifts, the light settles, and the shot ends on a strong still pose.', 'holds after the impact, breathing hard'],
+      ]
+    : [[`0 to ${shot.seconds}`, happens, clean(shot.action)]]
   return JSON.stringify({
     video_style: `${style}. One continuous shot of ${shot.seconds} seconds.`,
     lighting: set ? `${clean(set)}. The light of the first frame stays the same until the end.` : 'The light and the colors of the first frame stay the same until the end.',
@@ -65,15 +89,13 @@ export function cinemaCaption(plan, shot) {
       ...(shot.product ? [{ subject_id: id(cast.length), display_name: 'the product', subject_attribute: `${clean(plan.product)}; its shape, colors and label never change` }] : []),
     ],
     init_frame_visual_description: `${cast.length ? `${cast.map(c => c.name).join(' and ')} at the start of the action` : 'The place, with nobody in it'}. ${place ? `${clean(place.look)}${tight ? ', out of focus in the background' : ''}. ` : ''}${FRAMING[shot.size]}`,
-    events: [
-      {
-        event_index: 0,
-        time_range_sec: time,
-        event_description: happens,
-        camera_motion: [{ time_range_sec: time, camera_motion: TAGS[shot.camera] }],
-        contained_actions: cast.length ? [{ time_range_sec: time, action: `${id(0)} ${clean(shot.action)}.` }] : [],
-      },
-    ],
+    events: beats.map(([time, event_description, action], event_index) => ({
+      event_index,
+      time_range_sec: time,
+      event_description,
+      camera_motion: [{ time_range_sec: time, camera_motion: TAGS[shot.camera] }],
+      contained_actions: cast.length ? [{ time_range_sec: time, action: `${id(0)} ${action}.` }] : [],
+    })),
     quality: { video_quality: `Sharp, detailed and stable. ${style}.`, text_logos_overlays: null, artifacts: null },
   })
 }

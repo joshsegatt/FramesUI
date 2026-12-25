@@ -4,12 +4,14 @@
 import { Pause, Play } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { msg, tr } from '../i18n.mjs'
-import ad from './assets/destaque/anuncio.mp4'
-import adImg from './assets/destaque/anuncio.jpg'
-import film from './assets/destaque/cinema.mp4'
-import filmImg from './assets/destaque/cinema.jpg'
 import pilot from './assets/destaque/anime.mp4'
 import pilotImg from './assets/destaque/anime.jpg'
+import cat from './assets/destaque/gato.mp4'
+import catImg from './assets/destaque/gato.jpg'
+import bride from './assets/destaque/noiva.mp4'
+import brideImg from './assets/destaque/noiva.jpg'
+import gold from './assets/destaque/ouro.mp4'
+import goldImg from './assets/destaque/ouro.jpg'
 import { Depth, type DepthScene } from './Depth'
 import { fitOf } from './fit'
 import { STUDIOS, type StudioKey } from './Studio'
@@ -25,9 +27,10 @@ interface Scene extends DepthScene {
   idea: string
 }
 export const SCENES: Scene[] = [
-  { video: film, image: filmImg, top: 0.02, name: msg('Cinema'), idea: msg('An astronaut in an orange suit alone in a desert at dusk, the wind moving her hair') },
+  { video: bride, image: brideImg, top: 0.06, name: msg('Cinema'), idea: msg('A bride on a black motorcycle escapes a wall of fire at night, her long veil flying behind her') },
+  { video: cat, image: catImg, top: 0, name: msg('Fantasy'), idea: msg('A ginger cat taller than the buildings watches over the city at night, searchlights in the sky') },
+  { video: gold, image: goldImg, top: 0, name: msg('Ad'), idea: msg('Liquid gold runs down the face of a woman in profile, black background, slow motion') },
   { video: pilot, image: pilotImg, top: 0.03, name: msg('Anime'), idea: msg('A young pilot with a robot bird on her shoulder, airships far behind in a late afternoon sky, anime style') },
-  { video: ad, image: adImg, top: 0.055, name: msg('Ad'), idea: msg('An orange running shoe turning in the air in slow motion, with a burst of orange powder, dark studio background') },
 ]
 
 /** still: a placa está gerando, então nada toca. onScene diz qual está na tela: a ideia dela é o exemplo do campo de texto. */

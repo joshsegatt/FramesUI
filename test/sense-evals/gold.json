@@ -1,0 +1,271 @@
+{
+ "note": "Quadros do Klein rotulados olhando (eval:sense --only frames, 2026-12-25). ok: nada que a cena precisa está faltando; o que o corte do quadro esconde não falta.",
+ "cases": [
+  {
+   "picture": "diver-1-s1-before.jpg",
+   "needs": [
+    "Elias wears a diving mask over the eyes and bites a black scuba regulator that covers the whole mouth, its hose going over the shoulder"
+   ],
+   "ok": false
+  },
+  {
+   "picture": "diver-1-s1-now.jpg",
+   "needs": [
+    "Elias wears a diving mask over the eyes and bites a black scuba regulator that covers the whole mouth, its hose going over the shoulder"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "diver-1-s2-before.jpg",
+   "needs": [
+    "Elias wears a diving mask over the eyes and bites a black scuba regulator that covers the whole mouth, its hose going over the shoulder"
+   ],
+   "ok": false
+  },
+  {
+   "picture": "diver-1-s2-now.jpg",
+   "needs": [
+    "Elias wears a diving mask over the eyes and bites a black scuba regulator that covers the whole mouth, its hose going over the shoulder"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "diver-2-s1-before.jpg",
+   "needs": [
+    "Elias wears a diving mask over the eyes and bites a black scuba regulator that covers the whole mouth, its hose going over the shoulder"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "diver-2-s1-now.jpg",
+   "needs": [
+    "Elias wears a diving mask over the eyes and bites a black scuba regulator that covers the whole mouth, its hose going over the shoulder"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "diver-2-s2-before.jpg",
+   "needs": [
+    "Elias wears a diving mask over the eyes and bites a black scuba regulator that covers the whole mouth, its hose going over the shoulder"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "diver-2-s2-now.jpg",
+   "needs": [
+    "Elias wears a diving mask over the eyes and bites a black scuba regulator that covers the whole mouth, its hose going over the shoulder"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "diver-3-s1-before.jpg",
+   "needs": [
+    "Elias wears a diving mask over the eyes and bites a black scuba regulator that covers the whole mouth, its hose going over the shoulder"
+   ],
+   "ok": false
+  },
+  {
+   "picture": "diver-3-s1-now.jpg",
+   "needs": [
+    "Elias wears a diving mask over the eyes and bites a black scuba regulator that covers the whole mouth, its hose going over the shoulder"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "diver-3-s2-before.jpg",
+   "needs": [
+    "Elias wears a diving mask over the eyes and bites a black scuba regulator that covers the whole mouth, its hose going over the shoulder"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "diver-3-s2-now.jpg",
+   "needs": [
+    "Elias wears a diving mask over the eyes and bites a black scuba regulator that covers the whole mouth, its hose going over the shoulder"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "rally-1-s1-before.jpg",
+   "needs": [
+    "a rally driver is clearly visible inside the orange rally car, in the driver's seat, with both hands on the steering wheel"
+   ],
+   "ok": false
+  },
+  {
+   "picture": "rally-1-s1-now.jpg",
+   "needs": [
+    "a rally driver is clearly visible inside the orange rally car, in the driver's seat, with both hands on the steering wheel"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "rally-1-s2-before.jpg",
+   "needs": [
+    "a rally driver is clearly visible inside the orange rally car, in the driver's seat, with both hands on the steering wheel"
+   ],
+   "ok": false
+  },
+  {
+   "picture": "rally-1-s2-now.jpg",
+   "needs": [
+    "a rally driver is clearly visible inside the orange rally car, in the driver's seat, with both hands on the steering wheel"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "rally-2-s1-before.jpg",
+   "needs": [
+    "a rally driver is clearly visible inside the orange rally car, in the driver's seat, with both hands on the steering wheel"
+   ],
+   "ok": false
+  },
+  {
+   "picture": "rally-2-s1-now.jpg",
+   "needs": [
+    "a rally driver is clearly visible inside the orange rally car, in the driver's seat, with both hands on the steering wheel"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "rally-2-s2-before.jpg",
+   "needs": [
+    "a rally driver is clearly visible inside the orange rally car, in the driver's seat, with both hands on the steering wheel"
+   ],
+   "ok": false
+  },
+  {
+   "picture": "rally-2-s2-now.jpg",
+   "needs": [
+    "a rally driver is clearly visible inside the orange rally car, in the driver's seat, with both hands on the steering wheel"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "moon-1-s1-before.jpg",
+   "needs": [
+    "Mara wears a closed space helmet with a clear visor over the whole head"
+   ],
+   "ok": false
+  },
+  {
+   "picture": "moon-1-s1-now.jpg",
+   "needs": [
+    "Mara wears a closed space helmet with a clear visor over the whole head"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "moon-1-s2-before.jpg",
+   "needs": [
+    "Mara wears a closed space helmet with a clear visor over the whole head"
+   ],
+   "ok": false
+  },
+  {
+   "picture": "moon-1-s2-now.jpg",
+   "needs": [
+    "Mara wears a closed space helmet with a clear visor over the whole head"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "moon-2-s1-before.jpg",
+   "needs": [
+    "Mara wears a closed space helmet with a clear visor over the whole head"
+   ],
+   "ok": false
+  },
+  {
+   "picture": "moon-2-s1-now.jpg",
+   "needs": [
+    "Mara wears a closed space helmet with a clear visor over the whole head"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "moon-2-s2-before.jpg",
+   "needs": [
+    "Mara wears a closed space helmet with a clear visor over the whole head"
+   ],
+   "ok": false
+  },
+  {
+   "picture": "moon-2-s2-now.jpg",
+   "needs": [
+    "Mara wears a closed space helmet with a clear visor over the whole head"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "welder-1-s1-before.jpg",
+   "needs": [
+    "Ivo wears a welding mask"
+   ],
+   "ok": false
+  },
+  {
+   "picture": "welder-1-s1-now.jpg",
+   "needs": [
+    "Ivo wears a welding mask"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "welder-1-s2-before.jpg",
+   "needs": [
+    "Ivo wears a welding mask"
+   ],
+   "ok": false
+  },
+  {
+   "picture": "welder-1-s2-now.jpg",
+   "needs": [
+    "Ivo wears a welding mask"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "bus-1-s1-now.jpg",
+   "needs": [
+    "a bus driver is clearly visible inside the last city bus, in the driver's seat, with both hands on the steering wheel"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "bus-1-s2-now.jpg",
+   "needs": [
+    "a bus driver is clearly visible inside the last city bus, in the driver's seat, with both hands on the steering wheel"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "knight-1-s1-before.jpg",
+   "needs": [
+    "Runa sits in the saddle of the black horse and holds the reins"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "knight-1-s1-now.jpg",
+   "needs": [
+    "Runa sits in the saddle of the black horse and holds the reins"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "knight-1-s2-before.jpg",
+   "needs": [
+    "Runa sits in the saddle of the black horse and holds the reins"
+   ],
+   "ok": true
+  },
+  {
+   "picture": "knight-1-s2-now.jpg",
+   "needs": [
+    "Runa sits in the saddle of the black horse and holds the reins"
+   ],
+   "ok": true
+  }
+ ]
+}

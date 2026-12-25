@@ -47,6 +47,28 @@ When it is done, what it did folds into one line, **Worked for 12 s**. Click it 
 
 It writes the descriptions for the models in English, with more detail than you gave: the subject, the setting, the framing, the light and the style, without adding things you didn't ask for. Names and text in quotes stay as you wrote them.
 
+## Make a film
+
+Ask for a film and Cue leads it from the idea to the finished video: "make a film about a grandma who robs a bank". To be sure, click **Film** under the text box first: your next message becomes a film.
+
+1. **Questions.** Cue asks one or two things that change the story, with answers to click. Write your own answer, or click **Surprise me**.
+2. **Script.** Read the story, shot by shot. **Change the script** rewrites it with what you ask ("swap the bicycle for a white horse"). Then click **Make the cast**.
+3. **Characters and places.** Every shot copies these pictures, so redo any that is not right. Then click **Make the storyboard**.
+4. **Storyboard.** The first frame of each shot, already checked against the characters, the place and common sense: a diver has a mask, a moving car has a driver. A warning says what still looks wrong. Redo any frame, then choose who films it:
+   - **This computer**: free, and nothing leaves it.
+   - A paid model, with your own OpenRouter account ([Paid models](./paid-models)). You see the exact price and nothing is ordered until you accept it. The frame, the pictures of the cast and the text of the shot go to OpenRouter and to the company of the model.
+5. **Film the shots.** The film appears in the chat when it is ready.
+
+**Stop** keeps what is done, and **Continue** makes only what is missing, also after closing the app. **Open in the Studio** opens the same film on the desk of the [Studio](./director), where you can change everything: each shot, the camera, the light, the soundtrack.
+
+With **Run plans without asking** on, Cue skips the questions and the stops and goes straight to the film, always on this computer. It never pays for anything without your click.
+
+Good to know:
+
+- A film has up to 30 seconds, vertical unless you ask for horizontal. Cue makes Cinema, Anime and Short drama films. An ad starts from a photo and a music video from a song: make those in the Studio.
+- It needs FLUX.2 Klein for the pictures and the video model of the Studio. The chat offers the download when one is missing.
+- An image open in the chat is not used in the film yet.
+
 ## It edits only what you name
 
 When you ask to change one thing that is in the image ("make the cup red", "remove the man on the left"), the Agent writes down what that thing is. If the selection model is on your computer (the one **Object** in [Edit](./edit) downloads, SAM 3.1), it finds that thing in the image and paints it before editing, so only it changes, with the same detail as painting it yourself. Without that model, or if it does not find the thing, the edit applies to the whole image, as before. Changes to the whole picture ("make it autumn") use the whole image. If you change the text of an edit step before running, the place it had marked is dropped, and the edit uses the whole image.

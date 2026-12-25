@@ -1,0 +1,308 @@
+[
+ {
+  "title": "diver",
+  "format": "9:16",
+  "logline": "",
+  "genre": "action",
+  "look": "35mm film, deep teal against black, hard blue light from above, floating particles",
+  "cast": [
+   {
+    "id": "c1",
+    "name": "Elias",
+    "look": "a young male diver in his twenties",
+    "traits": {
+     "face": "angular face, slight stubble",
+     "skin": "pale skin",
+     "eyes": "wide hazel eyes",
+     "hair": "short wet brown hair",
+     "outfit": "black wetsuit, clear diving mask"
+    }
+   }
+  ],
+  "places": [
+   {
+    "id": "p1",
+    "name": "p",
+    "look": "a dark ocean floor with sand, a grand piano covered in coral, bubbles rising, blue light beams"
+   }
+  ],
+  "shots": [
+   {
+    "seconds": 3,
+    "size": "close",
+    "camera": "static",
+    "place": "p1",
+    "cast": [
+     "c1"
+    ],
+    "action": "Elias turns his face to the light as bubbles explode upward around him",
+    "beat": "",
+    "after": "cut",
+    "feel": {
+     "c1": "surprise"
+    }
+   },
+   {
+    "seconds": 3,
+    "size": "medium",
+    "camera": "static",
+    "place": "p1",
+    "cast": [
+     "c1"
+    ],
+    "action": "Elias presses the keys of the grand piano and the water vibrates around his hands",
+    "beat": "",
+    "after": "cut",
+    "feel": {
+     "c1": "joy"
+    }
+   },
+   {
+    "seconds": 3,
+    "size": "extreme_close",
+    "camera": "static",
+    "place": "p1",
+    "cast": [
+     "c1"
+    ],
+    "action": "Elias's hand presses a single key on the grand piano, a ripple of light spreading from the key",
+    "beat": "",
+    "after": "cut",
+    "feel": {
+     "c1": "surprise"
+    }
+   }
+  ]
+ },
+ {
+  "title": "rally",
+  "format": "16:9",
+  "logline": "",
+  "genre": "action",
+  "look": "35mm film, orange against white snow, hard low sun, snow dust in the air",
+  "cast": [],
+  "places": [
+   {
+    "id": "p1",
+    "name": "p",
+    "look": "a snowy mountain rally stage lined with pine trees"
+   }
+  ],
+  "shots": [
+   {
+    "seconds": 3,
+    "size": "medium",
+    "camera": "static",
+    "place": "p1",
+    "cast": [],
+    "action": "the orange rally car leaps over a snow crest toward the camera and snow bursts from the wheels",
+    "beat": "",
+    "after": "cut",
+    "angle": "low"
+   },
+   {
+    "seconds": 3,
+    "size": "wide",
+    "camera": "static",
+    "place": "p1",
+    "cast": [],
+    "action": "the orange rally car slides through a tight bend and throws a wall of snow at the camera",
+    "beat": "",
+    "after": "cut"
+   }
+  ]
+ },
+ {
+  "title": "moon",
+  "format": "9:16",
+  "logline": "",
+  "genre": "action",
+  "look": "70mm film, silver against black, one hard white sun",
+  "cast": [
+   {
+    "id": "c1",
+    "name": "Mara",
+    "look": "a woman astronaut in her thirties",
+    "traits": {
+     "face": "oval face, high cheekbones",
+     "skin": "warm olive skin",
+     "eyes": "dark brown eyes",
+     "hair": "short straight black bob",
+     "outfit": "worn white spacesuit with orange stripes"
+    }
+   }
+  ],
+  "places": [
+   {
+    "id": "p1",
+    "name": "p",
+    "look": "the grey airless surface of the moon under a black sky"
+   }
+  ],
+  "shots": [
+   {
+    "seconds": 3,
+    "size": "close",
+    "camera": "static",
+    "place": "p1",
+    "cast": [
+     "c1"
+    ],
+    "action": "Mara gasps as Earth rises over the horizon and its blue light washes over her",
+    "beat": "",
+    "after": "cut"
+   },
+   {
+    "seconds": 3,
+    "size": "wide",
+    "camera": "static",
+    "place": "p1",
+    "cast": [
+     "c1"
+    ],
+    "action": "Mara leaps over a crater, grey dust rising from her boots",
+    "beat": "",
+    "after": "cut",
+    "angle": "low"
+   }
+  ]
+ },
+ {
+  "title": "welder",
+  "format": "16:9",
+  "logline": "",
+  "genre": "action",
+  "look": "35mm film, orange sparks against black",
+  "cast": [
+   {
+    "id": "c1",
+    "name": "Ivo",
+    "look": "a strong man in his fifties, a shipyard worker",
+    "traits": {
+     "face": "square face, grey beard",
+     "skin": "tanned skin",
+     "eyes": "blue eyes",
+     "hair": "short grey hair",
+     "outfit": "leather apron over a grey shirt"
+    }
+   }
+  ],
+  "places": [
+   {
+    "id": "p1",
+    "name": "p",
+    "look": "a dark shipyard with a huge steel hull"
+   }
+  ],
+  "shots": [
+   {
+    "seconds": 3,
+    "size": "medium",
+    "camera": "static",
+    "place": "p1",
+    "cast": [
+     "c1"
+    ],
+    "action": "Ivo welds a seam of the steel hull and sparks pour down around him",
+    "beat": "",
+    "after": "cut"
+   }
+  ]
+ },
+ {
+  "title": "bus",
+  "format": "9:16",
+  "logline": "",
+  "genre": "action",
+  "look": "35mm film, yellow against black night, hard street light, heavy rain",
+  "cast": [
+   {
+    "id": "c1",
+    "name": "Bia",
+    "look": "a girl of twelve",
+    "traits": {
+     "face": "round face",
+     "skin": "light brown skin",
+     "eyes": "brown eyes",
+     "hair": "curly black hair in two buns",
+     "outfit": "yellow raincoat, red rubber boots"
+    }
+   }
+  ],
+  "places": [
+   {
+    "id": "p1",
+    "name": "p",
+    "look": "a wet city street at night with a bus stop"
+   }
+  ],
+  "shots": [
+   {
+    "seconds": 3,
+    "size": "wide",
+    "camera": "static",
+    "place": "p1",
+    "cast": [],
+    "action": "the last city bus roars around the corner toward the camera and throws a wave of water",
+    "beat": "",
+    "after": "cut",
+    "angle": "low"
+   },
+   {
+    "seconds": 3,
+    "size": "medium",
+    "camera": "static",
+    "place": "p1",
+    "cast": [
+     "c1"
+    ],
+    "action": "Bia sprints along the street and leaps over a puddle, water exploding from her boots",
+    "beat": "",
+    "after": "cut"
+   }
+  ]
+ },
+ {
+  "title": "knight",
+  "format": "16:9",
+  "logline": "",
+  "genre": "action",
+  "look": "35mm film, red fire against black smoke",
+  "cast": [
+   {
+    "id": "c1",
+    "name": "Runa",
+    "look": "a young woman knight",
+    "traits": {
+     "face": "sharp face, a scar on the chin",
+     "skin": "fair skin",
+     "eyes": "green eyes",
+     "hair": "long red braid",
+     "outfit": "silver armor, blue cloak"
+    }
+   }
+  ],
+  "places": [
+   {
+    "id": "p1",
+    "name": "p",
+    "look": "a burning field at dusk"
+   }
+  ],
+  "shots": [
+   {
+    "seconds": 3,
+    "size": "wide",
+    "camera": "static",
+    "place": "p1",
+    "cast": [
+     "c1"
+    ],
+    "action": "a black horse gallops through the flames carrying Runa, its hooves tearing up the ground",
+    "beat": "",
+    "after": "cut",
+    "angle": "low"
+   }
+  ]
+ }
+]

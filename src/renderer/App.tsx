@@ -43,7 +43,8 @@ import mono from './assets/styles/mono.jpg'
 import produto from './assets/styles/produto.jpg'
 import { FlowEditor } from './flow/FlowEditor'
 import { Carousel } from './Carousel'
-import { Director, enterStudio } from './Director'
+import { Director } from './Director'
+import { enterStudio, openFilm } from './film'
 import { Editor, grayToAlpha, paintPng, type SelectWhat, type Stroke } from './Editor'
 import { Mark3D } from './Mark3D'
 import { NavIcon, type NavIconName } from './NavIcon'
@@ -335,6 +336,8 @@ export function App() {
   const [now, setNow] = useState(0)
   const [error, setError] = useState('')
   const [history, setHistory] = useState<Entry[]>([])
+  const historyNow = useRef(history)
+  historyNow.current = history
   // Resultado na tela, um por aba: a imagem não aparece na aba Vídeo nem o vídeo na aba Imagem.
   const [shown, setShown] = useState<{ image: Entry | null; video: Entry | null }>({ image: null, video: null })
   const show = (e: Entry) => setShown(s => ({ ...s, [e.kind === 'video' ? 'video' : 'image']: e }))
@@ -2721,6 +2724,14 @@ export function App() {
             asleep={status?.engine === 'asleep'}
             history={history}
             onPhoto={file => void photoForAgent(file)}
+            historyNow={() => historyNow.current}
+            klein={editor}
+            onDownloadKlein={() => editor && window.api.download(editor.template, true).catch(err => setAlarm(message(err)))}
+            onStudio={film => {
+              openFilm(film)
+              go('director')
+            }}
+            onCloud={() => setView('cloud')}
             turns={agentTurns}
             setTurns={setAgentTurns}
             open={agentOpen}

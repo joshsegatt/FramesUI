@@ -10,17 +10,17 @@
     "motion": "Slow cinematic orbit around the model as a warm wind lifts her long burnt-orange silk gown in slow motion, the fabric ripples and flows, her hair blows softly, golden grass sways, backlight flickers through the fabric, elegant natural motion"
   },
   "estrada": {
-    "origin": "Gerada pelo motor do FramesUI em 2026-12-17: imagem no Z-Image-Turbo Int8 (1344×768, 8 passos, seed 404, a melhor de quatro); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5,8 s, seed 22, a melhor de duas); ampliada 1,5x no SeedVR2 3B e reduzida para 1280×704 no app (1920×1056 no site). Som retirado.",
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-17: imagem no Z-Image-Turbo Int8 (1344×768, 8 passos, seed 404, a melhor de quatro); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5,8 s, seed 22, a melhor de duas); ampliada 1,5x no SeedVR2 3B e reduzida para 1280×704 no app (1920×1056 no site). Som retirado. No app ficou só a imagem (o Lote).",
     "prompt": "Low angle cinematic tracking shot of a vintage silver 1970s sports coupe driving on a winding coastal cliff road at sunset, pastel village on the hillside, sea glowing gold, motion blur on the road, anamorphic lens flare, car commercial film still, ultra sharp car body reflections",
     "motion": "The silver coupe drives forward along the coastal road toward the camera and through the curve, wheels turning, road motion blur, the camera tracks smoothly alongside at a low angle, sun flare sliding across the lens, car commercial"
   },
   "perfume": {
-    "origin": "Gerada pelo motor do FramesUI em 2026-12-17: imagem no Z-Image-Turbo Int8 (1344×768, 8 passos, seed 202, a melhor de quatro); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5,8 s, seed 11, a melhor de duas); ampliada 1,5x no SeedVR2 3B e reduzida para 1280×704 no app (1920×1056 no site). Som retirado.",
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-17: imagem no Z-Image-Turbo Int8 (1344×768, 8 passos, seed 202, a melhor de quatro); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5,8 s, seed 11, a melhor de duas); ampliada 1,5x no SeedVR2 3B e reduzida para 1280×704 no app (1920×1056 no site). Som retirado. No app ficou só a imagem (o Lote).",
     "prompt": "Extreme macro product shot of an amber glass perfume bottle with a brushed gold cap on wet black stone, golden liquid droplets suspended in the air around it, hard rim light, caustic light refractions, dark moody studio, luxury commercial, razor sharp, 100mm macro",
     "motion": "Slow macro push in toward the perfume bottle, golden droplets fall in slow motion and splash softly on the wet black stone, light refractions dance through the amber glass, luxury commercial, smooth"
   },
   "medusa": {
-    "origin": "Gerada pelo motor do FramesUI em 2026-12-17: imagem no Z-Image-Turbo Int8 (1344×768, 8 passos, seed 303, a melhor de quatro); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5,8 s, seed 22, a melhor de duas); ampliada 1,5x no SeedVR2 3B e reduzida para 1280×704 no app (1920×1056 no site). Som retirado.",
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-17: imagem no Z-Image-Turbo Int8 (1344×768, 8 passos, seed 303, a melhor de quatro); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5,8 s, seed 22, a melhor de duas); ampliada 1,5x no SeedVR2 3B e reduzida para 1280×704 no app (1920×1056 no site). Som retirado. No app ficou só a imagem (o Lote).",
     "prompt": "Ethereal underwater shot of a giant glowing jellyfish drifting in the deep dark ocean, bioluminescent orange and cyan tentacles flowing, tiny particles floating, soft god rays from far above, majestic and calm, National Geographic style, ultra detailed, 8k",
     "motion": "The glowing jellyfish pulses gently and glides upward through the dark water, its long tentacles trailing and swaying gracefully, tiny particles drift, light rays shimmer, the camera slowly drifts along with it, calm and majestic"
   },
@@ -28,5 +28,633 @@
     "origin": "Gerada pelo motor do FramesUI em 2026-12-17: imagem no Z-Image-Turbo Int8 (1344×768, 8 passos, seed 404, a melhor de quatro); movimento no LTX-2.3 (imagem para vídeo, 1280×704, 5,8 s, seed 22, a melhor de duas); ampliada 1,5x no SeedVR2 3B e reduzida para 1280×704 no app (1920×1056 no site). Som retirado.",
     "prompt": "Extreme cinematic close-up of a young woman in heavy night rain in a neon-lit city, water running down her face, amber and teal neon reflections in her eyes, anamorphic oval bokeh, skin texture, moody, 85mm lens, shot on 35mm film, cinematic color grade",
     "motion": "Heavy rain falls in slow motion, water runs down her face, she slowly lifts her eyes to look straight into the camera and blinks, neon bokeh shimmers behind her, very slow push in, subtle natural motion"
+  },
+  "noiva": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-25: a imagem no Z-Image Turbo (Apache-2.0), 1344×768, seed 4204; o vídeo no PAN2 inteiro de imagem para vídeo (Apache-2.0, 50 passos, guia 2,5), 1280×704, 5 s, seed 7101; o fim se dissolve no começo; reduzida para 960×528, sem som.",
+    "prompt": "High speed action film still, front view: a bride in a torn white wedding dress rides a black motorcycle straight at the camera out of a wall of orange fire, both hands on the handlebar, headlight flaring, her long veil streaming behind her and burning at the end, wet black asphalt reflecting the flames, black night, only black, white and orange, very low angle, telephoto lens, sharp on her calm fierce eyes, photoreal, no text, no letters, no logos, no watermark",
+    "caption": {
+      "video_style": "High speed action film, black, white and orange. One continuous shot of 5 seconds.",
+      "lighting": "Lit by a wall of fire behind her and one headlight.",
+      "perspective_view": "Front view from very low on the wet asphalt.",
+      "subjects_lifecycle": [
+        {
+          "subject_id": "<|Subject1|>",
+          "display_name": "the bride",
+          "subject_attribute": "bride in a torn white dress with a long veil on a black motorcycle; face and dress never change"
+        },
+        {
+          "subject_id": "<|Subject2|>",
+          "display_name": "the fire",
+          "subject_attribute": "a wall of orange fire"
+        }
+      ],
+      "init_frame_visual_description": "The bride rides out of a wall of fire straight at the camera.",
+      "events": [
+        {
+          "event_index": 0,
+          "time_range_sec": "0 to 2",
+          "event_description": "accelerates out of the flames straight at the camera, the wheel throwing water, her veil burning behind her",
+          "camera_motion": [
+            {
+              "time_range_sec": "0 to 2",
+              "camera_motion": [
+                "pan_right",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "0 to 2",
+              "action": "<|Subject1|> accelerates out of the flames straight at the camera, the wheel throwing water, her veil burning behind her"
+            }
+          ]
+        },
+        {
+          "event_index": 1,
+          "time_range_sec": "2 to 3.5",
+          "event_description": "the fire behind her erupts into a huge explosion that lights the whole street, she leans the motorcycle hard to one side",
+          "camera_motion": [
+            {
+              "time_range_sec": "2 to 3.5",
+              "camera_motion": [
+                "pan_right",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "2 to 3.5",
+              "action": "<|Subject1|> the fire behind her erupts into a huge explosion that lights the whole street, she leans the motorcycle hard to one side"
+            }
+          ]
+        },
+        {
+          "event_index": 2,
+          "time_range_sec": "3.5 to 5",
+          "event_description": "slides past the lens in a spray of water and sparks",
+          "camera_motion": [
+            {
+              "time_range_sec": "3.5 to 5",
+              "camera_motion": [
+                "pan_right",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "3.5 to 5",
+              "action": "<|Subject1|> slides past the lens in a spray of water and sparks"
+            }
+          ]
+        }
+      ],
+      "quality": {
+        "video_quality": "Sharp, detailed and stable. High speed action film, black, white and orange.",
+        "text_logos_overlays": null,
+        "artifacts": null
+      }
+    }
+  },
+  "xadrez": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-25: a imagem no Z-Image Turbo (Apache-2.0), 1344×768, seed 4202; o vídeo no PAN2 inteiro de imagem para vídeo (Apache-2.0, 50 passos, guia 2,5), 1280×704, 5 s, seed 7101; o fim se dissolve no começo; reduzida para 960×528, sem som.",
+    "prompt": "Epic battle film still: a colossal black stone horse from a chess set, cracked and alive, charges at full gallop across a marble chessboard as wide as a battlefield and smashes through a white stone tower, marble blocks and dust exploding toward the lens, other giant chess pieces fighting in the mist behind, hard white light from one side, black and white with grey dust, very low angle, photoreal, 65mm film, no text, no letters, no logos, no watermark",
+    "caption": {
+      "video_style": "Epic battle film, black and white with grey dust, enormous weight. One continuous shot of 5 seconds.",
+      "lighting": "Hard white light from one side, dust glowing in it.",
+      "perspective_view": "Very low angle on a marble chessboard as wide as a battlefield.",
+      "subjects_lifecycle": [
+        {
+          "subject_id": "<|Subject1|>",
+          "display_name": "the black horse",
+          "subject_attribute": "a colossal cracked black stone chess horse, alive"
+        },
+        {
+          "subject_id": "<|Subject2|>",
+          "display_name": "the white tower",
+          "subject_attribute": "a colossal white stone chess tower"
+        }
+      ],
+      "init_frame_visual_description": "The black stone horse gallops toward the white tower on the right.",
+      "events": [
+        {
+          "event_index": 0,
+          "time_range_sec": "0 to 2",
+          "event_description": "gallops hard to the right across the board and drives its chest into the white tower, the marble cracks open from top to bottom",
+          "camera_motion": [
+            {
+              "time_range_sec": "0 to 2",
+              "camera_motion": [
+                "dolly_backward",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "0 to 2",
+              "action": "<|Subject1|> gallops hard to the right across the board and drives its chest into the white tower, the marble cracks open from top to bottom"
+            }
+          ]
+        },
+        {
+          "event_index": 1,
+          "time_range_sec": "2 to 3.7",
+          "event_description": "the tower collapses, huge marble blocks crash onto the board and bounce toward the lens, the ground shakes and dust rolls out in a wave",
+          "camera_motion": [
+            {
+              "time_range_sec": "2 to 3.7",
+              "camera_motion": [
+                "dolly_backward",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "2 to 3.7",
+              "action": "<|Subject1|> the tower collapses, huge marble blocks crash onto the board and bounce toward the lens, the ground shakes and dust rolls out in a wave"
+            }
+          ]
+        },
+        {
+          "event_index": 2,
+          "time_range_sec": "3.7 to 5",
+          "event_description": "rears up on its hind legs above the ruins, dust pouring off its body",
+          "camera_motion": [
+            {
+              "time_range_sec": "3.7 to 5",
+              "camera_motion": [
+                "dolly_backward",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "3.7 to 5",
+              "action": "<|Subject1|> rears up on its hind legs above the ruins, dust pouring off its body"
+            }
+          ]
+        }
+      ],
+      "quality": {
+        "video_quality": "Sharp, detailed and stable. Epic battle film, black and white with grey dust, enormous weight.",
+        "text_logos_overlays": null,
+        "artifacts": null
+      }
+    }
+  },
+  "lava": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-25: a imagem no Z-Image Turbo (Apache-2.0), 1344×768, seed 4202; o vídeo no PAN2 inteiro de imagem para vídeo (Apache-2.0, 50 passos, guia 2,5), 1280×704, 5 s, seed 7101; o fim se dissolve no começo; reduzida para 960×528, sem som.",
+    "prompt": "Epic action film still: a surfer in a black fireproof suit carves down the face of a gigantic breaking wave of molten lava, one hand dragging through the glowing crust and throwing a fan of sparks toward the lens, the curl of the wave closing over the surfer like a burning cathedral, black volcanic sky, embers everywhere, only black and incandescent orange, low camera at lava level, extreme scale, photoreal, 35mm film, no text, no letters, no logos, no watermark",
+    "caption": {
+      "video_style": "Epic action film, black and incandescent orange, extreme scale. One continuous shot of 5 seconds.",
+      "lighting": "Lit only by the glowing lava, embers in the air.",
+      "perspective_view": "Low camera at lava level, the wave towering over the surfer.",
+      "subjects_lifecycle": [
+        {
+          "subject_id": "<|Subject1|>",
+          "display_name": "the surfer",
+          "subject_attribute": "person in a black fireproof suit on a black board; never changes"
+        },
+        {
+          "subject_id": "<|Subject2|>",
+          "display_name": "the wave",
+          "subject_attribute": "a gigantic wave of molten lava with a black cracked crust"
+        }
+      ],
+      "init_frame_visual_description": "The surfer carves along the face of a huge breaking wave of lava.",
+      "events": [
+        {
+          "event_index": 0,
+          "time_range_sec": "0 to 2",
+          "event_description": "races along the wave, one hand dragging through the lava and throwing a long fan of sparks past the lens",
+          "camera_motion": [
+            {
+              "time_range_sec": "0 to 2",
+              "camera_motion": [
+                "dolly_backward",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "0 to 2",
+              "action": "<|Subject1|> races along the wave, one hand dragging through the lava and throwing a long fan of sparks past the lens"
+            }
+          ]
+        },
+        {
+          "event_index": 1,
+          "time_range_sec": "2 to 3.7",
+          "event_description": "the crest of the wave collapses right behind in an explosion of fire and embers while the surfer crouches and accelerates",
+          "camera_motion": [
+            {
+              "time_range_sec": "2 to 3.7",
+              "camera_motion": [
+                "dolly_backward",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "2 to 3.7",
+              "action": "<|Subject1|> the crest of the wave collapses right behind in an explosion of fire and embers while the surfer crouches and accelerates"
+            }
+          ]
+        },
+        {
+          "event_index": 2,
+          "time_range_sec": "3.7 to 5",
+          "event_description": "shoots out of the closing tunnel of lava toward the camera, embers streaming past",
+          "camera_motion": [
+            {
+              "time_range_sec": "3.7 to 5",
+              "camera_motion": [
+                "dolly_backward",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "3.7 to 5",
+              "action": "<|Subject1|> shoots out of the closing tunnel of lava toward the camera, embers streaming past"
+            }
+          ]
+        }
+      ],
+      "quality": {
+        "video_quality": "Sharp, detailed and stable. Epic action film, black and incandescent orange, extreme scale.",
+        "text_logos_overlays": null,
+        "artifacts": null
+      }
+    }
+  },
+  "miau": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-25: a imagem no Z-Image Turbo (Apache-2.0), 1344×768, seed 4202; o vídeo no PAN2 inteiro de imagem para vídeo (Apache-2.0, 50 passos, guia 2,5), 1280×704, 5 s, seed 7101; o fim se dissolve no começo; reduzida para 960×528, sem som.",
+    "prompt": "Surreal monster film still seen from a street at night: a gigantic orange tabby cat, taller than the skyscrapers, lowers its huge front paw onto the avenue between the buildings, windows shattering in glittering clouds, tiny people running toward the camera, police lights, its enormous round green eyes shining through the smoke above the rooftops, blue night, orange fur, very low angle, immense scale, photoreal, no text, no letters, no logos, no watermark",
+    "caption": {
+      "video_style": "Monster film at night, orange fur against blue night, immense scale. One continuous shot of 5 seconds.",
+      "lighting": "Blue night, police lights, dust glowing.",
+      "perspective_view": "Very low angle from a city street.",
+      "subjects_lifecycle": [
+        {
+          "subject_id": "<|Subject1|>",
+          "display_name": "the cat",
+          "subject_attribute": "a gigantic orange tabby cat with round green eyes, taller than the skyscrapers; never changes"
+        },
+        {
+          "subject_id": "<|Subject2|>",
+          "display_name": "the people",
+          "subject_attribute": "tiny people running"
+        }
+      ],
+      "init_frame_visual_description": "The gigantic cat stands over the avenue between the buildings.",
+      "events": [
+        {
+          "event_index": 0,
+          "time_range_sec": "0 to 2",
+          "event_description": "lowers its huge front paw onto the avenue, the ground jumps, windows burst and people run toward the camera",
+          "camera_motion": [
+            {
+              "time_range_sec": "0 to 2",
+              "camera_motion": [
+                "tilt_up",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "0 to 2",
+              "action": "<|Subject1|> lowers its huge front paw onto the avenue, the ground jumps, windows burst and people run toward the camera"
+            }
+          ]
+        },
+        {
+          "event_index": 1,
+          "time_range_sec": "2 to 3.7",
+          "event_description": "bends its enormous head down between the buildings until its green eyes fill the street, its pupils shrinking",
+          "camera_motion": [
+            {
+              "time_range_sec": "2 to 3.7",
+              "camera_motion": [
+                "tilt_up",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "2 to 3.7",
+              "action": "<|Subject1|> bends its enormous head down between the buildings until its green eyes fill the street, its pupils shrinking"
+            }
+          ]
+        },
+        {
+          "event_index": 2,
+          "time_range_sec": "3.7 to 5",
+          "event_description": "blows a gust of breath that throws dust and paper past the lens",
+          "camera_motion": [
+            {
+              "time_range_sec": "3.7 to 5",
+              "camera_motion": [
+                "tilt_up",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "3.7 to 5",
+              "action": "<|Subject1|> blows a gust of breath that throws dust and paper past the lens"
+            }
+          ]
+        }
+      ],
+      "quality": {
+        "video_quality": "Sharp, detailed and stable. Monster film at night, orange fur against blue night, immense scale.",
+        "text_logos_overlays": null,
+        "artifacts": null
+      }
+    }
+  },
+  "rali": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-25: a imagem no Z-Image Turbo (Apache-2.0), 1344×768, seed 4408; o vídeo no PAN2 inteiro de imagem para vídeo (Apache-2.0, 50 passos, guia 2,5), 1280×704, 5 s, seed 7101; o fim se dissolve no começo; reduzida para 960×528, sem som.",
+    "prompt": "Rally film still at night, close and low front view: a vintage orange coupe with plain bare paint in one single color races straight at the camera over a snowy crest, front wheels in the air, seen clearly through the large clean windshield a rally driver in a white helmet and dark racing suit grips the steering wheel with both gloved hands, eyes fixed on the road, a co-driver in a white helmet sits beside him, the cabin lit by a warm interior light so both people are clearly visible, two round yellow headlights blazing, a wall of powder snow exploding on both sides, black pine forest, blue night against warm yellow light, telephoto lens, sharp on the driver, photoreal, no text, no letters, no logos, no watermark",
+    "caption": {
+      "video_style": "Rally film at night, blue night against warm yellow headlights. One continuous shot of 5 seconds.",
+      "lighting": "The yellow headlights blaze through powder snow, the forest is dark blue.",
+      "perspective_view": "Extreme low angle from the snow, the car flying at the camera.",
+      "subjects_lifecycle": [
+        {
+          "subject_id": "<|Subject1|>",
+          "display_name": "the rally car",
+          "subject_attribute": "vintage orange car with two round yellow headlights, bare smooth doors and hood in one single orange color; its shape and color never change"
+        },
+        {
+          "subject_id": "<|Subject2|>",
+          "display_name": "the driver",
+          "subject_attribute": "rally driver in a white helmet and dark racing suit, both gloved hands on the steering wheel, clearly visible through the windshield the whole time"
+        },
+        {
+          "subject_id": "<|Subject3|>",
+          "display_name": "the co-driver",
+          "subject_attribute": "co-driver in a white helmet sitting beside the driver, visible the whole time"
+        }
+      ],
+      "init_frame_visual_description": "The rally car comes over a snowy crest straight at the camera, the driver and the co-driver visible through the windshield.",
+      "events": [
+        {
+          "event_index": 0,
+          "time_range_sec": "0 to 1.5",
+          "event_description": "races over the crest with its wheels spinning, powder snow exploding around it, the driver fighting the steering wheel",
+          "camera_motion": [
+            {
+              "time_range_sec": "0 to 1.5",
+              "camera_motion": [
+                "pan_right",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "0 to 1.5",
+              "action": "<|Subject1|> races over the crest with its wheels spinning, powder snow exploding around it, the driver fighting the steering wheel"
+            }
+          ]
+        },
+        {
+          "event_index": 1,
+          "time_range_sec": "1.5 to 3.2",
+          "event_description": "slams down on the snow, the suspension bottoms out and a wall of snow bursts up on both sides",
+          "camera_motion": [
+            {
+              "time_range_sec": "1.5 to 3.2",
+              "camera_motion": [
+                "pan_right",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "1.5 to 3.2",
+              "action": "<|Subject1|> slams down on the snow, the suspension bottoms out and a wall of snow bursts up on both sides"
+            }
+          ]
+        },
+        {
+          "event_index": 2,
+          "time_range_sec": "3.2 to 5",
+          "event_description": "drifts to one side, the driver turning the steering wheel hard the other way, both helmets shaking, snow spraying toward the lens",
+          "camera_motion": [
+            {
+              "time_range_sec": "3.2 to 5",
+              "camera_motion": [
+                "pan_right",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "3.2 to 5",
+              "action": "<|Subject1|> drifts to one side, the driver turning the steering wheel hard the other way, both helmets shaking, snow spraying toward the lens"
+            }
+          ]
+        }
+      ],
+      "quality": {
+        "video_quality": "Sharp, detailed and stable. Rally film at night, blue night against warm yellow headlights.",
+        "text_logos_overlays": null,
+        "artifacts": null
+      }
+    }
+  },
+  "ouro": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-25: a imagem no Z-Image Turbo (Apache-2.0), 1344×768, seed 4103; o vídeo no PAN2 inteiro de imagem para vídeo (Apache-2.0, 50 passos, guia 2,5), 1280×704, 5 s, seed 7101; o fim se dissolve no começo; reduzida para 960×528, sem som.",
+    "prompt": "Luxury fragrance campaign, extreme close-up in profile: a dark-skinned woman with closed eyes and shaved head, thick liquid gold pouring slowly over her forehead and covering half of her face like a mask, one drop stretching from her chin, pure black background, one hard light from behind drawing a thin bright line along her profile, every pore and ripple razor sharp, only black and molten gold, 100mm macro, high fashion photography, no text, no letters, no logos, no watermark",
+    "caption": {
+      "video_style": "Luxury fragrance commercial in slow motion, only black and molten gold, razor sharp macro. One continuous shot of 5 seconds.",
+      "lighting": "Pure black background, one hard light that travels along her profile and makes the gold flash.",
+      "perspective_view": "Extreme close-up of a face in profile; the face fills the picture.",
+      "subjects_lifecycle": [
+        {
+          "subject_id": "<|Subject1|>",
+          "display_name": "the woman",
+          "subject_attribute": "dark skin, short natural hair, closed eyes; her face never changes"
+        },
+        {
+          "subject_id": "<|Subject2|>",
+          "display_name": "the gold",
+          "subject_attribute": "thick liquid gold, heavy, mirror bright"
+        }
+      ],
+      "init_frame_visual_description": "The woman in profile with closed eyes, a thread of gold running down her face.",
+      "events": [
+        {
+          "event_index": 0,
+          "time_range_sec": "0 to 2.5",
+          "event_description": "stays still while a heavy stream of liquid gold pours from above over her forehead and her cheek and spreads",
+          "camera_motion": [
+            {
+              "time_range_sec": "0 to 2.5",
+              "camera_motion": [
+                "track_right",
+                "pan_left"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "0 to 2.5",
+              "action": "<|Subject1|> stays still while a heavy stream of liquid gold pours from above over her forehead and her cheek and spreads"
+            }
+          ]
+        },
+        {
+          "event_index": 1,
+          "time_range_sec": "2.5 to 4",
+          "event_description": "the gold joins and covers half of her face like a mask, a long drop stretches from her chin and falls",
+          "camera_motion": [
+            {
+              "time_range_sec": "2.5 to 4",
+              "camera_motion": [
+                "track_right",
+                "pan_left"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "2.5 to 4",
+              "action": "<|Subject1|> the gold joins and covers half of her face like a mask, a long drop stretches from her chin and falls"
+            }
+          ]
+        },
+        {
+          "event_index": 2,
+          "time_range_sec": "4 to 5",
+          "event_description": "opens her eyes and turns her face slowly to the camera",
+          "camera_motion": [
+            {
+              "time_range_sec": "4 to 5",
+              "camera_motion": [
+                "track_right",
+                "pan_left"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "4 to 5",
+              "action": "<|Subject1|> opens her eyes and turns her face slowly to the camera"
+            }
+          ]
+        }
+      ],
+      "quality": {
+        "video_quality": "Sharp, detailed and stable. Luxury fragrance commercial in slow motion, only black and molten gold, razor sharp macro.",
+        "text_logos_overlays": null,
+        "artifacts": null
+      }
+    }
+  },
+  "linha9": {
+    "origin": "Gerada pelo motor do FramesUI em 2026-12-25: a imagem no Z-Image Turbo (Apache-2.0), 1344×768, seed 4102; o vídeo no PAN2 inteiro de imagem para vídeo (Apache-2.0, 50 passos, guia 2,5), 1280×704, 5 s, seed 7101; o fim se dissolve no começo; reduzida para 960×528, sem som.",
+    "prompt": "Extreme close-up film still, anamorphic: the face of a young woman with wet black hair pressed close to a dark subway window, a single hard slash of white light cutting straight across her pale grey eyes, the rest of her face in deep crimson shadow, her breath fogging the glass, in the reflection beside her a second pair of eyes that is not hers, the whole picture drenched in saturated red, visible skin pores, 100mm macro lens, high contrast, fine film grain, no text, no letters, no logos, no watermark",
+    "caption": {
+      "video_style": "Tense cinematic thriller, saturated red, high contrast, fine film grain. One continuous shot of 5 seconds.",
+      "lighting": "Deep red darkness cut by hard bars of white light that sweep across her face from left to right, one after another, as the train passes tunnel lamps.",
+      "perspective_view": "Extreme close-up of a face beside a dark window.",
+      "subjects_lifecycle": [
+        {
+          "subject_id": "<|Subject1|>",
+          "display_name": "the woman",
+          "subject_attribute": "young woman, wet black hair, pale grey eyes; her face never changes"
+        },
+        {
+          "subject_id": "<|Subject2|>",
+          "display_name": "the reflection",
+          "subject_attribute": "a dim face in the window glass"
+        }
+      ],
+      "init_frame_visual_description": "The woman looks up beside the dark window, a slash of white light across her eyes.",
+      "events": [
+        {
+          "event_index": 0,
+          "time_range_sec": "0 to 2",
+          "event_description": "the train races and shakes, bars of white light sweep fast across her face, her wet hair swings, she breathes out and the glass fogs",
+          "camera_motion": [
+            {
+              "time_range_sec": "0 to 2",
+              "camera_motion": [
+                "dolly_forward",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "0 to 2",
+              "action": "<|Subject1|> the train races and shakes, bars of white light sweep fast across her face, her wet hair swings, she breathes out and the glass fogs"
+            }
+          ]
+        },
+        {
+          "event_index": 1,
+          "time_range_sec": "2 to 3.5",
+          "event_description": "her eyes snap sideways to the reflection in the window and her pupils shrink",
+          "camera_motion": [
+            {
+              "time_range_sec": "2 to 3.5",
+              "camera_motion": [
+                "dolly_forward",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "2 to 3.5",
+              "action": "<|Subject1|> her eyes snap sideways to the reflection in the window and her pupils shrink"
+            }
+          ]
+        },
+        {
+          "event_index": 2,
+          "time_range_sec": "3.5 to 5",
+          "event_description": "her lips part in fear while the light flickers faster and her eyes fill the picture",
+          "camera_motion": [
+            {
+              "time_range_sec": "3.5 to 5",
+              "camera_motion": [
+                "dolly_forward",
+                "unstable"
+              ]
+            }
+          ],
+          "contained_actions": [
+            {
+              "time_range_sec": "3.5 to 5",
+              "action": "<|Subject1|> her lips part in fear while the light flickers faster and her eyes fill the picture"
+            }
+          ]
+        }
+      ],
+      "quality": {
+        "video_quality": "Sharp, detailed and stable. Tense cinematic thriller, saturated red, high contrast, fine film grain.",
+        "text_logos_overlays": null,
+        "artifacts": null
+      }
+    }
   }
 }

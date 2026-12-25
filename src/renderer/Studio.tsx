@@ -5,20 +5,20 @@
 // toca nem troca sozinho: ficam as imagens. Studio que ainda não existe aparece como "Em breve", sem clique.
 import type { ReactNode } from 'react'
 import { FilmSlateIcon, TrashIcon } from '@phosphor-icons/react'
-import rain from './assets/vitrine/chuva.mp4'
-import rainImg from './assets/vitrine/chuva.jpg'
-import road from './assets/vitrine/estrada.mp4'
-import roadImg from './assets/vitrine/estrada.jpg'
-import cliff from './assets/vitrine/falesia.mp4'
-import cliffImg from './assets/vitrine/falesia.jpg'
-import jelly from './assets/vitrine/medusa.mp4'
-import jellyImg from './assets/vitrine/medusa.jpg'
-import silk from './assets/vitrine/seda.mp4'
-import silkImg from './assets/vitrine/seda.jpg'
-import perfume from './assets/vitrine/perfume.mp4'
-import perfumeImg from './assets/vitrine/perfume.jpg'
-import animeImg from './assets/studio/anime.jpg'
-import dramaImg from './assets/studio/drama.jpg'
+import bride from './assets/vitrine/noiva.mp4'
+import brideImg from './assets/vitrine/noiva.jpg'
+import chess from './assets/vitrine/xadrez.mp4'
+import chessImg from './assets/vitrine/xadrez.jpg'
+import lava from './assets/vitrine/lava.mp4'
+import lavaImg from './assets/vitrine/lava.jpg'
+import cat from './assets/vitrine/miau.mp4'
+import catImg from './assets/vitrine/miau.jpg'
+import rally from './assets/vitrine/rali.mp4'
+import rallyImg from './assets/vitrine/rali.jpg'
+import gold from './assets/vitrine/ouro.mp4'
+import goldImg from './assets/vitrine/ouro.jpg'
+import subway from './assets/vitrine/linha9.mp4'
+import subwayImg from './assets/vitrine/linha9.jpg'
 import { msg, tr, trn } from '../i18n.mjs'
 import { Reel } from './Stage'
 import { Loop, useLoops } from './StudioKit'
@@ -27,28 +27,28 @@ import type { FilmDoc, FilmElement, StudioKind } from './frames.d.ts'
 export type StudioKey = StudioKind
 
 const byName = (found: Record<string, unknown>) => Object.fromEntries(Object.entries(found).map(([k, v]) => [k.slice(k.lastIndexOf('/') + 1, k.lastIndexOf('.')), String(v)])) as Record<string, string>
-// O vídeo dos cartões que nasceram só com imagem (scripts/studio-media.mjs cards); sem ele, fica a imagem.
-const cardClips = byName(import.meta.glob('./assets/studio/{anime,drama}.mp4', { eager: true, import: 'default' }))
-// As cenas de cinema de cada cartão (scripts/studio-scenes.mjs: Z-Image Turbo e LTX-2.3): quando existem, valem no lugar das de antes.
+// Os cartões que ainda têm cena própria (scripts/studio-scenes.mjs: Z-Image Turbo e LTX-2.3); os outros usam a vitrine.
 const sceneClips = byName(import.meta.glob('./assets/studio/card-*.mp4', { eager: true, import: 'default' }))
 const sceneStills = byName(import.meta.glob('./assets/studio/card-*.jpg', { eager: true, import: 'default' }))
-const art = (key: StudioKey, video: string | undefined, image: string) => (sceneClips[`card-${key}`] ? { video: sceneClips[`card-${key}`], image: sceneStills[`card-${key}`] ?? image } : { video, image })
+const art = (key: StudioKey) => ({ video: sceneClips[`card-${key}`], image: sceneStills[`card-${key}`] })
 
 export const STUDIOS: { key: StudioKey; name: string; about: string; video?: string; image: string; ready: boolean }[] = [
-  { key: 'cinema', name: msg('Cinema'), about: msg('A short film from one idea, with the same characters in every shot.'), ...art('cinema', rain, rainImg), ready: true },
-  { key: 'anime', name: msg('Anime'), about: msg('Your story drawn as anime, frame by frame.'), ...art('anime', cardClips.anime, animeImg), ready: true },
-  { key: 'drama', name: msg('Short drama'), about: msg('Episodes with characters who talk, with voice and lips in sync.'), ...art('drama', cardClips.drama, dramaImg), ready: true },
-  { key: 'ad', name: msg('Ad'), about: msg('A product in motion, from one photo.'), ...art('ad', perfume, perfumeImg), ready: true },
-  { key: 'clip', name: msg('Music clip'), about: msg('Your song becomes a video, with a singer who sings it.'), ...art('clip', road, roadImg), ready: true },
+  { key: 'cinema', name: msg('Cinema'), about: msg('A short film from one idea, with the same characters in every shot.'), video: lava, image: lavaImg, ready: true },
+  { key: 'anime', name: msg('Anime'), about: msg('Your story drawn as anime, frame by frame.'), ...art('anime'), ready: true },
+  { key: 'drama', name: msg('Short drama'), about: msg('Episodes with characters who talk, with voice and lips in sync.'), video: subway, image: subwayImg, ready: true },
+  { key: 'ad', name: msg('Ad'), about: msg('A product in motion, from one photo.'), video: gold, image: goldImg, ready: true },
+  { key: 'clip', name: msg('Music clip'), about: msg('Your song becomes a video, with a singer who sings it.'), ...art('clip'), ready: true },
 ]
 
 // A vitrine: as cenas da abertura do app, feitas nele mesmo.
 const REEL = [
-  { video: cliff, image: cliffImg },
-  { video: silk, image: silkImg },
-  { video: rain, image: rainImg },
-  { video: road, image: roadImg },
-  { video: jelly, image: jellyImg },
+  { video: bride, image: brideImg },
+  { video: chess, image: chessImg },
+  { video: lava, image: lavaImg },
+  { video: cat, image: catImg },
+  { video: rally, image: rallyImg },
+  { video: gold, image: goldImg },
+  { video: subway, image: subwayImg },
 ]
 interface Props {
   films: FilmDoc[]

@@ -1,0 +1,429 @@
+// Um filme pela conversa com o Cue: perguntas, roteiro, elenco, storyboard, vídeos e filme pronto, com três paradas para a pessoa
+// aprovar (roteiro, elenco e storyboard), que é onde mudar ainda é barato. Com "Rodar sem perguntar", vai direto até o fim, na placa.
+// Quem conduz é este arquivo, e não o modelo: ele só escreve (src/engine/filmchat.mjs). As etapas são as do Studio (film.ts), sobre o
+// mesmo documento: o filme abre na mesa a qualquer momento, e o que muda lá aparece aqui.
+// Modelo pago só depois do preço aceito numa janela, em qualquer modo.
+import { ArrowClockwiseIcon, CheckIcon, FilmSlateIcon, PencilSimpleIcon, SparkleIcon, StopIcon, WarningIcon } from '@phosphor-icons/react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { editShot, filmsHere, MAX_FILM } from '../engine/director.mjs'
+import { changedIdea, filmIdea, stageFor, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
+import { num, tr, trn } from '../i18n.mjs'
+import { spent } from './AgentParts'
+import { continues, docNow, filmRunner, filmStep, isStopped, loadFilm, message, newSeed, patch as patchFilm, putFilm, subscribe, watchOrders, type FilmDeps } from './film'
+import { STUDIOS } from './Studio'
+import { StudioNeeds } from './StudioExtras'
+import { SIZE_NAMES } from './StudioKit'
+import { CrewChip } from './StudioSet'
+import type { AgentTurn } from './AgentChat'
+import type { CloudModel, EditInfo, Entry, FilmDoc, FilmFormat } from './frames.d.ts'
+
+/** O filme de uma mensagem do Cue. stage: o que está sendo feito ou, com a mensagem em 'ready', o que espera o sim da pessoa. */
+export interface FilmTalk {
+  request: string
+  about: string
+  kind: ChatStudio
+  format: FilmFormat
+  seconds: number
+  long: boolean
+  /** Havia uma imagem aberta, e o filme não parte dela. */
+  photo: boolean
+  questions: { ask: string; options: string[] }[]
+  /** '' é "surpreenda-me". */
+  answers: string[]
+  stage: 'ask' | 'script' | 'cast' | 'board' | 'shoot' | 'done'
+  /** O documento do filme, quando o roteiro existe. */
+  id?: string
+}
+type Making = 'cast' | 'board' | 'shoot'
+type Patch = (id: string, change: Partial<AgentTurn> | ((t: AgentTurn) => Partial<AgentTurn>)) => void
+type End = 'ok' | 'stopped' | 'back' | { error: string }
+
+const NEXT = { script: 'cast', cast: 'board', board: 'shoot' } as const
+const worked = (t: AgentTurn) => ({ runSince: undefined, ms: (t.ms ?? 0) + (t.runSince ? Date.now() - t.runSince : 0) })
+const filmed = (d: FilmDoc) => d.clips.filter(Boolean).length
+
+// Mensagens com uma etapa em andamento. O segundo clique chega antes de a tela desligar o botão: sem isto, a segunda rodada desistia na
+// hora e devolvia a parada, com a primeira ainda filmando.
+const busy = new Set<string>()
+const once = async (turn: string, fn: () => Promise<unknown>) => {
+  if (busy.has(turn)) return
+  busy.add(turn)
+  try {
+    await fn()
+  } finally {
+    busy.delete(turn)
+  }
+}
+
+/** O que o Cue diz em cada parada. */
+function saying(film: FilmTalk) {
+  const plan = film.id ? docNow(film.id)?.plan : undefined
+  if (film.stage === 'ask') return film.questions[film.answers.length]?.ask ?? ''
+  if (film.stage === 'script' && plan)
+    return [
+      tr('I wrote “{0}”. If you like the story, I draw the characters and the places next.', plan.title),
+      film.long ? tr('For now a film has at most {0} seconds.', num(MAX_FILM)) : '',
+      film.photo ? tr('The open image is not used in this film.') : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+  if (film.stage === 'cast') return tr('These are the characters and the places. Every shot copies them, so redo any that is not right.')
+  if (film.stage === 'board') return tr('This is the storyboard. Redo any frame you want, then choose who films it.')
+  if (film.stage === 'done' && plan) return tr('“{0}” is ready.', plan.title)
+  return ''
+}
+
+/** Espera os vídeos pagos deste filme: chegaram, falharam, ou a pessoa parou de esperar. */
+const settled = (id: string) =>
+  new Promise<void>(resolve => {
+    const waiting = () => !isStopped(id) && !!docNow(id)?.orders?.some(o => !!o)
+    if (!waiting()) return resolve()
+    const offOrders = watchOrders(id, () => {})
+    const off = subscribe(() => {
+      if (waiting()) return
+      off()
+      offOrders()
+      resolve()
+    })
+  })
+
+/** As ações do filme na conversa. deps: a fila e o Histórico, lidos na hora de usar. */
+export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
+  /** Escreve o roteiro (ou o reescreve, com a mudança pedida) e para para a pessoa ler. */
+  async function write(turn: string, film: FilmTalk, auto: boolean, change = '') {
+    const before = film.id ? await loadFilm(film.id) : null
+    patch(turn, { state: 'thinking', film: { ...film, stage: 'script' }, text: '', error: undefined, since: Date.now() })
+    try {
+      const base = filmIdea(film.request, film.about, film.questions.map((q, i) => ({ ask: q.ask, answer: film.answers[i] ?? '' })))
+      const plan = await window.api.directorPlan({ idea: change && before ? changedIdea(base, before.plan, change) : base, format: film.format, seconds: film.seconds, studio: film.kind, chat: true })
+      const none = () => plan.shots.map(() => null)
+      const doc: FilmDoc = { id: before?.id ?? crypto.randomUUID().slice(0, 12), idea: film.request, format: film.format, seconds: film.seconds, plan, sheets: {}, frames: none(), odd: none(), clips: none(), seed: newSeed() }
+      putFilm(doc)
+      const next: FilmTalk = { ...film, stage: 'script', id: doc.id }
+      patch(turn, t => ({ state: 'ready', film: next, text: saying(next), ms: (t.ms ?? 0) + Date.now() - (t.since ?? Date.now()) }))
+      if (auto) await make(turn, next, 'cast', true)
+    } catch (err) {
+      const why = message(err)
+      const halted = why.endsWith(tr('Canceled.')) || why.endsWith(tr('Generation canceled.'))
+      // A mudança que não deu não leva o roteiro de antes.
+      const kept: FilmTalk = { ...film, stage: 'script' }
+      patch(turn, { state: before ? 'ready' : halted ? 'stopped' : 'error', film: kept, text: before ? saying(kept) : '', error: halted ? undefined : why })
+    }
+  }
+
+  /** Uma etapa inteira. 'back': a pessoa não aceitou o preço. */
+  async function stage(id: string, what: Making): Promise<End> {
+    let error = ''
+    const run = filmRunner({ ...deps, onError: text => (error = text) })
+    const gone: End = { error: tr('This film was deleted.') }
+    const at = () => {
+      const d = docNow(id)
+      return d && filmStep(d, run.has)
+    }
+    if (!(await loadFilm(id))) return gone
+    if (what !== 'shoot') {
+      await (what === 'cast' ? run.makeCast(id) : run.makeFrames(id))
+      if (isStopped(id)) return 'stopped'
+      const now = at()
+      return !now ? gone : (what === 'cast' ? now.cast : now.frames) ? 'ok' : { error: error || tr('This step did not finish.') }
+    }
+    while (!at()?.clips) {
+      const before = docNow(id)
+      if (!before) return gone
+      await run.makeClips(id)
+      if (isStopped(id)) return 'stopped'
+      const ordered = docNow(id)?.orders ?? []
+      if (ordered.some(o => !!o)) {
+        await settled(id)
+        if (isStopped(id)) return 'stopped'
+        // Pago que não chegou nunca é pedido de novo sozinho.
+        const d = docNow(id)
+        if (d && ordered.some((o, i) => o && !d.clips[i])) return { error: tr('The paid video did not arrive. Film this shot again.') }
+      }
+      const d = docNow(id)
+      if (!d) return gone
+      if (error) return { error }
+      if (filmed(d) <= filmed(before)) return 'back'
+    }
+    // Já montado (a pessoa montou no Studio): não monta de novo.
+    if (at()?.film) return 'ok'
+    const film = await run.assemble(id)
+    return isStopped(id) ? 'stopped' : film ? 'ok' : { error: error || tr('This step did not finish.') }
+  }
+
+  /** Faz uma etapa e para na seguinte; com auto, segue até o filme pronto. */
+  async function make(turn: string, film: FilmTalk, what: Making, auto: boolean) {
+    for (let now: Making = what; ; now = NEXT[now as 'cast' | 'board']) {
+      patch(turn, { state: 'running', film: { ...film, stage: now }, text: '', error: undefined, runSince: Date.now() })
+      const end = await stage(film.id!, now).catch((err): End => ({ error: message(err) }))
+      if (end === 'stopped') return patch(turn, t => ({ state: 'stopped', ...worked(t) }))
+      if (typeof end === 'object') return patch(turn, t => ({ state: 'error', error: end.error, ...worked(t) }))
+      const next: FilmTalk = { ...film, stage: end === 'back' ? 'board' : now === 'shoot' ? 'done' : now }
+      patch(turn, t => ({ state: next.stage === 'done' ? 'done' : 'ready', film: next, text: saying(next), ...worked(t) }))
+      if (!auto || end === 'back' || now === 'shoot') return
+    }
+  }
+
+  return {
+    /** O pedido é um filme: pergunta o que falta, ou já escreve. */
+    async begin(turn: string, start: Extract<FilmStart, { film: true }>, request: string, photo: boolean, auto: boolean) {
+      const { film: _, ...rest } = start
+      const talk: FilmTalk = { ...rest, request, photo, questions: auto ? [] : start.questions, answers: [], stage: 'ask' }
+      if (!talk.questions.length) return write(turn, talk, auto)
+      patch(turn, t => ({ state: 'ready', film: talk, text: saying(talk), ms: Date.now() - (t.since ?? Date.now()) }))
+    },
+    /** A resposta de uma pergunta ('' deixa com o Cue); depois da última, o roteiro. */
+    async answer(turn: string, film: FilmTalk, words: string, auto: boolean) {
+      const next: FilmTalk = { ...film, answers: [...film.answers, words.replace(/\s+/g, ' ').trim().slice(0, 200)] }
+      if (next.answers.length >= next.questions.length) return once(turn, () => write(turn, next, auto))
+      patch(turn, { film: next, text: saying(next) })
+    },
+    rewrite: (turn: string, film: FilmTalk, change: string) => once(turn, () => write(turn, film, false, change)),
+    /** O sim da pessoa na parada, ou continuar o que parou ou falhou. */
+    async proceed(turn: AgentTurn, auto: boolean) {
+      const film = turn.film!
+      if (film.stage === 'ask' || film.stage === 'done') return
+      if (!film.id) return once(turn.id, () => write(turn.id, film, auto))
+      const again = turn.state !== 'ready' && film.stage !== 'script'
+      const what = again || film.stage === 'shoot' ? (film.stage as Making) : NEXT[film.stage]
+      return once(turn.id, async () => {
+        // O filme pode ter mudado no Studio desde a parada (outro visual tira as folhas e os quadros): vale o que ele tem agora.
+        const doc = await loadFilm(film.id!).catch(() => null)
+        const { has } = filmRunner({ ...deps, onError: () => {} })
+        await make(turn.id, film, doc ? stageFor(doc, what, has) : what, auto)
+      })
+    },
+    /** Refaz uma folha (o id dela) ou o primeiro quadro de um plano (o número dele), e volta à mesma parada. */
+    redo: (turn: string, film: FilmTalk, which: string | number) => once(turn, async () => {
+      let error = ''
+      const run = filmRunner({ ...deps, onError: text => (error = text) })
+      patch(turn, { state: 'running', error: undefined, runSince: Date.now() })
+      if (typeof which === 'string') await run.makeCast(film.id!, which)
+      else await run.makeFrames(film.id!, which)
+      patch(turn, t => ({ state: 'ready', error: error || undefined, text: saying(film), ...worked(t) }))
+    }),
+  }
+}
+
+const picture = (file: string) => `frames://output/${encodeURIComponent(file)}`
+
+interface CardProps {
+  turn: AgentTurn
+  film: FilmTalk
+  last: boolean
+  /** O Cue está ocupado com outra coisa. */
+  blocked: boolean
+  now: number
+  history: Entry[]
+  klein: EditInfo | null
+  crew: CloudModel[] | null
+  onAnswer: (words: string) => void
+  onProceed: () => void
+  onRedo: (which: string | number) => void
+  onChangeScript: () => void
+  onStop: () => void
+  onStudio: (doc: FilmDoc) => void
+  onDownloadKlein: () => void
+  onCloud: () => void
+  onError: (text: string) => void
+}
+
+export function FilmCard({ turn, film, last, blocked, now, history, klein, crew, onAnswer, onProceed, onRedo, onChangeScript, onStop, onStudio, onDownloadKlein, onCloud, onError }: CardProps) {
+  const doc = useSyncExternalStore(subscribe, () => (film.id ? docNow(film.id) : null))
+  // A conversa de outro dia: o filme vem do disco. false: a pessoa o apagou no Studio.
+  const [there, setThere] = useState(true)
+  useEffect(() => {
+    if (film.id) void loadFilm(film.id).then(d => setThere(!!d), () => setThere(false))
+  }, [film.id])
+  const known = useMemo(() => new Set(history.map(e => e.file)), [history])
+  const has = (f: string | null | undefined) => !!f && known.has(f)
+  const { state } = turn
+  const waiting = state === 'ready'
+  const running = state === 'running'
+  const asking = film.stage === 'ask' && waiting ? film.questions[film.answers.length] : undefined
+  const answered = film.questions.slice(0, film.answers.length)
+  const plan = doc?.plan
+  const members = plan ? [...plan.cast, ...plan.places] : []
+  const total = plan?.shots.reduce((s, x) => s + x.seconds, 0) ?? film.seconds
+  const showBoard = film.stage === 'board' || film.stage === 'shoot'
+  const showCast = film.stage === 'cast' || showBoard
+  const unfilmed = plan ? plan.shots.flatMap((s, i) => (!has(doc.clips[i]) && !filmsHere(plan, s) ? [i] : [])) : []
+  const by = unfilmed.length && unfilmed.every(i => plan!.shots[i].by === plan!.shots[unfilmed[0]].by) ? (plan!.shots[unfilmed[0]].by ?? null) : null
+
+  /** O que está sendo feito, contado no que já ficou pronto. */
+  const doing = () => {
+    if (!doc || !plan) return tr('Thinking…')
+    if (doc.orders?.some(o => !!o)) return tr('Waiting for the paid videos. You can close FramesUI: they come when you open it again.')
+    if (film.stage === 'cast') return tr('Drawing the characters and the places: {0} of {1}', num(members.filter(m => has(doc.sheets[m.id])).length), num(members.length))
+    if (film.stage === 'board') return tr('Drawing and checking the storyboard: {0} of {1}', num(plan.shots.filter((_, i) => continues(plan, i) || has(doc.frames[i])).length), num(plan.shots.length))
+    if (doc.clips.every(has)) return tr('Putting the film together')
+    return tr('Filming the shots: {0} of {1}', num(doc.clips.filter(has).length), num(plan.shots.length))
+  }
+
+  return (
+    <div className="agent-film" data-stage={film.stage} data-format={film.format}>
+      {answered.length > 0 && (
+        <dl className="agent-film-answers">
+          {answered.map((q, i) => (
+            <div key={q.ask}>
+              <dt>{q.ask}</dt>
+              <dd>{film.answers[i] || tr('Surprise me')}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {asking && (
+        <div className="agent-film-options" role="group" aria-label={asking.ask}>
+          {asking.options.map((o, i) => (
+            <button key={o} type="button" onClick={() => onAnswer(o)} disabled={blocked || !last}>
+              <i aria-hidden="true">{num(i + 1)}</i>
+              {o}
+            </button>
+          ))}
+          <button type="button" data-any="" onClick={() => onAnswer('')} disabled={blocked || !last}>
+            <i aria-hidden="true">
+              <SparkleIcon size={13} weight="fill" />
+            </i>
+            {tr('Surprise me')}
+          </button>
+          <small>{tr('Or write your own answer below.')}</small>
+        </div>
+      )}
+      {film.id && !there && <p className="agent-note">{tr('This film was deleted.')}</p>}
+      {doc && plan && (
+        <>
+          <details key={film.stage === 'script' ? 'open' : 'folded'} className="agent-film-script" open={film.stage === 'script'}>
+            <summary>
+              <b>{plan.title}</b>
+              <small>{[tr(STUDIOS.find(s => s.key === film.kind)!.name), film.format === '9:16' ? tr('Vertical 9:16') : tr('Horizontal 16:9'), trn(plan.shots.length, '{0} shot', '{0} shots'), tr('{0} s', num(total))].join(' · ')}</small>
+            </summary>
+            <p>{plan.logline}</p>
+            <ol>
+              {plan.shots.map((s, i) => (
+                <li key={i}>
+                  <span>{s.beat || s.action}</span>
+                  {s.line && <q>{s.line.text}</q>}
+                  <small>{[tr(SIZE_NAMES[s.size]), tr('{0} s', num(s.seconds))].join(' · ')}</small>
+                </li>
+              ))}
+            </ol>
+          </details>
+          {showCast && (
+            <ul className="agent-film-cast" aria-label={tr('Cast and places')}>
+              {members.map(m => (
+                <li key={m.id} data-ready={has(doc.sheets[m.id]) || undefined}>
+                  <span className="agent-film-pic">{has(doc.sheets[m.id]) && <img src={picture(doc.sheets[m.id])} alt={m.name} loading="lazy" />}</span>
+                  <span className="agent-film-name">{m.name}</span>
+                  {waiting && film.stage === 'cast' && (
+                    <button type="button" className="agent-film-redo" onClick={() => onRedo(m.id)} disabled={blocked} aria-label={tr('Redo {0}', m.name)} title={tr('Redo {0}', m.name)}>
+                      <ArrowClockwiseIcon size={15} />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {showBoard && (
+            <ol className="agent-film-board" aria-label={tr('Shots')}>
+              {plan.shots.map((s, i) => (
+                <li key={i} data-ready={has(doc.clips[i]) || has(doc.frames[i]) || undefined} data-clip={has(doc.clips[i]) || undefined}>
+                  <span className="agent-film-pic">
+                    {has(doc.clips[i]) ? (
+                      <video src={picture(doc.clips[i]!)} poster={has(doc.frames[i]) ? picture(doc.frames[i]!) : undefined} controls playsInline preload="metadata" aria-label={tr('Shot {0}', num(i + 1))} />
+                    ) : has(doc.frames[i]) ? (
+                      <img src={picture(doc.frames[i]!)} alt={tr('Shot {0}', num(i + 1))} loading="lazy" />
+                    ) : (
+                      continues(plan, i) && <small>{tr('Starts where shot {0} ends', num(i))}</small>
+                    )}
+                  </span>
+                  <span className="agent-film-name">
+                    <b>{num(i + 1)}</b> {s.line ? `“${s.line.text}”` : s.beat || s.action}
+                  </span>
+                  {doc.odd[i] && (
+                    <small className="agent-film-odd">
+                      <WarningIcon size={13} weight="fill" aria-hidden="true" />
+                      {tr('Check this shot: {0}', doc.odd[i]!)}
+                    </small>
+                  )}
+                  {waiting && film.stage === 'board' && !continues(plan, i) && (
+                    <button type="button" className="agent-film-redo" onClick={() => onRedo(i)} disabled={blocked} aria-label={tr('Redo the frame of shot {0}', num(i + 1))} title={tr('Redo the frame of shot {0}', num(i + 1))}>
+                      <ArrowClockwiseIcon size={15} />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+          {film.stage === 'done' && has(doc.film) && <video className="agent-film-final" src={picture(doc.film!)} controls playsInline preload="metadata" aria-label={plan.title} />}
+        </>
+      )}
+      {waiting && film.stage === 'script' && !!klein?.missing && (
+        <p className="studio-klein">
+          {tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', `${num(Math.round(klein.toGet / 1e8) / 10)} GB`)}
+          <button type="button" className="btn small" onClick={onDownloadKlein}>
+            {tr('Download')}
+          </button>
+        </p>
+      )}
+      {waiting && film.stage === 'board' && doc && plan && (
+        <div className="agent-film-crew">
+          <CrewChip
+            all
+            value={by}
+            crew={crew}
+            shots={unfilmed.map(i => plan.shots[i])}
+            doc={doc}
+            onPick={to => patchFilm(doc.id, d => unfilmed.reduce((x, i) => (x.plan.shots[i].by === (to ?? undefined) ? x : editShot(x, i, { by: to ?? undefined })), d))}
+            onConnect={onCloud}
+            disabled={blocked}
+          />
+          {!by && <StudioNeeds studio={film.kind} onError={onError} />}
+        </div>
+      )}
+      {running && (
+        <p className="agent-status" role="status">
+          <span className="shimmer">{doing()}</span>
+          {turn.runSince && <small>{spent(Math.max(0, now - turn.runSince))}</small>}
+        </p>
+      )}
+      <div className="agent-actions">
+        {running && (
+          <button type="button" className="btn small" onClick={onStop}>
+            <StopIcon size={13} weight="fill" />
+            {tr('Stop')}
+          </button>
+        )}
+        {waiting && doc && film.stage !== 'ask' && (
+          <button type="button" className="btn primary" data-go={film.stage} onClick={onProceed} disabled={blocked || !!klein?.missing}>
+            {film.stage === 'board' ? <FilmSlateIcon size={15} weight="fill" /> : <CheckIcon size={15} weight="bold" />}
+            {film.stage === 'script' ? tr('Make the cast') : film.stage === 'cast' ? tr('Make the storyboard') : tr('Film the shots')}
+            {last && <kbd>{tr('Ctrl+Enter')}</kbd>}
+          </button>
+        )}
+        {waiting && doc && film.stage === 'script' && (
+          <button type="button" className="btn small" data-change-script="" onClick={onChangeScript} disabled={blocked}>
+            <PencilSimpleIcon size={14} />
+            {tr('Change the script')}
+          </button>
+        )}
+        {(state === 'stopped' || state === 'error') && film.stage !== 'done' && there && (
+          <button type="button" className="btn small" data-go="again" onClick={onProceed} disabled={blocked}>
+            <ArrowClockwiseIcon size={14} />
+            {state === 'error' ? tr('Try again') : tr('Continue')}
+          </button>
+        )}
+        {doc && !running && state !== 'thinking' && (
+          <button type="button" className="btn small" data-studio-open="" onClick={() => onStudio(doc)}>
+            <FilmSlateIcon size={14} />
+            {tr('Open in the Studio')}
+          </button>
+        )}
+      </div>
+      {waiting && turn.error && (
+        <p className="agent-error" role="alert">
+          {turn.error}
+        </p>
+      )}
+    </div>
+  )
+}

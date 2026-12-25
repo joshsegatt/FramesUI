@@ -107,7 +107,7 @@ export const extraFields = (kind, fight = false) =>
       ? { member: '', shot: ', "product": true or false' }
       : kind === 'clip'
         ? { member: '', shot: ', "sings": true or false' }
-        : { member: '', shot: '' }
+        : { member: '', shot: ', "peak": "<in English, 8 to 25 words: the strongest instant of this action, when it lands, breaks or bursts, and what it sends flying>"' }
 
 const HER = { face: 'heart-shaped face, small mole under the left eye', skin: 'light brown skin', eyes: 'dark brown round eyes', hair: 'long wavy black hair, center part', body: 'medium height, slim', hands: 'bare hands, short red nails', outfit: 'plain cream wool coat over a dark green dress', feet: 'black ankle boots', movement: 'quick, nervous steps' }
 const HIM = { face: 'square face, short stubble', skin: 'fair skin', eyes: 'gray narrow eyes', hair: 'short brown hair combed back', body: 'tall and broad', hands: 'large hands, a silver ring', outfit: 'dark navy suit, open white shirt', feet: 'brown leather shoes', movement: 'slow, sure steps' }

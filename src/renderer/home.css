@@ -77,6 +77,14 @@
   gap: 14px;
   pointer-events: none;
 }
+/* O véu da noiva passa atrás do título: uma sombra macia segura a leitura em qualquer cena. */
+.opening-words::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -90px -30px -80px -90px;
+  background: radial-gradient(closest-side, rgb(8 6 5 / 0.6), rgb(8 6 5 / 0.35) 55%, transparent);
+}
 .opening-words h2 {
   max-width: 11ch;
   font-family: 'Anton', var(--font);
@@ -410,13 +418,13 @@
 }
 /* Onde está o assunto de cada cena, quando o card fecha. */
 .studio-row [data-studio='cinema'] > video {
-  object-position: 46% 50%;
+  object-position: 40% 50%;
 }
 .studio-row [data-studio='anime'] > video {
   object-position: 58% 50%;
 }
 .studio-row [data-studio='drama'] > video {
-  object-position: 68% 50%;
+  object-position: 26% 50%;
 }
 .studio-row b {
   font-size: clamp(22px, 2vw, 32px);
