@@ -314,6 +314,15 @@ try {
     fail(!cut.length, `${lang}: ${cut.join(' | ')}`)
     await app.shot(`205-chat-${lang}`)
   }
+  // 8. Com movimento reduzido, o avatar não se anima, mas a cara acompanha o que aconteceu: não fica pensando depois da resposta.
+  await app.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+  await js(`(() => { window.caras = []; window.vigia = setInterval(() => { const c = [...document.querySelectorAll('.cue-face')].pop()?.dataset.face; if (c && caras.at(-1) !== c) caras.push(c) }, 30) })()`)
+  await say('que cores tem esta foto?')
+  await answered('resposta com movimento reduzido')
+  await sleep(4500)
+  const faces = await js('(clearInterval(vigia), caras)')
+  fail(faces.includes('thinking') && faces.at(-1) !== 'thinking', `Com movimento reduzido, o avatar ficou preso: ${faces.join(', ')}`)
+  console.log(`movimento reduzido: ${faces.join(' > ')}`)
   console.log('APROVADO: conversa do Agente.')
 } catch (err) {
   await app?.shot('209-chat-falhou').catch(() => {})

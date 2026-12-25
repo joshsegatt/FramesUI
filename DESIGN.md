@@ -95,7 +95,7 @@ spacing:
 - Botão principal: laranja cheio com texto escuro (`#101114`) e o ícone de brilho ("Gerar imagem"); some a pílula branca. Secundário: fundo da navegação ou transparente com fio da divisória.
 - Moldura: a barra do topo cruza a janela, com a marca e o botão de recolher a lateral à esquerda. A lateral agrupa Início, Agente, Carrossel e Fluxos prontos; "Biblioteca" com Histórico, Favoritos, Modelos e Extensões; "Favoritos recentes"; Ajustes e o cartão da placa (nome, ponto de estado, memória de vídeo e barra) no pé. Acabou o rodapé de estado.
 - Aba Imagem: painel "Configuração" (Básico/Avançado, Modelo, "+ Comparar modelos", Proporção em teclas com o laranja na escolhida, Resolução, Quantidade, Estilo, Traduzir prompt, "Abrir no editor de fluxo"); "+ Referência" no campo de texto; "Estilos" com imagem larga e o nome embaixo.
-- O Agente se chama Cue e tem um mascote feito da marca, que olha, pisca e reage ao que acontece.
+- O Agente se chama Cue. O mascote (2026-12-25, aprovado pelo dono) é uma televisãozinha de vidro âmbar com aro de ouro: o corpo é filmado no Blender e o rosto é desenhado ao vivo. Nos carregamentos grandes ele **vira** a barra: os pés somem, a cauda de vidro sai das costas e enche, sem perder a cara. Nunca um personagem parado em cima de uma barra comum.
 
 **Direção (dono, 2026-12-14): acabamento de app desktop da Apple e da Revolut: botões suaves, sombras macias, mesmo layout. Sem roxo. Substitui o "preto 3D" de 2026-12-10.**
 

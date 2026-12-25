@@ -2,7 +2,8 @@
 // da letra (src/engine/music.mjs). O que a pessoa montou fica fora do componente: sair da página não perde a foto nem a letra.
 import { DownloadSimpleIcon, ImageIcon, MusicNotesIcon, PauseIcon, PlayIcon, UploadSimpleIcon, UserSoundIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react'
-import { downloadText } from '../engine/speed.mjs'
+import { Download } from './cue/Download'
+import { downloadText, halted } from '../engine/speed.mjs'
 import { msg, num, tr } from '../i18n.mjs'
 import { FileButton } from './FileButton'
 import { src } from './Gallery'
@@ -301,13 +302,7 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
     <p className="muted sound-none">{tr('This tool did not come with the installed engine.')}</p>
   ) : info.missing ? (
     dl ? (
-      <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', w.tab === 'talk' ? tr('Talking photo') : tr('Music'))} aria-valuemin={0} aria-valuemax={100} aria-valuenow={dl.pct}>
-        <span>{downloadText(dl)}</span>
-        <i style={{ width: `${dl.pct}%` }} />
-        <button className="btn small" onClick={() => void window.api.cancelDownload(info.template)}>
-          {tr('Cancel')}
-        </button>
-      </div>
+      <Download label={tr('Downloading {0}', w.tab === 'talk' ? tr('Talking photo') : tr('Music'))} text={downloadText(dl)} pct={dl.pct} waiting={halted(dl)} onCancel={() => void window.api.cancelDownload(info.template)} />
     ) : (
       <button className="btn studio-write" onClick={() => void window.api.download(info.template, true).catch(err => setError(message(err)))} data-sound-download>
         <DownloadSimpleIcon size={18} aria-hidden="true" />

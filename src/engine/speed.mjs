@@ -33,6 +33,9 @@ export function speedometer(report) {
 /** Espaço que não quebra: número e unidade ficam na mesma linha. @param {string} text */
 const whole = text => text.replace(/ /g, '\u00a0')
 
+/** A internet parou: há medida, e ela é zero. @param {Pace} p */
+export const halted = ({ received, total, speed }) => speed !== null && speed <= 0 && !(total && received >= total)
+
 /** " · 38 MB/s · 2 min", ou o aviso de internet parada; vazio enquanto não há medida. @param {Pace} p */
 export function paceText({ received, total, speed }) {
   if (speed === null || (total && received >= total)) return ''

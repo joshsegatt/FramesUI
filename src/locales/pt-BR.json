@@ -2117,5 +2117,6 @@
     "one": "Este filme tem {0} plano. O que muda nele?",
     "other": "Este filme tem {0} planos. Qual deles muda?"
   },
-  "With this version, a shot still has to be filmed. Continue films only what is missing.": "Com esta versão, ainda falta filmar um plano. Continuar filma só o que falta."
+  "With this version, a shot still has to be filmed. Continue films only what is missing.": "Com esta versão, ainda falta filmar um plano. Continuar filma só o que falta.",
+  "Video model ready": "Modelo de vídeo pronto"
 }

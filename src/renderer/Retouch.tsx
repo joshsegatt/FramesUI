@@ -3,7 +3,8 @@
 import { Aperture, FrameCorners, SunHorizon } from '@phosphor-icons/react'
 import { useState, type CSSProperties } from 'react'
 import { gbs } from './fit'
-import { downloadText } from '../engine/speed.mjs'
+import { Download } from './cue/Download'
+import { downloadText, halted } from '../engine/speed.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, sameShape } from '../engine/expand.mjs'
 import { LIGHT_FROM, LIGHT_NAMES } from '../engine/relight.mjs'
 import { BACKDROP_COLORS } from '../engine/backdrop.mjs'
@@ -53,13 +54,7 @@ function NeedsKlein({ info, download, onDownload, onCancelDownload }: Omit<Commo
     <>
       <p>{tr('Expand and Relight use {0}, the model of Edit: {1} to download the first time.', info.title, gbs(info.toGet))}</p>
       {download ? (
-        <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', info.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={download.pct}>
-          <span>{downloadText(download)}</span>
-          <i style={{ width: `${download.pct}%` }} />
-          <button className="btn small" onClick={onCancelDownload}>
-            {tr('Cancel')}
-          </button>
-        </div>
+        <Download label={tr('Downloading {0}', info.title)} text={downloadText(download)} pct={download.pct} waiting={halted(download)} onCancel={onCancelDownload} />
       ) : (
         <button className="btn small" onClick={onDownload}>
           {tr('Download {0}', gbs(info.toGet))}

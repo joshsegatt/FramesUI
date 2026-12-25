@@ -68,7 +68,10 @@ import { canImprove, savedEnhance } from '../engine/enhance.mjs'
 import { bestCount } from '../engine/best.mjs'
 import { Guide, newGuide, type GuideState } from './Guide'
 import { controlSize } from '../engine/control.mjs'
-import { downloadText, paceText } from '../engine/speed.mjs'
+import { downloadText, halted, paceText } from '../engine/speed.mjs'
+import { Cue } from './cue/Cue'
+import { CueLoading, Download } from './cue/Download'
+import { setWorking } from './cue/pulse'
 import { backTarget, versionsOf } from './versions'
 import { VIDEO_SIZES } from '../engine/video.mjs'
 import { MAX_REFS } from '../engine/reference.mjs'
@@ -255,6 +258,8 @@ export function App() {
   const [boot, setBoot] = useState<BootInfo | null>(null)
   const [bootError, setBootError] = useState('')
   const [phase, setPhase] = useState<keyof typeof PHASE>('starting')
+  const setupRan = useRef(false)
+  if (phase !== 'starting') setupRan.current = true
   const [log, setLog] = useState('')
   // Primeira instalação: o passo em andamento e o que impede começar (falta de espaço, placa sem suporte).
   const [step, setStep] = useState<{ n: number; total: number; label: string } | null>(null)
@@ -362,7 +367,9 @@ export function App() {
 
   // Vídeo (Wan 2.2 5B)
   const [videoStatus, setVideoStatus] = useState<VideoStatus | null>(null)
-  const [videoDl, setVideoDl] = useState<{ pct: number; index: number; count: number } | null>(null)
+  const [videoDl, setVideoDl] = useState<Downloading | null>(null)
+  /** O modelo de vídeo acabou de chegar: a barra se recolhe e o Cue pousa antes de a aba abrir. */
+  const [videoLanding, setVideoLanding] = useState(false)
   const [vFormat, setVFormat] = useState('16:9')
   const [vQuality, setVQuality] = useState<'draft' | 'full'>('draft')
   const [vSeconds, setVSeconds] = useState(3)
@@ -372,6 +379,8 @@ export function App() {
 
   // Modelos atuais da aba Imagem (fluxos prontos do motor) e a imagem de entrada (imagem para imagem).
   const [imageModels, setImageModels] = useState<ImageModel[]>([])
+  /** A foto que acabou de entrar na conversa: na tela vazia, o Cue a come. */
+  const [agentSnack, setAgentSnack] = useState<{ url: string; at: number } | null>(null)
   const [modelDl, setModelDl] = useState<Record<string, Downloading>>({})
   const [inImage, setInImage] = useState<{ url: string; bytes: Uint8Array | null; name: string } | null>(null)
   // Primeira imagem com um clique: o modelo que está baixando e, pronto, já gera.
@@ -501,7 +510,7 @@ export function App() {
   }, [current?.file])
   const narrow = useNarrow()
   // Aba Vídeo sem o modelo e sem vídeo escolhido: o aviso de baixar toma a tela (não há campo de texto).
-  const videoGate = isVideo && !appActive && !videoStatus?.ready && !shown.video
+  const videoGate = isVideo && !appActive && (!videoStatus?.ready || videoLanding) && !shown.video
   // Geração desta aba no palco: a que roda ou, se for de outra aba, a primeira que espera aqui.
   // Geração de agente de fora (MCP, id "agent-"): fica na fila e no Histórico, sem tomar o palco de quem está usando a janela.
   const live = (view === 'image' || view === 'video') && away[view] ? undefined : runs.find(r => r.view === view && !r.id.startsWith('agent-'))
@@ -528,6 +537,7 @@ export function App() {
   }, [idle])
   // A placa está gerando (aqui, no Fluxo ou no Lote): a arte do Início para, para não disputar com ela.
   const working = queued > 0
+  useEffect(() => setWorking(working), [working])
 
   // Primeira vez: confere disco e placa antes de baixar. Falta de espaço para; placa sem suporte pede o "seguir mesmo assim".
   const start = async (anyway = false) => {
@@ -602,9 +612,10 @@ export function App() {
       // Modelo novo no disco: a lista de modelos que o motor devolve já inclui ele.
       if ('done' in ev) window.api.boot().then(info => setBoot(b => (b ? { ...b, models: info.models, loras: info.loras } : b))).catch(() => {})
       if (ev.template !== VIDEO_TEMPLATE) return
-      if ('received' in ev) setVideoDl({ pct: ev.total ? Math.floor((ev.received / ev.total) * 100) : 0, index: ev.index, count: ev.count })
+      if ('received' in ev) setVideoDl({ ...ev, pct: ev.total ? Math.floor((ev.received / ev.total) * 100) : 0 })
       else {
         setVideoDl(null)
+        if ('done' in ev) setVideoLanding(true)
         if ('error' in ev) setError(ev.error)
         window.api.videoStatus().then(setVideoStatus).catch(() => {})
       }
@@ -1561,6 +1572,10 @@ export function App() {
           : tr('Drop to use it as the first frame')
   /** Foto do PC no Agente: redesenhada em PNG (de pé, sem os dados da câmera), entra no Histórico e fica aberta na conversa. */
   async function photoForAgent(file: File) {
+    setAgentSnack(old => {
+      if (old) URL.revokeObjectURL(old.url)
+      return { url: URL.createObjectURL(file), at: Date.now() }
+    })
     try {
       const entry = await window.api.agentPhoto({ name: file.name, image: await asPng(file) })
       addSaved([entry])
@@ -1715,15 +1730,16 @@ export function App() {
         {starterFull && <p className="warn">{tr('There is not enough space on {0}: {1} GB free.', status!.disk, num(status!.diskFreeGb))}</p>}
       </div>
       {starter.name in modelDl || firstModel ? (
-        <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', starter.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[starter.name]?.pct ?? 0}>
-          <span>
-            {modelDl[starter.name] ? downloadText(modelDl[starter.name]) : tr('Starting the download…')}
-          </span>
-          <i style={{ width: `${modelDl[starter.name]?.pct ?? 0}%` }} />
-          {/* Antes do primeiro aviso (motor acordando) ainda não há download para cancelar. */}
-          {modelDl[starter.name] && <button className="btn small" onClick={() => window.api.cancelDownload(starter.name)}>{tr('Cancel')}</button>}
+        <Download
+          label={tr('Downloading {0}', starter.title)}
+          text={modelDl[starter.name] ? downloadText(modelDl[starter.name]) : tr('Starting the download…')}
+          pct={modelDl[starter.name]?.pct ?? 0}
+          waiting={!!modelDl[starter.name] && halted(modelDl[starter.name])}
+          // Antes do primeiro aviso (motor acordando) ainda não há download para cancelar.
+          onCancel={modelDl[starter.name] ? () => window.api.cancelDownload(starter.name) : undefined}
+        >
           {firstModel && <small>{tr('The image starts on its own when it finishes. You can change the text until then.')}</small>}
-        </div>
+        </Download>
       ) : (
         <button className="btn primary" onClick={() => beginWith(starter.name)} disabled={starterFull}>
           <Icon>{icons.download}</Icon>
@@ -1772,11 +1788,7 @@ export function App() {
             {fitOf(editor.size) && <small className={fitOf(editor.size)!.level === 'ok' ? undefined : 'warn'}>{fitOf(editor.size)!.text}.</small>}
             {editor.missing > 0 &&
               (editor.template in modelDl ? (
-                <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', tr('Edit'))} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[editor.template].pct}>
-                  <span>{downloadText(modelDl[editor.template])}</span>
-                  <i style={{ width: `${modelDl[editor.template].pct}%` }} />
-                  <button className="btn small" onClick={() => window.api.cancelDownload(editor.template)}>{tr('Cancel')}</button>
-                </div>
+                <Download label={tr('Downloading {0}', tr('Edit'))} text={downloadText(modelDl[editor.template])} pct={modelDl[editor.template].pct} waiting={halted(modelDl[editor.template])} onCancel={() => window.api.cancelDownload(editor.template)} />
               ) : (
                 <button className="btn small" onClick={() => window.api.download(editor.template, true).catch(err => setError(message(err)))}>
                   <Icon size={15}>{icons.download}</Icon>
@@ -1789,11 +1801,7 @@ export function App() {
               <div className="pick-download">
                 <span>{tr('Click to select an object')}</span>
                 {picker.template in modelDl ? (
-                  <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', tr('Click to select an object'))} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[picker.template].pct}>
-                    <span>{downloadText(modelDl[picker.template])}</span>
-                    <i style={{ width: `${modelDl[picker.template].pct}%` }} />
-                    <button className="btn small" onClick={() => window.api.cancelDownload(picker.template)}>{tr('Cancel')}</button>
-                  </div>
+                  <Download label={tr('Downloading {0}', tr('Click to select an object'))} text={downloadText(modelDl[picker.template])} pct={modelDl[picker.template].pct} waiting={halted(modelDl[picker.template])} onCancel={() => window.api.cancelDownload(picker.template)} />
                 ) : (
                   <button className="btn small" onClick={() => window.api.download(picker.template, true).catch(err => setError(message(err)))}>
                     <Icon size={15}>{icons.download}</Icon>
@@ -1830,15 +1838,7 @@ export function App() {
                 </p>
                 {fitOf(app!.size) && <small data-level={fitOf(app!.size)!.level}>{fitOf(app!.size)!.text}.</small>}
                 {app!.name in modelDl ? (
-                  <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', app!.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[app!.name].pct}>
-                    <span>
-                      {downloadText(modelDl[app!.name])}
-                    </span>
-                    <i style={{ width: `${modelDl[app!.name].pct}%` }} />
-                    <button className="btn small" onClick={() => window.api.cancelDownload(app!.name)}>
-                      {tr('Cancel')}
-                    </button>
-                  </div>
+                  <Download label={tr('Downloading {0}', app!.title)} text={downloadText(modelDl[app!.name])} pct={modelDl[app!.name].pct} waiting={halted(modelDl[app!.name])} onCancel={() => window.api.cancelDownload(app!.name)} />
                 ) : (
                   <button className="btn small primary" onClick={() => window.api.download(app!.name).catch(err => setError(message(err)))}>
                     <Icon size={15}>{icons.download}</Icon>
@@ -2068,11 +2068,7 @@ export function App() {
                 editor &&
                 editor.missing > 0 &&
                 (editor.template in modelDl ? (
-                  <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', editor.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[editor.template].pct}>
-                    <span>{downloadText(modelDl[editor.template])}</span>
-                    <i style={{ width: `${modelDl[editor.template].pct}%` }} />
-                    <button className="btn small" onClick={() => window.api.cancelDownload(editor.template)}>{tr('Cancel')}</button>
-                  </div>
+                  <Download label={tr('Downloading {0}', editor.title)} text={downloadText(modelDl[editor.template])} pct={modelDl[editor.template].pct} waiting={halted(modelDl[editor.template])} onCancel={() => window.api.cancelDownload(editor.template)} />
                 ) : (
                   <button className="btn small" onClick={() => window.api.download(editor.template, true).catch(err => setError(message(err)))}>
                     <Icon size={15}>{icons.download}</Icon>
@@ -2121,13 +2117,7 @@ export function App() {
               {tpl?.note && <small>{tr(tpl.note)}.</small>}
               {tpl && tpl.missing > 0 &&
                 (tplName && tplName in modelDl ? (
-                  <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', tpl.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={modelDl[tplName].pct}>
-                    <span>
-                      {downloadText(modelDl[tplName])}
-                    </span>
-                    <i style={{ width: `${modelDl[tplName].pct}%` }} />
-                    <button className="btn small" onClick={() => window.api.cancelDownload(tplName)}>{tr('Cancel')}</button>
-                  </div>
+                  <Download label={tr('Downloading {0}', tpl.title)} text={downloadText(modelDl[tplName])} pct={modelDl[tplName].pct} waiting={halted(modelDl[tplName])} onCancel={() => window.api.cancelDownload(tplName)} />
                 ) : (
                   <button className="btn small" onClick={() => tplName && window.api.download(tplName, true).catch(err => setError(message(err)))}>
                     <Icon size={15}>{icons.download}</Icon>
@@ -2412,6 +2402,7 @@ export function App() {
     <div
       className="app"
       data-view={view}
+      data-working={working || undefined}
       data-panel={panelBeside || undefined}
       data-home={idle || undefined}
       data-tuning={(idle && tuning) || undefined}
@@ -2666,6 +2657,7 @@ export function App() {
       <main className="work" onScroll={e => setRolled(e.currentTarget.scrollTop > 40)}>
         {bootError ? (
           <div className="notice">
+            <Cue mood="sorry" size={220} />
             <h1>{tr('The engine did not start')}</h1>
             <p className="detail">{bootError}</p>
             <div className="notice-actions">
@@ -2689,8 +2681,9 @@ export function App() {
             )}
           </div>
         ) : !boot ? (
-          <div className="notice art">
-            <Mark3D top={0.3} />
+          <div className="notice">
+            {/* Quem acabou de instalar vê a barra se recolher e ele pousar enquanto o motor liga. */}
+            {setupRan.current ? <CueLoading share={step ? (step.n - 1) / step.total : 0} done={phase === 'starting'} /> : <Cue mood="thinking" size={240} />}
             <h1>{tr(PHASE[phase])}</h1>
             <p>
               {phase === 'installing'
@@ -2700,13 +2693,10 @@ export function App() {
                   : tr('It takes a few seconds.')}
             </p>
             {phase !== 'starting' && step && (
-              <div className="install-step">
+              <div className="install-step" role="progressbar" aria-label={tr('Installation')} aria-valuemin={0} aria-valuemax={step.total} aria-valuenow={step.n - 1}>
                 <b>
                   {tr('Step {0} of {1} · {2}', step.n, step.total, step.label)}
                 </b>
-                <div className="bar" role="progressbar" aria-label={tr('Installation')} aria-valuemin={0} aria-valuemax={step.total} aria-valuenow={step.n - 1}>
-                  <i style={{ width: `${((step.n - 1) / step.total) * 100}%` }} />
-                </div>
               </div>
             )}
             {phase !== 'starting' && <p className="log">{log}</p>}
@@ -2724,6 +2714,7 @@ export function App() {
             asleep={status?.engine === 'asleep'}
             history={history}
             onPhoto={file => void photoForAgent(file)}
+            snack={agentSnack}
             historyNow={() => historyNow.current}
             klein={editor}
             onDownloadKlein={() => editor && window.api.download(editor.template, true).catch(err => setAlarm(message(err)))}
@@ -2831,9 +2822,15 @@ export function App() {
         ) : view === 'templates' ? (
           <Templates boot={boot} onUse={openApp} onNodes={openTemplate} onExtension={needExtension} />
         ) : videoGate ? (
-          <div className="notice art">
-            <Mark3D top={0.3} />
-            {!videoStatus ? (
+          <div className={videoDl || videoLanding ? 'notice' : 'notice art'}>
+            {videoDl || videoLanding ? (
+              <CueLoading share={(videoDl?.pct ?? 100) / 100} waiting={!!videoDl && halted(videoDl)} done={videoLanding} onDone={() => setVideoLanding(false)} />
+            ) : (
+              <Mark3D top={0.3} />
+            )}
+            {videoLanding ? (
+              <h1 role="status">{tr('Video model ready')}</h1>
+            ) : !videoStatus ? (
               <h1>{tr('Checking the video model')}</h1>
             ) : !videoStatus.available ? (
               <>
@@ -2847,11 +2844,8 @@ export function App() {
                   {tr('FramesUI makes video with Wan 2.2 5B: text to video and image to video, on your computer. It is a single download of {0}.', gbs(videoStatus.size))}
                 </p>
                 {videoDl ? (
-                  <div className="dl" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={videoDl.pct}>
-                    <span>
-                      {tr('Downloading file {0} of {1} · {2}%', videoDl.index, videoDl.count, videoDl.pct)}
-                    </span>
-                    <i style={{ width: `${videoDl.pct}%` }} />
+                  <div className="notice-load" role="progressbar" aria-label={tr('Downloading {0}', 'Wan 2.2 5B')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={videoDl.pct}>
+                    <span>{downloadText(videoDl)}</span>
                     <button className="btn small" onClick={() => window.api.cancelDownload(VIDEO_TEMPLATE)}>{tr('Cancel')}</button>
                   </div>
                 ) : (
