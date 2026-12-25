@@ -342,8 +342,8 @@ test('studio: todo look, enquadramento e movimento de câmera tem o recurso feit
     assert.ok(existsSync(new URL(`${key}.mp4`, dir)), `falta ${key}.mp4`)
     assert.match(origin[key]?.video ?? '', /Wan 2\.2/, `origem do vídeo de ${key}`)
   }
-  // As cenas de cinema dos cartões (scripts/studio-scenes.mjs): vídeo, quadro parado e origem, as quatro.
-  for (const key of ['cinema', 'anime', 'drama', 'ad']) {
+  // As cenas próprias dos cartões (scripts/studio-scenes.mjs); a do Drama fica na página Som. Os outros cartões usam a vitrine.
+  for (const key of ['anime', 'drama', 'clip']) {
     for (const ext of ['mp4', 'jpg']) assert.ok(existsSync(new URL(`card-${key}.${ext}`, dir)), `falta card-${key}.${ext} (node scripts/studio-scenes.mjs)`)
     assert.match(origin[`card-${key}`]?.origin ?? '', /Gerada pelo motor do FramesUI.*LTX-2\.3/, `origem de card-${key}`)
     assert.ok(!unsafeScene(`${origin[`card-${key}`].prompt} ${origin[`card-${key}`].motion}`), `card-${key} passa pela barreira das cenas`)
@@ -536,4 +536,21 @@ test('auge noutra língua sai sem derrubar o roteiro, e o inseguro ainda volta',
   assert.ok(at('小狐 leaps over a fallen log, leaves exploding into the air').plan?.shots[0].peak)
   assert.ok(at('Mara lies naked on the sand').errors)
   assert.ok(at('').plan, 'sem auge e sem outro erro, passa')
+})
+
+test('vitrine e Início: toda cena que a tela usa tem vídeo, quadro parado e a origem, com modelo de uso livre', () => {
+  for (const [page, folder] of /** @type {const} */ ([['Studio.tsx', 'vitrine'], ['Home.tsx', 'destaque']])) {
+    const code = readFileSync(new URL(`../src/renderer/${page}`, import.meta.url), 'utf8')
+    const used = [...code.matchAll(new RegExp(`assets/${folder}/(\\w+)\\.mp4`, 'g'))].map(m => m[1])
+    assert.ok(used.length >= 4, page)
+    const dir = new URL(`../src/renderer/assets/${folder}/`, import.meta.url)
+    const origin = JSON.parse(readFileSync(new URL('origem.json', dir), 'utf8'))
+    for (const key of used) {
+      for (const ext of ['mp4', 'jpg']) assert.ok(existsSync(new URL(`${key}.${ext}`, dir)), `falta ${folder}/${key}.${ext}`)
+      assert.match(origin[key]?.origin ?? '', /Gerada pelo motor do FramesUI/, `origem de ${key}`)
+      assert.ok(origin[key].prompt, `pedido de ${key}`)
+      if (folder === 'vitrine') assert.match(origin[key].origin, /PAN2 inteiro.*Apache-2\.0/)
+      assert.ok(!unsafeScene(origin[key].prompt), key)
+    }
+  }
 })

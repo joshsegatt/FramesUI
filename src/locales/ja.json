@@ -1980,9 +1980,7 @@
   "Your idea becomes an image": "アイデアが画像になる",
   "Made entirely on your computer, with no limit on how much you create.": "すべてお使いの PC で制作。回数の制限はありません。",
   "Scenes made in FramesUI": "FramesUI で作ったシーン",
-  "An astronaut in an orange suit alone in a desert at dusk, the wind moving her hair": "オレンジ色の宇宙服を着た女性宇宙飛行士が夕暮れの砂漠に一人で立ち、風が髪を揺らす",
   "A young pilot with a robot bird on her shoulder, airships far behind in a late afternoon sky, anime style": "肩にロボットの小鳥をのせた若い女性パイロット、夕方の空の奥に飛行船、アニメ調",
-  "An orange running shoe turning in the air in slow motion, with a burst of orange powder, dark studio background": "オレンジ色のランニングシューズが空中でスローモーションで回転し、オレンジの粉がはじける、暗いスタジオの背景",
   "From the script to the finished film, with the same characters in every shot.": "脚本から完成した映像まで、どのカットも同じ登場人物で。",
   "They fit your graphics card.": "お使いのグラフィックボードで動きます。",
   "Fine settings": "詳細設定",
@@ -2040,5 +2038,9 @@
   "Redo the frame of shot {0}": "ショット {0} のコマを作り直す",
   "Change the script": "脚本を変える",
   "Open in the Studio": "Studio で開く",
-  "Writes the scripts of Studio and of the films made in the Agent: the stories hold together to the end and have more action in our tests. Heavy: it was tested on a 16 GB card with 32 GB of memory.": "Studio と、エージェントで作る映画の脚本を書きます。テストでは、物語が最後まで筋が通り、動きも多くなりました。重いモデルです。16 GB のグラフィックカードと 32 GB のメモリで確認しています。"
+  "Writes the scripts of Studio and of the films made in the Agent: the stories hold together to the end and have more action in our tests. Heavy: it was tested on a 16 GB card with 32 GB of memory.": "Studio と、エージェントで作る映画の脚本を書きます。テストでは、物語が最後まで筋が通り、動きも多くなりました。重いモデルです。16 GB のグラフィックカードと 32 GB のメモリで確認しています。",
+  "A bride on a black motorcycle escapes a wall of fire at night, her long veil flying behind her": "夜、黒いバイクの花嫁が炎の壁から逃げる。長いベールが後ろになびく",
+  "Fantasy": "ファンタジー",
+  "A ginger cat taller than the buildings watches over the city at night, searchlights in the sky": "ビルより大きな茶トラ猫が夜の街を見守る。空にはサーチライト",
+  "Liquid gold runs down the face of a woman in profile, black background, slow motion": "横顔の女性の顔を液体の金が流れ落ちる。黒い背景、スローモーション"
 }

@@ -2023,9 +2023,7 @@
   "Your idea becomes an image": "Aus deiner Idee wird ein Bild",
   "Made entirely on your computer, with no limit on how much you create.": "Komplett auf deinem Computer gemacht, ohne Limit.",
   "Scenes made in FramesUI": "In FramesUI erstellte Szenen",
-  "An astronaut in an orange suit alone in a desert at dusk, the wind moving her hair": "Eine Astronautin im orangefarbenen Anzug allein in einer Wüste in der Dämmerung, der Wind bewegt ihr Haar",
   "A young pilot with a robot bird on her shoulder, airships far behind in a late afternoon sky, anime style": "Eine junge Pilotin mit einem Robotervogel auf der Schulter, Luftschiffe weit hinten am Abendhimmel, Anime-Stil",
-  "An orange running shoe turning in the air in slow motion, with a burst of orange powder, dark studio background": "Ein orangefarbener Laufschuh dreht sich in Zeitlupe in der Luft, mit einer Explosion aus orangefarbenem Pulver, dunkler Studiohintergrund",
   "From the script to the finished film, with the same characters in every shot.": "Vom Drehbuch bis zum fertigen Film, mit denselben Figuren in jeder Einstellung.",
   "They fit your graphics card.": "Sie passen auf deine Grafikkarte.",
   "Fine settings": "Feineinstellungen",
@@ -2084,5 +2082,9 @@
   "Redo the frame of shot {0}": "Bild der Einstellung {0} neu machen",
   "Change the script": "Drehbuch ändern",
   "Open in the Studio": "Im Studio öffnen",
-  "Writes the scripts of Studio and of the films made in the Agent: the stories hold together to the end and have more action in our tests. Heavy: it was tested on a 16 GB card with 32 GB of memory.": "Schreibt die Drehbücher für Studio und für die im Agenten gemachten Filme: In unseren Tests bleiben die Geschichten bis zum Ende stimmig und haben mehr Action. Schwer: getestet auf einer Karte mit 16 GB und 32 GB Arbeitsspeicher."
+  "Writes the scripts of Studio and of the films made in the Agent: the stories hold together to the end and have more action in our tests. Heavy: it was tested on a 16 GB card with 32 GB of memory.": "Schreibt die Drehbücher für Studio und für die im Agenten gemachten Filme: In unseren Tests bleiben die Geschichten bis zum Ende stimmig und haben mehr Action. Schwer: getestet auf einer Karte mit 16 GB und 32 GB Arbeitsspeicher.",
+  "A bride on a black motorcycle escapes a wall of fire at night, her long veil flying behind her": "Eine Braut flieht nachts auf einem schwarzen Motorrad vor einer Feuerwand, ihr langer Schleier weht hinter ihr",
+  "Fantasy": "Fantasy",
+  "A ginger cat taller than the buildings watches over the city at night, searchlights in the sky": "Eine rote Katze, größer als die Häuser, wacht nachts über die Stadt, Suchscheinwerfer am Himmel",
+  "Liquid gold runs down the face of a woman in profile, black background, slow motion": "Flüssiges Gold läuft über das Gesicht einer Frau im Profil, schwarzer Hintergrund, Zeitlupe"
 }

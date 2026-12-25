@@ -2109,9 +2109,7 @@
   "Your idea becomes an image": "Ваша идея становится картиной",
   "Made entirely on your computer, with no limit on how much you create.": "Всё создаётся на вашем компьютере, без ограничений.",
   "Scenes made in FramesUI": "Сцены, сделанные в FramesUI",
-  "An astronaut in an orange suit alone in a desert at dusk, the wind moving her hair": "Астронавтка в оранжевом скафандре одна в пустыне на закате, ветер треплет её волосы",
   "A young pilot with a robot bird on her shoulder, airships far behind in a late afternoon sky, anime style": "Юная лётчица с птицей-роботом на плече, вдали дирижабли в вечернем небе, стиль аниме",
-  "An orange running shoe turning in the air in slow motion, with a burst of orange powder, dark studio background": "Оранжевый кроссовок вращается в воздухе в замедленной съёмке, взрыв оранжевой пудры, тёмный студийный фон",
   "From the script to the finished film, with the same characters in every shot.": "От сценария до готового фильма, с одними и теми же героями в каждом кадре.",
   "They fit your graphics card.": "Подходят для вашей видеокарты.",
   "Fine settings": "Тонкая настройка",
@@ -2172,5 +2170,9 @@
   "Redo the frame of shot {0}": "Переделать кадр плана {0}",
   "Change the script": "Изменить сценарий",
   "Open in the Studio": "Открыть в Studio",
-  "Writes the scripts of Studio and of the films made in the Agent: the stories hold together to the end and have more action in our tests. Heavy: it was tested on a 16 GB card with 32 GB of memory.": "Пишет сценарии для Studio и для фильмов, созданных в Агенте: в наших тестах истории остаются связными до конца и в них больше действия. Тяжёлая: проверена на видеокарте с 16 ГБ и 32 ГБ оперативной памяти."
+  "Writes the scripts of Studio and of the films made in the Agent: the stories hold together to the end and have more action in our tests. Heavy: it was tested on a 16 GB card with 32 GB of memory.": "Пишет сценарии для Studio и для фильмов, созданных в Агенте: в наших тестах истории остаются связными до конца и в них больше действия. Тяжёлая: проверена на видеокарте с 16 ГБ и 32 ГБ оперативной памяти.",
+  "A bride on a black motorcycle escapes a wall of fire at night, her long veil flying behind her": "Невеста на чёрном мотоцикле мчится прочь от стены огня ночью, длинная фата развевается за ней",
+  "Fantasy": "Фэнтези",
+  "A ginger cat taller than the buildings watches over the city at night, searchlights in the sky": "Рыжий кот выше домов ночью охраняет город, в небе лучи прожекторов",
+  "Liquid gold runs down the face of a woman in profile, black background, slow motion": "Жидкое золото стекает по лицу женщины в профиль, чёрный фон, замедленная съёмка"
 }

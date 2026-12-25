@@ -1,5 +1,5 @@
 // Prova do Início no app real (2026-12-24): a cena em vídeo com o assunto saindo da moldura (o vídeo vem por frames://art, que o WebGL
-// aceita), as três cenas, a pausa, a ideia, o formato, os ajustes finos, os estúdios, os estilos, os fluxos prontos, a geração saindo dali
+// aceita), as quatro cenas, a pausa, a ideia, o formato, os ajustes finos, os estúdios, os estilos, os fluxos prontos, a geração saindo dali
 // e a arte parada enquanto a placa trabalha; e nada cortado nem rolando de lado em 4 tamanhos e nos 8 idiomas.
 // Pasta de dados à parte (<FRAMES_HOME>-home, apagada no fim) com atalhos para o motor de reserva e os modelos. Precisa de um checkpoint.
 // Uso: npm run verify:home
@@ -61,7 +61,7 @@ try {
   }
   const frame = await js(`(() => { const r = document.querySelector('.front').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height } })()`)
   const scenes = await js(`document.querySelectorAll('.opening-scenes button:not(.opening-pause)').length`)
-  fail(scenes === 3, `Deveriam ser 3 cenas: ${scenes}`)
+  fail(scenes === 4, `Deveriam ser 4 cenas: ${scenes}`)
   for (let i = 0; i < scenes; i++) {
     await js(`document.querySelectorAll('.opening-scenes button')[${i}].click()`)
     await waitFor(`cena ${i}`, `document.querySelector('.depth')?.dataset.at === '${i}'`, 5)
@@ -100,7 +100,7 @@ try {
   fail(!(await js(`document.querySelector('.composer .btn.primary').disabled`)), 'O botão de gerar deveria estar aceso.')
   await js(`document.querySelector('.composer .btn.primary').click()`)
   await sleep(300)
-  fail(/astronauta/.test(await field()) && !(await js(`!!document.querySelector('.running')`)), 'Sem texto, o botão deveria só trazer a ideia da cena.')
+  fail(/noiva/.test(await field()) && !(await js(`!!document.querySelector('.running')`)), 'Sem texto, o botão deveria só trazer a ideia da cena.')
   const pick = (/** @type {string} */ sel, /** @type {string} */ value) => js(`(() => { const s = document.querySelector(${JSON.stringify(sel)}); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '${value}'); s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
   await pick('.pick select', '9:16')
   await sleep(300)

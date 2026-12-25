@@ -96,8 +96,8 @@ try {
   await new Promise(r => setTimeout(r, 1200)) // a troca de página termina antes do print
   await shot('118-studio-entrada')
   if (last) fail(await js(`document.querySelector('.studio-projects .studio-cover img')?.complete && /Prova do Studio/.test(document.querySelector('.studio-projects').innerText) && /Filme pronto/.test(document.querySelector('.studio-projects').innerText)`), 'Seus projetos deveria mostrar o projeto com a capa e Filme pronto.')
-  // O palco: a vitrine em leque (5 cenas, a do meio na frente) tocando sozinha, o título e a barra de criação do Cinema.
-  fail(await js(`document.querySelectorAll('.studio-reel .studio-reel-card').length === 5 && document.querySelectorAll('.studio-reel [data-d="0"]').length === 1`), 'A vitrine deveria ter 5 cenas, uma no meio.')
+  // O palco: a vitrine em leque (7 cenas, a do meio na frente) tocando sozinha, o título e a barra de criação do Cinema.
+  fail(await js(`document.querySelectorAll('.studio-reel .studio-reel-card').length === 7 && document.querySelectorAll('.studio-reel [data-d="0"]').length === 1`), 'A vitrine deveria ter 7 cenas, uma no meio.')
   fail(await js(`/Leve sua história para a tela/i.test(document.querySelector('.studio-hero h1').textContent) && !!document.querySelector('.studio-stage .studio-composer #studio-idea')`), 'O palco deveria ter o título e a barra de criação.')
   // Nada solto na barra: um número sozinho numa linha é condição do React que imprimiu 0 (a nota do Klein imprimia).
   fail(await js(`!document.querySelector('.studio-stage .studio-composer').innerText.split('\\n').some(l => /^\\d+$/.test(l.trim()))`), 'A barra de criação tem um número solto.')

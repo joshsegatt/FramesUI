@@ -2023,9 +2023,7 @@
   "Your idea becomes an image": "Tu idea se vuelve imagen",
   "Made entirely on your computer, with no limit on how much you create.": "Hecho por completo en tu ordenador, sin límite de creaciones.",
   "Scenes made in FramesUI": "Escenas hechas en FramesUI",
-  "An astronaut in an orange suit alone in a desert at dusk, the wind moving her hair": "Una astronauta con traje naranja sola en un desierto al atardecer, el viento le mueve el pelo",
   "A young pilot with a robot bird on her shoulder, airships far behind in a late afternoon sky, anime style": "Una joven piloto con un pájaro robot en el hombro, dirigibles al fondo en un cielo de atardecer, estilo anime",
-  "An orange running shoe turning in the air in slow motion, with a burst of orange powder, dark studio background": "Una zapatilla naranja gira en el aire a cámara lenta, con una explosión de polvo naranja, fondo de estudio oscuro",
   "From the script to the finished film, with the same characters in every shot.": "Del guion a la película terminada, con los mismos personajes en cada plano.",
   "They fit your graphics card.": "Caben en tu tarjeta gráfica.",
   "Fine settings": "Ajustes finos",
@@ -2084,5 +2082,9 @@
   "Redo the frame of shot {0}": "Rehacer el cuadro del plano {0}",
   "Change the script": "Cambiar el guion",
   "Open in the Studio": "Abrir en el Studio",
-  "Writes the scripts of Studio and of the films made in the Agent: the stories hold together to the end and have more action in our tests. Heavy: it was tested on a 16 GB card with 32 GB of memory.": "Escribe los guiones de Studio y de las películas hechas en el Agente: en nuestras pruebas, las historias se sostienen hasta el final y tienen más acción. Pesado: se probó en una tarjeta de 16 GB con 32 GB de memoria."
+  "Writes the scripts of Studio and of the films made in the Agent: the stories hold together to the end and have more action in our tests. Heavy: it was tested on a 16 GB card with 32 GB of memory.": "Escribe los guiones de Studio y de las películas hechas en el Agente: en nuestras pruebas, las historias se sostienen hasta el final y tienen más acción. Pesado: se probó en una tarjeta de 16 GB con 32 GB de memoria.",
+  "A bride on a black motorcycle escapes a wall of fire at night, her long veil flying behind her": "Una novia en una moto negra huye de un muro de fuego de noche, con el velo largo volando detrás",
+  "Fantasy": "Fantasía",
+  "A ginger cat taller than the buildings watches over the city at night, searchlights in the sky": "Un gato naranja más alto que los edificios vigila la ciudad de noche, con reflectores en el cielo",
+  "Liquid gold runs down the face of a woman in profile, black background, slow motion": "Oro líquido se desliza por el rostro de una mujer de perfil, fondo negro, cámara lenta"
 }

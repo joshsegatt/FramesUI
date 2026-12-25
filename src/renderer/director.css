@@ -1034,6 +1034,8 @@
 .studio-reel-card[data-d='1'] { --x: calc(var(--w) * 0.6); --s: 0.78; --r: 4deg; --z: 4; --b: 0.62; --sat: 0.8; }
 .studio-reel-card[data-d='-2'] { --x: calc(var(--w) * -0.98); --s: 0.6; --r: -8deg; --z: 3; --b: 0.38; --sat: 0.6; }
 .studio-reel-card[data-d='2'] { --x: calc(var(--w) * 0.98); --s: 0.6; --r: 8deg; --z: 3; --b: 0.38; --sat: 0.6; }
+/* Leque com mais de cinco cenas: as de trás esperam a vez sem aparecer. */
+.studio-reel-card:is([data-d='3'], [data-d='-3']) { --x: 0px; --s: 0.5; --r: 0deg; --z: 1; --b: 0.2; --sat: 0.5; opacity: 0; pointer-events: none; }
 .studio-reel-card video,
 .studio-reel-card img {
   display: block;
