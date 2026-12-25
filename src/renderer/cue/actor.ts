@@ -70,6 +70,7 @@ export function actor(canvas: HTMLCanvasElement, opts: ActorOptions) {
   let next: Act | null = null
   let turn = 0
   let going = 0
+  let waiting = 0
   let opening = false
   let ended = false
   let seen = true
@@ -110,7 +111,7 @@ export function actor(canvas: HTMLCanvasElement, opts: ActorOptions) {
     ended = i >= count - 1
   }
   function follow(v: HTMLVideoElement) {
-    v.requestVideoFrameCallback((_, frame) => {
+    waiting = v.requestVideoFrameCallback((_, frame) => {
       if (v !== now || dead) return
       take(v, frame.mediaTime)
       follow(v)
@@ -139,6 +140,8 @@ export function actor(canvas: HTMLCanvasElement, opts: ActorOptions) {
         // Dentro do mesmo gesto o corpo já está no lugar: mistura curta, senão os braços, que andam depressa, aparecem duas vezes.
         blend = name.split('-')[0] === clip.split('-')[0] ? 55 : FADE
         now.pause()
+        // O vídeo volta a ser usado na volta seguinte: o aviso que ficou esperando nele correria junto com o novo, e eles se somariam.
+        now.cancelVideoFrameCallback(waiting)
       }
       now = v
       clip = name

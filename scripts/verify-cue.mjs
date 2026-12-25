@@ -175,6 +175,12 @@ try {
   }
   check((await js(`document.querySelector('.notice .cue-run')?.dataset.phase`)) === 'run', 'no palco, ele é a barra')
   await app.shot('cue-video')
+  // O trecho que repete não acumula trabalho: a janela recebe um aviso por quadro do vídeo (30 por segundo), não importa quantas voltas.
+  await sleep(11_000)
+  await js(`window.avisos = 0; (f => (HTMLVideoElement.prototype.requestVideoFrameCallback = function (...a) { avisos++; return f.apply(this, a) }))(HTMLVideoElement.prototype.requestVideoFrameCallback)`)
+  await sleep(3000)
+  const rate = (await js('avisos')) / 3
+  check(rate > 20 && rate < 36, 'depois de várias voltas, um aviso por quadro', `${rate.toFixed(0)} por segundo`)
   await pace(VIDEO, 0.97)
   await sleep(700)
   await js(`window.fases = []; window.vigia = setInterval(() => { const p = document.querySelector('.notice .cue-run')?.dataset.phase ?? 'saiu'; if (fases.at(-1) !== p) fases.push(p) }, 8)`)

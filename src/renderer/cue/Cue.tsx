@@ -1,7 +1,7 @@
 // O Cue, mascote do Agente. Cue: o grande, com o corpo filmado e os olhos vivos. CueFace: o avatar ao lado das mensagens, com o corpo
 // parado e o mesmo rosto vivo, sem vídeo rodando. Os dois olham o mouse, ou o campo enquanto a pessoa escreve.
-import { useEffect, useRef, type RefObject } from 'react'
-import still from '../assets/cue/cue-corpo.webp'
+import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
+import resting from '../assets/cue/cue-corpo.webp'
 import { actor, crisp, poseOf, type Actor } from './actor'
 import { biter } from './bite'
 import { drawFace, eyesReady } from './face'
@@ -22,6 +22,10 @@ interface Looks {
 /** A altura dos olhos no lugar dele. */
 const EYES = (0.445 - BOX.top) / BOX.tall
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
+const watchCalm = (changed: () => void) => {
+  calm.addEventListener('change', changed)
+  return () => calm.removeEventListener('change', changed)
+}
 const ACTS: Record<CueMood, Act> = { idle: 'parado', listening: 'parado', thinking: 'pensa', working: 'pensa', happy: 'feliz', sorry: 'triste', asleep: 'dorme' }
 
 /** Para onde ele olha, a partir do meio dos olhos: o campo, enquanto a pessoa escreve, ou o mouse. */
@@ -114,7 +118,7 @@ let bodies: Promise<{ image: CanvasImageSource; size: number }[]> | null = null
 const bodyReady = () =>
   (bodies ??= (async () => {
     const full = new Image()
-    full.src = still
+    full.src = resting
     await full.decode()
     const list: { image: CanvasImageSource; size: number }[] = [{ image: full, size: FRAME }]
     for (let n = FRAME / 2; n >= 30; n /= 2) {
@@ -132,6 +136,8 @@ const bodyReady = () =>
 /** O Cue pequeno. live: é a última mensagem; as outras ficam paradas, sem gastar nada. */
 export function CueFace({ mood = 'idle', size = 28, live = true, watch, typed }: Looks & { size?: number; live?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  /** Parado: as mensagens de antes, e todas com movimento reduzido. Aí ele só é redesenhado quando o humor muda. */
+  const still = useSyncExternalStore(watchCalm, () => calm.matches) || !live
   const eyes = useRef<ReturnType<typeof life> | null>(null)
   eyes.current ??= life()
   const now = useRef({ mood, since: 0, glad: false })
@@ -146,6 +152,7 @@ export function CueFace({ mood = 'idle', size = 28, live = true, watch, typed }:
     const g = c.getContext('2d')!
     const rest = poseOf('parado', 0)
     let halt = () => {}
+    let later = 0
     let gone = false
     let seen = true
     let before = 0
@@ -160,9 +167,9 @@ export function CueFace({ mood = 'idle', size = 28, live = true, watch, typed }:
       const passing = glad && at - since < (m === 'happy' ? 2600 : 3600)
       const want = m === 'asleep' ? FACES.sleepy : m === 'thinking' || m === 'working' ? { ...FACES.thinking, dt: at / 1000 } : passing ? (m === 'happy' ? FACES.joy : FACES.gloomy) : null
       if (want) face = want
-      k = calm.matches || !live ? (want ? 1 : 0) : k + ((want ? 1 : 0) - k) * (1 - Math.exp(-dt * 8))
-      const still = calm.matches || !live
+      k = still ? (want ? 1 : 0) : k + ((want ? 1 : 0) - k) * (1 - Math.exp(-dt * 8))
       const v = still ? { x: 0, z: 0, lid: 1, joy: 0 } : eyes.current!.tick(dt, m === 'asleep' ? 0 : 1)
+      c.dataset.face = want ? m : 'idle'
       const pose = between(rest, { ...rest, ...face }, k)
       const side = px / CLOSE.side
       g.setTransform(1, 0, 0, 1, 0, 0)
@@ -177,7 +184,8 @@ export function CueFace({ mood = 'idle', size = 28, live = true, watch, typed }:
         if (gone) return
         paint(list, performance.now())
         c.dataset.ready = ''
-        if (!live || calm.matches) return
+        // A alegria e a tristeza passam também para quem não vê animação.
+        if (still) return void (later = now.current.glad ? window.setTimeout(() => paint(list, performance.now()), 3700) : 0)
         halt = pulse((_, at) => seen && paint(list, at))
       })
       .catch(err => console.error(err))
@@ -186,9 +194,10 @@ export function CueFace({ mood = 'idle', size = 28, live = true, watch, typed }:
     return () => {
       gone = true
       halt()
+      clearTimeout(later)
       watching.disconnect()
     }
-  }, [size, live, live ? '' : mood])
+  }, [size, still, still ? mood : ''])
   return <canvas ref={canvas} className="cue-face" style={{ width: size, height: size }} aria-hidden="true" />
 }
 export default Cue
