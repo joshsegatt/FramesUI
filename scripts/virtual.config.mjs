@@ -49,9 +49,11 @@ export default defineConfig({
             .replace('<script type="module" src="./main.tsx"></script>', `<script type="module">${bridge}\nawait import('/main.tsx')</script>`),
       },
       configureServer(server) {
-        // /rascunho: um desenho novo numa página à parte (.verify/rascunho, só neste PC), para olhar antes de mexer no app.
-        const draft = path.resolve('.verify', 'rascunho')
-        server.middlewares.use('/rascunho', async (_req, res, next) => {
+        // /rascunho: um desenho novo numa página à parte (.verify/rascunho, só neste PC), para olhar antes de mexer no app. Cada desenho
+        // tem a sua pasta: /rascunho/quadro é .verify/rascunho/quadro.
+        const drafts = path.resolve('.verify', 'rascunho')
+        server.middlewares.use('/rascunho', async (req, res, next) => {
+          const draft = path.join(drafts, /^\/([\w-]+)\/?(?:\?|$)/.exec(req.url ?? '')?.[1] ?? '')
           if (!existsSync(path.join(draft, 'index.html'))) return next()
           const html = readFileSync(path.join(draft, 'index.html'), 'utf8').replace('__DIR__', draft.replaceAll('\\', '/'))
           res.writeHead(200, { 'content-type': 'text/html' }).end(await server.transformIndexHtml('/rascunho', html))
