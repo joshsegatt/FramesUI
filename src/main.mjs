@@ -47,6 +47,7 @@ import { EXTENSIONS, extensionsFor, installExtension, librariesStale, noteLibrar
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
 import { mp4Info } from './engine/mp4.mjs'
 import { readSet, TEMPO_KEYS } from './engine/set.mjs'
+import { foreignStory, storyPrompt, storySystem, withStory } from './engine/filmchat.mjs'
 import { anyObject, bool, bytes, check, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { addGuide, anyPeople, canGuide, CONTROL_KINDS, CONTROL_STRENGTH, CONTROL_TEMPLATES, controlDownload, controlFiles, controlOf, controlSize, guideNodes, MIN_STRENGTH, peoplePrompt, READER_FILES } from './engine/control.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
@@ -3529,9 +3530,9 @@ action(
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ idea: str(2000), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), elements: list(anyObject, 6), studio: oneOf(STUDIO_KINDS), product: str(300), song: anyObject, tempo: oneOf(TEMPO_KEYS), set: anyObject }, ['idea']),
+    input: obj({ idea: str(2000), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), elements: list(anyObject, 6), studio: oneOf(STUDIO_KINDS), product: str(300), song: anyObject, tempo: oneOf(TEMPO_KEYS), set: anyObject, chat: bool }, ['idea']),
   },
-  async ({ idea, format = '9:16', seconds = 15, elements = [], studio: asked, product, song, tempo = 'auto', set }) => {
+  async ({ idea, format = '9:16', seconds = 15, elements = [], studio: asked, product, song, tempo = 'auto', set, chat = false }) => {
     const studio = studioKind(asked)
     await boot()
     const brain = await textBrain('director')
@@ -3546,7 +3547,8 @@ action(
     const photo = studio === 'ad' ? productPhoto(product) : null
     if (studio === 'clip') soundSource(song)
     const eyes = photo ? await agentBrain(EYES) : null
-    const job = track('director:plan')
+    // Pedido pela conversa com o Cue: a chave é a do Agente, e o Parar dele cancela.
+    const job = track(chat ? 'agent:script' : 'director:plan')
     try {
       // O produto é descrito olhando a foto: o modelo de texto do roteiro não a vê, e a descrição vai em todo quadro.
       let seen = ''
@@ -3564,6 +3566,9 @@ action(
         if (read.refused) throw new Error(tr('This film will not be made: {0}', read.refused))
         if (read.plan) {
           writeLog(`Director: plan with ${read.plan.shots.length} shots in ${tries} tries (${brain.label}).`)
+          const tongue = SPOKEN[getLang()] ?? 'English'
+          // Na conversa, a pessoa aprova o roteiro lendo estas linhas. Sem elas no idioma dela, o roteiro serve do mesmo jeito.
+          if (chat && foreignStory(read.plan, tongue)) read.plan = withStory(await askBrain(brain, storySystem(tongue), storyPrompt(read.plan, tongue), { max: 700, job }), read.plan, tongue)
           return keepSaved({ ...read.plan, ...(Object.keys(readSet(set)).length ? { set: readSet(set) } : {}), ...(photo ? { product: seen || 'the product in the photo' } : {}) }, saved)
         }
         if (tries >= 3) {

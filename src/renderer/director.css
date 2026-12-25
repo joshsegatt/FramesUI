@@ -48,7 +48,9 @@
   min-width: 0;
 }
 .desk-head .desk-title h1 {
-  margin: 0;
+  /* O acento das maiúsculas da Anton passa da linha, e o corte do texto comprido o comia ("A VÓ"). */
+  margin: -0.16em 0 0;
+  padding-top: 0.16em;
   overflow: hidden;
   font-family: 'Anton', var(--font);
   font-size: 42px;

@@ -790,6 +790,8 @@ declare global {
   agentSource(url: string): Promise<void>
   agentPick(input: { request: string; next: string; files: string[] }): Promise<{ best: number; why: string } | null>
   agentReview(input: { request: string; steps: string[]; files: string[]; turn: string }): Promise<AgentReview | null>
+  /** O pedido é um filme? Se for, o começo dele: studio, formato, duração e perguntas (src/engine/filmchat.mjs). */
+  agentFilm(input: { request: string; sure?: boolean; history?: AgentMessage[] }): Promise<import('../engine/filmchat.mjs').FilmStart>
   agentCancel(): Promise<void>
   agentStep(run: string, input: { step: AgentStep; source: string | null; template: string | null; model: string; extra?: { file: string; kind: string }[]; pins?: AgentPin[] }): Promise<Entry | Entry[]>
   /** Conversas do Agente guardadas no disco e o que ele lembra. */
@@ -826,7 +828,7 @@ declare global {
   carouselCheck(input: { cover: string; slides: string[]; look?: string }): Promise<{ file: string; same: boolean; why: string }[] | null>
   /** Modo Diretor: o roteiro do modelo local (src/engine/director.mjs). */
   /** elements: os escolhidos com @ (só o id conta: o resto vem do arquivo). */
-  directorPlan(input: { idea: string; format: FilmFormat; seconds: number; elements?: { id: string }[]; studio?: StudioKind; product?: string; song?: FilmSong; tempo?: Tempo; set?: FilmSet }): Promise<FilmPlan>
+  directorPlan(input: { idea: string; format: FilmFormat; seconds: number; elements?: { id: string }[]; studio?: StudioKind; product?: string; song?: FilmSong; tempo?: Tempo; set?: FilmSet; chat?: boolean }): Promise<FilmPlan>
   /** O modelo de vídeo do studio: o tamanho e quantos arquivos faltam. */
   directorNeeds(input: { studio: StudioKind }): Promise<{ template: string; size: number; missing: number; better?: boolean } | null>
   /** Folha (id), lugar (id) ou primeiro quadro de um plano (shot), na fila; from: o vídeo do plano anterior, que continua neste. */

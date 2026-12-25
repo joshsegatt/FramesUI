@@ -45,6 +45,8 @@
     "verify:light": "vite build && node scripts/verify-light.mjs",
     "verify:amd": "vite build && node scripts/verify-amd.mjs",
     "eval:agent": "node scripts/eval-agent.mjs",
+    "eval:film-chat": "node scripts/eval-film-chat.mjs",
+    "verify:film-chat": "node scripts/verify-film-chat.mjs",
     "eval:image": "node scripts/eval-image.mjs",
     "eval:control": "node scripts/eval-control.mjs",
     "eval:lips": "node scripts/eval-lips.mjs",

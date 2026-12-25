@@ -10,6 +10,7 @@ import { inEnglish, tr } from '../i18n.mjs'
 import { anyObject, bool, bytes, int, list, num, obj, oneOf, orNull, str } from './actions.mjs'
 import { answerPrompt, answerSystem, EYES, looksForeign, makePlan, MAX_CHATS, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, needsAnswer, peekPlan, readAnswer, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './agent.mjs'
 import { EDIT_TEMPLATE } from './edit.mjs'
+import { filmAsk, filmSystem, PLAIN_START, readFilmStart } from './filmchat.mjs'
 import { pngSize, writeWhole } from './history.mjs'
 import { REF_KINDS } from './reference.mjs'
 import { findPrompt, PICK_MODEL, pickPrompt as objectPrompt } from './select.mjs'
@@ -223,6 +224,42 @@ export function agentHost(deps) {
           writeLog(`Agent: ${String(/** @type {any} */ (err).message)}`)
           throw new Error(tr('The agent could not turn that into steps. Try saying it another way.'))
         }
+        throw err
+      } finally {
+        job.done()
+      }
+    },
+  )
+  // Um filme pela conversa (filmchat.mjs): o modelo diz se o pedido é um filme e o prepara; o roteiro e as etapas são do Studio.
+  action(
+    'frames:agent-film',
+    {
+      name: 'agent.film',
+      description: 'Say whether a request asks for a short film and prepare it: the studio, the format, the length and one or two questions with answers to click.',
+      risk: 'read',
+      ui: true,
+      args: ['...'],
+      input: obj({ request: str(2000), sure: bool, history: list(agentMessage, 12) }, ['request']),
+    },
+    async ({ request, sure = false, history = [] }) => {
+      await boot()
+      const brain = await agentBrain()
+      if (!brain || !getEngine()) throw new Error(tr('The agent needs a local text model. Download any current image model first: they come with one.'))
+      const lang = REPLY_LANGS[getLang()] ?? 'English'
+      const job = track('agent:film')
+      try {
+        const started = Date.now()
+        // Duas respostas no máximo: sem nenhuma que preste, o pedido segue pelo caminho comum (ou, com a receita, sem perguntas).
+        for (let tries = 1; tries <= 2; tries++) {
+          const read = readFilmStart(await askBrain(brain, filmSystem({ lang, sure }), filmAsk(String(request), history, lang), { max: 700, job }), { sure, talked: history.length > 0 })
+          if (!read) continue
+          writeLog(`Agent: ${read.film ? `a ${read.kind} film with ${read.questions.length} questions` : 'not a film'} in ${Date.now() - started} ms (${tries} tries, ${brain.label}).`)
+          return read
+        }
+        writeLog('Agent: could not read the film request.')
+        return sure ? PLAIN_START : { film: false }
+      } catch (err) {
+        if (job.signal.aborted) throw new Error(tr('Canceled.'))
         throw err
       } finally {
         job.done()

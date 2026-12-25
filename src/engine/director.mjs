@@ -246,7 +246,7 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
   const english = (at, field, value) => {
     if (!value) errors.push(`${at}: "${field}" is required, in English.`)
     else if (inEnglish && looksForeign(value)) errors.push(`${at}: "${field}" must be in English.`)
-    else if (WORDS_ON_SCREEN.test(value)) errors.push(`${at}: "${field}" must not ask for words, letters, logos or captions: the film has no text on screen.`)
+    else if (WORDS_ON_SCREEN.test(value)) errors.push(`${at}: "${field}" must not ask for words, letters, logos or captions: the film has no text on screen.${/\bletters?\b/i.test(value) ? ' For a letter on paper, write "envelope" or "folded paper".' : ''}`)
     else if (unsafeScene(value)) errors.push(`${at}: "${field}" must stay safe to publish: no nudity, sexual content, gore, hate symbols or children in private situations.`)
   }
   const look = text(raw?.look, 400)

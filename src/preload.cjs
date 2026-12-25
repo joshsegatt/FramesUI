@@ -108,6 +108,7 @@ contextBridge.exposeInMainWorld('api', {
   expand: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:expand', run, input),
   relight: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:relight', run, input),
   agentPlan: (/** @type {unknown} */ input) => ipcRenderer.invoke('frames:agent-plan', input),
+  agentFilm: (/** @type {unknown} */ input) => ipcRenderer.invoke('frames:agent-film', input),
   agentCancel: call('frames:agent-cancel'),
   agentInfo: call('frames:agent-info'),
   agentPhoto: (/** @type {unknown} */ input) => ipcRenderer.invoke('frames:agent-photo', input),
