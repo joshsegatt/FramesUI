@@ -2072,5 +2072,6 @@
   "This film has {0} shots. Which one should change?": {
     "other": "这部影片有 {0} 个镜头。要改哪一个？"
   },
-  "With this version, a shot still has to be filmed. Continue films only what is missing.": "使用这个版本时，还有一个镜头没有拍。点“继续”只拍缺少的部分。"
+  "With this version, a shot still has to be filmed. Continue films only what is missing.": "使用这个版本时，还有一个镜头没有拍。点“继续”只拍缺少的部分。",
+  "Video model ready": "视频模型已就绪"
 }

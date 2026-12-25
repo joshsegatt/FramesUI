@@ -29,7 +29,7 @@ The badges come from the file name:
 
 **To download** lists the ones you can get, with size and license notes. You can also do it from the model list on the **Image** tab, or from any [template](./templates).
 
-Downloads use several connections and show the speed and the time left. If the internet drops, they go on by themselves when it comes back. **Cancel**, next to the progress bar, stops a download. If you cancel or close the app, click **Download** again and it continues from where it stopped.
+Downloads use several connections and show the speed and the time left. If the internet drops, they go on by themselves when it comes back. Cue is the progress bar of most downloads: where Cue is, is how much has arrived, and a sad Cue means the internet stopped. **Cancel**, next to the progress bar, stops a download. If you cancel or close the app, click **Download** again and it continues from where it stopped.
 
 ## Remove
 

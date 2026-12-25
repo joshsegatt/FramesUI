@@ -2072,5 +2072,6 @@
   "This film has {0} shots. Which one should change?": {
     "other": "この映画は{0}ショットです。どれを変えますか？"
   },
-  "With this version, a shot still has to be filmed. Continue films only what is missing.": "このバージョンでは、まだ撮影していないショットがあります。「続ける」で足りない分だけ撮影します。"
+  "With this version, a shot still has to be filmed. Continue films only what is missing.": "このバージョンでは、まだ撮影していないショットがあります。「続ける」で足りない分だけ撮影します。",
+  "Video model ready": "動画モデルの準備完了"
 }

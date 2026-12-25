@@ -2207,5 +2207,6 @@
     "many": "В этом фильме {0} планов. Какой изменить?",
     "other": "В этом фильме {0} плана. Какой изменить?"
   },
-  "With this version, a shot still has to be filmed. Continue films only what is missing.": "С этой версией один план ещё не снят. «Продолжить» снимет только недостающее."
+  "With this version, a shot still has to be filmed. Continue films only what is missing.": "С этой версией один план ещё не снят. «Продолжить» снимет только недостающее.",
+  "Video model ready": "Видеомодель готова"
 }

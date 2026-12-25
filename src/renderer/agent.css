@@ -124,8 +124,16 @@
   text-align: center;
   animation: agent-in 0.6s var(--ease) both;
 }
-.agent-cue {
-  margin-bottom: 28px;
+.agent-empty > .cue {
+  margin-bottom: 14px;
+}
+@media (max-height: 780px) {
+  .agent-empty {
+    padding-top: 0;
+  }
+  .agent-empty > .cue {
+    margin-bottom: 6px;
+  }
 }
 .agent-empty h2 {
   margin: 0;
@@ -146,6 +154,11 @@
   width: min(100%, 740px);
   margin-top: 32px;
   text-align: left;
+}
+@media (max-height: 780px) {
+  .agent-empty > .agent-composer {
+    margin-top: 20px;
+  }
 }
 .agent-suggestions .go {
   flex: none;

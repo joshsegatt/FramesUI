@@ -2,7 +2,8 @@
 // (src/engine/control.mjs). O mapa que o modelo vai seguir aparece ao lado da foto antes de gerar, lido pelo motor.
 import { useEffect, useState, type CSSProperties } from 'react'
 import { DownloadSimpleIcon, PersonSimpleRunIcon, XIcon } from '@phosphor-icons/react'
-import { downloadText } from '../engine/speed.mjs'
+import { Download } from './cue/Download'
+import { downloadText, halted } from '../engine/speed.mjs'
 import { CONTROL_KINDS, CONTROL_STRENGTH, controlSize, MIN_STRENGTH } from '../engine/control.mjs'
 import { msg, num, tr } from '../i18n.mjs'
 import type { ControlKind, Downloading, GuideFiles, GuideSource } from './frames.d.ts'
@@ -110,11 +111,7 @@ export function Guide({ value, draft, ready, files, downloads, gbs, onPick, onCh
       )}
       {info && info.missing > 0 &&
         (dl ? (
-          <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', tr(LABELS[value.kind].name))} aria-valuemin={0} aria-valuemax={100} aria-valuenow={dl.pct}>
-            <span>{downloadText(dl)}</span>
-            <i style={{ width: `${dl.pct}%` }} />
-            <button className="btn small" onClick={() => window.api.cancelDownload(info.template)}>{tr('Cancel')}</button>
-          </div>
+          <Download label={tr('Downloading {0}', tr(LABELS[value.kind].name))} text={downloadText(dl)} pct={dl.pct} waiting={halted(dl)} onCancel={() => window.api.cancelDownload(info.template)} />
         ) : (
           <button className="btn small" data-guide-download onClick={() => window.api.download(info.template).catch(onError)}>
             <DownloadSimpleIcon size={15} aria-hidden="true" />

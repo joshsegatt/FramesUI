@@ -2,7 +2,8 @@
 // página não para nada, e voltar mostra onde ele está. Todo número vem da pasta ou do que já ficou pronto.
 import { CheckIcon, FolderOpenIcon, WarningIcon } from '@phosphor-icons/react'
 import { useEffect, useState, type CSSProperties } from 'react'
-import { downloadText } from '../engine/speed.mjs'
+import { Download } from './cue/Download'
+import { downloadText, halted } from '../engine/speed.mjs'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { BatchFolder, BatchView, BatchWork, Downloading, EditInfo, ToolInfo, UpscaleInfo } from './frames'
 import { size } from './fit'
@@ -281,13 +282,7 @@ export function Batch({ upscaler, cutter, editor, downloads }: Props) {
                   <p className="muted">{tr('This tool did not come with the installed engine.')}</p>
                 ) : info.missing > 0 ? (
                   download ? (
-                    <div className="dl" role="progressbar" aria-label={tr('Downloading {0}', workName({ tool, factor }))} aria-valuemin={0} aria-valuemax={100} aria-valuenow={download.pct}>
-                      <span>{downloadText(download)}</span>
-                      <i style={{ width: `${download.pct}%` }} />
-                      <button className="btn small" onClick={() => void window.api.cancelDownload(info.template)}>
-                        {tr('Cancel')}
-                      </button>
-                    </div>
+                    <Download label={tr('Downloading {0}', workName({ tool, factor }))} text={downloadText(download)} pct={download.pct} waiting={halted(download)} onCancel={() => void window.api.cancelDownload(info.template)} />
                   ) : (
                     <button className="btn" onClick={() => quick(() => window.api.download(info.template, true))} data-batch-download>
                       {tr('Download the model · {0}', size(toGet ?? 0))}

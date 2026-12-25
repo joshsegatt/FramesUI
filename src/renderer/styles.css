@@ -2107,13 +2107,8 @@ input[type='checkbox']:checked {
   font-variant-numeric: tabular-nums;
   text-align: left;
 }
-.dl i {
+.dl .cue-run {
   grid-column: 1;
-  display: block;
-  height: 4px;
-  border-radius: 99px;
-  background: linear-gradient(90deg, #ff8a3d, var(--accent));
-  transition: width 0.3s var(--ease);
 }
 .dl .btn {
   grid-column: 2;
@@ -2339,6 +2334,23 @@ input[type='checkbox']:checked {
   color: var(--accent);
 }
 
+/* Primeira instalação e o modelo de vídeo: a cena do Cue sendo a barra, e embaixo o passo ou a medida. */
+.notice > .cue-run {
+  width: min(100%, 860px);
+  max-width: none;
+}
+.notice-load {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.notice-load .btn {
+  margin: 0;
+}
 /* Primeira instalação: o passo em andamento e quanto já foi. */
 .install-step {
   display: grid;
@@ -2349,9 +2361,6 @@ input[type='checkbox']:checked {
 .install-step b {
   font-size: 14px;
   font-weight: 600;
-}
-.install-step .bar {
-  position: static;
 }
 
 /* Tela de erro do motor: tentar de novo e copiar o diagnóstico lado a lado. */

@@ -1,0 +1,77 @@
+/* O Cue (Cue.tsx) e o carregamento em que ele vira a barra (Download.tsx, run.ts). Tudo é desenhado em canvas; aqui, só o lugar. */
+.cue {
+  position: relative;
+  flex: none;
+  cursor: pointer;
+}
+.cue > canvas {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  /* A sombra no chão some antes da beira do quadro. */
+  mask-image: radial-gradient(64% 56% at 50% 40%, #000 76%, transparent 96%);
+}
+.cue-face {
+  display: block;
+  flex: none;
+  mask-image: radial-gradient(72% 57% at 50% 40%, #000 84%, transparent 99%);
+}
+.cue-bite {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 8px;
+  transform-origin: 50% 100%;
+  clip-path: polygon(0 0, 100% 0, 100% 40%, 100% 100%, 0 100%, 0 40%);
+  transition: clip-path 0.2s;
+  pointer-events: none;
+}
+/* Nas mãos dele, a foto fica do tamanho da mordida e afunila até a boca. */
+.cue-bite[data-in] {
+  border-radius: 0;
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) 40%, 66% 100%, 34% 100%, var(--cut) 40%);
+}
+.cue-bite img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cue-crumb {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* O carregamento: o tubo embaixo e ele por cima, no mesmo quadro. */
+.cue-run {
+  position: relative;
+  width: 100%;
+  height: 250px;
+  pointer-events: none;
+}
+.cue-run[data-compact] {
+  height: 46px;
+}
+.cue-run > canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+}
+.cue-run-bar {
+  width: 100%;
+  height: 100%;
+}
+.cue-run-cue {
+  transform-origin: 50% 77.2%;
+}
+.cue-run > canvas {
+  transition: filter 0.5s;
+}
+/* Sem internet, a cor some junto com o ânimo. */
+.cue-run[data-waiting] > canvas {
+  filter: saturate(0.5) brightness(0.8);
+}

@@ -318,6 +318,11 @@ label.model-card:hover {
   transition: opacity 0.5s var(--ease);
   opacity: 0.8;
 }
+/* Com a placa gerando, a luz da caixa espera: ela custa meio núcleo e a placa tem o que fazer (medido em 2026-12-25). */
+.app[data-working] :is(.composer, .agent-composer):not(:focus-within)::before,
+.app[data-working] :is(.composer, .agent-composer):not(:focus-within)::after {
+  animation-play-state: paused;
+}
 :is(.composer, .agent-composer):focus-within::before {
   opacity: 1;
   animation-duration: 6s;

@@ -2117,5 +2117,6 @@
     "one": "Dieser Film hat {0} Einstellung. Was soll sich ändern?",
     "other": "Dieser Film hat {0} Einstellungen. Welche soll sich ändern?"
   },
-  "With this version, a shot still has to be filmed. Continue films only what is missing.": "Bei dieser Version fehlt noch eine Einstellung. „Weiter“ dreht nur, was fehlt."
+  "With this version, a shot still has to be filmed. Continue films only what is missing.": "Bei dieser Version fehlt noch eine Einstellung. „Weiter“ dreht nur, was fehlt.",
+  "Video model ready": "Videomodell bereit"
 }

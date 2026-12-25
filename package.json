@@ -27,6 +27,7 @@
     "verify:cli": "vite build && node scripts/verify-cli.mjs",
     "cli": "node src/cli/main.mjs",
     "verify:chat": "vite build && node scripts/verify-chat.mjs",
+    "verify:cue": "vite build && node scripts/verify-cue.mjs",
     "verify:agent": "vite build && node scripts/verify-agent.mjs",
     "verify:carousel": "vite build && node scripts/verify-carousel.mjs",
     "verify:delete": "vite build && node scripts/verify-delete.mjs",
@@ -69,7 +70,6 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
     "@xyflow/react": "^13.1.0",
     "electron": "^39.0.0",
@@ -174,7 +174,6 @@
     ]
   },
   "dependencies": {
-    "electron-updater": "^6.8.11",
-    "three": "^0.187.0"
+    "electron-updater": "^6.8.11"
   }
 }

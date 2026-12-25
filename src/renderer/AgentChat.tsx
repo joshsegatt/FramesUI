@@ -55,9 +55,8 @@ import { FilmCard, filmTalks, type FilmTalk } from './AgentFilm'
 import { docNow, loadFilm, mk, stopFilm, subscribe, workNow } from './film'
 import { Thumb } from './Gallery'
 import { plainText } from './richtext.mjs'
-import { CueFlat, type CueMood } from './CueFlat'
+import { Cue, CueFace, type CueMood } from './cue/Cue'
 // O Cue em 3D (three.js) só carrega quando a tela vazia do Agente aparece: o resto do app não paga o peso dele.
-const Cue3D = lazy(() => import('./Cue3D'))
 // O quadro traz o React Flow: só vem quando a conversa tem um filme.
 const Board = lazy(() => import('./Board').then(m => ({ default: m.Board })))
 import portrait from './assets/styles/editorial.jpg'
@@ -337,6 +336,8 @@ interface Props {
   history?: Entry[]
   /** Foto do PC para o agente trabalhar nela: entra no Histórico e fica aberta aqui. */
   onPhoto: (file: File) => void
+  /** A foto que acabou de chegar: na tela vazia, o Cue a come. */
+  snack?: { url: string; at: number } | null
   /** O Histórico de agora, também com esta página fechada: um filme leva minutos. */
   historyNow: () => Entry[]
   /** O modelo do elenco e do storyboard. */
@@ -348,6 +349,11 @@ interface Props {
 }
 
 const boardSrc = (file: string) => `frames://output/${encodeURIComponent(file)}`
+const lowWindow = matchMedia('(max-height: 780px)')
+const watchLow = (changed: () => void) => {
+  lowWindow.addEventListener('change', changed)
+  return () => lowWindow.removeEventListener('change', changed)
+}
 const glide = (el: HTMLElement) => el.scrollTo({ top: el.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 
 /** Planos que a pessoa mandou parar no meio. Fora do componente: a página fecha quando a pessoa abre um resultado e o plano segue. */
@@ -391,7 +397,7 @@ export function liveTurns(all: AgentTurn[], ev: AgentLive): AgentTurn[] {
   })
 }
 
-export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow, goBack, openCarousel, memory, setMemory, chats, onOpenChat, onNewChat, onDeleteChat, chatId, setError, asleep = false, history = [], onPhoto, historyNow, klein, onDownloadKlein, onStudio, onCloud }: Props) {
+export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow, goBack, openCarousel, memory, setMemory, chats, onOpenChat, onNewChat, onDeleteChat, chatId, setError, asleep = false, history = [], onPhoto, snack = null, historyNow, klein, onDownloadKlein, onStudio, onCloud }: Props) {
   const [text, setWords] = useState(draft)
   const setText = (words: string) => {
     draft = words
@@ -430,6 +436,8 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   const field = useRef<HTMLTextAreaElement>(null)
   /** A conversa segue o fim só se a pessoa estava no fim (rolar para cima e ler não é interrompido). */
   const stick = useRef(true)
+  /** Janela baixa: o Cue diminui, para a caixa de texto e os cartões aparecerem inteiros. */
+  const low = useSyncExternalStore(watchLow, () => lowWindow.matches)
   const lastTop = useRef(0)
   const busy = turns.some(t => t.state === 'thinking' || t.reviewing)
   const running = turns.some(t => t.state === 'running')
@@ -486,7 +494,8 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     const el = log.current
     if (!el) return
     const follow = () => {
-      if (stick.current) glide(el)
+      // Sem conversa ainda, a página começa do começo: o fim é só o que não coube.
+      if (stick.current && el.querySelector('.agent-turn, .agent-person')) glide(el)
     }
     follow()
     // O texto que se escreve e as miniaturas que chegam mudam a altura depois do desenho.
@@ -1288,9 +1297,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
       >
         {!turns.length && (
           <li className="agent-empty">
-            <Suspense fallback={<CueFlat mood={asleep ? 'asleep' : focused ? 'listening' : 'idle'} size={160} watch={field} typed={text.length} className="agent-cue" />}>
-              <Cue3D mood={asleep ? 'asleep' : focused ? 'listening' : 'idle'} size={160} watch={field} typed={text.length} className="agent-cue" />
-            </Suspense>
+            <Cue mood={asleep ? 'asleep' : focused ? 'listening' : 'idle'} watch={field} typed={text.length} photo={snack} size={low ? 220 : 280} hello />
             <h2>{open ? tr('What should we do with this image?') : tr('What shall we create?')}</h2>
             <p>{tr('I’m Cue. Describe the idea and I’ll prepare a plan for your approval.')}</p>
             {composer}
@@ -1375,7 +1382,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
           return (
             <li key={t.id} className="agent-turn" data-state={t.state ?? 'answered'} data-last={t.id === latest?.id || undefined} aria-busy={live || t.reviewing || undefined}>
               <span className="agent-avatar" data-busy={live || t.state === 'running' || t.reviewing || undefined}>
-                <CueFlat mood={turnMood(t, t.id === latest?.id, focused, asleep)} size={28} beat={t.results?.filter(Boolean).length ?? 0} watch={field} typed={text.length} />
+                <CueFace mood={turnMood(t, t.id === latest?.id, focused, asleep)} live={t.id === latest?.id} watch={field} typed={text.length} />
               </span>
               <div className="agent-body">
                 <span className="agent-name">{NAME}</span>

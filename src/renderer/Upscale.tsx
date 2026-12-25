@@ -2,7 +2,8 @@
 import { ArrowsOutSimple } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type UIEvent } from 'react'
 import { size } from './fit'
-import { downloadText } from '../engine/speed.mjs'
+import { Download } from './cue/Download'
+import { downloadText, halted } from '../engine/speed.mjs'
 import { tr } from '../i18n.mjs'
 import type { Downloading, UpscaleInfo } from './frames.d.ts'
 
@@ -53,13 +54,7 @@ export function UpscaleButton({ width, height, info, downloads, onPick, onDownlo
           <>
             <p>{tr('The first time, FramesUI downloads the model that upscales: {0}.', size(tool.size))}</p>
             {download ? (
-              <div className="dl" role="progressbar" aria-label={tr('Downloading the upscale model')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={download.pct}>
-                <span>
-                  {downloadText(download)}
-                </span>
-                <i style={{ width: `${download.pct}%` }} />
-                <button className="btn small" onClick={() => onCancelDownload(tool.template)}>{tr('Cancel')}</button>
-              </div>
+              <Download label={tr('Downloading the upscale model')} text={downloadText(download)} pct={download.pct} waiting={halted(download)} onCancel={() => onCancelDownload(tool.template)} />
             ) : (
               <button className="btn small" onClick={() => onDownload(tool.template)}>{tr('Download {0}', size(tool.size))}</button>
             )}

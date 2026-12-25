@@ -4,7 +4,7 @@ description: Ask Cue, the FramesUI agent, in your own words. Cue looks at your i
 
 # Agent
 
-The **Agent**, called **Cue**, turns a request in your own words into steps in FramesUI. Its mascot, made from the FramesUI mark, follows your mouse, blinks, thinks while the plan is written, works while the steps run and is happy (or sorry) at the end; click it and it hops. For example: "make it night, then remove the background", or "a red fox in the snow, 4 options". It plans with a text model on your computer, shows you the plan, and runs it only when you click. When it's done, it looks at the result and tells you how it came out.
+The **Agent**, called **Cue**, turns a request in your own words into steps in FramesUI. Cue is also its mascot: a little glass TV that follows your mouse, blinks, thinks while the plan is written and is happy (or sorry) at the end; click it and it hops, or drop a photo into an empty chat and it eats it (the photo opens in the chat right away). For example: "make it night, then remove the background", or "a red fox in the snow, 4 options". It plans with a text model on your computer, shows you the plan, and runs it only when you click. When it's done, it looks at the result and tells you how it came out.
 
 ## How to do it
 
