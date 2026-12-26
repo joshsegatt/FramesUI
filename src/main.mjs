@@ -1958,7 +1958,7 @@ createAction(
       file: f.filename,
       prompt: styled(text) || t.title,
       ...(sent !== text ? { english: styled(sent) } : {}),
-      seed,
+      seed: spec.controls.some(c => c.kind === 'seed') ? seed : 0,
       steps: Number(firstValue(prompt, ['steps']) ?? 0) || 0,
       cfg: Number(firstValue(prompt, ['cfg']) ?? 0) || 0,
       width,
@@ -2278,7 +2278,7 @@ async function uploadVideo(bytes, cut = Infinity) {
   const info = mp4Info(bytes)
   if (!info) throw new Error(tr('Use an MP4 or MOV video.'))
   const fits = Math.floor(os.totalmem() / 6 / (info.width * info.height * 12 * 30))
-  if (Math.min(info.seconds, cut) > Math.max(1, fits)) throw new Error(tr("This video does not fit in this PC's memory. At this size, use up to {0} seconds.", Math.max(1, fits)))
+  if (Math.min(info.seconds, cut) > Math.max(1, fits)) throw new Error(tr("This video does not fit in this PC's memory. At this size, the limit is {0} s.", Math.max(1, fits)))
   const form = new FormData()
   form.append('image', new Blob([Buffer.from(bytes)]), `frames_video_${Date.now()}_${randomUUID().slice(0, 6)}.mp4`)
   const res = await fetch(`${engine.url}/upload/image`, { method: 'POST', body: form })

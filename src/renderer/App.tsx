@@ -255,6 +255,9 @@ function shareProps(run: Run | undefined) {
   return share ? { 'data-share': '', style: { '--total': share.total.toFixed(3), '--now': share.now.toFixed(3) } as CSSProperties } : {}
 }
 
+/** Feito de um vídeo de entrada (fluxo pronto sem seed): refazer daria o mesmo resultado, então não há Variação. */
+const fromClip = (e: Entry) => e.params?.kind === 'app' && Object.keys(e.params.request.images ?? {}).some(k => k.startsWith('video:'))
+
 export function App() {
   const [boot, setBoot] = useState<BootInfo | null>(null)
   const [bootError, setBootError] = useState('')
@@ -1577,6 +1580,7 @@ export function App() {
     // O vídeo é conferido no processo principal: o navegador não abre todos os que o motor abre (HEVC de celular).
     const got = id.startsWith('video:') ? { url: URL.createObjectURL(file), bytes: new Uint8Array(await file.arrayBuffer()), name: file.name } : await readPhoto(file)
     if (!got) return
+    setError('')
     const old = appImages[id]
     if (old?.bytes) URL.revokeObjectURL(old.url)
     setAppImages(list => ({ ...list, [id]: got }))
@@ -3273,7 +3277,7 @@ export function App() {
                             {tr('Variation')}
                           </button>
                         )}
-                        {!current.tool && (
+                        {!current.tool && !fromClip(current) && (
                           <button className="btn small" onClick={() => generate(current)} disabled={!current.params} title={current.params ? tr('Generates again with everything the same and a new seed') : tr('Old result: no saved settings')}>
                             <Icon size={15}>{icons.dice}</Icon>
                             {tr('Variation')}
@@ -3447,7 +3451,9 @@ export function App() {
                     : editOpen
                     ? editing!.strokes.length ? tr('Only what you painted changes') : tr('Paint the place if you want; without paint, the whole image can change')
                     : appActive && !appHas('text')
-                    ? tr('This workflow does not use text: choose the image in the panel and generate')
+                    ? appHas('video')
+                      ? tr('This workflow does not use text: choose the video in the panel and generate')
+                      : tr('This workflow does not use text: choose the image in the panel and generate')
                     : idle && (getLang() === 'en' || anyLanguage)
                     ? ''
                     : chosenStyle && !idle
