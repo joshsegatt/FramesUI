@@ -16,6 +16,8 @@ const fail = (ok, text) => {
 }
 const ID = 'ComfyUI-Custom-Scripts'
 const ext = /** @type {import('../src/engine/extensions.mjs').Extension} */ (EXTENSIONS.find(e => e.id === ID))
+const ACN = 'ComfyUI-Advanced-ControlNet'
+const acn = /** @type {import('../src/engine/extensions.mjs').Extension} */ (EXTENSIONS.find(e => e.id === ACN))
 const real = framesHome()
 const home = `${real}-packs`
 const from = enginePaths(real, 'frames')
@@ -46,7 +48,7 @@ try {
   await waitFor('a página de novo', '!window.before && !!document.querySelector(".nav-item")', 30)
   const row = `document.getElementById('ext-${ID}')`
   const press = (/** @type {string} */ scope, /** @type {string} */ text) => js(`[...${scope}.querySelectorAll('.btn')].find(b => b.innerText === ${JSON.stringify(text)}).click()`)
-  const state = (/** @type {string} */ text, seconds = 120) => waitFor(`extensão "${text}"`, `${row}?.querySelector('.ext-state')?.innerText === '${text}' && !${row}.querySelector('.ext-step')`, seconds)
+  const state = (/** @type {string} */ text, seconds = 120, at = row) => waitFor(`extensão "${text}"`, `${at}?.querySelector('.ext-state')?.innerText === '${text}' && !${at}.querySelector('.ext-step')`, seconds)
   const loaded = () => js(`window.api.catalog().then(c => Object.keys(c).filter(n => n.endsWith('|pysssss')).sort())`)
   const run = (/** @type {Record<string, unknown>} */ graph) => js(`window.api.runFlow(${JSON.stringify(graph)}, { run: 'p' + Math.random() })`)
   const node = (/** @type {string} */ type, inputs = {}) => ({ class_type: `${type}|pysssss`, inputs })
@@ -146,7 +148,35 @@ try {
   fail(!existsSync(path.join(data, 'fora.txt')), 'O nó recusado gravou o arquivo.')
   console.log('nó recusado: marcado, e o resto rodou')
 
-  // Os 8 idiomas na janela mínima: nada cortado no cartão da extensão.
+  // A Advanced ControlNet por cima, com a outra ligada: os nós dela, os que rodam sem modelo e a leitura de uma pasta.
+  const acnRow = `document.getElementById('ext-${ACN}')`
+  const acnLoaded = () => js(`window.api.catalog().then(c => Object.entries(c).filter(([, n]) => String(n.python_module).endsWith('${ACN}')).map(([k]) => k).sort())`)
+  await js('document.querySelector(".nav-item:has([data-icon=settings])").click()')
+  await openList()
+  await press(acnRow, 'Instalar')
+  await waitFor('aviso', `!!${acnRow}.querySelector('.ext-confirm')`, 5)
+  await press(`${acnRow}.querySelector('.ext-confirm')`, 'Instalar mesmo assim')
+  await state('Ligada', 120, acnRow)
+  await js(`${acnRow}.scrollIntoView({ block: 'center' })`)
+  await sleep(500)
+  await shot('packs-6-controlnet')
+  fail(JSON.stringify(await acnLoaded()) === JSON.stringify([...acn.nodes].sort()), `Os nós da Advanced ControlNet não são os da lista: ${await acnLoaded()}`)
+  fail((await loaded()).length === ext.nodes.length && pip('freeze') === libs, 'A segunda extensão mexeu na primeira ou nas bibliotecas.')
+  const pics = path.join(home, 'fotos')
+  mkdirSync(pics)
+  for (const n of ['a', 'b']) cpSync('build/icon.png', path.join(pics, `${n}.png`))
+  const two = await run({
+    1: { class_type: 'ACN_ScaledSoftControlNetWeights', inputs: { base_multiplier: 0.825, uncond_multiplier: 1 } },
+    2: { class_type: 'LatentKeyframeTiming', inputs: { batch_index_from: 0, batch_index_to_excl: 4, strength_from: 1, strength_to: 0, interpolation: 'linear' } },
+    3: { class_type: 'TimestepKeyframe', inputs: { start_percent: 0, strength: 1, cn_weights: ['1', 0], latent_keyframe: ['2', 0], null_latent_kf_strength: 0, inherit_missing: true, guarantee_steps: 1 } },
+    4: see('3'),
+    5: { class_type: 'LoadImagesFromDirectory', inputs: { directory: pics, image_load_cap: 0, start_index: 0 } },
+    6: see('5', 2)
+  })
+  fail(two.ok && !Object.keys(two.nodeErrors ?? {}).length && /TimestepKeyframeGroup/.test(two.texts[4]?.[0]) && two.texts[6]?.[0] === '2', `Os nós da Advanced ControlNet falharam: ${JSON.stringify(two).slice(0, 600)}`)
+  console.log('Advanced ControlNet:', acn.nodes.length, 'nós, os da lista; pesos, quadros-chave e pasta de imagens ok; bibliotecas iguais')
+
+  // Os 8 idiomas na janela mínima: nada cortado nos cartões das duas.
   await js('document.querySelector(".nav-item:has([data-icon=settings])").click()')
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 1120, height: 700, deviceScaleFactor: 1, mobile: false })
   for (const to of Object.keys(LANGS)) {
@@ -155,7 +185,7 @@ try {
     await lang(to)
     await openList()
     await sleep(250)
-    const cut = await js(`[...${row}.querySelectorAll('*')].filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline').map(e => e.className + ': ' + e.innerText.slice(0, 40))`)
+    const cut = await js(`[${row}, ${acnRow}].flatMap(r => [...r.querySelectorAll('*')]).filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline').map(e => e.className + ': ' + e.innerText.slice(0, 40))`)
     fail(!cut.length && (await js('document.documentElement.scrollWidth <= innerWidth')), `${to}: texto cortado (${cut})`)
     if (to === 'ru' || to === 'ja') await shot(`packs-4-${to}`)
   }
@@ -165,6 +195,12 @@ try {
   await app.cdp('Emulation.clearDeviceMetricsOverride')
   await openList()
   console.log('8 idiomas: nada cortado')
+
+  await press(acnRow, 'Remover')
+  await waitFor('aviso de remover', `!!${acnRow}.querySelector('.ext-confirm')`, 5)
+  await press(`${acnRow}.querySelector('.ext-confirm')`, 'Remover')
+  await state('Não instalada', 120, acnRow)
+  fail(!existsSync(path.join(data, 'custom_nodes', ACN)) && pip('freeze') === libs && !(await acnLoaded()).length && (await loaded()).length === ext.nodes.length, 'Remover a Advanced ControlNet mexeu em mais do que ela.')
 
   await press(row, 'Desligar')
   await state('Desligada')
