@@ -7,9 +7,9 @@ const use = (/** @type {string} */ f) => licenseOf(f)?.use ?? null
 test('licença pelo nome do arquivo: só o que foi lido, em toda precisão', () => {
   for (const f of ['z_image_turbo_int8_convrot.safetensors', 'z_image_turbo_nvfp4.safetensors', 'flux-2-klein-4b-fp8.safetensors', 'wan2.2_ti2v_5B_fp16.safetensors', 'wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors', 'qwen_image_2512_fp8_e4m3fn.safetensors', 'qwen_image_edit_2511_int8_convrot.safetensors', 'seedvr2_3b_int8_convrot.safetensors']) assert.equal(use(f), 'free', f)
   for (const f of ['anima-base-v1.0.safetensors', 'qwen_image_2.1_turbo_int8_convrot.safetensors', 'flux1-dev-fp8.safetensors', 'flux1-krea-dev_fp8_scaled.safetensors', 'flux-2-klein-9b-fp8.safetensors', 'flux2_dev_fp8mixed.safetensors', 'flux1-dev-Q4_K_S.gguf']) assert.equal(use(f), 'none', f)
-  for (const f of ['ltx-2.3-22b-dev-fp8.safetensors', 'krea2_turbo_int8_convrot.safetensors', 'sub/ltx-2.3-22b-dev-fp8.safetensors']) assert.equal(use(f), 'limited', f)
+  for (const f of ['ltx-2.3-22b-dev-fp8.safetensors', 'ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors', 'ltx-2-19b-dev.safetensors', 'krea2_turbo_int8_convrot.safetensors', 'sub/ltx-2.3-22b-dev-fp8.safetensors']) assert.equal(use(f), 'limited', f)
   // Sem leitura, sem selo: de terceiro, parecido ou desconhecido.
-  for (const f of ['juggernautXL_v8Rundiffusion.safetensors', 'z_image_turbo_meu_estilo_fp8.safetensors', 'mage_flow_edit_turbo_int8_convrot.safetensors', 'animagine-xl.safetensors', '']) assert.equal(use(f), null, f)
+  for (const f of ['juggernautXL_v8Rundiffusion.safetensors', 'z_image_turbo_meu_estilo_fp8.safetensors', 'mage_flow_edit_turbo_int8_convrot.safetensors', 'animagine-xl.safetensors', 'ltx-video-2b-v0.9.5.safetensors', '']) assert.equal(use(f), null, f)
 })
 
 test('licença de um fluxo: a que mais limita entre os arquivos', () => {

@@ -17,7 +17,8 @@ const UNDER_1M = { use: 'limited', short: msg('Commercial use with limits'), tex
 // O que limita vale também para o que foi feito em cima do modelo: basta o nome começar assim.
 /** @type {[RegExp, License][]} */
 const LIMITS = [
-  [/^ltx-?(2|video-2)/, UNDER_10M],
+  // LTX-2, 2.3 (LICENSE-2) e 2.5 (LICENSE-2_x): o mesmo limite. O LTX-Video de antes (ltx-video-2b) tem outra licença, uma por versão.
+  [/^ltx-?2([-_.]|$)/, UNDER_10M],
   [/^krea-?_?2/, UNDER_1M],
   [/^anima[-_]/, NONE],
   [/^qwen[-_]image[-_]2\.1/, NONE],
