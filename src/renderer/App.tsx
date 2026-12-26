@@ -1359,7 +1359,7 @@ export function App() {
   }
 
   // Devolve à tela todas as configurações de um resultado (inclusive a seed que saiu).
-  function useSettings(entry: Pick<Entry, 'prompt' | 'seed' | 'params' | 'startImage'>) {
+  function useSettings(entry: Pick<Entry, 'prompt' | 'seed' | 'params' | 'startImage'>, now = translate) {
     const p: SavedParams | undefined = entry.params
     setSeed(String(entry.seed))
     // As fotos de antes saem: um resultado sem referências volta a gerar com o modelo dele, e um com referências traz as suas.
@@ -1406,12 +1406,12 @@ export function App() {
       putLoras(r.template ? TPL + r.template : r.model, r.loras ?? (r.lora ? [r.lora] : []))
       // A chave Melhorar o prompt volta como estava no resultado: sem ela, o mesmo seed sai com outro texto.
       const enhance = savedEnhance(r)
-      if (enhance !== null && enhance !== translate.enhance) {
+      if (enhance !== null && enhance !== now.enhance) {
         setTranslate(t => ({ ...t, enhance }))
         window.api.setEnhance(enhance).catch(err => setError(message(err)))
       }
       // Melhor resultado também: com ele, a mesma seed dá as mesmas opções e a mesma escolhida.
-      if (!!r.best !== translate.best && translate.sees) {
+      if (!!r.best !== now.best && now.sees) {
         const best = !!r.best
         setTranslate(t => ({ ...t, best }))
         window.api.setBest(best).catch(err => setError(message(err)))
@@ -1446,12 +1446,15 @@ export function App() {
       safe: true,
     })
     if (!yes) return
+    // O link que abriu o app chega antes das chaves guardadas: sem as de agora, Melhorar o prompt e Melhor resultado ficariam ligados.
+    const now = await window.api.translator().catch(() => translate)
+    setTranslate(now)
     const { prompt, style, seed, ...request } = r
     useSettings({
       prompt,
       seed,
       params: { kind: 'image', request: { ...request, model: '', template: found.name, seed, prompt, loras: [], enhance: false, best: false }, ui: { prompt, style } },
-    })
+    }, now)
   }
 
   function copyLink(link: string) {
