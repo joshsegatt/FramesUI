@@ -65,7 +65,7 @@ import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
 import { BRAIN_INFO, brainGraph, EYES, looksForeign, makePlan, MAX_CHATS, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
 import { extraModelDirs, fileObjective } from './engine/models.mjs'
-import { framePrompt, encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
+import { frameOf, framePrompt, encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
 import { cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts } from './engine/montage.mjs'
 import { canEdit, framesNodes, withFramesCrop } from './engine/framesnodes.mjs'
 import os from 'node:os'
@@ -2367,7 +2367,7 @@ createAction(
     if (!from || from.kind !== 'video' || !existsSync(outputFile(from.file))) throw new Error(tr('That video is no longer in the history.'))
     // Prévia, não resultado: este quadro não vai ao Histórico.
     const still = await job.run({ ...framePrompt(from.file), save: { class_type: 'PreviewImage', inputs: { images: ['last', 0] } } })
-    const frame = still.outputs[0]?.bytes
+    const frame = frameOf(still.outputs)
     if (!frame) throw new Error(tr('The engine finished without returning an image.'))
     const [w, h] = pngSize(frame)
     const next = await wanVideo({ prompt: input.prompt, seconds: input.seconds }, job, { image: await uploadImage(frame, 'frames_inicio', 200), size: extendSize(w, h) })

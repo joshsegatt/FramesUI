@@ -293,3 +293,9 @@ export function encodeGif(frames, delays, o = {}) {
   parts.push(Uint8Array.from([0x3b]))
   return Buffer.concat(parts)
 }
+
+/**
+ * O quadro que o framePrompt devolveu. Não é o primeiro da lista: o LoadVideo do motor também devolve uma prévia, vazia e antes dele.
+ * @template {{ node: string, bytes: Uint8Array }} T @param {T[]} outputs
+ */
+export const frameOf = outputs => outputs.find(o => o.node === 'save' && o.bytes.length)?.bytes

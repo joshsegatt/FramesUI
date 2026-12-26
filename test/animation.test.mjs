@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { encodeGif, framePrompt, gifTiming, loopPrompt, loopSize, lzw, palette, videoSeconds } from '../src/engine/animation.mjs'
+import { encodeGif, frameOf, framePrompt, gifTiming, loopPrompt, loopSize, lzw, palette, videoSeconds } from '../src/engine/animation.mjs'
 
 /** Decodificador mínimo de GIF, só para o teste: devolve tamanho, repetição, tempos e os pixels RGB de cada quadro. */
 function decodeGif(buf) {
@@ -180,4 +180,12 @@ test('último quadro: só o fim do vídeo é aberto, e o quadro sai sem mudar de
   assert.equal(g.tail.inputs.start_time, -2)
   assert.deepEqual(g.parts.inputs.video, ['tail', 0], 'os quadros saem do pedaço, não do vídeo inteiro')
   assert.deepEqual(Object.values(g).map(n => n.class_type), ['LoadVideo', 'Video Slice', 'GetVideoComponents', 'ImageFromBatch', 'SaveImage'])
+})
+
+test('último quadro: a prévia vazia do LoadVideo, que vem antes, não é o quadro', () => {
+  const png = new Uint8Array([0x89, 0x50])
+  const preview = { node: 'video', bytes: new Uint8Array(0) }
+  assert.equal(frameOf([preview, { node: 'save', bytes: png }]), png)
+  assert.equal(frameOf([{ node: 'save', bytes: png }, preview]), png)
+  assert.equal(frameOf([preview]), undefined)
 })
