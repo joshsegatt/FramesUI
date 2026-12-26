@@ -940,7 +940,7 @@ declare global {
       /** Atualização do app: baixando ou pronta para instalar ao reiniciar. */
       onUpdate(cb: (u: UpdateState | null) => void): Unsubscribe
       /** O que impede a primeira instalação (falta de espaço bloqueia; placa sem suporte deixa seguir). */
-      preflight(): Promise<{ kind: 'disk' | 'gpu'; text: string }[]>
+      preflight(): Promise<{ kind: 'disk' | 'gpu' | 'driver'; text: string }[]>
       /** Copia o diagnóstico para a área de transferência (sem a pasta nem o nome do usuário) e devolve o texto. */
       diagnostics(): Promise<string>
       updateState(): Promise<UpdateState | null>

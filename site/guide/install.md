@@ -9,7 +9,7 @@ FramesUI installs like any app on Windows, and on Linux as an AppImage or a .deb
 ## What you need
 
 - **Windows 10 or 11**, 64-bit, or **Linux** on a 64-bit PC (see [Linux](#linux) below).
-- A graphics card: **NVIDIA** GeForce RTX or GTX, or **AMD** Radeon RX 7000 or 9000.
+- A graphics card: **NVIDIA** GeForce RTX or GTX, or **AMD** Radeon RX 7000 or 9000. On NVIDIA, the driver must be version 580 or newer (525 for the GTX 900 and 1000 series). We have not been able to test on a GTX 900 or 1000 yet.
 - About **25 GB of free space**. The engine takes close to 10 GB, and each image model takes 5 to 20 GB more.
 
 You do not need Python, Git or anything else. FramesUI brings what it uses.

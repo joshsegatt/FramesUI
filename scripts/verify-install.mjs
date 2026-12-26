@@ -4,7 +4,8 @@
 //    quatro passos, e a cena entra na moldura do Início;
 // 2. a tela, com os passos mandados pelo canal de verdade e o motor segurado: download, internet parada, gravação no disco, atualização, o
 //    fim medido contra a moldura, os 8 idiomas em três tamanhos sem nada se bater, sem WebGL e com movimento reduzido.
-// Uso: npm run verify:install [-- --only real|tela] [-- --download]
+// 0. o aviso de driver da NVIDIA velho, antes de baixar qualquer coisa: a mensagem e os dois botões, nos 8 idiomas na janela mínima.
+// Uso: npm run verify:install [-- --only aviso|real|tela] [-- --download]
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths, engineKind, framesHome } from '../src/engine/install.mjs'
@@ -43,7 +44,36 @@ const frameBox = `(() => { const b = document.querySelector('.app[data-home] .op
 mkdirSync('.verify', { recursive: true })
 clean()
 try {
-  if (only !== 'tela') {
+  if (!only || only === 'aviso') {
+    Object.assign(process.env, { FRAMES_HOME: home, FRAMES_LANG: '', FRAMES_TEST_PREFLIGHT: 'driver' })
+    app = await launch()
+    delete process.env.FRAMES_TEST_PREFLIGHT
+    for (const l of LANGS) {
+      await js(`window.api.setLang('${l}')`)
+      await js(`setTimeout(() => location.reload(), 20)`)
+      await sleep(1500)
+      await size(1120, 700)
+      await app.waitFor(`${l}: aviso do driver`, `document.querySelectorAll('.notice .notice-actions .btn').length === 2`, 20)
+      await sleep(300)
+      const T = l === 'en' ? {} : JSON.parse(readFileSync(`src/locales/${l}.json`, 'utf8'))
+      const title = 'Update your graphics card driver'
+      const text = await js(`document.querySelector('.notice').innerText`)
+      check(text.includes(T[title] ?? title) && text.includes('566.36') && text.includes('580'), `${l}: diz a versão que tem e a que precisa`)
+      const bad = await js(SCAN)
+      check(!bad.length, `${l}: nada se bate`, bad.join(' | '))
+      check(await js(`document.querySelector('.foot').getBoundingClientRect().right <= document.querySelector('.top-end > .reading').getBoundingClientRect().left && document.querySelector('.foot-vram').getBoundingClientRect().right <= document.querySelector('.foot').getBoundingClientRect().right + 1`), `${l}: o estado no topo não encosta na Fila`)
+      if (l === 'pt-BR' || l === 'de') await app.shot(`instala-driver-${l}`)
+    }
+    await js(`document.querySelector('.notice-actions .btn').click()`)
+    await app.waitFor('Tentar de novo confere outra vez', `document.querySelectorAll('.notice .notice-actions .btn').length === 2`, 10)
+    check(!existsSync(enginePaths(home, kind).engine), 'nada foi baixado')
+    app.close()
+    app = null
+    await sleep(3000)
+    clean()
+  }
+
+  if (!only || only === 'real') {
     mkdirSync(path.join(home, 'cache'), { recursive: true })
     const cache = path.join(real, 'cache', 'uv')
     if (existsSync(cache)) symlinkSync(cache, links[0], 'junction')
@@ -86,7 +116,7 @@ try {
     clean()
   }
 
-  if (only !== 'real') {
+  if (!only || only === 'tela') {
     const { data, engine } = enginePaths(home, kind)
     for (const d of ['output', 'input', 'models']) mkdirSync(path.join(data, d), { recursive: true })
     symlinkSync(enginePaths(real, kind).engine, engine, 'junction')

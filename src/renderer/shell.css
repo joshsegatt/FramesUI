@@ -309,6 +309,13 @@ button.reading {
 .foot-vram {
   flex: none;
 }
+/* Sem a placa ao lado (instalando, ligando, parado no aviso), o estado encurta antes de encostar na Fila. */
+.foot-vram:only-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 @container top-end (width < 440px) {
   .foot-gpu + .foot-vram {
     display: none;

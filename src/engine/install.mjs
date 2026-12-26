@@ -181,6 +181,17 @@ const AMD_TARGETS = [
   [/RX 7600/i, 'gfx1102'],
 ]
 
+const NVIDIA = /nvidia|geforce|rtx|gtx/i
+// Maxwell, Pascal e Volta (GTX 745 a 1080 Ti, GT 10xx, MX1xx a MX350, TITAN X a V, Quadro M/P/GV): o CUDA 13 deixou de rodar nelas. A GTX 16 é
+// Turing e segue no novo. No Linux o lspci às vezes só diz o chip (GM, GP, GV).
+const NVIDIA_OLD = /GTX (TITAN X|7[45]\d|9\d\d|10\d\d)|GT 10\d\d|TITAN (X|V)|MX ?(1[1-5]0|2[35]0|3[1-5]0)|Quadro (M|P|GP|GV)\d|Tesla (M|P|V)\d|\bG[MPV]\d{3}/i
+/**
+ * O PyTorch da NVIDIA para estas placas e o driver mais antigo que ele aceita (notas do CUDA 13.0: 13.x pede 580, 12.x pede 525).
+ * Com uma placa nova no PC, vale a nova: o cu126 não roda na RTX 50.
+ * @param {string[]} gpuNames
+ */
+export const cudaFor = gpuNames => (gpuNames.filter(n => NVIDIA.test(n)).every(n => NVIDIA_OLD.test(n)) ? { index: 'cu126', driver: 525 } : { index: 'cu130', driver: 580 })
+
 /**
  * Argumentos do `pip install` do PyTorch certo para a placa.
  * NVIDIA ganha quando há as duas (notebook com vídeo integrado AMD). AMD no Linux: o ROCm oficial do PyTorch (o caminho
@@ -189,8 +200,8 @@ const AMD_TARGETS = [
  */
 export function torchArgs(gpuNames, platform = process.platform) {
   const names = gpuNames.join(' | ')
-  if (/nvidia|geforce|rtx|gtx/i.test(names)) {
-    return ['torch', 'torchvision', 'torchaudio', '--extra-index-url', 'https://download.pytorch.org/whl/cu130']
+  if (NVIDIA.test(names)) {
+    return ['torch', 'torchvision', 'torchaudio', '--extra-index-url', `https://download.pytorch.org/whl/${cudaFor(gpuNames).index}`]
   }
   if (/amd|radeon/i.test(names) && platform !== 'win32') return ['torch', 'torchvision', 'torchaudio', '--index-url', 'https://download.pytorch.org/whl/rocm7.2']
   if (/amd|radeon/i.test(names)) {
@@ -213,18 +224,19 @@ export const NEED_GB = 25
 /**
  * O que impede ou atrapalha a primeira instalação, antes de baixar qualquer coisa.
  * disk: falta espaço (bloqueia). gpu: placa sem suporte (dá para seguir, mas roda no processador, muito devagar).
- * @param {{ freeBytes: number, drive: string, gpus: string[] }} pc
- * @returns {{ kind: 'disk' | 'gpu', text: string }[]}
+ * driver: o da NVIDIA é velho demais para o PyTorch da placa (o motor não liga; dá para seguir e atualizar depois).
+ * @param {{ freeBytes: number, drive: string, gpus: string[], driver?: string }} pc driver: versão lida do nvidia-smi, vazia se não deu para ler
+ * @returns {{ kind: 'disk' | 'gpu' | 'driver', text: string }[]}
  */
-export function checkSetup({ freeBytes, drive, gpus }) {
-  /** @type {{ kind: 'disk' | 'gpu', text: string }[]} */
+export function checkSetup({ freeBytes, drive, gpus, driver = '' }) {
+  /** @type {{ kind: 'disk' | 'gpu' | 'driver', text: string }[]} */
   const problems = []
   const freeGb = Math.floor(freeBytes / 2 ** 30)
   if (freeGb < NEED_GB) {
     problems.push({ kind: 'disk', text: tr('The installation needs about {0} GB free and drive {1} has {2} GB. Free up space (or connect another drive) and try again.', NEED_GB, drive, freeGb) })
   }
   const names = gpus.join(' | ')
-  const nvidia = /nvidia|geforce|rtx|gtx/i.test(names)
+  const nvidia = NVIDIA.test(names)
   const amd = AMD_TARGETS.some(([re]) => re.test(names))
   if (!nvidia && !amd) {
     const which = gpus.length ? gpus.join(', ') : tr('no graphics card found')
@@ -232,6 +244,10 @@ export function checkSetup({ freeBytes, drive, gpus }) {
       kind: 'gpu',
       text: tr('Unsupported graphics card ({0}). FramesUI needs an NVIDIA card (GeForce RTX or GTX) or an AMD Radeon RX 7000 or 9000. Without one, the engine runs on the processor: it works, but takes minutes per image.', which),
     })
+  }
+  const least = cudaFor(gpus).driver
+  if (nvidia && parseInt(driver) < least) {
+    problems.push({ kind: 'driver', text: tr('The NVIDIA driver on this computer is version {0}, and the engine needs {1} or newer. Update it in the NVIDIA app or at nvidia.com/drivers, restart the computer and try again.', driver, least) })
   }
   return problems
 }
@@ -252,7 +268,17 @@ export function preflight(home) {
   } catch {
     // sem PowerShell ou WMI: trata como placa não identificada (o aviso deixa seguir)
   }
-  return checkSetup({ freeBytes: s.bavail * s.bsize, drive, gpus })
+  return checkSetup({ freeBytes: s.bavail * s.bsize, drive, gpus, driver: gpus.some(n => NVIDIA.test(n)) ? nvidiaDriver() : '' })
+}
+
+/** Versão do driver da NVIDIA (o nvidia-smi vem com ele), ou vazia se não deu para ler. */
+function nvidiaDriver() {
+  try {
+    const out = execFileSync('nvidia-smi', ['--query-gpu=driver_version', '--format=csv,noheader'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000, windowsHide: true })
+    return out.match(/^\s*(\d+\.[\d.]+)/)?.[1] ?? ''
+  } catch {
+    return ''
+  }
 }
 
 /** Nomes das placas de vídeo. */

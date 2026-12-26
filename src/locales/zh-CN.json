@@ -2089,5 +2089,7 @@
   "Commercial use allowed for those earning less than US$ 10 million a year": "年收入低于 1000 万美元者可商业使用",
   "About FramesUI": "关于 FramesUI",
   "Free and open source software under the GPL-3.0 license. It comes without any warranty. Each model has its own license.": "采用 GPL-3.0 许可证的自由开源软件，不提供任何担保。每个模型有各自的许可证。",
-  "Credits": "致谢"
+  "Credits": "致谢",
+  "Update your graphics card driver": "请更新显卡驱动",
+  "The NVIDIA driver on this computer is version {0}, and the engine needs {1} or newer. Update it in the NVIDIA app or at nvidia.com/drivers, restart the computer and try again.": "这台电脑的 NVIDIA 驱动版本是 {0}，引擎需要 {1} 或更新的版本。请在 NVIDIA App 或 nvidia.com/drivers 更新，重启电脑后再试。"
 }
