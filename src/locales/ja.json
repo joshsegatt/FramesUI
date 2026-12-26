@@ -2089,5 +2089,7 @@
   "Commercial use allowed for those earning less than US$ 10 million a year": "年間収益が1,000万米ドル未満の場合は商用利用可",
   "About FramesUI": "FramesUI について",
   "Free and open source software under the GPL-3.0 license. It comes without any warranty. Each model has its own license.": "GPL-3.0 ライセンスのフリーでオープンソースのソフトウェアです。いかなる保証もありません。モデルにはそれぞれのライセンスがあります。",
-  "Credits": "クレジット"
+  "Credits": "クレジット",
+  "Update your graphics card driver": "グラフィックカードのドライバーを更新してください",
+  "The NVIDIA driver on this computer is version {0}, and the engine needs {1} or newer. Update it in the NVIDIA app or at nvidia.com/drivers, restart the computer and try again.": "このパソコンの NVIDIA ドライバーはバージョン {0} ですが、エンジンには {1} 以降が必要です。NVIDIA アプリまたは nvidia.com/drivers で更新し、パソコンを再起動してからもう一度お試しください。"
 }

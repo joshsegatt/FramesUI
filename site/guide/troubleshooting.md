@@ -20,6 +20,10 @@ The first installation needs about 25 GB free. Free up space or connect another 
 
 FramesUI needs an NVIDIA GeForce RTX or GTX, or an AMD Radeon RX 7000 or 9000. **Install anyway** runs on the processor, which takes minutes per image.
 
+### Update your graphics card driver
+
+The NVIDIA driver is older than the engine needs. Update it in the NVIDIA app or at [nvidia.com/drivers](https://www.nvidia.com/drivers), restart the computer and choose **Try again**. **Install anyway** goes ahead, but the engine only starts after the update.
+
 ### The installation stopped halfway
 
 Click **Try again**, or open the app again. It continues from the step that was missing.

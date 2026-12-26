@@ -2134,5 +2134,7 @@
   "Commercial use allowed for those earning less than US$ 10 million a year": "Uso comercial permitido para quienes facturan menos de 10 millones de dólares al año",
   "About FramesUI": "Acerca de FramesUI",
   "Free and open source software under the GPL-3.0 license. It comes without any warranty. Each model has its own license.": "Software libre y de código abierto, con licencia GPL-3.0. Se ofrece sin ninguna garantía. Cada modelo tiene su propia licencia.",
-  "Credits": "Créditos"
+  "Credits": "Créditos",
+  "Update your graphics card driver": "Actualiza el controlador de la tarjeta gráfica",
+  "The NVIDIA driver on this computer is version {0}, and the engine needs {1} or newer. Update it in the NVIDIA app or at nvidia.com/drivers, restart the computer and try again.": "El controlador de NVIDIA de este equipo es la versión {0}, y el motor necesita la {1} o posterior. Actualízalo en la app de NVIDIA o en nvidia.com/drivers, reinicia el equipo e inténtalo de nuevo."
 }

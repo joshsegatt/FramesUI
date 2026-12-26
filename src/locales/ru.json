@@ -2224,5 +2224,7 @@
   "Commercial use allowed for those earning less than US$ 10 million a year": "Коммерческое использование разрешено при доходе менее 10 млн долларов США в год",
   "About FramesUI": "О FramesUI",
   "Free and open source software under the GPL-3.0 license. It comes without any warranty. Each model has its own license.": "Свободная программа с открытым кодом под лицензией GPL-3.0. Поставляется без каких-либо гарантий. У каждой модели своя лицензия.",
-  "Credits": "Благодарности"
+  "Credits": "Благодарности",
+  "Update your graphics card driver": "Обновите драйвер видеокарты",
+  "The NVIDIA driver on this computer is version {0}, and the engine needs {1} or newer. Update it in the NVIDIA app or at nvidia.com/drivers, restart the computer and try again.": "На этом компьютере драйвер NVIDIA версии {0}, а движку нужна версия {1} или новее. Обновите его в приложении NVIDIA или на nvidia.com/drivers, перезагрузите компьютер и попробуйте снова."
 }

@@ -500,9 +500,9 @@ setInterval(() => {
 // Antes da primeira instalação: falta de espaço e placa sem suporte, antes de baixar os ~10 GB.
 // Só na instalação do zero: numa troca de versão do motor a antiga segue funcionando, e bloquear o app seria pior.
 action('frames:preflight', { name: 'setup.preflight', description: 'Check disk space and graphics card before the first engine install.', risk: 'read', input: obj() }, () => {
-  // Para provar a tela sem um PC limpo: FRAMES_TEST_PREFLIGHT=disk|gpu finge o problema (as mensagens são as reais).
+  // Para provar a tela sem um PC limpo: FRAMES_TEST_PREFLIGHT=disk|gpu|driver finge o problema (as mensagens são as reais).
   const test = process.env.FRAMES_TEST_PREFLIGHT
-  if (test) return checkSetup({ freeBytes: test === 'disk' ? 12 * 2 ** 30 : 200 * 2 ** 30, drive: 'C:\\', gpus: test === 'gpu' ? ['Intel(R) UHD Graphics 770'] : ['NVIDIA GeForce RTX 4060'] })
+  if (test) return checkSetup({ freeBytes: test === 'disk' ? 12 * 2 ** 30 : 200 * 2 ** 30, drive: 'C:\\', gpus: test === 'gpu' ? ['Intel(R) UHD Graphics 770'] : ['NVIDIA GeForce RTX 4060'], driver: test === 'driver' ? '566.36' : '' })
   return installPlan(home) === 'fresh' ? preflight(home) : []
 })
 

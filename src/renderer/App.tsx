@@ -266,7 +266,7 @@ export function App() {
   const [log, setLog] = useState('')
   // Primeira instalação: o passo em andamento e o que impede começar (falta de espaço, placa sem suporte).
   const [step, setStep] = useState<InstallStep | null>(null)
-  const [preflight, setPreflight] = useState<{ kind: 'disk' | 'gpu'; text: string }[]>([])
+  const [preflight, setPreflight] = useState<{ kind: 'disk' | 'gpu' | 'driver'; text: string }[]>([])
   const [update, setUpdate] = useState<UpdateState | null>(null)
   const [diagCopied, setDiagCopied] = useState(false)
   const [status, setStatus] = useState<Status | null>(null)
@@ -2679,17 +2679,16 @@ export function App() {
           </div>
         ) : preflight.length ? (
           <div className="notice">
-            <h1>{preflight.some(p => p.kind === 'disk') ? tr('Not enough space to install') : tr('Your graphics card is not supported')}</h1>
+            <h1>{preflight.some(p => p.kind === 'disk') ? tr('Not enough space to install') : preflight.some(p => p.kind === 'driver') ? tr('Update your graphics card driver') : tr('Your graphics card is not supported')}</h1>
             {preflight.map(p => (
               <p key={p.kind} className="detail">
                 {p.text}
               </p>
             ))}
-            {preflight.some(p => p.kind === 'disk') ? (
-              <button className="btn" onClick={() => start()}>{tr('Try again')}</button>
-            ) : (
-              <button className="btn" onClick={() => start(true)}>{tr('Install anyway')}</button>
-            )}
+            <div className="notice-actions">
+              {preflight.some(p => p.kind !== 'gpu') && <button className="btn" onClick={() => start()}>{tr('Try again')}</button>}
+              {!preflight.some(p => p.kind === 'disk') && <button className="btn" onClick={() => start(true)}>{tr('Install anyway')}</button>}
+            </div>
           </div>
         ) : !boot ? (
           setupRan.current ? null : <div className="notice">
