@@ -1001,6 +1001,19 @@ export function App() {
       leave(run)
     }
   }
+  async function upscaleVideo(from: Entry, factor: 2 | 4, engine: Upscaler) {
+    const run = crypto.randomUUID()
+    setError('')
+    setAnnounce('')
+    enqueue(newRun(run, 'video', tr('Upscale {0}x: {1}', factor, from.prompt), { title: tr('Upscaling'), image: '' }))
+    try {
+      finish([await window.api.upscaleVideo(run, { file: from.file, factor, engine })])
+    } catch (err) {
+      setError(message(err))
+    } finally {
+      leave(run)
+    }
+  }
   // Estender: o resultado é outro vídeo, mais longo, na aba Vídeo.
   async function extend(from: Entry, prompt: string, seconds: number) {
     const run = crypto.randomUUID()
@@ -1310,17 +1323,21 @@ export function App() {
         />
       </>
     )
-  const upscaleButton = (from: Entry | Photo) => (
-    <UpscaleButton
-      width={from.width}
-      height={from.height}
-      info={upscaler}
-      downloads={modelDl}
-      onPick={(factor, engine) => upscale(factor, from, engine)}
-      onDownload={template => window.api.download(template).catch(err => setError(message(err)))}
-      onCancelDownload={template => window.api.cancelDownload(template)}
-    />
-  )
+  const upscaleButton = (from: Entry | Photo) => {
+    const film = 'file' in from && from.kind === 'video' ? from : null
+    return (
+      <UpscaleButton
+        video={!!film}
+        width={from.width}
+        height={from.height}
+        info={upscaler}
+        downloads={modelDl}
+        onPick={(factor, engine) => (film ? void upscaleVideo(film, factor, engine) : upscale(factor, from, engine))}
+        onDownload={template => window.api.download(template).catch(err => setError(message(err)))}
+        onCancelDownload={template => window.api.cancelDownload(template)}
+      />
+    )
+  }
 
   // Devolve à tela todas as configurações de um resultado (inclusive a seed que saiu).
   function useSettings(entry: Entry) {
@@ -3269,7 +3286,7 @@ export function App() {
                           </Icon>
                           {current.fav ? tr('Favorited') : tr('Favorite')}
                         </button>
-                        {still && current.width > 0 && upscaleButton(current)}
+                        {(still || current.kind === 'video') && current.width > 0 && upscaleButton(current)}
                         {current.kind === 'video' && current.width > 0 && <LoopButton width={current.width} height={current.height} onPick={(format, size) => makeLoop(current, format, size)} />}
                         {current.kind === 'video' && <ExtendMenu key={`extend-${current.file}`} onPick={(prompt, seconds) => void extend(current, prompt, seconds)} />}
                         {still && current.tool !== 'cutout' && current.width > 0 && retouchMenus(current)}

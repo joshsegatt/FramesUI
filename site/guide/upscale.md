@@ -19,6 +19,14 @@ The result opens next to the original, both at real size. Drag one and the other
 
 The first time, FramesUI downloads the model you chose: SeedVR2 3B (3.7 GB) or Real-ESRGAN (67 MB).
 
+## Upscale a video
+
+Open a video from **History** and click **Upscale**. The models are the same, and the sound stays.
+
+- The result goes up to 4K, and the video up to 60 seconds.
+- FramesUI works on it in short parts and joins them, so a long video does not fill the memory. The queue shows the progress of the whole video.
+- **More detail** takes much longer on a video, because it recreates every frame.
+
 ## Good to know
 
 - 4x is two passes of 2x, so it takes longer.

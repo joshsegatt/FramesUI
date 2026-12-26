@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { checkModelFile } from '../src/engine/download.mjs'
 import { cutoutPrompt } from '../src/engine/cutout.mjs'
-import { upscalePrompt } from '../src/engine/upscale.mjs'
+import { ganPrompt, gluePrompt, onVideo, upscalePrompt, videoParts } from '../src/engine/upscale.mjs'
 
 const types = p => Object.values(p).map(n => n.class_type)
 
@@ -30,4 +30,29 @@ test('remover fundo: o recorte usa a máscara invertida do assunto e toda ligaç
   for (const n of Object.values(p)) for (const v of Object.values(n.inputs)) if (Array.isArray(v)) assert.ok(v[0] in p, `${n.class_type} liga em ${v[0]}`)
   assert.equal(p[p.cut.inputs.alpha[0]].class_type, 'InvertMask')
   assert.equal(p.save.inputs.images[0], 'cut')
+})
+
+test('ampliar vídeo: as partes cobrem o vídeo inteiro sem buraco nem repetição, e a última leva a sobra', () => {
+  for (const seconds of [0.3, 2, 2.042, 4.4, 5.8, 59.9])
+    for (const gan of [true, false]) {
+      const parts = videoParts({ width: 1280, height: 704, seconds, factor: 2, gan })
+      parts.forEach((p, i) => i && assert.equal(p.start, parts[i - 1].start + parts[i - 1].duration))
+      const last = parts.at(-1)
+      assert.ok(last.duration === 0 && last.start < seconds, `${seconds}: ${JSON.stringify(last)}`)
+    }
+  assert.deepEqual(videoParts({ width: 1280, height: 704, seconds: 5.8, factor: 2, gan: false }), [{ start: 0, duration: 2 }, { start: 2, duration: 2 }, { start: 4, duration: 0 }])
+  assert.equal(videoParts({ width: 1280, height: 704, seconds: 5, factor: 2, gan: true })[0].duration, 0.5, 'o Real-ESRGAN passa por 4x')
+})
+
+test('ampliar vídeo: toda ligação aponta para um nó que existe, sem imagem de entrada, e o som é o do original', () => {
+  const part = { start: 2, duration: 2 }
+  const graphs = [2, 4].flatMap(factor => [onVideo(upscalePrompt({ image: '', factor, seed: 7 }), 'v.mp4', part), onVideo(ganPrompt({ image: '', factor }), 'v.mp4', part)])
+  const glued = gluePrompt(['a.mp4', 'b.mp4'], 'v.mp4', 4)
+  for (const p of [...graphs, glued, gluePrompt(['a.mp4'], null, 2)]) {
+    assert.ok(!types(p).includes('LoadImage'))
+    for (const n of Object.values(p)) for (const v of Object.values(n.inputs)) if (Array.isArray(v)) assert.ok(v[0] in p, `${n.class_type} liga em ${v[0]}`)
+  }
+  assert.equal(types(graphs[2]).filter(t => t === 'SeedVR2TemporalMerge').length, 2)
+  assert.equal(glued.sound.inputs.audio, 'v.mp4 [output]')
+  assert.equal(gluePrompt(['a.mp4'], null, 2).film.inputs.complete_audio, undefined)
 })

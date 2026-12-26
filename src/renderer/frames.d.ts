@@ -404,7 +404,7 @@ export interface ToolInfo {
 /** title: nome do modelo; toGet: bytes que ainda faltam baixar (parte pode já ter vindo com outro modelo). */
 export type EditInfo = ToolInfo & { title: string; toGet: number }
 /** maxPixels: o maior resultado aceito; gan: o Ampliar leve (Real-ESRGAN); light: placa pequena, o leve vem primeiro. */
-export type UpscaleInfo = ToolInfo & { maxPixels: number; gan: ToolInfo | null; light: boolean }
+export type UpscaleInfo = ToolInfo & { maxPixels: number; maxVideoPixels: number; gan: ToolInfo | null; light: boolean }
 /** Imagem que uma ferramenta recebe. file: do histórico; image: foto do PC. */
 /** FramesUI Agent (src/engine/agent.mjs). from: 'open', o número de um passo anterior ou "r1".."r4" (resultado do pedido anterior). */
 /** As ferramentas do Agente (TOOLS em agent.mjs; o teste confere que as duas listas andam juntas). */
@@ -839,6 +839,8 @@ declare global {
   reference(run: string, input: ReferenceParams): Promise<Entry[]>
   /** O último quadro de um vídeo do Histórico, como imagem. */
   lastFrame(run: string, input: { file: string }): Promise<Entry>
+  /** Um vídeo do Histórico 2x ou 4x maior, com o som dele. */
+  upscaleVideo(run: string, input: { file: string; factor: 2 | 4; engine?: 'seedvr2' | 'gan' }): Promise<Entry>
   /** Continua um vídeo do Histórico; os dois saem num arquivo só. */
   extend(run: string, input: { file: string; prompt: string; seconds: number }): Promise<Entry>
   loop(run: string, input: { file: string; format: 'gif' | 'webp'; size: 'small' | 'medium' | 'large' }): Promise<Entry>

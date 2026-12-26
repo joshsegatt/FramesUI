@@ -36,7 +36,7 @@ import { rangeOf, freeName, libraryPath } from './engine/library.mjs'
 import { letteringPrompt, MAX_LETTERING, MAX_TRIES, readPrompt, readSystem, readText, textScore } from './engine/lettering.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
-import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor } from './engine/upscale.mjs'
+import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor, gluePrompt, MAX_VIDEO_PIXELS, MAX_VIDEO_SECONDS, onVideo, videoParts } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, TRANSLATE_ONLY, translateGraph, TRANSLATORS } from './engine/translate.mjs'
 import { brainsFor, chosenFile, pickBrain, EYE_MODELS, FILM_EYES, studioEyes, PROMPT_CHOICES, PROMPT_MODELS, promptModelNow, TEXT_CHOICES, TEXT_MODELS, textDownload } from './engine/textmodels.mjs'
 import { hasLettering, readUpsampled, upsampleGraph } from './engine/upsampler.mjs'
@@ -619,7 +619,7 @@ let turn = Promise.resolve()
  * O que um pedido na fila recebe. run: entrega o grafo ao motor; english: o texto em inglês para o modelo; improve: o pedido
  * reescrito para o modelo (Melhorar o pedido, já em inglês), ou null quando está desligado, a família não foi medida ou não deu;
  * see: pergunta ao melhor modelo que enxerga (EYES) sobre imagens, dentro do mesmo cancelar (null se não há nenhum no PC).
- * @typedef {{ run: (graph: Record<string, unknown>, opts?: { kinds?: string[], onOutputs?: (outputs: Record<string, any>) => void }) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, improve: (text: string, template: string, style?: string) => Promise<string | null>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number, frame?: number }[], max?: number, ev?: Record<string, unknown>) => Promise<string | null>, signal: AbortSignal }} CreateJob
+ * @typedef {{ run: (graph: Record<string, unknown>, opts?: { kinds?: string[], part?: [number, number], onOutputs?: (outputs: Record<string, any>) => void }) => Promise<{ outputs: Awaited<ReturnType<typeof runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, improve: (text: string, template: string, style?: string) => Promise<string | null>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number, frame?: number }[], max?: number, ev?: Record<string, unknown>) => Promise<string | null>, signal: AbortSignal }} CreateJob
  */
 /**
  * Geração das abas Imagem e Vídeo. Quem enfileira é o motor (um por vez, na ordem); cada pedido tem o id da interface e avisa
@@ -652,11 +652,14 @@ const startCreate = async (runId, fn, listen) => {
   }
   // Num lote, a barra de tarefas e o aviso são do lote inteiro, não de cada imagem.
   const alone = !inBatch.getStore()
-  /** @param {Record<string, unknown>} graph @param {{ kinds?: string[], onOutputs?: (outputs: Record<string, any>) => void }} [opts] kinds: o que buscar do resultado (só imagens e vídeos, sem isto); onOutputs: o que os nós devolveram, como texto */
+  /** @param {Record<string, unknown>} graph @param {{ kinds?: string[], part?: [number, number], onOutputs?: (outputs: Record<string, any>) => void }} [opts] part: esta ida e o total delas; kinds: o que buscar do resultado (só imagens e vídeos, sem isto); onOutputs: o que os nós devolveram, como texto */
   const run = async (graph, opts = {}) => {
     if (!engine) await boot() // o motor dormiu: todo canal de geração o acorda aqui, sem precisar lembrar
     if (!engine) throw new Error(tr('The engine is not running.'))
     let started = Date.now()
+    // Pedido em várias idas ao motor: as barras andam pelo todo, sem voltar ao começo a cada parte.
+    const [at, of] = opts.part ?? [0, 1]
+    const whole = (/** @type {{ done: number, total: number }} */ s) => ({ done: at * s.total + s.done, total: of * s.total })
     // Etapa em palavras e quantos dos nós que o motor vai rodar já terminaram (a barra do total na fila).
     // O catálogo diz quais nós são saída; se ainda não foi lido, contam todos e ele é pedido para a próxima, sem esperar.
     if (!catalogRead) void knownNodes().catch(() => {})
@@ -665,8 +668,9 @@ const startCreate = async (runId, fn, listen) => {
       engine.url,
       graph,
       (done, total) => {
-        tell({ type: 'progress', done, total })
-        if (alone) taskbar(done / total)
+        const all = whole({ done, total })
+        tell({ type: 'progress', ...all })
+        if (alone) taskbar(all.done / all.total)
       },
       ({ mime, bytes }) => tell({ type: 'preview', src: `data:${mime};base64,${bytes.toString('base64')}` }),
       node => {
@@ -674,7 +678,7 @@ const startCreate = async (runId, fn, listen) => {
         const stage = stageOf(type)
         if (stage) tell({ type: 'stage', stage })
         const doing = phaseOf(type)
-        tell({ type: 'node', ...count.executing(node), ...(doing && { doing }) })
+        tell({ type: 'node', ...whole(count.executing(node)), ...(doing && { doing }) })
       },
       engineId => {
         job.queued(engineId)
@@ -684,7 +688,7 @@ const startCreate = async (runId, fn, listen) => {
         signal: job.signal,
         ...opts,
         onMessage: (type, data) => {
-          if (type === 'execution_cached' && Array.isArray(data?.nodes) && data.nodes.length) tell({ type: 'node', ...count.cached(data.nodes) })
+          if (type === 'execution_cached' && Array.isArray(data?.nodes) && data.nodes.length) tell({ type: 'node', ...whole(count.cached(data.nodes)) })
           if (type !== 'execution_start') return
           started = Date.now()
           tell({ type: 'start' })
@@ -2715,7 +2719,7 @@ action('frames:tools', { name: 'tools.list', description: 'Upscale, Remove backg
   // Ampliar leve (Real-ESRGAN): a outra opção do menu, o padrão nas placas pequenas.
   const gan = await toolInfo(GAN_TEMPLATE)
   const vram = readSettings().vramGb
-  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS, gan, light: !!vram && vram < LIGHT_VRAM }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo(), pick, guide: await guideInfo() }
+  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS, maxVideoPixels: MAX_VIDEO_PIXELS, gan, light: !!vram && vram < LIGHT_VRAM }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo(), pick, guide: await guideInfo() }
 })
 
 // Seleção no Editar (src/engine/select.mjs): a máscara do assunto, do fundo ou do objeto clicado, em PNG cinza (branco onde
@@ -2805,6 +2809,56 @@ createAction(
   // PNG com canal de transparência: tipo de cor 4 ou 6 no cabeçalho.
   const graph = engineName === 'gan' ? ganPrompt({ image, factor, alpha: hasAlpha(bytes) }) : swapFiles(upscalePrompt({ image, factor, seed, alpha: hasAlpha(bytes) }), swapsNow())
   return keepToolResult(await run(graph), { tool: 'upscale', factor, prompt: title, seed: engineName === 'gan' ? 0 : seed, model: engineName === 'gan' ? GAN_MODEL : UPSCALE_MODEL, graph, startImage: image, parent: entry?.file })
+  },
+)
+
+// Ampliar vídeo: em partes, para um vídeo longo não encher a memória; cada parte é uma ida ao motor.
+createAction(
+  'frames:upscale-video',
+  {
+    name: 'video.upscale',
+    description: 'Upscale a video from the history 2x or 4x, up to 4K and one minute, keeping its sound. engine: seedvr2 (recreates detail) or gan (Real-ESRGAN: fast, light); without it, the one that suits the card.',
+    risk: 'create',
+    args: ['...'],
+    input: obj({ file: str(300), factor: oneOf([2, 4]), engine: oneOf(['seedvr2', 'gan']) }, ['file']),
+  },
+  async (input, { job: { run } }) => {
+    const [seed2, light] = [await toolInfo(UPSCALE_TEMPLATE), await toolInfo(GAN_TEMPLATE)]
+    const gan = (input?.engine ?? upscalerFor({ vramGb: readSettings().vramGb, seedvr2: !!seed2 && !seed2.missing, gan: !!light && !light.missing })) === 'gan'
+    const info = gan ? light : seed2
+    if (!info) throw new Error(tr('The upscale workflow did not come with the installed engine.'))
+    if (info.missing) throw new Error(tr('Download the upscale model first.'))
+    const from = readHistory().find(e => e.file === path.basename(String(input?.file)))
+    if (!from || from.kind !== 'video' || !existsSync(outputFile(from.file))) throw new Error(tr('That video is no longer in the history.'))
+    const head = mp4Info(readFileSync(outputFile(from.file)))
+    const [width, height, length] = [head?.width || from.width, head?.height || from.height, head?.picture || Number(from.duration) || 0]
+    const factor = input?.factor === 4 ? 4 : 2
+    if (!(width * height > 0) || width * height * factor ** 2 > MAX_VIDEO_PIXELS) throw new Error(tr('This video is already too large to upscale.'))
+    if (length > MAX_VIDEO_SECONDS) throw new Error(tr('This video is too long to upscale: the limit is {0} seconds.', num(MAX_VIDEO_SECONDS)))
+    const seed = newSeed()
+    // image: trocado pela parte do vídeo em onVideo.
+    const base = gan ? ganPrompt({ image: '', factor }) : swapFiles(upscalePrompt({ image: '', factor, seed }), swapsNow())
+    const parts = videoParts({ width, height, seconds: length, factor, gan })
+    /** @type {string[]} */
+    const made = []
+    let spent = 0
+    const save = async (/** @type {Record<string, unknown>} */ graph, /** @type {{ part?: [number, number] }} */ opts = {}) => {
+      const { outputs, seconds } = await run(graph, opts)
+      const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
+      if (!video) throw new Error(tr('The engine finished without returning the video.'))
+      spent += seconds
+      return video.filename
+    }
+    try {
+      for (const [i, part] of parts.entries()) made.push(await save(onVideo(base, from.file, part), { part: [i, parts.length] }))
+      const file = await save(gluePrompt(made, head?.audio ? from.file : null, length))
+      /** @type {Entry} */
+      const entry = { kind: 'video', file, tool: 'upscale', factor, prompt: from.prompt, seed: gan ? 0 : seed, steps: 0, cfg: 0, width: width * factor, height: height * factor, duration: Math.round(length * 10) / 10, model: gan ? GAN_MODEL : UPSCALE_MODEL, graph: onVideo(base, from.file, parts[0]), parent: from.file, seconds: spent, at: Date.now(), engine: engineNow() }
+      addHistory([entry])
+      return entry
+    } finally {
+      for (const f of made) dropFile(outputFile(f))
+    }
   },
 )
 

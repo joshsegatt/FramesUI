@@ -34,6 +34,7 @@ export const hints = formats => {
   return {
     'image.generate': `Call image_models first and pass the name of an installed model (missing: 0) as template. ${format} quality: draft is faster. batch: 1 to 4 images. guide: a photo to follow (file from history_search, or image in base64 with width and height) and kind: edges (outline), depth or pose (people). ${result}`,
     'image.models': 'name is what image_generate takes as template; missing counts files still to download (models_download, with the person allowing it).',
+    'video.upscale': `file: a video from history_search (kind video), up to one minute. factor: 2 or 4, up to 4K. ${result}`,
     'video.extend': `file: a video from history_search (kind video). prompt: what happens next. seconds: 1 to 5, added to the end. ${result}`,
     'video.generate': `Call video_status first: the video model must be installed. ${format} seconds: 2 to 5. ${result}`,
     'tools.edit': `${source} text: what to change. ${result}`,

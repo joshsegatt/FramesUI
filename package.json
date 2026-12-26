@@ -45,6 +45,7 @@
     "verify:batch": "vite build && node scripts/verify-batch.mjs",
     "verify:control": "vite build && node scripts/verify-control.mjs",
     "verify:extend": "vite build && node scripts/verify-extend.mjs",
+    "verify:upvideo": "vite build && node scripts/verify-upvideo.mjs",
     "verify:light": "vite build && node scripts/verify-light.mjs",
     "verify:amd": "vite build && node scripts/verify-amd.mjs",
     "eval:agent": "node scripts/eval-agent.mjs",
