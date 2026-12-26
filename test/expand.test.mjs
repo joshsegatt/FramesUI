@@ -106,16 +106,20 @@ test('expandir: a foto grande volta com o tamanho dela, encostada onde estava', 
         assert.equal(b.y + h === full.height, box.y + box.height === height, name)
       }
   const huge = expandPlan(8000, 6000, 'more').full
-  assert.ok(huge && huge.width * huge.height <= 50_100_000 && huge.box.width < 8000)
+  assert.ok(huge && huge.width * huge.height <= 50_000_000 && huge.box.width < 8000)
+  // O resultado tem de abrir nas outras ferramentas (até 50 megapixels), e o motor recusa lado acima de 16384.
+  for (const [w, h] of [[8000, 6000], [7071, 7071], [12000, 900], [900, 12000], [16000, 500]]) {
+    for (const format of EXPAND_FORMATS) {
+      const { full } = expandPlan(w, h, format)
+      assert.ok(!full || (Math.max(full.width, full.height) <= 16384 && full.width * full.height <= 50_000_000), `${w}x${h} ${format}`)
+    }
+  }
 })
 
-test('expandir: a foto grande entra por cima da tela ampliada, com o ampliador só quando ele está no PC', () => {
-  const ask = (/** @type {string | null} */ gan) => expandPrompt({ image: 'a.png', encoder: 'e', text: '', seed: 1, plan: expandPlan(4000, 3000, 'more'), gan })
-  const p = ask('x4.safetensors')
+test('expandir: a foto grande entra por cima da tela ampliada', () => {
+  const p = expandPrompt({ image: 'a.png', encoder: 'e', text: '', seed: 1, plan: expandPlan(4000, 3000, 'more') })
   linked(p)
-  linked(ask(null))
   assert.deepEqual([p.paste.inputs.destination, p.paste.inputs.source], [['canvas', 0], ['whole', 0]])
   assert.deepEqual([p.whole.inputs.width, p.whole.inputs.height, p.solid.inputs.width], [4000, 3000, 4000])
-  assert.deepEqual([p.canvas.inputs.image, ask(null).canvas.inputs.image], [['up', 0], ['decode', 0]])
-  assert.equal(ask(null).upModel, undefined)
+  assert.deepEqual(p.canvas.inputs.image, ['decode', 0])
 })

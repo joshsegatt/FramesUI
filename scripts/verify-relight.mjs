@@ -1,8 +1,8 @@
 // Prova do Trocar a luz no tamanho da foto, no app real, numa pasta à parte (<FRAMES_HOME>-relight, apagada no fim, com os modelos por link):
 // uma imagem grande do Histórico pela tela, uma foto de celular gravada deitada, um WebP e uma imagem pequena. Cada resultado sai do
 // tamanho da foto como a pessoa a vê, de pé, com as cores no lugar, com o detalhe dela e com o pedido ao motor dentro do arquivo.
-// O Expandir, na mesma imagem grande: a tela sai com ela no tamanho e com os pixels dela, sem e com o Real-ESRGAN (se está no PC).
-// Os resultados ficam em .verify/relight-*.png e .verify/expand-*.png: olhar (no Expandir, a nitidez dos dois lados da emenda). Uso: npm run verify:relight [-- --ui] (precisa do ffmpeg e do Editar baixado; --ui
+// O Expandir, na mesma imagem grande: a tela sai com ela no tamanho e com os pixels dela.
+// Os resultados ficam em .verify/relight-*.png e .verify/expand.png: olhar (no Expandir, a nitidez dos dois lados da emenda). Uso: npm run verify:relight [-- --ui] (precisa do ffmpeg e do Editar baixado; --ui
 // só confere o menu, nos 8 idiomas, sem usar a placa)
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -11,7 +11,6 @@ import { EDIT_ENCODERS, KLEIN_MODEL, KLEIN_VAE } from '../src/engine/edit.mjs'
 import { expandPlan } from '../src/engine/expand.mjs'
 import { graphInFile } from '../src/engine/history.mjs'
 import { engineKind, enginePaths, engineVersion, ENGINES, framesHome } from '../src/engine/install.mjs'
-import { GAN_FILE } from '../src/engine/upscale.mjs'
 import { launch, sleep } from './cdp.mjs'
 
 const real = framesHome()
@@ -34,7 +33,7 @@ mkdirSync('.verify', { recursive: true })
 const has = engineVersion(enginePaths(real, kind).engine, kind)
 fail(has === ENGINES[kind].tag, `O motor (${ENGINES[kind].name}) deste PC é ${has}, e o app pede ${ENGINES[kind].tag}.`)
 clean()
-for (const d of [out, path.join(data, 'input'), ...['vae', 'text_encoders', 'diffusion_models', 'upscale_models'].map(d => path.join(data, 'models', d))]) mkdirSync(d, { recursive: true })
+for (const d of [out, path.join(data, 'input'), ...['vae', 'text_encoders', 'diffusion_models'].map(d => path.join(data, 'models', d))]) mkdirSync(d, { recursive: true })
 symlinkSync(enginePaths(real, kind).engine, engine, 'junction')
 const encoder = EDIT_ENCODERS.find(f => existsSync(path.join(models, 'text_encoders', f)))
 fail(encoder, 'Falta o modelo de texto do Editar.')
@@ -149,34 +148,39 @@ try {
     const total = history().length
     await app.js(`window.api.relight(crypto.randomUUID(), { again: '${first.file}' }).then(() => true)`)
     await check('variacao', total, [2400, 1600], 'night')
-    // Editar sem pintura, mudando a imagem toda: o tamanho da foto, com o detalhe dela onde o desenho continua.
-    const before = history().length
-    const snow = await app.js(`window.api.edit(crypto.randomUUID(), { file: '${BIG}', text: 'make it winter, everything covered in snow', paint: null })`)
-    copyFileSync(path.join(out, snow.file), '.verify/edit-neve.png')
-    const seen = await app.js(`__look('frames://output/${snow.file}', 'frames://output/${BIG}')`)
-    console.log(`editar: ${JSON.stringify(seen)}, ${snow.seconds} s, ${snow.changed ? 'mudou uma parte' : 'mudou inteira'}`)
-    fail(history().length === before + 1 && String(seen.size) === '2400,1600' && String([snow.width, snow.height]) === '2400,1600', 'editar: deveria sair em 2400x1600.')
-    fail(!snow.changed, 'editar: a neve deveria mudar a imagem toda; sem isso, a prova não passou pelo caminho novo.')
-    fail(seen.detail > 0.08, 'editar: o detalhe da foto não voltou.')
-    fail(graphInFile(readFileSync(path.join(out, snow.file))), 'editar: o pedido ao motor sumiu do arquivo.')
-    // Expandir: cada ponto do miolo da foto tem de ser o dela.
-    const gan = path.join(models, 'upscale_models', GAN_FILE)
-    for (const name of existsSync(gan) ? ['simples', 'nitida'] : ['simples']) {
-      if (name === 'nitida') linkSync(gan, path.join(data, 'models', 'upscale_models', GAN_FILE))
-      const { width, height, box } = expandPlan(2400, 1600, 'more').full ?? expandPlan(2400, 1600, 'more')
-      const made = await app.js(`window.api.expand(crypto.randomUUID(), { file: '${BIG}', format: 'more', text: '' })`)
-      copyFileSync(path.join(out, made.file), `.verify/expand-${name}.png`)
-      const off = await app.js(`(async () => {
-        const open = async u => { const b = await createImageBitmap(await (await fetch(u)).blob()); const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0); return c }
-        const [a, o] = [await open('frames://output/${made.file}'), await open('frames://output/${BIG}')]
-        const [p, q] = [a.getImageData(${box.x} + 100, ${box.y} + 100, 2200, 1400).data, o.getImageData(100, 100, 2200, 1400).data]
-        return { size: [a.canvas.width, a.canvas.height], off: p.reduce((n, v, i) => n + (Math.abs(v - q[i]) > 1 ? 1 : 0), 0) }
+    // Editar sem pintura: em preto e branco o desenho continua, e o detalhe da foto volta sem a cor dela; o anime é outro desenho, e nada volta.
+    for (const [name, text] of [['pb', 'turn it into a black and white photo'], ['anime', 'turn it into an anime drawing with flat colors and clean lines']]) {
+      const before = history().length
+      const made = await app.js(`window.api.edit(crypto.randomUUID(), { file: '${BIG}', text: '${text}', paint: null })`)
+      copyFileSync(path.join(out, made.file), `.verify/edit-${name}.png`)
+      const seen = await app.js(`__look('frames://output/${made.file}', 'frames://output/${BIG}')`)
+      const colour = await app.js(`(async () => {
+        const b = await createImageBitmap(await (await fetch('frames://output/${made.file}')).blob()); const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0)
+        const d = c.getImageData(0, 0, b.width, b.height).data; let n = 0
+        for (let i = 0; i < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 12) n++
+        return +(n / (d.length / 4)).toFixed(4)
       })()`)
-      console.log(`expandir ${name}: ${JSON.stringify(off)}, ${made.seconds} s`)
-      fail(String(off.size) === String([width, height]) && String([made.width, made.height]) === String(off.size), `expandir ${name}: deveria sair em ${width}x${height}.`)
-      fail(!off.off, `expandir ${name}: ${off.off} pontos da foto mudaram.`)
+      console.log(`editar ${name}: ${JSON.stringify(seen)}, com cor ${colour}, ${made.seconds} s, ${made.changed ? 'mudou uma parte' : 'mudou inteira'}`)
+      fail(history().length === before + 1 && String(seen.size) === '2400,1600' && String([made.width, made.height]) === '2400,1600', `editar ${name}: deveria sair em 2400x1600.`)
+      fail(!made.changed, `editar ${name}: deveria mudar a imagem toda; sem isso, a prova não passou pelo caminho novo.`)
+      if (name === 'pb') fail(seen.detail > 0.15 && colour < 0.01, 'editar pb: o detalhe da foto não voltou, ou voltou com cor.')
+      else fail(seen.detail < 0.15, 'editar anime: a textura da foto apareceu no desenho.')
+      fail(graphInFile(readFileSync(path.join(out, made.file))), `editar ${name}: o pedido ao motor sumiu do arquivo.`)
     }
-    console.log('APROVADO: Trocar a luz, Editar e Expandir no tamanho da foto. Olhar .verify/relight-*.png, edit-neve.png e expand-*.png.')
+    // Expandir: cada ponto do miolo da foto tem de ser o dela.
+    const { width, height, box } = expandPlan(2400, 1600, 'more').full ?? expandPlan(2400, 1600, 'more')
+    const made = await app.js(`window.api.expand(crypto.randomUUID(), { file: '${BIG}', format: 'more', text: '' })`)
+    copyFileSync(path.join(out, made.file), `.verify/expand.png`)
+    const off = await app.js(`(async () => {
+      const open = async u => { const b = await createImageBitmap(await (await fetch(u)).blob()); const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0); return c }
+      const [a, o] = [await open('frames://output/${made.file}'), await open('frames://output/${BIG}')]
+      const [p, q] = [a.getImageData(${box.x} + 100, ${box.y} + 100, 2200, 1400).data, o.getImageData(100, 100, 2200, 1400).data]
+      return { size: [a.canvas.width, a.canvas.height], off: p.reduce((n, v, i) => n + (Math.abs(v - q[i]) > 1 ? 1 : 0), 0) }
+    })()`)
+    console.log(`expandir: ${JSON.stringify(off)}, ${made.seconds} s`)
+    fail(String(off.size) === String([width, height]) && String([made.width, made.height]) === String(off.size), `expandir: deveria sair em ${width}x${height}.`)
+    fail(!off.off, `expandir: ${off.off} pontos da foto mudaram.`)
+    console.log('APROVADO: Trocar a luz, Editar e Expandir no tamanho da foto. Olhar .verify/relight-*.png, edit-*.png e .verify/expand.png.')
   }
 } finally {
   app?.close()

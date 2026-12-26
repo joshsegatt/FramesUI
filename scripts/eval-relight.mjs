@@ -15,7 +15,7 @@ import { runGraph } from '../src/engine/client.mjs'
 import { EDIT_ENCODERS, editPlan, editPrompt, findEdit } from '../src/engine/edit.mjs'
 import { cardKinds, cardSwaps, imagePrompt, readyTemplate, swapFiles } from '../src/engine/image.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
-import { carryLight, LIGHT_NAMES, relightPrompt } from '../src/engine/relight.mjs'
+import { carryLight, LIGHT_NAMES, relightPrompt, sameDrawing } from '../src/engine/relight.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
 import { UPSCALE_TEMPLATE, upscalePrompt } from '../src/engine/upscale.mjs'
 
@@ -188,7 +188,7 @@ try {
       const cuts = [photo, stretched, made].map(p => Buffer.concat(Array.from({ length: 600 }, (_, r) => Buffer.from(p.data.buffer, p.data.byteOffset + ((y + r) * p.width + x) * 4, 2400))))
       const sheet = Buffer.concat(Array.from({ length: 600 }, (_, r) => cuts.map(k => k.subarray(r * 2400, (r + 1) * 2400))).flat())
       save({ width: 1800, height: 600, data: sheet }, path.join(out, `folha-${c.id}-${light}.png`))
-      const row = { case: c.id, light, size: `${photo.width}x${photo.height}`, color: +apart(shrink(made, lit.width, lit.height), lit).toFixed(2), detailBefore: +(detail(stretched) / whole).toFixed(2), detailNow: +(detail(made) / whole).toFixed(2), ...returned(photo, made, small, lit), moved: `${Math.round(shift.share * 100)}%`, ms }
+      const row = { case: c.id, light, ...(edits ? { same: +sameDrawing(luma(small), luma(lit), lit.width, lit.height).toFixed(2) } : {}), size: `${photo.width}x${photo.height}`, color: +apart(shrink(made, lit.width, lit.height), lit).toFixed(2), detailBefore: +(detail(stretched) / whole).toFixed(2), detailNow: +(detail(made) / whole).toFixed(2), ...returned(photo, made, small, lit), moved: `${Math.round(shift.share * 100)}%`, ms }
       rows.push(row)
       console.log(JSON.stringify(row))
     }

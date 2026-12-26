@@ -34,7 +34,7 @@ Each edit remembers which image it came from. Under the result, a strip shows th
 
 **Paint** when the place matters: adding an object, removing one person out of three, changing one sign. You do not need to be precise, but cover the whole object, including its shadow. Outside the change, the pixels stay exactly as they were.
 
-Without paint, the model redraws the whole image at about 1 megapixel and FramesUI brings it back to its size. The fine detail of a large photo returns where the drawing is still the same; what the model redrew looks softer, and so does an image with transparency. Paint the place to keep the rest exactly as it was.
+Without paint, the model redraws the whole image at about 1 megapixel and FramesUI brings it back to its size. The fine detail of a large photo returns when the drawing is still the same, as in a black and white version. When the model draws the scene again (a painting, an anime, snow everywhere), or the image has transparency, the result looks softer than your photo. Paint the place to keep the rest exactly as it was.
 
 **Do not paint** when the change is about the whole picture:
 
