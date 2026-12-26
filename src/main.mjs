@@ -22,7 +22,7 @@ import { SPEAK_SECONDS, SPEAK_SIZES, SPEAK_TEMPLATE, speakPrompt, speakText } fr
 import { MUSIC_MODEL, MUSIC_SECONDS, MUSIC_TEMPLATE, SONG_LANGS, audioType, musicPrompt } from './engine/music.mjs'
 import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
-import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, hasAlpha, markCleared, mayRecover, pngSize, readEntries, recoverCut, saveEntries, writeWhole } from './engine/history.mjs'
+import { entryFromGraph, firstValue, graphInFile, graphOf, isVideoFile, keepParams, hasAlpha, markCleared, mayRecover, pngSize, readEntries, recoverCut, saveEntries, writeWhole } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
@@ -1349,7 +1349,8 @@ const fileInput = obj({ file: str(300) }, ['file'])
 action('frames:entry-graph', { name: 'history.graph', description: 'The exact engine request behind a result, to open it in nodes.', risk: 'read', args: ['file'], input: fileInput }, ({ file }) => {
   const name = path.basename(String(file))
   const entry = readHistory().find(e => e.file === name)
-  if (entry?.graph) return entry.graph
+  const graph = entry && graphOf(entry)
+  if (graph) return graph
   return existsSync(outputFile(name)) ? graphInFile(new Uint8Array(readFileSync(outputFile(name)))) : null
 })
 

@@ -8,7 +8,7 @@
 //    Recarregar no meio de uma geração não perde o resultado.
 // 6. Desfazer a exclusão (com e sem as cópias), filtros por tipo e data, e o backup: feito com tudo no lugar, restaurado depois de tudo
 //    apagado, e restaurado de novo sem duplicar nada.
-// Uso: npm run verify:delete   (precisa do motor, do Z-Image Turbo Int8 e do Qwen3-VL 4B no PC; deixa uns 70 arquivos pequenos na Lixeira)
+// Uso: npm run verify:delete [-- --no-card]   (--no-card: uma cor lisa no lugar da geração, sem recarregar no meio; precisa do motor, do Z-Image Turbo Int8 e do Qwen3-VL 4B no PC; deixa uns 70 arquivos pequenos na Lixeira)
 import { execFileSync, spawn } from 'node:child_process'
 import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -259,10 +259,14 @@ try {
   await waitFor('app de volta', `!!document.querySelector('.foot .ready')`, 60)
   fail(/Window error: .*quebra de prova/.test(log()), 'O erro da tela deveria ir para o registro.')
   // A tela de erro promete que o que está sendo gerado continua: recarrega no meio de uma geração e o resultado tem de chegar.
-  await js(`void window.api.generate(crypto.randomUUID(), { template: 'image_z_image_turbo_int8', prompt: 'a red fox', format: '1:1', quality: 'draft', batch: 1 }).catch(() => {})`)
-  await sleep(2500)
-  fail(history().length === 0, 'A geração deveria estar no meio ao recarregar.')
-  await js('location.reload()')
+  if (process.argv.includes('--no-card')) {
+    await js(`void window.api.runFlow({ 1: { class_type: 'EmptyImage', inputs: { width: 256, height: 256, batch_size: 1, color: 255 } }, 2: { class_type: 'SaveImage', inputs: { images: ['1', 0], filename_prefix: 'Frames' } } }, { run: 'prova' })`)
+  } else {
+    await js(`void window.api.generate(crypto.randomUUID(), { template: 'image_z_image_turbo_int8', prompt: 'a red fox', format: '1:1', quality: 'draft', batch: 1 }).catch(() => {})`)
+    await sleep(2500)
+    fail(history().length === 0, 'A geração deveria estar no meio ao recarregar.')
+    await js('location.reload()')
+  }
   for (let i = 0; i < 120 && !history().length; i++) await sleep(500)
   fail(history().length === 1 && existsSync(path.join(out, history()[0].file)), 'O que estava sendo gerado se perdeu ao recarregar.')
   await waitFor('app de volta depois de recarregar', `!!document.querySelector('.foot .ready')`, 60)
@@ -304,6 +308,13 @@ try {
     fail(history().length === 71 && agent().chats.length === 4 && existsSync(path.join(out, 'Frames_prova_69.jpg')), `71 resultados e 4 conversas: ${history().length}, ${agent().chats.length}`)
     fail(JSON.parse(readFileSync(path.join(data, 'frames-settings.json'), 'utf8')).library === undefined || !JSON.stringify(readFileSync(path.join(data, 'frames-settings.json'), 'utf8')).includes('copias'), 'A pasta de resultados não vem do backup.')
   }
+  // O favorito num item antigo regrava o arquivo inteiro: o pedido ao motor do gerado aqui continua nele, e abre nos nós.
+  const fresh = history().find((/** @type {any} */ e) => e.graph)
+  await js(`window.api.favorite(${JSON.stringify('Frames_prova_69.jpg')}, true)`)
+  fail(fresh && JSON.stringify(history().find((/** @type {any} */ e) => e.file === fresh.file)?.graph) === JSON.stringify(fresh.graph), 'O pedido ao motor sumiu do arquivo.')
+  fail(history().find((/** @type {any} */ e) => e.file === 'Frames_prova_69.jpg')?.fav === true && history().length === 71, 'O favorito deveria ir para o arquivo, sem perder ninguém.')
+  fail(JSON.stringify(await js(`window.api.entryGraph(${JSON.stringify(fresh.file)})`)) === JSON.stringify(fresh.graph), 'O pedido ao motor deveria abrir nos nós.')
+  fail(existsSync(`${historyFile}.bak`), 'A cópia de antes da primeira gravação deveria existir.')
   await nav('Histórico')
   await app.waitFor('Histórico de volta', `document.querySelector('.gallery header span').innerText.startsWith('71')`, 15)
   await app.shot('d10-restaurado')
