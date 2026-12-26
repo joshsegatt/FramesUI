@@ -45,7 +45,7 @@ import { bestCount, checklistPrompt, checklistSystem, optionScore, pickBest, rea
 import { judgePrompt, judgeSystem, readScore } from './engine/judge.mjs'
 import { memoryArgs, simulatedCard, memoryMode, startEngine, sitePackages } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, librariesStale, noteLibraries, readExtensions, removeExtension, restoreLibraries, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
-import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
+import { getLang, inEnglish, LANGS, matchLang, num as shown, setLang, tr, trn } from './i18n.mjs'
 import { mp4Info } from './engine/mp4.mjs'
 import { readSet, TEMPO_KEYS } from './engine/set.mjs'
 import { foreignStory, storyPrompt, storySystem, withStory } from './engine/filmchat.mjs'
@@ -2284,8 +2284,9 @@ async function uploadVideo(bytes, cut = Infinity) {
   // MP4 em fragmentos (gravação de tela) não diz quanto dura: só passa no fluxo que corta o começo.
   const lasts = Math.min(info.seconds || Infinity, cut)
   if (!Number.isFinite(lasts)) throw new Error(tr('This video does not say how long it is. Convert it to a regular MP4 first.'))
-  const fits = Math.floor(os.totalmem() / 6 / (info.width * info.height * 12 * 30))
-  if (lasts > Math.max(1, fits)) throw new Error(tr("This video does not fit in this PC's memory. At this size, the limit is {0} s.", Math.max(1, fits)))
+  const rate = (info.picture && info.frames / info.picture) || 30
+  const fits = Math.floor((os.totalmem() / 6 / (info.width * info.height * 12 * rate)) * 10) / 10
+  if (lasts > fits) throw new Error(tr("This video does not fit in this PC's memory. At this size, the limit is {0} s.", shown(fits, 1)))
   const name = `frames_video_${Date.now()}_${randomUUID().slice(0, 6)}.mp4`
   mkdirSync(inputDir, { recursive: true })
   writeFileSync(path.join(inputDir, name), bytes)
