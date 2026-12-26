@@ -1004,7 +1004,18 @@ export function App() {
   // Uma imagem do Histórico vira o primeiro quadro do próximo vídeo.
   async function useAsStart(from: Entry) {
     try {
-      const blob = await (await fetch(src(from))).blob()
+      let blob = await (await fetch(src(from))).blob()
+      // A ampliada passa do limite de envio, e o vídeo é bem menor que ela: vai reduzida.
+      const full = await createImageBitmap(blob)
+      const k = 2048 / Math.max(full.width, full.height)
+      if (k < 1) {
+        const c = new OffscreenCanvas(Math.round(full.width * k), Math.round(full.height * k))
+        const g = c.getContext('2d')!
+        g.imageSmoothingQuality = 'high'
+        g.drawImage(full, 0, 0, c.width, c.height)
+        blob = await c.convertToBlob({ type: 'image/png' })
+      }
+      full.close()
       await pickStart(new File([blob], from.file, { type: blob.type }))
       if (app?.app === 'video') closeApp()
       setPhoto(null)
