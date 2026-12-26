@@ -166,7 +166,9 @@ export function editPrompt({ image, mask, room, encoder, text, seed, plan, rules
 /**
  * Pedido que cola o pedaço editado na original, no tamanho dela. A imagem toda mudou: o mesmo caminho, com o recorte do tamanho da
  * imagem e a pintura toda cheia (o pedaço sai do modelo com ~1 MP e volta ao tamanho e à transparência da original).
- * @param {{ image: string, patch: string, alpha: string, box: Box, transparent: boolean }} p @returns {Prompt}
+ * @param {{ image: string, patch: string, alpha: string, box: Box, transparent: boolean, photo?: boolean }} p photo: devolve também a original,
+ *   aberta e de pé, para o detalhe dela voltar (carryLight, em relight.mjs)
+ * @returns {Prompt}
  */
 export function pastePrompt(p) {
   const save = (/** @type {[string, number]} */ images) => ({ class_type: 'SaveImage', inputs: { images, filename_prefix: 'Frames_edit' } })
@@ -182,6 +184,7 @@ export function pastePrompt(p) {
     where: { class_type: 'ImageToMask', inputs: { image: ['alphaFit', 0], channel: 'red' } },
     paste: { class_type: 'ImageCompositeMasked', inputs: { destination: ['in', 0], source: ['patchFit', 0], x, y, resize_source: false, mask: ['where', 0] } },
     ...(p.transparent ? { cut: { class_type: 'JoinImageWithAlpha', inputs: { image: ['paste', 0], alpha: ['in', 1] } } } : {}),
+    ...(p.photo ? { before: { class_type: 'PreviewImage', inputs: { images: ['in', 0] } } } : {}),
     save: save([p.transparent ? 'cut' : 'paste', 0]),
   }
 }

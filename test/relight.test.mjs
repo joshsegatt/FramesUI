@@ -61,3 +61,20 @@ test('a foto maior que o resultado volta do motor junto com ele', () => {
   assert.deepEqual(ask(4000, 3000).before.inputs.images, ['in', 0])
   assert.equal(ask(1024, 1024).before, undefined)
 })
+
+test('na imagem redesenhada, o detalhe volta onde o desenho continua e não por cima do que ficou liso', () => {
+  // Esquerda: faixas grandes que o modelo manteve; direita: lisa nos dois. Nas duas, uma trama fina que só a foto tem.
+  const wide = (/** @type {number} */ x) => (x < 96 ? (Math.floor(x / 12) % 2 ? 160 : 80) : 120)
+  const photo = pic(192, 96, (x, y) => wide(x) + ((x + y) % 2 ? 12 : -12))
+  const lit = pic(96, 48, x => wide(x * 2))
+  /** Quanto os vizinhos diferem numa faixa. @param {ReturnType<typeof carryLight>} p @param {number} from @param {number} to */
+  const rough = (p, from, to) => {
+    let sum = 0
+    for (let y = 20; y < 76; y++) for (let x = from; x < to; x++) sum += Math.abs(p.data[(y * 192 + x) * 4] - p.data[(y * 192 + x + 1) * 4])
+    return sum / (56 * (to - from))
+  }
+  const [light, edit] = [carryLight(photo, lit), carryLight(photo, lit, true)]
+  assert.ok(rough(edit, 24, 72) > 15, 'o detalhe volta no desenho mantido')
+  assert.ok(rough(edit, 130, 170) < 2, 'o lugar liso fica como o modelo desenhou')
+  assert.ok(rough(light, 130, 170) > 15, 'na troca de luz, a textura do lugar liso volta')
+})

@@ -70,8 +70,9 @@ function around(v, w, h) {
  * a luz as folhas de um vale apareciam em relevo no meio da névoa, e as bordas de uma rua ganhavam uma linha dupla. Descontar também
  * pela semelhança dos dois desenhos tirava cílios e poros: esta conta (a covariância sobre a variância) já cai quando eles não casam.
  * @param {Float32Array} was brilho da foto diminuída @param {Float32Array} now brilho do resultado @param {number} w @param {number} h
+ * @param {boolean} [redrawn] ver carryLight
  */
-export function detailGain(was, now, w, h) {
+export function detailGain(was, now, w, h, redrawn = false) {
   const mean = (/** @type {(i: number) => number} */ of) => around(Float32Array.from(was, (_, i) => of(i)), w, h)
   const [a, b, aa, ab] = [mean(i => was[i]), mean(i => now[i]), mean(i => was[i] ** 2), mean(i => was[i] * now[i])]
   // Lugar liso nos dois (diferenças de até uns 2 níveis) não diz nada sobre o desenho: vale só a luz, sem passar da
@@ -79,7 +80,7 @@ export function detailGain(was, now, w, h) {
   const FLAT = 4
   return around(
     was.map((_, i) => {
-      const light = Math.min(1, (b[i] + 8) / (a[i] + 8))
+      const light = redrawn ? 0 : Math.min(1, (b[i] + 8) / (a[i] + 8))
       const [vary, both] = [Math.max(0, aa[i] - a[i] ** 2), Math.max(0, ab[i] - a[i] * b[i])]
       return Math.min(2, (both + FLAT * light) / (vary + FLAT))
     }),
@@ -92,9 +93,11 @@ export function detailGain(was, now, w, h) {
  * A luz nova na foto inteira: o modelo devolve cerca de 1 milhão de pixels, então a cor e a luz vêm dele e o detalhe que só existe na
  * foto original (o que se perde ao diminuir) é somado de volta, com a força de detailGain.
  * @param {Pixels} photo @param {Pixels} lit a mesma foto, menor, com a luz nova; nas duas, a mesma ordem de cores
+ * @param {boolean} [redrawn] a imagem pode ter sido redesenhada (Editar): lugar liso não recebe a textura da foto, que apareceria por cima
+ *   de um desenho ou de uma pintura; o detalhe só volta onde o desenho continua lá
  * @returns {Pixels} do tamanho da foto, opaca
  */
-export function carryLight(photo, lit) {
+export function carryLight(photo, lit, redrawn = false) {
   const { width: W, height: H, data: from } = photo
   const { width: w, height: h, data: light } = lit
   // A foto do tamanho do resultado: a média dos pixels que caem em cada um.
@@ -111,7 +114,7 @@ export function carryLight(photo, lit) {
   }
   for (let i = 0; i < count.length; i++) for (let c = 0; c < 3; c++) small[i * 3 + c] /= count[i] || 1
   const bright = (/** @type {ArrayLike<number>} */ v, /** @type {number} */ step) => Float32Array.from(count, (_, i) => (v[i * step] + v[i * step + 1] + v[i * step + 2]) / 3)
-  const gains = detailGain(bright(small, 3), bright(light, 4), w, h)
+  const gains = detailGain(bright(small, 3), bright(light, 4), w, h, redrawn)
   /** Entre quais dois pixels do menor cai cada um do maior, e quanto do segundo. @param {number} big @param {number} size */
   const between = (big, size) => Array.from({ length: big }, (_, i) => {
     const at = Math.min(size - 1, Math.max(0, ((i + 0.5) * size) / big - 0.5))

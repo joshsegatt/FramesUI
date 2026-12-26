@@ -149,6 +149,16 @@ try {
     const total = history().length
     await app.js(`window.api.relight(crypto.randomUUID(), { again: '${first.file}' }).then(() => true)`)
     await check('variacao', total, [2400, 1600], 'night')
+    // Editar sem pintura, mudando a imagem toda: o tamanho da foto, com o detalhe dela onde o desenho continua.
+    const before = history().length
+    const snow = await app.js(`window.api.edit(crypto.randomUUID(), { file: '${BIG}', text: 'make it winter, everything covered in snow', paint: null })`)
+    copyFileSync(path.join(out, snow.file), '.verify/edit-neve.png')
+    const seen = await app.js(`__look('frames://output/${snow.file}', 'frames://output/${BIG}')`)
+    console.log(`editar: ${JSON.stringify(seen)}, ${snow.seconds} s, ${snow.changed ? 'mudou uma parte' : 'mudou inteira'}`)
+    fail(history().length === before + 1 && String(seen.size) === '2400,1600' && String([snow.width, snow.height]) === '2400,1600', 'editar: deveria sair em 2400x1600.')
+    fail(!snow.changed, 'editar: a neve deveria mudar a imagem toda; sem isso, a prova não passou pelo caminho novo.')
+    fail(seen.detail > 0.08, 'editar: o detalhe da foto não voltou.')
+    fail(graphInFile(readFileSync(path.join(out, snow.file))), 'editar: o pedido ao motor sumiu do arquivo.')
     // Expandir: cada ponto do miolo da foto tem de ser o dela.
     const gan = path.join(models, 'upscale_models', GAN_FILE)
     for (const name of existsSync(gan) ? ['simples', 'nitida'] : ['simples']) {
@@ -166,7 +176,7 @@ try {
       fail(String(off.size) === String([width, height]) && String([made.width, made.height]) === String(off.size), `expandir ${name}: deveria sair em ${width}x${height}.`)
       fail(!off.off, `expandir ${name}: ${off.off} pontos da foto mudaram.`)
     }
-    console.log('APROVADO: Trocar a luz e Expandir no tamanho da foto. Olhar .verify/relight-*.png e .verify/expand-*.png.')
+    console.log('APROVADO: Trocar a luz, Editar e Expandir no tamanho da foto. Olhar .verify/relight-*.png, edit-neve.png e expand-*.png.')
   }
 } finally {
   app?.close()
