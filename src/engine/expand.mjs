@@ -5,9 +5,12 @@
 // - a imagem com borda cinza como referência e só a borda gerada: o Klein copia a referência e o cinza fica (12 de 12);
 // - a tela inteira do zero, com a original como referência e o pedido "zoom out": cena contínua, mas ele escolhe outro enquadramento
 //   (a xícara e o astronauta saem menores): a original não cabe de volta no lugar;
-// - o que ficou: a original como referência e o miolo da tela preso a ela (SetLatentNoiseMask), só a borda é gerada, com 48 pontos de
-//   sobra para dentro, e no fim a original volta por cima com a emenda suave. Cena contínua e sem degrau em 24 de 24, e o texto do
-//   que entra na área nova é seguido (a vila ao lado do farol).
+// - o que ficou: a original como referência e o miolo da tela preso a ela (SetLatentNoiseMask), só a borda é gerada, e no fim a
+//   original volta por cima com a emenda suave. O texto do que entra na área nova é seguido (a vila ao lado do farol).
+// A emenda (2026-12-26, RTX 5070 Ti, 5 fotos na mesma seed, scripts/eval-expand.mjs): a borda entrava cinza e o modelo redesenhava 48
+// pontos dentro da foto; na colagem os dois desenhos se misturavam, os galhos viravam fumaça e o céu mudava de tom. Com a borda
+// espelhada e só 8 pontos de sobra eles continuam pela emenda (detalhe nela: de 0,86 para 0,98 do que há em volta). Recusados olhando:
+// colar numa faixa mais curta (a borda aparece), levar a cor da foto para fora (mancha no céu) e gerar sem a referência (outra cena).
 // Foto grande (2026-12-26): a borda é ampliada sem modelo. Com o Real-ESRGAN ela saiu mais nítida que a própria foto, com pedras e
 // galhos artificiais.
 
@@ -29,8 +32,8 @@ const MAX_PIXELS = 2_100_000
 const MIN_PIXELS = 1024 * 1024
 /** O maior lado que os nós de imagem do motor aceitam. */
 const MAX_SIDE = 16_384
-/** Quanto a área gerada entra na original (a emenda) e quanto a original some aos poucos por cima dela. */
-const OVERLAP = 48
+/** Quanto a área gerada entra na original (meio ponto do modelo: só o que a foto não enche) e quanto a original some por cima dela. */
+const OVERLAP = 8
 const FEATHER = 32
 
 const by16 = (/** @type {number} */ n) => Math.max(16, Math.round(n / 16) * 16)
@@ -82,6 +85,31 @@ export function expandPlan(width, height, format, anchor = /** @type {ExpandAnch
 }
 
 /**
+ * A tela com a original no lugar dela e, em volta, ela mesma espelhada, no nó "mirror": o que encosta na foto combina com ela, e os
+ * pontos presos da beirada não se contaminam (com cinza, o tom da cena mudava ali).
+ * @param {ReturnType<typeof expandPlan>} plan @returns {Prompt}
+ */
+function mirrorAround({ width, height, box }) {
+  /** @type {Prompt} */
+  const nodes = {}
+  let last = 'fit'
+  /** @param {'flipX' | 'flipY'} flip @param {string} flip_method @param {[string, number][]} sides para que lado e quanto falta @param {number} size */
+  const grow = (flip, flip_method, sides, size) => {
+    if (!sides.some(([, room]) => room)) return
+    const tile = last
+    nodes[flip] = { class_type: 'ImageFlip', inputs: { image: [tile, 0], flip_method } }
+    for (const [direction, room] of sides) for (let i = 1; i <= Math.ceil(room / size); i++) {
+      nodes[`${direction}${i}`] = { class_type: 'ImageStitch', inputs: { image1: [last, 0], direction, match_image_size: false, spacing_width: 0, spacing_color: 'white', image2: [i % 2 ? flip : tile, 0] } }
+      last = `${direction}${i}`
+    }
+  }
+  grow('flipX', 'y-axis: horizontally', [['left', box.x], ['right', width - box.width - box.x]], box.width)
+  grow('flipY', 'x-axis: vertically', [['up', box.y], ['down', height - box.height - box.y]], box.height)
+  const extra = (/** @type {number} */ room, /** @type {number} */ size) => Math.ceil(room / size) * size - room
+  return { ...nodes, mirror: { class_type: 'ImageCrop', inputs: { image: [last, 0], width, height, x: extra(box.x, box.width), y: extra(box.y, box.height) } } }
+}
+
+/**
  * Pedido ao motor: a original no meio da tela, a borda gerada com ela como referência, e ela de volta por cima.
  * @param {{ image: string, encoder: string, text: string, seed: number, plan: ReturnType<typeof expandPlan> }} p
  *   image: a original na pasta de entrada; text: o que entra na área nova, em inglês, ou vazio
@@ -104,8 +132,9 @@ export function expandPrompt({ image, encoder, text, seed, plan }) {
     photoLatent: { class_type: 'VAEEncode', inputs: { pixels: ['fit', 0], vae: ['vae', 0] } },
     photoYes: { class_type: 'ReferenceLatent', inputs: { conditioning: ['text', 0], latent: ['photoLatent', 0] } },
     photoNo: { class_type: 'ReferenceLatent', inputs: { conditioning: ['none', 0], latent: ['photoLatent', 0] } },
-    // O miolo fica preso à original; só a borda, com a sobra para dentro, é gerada.
-    padLatent: { class_type: 'VAEEncode', inputs: { pixels: ['pad', 0], vae: ['vae', 0] } },
+    // O miolo fica preso à original; só a borda, com a sobra para dentro, é gerada (do pad só se usa a máscara).
+    ...mirrorAround(plan),
+    padLatent: { class_type: 'VAEEncode', inputs: { pixels: ['mirror', 0], vae: ['vae', 0] } },
     room: { class_type: 'GrowMask', inputs: { mask: ['pad', 1], expand: OVERLAP, tapered_corners: true } },
     start: { class_type: 'SetLatentNoiseMask', inputs: { samples: ['padLatent', 0], mask: ['room', 0] } },
     ...kleinSample({ seed, width, height, positive: 'photoYes', negative: 'photoNo' }),
