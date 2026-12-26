@@ -182,9 +182,9 @@ const AMD_TARGETS = [
 ]
 
 const NVIDIA = /nvidia|geforce|rtx|gtx/i
-// Maxwell, Pascal e Volta (GTX 745 a 1080 Ti, GT 10xx, MX1xx a MX350, TITAN X a V, Quadro M/P/GV): o CUDA 13 deixou de rodar nelas. A GTX 16 é
+// Maxwell, Pascal e Volta (GTX 745 a 1080 Ti, GT 10xx, MX1xx a MX350, 8xxM e 9xxM de notebook, TITAN X a V, Quadro M/P/GV): o CUDA 13 deixou de rodar nelas. A GTX 16 é
 // Turing e segue no novo. No Linux o lspci às vezes só diz o chip (GM, GP, GV).
-const NVIDIA_OLD = /GTX (TITAN X|7[45]\d|9\d\d|10\d\d)|GT 10\d\d|TITAN (X|V)|MX ?(1[1-5]0|2[35]0|3[1-5]0)|Quadro (M|P|GP|GV)\d|Tesla (M|P|V)\d|\bG[MPV]\d{3}/i
+const NVIDIA_OLD = /GTX (TITAN X|7[45]\d|9\d\d|10\d\d)|GeForce (GTX )?[89]\d\dM|GT 10\d\d|TITAN (X|V)|MX ?(1[1-5]0|2[35]0|3[1-5]0)|Quadro (M|P|GP|GV)\d|Tesla (M|P|V)\d|\bG[MPV]\d{3}/i
 /**
  * O PyTorch da NVIDIA para estas placas e o driver mais antigo que ele aceita (notas do CUDA 13.0: 13.x pede 580, 12.x pede 525).
  * Com uma placa nova no PC, vale a nova: o cu126 não roda na RTX 50.
