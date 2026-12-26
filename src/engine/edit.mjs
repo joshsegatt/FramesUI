@@ -54,6 +54,9 @@ export function editPlan(width, height, paint) {
   return { box, width: by32(box.width * scale), height: by32(box.height * scale) }
 }
 
+/** O resultado sai bem menor que a original (mais de 10% dos pixels a menos)? @param {number} width @param {number} height @param {{ width: number, height: number }} to */
+export const shrinks = (width, height, to) => to.width * to.height < width * height * 0.9
+
 /** Retângulo do que está pintado; null se não há nada. @param {Paint} paint @returns {Box | null} */
 export function bounds({ data, width, height }) {
   let [x0, y0, x1, y1] = [width, height, -1, -1]
