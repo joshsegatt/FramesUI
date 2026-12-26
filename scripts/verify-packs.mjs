@@ -1,11 +1,11 @@
-// Prova das extensões que não pedem biblioteca nenhuma, no app real, numa pasta de dados à parte (<FRAMES_HOME>-packs, apagada no fim):
+// Prova das extensões pequenas (a Detail Daemon pede só a matplotlib; as outras, biblioteca nenhuma), no app real, numa pasta de dados à parte (<FRAMES_HOME>-packs, apagada no fim):
 // instalar pela tela, os nós que o motor carrega contra a lista, um fluxo com eles no editor, desligar, ligar e remover.
-// O motor é uma cópia do instalado neste PC (o Python por atalho): uma extensão pode escrever na pasta dele ao carregar.
-// Não gera imagem com modelo. A KJNodes, que instala bibliotecas, é o verify:ext. Uso: npm run verify:packs
+// O motor é uma cópia do instalado neste PC, e o Python dele também, com os arquivos por link: instalar e remover biblioteca só cria e
+// apaga nomes na cópia. Não gera imagem com modelo. A KJNodes, que instala muitas bibliotecas, é o verify:ext. Uso: npm run verify:packs
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { EXTENSIONS } from '../src/engine/extensions.mjs'
+import { EXTENSIONS, protectedPins } from '../src/engine/extensions.mjs'
 import { ENGINES, enginePaths, engineVersion, ensureUv, framesHome } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
 import { launch, sleep } from './cdp.mjs'
@@ -18,25 +18,34 @@ const ID = 'ComfyUI-Custom-Scripts'
 const ext = /** @type {import('../src/engine/extensions.mjs').Extension} */ (EXTENSIONS.find(e => e.id === ID))
 const CROP = 'ComfyUI-Inpaint-CropAndStitch'
 const crop = /** @type {import('../src/engine/extensions.mjs').Extension} */ (EXTENSIONS.find(e => e.id === CROP))
+const DETAIL = 'ComfyUI-Detail-Daemon'
+const detail = /** @type {import('../src/engine/extensions.mjs').Extension} */ (EXTENSIONS.find(e => e.id === DETAIL))
 const real = framesHome()
 const home = `${real}-packs`
 const from = enginePaths(real, 'frames')
 const { data, engine, extensions, python } = enginePaths(home, 'frames')
 const venv = path.join(engine, '.venv')
-const clean = () => {
-  if (existsSync(venv)) unlinkSync(venv) // o atalho primeiro: o Python de verdade fica
-  rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+const clean = () => rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+/** Copia uma pasta com um link para cada arquivo. O cache do Python vai junto: ele troca o arquivo inteiro, nunca escreve por cima. @param {string} src @param {string} dst */
+const linkTree = (src, dst) => {
+  mkdirSync(dst, { recursive: true })
+  for (const e of readdirSync(src, { withFileTypes: true })) {
+    if (e.isDirectory()) linkTree(path.join(src, e.name), path.join(dst, e.name))
+    else linkSync(path.join(src, e.name), path.join(dst, e.name))
+  }
 }
 const has = engineVersion(from.engine, 'frames')
 fail(has === ENGINES.frames.tag, `O motor em ${from.engine} é ${has}, e o app pede ${ENGINES.frames.tag}.`)
 clean()
 for (const d of [path.join(data, 'output'), path.join(data, 'input'), '.verify']) mkdirSync(d, { recursive: true })
 cpSync(from.engine, engine, { recursive: true, filter: f => !/[\\/](\.venv|\.git|__pycache__)$/.test(f) })
-symlinkSync(path.join(from.engine, '.venv'), venv, 'junction')
+linkTree(path.join(from.engine, '.venv'), venv)
 writeFileSync(path.join(data, 'frames-history.json'), '[]')
 Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
 const uv = await ensureUv(home, () => {})
 const pip = (/** @type {string[]} */ ...args) => execFileSync(uv, ['pip', ...args, '--python', python], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+const realLibs = () => execFileSync(uv, ['pip', 'freeze', '--python', from.python], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+const before = realLibs()
 
 let app
 try {
@@ -198,9 +207,41 @@ try {
     console.log(`recortar e colar ${place}:`, JSON.stringify(got))
     fail(got.cut === '512x512' && got.size && got.outside === 0 && got.inner < 8, `Recortar e colar ${place} mexeu fora da máscara ou não trocou o miolo.`)
   }
+
+  // A Detail Daemon: a matplotlib entra sem mexer no PyTorch, a curva sai desenhada e a conta dos sigmas confere. O amostrador dela só
+  // roda com modelo, então aqui ele é montado, não usado.
+  const detailRow = `document.getElementById('ext-${DETAIL}')`
+  await press(detailRow, 'Instalar')
+  await waitFor('aviso', `!!${detailRow}.querySelector('.ext-confirm')`, 5)
+  await press(`${detailRow}.querySelector('.ext-confirm')`, 'Instalar mesmo assim')
+  await state('Ligada', 240, detailRow)
+  await js(`${detailRow}.scrollIntoView({ block: 'center' })`)
+  await sleep(500)
+  await shot('packs-8-detalhe')
+  fail(JSON.stringify(await nodesOf(DETAIL)) === JSON.stringify([...detail.nodes].sort()), `Os nós da Detail Daemon não são os da lista: ${await nodesOf(DETAIL)}`)
+  const added = pip('freeze').split(/\r?\n/).filter(l => l && !libs.split(/\r?\n/).includes(l))
+  fail(added.some(l => l.startsWith('matplotlib==')) && libs.split(/\r?\n/).every(l => pip('freeze').includes(l)) && protectedPins(pip('freeze')) === protectedPins(libs), `Instalar a Detail Daemon mexeu no que já havia: ${added}`)
+  const curve = { detail_amount: 1, start: 0.2, end: 0.8, bias: 0.5, exponent: 1, start_offset: 0, end_offset: 0, fade: 0, smooth: true }
+  const drawn = await run({
+    1: { class_type: 'ManualSigmas', inputs: { sigmas: '1, 0.8, 0.6, 0.4, 0.2, 0' } },
+    2: { class_type: 'MultiplySigmas', inputs: { sigmas: ['1', 0], factor: 0.5, start: 0, end: 0.5 } },
+    3: { class_type: 'PreviewAny', inputs: { source: ['2', 0] } },
+    4: { class_type: 'DetailDaemonGraphSigmasNode', inputs: { sigmas: ['1', 0], ...curve, cfg_scale: 1 } },
+    5: { class_type: 'KSamplerSelect', inputs: { sampler_name: 'euler' } },
+    6: { class_type: 'DetailDaemonSamplerNode', inputs: { sampler: ['5', 0], ...curve, cfg_scale_override: 0 } },
+    7: { class_type: 'LyingSigmaSampler', inputs: { sampler: ['6', 0], dishonesty_factor: -0.05, start_percent: 0.1, end_percent: 0.9 } },
+    8: { class_type: 'DetailDaemonSamplerGUINode', inputs: { sampler: ['7', 0], sigmas: ['1', 0], ...curve, cfg_scale_override: 0 } },
+    9: { class_type: 'PreviewAny', inputs: { source: ['8', 1] } }
+  })
+  const plot = drawn.results?.find((/** @type {any} */ r) => r.node === '4')?.src ?? ''
+  fail(drawn.ok && !Object.keys(drawn.nodeErrors ?? {}).length && plot.startsWith('data:image/png'), `Os nós da Detail Daemon falharam: ${JSON.stringify(drawn).slice(0, 600)}`)
+  writeFileSync('.verify/packs-curva.png', Buffer.from(plot.split(',')[1], 'base64'))
+  const sig = (/** @type {string} */ n) => (String(drawn.texts[n]).match(/\d+\.\d*/g) ?? []).map(Number)
+  fail(JSON.stringify(sig('3')) === '[0.5,0.4,0.3,0.4,0.2,0]' && JSON.stringify(sig('9')) === '[1,0.8,0.6,0.4,0.2,0]', `A conta dos sigmas não confere: ${JSON.stringify(drawn.texts)}`)
+  console.log('Detail Daemon: 5 nós, os da lista; curva desenhada; sigmas certos; entraram', added.join(', '))
   await js('document.querySelector(".nav-item:has([data-icon=settings])").click()')
 
-  // Os 8 idiomas na janela mínima: nada cortado nos cartões das duas.
+  // Os 8 idiomas na janela mínima: nada cortado nos cartões das três.
   await js('document.querySelector(".nav-item:has([data-icon=settings])").click()')
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 1120, height: 700, deviceScaleFactor: 1, mobile: false })
   for (const to of Object.keys(LANGS)) {
@@ -209,7 +250,7 @@ try {
     await lang(to)
     await openList()
     await sleep(250)
-    const cut = await js(`[${row}, ${cropRow}].flatMap(r => [...r.querySelectorAll('*')]).filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline').map(e => e.className + ': ' + e.innerText.slice(0, 40))`)
+    const cut = await js(`[${row}, ${cropRow}, ${detailRow}].flatMap(r => [...r.querySelectorAll('*')]).filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline').map(e => e.className + ': ' + e.innerText.slice(0, 40))`)
     fail(!cut.length && (await js('document.documentElement.scrollWidth <= innerWidth')), `${to}: texto cortado (${cut})`)
     if (to === 'ru' || to === 'ja') await shot(`packs-4-${to}`)
   }
@@ -219,6 +260,12 @@ try {
   await app.cdp('Emulation.clearDeviceMetricsOverride')
   await openList()
   console.log('8 idiomas: nada cortado')
+
+  await press(detailRow, 'Remover')
+  await waitFor('aviso de remover', `!!${detailRow}.querySelector('.ext-confirm')`, 5)
+  await press(`${detailRow}.querySelector('.ext-confirm')`, 'Remover')
+  await state('Não instalada', 240, detailRow)
+  fail(!existsSync(path.join(data, 'custom_nodes', DETAIL)) && pip('freeze') === libs && !(await nodesOf(DETAIL)).length && (await loaded()).length === ext.nodes.length && (await nodesOf(CROP)).length === crop.nodes.length, 'Remover a Detail Daemon mexeu em mais do que ela.')
 
   await press(cropRow, 'Remover')
   await waitFor('aviso de remover', `!!${cropRow}.querySelector('.ext-confirm')`, 5)
@@ -243,6 +290,7 @@ try {
   await press(`${row}.querySelector('.ext-confirm')`, 'Remover')
   await state('Não instalada')
   fail(!existsSync(path.join(data, 'custom_nodes', ID)) && pip('freeze') === libs && !(await loaded()).length, 'Remover não deixou o motor como antes.')
+  fail(realLibs() === before, 'A prova mexeu nas bibliotecas do motor de verdade.')
   console.log('desligar, ligar e remover: ok; bibliotecas iguais\nverify-packs: ok')
 } catch (err) {
   await app?.shot('falha-packs').catch(() => {})
