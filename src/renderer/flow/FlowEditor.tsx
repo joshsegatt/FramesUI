@@ -57,7 +57,7 @@ import {
   type InputDef,
   type NodeDef,
 } from './graph.mjs'
-import { importFlow, readFlowFile, toFramesFile, type FlowGroup, type Imported } from './import.mjs'
+import { importFlow, readFlowFile, revive, toFramesFile, type FlowGroup, type Imported } from './import.mjs'
 import { toApi, toWorkflow } from './export.mjs'
 import { templateModels } from '../../engine/templates.mjs'
 import { arrange, dropTab, freshSeeds, lookOf, MAX_TABS, readTab, readTabs, writeTab, writeTabs, type Doc, type Look } from './look.mjs'
@@ -520,7 +520,10 @@ function defaultFlow(catalog: Catalog, models: string[]) {
 }
 
 /** O fluxo de uma aba; sem nada guardado, o padrão. */
-const loadFlow = (id: string, catalog: Catalog, models: string[]): Doc => readTab(localStorage, id) ?? { ...defaultFlow(catalog, models), name: '', dirty: false }
+const loadFlow = (id: string, catalog: Catalog, models: string[]): Doc => {
+  const kept = readTab(localStorage, id)
+  return kept ? { ...kept, nodes: kept.nodes.map(n => revive(n, catalog)) } : { ...defaultFlow(catalog, models), name: '', dirty: false }
+}
 const newId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
 type MenuItem = { label: string; keys?: string; run: () => void; danger?: boolean } | 'line' | 'colors'

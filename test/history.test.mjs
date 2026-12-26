@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, w
 import os from 'node:os'
 import path from 'node:path'
 import { after, test } from 'node:test'
-import { readEntries, recoverCut, writeEntries } from '../src/engine/history.mjs'
+import { readEntries, recoverCut, saveEntries, writeEntries } from '../src/engine/history.mjs'
 
 const dir = mkdtempSync(path.join(os.tmpdir(), 'frames-history-'))
 after(() => rmSync(dir, { recursive: true, force: true }))
@@ -245,4 +245,42 @@ test('GIF do Video Combine: o tamanho sai do cabeçalho do arquivo', async () =>
   const bytes = Buffer.from('474946383961400190000000', 'hex') // GIF89a, 320 x 144
   const e = entryFromGraph({ file: 'Frames_00001.gif', bytes, graph: {}, seconds: 1, at: 1, untitled: 'Workflow' })
   assert.deepEqual([e.width, e.height, e.kind], [320, 144, undefined])
+})
+
+test('resultado que sumiu da pasta fica guardado no histórico e volta com o favorito; o apagado pelo app sai de vez', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'frames-sumiu-'))
+  const file = path.join(dir, 'h.json')
+  const out = path.join(dir, 'output')
+  mkdirSync(out)
+  const put = name => writeFileSync(path.join(out, name), 'x')
+  const names = () => readEntries(file, out).map(e => e.file)
+  const one = (name, at, more) => /** @type {any} */ ({ file: name, prompt: 'farol', at, ...more })
+  try {
+    for (const n of ['c.png', 'b.png', 'a.png']) put(n)
+    saveEntries(file, out, [one('c.png', 3), one('b.png', 2, { fav: true }), one('a.png', 1)])
+    rmSync(path.join(out, 'b.png'))
+    assert.deepEqual(names(), ['c.png', 'a.png'])
+    // Uma geração nova grava a lista que a tela vê.
+    put('d.png')
+    saveEntries(file, out, [one('d.png', 4), ...readEntries(file, out)])
+    assert.deepEqual(names(), ['d.png', 'c.png', 'a.png'])
+    put('b.png')
+    assert.deepEqual(names(), ['d.png', 'c.png', 'b.png', 'a.png'])
+    assert.equal(readEntries(file, out)[2].fav, true)
+    // Apagado pelo app: não volta nem com o arquivo de novo na pasta.
+    rmSync(path.join(out, 'b.png'))
+    saveEntries(file, out, readEntries(file, out), ['b.png'])
+    put('b.png')
+    assert.deepEqual(names(), ['d.png', 'c.png', 'a.png'])
+    // O motor deu o mesmo nome a um resultado novo: vale o novo, uma vez só.
+    rmSync(path.join(out, 'a.png'))
+    saveEntries(file, out, [one('a.png', 9), ...readEntries(file, out)])
+    put('a.png')
+    assert.deepEqual(readEntries(file, out).map(e => [e.file, e.at]), [['a.png', 9], ['d.png', 4], ['c.png', 3]])
+    // Pasta fora do ar: nada some.
+    saveEntries(file, path.join(dir, 'nada'), readEntries(file, path.join(dir, 'nada')))
+    assert.equal(names().length, 3)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

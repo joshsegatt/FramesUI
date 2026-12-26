@@ -13,9 +13,10 @@ import { rebrand } from '../../engine/templates.mjs'
  * @typedef {{ type: string, title: string, category: string, description: string, outputNode: boolean, inputs: InputDef[], outputs: OutputDef[], virtual?: boolean }} NodeDef
  * @typedef {Record<string, NodeDef>} Catalog
  * Modo do nó, como no ComfyUI: 2 silenciado (não roda), 4 pulado (a entrada passa direto para a saída do mesmo tipo).
- * io: os tipos das portas que vieram no arquivo, só para o nó que o motor não tem (pulado, ele ainda passa a entrada adiante).
+ * io: o que veio no arquivo do nó que o motor não tem: os tipos das portas (pulado, ele ainda passa a entrada adiante), quais
+ * entradas são campos, os valores e as propriedades (o pacote dele), para nada se perder ao salvar e valer quando ele for instalado.
  * @typedef {{ id: string, type: string, position: { x: number, y: number }, values: Record<string, unknown>, mode?: number,
- *   io?: { inputs: Record<string, string>, outputs: string[] } } & import('./look.mjs').Look} FlowNode
+ *   io?: { inputs: Record<string, string>, outputs: string[], fields?: string[], widgets?: unknown, properties?: unknown } } & import('./look.mjs').Look} FlowNode
  * @typedef {{ id: string, source: string, sourceHandle: string, target: string, targetHandle: string }} FlowEdge
  * @typedef {Record<string, { class_type: string, inputs: Record<string, unknown> }>} Prompt
  */

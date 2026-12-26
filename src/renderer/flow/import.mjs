@@ -83,7 +83,7 @@ export function readFlowFile(name, bytes) {
 
 /**
  * @typedef {{ id: string, origin_id: string, origin_slot: number, target_id: string, target_slot: number, type?: string }} Link
- * @typedef {{ id: string, type: string, title?: string, color?: string, flags?: { collapsed?: boolean }, pos?: any, mode?: number, inputs?: { name: string, type?: string, link?: unknown }[],
+ * @typedef {{ id: string, type: string, title?: string, color?: string, flags?: { collapsed?: boolean }, pos?: any, mode?: number, inputs?: { name: string, type?: string, link?: unknown, widget?: unknown }[],
  *   outputs?: { name: string, type?: string }[], widgets_values?: unknown, properties?: any, overrides?: Record<string, unknown> }} UiNode
  */
 
@@ -195,6 +195,54 @@ function simplify(nodes, links, catalog, warnings) {
 }
 
 /**
+ * Os campos de um nó a partir do que o ComfyUI guarda (widgets_values), e as seeds que ele sorteia a cada execução.
+ * @param {import('./graph.mjs').NodeDef} def @param {unknown} wv
+ * @returns {{ values: Record<string, unknown>, random: string[] }}
+ */
+function readWidgets(def, wv) {
+  const values = defaultValues(def)
+  /** @type {string[]} */
+  const random = []
+  if (Array.isArray(wv)) {
+    // Na ordem dos campos, entrando nos campos revelados por cada combo dinâmico logo depois dele.
+    // Depois de uma seed vem o "controle após gerar" ("randomize"), que não vai ao motor.
+    let i = 0
+    /** @param {import('./graph.mjs').InputDef[]} list */
+    const walk = list => {
+      for (const input of list) {
+        if (input.widget && i < wv.length) {
+          values[input.name] = wv[i++]
+          if (input.widget.control && wv[i++] === 'randomize') random.push(input.name)
+        }
+        if (input.dynamic) walk(input.dynamic[String(values[input.name] ?? input.widget?.default)] ?? [])
+      }
+    }
+    walk(def.inputs)
+  } else if (wv && typeof wv === 'object') Object.assign(values, wv)
+  return { values, random }
+}
+
+/** @param {Record<string, unknown>} values */
+function cleanPrefix(values) {
+  // Sem subpasta nem o nome do motor nos arquivos gerados ("video/ComfyUI"): a tela e o histórico leem direto da pasta de
+  // saída. Prompts e nomes de modelo ficam como estão.
+  if (typeof values.filename_prefix === 'string') values.filename_prefix = (values.filename_prefix.split(/[\\/]/).pop() || 'Frames').replace(/ComfyUI/g, 'Frames')
+  return values
+}
+
+/**
+ * O nó que faltava quando o fluxo foi aberto e que o motor agora tem (a extensão foi instalada): os valores guardados do arquivo
+ * entram nos campos. @param {FlowNode} n @param {Catalog} catalog @returns {FlowNode}
+ */
+export function revive(n, catalog) {
+  const def = catalog[n.type]
+  if (!def || !n.io) return n
+  const { io, ...rest } = n
+  const { values, random } = readWidgets(def, io.widgets)
+  return { ...rest, values: cleanPrefix({ ...values, ...n.values }), ...(random.length ? { random } : {}) }
+}
+
+/**
  * Converte um fluxo do editor do ComfyUI (o .json que ele salva) no grafo do Frames.
  * @param {any} workflow @param {Catalog} catalog
  * @returns {Imported}
@@ -211,43 +259,18 @@ export function fromWorkflow(workflow, catalog) {
   const nodes = ui.map(n => {
     const def = catalog[n.type]
     if (!def) missing.add(n.type)
-    /** @type {Record<string, unknown>} */
-    const values = def ? defaultValues(def) : {}
-    /** Seeds que o ComfyUI sorteia a cada execução. @type {string[]} */
-    const random = []
-    if (def && n.widgets_values && typeof n.widgets_values === 'object') {
-      if (Array.isArray(n.widgets_values)) {
-        // Na ordem dos campos, entrando nos campos revelados por cada combo dinâmico logo depois dele.
-        // Depois de uma seed vem o "controle após gerar" ("randomize"), que não vai ao motor.
-        const wv = n.widgets_values
-        let i = 0
-        /** @param {import('./graph.mjs').InputDef[]} list */
-        const walk = list => {
-          for (const input of list) {
-            if (input.widget && i < wv.length) {
-              values[input.name] = wv[i++]
-              if (input.widget.control && wv[i++] === 'randomize') random.push(input.name)
-            }
-            if (input.dynamic) walk(input.dynamic[String(values[input.name] ?? input.widget?.default)] ?? [])
-          }
-        }
-        walk(def.inputs)
-      } else {
-        for (const [k, v] of Object.entries(n.widgets_values)) values[k] = v
-      }
-    }
+    const { values, random } = def ? readWidgets(def, n.widgets_values) : { values: {}, random: [] }
     Object.assign(values, n.overrides)
-    // Sem subpasta nem o nome do motor nos arquivos gerados ("video/ComfyUI"): a tela e o histórico leem direto da pasta de
-    // saída. Prompts e nomes de modelo ficam como estão.
-    if (typeof values.filename_prefix === 'string') values.filename_prefix = (values.filename_prefix.split(/[\\/]/).pop() || 'Frames').replace(/ComfyUI/g, 'Frames')
+    cleanPrefix(values)
     const pos = Array.isArray(n.pos) ? n.pos : n.pos ? [n.pos[0], n.pos[1]] : [0, 0]
     // O nome só quando a pessoa trocou: o padrão aparece traduzido.
     const plain = !!def?.virtual || n.type === 'Reroute'
     const named = typeof n.title === 'string' && n.title !== n.type && n.title !== def?.title && !plain ? n.title.replace(/ComfyUI/g, 'FramesUI') : undefined
     const look = lookOf({ title: named, color: n.color, collapsed: !!n.flags?.collapsed && !plain, random })
     const mode = n.mode === 2 || n.mode === 4 ? { mode: n.mode } : {}
-    // Nó que o motor não tem: guarda os tipos das portas do arquivo (pulado, ele ainda liga a entrada à saída do mesmo tipo).
-    const io = def ? {} : { io: { inputs: Object.fromEntries((n.inputs ?? []).filter(i => i.name).map(i => [i.name, String(i.type ?? '*')])), outputs: (n.outputs ?? []).map(o => String(o.type ?? '*')) } }
+    // Nó que o motor não tem: guarda o que o arquivo diz dele (`io` em graph.mjs).
+    const ins = (n.inputs ?? []).filter(i => i.name)
+    const io = def ? {} : { io: { inputs: Object.fromEntries(ins.map(i => [i.name, String(i.type ?? '*')])), outputs: (n.outputs ?? []).map(o => String(o.type ?? '*')), fields: ins.filter(i => i.widget).map(i => i.name), widgets: n.widgets_values, properties: n.properties } }
     return { id: String(n.id), type: n.type, position: { x: Number(pos[0]) || 0, y: Number(pos[1]) || 0 }, values, ...mode, ...io, ...look }
   })
 
@@ -290,7 +313,7 @@ export function importFlow(json, catalog) {
   const data = /** @type {any} */ (json)
   if (data?.format === FRAMES_FORMAT && Array.isArray(data.nodes) && Array.isArray(data.edges)) {
     const missing = [...new Set(data.nodes.map((/** @type {FlowNode} */ n) => n.type).filter((/** @type {string} */ t) => !(t in catalog)))]
-    const nodes = data.nodes.map((/** @type {any} */ { title, color, collapsed, random, ...n }) => ({ ...n, ...lookOf({ title, color, collapsed, random }) }))
+    const nodes = data.nodes.map((/** @type {any} */ { title, color, collapsed, random, ...n }) => revive({ ...n, ...lookOf({ title, color, collapsed, random }) }, catalog))
     return { nodes, edges: data.edges, groups: cleanGroups(data.groups), warnings: missing.length ? [tr('The installed engine does not have: {0}.', missing.join(', '))] : [], kind: 'frames' }
   }
   if (Array.isArray(data?.nodes)) return fromWorkflow(data, catalog)

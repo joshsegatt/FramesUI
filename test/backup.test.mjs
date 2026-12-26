@@ -166,3 +166,20 @@ test('a música enviada para um filme viaja em qualquer formato de som', async t
   assert.deepEqual(readdirSync(path.join(b, 'input')).sort(), [...sounds].sort())
   assert.equal(json(path.join(b, 'films/f.json')).song.audioName, sounds[0])
 })
+
+test('restaurar com a entrada escondida de um arquivo que sumiu: o mesmo resultado volta com o favorito daqui, outro com o mesmo nome entra no lugar', async t => {
+  const base = mkdtempSync(path.join(os.tmpdir(), 'frames-volta-'))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const [a, b, copy] = ['a', 'b', 'copia'].map(d => path.join(base, d))
+  for (const d of [a, b]) mkdirSync(path.join(d, 'output'), { recursive: true })
+  const list = (dir, entries) => writeFileSync(path.join(dir, 'frames-history.json'), JSON.stringify(entries))
+  for (const f of ['mesmo.png', 'outro.png']) writeFileSync(path.join(a, 'output', f), f)
+  list(a, [{ file: 'mesmo.png', prompt: 'farol', at: 2 }, { file: 'outro.png', prompt: 'gato', at: 1 }])
+  await makeBackup({ data: a, to: copy, version: '1' })
+  // Aqui os dois arquivos sumiram da pasta; "outro.png" era de outro resultado.
+  list(b, [{ file: 'outro.png', prompt: 'carro', at: 9 }, { file: 'mesmo.png', prompt: 'farol', at: 2, fav: true }])
+  const got = await restoreBackup({ data: b, from: copy })
+  assert.equal(got.results, 2)
+  const back = JSON.parse(readFileSync(path.join(b, 'frames-history.json'), 'utf8'))
+  assert.deepEqual(back.map(e => [e.file, e.prompt, !!e.fav]), [['mesmo.png', 'farol', true], ['outro.png', 'gato', false]])
+})

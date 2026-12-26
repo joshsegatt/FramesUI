@@ -193,7 +193,11 @@ export async function restoreBackup({ data, from, maxChats, maxMemory, maxElemen
   const historyFile = path.join(data, 'frames-history.json')
   const here = readJson(historyFile)
   if (here === null && existsSync(historyFile)) await copyFile(historyFile, `${historyFile}.bad`)
-  const mine = array(readJson(historyFile))
+  // Entrada daqui cujo arquivo tinha sumido e voltou agora: é a mesma (a hora bate), ou o nome é de outro resultado e vale a do backup.
+  const returned = new Set(copied.filter(f => path.dirname(f) === path.join(data, 'output')).map(f => path.basename(f)))
+  const theirs = new Map(incoming.map(e => [e.file, e]))
+  const mine = array(readJson(historyFile)).filter(e => !returned.has(e?.file) || !theirs.has(e.file) || theirs.get(e.file).at === e.at)
+  const again = mine.filter(e => returned.has(e?.file)).length
   const have = new Set(mine.map(e => e?.file))
   const added = incoming
     .filter(e => !have.has(e.file) && existsSync(path.join(data, 'output', e.file)))
@@ -226,7 +230,7 @@ export async function restoreBackup({ data, from, maxChats, maxMemory, maxElemen
 
   const settings = readJson(path.join(from, 'frames-settings.json')) ?? {}
   return {
-    results: added.length,
+    results: added.length + again,
     chats: more.length,
     documents: docs,
     settings: Object.fromEntries(PORTABLE.filter(k => k in settings).map(k => [k, settings[k]])),
