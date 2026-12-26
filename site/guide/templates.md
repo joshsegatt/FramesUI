@@ -25,7 +25,11 @@ If files are missing, **Download all** gets them in one go.
 
 ## Why some open in nodes
 
-Workflows that make audio, 3D or text, and those that take a video as input, do not have a simple mode yet. They open in the node editor, and the card says why.
+Workflows that make audio, 3D or text, and those that make a new video from yours, do not have a simple mode yet. They open in the node editor, and the card says why.
+
+Workflows that transform a whole video do have one: smoother motion (Frame Interpolation), depth map and pose detection. Choose an MP4 or MOV file, up to 500 MB. The engine opens every frame in your PC's memory, so FramesUI tells you when a video is too long for it.
+
+To upscale a video, use [Upscale](./upscale.md#upscale-a-video) on it in History.
 
 ## Licenses
 

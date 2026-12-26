@@ -18,15 +18,16 @@ function* boxes(v, at, end) {
 }
 
 /**
- * null: não é um MP4 que se lê. picture: quanto dura a imagem (o som pode ir além dela, e seconds é o maior dos dois).
- * @param {Uint8Array} bytes @returns {{ width: number, height: number, seconds: number, picture: number, audio: boolean } | null}
+ * null: não é um MP4 que se lê. picture: quanto dura a imagem (o som pode ir além dela, e seconds é o maior dos dois). frames: quantos quadros, 0 quando
+ * o arquivo não diz (gravado em fragmentos).
+ * @param {Uint8Array} bytes @returns {{ width: number, height: number, seconds: number, picture: number, frames: number, audio: boolean } | null}
  */
 export function mp4Info(bytes) {
   try {
     const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     const moov = [...boxes(v, 0, bytes.byteLength)].find(b => b.type === 'moov')
     if (!moov) return null
-    let [width, height, seconds, picture, scale, audio] = [0, 0, 0, 0, 0, false]
+    let [width, height, seconds, picture, frames, scale, audio] = [0, 0, 0, 0, 0, 0, false]
     for (const b of boxes(v, moov.from, moov.to)) {
       if (b.type === 'mvhd') {
         const long = v.getUint8(b.from) === 1
@@ -48,8 +49,13 @@ export function mp4Info(bytes) {
       picture = scale ? lasts / scale : 0
       ;[width, height] = [v.getUint32(tkhd.to - 8) / 65536, v.getUint32(tkhd.to - 4) / 65536].map(Math.round)
       if (v.getInt32(m + 4) !== 0) [width, height] = [height, width]
+      // stts: quantos quadros de cada duração. A soma é o total.
+      /** @type {{ from: number, to: number } | undefined} */
+      let at = mdia
+      for (const type of ['minf', 'stbl', 'stts']) at = at && [...boxes(v, at.from, at.to)].find(x => x.type === type)
+      if (at) for (let i = at.from + 8; i + 8 <= at.to; i += 8) frames += v.getUint32(i)
     }
-    return width && height ? { width, height, seconds, picture: picture || seconds, audio } : null
+    return width && height ? { width, height, seconds, picture: picture || seconds, frames, audio } : null
   } catch {
     return null
   }

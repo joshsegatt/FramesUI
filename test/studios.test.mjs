@@ -389,6 +389,9 @@ test('mp4: lê tamanho, duração e som do cabeçalho, e não se perde com arqui
   const mvhd = Buffer.alloc(100)
   mvhd.writeUInt32BE(1000, 12)
   mvhd.writeUInt32BE(4500, 16)
+  // Câmera lenta: 3 s com 720 quadros, em dois ritmos.
+  const stts = Buffer.alloc(24)
+  ;[0, 2, 700, 100, 20, 120].forEach((v, i) => stts.writeUInt32BE(v, i * 4))
   const trak = (/** @type {string} */ kind, w = 0, h = 0, turned = false) => {
     const tkhd = Buffer.alloc(84)
     tkhd.writeUInt32BE(kind === 'vide' ? 3000 : 4500, 20)
@@ -397,11 +400,11 @@ test('mp4: lê tamanho, duração e som do cabeçalho, e não se perde com arqui
     tkhd.writeUInt32BE(h * 65536, 80)
     const hdlr = Buffer.alloc(24)
     hdlr.write(kind, 8, 'latin1')
-    return box('trak', box('tkhd', tkhd), box('mdia', box('hdlr', hdlr)))
+    return box('trak', box('tkhd', tkhd), box('mdia', box('hdlr', hdlr), box('minf', box('stbl', box('stts', stts)))))
   }
   const file = (/** @type {Buffer[]} */ ...t) => Buffer.concat([box('ftyp', Buffer.from('isom')), box('moov', box('mvhd', mvhd), ...t)])
-  assert.deepEqual(mp4Info(file(trak('vide', 720, 1280), trak('soun'))), { width: 720, height: 1280, seconds: 4.5, picture: 3, audio: true })
-  assert.deepEqual(mp4Info(file(trak('vide', 1280, 720, true))), { width: 720, height: 1280, seconds: 4.5, picture: 3, audio: false })
+  assert.deepEqual(mp4Info(file(trak('vide', 720, 1280), trak('soun'))), { width: 720, height: 1280, seconds: 4.5, picture: 3, frames: 720, audio: true })
+  assert.deepEqual(mp4Info(file(trak('vide', 1280, 720, true))), { width: 720, height: 1280, seconds: 4.5, picture: 3, frames: 720, audio: false })
   for (const cut of [0, 5, 20, 60, 200]) assert.equal(mp4Info(file(trak('vide', 720, 1280)).subarray(0, cut)), null, String(cut))
   assert.equal(mp4Info(Buffer.from('<html>not a video</html>')), null)
 })

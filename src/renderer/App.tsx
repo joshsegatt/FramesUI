@@ -255,6 +255,12 @@ function shareProps(run: Run | undefined) {
   return share ? { 'data-share': '', style: { '--total': share.total.toFixed(3), '--now': share.now.toFixed(3) } as CSSProperties } : {}
 }
 
+/** O maior vídeo de entrada, o mesmo de MAX_CLIP em main.mjs: conferido antes de ler o arquivo para a memória. */
+const MAX_CLIP_MB = 500
+
+/** Feito de um vídeo de entrada (fluxo pronto sem seed): refazer daria o mesmo resultado, então não há Variação. */
+const fromClip = (e: Entry) => e.params?.kind === 'app' && Object.keys(e.params.request.images ?? {}).some(k => k.startsWith('video:'))
+
 export function App() {
   const [boot, setBoot] = useState<BootInfo | null>(null)
   const [bootError, setBootError] = useState('')
@@ -724,7 +730,7 @@ export function App() {
     appActive &&
     app!.missing.length === 0 &&
     (!appHas('text') || prompt.trim().length > 0) &&
-    app!.controls.filter(c => c.kind === 'image').every(c => appImages[c.id])
+    app!.controls.filter(c => c.kind === 'image' || c.kind === 'video').every(c => appImages[c.id])
   // Com fotos de referência, quem gera é o FLUX.2 Klein (o mesmo do Editar), e não o modelo do seletor.
   const useRefs = view === 'image' && !appActive && level === 'basic' && refs.length > 0
   const guideShown = view === 'image' && !appActive && !useRefs && !!tpl?.guide
@@ -1591,8 +1597,13 @@ export function App() {
   }
   async function pickAppImage(id: string, file: File | undefined) {
     if (!file) return
-    const got = await readPhoto(file)
+    // O vídeo é conferido no processo principal: o navegador não abre todos os que o motor abre (HEVC de celular).
+    const video = id.startsWith('video:')
+    const bytes = video && file.size <= MAX_CLIP_MB * 2 ** 20 ? await file.arrayBuffer().catch(() => null) : null
+    if (video && !bytes) return setError(tr('The video is invalid or too large (up to {0} MB).', MAX_CLIP_MB))
+    const got = bytes ? { url: URL.createObjectURL(file), bytes: new Uint8Array(bytes), name: file.name } : await readPhoto(file)
     if (!got) return
+    setError('')
     const old = appImages[id]
     if (old?.bytes) URL.revokeObjectURL(old.url)
     setAppImages(list => ({ ...list, [id]: got }))
@@ -1638,7 +1649,7 @@ export function App() {
   }
 
   // Arrastar ou colar uma foto: abre no palco, ou entra onde a aba pede uma imagem (primeiro quadro do vídeo, fluxo aberto).
-  const appSlots = appActive ? app!.controls.filter(c => c.kind === 'image') : []
+  const appSlots = appActive ? app!.controls.filter(c => c.kind === 'image' || c.kind === 'video') : []
   const appMaxSeconds = (appActive && app!.controls.find(c => c.kind === 'duration')?.max) || 10
   const dropText = boot && view === 'agent'
     ? tr('Drop to give the photo to Cue')
@@ -1951,6 +1962,28 @@ export function App() {
                       {tr('Choose image')}
                     </FileButton>
                   )}
+                </div>
+              ))}
+
+            {app!.controls
+              .filter(c => c.kind === 'video')
+              .map(c => (
+                <div className="field" key={c.id}>
+                  <span>{c.label}</span>
+                  {appImages[c.id] ? (
+                    <div className="start-img">
+                      <video src={appImages[c.id].url} aria-label={appImages[c.id].name} preload="metadata" muted />
+                      <FileButton accept="video/mp4,video/quicktime" onFile={f => pickAppImage(c.id, f)}>
+                        {tr('Change')}
+                      </FileButton>
+                    </div>
+                  ) : (
+                    <FileButton accept="video/mp4,video/quicktime" onFile={f => pickAppImage(c.id, f)}>
+                      <Icon size={15}>{icons.video}</Icon>
+                      {tr('Choose video')}
+                    </FileButton>
+                  )}
+                  {c.max && <small>{tr('This workflow uses the first {0} seconds.', c.max)}</small>}
                 </div>
               ))}
 
@@ -3267,7 +3300,7 @@ export function App() {
                             {tr('Variation')}
                           </button>
                         )}
-                        {!current.tool && (
+                        {!current.tool && !fromClip(current) && (
                           <button className="btn small" onClick={() => generate(current)} disabled={!current.params} title={current.params ? tr('Generates again with everything the same and a new seed') : tr('Old result: no saved settings')}>
                             <Icon size={15}>{icons.dice}</Icon>
                             {tr('Variation')}
@@ -3441,7 +3474,9 @@ export function App() {
                     : editOpen
                     ? editing!.strokes.length ? tr('Only what you painted changes') : tr('Paint the place if you want; without paint, the whole image can change')
                     : appActive && !appHas('text')
-                    ? tr('This workflow does not use text: choose the image in the panel and generate')
+                    ? appHas('video')
+                      ? tr('This workflow does not use text: choose the video in the panel and generate')
+                      : tr('This workflow does not use text: choose the image in the panel and generate')
                     : idle && (getLang() === 'en' || anyLanguage)
                     ? ''
                     : chosenStyle && !idle

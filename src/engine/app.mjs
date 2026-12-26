@@ -10,7 +10,7 @@ import { tr } from '../i18n.mjs'
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
 
 /**
- * @typedef {{ id: string, kind: 'text' | 'negative' | 'image' | 'format' | 'duration' | 'seed', label: string, value: unknown,
+ * @typedef {{ id: string, kind: 'text' | 'negative' | 'image' | 'video' | 'format' | 'duration' | 'seed', label: string, value: unknown,
  *   node?: string, field?: string, min?: number, max?: number }} Control
  * @typedef {{ prompt: Prompt, controls: Control[], output: 'image' | 'video' | 'audio' | 'other', size: [number, number] | null,
  *   fps: number, frameStep: number, unsupported: string | null }} AppSpec
@@ -93,7 +93,19 @@ export function appSpec(template, objectInfo) {
   const base = { prompt, controls, output: /** @type {AppSpec['output']} */ (output), size: /** @type {[number, number] | null} */ (null), fps: 0, frameStep: 1 }
   if (Object.keys(errors).length) return { ...base, unsupported: tr('This workflow does not open in simple mode: it has unconnected inputs. Open it in nodes.') }
   if (output === 'other' || output === 'audio') return { ...base, unsupported: tr("This workflow's result (audio, 3D or text) does not show in simple mode yet. Open it in nodes.") }
-  if (types.some(t => /^(LoadVideo|VHS_LoadVideo)/.test(t))) return { ...base, unsupported: tr('This workflow takes an input video, which simple mode does not accept yet. Open it in nodes.') }
+  // Vídeo de entrada: só os fluxos que o transformam inteiro. Os que geram de novo (têm seed) trabalham num tamanho fixo e cortariam o
+  // vídeo da pessoa; os de ampliar guardam o vídeo ampliado inteiro na memória, e o Ampliar do Histórico faz o mesmo em partes.
+  const clips = Object.entries(prompt).filter(([, n]) => /^(LoadVideo|VHS_LoadVideo)/.test(n.class_type))
+  if (clips.length) {
+    if (types.some(t => /^(ImageUpscaleWithModel$|VSRDecode|SeedVR2)/.test(t))) return { ...base, unsupported: tr('To upscale a video, open it from History and click Upscale. Or open this workflow in nodes.') }
+    const generates = Object.values(prompt).some(n => 'seed' in n.inputs || 'noise_seed' in n.inputs || n.class_type === 'LoadImage')
+    if (generates || clips.length > 1 || clips[0][1].class_type !== 'LoadVideo') return { ...base, unsupported: tr('This workflow makes a new video from yours, which simple mode does not do yet. Open it in nodes.') }
+    const [id, clip] = clips[0]
+    // O fluxo que corta o começo do vídeo diz quantos segundos usa.
+    const cut = Object.values(prompt).find(n => n.class_type === 'Video Slice' && isLink(n.inputs.video) && /** @type {[string, number]} */ (n.inputs.video)[0] === id)
+    controls.push({ id: `video:${id}`, kind: 'video', label: tr('Input video'), node: id, field: 'file', value: clip.inputs.file, ...(Number(cut?.inputs.duration) > 0 ? { max: Number(cut?.inputs.duration) } : {}) })
+    return { ...base, unsupported: null }
+  }
 
   // Texto principal (e "evitar"): o que chega ao amostrador; sem amostrador, os campos de texto longo do fluxo.
   const s = samplerOf(prompt)
@@ -176,7 +188,7 @@ const snap64 = n => Math.max(256, Math.round(n / 64) * 64)
  * Pedido pronto para o motor com os valores do usuário.
  * @param {AppSpec} spec
  * @param {{ text?: string, negative?: string, images?: Record<string, string>, format?: string, seconds?: number, seed?: number }} v
- *   images: id do controle de imagem -> nome do arquivo já enviado ao motor
+ *   images: id do controle de imagem ou de vídeo -> nome do arquivo já enviado ao motor
  * @returns {{ prompt: Prompt, seed: number, size: [number, number] | null, seconds: number | null }} size e seconds: o que foi pedido
  */
 export function appPrompt(spec, v) {
@@ -187,6 +199,7 @@ export function appPrompt(spec, v) {
     if (c.kind === 'text' && node && typeof v.text === 'string') put(prompt, node.inputs, /** @type {string} */ (c.field), v.text)
     else if (c.kind === 'negative' && node && v.negative?.trim()) put(prompt, node.inputs, /** @type {string} */ (c.field), v.negative)
     else if (c.kind === 'image' && node && v.images?.[c.id]) node.inputs.image = v.images[c.id]
+    else if (c.kind === 'video' && node && v.images?.[c.id]) node.inputs.file = v.images[c.id]
   }
   for (const node of rewriteSwitches(prompt)) put(prompt, node.inputs, 'switch', false, true)
   if (spec.size && v.format && v.format in APP_FORMATS) {
@@ -221,6 +234,8 @@ export function appPrompt(spec, v) {
   const seed = typeof v.seed === 'number' && Number.isSafeInteger(v.seed) && v.seed >= 0 ? v.seed : Math.floor(Math.random() * 2 ** 32)
   for (const node of Object.values(prompt)) for (const k of ['seed', 'noise_seed']) if (k in node.inputs && !isLink(node.inputs[k])) node.inputs[k] = seed
   for (const node of Object.values(prompt)) if (typeof node.inputs.filename_prefix === 'string') node.inputs.filename_prefix = node.inputs.filename_prefix.replace(/ComfyUI/g, 'Frames')
+  // Sem seed, o mesmo pedido volta do cache do motor com o nome do arquivo de antes, que a pessoa pode ter apagado: nome novo a cada vez.
+  if (!spec.controls.some(c => c.kind === 'seed')) for (const node of Object.values(prompt)) if (typeof node.inputs.filename_prefix === 'string') node.inputs.filename_prefix += `_${Math.random().toString(36).slice(2, 9)}`
   // Vídeo com o VAE do Wan (a família medida): montagem em blocos, como na aba Vídeo. Os outros seguem o fluxo deles.
   for (const node of spec.output === 'video' ? Object.values(prompt) : []) {
     const vae = node.class_type === 'VAEDecode' && isLink(node.inputs.vae) ? prompt[/** @type {[string, number]} */ (node.inputs.vae)[0]] : null

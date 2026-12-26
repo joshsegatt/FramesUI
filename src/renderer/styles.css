@@ -2039,7 +2039,7 @@ input[type='checkbox']:checked {
   align-items: center;
   gap: 12px;
 }
-.start-img img {
+.start-img :is(img, video) {
   width: 96px;
   height: 64px;
   border-radius: var(--r-s);
