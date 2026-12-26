@@ -2,8 +2,8 @@
 // uma imagem grande do Histórico pela tela, uma foto de celular gravada deitada, um WebP e uma imagem pequena. Cada resultado sai do
 // tamanho da foto como a pessoa a vê, de pé, com as cores no lugar, com o detalhe dela e com o pedido ao motor dentro do arquivo.
 // O Expandir, na mesma imagem grande: a tela sai com ela no tamanho e com os pixels dela.
-// Os resultados ficam em .verify/relight-*.png e .verify/expand.png: olhar (no Expandir, a nitidez dos dois lados da emenda). Uso: npm run verify:relight [-- --ui] (precisa do ffmpeg e do Editar baixado; --ui
-// só confere o menu, nos 8 idiomas, sem usar a placa)
+// Os resultados ficam em .verify/relight-*.png e .verify/expand.png: olhar (no Expandir, a nitidez dos dois lados da emenda). Uso: npm run verify:relight [-- --ui] [-- --only luz|editar|expandir]
+// (precisa do ffmpeg e do Editar baixado; --ui só confere o menu, nos 8 idiomas, sem usar a placa)
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -28,6 +28,10 @@ const clean = () => {
 const fail = (ok, text) => {
   if (!ok) throw new Error(text)
 }
+
+const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : ''
+fail(['', 'luz', 'editar', 'expandir'].includes(only), '--only: luz, editar ou expandir.')
+const part = (/** @type {string} */ name) => !only || only === name
 
 mkdirSync('.verify', { recursive: true })
 const has = engineVersion(enginePaths(real, kind).engine, kind)
@@ -133,23 +137,26 @@ try {
       fail(graph && Object.values(graph).some((/** @type {any} */ n) => n.class_type === 'LoadImage'), `${name}: o pedido ao motor sumiu do arquivo.`)
       return made
     }
-    await app.shot('relight-menu')
-    await app.js('document.querySelector("#relight [data-light=night]").click()')
-    const first = await check('grande', 1, [2400, 1600], 'night')
-    await sleep(1500)
-    await app.shot('relight-pronto')
-    /** @type {[string, Buffer, [number, number], string][]} */
-    const rest = [['celular', phone, [1600, 2400], 'golden'], ['webp', webp, [1800, 1800], 'golden'], ['pequena', small, [1024, 1024], 'night']]
-    for (const [name, bytes, size, light] of rest) {
+    if (part('luz')) {
+      await app.shot('relight-menu')
+      await app.js('document.querySelector("#relight [data-light=night]").click()')
+      const first = await check('grande', 1, [2400, 1600], 'night')
+      await sleep(1500)
+      await app.shot('relight-pronto')
+      /** @type {[string, Buffer, [number, number], string][]} */
+      const rest = [['celular', phone, [1600, 2400], 'golden'], ['webp', webp, [1800, 1800], 'golden'], ['pequena', small, [1024, 1024], 'night']]
+      for (const [name, bytes, size, light] of rest) {
+        const total = history().length
+        await app.js(`window.api.relight(crypto.randomUUID(), { image: Uint8Array.from(atob('${bytes.toString('base64')}'), c => c.charCodeAt(0)), name: '${name}', width: ${size[0]}, height: ${size[1]}, light: '${light}', text: '' }).then(() => true)`)
+        await check(name, total, size, light)
+      }
       const total = history().length
-      await app.js(`window.api.relight(crypto.randomUUID(), { image: Uint8Array.from(atob('${bytes.toString('base64')}'), c => c.charCodeAt(0)), name: '${name}', width: ${size[0]}, height: ${size[1]}, light: '${light}', text: '' }).then(() => true)`)
-      await check(name, total, size, light)
+      await app.js(`window.api.relight(crypto.randomUUID(), { again: '${first.file}' }).then(() => true)`)
+      await check('variacao', total, [2400, 1600], 'night')
     }
-    const total = history().length
-    await app.js(`window.api.relight(crypto.randomUUID(), { again: '${first.file}' }).then(() => true)`)
-    await check('variacao', total, [2400, 1600], 'night')
     // Editar sem pintura: em preto e branco o desenho continua, e o detalhe da foto volta sem a cor dela; o anime é outro desenho, e nada volta.
-    for (const [name, text] of [['pb', 'turn it into a black and white photo'], ['anime', 'turn it into an anime drawing with flat colors and clean lines']]) {
+    // Sem grão: com grão de filme por cima o sameDrawing não reconhece o desenho, e vale o arquivo do motor (2026-12-26).
+    if (part('editar')) for (const [name, text] of [['pb', 'turn it into a clean black and white photo with no film grain'], ['anime', 'turn it into an anime drawing with flat colors and clean lines']]) {
       const before = history().length
       const made = await app.js(`window.api.edit(crypto.randomUUID(), { file: '${BIG}', text: '${text}', paint: null })`)
       copyFileSync(path.join(out, made.file), `.verify/edit-${name}.png`)
@@ -167,20 +174,22 @@ try {
       else fail(seen.detail < 0.15, 'editar anime: a textura da foto apareceu no desenho.')
       fail(graphInFile(readFileSync(path.join(out, made.file))), `editar ${name}: o pedido ao motor sumiu do arquivo.`)
     }
-    // Expandir: cada ponto do miolo da foto tem de ser o dela.
-    const { width, height, box } = expandPlan(2400, 1600, 'more').full ?? expandPlan(2400, 1600, 'more')
-    const made = await app.js(`window.api.expand(crypto.randomUUID(), { file: '${BIG}', format: 'more', text: '' })`)
-    copyFileSync(path.join(out, made.file), `.verify/expand.png`)
-    const off = await app.js(`(async () => {
-      const open = async u => { const b = await createImageBitmap(await (await fetch(u)).blob()); const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0); return c }
-      const [a, o] = [await open('frames://output/${made.file}'), await open('frames://output/${BIG}')]
-      const [p, q] = [a.getImageData(${box.x} + 100, ${box.y} + 100, 2200, 1400).data, o.getImageData(100, 100, 2200, 1400).data]
-      return { size: [a.canvas.width, a.canvas.height], off: p.reduce((n, v, i) => n + (Math.abs(v - q[i]) > 1 ? 1 : 0), 0) }
-    })()`)
-    console.log(`expandir: ${JSON.stringify(off)}, ${made.seconds} s`)
-    fail(String(off.size) === String([width, height]) && String([made.width, made.height]) === String(off.size), `expandir: deveria sair em ${width}x${height}.`)
-    fail(!off.off, `expandir: ${off.off} pontos da foto mudaram.`)
-    console.log('APROVADO: Trocar a luz, Editar e Expandir no tamanho da foto. Olhar .verify/relight-*.png, edit-*.png e .verify/expand.png.')
+    if (part('expandir')) {
+      // Expandir: cada ponto do miolo da foto tem de ser o dela.
+      const { width, height, box } = expandPlan(2400, 1600, 'more').full ?? expandPlan(2400, 1600, 'more')
+      const made = await app.js(`window.api.expand(crypto.randomUUID(), { file: '${BIG}', format: 'more', text: '' })`)
+      copyFileSync(path.join(out, made.file), `.verify/expand.png`)
+      const off = await app.js(`(async () => {
+        const open = async u => { const b = await createImageBitmap(await (await fetch(u)).blob()); const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0); return c }
+        const [a, o] = [await open('frames://output/${made.file}'), await open('frames://output/${BIG}')]
+        const [p, q] = [a.getImageData(${box.x} + 100, ${box.y} + 100, 2200, 1400).data, o.getImageData(100, 100, 2200, 1400).data]
+        return { size: [a.canvas.width, a.canvas.height], off: p.reduce((n, v, i) => n + (Math.abs(v - q[i]) > 1 ? 1 : 0), 0) }
+      })()`)
+      console.log(`expandir: ${JSON.stringify(off)}, ${made.seconds} s`)
+      fail(String(off.size) === String([width, height]) && String([made.width, made.height]) === String(off.size), `expandir: deveria sair em ${width}x${height}.`)
+      fail(!off.off, `expandir: ${off.off} pontos da foto mudaram.`)
+    }
+    console.log(`APROVADO${only ? ` (só ${only})` : ''}: no tamanho da foto. Olhar .verify/relight-*.png, edit-*.png e .verify/expand.png.`)
   }
 } finally {
   app?.close()

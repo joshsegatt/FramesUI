@@ -11,6 +11,9 @@
 // pontos dentro da foto; na colagem os dois desenhos se misturavam, os galhos viravam fumaça e o céu mudava de tom. Com a borda
 // espelhada e só 8 pontos de sobra eles continuam pela emenda (detalhe nela: de 0,86 para 0,98 do que há em volta). Recusados olhando:
 // colar numa faixa mais curta (a borda aparece), levar a cor da foto para fora (mancha no céu) e gerar sem a referência (outra cena).
+// Defeito que continua: o modelo repete na borda o que está na foto (outra pessoa, outro sol, a mesma casa), em 6 de 8 imagens (4 fotos,
+// 2 seeds, contadas olhando). Dizer que nada se repete: 5 de 8, e criou outro farol. A referência só depois do primeiro passo: estragou as
+// 8. A referência pequena: 5 de 8; tirou a segunda pessoa nas duas da rua, mas repetiu a casa. É o único que vale medir com mais gente.
 // Foto grande (2026-12-26): a borda é ampliada sem modelo. Com o Real-ESRGAN ela saiu mais nítida que a própria foto, com pedras e
 // galhos artificiais.
 

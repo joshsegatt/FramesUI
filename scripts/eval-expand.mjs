@@ -3,7 +3,7 @@
 // por imagem, o degrau de cor na emenda, o detalhe que some nela (fumaça) e quanto da área nova é cópia da foto. O número só aponta (em
 // 2026-12-26 o jeito de melhor degrau era o pior ao olho): olhar as folhas, em .verify/eval-expand/<rodada>/.
 // Precisa do ffmpeg, da placa livre, do FramesUI fechado e do Editar baixado. As fotos são as do próprio app.
-// Uso: node scripts/eval-expand.mjs [--cases casa,rua] [--ways app,texto] [--seeds 1,2] [--format more] [--again <pasta da rodada>]
+// Uso: node scripts/eval-expand.mjs [--cases casa,rua] [--ways app,menor] [--seeds 1,2] [--format more] [--again <pasta da rodada>]
 // --again refaz só a colagem e as medidas, sem o motor e sem a placa.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -42,23 +42,11 @@ function away({ width, height, box }, x, y) {
 /** Jeitos de gerar: cada um muda o pedido do app. @type {Record<string, (g: Record<string, any>, plan: Plan) => void>} */
 const WAYS = {
   app: () => {},
-  // Contra o modelo repetir na área nova o que está na foto: dizer que nada se repete,
-  texto: g => {
-    g.text.inputs.text = g.text.inputs.text.replace(' Keep the content', ' The new areas show other parts of the same place: every person, object, sign and light source of image 1 appears only once in the whole picture. Keep the content')
-  },
-  // dar uma referência pequena (o lugar e as cores, sem o desenho),
+  // Uma referência pequena (o lugar e as cores, sem o desenho), contra o modelo repetir na área nova o que está na foto: ver expand.mjs.
   menor: (g, { box }) => {
     const k = Math.sqrt(262_144 / (box.width * box.height))
     g.little = { class_type: 'ImageScale', inputs: { image: ['fit', 0], upscale_method: 'area', width: Math.round((box.width * k) / 16) * 16, height: Math.round((box.height * k) / 16) * 16, crop: 'disabled' } }
     g.photoLatent.inputs.pixels = ['little', 0]
-  },
-  // ou só depois do primeiro passo, que é o que decide onde fica cada coisa.
-  tarde: g => {
-    const range = (/** @type {string} */ from, /** @type {number} */ start, /** @type {number} */ end) => ({ class_type: 'ConditioningSetTimestepRange', inputs: { conditioning: [from, 0], start, end } })
-    g.first = range('text', 0, 0.1)
-    g.rest = range('photoYes', 0.1, 1)
-    g.both = { class_type: 'ConditioningCombine', inputs: { conditioning_1: ['first', 0], conditioning_2: ['rest', 0] } }
-    g.guide.inputs.positive = ['both', 0]
   },
 }
 const ways = pick(Object.keys(WAYS), '--ways')
