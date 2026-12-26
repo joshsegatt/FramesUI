@@ -16,11 +16,11 @@ Need a vertical version of a wide image, or more room around a subject? **Expand
    - **More space**: the same format, with more scene on all four sides.
    - **Square**, **Landscape**, **Portrait**, **Widescreen** or **Vertical**.
 
-Each button shows the size of the result. A ↓ next to it means the original is scaled down to fit that size. The format your image already has is not in the list; **More space** does that.
+Each button shows the size of the result. A ↓ next to it means the original is scaled down, because the result would pass 50 megapixels or about 16,000 pixels on one side. The format your image already has is not in the list; **More space** does that.
 
 ## Good to know
 
 - Expand uses FLUX.2 Klein, the same model as [Edit](./edit). If it is not on your computer yet, the menu offers to download it.
-- The result is up to about 2 megapixels. A larger image is scaled down to fit; a small one is scaled up to about 1 megapixel.
+- Your image keeps its own size and pixels in the result; a small one is scaled up to about 1 megapixel. The model makes the new area at about 2 megapixels, so around a large image it is enlarged and looks softer than your photo.
 - **Variation** expands the same image again, with the same format and text and another result.
 - Expand works best on photos and illustrations with a background. On an image with a transparent background, the new area is not transparent.

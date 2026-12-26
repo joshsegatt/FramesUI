@@ -85,8 +85,12 @@ export function ExpandMenu({ width, height, onPick, ...common }: Common & { widt
   const [anchor, setAnchor] = useState<ExpandAnchor>('center')
   // O formato que já é o da imagem sai da lista: "mais espaço" faz o mesmo.
   const formats = EXPAND_FORMATS.filter(f => f === 'more' || !sameShape(width, height, f))
-  // Nem todo formato reduz a original: a 16:9 comum só encolhe nos formatos em pé.
-  const small = (f: ExpandFormat) => shrinks(width, height, expandPlan(width, height, f, anchor).box)
+  /** A tela do resultado e a original nela; só encolhe a foto que, expandida, passaria do limite. */
+  const result = (f: ExpandFormat) => {
+    const plan = expandPlan(width, height, f, anchor)
+    return plan.full ?? plan
+  }
+  const small = (f: ExpandFormat) => shrinks(width, height, result(f).box)
   return (
     <div className="menu retouch" id={common.id} popover="auto">
       {common.info.missing > 0 ? (
@@ -111,7 +115,7 @@ export function ExpandMenu({ width, height, onPick, ...common }: Common & { widt
           </div>
           <div className="retouch-grid">
             {formats.map(f => {
-              const plan = expandPlan(width, height, f, anchor)
+              const plan = result(f)
               return (
                 <button
                   key={f}

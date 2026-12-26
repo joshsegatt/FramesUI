@@ -549,7 +549,8 @@ try {
     const expanded = await shown()
     // A original volta por cima com os pixels dela: o meio da expandida é o meio da original.
     const plan = expandPlan(before.size[0], before.size[1], /** @type {any} */ ({ Quadrado: '1:1', Paisagem: '4:3', Retrato: '3:4', Widescreen: '16:9', Vertical: '9:16' })[name])
-    const middle = [plan.box.x + Math.round(plan.box.width / 2), plan.box.y + Math.round(plan.box.height / 2)]
+    const { box } = plan.full ?? plan
+    const middle = [box.x + Math.round(box.width / 2), box.y + Math.round(box.height / 2)]
     const after = await inspect(expanded, [middle])
     const origin = await inspect(original, [[Math.round(before.size[0] / 2), Math.round(before.size[1] / 2)]])
     const gap = Math.max(...after.at[0].map((v, k) => Math.abs(v - origin.at[0][k])))

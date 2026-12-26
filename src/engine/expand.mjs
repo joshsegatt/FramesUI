@@ -8,8 +8,11 @@
 // - o que ficou: a original como referência e o miolo da tela preso a ela (SetLatentNoiseMask), só a borda é gerada, com 48 pontos de
 //   sobra para dentro, e no fim a original volta por cima com a emenda suave. Cena contínua e sem degrau em 24 de 24, e o texto do
 //   que entra na área nova é seguido (a vila ao lado do farol).
+// Foto grande (2026-12-26): a borda é ampliada sem modelo. Com o Real-ESRGAN ela saiu mais nítida que a própria foto, com pedras e
+// galhos artificiais.
 
 import { kleinBase, kleinSample } from './edit.mjs'
+import { MAX_PIXELS as MAX_RESULT } from './upscale.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
 /** @typedef {import('./edit.mjs').Box} Box */
@@ -20,9 +23,12 @@ export const EXPAND_FORMATS = /** @type {const} */ (['more', '1:1', '4:3', '3:4'
 const RATIOS = { '1:1': 1, '4:3': 4 / 3, '3:4': 3 / 4, '16:9': 16 / 9, '9:16': 9 / 16 }
 /** Quanto cada lado cresce em "mais espaço" (ou quando o formato pedido já é o da imagem). */
 const MORE = 1.4
-/** Tamanho da tela: até perto de 2 megapixels a original entra no tamanho dela; imagem pequena sobe para 1 megapixel. */
+/** Tela em que o modelo gera a borda: até perto de 2 megapixels a original entra no tamanho dela; imagem pequena sobe para 1 megapixel.
+ * Acima disso ela entra diminuída, e no fim a tela é ampliada e a original volta com os pixels dela (full, em expandPlan). */
 const MAX_PIXELS = 2_100_000
 const MIN_PIXELS = 1024 * 1024
+/** O maior lado que os nós de imagem do motor aceitam. */
+const MAX_SIDE = 16_384
 /** Quanto a área gerada entra na original (a emenda) e quanto a original some aos poucos por cima dela. */
 const OVERLAP = 48
 const FEATHER = 32
@@ -41,7 +47,8 @@ const anchorAt = anchor => [anchor.includes('left') ? 0 : anchor.includes('right
 /**
  * A tela nova e onde a original fica nela (no meio, numa borda ou num canto).
  * @param {number} width @param {number} height @param {ExpandFormat} format @param {ExpandAnchor} [anchor]
- * @returns {{ width: number, height: number, anchor: ExpandAnchor, box: Box }}
+ * @returns {{ width: number, height: number, anchor: ExpandAnchor, box: Box, full: { width: number, height: number, box: Box } | null }}
+ *   full: a tela do resultado quando a original entrou diminuída, com ela no tamanho dela (ou menor, se a tela passaria do limite)
  */
 export function expandPlan(width, height, format, anchor = /** @type {ExpandAnchor} */ ('center')) {
   let [cw, ch] = [width, height]
@@ -55,7 +62,23 @@ export function expandPlan(width, height, format, anchor = /** @type {ExpandAnch
   const [W, H] = [by16(cw * scale), by16(ch * scale)]
   const [bw, bh] = [Math.min(W, Math.round(width * scale)), Math.min(H, Math.round(height * scale))]
   const [ax, ay] = anchorAt(anchor)
-  return { width: W, height: H, anchor, box: { x: Math.floor((W - bw) * ax), y: Math.floor((H - bh) * ay), width: bw, height: bh } }
+  const box = { x: Math.floor((W - bw) * ax), y: Math.floor((H - bh) * ay), width: bw, height: bh }
+  if (scale >= 1) return { width: W, height: H, anchor, box, full: null }
+  let grow = 1 / scale
+  /** Um lado: a original com o tamanho dela, e a tela na mesma proporção que ela cresceu, para a emenda casar. @param {number} all @param {number} at @param {number} part @param {number} own */
+  const side = (all, at, part, own) => {
+    const size = Math.round(own * scale * grow)
+    const whole = Math.round((all * size) / part)
+    return { size, whole, at: at + part === all ? whole - size : Math.round((at * size) / part) }
+  }
+  const both = () => [side(W, box.x, bw, width), side(H, box.y, bh, height)]
+  let [x, y] = both()
+  // O limite vale para o tamanho já arredondado: com um ponto a mais, o resultado não abriria nas outras ferramentas.
+  while (x.whole * y.whole > MAX_RESULT || Math.max(x.whole, y.whole) > MAX_SIDE) {
+    grow *= Math.min(0.999, Math.sqrt(MAX_RESULT / (x.whole * y.whole)), MAX_SIDE / Math.max(x.whole, y.whole))
+    ;[x, y] = both()
+  }
+  return { width: W, height: H, anchor, box, full: { width: x.whole, height: y.whole, box: { x: x.at, y: y.at, width: x.size, height: y.size } } }
 }
 
 /**
@@ -70,6 +93,9 @@ export function expandPrompt({ image, encoder, text, seed, plan }) {
   const { width, height, box } = plan
   const [left, top] = [box.x, box.y]
   const [right, bottom] = [width - box.width - left, height - box.height - top]
+  const full = plan.full
+  const back = full?.box ?? box
+  const feather = Math.round((FEATHER * back.width) / box.width)
   return {
     in: { class_type: 'LoadImage', inputs: { image } },
     fit: { class_type: 'ImageScale', inputs: { image: ['in', 0], upscale_method: 'lanczos', width: box.width, height: box.height, crop: 'disabled' } },
@@ -84,9 +110,15 @@ export function expandPrompt({ image, encoder, text, seed, plan }) {
     start: { class_type: 'SetLatentNoiseMask', inputs: { samples: ['padLatent', 0], mask: ['room', 0] } },
     ...kleinSample({ seed, width, height, positive: 'photoYes', negative: 'photoNo' }),
     // A original volta com os pixels dela, sumindo aos poucos só nos lados que cresceram.
-    solid: { class_type: 'SolidMask', inputs: { value: 1, width: box.width, height: box.height } },
-    soft: { class_type: 'FeatherMask', inputs: { mask: ['solid', 0], left: left ? FEATHER : 0, top: top ? FEATHER : 0, right: right ? FEATHER : 0, bottom: bottom ? FEATHER : 0 } },
-    paste: { class_type: 'ImageCompositeMasked', inputs: { destination: ['decode', 0], source: ['fit', 0], x: left, y: top, resize_source: false, mask: ['soft', 0] } },
+    solid: { class_type: 'SolidMask', inputs: { value: 1, width: back.width, height: back.height } },
+    soft: { class_type: 'FeatherMask', inputs: { mask: ['solid', 0], left: left ? feather : 0, top: top ? feather : 0, right: right ? feather : 0, bottom: bottom ? feather : 0 } },
+    ...(full
+      ? {
+          canvas: { class_type: 'ImageScale', inputs: { image: ['decode', 0], upscale_method: 'lanczos', width: full.width, height: full.height, crop: 'disabled' } },
+          whole: { class_type: 'ImageScale', inputs: { image: ['in', 0], upscale_method: 'lanczos', width: back.width, height: back.height, crop: 'disabled' } },
+        }
+      : {}),
+    paste: { class_type: 'ImageCompositeMasked', inputs: { destination: [full ? 'canvas' : 'decode', 0], source: [full ? 'whole' : 'fit', 0], x: back.x, y: back.y, resize_source: false, mask: ['soft', 0] } },
     save: { class_type: 'SaveImage', inputs: { images: ['paste', 0], filename_prefix: 'Frames_expand' } },
   }
 }
