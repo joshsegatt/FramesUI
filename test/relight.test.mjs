@@ -61,3 +61,32 @@ test('a foto maior que o resultado volta do motor junto com ele', () => {
   assert.deepEqual(ask(4000, 3000).before.inputs.images, ['in', 0])
   assert.equal(ask(1024, 1024).before, undefined)
 })
+
+test('na imagem redesenhada, o detalhe volta onde o desenho continua e não por cima do que ficou liso', () => {
+  // Esquerda: faixas grandes que o modelo manteve; direita: lisa nos dois. Nas duas, uma trama fina que só a foto tem.
+  const wide = (/** @type {number} */ x) => (x < 96 ? (Math.floor(x / 12) % 2 ? 160 : 80) : 120)
+  const photo = pic(192, 96, (x, y) => wide(x) + ((x + y) % 2 ? 12 : -12))
+  const lit = pic(96, 48, x => wide(x * 2))
+  /** Quanto os vizinhos diferem numa faixa. @param {ReturnType<typeof carryLight>} p @param {number} from @param {number} to */
+  const rough = (p, from, to) => {
+    let sum = 0
+    for (let y = 20; y < 76; y++) for (let x = from; x < to; x++) sum += Math.abs(p.data[(y * 192 + x) * 4] - p.data[(y * 192 + x + 1) * 4])
+    return sum / (56 * (to - from))
+  }
+  const [light, edit] = [carryLight(photo, lit), carryLight(photo, lit, true)]
+  assert.ok(rough(edit, 24, 72) > 15, 'o detalhe volta no desenho mantido')
+  assert.ok(rough(edit, 130, 170) < 2, 'o lugar liso fica como o modelo desenhou')
+  assert.ok(rough(light, 130, 170) > 15, 'na troca de luz, a textura do lugar liso volta')
+})
+
+test('na imagem redesenhada, a cor da foto não volta, e um desenho novo não recebe a textura dela', () => {
+  const at3 = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ c) => 120 + (Math.floor(x / 6) % 2 ? 40 : -40) + ((x + y) % 2 ? 12 : -12) * (c + 1)
+  const colour = { width: 192, height: 96, data: Uint8Array.from({ length: 192 * 96 * 4 }, (_, i) => (i % 4 === 3 ? 255 : at3((i >> 2) % 192, Math.floor((i >> 2) / 192), i % 4))) }
+  const grey = pic(96, 48, x => (Math.floor(x / 3) % 2 ? 160 : 80))
+  const bw = carryLight(colour, grey, true)
+  const [r, g, b] = [0, 1, 2].map(c => bw.data[(40 * 192 + 40) * 4 + c])
+  assert.deepEqual([r, g], [g, b], 'o preto e branco continua sem cor')
+  assert.notEqual(at(bw, 40, 40), at(bw, 41, 40), 'o detalhe volta')
+  // Outro desenho no lugar: nada da trama.
+  assert.equal(carryLight(colour, pic(96, 48, (_, y) => (Math.floor(y / 3) % 2 ? 160 : 80)), true), null)
+})

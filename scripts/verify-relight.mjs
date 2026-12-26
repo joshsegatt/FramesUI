@@ -148,6 +148,25 @@ try {
     const total = history().length
     await app.js(`window.api.relight(crypto.randomUUID(), { again: '${first.file}' }).then(() => true)`)
     await check('variacao', total, [2400, 1600], 'night')
+    // Editar sem pintura: em preto e branco o desenho continua, e o detalhe da foto volta sem a cor dela; o anime é outro desenho, e nada volta.
+    for (const [name, text] of [['pb', 'turn it into a black and white photo'], ['anime', 'turn it into an anime drawing with flat colors and clean lines']]) {
+      const before = history().length
+      const made = await app.js(`window.api.edit(crypto.randomUUID(), { file: '${BIG}', text: '${text}', paint: null })`)
+      copyFileSync(path.join(out, made.file), `.verify/edit-${name}.png`)
+      const seen = await app.js(`__look('frames://output/${made.file}', 'frames://output/${BIG}')`)
+      const colour = await app.js(`(async () => {
+        const b = await createImageBitmap(await (await fetch('frames://output/${made.file}')).blob()); const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0)
+        const d = c.getImageData(0, 0, b.width, b.height).data; let n = 0
+        for (let i = 0; i < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 12) n++
+        return +(n / (d.length / 4)).toFixed(4)
+      })()`)
+      console.log(`editar ${name}: ${JSON.stringify(seen)}, com cor ${colour}, ${made.seconds} s, ${made.changed ? 'mudou uma parte' : 'mudou inteira'}`)
+      fail(history().length === before + 1 && String(seen.size) === '2400,1600' && String([made.width, made.height]) === '2400,1600', `editar ${name}: deveria sair em 2400x1600.`)
+      fail(!made.changed, `editar ${name}: deveria mudar a imagem toda; sem isso, a prova não passou pelo caminho novo.`)
+      if (name === 'pb') fail(seen.detail > 0.15 && colour < 0.01, 'editar pb: o detalhe da foto não voltou, ou voltou com cor.')
+      else fail(seen.detail < 0.15, 'editar anime: a textura da foto apareceu no desenho.')
+      fail(graphInFile(readFileSync(path.join(out, made.file))), `editar ${name}: o pedido ao motor sumiu do arquivo.`)
+    }
     // Expandir: cada ponto do miolo da foto tem de ser o dela.
     const { width, height, box } = expandPlan(2400, 1600, 'more').full ?? expandPlan(2400, 1600, 'more')
     const made = await app.js(`window.api.expand(crypto.randomUUID(), { file: '${BIG}', format: 'more', text: '' })`)
@@ -161,7 +180,7 @@ try {
     console.log(`expandir: ${JSON.stringify(off)}, ${made.seconds} s`)
     fail(String(off.size) === String([width, height]) && String([made.width, made.height]) === String(off.size), `expandir: deveria sair em ${width}x${height}.`)
     fail(!off.off, `expandir: ${off.off} pontos da foto mudaram.`)
-    console.log('APROVADO: Trocar a luz e Expandir no tamanho da foto. Olhar .verify/relight-*.png e .verify/expand.png.')
+    console.log('APROVADO: Trocar a luz, Editar e Expandir no tamanho da foto. Olhar .verify/relight-*.png, edit-*.png e .verify/expand.png.')
   }
 } finally {
   app?.close()

@@ -70,8 +70,9 @@ function around(v, w, h) {
  * a luz as folhas de um vale apareciam em relevo no meio da névoa, e as bordas de uma rua ganhavam uma linha dupla. Descontar também
  * pela semelhança dos dois desenhos tirava cílios e poros: esta conta (a covariância sobre a variância) já cai quando eles não casam.
  * @param {Float32Array} was brilho da foto diminuída @param {Float32Array} now brilho do resultado @param {number} w @param {number} h
+ * @param {boolean} [redrawn] ver carryLight
  */
-export function detailGain(was, now, w, h) {
+export function detailGain(was, now, w, h, redrawn = false) {
   const mean = (/** @type {(i: number) => number} */ of) => around(Float32Array.from(was, (_, i) => of(i)), w, h)
   const [a, b, aa, ab] = [mean(i => was[i]), mean(i => now[i]), mean(i => was[i] ** 2), mean(i => was[i] * now[i])]
   // Lugar liso nos dois (diferenças de até uns 2 níveis) não diz nada sobre o desenho: vale só a luz, sem passar da
@@ -79,7 +80,7 @@ export function detailGain(was, now, w, h) {
   const FLAT = 4
   return around(
     was.map((_, i) => {
-      const light = Math.min(1, (b[i] + 8) / (a[i] + 8))
+      const light = redrawn ? 0 : Math.min(1, (b[i] + 8) / (a[i] + 8))
       const [vary, both] = [Math.max(0, aa[i] - a[i] ** 2), Math.max(0, ab[i] - a[i] * b[i])]
       return Math.min(2, (both + FLAT * light) / (vary + FLAT))
     }),
@@ -89,12 +90,46 @@ export function detailGain(was, now, w, h) {
 }
 
 /**
+ * Quanto do desenho da foto o modelo manteve: a parte dos quadros de 16 com textura em que o detalhe mais fino dos dois casa.
+ * @param {Float32Array} was brilho da foto diminuída @param {Float32Array} now brilho do resultado @param {number} w @param {number} h
+ */
+export function sameDrawing(was, now, w, h) {
+  const fine = (/** @type {Float32Array} */ v, /** @type {number} */ i) => {
+    let sum = 0
+    for (let y = -w; y <= w; y += w) sum += v[i + y - 1] + v[i + y] + v[i + y + 1]
+    return v[i] - sum / 9
+  }
+  let [kept, all] = [0, 0]
+  for (let by = 1; by + 16 < h; by += 16) for (let bx = 1; bx + 16 < w; bx += 16) {
+    let [aa, bb, ab] = [0, 0, 0]
+    for (let y = by; y < by + 16; y++) for (let x = bx; x < bx + 16; x++) {
+      const [a, b] = [fine(was, y * w + x), fine(now, y * w + x)]
+      aa += a * a
+      bb += b * b
+      ab += a * b
+    }
+    if (aa / 256 < 4) continue // liso: não diz nada
+    all++
+    if (ab > 0.5 * Math.sqrt(aa * bb)) kept++
+  }
+  return all ? kept / all : 0
+}
+/**
+ * Abaixo disto a edição redesenhou a imagem (anime, aquarela, neve, chuva) e nenhum detalhe da foto volta: a textura dela aparecia por
+ * cima do desenho. Medido em 24 edições na RTX 5070 Ti em 2026-12-26: até 27% nesses, de 25% a 78% em outono e preto e branco. Na
+ * dúvida fica como o modelo fez, que é só menos nítido.
+ */
+const REDRAWN = 1 / 3
+
+/**
  * A luz nova na foto inteira: o modelo devolve cerca de 1 milhão de pixels, então a cor e a luz vêm dele e o detalhe que só existe na
  * foto original (o que se perde ao diminuir) é somado de volta, com a força de detailGain.
  * @param {Pixels} photo @param {Pixels} lit a mesma foto, menor, com a luz nova; nas duas, a mesma ordem de cores
- * @returns {Pixels} do tamanho da foto, opaca
+ * @param {boolean} [redrawn] a imagem pode ter sido redesenhada (Editar): o detalhe só volta quando e onde o desenho
+ *   continua lá (sameDrawing), e só como brilho
+ * @returns {Pixels | null} do tamanho da foto, opaca; null: é outro desenho e nada da foto volta (o arquivo do motor já é o melhor)
  */
-export function carryLight(photo, lit) {
+export function carryLight(photo, lit, redrawn = false) {
   const { width: W, height: H, data: from } = photo
   const { width: w, height: h, data: light } = lit
   // A foto do tamanho do resultado: a média dos pixels que caem em cada um.
@@ -111,7 +146,9 @@ export function carryLight(photo, lit) {
   }
   for (let i = 0; i < count.length; i++) for (let c = 0; c < 3; c++) small[i * 3 + c] /= count[i] || 1
   const bright = (/** @type {ArrayLike<number>} */ v, /** @type {number} */ step) => Float32Array.from(count, (_, i) => (v[i * step] + v[i * step + 1] + v[i * step + 2]) / 3)
-  const gains = detailGain(bright(small, 3), bright(light, 4), w, h)
+  const [a, b] = [bright(small, 3), bright(light, 4)]
+  if (redrawn && sameDrawing(a, b, w, h) < REDRAWN) return null
+  const gains = detailGain(a, b, w, h, redrawn)
   /** Entre quais dois pixels do menor cai cada um do maior, e quanto do segundo. @param {number} big @param {number} size */
   const between = (big, size) => Array.from({ length: big }, (_, i) => {
     const at = Math.min(size - 1, Math.max(0, ((i + 0.5) * size) / big - 0.5))
@@ -132,7 +169,9 @@ export function carryLight(photo, lit) {
         now[c] = light[p * 4 + c] * kp + light[q * 4 + c] * kq + light[r * 4 + c] * kr + light[s * 4 + c] * ks
       }
       const gain = gains[p] * kp + gains[q] * kq + gains[r] * kr + gains[s] * ks
-      for (let c = 0; c < 3; c++) data[i + c] = now[c] + (from[i + c] - was[c]) * gain
+      // Na redesenhada o detalhe volta só como brilho: canal por canal, a cor da foto aparecia num resultado em preto e branco.
+      const grey = redrawn ? (from[i] + from[i + 1] + from[i + 2] - was[0] - was[1] - was[2]) / 3 : null
+      for (let c = 0; c < 3; c++) data[i + c] = now[c] + (grey ?? from[i + c] - was[c]) * gain
       data[i + 3] = 255
     }
   }

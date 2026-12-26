@@ -30,7 +30,7 @@ import { nodesToRun, phaseOf, tally } from './engine/progress.mjs'
 import { limitOf } from './engine/licenses.mjs'
 import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_SIZES, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, LIGHTER, lighterSwaps, OLD_IMAGE_TEMPLATES, readyTemplate, REAL_SIZES, rightVersions, swapFiles, usedModels } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
-import { blendPatch, bounds, changedMask, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, paintedPatch, pastePrompt, roomAround } from './engine/edit.mjs'
+import { blendPatch, bounds, changedMask, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, paintedPatch, pastePrompt, roomAround, shrinks } from './engine/edit.mjs'
 import { backdropPrompt, BACKDROPS, fillBlur } from './engine/backdrop.mjs'
 import { rangeOf, freeName, libraryPath } from './engine/library.mjs'
 import { letteringPrompt, MAX_LETTERING, MAX_TRIES, readPrompt, readSystem, readText, textScore } from './engine/lettering.mjs'
@@ -2991,15 +2991,19 @@ const pixelsOf = bytes => {
 }
 
 /**
- * A troca de luz no tamanho da foto (carryLight), quando o pedido traz a foto de volta (relightPrompt): regrava o resultado, com o
- * pedido ao motor que o motor pôs dentro dele.
- * @template {{ outputs: { node: string, filename: string, bytes: Uint8Array }[] }} T
- * @param {T} done @returns {T}
+ * O resultado no tamanho da foto, com o detalhe dela (carryLight), quando o pedido traz a foto de volta (nó before): regrava o arquivo,
+ * com o pedido ao motor que o motor pôs dentro dele.
+ * @template {{ outputs: { node: string, type: string, filename: string, bytes: Uint8Array }[] }} T
+ * @param {T} done @param {import('./engine/edit.mjs').Pixels} [redrawn] a imagem editada como saiu do modelo; sem ela, o resultado é uma troca de luz
+ * @returns {T}
  */
-function atPhotoSize(done) {
-  const [before, after] = ['before', 'after'].map(node => done.outputs.find(o => o.node === node))
+function atPhotoSize(done, redrawn) {
+  const before = done.outputs.find(o => o.node === 'before')
+  const after = done.outputs.find(o => o.type === 'output')
   if (!before || !after) return done
-  const { data, width, height } = carryLight(pixelsOf(before.bytes), pixelsOf(after.bytes))
+  const made = carryLight(pixelsOf(before.bytes), redrawn ?? pixelsOf(after.bytes), !!redrawn)
+  if (!made) return { ...done, outputs: [after] } // a colagem do motor já está no tamanho da foto, ampliada com mais nitidez que aqui
+  const { data, width, height } = made
   const bytes = withTextOf(after.bytes, nativeImage.createFromBitmap(/** @type {Buffer} */ (data), { width, height }).toPNG())
   writeFileSync(outputFile(after.filename), bytes)
   return { ...done, outputs: [{ ...after, bytes }] }
@@ -3098,10 +3102,12 @@ createAction(
   if (found.whole) fadeEdges(found.alpha, plan.width, plan.height, plan.box, width, height)
   const bytes = readFileSync(path.join(inputDir, image))
   const alpha = await uploadImage(grayPng(found.alpha, plan.width, plan.height), 'frames_colagem_onde')
-  const paste = pastePrompt({ image, patch, alpha, box: plan.box, transparent: hasAlpha(bytes) })
+  // Foto grande que mudou inteira: o detalhe dela volta onde o desenho continua lá. Com transparência, fica o pedaço ampliado.
+  const photo = found.whole && all && !hasAlpha(bytes) && shrinks(width, height, plan)
+  const paste = pastePrompt({ image, patch, alpha, box: plan.box, transparent: hasAlpha(bytes), photo })
   let done
   try {
-    done = await run(paste)
+    done = atPhotoSize(await run(paste), { data: found.patch, ...size })
   } finally {
     // O pedaço colado só serve para esta colagem.
     for (const n of Object.values(paste)) if (n.class_type === 'LoadImage' && String(n.inputs.image).startsWith('frames_colagem')) rmSync(path.join(inputDir, String(n.inputs.image)), { force: true })

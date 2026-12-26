@@ -4,16 +4,18 @@
 // com névoa ou sombra lisa, e aí o certo é voltar pouco) e quanto o modelo tirou as coisas do lugar, que é o que
 // faria contorno duplo. As folhas (original, esticada e nova, em tamanho real) vão para .verify/eval-relight/<rodada>/.
 // Precisa do ffmpeg, da placa livre, do FramesUI fechado e do Z-Image Turbo, do Editar e do Ampliar baixados.
-// Uso: node scripts/eval-relight.mjs [--cases rosto,rua] [--lights night,neon] [--seed 1] [--again <pasta da rodada>]
+// Uso: node scripts/eval-relight.mjs [--cases rosto,rua] [--lights night,neon] [--seed 1] [--edits] [--again <pasta da rodada>]
+// --edits mede o Editar sem pintura no lugar da luz: edições que mudam a imagem toda (EDITS). O detalhe não pode aparecer por cima do que o
+// modelo redesenhou (o anime, a aquarela): olhar as folhas.
 // --again refaz a conta sobre as imagens de uma rodada, sem o motor e sem a placa (mudou só carryLight).
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { runGraph } from '../src/engine/client.mjs'
-import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
+import { EDIT_ENCODERS, editPlan, editPrompt, findEdit } from '../src/engine/edit.mjs'
 import { cardKinds, cardSwaps, imagePrompt, readyTemplate, swapFiles } from '../src/engine/image.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
-import { carryLight, LIGHT_NAMES, relightPrompt } from '../src/engine/relight.mjs'
+import { carryLight, LIGHT_NAMES, relightPrompt, sameDrawing } from '../src/engine/relight.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
 import { UPSCALE_TEMPLATE, upscalePrompt } from '../src/engine/upscale.mjs'
 
@@ -27,7 +29,17 @@ const ALL = [
   { id: 'vale', size: [1344, 768], factor: 4, photo: 'landscape photo of a pine forest valley with a river and rocky mountains, daylight' },
 ]
 const cases = ALL.filter(c => !arg('--cases') || String(arg('--cases')).split(',').includes(c.id))
-const lights = LIGHT_NAMES.filter(l => !arg('--lights') || String(arg('--lights')).split(',').includes(l))
+const edits = process.argv.includes('--edits')
+/** @type {Record<string, string>} */
+const EDITS = {
+  neve: 'make it winter, everything covered in snow',
+  outono: 'make it autumn with orange and red leaves and warm colors',
+  chuva: 'make it a rainy night with wet surfaces',
+  anime: 'turn it into an anime drawing with flat colors and clean lines',
+  aquarela: 'turn it into a watercolor painting on paper',
+  pb: 'turn it into a black and white photo',
+}
+const lights = (edits ? Object.keys(EDITS) : [...LIGHT_NAMES]).filter(l => !arg('--lights') || String(arg('--lights')).split(',').includes(l))
 
 /** @typedef {import('../src/engine/edit.mjs').Pixels} Pixels */
 const ffmpeg = (/** @type {string[]} */ args, /** @type {Uint8Array} */ input) => execFileSync('ffmpeg', ['-v', 'error', ...args], { input, maxBuffer: 2 ** 30 })
@@ -138,9 +150,9 @@ const rows = []
 try {
   const known = engine && (await (await fetch(`${engine.url}/object_info`)).json())
   const shoot = async (/** @type {import('../src/renderer/flow/graph.mjs').Prompt} */ graph) => {
-    const got = (await runGraph(/** @type {any} */ (engine).url, graph)).find(o => o.type === 'output' && /\.png$/i.test(o.filename))
+    const got = (await runGraph(/** @type {any} */ (engine).url, graph)).find(o => (o.type === 'output' || o.node === 'after') && /\.png$/i.test(o.filename))
     if (!got) throw new Error('No image')
-    rmSync(path.join(data, 'output', got.filename), { force: true, maxRetries: 10, retryDelay: 200 })
+    if (got.type === 'output') rmSync(path.join(data, 'output', got.filename), { force: true, maxRetries: 10, retryDelay: 200 })
     return got.bytes
   }
   const upload = (/** @type {Uint8Array} */ bytes, /** @type {string} */ file) => {
@@ -159,11 +171,13 @@ try {
     const image = again ? '' : upload(photos[i], `frames_eval_luz_${c.id}_grande.png`)
     const whole = detail(photo)
     for (const light of lights) {
-      const png = again ? readFileSync(path.join(again, `${c.id}-${light}-modelo.png`)) : await shoot(relightPrompt({ image, encoder, light, text: '', seed, width: photo.width, height: photo.height }))
+      const png = again ? readFileSync(path.join(again, `${c.id}-${light}-modelo.png`)) : await shoot(edits ? editPrompt({ image, mask: null, room: null, encoder, text: EDITS[light], seed, plan: editPlan(photo.width, photo.height, null) }) : relightPrompt({ image, encoder, light, text: '', seed, width: photo.width, height: photo.height }))
       const lit = open(png)
+      // No app, só a edição que muda a imagem toda passa por aqui; a de um lugar só já fica com os pixels da foto.
+      if (edits && !findEdit(shrink(photo, lit.width, lit.height), lit, null)?.whole) console.log(JSON.stringify({ case: c.id, light, whole: false }))
       const stretched = open(png, [photo.width, photo.height])
       const t = Date.now()
-      const made = carryLight(photo, lit)
+      const made = carryLight(photo, lit, edits) ?? stretched
       const ms = Date.now() - t
       const small = shrink(photo, lit.width, lit.height)
       const shift = moved(small, lit)
@@ -174,7 +188,7 @@ try {
       const cuts = [photo, stretched, made].map(p => Buffer.concat(Array.from({ length: 600 }, (_, r) => Buffer.from(p.data.buffer, p.data.byteOffset + ((y + r) * p.width + x) * 4, 2400))))
       const sheet = Buffer.concat(Array.from({ length: 600 }, (_, r) => cuts.map(k => k.subarray(r * 2400, (r + 1) * 2400))).flat())
       save({ width: 1800, height: 600, data: sheet }, path.join(out, `folha-${c.id}-${light}.png`))
-      const row = { case: c.id, light, size: `${photo.width}x${photo.height}`, color: +apart(shrink(made, lit.width, lit.height), lit).toFixed(2), detailBefore: +(detail(stretched) / whole).toFixed(2), detailNow: +(detail(made) / whole).toFixed(2), ...returned(photo, made, small, lit), moved: `${Math.round(shift.share * 100)}%`, ms }
+      const row = { case: c.id, light, ...(edits ? { same: +sameDrawing(luma(small), luma(lit), lit.width, lit.height).toFixed(2) } : {}), size: `${photo.width}x${photo.height}`, color: +apart(shrink(made, lit.width, lit.height), lit).toFixed(2), detailBefore: +(detail(stretched) / whole).toFixed(2), detailNow: +(detail(made) / whole).toFixed(2), ...returned(photo, made, small, lit), moved: `${Math.round(shift.share * 100)}%`, ms }
       rows.push(row)
       console.log(JSON.stringify(row))
     }
