@@ -300,7 +300,35 @@ try {
   await app.cdp('Emulation.clearDeviceMetricsOverride')
   await js(`for (const k of Object.keys(localStorage)) if (k.startsWith('frames.flow')) localStorage.removeItem(k)`)
   }
-  console.log('APROVADO: abas, menu, nome, cor, recolher, alinhar, seed nova e áudio no editor de nós.')
+
+  // ---- Set e Get da KJNodes e um controle da rgthree, num arquivo do ComfyUI: abre sem as extensões e a imagem chega pelo nome
+  const before = history().length
+  const ui = (/** @type {number} */ id, /** @type {string} */ type, /** @type {number[]} */ pos, /** @type {any} */ more) => ({ id, type, pos, mode: 0, inputs: [], outputs: [], ...more })
+  await drop('por-nome.json', {
+    nodes: [
+      ui(1, 'EmptyImage', [0, 0], { outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [1] }], widgets_values: [256, 256, 1, 3355647] }),
+      ui(2, 'SetNode', [380, 0], { title: 'Set_foto', inputs: [{ name: 'IMAGE', type: 'IMAGE', link: 1 }], outputs: [{ name: '*', type: '*', links: null }], widgets_values: ['foto'] }),
+      ui(3, 'GetNode', [380, 260], { title: 'Get_foto', outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [2] }], widgets_values: ['foto'] }),
+      ui(4, 'SaveImage', [760, 200], { inputs: [{ name: 'images', type: 'IMAGE', link: 2 }], widgets_values: ['Frames'] }),
+      ui(5, 'Fast Groups Bypasser (rgthree)', [0, 400], {}),
+    ],
+    links: [[1, 1, 0, 2, 0, 'IMAGE'], [2, 3, 0, 4, 0, 'IMAGE']],
+    groups: [],
+    version: 0.4,
+  })
+  await waitFor('fluxo com Set e Get', `document.querySelectorAll('.react-flow__node').length === 4 && !!document.querySelector('${node('3')} input, ${node('3')} textarea')`, 15)
+  fail(!(await js(`document.querySelector('.flow').innerText.includes('não tem este nó')`)), 'Set e Get deveriam abrir como nós do editor.')
+  fail(!(await js(`!!document.querySelector('${node('3')} .fnode-play')`)), 'O Get não roda sozinho: sem botão de rodar.')
+  const lines = await js(`[...document.querySelectorAll('.react-flow__edge-path')].map(p => getComputedStyle(p).stroke)`)
+  fail(lines.length === 2 && lines[0] === lines[1], `A ligação do Get tem a cor do que ele entrega: ${lines}`)
+  await sleep(700)
+  await app.shot('editor-por-nome')
+  await run()
+  await done()
+  await waitFor('a imagem pelo nome no resultado', `!!document.querySelector('${node('4')} img')`, 10)
+  fail(history().length === before + 1, 'A imagem que passou pelo Set e pelo Get deveria estar no Histórico.')
+  console.log('Set e Get: abrem sem a extensão, e a imagem chega pelo nome.')
+  console.log('APROVADO: abas, menu, nome, cor, recolher, alinhar, seed nova, áudio, Set e Get no editor de nós.')
 } finally {
   app?.close()
   await sleep(3000)

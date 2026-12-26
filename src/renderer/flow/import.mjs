@@ -163,6 +163,9 @@ function flatten(graph, subgraphs, prefix, warnings, depth = 0) {
   return { nodes, links }
 }
 
+/** Botões da rgthree que só existem na tela: ligam e desligam outros nós, e o estado já está salvo em cada um deles. */
+const CONTROLS = /^(Fast (Groups )?(Muter|Bypasser)|Fast Actions Button|Mute \/ Bypass (Relay|Repeater)|Random Unmuter|Node Collector|Bookmark|Label) \(rgthree\)$/
+
 /**
  * Remove o que o editor do Frames não tem como nó, refazendo as ligações em volta. Notas, reroutes e nós pulados ou
  * silenciados ficam como estão (o editor mostra; `runnable` resolve ao rodar).
@@ -170,6 +173,7 @@ function flatten(graph, subgraphs, prefix, warnings, depth = 0) {
  */
 function simplify(nodes, links, catalog, warnings) {
   let notes = 0
+  let controls = 0
   for (const node of [...nodes]) {
     const drop = () => {
       nodes = nodes.filter(n => n !== node)
@@ -188,8 +192,14 @@ function simplify(nodes, links, catalog, warnings) {
     } else if (!(node.type in catalog) && /Note$/.test(node.type)) {
       notes++
       drop()
+    } else if (node.type === 'Reroute (rgthree)') {
+      node.type = 'Reroute'
+    } else if (CONTROLS.test(node.type)) {
+      controls++
+      drop()
     }
   }
+  if (controls) warnings.push(trn(controls, '{0} control that skips or mutes other nodes was left out; those nodes stay as they were saved.', '{0} controls that skip or mute other nodes were left out; those nodes stay as they were saved.'))
   if (notes) warnings.push(trn(notes, '{0} note was left out.', '{0} notes were left out.'))
   return { nodes, links }
 }
@@ -264,7 +274,7 @@ export function fromWorkflow(workflow, catalog) {
     cleanPrefix(values)
     const pos = Array.isArray(n.pos) ? n.pos : n.pos ? [n.pos[0], n.pos[1]] : [0, 0]
     // O nome só quando a pessoa trocou: o padrão aparece traduzido.
-    const plain = !!def?.virtual || n.type === 'Reroute'
+    const plain = n.type === 'Reroute' || (!!def?.virtual && !def.outputs.length)
     const named = typeof n.title === 'string' && n.title !== n.type && n.title !== def?.title && !plain ? n.title.replace(/ComfyUI/g, 'FramesUI') : undefined
     const look = lookOf({ title: named, color: n.color, collapsed: !!n.flags?.collapsed && !plain, random })
     const mode = n.mode === 2 || n.mode === 4 ? { mode: n.mode } : {}
@@ -279,9 +289,9 @@ export function fromWorkflow(workflow, catalog) {
   const edges = []
   let lost = 0
   for (const l of links) {
-    // A entrada do reroute não tem nome no ComfyUI.
+    // A entrada do reroute não tem nome no ComfyUI, e a do Set tem o nome do tipo.
     const target = byId.get(l.target_id)
-    const name = target?.type === 'Reroute' ? 'in' : target?.inputs?.[l.target_slot]?.name
+    const name = target?.type === 'Reroute' ? 'in' : target?.type === 'SetNode' ? 'value' : target?.inputs?.[l.target_slot]?.name
     if (!name || !byId.has(l.origin_id)) {
       lost++
       continue

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { txt2img } from '../src/engine/client.mjs'
-import { compatible, fromPrompt, parseCatalog, toPrompt } from '../src/renderer/flow/graph.mjs'
+import { compatible, feeds, fromPrompt, parseCatalog, toPrompt } from '../src/renderer/flow/graph.mjs'
 
 // Recorte real do /object_info do motor.
 const catalog = parseCatalog(JSON.parse(readFileSync(new URL('./fixtures/catalog.json', import.meta.url), 'utf8')))
@@ -181,4 +181,24 @@ test('ligação solta no vazio: o ponto do nó novo que ela encaixa, o do mesmo 
   // Campo sem ponto de ligação e entrada que cresce.
   assert.equal(portFor(def([{ name: 's', optional: false, widget: { ...widget('INT'), socketless: true } }], []), 'INT', 'input'), null)
   assert.equal(portFor(def([{ name: 'v', optional: false, grow: { type: 'IMAGE', names: ['v.a', 'v.b'], min: 1 } }], []), 'IMAGE', 'input'), 'i:v.a')
+})
+
+test('Get acha o Set do próprio subgrafo, depois o de fora mais perto, depois qualquer um; em círculo não trava', () => {
+  const n = (id, type, name) => ({ id, type, position: { x: 0, y: 0 }, values: { name } })
+  const into = id => ({ id: `e${id}`, source: `s${id}`, sourceHandle: 'o0', target: id, targetHandle: 'i:value' })
+  const sets = [n('1', 'SetNode', 'm'), n('9:1', 'SetNode', 'm'), n('9:4:1', 'SetNode', 'm'), n('8:1', 'SetNode', 'so')]
+  const edges = sets.map(s => into(s.id))
+  const from = (id, name) => feeds(n(id, 'GetNode', name), sets, edges)?.source
+  assert.equal(from('9:4:2', 'm'), 's9:4:1')
+  assert.equal(from('9:5:2', 'm'), 's9:1')
+  assert.equal(from('7:2', 'm'), 's1')
+  assert.equal(from('novo', 'so'), 's8:1')
+  assert.equal(from('novo', ''), undefined)
+  assert.equal(from('novo', 'nada'), undefined)
+  const { nodes, edges: old } = withBranch()
+  const circle = old.filter(e => e.id !== 'b').concat([
+    { id: 'x1', source: 'g', sourceHandle: 'o0', target: 's', targetHandle: 'i:value' },
+    { id: 'x2', source: 'g', sourceHandle: 'o0', target: 'save2', targetHandle: 'i:images' },
+  ])
+  assert.match(toPrompt([...nodes, n('s', 'SetNode', 'a'), n('g', 'GetNode', 'a')], circle, catalog).errors.save2, /images/)
 })

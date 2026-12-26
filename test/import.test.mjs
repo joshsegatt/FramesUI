@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { txt2img } from '../src/engine/client.mjs'
 import { parseCatalog, toPrompt } from '../src/renderer/flow/graph.mjs'
+import { toWorkflow } from '../src/renderer/flow/export.mjs'
 import { importFlow, pngText, readFlowFile, toFramesFile } from '../src/renderer/flow/import.mjs'
 
 // Catálogo e fluxos reais: recorte do /object_info do motor e modelos que vêm com ele.
@@ -287,4 +288,35 @@ test('nó pulado de uma extensão que não está no PC: a entrada ainda passa pa
   // O formato do FramesUI guarda os tipos das portas: abrir de novo roda igual.
   const again = importFlow(JSON.parse(JSON.stringify(toFramesFile('x', got.nodes, got.edges))), catalog)
   assert.deepEqual(toPrompt(again.nodes, again.edges, catalog).prompt, prompt)
+})
+
+test('Set e Get da KJNodes e botões da rgthree: abrem sem as extensões, e a ligação por nome chega ao motor', () => {
+  const wf = structuredClone(fixture('image_sdxl_simple.json'))
+  const decode = wf.nodes.find(n => n.type === 'VAEDecode')
+  const save = wf.nodes.find(n => n.type === 'SaveImage')
+  const toSave = wf.links.find(l => (Array.isArray(l) ? l[3] : l.target_id) === save.id)
+  const extra = [
+    { id: 900, type: 'SetNode', title: 'Set_foto', flags: { collapsed: true }, pos: [0, 0], inputs: [{ name: 'IMAGE', type: 'IMAGE', link: 901 }], outputs: [{ name: '*', type: '*', links: [] }], widgets_values: ['foto'] },
+    { id: 901, type: 'GetNode', title: 'Get_foto', pos: [0, 0], inputs: [], outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [902] }], widgets_values: ['foto'] },
+    { id: 902, type: 'Reroute (rgthree)', pos: [0, 0], inputs: [{ name: '', type: '*', link: 902 }], outputs: [{ name: '', type: '*', links: [903] }] },
+    { id: 903, type: 'Fast Groups Bypasser (rgthree)', pos: [0, 0], outputs: [{ name: 'OPT_CONNECTION', type: '*', links: null }] },
+    { id: 904, type: 'Mute / Bypass Repeater (rgthree)', pos: [0, 0], inputs: [{ name: '', type: '*', link: 904 }] },
+  ]
+  const links = wf.links.filter(l => l !== toSave).concat([[901, decode.id, 0, 900, 0, 'IMAGE'], [902, 901, 0, 902, 0, 'IMAGE'], [903, 902, 0, save.id, 0, 'IMAGE'], [904, decode.id, 0, 904, 0, '*']])
+  const { nodes, edges, warnings } = importFlow({ ...wf, nodes: [...wf.nodes, ...extra], links }, catalog)
+  assertEdgesValid(nodes, edges)
+  assert.deepEqual(warnings, ['2 controls that skip or mute other nodes were left out; those nodes stay as they were saved.'])
+  const set = nodes.find(n => n.type === 'SetNode')
+  assert.deepEqual([set.values.name, set.title, set.collapsed], ['foto', 'Set_foto', true])
+  const { prompt, errors } = toPrompt(nodes, edges, catalog)
+  assert.deepEqual(errors, {})
+  assert.deepEqual(prompt[String(save.id)].inputs.images, [String(decode.id), 0])
+  assert.equal(Object.values(prompt).some(n => /SetNode|GetNode|Reroute/.test(n.class_type)), false)
+  // Salvo para o ComfyUI e aberto de novo: o mesmo pedido.
+  const back = importFlow(JSON.parse(JSON.stringify(toWorkflow(nodes, edges, [], catalog))), catalog)
+  assert.equal(Object.keys(toPrompt(back.nodes, back.edges, catalog).prompt).length, Object.keys(prompt).length)
+  assert.deepEqual(toPrompt(back.nodes, back.edges, catalog).errors, {})
+  // Sem o Set de mesmo nome, o erro aparece em quem espera a imagem.
+  set.values.name = 'outra'
+  assert.match(toPrompt(nodes, edges, catalog).errors[String(save.id)], /images/)
 })

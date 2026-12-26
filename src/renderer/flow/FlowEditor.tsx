@@ -58,6 +58,8 @@ import {
   type FlowNode,
   type InputDef,
   type NodeDef,
+  feeds,
+  isPass,
 } from './graph.mjs'
 import { importFlow, readFlowFile, revive, toFramesFile, type FlowGroup, type Imported } from './import.mjs'
 import { toApi, toWorkflow } from './export.mjs'
@@ -114,6 +116,8 @@ const TITLES: Record<string, string> = {
   Note: msg('Note'),
   MarkdownNote: msg('Note'),
   Reroute: msg('Reroute'),
+  SetNode: msg('Set by name'),
+  GetNode: msg('Get by name'),
 }
 const LABELS: Record<string, string> = {
   ckpt_name: msg('model'),
@@ -345,7 +349,7 @@ const FramesNode = memo(function FramesNode({ id, data, selected }: NodeProps<FN
       </div>
     )
   }
-  if (def?.virtual) return <NoteNode id={id} text={String(data.values.text ?? '')} selected={selected} />
+  if (def?.virtual && !def.outputs.length) return <NoteNode id={id} text={String(data.values.text ?? '')} selected={selected} />
   if (!def) {
     return (
       <div className="fnode" data-status="error">
@@ -369,11 +373,13 @@ const FramesNode = memo(function FramesNode({ id, data, selected }: NodeProps<FN
         {data.mode === 4 && <small className="fnode-mode" title={tr('Skipped: the input passes straight to the output. Ctrl+B turns it back on.')}>{tr('Skipped')}</small>}
         {data.mode === 2 && <small className="fnode-mode" title={tr('Muted: it does not run, nor what needs it. Ctrl+M turns it back on.')}>{tr('Muted')}</small>}
         {data.status === 'running' && <i className="fnode-run" aria-label={tr('Running')} />}
-        <button className="fnode-play nodrag" onClick={() => runTo(id)} title={tr('Run up to here')} aria-label={tr('Run up to {0}', title(def))}>
-          <svg width="12" height="12" viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M6.5 4.5v11l9-5.5z" fill="currentColor" />
-          </svg>
-        </button>
+        {!def.virtual && (
+          <button className="fnode-play nodrag" onClick={() => runTo(id)} title={tr('Run up to here')} aria-label={tr('Run up to {0}', title(def))}>
+            <svg width="12" height="12" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M6.5 4.5v11l9-5.5z" fill="currentColor" />
+            </svg>
+          </button>
+        )}
       </header>
       {/* Recolhido: todos os pontos juntos no meio da borda, para as ligações continuarem no lugar. */}
       {data.collapsed && (
@@ -490,12 +496,12 @@ const toNodes = (list: FlowNode[]): FNode[] => list.map(n => ({ id: n.id, type: 
 const toGroups = (list: FlowGroup[]): GNode[] =>
   // zIndex bem baixo: mesmo selecionado (o React Flow sobe 1000), o grupo fica atrás dos nós.
   list.map(g => ({ id: g.id, type: 'fgroup', position: { x: g.x, y: g.y }, width: g.w, height: g.h, zIndex: -1001, dragHandle: '.fgroup-header', data: { title: g.title, color: g.color } }))
-// Tipo que sai de uma porta; de um reroute, o tipo do que entra nele (qualquer, sem nada ligado).
+// Tipo que sai de uma porta; de um reroute, Set ou Get, o tipo do que entra nele (qualquer, sem nada ligado).
 const outType = (catalog: Catalog, nodes: AnyNode[], e: { source: string | null; sourceHandle?: string | null }, edges: { source: string; target: string; sourceHandle?: string | null }[] = [], depth = 0): string => {
   const src = nodes.find(n => n.id === e.source)
   if (!src || !isFrames(src)) return ''
-  if (src.data.type === 'Reroute') {
-    const into = edges.find(x => x.target === src.id)
+  if (isPass(src.data.type)) {
+    const into = feeds({ id: src.id, ...src.data }, nodes.filter(isFrames).map(n => ({ id: n.id, ...n.data })), edges)
     return (into && depth < 50 && outType(catalog, nodes, into, edges, depth + 1)) || '*'
   }
   return catalog[src.data.type]?.outputs[Number((e.sourceHandle ?? 'o0').slice(1))]?.type || ''
@@ -1363,7 +1369,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
   const selectAll = () => setNodes(list => list.map(n => (n.selected ? n : { ...n, selected: true })))
 
   /** Os selecionados que têm nome, cor e recolher (notas e reroutes não). */
-  const realSelected = () => now.current.nodes.filter((n): n is FNode => !!n.selected && isFrames(n) && n.data.type !== 'Reroute' && !catalog[n.data.type]?.virtual)
+  const realSelected = () => now.current.nodes.filter((n): n is FNode => !!n.selected && isFrames(n) && n.data.type !== 'Reroute' && !(catalog[n.data.type]?.virtual && !catalog[n.data.type].outputs.length))
   const toggleCollapse = () => {
     const real = realSelected()
     if (real.length) ctx.setLook(new Set(real.map(n => n.id)), { collapsed: real.every(n => n.data.collapsed) ? undefined : true })
@@ -1396,12 +1402,18 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
     }
     const one = picked.length === 1 ? real[0] : undefined
     const items: MenuItem[] = []
-    if (one) items.push({ label: tr('Run up to here'), run: () => void run(one.id) }, { label: tr('Rename'), run: () => ctx.rename(one.id, true) })
+    // Set e Get não vão ao motor: não rodam, nem são pulados ou silenciados.
+    const runs = real.some(n => !catalog[n.data.type]?.virtual)
+    if (one) items.push(...(runs ? [{ label: tr('Run up to here'), run: () => void run(one.id) }] : []), { label: tr('Rename'), run: () => ctx.rename(one.id, true) })
     if (real.length)
       items.push(
         { label: all(n => !!n.data.collapsed) ? tr('Expand') : tr('Collapse'), keys: 'Alt+C', run: toggleCollapse },
-        { label: all(n => n.data.mode === 4) ? tr('Stop skipping') : tr('Skip'), keys: 'Ctrl+B', run: () => toggleMode(4) },
-        { label: all(n => n.data.mode === 2) ? tr('Unmute') : tr('Mute'), keys: 'Ctrl+M', run: () => toggleMode(2) },
+        ...(runs
+          ? [
+              { label: all(n => n.data.mode === 4) ? tr('Stop skipping') : tr('Skip'), keys: 'Ctrl+B', run: () => toggleMode(4) },
+              { label: all(n => n.data.mode === 2) ? tr('Unmute') : tr('Mute'), keys: 'Ctrl+M', run: () => toggleMode(2) },
+            ]
+          : []),
         'colors',
         'line',
       )

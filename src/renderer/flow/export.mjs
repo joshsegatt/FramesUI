@@ -43,6 +43,7 @@ export function toWorkflow(nodes, edges, groups, catalog) {
     nodes.map(n => {
       const def = catalog[n.type]
       if (n.type === 'Reroute') return [n.id, [{ name: 'in', comfy: '', type: '*' }]]
+      if (n.type === 'SetNode') return [n.id, [{ name: 'value', comfy: '*', type: '*' }]]
       if (!def) {
         // Nó que o motor não tem: as entradas do arquivo, na ordem dele, e as que só a ligação conhece.
         const names = new Set([...Object.keys(n.io?.inputs ?? {}), ...kept.filter(e => e.target === n.id).map(e => e.targetHandle.slice(2))])
@@ -79,7 +80,7 @@ export function toWorkflow(nodes, edges, groups, catalog) {
       id: num.get(n.id),
       type: n.type,
       pos: [Math.round(n.position.x), Math.round(n.position.y)],
-      size: n.type === 'Reroute' ? [75, 26] : virtual ? [400, 160] : [300, nodeHeight(def)],
+      size: n.type === 'Reroute' ? [75, 26] : virtual && !def.outputs.length ? [400, 160] : [300, nodeHeight(def)],
       flags: n.collapsed ? { collapsed: true } : {},
       ...(n.title ? { title: n.title } : {}),
       ...(n.color ? { color: n.color, bgcolor: n.color } : {}),
@@ -87,7 +88,7 @@ export function toWorkflow(nodes, edges, groups, catalog) {
       mode: n.mode === 2 || n.mode === 4 ? n.mode : 0,
       inputs,
       outputs,
-      properties: n.type === 'Reroute' ? { showOutputText: false, horizontal: false } : virtual ? {} : (!def && n.io?.properties) || { 'Node name for S&R': n.type },
+      properties: n.type === 'Reroute' ? { showOutputText: false, horizontal: false } : n.type === 'SetNode' ? { previousName: n.values.name ?? '' } : virtual ? {} : (!def && n.io?.properties) || { 'Node name for S&R': n.type },
       widgets_values: n.type === 'Reroute' ? [] : def ? widgetValues(def.inputs, n.values, n.random) : n.io?.widgets ?? n.values,
     }
   })
@@ -104,7 +105,7 @@ export function toWorkflow(nodes, edges, groups, catalog) {
 }
 
 /**
- * O pedido de API: o que o motor executa (sem notas, reroutes nem nós pulados ou silenciados).
+ * O pedido de API: o que o motor executa (sem notas, reroutes, Set e Get, nem nós pulados ou silenciados).
  * @param {FlowNode[]} nodes @param {FlowEdge[]} edges @param {Catalog} catalog
  */
 export const toApi = (nodes, edges, catalog) => toPrompt(nodes, edges, catalog)
