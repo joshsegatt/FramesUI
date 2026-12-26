@@ -506,7 +506,7 @@
   "The video is invalid or too large (up to {0} MB).": "La vidéo n’est pas valide ou est trop lourde (jusqu’à {0} Mo).",
   "Use an MP4 or MOV video.": "Utilisez une vidéo MP4 ou MOV.",
   "This video does not fit in this PC's memory. At this size, the limit is {0} s.": "Cette vidéo ne tient pas dans la mémoire de ce PC. À cette taille, la limite est de {0} s.",
-  "The engine refused the video.": "Le moteur a refusé la vidéo.",
+  "This video does not say how long it is. Convert it to a regular MP4 first.": "Cette vidéo n’indique pas sa durée. Convertissez-la d’abord en MP4 classique.",
   "This workflow's result (audio, 3D or text) does not show in simple mode yet. Open it in nodes.": "Le résultat de ce workflow (audio, 3D ou texte) ne s’affiche pas encore en mode simple. Ouvrez-le dans les nœuds.",
   "To download": "À télécharger",
   "Tools": "Outils",

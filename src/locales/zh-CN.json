@@ -505,7 +505,7 @@
   "The video is invalid or too large (up to {0} MB).": "视频无效或过大（最大 {0} MB）。",
   "Use an MP4 or MOV video.": "请使用 MP4 或 MOV 视频。",
   "This video does not fit in this PC's memory. At this size, the limit is {0} s.": "此视频超出这台电脑的内存。在此尺寸下，上限为 {0} 秒。",
-  "The engine refused the video.": "引擎拒绝了该视频。",
+  "This video does not say how long it is. Convert it to a regular MP4 first.": "此视频没有时长信息。请先将其转换为普通 MP4。",
   "This workflow's result (audio, 3D or text) does not show in simple mode yet. Open it in nodes.": "此工作流的结果（音频、3D 或文本）暂时无法在简单模式下显示。请在节点编辑器中打开。",
   "To download": "待下载",
   "Tools": "工具",

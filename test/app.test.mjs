@@ -106,7 +106,7 @@ test('vídeo de entrada: o fluxo que transforma o vídeo inteiro abre no modo si
   const [clip] = smooth.controls
   assert.equal(clip.max, undefined)
   assert.equal(appPrompt(smooth, { images: { [clip.id]: 'meu.mp4' } }).prompt[clip.node].inputs.file, 'meu.mp4')
-  const names = [1, 2].map(seed => byType(appPrompt(smooth, { seed }).prompt, 'SaveVideo')[0].inputs.filename_prefix)
+  const names = [0, 0].map(seed => byType(appPrompt(smooth, { seed }).prompt, 'SaveVideo')[0].inputs.filename_prefix)
   assert.notEqual(names[0], names[1], 'sem seed, o motor devolveria do cache o arquivo de antes')
   const depth = appSpec(fixture('utility_depth_anything3_video_depth_estimation'), info)
   assert.deepEqual([kinds(depth), depth.controls[0].max], [['video'], 5])

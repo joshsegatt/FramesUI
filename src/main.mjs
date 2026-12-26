@@ -2272,7 +2272,7 @@ async function uploadImage(bytes, prefix = 'frames_inicio', maxMb = 25) {
 
 const MAX_CLIP = 500
 /**
- * Envia o vídeo de entrada de um fluxo pronto (Modo App). O motor abre todos os quadros na memória do PC, e o fluxo guarda cópias: o
+ * Guarda na pasta de entrada o vídeo de um fluxo pronto (Modo App), direto no disco: por HTTP o motor recusa mais de 100 MB. O motor abre todos os quadros na memória do PC, e o fluxo guarda cópias: o
  * vídeo que ocuparia mais de um sexto dela é recusado antes, com o tempo que cabe.
  * @param {Uint8Array} bytes @param {number} [cut] segundos que o fluxo usa, quando ele corta o começo
  */
@@ -2281,13 +2281,15 @@ async function uploadVideo(bytes, cut = Infinity) {
   if (!(bytes instanceof Uint8Array) || bytes.length > MAX_CLIP * 2 ** 20) throw new Error(tr('The video is invalid or too large (up to {0} MB).', MAX_CLIP))
   const info = mp4Info(bytes)
   if (!info) throw new Error(tr('Use an MP4 or MOV video.'))
+  // MP4 em fragmentos (gravação de tela) não diz quanto dura: só passa no fluxo que corta o começo.
+  const lasts = Math.min(info.seconds || Infinity, cut)
+  if (!Number.isFinite(lasts)) throw new Error(tr('This video does not say how long it is. Convert it to a regular MP4 first.'))
   const fits = Math.floor(os.totalmem() / 6 / (info.width * info.height * 12 * 30))
-  if (Math.min(info.seconds, cut) > Math.max(1, fits)) throw new Error(tr("This video does not fit in this PC's memory. At this size, the limit is {0} s.", Math.max(1, fits)))
-  const form = new FormData()
-  form.append('image', new Blob([Buffer.from(bytes)]), `frames_video_${Date.now()}_${randomUUID().slice(0, 6)}.mp4`)
-  const res = await fetch(`${engine.url}/upload/image`, { method: 'POST', body: form })
-  if (!res.ok) throw new Error(tr('The engine refused the video.'))
-  return String((await res.json()).name)
+  if (lasts > Math.max(1, fits)) throw new Error(tr("This video does not fit in this PC's memory. At this size, the limit is {0} s.", Math.max(1, fits)))
+  const name = `frames_video_${Date.now()}_${randomUUID().slice(0, 6)}.mp4`
+  mkdirSync(inputDir, { recursive: true })
+  writeFileSync(path.join(inputDir, name), bytes)
+  return name
 }
 
 action('frames:upload-image', { name: 'image.upload', description: 'Send a PNG, JPG or WEBP image (up to 25 MB) to the engine input folder; returns its name.', risk: 'create', args: ['bytes'], input: obj({ bytes }, ['bytes']) }, async ({ bytes }) => {

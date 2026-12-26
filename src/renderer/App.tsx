@@ -255,6 +255,9 @@ function shareProps(run: Run | undefined) {
   return share ? { 'data-share': '', style: { '--total': share.total.toFixed(3), '--now': share.now.toFixed(3) } as CSSProperties } : {}
 }
 
+/** O maior vídeo de entrada, o mesmo de MAX_CLIP em main.mjs: conferido antes de ler o arquivo para a memória. */
+const MAX_CLIP_MB = 500
+
 /** Feito de um vídeo de entrada (fluxo pronto sem seed): refazer daria o mesmo resultado, então não há Variação. */
 const fromClip = (e: Entry) => e.params?.kind === 'app' && Object.keys(e.params.request.images ?? {}).some(k => k.startsWith('video:'))
 
@@ -1595,7 +1598,10 @@ export function App() {
   async function pickAppImage(id: string, file: File | undefined) {
     if (!file) return
     // O vídeo é conferido no processo principal: o navegador não abre todos os que o motor abre (HEVC de celular).
-    const got = id.startsWith('video:') ? { url: URL.createObjectURL(file), bytes: new Uint8Array(await file.arrayBuffer()), name: file.name } : await readPhoto(file)
+    const video = id.startsWith('video:')
+    const bytes = video && file.size <= MAX_CLIP_MB * 2 ** 20 ? await file.arrayBuffer().catch(() => null) : null
+    if (video && !bytes) return setError(tr('The video is invalid or too large (up to {0} MB).', MAX_CLIP_MB))
+    const got = bytes ? { url: URL.createObjectURL(file), bytes: new Uint8Array(bytes), name: file.name } : await readPhoto(file)
     if (!got) return
     setError('')
     const old = appImages[id]

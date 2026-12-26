@@ -508,7 +508,7 @@
   "The video is invalid or too large (up to {0} MB).": "Видео повреждено или слишком большое (до {0} МБ).",
   "Use an MP4 or MOV video.": "Используйте видео MP4 или MOV.",
   "This video does not fit in this PC's memory. At this size, the limit is {0} s.": "Это видео не помещается в память компьютера. При таком размере предел — {0} с.",
-  "The engine refused the video.": "Движок отклонил видео.",
+  "This video does not say how long it is. Convert it to a regular MP4 first.": "В этом видео не указана длительность. Сначала преобразуйте его в обычный MP4.",
   "This workflow's result (audio, 3D or text) does not show in simple mode yet. Open it in nodes.": "Результат этого рабочего процесса (звук, 3D или текст) пока не отображается в простом режиме. Откройте его в редакторе узлов.",
   "To download": "Для скачивания",
   "Tools": "Инструменты",

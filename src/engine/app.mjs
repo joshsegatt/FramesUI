@@ -235,7 +235,7 @@ export function appPrompt(spec, v) {
   for (const node of Object.values(prompt)) for (const k of ['seed', 'noise_seed']) if (k in node.inputs && !isLink(node.inputs[k])) node.inputs[k] = seed
   for (const node of Object.values(prompt)) if (typeof node.inputs.filename_prefix === 'string') node.inputs.filename_prefix = node.inputs.filename_prefix.replace(/ComfyUI/g, 'Frames')
   // Sem seed, o mesmo pedido volta do cache do motor com o nome do arquivo de antes, que a pessoa pode ter apagado: nome novo a cada vez.
-  if (!spec.controls.some(c => c.kind === 'seed')) for (const node of Object.values(prompt)) if (typeof node.inputs.filename_prefix === 'string') node.inputs.filename_prefix += `_${seed.toString(36)}`
+  if (!spec.controls.some(c => c.kind === 'seed')) for (const node of Object.values(prompt)) if (typeof node.inputs.filename_prefix === 'string') node.inputs.filename_prefix += `_${Math.random().toString(36).slice(2, 9)}`
   // Vídeo com o VAE do Wan (a família medida): montagem em blocos, como na aba Vídeo. Os outros seguem o fluxo deles.
   for (const node of spec.output === 'video' ? Object.values(prompt) : []) {
     const vae = node.class_type === 'VAEDecode' && isLink(node.inputs.vae) ? prompt[/** @type {[string, number]} */ (node.inputs.vae)[0]] : null
