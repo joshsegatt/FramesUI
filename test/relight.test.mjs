@@ -60,6 +60,19 @@ test('foto que não é múltiplo do resultado: a textura fina volta como era', (
   }
 })
 
+test('na imagem redesenhada, o grão que o modelo põe não esconde o desenho', () => {
+  let s = 7
+  const rand = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648
+  // Formas de poucos pixels do resultado, a trama fina que só a foto tem, e 15 níveis de grão por cima do resultado.
+  const shapes = (/** @type {number} */ x, /** @type {number} */ y) => 120 + 30 * Math.sin(x / 1.4) * Math.sin(y / 1.8)
+  const photo = pic(384, 192, (x, y) => shapes(x / 2, y / 2) + ((x + y) % 2 ? 12 : -12))
+  const grain = () => 15 * Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand())
+  const noise = Array.from({ length: 192 * 96 }, grain)
+  const grainy = (/** @type {typeof shapes} */ of) => pic(192, 96, (x, y) => Math.min(255, Math.max(0, of(x, y) + noise[y * 192 + x])))
+  assert.ok(carryLight(photo, grainy(shapes), true), 'o mesmo desenho, com grão')
+  assert.equal(carryLight(photo, grainy((x, y) => 120 + 30 * Math.sin(x / 2.1 + 2) * Math.sin(y / 1.1)), true), null, 'outro desenho, com o mesmo grão')
+})
+
 test('o resultado regravado guarda o pedido ao motor', () => {
   const block = (/** @type {string} */ type, /** @type {string} */ text) => {
     const b = Buffer.alloc(12 + text.length)

@@ -91,12 +91,17 @@ export function detailGain(was, now, w, h, redrawn = false) {
 
 /**
  * Quanto do desenho da foto o modelo manteve: a parte dos quadros de 16 com textura em que o detalhe mais fino dos dois casa.
- * Limite: grão de filme no resultado esconde o desenho (um preto e branco cai de .81 para .23 com 12 níveis de grão, 2026-12-26). O
- * detalhe da foto então não volta, e vale o arquivo do motor. Suavizar os dois antes de comparar salva o preto e branco, mas sobe
- * também o anime e a aquarela: mudar pede medir de novo (scripts/eval-relight.mjs --edits).
+ * Os dois são suavizados antes: o modelo põe grão de filme no preto e branco, e o grão, de um pixel, escondia o desenho (2026-12-26).
+ * Mudar pede medir de novo (scripts/eval-relight.mjs --edits), junto com REDRAWN.
  * @param {Float32Array} was brilho da foto diminuída @param {Float32Array} now brilho do resultado @param {number} w @param {number} h
  */
 export function sameDrawing(was, now, w, h) {
+  /** 1-2-1 nas duas direções. @param {Float32Array} v */
+  const soft = v => {
+    const across = v.map((c, i) => (v[i % w ? i - 1 : i] + 2 * c + v[(i + 1) % w ? i + 1 : i]) / 4)
+    return across.map((c, i) => (across[i < w ? i : i - w] + 2 * c + across[i + w < v.length ? i + w : i]) / 4)
+  }
+  ;[was, now] = [soft(was), soft(now)]
   const fine = (/** @type {Float32Array} */ v, /** @type {number} */ i) => {
     let sum = 0
     for (let y = -w; y <= w; y += w) sum += v[i + y - 1] + v[i + y] + v[i + y + 1]
@@ -119,10 +124,11 @@ export function sameDrawing(was, now, w, h) {
 }
 /**
  * Abaixo disto a edição redesenhou a imagem (anime, aquarela, neve, chuva) e nenhum detalhe da foto volta: a textura dela aparecia por
- * cima do desenho. Medido em 24 edições na RTX 5070 Ti em 2026-12-26: até 27% nesses, de 25% a 78% em outono e preto e branco. Na
- * dúvida fica como o modelo fez, que é só menos nítido.
+ * cima do desenho. Medido em 24 edições da RTX 5070 Ti em 2026-12-26, inteiras e em 1,5 e 1,92 vez: até 56% nesses, menos uma chuva que
+ * manteve o desenho (74%, e o detalhe fica bem nela); de 86% a 100% em outono e preto e branco (a rua no outono, 51%, fica fora), e o
+ * preto e branco com 20 níveis de grão ainda dá 75%. Na dúvida fica como o modelo fez, que é só menos nítido.
  */
-const REDRAWN = 1 / 3
+const REDRAWN = 2 / 3
 
 /**
  * A foto em w por h, três valores por ponto: a média exata, em que o ponto que cai entre dois do menor conta para os dois na medida de cada
