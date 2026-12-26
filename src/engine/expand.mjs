@@ -8,6 +8,8 @@
 // - o que ficou: a original como referência e o miolo da tela preso a ela (SetLatentNoiseMask), só a borda é gerada, com 48 pontos de
 //   sobra para dentro, e no fim a original volta por cima com a emenda suave. Cena contínua e sem degrau em 24 de 24, e o texto do
 //   que entra na área nova é seguido (a vila ao lado do farol).
+// Foto grande (2026-12-26): a borda é ampliada sem modelo. Com o Real-ESRGAN ela saiu mais nítida que a própria foto, com pedras e
+// galhos artificiais.
 
 import { kleinBase, kleinSample } from './edit.mjs'
 import { MAX_PIXELS as MAX_RESULT } from './upscale.mjs'
@@ -73,12 +75,11 @@ export function expandPlan(width, height, format, anchor = /** @type {ExpandAnch
 
 /**
  * Pedido ao motor: a original no meio da tela, a borda gerada com ela como referência, e ela de volta por cima.
- * @param {{ image: string, encoder: string, text: string, seed: number, plan: ReturnType<typeof expandPlan>, gan?: string | null }} p
- *   image: a original na pasta de entrada; text: o que entra na área nova, em inglês, ou vazio; gan: o Real-ESRGAN do Ampliar, se está
- *   no PC (a borda ampliada fica mais nítida ao lado da original)
+ * @param {{ image: string, encoder: string, text: string, seed: number, plan: ReturnType<typeof expandPlan> }} p
+ *   image: a original na pasta de entrada; text: o que entra na área nova, em inglês, ou vazio
  * @returns {Prompt}
  */
-export function expandPrompt({ image, encoder, text, seed, plan, gan = null }) {
+export function expandPrompt({ image, encoder, text, seed, plan }) {
   const add = text.trim().replace(/[.\s]+$/, '')
   const how = `Zoom out: show more of the scene around image 1, continuing it naturally beyond its borders with the same style, light and perspective.${add ? ` In the new areas: ${add}.` : ''} Keep the content of image 1 identical, at the ${plan.anchor === 'center' ? 'center' : plan.anchor.replace('-', ' ')}.`
   const { width, height, box } = plan
@@ -105,8 +106,7 @@ export function expandPrompt({ image, encoder, text, seed, plan, gan = null }) {
     soft: { class_type: 'FeatherMask', inputs: { mask: ['solid', 0], left: left ? feather : 0, top: top ? feather : 0, right: right ? feather : 0, bottom: bottom ? feather : 0 } },
     ...(full
       ? {
-          ...(gan ? { upModel: { class_type: 'UpscaleModelLoader', inputs: { model_name: gan } }, up: { class_type: 'ImageUpscaleWithModel', inputs: { upscale_model: ['upModel', 0], image: ['decode', 0] } } } : {}),
-          canvas: { class_type: 'ImageScale', inputs: { image: [gan ? 'up' : 'decode', 0], upscale_method: 'lanczos', width: full.width, height: full.height, crop: 'disabled' } },
+          canvas: { class_type: 'ImageScale', inputs: { image: ['decode', 0], upscale_method: 'lanczos', width: full.width, height: full.height, crop: 'disabled' } },
           whole: { class_type: 'ImageScale', inputs: { image: ['in', 0], upscale_method: 'lanczos', width: back.width, height: back.height, crop: 'disabled' } },
         }
       : {}),

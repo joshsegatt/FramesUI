@@ -1,8 +1,8 @@
 // Prova do Trocar a luz no tamanho da foto, no app real, numa pasta à parte (<FRAMES_HOME>-relight, apagada no fim, com os modelos por link):
 // uma imagem grande do Histórico pela tela, uma foto de celular gravada deitada, um WebP e uma imagem pequena. Cada resultado sai do
 // tamanho da foto como a pessoa a vê, de pé, com as cores no lugar, com o detalhe dela e com o pedido ao motor dentro do arquivo.
-// O Expandir, na mesma imagem grande: a tela sai com ela no tamanho e com os pixels dela, sem e com o Real-ESRGAN (se está no PC).
-// Os resultados ficam em .verify/relight-*.png e .verify/expand-*.png: olhar (no Expandir, a nitidez dos dois lados da emenda). Uso: npm run verify:relight [-- --ui] (precisa do ffmpeg e do Editar baixado; --ui
+// O Expandir, na mesma imagem grande: a tela sai com ela no tamanho e com os pixels dela.
+// Os resultados ficam em .verify/relight-*.png e .verify/expand.png: olhar (no Expandir, a nitidez dos dois lados da emenda). Uso: npm run verify:relight [-- --ui] (precisa do ffmpeg e do Editar baixado; --ui
 // só confere o menu, nos 8 idiomas, sem usar a placa)
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -11,7 +11,6 @@ import { EDIT_ENCODERS, KLEIN_MODEL, KLEIN_VAE } from '../src/engine/edit.mjs'
 import { expandPlan } from '../src/engine/expand.mjs'
 import { graphInFile } from '../src/engine/history.mjs'
 import { engineKind, enginePaths, engineVersion, ENGINES, framesHome } from '../src/engine/install.mjs'
-import { GAN_FILE } from '../src/engine/upscale.mjs'
 import { launch, sleep } from './cdp.mjs'
 
 const real = framesHome()
@@ -34,7 +33,7 @@ mkdirSync('.verify', { recursive: true })
 const has = engineVersion(enginePaths(real, kind).engine, kind)
 fail(has === ENGINES[kind].tag, `O motor (${ENGINES[kind].name}) deste PC é ${has}, e o app pede ${ENGINES[kind].tag}.`)
 clean()
-for (const d of [out, path.join(data, 'input'), ...['vae', 'text_encoders', 'diffusion_models', 'upscale_models'].map(d => path.join(data, 'models', d))]) mkdirSync(d, { recursive: true })
+for (const d of [out, path.join(data, 'input'), ...['vae', 'text_encoders', 'diffusion_models'].map(d => path.join(data, 'models', d))]) mkdirSync(d, { recursive: true })
 symlinkSync(enginePaths(real, kind).engine, engine, 'junction')
 const encoder = EDIT_ENCODERS.find(f => existsSync(path.join(models, 'text_encoders', f)))
 fail(encoder, 'Falta o modelo de texto do Editar.')
@@ -150,23 +149,19 @@ try {
     await app.js(`window.api.relight(crypto.randomUUID(), { again: '${first.file}' }).then(() => true)`)
     await check('variacao', total, [2400, 1600], 'night')
     // Expandir: cada ponto do miolo da foto tem de ser o dela.
-    const gan = path.join(models, 'upscale_models', GAN_FILE)
-    for (const name of existsSync(gan) ? ['simples', 'nitida'] : ['simples']) {
-      if (name === 'nitida') linkSync(gan, path.join(data, 'models', 'upscale_models', GAN_FILE))
-      const { width, height, box } = expandPlan(2400, 1600, 'more').full ?? expandPlan(2400, 1600, 'more')
-      const made = await app.js(`window.api.expand(crypto.randomUUID(), { file: '${BIG}', format: 'more', text: '' })`)
-      copyFileSync(path.join(out, made.file), `.verify/expand-${name}.png`)
-      const off = await app.js(`(async () => {
-        const open = async u => { const b = await createImageBitmap(await (await fetch(u)).blob()); const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0); return c }
-        const [a, o] = [await open('frames://output/${made.file}'), await open('frames://output/${BIG}')]
-        const [p, q] = [a.getImageData(${box.x} + 100, ${box.y} + 100, 2200, 1400).data, o.getImageData(100, 100, 2200, 1400).data]
-        return { size: [a.canvas.width, a.canvas.height], off: p.reduce((n, v, i) => n + (Math.abs(v - q[i]) > 1 ? 1 : 0), 0) }
-      })()`)
-      console.log(`expandir ${name}: ${JSON.stringify(off)}, ${made.seconds} s`)
-      fail(String(off.size) === String([width, height]) && String([made.width, made.height]) === String(off.size), `expandir ${name}: deveria sair em ${width}x${height}.`)
-      fail(!off.off, `expandir ${name}: ${off.off} pontos da foto mudaram.`)
-    }
-    console.log('APROVADO: Trocar a luz e Expandir no tamanho da foto. Olhar .verify/relight-*.png e .verify/expand-*.png.')
+    const { width, height, box } = expandPlan(2400, 1600, 'more').full ?? expandPlan(2400, 1600, 'more')
+    const made = await app.js(`window.api.expand(crypto.randomUUID(), { file: '${BIG}', format: 'more', text: '' })`)
+    copyFileSync(path.join(out, made.file), `.verify/expand.png`)
+    const off = await app.js(`(async () => {
+      const open = async u => { const b = await createImageBitmap(await (await fetch(u)).blob()); const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0); return c }
+      const [a, o] = [await open('frames://output/${made.file}'), await open('frames://output/${BIG}')]
+      const [p, q] = [a.getImageData(${box.x} + 100, ${box.y} + 100, 2200, 1400).data, o.getImageData(100, 100, 2200, 1400).data]
+      return { size: [a.canvas.width, a.canvas.height], off: p.reduce((n, v, i) => n + (Math.abs(v - q[i]) > 1 ? 1 : 0), 0) }
+    })()`)
+    console.log(`expandir: ${JSON.stringify(off)}, ${made.seconds} s`)
+    fail(String(off.size) === String([width, height]) && String([made.width, made.height]) === String(off.size), `expandir: deveria sair em ${width}x${height}.`)
+    fail(!off.off, `expandir: ${off.off} pontos da foto mudaram.`)
+    console.log('APROVADO: Trocar a luz e Expandir no tamanho da foto. Olhar .verify/relight-*.png e .verify/expand.png.')
   }
 } finally {
   app?.close()
