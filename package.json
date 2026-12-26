@@ -111,6 +111,16 @@
       "package.json",
       "!**/*.map"
     ],
+    "extraResources": [
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "NOTICE.md",
+        "to": "NOTICE.txt"
+      }
+    ],
     "asar": true,
     "asarUnpack": [
       "src/mcp/**",

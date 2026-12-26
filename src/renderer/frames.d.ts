@@ -139,6 +139,8 @@ export interface AppInfo {
   app: 'image' | 'video'
   size: number
   missing: string[]
+  /** O que a licença dos modelos limita (inglês, para traduzir na tela), ou null. */
+  note: string | null
   controls: { id: string; kind: 'text' | 'negative' | 'image' | 'format' | 'duration' | 'seed'; label: string; value: unknown; min?: number; max?: number }[]
 }
 
@@ -898,6 +900,8 @@ declare global {
       readLink(input: { link: string; pick?: string; folder?: string }): Promise<ModelLink>
       linkDownload(input: { link: string; pick?: string; folder?: string }): Promise<{ name: string; folder: string; installed: boolean }>
       linkOpen(url: string): Promise<void>
+      /** Abre a licença do app ou os créditos do que ele usa. */
+      legal(which: 'license' | 'notices'): Promise<void>
       reveal(file: string): Promise<void>
       /** Manda o resultado para a Lixeira e devolve o histórico sem ele. */
       trash(file: string): Promise<Entry[]>

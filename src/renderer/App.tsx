@@ -1838,6 +1838,7 @@ export function App() {
               </button>
             </div>
 
+            {app!.note && <small className="app-license">{tr(app!.note)}.</small>}
             {app!.missing.length > 0 && (
               <div className="app-missing" role="status">
                 <p>

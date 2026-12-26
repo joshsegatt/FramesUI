@@ -27,6 +27,7 @@ import { parseCatalog } from './renderer/flow/graph.mjs'
 import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
 import { nodesToRun, phaseOf, tally } from './engine/progress.mjs'
+import { limitOf } from './engine/licenses.mjs'
 import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_SIZES, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, LIGHTER, lighterSwaps, OLD_IMAGE_TEMPLATES, readyTemplate, REAL_SIZES, rightVersions, swapFiles, usedModels } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
 import { blendPatch, bounds, changedMask, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, paintedPatch, pastePrompt, roomAround } from './engine/edit.mjs'
@@ -1876,6 +1877,7 @@ action('frames:app-spec', { name: 'app.spec', description: 'The simple controls 
     app: t.app,
     size: asRuns(t).size,
     missing: missing.map(m => m.name),
+    note: limitOf(asRuns(t).models.map(m => m.name))?.text ?? null,
     // Só o que a tela precisa de cada controle (nó e campo ficam aqui).
     controls: spec.controls.map(c => ({ id: c.id, kind: c.kind, label: c.label, value: c.value, min: c.min, max: c.max })),
   }
@@ -2212,6 +2214,14 @@ action('frames:link-download', { name: 'models.link-download', description: 'Dow
     fileJobs.delete(key)
     downloads.delete(template)
   }
+})
+
+// O texto da licença e o dos créditos vão com o app (extraResources) e abrem no programa de texto do PC; sem programa para isso, a página deles.
+const LEGAL = { license: ['LICENSE', 'LICENSE.txt'], notices: ['NOTICE.md', 'NOTICE.txt'] }
+action('frames:legal', { name: 'app.legal', description: 'Open the license of the app or the credits of what it uses.', risk: 'read', ui: true, args: ['which'], input: obj({ which: { type: 'string', enum: Object.keys(LEGAL) } }, ['which']) }, async ({ which }) => {
+  const [source, packed] = LEGAL[/** @type {keyof typeof LEGAL} */ (which)]
+  const failed = await shell.openPath(app.isPackaged ? path.join(process.resourcesPath, packed) : path.join(app.getAppPath(), source))
+  if (failed) await shell.openExternal(`https://github.com/joshsegatt/FramesUI/blob/main/${source}`)
 })
 
 action('frames:link-open', { name: 'models.link-open', description: 'Open a model page in the browser.', risk: 'read', ui: true, args: ['url'], input: obj({ url: str(500) }, ['url']) }, async ({ url }) => {

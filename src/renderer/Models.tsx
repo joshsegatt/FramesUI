@@ -1,6 +1,7 @@
 import { CheckIcon, CubeIcon, DotsThreeIcon, EyeIcon, FilmStripIcon, HardDrivesIcon, ImageSquareIcon, MagicWandIcon, MagnifyingGlassIcon, SparkleIcon, StackIcon, TextAaIcon, TrashIcon, WarningIcon, WrenchIcon, XIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { fitOf, gbs, modelName, size, type Fit } from './fit'
+import { licenseOf } from '../engine/licenses.mjs'
 import { MAKER_ICONS } from './makerIcons'
 import { makerOf, sealsOf, type Maker } from './makers'
 import { ModelLinkBox } from './ModelLink'
@@ -165,6 +166,7 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
     const fit = MAIN_FOLDERS.includes(f.folder) ? fitOf(f.bytes, boot.vramGb, boot.ramGb) : null
     const inUse = f.use && (f.use === 'ckpt' ? current === f.name : current === f.use)
     const seals = sealsOf(f.name)
+    const license = MAIN_FOLDERS.includes(f.folder) ? licenseOf(f.name) : null
     return (
       <li key={key} className="model-row" data-in-use={inUse || undefined}>
         <div className="model-name">
@@ -184,6 +186,11 @@ export function Models({ boot, imageModels, videoStatus, current, onUse, onBoot,
                   {s.kind === 'variant' ? tr(VARIANT[s.text] ?? s.text) : s.text}
                 </i>
               ))}
+              {license && (
+                <i className="seal" data-kind="license" title={tr(license.text)}>
+                  {tr(license.short)}
+                </i>
+              )}
             </span>
             <small>
               {maker && (
