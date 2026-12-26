@@ -2172,5 +2172,12 @@
   "{0} controls that skip or mute other nodes were left out; those nodes stay as they were saved.": {
     "one": "{0} commande qui ignore ou désactive d’autres nœuds a été laissée de côté ; ces nœuds restent tels qu’enregistrés.",
     "other": "{0} commandes qui ignorent ou désactivent d’autres nœuds ont été laissées de côté ; ces nœuds restent tels qu’enregistrés."
-  }
+  },
+  "Copy link": "Copier le lien",
+  "FramesUI could not read this link.": "FramesUI n’a pas pu lire ce lien.",
+  "This image was made with a model that is not in this version of FramesUI: {0}.": "Cette image a été faite avec un modèle absent de cette version de FramesUI : {0}.",
+  "Use the settings from this link?": "Utiliser les réglages de ce lien ?",
+  "They replace what is in the Image tab. Nothing is generated until you click Generate.": "Ils remplacent le contenu de l’onglet Image. Rien n’est généré tant que vous ne cliquez pas sur Générer.",
+  "This description is too long to fit in a link.": "Cette description est trop longue pour tenir dans un lien.",
+  "Link copied. Whoever opens it sees the description.": "Lien copié. La personne qui l’ouvre voit la description."
 }

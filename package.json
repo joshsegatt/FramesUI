@@ -35,6 +35,7 @@
     "verify:editor": "vite build && node scripts/verify-editor.mjs",
     "verify:text": "vite build && node scripts/verify-text.mjs",
     "verify:loras": "vite build && node scripts/verify-loras.mjs",
+    "verify:open": "node scripts/verify-link-open.mjs",
     "verify:link": "vite build && node scripts/verify-link.mjs",
     "verify:sound": "vite build && node scripts/verify-sound.mjs",
     "verify:montage": "vite build && node scripts/verify-montage.mjs",
@@ -157,6 +158,9 @@
       ],
       "icon": "build/icon.png",
       "category": "Graphics",
+      "mimeTypes": [
+        "x-scheme-handler/framesui"
+      ],
       "executableName": "framesui",
       "synopsis": "AI images and video on your own computer",
       "maintainer": "FramesUI <https://github.com/joshsegatt/FramesUI>"

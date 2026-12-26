@@ -170,6 +170,8 @@ contextBridge.exposeInMainWorld('api', {
   onBackupStep: on('frames:backup-step'),
   copy: call('frames:copy'),
   copyText: call('frames:copy-text'),
+  takeRecipe: call('frames:recipe-take'),
+  onRecipe: on('frames:recipe'),
   openModelsFolder: call('frames:models-folder'),
   modelFiles: call('frames:model-files'),
   removeModel: (/** @type {string} */ folder, /** @type {string} */ name) => ipcRenderer.invoke('frames:model-remove', folder, name),

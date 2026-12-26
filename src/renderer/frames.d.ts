@@ -937,6 +937,9 @@ declare global {
       copy(file: string): Promise<void>
       /** Copia o texto pelo processo principal (a página não tem permissão de área de transferência). */
       copyText(text: string): Promise<void>
+      /** A receita que chegou por um link (recipe.mjs), uma vez só; recipe null: o link está estragado. */
+      takeRecipe(): Promise<{ recipe: import('../engine/recipe.mjs').Recipe | null } | null>
+      onRecipe(fn: () => void): () => void
       openModelsFolder(kind: 'checkpoints' | 'loras'): Promise<void>
       onPhase(cb: (phase: 'installing' | 'updating' | 'starting') => void): Unsubscribe
       /** O motor ligou de novo sem alguma extensão. */
