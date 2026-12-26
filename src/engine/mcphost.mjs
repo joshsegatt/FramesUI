@@ -131,7 +131,7 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
       if (errors.length) throw new ActionError('invalid', `Invalid input for ${name}: ${errors.join('; ')}`, errors)
       const run = `agent-${Date.now().toString(36)}-${++agentRuns}`
       const about = String(input?.prompt ?? input?.text ?? input?.style ?? input?.name ?? input?.file ?? '').slice(0, 200)
-      send('frames:agent-run', { run, view: name === 'video.generate' || name.startsWith('sound.') ? 'video' : 'image', label: tr('Agent: {0}', about) })
+      send('frames:agent-run', { run, view: name.startsWith('video.') || name.startsWith('sound.') ? 'video' : 'image', label: tr('Agent: {0}', about) })
       opts?.onCancel(() => void actions.call('job.cancel', { run }, { origin: 'ui' }).catch(() => {}))
       opts?.progress?.('Waiting in the queue')
       try {

@@ -12,7 +12,7 @@ import { checkModelFile, downloadModel, fileHash } from './engine/download.mjs'
 import { isLinkPage, LINK_FOLDERS, LINK_HOSTS, peekFile, folderOf, readLink } from './engine/link.mjs'
 import { speedometer } from './engine/speed.mjs'
 import { BATCH_TOOLS, fits, imageSize, isCut, MAX_FILE, MIN_FREE_GB, parseBatch, planItems, runBatch, scanFolder, StopBatch } from './engine/batch.mjs'
-import { VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
+import { extendSize, VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
 import { beforeText, blowTexts, cameraText, CAMERA_DOWNLOAD, CAMERA_FILES, CAMERA_LABEL, cameraFits, cameraPrompt, canFilm, isBlow } from './engine/camera.mjs'
 import { canShoot, CINEMA_DOWNLOAD, CINEMA_FILES, CINEMA_LABEL, cinemaCaption, cinemaPrompt } from './engine/cinema.mjs'
 import { cleanPicture, CLOUD, imageBody, mediaType, videoBody } from './engine/cloud.mjs'
@@ -2268,16 +2268,11 @@ action('frames:upload-image', { name: 'image.upload', description: 'Send a PNG, 
   return uploadImage(bytes, 'frames_imagem')
 })
 
-createAction(
-  'frames:generate-video',
-  {
-    name: 'video.generate',
-    description: 'Generate a video with the Video tab model (Wan 2.2 5B) from a prompt, optionally starting from an image.',
-    risk: 'create',
-    args: ['...'],
-    input: obj({ ...promptFields, seconds: num(0, 60), steps: int(1, 200), loras: loraList, image: orNull(bytes), imageName: orNull(str(300)) }, ['prompt']),
-  },
-  async (input, { job: { run, english } }) => {
+/**
+ * Um vídeo do Wan 2.2 5B, da aba Vídeo ou do Estender (extend: o quadro de onde ele parte e o tamanho). Não grava no Histórico.
+ * @param {any} input @param {CreateJob} job @param {{ image: string, size: [number, number] }} [extend] @returns {Promise<Entry>}
+ */
+async function wanVideo(input, { run, english }, extend) {
   await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
@@ -2291,7 +2286,7 @@ createAction(
   // Imagem inicial: nova (bytes) ou a mesma de uma geração anterior (nome na pasta de entrada).
   const reuse = input?.imageName ? path.basename(String(input.imageName)) : null
   if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error(tr('The first frame from that generation is no longer on this computer.'))
-  const image = input?.image ? await uploadImage(input.image) : reuse
+  const image = extend?.image ?? (input?.image ? await uploadImage(input.image) : reuse)
   const template = JSON.parse(readFileSync(path.join(templatesDir(), `${t.name}.json`), 'utf8'))
   const known = await knownNodes()
   const sent = await english(prompt, VIDEO_TEMPLATE)
@@ -2305,6 +2300,7 @@ createAction(
     steps: Number(input?.steps) || undefined,
     seed,
     image,
+    size: extend?.size,
   })
   // Versões por placa (CARD_FILES): o leitor de texto int8 do Wan, quando está no disco (provado na RX 9070 com a mesma seed).
   built.prompt = swapFiles(built.prompt, swapsNow(VIDEO_TEMPLATE))
@@ -2333,8 +2329,65 @@ createAction(
     seconds,
     at: Date.now(),
   }
-  addHistory([entry])
   return entry
+}
+
+createAction(
+  'frames:generate-video',
+  {
+    name: 'video.generate',
+    description: 'Generate a video with the Video tab model (Wan 2.2 5B) from a prompt, optionally starting from an image.',
+    risk: 'create',
+    args: ['...'],
+    input: obj({ ...promptFields, seconds: num(0, 60), steps: int(1, 200), loras: loraList, image: orNull(bytes), imageName: orNull(str(300)) }, ['prompt']),
+  },
+  async (input, { job }) => {
+    const entry = await wanVideo(input, job)
+    addHistory([entry])
+    return entry
+  },
+)
+
+// Estender: o vídeo continua do último quadro dele, e os dois saem num arquivo só, no tamanho do primeiro. O original fica como está.
+createAction(
+  'frames:extend',
+  {
+    name: 'video.extend',
+    description: 'Make a video from the history longer: it continues from the last frame, following the prompt (Wan 2.2 5B), and comes out as one new video. The original stays.',
+    risk: 'create',
+    args: ['...'],
+    input: obj({ file: str(300), prompt: str(5000), seconds: num(1, 5) }, ['file', 'prompt']),
+  },
+  async (input, { job }) => {
+    const from = readHistory().find(e => e.file === path.basename(String(input?.file)))
+    if (!from || from.kind !== 'video' || !existsSync(outputFile(from.file))) throw new Error(tr('That video is no longer in the history.'))
+    // Prévia, não resultado: este quadro não vai ao Histórico.
+    const still = await job.run({ ...framePrompt(from.file), save: { class_type: 'PreviewImage', inputs: { images: ['last', 0] } } })
+    const frame = still.outputs[0]?.bytes
+    if (!frame) throw new Error(tr('The engine finished without returning an image.'))
+    const [w, h] = pngSize(frame)
+    const next = await wanVideo({ prompt: input.prompt, seconds: input.seconds }, job, { image: await uploadImage(frame, 'frames_inicio', 200), size: extendSize(w, h) })
+    // O pedaço já feito não se perde: se a junção falhar, ele fica no Histórico sozinho.
+    let joined
+    try {
+      const facts = [from, next].map(e => {
+        const head = mp4Info(readFileSync(outputFile(e.file)))
+        return { file: e.file, width: head?.width || e.width, height: head?.height || e.height, duration: head?.seconds || Number(e.duration) || 0, audio: !!head?.audio }
+      })
+      const done = await job.run(joinPrompt(fitClips(facts)))
+      const video = done.outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
+      if (!video) throw new Error(tr('The engine finished without returning the video.'))
+      joined = { file: video.filename, width: facts[0].width, height: facts[0].height, duration: Math.round((facts[0].duration + facts[1].duration) * 10) / 10, seconds: Math.round((still.seconds + next.seconds + done.seconds) * 10) / 10 }
+    } catch (err) {
+      addHistory([next])
+      throw err
+    }
+    const { startImage: _, params: __, ...made } = next
+    /** @type {Entry} */
+    const entry = { ...made, ...joined, tool: 'extend', parent: from.file, at: Date.now() }
+    addHistory([entry])
+    dropFile(outputFile(next.file))
+    return entry
   },
 )
 

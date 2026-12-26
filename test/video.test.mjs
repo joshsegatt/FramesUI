@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { videoPrompt } from '../src/engine/video.mjs'
+import { extendSize, videoPrompt } from '../src/engine/video.mjs'
 
 // Fluxo pronto real do Wan 2.2 5B e o catálogo real do motor (recorte).
 const info = JSON.parse(readFileSync(new URL('./fixtures/catalog.json', import.meta.url), 'utf8'))
@@ -58,4 +58,12 @@ test('avoid soma ao negativo do fluxo (ou ao da pessoa) sem apagar o que ele tin
   assert.ok(both.startsWith(base) && both.endsWith('scene change'))
   assert.equal(negOf(videoPrompt(template, info, { prompt: 'x', negative: 'blurry', avoid: 'scene change', seed: 1 }).prompt), 'blurry，scene change')
   assert.equal(negOf(videoPrompt(template, info, { prompt: 'x', avoid: '  ', seed: 1 }).prompt), base)
+})
+
+test('Estender: a proporção do vídeo, até o tamanho do modelo', () => {
+  assert.deepEqual(extendSize(1280, 704), [1280, 704])
+  assert.deepEqual(extendSize(832, 480), [832, 480])
+  assert.deepEqual(extendSize(832, 1088), [832, 1088])
+  const [w, h] = extendSize(3840, 2160)
+  assert.ok(w * h <= 1280 * 704 * 1.05 && Math.abs(w / h - 16 / 9) < 0.06 && w % 32 === 0 && h % 32 === 0, `${w}x${h}`)
 })

@@ -53,6 +53,7 @@ contextBridge.exposeInMainWorld('api', {
   edit: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:edit', run, input),
   reference: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:reference', run, input),
   lastFrame: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:last-frame', run, input),
+  extend: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:extend', run, input),
   loop: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:loop', run, input),
   carouselPlan: call('frames:carousel-plan'),
   carouselSlide: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:carousel-slide', run, input),
