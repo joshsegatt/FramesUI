@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { txt2img } from '../src/engine/client.mjs'
 import { parseCatalog, toPrompt } from '../src/renderer/flow/graph.mjs'
-import { importFlow, pngText, readFlowFile, toFramesFile } from '../src/renderer/flow/import.mjs'
+import { toWorkflow } from '../src/renderer/flow/export.mjs'
+import { importFlow, pngText, readFlowFile, settleNames, toFramesFile } from '../src/renderer/flow/import.mjs'
 
 // Catálogo e fluxos reais: recorte do /object_info do motor e modelos que vêm com ele.
 const catalog = parseCatalog(JSON.parse(readFileSync(new URL('./fixtures/catalog.json', import.meta.url), 'utf8')))
@@ -287,4 +288,86 @@ test('nó pulado de uma extensão que não está no PC: a entrada ainda passa pa
   // O formato do FramesUI guarda os tipos das portas: abrir de novo roda igual.
   const again = importFlow(JSON.parse(JSON.stringify(toFramesFile('x', got.nodes, got.edges))), catalog)
   assert.deepEqual(toPrompt(again.nodes, again.edges, catalog).prompt, prompt)
+})
+
+test('Set e Get da KJNodes e botões da rgthree: abrem sem as extensões, e a ligação por nome chega ao motor', () => {
+  const wf = structuredClone(fixture('image_sdxl_simple.json'))
+  const decode = wf.nodes.find(n => n.type === 'VAEDecode')
+  const save = wf.nodes.find(n => n.type === 'SaveImage')
+  const toSave = wf.links.find(l => (Array.isArray(l) ? l[3] : l.target_id) === save.id)
+  const extra = [
+    { id: 900, type: 'SetNode', title: 'Set_foto', flags: { collapsed: true }, pos: [0, 0], inputs: [{ name: 'IMAGE', type: 'IMAGE', link: 901 }], outputs: [{ name: '*', type: '*', links: [] }], widgets_values: ['foto'] },
+    { id: 901, type: 'GetNode', title: 'Get_foto', pos: [0, 0], inputs: [], outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [902] }], widgets_values: ['foto'] },
+    { id: 902, type: 'Reroute (rgthree)', pos: [0, 0], inputs: [{ name: '', type: '*', link: 902 }], outputs: [{ name: '', type: '*', links: [903] }] },
+    { id: 903, type: 'Fast Groups Bypasser (rgthree)', pos: [0, 0], outputs: [{ name: 'OPT_CONNECTION', type: '*', links: null }] },
+    { id: 904, type: 'Mute / Bypass Repeater (rgthree)', pos: [0, 0], inputs: [{ name: '', type: '*', link: 904 }] },
+  ]
+  const links = wf.links.filter(l => l !== toSave).concat([[901, decode.id, 0, 900, 0, 'IMAGE'], [902, 901, 0, 902, 0, 'IMAGE'], [903, 902, 0, save.id, 0, 'IMAGE'], [904, decode.id, 0, 904, 0, '*']])
+  const { nodes, edges, warnings } = importFlow({ ...wf, nodes: [...wf.nodes, ...extra], links }, catalog)
+  assertEdgesValid(nodes, edges)
+  assert.deepEqual(warnings, ['2 controls that skip or mute other nodes were left out; those nodes stay as they were saved.'])
+  const set = nodes.find(n => n.type === 'SetNode')
+  assert.deepEqual([set.values.name, set.title, set.collapsed], ['foto', 'Set_foto', true])
+  const { prompt, errors } = toPrompt(nodes, edges, catalog)
+  assert.deepEqual(errors, {})
+  assert.deepEqual(prompt[String(save.id)].inputs.images, [String(decode.id), 0])
+  assert.equal(Object.values(prompt).some(n => /SetNode|GetNode|Reroute/.test(n.class_type)), false)
+  // Salvo para o ComfyUI e aberto de novo: o mesmo pedido.
+  const back = importFlow(JSON.parse(JSON.stringify(toWorkflow(nodes, edges, [], catalog))), catalog)
+  assert.equal(Object.keys(toPrompt(back.nodes, back.edges, catalog).prompt).length, Object.keys(prompt).length)
+  assert.deepEqual(toPrompt(back.nodes, back.edges, catalog).errors, {})
+  // Sem o Set de mesmo nome, o erro aparece em quem espera a imagem.
+  set.values.name = 'outra'
+  assert.match(toPrompt(nodes, edges, catalog).errors[String(save.id)], /images/)
+})
+
+test('Set de mesmo nome em dois subgrafos: cada Get segue o seu, e isso sobrevive a exportar e abrir de novo', () => {
+  const n = (id, type, name) => ({ id, type, position: { x: 0, y: 0 }, values: { name } })
+  const got = settleNames([n('1', 'SetNode', 'm'), n('9:1', 'SetNode', 'm'), n('9:4:1', 'SetNode', 'm'), n('5', 'SetNode', 'm 2'), n('8:1', 'SetNode', 'so'), n('9:4:2', 'GetNode', 'm'), n('9:5:2', 'GetNode', 'm'), n('7:2', 'GetNode', 'm'), n('novo', 'GetNode', 'so'), n('x', 'GetNode', 'nada')], [])
+  assert.deepEqual(got.nodes.map(x => x.values.name), ['m', 'm 3', 'm 4', 'm 2', 'so', 'm 4', 'm 3', 'm', 'so', 'nada'])
+  assert.deepEqual(settleNames(got.nodes, []).nodes, got.nodes, 'abrir de novo não muda nada')
+  const sub = (id, color) => ({
+    id, inputs: [], outputs: [{ name: 'IMAGE', type: 'IMAGE' }],
+    nodes: [
+      { id: 1, type: 'EmptyImage', pos: [0, 0], outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [1] }], widgets_values: [64, 64, 1, color] },
+      { id: 2, type: 'SetNode', pos: [0, 0], inputs: [{ name: 'IMAGE', type: 'IMAGE', link: 1 }], outputs: [{ name: '*', type: '*' }], widgets_values: ['foto'] },
+      { id: 3, type: 'GetNode', pos: [0, 0], outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [2] }], widgets_values: ['foto'] },
+    ],
+    links: [{ id: 1, origin_id: 1, origin_slot: 0, target_id: 2, target_slot: 0, type: 'IMAGE' }, { id: 2, origin_id: 3, origin_slot: 0, target_id: -20, target_slot: 0, type: 'IMAGE' }],
+  })
+  const wf = {
+    nodes: [10, 20].flatMap(k => [
+      { id: k, type: `sub${k}`, pos: [0, 0], outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [k] }] },
+      { id: k + 1, type: 'SaveImage', pos: [0, 0], inputs: [{ name: 'images', type: 'IMAGE', link: k }], widgets_values: [`Frames_${k}`] },
+    ]),
+    links: [[10, 10, 0, 11, 0, 'IMAGE'], [20, 20, 0, 21, 0, 'IMAGE']],
+    definitions: { subgraphs: [sub('sub10', 111), sub('sub20', 222)] },
+  }
+  // Que imagem chega em cada Salvar, pela cor.
+  const colors = flow => {
+    const { prompt, errors } = toPrompt(flow.nodes, flow.edges, catalog)
+    assert.deepEqual(errors, {})
+    return Object.values(prompt).filter(x => x.class_type === 'SaveImage').map(x => [x.inputs.filename_prefix, prompt[x.inputs.images[0]].inputs.color]).sort()
+  }
+  const want = [['Frames_10', 111], ['Frames_20', 222]]
+  const flow = importFlow(wf, catalog)
+  assert.deepEqual(colors(flow), want)
+  assert.deepEqual(colors(importFlow(JSON.parse(JSON.stringify(toWorkflow(flow.nodes, flow.edges, [], catalog))), catalog)), want)
+})
+
+test('.frames salvo antes de o editor ter o Set: a ligação entra na entrada dele', () => {
+  const at = { position: { x: 0, y: 0 } }
+  const nodes = [
+    { id: 'a', type: 'EmptyImage', values: { width: 64, height: 64, batch_size: 1, color: 5 }, ...at },
+    { id: 's', type: 'SetNode', values: {}, io: { inputs: { IMAGE: 'IMAGE' }, outputs: ['*'], fields: [], widgets: ['foto'] }, ...at },
+    { id: 'g', type: 'GetNode', values: {}, io: { inputs: {}, outputs: ['IMAGE'], fields: [], widgets: ['foto'] }, ...at },
+    { id: 'v', type: 'SaveImage', values: { filename_prefix: 'Frames' }, ...at },
+  ]
+  const edges = [
+    { id: '1', source: 'a', sourceHandle: 'o0', target: 's', targetHandle: 'i:IMAGE' },
+    { id: '2', source: 'g', sourceHandle: 'o0', target: 'v', targetHandle: 'i:images' },
+  ]
+  const got = importFlow(toFramesFile('velho', nodes, edges), catalog)
+  assertEdgesValid(got.nodes, got.edges)
+  assert.deepEqual(toPrompt(got.nodes, got.edges, catalog).prompt.v.inputs.images, ['a', 0])
 })

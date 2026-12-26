@@ -94,12 +94,29 @@ function parseInputs(specs, order, prefix = '') {
 }
 
 const note = (/** @type {string} */ type) => ({ type, title: 'Note', category: 'utils', description: '', outputNode: false, virtual: true, inputs: [{ name: 'text', optional: true, widget: { kind: /** @type {const} */ ('text'), accepts: 'STRING', default: '', multiline: true, socketless: true } }], outputs: [] })
-/** Nós que só existem no editor, como no ComfyUI: nota e ponto de passagem das ligações. Nunca vão ao motor. @type {Catalog} */
+const nameField = { name: 'name', optional: true, widget: { kind: /** @type {const} */ ('text'), accepts: 'STRING', default: '', socketless: true } }
+/** Nós que só existem no editor, como no ComfyUI: nota, ponto de passagem das ligações e a ligação por nome. Nunca vão ao motor. @type {Catalog} */
 export const VIRTUAL = {
   Note: note('Note'),
   MarkdownNote: note('MarkdownNote'),
   Reroute: { type: 'Reroute', title: 'Reroute', category: 'utils', description: '', outputNode: false, virtual: true, inputs: [{ name: 'in', optional: false, link: '*' }], outputs: [{ name: '', type: '*' }] },
+  // Os mesmos nomes de tipo da KJNodes, a extensão que os criou: os fluxos que os usam abrem sem ela.
+  SetNode: { type: 'SetNode', title: 'Set by name', category: 'utils', description: '', outputNode: false, virtual: true, inputs: [{ name: 'value', optional: false, link: '*' }, nameField], outputs: [{ name: '*', type: '*' }] },
+  GetNode: { type: 'GetNode', title: 'Get by name', category: 'utils', description: '', outputNode: false, virtual: true, inputs: [nameField], outputs: [{ name: '*', type: '*' }] },
 }
+
+/**
+ * A ligação que alimenta um nó de passagem (reroute, Set, Get), ou undefined se nada chega nele. Um Get recebe o que entra no Set de mesmo nome.
+ * @template {{ source: string, target: string, sourceHandle?: string | null }} E
+ * @param {{ id: string, type: string, values: Record<string, unknown> }} node @param {{ id: string, type: string, values: Record<string, unknown> }[]} nodes @param {E[]} edges
+ */
+export function feeds(node, nodes, edges) {
+  const { name } = node.values
+  const id = node.type !== 'GetNode' ? node.id : name && nodes.find(n => n.type === 'SetNode' && n.values.name === name)?.id
+  return id ? edges.find(e => e.target === id) : undefined
+}
+/** Nó por onde a ligação só passa. @param {string | undefined} type */
+export const isPass = type => type === 'Reroute' || type === 'SetNode' || type === 'GetNode'
 
 /**
  * Converte o /object_info do motor no catálogo do editor.
@@ -176,7 +193,7 @@ export function portFor(def, type, side) {
 }
 
 /**
- * O grafo que de fato roda: sem notas, com cada reroute trocado pelo que entra nele, cada nó pulado (modo 4) trocado
+ * O grafo que de fato roda: sem notas, com cada reroute, Set e Get trocado pelo que entra nele, cada nó pulado (modo 4) trocado
  * pela entrada do mesmo tipo de cada saída, e sem os nós silenciados (modo 2) nem os que precisam deles numa entrada
  * obrigatória (como o ComfyUI, que roda só as saídas que ainda fecham).
  * @param {FlowNode[]} nodes @param {FlowEdge[]} edges @param {Catalog} catalog
@@ -189,10 +206,11 @@ export function runnable(nodes, edges, catalog) {
   const upstream = e => {
     const seen = new Set()
     let cur = e
-    while (byId.get(cur.source)?.type === 'Reroute') {
-      if (seen.has(cur.source)) return null // reroutes em círculo
+    for (let via = byId.get(cur.source); via && isPass(via.type); via = byId.get(cur.source)) {
+      if (via.type === 'GetNode' && via.mode === 2) return cur // silenciado: fica como origem desligada, e quem precisa dele não roda
+      if (seen.has(cur.source)) return null // passagens em círculo
       seen.add(cur.source)
-      const into = edges.find(x => x.target === cur.source)
+      const into = feeds(via, nodes, edges)
       if (!into) return null
       cur = { ...e, source: into.source, sourceHandle: into.sourceHandle }
     }
@@ -221,7 +239,7 @@ export function runnable(nodes, edges, catalog) {
     })
   }
   const live = nodes.filter(n => n.mode !== 4 && !isVirtual(n.id))
-  const off = new Set(live.filter(n => n.mode === 2).map(n => n.id))
+  const off = new Set(nodes.filter(n => n.mode === 2 && (n.type === 'GetNode' || !isVirtual(n.id))).map(n => n.id))
   for (let grew = true; grew; ) {
     grew = false
     for (const n of live) {

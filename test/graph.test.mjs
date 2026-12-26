@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { txt2img } from '../src/engine/client.mjs'
-import { compatible, fromPrompt, parseCatalog, toPrompt } from '../src/renderer/flow/graph.mjs'
+import { compatible, feeds, fromPrompt, parseCatalog, toPrompt } from '../src/renderer/flow/graph.mjs'
 
 // Recorte real do /object_info do motor.
 const catalog = parseCatalog(JSON.parse(readFileSync(new URL('./fixtures/catalog.json', import.meta.url), 'utf8')))
@@ -181,4 +181,21 @@ test('ligação solta no vazio: o ponto do nó novo que ela encaixa, o do mesmo 
   // Campo sem ponto de ligação e entrada que cresce.
   assert.equal(portFor(def([{ name: 's', optional: false, widget: { ...widget('INT'), socketless: true } }], []), 'INT', 'input'), null)
   assert.equal(portFor(def([{ name: 'v', optional: false, grow: { type: 'IMAGE', names: ['v.a', 'v.b'], min: 1 } }], []), 'IMAGE', 'input'), 'i:v.a')
+})
+
+test('Set e Get: em círculo não trava; Get silenciado desliga quem precisa dele e solta só a entrada opcional', () => {
+  const n = (id, type, name, more = {}) => ({ id, type, position: { x: 0, y: 0 }, values: { name }, ...more })
+  const { nodes, edges, decode } = withBranch()
+  const wired = from => edges.filter(e => e.id !== 'b').concat([
+    { id: 'x1', source: from, sourceHandle: 'o0', target: 's', targetHandle: 'i:value' },
+    { id: 'x2', source: 'g', sourceHandle: 'o0', target: 'save2', targetHandle: 'i:images' },
+  ])
+  const set = n('s', 'SetNode', 'a')
+  assert.match(toPrompt([...nodes, set, n('g', 'GetNode', 'a')], wired('g'), catalog).errors.save2, /images/)
+  assert.deepEqual(toPrompt([...nodes, set, n('g', 'GetNode', 'a')], wired(decode.id), catalog).prompt.save2.inputs.images, [decode.id, 0])
+  const muted = toPrompt([...nodes, set, n('g', 'GetNode', 'a', { mode: 2 })], wired(decode.id), catalog)
+  assert.deepEqual(muted.errors, {})
+  assert.equal('save2' in muted.prompt, false)
+  assert.ok(Object.keys(muted.prompt).length > 0, 'o resto do fluxo continua rodando')
+  assert.equal(feeds(n('g', 'GetNode', ''), [n('s', 'SetNode', '')], wired(decode.id)), undefined)
 })

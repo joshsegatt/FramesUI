@@ -2091,5 +2091,10 @@
   "Free and open source software under the GPL-3.0 license. It comes without any warranty. Each model has its own license.": "GPL-3.0 ライセンスのフリーでオープンソースのソフトウェアです。いかなる保証もありません。モデルにはそれぞれのライセンスがあります。",
   "Credits": "クレジット",
   "Update your graphics card driver": "グラフィックカードのドライバーを更新してください",
-  "The NVIDIA driver on this computer is version {0}, and the engine needs {1} or newer. Update it in the NVIDIA app or at nvidia.com/drivers, restart the computer and try again.": "このパソコンの NVIDIA ドライバーはバージョン {0} ですが、エンジンには {1} 以降が必要です。NVIDIA アプリまたは nvidia.com/drivers で更新し、パソコンを再起動してからもう一度お試しください。"
+  "The NVIDIA driver on this computer is version {0}, and the engine needs {1} or newer. Update it in the NVIDIA app or at nvidia.com/drivers, restart the computer and try again.": "このパソコンの NVIDIA ドライバーはバージョン {0} ですが、エンジンには {1} 以降が必要です。NVIDIA アプリまたは nvidia.com/drivers で更新し、パソコンを再起動してからもう一度お試しください。",
+  "Set by name": "名前を付けて渡す",
+  "Get by name": "名前で受け取る",
+  "{0} controls that skip or mute other nodes were left out; those nodes stay as they were saved.": {
+    "other": "ほかのノードをスキップまたはミュートするコントロール {0} 個は省かれました。それらのノードは保存時の状態のままです。"
+  }
 }
