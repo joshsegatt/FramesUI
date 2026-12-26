@@ -142,6 +142,8 @@
   "Node text": "Текст узла",
   "Save Text writes files in the input, results and temporary folders, and can replace one with the same name.": "Save Text записывает файлы в папки входных данных, результатов и временных файлов и может заменить файл с тем же именем.",
   "Redoes only the masked part: crops around the mask at the size you choose, and puts the result back without touching the rest of the image.": "Переделывает только область под маской: вырезает фрагмент вокруг маски в выбранном размере и возвращает результат на место, не меняя остальное изображение.",
+  "More or less fine detail in the image, by changing how much noise the model sees at each step. For workflows with a custom sampler (SamplerCustomAdvanced).": "Больше или меньше мелких деталей в изображении: меняет, сколько шума модель видит на каждом шаге. Для рабочих процессов с отдельным сэмплером (SamplerCustomAdvanced).",
+  "The curve you drag in Detail Daemon Sampler GUI doesn't show here: its fields work, and Detail Daemon Graph Sigmas draws the curve when you run.": "Кривая, которую перетаскивают в Detail Daemon Sampler GUI, здесь не показывается: его поля работают, а Detail Daemon Graph Sigmas рисует кривую при запуске.",
   "The result shows up here after you run.": "Результат появится здесь после запуска.",
   "Use as first frame": "Сделать первым кадром",
   "Save last frame": "Сохранить последний кадр",
