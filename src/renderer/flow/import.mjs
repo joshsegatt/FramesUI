@@ -222,6 +222,14 @@ function readWidgets(def, wv) {
   return { values, random }
 }
 
+/** @param {Record<string, unknown>} values */
+function cleanPrefix(values) {
+  // Sem subpasta nem o nome do motor nos arquivos gerados ("video/ComfyUI"): a tela e o histórico leem direto da pasta de
+  // saída. Prompts e nomes de modelo ficam como estão.
+  if (typeof values.filename_prefix === 'string') values.filename_prefix = (values.filename_prefix.split(/[\\/]/).pop() || 'Frames').replace(/ComfyUI/g, 'Frames')
+  return values
+}
+
 /**
  * O nó que faltava quando o fluxo foi aberto e que o motor agora tem (a extensão foi instalada): os valores guardados do arquivo
  * entram nos campos. @param {FlowNode} n @param {Catalog} catalog @returns {FlowNode}
@@ -231,7 +239,7 @@ export function revive(n, catalog) {
   if (!def || !n.io) return n
   const { io, ...rest } = n
   const { values, random } = readWidgets(def, io.widgets)
-  return { ...rest, values: { ...values, ...n.values }, ...(random.length ? { random } : {}) }
+  return { ...rest, values: cleanPrefix({ ...values, ...n.values }), ...(random.length ? { random } : {}) }
 }
 
 /**
@@ -253,9 +261,7 @@ export function fromWorkflow(workflow, catalog) {
     if (!def) missing.add(n.type)
     const { values, random } = def ? readWidgets(def, n.widgets_values) : { values: {}, random: [] }
     Object.assign(values, n.overrides)
-    // Sem subpasta nem o nome do motor nos arquivos gerados ("video/ComfyUI"): a tela e o histórico leem direto da pasta de
-    // saída. Prompts e nomes de modelo ficam como estão.
-    if (typeof values.filename_prefix === 'string') values.filename_prefix = (values.filename_prefix.split(/[\\/]/).pop() || 'Frames').replace(/ComfyUI/g, 'Frames')
+    cleanPrefix(values)
     const pos = Array.isArray(n.pos) ? n.pos : n.pos ? [n.pos[0], n.pos[1]] : [0, 0]
     // O nome só quando a pessoa trocou: o padrão aparece traduzido.
     const plain = !!def?.virtual || n.type === 'Reroute'

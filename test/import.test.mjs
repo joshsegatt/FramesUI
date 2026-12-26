@@ -267,6 +267,10 @@ test('nó de uma extensão que não está no PC: valores, portas e pacote voltam
   const withExt = { ...catalog, FarExtNode: { type: 'FarExtNode', title: 'Far', category: '', description: '', outputNode: false, inputs: [{ name: 'image', optional: false, link: 'IMAGE' }, { name: 'amount', optional: false, widget: widget('int', { control: true }) }, { name: 'mode', optional: false, widget: widget('text') }], outputs: [{ name: 'IMAGE', type: 'IMAGE' }] } }
   const node = importFlow(JSON.parse(JSON.stringify(toFramesFile('x', kept.nodes, kept.edges))), withExt).nodes.find(n => n.type === 'FarExtNode')
   assert.deepEqual([node.values, node.random, node.io], [{ amount: 7, mode: 'nearest' }, ['amount'], undefined])
+  // Um nó de salvar que faltava também perde a subpasta e o nome do motor no prefixo, como os outros.
+  const saver = { FarSaver: { ...withExt.FarExtNode, type: 'FarSaver', inputs: [{ name: 'filename_prefix', optional: false, widget: widget('text') }] } }
+  const io = { inputs: {}, outputs: [], widgets: ['video/ComfyUI'] }
+  assert.equal(importFlow(toFramesFile('x', [{ id: '1', type: 'FarSaver', position: { x: 0, y: 0 }, values: {}, io }], []), { ...catalog, ...saver }).nodes[0].values.filename_prefix, 'Frames')
 })
 
 test('nó pulado de uma extensão que não está no PC: a entrada ainda passa para a saída do mesmo tipo', () => {
