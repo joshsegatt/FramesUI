@@ -65,7 +65,7 @@ import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
 import { BRAIN_INFO, brainGraph, EYES, looksForeign, makePlan, MAX_CHATS, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
 import { extraModelDirs, fileObjective } from './engine/models.mjs'
-import { encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
+import { framePrompt, encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
 import { cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts } from './engine/montage.mjs'
 import { canEdit, framesNodes, withFramesCrop } from './engine/framesnodes.mjs'
 import os from 'node:os'
@@ -4304,6 +4304,30 @@ createAction(
   const entry = { tool: 'loop', file, prompt: video.prompt, seed: video.seed, model: format === 'gif' ? 'GIF' : 'WebP', width, height, steps: 0, cfg: 0, duration: video.duration, seconds: done.seconds, at: Date.now(), engine: engineNow(), graph }
   addHistory([entry])
   return entry
+  },
+)
+
+// O último quadro de um vídeo vira uma imagem do Histórico: para começar outro vídeo dali, editar ou guardar.
+createAction(
+  'frames:last-frame',
+  {
+    name: 'tools.last-frame',
+    description: 'Save the last frame of a video in the history as an image, for example to start another video from it.',
+    risk: 'create',
+    args: ['...'],
+    input: obj({ file: str(300) }, ['file']),
+  },
+  async (input, { job: { run } }) => {
+    const video = readHistory().find(e => e.file === path.basename(String(input?.file)))
+    if (!video || video.kind !== 'video' || !existsSync(outputFile(video.file))) throw new Error(tr('That video is no longer in the history.'))
+    const done = await run(framePrompt(video.file))
+    const made = done.outputs.find(o => o.type === 'output' && !o.subfolder)
+    if (!made) throw new Error(tr('The engine finished without returning an image.'))
+    const [width, height] = pngSize(made.bytes)
+    /** @type {Entry} */
+    const entry = { tool: 'frame', file: made.filename, prompt: video.prompt, seed: video.seed, model: video.model, width, height, steps: 0, cfg: 0, seconds: done.seconds, at: Date.now() }
+    addHistory([entry])
+    return entry
   },
 )
 

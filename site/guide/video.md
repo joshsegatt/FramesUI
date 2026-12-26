@@ -36,6 +36,16 @@ The scenes that open the app were made this way, and you can do the same:
 
 In the app, **Recreate** on the opening screen puts these descriptions in the field for you.
 
+## Continue from the last frame
+
+A video can start where another one ended:
+
+1. Under the video, open **More actions** (the three dots) and click **Save last frame**. It becomes an image in **History**, in the size of the video.
+2. On that image, open **More actions** and click **Use as first frame**. The **Video** tab opens with it in place.
+3. Describe what happens next and click **Generate video**.
+
+**Use as first frame** works on any image in **History**.
+
 ## Make a GIF
 
 To share a video where a video does not play, or loops badly, click **Make GIF** under it:

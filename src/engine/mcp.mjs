@@ -38,6 +38,7 @@ export const hints = formats => {
     'tools.edit': `${source} text: what to change. ${result}`,
     'tools.upscale': `${source} factor: 2 or 4. ${result}`,
     'tools.cutout': `${source} ${result}`,
+    'tools.last-frame': `file: a video from history_search (kind video). ${result}`,
     'tools.loop': `file: a video from history_search (kind video). ${result}`,
     'image.reference': `Each ref is a file from history_search or a base64 image, with kind. ${format} ${result}`,
     'app.run': `name: a template from templates_list. images: { node id: { bytes: base64 } or { name: a name from image_upload } }. ${result}`,

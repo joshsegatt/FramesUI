@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { encodeGif, gifTiming, loopPrompt, loopSize, lzw, palette, videoSeconds } from '../src/engine/animation.mjs'
+import { encodeGif, framePrompt, gifTiming, loopPrompt, loopSize, lzw, palette, videoSeconds } from '../src/engine/animation.mjs'
 
 /** Decodificador mínimo de GIF, só para o teste: devolve tamanho, repetição, tempos e os pixels RGB de cada quadro. */
 function decodeGif(buf) {
@@ -172,4 +172,12 @@ test('animação: duração do MP4 pelo cabeçalho', () => {
   const seconds = videoSeconds(readFileSync('src/renderer/assets/vitrine/falesia.mp4'))
   assert.ok(seconds > 1 && seconds < 20, String(seconds))
   assert.equal(videoSeconds(new Uint8Array(100)), null)
+})
+
+test('último quadro: só o fim do vídeo é aberto, e o quadro sai sem mudar de tamanho', () => {
+  const g = framePrompt('Frames_00003_.mp4')
+  assert.equal(g.video.inputs.file, 'Frames_00003_.mp4 [output]')
+  assert.equal(g.tail.inputs.start_time, -2)
+  assert.deepEqual(g.parts.inputs.video, ['tail', 0], 'os quadros saem do pedaço, não do vídeo inteiro')
+  assert.deepEqual(Object.values(g).map(n => n.class_type), ['LoadVideo', 'Video Slice', 'GetVideoComponents', 'ImageFromBatch', 'SaveImage'])
 })
