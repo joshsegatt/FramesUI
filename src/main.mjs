@@ -2832,7 +2832,9 @@ createAction(
     const from = readHistory().find(e => e.file === path.basename(String(input?.file)))
     if (!from || from.kind !== 'video' || !existsSync(outputFile(from.file))) throw new Error(tr('That video is no longer in the history.'))
     const head = mp4Info(readFileSync(outputFile(from.file)))
-    const [width, height, length] = [head?.width || from.width, head?.height || from.height, head?.picture || Number(from.duration) || 0]
+    // Num WebM não se lê se há som nem quanto dura: ele sairia mudo e inteiro de uma vez na memória.
+    if (!head) throw new Error(tr('Only MP4 videos can be upscaled.'))
+    const { width, height, picture: length } = head
     const factor = input?.factor === 4 ? 4 : 2
     if (!(width * height > 0) || width * height * factor ** 2 > MAX_VIDEO_PIXELS) throw new Error(tr('This video is already too large to upscale.'))
     if (length > MAX_VIDEO_SECONDS) throw new Error(tr('This video is too long to upscale: the limit is {0} seconds.', MAX_VIDEO_SECONDS))
@@ -2853,13 +2855,16 @@ createAction(
     }
     try {
       for (const [i, part] of parts.entries()) made.push(await save(onVideo(base, from.file, part, tag), { part: [i, parts.length] }))
-      const file = await save(gluePrompt(made, head?.audio ? from.file : null, length))
+      const file = await save(gluePrompt(made, head.audio ? from.file : null, length))
       /** @type {Entry} */
       const entry = { kind: 'video', file, tool: 'upscale', factor, prompt: from.prompt, seed: gan ? 0 : seed, steps: 0, cfg: 0, width: width * factor, height: height * factor, duration: Math.round(length * 10) / 10, model: gan ? GAN_MODEL : UPSCALE_MODEL, graph: wholeVideo(base, from.file), parent: from.file, seconds: spent, at: Date.now(), engine: engineNow() }
       addHistory([entry])
       return entry
     } finally {
-      for (const f of made) dropFile(outputFile(f))
+      // Pelo nome, não pela lista: ao cancelar, o motor ainda pode terminar de gravar a parte da vez. Por isso, de novo depois.
+      const sweep = () => readdirSync(outputDir).filter(f => f.startsWith(`Frames_part_${tag}`)).forEach(f => dropFile(outputFile(f)))
+      sweep()
+      setTimeout(sweep, 15_000).unref()
     }
   },
 )

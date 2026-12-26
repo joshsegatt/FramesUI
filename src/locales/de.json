@@ -142,6 +142,7 @@
   "Extend": "Verlängern",
   "Enlarges the video by recreating the detail": "Vergrößert das Video und stellt Details neu her",
   "This video is already too large to upscale.": "Dieses Video ist schon zu groß zum Hochskalieren.",
+  "Only MP4 videos can be upscaled.": "Nur MP4-Videos können hochskaliert werden.",
   "This video is too long to upscale: the limit is {0} seconds.": "Dieses Video ist zu lang zum Hochskalieren: Die Grenze liegt bei {0} Sekunden.",
   "Extend: {0}": "Verlängern: {0}",
   "extended": "verlängert",

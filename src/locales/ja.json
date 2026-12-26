@@ -142,6 +142,7 @@
   "Extend": "延長",
   "Enlarges the video by recreating the detail": "細部を再現しながら動画を大きくします",
   "This video is already too large to upscale.": "この動画はすでに大きすぎて拡大できません。",
+  "Only MP4 videos can be upscaled.": "アップスケールできるのは MP4 の動画だけです。",
   "This video is too long to upscale: the limit is {0} seconds.": "この動画は長すぎて拡大できません。上限は{0}秒です。",
   "Extend: {0}": "延長：{0}",
   "extended": "延長済み",
