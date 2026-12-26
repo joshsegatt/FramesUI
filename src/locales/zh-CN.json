@@ -141,6 +141,7 @@
   "Math and text nodes (show, join and save text, fit an image to a size) used in many community workflows.": "计算和文本节点（显示、拼接和保存文本，把图像调整到指定尺寸），许多社区工作流都在用。",
   "Node text": "节点文本",
   "Save Text writes files in the input, results and temporary folders, and can replace one with the same name.": "Save Text 会把文件写入输入、结果和临时文件夹，并可能替换同名文件。",
+  "Redoes only the masked part: crops around the mask at the size you choose, and puts the result back without touching the rest of the image.": "只重做遮罩部分：按你选择的尺寸裁剪遮罩周围的区域，再把结果放回原位，不影响图像的其余部分。",
   "The result shows up here after you run.": "运行后，结果会显示在这里。",
   "Use as first frame": "用作首帧",
   "Save last frame": "保存末帧",

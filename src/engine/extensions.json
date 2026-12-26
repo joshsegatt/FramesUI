@@ -392,5 +392,21 @@
       "StringFunction|pysssss",
       "SystemNotification|pysssss"
     ]
+  },
+  {
+    "id": "ComfyUI-Inpaint-CropAndStitch",
+    "repo": "lquesada/ComfyUI-Inpaint-CropAndStitch",
+    "commit": "6005efc02f7745649118edd89cdd084c2b9bd3ae",
+    "date": "2026-10-21",
+    "license": "GPL-3.0",
+    "title": "Inpaint Crop and Stitch",
+    "description": "Redoes only the masked part: crops around the mask at the size you choose, and puts the result back without touching the rest of the image.",
+    "notes": [],
+    "bytes": 12507790,
+    "digest": "sha256:d0c844516df95e8465ccdb2ade999c0c9ddeb7d8eb27be4611bc0a855d589abc",
+    "nodes": [
+      "InpaintCropImproved",
+      "InpaintStitchImproved"
+    ]
   }
 ]

@@ -16,6 +16,7 @@ Extensions are packs of nodes made by the community. You only need one when a wo
 | **KJNodes** | More than 250 utility nodes, used in many community workflows |
 | **Video Helper Suite** | Loads, cuts and joins videos and image sequences |
 | **Custom Scripts** | Math and text nodes: show, join and save text |
+| **Inpaint Crop and Stitch** | Redoes only the masked part of an image, at the size you choose |
 
 Click **Install**. The engine restarts, and the new nodes appear in the editor. **Turn off** keeps the files without loading them, and **Remove** puts the engine's libraries back to how they were.
 

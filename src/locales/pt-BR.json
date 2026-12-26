@@ -141,6 +141,7 @@
   "Math and text nodes (show, join and save text, fit an image to a size) used in many community workflows.": "Nós de conta e de texto (mostrar, juntar e salvar texto, ajustar uma imagem a um tamanho) usados em muitos fluxos da comunidade.",
   "Node text": "Texto do nó",
   "Save Text writes files in the input, results and temporary folders, and can replace one with the same name.": "Save Text grava arquivos nas pastas de entrada, de resultados e temporária, e pode substituir um com o mesmo nome.",
+  "Redoes only the masked part: crops around the mask at the size you choose, and puts the result back without touching the rest of the image.": "Refaz só a parte mascarada: recorta em volta da máscara no tamanho que você escolher e devolve o resultado ao lugar sem mexer no resto da imagem.",
   "The result shows up here after you run.": "O resultado aparece aqui depois de executar.",
   "Use as first frame": "Usar como primeiro quadro",
   "Save last frame": "Salvar último quadro",

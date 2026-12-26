@@ -141,6 +141,7 @@
   "Math and text nodes (show, join and save text, fit an image to a size) used in many community workflows.": "Nœuds de calcul et de texte (afficher, assembler et enregistrer du texte, ajuster une image à une taille) utilisés dans de nombreux workflows de la communauté.",
   "Node text": "Texte du nœud",
   "Save Text writes files in the input, results and temporary folders, and can replace one with the same name.": "Save Text écrit des fichiers dans les dossiers d’entrée, de résultats et temporaire, et peut remplacer un fichier du même nom.",
+  "Redoes only the masked part: crops around the mask at the size you choose, and puts the result back without touching the rest of the image.": "Refait seulement la partie masquée : recadre autour du masque à la taille choisie, puis remet le résultat en place sans toucher au reste de l’image.",
   "The result shows up here after you run.": "Le résultat apparaît ici après l’exécution.",
   "Use as first frame": "Utiliser comme première image",
   "Save last frame": "Enregistrer la dernière image",
