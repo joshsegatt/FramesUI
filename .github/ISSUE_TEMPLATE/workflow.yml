@@ -1,0 +1,25 @@
+name: A workflow does not open right
+description: A ComfyUI workflow that opens with missing nodes, lost connections or a different result.
+labels: [bug]
+body:
+  - type: textarea
+    id: file
+    attributes:
+      label: The workflow
+      description: Drag the .json file inside a .zip, or paste the link to where it was published. Check that it has nothing private in its texts.
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong?
+      description: The warning FramesUI showed, and what is missing or different.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FramesUI version
+      placeholder: 0.24.0
+    validations:
+      required: true

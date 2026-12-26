@@ -15,7 +15,7 @@ Pedido do dono: áudio e música do melhor nível, com lábios sincronizados e c
 | Qwen3-TTS | voz de texto, clona voz | Apache-2.0 | sem nó no motor |
 | YuE 2 | música | CC BY-NC 4.0 | recusado: não comercial |
 | MiniMax Music 3 | música | o pacote diz Apache-2.0, outra fonte diz CC BY-NC no original | fora até ler a licença original |
-| Anima | imagem de anime | não comercial (a imagem gerada pode ser vendida) | fora do Studio, que vai ser Pro |
+| Anima | imagem de anime | não comercial (a imagem gerada pode ser vendida) | fora do Studio: a licença não deixa uso comercial |
 | Stable Audio 3 | efeitos | Stability Community, original com acesso controlado | fora |
 
 ## Blocos

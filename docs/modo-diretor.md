@@ -55,7 +55,7 @@ aparece (`@id` do elenco), emoção, ação, diálogo, luz, transição para o p
 
 ## Modelos abertos por etapa (local, 16 GB)
 
-Só entra modelo **livre para uso comercial**, porque o Diretor vai ser Pro.
+Só entra modelo **livre para uso comercial**: o filme é de quem fez, inclusive para vender.
 
 - **Roteiro e conferência**: Qwen3-VL 8B (já é o `EYES`); candidato Qwen3.5-9B (Apache-2.0), a medir.
 - **Elenco e quadros**: FLUX.2 Klein 4B (já no app); Qwen-Image-Edit-2511 (melhor com várias pessoas, 20B, a medir em
@@ -90,12 +90,8 @@ Estimado: 20 a 60 minutos de placa para um filme de 6 a 10 planos. Medir.
    1024 px ~US$ 0,002; 5 s de Wan 2.2 720p (4 passos) ~US$ 0,05 a 0,15; 5 s de LTX-2.3 ~US$ 0,03. Concorrentes cobram
    2 a 3 vezes o custo.
 
-## Plano Pro, beta e página própria
+## Beta e página própria
 
-- **Grátis**: Diretor local. **Pro**: Diretor aprimorado (API e Nuvem), créditos, recursos que dependem de servidor.
-- **Créditos**: pacotes e assinatura pelo Stripe Checkout; **livro-caixa próprio** só de acréscimos; reservar o custo
-  estimado ao enviar, acertar ao terminar e devolver sozinho se falhar, cancelar ou a moderação barrar. Pré-pago, limite
-  de pedidos ao mesmo tempo e de gasto por dia, chave de idempotência em todo pedido.
 - **Beta**: entra com selo Beta, uma página que não é a do app: vídeo em tela cheia, fundo escuro, vocabulário de set,
   equipamento que imita objeto real, prévia de cada opção em vídeo curto, tempo (ou crédito) no botão antes de gerar.
   Desenho pela skill `impeccable` (modo Experience), com DESIGN.md próprio.
@@ -121,7 +117,6 @@ Estimado: 20 a 60 minutos de placa para um filme de 6 a 10 planos. Medir.
 3. **API pela OpenRouter** (conta da própria pessoa): o mesmo Diretor com modelos de nuvem escolhidos por plano.
 4. **Créditos e Nuvem do FramesUI**: servidor, Stripe, livro-caixa, moderação, RunPod ou Modal. Mexe com dinheiro e
    login: plano próprio e o sim do dono antes.
-5. **Página Pro em beta**.
 
 ## Decisões em aberto
 
