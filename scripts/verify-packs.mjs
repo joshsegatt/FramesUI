@@ -41,6 +41,9 @@ try {
   const libs = pip('freeze')
   app = await launch()
   const { js, shot, waitFor } = app
+  // As abas do editor ficam no perfil das provas: sem limpar, cada rodada soma as dela até o limite de 12.
+  await js(`(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('frames.flow')) localStorage.removeItem(k); window.before = true; location.reload() })()`)
+  await waitFor('a página de novo', '!window.before && !!document.querySelector(".nav-item")', 30)
   const row = `document.getElementById('ext-${ID}')`
   const press = (/** @type {string} */ scope, /** @type {string} */ text) => js(`[...${scope}.querySelectorAll('.btn')].find(b => b.innerText === ${JSON.stringify(text)}).click()`)
   const state = (/** @type {string} */ text, seconds = 120) => waitFor(`extensão "${text}"`, `${row}?.querySelector('.ext-state')?.innerText === '${text}' && !${row}.querySelector('.ext-step')`, seconds)
@@ -137,6 +140,7 @@ try {
   await waitFor('nó recusado marcado', '[...document.querySelectorAll(".fnode-text")].some(p => p.innerText === "rodou") && document.querySelectorAll(".fnode-msg.error").length === 1 && document.body.innerText.includes("recusou alguns nós")', 30)
   await sleep(600)
   await shot('packs-5-recusado')
+  fail(!(await js(`!!document.querySelector('.fnode[data-status=running]')`)), 'Um nó ficou como se ainda rodasse depois do fim.')
   const covered = await js(`(() => { const m = document.querySelector('.fnode-msg.error'), r = m.getBoundingClientRect(); return [...m.closest('.fnode').querySelectorAll('input, select, textarea, button')].filter(e => { const b = e.getBoundingClientRect(); return b.height && b.bottom > r.top + 1 && b.top < r.bottom - 1 }).length })()`)
   fail(covered === 0, `A mensagem do nó recusado cobre ${covered} campo(s).`)
   fail(!existsSync(path.join(data, 'fora.txt')), 'O nó recusado gravou o arquivo.')
