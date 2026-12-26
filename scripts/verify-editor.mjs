@@ -115,6 +115,16 @@ try {
   await done()
   await waitFor('as três no Histórico', `[...document.querySelectorAll('.flow-queue li')].length >= 2`, 10)
   fail((await seed()) !== '7' && history().length === 3, `Três execuções, três imagens (a primeira é a de antes): ${history().length}`)
+  // Recusado por falta de ligação: nada roda e a seed fixada fica.
+  const fixed = await seed()
+  await js(`document.querySelector('.react-flow__edge[data-id="2-3"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`)
+  await key('Delete', 'Delete', 46)
+  await waitFor('ligação apagada', `document.querySelectorAll('.react-flow__edge').length === 1`, 5)
+  await js(`document.querySelector('.flow-bar .btn.primary').click()`)
+  await waitFor('aviso do que falta', `!!document.querySelector('.flow-note[data-kind=error]')`, 5)
+  fail((await seed()) === fixed && history().length === 3, 'Execução recusada não pode trocar a seed.')
+  await key('z', 'KeyZ', 90, 2)
+  await waitFor('ligação de volta', `document.querySelectorAll('.react-flow__edge').length === 2`, 5)
   await setTimes('1')
 
   // ---- Ligação solta no vazio: a busca só com o que encaixa, e o nó escolhido entra ligado

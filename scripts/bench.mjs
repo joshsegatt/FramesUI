@@ -1,5 +1,5 @@
 // Medição de leveza do editor de nós com fluxo pesado: abre o app de verdade, carrega um fluxo de 315 nós
-// e mede abrir, arrastar, dar zoom e digitar. Uso: npm run bench
+// e mede abrir, arrastar, dar zoom e digitar. Uso: npm run bench [-- --no-card] (sem a parte que gera)
 import { txt2img } from '../src/engine/client.mjs'
 import { launch, sleep } from './cdp.mjs'
 
@@ -99,6 +99,8 @@ try {
   }
   const typing = { ...(await stop()), ms: Date.now() - t0 }
 
+  let busy
+  if (!process.argv.includes('--no-card')) {
   // Arrastar enquanto o motor gera: fluxo padrão com seed nova, arrasta durante a execução.
   await js('[...document.querySelectorAll(".flow-bar .btn")].find(b => b.getAttribute("aria-label") === "Fluxo padrão").click()')
   await waitFor('fluxo padrão', 'document.querySelectorAll(".react-flow__node-frames").length === 7', 10)
@@ -118,15 +120,16 @@ try {
     await sleep(16)
   }
   await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: g[0] + 180, y: g[1], button: 'left', clickCount: 1 })
-  const busy = await stop()
+  busy = await stop()
   await waitFor('geração terminada', '![...document.querySelectorAll(".flow-queue li")].some(l => l.dataset.state === "running" || l.dataset.state === "waiting")', 300)
+  }
 
   console.log(`nós: ${COPIES * 7}`)
   console.log(`abrir: ${open} ms`)
   show('arrastar', drag)
   show('zoom (3 rodadas)', zoom)
   show('digitar', typing)
-  show('arrastar enquanto gera', busy)
+  if (busy) show('arrastar enquanto gera', busy)
 } catch (err) {
   console.error('bench: FALHOU -', err.message)
   process.exitCode = 1

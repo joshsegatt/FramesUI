@@ -1279,10 +1279,9 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
   async function run(target?: string, again = false) {
     // Até um nó: o caminho até ele entra no pedido mesmo sem nó de saída nenhum depois dele.
     const needed = target ? ancestors(target, edges) : null
-    // Seed nova em cada execução, nos campos marcados: entra no nó antes de rodar.
+    // Seed nova em cada execução, nos campos marcados.
     // Da segunda vez em diante, sem nenhum marcado, todas mudam: com a mesma seed, o motor devolveria o mesmo resultado.
     const seeds = freshSeeds(plainNodes(nodes), catalog, needed, Math.random, again)
-    if (seeds.size) patchNodes(n => (seeds.has(n.id) ? { values: { ...n.data.values, ...seeds.get(n.id) } } : null))
     const list = plainNodes(nodes).map(n => (seeds.has(n.id) ? { ...n, values: { ...n.values, ...seeds.get(n.id) } } : n))
     const { prompt, errors } = toPrompt(list, plainEdges(edges), catalog, target ? [target] : [])
     // Até um nó: só importam os erros do que esse nó precisa.
@@ -1297,6 +1296,8 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       setNote({ kind: 'error', text: tr('This node is skipped or muted, so it does not run.') })
       return
     }
+    // Só com o pedido aceito: o que não roda não troca a seed que a pessoa fixou.
+    if (seeds.size) patchNodes(n => (seeds.has(n.id) ? { values: { ...n.data.values, ...seeds.get(n.id) } } : null))
     let request: Record<string, unknown> = prompt
     let targets: string[] | undefined
     // Na fila, o começo do texto do fluxo diz mais que o nome ("Sem título").
