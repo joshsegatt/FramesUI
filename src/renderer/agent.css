@@ -1395,6 +1395,20 @@
 .agent-get .set-get .btn {
   color: var(--text);
 }
+.agent-need {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px 20px;
+  width: min(100%, 740px);
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  text-align: left;
+}
+.agent-need b {
+  color: var(--text);
+}
 .agent-get .set-get small {
   text-align: left;
 }

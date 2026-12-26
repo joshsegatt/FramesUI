@@ -108,6 +108,12 @@ export const pngSize = bytes => {
   return b.length > 24 && b.readUInt32BE(0) === 0x89504e47 ? [b.readUInt32BE(16), b.readUInt32BE(20)] : [0, 0]
 }
 
+/** O mesmo de um GIF (o Video Combine da VideoHelperSuite grava assim). @param {Uint8Array} bytes */
+const gifSize = bytes => {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.length, 10))
+  return b.length === 10 && b.toString('latin1', 0, 3) === 'GIF' ? [b.readUInt16LE(6), b.readUInt16LE(8)] : [0, 0]
+}
+
 /** Primeiro valor de um campo com esse nome em qualquer nó do pedido. @param {Record<string, any>} prompt @param {string[]} names */
 export const firstValue = (prompt, names) => {
   for (const node of Object.values(prompt)) for (const n of names) if (n in node.inputs && !Array.isArray(node.inputs[n])) return node.inputs[n]
@@ -146,7 +152,7 @@ export function promptOf(graph) {
 export function entryFromGraph({ file, bytes, graph, seconds, at, untitled }) {
   const video = isVideoFile(file)
   // Vídeo: tamanho e duração do que foi pedido ao motor (o arquivo não é PNG).
-  const [width, height] = video ? [Number(firstValue(graph, ['width']) ?? 0), Number(firstValue(graph, ['height']) ?? 0)] : pngSize(bytes)
+  const [width, height] = video ? [Number(firstValue(graph, ['width']) ?? 0), Number(firstValue(graph, ['height']) ?? 0)] : /\.gif$/i.test(file) ? gifSize(bytes) : pngSize(bytes)
   const frames = Number(firstValue(graph, ['length']))
   const fps = Number(firstValue(graph, ['fps', 'frame_rate']))
   return {

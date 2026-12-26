@@ -42,7 +42,7 @@ import { hasLettering, readUpsampled, upsampleGraph } from './engine/upsampler.m
 import { canImprove, enhanceGraph, familyOf, readEnhanced } from './engine/enhance.mjs'
 import { bestCount, checklistPrompt, checklistSystem, optionScore, pickBest, readChecklist, wantedText } from './engine/best.mjs'
 import { judgePrompt, judgeSystem, readScore } from './engine/judge.mjs'
-import { memoryArgs, simulatedCard, memoryMode, startEngine } from './engine/run.mjs'
+import { memoryArgs, simulatedCard, memoryMode, startEngine, sitePackages } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, librariesStale, noteLibraries, readExtensions, removeExtension, restoreLibraries, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
 import { mp4Info } from './engine/mp4.mjs'
@@ -97,8 +97,8 @@ const { data, engine: engineDir } = enginePaths(home)
 // O que vai no histórico e no log: a versão no ComfyUI (como sempre foi), frames-<versão> no Frames Engine; a que está no disco
 // (a pedida pode não ter ligado e o motor ter voltado à de antes).
 const engineNow = () => engineId(KIND, engineVersion(engineDir, KIND) ?? undefined)
-const sitePackages = path.join(engineDir, '.venv', 'Lib', 'site-packages')
-const templatesDir = path.join(sitePackages, 'comfyui_workflow_templates_json', 'templates')
+// Perguntado a cada uso: na primeira instalação a pasta ainda não existe quando o app abre.
+const templatesDir = () => path.join(sitePackages(engineDir)[0] ?? '', 'comfyui_workflow_templates_json', 'templates')
 const outputDir = path.join(data, 'output')
 const historyFile = path.join(data, 'frames-history.json')
 const outputFile = (/** @type {unknown} */ name) => path.join(outputDir, path.basename(String(name)))
@@ -113,6 +113,10 @@ const writeLog = (/** @type {string} */ line) => {
     // disco cheio ou pasta sem permissão: segue sem log
   }
 }
+// Processos auxiliares da janela (placa de vídeo, áudio, rede): o sistema os reabre; fica só o registro, para o diagnóstico.
+app.on('child-process-gone', (_e, d) => {
+  if (d.reason !== 'clean-exit') writeLog(`Helper process gone: ${d.type}${d.name ? ` (${d.name})` : ''}, ${d.reason}, code ${d.exitCode}`)
+})
 process.on('unhandledRejection', err => writeLog(`Unhandled error: ${err instanceof Error ? err.message : String(err)}`))
 
 /** @typedef {import('./engine/run.mjs').MemorySetting} MemorySetting */
@@ -1057,7 +1061,7 @@ const asRuns = t => {
   return { models, size: files.reduce((sum, f) => sum + statSync(f).size, 0) }
 }
 /** Fluxo pronto como veio com o motor, com a versão leve de um arquivo quando só ela está no PC (withLighter). @param {string} name */
-const readTemplate = name => readyTemplate(name, JSON.parse(readFileSync(path.join(templatesDir, `${name}.json`), 'utf8')), onDisk, cardNow())
+const readTemplate = name => readyTemplate(name, JSON.parse(readFileSync(path.join(templatesDir(), `${name}.json`), 'utf8')), onDisk, cardNow())
 
 /** Arquivos que a aba Imagem usa deste fluxo (menos que o fluxo inteiro quando ele traz um modelo que reescreve o texto). @param {Template} t @param {Record<string, any>} known */
 const imageFiles = (t, known) => {
@@ -1623,7 +1627,7 @@ action(
         },
         {
           targets,
-          kinds: ['images', 'audio'],
+          kinds: ['images', 'gifs', 'audio'], // gifs: o vídeo ou a animação do Video Combine (extensão VideoHelperSuite)
           signal: job.signal,
           onMessage: (type, data) => {
             if (type === 'execution_start') tell({ type: 'start' })
@@ -1637,10 +1641,10 @@ action(
       const results = images.map(img => {
         // Só o que vai para a pasta de saída entra no histórico; prévias (pasta temporária) voltam como imagem embutida.
         if (img.type === 'output' && !img.subfolder) {
-          if (img.kind === 'images') saved.push({ ...entryFromGraph({ file: img.filename, bytes: img.bytes, graph: prompt, seconds, at: Date.now(), untitled: tr('Workflow') }), engine: engineNow() })
+          if (img.kind !== 'audio') saved.push({ ...entryFromGraph({ file: img.filename, bytes: img.bytes, graph: prompt, seconds, at: Date.now(), untitled: tr('Workflow') }), engine: engineNow() })
           return { node: img.node, src: `frames://output/${encodeURIComponent(img.filename)}` }
         }
-        const mime = /\.webp$/i.test(img.filename) ? 'image/webp' : /\.jpe?g$/i.test(img.filename) ? 'image/jpeg' : isVideoFile(img.filename) ? null : img.kind === 'audio' ? audioMime(img.filename) : 'image/png'
+        const mime = /\.webp$/i.test(img.filename) ? 'image/webp' : /\.gif$/i.test(img.filename) ? 'image/gif' : /\.jpe?g$/i.test(img.filename) ? 'image/jpeg' : isVideoFile(img.filename) ? null : img.kind === 'audio' ? audioMime(img.filename) : 'image/png'
         // Vídeo de prévia (pasta temporária) não vira imagem embutida: o nó fica sem resultado.
         return mime ? { node: img.node, src: `data:${mime};base64,${img.bytes.toString('base64')}` } : null
       })
@@ -1715,9 +1719,10 @@ let thumbs
 const thumbFiles = () => {
   if (thumbs) return thumbs
   thumbs = new Map()
-  for (const pkg of existsSync(sitePackages) ? readdirSync(sitePackages) : []) {
+  const [site] = sitePackages(engineDir)
+  for (const pkg of site ? readdirSync(site) : []) {
     if (!pkg.startsWith('comfyui_workflow_templates_media_') || pkg.endsWith('.dist-info')) continue
-    const dir = path.join(sitePackages, pkg, 'templates')
+    const dir = path.join(site, pkg, 'templates')
     if (existsSync(dir)) for (const f of readdirSync(dir)) thumbs.set(f, path.join(dir, f))
   }
   return thumbs
@@ -1728,14 +1733,14 @@ let templates
 const loadTemplates = () =>
   (templates ??= (async () => {
     const known = await knownNodes()
-    const base = path.join(templatesDir, 'index.json')
+    const base = path.join(templatesDir(), 'index.json')
     if (!existsSync(base)) return []
     // Nome e categoria em inglês: valem como referência em qualquer idioma.
     /** @type {Map<string, { title: string, area: string }>} */
     const english = new Map()
     for (const g of JSON.parse(readFileSync(base, 'utf8'))) for (const t of g.templates ?? []) if (!english.has(t.name)) english.set(t.name, { title: rebrand(t.title ?? t.name), area: String(g.title ?? '') })
     // O motor traz os títulos e descrições em alguns idiomas (zh é o chinês simplificado); sem o arquivo, em inglês.
-    const file = [`index.${getLang().replace('zh-CN', 'zh')}.json`, 'index.json'].map(f => path.join(templatesDir, f)).find(existsSync) ?? base
+    const file = [`index.${getLang().replace('zh-CN', 'zh')}.json`, 'index.json'].map(f => path.join(templatesDir(), f)).find(existsSync) ?? base
     /** @type {Template[]} */
     const list = []
     const seen = new Set()
@@ -1746,7 +1751,7 @@ const loadTemplates = () =>
         // Ler e montar ~280 fluxos leva perto de 1 s: cede a vez a cada 10 para a interface não travar.
         if (++work % 10 === 0) await new Promise(r => setImmediate(r))
         seen.add(t.name)
-        const json = path.join(templatesDir, `${t.name}.json`)
+        const json = path.join(templatesDir(), `${t.name}.json`)
         if (!existsSync(json)) continue
         const wf = JSON.parse(readFileSync(json, 'utf8'))
         const types = [...(wf.nodes ?? []), ...(wf.definitions?.subgraphs ?? []).flatMap((/** @type {any} */ s) => s.nodes ?? [])].map(n => n.type)
@@ -2270,7 +2275,7 @@ createAction(
   const reuse = input?.imageName ? path.basename(String(input.imageName)) : null
   if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error(tr('The first frame from that generation is no longer on this computer.'))
   const image = input?.image ? await uploadImage(input.image) : reuse
-  const template = JSON.parse(readFileSync(path.join(templatesDir, `${t.name}.json`), 'utf8'))
+  const template = JSON.parse(readFileSync(path.join(templatesDir(), `${t.name}.json`), 'utf8'))
   const known = await knownNodes()
   const sent = await english(prompt, VIDEO_TEMPLATE)
   const styled = withStyle(input)
@@ -3956,7 +3961,7 @@ createAction(
     if (!shot) throw new Error(tr('Invalid request.'))
     const frame = filmEntry(input.frame, 'image')
     const seed = seedOf(input?.seed)
-    const template = JSON.parse(readFileSync(path.join(templatesDir, `${t.name}.json`), 'utf8'))
+    const template = JSON.parse(readFileSync(path.join(templatesDir(), `${t.name}.json`), 'utf8'))
     const text = motionText(plan, shot)
     const built = videoPrompt(template, await knownNodes(), { prompt: text, avoid: DRIFT_NEGATIVE, format: filmFormat(input?.format), quality: 'full', seconds: shot.seconds, seed, image: `${frame.file} [output]` })
     built.prompt = swapFiles(built.prompt, swapsNow(VIDEO_TEMPLATE))
