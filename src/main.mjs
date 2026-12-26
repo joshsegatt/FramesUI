@@ -3154,7 +3154,8 @@ createAction(
     const text = old ? (old.expand?.text ?? '') : String(input?.text ?? '').trim().slice(0, 1000)
     const sent = old ? (old.expand?.english ?? text) : text ? await english(text, EDIT_TEMPLATE) : ''
     const seed = newSeed()
-    const graph = expandPrompt({ image, encoder: (await editFiles()).encoder, text: sent, seed, plan: expandPlan(size[0], size[1], format, anchor) })
+    const gan = (await installed(['upscale_models'])).get('upscale_models')?.has(GAN_FILE) ? GAN_FILE : null
+    const graph = expandPrompt({ image, encoder: (await editFiles()).encoder, text: sent, seed, plan: expandPlan(size[0], size[1], format, anchor), gan })
     return keepToolResult(await run(graph), {
       tool: 'expand',
       prompt: title,

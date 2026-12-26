@@ -20,7 +20,7 @@ test('expandir: a tela tem o formato pedido, a original inteira no meio e no tam
     // No meio: as sobras dos dois lados diferem no máximo um ponto.
     assert.ok(Math.abs(width - box.width - 2 * box.x) <= 1 && Math.abs(height - box.height - 2 * box.y) <= 1, `${format}: no meio`)
   }
-  assert.deepEqual(expandPlan(1344, 768, '1:1'), { width: 1344, height: 1344, anchor: 'center', box: { x: 0, y: 288, width: 1344, height: 768 } })
+  assert.deepEqual(expandPlan(1344, 768, '1:1'), { width: 1344, height: 1344, anchor: 'center', box: { x: 0, y: 288, width: 1344, height: 768 }, full: null })
   const tall = expandPlan(1344, 768, '9:16')
   assert.ok(Math.abs(tall.width / tall.height - 9 / 16) < 0.02)
   // Imagem pequena sobe para perto de 1 megapixel; o formato que já é o dela vira mais espaço.
@@ -85,4 +85,37 @@ test('trocar a luz com direção: uma frase a mais no pedido; sem direção, o p
   assert.match(relightPrompt({ ...base, from: 'left' }).text.inputs.text, /The main light comes from the left\.$/)
   assert.match(relightPrompt({ ...base, from: 'behind' }).text.inputs.text, /behind the subject\.$/)
   assert.doesNotMatch(relightPrompt(base).text.inputs.text, /main light comes from/)
+})
+
+test('expandir: a foto grande volta com o tamanho dela, encostada onde estava', () => {
+  assert.equal(expandPlan(1024, 1024, '16:9').full, null)
+  for (const [w, h] of [[4000, 3000], [3024, 4032], [1344, 768], [2401, 1599]])
+    for (const format of EXPAND_FORMATS)
+      for (const anchor of /** @type {const} */ (['center', 'top-left', 'bottom-right'])) {
+        const { full, width, height, box } = expandPlan(w, h, format, anchor)
+        if (!full) continue
+        const b = full.box
+        const name = `${w}x${h} ${format} ${anchor}`
+        assert.deepEqual([b.width, b.height], [w, h], name)
+        assert.ok(b.x >= 0 && b.y >= 0 && b.x + w <= full.width && b.y + h <= full.height, name)
+        // O mesmo enquadramento em que o modelo gerou: até um ponto de diferença.
+        const [kx, ky] = [w / box.width, h / box.height]
+        for (const [big, little, k] of [[b.x, box.x, kx], [b.y, box.y, ky], [full.width, width, kx], [full.height, height, ky]]) assert.ok(Math.abs(big - little * k) <= 1, `${name}: ${big} e ${little * k}`)
+        assert.equal(b.x === 0, box.x === 0, name)
+        assert.equal(b.x + w === full.width, box.x + box.width === width, name)
+        assert.equal(b.y + h === full.height, box.y + box.height === height, name)
+      }
+  const huge = expandPlan(8000, 6000, 'more').full
+  assert.ok(huge && huge.width * huge.height <= 50_100_000 && huge.box.width < 8000)
+})
+
+test('expandir: a foto grande entra por cima da tela ampliada, com o ampliador só quando ele está no PC', () => {
+  const ask = (/** @type {string | null} */ gan) => expandPrompt({ image: 'a.png', encoder: 'e', text: '', seed: 1, plan: expandPlan(4000, 3000, 'more'), gan })
+  const p = ask('x4.safetensors')
+  linked(p)
+  linked(ask(null))
+  assert.deepEqual([p.paste.inputs.destination, p.paste.inputs.source], [['canvas', 0], ['whole', 0]])
+  assert.deepEqual([p.whole.inputs.width, p.whole.inputs.height, p.solid.inputs.width], [4000, 3000, 4000])
+  assert.deepEqual([p.canvas.inputs.image, ask(null).canvas.inputs.image], [['up', 0], ['decode', 0]])
+  assert.equal(ask(null).upModel, undefined)
 })
