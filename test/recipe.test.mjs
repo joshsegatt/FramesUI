@@ -23,6 +23,10 @@ test('pedido traduzido: vai o texto que o modelo leu, sem somar o estilo outra v
   assert.equal(got.style, '')
 })
 
+test('Melhor resultado: a escolhida pode ser qualquer uma das opções, então o link pede todas', () => {
+  assert.equal(readRecipe(app(recipeLink(entry({}, { best: true, batch: 1 })))).batch, 4)
+})
+
 test('o que depende de arquivo da pessoa não vira link, e pedido comprido avisa', () => {
   for (const e of [entry({ tool: 'edit' }), entry({ startImage: 'a.png' }), entry({}, { template: null }), entry({}, { guide: { kind: 'pose' } }), entry({}, { loras: [{ name: 'a' }] }), entry({ params: undefined }), { params: { kind: 'video', request: {} } }, null])
     assert.equal(recipeLink(e), null)

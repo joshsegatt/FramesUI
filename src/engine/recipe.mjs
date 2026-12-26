@@ -27,7 +27,9 @@ export function recipeLink(entry) {
   if (entry?.tool || p?.kind !== 'image' || !r?.template || entry.startImage || r.guide || r.lora || r.loras?.length) return null
   // Traduzido ou melhorado: vai o texto que o modelo leu, já com o estilo. Outro PC pode traduzir de outro jeito.
   const sent = entry.english ?? ''
-  const q = new URLSearchParams({ t: r.template, p: sent || p.ui.prompt, s: String(entry.seed), f: r.format, q: r.quality, n: String(r.steps), c: String(r.cfg), b: String(r.batch ?? 1), m: r.sampler })
+  // Melhor resultado: a escolhida é uma de 2 ou 4 com a mesma seed, e as de um lote de 2 são as primeiras do de 4.
+  const batch = r.best ? 4 : (r.batch ?? 1)
+  const q = new URLSearchParams({ t: r.template, p: sent || p.ui.prompt, s: String(entry.seed), f: r.format, q: r.quality, n: String(r.steps), c: String(r.cfg), b: String(batch), m: r.sampler })
   if (!sent && p.ui.style) q.set('y', p.ui.style)
   if (r.negative) q.set('x', r.negative)
   const text = q.toString()
