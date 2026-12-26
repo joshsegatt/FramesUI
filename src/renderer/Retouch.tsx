@@ -7,6 +7,7 @@ import { Download } from './cue/Download'
 import { downloadText, halted } from '../engine/speed.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, sameShape } from '../engine/expand.mjs'
 import { LIGHT_FROM, LIGHT_NAMES } from '../engine/relight.mjs'
+import { editPlan, shrinks } from '../engine/edit.mjs'
 import { BACKDROP_COLORS } from '../engine/backdrop.mjs'
 import { msg, tr } from '../i18n.mjs'
 import type { Backdrop, Downloading, EditInfo, ExpandAnchor, ExpandFormat, Light, LightFrom } from './frames.d.ts'
@@ -84,13 +85,14 @@ export function ExpandMenu({ width, height, onPick, ...common }: Common & { widt
   const [anchor, setAnchor] = useState<ExpandAnchor>('center')
   // O formato que já é o da imagem sai da lista: "mais espaço" faz o mesmo.
   const formats = EXPAND_FORMATS.filter(f => f === 'more' || !sameShape(width, height, f))
+  const small = formats.some(f => shrinks(width, height, expandPlan(width, height, f, anchor).box))
   return (
     <div className="menu retouch" id={common.id} popover="auto">
       {common.info.missing > 0 ? (
         <NeedsKlein {...common} />
       ) : (
         <>
-          <p>{tr('More scene around the image. The original stays as it is.')}</p>
+          <p>{small ? tr('More scene around the image. This image is large, so it is scaled down to fit the sizes below.') : tr('More scene around the image. The original stays as it is.')}</p>
           <label className="retouch-text">
             <span>{tr('In the new area (optional)')}</span>
             <input value={text} onChange={e => setText(e.target.value)} placeholder={tr('e.g. a small village on the left')} maxLength={1000} />
@@ -130,16 +132,20 @@ export function ExpandMenu({ width, height, onPick, ...common }: Common & { widt
   )
 }
 
-export function RelightMenu({ onPick, ...common }: Common & { onPick: (light: Light | null, text: string, from: LightFrom | null) => void }) {
+export function RelightMenu({ width, height, onPick, ...common }: Common & { width: number; height: number; onPick: (light: Light | null, text: string, from: LightFrom | null) => void }) {
   const [text, setText] = useState('')
   const [from, setFrom] = useState<LightFrom | null>(null)
+  const plan = editPlan(width, height, null)
   return (
     <div className="menu retouch" id={common.id} popover="auto">
       {common.info.missing > 0 ? (
         <NeedsKlein {...common} />
       ) : (
         <>
-          <p>{tr('The same image with other lighting.')}</p>
+          <p>
+            {tr('The same image with other lighting.')}
+            {shrinks(width, height, plan) && <> {tr('It comes out at {0}, smaller than this one ({1}).', `${plan.width}×${plan.height}`, `${width}×${height}`)}</>}
+          </p>
           {/* De onde vem a luz (opcional): clicar de novo tira. */}
           <div className="retouch-from" role="group" aria-label={tr('Where the light comes from')}>
             {LIGHT_FROM.map(f => (

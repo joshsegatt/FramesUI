@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bounds, cropPaint, editPlan, editPrompt, fadeEdges, findEdit, over, pastePrompt, roomAround } from '../src/engine/edit.mjs'
+import { bounds, cropPaint, editPlan, editPrompt, fadeEdges, findEdit, over, pastePrompt, roomAround, shrinks } from '../src/engine/edit.mjs'
 
 const [W, H] = [320, 256]
 /** Foto de mentira: degradê com textura. */
@@ -131,4 +131,11 @@ test('seleção: máscara sólida serve; vazia ou com ruído espalhado, não', a
   let seed = 7
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
   assert.equal(maskLooksBad(img(() => rand() < 0.3), W, H), true, 'pontinhos espalhados')
+})
+
+test('aviso de resultado menor: só quando a imagem grande encolhe de verdade', () => {
+  assert.equal(shrinks(4000, 3000, editPlan(4000, 3000, null)), true)
+  assert.equal(shrinks(1024, 1024, editPlan(1024, 1024, null)), false)
+  assert.equal(shrinks(1040, 1040, editPlan(1040, 1040, null)), false)
+  assert.equal(shrinks(512, 512, editPlan(512, 512, null)), false)
 })
