@@ -41,6 +41,25 @@ test('sem luz nova a foto volta igual, e tamanhos que não dividem certo não fa
   assert.equal(carryLight(photo, pic(32, 32, () => 0)).data.length, 97 * 61 * 4)
 })
 
+test('foto que não é múltiplo do resultado: a textura fina volta como era', () => {
+  // De 192 para 100 (1,92 vez): juntando um ponto aqui e dois ali, a foto diminuída serrilhava e o detalhe voltava errado.
+  let s = 7
+  const noise = Array.from({ length: 192 * 96 }, () => 60 + ((s = (s * 1103515245 + 12345) % 2147483648) % 140))
+  const photo = pic(192, 96, (x, y) => noise[y * 192 + x])
+  /** A média exata: 25 por 25 amostras em cada ponto do menor. */
+  const lit = pic(100, 50, (x, y) => {
+    let sum = 0
+    for (let j = 0; j < 25; j++) for (let i = 0; i < 25; i++) sum += noise[Math.floor(((y + (j + 0.5) / 25) * 96) / 50) * 192 + Math.floor(((x + (i + 0.5) / 25) * 192) / 100)]
+    return Math.round(sum / 625)
+  })
+  for (const redrawn of [false, true]) {
+    const out = carryLight(photo, lit, redrawn)
+    assert.ok(out, 'é o mesmo desenho')
+    const off = out.data.reduce((n, v, i) => n + Math.abs(v - photo.data[i]), 0) / out.data.length
+    assert.ok(off < 1.5, `redesenhada ${redrawn}: ${off.toFixed(2)} níveis de erro`)
+  }
+})
+
 test('o resultado regravado guarda o pedido ao motor', () => {
   const block = (/** @type {string} */ type, /** @type {string} */ text) => {
     const b = Buffer.alloc(12 + text.length)

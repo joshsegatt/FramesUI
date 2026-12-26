@@ -125,6 +125,39 @@ export function sameDrawing(was, now, w, h) {
 const REDRAWN = 1 / 3
 
 /**
+ * A foto em w por h, três valores por ponto: a média exata, em que o ponto que cai entre dois do menor conta para os dois na medida de cada
+ * um. Contando inteiro num só (1 ou 2 por quadro, em 1,92 vez), a foto serrilhava, o detalhe voltava errado e o sameDrawing não reconhecia
+ * o desenho (2026-12-26). @param {Pixels} photo @param {number} w @param {number} h até o tamanho da foto
+ */
+function reduced({ width: W, height: H, data }, w, h) {
+  const small = new Float32Array(w * h * 3)
+  /** Em que ponto do menor cada um cai, e quanto dele (1: inteiro; o resto vai ao seguinte). @param {number} big @param {number} size */
+  const falls = (big, size) => Array.from({ length: big }, (_, i) => {
+    const at = Math.floor((i * size) / big)
+    return /** @type {[number, number]} */ ([at, Math.min(1, ((at + 1 - (i * size) / big) * big) / size)])
+  })
+  const [cols, rows] = [falls(W, w), falls(H, h)]
+  const line = new Float32Array((w + 1) * 3)
+  const area = (W * H) / (w * h)
+  for (let y = 0, i = 0; y < H; y++) {
+    line.fill(0)
+    for (let x = 0; x < W; x++, i += 4) {
+      const [at, part] = cols[x]
+      for (let c = 0; c < 3; c++) {
+        line[at * 3 + c] += data[i + c] * part
+        line[at * 3 + 3 + c] += data[i + c] * (1 - part)
+      }
+    }
+    const [at, part] = rows[y]
+    for (let k = 0; k < w * 3; k++) {
+      small[at * w * 3 + k] += (line[k] * part) / area
+      if (part < 1) small[(at + 1) * w * 3 + k] += (line[k] * (1 - part)) / area
+    }
+  }
+  return small
+}
+
+/**
  * A luz nova na foto inteira: o modelo devolve cerca de 1 milhão de pixels, então a cor e a luz vêm dele e o detalhe que só existe na
  * foto original (o que se perde ao diminuir) é somado de volta, com a força de detailGain.
  * @param {Pixels} photo @param {Pixels} lit a mesma foto, menor, com a luz nova; nas duas, a mesma ordem de cores
@@ -135,20 +168,8 @@ const REDRAWN = 1 / 3
 export function carryLight(photo, lit, redrawn = false) {
   const { width: W, height: H, data: from } = photo
   const { width: w, height: h, data: light } = lit
-  // A foto do tamanho do resultado: a média dos pixels que caem em cada um.
-  const small = new Float32Array(w * h * 3)
-  const count = new Float32Array(w * h)
-  const col = Uint32Array.from({ length: W }, (_, x) => Math.floor((x * w) / W))
-  for (let y = 0, i = 0; y < H; y++) {
-    const row = Math.floor((y * h) / H) * w
-    for (let x = 0; x < W; x++, i += 4) {
-      const to = row + col[x]
-      count[to]++
-      for (let c = 0; c < 3; c++) small[to * 3 + c] += from[i + c]
-    }
-  }
-  for (let i = 0; i < count.length; i++) for (let c = 0; c < 3; c++) small[i * 3 + c] /= count[i] || 1
-  const bright = (/** @type {ArrayLike<number>} */ v, /** @type {number} */ step) => Float32Array.from(count, (_, i) => (v[i * step] + v[i * step + 1] + v[i * step + 2]) / 3)
+  const small = reduced(photo, w, h)
+  const bright = (/** @type {ArrayLike<number>} */ v, /** @type {number} */ step) => Float32Array.from({ length: w * h }, (_, i) => (v[i * step] + v[i * step + 1] + v[i * step + 2]) / 3)
   const [a, b] = [bright(small, 3), bright(light, 4)]
   if (redrawn && sameDrawing(a, b, w, h) < REDRAWN) return null
   const gains = detailGain(a, b, w, h, redrawn)
