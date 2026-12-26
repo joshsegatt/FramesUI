@@ -1,6 +1,7 @@
 // @ts-check
 // Histórico das gerações: um JSON só, sem limite de itens, gravado de um jeito que uma queda de luz no meio não estraga.
-// shortcut: o arquivo inteiro é regravado a cada geração (~1,7 KB por item); trocar por banco quando passar de dezenas de milhares.
+// A lista fica na memória e só é relida se o arquivo mudou por fora (restaurar um backup).
+// shortcut: o arquivo inteiro é regravado a cada geração (~1,4 KB por item); trocar por banco quando passar de dezenas de milhares.
 import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pngText } from '../renderer/flow/import.mjs'
@@ -19,8 +20,32 @@ import { pngText } from '../renderer/flow/import.mjs'
  *   saved?: string, changed?: string, best?: { of: number, checks: string[], passed: boolean[], text?: { want: string, read: string | null }[] }, lettering?: { text: string, read: string | null, ok: boolean | null, tries: number } }} Entry
  */
 
+/** O pedido ao motor, guardado como texto: é o grosso do arquivo, e só a aba Fluxo o lê (graphOf). Símbolo: segue em `{ ...e }` e não vai à tela. */
+const GRAPH = Symbol('graph')
+/** Uma cópia do item com o pedido em texto; o item novo passa pelo JSON, para ficar igual ao do disco. @param {Entry} item @returns {Entry} */
+const pack = item => {
+  if (GRAPH in item && !item.graph) return { ...item }
+  const { graph, ...e } = item
+  return Object.assign(JSON.parse(JSON.stringify(e)), { [GRAPH]: graph ? JSON.stringify(graph) : '' })
+}
+/** O item como vai para o arquivo. @param {any} e um item do pack */
+const lineOf = e => (e[GRAPH] ? `${JSON.stringify(e).slice(0, -1)},"graph":${e[GRAPH]}}` : JSON.stringify(e))
+/** O pedido ao motor de um item do Histórico. @param {Entry} e @returns {Record<string, any> | undefined} */
+export const graphOf = e => e.graph ?? (/** @type {any} */ (e)[GRAPH] ? JSON.parse(/** @type {any} */ (e)[GRAPH]) : undefined)
+
+/** A última lista lida ou gravada de cada arquivo, e a marca do arquivo naquela hora. @type {Map<string, { stamp: string, list: Entry[] }>} */
+const cache = new Map()
+/** @param {string} file */
+const stampOf = file => {
+  const s = statSync(file, { bigint: true, throwIfNoEntry: false })
+  return s ? `${s.ino} ${s.size} ${s.mtimeNs}` : ''
+}
+
 /** Tudo o que o arquivo guarda, inclusive o que não está mais na pasta de saída. @param {string} file @returns {Entry[]} */
 function readAll(file) {
+  const stamp = stampOf(file)
+  const kept = cache.get(file)
+  if (kept && kept.stamp === stamp) return kept.list
   let text
   try {
     text = readFileSync(file, 'utf8')
@@ -44,6 +69,9 @@ function readAll(file) {
     copyFileSync(file, `${file}.bad`)
     list = good
   }
+  // Acabou de sair do JSON: só troca o pedido por texto.
+  list = list.map(({ graph, ...e }) => Object.assign(e, { [GRAPH]: graph ? JSON.stringify(graph) : '' }))
+  cache.set(file, { stamp, list })
   return list
 }
 
@@ -57,13 +85,14 @@ const filesIn = outputDir => {
 }
 
 /**
- * Histórico do disco, só com o que ainda existe na pasta de saída (com a pasta fora do ar, a lista inteira).
+ * O Histórico, só com o que ainda existe na pasta de saída (com a pasta fora do ar, a lista inteira). São cópias: mudar um item não
+ * muda o Histórico. O pedido ao motor vem por graphOf.
  * @param {string} file @param {string} outputDir @returns {Entry[]}
  */
 export function readEntries(file, outputDir) {
   const list = readAll(file)
   const have = filesIn(outputDir)
-  return have ? list.filter(e => have.has(e.file)) : list
+  return (have ? list.filter(e => have.has(e.file)) : list).map(e => ({ ...e }))
 }
 
 /** Configurações da tela, como vieram: só objeto simples e pequeno vai para o histórico. @param {unknown} p */
@@ -85,8 +114,22 @@ export function saveEntries(file, outputDir, list, removed = []) {
   writeEntries(file, gone.length ? [...list, ...gone].sort((a, b) => (b.at || 0) - (a.at || 0)) : list)
 }
 
+/** Arquivos que já têm a cópia desta abertura. @type {Set<string>} */
+const copied = new Set()
 /** @param {string} file @param {Entry[]} list */
-export const writeEntries = (file, list) => writeWhole(file, JSON.stringify(list))
+export function writeEntries(file, list) {
+  // Antes da primeira gravação de cada abertura, o arquivo de antes fica ao lado (só se ele está inteiro: a lista dele é a da memória).
+  if (!copied.has(file) && cache.has(file) && cache.get(file)?.stamp === stampOf(file)) {
+    try {
+      copyFileSync(file, `${file}.bak`)
+    } catch {} // presa por outro programa: guardar o resultado novo importa mais
+  }
+  copied.add(file)
+  const packed = list.map(pack)
+  cache.delete(file)
+  writeWhole(file, `[${packed.map(lineOf).join(',')}]`)
+  cache.set(file, { stamp: stampOf(file), list: packed })
+}
 
 /** Grava ao lado e troca no fim: o arquivo de antes só sai quando o novo está inteiro. @param {string} file @param {string} text */
 export function writeWhole(file, text) {

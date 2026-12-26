@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, w
 import os from 'node:os'
 import path from 'node:path'
 import { after, test } from 'node:test'
-import { readEntries, recoverCut, saveEntries, writeEntries } from '../src/engine/history.mjs'
+import { graphOf, readEntries, recoverCut, saveEntries, writeEntries } from '../src/engine/history.mjs'
 
 const dir = mkdtempSync(path.join(os.tmpdir(), 'frames-history-'))
 after(() => rmSync(dir, { recursive: true, force: true }))
@@ -283,4 +283,43 @@ test('resultado que sumiu da pasta fica guardado no histórico e volta com o fav
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('histórico na memória: mesmo arquivo, cópias, mudança por fora e a cópia de antes', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'frames-hist-'))
+  const file = path.join(dir, 'h.json')
+  const out = path.join(dir, 'out')
+  mkdirSync(out)
+  for (const f of ['a.png', 'b.png']) writeFileSync(path.join(out, f), '')
+  const disk = () => JSON.parse(readFileSync(file, 'utf8'))
+  const a = { file: 'a.png', prompt: 'gato "}', at: 1, params: { x: 1 }, graph: { 1: { class_type: 'X', inputs: { text: 'a}","graph":' } } } }
+  const b = { file: 'b.png', prompt: 'b', at: 2 }
+  writeFileSync(file, JSON.stringify([a]))
+  const read = () => readEntries(file, out)
+  // Um item novo, e um de antes que só mudou o favorito: o pedido ao motor dele continua inteiro.
+  saveEntries(file, out, [b, { ...read()[0], fav: true }])
+  assert.deepEqual(disk(), [b, { ...a, fav: true }])
+  assert.deepEqual(graphOf(read()[1]), a.graph)
+  assert.equal('graph' in read()[1], false)
+  assert.deepEqual(JSON.parse(readFileSync(`${file}.bak`, 'utf8')), [a], 'a cópia é a de antes da primeira gravação')
+  // Mudar o que foi lido, ou o que foi dado para gravar, não muda o Histórico.
+  read()[0].prompt = 'outro'
+  b.prompt = 'outro'
+  assert.equal(read()[0].prompt, 'b')
+  // O arquivo trocado por fora (restaurar um backup) vale na hora.
+  writeFileSync(file, JSON.stringify([a]))
+  assert.deepEqual(read().map(e => e.file), ['a.png'])
+  // Um pedido novo no mesmo item entra no lugar do antigo.
+  saveEntries(file, out, [{ ...read()[0], graph: { 2: {} } }])
+  assert.deepEqual(disk()[0].graph, { 2: {} })
+  // A cópia de segurança que não dá para gravar não impede o resultado novo de ser guardado.
+  const other = path.join(dir, 'o.json')
+  writeFileSync(other, JSON.stringify([a]))
+  mkdirSync(`${other}.bak`)
+  saveEntries(other, out, [{ file: 'b.png', at: 3 }, ...readEntries(other, out)])
+  assert.equal(JSON.parse(readFileSync(other, 'utf8')).length, 2)
+  // Gravação que falha: a memória não fica à frente do disco.
+  assert.throws(() => writeEntries(path.join(dir, 'nao', 'h.json'), [a]))
+  assert.deepEqual(readEntries(path.join(dir, 'nao', 'h.json'), out), [])
+  rmSync(dir, { recursive: true })
 })
