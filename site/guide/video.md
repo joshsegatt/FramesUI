@@ -42,7 +42,7 @@ In the app, **Recreate** on the opening screen puts these descriptions in the fi
 2. Write what happens next and choose how many seconds to add, from 2 to 5.
 3. Click **Extend**. The new part starts at the last frame, and both come out as one new video in **History**. The original stays.
 
-The new part is made with Wan 2.2 5B, whatever made the first one, and has no sound. You can extend the result again. The more times you do it, the more the picture drifts from the start.
+The new part is made with Wan 2.2 5B, whatever made the first one, and has no sound. You can extend the result again. The new part can come out a little darker, and small things in the background can change. The more times you extend, the more this adds up.
 
 ## Continue from the last frame
 
