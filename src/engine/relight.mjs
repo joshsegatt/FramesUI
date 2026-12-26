@@ -74,11 +74,12 @@ function around(v, w, h) {
 export function detailGain(was, now, w, h) {
   const mean = (/** @type {(i: number) => number} */ of) => around(Float32Array.from(was, (_, i) => of(i)), w, h)
   const [a, b, aa, ab] = [mean(i => was[i]), mean(i => now[i]), mean(i => was[i] ** 2), mean(i => was[i] * now[i])]
-  // Lugar liso nos dois (diferenças de até uns 2 níveis) não diz nada sobre o desenho: vale só a luz.
+  // Lugar liso nos dois (diferenças de até uns 2 níveis) não diz nada sobre o desenho: vale só a luz, sem passar da
+  // força da foto (um canto preto que virou névoa clara trazia a textura dele de volta).
   const FLAT = 4
   return around(
     was.map((_, i) => {
-      const light = (b[i] + 8) / (a[i] + 8)
+      const light = Math.min(1, (b[i] + 8) / (a[i] + 8))
       const [vary, both] = [Math.max(0, aa[i] - a[i] ** 2), Math.max(0, ab[i] - a[i] * b[i])]
       return Math.min(2, (both + FLAT * light) / (vary + FLAT))
     }),
