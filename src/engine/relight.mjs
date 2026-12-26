@@ -67,21 +67,20 @@ function around(v, w, h) {
 /**
  * Com que força o detalhe da foto volta em cada lugar: a luz dali (mais claro, mais forte), vezes o quanto do desenho da foto ficou no
  * resultado do modelo. Onde a luz nova é névoa ou sombra lisa, ou a borda saiu do lugar, volta pouco: em 2026-12-26, na RTX 5070 Ti, só com
- * a luz as folhas de um vale apareciam em relevo no meio da névoa, e as bordas de uma rua ganhavam uma linha dupla.
+ * a luz as folhas de um vale apareciam em relevo no meio da névoa, e as bordas de uma rua ganhavam uma linha dupla. Descontar também
+ * pela semelhança dos dois desenhos tirava cílios e poros: esta conta (a covariância sobre a variância) já cai quando eles não casam.
  * @param {Float32Array} was brilho da foto diminuída @param {Float32Array} now brilho do resultado @param {number} w @param {number} h
  */
 export function detailGain(was, now, w, h) {
   const mean = (/** @type {(i: number) => number} */ of) => around(Float32Array.from(was, (_, i) => of(i)), w, h)
-  const [a, b, aa, ab, bb] = [mean(i => was[i]), mean(i => now[i]), mean(i => was[i] ** 2), mean(i => was[i] * now[i]), mean(i => now[i] ** 2)]
+  const [a, b, aa, ab] = [mean(i => was[i]), mean(i => now[i]), mean(i => was[i] ** 2), mean(i => was[i] * now[i])]
   // Lugar liso nos dois (diferenças de até uns 2 níveis) não diz nada sobre o desenho: vale só a luz.
   const FLAT = 4
   return around(
     was.map((_, i) => {
       const light = (b[i] + 8) / (a[i] + 8)
-      const [vary, both, left] = [Math.max(0, aa[i] - a[i] ** 2), Math.max(0, ab[i] - a[i] * b[i]), Math.max(0, bb[i] - b[i] ** 2)]
-      const kept = (both + FLAT * light) / (vary + FLAT)
-      const match = (both + FLAT * light) ** 2 / ((vary + FLAT) * (left + FLAT * light ** 2))
-      return Math.min(2, kept * Math.min(1, match))
+      const [vary, both] = [Math.max(0, aa[i] - a[i] ** 2), Math.max(0, ab[i] - a[i] * b[i])]
+      return Math.min(2, (both + FLAT * light) / (vary + FLAT))
     }),
     w,
     h,
