@@ -2888,6 +2888,10 @@ input[type='checkbox']:checked {
   gap: 4px;
   margin: 2px 0 10px;
 }
+.retouch-from .btn[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--accent);
+}
 
 /* Editar: 1, 2 ou 4 versões, ao lado do botão. */
 .composer .edit-count {

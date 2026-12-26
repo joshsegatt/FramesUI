@@ -26,7 +26,19 @@ export function decodeInBlocks(node) {
 }
 
 /**
- * @typedef {{ prompt: string, negative?: string, avoid?: string, format?: string, quality?: 'draft' | 'full', seconds?: number, steps?: number, seed: number, image?: string | null }} VideoParams
+ * O tamanho para continuar um vídeo que já existe: a proporção dele, até o 720p do modelo, em múltiplos de 32.
+ * @param {number} width @param {number} height @returns {[number, number]}
+ */
+export function extendSize(width, height) {
+  const [w, h] = VIDEO_SIZES['16:9'].full
+  const k = Math.min(1, Math.sqrt((w * h) / (width * height)))
+  const by32 = (/** @type {number} */ n) => Math.max(256, Math.round((n * k) / 32) * 32)
+  return [by32(width), by32(height)]
+}
+
+/**
+ * @typedef {{ prompt: string, negative?: string, avoid?: string, format?: string, quality?: 'draft' | 'full', seconds?: number, steps?: number, seed: number, image?: string | null, size?: [number, number] }} VideoParams
+ *   size: no lugar do formato e da qualidade (Estender)
  */
 
 /**
@@ -57,7 +69,7 @@ export function videoPrompt(template, objectInfo, p) {
     return node
   }
 
-  const [width, height] = (VIDEO_SIZES[p.format ?? '16:9'] ?? VIDEO_SIZES['16:9'])[p.quality === 'draft' ? 'draft' : 'full']
+  const [width, height] = p.size ?? (VIDEO_SIZES[p.format ?? '16:9'] ?? VIDEO_SIZES['16:9'])[p.quality === 'draft' ? 'draft' : 'full']
   // O Wan pede 4k+1 quadros; a 24 por segundo, segundos inteiros já dão isso.
   const seconds = Math.min(5, Math.max(1, Math.round(p.seconds ?? 3)))
   textOf('positive').inputs.text = p.prompt
@@ -77,4 +89,19 @@ export function videoPrompt(template, objectInfo, p) {
   } else delete latent.inputs.start_image
 
   return { prompt, width, height, seconds, samplerId, latentId }
+}
+
+/**
+ * O fluxo que refaz um vídeo estendido inteiro, para abrir nos nós: gera a parte nova e a junta ao original. O pedido da parte nova
+ * sozinho daria só os segundos a mais, e o da junção abre um arquivo que já foi apagado.
+ * @param {Record<string, any>} next o pedido da parte nova @param {Record<string, any>} join o joinPrompt dos dois (o segundo é a parte nova)
+ * @returns {Record<string, any>}
+ */
+export function extendGraph(next, join) {
+  const [saveId, save] = Object.entries(next).find(([, n]) => n.class_type === 'SaveVideo') ?? []
+  if (!saveId) return next
+  const { [saveId]: _, ...made } = structuredClone(next)
+  const { shot1: __, ...rest } = structuredClone(join)
+  for (const n of Object.values(rest)) for (const [k, v] of Object.entries(n.inputs)) if (Array.isArray(v) && v[0] === 'shot1') n.inputs[k] = save.inputs.video
+  return { ...made, ...rest }
 }

@@ -9,7 +9,7 @@ import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, sameShape } from '../engine
 import { LIGHT_FROM, LIGHT_NAMES } from '../engine/relight.mjs'
 import { editPlan, shrinks } from '../engine/edit.mjs'
 import { BACKDROP_COLORS } from '../engine/backdrop.mjs'
-import { msg, tr } from '../i18n.mjs'
+import { msg, num, tr } from '../i18n.mjs'
 import type { Backdrop, Downloading, EditInfo, ExpandAnchor, ExpandFormat, Light, LightFrom } from './frames.d.ts'
 
 export const ExpandIcon = FrameCorners
@@ -189,6 +189,39 @@ export function RelightMenu({ width, height, onPick, ...common }: Common & { wid
           </form>
         </>
       )}
+    </div>
+  )
+}
+
+/** Estender um vídeo: o que acontece depois e quantos segundos a mais. */
+export function ExtendMenu({ onPick }: { onPick: (prompt: string, seconds: number) => void }) {
+  const [text, setText] = useState('')
+  const [seconds, setSeconds] = useState(3)
+  return (
+    <div className="menu retouch" id="extend" popover="auto">
+      <p>{tr('The video continues from its last frame, and both come out as one new video. The original stays.')}</p>
+      <form
+        className="retouch-text"
+        onSubmit={e => {
+          e.preventDefault()
+          if (!text.trim()) return
+          close(e.currentTarget)
+          onPick(text.trim(), seconds)
+        }}
+      >
+        <span>{tr('What happens next')}</span>
+        <input value={text} onChange={e => setText(e.target.value)} placeholder={tr('e.g. she turns and walks away')} aria-label={tr('What happens next')} maxLength={1000} />
+        <div className="retouch-from" role="group" aria-label={tr('Seconds to add')}>
+          {[2, 3, 4, 5].map(s => (
+            <button key={s} type="button" className="btn small" aria-pressed={seconds === s} onClick={() => setSeconds(s)}>
+              {`+${tr('{0} s', num(s))}`}
+            </button>
+          ))}
+        </div>
+        <button className="btn small" disabled={!text.trim()}>
+          {tr('Extend')}
+        </button>
+      </form>
     </div>
   )
 }

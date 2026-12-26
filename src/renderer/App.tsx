@@ -79,7 +79,7 @@ import { MAX_REFS } from '../engine/reference.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
 import { LoopButton } from './Loop'
 import { AgentChat, keptTurns, liveTurns, restoreTurns, type AgentTurn } from './AgentChat'
-import { BackdropMenu, ExpandIcon, ExpandMenu, openMenu, RelightIcon, RelightMenu } from './Retouch'
+import { BackdropMenu, ExpandIcon, ExpandMenu, ExtendMenu, openMenu, RelightIcon, RelightMenu } from './Retouch'
 import { changedView } from './changed'
 import { AgentAsks } from './Agents'
 import { ConfirmHost } from './Confirm'
@@ -997,6 +997,22 @@ export function App() {
       finish([await window.api.lastFrame(run, { file: from.file })])
     } catch (err) {
       setError(message(err))
+    } finally {
+      leave(run)
+    }
+  }
+  // Estender: o resultado é outro vídeo, mais longo, na aba Vídeo.
+  async function extend(from: Entry, prompt: string, seconds: number) {
+    const run = crypto.randomUUID()
+    setError('')
+    setAnnounce('')
+    enqueue(newRun(run, 'video', tr('Extend: {0}', prompt)))
+    try {
+      finish([await window.api.extend(run, { file: from.file, prompt, seconds })])
+    } catch (err) {
+      setError(message(err))
+      // A junção falhou depois do pedaço pronto: ele entrou no Histórico sozinho.
+      void window.api.history().then(setHistory).catch(() => {})
     } finally {
       leave(run)
     }
@@ -3255,6 +3271,7 @@ export function App() {
                         </button>
                         {still && current.width > 0 && upscaleButton(current)}
                         {current.kind === 'video' && current.width > 0 && <LoopButton width={current.width} height={current.height} onPick={(format, size) => makeLoop(current, format, size)} />}
+                        {current.kind === 'video' && <ExtendMenu key={`extend-${current.file}`} onPick={(prompt, seconds) => void extend(current, prompt, seconds)} />}
                         {still && current.tool !== 'cutout' && current.width > 0 && retouchMenus(current)}
                         {still && current.tool === 'cutout' && <BackdropMenu key={`backdrop-${current.file}`} id="backdrop" klein={editor} onPick={(kind, value) => backdrop(current, kind, value)} />}
                         <button ref={moreButton} className="btn small icon-only" popoverTarget="result-more" aria-label={tr('More actions')} title={tr('More actions')}>
@@ -3269,6 +3286,7 @@ export function App() {
                             still && current.tool === 'cutout' && { label: tr('New background'), icon: icons.backdrop, act: () => openMenu('backdrop', moreButton.current) },
                             still && current.width > 0 && refs.length < MAX_REFS && { label: tr('Use as reference'), icon: icons.refs, act: () => useAsRef(current) },
                             still && { label: tr('Use as first frame'), icon: icons.video, act: () => void useAsStart(current) },
+                            current.kind === 'video' && videoStatus?.ready && { label: tr('Extend'), icon: icons.plus, act: () => openMenu('extend', moreButton.current) },
                             current.kind === 'video' && { label: tr('Save last frame'), icon: icons.image, act: () => void saveLastFrame(current) },
                             guideShown && still && current.width > 0 && { label: tr('Use as guide'), icon: icons.guide, act: () => useAsGuide(current) },
                             !current.tool && { label: tr('Use settings'), icon: icons.seed, act: () => useSettings(current) },
