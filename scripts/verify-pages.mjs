@@ -25,8 +25,11 @@ clean()
 for (const d of ['output', 'input', 'carousels', 'films']) mkdirSync(path.join(H.data, d), { recursive: true })
 symlinkSync(R.engine, H.engine, 'junction')
 symlinkSync(path.join(R.data, 'models'), models, 'junction')
-const history = JSON.parse(readFileSync(path.join(R.data, 'frames-history.json'), 'utf8')).filter((/** @type {any} */ e) => existsSync(path.join(R.data, 'output', e.file))).slice(0, 40)
-for (const e of history) copyFileSync(path.join(R.data, 'output', e.file), path.join(H.data, 'output', e.file))
+const kept = JSON.parse(readFileSync(path.join(R.data, 'frames-history.json'), 'utf8')).filter((/** @type {any} */ e) => existsSync(path.join(R.data, 'output', e.file))).slice(0, 40)
+if (!kept.length) throw new Error('O Histórico deste PC está vazio: gere uma imagem antes.')
+// PC com pouco no Histórico: os mesmos resultados se repetem, com outro nome, até a página ficar comprida.
+const history = Array.from({ length: 40 }, (_, i) => ({ ...kept[i % kept.length], file: i < kept.length ? kept[i].file : `copia${i}_${kept[i % kept.length].file}` }))
+history.forEach((e, i) => copyFileSync(path.join(R.data, 'output', kept[i % kept.length].file), path.join(H.data, 'output', e.file)))
 writeFileSync(path.join(H.data, 'frames-history.json'), JSON.stringify(history.map((/** @type {any} */ e) => ({ ...e, fav: true }))))
 Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: kind, FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
 

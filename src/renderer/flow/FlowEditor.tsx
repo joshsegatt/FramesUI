@@ -1,4 +1,5 @@
 import {
+  type OnConnectEnd,
   addEdge,
   Background,
   BackgroundVariant,
@@ -43,6 +44,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffec
 import { txt2img } from '../../engine/client.mjs'
 import type { Entry, ExtensionInfo } from '../frames'
 import {
+  portFor,
   activeInputs,
   compatible,
   defaultValues,
@@ -580,18 +582,22 @@ function FlowMenu({ x, y, items, onColor, onClose }: { x: number; y: number; ite
   )
 }
 
-function Palette({ catalog, onPick, onClose }: { catalog: Catalog; onPick: (def: NodeDef) => void; onClose: () => void }) {
+/** Ligação solta no vazio: a ponta presa, o tipo dela e o lado do nó novo que vai receber. */
+type Loose = { node: string; handle: string; type: string; side: 'input' | 'output' }
+
+function Palette({ catalog, loose, onPick, onClose }: { catalog: Catalog; loose?: Loose; onPick: (def: NodeDef) => void; onClose: () => void }) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
+  // Com uma ligação na mão, só os nós em que ela encaixa.
+  const defs = useMemo(() => Object.values(catalog).filter(d => !loose || portFor(d, loose.type, loose.side)), [catalog, loose])
   const list = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const defs = Object.values(catalog)
     if (!q) return defs.filter(d => d.type in TITLES)
     return defs
       .filter(d => `${title(d)} ${d.title} ${d.type} ${d.category}`.toLowerCase().includes(q))
       .sort((a, b) => Number(!(a.type in TITLES)) - Number(!(b.type in TITLES)) || title(a).localeCompare(title(b), getLang()))
       .slice(0, 80)
-  }, [query, catalog])
+  }, [query, defs])
 
   const onKey = (e: ReactKeyboardEvent) => {
     if (e.key === 'Escape') onClose()
@@ -607,7 +613,7 @@ function Palette({ catalog, onPick, onClose }: { catalog: Catalog; onPick: (def:
       <div className="palette" role="dialog" aria-label={tr('Add node')} onMouseDown={e => e.stopPropagation()} onKeyDown={onKey}>
         <input
           autoFocus
-          placeholder={tr('Search {0} nodes', Object.keys(catalog).length)}
+          placeholder={tr('Search {0} nodes', defs.length)}
           value={query}
           onChange={e => {
             setQuery(e.target.value)
@@ -616,7 +622,7 @@ function Palette({ catalog, onPick, onClose }: { catalog: Catalog; onPick: (def:
           aria-label={tr('Search node')}
         />
         <p className="palette-head">
-          {query.trim() ? (list.length === 80 ? tr('More than 80 results') : trn(list.length, '{0} result', '{0} results')) : tr('Most used')}
+          {query.trim() ? (list.length === 80 ? tr('More than 80 results') : trn(list.length, '{0} result', '{0} results')) : loose ? tr('Most used that fit this connection') : tr('Most used')}
         </p>
         <ul role="listbox">
           {list.map((d, n) => (
@@ -703,6 +709,7 @@ type Parked = Snapshot & { name: string; dirty: boolean; past: Snapshot[]; futur
 // Nó de saída temporário para "Executar até aqui" num nó que não é de saída.
 const UNTIL = 'frames_ate_aqui'
 const HISTORY = 100
+const MAX_TIMES = 50
 
 /** A barra da esquerda perde os nomes dos botões quando, neste idioma, encostaria na do Executar. */
 function fitBar(bar: HTMLDivElement) {
@@ -730,7 +737,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
   const [nodes, setNodes, onNodesChange] = useNodesState<AnyNode>([...toGroups(initial.groups), ...toNodes(initial.nodes)])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(styled(catalog, toNodes(initial.nodes), initial.edges))
   const [name, setName] = useState(initial.name)
-  const [palette, setPalette] = useState<{ x: number; y: number } | null>(null)
+  const [palette, setPalette] = useState<{ x: number; y: number; loose?: Loose } | null>(null)
   const [dragging, setDragging] = useState(false)
   const runs = useSyncExternalStore(runStore.subscribe, runStore.get)
   const setRuns = runStore.set
@@ -901,6 +908,18 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
     )
   }
 
+  // Soltou a ligação no fundo: a busca abre ali, e o nó escolhido já entra ligado.
+  const onConnectEnd: OnConnectEnd = (e, end) => {
+    if (end.toHandle || !end.fromNode || !end.fromHandle?.id || !(e.target as Element | null)?.closest?.('.react-flow__pane')) return
+    const { clientX: x, clientY: y } = 'changedTouches' in e ? e.changedTouches[0] : e
+    const [node, handle, out] = [end.fromNode.id, end.fromHandle.id, end.fromHandle.type === 'source']
+    const src = nodes.find(n => n.id === node)
+    const def = src && isFrames(src) ? catalog[src.data.type] : undefined
+    const input = def && !out ? activeInputs(def.inputs, (src as FNode).data.values, new Set(edges.filter(c => c.target === node).map(c => (c.targetHandle ?? '').slice(2)))).find(i => `i:${i.name}` === handle) : undefined
+    const type = out ? outType(catalog, nodes, { source: node, sourceHandle: handle }, edges) : input && inputType(input)
+    if (type) setPalette({ x, y, loose: { node, handle, type, side: out ? 'input' : 'output' } })
+  }
+
   const openPalette = (clientX?: number, clientY?: number) => {
     const box = wrap.current!.getBoundingClientRect()
     setPalette({ x: clientX ?? box.left + box.width / 2, y: clientY ?? box.top + box.height / 2 })
@@ -909,8 +928,17 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
   const addNode = (def: NodeDef) => {
     commit()
     const at = flow.screenToFlowPosition(palette ?? { x: 0, y: 0 })
+    // Puxada de uma entrada, a ligação chega pela direita do nó novo (300 de largura).
+    if (palette?.loose) at.x -= palette.loose.side === 'output' ? 300 : 0
     const id = `n${Date.now().toString(36)}`
     setNodes(list => [...list.map(n => ({ ...n, selected: false })), { id, type: 'frames', position: at, selected: true, data: { type: def.type, values: defaultValues(def) } }])
+    const loose = palette?.loose
+    const port = loose && portFor(def, loose.type, loose.side)
+    if (loose && port) {
+      const [source, sourceHandle, target, targetHandle] = loose.side === 'input' ? [loose.node, loose.handle, id, port] : [id, port, loose.node, loose.handle]
+      const type = loose.side === 'input' ? loose.type : def.outputs[Number(port.slice(1))].type
+      setEdges(list => addEdge({ id: `${source}:${sourceHandle}-${target}:${targetHandle}`, source, sourceHandle, target, targetHandle, style: { stroke: color(type) } }, list.filter(e => !(e.target === target && e.targetHandle === targetHandle))))
+    }
     setPalette(null)
   }
 
@@ -1242,12 +1270,18 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
 
   // Executar: entra na fila do motor; dá para continuar editando e executar de novo enquanto roda.
   const counter = useRef(0)
-  async function run(target?: string) {
+  /** Vezes que o Executar põe na fila; a caixa vazia enquanto a pessoa digita vale 1. */
+  const [times, setTimes] = useState('1')
+  const repeat = Math.min(MAX_TIMES, Math.max(1, Math.floor(Number(times)) || 1))
+  const runAll = () => {
+    for (let i = 0; i < repeat; i++) void run(undefined, i > 0)
+  }
+  async function run(target?: string, again = false) {
     // Até um nó: o caminho até ele entra no pedido mesmo sem nó de saída nenhum depois dele.
     const needed = target ? ancestors(target, edges) : null
-    // Seed nova em cada execução, nos campos marcados: entra no nó antes de rodar.
-    const seeds = freshSeeds(plainNodes(nodes), catalog, needed)
-    if (seeds.size) patchNodes(n => (seeds.has(n.id) ? { values: { ...n.data.values, ...seeds.get(n.id) } } : null))
+    // Seed nova em cada execução, nos campos marcados.
+    // Da segunda vez em diante, sem nenhum marcado, todas mudam: com a mesma seed, o motor devolveria o mesmo resultado.
+    const seeds = freshSeeds(plainNodes(nodes), catalog, needed, Math.random, again)
     const list = plainNodes(nodes).map(n => (seeds.has(n.id) ? { ...n, values: { ...n.values, ...seeds.get(n.id) } } : n))
     const { prompt, errors } = toPrompt(list, plainEdges(edges), catalog, target ? [target] : [])
     // Até um nó: só importam os erros do que esse nó precisa.
@@ -1262,6 +1296,8 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       setNote({ kind: 'error', text: tr('This node is skipped or muted, so it does not run.') })
       return
     }
+    // Só com o pedido aceito: o que não roda não troca a seed que a pessoa fixou.
+    if (seeds.size) patchNodes(n => (seeds.has(n.id) ? { values: { ...n.data.values, ...seeds.get(n.id) } } : null))
     let request: Record<string, unknown> = prompt
     let targets: string[] | undefined
     // Na fila, o começo do texto do fluxo diz mais que o nome ("Sem título").
@@ -1394,7 +1430,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       const mod = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()
       if (document.querySelector('dialog[open]')) return // a pergunta de fechar é que está valendo
-      if (mod && e.key === 'Enter') run()
+      if (mod && e.key === 'Enter') runAll()
       else if (mod && k === 'o') openFile()
       else if (mod && k === 's') saveFile()
       else if (typing || palette) return // dentro de um campo, os atalhos de texto são do próprio campo
@@ -1471,6 +1507,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
           onNodesChange={changeNodes}
           onEdgesChange={changeEdges}
           onConnect={onConnect}
+          onConnectEnd={onConnectEnd}
           onNodeDragStart={onNodeDragStart}
           onNodeDrag={onNodeDrag}
           onEdgeDoubleClick={rerouteEdge}
@@ -1549,7 +1586,11 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
               {tr('Cancel all')}
             </button>
           )}
-          <button className="btn primary" onClick={() => run()} title={tr('Run (Ctrl+Enter). You can run again while it is running: it joins the queue.')}>
+          <label className="flow-times" title={tr('How many times to run')}>
+            <span aria-hidden="true">×</span>
+            <input type="number" min={1} max={MAX_TIMES} value={times} onChange={e => setTimes(e.target.value)} onBlur={() => setTimes(String(repeat))} aria-label={tr('How many times to run')} />
+          </label>
+          <button className="btn primary" onClick={runAll} title={tr('Run (Ctrl+Enter). You can run again while it is running: it joins the queue.')}>
             <Play size={18} weight="fill" aria-hidden="true" />
             {active.length ? tr('Run · {0} in queue', active.length) : tr('Run')}
           </button>
@@ -1645,7 +1686,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
         )}
 
         {menu && <FlowMenu x={menu.x} y={menu.y} items={menuItems()} onColor={c => ctx.setLook(new Set(realSelected().map(n => n.id)), { color: c })} onClose={closeMenu} />}
-        {palette && <Palette catalog={catalog} onPick={addNode} onClose={() => setPalette(null)} />}
+        {palette && <Palette catalog={catalog} loose={palette.loose} onPick={addNode} onClose={() => setPalette(null)} />}
       </div>
     </Ctx.Provider>
   )

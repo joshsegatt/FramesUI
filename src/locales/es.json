@@ -2124,5 +2124,7 @@
   "{0} of {1} MB": "{0} de {1} MB",
   "The engine is on": "Motor en marcha",
   "Cue needs a model to think": "Cue necesita un modelo para pensar",
-  "It is downloaded once and works on this computer: {0}, {1}.": "Se descarga una sola vez y funciona en este ordenador: {0}, {1}."
+  "It is downloaded once and works on this computer: {0}, {1}.": "Se descarga una sola vez y funciona en este ordenador: {0}, {1}.",
+  "Most used that fit this connection": "Más usados que encajan en esta conexión",
+  "How many times to run": "Cuántas veces ejecutar"
 }

@@ -160,6 +160,22 @@ export const inputType = i => i.link ?? (i.widget && !i.widget.socketless ? i.wi
 export const compatible = (out, input) => out === '*' || input === '*' || input.split(',').includes(out) || out.split(',').includes(input)
 
 /**
+ * O ponto de um nó novo em que uma ligação solta no vazio entra, ou null se nenhum serve: o do mesmo tipo antes do que aceita qualquer um.
+ * @param {NodeDef} def @param {string} type o tipo na ponta que já está presa @param {'input' | 'output'} side o lado do nó novo
+ */
+export function portFor(def, type, side) {
+  const ports =
+    side === 'output'
+      ? def.outputs.map((o, k) => ({ id: `o${k}`, type: o.type }))
+      : activeInputs(def.inputs, defaultValues(def)).flatMap(i => {
+          const accepts = inputType(i)
+          return accepts ? [{ id: `i:${i.name}`, type: accepts }] : []
+        })
+  const fits = ports.filter(p => (side === 'output' ? compatible(p.type, type) : compatible(type, p.type)))
+  return (fits.find(p => p.type !== '*') ?? fits[0])?.id ?? null
+}
+
+/**
  * O grafo que de fato roda: sem notas, com cada reroute trocado pelo que entra nele, cada nó pulado (modo 4) trocado
  * pela entrada do mesmo tipo de cada saída, e sem os nós silenciados (modo 2) nem os que precisam deles numa entrada
  * obrigatória (como o ComfyUI, que roda só as saídas que ainda fecham).

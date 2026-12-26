@@ -162,3 +162,23 @@ test('rodar até um nó que não é de saída: o caminho até ele entra, mesmo s
   // Sem alvo, continua pedindo uma saída.
   assert.match(toPrompt(nodes, edges, catalog).errors[''], /Save image/)
 })
+
+test('ligação solta no vazio: o ponto do nó novo que ela encaixa, o do mesmo tipo antes do que aceita qualquer um', async () => {
+  const { portFor, VIRTUAL } = await import('../src/renderer/flow/graph.mjs')
+  const widget = accepts => ({ kind: 'int', accepts, default: 0 })
+  const def = (inputs, outputs) => ({ type: 'X', title: 'X', category: '', description: '', outputNode: false, inputs, outputs: outputs.map(type => ({ name: type, type })) })
+  const mix = def([{ name: 'any', optional: false, link: '*' }, { name: 'n', optional: false, widget: widget('INT') }, { name: 'image', optional: false, link: 'IMAGE' }], ['MASK', 'IMAGE'])
+  // De uma saída: procura uma entrada; de uma entrada: procura uma saída.
+  assert.equal(portFor(mix, 'IMAGE', 'input'), 'i:image')
+  assert.equal(portFor(mix, 'INT', 'input'), 'i:n')
+  assert.equal(portFor(mix, 'LATENT', 'input'), 'i:any')
+  assert.equal(portFor(mix, 'IMAGE', 'output'), 'o1')
+  assert.equal(portFor(mix, 'IMAGE,MASK', 'output'), 'o0')
+  assert.equal(portFor(mix, 'LATENT', 'output'), null)
+  assert.equal(portFor(def([], []), '*', 'input'), null)
+  assert.equal(portFor(VIRTUAL.Note, 'IMAGE', 'input'), null)
+  assert.equal(portFor(VIRTUAL.Reroute, 'IMAGE', 'input'), 'i:in')
+  // Campo sem ponto de ligação e entrada que cresce.
+  assert.equal(portFor(def([{ name: 's', optional: false, widget: { ...widget('INT'), socketless: true } }], []), 'INT', 'input'), null)
+  assert.equal(portFor(def([{ name: 'v', optional: false, grow: { type: 'IMAGE', names: ['v.a', 'v.b'], min: 1 } }], []), 'IMAGE', 'input'), 'i:v.a')
+})

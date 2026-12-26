@@ -259,6 +259,29 @@
   padding: 7px 14px;
   font-size: 13px;
 }
+.flow-times {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 10px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.flow-times input {
+  width: 38px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--well);
+  box-shadow: var(--well-shadow);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  appearance: textfield;
+}
+.flow-times input::-webkit-inner-spin-button {
+  display: none;
+}
 .flow-bar .btn.primary {
   padding-inline: 18px 22px;
 }
@@ -695,6 +718,9 @@
 .flow-queue ol {
   display: grid;
   gap: 2px;
+  max-height: min(420px, 50vh);
+  padding: 0;
+  overflow-y: auto;
 }
 .flow-queue li {
   display: grid;
