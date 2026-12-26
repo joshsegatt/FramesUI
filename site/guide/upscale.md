@@ -25,7 +25,8 @@ Open a video from **History** and click **Upscale**. The models are the same, an
 
 - The result goes up to 4K, and the video up to 60 seconds.
 - FramesUI works on it in short parts and joins them, so a long video does not fill the memory. The queue shows the progress of the whole video.
-- **More detail** takes much longer on a video, because it recreates every frame.
+- It takes a while with either model. On an RTX 5070 Ti, a 4.5 second video made 2x larger took about 2 minutes and 30 seconds with **Fast** and 2 minutes and 10 seconds with **More detail**.
+- **More detail** can add texture that was not in the video, and that texture may flicker a little. **Fast** makes skin smoother and stays closer to the original from one frame to the next.
 
 ## Good to know
 

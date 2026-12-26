@@ -2835,7 +2835,7 @@ createAction(
     const [width, height, length] = [head?.width || from.width, head?.height || from.height, head?.picture || Number(from.duration) || 0]
     const factor = input?.factor === 4 ? 4 : 2
     if (!(width * height > 0) || width * height * factor ** 2 > MAX_VIDEO_PIXELS) throw new Error(tr('This video is already too large to upscale.'))
-    if (length > MAX_VIDEO_SECONDS) throw new Error(tr('This video is too long to upscale: the limit is {0} seconds.', num(MAX_VIDEO_SECONDS)))
+    if (length > MAX_VIDEO_SECONDS) throw new Error(tr('This video is too long to upscale: the limit is {0} seconds.', MAX_VIDEO_SECONDS))
     const seed = newSeed()
     // image: trocado pela parte do vídeo em onVideo.
     const base = gan ? ganPrompt({ image: '', factor }) : swapFiles(upscalePrompt({ image: '', factor, seed }), swapsNow())
