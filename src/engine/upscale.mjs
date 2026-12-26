@@ -97,6 +97,7 @@ export function upscalerFor({ vramGb, seedvr2, gan }) {
 export const MAX_VIDEO_PIXELS = 3840 * 2176
 /** O vídeo mais longo, em segundos. */
 export const MAX_VIDEO_SECONDS = 60
+const MAX_JOIN = 100
 
 /**
  * As partes de um vídeo, em segundos. O passo é potência de 2, e a soma dos começos é exata: nenhum quadro se repete nem some na
@@ -113,9 +114,11 @@ export function videoParts({ width, height, seconds, factor, gan }) {
 
 /**
  * O pedido de imagem (upscalePrompt ou ganPrompt) numa parte de um vídeo. No SeedVR2 o motor divide a parte no que cabe na placa.
- * @param {Prompt} graph @param {string} file na pasta de resultados @param {{ start: number, duration: number }} part @returns {Prompt}
+ * @param {Prompt} graph @param {string} file na pasta de resultados @param {{ start: number, duration: number }} part
+ * @param {string} tag diferente a cada pedido: as partes são apagadas no fim, e o motor devolveria do cache o nome de uma que não existe mais
+ * @returns {Prompt}
  */
-export function onVideo(graph, file, { start, duration }) {
+export function onVideo(graph, file, { start, duration }, tag) {
   /** @type {Prompt} */
   const out = {
     ...structuredClone(graph),
@@ -131,7 +134,7 @@ export function onVideo(graph, file, { start, duration }) {
     out[`decode${i}`].inputs.samples = [`merge${i}`, 0]
   }
   out.made = { class_type: 'CreateVideo', inputs: { images: out.save.inputs.images, fps: ['in', 2] } }
-  out.save = { class_type: 'SaveVideo', inputs: { video: ['made', 0], filename_prefix: 'Frames_part', format: 'auto', codec: 'auto' } }
+  out.save = { class_type: 'SaveVideo', inputs: { video: ['made', 0], filename_prefix: `Frames_part_${tag}`, format: 'auto', codec: 'auto' } }
   return out
 }
 
@@ -142,17 +145,20 @@ export function onVideo(graph, file, { start, duration }) {
 export function gluePrompt(parts, sound, seconds) {
   /** @type {Prompt} */
   const out = {}
-  /** @type {Record<string, unknown>} */
-  const videos = {}
-  parts.forEach((f, i) => {
-    out[`part${i}`] = { class_type: 'LoadVideo', inputs: { file: `${f} [output]` } }
-    videos[`videos.video${i}`] = [`part${i}`, 0]
-  })
+  // O nó junta até 100 vídeos: com mais partes, grupos, e depois os grupos.
+  const join = (/** @type {string[]} */ ids) => Object.fromEntries(ids.map((id, i) => [`videos.video${i}`, [id, 0]]))
+  parts.forEach((f, i) => (out[`part${i}`] = { class_type: 'LoadVideo', inputs: { file: `${f} [output]` } }))
+  let ids = parts.map((_, i) => `part${i}`)
+  if (ids.length > MAX_JOIN)
+    ids = Array.from({ length: Math.ceil(ids.length / MAX_JOIN) }, (_, g) => {
+      out[`group${g}`] = { class_type: 'ConcatenateVideo', inputs: { ...join(ids.slice(g * MAX_JOIN, (g + 1) * MAX_JOIN)), codec: 'auto' } }
+      return `group${g}`
+    })
   if (sound) {
     out.sound = { class_type: 'LoadAudio', inputs: { audio: `${sound} [output]` } }
     out.cut = { class_type: 'TrimAudioDuration', inputs: { audio: ['sound', 0], start_index: 0, duration: seconds } }
   }
-  out.film = { class_type: 'ConcatenateVideo', inputs: { ...videos, codec: 'auto', ...(sound ? { complete_audio: ['cut', 0] } : {}) } }
+  out.film = { class_type: 'ConcatenateVideo', inputs: { ...join(ids), codec: 'auto', ...(sound ? { complete_audio: ['cut', 0] } : {}) } }
   out.save = { class_type: 'SaveVideo', inputs: { video: ['film', 0], filename_prefix: 'Frames_upscaled', format: 'auto', codec: 'auto' } }
   return out
 }

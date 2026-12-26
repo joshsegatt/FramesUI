@@ -46,9 +46,14 @@ test('ampliar vídeo: as partes cobrem o vídeo inteiro sem buraco nem repetiç�
 
 test('ampliar vídeo: toda ligação aponta para um nó que existe, sem imagem de entrada, e o som é o do original', () => {
   const part = { start: 2, duration: 2 }
-  const graphs = [2, 4].flatMap(factor => [onVideo(upscalePrompt({ image: '', factor, seed: 7 }), 'v.mp4', part), onVideo(ganPrompt({ image: '', factor }), 'v.mp4', part)])
+  const graphs = [2, 4].flatMap(factor => [onVideo(upscalePrompt({ image: '', factor, seed: 7 }), 'v.mp4', part, 'a1'), onVideo(ganPrompt({ image: '', factor }), 'v.mp4', part, 'a1')])
   const glued = gluePrompt(['a.mp4', 'b.mp4'], 'v.mp4', 4)
-  for (const p of [...graphs, glued, gluePrompt(['a.mp4'], null, 2)]) {
+  const many = gluePrompt(Array.from({ length: 239 }, (_, i) => `${i}.mp4`), 'v.mp4', 60)
+  const joins = Object.values(many).filter(n => n.class_type === 'ConcatenateVideo').map(n => Object.values(n.inputs).filter(v => /^part/.test(v[0])).map(v => many[v[0]].inputs.file))
+  assert.ok(joins.every(j => j.length <= 100), 'o nó aceita até 100')
+  assert.deepEqual(joins.flat(), Array.from({ length: 239 }, (_, i) => `${i}.mp4 [output]`), 'na ordem')
+  assert.match(graphs[0].save.inputs.filename_prefix, /a1$/, 'nome novo a cada pedido')
+  for (const p of [...graphs, glued, many, gluePrompt(['a.mp4'], null, 2)]) {
     assert.ok(!types(p).includes('LoadImage'))
     for (const n of Object.values(p)) for (const v of Object.values(n.inputs)) if (Array.isArray(v)) assert.ok(v[0] in p, `${n.class_type} liga em ${v[0]}`)
   }

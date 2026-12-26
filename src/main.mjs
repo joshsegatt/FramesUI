@@ -2838,6 +2838,7 @@ createAction(
     const seed = newSeed()
     // image: trocado pela parte do vídeo em onVideo.
     const base = gan ? ganPrompt({ image: '', factor }) : swapFiles(upscalePrompt({ image: '', factor, seed }), swapsNow())
+    const tag = randomUUID().slice(0, 8)
     const parts = videoParts({ width, height, seconds: length, factor, gan })
     /** @type {string[]} */
     const made = []
@@ -2850,10 +2851,10 @@ createAction(
       return video.filename
     }
     try {
-      for (const [i, part] of parts.entries()) made.push(await save(onVideo(base, from.file, part), { part: [i, parts.length] }))
+      for (const [i, part] of parts.entries()) made.push(await save(onVideo(base, from.file, part, tag), { part: [i, parts.length] }))
       const file = await save(gluePrompt(made, head?.audio ? from.file : null, length))
       /** @type {Entry} */
-      const entry = { kind: 'video', file, tool: 'upscale', factor, prompt: from.prompt, seed: gan ? 0 : seed, steps: 0, cfg: 0, width: width * factor, height: height * factor, duration: Math.round(length * 10) / 10, model: gan ? GAN_MODEL : UPSCALE_MODEL, graph: onVideo(base, from.file, parts[0]), parent: from.file, seconds: spent, at: Date.now(), engine: engineNow() }
+      const entry = { kind: 'video', file, tool: 'upscale', factor, prompt: from.prompt, seed: gan ? 0 : seed, steps: 0, cfg: 0, width: width * factor, height: height * factor, duration: Math.round(length * 10) / 10, model: gan ? GAN_MODEL : UPSCALE_MODEL, graph: onVideo(base, from.file, parts[0], tag), parent: from.file, seconds: spent, at: Date.now(), engine: engineNow() }
       addHistory([entry])
       return entry
     } finally {
