@@ -1,14 +1,17 @@
 // Prova do Trocar a luz no tamanho da foto, no app real, numa pasta à parte (<FRAMES_HOME>-relight, apagada no fim, com os modelos por link):
 // uma imagem grande do Histórico pela tela, uma foto de celular gravada deitada, um WebP e uma imagem pequena. Cada resultado sai do
 // tamanho da foto como a pessoa a vê, de pé, com as cores no lugar, com o detalhe dela e com o pedido ao motor dentro do arquivo.
-// Os resultados ficam em .verify/relight-*.png: olhar. Uso: npm run verify:relight [-- --ui] (precisa do ffmpeg e do Editar baixado; --ui
+// O Expandir, na mesma imagem grande: a tela sai com ela no tamanho e com os pixels dela, sem e com o Real-ESRGAN (se está no PC).
+// Os resultados ficam em .verify/relight-*.png e .verify/expand-*.png: olhar (no Expandir, a nitidez dos dois lados da emenda). Uso: npm run verify:relight [-- --ui] (precisa do ffmpeg e do Editar baixado; --ui
 // só confere o menu, nos 8 idiomas, sem usar a placa)
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { EDIT_ENCODERS, KLEIN_MODEL, KLEIN_VAE } from '../src/engine/edit.mjs'
+import { expandPlan } from '../src/engine/expand.mjs'
 import { graphInFile } from '../src/engine/history.mjs'
 import { engineKind, enginePaths, engineVersion, ENGINES, framesHome } from '../src/engine/install.mjs'
+import { GAN_FILE } from '../src/engine/upscale.mjs'
 import { launch, sleep } from './cdp.mjs'
 
 const real = framesHome()
@@ -31,7 +34,7 @@ mkdirSync('.verify', { recursive: true })
 const has = engineVersion(enginePaths(real, kind).engine, kind)
 fail(has === ENGINES[kind].tag, `O motor (${ENGINES[kind].name}) deste PC é ${has}, e o app pede ${ENGINES[kind].tag}.`)
 clean()
-for (const d of [out, path.join(data, 'input'), ...['vae', 'text_encoders', 'diffusion_models'].map(d => path.join(data, 'models', d))]) mkdirSync(d, { recursive: true })
+for (const d of [out, path.join(data, 'input'), ...['vae', 'text_encoders', 'diffusion_models', 'upscale_models'].map(d => path.join(data, 'models', d))]) mkdirSync(d, { recursive: true })
 symlinkSync(enginePaths(real, kind).engine, engine, 'junction')
 const encoder = EDIT_ENCODERS.find(f => existsSync(path.join(models, 'text_encoders', f)))
 fail(encoder, 'Falta o modelo de texto do Editar.')
@@ -39,7 +42,7 @@ for (const f of [['diffusion_models', KLEIN_MODEL], ['vae', KLEIN_VAE], ['text_e
 
 // As fotos: a mesma casa, em cada formato, com uma trama de 1 pixel por cima: ela some quando a foto vai a ~1 MP, então só está no
 // resultado se o detalhe da foto voltou (a casa sozinha foi esticada e não tem detalhe tão fino).
-const WEAVE = `format=gbrp,geq=${['r', 'g', 'b'].map(c => `${c}='${c}(X,Y)+10*(1-2*mod(X+Y,2))'`).join(':')}`
+const WEAVE = `format=gbrp,geq=${['r', 'g', 'b'].map(c => `${c}='clip(${c}(X,Y)+10*(1-2*mod(X+Y,2)),0,255)'`).join(':')}`
 const art = 'src/renderer/assets/styles/casa.jpg'
 const photo = (/** @type {string} */ file, /** @type {string} */ filter) => {
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', art, '-vf', `${filter},${WEAVE}`, '-q:v', file.endsWith('.webp') ? '95' : '2', '-frames:v', '1', '-update', '1', path.join(home, file)])
@@ -80,10 +83,18 @@ try {
       console.log(lang, JSON.stringify(menu))
       fail(!/\d/.test(menu.text) && !menu.cut, `${lang}: o menu ainda fala em tamanho ou corta texto.`)
       await app.shot(`relight-menu-${lang}`)
+      // O Expandir: nada de ↓ numa imagem de 4 MP, e os botões dizem o tamanho de verdade.
+      await app.js(`document.getElementById('relight').hidePopover(); document.getElementById('expand').showPopover()`)
+      await sleep(300)
+      const sizes = await app.js(`(() => { const m = document.querySelector('#expand'); return { text: m.querySelector('p').innerText + [...m.querySelectorAll('.retouch-grid button')].map(b => ' | ' + b.innerText.replace(/\\s+/g, ' ')).join(''), cut: [...m.querySelectorAll('*')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible').length } })()`)
+      console.log(lang, JSON.stringify(sizes))
+      const more = expandPlan(2400, 1600, 'more').full
+      fail(!sizes.text.includes('↓') && sizes.text.includes(`${more?.width}×${more?.height}`) && !sizes.cut, `${lang}: o menu do Expandir mostra o tamanho errado ou corta texto.`)
+      await app.shot(`expand-menu-${lang}`)
       app.close()
       await sleep(2000)
     }
-    console.log('APROVADO: o menu do Trocar a luz nos 8 idiomas.')
+    console.log('APROVADO: os menus do Trocar a luz e do Expandir nos 8 idiomas.')
   } else {
     process.env.FRAMES_LANG = 'pt-BR'
     await start()
@@ -117,7 +128,7 @@ try {
       fail(look.same > 0.4, `${name}: o desenho saiu do lugar.`)
       if (light === 'golden') fail(look.after[0] > look.after[2] + 15, `${name}: a luz dourada deveria puxar para o vermelho (cores trocadas?).`)
       else fail(look.after.reduce((/** @type {number} */ s, /** @type {number} */ v) => s + v) < look.before.reduce((/** @type {number} */ s, /** @type {number} */ v) => s + v) * 0.85, `${name}: à noite deveria ficar mais escura.`)
-      // Sem carryLight a trama some: 0,03 a 0,06 (medido em 2026-12-26); com ela voltando, 0,54 a 0,75.
+      // Sem carryLight a trama some: 0,03 e 0,04 (medido em 2026-12-26); com ela voltando, de 0,40 a 1,06.
       if (name !== 'pequena') fail(look.detail > 0.15, `${name}: o detalhe da foto não voltou.`)
       const graph = graphInFile(readFileSync(file))
       fail(graph && Object.values(graph).some((/** @type {any} */ n) => n.class_type === 'LoadImage'), `${name}: o pedido ao motor sumiu do arquivo.`)
@@ -138,7 +149,24 @@ try {
     const total = history().length
     await app.js(`window.api.relight(crypto.randomUUID(), { again: '${first.file}' }).then(() => true)`)
     await check('variacao', total, [2400, 1600], 'night')
-    console.log('APROVADO: Trocar a luz no tamanho da foto. Olhar .verify/relight-*.png.')
+    // Expandir: cada ponto do miolo da foto tem de ser o dela.
+    const gan = path.join(models, 'upscale_models', GAN_FILE)
+    for (const name of existsSync(gan) ? ['simples', 'nitida'] : ['simples']) {
+      if (name === 'nitida') linkSync(gan, path.join(data, 'models', 'upscale_models', GAN_FILE))
+      const { width, height, box } = expandPlan(2400, 1600, 'more').full ?? expandPlan(2400, 1600, 'more')
+      const made = await app.js(`window.api.expand(crypto.randomUUID(), { file: '${BIG}', format: 'more', text: '' })`)
+      copyFileSync(path.join(out, made.file), `.verify/expand-${name}.png`)
+      const off = await app.js(`(async () => {
+        const open = async u => { const b = await createImageBitmap(await (await fetch(u)).blob()); const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0); return c }
+        const [a, o] = [await open('frames://output/${made.file}'), await open('frames://output/${BIG}')]
+        const [p, q] = [a.getImageData(${box.x} + 100, ${box.y} + 100, 2200, 1400).data, o.getImageData(100, 100, 2200, 1400).data]
+        return { size: [a.canvas.width, a.canvas.height], off: p.reduce((n, v, i) => n + (Math.abs(v - q[i]) > 1 ? 1 : 0), 0) }
+      })()`)
+      console.log(`expandir ${name}: ${JSON.stringify(off)}, ${made.seconds} s`)
+      fail(String(off.size) === String([width, height]) && String([made.width, made.height]) === String(off.size), `expandir ${name}: deveria sair em ${width}x${height}.`)
+      fail(!off.off, `expandir ${name}: ${off.off} pontos da foto mudaram.`)
+    }
+    console.log('APROVADO: Trocar a luz e Expandir no tamanho da foto. Olhar .verify/relight-*.png e .verify/expand-*.png.')
   }
 } finally {
   app?.close()
