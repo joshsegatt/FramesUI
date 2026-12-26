@@ -177,7 +177,7 @@ try {
       if (edits && !findEdit(shrink(photo, lit.width, lit.height), lit, null)?.whole) console.log(JSON.stringify({ case: c.id, light, whole: false }))
       const stretched = open(png, [photo.width, photo.height])
       const t = Date.now()
-      const made = carryLight(photo, lit, edits)
+      const made = carryLight(photo, lit, edits) ?? stretched
       const ms = Date.now() - t
       const small = shrink(photo, lit.width, lit.height)
       const shift = moved(small, lit)

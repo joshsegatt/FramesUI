@@ -3001,7 +3001,9 @@ function atPhotoSize(done, redrawn) {
   const before = done.outputs.find(o => o.node === 'before')
   const after = done.outputs.find(o => o.type === 'output')
   if (!before || !after) return done
-  const { data, width, height } = carryLight(pixelsOf(before.bytes), redrawn ?? pixelsOf(after.bytes), !!redrawn)
+  const made = carryLight(pixelsOf(before.bytes), redrawn ?? pixelsOf(after.bytes), !!redrawn)
+  if (!made) return { ...done, outputs: [after] } // a colagem do motor já está no tamanho da foto, ampliada com mais nitidez que aqui
+  const { data, width, height } = made
   const bytes = withTextOf(after.bytes, nativeImage.createFromBitmap(/** @type {Buffer} */ (data), { width, height }).toPNG())
   writeFileSync(outputFile(after.filename), bytes)
   return { ...done, outputs: [{ ...after, bytes }] }

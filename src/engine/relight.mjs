@@ -127,7 +127,7 @@ const REDRAWN = 1 / 3
  * @param {Pixels} photo @param {Pixels} lit a mesma foto, menor, com a luz nova; nas duas, a mesma ordem de cores
  * @param {boolean} [redrawn] a imagem pode ter sido redesenhada (Editar): o detalhe só volta quando e onde o desenho
  *   continua lá (sameDrawing), e só como brilho
- * @returns {Pixels} do tamanho da foto, opaca
+ * @returns {Pixels | null} do tamanho da foto, opaca; null: é outro desenho e nada da foto volta (o arquivo do motor já é o melhor)
  */
 export function carryLight(photo, lit, redrawn = false) {
   const { width: W, height: H, data: from } = photo
@@ -147,7 +147,8 @@ export function carryLight(photo, lit, redrawn = false) {
   for (let i = 0; i < count.length; i++) for (let c = 0; c < 3; c++) small[i * 3 + c] /= count[i] || 1
   const bright = (/** @type {ArrayLike<number>} */ v, /** @type {number} */ step) => Float32Array.from(count, (_, i) => (v[i * step] + v[i * step + 1] + v[i * step + 2]) / 3)
   const [a, b] = [bright(small, 3), bright(light, 4)]
-  const gains = redrawn && sameDrawing(a, b, w, h) < REDRAWN ? new Float32Array(w * h) : detailGain(a, b, w, h, redrawn)
+  if (redrawn && sameDrawing(a, b, w, h) < REDRAWN) return null
+  const gains = detailGain(a, b, w, h, redrawn)
   /** Entre quais dois pixels do menor cai cada um do maior, e quanto do segundo. @param {number} big @param {number} size */
   const between = (big, size) => Array.from({ length: big }, (_, i) => {
     const at = Math.min(size - 1, Math.max(0, ((i + 0.5) * size) / big - 0.5))

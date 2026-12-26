@@ -88,6 +88,5 @@ test('na imagem redesenhada, a cor da foto não volta, e um desenho novo não re
   assert.deepEqual([r, g], [g, b], 'o preto e branco continua sem cor')
   assert.notEqual(at(bw, 40, 40), at(bw, 41, 40), 'o detalhe volta')
   // Outro desenho no lugar: nada da trama.
-  const drawn = carryLight(colour, pic(96, 48, (_, y) => (Math.floor(y / 3) % 2 ? 160 : 80)), true)
-  assert.equal(at(drawn, 40, 40), at(drawn, 41, 40))
+  assert.equal(carryLight(colour, pic(96, 48, (_, y) => (Math.floor(y / 3) % 2 ? 160 : 80)), true), null)
 })
