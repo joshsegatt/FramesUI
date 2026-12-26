@@ -16,7 +16,7 @@ Need a vertical version of a wide image, or more room around a subject? **Expand
    - **More space**: the same format, with more scene on all four sides.
    - **Square**, **Landscape**, **Portrait**, **Widescreen** or **Vertical**.
 
-Each button shows the size of the result. A ↓ next to it means the original is scaled down, because the result would pass 50 megapixels. The format your image already has is not in the list; **More space** does that.
+Each button shows the size of the result. A ↓ next to it means the original is scaled down, because the result would pass 50 megapixels or about 16,000 pixels on one side. The format your image already has is not in the list; **More space** does that.
 
 ## Good to know
 
