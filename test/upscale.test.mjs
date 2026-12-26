@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { checkModelFile } from '../src/engine/download.mjs'
 import { cutoutPrompt } from '../src/engine/cutout.mjs'
-import { ganPrompt, gluePrompt, onVideo, upscalePrompt, videoParts } from '../src/engine/upscale.mjs'
+import { ganPrompt, gluePrompt, onVideo, upscalePrompt, videoParts, wholeVideo } from '../src/engine/upscale.mjs'
 
 const types = p => Object.values(p).map(n => n.class_type)
 
@@ -60,4 +60,12 @@ test('ampliar vídeo: toda ligação aponta para um nó que existe, sem imagem d
   assert.equal(types(graphs[2]).filter(t => t === 'SeedVR2TemporalMerge').length, 2)
   assert.equal(glued.sound.inputs.audio, 'v.mp4 [output]')
   assert.equal(gluePrompt(['a.mp4'], null, 2).film.inputs.complete_audio, undefined)
+})
+
+test('ampliar vídeo: o fluxo guardado é o do vídeo inteiro, com o som', () => {
+  const base = ganPrompt({ image: '', factor: 2 })
+  const whole = wholeVideo(base, 'v.mp4')
+  assert.deepEqual([whole.part.inputs.start_time, whole.part.inputs.duration], [0, 0])
+  assert.deepEqual(whole.made.inputs.audio, ['in', 1])
+  assert.equal(whole.save.inputs.filename_prefix, 'Frames_upscaled')
 })

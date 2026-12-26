@@ -36,7 +36,7 @@ import { rangeOf, freeName, libraryPath } from './engine/library.mjs'
 import { letteringPrompt, MAX_LETTERING, MAX_TRIES, readPrompt, readSystem, readText, textScore } from './engine/lettering.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { findPrompt, PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
-import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor, gluePrompt, MAX_VIDEO_PIXELS, MAX_VIDEO_SECONDS, onVideo, videoParts } from './engine/upscale.mjs'
+import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor, gluePrompt, MAX_VIDEO_PIXELS, MAX_VIDEO_SECONDS, onVideo, videoParts, wholeVideo } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, TRANSLATE_ONLY, translateGraph, TRANSLATORS } from './engine/translate.mjs'
 import { brainsFor, chosenFile, pickBrain, EYE_MODELS, FILM_EYES, studioEyes, PROMPT_CHOICES, PROMPT_MODELS, promptModelNow, TEXT_CHOICES, TEXT_MODELS, textDownload } from './engine/textmodels.mjs'
 import { hasLettering, readUpsampled, upsampleGraph } from './engine/upsampler.mjs'
@@ -2855,7 +2855,7 @@ createAction(
       for (const [i, part] of parts.entries()) made.push(await save(onVideo(base, from.file, part, tag), { part: [i, parts.length] }))
       const file = await save(gluePrompt(made, head?.audio ? from.file : null, length))
       /** @type {Entry} */
-      const entry = { kind: 'video', file, tool: 'upscale', factor, prompt: from.prompt, seed: gan ? 0 : seed, steps: 0, cfg: 0, width: width * factor, height: height * factor, duration: Math.round(length * 10) / 10, model: gan ? GAN_MODEL : UPSCALE_MODEL, graph: onVideo(base, from.file, parts[0], tag), parent: from.file, seconds: spent, at: Date.now(), engine: engineNow() }
+      const entry = { kind: 'video', file, tool: 'upscale', factor, prompt: from.prompt, seed: gan ? 0 : seed, steps: 0, cfg: 0, width: width * factor, height: height * factor, duration: Math.round(length * 10) / 10, model: gan ? GAN_MODEL : UPSCALE_MODEL, graph: wholeVideo(base, from.file), parent: from.file, seconds: spent, at: Date.now(), engine: engineNow() }
       addHistory([entry])
       return entry
     } finally {

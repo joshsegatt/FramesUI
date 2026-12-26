@@ -139,6 +139,18 @@ export function onVideo(graph, file, { start, duration }, tag) {
 }
 
 /**
+ * O fluxo guardado no Histórico, para abrir nos nós: o vídeo inteiro de uma vez, com o som (o de uma parte daria só o começo).
+ * shortcut: sem dividir em partes, um vídeo longo ocupa muita memória se for rodado nos nós.
+ * @param {Prompt} graph @param {string} file @returns {Prompt}
+ */
+export function wholeVideo(graph, file) {
+  const out = onVideo(graph, file, { start: 0, duration: 0 }, '')
+  out.made.inputs.audio = ['in', 1]
+  out.save.inputs.filename_prefix = 'Frames_upscaled'
+  return out
+}
+
+/**
  * As partes juntas, na ordem, com o som do original, cortado no fim da imagem.
  * @param {string[]} parts @param {string | null} sound o vídeo original, quando tem som @param {number} seconds @returns {Prompt}
  */
