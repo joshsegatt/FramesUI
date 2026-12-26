@@ -1,0 +1,24 @@
+name: Suggest an extension
+description: A node pack you would like to see in the reviewed list.
+labels: [enhancement]
+body:
+  - type: input
+    id: repo
+    attributes:
+      label: Repository
+      placeholder: https://github.com/author/ComfyUI-NodePack
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What do you use it for?
+      description: Which nodes, and in which workflows. A link to a workflow that needs it helps.
+    validations:
+      required: true
+  - type: input
+    id: license
+    attributes:
+      label: License
+      description: Only node packs with an open source license can enter the list.
+      placeholder: GPL-3.0

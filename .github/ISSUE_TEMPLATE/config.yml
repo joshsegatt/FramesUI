@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea
+    url: https://github.com/joshsegatt/FramesUI/discussions
+    about: Ask how to do something, suggest a feature or show what you made.
+  - name: Guide and troubleshooting
+    url: https://joshsegatt.github.io/FramesUI/guide/troubleshooting
+    about: The most common messages and what to do about each one.

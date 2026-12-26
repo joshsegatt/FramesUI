@@ -1,0 +1,27 @@
+name: Something does not work
+description: An error, a screen that breaks or a result that is clearly wrong.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect? A screenshot helps a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How do we make it happen again?
+      placeholder: |
+        1. Open the Image tab
+        2. Choose Z-Image Turbo
+        3. Click Generate
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: In Settings, click Copy diagnostics and paste it here. It has the versions, your card and the latest errors, without your name or folder. Read it before sending. If the app does not open, write the FramesUI version, your system and your graphics card.
+      render: text
