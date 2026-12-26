@@ -50,6 +50,7 @@ export function mp4Info(bytes) {
       ;[width, height] = [v.getUint32(tkhd.to - 8) / 65536, v.getUint32(tkhd.to - 4) / 65536].map(Math.round)
       if (v.getInt32(m + 4) !== 0) [width, height] = [height, width]
       // stts: quantos quadros de cada duração. A soma é o total.
+      /** @type {{ from: number, to: number } | undefined} */
       let at = mdia
       for (const type of ['minf', 'stbl', 'stts']) at = at && [...boxes(v, at.from, at.to)].find(x => x.type === type)
       if (at) for (let i = at.from + 8; i + 8 <= at.to; i += 8) frames += v.getUint32(i)
