@@ -1319,8 +1319,6 @@ export function App() {
         <RelightMenu
           key={`relight-${'file' in from ? from.file : from.url}`}
           id="relight"
-          width={from.width}
-          height={from.height}
           info={editor}
           download={modelDl[editor.template]}
           onDownload={() => window.api.download(editor.template, true).catch(err => setError(message(err)))}

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { graphInFile, withTextOf } from '../src/engine/history.mjs'
-import { carryLight } from '../src/engine/relight.mjs'
+import { carryLight, relightPrompt } from '../src/engine/relight.mjs'
 
 /** Imagem de 4 bytes por pixel. @param {number} width @param {number} height @param {(x: number, y: number) => number} value */
 const pic = (width, height, value) => ({ width, height, data: Uint8Array.from({ length: width * height * 4 }, (_, i) => (i % 4 === 3 ? 255 : value((i >> 2) % width, Math.floor((i >> 2) / width)))) })
@@ -54,4 +54,10 @@ test('o resultado regravado guarda o pedido ao motor', () => {
   assert.deepEqual(graphInFile(made), graph)
   assert.equal(made.toString('latin1').split('IDAT').length, 2)
   assert.ok(made.includes('grande'))
+})
+
+test('a foto maior que o resultado volta do motor junto com ele', () => {
+  const ask = (/** @type {number} */ width, /** @type {number} */ height) => relightPrompt({ image: 'a.png', encoder: 'e', light: 'night', text: '', seed: 1, width, height })
+  assert.deepEqual(ask(4000, 3000).before.inputs.images, ['in', 0])
+  assert.equal(ask(1024, 1024).before, undefined)
 })

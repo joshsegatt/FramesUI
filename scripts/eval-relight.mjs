@@ -138,7 +138,7 @@ const rows = []
 try {
   const known = engine && (await (await fetch(`${engine.url}/object_info`)).json())
   const shoot = async (/** @type {import('../src/renderer/flow/graph.mjs').Prompt} */ graph) => {
-    const got = (await runGraph(/** @type {any} */ (engine).url, graph)).find(o => /\.png$/i.test(o.filename))
+    const got = (await runGraph(/** @type {any} */ (engine).url, graph)).find(o => o.type === 'output' && /\.png$/i.test(o.filename))
     if (!got) throw new Error('No image')
     rmSync(path.join(data, 'output', got.filename), { force: true, maxRetries: 10, retryDelay: 200 })
     return got.bytes

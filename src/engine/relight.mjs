@@ -4,7 +4,7 @@
 // rosto, os mesmos objetos e o mesmo enquadramento, mudando só luz, sombra e reflexo. O fluxo pronto do motor para isso é o Qwen Image
 // Edit 2509 com LoRA, 31,7 GB.
 
-import { editPlan, editPrompt } from './edit.mjs'
+import { editPlan, editPrompt, shrinks } from './edit.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
 
@@ -32,9 +32,12 @@ export const LIGHT_FROM = /** @type {const} */ (['left', 'right', 'top', 'front'
  */
 export function relightPrompt({ image, encoder, light, text, seed, width, height, from = null }) {
   const how = (light ? LIGHTS[light] : text.trim().replace(/[.\s]+$/, '')) || LIGHTS.studio
-  const graph = editPrompt({ image, mask: null, room: null, encoder, text: how, seed, plan: editPlan(width, height, null) })
+  const plan = editPlan(width, height, null)
+  const graph = editPrompt({ image, mask: null, room: null, encoder, text: how, seed, plan })
   graph.text.inputs.text = `Relight this photo with ${how}. Keep everything else identical: the same subjects, faces, poses, objects, materials, composition and camera angle. Change only the lighting, shadows and reflections.${from ? ` The main light comes from ${from === 'behind' ? 'behind the subject' : from === 'front' ? 'the front' : from === 'top' ? 'above' : `the ${from}`}.` : ''}`
-  delete graph.before
+  // Foto maior que o resultado: volta inteira, aberta e de pé como o motor a viu, para carryLight.
+  if (shrinks(width, height, plan)) graph.before.inputs.images = ['in', 0]
+  else delete graph.before
   graph.after = { class_type: 'SaveImage', inputs: { images: ['decode', 0], filename_prefix: 'Frames_light' } }
   return graph
 }
