@@ -312,6 +312,12 @@ test('histórico na memória: mesmo arquivo, cópias, mudança por fora e a cóp
   // Um pedido novo no mesmo item entra no lugar do antigo.
   saveEntries(file, out, [{ ...read()[0], graph: { 2: {} } }])
   assert.deepEqual(disk()[0].graph, { 2: {} })
+  // A cópia de segurança que não dá para gravar não impede o resultado novo de ser guardado.
+  const other = path.join(dir, 'o.json')
+  writeFileSync(other, JSON.stringify([a]))
+  mkdirSync(`${other}.bak`)
+  saveEntries(other, out, [{ file: 'b.png', at: 3 }, ...readEntries(other, out)])
+  assert.equal(JSON.parse(readFileSync(other, 'utf8')).length, 2)
   // Gravação que falha: a memória não fica à frente do disco.
   assert.throws(() => writeEntries(path.join(dir, 'nao', 'h.json'), [a]))
   assert.deepEqual(readEntries(path.join(dir, 'nao', 'h.json'), out), [])

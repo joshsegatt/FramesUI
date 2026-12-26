@@ -119,7 +119,11 @@ const copied = new Set()
 /** @param {string} file @param {Entry[]} list */
 export function writeEntries(file, list) {
   // Antes da primeira gravação de cada abertura, o arquivo de antes fica ao lado (só se ele está inteiro: a lista dele é a da memória).
-  if (!copied.has(file) && cache.has(file) && cache.get(file)?.stamp === stampOf(file)) copyFileSync(file, `${file}.bak`)
+  if (!copied.has(file) && cache.has(file) && cache.get(file)?.stamp === stampOf(file)) {
+    try {
+      copyFileSync(file, `${file}.bak`)
+    } catch {} // presa por outro programa: guardar o resultado novo importa mais
+  }
   copied.add(file)
   const packed = list.map(pack)
   cache.delete(file)
