@@ -34,6 +34,7 @@ import {
   ArrowRight,
   Plus,
   WarningCircle,
+  LinkIcon,
 } from '@phosphor-icons/react'
 import analogico from './assets/styles/analogico.jpg'
 import anime from './assets/styles/anime.jpg'
@@ -82,7 +83,8 @@ import { AgentChat, keptTurns, liveTurns, restoreTurns, type AgentTurn } from '.
 import { BackdropMenu, ExpandIcon, ExpandMenu, ExtendMenu, openMenu, RelightIcon, RelightMenu } from './Retouch'
 import { changedView } from './changed'
 import { AgentAsks } from './Agents'
-import { ConfirmHost } from './Confirm'
+import { confirmDelete, ConfirmHost } from './Confirm'
+import { recipeLink, type Recipe } from '../engine/recipe.mjs'
 import { Settings } from './Settings'
 import { FileButton } from './FileButton'
 import { Loras } from './Loras'
@@ -212,6 +214,7 @@ const icons = {
   play: Play,
   stop: Stop,
   copy: Copy,
+  link: LinkIcon,
   seed: Hash,
   dice: DiceFive,
   check: Check,
@@ -511,6 +514,7 @@ export function App() {
   const versions = useMemo(() => (current && !isVideo ? versionsOf(history, current.file) : null), [current, isVideo, history])
   // Imagem parada: as ferramentas de imagem (Editar, Ampliar, Remover fundo, Referência, Copiar) não valem para vídeo nem GIF.
   const still = !!current && current.kind !== 'video' && current.tool !== 'loop'
+  const link = recipeLink(current)
   // Trocou o resultado na tela: a confirmação de excluir era do anterior.
   useEffect(() => {
     setConfirmTrash(false)
@@ -572,6 +576,15 @@ export function App() {
       .catch(err => setBootError(message(err)))
   }
 
+  // "Abrir no FramesUI": a receita que chegou por um link espera a lista de modelos e o sim da pessoa.
+  const [arrived, setArrived] = useState<{ recipe: Recipe | null } | null>(null)
+  const takeRecipe = () => void window.api.takeRecipe().then(got => got && setArrived(got)).catch(() => {})
+  useEffect(() => {
+    if (!arrived || !imageModels.length) return
+    setArrived(null)
+    void openRecipe(arrived.recipe)
+  }, [arrived, imageModels])
+
   useEffect(() => {
     const off = [
       window.api.onPhase(setPhase),
@@ -586,7 +599,9 @@ export function App() {
       window.api.onHistoryAdded(addSaved),
       window.api.onCloud(ev => 'error' in ev && setAlarm(ev.error)),
       window.api.onOpen(e => openRef.current(e)),
+      window.api.onRecipe(takeRecipe),
     ]
+    takeRecipe() // o link que abriu o app
     window.api.updateState().then(u => u && setUpdate(u)).catch(() => {})
     start()
     window.api.history().then(setHistory)
@@ -1344,7 +1359,7 @@ export function App() {
   }
 
   // Devolve à tela todas as configurações de um resultado (inclusive a seed que saiu).
-  function useSettings(entry: Entry) {
+  function useSettings(entry: Pick<Entry, 'prompt' | 'seed' | 'params' | 'startImage'>, now = translate) {
     const p: SavedParams | undefined = entry.params
     setSeed(String(entry.seed))
     // As fotos de antes saem: um resultado sem referências volta a gerar com o modelo dele, e um com referências traz as suas.
@@ -1391,12 +1406,12 @@ export function App() {
       putLoras(r.template ? TPL + r.template : r.model, r.loras ?? (r.lora ? [r.lora] : []))
       // A chave Melhorar o prompt volta como estava no resultado: sem ela, o mesmo seed sai com outro texto.
       const enhance = savedEnhance(r)
-      if (enhance !== null && enhance !== translate.enhance) {
+      if (enhance !== null && enhance !== now.enhance) {
         setTranslate(t => ({ ...t, enhance }))
         window.api.setEnhance(enhance).catch(err => setError(message(err)))
       }
       // Melhor resultado também: com ele, a mesma seed dá as mesmas opções e a mesma escolhida.
-      if (!!r.best !== translate.best && translate.sees) {
+      if (!!r.best !== now.best && now.sees) {
         const best = !!r.best
         setTranslate(t => ({ ...t, best }))
         window.api.setBest(best).catch(err => setError(message(err)))
@@ -1413,6 +1428,44 @@ export function App() {
       setStartImage(entry.startImage ? { url: `frames://input/${encodeURIComponent(entry.startImage)}`, bytes: null, name: entry.startImage } : null)
       if (view !== 'video') go('video')
     }
+  }
+
+  async function openRecipe(r: Recipe | null) {
+    if (!r) return setAlarm(tr('FramesUI could not read this link.'))
+    // A mesma família em outra versão (inteira ou compacta, pela placa) serve.
+    const found = imageModels.find(t => t.name === r.template) ?? imageModels.find(t => t.name === `${r.template}_int8` || `${t.name}_int8` === r.template)
+    if (!found) return setAlarm(tr('This image was made with a model that is not in this version of FramesUI: {0}.', r.template))
+    const yes = await confirmDelete({
+      title: tr('Use the settings from this link?'),
+      text: [
+        r.prompt.length > 400 ? `${r.prompt.slice(0, 400)}…` : r.prompt,
+        `${found.title} · ${r.format} · seed ${r.seed}`,
+        tr('They replace what is in the Image tab. Nothing is generated until you click Generate.'),
+      ],
+      action: tr('Use settings'),
+      safe: true,
+    })
+    if (!yes) return
+    // O link que abriu o app chega antes das chaves guardadas: sem as de agora, Melhorar o prompt e Melhor resultado ficariam ligados.
+    const now = await window.api.translator().catch(() => translate)
+    setTranslate(now)
+    const { prompt, style, seed, ...request } = r
+    useSettings({
+      prompt,
+      seed,
+      params: { kind: 'image', request: { ...request, model: '', template: found.name, seed, prompt, loras: [], enhance: false, best: false }, ui: { prompt, style } },
+    }, now)
+  }
+
+  function copyLink(link: string) {
+    if (link === 'long') return setAlarm(tr('This description is too long to fit in a link.'))
+    window.api.copyText(link).then(
+      () => {
+        setToast(tr('Link copied. Whoever opens it sees the description.'))
+        setTimeout(() => setToast(''), 3500)
+      },
+      err => setAlarm(message(err)),
+    )
   }
 
   // Leva o fluxo exato de um resultado para o editor de nós.
@@ -3340,6 +3393,7 @@ export function App() {
                             !current.tool && { label: tr('Use settings'), icon: icons.seed, act: () => useSettings(current) },
                             { label: tr('Open in Workflow'), icon: icons.flow, act: () => openInFlow(current) },
                             still && { label: copied ? tr('Image copied') : tr('Copy image'), icon: copied ? icons.check : icons.copy, act: () => copy(current.file) },
+                            link && { label: tr('Copy link'), icon: icons.link, act: () => copyLink(link) },
                             { label: tr('Show in folder'), icon: icons.folder, act: () => window.api.reveal(current.file) },
                             { label: tr('Delete'), icon: icons.trash, act: () => (setError(''), setConfirmTrash(true)), danger: true },
                           ]

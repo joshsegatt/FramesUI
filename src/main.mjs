@@ -74,10 +74,23 @@ import { mcpHost } from './engine/mcphost.mjs'
 import { agentHost } from './engine/agenthost.mjs'
 import { makeBackup, readBackup, restoreBackup } from './engine/backup.mjs'
 import { restoreFiles } from './engine/recycle.mjs'
+import { linkIn, readRecipe, SCHEME } from './engine/recipe.mjs'
 
 // Um Frames só: dois abertos seriam dois motores disputando a placa e o mesmo histórico. O segundo traz a janela do primeiro e sai.
 if (!app.requestSingleInstanceLock()) app.exit(0)
-app.on('second-instance', () => showWindow())
+app.on('second-instance', (_e, argv) => {
+  const link = linkIn(argv)
+  if (link) takeLink(link)
+  showWindow()
+})
+
+// "Abrir no FramesUI" (recipe.mjs): o link que chegou espera aqui até a tela buscar, porque ele pode ser o que abriu o app.
+/** @type {{ recipe: import('./engine/recipe.mjs').Recipe | null } | null} */
+let opened = null
+const takeLink = (/** @type {string} */ link) => {
+  opened = { recipe: readRecipe(link) }
+  if (win && !win.isDestroyed()) win.webContents.send('frames:recipe')
+}
 
 const dir = import.meta.dirname
 const BG = '#0b0b0d'
@@ -4860,6 +4873,13 @@ action('frames:models-folder', { name: 'models.folder', description: 'Open the c
   await shell.openPath(folder)
 })
 
+// A receita que chegou por um link (recipe.mjs), entregue uma vez só.
+action('frames:recipe-take', { name: 'app.recipe', description: 'The recipe that arrived by link, once.', risk: 'read', ui: true, input: obj() }, () => {
+  const got = opened
+  opened = null
+  return got
+})
+
 // Copiar texto da tela (o trecho de ligar um agente): a página não tem permissão de área de transferência, então copia daqui.
 action('frames:copy-text', { name: 'app.copy', description: 'Copy text to the clipboard.', risk: 'read', ui: true, args: ['text'], input: obj({ text: str(20_000) }, ['text']) }, ({ text }) => {
   clipboard.writeText(text)
@@ -4902,6 +4922,10 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'frames', privileges: { standard
 
 app.whenReady().then(async () => {
   applyLang(process.env.FRAMES_LANG || readSettings().lang)
+  // Só o app instalado responde por framesui://. O "--" impede que o link vire opção do programa. No Linux quem registra é o .deb.
+  if (app.isPackaged && process.platform === 'win32') app.setAsDefaultProtocolClient(SCHEME, process.execPath, ['--'])
+  const link = linkIn(process.argv)
+  if (link) takeLink(link)
   // O Windows só mostra aviso de programa que ele reconhece: o atalho do instalador (appId) ou, no código, o próprio Electron.
   if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? 'app.frames.desktop' : process.execPath)
   // Até a 0.3.0 o histórico guardava só 500: traz de volta o que saiu da tela e continua na pasta.

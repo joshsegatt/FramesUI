@@ -2172,5 +2172,12 @@
   "{0} controls that skip or mute other nodes were left out; those nodes stay as they were saved.": {
     "one": "{0} controle que pula ou silencia outros nós ficou de fora; esses nós continuam como foram salvos.",
     "other": "{0} controles que pulam ou silenciam outros nós ficaram de fora; esses nós continuam como foram salvos."
-  }
+  },
+  "Copy link": "Copiar link",
+  "FramesUI could not read this link.": "O FramesUI não conseguiu ler este link.",
+  "This image was made with a model that is not in this version of FramesUI: {0}.": "Esta imagem foi feita com um modelo que não está nesta versão do FramesUI: {0}.",
+  "Use the settings from this link?": "Usar os ajustes deste link?",
+  "They replace what is in the Image tab. Nothing is generated until you click Generate.": "Eles trocam o que está na aba Imagem. Nada é gerado até você clicar em Gerar.",
+  "This description is too long to fit in a link.": "Esta descrição é comprida demais para caber num link.",
+  "Link copied. Whoever opens it sees the description.": "Link copiado. Quem abrir vê a descrição."
 }

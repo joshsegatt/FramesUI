@@ -2172,5 +2172,12 @@
   "{0} controls that skip or mute other nodes were left out; those nodes stay as they were saved.": {
     "one": "{0} Steuerung, die andere Knoten überspringt oder stummschaltet, wurde weggelassen; diese Knoten bleiben wie gespeichert.",
     "other": "{0} Steuerungen, die andere Knoten überspringen oder stummschalten, wurden weggelassen; diese Knoten bleiben wie gespeichert."
-  }
+  },
+  "Copy link": "Link kopieren",
+  "FramesUI could not read this link.": "FramesUI konnte diesen Link nicht lesen.",
+  "This image was made with a model that is not in this version of FramesUI: {0}.": "Dieses Bild wurde mit einem Modell erstellt, das es in dieser FramesUI-Version nicht gibt: {0}.",
+  "Use the settings from this link?": "Einstellungen aus diesem Link verwenden?",
+  "They replace what is in the Image tab. Nothing is generated until you click Generate.": "Sie ersetzen den Inhalt des Tabs Bild. Es wird nichts erzeugt, bis du auf Generieren klickst.",
+  "This description is too long to fit in a link.": "Diese Beschreibung ist zu lang für einen Link.",
+  "Link copied. Whoever opens it sees the description.": "Link kopiert. Wer ihn öffnet, sieht die Beschreibung."
 }
