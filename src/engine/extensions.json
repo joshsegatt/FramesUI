@@ -418,7 +418,8 @@
     "title": "Detail Daemon",
     "description": "More or less fine detail in the image, by changing how much noise the model sees at each step. For workflows with a custom sampler (SamplerCustomAdvanced).",
     "notes": [
-      "The curve you drag in Detail Daemon Sampler GUI doesn't show here: its fields work, and Detail Daemon Graph Sigmas draws the curve when you run."
+      "The curve you drag in Detail Daemon Sampler GUI doesn't show here: its fields work, and Detail Daemon Graph Sigmas draws the curve when you run.",
+      "It also redraws parts of the image, such as clothes and the background. With Z-Image Turbo, an amount of 0.5 is already strong."
     ],
     "bytes": 285903,
     "digest": "sha256:68b0c46cac10f7a2d686faf77356df5ff1c5b3206e4e5fd055e681e1a22a3259",

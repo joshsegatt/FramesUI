@@ -144,6 +144,7 @@
   "Redoes only the masked part: crops around the mask at the size you choose, and puts the result back without touching the rest of the image.": "マスクした部分だけを作り直します。選んだサイズでマスクの周りを切り抜き、画像のほかの部分を変えずに結果を元の位置へ戻します。",
   "More or less fine detail in the image, by changing how much noise the model sees at each step. For workflows with a custom sampler (SamplerCustomAdvanced).": "各ステップでモデルが見るノイズの量を変えて、画像の細かなディテールを増減します。カスタムサンプラー（SamplerCustomAdvanced）を使うワークフロー向けです。",
   "The curve you drag in Detail Daemon Sampler GUI doesn't show here: its fields work, and Detail Daemon Graph Sigmas draws the curve when you run.": "Detail Daemon Sampler GUI のドラッグできる曲線はここには表示されません。入力欄は使え、曲線は実行時に Detail Daemon Graph Sigmas が描きます。",
+  "It also redraws parts of the image, such as clothes and the background. With Z-Image Turbo, an amount of 0.5 is already strong.": "服や背景など、画像の一部も描き直されます。Z-Image Turbo では、0.5 でも十分に強く効きます。",
   "The result shows up here after you run.": "実行すると、ここに結果が表示されます。",
   "Use as first frame": "最初のフレームに使う",
   "Save last frame": "最後のフレームを保存",

@@ -144,6 +144,7 @@
   "Redoes only the masked part: crops around the mask at the size you choose, and puts the result back without touching the rest of the image.": "Rehace solo la parte enmascarada: recorta alrededor de la máscara al tamaño que elijas y devuelve el resultado a su sitio sin tocar el resto de la imagen.",
   "More or less fine detail in the image, by changing how much noise the model sees at each step. For workflows with a custom sampler (SamplerCustomAdvanced).": "Más o menos detalle fino en la imagen, cambiando cuánto ruido ve el modelo en cada paso. Para flujos con un muestreador personalizado (SamplerCustomAdvanced).",
   "The curve you drag in Detail Daemon Sampler GUI doesn't show here: its fields work, and Detail Daemon Graph Sigmas draws the curve when you run.": "La curva que se arrastra en Detail Daemon Sampler GUI no aparece aquí: sus campos funcionan, y Detail Daemon Graph Sigmas dibuja la curva al ejecutar.",
+  "It also redraws parts of the image, such as clothes and the background. With Z-Image Turbo, an amount of 0.5 is already strong.": "También vuelve a dibujar partes de la imagen, como la ropa y el fondo. Con Z-Image Turbo, una cantidad de 0.5 ya es fuerte.",
   "The result shows up here after you run.": "El resultado aparece aquí después de ejecutar.",
   "Use as first frame": "Usar como primer fotograma",
   "Save last frame": "Guardar último fotograma",
