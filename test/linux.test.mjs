@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { shShim } from '../src/cli/args.mjs'
 import { diskOf, linuxGpus, torchArgs, uvPackage } from '../src/engine/install.mjs'
 import { pipeName } from '../src/mcp/link.mjs'
-import { torchIsCpu } from '../src/engine/run.mjs'
+import { sitePackages, torchIsCpu } from '../src/engine/run.mjs'
 
 test('Linux: placas pelo nvidia-smi, pelo rocminfo (só Radeon) e pelo lspci, sem repetir', () => {
   assert.deepEqual(linuxGpus('NVIDIA GeForce RTX 5070 Ti\n', '', ''), ['NVIDIA GeForce RTX 5070 Ti'])
@@ -64,4 +64,20 @@ test('PyTorch do processador liga o motor com --cpu; com CUDA ou ROCm, não', ()
   assert.equal(torchIsCpu(cpu), true)
   assert.equal(torchIsCpu("cuda: Optional[str] = '13.0'\nhip: Optional[str] = None\nxpu: Optional[str] = None\n"), false)
   assert.equal(torchIsCpu("cuda: Optional[str] = None\nhip: Optional[str] = '7.15.26333'\nxpu: Optional[str] = None\n"), false)
+})
+
+test('bibliotecas do motor: lib/python3.x no Linux e Lib no Windows; vazio antes de instalar', () => {
+  const engine = mkdtempSync(path.join(os.tmpdir(), 'frames-site-'))
+  try {
+    assert.deepEqual(sitePackages(engine, 'linux'), [])
+    assert.deepEqual(sitePackages(engine, 'win32'), [])
+    const linux = path.join(engine, '.venv', 'lib', 'python3.13', 'site-packages')
+    mkdirSync(linux, { recursive: true })
+    assert.deepEqual(sitePackages(engine, 'linux'), [linux])
+    const win = path.join(engine, '.venv', 'Lib', 'site-packages')
+    mkdirSync(win, { recursive: true })
+    assert.deepEqual(sitePackages(engine, 'win32'), [win])
+  } finally {
+    rmSync(engine, { recursive: true, force: true })
+  }
 })

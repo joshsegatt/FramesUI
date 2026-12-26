@@ -239,3 +239,10 @@ test('uma linha estragada no meio do histórico não leva as outras, e o arquivo
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('GIF do Video Combine: o tamanho sai do cabeçalho do arquivo', async () => {
+  const { entryFromGraph } = await import('../src/engine/history.mjs')
+  const bytes = Buffer.from('474946383961400190000000', 'hex') // GIF89a, 320 x 144
+  const e = entryFromGraph({ file: 'Frames_00001.gif', bytes, graph: {}, seconds: 1, at: 1, untitled: 'Workflow' })
+  assert.deepEqual([e.width, e.height, e.kind], [320, 144, undefined])
+})

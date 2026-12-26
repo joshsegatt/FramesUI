@@ -466,6 +466,10 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   // Os modelos que planejam (Ajustes > Desempenho), para trocar aqui mesmo. A escolha, ou um que acabou de baixar, muda quem pensa.
   const models = useTextModels(setError)
   const thinks = models.info?.inUse.agent
+  const card = models.info?.vram ?? 0
+  // O melhor que cabe na placa primeiro; o que passa dela, no fim.
+  const thinkers = (models.info?.texts ?? []).filter(m => m.uses.includes('agent')).sort((a, b) => Number(card > 0 && card < a.minVram) - Number(card > 0 && card < b.minVram) || b.minVram - a.minVram)
+  const toGet = thinkers.find(m => !m.installed && m.download)
   useEffect(() => {
     window.api.agentInfo().then(setInfo, () => setInfo({ brain: null, sees: false, web: false }))
   }, [thinks])
@@ -1219,8 +1223,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
               <b>{tr('Who thinks for the Agent')}</b>
               {models.info && (
                 <div role="radiogroup" aria-label={tr('Who thinks for the Agent')}>
-                  {/* O melhor que cabe na placa primeiro; o que passa dela, no fim. */}
-                  {[null, ...models.info.texts.filter(m => m.uses.includes('agent')).sort((a, b) => Number(models.info!.vram > 0 && models.info!.vram < a.minVram) - Number(models.info!.vram > 0 && models.info!.vram < b.minVram) || b.minVram - a.minVram)].map(m => {
+                  {[null, ...thinkers].map(m => {
                     const id = m?.id ?? 'auto'
                     const words = (
                       <span>
@@ -1301,6 +1304,16 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
             <h2>{open ? tr('What should we do with this image?') : tr('What shall we create?')}</h2>
             <p>{tr('I’m Cue. Describe the idea and I’ll prepare a plan for your approval.')}</p>
             {composer}
+            {/* Sem nenhum modelo de texto o Cue não pensa: o que falta fica aqui, e não só no menu. */}
+            {info && !info.brain && toGet && (
+              <div className="agent-get agent-need" data-brain={toGet.id}>
+                <span>
+                  <b>{tr('Cue needs a model to think')}</b>
+                  <small>{tr('It is downloaded once and works on this computer: {0}, {1}.', toGet.label, gbs(toGet.size))}</small>
+                </span>
+                <GetModel name={toGet.download!} label={toGet.label} models={models} />
+              </div>
+            )}
             {open ? (
               <ul className="agent-suggestions" data-open="">
                 {SUGGESTIONS.map(s => (

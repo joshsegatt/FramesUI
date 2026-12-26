@@ -2122,5 +2122,7 @@
   "Finding the right packages for {0}": "Die passenden Pakete für die {0} werden gesucht",
   "Writing to the disk: {0}": "Wird auf die Festplatte geschrieben: {0}",
   "{0} of {1} MB": "{0} von {1} MB",
-  "The engine is on": "Die Engine läuft"
+  "The engine is on": "Die Engine läuft",
+  "Cue needs a model to think": "Cue braucht ein Modell zum Denken",
+  "It is downloaded once and works on this computer: {0}, {1}.": "Es wird einmal heruntergeladen und läuft auf diesem Computer: {0}, {1}."
 }

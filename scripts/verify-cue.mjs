@@ -95,8 +95,9 @@ try {
   await language('pt-BR')
   await waitFor('app aberto', `!!document.querySelector('.nav-item:has([data-icon=agent])')`, 60)
   await nav('agent')
-  await waitFor('Cue na tela', `document.querySelector('.agent-empty .cue canvas')?.dataset.ready !== undefined`, 15)
+  await waitFor('Cue na tela', `document.querySelector('.agent-empty .cue canvas')?.dataset.ready !== undefined`, 90) // o motor ainda pode estar ligando (na AMD, uns 20 s)
   await waitFor('ele acena e descansa', `document.querySelector('.agent-empty .cue canvas').dataset.act === 'parado'`, 12)
+  check(await js(`document.querySelector('.agent-need button')?.textContent.trim().length > 0`), 'sem modelo de texto, a tela vazia oferece baixar um')
   const at = await cueBox('.agent-empty .cue')
   const face = { x: at.x + at.w * 0.3, y: at.y + at.h * 0.08, w: at.w * 0.4, h: at.h * 0.6 }
   const looks = []
@@ -205,7 +206,7 @@ try {
     if (lang === 'de' || lang === 'ja') await app.shot(`cue-video-${lang}`)
     await nav('agent')
     await waitFor('Cue', `document.querySelector('.agent-empty .cue canvas')?.dataset.ready !== undefined`, 15)
-    const worse = await cut('.agent-empty h2, .agent-empty > p, .agent-empty button')
+    const worse = await cut('.agent-empty h2, .agent-empty > p, .agent-empty button, .agent-need b, .agent-need small')
     await sleep(700)
     const whole = await js(`(() => { const c = document.querySelector('.agent-empty .cue').getBoundingClientRect(), l = document.querySelector('.agent-log').getBoundingClientRect(); return { above: Math.round(c.top - l.top), rolled: document.querySelector('.agent-log').scrollTop } })()`)
     check((await js(boxed)) && !worse.length && whole.above >= 0 && !whole.rolled, `${lang}: nada cortado no Agente, e o Cue inteiro`, worse.join(' | ') + JSON.stringify(whole))

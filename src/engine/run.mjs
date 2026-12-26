@@ -59,14 +59,22 @@ export function simulatedCard(realGb, env) {
 }
 
 /**
+ * As pastas de bibliotecas do Python do motor: `Lib/site-packages` no Windows, `lib/python3.x/site-packages` no Linux.
+ * Vazia enquanto o motor não foi instalado (no Linux, a versão no caminho só existe depois). @param {string} engine @param {NodeJS.Platform} [platform]
+ */
+export function sitePackages(engine, platform = process.platform) {
+  const lib = path.join(engine, '.venv', platform === 'win32' ? 'Lib' : 'lib')
+  const dirs = platform === 'win32' ? [lib] : (existsSync(lib) ? readdirSync(lib) : []).filter(d => d.startsWith('python')).map(d => path.join(lib, d))
+  return dirs.map(d => path.join(d, 'site-packages')).filter(d => existsSync(d))
+}
+
+/**
  * O PyTorch instalado é o do processador (sem CUDA, ROCm nem XPU)? Lido do torch/version.py da pasta do motor: sem placa
  * compatível ("Instalar mesmo assim"), o motor precisa do --cpu, ou para ao ligar procurando a placa.
  * @param {string} engine
  */
 export function cpuTorch(engine) {
-  const lib = path.join(engine, '.venv', process.platform === 'win32' ? 'Lib' : 'lib')
-  const site = process.platform === 'win32' ? [path.join(lib, 'site-packages')] : (existsSync(lib) ? readdirSync(lib) : []).filter(d => d.startsWith('python')).map(d => path.join(lib, d, 'site-packages'))
-  const file = site.map(d => path.join(d, 'torch', 'version.py')).find(f => existsSync(f))
+  const file = sitePackages(engine).map(d => path.join(d, 'torch', 'version.py')).find(f => existsSync(f))
   if (!file) return false
   return torchIsCpu(readFileSync(file, 'utf8'))
 }
