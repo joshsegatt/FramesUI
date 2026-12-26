@@ -1,6 +1,7 @@
 import { CheckIcon, MagnifyingGlassIcon, SlidersHorizontalIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState } from 'react'
 import { fitOf, gbs, type Fit } from './fit'
+import { limitOf } from '../engine/licenses.mjs'
 import { downloadText } from '../engine/speed.mjs'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { BootInfo, DownloadEvent, Template } from './frames'
@@ -28,8 +29,9 @@ const RANK = { ok: 1, slow: 2, no: 3 } as const
 // Famílias com versões GGUF menores (Flux, Qwen-Image, Wan): a extensão GGUF da lista carrega elas.
 const GGUF_FAMILY = /flux|qwen|wan2?[._-]?\d/i
 
-/** Objetivo, tamanho do download e se cabe na placa: a linha de dados do cartão. */
+/** Objetivo, tamanho do download, se cabe na placa e o que a licença limita: a linha de dados do cartão. */
 function Meta({ t, fit }: { t: Template; fit: Fit | null }) {
+  const limit = limitOf(t.models.map(m => m.name))
   return (
     <small className="tpl-meta">
       {tr(OBJECTIVE_NAME[t.objective])}
@@ -40,6 +42,12 @@ function Meta({ t, fit }: { t: Template; fit: Fit | null }) {
           <i className="tpl-fit" data-level={fit.level} title={fit.text}>
             {fit.short}
           </i>
+        </>
+      )}
+      {limit && (
+        <>
+          {' · '}
+          <span title={tr(limit.text)}>{tr(limit.short)}</span>
         </>
       )}
     </small>

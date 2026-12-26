@@ -455,6 +455,16 @@ function Computer({ boot, diagButton }: { boot: BootInfo; diagButton: ReactNode 
         <b>{tr('Something went wrong?')}</b>
         <small>{tr('Copies versions, card, disk and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.')}</small>
         {diagButton}
+        <b>{tr('About FramesUI')}</b>
+        <small>{tr('Free and open source software under the GPL-3.0 license. It comes without any warranty. Each model has its own license.')}</small>
+        <span className="set-buttons">
+          <button className="btn small" onClick={() => window.api.legal('license').catch(() => {})}>
+            {tr('License')}
+          </button>
+          <button className="btn small" onClick={() => window.api.legal('notices').catch(() => {})}>
+            {tr('Credits')}
+          </button>
+        </span>
       </div>
     </aside>
   )

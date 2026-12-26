@@ -29,4 +29,4 @@ Workflows that make audio, 3D or text, and those that take a video as input, do 
 
 ## Licenses
 
-Each model has its own license, and some do not allow commercial use. FramesUI shows a note on the models of the **Image** tab. For the others, check the model's page before using the result in paid work.
+Each model has its own license, and some do not allow commercial use. When a workflow uses one whose limits FramesUI knows, the card says so, and so does the workflow once it is open. No note does not mean it is free to use: check the model's page before using the result in paid work.

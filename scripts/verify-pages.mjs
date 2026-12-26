@@ -1,7 +1,7 @@
 // Prova das páginas no app real: cada uma abre no começo (a área de trabalho é uma só e guardava a rolagem da anterior), nenhuma
 // rola de lado, nenhum nome de modelo é espremido pelos selos e nada se bate (texto em cima de texto, atrás de outra peça, cortado, botão
 // em cima de botão: overlap.mjs), da janela mínima até a larga, nos 8 idiomas e com o nome de placa mais comprido que há. Pasta de dados à parte (<FRAMES_HOME>-pages, apagada no fim) com atalhos para o motor de reserva e os modelos; nada é gerado.
-// Uso: npm run verify:pages [-- --only templates]
+// Uso: npm run verify:pages [-- --only templates,models]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths, engineKind, framesHome } from '../src/engine/install.mjs'
@@ -45,9 +45,9 @@ try {
   if (icons.length < 12) throw new Error(`Faltam páginas na lateral: ${icons}`)
   // As páginas da lateral e as abas do topo.
   const all = [...icons.map((/** @type {string} */ i) => [i, `.nav-item:has([data-icon=${i}])`]), ...[0, 1, 2, 3].map(n => [`aba ${n}`, `.top [role=tab]:nth-of-type(${n + 1})`])]
-  // --only templates: só uma página, para repetir depressa o que falhou.
+  // --only templates,models: só essas páginas, para repetir depressa o que falhou.
   const pick = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : ''
-  const some = pick ? all.filter(([n]) => n === pick) : all
+  const some = pick ? all.filter(([n]) => pick.split(',').includes(n)) : all
   if (!some.length) throw new Error(`Não há página ${pick}`)
   const open = async (/** @type {string} */ sel) => {
     await js(`(() => { const b = document.querySelector(${JSON.stringify(sel)}); if (!b) throw new Error('Sumiu: ' + ${JSON.stringify(sel)}); b.click() })()`)
@@ -136,7 +136,7 @@ try {
     await js(`(() => { const s = document.querySelector('.field.lang select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '${lang}'); s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
     await waitFor(lang, `document.documentElement.lang === '${lang}'`, 20)
     await check(lang, some)
-    if (lang === 'pt-BR') for (const [name, sel] of [['modelos', '.nav-item:has([data-icon=models])'], ['estudio', '.top [role=tab]:nth-of-type(4)'], ['som', '.nav-item:has([data-icon=sound])']]) {
+    if (lang === 'pt-BR') for (const [name, sel] of [['modelos', '.nav-item:has([data-icon=models])'], ['estudio', '.top [role=tab]:nth-of-type(4)'], ['som', '.nav-item:has([data-icon=sound])'], ['ajustes', '.nav-item:has([data-icon=settings])'], ['fluxos', '.nav-item:has([data-icon=templates])']]) {
       await open(sel)
       await sleep(900)
       await shot(`paginas-${name}`)

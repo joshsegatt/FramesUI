@@ -2126,5 +2126,13 @@
   "Cue needs a model to think": "Cue necesita un modelo para pensar",
   "It is downloaded once and works on this computer: {0}, {1}.": "Se descarga una sola vez y funciona en este ordenador: {0}, {1}.",
   "Most used that fit this connection": "Más usados que encajan en esta conexión",
-  "How many times to run": "Cuántas veces ejecutar"
+  "How many times to run": "Cuántas veces ejecutar",
+  "Commercial use": "Uso comercial",
+  "Commercial use allowed": "Uso comercial permitido",
+  "Non-commercial": "No comercial",
+  "Commercial use with limits": "Uso comercial con límites",
+  "Commercial use allowed for those earning less than US$ 10 million a year": "Uso comercial permitido para quienes facturan menos de 10 millones de dólares al año",
+  "About FramesUI": "Acerca de FramesUI",
+  "Free and open source software under the GPL-3.0 license. It comes without any warranty. Each model has its own license.": "Software libre y de código abierto, con licencia GPL-3.0. Se ofrece sin ninguna garantía. Cada modelo tiene su propia licencia.",
+  "Credits": "Créditos"
 }

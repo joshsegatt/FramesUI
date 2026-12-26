@@ -78,3 +78,9 @@ Put it in the folder of its type, inside `data\models`:
 ::: warning Only use files you trust
 Prefer `.safetensors`. Older formats, such as `.ckpt` and `.pt`, can carry code.
 :::
+
+## Can I sell what I make?
+
+It depends on the model. Next to the name, the page says **Commercial use**, **Commercial use with limits** or **Non-commercial**; hover over it to read the condition. LTX-2.3, for example, is free for those earning less than US$ 10 million a year.
+
+The label comes from the file name and from what the maker's page said when we read it. A model without a label is one we have not read: check its page before using the result in paid work.

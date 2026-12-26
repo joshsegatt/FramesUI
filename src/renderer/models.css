@@ -140,6 +140,12 @@
   box-shadow: inset 0 0 0 1px var(--divider);
   color: var(--text);
 }
+.seal[data-kind='license'] {
+  background: none;
+  padding-inline: 0;
+  color: var(--text-2);
+  font-weight: 500;
+}
 .model-info small {
   overflow: hidden;
   color: var(--text-2);
