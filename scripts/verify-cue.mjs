@@ -95,7 +95,7 @@ try {
   await language('pt-BR')
   await waitFor('app aberto', `!!document.querySelector('.nav-item:has([data-icon=agent])')`, 60)
   await nav('agent')
-  await waitFor('Cue na tela', `document.querySelector('.agent-empty .cue canvas')?.dataset.ready !== undefined`, 15)
+  await waitFor('Cue na tela', `document.querySelector('.agent-empty .cue canvas')?.dataset.ready !== undefined`, 90) // o motor ainda pode estar ligando (na AMD, uns 20 s)
   await waitFor('ele acena e descansa', `document.querySelector('.agent-empty .cue canvas').dataset.act === 'parado'`, 12)
   check(await js(`document.querySelector('.agent-need button')?.textContent.trim().length > 0`), 'sem modelo de texto, a tela vazia oferece baixar um')
   const at = await cueBox('.agent-empty .cue')
