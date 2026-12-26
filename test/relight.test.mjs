@@ -73,6 +73,14 @@ test('na imagem redesenhada, o grão que o modelo põe não esconde o desenho', 
   assert.equal(carryLight(photo, grainy((x, y) => 120 + 30 * Math.sin(x / 2.1 + 2) * Math.sin(y / 1.1)), true), null, 'outro desenho, com o mesmo grão')
 })
 
+test('na imagem redesenhada, a foto só de textura fina e fraca (areia, tecido) também recebe o detalhe', () => {
+  let s = 7
+  const sand = Array.from({ length: 192 * 96 }, () => 110 + ((s = (s * 1103515245 + 12345) % 2147483648) % 18))
+  const photo = pic(384, 192, (x, y) => sand[(y >> 1) * 192 + (x >> 1)] + ((x + y) % 2 ? 6 : -6))
+  assert.ok(carryLight(photo, pic(192, 96, (x, y) => sand[y * 192 + x]), true))
+  assert.equal(carryLight(photo, pic(192, 96, (x, y) => sand[(95 - y) * 192 + 191 - x]), true), null, 'outra textura')
+})
+
 test('o resultado regravado guarda o pedido ao motor', () => {
   const block = (/** @type {string} */ type, /** @type {string} */ text) => {
     const b = Buffer.alloc(12 + text.length)

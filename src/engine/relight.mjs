@@ -107,7 +107,9 @@ export function sameDrawing(was, now, w, h) {
     for (let y = -w; y <= w; y += w) sum += v[i + y - 1] + v[i + y] + v[i + y + 1]
     return v[i] - sum / 9
   }
-  let [kept, all] = [0, 0]
+  // Quadros de textura forte e fraca, e em quantos o desenho casa. Quem diz é a forte, que o grão não esconde; a foto que quase não a tem
+  // (areia, tecido, pele: menos de 2% dos quadros) vale pela fraca. Mais liso que isso não diz nada.
+  let [strong, strongKept, weak, weakKept, all] = [0, 0, 0, 0, 0]
   for (let by = 1; by + 16 < h; by += 16) for (let bx = 1; bx + 16 < w; bx += 16) {
     let [aa, bb, ab] = [0, 0, 0]
     for (let y = by; y < by + 16; y++) for (let x = bx; x < bx + 16; x++) {
@@ -116,11 +118,13 @@ export function sameDrawing(was, now, w, h) {
       bb += b * b
       ab += a * b
     }
-    if (aa / 256 < 4) continue // liso: não diz nada
     all++
-    if (ab > 0.5 * Math.sqrt(aa * bb)) kept++
+    const same = Number(ab > 0.5 * Math.sqrt(aa * bb))
+    if (aa / 256 >= 4) (strong++, (strongKept += same))
+    else if (aa / 256 >= 1 / 4) (weak++, (weakKept += same))
   }
-  return all ? kept / all : 0
+  if (strong > all / 50) return strongKept / strong
+  return strong + weak ? (strongKept + weakKept) / (strong + weak) : 0
 }
 /**
  * Abaixo disto a edição redesenhou a imagem (anime, aquarela, neve, chuva) e nenhum detalhe da foto volta: a textura dela aparecia por
