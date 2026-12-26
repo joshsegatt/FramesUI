@@ -6,6 +6,19 @@
 //   quadro para outro; pontilhado ordenado 4x4, que não "anda" entre quadros como o de difusão de erro; e LZW.
 //   No Frames Engine, o nó FramesSaveGIF faz o mesmo GIF, byte a byte, dentro do motor (gifNode): os quadros não saem como PNG.
 
+/**
+ * O último quadro de um vídeo do Histórico, no tamanho dele. Só os 2 segundos do fim são abertos: um filme inteiro na memória passa de
+ * 10 GB. Dois e não um porque o som pode ser um pouco mais longo que a imagem. O índice vai além do fim de propósito: o nó para no último.
+ * @param {string} file vídeo na pasta de saída do motor
+ */
+export const framePrompt = file => ({
+  video: { class_type: 'LoadVideo', inputs: { file: `${file} [output]` } },
+  tail: { class_type: 'Video Slice', inputs: { video: ['video', 0], start_time: -2, duration: 0, strict_duration: false } },
+  parts: { class_type: 'GetVideoComponents', inputs: { video: ['tail', 0] } },
+  last: { class_type: 'ImageFromBatch', inputs: { image: ['parts', 0], batch_index: 4095, length: 1 } },
+  save: { class_type: 'SaveImage', inputs: { images: ['last', 0], filename_prefix: 'Frames_frame' } },
+})
+
 export const LOOP_FORMATS = /** @type {const} */ (['gif', 'webp'])
 /** @typedef {typeof LOOP_FORMATS[number]} LoopFormat */
 // Lado maior de cada tamanho. Nunca maior que o vídeo.

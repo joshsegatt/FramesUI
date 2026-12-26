@@ -960,7 +960,7 @@ export function App() {
     const [first] = entries
     addSaved(entries)
     if (!awayRef.current[first.kind === 'video' ? 'video' : 'image']) transition(() => show(first))
-    setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'edit' ? tr('Done: image edited.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool === 'loop' ? tr('Done: animation ready.') : first.tool === 'expand' ? tr('Done: image expanded.') : first.tool === 'relight' ? tr('Done: light changed.') : first.tool === 'backdrop' ? tr('Done: new background.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
+    setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'edit' ? tr('Done: image edited.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool === 'loop' ? tr('Done: animation ready.') : first.tool === 'expand' ? tr('Done: image expanded.') : first.tool === 'relight' ? tr('Done: light changed.') : first.tool === 'backdrop' ? tr('Done: new background.') : first.tool === 'frame' ? tr('Done: last frame saved.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
   }
 
   // Agente de fora terminou: o resultado entra no histórico (Recentes), sem trocar o que está no palco; a falha fica com o agente.
@@ -983,6 +983,48 @@ export function App() {
       setError(message(err))
     } finally {
       leave(run)
+    }
+  }
+
+  // O último quadro é uma imagem: o resultado abre na aba Imagem, de onde ele começa outro vídeo.
+  async function saveLastFrame(from: Entry) {
+    const run = crypto.randomUUID()
+    setError('')
+    setAnnounce('')
+    enqueue(newRun(run, 'image', tr('Last frame: {0}', from.prompt), { title: tr('Saving the last frame'), image: from.startImage ? inputSrc(from.startImage) : '' }))
+    go('image')
+    try {
+      finish([await window.api.lastFrame(run, { file: from.file })])
+    } catch (err) {
+      setError(message(err))
+    } finally {
+      leave(run)
+    }
+  }
+  // Uma imagem do Histórico vira o primeiro quadro do próximo vídeo.
+  async function useAsStart(from: Entry) {
+    try {
+      let blob = await (await fetch(src(from))).blob()
+      // A ampliada passa do limite de envio, e o vídeo é bem menor que ela: vai reduzida.
+      const full = await createImageBitmap(blob)
+      const k = 2048 / Math.max(full.width, full.height)
+      if (k < 1) {
+        const c = new OffscreenCanvas(Math.round(full.width * k), Math.round(full.height * k))
+        const g = c.getContext('2d')!
+        g.imageSmoothingQuality = 'high'
+        g.drawImage(full, 0, 0, c.width, c.height)
+        blob = await c.convertToBlob({ type: 'image/png' })
+      }
+      full.close()
+      await pickStart(new File([blob], from.file, { type: blob.type }))
+      if (app?.app === 'video') closeApp()
+      setPhoto(null)
+      // Sem vídeo no palco e com os ajustes abertos: é lá que o primeiro quadro aparece.
+      setShown(now => ({ ...now, video: null }))
+      setTuning(true)
+      go('video')
+    } catch (err) {
+      setError(message(err))
     }
   }
 
@@ -3226,6 +3268,8 @@ export function App() {
                             cutter && still && current.tool !== 'cutout' && { label: tr('Remove background'), icon: icons.cutout, act: () => removeBackground(current) },
                             still && current.tool === 'cutout' && { label: tr('New background'), icon: icons.backdrop, act: () => openMenu('backdrop', moreButton.current) },
                             still && current.width > 0 && refs.length < MAX_REFS && { label: tr('Use as reference'), icon: icons.refs, act: () => useAsRef(current) },
+                            still && { label: tr('Use as first frame'), icon: icons.video, act: () => void useAsStart(current) },
+                            current.kind === 'video' && { label: tr('Save last frame'), icon: icons.image, act: () => void saveLastFrame(current) },
                             guideShown && still && current.width > 0 && { label: tr('Use as guide'), icon: icons.guide, act: () => useAsGuide(current) },
                             !current.tool && { label: tr('Use settings'), icon: icons.seed, act: () => useSettings(current) },
                             { label: tr('Open in Workflow'), icon: icons.flow, act: () => openInFlow(current) },

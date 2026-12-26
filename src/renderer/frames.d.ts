@@ -71,7 +71,7 @@ export interface Entry {
   /** Letra da música (kind audio). */
   lyrics?: string
   /** Feita por uma ferramenta a partir de startImage (não de um texto): sem variação nem configurações. */
-  tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop' | 'speak' | 'cloud' | 'photo'
+  tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop' | 'speak' | 'cloud' | 'photo' | 'frame'
   /** Modelo pago: quanto o OpenRouter cobrou, em dólares (null: ele não disse). */
   cost?: number | null
   /** Fundo novo de um recorte: cor, a foto desfocada ou uma cena descrita. */
@@ -837,6 +837,8 @@ declare global {
       /** Fundo novo atrás de um recorte do Histórico (Remover fundo). */
       backdrop(run: string, input: { file: string; kind: Backdrop; color?: string; text?: string } | { again: string }): Promise<Entry>
   reference(run: string, input: ReferenceParams): Promise<Entry[]>
+  /** O último quadro de um vídeo do Histórico, como imagem. */
+  lastFrame(run: string, input: { file: string }): Promise<Entry>
   loop(run: string, input: { file: string; format: 'gif' | 'webp'; size: 'small' | 'medium' | 'large' }): Promise<Entry>
   /** Carrossel: o plano do modelo local (src/engine/carousel.mjs). */
   carouselPlan(input: { brief: string; slides: number; format: CarouselFormat; anchors: RefKind[]; panorama?: boolean; template?: string }): Promise<CarouselPlan>
