@@ -2126,5 +2126,12 @@
   "First available": "最初に使えるもの",
   "{0} controls that skip or mute other nodes were left out; those nodes stay as they were saved.": {
     "other": "ほかのノードをスキップまたはミュートするコントロール {0} 個は省かれました。それらのノードは保存時の状態のままです。"
-  }
+  },
+  "Copy link": "リンクをコピー",
+  "FramesUI could not read this link.": "このリンクを読み取れませんでした。",
+  "This image was made with a model that is not in this version of FramesUI: {0}.": "この画像は、このバージョンの FramesUI にないモデルで作られています: {0}。",
+  "Use the settings from this link?": "このリンクの設定を使いますか？",
+  "They replace what is in the Image tab. Nothing is generated until you click Generate.": "「画像」タブの内容が置き換わります。「生成」を押すまで何も生成されません。",
+  "This description is too long to fit in a link.": "この説明は長すぎてリンクに入りません。",
+  "Link copied. Whoever opens it sees the description.": "リンクをコピーしました。開いた人には説明が見えます。"
 }

@@ -75,14 +75,14 @@ export async function connect(target) {
   return { cdp, js, shot, waitFor }
 }
 
-/** Liga o Frames (em português, que é o texto procurado pelas provas; FRAMES_LANG troca) e conecta na janela principal. close() fecha o app. @param {string[]} [more] mais opções do Electron */
-export async function launch(more = []) {
+/** Liga o Frames (em português, que é o texto procurado pelas provas; FRAMES_LANG troca) e conecta na janela principal. close() fecha o app. @param {string[]} [more] mais opções do Electron @param {string[]} [after] o que vai depois do app, como um link */
+export async function launch(more = [], after = []) {
   // O Windows marca a janela como escondida quando a tela apaga ou fica atrás de outra; aí o Chromium pausa
   // medições e animações e o editor não desenha as ligações. O teste não pode depender de alguém olhando a tela.
   const FLAGS = ['--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding', '--disable-background-timer-throttling']
   // FRAMES_APP: o executável do app empacotado (release/win-unpacked/FramesUI.exe), para provar o que vai no instalador.
   const [cmd, rest] = process.env.FRAMES_APP ? [process.env.FRAMES_APP, []] : [/** @type {any} */ (electron), ['.']]
-  const app = spawn(cmd, [`--remote-debugging-port=${PORT}`, PROFILE, ...more, ...FLAGS, ...rest], { stdio: 'ignore', env: { FRAMES_LANG: 'pt-BR', FRAMES_TEST_LIBRARY: path.join(os.tmpdir(), 'frames-prova-resultados'), ...process.env, FRAMES_TEST_VISIBLE: '1' } })
+  const app = spawn(cmd, [`--remote-debugging-port=${PORT}`, PROFILE, ...more, ...FLAGS, ...rest, ...after], { stdio: 'ignore', env: { FRAMES_LANG: 'pt-BR', FRAMES_TEST_LIBRARY: path.join(os.tmpdir(), 'frames-prova-resultados'), ...process.env, FRAMES_TEST_VISIBLE: '1' } })
   // Tela apagada deixa a página oculta e pausa o desenho, e a flag acima não cobre isso: FRAMES_TEST_VISIBLE faz a janela
   // contar como visível (main.mjs). Aqui só se pede que o PC não durma; a tela pode apagar.
   // Script em base64 (-EncodedCommand): sem briga de aspas entre JS, PowerShell e C#. Sai junto com este processo,

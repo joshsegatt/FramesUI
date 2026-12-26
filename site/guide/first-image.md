@@ -47,7 +47,7 @@ Under the image you have the text, the model, the size, the steps, the seed, how
 - **Edit** changes a part of it. See [Edit](./edit).
 - **Upscale** makes it larger. See [Upscale](./upscale).
 - **Favorite** keeps it in **Favorites**.
-- The **⋯** button has the rest: **Remove background**, **Use settings**, **Open in Workflow**, **Copy image**, **Show in folder** and **Delete**.
+- The **⋯** button has the rest: **Remove background**, **Use settings**, **Open in Workflow**, **Copy image**, **Copy link**, **Show in folder** and **Delete**.
 
 ## Asking for several
 

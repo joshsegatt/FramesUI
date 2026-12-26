@@ -60,3 +60,16 @@ How much it helps, measured with the image quality test (120 prompts, Z-Image Tu
 ## Change one thing at a time
 
 Found something close to what you want? Click **⋯**, then **Use settings**: the text, the size, the seed and the **Improve prompt** switch come back to the panel. The **seed** is the number that starts the drawing. With the same seed and the same text you get the same image, so you can change one word and see what that word does. In **Basic** mode a fixed seed shows as a small chip above the panel (**Fixed seed: …**); click its **×** to go back to a random seed.
+
+## Share the settings with a link
+
+Click **⋯**, then **Copy link**. The link carries the description, the model, the size, the seed and the other settings of that image. It does not carry the image. Whoever opens it sees a page with the description and the **Open in FramesUI** button.
+
+- The app shows the settings and asks before using them. Nothing is downloaded or generated until you ask.
+- The settings travel after the `#` of the address, which browsers do not send to the site. Anyone with the link can read them, so do not share a description with something private.
+- With the same model and settings the image comes out the same or very close. Another graphics card can change it.
+- If the description was translated or improved, the link carries the English text the model read.
+
+**Copy link** appears on images made only from text with one of the current models. An image that used a photo, a LoRA or your own checkpoint depends on files the other person does not have. To share a whole workflow, send the `.png` itself: it opens in the **Workflow** tab.
+
+Opening links works in FramesUI installed on Windows and in the Linux `.deb`.

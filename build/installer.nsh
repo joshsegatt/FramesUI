@@ -7,6 +7,8 @@
   ${ifNot} ${isUpdated}
     SetShellVarContext current
     Delete "$LOCALAPPDATA\Microsoft\WindowsApps\framesui.cmd"
+    ; O endereço framesui:// (src/engine/recipe.mjs), que o app registra ao abrir.
+    DeleteRegKey HKCU "Software\Classes\framesui"
     ${if} $installMode == "all"
       SetShellVarContext all
     ${endIf}

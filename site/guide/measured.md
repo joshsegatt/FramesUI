@@ -74,8 +74,10 @@ You need the [source code](https://github.com/joshsegatt/FramesUI), the models, 
 npm run eval:image
 npm run eval:agent
 npm run eval:director -- --only gold
-npm run eval:lips
 npm run eval:music
+npm run eval:lips -- --voices C:\voices
 ```
+
+`eval:lips` needs a folder with two or more voice recordings of your own, in mono 16-bit `.wav`. `eval:music` needs [ffmpeg](https://ffmpeg.org).
 
 If your numbers are different, [open an issue](https://github.com/joshsegatt/FramesUI/issues): that is useful to us.

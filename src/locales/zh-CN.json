@@ -2126,5 +2126,12 @@
   "First available": "第一个可用",
   "{0} controls that skip or mute other nodes were left out; those nodes stay as they were saved.": {
     "other": "{0} 个用于跳过或静音其他节点的控件未导入；这些节点保持保存时的状态。"
-  }
+  },
+  "Copy link": "复制链接",
+  "FramesUI could not read this link.": "FramesUI 无法读取此链接。",
+  "This image was made with a model that is not in this version of FramesUI: {0}.": "此图像使用的模型不在当前版本的 FramesUI 中：{0}。",
+  "Use the settings from this link?": "使用此链接中的设置？",
+  "They replace what is in the Image tab. Nothing is generated until you click Generate.": "它们会替换“图像”标签页中的内容。点击“生成”之前不会生成任何内容。",
+  "This description is too long to fit in a link.": "此描述太长，无法放入链接。",
+  "Link copied. Whoever opens it sees the description.": "链接已复制。打开链接的人会看到描述。"
 }
