@@ -1,11 +1,13 @@
 // Prova das páginas no app real: cada uma abre no começo (a área de trabalho é uma só e guardava a rolagem da anterior), nenhuma
-// rola de lado e nenhum nome de modelo é espremido pelos selos, da janela mínima até a larga, nos 8 idiomas. Pasta de dados à parte (<FRAMES_HOME>-pages, apagada no fim) com atalhos para o motor de reserva e os modelos; nada é gerado.
-// Uso: npm run verify:pages
+// rola de lado, nenhum nome de modelo é espremido pelos selos e nada se bate (texto em cima de texto, atrás de outra peça, cortado, botão
+// em cima de botão: overlap.mjs), da janela mínima até a larga, nos 8 idiomas e com o nome de placa mais comprido que há. Pasta de dados à parte (<FRAMES_HOME>-pages, apagada no fim) com atalhos para o motor de reserva e os modelos; nada é gerado.
+// Uso: npm run verify:pages [-- --only templates]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths, engineKind, framesHome } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
 import { launch, sleep } from './cdp.mjs'
+import { PLANT, PLANTED, SCAN, SETTLE, UNPLANT } from './overlap.mjs'
 
 const real = framesHome()
 const home = `${real}-pages`
@@ -40,6 +42,10 @@ try {
   if (icons.length < 12) throw new Error(`Faltam páginas na lateral: ${icons}`)
   // As páginas da lateral e as abas do topo.
   const all = [...icons.map((/** @type {string} */ i) => [i, `.nav-item:has([data-icon=${i}])`]), ...[0, 1, 2, 3].map(n => [`aba ${n}`, `.top [role=tab]:nth-of-type(${n + 1})`])]
+  // --only templates: só uma página, para repetir depressa o que falhou.
+  const pick = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : ''
+  const some = pick ? all.filter(([n]) => n === pick) : all
+  if (!some.length) throw new Error(`Não há página ${pick}`)
   const open = async (/** @type {string} */ sel) => {
     await js(`(() => { const b = document.querySelector(${JSON.stringify(sel)}); if (!b) throw new Error('Sumiu: ' + ${JSON.stringify(sel)}); b.click() })()`)
     await sleep(750)
@@ -78,9 +84,29 @@ try {
   // 2. Larguras: nada rola de lado; nome de modelo sempre inteiro, quebrando a linha quando precisa.
   const wide = `(() => { const w = document.querySelector('main.work'); w.scrollLeft = 999; const x = w.scrollLeft; w.scrollLeft = 0; return x })()`
   const names = `[...document.querySelectorAll('.model-title b')].filter(b => b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1).map(b => b.innerText)`
+  // O detector só vale se enxerga: um defeito de cada tipo, plantado, tem de aparecer.
+  await js(PLANT)
+  const planted = await js(SCAN)
+  await js(UNPLANT)
+  const blind = PLANTED.filter(r => !planted.some((/** @type {string} */ x) => r.test(x)))
+  if (blind.length) throw new Error(`O detector não viu ${blind.join(', ')}`)
+  /** Tudo que se bate, da página inteira: ela é olhada de tela em tela. */
+  const clash = async (/** @type {string} */ where, /** @type {string} */ name) => {
+    // Notebook com nome de placa comprido (o defeito que chegou por foto em 2026-12-25).
+    await js(`(() => { const n = document.querySelector('.foot-name'); if (n) n.textContent = 'RTX 3050 Ti Laptop' })()`)
+    const [tall, high] = await js(`(() => { const w = document.querySelector('main.work'); return [w.scrollHeight - w.clientHeight, w.clientHeight] })()`)
+    for (let y = 0; y <= Math.min(tall, high * 4); y += Math.round(high * 0.7)) {
+      await js(`document.querySelector('main.work').scrollTop = ${y}`)
+      if (y) await sleep(120)
+      await js(SETTLE)
+      for (const x of await js(SCAN)) bad.push(`${where}, ${name}: ${x}`)
+    }
+    await js(`document.querySelector('main.work').scrollTop = 0`)
+  }
   const check = async (/** @type {string} */ where, /** @type {string[][]} */ pages) => {
     for (const [name, sel] of pages) {
       await open(sel)
+      await clash(where, name)
       const x = await js(wide)
       if (x) bad.push(`${where}, ${name}: rola ${x}px de lado`)
       if (name === 'aba 3' && !(await js(`!!document.querySelector('.studio-reel')`))) throw new Error('O Estúdio abriu sem a vitrine: a medida não vale.')
@@ -94,10 +120,10 @@ try {
       if (cut.length) bad.push(`${where}: ${cut.length} de ${total} nomes de modelo cortados (${cut.slice(0, 3).join('; ')})`)
     }
   }
-  for (const [w, h] of [[1120, 700], [1120, 1000], [1240, 760], [1390, 1000], [1600, 950], [1910, 1000]]) {
+  for (const [w, h] of [[1120, 700], [1120, 1000], [1240, 760], [1280, 672], [1390, 1000], [1536, 816], [1600, 950], [1910, 1000]]) {
     await size(w, h)
     await sleep(400)
-    await check(`${w}x${h}`, all)
+    await check(`${w}x${h}`, some)
   }
   // 3. Idiomas, na janela mínima.
   await size(1120, 700)
@@ -106,7 +132,7 @@ try {
     await waitFor('idioma', '!!document.querySelector(".field.lang select")', 10)
     await js(`(() => { const s = document.querySelector('.field.lang select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '${lang}'); s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
     await waitFor(lang, `document.documentElement.lang === '${lang}'`, 20)
-    await check(lang, all)
+    await check(lang, some)
     if (lang === 'pt-BR') for (const [name, sel] of [['modelos', '.nav-item:has([data-icon=models])'], ['estudio', '.top [role=tab]:nth-of-type(4)'], ['som', '.nav-item:has([data-icon=sound])']]) {
       await open(sel)
       await sleep(900)
@@ -114,7 +140,7 @@ try {
     }
   }
   if (bad.length) throw new Error(`\n  ${[...new Set(bad)].join('\n  ')}`)
-  console.log(`verify:pages: ok (${all.length} telas, 6 tamanhos, ${Object.keys(LANGS).length} idiomas)`)
+  console.log(`verify:pages: ok (${all.length} telas, 8 tamanhos, ${Object.keys(LANGS).length} idiomas)`)
 } catch (err) {
   console.error('verify:pages: FALHOU -', /** @type {Error} */ (err).message)
   process.exitCode = 1

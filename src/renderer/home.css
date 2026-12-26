@@ -8,7 +8,7 @@
   position: relative;
   display: block;
   flex: none;
-  height: clamp(470px, 64vh, 720px);
+  height: clamp(470px, 67vh, 740px);
 }
 .app[data-home] .stage {
   position: static;
@@ -77,6 +77,11 @@
   gap: 14px;
   pointer-events: none;
 }
+/* Sem lugar para a frase, ou para nada, entre o alto e o campo de texto (Home.tsx mede). */
+.opening-words[data-tight] p,
+.opening-words[data-tight='all'] {
+  visibility: hidden;
+}
 /* O véu da noiva passa atrás do título: uma sombra macia segura a leitura em qualquer cena. */
 .opening-words::before {
   content: '';
@@ -108,7 +113,7 @@
   word-break: auto-phrase;
 }
 .opening-words p {
-  max-width: 34ch;
+  max-width: 44ch;
   color: #e2ddd9;
   font-size: 16px;
   text-wrap: balance;
@@ -432,6 +437,14 @@
 .studio-row b:is(:lang(ru), :lang(zh), :lang(ja)) {
   font-size: clamp(17px, 1.5vw, 23px);
 }
+/* A coluna é a do card: a frase, mais larga que ele fechado, não estica o nome para fora. */
+.studio-row .poster > span {
+  grid-template-columns: minmax(0, 1fr);
+}
+.studio-row b {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
 /* A linha do que ele faz tem a largura do card aberto desde o começo: abrir não faz o texto quebrar de novo a cada quadro. */
 .studio-row small {
   width: 30vw;
@@ -539,6 +552,16 @@ span.poster {
   }
 }
 @media (max-width: 999px) {
+  /* Estúdios estreitos demais para a frase: só o nome, menor. */
+  .studio-row .poster > span {
+    padding-inline: 12px;
+  }
+  .studio-row b {
+    font-size: 15px;
+  }
+  .studio-row small {
+    display: none;
+  }
   .app[data-home] .work {
     grid-area: 1 / 2 / -1 / -1;
   }

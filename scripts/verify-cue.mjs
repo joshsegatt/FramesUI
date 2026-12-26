@@ -1,7 +1,7 @@
 // Prova do Cue e do carregamento em que ele vira a barra, no app real, numa pasta de dados à parte e sem modelos (a do usuário não é
-// tocada). Os avisos de download e de instalação chegam pelo canal de verdade, mandados daqui: assim a internet cai, volta e o download
+// tocada). Os avisos de download chegam pelo canal de verdade, mandados daqui: assim a internet cai, volta e o download
 // acaba na hora certa, sem baixar nada.
-// 1. abrindo pela primeira vez: ele é a barra da instalação, no passo certo, e pousa quando o motor liga;
+// 1. ligando o motor: ele pensa (a instalação, em que ele também é a barra, tem prova própria: verify:install);
 // 2. Agente: aparece, olha o mouse, pula no clique, come a foto solta na conversa (que entra uma vez só) e volta ao normal;
 // 3. download num painel e no palco: a medida é a do aviso, ele só anda para a frente, fica triste sem internet, e no fim a barra se recolhe;
 // 4. cancelar e recomeçar, movimento reduzido, os 8 idiomas na janela mínima, e nenhum erro no console.
@@ -83,23 +83,12 @@ const cut = (/** @type {string} */ sel) =>
   js(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter(e => e.offsetParent && (e.scrollWidth > e.clientWidth + 1 || (e.tagName === 'BUTTON' && e.getClientRects().length > 1))).map(e => e.textContent.trim().slice(0, 60))`)
 
 try {
-  // ---- 1. a instalação
+  // ---- 1. a espera
   await open()
   await waitFor('tela de espera', `!!document.querySelector('.notice') || !!document.querySelector('.nav-item')`, 30)
   if (await js(`!!document.querySelector('.notice')`)) {
     check(await js(`!!document.querySelector('.notice .cue canvas')`), 'ligando o motor: ele pensa')
-    await send('frames:phase', 'installing')
-    await send('frames:install-step', { n: 2, total: 4, label: 'PyTorch' })
-    await waitFor('barra da instalação', `document.querySelector('.notice .cue-run')?.dataset.phase === 'run'`, 8)
-    check((await js(`document.querySelector('.install-step')?.getAttribute('aria-valuenow')`)) === '1', 'instalando: ele é a barra, no passo de verdade')
-    await sleep(700)
-    await app.shot('cue-instalando')
-    if (await js(`!!document.querySelector('.notice .cue-run')`)) {
-      await send('frames:phase', 'starting')
-      const ended = await js(`new Promise(ok => { const seen = new Set(), t = setInterval(() => { const p = document.querySelector('.notice .cue-run')?.dataset.phase; p && seen.add(p); if (!p || p === 'stand') { clearInterval(t); ok([...seen]) } }, 15); setTimeout(() => { clearInterval(t); ok([...seen]) }, 6000) })`)
-      console.log(`fases do fim da instalação: ${ended.join(', ')}`)
-    }
-  } else console.log('aviso: o motor ligou antes da tela de espera; a instalação não foi provada')
+  } else console.log('aviso: o motor ligou antes da tela de espera; ele pensando não foi provado')
   await waitFor('app aberto', `!!document.querySelector('.nav-item:has([data-icon=agent])')`, 180)
 
   // ---- 2. o Agente

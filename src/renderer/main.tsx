@@ -21,6 +21,7 @@ import './guide.css'
 import './confirm.css'
 import './pages.css'
 import './loading.css'
+import './install.css'
 
 setLang(window.api.lang.lang)
 document.documentElement.lang = window.api.lang.lang

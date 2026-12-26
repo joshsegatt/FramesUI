@@ -115,14 +115,29 @@ body {
   grid-area: top;
   position: relative;
   z-index: 4;
-  display: flex;
+  /* A pílula no centro da janela e cada lado com o que sobra; na janela mínima ela cede para a esquerda. Nada tem como passar
+     por cima dela, em idioma ou placa nenhuma. */
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(336px, 1fr); /* 336: a Fila e o ponto de estado no idioma mais comprido */
   align-items: center;
-  gap: 12px;
-  padding: 0 156px 0 24px; /* à direita ficam os botões da janela */
+  gap: 20px;
+  padding: 0 24px;
   -webkit-app-region: drag;
 }
-.app > .top > * {
+.app > .top :is(button, a, .foot, .tabs) {
   -webkit-app-region: no-drag;
+}
+.top-end {
+  container: top-end / inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+  padding-right: 132px; /* os botões da janela */
+}
+.top-end > .reading {
+  flex: none;
 }
 /* No Início, com a página rolada, um véu atrás do topo: a cena e os cards passam por baixo sem brigar com as abas. */
 .app > .top::before {
@@ -178,6 +193,9 @@ body {
 }
 .app > .top .tabs.mode {
   height: 44px;
+  position: relative; /* não static: a peça que desliza mede a largura da pílula */
+  left: auto;
+  translate: none;
   grid-template-columns: repeat(4, minmax(116px, 1fr));
   border-radius: 99px;
   background: rgb(18 16 16 / 0.74);
@@ -244,7 +262,6 @@ body {
 
 /* A placa: ponto de estado, nome e memória de vídeo em uso. O aviso de extensão desligada fica só no ícone. */
 .app > .top .foot {
-  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -256,9 +273,6 @@ body {
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-.app > .top .foot + .reading {
-  margin-left: 0;
 }
 .foot-gpu {
   display: flex;
@@ -290,34 +304,31 @@ button.reading {
 .app[data-home] > .top :is(.foot, .reading) {
   background: rgb(18 16 16 / 0.62);
 }
-/* Falta lugar ao lado da pílula: primeiro sai a memória (continua no aviso do nome), depois o nome. */
-@media (max-width: 1480px) {
-  .foot-vram {
+/* Falta lugar ao lado da pílula: primeiro sai a memória (continua no aviso do nome), depois o nome, e fica o ponto de estado. Quem mede é
+   o próprio lado, não a janela: a pílula muda de largura com o idioma. */
+.foot-vram {
+  flex: none;
+}
+@container top-end (width < 440px) {
+  .foot-gpu + .foot-vram {
     display: none;
   }
 }
-@media (max-width: 1279px) {
+@container top-end (width < 250px) {
   .foot-name {
-    max-width: 84px;
-  }
-  .app > .top:has(.update, .update-note) .foot {
     display: none;
   }
-  .app > .top :is(.update, .update-note) {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
 }
-/* Perto da largura mínima a pílula sai do centro e encosta na marca, e a placa fica só com o ponto de estado. */
-@media (max-width: 1239px) {
-  .app > .top .tabs.mode {
-    position: relative;
-    left: auto;
-    translate: none;
-  }
-  .foot-name {
+/* A atualização é um clique que a pessoa espera: a placa dá lugar a ela, e o texto dela encolhe antes de encostar na Fila. */
+.app > .top :is(.update, .update-note) {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container top-end (width < 600px) {
+  :is(.update, .update-note) + .foot {
     display: none;
   }
 }
@@ -335,9 +346,28 @@ button.reading {
     grid-template-columns: var(--side) minmax(0, 1fr);
     grid-template-areas: 'top top' 'side work';
   }
+  /* Com zoom alto não sobra para centrar: tudo encosta, e as abas apertam. */
+  .app > .top {
+    grid-template-columns: auto auto minmax(288px, 1fr);
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .app > .top .tabs.mode {
+    grid-template-columns: repeat(4, minmax(80px, 1fr));
+  }
+  .app > .top .tabs.mode button {
+    padding-inline: 6px;
+    gap: 5px;
+    font-size: 13px;
+  }
   .side .nav-item:not(.menu *) .nav-label,
   .brand-name,
   .foot-name {
+    display: none;
+  }
+}
+@media (max-width: 839px) {
+  .app > .top .tabs.mode svg {
     display: none;
   }
 }

@@ -262,6 +262,13 @@
 .flow-bar .btn.primary {
   padding-inline: 18px 22px;
 }
+/* Os nomes deste idioma não cabem ao lado do Executar (medido no FlowEditor): só os ícones. */
+.flow-bar.left[data-tight] .lbl {
+  display: none;
+}
+.flow-bar.left[data-tight] .btn {
+  padding-inline: 9px;
+}
 /* Editor estreito: a barra vira só ícones (nome na dica e no aria-label); os atalhos saem do rodapé. */
 @container flow (max-width: 1080px) {
   .flow-hint {

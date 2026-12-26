@@ -496,6 +496,24 @@
   transition-delay: 0.16s;
 }
 
+/* Cards estreitos demais para a frase: fica só o nome, que quebra em vez de ser cortado. */
+@media (max-width: 999px) {
+  .studio-name {
+    padding-inline: 12px;
+    font-size: 15px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  .studio-cards li:is(:hover, :focus-within) .studio-name,
+  .studio-cards:not(:hover, :focus-within) li:first-child .studio-name {
+    padding-bottom: 18px;
+  }
+  .studio-about {
+    display: none;
+  }
+}
+
 /* Agente: os três começos em cards de imagem. */
 .agent-suggestions {
   display: grid;

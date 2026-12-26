@@ -1,0 +1,88 @@
+/* A instalação do motor (Install.tsx): por cima do app inteiro, até a cena entrar na moldura do Início. As variáveis --words, --veil e
+   --scene vêm de lá, quadro a quadro. */
+.install {
+  --edge: clamp(20px, 3.4vw, 56px);
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  -webkit-app-region: drag; /* a janela continua podendo ser arrastada */
+}
+.install::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: #0b0a0a;
+  opacity: var(--veil, 1);
+}
+/* O motor ligou: o app embaixo já responde. */
+.install[data-ready] {
+  -webkit-app-region: no-drag;
+  pointer-events: none;
+}
+.install-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 86% 40%;
+  transform-origin: 0 0;
+  opacity: var(--scene, 1);
+  will-change: transform, clip-path;
+}
+.install-scene[hidden] {
+  display: none;
+}
+img.install-scene {
+  filter: brightness(0.55);
+}
+.install-num {
+  position: absolute;
+  left: var(--edge);
+  top: 12vh;
+  font: 400 min(56vh, 40vw) / 0.9 'Anton', var(--font);
+  opacity: var(--words, 1);
+}
+.install-brand {
+  position: absolute;
+  left: 24px;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--top);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.install-words {
+  position: absolute;
+  inset: auto var(--edge) clamp(118px, 18.5vh, 172px);
+  opacity: var(--words, 1);
+  text-shadow: 0 1px 18px rgb(0 0 0 / 0.6);
+}
+.install-words h1 {
+  font-size: clamp(20px, 1.75vw, 30px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.install-words p {
+  min-height: 1.45em;
+  margin-top: 6px;
+  color: rgb(246 241 234 / 0.84);
+  font-size: clamp(14px, 1vw, 17px);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.install-rail.cue-run {
+  position: absolute;
+  inset: auto var(--edge) clamp(16px, 3vh, 30px);
+  width: auto;
+  height: clamp(84px, 13vh, 122px);
+  opacity: var(--words, 1);
+}

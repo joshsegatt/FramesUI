@@ -368,7 +368,6 @@
     "other": "{0} 件の生成のあとに開始します"
   },
   "Starts when the Workflow tab finishes": "ワークフロータブの処理が終わると開始します",
-  "Step {0} of {1} · {2}": "ステップ {0}/{1} · {2}",
   "Steps": "ステップ数",
   "Steps, CFG and sampler come from this model's workflow. To change them, open the workflow in the Workflow tab.": "ステップ数、CFG、サンプラーは、このモデルのワークフローで決まります。変更するには、ワークフロータブでワークフローを開いてください。",
   "Stopping the engine": "エンジンを停止しています",
@@ -1847,7 +1846,7 @@
   "A song from the History or a file, playing low under the voices.": "履歴の曲かファイルを、声の下に小さく流します。",
   "A song from the History or a file, over the whole film.": "履歴の曲かファイルを、映画全体に流します。",
   "Episodes with characters who talk, with voice and lips in sync.": "話すキャラクターのエピソード。声と口の動きが合います。",
-  "Music clip": "ミュージックビデオ",
+  "Music clip": "ミュージック​ビデオ",
   "Your song becomes a video, with a singer who sings it.": "あなたの曲が、歌い手のいるビデオになります。",
   "Choose the photo": "写真を選ぶ",
   "This song has {0}; the film needs at least {1} seconds of it.": "この曲は{0}です。映画には少なくとも{1}秒必要です。",
@@ -2073,5 +2072,10 @@
     "other": "この映画は{0}ショットです。どれを変えますか？"
   },
   "With this version, a shot still has to be filmed. Continue films only what is missing.": "このバージョンでは、まだ撮影していないショットがあります。「続ける」で足りない分だけ撮影します。",
-  "Video model ready": "動画モデルの準備完了"
+  "Video model ready": "動画モデルの準備完了",
+  "Everything is ready on this computer.": "このパソコンの準備がすべて整いました。",
+  "Finding the right packages for {0}": "{0} に合うパッケージを探しています",
+  "Writing to the disk: {0}": "ディスクに書き込み中：{0}",
+  "{0} of {1} MB": "{1} MB 中 {0} MB",
+  "The engine is on": "エンジンが起動しました"
 }

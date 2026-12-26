@@ -701,6 +701,20 @@ type Parked = Snapshot & { name: string; dirty: boolean; past: Snapshot[]; futur
 const UNTIL = 'frames_ate_aqui'
 const HISTORY = 100
 
+/** A barra da esquerda perde os nomes dos botões quando, neste idioma, encostaria na do Executar. */
+function fitBar(bar: HTMLDivElement) {
+  const host = bar.parentElement!
+  const right = host.querySelector<HTMLElement>('.flow-bar.right')!
+  const fit = () => {
+    delete bar.dataset.tight
+    if (bar.offsetWidth + right.offsetWidth + 36 > host.clientWidth) bar.dataset.tight = ''
+  }
+  const eye = new ResizeObserver(fit)
+  eye.observe(host)
+  eye.observe(right)
+  return () => eye.disconnect()
+}
+
 function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExtension }: EditorProps) {
   const opened = useMemo(() => readTabs(localStorage), [])
   const initial = useMemo(() => loadFlow(opened.active, catalog, models), [opened, catalog, models])
@@ -1480,7 +1494,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
           </Panel>
         </ReactFlow>
 
-        <div className="flow-bar left">
+        <div className="flow-bar left" ref={fitBar}>
           <input className="flow-name nodrag" value={name} placeholder={tr('Untitled')} onChange={e => (setName(e.target.value.slice(0, 80)), setDirty(true))} aria-label={tr('Workflow name')} spellCheck={false} />
           {/* Janela estreita: os rótulos somem (flow.css) e fica o ícone, com o nome no aria-label e na dica. */}
           <button className="btn" onClick={openFile} title={tr('Open (Ctrl+O)')} aria-label={tr('Open')}>

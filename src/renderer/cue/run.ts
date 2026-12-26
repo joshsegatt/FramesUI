@@ -167,7 +167,7 @@ export function cueRun(host: HTMLElement, opts: RunOptions) {
     const moving = phase === 'run' && !sad ? 1 : 0
     push += (moving - push) * (1 - Math.exp(-dt * (moving ? 5 : 7)))
     ahead += (share - ahead) * (flat ? 1 : 1 - Math.exp(-dt * 5)) // desliza de um número ao outro, sem passar dele
-    flow += dt * (26 + 150 * push) * (sad ? 0.25 : 1) * (U / 59)
+    if (!flat) flow += dt * (26 + 150 * push) * (sad ? 0.25 : 1) * (U / 59)
     /** Em pé, manda o chão; sendo barra (m = 1), o eixo dela. */
     const put = (x: number, k: number, m: number) => {
       me.x = x
@@ -272,7 +272,7 @@ export function cueRun(host: HTMLElement, opts: RunOptions) {
       pen.restore()
       paintTube(axis, right, flat ? U : unit())
       pen.globalCompositeOperation = 'source-atop'
-      if (push > 0.02) {
+      if (push > 0.02 && !flat) {
         // A luz que corre por dentro some antes do pescoço: ele tem a luz dele.
         const x = left - 2.2 * U + ((time() * 5.6 * U) % Math.max(7 * U, right - left + 4.4 * U))
         band(x, 1.25 * U, 0.34 * push * (1 - smooth(right - 2.1 * U, right - 0.9 * U, x)), w, h)

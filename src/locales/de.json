@@ -369,7 +369,6 @@
     "other": "Startet nach {0} Generierungen"
   },
   "Starts when the Workflow tab finishes": "Startet, wenn der Tab Workflow fertig ist",
-  "Step {0} of {1} · {2}": "Schritt {0} von {1} · {2}",
   "Steps": "Schritte",
   "Steps, CFG and sampler come from this model's workflow. To change them, open the workflow in the Workflow tab.": "Schritte, CFG und Sampler stammen aus dem Workflow dieses Modells. Um sie zu ändern, öffne den Workflow im Tab Workflow.",
   "Stopping the engine": "Engine wird beendet",
@@ -2118,5 +2117,10 @@
     "other": "Dieser Film hat {0} Einstellungen. Welche soll sich ändern?"
   },
   "With this version, a shot still has to be filmed. Continue films only what is missing.": "Bei dieser Version fehlt noch eine Einstellung. „Weiter“ dreht nur, was fehlt.",
-  "Video model ready": "Videomodell bereit"
+  "Video model ready": "Videomodell bereit",
+  "Everything is ready on this computer.": "Auf diesem Computer ist alles bereit.",
+  "Finding the right packages for {0}": "Die passenden Pakete für die {0} werden gesucht",
+  "Writing to the disk: {0}": "Wird auf die Festplatte geschrieben: {0}",
+  "{0} of {1} MB": "{0} von {1} MB",
+  "The engine is on": "Die Engine läuft"
 }
