@@ -85,28 +85,34 @@ export function expandPlan(width, height, format, anchor = /** @type {ExpandAnch
 }
 
 /**
- * A tela com a original no lugar dela e, em volta, ela mesma espelhada, no nó "mirror": o que encosta na foto combina com ela, e os
+ * A tela com a original no lugar dela e, em volta, ela mesma espelhada, no nó mirror: o que encosta na foto combina com ela, e os
  * pontos presos da beirada não se contaminam (com cinza, o tom da cena mudava ali).
- * @param {ReturnType<typeof expandPlan>} plan @returns {Prompt}
+ * @param {ReturnType<typeof expandPlan>} plan @returns {{ nodes: Prompt, mirror: string }}
  */
 function mirrorAround({ width, height, box }) {
   /** @type {Prompt} */
   const nodes = {}
   let last = 'fit'
-  /** @param {'flipX' | 'flipY'} flip @param {string} flip_method @param {[string, number][]} sides para que lado e quanto falta @param {number} size */
-  const grow = (flip, flip_method, sides, size) => {
-    if (!sides.some(([, room]) => room)) return
-    const tile = last
-    nodes[flip] = { class_type: 'ImageFlip', inputs: { image: [tile, 0], flip_method } }
-    for (const [direction, room] of sides) for (let i = 1; i <= Math.ceil(room / size); i++) {
-      nodes[`${direction}${i}`] = { class_type: 'ImageStitch', inputs: { image1: [last, 0], direction, match_image_size: false, spacing_width: 0, spacing_color: 'white', image2: [i % 2 ? flip : tile, 0] } }
-      last = `${direction}${i}`
-    }
+  const add = (/** @type {string} */ id, /** @type {string} */ class_type, /** @type {Record<string, unknown>} */ inputs) => {
+    nodes[id] = { class_type, inputs }
+    last = id
   }
-  grow('flipX', 'y-axis: horizontally', [['left', box.x], ['right', width - box.width - box.x]], box.width)
-  grow('flipY', 'x-axis: vertically', [['up', box.y], ['down', height - box.height - box.y]], box.height)
-  const extra = (/** @type {number} */ room, /** @type {number} */ size) => Math.ceil(room / size) * size - room
-  return { ...nodes, mirror: { class_type: 'ImageCrop', inputs: { image: [last, 0], width, height, x: extra(box.x, box.width), y: extra(box.y, box.height) } } }
+  /** Num sentido: a foto e o espelho dela, dobrados até cobrir a tela (uma foto fina pediria centenas de cópias), e o corte que a deixa
+   * no lugar. @param {'x' | 'y'} axis @param {number} size @param {number} before @param {number} whole */
+  const grow = (axis, size, before, whole) => {
+    if (whole === size) return
+    const from = last
+    const join = (/** @type {string} */ id, /** @type {string} */ one, /** @type {string} */ two) =>
+      add(id, 'ImageStitch', { image1: [one, 0], direction: axis === 'x' ? 'right' : 'down', match_image_size: false, spacing_width: 0, spacing_color: 'white', image2: [two, 0] })
+    const skip = (2 * size - (before % (2 * size))) % (2 * size)
+    add(`${axis}Flip`, 'ImageFlip', { image: [from, 0], flip_method: axis === 'x' ? 'y-axis: horizontally' : 'x-axis: vertically' })
+    join(`${axis}2`, from, last)
+    for (let n = 2; n * size < skip + whole; n *= 2) join(`${axis}${n * 2}`, last, last)
+    add(`${axis}Crop`, 'ImageCrop', { image: [last, 0], width: axis === 'x' ? whole : width, height: axis === 'x' ? box.height : whole, x: axis === 'x' ? skip : 0, y: axis === 'x' ? 0 : skip })
+  }
+  grow('x', box.width, box.x, width)
+  grow('y', box.height, box.y, height)
+  return { nodes, mirror: last }
 }
 
 /**
@@ -122,6 +128,7 @@ export function expandPrompt({ image, encoder, text, seed, plan }) {
   const [left, top] = [box.x, box.y]
   const [right, bottom] = [width - box.width - left, height - box.height - top]
   const full = plan.full
+  const around = mirrorAround(plan)
   const back = full?.box ?? box
   const feather = Math.round((FEATHER * back.width) / box.width)
   return {
@@ -133,8 +140,8 @@ export function expandPrompt({ image, encoder, text, seed, plan }) {
     photoYes: { class_type: 'ReferenceLatent', inputs: { conditioning: ['text', 0], latent: ['photoLatent', 0] } },
     photoNo: { class_type: 'ReferenceLatent', inputs: { conditioning: ['none', 0], latent: ['photoLatent', 0] } },
     // O miolo fica preso à original; só a borda, com a sobra para dentro, é gerada (do pad só se usa a máscara).
-    ...mirrorAround(plan),
-    padLatent: { class_type: 'VAEEncode', inputs: { pixels: ['mirror', 0], vae: ['vae', 0] } },
+    ...around.nodes,
+    padLatent: { class_type: 'VAEEncode', inputs: { pixels: [around.mirror, 0], vae: ['vae', 0] } },
     room: { class_type: 'GrowMask', inputs: { mask: ['pad', 1], expand: OVERLAP, tapered_corners: true } },
     start: { class_type: 'SetLatentNoiseMask', inputs: { samples: ['padLatent', 0], mask: ['room', 0] } },
     ...kleinSample({ seed, width, height, positive: 'photoYes', negative: 'photoNo' }),

@@ -599,7 +599,7 @@
         ]
       }
     },
-    "flipX": {
+    "xFlip": {
       "class_type": "ImageFlip",
       "inputs": {
         "image": [
@@ -609,28 +609,11 @@
         "flip_method": "y-axis: horizontally"
       }
     },
-    "left1": {
+    "x2": {
       "class_type": "ImageStitch",
       "inputs": {
         "image1": [
           "fit",
-          0
-        ],
-        "direction": "left",
-        "match_image_size": false,
-        "spacing_width": 0,
-        "spacing_color": "white",
-        "image2": [
-          "flipX",
-          0
-        ]
-      }
-    },
-    "right1": {
-      "class_type": "ImageStitch",
-      "inputs": {
-        "image1": [
-          "left1",
           0
         ],
         "direction": "right",
@@ -638,21 +621,38 @@
         "spacing_width": 0,
         "spacing_color": "white",
         "image2": [
-          "flipX",
+          "xFlip",
           0
         ]
       }
     },
-    "mirror": {
+    "x4": {
+      "class_type": "ImageStitch",
+      "inputs": {
+        "image1": [
+          "x2",
+          0
+        ],
+        "direction": "right",
+        "match_image_size": false,
+        "spacing_width": 0,
+        "spacing_color": "white",
+        "image2": [
+          "x2",
+          0
+        ]
+      }
+    },
+    "xCrop": {
       "class_type": "ImageCrop",
       "inputs": {
         "image": [
-          "right1",
+          "x4",
           0
         ],
         "width": 1824,
         "height": 1024,
-        "x": 624,
+        "x": 1648,
         "y": 0
       }
     },
@@ -660,7 +660,7 @@
       "class_type": "VAEEncode",
       "inputs": {
         "pixels": [
-          "mirror",
+          "xCrop",
           0
         ],
         "vae": [
