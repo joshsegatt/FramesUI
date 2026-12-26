@@ -137,6 +137,8 @@ try {
   await waitFor('nó recusado marcado', '[...document.querySelectorAll(".fnode-text")].some(p => p.innerText === "rodou") && document.querySelectorAll(".fnode-msg.error").length === 1 && document.body.innerText.includes("recusou alguns nós")', 30)
   await sleep(600)
   await shot('packs-5-recusado')
+  const covered = await js(`(() => { const m = document.querySelector('.fnode-msg.error'), r = m.getBoundingClientRect(); return [...m.closest('.fnode').querySelectorAll('input, select, textarea, button')].filter(e => { const b = e.getBoundingClientRect(); return b.height && b.bottom > r.top + 1 && b.top < r.bottom - 1 }).length })()`)
+  fail(covered === 0, `A mensagem do nó recusado cobre ${covered} campo(s).`)
   fail(!existsSync(path.join(data, 'fora.txt')), 'O nó recusado gravou o arquivo.')
   console.log('nó recusado: marcado, e o resto rodou')
 
