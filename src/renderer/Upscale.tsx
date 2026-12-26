@@ -14,6 +14,8 @@ interface Props {
   /** Tamanho da imagem que vai ser ampliada. */
   width: number
   height: number
+  /** É um vídeo do Histórico: o limite é o 4K. */
+  video: boolean
   info: UpscaleInfo | null
   /** O download em andamento de cada modelo (pelo fluxo pronto). */
   downloads: Record<string, Download>
@@ -26,7 +28,7 @@ interface Props {
  * Dois modelos: SeedVR2, que recria detalhe (o melhor), e Real-ESRGAN, leve e rápido (o padrão nas placas pequenas). Com só um
  * disponível no motor, a escolha some. O modelo escolhido que falta mostra o download dele.
  */
-export function UpscaleButton({ width, height, info, downloads, onPick, onDownload, onCancelDownload }: Props) {
+export function UpscaleButton({ width, height, video, info, downloads, onPick, onDownload, onCancelDownload }: Props) {
   // null até a pessoa escolher: o padrão sai da placa quando as informações chegam (no primeiro desenho ainda não chegaram).
   const [engine, setEngine] = useState<Upscaler | null>(null)
   if (!info) return null
@@ -35,7 +37,7 @@ export function UpscaleButton({ width, height, info, downloads, onPick, onDownlo
   const download = downloads[tool.template]
   return (
     <>
-      <button className="btn small" popoverTarget="upscale" title={tr('Enlarges the image by recreating the detail')}>
+      <button className="btn small" popoverTarget="upscale" title={video ? tr('Enlarges the video by recreating the detail') : tr('Enlarges the image by recreating the detail')}>
         <ArrowsOutSimple size={15} weight="duotone" aria-hidden="true" />
         {tr('Upscale')}
       </button>
@@ -61,7 +63,7 @@ export function UpscaleButton({ width, height, info, downloads, onPick, onDownlo
           </>
         ) : (
           ([2, 4] as const).map(f => {
-            const tooBig = width * height * f * f > info.maxPixels
+            const tooBig = width * height * f * f > (video ? info.maxVideoPixels : info.maxPixels)
             return (
               <button
                 key={f}

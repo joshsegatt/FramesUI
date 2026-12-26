@@ -17,17 +17,20 @@ function* boxes(v, at, end) {
   }
 }
 
-/** null: não é um MP4 que se lê. @param {Uint8Array} bytes @returns {{ width: number, height: number, seconds: number, audio: boolean } | null} */
+/**
+ * null: não é um MP4 que se lê. picture: quanto dura a imagem (o som pode ir além dela, e seconds é o maior dos dois).
+ * @param {Uint8Array} bytes @returns {{ width: number, height: number, seconds: number, picture: number, audio: boolean } | null}
+ */
 export function mp4Info(bytes) {
   try {
     const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     const moov = [...boxes(v, 0, bytes.byteLength)].find(b => b.type === 'moov')
     if (!moov) return null
-    let [width, height, seconds, audio] = [0, 0, 0, false]
+    let [width, height, seconds, picture, scale, audio] = [0, 0, 0, 0, 0, false]
     for (const b of boxes(v, moov.from, moov.to)) {
       if (b.type === 'mvhd') {
         const long = v.getUint8(b.from) === 1
-        const scale = v.getUint32(b.from + (long ? 20 : 12))
+        scale = v.getUint32(b.from + (long ? 20 : 12))
         const length = long ? Number(v.getBigUint64(b.from + 24)) : v.getUint32(b.from + 16)
         seconds = scale ? length / scale : 0
       }
@@ -41,10 +44,12 @@ export function mp4Info(bytes) {
       if (kind !== 'vide' || width) continue
       // Vídeo de pé gravado deitado traz a rotação na matriz (o termo b não é zero): os lados trocam.
       const m = tkhd.to - 44
+      const lasts = v.getUint8(tkhd.from) === 1 ? Number(v.getBigUint64(tkhd.from + 28)) : v.getUint32(tkhd.from + 20)
+      picture = scale ? lasts / scale : 0
       ;[width, height] = [v.getUint32(tkhd.to - 8) / 65536, v.getUint32(tkhd.to - 4) / 65536].map(Math.round)
       if (v.getInt32(m + 4) !== 0) [width, height] = [height, width]
     }
-    return width && height ? { width, height, seconds, audio } : null
+    return width && height ? { width, height, seconds, picture: picture || seconds, audio } : null
   } catch {
     return null
   }
