@@ -72,6 +72,27 @@ test('fim avisado antes da resposta do pedido não trava (motor reaproveitou o r
   }
 })
 
+test('pedido aceito com um nó recusado: o resto roda e quem pediu fica sabendo qual', async () => {
+  const answer = { prompt_id: 'p2', node_errors: { 7: { errors: [{ message: 'Bad file', details: 'file' }] } } }
+  const eng = await fakeEngine({
+    onPrompt: async ({ sendAll }) => {
+      setTimeout(() => sendAll({ type: 'execution_success', data: { prompt_id: 'p2' } }), 30)
+      return { status: 200, body: JSON.stringify(answer) }
+    },
+    history: done,
+  })
+  try {
+    let refused
+    const out = await within(runGraph(eng.url, {}, undefined, undefined, undefined, undefined, { onRefused: n => (refused = n) }), 3000)
+    assert.equal(out[0].filename, 'a.png')
+    assert.deepEqual(refused, { 7: 'Bad file: file' })
+  } finally {
+    for (const s of eng.sockets) s.destroy()
+    eng.srv.closeAllConnections()
+    eng.srv.close()
+  }
+})
+
 test('saídas: só imagens por padrão; áudio e 3D só para quem pede, e texto nunca vira arquivo', async () => {
   const outputs = {
     9: { images: [{ filename: 'a.png', subfolder: '', type: 'output' }] },

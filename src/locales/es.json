@@ -432,6 +432,7 @@
   "The engine package arrived incomplete.": "El paquete del motor llegó incompleto.",
   "The engine refused the image.": "El motor rechazó la imagen.",
   "The engine refused the request ({0}).": "El motor rechazó la solicitud ({0}).",
+  "The engine refused some nodes and ran the rest. They are marked in red.": "El motor rechazó algunos nodos y ejecutó el resto. Están marcados en rojo.",
   "The engine refused the request.": "El motor rechazó la solicitud.",
   "The engine started without an extension: see why": "El motor arrancó sin una extensión: ver el motivo",
   "The engine stopped responding during the generation.": "El motor dejó de responder durante la generación.",

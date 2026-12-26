@@ -431,6 +431,7 @@
   "The engine package arrived incomplete.": "引擎包不完整。",
   "The engine refused the image.": "引擎拒绝了这张图像。",
   "The engine refused the request ({0}).": "引擎拒绝了请求（{0}）。",
+  "The engine refused some nodes and ran the rest. They are marked in red.": "引擎拒绝了部分节点，其余的已运行。被拒绝的节点以红色标出。",
   "The engine refused the request.": "引擎拒绝了请求。",
   "The engine started without an extension: see why": "引擎在没有某个扩展的情况下启动：查看原因",
   "The engine stopped responding during the generation.": "生成期间引擎停止响应。",

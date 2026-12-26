@@ -154,7 +154,7 @@ async function reconcile(url, id, signal) {
  * @param {(preview: { mime: string, bytes: Buffer }) => void} [onPreview]
  * @param {(node: string | null) => void} [onNode] nó que o motor está executando agora (null ao terminar)
  * @param {(id: string) => void} [onQueued] id do trabalho no motor, assim que ele aceita (para cancelar só este)
- * @param {{ targets?: string[], onMessage?: (type: string, data: any) => void, onOutputs?: (outputs: Record<string, any>) => void, onText?: (node: string, text: string) => void, signal?: AbortSignal, kinds?: string[] }} [opts]
+ * @param {{ targets?: string[], onMessage?: (type: string, data: any) => void, onOutputs?: (outputs: Record<string, any>) => void, onRefused?: (nodes: Record<string, string>) => void, onText?: (node: string, text: string) => void, signal?: AbortSignal, kinds?: string[] }} [opts]
  *   onText: o texto que um nó de modelo de texto escreve, enquanto escreve (o texto inteiro até ali);
  *   targets: só estes nós de saída (e o que eles precisam) rodam; onMessage: toda mensagem do motor sobre este trabalho;
  *   onOutputs: tudo o que os nós de saída devolveram, inclusive texto;
@@ -241,15 +241,16 @@ async function runOnce(url, graph, onProgress = () => {}, onPreview = () => {}, 
     } catch {
       throw new Error(tr('The engine refused the request ({0}).', res.status)) // resposta sem JSON (erro interno do motor)
     }
+    // node_errors: { id: { errors: [{ message, details }] } }. Vai junto no erro para o editor marcar cada nó.
+    /** @type {Record<string, string>} */
+    const nodeErrors = {}
+    for (const [node, info] of Object.entries(queued.node_errors ?? {})) {
+      nodeErrors[node] = (/** @type {any} */ (info).errors ?? []).map((/** @type {any} */ e) => [e.message, e.details].filter(Boolean).join(': ')).join('; ')
+    }
     if (!res.ok) {
-      // node_errors: { id: { errors: [{ message, details }] } }. Vai junto no erro para o editor marcar cada nó.
-      /** @type {Record<string, string>} */
-      const nodeErrors = {}
-      for (const [node, info] of Object.entries(queued.node_errors ?? {})) {
-        nodeErrors[node] = (/** @type {any} */ (info).errors ?? []).map((/** @type {any} */ e) => [e.message, e.details].filter(Boolean).join(': ')).join('; ')
-      }
       throw Object.assign(new Error(queued.error?.message ?? tr('The engine refused the request.')), { nodeErrors })
     }
+    opts.onRefused?.(nodeErrors) // aceito com nós recusados: o motor roda só as outras saídas
     id = String(queued.prompt_id)
     onQueued(id)
     for (const m of early.splice(0)) handle(m.type, m.data)

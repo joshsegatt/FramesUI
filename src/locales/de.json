@@ -432,6 +432,7 @@
   "The engine package arrived incomplete.": "Das Engine-Paket ist unvollständig angekommen.",
   "The engine refused the image.": "Die Engine hat das Bild abgelehnt.",
   "The engine refused the request ({0}).": "Die Engine hat die Anfrage abgelehnt ({0}).",
+  "The engine refused some nodes and ran the rest. They are marked in red.": "Die Engine hat einige Nodes abgelehnt und den Rest ausgeführt. Sie sind rot markiert.",
   "The engine refused the request.": "Die Engine hat die Anfrage abgelehnt.",
   "The engine started without an extension: see why": "Die Engine ist ohne eine Erweiterung gestartet: Grund ansehen",
   "The engine stopped responding during the generation.": "Die Engine hat während der Generierung nicht mehr geantwortet.",
