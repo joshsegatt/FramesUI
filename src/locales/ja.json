@@ -766,7 +766,6 @@
   "In the new area (optional)": "新しい部分に入れるもの（任意）",
   "e.g. a small village on the left": "例：左に小さな村",
   "The same image with other lighting.": "同じ画像を別の照明で。",
-  "It comes out at {0}, smaller than this one ({1}).": "{0}で出力されます。この画像（{1}）より小さくなります。",
   "Or describe the light": "または照明を言葉で指定",
   "e.g. firelight from the left": "例：左から暖炉の光",
   "Relight": "照明を変更",

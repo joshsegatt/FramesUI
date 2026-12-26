@@ -4,7 +4,7 @@
 // rosto, os mesmos objetos e o mesmo enquadramento, mudando só luz, sombra e reflexo. O fluxo pronto do motor para isso é o Qwen Image
 // Edit 2509 com LoRA, 31,7 GB.
 
-import { editPlan, editPrompt } from './edit.mjs'
+import { editPlan, editPrompt, shrinks } from './edit.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
 
@@ -32,9 +32,109 @@ export const LIGHT_FROM = /** @type {const} */ (['left', 'right', 'top', 'front'
  */
 export function relightPrompt({ image, encoder, light, text, seed, width, height, from = null }) {
   const how = (light ? LIGHTS[light] : text.trim().replace(/[.\s]+$/, '')) || LIGHTS.studio
-  const graph = editPrompt({ image, mask: null, room: null, encoder, text: how, seed, plan: editPlan(width, height, null) })
+  const plan = editPlan(width, height, null)
+  const graph = editPrompt({ image, mask: null, room: null, encoder, text: how, seed, plan })
   graph.text.inputs.text = `Relight this photo with ${how}. Keep everything else identical: the same subjects, faces, poses, objects, materials, composition and camera angle. Change only the lighting, shadows and reflections.${from ? ` The main light comes from ${from === 'behind' ? 'behind the subject' : from === 'front' ? 'the front' : from === 'top' ? 'above' : `the ${from}`}.` : ''}`
-  delete graph.before
+  // Foto maior que o resultado: volta inteira, aberta e de pé como o motor a viu, para carryLight.
+  if (shrinks(width, height, plan)) graph.before.inputs.images = ['in', 0]
+  else delete graph.before
   graph.after = { class_type: 'SaveImage', inputs: { images: ['decode', 0], filename_prefix: 'Frames_light' } }
   return graph
+}
+
+/** @typedef {import('./edit.mjs').Pixels} Pixels */
+
+/** Média numa janela de 9 por 9 em volta de cada pixel. @param {Float32Array} v @param {number} w @param {number} h */
+function around(v, w, h) {
+  const R = 4
+  /** Uma direção: a soma anda, entra um e sai outro. @param {Float32Array} from @param {number} lines @param {number} size @param {number} step @param {number} next */
+  const pass = (from, lines, size, step, next) => {
+    const to = new Float32Array(from.length)
+    for (let l = 0; l < lines; l++) {
+      const at = (/** @type {number} */ i) => from[l * next + Math.min(size - 1, Math.max(0, i)) * step]
+      let sum = 0
+      for (let i = -R; i <= R; i++) sum += at(i)
+      for (let i = 0; i < size; i++) {
+        to[l * next + i * step] = sum / (2 * R + 1)
+        sum += at(i + R + 1) - at(i - R)
+      }
+    }
+    return to
+  }
+  return pass(pass(v, h, w, 1, w), w, h, w, 1)
+}
+
+/**
+ * Com que força o detalhe da foto volta em cada lugar: a luz dali (mais claro, mais forte), vezes o quanto do desenho da foto ficou no
+ * resultado do modelo. Onde a luz nova é névoa ou sombra lisa, ou a borda saiu do lugar, volta pouco: em 2026-12-26, na RTX 5070 Ti, só com
+ * a luz as folhas de um vale apareciam em relevo no meio da névoa, e as bordas de uma rua ganhavam uma linha dupla. Descontar também
+ * pela semelhança dos dois desenhos tirava cílios e poros: esta conta (a covariância sobre a variância) já cai quando eles não casam.
+ * @param {Float32Array} was brilho da foto diminuída @param {Float32Array} now brilho do resultado @param {number} w @param {number} h
+ */
+export function detailGain(was, now, w, h) {
+  const mean = (/** @type {(i: number) => number} */ of) => around(Float32Array.from(was, (_, i) => of(i)), w, h)
+  const [a, b, aa, ab] = [mean(i => was[i]), mean(i => now[i]), mean(i => was[i] ** 2), mean(i => was[i] * now[i])]
+  // Lugar liso nos dois (diferenças de até uns 2 níveis) não diz nada sobre o desenho: vale só a luz, sem passar da
+  // força da foto (um canto preto que virou névoa clara trazia a textura dele de volta).
+  const FLAT = 4
+  return around(
+    was.map((_, i) => {
+      const light = Math.min(1, (b[i] + 8) / (a[i] + 8))
+      const [vary, both] = [Math.max(0, aa[i] - a[i] ** 2), Math.max(0, ab[i] - a[i] * b[i])]
+      return Math.min(2, (both + FLAT * light) / (vary + FLAT))
+    }),
+    w,
+    h,
+  )
+}
+
+/**
+ * A luz nova na foto inteira: o modelo devolve cerca de 1 milhão de pixels, então a cor e a luz vêm dele e o detalhe que só existe na
+ * foto original (o que se perde ao diminuir) é somado de volta, com a força de detailGain.
+ * @param {Pixels} photo @param {Pixels} lit a mesma foto, menor, com a luz nova; nas duas, a mesma ordem de cores
+ * @returns {Pixels} do tamanho da foto, opaca
+ */
+export function carryLight(photo, lit) {
+  const { width: W, height: H, data: from } = photo
+  const { width: w, height: h, data: light } = lit
+  // A foto do tamanho do resultado: a média dos pixels que caem em cada um.
+  const small = new Float32Array(w * h * 3)
+  const count = new Float32Array(w * h)
+  const col = Uint32Array.from({ length: W }, (_, x) => Math.floor((x * w) / W))
+  for (let y = 0, i = 0; y < H; y++) {
+    const row = Math.floor((y * h) / H) * w
+    for (let x = 0; x < W; x++, i += 4) {
+      const to = row + col[x]
+      count[to]++
+      for (let c = 0; c < 3; c++) small[to * 3 + c] += from[i + c]
+    }
+  }
+  for (let i = 0; i < count.length; i++) for (let c = 0; c < 3; c++) small[i * 3 + c] /= count[i] || 1
+  const bright = (/** @type {ArrayLike<number>} */ v, /** @type {number} */ step) => Float32Array.from(count, (_, i) => (v[i * step] + v[i * step + 1] + v[i * step + 2]) / 3)
+  const gains = detailGain(bright(small, 3), bright(light, 4), w, h)
+  /** Entre quais dois pixels do menor cai cada um do maior, e quanto do segundo. @param {number} big @param {number} size */
+  const between = (big, size) => Array.from({ length: big }, (_, i) => {
+    const at = Math.min(size - 1, Math.max(0, ((i + 0.5) * size) / big - 0.5))
+    const a = Math.floor(at)
+    return /** @type {[number, number, number]} */ ([a, Math.min(size - 1, a + 1), at - a])
+  })
+  const [cols, rows] = [between(W, w), between(H, h)]
+  const data = new Uint8ClampedArray(W * H * 4)
+  const [was, now] = [[0, 0, 0], [0, 0, 0]]
+  for (let y = 0, i = 0; y < H; y++) {
+    const [y0, y1, fy] = rows[y]
+    for (let x = 0; x < W; x++, i += 4) {
+      const [x0, x1, fx] = cols[x]
+      const [p, q, r, s] = [y0 * w + x0, y0 * w + x1, y1 * w + x0, y1 * w + x1]
+      const [kp, kq, kr, ks] = [(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy]
+      for (let c = 0; c < 3; c++) {
+        was[c] = small[p * 3 + c] * kp + small[q * 3 + c] * kq + small[r * 3 + c] * kr + small[s * 3 + c] * ks
+        now[c] = light[p * 4 + c] * kp + light[q * 4 + c] * kq + light[r * 4 + c] * kr + light[s * 4 + c] * ks
+      }
+      const gain = gains[p] * kp + gains[q] * kq + gains[r] * kr + gains[s] * ks
+      for (let c = 0; c < 3; c++) data[i + c] = now[c] + (from[i + c] - was[c]) * gain
+      data[i + 3] = 255
+    }
+  }
+  return { data: Buffer.from(data.buffer), width: W, height: H }
 }

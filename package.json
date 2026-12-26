@@ -44,6 +44,7 @@
     "verify:cloud": "vite build && node scripts/verify-cloud.mjs",
     "verify:batch": "vite build && node scripts/verify-batch.mjs",
     "verify:control": "vite build && node scripts/verify-control.mjs",
+    "verify:relight": "vite build && node scripts/verify-relight.mjs",
     "verify:extend": "vite build && node scripts/verify-extend.mjs",
     "verify:upvideo": "vite build && node scripts/verify-upvideo.mjs",
     "verify:light": "vite build && node scripts/verify-light.mjs",

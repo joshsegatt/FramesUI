@@ -7,7 +7,7 @@ import { Download } from './cue/Download'
 import { downloadText, halted } from '../engine/speed.mjs'
 import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, sameShape } from '../engine/expand.mjs'
 import { LIGHT_FROM, LIGHT_NAMES } from '../engine/relight.mjs'
-import { editPlan, shrinks } from '../engine/edit.mjs'
+import { shrinks } from '../engine/edit.mjs'
 import { BACKDROP_COLORS } from '../engine/backdrop.mjs'
 import { msg, num, tr } from '../i18n.mjs'
 import type { Backdrop, Downloading, EditInfo, ExpandAnchor, ExpandFormat, Light, LightFrom } from './frames.d.ts'
@@ -133,20 +133,16 @@ export function ExpandMenu({ width, height, onPick, ...common }: Common & { widt
   )
 }
 
-export function RelightMenu({ width, height, onPick, ...common }: Common & { width: number; height: number; onPick: (light: Light | null, text: string, from: LightFrom | null) => void }) {
+export function RelightMenu({ onPick, ...common }: Common & { onPick: (light: Light | null, text: string, from: LightFrom | null) => void }) {
   const [text, setText] = useState('')
   const [from, setFrom] = useState<LightFrom | null>(null)
-  const plan = editPlan(width, height, null)
   return (
     <div className="menu retouch" id={common.id} popover="auto">
       {common.info.missing > 0 ? (
         <NeedsKlein {...common} />
       ) : (
         <>
-          <p>
-            {tr('The same image with other lighting.')}
-            {shrinks(width, height, plan) && <> {tr('It comes out at {0}, smaller than this one ({1}).', `${plan.width}×${plan.height}`, `${width}×${height}`)}</>}
-          </p>
+          <p>{tr('The same image with other lighting.')}</p>
           {/* De onde vem a luz (opcional): clicar de novo tira. */}
           <div className="retouch-from" role="group" aria-label={tr('Where the light comes from')}>
             {LIGHT_FROM.map(f => (
