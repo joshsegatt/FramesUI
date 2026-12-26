@@ -71,17 +71,7 @@ try {
     return { diff, url }
   }`)
 
-  // ---- 1. Último quadro
-  await open(FIRST)
-  await more('Salvar último quadro')
-  await waitFor('último quadro no palco', `/Frames_frame/.test(document.querySelector('.result > img')?.src ?? '')`, 60)
-  const still = history()[0]
-  fail(still.tool === 'frame' && still.width === head.width && still.height === head.height, `Último quadro no tamanho do vídeo: ${JSON.stringify(still)}`)
-  await sleep(500)
-  await more('Usar como primeiro quadro')
-  await waitFor('primeiro quadro nos ajustes', `document.querySelector('.start-img img')?.naturalWidth === ${head.width}`, 10)
-
-  // ---- 2. Estender, duas vezes
+  // ---- 1. Estender, duas vezes, num vídeo que o motor ainda não abriu: a prévia dele vem antes do quadro
   let from = { file: FIRST, seconds: head.seconds }
   for (const [n, text] of ['ela abre os olhos e olha para a câmera', 'ela sorri devagar'].entries()) {
     const total = history().length
@@ -117,6 +107,17 @@ try {
   fail(readFileSync(path.join(out, FIRST)).equals(original), 'O original mudou.')
   await waitFor('estendido no palco', `/estendido/.test(document.querySelector('.caption-meta')?.innerText ?? '')`, 10)
   await shot('extend-pronto')
+
+  // ---- 2. Último quadro
+  await open(FIRST)
+  await more('Salvar último quadro')
+  await waitFor('último quadro no palco', `/Frames_frame/.test(document.querySelector('.result > img')?.src ?? '')`, 60)
+  const still = history()[0]
+  fail(still.tool === 'frame' && still.width === head.width && still.height === head.height, `Último quadro no tamanho do vídeo: ${JSON.stringify(still)}`)
+  await sleep(500)
+  await more('Usar como primeiro quadro')
+  await waitFor('primeiro quadro nos ajustes', `document.querySelector('.start-img img')?.naturalWidth === ${head.width}`, 10)
+
   console.log('APROVADO: último quadro e Estender. Olhar as folhas .verify/extend-1.png e extend-2.png.')
 } finally {
   app?.close()
