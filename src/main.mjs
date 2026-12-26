@@ -45,7 +45,7 @@ import { bestCount, checklistPrompt, checklistSystem, optionScore, pickBest, rea
 import { judgePrompt, judgeSystem, readScore } from './engine/judge.mjs'
 import { memoryArgs, simulatedCard, memoryMode, startEngine, sitePackages } from './engine/run.mjs'
 import { EXTENSIONS, extensionsFor, installExtension, librariesStale, noteLibraries, readExtensions, removeExtension, restoreLibraries, setExtensionEnabled, startWithExtensions } from './engine/extensions.mjs'
-import { getLang, inEnglish, LANGS, matchLang, setLang, tr, trn } from './i18n.mjs'
+import { getLang, inEnglish, LANGS, matchLang, num as shown, setLang, tr, trn } from './i18n.mjs'
 import { mp4Info } from './engine/mp4.mjs'
 import { readSet, TEMPO_KEYS } from './engine/set.mjs'
 import { foreignStory, storyPrompt, storySystem, withStory } from './engine/filmchat.mjs'
@@ -1923,14 +1923,14 @@ createAction(
   // Imagens de entrada: novas (bytes, enviadas ao motor) ou reaproveitadas de uma geração anterior (nome na pasta de entrada).
   /** @type {Record<string, string>} */
   const images = {}
-  for (const c of spec.controls.filter(x => x.kind === 'image')) {
+  for (const c of spec.controls.filter(x => x.kind === 'image' || x.kind === 'video')) {
     const given = input?.images?.[c.id]
-    if (given?.bytes) images[c.id] = await uploadImage(given.bytes, 'frames_app')
+    if (given?.bytes) images[c.id] = c.kind === 'video' ? await uploadVideo(given.bytes, c.max) : await uploadImage(given.bytes, 'frames_app')
     else if (given?.name) {
       const reuse = path.basename(String(given.name))
-      if (!existsSync(path.join(inputDir, reuse))) throw new Error(tr('An input image from that generation is no longer on this computer.'))
+      if (!existsSync(path.join(inputDir, reuse))) throw new Error(c.kind === 'video' ? tr('The input video from that generation is no longer on this computer.') : tr('An input image from that generation is no longer on this computer.'))
       images[c.id] = reuse
-    } else throw new Error(tr('Missing image: {0}.', c.label))
+    } else throw new Error(c.kind === 'video' ? tr('Choose the input video first.') : tr('Missing image: {0}.', c.label))
   }
   const text = String(input?.text ?? '').slice(0, 5000)
   if (spec.controls.some(c => c.kind === 'text') && !text.trim()) throw new Error(tr('Write what you want to generate.'))
@@ -1953,13 +1953,16 @@ createAction(
   /** @type {Entry[]} */
   const entries = files.map(f => {
     const video = isVideoFile(f.filename)
-    const [width, height] = video ? (size ?? [0, 0]) : pngSize(f.bytes)
+    // Sem tamanho no fluxo (ele segue o vídeo de entrada), vale o do arquivo.
+    const made = video && !size ? mp4Info(readFileSync(outputFile(f.filename))) : null
+    const [width, height] = video ? (size ?? [made?.width ?? 0, made?.height ?? 0]) : pngSize(f.bytes)
+    const lasts = duration ?? (made && Math.round(made.seconds * 10) / 10)
     return {
-      ...(video ? { kind: /** @type {const} */ ('video'), ...(duration ? { duration } : {}) } : {}),
+      ...(video ? { kind: /** @type {const} */ ('video'), ...(lasts ? { duration: lasts } : {}) } : {}),
       file: f.filename,
       prompt: styled(text) || t.title,
       ...(sent !== text ? { english: styled(sent) } : {}),
-      seed,
+      seed: spec.controls.some(c => c.kind === 'seed') ? seed : 0,
       steps: Number(firstValue(prompt, ['steps']) ?? 0) || 0,
       cfg: Number(firstValue(prompt, ['cfg']) ?? 0) || 0,
       width,
@@ -1974,7 +1977,7 @@ createAction(
       params: keepParams(
         input?.params?.request ? { ...input.params, request: { ...input.params.request, images: Object.fromEntries(Object.entries(images).map(([k, v]) => [k, { name: v }])) } } : undefined,
       ),
-      startImage: Object.values(images)[0] ?? null,
+      startImage: Object.entries(images).find(([id]) => !id.startsWith('video:'))?.[1] ?? null,
     }
   })
   addHistory(entries)
@@ -2265,6 +2268,29 @@ async function uploadImage(bytes, prefix = 'frames_inicio', maxMb = 25) {
   const res = await fetch(`${engine.url}/upload/image`, { method: 'POST', body: form })
   if (!res.ok) throw new Error(tr('The engine refused the image.'))
   return String((await res.json()).name)
+}
+
+const MAX_CLIP = 500
+/**
+ * Guarda na pasta de entrada o vídeo de um fluxo pronto (Modo App), direto no disco: por HTTP o motor recusa mais de 100 MB. O motor abre todos os quadros na memória do PC, e o fluxo guarda cópias: o
+ * vídeo que ocuparia mais de um sexto dela é recusado antes, com o tempo que cabe.
+ * @param {Uint8Array} bytes @param {number} [cut] segundos que o fluxo usa, quando ele corta o começo
+ */
+async function uploadVideo(bytes, cut = Infinity) {
+  if (!engine) throw new Error(tr('The engine is not running.'))
+  if (!(bytes instanceof Uint8Array) || bytes.length > MAX_CLIP * 2 ** 20) throw new Error(tr('The video is invalid or too large (up to {0} MB).', MAX_CLIP))
+  const info = mp4Info(bytes)
+  if (!info) throw new Error(tr('Use an MP4 or MOV video.'))
+  // MP4 em fragmentos (gravação de tela) não diz quanto dura: só passa no fluxo que corta o começo.
+  const lasts = Math.min(info.seconds || Infinity, cut)
+  if (!Number.isFinite(lasts)) throw new Error(tr('This video does not say how long it is. Convert it to a regular MP4 first.'))
+  const rate = (info.picture && info.frames / info.picture) || 30
+  const fits = Math.floor((os.totalmem() / 6 / (info.width * info.height * 12 * rate)) * 10) / 10
+  if (lasts > fits) throw new Error(tr("This video does not fit in this PC's memory. At this size, the limit is {0} s.", shown(fits, 1)))
+  const name = `frames_video_${Date.now()}_${randomUUID().slice(0, 6)}.mp4`
+  mkdirSync(inputDir, { recursive: true })
+  writeFileSync(path.join(inputDir, name), bytes)
+  return name
 }
 
 action('frames:upload-image', { name: 'image.upload', description: 'Send a PNG, JPG or WEBP image (up to 25 MB) to the engine input folder; returns its name.', risk: 'create', args: ['bytes'], input: obj({ bytes }, ['bytes']) }, async ({ bytes }) => {

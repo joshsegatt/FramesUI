@@ -98,3 +98,21 @@ test('Causal Forcing (vídeo autorregressivo): formato e duração pelo ARVideoI
   const width = Number(prompt[ar.inputs.width?.[0]]?.inputs.value ?? ar.inputs.width)
   assert.equal(width, 560)
 })
+
+test('vídeo de entrada: o fluxo que transforma o vídeo inteiro abre no modo simples, e diz quando usa só o começo', () => {
+  const smooth = appSpec(fixture('utility_video_frame_interpolation'), info)
+  assert.equal(smooth.unsupported, null)
+  assert.deepEqual(kinds(smooth), ['video'], 'a conta do fluxo não vira descrição')
+  const [clip] = smooth.controls
+  assert.equal(clip.max, undefined)
+  assert.equal(appPrompt(smooth, { images: { [clip.id]: 'meu.mp4' } }).prompt[clip.node].inputs.file, 'meu.mp4')
+  const names = [0, 0].map(seed => byType(appPrompt(smooth, { seed }).prompt, 'SaveVideo')[0].inputs.filename_prefix)
+  assert.notEqual(names[0], names[1], 'sem seed, o motor devolveria do cache o arquivo de antes')
+  const depth = appSpec(fixture('utility_depth_anything3_video_depth_estimation'), info)
+  assert.deepEqual([kinds(depth), depth.controls[0].max], [['video'], 5])
+})
+
+test('vídeo de entrada: ampliar vai para o botão Ampliar, e quem gera um vídeo novo continua nos nós', () => {
+  assert.match(appSpec(fixture('utility-gan_upscaler'), info).unsupported, /click Upscale/)
+  assert.match(appSpec(fixture('video_wan2_2_5B_fun_control'), info).unsupported, /makes a new video/)
+})

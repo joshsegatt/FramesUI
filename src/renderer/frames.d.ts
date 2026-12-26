@@ -141,10 +141,10 @@ export interface AppInfo {
   missing: string[]
   /** O que a licença dos modelos limita (inglês, para traduzir na tela), ou null. */
   note: string | null
-  controls: { id: string; kind: 'text' | 'negative' | 'image' | 'format' | 'duration' | 'seed'; label: string; value: unknown; min?: number; max?: number }[]
+  controls: { id: string; kind: 'text' | 'negative' | 'image' | 'video' | 'format' | 'duration' | 'seed'; label: string; value: unknown; min?: number; max?: number }[]
 }
 
-/** O que o Modo App manda para gerar. images: id do controle -> imagem nova (bytes) ou de uma geração anterior (name). */
+/** O que o Modo App manda para gerar. images: id do controle -> imagem ou vídeo novo (bytes) ou de uma geração anterior (name). */
 export interface AppRequest {
   template: string
   text: string
