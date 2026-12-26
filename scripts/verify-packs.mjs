@@ -16,6 +16,8 @@ const fail = (ok, text) => {
 }
 const ID = 'ComfyUI-Custom-Scripts'
 const ext = /** @type {import('../src/engine/extensions.mjs').Extension} */ (EXTENSIONS.find(e => e.id === ID))
+const CROP = 'ComfyUI-Inpaint-CropAndStitch'
+const crop = /** @type {import('../src/engine/extensions.mjs').Extension} */ (EXTENSIONS.find(e => e.id === CROP))
 const real = framesHome()
 const home = `${real}-packs`
 const from = enginePaths(real, 'frames')
@@ -46,7 +48,7 @@ try {
   await waitFor('a página de novo', '!window.before && !!document.querySelector(".nav-item")', 30)
   const row = `document.getElementById('ext-${ID}')`
   const press = (/** @type {string} */ scope, /** @type {string} */ text) => js(`[...${scope}.querySelectorAll('.btn')].find(b => b.innerText === ${JSON.stringify(text)}).click()`)
-  const state = (/** @type {string} */ text, seconds = 120) => waitFor(`extensão "${text}"`, `${row}?.querySelector('.ext-state')?.innerText === '${text}' && !${row}.querySelector('.ext-step')`, seconds)
+  const state = (/** @type {string} */ text, seconds = 120, at = row) => waitFor(`extensão "${text}"`, `${at}?.querySelector('.ext-state')?.innerText === '${text}' && !${at}.querySelector('.ext-step')`, seconds)
   const loaded = () => js(`window.api.catalog().then(c => Object.keys(c).filter(n => n.endsWith('|pysssss')).sort())`)
   const run = (/** @type {Record<string, unknown>} */ graph) => js(`window.api.runFlow(${JSON.stringify(graph)}, { run: 'p' + Math.random() })`)
   const node = (/** @type {string} */ type, inputs = {}) => ({ class_type: `${type}|pysssss`, inputs })
@@ -146,7 +148,59 @@ try {
   fail(!existsSync(path.join(data, 'fora.txt')), 'O nó recusado gravou o arquivo.')
   console.log('nó recusado: marcado, e o resto rodou')
 
-  // Os 8 idiomas na janela mínima: nada cortado no cartão da extensão.
+  // A Inpaint Crop and Stitch: recorta em volta da máscara, o miolo volta invertido, e fora da máscara nada pode mudar. No meio e na quina,
+  // onde o recorte passa da borda da imagem.
+  const cropRow = `document.getElementById('ext-${CROP}')`
+  const nodesOf = (/** @type {string} */ id) => js(`window.api.catalog().then(c => Object.entries(c).filter(([, n]) => String(n.python_module).endsWith('${id}')).map(([k]) => k).sort())`)
+  await js('document.querySelector(".nav-item:has([data-icon=settings])").click()')
+  await openList()
+  await press(cropRow, 'Instalar')
+  await waitFor('aviso', `!!${cropRow}.querySelector('.ext-confirm')`, 5)
+  await press(`${cropRow}.querySelector('.ext-confirm')`, 'Instalar mesmo assim')
+  await state('Ligada', 120, cropRow)
+  await js(`${cropRow}.scrollIntoView({ block: 'center' })`)
+  await sleep(500)
+  await shot('packs-7-recorte')
+  fail(JSON.stringify(await nodesOf(CROP)) === JSON.stringify([...crop.nodes].sort()) && pip('freeze') === libs, `Os nós da Inpaint Crop and Stitch não são os da lista: ${await nodesOf(CROP)}`)
+  cpSync('site/public/media/en/extensions.jpg', path.join(data, 'input', 'foto.jpg'))
+  const { width: w, height: h } = (await run({ 1: { class_type: 'LoadImage', inputs: { image: 'foto.jpg' } }, 2: { class_type: 'SaveImage', inputs: { images: ['1', 0], filename_prefix: 'tamanho' } } })).saved[0]
+  const BLEND = 16
+  for (const [place, x, y] of /** @type {[string, number, number][]} */ ([['no meio', 401, 303], ['na quina', w - 150, h - 90]])) {
+    const mask = { x, y, w: 150, h: 90 }
+    const out = await run({
+      1: { class_type: 'LoadImage', inputs: { image: 'foto.jpg' } },
+      2: { class_type: 'SolidMask', inputs: { value: 0, width: w, height: h } },
+      3: { class_type: 'SolidMask', inputs: { value: 1, width: mask.w, height: mask.h } },
+      4: { class_type: 'MaskComposite', inputs: { destination: ['2', 0], source: ['3', 0], x, y, operation: 'add' } },
+      5: { class_type: 'InpaintCropImproved', inputs: { image: ['1', 0], mask: ['4', 0], downscale_algorithm: 'bilinear', upscale_algorithm: 'bicubic', preresize: false, preresize_mode: 'ensure minimum resolution', preresize_min_width: 1024, preresize_min_height: 1024, preresize_max_width: 16384, preresize_max_height: 16384, mask_fill_holes: true, mask_expand_pixels: 0, mask_invert: false, mask_blend_pixels: BLEND, mask_hipass_filter: 0.1, extend_for_outpainting: false, extend_up_factor: 1, extend_down_factor: 1, extend_left_factor: 1, extend_right_factor: 1, context_from_mask_extend_factor: 1.5, output_resize_to_target_size: true, output_target_width: 512, output_target_height: 512, output_padding: '32', device_mode: 'cpu (compatible)' } },
+      6: { class_type: 'ImageInvert', inputs: { image: ['5', 1] } },
+      7: { class_type: 'InpaintStitchImproved', inputs: { stitcher: ['5', 0], inpainted_image: ['6', 0] } },
+      8: { class_type: 'SaveImage', inputs: { images: ['5', 1], filename_prefix: 'recorte' } },
+      9: { class_type: 'SaveImage', inputs: { images: ['7', 0], filename_prefix: 'colada' } },
+      10: { class_type: 'SaveImage', inputs: { images: ['1', 0], filename_prefix: 'original' } }
+    })
+    fail(out.ok && !Object.keys(out.nodeErrors ?? {}).length, `Recortar e colar ${place} falhou: ${JSON.stringify(out).slice(0, 600)}`)
+    const src = (/** @type {string} */ n) => out.results.find((/** @type {any} */ r) => r.node === n).src
+    const got = await js(`(async () => {
+      const px = async src => { const b = await createImageBitmap(await (await fetch(src)).blob()), c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0); return { w: b.width, h: b.height, d: c.getImageData(0, 0, b.width, b.height).data } }
+      const [cut, a, b] = await Promise.all([px(${JSON.stringify(src('8'))}), px(${JSON.stringify(src('10'))}), px(${JSON.stringify(src('9'))})])
+      let outside = 0, wrong = 0, n = 0
+      for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) {
+        const i = (y * a.w + x) * 4, near = x >= ${mask.x - 3 * BLEND} && x < ${mask.x + mask.w + 3 * BLEND} && y >= ${mask.y - 3 * BLEND} && y < ${mask.y + mask.h + 3 * BLEND}
+        const inner = x >= ${mask.x + BLEND} && x < ${mask.x + mask.w - BLEND} && y >= ${mask.y + BLEND} && y < ${mask.y + mask.h - BLEND}
+        for (let c = 0; c < 3; c++) {
+          if (!near && a.d[i + c] !== b.d[i + c]) outside++
+          if (inner) { wrong += Math.abs(255 - a.d[i + c] - b.d[i + c]); n++ }
+        }
+      }
+      return { cut: cut.w + 'x' + cut.h, size: a.w === b.w && a.h === b.h, outside, inner: wrong / n }
+    })()`)
+    console.log(`recortar e colar ${place}:`, JSON.stringify(got))
+    fail(got.cut === '512x512' && got.size && got.outside === 0 && got.inner < 8, `Recortar e colar ${place} mexeu fora da máscara ou não trocou o miolo.`)
+  }
+  await js('document.querySelector(".nav-item:has([data-icon=settings])").click()')
+
+  // Os 8 idiomas na janela mínima: nada cortado nos cartões das duas.
   await js('document.querySelector(".nav-item:has([data-icon=settings])").click()')
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 1120, height: 700, deviceScaleFactor: 1, mobile: false })
   for (const to of Object.keys(LANGS)) {
@@ -155,7 +209,7 @@ try {
     await lang(to)
     await openList()
     await sleep(250)
-    const cut = await js(`[...${row}.querySelectorAll('*')].filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline').map(e => e.className + ': ' + e.innerText.slice(0, 40))`)
+    const cut = await js(`[${row}, ${cropRow}].flatMap(r => [...r.querySelectorAll('*')]).filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline').map(e => e.className + ': ' + e.innerText.slice(0, 40))`)
     fail(!cut.length && (await js('document.documentElement.scrollWidth <= innerWidth')), `${to}: texto cortado (${cut})`)
     if (to === 'ru' || to === 'ja') await shot(`packs-4-${to}`)
   }
@@ -165,6 +219,12 @@ try {
   await app.cdp('Emulation.clearDeviceMetricsOverride')
   await openList()
   console.log('8 idiomas: nada cortado')
+
+  await press(cropRow, 'Remover')
+  await waitFor('aviso de remover', `!!${cropRow}.querySelector('.ext-confirm')`, 5)
+  await press(`${cropRow}.querySelector('.ext-confirm')`, 'Remover')
+  await state('Não instalada', 120, cropRow)
+  fail(!existsSync(path.join(data, 'custom_nodes', CROP)) && pip('freeze') === libs && !(await nodesOf(CROP)).length && (await loaded()).length === ext.nodes.length, 'Remover a Inpaint Crop and Stitch mexeu em mais do que ela.')
 
   await press(row, 'Desligar')
   await state('Desligada')

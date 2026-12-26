@@ -141,6 +141,7 @@
   "Math and text nodes (show, join and save text, fit an image to a size) used in many community workflows.": "計算とテキストのノード（テキストの表示・結合・保存、画像のサイズ調整）。多くのコミュニティ製ワークフローで使われています。",
   "Node text": "ノードのテキスト",
   "Save Text writes files in the input, results and temporary folders, and can replace one with the same name.": "Save Text は入力・結果・一時フォルダーにファイルを書き込み、同じ名前のファイルを置き換えることがあります。",
+  "Redoes only the masked part: crops around the mask at the size you choose, and puts the result back without touching the rest of the image.": "マスクした部分だけを作り直します。選んだサイズでマスクの周りを切り抜き、画像のほかの部分を変えずに結果を元の位置へ戻します。",
   "The result shows up here after you run.": "実行すると、ここに結果が表示されます。",
   "Use as first frame": "最初のフレームに使う",
   "Save last frame": "最後のフレームを保存",

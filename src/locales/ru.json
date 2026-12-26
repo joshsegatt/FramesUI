@@ -141,6 +141,7 @@
   "Math and text nodes (show, join and save text, fit an image to a size) used in many community workflows.": "Узлы для вычислений и текста (показать, соединить и сохранить текст, подогнать изображение под размер), которые используются во многих рабочих процессах сообщества.",
   "Node text": "Текст узла",
   "Save Text writes files in the input, results and temporary folders, and can replace one with the same name.": "Save Text записывает файлы в папки входных данных, результатов и временных файлов и может заменить файл с тем же именем.",
+  "Redoes only the masked part: crops around the mask at the size you choose, and puts the result back without touching the rest of the image.": "Переделывает только область под маской: вырезает фрагмент вокруг маски в выбранном размере и возвращает результат на место, не меняя остальное изображение.",
   "The result shows up here after you run.": "Результат появится здесь после запуска.",
   "Use as first frame": "Сделать первым кадром",
   "Save last frame": "Сохранить последний кадр",
