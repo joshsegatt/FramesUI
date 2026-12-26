@@ -23,7 +23,5 @@ body:
     id: diagnostics
     attributes:
       label: Diagnostics
-      description: In Settings, click Copy diagnostics and paste it here. It has the versions, your card and the latest errors, without your name or folder. Read it before sending.
+      description: In Settings, click Copy diagnostics and paste it here. It has the versions, your card and the latest errors, without your name or folder. Read it before sending. If the app does not open, write the FramesUI version, your system and your graphics card.
       render: text
-    validations:
-      required: true
