@@ -155,8 +155,7 @@ try {
       await check('variacao', total, [2400, 1600], 'night')
     }
     // Editar sem pintura: em preto e branco o desenho continua, e o detalhe da foto volta sem a cor dela; o anime é outro desenho, e nada volta.
-    // Sem grão: com grão de filme por cima o sameDrawing não reconhece o desenho, e vale o arquivo do motor (2026-12-26).
-    if (part('editar')) for (const [name, text] of [['pb', 'turn it into a clean black and white photo with no film grain'], ['anime', 'turn it into an anime drawing with flat colors and clean lines']]) {
+    if (part('editar')) for (const [name, text] of [['pb', 'turn it into a black and white photo'], ['anime', 'turn it into an anime drawing with flat colors and clean lines']]) {
       const before = history().length
       const made = await app.js(`window.api.edit(crypto.randomUUID(), { file: '${BIG}', text: '${text}', paint: null })`)
       copyFileSync(path.join(out, made.file), `.verify/edit-${name}.png`)

@@ -41,6 +41,46 @@ test('sem luz nova a foto volta igual, e tamanhos que não dividem certo não fa
   assert.equal(carryLight(photo, pic(32, 32, () => 0)).data.length, 97 * 61 * 4)
 })
 
+test('foto que não é múltiplo do resultado: a textura fina volta como era', () => {
+  // De 192 para 100 (1,92 vez): juntando um ponto aqui e dois ali, a foto diminuída serrilhava e o detalhe voltava errado.
+  let s = 7
+  const noise = Array.from({ length: 192 * 96 }, () => 60 + ((s = (s * 1103515245 + 12345) % 2147483648) % 140))
+  const photo = pic(192, 96, (x, y) => noise[y * 192 + x])
+  /** A média exata: 25 por 25 amostras em cada ponto do menor. */
+  const lit = pic(100, 50, (x, y) => {
+    let sum = 0
+    for (let j = 0; j < 25; j++) for (let i = 0; i < 25; i++) sum += noise[Math.floor(((y + (j + 0.5) / 25) * 96) / 50) * 192 + Math.floor(((x + (i + 0.5) / 25) * 192) / 100)]
+    return Math.round(sum / 625)
+  })
+  for (const redrawn of [false, true]) {
+    const out = carryLight(photo, lit, redrawn)
+    assert.ok(out, 'é o mesmo desenho')
+    const off = out.data.reduce((n, v, i) => n + Math.abs(v - photo.data[i]), 0) / out.data.length
+    assert.ok(off < 1.5, `redesenhada ${redrawn}: ${off.toFixed(2)} níveis de erro`)
+  }
+})
+
+test('na imagem redesenhada, o grão que o modelo põe não esconde o desenho', () => {
+  let s = 7
+  const rand = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648
+  // Formas de poucos pixels do resultado, a trama fina que só a foto tem, e 15 níveis de grão por cima do resultado.
+  const shapes = (/** @type {number} */ x, /** @type {number} */ y) => 120 + 30 * Math.sin(x / 1.4) * Math.sin(y / 1.8)
+  const photo = pic(384, 192, (x, y) => shapes(x / 2, y / 2) + ((x + y) % 2 ? 12 : -12))
+  const grain = () => 15 * Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand())
+  const noise = Array.from({ length: 192 * 96 }, grain)
+  const grainy = (/** @type {typeof shapes} */ of) => pic(192, 96, (x, y) => Math.min(255, Math.max(0, of(x, y) + noise[y * 192 + x])))
+  assert.ok(carryLight(photo, grainy(shapes), true), 'o mesmo desenho, com grão')
+  assert.equal(carryLight(photo, grainy((x, y) => 120 + 30 * Math.sin(x / 2.1 + 2) * Math.sin(y / 1.1)), true), null, 'outro desenho, com o mesmo grão')
+})
+
+test('na imagem redesenhada, a foto só de textura fina e fraca (areia, tecido) também recebe o detalhe', () => {
+  let s = 7
+  const sand = Array.from({ length: 192 * 96 }, () => 110 + ((s = (s * 1103515245 + 12345) % 2147483648) % 18))
+  const photo = pic(384, 192, (x, y) => sand[(y >> 1) * 192 + (x >> 1)] + ((x + y) % 2 ? 6 : -6))
+  assert.ok(carryLight(photo, pic(192, 96, (x, y) => sand[y * 192 + x]), true))
+  assert.equal(carryLight(photo, pic(192, 96, (x, y) => sand[(95 - y) * 192 + 191 - x]), true), null, 'outra textura')
+})
+
 test('o resultado regravado guarda o pedido ao motor', () => {
   const block = (/** @type {string} */ type, /** @type {string} */ text) => {
     const b = Buffer.alloc(12 + text.length)

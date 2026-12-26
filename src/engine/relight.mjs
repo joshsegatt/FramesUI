@@ -91,18 +91,25 @@ export function detailGain(was, now, w, h, redrawn = false) {
 
 /**
  * Quanto do desenho da foto o modelo manteve: a parte dos quadros de 16 com textura em que o detalhe mais fino dos dois casa.
- * Limite: grão de filme no resultado esconde o desenho (um preto e branco cai de .81 para .23 com 12 níveis de grão, 2026-12-26). O
- * detalhe da foto então não volta, e vale o arquivo do motor. Suavizar os dois antes de comparar salva o preto e branco, mas sobe
- * também o anime e a aquarela: mudar pede medir de novo (scripts/eval-relight.mjs --edits).
+ * Os dois são suavizados antes: o modelo põe grão de filme no preto e branco, e o grão, de um pixel, escondia o desenho (2026-12-26).
+ * Mudar pede medir de novo (scripts/eval-relight.mjs --edits), junto com REDRAWN.
  * @param {Float32Array} was brilho da foto diminuída @param {Float32Array} now brilho do resultado @param {number} w @param {number} h
  */
 export function sameDrawing(was, now, w, h) {
+  /** 1-2-1 nas duas direções. @param {Float32Array} v */
+  const soft = v => {
+    const across = v.map((c, i) => (v[i % w ? i - 1 : i] + 2 * c + v[(i + 1) % w ? i + 1 : i]) / 4)
+    return across.map((c, i) => (across[i < w ? i : i - w] + 2 * c + across[i + w < v.length ? i + w : i]) / 4)
+  }
+  ;[was, now] = [soft(was), soft(now)]
   const fine = (/** @type {Float32Array} */ v, /** @type {number} */ i) => {
     let sum = 0
     for (let y = -w; y <= w; y += w) sum += v[i + y - 1] + v[i + y] + v[i + y + 1]
     return v[i] - sum / 9
   }
-  let [kept, all] = [0, 0]
+  // Quadros de textura forte e fraca, e em quantos o desenho casa. Quem diz é a forte, que o grão não esconde; a foto que quase não a tem
+  // (areia, tecido, pele: menos de 2% dos quadros) vale pela fraca. Mais liso que isso não diz nada.
+  let [strong, strongKept, weak, weakKept, all] = [0, 0, 0, 0, 0]
   for (let by = 1; by + 16 < h; by += 16) for (let bx = 1; bx + 16 < w; bx += 16) {
     let [aa, bb, ab] = [0, 0, 0]
     for (let y = by; y < by + 16; y++) for (let x = bx; x < bx + 16; x++) {
@@ -111,18 +118,54 @@ export function sameDrawing(was, now, w, h) {
       bb += b * b
       ab += a * b
     }
-    if (aa / 256 < 4) continue // liso: não diz nada
     all++
-    if (ab > 0.5 * Math.sqrt(aa * bb)) kept++
+    const same = Number(ab > 0.5 * Math.sqrt(aa * bb))
+    if (aa / 256 >= 4) (strong++, (strongKept += same))
+    else if (aa / 256 >= 1 / 4) (weak++, (weakKept += same))
   }
-  return all ? kept / all : 0
+  if (strong > all / 50) return strongKept / strong
+  return strong + weak ? (strongKept + weakKept) / (strong + weak) : 0
 }
 /**
  * Abaixo disto a edição redesenhou a imagem (anime, aquarela, neve, chuva) e nenhum detalhe da foto volta: a textura dela aparecia por
- * cima do desenho. Medido em 24 edições na RTX 5070 Ti em 2026-12-26: até 27% nesses, de 25% a 78% em outono e preto e branco. Na
- * dúvida fica como o modelo fez, que é só menos nítido.
+ * cima do desenho. Medido em 24 edições da RTX 5070 Ti em 2026-12-26, inteiras e em 1,5 e 1,92 vez: até 56% nesses, menos uma chuva que
+ * manteve o desenho (74%, e o detalhe fica bem nela); de 86% a 100% em outono e preto e branco (a rua no outono, 51%, fica fora), e o
+ * preto e branco com 20 níveis de grão ainda dá 75%. Na dúvida fica como o modelo fez, que é só menos nítido.
  */
-const REDRAWN = 1 / 3
+const REDRAWN = 2 / 3
+
+/**
+ * A foto em w por h, três valores por ponto: a média exata, em que o ponto que cai entre dois do menor conta para os dois na medida de cada
+ * um. Contando inteiro num só (1 ou 2 por quadro, em 1,92 vez), a foto serrilhava, o detalhe voltava errado e o sameDrawing não reconhecia
+ * o desenho (2026-12-26). @param {Pixels} photo @param {number} w @param {number} h até o tamanho da foto
+ */
+function reduced({ width: W, height: H, data }, w, h) {
+  const small = new Float32Array(w * h * 3)
+  /** Em que ponto do menor cada um cai, e quanto dele (1: inteiro; o resto vai ao seguinte). @param {number} big @param {number} size */
+  const falls = (big, size) => Array.from({ length: big }, (_, i) => {
+    const at = Math.floor((i * size) / big)
+    return /** @type {[number, number]} */ ([at, Math.min(1, ((at + 1 - (i * size) / big) * big) / size)])
+  })
+  const [cols, rows] = [falls(W, w), falls(H, h)]
+  const line = new Float32Array((w + 1) * 3)
+  const area = (W * H) / (w * h)
+  for (let y = 0, i = 0; y < H; y++) {
+    line.fill(0)
+    for (let x = 0; x < W; x++, i += 4) {
+      const [at, part] = cols[x]
+      for (let c = 0; c < 3; c++) {
+        line[at * 3 + c] += data[i + c] * part
+        line[at * 3 + 3 + c] += data[i + c] * (1 - part)
+      }
+    }
+    const [at, part] = rows[y]
+    for (let k = 0; k < w * 3; k++) {
+      small[at * w * 3 + k] += (line[k] * part) / area
+      if (part < 1) small[(at + 1) * w * 3 + k] += (line[k] * (1 - part)) / area
+    }
+  }
+  return small
+}
 
 /**
  * A luz nova na foto inteira: o modelo devolve cerca de 1 milhão de pixels, então a cor e a luz vêm dele e o detalhe que só existe na
@@ -135,20 +178,8 @@ const REDRAWN = 1 / 3
 export function carryLight(photo, lit, redrawn = false) {
   const { width: W, height: H, data: from } = photo
   const { width: w, height: h, data: light } = lit
-  // A foto do tamanho do resultado: a média dos pixels que caem em cada um.
-  const small = new Float32Array(w * h * 3)
-  const count = new Float32Array(w * h)
-  const col = Uint32Array.from({ length: W }, (_, x) => Math.floor((x * w) / W))
-  for (let y = 0, i = 0; y < H; y++) {
-    const row = Math.floor((y * h) / H) * w
-    for (let x = 0; x < W; x++, i += 4) {
-      const to = row + col[x]
-      count[to]++
-      for (let c = 0; c < 3; c++) small[to * 3 + c] += from[i + c]
-    }
-  }
-  for (let i = 0; i < count.length; i++) for (let c = 0; c < 3; c++) small[i * 3 + c] /= count[i] || 1
-  const bright = (/** @type {ArrayLike<number>} */ v, /** @type {number} */ step) => Float32Array.from(count, (_, i) => (v[i * step] + v[i * step + 1] + v[i * step + 2]) / 3)
+  const small = reduced(photo, w, h)
+  const bright = (/** @type {ArrayLike<number>} */ v, /** @type {number} */ step) => Float32Array.from({ length: w * h }, (_, i) => (v[i * step] + v[i * step + 1] + v[i * step + 2]) / 3)
   const [a, b] = [bright(small, 3), bright(light, 4)]
   if (redrawn && sameDrawing(a, b, w, h) < REDRAWN) return null
   const gains = detailGain(a, b, w, h, redrawn)
