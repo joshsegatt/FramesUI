@@ -5,7 +5,7 @@
 // As folhas com os quadros em volta de cada emenda ficam em .verify/extend-*.png: olhar. Uso: npm run verify:extend (precisa do Wan 2.2 5B)
 import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { engineKind, enginePaths, framesHome } from '../src/engine/install.mjs'
+import { engineKind, enginePaths, engineVersion, ENGINES, framesHome } from '../src/engine/install.mjs'
 import { mp4Info } from '../src/engine/mp4.mjs'
 import { launch, sleep } from './cdp.mjs'
 
@@ -26,6 +26,9 @@ const fail = (ok, text) => {
 }
 
 mkdirSync('.verify', { recursive: true })
+// Outra versão faria o app atualizar o motor de verdade por dentro do atalho.
+const has = engineVersion(enginePaths(real, kind).engine, kind)
+fail(has === ENGINES[kind].tag, `O motor (${ENGINES[kind].name}) deste PC é ${has}, e o app pede ${ENGINES[kind].tag}.`)
 clean()
 for (const d of [out, path.join(data, 'input'), ...['vae', 'text_encoders', 'diffusion_models'].map(d => path.join(data, 'models', d))]) mkdirSync(d, { recursive: true })
 symlinkSync(enginePaths(real, kind).engine, engine, 'junction')
