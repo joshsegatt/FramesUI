@@ -105,25 +105,15 @@ export const VIRTUAL = {
   GetNode: { type: 'GetNode', title: 'Get by name', category: 'utils', description: '', outputNode: false, virtual: true, inputs: [nameField], outputs: [{ name: '*', type: '*' }] },
 }
 
-/** O subgrafo de onde um nó veio (`flatten` em import.mjs põe o caminho dele no id: "12:7"), ou vazio. @param {string} id */
-const scopeOf = id => id.slice(0, id.lastIndexOf(':') + 1)
-
 /**
- * A ligação que alimenta um nó de passagem (reroute, Set, Get), ou undefined se nada chega nele. Um Get recebe o que entra no Set de mesmo
- * nome: o do próprio subgrafo, senão o do mais perto entre os de fora, senão qualquer um (o editor mostra tudo num plano só).
+ * A ligação que alimenta um nó de passagem (reroute, Set, Get), ou undefined se nada chega nele. Um Get recebe o que entra no Set de mesmo nome.
  * @template {{ source: string, target: string, sourceHandle?: string | null }} E
  * @param {{ id: string, type: string, values: Record<string, unknown> }} node @param {{ id: string, type: string, values: Record<string, unknown> }[]} nodes @param {E[]} edges
  */
 export function feeds(node, nodes, edges) {
-  let id = node.id
-  if (node.type === 'GetNode') {
-    const name = node.values.name
-    const near = (/** @type {{ id: string }} */ n) => (node.id.startsWith(scopeOf(n.id)) ? scopeOf(n.id).length : -1)
-    const set = nodes.filter(n => n.type === 'SetNode' && name && n.values.name === name).sort((a, b) => near(b) - near(a))[0]
-    if (!set) return undefined
-    id = set.id
-  }
-  return edges.find(e => e.target === id)
+  const { name } = node.values
+  const id = node.type !== 'GetNode' ? node.id : name && nodes.find(n => n.type === 'SetNode' && n.values.name === name)?.id
+  return id ? edges.find(e => e.target === id) : undefined
 }
 /** Nó por onde a ligação só passa. @param {string | undefined} type */
 export const isPass = type => type === 'Reroute' || type === 'SetNode' || type === 'GetNode'
@@ -217,6 +207,7 @@ export function runnable(nodes, edges, catalog) {
     const seen = new Set()
     let cur = e
     for (let via = byId.get(cur.source); via && isPass(via.type); via = byId.get(cur.source)) {
+      if (via.type === 'GetNode' && via.mode === 2) return cur // silenciado: fica como origem desligada, e quem precisa dele não roda
       if (seen.has(cur.source)) return null // passagens em círculo
       seen.add(cur.source)
       const into = feeds(via, nodes, edges)
@@ -248,7 +239,7 @@ export function runnable(nodes, edges, catalog) {
     })
   }
   const live = nodes.filter(n => n.mode !== 4 && !isVirtual(n.id))
-  const off = new Set(live.filter(n => n.mode === 2).map(n => n.id))
+  const off = new Set(nodes.filter(n => n.mode === 2 && (n.type === 'GetNode' || !isVirtual(n.id))).map(n => n.id))
   for (let grew = true; grew; ) {
     grew = false
     for (const n of live) {

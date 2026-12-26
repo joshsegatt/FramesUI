@@ -183,22 +183,19 @@ test('ligação solta no vazio: o ponto do nó novo que ela encaixa, o do mesmo 
   assert.equal(portFor(def([{ name: 'v', optional: false, grow: { type: 'IMAGE', names: ['v.a', 'v.b'], min: 1 } }], []), 'IMAGE', 'input'), 'i:v.a')
 })
 
-test('Get acha o Set do próprio subgrafo, depois o de fora mais perto, depois qualquer um; em círculo não trava', () => {
-  const n = (id, type, name) => ({ id, type, position: { x: 0, y: 0 }, values: { name } })
-  const into = id => ({ id: `e${id}`, source: `s${id}`, sourceHandle: 'o0', target: id, targetHandle: 'i:value' })
-  const sets = [n('1', 'SetNode', 'm'), n('9:1', 'SetNode', 'm'), n('9:4:1', 'SetNode', 'm'), n('8:1', 'SetNode', 'so')]
-  const edges = sets.map(s => into(s.id))
-  const from = (id, name) => feeds(n(id, 'GetNode', name), sets, edges)?.source
-  assert.equal(from('9:4:2', 'm'), 's9:4:1')
-  assert.equal(from('9:5:2', 'm'), 's9:1')
-  assert.equal(from('7:2', 'm'), 's1')
-  assert.equal(from('novo', 'so'), 's8:1')
-  assert.equal(from('novo', ''), undefined)
-  assert.equal(from('novo', 'nada'), undefined)
-  const { nodes, edges: old } = withBranch()
-  const circle = old.filter(e => e.id !== 'b').concat([
-    { id: 'x1', source: 'g', sourceHandle: 'o0', target: 's', targetHandle: 'i:value' },
+test('Set e Get: em círculo não trava; Get silenciado desliga quem precisa dele e solta só a entrada opcional', () => {
+  const n = (id, type, name, more = {}) => ({ id, type, position: { x: 0, y: 0 }, values: { name }, ...more })
+  const { nodes, edges, decode } = withBranch()
+  const wired = from => edges.filter(e => e.id !== 'b').concat([
+    { id: 'x1', source: from, sourceHandle: 'o0', target: 's', targetHandle: 'i:value' },
     { id: 'x2', source: 'g', sourceHandle: 'o0', target: 'save2', targetHandle: 'i:images' },
   ])
-  assert.match(toPrompt([...nodes, n('s', 'SetNode', 'a'), n('g', 'GetNode', 'a')], circle, catalog).errors.save2, /images/)
+  const set = n('s', 'SetNode', 'a')
+  assert.match(toPrompt([...nodes, set, n('g', 'GetNode', 'a')], wired('g'), catalog).errors.save2, /images/)
+  assert.deepEqual(toPrompt([...nodes, set, n('g', 'GetNode', 'a')], wired(decode.id), catalog).prompt.save2.inputs.images, [decode.id, 0])
+  const muted = toPrompt([...nodes, set, n('g', 'GetNode', 'a', { mode: 2 })], wired(decode.id), catalog)
+  assert.deepEqual(muted.errors, {})
+  assert.equal('save2' in muted.prompt, false)
+  assert.ok(Object.keys(muted.prompt).length > 0, 'o resto do fluxo continua rodando')
+  assert.equal(feeds(n('g', 'GetNode', ''), [n('s', 'SetNode', '')], wired(decode.id)), undefined)
 })

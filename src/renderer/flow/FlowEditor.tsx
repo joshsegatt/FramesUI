@@ -61,7 +61,7 @@ import {
   feeds,
   isPass,
 } from './graph.mjs'
-import { importFlow, readFlowFile, revive, toFramesFile, type FlowGroup, type Imported } from './import.mjs'
+import { importFlow, readFlowFile, revive, settleNames, toFramesFile, type FlowGroup, type Imported } from './import.mjs'
 import { toApi, toWorkflow } from './export.mjs'
 import { templateModels } from '../../engine/templates.mjs'
 import { arrange, dropTab, freshSeeds, lookOf, MAX_TABS, readTab, readTabs, writeTab, writeTabs, type Doc, type Look } from './look.mjs'
@@ -530,7 +530,7 @@ function defaultFlow(catalog: Catalog, models: string[]) {
 /** O fluxo de uma aba; sem nada guardado, o padrão. */
 const loadFlow = (id: string, catalog: Catalog, models: string[]): Doc => {
   const kept = readTab(localStorage, id)
-  return kept ? { ...kept, nodes: kept.nodes.map(n => revive(n, catalog)) } : { ...defaultFlow(catalog, models), name: '', dirty: false }
+  return kept ? { ...kept, ...settleNames(kept.nodes.map(n => revive(n, catalog)), kept.edges) } : { ...defaultFlow(catalog, models), name: '', dirty: false }
 }
 const newId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
@@ -1021,7 +1021,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
 
   // Ctrl+B pula e Ctrl+M silencia os nós selecionados; se todos já estão assim, voltam ao normal.
   const toggleMode = (mode: 2 | 4) => {
-    const picked = now.current.nodes.filter((n): n is FNode => n.selected === true && isFrames(n) && !catalog[n.data.type]?.virtual)
+    const picked = now.current.nodes.filter((n): n is FNode => n.selected === true && isFrames(n) && (!catalog[n.data.type]?.virtual || (mode === 2 && n.data.type === 'GetNode')))
     if (!picked.length) return
     commit()
     const ids = new Set(picked.map(n => n.id))
@@ -1402,18 +1402,14 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
     }
     const one = picked.length === 1 ? real[0] : undefined
     const items: MenuItem[] = []
-    // Set e Get não vão ao motor: não rodam, nem são pulados ou silenciados.
+    // Set e Get não vão ao motor: não rodam nem são pulados, e só o Get silenciado muda alguma coisa.
     const runs = real.some(n => !catalog[n.data.type]?.virtual)
     if (one) items.push(...(runs ? [{ label: tr('Run up to here'), run: () => void run(one.id) }] : []), { label: tr('Rename'), run: () => ctx.rename(one.id, true) })
     if (real.length)
       items.push(
         { label: all(n => !!n.data.collapsed) ? tr('Expand') : tr('Collapse'), keys: 'Alt+C', run: toggleCollapse },
-        ...(runs
-          ? [
-              { label: all(n => n.data.mode === 4) ? tr('Stop skipping') : tr('Skip'), keys: 'Ctrl+B', run: () => toggleMode(4) },
-              { label: all(n => n.data.mode === 2) ? tr('Unmute') : tr('Mute'), keys: 'Ctrl+M', run: () => toggleMode(2) },
-            ]
-          : []),
+        ...(runs ? [{ label: all(n => n.data.mode === 4) ? tr('Stop skipping') : tr('Skip'), keys: 'Ctrl+B', run: () => toggleMode(4) }] : []),
+        ...(runs || real.some(n => n.data.type === 'GetNode') ? [{ label: all(n => n.data.mode === 2) ? tr('Unmute') : tr('Mute'), keys: 'Ctrl+M', run: () => toggleMode(2) }] : []),
         'colors',
         'line',
       )

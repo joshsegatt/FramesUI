@@ -252,6 +252,40 @@ export function revive(n, catalog) {
   return { ...rest, values: cleanPrefix({ ...values, ...n.values }), ...(random.length ? { random } : {}) }
 }
 
+/** O subgrafo de onde um nó veio (`flatten` põe o caminho dele no id: "12:7"), ou vazio. @param {string} id */
+const scopeOf = id => id.slice(0, id.lastIndexOf(':') + 1)
+
+/**
+ * Acerta os Set e Get de um fluxo aberto. O nome de um Set só é único dentro do subgrafo dele, e aqui tudo fica num plano só: o repetido ganha
+ * um número, e cada Get segue o Set que lia (o do próprio subgrafo, senão o do mais perto entre os de fora). A entrada do Set se chama
+ * `value`; num arquivo de antes de o editor ter o Set, ela tinha o nome do tipo.
+ * @param {FlowNode[]} nodes @param {FlowEdge[]} edges @returns {{ nodes: FlowNode[], edges: FlowEdge[] }}
+ */
+export function settleNames(nodes, edges) {
+  const sets = nodes.filter(n => n.type === 'SetNode')
+  if (!sets.length) return { nodes, edges }
+  const used = new Set(sets.map(n => n.values.name))
+  const seen = new Set()
+  /** @type {Map<string, unknown>} */
+  const names = new Map()
+  for (const { id, values } of sets) {
+    let name = values.name
+    if (name && seen.has(name)) for (let k = 2; used.has(name); k++) name = `${values.name} ${k}`
+    seen.add(name)
+    used.add(name)
+    names.set(id, name)
+  }
+  for (const g of nodes.filter(n => n.type === 'GetNode' && n.values.name)) {
+    const near = (/** @type {FlowNode} */ n) => (g.id.startsWith(scopeOf(n.id)) ? scopeOf(n.id).length : -1)
+    const set = sets.filter(n => n.values.name === g.values.name).sort((a, b) => near(b) - near(a))[0]
+    if (set) names.set(g.id, names.get(set.id))
+  }
+  return {
+    nodes: nodes.map(n => (names.has(n.id) && names.get(n.id) !== n.values.name ? { ...n, values: { ...n.values, name: names.get(n.id) } } : n)),
+    edges: edges.map(e => (e.targetHandle !== 'i:value' && names.has(e.target) ? { ...e, targetHandle: 'i:value' } : e)),
+  }
+}
+
 /**
  * Converte um fluxo do editor do ComfyUI (o .json que ele salva) no grafo do Frames.
  * @param {any} workflow @param {Catalog} catalog
@@ -277,7 +311,8 @@ export function fromWorkflow(workflow, catalog) {
     const plain = n.type === 'Reroute' || (!!def?.virtual && !def.outputs.length)
     const named = typeof n.title === 'string' && n.title !== n.type && n.title !== def?.title && !plain ? n.title.replace(/ComfyUI/g, 'FramesUI') : undefined
     const look = lookOf({ title: named, color: n.color, collapsed: !!n.flags?.collapsed && !plain, random })
-    const mode = n.mode === 2 || n.mode === 4 ? { mode: n.mode } : {}
+    // Lá também: Set pulado ou silenciado e Get pulado entregam o valor do mesmo jeito.
+    const mode = (n.mode === 2 && n.type !== 'SetNode') || (n.mode === 4 && n.type !== 'SetNode' && n.type !== 'GetNode') ? { mode: n.mode } : {}
     // Nó que o motor não tem: guarda o que o arquivo diz dele (`io` em graph.mjs).
     const ins = (n.inputs ?? []).filter(i => i.name)
     const io = def ? {} : { io: { inputs: Object.fromEntries(ins.map(i => [i.name, String(i.type ?? '*')])), outputs: (n.outputs ?? []).map(o => String(o.type ?? '*')), fields: ins.filter(i => i.widget).map(i => i.name), widgets: n.widgets_values, properties: n.properties } }
@@ -302,7 +337,8 @@ export function fromWorkflow(workflow, catalog) {
   if (missing.size) warnings.push(tr('The installed engine does not have: {0}.', [...missing].join(', ')))
 
   // Subgrafo aberto traz posições de outro plano: reorganiza tudo para não sobrepor (e aí os grupos não batem mais).
-  const placed = subgraphs.size ? layout(nodes, edges, catalog) : nodes
+  const named = settleNames(nodes, edges)
+  const placed = subgraphs.size ? layout(named.nodes, named.edges, catalog) : named.nodes
   /** @type {any[]} */
   const comfyGroups = subgraphs.size ? [] : workflow.groups ?? []
   const groups = cleanGroups(
@@ -311,7 +347,7 @@ export function fromWorkflow(workflow, catalog) {
       return { id: `g${g?.id ?? ''}`, title: g?.title, color: g?.color, x, y, w, h }
     }),
   ).map((g, i) => ({ ...g, id: `g${i}` }))
-  return { nodes: placed, edges, groups, warnings, kind: 'comfy' }
+  return { nodes: placed, edges: named.edges, groups, warnings, kind: 'comfy' }
 }
 
 /**
@@ -324,7 +360,7 @@ export function importFlow(json, catalog) {
   if (data?.format === FRAMES_FORMAT && Array.isArray(data.nodes) && Array.isArray(data.edges)) {
     const missing = [...new Set(data.nodes.map((/** @type {FlowNode} */ n) => n.type).filter((/** @type {string} */ t) => !(t in catalog)))]
     const nodes = data.nodes.map((/** @type {any} */ { title, color, collapsed, random, ...n }) => revive({ ...n, ...lookOf({ title, color, collapsed, random }) }, catalog))
-    return { nodes, edges: data.edges, groups: cleanGroups(data.groups), warnings: missing.length ? [tr('The installed engine does not have: {0}.', missing.join(', '))] : [], kind: 'frames' }
+    return { ...settleNames(nodes, data.edges), groups: cleanGroups(data.groups), warnings: missing.length ? [tr('The installed engine does not have: {0}.', missing.join(', '))] : [], kind: 'frames' }
   }
   if (Array.isArray(data?.nodes)) return fromWorkflow(data, catalog)
   const values = data && typeof data === 'object' ? Object.values(data) : []
