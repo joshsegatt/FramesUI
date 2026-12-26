@@ -7,7 +7,7 @@ import { referencePrompt } from '../src/engine/reference.mjs'
 import { relightPrompt } from '../src/engine/relight.mjs'
 
 // O pedido de cada ferramenta do FLUX.2 Klein, gravado antes de a montagem virar uma só (kleinBase/kleinSample em edit.mjs):
-// a mudança de organização não pode mudar nada do que vai ao motor.
+// a mudança de organização não pode mudar nada do que vai ao motor. O do Expandir foi regravado em 2026-12-26 (borda espelhada).
 const enc = 'qwen_3_4b_fp8_mixed.safetensors'
 const W = 1344
 const H = 768

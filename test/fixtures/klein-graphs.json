@@ -599,11 +599,68 @@
         ]
       }
     },
+    "xFlip": {
+      "class_type": "ImageFlip",
+      "inputs": {
+        "image": [
+          "fit",
+          0
+        ],
+        "flip_method": "y-axis: horizontally"
+      }
+    },
+    "x2": {
+      "class_type": "ImageStitch",
+      "inputs": {
+        "image1": [
+          "xFlip",
+          0
+        ],
+        "direction": "right",
+        "match_image_size": false,
+        "spacing_width": 0,
+        "spacing_color": "white",
+        "image2": [
+          "fit",
+          0
+        ]
+      }
+    },
+    "x4": {
+      "class_type": "ImageStitch",
+      "inputs": {
+        "image1": [
+          "x2",
+          0
+        ],
+        "direction": "right",
+        "match_image_size": false,
+        "spacing_width": 0,
+        "spacing_color": "white",
+        "image2": [
+          "x2",
+          0
+        ]
+      }
+    },
+    "xCrop": {
+      "class_type": "ImageCrop",
+      "inputs": {
+        "image": [
+          "x4",
+          0
+        ],
+        "width": 1824,
+        "height": 1024,
+        "x": 624,
+        "y": 0
+      }
+    },
     "padLatent": {
       "class_type": "VAEEncode",
       "inputs": {
         "pixels": [
-          "pad",
+          "xCrop",
           0
         ],
         "vae": [
@@ -619,7 +676,7 @@
           "pad",
           1
         ],
-        "expand": 48,
+        "expand": 8,
         "tapered_corners": true
       }
     },

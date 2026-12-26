@@ -41,6 +41,7 @@ test('expandir: o miolo fica preso à original, só a borda é gerada e a origin
   assert.equal(left + right + plan.box.width, plan.width)
   assert.equal(top + bottom + plan.box.height, plan.height)
   assert.equal(p.start.class_type, 'SetLatentNoiseMask')
+  assert.deepEqual(p.padLatent.inputs.pixels, ['xCrop', 0], 'nada de cinza encostado na foto')
   assert.deepEqual(p.photoLatent.inputs.pixels, ['fit', 0], 'a referência é a original, sem a borda')
   assert.deepEqual(p.paste.inputs.source, ['fit', 0])
   // A emenda some só nos lados que cresceram: em 16:9 a partir do quadrado, esquerda e direita.
@@ -114,6 +115,29 @@ test('expandir: a foto grande volta com o tamanho dela, encostada onde estava', 
       assert.ok(!full || (Math.max(full.width, full.height) <= 16384 && full.width * full.height <= 50_000_000), `${w}x${h} ${format}`)
     }
   }
+})
+
+test('expandir: a borda é a própria foto espelhada, e cobre a tela em qualquer formato', () => {
+  for (const [w, h] of [[2400, 1600], [896, 512], [12000, 900], [900, 12000], [16000, 50], [11000, 100]])
+    for (const format of EXPAND_FORMATS)
+      for (const anchor of /** @type {const} */ (['center', 'top-left', 'bottom-right'])) {
+        const plan = expandPlan(w, h, format, anchor)
+        const p = expandPrompt({ image: 'a.png', encoder: 'e', text: '', seed: 1, plan })
+        linked(p)
+        const { box } = plan
+        const name = `${w}x${h} ${format} ${anchor}`
+        for (const [axis, size, at, whole] of /** @type {const} */ ([['x', box.width, box.x, plan.width], ['y', box.height, box.y, plan.height]])) {
+          const crop = /** @type {Record<string, number> | undefined} */ (p[`${axis}Crop`]?.inputs)
+          assert.equal(!!crop, whole > size, name)
+          if (!crop) continue
+          const copies = Math.max(...Object.keys(p).map(k => Number(k.match(`^${axis}(\\d+)$`)?.[1] ?? 0)))
+          const turned = /** @type {any} */ (p[`${axis}2`].inputs).image1[0] === `${axis}Flip` // a primeira cópia é a virada
+          assert.equal((crop[axis] + at) % (2 * size), turned ? size : 0, `${name}: no lugar da foto fica ela, sem virar`)
+          assert.ok(crop[axis] <= size && crop[axis] <= 16384, `${name}: o motor só corta até 16384`)
+          assert.ok(crop[axis] + whole <= copies * size, `${name}: cobre a tela`)
+        }
+        assert.ok(Object.keys(p).length < 50, `${name}: foto fina não vira centenas de nós`)
+      }
 })
 
 test('expandir: a foto grande entra por cima da tela ampliada', () => {
