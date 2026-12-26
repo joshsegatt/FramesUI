@@ -2094,6 +2094,7 @@
   "The NVIDIA driver on this computer is version {0}, and the engine needs {1} or newer. Update it in the NVIDIA app or at nvidia.com/drivers, restart the computer and try again.": "このパソコンの NVIDIA ドライバーはバージョン {0} ですが、エンジンには {1} 以降が必要です。NVIDIA アプリまたは nvidia.com/drivers で更新し、パソコンを再起動してからもう一度お試しください。",
   "Set by name": "名前を付けて渡す",
   "Get by name": "名前で受け取る",
+  "First available": "最初に使えるもの",
   "{0} controls that skip or mute other nodes were left out; those nodes stay as they were saved.": {
     "other": "ほかのノードをスキップまたはミュートするコントロール {0} 個は省かれました。それらのノードは保存時の状態のままです。"
   }

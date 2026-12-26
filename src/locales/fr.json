@@ -2139,6 +2139,7 @@
   "The NVIDIA driver on this computer is version {0}, and the engine needs {1} or newer. Update it in the NVIDIA app or at nvidia.com/drivers, restart the computer and try again.": "Le pilote NVIDIA de cet ordinateur est en version {0}, et le moteur a besoin de la version {1} ou plus récente. Mettez-le à jour dans l’application NVIDIA ou sur nvidia.com/drivers, redémarrez l’ordinateur et réessayez.",
   "Set by name": "Enregistrer par nom",
   "Get by name": "Utiliser par nom",
+  "First available": "Premier disponible",
   "{0} controls that skip or mute other nodes were left out; those nodes stay as they were saved.": {
     "one": "{0} commande qui ignore ou désactive d’autres nœuds a été laissée de côté ; ces nœuds restent tels qu’enregistrés.",
     "other": "{0} commandes qui ignorent ou désactivent d’autres nœuds ont été laissées de côté ; ces nœuds restent tels qu’enregistrés."

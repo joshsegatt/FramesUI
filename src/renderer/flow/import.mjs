@@ -167,6 +167,54 @@ function flatten(graph, subgraphs, prefix, warnings, depth = 0) {
 const CONTROLS = /^(Fast (Groups )?(Muter|Bypasser)|Fast Actions Button|Mute \/ Bypass (Relay|Repeater)|Random Unmuter|Node Collector|Bookmark|Label) \(rgthree\)$/
 
 /**
+ * O Power Lora Loader da rgthree vira os carregadores de LoRA do motor, em fila: a LoRA desligada fica pulada. Como lá, sem CLIP
+ * ligado só o modelo muda, sem modelo ligado nenhuma entra, e o nome do arquivo vale também sem a pasta.
+ * @param {UiNode} node @param {Link[]} links @param {Catalog} catalog @returns {{ nodes: UiNode[], links: Link[] }}
+ */
+function powerLoras(node, links, catalog) {
+  /** @param {string} name */
+  const into = name => links.find(l => l.target_id === node.id && node.inputs?.[l.target_slot]?.name === name)
+  const model = into('model')
+  const clip = into('clip')
+  const rest = links.filter(l => l.target_id !== node.id && l.origin_id !== node.id)
+  const outs = links.filter(l => l.origin_id === node.id)
+  const type = clip ? 'LoraLoader' : 'LoraLoaderModelOnly'
+  const files = catalog[type]?.inputs.find(i => i.name === 'lora_name')?.widget?.options ?? []
+  const bare = (/** @type {string} */ f) => (f.split(/[\\/]/).pop() ?? f).replace(/\.[^.]+$/, '')
+  const rows = Object.values(node.widgets_values ?? {})
+    .filter(v => v && typeof v === 'object' && 'lora' in v)
+    .map((v, k) => /** @type {any} */ ({ ...v, .../** @type {any} */ (node.overrides?.[`lora_${k + 1}`]) }))
+    .filter(v => typeof v.lora === 'string' && v.lora && v.lora !== 'None')
+  const nodes = !model ? [] : rows.map((v, k) => {
+    const file = files.includes(v.lora) ? v.lora : files.find(f => bare(f) === bare(v.lora)) ?? v.lora
+    const strength = Number(v.strength ?? 1)
+    return /** @type {UiNode} */ ({
+      id: k ? `${node.id}~${k + 1}` : node.id,
+      type,
+      title: bare(v.lora),
+      color: node.color,
+      // Recolhidas, uma debaixo da outra: cabem no lugar do nó de antes.
+      flags: { collapsed: rows.length > 1 },
+      pos: [Number(node.pos?.[0]) || 0, (Number(node.pos?.[1]) || 0) + k * 48],
+      mode: node.mode === 2 || node.mode === 4 ? node.mode : v.on ? 0 : 4,
+      inputs: [{ name: 'model' }, { name: 'clip' }],
+      widgets_values: [file, strength, ...(clip ? [Number(v.strengthTwo ?? strength)] : [])],
+    })
+  })
+  const last = nodes[nodes.length - 1]?.id
+  const source = [model, clip]
+  return {
+    nodes,
+    links: [
+      ...rest,
+      ...nodes.flatMap((n, k) => source.flatMap((src, slot) => (src ? [k ? { ...src, id: `${src.id}~${k + 1}`, origin_id: nodes[k - 1].id, origin_slot: slot, target_id: n.id, target_slot: slot } : { ...src, target_id: n.id, target_slot: slot }] : []))),
+      // Sem nenhuma LoRA para aplicar, o que entra passa direto.
+      ...outs.flatMap(o => { const src = source[o.origin_slot]; return !src ? [] : [last ? { ...o, origin_id: last } : { ...o, origin_id: src.origin_id, origin_slot: src.origin_slot }] }),
+    ],
+  }
+}
+
+/**
  * Remove o que o editor do Frames não tem como nó, refazendo as ligações em volta. Notas, reroutes e nós pulados ou
  * silenciados ficam como estão (o editor mostra; `runnable` resolve ao rodar).
  * @param {UiNode[]} nodes @param {Link[]} links @param {Catalog} catalog @param {string[]} warnings
@@ -194,6 +242,17 @@ function simplify(nodes, links, catalog, warnings) {
       drop()
     } else if (node.type === 'Reroute (rgthree)') {
       node.type = 'Reroute'
+    } else if (node.type === 'Seed (rgthree)' && 'PrimitiveInt' in catalog) {
+      // -1 é "sorteie a cada execução"; -2 e -3 (somar e tirar 1 da última) também mudam a cada vez, e a última não vem no arquivo.
+      const seed = Number(node.overrides?.seed ?? /** @type {any} */ (node.widgets_values)?.[0] ?? 0) || 0
+      const draw = seed < 0 && seed >= -3
+      const { seed: _, ...overrides } = node.overrides ?? {}
+      Object.assign(node, { type: 'PrimitiveInt', overrides, widgets_values: [draw ? 0 : seed, draw ? 'randomize' : 'fixed'], inputs: node.inputs?.map(i => (i.name === 'seed' ? { ...i, name: 'value' } : i)) })
+      if (!node.title || node.title === 'Seed (rgthree)') node.title = 'Seed'
+    } else if (node.type === 'Power Lora Loader (rgthree)' && 'LoraLoader' in catalog) {
+      const made = powerLoras(node, links, catalog)
+      nodes = nodes.flatMap(n => (n === node ? made.nodes : [n]))
+      links = made.links
     } else if (CONTROLS.test(node.type)) {
       controls++
       drop()

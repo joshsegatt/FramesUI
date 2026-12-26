@@ -2229,6 +2229,7 @@
   "The NVIDIA driver on this computer is version {0}, and the engine needs {1} or newer. Update it in the NVIDIA app or at nvidia.com/drivers, restart the computer and try again.": "На этом компьютере драйвер NVIDIA версии {0}, а движку нужна версия {1} или новее. Обновите его в приложении NVIDIA или на nvidia.com/drivers, перезагрузите компьютер и попробуйте снова.",
   "Set by name": "Сохранить под именем",
   "Get by name": "Взять по имени",
+  "First available": "Первый доступный",
   "{0} controls that skip or mute other nodes were left out; those nodes stay as they were saved.": {
     "one": "{0} переключатель, который пропускает или отключает другие узлы, не перенесён; эти узлы остаются такими, как были сохранены.",
     "few": "{0} переключателя, которые пропускают или отключают другие узлы, не перенесены; эти узлы остаются такими, как были сохранены.",

@@ -27,6 +27,7 @@ An orange dot means there are changes that are not in a file. Tabs are still the
 - Drop a line on empty space to search only the nodes it fits. The one you pick comes in already connected.
 - Double-click a line to add a **Reroute**, a small point that carries the line, so you can route it around other nodes.
 - **Set by name** and **Get by name** connect without a line: give both the same name, and the Get delivers what goes into the Set. They are the Set and Get nodes of KJNodes, so workflows that use them open without that extension.
+- **First available** delivers the first of its inputs that has something: mute the first one and the second is used. It is the Any Switch of rgthree, which also opens without the extension.
 
 ## Tidy up
 

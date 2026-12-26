@@ -60,6 +60,7 @@ import {
   type NodeDef,
   feeds,
   isPass,
+  SWITCH,
 } from './graph.mjs'
 import { importFlow, readFlowFile, revive, settleNames, toFramesFile, type FlowGroup, type Imported } from './import.mjs'
 import { toApi, toWorkflow } from './export.mjs'
@@ -118,6 +119,7 @@ const TITLES: Record<string, string> = {
   Reroute: msg('Reroute'),
   SetNode: msg('Set by name'),
   GetNode: msg('Get by name'),
+  [SWITCH]: msg('First available'),
 }
 const LABELS: Record<string, string> = {
   ckpt_name: msg('model'),
@@ -500,7 +502,7 @@ const toGroups = (list: FlowGroup[]): GNode[] =>
 const outType = (catalog: Catalog, nodes: AnyNode[], e: { source: string | null; sourceHandle?: string | null }, edges: { source: string; target: string; sourceHandle?: string | null }[] = [], depth = 0): string => {
   const src = nodes.find(n => n.id === e.source)
   if (!src || !isFrames(src)) return ''
-  if (isPass(src.data.type)) {
+  if (isPass(src.data.type) || src.data.type === SWITCH) {
     const into = feeds({ id: src.id, ...src.data }, nodes.filter(isFrames).map(n => ({ id: n.id, ...n.data })), edges)
     return (into && depth < 50 && outType(catalog, nodes, into, edges, depth + 1)) || '*'
   }
@@ -526,6 +528,9 @@ function defaultFlow(catalog: Catalog, models: string[]) {
   if (decode && save) save.position = { x: decode.position.x, y: decode.position.y + nodeHeight(catalog.VAEDecode) + 32 }
   return { ...graph, groups: [] as FlowGroup[] }
 }
+
+/** O nó pode ser pulado (4) ou silenciado (2)? Dos que só existem no editor, o Get só silenciado e o Primeiro disponível dos dois jeitos. */
+const canMode = (catalog: Catalog, type: string, mode: 2 | 4) => !catalog[type]?.virtual || type === SWITCH || (type === 'GetNode' && mode === 2)
 
 /** O fluxo de uma aba; sem nada guardado, o padrão. */
 const loadFlow = (id: string, catalog: Catalog, models: string[]): Doc => {
@@ -1021,7 +1026,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
 
   // Ctrl+B pula e Ctrl+M silencia os nós selecionados; se todos já estão assim, voltam ao normal.
   const toggleMode = (mode: 2 | 4) => {
-    const picked = now.current.nodes.filter((n): n is FNode => n.selected === true && isFrames(n) && (!catalog[n.data.type]?.virtual || (mode === 2 && n.data.type === 'GetNode')))
+    const picked = now.current.nodes.filter((n): n is FNode => n.selected === true && isFrames(n) && canMode(catalog, n.data.type, mode))
     if (!picked.length) return
     commit()
     const ids = new Set(picked.map(n => n.id))
@@ -1402,14 +1407,14 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
     }
     const one = picked.length === 1 ? real[0] : undefined
     const items: MenuItem[] = []
-    // Set e Get não vão ao motor: não rodam nem são pulados, e só o Get silenciado muda alguma coisa.
+    // Set, Get e Primeiro disponível não vão ao motor: não rodam sozinhos.
     const runs = real.some(n => !catalog[n.data.type]?.virtual)
     if (one) items.push(...(runs ? [{ label: tr('Run up to here'), run: () => void run(one.id) }] : []), { label: tr('Rename'), run: () => ctx.rename(one.id, true) })
     if (real.length)
       items.push(
         { label: all(n => !!n.data.collapsed) ? tr('Expand') : tr('Collapse'), keys: 'Alt+C', run: toggleCollapse },
-        ...(runs ? [{ label: all(n => n.data.mode === 4) ? tr('Stop skipping') : tr('Skip'), keys: 'Ctrl+B', run: () => toggleMode(4) }] : []),
-        ...(runs || real.some(n => n.data.type === 'GetNode') ? [{ label: all(n => n.data.mode === 2) ? tr('Unmute') : tr('Mute'), keys: 'Ctrl+M', run: () => toggleMode(2) }] : []),
+        ...(real.some(n => canMode(catalog, n.data.type, 4)) ? [{ label: all(n => n.data.mode === 4) ? tr('Stop skipping') : tr('Skip'), keys: 'Ctrl+B', run: () => toggleMode(4) }] : []),
+        ...(real.some(n => canMode(catalog, n.data.type, 2)) ? [{ label: all(n => n.data.mode === 2) ? tr('Unmute') : tr('Mute'), keys: 'Ctrl+M', run: () => toggleMode(2) }] : []),
         'colors',
         'line',
       )

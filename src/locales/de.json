@@ -2139,6 +2139,7 @@
   "The NVIDIA driver on this computer is version {0}, and the engine needs {1} or newer. Update it in the NVIDIA app or at nvidia.com/drivers, restart the computer and try again.": "Der NVIDIA-Treiber auf diesem Computer hat Version {0}, die Engine braucht {1} oder neuer. Aktualisiere ihn in der NVIDIA-App oder auf nvidia.com/drivers, starte den Computer neu und versuche es noch einmal.",
   "Set by name": "Unter Namen ablegen",
   "Get by name": "Per Namen abrufen",
+  "First available": "Erster verfügbarer",
   "{0} controls that skip or mute other nodes were left out; those nodes stay as they were saved.": {
     "one": "{0} Steuerung, die andere Knoten überspringt oder stummschaltet, wurde weggelassen; diese Knoten bleiben wie gespeichert.",
     "other": "{0} Steuerungen, die andere Knoten überspringen oder stummschalten, wurden weggelassen; diese Knoten bleiben wie gespeichert."
