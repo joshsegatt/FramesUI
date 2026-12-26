@@ -23,6 +23,8 @@ If the open workflow has changes, the file opens in a new tab.
 
 Some workflows use nodes that do not come with the engine. FramesUI says which ones. When they are in the reviewed list, it offers **See extension**, and you install it from there. See [Extensions](./extensions).
 
+Three nodes of rgthree need no extension. **Seed** opens as a normal number, **Power Lora Loader** as one LoRA node per line (the ones that were off open skipped), and **Any Switch** as **First available**.
+
 A node the engine does not have keeps its values and connections. Saving the workflow does not lose them, and they fill in when you install the extension and open the workflow again.
 
 FramesUI does not install packs outside that list, because they are programs that run on your computer. If a workflow needs one, look for a version of it without that node, or swap the node for one from the engine.

@@ -95,6 +95,8 @@ function parseInputs(specs, order, prefix = '') {
 
 const note = (/** @type {string} */ type) => ({ type, title: 'Note', category: 'utils', description: '', outputNode: false, virtual: true, inputs: [{ name: 'text', optional: true, widget: { kind: /** @type {const} */ ('text'), accepts: 'STRING', default: '', multiline: true, socketless: true } }], outputs: [] })
 const nameField = { name: 'name', optional: true, widget: { kind: /** @type {const} */ ('text'), accepts: 'STRING', default: '', socketless: true } }
+/** O nó da rgthree que entrega a primeira entrada que tem alguma coisa: `runnable` escolhe, sem a extensão. */
+export const SWITCH = 'Any Switch (rgthree)'
 /** Nós que só existem no editor, como no ComfyUI: nota, ponto de passagem das ligações e a ligação por nome. Nunca vão ao motor. @type {Catalog} */
 export const VIRTUAL = {
   Note: note('Note'),
@@ -103,6 +105,7 @@ export const VIRTUAL = {
   // Os mesmos nomes de tipo da KJNodes, a extensão que os criou: os fluxos que os usam abrem sem ela.
   SetNode: { type: 'SetNode', title: 'Set by name', category: 'utils', description: '', outputNode: false, virtual: true, inputs: [{ name: 'value', optional: false, link: '*' }, nameField], outputs: [{ name: '*', type: '*' }] },
   GetNode: { type: 'GetNode', title: 'Get by name', category: 'utils', description: '', outputNode: false, virtual: true, inputs: [nameField], outputs: [{ name: '*', type: '*' }] },
+  [SWITCH]: { type: SWITCH, title: 'First available', category: 'utils', description: '', outputNode: false, virtual: true, inputs: [{ name: 'any', optional: true, grow: { type: '*', names: Array.from({ length: 50 }, (_, i) => `any_${String(i + 1).padStart(2, '0')}`), min: 2 } }], outputs: [{ name: '*', type: '*' }] },
 }
 
 /**
@@ -201,7 +204,9 @@ export function portFor(def, type, side) {
  */
 export function runnable(nodes, edges, catalog) {
   const byId = new Map(nodes.map(n => [n.id, n]))
-  const isVirtual = (/** @type {string} */ id) => !!catalog[byId.get(id)?.type ?? '']?.virtual
+  const isSwitch = (/** @type {string} */ id) => byId.get(id)?.type === SWITCH
+  // O "Primeiro disponível" fica até o fim: só depois de saber quem está desligado dá para escolher a entrada dele.
+  const isVirtual = (/** @type {string} */ id) => !!catalog[byId.get(id)?.type ?? '']?.virtual && !isSwitch(id)
   /** @param {FlowEdge} e @returns {FlowEdge | null} */
   const upstream = e => {
     const seen = new Set()
@@ -245,7 +250,8 @@ export function runnable(nodes, edges, catalog) {
     for (const n of live) {
       if (off.has(n.id)) continue
       const inputs = inputsOf(n)
-      const needs = es.some(e => {
+      const into = isSwitch(n.id) ? es.filter(e => e.target === n.id) : []
+      const needs = (into.length > 0 && into.every(e => off.has(e.source))) || es.some(e => {
         if (e.target !== n.id || !off.has(e.source)) return false
         const input = inputs.find(i => `i:${i.name}` === e.targetHandle)
         return !!input && !input.optional && !input.widget
@@ -253,7 +259,19 @@ export function runnable(nodes, edges, catalog) {
       if (needs) off.add(n.id), (grew = true)
     }
   }
-  return { nodes: live.filter(n => !off.has(n.id)), edges: es.filter(e => !off.has(e.source) && !off.has(e.target)) }
+  es = es.filter(e => !off.has(e.source) && !off.has(e.target))
+  /** A ligação sem os "Primeiro disponível" no caminho, ou nada se nenhum entrega. @param {FlowEdge} e @param {Set<string>} [seen] @returns {FlowEdge | null} */
+  const picked = (e, seen = new Set()) => {
+    if (!isSwitch(e.source)) return e
+    if (seen.has(e.source)) return null // em círculo
+    seen.add(e.source)
+    for (const i of es.filter(i => i.target === e.source).sort((a, b) => (a.targetHandle < b.targetHandle ? -1 : 1))) {
+      const from = picked(i, seen)
+      if (from) return { ...e, source: from.source, sourceHandle: from.sourceHandle }
+    }
+    return null
+  }
+  return { nodes: live.filter(n => !off.has(n.id) && !isSwitch(n.id)), edges: es.filter(e => !isSwitch(e.target)).flatMap(e => picked(e) ?? []) }
 }
 
 /**

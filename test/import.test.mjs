@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { txt2img } from '../src/engine/client.mjs'
-import { parseCatalog, toPrompt } from '../src/renderer/flow/graph.mjs'
+import { activeInputs, parseCatalog, toPrompt } from '../src/renderer/flow/graph.mjs'
 import { toWorkflow } from '../src/renderer/flow/export.mjs'
 import { importFlow, pngText, readFlowFile, settleNames, toFramesFile } from '../src/renderer/flow/import.mjs'
 
@@ -18,7 +18,8 @@ function assertEdgesValid(nodes, edges) {
     const dst = byId.get(e.target)
     assert.ok(src && dst, `ligação ${e.id} aponta para nó inexistente`)
     const out = catalog[src.type]?.outputs[Number(e.sourceHandle.slice(1))]
-    const inp = catalog[dst.type]?.inputs.find(i => `i:${i.name}` === e.targetHandle)
+    const linked = new Set(edges.filter(x => x.target === e.target).map(x => x.targetHandle.slice(2)))
+    const inp = catalog[dst.type] && activeInputs(catalog[dst.type].inputs, dst.values, linked).find(i => `i:${i.name}` === e.targetHandle)
     if (catalog[src.type]) assert.ok(out, `${e.id}: saída inexistente`)
     if (catalog[dst.type]) assert.ok(inp, `${e.id}: entrada inexistente`)
   }
@@ -370,4 +371,54 @@ test('.frames salvo antes de o editor ter o Set: a ligação entra na entrada de
   const got = importFlow(toFramesFile('velho', nodes, edges), catalog)
   assertEdgesValid(got.nodes, got.edges)
   assert.deepEqual(toPrompt(got.nodes, got.edges, catalog).prompt.v.inputs.images, ['a', 0])
+})
+
+test('rgthree sem a extensão: Seed, Power Lora Loader e Any Switch viram o que o motor tem', () => {
+  const cat = structuredClone(catalog)
+  cat.LoraLoader.inputs.find(i => i.name === 'lora_name').widget.options = ['estilo\\um.safetensors', 'dois.safetensors']
+  const wf = (loras, { clip = true, mode = 0, seed = -1, first = 0 } = {}) => ({
+    nodes: [
+      { id: 1, type: 'CheckpointLoaderSimple', pos: [0, 0], outputs: [{ name: 'MODEL', type: 'MODEL' }, { name: 'CLIP', type: 'CLIP' }, { name: 'VAE', type: 'VAE' }], widgets_values: ['x.safetensors'] },
+      { id: 2, type: 'Power Lora Loader (rgthree)', mode, pos: [300, 0], inputs: [{ name: 'model', type: 'MODEL' }, { name: 'clip', type: 'CLIP' }], outputs: [{ name: 'MODEL', type: 'MODEL' }, { name: 'CLIP', type: 'CLIP' }], widgets_values: [{}, { type: 'PowerLoraLoaderHeaderWidget' }, ...loras, {}, ''] },
+      { id: 3, type: 'Seed (rgthree)', pos: [0, 0], outputs: [{ name: 'SEED', type: 'INT' }], widgets_values: [seed, '', '', ''] },
+      { id: 4, type: 'CLIPTextEncode', pos: [0, 0], inputs: [{ name: 'clip', type: 'CLIP' }], outputs: [{ name: 'CONDITIONING', type: 'CONDITIONING' }], widgets_values: ['a'] },
+      { id: 5, type: 'EmptyLatentImage', mode: first, pos: [0, 0], outputs: [{ name: 'LATENT', type: 'LATENT' }], widgets_values: [512, 512, 1] },
+      { id: 6, type: 'EmptyLatentImage', pos: [0, 0], outputs: [{ name: 'LATENT', type: 'LATENT' }], widgets_values: [768, 768, 1] },
+      { id: 7, type: 'Any Switch (rgthree)', pos: [0, 0], inputs: ['any_01', 'any_02', 'any_03'].map(name => ({ name, type: 'LATENT' })), outputs: [{ name: '*', type: 'LATENT' }] },
+      { id: 8, type: 'KSampler', pos: [0, 0], inputs: ['model', 'positive', 'negative', 'latent_image', 'seed'].map(name => ({ name, type: '*' })), outputs: [{ name: 'LATENT', type: 'LATENT' }], widgets_values: [1, 'fixed', 20, 8, 'euler', 'simple', 1] },
+      { id: 9, type: 'VAEDecode', pos: [0, 0], inputs: [{ name: 'samples' }, { name: 'vae' }], outputs: [{ name: 'IMAGE', type: 'IMAGE' }] },
+      { id: 10, type: 'SaveImage', pos: [0, 0], inputs: [{ name: 'images' }], widgets_values: ['Frames'] },
+    ],
+    links: [[1, 1, 0, 2, 0, 'MODEL'], ...(clip ? [[2, 1, 1, 2, 1, 'CLIP'], [3, 2, 1, 4, 0, 'CLIP']] : [[3, 1, 1, 4, 0, 'CLIP']]), [4, 2, 0, 8, 0, 'MODEL'], [5, 4, 0, 8, 1, 'C'], [6, 4, 0, 8, 2, 'C'],
+      [7, 5, 0, 7, 0, 'LATENT'], [8, 6, 0, 7, 1, 'LATENT'], [9, 7, 0, 8, 3, 'LATENT'], [10, 3, 0, 8, 4, 'INT'], [11, 8, 0, 9, 0, 'LATENT'], [12, 1, 2, 9, 1, 'VAE'], [13, 9, 0, 10, 0, 'IMAGE']],
+  })
+  const run = (...a) => {
+    const flow = importFlow(wf(...a), cat)
+    assert.deepEqual(flow.warnings, [])
+    assertEdgesValid(flow.nodes, flow.edges)
+    const { prompt, errors } = toPrompt(flow.nodes, flow.edges, cat)
+    assert.deepEqual(errors, {})
+    return { flow, prompt, k: prompt['8'].inputs }
+  }
+  const rows = [{ on: true, lora: 'um.safetensors', strength: 0.5, strengthTwo: null }, { on: false, lora: 'x.safetensors', strength: 1 }, { on: true, lora: 'dois', strength: 1, strengthTwo: 0.2 }, { on: true, lora: 'None', strength: 1 }]
+  const a = run(rows)
+  assert.deepEqual(a.k.model, ['2~3', 0])
+  assert.deepEqual(a.prompt['4'].inputs.clip, ['2~3', 1])
+  assert.deepEqual(a.prompt['2~3'].inputs, { model: ['2', 0], clip: ['2', 1], lora_name: 'dois.safetensors', strength_model: 1, strength_clip: 0.2 })
+  assert.deepEqual(a.prompt['2'].inputs, { model: ['1', 0], clip: ['1', 1], lora_name: 'estilo\\um.safetensors', strength_model: 0.5, strength_clip: 0.5 })
+  assert.equal(a.flow.nodes.filter(n => n.type === 'LoraLoader').length, 3, 'a desligada fica no editor, pulada')
+  // A seed sorteada, e o primeiro latente que existe.
+  assert.deepEqual(a.k.seed, ['3', 0])
+  assert.deepEqual(a.flow.nodes.find(n => n.id === '3').random, ['value'])
+  assert.deepEqual(a.k.latent_image, ['5', 0])
+  assert.deepEqual(run(rows, { first: 2 }).k.latent_image, ['6', 0], 'silenciado o primeiro, vale o segundo')
+  assert.deepEqual(run(rows, { first: 4 }).k.latent_image, ['6', 0], 'pulado sem nada para passar, também')
+  assert.equal(run(rows, { seed: 77 }).prompt['3'].inputs.value, 77)
+  assert.equal(run(rows, { clip: false }).prompt['2'].class_type, 'LoraLoaderModelOnly')
+  assert.deepEqual(run([]).k.model, ['1', 0])
+  assert.deepEqual(run(rows, { mode: 4 }).k.model, ['1', 0])
+  // Exportar e abrir de novo dá o mesmo pedido.
+  const again = importFlow(JSON.parse(JSON.stringify(toWorkflow(a.flow.nodes, a.flow.edges, [], cat))), cat)
+  const types = p => Object.values(p).map(n => n.class_type).sort()
+  assert.deepEqual(types(toPrompt(again.nodes, again.edges, cat).prompt), types(a.prompt))
 })

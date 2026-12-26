@@ -328,6 +328,33 @@ try {
   await waitFor('a imagem pelo nome no resultado', `!!document.querySelector('${node('4')} img')`, 10)
   fail(history().length === before + 1, 'A imagem que passou pelo Set e pelo Get deveria estar no Histórico.')
   console.log('Set e Get: abrem sem a extensão, e a imagem chega pelo nome.')
+
+  // ---- Seed, Any Switch e Power Lora Loader da rgthree: viram nós do motor, e o silenciado dá a vez ao seguinte
+  await drop('rgthree.json', {
+    nodes: [
+      ui(1, 'EmptyImage', [0, 0], { mode: 2, outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [1] }], widgets_values: [256, 256, 1, 16711680] }),
+      ui(2, 'EmptyImage', [0, 300], { inputs: [{ name: 'color', type: 'INT', widget: { name: 'color' }, link: 4 }], outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [2] }], widgets_values: [256, 256, 1, 0] }),
+      ui(3, 'Any Switch (rgthree)', [380, 100], { inputs: ['any_01', 'any_02', 'any_03'].map((name, i) => ({ name, type: 'IMAGE', link: [1, 2, null][i] })), outputs: [{ name: '*', type: 'IMAGE', links: [3] }] }),
+      ui(4, 'SaveImage', [760, 100], { inputs: [{ name: 'images', type: 'IMAGE', link: 3 }], widgets_values: ['Frames'] }),
+      ui(5, 'Seed (rgthree)', [-380, 300], { outputs: [{ name: 'SEED', type: 'INT', links: [4] }], widgets_values: [255, '', '', ''] }),
+      ui(6, 'CheckpointLoaderSimple', [-380, 640], { outputs: ['MODEL', 'CLIP', 'VAE'].map(name => ({ name, type: name, links: name === 'MODEL' ? [5] : null })), widgets_values: ['x.safetensors'] }),
+      ui(7, 'Power Lora Loader (rgthree)', [0, 640], { inputs: [{ name: 'model', type: 'MODEL', link: 5 }, { name: 'clip', type: 'CLIP', link: null }], outputs: [{ name: 'MODEL', type: 'MODEL' }, { name: 'CLIP', type: 'CLIP' }], widgets_values: [{}, { on: true, lora: 'luz suave.safetensors', strength: 0.8 }, { on: false, lora: 'papel.safetensors', strength: 1 }] }),
+    ],
+    links: [[1, 1, 0, 3, 0, 'IMAGE'], [2, 2, 0, 3, 1, 'IMAGE'], [3, 3, 0, 4, 0, 'IMAGE'], [4, 5, 0, 2, 0, 'INT'], [5, 6, 0, 7, 0, 'MODEL']],
+    groups: [],
+    version: 0.4,
+  })
+  await waitFor('fluxo da rgthree', `document.querySelectorAll('.react-flow__node').length === 8`, 15)
+  const seen = await js(`document.querySelector('.flow').innerText`)
+  fail(!seen.includes('não tem este nó') && seen.includes('Primeiro disponível') && seen.includes('luz suave') && seen.includes('papel'), 'Os três nós da rgthree deveriam abrir como nós do editor.')
+  fail((await js(`document.querySelectorAll('.react-flow__edge-path').length`)) === 6, 'As seis ligações deveriam aparecer.')
+  await sleep(700)
+  await app.shot('editor-rgthree')
+  await run()
+  await done()
+  await waitFor('a imagem do segundo no resultado', `!!document.querySelector('${node('4')} img')`, 10)
+  fail(history().length === before + 2, 'A imagem do Primeiro disponível deveria estar no Histórico.')
+  console.log('rgthree: Seed, Any Switch e Power Lora Loader abrem e rodam sem a extensão.')
   console.log('APROVADO: abas, menu, nome, cor, recolher, alinhar, seed nova, áudio, Set e Get no editor de nós.')
 } finally {
   app?.close()
