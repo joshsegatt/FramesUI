@@ -41,6 +41,9 @@ try {
   const libs = pip('freeze')
   app = await launch()
   const { js, shot, waitFor } = app
+  // As abas do editor ficam no perfil das provas: sem limpar, cada rodada soma as dela até o limite de 12.
+  await js(`(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('frames.flow')) localStorage.removeItem(k); window.before = true; location.reload() })()`)
+  await waitFor('a página de novo', '!window.before && !!document.querySelector(".nav-item")', 30)
   const row = `document.getElementById('ext-${ID}')`
   const press = (/** @type {string} */ scope, /** @type {string} */ text) => js(`[...${scope}.querySelectorAll('.btn')].find(b => b.innerText === ${JSON.stringify(text)}).click()`)
   const state = (/** @type {string} */ text, seconds = 120) => waitFor(`extensão "${text}"`, `${row}?.querySelector('.ext-state')?.innerText === '${text}' && !${row}.querySelector('.ext-step')`, seconds)
@@ -128,6 +131,20 @@ try {
   await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }))`)
   await waitFor('texto antigo fora do nó', '![...document.querySelectorAll(".fnode-text")].some(p => p.innerText.includes("fox")) && [...document.querySelectorAll(".fnode-text")].some(p => p.innerText === "768")', 30)
   console.log('texto vazio: o de antes saiu do nó')
+
+  // Um nó recusado e outro aceito no mesmo fluxo: o aceito roda, e o recusado fica marcado em vez de o editor dizer só que terminou.
+  await js(`(() => { const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(JSON.stringify({ 1: { class_type: 'PrimitiveString', inputs: { value: 'rodou' } }, 2: see('1'), 3: node('SaveText', { root_dir: 'output', file: '../fora.txt', append: 'overwrite', insert: true, text: ['1', 0] }) }))}], 'recusado.json', { type: 'application/json' })); document.querySelector('.flow').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })) })()`)
+  await waitFor('fluxo do nó recusado', 'document.querySelectorAll(".react-flow__node").length === 3', 20)
+  await sleep(600)
+  await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }))`)
+  await waitFor('nó recusado marcado', '[...document.querySelectorAll(".fnode-text")].some(p => p.innerText === "rodou") && document.querySelectorAll(".fnode-msg.error").length === 1 && document.body.innerText.includes("recusou alguns nós")', 30)
+  await sleep(600)
+  await shot('packs-5-recusado')
+  fail(!(await js(`!!document.querySelector('.fnode[data-status=running]')`)), 'Um nó ficou como se ainda rodasse depois do fim.')
+  const covered = await js(`(() => { const m = document.querySelector('.fnode-msg.error'), r = m.getBoundingClientRect(); return [...m.closest('.fnode').querySelectorAll('input, select, textarea, button')].filter(e => { const b = e.getBoundingClientRect(); return b.height && b.bottom > r.top + 1 && b.top < r.bottom - 1 }).length })()`)
+  fail(covered === 0, `A mensagem do nó recusado cobre ${covered} campo(s).`)
+  fail(!existsSync(path.join(data, 'fora.txt')), 'O nó recusado gravou o arquivo.')
+  console.log('nó recusado: marcado, e o resto rodou')
 
   // Os 8 idiomas na janela mínima: nada cortado no cartão da extensão.
   await js('document.querySelector(".nav-item:has([data-icon=settings])").click()')

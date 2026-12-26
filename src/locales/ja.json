@@ -431,6 +431,7 @@
   "The engine package arrived incomplete.": "エンジンのパッケージが不完全な状態で届きました。",
   "The engine refused the image.": "エンジンが画像を受け付けませんでした。",
   "The engine refused the request ({0}).": "エンジンがリクエストを拒否しました（{0}）。",
+  "The engine refused some nodes and ran the rest. They are marked in red.": "エンジンが一部のノードを拒否し、残りを実行しました。拒否されたノードは赤で表示されます。",
   "The engine refused the request.": "エンジンがリクエストを拒否しました。",
   "The engine started without an extension: see why": "エンジンは拡張機能なしで起動しました：理由を見る",
   "The engine stopped responding during the generation.": "生成中にエンジンが応答しなくなりました。",

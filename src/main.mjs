@@ -1639,6 +1639,8 @@ action(
     try {
       /** @type {Record<string, string[]>} */
       let texts = {}
+      /** @type {Record<string, string>} */
+      let nodeErrors = {}
       const images = await runGraph(
         engine.url,
         prompt,
@@ -1655,6 +1657,7 @@ action(
         {
           targets,
           onOutputs: outputs => (texts = nodeTexts(outputs)),
+          onRefused: nodes => (nodeErrors = nodes),
           kinds: ['images', 'gifs', 'audio'], // gifs: o vídeo ou a animação do Video Combine (extensão VideoHelperSuite)
           signal: job.signal,
           onMessage: (type, data) => {
@@ -1678,7 +1681,7 @@ action(
       })
       if (saved.length) addHistory(saved)
       finished.push(...(saved.length ? saved : [null]))
-      return { ok: true, results: results.filter(Boolean), texts, saved, seconds }
+      return { ok: true, results: results.filter(Boolean), texts, nodeErrors, saved, seconds }
     } catch (err) {
       const e = /** @type {Error & { nodeErrors?: Record<string, string> }} */ (err)
       noteFailure(e)

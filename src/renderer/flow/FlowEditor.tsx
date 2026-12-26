@@ -1363,7 +1363,10 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       }
       const byNode: Record<string, string[]> = {}
       for (const r of res.results) (byNode[r.node === UNTIL ? target! : r.node] ??= []).push(r.src)
-      patchInRef.current(gen, n => (n.id in request || byNode[n.id] ? { status: n.id in request ? 'done' : n.data.status, images: byNode[n.id] ?? n.data.images, texts: res.texts[n.id === target && UNTIL in request ? UNTIL : n.id] } : null)) // texto: só o desta execução
+      const refused = Object.keys(res.nodeErrors).length > 0
+      patchInRef.current(gen, n => (res.nodeErrors[n.id] ? { status: 'error', error: res.nodeErrors[n.id] } : null))
+      if (refused && here) setNote({ kind: 'error', text: tr('The engine refused some nodes and ran the rest. They are marked in red.') })
+      patchInRef.current(gen, n => (!res.nodeErrors[n.id] && (n.id in request || byNode[n.id]) ? { status: n.id in request && (!refused || n.data.status === 'running') ? 'done' : n.data.status, images: byNode[n.id] ?? n.data.images, texts: res.texts[n.id === target && UNTIL in request ? UNTIL : n.id] } : null)) // texto: só o desta execução
       // Só imagem vira miniatura (prévias chegam como data:image; áudio, 3D e vídeo ficam sem).
       const thumb = res.results.find(r => /^data:image\/|\.(png|jpe?g|webp|gif)$/i.test(r.src))?.src
       finish({ state: 'done', thumb, text: [tr('Done in {0}s', res.seconds), res.saved.length && tr('{0} in the history', res.saved.length)].filter(Boolean).join(' · ') })

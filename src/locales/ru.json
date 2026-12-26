@@ -434,6 +434,7 @@
   "The engine package arrived incomplete.": "Пакет движка получен не полностью.",
   "The engine refused the image.": "Движок отклонил изображение.",
   "The engine refused the request ({0}).": "Движок отклонил запрос ({0}).",
+  "The engine refused some nodes and ran the rest. They are marked in red.": "Движок отклонил некоторые узлы и выполнил остальные. Они отмечены красным.",
   "The engine refused the request.": "Движок отклонил запрос.",
   "The engine started without an extension: see why": "Движок запустился без расширения: узнать причину",
   "The engine stopped responding during the generation.": "Движок перестал отвечать во время генерации.",
