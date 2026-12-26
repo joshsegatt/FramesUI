@@ -91,6 +91,9 @@ export function detailGain(was, now, w, h, redrawn = false) {
 
 /**
  * Quanto do desenho da foto o modelo manteve: a parte dos quadros de 16 com textura em que o detalhe mais fino dos dois casa.
+ * Limite: grão de filme no resultado esconde o desenho (um preto e branco cai de .81 para .23 com 12 níveis de grão, 2026-12-26). O
+ * detalhe da foto então não volta, e vale o arquivo do motor. Suavizar os dois antes de comparar salva o preto e branco, mas sobe
+ * também o anime e a aquarela: mudar pede medir de novo (scripts/eval-relight.mjs --edits).
  * @param {Float32Array} was brilho da foto diminuída @param {Float32Array} now brilho do resultado @param {number} w @param {number} h
  */
 export function sameDrawing(was, now, w, h) {
