@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { bounds, cropPaint, editPlan, editPrompt, fadeEdges, findEdit, over, pastePrompt, roomAround, shrinks } from '../src/engine/edit.mjs'
+import { expandPlan } from '../src/engine/expand.mjs'
 
 const [W, H] = [320, 256]
 /** Foto de mentira: degradê com textura. */
@@ -138,4 +139,7 @@ test('aviso de resultado menor: só quando a imagem grande encolhe de verdade', 
   assert.equal(shrinks(1024, 1024, editPlan(1024, 1024, null)), false)
   assert.equal(shrinks(1040, 1040, editPlan(1040, 1040, null)), false)
   assert.equal(shrinks(512, 512, editPlan(512, 512, null)), false)
+  // Expandir a 16:9 do app: o quadrado guarda a original no tamanho dela; o vertical, não.
+  assert.equal(shrinks(1344, 768, expandPlan(1344, 768, '1:1').box), false)
+  assert.equal(shrinks(1344, 768, expandPlan(1344, 768, '9:16').box), true)
 })

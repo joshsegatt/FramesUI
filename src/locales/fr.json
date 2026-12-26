@@ -747,7 +747,7 @@
   "Spotlight": "Projecteur",
   "Expand and Relight use {0}, the model of Edit: {1} to download the first time.": "Élargir et Changer l’éclairage utilisent {0}, le modèle de l’outil Modifier : {1} à télécharger la première fois.",
   "More scene around the image. The original stays as it is.": "Plus de scène autour de l’image. L’originale reste telle quelle.",
-  "More scene around the image. This image is large, so it is scaled down to fit the sizes below.": "Plus de scène autour de l'image. Cette image est grande : elle est réduite pour tenir dans les tailles ci-dessous.",
+  "More scene around the image. In the sizes marked with ↓, the original is scaled down to fit.": "Plus de scène autour de l’image. Dans les tailles marquées ↓, l’originale est réduite pour tenir.",
   "In the new area (optional)": "Dans la nouvelle zone (facultatif)",
   "e.g. a small village on the left": "ex. : un petit village à gauche",
   "The same image with other lighting.": "La même image avec un autre éclairage.",

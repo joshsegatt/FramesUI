@@ -85,14 +85,15 @@ export function ExpandMenu({ width, height, onPick, ...common }: Common & { widt
   const [anchor, setAnchor] = useState<ExpandAnchor>('center')
   // O formato que já é o da imagem sai da lista: "mais espaço" faz o mesmo.
   const formats = EXPAND_FORMATS.filter(f => f === 'more' || !sameShape(width, height, f))
-  const small = formats.some(f => shrinks(width, height, expandPlan(width, height, f, anchor).box))
+  // Nem todo formato reduz a original: a 16:9 comum só encolhe nos formatos em pé.
+  const small = (f: ExpandFormat) => shrinks(width, height, expandPlan(width, height, f, anchor).box)
   return (
     <div className="menu retouch" id={common.id} popover="auto">
       {common.info.missing > 0 ? (
         <NeedsKlein {...common} />
       ) : (
         <>
-          <p>{small ? tr('More scene around the image. This image is large, so it is scaled down to fit the sizes below.') : tr('More scene around the image. The original stays as it is.')}</p>
+          <p>{formats.some(small) ? tr('More scene around the image. In the sizes marked with ↓, the original is scaled down to fit.') : tr('More scene around the image. The original stays as it is.')}</p>
           <label className="retouch-text">
             <span>{tr('In the new area (optional)')}</span>
             <input value={text} onChange={e => setText(e.target.value)} placeholder={tr('e.g. a small village on the left')} maxLength={1000} />
@@ -121,7 +122,7 @@ export function ExpandMenu({ width, height, onPick, ...common }: Common & { widt
                 >
                   <i className="shape" style={{ aspectRatio: `${plan.width} / ${plan.height}` }} aria-hidden="true" />
                   <b>{tr(FORMAT_NAMES[f])}</b>
-                  {`${plan.width}×${plan.height}`}
+                  {`${small(f) ? '↓ ' : ''}${plan.width}×${plan.height}`}
                 </button>
               )
             })}

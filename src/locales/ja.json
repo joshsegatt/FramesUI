@@ -734,7 +734,7 @@
   "Spotlight": "スポットライト",
   "Expand and Relight use {0}, the model of Edit: {1} to download the first time.": "画像の拡張と照明の変更には、編集と同じ {0} を使います。初回は {1} のダウンロードが必要です。",
   "More scene around the image. The original stays as it is.": "画像の周りに場面を広げます。元の画像はそのままです。",
-  "More scene around the image. This image is large, so it is scaled down to fit the sizes below.": "画像の周りにシーンを広げます。この画像は大きいため、下のサイズに収まるよう縮小されます。",
+  "More scene around the image. In the sizes marked with ↓, the original is scaled down to fit.": "画像の周りに場面を広げます。↓の付いたサイズでは、元の画像が収まるよう縮小されます。",
   "In the new area (optional)": "新しい部分に入れるもの（任意）",
   "e.g. a small village on the left": "例：左に小さな村",
   "The same image with other lighting.": "同じ画像を別の照明で。",
