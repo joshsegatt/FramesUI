@@ -141,7 +141,7 @@
   "Math and text nodes (show, join and save text, fit an image to a size) used in many community workflows.": "Узлы для вычислений и текста (показать, соединить и сохранить текст, подогнать изображение под размер), которые используются во многих рабочих процессах сообщества.",
   "Node text": "Текст узла",
   "Save Text writes files in the input, results and temporary folders, and can replace one with the same name.": "Save Text записывает файлы в папки входных данных, результатов и временных файлов и может заменить файл с тем же именем.",
-  "Finer control over ControlNet: its strength at each step, in part of the image and at each frame, plus a reference image without another model.": "Более точное управление ControlNet: сила на каждом шаге, в части изображения и на каждом кадре, а также изображение-образец без отдельной модели.",
+  "Finer control over ControlNet: its strength at each step, in part of the image and at each frame, plus a reference image in SD 1.5 and SDXL models.": "Более точное управление ControlNet: сила на каждом шаге, в части изображения и на каждом кадре, а также изображение-образец в моделях SD 1.5 и SDXL.",
   "The SparseCtrl nodes need AnimateDiff-Evolved, which is not on this list.": "Узлам SparseCtrl нужен AnimateDiff-Evolved, которого нет в этом списке.",
   "An old node, Load Images [DEPRECATED], reads the images of any folder the workflow names.": "Старый узел Load Images [DEPRECATED] читает изображения из любой папки, указанной в схеме.",
   "The result shows up here after you run.": "Результат появится здесь после запуска.",

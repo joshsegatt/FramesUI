@@ -141,7 +141,7 @@
   "Math and text nodes (show, join and save text, fit an image to a size) used in many community workflows.": "Nœuds de calcul et de texte (afficher, assembler et enregistrer du texte, ajuster une image à une taille) utilisés dans de nombreux workflows de la communauté.",
   "Node text": "Texte du nœud",
   "Save Text writes files in the input, results and temporary folders, and can replace one with the same name.": "Save Text écrit des fichiers dans les dossiers d’entrée, de résultats et temporaire, et peut remplacer un fichier du même nom.",
-  "Finer control over ControlNet: its strength at each step, in part of the image and at each frame, plus a reference image without another model.": "Un contrôle plus fin de ControlNet : la force à chaque étape, sur une partie de l’image et à chaque image d’une vidéo, plus une image de référence sans autre modèle.",
+  "Finer control over ControlNet: its strength at each step, in part of the image and at each frame, plus a reference image in SD 1.5 and SDXL models.": "Un contrôle plus fin de ControlNet : la force à chaque étape, sur une partie de l’image et à chaque image d’une vidéo, plus une image de référence avec les modèles SD 1.5 et SDXL.",
   "The SparseCtrl nodes need AnimateDiff-Evolved, which is not on this list.": "Les nœuds SparseCtrl ont besoin d’AnimateDiff-Evolved, qui n’est pas dans cette liste.",
   "An old node, Load Images [DEPRECATED], reads the images of any folder the workflow names.": "Un ancien nœud, Load Images [DEPRECATED], lit les images de n’importe quel dossier indiqué par le workflow.",
   "The result shows up here after you run.": "Le résultat apparaît ici après l’exécution.",
