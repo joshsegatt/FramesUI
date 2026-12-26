@@ -106,12 +106,12 @@ test('expandir: a foto grande volta com o tamanho dela, encostada onde estava', 
         assert.equal(b.y + h === full.height, box.y + box.height === height, name)
       }
   const huge = expandPlan(8000, 6000, 'more').full
-  assert.ok(huge && huge.width * huge.height <= 50_100_000 && huge.box.width < 8000)
-  // Panorâmica: o motor recusa lado acima de 16384.
-  for (const [w, h] of [[12000, 900], [900, 12000], [16000, 500]]) {
+  assert.ok(huge && huge.width * huge.height <= 50_000_000 && huge.box.width < 8000)
+  // O resultado tem de abrir nas outras ferramentas (até 50 megapixels), e o motor recusa lado acima de 16384.
+  for (const [w, h] of [[8000, 6000], [7071, 7071], [12000, 900], [900, 12000], [16000, 500]]) {
     for (const format of EXPAND_FORMATS) {
       const { full } = expandPlan(w, h, format)
-      assert.ok(!full || Math.max(full.width, full.height) <= 16384, `${w}x${h} ${format}`)
+      assert.ok(!full || (Math.max(full.width, full.height) <= 16384 && full.width * full.height <= 50_000_000), `${w}x${h} ${format}`)
     }
   }
 })

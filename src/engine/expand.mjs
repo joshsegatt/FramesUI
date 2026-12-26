@@ -27,8 +27,8 @@ const MORE = 1.4
  * Acima disso ela entra diminuída, e no fim a tela é ampliada e a original volta com os pixels dela (full, em expandPlan). */
 const MAX_PIXELS = 2_100_000
 const MIN_PIXELS = 1024 * 1024
-/** O maior lado que os nós de imagem do motor aceitam é 16384; a folga cobre o arredondamento de cada lado. */
-const MAX_SIDE = 16_300
+/** O maior lado que os nós de imagem do motor aceitam. */
+const MAX_SIDE = 16_384
 /** Quanto a área gerada entra na original (a emenda) e quanto a original some aos poucos por cima dela. */
 const OVERLAP = 48
 const FEATHER = 32
@@ -64,14 +64,20 @@ export function expandPlan(width, height, format, anchor = /** @type {ExpandAnch
   const [ax, ay] = anchorAt(anchor)
   const box = { x: Math.floor((W - bw) * ax), y: Math.floor((H - bh) * ay), width: bw, height: bh }
   if (scale >= 1) return { width: W, height: H, anchor, box, full: null }
-  const grow = Math.min(1 / scale, Math.sqrt(MAX_RESULT / (W * H)), MAX_SIDE / Math.max(W, H))
+  let grow = 1 / scale
   /** Um lado: a original com o tamanho dela, e a tela na mesma proporção que ela cresceu, para a emenda casar. @param {number} all @param {number} at @param {number} part @param {number} own */
   const side = (all, at, part, own) => {
     const size = Math.round(own * scale * grow)
     const whole = Math.round((all * size) / part)
     return { size, whole, at: at + part === all ? whole - size : Math.round((at * size) / part) }
   }
-  const [x, y] = [side(W, box.x, bw, width), side(H, box.y, bh, height)]
+  const both = () => [side(W, box.x, bw, width), side(H, box.y, bh, height)]
+  let [x, y] = both()
+  // O limite vale para o tamanho já arredondado: com um ponto a mais, o resultado não abriria nas outras ferramentas.
+  while (x.whole * y.whole > MAX_RESULT || Math.max(x.whole, y.whole) > MAX_SIDE) {
+    grow *= Math.min(0.999, Math.sqrt(MAX_RESULT / (x.whole * y.whole)), MAX_SIDE / Math.max(x.whole, y.whole))
+    ;[x, y] = both()
+  }
   return { width: W, height: H, anchor, box, full: { width: x.whole, height: y.whole, box: { x: x.at, y: y.at, width: x.size, height: y.size } } }
 }
 
