@@ -101,15 +101,17 @@ function mirrorAround({ width, height, box }) {
     last = id
   }
   /** Num sentido: a foto e o espelho dela, dobrados até cobrir a tela (uma foto fina pediria centenas de cópias), e o corte que a deixa
-   * no lugar. @param {'x' | 'y'} axis @param {number} size @param {number} before @param {number} whole */
+   * no lugar, sempre dentro da primeira cópia (o motor só corta até MAX_SIDE). @param {'x' | 'y'} axis @param {number} size @param {number} before @param {number} whole */
   const grow = (axis, size, before, whole) => {
     if (whole === size) return
     const from = last
     const join = (/** @type {string} */ id, /** @type {string} */ one, /** @type {string} */ two) =>
       add(id, 'ImageStitch', { image1: [one, 0], direction: axis === 'x' ? 'right' : 'down', match_image_size: false, spacing_width: 0, spacing_color: 'white', image2: [two, 0] })
-    const skip = (2 * size - (before % (2 * size))) % (2 * size)
+    const ahead = Math.ceil(before / size) // cópias antes da foto
+    const skip = ahead * size - before
     add(`${axis}Flip`, 'ImageFlip', { image: [from, 0], flip_method: axis === 'x' ? 'y-axis: horizontally' : 'x-axis: vertically' })
-    join(`${axis}2`, from, last)
+    if (ahead % 2) join(`${axis}2`, last, from)
+    else join(`${axis}2`, from, last)
     for (let n = 2; n * size < skip + whole; n *= 2) join(`${axis}${n * 2}`, last, last)
     add(`${axis}Crop`, 'ImageCrop', { image: [last, 0], width: axis === 'x' ? whole : width, height: axis === 'x' ? box.height : whole, x: axis === 'x' ? skip : 0, y: axis === 'x' ? 0 : skip })
   }

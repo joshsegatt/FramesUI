@@ -118,7 +118,7 @@ test('expandir: a foto grande volta com o tamanho dela, encostada onde estava', 
 })
 
 test('expandir: a borda é a própria foto espelhada, e cobre a tela em qualquer formato', () => {
-  for (const [w, h] of [[2400, 1600], [896, 512], [12000, 900], [900, 12000], [16000, 50]])
+  for (const [w, h] of [[2400, 1600], [896, 512], [12000, 900], [900, 12000], [16000, 50], [11000, 100]])
     for (const format of EXPAND_FORMATS)
       for (const anchor of /** @type {const} */ (['center', 'top-left', 'bottom-right'])) {
         const plan = expandPlan(w, h, format, anchor)
@@ -131,7 +131,9 @@ test('expandir: a borda é a própria foto espelhada, e cobre a tela em qualquer
           assert.equal(!!crop, whole > size, name)
           if (!crop) continue
           const copies = Math.max(...Object.keys(p).map(k => Number(k.match(`^${axis}(\\d+)$`)?.[1] ?? 0)))
-          assert.equal((crop[axis] + at) % (2 * size), 0, `${name}: no lugar da foto fica ela, sem virar`)
+          const turned = /** @type {any} */ (p[`${axis}2`].inputs).image1[0] === `${axis}Flip` // a primeira cópia é a virada
+          assert.equal((crop[axis] + at) % (2 * size), turned ? size : 0, `${name}: no lugar da foto fica ela, sem virar`)
+          assert.ok(crop[axis] <= size && crop[axis] <= 16384, `${name}: o motor só corta até 16384`)
           assert.ok(crop[axis] + whole <= copies * size, `${name}: cobre a tela`)
         }
         assert.ok(Object.keys(p).length < 50, `${name}: foto fina não vira centenas de nós`)

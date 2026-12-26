@@ -613,7 +613,7 @@
       "class_type": "ImageStitch",
       "inputs": {
         "image1": [
-          "fit",
+          "xFlip",
           0
         ],
         "direction": "right",
@@ -621,7 +621,7 @@
         "spacing_width": 0,
         "spacing_color": "white",
         "image2": [
-          "xFlip",
+          "fit",
           0
         ]
       }
@@ -652,7 +652,7 @@
         ],
         "width": 1824,
         "height": 1024,
-        "x": 1648,
+        "x": 624,
         "y": 0
       }
     },
