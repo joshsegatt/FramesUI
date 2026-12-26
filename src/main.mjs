@@ -22,7 +22,7 @@ import { SPEAK_SECONDS, SPEAK_SIZES, SPEAK_TEMPLATE, speakPrompt, speakText } fr
 import { MUSIC_MODEL, MUSIC_SECONDS, MUSIC_TEMPLATE, SONG_LANGS, audioType, musicPrompt } from './engine/music.mjs'
 import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
-import { entryFromGraph, firstValue, graphInFile, graphOf, isVideoFile, keepParams, hasAlpha, markCleared, mayRecover, pngSize, readEntries, recoverCut, saveEntries, writeWhole } from './engine/history.mjs'
+import { entryFromGraph, firstValue, graphInFile, graphOf, isVideoFile, keepParams, hasAlpha, markCleared, mayRecover, pngSize, readEntries, recoverCut, saveEntries, withTextOf, writeWhole } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
@@ -30,7 +30,7 @@ import { nodesToRun, phaseOf, tally } from './engine/progress.mjs'
 import { limitOf } from './engine/licenses.mjs'
 import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_SIZES, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, LIGHTER, lighterSwaps, OLD_IMAGE_TEMPLATES, readyTemplate, REAL_SIZES, rightVersions, swapFiles, usedModels } from './engine/image.mjs'
 import { appPrompt, appSpec } from './engine/app.mjs'
-import { blendPatch, bounds, changedMask, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, paintedPatch, pastePrompt, roomAround } from './engine/edit.mjs'
+import { blendPatch, bounds, changedMask, cropPaint, EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_MODEL, EDIT_SIZES, EDIT_STEPS, EDIT_TEMPLATE, editPlan, editPrompt, fadeEdges, findEdit, KLEIN_MODEL, KLEIN_VAE, over, paintedPatch, pastePrompt, roomAround, shrinks } from './engine/edit.mjs'
 import { backdropPrompt, BACKDROPS, fillBlur } from './engine/backdrop.mjs'
 import { rangeOf, freeName, libraryPath } from './engine/library.mjs'
 import { letteringPrompt, MAX_LETTERING, MAX_TRIES, readPrompt, readSystem, readText, textScore } from './engine/lettering.mjs'
@@ -61,7 +61,7 @@ import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, 
 import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { zipStore } from './engine/zip.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
-import { LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
+import { carryLight, LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/relight.mjs'
 import { BRAIN_INFO, brainGraph, EYES, looksForeign, makePlan, MAX_CHATS, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, peekPlan, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './engine/agent.mjs'
 import { isWikiUrl, lookup } from './engine/wiki.mjs'
 import { extraModelDirs, fileObjective } from './engine/models.mjs'
@@ -2951,6 +2951,24 @@ const pixelsOf = bytes => {
   return { data: image.toBitmap(), ...image.getSize() }
 }
 
+/**
+ * A troca de luz no tamanho da foto (carryLight): regrava o resultado, com o pedido ao motor que o motor pôs dentro dele. Foto que o
+ * motor abriu virada (celular) não casa com os pixels lidos aqui, e fica com o resultado do modelo.
+ * @template {{ outputs: { filename: string, type: string, subfolder: string, bytes: Uint8Array }[] }} T
+ * @param {T} done @param {string} image nome na pasta de entrada @param {[number, number]} size @returns {T}
+ */
+function atPhotoSize(done, image, [width, height]) {
+  const made = done.outputs.find(o => o.type === 'output' && !o.subfolder)
+  if (!made) return done
+  const [w, h] = pngSize(made.bytes)
+  const photo = shrinks(width, height, { width: w, height: h }) ? pixelsOf(readFileSync(path.join(inputDir, image))) : null
+  if (photo?.width !== width || photo.height !== height) return done
+  const { data } = carryLight(photo, pixelsOf(made.bytes))
+  const bytes = withTextOf(made.bytes, nativeImage.createFromBitmap(/** @type {Buffer} */ (data), { width, height }).toPNG())
+  writeFileSync(outputFile(made.filename), bytes)
+  return { ...done, outputs: [{ ...made, bytes }] }
+}
+
 // Editar (src/engine/edit.mjs). input: a imagem, o texto e a pintura (PNG, branco onde mudar) ou null;
 // com again, o arquivo de uma edição para refazer com outra seed.
 createAction(
@@ -3148,7 +3166,7 @@ createAction(
     const sent = light ? '' : old ? (old.light?.english ?? text) : await english(text, EDIT_TEMPLATE)
     const seed = newSeed()
     const graph = withFramesCrop(relightPrompt({ image, encoder: (await editFiles()).encoder, light, text: sent, seed, width: size[0], height: size[1], from }), await framesNodesNow())
-    return keepToolResult(await run(graph), {
+    return keepToolResult(atPhotoSize(await run(graph), image, size), {
       tool: 'relight',
       prompt: title,
       seed,

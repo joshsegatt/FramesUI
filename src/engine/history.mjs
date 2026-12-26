@@ -237,6 +237,15 @@ export function entryFromGraph({ file, bytes, graph, seconds, at, untitled }) {
   }
 }
 
+/** Um PNG com os textos de outro (o pedido que o motor grava dentro do arquivo). @param {Uint8Array} from @param {Uint8Array} to @returns {Buffer} */
+export function withTextOf(from, to) {
+  const [a, b] = [from, to].map(p => Buffer.from(p.buffer, p.byteOffset, p.length))
+  const texts = []
+  for (let at = 8; at + 12 <= a.length; at += 12 + a.readUInt32BE(at)) if (/^[tiz](TX|EX)t$/.test(a.toString('latin1', at + 4, at + 8))) texts.push(a.subarray(at, at + 12 + a.readUInt32BE(at)))
+  // Logo depois do cabeçalho: 8 bytes de assinatura e 25 do IHDR.
+  return Buffer.concat([b.subarray(0, 33), ...texts, b.subarray(33)])
+}
+
 /** O pedido que o motor grava dentro do arquivo: texto do PNG ou etiqueta "prompt" do MP4. @param {Uint8Array} bytes @returns {Record<string, any> | null} */
 export function graphInFile(bytes) {
   try {
