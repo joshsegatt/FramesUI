@@ -97,3 +97,15 @@ test('sem espaço no navegador: diz que não coube e o fluxo antigo não se perd
   assert.ok(s.getItem('frames.flow.v2'), 'não coube no lugar novo: fica no antigo')
   assert.equal(writeTab(s, 'z', { ...old, name: 'z' }), false)
 })
+
+test('rodar várias vezes: sem nenhuma seed marcada, all sorteia as que vão ao motor', async () => {
+  const { freshSeeds } = await import('../src/renderer/flow/look.mjs')
+  const field = (name, control) => ({ name, optional: false, widget: { kind: 'int', accepts: 'INT', default: 0, ...(control ? { control } : {}) } })
+  const catalog = /** @type {any} */ ({ K: { inputs: [field('seed', true), field('steps')] }, S: { inputs: [field('steps')] } })
+  const node = (id, type, more) => /** @type {any} */ ({ id, type, position: { x: 0, y: 0 }, values: {}, ...more })
+  const list = [node('1', 'K'), node('2', 'S'), node('3', 'K')]
+  assert.equal(freshSeeds(list, catalog, null, () => 0.5).size, 0)
+  assert.deepEqual([...freshSeeds(list, catalog, null, () => 0.5, true)], [['1', { seed: 2147483647 }], ['3', { seed: 2147483647 }]])
+  // Com uma marcada, a escolha da pessoa vale: só ela muda.
+  assert.deepEqual([...freshSeeds([node('1', 'K', { random: ['seed'] }), node('3', 'K')], catalog, null, () => 0.5, true).keys()], ['1'])
+})

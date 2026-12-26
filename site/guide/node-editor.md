@@ -24,6 +24,7 @@ An orange dot means there are changes that are not in a file. Tabs are still the
 - Drag from a dot on the right side of a node to a dot on the left side of another. Only dots of the same type connect, and the colors help.
 - Select some nodes and press <kbd>Ctrl</kbd> + <kbd>G</kbd> to group them.
 - Search for **Note** to leave a text on the canvas. Notes never run.
+- Drop a line on empty space to search only the nodes it fits. The one you pick comes in already connected.
 - Double-click a line to add a **Reroute**, a small point that carries the line, so you can route it around other nodes.
 
 ## Tidy up
@@ -55,6 +56,8 @@ The node stays in place, faded, with **Skipped** or **Muted** in its title. Pres
 Press **Run**, or <kbd>Ctrl</kbd> + <kbd>Enter</kbd>. Each node shows how long it took, and the ones that did not change are reused from the previous run. **Run up to here** runs only what a node needs, which saves time while you adjust it.
 
 Images, videos and audio appear inside the node that made them. Audio does not go to the History: **Show in folder** opens the saved file.
+
+The number next to **Run** says how many times to run, up to 50. If no seed is set to change on each run, the seeds change from the second run on, so the results are different.
 
 Run again while one is going and it joins the queue, with a thumbnail of each.
 

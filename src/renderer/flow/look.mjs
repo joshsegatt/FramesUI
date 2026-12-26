@@ -24,13 +24,14 @@ const seeds = inputs => inputs.flatMap(i => [...(i.widget?.control ? [i] : []), 
 /**
  * Seed nova nos campos marcados, antes de rodar: a que aparece no nó é a do resultado. Devolve só os nós que mudam.
  * @param {FlowNode[]} nodes @param {Catalog} catalog @param {Set<string> | null} only só os nós que vão rodar
- * @param {() => number} [dice] de 0 a 1 @returns {Map<string, Record<string, number>>}
+ * @param {() => number} [dice] de 0 a 1 @param {boolean} [all] sem nenhum campo marcado, todas as seeds (rodar várias vezes) @returns {Map<string, Record<string, number>>}
  */
-export function freshSeeds(nodes, catalog, only, dice = Math.random) {
+export function freshSeeds(nodes, catalog, only, dice = Math.random, all = false) {
   const out = new Map()
+  const every = all && !nodes.some(n => n.random?.length && (!only || only.has(n.id)))
   for (const n of nodes) {
-    if (!n.random?.length || (only && !only.has(n.id))) continue
-    const fields = seeds(catalog[n.type]?.inputs ?? []).filter(i => n.random?.includes(i.name))
+    if ((!every && !n.random?.length) || (only && !only.has(n.id))) continue
+    const fields = seeds(catalog[n.type]?.inputs ?? []).filter(i => every || n.random?.includes(i.name))
     // Até 2^32, como no resto do app: cabe em todo gerador do motor.
     if (fields.length) out.set(n.id, Object.fromEntries(fields.map(i => [i.name, Math.floor(dice() * Math.min(i.widget?.max ?? Infinity, 2 ** 32 - 1))])))
   }

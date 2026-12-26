@@ -2079,5 +2079,7 @@
   "{0} of {1} MB": "{0} / {1} MB",
   "The engine is on": "引擎已启动",
   "Cue needs a model to think": "Cue 需要一个模型才能思考",
-  "It is downloaded once and works on this computer: {0}, {1}.": "只需下载一次，并在这台电脑上运行：{0}，{1}。"
+  "It is downloaded once and works on this computer: {0}, {1}.": "只需下载一次，并在这台电脑上运行：{0}，{1}。",
+  "Most used that fit this connection": "适合此连接的常用节点",
+  "How many times to run": "运行次数"
 }

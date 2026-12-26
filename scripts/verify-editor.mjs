@@ -1,6 +1,6 @@
 // Prova das abas, do menu do botão direito, da aparência dos nós, da seed nova a cada execução e do áudio no editor de nós, no app
 // real, numa pasta de dados à parte (<FRAMES_HOME>-editor, apagada no fim). O mouse e o teclado são de verdade (protocolo do navegador).
-// Uso: npm run verify:editor   (precisa do motor e do Juggernaut XL no PC)
+// Uso: npm run verify:editor [-- --no-card]   (precisa do motor e do Juggernaut XL no PC)
 import { existsSync, linkSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { engineKind, enginePaths, framesHome } from '../src/engine/install.mjs'
@@ -23,7 +23,7 @@ clean()
 for (const d of ['output', 'input', 'models/checkpoints']) mkdirSync(path.join(data, d), { recursive: true })
 symlinkSync(enginePaths(real, kind).engine, engineLink, 'junction')
 const CKPT = 'juggernautXL_v8Rundiffusion.safetensors'
-linkSync(path.join(enginePaths(real, kind).data, 'models/checkpoints', CKPT), path.join(data, 'models/checkpoints', CKPT))
+if (!process.argv.includes('--no-card')) linkSync(path.join(enginePaths(real, kind).data, 'models/checkpoints', CKPT), path.join(data, 'models/checkpoints', CKPT))
 writeFileSync(path.join(data, 'frames-history.json'), '[]')
 process.env.FRAMES_HOME = home
 process.env.FRAMES_ENGINE = kind
@@ -107,6 +107,52 @@ try {
   await run()
   await done()
   fail((await seed()) === '7', 'Sem o dado ligado, a seed não muda.')
+
+  // ---- Várias vezes: sem o dado ligado, a primeira usa a seed do nó e as outras sorteiam
+  const setTimes = (/** @type {string} */ v) => js(`(() => { const i = document.querySelector('.flow-times input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(v)}); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await setTimes('3')
+  await run()
+  await done()
+  await waitFor('as três no Histórico', `[...document.querySelectorAll('.flow-queue li')].length >= 2`, 10)
+  fail((await seed()) !== '7' && history().length === 3, `Três execuções, três imagens (a primeira é a de antes): ${history().length}`)
+  await setTimes('1')
+
+  // ---- Ligação solta no vazio: a busca só com o que encaixa, e o nó escolhido entra ligado
+  const edgeCount = () => js(`document.querySelectorAll('.react-flow__edge').length`)
+  const loosen = async (/** @type {string} */ from, /** @type {{ x: number, y: number }} */ to) => {
+    const a = await at(from)
+    const ev = (/** @type {string} */ type, /** @type {number} */ x, /** @type {number} */ y) => app.cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
+    await ev('mousePressed', a.x, a.y)
+    for (const k of [0.3, 0.7, 1]) await ev('mouseMoved', a.x + (to.x - a.x) * k, a.y + (to.y - a.y) * k)
+    await ev('mouseReleased', to.x, to.y)
+    await waitFor('busca aberta', `!!document.querySelector('.palette')`, 5)
+  }
+  const pane = await js(`(() => { const b = document.querySelector('.react-flow__pane').getBoundingClientRect(); return { x: b.x + b.width * 0.5, y: b.y + b.height * 0.8 } })()`)
+  await loosen(`${node('2')} .react-flow__handle.source`, pane)
+  const offered = await js(`[...document.querySelectorAll('.palette li b')].map(b => b.innerText)`)
+  await app.shot('e1-ligacao')
+  await app.cdp('Input.insertText', { text: 'Load Checkpoint' })
+  await sleep(200)
+  fail(offered.length > 0 && !(await js(`document.querySelectorAll('.palette li button').length`)), `Quem não recebe imagem não deveria aparecer: ${offered}`)
+  await key('Escape', 'Escape', 27)
+  fail((await edgeCount()) === 2, 'Esc não deveria criar nada.')
+  await loosen(`${node('2')} .react-flow__handle.source`, pane)
+  await app.cdp('Input.insertText', { text: 'PreviewImage' })
+  await sleep(200)
+  await key('Enter', 'Enter', 13)
+  await waitFor('nó novo já ligado', `document.querySelectorAll('.react-flow__edge').length === 3 && document.querySelectorAll('.react-flow__node').length === 4`, 5)
+  await key('z', 'KeyZ', 90, 2)
+  await waitFor('desfeito de uma vez', `document.querySelectorAll('.react-flow__edge').length === 2 && document.querySelectorAll('.react-flow__node').length === 3`, 5)
+  // De uma entrada já ligada: a ligação nova toma o lugar.
+  await loosen(`${node('3')} .react-flow__handle.target`, pane)
+  await app.cdp('Input.insertText', { text: 'EmptyImage' })
+  await sleep(200)
+  await key('Enter', 'Enter', 13)
+  await waitFor('entrada trocada', `document.querySelectorAll('.react-flow__edge').length === 2 && document.querySelectorAll('.react-flow__node').length === 4`, 5)
+  await key('z', 'KeyZ', 90, 2)
+  await waitFor('desfeito', `document.querySelectorAll('.react-flow__node').length === 3`, 5)
+  console.log('ligação solta e várias vezes: ok', offered.slice(0, 6).join(', '))
+
   await mouse(await at(`${node('1')} .fnode-seed button`))
   fail(await js(`document.querySelector('${node('1')} .fnode-seed button').getAttribute('aria-pressed') === 'true'`), 'O dado deveria ligar.')
   await run()
@@ -117,7 +163,7 @@ try {
   const second = await seed()
   console.log('seeds:', 7, first, second, '|', await states())
   fail(first !== '7' && second !== first, 'Cada execução deveria sortear uma seed.')
-  fail(history().length === 3, `Três imagens diferentes no Histórico: ${history().length}`)
+  fail(history().length === 5, `Mais duas imagens diferentes no Histórico: ${history().length}`)
   await app.shot('e1-seed')
 
   // ---- Nome, cor, recolher
@@ -146,7 +192,7 @@ try {
   await app.shot('e3-recolhido')
   await run()
   await done()
-  fail((await states()).split(',').pop() === 'done' && history().length === 4, 'Recolhido, o fluxo roda igual.')
+  fail((await states()).split(',').pop() === 'done' && history().length === 6, 'Recolhido, o fluxo roda igual.')
   await key('z', 'KeyZ', 90, 2)
   fail(!(await js(`!!document.querySelector('${node('2')} .fnode[data-collapsed]')`)), 'Ctrl+Z deveria desfazer o recolher.')
 
@@ -177,10 +223,16 @@ try {
     throw err
   })
   await app.shot('e4-audio')
-  fail(history().length === 4, 'Áudio não entra no Histórico.')
+  fail(history().length === 6, 'Áudio não entra no Histórico.')
   // Áudio salvo em subpasta não é resultado solto da pasta de saída.
   console.log('áudio:', await js(`JSON.stringify([...document.querySelectorAll('.fnode-audio audio')].map(a => a.src.slice(0, 40)))`))
 
+  // --no-card: para antes da parte que gera com modelo, para a placa ficar quieta.
+  card: {
+  if (process.argv.includes('--no-card')) {
+    console.log('PARCIAL: a aba fora da vista, fechar, reabrir e o limite de abas ficaram sem prova.')
+    break card
+  }
   // ---- Resultado que chega com a aba fora da vista
   await js(`document.querySelector('.flow-tab-new').click()`)
   await waitFor('aba nova com o fluxo padrão', `document.querySelectorAll('.flow-tab').length === 3 && document.querySelectorAll('.react-flow__node').length === 7`, 10)
@@ -198,7 +250,7 @@ try {
   await tabNamed('Sem título')
   await waitFor('imagem na aba que estava fora da vista', `!!document.querySelector('.fnode[data-output] .fnode-images img')`, 10)
   await app.shot('e5-abas')
-  fail(history().length === 5, 'A imagem da aba escondida foi para o Histórico.')
+  fail(history().length === 7, 'A imagem da aba escondida foi para o Histórico.')
 
   // ---- Fechar: a mudada pergunta, a intocada não
   await js(`document.querySelector('.flow-tab[data-on] .flow-tab-close').click()`)
@@ -237,6 +289,7 @@ try {
   fail(await js(`(() => { const s = document.querySelector('.flow-tabs').getBoundingClientRect(), b = document.querySelector('.flow-tab-new').getBoundingClientRect(); return b.right <= s.right + 1 })()`), 'Com doze abas na janela mínima, a fila de abas saiu do lugar.')
   await app.cdp('Emulation.clearDeviceMetricsOverride')
   await js(`for (const k of Object.keys(localStorage)) if (k.startsWith('frames.flow')) localStorage.removeItem(k)`)
+  }
   console.log('APROVADO: abas, menu, nome, cor, recolher, alinhar, seed nova e áudio no editor de nós.')
 } finally {
   app?.close()

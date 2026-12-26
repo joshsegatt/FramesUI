@@ -2079,5 +2079,7 @@
   "{0} of {1} MB": "{1} MB 中 {0} MB",
   "The engine is on": "エンジンが起動しました",
   "Cue needs a model to think": "Cue が考えるにはモデルが必要です",
-  "It is downloaded once and works on this computer: {0}, {1}.": "ダウンロードは一度だけで、このパソコン上で動きます：{0}、{1}。"
+  "It is downloaded once and works on this computer: {0}, {1}.": "ダウンロードは一度だけで、このパソコン上で動きます：{0}、{1}。",
+  "Most used that fit this connection": "この接続に合うよく使うノード",
+  "How many times to run": "実行する回数"
 }
