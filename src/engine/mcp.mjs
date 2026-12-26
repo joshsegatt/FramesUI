@@ -42,7 +42,7 @@ export const hints = formats => {
     'tools.last-frame': `file: a video from history_search (kind video). ${result}`,
     'tools.loop': `file: a video from history_search (kind video). ${result}`,
     'image.reference': `Each ref is a file from history_search or a base64 image, with kind. ${format} ${result}`,
-    'app.run': `name: a template from templates_list. images: { node id: { bytes: base64 } or { name: a name from image_upload } }. ${result}`,
+    'app.run': `name: a template from templates_list. images: { node id: { bytes: base64 } or { name: a name from image_upload } }; an input video (MP4 or MOV) goes there too, as bytes. ${result}`,
     'image.upload': 'bytes: base64 PNG, JPG or WEBP. Returns the name to pass as imageName or in app_run images.',
     'models.download': 'The person must allow it in the FramesUI window; without an answer it is refused.',
     'models.link': 'Reads a page before downloading. pick: the id of one of files, when there are several; then file says the folder, the size and whether the site asks for a sign-in (locked).',

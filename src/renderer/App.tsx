@@ -724,7 +724,7 @@ export function App() {
     appActive &&
     app!.missing.length === 0 &&
     (!appHas('text') || prompt.trim().length > 0) &&
-    app!.controls.filter(c => c.kind === 'image').every(c => appImages[c.id])
+    app!.controls.filter(c => c.kind === 'image' || c.kind === 'video').every(c => appImages[c.id])
   // Com fotos de referência, quem gera é o FLUX.2 Klein (o mesmo do Editar), e não o modelo do seletor.
   const useRefs = view === 'image' && !appActive && level === 'basic' && refs.length > 0
   const guideShown = view === 'image' && !appActive && !useRefs && !!tpl?.guide
@@ -1574,7 +1574,8 @@ export function App() {
   }
   async function pickAppImage(id: string, file: File | undefined) {
     if (!file) return
-    const got = await readPhoto(file)
+    // O vídeo é conferido no processo principal: o navegador não abre todos os que o motor abre (HEVC de celular).
+    const got = id.startsWith('video:') ? { url: URL.createObjectURL(file), bytes: new Uint8Array(await file.arrayBuffer()), name: file.name } : await readPhoto(file)
     if (!got) return
     const old = appImages[id]
     if (old?.bytes) URL.revokeObjectURL(old.url)
@@ -1621,7 +1622,7 @@ export function App() {
   }
 
   // Arrastar ou colar uma foto: abre no palco, ou entra onde a aba pede uma imagem (primeiro quadro do vídeo, fluxo aberto).
-  const appSlots = appActive ? app!.controls.filter(c => c.kind === 'image') : []
+  const appSlots = appActive ? app!.controls.filter(c => c.kind === 'image' || c.kind === 'video') : []
   const appMaxSeconds = (appActive && app!.controls.find(c => c.kind === 'duration')?.max) || 10
   const dropText = boot && view === 'agent'
     ? tr('Drop to give the photo to Cue')
@@ -1934,6 +1935,28 @@ export function App() {
                       {tr('Choose image')}
                     </FileButton>
                   )}
+                </div>
+              ))}
+
+            {app!.controls
+              .filter(c => c.kind === 'video')
+              .map(c => (
+                <div className="field" key={c.id}>
+                  <span>{c.label}</span>
+                  {appImages[c.id] ? (
+                    <div className="start-img">
+                      <video src={appImages[c.id].url} aria-label={appImages[c.id].name} preload="metadata" muted />
+                      <FileButton accept="video/mp4,video/quicktime" onFile={f => pickAppImage(c.id, f)}>
+                        {tr('Change')}
+                      </FileButton>
+                    </div>
+                  ) : (
+                    <FileButton accept="video/mp4,video/quicktime" onFile={f => pickAppImage(c.id, f)}>
+                      <Icon size={15}>{icons.video}</Icon>
+                      {tr('Choose video')}
+                    </FileButton>
+                  )}
+                  {c.max && <small>{tr('This workflow uses the first {0} seconds.', c.max)}</small>}
                 </div>
               ))}
 
