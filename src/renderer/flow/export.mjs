@@ -43,12 +43,16 @@ export function toWorkflow(nodes, edges, groups, catalog) {
     nodes.map(n => {
       const def = catalog[n.type]
       if (n.type === 'Reroute') return [n.id, [{ name: 'in', comfy: '', type: '*' }]]
-      if (!def) return [n.id, kept.filter(e => e.target === n.id).map(e => ({ name: e.targetHandle.slice(2), comfy: e.targetHandle.slice(2), type: '*' }))]
+      if (!def) {
+        // Nó que o motor não tem: as entradas do arquivo, na ordem dele, e as que só a ligação conhece.
+        const names = new Set([...Object.keys(n.io?.inputs ?? {}), ...kept.filter(e => e.target === n.id).map(e => e.targetHandle.slice(2))])
+        return [n.id, [...names].map(name => ({ name, comfy: name, type: n.io?.inputs[name] ?? '*', widget: !!n.io?.fields?.includes(name) }))]
+      }
       const linked = new Set(kept.filter(e => e.target === n.id).map(e => e.targetHandle.slice(2)))
       return [n.id, activeInputs(def.inputs, n.values, linked).filter(i => i.link || linked.has(i.name)).map(i => ({ name: i.name, comfy: i.name, type: inputType(i) ?? '*', widget: !!i.widget }))]
     }),
   )
-  const outType = (/** @type {FlowNode} */ n, /** @type {number} */ k) => catalog[n.type]?.outputs[k]?.type ?? '*'
+  const outType = (/** @type {FlowNode} */ n, /** @type {number} */ k) => catalog[n.type]?.outputs[k]?.type ?? n.io?.outputs[k] ?? '*'
   const links = kept.flatMap((e, i) => {
     const source = /** @type {FlowNode} */ (nodes.find(n => n.id === e.source))
     const slot = (slots.get(e.target) ?? []).findIndex(s => `i:${s.name}` === e.targetHandle)
@@ -64,7 +68,7 @@ export function toWorkflow(nodes, edges, groups, catalog) {
       ...(s.widget ? { widget: { name: s.name } } : {}),
       link: links.find(l => l.edge.target === n.id && l.edge.targetHandle === `i:${s.name}`)?.id ?? null,
     }))
-    const outputs = (def?.outputs ?? []).map((o, k) => ({
+    const outputs = (def?.outputs ?? n.io?.outputs.map(type => ({ name: type, type })) ?? []).map((o, k) => ({
       name: o.name,
       type: o.type,
       links: links.filter(l => l.edge.source === n.id && l.edge.sourceHandle === `o${k}`).map(l => l.id),
@@ -83,8 +87,8 @@ export function toWorkflow(nodes, edges, groups, catalog) {
       mode: n.mode === 2 || n.mode === 4 ? n.mode : 0,
       inputs,
       outputs,
-      properties: n.type === 'Reroute' ? { showOutputText: false, horizontal: false } : virtual ? {} : { 'Node name for S&R': n.type },
-      widgets_values: n.type === 'Reroute' ? [] : def ? widgetValues(def.inputs, n.values, n.random) : [],
+      properties: n.type === 'Reroute' ? { showOutputText: false, horizontal: false } : virtual ? {} : (!def && n.io?.properties) || { 'Node name for S&R': n.type },
+      widgets_values: n.type === 'Reroute' ? [] : def ? widgetValues(def.inputs, n.values, n.random) : n.io?.widgets ?? n.values,
     }
   })
   return {

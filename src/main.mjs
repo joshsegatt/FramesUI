@@ -22,7 +22,7 @@ import { SPEAK_SECONDS, SPEAK_SIZES, SPEAK_TEMPLATE, speakPrompt, speakText } fr
 import { MUSIC_MODEL, MUSIC_SECONDS, MUSIC_TEMPLATE, SONG_LANGS, audioType, musicPrompt } from './engine/music.mjs'
 import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
-import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, hasAlpha, markCleared, mayRecover, pngSize, readEntries, recoverCut, writeEntries, writeWhole } from './engine/history.mjs'
+import { entryFromGraph, firstValue, graphInFile, isVideoFile, keepParams, hasAlpha, markCleared, mayRecover, pngSize, readEntries, recoverCut, saveEntries, writeWhole } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
@@ -153,6 +153,8 @@ const seedOf = v => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 
 const SAMPLERS = { balanced: ['dpmpp_2m', 'karras'], detailed: ['dpmpp_2m_sde', 'karras'], creative: ['euler_ancestral', 'normal'], fast: ['euler', 'simple'] }
 
 const readHistory = () => readEntries(historyFile, outputDir)
+/** @param {Entry[]} list @param {string[]} [removed] o que saiu pelo app */
+const writeHistory = (list, removed) => saveEntries(historyFile, outputDir, list, removed)
 /**
  * Dentro de um lote (src/engine/batch.mjs), a ferramenta é a mesma, mas o resultado não vai para o Histórico (made) e o que ela
  * põe na pasta de entrada do motor sai no fim (uploads). closed: a imagem já terminou ou foi cancelada.
@@ -180,10 +182,12 @@ function addHistory(entries) {
   if (readSettings().autoSave) for (const e of entries) if (!e.saved && e.tool !== 'photo') e.saved = saveCopy(e) ?? undefined
   const old = new Map(readHistory().map(e => [e.file, e]))
   for (const e of entries) {
-    if (old.get(e.file)?.fav) e.fav = true
+    // O nome pode ser de um resultado que sumiu da pasta e que o motor usou de novo: o arquivo é mais novo que a entrada, e o favorito não é dele.
+    const was = old.get(e.file)
+    if (was?.fav && (statSync(outputFile(e.file), { throwIfNoEntry: false })?.mtimeMs ?? 0) <= was.at + 1000) e.fav = true
     old.delete(e.file)
   }
-  writeEntries(historyFile, [...entries, ...old.values()])
+  writeHistory([...entries, ...old.values()])
   // Janela recarregada no meio de uma geração (Crash.tsx): quem pediu não existe mais, então a página nova recebe o resultado por aqui.
   if (loads > 1) send('frames:history-added', forScreen(entries))
 }
@@ -1350,7 +1354,7 @@ action('frames:entry-graph', { name: 'history.graph', description: 'The exact en
 
 action('frames:favorite', { name: 'history.favorite', description: 'Mark or unmark a result as favorite.', risk: 'create', args: ['file', 'fav'], input: obj({ file: str(300), fav: bool }, ['file']) }, ({ file, fav }) => {
   const list = readHistory().map(e => (e.file === path.basename(String(file)) ? { ...e, fav: !!fav } : e))
-  writeEntries(historyFile, list)
+  writeHistory(list)
   return forScreen(list)
 })
 
@@ -1385,9 +1389,8 @@ action('frames:trash', { name: 'history.trash', description: 'Send a result to t
   if (!entry) throw new Error(tr('That result is no longer in the history.'))
   await toTrash(outputFile(name))
   noteBinned(entry, false)
-  // readHistory já descarta o que saiu do disco; gravar a lista limpa tira a entrada de vez.
   const list = readHistory()
-  writeEntries(historyFile, list)
+  writeHistory(list, [name])
   markCleared(historyFile)
   return forScreen(list)
 })
@@ -1404,6 +1407,8 @@ action(
     const known = new Map(readHistory().map(e => [e.file, e]))
     /** @type {string[]} */
     const failed = []
+    /** @type {string[]} */
+    const removed = []
     let kept = 0
     for (const file of new Set(files.map((/** @type {string} */ f) => path.basename(f)))) {
       const entry = known.get(file)
@@ -1415,6 +1420,7 @@ action(
         failed.push(file)
         continue
       }
+      removed.push(file)
       noteBinned(entry, false)
       if (!copies || !entry.saved || !existsSync(entry.saved)) continue
       try {
@@ -1425,7 +1431,7 @@ action(
         kept++
       }
     }
-    writeEntries(historyFile, readHistory())
+    writeHistory(readHistory(), removed)
     markCleared(historyFile)
     return { failed, kept }
   },
@@ -1442,7 +1448,7 @@ action(
     const entries = wanted.filter(b => back.has(outputFile(b.entry.file))).map(b => b.entry)
     for (const e of entries) binnedEntries.delete(e.file)
     const names = new Set(entries.map(e => e.file))
-    if (entries.length) writeEntries(historyFile, [...readHistory().filter(e => !names.has(e.file)), ...entries].sort((a, b) => (b.at || 0) - (a.at || 0)))
+    if (entries.length) writeHistory([...readHistory().filter(e => !names.has(e.file)), ...entries].sort((a, b) => (b.at || 0) - (a.at || 0)))
     writeLog(`History: ${entries.length} of ${files.length} deleted results brought back.`)
     return { back: entries.length, missing: files.length - entries.length, list: forScreen(readHistory()) }
   },
@@ -4537,7 +4543,7 @@ action('frames:library-open', { name: 'library.open', description: 'Open the res
   await shell.openPath(libraryRoot())
 })
 /** Grava no Histórico onde ficou a cópia de cada resultado salvo agora. @param {Map<string, string>} saved */
-const noteSaved = saved => writeEntries(historyFile, readHistory().map(e => (saved.has(e.file) ? { ...e, saved: saved.get(e.file) } : e)))
+const noteSaved = saved => writeHistory(readHistory().map(e => (saved.has(e.file) ? { ...e, saved: saved.get(e.file) } : e)))
 action('frames:save-result', { name: 'library.save', description: 'Save one result from the history to the results folder.', risk: 'create', ui: true, args: ['name'], input: obj({ name: str(300) }, ['name']) }, ({ name }) => {
   const entry = readHistory().find(e => e.file === path.basename(String(name)))
   if (!entry) throw new Error(tr('That image is no longer in the history.'))
@@ -4709,7 +4715,7 @@ app.whenReady().then(async () => {
     const list = readHistory()
     const back = mayRecover(historyFile) ? recoverCut(list, outputDir, tr('Workflow')) : []
     if (back.length) {
-      writeEntries(historyFile, [...list, ...back])
+      writeHistory([...list, ...back])
       writeLog(`History: ${back.length} older results are back.`)
     }
   } catch (err) {

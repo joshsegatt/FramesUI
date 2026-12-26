@@ -19,8 +19,8 @@ import { pngText } from '../renderer/flow/import.mjs'
  *   saved?: string, changed?: string, best?: { of: number, checks: string[], passed: boolean[], text?: { want: string, read: string | null }[] }, lettering?: { text: string, read: string | null, ok: boolean | null, tries: number } }} Entry
  */
 
-/** Histórico do disco, só com o que ainda existe na pasta de saída. @param {string} file @param {string} outputDir @returns {Entry[]} */
-export function readEntries(file, outputDir) {
+/** Tudo o que o arquivo guarda, inclusive o que não está mais na pasta de saída. @param {string} file @returns {Entry[]} */
+function readAll(file) {
   let text
   try {
     text = readFileSync(file, 'utf8')
@@ -44,15 +44,26 @@ export function readEntries(file, outputDir) {
     copyFileSync(file, `${file}.bad`)
     list = good
   }
-  // Só o que ainda está na pasta de saída. Pasta que não dá para ler agora (antivírus, disco saindo) não é histórico estragado:
-  // a lista vai inteira, senão a próxima geração gravaria por cima só com ela.
-  let have
+  return list
+}
+
+/** Os nomes na pasta de saída, ou null se não dá para ler agora (antivírus, disco saindo). @param {string} outputDir */
+const filesIn = outputDir => {
   try {
-    have = new Set(readdirSync(outputDir))
+    return new Set(readdirSync(outputDir))
   } catch {
-    return list
+    return null
   }
-  return list.filter(e => have.has(e.file))
+}
+
+/**
+ * Histórico do disco, só com o que ainda existe na pasta de saída (com a pasta fora do ar, a lista inteira).
+ * @param {string} file @param {string} outputDir @returns {Entry[]}
+ */
+export function readEntries(file, outputDir) {
+  const list = readAll(file)
+  const have = filesIn(outputDir)
+  return have ? list.filter(e => have.has(e.file)) : list
 }
 
 /** Configurações da tela, como vieram: só objeto simples e pequeno vai para o histórico. @param {unknown} p */
@@ -60,6 +71,18 @@ export const keepParams = p => {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return undefined
   const json = JSON.stringify(p)
   return json.length <= 20_000 ? JSON.parse(json) : undefined
+}
+
+/**
+ * Grava a lista que a tela vê sem perder o que sumiu da pasta (disco solto, arquivo movido): essas entradas continuam no arquivo,
+ * escondidas, e voltam com o favorito quando o resultado voltar. removed: o que a pessoa apagou pelo app, que sai de vez.
+ * @param {string} file @param {string} outputDir @param {Entry[]} list @param {string[]} [removed]
+ */
+export function saveEntries(file, outputDir, list, removed = []) {
+  const have = filesIn(outputDir)
+  const known = new Set([...list.map(e => e.file), ...removed])
+  const gone = have ? readAll(file).filter(e => !have.has(e.file) && !known.has(e.file)) : []
+  writeEntries(file, gone.length ? [...list, ...gone].sort((a, b) => (b.at || 0) - (a.at || 0)) : list)
 }
 
 /** @param {string} file @param {Entry[]} list */

@@ -242,6 +242,33 @@ test('salvar para o ComfyUI e abrir de novo devolve o mesmo fluxo (notas, rerout
   }
 })
 
+test('nó de uma extensão que não está no PC: valores, portas e pacote voltam inteiros no arquivo, e valem quando ela é instalada', async () => {
+  const { toWorkflow } = await import('../src/renderer/flow/export.mjs')
+  const wf = {
+    nodes: [
+      { id: 1, type: 'LoadImage', pos: [0, 0], inputs: [], outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [1] }, { name: 'MASK', type: 'MASK', links: [] }], widgets_values: ['a.png', 'image'] },
+      { id: 2, type: 'FarExtNode', pos: [400, 0], properties: { cnr_id: 'far-ext', ver: '1.2.3' }, inputs: [{ name: 'mask', type: 'MASK', link: null }, { name: 'image', type: 'IMAGE', link: 1 }, { name: 'amount', type: 'INT', widget: { name: 'amount' }, link: null }], outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [2] }], widgets_values: [7, 'randomize', 'nearest'] },
+      { id: 3, type: 'SaveImage', pos: [800, 0], inputs: [{ name: 'images', type: 'IMAGE', link: 2 }], outputs: [], widgets_values: ['x'] },
+    ],
+    links: [[1, 1, 0, 2, 1, 'IMAGE'], [2, 2, 0, 3, 0, 'IMAGE']],
+  }
+  const got = importFlow(wf, catalog)
+  // Passa também pelo arquivo do FramesUI, como a aba guardada.
+  const kept = importFlow(JSON.parse(JSON.stringify(toFramesFile('x', got.nodes, got.edges))), catalog)
+  const out = JSON.parse(JSON.stringify(toWorkflow(kept.nodes, kept.edges, [], catalog)))
+  const far = out.nodes.find(n => n.type === 'FarExtNode')
+  assert.deepEqual(far.widgets_values, [7, 'randomize', 'nearest'])
+  assert.deepEqual(far.properties, { cnr_id: 'far-ext', ver: '1.2.3' })
+  assert.deepEqual(far.inputs.map(i => [i.name, i.type, i.widget?.name]), [['mask', 'MASK', undefined], ['image', 'IMAGE', undefined], ['amount', 'INT', 'amount']])
+  assert.deepEqual(far.outputs.map(o => o.type), ['IMAGE'])
+  assert.deepEqual(out.links.map(l => l.slice(1)), [[1, 0, 2, 1, 'IMAGE'], [2, 0, 3, 0, 'IMAGE']])
+  // Extensão instalada depois: os valores do arquivo entram nos campos.
+  const widget = (kind, extra) => ({ kind, accepts: 'INT', default: 0, ...extra })
+  const withExt = { ...catalog, FarExtNode: { type: 'FarExtNode', title: 'Far', category: '', description: '', outputNode: false, inputs: [{ name: 'image', optional: false, link: 'IMAGE' }, { name: 'amount', optional: false, widget: widget('int', { control: true }) }, { name: 'mode', optional: false, widget: widget('text') }], outputs: [{ name: 'IMAGE', type: 'IMAGE' }] } }
+  const node = importFlow(JSON.parse(JSON.stringify(toFramesFile('x', kept.nodes, kept.edges))), withExt).nodes.find(n => n.type === 'FarExtNode')
+  assert.deepEqual([node.values, node.random, node.io], [{ amount: 7, mode: 'nearest' }, ['amount'], undefined])
+})
+
 test('nó pulado de uma extensão que não está no PC: a entrada ainda passa para a saída do mesmo tipo', () => {
   const wf = fixture('image_sdxl_simple.json')
   const decode = wf.nodes.find(n => n.type === 'VAEDecode')
