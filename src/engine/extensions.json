@@ -362,5 +362,35 @@
       "VHS_VideoInfoLoaded",
       "VHS_VideoInfoSource"
     ]
+  },
+  {
+    "id": "ComfyUI-Custom-Scripts",
+    "repo": "pythongosssss/ComfyUI-Custom-Scripts",
+    "commit": "609f3afaa74b2f88ef9ce8d939626065e3247469",
+    "date": "2026-02-12",
+    "license": "MIT",
+    "title": "Custom Scripts",
+    "description": "Math and text nodes (show, join and save text, fit an image to a size) used in many community workflows.",
+    "notes": [
+      "Save Text writes files in the input, results and temporary folders, and can replace one with the same name.",
+      "Load Text only opens a file the workflow already names: its file list stays empty here."
+    ],
+    "bytes": 174870,
+    "digest": "sha256:d020627bc91f6a10ebb6ac9fedef1a49f497df4136499fef2de591f9ce40b37e",
+    "nodes": [
+      "CheckpointLoader|pysssss",
+      "ConstrainImage|pysssss",
+      "ConstrainImageforVideo|pysssss",
+      "LoadText|pysssss",
+      "LoraLoader|pysssss",
+      "MathExpression|pysssss",
+      "PlaySound|pysssss",
+      "Repeater|pysssss",
+      "ReroutePrimitive|pysssss",
+      "SaveText|pysssss",
+      "ShowText|pysssss",
+      "StringFunction|pysssss",
+      "SystemNotification|pysssss"
+    ]
   }
 ]

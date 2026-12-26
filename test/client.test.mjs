@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { againIfPassing, engineError, OUT_OF_MEMORY, passingError, txt2img } from '../src/engine/client.mjs'
+import { againIfPassing, engineError, OUT_OF_MEMORY, passingError, txt2img, nodeTexts } from '../src/engine/client.mjs'
 import { memoryArgs, memoryMode } from '../src/engine/run.mjs'
 
 test('falta de memória na placa vira instrução; outros erros mantêm a mensagem do nó', () => {
@@ -111,4 +111,11 @@ test('erro do motor na troca de modelo (IndexError em free_memory) roda de novo 
   ctrl.abort()
   await assert.rejects(againIfPassing(async () => (n++, Promise.reject(passing())), ctrl.signal))
   assert.equal(n, 1, 'cancelado não repete')
+})
+
+test('texto que os nós escreveram: só texto, com limite, e nó sem texto fica fora', () => {
+  const out = nodeTexts({ a: { text: ['oi', ''] }, b: { text: [7, { x: 1 }] }, c: { images: [{ filename: 'x.png' }] }, d: { text: 'solto' }, e: null, f: { text: ['é'.repeat(30_000)] } })
+  assert.deepEqual(Object.keys(out), ['a', 'b', 'f'])
+  assert.deepEqual([out.a, out.b], [['oi'], ['7', '{"x":1}']])
+  assert.equal(out.f[0].length, 20_001)
 })

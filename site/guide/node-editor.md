@@ -57,7 +57,7 @@ The node stays in place, faded, with **Skipped** or **Muted** in its title. Pres
 
 Press **Run**, or <kbd>Ctrl</kbd> + <kbd>Enter</kbd>. Each node shows how long it took, and the ones that did not change are reused from the previous run. **Run up to here** runs only what a node needs, which saves time while you adjust it.
 
-Images, videos and audio appear inside the node that made them. Audio does not go to the History: **Show in folder** opens the saved file.
+Images, videos, audio and text appear inside the node that made them. Audio does not go to the History: **Show in folder** opens the saved file.
 
 The number next to **Run** says how many times to run, up to 50. If no seed is set to change on each run, the seeds change from the second run on, so the results are different.
 

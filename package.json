@@ -16,6 +16,7 @@
     "verify": "vite build && node scripts/verify.mjs",
     "bench": "vite build && node scripts/bench.mjs",
     "verify:ext": "vite build && node scripts/verify-extensions.mjs",
+    "verify:packs": "vite build && node scripts/verify-packs.mjs",
     "verify:lang": "vite build && node scripts/verify-languages.mjs",
     "verify:pages": "vite build && node scripts/verify-pages.mjs",
     "verify:home": "vite build && node scripts/verify-home.mjs",

@@ -290,6 +290,20 @@ async function runOnce(url, graph, onProgress = () => {}, onPreview = () => {}, 
   }
 }
 
+/**
+ * O texto que cada nó escreveu na execução (Preview as Text, Show Text), pelo id dele; nó sem texto fica fora.
+ * @param {Record<string, any>} outputs @returns {Record<string, string[]>}
+ */
+export function nodeTexts(outputs) {
+  const MAX = 20_000 // letras por texto: mais que isso só pesa na tela
+  return Object.fromEntries(
+    Object.entries(outputs).flatMap(([node, o]) => {
+      const texts = (Array.isArray(o?.text) ? o.text : []).slice(0, 20).map((/** @type {unknown} */ t) => (typeof t === 'string' ? t : JSON.stringify(t) ?? '')).filter(Boolean)
+      return texts.length ? [[node, texts.map((/** @type {string} */ t) => (t.length > MAX ? `${t.slice(0, MAX)}…` : t))]] : []
+    }),
+  )
+}
+
 /** Força da LoRA de 0 a 2: 0 é uma força de verdade (o controle começa nele); só o que não é número vira 1. @param {unknown} v */
 export function loraStrength(v) {
   const n = v === '' || v === null || v === undefined || typeof v === 'boolean' ? NaN : Number(v)

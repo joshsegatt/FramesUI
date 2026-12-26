@@ -6,7 +6,7 @@ import { copyFileSync, createReadStream, existsSync, linkSync, mkdirSync, readdi
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pathToFileURL } from 'node:url'
-import { checkpoints, options, runGraph, txt2img } from './engine/client.mjs'
+import { checkpoints, nodeTexts, options, runGraph, txt2img } from './engine/client.mjs'
 import { addLoras, loraFit, loraShapes, lorasOf, loraTarget, MAX_LORAS, modelShapes, readTensors, triggerOf } from './engine/loras.mjs'
 import { checkModelFile, downloadModel, fileHash } from './engine/download.mjs'
 import { isLinkPage, LINK_FOLDERS, LINK_HOSTS, peekFile, folderOf, readLink } from './engine/link.mjs'
@@ -1637,6 +1637,8 @@ action(
       tell({ type: 'node', node })
     }
     try {
+      /** @type {Record<string, string[]>} */
+      let texts = {}
       const images = await runGraph(
         engine.url,
         prompt,
@@ -1652,6 +1654,7 @@ action(
         },
         {
           targets,
+          onOutputs: outputs => (texts = nodeTexts(outputs)),
           kinds: ['images', 'gifs', 'audio'], // gifs: o vídeo ou a animação do Video Combine (extensão VideoHelperSuite)
           signal: job.signal,
           onMessage: (type, data) => {
@@ -1675,7 +1678,7 @@ action(
       })
       if (saved.length) addHistory(saved)
       finished.push(...(saved.length ? saved : [null]))
-      return { ok: true, results: results.filter(Boolean), saved, seconds }
+      return { ok: true, results: results.filter(Boolean), texts, saved, seconds }
     } catch (err) {
       const e = /** @type {Error & { nodeErrors?: Record<string, string> }} */ (err)
       noteFailure(e)
