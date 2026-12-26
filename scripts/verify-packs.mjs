@@ -122,6 +122,13 @@ try {
   fail(!(await copied(true)) && (await copied(false)), 'Ctrl+C com texto escolhido copiou o nó, ou sem ele deixou de copiar.')
   console.log('editor: o texto aparece dentro do nó, e Ctrl+C copia o pedaço escolhido')
 
+  // Texto que ficou vazio: o nó não continua mostrando o da execução anterior.
+  await js(`for (const t of [...document.querySelectorAll('.react-flow__node textarea')].filter(t => /fox|golden/.test(t.value))) { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ''); t.dispatchEvent(new Event('input', { bubbles: true })); t.blur() }`)
+  await sleep(300)
+  await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }))`)
+  await waitFor('texto antigo fora do nó', '![...document.querySelectorAll(".fnode-text")].some(p => p.innerText.includes("fox")) && [...document.querySelectorAll(".fnode-text")].some(p => p.innerText === "768")', 30)
+  console.log('texto vazio: o de antes saiu do nó')
+
   // Os 8 idiomas na janela mínima: nada cortado no cartão da extensão.
   await js('document.querySelector(".nav-item:has([data-icon=settings])").click()')
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 1120, height: 700, deviceScaleFactor: 1, mobile: false })
