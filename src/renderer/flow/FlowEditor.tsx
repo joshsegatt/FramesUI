@@ -529,8 +529,8 @@ function defaultFlow(catalog: Catalog, models: string[]) {
   return { ...graph, groups: [] as FlowGroup[] }
 }
 
-/** Dos nós que só existem no editor, os que silenciados mudam o que roda. */
-const mutable = (type: string) => type === 'GetNode' || type === SWITCH
+/** O nó pode ser pulado (4) ou silenciado (2)? Dos que só existem no editor, o Get só silenciado e o Primeiro disponível dos dois jeitos. */
+const canMode = (catalog: Catalog, type: string, mode: 2 | 4) => !catalog[type]?.virtual || type === SWITCH || (type === 'GetNode' && mode === 2)
 
 /** O fluxo de uma aba; sem nada guardado, o padrão. */
 const loadFlow = (id: string, catalog: Catalog, models: string[]): Doc => {
@@ -1026,7 +1026,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
 
   // Ctrl+B pula e Ctrl+M silencia os nós selecionados; se todos já estão assim, voltam ao normal.
   const toggleMode = (mode: 2 | 4) => {
-    const picked = now.current.nodes.filter((n): n is FNode => n.selected === true && isFrames(n) && (!catalog[n.data.type]?.virtual || (mode === 2 && mutable(n.data.type))))
+    const picked = now.current.nodes.filter((n): n is FNode => n.selected === true && isFrames(n) && canMode(catalog, n.data.type, mode))
     if (!picked.length) return
     commit()
     const ids = new Set(picked.map(n => n.id))
@@ -1407,14 +1407,14 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
     }
     const one = picked.length === 1 ? real[0] : undefined
     const items: MenuItem[] = []
-    // Set, Get e Primeiro disponível não vão ao motor: não rodam nem são pulados, e só os `mutable` silenciados mudam alguma coisa.
+    // Set, Get e Primeiro disponível não vão ao motor: não rodam sozinhos.
     const runs = real.some(n => !catalog[n.data.type]?.virtual)
     if (one) items.push(...(runs ? [{ label: tr('Run up to here'), run: () => void run(one.id) }] : []), { label: tr('Rename'), run: () => ctx.rename(one.id, true) })
     if (real.length)
       items.push(
         { label: all(n => !!n.data.collapsed) ? tr('Expand') : tr('Collapse'), keys: 'Alt+C', run: toggleCollapse },
-        ...(runs ? [{ label: all(n => n.data.mode === 4) ? tr('Stop skipping') : tr('Skip'), keys: 'Ctrl+B', run: () => toggleMode(4) }] : []),
-        ...(runs || real.some(n => mutable(n.data.type)) ? [{ label: all(n => n.data.mode === 2) ? tr('Unmute') : tr('Mute'), keys: 'Ctrl+M', run: () => toggleMode(2) }] : []),
+        ...(real.some(n => canMode(catalog, n.data.type, 4)) ? [{ label: all(n => n.data.mode === 4) ? tr('Stop skipping') : tr('Skip'), keys: 'Ctrl+B', run: () => toggleMode(4) }] : []),
+        ...(real.some(n => canMode(catalog, n.data.type, 2)) ? [{ label: all(n => n.data.mode === 2) ? tr('Unmute') : tr('Mute'), keys: 'Ctrl+M', run: () => toggleMode(2) }] : []),
         'colors',
         'line',
       )

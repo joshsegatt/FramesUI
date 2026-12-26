@@ -354,6 +354,16 @@ try {
   await done()
   await waitFor('a imagem do segundo no resultado', `!!document.querySelector('${node('4')} img')`, 10)
   fail(history().length === before + 2, 'A imagem do Primeiro disponível deveria estar no Histórico.')
+  // Pular e voltar pelo teclado: o nó que veio pulado de um arquivo precisa ter volta.
+  const skip = async () => {
+    await js(`document.querySelector('${node('3')} header').dispatchEvent(new MouseEvent('click', { bubbles: true }))`)
+    await sleep(200)
+    await js(`document.querySelector('${node('3')}').dispatchEvent(new KeyboardEvent('keydown', { key: 'b', code: 'KeyB', ctrlKey: true, bubbles: true }))`)
+    await sleep(300)
+    return js(`document.querySelector('${node('3')}').innerText.includes('Pulado')`)
+  }
+  fail(await skip(), 'Ctrl+B deveria pular o Primeiro disponível.')
+  fail(!(await skip()), 'Ctrl+B de novo deveria trazê-lo de volta.')
   console.log('rgthree: Seed, Any Switch e Power Lora Loader abrem e rodam sem a extensão.')
   console.log('APROVADO: abas, menu, nome, cor, recolher, alinhar, seed nova, áudio, Set e Get no editor de nós.')
 } finally {
