@@ -37,10 +37,12 @@ const encoder = EDIT_ENCODERS.find(f => existsSync(path.join(models, 'text_encod
 fail(encoder, 'Falta o modelo de texto do Editar.')
 for (const f of [['diffusion_models', KLEIN_MODEL], ['vae', KLEIN_VAE], ['text_encoders', String(encoder)]]) linkSync(path.join(models, ...f), path.join(data, 'models', ...f))
 
-// As fotos: a mesma casa, em cada formato.
+// As fotos: a mesma casa, em cada formato, com uma trama de 1 pixel por cima: ela some quando a foto vai a ~1 MP, então só está no
+// resultado se o detalhe da foto voltou (a casa sozinha foi esticada e não tem detalhe tão fino).
+const WEAVE = `format=gbrp,geq=${['r', 'g', 'b'].map(c => `${c}='${c}(X,Y)+10*(1-2*mod(X+Y,2))'`).join(':')}`
 const art = 'src/renderer/assets/styles/casa.jpg'
 const photo = (/** @type {string} */ file, /** @type {string} */ filter) => {
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', art, '-vf', `${filter},unsharp`, '-q:v', '2', '-frames:v', '1', '-update', '1', path.join(home, file)])
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', art, '-vf', `${filter},${WEAVE}`, '-q:v', file.endsWith('.webp') ? '95' : '2', '-frames:v', '1', '-update', '1', path.join(home, file)])
   return path.join(home, file)
 }
 const BIG = 'Frames_grande.png'
@@ -115,7 +117,8 @@ try {
       fail(look.same > 0.4, `${name}: o desenho saiu do lugar.`)
       if (light === 'golden') fail(look.after[0] > look.after[2] + 15, `${name}: a luz dourada deveria puxar para o vermelho (cores trocadas?).`)
       else fail(look.after.reduce((/** @type {number} */ s, /** @type {number} */ v) => s + v) < look.before.reduce((/** @type {number} */ s, /** @type {number} */ v) => s + v) * 0.85, `${name}: à noite deveria ficar mais escura.`)
-      if (name !== 'pequena') fail(look.detail > 0.5, `${name}: o detalhe da foto não voltou.`)
+      // Sem carryLight a trama some: 0,03 a 0,06 (medido em 2026-12-26); com ela voltando, 0,54 a 0,75.
+      if (name !== 'pequena') fail(look.detail > 0.15, `${name}: o detalhe da foto não voltou.`)
       const graph = graphInFile(readFileSync(file))
       fail(graph && Object.values(graph).some((/** @type {any} */ n) => n.class_type === 'LoadImage'), `${name}: o pedido ao motor sumiu do arquivo.`)
       return made
