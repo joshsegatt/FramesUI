@@ -90,3 +90,18 @@ export function videoPrompt(template, objectInfo, p) {
 
   return { prompt, width, height, seconds, samplerId, latentId }
 }
+
+/**
+ * O fluxo que refaz um vídeo estendido inteiro, para abrir nos nós: gera a parte nova e a junta ao original. O pedido da parte nova
+ * sozinho daria só os segundos a mais, e o da junção abre um arquivo que já foi apagado.
+ * @param {Record<string, any>} next o pedido da parte nova @param {Record<string, any>} join o joinPrompt dos dois (o segundo é a parte nova)
+ * @returns {Record<string, any>}
+ */
+export function extendGraph(next, join) {
+  const [saveId, save] = Object.entries(next).find(([, n]) => n.class_type === 'SaveVideo') ?? []
+  if (!saveId) return next
+  const { [saveId]: _, ...made } = structuredClone(next)
+  const { shot1: __, ...rest } = structuredClone(join)
+  for (const n of Object.values(rest)) for (const [k, v] of Object.entries(n.inputs)) if (Array.isArray(v) && v[0] === 'shot1') n.inputs[k] = save.inputs.video
+  return { ...made, ...rest }
+}

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { extendSize, videoPrompt } from '../src/engine/video.mjs'
+import { fitClips, joinPrompt } from '../src/engine/director.mjs'
+import { extendGraph, extendSize, videoPrompt } from '../src/engine/video.mjs'
 
 // Fluxo pronto real do Wan 2.2 5B e o catálogo real do motor (recorte).
 const info = JSON.parse(readFileSync(new URL('./fixtures/catalog.json', import.meta.url), 'utf8'))
@@ -66,4 +67,26 @@ test('Estender: a proporção do vídeo, até o tamanho do modelo', () => {
   assert.deepEqual(extendSize(832, 1088), [832, 1088])
   const [w, h] = extendSize(3840, 2160)
   assert.ok(w * h <= 1280 * 704 * 1.05 && Math.abs(w / h - 16 / 9) < 0.06 && w % 32 === 0 && h % 32 === 0, `${w}x${h}`)
+})
+
+test('Estender: o fluxo guardado refaz o vídeo inteiro, sem abrir o arquivo da parte nova, que já foi apagado', () => {
+  const { prompt } = videoPrompt(template, info, { prompt: 'she smiles', seconds: 2, seed: 7, image: 'inicio.png', size: [832, 1088] })
+  const clip = { file: 'velho.mp4', width: 832, height: 1088, duration: 4, audio: false }
+  const part = { ...clip, file: 'novo.mp4', duration: 2 }
+  // Partes iguais; e com som e tamanho diferentes, em que a parte nova passa por outros nós antes da junção.
+  for (const clips of [[clip, part], [{ ...clip, audio: true }, { ...part, height: 1056 }]]) {
+    const whole = extendGraph(prompt, joinPrompt(fitClips(clips)))
+    const text = JSON.stringify(whole)
+    assert.ok(text.includes('velho.mp4 [output]') && !text.includes('novo.mp4'))
+    for (const n of Object.values(whole)) for (const v of Object.values(n.inputs)) if (Array.isArray(v)) assert.ok(v[0] in whole, `${n.class_type} liga em ${v[0]}`)
+    const saves = Object.values(whole).filter(n => n.class_type === 'SaveVideo')
+    assert.deepEqual(saves.map(n => n.inputs.video[0]), ['join'], 'um resultado só: o vídeo junto')
+    // Do que é salvo, voltando pelas ligações, chega-se ao original e ao que gera a parte nova.
+    const seen = new Set()
+    const walk = id => { if (!seen.has(id)) { seen.add(id); for (const v of Object.values(whole[id].inputs)) if (Array.isArray(v)) walk(v[0]) } }
+    walk('save')
+    const used = [...seen].map(id => whole[id].class_type)
+    for (const t of ['LoadVideo', 'KSampler', 'CreateVideo', 'ConcatenateVideo']) assert.ok(used.includes(t), t)
+  }
+  assert.ok(find(prompt, 'SaveVideo'), 'o pedido da parte nova não muda')
 })

@@ -12,7 +12,7 @@ import { checkModelFile, downloadModel, fileHash } from './engine/download.mjs'
 import { isLinkPage, LINK_FOLDERS, LINK_HOSTS, peekFile, folderOf, readLink } from './engine/link.mjs'
 import { speedometer } from './engine/speed.mjs'
 import { BATCH_TOOLS, fits, imageSize, isCut, MAX_FILE, MIN_FREE_GB, parseBatch, planItems, runBatch, scanFolder, StopBatch } from './engine/batch.mjs'
-import { extendSize, VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
+import { extendGraph, extendSize, VIDEO_FPS, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
 import { beforeText, blowTexts, cameraText, CAMERA_DOWNLOAD, CAMERA_FILES, CAMERA_LABEL, cameraFits, cameraPrompt, canFilm, isBlow } from './engine/camera.mjs'
 import { canShoot, CINEMA_DOWNLOAD, CINEMA_FILES, CINEMA_LABEL, cinemaCaption, cinemaPrompt } from './engine/cinema.mjs'
 import { cleanPicture, CLOUD, imageBody, mediaType, videoBody } from './engine/cloud.mjs'
@@ -2374,10 +2374,11 @@ createAction(
         const head = mp4Info(readFileSync(outputFile(e.file)))
         return { file: e.file, width: head?.width || e.width, height: head?.height || e.height, duration: head?.seconds || Number(e.duration) || 0, audio: !!head?.audio }
       })
-      const done = await job.run(joinPrompt(fitClips(facts)))
+      const join = joinPrompt(fitClips(facts))
+      const done = await job.run(join)
       const video = done.outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
       if (!video) throw new Error(tr('The engine finished without returning the video.'))
-      joined = { file: video.filename, width: facts[0].width, height: facts[0].height, duration: Math.round((facts[0].duration + facts[1].duration) * 10) / 10, seconds: Math.round((still.seconds + next.seconds + done.seconds) * 10) / 10 }
+      joined = { file: video.filename, graph: extendGraph(/** @type {any} */ (next.graph), join), width: facts[0].width, height: facts[0].height, duration: Math.round((facts[0].duration + facts[1].duration) * 10) / 10, seconds: Math.round((still.seconds + next.seconds + done.seconds) * 10) / 10 }
     } catch (err) {
       addHistory([next])
       throw err
