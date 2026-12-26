@@ -41,9 +41,53 @@ export function relightPrompt({ image, encoder, light, text, seed, width, height
 
 /** @typedef {import('./edit.mjs').Pixels} Pixels */
 
+/** Média numa janela de 9 por 9 em volta de cada pixel. @param {Float32Array} v @param {number} w @param {number} h */
+function around(v, w, h) {
+  const R = 4
+  /** Uma direção: a soma anda, entra um e sai outro. @param {Float32Array} from @param {number} lines @param {number} size @param {number} step @param {number} next */
+  const pass = (from, lines, size, step, next) => {
+    const to = new Float32Array(from.length)
+    for (let l = 0; l < lines; l++) {
+      const at = (/** @type {number} */ i) => from[l * next + Math.min(size - 1, Math.max(0, i)) * step]
+      let sum = 0
+      for (let i = -R; i <= R; i++) sum += at(i)
+      for (let i = 0; i < size; i++) {
+        to[l * next + i * step] = sum / (2 * R + 1)
+        sum += at(i + R + 1) - at(i - R)
+      }
+    }
+    return to
+  }
+  return pass(pass(v, h, w, 1, w), w, h, w, 1)
+}
+
+/**
+ * Com que força o detalhe da foto volta em cada lugar: a luz dali (mais claro, mais forte), vezes o quanto do desenho da foto ficou no
+ * resultado do modelo. Onde a luz nova é névoa ou sombra lisa, ou a borda saiu do lugar, volta pouco: em 2026-12-26, na RTX 5070 Ti, só com
+ * a luz as folhas de um vale apareciam em relevo no meio da névoa, e as bordas de uma rua ganhavam uma linha dupla.
+ * @param {Float32Array} was brilho da foto diminuída @param {Float32Array} now brilho do resultado @param {number} w @param {number} h
+ */
+export function detailGain(was, now, w, h) {
+  const mean = (/** @type {(i: number) => number} */ of) => around(Float32Array.from(was, (_, i) => of(i)), w, h)
+  const [a, b, aa, ab, bb] = [mean(i => was[i]), mean(i => now[i]), mean(i => was[i] ** 2), mean(i => was[i] * now[i]), mean(i => now[i] ** 2)]
+  // Lugar liso nos dois (diferenças de até uns 2 níveis) não diz nada sobre o desenho: vale só a luz.
+  const FLAT = 4
+  return around(
+    was.map((_, i) => {
+      const light = (b[i] + 8) / (a[i] + 8)
+      const [vary, both, left] = [Math.max(0, aa[i] - a[i] ** 2), Math.max(0, ab[i] - a[i] * b[i]), Math.max(0, bb[i] - b[i] ** 2)]
+      const kept = (both + FLAT * light) / (vary + FLAT)
+      const match = (both + FLAT * light) ** 2 / ((vary + FLAT) * (left + FLAT * light ** 2))
+      return Math.min(2, kept * Math.min(1, match))
+    }),
+    w,
+    h,
+  )
+}
+
 /**
  * A luz nova na foto inteira: o modelo devolve cerca de 1 milhão de pixels, então a cor e a luz vêm dele e o detalhe que só existe na
- * foto original (o que se perde ao diminuir) é somado de volta, mais forte onde a luz nova clareou e mais fraco onde escureceu.
+ * foto original (o que se perde ao diminuir) é somado de volta, com a força de detailGain.
  * @param {Pixels} photo @param {Pixels} lit a mesma foto, menor, com a luz nova; nas duas, a mesma ordem de cores
  * @returns {Pixels} do tamanho da foto, opaca
  */
@@ -63,6 +107,8 @@ export function carryLight(photo, lit) {
     }
   }
   for (let i = 0; i < count.length; i++) for (let c = 0; c < 3; c++) small[i * 3 + c] /= count[i] || 1
+  const bright = (/** @type {ArrayLike<number>} */ v, /** @type {number} */ step) => Float32Array.from(count, (_, i) => (v[i * step] + v[i * step + 1] + v[i * step + 2]) / 3)
+  const gains = detailGain(bright(small, 3), bright(light, 4), w, h)
   /** Entre quais dois pixels do menor cai cada um do maior, e quanto do segundo. @param {number} big @param {number} size */
   const between = (big, size) => Array.from({ length: big }, (_, i) => {
     const at = Math.min(size - 1, Math.max(0, ((i + 0.5) * size) / big - 0.5))
@@ -82,7 +128,7 @@ export function carryLight(photo, lit) {
         was[c] = small[p * 3 + c] * kp + small[q * 3 + c] * kq + small[r * 3 + c] * kr + small[s * 3 + c] * ks
         now[c] = light[p * 4 + c] * kp + light[q * 4 + c] * kq + light[r * 4 + c] * kr + light[s * 4 + c] * ks
       }
-      const gain = Math.min(2, (now[0] + now[1] + now[2] + 24) / (was[0] + was[1] + was[2] + 24))
+      const gain = gains[p] * kp + gains[q] * kq + gains[r] * kr + gains[s] * ks
       for (let c = 0; c < 3; c++) data[i + c] = now[c] + (from[i + c] - was[c]) * gain
       data[i + 3] = 255
     }

@@ -10,14 +10,28 @@ const at = (/** @type {{ data: Uint8Array | Buffer, width: number }} */ p, /** @
 
 test('a luz nova vai para a foto inteira com o detalhe da original', () => {
   // Riscas de um pixel, que somem ao diminuir, e a luz nova com metade do brilho.
-  const photo = pic(90, 60, x => (x % 2 ? 140 : 100))
+  const photo = pic(120, 80, x => (x % 2 ? 140 : 100))
   const out = carryLight(photo, pic(30, 20, () => 60))
-  assert.deepEqual([out.width, out.height, out.data.length], [90, 60, 90 * 60 * 4])
+  assert.deepEqual([out.width, out.height, out.data.length], [120, 80, 120 * 80 * 4])
   assert.ok(at(out, 45, 30) - at(out, 44, 30) > 14, 'as riscas voltaram')
   assert.ok(at(out, 45, 30) - at(out, 44, 30) < 26, 'com a força da luz nova, que é metade')
   let sum = 0
   for (let i = 0; i < out.data.length; i += 4) sum += out.data[i]
-  assert.ok(Math.abs(sum / (90 * 60) - 60) < 1.5, 'o brilho médio é o da luz nova')
+  assert.ok(Math.abs(sum / (120 * 80) - 60) < 1.5, 'o brilho médio é o da luz nova')
+})
+
+test('onde a luz nova escondeu a cena, o detalhe antigo não volta', () => {
+  // Quadrados grandes, que o modelo vê, com riscas finas por cima; na metade direita a luz nova é névoa lisa.
+  const big = (/** @type {number} */ x, /** @type {number} */ y) => ((x >> 3) + (y >> 3)) % 2 ? 160 : 80
+  const photo = pic(192, 96, (x, y) => big(x, y) + (x % 2 ? 15 : -15))
+  const out = carryLight(photo, pic(96, 48, (x, y) => (x < 48 ? big(x * 2, y * 2) : 120)))
+  const lines = (/** @type {number} */ from) => {
+    let sum = 0
+    for (let y = 16; y < 80; y++) for (let x = from; x < from + 48; x += 2) sum += at(out, x + 1, y) - at(out, x, y)
+    return sum / (64 * 24)
+  }
+  assert.ok(lines(16) > 24, `na cena, as riscas voltam (${lines(16)})`)
+  assert.ok(lines(128) < 3, `na névoa, não (${lines(128)})`)
 })
 
 test('sem luz nova a foto volta igual, e tamanhos que não dividem certo não falham', () => {

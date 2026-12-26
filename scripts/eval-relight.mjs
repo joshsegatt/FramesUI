@@ -1,9 +1,11 @@
 // Mede no motor de verdade a troca de luz no tamanho da foto (carryLight, src/engine/relight.mjs): cenas feitas na hora e ampliadas,
 // cada uma em várias luzes. Para cada par diz se a luz é a do modelo (diferença de cor ao diminuir de volta, em níveis de 0 a 255),
-// quanto do detalhe da original voltou (contra o que a imagem esticada tem) e quanto o modelo tirou as coisas do lugar, que é o que
+// quanto do detalhe da original voltou (contra o que a imagem esticada tem; kept: onde o modelo manteve a cena; relief: onde ele a escondeu
+// com névoa ou sombra lisa, e aí o certo é voltar pouco) e quanto o modelo tirou as coisas do lugar, que é o que
 // faria contorno duplo. As folhas (original, esticada e nova, em tamanho real) vão para .verify/eval-relight/<rodada>/.
 // Precisa do ffmpeg, da placa livre, do FramesUI fechado e do Z-Image Turbo, do Editar e do Ampliar baixados.
-// Uso: node scripts/eval-relight.mjs [--cases rosto,rua] [--lights night,neon] [--seed 1]
+// Uso: node scripts/eval-relight.mjs [--cases rosto,rua] [--lights night,neon] [--seed 1] [--again <pasta da rodada>]
+// --again refaz a conta sobre as imagens de uma rodada, sem o motor e sem a placa (mudou só carryLight).
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -58,6 +60,34 @@ function detail(p) {
   }
   return sum / (p.width * p.height)
 }
+/** O detalhe que voltou, em relação ao da original e à luz dali, em quadros de 16 do resultado: onde o modelo manteve o desenho da cena e
+ * onde ele o escondeu (o contraste caiu para menos de 35% do que a luz explica). @param {Pixels} photo @param {Pixels} made @param {Pixels} small @param {Pixels} lit */
+function returned(photo, made, small, lit) {
+  const [P, M, s, l] = [photo, made, small, lit].map(luma)
+  const [W, w, S] = [photo.width, lit.width, 16]
+  const spread = (/** @type {Float32Array} */ v, /** @type {number} */ bx, /** @type {number} */ by) => {
+    let [a, b] = [0, 0]
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) (a += v[(by + y) * w + bx + x]), (b += v[(by + y) * w + bx + x] ** 2)
+    return { mean: a / S ** 2, dev: Math.sqrt(Math.max(0, b / S ** 2 - (a / S ** 2) ** 2)) }
+  }
+  const sums = { kept: [0, 0], relief: [0, 0] }
+  for (let by = 0; by + S <= lit.height; by += S) for (let bx = 0; bx + S <= w; bx += S) {
+    const [a, b] = [spread(s, bx, by), spread(l, bx, by)]
+    if (a.dev < 6) continue
+    const light = (b.mean + 8) / (a.mean + 8)
+    const left = b.dev / a.dev / light
+    if (left > 0.35 && left < 0.8) continue
+    const to = sums[left <= 0.35 ? 'relief' : 'kept']
+    for (let y = Math.ceil((by * photo.height) / lit.height) + 1; y < Math.floor(((by + S) * photo.height) / lit.height) - 1; y++) for (let x = Math.ceil((bx * W) / w) + 1; x < Math.floor(((bx + S) * W) / w) - 1; x++) {
+      const i = y * W + x
+      const fine = (/** @type {Float32Array} */ v) => Math.abs(4 * v[i] - v[i - 1] - v[i + 1] - v[i - W] - v[i + W])
+      to[0] += fine(M) / light
+      to[1] += fine(P)
+    }
+  }
+  const share = (/** @type {number[]} */ [a, b]) => (b ? +(a / b).toFixed(2) : null)
+  return { kept: share(sums.kept), relief: share(sums.relief) }
+}
 /** Quanto o modelo tirou as coisas do lugar: em quadros de 32 com contorno, o deslocamento que mais casa (até 3 pixels do resultado). @param {Pixels} a @param {Pixels} b */
 function moved(a, b) {
   const { width: w, height: h } = a
@@ -99,15 +129,16 @@ const template = readyTemplate(name, JSON.parse(readFileSync(path.join(dir, '.ve
 const encoder = EDIT_ENCODERS.find(f => has('text_encoders', f)) ?? EDIT_ENCODERS[0]
 const out = path.join('.verify', 'eval-relight', new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-'))
 mkdirSync(out, { recursive: true })
-const engine = await startEngine({ log: () => {}, extraArgs: memoryArgs(memoryMode(settings.memory ?? 'auto', vram), settings.gpu ?? '', vram) })
+const again = arg('--again')
+const engine = again ? null : await startEngine({ log: () => {}, extraArgs: memoryArgs(memoryMode(settings.memory ?? 'auto', vram), settings.gpu ?? '', vram) })
 /** @type {string[]} */
 const inputs = []
 /** @type {Record<string, unknown>[]} */
 const rows = []
 try {
-  const known = await (await fetch(`${engine.url}/object_info`)).json()
+  const known = engine && (await (await fetch(`${engine.url}/object_info`)).json())
   const shoot = async (/** @type {import('../src/renderer/flow/graph.mjs').Prompt} */ graph) => {
-    const got = (await runGraph(engine.url, graph)).find(o => /\.png$/i.test(o.filename))
+    const got = (await runGraph(/** @type {any} */ (engine).url, graph)).find(o => /\.png$/i.test(o.filename))
     if (!got) throw new Error('No image')
     rmSync(path.join(data, 'output', got.filename), { force: true, maxRetries: 10, retryDelay: 200 })
     return got.bytes
@@ -119,22 +150,23 @@ try {
   }
   // Tudo de um modelo antes do seguinte: trocar de modelo a cada imagem custa mais que gerar.
   const firsts = []
-  for (const c of cases) firsts.push(upload(await shoot(imagePrompt(structuredClone(template), known, { prompt: c.photo, width: c.size[0], height: c.size[1], batch: 1, seed }).prompt), `frames_eval_luz_${c.id}.png`))
+  for (const c of again ? [] : cases) firsts.push(upload(await shoot(imagePrompt(structuredClone(template), known, { prompt: c.photo, width: c.size[0], height: c.size[1], batch: 1, seed }).prompt), `frames_eval_luz_${c.id}.png`))
   const photos = []
-  for (const [i, c] of cases.entries()) photos.push(await shoot(swapFiles(upscalePrompt({ image: firsts[i], factor: c.factor, seed }), cardSwaps(kinds, has, UPSCALE_TEMPLATE))))
+  for (const [i, c] of cases.entries()) photos.push(again ? readFileSync(path.join(again, `${c.id}.png`)) : await shoot(swapFiles(upscalePrompt({ image: firsts[i], factor: c.factor, seed }), cardSwaps(kinds, has, UPSCALE_TEMPLATE))))
   for (const [i, c] of cases.entries()) {
     const photo = open(photos[i])
     writeFileSync(path.join(out, `${c.id}.png`), photos[i])
-    const image = upload(photos[i], `frames_eval_luz_${c.id}_grande.png`)
+    const image = again ? '' : upload(photos[i], `frames_eval_luz_${c.id}_grande.png`)
     const whole = detail(photo)
     for (const light of lights) {
-      const png = await shoot(relightPrompt({ image, encoder, light, text: '', seed, width: photo.width, height: photo.height }))
+      const png = again ? readFileSync(path.join(again, `${c.id}-${light}-modelo.png`)) : await shoot(relightPrompt({ image, encoder, light, text: '', seed, width: photo.width, height: photo.height }))
       const lit = open(png)
       const stretched = open(png, [photo.width, photo.height])
       const t = Date.now()
       const made = carryLight(photo, lit)
       const ms = Date.now() - t
-      const shift = moved(shrink(photo, lit.width, lit.height), lit)
+      const small = shrink(photo, lit.width, lit.height)
+      const shift = moved(small, lit)
       writeFileSync(path.join(out, `${c.id}-${light}-modelo.png`), png)
       save(made, path.join(out, `${c.id}-${light}.png`))
       // A folha mostra o pior lugar (onde mais saiu do lugar), nos três, em tamanho real.
@@ -142,13 +174,13 @@ try {
       const cuts = [photo, stretched, made].map(p => Buffer.concat(Array.from({ length: 600 }, (_, r) => Buffer.from(p.data.buffer, p.data.byteOffset + ((y + r) * p.width + x) * 4, 2400))))
       const sheet = Buffer.concat(Array.from({ length: 600 }, (_, r) => cuts.map(k => k.subarray(r * 2400, (r + 1) * 2400))).flat())
       save({ width: 1800, height: 600, data: sheet }, path.join(out, `folha-${c.id}-${light}.png`))
-      const row = { case: c.id, light, size: `${photo.width}x${photo.height}`, color: +apart(shrink(made, lit.width, lit.height), lit).toFixed(2), detailBefore: +(detail(stretched) / whole).toFixed(2), detailNow: +(detail(made) / whole).toFixed(2), moved: `${Math.round(shift.share * 100)}%`, ms }
+      const row = { case: c.id, light, size: `${photo.width}x${photo.height}`, color: +apart(shrink(made, lit.width, lit.height), lit).toFixed(2), detailBefore: +(detail(stretched) / whole).toFixed(2), detailNow: +(detail(made) / whole).toFixed(2), ...returned(photo, made, small, lit), moved: `${Math.round(shift.share * 100)}%`, ms }
       rows.push(row)
       console.log(JSON.stringify(row))
     }
   }
 } finally {
-  await engine.stop()
+  await engine?.stop()
   for (const f of inputs) rmSync(path.join(data, 'input', f), { force: true })
   writeFileSync(path.join(out, 'medidas.json'), JSON.stringify(rows, null, 1))
   console.log(out)
