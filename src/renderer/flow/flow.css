@@ -206,6 +206,26 @@
   box-shadow: 0 0 0 1px var(--line);
   animation: reveal 0.7s var(--ease);
 }
+.fnode-text {
+  max-height: 220px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 8px;
+  outline: 0;
+  background: var(--well);
+  box-shadow: var(--well-shadow);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  cursor: text;
+}
+.fnode-text:focus-visible {
+  box-shadow: var(--well-shadow), 0 0 0 1px var(--accent);
+}
 .fnode-msg {
   padding: 10px 14px 12px;
   color: var(--text-3);

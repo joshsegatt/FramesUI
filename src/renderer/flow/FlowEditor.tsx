@@ -76,7 +76,7 @@ import { FileButton } from '../FileButton'
 type Status = 'running' | 'done' | 'error'
 // ms: tempo da última execução; cached: veio pronto de uma execução anterior.
 // mode: 2 silenciado, 4 pulado (como no ComfyUI).
-type FData = { type: string; values: Record<string, unknown>; mode?: number; io?: FlowNode['io']; status?: Status; error?: string; images?: string[]; ms?: number; cached?: boolean; renaming?: boolean } & Look
+type FData = { type: string; values: Record<string, unknown>; mode?: number; io?: FlowNode['io']; status?: Status; error?: string; images?: string[]; texts?: string[]; ms?: number; cached?: boolean; renaming?: boolean } & Look
 type FNode = Node<FData, 'frames'>
 type GData = { title: string; color: string }
 type GNode = Node<GData, 'fgroup'>
@@ -450,9 +450,16 @@ const FramesNode = memo(function FramesNode({ id, data, selected }: NodeProps<FN
             ),
           )}
         </div>
-      ) : def.outputNode && widgets.length === 0 ? (
-        <p className="fnode-msg">{tr('The image shows up here after you run.')}</p>
+      ) : def.outputNode && widgets.length === 0 && !data.texts ? (
+        <p className="fnode-msg">{tr('The result shows up here after you run.')}</p>
       ) : null}
+      {!data.collapsed && data.texts && (
+        <div className="fnode-images">
+          {data.texts.map((text, n) => (
+            <pre key={n} className="fnode-text nodrag nowheel" tabIndex={0} aria-label={tr('Node text')}>{text}</pre>
+          ))}
+        </div>
+      )}
       {data.status === 'error' && data.error && <p className="fnode-msg error">{data.error}</p>}
       {!data.collapsed && (data.cached || data.ms !== undefined) && (
         <p className="fnode-time" data-cached={data.cached || undefined}>
@@ -814,8 +821,8 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       snap.nodes.map(n => {
         const cur = live.get(n.id)
         if (!isFrames(n) || !cur || !isFrames(cur)) return n
-        const { status, error, images, ms, cached } = cur.data
-        return { ...n, data: { ...n.data, status, error, images, ms, cached } }
+        const { status, error, images, texts, ms, cached } = cur.data
+        return { ...n, data: { ...n.data, status, error, images, texts, ms, cached } }
       }),
     )
     setEdges(snap.edges)
@@ -978,7 +985,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       id: rename.get(n.id)!,
       position: { x: n.position.x - minX + at.x, y: n.position.y - minY + at.y },
       selected: true,
-      ...(isFrames(n) ? { data: { ...n.data, status: undefined, error: undefined, images: undefined, ms: undefined, cached: undefined } } : {}),
+      ...(isFrames(n) ? { data: { ...n.data, status: undefined, error: undefined, images: undefined, texts: undefined, ms: undefined, cached: undefined } } : {}),
     })) as AnyNode[]
     const links = c.edges.map(e => {
       const source = rename.get(e.source)!
@@ -1356,7 +1363,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       }
       const byNode: Record<string, string[]> = {}
       for (const r of res.results) (byNode[r.node === UNTIL ? target! : r.node] ??= []).push(r.src)
-      patchInRef.current(gen, n => (n.id in request || byNode[n.id] ? { status: n.id in request ? 'done' : n.data.status, images: byNode[n.id] ?? n.data.images } : null))
+      patchInRef.current(gen, n => (n.id in request || byNode[n.id] ? { status: n.id in request ? 'done' : n.data.status, images: byNode[n.id] ?? n.data.images, texts: res.texts[n.id === target && UNTIL in request ? UNTIL : n.id] ?? n.data.texts } : null))
       // Só imagem vira miniatura (prévias chegam como data:image; áudio, 3D e vídeo ficam sem).
       const thumb = res.results.find(r => /^data:image\/|\.(png|jpe?g|webp|gif)$/i.test(r.src))?.src
       finish({ state: 'done', thumb, text: [tr('Done in {0}s', res.seconds), res.saved.length && tr('{0} in the history', res.saved.length)].filter(Boolean).join(' · ') })
@@ -1450,6 +1457,7 @@ function Editor({ catalog, models, onSaved, incoming, onIncomingDone, onNeedExte
       else if (mod && k === 'z' && !e.shiftKey) undo()
       else if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) redo()
       else if (mod && (k === 'c' || k === 'x')) {
+        if ((e.target as HTMLElement).closest('.fnode-text') && !getSelection()?.isCollapsed) return // texto escolhido dentro de um nó
         if (!copy()) return // nada selecionado: deixa copiar texto normalmente (ex.: o aviso de erro)
         if (k === 'x') removeSelected()
       }

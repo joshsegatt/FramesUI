@@ -266,7 +266,8 @@ export type GuideSource = { width: number; height: number } & ({ file: string } 
 export type GuideFiles = Record<ControlKind, { template: string; size: number; missing: number }>
 
 export type FlowRun =
-  | { ok: true; results: { node: string; src: string }[]; saved: Entry[]; seconds: number }
+  /** texts: o que cada nó escreveu (Preview as Text, Show Text), pelo id dele. */
+  | { ok: true; results: { node: string; src: string }[]; texts: Record<string, string[]>; saved: Entry[]; seconds: number }
   | { ok: false; message: string; nodeErrors: Record<string, string> }
 
 /** Andamento de uma execução da fila do editor. */
