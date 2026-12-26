@@ -81,6 +81,18 @@ test('na imagem redesenhada, a foto só de textura fina e fraca (areia, tecido) 
   assert.equal(carryLight(photo, pic(192, 96, (x, y) => sand[(95 - y) * 192 + 191 - x]), true), null, 'outra textura')
 })
 
+test('foto sem detalhe fino: o resultado do modelo é ampliado sem perder a nitidez', () => {
+  // Ondas de 5 pontos do resultado sobre uma foto lisa: tudo o que sai é o resultado ampliado, e as ondas têm de chegar com a altura delas.
+  const wave = (/** @type {number} */ x) => 120 + 60 * Math.sin((2 * Math.PI * (x + 0.5)) / 5)
+  const out = carryLight(pic(200, 80, () => 120), pic(100, 40, wave))
+  let off = 0
+  for (let x = 20; x < 180; x++) off += Math.abs(at(out, x, 40) - wave((x + 0.5) / 2 - 0.5)) / 160
+  assert.ok(off < 5, `${off.toFixed(1)} níveis de erro`)
+  // Contorno duro, do preto ao branco: a curva passa do limite e tem de parar nele.
+  const edge = carryLight(pic(200, 80, () => 120), pic(100, 40, x => (x < 50 ? 0 : 255)))
+  assert.deepEqual([at(edge, 0, 0), at(edge, 96, 40), at(edge, 103, 40), at(edge, 199, 79)], [0, 0, 255, 255])
+})
+
 test('o resultado regravado guarda o pedido ao motor', () => {
   const block = (/** @type {string} */ type, /** @type {string} */ text) => {
     const b = Buffer.alloc(12 + text.length)

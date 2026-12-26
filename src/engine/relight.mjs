@@ -183,29 +183,49 @@ export function carryLight(photo, lit, redrawn = false) {
   const [a, b] = [bright(small, 3), bright(light, 4)]
   if (redrawn && sameDrawing(a, b, w, h) < REDRAWN) return null
   const gains = detailGain(a, b, w, h, redrawn)
-  /** Entre quais dois pixels do menor cai cada um do maior, e quanto do segundo. @param {number} big @param {number} size */
-  const between = (big, size) => Array.from({ length: big }, (_, i) => {
-    const at = Math.min(size - 1, Math.max(0, ((i + 0.5) * size) / big - 0.5))
-    const a = Math.floor(at)
-    return /** @type {[number, number, number]} */ ([a, Math.min(size - 1, a + 1), at - a])
-  })
-  const [cols, rows] = [between(W, w), between(H, h)]
-  const data = new Uint8ClampedArray(W * H * 4)
-  const [was, now] = [[0, 0, 0], [0, 0, 0]]
-  for (let y = 0, i = 0; y < H; y++) {
-    const [y0, y1, fy] = rows[y]
-    for (let x = 0; x < W; x++, i += 4) {
-      const [x0, x1, fx] = cols[x]
-      const [p, q, r, s] = [y0 * w + x0, y0 * w + x1, y1 * w + x0, y1 * w + x1]
-      const [kp, kq, kr, ks] = [(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy]
-      for (let c = 0; c < 3; c++) {
-        was[c] = small[p * 3 + c] * kp + small[q * 3 + c] * kq + small[r * 3 + c] * kr + small[s * 3 + c] * ks
-        now[c] = light[p * 4 + c] * kp + light[q * 4 + c] * kq + light[r * 4 + c] * kr + light[s * 4 + c] * ks
+  // Ampliar por curva (Catmull-Rom, 4 pontos em cada direção), e não por reta entre dois: por reta, a foto que não tem detalhe fino a devolver
+  // (esticada, desfocada) saía mais mole que o arquivo do motor, que amplia com lanczos (2026-12-26). A foto diminuída amplia igual: o que
+  // sobra da original é só o detalhe que ela tem a mais.
+  /** De quais 4 pontos do menor sai cada um do maior, e quanto de cada. @param {number} big @param {number} size */
+  const taps = (big, size) => {
+    const [from4, part] = [new Int32Array(big * 4), new Float32Array(big * 4)]
+    for (let i = 0; i < big; i++) {
+      const at = ((i + 0.5) * size) / big - 0.5
+      const [a, t] = [Math.floor(at), at - Math.floor(at)]
+      const curve = [((2 - t) * t - 1) * t, (3 * t - 5) * t * t + 2, ((4 - 3 * t) * t + 1) * t, (t - 1) * t * t]
+      for (let k = 0; k < 4; k++) {
+        from4[i * 4 + k] = Math.min(size - 1, Math.max(0, a - 1 + k))
+        part[i * 4 + k] = curve[k] / 2
       }
-      const gain = gains[p] * kp + gains[q] * kq + gains[r] * kr + gains[s] * ks
+    }
+    return { from4, part }
+  }
+  const [cols, rows] = [taps(W, w), taps(H, h)]
+  const data = new Uint8ClampedArray(W * H * 4)
+  // Uma linha do menor, já na altura certa: a foto diminuída (3), o resultado (3) e a força (1) de cada ponto.
+  const line = new Float32Array(w * 7)
+  const sum = new Float32Array(7)
+  for (let y = 0, i = 0; y < H; y++) {
+    line.fill(0)
+    for (let k = 0; k < 4; k++) {
+      const [row, part] = [rows.from4[y * 4 + k] * w, rows.part[y * 4 + k]]
+      for (let x = 0; x < w; x++) {
+        for (let c = 0; c < 3; c++) {
+          line[x * 7 + c] += small[(row + x) * 3 + c] * part
+          line[x * 7 + 3 + c] += light[(row + x) * 4 + c] * part
+        }
+        line[x * 7 + 6] += gains[row + x] * part
+      }
+    }
+    for (let x = 0; x < W; x++, i += 4) {
+      sum.fill(0)
+      for (let k = x * 4; k < x * 4 + 4; k++) {
+        const [at, part] = [cols.from4[k] * 7, cols.part[k]]
+        for (let c = 0; c < 7; c++) sum[c] += line[at + c] * part
+      }
       // Na redesenhada o detalhe volta só como brilho: canal por canal, a cor da foto aparecia num resultado em preto e branco.
-      const grey = redrawn ? (from[i] + from[i + 1] + from[i + 2] - was[0] - was[1] - was[2]) / 3 : null
-      for (let c = 0; c < 3; c++) data[i + c] = now[c] + (grey ?? from[i + c] - was[c]) * gain
+      const grey = redrawn ? (from[i] + from[i + 1] + from[i + 2] - sum[0] - sum[1] - sum[2]) / 3 : null
+      for (let c = 0; c < 3; c++) data[i + c] = sum[3 + c] + (grey ?? from[i + c] - sum[c]) * sum[6]
       data[i + 3] = 255
     }
   }
