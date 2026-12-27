@@ -14,7 +14,8 @@
 //    clips.html para olhar. Também guarda o quadro de antes e o de agora (frameText) de cada plano.
 // 4. --only gold: mede a conferência do lugar contra test/director-evals/place-gold.json (quadros rotulados olhando).
 // 5. --studio anime|drama|ad|clip|all: os roteiros dos outros studios (STUDIO_IDEAS), com as regras de cada um (falas, produto, canto).
-//    --studio stories: as dez histórias prontas do Drama (stories.mjs), nos 8 idiomas, e quantas viradas de momento caem num corte (até 1 s de diferença).
+//    --studio stories: as dez histórias prontas do Drama (stories.mjs), nos 8 idiomas, e quantas viradas de momento caem num corte (até 1 s de diferença). --shift 3: cada
+//    história noutro idioma.
 //    --studio fight: só as lutas do Anime (carga, golpe e depois; o tempo de cada plano sai na lista).
 // Uso: npm run eval:director [-- --film] [--studio all] [--only plans|film|clips|gold] [--n <ideias>] [--idea "<texto>"] [--seconds 15] [--format 9:16] [--seeds 2]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -111,7 +112,7 @@ const STUDIO_IDEAS = [
 /** As histórias prontas, uma por idioma, como o campo da ideia as recebe. Os textos do script voltam ao inglês. */
 const storyIdeas = () => {
   const list = STORIES.map((s, i) => {
-    const lang = Object.keys(LANGS)[i % Object.keys(LANGS).length]
+    const lang = Object.keys(LANGS)[(i + (Number(arg('--shift')) || 0)) % Object.keys(LANGS).length]
     setLang(lang)
     return { studio: 'drama', story: s.key, lang: REPLY_LANGS[lang] ?? 'English', idea: storyText(s, storySeconds(s)), seconds: storySeconds(s), beats: s.beats, format: '9:16' }
   })

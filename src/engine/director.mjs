@@ -180,7 +180,7 @@ export const directorPrompt = (idea, format, seconds, saved = /** @type {{ kind:
   const keep = saved.length
     ? `\nUse these saved characters and places in the film, with exactly this name, look and traits:\n${JSON.stringify({ cast: saved.filter(m => m.kind === 'cast').map(({ name, look, traits }) => ({ name, look, traits })), places: saved.filter(m => m.kind === 'places').map(({ name, look }) => ({ name, look })) })}`
     : ''
-  const moments = MOMENTS.test(idea) ? '\nThe idea comes in moments, each with its seconds. Keep their order and tell all of them: each moment is one or more shots, and the seconds of its shots add up to the seconds of the moment.' : ''
+  const moments = MOMENTS.test(idea) ? '\nThe idea comes in moments, each with its seconds. Keep their order and tell all of them: a moment is one, two or three short shots that share its seconds, not that many seconds each. When a moment says that someone says, asks, begs, swears or answers something, those are the words of a "line", said by that person. When the shots have lines, every moment has at least one.' : ''
   return `Idea: ${JSON.stringify(idea.slice(0, 2000))}${moments}${extra && `\n${extra}`}${keep}\nFormat: ${format} (${format === '9:16' ? 'vertical, for reels' : 'horizontal, widescreen'}).\nLength: about ${seconds} seconds in total, in about ${shots} shots${tempo === 'fast' ? ', cut fast: short shots, strong actions' : tempo === 'calm' ? ', cut slowly: long, quiet shots' : ''}.\nAnswer with the JSON object only.`
 }
 
@@ -338,12 +338,15 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
   const castIds = ids(cast)
   const placeIds = ids(places)
   const list = Array.isArray(raw?.shots) ? raw.shots.slice(0, MAX_SHOTS) : []
+  // Com a ideia em momentos, o modelo pequeno às vezes escreve a hora em que cada plano começa (0, 5, 10...) no lugar da duração.
+  const starts = list.map((/** @type {any} */ s) => Number(s?.seconds))
+  const clock = seconds > 0 && list.length > 2 && starts[0] === 0 && starts.every((/** @type {number} */ at, /** @type {number} */ i) => !i || at > starts[i - 1]) && seconds > starts[list.length - 1]
   if (list.length < 2) errors.push(`"shots" must have 2 to ${MAX_SHOTS} shots.`)
   /** @type {Shot[]} */
   const shots = list.map((/** @type {any} */ s, /** @type {number} */ i) => {
     const at = `Shot ${i + 1}`
     // Segundos fora da faixa: o mais perto dela, sem refazer o roteiro (o modelo pequeno erra a conta).
-    let secs = Math.min(studio.max, Math.max(MIN_SHOT, Math.round(Number(s?.seconds) || 3)))
+    let secs = Math.min(studio.max, Math.max(MIN_SHOT, Math.round((clock ? (starts[i + 1] ?? seconds) - starts[i] : Number(s?.seconds)) || 3)))
     const size = SIZES.includes(s?.size) ? s.size : 'medium'
     if (!SIZES.includes(s?.size)) errors.push(`${at}: "size" must be one of ${SIZES.join(', ')}.`)
     const camera = CAMERAS.includes(s?.camera) ? s.camera : 'static'
@@ -411,7 +414,7 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
   })
   if (seconds > 0 && shots.length >= 2) {
     const count = (/** @type {(s: Shot) => unknown} */ f) => shots.filter(f).length
-    if (kind === 'drama' && count(s => s.line) < shots.length / 2) errors.push('At least half of the shots must have a "line": this is a drama with dialogue.')
+    if (kind === 'drama' && count(s => s.line) < shots.length / 2) errors.push(`Only ${count(s => s.line)} of the ${shots.length} shots have a "line" and at least ${Math.ceil(shots.length / 2)} must: this is a drama with dialogue. Write a line for some of the shots ${shots.flatMap((s, i) => (s.line || !s.cast.length ? [] : [i + 1])).join(', ')}.`)
     if (kind === 'ad' && (count(s => s.product) < shots.length / 2 || !shots.at(-1)?.product)) errors.push('"product" must be true in at least half of the shots and in the last one.')
     if (!lenient) errors.push(...craftErrors(shots, kind, cast.length, fight))
     if (kind === 'clip' && (!count(s => s.sings) || count(s => s.sings) === shots.length)) errors.push('Some shots must have "sings": true and some "sings": false.')
@@ -422,9 +425,14 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
   })
   // A música do clipe é cortada nos planos: a soma é acertada aqui, sem voltar ao modelo quando os planos dão conta dela.
   if (kind === 'clip' && seconds > 0 && shots.length >= 2 && shots.length * studio.max >= seconds && shots.length * MIN_SHOT <= seconds) fitShots(shots, seconds, MIN_SHOT, studio.max).forEach((s, i) => (shots[i].seconds = s.seconds))
+  // No Drama, o modelo pequeno dava a cada plano os segundos do momento inteiro (48 s para um filme de 30), ou 2 a todos (18 s): os mais longos encurtam e os
+  // mais curtos crescem, sem cortar o tempo da fala. Só quando a soma sai do que o filme aceita.
+  const longest = Math.min(MAX_FILM, seconds * 1.3) + 1
+  const off = (/** @type {number} */ sum) => sum < seconds * 0.7 || sum > longest
+  if (kind === 'drama' && seconds > 0 && off(shots.reduce((sum, s) => sum + s.seconds, 0))) fitShots(shots, seconds, MIN_SHOT, studio.max).forEach((s, i) => (shots[i].seconds = Math.max(s.seconds, Math.ceil(lineSeconds(s.line?.text ?? '')))))
   const total = shots.reduce((sum, s) => sum + s.seconds, 0)
   // A soma pode passar um pouco do pedido; muito longe, volta ao modelo.
-  if (shots.length >= 2 && seconds > 0 && (total < seconds * 0.7 || total > Math.min(MAX_FILM, seconds * 1.3) + 1)) errors.push(`The shots add up to ${total} seconds; they must add up to about ${seconds}.`)
+  if (shots.length >= 2 && seconds > 0 && off(total)) errors.push(`The shots add up to ${total} seconds; they must add up to about ${seconds}.`)
   if (errors.length) return { errors }
   const genre = GENRES.includes(raw?.genre) ? raw.genre : 'drama'
   const clean = (/** @type {Member[]} */ l) => l.map(({ id, name, look, traits, voice }) => ({ id, name, look, ...(traits ? { traits } : {}), ...(voice ? { voice } : {}) }))

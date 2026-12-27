@@ -38,7 +38,7 @@ test('Drama: fala sem dono no plano, longa demais, insegura e filme mudo voltam 
   }
   assert.match(bad(p => (p.shots[0].line.who = 'c2')), /line\.who/)
   assert.match(bad(p => (p.shots[0].line.text = 'word '.repeat(40))), /too long/)
-  assert.match(bad(p => p.shots.forEach((/** @type {any} */ s) => (s.line = null))), /half of the shots/)
+  assert.match(bad(p => p.shots.forEach((/** @type {any} */ s) => (s.line = null))), /Only 0 of the \d+ shots have a "line"/)
   assert.match(bad(p => delete p.cast[0].voice), /voice/)
 })
 
@@ -440,4 +440,26 @@ test('histórias prontas: dez, nos 8 idiomas, com os quatro momentos somando a d
   setLang('en')
   // Ideia comum, até com números, sai como sempre.
   assert.doesNotMatch(directorPrompt('two brothers, 10-12 years old, find a boat', '9:16', 15), /comes in moments/)
+})
+
+test('drama: a soma que passa do filme é acertada nos planos mais longos, sem cortar a fala', () => {
+  const { plan } = example('drama')
+  const long = { ...plan, shots: plan.shots.map((/** @type {any} */ s) => ({ ...s, seconds: 8 })) }
+  const r = read(long, 'drama', 16)
+  assert.deepEqual(r.errors ?? [], [])
+  assert.equal(r.plan?.shots.reduce((n, s) => n + s.seconds, 0), 16)
+  for (const s of r.plan?.shots ?? []) assert.ok(s.seconds >= lineSeconds(s.line?.text ?? ''))
+  const short = { ...plan, shots: plan.shots.map((/** @type {any} */ s) => ({ ...s, seconds: 2, line: null })) }
+  assert.doesNotMatch(read(short, 'drama', 16).errors?.join(' ') ?? '', /add up/)
+  // Dentro do aceito, nada muda; no roteiro que a pessoa editou (seconds 0), também não.
+  assert.deepEqual(read(plan, 'drama', 16).plan?.shots.map(s => s.seconds), [4, 4, 3, 5])
+  assert.deepEqual(read(long, 'drama', 0).plan?.shots.map(s => s.seconds), [8, 8, 8, 8])
+})
+
+test('drama: hora de começo no lugar da duração, e a cobrança diz quantas falas faltam e onde', () => {
+  const { plan } = example('drama')
+  const clock = { ...plan, shots: plan.shots.map((/** @type {any} */ s, /** @type {number} */ i) => ({ ...s, seconds: i * 4 })) }
+  assert.deepEqual(read(clock, 'drama', 16).plan?.shots.map(s => s.seconds), [4, 4, 4, 4])
+  const mute = { ...plan, shots: plan.shots.map((/** @type {any} */ s, /** @type {number} */ i) => ({ ...s, line: i ? null : s.line })) }
+  assert.match(read(mute, 'drama', 16).errors?.join(' ') ?? '', /Only 1 of the 4 shots have a "line" and at least 2 must.*shots 2, 3, 4\./)
 })
