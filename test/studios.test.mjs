@@ -5,7 +5,9 @@ import test from 'node:test'
 import { mp4Info } from '../src/engine/mp4.mjs'
 import { videoBody, videoModels } from '../src/engine/cloud.mjs'
 import { cloudSeconds, cloudText, filmCameras, filmsHere, fitClips, settleOrders, shotCost, shotPictures, withSet, directorPrompt, directorSystem, editShot, frameText, joinPrompt, looksFor, LOOKS, motionText, moveShot, readDirector, readProduct, readProductCheck, readStaysCheck, songBrief, soundText, withProduct, withSong, craftErrors } from '../src/engine/director.mjs'
-import { fitShots, lineSeconds, songAt, spokenLang, STUDIO_KINDS, STUDIO_LOOKS, studioKind, SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
+import { fitShots, lineSeconds, songAt, spokenLang, STUDIO_KINDS, STUDIO_LOOKS, STUDIO_RULES, studioKind, SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
+import { STORIES, storyLines, storySeconds, storyText } from '../src/engine/stories.mjs'
+import { LANGS, setLang } from '../src/i18n.mjs'
 
 /** O exemplo do pedido de cada studio, com os segundos dele. @param {any} kind @returns {{ plan: any, seconds: number }} */
 const example = kind => {
@@ -414,4 +416,28 @@ test('roteiro: num close ninguém entra nem anda; num plano aberto pode', () => 
   const said = (/** @type {any[]} */ ...shots) => craftErrors(shots, 'drama', 1).join(' ')
   assert.match(said(shot('close'), shot('wide')), /Shot 1: a "close" cannot show someone entering/)
   assert.doesNotMatch(said(shot('close', 'Ana stares at the runway lights, lips trembling'), shot('wide')), /cannot show/)
+})
+
+test('histórias prontas: dez, nos 8 idiomas, com os quatro momentos somando a duração do filme', () => {
+  assert.equal(STORIES.length, 10)
+  assert.equal(new Set(STORIES.map(s => s.key)).size, 10)
+  for (const lang of Object.keys(LANGS)) {
+    setLang(lang)
+    for (const s of STORIES) {
+      const where = `${lang} ${s.key}`
+      assert.equal(storyLines(s).filter(l => l.trim()).length, 5, where)
+      assert.ok(STUDIO_RULES.drama.lengths.includes(storySeconds(s)), where)
+      for (const seconds of STUDIO_RULES.drama.lengths) {
+        const text = storyText(s, seconds)
+        const at = text.split('\n').slice(1).map(l => /^(\d+)–(\d+) /.exec(l)?.slice(1).map(Number) ?? assert.fail(l))
+        assert.deepEqual([at[0][0], at[3][1]], [0, seconds], where)
+        at.forEach(([a, b], i) => assert.ok(b - a >= 2 && (!i || a === at[i - 1][1]), `${where} ${text}`))
+        assert.ok(text.length <= 2000, where) // o campo da ideia
+        assert.match(directorPrompt(text, '9:16', seconds), /comes in moments/, where)
+      }
+    }
+  }
+  setLang('en')
+  // Ideia comum, até com números, sai como sempre.
+  assert.doesNotMatch(directorPrompt('two brothers, 10-12 years old, find a boat', '9:16', 15), /comes in moments/)
 })

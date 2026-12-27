@@ -166,6 +166,9 @@ Rules:
 Example (${sample.about}): ${sample.json}`
 }
 
+/** A ideia já vem em momentos com os segundos deles ("0–5 s"), como as histórias prontas (stories.mjs)? */
+export const MOMENTS = /^\s*\d+\s*[–-]\s*\d+\s*(s|с|秒)/m
+
 /**
  * O pedido ao modelo. A duração vai aqui (e não só nas regras): o modelo pequeno copiava a do exemplo.
  * extra: o que o studio acrescenta (o produto da foto, a música do clipe).
@@ -177,7 +180,8 @@ export const directorPrompt = (idea, format, seconds, saved = /** @type {{ kind:
   const keep = saved.length
     ? `\nUse these saved characters and places in the film, with exactly this name, look and traits:\n${JSON.stringify({ cast: saved.filter(m => m.kind === 'cast').map(({ name, look, traits }) => ({ name, look, traits })), places: saved.filter(m => m.kind === 'places').map(({ name, look }) => ({ name, look })) })}`
     : ''
-  return `Idea: ${JSON.stringify(idea.slice(0, 2000))}${extra && `\n${extra}`}${keep}\nFormat: ${format} (${format === '9:16' ? 'vertical, for reels' : 'horizontal, widescreen'}).\nLength: about ${seconds} seconds in total, in about ${shots} shots${tempo === 'fast' ? ', cut fast: short shots, strong actions' : tempo === 'calm' ? ', cut slowly: long, quiet shots' : ''}.\nAnswer with the JSON object only.`
+  const moments = MOMENTS.test(idea) ? '\nThe idea comes in moments, each with its seconds. Keep their order and tell all of them: each moment is one or more shots, and the seconds of its shots add up to the seconds of the moment.' : ''
+  return `Idea: ${JSON.stringify(idea.slice(0, 2000))}${moments}${extra && `\n${extra}`}${keep}\nFormat: ${format} (${format === '9:16' ? 'vertical, for reels' : 'horizontal, widescreen'}).\nLength: about ${seconds} seconds in total, in about ${shots} shots${tempo === 'fast' ? ', cut fast: short shots, strong actions' : tempo === 'calm' ? ', cut slowly: long, quiet shots' : ''}.\nAnswer with the JSON object only.`
 }
 
 const text = (/** @type {unknown} */ v, /** @type {number} */ max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
