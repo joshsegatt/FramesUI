@@ -2,6 +2,7 @@
 // página só sabe se há conta ligada. O que sai do PC e o preço ficam à vista antes de cada clique.
 import { CaretDownIcon, CloudIcon, KeyIcon, LockKeyIcon, PaperPlaneTiltIcon, PlusIcon, ShieldCheckIcon, SparkleIcon, XIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { readyClip } from '../engine/clip.mjs'
 import { costOf } from '../engine/cloudprice.mjs'
 import { num, tr } from '../i18n.mjs'
 import { FileButton } from './FileButton'
@@ -29,6 +30,7 @@ const work = {
   count: 1,
   seconds: 5,
   photos: [] as { url: string; name: string; bytes: Uint8Array }[],
+  clip: null as { url: string; name: string; bytes: Uint8Array } | null,
 }
 
 interface Props {
@@ -102,7 +104,9 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
   const seconds = model?.durations.length ? (model.durations.includes(w.seconds) ? w.seconds : model.durations.reduce((a, b) => (Math.abs(b - w.seconds) < Math.abs(a - w.seconds) ? b : a))) : 0
   const count = Math.min(w.count, model?.count ?? 1)
   const room = !model ? 0 : model.kind === 'video' ? model.first || model.needsImage ? 1 : model.refs : model.refs
-  const photos = w.photos.slice(0, room)
+  // O vídeo vai no lugar do primeiro quadro: com os dois, o OpenRouter ignora o vídeo.
+  const clip = model?.clip ? w.clip : null
+  const photos = clip ? [] : w.photos.slice(0, room)
   const known = price && price.id === model?.id
   const cost = known && (model.kind === 'image' || seconds) ? costOf(price.price, size, model.kind === 'image' ? count : seconds, photos.length) : null
 
@@ -132,13 +136,24 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
       if (bad) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
       if (photos.length + files.length > room) throw new Error(tr('This model takes up to {0} photos. The others were left out.', num(room)))
     })
+  const addClip = (file: File | undefined) =>
+    file &&
+    act(async () => {
+      const bytes = readyClip(new Uint8Array(await file.arrayBuffer()))
+      if (work.clip) URL.revokeObjectURL(work.clip.url)
+      set({ clip: { url: URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'video/mp4' })), name: file.name, bytes } })
+    })
+  const dropClip = () => {
+    if (work.clip) URL.revokeObjectURL(work.clip.url)
+    set({ clip: null })
+  }
   const make = () => {
     if (Date.now() - last.current < 800) return
     last.current = Date.now()
     setError('')
     const run = crypto.randomUUID()
     setSending(run)
-    const ask = { model: model!.id, prompt: w.prompt.trim(), ratio, size, count, seconds, photos: photos.map(p => p.bytes) }
+    const ask = { model: model!.id, prompt: w.prompt.trim(), ratio, size, count, seconds, photos: photos.map(p => p.bytes), ...(clip ? { clip: clip.bytes } : {}) }
     // O próximo pedido pode sair enquanto este corre.
     void window.api
       .cloudMake(run, ask)
@@ -295,7 +310,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                   {w.kind === 'image' ? tr('Generate with this model') : tr('Make the video')}
                 </button>
               </div>
-            {room > 0 && (
+            {room > 0 && !clip && (
               <div className="cloud-photos">
                 <span>
                   {model?.first ? tr('First frame') : tr('Reference photos (optional)')} {room > 1 && <output>{`${num(photos.length)}/${num(room)}`}</output>}
@@ -318,6 +333,27 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                 </div>
               </div>
             )}
+            {model?.clip && (
+              <div className="cloud-photos" data-cloud-clip>
+                <span>{tr('Reference video (optional)')}</span>
+                <div className="cloud-row">
+                  {clip ? (
+                    <span className="cloud-photo">
+                      <video src={clip.url} muted playsInline preload="metadata" aria-label={clip.name} />
+                      <button aria-label={tr('Remove {0}', clip.name)} onClick={dropClip}>
+                        <XIcon size={12} weight="bold" aria-hidden="true" />
+                      </button>
+                    </span>
+                  ) : (
+                    <FileButton className="btn small" accept="video/mp4" onFile={f => void addClip(f)}>
+                      <PlusIcon size={14} aria-hidden="true" />
+                      {tr('Add video')}
+                    </FileButton>
+                  )}
+                  <span>{tr('The new video follows its movement, camera or style: say which in the description. It takes the place of the first frame.')}</span>
+                </div>
+              </div>
+            )}
               <div className="cloud-row cloud-knobs">
               {!!model?.ratios.length && <Pick label={tr('Format')} value={ratio} options={model.ratios} onChange={v => set({ ratio: v })} />}
               {!!model?.sizes.length && <Pick label={tr('Resolution')} value={size} options={model.sizes} onChange={v => set({ size: v })} />}
@@ -329,7 +365,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
               </div>
               <p className="muted cloud-leaves">
                 <LockKeyIcon size={14} aria-hidden="true" />
-                {photos.length ? tr('This text and these photos go to OpenRouter and to the company of the model.') : tr('This text goes to OpenRouter and to the company of the model.')}
+                {clip ? tr('This text and this video go to OpenRouter and to the company of the model. The location, the date and the device saved in the file stay behind. The list has no price for sending a video, so it may cost more than shown.') : photos.length ? tr('This text and these photos go to OpenRouter and to the company of the model.') : tr('This text goes to OpenRouter and to the company of the model.')}
               </p>
             </section>
           )}

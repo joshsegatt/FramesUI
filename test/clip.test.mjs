@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { bareMp4, MAX_CLIP_MB, readyClip } from '../src/engine/clip.mjs'
+import { videoBody, videoModels } from '../src/engine/cloud.mjs'
+import { mp4Info } from '../src/engine/mp4.mjs'
+
+const mp4 = readFileSync('src/renderer/assets/vitrine/chuva.mp4')
+const box = (/** @type {string} */ type, /** @type {Buffer} */ body) => {
+  const head = Buffer.alloc(8)
+  head.writeUInt32BE(body.length + 8)
+  head.write(type, 4, 'latin1')
+  return Buffer.concat([head, body])
+}
+/** O mesmo vídeo com uma caixa a mais no fim do moov, como um celular grava. O moov daqui vem depois do mdat ou as posições não importam ao teste. @param {Buffer} extra */
+const withMoov = extra => {
+  const at = mp4.indexOf('moov', 0, 'latin1') - 4
+  const size = mp4.readUInt32BE(at)
+  const moov = Buffer.concat([mp4.subarray(at, at + size), extra])
+  moov.writeUInt32BE(moov.length)
+  return Buffer.concat([mp4.subarray(0, at), moov, mp4.subarray(at + size)])
+}
+
+test('o vídeo sai sem lugar, data nem aparelho, e com o mesmo tamanho e a mesma imagem', () => {
+  const dirty = Buffer.concat([withMoov(Buffer.concat([box('udta', Buffer.from('+38.7223-009.1393/SM-S938B')), box('meta', Buffer.from('com.apple.quicktime.location'))])), box('sefd', Buffer.from('SM-S938B')), Buffer.from('SM-')])
+  const bare = /** @type {Uint8Array} */ (bareMp4(dirty))
+  assert.ok(bare)
+  assert.equal(bare.length, dirty.length)
+  const text = Buffer.from(bare).toString('latin1')
+  for (const secret of ['+38.7223', 'SM-', 'com.apple', 'udta', 'Lavf']) assert.ok(!text.includes(secret), secret)
+  assert.deepEqual(mp4Info(bare), mp4Info(dirty))
+  assert.equal(dirty.includes('+38.7223'), true, 'o arquivo da pessoa não muda')
+})
+
+test('trilha de dados, arquivo que não é MP4, longo ou grande demais: recusado', () => {
+  const data = box('trak', Buffer.concat([box('tkhd', Buffer.alloc(84)), box('mdia', box('hdlr', Buffer.from('\0\0\0\0\0\0\0\0metaGPS\0\0\0\0\0\0\0\0', 'latin1')))]))
+  assert.equal(bareMp4(withMoov(data)), null)
+  assert.throws(() => readyClip(withMoov(data)), /data track/)
+  assert.throws(() => readyClip(Buffer.from('<html>')), /MP4/)
+  assert.throws(() => readyClip(Buffer.concat([mp4, Buffer.alloc(MAX_CLIP_MB * 2 ** 20)])), /up to 10 seconds/)
+  assert.ok(readyClip(mp4))
+})
+
+test('só o modelo que recebe vídeo dentro do pedido o leva, como referência e sem o primeiro quadro', () => {
+  const list = videoModels(JSON.parse(readFileSync('test/fixtures/cloud-models.json', 'utf8')).videos)
+  assert.deepEqual(list.filter(m => m.clip).map(m => m.id), ['google/gemini-omni-1.2-flash'])
+  const jpg = Uint8Array.from([255, 216, 255, 224, 0])
+  const ask = { prompt: 'x', seconds: 8, first: jpg, clip: mp4 }
+  const body = /** @type {any} */ (videoBody(/** @type {any} */ (list.find(m => m.clip)), ask))
+  assert.equal(body.task, 'generate')
+  assert.equal(body.frame_images, undefined)
+  assert.deepEqual(body.input_references.map((/** @type {any} */ r) => r.type), ['video_url'])
+  assert.ok(body.input_references[0].video_url.url.startsWith('data:video/mp4;base64,'))
+  const other = /** @type {any} */ (videoBody(/** @type {any} */ (list.find(m => m.id === 'alibaba/wan-3.0')), ask))
+  assert.equal(other.task, undefined)
+  assert.equal(other.input_references, undefined)
+  assert.equal(other.frame_images.length, 1)
+})

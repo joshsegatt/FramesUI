@@ -24,6 +24,12 @@ If you already have a key, open **I already have a key** and paste it. FramesUI 
 2. Write the description. Models that accept photos show **Add photo**: references for an image, the first frame for a video. For an image you can pick several files at once, up to what the model takes: 3 to 16 in most of them, and the counter shows how many.
 3. Read the price under the description and click the button.
 
+### Follow a video of yours
+
+With a **Gemini Omni** model, **Add video** sends an MP4 of up to 10 seconds and 20 MB as a reference. Say in the description what the new video should follow: the movement, the camera or the style. It takes the place of the first frame.
+
+The other models on OpenRouter only take a video from a public web address. FramesUI does not put your video on the internet, so it does not offer it for them.
+
 The price comes from OpenRouter's list:
 
 - **Up to** or **About** a value: the model charges per image or per second of video.
@@ -39,6 +45,7 @@ A request that fails is never repeated by itself, so you are not charged twice w
 - It is sent only to OpenRouter. It does not go to the screen, the log or **Copy diagnostics**.
 - Every request asks OpenRouter for providers that do not train on your data. If none can run the model, the request is refused.
 - Photos are redrawn before they leave, at up to 2048 pixels. The location, the camera and anything else saved in the file stay behind.
+- A reference video leaves with only its picture and sound: the location, the dates, the device and the prompt saved in the file are erased from the copy that is sent. A video with a data track, like the GPS of an action camera, is refused.
 - Agents connected through MCP, the command line and the built-in Agent cannot use this page or spend from your account.
 
 **Disconnect** erases the key from this computer. To cancel it for good, also delete it on the [keys page of OpenRouter](https://openrouter.ai/settings/keys).

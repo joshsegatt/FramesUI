@@ -211,7 +211,7 @@
 .cloud-photo {
   position: relative;
 }
-.cloud-photo img {
+.cloud-photo :is(img, video) {
   display: block;
   width: 64px;
   height: 64px;
