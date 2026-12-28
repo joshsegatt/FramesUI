@@ -50,7 +50,7 @@ In **Anime** and **Short drama** the film is edited, not only joined. FramesUI m
 - **With cuts** (the default). The film gets shorter than the sum of its shots.
 - **Whole shots** joins them exactly as they were filmed.
 
-**Short drama.** The silence before and after each line goes away, the voice goes on over the face of the person who listens, long shots get a closer framing in the middle, the voices come to the same volume, and the film ends on a beat of black. **Captions** writes the exact words of the script while they are said; turn it off for a clean picture. Under it, pick how they look: **Outline**, **Dark box** or **Yellow**, each shown on a picture of your film. A new style needs the film assembled again; no shot is filmed again.
+**Short drama.** The silence before and after each line goes away, the voice goes on over the face of the person who listens, long shots get a closer framing in the middle, the voices come to the same volume, and the film ends on a beat of black. **Captions** writes the exact words of the script while they are said; turn it off for a clean picture. Under it, pick how they look: **Outline**, **Dark box**, **Yellow** or **Word by word**, each shown on a picture of your film. **Word by word** lights up each word as the line is said; the moment of each word is estimated from where the voice starts and ends. A new style needs the film assembled again; no shot is filmed again.
 
 **Anime.** The drawings are held the way hand-drawn anime holds them. In a fight, each shot can be a **Moment of the fight**, in the shot panel:
 

@@ -302,6 +302,30 @@ try {
       const seen = diff.filter(d => d.band > 60).length
       fail(seen > said * 10 && seen < a.length * 0.95, `Legenda em ${seen} de ${a.length} quadros, para ${said} falas.`)
       fail(diff.every(d => d.rest < 40), 'A legenda saiu da faixa dela.')
+      // Palavra por palavra: a legenda fica inteira, e uma palavra por vez acende em amarelo, da esquerda para a direita.
+      await panel()
+      await js(`document.querySelector('.desk-cut input[type=checkbox]').click()`)
+      await sleep(300)
+      await click('.caption-styles button:nth-child(4)')
+      await sleep(300)
+      const words = await assemble('palavra-por-palavra')
+      const [w, h] = [176, 320]
+      const raw = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', words.file, '-vf', `scale=${w}:${h}:flags=area`, '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], { maxBuffer: 2 ** 29 })
+      /** Onde está o amarelo em cada quadro com legenda, de 0 a 1; null: nenhum. */
+      const lit = Array.from({ length: raw.length / (w * h * 3) }, (_, i) => {
+        let [n, sum] = [0, 0]
+        for (let y = Math.round(h * 0.62); y < h * 0.85; y++) for (let x = 0; x < w; x++) {
+          const k = (i * w * h + y * w + x) * 3
+          if (raw[k] > 190 && raw[k + 1] > 150 && raw[k + 2] < 110) (n++, (sum += x))
+        }
+        return n > 8 ? sum / n / w : null
+      })
+      const shown = lit.flatMap(x => x ?? []) // na troca, a cor leva uns quadros para entrar
+      const yellow = shown.length
+      const moves = shown.filter((x, i) => i && Math.abs(x - shown[i - 1]) > 0.05).length
+      fail(words.e.captions?.length === edited.e.captions?.length, 'O arquivo de legendas mudou com o desenho.')
+      fail(yellow > seen * 0.8 && yellow < a.length * 0.95 && moves >= said, `Palavra acesa em ${yellow} de ${seen} quadros com legenda, ${moves} trocas.`)
+      console.log(`  palavra acesa em ${yellow} quadros, ${moves} trocas`)
       const v = loud(edited.file)
       fail(Math.max(...v) > 0.05, 'O drama saiu mudo.')
       // A trilha (um tom só, do disco) por baixo: baixa quando alguém fala, e o filme com o mesmo tamanho.
