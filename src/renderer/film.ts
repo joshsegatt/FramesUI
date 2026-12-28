@@ -544,7 +544,8 @@ export function serveAgents(deps: Pick<FilmDeps, 'history' | 'enqueue' | 'leave'
         onError: text => text && (error = text),
       })
       if (step === 'cast') await run.makeCast(id, only)
-      else await run.makeFrames(id, only === undefined ? undefined : Number(only) - 1)
+      else if (step === 'edit') await run.assemble(id)
+      else await (step === 'videos' ? run.makeClips : run.makeFrames)(id, only === undefined ? undefined : Number(only) - 1)
       if (isStopped(id)) error = 'stopped'
       // O filme aberto na mesa só vai para o disco meio segundo depois: o agente lê de lá assim que recebe a resposta.
       const doc = docNow(id)
