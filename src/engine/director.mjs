@@ -16,7 +16,7 @@ import { referencePrompt } from './reference.mjs'
 import { exampleFor, extraFields, FIGHT_RULES, fitShots, lineSeconds, spokenLang, songAt, studioKind, studioOf, STUDIO_LOOKS, wrongTongue } from './studios.mjs'
 import { ANGLE_KEYS, ANGLES, EYE_FEELS, FEEL_KEYS, FEELS, isFeel, readSet, setText, TEMPOS } from './set.mjs'
 import { isFx } from './montage.mjs'
-import { addsPeople, cleanNeeds, coversMouth, goesLeft, needsText } from './sense.mjs'
+import { addsPeople, cleanNeeds, coversMouth, goesLeft, isGoer, needsText } from './sense.mjs'
 import { VIDEO_SIZES } from './video.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
@@ -1049,7 +1049,7 @@ function tightLead(plan, shot, cast, product) {
 const profileText = (shot, cast, staged) =>
   staged || shot.line || shot.sings || shot.size === 'over_shoulder' || /\b(?:from behind|camera|(?:his|her|their|its) back)\b/i.test(shot.action) || !goesLeft(shot.action)
     ? ''
-    : `${cast.length === 1 && shot.action.trim().startsWith(cast[0].name) ? cast[0].name : 'Whoever or whatever moves'} is seen from the side in left profile: the front of the body and the face point to the left edge of the picture, with empty space ahead on the left.`
+    : `${cast.length === 1 && isGoer(shot.action, cast[0].name) ? cast[0].name : 'Whoever or whatever moves'} is seen from the side in left profile: the front of the body and the face point to the left edge of the picture, with empty space ahead on the left.`
 
 /** @param {FilmPlan} plan @param {Shot} shot @param {Member[]} cast @param {{ lead: string, place?: Member, sheets: boolean, product: boolean }} o */
 function tightText(plan, shot, cast, { lead, place, sheets, product }) {

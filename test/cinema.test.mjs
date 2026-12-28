@@ -84,7 +84,8 @@ test('acompanhar segue para a esquerda só quando a ação vai para lá', () => 
   assert.doesNotMatch(drawn({ size: 'wide', action: same[0] }), /left profile/)
   assert.doesNotMatch(drawn({ size: 'wide', action: left[0], line: { who: 'c1', say: 'Vamos!' } }), /left profile/)
   // Só quem anda ganha o nome, e nada disso quando o plano já diz de onde se vê o corpo.
-  assert.match(drawn({ size: 'wide', action: 'A red car races to the left past Lara.' }), /Whoever or whatever moves is seen from the side/)
+  for (const action of ['A red car races to the left past Lara.', 'Lara stands still watching a red car race to the left past her.', 'Lara walks beside a car racing to the left.']) assert.match(drawn({ size: 'wide', action }), /Whoever or whatever moves is seen from the side/, action)
+  assert.match(drawn({ size: 'wide', action: 'Lara slowly walks to the left.' }), /Lara is seen from the side/)
   for (const s of [{ size: 'over_shoulder', action: left[0] }, { size: 'wide', action: 'Lara runs to the left, seen from behind.' }, { size: 'wide', action: 'Lara walks to the left with her back to us.' }]) assert.doesNotMatch(drawn(s), /left profile/)
   const fight = film({ size: 'wide', action: 'Lara dashes to the left.', fx: 'strike' }, { studio: 'anime' })
   assert.doesNotMatch(frameText(fight, fight.shots[0], true), /left profile/)

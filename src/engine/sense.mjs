@@ -166,6 +166,9 @@ const heads = (parts, side, other) => {
   const re = new RegExp('\\b(?:' + GOES + ')\\w*\\b.*(?:' + to + '|\\b' + side + 'wards?\\b|\\bscreen[- ]' + side + '\\b|\\b' + other + '[- ]to[- ]' + side + '\\b|\\bfrom the ' + other + '\\b(?! (?:hand|arm|leg|foot|shoulder)))|\\b(?:' + GOES + ')\\w* ' + side + '\\b(?=[^\\w\\s]|$| (?:across|along|down|past|toward))', 'i')
   return parts.some(p => re.test(p))
 }
+const OWN = new RegExp('^\\s+(?:\\w+ly\\s+)?(?:' + GOES + ')\\w*\\b(?!.*\\b(?:' + GOES + ')\\w*\\b.*\\bleft)', 'i')
+/** É esta pessoa que anda, e não outra coisa que ela vê passar ("Lara watches a car race to the left"). @param {string} action @param {string} name */
+export const isGoer = (action, name) => action.trim().startsWith(name) && OWN.test(action.trim().slice(name.length))
 /** A ação vai para a esquerda, e só para ela. @param {string} action */
 export function goesLeft(action) {
   const parts = action.split(/[.,;]|\band\b|(?=\b(?:as|while|when)\b)/i).map(p => p.trim()).filter(p => !/^(?:as|while|when)\b/i.test(p) && !LOOKS.test(p))
