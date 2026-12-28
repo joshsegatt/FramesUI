@@ -11,6 +11,8 @@ import { bytes, int, list, num, obj, str } from './actions.mjs'
 import { imageSize } from './batch.mjs'
 import { cleanPicture, CLOUD, imageBody, mediaType, videoBody } from './cloud.mjs'
 import { createCloud } from './cloudhost.mjs'
+import { filmCost, MAX_CAP } from './cloudprice.mjs'
+import { filmBook } from './filmcost.mjs'
 import { isVideoFile } from './history.mjs'
 import { mp4Info } from './mp4.mjs'
 
@@ -20,11 +22,11 @@ import { mp4Info } from './mp4.mjs'
  * Registra as ações das duas contas e devolve o que o Studio e a janela usam.
  * @param {{
  *   outputDir: string, send: (channel: string, payload: unknown) => void, writeLog: (line: string) => void,
- *   addHistory: (entries: Entry[]) => void, forScreen: (entries: Entry[]) => unknown[], outputFile: (name: unknown) => string,
+ *   readHistory: () => Entry[], addHistory: (entries: Entry[]) => void, forScreen: (entries: Entry[]) => unknown[], outputFile: (name: unknown) => string,
  *   arrived: (entries: Entry[]) => void, action: (channel: string, def: any, fn: (input: any) => any) => void,
  * }} deps arrived: o vídeo pago que chegou sozinho e já está no Histórico (a tela e o aviso do Windows)
  */
-export function accountHost({ outputDir, send, writeLog, addHistory, forScreen, outputFile, arrived, action }) {
+export function accountHost({ outputDir, send, writeLog, readHistory, addHistory, forScreen, outputFile, arrived, action }) {
   // Modelos pagos, na conta da pessoa no OpenRouter (src/engine/cloud.mjs, src/renderer/Cloud.tsx). Tudo aqui é ui: true: agente de fora,
   // linha de comando e o Agente não gastam o dinheiro de ninguém. A chave não sai deste processo e não vai ao log.
   /**
@@ -45,15 +47,27 @@ export function accountHost({ outputDir, send, writeLog, addHistory, forScreen, 
       seal: systemSeal(),
       openPage: url => (process.env.FRAMES_TEST_CLOUD && !app.isPackaged ? void fetch(url).catch(() => {}) : shell.openExternal(url)),
       onChange: s => send('frames:cloud', s),
-      onFail: (asked, why) => {
+      onFail: (asked, why, cost) => {
         writeLog(`Cloud: ${asked.model}: ${inEnglish(why)}`)
         send('frames:cloud', { error: why })
+        if (asked.order) costs().settle(asked.order, cost)
       },
       onVideo: (bytes, asked, cost, took) => {
+        if (asked.order) costs().settle(asked.order, cost)
         const made = keepCloud([bytes], asked, cost, took)
         arrived(made)
       },
     }))
+  /** @type {ReturnType<typeof filmBook> | undefined} */
+  let book
+  const costs = () => (book ??= filmBook(path.join(app.getPath('userData'), 'film-costs.json')))
+  const live = () => new Set(cloud().state().jobs.flatMap(j => j.order ?? []))
+  /**
+   * O plano do Studio pedido a um modelo pago, já na conta do filme: passou do teto, nada sai.
+   * @param {Parameters<ReturnType<typeof createCloud>['video']>[1]} body @param {import('./cloudhost.mjs').Asked & { film: string, order: string }} asked @param {number} cost
+   */
+  const filmShot = (body, asked, cost) =>
+    cloud().video(asked.order, body, asked, { take: once => costs().take(once, { film: asked.film, order: asked.order, cost }, readHistory(), live()), free: once => costs().free(once) })
   /**
    * Guarda o que chegou no Histórico. O arquivo é reconhecido pelo conteúdo: o que não é imagem nem vídeo não entra na pasta.
    * @param {Buffer[]} files @param {import('./cloudhost.mjs').Asked} asked @param {number | null} cost @param {number} seconds
@@ -96,6 +110,14 @@ export function accountHost({ outputDir, send, writeLog, addHistory, forScreen, 
   action('frames:cloud-models', { name: 'cloud.models', description: 'Paid image and video models.', risk: 'read', ui: true, input: noInput }, async () => cloud().models())
   action('frames:cloud-price', { name: 'cloud.price', description: 'Price of a paid model.', risk: 'read', ui: true, args: ['model'], input: obj({ model: str(200) }, ['model']) }, async ({ model }) => cloud().price(String(model)))
   action('frames:cloud-cancel', { name: 'cloud.cancel', description: 'Stop waiting for a paid image.', risk: 'create', ui: true, args: ['run'], input: obj({ run: str(100) }, ['run']) }, async ({ run }) => cloud().cancel(String(run)))
+  const costNow = (/** @type {string} */ film) => filmCost(costs().read(), film, readHistory(), live())
+  action('frames:film-cost', { name: 'cloud.film-cost', description: 'What a film has cost in paid models, and its spending limit.', risk: 'read', ui: true, args: ['film'], input: obj({ film: str(40) }, ['film']) }, ({ film }) => costNow(String(film)))
+  action('frames:film-cap', { name: 'cloud.film-cap', description: 'Set or clear the spending limit of a film.', risk: 'system', ui: true, args: ['film', 'cap'], input: obj({ film: str(40), cap: { type: ['number', 'null'], minimum: 0, maximum: MAX_CAP } }, ['film', 'cap']) }, ({ film, cap }) => {
+    // Só null tira o teto: valor que não serve nunca vira "sem teto".
+    if (cap !== null && !(typeof cap === 'number' && cap >= 0 && cap <= MAX_CAP)) throw new Error(tr('Invalid request.'))
+    costs().setCap(String(film), cap)
+    return costNow(String(film))
+  })
   const cloudAsk = obj({ run: str(100), model: str(200), prompt: str(8000), ratio: str(20), size: str(20), count: int(1, 4), seconds: num(0, 60), photos: list(bytes, 8) }, ['run', 'model', 'prompt'])
   action('frames:cloud-make', { name: 'cloud.make', description: 'Make an image or video with a paid model, on the account of the person.', risk: 'create', ui: true, args: ['run', '...'], input: cloudAsk }, async ({ run, ...input }) => {
     const m = await cloud().find(String(input?.model ?? ''))
@@ -135,6 +157,7 @@ export function accountHost({ outputDir, send, writeLog, addHistory, forScreen, 
 
   return {
     cloud,
+    filmShot,
     /** Vídeo pago que o app fechou esperando: continua daqui. */
     resumeVideos: () => {
       if (existsSync(path.join(app.getPath('userData'), 'cloud-jobs.json'))) cloud()

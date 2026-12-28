@@ -10,3 +10,32 @@ export function costOf(price, size, times, photos = 0) {
   const each = price.each[size.toLowerCase()] ?? price.each[''] ?? Math.max(...Object.values(price.each))
   return Math.max(price.min, each * times + (price.photo ?? 0) * photos)
 }
+
+/**
+ * paid: por chave de não repetir (once), porque o mesmo pedido mandado de novo não é cobrado duas vezes. done: já se sabe quanto custou.
+ * @typedef {{ film: string, order: string, cost: number, done?: boolean }} Paid
+ * @typedef {{ caps: Record<string, number>, paid: Record<string, Paid> }} Book
+ * doubt: a parte de spent que é de pedidos sem resposta. Pedir o mesmo plano de novo não a soma duas vezes.
+ * @typedef {{ spent: number, waiting: number, doubt: number, cap: number | null }} FilmCost
+ */
+/** O maior teto de um filme, em dólares. */
+export const MAX_CAP = 10_000
+/** Folga de arredondamento, a mesma do preço aceito. */
+const EPS = 0.0005
+/**
+ * A conta de um filme: o que foi anotado e, dos filmes de antes, o que o Histórico guarda. live: os pedidos que ainda vão chegar.
+ * @param {Book} book @param {string} film @param {{ director?: string, order?: string, cost?: number | null }[]} history @param {Set<string>} live
+ * @returns {FilmCost}
+ */
+export function filmCost(book, film, history, live) {
+  const rows = Object.values(book.paid).filter(p => p.film === film)
+  const known = new Set(rows.map(p => p.order))
+  const old = history.reduce((sum, e) => sum + (e.director === film && Number(e.cost) > 0 && !(e.order && known.has(e.order)) ? Number(e.cost) : 0), 0)
+  const sum = (/** @type {boolean} */ wait) => rows.reduce((n, p) => n + ((!p.done && live.has(p.order)) === wait ? p.cost : 0), 0)
+  return { spent: old + sum(false), waiting: sum(true), doubt: rows.reduce((n, p) => n + (p.done || live.has(p.order) ? 0 : p.cost), 0), cap: book.caps[film] ?? null }
+}
+/** Quanto falta para caber mais este gasto; 0: cabe. @param {FilmCost} now @param {number} cost */
+export function overCap(now, cost) {
+  const over = now.cap === null ? 0 : now.spent + now.waiting + cost - now.cap
+  return over > EPS ? over : 0
+}

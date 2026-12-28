@@ -277,6 +277,30 @@ test('pedido de vídeo sem resposta: avisa, e o mesmo pedido volta com a mesma c
     cloud.close(), s.close(), rmSync(folder, { recursive: true })
   }
 })
+test('conta do filme: recebe a chave antes de o pedido sair; a recusa dela segura o pedido, e só a do OpenRouter devolve', async () => {
+  const s = await fake()
+  const { cloud, folder } = setup(s, { everyMs: 100_000 })
+  const asked = { prompt: 'x', model: 'a/v', name: 'V', film: 'f1', order: 'o1' }
+  const log = []
+  const hold = { take: k => log.push(['take', k, s.asked.filter(a => a.at === '/api/v1/videos').length]), free: k => log.push(['free', k]) }
+  try {
+    await cloud.useKey(KEY)
+    await assert.rejects(cloud.video('r0', { prompt: 'x' }, asked, { ...hold, take: () => { throw new Error('teto') } }), /teto/)
+    assert.deepEqual([s.asked.filter(a => a.at === '/api/v1/videos').length, cloud.state().jobs.length, existsSync(path.join(folder, 'cloud-doubt.json'))], [0, 0, false])
+    s.refuse = true
+    await assert.rejects(cloud.video('r1', { prompt: 'x' }, asked, hold))
+    assert.deepEqual([log.map(l => l[0]), log[0][2], log[0][1] === log[1][1]], [['take', 'free'], 0, true])
+    s.refuse = false
+    s.lose = true
+    await assert.rejects(cloud.video('r2', { prompt: 'x' }, asked, hold))
+    s.lose = false
+    await cloud.video('r3', { prompt: 'x' }, asked, hold)
+    assert.deepEqual([log.slice(2).map(l => l[0]), log[2][1] === log[3][1]], [['take', 'take'], true], 'sem resposta: fica na conta, e volta com a mesma chave')
+    assert.equal(cloud.state().jobs[0].order, 'o1')
+  } finally {
+    cloud.close(), s.close(), rmSync(folder, { recursive: true })
+  }
+})
 test('vídeo antigo: rede fora não tira da lista; só o servidor dizendo que não tem, e com aviso', async () => {
   const s = await fake()
   const folder = mkdtempSync(path.join(os.tmpdir(), 'frames-cloud-'))

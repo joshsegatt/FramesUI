@@ -2199,10 +2199,11 @@ createAction(
 )
 
 // Modelos pagos e conta (src/engine/accounthost.mjs).
-const { cloud, resumeVideos, imageComing } = accountHost({
+const { cloud, filmShot, resumeVideos, imageComing } = accountHost({
   outputDir,
   send,
   writeLog,
+  readHistory,
   addHistory,
   forScreen,
   outputFile,
@@ -3867,7 +3868,7 @@ action(
     const seconds = cloudSeconds(m, shot.seconds)
     const prompt = cloudText(plan, shot, m, wanted, getLang())
     const body = videoBody(m, { prompt, ratio: format, size: cloudSize(m), seconds, ...(m.first ? { first: input.pictures[0] } : { pictures: input.pictures }) })
-    await cloud().video(String(input.order), body, { prompt, model: m.id, name: m.name, seconds, ratio: format, size: cloudSize(m), film: String(input.film).slice(0, 40), shot: n, order: String(input.order) })
+    await filmShot(body, { prompt, model: m.id, name: m.name, seconds, ratio: format, size: cloudSize(m), film: String(input.film).slice(0, 40), shot: n, order: String(input.order) }, cost)
   },
 )
 /** O que aconteceu com cada pedido pago de um filme: sendo feito, pronto (no Histórico) ou perdido. */

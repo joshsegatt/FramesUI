@@ -68,6 +68,8 @@ contextBridge.exposeInMainWorld('api', {
   carouselBrandSave: call('frames:carousel-brand-save'),
   directorPlan: call('frames:director-plan'),
   directorCloud: call('frames:director-cloud'),
+  filmCost: call('frames:film-cost'),
+  filmCap: (/** @type {string} */ film, /** @type {number | null} */ cap) => ipcRenderer.invoke('frames:film-cap', film, cap),
   directorOrders: call('frames:director-orders'),
   directorNeeds: call('frames:director-needs'),
   directorStill: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:director-still', run, input),
