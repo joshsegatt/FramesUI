@@ -910,7 +910,7 @@ declare global {
   filmDelete(input: { id: string }): Promise<void>
   onFilmNew(fn: () => void): () => void
   /** Um agente de fora pede uma etapa de um filme, ou uma peça dela (only: o id da folha ou o número do plano). */
-  onFilmAsk(fn: (ask: { ask: string; id: string; step: 'cast' | 'storyboard'; only?: string }) => void): () => void
+  onFilmAsk(fn: (ask: { ask: string; id: string; step: 'cast' | 'storyboard' | 'videos' | 'edit'; only?: string }) => void): () => void
   filmReply(input: { ask?: string; made?: number; done?: boolean; error?: string }): Promise<void>
   elements(): Promise<FilmElement[]>
   elementSave(input: { element: Omit<FilmElement, 'id'> & { id?: string } }): Promise<FilmElement>

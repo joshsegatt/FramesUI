@@ -147,7 +147,7 @@ try {
   const early = await step({ step: 'storyboard' })
   fail(early.bad && /Make the cast first/.test(early.text), `Storyboard antes do elenco: ${early.text}`)
   const cast = await step({ step: 'cast' })
-  fail(cast.state?.next === 'storyboard' && ['c1', 'p1', 'p2'].every(k => cast.state.sheets[k]) && /3 pictures made/.test(cast.notes.join()), `Elenco: ${cast.text.slice(0, 400)} ${cast.notes}`)
+  fail(cast.state?.next === 'storyboard' && ['c1', 'p1', 'p2'].every(k => cast.state.sheets[k]) && /3 results made/.test(cast.notes.join()), `Elenco: ${cast.text.slice(0, 400)} ${cast.notes}`)
   // Dois pedidos juntos: o segundo é recusado, e o primeiro aparece no estado.
   const going = agent.tool('film_make', { id: made.id, step: 'storyboard' }, 120)
   await sleep(300)
@@ -157,13 +157,25 @@ try {
   fail(board.next === 'videos' && board.shots.every((/** @type {any} */ x) => x.frame && x.check === 'not checked' && !x.video), `Storyboard: ${JSON.stringify(board.shots)}`)
   fail(await win('isMinimized()') && (await app.js('document.visibilityState')) === 'hidden', 'A janela saiu do minimizado sozinha.')
 
+  // Ainda minimizada: os vídeos e a montagem. Um plano que a pessoa deu a um modelo pago barra o pedido, e nada é filmado.
+  const onDisk = () => JSON.parse(readFileSync(path.join(films, `${made.id}.json`), 'utf8'))
+  const soon = await step({ step: 'edit' })
+  fail(soon.bad && /videos first/.test(soon.text), `Montar sem vídeo: ${soon.text}`)
+  const shots = await step({ step: 'videos' })
+  fail(shots.state?.next === 'edit' && shots.state.shots.every((/** @type {any} */ x) => /\.mp4$/.test(x.video)), `Vídeos: ${shots.text.slice(0, 500)}`)
+  const cutFilm = await step({ step: 'edit' })
+  fail(cutFilm.state?.next === 'done' && /\.mp4$/.test(cutFilm.state.film) && onDisk().film === cutFilm.state.film, `Montagem: ${cutFilm.text.slice(0, 300)}`)
+  fail(await win('isMinimized()'), 'A janela saiu do minimizado ao filmar.')
+  const second = await step({ step: 'videos', only: '2' })
+  fail(second.state?.next === 'edit' && second.state.shots[1].video !== shots.state.shots[1].video && second.state.shots[0].video === shots.state.shots[0].video && onDisk().plan.shots[1].versions?.length, `Só o plano 2 de novo, com a versão de antes: ${second.text.slice(0, 300)}`)
+
   // Com o filme aberto na mesa, um quadro de novo: a tela e o disco mostram o mesmo.
   await win('restore()')
   await app.waitFor('à vista', `document.visibilityState === 'visible'`, 10)
   await app.js(`document.querySelector('[data-studio=true]').click()`)
   await app.waitFor('o filme na entrada', `/O farol/.test(document.querySelector('.page')?.innerText ?? '')`, 15)
   await app.js(`[...document.querySelectorAll('button')].find(b => /O farol/.test(b.innerText)).click()`)
-  await app.waitFor('a mesa', `document.querySelectorAll('.desk-shots > li img').length >= 3`, 15)
+  await app.waitFor('a mesa', `document.querySelectorAll('.desk-shots > li :is(img, video)').length >= 3`, 15)
   const again = await step({ step: 'storyboard', only: '2' })
   const files = again.state?.shots.map((/** @type {any} */ x) => x.frame)
   fail(files && files[1] !== board.shots[1].frame && files[0] === board.shots[0].frame && files[2] === board.shots[2].frame, `Só o plano 2 muda: ${again.text.slice(0, 300)}`)
