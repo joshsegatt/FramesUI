@@ -1,5 +1,5 @@
 ---
-description: Generate a new image that keeps a person, a style or a product from up to three of your photos, with FLUX.2 Klein in FramesUI.
+description: Generate a new image that keeps a person, a style or a product from up to four of your photos, with FLUX.2 Klein in FramesUI.
 ---
 
 # References
@@ -15,7 +15,7 @@ Want the same person in a new scene, the look of a photo you like, or your produ
    - **The product**: the same shape, colors and label.
 3. Write what the new image shows, for example *the person as a chef in a busy kitchen*, and click **Generate image**.
 
-You can add up to 3 photos, for example a person and a style together. To use an image you already made, open it and choose **Use as reference** in its menu. A photo open on the stage has the same button.
+You can add up to 4 photos, for example two people, a product and a style. To use an image you already made, open it and choose **Use as reference** in its menu. A photo open on the stage has the same button.
 
 ## Good to know
 

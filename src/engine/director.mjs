@@ -521,7 +521,8 @@ export const strayedBefore = (doc, i) => i > 0 && !!doc.clips[i - 1] && doc.stra
 /**
  * Os desenhos já feitos de cada plano, com o aviso de cada um: a pessoa troca o quadro por outro deles. Os grupos não têm número de
  * plano: o de um plano é o que contém o quadro dele, então mover, duplicar ou apagar planos não precisa mexer aqui.
- * @typedef {{ file: string, odd: string | null }} Take
+ * grave: o aviso muda quem está na cena, onde ela é ou o que precisa aparecer (graveShots).
+ * @typedef {{ file: string, odd: string | null, grave?: boolean }} Take
  */
 /** Desenhos por plano numa rodada (os que passam na conferência param antes) e guardados no filme. */
 export const TAKE_TRIES = 4
@@ -655,6 +656,12 @@ export function verdictOf(doc, i) {
   if (doc.odd[i] && (!passed || (!!clip && doc.odd[i] !== frameOdd(doc, i)))) return 'bad'
   return [clip, passed ? null : frame].some(f => f && doc.unseen?.includes(f)) ? 'unseen' : null
 }
+/**
+ * Os planos por filmar com defeito grave no quadro: o Cue para neles antes de filmar, mesmo no modo sem perguntas, porque filmar é o que
+ * mais demora. Mão, arma, cabelo e roupa só avisam, e o quadro que ninguém conferiu também: não conferir não é achar defeito.
+ * @param {Marked & { odd: (string | null)[], takes?: Take[][], unseen?: string[] }} doc @returns {number[]}
+ */
+export const graveShots = doc => doc.frames.flatMap((f, i) => ((!doc.clips[i] || clipDue(doc, i)) && verdictOf(doc, i) === 'bad' && takesOf(doc, i).some(t => t.file === f && t.grave) ? [i] : []))
 /** Escolhido pela pessoa entre os já feitos: vale, mesmo recusado antes ou de uma folha de antes. @template {Marked} D @param {D} doc @param {number} i @returns {D} */
 const chosen = (doc, i) => (clipDue(doc, i) ? { ...doc, marks: marking(doc, [doc.frames[i], doc.clips[i]], null) } : doc)
 /**
@@ -1002,7 +1009,7 @@ export function frameText(plan, shot, sheets = false, product = false) {
   if (nobodyIn(shot, plan)) shot = { ...shot, action: onceThere(shot.action) }
   const studio = studioOf(plan.studio)
   const place = plan.places.find(p => p.id === shot.place)
-  const cast = shot.cast.map(id => plan.cast.find(c => c.id === id)).filter(c => !!c)
+  const cast = leftToRight(plan, shot).map(id => plan.cast.find(c => c.id === id)).filter(c => !!c)
   const lead = tightLead(plan, shot, cast, product)
   if (lead) return tightText(plan, shot, cast, { lead, place, sheets, product })
   return [
@@ -1012,6 +1019,7 @@ export function frameText(plan, shot, sheets = false, product = false) {
     `${end(shot.action)}.`,
     // "Runs to the left" não bastava: em 4 de 10 quadros o Klein virou a pessoa para a direita, e no vídeo ela andava de costas (2026-12-28).
     profileText(shot, cast, !!stageText(plan, shot, cast)),
+    sidesText(plan, shot),
     needsText(shot.needs),
     thingText(plan, shot.action),
     stageText(plan, shot, cast),
@@ -1119,6 +1127,31 @@ const profileText = (shot, cast, staged) =>
     ? ''
     : `${cast.length === 1 && isGoer(shot.action, cast[0].name) ? cast[0].name : 'Whoever or whatever moves'} is seen from the side in left profile: the front of the body and the face point to the left edge of the picture, with empty space ahead on the left.`
 
+/**
+ * O lado de cada um numa conversa, o mesmo em todos os planos daquele lugar: quem vem antes no elenco fica à esquerda. Sem dizer, o Klein
+ * trocava os dois de lado de um plano para o outro. Quem fala sozinho no quadro olha para onde o outro está. '' quando a ação já diz um
+ * lado, ou quando a câmera está atrás de alguém. @param {FilmPlan} plan @param {Shot} shot
+ */
+export function sidesText(plan, shot) {
+  if (plan.shots.some(s => s.fx) || shot.size === 'over_shoulder' || shot.size === 'extreme_close' || /\b(?:left|right|from behind|back to back|camera|(?:his|her|their) back)\b/i.test(shot.action)) return ''
+  const order = (/** @type {string[]} */ ids) => plan.cast.filter(c => ids.includes(c.id))
+  if (shot.cast.length === 2) {
+    const [a, b] = order(shot.cast)
+    return a && b ? `${a.name} is on the left side of the picture and ${b.name} is on the right side.` : ''
+  }
+  const [me] = order(shot.cast)
+  if (shot.cast.length !== 1 || !me || !shot.line) return ''
+  // Com quem ele conversa: quem mais aparece naquele lugar, quando é um só.
+  const others = order(plan.shots.filter(s => s.place === shot.place).flatMap(s => s.cast)).filter(c => c.id !== me.id)
+  return others.length === 1 ? `The eyes of ${me.name} look just past the camera, toward the ${plan.cast.indexOf(me) < plan.cast.indexOf(others[0]) ? 'right' : 'left'} edge of the picture.` : ''
+}
+
+/**
+ * O elenco do plano na ordem das folhas e das fichas: quem fica à esquerda entra primeiro. O Klein põe a imagem 1 à esquerda, e só a frase
+ * do lado não o vencia (certo em 2 de 10 planos em que a ordem era a outra, 2026-12-28). @param {FilmPlan} plan @param {Shot} shot
+ */
+export const leftToRight = (plan, shot) => (shot.cast.length === 2 && sidesText(plan, shot) ? plan.cast.map(c => c.id).filter(id => shot.cast.includes(id)) : shot.cast)
+
 /** @param {FilmPlan} plan @param {Shot} shot @param {Member[]} cast @param {{ lead: string, place?: Member, sheets: boolean, product: boolean }} o */
 function tightText(plan, shot, cast, { lead, place, sheets, product }) {
   const hand = /\b(hands?|fingers?|fingertips?|palms?|fists?|knuckles?)\b/i.test(shot.action)
@@ -1127,6 +1160,7 @@ function tightText(plan, shot, cast, { lead, place, sheets, product }) {
   const angle = ANGLES[shot.angle ?? 'eye']
   return [
     lead,
+    sidesText(plan, shot),
     // Num close só cabe o que está no corpo de quem aparece: o motorista de um carro não entra num rosto.
     needsText(shot.needs?.filter(n => cast.some(c => n.startsWith(c.name)))),
     // No rosto, o objeto descrito abriria a câmera: só no detalhe, ou quando a mão está em cena.
@@ -1512,7 +1546,8 @@ export const checkShotPrompt = (plan, shot) => {
 /**
  * A resposta da conferência, ou null fora do formato (o quadro fica como está). Quem decide é o app, item a item: perguntado só se
  * estava "ok", o modelo reprovava 16 de 17 quadros certos por pose, expressão ou enquadramento (eval:director --only gold, 2026-12-23).
- * @param {unknown} answer @param {ShotSize} [size] num detalhe a pessoa pode não aparecer @returns {{ ok: boolean, why: string } | null}
+ * @param {unknown} answer @param {ShotSize} [size] num detalhe a pessoa pode não aparecer
+ * @returns {{ ok: boolean, why: string, grave?: boolean } | null} grave: a pessoa é outra, falta ou aparece repetida
  */
 export function readShotCheck(answer, size) {
   const raw = firstObject(String(answer ?? '').replace(/<think>[\s\S]*?<\/think>/g, ''))
@@ -1522,16 +1557,18 @@ export function readShotCheck(answer, size) {
     if (!Array.isArray(j?.people) || !j.people.length) return null
     /** @type {string[]} */
     const bad = []
+    let grave = false
     for (const p of j.people) {
       const name = String(p?.name ?? '').slice(0, 40)
       const seen = Number(p?.seen)
       if (seen > 1) bad.push(`${name}: appears ${seen} times`)
       else if (seen === 0 && size !== 'extreme_close') bad.push(`${name}: not in the picture`)
       else for (const k of ['hair', 'clothes', 'person']) if (p?.[k] === 'different') bad.push(`${name}: ${k === 'person' ? 'another person' : `other ${k}`}`)
+      grave ||= seen > 1 || (seen === 0 && size !== 'extreme_close') || p?.person === 'different'
     }
     if (j.broken === true) bad.push('deformed hand or limb')
     const why = typeof j.why === 'string' ? j.why.replace(/\s+/g, ' ').trim() : ''
-    return { ok: !bad.length, why: bad.length ? `${bad.join('; ')}${why ? ` (${why})` : ''}`.slice(0, 160) : '' }
+    return { ok: !bad.length, why: bad.length ? `${bad.join('; ')}${why ? ` (${why})` : ''}`.slice(0, 160) : '', ...(grave ? { grave } : {}) }
   } catch {
     return null
   }

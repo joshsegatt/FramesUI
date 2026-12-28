@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { CAMERAS, checkPlacePrompt, checkPlaceSystem, clipEndPrompt, DRIFT_NEGATIVE, LOOK_KEYS, LOOKS, readPlaceCheck, restyle, settingText, SIZES } from '../src/engine/director.mjs'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { unsafeScene } from '../src/engine/carousel.mjs'
-import { frameOdd, settleOrders, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
+import { frameOdd, graveShots, settleOrders, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, leftToRight, sidesText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
@@ -130,6 +130,8 @@ test('diretor: resposta da conferência', () => {
   assert.deepEqual(readShotCheck(`<think>hm</think>${person({})}`), { ok: true, why: '' })
   assert.deepEqual(readShotCheck(person({ hair: 'different' })), { ok: false, why: 'Mara: other hair' })
   assert.match(String(readShotCheck(person({ seen: 2 }))?.why), /appears 2 times/)
+  assert.deepEqual([{ seen: 2 }, { seen: 0 }, { person: 'different' }, { clothes: 'different' }].map(p => !!readShotCheck(person(p))?.grave), [true, true, true, false])
+  assert.equal(readShotCheck(person({ seen: 0 }), 'extreme_close')?.grave, undefined)
   assert.equal(readShotCheck(person({ seen: 0 }))?.ok, false, 'faltou a pessoa')
   assert.equal(readShotCheck(person({ seen: 0 }), 'extreme_close')?.ok, true, 'num detalhe ela pode não aparecer')
   assert.equal(readShotCheck(person({}).replace('"broken":false', '"broken":true'))?.ok, false)
@@ -461,6 +463,19 @@ test('laudo: reprovado e não conferido aparecem, o aprovado pela pessoa não, e
   assert.deepEqual([paid.clips[1], paid.odd[1], verdictOf(paid, 1)], ['v', 'falta o motorista', 'bad'])
 })
 
+test('defeito grave: segura só o plano por filmar que a pessoa não aprovou, e segue o desenho escolhido', () => {
+  const d = { ...desk(), frames: ['f0', 'f1', 'f2', 'f3'], clips: [null, null, null, null], odd: [null, null, null, null], takes: [] }
+  const bad = withTake(withTake(withUnseen(d, 'f3', true), 1, { file: 'a', odd: 'falta o motorista', grave: true }), 2, { file: 'b', odd: 'mão a mais', grave: false })
+  assert.deepEqual(graveShots(bad), [1])
+  assert.deepEqual(graveShots(markShot(bad, 1, 'ok')), [])
+  assert.deepEqual(graveShots({ ...bad, clips: [null, 'v1', null, null] }), [], 'já filmado')
+  const other = withTake(bad, 1, { file: 'c', odd: null })
+  assert.deepEqual(graveShots(other), [])
+  assert.deepEqual(graveShots(withTake(other, 1, { file: 'a', odd: 'falta o motorista', grave: true })), [1])
+  // Filme de antes desta marca: avisa, sem parar.
+  assert.deepEqual(graveShots({ ...d, odd: [null, 'gente a mais', null, null], takes: [[{ file: 'f1', odd: 'gente a mais' }]] }), [])
+})
+
 test('quadro: cada plano no mesmo lugar usa outro pedaço da imagem dele, sempre dentro dela', () => {
   const { plan } = /** @type {any} */ (readDirector(JSON.stringify(good), { seconds: 12 }))
   const sheet = { width: 704, height: 1280 }
@@ -659,6 +674,23 @@ test('versões: mudar um plano guarda também os que continuam dele, que perdem 
   const back = pickVersion(refilmed, 0, 1)
   assert.deepEqual(back.clips, ['va', null, null, 'vd'])
   assert.ok(versionsOf(back, 1).some(v => v.clip === 'vb2') && versionsOf(back, 1).some(v => v.clip === 'vb'))
+})
+
+test('lados: cada um fica do mesmo lado em todos os planos do lugar, e quem fala sozinho olha para o outro', () => {
+  const s = (/** @type {any} */ o) => ({ seconds: 4, size: 'medium', camera: 'static', place: 'p1', cast: ['c1', 'c2'], action: 'they argue across the table', beat: 'x', after: 'cut', line: null, ...o })
+  const plan = /** @type {any} */ ({ look: 'film', studio: 'drama', cast: [{ id: 'c1', name: 'Helena', look: 'a woman' }, { id: 'c2', name: 'Rui', look: 'a man' }], places: [{ id: 'p1', name: 'Sala', look: 'a room' }, { id: 'p2', name: 'Rua', look: 'a street' }] })
+  plan.shots = [s({}), s({ cast: ['c2', 'c1'] }), s({ size: 'close', cast: ['c1'], line: { who: 'c1', text: 'a' } }), s({ size: 'close', cast: ['c2'], line: { who: 'c2', text: 'a' } }), s({ cast: ['c1'], place: 'p2', line: { who: 'c1', text: 'a' } })]
+  assert.equal(sidesText(plan, plan.shots[0]), 'Helena is on the left side of the picture and Rui is on the right side.')
+  assert.equal(sidesText(plan, plan.shots[1]), sidesText(plan, plan.shots[0]), 'a ordem do plano não troca os lados')
+  assert.deepEqual(leftToRight(plan, plan.shots[1]), ['c1', 'c2'], 'a folha de quem fica à esquerda é a imagem 1')
+  assert.match(frameText(plan, plan.shots[1], true), /Helena \(the person in image 1\).*Rui \(the person in image 2\)/)
+  assert.deepEqual(leftToRight(plan, s({ cast: ['c2', 'c1'], size: 'over_shoulder' })), ['c2', 'c1'])
+  assert.match(sidesText(plan, plan.shots[2]), /Helena .* toward the right edge/)
+  assert.match(sidesText(plan, plan.shots[3]), /Rui .* toward the left edge/)
+  assert.equal(sidesText(plan, plan.shots[4]), '', 'sozinha no lugar')
+  for (const o of [{ action: 'Rui walks to the left' }, { size: 'over_shoulder' }, { action: 'seen from behind' }]) assert.equal(sidesText(plan, s(o)), '')
+  for (const shot of plan.shots.slice(0, 4)) assert.ok(frameText(plan, shot, true).includes(sidesText(plan, shot)))
+  assert.equal(sidesText({ ...plan, shots: [s({ fx: 'clash' })] }, s({})), '', 'a luta tem a encenação dela')
 })
 
 test('episódio de 60 s: só no Drama curto, com até 16 planos; os outros pedidos ficam iguais', () => {

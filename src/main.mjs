@@ -26,7 +26,7 @@ import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } 
 import { nodesToRun, phaseOf, tally } from './engine/progress.mjs'
 import { limitOf } from './engine/licenses.mjs'
 import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_SIZES, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, lighterSwaps, OLD_IMAGE_TEMPLATES, readyTemplate, REAL_SIZES, rightVersions, swapFiles, usedModels } from './engine/image.mjs'
-import { appPrompt, appSpec } from './engine/app.mjs'
+import { appPrompt, appSpec, clipUse } from './engine/app.mjs'
 import { EDIT_MODEL, EDIT_STEPS, EDIT_TEMPLATE } from './engine/edit.mjs'
 import { rangeOf } from './engine/library.mjs'
 import { readPrompt, readSystem, readText } from './engine/lettering.mjs'
@@ -42,6 +42,7 @@ import { memoryArgs, simulatedCard, memoryMode, startEngine, sitePackages } from
 import { librariesStale, noteLibraries, readExtensions, restoreLibraries, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, num as shown, setLang, tr, trn } from './i18n.mjs'
 import { mp4Info } from './engine/mp4.mjs'
+import { motionPrompt } from './engine/motion.mjs'
 import { readSet, TEMPO_KEYS } from './engine/set.mjs'
 import { foreignStory, storyPrompt, storySystem, withStory } from './engine/filmchat.mjs'
 import { anyObject, bool, bytes, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
@@ -53,8 +54,9 @@ import { filmHost } from './engine/filmhost.mjs'
 import { showsFace } from './engine/person.mjs'
 import { personHost } from './engine/personhost.mjs'
 import { checkSensePrompt, checkSenseSystem, readSense, readSenseCheck, sensePrompt, senseSystem } from './engine/sense.mjs'
+import { asEpisode, episodeText, membersOf, readPast, retold } from './engine/series.mjs'
 import { findThing } from './engine/things.mjs'
-import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, finishStill, polishText, castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmRoof, scriptTokens, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_IDEA, MAX_SHOTS, MIN_FILM, motionText, mustStay, nobodyIn, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
+import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, finishStill, polishText, castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmRoof, scriptTokens, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, leftToRight, MAX_ELEMENTS, MAX_FILM, MAX_IDEA, MAX_SHOTS, MIN_FILM, motionText, mustStay, nobodyIn, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
 import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { BRAIN_INFO, brainGraph, EYES, REPLY_LANGS } from './engine/agent.mjs'
 import { extraModelDirs } from './engine/models.mjs'
@@ -1665,9 +1667,22 @@ action('frames:app-spec', { name: 'app.spec', description: 'The simple controls 
     missing: missing.map(m => m.name),
     note: limitOf(asRuns(t).models.map(m => m.name))?.text ?? null,
     // Só o que a tela precisa de cada controle (nó e campo ficam aqui).
-    controls: spec.controls.map(c => ({ id: c.id, kind: c.kind, label: c.label, value: c.value, min: c.min, max: c.max })),
+    controls: spec.controls.map(c => ({ id: c.id, kind: c.kind, label: c.label, value: c.value, min: c.min, max: c.max, note: c.note })),
   }
 })
+
+/**
+ * A pessoa da foto com o movimento do vídeo (motion.mjs). O vídeo diz se a cena é em pé ou deitada, e o ritmo.
+ * @param {any} template @param {Record<string, string>} images @param {string} text @param {unknown} given a seed pedida
+ */
+async function copyMotion(template, images, text, given) {
+  const at = (/** @type {string} */ kind) => images[Object.keys(images).find(id => id.startsWith(kind)) ?? '']
+  const film = mp4Info(readFileSync(path.join(inputDir, at('video:'))))
+  if (!film?.frames || !film.picture) throw new Error(tr('This video does not say how long it is. Convert it to a regular MP4 first.'))
+  const seed = seedOf(given)
+  const { prompt, width, height, seconds } = motionPrompt(template, await knownNodes(), { image: at('image:'), video: at('video:'), wide: film.width > film.height, frames: film.frames, rate: film.frames / film.picture, text, seed })
+  return { prompt, seed, size: /** @type {[number, number]} */ ([width, height]), seconds: Math.round(seconds * 10) / 10 }
+}
 
 createAction(
   'frames:run-app',
@@ -1706,7 +1721,7 @@ createAction(
   const images = {}
   for (const c of spec.controls.filter(x => x.kind === 'image' || x.kind === 'video')) {
     const given = input?.images?.[c.id]
-    if (given?.bytes) images[c.id] = c.kind === 'video' ? await uploadVideo(given.bytes, c.max) : await uploadImage(given.bytes, 'frames_app')
+    if (given?.bytes) images[c.id] = c.kind === 'video' ? await uploadVideo(given.bytes, c) : await uploadImage(given.bytes, 'frames_app')
     else if (given?.name) {
       const reuse = path.basename(String(given.name))
       if (!existsSync(path.join(inputDir, reuse))) throw new Error(c.kind === 'video' ? tr('The input video from that generation is no longer on this computer.') : tr('An input image from that generation is no longer on this computer.'))
@@ -1718,7 +1733,7 @@ createAction(
   const sent = await english(text, t.name)
   const negative = String(input?.negative ?? '').slice(0, 5000)
   const styled = withStyle(input)
-  const { prompt, seed, size, seconds: duration } = appPrompt(spec, {
+  const { prompt, seed, size, seconds: duration } = spec.motion ? await copyMotion(readTemplate(t.name), images, styled(sent), input?.seed) : appPrompt(spec, {
     text: styled(sent),
     // A lista que veio com o fluxo foi ajustada para o modelo: vai como está.
     negative: spec.controls.some(c => c.kind === 'negative' && c.value === negative) ? negative : await english(negative, t.name, { foreign: sent !== text }),
@@ -1983,17 +1998,16 @@ const MAX_CLIP = 500
 /**
  * Guarda na pasta de entrada o vídeo de um fluxo pronto (Modo App), direto no disco: por HTTP o motor recusa mais de 100 MB. O motor abre todos os quadros na memória do PC, e o fluxo guarda cópias: o
  * vídeo que ocuparia mais de um sexto dela é recusado antes, com o tempo que cabe.
- * @param {Uint8Array} bytes @param {number} [cut] segundos que o fluxo usa, quando ele corta o começo
+ * @param {Uint8Array} bytes @param {{ max?: number, frames?: number }} use quanto do começo o fluxo abre, quando ele corta
  */
-async function uploadVideo(bytes, cut = Infinity) {
+async function uploadVideo(bytes, use) {
   if (!engine) throw new Error(tr('The engine is not running.'))
   if (!(bytes instanceof Uint8Array) || bytes.length > MAX_CLIP * 2 ** 20) throw new Error(tr('The video is invalid or too large (up to {0} MB).', MAX_CLIP))
   const info = mp4Info(bytes)
   if (!info) throw new Error(tr('Use an MP4 or MOV video.'))
   // MP4 em fragmentos (gravação de tela) não diz quanto dura: só passa no fluxo que corta o começo.
-  const lasts = Math.min(info.seconds || Infinity, cut)
+  const { rate, lasts } = clipUse(info, use)
   if (!Number.isFinite(lasts)) throw new Error(tr('This video does not say how long it is. Convert it to a regular MP4 first.'))
-  const rate = (info.picture && info.frames / info.picture) || 30
   const fits = Math.floor((os.totalmem() / 6 / (info.width * info.height * 12 * rate)) * 10) / 10
   if (lasts > fits) throw new Error(tr("This video does not fit in this PC's memory. At this size, the limit is {0} s.", shown(fits, 1)))
   const name = `frames_video_${Date.now()}_${randomUUID().slice(0, 6)}.mp4`
@@ -2333,7 +2347,7 @@ createAction(
   'frames:reference',
   {
     name: 'image.reference',
-    description: 'Generate an image guided by 1 to 3 reference images, each a character (keeps the person), a style or a product (FLUX.2 Klein).',
+    description: 'Generate an image guided by 1 to 4 reference images, each a character (keeps the person), a style or a product (FLUX.2 Klein).',
     risk: 'create',
     args: ['...'],
     input: obj(
@@ -2560,9 +2574,9 @@ action(
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ idea: str(MAX_IDEA), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), elements: list(anyObject, 6), studio: oneOf(STUDIO_KINDS), product: str(300), song: anyObject, tempo: oneOf(TEMPO_KEYS), set: anyObject, chat: bool }, ['idea']),
+    input: obj({ idea: str(MAX_IDEA), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), elements: list(anyObject, 6), studio: oneOf(STUDIO_KINDS), product: str(300), song: anyObject, tempo: oneOf(TEMPO_KEYS), set: anyObject, chat: bool, before: obj({ plan: anyObject, episode: anyObject }, ['plan', 'episode']) }, ['idea']),
   },
-  async ({ idea, format = '9:16', seconds = 15, elements = [], studio: asked, product, song, tempo = 'auto', set, chat = false }) => {
+  async ({ idea, format = '9:16', seconds = 15, elements = [], studio: asked, product, song, tempo = 'auto', set, chat = false, before }) => {
     const studio = studioKind(asked)
     if (Number(seconds) > filmRoof(studio)) throw new Error(tr('Invalid request.'))
     await boot()
@@ -2570,7 +2584,10 @@ action(
     if (!brain) throw new Error(tr('No local text model yet'))
     // Os elementos escolhidos com "@" vêm do arquivo, não da tela: só o id conta.
     const all = readElements()
-    const saved = /** @type {any[]} */ (elements).map(e => all.find(x => x.id === e?.id)).filter(e => !!e)
+    const picked = /** @type {any[]} */ (elements).map(e => all.find(x => x.id === e?.id)).filter(e => !!e)
+    // Episódio seguinte: quem estava no de antes volta com a mesma ficha, na frente dos elementos escolhidos.
+    const last = before && studio === 'drama' ? await filmPlan({ ...before.plan, studio }, null) : null
+    const saved = last ? [...membersOf(last), ...picked] : picked
     // Luta no Anime: as regras e o exemplo dela, e planos curtos quando a pessoa não escolheu o ritmo.
     const fight = studio === 'anime' && isFight(idea)
     if (fight && tempo === 'auto') tempo = 'fast'
@@ -2587,7 +2604,7 @@ action(
         const answer = await askBrain(eyes, productSystem, 'Describe the product in this photo.', { images: [{ file: photo.image, folder: 'input', mp: 1 }], max: 120, job })
         seen = readProduct(answer)
       }
-      const about = photo ? `The product: ${seen || 'the one in the photo the person sent'}.` : studio === 'clip' ? songBrief(readHistory().find(e => e.kind === 'audio' && e.file === path.basename(String(song?.audioFile ?? '')))) : ''
+      const about = photo ? `The product: ${seen || 'the one in the photo the person sent'}.` : studio === 'clip' ? songBrief(readHistory().find(e => e.kind === 'audio' && e.file === path.basename(String(song?.audioFile ?? '')))) : last ? episodeText(last, { n: Math.max(2, Math.floor(Number(before?.episode?.n)) || 2), past: readPast(before?.episode?.past) }) : ''
       const ask = () => directorPrompt(String(idea), filmFormat(format), Number(seconds), saved, about, tempo)
       let prompt = ask()
       // Como o Carrossel: até 3 respostas, com os problemas da anterior de volta ao modelo (eval:director: 12 de 12 na 1ª ou 2ª).
@@ -2595,12 +2612,15 @@ action(
         const answer = await askBrain(brain, system, prompt, { max: scriptTokens(Number(seconds)), job })
         const read = readDirector(answer, { seconds: Number(seconds), studio, fight, ...(tries < 3 ? { spoken: SPOKEN[getLang()] } : { lenient: true }) })
         if (read.refused) throw new Error(tr('This film will not be made: {0}', read.refused))
-        if (read.plan) {
+        // Na última resposta, um episódio que repete um momento ainda serve: a pessoa muda o plano na mesa.
+        const again = read.plan && last && tries < 3 ? retold(read.plan, last, tries > 1) : []
+        if (read.plan && !again.length) {
           writeLog(`Director: plan with ${read.plan.shots.length} shots in ${tries} tries (${brain.label}).`)
           const tongue = SPOKEN[getLang()] ?? 'English'
           // Na conversa, a pessoa aprova o roteiro lendo estas linhas. Sem elas no idioma dela, o roteiro serve do mesmo jeito.
           if (chat && foreignStory(read.plan, tongue)) read.plan = withStory(await askBrain(brain, storySystem(tongue), storyPrompt(read.plan, tongue), { max: Math.max(700, read.plan.shots.length * 90), job }), read.plan, tongue)
-          const made = keepSaved({ ...read.plan, ...(Object.keys(readSet(set)).length ? { set: readSet(set) } : {}), ...(photo ? { product: seen || 'the product in the photo' } : {}) }, saved)
+          const own = keepSaved({ ...read.plan, ...(Object.keys(readSet(set)).length ? { set: readSet(set) } : {}), ...(photo ? { product: seen || 'the product in the photo' } : {}) }, picked)
+          const made = last ? asEpisode(own, last) : own
           if (!chat) return made
           // O que a cena precisa mostrar já vem com o roteiro que a pessoa aprova, com o mesmo modelo ainda na placa. Sem resposta, a
           // pergunta é feita de novo antes de desenhar.
@@ -2621,7 +2641,7 @@ action(
           writeLog(`Director: no valid plan: ${(read.errors ?? []).join(' ')}`)
           throw new Error(tr('The text model could not write this film. Try saying it another way.'))
         }
-        prompt = `${ask()}\nYour last answer had these problems, fix them: ${(read.errors ?? []).join(' ')}`
+        prompt = `${ask()}\nYour last answer had these problems, fix them: ${[...(read.errors ?? []), ...again].join(' ')}`
       }
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))
@@ -2673,7 +2693,7 @@ createAction(
       const refs = []
       // No Anime o lugar vai só escrito quando há gente: a imagem dele de referência prendia a câmera de frente (2026-12-23).
       const drawn = plan.studio === 'anime' && shot.cast.some(id => sheets[id])
-      for (const id of [...(last ? endCast(plan, shot).map(c => c.id) : shot.cast), ...(drawn ? [] : [shot.place])]) {
+      for (const id of [...(last ? endCast(plan, shot).map(c => c.id) : leftToRight(plan, shot)), ...(drawn ? [] : [shot.place])]) {
         if (!sheets[id]) continue
         const e = filmEntry(sheets[id], 'image')
         const crop = id === shot.place ? placeCrop(plan, n, e) : null
@@ -2817,6 +2837,8 @@ action(
     const needs = clip ? [] : input?.end === true ? (shot.needs ?? []).filter(x => shot.cast.some(id => x.startsWith(plan.cast.find(c => c.id === id)?.name ?? '\0'))) : (shot.needs ?? [])
     if (!cast.length && !place && !photo && !gone && !needs.length && (clip || !(shot.cast.length || nobodyIn(shot, plan)))) return null
     let faults = 0
+    // Muda quem está na cena, onde ela é ou o que precisa aparecer (graveShots em director.mjs).
+    let grave = false
     /** @type {import('./engine/director.mjs').Flaw[]} */
     let flaws = []
     // Resposta que não dá para ler não é "sem defeito": o que passou fica como não conferido.
@@ -2825,10 +2847,13 @@ action(
     try {
       /** @type {{ ok: boolean, why: string, place?: boolean, product?: boolean, gone?: boolean, sense?: boolean } | null} */
       let read = null
+      // O motivo guardado é o do primeiro erro, menos quando ele é leve e este é grave: é o grave que faz o Cue parar.
+      const tells = (/** @type {boolean} */ serious) => read?.ok !== false || (serious && !grave)
       if (!clip && (shot.cast.length || nobodyIn(shot, plan))) {
         const drawn = readFlawsCheck(await askBrain(sharp, checkFlawsSystem, checkFlawsPrompt, { images: [{ ...seen, mp: 1 }], max: 120, job }), plan, shot)
         flaws = drawn ?? []
         faults += flaws.length
+        grave ||= flaws.includes('people')
         if (drawn) read = { ok: !flaws.length, why: '' }
         else blind = true
       }
@@ -2837,7 +2862,8 @@ action(
         const missing = readSenseCheck(await askBrain(sharp, checkSenseSystem, checkSensePrompt(needs), { images: [{ ...seen, mp: 1 }], max: 160, job }), needs)
         if (missing?.length) faults += missing.length
         blind ||= !missing
-        if (missing && read?.ok !== false) read = missing.length ? { ok: false, why: missing.join('; ').slice(0, 160), sense: true } : (read ?? { ok: true, why: '' })
+        if (missing && tells(missing.length > 0)) read = missing.length ? { ok: false, why: missing.join('; ').slice(0, 160), sense: true } : (read ?? { ok: true, why: '' })
+        grave ||= !!missing?.length
       }
       if (usual && gone) {
         const look = async (/** @type {number} */ frame) => readStaysCheck(await askBrain(usual, checkStaysSystem, checkStaysPrompt, { images: [{ ...seen, frame }], max: 80, job }))
@@ -2855,7 +2881,8 @@ action(
         const item = readProductCheck(await askBrain(usual, checkProductSystem, checkProductPrompt, { images: [{ file: photo.image, folder: 'input', mp: 0.5 }, seen], max: 120, job }))
         if (item && !item.ok) faults++
         blind ||= !item
-        if (item && read?.ok !== false) read = item.ok ? item : { ...item, product: true }
+        if (item && tells(!item.ok)) read = item.ok ? item : { ...item, product: true }
+        grave ||= item?.ok === false
       }
       // Num quadro, tudo é conferido mesmo depois do primeiro erro: entre os desenhos reprovados fica o que errou menos.
       if (cast.length) {
@@ -2863,16 +2890,18 @@ action(
         const who = readShotCheck(await askBrain(sharp, checkShotSystem, checkShotPrompt(plan, { ...shot, cast }), { images, max: 240, job }), shot.size)
         if (who && !who.ok) faults++
         blind ||= !who
-        if (who && read?.ok !== false) read = who
+        if (who && tells(!!who.grave)) read = who
+        grave ||= !!who?.grave
       }
       if (place && (!clip || read?.ok !== false)) {
         const where = readPlaceCheck(await askBrain(sharp, checkPlaceSystem, checkPlacePrompt(place), { images: [{ file: filmEntry(sheets[place.id], 'image').file, mp: 0.5 }, seen], max: 120, job }))
         if (where && !where.ok) faults++
         blind ||= !where
-        if (where && read?.ok !== false) read = where.ok ? (read ?? where) : { ...where, place: true }
+        if (where && tells(!where.ok)) read = where.ok ? (read ?? where) : { ...where, place: true }
+        grave ||= where?.ok === false
       }
       writeLog(`Director: shot ${n + 1} ${clip ? 'video' : 'frame'} checked: ${read ? (read.ok ? (blind ? 'ok, with an answer nobody could read' : 'ok') : `off (${flaws.length ? `${flaws.join(', ')}` : ''}${read.place ? 'place: ' : read.product ? 'product: ' : read.gone ? 'nobody at the end: ' : read.sense ? 'missing: ' : ''}${read.why})`) : 'unread'} (${sharp.label}).`)
-      return read && { ...read, faults, flaws, unsure: read.ok && blind }
+      return read && { ...read, faults, grave, flaws, unsure: read.ok && blind }
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))
       throw err

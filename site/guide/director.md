@@ -191,6 +191,15 @@ Medium shots and close-ups with only this person also use the face in the photo,
 Choose a photo that fits the story: the actions in the script do not change with it. **Remove the photo** stops using it and keeps the text, so edit the profile if you want someone else.
 
 The photo stays on your computer, in the input folder of your [data folder](/guide/data), also after you remove it from the character, because another film or element may use it. It goes into a backup, like the rest of your films. A shot filmed by a [paid model](/guide/paid-models) sends its first frame, and for some models the character sheet, which show the person as drawn.
+## A series
+
+A short drama can go on. On the desk, open the film panel (click the total in the timeline) and click **Next episode**, at any step of the film. The creation bar opens with *Episode 2, after "the title"*:
+
+- Write what happens next, or leave the idea empty and the script decides.
+- The new script knows what happened in the episodes before, up to the last six, and starts where the last one ended.
+- The characters and places that come back keep their description, profile, voice and picture, so the cast step only draws who is new. The look, the camera and the light stay too. Pick another **Look** or **Camera and light** for the episode and its places are drawn again.
+
+The **✕** next to the episode starts a new story instead. Each episode is a film of its own on the Studio page. The local text model writes the story: read it before making the cast, and change what does not follow.
 
 ## My elements
 

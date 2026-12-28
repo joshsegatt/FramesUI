@@ -174,6 +174,7 @@ export function AppPanel({ app, images, onImage, format, setFormat, seconds, set
                 {tr('Choose image')}
               </FileButton>
             )}
+            {c.note && <small>{c.note}</small>}
           </div>
         ))}
 
@@ -195,7 +196,7 @@ export function AppPanel({ app, images, onImage, format, setFormat, seconds, set
                 {tr('Choose video')}
               </FileButton>
             )}
-            {c.max && <small>{tr('This workflow uses the first {0} seconds.', c.max)}</small>}
+            {(c.note || c.max) && <small>{c.note ?? tr('This workflow uses the first {0} seconds.', c.max!)}</small>}
           </div>
         ))}
 

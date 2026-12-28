@@ -2605,7 +2605,7 @@ export function App() {
                 onChange={e => (editOpen ? setEditText : setPrompt)(e.target.value)}
                 onKeyDown={onPromptKey}
                 placeholder={
-                  editOpen && letterMode ? tr('How the text looks (optional): neon sign, chalk on a blackboard, carved in wood') : editOpen ? tr('Say what to change: remove the bicycle, change the jacket to red') : anyLanguage
+                  editOpen && letterMode ? tr('How the text looks (optional): neon sign, chalk on a blackboard, carved in wood') : editOpen ? tr('Say what to change: remove the bicycle, change the jacket to red') : appActive && app?.controls.find(c => c.kind === 'text')?.note ? app.controls.find(c => c.kind === 'text')!.note : anyLanguage
                     ? idle ? (isVideo ? tr('Describe the scene: {0}', idea()) : tr('Describe the image: {0}', idea())) : isVideo ? tr('Describe the scene and the camera movement: a fox running through the snow') : tr('Describe the image: a lighthouse on a cliff at sunset')
                     : isVideo ? 'Describe the scene and camera motion in English: a fox running through snow, slow tracking shot' : 'Describe the image in English: a lighthouse on a cliff at sunset'
                 }

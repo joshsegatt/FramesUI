@@ -145,7 +145,7 @@ export interface AppInfo {
   missing: string[]
   /** O que a licença dos modelos limita (inglês, para traduzir na tela), ou null. */
   note: string | null
-  controls: { id: string; kind: 'text' | 'negative' | 'image' | 'video' | 'format' | 'duration' | 'seed'; label: string; value: unknown; min?: number; max?: number }[]
+  controls: { id: string; kind: 'text' | 'negative' | 'image' | 'video' | 'format' | 'duration' | 'seed'; label: string; value: unknown; min?: number; max?: number; note?: string }[]
 }
 
 /** O que o Modo App manda para gerar. images: id do controle -> imagem ou vídeo novo (bytes) ou de uma geração anterior (name). */
@@ -610,7 +610,7 @@ export interface FilmDoc {
   odd: (string | null)[]
   clips: (string | null)[]
   /** Os desenhos feitos de cada plano (takesOf em director.mjs). */
-  takes?: { file: string; odd: string | null }[][]
+  takes?: import('../engine/director.mjs').Take[][]
   /** O vídeo de cada plano que saiu do lugar (o arquivo): o plano que continua dele ganha quadro novo. */
   strayed?: (string | null)[]
   /** O pedido pago que cada plano espera (cloud): o vídeo chega depois, até com o app fechado no meio. */
@@ -630,6 +630,8 @@ export interface FilmDoc {
   song?: FilmSong | null
   seed: number
   at?: number
+  /** Drama curto: o número deste episódio e o que aconteceu nos de antes; nenhum é o primeiro. */
+  episode?: import('../engine/series.mjs').Episode
   /** O elemento salvo de cada personagem ou lugar deste filme (id do filme -> id do elemento). */
   elements?: Record<string, string>
 }
@@ -895,7 +897,7 @@ declare global {
   carouselCheck(input: { cover: string; slides: string[]; look?: string }): Promise<{ file: string; same: boolean; why: string }[] | null>
   /** Modo Diretor: o roteiro do modelo local (src/engine/director.mjs). */
   /** elements: os escolhidos com @ (só o id conta: o resto vem do arquivo). */
-  directorPlan(input: { idea: string; format: FilmFormat; seconds: number; elements?: { id: string }[]; studio?: StudioKind; product?: string; song?: FilmSong; tempo?: Tempo; set?: FilmSet; chat?: boolean }): Promise<FilmPlan>
+  directorPlan(input: { idea: string; format: FilmFormat; seconds: number; elements?: { id: string }[]; studio?: StudioKind; product?: string; song?: FilmSong; tempo?: Tempo; set?: FilmSet; chat?: boolean; before?: { plan: FilmPlan; episode: import('../engine/series.mjs').Episode } }): Promise<FilmPlan>
   /** O modelo de vídeo do studio: o tamanho e quantos arquivos faltam. */
   directorNeeds(input: { studio: StudioKind }): Promise<{ template: string; size: number; missing: number; better?: boolean } | null>
   directorSound(): Promise<{ template: string; size: number; missing: number; fits: boolean } | null>
@@ -907,7 +909,7 @@ declare global {
   directorChange(input: { plan: FilmPlan; piece: FilmPiece; words: string }): Promise<{ said: string; shot?: Partial<FilmShot>; member?: Partial<Pick<FilmMember, 'look' | 'traits'>>; film?: FilmChange; ask?: undefined; other?: undefined } | { ask: string; said?: undefined; shot?: undefined; member?: undefined; film?: undefined; other?: undefined } | { other: true; ask?: undefined; said?: undefined; shot?: undefined; member?: undefined; film?: undefined }>
   directorPerson(input: { bytes: Uint8Array; member: { look: string }; consent: boolean }): Promise<Required<Pick<FilmMember, 'photo' | 'look' | 'traits'>>>
   directorSense(input: { plan: FilmPlan }): Promise<{ needs: string[][] | null; thing?: FilmPlan['thing'] } | null>
-  directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; end?: boolean; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean; sense?: boolean; faults: number; unsure: boolean; flaws: ('people' | 'hand' | 'weapon' | 'loose')[] } | null>
+  directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; end?: boolean; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean; sense?: boolean; faults: number; grave: boolean; unsure: boolean; flaws: ('people' | 'hand' | 'weapon' | 'loose')[] } | null>
   directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; end?: string; song?: FilmSong | null; seed?: number }): Promise<Entry>
   directorFilm(run: string, input: { film: string; title: string; clips: string[]; studio?: StudioKind; song?: FilmSong | null; cut?: { plan: FilmPlan; calm?: boolean; sound?: FilmSoundWay; music?: boolean; take?: number; captions?: CaptionLayer[] } }): Promise<Entry>
   /** Filma um plano num modelo pago; volta quando o pedido foi aceito. cost: o preço que a pessoa viu, o teto. */
