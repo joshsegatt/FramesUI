@@ -119,7 +119,8 @@ export function fromArgs(names, values) {
  *   handler: (input: any, ctx: CallContext) => unknown }} ActionDef
  * ui: só a janela chama (abre diálogo do Windows, área de transferência, pasta no Explorer)
  * job: o pedido em andamento (run e english do handleCreate), para as ações que geram
- * @typedef {{ origin?: Origin, job?: unknown, confirm?: (def: Omit<ActionDef, 'handler'>, input: unknown) => Promise<boolean> | boolean }} CallContext
+ * progress: avisa o agente do andamento, para a ação que não passa pela fila
+ * @typedef {{ origin?: Origin, job?: unknown, progress?: (text: string) => void, confirm?: (def: Omit<ActionDef, 'handler'>, input: unknown) => Promise<boolean> | boolean }} CallContext
  */
 
 const NAME = /^[a-z]+\.[a-z]+(-[a-z]+)*$/

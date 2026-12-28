@@ -3,14 +3,17 @@
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_TEMPLATE, KLEIN_MODEL, KLEIN_VAE } from '../src/engine/edit.mjs'
 import { enginePaths, ENGINES } from '../src/engine/install.mjs'
 import { templateModels } from '../src/engine/templates.mjs'
+
+const templatesDir = (/** @type {string} */ engine) => path.join(engine, '.venv', process.platform === 'win32' ? 'Lib' : 'lib/python3.13', 'site-packages', 'comfyui_workflow_templates_json', 'templates')
 
 export function fakeHome() {
   const home = mkdtempSync(path.join(os.tmpdir(), 'framesui-smoke-'))
   const { engine, python, data, marker } = enginePaths(home, 'frames')
   const { tag, versionFile } = ENGINES.frames
-  const lib = path.join(engine, '.venv', process.platform === 'win32' ? 'Lib' : 'lib/python3.13', 'site-packages', 'comfyui_workflow_templates_json', 'templates')
+  const lib = templatesDir(engine)
   for (const d of [path.dirname(python), lib, path.join(data, 'output'), path.join(data, 'input')]) mkdirSync(d, { recursive: true })
   copyFileSync(process.execPath, python)
   writeFileSync(path.join(engine, 'package.json'), '{"type":"commonjs"}') // o Node só aceita um main.py assim
@@ -45,4 +48,23 @@ export function fakeHome() {
   })
   writeFileSync(path.join(data, 'frames-history.json'), JSON.stringify(history))
   return { home, data, clean: () => rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }) }
+}
+
+/** O FLUX.2 Klein de mentira, que desenha os filmes: os dois fluxos de que o app tira os arquivos, e os arquivos vazios. @param {string} home */
+export function fakeKlein(home) {
+  const { engine, data } = enginePaths(home, 'frames')
+  const lib = templatesDir(engine)
+  const model = (/** @type {string} */ directory, /** @type {string} */ name) => ({ type: 'x', properties: { models: [{ name, directory, url: `https://huggingface.co/x/y/resolve/main/${name}` }] } })
+  const parts = { [EDIT_TEMPLATE]: [model('diffusion_models', KLEIN_MODEL), model('vae', KLEIN_VAE)], [EDIT_ENCODER_TEMPLATE]: [model('text_encoders', EDIT_ENCODERS[0])] }
+  const index = JSON.parse(readFileSync(path.join(lib, 'index.json'), 'utf8'))
+  for (const [name, nodes] of Object.entries(parts)) {
+    writeFileSync(path.join(lib, `${name}.json`), JSON.stringify({ nodes }))
+    index[0].templates.push({ name, title: name, description: 'x', tags: [], size: 1e9 })
+    for (const n of nodes) {
+      const { directory, name: file } = n.properties.models[0]
+      mkdirSync(path.join(data, 'models', directory), { recursive: true })
+      writeFileSync(path.join(data, 'models', directory, file), Buffer.concat([Buffer.from([2, 0, 0, 0, 0, 0, 0, 0]), Buffer.from('{}')]))
+    }
+  }
+  writeFileSync(path.join(lib, 'index.json'), JSON.stringify(index))
 }
