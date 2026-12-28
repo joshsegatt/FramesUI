@@ -40,7 +40,7 @@ test('só a foto guardada com autorização entra no filme, e ela segue no eleme
 test('a cabeça sai da foto sem a roupa, e caixa que não serve é recusada', () => {
   const photo = { width: 1000, height: 1500 }
   const c = /** @type {any} */ (readHead('{"head": [300, 100, 700, 400]}', photo))
-  assert.deepEqual(c, { x: 252, y: 105, width: 496, height: 509 })
+  assert.deepEqual(c, { x: 252, y: 105, width: 496, height: 441 })
   const edge = /** @type {any} */ (readHead('[0, 0, 1000, 700]', photo))
   assert.deepEqual([edge.x, edge.y, edge.width], [0, 0, 1000])
   for (const bad of ['', undefined, '{"head": null}', '[700, 100, 300, 400]', '[0, 0, 20, 20]', '[0, 0, 1200, 900]', '[0, 400, 1000, 500]']) assert.equal(readHead(bad, photo), null, String(bad))

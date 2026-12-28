@@ -59,7 +59,8 @@ export function readHead(answer, { width, height }) {
   const h = (y2 - y1) * height
   // Uma cabeça é mais ou menos quadrada, e pequena demais não mostra o rosto.
   if (!(w > 0 && h > 0) || w / h < 0.4 || w / h > 1.8 || Math.min(w, h) < 96) return null
+  // Embaixo, corta dentro da caixa: ela descia até a gola em 9 de 12 fotos, e a roupa da foto voltava no plano fechado (2026-12-28).
   const x = Math.max(0, Math.round(x1 * width - w * 0.12))
   const y = Math.max(0, Math.round(y1 * height - h * 0.1))
-  return { x, y, width: Math.min(width, Math.round(x2 * width + w * 0.12)) - x, height: Math.min(height, Math.round(y2 * height + h * 0.03)) - y }
+  return { x, y, width: Math.min(width, Math.round(x2 * width + w * 0.12)) - x, height: Math.min(height, Math.round(y2 * height - h * 0.12)) - y }
 }
