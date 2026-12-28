@@ -2100,7 +2100,6 @@
   "With cuts": "Com cortes",
   "Whole shots": "Planos inteiros",
   "The shots are joined exactly as they were filmed.": "Os planos são juntados exatamente como foram filmados.",
-  "Held drawings, impact frames, shake and sound effects. The film gets shorter than its shots.": "Desenhos segurados, quadros de impacto, tremida e efeitos sonoros. O filme fica mais curto que os planos.",
   "Cuts on the words, reactions over the voice and a hook at the end. The film gets shorter than its shots.": "Cortes na fala, reações por cima da voz e um gancho no fim. O filme fica mais curto que os planos.",
   "This version of the engine cannot edit yet, so the shots were only joined.": "Esta versão do motor ainda não monta com cortes, então os planos foram só juntados.",
   "Captions": "Legendas",
@@ -2377,5 +2376,17 @@
   "{0} with a beekeeper veil and gloves": "{0} com véu e luvas de apicultor",
   "{0} with a parachute": "{0} com paraquedas",
   "{0} with safety gear": "{0} com equipamento de segurança",
-  "Play the storyboard": "Ver o storyboard"
+  "Play the storyboard": "Ver o storyboard",
+  "Held drawings, impact frames and shake. The film gets shorter than its shots.": "Desenhos segurados, quadros de impacto e tremida. O filme fica mais curto que os planos.",
+  "Simple": "Simples",
+  "A model watches the film and makes its sound: rain, steps, blows and voices of the fight. About 7 minutes for every 11 seconds of film.": "Um modelo assiste ao filme e faz o som dele: chuva, passos, golpes e gritos da luta. Cerca de 7 minutos para cada 11 segundos de filme.",
+  "The same idea in 8 steps: about 3 minutes for every 11 seconds of film, with less detail.": "A mesma ideia em 8 passos: cerca de 3 minutos para cada 11 segundos de filme, com menos detalhe.",
+  "Short effects made by the app, with no model. Ready in seconds.": "Efeitos curtos feitos pelo app, sem modelo. Fica pronto em segundos.",
+  "Your computer can make real sound for this film, with models that are not on it yet ({0}).": "Seu computador pode fazer som de verdade para este filme, com modelos que ainda não estão nele ({0}).",
+  "Made for this film, turning on the biggest blow. A soundtrack you choose takes its place.": "Feita para este filme, com a virada no golpe maior. Uma trilha que você escolher entra no lugar dela.",
+  "Try another sound": "Tentar outro som",
+  "Download the sound models first, or choose the simple sound.": "Baixe primeiro os modelos de som, ou escolha o som simples.",
+  "The engine finished without returning the sound.": "O motor terminou sem devolver o som.",
+  "The sound model returned silence. Try another sound.": "O modelo de som devolveu silêncio. Tente outro som.",
+  "None chosen": "Nenhuma escolhida"
 }

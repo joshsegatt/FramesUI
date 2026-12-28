@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld('api', {
   filmCap: (/** @type {string} */ film, /** @type {number | null} */ cap) => ipcRenderer.invoke('frames:film-cap', film, cap),
   directorOrders: call('frames:director-orders'),
   directorNeeds: call('frames:director-needs'),
+  directorSound: call('frames:director-sound'),
   directorStill: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:director-still', run, input),
   directorChange: call('frames:director-change'),
   directorSense: call('frames:director-sense'),

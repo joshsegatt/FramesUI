@@ -2100,7 +2100,6 @@
   "With cuts": "Avec coupes",
   "Whole shots": "Plans entiers",
   "The shots are joined exactly as they were filmed.": "Les plans sont assemblés tels qu’ils ont été filmés.",
-  "Held drawings, impact frames, shake and sound effects. The film gets shorter than its shots.": "Dessins tenus, images d’impact, secousses et effets sonores. Le film est plus court que ses plans.",
   "Cuts on the words, reactions over the voice and a hook at the end. The film gets shorter than its shots.": "Coupes sur les mots, réactions sur la voix et un suspense à la fin. Le film est plus court que ses plans.",
   "This version of the engine cannot edit yet, so the shots were only joined.": "Cette version du moteur ne sait pas encore monter : les plans ont seulement été assemblés.",
   "Captions": "Sous-titres",
@@ -2377,5 +2376,17 @@
   "{0} with a beekeeper veil and gloves": "{0} avec un voile et des gants d’apiculteur",
   "{0} with a parachute": "{0} avec un parachute",
   "{0} with safety gear": "{0} avec un équipement de sécurité",
-  "Play the storyboard": "Voir le storyboard"
+  "Play the storyboard": "Voir le storyboard",
+  "Held drawings, impact frames and shake. The film gets shorter than its shots.": "Dessins tenus, images d’impact et secousses. Le film devient plus court que ses plans.",
+  "Simple": "Simple",
+  "A model watches the film and makes its sound: rain, steps, blows and voices of the fight. About 7 minutes for every 11 seconds of film.": "Un modèle regarde le film et crée son son : pluie, pas, coups et cris du combat. Environ 7 minutes pour 11 secondes de film.",
+  "The same idea in 8 steps: about 3 minutes for every 11 seconds of film, with less detail.": "La même idée en 8 étapes : environ 3 minutes pour 11 secondes de film, avec moins de détails.",
+  "Short effects made by the app, with no model. Ready in seconds.": "Effets courts créés par l’application, sans modèle. Prêt en quelques secondes.",
+  "Your computer can make real sound for this film, with models that are not on it yet ({0}).": "Votre ordinateur peut créer un vrai son pour ce film, avec des modèles qui n’y sont pas encore ({0}).",
+  "Made for this film, turning on the biggest blow. A soundtrack you choose takes its place.": "Faite pour ce film, avec la bascule sur le plus gros coup. Une bande-son que vous choisissez prend sa place.",
+  "Try another sound": "Essayer un autre son",
+  "Download the sound models first, or choose the simple sound.": "Téléchargez d’abord les modèles de son, ou choisissez le son simple.",
+  "The engine finished without returning the sound.": "Le moteur a terminé sans renvoyer le son.",
+  "The sound model returned silence. Try another sound.": "Le modèle de son a renvoyé du silence. Essayez un autre son.",
+  "None chosen": "Aucune choisie"
 }
