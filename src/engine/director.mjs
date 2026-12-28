@@ -602,18 +602,28 @@ export function markShot(doc, i, to) {
 }
 /**
  * Anota se um resultado ainda não foi conferido (sem modelo que vê, conferência que falhou, app fechado no meio): "não conferi" nunca passa por
- * "passou". @template {Marked & { unseen?: string[] }} D @param {D} doc @param {string} file @param {boolean} unseen @returns {D}
+ * "passou". Os que saíram do plano ficam na lista: a pessoa pode voltar a um desenho ou a uma versão de antes.
+ * @template {{ unseen?: string[] }} D @param {D} doc @param {string} file @param {boolean} unseen @returns {D}
  */
-export const withUnseen = (doc, file, unseen) => ({ ...doc, unseen: [...(doc.unseen ?? []).filter(f => f !== file && (doc.frames.includes(f) || doc.clips.includes(f))), ...(unseen ? [file] : [])] })
+export const withUnseen = (doc, file, unseen) => ({ ...doc, unseen: [...(doc.unseen ?? []).filter(f => f !== file), ...(unseen ? [file] : [])].slice(-300) })
+/**
+ * O aviso que é do quadro, e não do vídeo feito dele: `odd` guarda um só por plano, e o do quadro está com o desenho dele.
+ * @param {{ frames: (string | null)[], clips: (string | null)[], odd: (string | null)[], strayed?: (string | null)[], takes?: Take[][] }} doc @param {number} i @returns {string | null}
+ */
+export function frameOdd(doc, i) {
+  const take = takesOf(doc, i).find(t => t.file === doc.frames[i])
+  if (take) return take.odd
+  return doc.clips[i] && doc.strayed?.[i] === doc.clips[i] ? null : (doc.odd[i] ?? null)
+}
 /**
  * O que a conferência diz do plano que está valendo: 'bad' reprovado, 'unseen' não conferido, null passou ou a pessoa aprovou.
- * Aprovar o quadro não aprova o vídeo feito dele. @param {Marked & { odd: (string | null)[], strayed?: (string | null)[], unseen?: string[] }} doc @param {number} i @returns {'bad' | 'unseen' | null}
+ * Aprovar o quadro não aprova o vídeo feito dele. @param {Marked & { odd: (string | null)[], strayed?: (string | null)[], takes?: Take[][], unseen?: string[] }} doc @param {number} i @returns {'bad' | 'unseen' | null}
  */
 export function verdictOf(doc, i) {
   const [frame, clip] = [doc.frames[i], doc.clips[i]]
   if (clip && doc.marks?.[clip] === 'ok') return null
   const passed = !!frame && doc.marks?.[frame] === 'ok'
-  if (doc.odd[i] && (!passed || (!!clip && doc.strayed?.[i] === clip))) return 'bad'
+  if (doc.odd[i] && (!passed || (!!clip && doc.odd[i] !== frameOdd(doc, i)))) return 'bad'
   return [clip, passed ? null : frame].some(f => f && doc.unseen?.includes(f)) ? 'unseen' : null
 }
 /** Escolhido pela pessoa entre os já feitos: vale, mesmo recusado antes ou de uma folha de antes. @template {Marked} D @param {D} doc @param {number} i @returns {D} */

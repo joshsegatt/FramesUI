@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { CAMERAS, checkPlacePrompt, checkPlaceSystem, clipEndPrompt, DRIFT_NEGATIVE, LOOK_KEYS, LOOKS, readPlaceCheck, restyle, settingText, SIZES } from '../src/engine/director.mjs'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { unsafeScene } from '../src/engine/carousel.mjs'
-import { verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
+import { frameOdd, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
@@ -444,8 +444,16 @@ test('laudo: reprovado e não conferido aparecem, o aprovado pela pessoa não, e
   assert.equal(verdictOf({ ...shot, strayed: [null, 'v1', null, null] }, 1), 'bad')
   assert.equal(verdictOf(withUnseen(shot, 'v1', true), 1), 'unseen')
   assert.equal(verdictOf(markShot(withUnseen(shot, 'v1', true), 1, 'ok'), 1), null)
-  // A lista só guarda o que ainda está no filme.
-  assert.deepEqual(withUnseen({ ...some, frames: ['g0', 'f1', 'f2', 'f3'] }, 'g0', true).unseen, ['f2', 'g0'])
+  // Voltar a um desenho que ninguém conferiu: ele continua sem conferência.
+  const drawn = withUnseen(withTake(withUnseen(withTake(d, 0, { file: 'a', odd: null }), 'a', true), 0, { file: 'b', odd: null }), 'b', false)
+  assert.equal(verdictOf(drawn, 0), null)
+  assert.equal(verdictOf(withTake(drawn, 0, { file: 'a', odd: null }), 0), 'unseen')
+  // O aviso do vídeo não é do quadro: vale para uma versão de antes, e não fica no vídeo seguinte.
+  const old = { ...markShot(withTake(d, 0, { file: 'a', odd: null }), 0, 'ok'), clips: ['v1', null, null, null], odd: ['saiu do lugar', null, null, null], strayed: ['v2', null, null, null] }
+  assert.equal(verdictOf(old, 0), 'bad')
+  assert.equal(frameOdd(old, 0), null)
+  assert.equal(frameOdd({ ...old, takes: [[{ file: 'a', odd: 'gente a mais' }]] }, 0), 'gente a mais')
+  assert.equal(frameOdd({ ...old, takes: undefined, strayed: ['v1', null, null, null] }, 0), null)
 })
 
 test('quadro: cada plano no mesmo lugar usa outro pedaço da imagem dele, sempre dentro dela', () => {

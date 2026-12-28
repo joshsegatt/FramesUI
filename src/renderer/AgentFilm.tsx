@@ -9,7 +9,7 @@ import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersio
 import { changedIdea, filmIdea, stageFor, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
 import { num, tr, trn } from '../i18n.mjs'
 import { spent } from './AgentParts'
-import { docNow, filmRunner, filmStep, isStopped, loadFilm, newSeed, patch as patchFilm, putFilm, subscribe, watchOrders, type FilmDeps } from './film'
+import { checked, docNow, filmRunner, filmStep, isStopped, loadFilm, newSeed, patch as patchFilm, putFilm, subscribe, watchOrders, type FilmDeps } from './film'
 import { STUDIOS } from './Studio'
 import { StudioNeeds } from './StudioExtras'
 import { SIZE_NAMES } from './StudioKit'
@@ -157,6 +157,9 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
       if (error) return { error }
       if (filmed(d) <= filmed(before)) return 'back'
     }
+    // A conferência dos pagos corre à parte: sem esperar, o filme pronto diria que ninguém os conferiu.
+    await checked(id)
+    if (isStopped(id)) return 'stopped'
     // Já montado (a pessoa montou no Studio): não monta de novo.
     if (at()?.film) return 'ok'
     const film = await run.assemble(id)
