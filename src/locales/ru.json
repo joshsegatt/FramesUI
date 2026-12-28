@@ -2460,6 +2460,7 @@
   "Title": "Название",
   "Save the cover": "Сохранить обложку",
   "Look at these shots, each has a warning: {0}.": "Посмотрите эти планы, у каждого есть предупреждение: {0}.",
+  "I stopped before filming. These shots have a serious problem: {0}. Redo the frame, or film them as they are.": "Я остановился перед съёмкой. В этих планах серьёзная проблема: {0}. Переделайте кадр или снимайте как есть.",
   "These shots were not checked: {0}.": "Эти планы не проверены: {0}.",
   "This shot was not checked.": "Этот план не проверен.",
   "Must show: {0}": "Должно быть видно: {0}",

@@ -6,6 +6,7 @@ import { continues, keepVersion, markShot, pickVersion, reviewOf, takesOf, versi
 import { num, tr } from '../i18n.mjs'
 import { usd } from './cloudkit'
 import type { Entry, FilmDoc } from './frames.d.ts'
+import type { Take } from '../engine/director.mjs'
 import { Picker } from './StudioKit'
 
 type Src = (file: string | null | undefined) => string | null
@@ -58,7 +59,7 @@ export function HowMade({ history, files }: { history: Entry[]; files: { name: s
 }
 
 /** Outro desenho no lugar do de agora: o vídeo que havia fica guardado como versão. */
-export const putTake = (d: FilmDoc, i: number, t: { file: string; odd: string | null }) => withTake(d.clips[i] ? keepVersion(d, i) : d, i, t)
+export const putTake = (d: FilmDoc, i: number, t: Take) => withTake(d.clips[i] ? keepVersion(d, i) : d, i, t)
 
 /** O que há de um plano para comparar: as versões guardadas e os outros desenhos do quadro de agora. */
 export function othersOf(doc: FilmDoc, i: number, src: Src) {
