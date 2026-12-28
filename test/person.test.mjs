@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
 import { castText, keepSaved, personPhoto, readDirector, readElement } from '../src/engine/director.mjs'
 import { filmState } from '../src/engine/filmhost.mjs'
-import { unsafeTarget } from '../src/engine/mcp.mjs'
+import { createMcpServer, unsafeTarget } from '../src/engine/mcp.mjs'
+import { personHost } from '../src/engine/personhost.mjs'
 import { headIn, personPrompt, readHead, readPerson, showsFace, withHead } from '../src/engine/person.mjs'
 
 const SEEN = { people: 1, look: 'a retired pilot in his sixties', face: 'square face, gray beard', skin: 'light olive skin', eyes: 'dark brown almond eyes', hair: 'short gray hair', body: 'average build' }
@@ -70,4 +74,31 @@ test('um agente de fora sabe que há uma foto, mas não o nome dela, e não a us
   for (const input of [{ imageName: PHOTO }, { imageName: PHOTO.toUpperCase() }, { imageName: `${PHOTO}.` }, { refs: [{ imageName: PHOTO }] }, { guide: { imageName: PHOTO } }, { images: { 'image:1': { name: PHOTO } } }, { plan }])
     assert.match(String(unsafeTarget('image.generate', input)), /not available to agents/)
   assert.equal(unsafeTarget('image.generate', { prompt: 'a person in frames', imageName: 'frames_inicio_1.png', bytes: new Uint8Array(9) }), null)
+  // O nome curto que o Windows dá ao mesmo arquivo.
+  const longName = (/** @type {string} */ s) => (s.toUpperCase() === 'FRAMES~2.JPG' ? PHOTO : s)
+  for (const name of ['FRAMES~2.JPG', 'x/../frames~2.jpg', 'FRAMES~2.JPG [input]']) assert.match(String(unsafeTarget('image.generate', { imageName: name }, longName)), /not available/, name)
+  assert.equal(unsafeTarget('image.generate', { imageName: 'FRAMES~1.PNG', prompt: 'about ~2 meters' }, longName), null)
+})
+
+test('o nome da foto não volta ao agente, nem no pedido ao motor de uma folha nem num erro', async () => {
+  const named = withHead(PHOTO, { x: 1, y: 2, width: 300, height: 400 })
+  const reply = async (/** @type {() => any} */ run) => {
+    const extra = [{ name: 'graph', description: 'x', risk: /** @type {const} */ ('read'), inputSchema: { type: 'object' }, run }]
+    const mcp = createMcpServer({ defs: () => [], tips: {}, extra, call: async () => null, version: '1' })
+    return JSON.stringify(await mcp.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'graph', arguments: {} } }))
+  }
+  const seen = await reply(() => [{ type: 'text', text: JSON.stringify({ in: { image: named }, seed: 3 }) }])
+  assert.ok(!seen.includes('frames_pessoa') && !seen.includes('rosto') && seen.includes('photo of a person') && seen.includes('seed'), seen)
+  assert.doesNotMatch(await reply(() => { throw new Error(`missing ${PHOTO}`) }), /frames_pessoa/)
+})
+
+test('app fechado no meio da leitura: a foto que não virou personagem sai na abertura seguinte, e só ela', () => {
+  const inputDir = mkdtempSync(path.join(os.tmpdir(), 'pessoa-'))
+  try {
+    for (const f of [PHOTO, 'frames_pessoa_lendo_1_a.jpg', 'frames_inicio_1.png']) writeFileSync(path.join(inputDir, f), 'x')
+    personHost(/** @type {any} */ ({ inputDir, action: () => {} }))
+    assert.deepEqual(readdirSync(inputDir).sort(), ['frames_inicio_1.png', PHOTO])
+  } finally {
+    rmSync(inputDir, { recursive: true, force: true })
+  }
 })

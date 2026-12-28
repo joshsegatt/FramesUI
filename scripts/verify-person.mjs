@@ -25,6 +25,9 @@ writeFileSync(catalogFile, JSON.stringify(catalog))
 const SEEN = { people: 1, look: 'a tired diver in her sixties', face: 'long face, thin lips', skin: 'light olive skin', eyes: 'gray round eyes', hair: 'short white hair', body: 'slim build' }
 const answer = (/** @type {object} */ say) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([{ has: 'You are the casting director of a film', say: JSON.stringify(say) }, { has: 'You find the head of the person', say: '{"head": [300, 100, 700, 500]}' }]))
 const inputs = () => readdirSync(path.join(data, 'input')).filter(f => f.startsWith('frames_pessoa'))
+// Uma leitura que o app fechado deixou no meio: tem de sumir ao abrir (a primeira checagem conta zero fotos).
+mkdirSync(path.join(data, 'input'), { recursive: true })
+writeFileSync(path.join(data, 'input', 'frames_pessoa_lendo_1_a.jpg'), 'x')
 const photo = path.resolve('src/renderer/assets/styles/editorial.jpg')
 const pic = 'smoke_0.jpg'
 const none = [null, null]

@@ -4,7 +4,7 @@
 // passam; baixar, apagar e mudar ajustes esperam a pessoa permitir na janela. Gerações entram na mesma fila da janela e aparecem nela.
 // O processo principal (main.mjs) entrega aqui o que é dele: a janela, o registro de ações, a fila e o histórico.
 import { randomUUID } from 'node:crypto'
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import nodeNet from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
@@ -110,6 +110,14 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
     const { graph: _, ...rest } = e
     return { ...rest, path: outputFile(e.file) }
   }
+  /** O nome inteiro de um arquivo da pasta de entrada chamado pelo nome curto do Windows. @param {string} short */
+  const longName = short => {
+    try {
+      return path.basename(realpathSync.native(path.join(data, 'input', short)))
+    } catch {
+      return short // não existe
+    }
+  }
   let agentRuns = 0
   /**
    * Chama uma ação para o agente: as que geram entram na fila da janela (e aparecem nela), avisam o andamento ao agente e param se
@@ -122,7 +130,7 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
       /** @type {import('./actions.mjs').CallContext} */
       const ctx = { origin: 'mcp', confirm: askWindow }
       // O alvo que a pessoa vê no cartão é o que a ação usa: nada de caminho escondido no nome (revisão de segurança).
-      const unsafe = unsafeTarget(name, input)
+      const unsafe = unsafeTarget(name, input, longName)
       if (unsafe) throw new ActionError('invalid', `Invalid input for ${name}: ${unsafe}`, [unsafe])
       if (!creates.has(name)) return await actions.call(name, input, { ...ctx, progress: opts?.progress })
       // Entrada errada não chega a aparecer na fila.

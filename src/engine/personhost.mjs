@@ -1,7 +1,7 @@
 // @ts-check
 // A foto de uma pessoa como personagem (person.mjs), o lado do app: guardar a foto na pasta de entrada do motor, só com a autorização de quem
 // aparece nela, e ler como a pessoa é. A foto fica neste PC.
-import { existsSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { tr } from '../i18n.mjs'
 import { anyObject, bool, bytes, obj } from './actions.mjs'
@@ -9,6 +9,9 @@ import { EYES } from './agent.mjs'
 import { imageSize } from './batch.mjs'
 import { PERSON_PREFIX, personPhoto } from './director.mjs'
 import { HEAD_PROMPT, headIn, headSystem, personPrompt, personSystem, readHead, readPerson, withHead } from './person.mjs'
+
+/** Começo do nome enquanto a foto é lida; aprovada, ela ganha o nome dela. */
+const READING = `${PERSON_PREFIX}_lendo`
 
 /**
  * Registra a ação e devolve a leitura da foto para a folha do personagem.
@@ -24,6 +27,14 @@ import { HEAD_PROMPT, headIn, headSystem, personPrompt, personSystem, readHead, 
  * }} deps
  */
 export function personHost({ inputDir, boot, agentBrain, askBrain, track, uploadImage, writeLog, action }) {
+  // O app fechou no meio de uma leitura: a foto que não virou personagem sai agora.
+  if (existsSync(inputDir))
+    for (const f of readdirSync(inputDir))
+      if (f.startsWith(`${READING}_`))
+        try {
+          rmSync(path.join(inputDir, f), { force: true })
+        } catch {} // presa por outro programa: fica para a próxima abertura
+
   action(
     'frames:director-person',
     {
@@ -39,7 +50,7 @@ export function personHost({ inputDir, boot, agentBrain, askBrain, track, upload
       await boot()
       const eyes = await agentBrain(EYES)
       if (!eyes?.sees) throw new Error(tr('Reading a photo needs a text model that sees images. Download one in Settings, Performance.'))
-      const file = await uploadImage(photo, PERSON_PREFIX)
+      const file = await uploadImage(photo, READING)
       const job = track('director:person')
       let kept = false
       try {
@@ -50,7 +61,7 @@ export function personHost({ inputDir, boot, agentBrain, askBrain, track, upload
           const size = imageSize(readFileSync(path.join(inputDir, path.basename(file))))
           const head = size && readHead(await askBrain(eyes, headSystem, HEAD_PROMPT, { images: [{ file, folder: 'input', mp: 1 }], max: 80, job }), size)
           if (!head) continue
-          const photo = withHead(path.basename(file), head)
+          const photo = withHead(path.basename(file).replace(READING, PERSON_PREFIX), head)
           renameSync(path.join(inputDir, path.basename(file)), path.join(inputDir, photo))
           writeLog(`Director: a photo became a character in ${tries} tries (${eyes.label}).`)
           kept = true
