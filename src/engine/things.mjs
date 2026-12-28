@@ -136,5 +136,10 @@ export async function findThing(plan, ask) {
 /** A ação dá ao objeto uma cor que a descrição não tem: a pessoa mudou este plano, e vale o que ela escreveu. @param {Thing} thing @param {string} action */
 const recolored = (thing, action) => colorsOf(thing, action).some(c => !new RegExp(`\\b${c}\\b`, 'i').test(thing.look))
 
+/** Nas costas de alguém só se vê o lado de trás: a marca ("a light cream pickguard") punha o violão na frente do corpo (4 de 4 quadros). */
+const ON_BACK = /\b(?:on|over|across) (?:his|her|their|its|the) back\b/i
+/** @param {Thing} thing @param {string} action */
+const seen = (thing, action) => (ON_BACK.test(action) ? thing.look.split(' with ')[0] : thing.look)
+
 /** A frase no pedido do quadro, só no plano em que ele aparece. @param {ThingPlan} plan @param {string} action */
-export const thingText = (plan, action) => (plan.thing?.look && shows(plan.thing, action) && !recolored(plan.thing, action) ? `The ${plan.thing.name}, the same one in every shot of the film: ${plan.thing.look}.` : '')
+export const thingText = (plan, action) => (plan.thing?.look && shows(plan.thing, action) && !recolored(plan.thing, action) ? `The ${plan.thing.name}, the same one in every shot of the film: ${seen(plan.thing, action)}.` : '')

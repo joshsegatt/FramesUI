@@ -68,6 +68,10 @@ test('o quadro ganha a descrição só no plano em que o objeto aparece; sem ele
   // Rosto fechado não ganha a descrição, que abriria a câmera; o detalhe e a mão ganham.
   const at = (/** @type {any} */ change) => frameText(plan, { ...plan.shots[1], ...change }, true).includes(BUS.look)
   assert.deepEqual([at({ size: 'close' }), at({ size: 'close', action: 'Her hand touches the bus' }), at({ size: 'extreme_close' })], [false, true, true])
+  // Nas costas, a marca fica de fora: ela é do lado que não se vê.
+  const guitar = { ...plan, thing: { name: 'guitar', look: 'a dark brown acoustic guitar with a light cream pickguard' } }
+  assert.match(thingText(guitar, 'Marcus walks out with the guitar on his back'), /film: a dark brown acoustic guitar\.$/)
+  assert.match(thingText(guitar, 'Marcus steps back and lifts the guitar'), /pickguard\.$/)
   // A cor que a pessoa escreveu neste plano vence a da descrição.
   assert.equal(thingText(plan, 'A bright red bus arrives'), '')
   assert.notEqual(thingText(plan, 'A green bus arrives beside a red car'), '')
