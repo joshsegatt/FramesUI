@@ -391,7 +391,6 @@ function animeCut(plan, facts, edit, o) {
       const c = faceOf(f)
       hear('glint', now() + 0.1, 0.5, 0.16)
       step({ from: pose, to: pose, n: 12, zoom: [1, 1.05], at: c, lines: 0.25 })
-      // Um instante sem som antes do golpe pesa mais que o próprio som.
       step({ from: pose, to: pose, n: 3, zoom: [1.05, 1.05], at: c })
     } else if (s.fx === 'strike') {
       const c = contactOf(f)
@@ -446,7 +445,27 @@ function animeCut(plan, facts, edit, o) {
     edit.steps[edit.steps.length - 1] = { ...tail, to: cut, n: tail.n - close }
     edit.steps.push({ ...tail, from: cut, n: close, fade: 'out', ...(z ? { zoom: [z[1], z[1]] } : {}) })
   }
+  hush(edit)
+  // O vento de fundo continua no silêncio: sem som nenhum, pareceria defeito.
   edit.effects.push({ kind: 'wind', at: 0, seconds: now(), gain: 0.035 })
+}
+
+/** Segundos de silêncio antes do maior golpe. */
+const HUSH = 0.16
+/** Tudo se cala um instante antes do maior golpe do filme (no empate, o último): é o que faz o impacto pesar. @param {Edit} edit */
+function hush(edit) {
+  const hits = edit.effects.filter(e => e.kind === 'hit')
+  const top = Math.max(...hits.map(e => e.gain))
+  const hit = hits.findLast(e => e.gain === top)
+  if (!hit || hit.at < 0.6) return
+  const [from, to] = [r3(hit.at - HUSH), hit.at]
+  const over = (/** @type {{ at: number, seconds: number }} */ s) => s.at < to && s.at + s.seconds > from
+  // A corrida do golpe chega inteira, só que antes; o resto termina onde o silêncio começa.
+  edit.effects = edit.effects
+    .map(e => (!over(e) ? e : e.kind === 'whoosh' ? { ...e, at: r3(Math.max(0, from - e.seconds)) } : { ...e, seconds: r3(from - e.at) }))
+    .filter(e => e.seconds >= 0.05)
+  // O som gravado no vídeo volta depois do golpe, no ponto em que estaria.
+  edit.sounds = edit.sounds.flatMap(s => (!over(s) ? [s] : [{ ...s, seconds: r3(from - s.at) }, { ...s, at: to, from: r3(s.from + to - s.at), seconds: r3(s.at + s.seconds - to) }].filter(p => p.seconds >= 0.05)))
 }
 
 /** Onde começa o pedaço de um plano em que mais coisa se mexe. @param {ShotFacts} f @param {number} from @param {number} to @param {number} seconds */

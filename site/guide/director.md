@@ -61,7 +61,7 @@ In **Anime** and **Short drama** the film is edited, not only joined. FramesUI m
 | **Exchange of blows** | Up to three blows in a row, each from a side |
 | **Aftermath** | Slow and quiet, with the weight of the blow |
 
-The script picks the moments when your idea is a fight, and you can change them: the shots stay, only the film is assembled again. The sound effects are made by FramesUI, not taken from recordings.
+The script picks the moments when your idea is a fight, and you can change them: the shots stay, only the film is assembled again. The sound effects are made by FramesUI, not taken from recordings. Just before the biggest blow of the film everything but a faint wind goes quiet for an instant, so the hit lands harder. Your own music keeps playing.
 
 An impact frame is a quick black and white flash, at most one per second. **No flashes** keeps the pause and the shake without it: use it when people sensitive to flashing lights may watch.
 

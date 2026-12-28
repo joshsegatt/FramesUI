@@ -160,6 +160,30 @@ test('anime: o golpe cai no quadro em que mais coisa se mexe, com impacto, pausa
   assert.ok(edit.effects.some(e => e.kind === 'hit' && Math.abs(e.at - at) < 0.002))
 })
 
+test('anime: tudo se cala um instante antes do maior golpe, e só dele', () => {
+  const cases = [
+    [anime({ fx: 'charge' }, { fx: 'strike' }, { fx: 'aftermath' }), [facts(3), facts(3, { hit: 40 }), facts(3)]],
+    [anime({ fx: 'charge' }, { fx: 'strike' }, { fx: 'aftermath' }), [facts(3), { ...facts(3, { hit: 40 }), contact: 40 }, facts(3)]],
+    [anime({ fx: 'strike' }, { fx: 'clash' }, { fx: 'strike' }, {}), [facts(3, { hit: 40 }), facts(3, { hit: 30 }), facts(3, { hit: 40 }), facts(2)]],
+    [anime({}, { fx: 'clash' }), [facts(2), facts(3, { hit: 30 })]],
+  ]
+  for (const [plan, f] of /** @type {[any, any[]][]} */ (cases)) {
+    const edit = cutFilm(plan, f)
+    sound(edit, f)
+    const hits = edit.effects.filter(e => e.kind === 'hit')
+    const big = /** @type {any} */ (hits.findLast(e => e.gain === Math.max(...hits.map(h => h.gain))))
+    const heard = [...edit.effects.filter(e => !(e.kind === 'wind' && e.at === 0)), ...edit.sounds]
+    const inside = (/** @type {number} */ at) => heard.filter(e => e.at < at - 0.001 && e.at + e.seconds > at - 0.158)
+    assert.deepEqual(inside(big.at), [], 'nada soa antes do golpe')
+    for (const h of hits) if (h !== big && plan.shots[0].fx === 'strike') assert.ok(inside(h.at).length, 'os outros golpes ficam como eram')
+    assert.ok(edit.effects.some(e => e.kind === 'wind' && e.at === 0 && e.seconds > big.at), 'o vento de fundo continua')
+  }
+  // O som do próprio vídeo que atravessa o golpe volta no ponto certo.
+  const f = [facts(3), { ...facts(3, { hit: 40 }), contact: 40 }, facts(3)]
+  for (const s of cutFilm(anime({}, { fx: 'strike' }, {}), f).sounds) assert.ok(s.seconds >= 0.05)
+  assert.ok(!cutFilm(anime({}, {}), [facts(2), facts(2)]).effects.some(e => e.kind === 'hit'))
+})
+
 test('anime: nunca mais de um clarão por segundo, e "sem clarões" tira todos sem tirar os golpes', () => {
   const list = Array.from({ length: 8 }, () => ({ fx: 'clash' }))
   const f = list.map(() => {
