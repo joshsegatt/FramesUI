@@ -173,8 +173,11 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const known = useMemo(() => new Set(history.map(e => e.file)), [history])
   useEffect(() => {
     if (doc) return
-    window.api.films().then(setSaved, () => {})
+    const list = () => void window.api.films().then(setSaved, () => {})
+    list()
     window.api.elements().then(setElements, () => {})
+    // Um agente de fora escreveu um filme com a entrada do Studio aberta.
+    return window.api.onFilmNew(list)
   }, [doc])
 
   const waiting = doc?.orders?.filter(o => !!o).join() ?? ''

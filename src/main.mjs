@@ -53,6 +53,7 @@ import { EXPAND_ANCHORS, EXPAND_FORMATS, expandPlan, expandPrompt } from './engi
 import { CAROUSEL_VIDEO, VIDEO_SECONDS, videoFormat, videoText, withOverlay, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_PANORAMA, MAX_SLIDES, MIN_SLIDES, PANORAMA_FILL, panoramaPrompt, readCarousel, readCheck, slidePrompt, unsafeScene } from './engine/carousel.mjs'
 import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-templates.mjs'
 import { changePrompt, changeSystem, readChange } from './engine/filmchange.mjs'
+import { filmHost } from './engine/filmhost.mjs'
 import { checkSensePrompt, checkSenseSystem, readSense, readSenseCheck, sensePrompt, senseSystem } from './engine/sense.mjs'
 import { comesBack, readThing, thingPrompt, thingSystem } from './engine/things.mjs'
 import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, finishStill, polishText, castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, nobodyIn, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
@@ -4141,6 +4142,9 @@ action('frames:reveal', { name: 'history.reveal', description: 'Show a result in
 
 // Pasta de resultados (src/engine/libraryhost.mjs).
 const { libraryRoot, saveCopy } = libraryHost({ getWin: () => win, writeLog, readSettings, writeSettings, readHistory, writeHistory, outputFile, action })
+
+// Filmes do Studio para agentes de fora (src/engine/filmhost.mjs).
+filmHost({ filmsDir, filmFile, readHistory, send, writeLog, action })
 
 // Kit da marca, documentos e exportar do Carrossel (src/engine/carouselhost.mjs).
 carouselHost({ data, getWin: () => win, libraryRoot, readHistory, outputFile, action })

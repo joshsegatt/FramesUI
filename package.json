@@ -47,6 +47,7 @@
     "verify:studios": "vite build && node scripts/verify-studios.mjs",
     "verify:crew": "vite build && node scripts/verify-crew.mjs",
     "verify:budget": "vite build && node scripts/verify-budget.mjs",
+    "verify:film-agent": "vite build && node scripts/verify-film-agent.mjs",
     "verify:gate": "vite build && node scripts/verify-gate.mjs",
     "verify:account": "vite build && node scripts/verify-account.mjs",
     "verify:cloud": "vite build && node scripts/verify-cloud.mjs",

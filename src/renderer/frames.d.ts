@@ -897,6 +897,7 @@ declare global {
   films(): Promise<FilmDoc[]>
   filmSave(input: { doc: FilmDoc }): Promise<void>
   filmDelete(input: { id: string }): Promise<void>
+  onFilmNew(fn: () => void): () => void
   elements(): Promise<FilmElement[]>
   elementSave(input: { element: Omit<FilmElement, 'id'> & { id?: string } }): Promise<FilmElement>
   elementDelete(input: { id: string }): Promise<void>

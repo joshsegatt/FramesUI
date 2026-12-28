@@ -106,13 +106,7 @@ const isKnown = (file: string | null | undefined, history: Entry[]) => {
   return true
 }
 
-/** Em que etapa o filme está (o recusado e o velho contam como por fazer): 0 elenco, 1 storyboard, 2 vídeos, 3 montagem; film: já montado. */
-export function filmStep(doc: FilmDoc, has: (file: string | null | undefined) => boolean) {
-  const cast = [...doc.plan.cast, ...doc.plan.places].every(m => has(doc.sheets[m.id]))
-  const frames = doc.plan.shots.every((_, i) => continues(doc.plan, i) || (has(doc.frames[i]) && !frameDue(doc, i)))
-  const clips = doc.clips.every((c, i) => has(c) && !clipDue(doc, i))
-  return { cast, frames, clips, film: has(doc.film), step: !cast ? 0 : !frames ? 1 : !clips ? 2 : 3 }
-}
+export { filmStep } from '../engine/director.mjs'
 
 // Filmes que a pessoa mandou parar, e os pedidos de cada um que estão na fila.
 const stops = new Set<string>()
