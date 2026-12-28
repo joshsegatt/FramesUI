@@ -69,18 +69,21 @@ const HEARD = {
   strike: 'one huge deep explosive impact with heavy bass, then falling debris',
   aftermath: 'everything goes quiet and only the place is heard',
 }
-/** O que o lugar faz ouvir o tempo todo. @type {[RegExp, string][]} */
+/**
+ * O que o lugar faz ouvir o tempo todo. A palavra começa onde a busca começa: solta, "window" punha vento, "remembers" punha fogo e
+ * "driver" punha rio. @type {[RegExp, string][]}
+ */
 const AMBIENT = [
-  [/\brain|downpour|storm/i, 'pouring rain'],
+  [/\b(?:rain(?!bow)|downpour|(?:thunder)?storm(?!ing))/i, 'pouring rain'],
   [/thunder|lightning|\bstorm/i, 'distant rolling thunder'],
-  [/fire|flame|torch|burning|lava|ember/i, 'crackling fire'],
-  [/wind|desert|dune|mountain|rooftop|cliff|snow/i, 'gusts of wind'],
-  [/\bsea\b|ocean|beach|waves|shore/i, 'waves breaking'],
-  [/river|waterfall|stream/i, 'running water'],
-  [/forest|jungle|woods|garden|meadow/i, 'leaves and distant birds'],
-  [/city|street|alley|traffic|downtown/i, 'the low hum of a city'],
-  [/crowd|stadium|arena|market/i, 'a distant crowd'],
-  [/factory|machine|reactor|spaceship|engine|laboratory/i, 'the deep hum of machines'],
+  [/\b(?:fire(?!d\b)|\w*fires?\b|flam(?:e|ing)|torch|burning|lava\b|embers?\b)/i, 'crackling fire'],
+  [/\b(?:(?:whirl)?wind(?:s|y|swept|blown|storms?)?\b|desert|dune|mountain|rooftop|cliff|snow|(?:sand|dust)storm)/i, 'gusts of wind'],
+  [/\b(?:seas?|oceans?|beach(?:es|front|side)?|waves|(?:sea)?shores?(?:lines?)?|oceanfront)\b/i, 'waves breaking'],
+  [/\b(?:river|waterfall|streams?\b(?! down))/i, 'running water'],
+  [/\b(?:(?:rain)?forest|jungle|woods|garden|meadow)/i, 'leaves and distant birds'],
+  [/\b(?:(?:mega)?city|street|alley|traffic|downtown)/i, 'the low hum of a city'],
+  [/\b(?:crowd|stadium|arena|(?:super)?market(?:s|places?)?\b)/i, 'a distant crowd'],
+  [/\b(?:factory|machine|reactor|spaceship|engines?\b|laboratory)/i, 'the deep hum of machines'],
 ]
 export const NO_SOUND = 'music, melody, singing, speech, talking, narrator, silence, muffled, low quality, distorted, hiss, static, 8-bit, video game beep'
 

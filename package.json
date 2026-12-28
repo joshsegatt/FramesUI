@@ -1,6 +1,6 @@
 {
   "name": "frames",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "description": "FramesUI: desktop app for AI image and video generation on your own computer",
   "license": "GPL-3.0-only",
   "homepage": "https://framesui.org",
@@ -75,7 +75,9 @@
     "eval:things": "node scripts/eval-things.mjs",
     "eval:sense": "node scripts/eval-sense.mjs",
     "eval:cinema-sound": "node scripts/eval-cinema-sound.mjs",
+    "eval:refs": "node scripts/eval-refs.mjs",
     "eval:side": "node scripts/eval-side.mjs",
+    "eval:sides": "node scripts/eval-sides.mjs",
     "verify:director": "node scripts/verify-director.mjs",
     "icons": "electron scripts/build-icons.mjs",
     "dist": "vite build && electron-builder --win --publish never",
