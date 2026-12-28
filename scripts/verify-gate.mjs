@@ -163,7 +163,7 @@ try {
   const beat = (await js('(clearInterval(window.__watch), window.__seen)')).filter((/** @type {any} */ x, /** @type {number} */ i) => i || x.n)
   fail(beat.map((/** @type {any} */ x) => x.n).join() === '1,2,3,' && Math.abs(beat[3].t - beat[0].t - 12) < 0.15 && [1, 2].every(k => Math.abs(beat[k].t - beat[k - 1].t - 4) < 0.15), `O ritmo do storyboard: ${JSON.stringify(beat)}`)
   await click('.board-play')
-  await sleep(1000)
+  await sleep(1500) // o relógio corta para baixo: com 1 s cravado, às vezes ainda marcava 0:00
   await click('.board-play')
   await waitFor('parado', `!document.querySelector('.board-film').dataset.playing && /^0:01 /.test(document.querySelector('.board-clock').textContent)`, 3)
   fail(await js(`document.querySelector('.board-film em')?.textContent === '1' && !!document.querySelector('.board-film img')`), 'Pausado, o quadro da vez fica na tela')
