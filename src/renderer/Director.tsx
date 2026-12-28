@@ -37,6 +37,7 @@ import { TEMPO_KEYS } from '../engine/set.mjs'
 import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, TEMPO_NAMES, useCrew } from './StudioSet'
 import { lineSeconds, songAt, studioOf } from '../engine/studios.mjs'
 import { STORIES, storySeconds, storyText } from '../engine/stories.mjs'
+import { FilmFiles } from './StudioExport'
 import { ProductChip, SongChip, StudioNeeds, type Product } from './StudioExtras'
 import { useFromTop } from './scroll'
 import { filmRunner, filmStep, mk, newSeed, patch, setAt, setWork, shelf, subscribe, watchOrders, workNow, type Waits } from './film'
@@ -1006,6 +1007,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   {tr('Watch the premiere')}
                 </button>
               )}
+              {filmDone && <FilmFiles key={doc.id} doc={doc} entry={history.find(e => e.file === doc.film)} src={src} onError={setError} />}
               <Chip
                 thumb={<Thumb src={lookOf(plan.look) ? lookArt(lookOf(plan.look)!) : undefined} />}
                 label={tr('Look')}
@@ -1042,7 +1044,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 disabled={busy}
                 warn={kind === 'clip' && doc.clips.some((c, i) => has(c) && plan.shots[i].sings) ? tr('The shots where someone sings will be filmed again.') : undefined}
               />
-              {(kind === 'anime' || kind === 'drama') && <CutPanel studio={kind} value={doc.cut ?? {}} onPick={cut => change(d => ({ ...d, cut, film: undefined, uncut: undefined }))} disabled={busy} uncut={doc.uncut} />}
+              {(kind === 'anime' || kind === 'drama') && <CutPanel studio={kind} value={doc.cut ?? {}} onPick={cut => change(d => ({ ...d, cut, film: undefined, uncut: undefined }))} disabled={busy} uncut={doc.uncut} picture={src(doc.frames.find(f => src(f))) ?? undefined} tall={doc.format === '9:16'} words={plan.shots.find(s => s.line?.text)?.line?.text ?? plan.title} />}
               {kind === 'ad' && (
                 <>
                   <ProductChip value={doc.product ? { name: doc.product, title: tr('Change photo'), url: inputSrc(doc.product) } : null} onPick={p => (URL.revokeObjectURL(p.url), change(d => withProduct(d, { file: p.name })))} onError={setError} disabled={busy} />

@@ -148,6 +148,31 @@ function joinMarks(list) {
 /** As legendas do filme, na ordem em que a tela as desenha: uma camada por pedaço. @param {FilmPlan} plan @returns {{ shot: number, text: string }[]} */
 export const captionsOf = plan => (plan.studio === 'drama' ? plan.shots.flatMap((s, shot) => captionChunks(s.line?.text ?? '').map(text => ({ shot, text }))) : [])
 
+/** Quando cada legenda aparece no filme montado, em segundos. @param {Edit} edit @param {{ text: string }[]} texts os pedaços, na ordem das camadas */
+export const captionTimes = (edit, texts) => edit.captions.map(c => ({ from: r3(c.from / edit.fps), to: r3(c.to / edit.fps), text: texts[c.layer].text }))
+
+const stamp = (/** @type {number} */ s) => {
+  const ms = Math.round(s * 1000)
+  const two = (/** @type {number} */ n) => String(n).padStart(2, '0')
+  return `${two(Math.floor(ms / 3600000))}:${two(Math.floor(ms / 60000) % 60)}:${two(Math.floor(ms / 1000) % 60)},${String(ms % 1000).padStart(3, '0')}`
+}
+/** As legendas no formato .srt, o que o YouTube e os editores de vídeo abrem. @param {{ from: number, to: number, text: string }[]} list */
+export const srt = list => list.map((c, i) => `${i + 1}\r\n${stamp(c.from)} --> ${stamp(c.to)}\r\n${c.text}\r\n`).join('\r\n')
+
+/**
+ * O plano que dá a melhor capa: o golpe na luta; no resto, um rosto de perto, de quem fala ou sente algo, e já no fim da história.
+ * -1: nenhum plano tem quadro. @param {FilmPlan} plan @param {(string | null | undefined)[]} frames
+ */
+export function coverShot(plan, frames) {
+  const score = plan.shots.map((s, i) =>
+    frames[i]
+      ? (s.fx === 'strike' || s.fx === 'clash' ? 4 : 0) + (s.product || s.cast.length ? 2 : 0) + (s.size === 'close' || s.size === 'extreme_close' ? 2 : s.size === 'medium' ? 1 : 0) + (s.line || s.sings ? 0.5 : 0) + (Object.keys(s.feel ?? {}).length ? 0.5 : 0) + i / plan.shots.length
+      : -1,
+  )
+  const top = Math.max(-1, ...score)
+  return top < 0 ? -1 : score.indexOf(top)
+}
+
 /**
  * Uma legenda em uma linha ou em duas do mesmo tamanho, quebrando entre palavras. @param {string} text @param {(t: string) => number} measure @param {number} room
  * @returns {string[]}

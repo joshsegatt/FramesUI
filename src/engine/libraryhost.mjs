@@ -1,12 +1,14 @@
 // @ts-check
 // Pasta de resultados da pessoa, o lado do app (library.mjs, Ajustes > Onde salvar): onde fica, salvar automaticamente, separar por mês,
 // trocar de pasta, salvar um resultado e organizar os antigos. O processo principal (main.mjs) entrega aqui o histórico e os ajustes.
-import { copyFileSync, existsSync, linkSync, mkdirSync } from 'node:fs'
+import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { app, dialog, shell } from 'electron'
 import { inEnglish, tr } from '../i18n.mjs'
-import { bool, obj, str } from './actions.mjs'
+import { bool, bytes, obj, oneOf, str } from './actions.mjs'
+import { withAiMark } from './carousel.mjs'
 import { freeName, libraryPath } from './library.mjs'
+import { srt } from './montage.mjs'
 
 /** @typedef {import('./history.mjs').Entry} Entry */
 
@@ -75,6 +77,26 @@ export function libraryHost({ getWin, writeLog, readSettings, writeSettings, rea
     const to = saveCopy(entry)
     if (!to) throw new Error(tr('Could not save in the results folder. Choose another folder in Settings.'))
     noteSaved(new Map([[entry.file, to]]))
+    return to
+  })
+  // A legenda (.srt) e a capa de um filme do Studio, com o nome dele e ao lado da cópia dele. Nunca por cima de outro arquivo; igual, não repete.
+  action('frames:film-file', { name: 'library.film-file', description: 'Save the captions or the cover of a finished film next to it in the results folder.', risk: 'create', ui: true, args: ['...'], input: obj({ film: str(300), kind: oneOf(['captions', 'cover']), image: bytes }, ['film', 'kind']) }, ({ film, kind, image }) => {
+    const entry = readHistory().find(e => e.file === path.basename(String(film)))
+    if (!entry || entry.kind !== 'video') throw new Error(tr('That video is no longer in the history.'))
+    const cover = kind === 'cover'
+    if (cover ? !(image?.[0] === 0xff && image[1] === 0xd8) : !entry.captions?.length) throw new Error(tr('Invalid request.'))
+    const data = Buffer.from(cover ? withAiMark(new Uint8Array(image)) : srt(entry.captions ?? []))
+    const near = entry.saved && existsSync(entry.saved) ? entry.saved : libraryPath(libraryRoot(), entry, { names: kindNames(), byMonth: readSettings().byMonth })
+    const to = freeName(`${near.slice(0, near.length - path.extname(near).length)}${cover ? '.jpg' : '.srt'}`, p => existsSync(p) && !readFileSync(p).equals(data))
+    try {
+      mkdirSync(path.dirname(to), { recursive: true })
+      writeFileSync(to, data)
+    } catch (err) {
+      writeLog(`Library: could not save a film file: ${inEnglish(err instanceof Error ? err.message : String(err))}`)
+      throw new Error(tr('Could not save in the results folder. Choose another folder in Settings.'))
+    }
+    // As provas usam uma pasta à parte: nenhuma janela do Explorer aberta por elas.
+    if (!process.env.FRAMES_TEST_LIBRARY) shell.showItemInFolder(to)
     return to
   })
   // Os resultados de antes (ou feitos com o salvar automático desligado) vão para a pasta de uma vez.

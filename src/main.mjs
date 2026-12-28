@@ -61,7 +61,7 @@ import { carryLight, LIGHT_FROM, LIGHT_NAMES, relightPrompt } from './engine/rel
 import { BRAIN_INFO, brainGraph, EYES, REPLY_LANGS } from './engine/agent.mjs'
 import { extraModelDirs } from './engine/models.mjs'
 import { frameOf, framePrompt, encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
-import { cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts } from './engine/montage.mjs'
+import { captionsOf, captionTimes, cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts } from './engine/montage.mjs'
 import { canEdit, framesNodes, withFramesCrop } from './engine/framesnodes.mjs'
 import os from 'node:os'
 import { randomUUID } from 'node:crypto'
@@ -3902,15 +3902,19 @@ async function editFilm(input, clips, audio, run, signal) {
   const facts = measured.map((f, i) => (Number.isInteger(clips[i].contact) && Number(clips[i].contact) < f.frames - 1 ? { ...f, contact: Number(clips[i].contact) } : f))
   /** @type {{ shot: number, text: string, png: Uint8Array }[]} */
   const captions = input.cut.captions ?? []
+  // Sem legenda na imagem, os tempos são calculados do mesmo jeito: é deles que sai o arquivo .srt.
+  const texts = captions.length ? captions : captionsOf(plan)
   const wanted = Math.max(0, Number(input.song?.start) || 0)
   const whole = Number(input.song?.length) || 0
   const edit = cutFilm(plan, facts, {
     calm: !!input.cut.calm,
-    captions,
+    captions: texts,
     seed: files.reduce((n, f) => (n * 31 + [...f].reduce((a, c) => a + c.charCodeAt(0), 0)) >>> 0, 7),
     // O começo recua até a música dar para o filme inteiro, como na montagem simples.
     music: audio ? seconds => (whole ? Math.min(wanted, Math.max(0, whole - seconds)) : wanted) : null,
   })
+  const said = captionTimes(edit, texts)
+  if (!captions.length) edit.captions = []
   /** @type {string[]} */
   const layers = []
   try {
@@ -3920,7 +3924,7 @@ async function editFilm(input, clips, audio, run, signal) {
     const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
     if (!video) throw new Error(tr('The engine finished without returning the video.'))
     /** @type {Entry} */
-    const entry = { kind: 'video', file: video.filename, prompt: String(input.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: edit.width, height: edit.height, duration: Math.round(editSeconds(edit) * 10) / 10, model: [...new Set(clips.map(e => e.model))].join(' + '), seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40), cuts: cutsIn(edit) }
+    const entry = { kind: 'video', file: video.filename, prompt: String(input.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: edit.width, height: edit.height, duration: Math.round(editSeconds(edit) * 10) / 10, model: [...new Set(clips.map(e => e.model))].join(' + '), seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40), cuts: cutsIn(edit), ...(said.length ? { captions: said } : {}) }
     addHistory([entry])
     return entry
   } finally {

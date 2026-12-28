@@ -97,6 +97,8 @@ export interface Entry {
   director?: string
   /** Filme montado com os cortes do studio: quantos ele tem. */
   cuts?: number
+  /** As falas do filme montado e quando cada pedaço é dito, em segundos (o .srt). */
+  captions?: { from: number; to: number; text: string }[]
   /** Golpe do Anime: o quadro do vídeo em que ele acerta. */
   contact?: number
   shot?: number
@@ -544,10 +546,12 @@ export type FilmVersion = import('../engine/director.mjs').Version
 /** A peça do filme de que se fala no quadro. */
 export type FilmPiece = import('../engine/filmchange.mjs').Piece
 export type Fx = import('../engine/montage.mjs').Fx
-/** Como o filme é montado (Anime e Drama curto): plain junta os planos como saíram; captions false tira as legendas; calm tira os clarões. */
+export type CaptionStyle = 'outline' | 'box' | 'yellow'
+/** Como o filme é montado (Anime e Drama curto): plain junta os planos como saíram; captions false tira as legendas; captionStyle é o desenho delas; calm tira os clarões. */
 export interface FilmCut {
   plain?: boolean
   captions?: boolean
+  captionStyle?: CaptionStyle
   calm?: boolean
 }
 export type Angle = import('../engine/set.mjs').Angle
@@ -831,6 +835,8 @@ declare global {
   libraryPick(): Promise<string | null>
   libraryOpen(): Promise<void>
   saveResult(name: string): Promise<string>
+  /** Guarda a legenda (.srt) ou a capa de um filme ao lado dele, na pasta de resultados. Devolve onde ficou. */
+  filmFile(input: { film: string; kind: 'captions' | 'cover'; image?: Uint8Array }): Promise<string>
   saveAll(): Promise<number>
   agentChats(): Promise<{ memory: string[]; chats: AgentChatInfo[]; last: { id: string; turns: unknown[] } | null }>
   agentChat(input: { id: string }): Promise<{ id: string; turns: unknown[] } | null>
