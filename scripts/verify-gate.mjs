@@ -1,7 +1,7 @@
 // Prova de que o filme do Cue obedece à conferência, no app real e sem placa: motor de mentira (fake-home.mjs) que desenha e responde como
 // o modelo que vê, e OpenRouter de mentira. Três planos: o 1 passa, o 2 fica sem o motorista em todas as tentativas, e a resposta do 3 não
 // dá para ler. A fala do Cue, a pergunta do preço e a mesa têm de dizer isso; aprovar tira o aviso; sem modelo que vê, nada passa por
-// conferido; mudar o filme inteiro em palavras pergunta antes e volta ao elenco; e os 8 idiomas na janela mínima. Uso: npm run verify:gate.
+// conferido; mudar o filme inteiro em palavras pergunta antes e volta ao elenco; o roteiro reescrito leva as mudanças de antes; e os 8 idiomas na janela mínima. Uso: npm run verify:gate.
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import path from 'node:path'
@@ -59,6 +59,9 @@ const CHEST = { name: 'chest', look: 'a dark brown old oak chest with wide rusty
 const TAXI = { name: 'taxi', look: 'a small old taxi, faded yellow paint and a black roof' }
 const answers = (/** @type {string} */ sense) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([
   { has: 'You are the props master of a film', say: JSON.stringify({ thing: CHEST.name, kind: 'old oak chest', color: 'dark brown', mark: 'wide rusty iron bands' }) },
+  // Só responde se as duas mudanças de antes foram no pedido, na ordem, e a nova por último.
+  { has: 'later one wins:\\\\n- deixa todos os planos mais escuros\\\\n- o plano 2: no plano 2 ela entra na chuva\\\\nThe story', say: JSON.stringify({ ...written, title: 'Lembrou' }) },
+  { has: 'no plano 2 ela entra na chuva', say: '{"said": "Agora chove.", "change": {"action": "Ana climbs into the taxi in heavy rain"}}' },
   { has: 'todos os planos mais escuros', say: '{"said": "O filme fica bem mais escuro.", "change": {"look": "near-black shadows, one dim lamp", "light": "blinds", "places": {"p1": "a street at night, one street lamp"}}}' },
   { has: 'o filme inteiro mais curto', say: '{"other": true}' },
   { has: SENSE, say: sense },
@@ -334,6 +337,29 @@ try {
   fail(dark.sheets.c1 !== pic && dark.sheets.p1 !== pic && !dark.film && [...dark.frames, ...dark.clips].every((/** @type {any} */ x) => !x), `Depois do sim: ${JSON.stringify([dark.sheets, dark.frames, dark.clips, dark.film])}`)
   await sleep(600)
   await app.shot('243-filme-inteiro-elenco')
+  app.close()
+  await sleep(3000)
+
+  // Duas mudanças no papel, a janela recarregada e o roteiro de novo: o pedido ao modelo leva as duas.
+  start({ shots: film('x').plan.shots, stage: 'script' })
+  app = await launch()
+  await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
+  await setLang('pt-BR')
+  await agent()
+  await say('deixa todos os planos mais escuros')
+  await waitFor('no papel, sem perguntar', `${LAST}.dataset.state === 'ready' && /bem mais escuro/.test(${LAST}.innerText) && !document.querySelector('[data-go=all]')`, 30)
+  await say('no plano 2 ela entra na chuva')
+  await waitFor('o plano 2 mudado', `${LAST}.dataset.state === 'ready' && /Agora chove/.test(${LAST}.innerText)`, 30)
+  await sleep(1500)
+  await setLang('pt-BR')
+  await agent()
+  await js(`[...document.querySelectorAll('.agent-turn button')].findLast(b => /Mudar o roteiro/.test(b.innerText)).click()`)
+  await say('muda o final')
+  await waitFor('o roteiro novo com as mudanças de antes', `window.api.films().then(l => l.find(f => f.id === 'laudo').plan.title === 'Lembrou')`, 60).catch(async e => { throw new Error(`${e.message}: ${await lastText()}`) })
+  await sleep(1500)
+  const kept = JSON.parse(readFileSync(path.join(data, 'frames-agent.json'), 'utf8')).chats[0].turns.at(-1).film.asked
+  fail(JSON.stringify(kept) === JSON.stringify(['deixa todos os planos mais escuros', 'o plano 2: no plano 2 ela entra na chuva', 'muda o final']), `O que ficou guardado: ${JSON.stringify(kept)}`)
+  await app.shot('244-roteiro-lembra')
   app.close()
   await sleep(3000)
   start()

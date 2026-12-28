@@ -121,14 +121,33 @@ export const filmIdea = (request, about, answers) =>
 
 /**
  * O roteiro de novo com uma mudança pedida em palavras. O modelo recebe a história de antes, senão "muda o final" viraria outro filme. O
- * pedido fica no fim, inteiro: é o que o modelo pequeno mais segue.
- * @param {string} idea @param {{ logline: string, shots: { beat: string, action: string }[] }} plan @param {string} change
+ * pedido fica no fim, inteiro: é o que o modelo pequeno mais segue. asked: o que ela já mudou antes, do mais velho ao mais novo. Vai junto
+ * porque as linhas da história não dizem a cor do cabelo nem a luz, e o roteiro novo as inventava outra vez; quando não cabe tudo no
+ * limite do pedido, sai o mais velho.
+ * @param {string} idea @param {{ logline: string, shots: { beat: string, action: string }[] }} plan @param {string} change @param {string[]} [asked]
  */
-export function changedIdea(idea, plan, change) {
+export function changedIdea(idea, plan, change, asked = []) {
   const want = `The person read the script and asks for this change: ${line(change, 500)}\nWrite the whole script again with that change; keep everything else of the story as it was.`
   const was = `The story of the script so far: ${line(plan.logline, 200)} ${plan.shots.map((s, i) => `${i + 1}. ${line(s.beat || s.action, 80)}`).join(' ')}`
-  return [idea.slice(0, Math.max(0, 1990 - want.length - was.length)), was, want].filter(Boolean).join('\n')
+  const head = 'Changes the person already asked for. Keep every one of them, in the characters, the look and the shots; when two disagree, the later one wins:'
+  // Pelo menos 300 letras ficam para a ideia do começo.
+  let room = 1990 - want.length - was.length - head.length - Math.min(idea.length, 300)
+  /** @type {string[]} */
+  const kept = []
+  for (const a of [...asked].reverse()) {
+    const said = `- ${line(a, 160)}`
+    if (said.length < 3) continue
+    if ((room -= said.length + 1) < 0) break
+    kept.unshift(said)
+  }
+  const told = kept.length ? [head, ...kept].join('\n') : ''
+  return [idea.slice(0, Math.max(0, 1985 - want.length - was.length - told.length)), told, was, want].filter(Boolean).join('\n')
 }
+
+/** A mudança fala de câmera ou de luz? Então o set escolhido antes não vale mais: o pedido novo vence. */
+const ABOUT_SET = /(?<!\p{L})(?:luz|luces|light(?:s|ing)?|lumi[eè]re|[eé]clairage|licht|beleuchtung|свет[а-я]*|освещ[а-я]*|lentes?|lens|objecti[fv]o?|objektiv|объектив[а-я]*|линз[а-я]*|c[âá]mara|c[âa]mera|cam[eé]ra|kamera|камер[а-я]*|dark(?:er)?|bright(?:er)?|escur[oa]s?|clar[oa]s?|oscur[oa]s?|sombre|clair|dunkler|heller|темн[а-я]*|светл[а-я]*)(?!\p{L})|光|照明|镜头|鏡頭|相机|レンズ|カメラ|明る|暗/iu
+/** @param {string} change */
+export const changesSet = change => ABOUT_SET.test(change)
 
 /**
  * O que a pessoa lê do roteiro para aprovar (a história e o momento de cada plano) não está no idioma dela? O Qwen escreve essas linhas em

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { LOOK_KEYS, MAX_FILM, MIN_FILM, restyle } from '../src/engine/director.mjs'
-import { changedIdea, CHAT_STUDIOS, filmAsk, filmIdea, filmSystem, foreignStory, maybeFilm, PLAIN_START, readFilmStart, stageFor, storyPrompt, withStory } from '../src/engine/filmchat.mjs'
+import { changedIdea, changesSet, CHAT_STUDIOS, filmAsk, filmIdea, filmSystem, foreignStory, maybeFilm, PLAIN_START, readFilmStart, stageFor, storyPrompt, withStory } from '../src/engine/filmchat.mjs'
 import { studioOf } from '../src/engine/studios.mjs'
 
 const { cases } = JSON.parse(readFileSync(new URL('./agent-evals/film-cases.json', import.meta.url), 'utf8'))
@@ -99,6 +99,27 @@ test('changedIdea: a mudança vai inteira no fim, com a história de antes, dent
   const short = changedIdea('Um farol.', { logline: 'Um faroleiro espera.', shots: [{ beat: '', action: 'he waits' }] }, 'mais triste')
   assert.ok(short.startsWith('Um farol.'))
   assert.match(short, /1\. he waits/)
+})
+
+test('changedIdea: o que a pessoa já mudou vai junto, e quando não cabe sai o mais velho', () => {
+  const plan = { logline: 'Ana corre.', shots: [{ beat: 'Ana corre', action: 'a' }, { beat: 'Ana para', action: 'b' }] }
+  const said = changedIdea('Uma corrida.', plan, 'muda o final', ['Ana: cabelo ruivo', ' ', 'de noite'])
+  assert.match(said, /Keep every one of them[^\n]*\n- Ana: cabelo ruivo\n- de noite\n/)
+  assert.ok(said.startsWith('Uma corrida.') && said.indexOf('de noite') < said.indexOf('muda o final'), 'o pedido novo é o último')
+  assert.equal(changedIdea('Uma corrida.', plan, 'muda o final', []), changedIdea('Uma corrida.', plan, 'muda o final'), 'sem mudança antes, o pedido é o de sempre')
+  assert.ok(!changedIdea('x', plan, 'y').includes('already asked'))
+  // Tudo no máximo: dentro do limite do pedido, com o mais novo guardado e a ideia ainda lá.
+  const shots = Array.from({ length: 8 }, () => ({ beat: 'b'.repeat(300), action: 'a' }))
+  const full = changedIdea('i'.repeat(2000), { logline: 'l'.repeat(400), shots }, 'c'.repeat(900), Array.from({ length: 12 }, (_, i) => `${i} ${'z'.repeat(400)}`))
+  assert.ok(full.length <= 2000, String(full.length))
+  assert.ok(full.startsWith('i'.repeat(200)))
+  const some = changedIdea('i'.repeat(2000), plan, 'novo', Array.from({ length: 12 }, (_, i) => `pedido ${i} ${'z'.repeat(400)}`))
+  assert.ok(some.length <= 2000 && some.includes('- pedido 11 ') && !some.includes('- pedido 0 '), 'o mais novo fica')
+})
+
+test('changesSet: falar de luz ou de câmera solta o set de antes; outra mudança, não', () => {
+  for (const w of ['deixa a luz mais suave', 'mais escuro', 'use a different lens', 'mach es heller', 'cámara en mano', 'другой свет', '光线更柔和', 'もっと明るく']) assert.equal(changesSet(w), true, w)
+  for (const w of ['muda o final', 'make her a woman', 'troca a bicicleta por um cavalo', 'add a dog', '結末を変えて', 'she declares her love']) assert.equal(changesSet(w), false, w)
 })
 
 test('a história no idioma da pessoa: só troca as linhas de leitura, e resposta torta não estraga o roteiro', () => {

@@ -6,7 +6,7 @@
 import { ArrowClockwiseIcon, CheckIcon, FilmSlateIcon, PencilSimpleIcon, SparkleIcon, StopIcon, WarningIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, MAX_FILM, pickVersion, refilm, verdictOf, versionsOf } from '../engine/director.mjs'
-import { changedIdea, filmIdea, stageFor, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
+import { changedIdea, changesSet, filmIdea, stageFor, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
 import { num, tr, trn } from '../i18n.mjs'
 import { spent } from './AgentParts'
 import { needsLine } from './needs'
@@ -39,9 +39,13 @@ export interface FilmTalk {
   changed?: boolean
   /** A mudança do filme inteiro que espera o sim: quase tudo é feito de novo. */
   all?: FilmChange
+  /** O que a pessoa já mudou em palavras, do mais velho ao mais novo: o roteiro reescrito não pode esquecer. */
+  asked?: string[]
 }
 type Making = 'cast' | 'board' | 'shoot'
 type Patch = (id: string, change: Partial<AgentTurn> | ((t: AgentTurn) => Partial<AgentTurn>)) => void
+/** Mais um pedido de mudança guardado (os últimos 12). */
+const noted = (film: FilmTalk, words: string): FilmTalk => ({ ...film, asked: [...(film.asked ?? []), words.replace(/\s+/g, ' ').trim().slice(0, 300)].slice(-12) })
 type End = 'ok' | 'stopped' | 'back' | { error: string }
 
 const NEXT = { script: 'cast', cast: 'board', board: 'shoot' } as const
@@ -110,11 +114,19 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
     patch(turn, { state: 'thinking', film: { ...film, stage: 'script' }, text: '', error: undefined, since: Date.now() })
     try {
       const base = filmIdea(film.request, film.about, film.questions.map((q, i) => ({ ask: q.ask, answer: film.answers[i] ?? '' })))
-      const plan = await window.api.directorPlan({ idea: change && before ? changedIdea(base, before.plan, change) : base, format: film.format, seconds: film.seconds, studio: film.kind, chat: true })
+      const again = change && before ? before.plan : null
+      const plan = await window.api.directorPlan({
+        idea: again ? changedIdea(base, again, change, film.asked) : base,
+        format: film.format,
+        seconds: film.seconds,
+        studio: film.kind,
+        chat: true,
+        ...(again?.set && !changesSet(change) ? { set: again.set } : {}),
+      })
       const none = () => plan.shots.map(() => null)
       const doc: FilmDoc = { id: before?.id ?? crypto.randomUUID().slice(0, 12), idea: film.request, format: film.format, seconds: film.seconds, plan, sheets: {}, frames: none(), odd: none(), clips: none(), seed: newSeed() }
       putFilm(doc)
-      const next: FilmTalk = { ...film, stage: 'script', id: doc.id }
+      const next: FilmTalk = { ...(again ? noted(film, change) : film), stage: 'script', id: doc.id }
       patch(turn, t => ({ state: 'ready', film: next, text: saying(next), ms: (t.ms ?? 0) + Date.now() - (t.since ?? Date.now()) }))
       if (auto) await make(turn, next, 'cast', true)
     } catch (err) {
@@ -188,7 +200,7 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
    * porque todo quadro sai dela. turn: a mensagem nova do Cue; film: o filme como a conversa o deixou.
    */
   async function change(turn: string, from: FilmTalk, piece: FilmPiece, words: string) {
-    const film: FilmTalk = { ...from, changed: true, all: undefined }
+    let film: FilmTalk = { ...from, changed: true, all: undefined }
     const id = film.id!
     const rest = (text: string, stage = film.stage) => patch(turn, t => ({ state: stage === 'done' ? 'done' : 'ready', film: { ...film, stage }, text, error: undefined, ...worked(t) }))
     const before = await loadFilm(id).catch(() => null)
@@ -217,8 +229,11 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
       if (Object.keys(before.sheets).length || [...before.frames, ...before.clips].some(Boolean)) return patch(turn, t => ({ state: 'ready', film: { ...film, all }, text: said, error: undefined, ...worked(t) }))
       // Só no papel ainda: nada se perde.
       patchFilm(id, d => refilm(d, all))
+      film = noted(film, words)
       return rest(said)
     }
+    // O nome da peça vai junto: "mais curto" sozinho não diz de quem.
+    if (words) film = noted(film, `${who}: ${words}`)
 
     if (piece.kind !== 'shot') {
       const uses = (d: FilmDoc, i: number) => d.plan.shots[i].place === piece.id || d.plan.shots[i].cast.includes(piece.id)
