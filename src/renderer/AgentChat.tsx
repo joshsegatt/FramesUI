@@ -31,7 +31,6 @@ import {
   FrameCornersIcon,
   GlobeHemisphereWestIcon,
   ImageSquareIcon,
-  NotePencilIcon,
   PencilSimpleIcon,
   PlayIcon,
   PlusIcon,
@@ -49,7 +48,7 @@ import {
   XIcon,
   type Icon,
 } from '@phosphor-icons/react'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react'
 import { CopyButton, Reply, spent, StepDetail, WorkLog } from './AgentParts'
 import { FilmCard, filmTalks, type FilmTalk } from './AgentFilm'
 import { docNow, loadFilm, mk, stopFilm, subscribe, workNow } from './film'

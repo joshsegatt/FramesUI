@@ -972,7 +972,6 @@ declare global {
       diagnostics(): Promise<string>
       updateState(): Promise<UpdateState | null>
       updateInstall(): Promise<void>
-      onLog(cb: (line: string) => void): Unsubscribe
       onRun(cb: (ev: RunEvent) => void): Unsubscribe
       onAgentRun(cb: (ev: { run: string; view: 'image' | 'video'; label: string }) => void): Unsubscribe
       onAgentDone(cb: (ev: { run: string; entries?: Entry[]; error?: string }) => void): Unsubscribe

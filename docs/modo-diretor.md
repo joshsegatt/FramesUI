@@ -94,7 +94,7 @@ Estimado: 20 a 60 minutos de placa para um filme de 6 a 10 planos. Medir.
 
 - **Beta**: entra com selo Beta, uma página que não é a do app: vídeo em tela cheia, fundo escuro, vocabulário de set,
   equipamento que imita objeto real, prévia de cada opção em vídeo curto, tempo (ou crédito) no botão antes de gerar.
-  Desenho pela skill `impeccable` (modo Experience), com DESIGN.md próprio.
+  Desenho próprio, com DESIGN.md próprio.
 
 ## Riscos legais (antes da nuvem)
 
@@ -116,7 +116,7 @@ Estimado: 20 a 60 minutos de placa para um filme de 6 a 10 planos. Medir.
 2. **Som**: TTS, boca, música, efeitos; linha do tempo leve (cortar, trocar ordem, transição, legenda).
 3. **API pela OpenRouter** (conta da própria pessoa): o mesmo Diretor com modelos de nuvem escolhidos por plano.
 4. **Créditos e Nuvem do FramesUI**: servidor, Stripe, livro-caixa, moderação, RunPod ou Modal. Mexe com dinheiro e
-   login: plano próprio e o sim do dono antes.
+   login: plano próprio antes.
 
 ## Decisões em aberto
 

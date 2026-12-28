@@ -93,20 +93,7 @@ class Fatal extends Error {}
 
 /** @typedef {{ at: number, end: number }} Span de at (inclusive) até end (exclusive) */
 
-/** sha256 de um arquivo, lido em blocos (o PyTorch tem centenas de MB). @param {string} file */
-export function sha256Of(file) {
-  const hash = createHash('sha256')
-  const buf = Buffer.alloc(8 * 2 ** 20)
-  const fd = openSync(file, 'r')
-  try {
-    for (let n; (n = readSync(fd, buf, 0, buf.length, null)) > 0; ) hash.update(buf.subarray(0, n))
-  } finally {
-    closeSync(fd)
-  }
-  return hash.digest('hex')
-}
-
-/** O mesmo sem travar o app: um modelo tem gigabytes. @param {string} file @param {AbortSignal} [signal] */
+/** sha256 de um arquivo, sem travar o app: um modelo tem gigabytes. @param {string} file @param {AbortSignal} [signal] */
 export async function hashFile(file, signal) {
   const hash = createHash('sha256')
   for await (const chunk of createReadStream(file, { highWaterMark: 4 * 2 ** 20, signal })) hash.update(chunk)

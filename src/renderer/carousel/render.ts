@@ -48,7 +48,7 @@ export const DISPLAY_SERIF = "'Instrument Serif', Georgia, 'Times New Roman', se
 export const HAND = "'Caveat', 'Segoe Print', cursive"
 export const MONO = "'JetBrains Mono', Consolas, monospace"
 /**
- * Cada tipografia, no jeito dos carrosséis que mais circulam (referências do dono, 2026-12-18): título grande, alinhado à esquerda,
+ * Cada tipografia, no jeito dos carrosséis que mais circulam (referências de 2026-12-18): título grande, alinhado à esquerda,
  * linhas juntas (lead) e letras um pouco mais próximas (track, em fração do tamanho); a condensada em maiúsculas. em: como sai a
  * palavra em destaque, na cor de destaque (color) ou na serifa itálica, também na cor de destaque (serif): a editorial mistura a
  * condensada com a itálica no mesmo título.

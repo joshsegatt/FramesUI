@@ -3,7 +3,7 @@
 import { CheckIcon, CopyIcon, RobotIcon, TerminalWindowIcon } from '@phosphor-icons/react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { msg, tr, trn } from '../i18n.mjs'
-import type { AgentActivity, AgentAsk, AgentsState } from './frames.d.ts'
+import type { AgentAsk, AgentsState } from './frames.d.ts'
 
 // Nome do produto: igual em todos os idiomas.
 const CLAUDE_CODE = 'Claude Code'
