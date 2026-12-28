@@ -638,7 +638,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     setTurns(all => [
       ...all.filter(t => t.state !== 'queued').map(t => (t.id === filmed.id && open ? { ...t, state: undefined } : t)),
       ...(words ? [{ id: crypto.randomUUID(), role: 'person' as const, text: words }] : []),
-      { id, role: 'agent' as const, text: '', request: words, film: filmed.film, state: 'missing' in to ? (filmed.film!.stage === 'done' ? 'done' : 'ready') : 'thinking', since: Date.now(), auto },
+      { id, role: 'agent' as const, text: '', request: words, film: { ...filmed.film!, all: undefined }, state: 'missing' in to ? (filmed.film!.stage === 'done' ? 'done' : 'ready') : 'thinking', since: Date.now(), auto },
       ...all.filter(t => t.state === 'queued' && t.id !== turn),
     ] as AgentTurn[])
     if ('missing' in to) return patch(id, { text: trn(film.plan.shots.length, 'This film has {0} shot. Which part should change?', 'This film has {0} shots. Which one should change?') })

@@ -280,6 +280,9 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
     /** O não: o filme fica como está, na parada em que estava. */
     keep(turn: AgentTurn) {
       const { all: _, ...film } = turn.film!
+      const now = docNow(film.id!)
+      // Com a pergunta aberta, a pessoa pode ter voltado a uma versão que nunca foi filmada.
+      if (film.stage === 'done' && now && filmed(now) < now.clips.length) return patch(turn.id, { state: 'stopped', film: { ...film, stage: 'shoot' }, text: tr('With this version, a shot still has to be filmed. Continue films only what is missing.'), error: undefined })
       patch(turn.id, { state: film.stage === 'done' ? 'done' : 'ready', film, text: tr('The film stays as it is.'), error: undefined })
     },
     change: (turn: string, film: FilmTalk, piece: FilmPiece, words: string) => once(turn, () => change(turn, film, piece, words)),
