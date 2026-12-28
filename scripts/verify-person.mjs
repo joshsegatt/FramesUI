@@ -95,9 +95,13 @@ try {
   await waitFor('o motivo', `/uma pessoa só/.test(document.querySelector('[role=alert]')?.innerText ?? '')`, 20)
   fail(!inputs().length && (await doc()).sheets.c1 === pic, `A foto recusada ficou: ${inputs()}`)
 
+  // Com a foto sendo lida, nenhuma folha pode ser pedida: ela sairia do personagem de antes.
   answer(SEEN)
+  await js(`(() => { window.provaFolha = []; const see = () => { if (document.querySelector('[data-person] [aria-busy=true]')) window.provaFolha.push([...document.querySelectorAll('[data-make]')].map(b => b.disabled)) }; new MutationObserver(see).observe(document.body, { subtree: true, attributes: true, childList: true }) })()`)
   await click('Usar esta foto')
   await waitFor('a foto no filme', `window.api.films().then(l => !!l.find(f => f.id === 'foto').plan.cast[0].photo)`, 20)
+  const during = await js('window.provaFolha')
+  fail(during.length && during.every((/** @type {boolean[]} */ l) => l.length && l.every(Boolean)), `Dava para fazer a folha durante a leitura: ${JSON.stringify(during)}`)
   const used = await doc()
   const { photo: name, look, traits } = used.plan.cast[0]
   fail(look === SEEN.look && traits.hair === SEEN.hair && traits.outfit === 'a black wetsuit' && !used.sheets.c1, `O personagem: ${JSON.stringify(used.plan.cast[0])}`)

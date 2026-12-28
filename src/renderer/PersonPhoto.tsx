@@ -3,11 +3,13 @@ import { useEffect, useState } from 'react'
 import { UserFocusIcon } from '@phosphor-icons/react'
 import { tr } from '../i18n.mjs'
 import { FileButton } from './FileButton'
+import { mk, setMaking } from './film'
 import type { FilmMember } from './frames.d.ts'
 import { inputSrc } from './Gallery'
 import { message } from './message'
 
 interface Props {
+  film: string
   member: FilmMember
   disabled: boolean
   /** O que a foto trouxe, ou photo: undefined ao tirar. */
@@ -15,7 +17,7 @@ interface Props {
   onError: (text: string) => void
 }
 
-export function PersonPhoto({ member, disabled, onChange, onError }: Props) {
+export function PersonPhoto({ film, member, disabled, onChange, onError }: Props) {
   const [picked, setPicked] = useState<{ file: File; url: string } | null>(null)
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -31,12 +33,16 @@ export function PersonPhoto({ member, disabled, onChange, onError }: Props) {
     if (!picked || busy) return
     onError('')
     setBusy(true)
+    // O filme inteiro espera: uma folha pedida agora sairia do personagem de antes e ficaria no lugar da nova.
+    const reading = [mk(film, `photo:${member.id}`)]
+    setMaking(reading, true)
     try {
       onChange(await window.api.directorPerson({ bytes: new Uint8Array(await picked.file.arrayBuffer()), member: { look: member.look }, consent }))
       setPicked(null)
     } catch (err) {
       onError(message(err))
     } finally {
+      setMaking(reading, false)
       setBusy(false)
     }
   }

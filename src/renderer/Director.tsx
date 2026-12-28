@@ -1020,7 +1020,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 <span>{member.kind === 'cast' ? tr('Who {0} is', member.name) : tr('How {0} looks', member.name)}</span>
                 <textarea value={member.look} onChange={e => editMember(member.kind, member.id, { look: e.target.value })} rows={member.kind === 'cast' ? 2 : 6} maxLength={600} disabled={busy} />
               </label>
-              {member.kind === 'cast' && <PersonPhoto key={`${doc.id}:${member.id}`} member={member} disabled={busy} onChange={c => editMember('cast', member.id, c)} onError={setError} />}
+              {member.kind === 'cast' && <PersonPhoto key={`${doc.id}:${member.id}`} film={doc.id} member={member} disabled={busy} onChange={c => editMember('cast', member.id, c)} onError={setError} />}
               {member.kind === 'cast' && (
                 <fieldset className="desk-traits" disabled={busy}>
                   <legend>{tr('Locked in every shot')}</legend>
@@ -1043,7 +1043,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
               )}
               <HowMade history={history} files={[{ name: tr('Picture'), file: doc.sheets[member.id] }]} />
               <div className="desk-actions">
-                <button className="btn small" onClick={() => void film.makeCast(doc.id, member.id)} disabled={busy}>
+                <button className="btn small" onClick={() => void film.makeCast(doc.id, member.id)} disabled={busy} data-make>
                   <ArrowClockwiseIcon size={14} />
                   {has(doc.sheets[member.id]) ? tr('Redo') : tr('Make')}
                 </button>
