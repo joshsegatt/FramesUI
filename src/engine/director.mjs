@@ -670,8 +670,12 @@ function keepOne(doc, i) {
   if (!doc.frames[i]) return doc
   const all = versionsOf(doc, i)
   const take = Math.max(...all.map(v => v.n)) + 1
-  // Cheio: sai a mais velha que a pessoa não aprovou; com todas aprovadas, a mais velha.
-  while (all.length >= MAX_VERSIONS) all.splice(Math.max(0, all.findIndex(v => doc.marks?.[v.clip ?? v.frame] !== 'ok')), 1)
+  // Cheio: sai a mais velha que a pessoa não aprovou; com todas aprovadas, a mais velha. Nunca a de agora, que é a que se guarda.
+  const old = all.filter(v => v.n !== (/** @type {any} */ (doc.plan.shots[i]).take ?? 1))
+  while (all.length >= MAX_VERSIONS) {
+    const out = old.find(v => doc.marks?.[v.clip ?? v.frame] !== 'ok') ?? old[0]
+    for (const list of [all, old]) list.splice(list.indexOf(out), 1)
+  }
   const next = { ...doc.plan.shots[i], versions: all, take }
   return { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((s, k) => (k === i ? next : s)) } }
 }

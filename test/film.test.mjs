@@ -59,4 +59,8 @@ test('cheio, sai a versão mais velha que a pessoa não aprovou', () => {
   for (let k = 2; k <= MAX_VERSIONS + 2; k++) d = { ...keepVersion(d, 0), clips: [`v${k}`, null] }
   const kept = versionsOf(d, 0).map(v => v.clip)
   assert.deepEqual([kept.length, kept[0], kept[1], kept.at(-1)], [MAX_VERSIONS, 'v1', 'v4', `v${MAX_VERSIONS + 2}`])
+  // Todas as guardadas aprovadas: a de agora fica mesmo assim.
+  let all = film({ clips: ['v1', null] })
+  for (let k = 2; k <= MAX_VERSIONS; k++) all = { ...keepVersion(markShot(all, 0, 'ok'), 0), clips: [`v${k}`, null] }
+  assert.deepEqual(versionsOf({ ...keepVersion(all, 0), clips: ['novo', null] }, 0).map(v => v.clip), ['v2', 'v3', 'v4', 'v5', 'v6', 'novo'])
 })
