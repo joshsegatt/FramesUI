@@ -76,7 +76,7 @@ spacing:
 
 ## Overview
 
-**Desenho de 2026-12-24 (dono: três referências, o rascunho em vídeo aprovado e "nenhuma página com o desenho antigo"): vale sobre tudo o que vem abaixo.**
+**Desenho de 2026-12-24 (nenhuma página com o desenho antigo): vale sobre tudo o que vem abaixo.**
 - A imagem manda. O Início é uma cena em vídeo com o assunto saindo da moldura; os cards são a arte inteira com o nome por cima, num degradê; o Histórico é uma parede na proporção de cada resultado, com o texto no mouse ou no foco.
 - A luz vem da imagem: no Início, a cena ilumina o fundo da página; no palco, o resultado ilumina o espaço atrás dele; nas outras páginas fica um resto dela, quente e parado, no alto.
 - Cinco superfícies quentes, com luz de 1 px em cima e sombra longa embaixo, sem fio cinza em volta. Fio de 3:1 (`field-edge`) só em campo de digitar ou de escolher; seletor é trilho com peça clara.
@@ -88,16 +88,16 @@ spacing:
 
 **O que segue é o registro dos desenhos anteriores, do mais novo para o mais antigo.**
 
-**Desenho de 2026-12-16 (dono, com páginas de referência e a folha de componentes): vale sobre tudo o que vem abaixo.**
+**Desenho de 2026-12-16 (com a folha de componentes): vale sobre tudo o que vem abaixo.**
 - Cores: fundo `#101114`, navegação `#16171B` (lateral e barra do topo), painel `#1C1E23`, divisória `#303239`, secundário `#ACB0BB`, texto `#F5F5F7`, ação `#FF802E`, sucesso `#79DFB4`. Sem degradê nas superfícies: painel liso com fio de 1px da divisória.
 - Fonte: Inter (variável, OFL, `assets/fonts/Inter-Variable.woff2`), em todo o texto da interface. A Geist fica só para o texto dos slides do Carrossel.
 - Medidas: botão principal de 42px, controles de 38 a 40px; título 30, seção 18, texto e navegação 14, metadados 12; espaços 4/8/12/16/24/32; raios 9/14/16; ícones de 18px com traço de 1,7.
 - Botão principal: laranja cheio com texto escuro (`#101114`) e o ícone de brilho ("Gerar imagem"); some a pílula branca. Secundário: fundo da navegação ou transparente com fio da divisória.
 - Moldura: a barra do topo cruza a janela, com a marca e o botão de recolher a lateral à esquerda. A lateral agrupa Início, Agente, Carrossel e Fluxos prontos; "Biblioteca" com Histórico, Favoritos, Modelos e Extensões; "Favoritos recentes"; Ajustes e o cartão da placa (nome, ponto de estado, memória de vídeo e barra) no pé. Acabou o rodapé de estado.
 - Aba Imagem: painel "Configuração" (Básico/Avançado, Modelo, "+ Comparar modelos", Proporção em teclas com o laranja na escolhida, Resolução, Quantidade, Estilo, Traduzir prompt, "Abrir no editor de fluxo"); "+ Referência" no campo de texto; "Estilos" com imagem larga e o nome embaixo.
-- O Agente se chama Cue. O mascote (2026-12-25, aprovado pelo dono) é uma televisãozinha de vidro âmbar com aro de ouro: o corpo é filmado no Blender e o rosto é desenhado ao vivo. Nos carregamentos grandes ele **vira** a barra: os pés somem, a cauda de vidro sai das costas e enche, sem perder a cara. Nunca um personagem parado em cima de uma barra comum. Na instalação do motor (2026-12-26, aprovado pelo dono) a tela é cinema: uma cena do app se forma do ruído, o número fica atrás da pessoa, e no fim a cena vira a moldura do Início.
+- O Agente se chama Cue. O mascote (2026-12-25) é uma televisãozinha de vidro âmbar com aro de ouro: o corpo é filmado no Blender e o rosto é desenhado ao vivo. Nos carregamentos grandes ele **vira** a barra: os pés somem, a cauda de vidro sai das costas e enche, sem perder a cara. Nunca um personagem parado em cima de uma barra comum. Na instalação do motor (2026-12-26) a tela é cinema: uma cena do app se forma do ruído, o número fica atrás da pessoa, e no fim a cena vira a moldura do Início.
 
-**Direção (dono, 2026-12-14): acabamento de app desktop da Apple e da Revolut: botões suaves, sombras macias, mesmo layout. Sem roxo. Substitui o "preto 3D" de 2026-12-10.**
+**Direção (2026-12-14): acabamento de app desktop da Apple e da Revolut: botões suaves, sombras macias, mesmo layout. Sem roxo. Substitui o "preto 3D" de 2026-12-10.**
 
 **O que mudou no acabamento, e vale sobre qualquer trecho abaixo que ainda descreva o anterior:**
 - O fundo é grafite quase preto (`bg`), não preto puro: em preto puro a sombra não existe.
@@ -145,7 +145,7 @@ Oito funções nomeadas, servidas por vinte e um tokens. Os valores normativos e
 - **Texto** (`text`, `text-2`, `text-3`): `text` é conteúdo, títulos, item ativo e o contorno da miniatura selecionada. `text-2` é rótulo de campo, item em repouso, parágrafo de apoio e ação em texto. `text-3` é placeholder, dica, metadado, contagem ao lado do título de página, rodapé e rótulo de grupo na lateral.
 
 ### Named Rules
-**A Regra do Laranja Único.** Há um acento, e ele marca estado: foco, progresso, quanto do controle está preenchido, qual opção está escolhida, qual seção está ativa. Na interface construída ele nunca preenche botão nem pinta texto; pinta ícone, fio e trilho. Roxo está fora por decisão do dono. Exceção aprovada pelo dono (2026-12-16): no Agente, cada ferramenta tem a sua cor no ícone e num véu dela (criar azul `oklch(.80 .085 245)`, mudar verde-água `oklch(.82 .075 190)`, acabamento areia `oklch(.85 .075 90)`, pensar neutro), para dizer de relance o que cada passo faz. Fora desses quadrados de ferramenta, nenhuma outra cor; o estado (rodando, pronto) continua laranja.
+**A Regra do Laranja Único.** Há um acento, e ele marca estado: foco, progresso, quanto do controle está preenchido, qual opção está escolhida, qual seção está ativa. Na interface construída ele nunca preenche botão nem pinta texto; pinta ícone, fio e trilho. Roxo está fora. Exceção (2026-12-16): no Agente, cada ferramenta tem a sua cor no ícone e num véu dela (criar azul `oklch(.80 .085 245)`, mudar verde-água `oklch(.82 .075 190)`, acabamento areia `oklch(.85 .075 90)`, pensar neutro), para dizer de relance o que cada passo faz. Fora desses quadrados de ferramenta, nenhuma outra cor; o estado (rodando, pronto) continua laranja.
 
 **A Regra do Branco Único.** Uma pílula branca por tela: a ação que faz o trabalho acontecer. Enquanto gera, ela dá lugar ao "Cancelar" em relevo escuro.
 
@@ -156,7 +156,7 @@ Oito funções nomeadas, servidas por vinte e um tokens. Os valores normativos e
 
 **Character:** Uma família só, auto-hospedada em `src/renderer/assets/fonts` sob licença OFL, com as alternativas `ss01` e `cv11` ligadas no corpo inteiro. A hierarquia vem do tamanho, de pesos intermediários que só a fonte variável oferece (640, 650, 680) e de espaçamento negativo que aperta conforme o tamanho cresce.
 
-**Decisão do dono (2026-12-10):** Geist foi escolhida explicitamente pelo dono para todo o texto do FramesUI, no lugar da fonte da plataforma. O aviso de "fonte muito usada" do detector é conhecido e aceito; não é pendência deste sistema.
+**Decisão (2026-12-10):** Geist é a fonte de todo o texto do FramesUI, no lugar da fonte da plataforma. O aviso de "fonte muito usada" do detector é conhecido e aceito; não é pendência deste sistema.
 
 ### Hierarchy
 - **Display** (650, 88px, 1, -0.05em, tabular): o passo atual durante a geração. O total ao lado usa **Display-aside** (28px, -0.02em, `text-3`), que também serve "Carregando o modelo" antes do primeiro passo.
@@ -227,7 +227,7 @@ Sombra sem deslocamento, na cor de quem emite. São cinco, todos em estado aceso
 
 **A Regra da Luz de Cima.** Aresta clara e reflexo ficam na parte de cima, aresta escura e sombra embaixo; na cavidade, a sombra interna cai do topo; a luz ambiente vem do teto. Nenhuma peça inverte essa direção.
 
-**A Regra do Aceso.** Brilho colorido só sai do que está em estado aceso e na cor desse estado. Peça em repouso não brilha. A única exceção é o botão do Agente na lateral (dono, 2026-12-19): é o diferencial do app e brilha sempre, com uma luz laranja que corre devagar pela borda (5 s por volta) e um halo laranja que respira; com movimento reduzido e na aba Fluxo, a borda fica acesa e parada (qualquer animação constante tirava de 10% a 15% dos quadros do editor de nós no bench).
+**A Regra do Aceso.** Brilho colorido só sai do que está em estado aceso e na cor desse estado. Peça em repouso não brilha. A única exceção é o botão do Agente na lateral (2026-12-19): é o diferencial do app e brilha sempre, com uma luz laranja que corre devagar pela borda (5 s por volta) e um halo laranja que respira; com movimento reduzido e na aba Fluxo, a borda fica acesa e parada (qualquer animação constante tirava de 10% a 15% dos quadros do editor de nós no bench).
 
 ## Shapes
 
@@ -341,4 +341,4 @@ Seleção de texto em `accent` a 35%, cursor em `accent`, barra de rolagem de 10
 - **Don't** usar superfície translúcida com desfoque fora de texto sobre imagem ao vivo; painéis, cards e barras são opacos.
 - **Don't** inverter a luz (aresta clara embaixo, escura em cima) nem dar relevo ao que se preenche.
 - **Don't** usar curva com quique ou que ultrapasse o alvo.
-- **Don't** trocar a família tipográfica nem misturar uma segunda; Geist é decisão do dono.
+- **Don't** trocar a família tipográfica nem misturar uma segunda.

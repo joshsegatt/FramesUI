@@ -66,8 +66,8 @@ O botão principal é grande e laranja: "Escrever o roteiro".
 1. Filme do `eval:director` na 5070 Ti, que é o pedido da 9070.
 2. Código da interface (entrada, barra, look, seletores, mesa), sem placa.
 3. Recursos visuais na placa: looks, enquadramentos, movimentos e vídeos dos cartões.
-4. Provas, idiomas, guia (`site/guide/director.md`), READMEs, CLAUDE.md.
-5. Revisão e relatório. Push e PR só com o sim do Josh.
+4. Provas, idiomas, guia (`site/guide/director.md`), READMEs, `docs/architecture.md`.
+5. Revisão.
 
 ## O toque do Higgsfield (estudo de 2026-12-21, lido nas classes da página)
 

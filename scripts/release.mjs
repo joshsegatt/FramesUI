@@ -1,5 +1,5 @@
 // npm run release: gera o instalador e cria a versão no GitHub como RASCUNHO.
-// Rascunho não aparece para ninguém nem para a atualização automática: fica público só quando o dono publicar
+// Rascunho não aparece para ninguém nem para a atualização automática: fica público só quando for publicado
 // (no GitHub ou com `gh release edit vX.Y.Z --draft=false`), depois de testar o instalador.
 // Antes, suba a versão: `npm version 0.2.0 --no-git-tag-version`, commit e push.
 // `npm run release -- --dry` confere tudo sem gerar nem enviar nada.
