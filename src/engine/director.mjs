@@ -490,7 +490,7 @@ export function keepSaved(plan, saved) {
 /** @typedef {{ plan: { studio?: string, shots: { place: string, seconds: number, sings?: boolean, after: 'cut' | 'continue' }[] }, frames: (string | null)[], odd: (string | null)[], clips: (string | null)[], strayed?: (string | null)[], orders?: (string | null)[], marks?: Marks, film?: string }} Cut */
 
 /**
- * O plano `i` continua de um vídeo que saiu do lugar nas duas tentativas: ele ganha quadro novo das folhas, e não o último quadro
+ * O plano `i` continua de um vídeo que saiu do lugar: ele ganha quadro novo das folhas, e não o último quadro
  * desse vídeo. A marca é o arquivo do vídeo reprovado (`strayed`), guardada no filme: vale entre uma rodada e outra e some sozinha
  * quando o vídeo do plano de antes é trocado. @param {Cut} doc @param {number} i
  */
@@ -638,16 +638,16 @@ export function withSheet(doc, id, file) {
 /**
  * As versões de um plano: cada mudança em palavras, ou refazer com o vídeo pronto, guarda o que havia (o texto do plano, o quadro e o
  * vídeo), para comparar e voltar. Ficam no próprio plano, então mover e apagar planos não precisa mexer aqui; `take` é a de agora.
- * @typedef {{ n: number, shot: any, frame: string, clip: string | null, odd: string | null }} Version
+ * @typedef {{ n: number, shot: any, frame: string, clip: string | null, odd: string | null, strayed?: boolean }} Version
  */
 export const MAX_VERSIONS = 6
 /** @param {any} shot */
 const bare = ({ versions: _, take: __, ...rest }) => rest
-/** Todas, da mais velha à mais nova, com a de agora no lugar dela. @param {{ plan: { shots: any[] }, frames: (string | null)[], clips: (string | null)[], odd: (string | null)[] }} doc @param {number} i @returns {Version[]} */
+/** Todas, da mais velha à mais nova, com a de agora no lugar dela. @param {{ plan: { shots: any[] }, frames: (string | null)[], clips: (string | null)[], odd: (string | null)[], strayed?: (string | null)[] }} doc @param {number} i @returns {Version[]} */
 export function versionsOf(doc, i) {
   const s = doc.plan.shots[i]
   if (!s) return []
-  const now = doc.frames[i] ? [{ n: s.take ?? 1, shot: bare(s), frame: doc.frames[i], clip: doc.clips[i], odd: doc.odd[i] }] : []
+  const now = doc.frames[i] ? [{ n: s.take ?? 1, shot: bare(s), frame: doc.frames[i], clip: doc.clips[i], odd: doc.odd[i], ...(doc.clips[i] && doc.strayed?.[i] === doc.clips[i] ? { strayed: true } : {}) }] : []
   // Refazer que não deu em nada: a guardada é igual à de agora. O mesmo quadro com outra fala ou outro vídeo é outra versão.
   const is = (/** @type {Version} */ v) => JSON.stringify([v.shot, v.frame, v.clip])
   return [...(s.versions ?? []).filter((/** @type {Version} */ v) => !now.length || is(v) !== is(now[0])), ...now].sort((a, b) => a.n - b.n)
@@ -669,7 +669,10 @@ function keepNext(doc, i) {
 function keepOne(doc, i) {
   if (!doc.frames[i]) return doc
   const all = versionsOf(doc, i)
-  const next = { ...doc.plan.shots[i], versions: all.slice(1 - MAX_VERSIONS), take: Math.max(...all.map(v => v.n)) + 1 }
+  const take = Math.max(...all.map(v => v.n)) + 1
+  // Cheio: sai a mais velha que a pessoa não aprovou; com todas aprovadas, a mais velha.
+  while (all.length >= MAX_VERSIONS) all.splice(Math.max(0, all.findIndex(v => doc.marks?.[v.clip ?? v.frame] !== 'ok')), 1)
+  const next = { ...doc.plan.shots[i], versions: all, take }
   return { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((s, k) => (k === i ? next : s)) } }
 }
 /** Volta a uma versão: a de agora fica guardada, e o que continua deste plano é feito de novo. @template {Cut} D @param {D} doc @param {number} i @param {number} n @returns {D} */
@@ -682,7 +685,8 @@ export function pickVersion(doc, i, n) {
   const shot = { ...to.shot, after: doc.plan.shots[i].after, versions: all.filter(v => v !== to), take: n }
   const [frames, clips, odd] = [put(doc.frames, to.frame), put(doc.clips, to.clip), put(doc.odd, to.odd)]
   for (let k = i; doc.plan.shots[k]?.after === 'continue' && k + 1 < frames.length; k++) frames[k + 1] = clips[k + 1] = odd[k + 1] = null
-  return chosen({ ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((s, k) => (k === i ? shot : s)) }, frames, clips, odd, film: undefined }, i)
+  const strayed = to.strayed ? { strayed: put(doc.strayed ?? doc.clips.map(() => null), to.clip) } : {}
+  return chosen({ ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((s, k) => (k === i ? shot : s)) }, frames, clips, odd, ...strayed, film: undefined }, i)
 }
 
 /** Corte onde "continuar" não vale (o último plano, ou o seguinte em outro lugar). @template {{ place: string, after: string }} S @param {S[]} shots */

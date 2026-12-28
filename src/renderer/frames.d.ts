@@ -589,7 +589,7 @@ export interface FilmDoc {
   clips: (string | null)[]
   /** Os desenhos feitos de cada plano (takesOf em director.mjs). */
   takes?: { file: string; odd: string | null }[][]
-  /** O vídeo de cada plano que saiu do lugar nas duas tentativas (o arquivo): o plano que continua dele ganha quadro novo. */
+  /** O vídeo de cada plano que saiu do lugar (o arquivo): o plano que continua dele ganha quadro novo. */
   strayed?: (string | null)[]
   /** O pedido pago que cada plano espera (cloud): o vídeo chega depois, até com o app fechado no meio. */
   orders?: (string | null)[]
