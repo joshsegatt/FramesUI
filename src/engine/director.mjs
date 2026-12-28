@@ -51,6 +51,8 @@ export const MAX_SHOTS = 16
 export const filmRoof = kind => (kind === 'drama' ? MAX_FILM : MAX_FILM / 2)
 /** @param {unknown} kind */
 export const shotRoof = kind => (kind === 'drama' ? MAX_SHOTS : MAX_SHOTS / 2)
+/** O pedido do roteiro, em letras: a ideia da pessoa (2000), e mais a história de um episódio longo quando ele é reescrito (changedIdea). */
+export const MAX_IDEA = 2800
 /** Quanto o modelo de texto pode escrever: o episódio longo tem o dobro de planos. @param {number} seconds */
 export const scriptTokens = seconds => (seconds > MAX_FILM / 2 ? 6400 : 3600)
 /** Personagens no filme e num plano: com 3 ou mais no mesmo quadro o rosto desvia (Higgsfield, reclamações de 2026). */
@@ -190,7 +192,7 @@ export const directorPrompt = (idea, format, seconds, saved = /** @type {{ kind:
   const moments = MOMENTS.test(idea) ? '\nThe idea comes in moments, each with its seconds. Keep their order and tell all of them: a moment is one, two or three short shots that share its seconds, not that many seconds each. When a moment says that someone says, asks, begs, swears or answers something, those are the words of a "line", said by that person. When the shots have lines, every moment has at least one.' : ''
   // Sem isto o episódio longo repetia a mesma discussão até o fim do tempo.
   const long = seconds > MAX_FILM / 2 ? '\nThis is a longer episode: the conflict gets worse at least twice, each time with something new (a secret, a proof, someone who arrives), before the turn. No shot repeats what another already said or showed.' : ''
-  return `Idea: ${JSON.stringify(idea.slice(0, 2000))}${moments}${long}${extra && `\n${extra}`}${keep}\nFormat: ${format} (${format === '9:16' ? 'vertical, for reels' : 'horizontal, widescreen'}).\nLength: about ${seconds} seconds in total, in about ${shots} shots${tempo === 'fast' ? ', cut fast: short shots, strong actions' : tempo === 'calm' ? ', cut slowly: long, quiet shots' : ''}.\nAnswer with the JSON object only.`
+  return `Idea: ${JSON.stringify(idea.slice(0, MAX_IDEA))}${moments}${long}${extra && `\n${extra}`}${keep}\nFormat: ${format} (${format === '9:16' ? 'vertical, for reels' : 'horizontal, widescreen'}).\nLength: about ${seconds} seconds in total, in about ${shots} shots${tempo === 'fast' ? ', cut fast: short shots, strong actions' : tempo === 'calm' ? ', cut slowly: long, quiet shots' : ''}.\nAnswer with the JSON object only.`
 }
 
 const text = (/** @type {unknown} */ v, /** @type {number} */ max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')

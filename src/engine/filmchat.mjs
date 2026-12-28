@@ -131,8 +131,10 @@ export function changedIdea(idea, plan, change, asked = []) {
   const want = `The person read the script and asks for this change: ${line(change, 500)}\nWrite the whole script again with that change; keep everything else of the story as it was.`
   const was = `The story of the script so far: ${line(plan.logline, 200)} ${plan.shots.map((s, i) => `${i + 1}. ${line(s.beat || s.action, 80)}`).join(' ')}`
   const head = 'Changes the person already asked for. Keep every one of them, in the characters, the look and the shots; when two disagree, the later one wins:'
+  // A história de mais de 8 planos ganha o espaço dela: senão as mudanças de antes não cabiam mais.
+  const most = 1990 + Math.max(0, plan.shots.length - 8) * 84
   // Pelo menos 300 letras ficam para a ideia do começo.
-  let room = 1990 - want.length - was.length - head.length - Math.min(idea.length, 300)
+  let room = most - want.length - was.length - head.length - Math.min(idea.length, 300)
   /** @type {string[]} */
   const kept = []
   for (const a of [...asked].reverse()) {
@@ -142,7 +144,7 @@ export function changedIdea(idea, plan, change, asked = []) {
     kept.unshift(said)
   }
   const told = kept.length ? [head, ...kept].join('\n') : ''
-  return [idea.slice(0, Math.max(0, 1985 - want.length - was.length - told.length)), told, was, want].filter(Boolean).join('\n')
+  return [idea.slice(0, Math.max(0, most - 5 - want.length - was.length - told.length)), told, was, want].filter(Boolean).join('\n')
 }
 
 /** A mudança fala de câmera, de luz ou da cor e do estilo da imagem? Então o set escolhido antes não vale mais: o pedido novo vence. */
