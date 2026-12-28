@@ -809,7 +809,7 @@
   "failed": "失败",
   "Outside agents (MCP)": "外部智能体（MCP）",
   "Let AI agents on this computer, like Claude Code or Cursor, use FramesUI: generate, edit and look at your results. Only programs set up here can connect, and nothing listens on the network.": "让这台电脑上的 AI 智能体（如 Claude Code 或 Cursor）使用 FramesUI：生成、编辑和查看你的结果。只有在这里设置的程序才能连接，且不会在网络上监听。",
-  "They can also write films for the Studio, draw their cast and storyboard, and read the ones you have. What an agent reads goes to the service that runs it.": "它们还可以为影棚编写影片、绘制角色和分镜，并读取你已有的影片。智能体读取的内容会发送给运行它的服务。",
+  "They can also write films for the Studio, make them step by step and read the ones you have. What an agent reads goes to the service that runs it.": "它们还可以为影棚编写影片、逐步制作影片，并读取你已有的影片。智能体读取的内容会发送给运行它的服务。",
   "Allow outside agents and the command line": "允许外部智能体和命令行",
   "Command line": "命令行",
   "Generate, edit and upscale from any terminal with the {0} command, for example:": "在任意终端中用 {0} 命令生成、编辑和放大，例如：",

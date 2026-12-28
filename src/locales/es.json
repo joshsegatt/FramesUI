@@ -821,7 +821,7 @@
   "failed": "falló",
   "Outside agents (MCP)": "Agentes externos (MCP)",
   "Let AI agents on this computer, like Claude Code or Cursor, use FramesUI: generate, edit and look at your results. Only programs set up here can connect, and nothing listens on the network.": "Deja que agentes de IA de este equipo, como Claude Code o Cursor, usen FramesUI: generar, editar y ver tus resultados. Solo los programas configurados aquí pueden conectarse, y nada queda abierto en la red.",
-  "They can also write films for the Studio, draw their cast and storyboard, and read the ones you have. What an agent reads goes to the service that runs it.": "También pueden escribir películas para el Estudio, dibujar su reparto y su storyboard, y leer las que tienes. Lo que un agente lee va al servicio que lo ejecuta.",
+  "They can also write films for the Studio, make them step by step and read the ones you have. What an agent reads goes to the service that runs it.": "También pueden escribir películas para el Estudio, hacerlas paso a paso y leer las que tienes. Lo que un agente lee va al servicio que lo ejecuta.",
   "Allow outside agents and the command line": "Permitir agentes externos y la línea de comandos",
   "Command line": "Línea de comandos",
   "Generate, edit and upscale from any terminal with the {0} command, for example:": "Genera, edita y amplía desde cualquier terminal con el comando {0}, por ejemplo:",

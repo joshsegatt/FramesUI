@@ -845,7 +845,7 @@
   "failed": "ошибка",
   "Outside agents (MCP)": "Внешние агенты (MCP)",
   "Let AI agents on this computer, like Claude Code or Cursor, use FramesUI: generate, edit and look at your results. Only programs set up here can connect, and nothing listens on the network.": "Разрешите ИИ-агентам на этом компьютере, например Claude Code или Cursor, пользоваться FramesUI: создавать, редактировать и смотреть ваши результаты. Подключиться могут только программы, настроенные здесь, и ничего не открыто в сети.",
-  "They can also write films for the Studio, draw their cast and storyboard, and read the ones you have. What an agent reads goes to the service that runs it.": "Они также могут писать фильмы для Студии, рисовать их персонажей и раскадровку и читать ваши. Всё, что читает агент, уходит сервису, на котором он работает.",
+  "They can also write films for the Studio, make them step by step and read the ones you have. What an agent reads goes to the service that runs it.": "Они также могут писать фильмы для Студии, снимать их шаг за шагом и читать ваши. Всё, что читает агент, уходит сервису, на котором он работает.",
   "Allow outside agents and the command line": "Разрешить подключение агентов и командную строку",
   "Command line": "Командная строка",
   "Generate, edit and upscale from any terminal with the {0} command, for example:": "Создавайте, редактируйте и увеличивайте из любого терминала командой {0}, например:",

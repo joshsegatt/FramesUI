@@ -20,6 +20,7 @@ export function fakeHome() {
   copyFileSync('scripts/fake-engine.cjs', path.join(engine, 'main.py'))
   copyFileSync('test/fixtures/catalog.json', path.join(engine, 'catalog.json'))
   copyFileSync('src/renderer/assets/frames-mark.png', path.join(engine, 'figure.png'))
+  copyFileSync('src/renderer/assets/studio/camera-static.mp4', path.join(engine, 'figure.mp4'))
   writeFileSync(path.join(engine, versionFile), `__version__ = "${tag.slice(1)}"\n`)
   writeFileSync(marker, tag)
 

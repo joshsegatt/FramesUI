@@ -1,5 +1,5 @@
 // O motor de mentira das provas que rodam sem placa, sem motor e sem modelo (verify:smoke, também no GitHub): responde ao app como o de
-// verdade, com o catálogo que os testes já usam, e "gera" sempre a mesma figura. O app liga este arquivo como ligaria o main.py
+// verdade, com o catálogo que os testes já usam, e "gera" sempre a mesma figura e o mesmo vídeo. O app liga este arquivo como ligaria o main.py
 // (fake-home.mjs o põe no lugar dele), então a instalação conferida, o processo, a porta, a fila e o WebSocket são os caminhos reais.
 const { createHash, randomUUID } = require('node:crypto')
 const { copyFileSync, existsSync, readdirSync, readFileSync } = require('node:fs')
@@ -9,7 +9,6 @@ const path = require('node:path')
 const arg = name => process.argv[process.argv.indexOf(name) + 1]
 const data = arg('--base-directory')
 const catalog = JSON.parse(readFileSync(path.join(__dirname, 'catalog.json'), 'utf8'))
-const figure = path.join(__dirname, 'figure.png')
 const outputs = {}
 const clients = new Map()
 let count = 0
@@ -36,9 +35,10 @@ async function run(id, client, prompt) {
       const say = (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []).find(a => asked.includes(a.has))?.say ?? ''
       ;(outputs[id] ??= {})[node] = { text: [say] }
     }
-    if (!/^SaveImage/.test(class_type)) continue
-    const filename = `Frames_${String(++count).padStart(5, '0')}_.png`
-    copyFileSync(figure, path.join(data, 'output', filename))
+    const kind = class_type === 'SaveVideo' ? 'mp4' : /^SaveImage/.test(class_type) ? 'png' : null
+    if (!kind) continue
+    const filename = `Frames_${String(++count).padStart(5, '0')}_.${kind}`
+    copyFileSync(path.join(__dirname, `figure.${kind}`), path.join(data, 'output', filename))
     ;(outputs[id] ??= {})[node] = { images: [{ filename, subfolder: '', type: 'output' }] }
   }
   tell(client, 'execution_success', { prompt_id: id })
