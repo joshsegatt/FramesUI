@@ -101,6 +101,21 @@ export const cleanNeeds = list =>
     .filter(n => n.length >= 8 && n.length <= 240)
     .slice(0, MAX_NEEDS)
 
+/** @type {[RegExp, 'welding' | 'harness' | 'surgery' | 'bees' | 'parachute' | 'helmet'][]} */
+const GEAR = [[/welding/i, 'welding'], [/harness/i, 'harness'], [/surgical/i, 'surgery'], [/beekeeper/i, 'bees'], [/parachute/i, 'parachute'], [/helmet/i, 'helmet']]
+/**
+ * O que um item pede, para a tela dizer no idioma da pessoa. who: os do elenco; quem dirige sem ser do elenco fica de fora.
+ * @param {string} need @param {string[]} names @returns {{ what: 'driver' | keyof typeof BREATHES | (typeof GEAR)[number][1] | 'gear', who: string[] }}
+ */
+export function readNeed(need, names) {
+  const wears = / (?:both wear|wears) /.exec(need)
+  // As frases de quem dirige, como readSense as escreve; a descrição do motorista pode ter "wears" no meio.
+  if (!wears || / (?:is clearly visible inside|is on board|sits on|sits in the saddle of) /.test(need)) return { what: 'driver', who: names.filter(n => need.startsWith(`${n} `)) }
+  const item = need.slice(wears.index + wears[0].length)
+  const air = /** @type {(keyof typeof BREATHES)[]} */ (Object.keys(BREATHES)).find(k => item === BREATHES[k])
+  return { what: air ?? GEAR.find(([re]) => re.test(item))?.[1] ?? 'gear', who: need.slice(0, wears.index).split(' and ') }
+}
+
 /** Alguém fora do elenco do plano entra por causa da lista (quem dirige): a conta de gente do quadro deixa de valer. @param {string[] | undefined} needs @param {string[]} names */
 export const addsPeople = (needs, names) => (needs ?? []).some(n => !names.some(name => n.startsWith(name)))
 

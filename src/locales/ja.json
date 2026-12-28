@@ -2302,5 +2302,19 @@
   "Save the cover": "表紙を保存",
   "Look at these shots, each has a warning: {0}.": "次のショットには注意があります。確認してください：{0}。",
   "These shots were not checked: {0}.": "次のショットは未確認です：{0}。",
-  "This shot was not checked.": "このショットは未確認です。"
+  "This shot was not checked.": "このショットは未確認です。",
+  "Must show: {0}": "必ず映すもの：{0}",
+  "Not needed": "不要",
+  "{0} driving": "運転する{0}",
+  "someone driving": "運転する人",
+  "{0} with a diving mask": "ダイビングマスクを着けた{0}",
+  "{0} with a closed space helmet": "密閉した宇宙ヘルメットの{0}",
+  "{0} with a breathing mask": "呼吸マスクを着けた{0}",
+  "{0} with a helmet": "ヘルメットをかぶった{0}",
+  "{0} with a welding mask": "溶接マスクを着けた{0}",
+  "{0} with a safety harness and a rope": "ハーネスとロープを着けた{0}",
+  "{0} with surgical gloves and a mask": "手術用手袋とマスクを着けた{0}",
+  "{0} with a beekeeper veil and gloves": "養蜂用の面布と手袋を着けた{0}",
+  "{0} with a parachute": "パラシュートを背負った{0}",
+  "{0} with safety gear": "安全装備を着けた{0}"
 }

@@ -3388,6 +3388,16 @@ const mp4Size = file => {
 }
 const filmFormat = (/** @type {unknown} */ f) => /** @type {import('./engine/director.mjs').FilmFormat} */ (FILM_FORMATS.includes(/** @type {any} */ (f)) ? f : '9:16')
 
+/**
+ * O que cada plano precisa mostrar para a cena ser possível (sense.mjs), ou null sem resposta que sirva.
+ * @param {NonNullable<Awaited<ReturnType<typeof textBrain>>>} brain @param {import('./engine/director.mjs').FilmPlan} plan @param {ReturnType<typeof track>} job
+ */
+async function askSense(brain, plan, job) {
+  const needs = readSense(await askBrain(brain, senseSystem, sensePrompt(plan), { max: 900, job }), plan)
+  writeLog(`Director: ${needs ? `${needs.filter(n => n.length).length} of ${needs.length} shots need something in sight` : 'the list of what each shot needs was unread'} (${brain.label}).`)
+  return needs
+}
+
 action(
   'frames:director-plan',
   {
@@ -3435,7 +3445,16 @@ action(
           const tongue = SPOKEN[getLang()] ?? 'English'
           // Na conversa, a pessoa aprova o roteiro lendo estas linhas. Sem elas no idioma dela, o roteiro serve do mesmo jeito.
           if (chat && foreignStory(read.plan, tongue)) read.plan = withStory(await askBrain(brain, storySystem(tongue), storyPrompt(read.plan, tongue), { max: 700, job }), read.plan, tongue)
-          return keepSaved({ ...read.plan, ...(Object.keys(readSet(set)).length ? { set: readSet(set) } : {}), ...(photo ? { product: seen || 'the product in the photo' } : {}) }, saved)
+          const made = keepSaved({ ...read.plan, ...(Object.keys(readSet(set)).length ? { set: readSet(set) } : {}), ...(photo ? { product: seen || 'the product in the photo' } : {}) }, saved)
+          if (!chat) return made
+          // O que a cena precisa mostrar já vem com o roteiro que a pessoa aprova, com o mesmo modelo ainda na placa. Sem resposta, a
+          // pergunta é feita de novo antes de desenhar.
+          const needs = await askSense(brain, made, job).catch(err => {
+            if (job.signal.aborted) throw err
+            writeLog(`Director: could not ask what each shot needs: ${err?.message ?? err}`)
+            return null
+          })
+          return needs ? { ...made, shots: made.shots.map((s, i) => ({ ...s, needs: needs[i] })) } : made
         }
         if (tries >= 3) {
           writeLog(`Director: no valid plan: ${(read.errors ?? []).join(' ')}`)
@@ -3580,9 +3599,7 @@ action(
     const plan = await filmPlan(raw, null)
     const job = track(`director:sense:${randomUUID()}`)
     try {
-      const needs = readSense(await askBrain(brain, senseSystem, sensePrompt(plan), { max: 900, job }), plan)
-      writeLog(`Director: ${needs ? `${needs.filter(n => n.length).length} of ${needs.length} shots need something in sight` : 'the list of what each shot needs was unread'} (${brain.label}).`)
-      return needs
+      return await askSense(brain, plan, job)
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))
       throw err

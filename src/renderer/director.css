@@ -23,6 +23,16 @@
   color: var(--accent);
   font-size: 12.5px;
 }
+.desk-needs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
 .director-film {
   display: block;
   width: 100%;

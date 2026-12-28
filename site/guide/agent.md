@@ -52,7 +52,7 @@ It writes the descriptions for the models in English, with more detail than you 
 Ask for a film and Cue leads it from the idea to the finished video: "make a film about a grandma who robs a bank". To be sure, click **Film** under the text box first: your next message becomes a film.
 
 1. **Questions.** Cue asks one or two things that change the story, with answers to click. Write your own answer, or click **Surprise me**.
-2. **Script.** Read the story, shot by shot. **Change the script** rewrites it with what you ask ("swap the bicycle for a white horse"). Then click **Make the cast**.
+2. **Script.** Read the story, shot by shot. Under a shot, **Must show** says what makes the scene possible, such as a diver with a mask or someone driving the car. If a shot does not need it, open the film in the Studio, choose the shot and click **Not needed**. **Change the script** rewrites it with what you ask ("swap the bicycle for a white horse"). Then click **Make the cast**.
 3. **Characters and places.** Every shot copies these pictures, so redo any that is not right. Then click **Make the storyboard**.
 4. **Storyboard.** The first frame of each shot, already checked against the characters, the place and common sense: a diver has a mask, a moving car has a driver. Cue tells you which shots still have a warning, and which ones nothing could check. Redo any frame, then choose who films it:
    - **This computer**: free, and nothing leaves it.

@@ -2350,5 +2350,19 @@
   "Save the cover": "Guardar la portada",
   "Look at these shots, each has a warning: {0}.": "Mira estos planos, cada uno tiene un aviso: {0}.",
   "These shots were not checked: {0}.": "Estos planos no se han comprobado: {0}.",
-  "This shot was not checked.": "Este plano no se ha comprobado."
+  "This shot was not checked.": "Este plano no se ha comprobado.",
+  "Must show: {0}": "Debe verse: {0}",
+  "Not needed": "No hace falta",
+  "{0} driving": "{0} al volante",
+  "someone driving": "alguien al volante",
+  "{0} with a diving mask": "{0} con máscara de buceo",
+  "{0} with a closed space helmet": "{0} con casco espacial cerrado",
+  "{0} with a breathing mask": "{0} con máscara de respiración",
+  "{0} with a helmet": "{0} con casco",
+  "{0} with a welding mask": "{0} con máscara de soldar",
+  "{0} with a safety harness and a rope": "{0} con arnés y cuerda",
+  "{0} with surgical gloves and a mask": "{0} con guantes quirúrgicos y mascarilla",
+  "{0} with a beekeeper veil and gloves": "{0} con velo y guantes de apicultor",
+  "{0} with a parachute": "{0} con paracaídas",
+  "{0} with safety gear": "{0} con equipo de seguridad"
 }
