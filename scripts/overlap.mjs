@@ -149,8 +149,8 @@ function scan() {
 /** O texto da função, para mandar à página. */
 export const SCAN = `(${scan.toString()})()`
 
-/** Espera o que abre ou fecha acabar (até 1 s): no meio do caminho, uma gaveta pela metade parece texto cortado. */
-export const SETTLE = `Promise.race([Promise.allSettled(document.getAnimations().filter(a => a.effect?.getComputedTiming().endTime !== Infinity).map(a => a.finished)), new Promise(ok => setTimeout(ok, 1000))]).then(() => true)`
+/** Espera o que abre ou fecha acabar (até 5 s: numa máquina lenta 1 não bastava): no meio do caminho, uma gaveta pela metade parece texto cortado. */
+export const SETTLE = `Promise.race([Promise.allSettled(document.getAnimations().filter(a => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity).map(a => a.finished)), new Promise(ok => setTimeout(ok, 5000))]).then(() => true)`
 
 /** Um defeito de cada tipo, plantado na página: se algum não aparecer, a medida não vale. */
 export const PLANT = `(() => {

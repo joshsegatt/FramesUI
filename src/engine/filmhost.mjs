@@ -1,12 +1,13 @@
 // @ts-check
 // Filmes do Studio para agentes de fora (mcp.mjs): as regras do roteiro, guardar um roteiro escrito por eles e dizer como um filme está.
-// O roteiro passa pela mesma leitura do modelo local (readDirector), e quem desenha e filma continua sendo a pessoa, na janela. Só
+// O roteiro passa pela mesma leitura do modelo local (readDirector). O elenco e o storyboard o agente pede e a janela conduz (film.ts, a
+// mesma condução da mesa e do Cue: conferência, versões e parar); filmar e montar continua sendo da pessoa, na janela. Só
 // Cinema, Anime e Drama: o Anúncio parte de uma foto e o Clipe de uma música, escolhidas na tela.
 import { randomInt, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { getLang } from '../i18n.mjs'
-import { anyObject, int, obj, oneOf, str } from './actions.mjs'
+import { getLang, inEnglish } from '../i18n.mjs'
+import { anyObject, bool, int, obj, oneOf, str } from './actions.mjs'
 import { REPLY_LANGS } from './agent.mjs'
 import { clipDue, continues, directorPrompt, directorSystem, FILM_FORMATS, filmStep, MAX_FILM, MIN_FILM, readDirector, reviewOf, verdictOf } from './director.mjs'
 import { CHAT_STUDIOS } from './filmchat.mjs'
@@ -19,6 +20,16 @@ const CHECKS = { bad: 'failed', unseen: 'not checked' }
 const PERSON = { ok: 'approved', no: 'rejected', old: 'out of date' }
 const STAGES = ['cast', 'storyboard', 'videos', 'edit']
 const MAX_LISTED = 50
+/** Quanto a janela tem para dizer que recebeu o pedido: sem ela (fechada, travada), o agente esperaria para sempre. */
+const ANSWER_MS = 20_000
+/** O que a janela responde no lugar de um texto de erro. @type {Record<string, string>} */
+const WHY = {
+  gone: 'The film was deleted.',
+  busy: 'This film is already being made in the window. Wait and call film_state.',
+  paid: 'A video the person paid for is on its way, made from the pictures of now. Wait for it: film_state shows it when it arrives.',
+  stopped: 'The person stopped it.',
+  reloaded: 'The FramesUI window was reloaded.',
+}
 
 /**
  * Como um filme está, com só o que ainda existe no disco. @param {any} doc @param {(file: string | null | undefined) => boolean} has
@@ -53,10 +64,12 @@ export function filmState(doc, has) {
  * Registra as ações de filme dos agentes de fora.
  * @param {{
  *   filmsDir: string, filmFile: (id: unknown) => string, readHistory: () => { file: string }[], send: (channel: string, payload: unknown) => void,
- *   writeLog: (line: string) => void, action: (channel: string, def: any, fn: (input: any) => any) => void,
+ *   writeLog: (line: string) => void, action: (channel: string, def: any, fn: (input: any, ctx?: any) => any) => void, answerMs?: number,
  * }} deps
  */
-export function filmHost({ filmsDir, filmFile, readHistory, send, writeLog, action }) {
+export function filmHost({ filmsDir, filmFile, readHistory, send, writeLog, action, answerMs = ANSWER_MS }) {
+  /** A etapa que a janela faz agora para um agente: uma por vez. @type {{ ask: string, id: string, step: string, heard: () => void, progress?: (text: string) => void, end: (error: string) => void } | null} */
+  let making = null
   /** O filme do arquivo, ou null: estragado ou que não é um filme. @param {string} file */
   const read = file => {
     try {
@@ -96,7 +109,7 @@ export function filmHost({ filmsDir, filmFile, readHistory, send, writeLog, acti
     if (id) {
       const doc = read(filmFile(id))
       if (!doc) throw new Error('There is no film with that id. Call film_state without an id to see the list.')
-      return filmState(doc, has)
+      return { ...filmState(doc, has), ...(making && making.id === doc.id ? { making: making.step } : {}) }
     }
     const films = (existsSync(filmsDir) ? readdirSync(filmsDir) : []).filter(f => f.endsWith('.json')).flatMap(f => read(path.join(filmsDir, f)) ?? []).sort((a, b) => (b.at || 0) - (a.at || 0))
     return {
@@ -106,5 +119,38 @@ export function filmHost({ filmsDir, filmFile, readHistory, send, writeLog, acti
         return { id: doc.id, title, studio, format, seconds, next, at: doc.at }
       }),
     }
+  })
+
+  action('frames:film-make', { name: 'film.make', description: 'Make the cast or the storyboard of a Studio film, or one picture of it again.', risk: 'create', input: obj({ id: str(40), step: oneOf(['cast', 'storyboard']), only: str(20) }, ['id', 'step']) }, async ({ id, step, only }, ctx) => {
+    const doc = read(filmFile(id))
+    if (!doc) throw new Error('There is no film with that id. Call film_state without an id to see the list.')
+    if (making) throw new Error(`FramesUI is already making a film for an agent (${making.id}). Wait and call film_state.`)
+    if (step === 'storyboard' && !filmStep(doc, known()).cast) throw new Error('Make the cast first: the storyboard is drawn from its sheets.')
+    if (only !== undefined) {
+      const members = [...doc.plan.cast, ...doc.plan.places].map((/** @type {{ id: string }} */ m) => m.id)
+      const shot = /^\d+$/.test(only) ? Number(only) : 0
+      if (step === 'cast' && !members.includes(only)) throw new Error(`only: one of ${members.join(', ')}.`)
+      if (step === 'storyboard' && !(shot >= 1 && shot <= doc.plan.shots.length)) throw new Error(`only: a shot from 1 to ${doc.plan.shots.length}.`)
+      if (step === 'storyboard' && continues(doc.plan, shot - 1)) throw new Error(`Shot ${shot} has no picture of its own: it starts where the video of the shot before ends.`)
+    }
+    const ask = randomUUID()
+    const error = await new Promise(resolve => {
+      const timer = setTimeout(() => resolve('The FramesUI window did not answer.'), answerMs)
+      making = { ask, id: doc.id, step, heard: () => clearTimeout(timer), progress: ctx?.progress, end: text => (clearTimeout(timer), resolve(text)) }
+      writeLog(`Director: an agent asked for the ${step} of a film${only === undefined ? '' : ` (${only})`}.`)
+      send('frames:film-ask', { ask, id: doc.id, step, ...(only === undefined ? {} : { only }) })
+    }).finally(() => (making = null))
+    // O que ficou pronto antes do erro continua no filme.
+    if (error) throw new Error(`${error} What was already made is kept: call film_state.`)
+    return filmState(read(filmFile(id)) ?? doc, known())
+  })
+
+  // O que a janela diz de um pedido. Sem ask: ela acabou de abrir ou recarregar, e nada do que fazia continua.
+  action('frames:film-reply', { name: 'film.reply', description: 'What the window did with a film step asked by an agent.', risk: 'create', ui: true, args: ['...'], input: obj({ ask: str(40), made: int(0, 1000), done: bool, error: str(2000) }) }, ({ ask, made, done, error }) => {
+    if (!making || (ask && ask !== making.ask)) return
+    if (!ask) return making.end(WHY.reloaded)
+    making.heard()
+    if (done) return making.end(error ? (WHY[error] ?? inEnglish(error)) : '')
+    if (made) making.progress?.(`${made} ${made === 1 ? 'picture' : 'pictures'} made`)
   })
 }

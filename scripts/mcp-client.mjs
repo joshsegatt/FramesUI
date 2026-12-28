@@ -7,12 +7,15 @@ export function client(command, args, env) {
   let stderr = ''
   let id = 0
   const pending = new Map()
+  /** O que chega sem ser resposta: o andamento. @type {any[]} */
+  const notes = []
   child.stdout.on('data', chunk => {
     buffer += chunk
     let end
     while ((end = buffer.indexOf('\n')) >= 0) {
       const msg = JSON.parse(buffer.slice(0, end))
       buffer = buffer.slice(end + 1)
+      if (msg.method) notes.push(msg)
       pending.get(msg.id)?.(msg)
       pending.delete(msg.id)
     }
@@ -35,5 +38,5 @@ export function client(command, args, env) {
     if (reply.error) throw new Error(`${name}: ${reply.error.message}`)
     return reply.result
   }
-  return { ask, tool, notify: (method) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method })}\n`), close: () => child.stdin.end(), child }
+  return { ask, tool, notes, notify: (method) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method })}\n`), close: () => child.stdin.end(), child }
 }

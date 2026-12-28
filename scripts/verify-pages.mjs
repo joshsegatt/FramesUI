@@ -118,6 +118,8 @@ try {
     await waitFor('página comprida', `document.querySelector('main.work').scrollHeight > 1400`, 20)
     if ((await down()) !== 600) throw new Error('A página de onde se sai não rolou: a prova não mediria nada.')
     await open(sel)
+    // Numa máquina lenta a página nova ainda não entrou: a altura errada continua errada depois da espera.
+    for (let i = 0; i < 12 && (await top()); i++) await sleep(250)
     if (await top()) bad.push(`${name} abre em ${await top()}px`)
   }
   // Dentro do Estúdio, os cartões ficam embaixo: o studio escolhido também abre no começo.

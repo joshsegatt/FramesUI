@@ -515,3 +515,44 @@ export function filmRunner(deps: FilmDeps) {
 
   return { has, makeCast, makeFrames, makeEnds, makeClips, assemble }
 }
+
+/**
+ * Atende os agentes de fora enquanto a janela existir, em qualquer página e minimizada: a etapa que eles pedem é a mesma do botão. Devolve
+ * como parar de atender.
+ */
+export function serveAgents(deps: Pick<FilmDeps, 'history' | 'enqueue' | 'leave' | 'onResults'>) {
+  const reply = (r: Parameters<typeof window.api.filmReply>[0]) => window.api.filmReply(r).catch(() => {})
+  // A janela acabou de abrir ou recarregar: o que ela fazia para um agente parou aqui.
+  void reply({})
+  return window.api.onFilmAsk(async ({ ask, id, step, only }) => {
+    void reply({ ask })
+    let error = ''
+    try {
+      const now = await loadFilm(id)
+      if (!now) return void (error = 'gone')
+      if ([...work.making].some(k => k.startsWith(`${id}:`))) return void (error = 'busy')
+      // Um vídeo pago a caminho foi pedido com o quadro de agora: redesenhado, o vídeo que chega seria o do outro.
+      if (now.orders?.some(o => !!o)) return void (error = 'paid')
+      let made = 0
+      const run = filmRunner({
+        ...deps,
+        crew: () => null,
+        onResults: entries => {
+          deps.onResults(entries)
+          void reply({ ask, made: ++made })
+        },
+        onError: text => text && (error = text),
+      })
+      if (step === 'cast') await run.makeCast(id, only)
+      else await run.makeFrames(id, only === undefined ? undefined : Number(only) - 1)
+      if (isStopped(id)) error = 'stopped'
+      // O filme aberto na mesa só vai para o disco meio segundo depois: o agente lê de lá assim que recebe a resposta.
+      const doc = docNow(id)
+      if (doc) await window.api.filmSave({ doc })
+    } catch (err) {
+      error = message(err)
+    } finally {
+      void reply({ ask, done: true, error })
+    }
+  })
+}

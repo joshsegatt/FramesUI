@@ -25,7 +25,8 @@ The setup already has the paths of this computer in it. If FramesUI is closed wh
 |---|---|
 | Generate, edit, upscale, remove a background, make a GIF | It runs. The request shows in the **Queue**, and the result goes to **History**, like yours |
 | See models, workflows, the history, a result or a film | It runs |
-| Write the script of a film | It is saved in the **Studio**, with the films you have. Nothing is drawn or filmed until you open it and start each step |
+| Write the script of a film | It is saved in the **Studio**, with the films you have. Nothing is drawn yet |
+| Draw the cast or the storyboard of a film | It joins the queue, like yours. Filming and the final cut start only from the window |
 | Download a model or install an extension | A card asks you in FramesUI: **Allow** or **Don't allow** |
 | Delete a result or a model, remove an extension | A card asks you first |
 | Change a setting, like the memory mode | A card asks you first |
@@ -38,7 +39,9 @@ If nobody answers the card in 2 minutes, the request is not allowed. Settings th
 
 Ask for a film the way you would ask a screenwriter, for example *write a 20 second film about a lighthouse keeper with FramesUI*. The agent reads the rules of the Studio, writes the characters, the places and each shot, and sends the script to FramesUI. A script with a problem is not saved: the agent gets the list of what to fix.
 
-The film then shows in the **Studio**. Open it to make the cast, the storyboard and the videos. The agent can read how the film is going, with the warnings of each shot, but it cannot draw, film or delete it. **Cinema**, **Anime** and **Short drama** work this way; **Ad** and **Music clip** start from your photo or song, so they start in the window.
+The film then shows in the **Studio**. The agent can then draw it, one step at a time: first the cast (a sheet for each character and place), then the storyboard (the first picture of each shot). The FramesUI window does the work, the same way as when you click the button, even when it is minimized: each picture is checked, and the agent sees the warnings and can ask for one picture again. One film at a time, and not while you are making the same film or a paid video of it is on its way.
+
+Open the film to see it, change it or carry on. The videos and the final cut start only from the window, so an agent never uses a paid model, and it cannot delete a film. **Cinema**, **Anime** and **Short drama** work this way; **Ad** and **Music clip** start from your photo or song, so they start in the window.
 
 ## Safety
 

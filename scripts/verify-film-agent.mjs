@@ -1,12 +1,13 @@
 // Prova de que um agente de fora escreve um filme e vê como ele está, no app real e sem placa (motor de mentira, fake-home.mjs): liga em
 // Ajustes, abre a ponte como o agente, lê as regras, manda um roteiro errado e um certo, que aparece no Studio aberto e abre na mesa;
-// o estado muda com o que foi feito; o que é da janela continua fora do alcance; e o aviso em Ajustes nos 8 idiomas.
+// o estado muda com o que foi feito; o elenco e o storyboard saem com a janela minimizada e os relógios dela lentos, como na vida real;
+// um quadro refeito com o filme aberto na mesa, e a janela recarregada no meio; o que é da janela continua fora do alcance; e o aviso em Ajustes nos 8 idiomas.
 // Uso: npm run verify:film-agent.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { LANGS } from '../src/i18n.mjs'
-import { launch, sleep } from './cdp.mjs'
-import { fakeHome } from './fake-home.mjs'
+import { connect, launch, sleep } from './cdp.mjs'
+import { fakeHome, fakeKlein } from './fake-home.mjs'
 import { client } from './mcp-client.mjs'
 import { SCAN, SETTLE } from './overlap.mjs'
 
@@ -15,8 +16,10 @@ const fail = (ok, text) => {
   if (!ok) throw new Error(text)
 }
 const { home, data, clean } = fakeHome()
+fakeKlein(home)
 Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
 const films = path.join(data, 'films')
+const INSPECT = 9334
 
 const idea = 'a lighthouse keeper fights a storm to light the lamp'
 const traits = { face: 'long weathered face', skin: 'tanned skin', eyes: 'grey eyes', hair: 'short white hair', body: 'tall and thin', outfit: 'a yellow raincoat' }
@@ -71,12 +74,15 @@ try {
   await sleep(400)
   await print('250-agente-filme-ajustes')
 
-  agent = client(setup.command, setup.args, setup.env)
-  await agent.ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'verify-film-agent', version: '1' } })
-  agent.notify('notifications/initialized')
+  const enter = async () => {
+    agent = client(setup.command, setup.args, setup.env)
+    await agent.ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'verify-film-agent', version: '1' } })
+    agent.notify('notifications/initialized')
+  }
+  await enter()
   const tools = (await agent.ask('tools/list')).result.tools.map((/** @type {{ name: string }} */ t) => t.name)
-  for (const t of ['film_rules', 'film_write', 'film_state']) fail(tools.includes(t), `Faltou ${t}.`)
-  fail(!tools.some((/** @type {string} */ t) => /^(director|cloud)_/.test(t)), `Do Studio, só as três: ${tools.join(', ')}`)
+  for (const t of ['film_rules', 'film_write', 'film_state', 'film_make']) fail(tools.includes(t), `Faltou ${t}.`)
+  fail(!tools.some((/** @type {string} */ t) => /^(director|cloud)_/.test(t)), `Do Studio, só as quatro: ${tools.join(', ')}`)
   const call = async (/** @type {string} */ name, /** @type {unknown} */ args) => {
     const r = await agent.tool(name, args)
     return { bad: !!r.isError, text: r.content[0].text }
@@ -114,6 +120,65 @@ try {
   await waitFor('a mesa', `/Elias/.test(document.querySelector('.page')?.innerText ?? '') && /Rochas/.test(document.querySelector('.page')?.innerText ?? '')`, 15)
   await sleep(500)
   await print('252-agente-filme-na-mesa')
+
+  // O app aberto de novo sem a ajuda das provas, e minimizado: o Chromium atrasa os relógios da página, e o filme anda assim mesmo.
+  agent.close()
+  app.close()
+  await sleep(2500)
+  process.env.FRAMES_PROOF_HIDDEN = '1'
+  app = await launch([`--inspect=${INSPECT}`])
+  await app.waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 60)
+  const host = await connect((await (await fetch(`http://127.0.0.1:${INSPECT}/json`)).json())[0])
+  const win = (/** @type {string} */ what) => host.js(`process.getBuiltinModule('module').createRequire(process.cwd() + '/x.js')('electron').BrowserWindow.getAllWindows()[0].${what}`)
+  await win('minimize()')
+  await app.waitFor('escondida', `document.visibilityState === 'hidden'`, 10)
+  await sleep(11_000) // o atraso só começa depois de um tempo escondida
+  const lag = await app.js(`(async () => { const t = Date.now(); for (let i = 0; i < 4; i++) await new Promise(ok => setTimeout(ok, 10)); return Date.now() - t })()`)
+  fail(lag > 1000, `Os relógios da janela minimizada não atrasaram (${lag} ms): a prova não mediria nada.`)
+  await enter()
+  const step = async (/** @type {any} */ args) => {
+    const t = Date.now()
+    agent.notes.length = 0
+    const r = (await agent.ask('tools/call', { name: 'film_make', arguments: { id: made.id, ...args }, _meta: { progressToken: 'p' } }, 120)).result
+    const text = r.content[0].text
+    console.log(`film_make ${JSON.stringify(args)}: ${r.isError ? text : 'ok'} em ${((Date.now() - t) / 1000).toFixed(1)} s`)
+    return { bad: !!r.isError, text, state: r.isError ? null : JSON.parse(text), notes: agent.notes.map((/** @type {any} */ n) => n.params.message) }
+  }
+  const early = await step({ step: 'storyboard' })
+  fail(early.bad && /Make the cast first/.test(early.text), `Storyboard antes do elenco: ${early.text}`)
+  const cast = await step({ step: 'cast' })
+  fail(cast.state?.next === 'storyboard' && ['c1', 'p1', 'p2'].every(k => cast.state.sheets[k]) && /3 pictures made/.test(cast.notes.join()), `Elenco: ${cast.text.slice(0, 400)} ${cast.notes}`)
+  // Dois pedidos juntos: o segundo é recusado, e o primeiro aparece no estado.
+  const going = agent.tool('film_make', { id: made.id, step: 'storyboard' }, 120)
+  await sleep(300)
+  fail(/already making/.test((await call('film_make', { id: made.id, step: 'cast' })).text), 'O segundo pedido tinha de ser recusado.')
+  fail(JSON.parse((await call('film_state', { id: made.id })).text).making === 'storyboard', 'O estado não diz que o filme está sendo feito.')
+  const board = JSON.parse((await going).content[0].text)
+  fail(board.next === 'videos' && board.shots.every((/** @type {any} */ x) => x.frame && x.check === 'not checked' && !x.video), `Storyboard: ${JSON.stringify(board.shots)}`)
+  fail(await win('isMinimized()') && (await app.js('document.visibilityState')) === 'hidden', 'A janela saiu do minimizado sozinha.')
+
+  // Com o filme aberto na mesa, um quadro de novo: a tela e o disco mostram o mesmo.
+  await win('restore()')
+  await app.waitFor('à vista', `document.visibilityState === 'visible'`, 10)
+  await app.js(`document.querySelector('[data-studio=true]').click()`)
+  await app.waitFor('o filme na entrada', `/O farol/.test(document.querySelector('.page')?.innerText ?? '')`, 15)
+  await app.js(`[...document.querySelectorAll('button')].find(b => /O farol/.test(b.innerText)).click()`)
+  await app.waitFor('a mesa', `document.querySelectorAll('.desk-shots > li img').length >= 3`, 15)
+  const again = await step({ step: 'storyboard', only: '2' })
+  const files = again.state?.shots.map((/** @type {any} */ x) => x.frame)
+  fail(files && files[1] !== board.shots[1].frame && files[0] === board.shots[0].frame && files[2] === board.shots[2].frame, `Só o plano 2 muda: ${again.text.slice(0, 300)}`)
+  await app.waitFor('o quadro novo na mesa', `[...document.querySelectorAll('.desk-shots img')].some(i => i.src.includes(${JSON.stringify(files[1])}))`, 5)
+  await sleep(500)
+  await app.shot('253-agente-storyboard-na-mesa')
+
+  // A janela recarregada no meio: o agente é avisado, e pedir de novo funciona.
+  const cut = step({ step: 'cast', only: 'c1' })
+  await sleep(200)
+  await app.js('location.reload()')
+  const lost = await cut
+  fail(lost.bad && /reloaded/.test(lost.text), `Recarregada no meio: ${lost.text.slice(0, 200)}`)
+  await app.waitFor('app de volta', '!!document.querySelector(".foot .ready")', 60)
+  fail(!(await step({ step: 'cast', only: 'c1' })).bad, 'Depois de recarregar, o pedido novo tinha de passar.')
   console.log('verify:film-agent: ok')
 } catch (err) {
   await app?.shot('259-agente-filme-falha').catch(() => {})
