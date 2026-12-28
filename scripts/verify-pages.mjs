@@ -2,6 +2,7 @@
 // rola de lado, nenhum nome de modelo é espremido pelos selos e nada se bate (texto em cima de texto, atrás de outra peça, cortado, botão
 // em cima de botão: overlap.mjs), da janela mínima até a larga, nos 8 idiomas e com o nome de placa mais comprido que há. Pasta de dados à parte (<FRAMES_HOME>-pages, apagada no fim) com atalhos para o motor de reserva e os modelos; nada é gerado.
 // No Estúdio, também a revisão dos planos de um filme pronto: aprovar, recusar, comparar duas versões e como foi feito.
+// E o filme pronto: os três desenhos da legenda, o .srt e a capa gravados na pasta de resultados.
 // No Estúdio, também as histórias prontas do Drama curto: escolher, a duração acompanhar, e perguntar antes de trocar o texto da pessoa.
 // --fake (npm run verify:smoke): sem placa, motor nem modelo, com o motor de mentira (fake-home.mjs), em menos tamanhos e idiomas, e gera uma
 // imagem do pedido ao Histórico. É a que roda no GitHub em todo PR.
@@ -56,6 +57,8 @@ const filmDoc = (() => {
   const file = path.join(dataDir, 'frames-history.json')
   const made = { prompt: 'Vertical video still, medium shot, Ana opens the letter in the kitchen and freezes', seed: 4123, steps: 8, cfg: 1, width: 720, height: 1280, seconds: 41, at: Date.now() - 1e9 }
   const entries = [...pics.map(f => ({ ...made, file: f, model: 'FLUX.2 Klein 4B' })), ...clips.map(f => ({ ...made, file: f, model: 'LTX-2.3', kind: 'video', duration: 4 }))]
+  // O último vídeo faz o papel do filme pronto, com as falas e os tempos delas.
+  Object.assign(entries[entries.length - 1], { captions: [{ from: 0.5, to: 2.25, text: 'Foi você quem escreveu?' }] })
   writeFileSync(file, JSON.stringify([...JSON.parse(readFileSync(file, 'utf8')), ...entries]))
   const shot = (/** @type {string} */ action) => ({ seconds: 4, size: 'medium', camera: 'static', place: 'p1', cast: ['c1'], action, beat: action, after: 'cut', line: null })
   return {
@@ -241,6 +244,66 @@ try {
     await js(`document.querySelector('.studio-back')?.click()`)
     await broken('revisão')
   }
+  /** O que sai com o filme pronto: o desenho das legendas, o .srt e a capa ao lado dele. @param {string} lang */
+  const extras = async lang => {
+    const here = (/** @type {unknown} */ ok, /** @type {string} */ text) => ok || bad.push(`${lang}, legenda e capa: ${text}`)
+    const click = (/** @type {string} */ sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) throw new Error('Sumiu: ' + ${JSON.stringify(sel)}); e.click() })()`)
+    const scan = async (/** @type {string} */ where) => {
+      await js(SETTLE)
+      for (const x of await js(SCAN)) bad.push(`${lang}, ${where}: ${x}`)
+    }
+    const ink = (/** @type {string} */ sel) => js(`(() => { const c = document.querySelector(${JSON.stringify(sel)}); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 7; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) >>> 0; return h })()`)
+    const files = () => readdirSync(path.join(home, 'resultados'), { recursive: true }).map(String)
+    const film = filmDoc.plan.shots[0].versions?.[0].clip
+    // A pasta de resultados da prova começa vazia em cada idioma: o nome da pasta de vídeos muda com ele.
+    rmSync(path.join(home, 'resultados'), { recursive: true, force: true })
+    mkdirSync(path.join(home, 'resultados'))
+    const plan = { ...filmDoc.plan, shots: filmDoc.plan.shots.map((s, i) => (i === 1 ? { ...s, size: 'close', line: { who: 'c1', text: 'Foi você quem escreveu?' } } : s)) }
+    writeFileSync(filmFile, JSON.stringify({ ...filmDoc, plan, marks: {}, film }))
+    await js('location.reload()')
+    await sleep(1500)
+    await waitFor('app de volta', '!!document.querySelector(".foot .ready")', 60)
+    await open('.top [role=tab]:nth-of-type(4)')
+    await js(`document.querySelector('.studio-back')?.click()`)
+    await waitFor('filme da prova', `!!document.querySelector('.studio-project')`, 20)
+    await click('.studio-project')
+    await waitFor('filme pronto com os dois botões', `document.querySelectorAll('.film-files .btn').length === 2 && document.querySelectorAll('.caption-styles canvas').length === 3`, 15)
+    await sleep(500)
+    const looks = [await ink('.caption-styles button:nth-child(1) canvas'), await ink('.caption-styles button:nth-child(2) canvas'), await ink('.caption-styles button:nth-child(3) canvas')]
+    here(new Set(looks).size === 3, 'os três desenhos de legenda deveriam ser diferentes')
+    await scan('filme pronto')
+    await js(`document.querySelector('.caption-styles').scrollIntoView({ block: 'center' })`)
+    await shot(`legenda-estilos-${lang}`)
+    await click('.film-files .btn:nth-of-type(2)')
+    await waitFor('legenda salva', `/\\.srt$/.test(document.querySelector('.film-files [role=status]').innerText)`, 10)
+    const srts = files().filter(f => f.endsWith('.srt'))
+    here(srts.length === 1 && readFileSync(path.join(home, 'resultados', srts[0]), 'utf8') === '1\r\n00:00:00,500 --> 00:00:02,250\r\nFoi você quem escreveu?\r\n', `arquivos de legenda: ${srts}`)
+    await click('.film-files .btn:nth-of-type(1)')
+    await waitFor('janela da capa', `!!document.querySelector('.film-cover[open] canvas')`, 5)
+    await sleep(700)
+    here(await js(`document.querySelector('.film-cover-shots button:nth-child(2)').getAttribute('aria-pressed') === 'true'`), 'a capa deveria começar no plano de perto')
+    await scan('capa')
+    here(await js(`(() => { const b = document.querySelector('.film-cover-body'); return b.scrollWidth <= b.clientWidth + 1 })()`), 'a capa rola de lado')
+    await shot(`capa-${lang}`)
+    const first = await ink('.film-cover canvas')
+    await click('.film-cover-shots button:nth-child(3)')
+    await sleep(500)
+    const second = await ink('.film-cover canvas')
+    await js(`(() => { const t = document.querySelector('.film-cover input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(t, ''); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await sleep(500)
+    here(first !== second && second !== (await ink('.film-cover canvas')), 'trocar o plano ou tirar o título não mudou a capa')
+    await click('.film-cover-side .btn.primary')
+    await waitFor('capa salva', `/\\.jpg$/.test(document.querySelector('.film-files [role=status]').innerText)`, 15)
+    const covers = files().filter(f => f.endsWith('.jpg'))
+    here(covers.length === 1 && readFileSync(path.join(home, 'resultados', covers[0])).includes('compositeWithTrainedAlgorithmicMedia'), `capas: ${covers}`)
+    await scan('depois de salvar')
+    await click('.caption-styles button:nth-child(3)')
+    await sleep(1200)
+    const doc = JSON.parse(readFileSync(filmFile, 'utf8'))
+    here(doc.cut?.captionStyle === 'yellow' && !doc.film, 'trocar o desenho deveria pedir a montagem de novo')
+    await js(`document.querySelector('.studio-back')?.click()`)
+    await broken('legenda e capa')
+  }
   /** As histórias prontas do Drama curto: escolher uma, a duração acompanhar, e perguntar antes de tirar o que a pessoa escreveu. @param {string} lang */
   const stories = async lang => {
     const here = (/** @type {unknown} */ ok, /** @type {string} */ text) => ok || bad.push(`${lang}, histórias: ${text}`)
@@ -304,6 +367,7 @@ try {
     await waitFor(lang, `document.documentElement.lang === '${lang}'`, 20)
     await check(lang, some)
     if (some.some(([n]) => n === 'aba 3')) await review(lang)
+    if (some.some(([n]) => n === 'aba 3')) await extras(lang)
     if (some.some(([n]) => n === 'aba 3')) await stories(lang)
     if (lang === 'pt-BR') for (const [name, sel] of [['modelos', '.nav-item:has([data-icon=models])'], ['estudio', '.top [role=tab]:nth-of-type(4)'], ['som', '.nav-item:has([data-icon=sound])'], ['ajustes', '.nav-item:has([data-icon=settings])'], ['fluxos', '.nav-item:has([data-icon=templates])']]) {
       await open(sel)

@@ -28,6 +28,8 @@ export interface SlideArt {
   /** A posição do slide (0 é a capa) e quantos são: o contador "1/10" no canto e a seta de deslizar na capa. */
   index?: number
   total?: number
+  /** O título diminui antes de cortar uma palavra com hífen. */
+  whole?: boolean
   /** Mostra o contador; sem ele, o slide fica só com o texto. */
   counter?: boolean
   /** O kit da marca, quando o carrossel usa: cor de destaque, fundo, texto e o logo (já carregado). */
@@ -266,7 +268,7 @@ export function drawSlide(g: CanvasRenderingContext2D, art: SlideArt, w: number,
   } else {
     const place = art.image ? art.place : 'middle'
     const title = parseMarks(art.headline)
-    const b = layout({ role: art.role as Role, headline: title.plain, body: art.body, place, width: w, height: h, measure, reserve, lead: TYPE[font].lead })
+    const b = layout({ role: art.role as Role, headline: title.plain, body: art.body, place, width: w, height: h, measure, reserve, lead: TYPE[font].lead, whole: art.whole })
     tooLong = b.tooLong
     const pad = Math.round(w * 0.04)
     // Sem imagem e com a marca: a cor do texto dela; no resto, claro ou escuro pelo que está atrás, com o degradê se precisar.

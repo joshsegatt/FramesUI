@@ -479,7 +479,7 @@ export function filmRunner(deps: FilmDeps) {
     const cut = hasMontage(d.plan.studio) && !d.cut?.plain
     const e = await queued(d.id, 'video', tr('Director: film'), async run => {
       const first = deps.history().find(x => x.file === d.clips[0])
-      const captions = cut && d.plan.studio === 'drama' && d.cut?.captions !== false && first ? await captionLayers(d.plan, first.width, first.height) : []
+      const captions = cut && d.plan.studio === 'drama' && d.cut?.captions !== false && first ? await captionLayers(d.plan, first.width, first.height, d.cut?.captionStyle) : []
       return window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c), studio: d.plan.studio ?? 'cinema', ...(d.song ? { song: d.song } : {}), ...(cut ? { cut: { plan: d.plan, calm: !!d.cut?.calm, captions } } : {}) })
     })
     if (e) patch(d.id, x => ({ ...x, film: e.file, uncut: cut && e.cuts === undefined }))

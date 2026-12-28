@@ -128,6 +128,7 @@ contextBridge.exposeInMainWorld('api', {
   libraryPick: call('frames:library-pick'),
   libraryOpen: call('frames:library-open'),
   saveResult: (/** @type {string} */ name) => ipcRenderer.invoke('frames:save-result', name),
+  filmFile: call('frames:film-file'),
   saveAll: call('frames:save-all'),
   agentChats: () => ipcRenderer.invoke('frames:agent-chats'),
   agentChat: (/** @type {unknown} */ input) => ipcRenderer.invoke('frames:agent-chat', input),

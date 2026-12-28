@@ -7,6 +7,7 @@ import { FX_KEYS } from '../engine/montage.mjs'
 import { ANGLE_KEYS, FEEL_KEYS, readSet, SET, SET_PARTS } from '../engine/set.mjs'
 import { msg, num, tr } from '../i18n.mjs'
 import { usd } from './cloudkit'
+import { CaptionStyles } from './StudioExport'
 import { Chip, Picker, Thumb, Tile } from './StudioKit'
 import type { Angle, CloudModel, Feel, FilmCut, FilmDoc, FilmFormat, FilmSet, FilmShot, Fx, Tempo } from './frames.d.ts'
 
@@ -130,7 +131,7 @@ export function FightBeat({ value, onPick, disabled }: { value: Fx | undefined; 
 }
 
 /** Como o filme é montado: com os cortes do studio ou com os planos como saíram, e as opções de cada studio. */
-export function CutPanel({ studio, value, onPick, disabled, uncut }: { studio: 'anime' | 'drama'; value: FilmCut; onPick: (c: FilmCut) => void; disabled?: boolean; uncut?: boolean }) {
+export function CutPanel({ studio, value, onPick, disabled, uncut, picture, words, tall }: { tall: boolean; picture?: string; words: string; studio: 'anime' | 'drama'; value: FilmCut; onPick: (c: FilmCut) => void; disabled?: boolean; uncut?: boolean }) {
   return (
     <div className="field desk-cut">
       <span>{tr('How it is edited')}</span>
@@ -159,6 +160,7 @@ export function CutPanel({ studio, value, onPick, disabled, uncut }: { studio: '
           </span>
         </label>
       )}
+      {!value.plain && studio === 'drama' && value.captions !== false && <CaptionStyles value={value.captionStyle ?? 'outline'} onPick={captionStyle => onPick({ ...value, captionStyle })} disabled={disabled} picture={picture} words={words} tall={tall} />}
       {!value.plain && studio === 'anime' && (
         <label className="desk-check">
           <input type="checkbox" checked={!!value.calm} disabled={disabled} onChange={e => onPick({ ...value, calm: e.target.checked })} />

@@ -1939,3 +1939,88 @@
 .studio-set .studio-picker-body {
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
+
+/* O que sai com o filme: o desenho das legendas, o .srt e a capa. */
+.caption-styles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.caption-styles button {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  cursor: pointer;
+}
+.caption-styles canvas {
+  display: block;
+  width: 100%;
+  border-radius: var(--r-s);
+}
+.caption-styles button[aria-pressed='true'] {
+  color: var(--text);
+}
+.caption-styles button[aria-pressed='true'] canvas {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.caption-styles button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+  border-radius: var(--r-s);
+}
+.caption-styles button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.film-files small {
+  display: block;
+  color: var(--text-2);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.film-files small:not(:empty) {
+  margin-top: 8px;
+}
+.film-cover {
+  width: min(820px, calc(100vw - 48px));
+}
+.film-cover-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 24px;
+  padding: 0 20px 20px;
+  overflow: auto;
+}
+.film-cover canvas {
+  display: block;
+  height: min(62vh, 600px);
+  border-radius: 12px;
+}
+.film-cover canvas[data-format='16:9'] {
+  width: min(460px, 50vw);
+  height: auto;
+  align-self: start;
+}
+.film-cover-side {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+.film-cover-shots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.film-cover-side .btn.primary {
+  justify-self: start;
+}

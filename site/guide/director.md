@@ -50,7 +50,7 @@ In **Anime** and **Short drama** the film is edited, not only joined. FramesUI m
 - **With cuts** (the default). The film gets shorter than the sum of its shots.
 - **Whole shots** joins them exactly as they were filmed.
 
-**Short drama.** The silence before and after each line goes away, the voice goes on over the face of the person who listens, long shots get a closer framing in the middle, the voices come to the same volume, and the film ends on a beat of black. **Captions** writes the exact words of the script while they are said; turn it off for a clean picture.
+**Short drama.** The silence before and after each line goes away, the voice goes on over the face of the person who listens, long shots get a closer framing in the middle, the voices come to the same volume, and the film ends on a beat of black. **Captions** writes the exact words of the script while they are said; turn it off for a clean picture. Under it, pick how they look: **Outline**, **Dark box** or **Yellow**, each shown on a picture of your film. A new style needs the film assembled again; no shot is filmed again.
 
 **Anime.** The drawings are held the way hand-drawn anime holds them. In a fight, each shot can be a **Moment of the fight**, in the shot panel:
 
@@ -66,6 +66,13 @@ The script picks the moments when your idea is a fight, and you can change them:
 An impact frame is a quick black and white flash, at most one per second. **No flashes** keeps the pause and the shake without it: use it when people sensitive to flashing lights may watch.
 
 Editing needs Frames Engine 1.2.0 or later. With an older engine the shots are only joined, and the panel says so.
+
+### Captions file and cover
+
+With the film ready, two buttons in the film panel save files next to it, in your results folder and with its name:
+
+- **Save captions (.srt)** (Short drama, edited **With cuts**): the words and when each one is said, for YouTube and video editors. It works with **Captions** off too, so the picture stays clean. A film assembled before version 0.31 has to be assembled again first.
+- **Make the cover**: a picture of 1080 × 1920 (or 1920 × 1080) from the storyboard, with the title on it. FramesUI starts from the strongest shot: the blow in a fight, or a close face late in the story. Pick another shot, and change or clear the title. The file carries the "made with AI" mark that Instagram and Facebook read.
 
 ## How a shot ends (Anime)
 

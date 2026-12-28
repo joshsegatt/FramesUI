@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { canEdit } from '../src/engine/framesnodes.mjs'
-import { captionChunks, captionLines, captionsOf, contactOf, cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts, speechOf } from '../src/engine/montage.mjs'
+import { captionChunks, captionLines, captionsOf, captionTimes, contactOf, coverShot, srt, cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts, speechOf } from '../src/engine/montage.mjs'
 import { directorSystem, editShot, frameText, motionText, readDirector } from '../src/engine/director.mjs'
 import { isFight, STUDIO_KINDS } from '../src/engine/studios.mjs'
 
@@ -103,6 +103,23 @@ test('drama: fala que o som não mostra ainda tem legenda; sem legendas pedidas,
   sound(edit, f)
   assert.equal(edit.captions.length, 2)
   assert.equal(cutFilm(plan, f, {}).captions.length, 0)
+})
+
+test('legenda em arquivo: os tempos do filme montado, no formato .srt', () => {
+  const plan = drama(line('c1', 'Ninguém me ouviu gritar.'), line('c2', 'Eu ouvi.'))
+  const edit = cutFilm(plan, [facts(3), facts(3, { talk: [0.5, 1.5] })], { captions: captionsOf(plan) })
+  const said = captionTimes(edit, captionsOf(plan))
+  assert.deepEqual(said.map(c => c.text), ['Ninguém me ouviu gritar.', 'Eu ouvi.'])
+  assert.ok(said.every(c => c.from < c.to && c.to <= editSeconds(edit)) && said[0].to <= said[1].from)
+  assert.equal(srt([{ from: 0.5, to: 2, text: 'Oi.' }, { from: 3661.0415, to: 3662.9996, text: 'Tchau.' }]), '1\r\n00:00:00,500 --> 00:00:02,000\r\nOi.\r\n\r\n2\r\n01:01:01,042 --> 01:01:03,000\r\nTchau.\r\n')
+})
+
+test('capa: o golpe na luta, o rosto de perto no fim do drama, e nunca um plano sem quadro', () => {
+  const tale = drama({ size: 'close' }, { size: 'wide', cast: [] }, { size: 'close', ...line('c1', 'Foi você.') }, { size: 'wide' })
+  assert.equal(coverShot(tale, ['a', 'b', 'c', 'd']), 2)
+  assert.equal(coverShot(tale, ['a', 'b', null, 'd']), 0)
+  assert.equal(coverShot(tale, [null, null, null, null]), -1)
+  assert.equal(coverShot(anime({ size: 'close' }, { size: 'wide', fx: 'strike' }, { size: 'close' }), ['a', 'b', 'c']), 1)
 })
 
 test('legendas: as palavras exatas do roteiro, em pedaços curtos, nos 8 idiomas', () => {
