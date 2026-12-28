@@ -1078,10 +1078,11 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 label={kind === 'clip' ? tr('Song') : tr('Soundtrack')}
                 about={kind === 'clip' ? tr('The part of the song that becomes the video, as long as the film.') : kind === 'drama' ? tr('A song from the History or a file, playing low under the voices.') : tr('A song from the History or a file, over the whole film.')}
                 optional={kind !== 'clip'}
+                none={kind === 'anime' ? tr('None chosen') : undefined}
                 disabled={busy}
                 warn={kind === 'clip' && doc.clips.some((c, i) => has(c) && plan.shots[i].sings) ? tr('The shots where someone sings will be filmed again.') : undefined}
               />
-              {(kind === 'anime' || kind === 'drama') && <CutPanel studio={kind} value={doc.cut ?? {}} onPick={cut => change(d => ({ ...d, cut, film: undefined, uncut: undefined }))} disabled={busy} uncut={doc.uncut} picture={src(doc.frames.find(f => src(f))) ?? undefined} tall={doc.format === '9:16'} words={plan.shots.find(s => s.line?.text)?.line?.text ?? plan.title} />}
+              {(kind === 'anime' || kind === 'drama') && <CutPanel studio={kind} value={doc.cut ?? {}} onPick={cut => change(d => ({ ...d, cut, film: undefined, uncut: undefined }))} disabled={busy} uncut={doc.uncut} song={!!doc.song} made={filmDone} onError={setError} picture={src(doc.frames.find(f => src(f))) ?? undefined} tall={doc.format === '9:16'} words={plan.shots.find(s => s.line?.text)?.line?.text ?? plan.title} />}
               {kind === 'ad' && (
                 <>
                   <ProductChip value={doc.product ? { name: doc.product, title: tr('Change photo'), url: inputSrc(doc.product) } : null} onPick={p => (URL.revokeObjectURL(p.url), change(d => withProduct(d, { file: p.name })))} onError={setError} disabled={busy} />

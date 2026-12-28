@@ -3,7 +3,7 @@
 // chega da nuvem não diz isso, e a montagem do filme precisa saber se os planos têm o mesmo tamanho e se todos têm som.
 
 /** @param {DataView} v @param {number} at @param {number} end @returns {Generator<{ type: string, from: number, to: number }>} */
-function* boxes(v, at, end) {
+export function* boxes(v, at, end) {
   while (at + 8 <= end) {
     let size = v.getUint32(at)
     let head = 8

@@ -1882,6 +1882,15 @@
   font-size: 12px;
 }
 
+/* O som do Anime: três jeitos, a música e outra tentativa. */
+.desk-sound .desk-check {
+  margin: 10px 0 0;
+}
+.desk-sound .studio-klein,
+.desk-another {
+  margin-top: 10px;
+}
+
 /* A direção do filme: câmera, lente e luz em três fileiras, e quem filma. */
 .studio-set-rows {
   overflow: auto;

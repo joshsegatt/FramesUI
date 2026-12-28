@@ -42,7 +42,7 @@ The Models page shows each model maker's mark, in the one-color versions from **
 
 ## Sound
 
-**Talking photo** uses **LTX-2.3** (Lightricks), under the LTX-2 Community License Agreement: free for entities under US$ 10 million of yearly revenue; above that, a license from Lightricks is needed. **Music** uses **ACE-Step 1.5** (ACE Studio and StepFun), licensed under the MIT license, from the engine-format files in `Comfy-Org/ace_step_1.5_ComfyUI_files` on Hugging Face. FramesUI does not ship either of them: each is downloaded the first time, when the person asks for it.
+**Talking photo** and the sound of anime films use **LTX-2.3** (Lightricks), under the LTX-2 Community License Agreement: free for entities under US$ 10 million of yearly revenue; above that, a license from Lightricks is needed. **Music**, also the score of anime films, uses **ACE-Step 1.5** (ACE Studio and StepFun), licensed under the MIT license, from the engine-format files in `Comfy-Org/ace_step_1.5_ComfyUI_files` on Hugging Face. FramesUI does not ship either of them: each is downloaded the first time, when the person asks for it.
 
 ## Text models and the prompt upsampler
 
