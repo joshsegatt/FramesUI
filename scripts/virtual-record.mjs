@@ -55,6 +55,7 @@ try {
     if (state.calls[name].error) console.log(`${name}: ${state.calls[name].error}`)
   }
   for (const studio of ['cinema', 'anime', 'drama', 'ad', 'clip']) state.calls[`directorNeeds:${JSON.stringify({ studio })}`] = await read(`window.api.directorNeeds({ studio: '${studio}' })`)
+  state.calls.directorSound = await read('window.api.directorSound()')
   for (const t of (state.calls.templates.value ?? []).slice(0, 400)) state.calls[`appSpec:${JSON.stringify(t.name)}`] = await read(`window.api.appSpec(${JSON.stringify(t.name)})`)
   writeFileSync(path.join(out, 'state.json'), JSON.stringify(state))
   // As miniaturas dos fluxos prontos moram no pacote do motor.

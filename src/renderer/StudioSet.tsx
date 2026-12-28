@@ -8,8 +8,9 @@ import { ANGLE_KEYS, FEEL_KEYS, readSet, SET, SET_PARTS } from '../engine/set.mj
 import { msg, num, tr } from '../i18n.mjs'
 import { usd } from './cloudkit'
 import { CaptionStyles } from './StudioExport'
+import { useNeeds } from './StudioExtras'
 import { Chip, Picker, Thumb, Tile } from './StudioKit'
-import type { Angle, CloudModel, Feel, FilmCut, FilmDoc, FilmFormat, FilmSet, FilmShot, Fx, Tempo } from './frames.d.ts'
+import type { Angle, CloudModel, Feel, FilmCut, FilmDoc, FilmFormat, FilmSet, FilmShot, FilmSoundWay, Fx, Tempo } from './frames.d.ts'
 
 const files = (all: Record<string, unknown>, prefix: string) => Object.fromEntries(Object.entries(all).map(([k, v]) => [k.slice(k.lastIndexOf('/') + 1 + prefix.length, -4), String(v)])) as Record<string, string>
 const setImgs = files(import.meta.glob('./assets/studio/set-*.jpg', { eager: true, import: 'default' }), 'set-')
@@ -137,7 +138,7 @@ export function FightBeat({ value, onPick, disabled }: { value: Fx | undefined; 
 }
 
 /** Como o filme é montado: com os cortes do studio ou com os planos como saíram, e as opções de cada studio. */
-export function CutPanel({ studio, value, onPick, disabled, uncut, picture, words, tall }: { tall: boolean; picture?: string; words: string; studio: 'anime' | 'drama'; value: FilmCut; onPick: (c: FilmCut) => void; disabled?: boolean; uncut?: boolean }) {
+export function CutPanel({ studio, value, onPick, disabled, uncut, picture, words, tall, song, made, onError }: { song: boolean; made: boolean; onError: (text: string) => void; tall: boolean; picture?: string; words: string; studio: 'anime' | 'drama'; value: FilmCut; onPick: (c: FilmCut) => void; disabled?: boolean; uncut?: boolean }) {
   return (
     <div className="field desk-cut">
       <span>{tr('How it is edited')}</span>
@@ -153,7 +154,7 @@ export function CutPanel({ studio, value, onPick, disabled, uncut, picture, word
         {value.plain
           ? tr('The shots are joined exactly as they were filmed.')
           : studio === 'anime'
-            ? tr('Held drawings, impact frames, shake and sound effects. The film gets shorter than its shots.')
+            ? tr('Held drawings, impact frames and shake. The film gets shorter than its shots.')
             : tr('Cuts on the words, reactions over the voice and a hook at the end. The film gets shorter than its shots.')}
       </small>
       {!value.plain && uncut && <small className="desk-missing">{tr('This version of the engine cannot edit yet, so the shots were only joined.')}</small>}
@@ -175,6 +176,54 @@ export function CutPanel({ studio, value, onPick, disabled, uncut, picture, word
             <small>{tr('The blows keep the pause and the shake, without the black and white flash.')}</small>
           </span>
         </label>
+      )}
+      {!value.plain && !uncut && studio === 'anime' && <SoundPick value={value} onPick={onPick} disabled={disabled} song={song} made={made} onError={onError} />}
+    </div>
+  )
+}
+
+const SOUND_WAYS: [FilmSoundWay, string, string][] = [
+  ['best', msg('Detailed'), msg('A model watches the film and makes its sound: rain, steps, blows and voices of the fight. About 7 minutes for every 11 seconds of film.')],
+  ['fast', msg('Fast'), msg('The same idea in 8 steps: about 3 minutes for every 11 seconds of film, with less detail.')],
+  ['simple', msg('Simple'), msg('Short effects made by the app, with no model. Ready in seconds.')],
+]
+/** O som do filme de Anime. No PC em que os modelos não cabem não há escolha a fazer: ficam os efeitos simples, e nada aparece. */
+function SoundPick({ value, onPick, disabled, song, made, onError }: { value: FilmCut; onPick: (c: FilmCut) => void; disabled?: boolean; song: boolean; made: boolean; onError: (text: string) => void }) {
+  const { info, button } = useNeeds(() => window.api.directorSound(), 'sound', onError)
+  if (!info?.fits) return null
+  const ready = !info.missing
+  const way = ready ? (value.sound ?? 'fast') : 'simple'
+  const at = SOUND_WAYS.findIndex(([k]) => k === way)
+  return (
+    <div className="field desk-sound" data-sound={way}>
+      <span>{tr('Sound')}</span>
+      <div className="tabs slide" role="group" aria-label={tr('Sound')} style={{ '--i': at, '--n': SOUND_WAYS.length } as CSSProperties}>
+        {SOUND_WAYS.map(([k, name]) => (
+          <button key={k} aria-pressed={k === way} disabled={disabled || (k !== 'simple' && !ready)} onClick={() => onPick({ ...value, sound: k })}>
+            {tr(name)}
+          </button>
+        ))}
+      </div>
+      <small>{tr(SOUND_WAYS[at][2])}</small>
+      {!ready && (
+        <p className="studio-klein" data-needs={info.template}>
+          {tr('Your computer can make real sound for this film, with models that are not on it yet ({0}).', `${num(Math.round(info.size / 1e8) / 10)} GB`)}
+          {button}
+        </p>
+      )}
+      {way !== 'simple' && !song && (
+        <label className="desk-check">
+          <input type="checkbox" checked={value.music !== false} disabled={disabled} onChange={e => onPick({ ...value, music: e.target.checked })} />
+          <span>
+            {tr('Music')}
+            <small>{tr('Made for this film, turning on the biggest blow. A soundtrack you choose takes its place.')}</small>
+          </span>
+        </label>
+      )}
+      {way !== 'simple' && made && (
+        <button className="btn small desk-another" disabled={disabled} onClick={() => onPick({ ...value, take: (value.take ?? 0) + 1 })}>
+          {tr('Try another sound')}
+        </button>
       )}
     </div>
   )

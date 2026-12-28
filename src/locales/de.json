@@ -2103,7 +2103,6 @@
   "With cuts": "Mit Schnitten",
   "Whole shots": "Ganze Einstellungen",
   "The shots are joined exactly as they were filmed.": "Die Einstellungen werden genau so verbunden, wie sie gedreht wurden.",
-  "Held drawings, impact frames, shake and sound effects. The film gets shorter than its shots.": "Gehaltene Zeichnungen, Impact-Frames, Erschütterung und Soundeffekte. Der Film wird kürzer als seine Einstellungen.",
   "Cuts on the words, reactions over the voice and a hook at the end. The film gets shorter than its shots.": "Schnitte auf die Worte, Reaktionen über der Stimme und ein Cliffhanger am Ende. Der Film wird kürzer als seine Einstellungen.",
   "This version of the engine cannot edit yet, so the shots were only joined.": "Diese Version der Engine kann noch nicht schneiden, daher wurden die Einstellungen nur verbunden.",
   "Captions": "Untertitel",
@@ -2380,5 +2379,16 @@
   "{0} with a beekeeper veil and gloves": "{0} mit Imkerschleier und Handschuhen",
   "{0} with a parachute": "{0} mit Fallschirm",
   "{0} with safety gear": "{0} mit Schutzausrüstung",
-  "Play the storyboard": "Storyboard abspielen"
+  "Play the storyboard": "Storyboard abspielen",
+  "Held drawings, impact frames and shake. The film gets shorter than its shots.": "Gehaltene Zeichnungen, Impact-Bilder und Wackeln. Der Film wird kürzer als seine Einstellungen.",
+  "Simple": "Einfach",
+  "A model watches the film and makes its sound: rain, steps, blows and voices of the fight. About 7 minutes for every 11 seconds of film.": "Ein Modell sieht sich den Film an und macht seinen Ton: Regen, Schritte, Schläge und Schreie des Kampfes. Etwa 7 Minuten für je 11 Sekunden Film.",
+  "The same idea in 8 steps: about 3 minutes for every 11 seconds of film, with less detail.": "Dieselbe Idee in 8 Schritten: etwa 3 Minuten für je 11 Sekunden Film, mit weniger Details.",
+  "Short effects made by the app, with no model. Ready in seconds.": "Kurze Effekte aus der App, ohne Modell. In Sekunden fertig.",
+  "Your computer can make real sound for this film, with models that are not on it yet ({0}).": "Dein Computer kann echten Ton für diesen Film machen, mit Modellen, die noch nicht darauf sind ({0}).",
+  "Made for this film, turning on the biggest blow. A soundtrack you choose takes its place.": "Für diesen Film gemacht, mit dem Wendepunkt beim stärksten Schlag. Ein Soundtrack deiner Wahl ersetzt sie.",
+  "Try another sound": "Anderen Ton versuchen",
+  "The engine finished without returning the sound.": "Die Engine war fertig, ohne den Ton zurückzugeben.",
+  "The sound model returned silence. Try another sound.": "Das Tonmodell hat nur Stille geliefert. Versuche einen anderen Ton.",
+  "None chosen": "Keiner gewählt"
 }
