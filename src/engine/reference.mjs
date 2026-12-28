@@ -55,6 +55,8 @@ export function referenceText(ask, kinds) {
  */
 export function referencePrompt({ refs, encoder, text, seed, width, height }) {
   if (!refs.length || refs.length > MAX_REFS) throw new Error(`From 1 to ${MAX_REFS} reference images.`)
+  // O estilo na quarta posição não pegava (0 de 6, contra 5 de 6 na terceira, 2026-12-28): ele troca com a foto de antes.
+  if (refs[3]?.kind === 'style') refs = [refs[0], refs[1], refs[3], refs[2]]
   /** @type {Prompt} */
   const graph = kleinBase(encoder, referenceText(text, refs.map(r => r.kind)))
   let [yes, no] = ['text', 'none']
