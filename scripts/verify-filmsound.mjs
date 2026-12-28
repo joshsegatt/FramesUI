@@ -134,7 +134,7 @@ try {
     // O golpe maior sai do quieto: na primeira versão o volume passava e a pancada sumia no estrondo de antes dela.
     const mean = (/** @type {number[]} */ x) => Math.sqrt(x.reduce((n, y) => n + y * y, 0) / x.length)
     const jump = Math.max(...v.slice(0, -15).map((_, i) => (i < 5 ? 0 : 20 * Math.log10(mean(v.slice(i, i + 10)) / Math.max(1e-4, mean(v.slice(i - 5, i)))))))
-    fail(jump > 11, `${name}: o golpe maior só sobe ${jump.toFixed(1)} dB.`)
+    fail(jump > 15, `${name}: o golpe maior só sobe ${jump.toFixed(1)} dB.`)
   }
 
   for (const name of ui ? [] : names) {
