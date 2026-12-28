@@ -11,7 +11,7 @@ import { kleinBase, kleinSample } from './edit.mjs'
 
 export const REF_KINDS = /** @type {const} */ (['character', 'style', 'product'])
 /** Fotos por pedido: mais que isso pesa na memória e o modelo passa a misturar as referências. */
-export const MAX_REFS = 3
+export const MAX_REFS = 4
 
 /** Lado maior de cada foto ao entrar: perto de 1 milhão de pixels, o tamanho com que o Klein foi treinado. */
 const REF_PIXELS = 1024 * 1024
@@ -55,6 +55,12 @@ export function referenceText(ask, kinds) {
  */
 export function referencePrompt({ refs, encoder, text, seed, width, height }) {
   if (!refs.length || refs.length > MAX_REFS) throw new Error(`From 1 to ${MAX_REFS} reference images.`)
+  // O estilo na quarta posição não pegava (0 de 6, contra 5 de 6 na terceira, 2026-12-28): ele troca com a foto de antes.
+  if (refs[3]?.kind === 'style') {
+    refs = [refs[0], refs[1], refs[3], refs[2]]
+    // Quem escreveu "the mug from image 3" fala da ordem em que pôs as fotos.
+    text = text.replace(/\b(image|photo|picture|reference)( #?)([34])\b/gi, (_, word, gap, n) => `${word}${gap}${7 - n}`)
+  }
   /** @type {Prompt} */
   const graph = kleinBase(encoder, referenceText(text, refs.map(r => r.kind)))
   let [yes, no] = ['text', 'none']
