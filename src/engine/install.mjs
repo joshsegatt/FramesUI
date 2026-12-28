@@ -44,7 +44,7 @@ export const ENGINES = {
 /** @typedef {keyof typeof ENGINES} EngineKind */
 
 /**
- * Qual motor usar. A chave FRAMES_ENGINE ("frames" ou "comfy") manda, para as provas e para o dono; outro valor para
+ * Qual motor usar. A chave FRAMES_ENGINE ("frames" ou "comfy") manda, para as provas; outro valor para
  * tudo, em vez de cair num motor calado (uma prova "no Frames Engine" rodaria no motor errado). Sem a chave, quem
  * decide é o disco (autoEngine), uma vez por processo e pasta: o motor não pode mudar no meio, nem quando o Frames
  * Engine termina de instalar ao lado.

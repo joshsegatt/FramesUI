@@ -1,5 +1,5 @@
-// O desenho dos modelos prontos do Carrossel (src/engine/carousel-templates.mjs). Refeito em 2026-12-21 contra os pins que o dono
-// mostrou (busca "carrossel design" no Pinterest) e a crítica de direção de arte deles: o título é a imagem do slide (14 a 17% da
+// O desenho dos modelos prontos do Carrossel (src/engine/carousel-templates.mjs). Refeito em 2026-12-21 contra referências de
+// carrossel do Pinterest: o título é a imagem do slide (14 a 17% da
 // largura na capa), a série tem moldura (marca no alto, contador, paginação e "Arraste" no pé), há três níveis de texto (título,
 // subtítulo e o miúdo dos cantos), os slides de texto nunca ficam vazios (a capa escurecida atrás, uma faixa dela em cima ou o fundo
 // liso alternando claro e escuro, com o numeral grande do slide), e a chamada final é uma peça (verbo grande, subtítulo e o botão),
@@ -168,7 +168,6 @@ export function drawStyled(g: CanvasRenderingContext2D, art: SlideArt, w: number
   const T = TYPE[font]
   const upper = (t: string) => (T.upper || TYPE[asked].upper ? t.toLocaleUpperCase() : t)
   const index = art.index ?? 0
-  const total = art.total ?? 1
   const m = margin(w, h)
   const rich = isRich(art.role)
   const cta = art.role === 'cta'

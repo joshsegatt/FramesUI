@@ -4,7 +4,5 @@ out/
 .env
 *.log
 .verify/
-.impeccable/mocks/
-.impeccable/review/
 release/
 site/.vitepress/cache/

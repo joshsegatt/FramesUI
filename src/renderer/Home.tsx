@@ -1,4 +1,4 @@
-// O Início (2026-12-24, rascunho aprovado pelo dono): enquanto não há resultado na tela, o palco é uma cena em vídeo com o assunto saindo da
+// O Início (2026-12-24): enquanto não há resultado na tela, o palco é uma cena em vídeo com o assunto saindo da
 // moldura, o campo de texto em vidro por cima dela e, embaixo, fileiras de cards de imagem: os estúdios, os estilos, os resultados da
 // pessoa e fluxos prontos que cabem na placa. As cenas foram feitas no próprio app (assets/destaque/origem.json).
 import { Pause, Play } from '@phosphor-icons/react'

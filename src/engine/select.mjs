@@ -2,7 +2,7 @@
 // Seleção no Editar: o motor devolve a máscara (branco onde selecionou) e a tela a usa como pintura.
 // Assunto e fundo: a máscara do BiRefNet, o mesmo modelo do Remover fundo (já baixado por quem usou a ferramenta).
 // Objeto: o SAM 3.1 com o ponto clicado (nó nativo do motor, SAM3_Detect). Licença SAM da Meta: uso comercial permitido, com o
-// texto dela junto (NOTICE.md) e as proibições dela (uso militar, partes sancionadas). Escolha do dono em 2026-12-16.
+// texto dela junto (NOTICE.md) e as proibições dela (uso militar, partes sancionadas).
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
 

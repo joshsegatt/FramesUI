@@ -248,7 +248,7 @@ npm run bench        # desempenho do editor de nós com 315 nós
 npm run dist         # instalador do Windows em release/ (não publica nada)
 ```
 
-Detalhes de arquitetura e regras do projeto: [`CLAUDE.md`](CLAUDE.md).
+Detalhes de arquitetura e regras do projeto: [`docs/architecture.md`](docs/architecture.md).
 
 ### Traduções
 

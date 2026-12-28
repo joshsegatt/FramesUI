@@ -1,4 +1,4 @@
-/* O quadro ao vivo (Board.tsx), aprovado pelo dono em 2026-12-25: com um filme, a conversa vira a coluna da esquerda e o resto da página é
+/* O quadro ao vivo (Board.tsx) (2026-12-25): com um filme, a conversa vira a coluna da esquerda e o resto da página é
    o quadro. A janela do app tem no mínimo 1120 px, então os dois cabem sempre lado a lado. */
 .page.agent[data-board] {
   grid-template: auto minmax(0, 1fr) auto / clamp(340px, 29vw, 440px) minmax(0, 1fr);

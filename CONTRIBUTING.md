@@ -43,7 +43,7 @@ GitHub runs these four on Windows and Linux for every pull request, and keeps th
 - If a button, a message or a flow changed, its page in `site/guide` changes too.
 - No new dependency without talking first.
 
-The code comments and [`CLAUDE.md`](CLAUDE.md), which describes the architecture, are in Portuguese. Comments in English are welcome.
+The code comments and [`docs/architecture.md`](docs/architecture.md), which describes the architecture, are in Portuguese. Comments in English are welcome.
 
 ## Extensions
 
