@@ -5,7 +5,7 @@ import { useRef, type ReactNode } from 'react'
  * o <label> com o campo escondido dentro, que havia antes, só abria com o mouse.
  * O campo fica logo depois do botão, dentro do mesmo pai: as provas o acham pelo contêiner.
  */
-export function FileButton({ className = 'btn small file', accept = 'image/png,image/jpeg,image/webp', onFile, children }: { className?: string; accept?: string; onFile: (file: File | undefined) => void; children: ReactNode }) {
+export function FileButton({ className = 'btn small file', accept = 'image/png,image/jpeg,image/webp', multiple, onFile, children }: { className?: string; accept?: string; multiple?: boolean; onFile: (file: File | undefined, all: File[]) => void; children: ReactNode }) {
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
@@ -16,9 +16,11 @@ export function FileButton({ className = 'btn small file', accept = 'image/png,i
         ref={input}
         type="file"
         accept={accept}
+        multiple={multiple}
         hidden
         onChange={e => {
-          onFile(e.target.files?.[0])
+          const all = [...(e.target.files ?? [])]
+          onFile(all[0], all)
           e.target.value = '' // o mesmo arquivo pode ser escolhido de novo
         }}
       />

@@ -47,6 +47,8 @@ test('pedido: só o que o modelo aceita, e sempre com fornecedor que não treina
   assert.equal(body.aspect_ratio, undefined)
   assert.equal(body.n, 4)
   assert.equal(body.input_references.length, 2)
+  const refs = (/** @type {number} */ max) => imageModels({ data: [{ id: 'a/b', name: 'B', architecture: { input_modalities: ['text', 'image'] }, supported_parameters: { input_references: { max } } }] })[0].refs
+  assert.deepEqual([refs(1), refs(14), refs(16), refs(20)], [1, 14, 16, 16], 'o que o modelo aceita, até o nosso teto')
   assert.deepEqual(body.provider, { data_collection: 'deny' })
   const [v] = videoModels({ data: [{ id: 'a/v', name: 'V', supported_durations: [8, 4], supported_frame_images: ['first_frame'] }] })
   const clip = videoBody(v, { prompt: 'x', seconds: 5, first: JPG })

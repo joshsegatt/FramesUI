@@ -2011,6 +2011,7 @@
   "Search the models": "Поиск моделей",
   "No model with that name.": "Нет модели с таким названием.",
   "Reference photos (optional)": "Фото-образцы (необязательно)",
+  "This model takes up to {0} photos. The others were left out.": "Эта модель принимает не больше {0} фото. Остальные не добавлены.",
   "Add photo": "Добавить фото",
   "Reading the price…": "Узнаём цену…",
   "Up to {0}": "До {0}",
