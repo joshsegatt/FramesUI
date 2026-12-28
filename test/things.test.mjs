@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { frameText, readDirector, withThing } from '../src/engine/director.mjs'
+import { frameText, readDirector, withEnd, withThing } from '../src/engine/director.mjs'
 import { cleanThing, comesBack, findThing, readThing, shows, thingPrompt, thingText } from '../src/engine/things.mjs'
 
 const BUS = { name: 'bus', look: 'a small old city bus, faded green paint, a white roof and one dented front corner' }
@@ -77,6 +77,7 @@ test('o quadro ganha a descrição só no plano em que o objeto aparece; sem ele
   // A cor que a pessoa escreveu neste plano vence a da descrição.
   assert.equal(thingText(plan, 'A bright red bus arrives'), '')
   assert.notEqual(thingText(plan, 'A green bus arrives beside a red car'), '')
+  assert.equal(thingText(plan, 'A cream bus arrives'), '')
   assert.notEqual(thingText(plan, 'Ana passes the red door the bus hides'), '')
   assert.equal(thingText({ ...plan, thing: { ...BUS, look: 'an old bus covered in green paint' } }, 'A red bus arrives'), '')
 })
@@ -110,4 +111,16 @@ test('mudar a descrição marca só os quadros em que ele aparece, sem apagar na
     assert.deepEqual(Object.keys(now.marks ?? {}).sort(), ['b', 'c', 'd'])
     assert.equal(now.film, undefined)
   }
+})
+
+test('o objeto só no desenho do fim: o vídeo fica velho, o quadro não, e o plano pago não é filmado de novo', () => {
+  const shot = (/** @type {any} */ o) => ({ seconds: 3, size: 'wide', camera: 'static', place: 'p1', cast: ['c1'], action: 'Ana shows her empty hands', beat: '', after: 'cut', end: 'Ana holds the sword', ...o })
+  const doc = /** @type {any} */ ({ format: '16:9', sheets: { c1: 'ana.png', p1: 'p.png' }, frames: ['a', 'b', 'c'], clips: ['x', 'y', 'z'], odd: [null, null, null], film: 'f',
+    plan: { studio: 'anime', look: 'anime', cast: [{ id: 'c1', name: 'Ana', look: 'a girl' }], places: [{ id: 'p1', name: 'Temple', look: 'a temple' }], shots: [shot({}), shot({ end: 'Ana smiles' }), shot({ end: 'Ana lifts the sword', by: 'a/b' })], thing: { name: 'sword', look: 'a red sword with a white grip' } } })
+  const made = [0, 1, 2].reduce((d, i) => withEnd(d, i, `end${i}.png`), doc)
+  const now = withThing(made, { name: 'sword', look: 'a blue sword with a white grip' })
+  assert.deepEqual(now.marks, { x: 'old' })
+  assert.deepEqual([now.clips, now.frames], [made.clips, made.frames])
+  // Digitar mais uma letra não tira a marca.
+  assert.deepEqual(withThing(now, { name: 'sword', look: 'a blue sword with a white grip!' }).marks, { x: 'old' })
 })

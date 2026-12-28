@@ -654,13 +654,15 @@ export function withSheet(doc, id, file) {
 
 /**
  * O objeto que volta, com outra descrição (ou null, sem ele): os quadros em que ele aparece ficam marcados como velhos, sem apagar nada.
+ * No plano em que ele só aparece no desenho do fim, o quadro serve e só o vídeo fica velho.
  * @template {Cut} D @param {D} doc @param {import('./things.mjs').Thing | null} thing @returns {D}
  */
 export function withThing(doc, thing) {
   const had = /** @type {FilmPlan} */ (doc.plan).thing ?? thing
   const uses = doc.plan.shots.flatMap((s, i) => (had && shows(had, /** @type {any} */ (s).action) ? [i] : []))
   const old = { ...doc, plan: { ...doc.plan, thing }, marks: marking(doc, uses.map(i => doc.clips[i]), null) }
-  return { ...old, marks: marking(old, uses.map(i => (continues(doc.plan, i) ? doc.clips : doc.frames)[i]), 'old'), film: undefined }
+  const ends = doc.plan.shots.flatMap((s, i) => (!uses.includes(i) && !/** @type {any} */ (s).by && endOf(/** @type {any} */ (doc), i)?.file && endKey(/** @type {any} */ (doc), i) !== endKey(/** @type {any} */ (old), i) ? [doc.clips[i]] : []))
+  return { ...old, marks: marking(old, [...uses.map(i => (continues(doc.plan, i) ? doc.clips : doc.frames)[i]), ...ends], 'old'), film: undefined }
 }
 
 /**

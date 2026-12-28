@@ -68,9 +68,9 @@ export function cleanThing(raw) {
   return /^[a-z][a-z-]{2,}$/.test(name) && look && !unsafeScene(look) ? { name, look } : undefined
 }
 
-const COLOR = /\b(?:red|blue|green|yellow|orange|purple|pink|black|white|gr[ae]y|brown|gold(?:en)?|silver)\b/gi
-/** Cores que o modelo também usa para um objeto, além das de cima. */
-const SHADE = /\b(?:cream|beige|ivory|tan|teal|turquoise|navy|maroon|burgundy|crimson|scarlet|copper|bronze|brass|amber|honey|mustard|olive|mint|lilac|violet|coral|rust|charcoal)\b/i
+const COLOR = /\b(?:red|blue|green|yellow|orange|purple|pink|black|white|gr[ae]y|brown|gold(?:en)?|silver|cream|beige|ivory|tan|teal|turquoise|navy|maroon|burgundy|crimson|scarlet|lilac|violet|charcoal)\b/gi
+/** Também servem de cor na resposta, mas numa ação costumam ser outra coisa: "the honey jar", "the brass key". */
+const SHADE = /\b(?:copper|bronze|brass|amber|honey|mustard|olive|mint|coral|rust)\b/i
 /** Não dizem que objeto é, e cada quadro inventa um. */
 const VAGUE = /\b(?:standard|simple|typical|generic|regular|ordinary|normal|common|basic|unadorned)\b/i
 /** Como ele está, e não como ele é: muda de um plano para o outro. */
