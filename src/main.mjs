@@ -55,6 +55,7 @@ import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-
 import { changePrompt, changeSystem, readChange } from './engine/filmchange.mjs'
 import { filmHost } from './engine/filmhost.mjs'
 import { checkSensePrompt, checkSenseSystem, readSense, readSenseCheck, sensePrompt, senseSystem } from './engine/sense.mjs'
+import { findThing } from './engine/things.mjs'
 import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, finishStill, polishText, castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, nobodyIn, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
 import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
@@ -3327,6 +3328,7 @@ async function filmPlan(raw, english) {
     ...p,
     ...(studio === 'ad' ? { product: await en(p.product) } : {}),
     look: await en(p.look),
+    ...(p.thing?.look ? { thing: { ...p.thing, look: await en(p.thing.look) } } : {}),
     cast: await Promise.all((Array.isArray(p.cast) ? p.cast : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look), ...(c?.voice ? { voice: await en(c.voice) } : {}), ...(c?.traits && typeof c.traits === 'object' ? { traits: await englishTraits(c.traits, en) } : {}) }))),
     places: await Promise.all((Array.isArray(p.places) ? p.places : []).map(async (/** @type {any} */ c) => ({ ...c, look: await en(c?.look) }))),
     shots: await Promise.all(p.shots.map(async (/** @type {any} */ s) => ({ ...s, action: await en(s?.action), ...(s?.end ? { end: await en(s.end) } : {}), ...(s?.peak ? { peak: await en(s.peak) } : {}) }))),
@@ -3398,6 +3400,18 @@ async function askSense(brain, plan, job) {
   return needs
 }
 
+/**
+ * O objeto que volta em vários planos e como ele é (things.mjs), ou null quando não há.
+ * @param {NonNullable<Awaited<ReturnType<typeof textBrain>>>} brain @param {import('./engine/director.mjs').FilmPlan} plan @param {ReturnType<typeof track>} job
+ */
+async function askThing(brain, plan, job) {
+  if (plan.product) return null
+  let asked = 0
+  const thing = await findThing(plan, (system, prompt) => (asked++, askBrain(brain, system, prompt, { max: 200, job })))
+  if (asked) writeLog(`Director: ${thing ? 'one object comes back and was described' : 'nothing that comes back was described'} in ${asked} tries (${brain.label}).`)
+  return thing
+}
+
 action(
   'frames:director-plan',
   {
@@ -3454,7 +3468,13 @@ action(
             writeLog(`Director: could not ask what each shot needs: ${err?.message ?? err}`)
             return null
           })
-          return needs ? { ...made, shots: made.shots.map((s, i) => ({ ...s, needs: needs[i] })) } : made
+          const film = needs ? { ...made, shots: made.shots.map((s, i) => ({ ...s, needs: needs[i] })) } : made
+          if (film.thing !== undefined) return film
+          return { ...film, thing: await askThing(brain, film, job).catch(err => {
+            if (job.signal.aborted) throw err
+            writeLog(`Director: could not ask about the object that comes back: ${err?.message ?? err}`)
+            return undefined
+          }) }
         }
         if (tries >= 3) {
           writeLog(`Director: no valid plan: ${(read.errors ?? []).join(' ')}`)
@@ -3592,7 +3612,7 @@ action(
 // Sem modelo ou sem resposta que sirva: null, e o filme segue sem a lista.
 action(
   'frames:director-sense',
-  { name: 'director.sense', description: 'What each shot of a film must show to be physically possible (breathing gear under water, a driver in a moving car), asked to the local text model.', risk: 'read', ui: true, args: ['...'], input: obj({ plan: anyObject }, ['plan']) },
+  { name: 'director.sense', description: 'What each shot of a film must show to be physically possible (breathing gear under water, a driver in a moving car), and how the object that comes back looks, asked to the local text model.', risk: 'read', ui: true, args: ['...'], input: obj({ plan: anyObject }, ['plan']) },
   async ({ plan: raw }) => {
     await boot()
     const brain = await textBrain('director')
@@ -3600,7 +3620,13 @@ action(
     const plan = await filmPlan(raw, null)
     const job = track(`director:sense:${randomUUID()}`)
     try {
-      return await askSense(brain, plan, job)
+      // Sem resposta sobre o objeto, o filme segue; a lista do que precisa aparecer não se perde por isso.
+      const needs = plan.shots.every(s => s.needs) ? null : await askSense(brain, plan, job)
+      const thing = plan.thing !== undefined ? plan.thing : await askThing(brain, plan, job).catch(err => {
+        if (job.signal.aborted) throw err
+        return undefined
+      })
+      return { needs, thing }
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))
       throw err

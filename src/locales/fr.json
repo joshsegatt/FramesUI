@@ -2119,6 +2119,7 @@
   "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "Dans nos tests, il trouve deux fois plus de personnes, de mains et d’armes en trop que Qwen3-VL 8B : il reste moins de mauvaises images dans le film. Il n’écrit pas de textes.",
   "Your computer can film this studio with a better model: cleaner bodies and blows, in less time ({0}).": "Votre ordinateur peut filmer ce studio avec un meilleur modèle : des corps et des coups plus nets, en moins de temps ({0}).",
   "How the shot ends": "Comment le plan se termine",
+  "The same in every shot: {0}": "Le même dans chaque plan : {0}",
   "The last picture of shot {0}": "La dernière image du plan {0}",
   "Redo the ending": "Refaire la fin",
   "The shot is filmed from its first frame to this picture.": "Le plan est filmé de sa première image jusqu’à celle-ci.",

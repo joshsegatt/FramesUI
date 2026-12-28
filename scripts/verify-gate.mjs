@@ -54,7 +54,11 @@ const SENSE = 'You are the script supervisor of a film'
 /** O roteiro do modelo de texto, e o que ele acha que cada plano precisa mostrar. */
 const written = { title: 'Mergulho', logline: 'Ana desce ao fundo do mar e volta de carro.', genre: 'drama', look: '35mm film, soft light', cast: [{ id: 'ana', name: 'Ana', look: 'a woman in her thirties', traits: { face: 'round face', skin: 'light skin', eyes: 'brown eyes', hair: 'short black hair', outfit: 'black wetsuit' } }], places: [{ id: 'sea', name: 'Mar', look: 'a dark ocean floor with rocks' }], shots: [['wide', 'Ana swims down to a sunken chest'], ['close', 'Ana opens the chest and gold light floods her face'], ['medium', 'Ana grabs a coin and kicks up hard']].map(([size, action], i) => ({ seconds: 4, size, camera: 'static', place: 'sea', cast: ['ana'], action, peak: ['silt bursts from the rocks', 'light explodes out of the chest', 'bubbles burst around her'][i], beat: ['Ela desce até o baú', 'O baú se abre', 'Ela sobe com a moeda'][i], after: 'cut' })) }
 const senses = JSON.stringify({ shots: [{ air: 'water' }, { air: 'normal', vehicle: 'the taxi', driver: 'a taxi driver', gear: 'a high-visibility vest' }, {}] })
+/** O objeto que volta: o do roteiro escrito aqui, e o do filme pronto. */
+const CHEST = { name: 'chest', look: 'a dark brown old oak chest with wide rusty iron bands' }
+const TAXI = { name: 'taxi', look: 'a small old taxi, faded yellow paint and a black roof' }
 const answers = (/** @type {string} */ sense) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([
+  { has: 'You are the props master of a film', say: JSON.stringify({ thing: CHEST.name, kind: 'old oak chest', color: 'dark brown', mark: 'wide rusty iron bands' }) },
   // Só responde se as duas mudanças de antes foram no pedido, na ordem, e a nova por último.
   { has: 'later one wins:\\\\n- deixa todos os planos mais escuros\\\\n- o plano 2: no plano 2 ela entra na chuva\\\\nThe story', say: JSON.stringify({ ...written, title: 'Lembrou' }) },
   { has: 'no plano 2 ela entra na chuva', say: '{"said": "Agora chove.", "change": {"action": "Ana climbs into the taxi in heavy rain"}}' },
@@ -83,10 +87,10 @@ const film = (/** @type {string} */ id) => ({
 })
 const talk = { request: 'um filme da Ana', about: 'Ana', kind: 'cinema', format: '9:16', seconds: 12, long: false, photo: false, questions: [], answers: [], stage: 'cast', id: 'laudo' }
 mkdirSync(path.join(data, 'films'), { recursive: true })
-/** @param {{ shots?: any[], stage?: string }} [from] */
-const start = ({ shots, stage = 'cast' } = {}) => {
+/** @param {{ shots?: any[], stage?: string, thing?: any }} [from] */
+const start = ({ shots, stage = 'cast', thing = TAXI } = {}) => {
   const f = film('laudo')
-  writeFileSync(path.join(data, 'films', 'laudo.json'), JSON.stringify(shots ? { ...f, plan: { ...f.plan, shots }, sheets: {} } : f))
+  writeFileSync(path.join(data, 'films', 'laudo.json'), JSON.stringify(shots ? { ...f, plan: { ...f.plan, shots, thing }, sheets: {} } : { ...f, plan: { ...f.plan, thing } }))
   writeFileSync(path.join(data, 'frames-agent.json'), JSON.stringify({ memory: [], chats: [{ id: 'c', title: 'Filme', at: Date.now(), turns: [{ id: 'p', role: 'person', text: talk.request }, { id: 'a', role: 'agent', text: 'x', request: talk.request, state: 'ready', film: { ...talk, stage } }] }] }))
 }
 start()
@@ -137,12 +141,16 @@ try {
   const seen = await plan(true)
   fail(seen.shots.length === 3 && /^Ana wears a diving mask/.test(seen.shots[0].needs?.[0] ?? '') && /^a taxi driver/.test(seen.shots[1].needs?.[0] ?? '') && seen.shots[2].needs?.length === 0, `O roteiro da conversa: ${JSON.stringify(seen.shots)}`)
   fail((await plan(false)).shots.every((/** @type {any} */ s) => !s.needs), 'No Studio a pergunta é feita no storyboard.')
+  fail(JSON.stringify(seen.thing) === JSON.stringify(CHEST), `O objeto que volta: ${JSON.stringify(seen.thing)}`)
   answers('I do not know')
   const lost = await plan(true)
   fail(lost.shots.length === 3 && lost.shots.every((/** @type {any} */ s) => !s.needs), 'Sem resposta, o roteiro tinha de vir sem a lista.')
   answers(senses)
 
   const said = await board()
+  // O pedido do desenho leva o objeto só no plano em que ele aparece.
+  const drawn = await js(`window.api.history().then(l => l.filter(e => e.director === 'laudo').map(e => [e.shot, e.prompt]))`)
+  fail(drawn.some((/** @type {any} */ [i, p]) => i === 1 && p.includes(TAXI.look)) && !drawn.some((/** @type {any} */ [i, p]) => i !== 1 && p.includes(TAXI.look)), `O objeto nos desenhos: ${JSON.stringify(drawn).slice(0, 900)}`)
   const doc = async () => js(`window.api.films().then(l => l.find(f => f.id === 'laudo'))`)
   await waitFor('filme gravado', `window.api.films().then(l => !!l.find(f => f.id === 'laudo')?.frames[2])`, 10)
   const d = await doc()
@@ -160,7 +168,7 @@ try {
   const beat = (await js('(clearInterval(window.__watch), window.__seen)')).filter((/** @type {any} */ x, /** @type {number} */ i) => i || x.n)
   fail(beat.map((/** @type {any} */ x) => x.n).join() === '1,2,3,' && Math.abs(beat[3].t - beat[0].t - 12) < 0.15 && [1, 2].every(k => Math.abs(beat[k].t - beat[k - 1].t - 4) < 0.15), `O ritmo do storyboard: ${JSON.stringify(beat)}`)
   await click('.board-play')
-  await sleep(1250)
+  await sleep(1500) // o relógio corta para baixo: com 1 s cravado, às vezes ainda marcava 0:00
   await click('.board-play')
   await waitFor('parado', `!document.querySelector('.board-film').dataset.playing && /^0:01 /.test(document.querySelector('.board-clock').textContent)`, 3)
   fail(await js(`document.querySelector('.board-film em')?.textContent === '1' && !!document.querySelector('.board-film img')`), 'Pausado, o quadro da vez fica na tela')
@@ -203,7 +211,7 @@ try {
   // O roteiro, antes de qualquer imagem: o que cada plano precisa mostrar, na conversa, no quadro e na mesa, que também o tira.
   app.close()
   await sleep(3000)
-  start({ shots: seen.shots.map((/** @type {any} */ s) => ({ ...s, cast: ['c1'], place: 'p1' })), stage: 'script' })
+  start({ shots: seen.shots.map((/** @type {any} */ s) => ({ ...s, cast: ['c1'], place: 'p1' })), stage: 'script', thing: seen.thing })
   app = await launch()
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
   await setLang('pt-BR')
@@ -219,6 +227,16 @@ try {
   await js(`[...document.querySelectorAll('.desk-needs')].find(p => /equipamento/.test(p.innerText)).querySelector('button').click()`)
   await waitFor('só o item errado fora', `document.querySelectorAll('.desk-needs').length === 1 && /alguém dirigindo/.test(document.querySelector('.desk-needs').innerText)`, 5)
   await waitFor('gravado', `window.api.films().then(l => l.find(f => f.id === 'laudo').plan.shots[1].needs?.length === 1)`, 10)
+  // O objeto que volta: só nos planos em que está à vista, com o texto que se muda e que fica gravado.
+  const shot = (/** @type {number} */ i) => js(`document.querySelectorAll('.desk-shots > li')[${i}].querySelector('button').click()`)
+  await shot(2)
+  await waitFor('sem o baú neste plano', `!!document.querySelector('.desk-page textarea') && !document.querySelector('.desk-thing')`, 5)
+  await shot(0)
+  await waitFor('o baú na mesa', `/Igual em todos os planos: chest/.test(document.querySelector('.desk-thing')?.innerText ?? '') && document.querySelector('#desk-thing').value === ${JSON.stringify(CHEST.look)}`, 5)
+  await js(`document.querySelector('.desk-thing').scrollIntoView({ block: 'center' })`)
+  await app.shot('245-mesa-objeto')
+  await js(`(() => { const t = document.querySelector('#desk-thing'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, 'a blue metal chest with a brass lock'); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await waitFor('o baú gravado', `window.api.films().then(l => l.find(f => f.id === 'laudo').plan.thing?.look === 'a blue metal chest with a brass lock')`, 10)
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
   for (const lang of Object.keys(LANGS)) {
     await setLang(lang)
@@ -233,7 +251,14 @@ try {
     const hits = await js(SCAN)
     fail(!hits.length, `${lang}: ${hits.join(' | ')}`)
     await app.shot(`237-precisa-${lang}`)
+    await js(`document.querySelector('.desk-thing').scrollIntoView({ block: 'center' })`)
+    await js(SETTLE)
+    const over = await js(SCAN)
+    fail(!over.length, `${lang}, objeto: ${over.join(' | ')}`)
+    await app.shot(`246-objeto-${lang}`)
   }
+  await click('.desk-thing .btn')
+  await waitFor('sem o objeto', `!document.querySelector('.desk-thing') && window.api.films().then(l => l.find(f => f.id === 'laudo').plan.thing === null)`, 10)
   app.close()
   await sleep(3000)
 

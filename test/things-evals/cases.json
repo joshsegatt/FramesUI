@@ -1,0 +1,22 @@
+[
+  { "name": "bus", "want": "bus", "cast": ["Lívia", "a woman in her twenties", "red hoodie, blue jeans, white sneakers"], "place": "a narrow city street at night, heavy rain, wet asphalt, a bus stop with a bench",
+    "shots": [["wide", "Lívia runs along the street while the bus pulls in at the curb"], ["medium", "Lívia waves at the bus as it rolls past her"], ["wide", "The bus stands still in the rain with Lívia in front of its open door"], ["wide", "The bus drives away down the street, seen from behind, and Lívia watches it"]] },
+  { "name": "suitcase", "want": "suitcase", "cast": ["Tomás", "a man in his sixties, gray beard", "brown wool coat, dark trousers"], "place": "an old train station hall with stone columns and tall windows",
+    "shots": [["wide", "Tomás crosses the hall carrying a suitcase"], ["medium", "Tomás sits on a bench with the suitcase on his knees"], ["extreme_close", "His fingers rest on the suitcase"], ["wide", "The suitcase stands alone in the middle of the hall"]] },
+  { "name": "bicycle", "want": "bicycle", "cast": ["Inés", "a girl of twelve, long dark braid", "yellow dress, white sandals"], "place": "a dusty village road between low white houses at noon",
+    "shots": [["wide", "Inés pushes her bicycle up the road"], ["medium", "Inés leans the bicycle against a white wall"], ["wide", "Inés rides the bicycle past the houses, her braid flying"], ["wide", "The bicycle lies on the side of the road"]] },
+  { "name": "lantern", "want": "lantern", "cast": ["Aiko", "a woman in her thirties, short black hair", "dark green raincoat, black boots"], "place": "a pine forest at dusk with fog between the trunks",
+    "shots": [["wide", "Aiko walks between the trees holding up a lantern"], ["medium", "Aiko sets the lantern on a mossy rock"], ["extreme_close", "A moth lands on the lantern"], ["wide", "The lantern shines alone on the rock in the fog"]] },
+  { "name": "guitar", "want": "guitar", "cast": ["Marcus", "a man in his forties, shaved head", "denim jacket, gray T-shirt, black jeans"], "place": "a small empty bar with a wooden stage and one warm lamp",
+    "shots": [["wide", "Marcus sits on the edge of the stage playing his guitar"], ["medium", "Marcus tunes the guitar with his head bowed"], ["wide", "Marcus walks out with the guitar on his back"], ["wide", "The guitar leans on a chair on the empty stage"]] },
+  { "name": "truck", "want": "truck", "cast": ["Olga", "a woman in her fifties, blond hair in a bun", "blue work overalls, brown boots"], "place": "a flat snowy field with a dirt road and a gray barn",
+    "shots": [["wide", "Olga walks around the truck parked by the barn"], ["medium", "Olga leans on the hood of the truck and warms her hands"], ["wide", "The truck climbs the dirt road through the snow"], ["wide", "The truck stops at the edge of the field and Olga steps out"]] },
+  { "name": "run", "want": null, "cast": ["Dara", "a woman in her twenties", "gray tracksuit"], "place": "a mountain trail at sunrise",
+    "shots": [["wide", "Dara runs up the trail as the clouds open"], ["medium", "Dara stops on the trail and catches her breath"], ["close", "Dara closes her eyes in the wind"], ["wide", "Dara raises her arms at the end of the trail"]] },
+  { "name": "fox", "want": null, "cast": ["Ren", "a boy of ten", "blue padded jacket"], "place": "a snowy clearing in a birch wood",
+    "shots": [["wide", "The fox crosses the clearing and stops"], ["medium", "Ren kneels and holds out a hand to the fox"], ["close", "The fox tilts its head"], ["wide", "The fox runs away between the birches"]] },
+  { "name": "kitchen", "want": null, "cast": ["Rosa", "an old woman with white hair", "flowered apron"], "place": "a small country kitchen with a wood stove",
+    "shots": [["medium", "Rosa stirs the soup on the stove"], ["close", "Rosa tastes the soup and smiles"], ["wide", "Steam fills the kitchen while Rosa looks out"], ["medium", "Rosa pours the soup for her grandson"]] },
+  { "name": "door", "want": null, "cast": ["Paul", "a tired man in his thirties", "white shirt, loose tie"], "place": "a long hotel corridor with a door at the end",
+    "shots": [["wide", "Paul walks toward the door at the end of the corridor"], ["medium", "Paul stops with a hand on the door"], ["close", "Paul listens, holding his breath"], ["wide", "The door opens and Paul steps through"]] }
+]
