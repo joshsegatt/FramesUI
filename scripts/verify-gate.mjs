@@ -41,7 +41,7 @@ const senses = JSON.stringify({ shots: [{ air: 'water' }, { air: 'normal', vehic
 /** O objeto que volta: o do roteiro escrito aqui, e o do filme pronto. */
 const CHEST = { name: 'chest', look: 'a dark brown old oak chest with wide rusty iron bands' }
 const TAXI = { name: 'taxi', look: 'a small old taxi, faded yellow paint and a black roof' }
-const answers = (/** @type {string} */ sense, driver = 'no') => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([
+const answers = (/** @type {string} */ sense, driver = 'no', hand = false) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([
   { has: 'You are the props master of a film', say: JSON.stringify({ thing: CHEST.name, kind: 'old oak chest', color: 'dark brown', mark: 'wide rusty iron bands' }) },
   // Só responde se as duas mudanças de antes foram no pedido, na ordem, e a nova por último.
   { has: 'later one wins:\\\\n- deixa todos os planos mais escuros\\\\n- o plano 2: no plano 2 ela entra na chuva\\\\nThe story', say: JSON.stringify({ ...written, title: 'Lembrou' }) },
@@ -51,7 +51,7 @@ const answers = (/** @type {string} */ sense, driver = 'no') => writeFileSync(pa
   { has: SENSE, say: sense },
   { has: DRIVER.slice(0, 20), say: JSON.stringify({ items: [driver] }) },
   { has: HELMET.slice(0, 20), say: 'I am not sure about this picture' },
-  { has: 'You check one picture for drawing mistakes', say: '{"people": 1, "extra_hand": false, "second_weapon": false, "loose_weapon": false}' },
+  { has: 'You check one picture for drawing mistakes', say: JSON.stringify({ people: 1, extra_hand: hand, second_weapon: false, loose_weapon: false }) },
   { has: 'character reference sheets', say: '{"people": [{"name": "Ana", "seen": 1, "hair": "same", "clothes": "same", "person": "same"}]}' },
   { has: 'You compare two pictures from the same film', say: '{"same": true, "why": ""}' },
   { has: 'Ana mergulha', say: JSON.stringify(written) },
@@ -184,7 +184,8 @@ try {
   await js(`[...document.querySelectorAll('.desk-panel button')].find(b => /Aprovar/.test(b.innerText || b.ariaLabel || '')).click()`)
   await waitFor('aviso fora depois de aprovar', `!/não foi conferido/.test(document.querySelector('.desk-panel').innerText)`, 5)
 
-  // Sem perguntas: o plano sem motorista segura a filmagem, o que ninguém conferiu não. O sim da pessoa passa por cima.
+  // Sem perguntas: o plano sem motorista segura a filmagem, e o motivo dito é esse; a mão a mais, que está em todos, só avisa. O sim da
+  // pessoa passa por cima.
   const alone = async () => {
     app.close()
     await sleep(3000)
@@ -197,16 +198,18 @@ try {
     await click('[data-go=cast]')
   }
   auto = true
+  answers(senses, 'no', true)
   await alone()
   await waitFor('parado no storyboard', `${LAST}.dataset.state === 'ready' && !!document.querySelector('[data-go=board]')`, 120)
   const halted = String(await js(`${LAST}.innerText`))
-  fail(/Parei antes de filmar\. Estes planos têm um defeito grave: 2\./.test(halted) && /não foram conferidos: 3\./.test(halted) && !/cada um tem um aviso/.test(halted), `O Cue parou dizendo: ${halted}`)
+  fail(/Parei antes de filmar\. Estes planos têm um defeito grave: 2\./.test(halted) && /cada um tem um aviso: 1, 3\./.test(halted), `O Cue parou dizendo: ${halted}`)
+  await waitFor('o motivo gravado', `window.api.films().then(l => { const o = l.find(f => f.id === 'laudo').odd; return /driver.*mão/.test(o[1] ?? '') && /mão/.test(o[0] ?? '') && !/driver/.test(o[0]) })`, 10)
   await sleep(1500)
   fail(await js(`${LAST}.dataset.state === 'ready' && !document.querySelector('.confirm-box[open]')`), 'O Cue não ficou parado.')
   await app.shot('247-parou-no-defeito')
   await click('[data-go=board]')
   await waitFor('o sim da pessoa filma', `!!document.querySelector('.confirm-box[open]')`, 15)
-  answers(senses, 'yes')
+  answers(senses, 'yes', true)
   await alone()
   await waitFor('sem defeito grave, segue até filmar', `!!document.querySelector('.confirm-box[open]')`, 120)
   await click('.confirm-box[open] .btn:not(.primary)')

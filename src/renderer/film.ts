@@ -219,15 +219,18 @@ export function filmRunner(deps: FilmDeps) {
 
   /** O aviso de um quadro reprovado, no idioma da pessoa. */
   const oddText = (check: NonNullable<Awaited<ReturnType<typeof window.api.directorCheck>>>) =>
-    check.flaws.length
-      ? check.flaws.map(f => tr(FLAW_TEXT[f])).join('; ')
-      : check.place
+    [
+      check.place
         ? tr('Not in the place: {0}', check.why)
         : check.sense
           ? tr('Missing in the picture: {0}', check.why)
-        : check.product
-          ? tr('Not the product in the photo: {0}', check.why)
-          : check.why || tr('Does not match the cast')
+          : check.product
+            ? tr('Not the product in the photo: {0}', check.why)
+            : check.why || (check.flaws.length ? '' : tr('Does not match the cast')),
+      ...check.flaws.map(f => tr(FLAW_TEXT[f])),
+    ]
+      .filter(Boolean)
+      .join('; ')
 
   /**
    * Pergunta o que cada plano precisa mostrar (sense.mjs) e como é o objeto que volta (things.mjs), só quando ainda não há resposta. Sem ela, o quadro é

@@ -2819,6 +2819,8 @@ action(
     try {
       /** @type {{ ok: boolean, why: string, place?: boolean, product?: boolean, gone?: boolean, sense?: boolean } | null} */
       let read = null
+      // O motivo guardado é o do primeiro erro, menos quando ele é leve e este é grave: é o grave que faz o Cue parar.
+      const tells = (/** @type {boolean} */ serious) => read?.ok !== false || (serious && !grave)
       if (!clip && (shot.cast.length || nobodyIn(shot, plan))) {
         const drawn = readFlawsCheck(await askBrain(sharp, checkFlawsSystem, checkFlawsPrompt, { images: [{ ...seen, mp: 1 }], max: 120, job }), plan, shot)
         flaws = drawn ?? []
@@ -2831,9 +2833,9 @@ action(
       if (needs.length) {
         const missing = readSenseCheck(await askBrain(sharp, checkSenseSystem, checkSensePrompt(needs), { images: [{ ...seen, mp: 1 }], max: 160, job }), needs)
         if (missing?.length) faults += missing.length
-        grave ||= !!missing?.length
         blind ||= !missing
-        if (missing && read?.ok !== false) read = missing.length ? { ok: false, why: missing.join('; ').slice(0, 160), sense: true } : (read ?? { ok: true, why: '' })
+        if (missing && tells(missing.length > 0)) read = missing.length ? { ok: false, why: missing.join('; ').slice(0, 160), sense: true } : (read ?? { ok: true, why: '' })
+        grave ||= !!missing?.length
       }
       if (usual && gone) {
         const look = async (/** @type {number} */ frame) => readStaysCheck(await askBrain(usual, checkStaysSystem, checkStaysPrompt, { images: [{ ...seen, frame }], max: 80, job }))
@@ -2850,25 +2852,25 @@ action(
       if (usual && photo) {
         const item = readProductCheck(await askBrain(usual, checkProductSystem, checkProductPrompt, { images: [{ file: photo.image, folder: 'input', mp: 0.5 }, seen], max: 120, job }))
         if (item && !item.ok) faults++
-        grave ||= item?.ok === false
         blind ||= !item
-        if (item && read?.ok !== false) read = item.ok ? item : { ...item, product: true }
+        if (item && tells(!item.ok)) read = item.ok ? item : { ...item, product: true }
+        grave ||= item?.ok === false
       }
       // Num quadro, tudo é conferido mesmo depois do primeiro erro: entre os desenhos reprovados fica o que errou menos.
       if (cast.length) {
         const images = [...cast.map(id => ({ file: filmEntry(sheets[id], 'image').file, mp: 0.5 })), seen]
         const who = readShotCheck(await askBrain(sharp, checkShotSystem, checkShotPrompt(plan, { ...shot, cast }), { images, max: 240, job }), shot.size)
         if (who && !who.ok) faults++
-        grave ||= !!who?.grave
         blind ||= !who
-        if (who && read?.ok !== false) read = who
+        if (who && tells(!!who.grave)) read = who
+        grave ||= !!who?.grave
       }
       if (place && (!clip || read?.ok !== false)) {
         const where = readPlaceCheck(await askBrain(sharp, checkPlaceSystem, checkPlacePrompt(place), { images: [{ file: filmEntry(sheets[place.id], 'image').file, mp: 0.5 }, seen], max: 120, job }))
         if (where && !where.ok) faults++
-        grave ||= where?.ok === false
         blind ||= !where
-        if (where && read?.ok !== false) read = where.ok ? (read ?? where) : { ...where, place: true }
+        if (where && tells(!where.ok)) read = where.ok ? (read ?? where) : { ...where, place: true }
+        grave ||= where?.ok === false
       }
       writeLog(`Director: shot ${n + 1} ${clip ? 'video' : 'frame'} checked: ${read ? (read.ok ? (blind ? 'ok, with an answer nobody could read' : 'ok') : `off (${flaws.length ? `${flaws.join(', ')}` : ''}${read.place ? 'place: ' : read.product ? 'product: ' : read.gone ? 'nobody at the end: ' : read.sense ? 'missing: ' : ''}${read.why})`) : 'unread'} (${sharp.label}).`)
       return read && { ...read, faults, grave, flaws, unsure: read.ok && blind }
