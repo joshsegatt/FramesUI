@@ -16,6 +16,7 @@
 // 5. --studio anime|drama|ad|clip|all: os roteiros dos outros studios (STUDIO_IDEAS), com as regras de cada um (falas, produto, canto).
 //    --studio stories: as dez histórias prontas do Drama (stories.mjs), nos 8 idiomas, e quantas viradas de momento caem num corte (até 1 s de diferença). --shift 3: cada
 //    história noutro idioma.
+//    --studio long: o episódio de 60 s do Drama nos 8 idiomas, e quantos planos repetem outro.
 //    --studio fight: só as lutas do Anime (carga, golpe e depois; o tempo de cada plano sai na lista).
 // Uso: npm run eval:director [-- --film] [--studio all] [--only plans|film|clips|gold] [--n <ideias>] [--idea "<texto>"] [--seconds 15] [--format 9:16] [--seeds 2]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -23,7 +24,7 @@ import path from 'node:path'
 import { brainGraph, EYES } from '../src/engine/agent.mjs'
 import { brainsFor, FILM_EYES, pickBrain } from '../src/engine/textmodels.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
-import { castText, craftErrors, placeCrop, checkFlawsPrompt, checkFlawsSystem, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, motionText, placeText, readDirector, readFlawsCheck, readPlaceCheck, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
+import { castText, craftErrors, placeCrop, checkFlawsPrompt, checkFlawsSystem, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, motionText, placeText, readDirector, readFlawsCheck, readPlaceCheck, readShotCheck, sameAction, scriptTokens, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
@@ -120,13 +121,26 @@ const storyIdeas = () => {
   return list
 }
 /** Uma luta no Anime ganha as regras dela, como no app. @param {any} b */
+/** O episódio de 60 s do Drama, um em cada idioma do app (--studio long). */
+const LONG_IDEAS = [
+  ['Brazilian Portuguese', 'uma costureira descobre que o vestido de noiva que está fazendo é para a noiva do próprio marido'],
+  ['English', 'a night guard finds out the painting he protects was stolen from his grandmother'],
+  ['Spanish', 'dos hermanas se reencuentran en la lectura del testamento de su padre'],
+  ['French', 'un cuisinier reconnaît la recette de sa mère disparue dans un grand restaurant'],
+  ['German', 'eine Lehrerin entdeckt, dass ihr neuer Schüler der Sohn ihres Rivalen ist'],
+  ['Russian', 'врач узнаёт, что пациент без памяти раньше был её женихом'],
+  ['Japanese', '新人の家政婦が、屋敷の主人の本当の娘だと気づかれる'],
+  ['Simplified Chinese', '外卖员救了一位老人，才发现他是自己失散多年的爷爷'],
+].map(([lang, idea]) => ({ studio: 'drama', lang, idea, seconds: 60, format: '9:16' }))
+/** Planos que repetem outro: a mesma ação ou a mesma fala. @param {any[]} shots */
+const repeats = shots => shots.filter((s, i) => shots.slice(0, i).some(x => sameAction(x.action, s.action) || (s.line && x.line?.text.toLowerCase() === s.line.text.toLowerCase()))).length
 const isFightIdea = b => b.studio === 'anime' && isFight(b.idea)
 /** O nome do idioma como em SPOKEN. @param {string} lang */
 const spokenOf = lang => (lang === 'Simplified Chinese' ? SPOKEN['zh-CN'] : lang)
 // --eyes <arquivo>: outro modelo que vê no lugar do de EYES, nas conferências.
 const eyesArg = arg('--eyes')
 const wantStudio = arg('--studio')
-const CASES = /** @type {any[]} */ (wantStudio === 'stories' ? storyIdeas().slice(0, n) : wantStudio ? STUDIO_IDEAS.filter(i => wantStudio === 'all' || i.studio === wantStudio || (wantStudio === 'fight' && isFight(i.idea))).slice(0, n) : IDEAS)
+const CASES = /** @type {any[]} */ (wantStudio === 'stories' ? storyIdeas().slice(0, n) : wantStudio === 'long' ? LONG_IDEAS.slice(0, n) : wantStudio ? STUDIO_IDEAS.filter(i => wantStudio === 'all' || i.studio === wantStudio || (wantStudio === 'fight' && isFight(i.idea))).slice(0, n) : IDEAS)
 if (!CASES.length) throw new Error(`No ideas for the studio "${wantStudio}".`)
 
 const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')
@@ -181,7 +195,7 @@ try {
     let tries = 0
     const answers = []
     for (tries = 1; tries <= 3; tries++) {
-      const answer = await ask(brain, system, prompt, 3600)
+      const answer = await ask(brain, system, prompt, scriptTokens(b.seconds))
       answers.push(answer)
       read = readDirector(answer, { seconds: b.seconds, studio: b.studio, fight: isFightIdea(b), ...(tries < 3 ? { spoken: spokenOf(b.lang) } : { lenient: true }) })
       if (read.plan || read.refused) break
@@ -223,6 +237,7 @@ try {
       const met = turns.filter((/** @type {number} */ at) => cuts.some((/** @type {number} */ c) => Math.abs(c - at) <= 1)).length
       console.log(`  ${p.studio} "${p.plan.title}"${turns.length ? ` moments ${met}/${turns.length}` : ''}: ${own.join(' | ')}`)
     }
+    if (wantStudio === 'long') console.log(`long: ${plans.map(p => (p.plan ? `${p.plan.shots.length} shots, ${repeats(p.plan.shots)} repeated` : 'no plan')).join(' | ')}`)
     const ok = plans.filter(p => p.ok).length / plans.length
     console.log(`plans: ${(ok * 100).toFixed(0)}% ok (goal ${PLAN_GOAL * 100}%), ${(plans.reduce((s, p) => s + p.tries, 0) / plans.length).toFixed(2)} answers per plan, ${(plans.reduce((s, p) => s + p.seconds, 0) / plans.length).toFixed(1)} s per plan`)
     result.plans = { model: path.basename(brain.name), ok, cases: plans }

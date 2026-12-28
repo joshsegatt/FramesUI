@@ -1,13 +1,13 @@
 // As legendas do Drama curto: cada pedaço da fala vira uma imagem transparente do tamanho do filme, e a montagem do motor a põe nos
 // quadros em que ele é dito. Quem escreve é a tela, nunca o modelo de vídeo: as palavras são as do roteiro, letra por letra.
-import { captionLines, captionsOf } from '../engine/montage.mjs'
+import { captionLines, captionsOf, wordsIn } from '../engine/montage.mjs'
 import { fontsReady } from './carousel/render'
-import type { CaptionStyle, FilmPlan } from './frames.d.ts'
+import type { CaptionLayer, CaptionStyle, FilmPlan } from './frames.d.ts'
 
 const FAMILY = "'Geist', 'Segoe UI', 'Yu Gothic UI', 'Microsoft YaHei UI', 'Noto Sans CJK JP', sans-serif"
 
-/** Uma legenda desenhada, em até duas linhas: branca com contorno, branca numa caixa escura ou amarela e maior. Fica acima da faixa que o TikTok e o Reels cobrem com botões. */
-export function drawCaption(g: OffscreenCanvasRenderingContext2D, text: string, w: number, h: number, style: CaptionStyle = 'outline') {
+/** Uma legenda desenhada, em até duas linhas: branca com contorno, branca numa caixa escura ou amarela e maior. only: só esta palavra, em amarelo, no lugar em que ela está na legenda inteira. Fica acima da faixa que o TikTok e o Reels cobrem com botões. */
+export function drawCaption(g: OffscreenCanvasRenderingContext2D, text: string, w: number, h: number, style: CaptionStyle = 'outline', only?: number) {
   const tall = h > w
   let size = Math.round((tall ? w * 0.07 : h * 0.062) * (style === 'yellow' ? 1.18 : 1))
   const room = w * (tall ? 0.8 : 0.7)
@@ -27,6 +27,17 @@ export function drawCaption(g: OffscreenCanvasRenderingContext2D, text: string, 
   g.lineJoin = 'round'
   const step = size * 1.18
   const middle = h * (tall ? 0.74 : 0.86)
+  if (only !== undefined) {
+    const { words, glue } = wordsIn(text)
+    let k = 0
+    g.textAlign = 'left'
+    g.fillStyle = '#ffd92e'
+    lines.forEach((line, i) => {
+      const left = (w - measure(line)) / 2
+      for (let before = ''; before.length < line.length && k < words.length; before += words[k++] + glue) if (k === only) g.fillText(words[k], left + measure(before), middle + (i - (lines.length - 1) / 2) * step)
+    })
+    return
+  }
   if (style === 'box') {
     const [wide, high] = [Math.max(...lines.map(measure)) + size * 0.9, lines.length * step + size * 0.45]
     g.fillStyle = 'rgba(10, 10, 12, 0.85)'
@@ -53,13 +64,16 @@ export function drawCaption(g: OffscreenCanvasRenderingContext2D, text: string, 
 }
 
 /** As legendas do filme, prontas para a montagem. */
-export async function captionLayers(plan: FilmPlan, w: number, h: number, style?: CaptionStyle): Promise<{ shot: number; text: string; png: Uint8Array }[]> {
+export async function captionLayers(plan: FilmPlan, w: number, h: number, style?: CaptionStyle): Promise<CaptionLayer[]> {
   await fontsReady()
-  const out: { shot: number; text: string; png: Uint8Array }[] = []
+  const out: CaptionLayer[] = []
   for (const c of captionsOf(plan)) {
-    const canvas = new OffscreenCanvas(w, h)
-    drawCaption(canvas.getContext('2d')!, c.text, w, h, style)
-    out.push({ ...c, png: new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer()) })
+    const png = async (only?: number) => {
+      const canvas = new OffscreenCanvas(w, h)
+      drawCaption(canvas.getContext('2d')!, c.text, w, h, style, only)
+      return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())
+    }
+    out.push({ ...c, png: await png(), ...(style === 'word' ? { words: await Promise.all(wordsIn(c.text).words.map((_, k) => png(k))) } : {}) })
   }
   return out
 }

@@ -52,12 +52,12 @@ import { changePrompt, changeSystem, readChange } from './engine/filmchange.mjs'
 import { filmHost } from './engine/filmhost.mjs'
 import { checkSensePrompt, checkSenseSystem, readSense, readSenseCheck, sensePrompt, senseSystem } from './engine/sense.mjs'
 import { findThing } from './engine/things.mjs'
-import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, finishStill, polishText, castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, nobodyIn, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
+import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, finishStill, polishText, castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmRoof, scriptTokens, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_IDEA, MAX_SHOTS, MIN_FILM, motionText, mustStay, nobodyIn, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
 import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { BRAIN_INFO, brainGraph, EYES, REPLY_LANGS } from './engine/agent.mjs'
 import { extraModelDirs } from './engine/models.mjs'
 import { frameOf, framePrompt, encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
-import { captionsOf, captionTimes, cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts } from './engine/montage.mjs'
+import { captionsOf, captionTimes, cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts, wordCaptions, wordsIn } from './engine/montage.mjs'
 import { canSound, FILM_SOUND_DOWNLOAD, FILM_SOUND_FILES, filmSound, hitsOf, soundWindows } from './engine/filmsound.mjs'
 import { decodeFlac } from './engine/flac.mjs'
 import { wavBytes } from './engine/soundmix.mjs'
@@ -2532,7 +2532,7 @@ const filmFormat = (/** @type {unknown} */ f) => /** @type {import('./engine/dir
  * @param {NonNullable<Awaited<ReturnType<typeof textBrain>>>} brain @param {import('./engine/director.mjs').FilmPlan} plan @param {ReturnType<typeof track>} job
  */
 async function askSense(brain, plan, job) {
-  const needs = readSense(await askBrain(brain, senseSystem, sensePrompt(plan), { max: 900, job }), plan)
+  const needs = readSense(await askBrain(brain, senseSystem, sensePrompt(plan), { max: Math.max(900, plan.shots.length * 115), job }), plan)
   writeLog(`Director: ${needs ? `${needs.filter(n => n.length).length} of ${needs.length} shots need something in sight` : 'the list of what each shot needs was unread'} (${brain.label}).`)
   return needs
 }
@@ -2557,10 +2557,11 @@ action(
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ idea: str(2000), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), elements: list(anyObject, 6), studio: oneOf(STUDIO_KINDS), product: str(300), song: anyObject, tempo: oneOf(TEMPO_KEYS), set: anyObject, chat: bool }, ['idea']),
+    input: obj({ idea: str(MAX_IDEA), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), elements: list(anyObject, 6), studio: oneOf(STUDIO_KINDS), product: str(300), song: anyObject, tempo: oneOf(TEMPO_KEYS), set: anyObject, chat: bool }, ['idea']),
   },
   async ({ idea, format = '9:16', seconds = 15, elements = [], studio: asked, product, song, tempo = 'auto', set, chat = false }) => {
     const studio = studioKind(asked)
+    if (Number(seconds) > filmRoof(studio)) throw new Error(tr('Invalid request.'))
     await boot()
     const brain = await textBrain('director')
     if (!brain) throw new Error(tr('No local text model yet'))
@@ -2588,14 +2589,14 @@ action(
       let prompt = ask()
       // Como o Carrossel: até 3 respostas, com os problemas da anterior de volta ao modelo (eval:director: 12 de 12 na 1ª ou 2ª).
       for (let tries = 1; ; tries++) {
-        const answer = await askBrain(brain, system, prompt, { max: 3600, job })
+        const answer = await askBrain(brain, system, prompt, { max: scriptTokens(Number(seconds)), job })
         const read = readDirector(answer, { seconds: Number(seconds), studio, fight, ...(tries < 3 ? { spoken: SPOKEN[getLang()] } : { lenient: true }) })
         if (read.refused) throw new Error(tr('This film will not be made: {0}', read.refused))
         if (read.plan) {
           writeLog(`Director: plan with ${read.plan.shots.length} shots in ${tries} tries (${brain.label}).`)
           const tongue = SPOKEN[getLang()] ?? 'English'
           // Na conversa, a pessoa aprova o roteiro lendo estas linhas. Sem elas no idioma dela, o roteiro serve do mesmo jeito.
-          if (chat && foreignStory(read.plan, tongue)) read.plan = withStory(await askBrain(brain, storySystem(tongue), storyPrompt(read.plan, tongue), { max: 700, job }), read.plan, tongue)
+          if (chat && foreignStory(read.plan, tongue)) read.plan = withStory(await askBrain(brain, storySystem(tongue), storyPrompt(read.plan, tongue), { max: Math.max(700, read.plan.shots.length * 90), job }), read.plan, tongue)
           const made = keepSaved({ ...read.plan, ...(Object.keys(readSet(set)).length ? { set: readSet(set) } : {}), ...(photo ? { product: seen || 'the product in the photo' } : {}) }, saved)
           if (!chat) return made
           // O que a cena precisa mostrar já vem com o roteiro que a pessoa aprova, com o mesmo modelo ainda na placa. Sem resposta, a
@@ -3141,8 +3142,10 @@ async function editFilm(input, clips, audio, run, signal) {
   if (!measured) throw new Error(tr('The engine finished without returning the video.'))
   // Golpe filmado na câmera do Anime: o quadro do contato se sabe, não se adivinha pelo movimento.
   const facts = measured.map((f, i) => (Number.isInteger(clips[i].contact) && Number(clips[i].contact) < f.frames - 1 ? { ...f, contact: Number(clips[i].contact) } : f))
-  /** @type {{ shot: number, text: string, png: Uint8Array }[]} */
+  /** @type {{ shot: number, text: string, png: Uint8Array, words?: Uint8Array[] }[]} */
   const captions = input.cut.captions ?? []
+  const byWord = captions.length > 0 && captions.every(c => c.words)
+  if (byWord && captions.some(c => c.words?.length !== wordsIn(c.text).words.length)) throw new Error(tr('Invalid request.'))
   // Sem legenda na imagem, os tempos são calculados do mesmo jeito: é deles que sai o arquivo .srt.
   const texts = captions.length ? captions : captionsOf(plan)
   const wanted = Math.max(0, Number(input.song?.start) || 0)
@@ -3156,14 +3159,17 @@ async function editFilm(input, clips, audio, run, signal) {
   })
   const said = captionTimes(edit, texts)
   if (!captions.length) edit.captions = []
+  if (byWord) edit.captions.push(...wordCaptions(edit, texts))
   const way = plan.studio === 'anime' ? await soundWay(input.cut.sound) : null
   /** @type {string | undefined} */
   let track
   /** @type {string[]} */
   const layers = []
   try {
-    for (const c of captions) layers.push(await uploadImage(c.png, 'frames_legenda', 5))
-    if (signal.aborted) throw new Error(tr('Generation canceled.'))
+    for (const png of [...captions.map(c => c.png), ...(byWord ? captions.flatMap(c => c.words ?? []) : [])]) {
+      layers.push(await uploadImage(png, 'frames_legenda', 5))
+      if (signal.aborted) throw new Error(tr('Generation canceled.'))
+    }
     // O som vem antes da imagem: é o que pode falhar, e a montagem em si é rápida.
     let spent = 0
     /** @type {{ part?: [number, number] }} */
@@ -3198,7 +3204,7 @@ createAction(
     risk: 'create',
     ui: true,
     args: ['...'],
-    input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, cut: obj({ plan: anyObject, calm: bool, sound: oneOf(['best', 'fast', 'simple']), music: bool, take: int(0, 9999), captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
+    input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, cut: obj({ plan: anyObject, calm: bool, sound: oneOf(['best', 'fast', 'simple']), music: bool, take: int(0, 9999), captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes, words: list(bytes, 40) }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
   },
   async (input, { job: { run, signal } }) => {
     const clips = (Array.isArray(input?.clips) ? input.clips : []).map((/** @type {unknown} */ f) => filmEntry(f, 'video'))

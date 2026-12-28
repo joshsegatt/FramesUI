@@ -173,15 +173,40 @@ export function coverShot(plan, frames) {
   return top < 0 ? -1 : score.indexOf(top)
 }
 
+/** As palavras de uma legenda, e o que vai entre elas. @param {string} text @returns {{ words: string[], glue: string }} */
+export function wordsIn(text) {
+  if (text.includes(' ')) return { words: text.split(' '), glue: ' ' }
+  return { words: joinMarks([...new Intl.Segmenter(/[\u3040-\u30ff]/.test(text) ? 'ja' : 'zh', { granularity: 'word' }).segment(text)].map(s => s.segment)), glue: '' }
+}
+
+/**
+ * O destaque da palavra que está sendo dita, por cima da legenda, que continua na tela. As camadas das palavras vêm depois das dos pedaços,
+ * na mesma ordem. O tempo de cada palavra é a parte dela na fala, pelo tamanho: ninguém ouve o som palavra por palavra.
+ * @param {Edit} edit @param {{ text: string }[]} texts @returns {Edit['captions']}
+ */
+export function wordCaptions(edit, texts) {
+  const lists = texts.map(t => wordsIn(t.text).words)
+  return edit.captions.flatMap(c => {
+    const words = lists[c.layer]
+    const first = texts.length + lists.slice(0, c.layer).reduce((n, l) => n + l.length, 0)
+    const sum = words.reduce((n, w) => n + weight(w), 0)
+    let done = 0
+    return words.flatMap((w, k) => {
+      const from = c.from + Math.round(((c.to - c.from) * done) / sum)
+      done += weight(w)
+      const to = c.from + Math.round(((c.to - c.from) * done) / sum)
+      return to > from ? [{ layer: first + k, from, to }] : []
+    })
+  })
+}
+
 /**
  * Uma legenda em uma linha ou em duas do mesmo tamanho, quebrando entre palavras. @param {string} text @param {(t: string) => number} measure @param {number} room
  * @returns {string[]}
  */
 export function captionLines(text, measure, room) {
   if (measure(text) <= room) return [text]
-  const spaced = text.includes(' ')
-  const words = spaced ? text.split(' ') : joinMarks([...new Intl.Segmenter(/[\u3040-\u30ff]/.test(text) ? 'ja' : 'zh', { granularity: 'word' }).segment(text)].map(s => s.segment))
-  const glue = spaced ? ' ' : ''
+  const { words, glue } = wordsIn(text)
   let best = [text]
   let widest = Infinity
   for (let k = 1; k < words.length; k++) {

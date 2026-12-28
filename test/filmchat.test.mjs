@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { LOOK_KEYS, MAX_FILM, MIN_FILM, restyle } from '../src/engine/director.mjs'
+import { MAX_IDEA } from '../src/engine/director.mjs'
 import { changedIdea, changesSet, CHAT_STUDIOS, filmAsk, filmIdea, filmSystem, foreignStory, maybeFilm, PLAIN_START, readFilmStart, stageFor, storyPrompt, withStory } from '../src/engine/filmchat.mjs'
 import { studioOf } from '../src/engine/studios.mjs'
 
@@ -53,7 +54,9 @@ test('readFilmStart: valor que não serve vira o padrão, e pergunta malfeita sa
   assert.equal(of({ seconds: -3 }).seconds, 15)
   assert.equal(of({ seconds: 'x' }).seconds, 15)
   assert.equal(of({ seconds: 3 }).seconds, MIN_FILM)
-  assert.deepEqual([of({ seconds: 60 }).seconds, of({ seconds: 60 }).long], [MAX_FILM, true])
+  assert.deepEqual([of({ kind: 'cinema', seconds: 60 }).seconds, of({ kind: 'cinema', seconds: 60 }).long], [30, true])
+  assert.deepEqual([of({ kind: 'drama', seconds: 60 }).seconds, of({ kind: 'drama', seconds: 60 }).long], [60, false], 'o Drama curto vai até um minuto')
+  assert.deepEqual([of({ kind: 'drama', seconds: 90 }).seconds, of({ kind: 'drama', seconds: 90 }).long], [MAX_FILM, true])
   assert.equal(of({ seconds: 30 }).long, false)
   assert.deepEqual(of({ questions: 'x' }).questions, [])
   assert.deepEqual(of({ questions: [{ ask: 'Só uma?', options: ['Sim'] }, { ask: '', options: ['a', 'b'] }, null, { ask: 'Repetida?', options: ['a', 'a'] }] }).questions, [])
@@ -99,6 +102,16 @@ test('changedIdea: a mudança vai inteira no fim, com a história de antes, dent
   const short = changedIdea('Um farol.', { logline: 'Um faroleiro espera.', shots: [{ beat: '', action: 'he waits' }] }, 'mais triste')
   assert.ok(short.startsWith('Um farol.'))
   assert.match(short, /1\. he waits/)
+})
+
+test('changedIdea: num episódio de 16 planos as mudanças de antes ainda cabem, dentro do limite do pedido', () => {
+  const shots = Array.from({ length: 16 }, () => ({ beat: 'b'.repeat(80), action: 'x' }))
+  const asked = ['Ana: cabelo ruivo', 'tudo de noite', 'c'.repeat(160)]
+  const said = changedIdea('Uma corrida.', { logline: 'l'.repeat(300), shots }, 'z'.repeat(500), asked)
+  assert.ok(said.length <= MAX_IDEA, String(said.length))
+  assert.ok(said.includes('16. bbb') && said.includes('z'.repeat(500)) && said.includes(asked[2]), 'a mais nova')
+  const third = changedIdea('Uma corrida.', { logline: 'l'.repeat(300), shots }, 'muda o final', asked)
+  for (const a of asked) assert.ok(third.includes(a), a)
 })
 
 test('changedIdea: o que a pessoa já mudou vai junto, e quando não cabe sai o mais velho', () => {

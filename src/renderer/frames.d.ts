@@ -550,7 +550,14 @@ export type FilmPiece = import('../engine/filmchange.mjs').Piece
 export type FilmChange = import('../engine/director.mjs').FilmChange
 export type Fx = import('../engine/montage.mjs').Fx
 export type FilmCost = import('../engine/cloudprice.mjs').FilmCost
-export type CaptionStyle = 'outline' | 'box' | 'yellow'
+export type CaptionStyle = 'outline' | 'box' | 'yellow' | 'word'
+/** Uma legenda desenhada para a montagem; words: o destaque de cada palavra dela. */
+export interface CaptionLayer {
+  shot: number
+  text: string
+  png: Uint8Array
+  words?: Uint8Array[]
+}
 /** Como o filme é montado (Anime e Drama curto): plain junta os planos como saíram; captions false tira as legendas; captionStyle é o desenho delas; calm tira os clarões. */
 export interface FilmCut {
   plain?: boolean
@@ -898,7 +905,7 @@ declare global {
   directorSense(input: { plan: FilmPlan }): Promise<{ needs: string[][] | null; thing?: FilmPlan['thing'] } | null>
   directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; end?: boolean; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean; sense?: boolean; faults: number; unsure: boolean; flaws: ('people' | 'hand' | 'weapon' | 'loose')[] } | null>
   directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; end?: string; song?: FilmSong | null; seed?: number }): Promise<Entry>
-  directorFilm(run: string, input: { film: string; title: string; clips: string[]; studio?: StudioKind; song?: FilmSong | null; cut?: { plan: FilmPlan; calm?: boolean; sound?: FilmSoundWay; music?: boolean; take?: number; captions?: { shot: number; text: string; png: Uint8Array }[] } }): Promise<Entry>
+  directorFilm(run: string, input: { film: string; title: string; clips: string[]; studio?: StudioKind; song?: FilmSong | null; cut?: { plan: FilmPlan; calm?: boolean; sound?: FilmSoundWay; music?: boolean; take?: number; captions?: CaptionLayer[] } }): Promise<Entry>
   /** Filma um plano num modelo pago; volta quando o pedido foi aceito. cost: o preço que a pessoa viu, o teto. */
   /** Quanto o filme já custou nos modelos pagos, o que está a caminho e o teto dele (null: sem teto). */
   filmCost(film: string): Promise<FilmCost>
