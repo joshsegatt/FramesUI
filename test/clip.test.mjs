@@ -47,6 +47,13 @@ test('o que a câmera escreve entre os quadros e dentro deles também não sai',
   assert.ok(at > inside.indexOf('mdat', 0, 'latin1'), 'o texto está na imagem')
   inside.write('GPS-SEGREDO', at, 'latin1')
   assert.ok(!Buffer.from(/** @type {Uint8Array} */ (bareMp4(inside))).includes('GPS-SEGREDO'))
+  // Trilha que não diz que é imagem, e tabela que aponta para fora do arquivo.
+  const mute = Buffer.from(mp4)
+  mute.write('free', mute.indexOf('hdlr', 0, 'latin1'), 'latin1')
+  assert.equal(bareMp4(mute), null)
+  const wild = Buffer.from(mp4)
+  wild.writeUInt32BE(0xfffffff0, wild.indexOf('stco', 0, 'latin1') + 12)
+  assert.equal(bareMp4(wild), null)
   // Imagem que não se sabe abrir por dentro.
   const odd = Buffer.from(mp4)
   odd.write('mp4v', odd.indexOf('avc1', odd.indexOf('stsd', 0, 'latin1'), 'latin1'), 'latin1')

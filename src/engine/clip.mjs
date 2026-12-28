@@ -70,6 +70,8 @@ export function bareMp4(bytes) {
 
   /** O começo do vídeo: o nome do codificador (muitas vezes, o da câmera) e o que mais ela pôs ali. @param {number} from @param {number} to */
   const describe = (from, to) => {
+    // Sem saber antes se é imagem, os quadros passariam sem ser olhados.
+    if (!track.kind) throw new Error('no handler')
     const [entry, ...more] = [...boxes(v, from + 8, to)]
     if (track.kind === 'soun') return
     if (!entry || more.length || CODECS[entry.type] === undefined) throw new Error('codec')
@@ -105,6 +107,7 @@ export function bareMp4(bytes) {
       let pos = short ? v.getUint32(chunks + 4 + c * 4) : Number(v.getBigUint64(chunks + c * 8))
       for (let n = v.getUint32(runs + 12 + r * 12); n > 0 && sample < total; n--, sample++) {
         const end = pos + (each || v.getUint32(sizes + 12 + sample * 4))
+        if (end > out.length) throw new Error('tables')
         used.push([pos, end])
         if (track.kind === 'vide') {
           let p = pos
