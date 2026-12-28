@@ -248,7 +248,7 @@ npm run bench        # node editor performance with 315 nodes
 npm run dist         # Windows installer in release/ (publishes nothing)
 ```
 
-Architecture details and project rules (in Portuguese): [`CLAUDE.md`](CLAUDE.md).
+Architecture details and project rules (in Portuguese): [`docs/architecture.md`](docs/architecture.md).
 
 ### Translations
 

@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path'
 import { tr } from '../i18n.mjs'
 
-/** Preenchido quando o dono criar o projeto (docs/conta/README.md). */
+/** Preenchido quando o projeto for criado (docs/conta/README.md). */
 export const ACCOUNT = { url: '', key: '' }
 
 /**

@@ -429,7 +429,7 @@ export function noteLibraries(home) {
  * @param {string} home @param {{ log: (line: string) => void, tools?: { freeze: () => Promise<string>, restore: (s: string) => Promise<void>, install: (libs: string[]) => Promise<void> } }} opts
  */
 export async function restoreLibraries(home, { log, tools: given }) {
-  const { nodes, work } = paths(home)
+  const { work } = paths(home)
   const tools = given ?? (await pythonTools(home, log))
   const tagFile = path.join(work, 'base.tag')
   const baseFile = path.join(work, 'base.txt')

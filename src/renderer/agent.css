@@ -1,6 +1,6 @@
 /* FramesUI Agent (AgentChat.tsx) e o Cue (Cue.tsx): separado de styles.css, que é importado antes (main.tsx). */
 
-/* A página do Cue (folha do dono, 2026-12-16): o título "Agente" em tamanho de seção com o modelo e "Nova conversa" à direita; no
+/* A página do Cue (2026-12-16): o título "Agente" em tamanho de seção com o modelo e "Nova conversa" à direita; no
    começo, o Cue grande no meio, a pergunta, a caixa de texto e três cartões com imagem. Com conversa, uma coluna de leitura de 780px
    (a barra de rolagem fica na borda da página) e a caixa presa embaixo. Laranja só para estado e para o botão de mandar. */
 .page.agent {
@@ -827,7 +827,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A caixa de texto (folha do dono): cartão liso do painel; dentro, a imagem em que trabalha, o campo sem moldura e, embaixo, Anexar,
+/* A caixa de texto: cartão liso do painel; dentro, a imagem em que trabalha, o campo sem moldura e, embaixo, Anexar,
    o modo de rodar, Wikipédia e o botão laranja de mandar. */
 .agent-composer {
   display: grid;

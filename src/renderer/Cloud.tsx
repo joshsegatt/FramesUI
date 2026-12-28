@@ -3,7 +3,7 @@
 import { CaretDownIcon, CloudIcon, KeyIcon, LockKeyIcon, PaperPlaneTiltIcon, PlusIcon, ShieldCheckIcon, SparkleIcon, XIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { costOf } from '../engine/cloudprice.mjs'
-import { getLang, num, tr } from '../i18n.mjs'
+import { num, tr } from '../i18n.mjs'
 import { FileButton } from './FileButton'
 import { src } from './Gallery'
 import { clean, usd } from './cloudkit'

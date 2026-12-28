@@ -1,9 +1,9 @@
 # Som, modelos pagos, conta e studios: plano da noite de 2026-12-22
 
-Pedido do dono: áudio e música do melhor nível, com lábios sincronizados e clipes de música; modelos pagos com a chave de quem usa, guardada com segurança; login com banco livre e grátis; e os outros studios, cada um no nível de estúdio de verdade.
+Objetivo: áudio e música do melhor nível, com lábios sincronizados e clipes de música; modelos pagos com a chave de quem usa, guardada com segurança; login com banco livre e grátis; e os outros studios, cada um no nível de estúdio de verdade.
 
 ## Regras desta noite
-- Uma branch por bloco. O dono autorizou downloads, push, PR, merge (com tudo provado e o CI verde) e a versão até as 6h; conta em serviço continua sendo com ele.
+- Uma branch por bloco; só entra na main com tudo provado e o CI verde.
 - Cada bloco só conta como pronto com prova no app real. O que não deu para provar fica escrito.
 
 ## Licenças, lidas no Hugging Face em 2026-12-22

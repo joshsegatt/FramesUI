@@ -1,11 +1,11 @@
-/* Inter: a fonte da interface (dono, 2026-12-16). A Geist fica para o texto dos slides do Carrossel. */
+/* Inter: a fonte da interface (2026-12-16). A Geist fica para o texto dos slides do Carrossel. */
 @font-face {
   font-family: 'Inter';
   src: url('./assets/fonts/Inter-Variable.woff2') format('woff2');
   font-weight: 100 900;
   font-display: block;
 }
-/* Anton (condensada) e Instrument Serif (itálica): os títulos do Carrossel, como nas referências do dono (OFL, NOTICE.md). */
+/* Anton (condensada) e Instrument Serif (itálica): os títulos do Carrossel, como nas referências (OFL, NOTICE.md). */
 @font-face {
   font-family: 'Anton';
   src: url('./assets/fonts/Anton-Regular.ttf') format('truetype');
@@ -46,7 +46,7 @@
 }
 
 :root {
-  /* Paleta do dono (folha de componentes, 2026-12-16): fundo, navegação, painel, divisória, secundário, texto, ação, sucesso. */
+  /* Paleta (folha de componentes, 2026-12-16): fundo, navegação, painel, divisória, secundário, texto, ação, sucesso. */
   --bg: #0b0b0d;
   --nav: #131112;
   --panel: #191718;
@@ -1557,7 +1557,7 @@ button.reading[data-on] svg {
   padding: 0;
   border-radius: var(--r-s);
 }
-/* Botão principal: laranja cheio de 42px com texto escuro (folha de componentes do dono). */
+/* Botão principal: laranja cheio de 42px com texto escuro. */
 .btn.primary {
   min-height: var(--cta);
   padding-inline: 22px 26px;
@@ -1925,17 +1925,6 @@ label.model-card:hover > svg {
 .with-action {
   display: flex;
   gap: 8px;
-}
-
-.inline-empty {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 10px 10px 12px;
-  border-radius: var(--r-s);
-  background: var(--well);
-  box-shadow: var(--well-shadow);
 }
 
 input[type='range'] {
