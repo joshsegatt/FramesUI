@@ -118,8 +118,8 @@ test('changedIdea: o que a pessoa já mudou vai junto, e quando não cabe sai o 
 })
 
 test('changesSet: falar de luz ou de câmera solta o set de antes; outra mudança, não', () => {
-  for (const w of ['deixa a luz mais suave', 'mais escuro', 'use a different lens', 'mach es heller', 'cámara en mano', 'другой свет', '光线更柔和', 'もっと明るく']) assert.equal(changesSet(w), true, w)
-  for (const w of ['muda o final', 'make her a woman', 'troca a bicicleta por um cavalo', 'add a dog', '結末を変えて', 'she declares her love']) assert.equal(changesSet(w), false, w)
+  for (const w of ['deixa a luz mais suave', 'mais escuro', 'use a different lens', 'mach es heller', 'cámara en mano', 'другой свет', '光线更柔和', 'もっと明るく', 'make the film full color instead of black and white', 'quero o filme colorido', 'em cores, por favor', 'en blanco y negro', 'en couleur', 'in Farbe', 'сделай цветным', 'カラーにして', '改成彩色', 'sem desfoque no fundo', 'outro estilo']) assert.equal(changesSet(w), true, w)
+  for (const w of ['muda o final', 'make her a woman', 'troca a bicicleta por um cavalo', 'add a dog', '結末を変えて', 'she declares her love', 'muda a cor do vestido para azul', 'give her a red color scarf', 'a bicicleta branca']) assert.equal(changesSet(w), false, w)
 })
 
 test('a história no idioma da pessoa: só troca as linhas de leitura, e resposta torta não estraga o roteiro', () => {

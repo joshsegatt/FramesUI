@@ -144,10 +144,12 @@ export function changedIdea(idea, plan, change, asked = []) {
   return [idea.slice(0, Math.max(0, 1985 - want.length - was.length - told.length)), told, was, want].filter(Boolean).join('\n')
 }
 
-/** A mudança fala de câmera ou de luz? Então o set escolhido antes não vale mais: o pedido novo vence. */
+/** A mudança fala de câmera, de luz ou da cor e do estilo da imagem? Então o set escolhido antes não vale mais: o pedido novo vence. */
 const ABOUT_SET = /(?<!\p{L})(?:luz|luces|light(?:s|ing)?|lumi[eè]re|[eé]clairage|licht|beleuchtung|свет[а-я]*|освещ[а-я]*|lentes?|lens|objecti[fv]o?|objektiv|объектив[а-я]*|линз[а-я]*|c[âá]mara|c[âa]mera|cam[eé]ra|kamera|камер[а-я]*|dark(?:er)?|bright(?:er)?|escur[oa]s?|clar[oa]s?|oscur[oa]s?|sombre|clair|dunkler|heller|темн[а-я]*|светл[а-я]*)(?!\p{L})|光|照明|镜头|鏡頭|相机|レンズ|カメラ|明る|暗/iu
+/** A cor do filme inteiro, o grão, o desfoque e o estilo também saem do set (SET em set.mjs: o preto e branco é uma câmera). A cor de uma roupa, não. */
+const ABOUT_PICTURE = /(?<!\p{L})(?:colou?rful|(?:in|full|more) colou?rs?|black[- ](?:and|&)[- ]white|monochrom\p{L}*|grain(?:y)?|blur(?:ry|red)?|styles?|colorid[oa]s?|(?:a|em|com|mais|en|con|más) (?:cores|colores)|(?:en|a todo) color|(?:preto|branco) e (?:branco|preto)|blanco y negro|granulad[oa]s?|desfo(?:cad[oa]s?|que)|desenfocad[oa]s?|estilo|visual|en couleurs?|noir et blanc|flou[es]*|farbig\p{L}*|in farbe|bunt\p{L}*|schwarz-?(?:wei(?:ß|ss))\p{L}*|unscharf\p{L}*|körnig\p{L}*|stil|цветн[а-я]*|ч[её]рно-бел[а-я]*|размыт[а-я]*|зернист[а-я]*|стил[а-я]*)(?!\p{L})|カラー|モノクロ|白黒|ぼか|スタイル|画風|彩色|黑白|模糊|虚化|风格/iu
 /** @param {string} change */
-export const changesSet = change => ABOUT_SET.test(change)
+export const changesSet = change => ABOUT_SET.test(change) || ABOUT_PICTURE.test(change)
 
 /**
  * O que a pessoa lê do roteiro para aprovar (a história e o momento de cada plano) não está no idioma dela? O Qwen escreve essas linhas em
