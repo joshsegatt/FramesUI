@@ -90,12 +90,19 @@ export const NO_SOUND = 'music, melody, singing, speech, talking, narrator, sile
  */
 export function heardText(plan, shots) {
   const list = shots.map(i => plan.shots[i])
-  const places = [...new Set(list.map(s => plan.places.find(p => p.id === s.place)?.look ?? ''))].filter(Boolean)
-  const about = [...places, plan.look, ...list.map(s => s.action)].join(' ')
-  const around = AMBIENT.filter(([re]) => re.test(about)).map(([, t]) => t).slice(0, 4)
+  const lookOf = (/** @type {import('./director.mjs').Shot} */ s) => plan.places.find(p => p.id === s.place)?.look ?? ''
+  const places = [...new Set(list.map(lookOf))].filter(Boolean)
+  const heard = (/** @type {string} */ about) => AMBIENT.filter(([re]) => re.test(about)).map(([, t]) => t)
+  // Num filme de lugares diferentes o fundo é de cada plano: junto, as ondas do penhasco soavam dentro do metrô. O texto do Anime é o aprovado de ouvido.
+  const apart = plan.studio !== 'anime' && places.length > 1
+  const around = apart ? [] : heard([...places, plan.look, ...list.map(s => s.action)].join(' ')).slice(0, 4)
+  const behind = (/** @type {import('./director.mjs').Shot} */ s) => {
+    const near = apart ? heard(`${lookOf(s)} ${s.action}`).slice(0, 2) : []
+    return near.length ? ` In the background: ${near.join(', ')}.` : ''
+  }
   return [
-    `${plan.studio === 'anime' ? 'Anime' : 'Movie'} ${list.some(s => s.fx === 'strike' || s.fx === 'clash') ? 'fight' : 'scene'}.${places[0] ? ` The place: ${places[0].split(/[.;]/)[0].slice(0, 160)}.` : ''}`,
-    ...list.map((s, i) => `${i ? 'Then' : 'First'}: ${end(unnamed(plan, s.action))}${s.fx ? ` ${HEARD[s.fx][0].toUpperCase()}${HEARD[s.fx].slice(1)}.` : ''}`),
+    `${plan.studio === 'anime' ? 'Anime' : 'Movie'} ${list.some(s => s.fx === 'strike' || s.fx === 'clash') ? 'fight' : 'scene'}.${places[0] && !apart ? ` The place: ${places[0].split(/[.;]/)[0].slice(0, 160)}.` : ''}`,
+    ...list.map((s, i) => `${i ? 'Then' : 'First'}: ${end(unnamed(plan, s.action))}${s.fx ? ` ${HEARD[s.fx][0].toUpperCase()}${HEARD[s.fx].slice(1)}.` : ''}${behind(s)}`),
     around.length ? `All along: ${around.join(', ')}.` : '',
     'Realistic cinematic movie sound effects, rich deep bass, detailed foley, wide stereo. No speech is present. No music is present.',
   ].filter(Boolean).join(' ')

@@ -173,3 +173,12 @@ test('cinema: o som vê os planos inteiros, na ordem e no tempo de cada um, sem 
   assert.doesNotMatch(heardText(plan, [0, 1]) + scoreStyle(plan, false).style, /anime/i)
   assert.match(heardText(plan, [0, 1]), /waves breaking/)
 })
+
+test('cinema com lugares diferentes: o fundo é de cada plano; no Anime e num lugar só, o texto é o de sempre', () => {
+  const plan = /** @type {any} */ ({ studio: 'cinema', genre: 'thriller', look: 'drama film', logline: '', cast: [], places: [{ id: 'a', look: 'a sea cliff' }, { id: 'b', look: 'a dark subway car' }], shots: [{ place: 'a', action: 'Waves crash below', cast: [] }, { place: 'b', action: 'She breathes on the glass', cast: [] }] })
+  const t = heardText(plan, [0, 1])
+  assert.match(t, /First: Waves crash below\. In the background: gusts of wind, waves breaking\. Then: She breathes on the glass\. Realistic/)
+  assert.doesNotMatch(t, /All along|The place:/)
+  assert.match(heardText(plan, [0]), /The place: a sea cliff.*All along: gusts of wind, waves breaking/)
+  assert.match(heardText({ ...plan, studio: 'anime' }, [0, 1]), /The place: a sea cliff.*All along/)
+})
