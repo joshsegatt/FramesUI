@@ -43,8 +43,10 @@ const WHOLE = new RegExp(
 )
 /** Uma imagem sobre o filme, e não o filme: "um cartaz do filme inteiro". */
 const ABOUT_FILM = /(?<!\p{L})(?:cartaz|p[oôó]ster|capa|cover|thumbnail|affiche|filmplakat|plakat|cartel|portada|постер|афиш[а-я]*|обложк[а-я]*|(?:uma|an?|una|une|ein)\s+(?:imagem|image|picture|imagen|bild))(?!\p{L})|海报|封面|ポスター|サムネイル/iu
+/** Outro filme, e não este: "um filme com todas as cenas à noite". */
+const NEW_FILM = /(?<!\p{L})(?:(?:um|outro|novo|an?|another|new|una|otra|nueva|un|nouveau|ein(?:en)?|neue[nrms]?|новый|другой)\s+(?:\p{L}+\s+){0,2}?(?:filmes?|curta|v[ií]deo|movie|film|pel[ií]cula|corto|court[- ]m[ée]trage|kurzfilm|фильм|ролик)|filme\s+novo|(?:сними|снять|создай)\s+фильм)(?!\p{L})|(?:一部|一个|一個|另一部|新)(?:的)?(?:电影|影片|短片|片子)|(?:別の|新しい)(?:映画|作品|動画|ショートフィルム)|(?:映画|ショートフィルム|動画)を(?:作|つく)/iu
 /** O pedido é sobre o filme inteiro. @param {string} request */
-export const wholeFilm = request => WHOLE.test(request) && !ABOUT_FILM.test(request)
+export const wholeFilm = request => WHOLE.test(request) && !ABOUT_FILM.test(request) && !NEW_FILM.test(request)
 
 /**
  * A peça que o pedido aponta, quando nenhuma foi escolhida no quadro, ou null: aí é um pedido comum. `missing`: disse um plano que o filme
