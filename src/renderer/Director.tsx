@@ -44,6 +44,7 @@ import { useFromTop } from './scroll'
 import { needsLine } from './needs'
 import { shows } from '../engine/things.mjs'
 import { filmRunner, filmStep, mk, newSeed, patch, setAt, setWork, shelf, subscribe, watchOrders, workNow, type Waits } from './film'
+import { PersonPhoto } from './PersonPhoto'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { Camera, FilmSet, Tempo, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmShot, FilmSong, ShotSize, Trait } from './frames.d.ts'
@@ -264,7 +265,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     setError('')
     try {
       const sheet = d.sheets[m.id]
-      const e = await window.api.elementSave({ element: { id: d.elements?.[m.id], kind, name: m.name, look: m.look, ...(m.traits ? { traits: m.traits } : {}), ...(d.plan.studio === 'drama' ? { voice: m.voice ?? '' } : {}), ...(sheet && known.has(sheet) ? { sheet } : {}) } })
+      const e = await window.api.elementSave({ element: { id: d.elements?.[m.id], kind, name: m.name, look: m.look, ...(m.traits ? { traits: m.traits } : {}), ...(m.photo ? { photo: m.photo } : {}), ...(d.plan.studio === 'drama' ? { voice: m.voice ?? '' } : {}), ...(sheet && known.has(sheet) ? { sheet } : {}) } })
       patch(d.id, x => ({ ...x, elements: { ...x.elements, [m.id]: e.id } }))
     } catch (err) {
       setError(message(err))
@@ -983,6 +984,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 <span>{member.kind === 'cast' ? tr('Who {0} is', member.name) : tr('How {0} looks', member.name)}</span>
                 <textarea value={member.look} onChange={e => editMember(member.kind, member.id, { look: e.target.value })} rows={member.kind === 'cast' ? 2 : 6} maxLength={600} disabled={busy} />
               </label>
+              {member.kind === 'cast' && <PersonPhoto key={`${doc.id}:${member.id}`} member={member} disabled={busy} onChange={c => editMember('cast', member.id, c)} onError={setError} />}
               {member.kind === 'cast' && (
                 <fieldset className="desk-traits" disabled={busy}>
                   <legend>{tr('Locked in every shot')}</legend>

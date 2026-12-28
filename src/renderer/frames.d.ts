@@ -491,6 +491,8 @@ export interface FilmMember {
   traits?: Partial<Record<Trait, string>>
   /** Como a voz soa (Drama curto). */
   voice?: string
+  /** A foto da pessoa que guia a folha, na pasta de entrada do motor (personhost.mjs). */
+  photo?: string
 }
 export type StudioKind = 'cinema' | 'anime' | 'drama' | 'ad' | 'clip'
 /** A música de um filme: enviada (audioName) ou do Histórico (audioFile), e onde o trecho começa. */
@@ -511,6 +513,7 @@ export interface FilmElement {
   traits?: Partial<Record<Trait, string>>
   /** Como a voz soa: vale no Drama curto. */
   voice?: string
+  photo?: string
   sheet?: string
 }
 export interface FilmShot {
@@ -885,6 +888,7 @@ declare global {
   /** Confere o primeiro quadro (frame: elenco e lugar) ou o último quadro do vídeo (clip: o lugar). place: reprovou pelo lugar. */
   /** O que cada plano precisa mostrar para ser possível (sense.mjs); null sem modelo ou sem resposta que sirva. */
   directorChange(input: { plan: FilmPlan; piece: FilmPiece; words: string }): Promise<{ said: string; shot?: Partial<FilmShot>; member?: Partial<Pick<FilmMember, 'look' | 'traits'>>; film?: FilmChange; ask?: undefined; other?: undefined } | { ask: string; said?: undefined; shot?: undefined; member?: undefined; film?: undefined; other?: undefined } | { other: true; ask?: undefined; said?: undefined; shot?: undefined; member?: undefined; film?: undefined }>
+  directorPerson(input: { bytes: Uint8Array; member: { look: string }; consent: boolean }): Promise<Required<Pick<FilmMember, 'photo' | 'look' | 'traits'>>>
   directorSense(input: { plan: FilmPlan }): Promise<{ needs: string[][] | null; thing?: FilmPlan['thing'] } | null>
   directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; end?: boolean; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean; sense?: boolean; faults: number; unsure: boolean; flaws: ('people' | 'hand' | 'weapon' | 'loose')[] } | null>
   directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; end?: string; song?: FilmSong | null; seed?: number }): Promise<Entry>

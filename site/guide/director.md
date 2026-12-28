@@ -165,6 +165,19 @@ Each character comes with a profile of the things that must stay the same in eve
 
 Films made before the profile keep working with their description.
 
+### A character from a photo
+
+Click a character, then **Use a photo**, to make that character look like a real person.
+
+1. Choose a PNG, JPG or WEBP photo with one person and the face clearly visible.
+2. Check **The person in this photo agreed to appear in the film.** FramesUI does not use the photo without it.
+3. Click **Use this photo**. The text model that sees images fills in who the character is, the face, skin, eyes, hair and body. The clothes stay the ones in the script.
+4. Click **Make**, or **Make the cast**, to draw the sheet from the photo.
+
+Choose a photo that fits the story: the actions in the script do not change with it. **Remove the photo** stops using it and keeps the text, so edit the profile if you want someone else.
+
+The photo stays on your computer, in the input folder of your [data folder](/guide/data), also after you remove it from the character, because another film or element may use it. It goes into a backup, like the rest of your films. A shot filmed by a [paid model](/guide/paid-models) sends its first frame, and for some models the character sheet, which show the person as drawn.
+
 ## My elements
 
 Click **Save to my elements** on a character or a place to keep it, with its sheet and profile, for other films. Saved elements are listed under **My elements** on the Studio page.

@@ -2380,5 +2380,19 @@
   "{0} with a beekeeper veil and gloves": "{0} con velo y guantes de apicultor",
   "{0} with a parachute": "{0} con paracaídas",
   "{0} with safety gear": "{0} con equipo de seguridad",
-  "Play the storyboard": "Ver el storyboard"
+  "Play the storyboard": "Ver el storyboard",
+  "Confirm that the person in the photo agreed to appear in the film.": "Confirma que la persona de la foto aceptó aparecer en la película.",
+  "Reading a photo needs a text model that sees images. Download one in Settings, Performance.": "Para leer una foto hace falta un modelo de texto que vea imágenes. Descarga uno en Ajustes, Rendimiento.",
+  "Use a photo with only one person.": "Usa una foto con una sola persona.",
+  "No person was found in this photo.": "No se encontró ninguna persona en esta foto.",
+  "The photo could not be read. Try another one, with the face clearly visible.": "No se pudo leer la foto. Prueba con otra en la que se vea bien la cara.",
+  "The photo of this character is no longer on this computer. Choose it again.": "La foto de este personaje ya no está en este equipo. Elígela de nuevo.",
+  "Photo of {0}": "Foto de {0}",
+  "The person in this photo agreed to appear in the film.": "La persona de esta foto aceptó aparecer en la película.",
+  "Reading the photo…": "Leyendo la foto…",
+  "Use this photo": "Usar esta foto",
+  "Use a photo": "Usar una foto",
+  "Remove the photo": "Quitar la foto",
+  "The sheet is drawn from this photo. The photo stays on this computer; a shot filmed by a paid model sends the drawings made from it.": "La hoja se dibuja a partir de esta foto. La foto se queda en este equipo; un plano filmado por un modelo de pago envía los dibujos hechos a partir de ella.",
+  "A photo makes this character look like a real person. The clothes stay the ones in the script.": "Una foto hace que este personaje se parezca a una persona real. La ropa sigue siendo la del guion."
 }

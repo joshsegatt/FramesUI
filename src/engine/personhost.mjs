@@ -1,0 +1,73 @@
+// @ts-check
+// A foto de uma pessoa como personagem (person.mjs), o lado do app: guardar a foto na pasta de entrada do motor, só com a autorização de quem
+// aparece nela, e ler como a pessoa é. A foto fica neste PC.
+import { existsSync, readFileSync, rmSync } from 'node:fs'
+import path from 'node:path'
+import { tr } from '../i18n.mjs'
+import { anyObject, bool, bytes, obj } from './actions.mjs'
+import { EYES } from './agent.mjs'
+import { imageSize } from './batch.mjs'
+import { PERSON_PREFIX, personPhoto } from './director.mjs'
+import { personPrompt, personSystem, readPerson } from './person.mjs'
+
+/**
+ * Registra a ação e devolve a leitura da foto para a folha do personagem.
+ * @param {{
+ *   inputDir: string,
+ *   boot: () => Promise<unknown>,
+ *   agentBrain: (list: typeof EYES) => Promise<{ name: string, type: string, label: string, sees?: boolean } | null>,
+ *   askBrain: (brain: { name: string, type: string }, system: string, prompt: string, opts: any) => Promise<string>,
+ *   track: (key: string) => { signal: AbortSignal, queued: (id: string) => void, done: () => void },
+ *   uploadImage: (bytes: Uint8Array, prefix?: string) => Promise<string>,
+ *   writeLog: (line: string) => void,
+ *   action: import('./actions.mjs').DefineAction,
+ * }} deps
+ */
+export function personHost({ inputDir, boot, agentBrain, askBrain, track, uploadImage, writeLog, action }) {
+  action(
+    'frames:director-person',
+    {
+      name: 'director.person',
+      description: 'Use the photo of a person who agreed to it as a character of a film: keeps the photo on this computer and reads how the person looks.',
+      risk: 'create',
+      ui: true,
+      args: ['...'],
+      input: obj({ bytes, member: anyObject, consent: bool }, ['bytes', 'member']),
+    },
+    async ({ bytes: photo, member, consent }) => {
+      if (consent !== true) throw new Error(tr('Confirm that the person in the photo agreed to appear in the film.'))
+      await boot()
+      const eyes = await agentBrain(EYES)
+      if (!eyes?.sees) throw new Error(tr('Reading a photo needs a text model that sees images. Download one in Settings, Performance.'))
+      const file = await uploadImage(photo, PERSON_PREFIX)
+      const job = track('director:person')
+      let kept = false
+      try {
+        for (let tries = 1; tries <= 3; tries++) {
+          const read = readPerson(await askBrain(eyes, personSystem, personPrompt({ look: String(member?.look ?? '').slice(0, 400) }), { images: [{ file, folder: 'input', mp: 1 }], max: 400, job }))
+          if (read?.people !== undefined) throw new Error(read.people ? tr('Use a photo with only one person.') : tr('No person was found in this photo.'))
+          if (!read) continue
+          writeLog(`Director: a photo became a character in ${tries} tries (${eyes.label}).`)
+          kept = true
+          return { photo: file, look: read.look, traits: read.traits }
+        }
+        throw new Error(tr('The photo could not be read. Try another one, with the face clearly visible.'))
+      } catch (err) {
+        if (job.signal.aborted) throw new Error(tr('Canceled.'))
+        throw err
+      } finally {
+        job.done()
+        // A foto que não virou personagem não fica guardada.
+        if (!kept) rmSync(path.join(inputDir, path.basename(file)), { force: true })
+      }
+    },
+  )
+
+  /** A foto de um personagem como referência da folha. @param {string} name */
+  return function photoRef(name) {
+    const at = path.join(inputDir, path.basename(name))
+    const size = personPhoto(name) && existsSync(at) ? imageSize(readFileSync(at)) : null
+    if (!size) throw new Error(tr('The photo of this character is no longer on this computer. Choose it again.'))
+    return { image: name, ...size, kind: /** @type {const} */ ('character') }
+  }
+}
