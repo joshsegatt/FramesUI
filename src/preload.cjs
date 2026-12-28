@@ -187,7 +187,6 @@ contextBridge.exposeInMainWorld('api', {
   diagnostics: call('frames:diagnostics'),
   updateState: call('frames:update-state'),
   updateInstall: call('frames:update-install'),
-  onLog: on('frames:log'),
   onRun: on('frames:run'),
   onAgentRun: on('frames:agent-run'),
   onAgentDone: on('frames:agent-done'),

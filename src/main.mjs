@@ -363,7 +363,6 @@ function boot() {
     const log = line => {
       const text = line.replace(/\x1b\[[\d;]*m/g, '').replace(/comfy[- ]?ui/gi, 'engine') // sem os códigos de cor do terminal
       writeLog(text)
-      send('frames:log', text)
     }
     await closing // o motor que foi dormir ainda pode estar soltando a placa
     const plan = installPlan(home)
@@ -541,7 +540,7 @@ action('frames:diagnostics', { name: 'app.diagnostics', description: 'Copy the d
 })
 
 // Atualização automática (só no app instalado): baixa em segundo plano a versão publicada no GitHub e instala ao reiniciar.
-// Rascunhos não aparecem para ninguém: só a versão que o dono publicar. Procura ao abrir e, com o app aberto, de tempos em tempos.
+// Rascunhos não aparecem para ninguém: só a versão publicada. Procura ao abrir e, com o app aberto, de tempos em tempos.
 const UPDATE_EVERY_MS = Number(process.env.FRAMES_TEST_UPDATE_MS) || 4 * 60 * 60_000
 /** @type {{ state: 'downloading' | 'ready', version: string, percent?: number } | null} */
 let update = null
@@ -988,7 +987,7 @@ async function extensionJob(id, work) {
   /** @param {string} text */
   const step = text => send('frames:extension', { id, step: text })
   /** @param {string} line */
-  const log = line => send('frames:log', line.replace(/comfy[- ]?ui/gi, 'engine'))
+  const log = line => writeLog(line.replace(/comfy[- ]?ui/gi, 'engine'))
   try {
     // Motor desligado durante o trabalho: no Windows, biblioteca nativa carregada por ele fica travada e não pode ser trocada.
     step(tr('Stopping the engine'))

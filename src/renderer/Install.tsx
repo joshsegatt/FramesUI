@@ -1,4 +1,4 @@
-// A instalação do motor (2026-12-26, rascunho aprovado pelo dono): a tela inteira é uma cena feita no app que se forma do ruído enquanto o
+// A instalação do motor (2026-12-26): a tela inteira é uma cena feita no app que se forma do ruído enquanto o
 // motor instala, que é o que ele vai fazer depois. O número fica atrás da pessoa, o Cue é a barra, e no fim a cena encolhe para dentro da
 // moldura do Início: o vídeo da última cena é o mesmo elemento lá e aqui (lend, em Depth.tsx), então nada troca de imagem no caminho.
 // Todo número vem do install.mjs. Sem WebGL, fica a imagem parada com o número por cima; com movimento reduzido, nada se mexe.

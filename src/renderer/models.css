@@ -1,4 +1,4 @@
-/* models: página no desenho de 2026-12-16 (folha de componentes do dono).
+/* models: página no desenho de 2026-12-16.
    O cabeçalho (título, busca, abas sublinhadas), .tpl-fit e .tpl-progress vêm de templates.css, iguais aos de Fluxos prontos. */
 
 /* Busca e abas ficam juntas no DOM (as provas procuram .models-tools input e .models-tools .chips); na tela, a busca vai para a

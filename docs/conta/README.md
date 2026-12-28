@@ -1,6 +1,6 @@
 # Conta do FramesUI: como ligar
 
-O código da conta está pronto e testado contra um servidor de mentira, mas **escondido**: sem o endereço do projeto em `ACCOUNT` (`src/engine/account.mjs`), nada aparece em Ajustes. Falta criar o projeto, que é do dono.
+O código da conta está pronto e testado contra um servidor de mentira, mas **escondido**: sem o endereço do projeto em `ACCOUNT` (`src/engine/account.mjs`), nada aparece em Ajustes. Falta criar o projeto.
 
 ## Por que Supabase
 
