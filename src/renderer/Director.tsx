@@ -32,7 +32,7 @@ import {
 } from '@phosphor-icons/react'
 import { Studio, STUDIOS, type StudioKey, StudioBanner } from './Studio'
 import type { Run } from './queue'
-import { CAMERAS, clipDue, continues, dropShot, editKept, frameDue, reviewOf, duplicateShot, editShot, endOf, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, withThing, filmsHere, takesOf, verdictOf } from '../engine/director.mjs'
+import { CAMERAS, clipDue, continues, dropShot, editKept, frameDue, reviewOf, duplicateShot, editShot, endOf, FILM_FORMATS, looksFor, filmRoof, MAX_IN_SHOT, shotRoof, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, withThing, filmsHere, takesOf, verdictOf } from '../engine/director.mjs'
 import { carried, nextEpisode } from '../engine/series.mjs'
 import { TEMPO_KEYS } from '../engine/set.mjs'
 import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, TEMPO_NAMES, useCrew } from './StudioSet'
@@ -82,7 +82,7 @@ const TRAIT_NAMES: Record<Trait, string> = {
   feet: msg('Feet'),
   movement: msg('Movement'),
 }
-const lengthsOf = (kind: StudioKey) => studioOf(kind).lengths.filter(s => s >= MIN_FILM && s <= MAX_FILM)
+const lengthsOf = (kind: StudioKey) => studioOf(kind).lengths.filter(s => s >= MIN_FILM && s <= filmRoof(kind))
 const secondsOf = (kind: StudioKey) => Array.from({ length: studioOf(kind).max - MIN_SHOT + 1 }, (_, k) => MIN_SHOT + k)
 const studioName = (kind: StudioKey) => tr(STUDIOS.find(s => s.key === kind)!.name)
 /** O que cada studio diz na página dele e o exemplo no campo da ideia. */
@@ -585,7 +585,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const { step, cast: castReady, film: filmDone } = filmStep(doc, has)
   const total = plan.shots.reduce((s, x) => s + x.seconds, 0)
   // O clipe não passa do fim da música.
-  const roof = kind === 'clip' && doc.song?.length ? Math.min(MAX_FILM, Math.floor(doc.song.length - doc.song.start)) : MAX_FILM
+  const roof = kind === 'clip' && doc.song?.length ? Math.min(filmRoof(kind), Math.floor(doc.song.length - doc.song.start)) : filmRoof(kind)
   const change = (fn: (d: FilmDoc) => FilmDoc) => patch(doc.id, fn)
   // Continuar só com o seguinte no mesmo lugar (o último plano sempre corta).
   const canContinue = (i: number) => i + 1 < plan.shots.length && plan.shots[i + 1].place === plan.shots[i].place
@@ -771,7 +771,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   <button
                     className="icon-btn"
                     onClick={() => (change(x => duplicateShot(x, shot.i)), setPick({ kind: 'shot', i: shot.i + 1 }))}
-                    disabled={busy || plan.shots.length >= MAX_SHOTS || total + shot.s.seconds > roof}
+                    disabled={busy || plan.shots.length >= shotRoof(kind) || total + shot.s.seconds > roof}
                     aria-label={tr('Duplicate')}
                     title={tr('Duplicate')}
                   >
