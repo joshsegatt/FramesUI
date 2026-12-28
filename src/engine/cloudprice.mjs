@@ -29,7 +29,7 @@ const EPS = 0.0005
 export function filmCost(book, film, history, live) {
   const rows = Object.values(book.paid).filter(p => p.film === film)
   const known = new Set(rows.map(p => p.order))
-  const old = history.reduce((sum, e) => sum + (e.director === film && e.cost && !(e.order && known.has(e.order)) ? e.cost : 0), 0)
+  const old = history.reduce((sum, e) => sum + (e.director === film && Number(e.cost) > 0 && !(e.order && known.has(e.order)) ? Number(e.cost) : 0), 0)
   const sum = (/** @type {boolean} */ wait) => rows.reduce((n, p) => n + ((!p.done && live.has(p.order)) === wait ? p.cost : 0), 0)
   return { spent: old + sum(false), waiting: sum(true), cap: book.caps[film] ?? null }
 }

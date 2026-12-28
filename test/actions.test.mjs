@@ -3,6 +3,10 @@ import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { ActionError, bool, bytes, check, createActions, fromArgs, int, list, obj, oneOf, orNull, policy, str } from '../src/engine/actions.mjs'
 
+test('filmar num modelo pago é só pela janela: agente de fora, linha de comando e o Agente não gastam o dinheiro de ninguém', () => {
+  const block = /name: 'director\.cloud',[^)]*?input:/s.exec(readFileSync('src/main.mjs', 'utf8'))?.[0] ?? ''
+  assert.match(block, /ui: true/)
+})
 test('schema: tipos, limites, obrigatórios e campos a mais', () => {
   const s = obj({ prompt: str(10), seed: orNull(int(0)), batch: int(1, 4), image: orNull(bytes), quality: oneOf(['draft', 'full']), tags: list(str(5), 2) }, ['prompt'])
   assert.deepEqual(check(s, { prompt: 'raposa', seed: null, batch: 2, image: new Uint8Array(3), quality: 'draft', tags: ['a'] }), [])

@@ -55,7 +55,7 @@ test('o mesmo pedido mandado de novo com a mesma chave conta uma vez', () =>
 
 test('filme de antes: vale o que o Histórico guarda, sem contar duas vezes; apagar o vídeo não devolve', () =>
   withBook(book => {
-    const history = [{ director: 'f1', order: 'antigo', cost: 0.3 }, { director: 'f1', order: 'a', cost: 0.5 }, { director: 'f2', order: 'z', cost: 9 }, { director: 'f1' }, { cost: 4 }]
+    const history = [{ director: 'f1', order: 'antigo', cost: 0.3 }, { director: 'f1', order: 'a', cost: 0.5 }, { director: 'f2', order: 'z', cost: 9 }, { director: 'f1' }, { cost: 4 }, { director: 'f1', order: 'b', cost: -5 }, { director: 'f1', order: 'c', cost: 'x' }]
     book.take('k1', row('a', 0.6), history, none)
     book.settle('a', 0.5)
     assert.equal(filmCost(book.read(), 'f1', history, none).spent, 0.8)
