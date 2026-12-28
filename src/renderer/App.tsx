@@ -876,13 +876,13 @@ export function App() {
       leave(run)
     }
   }
-  async function upscaleVideo(from: Entry, factor: 2 | 4, engine: Upscaler) {
+  async function upscaleVideo(from: Entry, factor: 2 | 4, engine: Upscaler, exact?: '1440p') {
     const run = crypto.randomUUID()
     setError('')
     setAnnounce('')
     enqueue(newRun(run, 'video', tr('Upscale {0}x: {1}', factor, from.prompt), { title: tr('Upscaling'), image: '' }))
     try {
-      finish([await window.api.upscaleVideo(run, { file: from.file, factor, engine })])
+      finish([await window.api.upscaleVideo(run, { file: from.file, factor, engine, ...(exact ? { exact } : {}) })])
     } catch (err) {
       setError(message(err))
     } finally {
@@ -1216,7 +1216,7 @@ export function App() {
         height={from.height}
         info={upscaler}
         downloads={modelDl}
-        onPick={(factor, engine) => (film ? void upscaleVideo(film, factor, engine) : upscale(factor, from, engine))}
+        onPick={(factor, engine, exact) => (film ? void upscaleVideo(film, factor, engine, exact) : upscale(factor, from, engine))}
         onDownload={template => window.api.download(template).catch(err => setError(message(err)))}
         onCancelDownload={template => window.api.cancelDownload(template)}
       />
@@ -2444,6 +2444,7 @@ export function App() {
             history={history}
             klein={editor}
             onCloud={() => setView('cloud')}
+            onOpen={openEntry}
             enqueue={run => setRuns(list => [...list, run])}
             leave={leave}
             onResults={entries => {
