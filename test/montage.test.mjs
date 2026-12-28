@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { canEdit } from '../src/engine/framesnodes.mjs'
-import { captionChunks, captionLines, captionsOf, captionTimes, contactOf, coverShot, srt, cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts, speechOf } from '../src/engine/montage.mjs'
+import { captionChunks, captionLines, captionsOf, captionTimes, contactOf, coverShot, srt, cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts, speechOf, wordCaptions, wordsIn } from '../src/engine/montage.mjs'
 import { directorSystem, editShot, frameText, motionText, readDirector } from '../src/engine/director.mjs'
 import { isFight, STUDIO_KINDS } from '../src/engine/studios.mjs'
 
@@ -330,4 +330,21 @@ test('o momento da luta muda a pose e o movimento; trocá-lo guarda o que já fo
   const next = editShot(doc, 1, { fx: 'aftermath' })
   assert.deepEqual([next.frames, next.clips, next.film, next.plan.shots[1].fx], [['a', 'b'], ['c', 'd'], undefined, 'aftermath'])
   assert.deepEqual(editShot(doc, 1, { fx: 'charge', action: 'y' }).clips, ['c', null])
+})
+
+test('palavra por palavra: cada palavra acende na vez dela, dentro da legenda, sem buraco nem duas juntas', () => {
+  const plan = drama(line('c1', 'Você mentiu para mim todos esses anos.'), line('c2', '夫と一緒に埋めたはずよ'))
+  const texts = captionsOf(plan)
+  const edit = cutFilm(plan, [facts(4, { talk: [1, 3] }), facts(3, { talk: [0.5, 2] })], { captions: texts })
+  const lit = wordCaptions(edit, texts)
+  const count = texts.reduce((n, t) => n + wordsIn(t.text).words.length, 0)
+  assert.deepEqual(lit.map(c => c.layer), Array.from({ length: count }, (_, k) => texts.length + k), 'uma camada por palavra, depois das legendas')
+  let k = 0
+  for (const c of edit.captions) {
+    const mine = lit.slice(k, (k += wordsIn(texts[c.layer].text).words.length))
+    assert.equal(mine[0].from, c.from)
+    assert.equal(mine[mine.length - 1].to, c.to)
+    mine.forEach((m, i) => i && assert.equal(m.from, mine[i - 1].to))
+  }
+  assert.equal(wordsIn('Oi.').words.join(''), 'Oi.')
 })

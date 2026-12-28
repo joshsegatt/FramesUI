@@ -58,7 +58,7 @@ import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioO
 import { BRAIN_INFO, brainGraph, EYES, REPLY_LANGS } from './engine/agent.mjs'
 import { extraModelDirs } from './engine/models.mjs'
 import { frameOf, framePrompt, encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
-import { captionsOf, captionTimes, cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts } from './engine/montage.mjs'
+import { captionsOf, captionTimes, cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts, wordCaptions, wordsIn } from './engine/montage.mjs'
 import { canSound, FILM_SOUND_DOWNLOAD, FILM_SOUND_FILES, filmSound, hitsOf, soundWindows } from './engine/filmsound.mjs'
 import { decodeFlac } from './engine/flac.mjs'
 import { wavBytes } from './engine/soundmix.mjs'
@@ -3145,8 +3145,10 @@ async function editFilm(input, clips, audio, run, signal) {
   if (!measured) throw new Error(tr('The engine finished without returning the video.'))
   // Golpe filmado na câmera do Anime: o quadro do contato se sabe, não se adivinha pelo movimento.
   const facts = measured.map((f, i) => (Number.isInteger(clips[i].contact) && Number(clips[i].contact) < f.frames - 1 ? { ...f, contact: Number(clips[i].contact) } : f))
-  /** @type {{ shot: number, text: string, png: Uint8Array }[]} */
+  /** @type {{ shot: number, text: string, png: Uint8Array, words?: Uint8Array[] }[]} */
   const captions = input.cut.captions ?? []
+  const byWord = captions.length > 0 && captions.every(c => c.words)
+  if (byWord && captions.some(c => c.words?.length !== wordsIn(c.text).words.length)) throw new Error(tr('Invalid request.'))
   // Sem legenda na imagem, os tempos são calculados do mesmo jeito: é deles que sai o arquivo .srt.
   const texts = captions.length ? captions : captionsOf(plan)
   const wanted = Math.max(0, Number(input.song?.start) || 0)
@@ -3160,14 +3162,17 @@ async function editFilm(input, clips, audio, run, signal) {
   })
   const said = captionTimes(edit, texts)
   if (!captions.length) edit.captions = []
+  if (byWord) edit.captions.push(...wordCaptions(edit, texts))
   const way = plan.studio === 'anime' ? await soundWay(input.cut.sound) : null
   /** @type {string | undefined} */
   let track
   /** @type {string[]} */
   const layers = []
   try {
-    for (const c of captions) layers.push(await uploadImage(c.png, 'frames_legenda', 5))
-    if (signal.aborted) throw new Error(tr('Generation canceled.'))
+    for (const png of [...captions.map(c => c.png), ...(byWord ? captions.flatMap(c => c.words ?? []) : [])]) {
+      layers.push(await uploadImage(png, 'frames_legenda', 5))
+      if (signal.aborted) throw new Error(tr('Generation canceled.'))
+    }
     // O som vem antes da imagem: é o que pode falhar, e a montagem em si é rápida.
     let spent = 0
     /** @type {{ part?: [number, number] }} */
@@ -3202,7 +3207,7 @@ createAction(
     risk: 'create',
     ui: true,
     args: ['...'],
-    input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, cut: obj({ plan: anyObject, calm: bool, sound: oneOf(['best', 'fast', 'simple']), music: bool, take: int(0, 9999), captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
+    input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, cut: obj({ plan: anyObject, calm: bool, sound: oneOf(['best', 'fast', 'simple']), music: bool, take: int(0, 9999), captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes, words: list(bytes, 40) }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
   },
   async (input, { job: { run, signal } }) => {
     const clips = (Array.isArray(input?.clips) ? input.clips : []).map((/** @type {unknown} */ f) => filmEntry(f, 'video'))
