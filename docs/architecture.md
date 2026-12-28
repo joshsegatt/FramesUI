@@ -165,4 +165,5 @@ O GitHub roda typecheck, testes, build e o `verify:smoke` em todo PR e na main (
 - `scripts/verify.mjs` precisa falhar quando um seletor some: uma checagem que não acha o elemento não pode passar em silêncio.
 - Testado em RX 9070 e RTX 5070 Ti (16 GB, 2026-12-14: instalação, imagem, tradução, Ampliar, Remover fundo e motor que dorme; vídeo só na AMD).
 - Suporte a placa NVIDIA e AMD é requisito: a escolha do PyTorch por placa mora em `torchArgs` e tem teste.
+- Mudou o caminho de um pedido, ou onde nasce código novo: [`architecture-en.md`](architecture-en.md), o resumo em inglês para quem chega, muda junto.
 - Armadilhas conhecidas: [`pitfalls.md`](pitfalls.md).
