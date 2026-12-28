@@ -73,6 +73,7 @@ import { maybeFilm } from '../engine/filmchat.mjs'
 import { pieceIn } from '../engine/filmchange.mjs'
 import { dropStep, MAX_MEMORY, MAX_PINS, TOOLS } from '../engine/agent.mjs'
 import type { AgentChatInfo, AgentInfo, AgentLive, AgentPin, AgentPlan, AgentReview, AgentStep, AgentTool, EditInfo, Entry, ExpandFormat, FilmDoc, FilmPiece } from './frames.d.ts'
+import { clipDue } from '../engine/director.mjs'
 
 /** Uma linha do registro do agente: o que ele fez enquanto pensava ou rodava. */
 export interface AgentActivityRow {
@@ -1655,7 +1656,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
             onVersion={onVersion}
             onRedo={id => void changePiece(pieceOf(id), '')}
             canRedo={!busy && !running && !doing.size}
-            canAssemble={!film.film && film.clips.every(c => !!c && known.has(c)) && !busy && !running && !doing.size}
+            canAssemble={!film.film && film.clips.every((c, i) => !!c && known.has(c) && !clipDue(film, i)) && !busy && !running && !doing.size}
             onAssemble={onAssemble}
           />
         </Suspense>

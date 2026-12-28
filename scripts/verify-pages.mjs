@@ -1,10 +1,11 @@
 // Prova das páginas no app real: cada uma abre no começo (a área de trabalho é uma só e guardava a rolagem da anterior), nenhuma
 // rola de lado, nenhum nome de modelo é espremido pelos selos e nada se bate (texto em cima de texto, atrás de outra peça, cortado, botão
 // em cima de botão: overlap.mjs), da janela mínima até a larga, nos 8 idiomas e com o nome de placa mais comprido que há. Pasta de dados à parte (<FRAMES_HOME>-pages, apagada no fim) com atalhos para o motor de reserva e os modelos; nada é gerado.
+// No Estúdio, também a revisão dos planos de um filme pronto: aprovar, recusar, comparar duas versões e como foi feito.
 // --fake (npm run verify:smoke): sem placa, motor nem modelo, com o motor de mentira (fake-home.mjs), em menos tamanhos e idiomas, e gera uma
 // imagem do pedido ao Histórico. É a que roda no GitHub em todo PR.
 // Uso: npm run verify:pages [-- --only templates,models]
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths, engineKind, framesHome } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
@@ -41,6 +42,29 @@ function realHome() {
 }
 const { home, kind, clean } = FAKE ? { ...fakeHome(), kind: 'frames' } : realHome()
 mkdirSync('.verify', { recursive: true })
+/** Um filme de três planos já filmado, com imagens e vídeos do próprio app: o 1º com uma versão guardada, o 3º de uma folha de antes. */
+const FILM = 'prova-revisao'
+const dataDir = enginePaths(home, /** @type {any} */ (kind)).data
+const filmFile = path.join(dataDir, 'films', `${FILM}.json`)
+const filmDoc = (() => {
+  const from = (/** @type {string} */ dir, /** @type {RegExp} */ re) => readdirSync(dir).filter(f => re.test(f)).sort().map(f => path.join(dir, f))
+  const put = (/** @type {string[]} */ list, /** @type {string} */ name) => list.map((f, k) => (copyFileSync(f, path.join(dataDir, 'output', `${name}${k}${path.extname(f)}`)), `${name}${k}${path.extname(f)}`))
+  const pics = put(from('src/renderer/assets/styles', /\.jpg$/).slice(0, 6), 'revisao')
+  const clips = put(from('src/renderer/assets/studio', /^camera-.*\.mp4$/).slice(0, 4), 'revisao-video')
+  if (pics.length < 6 || clips.length < 4) throw new Error('Faltam imagens ou vídeos do app para a prova da revisão.')
+  const file = path.join(dataDir, 'frames-history.json')
+  const made = { prompt: 'Vertical video still, medium shot, Ana opens the letter in the kitchen and freezes', seed: 4123, steps: 8, cfg: 1, width: 720, height: 1280, seconds: 41, at: Date.now() - 1e9 }
+  const entries = [...pics.map(f => ({ ...made, file: f, model: 'FLUX.2 Klein 4B' })), ...clips.map(f => ({ ...made, file: f, model: 'LTX-2.3', kind: 'video', duration: 4 }))]
+  writeFileSync(file, JSON.stringify([...JSON.parse(readFileSync(file, 'utf8')), ...entries]))
+  const shot = (/** @type {string} */ action) => ({ seconds: 4, size: 'medium', camera: 'static', place: 'p1', cast: ['c1'], action, beat: action, after: 'cut', line: null })
+  return {
+    id: FILM, idea: 'prova', format: '9:16', seconds: 12, seed: 7, at: Date.now(),
+    plan: { title: 'Prova da revisão', logline: 'Três planos para revisar.', genre: 'drama', look: 'soft light', studio: 'drama', cast: [{ id: 'c1', name: 'Ana', look: 'a woman' }], places: [{ id: 'p1', name: 'Cozinha', look: 'a kitchen' }],
+      shots: [{ ...shot('Ana opens the letter and freezes'), take: 2, versions: [{ n: 1, shot: shot('Ana reads the letter by the window'), frame: pics[5], clip: clips[3], odd: null }] }, shot('Ana runs to the door'), shot('Ana drops the letter')] },
+    sheets: { c1: pics[0], p1: pics[1] }, frames: [pics[2], pics[3], pics[4]], odd: [null, null, null], clips: clips.slice(0, 3), marks: { [pics[4]]: 'old' },
+  }
+})()
+mkdirSync(path.dirname(filmFile), { recursive: true })
 Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: kind, FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
 // A janela mínima (1120x700) já é a dos idiomas.
 const SIZES = FAKE ? [[1536, 816]] : [[1120, 700], [1120, 1000], [1240, 760], [1280, 672], [1390, 1000], [1536, 816], [1600, 950], [1910, 1000]]
@@ -153,6 +177,69 @@ try {
       if (cut.length) bad.push(`${where}: ${cut.length} de ${total} nomes de modelo cortados (${cut.slice(0, 3).join('; ')})`)
     }
   }
+  /** A revisão dos planos na mesa: o que cada marca muda na tela, no disco e no botão da etapa seguinte. @param {string} lang */
+  const review = async lang => {
+    const here = (/** @type {unknown} */ ok, /** @type {string} */ text) => ok || bad.push(`${lang}, revisão: ${text}`)
+    const click = (/** @type {string} */ sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) throw new Error('Sumiu: ' + ${JSON.stringify(sel)}); e.click() })()`)
+    const saved = async () => (await sleep(1100), JSON.parse(readFileSync(filmFile, 'utf8')))
+    const scan = async (/** @type {string} */ where) => {
+      await js(SETTLE)
+      for (const x of await js(SCAN)) bad.push(`${lang}, ${where}: ${x}`)
+    }
+    const verdict = (/** @type {number} */ n) => `.desk-verdict .btn:nth-of-type(${n})`
+    const next = () => js(`document.querySelector('.desk-next').innerText`)
+    // Do disco, como na primeira vez: a tela guarda o filme aberto na memória.
+    writeFileSync(filmFile, JSON.stringify(filmDoc))
+    await js('location.reload()')
+    await sleep(1500)
+    await waitFor('app de volta', '!!document.querySelector(".foot .ready")', 60)
+    await open('.top [role=tab]:nth-of-type(4)')
+    await js(`document.querySelector('.studio-back')?.click()`)
+    await waitFor('filme da prova', `!!document.querySelector('.studio-project')`, 20)
+    await click('.studio-project')
+    await waitFor('mesa', `document.querySelectorAll('.desk-card').length === 3`, 15)
+    await click('.desk-slot:nth-child(1) .desk-card')
+    await waitFor('revisão do plano', `document.querySelectorAll('.desk-verdict .btn').length === 3`, 10)
+    here(await js(`document.querySelectorAll('.desk-mark').length === 1 && !!document.querySelector('.desk-slot:nth-child(3) .desk-mark[data-mark=old]')`), 'só o plano 3 deveria estar desatualizado')
+    here(/1/.test(await next()), `o botão da etapa deveria refazer 1 plano: ${await next()}`)
+    await click(verdict(1))
+    await waitFor('aprovado', `!!document.querySelector('.desk-slot:nth-child(1) .desk-mark[data-mark=ok]')`, 5)
+    await click(verdict(2))
+    await waitFor('recusado', `!!document.querySelector('.desk-slot:nth-child(1) .desk-mark[data-mark=no]')`, 5)
+    const doc = await saved()
+    here(doc.marks[doc.clips[0]] === 'no' && doc.clips.every(Boolean) && doc.frames.every(Boolean), 'recusar deveria marcar no disco sem tirar nada')
+    await click('.desk-made summary')
+    await sleep(200)
+    here(await js(`document.querySelectorAll('.desk-made[open] dd').length >= 4`), 'como foi feito está vazio')
+    await scan('mesa com a revisão')
+    await js(`document.querySelector('.desk-verdict').scrollIntoView({ block: 'center' })`)
+    await shot(`revisao-mesa-${lang}`)
+    await click(verdict(3))
+    await waitFor('comparação', `document.querySelectorAll('.studio-compare[open] figure video').length === 2`, 5)
+    await sleep(500)
+    await scan('comparação')
+    here(await js(`(() => { const b = document.querySelector('.studio-compare-body'); return b.scrollWidth <= b.clientWidth + 1 })()`), 'a comparação rola de lado')
+    await shot(`revisao-comparar-${lang}`)
+    await click('.studio-compare .btn.primary')
+    await sleep(300)
+    const after = await saved()
+    here(after.clips[0] === filmDoc.plan.shots[0].versions?.[0].clip && after.plan.shots[0].versions.some((/** @type {any} */ x) => x.clip === doc.clips[0]) && !after.marks[after.clips[0]], 'usar a outra versão deveria trocar as duas e tirar a recusa')
+    await click('.desk-slot:nth-child(3) .desk-card')
+    await sleep(300)
+    await scan('plano desatualizado')
+    await js(`document.querySelector('.desk-verdict').scrollIntoView({ block: 'center' })`)
+    await shot(`revisao-velho-${lang}`)
+    // Aprovar o desatualizado é ficar com ele: tudo pronto, e recusar um volta à etapa dos vídeos, só com ele.
+    const full = await next()
+    await click(verdict(1))
+    await sleep(200)
+    here((await next()) !== full && (await js(`document.querySelectorAll('.desk-steps li[data-state=done]').length`)) === 3, `com o velho aprovado, só falta montar: ${await next()}`)
+    await click(verdict(2))
+    await sleep(200)
+    here(/1/.test(await next()) && (await js(`document.querySelectorAll('.desk-steps li[data-state=done]').length`)) === 2, `recusado, o vídeo dele volta a faltar: ${await next()}`)
+    await js(`document.querySelector('.studio-back')?.click()`)
+    await broken('revisão')
+  }
   for (const [w, h] of SIZES) {
     await size(w, h)
     await sleep(400)
@@ -166,6 +253,7 @@ try {
     await js(`(() => { const s = document.querySelector('.field.lang select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '${lang}'); s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
     await waitFor(lang, `document.documentElement.lang === '${lang}'`, 20)
     await check(lang, some)
+    if (some.some(([n]) => n === 'aba 3')) await review(lang)
     if (lang === 'pt-BR') for (const [name, sel] of [['modelos', '.nav-item:has([data-icon=models])'], ['estudio', '.top [role=tab]:nth-of-type(4)'], ['som', '.nav-item:has([data-icon=sound])'], ['ajustes', '.nav-item:has([data-icon=settings])'], ['fluxos', '.nav-item:has([data-icon=templates])']]) {
       await open(sel)
       await sleep(900)

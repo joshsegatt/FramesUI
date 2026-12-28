@@ -5,11 +5,11 @@
 // Modelo pago só depois do preço aceito numa janela, em qualquer modo.
 import { ArrowClockwiseIcon, CheckIcon, FilmSlateIcon, PencilSimpleIcon, SparkleIcon, StopIcon, WarningIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { editShot, filmsHere, keepVersion, MAX_FILM, pickVersion } from '../engine/director.mjs'
+import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, MAX_FILM, pickVersion } from '../engine/director.mjs'
 import { changedIdea, filmIdea, stageFor, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
 import { num, tr, trn } from '../i18n.mjs'
 import { spent } from './AgentParts'
-import { continues, docNow, filmRunner, filmStep, isStopped, loadFilm, newSeed, patch as patchFilm, putFilm, subscribe, watchOrders, type FilmDeps } from './film'
+import { docNow, filmRunner, filmStep, isStopped, loadFilm, newSeed, patch as patchFilm, putFilm, subscribe, watchOrders, type FilmDeps } from './film'
 import { STUDIOS } from './Studio'
 import { StudioNeeds } from './StudioExtras'
 import { SIZE_NAMES } from './StudioKit'
@@ -43,7 +43,7 @@ type End = 'ok' | 'stopped' | 'back' | { error: string }
 
 const NEXT = { script: 'cast', cast: 'board', board: 'shoot' } as const
 const worked = (t: AgentTurn) => ({ runSince: undefined, ms: (t.ms ?? 0) + (t.runSince ? Date.now() - t.runSince : 0) })
-const filmed = (d: FilmDoc) => d.clips.filter(Boolean).length
+const filmed = (d: FilmDoc) => d.clips.filter((c, i) => c && !clipDue(d, i)).length
 
 // Mensagens com uma etapa em andamento. O segundo clique chega antes de a tela desligar o botão: sem isto, a segunda rodada desistia na
 // hora e devolvia a parada, com a primeira ainda filmando.
@@ -249,7 +249,8 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
     version(turn: AgentTurn, shot: number, n: number) {
       const film = turn.film!
       patchFilm(film.id!, d => pickVersion(d, shot, n))
-      const whole = docNow(film.id!)?.clips.every(Boolean)
+      const now = docNow(film.id!)
+      const whole = !!now && filmed(now) === now.clips.length
       if (turn.state === 'done' && !whole) patch(turn.id, { state: 'stopped', film: { ...film, stage: 'shoot' }, text: tr('With this version, a shot still has to be filmed. Continue films only what is missing.') })
       else if (turn.state === 'stopped' && film.stage === 'shoot' && whole) patch(turn.id, { state: 'done', film: { ...film, stage: 'done' }, text: saying({ ...film, stage: 'done' }) })
     },
@@ -339,7 +340,7 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
   const total = plan?.shots.reduce((s, x) => s + x.seconds, 0) ?? film.seconds
   const showBoard = !onBoard && (film.stage === 'board' || film.stage === 'shoot')
   const showCast = !onBoard && (film.stage === 'cast' || showBoard)
-  const unfilmed = plan ? plan.shots.flatMap((s, i) => (!has(doc.clips[i]) && !filmsHere(plan, s) ? [i] : [])) : []
+  const unfilmed = plan ? plan.shots.flatMap((s, i) => ((!has(doc.clips[i]) || clipDue(doc, i)) && !filmsHere(plan, s) ? [i] : [])) : []
   const by = unfilmed.length && unfilmed.every(i => plan!.shots[i].by === plan!.shots[unfilmed[0]].by) ? (plan!.shots[unfilmed[0]].by ?? null) : null
 
   /** O que está sendo feito, contado no que já ficou pronto. */
@@ -347,9 +348,9 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
     if (!doc || !plan) return tr('Thinking…')
     if (doc.orders?.some(o => !!o)) return tr('Waiting for the paid videos. You can close FramesUI: they come when you open it again.')
     if (film.stage === 'cast') return tr('Drawing the characters and the places: {0} of {1}', num(members.filter(m => has(doc.sheets[m.id])).length), num(members.length))
-    if (film.stage === 'board') return tr('Drawing and checking the storyboard: {0} of {1}', num(plan.shots.filter((_, i) => continues(plan, i) || has(doc.frames[i])).length), num(plan.shots.length))
-    if (doc.clips.every(has)) return tr('Putting the film together')
-    return tr('Filming the shots: {0} of {1}', num(doc.clips.filter(has).length), num(plan.shots.length))
+    if (film.stage === 'board') return tr('Drawing and checking the storyboard: {0} of {1}', num(plan.shots.filter((_, i) => continues(plan, i) || (has(doc.frames[i]) && !frameDue(doc, i))).length), num(plan.shots.length))
+    if (doc.clips.every((c, i) => has(c) && !clipDue(doc, i))) return tr('Putting the film together')
+    return tr('Filming the shots: {0} of {1}', num(doc.clips.filter((c, i) => has(c) && !clipDue(doc, i)).length), num(plan.shots.length))
   }
 
   return (
@@ -466,7 +467,7 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
             crew={crew}
             shots={unfilmed.map(i => plan.shots[i])}
             doc={doc}
-            onPick={to => patchFilm(doc.id, d => unfilmed.reduce((x, i) => (x.plan.shots[i].by === (to ?? undefined) ? x : editShot(x, i, { by: to ?? undefined })), d))}
+            onPick={to => patchFilm(doc.id, d => unfilmed.reduce((x, i) => (x.plan.shots[i].by === (to ?? undefined) ? x : editKept(x, i, { by: to ?? undefined })), d))}
             onConnect={onCloud}
             disabled={blocked}
           />

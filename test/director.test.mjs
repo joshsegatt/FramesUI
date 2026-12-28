@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { CAMERAS, checkPlacePrompt, checkPlaceSystem, clipEndPrompt, DRIFT_NEGATIVE, LOOK_KEYS, LOOKS, readPlaceCheck, restyle, settingText, SIZES } from '../src/engine/director.mjs'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { unsafeScene } from '../src/engine/carousel.mjs'
-import { isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
+import { clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
@@ -565,4 +565,53 @@ test('vitrine e Início: toda cena que a tela usa tem vídeo, quadro parado e a 
       assert.ok(!unsafeScene(origin[key].prompt), key)
     }
   }
+})
+
+test('revisão: a marca é do arquivo, folha trocada só envelhece quem a usa, e escolher um já feito vale', () => {
+  const s = (/** @type {string[]} */ cast, after = 'cut') => ({ place: 'p1', cast, seconds: 2, after, action: 'a', line: null })
+  const start = /** @type {any} */ ({ plan: { shots: [s(['c1']), s(['c2'], 'continue'), s(['c1']), s([])] }, sheets: { c1: 's1', c2: 's2', p1: 'sp' }, frames: ['a', 'b', 'c', 'd'], odd: [null, null, null, null], clips: ['va', 'vb', 'vc', null], film: 'f' })
+  assert.deepEqual([0, 1, 2, 3].map(i => reviewOf(start, i)), [null, null, null, null])
+  // Aprovado vai junto com o plano; recusado conta como por fazer, sem perder nada.
+  const ok = markShot(start, 0, 'ok')
+  assert.equal(reviewOf(moveShot(ok, 0, 3), 3), 'ok')
+  const no = markShot(start, 0, 'no')
+  assert.deepEqual([clipDue(no, 0), frameDue(no, 0), no.clips[0], no.film], [true, false, 'va', 'f'])
+  assert.equal(reviewOf(markShot(no, 0, null), 0), null)
+  const drawing = markShot(start, 3, 'no')
+  assert.ok(frameDue(drawing, 3))
+  assert.equal(reviewOf(withTake(drawing, 3, { file: 'd2', odd: null }), 3), null, 'o desenho novo começa sem marca')
+  // Folha nova: só os planos que a usam ficam velhos, mesmo aprovados; no que continua do anterior (o 3º), que não tem quadro próprio, o velho é o vídeo.
+  const fresh = withSheet(ok, 'c1', 's9')
+  assert.deepEqual([0, 1, 2, 3].map(i => reviewOf(fresh, i)), ['old', null, 'old', null])
+  assert.deepEqual([fresh.frames, fresh.clips, fresh.sheets.c1, fresh.film], [start.frames, start.clips, 's9', undefined])
+  assert.deepEqual([0, 1, 2, 3].map(i => frameDue(withSheet(start, 'p1', 'x'), i)), [true, true, false, true])
+  // Quem só entra no plano que continua (o 3º) não está no quadro do 2º: o vídeo do 3º é que fica velho, e o 2º não.
+  const late = withSheet({ ...start, plan: { ...start.plan, shots: start.plan.shots.map((/** @type {any} */ s, /** @type {number} */ i) => (i === 2 ? { ...s, cast: ['c9'] } : s)) } }, 'c9', 'x')
+  assert.deepEqual([0, 1, 2, 3].map(i => [reviewOf(late, i), clipDue(late, i), frameWaits(late, i)]), [[null, false, false], [null, false, false], ['old', true, false], [null, false, false]])
+  assert.ok(!clipDue(markShot(late, 2, 'ok'), 2))
+  // Filmar espera o quadro novo, também no plano que continua dele.
+  assert.deepEqual([0, 1, 2, 3].map(i => frameWaits(withSheet(start, 'p1', 'x'), i)), [true, true, true, true])
+  // Aprovar um velho é ficar com ele.
+  const stay = markShot(fresh, 0, 'ok')
+  assert.deepEqual([clipDue(stay, 0), reviewOf(stay, 0)], [false, 'ok'])
+  // Voltar a uma versão recusada, ou de uma folha de antes, é escolha da pessoa: ela vale.
+  const kept = keepVersion(withSheet(no, 'c1', 's9'), 0)
+  const redone = { ...withTake(kept, 0, { file: 'a2', odd: null }), clips: ['va2', 'vb', 'vc', null] }
+  assert.equal(reviewOf(redone, 0), null)
+  const back = pickVersion(redone, 0, versionsOf(redone, 0)[0].n)
+  assert.deepEqual([back.frames[0], back.clips[0], clipDue(back, 0)], ['a', 'va', false])
+})
+
+test('mudar um plano na mesa guarda a versão pronta uma vez só', () => {
+  const s = () => ({ place: 'p1', cast: [], seconds: 2, after: 'cut', action: 'a', line: null })
+  const start = /** @type {any} */ ({ plan: { shots: [s(), s()] }, frames: ['a', 'b'], odd: [null, null], clips: ['va', 'vb'] })
+  let doc = start
+  for (const action of ['a b', 'a bc', 'a bcd']) doc = editKept(doc, 0, { action })
+  assert.deepEqual([doc.frames[0], versionsOf(doc, 0).map(v => [v.shot.action, v.clip])], [null, [['a', 'va']]])
+  // A fala tira só o vídeo: o quadro fica, e as teclas seguintes não guardam mais nada.
+  let said = start
+  for (const text of ['O', 'Oi']) said = editKept(said, 0, { line: { who: 'c1', text } })
+  assert.deepEqual([said.frames[0], said.clips[0], said.plan.shots[0].versions.length], ['a', null, 1])
+  // Só o corte mudou: o plano não perde nada, nem ganha versão.
+  assert.equal(editKept(start, 0, { after: 'cut' }).plan.shots[0].versions, undefined)
 })

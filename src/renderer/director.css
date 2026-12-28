@@ -634,6 +634,107 @@
   right: 4px;
   bottom: 4px;
 }
+/* A revisão do plano: aprovar, recusar, comparar e como foi feito. */
+.desk-review {
+  display: grid;
+  gap: 10px;
+}
+.desk-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.desk-verdict .btn[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--bg);
+}
+.desk-review > small,
+.studio-compare small {
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.desk-made summary {
+  width: fit-content;
+  color: var(--text-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+.desk-made summary:hover {
+  color: var(--text);
+}
+.desk-made section {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.desk-made h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.desk-made-text {
+  max-height: 160px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.desk-card-head .desk-mark {
+  display: grid;
+  flex: none;
+  margin-left: auto;
+  color: var(--text);
+}
+.desk-card-head .desk-mark:not([data-mark='ok']) {
+  color: var(--accent);
+}
+.studio-compare {
+  width: min(1080px, calc(100vw - 48px));
+}
+.studio-compare-body {
+  display: grid;
+  gap: 14px;
+  padding: 0 20px 20px;
+  overflow: auto;
+}
+.studio-compare-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.studio-compare figure {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+.studio-compare figcaption {
+  font-weight: 650;
+}
+.studio-compare-pair video,
+.studio-compare-pair img {
+  display: block;
+  width: 100%;
+  height: min(52vh, 460px);
+  border-radius: 12px;
+  background: #000;
+  object-fit: contain;
+}
+.studio-compare-pair[data-format='16:9'] video,
+.studio-compare-pair[data-format='16:9'] img {
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+.studio-compare p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.studio-compare .btn.primary {
+  justify-self: start;
+}
 .desk-actions {
   display: flex;
   flex-wrap: wrap;

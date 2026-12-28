@@ -475,7 +475,7 @@ export function keepSaved(plan, saved) {
 // Mexer no filme pela mesa do Studio. O que foi feito de cada plano (quadro, conferência, vídeo) anda junto com ele; o que deixou de
 // valer sai: o plano que continua o anterior começa no último quadro dele, então trocar o vizinho, o corte ou o plano de antes
 // apaga o quadro e o vídeo do que continua. O filme montado sai a cada mudança.
-/** @typedef {{ plan: { studio?: string, shots: { place: string, seconds: number, sings?: boolean, after: 'cut' | 'continue' }[] }, frames: (string | null)[], odd: (string | null)[], clips: (string | null)[], strayed?: (string | null)[], orders?: (string | null)[], film?: string }} Cut */
+/** @typedef {{ plan: { studio?: string, shots: { place: string, seconds: number, sings?: boolean, after: 'cut' | 'continue' }[] }, frames: (string | null)[], odd: (string | null)[], clips: (string | null)[], strayed?: (string | null)[], orders?: (string | null)[], marks?: Marks, film?: string }} Cut */
 
 /**
  * O plano `i` continua de um vídeo que saiu do lugar nas duas tentativas: ele ganha quadro novo das folhas, e não o último quadro
@@ -514,7 +514,7 @@ export function withTake(doc, i, take) {
     for (let k = i; doc.plan.shots[k]?.after === 'continue' && k + 1 < frames.length; k++) frames[k + 1] = odd[k + 1] = clips[k + 1] = null
   }
   const takes = [...(doc.takes ?? []).filter(g => g !== old && g.some(t => frames.includes(t.file))), group]
-  return { ...doc, frames, odd, clips, takes, ...(same ? {} : { film: undefined }) }
+  return chosen({ ...doc, frames, odd, clips, takes, ...(same ? {} : { film: undefined }) }, same ? -1 : i)
 }
 
 /**
@@ -561,6 +561,47 @@ function endSize(shot) {
 }
 
 /**
+ * O que a pessoa achou de cada resultado, e o que ficou velho porque uma folha mudou depois. Guardado pelo arquivo, não pelo plano: mover
+ * planos não mexe aqui, e o resultado novo começa sem marca nenhuma. 'no' e 'old' são refeitos na etapa seguinte.
+ * @typedef {Record<string, 'ok' | 'no' | 'old'>} Marks
+ */
+/** @typedef {{ frames: (string | null)[], clips: (string | null)[], marks?: Marks }} Marked */
+/** @param {Marked} doc @param {(string | null)[]} files @param {'ok' | 'no' | 'old' | null} to @returns {Marks} */
+const marking = (doc, files, to) => {
+  const next = { ...doc.marks }
+  for (const f of files) if (f && to) next[f] = to
+    else if (f) delete next[f]
+  return next
+}
+/** O plano começa no último quadro do anterior: o quadro dele não é desenhado, sai do vídeo. @param {{ shots: { after: string }[] }} plan @param {number} i */
+export const continues = (plan, i) => i > 0 && plan.shots[i - 1].after === 'continue'
+/** O quadro foi recusado, ou é de uma folha de antes. @param {Marked} doc @param {number} i */
+export const frameDue = (doc, i) => ['no', 'old'].includes(doc.marks?.[doc.frames[i] ?? ''] ?? '')
+/** O vídeo foi recusado ou é de uma folha de antes, ou o quadro dele tem de mudar. @param {Marked} doc @param {number} i */
+export const clipDue = (doc, i) => ['no', 'old'].includes(doc.marks?.[doc.clips[i] ?? ''] ?? '') || frameDue(doc, i)
+/** O plano sai de um quadro que tem de ser desenhado de novo, o dele ou o do plano de que ele continua: filmar agora seria do quadro errado. @param {Marked & { plan: { shots: { after: string }[] } }} doc @param {number} i @returns {boolean} */
+export const frameWaits = (doc, i) => (continues(doc.plan, i) ? frameWaits(doc, i - 1) : frameDue(doc, i))
+/** A marca do plano como a tela mostra: a do vídeo, ou a do quadro enquanto não há vídeo. @param {Marked} doc @param {number} i @returns {'ok' | 'no' | 'old' | null} */
+export const reviewOf = (doc, i) => doc.marks?.[doc.clips[i] ?? doc.frames[i] ?? ''] ?? (doc.marks?.[doc.frames[i] ?? ''] === 'old' ? 'old' : null)
+/** Aprova, recusa ou tira a marca. Aprovar um plano velho é ficar com ele. @template {Marked} D @param {D} doc @param {number} i @param {'ok' | 'no' | null} to @returns {D} */
+export function markShot(doc, i, to) {
+  const kept = to === 'ok' && frameDue(doc, i) ? { ...doc, marks: marking(doc, [doc.frames[i]], null) } : doc
+  return { ...kept, marks: marking(kept, [doc.clips[i] ?? doc.frames[i]], to) }
+}
+/** Escolhido pela pessoa entre os já feitos: vale, mesmo recusado antes ou de uma folha de antes. @template {Marked} D @param {D} doc @param {number} i @returns {D} */
+const chosen = (doc, i) => (clipDue(doc, i) ? { ...doc, marks: marking(doc, [doc.frames[i], doc.clips[i]], null) } : doc)
+/**
+ * A folha nova de um personagem ou lugar. O que foi feito com a de antes fica, marcado como velho, só nos planos que a usam. O que
+ * continua do anterior não tem quadro próprio: o velho é o vídeo dele.
+ * @template {Cut & { sheets: Record<string, string> }} D @param {D} doc @param {string} id @param {string} file @returns {D}
+ */
+export function withSheet(doc, id, file) {
+  const uses = doc.plan.shots.flatMap((s, i) => (s.place === id || /** @type {any} */ (s).cast?.includes(id) ? [i] : []))
+  const old = { ...doc, marks: marking(doc, uses.map(i => doc.clips[i]), null) }
+  return { ...doc, sheets: { ...doc.sheets, [id]: file }, marks: marking(old, uses.map(i => (continues(doc.plan, i) ? doc.clips : doc.frames)[i]), 'old'), film: undefined }
+}
+
+/**
  * As versões de um plano: cada mudança em palavras, ou refazer com o vídeo pronto, guarda o que havia (o texto do plano, o quadro e o
  * vídeo), para comparar e voltar. Ficam no próprio plano, então mover e apagar planos não precisa mexer aqui; `take` é a de agora.
  * @typedef {{ n: number, shot: any, frame: string, clip: string | null, odd: string | null }} Version
@@ -593,7 +634,7 @@ export function pickVersion(doc, i, n) {
   const shot = { ...to.shot, after: doc.plan.shots[i].after, versions: all.filter(v => v !== to), take: n }
   const [frames, clips, odd] = [put(doc.frames, to.frame), put(doc.clips, to.clip), put(doc.odd, to.odd)]
   for (let k = i; doc.plan.shots[k]?.after === 'continue' && k + 1 < frames.length; k++) frames[k + 1] = clips[k + 1] = odd[k + 1] = null
-  return { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((s, k) => (k === i ? shot : s)) }, frames, clips, odd, film: undefined }
+  return chosen({ ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((s, k) => (k === i ? shot : s)) }, frames, clips, odd, film: undefined }, i)
 }
 
 /** Corte onde "continuar" não vale (o último plano, ou o seguinte em outro lugar). @template {{ place: string, after: string }} S @param {S[]} shots */
@@ -669,6 +710,12 @@ export function editShot(doc, i, change) {
   // Como o plano termina também: só a filmagem usa.
   if (('line' in change || 'by' in change || 'end' in change) && Object.keys(change).every(k => k === 'line' || k === 'seconds' || k === 'by' || k === 'end') && !(i > 0 && doc.plan.shots[i - 1].after === 'continue')) return { ...done, frames: done.frames.map((f, k) => (k === i ? (doc.frames[k] ?? null) : f)), odd: done.odd.map((o, k) => (k === i ? (doc.odd[k] ?? null) : o)) }
   return done
+}
+
+/** Muda um plano guardando a versão de agora, quando a mudança tira o quadro ou o vídeo dele. @template {Cut} D @param {D} doc @param {number} i @param {Partial<D['plan']['shots'][number]>} change @returns {D} */
+export function editKept(doc, i, change) {
+  const next = editShot(doc, i, change)
+  return (doc.frames[i] && !next.frames[i]) || (doc.clips[i] && !next.clips[i]) ? editShot(keepVersion(doc, i), i, change) : next
 }
 
 /**
