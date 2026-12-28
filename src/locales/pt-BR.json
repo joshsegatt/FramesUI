@@ -2400,5 +2400,10 @@
   "Reference video (optional)": "Vídeo de referência (opcional)",
   "Add video": "Adicionar vídeo",
   "The new video follows its movement, camera or style: say which in the description. It takes the place of the first frame.": "O vídeo novo segue o movimento, a câmera ou o estilo dele: diga qual na descrição. Ele entra no lugar do primeiro quadro.",
-  "This text and this video go to OpenRouter and to the company of the model. The location, the date and the device saved in the file stay behind. The list has no price for sending a video, so it may cost more than shown.": "Este texto e este vídeo vão ao OpenRouter e à empresa do modelo. O lugar, a data e o aparelho gravados no arquivo não vão. A lista não traz preço para enviar um vídeo, então pode custar mais do que o mostrado."
+  "This text and this video go to OpenRouter and to the company of the model. The location, the date and the device saved in the file stay behind. The list has no price for sending a video, so it may cost more than shown.": "Este texto e este vídeo vão ao OpenRouter e à empresa do modelo. O lugar, a data e o aparelho gravados no arquivo não vão. A lista não traz preço para enviar um vídeo, então pode custar mais do que o mostrado.",
+  "Who moves": "Quem se move",
+  "Video with the movement": "Vídeo com o movimento",
+  "Whole body in the picture, like in the video.": "Corpo inteiro na foto, como no vídeo.",
+  "One person, no cuts. The first 81 frames are copied: about 3 seconds of most videos.": "Uma pessoa, sem cortes. Os primeiros 81 quadros são copiados: uns 3 segundos da maioria dos vídeos.",
+  "Say who is in the photo and where the scene happens: an old man in a raincoat, on a pier": "Diga quem está na foto e onde a cena acontece: um senhor de capa de chuva, num píer"
 }

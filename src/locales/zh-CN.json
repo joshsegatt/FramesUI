@@ -2352,5 +2352,10 @@
   "Reference video (optional)": "参考视频（可选）",
   "Add video": "添加视频",
   "The new video follows its movement, camera or style: say which in the description. It takes the place of the first frame.": "新视频会沿用它的动作、镜头或风格：请在描述中说明是哪一项。它会代替首帧。",
-  "This text and this video go to OpenRouter and to the company of the model. The location, the date and the device saved in the file stay behind. The list has no price for sending a video, so it may cost more than shown.": "此文本和视频会发送给 OpenRouter 和模型所属公司。文件中保存的位置、日期和设备信息不会发送。价目表没有列出发送视频的价格，因此实际费用可能高于显示的金额。"
+  "This text and this video go to OpenRouter and to the company of the model. The location, the date and the device saved in the file stay behind. The list has no price for sending a video, so it may cost more than shown.": "此文本和视频会发送给 OpenRouter 和模型所属公司。文件中保存的位置、日期和设备信息不会发送。价目表没有列出发送视频的价格，因此实际费用可能高于显示的金额。",
+  "Who moves": "谁来动",
+  "Video with the movement": "带动作的视频",
+  "Whole body in the picture, like in the video.": "照片要全身，和视频里一样。",
+  "One person, no cuts. The first 81 frames are copied: about 3 seconds of most videos.": "只有一个人，没有剪切。复制前 81 帧：多数视频约 3 秒。",
+  "Say who is in the photo and where the scene happens: an old man in a raincoat, on a pier": "写出照片里是谁、场景在哪里：码头上一位穿雨衣的老人"
 }
