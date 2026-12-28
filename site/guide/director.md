@@ -81,6 +81,16 @@ In **Anime**, the script also writes the last picture of each shot: **How the sh
 
 On the desk, click the total in the timeline to open the film panel, then **Soundtrack**: pick a song from the History or an audio file, and where it starts. It covers the whole film. In a short drama it plays low under the voices. Changing it only assembles the film again; the shots stay.
 
+## Reviewing the shots
+
+Pick a shot on the desk. Under it you can:
+
+- **Approve** or **Reject** it. A mark on the card shows which ones you have reviewed. Nothing is lost when you reject: the button at the top right becomes **Redo 2 shots** and makes only those again, with a new seed. A shot filmed by a paid model still asks for the price first.
+- **Compare** two versions side by side, with their videos, and click **Use this one**. A version is kept when you redo a shot that was already filmed, and when you change the text of one that was already made: up to six for each shot. The other drawings of the first frame are there too.
+- Open **How it was made** to see the model, the seed, the time it took, what it cost if it was paid, and the exact text the model received.
+
+When you redo the sheet of a character or a place, the shots that use it are marked **Out of date** instead of being deleted, and the others stay as they are. The next step makes the marked ones again; approve one to keep it as it is.
+
 ## The desk
 
 - **Steps** at the top: Cast, Storyboard, Shots and Film, with a check on each one that is done. The button beside them always does the next step.

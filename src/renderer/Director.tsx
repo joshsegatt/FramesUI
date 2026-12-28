@@ -16,6 +16,7 @@ import {
   CaretLeftIcon,
   CaretRightIcon,
   CheckIcon,
+  ClockCounterClockwiseIcon,
   CopySimpleIcon,
   FilmSlateIcon,
   LinkSimpleIcon,
@@ -31,21 +32,24 @@ import {
 } from '@phosphor-icons/react'
 import { Studio, STUDIOS, type StudioKey, StudioBanner } from './Studio'
 import type { Run } from './queue'
-import { CAMERAS, dropShot, duplicateShot, editShot, endOf, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, filmsHere, takesOf, withTake } from '../engine/director.mjs'
+import { CAMERAS, clipDue, continues, dropShot, editKept, frameDue, reviewOf, duplicateShot, editShot, endOf, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, filmsHere, takesOf } from '../engine/director.mjs'
 import { TEMPO_KEYS } from '../engine/set.mjs'
 import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, TEMPO_NAMES, useCrew } from './StudioSet'
 import { lineSeconds, songAt, studioOf } from '../engine/studios.mjs'
 import { STORIES, storySeconds, storyText } from '../engine/stories.mjs'
 import { ProductChip, SongChip, StudioNeeds, type Product } from './StudioExtras'
 import { useFromTop } from './scroll'
-import { continues, filmRunner, filmStep, mk, newSeed, patch, setAt, setWork, shelf, subscribe, watchOrders, workNow, type Waits } from './film'
+import { filmRunner, filmStep, mk, newSeed, patch, setAt, setWork, shelf, subscribe, watchOrders, workNow, type Waits } from './film'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { Camera, FilmSet, Tempo, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmShot, FilmSong, ShotSize, Trait } from './frames.d.ts'
 import { confirmDelete } from './Confirm'
+import { HowMade, putTake, Review } from './StudioCompare'
 import { inputSrc } from './Gallery'
 import { clock } from './Sound'
 import { message } from './message'
+
+const REVIEW_NAMES = { ok: msg('Approved'), no: msg('Rejected'), old: msg('Out of date') }
 
 interface Props {
   history: Entry[]
@@ -544,13 +548,17 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   // Continuar só com o seguinte no mesmo lugar (o último plano sempre corta).
   const canContinue = (i: number) => i + 1 < plan.shots.length && plan.shots[i + 1].place === plan.shots[i].place
 
+  // Tudo já foi feito uma vez, e só falta o recusado ou o que é de uma folha de antes.
+  const again = step === 1 || step === 2 ? plan.shots.filter((_, i) => (step === 1 ? frameDue : clipDue)(doc, i)).length : 0
+  const only = again > 0 && plan.shots.every((_, i) => (step === 1 ? continues(plan, i) || has(doc.frames[i]) : has(doc.clips[i])))
+
   const next: { label: string; run: () => void; icon: ReactNode } =
     step === 0
       ? { label: tr('Make the cast'), run: () => void film.makeCast(doc.id), icon: <SparkleIcon size={16} weight="fill" /> }
       : step === 1
-        ? { label: tr('Make the storyboard'), run: () => void film.makeFrames(doc.id), icon: <SparkleIcon size={16} weight="fill" /> }
+        ? { label: only ? trn(again, 'Redo {0} shot', 'Redo {0} shots') : tr('Make the storyboard'), run: () => void film.makeFrames(doc.id), icon: <SparkleIcon size={16} weight="fill" /> }
         : step === 2
-          ? { label: tr('Film the shots'), run: () => void film.makeClips(doc.id), icon: <FilmSlateIcon size={16} weight="fill" /> }
+          ? { label: only ? trn(again, 'Redo {0} shot', 'Redo {0} shots') : tr('Film the shots'), run: () => void film.makeClips(doc.id), icon: <FilmSlateIcon size={16} weight="fill" /> }
           : { label: filmDone ? tr('Assemble again') : tr('Assemble the film'), run: () => void assemble(), icon: <FilmSlateIcon size={16} weight="fill" /> }
 
   const media = (i: number, controls = false) => {
@@ -563,7 +571,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   }
 
   // Os planos ainda sem vídeo que podem ir a um modelo pago (quem canta no Clipe é sempre filmado aqui).
-  const unfilmed = plan.shots.flatMap((s, i) => (!has(doc.clips[i]) && !filmsHere(plan, s) ? [i] : []))
+  const unfilmed = plan.shots.flatMap((s, i) => ((!has(doc.clips[i]) || clipDue(doc, i)) && !filmsHere(plan, s) ? [i] : []))
   const shot = pick.kind === 'shot' && plan.shots[pick.i] ? { s: plan.shots[pick.i], i: pick.i } : null
   const member = pick.kind === 'member' ? members.find(m => m.id === pick.id) : undefined
 
@@ -618,7 +626,9 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
 
           <div className="desk-board">
             <ol className="desk-shots" aria-label={tr('Shots')}>
-              {plan.shots.map((s, i) => (
+              {plan.shots.map((s, i) => {
+                const review = src(doc.clips[i] ?? doc.frames[i]) ? reviewOf(doc, i) : null
+                return (
                 <li
                   key={i}
                   className="desk-slot"
@@ -641,7 +651,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                     aria-pressed={shot?.i === i}
                     aria-busy={doing(`frame${i}`) || doing(`clip${i}`) || !!orders[i]}
                     data-order={orders[i] ? '' : undefined}
-                    aria-label={`${tr('Shot {0}', num(i + 1))}: ${s.beat || s.action}${doc.odd[i] ? `. ${tr('Check this shot: {0}', doc.odd[i]!)}` : ''}`}
+                    aria-label={`${tr('Shot {0}', num(i + 1))}: ${s.beat || s.action}${doc.odd[i] ? `. ${tr('Check this shot: {0}', doc.odd[i]!)}` : ''}${review ? `. ${tr(REVIEW_NAMES[review])}` : ''}`}
                     onClick={() => setPick({ kind: 'shot', i })}
                     onDragStart={e => {
                       e.dataTransfer.effectAllowed = 'move'
@@ -654,7 +664,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                       <b>{num(i + 1)}</b>
                       <span>{tr(SIZE_NAMES[s.size])}</span>
                       <span>{tr('{0} s', num(s.seconds))}</span>
-                      {doc.odd[i] && <WarningIcon size={14} weight="fill" className="desk-warn" aria-label={tr('Check this shot: {0}', doc.odd[i]!)} />}
+                      {doc.odd[i] && !review && <WarningIcon size={14} weight="fill" className="desk-warn" aria-label={tr('Check this shot: {0}', doc.odd[i]!)} />}
+                      {review && <span className="desk-mark" data-mark={review}>{review === 'ok' ? <CheckIcon size={14} weight="bold" /> : review === 'no' ? <XIcon size={14} weight="bold" /> : <ClockCounterClockwiseIcon size={14} weight="bold" />}</span>}
                     </span>
                     <span className="desk-beat">{s.line ? `“${s.line.text}”` : s.beat || s.action}</span>
                   </button>
@@ -672,7 +683,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                     </button>
                   )}
                 </li>
-              ))}
+                )
+              })}
             </ol>
             <p className="desk-hint">{tr('Drag a shot to change the order. The line between two shots cuts or continues.')}</p>
           </div>
@@ -741,6 +753,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 </div>
               )}
               {shot.s.beat && <p className="desk-panel-beat">{shot.s.beat}</p>}
+              <Review key={shot.i} doc={doc} i={shot.i} history={history} src={src} change={change} busy={busy} />
               {doc.odd[shot.i] && (
                 <p className="director-odd">
                   <WarningIcon size={14} weight="fill" />
@@ -758,7 +771,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                           className="desk-take"
                           aria-pressed={t.file === doc.frames[shot.i]}
                           disabled={busy}
-                          onClick={() => t.file !== doc.frames[shot.i] && change(x => withTake(x, shot.i, t))}
+                          onClick={() => t.file !== doc.frames[shot.i] && change(x => putTake(x, shot.i, t))}
                           aria-label={t.odd ? tr('Drawing {0}: {1}', num(k + 1), t.odd) : tr('Drawing {0}', num(k + 1))}
                           title={t.odd ?? tr('Drawing {0}', num(k + 1))}
                         >
@@ -773,12 +786,12 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
               )}
               <label className="field">
                 <span>{tr('What happens')}</span>
-                <textarea value={shot.s.action} onChange={e => change(x => editShot(x, shot.i, { action: e.target.value }))} rows={4} maxLength={400} aria-label={tr('What happens in shot {0}', num(shot.i + 1))} disabled={busy} />
+                <textarea value={shot.s.action} onChange={e => change(x => editKept(x, shot.i, { action: e.target.value }))} rows={4} maxLength={400} aria-label={tr('What happens in shot {0}', num(shot.i + 1))} disabled={busy} />
               </label>
               {kind === 'anime' && (
                 <div className="field desk-end">
                   <label htmlFor="desk-end">{tr('How the shot ends')}</label>
-                  <textarea id="desk-end" value={shot.s.end ?? ''} onChange={e => change(x => editShot(x, shot.i, { end: e.target.value || undefined }))} rows={3} maxLength={300} disabled={busy} />
+                  <textarea id="desk-end" value={shot.s.end ?? ''} onChange={e => change(x => editKept(x, shot.i, { end: e.target.value || undefined }))} rows={3} maxLength={300} disabled={busy} />
                   {src(endOf(doc, shot.i)?.file) && (
                     <div className="desk-end-pic">
                       <img src={src(endOf(doc, shot.i)?.file)!} alt={tr('The last picture of shot {0}', num(shot.i + 1))} loading="lazy" />
@@ -796,7 +809,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   <span>{tr('Who speaks')}</span>
                   <select
                     value={shot.s.line?.who ?? ''}
-                    onChange={e => change(x => editShot(x, shot.i, { line: e.target.value ? { who: e.target.value, text: shot.s.line?.text ?? '' } : null }))}
+                    onChange={e => change(x => editKept(x, shot.i, { line: e.target.value ? { who: e.target.value, text: shot.s.line?.text ?? '' } : null }))}
                     disabled={busy}
                     aria-label={tr('Who speaks')}
                   >
@@ -814,7 +827,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                         // O plano cresce até a fala caber nele.
                         const line = { who: shot.s.line!.who, text: e.target.value }
                         const need = Math.min(rules.max, Math.max(shot.s.seconds, Math.ceil(lineSeconds(line.text))))
-                        change(x => editShot(x, shot.i, need === shot.s.seconds ? { line } : { line, seconds: need }))
+                        change(x => editKept(x, shot.i, need === shot.s.seconds ? { line } : { line, seconds: need }))
                       }}
                       rows={2}
                       maxLength={200}
@@ -828,7 +841,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
               )}
               {kind === 'clip' && (
                 <label className="desk-check">
-                  <input type="checkbox" checked={!!shot.s.sings} onChange={e => change(x => editShot(x, shot.i, { sings: e.target.checked }))} disabled={busy || !shot.s.cast.length} />
+                  <input type="checkbox" checked={!!shot.s.sings} onChange={e => change(x => editKept(x, shot.i, { sings: e.target.checked }))} disabled={busy || !shot.s.cast.length} />
                   <span>
                     {tr('Sings to the camera')}
                     <small>{tr('This part of the song: {0} to {1}', clock(songAt(plan.shots, shot.i, doc.song?.start ?? 0)), clock(songAt(plan.shots, shot.i + 1, doc.song?.start ?? 0)))}</small>
@@ -837,7 +850,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
               )}
               {kind === 'ad' && (
                 <label className="desk-check">
-                  <input type="checkbox" checked={!!shot.s.product} onChange={e => change(x => editShot(x, shot.i, { product: e.target.checked }))} disabled={busy} />
+                  <input type="checkbox" checked={!!shot.s.product} onChange={e => change(x => editKept(x, shot.i, { product: e.target.checked }))} disabled={busy} />
                   <span>
                     {tr('The product is in this shot')}
                     <small>{tr('Its photo is a reference for the frame.')}</small>
@@ -852,16 +865,16 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   <Chip thumb={<Thumb src={cameraArt(shot.s.camera).poster} clip={cameraArt(shot.s.camera).clip} />} label={tr('Camera')} value={tr(CAMERA_NAMES[shot.s.camera])} onClick={() => setPicker('camera')} disabled={busy} />
                 </div>
                 <div className="field">
-                  <AngleChip value={shot.s.angle ?? 'eye'} onPick={k => change(x => editShot(x, shot.i, { angle: k }))} disabled={busy} />
+                  <AngleChip value={shot.s.angle ?? 'eye'} onPick={k => change(x => editKept(x, shot.i, { angle: k }))} disabled={busy} />
                 </div>
                 {!filmsHere(plan, shot.s) && (
                   <div className="field">
-                    <CrewChip value={shot.s.by ?? null} crew={crew} shots={[shot.s]} doc={doc} onPick={by => change(x => editShot(x, shot.i, { by: by ?? undefined }))} onConnect={onCloud} disabled={busy} />
+                    <CrewChip value={shot.s.by ?? null} crew={crew} shots={[shot.s]} doc={doc} onPick={by => change(x => editKept(x, shot.i, { by: by ?? undefined }))} onConnect={onCloud} disabled={busy} />
                   </div>
                 )}
                 <label className="field">
                   <span>{tr('Place')}</span>
-                  <select value={shot.s.place} onChange={e => change(x => editShot(x, shot.i, { place: e.target.value }))} disabled={busy}>
+                  <select value={shot.s.place} onChange={e => change(x => editKept(x, shot.i, { place: e.target.value }))} disabled={busy}>
                     {plan.places.map(p => (
                       <option key={p.id} value={p.id}>
                         {p.name}
@@ -870,13 +883,13 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   </select>
                 </label>
               </div>
-              <ShotPicker open={picker === 'size'} onClose={() => setPicker(null)} kind="size" keys={SIZES as ShotSize[]} value={shot.s.size} onPick={k => (change(x => editShot(x, shot.i, { size: k })), setPicker(null))} />
-              <ShotPicker open={picker === 'camera'} onClose={() => setPicker(null)} kind="camera" keys={CAMERAS as Camera[]} value={shot.s.camera} onPick={k => (change(x => editShot(x, shot.i, { camera: k })), setPicker(null))} />
+              <ShotPicker open={picker === 'size'} onClose={() => setPicker(null)} kind="size" keys={SIZES as ShotSize[]} value={shot.s.size} onPick={k => (change(x => editKept(x, shot.i, { size: k })), setPicker(null))} />
+              <ShotPicker open={picker === 'camera'} onClose={() => setPicker(null)} kind="camera" keys={CAMERAS as Camera[]} value={shot.s.camera} onPick={k => (change(x => editKept(x, shot.i, { camera: k })), setPicker(null))} />
               <div className="field">
                 <span>{tr('Seconds')}</span>
                 <div className="tabs slide" role="group" aria-label={tr('Seconds')} style={{ '--i': shotSeconds.indexOf(shot.s.seconds), '--n': shotSeconds.length } as CSSProperties}>
                   {shotSeconds.map(x => (
-                    <button key={x} aria-pressed={shot.s.seconds === x} onClick={() => change(d => editShot(d, shot.i, { seconds: x }))} disabled={busy || (x > shot.s.seconds && total - shot.s.seconds + x > roof) || (!!shot.s.line && x < Math.min(rules.max, Math.ceil(lineSeconds(shot.s.line.text))))}>
+                    <button key={x} aria-pressed={shot.s.seconds === x} onClick={() => change(d => editKept(d, shot.i, { seconds: x }))} disabled={busy || (x > shot.s.seconds && total - shot.s.seconds + x > roof) || (!!shot.s.line && x < Math.min(rules.max, Math.ceil(lineSeconds(shot.s.line.text))))}>
                       {tr('{0} s', num(x))}
                     </button>
                   ))}
@@ -894,7 +907,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                           className="desk-who-chip"
                           aria-pressed={on}
                           disabled={busy || (!on && shot.s.cast.length >= MAX_IN_SHOT)}
-                          onClick={() => change(x => editShot(x, shot.i, castChange(shot.s, c.id)))}
+                          onClick={() => change(x => editKept(x, shot.i, castChange(shot.s, c.id)))}
                         >
                           <span className="desk-avatar">{src(doc.sheets[c.id]) ? <img src={src(doc.sheets[c.id])!} alt="" /> : null}</span>
                           {c.name}
@@ -904,8 +917,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   </div>
                 </div>
               )}
-              {kind === 'anime' && <FightBeat value={shot.s.fx} onPick={fx => change(x => editShot(x, shot.i, { fx }))} disabled={busy} />}
-              <Feelings shot={shot.s} cast={plan.cast} onPick={feel => change(x => editShot(x, shot.i, { feel }))} disabled={busy} />
+              {kind === 'anime' && <FightBeat value={shot.s.fx} onPick={fx => change(x => editKept(x, shot.i, { fx }))} disabled={busy} />}
+              <Feelings shot={shot.s} cast={plan.cast} onPick={feel => change(x => editKept(x, shot.i, { feel }))} disabled={busy} />
               <div className="desk-actions">
                 {castReady && !continues(plan, shot.i) && (
                   <button className="btn small" onClick={() => void film.makeFrames(doc.id, shot.i)} disabled={busy}>
@@ -955,6 +968,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   <input type="text" value={member.voice ?? ''} onChange={e => change(x => withVoice(x, member.id, e.target.value))} maxLength={160} disabled={busy} />
                 </label>
               )}
+              <HowMade history={history} files={[{ name: tr('Picture'), file: doc.sheets[member.id] }]} />
               <div className="desk-actions">
                 <button className="btn small" onClick={() => void film.makeCast(doc.id, member.id)} disabled={busy}>
                   <ArrowClockwiseIcon size={14} />
@@ -1012,7 +1026,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   crew={crew}
                   shots={unfilmed.map(i => plan.shots[i])}
                   doc={doc}
-                  onPick={by => change(x => unfilmed.reduce((d, i) => (d.plan.shots[i].by === (by ?? undefined) ? d : editShot(d, i, { by: by ?? undefined })), x))}
+                  onPick={by => change(x => unfilmed.reduce((d, i) => (d.plan.shots[i].by === (by ?? undefined) ? d : editKept(d, i, { by: by ?? undefined })), x))}
                   onConnect={onCloud}
                   disabled={busy}
                 />

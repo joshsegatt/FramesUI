@@ -145,5 +145,6 @@ test('stageFor: o filme mudou no Studio entre a parada e o sim, e a conversa vol
   assert.equal(stageFor({ ...doc, frames: ['1.png', null, null] }, 'shoot', has), 'board', 'só um quadro saiu: o elenco fica')
   assert.equal(stageFor(doc, 'shoot', f => !!f && f !== '3.png'), 'board', 'o quadro foi apagado do Histórico')
   assert.equal(stageFor({ ...doc, frames: [null, null, null], sheets: {}, clips: ['a', 'b', 'c'] }, 'shoot', has), 'shoot', 'tudo filmado: só falta montar')
+  assert.equal(stageFor({ ...doc, clips: ['a', 'b', 'c'], marks: { '1.png': 'old' } }, 'shoot', has), 'board', 'folha trocada no Studio: filmar agora seria do quadro de antes')
   assert.equal(stageFor(doc, 'cast', has), 'cast')
 })

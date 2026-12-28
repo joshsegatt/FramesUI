@@ -2,7 +2,7 @@
 // o Cue (AgentFilm.tsx) chamam as mesmas funções sobre o mesmo documento, então um filme começado num lugar continua no outro.
 import { msg, num, tr } from '../i18n.mjs'
 import { CAMERA_DOWNLOAD } from '../engine/camera.mjs'
-import { endKey, endOf, filmsHere, settleOrders, shotCost, shotPictures, strayedBefore, TAKE_TRIES, takesOf, withEnd, withTake } from '../engine/director.mjs'
+import { clipDue, continues, endKey, endOf, filmsHere, frameDue, frameWaits, keepVersion, settleOrders, shotCost, shotPictures, strayedBefore, TAKE_TRIES, takesOf, withEnd, withSheet, withTake } from '../engine/director.mjs'
 import { hasMontage } from '../engine/montage.mjs'
 import { captionLayers } from './captions'
 import { clean, usd } from './cloudkit'
@@ -92,9 +92,6 @@ subscribe(() => {
   saveTimer = setTimeout(() => void window.api.filmSave({ doc: docNow(doc.id) ?? doc }).catch(() => {}), 500)
 })
 
-/** O plano começa no último quadro do anterior. */
-export const continues = (plan: FilmPlan, i: number) => i > 0 && plan.shots[i - 1].after === 'continue'
-
 /** Vezes que o desenho do fim é tentado: ele não aparece parado no filme, então basta menos que o primeiro quadro. */
 const END_TRIES = 3
 
@@ -108,11 +105,11 @@ const isKnown = (file: string | null | undefined, history: Entry[]) => {
   return true
 }
 
-/** Em que etapa o filme está: 0 elenco, 1 storyboard, 2 vídeos, 3 montagem; film: já montado. */
+/** Em que etapa o filme está (o recusado e o velho contam como por fazer): 0 elenco, 1 storyboard, 2 vídeos, 3 montagem; film: já montado. */
 export function filmStep(doc: FilmDoc, has: (file: string | null | undefined) => boolean) {
   const cast = [...doc.plan.cast, ...doc.plan.places].every(m => has(doc.sheets[m.id]))
-  const frames = doc.plan.shots.every((_, i) => continues(doc.plan, i) || has(doc.frames[i]))
-  const clips = doc.clips.every(has)
+  const frames = doc.plan.shots.every((_, i) => continues(doc.plan, i) || (has(doc.frames[i]) && !frameDue(doc, i)))
+  const clips = doc.clips.every((c, i) => has(c) && !clipDue(doc, i))
   return { cast, frames, clips, film: has(doc.film), step: !cast ? 0 : !frames ? 1 : !clips ? 2 : 3 }
 }
 
@@ -207,7 +204,7 @@ export function filmRunner(deps: FilmDeps) {
     setMaking([mk(d.id, id)], true)
     const name = [...d.plan.cast, ...d.plan.places].find(m => m.id === id)?.name ?? id
     const e = await queued(d.id, 'image', tr('Director: {0}', name), run => window.api.directorStill(run, { film: d.id, plan: d.plan, format: d.format, id, seed }))
-    if (e) patch(d.id, x => ({ ...x, sheets: { ...x.sheets, [id]: e.file }, frames: x.frames.map(() => null), odd: x.odd.map(() => null), clips: x.clips.map(() => null), film: undefined }))
+    if (e) patch(d.id, x => withSheet(x, id, e.file))
     setMaking([mk(d.id, id)], false)
   }
   async function makeCast(id: string, only?: string) {
@@ -340,16 +337,20 @@ export function filmRunner(deps: FilmDeps) {
       setMaking(keys, false)
     }
   }
+  /** Refazer um plano já filmado guarda o que havia, para comparar e voltar. */
+  const keep = (id: string, list: number[]) => patch(id, x => list.reduce((y, i) => (y.clips[i] ? keepVersion(y, i) : y), x))
   async function makeFrames(id: string, only?: number) {
     stops.delete(id)
     const d = docNow(id)
     if (!d) return
     deps.onError('')
-    const list = d.plan.shots.map((_, i) => i).filter(i => (only === undefined ? !continues(d.plan, i) && !(d.frames[i] && has(d.frames[i]!)) : i === only))
+    const list = d.plan.shots.map((_, i) => i).filter(i => (only === undefined ? !continues(d.plan, i) && !(d.frames[i] && has(d.frames[i]!) && !frameDue(d, i)) : i === only))
+    // O plano já filmado guarda a versão de agora antes de ser desenhado de novo.
+    keep(id, list)
     // Uma marca só para as duas etapas: sem ela o botão seguinte acendia entre uma e outra.
     setMaking([mk(d.id, 'frames')], true)
     try {
-      await drawFrames(d, list, i => (only === undefined ? d.seed + 100 + i : newSeed()))
+      await drawFrames(d, list, i => (only === undefined && !frameDue(d, i) ? d.seed + 100 + i : newSeed()))
       if (only === undefined) await makeEnds(d.id, d.plan.shots.map((_, i) => i))
     } finally {
       setMaking([mk(d.id, 'frames')], false)
@@ -406,7 +407,7 @@ export function filmRunner(deps: FilmDeps) {
     const start = docNow(id)
     if (!start) return
     // Os pagos desta rodada. O plano que continua de um pago que ainda não chegou espera por ele.
-    const todo = start.plan.shots.map((_, i) => i).filter(i => (only !== undefined ? i === only : !(start.clips[i] && has(start.clips[i]!)) && !start.orders?.[i]))
+    const todo = start.plan.shots.map((_, i) => i).filter(i => (only !== undefined ? i === only : !(start.clips[i] && has(start.clips[i]!) && !clipDue(start, i)) && !start.orders?.[i] && !frameWaits(start, i)))
     const paid: number[] = []
     for (const i of todo) if (start.plan.shots[i].by && !(only === undefined && continues(start.plan, i) && (paid.includes(i - 1) || start.orders?.[i - 1])) && !filmsHere(start.plan, start.plan.shots[i])) paid.push(i)
     deps.onError('')
@@ -419,12 +420,13 @@ export function filmRunner(deps: FilmDeps) {
       for (let i = 0; i < start.plan.shots.length; i++) {
         const d = docNow(id)
         if (!d || stops.has(id)) return
-        if (only !== undefined ? i !== only : (d.clips[i] && has(d.clips[i]!)) || d.orders?.[i]) continue
+        if (only !== undefined ? i !== only : (d.clips[i] && has(d.clips[i]!) && !clipDue(d, i)) || d.orders?.[i] || frameWaits(d, i)) continue
         // Pago que não estava na conta aceita não sai nesta rodada.
         const by = filmsHere(d.plan, d.plan.shots[i]) ? undefined : d.plan.shots[i].by
         if (by && !paid.includes(i)) continue
         const key = mk(id, `clip${i}`)
         setMaking([key], true)
+        keep(id, [i])
         let frame = d.frames[i]
         // O vídeo de antes saiu do lugar (nesta rodada ou numa de antes): o seguinte não continua dele.
         if (continues(d.plan, i) && strayedBefore(d, i)) {
@@ -449,7 +451,7 @@ export function filmRunner(deps: FilmDeps) {
         }
         for (let attempt = 0; frame && attempt < 2; attempt++) {
           const f = frame
-          const seed = only === undefined && attempt === 0 ? d.seed + 200 + i : newSeed()
+          const seed = only === undefined && attempt === 0 && !clipDue(d, i) ? d.seed + 200 + i : newSeed()
           const last = endOf(docNow(id) ?? d, i)?.file
           const e = await queued(d.id, 'video', tr('Director: video of shot {0}', num(i + 1)), run => window.api.directorClip(run, { film: id, plan: d.plan, format: d.format, shot: i, frame: f, ...(last ? { end: last } : {}), ...(d.plan.studio === 'clip' ? { song: d.song } : {}), seed }))
           if (!e) break

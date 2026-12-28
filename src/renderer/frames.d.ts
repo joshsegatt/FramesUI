@@ -590,6 +590,8 @@ export interface FilmDoc {
   orders?: (string | null)[]
   /** Anime: o desenho do fim de cada plano, com o que o fez (endOf em director.mjs). */
   ends?: { key: string; file: string | null }[]
+  /** O que a pessoa aprovou ou recusou, e o que é de uma folha de antes, por arquivo (markShot em director.mjs). */
+  marks?: import('../engine/director.mjs').Marks
   film?: string
   cut?: FilmCut
   /** O motor deste PC não tem a montagem: o filme saiu com os planos só juntados. */
