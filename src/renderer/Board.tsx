@@ -36,7 +36,7 @@ interface Shared {
   canAssemble: boolean
   /** O storyboard pode ser tocado no ritmo do filme. */
   canRough: boolean
-  /** Tocando o storyboard: o plano da vez. */
+  /** Tocando o storyboard, ou pausado no meio: o plano da vez. */
   shown: number | null
   playing: boolean
   toggle: () => void
@@ -365,6 +365,7 @@ function Stage({ doc, making, src, selected, onSelect, onVersion, onRedo, canRed
   const pick = useCallback(
     (id: PieceId) => {
       halt()
+      if (!film.current) setAt(0)
       setFree(false)
       if (selected === id) setNear(n => !n)
       else onSelect(id)
@@ -425,7 +426,7 @@ function Stage({ doc, making, src, selected, onSelect, onVersion, onRedo, canRed
 
   const long = film.current?.duration || total
   let end = 0
-  const shown = playing && !doc.film ? doc.plan.shots.findIndex(s => (end += s.seconds) > at) : null
+  const shown = canRough && (playing || at > 0) && at < total ? doc.plan.shots.findIndex(s => (end += s.seconds) > at) : null
   const shared = useMemo<Shared>(() => ({ doc, making, src, focus, selected, pick, near, setNear, onVersion, onRedo, canRedo, canAssemble, canRough, shown, playing, toggle, video }), [doc, making, src, focus, selected, pick, near, onVersion, onRedo, canRedo, canAssemble, canRough, shown, playing, toggle, video])
   const share = Math.min(1, at / long)
   let passed = 0
