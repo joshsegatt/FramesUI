@@ -55,7 +55,7 @@ import { CAROUSEL_TEMPLATES, templateOf, withTemplate } from './engine/carousel-
 import { changePrompt, changeSystem, readChange } from './engine/filmchange.mjs'
 import { filmHost } from './engine/filmhost.mjs'
 import { checkSensePrompt, checkSenseSystem, readSense, readSenseCheck, sensePrompt, senseSystem } from './engine/sense.mjs'
-import { comesBack, readThing, thingPrompt, thingSystem } from './engine/things.mjs'
+import { findThing } from './engine/things.mjs'
 import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, finishStill, polishText, castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, nobodyIn, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
 import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
 import { GAN_FILE } from './engine/upscale.mjs'
@@ -3405,10 +3405,10 @@ async function askSense(brain, plan, job) {
  * @param {NonNullable<Awaited<ReturnType<typeof textBrain>>>} brain @param {import('./engine/director.mjs').FilmPlan} plan @param {ReturnType<typeof track>} job
  */
 async function askThing(brain, plan, job) {
-  const words = plan.product ? [] : comesBack(plan)
-  if (!words.length) return null
-  const thing = readThing(await askBrain(brain, thingSystem, thingPrompt(plan, words), { max: 200, job }), words, plan)
-  writeLog(`Director: ${thing ? 'one object comes back and was described' : 'nothing that comes back needs a description'} (${brain.label}).`)
+  if (plan.product) return null
+  let asked = 0
+  const thing = await findThing(plan, (system, prompt) => (asked++, askBrain(brain, system, prompt, { max: 200, job })))
+  if (asked) writeLog(`Director: ${thing ? 'one object comes back and was described' : 'nothing that comes back was described'} in ${asked} tries (${brain.label}).`)
   return thing
 }
 

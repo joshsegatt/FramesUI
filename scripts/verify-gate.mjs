@@ -55,10 +55,10 @@ const SENSE = 'You are the script supervisor of a film'
 const written = { title: 'Mergulho', logline: 'Ana desce ao fundo do mar e volta de carro.', genre: 'drama', look: '35mm film, soft light', cast: [{ id: 'ana', name: 'Ana', look: 'a woman in her thirties', traits: { face: 'round face', skin: 'light skin', eyes: 'brown eyes', hair: 'short black hair', outfit: 'black wetsuit' } }], places: [{ id: 'sea', name: 'Mar', look: 'a dark ocean floor with rocks' }], shots: [['wide', 'Ana swims down to a sunken chest'], ['close', 'Ana opens the chest and gold light floods her face'], ['medium', 'Ana grabs a coin and kicks up hard']].map(([size, action], i) => ({ seconds: 4, size, camera: 'static', place: 'sea', cast: ['ana'], action, peak: ['silt bursts from the rocks', 'light explodes out of the chest', 'bubbles burst around her'][i], beat: ['Ela desce até o baú', 'O baú se abre', 'Ela sobe com a moeda'][i], after: 'cut' })) }
 const senses = JSON.stringify({ shots: [{ air: 'water' }, { air: 'normal', vehicle: 'the taxi', driver: 'a taxi driver', gear: 'a high-visibility vest' }, {}] })
 /** O objeto que volta: o do roteiro escrito aqui, e o do filme pronto. */
-const CHEST = { name: 'chest', look: 'an old oak chest with iron bands and a round rusty lock' }
+const CHEST = { name: 'chest', look: 'a dark brown old oak chest with wide rusty iron bands' }
 const TAXI = { name: 'taxi', look: 'a small old taxi, faded yellow paint and a black roof' }
 const answers = (/** @type {string} */ sense) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([
-  { has: 'You are the props master of a film', say: JSON.stringify({ thing: CHEST.name, look: `${CHEST.look}.` }) },
+  { has: 'You are the props master of a film', say: JSON.stringify({ thing: CHEST.name, kind: 'old oak chest', color: 'dark brown', mark: 'wide rusty iron bands' }) },
   { has: SENSE, say: sense },
   { has: DRIVER.slice(0, 20), say: '{"items": ["no"]}' },
   { has: HELMET.slice(0, 20), say: 'I am not sure about this picture' },

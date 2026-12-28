@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { frameText, readDirector, withThing } from '../src/engine/director.mjs'
-import { cleanThing, comesBack, readThing, shows, thingPrompt, thingText } from '../src/engine/things.mjs'
+import { cleanThing, comesBack, findThing, readThing, shows, thingPrompt, thingText } from '../src/engine/things.mjs'
 
 const BUS = { name: 'bus', look: 'a small old city bus, faded green paint, a white roof and one dented front corner' }
 const film = (/** @type {string[]} */ actions, /** @type {any} */ more = {}) => /** @type {any} */ ({
@@ -28,13 +28,35 @@ test('está à vista só quando a ação o mostra', () => {
   for (const a of ['She waits at the bus stop', 'She waits for the bus', 'There is no bus', 'Ana sits inside the bus', 'The sound of the bus fades', 'the busy street', 'She rings a bell where the bus was']) assert.ok(!shows(BUS, a), a)
 })
 
-test('a resposta do modelo só vale para uma palavra da lista, em inglês e sem letras na imagem', () => {
+test('a resposta do modelo: o app escreve a frase, e o que não serve volta com o motivo', async () => {
   const plan = film(STORY)
-  const read = (/** @type {any} */ j) => readThing(typeof j === 'string' ? j : JSON.stringify(j), ['bus'], plan)
-  assert.deepEqual(read({ thing: 'Bus', look: `${BUS.look}.` }), BUS)
-  assert.deepEqual(read(`<think>x</think>\n{"thing": "buses", "look": "${BUS.look}"} ok`), BUS)
-  for (const j of ['nothing', { thing: null, look: '' }, { thing: 'car', look: BUS.look }, { thing: 'bus', look: 'old' }, { thing: 'bus', look: 'um ônibus velho e verde com a pintura gasta e o teto branco' }, { thing: 'bus', look: 'a green bus with the number 12 in white letters' }]) assert.equal(read(j), null, JSON.stringify(j))
+  const good = { thing: 'Bus', kind: 'old city bus', color: 'faded green', mark: 'a white roof.' }
+  const read = (/** @type {any} */ j, /** @type {any} */ of = plan) => readThing(typeof j === 'string' ? j : JSON.stringify(j), ['bus'], of)
+  const look = 'a faded green old city bus with a white roof'
+  assert.deepEqual(read(good), { thing: { name: 'bus', look } })
+  assert.deepEqual(read(`<think>x</think>\n${JSON.stringify({ ...good, thing: 'buses' })} ok`), { thing: { name: 'bus', look } })
+  assert.equal(read({ ...good, kind: '', color: 'orange', mark: 'black side panels' }).thing?.look, 'an orange bus with black side panels')
+  assert.deepEqual(read({ thing: null }), { thing: null })
+  assert.match(String(read('nothing').errors), /one JSON object/)
+  // As respostas que deixaram a bicicleta de seis cores (medida de 2026-12-28).
+  for (const [change, why] of /** @type {[any, RegExp][]} */ ([
+    [{ thing: 'car' }, /one of: bus/], [{ color: 'dark' }, /plain color/], [{ color: undefined }, /plain color/], [{ mark: 'roof' }, /"mark" must be/], [{ kind: 'standard city bus' }, /"standard" does not say/],
+    [{ mark: 'a visible open door' }, /changes from shot to shot/], [{ mark: 'a white roof and the number 7' }, /no writing/], [{ mark: 'uma faixa branca com a porta' }, /in English/],
+  ])) assert.match(String(read({ ...good, ...change }).errors), why)
+  // A cor que a história já deu.
+  const red = film(['The old red bus arrives', 'Ana looks at the bus'])
+  assert.match(String(read(good, red).errors), /must be red/)
+  assert.ok(read({ ...good, color: 'dark red' }, red).thing)
   assert.match(thingPrompt(plan, ['bus']), /Shot 4: The street.*\nWords that come back: bus\./)
+
+  const asked = /** @type {string[]} */ ([])
+  const answers = [{ ...good, color: 'dark' }, good]
+  assert.deepEqual(await findThing(plan, async (_s, prompt) => (asked.push(prompt), JSON.stringify(answers[asked.length - 1]))), { name: 'bus', look })
+  assert.match(asked[1], /had these problems, fix them: "color"/)
+  let times = 0
+  assert.equal(await findThing(plan, async () => (times++, 'no')), null)
+  assert.equal(times, 3, 'três respostas ruins: o quadro sai como antes')
+  assert.equal(await findThing(film(['Ana runs', 'Ana smiles']), async () => assert.fail('nada volta: não pergunta')), null)
 })
 
 test('o quadro ganha a descrição só no plano em que o objeto aparece; sem ele, o pedido fica igual', () => {

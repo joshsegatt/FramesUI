@@ -15,7 +15,7 @@ import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
 import { brainsFor, pickBrain } from '../src/engine/textmodels.mjs'
-import { comesBack, readThing, thingPrompt, thingSystem } from '../src/engine/things.mjs'
+import { findThing } from '../src/engine/things.mjs'
 
 const arg = (/** @type {string} */ k) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : undefined)
 const { data } = enginePaths(framesHome())
@@ -47,17 +47,21 @@ try {
   if (!brain?.name || !encoder) throw new Error('The text model of the script or FLUX.2 Klein is missing.')
   let right = 0
   for (const p of plans) {
-    const words = comesBack(p.plan)
-    /** @type {unknown} */
-    let answer = ''
+    /** Todas as respostas do modelo: mais de uma quando a primeira voltou com problema. @type {unknown[]} */
+    const answers = []
     const t = Date.now()
-    if (words.length) await runGraph(engine.url, brainGraph(brain.name, brain.type, thingSystem, thingPrompt(p.plan, words), { max: 200 }), undefined, undefined, undefined, undefined, { onOutputs: x => (answer = x.out?.text?.[0]) })
-    const thing = words.length ? readThing(answer, words, p.plan) : null
+    const thing = await findThing(p.plan, async (system, prompt) => {
+      /** @type {unknown} */
+      let answer = ''
+      await runGraph(engine.url, brainGraph(brain.name, brain.type, system, prompt, { max: 200 }), undefined, undefined, undefined, undefined, { onOutputs: x => (answer = x.out?.text?.[0]) })
+      answers.push(answer)
+      return answer
+    })
     p.plan.thing = thing
     const ok = (thing?.name ?? null) === p.want
     right += Number(ok)
-    rows.push({ name: p.name, words, thing, ok, answer })
-    console.log(`${ok ? 'ok   ' : 'WRONG'} ${p.name} [${words.join(' ')}] ${thing ? `${thing.name}: ${thing.look}` : `nothing <- ${String(answer).replace(/\s+/g, ' ').slice(0, 160)}`} ${((Date.now() - t) / 1000).toFixed(1)} s`)
+    rows.push({ name: p.name, thing, ok, answers })
+    console.log(`${ok ? 'ok   ' : 'WRONG'} ${p.name} (${answers.length} answers) ${thing ? thing.look : `nothing <- ${String(answers.at(-1) ?? '').replace(/\s+/g, ' ').slice(0, 160)}`} ${((Date.now() - t) / 1000).toFixed(1)} s`)
   }
   console.log(`object with ${path.basename(brain.name)}: ${right}/${plans.length} right (goal 90%)`)
   if (right / plans.length < 0.9) process.exitCode = 1
