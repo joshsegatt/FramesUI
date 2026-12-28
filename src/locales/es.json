@@ -2405,5 +2405,13 @@
   "Video with the movement": "Vídeo con el movimiento",
   "Whole body in the picture, like in the video.": "Cuerpo entero en la foto, como en el vídeo.",
   "One person, no cuts. The first 81 frames are copied: about 3 seconds of most videos.": "Una persona, sin cortes. Se copian los primeros 81 fotogramas: unos 3 segundos de la mayoría de los vídeos.",
-  "Say who is in the photo and where the scene happens: an old man in a raincoat, on a pier": "Di quién está en la foto y dónde ocurre la escena: un anciano con impermeable, en un muelle"
+  "Say who is in the photo and where the scene happens: an old man in a raincoat, on a pier": "Di quién está en la foto y dónde ocurre la escena: un anciano con impermeable, en un muelle",
+  "The story goes on": "La historia continúa",
+  "What happens next? Leave it empty and the script decides.": "¿Qué pasa ahora? Déjalo vacío y el guion decide.",
+  "Series": "Serie",
+  "Episode {0}": "Episodio {0}",
+  "Episode {0}, after “{1}”": "Episodio {0}, después de «{1}»",
+  "Start a new story": "Empezar otra historia",
+  "Next episode": "Próximo episodio",
+  "The same characters, places and look, in a new script that starts where this one ends": "Los mismos personajes, lugares y estilo, en un guion nuevo que empieza donde termina este"
 }

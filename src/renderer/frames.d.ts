@@ -627,6 +627,8 @@ export interface FilmDoc {
   song?: FilmSong | null
   seed: number
   at?: number
+  /** Drama curto: o número deste episódio e o que aconteceu nos de antes; nenhum é o primeiro. */
+  episode?: import('../engine/series.mjs').Episode
   /** O elemento salvo de cada personagem ou lugar deste filme (id do filme -> id do elemento). */
   elements?: Record<string, string>
 }
@@ -892,7 +894,7 @@ declare global {
   carouselCheck(input: { cover: string; slides: string[]; look?: string }): Promise<{ file: string; same: boolean; why: string }[] | null>
   /** Modo Diretor: o roteiro do modelo local (src/engine/director.mjs). */
   /** elements: os escolhidos com @ (só o id conta: o resto vem do arquivo). */
-  directorPlan(input: { idea: string; format: FilmFormat; seconds: number; elements?: { id: string }[]; studio?: StudioKind; product?: string; song?: FilmSong; tempo?: Tempo; set?: FilmSet; chat?: boolean }): Promise<FilmPlan>
+  directorPlan(input: { idea: string; format: FilmFormat; seconds: number; elements?: { id: string }[]; studio?: StudioKind; product?: string; song?: FilmSong; tempo?: Tempo; set?: FilmSet; chat?: boolean; before?: { plan: FilmPlan; episode: import('../engine/series.mjs').Episode } }): Promise<FilmPlan>
   /** O modelo de vídeo do studio: o tamanho e quantos arquivos faltam. */
   directorNeeds(input: { studio: StudioKind }): Promise<{ template: string; size: number; missing: number; better?: boolean } | null>
   directorSound(): Promise<{ template: string; size: number; missing: number; fits: boolean } | null>

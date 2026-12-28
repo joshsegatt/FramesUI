@@ -2357,5 +2357,13 @@
   "Video with the movement": "带动作的视频",
   "Whole body in the picture, like in the video.": "照片要全身，和视频里一样。",
   "One person, no cuts. The first 81 frames are copied: about 3 seconds of most videos.": "只有一个人，没有剪切。复制前 81 帧：多数视频约 3 秒。",
-  "Say who is in the photo and where the scene happens: an old man in a raincoat, on a pier": "写出照片里是谁、场景在哪里：码头上一位穿雨衣的老人"
+  "Say who is in the photo and where the scene happens: an old man in a raincoat, on a pier": "写出照片里是谁、场景在哪里：码头上一位穿雨衣的老人",
+  "The story goes on": "故事继续",
+  "What happens next? Leave it empty and the script decides.": "接下来发生什么？留空则由剧本决定。",
+  "Series": "系列",
+  "Episode {0}": "第 {0} 集",
+  "Episode {0}, after “{1}”": "第 {0} 集，接“{1}”",
+  "Start a new story": "开始新故事",
+  "Next episode": "下一集",
+  "The same characters, places and look, in a new script that starts where this one ends": "相同的角色、地点和画风，新剧本从本集结尾处开始"
 }

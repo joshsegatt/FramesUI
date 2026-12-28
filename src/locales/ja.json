@@ -2357,5 +2357,13 @@
   "Video with the movement": "動きの動画",
   "Whole body in the picture, like in the video.": "動画と同じく、全身が写った写真。",
   "One person, no cuts. The first 81 frames are copied: about 3 seconds of most videos.": "一人だけで、カットのない動画。最初の 81 フレームをコピーします（多くの動画で約 3 秒）。",
-  "Say who is in the photo and where the scene happens: an old man in a raincoat, on a pier": "写真の人物と場面の場所を書いてください：桟橋に立つ、レインコートの老人"
+  "Say who is in the photo and where the scene happens: an old man in a raincoat, on a pier": "写真の人物と場面の場所を書いてください：桟橋に立つ、レインコートの老人",
+  "The story goes on": "物語は続く",
+  "What happens next? Leave it empty and the script decides.": "次に何が起こりますか？空のままなら脚本が決めます。",
+  "Series": "シリーズ",
+  "Episode {0}": "第{0}話",
+  "Episode {0}, after “{1}”": "第{0}話（「{1}」の続き）",
+  "Start a new story": "新しい物語を始める",
+  "Next episode": "次のエピソード",
+  "The same characters, places and look, in a new script that starts where this one ends": "同じ登場人物・場所・見た目で、この話の終わりから始まる新しい脚本"
 }
