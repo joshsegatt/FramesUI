@@ -392,9 +392,11 @@ export function filmRunner(deps: FilmDeps) {
       return false
     }
     const total = cams.reduce((s, c) => s + (shotCost(c.m!, d.plan.shots[c.i], d) ?? 0), 0)
-    // O teto do filme, antes da pergunta. O processo principal confere de novo em cada pedido.
+    // O teto do filme, antes da pergunta. O processo principal confere de novo em cada pedido, e só ele sabe se este é o mesmo que ficou
+    // sem resposta: aqui a dúvida não barra, senão a pessoa teria de subir o teto para receber o que talvez já pagou.
     try {
-      const now = await window.api.filmCost(d.id)
+      const all = await window.api.filmCost(d.id)
+      const now = { ...all, spent: all.spent - all.doubt }
       if (overCap(now, total)) {
         deps.onError(tr('With these shots the film would cost {0}, over its limit of {1}. Raise the limit in the film panel, or film them on this computer.', usd(now.spent + now.waiting + total), usd(now.cap ?? 0)))
         return false

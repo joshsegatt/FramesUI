@@ -24,7 +24,7 @@ test('teto: o pedido a caminho já conta, e o que passaria não é anotado', () 
     book.setCap('f1', 1)
     book.take('k1', row('a', 0.6), [], live)
     assert.throws(() => book.take('k2', row('b', 0.6), [], live))
-    assert.deepEqual(filmCost(book.read(), 'f1', [], live), { spent: 0, waiting: 0.6, cap: 1 })
+    assert.deepEqual(filmCost(book.read(), 'f1', [], live), { spent: 0, waiting: 0.6, doubt: 0, cap: 1 })
     book.take('k2', row('b', 0.4), [], live) // chega ao teto certinho
     assert.throws(() => book.take('k3', row('c', 0.01), [], live))
     book.take('k4', row('d', 5, 'f2'), [], live) // outro filme, sem teto
@@ -40,7 +40,7 @@ test('custo real no lugar do aceito, recusa devolve, falha sem cobrança vale ze
     book.settle('c', null)
     book.free('k4')
     // e: sem resposta e fora da lista de espera; pode ter sido cobrado, então conta.
-    assert.deepEqual(filmCost(book.read(), 'f1', [], none), { spent: 2.8, waiting: 0, cap: null })
+    assert.deepEqual(filmCost(book.read(), 'f1', [], none), { spent: 2.8, waiting: 0, doubt: 1, cap: null })
   }))
 
 test('o mesmo pedido mandado de novo com a mesma chave conta uma vez', () =>
@@ -68,7 +68,7 @@ test('teto zero não deixa pagar nada; centavos de arredondamento não barram; a
   withBook((book, file) => {
     book.setCap('f1', 0)
     assert.throws(() => book.take('k', row('a', 0.01), [], none))
-    assert.equal(overCap({ spent: 0.1 + 0.2, waiting: 0, cap: 0.3 }, 0), 0)
+    assert.equal(overCap({ spent: 0.1 + 0.2, waiting: 0, doubt: 0, cap: 0.3 }, 0), 0)
     writeFileSync(file, '{ quebrado')
     assert.deepEqual(book.read(), { caps: {}, paid: {} })
     book.setCap('f1', 2)

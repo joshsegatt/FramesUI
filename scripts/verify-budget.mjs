@@ -38,7 +38,7 @@ writeFileSync(path.join(data, 'films', 'custo.json'), JSON.stringify({
 }))
 
 const lists = JSON.parse(readFileSync('test/fixtures/cloud-models.json', 'utf8'))
-const s = { asked: 0, refuse: false, /** @type {Record<string, { status: string, cost?: number }>} */ jobs: {} }
+const s = { asked: 0, refuse: false, drop: false, /** @type {Set<unknown>} */ keys: new Set(), /** @type {Record<string, { status: string, cost?: number }>} */ jobs: {} }
 const server = createServer(async (req, res) => {
   for await (const _ of req);
   const at = new URL(req.url ?? '/', 'http://x').pathname
@@ -49,6 +49,8 @@ const server = createServer(async (req, res) => {
   if (at === '/api/v1/key') return send(200, { data: { limit: 10, limit_remaining: 9, usage_monthly: 1 } })
   if (at === '/api/v1/videos') {
     s.asked++
+    s.keys.add(req.headers['idempotency-key'])
+    if (s.drop) return req.socket.destroy()
     if (s.refuse) return send(402, { error: { code: 402, message: 'no credits' } })
     s.jobs[`v${s.asked}`] = { status: 'in_progress' }
     return send(202, { id: `v${s.asked}`, polling_url: `${base}/api/v1/videos/v${s.asked}`, status: 'pending' })
@@ -158,6 +160,32 @@ try {
   s.refuse = true
   fail((await direct(0)) !== '', 'O pedido recusado deveria dar erro.')
   fail(Math.abs((await js(`window.api.filmCost('custo')`)).spent - 1.45) < 1e-9, 'O pedido recusado entrou na conta.')
+
+  // A internet cai no meio do pedido: ele pode ter sido cobrado, então conta. Tentar de novo o mesmo plano cabe no mesmo teto, com a mesma chave.
+  s.refuse = false
+  s.drop = true
+  await js(`(async () => { const d = (await window.api.films()).find(f => f.id === 'custo'); await window.api.filmSave({ doc: { ...d, id: 'queda', plan: { ...d.plan, title: 'Queda', shots: d.plan.shots.map((x, i) => (i ? { ...x, by: undefined } : x)) }, clips: [null, ...d.frames.slice(1)], orders: undefined, film: undefined } }); await window.api.filmCap('queda', 0.4) })()`)
+  await js('location.reload()')
+  await sleep(1200)
+  await ready()
+  await js(`document.querySelector('[data-studio]').click()`)
+  await waitFor('projetos', `[...document.querySelectorAll('.studio-project')].some(b => /Queda/.test(b.innerText))`, 15)
+  await js(`[...document.querySelectorAll('.studio-project')].find(b => /Queda/.test(b.innerText)).click()`)
+  await waitFor('teto do filme', `document.querySelector('.film-budget input')?.value === '0.4'`, 15)
+  const film = async () => {
+    await click('.desk-next')
+    await waitFor('pergunta do preço', asking, 10)
+    await click('.confirm-box[open] .btn.primary')
+  }
+  s.keys.clear()
+  await film()
+  await waitFor('pedido sem resposta na conta', `window.api.filmCost('queda').then(c => Math.abs(c.doubt - 0.4) < 1e-9)`, 20)
+  await waitFor('botão de volta', `!document.querySelector('.desk-next').disabled`, 20)
+  s.drop = false
+  await film()
+  await waitFor('o mesmo plano a caminho', `window.api.filmCost('queda').then(c => Math.abs(c.waiting - 0.4) < 1e-9 && c.spent === 0)`, 20)
+  fail(s.keys.size === 1, 'O pedido repetido foi com outra chave, e poderia ser cobrado duas vezes.')
+  await js(`window.api.filmDelete({ id: 'queda' })`)
 
   await cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
   for (const lang of Object.keys(LANGS)) {
