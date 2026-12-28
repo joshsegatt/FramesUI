@@ -109,6 +109,8 @@ export async function launch(more = [], after = []) {
     }
     if (!main) throw new Error('A janela do Frames não abriu.')
     const session = await connect(main)
+    // Com outra janela na frente, sair de um campo não avisa a página, e o que se salva ao sair não era salvo.
+    if (!real) await session.cdp('Emulation.setFocusEmulationEnabled', { enabled: true })
     // Linha do tempo de visibilidade da página (oculta = o navegador desenha devagar); lida no diagnóstico de falha.
     await session.js(`(() => {
       const t0 = Date.now()
