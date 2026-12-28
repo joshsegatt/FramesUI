@@ -945,7 +945,7 @@ export function frameText(plan, shot, sheets = false, product = false) {
     gear(plan.set),
     `${end(shot.action)}.`,
     // "Runs to the left" não bastava: em 4 de 10 quadros o Klein virou a pessoa para a direita, e no vídeo ela andava de costas (2026-12-28).
-    goesLeft(shot.action) && !shot.line && !shot.sings ? `${cast.length === 1 ? cast[0].name : 'Whoever or whatever moves'} is seen from the side in left profile: the front of the body and the face point to the left edge of the picture, with empty space ahead on the left.` : '',
+    profileText(shot, cast, !!stageText(plan, shot, cast)),
     needsText(shot.needs),
     stageText(plan, shot, cast),
     place ? settingText(place) : '',
@@ -1040,6 +1040,16 @@ function tightLead(plan, shot, cast, product) {
     ? `${still}, tight close-up portrait of the face of ${cast[0].name}, chin to forehead, the head cut by the top edge and the neck by the bottom edge. The moment: ${end(shot.action)}.`
     : `${still}, tight close-up of the faces of ${cast.map(c => c.name).join(' and ')} side by side, cut at the shoulders. The moment: ${end(shot.action)}.`
 }
+
+/**
+ * Quem vai para a esquerda é desenhado virado para lá, menos quando o plano já diz de onde se vê o corpo: a encenação da luta, por cima do
+ * ombro, de costas, de frente para a câmera, ou quem fala ou canta. O nome só entra quando é ele quem anda: num "a red car races to the
+ * left past Ana", a Ana não anda. @param {Shot} shot @param {Member[]} cast @param {boolean} staged
+ */
+const profileText = (shot, cast, staged) =>
+  staged || shot.line || shot.sings || shot.size === 'over_shoulder' || /\b(?:from behind|camera|(?:his|her|their|its) back)\b/i.test(shot.action) || !goesLeft(shot.action)
+    ? ''
+    : `${cast.length === 1 && shot.action.trim().startsWith(cast[0].name) ? cast[0].name : 'Whoever or whatever moves'} is seen from the side in left profile: the front of the body and the face point to the left edge of the picture, with empty space ahead on the left.`
 
 /** @param {FilmPlan} plan @param {Shot} shot @param {Member[]} cast @param {{ lead: string, place?: Member, sheets: boolean, product: boolean }} o */
 function tightText(plan, shot, cast, { lead, place, sheets, product }) {
