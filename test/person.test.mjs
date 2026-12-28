@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { castText, keepSaved, personPhoto, readDirector, readElement } from '../src/engine/director.mjs'
-import { personPrompt, readPerson } from '../src/engine/person.mjs'
+import { personPrompt, readHead, readPerson } from '../src/engine/person.mjs'
 
 const SEEN = { people: 1, look: 'a retired pilot in his sixties', face: 'square face, gray beard', skin: 'light olive skin', eyes: 'dark brown almond eyes', hair: 'short gray hair', body: 'average build' }
 const PHOTO = 'frames_pessoa_1766900000000_a1b2c3.jpg'
@@ -35,4 +35,13 @@ test('só a foto guardada com autorização entra no filme, e ela segue no eleme
   assert.ok(!('photo' in (readElement({ kind: 'places', name: 'Rua', look: 'a street', photo: PHOTO }).element ?? {})))
   assert.equal(keepSaved(/** @type {any} */ (plan(undefined)), [/** @type {any} */ (saved)]).cast[0].photo, PHOTO)
   assert.ok(castText(ok.cast[0], ok.look).includes('three times side by side'))
+})
+
+test('a cabeça sai da foto sem a roupa, e caixa que não serve é recusada', () => {
+  const photo = { width: 1000, height: 1500 }
+  const c = /** @type {any} */ (readHead('{"head": [300, 100, 700, 400]}', photo))
+  assert.deepEqual(c, { x: 252, y: 105, width: 496, height: 509 })
+  const edge = /** @type {any} */ (readHead('[0, 0, 1000, 700]', photo))
+  assert.deepEqual([edge.x, edge.y, edge.width], [0, 0, 1000])
+  for (const bad of ['', undefined, '{"head": null}', '[700, 100, 300, 400]', '[0, 0, 20, 20]', '[0, 0, 1200, 900]', '[0, 400, 1000, 500]']) assert.equal(readHead(bad, photo), null, String(bad))
 })

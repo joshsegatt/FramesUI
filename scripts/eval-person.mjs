@@ -1,7 +1,8 @@
 // @ts-check
 // A pessoa da foto continua sendo ela na folha e no filme (src/engine/person.mjs)? Doze retratos variados, feitos no Z-Image Turbo (outro modelo
 // que não o dos filmes), ou as fotos de uma pasta, de quem autorizou. Para cada um: o modelo que vê escreve a ficha; a folha sai em duas seeds;
-// e, com cada folha, um plano médio e um fechado do filme. Os quadros saem também com a foto junto da folha (both), para saber se ajuda.
+// e, com cada folha, um plano médio e um fechado do filme. --modes: só com a folha (sheet), com a foto inteira (both) ou com a cabeça
+// recortada dela (face, o padrão). Em 2026-12-28, pessoa e roupa certas nos fechados: sheet 7 e 20 de 24, both 22 e 5 de 24.
 // Quem diz se é a mesma pessoa é quem olha a página em .verify/eval-person/<rodada>. Meta: 85% dos quadros; abaixo de 70%, não entra.
 // Uso: npm run eval:person [-- --photos <pasta>] [--n 12] [--seeds 2]. Precisa do app fechado, do Klein, do modelo que vê e do Z-Image Turbo.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -13,7 +14,7 @@ import { castText, filmSize, frameText, SHEET_SIZE, stillPrompt } from '../src/e
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { cardKinds, imagePrompt, readyTemplate } from '../src/engine/image.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
-import { personPrompt, personSystem, readPerson } from '../src/engine/person.mjs'
+import { HEAD_PROMPT, headSystem, personPrompt, personSystem, readHead, readPerson } from '../src/engine/person.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
 import { pickBrain } from '../src/engine/textmodels.mjs'
 
@@ -24,7 +25,6 @@ const PEOPLE = [
   'a Korean woman in her thirties with a short black bob', 'an Irish man in his twenties with red hair and freckles', 'an Italian woman in her seventies with short white curls',
   'a Mexican man in his fifties with a thick mustache', 'a Turkish man in his thirties with a long nose and a shaved head', 'a French woman in her twenties with a round face and wavy brown hair',
 ]
-const TEMPLATE = 'image_z_image_turbo'
 const home = framesHome()
 const { data, engine: engineDir } = enginePaths(home)
 const settings = existsSync(path.join(data, 'frames-settings.json')) ? JSON.parse(readFileSync(path.join(data, 'frames-settings.json'), 'utf8')) : {}
@@ -33,6 +33,7 @@ const run = path.join('.verify', 'eval-person', new Date().toISOString().slice(0
 mkdirSync(run, { recursive: true })
 const n = Number(arg('--n') ?? PEOPLE.length)
 const folder = arg('--photos')
+const modes = (arg('--modes') ?? 'face').split(',')
 const engine = await startEngine({ log: () => {}, extraArgs: memoryArgs(memoryMode(settings.memory ?? 'auto', vram), settings.gpu ?? '', vram) })
 /** @type {string[]} */
 const made = []
@@ -55,6 +56,8 @@ try {
   let photos
   if (folder) photos = readdirSync(folder).filter(f => /\.(png|jpe?g|webp)$/i.test(f)).slice(0, n).map((f, i) => (copyFileSync(path.join(folder, f), path.join(run, `${i}-photo${path.extname(f)}`)), `${i}-photo${path.extname(f)}`))
   else {
+    // A versão do modelo que este PC tem, como o app escolhe: a compacta nas placas de até 16 GB.
+    const TEMPLATE = (await options(engine.url, 'UNETLoader', 'unet_name')).some((/** @type {string} */ f) => /z_image_turbo_(int8|nvfp4)/.test(f)) ? 'image_z_image_turbo_int8' : 'image_z_image_turbo'
     const file = path.join(engineDir, '.venv', process.platform === 'win32' ? 'Lib' : 'lib/python3.13', 'site-packages', 'comfyui_workflow_templates_json', 'templates', `${TEMPLATE}.json`)
     const template = readyTemplate(TEMPLATE, JSON.parse(readFileSync(file, 'utf8')), (dir, f) => existsSync(path.join(data, 'models', dir, f)), cardKinds(settings.gpu ?? '', vram))
     const info = await (await fetch(`${engine.url}/object_info`)).json()
@@ -84,6 +87,21 @@ try {
     console.log(`${name}: ${JSON.stringify(read) ?? 'unread'} ${read ? '' : answer}`)
     reads.push(read)
   }
+  /** @type {ReturnType<typeof readHead>[]} */
+  const heads = []
+  for (const [i, name] of input.entries()) {
+    const size = imageSize(readFileSync(path.join(run, photos[i])))
+    /** @type {ReturnType<typeof readHead>} */
+    let head = null
+    /** @type {unknown} */
+    let answer
+    for (let tries = 1; tries <= 3 && !head && size; tries++) {
+      await runGraph(engine.url, brainGraph(eyes.name, eyes.type, headSystem, HEAD_PROMPT, { images: [{ file: name, folder: 'input', mp: 1 }], max: 80 }), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
+      head = readHead(answer, size)
+    }
+    console.log(`head ${name}: ${JSON.stringify(head)} ${head ? '' : answer}`)
+    heads.push(head)
+  }
   console.log(`read with ${path.basename(eyes.name)}: ${reads.filter(r => r && r.people === undefined).length}/${reads.length}`)
   const [w, h] = SHEET_SIZE
   const [width, height] = filmSize('9:16')
@@ -106,8 +124,8 @@ try {
       const sheetFile = `${i}-s${seed}-sheet.png`
       const sheet = { image: await draw(stillPrompt({ text: castText(plan.cast[0], plan.look), encoder, seed: seed * 1000 + i, width: w, height: h, refs: [photo] }), sheetFile), width: w, height: h, kind: /** @type {const} */ ('character') }
       const files = [sheetFile]
-      for (const [mode, refs] of /** @type {const} */ ([['sheet', [sheet]], ['both', [sheet, photo]]]))
-        for (const [k, shot] of plan.shots.entries()) {
+      for (const [mode, refs] of /** @type {const} */ ([['sheet', [sheet]], ['both', [sheet, photo]], ['face', heads[i] ? [sheet, { ...photo, crop: heads[i] }] : []]]))
+        for (const [k, shot] of modes.includes(mode) && refs.length ? plan.shots.entries() : []) {
           const to = `${i}-s${seed}-${mode}-${shot.size}.png`
           await draw(stillPrompt({ text: frameText(plan, shot, true), encoder, seed: seed * 100 + k, width, height, refs: [...refs] }), to)
           files.push(to)
