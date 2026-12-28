@@ -506,7 +506,7 @@ export function filmRunner(deps: FilmDeps) {
     const e = await queued(d.id, 'video', tr('Director: film'), async run => {
       const first = deps.history().find(x => x.file === d.clips[0])
       const captions = cut && d.plan.studio === 'drama' && d.cut?.captions !== false && first ? await captionLayers(d.plan, first.width, first.height, d.cut?.captionStyle) : []
-      return window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c), studio: d.plan.studio ?? 'cinema', ...(d.song ? { song: d.song } : {}), ...(cut ? { cut: { plan: d.plan, calm: !!d.cut?.calm, captions } } : {}) })
+      return window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c), studio: d.plan.studio ?? 'cinema', ...(d.song ? { song: d.song } : {}), ...(cut ? { cut: { plan: d.plan, calm: !!d.cut?.calm, captions, ...(d.plan.studio === 'anime' ? { ...(d.cut?.sound ? { sound: d.cut.sound } : {}), music: d.cut?.music !== false, take: d.cut?.take ?? 0 } : {}) } } : {}) })
     })
     if (e) patch(d.id, x => ({ ...x, film: e.file, uncut: cut && e.cuts === undefined }))
     setMaking([mk(d.id, 'film')], false)

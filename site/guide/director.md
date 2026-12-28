@@ -61,7 +61,19 @@ In **Anime** and **Short drama** the film is edited, not only joined. FramesUI m
 | **Exchange of blows** | Up to three blows in a row, each from a side |
 | **Aftermath** | Slow and quiet, with the weight of the blow |
 
-The script picks the moments when your idea is a fight, and you can change them: the shots stay, only the film is assembled again. The sound effects are made by FramesUI, not taken from recordings.
+The script picks the moments when your idea is a fight, and you can change them: the shots stay, only the film is assembled again.
+
+**Sound**, in the film panel, chooses how the anime film is heard:
+
+| Sound | What it does |
+|---|---|
+| **Detailed** | LTX-2.3 watches the film already cut and makes its sound: rain, steps, blows and voices of the fight. Each blow gets an impact of its own. About 7 minutes for 11 seconds of film on an RTX 5070 Ti |
+| **Fast** (the default) | The same idea in 8 steps, with less detail. About 3 minutes for the same film |
+| **Simple** | Short effects made by FramesUI, with no model |
+
+**Music** adds a score made for the film with ACE-Step 1.5, which turns on the biggest blow. A soundtrack you choose takes its place. **Try another sound** makes the sound again in a different way, and the picture stays the same.
+
+Detailed and Fast need a card with 16 GB, a computer with 32 GB of memory, and the models of **Short drama** and of music. The panel shows how much is left to download, and the film uses Simple until then. No recording is used in any of them.
 
 An impact frame is a quick black and white flash, at most one per second. **No flashes** keeps the pause and the shake without it: use it when people sensitive to flashing lights may watch.
 
