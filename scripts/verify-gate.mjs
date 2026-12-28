@@ -1,7 +1,7 @@
 // Prova de que o filme do Cue obedece à conferência, no app real e sem placa: motor de mentira (fake-home.mjs) que desenha e responde como
 // o modelo que vê, e OpenRouter de mentira. Três planos: o 1 passa, o 2 fica sem o motorista em todas as tentativas, e a resposta do 3 não
 // dá para ler. A fala do Cue, a pergunta do preço e a mesa têm de dizer isso; aprovar tira o aviso; sem modelo que vê, nada passa por
-// conferido; mudar o filme inteiro em palavras pergunta antes e volta ao elenco; o roteiro reescrito leva as mudanças de antes; e os 8 idiomas na janela mínima. Uso: npm run verify:gate.
+// conferido; no modo sem perguntas, o Cue para antes de filmar só com defeito grave; mudar o filme inteiro em palavras pergunta antes e volta ao elenco; o roteiro reescrito leva as mudanças de antes; e os 8 idiomas na janela mínima. Uso: npm run verify:gate.
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import path from 'node:path'
@@ -41,7 +41,7 @@ const senses = JSON.stringify({ shots: [{ air: 'water' }, { air: 'normal', vehic
 /** O objeto que volta: o do roteiro escrito aqui, e o do filme pronto. */
 const CHEST = { name: 'chest', look: 'a dark brown old oak chest with wide rusty iron bands' }
 const TAXI = { name: 'taxi', look: 'a small old taxi, faded yellow paint and a black roof' }
-const answers = (/** @type {string} */ sense) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([
+const answers = (/** @type {string} */ sense, driver = 'no', hand = false) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([
   { has: 'You are the props master of a film', say: JSON.stringify({ thing: CHEST.name, kind: 'old oak chest', color: 'dark brown', mark: 'wide rusty iron bands' }) },
   // Só responde se as duas mudanças de antes foram no pedido, na ordem, e a nova por último.
   { has: 'later one wins:\\\\n- deixa todos os planos mais escuros\\\\n- o plano 2: no plano 2 ela entra na chuva\\\\nThe story', say: JSON.stringify({ ...written, title: 'Lembrou' }) },
@@ -49,9 +49,9 @@ const answers = (/** @type {string} */ sense) => writeFileSync(path.join(engine,
   { has: 'todos os planos mais escuros', say: '{"said": "O filme fica bem mais escuro.", "change": {"look": "near-black shadows, one dim lamp", "light": "blinds", "places": {"p1": "a street at night, one street lamp"}}}' },
   { has: 'o filme inteiro mais curto', say: '{"other": true}' },
   { has: SENSE, say: sense },
-  { has: DRIVER.slice(0, 20), say: '{"items": ["no"]}' },
+  { has: DRIVER.slice(0, 20), say: JSON.stringify({ items: [driver] }) },
   { has: HELMET.slice(0, 20), say: 'I am not sure about this picture' },
-  { has: 'You check one picture for drawing mistakes', say: '{"people": 1, "extra_hand": false, "second_weapon": false, "loose_weapon": false}' },
+  { has: 'You check one picture for drawing mistakes', say: JSON.stringify({ people: 1, extra_hand: hand, second_weapon: false, loose_weapon: false }) },
   { has: 'character reference sheets', say: '{"people": [{"name": "Ana", "seen": 1, "hair": "same", "clothes": "same", "person": "same"}]}' },
   { has: 'You compare two pictures from the same film', say: '{"same": true, "why": ""}' },
   { has: 'Ana mergulha', say: JSON.stringify(written) },
@@ -100,7 +100,10 @@ try {
   const js = (/** @type {string} */ code) => app.js(code)
   const waitFor = (/** @type {string} */ what, /** @type {string} */ code, /** @type {number} */ sec) => app.waitFor(what, code, sec)
   const click = (/** @type {string} */ sel) => js(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].pop(); if (!e) throw new Error('Sumiu: ' + ${JSON.stringify(sel)}); if (e.disabled) throw new Error('Desligado: ' + ${JSON.stringify(sel)}); e.click() })()`)
+  // O modo sem perguntas é posto a cada recarga: fechado o app, o disco pode ainda ter o de antes.
+  let auto = false
   const setLang = async (/** @type {string} */ lang) => {
+    await js(`localStorage.setItem('frames-agent-auto', '${auto ? 1 : 0}')`)
     await js(`window.api.setLang(${JSON.stringify(lang)})`)
     await js('location.reload()')
     await sleep(1200)
@@ -181,6 +184,40 @@ try {
   await js(`[...document.querySelectorAll('.desk-panel button')].find(b => /Aprovar/.test(b.innerText || b.ariaLabel || '')).click()`)
   await waitFor('aviso fora depois de aprovar', `!/não foi conferido/.test(document.querySelector('.desk-panel').innerText)`, 5)
 
+  // Sem perguntas: o plano sem motorista segura a filmagem, e o motivo dito é esse; a mão a mais, que está em todos, só avisa. O sim da
+  // pessoa passa por cima.
+  const alone = async () => {
+    app.close()
+    await sleep(3000)
+    start()
+    app = await launch()
+    await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
+    await setLang('pt-BR')
+    await agent()
+    await waitFor('modelos pagos na tela', '!!document.querySelector("[data-go=cast]")', 15)
+    await click('[data-go=cast]')
+  }
+  auto = true
+  answers(senses, 'no', true)
+  await alone()
+  await waitFor('parado no storyboard', `${LAST}.dataset.state === 'ready' && !!document.querySelector('[data-go=board]')`, 120)
+  const halted = String(await js(`${LAST}.innerText`))
+  fail(/Parei antes de filmar\. Estes planos têm um defeito grave: 2\./.test(halted) && /cada um tem um aviso: 1, 3\./.test(halted), `O Cue parou dizendo: ${halted}`)
+  await waitFor('o motivo gravado', `window.api.films().then(l => { const o = l.find(f => f.id === 'laudo').odd; return /driver.*mão/.test(o[1] ?? '') && /mão/.test(o[0] ?? '') && !/driver/.test(o[0]) })`, 10)
+  await sleep(1500)
+  fail(await js(`${LAST}.dataset.state === 'ready' && !document.querySelector('.confirm-box[open]')`), 'O Cue não ficou parado.')
+  await app.shot('247-parou-no-defeito')
+  await click('[data-go=board]')
+  await waitFor('o sim da pessoa filma', `!!document.querySelector('.confirm-box[open]')`, 15)
+  answers(senses, 'yes', true)
+  await alone()
+  await waitFor('sem defeito grave, segue até filmar', `!!document.querySelector('.confirm-box[open]')`, 120)
+  await click('.confirm-box[open] .btn:not(.primary)')
+  await waitFor('de volta ao storyboard', `!document.querySelector('.confirm-box[open]') && ${LAST}.dataset.state === 'ready'`, 15)
+  fail(asked === 0, 'Saiu um pedido pago sem o sim.')
+  auto = false
+  answers(senses)
+
   // Sem modelo que vê: nenhum plano passa por conferido.
   app.close()
   await sleep(3000)
@@ -188,6 +225,7 @@ try {
   see(false)
   app = await launch()
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
+  await setLang('pt-BR')
   const blind = await board()
   fail(/não foram conferidos: 1, 2, 3\./.test(blind), `Sem modelo que vê, o Cue disse: ${blind}`)
   await app.shot('233-laudo-sem-modelo')

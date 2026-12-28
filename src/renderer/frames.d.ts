@@ -607,7 +607,7 @@ export interface FilmDoc {
   odd: (string | null)[]
   clips: (string | null)[]
   /** Os desenhos feitos de cada plano (takesOf em director.mjs). */
-  takes?: { file: string; odd: string | null }[][]
+  takes?: import('../engine/director.mjs').Take[][]
   /** O vídeo de cada plano que saiu do lugar (o arquivo): o plano que continua dele ganha quadro novo. */
   strayed?: (string | null)[]
   /** O pedido pago que cada plano espera (cloud): o vídeo chega depois, até com o app fechado no meio. */
@@ -905,7 +905,7 @@ declare global {
   /** O que cada plano precisa mostrar para ser possível (sense.mjs); null sem modelo ou sem resposta que sirva. */
   directorChange(input: { plan: FilmPlan; piece: FilmPiece; words: string }): Promise<{ said: string; shot?: Partial<FilmShot>; member?: Partial<Pick<FilmMember, 'look' | 'traits'>>; film?: FilmChange; ask?: undefined; other?: undefined } | { ask: string; said?: undefined; shot?: undefined; member?: undefined; film?: undefined; other?: undefined } | { other: true; ask?: undefined; said?: undefined; shot?: undefined; member?: undefined; film?: undefined }>
   directorSense(input: { plan: FilmPlan }): Promise<{ needs: string[][] | null; thing?: FilmPlan['thing'] } | null>
-  directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; end?: boolean; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean; sense?: boolean; faults: number; unsure: boolean; flaws: ('people' | 'hand' | 'weapon' | 'loose')[] } | null>
+  directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; end?: boolean; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean; sense?: boolean; faults: number; grave: boolean; unsure: boolean; flaws: ('people' | 'hand' | 'weapon' | 'loose')[] } | null>
   directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; end?: string; song?: FilmSong | null; seed?: number }): Promise<Entry>
   directorFilm(run: string, input: { film: string; title: string; clips: string[]; studio?: StudioKind; song?: FilmSong | null; cut?: { plan: FilmPlan; calm?: boolean; sound?: FilmSoundWay; music?: boolean; take?: number; captions?: CaptionLayer[] } }): Promise<Entry>
   /** Filma um plano num modelo pago; volta quando o pedido foi aceito. cost: o preço que a pessoa viu, o teto. */

@@ -515,7 +515,8 @@ export const strayedBefore = (doc, i) => i > 0 && !!doc.clips[i - 1] && doc.stra
 /**
  * Os desenhos já feitos de cada plano, com o aviso de cada um: a pessoa troca o quadro por outro deles. Os grupos não têm número de
  * plano: o de um plano é o que contém o quadro dele, então mover, duplicar ou apagar planos não precisa mexer aqui.
- * @typedef {{ file: string, odd: string | null }} Take
+ * grave: o aviso muda quem está na cena, onde ela é ou o que precisa aparecer (graveShots).
+ * @typedef {{ file: string, odd: string | null, grave?: boolean }} Take
  */
 /** Desenhos por plano numa rodada (os que passam na conferência param antes) e guardados no filme. */
 export const TAKE_TRIES = 4
@@ -649,6 +650,12 @@ export function verdictOf(doc, i) {
   if (doc.odd[i] && (!passed || (!!clip && doc.odd[i] !== frameOdd(doc, i)))) return 'bad'
   return [clip, passed ? null : frame].some(f => f && doc.unseen?.includes(f)) ? 'unseen' : null
 }
+/**
+ * Os planos por filmar com defeito grave no quadro: o Cue para neles antes de filmar, mesmo no modo sem perguntas, porque filmar é o que
+ * mais demora. Mão, arma, cabelo e roupa só avisam, e o quadro que ninguém conferiu também: não conferir não é achar defeito.
+ * @param {Marked & { odd: (string | null)[], takes?: Take[][], unseen?: string[] }} doc @returns {number[]}
+ */
+export const graveShots = doc => doc.frames.flatMap((f, i) => ((!doc.clips[i] || clipDue(doc, i)) && verdictOf(doc, i) === 'bad' && takesOf(doc, i).some(t => t.file === f && t.grave) ? [i] : []))
 /** Escolhido pela pessoa entre os já feitos: vale, mesmo recusado antes ou de uma folha de antes. @template {Marked} D @param {D} doc @param {number} i @returns {D} */
 const chosen = (doc, i) => (clipDue(doc, i) ? { ...doc, marks: marking(doc, [doc.frames[i], doc.clips[i]], null) } : doc)
 /**
@@ -1533,7 +1540,8 @@ export const checkShotPrompt = (plan, shot) => {
 /**
  * A resposta da conferência, ou null fora do formato (o quadro fica como está). Quem decide é o app, item a item: perguntado só se
  * estava "ok", o modelo reprovava 16 de 17 quadros certos por pose, expressão ou enquadramento (eval:director --only gold, 2026-12-23).
- * @param {unknown} answer @param {ShotSize} [size] num detalhe a pessoa pode não aparecer @returns {{ ok: boolean, why: string } | null}
+ * @param {unknown} answer @param {ShotSize} [size] num detalhe a pessoa pode não aparecer
+ * @returns {{ ok: boolean, why: string, grave?: boolean } | null} grave: a pessoa é outra, falta ou aparece repetida
  */
 export function readShotCheck(answer, size) {
   const raw = firstObject(String(answer ?? '').replace(/<think>[\s\S]*?<\/think>/g, ''))
@@ -1543,16 +1551,18 @@ export function readShotCheck(answer, size) {
     if (!Array.isArray(j?.people) || !j.people.length) return null
     /** @type {string[]} */
     const bad = []
+    let grave = false
     for (const p of j.people) {
       const name = String(p?.name ?? '').slice(0, 40)
       const seen = Number(p?.seen)
       if (seen > 1) bad.push(`${name}: appears ${seen} times`)
       else if (seen === 0 && size !== 'extreme_close') bad.push(`${name}: not in the picture`)
       else for (const k of ['hair', 'clothes', 'person']) if (p?.[k] === 'different') bad.push(`${name}: ${k === 'person' ? 'another person' : `other ${k}`}`)
+      grave ||= seen > 1 || (seen === 0 && size !== 'extreme_close') || p?.person === 'different'
     }
     if (j.broken === true) bad.push('deformed hand or limb')
     const why = typeof j.why === 'string' ? j.why.replace(/\s+/g, ' ').trim() : ''
-    return { ok: !bad.length, why: bad.length ? `${bad.join('; ')}${why ? ` (${why})` : ''}`.slice(0, 160) : '' }
+    return { ok: !bad.length, why: bad.length ? `${bad.join('; ')}${why ? ` (${why})` : ''}`.slice(0, 160) : '', ...(grave ? { grave } : {}) }
   } catch {
     return null
   }
