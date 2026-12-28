@@ -34,6 +34,7 @@ const isGesture = action => (action.match(/\p{L}{4,}/gu) ?? []).length <= 6
 /**
  * O que o episódio novo repete do anterior, dito ao modelo para ele escrever de novo. again: ele já ouviu isto uma vez. O modelo responde
  * sempre igual ao mesmo pedido, então repetir a frase trazia de volta o mesmo roteiro (2 de 2, 2026-12-28).
+ * O momento é citado pelo resumo, no idioma da pessoa: citada a ação, ele a copiava.
  * @param {FilmPlan} plan @param {FilmPlan} before @param {boolean} [again]
  */
 export const retold = (plan, before, again = false) =>
@@ -41,9 +42,10 @@ export const retold = (plan, before, again = false) =>
     const said = s.line?.text.toLowerCase()
     const same = before.shots.find(x => (said ? x.line?.text.toLowerCase() === said : false) || (sameAction(x.action, s.action) && !(said && isGesture(s.action))))
     if (!same) return []
+    const moment = JSON.stringify(same.beat || same.action)
     return again
-      ? [`Shot ${i + 1} is still the old moment (${JSON.stringify(same.action)}). Throw that shot away: in its place, hours later, someone does something else, with other words.`]
-      : [`Shot ${i + 1} repeats a moment of the last episode (${JSON.stringify(same.action)}): write what happens after it.`]
+      ? [`Shot ${i + 1} is still the old moment (${moment}). Throw that shot away: in its place, hours later, someone does something else, with other words.`]
+      : [`Shot ${i + 1} repeats a moment of the last episode (${moment}): write what happens after it.`]
   })
 
 /** O roteiro novo com o que não pode mudar de um episódio para o outro. @param {FilmPlan} plan @param {FilmPlan} before @returns {FilmPlan} */

@@ -59,6 +59,12 @@ test('o que o episódio novo repete volta ao modelo com o plano e o momento', ()
   assert.equal(retold({ ...before, shots: [told, shot({ action: 'Rui comes in', line: before.shots[1].line })] }, last).length, 2, 'a ação e a fala')
   assert.match(retold(last, last)[0], /^Shot 1 repeats a moment of the last episode/)
   assert.notEqual(retold(last, last, true)[0], retold(last, last)[0], 'a segunda vez é dita de outro jeito: o mesmo pedido traria a mesma resposta')
+  assert.doesNotMatch([...retold(last, last), ...retold(last, last, true)].join(' '), /yellow envelope/, 'a ação citada era copiada')
+  // Os dois casos reais: a cena muda repetida palavra por palavra ganha uma fala e continua repetida; o gesto com outra fala é outro momento.
+  const real = (/** @type {any} */ was, /** @type {any} */ now) => retold({ ...before, shots: [shot(now)] }, { ...before, shots: [shot(was)] }).length
+  const door = 'Mateo stands in the hallway, staring at the closed wooden door, his hand trembling as he reaches for the handle'
+  assert.equal(real({ action: door }, { action: door, line: { who: 'c1', text: 'Lucía, abre la puerta.' } }), 1)
+  assert.equal(real({ action: 'Helena looks up sharply, her expression hardening', line: { who: 'c1', text: 'Você está me traindo?' } }, { action: 'Helena looks up sharply, her expression hardening as she speaks', line: { who: 'c1', text: 'Você quer comprar meu silêncio?' } }), 0)
   // Um gesto curto volta com outra fala, e é outro momento; a mesma cena inteira com outra fala, não.
   const gesture = shot({ action: 'Helena looks up sharply, her expression hardening', line: { who: 'c1', text: 'Quem é você?' } })
   const old = { ...before, shots: [gesture, { ...told, line: { who: 'c1', text: 'Enfim.' } }] }
