@@ -4,7 +4,7 @@
 // funções de film.ts), e o roteiro é o do Studio (director.mjs). Fica fora das regras do planejador (agent.mjs) de propósito: mexer nelas
 // já baixou o acerto de 98% para 95%.
 import { firstObject } from './agent.mjs'
-import { continues, frameDue, MAX_FILM, MIN_FILM } from './director.mjs'
+import { continues, filmRoof, frameDue, MIN_FILM } from './director.mjs'
 import { wrongTongue } from './studios.mjs'
 
 /** Os studios que a conversa conduz do começo ao fim. O Anúncio parte de uma foto e o Clipe de uma música: esses começam no Studio. */
@@ -98,12 +98,13 @@ export function readFilmStart(answer, { sure = false, talked = false } = {}) {
     const options = [...new Set((Array.isArray(q?.options) ? q.options : []).map((/** @type {unknown} */ o) => line(o, 80)).filter(Boolean))].slice(0, MAX_OPTIONS)
     return ask && options.length >= 2 ? [{ ask, options: /** @type {string[]} */ (options) }] : []
   })
+  const kind = CHAT_STUDIOS.find(k => k === d.kind) ?? 'cinema'
   return {
     film: true,
-    kind: CHAT_STUDIOS.find(k => k === d.kind) ?? 'cinema',
+    kind,
     format: d.format === '16:9' ? '16:9' : '9:16',
-    seconds: said ? Math.min(MAX_FILM, Math.max(MIN_FILM, said)) : DEFAULT_SECONDS,
-    long: said > MAX_FILM,
+    seconds: said ? Math.min(filmRoof(kind), Math.max(MIN_FILM, said)) : DEFAULT_SECONDS,
+    long: said > filmRoof(kind),
     about: talked ? line(d.about, 300) : '',
     questions: questions.slice(0, MAX_QUESTIONS),
   }
@@ -130,8 +131,10 @@ export function changedIdea(idea, plan, change, asked = []) {
   const want = `The person read the script and asks for this change: ${line(change, 500)}\nWrite the whole script again with that change; keep everything else of the story as it was.`
   const was = `The story of the script so far: ${line(plan.logline, 200)} ${plan.shots.map((s, i) => `${i + 1}. ${line(s.beat || s.action, 80)}`).join(' ')}`
   const head = 'Changes the person already asked for. Keep every one of them, in the characters, the look and the shots; when two disagree, the later one wins:'
+  // A história de mais de 8 planos ganha o espaço dela: senão as mudanças de antes não cabiam mais.
+  const most = 1990 + Math.max(0, plan.shots.length - 8) * 84
   // Pelo menos 300 letras ficam para a ideia do começo.
-  let room = 1990 - want.length - was.length - head.length - Math.min(idea.length, 300)
+  let room = most - want.length - was.length - head.length - Math.min(idea.length, 300)
   /** @type {string[]} */
   const kept = []
   for (const a of [...asked].reverse()) {
@@ -141,7 +144,7 @@ export function changedIdea(idea, plan, change, asked = []) {
     kept.unshift(said)
   }
   const told = kept.length ? [head, ...kept].join('\n') : ''
-  return [idea.slice(0, Math.max(0, 1985 - want.length - was.length - told.length)), told, was, want].filter(Boolean).join('\n')
+  return [idea.slice(0, Math.max(0, most - 5 - want.length - was.length - told.length)), told, was, want].filter(Boolean).join('\n')
 }
 
 /** A mudança fala de câmera, de luz ou da cor e do estilo da imagem? Então o set escolhido antes não vale mais: o pedido novo vence. */

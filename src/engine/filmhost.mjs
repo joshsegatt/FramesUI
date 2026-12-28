@@ -9,7 +9,7 @@ import path from 'node:path'
 import { getLang, inEnglish } from '../i18n.mjs'
 import { anyObject, bool, int, obj, oneOf, str } from './actions.mjs'
 import { REPLY_LANGS } from './agent.mjs'
-import { clipDue, continues, directorPrompt, directorSystem, FILM_FORMATS, filmsHere, filmStep, frameWaits, MAX_FILM, MIN_FILM, readDirector, reviewOf, verdictOf } from './director.mjs'
+import { clipDue, continues, directorPrompt, directorSystem, FILM_FORMATS, filmRoof, filmsHere, filmStep, frameWaits, MAX_FILM, MIN_FILM, readDirector, reviewOf, verdictOf } from './director.mjs'
 import { CHAT_STUDIOS } from './filmchat.mjs'
 import { writeWhole } from './history.mjs'
 import { isFight } from './studios.mjs'
@@ -109,11 +109,18 @@ export function filmHost({ filmsDir, filmFile, readHistory, send, writeLog, acti
   }
   const ask = { studio: oneOf([...CHAT_STUDIOS]), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), idea: str(2000) }
 
-  action('frames:film-rules', { name: 'film.rules', description: 'How to write the script of a Studio film: the fields, the limits and an example.', risk: 'read', input: obj(ask, ['idea']) }, ({ idea, studio = 'cinema', format = '9:16', seconds = 15 }) =>
-    `${directorSystem({ lang: REPLY_LANGS[getLang()] ?? 'English', studio, fight: studio === 'anime' && isFight(idea) })}\n\n${directorPrompt(idea, format, seconds)}\n\nPass that JSON object as "plan" to film_write, with the same idea, studio, format and seconds.`,
-  )
+  /** @param {string} studio @param {number} seconds */
+  const fits = (studio, seconds) => {
+    if (seconds > filmRoof(studio)) throw new Error(`A ${studio} film has at most ${filmRoof(studio)} seconds.`)
+  }
+
+  action('frames:film-rules', { name: 'film.rules', description: 'How to write the script of a Studio film: the fields, the limits and an example.', risk: 'read', input: obj(ask, ['idea']) }, ({ idea, studio = 'cinema', format = '9:16', seconds = 15 }) => {
+    fits(studio, seconds)
+    return `${directorSystem({ lang: REPLY_LANGS[getLang()] ?? 'English', studio, fight: studio === 'anime' && isFight(idea) })}\n\n${directorPrompt(idea, format, seconds)}\n\nPass that JSON object as "plan" to film_write, with the same idea, studio, format and seconds.`
+  })
 
   action('frames:film-write', { name: 'film.write', description: 'Save a script you wrote as a new film in the Studio.', risk: 'create', input: obj({ ...ask, plan: anyObject }, ['idea', 'plan']) }, ({ idea, studio = 'cinema', format = '9:16', seconds = 15, plan: raw }) => {
+    fits(studio, seconds)
     // Quem filma é escolha da pessoa: um plano nunca chega daqui com um modelo pago.
     const shots = Array.isArray(raw.shots) ? raw.shots.map((/** @type {any} */ s) => (s && typeof s === 'object' ? { ...s, by: undefined } : s)) : raw.shots
     const got = readDirector(JSON.stringify({ ...raw, shots }), { seconds, studio, fight: studio === 'anime' && isFight(idea) })

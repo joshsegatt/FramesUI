@@ -205,8 +205,11 @@ test('mesa: duplicar põe a cópia sem nada feito logo depois, e quem continuava
   assert.deepEqual(r.frames, ['f0', null, null, 'f2', 'f3'], 'b continuava de a; agora continua da cópia e perde o quadro')
   assert.deepEqual(r.clips, ['v0', null, null, 'v2', 'v3'])
   let full = desk()
-  for (let k = 0; k < 10; k++) full = duplicateShot(full, 0)
-  assert.equal(full.plan.shots.length, MAX_SHOTS)
+  for (let k = 0; k < 20; k++) full = duplicateShot(full, 0)
+  assert.equal(full.plan.shots.length, 8)
+  full = { ...full, plan: { ...full.plan, studio: 'drama' } }
+  for (let k = 0; k < 20; k++) full = duplicateShot(full, 0)
+  assert.equal(full.plan.shots.length, MAX_SHOTS, 'o episódio do Drama curto')
 })
 
 test('mesa: tirar um plano deixa pelo menos 2, e o que continuava nele vira corte', () => {
@@ -656,4 +659,15 @@ test('versões: mudar um plano guarda também os que continuam dele, que perdem 
   const back = pickVersion(refilmed, 0, 1)
   assert.deepEqual(back.clips, ['va', null, null, 'vd'])
   assert.ok(versionsOf(back, 1).some(v => v.clip === 'vb2') && versionsOf(back, 1).some(v => v.clip === 'vb'))
+})
+
+test('episódio de 60 s: só no Drama curto, com até 16 planos; os outros pedidos ficam iguais', () => {
+  assert.match(directorPrompt('x', '9:16', 60), /about 60 seconds in total, in about 16 shots/)
+  assert.match(directorPrompt('x', '9:16', 60), /longer episode/)
+  assert.match(directorPrompt('x', '9:16', 30), /about 30 seconds in total, in about 8 shots/)
+  assert.doesNotMatch(directorPrompt('x', '9:16', 30), /longer episode/)
+  const look = (/** @type {string} */ s) => `${s}, seen from the front, with every detail that must stay the same in the whole film`
+  const raw = (/** @type {number} */ n) => JSON.stringify({ title: 'T', logline: 'L', genre: 'drama', look: look('soft film'), cast: [], places: [{ id: 'p1', name: 'Rua', look: look('a wet street at night') }], shots: Array.from({ length: n }, (_, i) => ({ seconds: 4, size: 'wide', camera: 'static', place: 'p1', cast: [], action: `car number ${i} splashes through the puddle and hits the wall`, beat: 'b', after: 'cut' })) })
+  const count = (/** @type {any} */ studio) => /** @type {any} */ (readDirector(raw(20), { studio, seconds: 0 })).plan?.shots.length
+  assert.deepEqual([count('drama'), count('cinema')], [16, 8])
 })
