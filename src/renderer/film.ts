@@ -381,7 +381,7 @@ export function filmRunner(deps: FilmDeps) {
     try {
       const pictures = await cloudPictures(d, i, frame, m)
       await window.api.directorCloud({ film: d.id, plan: d.plan, format: d.format, shot: i, order, sheets: d.sheets, ...(d.product ? { product: d.product } : {}), pictures, cost: shotCost(m, d.plan.shots[i], d) ?? 0 })
-      patch(d.id, x => ({ ...x, orders: setAt(x.orders ?? x.clips.map(() => null), i, order), odd: setAt(x.odd, i, null) }))
+      patch(d.id, x => ({ ...x, orders: setAt(x.orders ?? x.clips.map(() => null), i, order), odd: setAt(x.odd, i, frameOdd(x, i)) }))
       return true
     } catch (err) {
       deps.onError(message(err))
