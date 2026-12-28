@@ -6,6 +6,7 @@
 // pronto dá essa tarefa a um modelo de texto de 27B, 42 s por plano e às vezes com JSON quebrado; aqui ela sai direto do roteiro.
 // Com guia 1 o pedido negativo não é usado: vai vazio.
 import { describe, filmSize } from './director.mjs'
+import { goesLeft } from './sense.mjs'
 import { setText } from './set.mjs'
 /** @typedef {import('./director.mjs').FilmPlan} FilmPlan */
 /** @typedef {import('./director.mjs').Shot} Shot */
@@ -68,7 +69,9 @@ export function cinemaCaption(plan, shot) {
   const tight = shot.size === 'close' || shot.size === 'extreme_close'
   const set = setText(plan.set)
   const style = clean(plan.look)
-  const happens = `${clean(shot.action)}. ${cast.length ? 'The movement is natural and continuous, with real weight, breathing and small changes in the face. ' : ''}${tight ? '' : 'The place stays the same. '}${(peak ? FAST : CAMERA)[shot.camera]}`
+  const left = shot.camera === 'tracking' && goesLeft(shot.action)
+  const camera = left ? (peak ? 'The camera races to the left along with the subject.' : 'The camera travels to the left with the subject and keeps the same distance.') : (peak ? FAST : CAMERA)[shot.camera]
+  const happens = `${clean(shot.action)}. ${cast.length ? 'The movement is natural and continuous, with real weight, breathing and small changes in the face. ' : ''}${tight ? '' : 'The place stays the same. '}${camera}`
   // Começo, auge e depois, cada um no seu tempo (2026-12-25, mesmos quadros e seeds): numa frase só o modelo fazia um movimento morno do
   // primeiro ao último quadro.
   const at = (/** @type {number} */ part) => Math.round(shot.seconds * part * 10) / 10
@@ -93,7 +96,7 @@ export function cinemaCaption(plan, shot) {
       event_index,
       time_range_sec: time,
       event_description,
-      camera_motion: [{ time_range_sec: time, camera_motion: TAGS[shot.camera] }],
+      camera_motion: [{ time_range_sec: time, camera_motion: left ? ['track_left'] : TAGS[shot.camera] }],
       contained_actions: cast.length ? [{ time_range_sec: time, action: `${id(0)} ${action}.` }] : [],
     })),
     quality: { video_quality: `Sharp, detailed and stable. ${style}.`, text_logos_overlays: null, artifacts: null },

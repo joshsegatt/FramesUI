@@ -16,7 +16,7 @@ import { referencePrompt } from './reference.mjs'
 import { exampleFor, extraFields, FIGHT_RULES, fitShots, lineSeconds, spokenLang, songAt, studioKind, studioOf, STUDIO_LOOKS, wrongTongue } from './studios.mjs'
 import { ANGLE_KEYS, ANGLES, EYE_FEELS, FEEL_KEYS, FEELS, isFeel, readSet, setText, TEMPOS } from './set.mjs'
 import { isFx } from './montage.mjs'
-import { addsPeople, cleanNeeds, coversMouth, needsText } from './sense.mjs'
+import { addsPeople, cleanNeeds, coversMouth, goesLeft, isGoer, needsText } from './sense.mjs'
 import { VIDEO_SIZES } from './video.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
@@ -595,6 +595,17 @@ export const clipDue = (doc, i) => ['no', 'old'].includes(doc.marks?.[doc.clips[
 export const frameWaits = (doc, i) => (continues(doc.plan, i) ? frameWaits(doc, i - 1) : frameDue(doc, i))
 /** A marca do plano como a tela mostra: a do vídeo, ou a do quadro enquanto não há vídeo. @param {Marked} doc @param {number} i @returns {'ok' | 'no' | 'old' | null} */
 export const reviewOf = (doc, i) => doc.marks?.[doc.clips[i] ?? doc.frames[i] ?? ''] ?? (doc.marks?.[doc.frames[i] ?? ''] === 'old' ? 'old' : null)
+/**
+ * Em que etapa o filme está (o recusado e o velho contam como por fazer): 0 elenco, 1 storyboard, 2 vídeos, 3 montagem; film: já montado.
+ * @param {Marked & { plan: { cast: { id: string }[], places: { id: string }[], shots: { after: string }[] }, sheets: Record<string, string>, film?: string }} doc
+ * @param {(file: string | null | undefined) => boolean} has o arquivo ainda existe
+ */
+export function filmStep(doc, has) {
+  const cast = [...doc.plan.cast, ...doc.plan.places].every(m => has(doc.sheets[m.id]))
+  const frames = doc.plan.shots.every((_, i) => continues(doc.plan, i) || (has(doc.frames[i]) && !frameDue(doc, i)))
+  const clips = doc.clips.every((c, i) => has(c) && !clipDue(doc, i))
+  return { cast, frames, clips, film: has(doc.film), step: !cast ? 0 : !frames ? 1 : !clips ? 2 : 3 }
+}
 /** Aprova, recusa ou tira a marca. Aprovar um plano velho é ficar com ele. @template {Marked} D @param {D} doc @param {number} i @param {'ok' | 'no' | null} to @returns {D} */
 export function markShot(doc, i, to) {
   const kept = to === 'ok' && frameDue(doc, i) ? { ...doc, marks: marking(doc, [doc.frames[i]], null) } : doc
@@ -964,6 +975,8 @@ export function frameText(plan, shot, sheets = false, product = false) {
     // Logo no começo: depois da ficha inteira do personagem, o Klein quase não lia a câmera e a luz (medido em 2026-12-23).
     gear(plan.set),
     `${end(shot.action)}.`,
+    // "Runs to the left" não bastava: em 4 de 10 quadros o Klein virou a pessoa para a direita, e no vídeo ela andava de costas (2026-12-28).
+    profileText(shot, cast, !!stageText(plan, shot, cast)),
     needsText(shot.needs),
     stageText(plan, shot, cast),
     place ? settingText(place) : '',
@@ -1058,6 +1071,16 @@ function tightLead(plan, shot, cast, product) {
     ? `${still}, tight close-up portrait of the face of ${cast[0].name}, chin to forehead, the head cut by the top edge and the neck by the bottom edge. The moment: ${end(shot.action)}.`
     : `${still}, tight close-up of the faces of ${cast.map(c => c.name).join(' and ')} side by side, cut at the shoulders. The moment: ${end(shot.action)}.`
 }
+
+/**
+ * Quem vai para a esquerda é desenhado virado para lá, menos quando o plano já diz de onde se vê o corpo: a encenação da luta, por cima do
+ * ombro, de costas, de frente para a câmera, ou quem fala ou canta. O nome só entra quando é ele quem anda: num "a red car races to the
+ * left past Ana", a Ana não anda. @param {Shot} shot @param {Member[]} cast @param {boolean} staged
+ */
+const profileText = (shot, cast, staged) =>
+  staged || shot.line || shot.sings || shot.size === 'over_shoulder' || /\b(?:from behind|camera|(?:his|her|their|its) back)\b/i.test(shot.action) || !goesLeft(shot.action)
+    ? ''
+    : `${cast.length === 1 && isGoer(shot.action, cast[0].name) ? cast[0].name : 'Whoever or whatever moves'} is seen from the side in left profile: the front of the body and the face point to the left edge of the picture, with empty space ahead on the left.`
 
 /** @param {FilmPlan} plan @param {Shot} shot @param {Member[]} cast @param {{ lead: string, place?: Member, sheets: boolean, product: boolean }} o */
 function tightText(plan, shot, cast, { lead, place, sheets, product }) {

@@ -1,13 +1,14 @@
 // Prova do FramesUI MCP no app real: liga em Ajustes, roda a ponte do jeito que o trecho de Ajustes manda (o executável em modo
 // Node), gera uma imagem como agente (aparece na fila da janela e entra no histórico), olha o resultado, pede um download e a
 // pessoa nega no cartão, tenta arquivo fora do histórico e ligação com token errado, e desliga. Uso: npm run verify:mcp
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { openLink, pipeName } from '../src/mcp/link.mjs'
 import { launch, sleep } from './cdp.mjs'
+import { client } from './mcp-client.mjs'
 
 /** Texto da área de transferência do Windows, sem a quebra de linha que o PowerShell põe no fim. */
 const readClipboard = () => execFileSync('powershell', ['-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Clipboard -Raw'], { encoding: 'utf8' }).replace(/\r?\n$/, '')
@@ -24,44 +25,6 @@ const settingsBefore = existsSync(settingsFile) ? JSON.parse(readFileSync(settin
 /** @param {boolean} ok @param {string} text */
 const fail = (ok, text) => {
   if (!ok) throw new Error(text)
-}
-
-/** Cliente MCP mínimo por stdio, como um agente. */
-function client(command, args, env) {
-  const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } })
-  let buffer = ''
-  let stderr = ''
-  let id = 0
-  const pending = new Map()
-  child.stdout.on('data', chunk => {
-    buffer += chunk
-    let end
-    while ((end = buffer.indexOf('\n')) >= 0) {
-      const msg = JSON.parse(buffer.slice(0, end))
-      buffer = buffer.slice(end + 1)
-      pending.get(msg.id)?.(msg)
-      pending.delete(msg.id)
-    }
-  })
-  child.stderr.on('data', d => (stderr += d))
-  /** @param {string} method @param {unknown} [params] @param {number} [seconds] */
-  const ask = (method, params, seconds = 60) =>
-    new Promise((resolve, reject) => {
-      const n = ++id
-      const timer = setTimeout(() => reject(new Error(`Sem resposta a ${method} em ${seconds}s. stderr: ${stderr}`)), seconds * 1000)
-      pending.set(n, msg => {
-        clearTimeout(timer)
-        resolve(msg)
-      })
-      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: n, method, ...(params ? { params } : {}) })}\n`)
-    })
-  /** @param {string} name @param {unknown} args @param {number} [seconds] */
-  const tool = async (name, args = {}, seconds) => {
-    const reply = await ask('tools/call', { name, arguments: args }, seconds)
-    if (reply.error) throw new Error(`${name}: ${reply.error.message}`)
-    return reply.result
-  }
-  return { ask, tool, notify: (method) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method })}\n`), close: () => child.stdin.end(), child }
 }
 
 let app
