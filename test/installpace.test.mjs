@@ -109,22 +109,31 @@ test('disco: conta só o que apareceu depois de começar, sem voltar quando a pa
   /** @type {number[]} */
   const seen = []
   let stop = () => {}
+  // Espera pelo valor, com limite, em vez de um tempo fixo: em computador
+  // ocupado 90 ms passam sem o contador rodar, sem nada estar errado. Se o
+  // limite acabar, a conferência seguinte falha mostrando o que veio.
+  /** @param {() => boolean} ok */
+  const until = async ok => {
+    for (let i = 0; i < 250 && !ok(); i++) await new Promise(r => setTimeout(r, 20))
+  }
   try {
     mkdirSync(path.join(cache, 'archive-v0', 'antigo'), { recursive: true })
     writeFileSync(path.join(cache, 'archive-v0', 'antigo', 'x'), Buffer.alloc(900_000))
     stop = watchDisk(cache, 1_000_000, part => seen.push(part), 20)
-    await new Promise(r => setTimeout(r, 90))
+    await until(() => seen.length > 1)
     assert.ok(seen.length > 1 && seen.every(p => p === 0), 'o cache antigo não é andamento')
     mkdirSync(path.join(cache, '.tmpAb1', 'torch'), { recursive: true })
     writeFileSync(path.join(cache, '.tmpAb1', 'torch', 'c.dll'), Buffer.alloc(400_000))
-    await new Promise(r => setTimeout(r, 90))
+    await until(() => seen.at(-1) === 0.4)
     assert.equal(seen.at(-1), 0.4)
     rmSync(path.join(cache, '.tmpAb1'), { recursive: true })
+    // Aqui o valor não pode mudar: não há o que esperar, só dar um tempo
+    // curto para ele mudar se fosse mudar.
     await new Promise(r => setTimeout(r, 90))
     assert.equal(seen.at(-1), 0.4)
     mkdirSync(path.join(cache, 'archive-v0', 'novo'))
     writeFileSync(path.join(cache, 'archive-v0', 'novo', 'c.dll'), Buffer.alloc(3_000_000))
-    await new Promise(r => setTimeout(r, 90))
+    await until(() => seen.at(-1) === 1)
     assert.equal(seen.at(-1), 1, 'mais que o esperado não passa do inteiro')
   } finally {
     stop()
