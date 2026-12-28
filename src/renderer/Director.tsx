@@ -28,6 +28,7 @@ import {
   XIcon,
   PlayIcon,
   AtIcon,
+  BookOpenTextIcon,
 } from '@phosphor-icons/react'
 import { Studio, STUDIOS, type StudioKey, StudioBanner } from './Studio'
 import type { Run } from './queue'
@@ -35,10 +36,11 @@ import { CAMERAS, clipDue, continues, dropShot, editKept, frameDue, reviewOf, du
 import { TEMPO_KEYS } from '../engine/set.mjs'
 import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, TEMPO_NAMES, useCrew } from './StudioSet'
 import { lineSeconds, songAt, studioOf } from '../engine/studios.mjs'
+import { STORIES, storySeconds, storyText } from '../engine/stories.mjs'
 import { ProductChip, SongChip, StudioNeeds, type Product } from './StudioExtras'
 import { useFromTop } from './scroll'
 import { filmRunner, filmStep, mk, newSeed, patch, setAt, setWork, shelf, subscribe, watchOrders, workNow, type Waits } from './film'
-import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
+import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { Camera, FilmSet, Tempo, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmShot, FilmSong, ShotSize, Trait } from './frames.d.ts'
 import { confirmDelete } from './Confirm'
@@ -141,7 +143,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const ideaBox = useRef<HTMLTextAreaElement>(null)
   // O look escolhido na ideia ("auto": o do roteiro), o seletor aberto e a estreia do filme pronto.
   const [look, setLook] = useState<LookKey | 'auto'>('auto')
-  const [picker, setPicker] = useState<null | 'look' | 'restyle' | 'size' | 'camera'>(null)
+  const [picker, setPicker] = useState<null | 'story' | 'look' | 'restyle' | 'size' | 'camera'>(null)
   const premiere = useRef<HTMLDialogElement>(null)
   // O ritmo do corte e o set (câmera, lente e luz) do próximo filme; os modelos pagos que filmam no formato do filme aberto.
   const [tempo, setTempo] = useState<Tempo>('auto')
@@ -263,6 +265,9 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   /** O que falta escolher antes do roteiro: o Anúncio parte da foto, o Clipe da música. */
   const lacks = kind === 'ad' && !product ? tr('Choose the photo of the product first.') : kind === 'clip' && !song ? tr('Choose the song first.') : ''
 
+  /** A história pronta que está no campo, sem nenhuma mudança: só ela é trocada sem perguntar e acompanha a duração. */
+  const story = kind === 'drama' ? STORIES.find(s => storyText(s, seconds) === idea) : undefined
+
   const elementPic = (e: FilmElement) => (e.sheet && known.has(e.sheet) ? `frames://output/${encodeURIComponent(e.sheet)}` : null)
   const options = mention ? elements.filter(e => e.name.toLowerCase().startsWith(mention.query.toLowerCase())).slice(0, 6) : []
   /** Troca o "@texto" digitado pelo nome do elemento e põe ele no filme. */
@@ -288,6 +293,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         {kind === 'clip' && (
           <SongChip value={song} onPick={setSong} songs={songs} seconds={seconds} label={tr('Song')} about={tr('The part of the song that becomes the video, as long as the film.')} optional={false} disabled={writing} />
         )}
+        {kind === 'drama' && <Chip thumb={<BookOpenTextIcon size={18} weight="bold" />} label={tr('Story')} value={story ? tr(story.name) : tr('Start from one')} onClick={() => setPicker('story')} disabled={writing} />}
         <SetChip value={set} onPick={setSet} disabled={writing} />
         <Chip thumb={<Thumb src={look === 'auto' ? undefined : lookArt(look)} />} label={tr('Look')} value={look === 'auto' ? tr('Auto') : tr(LOOK_NAMES[look])} onClick={() => setPicker('look')} disabled={writing} />
         {elements.length > 0 && (
@@ -392,7 +398,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         </div>
         <div className="tabs slide" role="group" aria-label={tr('Length')} style={{ '--i': rules.lengths.indexOf(seconds), '--n': rules.lengths.length } as CSSProperties}>
           {rules.lengths.map(x => (
-            <button key={x} aria-pressed={seconds === x} onClick={() => setSeconds(x)} disabled={kind === 'clip' && !!song?.length && song.start + x > song.length}>
+            <button key={x} aria-pressed={seconds === x} onClick={() => (setSeconds(x), story && setIdea(storyText(story, x)))} disabled={kind === 'clip' && !!song?.length && song.start + x > song.length}>
               {tr('{0} s', num(x))}
             </button>
           ))}
@@ -422,6 +428,17 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           {error}
         </p>
       )}
+      <StoryPicker
+        open={picker === 'story'}
+        onClose={() => setPicker(null)}
+        value={story}
+        confirm={!!idea.trim() && !story}
+        onPick={s => {
+          setSeconds(storySeconds(s))
+          setIdea(storyText(s, storySeconds(s)))
+          setPicker(null)
+        }}
+      />
       <LookPicker studio={kind} open={picker === 'look'} onClose={() => setPicker(null)} value={look} auto onPick={k => (setLook(k), setPicker(null))} />
     </div>
   )

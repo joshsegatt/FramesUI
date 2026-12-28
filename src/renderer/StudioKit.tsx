@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CheckIcon, XIcon } from '@phosphor-icons/react'
 import { looksFor } from '../engine/director.mjs'
-import { msg, tr } from '../i18n.mjs'
+import { STORIES, storyLines, storySeconds, type Story } from '../engine/stories.mjs'
+import { msg, num, tr } from '../i18n.mjs'
 import type { Camera, ShotSize, StudioKind } from './frames.d.ts'
 
 export type LookKey = string
@@ -293,6 +294,43 @@ export function LookPicker({ open, onClose, value, onPick, auto, current, confir
             {lookArt(k) ? <img src={lookArt(k)} alt="" loading="lazy" /> : null}
           </Tile>
         ))}
+      </ul>
+    </Picker>
+  )
+}
+
+/** As histórias prontas do Drama curto. confirm: o campo tem texto da pessoa, e a troca espera o botão da faixa. */
+export function StoryPicker({ open, onClose, value, onPick, confirm }: { open: boolean; onClose: () => void; value: Story | undefined; onPick: (s: Story) => void; confirm: boolean }) {
+  const [pending, setPending] = useState<Story | null>(null)
+  useEffect(() => setPending(null), [open])
+  return (
+    <Picker open={open} onClose={onClose} title={tr('Story')} about={tr('It fills in the idea, moment by moment. Change any word before the script is written.')}>
+      {pending && (
+        <div className="studio-picker-confirm" role="alert">
+          <span>{tr('Use “{0}”? It takes the place of what you wrote.', tr(pending.name))}</span>
+          <button type="button" className="btn" onClick={() => setPending(null)}>
+            {tr('Cancel')}
+          </button>
+          <button type="button" className="btn primary" onClick={() => onPick(pending)}>
+            {tr('Use the story')}
+          </button>
+        </div>
+      )}
+      <ul className="studio-stories">
+        {STORIES.map(s => {
+          const [who, hook] = storyLines(s)
+          return (
+            <li key={s.key}>
+              <button type="button" aria-pressed={(pending ?? value) === s} onClick={() => (confirm ? setPending(s) : onPick(s))}>
+                <strong>{tr(s.name)}</strong>
+                <small>{tr('{0} s', num(storySeconds(s)))}</small>
+                <span>
+                  {who} {hook}
+                </span>
+              </button>
+            </li>
+          )
+        })}
       </ul>
     </Picker>
   )

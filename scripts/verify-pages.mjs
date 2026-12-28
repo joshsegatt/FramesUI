@@ -2,6 +2,7 @@
 // rola de lado, nenhum nome de modelo é espremido pelos selos e nada se bate (texto em cima de texto, atrás de outra peça, cortado, botão
 // em cima de botão: overlap.mjs), da janela mínima até a larga, nos 8 idiomas e com o nome de placa mais comprido que há. Pasta de dados à parte (<FRAMES_HOME>-pages, apagada no fim) com atalhos para o motor de reserva e os modelos; nada é gerado.
 // No Estúdio, também a revisão dos planos de um filme pronto: aprovar, recusar, comparar duas versões e como foi feito.
+// No Estúdio, também as histórias prontas do Drama curto: escolher, a duração acompanhar, e perguntar antes de trocar o texto da pessoa.
 // --fake (npm run verify:smoke): sem placa, motor nem modelo, com o motor de mentira (fake-home.mjs), em menos tamanhos e idiomas, e gera uma
 // imagem do pedido ao Histórico. É a que roda no GitHub em todo PR.
 // Uso: npm run verify:pages [-- --only templates,models]
@@ -240,6 +241,55 @@ try {
     await js(`document.querySelector('.studio-back')?.click()`)
     await broken('revisão')
   }
+  /** As histórias prontas do Drama curto: escolher uma, a duração acompanhar, e perguntar antes de tirar o que a pessoa escreveu. @param {string} lang */
+  const stories = async lang => {
+    const here = (/** @type {unknown} */ ok, /** @type {string} */ text) => ok || bad.push(`${lang}, histórias: ${text}`)
+    const click = (/** @type {string} */ sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) throw new Error('Sumiu: ' + ${JSON.stringify(sel)}); e.click() })()`)
+    const idea = () => js(`document.querySelector('#studio-idea').value`)
+    const lengths = '.director-start .studio-composer-foot .tabs:nth-of-type(2) button'
+    await open('.top [role=tab]:nth-of-type(4)')
+    await js(`document.querySelector('.studio-back')?.click()`)
+    await waitFor('cartões do Estúdio', `document.querySelectorAll('.studio-card').length === 5`, 20)
+    await js(`document.querySelectorAll('.studio-card')[2].click()`)
+    await waitFor('página do Drama', `!!document.querySelector('.director-start[data-kind=drama] .studio-composer')`, 15)
+    await js(`(() => { const t = document.querySelector('#studio-idea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ''); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await sleep(200)
+    for (const x of await js(SCAN)) bad.push(`${lang}, Drama sem história: ${x}`)
+    await click('.director-start .studio-chip')
+    await waitFor('lista de histórias', `document.querySelectorAll('.studio-picker[open] .studio-stories button').length === 10`, 10)
+    await sleep(500)
+    for (const x of await js(SCAN)) bad.push(`${lang}, histórias: ${x}`)
+    here(await js(`(() => { const u = document.querySelector('.studio-stories'); return u.scrollWidth <= u.clientWidth + 1 })()`), 'a lista rola de lado')
+    await shot(`historias-lista-${lang}`)
+    await click('.studio-stories li:nth-child(3) button')
+    await sleep(500)
+    const text = await idea()
+    here(text.split('\n').length === 5 && /^22–30 /m.test(text) && !(await js(`!!document.querySelector('.studio-picker[open]')`)), `o campo ficou com: ${text}`)
+    here(await js(`document.querySelectorAll('${lengths}')[2].getAttribute('aria-pressed') === 'true'`), 'a duração sugerida não foi escolhida')
+    here(await js(`(() => { const t = document.querySelector('#studio-idea'); return t.scrollHeight <= t.clientHeight + 1 })()`), 'a história não cabe inteira no campo')
+    await clash(lang, 'Drama com história')
+    await shot(`historias-campo-${lang}`)
+    // Sem mudança, a história acompanha a duração; mudada, ela é da pessoa e fica como está.
+    await js(`document.querySelectorAll('${lengths}')[0].click()`)
+    await sleep(300)
+    here(/–15 /.test(await idea()), 'os momentos não acompanharam a duração')
+    await js(`(() => { const t = document.querySelector('#studio-idea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, t.value + ' Meu texto'); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await js(`document.querySelectorAll('${lengths}')[1].click()`)
+    await sleep(300)
+    const mine = await idea()
+    here(mine.endsWith(' Meu texto'), 'mudar a duração mexeu no texto da pessoa')
+    await click('.director-start .studio-chip')
+    await sleep(500)
+    await click('.studio-stories li:nth-child(1) button')
+    await sleep(300)
+    here((await idea()) === mine && (await js(`!!document.querySelector('.studio-picker-confirm')`)), 'trocou o texto da pessoa sem perguntar')
+    for (const x of await js(SCAN)) bad.push(`${lang}, troca da história: ${x}`)
+    await click('.studio-picker-confirm .btn.primary')
+    await sleep(400)
+    here((await idea()).split('\n').length === 5 && !(await idea()).includes('Meu texto'), 'a troca confirmada não aconteceu')
+    await js(`document.querySelector('.studio-back')?.click()`)
+    await broken('histórias')
+  }
   for (const [w, h] of SIZES) {
     await size(w, h)
     await sleep(400)
@@ -254,6 +304,7 @@ try {
     await waitFor(lang, `document.documentElement.lang === '${lang}'`, 20)
     await check(lang, some)
     if (some.some(([n]) => n === 'aba 3')) await review(lang)
+    if (some.some(([n]) => n === 'aba 3')) await stories(lang)
     if (lang === 'pt-BR') for (const [name, sel] of [['modelos', '.nav-item:has([data-icon=models])'], ['estudio', '.top [role=tab]:nth-of-type(4)'], ['som', '.nav-item:has([data-icon=sound])'], ['ajustes', '.nav-item:has([data-icon=settings])'], ['fluxos', '.nav-item:has([data-icon=templates])']]) {
       await open(sel)
       await sleep(900)
