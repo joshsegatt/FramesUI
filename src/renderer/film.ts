@@ -480,6 +480,8 @@ export function filmRunner(deps: FilmDeps) {
           const last = endOf(docNow(id) ?? d, i)?.file
           const e = await queued(d.id, 'video', tr('Director: video of shot {0}', num(i + 1)), run => window.api.directorClip(run, { film: id, plan: d.plan, format: d.format, shot: i, frame: f, ...(last ? { end: last } : {}), ...(d.plan.studio === 'clip' ? { song: d.song } : {}), seed }))
           if (!e) break
+          // A primeira tentativa fica guardada: a pessoa compara as duas e escolhe.
+          if (attempt) keep(id, [i])
           // O plano seguinte que continua este começava no último quadro do vídeo de antes: sai, para ser feito de novo.
           // O aviso do vídeo de antes sai com ele; o do quadro fica.
           patch(id, x => ({ ...x, odd: setAt(x.odd, i, frameOdd(x, i)) }))
@@ -488,8 +490,7 @@ export function filmRunner(deps: FilmDeps) {
           const check = d.sheets[d.plan.shots[i].place] || d.plan.shots[i].cast.length ? await window.api.directorCheck({ plan: d.plan, shot: i, clip: e.file, sheets: d.sheets }).catch(() => null) : null
           if (check && !check.unsure) patch(id, x => withUnseen(x, e.file, false))
           if (check?.ok !== false || docNow(id)?.clips[i] !== e.file) break
-          if (attempt === 1)
-            patch(id, x => (x.clips[i] === e.file ? { ...x, odd: setAt(x.odd, i, check.gone ? tr('The person leaves the picture before the end') : tr('The video leaves the place: {0}', check.why)), strayed: setAt(x.strayed ?? x.clips.map(() => null), i, e.file) } : x))
+          patch(id, x => (x.clips[i] === e.file ? { ...x, odd: setAt(x.odd, i, check.gone ? tr('The person leaves the picture before the end') : tr('The video leaves the place: {0}', check.why)), strayed: setAt(x.strayed ?? x.clips.map(() => null), i, e.file) } : x))
         }
         setMaking([key], false)
       }
