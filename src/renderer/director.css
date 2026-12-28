@@ -1269,7 +1269,9 @@
 .studio-composer-foot .studio-hint {
   margin-left: auto;
 }
+/* No fluxo: solto no pé, cobria o formato e a duração. */
 .studio-composer > .error {
+  position: static;
   margin: 0;
 }
 .studio-chip {

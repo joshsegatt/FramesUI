@@ -209,6 +209,9 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     open(null)
     setBefore(d)
     setFormat(d.format)
+    // O que sobrou do último roteiro contaria como escolha nova: trocaria o visual e refaria os lugares.
+    setLook('auto')
+    setSet({})
     setIdea('')
     setWork(w => ({ ...w, studio: 'drama' }))
   }

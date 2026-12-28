@@ -37,6 +37,7 @@ const next = (title, logline) => ({
   ],
 })
 writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([
+  { has: 'This is episode 4 of a series', say: JSON.stringify(next('A porta', 'Helena desce ao porão.')) },
   { has: 'This is episode 3 of a series', say: JSON.stringify(next('A chave', 'Helena abre a porta que estava trancada.')) },
   { has: 'This is episode 2 of a series', say: JSON.stringify(next('A vizinha', 'Marta confessa que escreveu a carta.')) },
 ]))
@@ -123,8 +124,27 @@ try {
   const three = (await films()).find((/** @type {any} */ f) => f.plan.title === 'A chave')
   fail(three.episode.n === 3 && three.episode.past.map((/** @type {any} */ p) => p.title).join() === 'A carta,A vizinha', `A história: ${JSON.stringify(three.episode)}`)
   fail(three.plan.cast.find((/** @type {any} */ c) => c.name === 'Marta').traits.hair === 'white hair in a bun', 'Quem entrou no episódio 2 mudou no 3.')
+  // O visual escolhido para um episódio não sobra para o seguinte: contaria como troca, e os lugares seriam refeitos.
+  const lookChip = `[...document.querySelectorAll('.studio-chip')].find(b => /Visual/.test(b.innerText))`
+  await go()
+  const auto = await js(`${lookChip}.innerText`)
+  await js(`${lookChip}.click()`)
+  await waitFor('visuais', `!!document.querySelector('dialog[open] .studio-tiles')`, 10)
+  await js(`document.querySelectorAll('dialog[open] .studio-tiles button')[1].click()`)
+  await waitFor('visual escolhido', `${lookChip}.innerText !== ${JSON.stringify(auto)}`, 5)
+  await click('.studio-write')
+  await waitFor('quarto episódio', `window.api.films().then(l => l.length === 4)`, 60)
+  await go()
+  fail((await js(`${lookChip}.innerText`)) === auto, 'O visual do episódio de antes ficou escolhido.')
+  // Roteiro que não sai (aqui, sem resposta de mentira): o aviso não cobre o formato nem a duração.
+  await click('.studio-write')
+  await waitFor('aviso', `!!document.querySelector('.studio-composer > .error')`, 60)
+  await js(SETTLE)
+  const over = await js(SCAN)
+  fail(!over.length, `Aviso: ${over.join(' | ')}`)
+  await app.shot('255-serie-aviso')
   await studio()
-  fail(/Episódio 3/.test(await js(`document.querySelector('.studio-project-meta').innerText`)), 'O projeto não diz o episódio.')
+  fail(/Episódio 4/.test(await js(`document.querySelector('.studio-project-meta').innerText`)), 'O projeto não diz o episódio.')
 
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
   for (const lang of Object.keys(LANGS)) {
