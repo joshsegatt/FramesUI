@@ -94,7 +94,7 @@ export function heardText(plan, shots) {
   const about = [...places, plan.look, ...list.map(s => s.action)].join(' ')
   const around = AMBIENT.filter(([re]) => re.test(about)).map(([, t]) => t).slice(0, 4)
   return [
-    `Anime ${list.some(s => s.fx === 'strike' || s.fx === 'clash') ? 'fight' : 'scene'}.${places[0] ? ` The place: ${places[0].split(/[.;]/)[0].slice(0, 160)}.` : ''}`,
+    `${plan.studio === 'anime' ? 'Anime' : 'Movie'} ${list.some(s => s.fx === 'strike' || s.fx === 'clash') ? 'fight' : 'scene'}.${places[0] ? ` The place: ${places[0].split(/[.;]/)[0].slice(0, 160)}.` : ''}`,
     ...list.map((s, i) => `${i ? 'Then' : 'First'}: ${end(unnamed(plan, s.action))}${s.fx ? ` ${HEARD[s.fx][0].toUpperCase()}${HEARD[s.fx].slice(1)}.` : ''}`),
     around.length ? `All along: ${around.join(', ')}.` : '',
     'Realistic cinematic movie sound effects, rich deep bass, detailed foley, wide stereo. No speech is present. No music is present.',
@@ -138,7 +138,17 @@ export function scoreStyle(plan, fight) {
     fantasy: ['sweeping fantasy anime score, strings, harp, choir, french horns, adventurous, instrumental', 96, 'D major'],
   }
   const [style, bpm, key] = moods[plan.genre] ?? ['emotional anime film score, piano, warm strings, slowly rising, cinematic, instrumental', 84, 'C major']
-  return { style, bpm, key }
+  return { style: plan.studio === 'anime' ? style : style.replace('anime ', ''), bpm, key }
+}
+
+/**
+ * Um filme de planos inteiros (Cinema), no formato da montagem, só para o som saber o que está na tela em cada instante.
+ * @param {import('./montage.mjs').ShotFacts[]} facts @param {number} [seed] @returns {Edit}
+ */
+export function wholeEdit(facts, seed = 0) {
+  const { width, height } = facts[0]
+  // Um filme com câmeras diferentes tem planos a 16 e a 24 quadros: conta o tempo de cada um, e não os quadros.
+  return { fps: FPS, width: width - (width % 2), height: height - (height % 2), seed: seed >>> 0, captions: [], sounds: [], effects: [], steps: facts.map((f, src) => ({ src, from: 0, to: f.frames / f.fps, n: Math.max(1, Math.round((f.frames / f.fps) * FPS)) })) }
 }
 
 /**

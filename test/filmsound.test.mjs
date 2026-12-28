@@ -1,7 +1,7 @@
 // @ts-check
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canSound, filmSound, FILM_SOUND_FILES, heardText, hitPrompt, hitsOf, hitText, scoreStyle, SOUND_NODES, soundWindows, watchEdit, watchPrompt, WINDOW } from '../src/engine/filmsound.mjs'
+import { wholeEdit, canSound, filmSound, FILM_SOUND_FILES, heardText, hitPrompt, hitsOf, hitText, scoreStyle, SOUND_NODES, soundWindows, watchEdit, watchPrompt, WINDOW } from '../src/engine/filmsound.mjs'
 import { GENRES } from '../src/engine/director.mjs'
 import { cutFilm, editSeconds } from '../src/engine/montage.mjs'
 import { envelope, loudness, peakOf, RATE } from '../src/engine/soundmix.mjs'
@@ -160,4 +160,16 @@ test('filme comprido: a emenda entre dois trechos não abre buraco nem sobe o vo
   const v = envelope(out, 0.1).slice(3, -8)
   assert.ok(e.asked.filter(g => g.film).length > 1)
   assert.ok(Math.min(...v) > Math.max(...v) * 0.6, `${Math.min(...v)} de ${Math.max(...v)}`)
+})
+
+test('cinema: o som vê os planos inteiros, na ordem e no tempo de cada um, sem golpe e sem falar de anime', () => {
+  const f = (/** @type {number} */ frames, /** @type {number} */ fps) => /** @type {any} */ ({ frames, fps, width: 1281, height: 704, motion: [], focus: [], sound: null })
+  const edit = wholeEdit([f(97, 24), f(48, 16)], 7)
+  assert.equal(edit.width, 1280)
+  assert.deepEqual(edit.steps.map(s => [s.src, s.n]), [[0, 97], [1, 72]], 'os 3 s a 16 quadros continuam 3 s')
+  assert.deepEqual(soundWindows(edit), [{ from: 0, to: 169, shots: [0, 1] }])
+  const plan = /** @type {any} */ ({ genre: 'drama', look: 'film', cast: [], places: [{ id: 'p1', look: 'a beach at dawn' }], shots: [{ action: 'waves roll in', place: 'p1', cast: [] }, { action: 'a boat leaves', place: 'p1', cast: [] }] })
+  assert.deepEqual(hitsOf(edit, plan), [])
+  assert.doesNotMatch(heardText(plan, [0, 1]) + scoreStyle(plan, false).style, /anime/i)
+  assert.match(heardText(plan, [0, 1]), /waves breaking/)
 })
