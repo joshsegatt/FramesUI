@@ -69,6 +69,7 @@ As soon as the script exists, the page splits: the chat on the left, the film on
 - **Every version is kept**, up to six for each shot. The arrows under the shot go back and forth between them, each with its video. The film then waits for you: click it to put it together again with the versions you chose.
 - Changing a character or a place makes its picture again and goes back to the storyboard, because every shot copies it.
 - The strip at the bottom is the film in time: click a part to go to that shot, or play the film.
+- **Before filming, play the storyboard.** In a Cinema film, the play button shows the frames with the time of each shot, so you can feel the rhythm and change it while it costs nothing. A shot that continues the one before has no frame yet: the last frame stays.
 
 With the keyboard, the arrows move between the pieces, **0** shows everything, **F** follows Cue and **Esc** lets go of the piece. The first button at the top of the chat hides the board and brings the film back into the chat.
 

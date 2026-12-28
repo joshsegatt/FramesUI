@@ -146,6 +146,23 @@ try {
   fail(d.takes.find((/** @type {any[]} */ g) => g.some(t => t.file === d.frames[1])).length === 4, 'O plano reprovado não foi tentado 4 vezes.')
   await app.shot('230-laudo-conversa')
 
+  // O storyboard toca no ritmo do filme, sem pedir nada: 12 s, um quadro por plano, pausa e volta de onde parou.
+  await js(`(() => { window.__seen = []; const t0 = performance.now(); window.__watch = setInterval(() => { const n = document.querySelector('.board-film em')?.textContent ?? ''; if (window.__seen.at(-1)?.n !== n) window.__seen.push({ n, t: (performance.now() - t0) / 1000 }) }, 20) })()`)
+  await click('.board-play')
+  await sleep(1500)
+  await app.shot('238-storyboard-tocando')
+  await waitFor('o storyboard inteiro', `window.__seen.length > 3 && window.__seen.at(-1).n === ''`, 15).catch(async e => { throw new Error(`${e.message} ${JSON.stringify(await js('window.__seen'))}`) })
+  const beat = (await js('(clearInterval(window.__watch), window.__seen)')).filter((/** @type {any} */ x, /** @type {number} */ i) => i || x.n)
+  fail(beat.map((/** @type {any} */ x) => x.n).join() === '1,2,3,' && Math.abs(beat[3].t - beat[0].t - 12) < 0.15 && [1, 2].every(k => Math.abs(beat[k].t - beat[k - 1].t - 4) < 0.15), `O ritmo do storyboard: ${JSON.stringify(beat)}`)
+  await click('.board-play')
+  await sleep(1000)
+  await click('.board-play')
+  await waitFor('parado', `!document.querySelector('.board-film').dataset.playing && /^0:01 /.test(document.querySelector('.board-clock').textContent)`, 3)
+  fail(await js(`document.querySelector('.board-film em')?.textContent === '1' && !!document.querySelector('.board-film img')`), 'Pausado, o quadro da vez fica na tela')
+  await js(`document.querySelector('.board-strip button').click()`)
+  await waitFor('clicar num plano volta ao começo', `!document.querySelector('.board-film em') && document.querySelector('.board-clock').textContent === '0:12'`, 3)
+  await js(`document.querySelector('.board-view button').click()`)
+
   // O preço diz o que está sendo pago com aviso, e desistir não pede nada.
   await waitFor('modelos pagos na tela', `!!document.querySelector('.agent-film-crew .studio-chip')`, 15)
   await click('[data-go=board]')
