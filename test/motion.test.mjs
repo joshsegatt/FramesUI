@@ -35,3 +35,10 @@ test('copiar o movimento abre no modo simples: descrição, quem se move, o víd
   assert.equal(spec.unsupported, null)
   assert.deepEqual(spec.controls.map(c => c.id.replace(/:.*/, '')), ['text', 'image', 'video', 'seed'])
 })
+
+test('o Wan Animate 2 completo, que pede outros passos, continua nos nós', () => {
+  const full = JSON.parse(JSON.stringify(read(`comfy/${MOTION_TEMPLATE}.json`)).replaceAll('wan_animate_2_distill_int8', 'wan_animate_2_int8'))
+  const spec = appSpec(full, read('catalog.json'))
+  assert.match(String(spec.unsupported), /makes a new video/)
+  assert.ok(!spec.motion)
+})

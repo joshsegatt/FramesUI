@@ -13,7 +13,7 @@ import { tr } from '../i18n.mjs'
  * @typedef {{ id: string, kind: 'text' | 'negative' | 'image' | 'video' | 'format' | 'duration' | 'seed', label: string, value: unknown,
  *   node?: string, field?: string, min?: number, max?: number, note?: string }} Control
  * @typedef {{ prompt: Prompt, controls: Control[], output: 'image' | 'video' | 'audio' | 'other', size: [number, number] | null,
- *   fps: number, frameStep: number, unsupported: string | null }} AppSpec
+ *   fps: number, frameStep: number, unsupported: string | null, motion?: boolean }} AppSpec motion: o pedido sai do motion.mjs
  */
 
 // Formatos oferecidos: a área (pixels) do fluxo original fica igual; muda só a proporção.
@@ -96,8 +96,8 @@ export function appSpec(template, objectInfo) {
   // Vídeo de entrada: só os fluxos que o transformam inteiro. Os que geram de novo (têm seed) trabalham num tamanho fixo e cortariam o
   // vídeo da pessoa; os de ampliar guardam o vídeo ampliado inteiro na memória, e o Ampliar do Histórico faz o mesmo em partes.
   const clips = Object.entries(prompt).filter(([, n]) => /^(LoadVideo|VHS_LoadVideo)/.test(n.class_type))
-  // Copiar o movimento: o pedido é montado pelo motion.mjs, com os quadros do vídeo escolhido.
-  if (types.includes('WanAnimate2ToVideo') && clips.length === 1) {
+  // Copiar o movimento: o pedido é montado pelo motion.mjs, com os quadros do vídeo escolhido. Só o modelo destilado: o completo pede outros passos.
+  if (types.includes('WanAnimate2ToVideo') && clips.length === 1 && Object.values(prompt).some(n => /animate_2_distill/.test(String(n.inputs.unet_name)))) {
     const photo = Object.keys(prompt).find(id => prompt[id].class_type === 'LoadImage')
     controls.push(
       { id: 'text', kind: 'text', label: tr('Description'), value: '', note: tr('Say who is in the photo and where the scene happens: an old man in a raincoat, on a pier') },
@@ -105,7 +105,7 @@ export function appSpec(template, objectInfo) {
       { id: `video:${clips[0][0]}`, kind: 'video', label: tr('Video with the movement'), value: '', max: 3.4, note: tr('One person, no cuts. The first 81 frames are copied: about 3 seconds of most videos.') },
       { id: 'seed', kind: 'seed', label: tr('Seed'), value: null },
     )
-    return { ...base, unsupported: null }
+    return { ...base, unsupported: null, motion: true }
   }
   if (clips.length) {
     if (types.some(t => /^(ImageUpscaleWithModel$|VSRDecode|SeedVR2)/.test(t))) return { ...base, unsupported: tr('To upscale a video, open it from History and click Upscale. Or open this workflow in nodes.') }

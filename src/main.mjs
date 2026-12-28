@@ -42,7 +42,7 @@ import { memoryArgs, simulatedCard, memoryMode, startEngine, sitePackages } from
 import { librariesStale, noteLibraries, readExtensions, restoreLibraries, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, num as shown, setLang, tr, trn } from './i18n.mjs'
 import { mp4Info } from './engine/mp4.mjs'
-import { MOTION_TEMPLATE, motionPrompt } from './engine/motion.mjs'
+import { motionPrompt } from './engine/motion.mjs'
 import { readSet, TEMPO_KEYS } from './engine/set.mjs'
 import { foreignStory, storyPrompt, storySystem, withStory } from './engine/filmchat.mjs'
 import { anyObject, bool, bytes, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
@@ -1730,7 +1730,7 @@ createAction(
   const sent = await english(text, t.name)
   const negative = String(input?.negative ?? '').slice(0, 5000)
   const styled = withStyle(input)
-  const { prompt, seed, size, seconds: duration } = t.name === MOTION_TEMPLATE ? await copyMotion(readTemplate(t.name), images, styled(sent), input?.seed) : appPrompt(spec, {
+  const { prompt, seed, size, seconds: duration } = spec.motion ? await copyMotion(readTemplate(t.name), images, styled(sent), input?.seed) : appPrompt(spec, {
     text: styled(sent),
     // A lista que veio com o fluxo foi ajustada para o modelo: vai como está.
     negative: spec.controls.some(c => c.kind === 'negative' && c.value === negative) ? negative : await english(negative, t.name, { foreign: sent !== text }),
