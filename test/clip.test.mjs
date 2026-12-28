@@ -39,6 +39,13 @@ test('trilha de dados, arquivo que não é MP4, longo ou grande demais: recusado
   assert.throws(() => readyClip(Buffer.from('<html>')), /MP4/)
   assert.throws(() => readyClip(Buffer.concat([mp4, Buffer.alloc(MAX_CLIP_MB * 2 ** 20)])), /up to 10 seconds/)
   assert.ok(readyClip(mp4))
+  // Baixado pela metade, com o índice no começo.
+  const at = mp4.indexOf('moov', 0, 'latin1') - 4
+  const moov = mp4.subarray(at, at + mp4.readUInt32BE(at))
+  const half = Buffer.concat([box('ftyp', Buffer.from('isom')), moov, box('mdat', Buffer.alloc(5000, 7)).subarray(0, 2000)])
+  assert.ok(mp4Info(half), 'o índice ainda se lê')
+  assert.equal(bareMp4(half), null)
+  assert.throws(() => readyClip(half), /MP4/)
 })
 
 test('só o modelo que recebe vídeo dentro do pedido o leva, como referência e sem o primeiro quadro', () => {

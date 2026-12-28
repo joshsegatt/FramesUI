@@ -22,12 +22,15 @@ export function bareMp4(bytes) {
   const v = new DataView(out.buffer)
   let clean = true
   let media = 0
+  // Arquivo baixado pela metade: a caixa da imagem diz ser maior que ele, e boxes() para antes dela.
+  let whole = false
   /** @param {string} name @param {number} from @param {number} to */
   const visit = (name, from, to) => {
     let end = from
     for (const b of boxes(v, from, to)) {
       const start = end
       end = b.to
+      if (b.type === 'mdat') whole = true
       if (!KEEP[name].includes(b.type)) {
         // 'free' é o espaço vazio do formato: quem lê pula, e as posições gravadas no arquivo continuam certas.
         out.set([0x66, 0x72, 0x65, 0x65], start + 4)
@@ -44,7 +47,7 @@ export function bareMp4(bytes) {
     out.fill(0, end, to)
   }
   visit('file', 0, out.length)
-  return clean && media && mp4Info(out) ? out : null
+  return clean && whole && media && mp4Info(out) ? out : null
 }
 
 /** O vídeo pronto para sair, ou o erro que a pessoa lê. @param {Uint8Array} bytes */
@@ -52,6 +55,7 @@ export function readyClip(bytes) {
   const info = mp4Info(bytes)
   if (!info || !info.frames) throw new Error(tr('Use an MP4 video.'))
   if (bytes.length > MAX_CLIP_MB * 2 ** 20 || info.seconds > MAX_CLIP_SECONDS + 0.5) throw new Error(tr('Use a video of up to {0} seconds and {1} MB.', MAX_CLIP_SECONDS, MAX_CLIP_MB))
+  if (![...boxes(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), 0, bytes.byteLength)].some(b => b.type === 'mdat')) throw new Error(tr('Use an MP4 video.'))
   const bare = bareMp4(bytes)
   if (!bare) throw new Error(tr('This video carries a data track, such as the location from the camera, and FramesUI cannot remove it. Export it again in a video editor.'))
   return bare
