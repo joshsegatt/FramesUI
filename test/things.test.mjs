@@ -49,6 +49,8 @@ test('o quadro ganha a descrição só no plano em que o objeto aparece; sem ele
   // A cor que a pessoa escreveu neste plano vence a da descrição.
   assert.equal(thingText(plan, 'A bright red bus arrives'), '')
   assert.notEqual(thingText(plan, 'A green bus arrives beside a red car'), '')
+  assert.notEqual(thingText(plan, 'Ana passes the red door the bus hides'), '')
+  assert.equal(thingText({ ...plan, thing: { ...BUS, look: 'an old bus covered in green paint' } }, 'A red bus arrives'), '')
 })
 
 test('o objeto fica no filme gravado, e o que saiu do elenco descrito não é perguntado de novo', () => {
@@ -57,6 +59,18 @@ test('o objeto fica no filme gravado, e o que saiu do elenco descrito não é pe
   assert.equal(back(null)?.thing, null)
   assert.ok(!('thing' in (back(undefined) ?? { thing: 1 })))
   assert.equal(cleanThing({ name: 'bus', look: '' }), undefined)
+  assert.deepEqual(cleanThing({ name: 'bus', look: 'red bus' }), { name: 'bus', look: 'red bus' }, 'o texto curto da pessoa vale')
+  // Um roteiro novo com o violino no elenco; no Anúncio ele seria o produto, que já tem a descrição da foto.
+  const violin = { id: 'v', name: 'Old Violin', look: 'a worn wooden violin with a red strap' }
+  const traits = { face: 'round face', skin: 'light skin', eyes: 'brown eyes', hair: 'short black hair', outfit: 'gray coat' }
+  const base = film(['Ana lifts the violin to her chin', 'Ana plays the violin with her eyes closed', 'Ana lowers the violin and bows'])
+  const made = (/** @type {any} */ studio) => {
+    const r = readDirector(JSON.stringify({ ...base, cast: [{ ...base.cast[0], traits }, violin], shots: base.shots.map((/** @type {any} */ s, /** @type {number} */ i) => ({ ...s, size: ['wide', 'medium', 'close'][i], product: true })), product: 'x' }), { seconds: 12, studio, lenient: true })
+    assert.ok(r.plan, JSON.stringify(r.errors))
+    return r.plan.thing
+  }
+  assert.deepEqual(made('cinema'), { name: 'violin', look: violin.look })
+  assert.equal(made('ad'), undefined)
 })
 
 test('mudar a descrição marca só os quadros em que ele aparece, sem apagar nada', () => {

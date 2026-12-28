@@ -59,7 +59,7 @@ const tidy = (/** @type {unknown} */ v, /** @type {number} */ most) => (typeof v
 export function cleanThing(raw) {
   if (raw === null) return null
   const [name, look] = [tidy(raw?.name, 40).toLowerCase(), tidy(raw?.look, 240)]
-  return /^[a-z][a-z-]{2,}$/.test(name) && look.length >= 10 && !unsafeScene(look) ? { name, look } : undefined
+  return /^[a-z][a-z-]{2,}$/.test(name) && look && !unsafeScene(look) ? { name, look } : undefined
 }
 
 /**
@@ -70,7 +70,7 @@ export function readThing(answer, words, plan) {
   try {
     const j = JSON.parse(firstObject(String(answer ?? '').replace(/<think>[\s\S]*?<\/think>/g, '')) ?? '')
     const thing = cleanThing({ name: single(String(j?.thing ?? '').trim().toLowerCase()), look: j?.look })
-    if (!thing || !words.includes(thing.name) || looksForeign(thing.look) || /\b(?:text|words?|letters?|logo|numbers?|sign that)\b/i.test(thing.look)) return null
+    if (!thing || thing.look.length < 10 || !words.includes(thing.name) || looksForeign(thing.look) || /\b(?:text|words?|letters?|logo|numbers?|sign that)\b/i.test(thing.look)) return null
     return plan.shots.filter(s => shows(thing, s.action)).length > 1 ? thing : null
   } catch {
     return null
@@ -80,8 +80,9 @@ export function readThing(answer, words, plan) {
 const COLOR = /\b(?:red|blue|green|yellow|orange|purple|pink|black|white|gr[ae]y|brown|gold(?:en)?|silver)\b/gi
 /** A ação dá ao objeto uma cor que a descrição não tem: a pessoa mudou este plano, e vale o que ela escreveu. @param {Thing} thing @param {string} action */
 const recolored = (thing, action) => {
-  const before = new RegExp(`((?:[a-z-]+\\s+){1,3})${thing.name}`, 'i').exec(action)?.[1] ?? ''
-  return (before.match(COLOR) ?? []).some(c => !thing.look.toLowerCase().includes(c.toLowerCase()))
+  // Só o que está entre o artigo e o objeto: a cor da porta ao lado não é a dele.
+  const before = (new RegExp(`((?:[a-z-]+\\s+){1,3})${thing.name}`, 'i').exec(action)?.[1] ?? '').split(/\b(?:the|an?|his|her|their|its|and|with)\b/i).at(-1) ?? ''
+  return (before.match(COLOR) ?? []).some(c => !new RegExp(`\\b${c}\\b`, 'i').test(thing.look))
 }
 
 /** A frase no pedido do quadro, só no plano em que ele aparece. @param {ThingPlan} plan @param {string} action */

@@ -435,9 +435,10 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
   // A soma pode passar um pouco do pedido; muito longe, volta ao modelo.
   if (shots.length >= 2 && seconds > 0 && off(total)) errors.push(`The shots add up to ${total} seconds; they must add up to about ${seconds}.`)
   if (errors.length) return { errors }
-  // O objeto que saiu do elenco já veio descrito: quando ele volta nos planos, a descrição serve sem perguntar de novo.
+  // O objeto que saiu do elenco já veio descrito: quando ele volta nos planos, a descrição serve sem perguntar de novo. No Anúncio
+  // ele é o produto, que já foi descrito pela foto.
   const thing = seconds > 0
-    ? things.flatMap((/** @type {any} */ m) => [text(m?.name, 40), text(m?.look, 400).split(/\b(?:with|made|in|on|of|from|that|and)\b|[,;.]/i)[0]].map(n => cleanThing({ name: n.trim().split(/\s+/).at(-1), look: m?.look }))).find((/** @type {any} */ t) => t && shots.filter(s => shows(t, s.action)).length > 1)
+    ? (kind === 'ad' ? [] : things).flatMap((/** @type {any} */ m) => [text(m?.name, 40), text(m?.look, 400).split(/\b(?:with|made|in|on|of|from|that|and)\b|[,;.]/i)[0]].map(n => cleanThing({ name: n.trim().split(/\s+/).at(-1), look: m?.look }))).find((/** @type {any} */ t) => t && shots.filter(s => shows(t, s.action)).length > 1)
     : cleanThing(raw?.thing)
   const genre = GENRES.includes(raw?.genre) ? raw.genre : 'drama'
   const clean = (/** @type {Member[]} */ l) => l.map(({ id, name, look, traits, voice }) => ({ id, name, look, ...(traits ? { traits } : {}), ...(voice ? { voice } : {}) }))
