@@ -55,7 +55,7 @@ const SENSE = 'You are the script supervisor of a film'
 const written = { title: 'Mergulho', logline: 'Ana desce ao fundo do mar e volta de carro.', genre: 'drama', look: '35mm film, soft light', cast: [{ id: 'ana', name: 'Ana', look: 'a woman in her thirties', traits: { face: 'round face', skin: 'light skin', eyes: 'brown eyes', hair: 'short black hair', outfit: 'black wetsuit' } }], places: [{ id: 'sea', name: 'Mar', look: 'a dark ocean floor with rocks' }], shots: [['wide', 'Ana swims down to a sunken chest'], ['close', 'Ana opens the chest and gold light floods her face'], ['medium', 'Ana grabs a coin and kicks up hard']].map(([size, action], i) => ({ seconds: 4, size, camera: 'static', place: 'sea', cast: ['ana'], action, peak: ['silt bursts from the rocks', 'light explodes out of the chest', 'bubbles burst around her'][i], beat: ['Ela desce até o baú', 'O baú se abre', 'Ela sobe com a moeda'][i], after: 'cut' })) }
 const senses = JSON.stringify({ shots: [{ air: 'water' }, { air: 'normal', vehicle: 'the taxi', driver: 'a taxi driver', gear: 'a high-visibility vest' }, {}] })
 const answers = (/** @type {string} */ sense) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([
-  { has: 'todos os planos mais escuros', say: '{"said": "O filme fica bem mais escuro.", "change": {"look": "near-black shadows, one dim lamp", "places": {"p1": "a street at night, one street lamp"}}}' },
+  { has: 'todos os planos mais escuros', say: '{"said": "O filme fica bem mais escuro.", "change": {"look": "near-black shadows, one dim lamp", "light": "blinds", "places": {"p1": "a street at night, one street lamp"}}}' },
   { has: 'o filme inteiro mais curto', say: '{"other": true}' },
   { has: SENSE, say: sense },
   { has: DRIVER.slice(0, 20), say: '{"items": ["no"]}' },
@@ -258,6 +258,9 @@ try {
   await waitFor('a pergunta', `!!document.querySelector('[data-go=all]')`, 30)
   const question = await lastText()
   fail(/bem mais escuro/.test(question) && /quadros 3, vídeos 3/.test(question) && /Vídeos pagos entre eles: 1/.test(question) && /continuam no Histórico/.test(question), `A pergunta do filme inteiro: ${question}`)
+  // O modelo pôs uma luz que ninguém pediu e não disse: quem conta é o app.
+  const told = await js(`document.querySelector('[data-changes]')?.innerText ?? ''`)
+  fail(/Visual · Luz: Persiana.* · Lugar: /.test(told), `O que muda, por extenso: ${told}`)
   fail((await doc()).clips.join() === clips.slice(0, 3).join(), 'O filme mudou antes do sim.')
   await sleep(600)
   await app.shot('241-filme-inteiro-pergunta')

@@ -2175,6 +2175,7 @@
   "The film stays as it is.": "映画はそのままにします。",
   "The whole film is made again. What leaves it, with the versions kept of each shot: frames {0}, videos {1}. The files stay in the History.": "映画全体を作り直します。各ショットの保存済みバージョンと一緒に外れるもの：フレーム {0}、動画 {1}。ファイルは履歴に残ります。",
   "Paid videos among them: {0}. Filming those again costs again.": "そのうち有料の動画：{0}。撮り直すとまた料金がかかります。",
+  "What changes: {0}": "変わるもの：{0}",
   "Change the whole film": "映画全体を変える",
   "Keep it as it is": "そのままにする",
   "Changing {0}.": "{0}を変更します。",

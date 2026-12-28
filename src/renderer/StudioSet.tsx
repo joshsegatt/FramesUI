@@ -36,6 +36,12 @@ export const ANGLE_NAMES: Record<Angle, string> = { eye: msg('Eye level'), low: 
 const FEEL_NAMES: Record<Feel, string> = { joy: msg('Joy'), hope: msg('Hope'), surprise: msg('Surprise'), fear: msg('Fear'), sadness: msg('Sadness'), anger: msg('Anger') }
 export const TEMPO_NAMES: Record<Tempo, string> = { calm: msg('Calm'), auto: msg('Auto'), fast: msg('Fast') }
 
+/** O que muda na câmera, na lente e na luz, por extenso. */
+export const setChanges = (was: FilmSet | undefined, next: FilmSet) => {
+  const [a, b] = [readSet(was), readSet(next)]
+  return SET_PARTS.filter(p => a[p] !== b[p]).map(p => `${tr(PART_NAMES[p])}: ${b[p] ? tr(SET_NAMES[b[p]]) : tr('Auto')}`)
+}
+
 /** O set inteiro numa ficha: abre as três fileiras (câmera, lente e luz). warn: trocar refaz o que já foi feito. */
 export function SetChip({ value, onPick, disabled, warn }: { value: FilmSet | undefined; onPick: (s: FilmSet) => void; disabled?: boolean; warn?: string }) {
   const [open, setOpen] = useState(false)

@@ -2175,6 +2175,7 @@
   "The film stays as it is.": "影片保持不变。",
   "The whole film is made again. What leaves it, with the versions kept of each shot: frames {0}, videos {1}. The files stay in the History.": "整部影片将重新制作。以下内容会连同每个镜头保存的版本一起移出影片：画面 {0}，视频 {1}。文件仍保留在历史记录中。",
   "Paid videos among them: {0}. Filming those again costs again.": "其中付费视频：{0}。重新拍摄会再次收费。",
+  "What changes: {0}": "会改变的内容：{0}",
   "Change the whole film": "更改整部影片",
   "Keep it as it is": "保持不变",
   "Changing {0}.": "正在修改{0}。",

@@ -2307,6 +2307,7 @@
   "The film stays as it is.": "Фильм остаётся как есть.",
   "The whole film is made again. What leaves it, with the versions kept of each shot: frames {0}, videos {1}. The files stay in the History.": "Весь фильм делается заново. Из него уйдут вместе с сохранёнными версиями планов: кадры — {0}, видео — {1}. Файлы останутся в Истории.",
   "Paid videos among them: {0}. Filming those again costs again.": "Из них платных видео: {0}. Снять их заново снова стоит денег.",
+  "What changes: {0}": "Что изменится: {0}",
   "Change the whole film": "Изменить весь фильм",
   "Keep it as it is": "Оставить как есть",
   "Changing {0}.": "Меняю: {0}.",
