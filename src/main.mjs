@@ -58,6 +58,9 @@ import { BRAIN_INFO, brainGraph, EYES, REPLY_LANGS } from './engine/agent.mjs'
 import { extraModelDirs } from './engine/models.mjs'
 import { frameOf, framePrompt, encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
 import { captionsOf, captionTimes, cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts } from './engine/montage.mjs'
+import { canSound, FILM_SOUND_DOWNLOAD, FILM_SOUND_FILES, filmSound, hitsOf, soundWindows } from './engine/filmsound.mjs'
+import { decodeFlac } from './engine/flac.mjs'
+import { wavBytes } from './engine/soundmix.mjs'
 import { canEdit, framesNodes, withFramesCrop } from './engine/framesnodes.mjs'
 import os from 'node:os'
 import { randomUUID } from 'node:crypto'
@@ -1811,7 +1814,7 @@ action(
   // com o nome deles e o endereço da lista do app.
   const own = textDownload(name)
   const guided = controlOf(name)
-  const camera = name === CAMERA_DOWNLOAD ? CAMERA_FILES : name === CINEMA_DOWNLOAD ? CINEMA_FILES : null
+  const camera = name === CAMERA_DOWNLOAD ? CAMERA_FILES : name === CINEMA_DOWNLOAD ? CINEMA_FILES : name === FILM_SOUND_DOWNLOAD ? FILM_SOUND_FILES : null
   const t = camera ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: 0, models: camera })) : own ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: own.size, models: [{ name: own.file, url: own.url, directory: 'text_encoders' }] })) : name === PICK_TOOL ? /** @type {Template} */ (/** @type {unknown} */ ({ name: PICK_TOOL, size: PICK_SIZE, models: [PICK_MODEL] })) : guided ? /** @type {Template} */ (/** @type {unknown} */ ({ name, size: 0, models: controlFiles(guided) })) : (await loadTemplates()).find(x => x.name === name)
   if (!t) throw new Error(tr('Template not found.'))
   if (downloads.has(name)) return
@@ -2411,6 +2414,17 @@ async function cameraInfo(kind) {
   return {
     name: anime ? CAMERA_DOWNLOAD : CINEMA_DOWNLOAD, fits: cameraFits(simulatedCard(readSettings().vramGb ?? 0, process.env.FRAMES_VRAM_GB).vramGb, Math.round(os.totalmem() / 2 ** 30)), missing: left.length, size: left.reduce((n, f) => n + f.size, 0) }
 }
+/**
+ * O som de verdade do Anime (filmsound.mjs): se cabe neste PC e quanto falta baixar. null: o motor não tem os nós. Só foi medido em 16 GB,
+ * a mesma conta da câmera do Anime. @returns {Promise<{ template: string, fits: boolean, missing: number, size: number } | null>}
+ */
+async function filmSoundInfo() {
+  await boot()
+  if (!canSound(await knownNodes())) return null
+  const have = await installed(FILM_SOUND_FILES.map(f => f.directory))
+  const left = FILM_SOUND_FILES.filter(f => !have.get(f.directory)?.has(f.name))
+  return { template: FILM_SOUND_DOWNLOAD, fits: cameraFits(simulatedCard(readSettings().vramGb ?? 0, process.env.FRAMES_VRAM_GB).vramGb, Math.round(os.totalmem() / 2 ** 30)), missing: left.length, size: left.reduce((n, f) => n + f.size, 0) }
+}
 /** O acabamento dos quadros do Anime (finishStill), quando o Z-Image Turbo já está no PC. @param {import('./engine/director.mjs').FilmPlan} plan */
 async function finishFiles(plan) {
   if (plan.studio !== 'anime') return null
@@ -2974,6 +2988,9 @@ action('frames:director-needs', { name: 'director.needs', description: 'Whether 
   return { template: camera.name, size: camera.size, missing: camera.missing, better: !!info && !info.missing }
 })
 
+/** O som do Anime feito pelo LTX: se cabe neste PC e o que falta baixar. */
+action('frames:director-sound', { name: 'director.sound', description: 'Whether the models that make the sound of an anime film fit and are installed, and their size.', risk: 'read', ui: true, input: obj() }, filmSoundInfo)
+
 createAction(
   'frames:director-clip',
   {
@@ -3068,6 +3085,49 @@ action('frames:director-orders', { name: 'director.orders', description: 'What h
 })
 
 /**
+ * Como o som do Anime é feito: o que a pessoa escolheu ou, sem escolha, o rápido (escolha do dono, 2026-12-28). null: os efeitos simples da
+ * montagem, também para o filme que veio com outra escolha de um PC em que os modelos cabem (um backup): a tela já o mostra como Simples.
+ * @param {unknown} asked @returns {Promise<import('./engine/filmsound.mjs').SoundWay | null>}
+ */
+async function soundWay(asked) {
+  if (asked === 'simple') return null
+  const info = await filmSoundInfo()
+  if (!info?.fits || info.missing) return null
+  return asked === 'best' ? 'best' : 'fast'
+}
+
+/**
+ * O som do filme cortado, em várias idas ao motor: a barra da fila anda pelo todo (mais a montagem, que vem depois), e o tempo conta só o
+ * que rodou. Uma nova tentativa de um som não faz a barra voltar.
+ * @param {{ plan: import('./engine/director.mjs').FilmPlan, edit: import('./engine/montage.mjs').Edit, files: string[], way: import('./engine/filmsound.mjs').SoundWay, take: number, music: boolean, song?: string, songFrom: number }} o
+ *   take: outra tentativa do mesmo filme @param {CreateJob['run']} run
+ */
+async function animeSound({ plan, edit, files, way, take, music, song, songFrom }, run) {
+  const runs = soundWindows(edit).length + hitsOf(edit, plan).length + (song || music ? 1 : 0)
+  let done = 0
+  let spent = 0
+  /** @param {Record<string, any>} graph @returns {Promise<import('./engine/flac.mjs').Pcm>} */
+  const hear = async graph => {
+    const { outputs, seconds } = await run(graph, { kinds: ['audio'], part: [Math.min(done++, runs - 1), runs + 1] })
+    spent += seconds
+    if (!outputs[0]) throw new Error(tr('The engine finished without returning the sound.'))
+    return decodeFlac(outputs[0].bytes)
+  }
+  const seconds = editSeconds(edit)
+  const pcm = await filmSound({
+    plan, edit, files, way, music, make: hear, seed: (edit.seed + take * 7919) >>> 0,
+    // A música da pessoa pode ser MP3 ou outro: o motor abre, corta e devolve em FLAC.
+    song: song ? await hear({ song: { class_type: 'LoadAudio', inputs: { audio: song } }, part: { class_type: 'TrimAudioDuration', inputs: { audio: ['song', 0], start_index: songFrom, duration: seconds } }, out: { class_type: 'PreviewAudio', inputs: { audio: ['part', 0] } } }) : null,
+    compose: async o => {
+      const { prompt } = musicPrompt(readTemplate(MUSIC_TEMPLATE), await knownNodes(), o)
+      for (const n of Object.values(prompt)) if (n.class_type === 'SaveAudioAdvanced') Object.assign(n, { class_type: 'PreviewAudio', inputs: { audio: n.inputs.audio } })
+      return hear(prompt)
+    },
+  })
+  return { pcm, seconds: spent, runs }
+}
+
+/**
  * O filme montado com os cortes do studio (montage.mjs).
  * @param {any} input a entrada de director.film @param {Entry[]} clips @param {string | undefined} audio a trilha, como o LoadAudio lê
  * @param {CreateJob['run']} run @param {AbortSignal} signal
@@ -3097,20 +3157,37 @@ async function editFilm(input, clips, audio, run, signal) {
   })
   const said = captionTimes(edit, texts)
   if (!captions.length) edit.captions = []
+  const way = plan.studio === 'anime' ? await soundWay(input.cut.sound) : null
+  /** @type {string | undefined} */
+  let track
   /** @type {string[]} */
   const layers = []
   try {
     for (const c of captions) layers.push(await uploadImage(c.png, 'frames_legenda', 5))
     if (signal.aborted) throw new Error(tr('Generation canceled.'))
-    const { outputs, seconds } = await run(cutPrompt(files, edit, layers, audio))
+    // O som vem antes da imagem: é o que pode falhar, e a montagem em si é rápida.
+    let spent = 0
+    /** @type {{ part?: [number, number] }} */
+    const steps = {}
+    if (way) {
+      const { pcm, seconds, runs } = await animeSound({ plan, edit, files, way, take: Number(input.cut.take) || 0, music: input.cut.music !== false, song: audio, songFrom: edit.music?.start ?? 0 }, run)
+      if (signal.aborted) throw new Error(tr('Generation canceled.'))
+      track = `frames_som_${crypto.randomUUID()}.wav`
+      writeFileSync(path.join(inputDir, track), wavBytes(pcm))
+      Object.assign(edit, { effects: [], music: { start: 0, gain: 1, under: 1 } })
+      Object.assign(steps, { part: [runs, runs + 1] })
+      spent = seconds
+    }
+    const { outputs, seconds: cutting } = await run(cutPrompt(files, edit, layers, track ?? audio), steps)
+    const seconds = cutting + spent
     const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
     if (!video) throw new Error(tr('The engine finished without returning the video.'))
     /** @type {Entry} */
-    const entry = { kind: 'video', file: video.filename, prompt: String(input.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: edit.width, height: edit.height, duration: Math.round(editSeconds(edit) * 10) / 10, model: [...new Set(clips.map(e => e.model))].join(' + '), seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40), cuts: cutsIn(edit), ...(said.length ? { captions: said } : {}) }
+    const entry = { kind: 'video', file: video.filename, prompt: String(input.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: edit.width, height: edit.height, duration: Math.round(editSeconds(edit) * 10) / 10, model: [...new Set(clips.map(e => e.model))].join(' + '), seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40), cuts: cutsIn(edit), ...(way ? { sound: way } : {}), ...(said.length ? { captions: said } : {}) }
     addHistory([entry])
     return entry
   } finally {
-    for (const l of layers) rmSync(path.join(inputDir, path.basename(l)), { force: true })
+    for (const l of [...layers, ...(track ? [track] : [])]) rmSync(path.join(inputDir, path.basename(l)), { force: true })
   }
 }
 
@@ -3122,7 +3199,7 @@ createAction(
     risk: 'create',
     ui: true,
     args: ['...'],
-    input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, cut: obj({ plan: anyObject, calm: bool, captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
+    input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, cut: obj({ plan: anyObject, calm: bool, sound: oneOf(['best', 'fast', 'simple']), music: bool, take: int(0, 9999), captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
   },
   async (input, { job: { run, signal } }) => {
     const clips = (Array.isArray(input?.clips) ? input.clips : []).map((/** @type {unknown} */ f) => filmEntry(f, 'video'))

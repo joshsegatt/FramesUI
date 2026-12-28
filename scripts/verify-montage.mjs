@@ -128,7 +128,7 @@ const restore = key => {
   const file = path.join(data, 'frames-history.json')
   writeFileSync(file, JSON.stringify([...entries, ...JSON.parse(readFileSync(file, 'utf8'))]))
   mkdirSync(path.join(data, 'films'), { recursive: true })
-  writeFileSync(path.join(data, 'films', `${doc.id}.json`), JSON.stringify({ ...doc, film: undefined, at: Date.now() }))
+  writeFileSync(path.join(data, 'films', `${doc.id}.json`), JSON.stringify({ ...doc, cut: { ...doc.cut, sound: 'simple' }, film: undefined, at: Date.now() }))
 }
 
 try {

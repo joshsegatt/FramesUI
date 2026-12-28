@@ -55,7 +55,7 @@ export function ProductChip({ value, onPick, onError, disabled }: { value: Produ
 const begin = (s: FilmSong, seconds: number) => Math.min(s.start, Math.max(0, Math.floor((s.length ?? Infinity) - seconds)))
 
 /** A ficha da música: uma do Histórico ou um arquivo, e onde o trecho começa. seconds: o tamanho do filme. */
-export function SongChip({ value: picked, onPick, songs, seconds, label, about, optional, disabled, warn }: { value: FilmSong | null; onPick: (s: FilmSong | null) => void; songs: Entry[]; seconds: number; label: string; about: string; optional: boolean; disabled?: boolean; warn?: string }) {
+export function SongChip({ value: picked, onPick, songs, seconds, label, about, optional, disabled, warn, none = tr('No music') }: { none?: string; value: FilmSong | null; onPick: (s: FilmSong | null) => void; songs: Entry[]; seconds: number; label: string; about: string; optional: boolean; disabled?: boolean; warn?: string }) {
   const [open, setOpen] = useState(false)
   // A escolha fica só na janela até "Usar": no Clipe, trocar o trecho refaz os planos cantados, e mexer no controle não pode fazer isso.
   const [value, setValue] = useState(picked)
@@ -113,7 +113,7 @@ export function SongChip({ value: picked, onPick, songs, seconds, label, about, 
   const url = mine ? src(mine) : value?.audioName && local?.name === value.audioName ? local.url : null
   return (
     <>
-      <Chip thumb={<MusicNotesIcon size={18} weight="bold" />} label={label} value={picked ? picked.title : optional ? tr('No music') : tr('Choose the song')} onClick={show} disabled={disabled} />
+      <Chip thumb={<MusicNotesIcon size={18} weight="bold" />} label={label} value={picked ? picked.title : optional ? none : tr('Choose the song')} onClick={show} disabled={disabled} />
       <Picker open={open} onClose={() => setOpen(false)} title={label} about={about} className="studio-songs">
         {error && (
           <p className="studio-songs-error" role="alert">
@@ -190,12 +190,29 @@ export function SongChip({ value: picked, onPick, songs, seconds, label, about, 
 
 /** O modelo de vídeo do studio falta no PC: quanto pesa e o botão de baixar. Some quando o download acaba. */
 export function StudioNeeds({ studio, onError }: { studio: StudioKind; onError: (text: string) => void }) {
-  const [info, setInfo] = useState<{ template: string; size: number; missing: number; better?: boolean } | null>(null)
+  const { info, button } = useNeeds(() => window.api.directorNeeds({ studio }), studio, onError)
+  if (!info?.missing) return null
+  const size = `${num(Math.round(info.size / 1e8) / 10)} GB`
+  return (
+    <p className="studio-klein" data-needs={info.template}>
+      {info.better
+        ? studio === 'anime'
+          ? tr('Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).', size)
+          : tr('Your computer can film this studio with a better model: cleaner bodies and blows, in less time ({0}).', size)
+        : tr('This studio films with a model that is not on your computer yet (up to {0}).', size)}
+      {button}
+    </p>
+  )
+}
+
+/** Os modelos de uma função do Studio: o que falta no PC e o botão que os baixa. */
+export function useNeeds<T extends { template: string; missing: number }>(ask: () => Promise<T | null>, key: string, onError: (text: string) => void) {
+  const [info, setInfo] = useState<T | null>(null)
   const [pct, setPct] = useState<number | null>(null)
   useEffect(() => {
     let live = true
     setPct(null)
-    const read = () => void window.api.directorNeeds({ studio }).then(i => live && setInfo(i), () => {})
+    const read = () => void ask().then(i => live && setInfo(i), () => {})
     read()
     const off = window.api.onDownload(ev => {
       if ('file' in ev) return void (live && ev.template === info?.template && setPct(ev.total ? (100 * ev.received) / ev.total : 0))
@@ -207,18 +224,11 @@ export function StudioNeeds({ studio, onError }: { studio: StudioKind; onError: 
       live = false
       off()
     }
-  }, [studio, info?.template])
-  if (!info?.missing) return null
-  return (
-    <p className="studio-klein" data-needs={info.template}>
-      {info.better
-        ? studio === 'anime'
-          ? tr('Your computer can film this studio with a better model: real action and firm clothes, in about 3 minutes per shot ({0}).', `${num(Math.round(info.size / 1e8) / 10)} GB`)
-          : tr('Your computer can film this studio with a better model: cleaner bodies and blows, in less time ({0}).', `${num(Math.round(info.size / 1e8) / 10)} GB`)
-        : tr('This studio films with a model that is not on your computer yet (up to {0}).', `${num(Math.round(info.size / 1e8) / 10)} GB`)}
-      <button className="btn small" disabled={pct !== null} onClick={() => (setPct(0), void window.api.download(info.template, true).catch(err => (setPct(null), onError(message(err)))))}>
-        {pct === null ? tr('Download') : `${num(Math.round(pct))}%`}
-      </button>
-    </p>
-  )
+  }, [key, info?.template])
+  const button = info?.missing ? (
+    <button className="btn small" disabled={pct !== null} onClick={() => (setPct(0), void window.api.download(info.template, true).catch(err => (setPct(null), onError(message(err)))))}>
+      {pct === null ? tr('Download') : `${num(Math.round(pct))}%`}
+    </button>
+  ) : null
+  return { info, button }
 }

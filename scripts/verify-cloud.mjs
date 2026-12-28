@@ -324,6 +324,38 @@ try {
   fail(told() === toldBefore + 1, `O vídeo pronto com a janela minimizada deu ${told() - toldBefore} aviso(s) do Windows.`)
   await app.host.js('prova.win.restore(), prova.win.focus()')
 
+  // Vídeo de referência: só no modelo que o recebe no pedido, sem o que o celular gravou, e no lugar do primeiro quadro.
+  const phone = path.join(mine, 'celular.mp4')
+  const gps = Buffer.concat([Buffer.from([0, 0, 0, 8 + 11]), Buffer.from('udtaGPS-SEGREDO', 'latin1')])
+  writeFileSync(phone, Buffer.concat([mp4, gps]))
+  const attach = async (/** @type {string} */ file) => {
+    const { root } = await cdp('DOM.getDocument', { depth: 0 })
+    const { nodeIds } = await cdp('DOM.querySelectorAll', { nodeId: root.nodeId, selector: '[data-cloud-clip] input[type=file]' })
+    fail(nodeIds[0], 'O botão de adicionar vídeo sumiu.')
+    await cdp('DOM.setFileInputFiles', { nodeId: nodeIds[0], files: [file] })
+  }
+  await nav('cloud')
+  await click('[data-cloud-kind=video]')
+  await sleep(300)
+  await pick('Veo')
+  fail(!(await js(`!!document.querySelector('[data-cloud-clip]')`)), 'O Veo não recebe vídeo.')
+  await pick('Omni')
+  await waitFor('campo do vídeo', `!!document.querySelector('[data-cloud-clip]')`, 5)
+  await attach(torn)
+  await says('o que não é vídeo', '.page.cloud [role=alert]', /vídeo MP4/)
+  await attach(phone)
+  await waitFor('vídeo na tela', `document.querySelector('[data-cloud-clip] video')?.videoWidth > 0`, 20)
+  fail((await js(`document.querySelectorAll('.cloud-photos').length`)) === 1, 'O primeiro quadro continuou na tela junto com o vídeo.')
+  await says('o que sai do PC', '.cloud-leaves', /este vídeo vão.*sem|este vídeo vão[^]*pode custar mais/)
+  await type('[data-cloud-prompt]', 'o farol com o mesmo movimento de câmera')
+  await sleep(300)
+  await shot('170-pagos-video-referencia')
+  await click('[data-cloud-go]')
+  await waitFor('vídeo com referência', `window.api.history().then(h => h.filter(e => e.kind === 'video').length === 3)`, 40)
+  const order = s.asked.filter(a => a.at === '/api/v1/videos').at(-1)?.body
+  const sentClip = Buffer.from(order.input_references[0].video_url.url.split(',')[1], 'base64')
+  fail(order.task === 'generate' && !order.frame_images && order.provider.data_collection === 'deny' && sentClip.length === mp4.length + gps.length && !sentClip.includes('GPS-SEGREDO'), `O pedido com vídeo: ${JSON.stringify({ ...order, input_references: 0 })}`)
+
   // A chave não está em lugar nenhum que a pessoa mostre ou copie.
   const seen = await js(`(async () => document.documentElement.outerHTML + JSON.stringify([await window.api.cloudState(), await window.api.cloudAccount(), await window.api.history(), { ...localStorage }]))()`)
   fail(!seen.includes(KEY), 'A chave apareceu na tela ou na ponte.')

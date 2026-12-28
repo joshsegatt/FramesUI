@@ -97,6 +97,8 @@ export interface Entry {
   director?: string
   /** Filme montado com os cortes do studio: quantos ele tem. */
   cuts?: number
+  /** O som do filme de Anime feito pelo LTX: best, com o modelo inteiro; fast, o de 8 passos. Sem ele, os efeitos simples. */
+  sound?: import('../engine/filmsound.mjs').SoundWay
   /** As falas do filme montado e quando cada pedaço é dito, em segundos (o .srt). */
   captions?: { from: number; to: number; text: string }[]
   /** Golpe do Anime: o quadro do vídeo em que ele acerta. */
@@ -555,7 +557,14 @@ export interface FilmCut {
   captions?: boolean
   captionStyle?: CaptionStyle
   calm?: boolean
+  /** O som do Anime; sem ele, o rápido, ou o simples no PC sem os modelos. */
+  sound?: FilmSoundWay
+  /** false: sem a música feita para o filme (a trilha escolhida pela pessoa não depende disto). */
+  music?: boolean
+  /** Outra tentativa do som do mesmo filme. */
+  take?: number
 }
+export type FilmSoundWay = import('../engine/filmsound.mjs').SoundWay | 'simple'
 export type Angle = import('../engine/set.mjs').Angle
 export type Feel = import('../engine/set.mjs').Feel
 export type FilmSet = import('../engine/set.mjs').FilmSet
@@ -808,7 +817,7 @@ declare global {
       cloudModels(): Promise<CloudModel[]>
       cloudPrice(model: string): Promise<CloudPrice>
       /** Volta com as imagens; vídeo volta vazio e chega depois pelo Histórico. */
-      cloudMake(run: string, input: { model: string; prompt: string; ratio: string; size: string; count: number; seconds: number; photos: Uint8Array[] }): Promise<Entry[]>
+      cloudMake(run: string, input: { model: string; prompt: string; ratio: string; size: string; count: number; seconds: number; photos: Uint8Array[]; clip?: Uint8Array }): Promise<Entry[]>
       cloudCancel(run: string): Promise<void>
       onCloud(fn: (ev: CloudState | { error: string }) => void): () => void
       soundStatus(): Promise<SoundStatus>
@@ -879,6 +888,7 @@ declare global {
   directorPlan(input: { idea: string; format: FilmFormat; seconds: number; elements?: { id: string }[]; studio?: StudioKind; product?: string; song?: FilmSong; tempo?: Tempo; set?: FilmSet; chat?: boolean }): Promise<FilmPlan>
   /** O modelo de vídeo do studio: o tamanho e quantos arquivos faltam. */
   directorNeeds(input: { studio: StudioKind }): Promise<{ template: string; size: number; missing: number; better?: boolean } | null>
+  directorSound(): Promise<{ template: string; size: number; missing: number; fits: boolean } | null>
   /** Folha (id), lugar (id) ou primeiro quadro de um plano (shot), na fila; from: o vídeo do plano anterior, que continua neste. */
   directorStill(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; id?: string; shot?: number; sheets?: Record<string, string>; from?: string; end?: boolean; product?: string; seed?: number }): Promise<Entry>
   /** O quadro conferido contra as folhas pelo modelo que vê; null sem modelo que vê no PC. */
@@ -888,7 +898,7 @@ declare global {
   directorSense(input: { plan: FilmPlan }): Promise<{ needs: string[][] | null; thing?: FilmPlan['thing'] } | null>
   directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; end?: boolean; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean; sense?: boolean; faults: number; unsure: boolean; flaws: ('people' | 'hand' | 'weapon' | 'loose')[] } | null>
   directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; end?: string; song?: FilmSong | null; seed?: number }): Promise<Entry>
-  directorFilm(run: string, input: { film: string; title: string; clips: string[]; studio?: StudioKind; song?: FilmSong | null; cut?: { plan: FilmPlan; calm?: boolean; captions?: { shot: number; text: string; png: Uint8Array }[] } }): Promise<Entry>
+  directorFilm(run: string, input: { film: string; title: string; clips: string[]; studio?: StudioKind; song?: FilmSong | null; cut?: { plan: FilmPlan; calm?: boolean; sound?: FilmSoundWay; music?: boolean; take?: number; captions?: { shot: number; text: string; png: Uint8Array }[] } }): Promise<Entry>
   /** Filma um plano num modelo pago; volta quando o pedido foi aceito. cost: o preço que a pessoa viu, o teto. */
   /** Quanto o filme já custou nos modelos pagos, o que está a caminho e o teto dele (null: sem teto). */
   filmCost(film: string): Promise<FilmCost>
