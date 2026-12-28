@@ -76,6 +76,7 @@
     "eval:sense": "node scripts/eval-sense.mjs",
     "eval:refs": "node scripts/eval-refs.mjs",
     "eval:side": "node scripts/eval-side.mjs",
+    "eval:sides": "node scripts/eval-sides.mjs",
     "verify:director": "node scripts/verify-director.mjs",
     "icons": "electron scripts/build-icons.mjs",
     "dist": "vite build && electron-builder --win --publish never",
