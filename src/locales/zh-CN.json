@@ -2299,5 +2299,8 @@
   "Saved next to the film: {0}": "已保存在影片旁边：{0}",
   "The strongest shot comes first. Pick another one, and change or clear the title.": "已选好最有力的镜头。可以换一个，也可以修改或清空标题。",
   "Title": "标题",
-  "Save the cover": "保存封面"
+  "Save the cover": "保存封面",
+  "Look at these shots, each has a warning: {0}.": "请查看这些镜头，每个都有提醒：{0}。",
+  "These shots were not checked: {0}.": "这些镜头未经检查：{0}。",
+  "This shot was not checked.": "此镜头未经检查。"
 }

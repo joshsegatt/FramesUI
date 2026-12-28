@@ -1,7 +1,7 @@
 // O motor de mentira das provas que rodam sem placa, sem motor e sem modelo (verify:smoke, também no GitHub): responde ao app como o de
 // verdade, com o catálogo que os testes já usam, e "gera" sempre a mesma figura. O app liga este arquivo como ligaria o main.py
 // (fake-home.mjs o põe no lugar dele), então a instalação conferida, o processo, a porta, a fila e o WebSocket são os caminhos reais.
-const { createHash } = require('node:crypto')
+const { createHash, randomUUID } = require('node:crypto')
 const { copyFileSync, existsSync, readdirSync, readFileSync } = require('node:fs')
 const http = require('node:http')
 const path = require('node:path')
@@ -29,6 +29,13 @@ async function run(id, client, prompt) {
       await wait(150)
       tell(client, 'progress', { value, max: 4, node, prompt_id: id })
     }
+    // O modelo de texto: a primeira resposta de answers.json cujo pedaço está no pedido (a prova escreve o arquivo).
+    if (class_type === 'PreviewAny' && prompt.write) {
+      const asked = JSON.stringify(prompt)
+      const file = path.join(__dirname, 'answers.json')
+      const say = (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []).find(a => asked.includes(a.has))?.say ?? ''
+      ;(outputs[id] ??= {})[node] = { text: [say] }
+    }
     if (!/^SaveImage/.test(class_type)) continue
     const filename = `Frames_${String(++count).padStart(5, '0')}_.png`
     copyFileSync(figure, path.join(data, 'output', filename))
@@ -55,7 +62,7 @@ const server = http.createServer(async (req, res) => {
     let body = ''
     for await (const chunk of req) body += chunk
     const { prompt, client_id } = JSON.parse(body)
-    const id = `fake-${Date.now()}`
+    const id = `fake-${randomUUID()}`
     json({ prompt_id: id, node_errors: {} })
     return run(id, client_id, prompt)
   }

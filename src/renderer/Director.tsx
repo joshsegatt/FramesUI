@@ -32,7 +32,7 @@ import {
 } from '@phosphor-icons/react'
 import { Studio, STUDIOS, type StudioKey, StudioBanner } from './Studio'
 import type { Run } from './queue'
-import { CAMERAS, clipDue, continues, dropShot, editKept, frameDue, reviewOf, duplicateShot, editShot, endOf, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, filmsHere, takesOf } from '../engine/director.mjs'
+import { CAMERAS, clipDue, continues, dropShot, editKept, frameDue, reviewOf, duplicateShot, editShot, endOf, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, filmsHere, takesOf, verdictOf } from '../engine/director.mjs'
 import { TEMPO_KEYS } from '../engine/set.mjs'
 import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, TEMPO_NAMES, useCrew } from './StudioSet'
 import { lineSeconds, songAt, studioOf } from '../engine/studios.mjs'
@@ -760,6 +760,12 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 <p className="director-odd">
                   <WarningIcon size={14} weight="fill" />
                   {tr('Check this shot: {0}', doc.odd[shot.i]!)}
+                </p>
+              )}
+              {!busy && verdictOf(doc, shot.i) === 'unseen' && (
+                <p className="director-odd">
+                  <WarningIcon size={14} weight="fill" />
+                  {tr('This shot was not checked.')}
                 </p>
               )}
               {takesOf(doc, shot.i).filter(t => src(t.file)).length > 1 && (

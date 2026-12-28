@@ -2299,5 +2299,8 @@
   "Saved next to the film: {0}": "映画と同じ場所に保存しました: {0}",
   "The strongest shot comes first. Pick another one, and change or clear the title.": "いちばん強いショットが選ばれています。別のショットに変えたり、タイトルを変更・削除したりできます。",
   "Title": "タイトル",
-  "Save the cover": "表紙を保存"
+  "Save the cover": "表紙を保存",
+  "Look at these shots, each has a warning: {0}.": "次のショットには注意があります。確認してください：{0}。",
+  "These shots were not checked: {0}.": "次のショットは未確認です：{0}。",
+  "This shot was not checked.": "このショットは未確認です。"
 }

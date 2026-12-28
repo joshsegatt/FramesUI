@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { CAMERAS, checkPlacePrompt, checkPlaceSystem, clipEndPrompt, DRIFT_NEGATIVE, LOOK_KEYS, LOOKS, readPlaceCheck, restyle, settingText, SIZES } from '../src/engine/director.mjs'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { unsafeScene } from '../src/engine/carousel.mjs'
-import { clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
+import { frameOdd, settleOrders, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
@@ -428,6 +428,34 @@ test('lugar: o vídeo que saiu do lugar fica marcado no filme, entre uma rodada 
   assert.equal(strayedBefore(moved, 1), true)
   assert.deepEqual(editShot(d, 0, { action: 'outra' }).strayed, [null, null, null, null])
   assert.deepEqual(restyle({ ...d, sheets: {}, plan: { ...d.plan, look: 'old', cast: [] } }, 'new look').strayed, [null, null, null, null])
+})
+
+test('laudo: reprovado e não conferido aparecem, o aprovado pela pessoa não, e aprovar o quadro não aprova o vídeo', () => {
+  const d = { ...desk(), frames: ['f0', 'f1', 'f2', 'f3'], clips: [null, null, null, null], odd: [null, 'gente a mais', null, null] }
+  const all = (/** @type {any} */ x) => [0, 1, 2, 3].map(i => verdictOf(x, i))
+  assert.deepEqual(all(d), [null, 'bad', null, null])
+  const some = withUnseen(withUnseen(d, 'f2', true), 'f0', true)
+  assert.deepEqual(all(some), ['unseen', 'bad', 'unseen', null])
+  assert.deepEqual(all(withUnseen(some, 'f0', false)), [null, 'bad', 'unseen', null])
+  assert.deepEqual(all(markShot(markShot(some, 1, 'ok'), 2, 'ok')), ['unseen', null, null, null])
+  // Quadro aprovado, vídeo que saiu do lugar ou que ninguém conferiu.
+  const shot = { ...markShot(d, 1, 'ok'), clips: [null, 'v1', null, null], takes: [[{ file: 'f1', odd: 'gente a mais' }]] }
+  assert.equal(verdictOf(shot, 1), null)
+  assert.equal(verdictOf({ ...shot, odd: [null, 'saiu do lugar', null, null] }, 1), 'bad')
+  assert.equal(verdictOf(withUnseen(shot, 'v1', true), 1), 'unseen')
+  assert.equal(verdictOf(markShot(withUnseen(shot, 'v1', true), 1, 'ok'), 1), null)
+  // Voltar a um desenho que ninguém conferiu: ele continua sem conferência.
+  const drawn = withUnseen(withTake(withUnseen(withTake(d, 0, { file: 'a', odd: null }), 'a', true), 0, { file: 'b', odd: null }), 'b', false)
+  assert.equal(verdictOf(drawn, 0), null)
+  assert.equal(verdictOf(withTake(drawn, 0, { file: 'a', odd: null }), 0), 'unseen')
+  // O aviso do vídeo não é do quadro: vale para uma versão de antes, e não fica no vídeo seguinte.
+  const old = { ...markShot(withTake(d, 0, { file: 'a', odd: null }), 0, 'ok'), clips: ['v1', null, null, null], odd: ['saiu do lugar', null, null, null], strayed: ['v2', null, null, null] }
+  assert.equal(verdictOf(old, 0), 'bad')
+  assert.equal(frameOdd(old, 0), null)
+  assert.equal(frameOdd({ ...old, takes: [[{ file: 'a', odd: 'gente a mais' }]] }, 0), 'gente a mais')
+  // O vídeo pago que chega não apaga o aviso do quadro que ninguém aprovou.
+  const paid = settleOrders({ ...d, odd: [null, null, null, null], orders: [null, 'o', null, null], takes: [[{ file: 'f1', odd: 'falta o motorista' }]] }, { o: { state: 'ready', file: 'v' } }, 'x')
+  assert.deepEqual([paid.clips[1], paid.odd[1], verdictOf(paid, 1)], ['v', 'falta o motorista', 'bad'])
 })
 
 test('quadro: cada plano no mesmo lugar usa outro pedaço da imagem dele, sempre dentro dela', () => {

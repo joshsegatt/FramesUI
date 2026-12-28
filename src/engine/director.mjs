@@ -600,6 +600,28 @@ export function markShot(doc, i, to) {
   const kept = to === 'ok' && frameDue(doc, i) ? { ...doc, marks: marking(doc, [doc.frames[i]], null) } : doc
   return { ...kept, marks: marking(kept, [doc.clips[i] ?? doc.frames[i]], to) }
 }
+/**
+ * Anota se um resultado ainda não foi conferido (sem modelo que vê, conferência que falhou, app fechado no meio): "não conferi" nunca passa por
+ * "passou". Os que saíram do plano ficam na lista: a pessoa pode voltar a um desenho ou a uma versão de antes.
+ * @template {{ unseen?: string[] }} D @param {D} doc @param {string} file @param {boolean} unseen @returns {D}
+ */
+export const withUnseen = (doc, file, unseen) => ({ ...doc, unseen: [...(doc.unseen ?? []).filter(f => f !== file), ...(unseen ? [file] : [])].slice(-300) })
+/**
+ * O aviso que é do quadro, e não do vídeo feito dele: `odd` guarda um só por plano, e o do quadro está com o desenho dele.
+ * @param {{ frames: (string | null)[], takes?: Take[][] }} doc @param {number} i
+ */
+export const frameOdd = (doc, i) => takesOf(doc, i).find(t => t.file === doc.frames[i])?.odd ?? null
+/**
+ * O que a conferência diz do plano que está valendo: 'bad' reprovado, 'unseen' não conferido, null passou ou a pessoa aprovou.
+ * Aprovar o quadro não aprova o vídeo feito dele. @param {Marked & { odd: (string | null)[], takes?: Take[][], unseen?: string[] }} doc @param {number} i @returns {'bad' | 'unseen' | null}
+ */
+export function verdictOf(doc, i) {
+  const [frame, clip] = [doc.frames[i], doc.clips[i]]
+  if (clip && doc.marks?.[clip] === 'ok') return null
+  const passed = !!frame && doc.marks?.[frame] === 'ok'
+  if (doc.odd[i] && (!passed || (!!clip && doc.odd[i] !== frameOdd(doc, i)))) return 'bad'
+  return [clip, passed ? null : frame].some(f => f && doc.unseen?.includes(f)) ? 'unseen' : null
+}
 /** Escolhido pela pessoa entre os já feitos: vale, mesmo recusado antes ou de uma folha de antes. @template {Marked} D @param {D} doc @param {number} i @returns {D} */
 const chosen = (doc, i) => (clipDue(doc, i) ? { ...doc, marks: marking(doc, [doc.frames[i], doc.clips[i]], null) } : doc)
 /**
@@ -1289,7 +1311,7 @@ export function settleOrders(doc, found, why) {
     const at = (/** @type {(string | null)[] | undefined} */ list, /** @type {number} */ k, /** @type {string | null} */ v) => doc.plan.shots.map((_, j) => (j === k ? v : (list?.[j] ?? null)))
     next = { ...next, orders: at(next.orders, i, null) }
     if (got.state === 'ready' && got.file) {
-      next = { ...next, clips: at(next.clips, i, got.file), odd: at(next.odd, i, null), film: undefined }
+      next = { ...next, clips: at(next.clips, i, got.file), odd: at(next.odd, i, frameOdd(doc, i)), film: undefined }
       // O seguinte que continua deste começava no fim do vídeo de antes.
       if (doc.plan.shots[i].after === 'continue' && i + 1 < doc.plan.shots.length) next = { ...next, clips: at(next.clips, i + 1, null), frames: at(next.frames, i + 1, null) }
     } else next = { ...next, odd: at(next.odd, i, why) }

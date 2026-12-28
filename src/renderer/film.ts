@@ -2,7 +2,7 @@
 // o Cue (AgentFilm.tsx) chamam as mesmas funções sobre o mesmo documento, então um filme começado num lugar continua no outro.
 import { msg, num, tr } from '../i18n.mjs'
 import { CAMERA_DOWNLOAD } from '../engine/camera.mjs'
-import { clipDue, continues, endKey, endOf, filmsHere, frameDue, frameWaits, keepVersion, settleOrders, shotCost, shotPictures, strayedBefore, TAKE_TRIES, takesOf, withEnd, withSheet, withTake } from '../engine/director.mjs'
+import { clipDue, continues, endKey, endOf, filmsHere, frameDue, frameOdd, frameWaits, keepVersion, settleOrders, shotCost, shotPictures, strayedBefore, TAKE_TRIES, takesOf, verdictOf, withEnd, withSheet, withTake, withUnseen } from '../engine/director.mjs'
 import { overCap } from '../engine/cloudprice.mjs'
 import { hasMontage } from '../engine/montage.mjs'
 import { captionLayers } from './captions'
@@ -126,6 +126,9 @@ export const stopFilm = (id: string) => {
 export const isStopped = (id: string) => stops.has(id)
 
 export type Waits = Record<string, { state: string; pct?: number | null; paused?: string | null }>
+const checks = new Map<string, Promise<void>>()
+/** Os vídeos pagos que chegaram já foram conferidos: quem conta o resultado espera por isto. */
+export const checked = (id: string) => checks.get(id) ?? Promise.resolve()
 /**
  * Planos pedidos a um modelo pago: o vídeo pode chegar com o filme fechado ou depois de o app reabrir. Quem sabe é o processo principal;
  * pergunta agora e a cada notícia da nuvem, até a função devolvida ser chamada.
@@ -141,16 +144,19 @@ export function watchOrders(id: string, onWaits: (w: Waits) => void) {
         if (!live || !d?.orders) return
         const came = d.orders.flatMap((o, i) => (o && found[o]?.state === 'ready' ? [{ i, file: found[o].file! }] : []))
         for (const c of came) fresh.add(c.file)
-        if (came.length || d.orders.some(o => o && found[o]?.state === 'lost')) patch(id, x => settleOrders(x, found, tr('The paid video did not arrive. Film this shot again.')))
+        if (came.length || d.orders.some(o => o && found[o]?.state === 'lost')) patch(id, x => came.reduce((y, c) => withUnseen(y, c.file, true), settleOrders(x, found, tr('The paid video did not arrive. Film this shot again.'))))
         onWaits(found)
         // Conferido como os do PC, mas nunca refeito sozinho: refazer custa dinheiro.
-        for (const { i, file } of came)
-          void window.api.directorCheck({ plan: d.plan, shot: i, clip: file, sheets: d.sheets }).then(
+        const looks = came.map(({ i, file }) =>
+          window.api.directorCheck({ plan: d.plan, shot: i, clip: file, sheets: d.sheets }).then(
             check => {
+              if (check && !check.unsure) patch(id, x => withUnseen(x, file, false))
               if (check?.ok === false) patch(id, x => (x.clips[i] === file ? { ...x, odd: setAt(x.odd, i, check.gone ? tr('The person leaves the picture before the end') : tr('The video leaves the place: {0}', check.why)), strayed: setAt(x.strayed ?? x.clips.map(() => null), i, file) } : x))
             },
             () => {},
-          )
+          ),
+        )
+        if (looks.length) checks.set(id, Promise.all([checked(id), ...looks]).then(() => {}))
       },
       () => {},
     )
@@ -259,7 +265,7 @@ export function filmRunner(deps: FilmDeps) {
         const made = await Promise.all(
           todo.map(async i => {
             const e = await queued(d.id, 'image', tr('Director: shot {0}', num(i + 1)), run => window.api.directorStill(run, { film: d.id, plan: d.plan, format: d.format, shot: i, sheets: d.sheets, ...(d.product ? { product: d.product } : {}), seed: round ? newSeed() : seedFor(i) }))
-            if (e) patch(d.id, x => withTake(x, i, { file: e.file, odd: null }))
+            if (e) patch(d.id, x => withUnseen(withTake(x, i, { file: e.file, odd: null }), e.file, true))
             return { i, file: e?.file }
           }),
         )
@@ -267,6 +273,7 @@ export function filmRunner(deps: FilmDeps) {
           made.map(async ({ i, file }) => {
             if (!file || stops.has(d.id) || docNow(d.id)?.frames[i] !== file) return null
             const check = await window.api.directorCheck({ plan: d.plan, shot: i, frame: file, sheets: d.sheets, ...(d.product ? { product: d.product } : {}) })
+            if (check && !check.unsure) patch(d.id, x => withUnseen(x, file, false))
             if (check?.ok !== false) {
               best.delete(i)
               return null
@@ -374,7 +381,7 @@ export function filmRunner(deps: FilmDeps) {
     try {
       const pictures = await cloudPictures(d, i, frame, m)
       await window.api.directorCloud({ film: d.id, plan: d.plan, format: d.format, shot: i, order, sheets: d.sheets, ...(d.product ? { product: d.product } : {}), pictures, cost: shotCost(m, d.plan.shots[i], d) ?? 0 })
-      patch(d.id, x => ({ ...x, orders: setAt(x.orders ?? x.clips.map(() => null), i, order), odd: setAt(x.odd, i, null) }))
+      patch(d.id, x => ({ ...x, orders: setAt(x.orders ?? x.clips.map(() => null), i, order), odd: setAt(x.odd, i, frameOdd(x, i)) }))
       return true
     } catch (err) {
       deps.onError(message(err))
@@ -406,7 +413,11 @@ export function filmRunner(deps: FilmDeps) {
     return !!(await confirmDelete({
       title: tr('Film for {0}?', usd(total)),
       text: [
-        ...cams.map(c => `${tr('Shot {0}', num(c.i + 1))}: ${c.m!.name}, ${usd(shotCost(c.m!, d.plan.shots[c.i], d) ?? 0)}`),
+        ...cams.map(c => {
+          const verdict = verdictOf(d, c.i)
+          const warn = verdict === 'bad' ? tr('Check this shot: {0}', d.odd[c.i]!) : verdict ? tr('This shot was not checked.') : ''
+          return `${tr('Shot {0}', num(c.i + 1))}: ${c.m!.name}, ${usd(shotCost(c.m!, d.plan.shots[c.i], d) ?? 0)}${warn && `. ${warn}`}`
+        }),
         tr('You pay OpenRouter for each video. The frame, the sheets of the cast and the text of the shot go to OpenRouter and to the company of the model.'),
         tr('A video that was accepted cannot be canceled.'),
       ],
@@ -470,8 +481,12 @@ export function filmRunner(deps: FilmDeps) {
           const e = await queued(d.id, 'video', tr('Director: video of shot {0}', num(i + 1)), run => window.api.directorClip(run, { film: id, plan: d.plan, format: d.format, shot: i, frame: f, ...(last ? { end: last } : {}), ...(d.plan.studio === 'clip' ? { song: d.song } : {}), seed }))
           if (!e) break
           // O plano seguinte que continua este começava no último quadro do vídeo de antes: sai, para ser feito de novo.
+          // O aviso do vídeo de antes sai com ele; o do quadro fica.
+          patch(id, x => ({ ...x, odd: setAt(x.odd, i, frameOdd(x, i)) }))
           patch(id, x => (x.plan.shots[i].after === 'continue' && i + 1 < x.clips.length ? { ...x, clips: setAt(setAt(x.clips, i, e.file), i + 1, null), frames: setAt(x.frames, i + 1, null), film: undefined } : { ...x, clips: setAt(x.clips, i, e.file), film: undefined }))
+          patch(id, x => withUnseen(x, e.file, true))
           const check = d.sheets[d.plan.shots[i].place] || d.plan.shots[i].cast.length ? await window.api.directorCheck({ plan: d.plan, shot: i, clip: e.file, sheets: d.sheets }).catch(() => null) : null
+          if (check && !check.unsure) patch(id, x => withUnseen(x, e.file, false))
           if (check?.ok !== false || docNow(id)?.clips[i] !== e.file) break
           if (attempt === 1)
             patch(id, x => (x.clips[i] === e.file ? { ...x, odd: setAt(x.odd, i, check.gone ? tr('The person leaves the picture before the end') : tr('The video leaves the place: {0}', check.why)), strayed: setAt(x.strayed ?? x.clips.map(() => null), i, e.file) } : x))

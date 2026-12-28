@@ -597,6 +597,8 @@ export interface FilmDoc {
   ends?: { key: string; file: string | null }[]
   /** O que a pessoa aprovou ou recusou, e o que é de uma folha de antes, por arquivo (markShot em director.mjs). */
   marks?: import('../engine/director.mjs').Marks
+  /** Os quadros e vídeos que nenhum modelo conferiu, por arquivo (verdictOf em director.mjs). */
+  unseen?: string[]
   film?: string
   cut?: FilmCut
   /** O motor deste PC não tem a montagem: o filme saiu com os planos só juntados. */
@@ -881,7 +883,7 @@ declare global {
   /** O que cada plano precisa mostrar para ser possível (sense.mjs); null sem modelo ou sem resposta que sirva. */
   directorChange(input: { plan: FilmPlan; piece: FilmPiece; words: string }): Promise<{ said: string; shot?: Partial<FilmShot>; member?: Partial<Pick<FilmMember, 'look' | 'traits'>>; ask?: undefined } | { ask: string; said?: undefined; shot?: undefined; member?: undefined }>
   directorSense(input: { plan: FilmPlan }): Promise<string[][] | null>
-  directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; end?: boolean; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean; sense?: boolean; faults: number; flaws: ('people' | 'hand' | 'weapon' | 'loose')[] } | null>
+  directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; end?: boolean; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean; sense?: boolean; faults: number; unsure: boolean; flaws: ('people' | 'hand' | 'weapon' | 'loose')[] } | null>
   directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; end?: string; song?: FilmSong | null; seed?: number }): Promise<Entry>
   directorFilm(run: string, input: { film: string; title: string; clips: string[]; studio?: StudioKind; song?: FilmSong | null; cut?: { plan: FilmPlan; calm?: boolean; captions?: { shot: number; text: string; png: Uint8Array }[] } }): Promise<Entry>
   /** Filma um plano num modelo pago; volta quando o pedido foi aceito. cost: o preço que a pessoa viu, o teto. */

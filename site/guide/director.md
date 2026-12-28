@@ -182,7 +182,7 @@ With a model that sees on your computer (Qwen3-VL), FramesUI checks every shot:
 - **The product**, in an ad: the frame must show it once, and it must be the one in your photo.
 - **Who is on screen**, in a short drama or a music clip: the video must not end with an empty picture.
 
-If a check still does not pass, the shot shows **Check this shot** with the reason, and you decide.
+If a check still does not pass, the shot shows **Check this shot** with the reason, and you decide. When nothing could check a shot (no model that sees on your computer, or an answer FramesUI could not read), it says **This shot was not checked**. Click **Approve** when it looks right to you. The price question repeats both warnings before you pay for a shot.
 
 ## What it uses
 
