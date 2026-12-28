@@ -2809,6 +2809,8 @@ action(
     const needs = clip ? [] : input?.end === true ? (shot.needs ?? []).filter(x => shot.cast.some(id => x.startsWith(plan.cast.find(c => c.id === id)?.name ?? '\0'))) : (shot.needs ?? [])
     if (!cast.length && !place && !photo && !gone && !needs.length && (clip || !(shot.cast.length || nobodyIn(shot, plan)))) return null
     let faults = 0
+    // Muda quem está na cena, onde ela é ou o que precisa aparecer (graveShots em director.mjs).
+    let grave = false
     /** @type {import('./engine/director.mjs').Flaw[]} */
     let flaws = []
     // Resposta que não dá para ler não é "sem defeito": o que passou fica como não conferido.
@@ -2821,6 +2823,7 @@ action(
         const drawn = readFlawsCheck(await askBrain(sharp, checkFlawsSystem, checkFlawsPrompt, { images: [{ ...seen, mp: 1 }], max: 120, job }), plan, shot)
         flaws = drawn ?? []
         faults += flaws.length
+        grave ||= flaws.includes('people')
         if (drawn) read = { ok: !flaws.length, why: '' }
         else blind = true
       }
@@ -2828,6 +2831,7 @@ action(
       if (needs.length) {
         const missing = readSenseCheck(await askBrain(sharp, checkSenseSystem, checkSensePrompt(needs), { images: [{ ...seen, mp: 1 }], max: 160, job }), needs)
         if (missing?.length) faults += missing.length
+        grave ||= !!missing?.length
         blind ||= !missing
         if (missing && read?.ok !== false) read = missing.length ? { ok: false, why: missing.join('; ').slice(0, 160), sense: true } : (read ?? { ok: true, why: '' })
       }
@@ -2846,6 +2850,7 @@ action(
       if (usual && photo) {
         const item = readProductCheck(await askBrain(usual, checkProductSystem, checkProductPrompt, { images: [{ file: photo.image, folder: 'input', mp: 0.5 }, seen], max: 120, job }))
         if (item && !item.ok) faults++
+        grave ||= item?.ok === false
         blind ||= !item
         if (item && read?.ok !== false) read = item.ok ? item : { ...item, product: true }
       }
@@ -2854,17 +2859,19 @@ action(
         const images = [...cast.map(id => ({ file: filmEntry(sheets[id], 'image').file, mp: 0.5 })), seen]
         const who = readShotCheck(await askBrain(sharp, checkShotSystem, checkShotPrompt(plan, { ...shot, cast }), { images, max: 240, job }), shot.size)
         if (who && !who.ok) faults++
+        grave ||= !!who?.grave
         blind ||= !who
         if (who && read?.ok !== false) read = who
       }
       if (place && (!clip || read?.ok !== false)) {
         const where = readPlaceCheck(await askBrain(sharp, checkPlaceSystem, checkPlacePrompt(place), { images: [{ file: filmEntry(sheets[place.id], 'image').file, mp: 0.5 }, seen], max: 120, job }))
         if (where && !where.ok) faults++
+        grave ||= where?.ok === false
         blind ||= !where
         if (where && read?.ok !== false) read = where.ok ? (read ?? where) : { ...where, place: true }
       }
       writeLog(`Director: shot ${n + 1} ${clip ? 'video' : 'frame'} checked: ${read ? (read.ok ? (blind ? 'ok, with an answer nobody could read' : 'ok') : `off (${flaws.length ? `${flaws.join(', ')}` : ''}${read.place ? 'place: ' : read.product ? 'product: ' : read.gone ? 'nobody at the end: ' : read.sense ? 'missing: ' : ''}${read.why})`) : 'unread'} (${sharp.label}).`)
-      return read && { ...read, faults, flaws, unsure: read.ok && blind }
+      return read && { ...read, faults, grave, flaws, unsure: read.ok && blind }
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))
       throw err

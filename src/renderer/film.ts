@@ -252,7 +252,7 @@ export function filmRunner(deps: FilmDeps) {
   async function drawFrames(before: FilmDoc, list: number[], seedFor: (i: number) => number): Promise<void> {
     const d = await withSense(before, list)
     if (stops.has(d.id)) return
-    const best = new Map<number, { file: string; odd: string; faults: number }>()
+    const best = new Map<number, { file: string; odd: string; grave: boolean; faults: number }>()
     let todo = list
     for (let round = 0; round < TAKE_TRIES && todo.length; round++) {
       const keys = todo.map(i => mk(d.id, `frame${i}`))
@@ -274,10 +274,11 @@ export function filmRunner(deps: FilmDeps) {
               best.delete(i)
               return null
             }
-            const odd = oddText(check)
-            patch(d.id, x => (x.frames[i] === file ? withTake(x, i, { file, odd }) : x))
+            const [odd, { grave }] = [oddText(check), check]
+            patch(d.id, x => (x.frames[i] === file ? withTake(x, i, { file, odd, grave }) : x))
             const was = best.get(i)
-            if (!was || check.faults < was.faults) best.set(i, { file, odd, faults: check.faults })
+            // Entre dois reprovados, vale antes o que não tem defeito grave.
+            if (!was || (was.grave && !grave) || (was.grave === grave && check.faults < was.faults)) best.set(i, { file, odd, grave, faults: check.faults })
             return i
           }),
         )
@@ -289,7 +290,7 @@ export function filmRunner(deps: FilmDeps) {
         setMaking(keys, false)
       }
     }
-    for (const [i, { file, odd }] of best) patch(d.id, x => (takesOf(x, i).some(t => t.file === file) ? withTake(x, i, { file, odd }) : x))
+    for (const [i, { file, odd, grave }] of best) patch(d.id, x => (takesOf(x, i).some(t => t.file === file) ? withTake(x, i, { file, odd, grave }) : x))
   }
   /**
    * O desenho de como cada plano do Anime termina: a câmera boa filma até ele, e a roupa e a pose não se perdem no meio. Só onde ela está

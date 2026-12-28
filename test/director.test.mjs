@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { CAMERAS, checkPlacePrompt, checkPlaceSystem, clipEndPrompt, DRIFT_NEGATIVE, LOOK_KEYS, LOOKS, readPlaceCheck, restyle, settingText, SIZES } from '../src/engine/director.mjs'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { unsafeScene } from '../src/engine/carousel.mjs'
-import { frameOdd, settleOrders, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, leftToRight, sidesText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
+import { frameOdd, graveShots, settleOrders, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, leftToRight, sidesText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
@@ -130,6 +130,8 @@ test('diretor: resposta da conferência', () => {
   assert.deepEqual(readShotCheck(`<think>hm</think>${person({})}`), { ok: true, why: '' })
   assert.deepEqual(readShotCheck(person({ hair: 'different' })), { ok: false, why: 'Mara: other hair' })
   assert.match(String(readShotCheck(person({ seen: 2 }))?.why), /appears 2 times/)
+  assert.deepEqual([{ seen: 2 }, { seen: 0 }, { person: 'different' }, { clothes: 'different' }].map(p => !!readShotCheck(person(p))?.grave), [true, true, true, false])
+  assert.equal(readShotCheck(person({ seen: 0 }), 'extreme_close')?.grave, undefined)
   assert.equal(readShotCheck(person({ seen: 0 }))?.ok, false, 'faltou a pessoa')
   assert.equal(readShotCheck(person({ seen: 0 }), 'extreme_close')?.ok, true, 'num detalhe ela pode não aparecer')
   assert.equal(readShotCheck(person({}).replace('"broken":false', '"broken":true'))?.ok, false)
@@ -459,6 +461,19 @@ test('laudo: reprovado e não conferido aparecem, o aprovado pela pessoa não, e
   // O vídeo pago que chega não apaga o aviso do quadro que ninguém aprovou.
   const paid = settleOrders({ ...d, odd: [null, null, null, null], orders: [null, 'o', null, null], takes: [[{ file: 'f1', odd: 'falta o motorista' }]] }, { o: { state: 'ready', file: 'v' } }, 'x')
   assert.deepEqual([paid.clips[1], paid.odd[1], verdictOf(paid, 1)], ['v', 'falta o motorista', 'bad'])
+})
+
+test('defeito grave: segura só o plano por filmar que a pessoa não aprovou, e segue o desenho escolhido', () => {
+  const d = { ...desk(), frames: ['f0', 'f1', 'f2', 'f3'], clips: [null, null, null, null], odd: [null, null, null, null], takes: [] }
+  const bad = withTake(withTake(withUnseen(d, 'f3', true), 1, { file: 'a', odd: 'falta o motorista', grave: true }), 2, { file: 'b', odd: 'mão a mais', grave: false })
+  assert.deepEqual(graveShots(bad), [1])
+  assert.deepEqual(graveShots(markShot(bad, 1, 'ok')), [])
+  assert.deepEqual(graveShots({ ...bad, clips: [null, 'v1', null, null] }), [], 'já filmado')
+  const other = withTake(bad, 1, { file: 'c', odd: null })
+  assert.deepEqual(graveShots(other), [])
+  assert.deepEqual(graveShots(withTake(other, 1, { file: 'a', odd: 'falta o motorista', grave: true })), [1])
+  // Filme de antes desta marca: avisa, sem parar.
+  assert.deepEqual(graveShots({ ...d, odd: [null, 'gente a mais', null, null], takes: [[{ file: 'f1', odd: 'gente a mais' }]] }), [])
 })
 
 test('quadro: cada plano no mesmo lugar usa outro pedaço da imagem dele, sempre dentro dela', () => {

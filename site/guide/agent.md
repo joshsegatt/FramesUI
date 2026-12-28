@@ -76,7 +76,7 @@ With the keyboard, the arrows move between the pieces, **0** shows everything, *
 
 **Stop** keeps what is done, and **Continue** makes only what is missing, also after closing the app. **Open in the Studio** opens the same film on the desk of the [Studio](./director), where you can change everything: each shot, the camera, the light, the soundtrack.
 
-With **Run plans without asking** on, Cue skips the questions and the stops and goes straight to the film, always on this computer. When the film is ready, it says which shots have a warning. It never pays for anything without your click.
+With **Run plans without asking** on, Cue skips the questions and the stops and goes straight to the film, always on this computer. It stops only when a frame still has a serious problem after four tries: the wrong person, someone extra or missing, another place, or something the shot needs that is not there. Redo the frame, or click **Film the shots** to go on as it is. An extra hand or different clothes do not stop it. When the film is ready, it says which shots have a warning. It never pays for anything without your click.
 
 Good to know:
 
