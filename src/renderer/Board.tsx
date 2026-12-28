@@ -6,7 +6,8 @@ import { ArrowClockwiseIcon, ArrowsInSimpleIcon, ArrowsOutSimpleIcon, CaretLeftI
 import { ReactFlow, ReactFlowProvider, useReactFlow, useViewport, type Edge, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
-import { versionsOf } from '../engine/director.mjs'
+import { continues, versionsOf } from '../engine/director.mjs'
+import { hasMontage } from '../engine/montage.mjs'
 import { num, tr, trn } from '../i18n.mjs'
 import { layout } from './boardlayout.mjs'
 import type { FilmDoc } from './frames.d.ts'
@@ -33,6 +34,10 @@ interface Shared {
   /** Refazer agora: o elenco já existe, e o Cue não está ocupado. */
   canRedo: boolean
   canAssemble: boolean
+  /** O storyboard pode ser tocado no ritmo do filme. */
+  canRough: boolean
+  /** Tocando o storyboard: o plano da vez. */
+  shown: number | null
   playing: boolean
   toggle: () => void
   video: (el: HTMLVideoElement | null) => void
@@ -135,23 +140,30 @@ const Shot = memo(function Shot({ id }: NodeProps) {
 })
 
 const Film = memo(function Film() {
-  const { doc, making, src, video, toggle, playing, canAssemble } = useContext(Ctx)
+  const { doc, making, src, video, toggle, playing, canAssemble, canRough, shown } = useContext(Ctx)
   const lit = useLit('film')
   const busy = making.has('film')
   // Voltou a uma versão: os planos estão prontos e o filme montado era o de antes.
   const again = !doc.film && canAssemble
+  // O plano que continua do anterior ainda não tem quadro: fica o de antes, com o aviso.
+  const held = shown !== null && !doc.frames[shown]
+  const still = shown === null ? null : doc.frames.slice(0, shown + 1).findLast(Boolean)
+  const does = playing ? (doc.film ? tr('Pause the film') : tr('Pause')) : again ? tr('Put the film together again') : doc.film || !canRough ? tr('Play the film') : tr('Play the storyboard')
   return (
-    <button type="button" className="board-card board-film" data-piece="film" data-ready={!!doc.film || undefined} data-busy={busy || undefined} data-dim={!lit || undefined} data-playing={playing || undefined} onClick={toggle} disabled={!doc.film && !again} aria-label={playing ? tr('Pause the film') : again ? tr('Put the film together again') : tr('Play the film')}>
+    <button type="button" className="board-card board-film" data-piece="film" data-ready={!!doc.film || undefined} data-busy={busy || undefined} data-dim={!lit || undefined} data-playing={playing || undefined} onClick={toggle} disabled={!doc.film && !again && !canRough} aria-label={does}>
       {doc.film && <video ref={video} src={src(doc.film)} poster={doc.frames[0] ? src(doc.frames[0]) : undefined} playsInline preload="auto" />}
       {busy && <i className="board-sheen" aria-hidden="true" />}
-      {doc.film ? (
+      {still && <img src={src(still)} alt="" draggable={false} />}
+      {shown !== null && <em>{num(shown + 1)}</em>}
+      {held && <u>{tr('Starts where shot {0} ends', num(shown))}</u>}
+      {shown !== null ? null : doc.film ? (
         <span className="board-name">
           {tr('The film')}
           <PlayIcon size={22} weight="fill" />
         </span>
       ) : (
         <span className="board-script">
-          <span>{again && !busy ? tr('Put the film together again') : tr('The film')}</span>
+          <span>{!busy && (again || canRough) ? does : tr('The film')}</span>
         </span>
       )}
     </button>
@@ -297,13 +309,36 @@ function Stage({ doc, making, src, selected, onSelect, onVersion, onRedo, canRed
   }
   // Outro filme, ou nenhum: a marca do tempo volta ao começo.
   useEffect(() => setAt(0), [doc.film])
+  const total = doc.plan.shots.reduce((s, x) => s + x.seconds, 0)
+  // Antes de filmar, o storyboard toca com o tempo de cada plano. Só onde os planos são só juntados: Anime e Drama são cortados na
+  // montagem, e o ritmo mostrado seria outro.
+  const canRough = !doc.film && !canAssemble && !making.size && !hasMontage(doc.plan.studio) && doc.plan.shots.every((_, i) => doc.frames[i] || continues(doc.plan, i))
+  /** Quando o storyboard começou a tocar, no relógio da janela; null: parado, ou é o filme. */
+  const rough = useRef<number | null>(null)
+  const halt = useCallback(() => {
+    film.current?.pause()
+    if (rough.current === null) return
+    rough.current = null
+    setPlaying(false)
+  }, [])
+  // O Cue voltou a trabalhar, ou um quadro saiu: para.
+  useEffect(() => {
+    if (!canRough) halt()
+  }, [canRough, halt])
   const toggle = useCallback(() => {
     const v = film.current
+    if (!v && canRough) {
+      if (rough.current !== null) return halt()
+      onSelect(null)
+      setFree(false)
+      rough.current = performance.now() - (at < total ? at : 0) * 1000
+      return setPlaying(true)
+    }
     if (!v) return onAssemble()
     onSelect(null)
     if (v.paused) void v.play()
     else v.pause()
-  }, [onSelect, onAssemble])
+  }, [onSelect, onAssemble, canRough, halt, at, total])
   const video = useCallback((el: HTMLVideoElement | null) => {
     film.current = el
     if (!el) return
@@ -315,21 +350,26 @@ function Stage({ doc, making, src, selected, onSelect, onVersion, onRedo, canRed
     if (!playing) return
     let id = 0
     const tick = () => {
-      setAt(film.current?.currentTime ?? 0)
+      const t = rough.current === null ? (film.current?.currentTime ?? 0) : (performance.now() - rough.current) / 1000
+      if (rough.current !== null && t >= total) {
+        halt()
+        return setAt(0)
+      }
+      setAt(t)
       id = requestAnimationFrame(tick)
     }
     tick()
     return () => cancelAnimationFrame(id)
-  }, [playing])
+  }, [playing, total, halt])
 
   const pick = useCallback(
     (id: PieceId) => {
-      film.current?.pause()
+      halt()
       setFree(false)
       if (selected === id) setNear(n => !n)
       else onSelect(id)
     },
-    [onSelect, selected],
+    [onSelect, selected, halt],
   )
 
   const nodes = useMemo<Node[]>(() => {
@@ -383,9 +423,10 @@ function Stage({ doc, making, src, selected, onSelect, onVersion, onRedo, canRed
     if (light) setLights(l => (l.at(-1) === light ? l : [...l.slice(-1), light]))
   }, [light])
 
-  const total = doc.plan.shots.reduce((s, x) => s + x.seconds, 0)
   const long = film.current?.duration || total
-  const shared = useMemo<Shared>(() => ({ doc, making, src, focus, selected, pick, near, setNear, onVersion, onRedo, canRedo, canAssemble, playing, toggle, video }), [doc, making, src, focus, selected, pick, near, onVersion, onRedo, canRedo, canAssemble, playing, toggle, video])
+  let end = 0
+  const shown = playing && !doc.film ? doc.plan.shots.findIndex(s => (end += s.seconds) > at) : null
+  const shared = useMemo<Shared>(() => ({ doc, making, src, focus, selected, pick, near, setNear, onVersion, onRedo, canRedo, canAssemble, canRough, shown, playing, toggle, video }), [doc, making, src, focus, selected, pick, near, onVersion, onRedo, canRedo, canAssemble, canRough, shown, playing, toggle, video])
   const share = Math.min(1, at / long)
   let passed = 0
 
@@ -440,7 +481,7 @@ function Stage({ doc, making, src, selected, onSelect, onVersion, onRedo, canRed
           </button>
         </div>
         <div className="board-time">
-          <button type="button" className="board-play" onClick={toggle} disabled={!doc.film && !canAssemble} aria-label={playing ? tr('Pause the film') : doc.film ? tr('Play the film') : tr('Put the film together again')}>
+          <button type="button" className="board-play" onClick={toggle} disabled={!doc.film && !canAssemble && !canRough} aria-label={playing ? (doc.film ? tr('Pause the film') : tr('Pause')) : doc.film ? tr('Play the film') : canRough ? tr('Play the storyboard') : tr('Put the film together again')}>
             {playing ? <PauseIcon size={18} weight="fill" /> : <PlayIcon size={18} weight="fill" />}
           </button>
           <div className="board-strip" style={{ '--at': share } as CSSProperties} data-playing={(playing || at > 0) || undefined}>
@@ -464,7 +505,7 @@ function Stage({ doc, making, src, selected, onSelect, onVersion, onRedo, canRed
               )
             })}
           </div>
-          <span className="board-clock">{doc.film ? `${clock(at)} / ${clock(long)}` : clock(total)}</span>
+          <span className="board-clock">{doc.film || at > 0 ? `${clock(at)} / ${clock(long)}` : clock(total)}</span>
         </div>
       </div>
     </Ctx.Provider>
