@@ -30,7 +30,7 @@ import { type DeleteMany, facts, Gallery, inputSrc, modelLabel, shapeOf, src, Th
 import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { awayFrom, backTo, NO_AWAY, newRun, onRunEvent, runState, STAGES, type Away, type Run } from './queue'
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
-import { cellOf, installedModels, liveRivals, MAX_COMPARE, settled, sharedSeed, toggleRival, TPL, type Slot } from './compare'
+import { cellOf, installedModels, liveRivals, MAX_COMPARE, sharedSeed, toggleRival, TPL, type Slot } from './compare'
 import { Compare, UpscaleButton, Wipe, type Upscaler } from './Upscale'
 import { getLang, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { canImprove, savedEnhance } from '../engine/enhance.mjs'
@@ -165,7 +165,6 @@ export function App() {
   if (phase !== 'starting') setupRan.current = true
   // A tela da instalação fica por cima até a cena entrar na moldura do Início (Install.tsx).
   const [settled, setSettled] = useState(false)
-  const [log, setLog] = useState('')
   // Primeira instalação: o passo em andamento e o que impede começar (falta de espaço, placa sem suporte).
   const [step, setStep] = useState<InstallStep | null>(null)
   const [preflight, setPreflight] = useState<{ kind: 'disk' | 'gpu' | 'driver'; text: string }[]>([])
@@ -444,7 +443,6 @@ export function App() {
     const off = [
       window.api.onPhase(setPhase),
       window.api.onBootInfo(info => setBoot(b => b && info)), // na abertura, quem entrega é o boot()
-      window.api.onLog(setLog),
       window.api.onInstallStep(setStep),
       window.api.onUpdate(setUpdate),
       window.api.onRun(ev => setRuns(list => onRunEvent(list, ev))),
@@ -661,7 +659,6 @@ export function App() {
   )
   // Estilo de um resultado antigo (antes de 2026-12-16): some dos cards, mas "Usar ajustes" repete o que ele acrescentava.
   const chosenStyle = STYLES.find(s => s.key === style) ?? OLD_STYLES.find(s => s.key === style)
-  const [outW, outH] = quality === 'draft' ? fmt.size.map(n => snap(n * 0.75)) : fmt.size
 
   /**
    * Gera com o que está na tela, ou (variação) com as configurações guardadas de um resultado e seed nova.
@@ -1696,7 +1693,6 @@ export function App() {
   const anyLanguage = getLang() === 'en' || (translate.on && (translate.ready || /z_image/.test(starter?.name ?? '')))
   const modeName = boot?.memory.mode === 'economy' ? tr('Economy') : tr('Maximum quality')
   const favorites = useMemo(() => history.filter(e => e.fav), [history])
-  const favNames = thumbNames(favorites.slice(0, 4))
   const recents = history.slice(0, idle ? 14 : 8)
   const recentNames = thumbNames(recents)
   const thumbFor = (m: string) => {

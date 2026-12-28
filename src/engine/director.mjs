@@ -17,7 +17,7 @@ import { exampleFor, extraFields, FIGHT_RULES, fitShots, lineSeconds, spokenLang
 import { ANGLE_KEYS, ANGLES, EYE_FEELS, FEEL_KEYS, FEELS, isFeel, readSet, setText, TEMPOS } from './set.mjs'
 import { isFx } from './montage.mjs'
 import { addsPeople, cleanNeeds, coversMouth, goesLeft, needsText } from './sense.mjs'
-import { VIDEO_FPS, VIDEO_SIZES } from './video.mjs'
+import { VIDEO_SIZES } from './video.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
 /**

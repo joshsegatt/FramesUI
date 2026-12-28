@@ -27,7 +27,7 @@ import { msg } from '../i18n.mjs'
  * da chamada final, dim (a capa escurecida, filtro em dim), strip (uma faixa da capa em cima) ou flat (o liso); alt: as cores do
  * liso nos slides pares (a série alterna claro e escuro); shade: a força do degradê escuro sob o texto na foto; index: o numeral
  * grande do slide nos lisos; coverPlace: onde o título da capa fica (a imagem deixa esse lugar vazio); em: label põe o destaque
- * numa etiqueta; light: a foto tem fundo claro e liso, e o texto vai escuro sobre ela, sem véu; quoteMark: as aspas grandes na citação. (Crítica de direção de arte contra os pins do dono, 2026-12-21.)
+ * numa etiqueta; light: a foto tem fundo claro e liso, e o texto vai escuro sobre ela, sem véu; quoteMark: as aspas grandes na citação.
  * @typedef {{ background: string, text: string, accent: string, mark?: string }} Palette
  * @typedef {{ palette: Palette, frame: 'photo' | 'card', card?: 'round' | 'square' | 'brutal' | 'polaroid', decor: ('grid' | 'paper' | 'masthead' | 'grain' | 'glow' | 'orb')[], counter: 'fraction' | 'padded' | 'page' | 'mono' | 'pill' | 'stamp', filter?: 'bw', title?: number, text?: 'dim' | 'strip' | 'flat', dim?: string, alt?: Palette, shade?: number, index?: boolean, coverPlace?: 'top' | 'middle' | 'bottom', light?: boolean, em?: 'label', quoteMark?: boolean }} CarouselStyle
  */

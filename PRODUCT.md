@@ -8,14 +8,14 @@ web
 
 ## Stack
 
-Electron (casca desktop) + React + Vite na interface, escolhido pelo Josh em 2026-12-10. Motor: ComfyUI em Python, rodando como processo local.
+Electron (casca desktop) + React + Vite na interface. Motor: ComfyUI em Python, rodando como processo local.
 
 ## Users
 
-Dois públicos, com o simples em primeiro lugar (confirmado pelo Josh):
+Dois públicos, com o simples em primeiro lugar:
 
 - Criadores que querem gerar imagem e vídeo bons sem entender de nós, modelos ou memória de vídeo.
-- Criadores avançados, incluindo o próprio Josh, que já usam ComfyUI e querem o mesmo poder a um clique.
+- Criadores avançados, que já usam ComfyUI e querem o mesmo poder a um clique.
 
 Usam no próprio computador, com placas de vídeo que vão de 4 GB a 16 GB ou mais, NVIDIA ou AMD.
 
@@ -31,7 +31,7 @@ FramesUI é um app desktop de geração de imagem e vídeo por IA que roda no co
 
 ## Operating Context
 
-- A primeira tela faz imagem e vídeo no mesmo lugar (confirmado pelo Josh).
+- A primeira tela faz imagem e vídeo no mesmo lugar.
 - Gerações levam de segundos a minutos; o usuário acompanha o progresso e revê resultados anteriores.
 - Modelos são arquivos de vários GB guardados no disco do usuário.
 - A interface original do ComfyUI fica disponível como "modo avançado" até o FramesUI ter seu próprio canvas de nós.
@@ -47,10 +47,10 @@ FramesUI é um app desktop de geração de imagem e vídeo por IA que roda no co
 ## Brand Commitments
 
 - Nome: FramesUI.
-- Direção visual (decidida pelo Josh em 2026-12-10): a estrutura da referência que ele enviou (lateral de seções, abas Imagem/Vídeo/Fluxo, palco e compositor, painel Básico/Avançado, rodapé de estado), em preto 3D estilizado no nível da Revolut. Sem roxo. Um acento só (laranja).
+- Direção visual (2026-12-10): a estrutura da referência (lateral de seções, abas Imagem/Vídeo/Fluxo, palco e compositor, painel Básico/Avançado, rodapé de estado), em preto 3D estilizado no nível da Revolut. Sem roxo. Um acento só (laranja).
 - Só dado real na interface: nenhum número, modelo ou métrica inventados.
 - Marca: as três molduras empilhadas desenhadas na lateral (provisória; não há logo oficial).
-- Interface em 8 idiomas, com o inglês como principal (decidido pelo Josh em 2026-12-14).
+- Interface em 8 idiomas, com o inglês como principal.
 
 ## Evidence on Hand
 

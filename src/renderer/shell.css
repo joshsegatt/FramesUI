@@ -1,4 +1,4 @@
-/* A casca (2026-12-24, rascunho aprovado pelo dono): lateral fina com o nome embaixo de cada ícone, topo sem fundo próprio e a placa ao
+/* A casca (2026-12-24): lateral fina com o nome embaixo de cada ícone, topo sem fundo próprio e a placa ao
    lado da Fila. No Início ([data-home]) a área de trabalho sobe até o alto da janela, por trás do topo, para o assunto da cena sair da
    moldura; nas outras páginas ela começa embaixo dele. */
 body {
@@ -73,7 +73,7 @@ body {
   box-shadow: inset 0 1px rgb(255 255 255 / 0.14), inset 0 0 0 1px rgb(255 255 255 / 0.05);
   color: var(--text);
 }
-/* O Agente tem luz própria mesmo parado (dono, 2026-12-19): o ícone fica na cor da marca. */
+/* O Agente tem luz própria mesmo parado (2026-12-19): o ícone fica na cor da marca. */
 .nav-item:has([data-icon='agent']) .nav-icon {
   color: var(--accent);
 }

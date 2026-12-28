@@ -10,7 +10,7 @@ import { clean, usd } from './cloudkit'
 import { confirmDelete } from './Confirm'
 import { inputSrc } from './Gallery'
 import { newRun, type Run } from './queue'
-import type { CloudModel, Entry, FilmDoc, FilmPlan, StudioKind } from './frames.d.ts'
+import type { CloudModel, Entry, FilmDoc, StudioKind } from './frames.d.ts'
 import { message } from './message'
 
 export const newSeed = () => Math.floor(Math.random() * 2 ** 31)
@@ -89,7 +89,7 @@ subscribe(() => {
   clearTimeout(saveTimer)
   const doc = work.doc
   // Grava o filme como ele está quando o timer dispara, não como estava 500 ms antes: fechado com uma etapa rodando, o resultado
-  // que chegou nesse meio tempo já foi para o disco (patch) e a cópia velha o apagava (achado do Codex no #80).
+  // que chegou nesse meio tempo já foi para o disco (patch) e a cópia velha o apagava.
   saveTimer = setTimeout(() => void window.api.filmSave({ doc: docNow(doc.id) ?? doc }).catch(() => {}), 500)
 })
 
