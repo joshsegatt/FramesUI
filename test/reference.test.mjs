@@ -40,3 +40,14 @@ test('referências: o pedido encadeia as fotos nos dois lados e gera do zero no 
   const many = Array.from({ length: MAX_REFS + 1 }, () => ({ image: 'a.png', kind: /** @type {const} */ ('style'), width: 64, height: 64 }))
   assert.throws(() => referencePrompt({ refs: many, encoder: 'x', text: 't', seed: 1, width: 64, height: 64 }), /From 1/)
 })
+
+test('quatro fotos: o estilo nunca fica na quarta posição, e o papel de cada foto acompanha', () => {
+  const ref = (/** @type {any} */ kind, /** @type {string} */ image) => ({ image, kind, width: 1024, height: 1024 })
+  const g = /** @type {any} */ (referencePrompt({ refs: [ref('character', 'a'), ref('character', 'b'), ref('product', 'c'), ref('style', 'd')], encoder: 'e', text: 'x', seed: 1, width: 1024, height: 1024 }))
+  assert.deepEqual([1, 2, 3, 4].map(i => g[`ref${i}In`].inputs.image), ['a', 'b', 'd', 'c'])
+  assert.match(JSON.stringify(g), /product from image 4/)
+  assert.match(JSON.stringify(g), /same style as image 3/)
+  const asked = (/** @type {any} */ last) => JSON.stringify(referencePrompt({ refs: [ref('character', 'a'), ref('character', 'b'), ref('product', 'c'), ref(last, 'd')], encoder: 'e', text: 'the mug from image 3 as in Photo 4, 3 cups, image 30', seed: 1, width: 1024, height: 1024 }))
+  assert.match(asked('style'), /he mug from image 4 as in Photo 3, 3 cups, image 30/)
+  assert.match(asked('product'), /he mug from image 3 as in Photo 4, 3 cups, image 30/)
+})

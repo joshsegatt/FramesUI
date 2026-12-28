@@ -76,6 +76,7 @@
     "eval:things": "node scripts/eval-things.mjs",
     "eval:sense": "node scripts/eval-sense.mjs",
     "eval:motion": "node scripts/eval-motion.mjs",
+    "eval:refs": "node scripts/eval-refs.mjs",
     "eval:side": "node scripts/eval-side.mjs",
     "eval:sides": "node scripts/eval-sides.mjs",
     "verify:director": "node scripts/verify-director.mjs",

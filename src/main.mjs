@@ -2345,7 +2345,7 @@ createAction(
   'frames:reference',
   {
     name: 'image.reference',
-    description: 'Generate an image guided by 1 to 3 reference images, each a character (keeps the person), a style or a product (FLUX.2 Klein).',
+    description: 'Generate an image guided by 1 to 4 reference images, each a character (keeps the person), a style or a product (FLUX.2 Klein).',
     risk: 'create',
     args: ['...'],
     input: obj(
