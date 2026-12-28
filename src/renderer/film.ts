@@ -236,15 +236,17 @@ export function filmRunner(deps: FilmDeps) {
           : check.why || tr('Does not match the cast')
 
   /**
-   * Pergunta o que cada plano precisa mostrar (sense.mjs), só quando algum dos pedidos ainda não tem a resposta. Sem ela, o quadro é
+   * Pergunta o que cada plano precisa mostrar (sense.mjs) e como é o objeto que volta (things.mjs), só quando ainda não há resposta. Sem ela, o quadro é
    * desenhado do mesmo jeito.
    */
   async function withSense(d: FilmDoc, list: number[]): Promise<FilmDoc> {
-    if (list.every(i => d.plan.shots[i].needs)) return d
-    const needs = await window.api.directorSense({ plan: d.plan }).catch(() => null)
-    if (!needs) return d
+    // Com quadros já desenhados, um objeto descrito só agora seria diferente do que está neles.
+    const thing = d.plan.thing === undefined && d.frames.some(Boolean) ? null : d.plan.thing
+    if (thing !== undefined && list.every(i => d.plan.shots[i].needs)) return d
+    const got = await window.api.directorSense({ plan: { ...d.plan, thing } }).catch(() => null)
+    if (!got) return d
     // Só entra no plano que ainda é o que foi perguntado.
-    const give = (x: FilmDoc) => ({ ...x, plan: { ...x.plan, shots: x.plan.shots.map((s, i) => (!s.needs && s.action === d.plan.shots[i]?.action ? { ...s, needs: needs[i] ?? [] } : s)) } })
+    const give = (x: FilmDoc) => ({ ...x, plan: { ...x.plan, ...(x.plan.thing === undefined && got.thing !== undefined ? { thing: got.thing } : {}), shots: x.plan.shots.map((s, i) => (got.needs && !s.needs && s.action === d.plan.shots[i]?.action ? { ...s, needs: got.needs[i] ?? [] } : s)) } })
     patch(d.id, give)
     return give(d)
   }

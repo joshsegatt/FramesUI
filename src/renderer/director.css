@@ -644,6 +644,9 @@
   right: 4px;
   bottom: 4px;
 }
+.desk-thing .btn {
+  justify-self: start;
+}
 /* A revisão do plano: aprovar, recusar, comparar e como foi feito. */
 .desk-review {
   display: grid;

@@ -32,7 +32,7 @@ import {
 } from '@phosphor-icons/react'
 import { Studio, STUDIOS, type StudioKey, StudioBanner } from './Studio'
 import type { Run } from './queue'
-import { CAMERAS, clipDue, continues, dropShot, editKept, frameDue, reviewOf, duplicateShot, editShot, endOf, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, filmsHere, takesOf, verdictOf } from '../engine/director.mjs'
+import { CAMERAS, clipDue, continues, dropShot, editKept, frameDue, reviewOf, duplicateShot, editShot, endOf, FILM_FORMATS, looksFor, MAX_FILM, MAX_IN_SHOT, MAX_SHOTS, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, withThing, filmsHere, takesOf, verdictOf } from '../engine/director.mjs'
 import { TEMPO_KEYS } from '../engine/set.mjs'
 import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, TEMPO_NAMES, useCrew } from './StudioSet'
 import { lineSeconds, songAt, studioOf } from '../engine/studios.mjs'
@@ -42,6 +42,7 @@ import { FilmFiles } from './StudioExport'
 import { ProductChip, SongChip, StudioNeeds, type Product } from './StudioExtras'
 import { useFromTop } from './scroll'
 import { needsLine } from './needs'
+import { shows } from '../engine/things.mjs'
 import { filmRunner, filmStep, mk, newSeed, patch, setAt, setWork, shelf, subscribe, watchOrders, workNow, type Waits } from './film'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { msg, num, tr, trn } from '../i18n.mjs'
@@ -808,6 +809,15 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   )}
                 </p>
               ))}
+              {plan.thing && shows(plan.thing, shot.s.action) && (
+                <div className="field desk-thing">
+                  <label htmlFor="desk-thing">{tr('The same in every shot: {0}', plan.thing.name)}</label>
+                  <textarea id="desk-thing" value={plan.thing.look} onChange={e => change(x => withThing(x, { name: plan.thing!.name, look: e.target.value }))} rows={3} maxLength={240} disabled={busy} />
+                  <button className="btn small" onClick={() => change(x => withThing(x, null))} disabled={busy}>
+                    {tr('Not needed')}
+                  </button>
+                </div>
+              )}
               {kind === 'anime' && (
                 <div className="field desk-end">
                   <label htmlFor="desk-end">{tr('How the shot ends')}</label>

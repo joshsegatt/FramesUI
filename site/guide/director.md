@@ -179,6 +179,7 @@ With a model that sees on your computer (Qwen3-VL), FramesUI checks every shot:
 
 - **The first frame** against the sheets of the characters in it and the picture of the place. When a character clearly is not the same person (another face, hair or clothes), is missing, the frame is a collage, or the frame is clearly somewhere else than the place, the frame is made once more with another seed and checked again.
 - **The last frame of the video** against the picture of the place. A video model can wander off during a move (a walk toward a door that ends inside a room the place does not have). When the video ends somewhere else, it is made once more with another seed, and both are kept: click **Compare** to choose. The next shot that continues from it starts on a new frame instead of that last frame, so the mistake does not carry on.
+- **The object that comes back**, such as a bus or a suitcase seen in several shots: FramesUI writes once how it looks and uses the same words in every picture that shows it. To change it, choose one of those shots and edit **The same in every shot**. Pictures already made with the old words are marked as outdated, and nothing is deleted.
 - **The product**, in an ad: the frame must show it once, and it must be the one in your photo.
 - **Who is on screen**, in a short drama or a music clip: the video must not end with an empty picture.
 

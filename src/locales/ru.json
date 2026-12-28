@@ -2204,6 +2204,7 @@
   "Finds twice as many extra people, hands and weapons as Qwen3-VL 8B in our tests, so fewer bad frames are left in the film. It does not write texts.": "В наших тестах находит вдвое больше лишних людей, рук и оружия, чем Qwen3-VL 8B, поэтому в фильме остаётся меньше плохих кадров. Тексты не пишет.",
   "Your computer can film this studio with a better model: cleaner bodies and blows, in less time ({0}).": "Ваш компьютер может снимать в этой студии с лучшей моделью: более чистые тела и удары, за меньшее время ({0}).",
   "How the shot ends": "Чем заканчивается план",
+  "The same in every shot: {0}": "Одинаково во всех планах: {0}",
   "The last picture of shot {0}": "Последний кадр плана {0}",
   "Redo the ending": "Переделать конец",
   "The shot is filmed from its first frame to this picture.": "План снимается от первого кадра до этой картинки.",

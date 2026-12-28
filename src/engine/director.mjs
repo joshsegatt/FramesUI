@@ -17,6 +17,7 @@ import { exampleFor, extraFields, FIGHT_RULES, fitShots, lineSeconds, spokenLang
 import { ANGLE_KEYS, ANGLES, EYE_FEELS, FEEL_KEYS, FEELS, isFeel, readSet, setText, TEMPOS } from './set.mjs'
 import { isFx } from './montage.mjs'
 import { addsPeople, cleanNeeds, coversMouth, needsText } from './sense.mjs'
+import { cleanThing, shows, thingText } from './things.mjs'
 import { VIDEO_SIZES } from './video.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
@@ -34,8 +35,8 @@ import { VIDEO_SIZES } from './video.mjs'
  *   peak (Cinema): o instante mais forte do plano e o que ele causa, em inglês; divide o vídeo em começo, auge e depois (cinemaCaption).
  *   needs: o que o quadro tem de mostrar para a cena ser possível (sense.mjs), em inglês; nenhum: ainda não foi perguntado.
  *   fx (Anime): o tempo da luta, que muda a pose do quadro e o corte (montage.mjs); end (Anime): o último quadro do plano, em inglês.
- * @typedef {{ title: string, logline: string, genre: string, look: string, cast: Member[], places: Member[], shots: Shot[], studio?: import('./studios.mjs').StudioKind, product?: string, set?: import('./set.mjs').FilmSet }} FilmPlan
- *   studio: nenhum é o Cinema; product: o produto do Anúncio, descrito em inglês
+ * @typedef {{ title: string, logline: string, genre: string, look: string, cast: Member[], places: Member[], shots: Shot[], studio?: import('./studios.mjs').StudioKind, product?: string, set?: import('./set.mjs').FilmSet, thing?: import('./things.mjs').Thing | null }} FilmPlan
+ *   studio: nenhum é o Cinema; product: o produto do Anúncio, descrito em inglês; thing: o objeto que volta, igual em todo plano (things.mjs)
  */
 
 export const FILM_FORMATS = /** @type {FilmFormat[]} */ (['9:16', '16:9'])
@@ -434,9 +435,13 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
   // A soma pode passar um pouco do pedido; muito longe, volta ao modelo.
   if (shots.length >= 2 && seconds > 0 && off(total)) errors.push(`The shots add up to ${total} seconds; they must add up to about ${seconds}.`)
   if (errors.length) return { errors }
+  // O objeto que saiu do elenco já veio descrito: quando ele volta nos planos, a descrição serve sem perguntar de novo.
+  const thing = seconds > 0
+    ? things.flatMap((/** @type {any} */ m) => [text(m?.name, 40), text(m?.look, 400).split(/\b(?:with|made|in|on|of|from|that|and)\b|[,;.]/i)[0]].map(n => cleanThing({ name: n.trim().split(/\s+/).at(-1), look: m?.look }))).find((/** @type {any} */ t) => t && shots.filter(s => shows(t, s.action)).length > 1)
+    : cleanThing(raw?.thing)
   const genre = GENRES.includes(raw?.genre) ? raw.genre : 'drama'
   const clean = (/** @type {Member[]} */ l) => l.map(({ id, name, look, traits, voice }) => ({ id, name, look, ...(traits ? { traits } : {}), ...(voice ? { voice } : {}) }))
-  return { plan: { title: text(raw?.title, 80) || shots[0].beat, logline: text(raw?.logline, 300), genre, look, cast: clean(cast), places: clean(places), shots, ...(Object.keys(readSet(raw?.set)).length ? { set: readSet(raw.set) } : {}), ...(kind === 'cinema' ? {} : { studio: kind }), ...(kind === 'ad' && text(raw?.product, 400) ? { product: text(raw.product, 400) } : {}) } }
+  return { plan: { title: text(raw?.title, 80) || shots[0].beat, logline: text(raw?.logline, 300), genre, look, cast: clean(cast), places: clean(places), shots, ...(Object.keys(readSet(raw?.set)).length ? { set: readSet(raw.set) } : {}), ...(kind === 'cinema' ? {} : { studio: kind }), ...(kind === 'ad' && text(raw?.product, 400) ? { product: text(raw.product, 400) } : {}), ...(thing !== undefined ? { thing } : {}) } }
 }
 
 // Elementos: personagens e lugares salvos para usar em outros filmes (data/elements.json), com a folha já feita.
@@ -633,6 +638,17 @@ export function withSheet(doc, id, file) {
   const uses = doc.plan.shots.flatMap((s, i) => (s.place === id || /** @type {any} */ (s).cast?.includes(id) ? [i] : []))
   const old = { ...doc, marks: marking(doc, uses.map(i => doc.clips[i]), null) }
   return { ...doc, sheets: { ...doc.sheets, [id]: file }, marks: marking(old, uses.map(i => (continues(doc.plan, i) ? doc.clips : doc.frames)[i]), 'old'), film: undefined }
+}
+
+/**
+ * O objeto que volta, com outra descrição (ou null, sem ele): os quadros em que ele aparece ficam marcados como velhos, sem apagar nada.
+ * @template {Cut} D @param {D} doc @param {import('./things.mjs').Thing | null} thing @returns {D}
+ */
+export function withThing(doc, thing) {
+  const had = /** @type {FilmPlan} */ (doc.plan).thing ?? thing
+  const uses = doc.plan.shots.flatMap((s, i) => (had && shows(had, /** @type {any} */ (s).action) ? [i] : []))
+  const old = { ...doc, plan: { ...doc.plan, thing }, marks: marking(doc, uses.map(i => doc.clips[i]), null) }
+  return { ...old, marks: marking(old, uses.map(i => (continues(doc.plan, i) ? doc.clips : doc.frames)[i]), 'old'), film: undefined }
 }
 
 /**
@@ -945,6 +961,7 @@ export function frameText(plan, shot, sheets = false, product = false) {
     gear(plan.set),
     `${end(shot.action)}.`,
     needsText(shot.needs),
+    thingText(plan, shot.action),
     stageText(plan, shot, cast),
     place ? settingText(place) : '',
     // A conta de gente vai antes da ficha: sem ela apareciam desconhecidos no fundo. Com a folha, a ficha é só o que se vê de longe.
@@ -1000,6 +1017,7 @@ export function endText(plan, shot, sheets = false) {
   return [
     `${studioOf(plan.studio).still}. ${end(last.action)}.`,
     needsText(shot.needs?.filter(n => cast.some(c => n.startsWith(c.name)))),
+    thingText(plan, last.action),
     gear(plan.set),
     place ? `Setting: ${end(place.look)}.` : '',
     cast.length && !crowded(shot, place) ? `${cast.length === 1 ? 'Exactly one figure' : `Exactly ${cast.length} figures`} in the picture, nobody else.` : '',
@@ -1049,6 +1067,8 @@ function tightText(plan, shot, cast, { lead, place, sheets, product }) {
     lead,
     // Num close só cabe o que está no corpo de quem aparece: o motorista de um carro não entra num rosto.
     needsText(shot.needs?.filter(n => cast.some(c => n.startsWith(c.name)))),
+    // No rosto, o objeto descrito abriria a câmera: só no detalhe, ou quando a mão está em cena.
+    hand || shot.size === 'extreme_close' ? thingText(plan, shot.action) : '',
     angle && `Seen from a ${angle}.`,
     gear(plan.set),
     // Sem o "exactly one product" do pedido comum: com ele a garrafa voltava inteira para o quadro (3 de 3 seeds).
