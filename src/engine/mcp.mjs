@@ -50,6 +50,9 @@ export const hints = formats => {
     'models.link-download': 'Call models_link first and pass the same link and pick. The person must allow it in the FramesUI window; without an answer it is refused.',
     'models.remove': 'The person must allow it in the FramesUI window.',
     'history.trash': 'Sends the file to the Recycle Bin. The person must allow it in the FramesUI window.',
+    'film.rules': 'Call this first, then write the script yourself and pass it to film_write. studio: cinema, anime or drama. seconds: 10 to 30 in total.',
+    'film.write': 'plan: the JSON object that film_rules describes. It is checked with the rules of the app; what is wrong comes back as a list and nothing is saved. Nothing is drawn or filmed: the person opens the film in the Studio and starts each step.',
+    'film.state': 'Without id: the list, newest first. With id: next is the step still to do; sheets, frame, video and film are files that history_image shows.',
     'job.cancel': 'run: the id that a generation returned while running, or from engine_status.',
   }
 }
@@ -251,7 +254,7 @@ export function createMcpServer({ defs, tips, extra = [], call, present, onCall,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'framesui', title: 'FramesUI', version },
         instructions:
-          'FramesUI makes images and videos on this computer. Start with image_models (or templates_list), then generate. Results go to the FramesUI history: history_search finds them and history_image shows one. Downloads, removals and settings ask the person in the FramesUI window first.',
+          'FramesUI makes images and videos on this computer. Start with image_models (or templates_list), then generate. Results go to the FramesUI history: history_search finds them and history_image shows one. For a short film with several shots, start with film_rules. Downloads, removals and settings ask the person in the FramesUI window first.',
       })
     }
     if (method === 'ping') return ok({})

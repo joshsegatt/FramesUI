@@ -38,6 +38,9 @@ test('readChange: o filme inteiro muda visual, set e lugares, e nada mais', () =
   assert.match(read({ places: 'night' }, all).errors[0], /Nothing changed/)
   assert.deepEqual(readChange('{"other": true}', plan, all, PT), { other: true })
   assert.ok(readChange('{"other": true}', plan, shot(0), PT).errors, 'só vale para o filme inteiro')
+  // Resposta vazia: a segunda tentativa sabe que pode dizer que isso não é do visual.
+  assert.match(String(readChange('{"change": {}}', plan, all, PT).errors), /"other"/)
+  assert.doesNotMatch(String(readChange('{"change": {}}', plan, shot(0), PT).errors), /"other"/)
   assert.match(changePrompt(plan, all, 'mais escuro'), /"camera":null.*"p2":"a narrow/)
   assert.match(changeSystem({ lang: PT, plan, piece: all }), /"mono" \(shot on black and white film\)/)
 })

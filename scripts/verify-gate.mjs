@@ -58,7 +58,7 @@ const answers = (/** @type {string} */ sense) => writeFileSync(path.join(engine,
   // Só responde se as duas mudanças de antes foram no pedido, na ordem, e a nova por último.
   { has: 'later one wins:\\\\n- deixa todos os planos mais escuros\\\\n- o plano 2: no plano 2 ela entra na chuva\\\\nThe story', say: JSON.stringify({ ...written, title: 'Lembrou' }) },
   { has: 'no plano 2 ela entra na chuva', say: '{"said": "Agora chove.", "change": {"action": "Ana climbs into the taxi in heavy rain"}}' },
-  { has: 'todos os planos mais escuros', say: '{"said": "O filme fica bem mais escuro.", "change": {"look": "near-black shadows, one dim lamp", "places": {"p1": "a street at night, one street lamp"}}}' },
+  { has: 'todos os planos mais escuros', say: '{"said": "O filme fica bem mais escuro.", "change": {"look": "near-black shadows, one dim lamp", "light": "blinds", "places": {"p1": "a street at night, one street lamp"}}}' },
   { has: 'o filme inteiro mais curto', say: '{"other": true}' },
   { has: SENSE, say: sense },
   { has: DRIVER.slice(0, 20), say: '{"items": ["no"]}' },
@@ -243,7 +243,9 @@ try {
   const clips = ['c0.mp4', 'c1.mp4', 'c2.mp4', 'filme.mp4']
   for (const c of clips) copyFileSync('src/renderer/assets/cue/' + readdirSync('src/renderer/assets/cue').find(f => /\.(webm|mp4)$/.test(f)), path.join(data, 'output', c))
   writeFileSync(historyFile, JSON.stringify([...clips.map((file, i) => ({ file, kind: 'video', prompt: 'x', seed: 1, steps: 0, cfg: 0, width: 720, height: 1280, duration: 4, model: 'm', seconds: 1, at: 2 + i, ...(i === 0 ? { tool: 'cloud' } : {}) })), ...JSON.parse(readFileSync(historyFile, 'utf8')).filter((/** @type {any} */ e) => !clips.includes(e.file))]))
-  writeFileSync(whole, JSON.stringify({ ...JSON.parse(readFileSync(whole, 'utf8')), frames: [pic, pic, pic], clips: clips.slice(0, 3), film: 'filme.mp4' }))
+  const cut = JSON.parse(readFileSync(whole, 'utf8'))
+  cut.plan.shots[1] = { ...cut.plan.shots[1], take: 2, versions: [{ n: 1, shot: cut.plan.shots[1], frame: pic, clip: null, odd: null }] }
+  writeFileSync(whole, JSON.stringify({ ...cut, frames: [pic, pic, pic], clips: clips.slice(0, 3), film: 'filme.mp4' }))
   see(true)
   app = await launch()
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
@@ -261,12 +263,31 @@ try {
   await waitFor('a pergunta', `!!document.querySelector('[data-go=all]')`, 30)
   const question = await lastText()
   fail(/bem mais escuro/.test(question) && /quadros 3, vídeos 3/.test(question) && /Vídeos pagos entre eles: 1/.test(question) && /continuam no Histórico/.test(question), `A pergunta do filme inteiro: ${question}`)
+  // O modelo pôs uma luz que ninguém pediu e não disse: quem conta é o app.
+  const told = await js(`document.querySelector('[data-changes]')?.innerText ?? ''`)
+  fail(/Visual · Luz: Persiana.* · Lugar: /.test(told), `O que muda, por extenso: ${told}`)
   fail((await doc()).clips.join() === clips.slice(0, 3).join(), 'O filme mudou antes do sim.')
   await sleep(600)
   await app.shot('241-filme-inteiro-pergunta')
+  // Um plano que não existe, sem responder: a pergunta não vai escondida na mensagem nova.
+  await say('plano 9 mais de perto')
+  await waitFor('plano que não existe', `${LAST}.dataset.state === 'done' && /tem 3 planos/.test(${LAST}.innerText) && !document.querySelector('[data-go=all]')`, 15)
+  await sleep(1500)
+  const saved = readFileSync(path.join(data, 'frames-agent.json'), 'utf8').split('tem 3 planos')
+  fail(saved.length === 2 && /near-black/.test(saved[0]) && !/near-black/.test(saved[1]), 'A mudança sem resposta foi para a mensagem nova.')
+  await say('deixa todos os planos mais escuros')
+  await waitFor('a pergunta depois do plano 9', `!!document.querySelector('[data-go=all]')`, 30)
   await click('[data-keep]')
   await waitFor('como estava', `${LAST}.dataset.state === 'done' && /fica como está/.test(${LAST}.innerText) && !document.querySelector('[data-go=all]')`, 10)
   fail((await doc()).film === 'filme.mp4', 'O não mudou o filme.')
+  // Com a pergunta aberta, a pessoa volta a uma versão sem vídeo: o não oferece continuar, em vez de dizer que o filme está pronto.
+  await say('deixa todos os planos mais escuros')
+  await waitFor('a pergunta com a versão', `!!document.querySelector('[data-go=all]')`, 30)
+  await click('[data-piece=shot1]')
+  await click('.board [aria-label="Versão de antes"]')
+  await waitFor('a versão sem vídeo', `window.api.films().then(l => !l.find(f => f.id === 'laudo').clips[1])`, 10)
+  await click('[data-keep]')
+  await waitFor('falta filmar', `${LAST}.dataset.state === 'stopped' && /ainda falta filmar um plano/.test(${LAST}.innerText) && !!document.querySelector('[data-go=again]')`, 10)
   await say('deixa todos os planos mais escuros')
   await waitFor('a pergunta de novo', `!!document.querySelector('[data-go=all]')`, 30)
   // A pergunta sobrevive a recarregar a janela, nos 8 idiomas.

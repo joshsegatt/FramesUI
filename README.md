@@ -248,7 +248,7 @@ npm run bench        # node editor performance with 315 nodes
 npm run dist         # Windows installer in release/ (publishes nothing)
 ```
 
-Architecture details and project rules (in Portuguese): [`docs/architecture.md`](docs/architecture.md).
+How the code is put together: [`docs/architecture-en.md`](docs/architecture-en.md). The full notes and project rules are in Portuguese: [`docs/architecture.md`](docs/architecture.md).
 
 ### Translations
 

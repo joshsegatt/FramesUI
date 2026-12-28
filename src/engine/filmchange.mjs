@@ -145,7 +145,7 @@ export function readChange(answer, plan, piece, lang, words = '') {
   const raw = j.change && typeof j.change === 'object' && !Array.isArray(j.change) ? j.change : {}
   if (!Object.keys(raw).length) {
     const ask = line(j.ask, 200)
-    return ask ? { ask } : { errors: ['"change" is empty. Write the fields that change, or {"ask": "..."} if the person did not say what to change.'] }
+    return ask ? { ask } : { errors: [`"change" is empty. Write the fields that change${piece.kind === 'film' ? ', {"other": true} if none of the fields can do what the person asks,' : ','} or {"ask": "..."} if the person did not say what to change.`] }
   }
   let said = line(j.said, 240)
   if (!said || wrongTongue(said, lang)) return { errors: [`"said" is required, in ${lang}.`] }

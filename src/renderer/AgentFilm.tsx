@@ -14,7 +14,7 @@ import { checked, docNow, filmRunner, filmStep, isStopped, loadFilm, newSeed, pa
 import { STUDIOS } from './Studio'
 import { StudioNeeds } from './StudioExtras'
 import { SIZE_NAMES } from './StudioKit'
-import { CrewChip } from './StudioSet'
+import { CrewChip, setChanges } from './StudioSet'
 import type { AgentTurn } from './AgentChat'
 import type { CloudModel, EditInfo, Entry, FilmChange, FilmDoc, FilmFormat, FilmMember, FilmPiece } from './frames.d.ts'
 import { message } from './message'
@@ -295,6 +295,9 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
     /** O não: o filme fica como está, na parada em que estava. */
     keep(turn: AgentTurn) {
       const { all: _, ...film } = turn.film!
+      const now = docNow(film.id!)
+      // Com a pergunta aberta, a pessoa pode ter voltado a uma versão que nunca foi filmada.
+      if (film.stage === 'done' && now && filmed(now) < now.clips.length) return patch(turn.id, { state: 'stopped', film: { ...film, stage: 'shoot' }, text: tr('With this version, a shot still has to be filmed. Continue films only what is missing.'), error: undefined })
       patch(turn.id, { state: film.stage === 'done' ? 'done' : 'ready', film, text: tr('The film stays as it is.'), error: undefined })
     },
     change: (turn: string, film: FilmTalk, piece: FilmPiece, words: string) => once(turn, () => change(turn, film, piece, words)),
@@ -511,6 +514,12 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
           )}
           {!onBoard && film.stage === 'done' && has(doc.film) && <video className="agent-film-final" src={picture(doc.film!)} controls playsInline preload="metadata" aria-label={plan.title} />}
         </>
+      )}
+      {/* Dito pelo app, e não pelo modelo: a frase dele pode não contar tudo o que ele mudou. */}
+      {all && doc && (
+        <p className="agent-note" data-changes="">
+          {tr('What changes: {0}', [...(film.all!.look ? [tr('Look')] : []), ...(film.all!.set ? setChanges(doc.plan.set, film.all!.set) : []), ...doc.plan.places.filter(p => film.all!.places?.[p.id]).map(p => `${tr('Place')}: ${p.name}`)].join(' · '))}
+        </p>
       )}
       {all && doc && (
         <p className="agent-note">

@@ -43,7 +43,7 @@ GitHub runs these four on Windows and Linux for every pull request, and keeps th
 - If a button, a message or a flow changed, its page in `site/guide` changes too.
 - No new dependency without talking first.
 
-The code comments and [`docs/architecture.md`](docs/architecture.md), which describes the architecture, are in Portuguese. Comments in English are welcome.
+New here? [`docs/architecture-en.md`](docs/architecture-en.md) shows in two pages how the parts talk and which file to open. The code comments and the full notes, [`docs/architecture.md`](docs/architecture.md), are in Portuguese. Comments in English are welcome.
 
 ## Extensions
 
