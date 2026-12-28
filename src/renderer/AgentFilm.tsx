@@ -5,7 +5,7 @@
 // Modelo pago só depois do preço aceito numa janela, em qualquer modo.
 import { ArrowClockwiseIcon, CheckIcon, FilmSlateIcon, PencilSimpleIcon, SparkleIcon, StopIcon, WarningIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, MAX_FILM, pickVersion, verdictOf } from '../engine/director.mjs'
+import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, MAX_FILM, pickVersion, refilm, verdictOf, versionsOf } from '../engine/director.mjs'
 import { changedIdea, filmIdea, stageFor, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
 import { num, tr, trn } from '../i18n.mjs'
 import { spent } from './AgentParts'
@@ -14,9 +14,9 @@ import { checked, docNow, filmRunner, filmStep, isStopped, loadFilm, newSeed, pa
 import { STUDIOS } from './Studio'
 import { StudioNeeds } from './StudioExtras'
 import { SIZE_NAMES } from './StudioKit'
-import { CrewChip } from './StudioSet'
+import { CrewChip, setChanges } from './StudioSet'
 import type { AgentTurn } from './AgentChat'
-import type { CloudModel, EditInfo, Entry, FilmDoc, FilmFormat, FilmMember, FilmPiece } from './frames.d.ts'
+import type { CloudModel, EditInfo, Entry, FilmChange, FilmDoc, FilmFormat, FilmMember, FilmPiece } from './frames.d.ts'
 import { message } from './message'
 
 /** O filme de uma mensagem do Cue. stage: o que está sendo feito ou, com a mensagem em 'ready', o que espera o sim da pessoa. */
@@ -37,6 +37,8 @@ export interface FilmTalk {
   id?: string
   /** Mensagem de uma mudança numa peça: as perguntas do começo já estão na primeira. */
   changed?: boolean
+  /** A mudança do filme inteiro que espera o sim: quase tudo é feito de novo. */
+  all?: FilmChange
 }
 type Making = 'cast' | 'board' | 'shoot'
 type Patch = (id: string, change: Partial<AgentTurn> | ((t: AgentTurn) => Partial<AgentTurn>)) => void
@@ -186,13 +188,13 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
    * porque todo quadro sai dela. turn: a mensagem nova do Cue; film: o filme como a conversa o deixou.
    */
   async function change(turn: string, from: FilmTalk, piece: FilmPiece, words: string) {
-    const film: FilmTalk = { ...from, changed: true }
+    const film: FilmTalk = { ...from, changed: true, all: undefined }
     const id = film.id!
     const rest = (text: string, stage = film.stage) => patch(turn, t => ({ state: stage === 'done' ? 'done' : 'ready', film: { ...film, stage }, text, error: undefined, ...worked(t) }))
     const before = await loadFilm(id).catch(() => null)
     if (!before) return patch(turn, { state: 'error', error: tr('This film was deleted.') })
     const { plan } = before
-    const who = piece.kind === 'shot' ? tr('shot {0}', num(piece.shot + 1)) : (plan[piece.kind].find(m => m.id === piece.id)?.name ?? '')
+    const who = piece.kind === 'film' ? '' : piece.kind === 'shot' ? tr('shot {0}', num(piece.shot + 1)) : (plan[piece.kind].find(m => m.id === piece.id)?.name ?? '')
     let said = ''
     let to: Awaited<ReturnType<typeof window.api.directorChange>> | null = null
     if (words) {
@@ -205,8 +207,18 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
         return patch(turn, t => ({ state: film.stage === 'done' ? 'done' : 'ready', film, text: halted ? tr('Stopped.') : why, ms: Date.now() - (t.since ?? Date.now()) }))
       }
       if (to.ask) return rest(to.ask)
-      said = to.said || tr('Changing {0}.', who)
+      if (to.other) return rest(tr('For the whole film I can change the look, the light, the camera, the lens, the time of day and the weather. For anything else, tell me which shot.'))
+      said = to.said || (piece.kind === 'film' ? tr('Changing the look of the whole film.') : tr('Changing {0}.', who))
     } else said = tr('Making {0} again.', who)
+
+    if (piece.kind === 'film') {
+      const all = to?.film
+      if (!all) return rest(said)
+      if (Object.keys(before.sheets).length || [...before.frames, ...before.clips].some(Boolean)) return patch(turn, t => ({ state: 'ready', film: { ...film, all }, text: said, error: undefined, ...worked(t) }))
+      // Só no papel ainda: nada se perde.
+      patchFilm(id, d => refilm(d, all))
+      return rest(said)
+    }
 
     if (piece.kind !== 'shot') {
       const uses = (d: FilmDoc, i: number) => d.plan.shots[i].place === piece.id || d.plan.shots[i].cast.includes(piece.id)
@@ -253,7 +265,26 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
     rest(`${said} ${tr('Only this shot changed, and the film is together again. The version from before is kept: compare them with the arrows under the shot.')} ${warned(id)}`.trim(), 'done')
   }
 
+  /** O sim para mudar o filme inteiro: tudo sai, e o filme volta ao elenco. */
+  async function changeAll(turn: AgentTurn, auto: boolean) {
+    const { all, ...film } = turn.film!
+    const doc = await loadFilm(film.id!).catch(() => null)
+    if (!doc) return patch(turn.id, { state: 'error', film, error: tr('This film was deleted.') })
+    // O vídeo pago a caminho chegaria a um filme que não o espera mais.
+    if (doc.orders?.some(o => !!o)) return patch(turn.id, { error: tr('Paid videos of this film are on their way. Change the whole film after they arrive.') })
+    patchFilm(film.id!, d => refilm(d, all!))
+    await make(turn.id, film, 'cast', auto)
+  }
+
   return {
+    /** O não: o filme fica como está, na parada em que estava. */
+    keep(turn: AgentTurn) {
+      const { all: _, ...film } = turn.film!
+      const now = docNow(film.id!)
+      // Com a pergunta aberta, a pessoa pode ter voltado a uma versão que nunca foi filmada.
+      if (film.stage === 'done' && now && filmed(now) < now.clips.length) return patch(turn.id, { state: 'stopped', film: { ...film, stage: 'shoot' }, text: tr('With this version, a shot still has to be filmed. Continue films only what is missing.'), error: undefined })
+      patch(turn.id, { state: film.stage === 'done' ? 'done' : 'ready', film, text: tr('The film stays as it is.'), error: undefined })
+    },
     change: (turn: string, film: FilmTalk, piece: FilmPiece, words: string) => once(turn, () => change(turn, film, piece, words)),
     /**
      * Volta a uma versão de um plano. O filme é montado de novo quando a pessoa pedir: ela pode estar só comparando. A versão que nunca foi
@@ -286,6 +317,7 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
     /** O sim da pessoa na parada, ou continuar o que parou ou falhou. */
     async proceed(turn: AgentTurn, auto: boolean) {
       const film = turn.film!
+      if (film.all) return once(turn.id, () => changeAll(turn, auto))
       if (film.stage === 'ask' || film.stage === 'done') return
       if (!film.id) return once(turn.id, () => write(turn.id, film, auto))
       const again = turn.state !== 'ready' && film.stage !== 'script'
@@ -323,6 +355,7 @@ interface CardProps {
   crew: CloudModel[] | null
   onAnswer: (words: string) => void
   onProceed: () => void
+  onKeep: () => void
   onRedo: (which: string | number) => void
   onChangeScript: () => void
   onStop: () => void
@@ -334,7 +367,7 @@ interface CardProps {
   onBoard: boolean
 }
 
-export function FilmCard({ turn, film, last, blocked, now, history, klein, crew, onAnswer, onProceed, onRedo, onChangeScript, onStop, onStudio, onDownloadKlein, onCloud, onError, onBoard }: CardProps) {
+export function FilmCard({ turn, film, last, blocked, now, history, klein, crew, onAnswer, onProceed, onKeep, onRedo, onChangeScript, onStop, onStudio, onDownloadKlein, onCloud, onError, onBoard }: CardProps) {
   const doc = useSyncExternalStore(subscribe, () => (film.id ? docNow(film.id) : null))
   // A conversa de outro dia: o filme vem do disco. false: a pessoa o apagou no Studio.
   const [there, setThere] = useState(true)
@@ -344,7 +377,17 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
   const known = useMemo(() => new Set(history.map(e => e.file)), [history])
   const has = (f: string | null | undefined) => !!f && known.has(f)
   const { state } = turn
-  const waiting = state === 'ready'
+  const all = state === 'ready' && !!film.all
+  // O que sai do filme com a mudança dele inteiro: o de agora e o das versões guardadas, cada arquivo uma vez.
+  const kept = all && doc ? doc.plan.shots.flatMap((_, i) => versionsOf(doc, i)) : []
+  const files = (now: (string | null)[] | undefined, before: (string | null | undefined)[]) => [...new Set([...(now ?? []), ...before].filter(Boolean))]
+  const frames = files(doc?.frames, kept.map(v => v.frame))
+  const clips = files(doc?.clips, kept.map(v => v.clip))
+  const paid = clips.filter(c => history.some(e => e.file === c && e.tool === 'cloud')).length
+  // Um vídeo pago a caminho segura a mudança: enquanto a pergunta espera, o filme fica sabendo quando ele chega.
+  const coming = all && !!doc?.orders?.some(o => !!o)
+  useEffect(() => (coming && film.id ? watchOrders(film.id, () => {}) : undefined), [coming, film.id])
+  const waiting = state === 'ready' && !all
   const running = state === 'running'
   const asking = film.stage === 'ask' && waiting ? film.questions[film.answers.length] : undefined
   const answered = film.changed ? [] : film.questions.slice(0, film.answers.length)
@@ -465,6 +508,18 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
           {!onBoard && film.stage === 'done' && has(doc.film) && <video className="agent-film-final" src={picture(doc.film!)} controls playsInline preload="metadata" aria-label={plan.title} />}
         </>
       )}
+      {/* Dito pelo app, e não pelo modelo: a frase dele pode não contar tudo o que ele mudou. */}
+      {all && doc && (
+        <p className="agent-note" data-changes="">
+          {tr('What changes: {0}', [...(film.all!.look ? [tr('Look')] : []), ...(film.all!.set ? setChanges(doc.plan.set, film.all!.set) : []), ...doc.plan.places.filter(p => film.all!.places?.[p.id]).map(p => `${tr('Place')}: ${p.name}`)].join(' · '))}
+        </p>
+      )}
+      {all && doc && (
+        <p className="agent-note">
+          {tr('The whole film is made again. What leaves it, with the versions kept of each shot: frames {0}, videos {1}. The files stay in the History.', num(frames.length), num(clips.length))}
+          {paid > 0 && <> {tr('Paid videos among them: {0}. Filming those again costs again.', num(paid))}</>}
+        </p>
+      )}
       {waiting && film.stage === 'script' && !!klein?.missing && (
         <p className="studio-klein">
           {tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', `${num(Math.round(klein.toGet / 1e8) / 10)} GB`)}
@@ -501,6 +556,18 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
             {tr('Stop')}
           </button>
         )}
+        {all && doc && (
+          <>
+            <button type="button" className="btn primary" data-go="all" onClick={onProceed} disabled={blocked || !!klein?.missing}>
+              <CheckIcon size={15} weight="bold" />
+              {tr('Change the whole film')}
+              {last && <kbd>{tr('Ctrl+Enter')}</kbd>}
+            </button>
+            <button type="button" className="btn small" data-keep="" onClick={onKeep} disabled={blocked}>
+              {tr('Keep it as it is')}
+            </button>
+          </>
+        )}
         {waiting && doc && film.stage !== 'ask' && (
           <button type="button" className="btn primary" data-go={film.stage} onClick={onProceed} disabled={blocked || !!klein?.missing}>
             {film.stage === 'board' ? <FilmSlateIcon size={15} weight="fill" /> : <CheckIcon size={15} weight="bold" />}
@@ -527,7 +594,7 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
           </button>
         )}
       </div>
-      {waiting && turn.error && (
+      {state === 'ready' && turn.error && (
         <p className="agent-error" role="alert">
           {turn.error}
         </p>

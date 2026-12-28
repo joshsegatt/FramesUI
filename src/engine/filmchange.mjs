@@ -1,19 +1,20 @@
 // @ts-check
 // Mudar uma peça de um filme em palavras, pelo quadro ao vivo do Agente: "mais de perto, com medo" no plano 2, "ela tem cabelo curto" na
 // Lia. O modelo de texto só diz que campos daquela peça mudam; o app confere cada um com as mesmas regras do roteiro e refaz só o que
-// depende deles (editShot). Qual peça é, quem sabe é o app: a escolhida no quadro, ou a que a pessoa disse (pieceIn). Medida: eval:film-change.
+// depende deles (editShot). O filme inteiro ("todos os planos mais escuros") muda pelo visual, pelo set e pelos lugares (refilm), e a tela
+// pergunta antes, porque quase tudo é feito de novo. Qual peça é, quem sabe é o app: a escolhida no quadro, ou a que a pessoa disse (pieceIn). Medida: eval:film-change.
 import { firstObject, looksForeign } from './agent.mjs'
 import { unsafeScene } from './carousel.mjs'
 import { CAMERAS, MAX_IN_SHOT, MIN_SHOT, readDirector, SIZES, TRAITS } from './director.mjs'
-import { ANGLE_KEYS, FEEL_KEYS } from './set.mjs'
+import { ANGLE_KEYS, FEEL_KEYS, readSet, SET, SET_PARTS } from './set.mjs'
 import { studioKind, studioOf, wrongTongue } from './studios.mjs'
 
 /**
  * @typedef {import('./director.mjs').FilmPlan} FilmPlan
  * @typedef {import('./director.mjs').Shot} Shot
  * @typedef {import('./director.mjs').Member} Member
- * @typedef {{ kind: 'shot', shot: number } | { kind: 'cast' | 'places', id: string }} Piece
- * @typedef {{ said: string, shot?: Partial<Shot>, member?: Pick<Partial<Member>, 'look' | 'traits'>, ask?: undefined, errors?: undefined } | { ask: string, said?: undefined, errors?: undefined } | { errors: string[], ask?: undefined, said?: undefined }} Change
+ * @typedef {{ kind: 'shot', shot: number } | { kind: 'cast' | 'places', id: string } | { kind: 'film' }} Piece
+ * @typedef {{ said: string, shot?: Partial<Shot>, member?: Pick<Partial<Member>, 'look' | 'traits'>, film?: import('./director.mjs').FilmChange, ask?: undefined, other?: undefined, errors?: undefined } | { ask: string, said?: undefined, other?: undefined, errors?: undefined } | { other: true, ask?: undefined, said?: undefined, errors?: undefined } | { errors: string[], ask?: undefined, said?: undefined, other?: undefined }} Change
  */
 
 /** "Plano 2", "shot two", "a cena 3", "o segundo plano", nos 8 idiomas. */
@@ -30,11 +31,29 @@ const ORDINALS = [
 ]
 const LAST = new RegExp(`(?<!\\p{L})(?:[uú]ltim[oa]|last|final|derni[eè]re?|letzte[nrms]?|последн[а-я]+)\\s+(?:${NOUN})(?!\\p{L})|(?<!\\p{L})(?:${NOUN})\\s+(?:final|dernier)(?!\\p{L})|最後の?(?:カット|シーン|ショット)|最后(?:一个)?(?:镜头|场景)`, 'iu')
 
+/** "Todos os planos", "the whole film", "deixa o filme…", nos 8 idiomas. */
+const WHOLE = new RegExp(
+  [
+    `(?<!\\p{L})(?:tod[oa]s\\s+[oa]s|cada|all(?:\\s+of)?(?:\\s+the)?|every|each|todas?\\s+las|todos\\s+los|tou(?:te)?s\\s+les|chaque|alle|jede[nrms]?|все(?:х|м)?|кажд[а-я]+)\\s+(?:${NOUN})(?!\\p{L})`,
+    '(?<!\\p{L})(?:filme|pel[ií]cula|film)\\s+(?:inteir[oa]|tod[oa]|enter[oa]|complet[oa]?|entier)(?!\\p{L})|(?<!\\p{L})(?:todo\\s+o\\s+filme|toda\\s+la\\s+pel[ií]cula|tout\\s+le\\s+film|(?:whole|entire)\\s+(?:film|movie)|(?:ganze[nrms]?|gesamte[nrms]?)\\s+film|(?:весь|всего|всём|всем)\\s+фильм[а-я]*)(?!\\p{L})',
+    '(?<!\\p{L})(?:(?:deix[ae]|bot[ae]|p[oõ]e|coloc[ao]|coloque|mud[ae]|troc[ao])\\s+o\\s+filme|(?:make|turn|change|keep)\\s+the\\s+(?:film|movie)|(?:haz|pon|deja|cambia)\\s+la\\s+pel[ií]cula|(?:rends?|mets|passe|change)\\s+le\\s+film|(?:mach|mache|ändere)\\s+den\\s+film)(?!\\p{L})',
+    '(?:所有|全部|每个|每個)的?(?:镜头|场景|画面)|整部(?:影片|电影|片子|片)|整个(?:影片|电影|片子|片)|全片|(?:すべて|全て|全部)の?(?:カット|シーン|ショット)|(?:全|各)(?:カット|シーン|ショット)|(?:映画|作品|フィルム)(?:の)?全体',
+  ].join('|'),
+  'iu',
+)
+/** Uma imagem sobre o filme, e não o filme: "um cartaz do filme inteiro". */
+const ABOUT_FILM = /(?<!\p{L})(?:cartaz|p[oôó]ster|capa|cover|thumbnail|affiche|filmplakat|plakat|cartel|portada|постер|афиш[а-я]*|обложк[а-я]*|(?:uma|an?|una|une|ein)\s+(?:imagem|image|picture|imagen|bild))(?!\p{L})|海报|封面|ポスター|サムネイル/iu
+/** Outro filme, e não este: "um filme com todas as cenas à noite". */
+const NEW_FILM = /(?<!\p{L})(?:(?:um|outro|novo|an?|another|new|una|otra|nueva|un|nouveau|ein(?:en)?|neue[nrms]?|новый|другой)\s+(?:\p{L}+\s+){0,2}?(?:filmes?|curta|v[ií]deo|movie|film|pel[ií]cula|corto|court[- ]m[ée]trage|kurzfilm|фильм|ролик)|filme\s+novo|(?:сними|снять|создай)\s+фильм)(?!\p{L})|(?:一部|一个|一個|另一部|新)(?:的)?(?:电影|影片|短片|片子)|(?:別の|新しい)(?:映画|作品|動画|ショートフィルム)|(?:映画|ショートフィルム|動画)を(?:作|つく)/iu
+/** O pedido é sobre o filme inteiro. @param {string} request */
+export const wholeFilm = request => WHOLE.test(request) && !ABOUT_FILM.test(request) && !NEW_FILM.test(request)
+
 /**
  * A peça que o pedido aponta, quando nenhuma foi escolhida no quadro, ou null: aí é um pedido comum. `missing`: disse um plano que o filme
  * não tem. @param {string} request @param {FilmPlan} plan @returns {Piece | { missing: number } | null}
  */
 export function pieceIn(request, plan) {
+  if (wholeFilm(request)) return { kind: 'film' }
   const n = plan.shots.length
   const shot = (/** @type {number} */ k) => (k >= 1 && k <= n ? /** @type {Piece} */ ({ kind: 'shot', shot: k - 1 }) : { missing: k })
   const said = new RegExp(`(?<!\\p{L})(?:${NOUN})\\s*(?:n[ºo°.]?\\s*|#|№\\s*)?(\\d{1,2})(?!\\d)`, 'iu').exec(request) ?? /(?:第\s*)?(\d{1,2})\s*(?:つ目|番目)?の?(?:カット|シーン|ショット)|(?:カット|シーン|ショット)\s*(\d{1,2})|第\s*(\d{1,2})\s*(?:个|個)?\s*(?:镜头|场景|镜)|镜头\s*(\d{1,2})/u.exec(request)
@@ -53,6 +72,19 @@ const SHOT_KEYS = ['action', 'size', 'camera', 'angle', 'feel', 'seconds', 'plac
 /** @param {{ lang: string, plan: FilmPlan, piece: Piece }} s */
 export function changeSystem({ lang, plan, piece }) {
   const kind = studioKind(plan.studio)
+  if (piece.kind === 'film')
+    return `You change how a WHOLE short film looks, exactly as the person asks. Answer with ONE JSON object and nothing else:
+{"said": "<what changes in the film, in ${lang}, one short sentence>", "change": {<only the fields that change>}}
+The fields:
+- "look": in English, 8 to 30 words: the medium, the colors, how bright or dark it is, the light, the era and the mood. Write it whole again, keeping what the person did not ask to change.
+${SET_PARTS.map(p => `- "${p}": ${Object.entries(SET[p]).map(([k, v]) => `"${k}" (${v.split(',')[0]})`).join(', ')} or null.`).join('\n')}
+- "places": {"<place id>": "<in English, 10 to 40 words: the setting, its key objects, time of day and weather>"}: only the places that change.
+Rules:
+- Brighter, darker, warmer, other colors, another style, era or mood: change "look". Change "camera", "lens" or "light" only when the person asks for one of those effects, and write null to take one away.
+- Another time of day, season or weather: change "look" and every place that says something else. Keep the objects of each place.
+- Leave out every field that stays the same. "look" and "places" are always in English, even when the person writes in another language. Only "said" is in ${lang}.
+- If the person asks for something these fields cannot do (the story, a character, clothes, what someone does, how close the camera is, how it moves, the length, the order, the words, the sound), answer {"other": true}.
+- If the person does not say what to change ("I don't like it", "make it better", "redo it"), answer {"ask": "<one short question in ${lang} about what should change>"}.`
   if (piece.kind !== 'shot')
     return `You change ONE ${piece.kind === 'cast' ? 'character' : 'place'} of a short film, exactly as the person asks. Answer with ONE JSON object and nothing else:
 {"said": "<what changes, in ${lang}, one short sentence>", "change": {<only the fields that change>}}
@@ -80,6 +112,7 @@ Rules:
 /** @param {FilmPlan} plan @param {Piece} piece @param {string} words */
 export function changePrompt(plan, piece, words) {
   const want = `The person asks: ${JSON.stringify(words.replace(/\s+/g, ' ').trim().slice(0, 600))}\nAnswer with the JSON object only.`
+  if (piece.kind === 'film') return `The film now: ${JSON.stringify({ look: plan.look, ...Object.fromEntries(SET_PARTS.map(p => [p, plan.set?.[p] ?? null])), places: Object.fromEntries(plan.places.map(p => [p.id, p.look])) })}\n${want}`
   if (piece.kind !== 'shot') {
     const m = plan[piece.kind].find(x => x.id === piece.id)
     return `The ${piece.kind === 'cast' ? 'character' : 'place'} now: ${JSON.stringify({ name: m?.name, look: m?.look, ...(m?.traits ?? {}) })}\n${want}`
@@ -108,16 +141,34 @@ export function readChange(answer, plan, piece, lang, words = '') {
     // Cai no erro de baixo.
   }
   if (!j || typeof j !== 'object') return { errors: ['Answer with one JSON object: {"said": "...", "change": {...}}.'] }
+  if (piece.kind === 'film' && j.other === true) return { other: true }
   const raw = j.change && typeof j.change === 'object' && !Array.isArray(j.change) ? j.change : {}
   if (!Object.keys(raw).length) {
     const ask = line(j.ask, 200)
-    return ask ? { ask } : { errors: ['"change" is empty. Write the fields that change, or {"ask": "..."} if the person did not say what to change.'] }
+    return ask ? { ask } : { errors: [`"change" is empty. Write the fields that change${piece.kind === 'film' ? ', {"other": true} if none of the fields can do what the person asks,' : ','} or {"ask": "..."} if the person did not say what to change.`] }
   }
   let said = line(j.said, 240)
   if (!said || wrongTongue(said, lang)) return { errors: [`"said" is required, in ${lang}.`] }
   const plain = (/** @type {string} */ t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
   // O modelo de 4B copia o pedido: aí quem diz é o app.
   if (plain(said) === plain(words)) said = ''
+  if (piece.kind === 'film') {
+    /** @type {string[]} */
+    const bad = []
+    const text = (/** @type {string} */ key, /** @type {unknown} */ v) => {
+      const t = line(v, 400)
+      if (t && foreign(t)) bad.push(`"${key}" must be in English.`)
+      else if (t && unsafeScene(t)) bad.push(`"${key}" must stay safe to publish.`)
+      return t
+    }
+    const look = text('look', raw.look)
+    for (const p of SET_PARTS) if (raw[p] != null && !Object.hasOwn(SET[p], String(raw[p]))) bad.push(`"${p}" must be one of ${Object.keys(SET[p]).join(', ')}, or null.`)
+    const set = readSet({ ...plan.set, ...Object.fromEntries(SET_PARTS.filter(p => p in raw).map(p => [p, raw[p]])) })
+    const places = Object.fromEntries(plan.places.flatMap(p => { const t = text(p.id, raw.places?.[p.id]); return t && t !== p.look ? [[p.id, t]] : [] }))
+    if (bad.length) return { errors: bad }
+    const film = { ...(look && look !== plan.look ? { look } : {}), ...(same(set, readSet(plan.set)) ? {} : { set }), ...(Object.keys(places).length ? { places } : {}) }
+    return Object.keys(film).length ? { said, film } : { errors: ['Nothing changed: the film already is like this. Write the new value of the fields the person asked to change.'] }
+  }
   if (piece.kind !== 'shot') {
     const was = plan[piece.kind].find(x => x.id === piece.id)
     if (!was) return { errors: ['Unknown character or place.'] }
