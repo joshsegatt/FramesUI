@@ -10,6 +10,7 @@ import { versionsOf } from '../engine/director.mjs'
 import { num, tr, trn } from '../i18n.mjs'
 import { layout } from './boardlayout.mjs'
 import type { FilmDoc } from './frames.d.ts'
+import { needsLine } from './needs'
 import { SIZE_NAMES } from './StudioKit'
 import './board.css'
 
@@ -118,6 +119,7 @@ const Shot = memo(function Shot({ id }: NodeProps) {
         // Antes da imagem, o plano é o texto dele: na parada do roteiro, o quadro já é o storyboard escrito.
         <span className="board-script">
           <span>{s.line ? `“${s.line.text}”` : s.beat}</span>
+          {!!s.needs?.length && <small>{needsLine(s.needs, doc.plan.cast)}</small>}
           <small>{[tr(SIZE_NAMES[s.size]), tr('{0} s', num(s.seconds))].join(' · ')}</small>
         </span>
       )}

@@ -41,6 +41,7 @@ import { FilmBudget } from './StudioBudget'
 import { FilmFiles } from './StudioExport'
 import { ProductChip, SongChip, StudioNeeds, type Product } from './StudioExtras'
 import { useFromTop } from './scroll'
+import { needsLine } from './needs'
 import { filmRunner, filmStep, mk, newSeed, patch, setAt, setWork, shelf, subscribe, watchOrders, workNow, type Waits } from './film'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { msg, num, tr, trn } from '../i18n.mjs'
@@ -796,6 +797,17 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 <span>{tr('What happens')}</span>
                 <textarea value={shot.s.action} onChange={e => change(x => editKept(x, shot.i, { action: e.target.value }))} rows={4} maxLength={400} aria-label={tr('What happens in shot {0}', num(shot.i + 1))} disabled={busy} />
               </label>
+              {shot.s.needs?.map(need => (
+                <p className="desk-needs" key={need}>
+                  {needsLine([need], plan.cast)}
+                  {/* Pedido errado do modelo de texto: sai antes de o quadro ser desenhado com ele. */}
+                  {!doc.frames[shot.i] && (
+                    <button className="btn small" onClick={() => change(x => editShot(x, shot.i, { needs: x.plan.shots[shot.i].needs?.filter(n => n !== need) }))} disabled={busy}>
+                      {tr('Not needed')}
+                    </button>
+                  )}
+                </p>
+              ))}
               {kind === 'anime' && (
                 <div className="field desk-end">
                   <label htmlFor="desk-end">{tr('How the shot ends')}</label>

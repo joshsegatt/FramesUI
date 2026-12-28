@@ -2350,5 +2350,19 @@
   "Save the cover": "Titelbild speichern",
   "Look at these shots, each has a warning: {0}.": "Sieh dir diese Einstellungen an, jede hat einen Hinweis: {0}.",
   "These shots were not checked: {0}.": "Diese Einstellungen wurden nicht geprüft: {0}.",
-  "This shot was not checked.": "Diese Einstellung wurde nicht geprüft."
+  "This shot was not checked.": "Diese Einstellung wurde nicht geprüft.",
+  "Must show: {0}": "Muss zu sehen sein: {0}",
+  "Not needed": "Nicht nötig",
+  "{0} driving": "{0} am Steuer",
+  "someone driving": "jemand am Steuer",
+  "{0} with a diving mask": "{0} mit Tauchmaske",
+  "{0} with a closed space helmet": "{0} mit geschlossenem Raumhelm",
+  "{0} with a breathing mask": "{0} mit Atemmaske",
+  "{0} with a helmet": "{0} mit Helm",
+  "{0} with a welding mask": "{0} mit Schweißmaske",
+  "{0} with a safety harness and a rope": "{0} mit Klettergurt und Seil",
+  "{0} with surgical gloves and a mask": "{0} mit OP-Handschuhen und Maske",
+  "{0} with a beekeeper veil and gloves": "{0} mit Imkerschleier und Handschuhen",
+  "{0} with a parachute": "{0} mit Fallschirm",
+  "{0} with safety gear": "{0} mit Schutzausrüstung"
 }

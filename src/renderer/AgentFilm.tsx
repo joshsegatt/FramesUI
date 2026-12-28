@@ -9,6 +9,7 @@ import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersio
 import { changedIdea, filmIdea, stageFor, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
 import { num, tr, trn } from '../i18n.mjs'
 import { spent } from './AgentParts'
+import { needsLine } from './needs'
 import { checked, docNow, filmRunner, filmStep, isStopped, loadFilm, newSeed, patch as patchFilm, putFilm, subscribe, watchOrders, type FilmDeps } from './film'
 import { STUDIOS } from './Studio'
 import { StudioNeeds } from './StudioExtras'
@@ -409,6 +410,7 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
                 <li key={i}>
                   <span>{s.beat || s.action}</span>
                   {s.line && <q>{s.line.text}</q>}
+                  {!!s.needs?.length && <small>{needsLine(s.needs, plan.cast)}</small>}
                   <small>{[tr(SIZE_NAMES[s.size]), tr('{0} s', num(s.seconds))].join(' · ')}</small>
                 </li>
               ))}

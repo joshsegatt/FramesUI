@@ -2446,5 +2446,19 @@
   "Save the cover": "Сохранить обложку",
   "Look at these shots, each has a warning: {0}.": "Посмотрите эти планы, у каждого есть предупреждение: {0}.",
   "These shots were not checked: {0}.": "Эти планы не проверены: {0}.",
-  "This shot was not checked.": "Этот план не проверен."
+  "This shot was not checked.": "Этот план не проверен.",
+  "Must show: {0}": "Должно быть видно: {0}",
+  "Not needed": "Не нужно",
+  "{0} driving": "{0} за рулём",
+  "someone driving": "кто-то за рулём",
+  "{0} with a diving mask": "{0} в маске для дайвинга",
+  "{0} with a closed space helmet": "{0} в закрытом космическом шлеме",
+  "{0} with a breathing mask": "{0} в дыхательной маске",
+  "{0} with a helmet": "{0} в шлеме",
+  "{0} with a welding mask": "{0} в сварочной маске",
+  "{0} with a safety harness and a rope": "{0} со страховочной обвязкой и верёвкой",
+  "{0} with surgical gloves and a mask": "{0} в хирургических перчатках и маске",
+  "{0} with a beekeeper veil and gloves": "{0} в сетке и перчатках пчеловода",
+  "{0} with a parachute": "{0} с парашютом",
+  "{0} with safety gear": "{0} в защитном снаряжении"
 }

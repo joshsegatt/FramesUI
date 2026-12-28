@@ -50,13 +50,20 @@ const see = (/** @type {boolean} */ on) => {
 }
 see(true)
 // As respostas de quem vê, na ordem em que são procuradas.
-writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([
+const SENSE = 'You are the script supervisor of a film'
+/** O roteiro do modelo de texto, e o que ele acha que cada plano precisa mostrar. */
+const written = { title: 'Mergulho', logline: 'Ana desce ao fundo do mar e volta de carro.', genre: 'drama', look: '35mm film, soft light', cast: [{ id: 'ana', name: 'Ana', look: 'a woman in her thirties', traits: { face: 'round face', skin: 'light skin', eyes: 'brown eyes', hair: 'short black hair', outfit: 'black wetsuit' } }], places: [{ id: 'sea', name: 'Mar', look: 'a dark ocean floor with rocks' }], shots: [['wide', 'Ana swims down to a sunken chest'], ['close', 'Ana opens the chest and gold light floods her face'], ['medium', 'Ana grabs a coin and kicks up hard']].map(([size, action], i) => ({ seconds: 4, size, camera: 'static', place: 'sea', cast: ['ana'], action, peak: ['silt bursts from the rocks', 'light explodes out of the chest', 'bubbles burst around her'][i], beat: ['Ela desce até o baú', 'O baú se abre', 'Ela sobe com a moeda'][i], after: 'cut' })) }
+const senses = JSON.stringify({ shots: [{ air: 'water' }, { air: 'normal', vehicle: 'the taxi', driver: 'a taxi driver', gear: 'a high-visibility vest' }, {}] })
+const answers = (/** @type {string} */ sense) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([
+  { has: SENSE, say: sense },
   { has: DRIVER.slice(0, 20), say: '{"items": ["no"]}' },
   { has: HELMET.slice(0, 20), say: 'I am not sure about this picture' },
   { has: 'You check one picture for drawing mistakes', say: '{"people": 1, "extra_hand": false, "second_weapon": false, "loose_weapon": false}' },
   { has: 'character reference sheets', say: '{"people": [{"name": "Ana", "seen": 1, "hair": "same", "clothes": "same", "person": "same"}]}' },
   { has: 'You compare two pictures from the same film', say: '{"same": true, "why": ""}' },
+  { has: 'Ana mergulha', say: JSON.stringify(written) },
 ]))
+answers(senses)
 
 const styles = 'src/renderer/assets/styles'
 const pic = 'folha.jpg'
@@ -71,9 +78,11 @@ const film = (/** @type {string} */ id) => ({
 })
 const talk = { request: 'um filme da Ana', about: 'Ana', kind: 'cinema', format: '9:16', seconds: 12, long: false, photo: false, questions: [], answers: [], stage: 'cast', id: 'laudo' }
 mkdirSync(path.join(data, 'films'), { recursive: true })
-const start = () => {
-  writeFileSync(path.join(data, 'films', 'laudo.json'), JSON.stringify(film('laudo')))
-  writeFileSync(path.join(data, 'frames-agent.json'), JSON.stringify({ memory: [], chats: [{ id: 'c', title: 'Filme', at: Date.now(), turns: [{ id: 'p', role: 'person', text: talk.request }, { id: 'a', role: 'agent', text: 'x', request: talk.request, state: 'ready', film: talk }] }] }))
+/** @param {{ shots?: any[], stage?: string }} [from] */
+const start = ({ shots, stage = 'cast' } = {}) => {
+  const f = film('laudo')
+  writeFileSync(path.join(data, 'films', 'laudo.json'), JSON.stringify(shots ? { ...f, plan: { ...f.plan, shots }, sheets: {} } : f))
+  writeFileSync(path.join(data, 'frames-agent.json'), JSON.stringify({ memory: [], chats: [{ id: 'c', title: 'Filme', at: Date.now(), turns: [{ id: 'p', role: 'person', text: talk.request }, { id: 'a', role: 'agent', text: 'x', request: talk.request, state: 'ready', film: { ...talk, stage } }] }] }))
 }
 start()
 
@@ -118,6 +127,16 @@ try {
   await js(`window.api.cloudKey('sk-or-v1-0123456789abcdef0123456789abcdef')`)
   await setLang('pt-BR')
 
+  // O que cada plano precisa mostrar vem com o roteiro da conversa; resposta que não se lê não derruba o roteiro.
+  const plan = (/** @type {boolean} */ chat) => js(`window.api.directorPlan({ idea: 'Ana mergulha até um baú', format: '9:16', seconds: 12, studio: 'cinema', chat: ${chat} })`)
+  const seen = await plan(true)
+  fail(seen.shots.length === 3 && /^Ana wears a diving mask/.test(seen.shots[0].needs?.[0] ?? '') && /^a taxi driver/.test(seen.shots[1].needs?.[0] ?? '') && seen.shots[2].needs?.length === 0, `O roteiro da conversa: ${JSON.stringify(seen.shots)}`)
+  fail((await plan(false)).shots.every((/** @type {any} */ s) => !s.needs), 'No Studio a pergunta é feita no storyboard.')
+  answers('I do not know')
+  const lost = await plan(true)
+  fail(lost.shots.length === 3 && lost.shots.every((/** @type {any} */ s) => !s.needs), 'Sem resposta, o roteiro tinha de vir sem a lista.')
+  answers(senses)
+
   const said = await board()
   const doc = async () => js(`window.api.films().then(l => l.find(f => f.id === 'laudo'))`)
   await waitFor('filme gravado', `window.api.films().then(l => !!l.find(f => f.id === 'laudo')?.frames[2])`, 10)
@@ -158,6 +177,48 @@ try {
   const blind = await board()
   fail(/não foram conferidos: 1, 2, 3\./.test(blind), `Sem modelo que vê, o Cue disse: ${blind}`)
   await app.shot('233-laudo-sem-modelo')
+
+  // O roteiro, antes de qualquer imagem: o que cada plano precisa mostrar, na conversa, no quadro e na mesa, que também o tira.
+  app.close()
+  await sleep(3000)
+  start({ shots: seen.shots.map((/** @type {any} */ s) => ({ ...s, cast: ['c1'], place: 'p1' })), stage: 'script' })
+  app = await launch()
+  await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
+  await setLang('pt-BR')
+  await agent()
+  await waitFor('a lista no quadro', `/Precisa aparecer: Ana com máscara de mergulho/.test(document.querySelector('.board')?.innerText ?? '') && /Precisa aparecer: alguém dirigindo/.test(document.querySelector('.board').innerText)`, 15)
+  await sleep(1500)
+  await app.shot('235-roteiro-precisa')
+  await click('[data-studio-open]')
+  await waitFor('mesa', `document.querySelectorAll('.desk-shots > li').length === 3`, 15)
+  await js(`document.querySelectorAll('.desk-shots > li')[1].querySelector('button').click()`)
+  await waitFor('a lista na mesa', `/alguém dirigindo/.test(document.querySelector('.desk-needs')?.innerText ?? '')`, 5)
+  await app.shot('236-mesa-precisa')
+  await js(`[...document.querySelectorAll('.desk-needs')].find(p => /equipamento/.test(p.innerText)).querySelector('button').click()`)
+  await waitFor('só o item errado fora', `document.querySelectorAll('.desk-needs').length === 1 && /alguém dirigindo/.test(document.querySelector('.desk-needs').innerText)`, 5)
+  await waitFor('gravado', `window.api.films().then(l => l.find(f => f.id === 'laudo').plan.shots[1].needs?.length === 1)`, 10)
+  await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
+  for (const lang of Object.keys(LANGS)) {
+    await setLang(lang)
+    await js(`document.querySelector('[data-studio]').click()`)
+    await waitFor('mesa ou projeto', `!!document.querySelector('.desk-page, .studio-project')`, 15)
+    if (!(await js(`!!document.querySelector('.desk-page')`))) await js(`document.querySelector('.studio-project').click()`)
+    await waitFor('planos', `document.querySelectorAll('.desk-shots > li').length === 3`, 15)
+    await js(`document.querySelectorAll('.desk-shots > li')[0].querySelector('button').click()`)
+    await waitFor('a lista', `!!document.querySelector('.desk-needs')`, 5)
+    await js(`document.querySelector('.desk-needs').scrollIntoView({ block: 'center' })`)
+    await js(SETTLE)
+    const hits = await js(SCAN)
+    fail(!hits.length, `${lang}: ${hits.join(' | ')}`)
+    await app.shot(`237-precisa-${lang}`)
+  }
+  app.close()
+  await sleep(3000)
+  start()
+  const again = path.join(data, 'films', 'laudo.json')
+  writeFileSync(again, JSON.stringify({ ...JSON.parse(readFileSync(again, 'utf8')), frames: [pic, pic, pic], odd: [null, 'x', null], unseen: [pic] }))
+  app = await launch()
+  await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
 
   // A mesma fala, nos 8 idiomas.
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })

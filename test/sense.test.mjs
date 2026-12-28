@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { duplicateShot, editShot, endText, frameText, motionText, readDirector, readFlawsCheck } from '../src/engine/director.mjs'
-import { addsPeople, checkSensePrompt, coversMouth, readSense, readSenseCheck, sensePrompt } from '../src/engine/sense.mjs'
+import { addsPeople, checkSensePrompt, coversMouth, readNeed, readSense, readSenseCheck, sensePrompt } from '../src/engine/sense.mjs'
 
 /** @param {any[]} shots @param {string} [look] @returns {any} */
 const film = (shots, look = 'a diver in his twenties') => ({
@@ -101,4 +101,15 @@ test('a pergunta da conferência olha só o que decide, e o pedido diz quem est�
 test('eval:sense: todo quadro do gabarito existe', () => {
   const dir = new URL('./sense-evals/', import.meta.url)
   for (const c of JSON.parse(readFileSync(new URL('gold.json', dir), 'utf8')).cases) assert.ok(readFileSync(new URL(`gold/${c.picture}`, dir)).length > 1000)
+})
+test('readNeed: a tela sabe o que cada frase pede e de quem é, e quem dirige sem ser do elenco fica sem nome', () => {
+  const names = ['Elias', 'Ana']
+  const of = (/** @type {any} */ said, /** @type {any} */ shot = {}) => readNeed(/** @type {any} */ (readSense(say(said), film([shot])))[0][0], names)
+  assert.deepEqual(of({ air: 'water' }, { cast: ['c1', 'c2'] }), { what: 'water', who: ['Elias', 'Ana'] })
+  for (const air of ['space', 'smoke']) assert.deepEqual(of({ air }), { what: air, who: ['Elias'] })
+  assert.deepEqual(of({ vehicle: 'the rally car', driver: 'Elias' }), { what: 'driver', who: ['Elias'] })
+  assert.deepEqual(of({ vehicle: 'the rally car', driver: 'a rally driver who wears a helmet' }), { what: 'driver', who: [] })
+  assert.deepEqual(readNeed('Ana Maria is on board the boat, steering it', ['Ana', 'Ana Maria']), { what: 'driver', who: ['Ana Maria'] })
+  const gear = { 'a welding mask': 'welding', 'a climbing harness and a rope': 'harness', 'surgical gloves and a surgical mask': 'surgery', 'a beekeeper veil and gloves': 'bees', 'a parachute pack on the back': 'parachute', 'a racing helmet': 'helmet', 'a high-visibility vest': 'gear' }
+  for (const [g, what] of Object.entries(gear)) assert.deepEqual(of({ gear: g }), { what, who: ['Elias'] })
 })

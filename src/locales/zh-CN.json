@@ -2302,5 +2302,19 @@
   "Save the cover": "保存封面",
   "Look at these shots, each has a warning: {0}.": "请查看这些镜头，每个都有提醒：{0}。",
   "These shots were not checked: {0}.": "这些镜头未经检查：{0}。",
-  "This shot was not checked.": "此镜头未经检查。"
+  "This shot was not checked.": "此镜头未经检查。",
+  "Must show: {0}": "必须出现：{0}",
+  "Not needed": "不需要",
+  "{0} driving": "{0}在驾驶",
+  "someone driving": "有人在驾驶",
+  "{0} with a diving mask": "{0}戴着潜水面罩",
+  "{0} with a closed space helmet": "{0}戴着密闭的太空头盔",
+  "{0} with a breathing mask": "{0}戴着呼吸面罩",
+  "{0} with a helmet": "{0}戴着头盔",
+  "{0} with a welding mask": "{0}戴着焊接面罩",
+  "{0} with a safety harness and a rope": "{0}系着安全带和绳索",
+  "{0} with surgical gloves and a mask": "{0}戴着手术手套和口罩",
+  "{0} with a beekeeper veil and gloves": "{0}戴着养蜂面罩和手套",
+  "{0} with a parachute": "{0}背着降落伞",
+  "{0} with safety gear": "{0}穿戴着安全装备"
 }
