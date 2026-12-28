@@ -73,6 +73,7 @@ test('o quadro ganha a descrição só no plano em que o objeto aparece; sem ele
   const behind = { ...plan.shots[1], action: 'Marcus walks out with the guitar on his back' }
   assert.equal(frameText(guitar, behind, true), frameText({ ...plan, thing: null }, behind, true))
   assert.match(thingText(guitar, 'Marcus steps back and lifts the guitar'), /pickguard\.$/)
+  assert.match(thingText(guitar, 'Marcus finds the guitar on the back of the truck'), /pickguard\.$/, 'o fundo de uma coisa não são as costas de alguém')
   // A cor que a pessoa escreveu neste plano vence a da descrição.
   assert.equal(thingText(plan, 'A bright red bus arrives'), '')
   assert.notEqual(thingText(plan, 'A green bus arrives beside a red car'), '')

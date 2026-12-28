@@ -137,7 +137,7 @@ export async function findThing(plan, ask) {
 const recolored = (thing, action) => colorsOf(thing, action).some(c => !new RegExp(`\\b${c}\\b`, 'i').test(thing.look))
 
 /** Nas costas de alguém, qualquer descrição punha o violão na frente do corpo (6 de 6 quadros, 2 deles só com cor e tipo); sem ela, 4 de 4 nas costas. */
-const ON_BACK = /\b(?:on|over|across) (?:his|her|their|its|the) back\b/i
+const ON_BACK = /\b(?:on|over|across) (?:his|her|their|its) back\b/i
 
 /** A frase no pedido do quadro, só no plano em que ele aparece. @param {ThingPlan} plan @param {string} action */
 export const thingText = (plan, action) => (plan.thing?.look && shows(plan.thing, action) && !recolored(plan.thing, action) && !ON_BACK.test(action) ? `The ${plan.thing.name}, the same one in every shot of the film: ${plan.thing.look}.` : '')
