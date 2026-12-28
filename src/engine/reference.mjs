@@ -11,7 +11,7 @@ import { kleinBase, kleinSample } from './edit.mjs'
 
 export const REF_KINDS = /** @type {const} */ (['character', 'style', 'product'])
 /** Fotos por pedido: mais que isso pesa na memória e o modelo passa a misturar as referências. */
-export const MAX_REFS = 3
+export const MAX_REFS = 4
 
 /** Lado maior de cada foto ao entrar: perto de 1 milhão de pixels, o tamanho com que o Klein foi treinado. */
 const REF_PIXELS = 1024 * 1024

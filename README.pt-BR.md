@@ -119,7 +119,7 @@ Em **Comparar modelos**, na aba **Imagem**, escolha até mais três dos seus mod
 
 ### Referências
 
-Adicione até três fotos em **Referências**, na aba **Imagem**, e diga o que manter de cada uma: a pessoa, o estilo ou o produto. O FLUX.2 Klein gera uma imagem nova que mantém isso, como a mesma pessoa em outra cena ou o seu produto num anúncio.
+Adicione até quatro fotos em **Referências**, na aba **Imagem**, e diga o que manter de cada uma: a pessoa, o estilo ou o produto. O FLUX.2 Klein gera uma imagem nova que mantém isso, como a mesma pessoa em outra cena ou o seu produto num anúncio.
 
 ### Guiar por uma foto
 
