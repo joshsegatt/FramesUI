@@ -2,7 +2,7 @@
 // verdade, com o catálogo que os testes já usam, e "gera" sempre a mesma figura e o mesmo vídeo. O app liga este arquivo como ligaria o main.py
 // (fake-home.mjs o põe no lugar dele), então a instalação conferida, o processo, a porta, a fila e o WebSocket são os caminhos reais.
 const { createHash, randomUUID } = require('node:crypto')
-const { copyFileSync, existsSync, readdirSync, readFileSync } = require('node:fs')
+const { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } = require('node:fs')
 const http = require('node:http')
 const path = require('node:path')
 
@@ -58,6 +58,16 @@ const server = http.createServer(async (req, res) => {
   }
   if (first === 'view') return res.end(readFileSync(path.join(data, 'output', path.basename(url.searchParams.get('filename')))))
   if (first === 'free') return json({})
+  // A foto que o app manda para a pasta de entrada: o primeiro arquivo do formulário.
+  if (first === 'upload') {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const body = Buffer.concat(chunks)
+    const start = body.indexOf('\r\n\r\n') + 4
+    const name = /filename="([^"]+)"/.exec(body.toString('latin1', 0, start))[1]
+    writeFileSync(path.join(data, 'input', path.basename(name)), body.subarray(start, body.indexOf(`\r\n${body.toString('latin1', 0, body.indexOf('\r\n'))}`, start)))
+    return json({ name })
+  }
   if (first === 'prompt') {
     let body = ''
     for await (const chunk of req) body += chunk

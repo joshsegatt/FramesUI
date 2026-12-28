@@ -25,7 +25,7 @@ import path from 'node:path'
 import { brainGraph, EYES } from '../src/engine/agent.mjs'
 import { brainsFor, FILM_EYES, pickBrain } from '../src/engine/textmodels.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
-import { castText, craftErrors, placeCrop, checkFlawsPrompt, checkFlawsSystem, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, motionText, placeText, readDirector, readFlawsCheck, readPlaceCheck, readShotCheck, sameAction, scriptTokens, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
+import { castText, craftErrors, placeCrop, checkFlawsPrompt, checkFlawsSystem, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, leftToRight, motionText, placeText, readDirector, readFlawsCheck, readPlaceCheck, readShotCheck, sameAction, scriptTokens, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
@@ -300,7 +300,7 @@ try {
       let frame
       let from = /** @type {'refs' | 'last'} */ ('refs')
       const refs = [
-        ...shot.cast.map(id => ({ image: `${sheets[id]} [output]`, width: SHEET_SIZE[0], height: SHEET_SIZE[1], kind: /** @type {const} */ ('character') })),
+        ...leftToRight(plan, shot).map(id => ({ image: `${sheets[id]} [output]`, width: SHEET_SIZE[0], height: SHEET_SIZE[1], kind: /** @type {const} */ ('character') })),
         ...(sheets[shot.place] ? [{ image: `${sheets[shot.place]} [output]`, width: w, height: h, kind: /** @type {const} */ ('style'), ...crop(plan, i, w, h) }] : []),
       ].slice(0, 3)
       const newFrame = () => make(stillPrompt({ text: frameText(plan, shot, shot.cast.length > 0), encoder, seed: seed++, width: w, height: h, refs }))
@@ -380,7 +380,7 @@ try {
       console.log(`"${plan.title}" [${plan.places.map((/** @type {any} */ p) => p.id + ': ' + p.look).join(' | ')}]`)
       for (const { s: shot, i } of moving) {
         const refs = [
-          ...shot.cast.map((/** @type {string} */ id) => ({ image: `${sheets[id]} [output]`, width: SHEET_SIZE[0], height: SHEET_SIZE[1], kind: /** @type {const} */ ('character') })),
+          ...leftToRight(plan, shot).map((/** @type {string} */ id) => ({ image: `${sheets[id]} [output]`, width: SHEET_SIZE[0], height: SHEET_SIZE[1], kind: /** @type {const} */ ('character') })),
           ...(sheets[shot.place] ? [{ image: `${sheets[shot.place]} [output]`, width: w, height: h, kind: /** @type {const} */ ('style'), ...crop(plan, i, w, h) }] : []),
         ].slice(0, 3)
         const frameSeed = seed++
