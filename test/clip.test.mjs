@@ -12,6 +12,22 @@ const box = (/** @type {string} */ type, /** @type {Buffer} */ body) => {
   head.write(type, 4, 'latin1')
   return Buffer.concat([head, body])
 }
+/** O mesmo vídeo com uma caixa a mais dentro de outra, com os tamanhos de fora e as posições acertados. @param {string[]} way @param {Buffer} extra */
+const nested = (way, extra) => {
+  const out = Buffer.from(mp4)
+  let [from, to] = [0, out.length]
+  for (const type of way) {
+    let at = from
+    while (out.toString('latin1', at + 4, at + 8) !== type) at += out.readUInt32BE(at)
+    const size = out.readUInt32BE(at)
+    out.writeUInt32BE(size + extra.length, at)
+    ;[from, to] = [at + 8, at + size]
+  }
+  const all = Buffer.concat([out.subarray(0, to), extra, out.subarray(to)])
+  const i = all.indexOf('stco', 0, 'latin1')
+  for (let k = 0; k < all.readUInt32BE(i + 8); k++) all.writeUInt32BE(all.readUInt32BE(i + 12 + k * 4) + extra.length, i + 12 + k * 4)
+  return all
+}
 /** O mesmo vídeo com uma caixa a mais no fim do moov, como um celular grava. O índice vem antes da imagem, então as posições andam junto. @param {Buffer} extra */
 const withMoov = extra => {
   const at = mp4.indexOf('moov', 0, 'latin1') - 4
@@ -47,6 +63,17 @@ test('o que a câmera escreve entre os quadros e dentro deles também não sai',
   assert.ok(at > inside.indexOf('mdat', 0, 'latin1'), 'o texto está na imagem')
   inside.write('GPS-SEGREDO', at, 'latin1')
   assert.ok(!Buffer.from(/** @type {Uint8Array} */ (bareMp4(inside))).includes('GPS-SEGREDO'))
+  // Caixa dentro de caixa, em cada nível que fica.
+  for (const way of [['moov'], ['moov', 'trak'], ['moov', 'trak', 'edts'], ['moov', 'trak', 'mdia'], ['moov', 'trak', 'mdia', 'minf'], ['moov', 'trak', 'mdia', 'minf', 'dinf'], ['moov', 'trak', 'mdia', 'minf', 'stbl']]) {
+    const deep = nested(way, box('uuid', Buffer.from('0123456789abcdefGPS-SEGREDO')))
+    const got = bareMp4(deep)
+    assert.ok(got && !Buffer.from(got).includes('GPS-SEGREDO'), way.join('/'))
+    assert.deepEqual(mp4Info(got), mp4Info(mp4))
+  }
+  // Sem a descrição da imagem não há como abrir os quadros.
+  const blank = Buffer.from(mp4)
+  blank.write('free', blank.indexOf('stsd', 0, 'latin1'), 'latin1')
+  assert.equal(bareMp4(blank), null)
   // Trilha que não diz que é imagem, e tabela que aponta para fora do arquivo.
   const mute = Buffer.from(mp4)
   mute.write('free', mute.indexOf('hdlr', 0, 'latin1'), 'latin1')

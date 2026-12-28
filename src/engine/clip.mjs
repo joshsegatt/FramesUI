@@ -17,9 +17,12 @@ const KEEP = {
   moov: ['mvhd', 'trak'],
   trak: ['tkhd', 'edts', 'mdia'],
   mdia: ['mdhd', 'hdlr', 'minf'],
+  edts: ['elst'],
+  dinf: ['dref'],
   minf: ['vmhd', 'smhd', 'dinf', 'stbl'],
   stbl: ['stsd', 'stts', 'ctts', 'cslg', 'stss', 'stsc', 'stsz', 'stco', 'co64', 'sdtp', 'sgpd', 'sbgp'],
   picture: ['avcC', 'hvcC', 'colr', 'pasp', 'btrt', 'clap', 'mdcv', 'clli'],
+  sound: ['esds', 'wave', 'chan', 'dac3', 'dec3', 'dOps', 'alac', 'dfLa', 'btrt', 'pcmC', 'srat'],
 }
 /** Só o que se sabe abrir por dentro. hevc: H.265. @type {Record<string, boolean>} */
 const CODECS = { avc1: false, avc3: false, hvc1: true, hev1: true }
@@ -66,15 +69,22 @@ export function bareMp4(bytes) {
   const used = []
   /** @type {[number, number][]} */
   const stores = []
-  let track = { kind: '', hevc: false, prefix: 0 }
+  let track = { kind: '', hevc: false, prefix: 0, known: false }
 
   /** O começo do vídeo: o nome do codificador (muitas vezes, o da câmera) e o que mais ela pôs ali. @param {number} from @param {number} to */
   const describe = (from, to) => {
     // Sem saber antes se é imagem, os quadros passariam sem ser olhados.
     if (!track.kind) throw new Error('no handler')
     const [entry, ...more] = [...boxes(v, from + 8, to)]
-    if (track.kind === 'soun') return
-    if (!entry || more.length || CODECS[entry.type] === undefined) throw new Error('codec')
+    if (!entry || more.length) throw new Error('codec')
+    track.known = true
+    if (track.kind === 'soun') {
+      out.fill(0, entry.from + 12, entry.from + 16)
+      // O cabeçalho do som cresce com a versão dele, no QuickTime.
+      visit('sound', entry.from + 28 + ([0, 16, 36][v.getUint16(entry.from + 8)] ?? 0), entry.to)
+      return
+    }
+    if ( CODECS[entry.type] === undefined) throw new Error('codec')
     track.hevc = CODECS[entry.type]
     out.fill(0, entry.from + 8, entry.from + 24)
     out.fill(0, entry.from + 42, entry.from + 74)
@@ -99,7 +109,7 @@ export function bareMp4(bytes) {
     const at = (/** @type {string} */ type) => inside.find(b => b.type === type)?.from ?? 0
     const [runs, sizes, short, long] = ['stsc', 'stsz', 'stco', 'co64'].map(at)
     const chunks = short || long
-    if (!runs || !sizes || !chunks) throw new Error('tables')
+    if (!track.known || !runs || !sizes || !chunks) throw new Error('tables')
     const [each, total, steps] = [v.getUint32(sizes + 4), v.getUint32(sizes + 8), v.getUint32(runs + 4)]
     let sample = 0
     for (let c = 1, r = 0; c <= v.getUint32(chunks + 4); c++) {
@@ -138,13 +148,16 @@ export function bareMp4(bytes) {
       } else if (b.type === 'mdat') stores.push([b.from, b.to])
       else if (/^(mvhd|tkhd|mdhd)$/.test(b.type)) out.fill(0, b.from + 4, b.from + (out[b.from] === 1 ? 20 : 12))
       else if (b.type === 'hdlr') {
-        track = { kind: String.fromCharCode(...out.subarray(b.from + 8, b.from + 12)), hevc: false, prefix: 0 }
+        track = { kind: String.fromCharCode(...out.subarray(b.from + 8, b.from + 12)), hevc: false, prefix: 0, known: false }
         if (!/^(vide|soun)$/.test(track.kind)) throw new Error('data track')
         // O nome que o aparelho deu à trilha.
         out.fill(0, b.from + 24, b.to)
+      } else if (b.type === 'dref') {
+        // Onde o arquivo original estava: aqui a imagem está sempre dentro do próprio vídeo.
+        for (const d of boxes(v, b.from + 8, b.to)) out.fill(0, d.from + 4, d.to)
       } else if (b.type === 'stsd') describe(b.from, b.to)
       else if (KEEP[b.type]) {
-        if (b.type === 'trak') track = { kind: '', hevc: false, prefix: 0 }
+        if (b.type === 'trak') track = { kind: '', hevc: false, prefix: 0, known: false }
         visit(b.type, b.from, b.to)
         if (b.type === 'stbl') collect(b.from, b.to)
       }
