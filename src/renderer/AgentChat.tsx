@@ -69,7 +69,7 @@ import { useCrew } from './StudioSet'
 import { GetModel, TEXT_MODEL_TEXT, useTextModels } from './TextModels'
 import { getLang, msg, num, tr, trn } from '../i18n.mjs'
 import { maybeFilm } from '../engine/filmchat.mjs'
-import { pieceIn } from '../engine/filmchange.mjs'
+import { pieceIn, wholeFilm } from '../engine/filmchange.mjs'
 import { dropStep, MAX_MEMORY, MAX_PINS, TOOLS } from '../engine/agent.mjs'
 import type { AgentChatInfo, AgentInfo, AgentLive, AgentPin, AgentPlan, AgentReview, AgentStep, AgentTool, EditInfo, Entry, ExpandFormat, FilmDoc, FilmPiece } from './frames.d.ts'
 import { clipDue } from '../engine/director.mjs'
@@ -574,7 +574,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     setFilming(false)
     // Uma peça do filme do quadro: a escolhida, ou a que a pessoa disse ("o segundo plano mais escuro") logo depois do filme.
     if ((typed || turn) && !cut && !recipe && film && filmed) {
-      const said = about ? pieceOf(about) : latest?.film?.id === film.id && latest.state !== 'error' ? pieceIn(request, film.plan) : null
+      const said = about && !wholeFilm(request) ? pieceOf(about) : about || latest?.film?.id === film.id && latest.state !== 'error' ? pieceIn(request, film.plan) : null
       if (said) return changePiece(said, request, turn)
     }
     const cutAt = cut ? said.findIndex(t => t.id === cut) : -1
@@ -638,7 +638,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
     setTurns(all => [
       ...all.filter(t => t.state !== 'queued').map(t => (t.id === filmed.id && open ? { ...t, state: undefined } : t)),
       ...(words ? [{ id: crypto.randomUUID(), role: 'person' as const, text: words }] : []),
-      { id, role: 'agent' as const, text: '', request: words, film: filmed.film, state: 'missing' in to ? (filmed.film!.stage === 'done' ? 'done' : 'ready') : 'thinking', since: Date.now(), auto },
+      { id, role: 'agent' as const, text: '', request: words, film: { ...filmed.film!, all: undefined }, state: 'missing' in to ? (filmed.film!.stage === 'done' ? 'done' : 'ready') : 'thinking', since: Date.now(), auto },
       ...all.filter(t => t.state === 'queued' && t.id !== turn),
     ] as AgentTurn[])
     if ('missing' in to) return patch(id, { text: trn(film.plan.shots.length, 'This film has {0} shot. Which part should change?', 'This film has {0} shots. Which one should change?') })
@@ -1444,6 +1444,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                     crew={crew}
                     onAnswer={words => void talks.answer(t.id, t.film!, words, auto)}
                     onProceed={() => goOn(t)}
+                    onKeep={() => talks.keep(t)}
                     onRedo={which => void talks.redo(t.id, t.film!, which)}
                     onChangeScript={() => {
                       setEditing(null)

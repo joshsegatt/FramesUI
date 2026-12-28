@@ -1107,6 +1107,574 @@
    "want": {
     "ask": true
    }
+  },
+  {
+   "film": "bakery",
+   "lang": "Brazilian Portuguese",
+   "piece": "film",
+   "words": "deixa todos os planos mais escuros",
+   "want": {
+    "look": "dark|shadow|dim|low[- ]key|black|night|gloom"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": "film",
+   "words": "quero o filme inteiro mais claro",
+   "want": {
+    "look": "bright|light|luminous|sunny|high[- ]key|airy"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": "film",
+   "words": "deixa o filme todo em preto e branco",
+   "want": {},
+   "may": [
+    "look",
+    "camera",
+    "places",
+    "light"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "Brazilian Portuguese",
+   "piece": "film",
+   "words": "todas as cenas com cores mais frias, azuladas",
+   "want": {
+    "look": "cold|cool|blue"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "Brazilian Portuguese",
+   "piece": "film",
+   "words": "o filme inteiro com cara de anos 70",
+   "want": {
+    "look": "70s|seventies|1970|retro|vintage"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "Brazilian Portuguese",
+   "piece": "film",
+   "words": "todos os planos à noite",
+   "want": {
+    "places": "night|dark|moon"
+   },
+   "may": [
+    "look",
+    "light"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": "film",
+   "words": "quero lente olho de peixe no filme inteiro",
+   "want": {
+    "set": "fisheye"
+   },
+   "may": [
+    "look"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": "film",
+   "words": "não gostei do filme inteiro",
+   "want": {
+    "ask": true
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Brazilian Portuguese",
+   "piece": "film",
+   "words": "o filme inteiro mais curto",
+   "want": {
+    "other": true
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "Brazilian Portuguese",
+   "piece": "film",
+   "words": "todos os planos mais de perto",
+   "want": {
+    "other": true
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "English",
+   "piece": "film",
+   "words": "make every shot darker",
+   "want": {
+    "look": "dark|shadow|dim|low[- ]key|black|night|gloom"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": "film",
+   "words": "make the whole film warmer, golden light",
+   "want": {
+    "look": "warm|gold|amber"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": "film",
+   "words": "shoot the entire film on Super 8",
+   "want": {
+    "set": "super8"
+   },
+   "may": [
+    "look"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "English",
+   "piece": "film",
+   "words": "set every scene in heavy rain",
+   "want": {
+    "places": "rain|storm|wet"
+   },
+   "may": [
+    "look",
+    "light"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": "film",
+   "words": "put her in a red coat in all the shots",
+   "want": {
+    "other": true
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "English",
+   "piece": "film",
+   "words": "make the whole film better",
+   "want": {
+    "ask": true
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "English",
+   "piece": "film",
+   "words": "make the film dreamy, soft pastel colors",
+   "want": {
+    "look": "pastel|soft|dream"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "Spanish",
+   "piece": "film",
+   "words": "haz toda la película más oscura",
+   "want": {
+    "look": "dark|shadow|dim|low[- ]key|black|night|gloom"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Spanish",
+   "piece": "film",
+   "words": "todos los planos de día, con sol",
+   "want": {
+    "places": "day|sun|noon|morning"
+   },
+   "may": [
+    "look",
+    "light"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Spanish",
+   "piece": "film",
+   "words": "cambia el final de toda la película",
+   "want": {
+    "other": true
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "Spanish",
+   "piece": "film",
+   "words": "la película entera con colores más vivos",
+   "want": {
+    "look": "vivid|vibrant|saturat|bold|rich|colou?rful|bright"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "Spanish",
+   "piece": "film",
+   "words": "no me gusta cómo se ve toda la película",
+   "want": {
+    "ask": true
+   }
+  },
+  {
+   "film": "bakery",
+   "lang": "French",
+   "piece": "film",
+   "words": "rends tout le film plus sombre",
+   "want": {
+    "look": "dark|shadow|dim|low[- ]key|black|night|gloom"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "French",
+   "piece": "film",
+   "words": "tous les plans avec des couleurs chaudes",
+   "want": {
+    "look": "warm|amber|gold|orange|red"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "French",
+   "piece": "film",
+   "words": "je veux un éclairage à contre-jour dans tout le film",
+   "want": {
+    "set": "contre"
+   },
+   "may": [
+    "look",
+    "places"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "French",
+   "piece": "film",
+   "words": "ajoute de la musique dans tout le film",
+   "want": {
+    "other": true
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "German",
+   "piece": "film",
+   "words": "mach den ganzen Film dunkler",
+   "want": {
+    "look": "dark|shadow|dim|low[- ]key|black|night|gloom"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "German",
+   "piece": "film",
+   "words": "alle Einstellungen mit kalten, blassen Farben",
+   "want": {
+    "look": "cold|cool|pale|desaturat|muted|blue"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "German",
+   "piece": "film",
+   "words": "im ganzen Film soll es schneien",
+   "want": {
+    "places": "snow"
+   },
+   "may": [
+    "look",
+    "light"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "German",
+   "piece": "film",
+   "words": "der ganze Film soll schneller geschnitten sein",
+   "want": {
+    "other": true
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "Russian",
+   "piece": "film",
+   "words": "сделай все сцены темнее",
+   "want": {
+    "look": "dark|shadow|dim|low[- ]key|black|night|gloom"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Russian",
+   "piece": "film",
+   "words": "весь фильм в тёплых тонах",
+   "want": {
+    "look": "warm|amber|gold|orange"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "Russian",
+   "piece": "film",
+   "words": "все сцены ночью",
+   "want": {
+    "places": "night|dark|moon"
+   },
+   "may": [
+    "look",
+    "light"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Russian",
+   "piece": "film",
+   "words": "измени диалоги во всём фильме",
+   "want": {
+    "other": true
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "Mandarin Chinese",
+   "piece": "film",
+   "words": "把所有镜头都调暗一点",
+   "want": {
+    "look": "dark|shadow|dim|low[- ]key|black|night|gloom"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Mandarin Chinese",
+   "piece": "film",
+   "words": "整部影片换成复古胶片风格",
+   "want": {
+    "look": "retro|vintage|film|19\\d0"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Mandarin Chinese",
+   "piece": "film",
+   "words": "整部影片再长一点",
+   "want": {
+    "other": true
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "bakery",
+   "lang": "Japanese",
+   "piece": "film",
+   "words": "全部のカットをもっと暗くして",
+   "want": {
+    "look": "dark|shadow|dim|low[- ]key|black|night|gloom"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Japanese",
+   "piece": "film",
+   "words": "映画全体を温かい色にして",
+   "want": {
+    "look": "warm|amber|gold|orange"
+   },
+   "may": [
+    "camera",
+    "lens",
+    "light",
+    "places"
+   ]
+  },
+  {
+   "film": "storm",
+   "lang": "Japanese",
+   "piece": "film",
+   "words": "映画全体の話をもっと楽しくして",
+   "want": {
+    "other": true
+   }
   }
  ]
 }

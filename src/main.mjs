@@ -3571,7 +3571,7 @@ action(
   'frames:director-change',
   {
     name: 'director.change',
-    description: 'Read a change the person asked in words for one shot, character or place of a film: which fields change, and to what.',
+    description: 'Read a change the person asked in words for one shot, character or place of a film, or for the whole film: which fields change, and to what.',
     risk: 'read',
     ui: true,
     args: ['...'],
@@ -3582,8 +3582,9 @@ action(
     const brain = await textBrain('director')
     if (!brain) throw new Error(tr('No local text model yet'))
     const plan = await filmPlan(raw, null)
-    const at = piece?.kind === 'shot' ? { kind: /** @type {const} */ ('shot'), shot: Number(piece.shot) } : { kind: piece?.kind === 'places' ? /** @type {const} */ ('places') : /** @type {const} */ ('cast'), id: String(piece?.id ?? '') }
-    if (at.kind === 'shot' ? !plan.shots[at.shot] : !plan[at.kind].some(m => m.id === at.id)) throw new Error(tr('Invalid request.'))
+    /** @type {import('./engine/filmchange.mjs').Piece} */
+    const at = piece?.kind === 'film' ? { kind: 'film' } : piece?.kind === 'shot' ? { kind: /** @type {const} */ ('shot'), shot: Number(piece.shot) } : { kind: piece?.kind === 'places' ? /** @type {const} */ ('places') : /** @type {const} */ ('cast'), id: String(piece?.id ?? '') }
+    if (at.kind === 'shot' ? !plan.shots[at.shot] : at.kind !== 'film' && !plan[at.kind].some(m => m.id === at.id)) throw new Error(tr('Invalid request.'))
     const lang = SPOKEN[getLang()] ?? 'English'
     // A chave é a do Agente: o Parar dele cancela.
     const job = track('agent:change')
@@ -3592,7 +3593,7 @@ action(
       for (let tries = 1; ; tries++) {
         const read = readChange(await askBrain(brain, changeSystem({ lang, plan, piece: at }), prompt, { max: 500, job }), plan, at, lang, String(words))
         if (!read.errors) {
-          writeLog(`Director: change read in ${tries} tries (${read.ask ? 'asked back' : Object.keys(/** @type {any} */ (read).shot ?? /** @type {any} */ (read).member ?? {}).join(', ')}, ${brain.label}).`)
+          writeLog(`Director: change read in ${tries} tries (${read.ask ? 'asked back' : read.other ? 'not about the look' : Object.keys(/** @type {any} */ (read).shot ?? /** @type {any} */ (read).member ?? /** @type {any} */ (read).film ?? {}).join(', ')}, ${brain.label}).`)
           return read
         }
         if (tries >= 3) throw new Error(tr('I could not work out this change. Try saying it another way.'))

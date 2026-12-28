@@ -545,6 +545,7 @@ export interface FilmShot {
 export type FilmVersion = import('../engine/director.mjs').Version
 /** A peça do filme de que se fala no quadro. */
 export type FilmPiece = import('../engine/filmchange.mjs').Piece
+export type FilmChange = import('../engine/director.mjs').FilmChange
 export type Fx = import('../engine/montage.mjs').Fx
 export type FilmCost = import('../engine/cloudprice.mjs').FilmCost
 export type CaptionStyle = 'outline' | 'box' | 'yellow'
@@ -883,7 +884,7 @@ declare global {
   /** O quadro conferido contra as folhas pelo modelo que vê; null sem modelo que vê no PC. */
   /** Confere o primeiro quadro (frame: elenco e lugar) ou o último quadro do vídeo (clip: o lugar). place: reprovou pelo lugar. */
   /** O que cada plano precisa mostrar para ser possível (sense.mjs); null sem modelo ou sem resposta que sirva. */
-  directorChange(input: { plan: FilmPlan; piece: FilmPiece; words: string }): Promise<{ said: string; shot?: Partial<FilmShot>; member?: Partial<Pick<FilmMember, 'look' | 'traits'>>; ask?: undefined } | { ask: string; said?: undefined; shot?: undefined; member?: undefined }>
+  directorChange(input: { plan: FilmPlan; piece: FilmPiece; words: string }): Promise<{ said: string; shot?: Partial<FilmShot>; member?: Partial<Pick<FilmMember, 'look' | 'traits'>>; film?: FilmChange; ask?: undefined; other?: undefined } | { ask: string; said?: undefined; shot?: undefined; member?: undefined; film?: undefined; other?: undefined } | { other: true; ask?: undefined; said?: undefined; shot?: undefined; member?: undefined; film?: undefined }>
   directorSense(input: { plan: FilmPlan }): Promise<{ needs: string[][] | null; thing?: FilmPlan['thing'] } | null>
   directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; end?: boolean; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean; sense?: boolean; faults: number; unsure: boolean; flaws: ('people' | 'hand' | 'weapon' | 'loose')[] } | null>
   directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; end?: string; song?: FilmSong | null; seed?: number }): Promise<Entry>
