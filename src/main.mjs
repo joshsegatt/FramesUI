@@ -2597,7 +2597,7 @@ action(
         const read = readDirector(answer, { seconds: Number(seconds), studio, fight, ...(tries < 3 ? { spoken: SPOKEN[getLang()] } : { lenient: true }) })
         if (read.refused) throw new Error(tr('This film will not be made: {0}', read.refused))
         // Na última resposta, um episódio que repete um momento ainda serve: a pessoa muda o plano na mesa.
-        const again = read.plan && last && tries < 3 ? retold(read.plan, last) : []
+        const again = read.plan && last && tries < 3 ? retold(read.plan, last, tries > 1) : []
         if (read.plan && !again.length) {
           writeLog(`Director: plan with ${read.plan.shots.length} shots in ${tries} tries (${brain.label}).`)
           const tongue = SPOKEN[getLang()] ?? 'English'

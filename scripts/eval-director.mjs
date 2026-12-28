@@ -142,7 +142,7 @@ const spokenOf = lang => (lang === 'Simplified Chinese' ? SPOKEN['zh-CN'] : lang
 // --eyes <arquivo>: outro modelo que vê no lugar do de EYES, nas conferências.
 const eyesArg = arg('--eyes')
 const wantStudio = arg('--studio')
-const CASES = /** @type {any[]} */ (wantStudio === 'stories' ? storyIdeas().slice(0, n) : wantStudio === 'long' ? LONG_IDEAS.slice(0, n) : wantStudio ? STUDIO_IDEAS.filter(i => wantStudio === 'all' || i.studio === wantStudio || (wantStudio === 'series' && i.studio === 'drama') || (wantStudio === 'fight' && isFight(i.idea))).slice(0, n) : IDEAS)
+const CASES = /** @type {any[]} */ (wantStudio === 'stories' ? storyIdeas().slice(0, n) : wantStudio === 'series' ? [...STUDIO_IDEAS.filter(i => i.studio === 'drama'), ...LONG_IDEAS.map(i => ({ ...i, seconds: 20 }))].slice(0, n) : wantStudio === 'long' ? LONG_IDEAS.slice(0, n) : wantStudio ? STUDIO_IDEAS.filter(i => wantStudio === 'all' || i.studio === wantStudio || (wantStudio === 'fight' && isFight(i.idea))).slice(0, n) : IDEAS)
 if (!CASES.length) throw new Error(`No ideas for the studio "${wantStudio}".`)
 
 const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')
@@ -200,7 +200,7 @@ try {
       const answer = await ask(brain, system, prompt, scriptTokens(b.seconds))
       answers.push(answer)
       read = readDirector(answer, { seconds: b.seconds, studio: b.studio, fight: isFightIdea(b), ...(tries < 3 ? { spoken: spokenOf(b.lang) } : { lenient: true }) })
-      const again = read.plan && b.before && tries < 3 ? retold(read.plan, b.before) : []
+      const again = read.plan && b.before && tries < 3 ? retold(read.plan, b.before, tries > 1) : []
       if ((read.plan && !again.length) || read.refused) break
       prompt = `${first()}\nYour last answer had these problems, fix them: ${[...(read.errors ?? []), ...again].join(' ')}`
     }

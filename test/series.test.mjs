@@ -58,5 +58,13 @@ test('o que o episódio novo repete volta ao modelo com o plano e o momento', ()
   const last = { ...before, shots: [told, before.shots[1]] }
   assert.equal(retold({ ...before, shots: [told, shot({ action: 'Rui comes in', line: before.shots[1].line })] }, last).length, 2, 'a ação e a fala')
   assert.match(retold(last, last)[0], /^Shot 1 repeats a moment of the last episode/)
+  assert.notEqual(retold(last, last, true)[0], retold(last, last)[0], 'a segunda vez é dita de outro jeito: o mesmo pedido traria a mesma resposta')
+  // Um gesto curto volta com outra fala, e é outro momento; a mesma cena inteira com outra fala, não.
+  const gesture = shot({ action: 'Helena looks up sharply, her expression hardening', line: { who: 'c1', text: 'Quem é você?' } })
+  const old = { ...before, shots: [gesture, { ...told, line: { who: 'c1', text: 'Enfim.' } }] }
+  const later = (/** @type {any} */ s) => retold({ ...before, shots: [s] }, old).length
+  assert.equal(later({ ...gesture, line: { who: 'c1', text: 'Então foi você.' } }), 0)
+  assert.equal(later({ ...gesture, line: null }), 1)
+  assert.equal(later({ ...told, line: { who: 'c1', text: 'Outra carta.' } }), 1)
   assert.deepEqual(retold({ ...before, shots: [shot({ action: 'Rui slams the front door and leaves' })] }, last), [])
 })

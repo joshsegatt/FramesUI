@@ -28,11 +28,22 @@ export function episodeText(before, episode) {
   return `This is episode ${episode.n} of a series. What already happened:\n${episode.past.map((p, i) => `Episode ${episode.n - episode.past.length + i}, ${JSON.stringify(p.title)}: ${p.story}`).join('\n')}\nThe last episode, moment by moment:\n${moments.join('\n')}\nWrite only what happens next. The first shot answers how the last episode ended. Never show or say again what already happened. The story moves to a new problem and ends on a new hook. Use the saved characters and places this episode needs, with their exact names; not all of them have to appear.`
 }
 
-/** O que o episódio novo repete do anterior, dito ao modelo para ele escrever de novo. @param {FilmPlan} plan @param {FilmPlan} before */
-export const retold = (plan, before) =>
+/** Só um gesto ("Helena looks up sharply, her expression hardening"): com uma fala nova, é outro momento. @param {string} action */
+const isGesture = action => (action.match(/\p{L}{4,}/gu) ?? []).length <= 6
+
+/**
+ * O que o episódio novo repete do anterior, dito ao modelo para ele escrever de novo. again: ele já ouviu isto uma vez. O modelo responde
+ * sempre igual ao mesmo pedido, então repetir a frase trazia de volta o mesmo roteiro (2 de 2, 2026-12-28).
+ * @param {FilmPlan} plan @param {FilmPlan} before @param {boolean} [again]
+ */
+export const retold = (plan, before, again = false) =>
   plan.shots.flatMap((s, i) => {
-    const same = before.shots.find(x => sameAction(x.action, s.action) || (s.line && x.line?.text.toLowerCase() === s.line.text.toLowerCase()))
-    return same ? [`Shot ${i + 1} repeats a moment of the last episode (${JSON.stringify(same.action)}): write what happens after it.`] : []
+    const said = s.line?.text.toLowerCase()
+    const same = before.shots.find(x => (said ? x.line?.text.toLowerCase() === said : false) || (sameAction(x.action, s.action) && !(said && isGesture(s.action))))
+    if (!same) return []
+    return again
+      ? [`Shot ${i + 1} is still the old moment (${JSON.stringify(same.action)}). Throw that shot away: in its place, hours later, someone does something else, with other words.`]
+      : [`Shot ${i + 1} repeats a moment of the last episode (${JSON.stringify(same.action)}): write what happens after it.`]
   })
 
 /** O roteiro novo com o que não pode mudar de um episódio para o outro. @param {FilmPlan} plan @param {FilmPlan} before @returns {FilmPlan} */
