@@ -51,7 +51,7 @@ execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsr
 const seconds = (/** @type {string} */ f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }))
 
 const lists = JSON.parse(readFileSync('test/fixtures/cloud-models.json', 'utf8'))
-const muse = { id: 'meta/muse-video-2', name: 'Meta: Muse Video 2', description: 'x', architecture: { input_modalities: ['text', 'image', 'video', 'audio'], output_modalities: ['video'] }, required_input_modalities: ['text'], supported_frame_images: [], supported_aspect_ratios: ['16:9', '9:16'], supported_resolutions: ['720p'], supported_durations: Array.from({ length: 27 }, (_, i) => i + 4), generate_audio: true, pricing_skus: { video_input_seconds: '0.08', video_output_seconds_720p: '0.08' } }
+const muse = { id: 'meta/muse-video-2', name: 'Meta: Muse Video 2', description: 'x', input_modalities: ['text', 'image', 'video', 'audio'].map(type => ({ type })), required_input_modalities: ['text'], supported_frame_images: [], supported_aspect_ratios: ['16:9', '9:16'], supported_resolutions: ['720p'], supported_durations: Array.from({ length: 27 }, (_, i) => i + 4), generate_audio: true, pricing_skus: { video_input_seconds: '0.08', video_output_seconds_720p: '0.08' } }
 lists.videos.data.unshift(muse)
 const s = { /** @type {any[]} */ videos: [], done: false, code: '' }
 const server = createServer(async (req, res) => {

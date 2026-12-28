@@ -45,8 +45,10 @@ export function videoModels(raw) {
     const needs = texts(m.required_input_modalities)
     if (needs.some(n => n !== 'text' && n !== 'image')) return []
     const first = texts(m.supported_frame_images).includes('first_frame')
+    // A lista de vídeos diz o que entra em `input_modalities: [{ type }]`; a de imagens, em `architecture`.
+    const takes = texts(Array.isArray(m.input_modalities) ? m.input_modalities.map((/** @type {any} */ x) => x?.type) : m.architecture?.input_modalities)
     const durations = (Array.isArray(m.supported_durations) ? m.supported_durations : []).filter((/** @type {unknown} */ d) => typeof d === 'number' && d > 0).sort((/** @type {number} */ a, /** @type {number} */ b) => a - b)
-    return [{ id: m.id, name: m.name, kind: /** @type {const} */ ('video'), about: String(m.description ?? ''), ratios: texts(m.supported_aspect_ratios), sizes: texts(m.supported_resolutions), refs: first || !texts(m.architecture?.input_modalities).includes('image') ? 0 : MAX_VIDEO_REFS, count: 1, durations, first, needsImage: needs.includes('image'), audio: m.generate_audio === true, price: videoPrice(m.pricing_skus, m.generate_audio === true) }]
+    return [{ id: m.id, name: m.name, kind: /** @type {const} */ ('video'), about: String(m.description ?? ''), ratios: texts(m.supported_aspect_ratios), sizes: texts(m.supported_resolutions), refs: first || !takes.includes('image') ? 0 : MAX_VIDEO_REFS, count: 1, durations, first, needsImage: needs.includes('image'), audio: m.generate_audio === true, price: videoPrice(m.pricing_skus, m.generate_audio === true) }]
   })
 }
 
