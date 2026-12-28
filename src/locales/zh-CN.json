@@ -2337,7 +2337,6 @@
   "Your computer can make real sound for this film, with models that are not on it yet ({0}).": "你的电脑可以为这部影片制作真实的声音，但所需模型尚未下载（{0}）。",
   "Made for this film, turning on the biggest blow. A soundtrack you choose takes its place.": "为这部影片而作，在最重的一击处转折。你选择的配乐会取代它。",
   "Try another sound": "换一种声音试试",
-  "Download the sound models first, or choose the simple sound.": "请先下载声音模型，或选择简单音效。",
   "The engine finished without returning the sound.": "引擎已完成，但没有返回声音。",
   "The sound model returned silence. Try another sound.": "声音模型返回了静音。换一种声音试试。",
   "None chosen": "未选择"

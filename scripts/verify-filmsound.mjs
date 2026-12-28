@@ -207,7 +207,7 @@ try {
   }
   await cdp('Emulation.clearDeviceMetricsOverride')
 
-  // O PC sem um dos modelos: o convite para baixar, a montagem com o som simples e a recusa de quem pede o detalhado assim mesmo.
+  // O PC sem um dos modelos: o convite para baixar, e a montagem com o som simples, mesmo do filme que pedia o detalhado.
   await app.close()
   await sleep(2500)
   const away = path.join(models, 'loras')
@@ -219,10 +219,10 @@ try {
   await app.shot('202-som-falta')
   fail((await js(`[...document.querySelectorAll('.desk-sound .tabs button')].map(b => b.disabled).join()`)) === 'true,true,false', 'Sem o modelo, só o som simples deveria estar ligado.')
   const doc = (await js('window.api.films()')).find((/** @type {any} */ d) => d.plan.title === `Luta ${names[0]}`)
-  const no = await js(`window.api.directorFilm(crypto.randomUUID(), ${JSON.stringify({ film: doc.id, title: 'x', clips: doc.clips, studio: 'anime', cut: { plan: doc.plan, captions: [], sound: 'best' } })}).then(() => '', e => String(e.message))`)
-  fail(/modelos de som/.test(no), `Sem o modelo, o som detalhado respondeu: ${no}`)
+  // O filme que veio de outro PC com "detalhado" escolhido também monta aqui, com o som que a tela mostra.
+  const simple = await js(`window.api.directorFilm(crypto.randomUUID(), ${JSON.stringify({ film: doc.id, title: 'x', clips: doc.clips, studio: 'anime', cut: { plan: doc.plan, captions: [], sound: 'best' } })})`)
+  fail(simple.sound === undefined && simple.cuts > 0, `Sem o modelo, o filme saiu com o som ${simple.sound}.`)
   fail(FILM_SOUND_FILES.some(f => f.directory === 'loras'), 'A prova precisa de um modelo em loras.')
-  await js(`window.api.directorFilm(crypto.randomUUID(), ${JSON.stringify({ film: doc.id, title: 'x', clips: doc.clips, studio: 'anime', cut: { plan: doc.plan, captions: [] } })})`)
   console.log('verify:filmsound: APROVADO')
 } catch (err) {
   console.error('verify:filmsound: FALHOU -', /** @type {Error} */ (err).message)

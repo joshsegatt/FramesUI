@@ -3961,19 +3961,15 @@ action('frames:director-orders', { name: 'director.orders', description: 'What h
 })
 
 /**
- * Como o som do Anime é feito. A pessoa que não escolheu nada recebe o rápido quando ele cabe e está no PC (escolha do dono, 2026-12-28); quem o escolheu sem os
- * arquivos fica sabendo, em vez de receber outro. null: os efeitos simples da montagem.
+ * Como o som do Anime é feito: o que a pessoa escolheu ou, sem escolha, o rápido (escolha do dono, 2026-12-28). null: os efeitos simples da
+ * montagem, também para o filme que veio com outra escolha de um PC em que os modelos cabem (um backup): a tela já o mostra como Simples.
  * @param {unknown} asked @returns {Promise<import('./engine/filmsound.mjs').SoundWay | null>}
  */
 async function soundWay(asked) {
   if (asked === 'simple') return null
   const info = await filmSoundInfo()
-  const ready = !!info?.fits && !info.missing
-  if (asked === 'best' || asked === 'fast') {
-    if (!ready) throw new Error(tr('Download the sound models first, or choose the simple sound.'))
-    return asked
-  }
-  return ready ? 'fast' : null
+  if (!info?.fits || info.missing) return null
+  return asked === 'best' ? 'best' : 'fast'
 }
 
 /**

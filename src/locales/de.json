@@ -2385,7 +2385,6 @@
   "Your computer can make real sound for this film, with models that are not on it yet ({0}).": "Dein Computer kann echten Ton für diesen Film machen, mit Modellen, die noch nicht darauf sind ({0}).",
   "Made for this film, turning on the biggest blow. A soundtrack you choose takes its place.": "Für diesen Film gemacht, mit dem Wendepunkt beim stärksten Schlag. Ein Soundtrack deiner Wahl ersetzt sie.",
   "Try another sound": "Anderen Ton versuchen",
-  "Download the sound models first, or choose the simple sound.": "Lade zuerst die Tonmodelle herunter oder wähle den einfachen Ton.",
   "The engine finished without returning the sound.": "Die Engine war fertig, ohne den Ton zurückzugeben.",
   "The sound model returned silence. Try another sound.": "Das Tonmodell hat nur Stille geliefert. Versuche einen anderen Ton.",
   "None chosen": "Keiner gewählt"

@@ -2481,7 +2481,6 @@
   "Your computer can make real sound for this film, with models that are not on it yet ({0}).": "Ваш компьютер может создать настоящий звук для этого фильма с помощью моделей, которых на нём ещё нет ({0}).",
   "Made for this film, turning on the biggest blow. A soundtrack you choose takes its place.": "Написана для этого фильма, с переломом на самом сильном ударе. Выбранный вами саундтрек заменит её.",
   "Try another sound": "Попробовать другой звук",
-  "Download the sound models first, or choose the simple sound.": "Сначала скачайте модели звука или выберите простой звук.",
   "The engine finished without returning the sound.": "Движок завершил работу, не вернув звук.",
   "The sound model returned silence. Try another sound.": "Модель звука вернула тишину. Попробуйте другой звук.",
   "None chosen": "Не выбран"
