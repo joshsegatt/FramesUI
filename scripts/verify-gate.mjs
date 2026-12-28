@@ -158,6 +158,10 @@ try {
   await sleep(1000)
   await click('.board-play')
   await waitFor('parado', `!document.querySelector('.board-film').dataset.playing && /^0:01 /.test(document.querySelector('.board-clock').textContent)`, 3)
+  fail(await js(`document.querySelector('.board-film em')?.textContent === '1' && !!document.querySelector('.board-film img')`), 'Pausado, o quadro da vez fica na tela')
+  await js(`document.querySelector('.board-strip button').click()`)
+  await waitFor('clicar num plano volta ao começo', `!document.querySelector('.board-film em') && document.querySelector('.board-clock').textContent === '0:12'`, 3)
+  await js(`document.querySelector('.board-view button').click()`)
 
   // O preço diz o que está sendo pago com aviso, e desistir não pede nada.
   await waitFor('modelos pagos na tela', `!!document.querySelector('.agent-film-crew .studio-chip')`, 15)
