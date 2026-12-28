@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { directorPrompt } from '../src/engine/director.mjs'
-import { asEpisode, carried, episodeText, MAX_PAST, nextEpisode, readPast } from '../src/engine/series.mjs'
+import { asEpisode, carried, episodeText, MAX_PAST, nextEpisode, readPast, retold } from '../src/engine/series.mjs'
 
 const shot = (/** @type {any} */ s) => ({ seconds: 4, size: 'medium', camera: 'static', place: 'p1', cast: ['c1'], action: 'Helena opens the letter', beat: 'Ela lê a carta', after: 'cut', ...s })
 const before = /** @type {any} */ ({
@@ -51,4 +51,12 @@ test('ninguém muda de um episódio para o outro: ficha, voz, visual, luz, objet
   assert.deepEqual(carried(made, doc), { sheets: { c2: 'helena.png', p2: 'sala.png' }, elements: { c2: 'e1' } })
   assert.deepEqual(asEpisode({ ...plan, set: { light: 'spot' } }, before).set, { light: 'spot' }, 'a luz escolhida agora vence')
   assert.equal(asEpisode({ ...plan, shots: [shot({ action: 'Helena runs' })] }, before).thing, undefined)
+})
+
+test('o que o episódio novo repete volta ao modelo com o plano e o momento', () => {
+  const told = shot({ action: 'Helena opens the yellow envelope beside the kitchen window' })
+  const last = { ...before, shots: [told, before.shots[1]] }
+  assert.equal(retold({ ...before, shots: [told, shot({ action: 'Rui comes in', line: before.shots[1].line })] }, last).length, 2, 'a ação e a fala')
+  assert.match(retold(last, last)[0], /^Shot 1 repeats a moment of the last episode/)
+  assert.deepEqual(retold({ ...before, shots: [shot({ action: 'Rui slams the front door and leaves' })] }, last), [])
 })

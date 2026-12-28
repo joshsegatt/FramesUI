@@ -51,7 +51,7 @@ import { CAROUSEL_VIDEO } from './engine/carousel.mjs'
 import { changePrompt, changeSystem, readChange } from './engine/filmchange.mjs'
 import { filmHost } from './engine/filmhost.mjs'
 import { checkSensePrompt, checkSenseSystem, readSense, readSenseCheck, sensePrompt, senseSystem } from './engine/sense.mjs'
-import { asEpisode, episodeText, membersOf, readPast } from './engine/series.mjs'
+import { asEpisode, episodeText, membersOf, readPast, retold } from './engine/series.mjs'
 import { findThing } from './engine/things.mjs'
 import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, finishStill, polishText, castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmRoof, scriptTokens, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_IDEA, MAX_SHOTS, MIN_FILM, motionText, mustStay, nobodyIn, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
 import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
@@ -2596,7 +2596,9 @@ action(
         const answer = await askBrain(brain, system, prompt, { max: scriptTokens(Number(seconds)), job })
         const read = readDirector(answer, { seconds: Number(seconds), studio, fight, ...(tries < 3 ? { spoken: SPOKEN[getLang()] } : { lenient: true }) })
         if (read.refused) throw new Error(tr('This film will not be made: {0}', read.refused))
-        if (read.plan) {
+        // Na última resposta, um episódio que repete um momento ainda serve: a pessoa muda o plano na mesa.
+        const again = read.plan && last && tries < 3 ? retold(read.plan, last) : []
+        if (read.plan && !again.length) {
           writeLog(`Director: plan with ${read.plan.shots.length} shots in ${tries} tries (${brain.label}).`)
           const tongue = SPOKEN[getLang()] ?? 'English'
           // Na conversa, a pessoa aprova o roteiro lendo estas linhas. Sem elas no idioma dela, o roteiro serve do mesmo jeito.
@@ -2623,7 +2625,7 @@ action(
           writeLog(`Director: no valid plan: ${(read.errors ?? []).join(' ')}`)
           throw new Error(tr('The text model could not write this film. Try saying it another way.'))
         }
-        prompt = `${ask()}\nYour last answer had these problems, fix them: ${(read.errors ?? []).join(' ')}`
+        prompt = `${ask()}\nYour last answer had these problems, fix them: ${[...(read.errors ?? []), ...again].join(' ')}`
       }
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))

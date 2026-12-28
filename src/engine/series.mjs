@@ -1,7 +1,7 @@
 // @ts-check
 // A série do Drama curto: o episódio seguinte continua do anterior, com os mesmos rostos, lugares, visual e vozes. O modelo local lê o
 // que já aconteceu e escreve só o que vem depois; quem garante que ninguém muda é o app, que troca as fichas pelas de antes. Puro.
-import { keepSaved } from './director.mjs'
+import { keepSaved, sameAction } from './director.mjs'
 import { shows } from './things.mjs'
 
 /** @typedef {import('./director.mjs').FilmPlan} FilmPlan */
@@ -27,6 +27,13 @@ export function episodeText(before, episode) {
   const moments = before.shots.map(s => `- ${s.beat || s.action}${s.line ? ` (${name(s.line.who)}: ${JSON.stringify(s.line.text)})` : ''}`)
   return `This is episode ${episode.n} of a series. What already happened:\n${episode.past.map((p, i) => `Episode ${episode.n - episode.past.length + i}, ${JSON.stringify(p.title)}: ${p.story}`).join('\n')}\nThe last episode, moment by moment:\n${moments.join('\n')}\nWrite only what happens next. The first shot answers how the last episode ended. Never show or say again what already happened. The story moves to a new problem and ends on a new hook. Use the saved characters and places this episode needs, with their exact names; not all of them have to appear.`
 }
+
+/** O que o episódio novo repete do anterior, dito ao modelo para ele escrever de novo. @param {FilmPlan} plan @param {FilmPlan} before */
+export const retold = (plan, before) =>
+  plan.shots.flatMap((s, i) => {
+    const same = before.shots.find(x => sameAction(x.action, s.action) || (s.line && x.line?.text.toLowerCase() === s.line.text.toLowerCase()))
+    return same ? [`Shot ${i + 1} repeats a moment of the last episode (${JSON.stringify(same.action)}): write what happens after it.`] : []
+  })
 
 /** O roteiro novo com o que não pode mudar de um episódio para o outro. @param {FilmPlan} plan @param {FilmPlan} before @returns {FilmPlan} */
 export function asEpisode(plan, before) {

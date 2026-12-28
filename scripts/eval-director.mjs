@@ -30,7 +30,7 @@ import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
 import { isFight, SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
-import { asEpisode, episodeText, membersOf, nextEpisode } from '../src/engine/series.mjs'
+import { asEpisode, episodeText, membersOf, nextEpisode, retold } from '../src/engine/series.mjs'
 import { STORIES, storySeconds, storyText } from '../src/engine/stories.mjs'
 import { LANGS, setLang } from '../src/i18n.mjs'
 import { REPLY_LANGS } from '../src/engine/agent.mjs'
@@ -187,7 +187,7 @@ try {
   const wanted = arg('--model')
   const brain = pick(wanted ? [brainsFor('director').find(([file]) => file === wanted) ?? [wanted, arg('--type') ?? 'stable_diffusion']] : brainsFor('director'))
   if (!brain?.name) throw new Error('No local text model (brainsFor in src/engine/textmodels.mjs).')
-  /** Roteiro como o app faz: até 3 respostas, com os problemas de volta. @param {{ lang: string, idea: string, seconds: number, format: any, saved?: any[], members?: any[], studio?: any, extra?: string }} b */
+  /** Roteiro como o app faz: até 3 respostas, com os problemas de volta. @param {{ lang: string, idea: string, seconds: number, format: any, saved?: any[], members?: any[], studio?: any, extra?: string, before?: any }} b */
   const planOf = async b => {
     const system = directorSystem({ lang: b.lang, studio: b.studio, fight: isFightIdea(b) })
     const first = () => directorPrompt(b.idea, b.format, b.seconds, b.members ?? b.saved ?? [], b.extra ?? '', isFightIdea(b) ? 'fast' : 'auto')
@@ -200,8 +200,9 @@ try {
       const answer = await ask(brain, system, prompt, scriptTokens(b.seconds))
       answers.push(answer)
       read = readDirector(answer, { seconds: b.seconds, studio: b.studio, fight: isFightIdea(b), ...(tries < 3 ? { spoken: spokenOf(b.lang) } : { lenient: true }) })
-      if (read.plan || read.refused) break
-      prompt = `${first()}\nYour last answer had these problems, fix them: ${read.errors.join(' ')}`
+      const again = read.plan && b.before && tries < 3 ? retold(read.plan, b.before) : []
+      if ((read.plan && !again.length) || read.refused) break
+      prompt = `${first()}\nYour last answer had these problems, fix them: ${[...(read.errors ?? []), ...again].join(' ')}`
     }
     if (read?.plan && b.saved?.length) read = { ...read, plan: keepSaved(read.plan, b.saved) }
     return { read, tries: Math.min(tries, 3), answers }
@@ -216,13 +217,13 @@ try {
       const first = wantStudio === 'series' ? read?.plan : undefined
       if (first) {
         // Como o app: a ideia vazia, com o que já aconteceu no pedido.
-        ;({ read, tries, answers } = await planOf({ ...b, idea: 'The story goes on', members: membersOf(first), extra: episodeText(first, nextEpisode({ plan: first })) }))
+        ;({ read, tries, answers } = await planOf({ ...b, idea: 'The story goes on', members: membersOf(first), before: first, extra: episodeText(first, nextEpisode({ plan: first })) }))
         if (read?.plan) {
           const next = asEpisode(read.plan, first)
-          const again = next.shots.filter((/** @type {any} */ s) => first.shots.some((/** @type {any} */ x) => sameAction(x.action, s.action) || (s.line && x.line?.text.toLowerCase() === s.line.text.toLowerCase())))
+          const again = retold(next, first)
           const back = next.cast.some((/** @type {any} */ c) => first.cast.some((/** @type {any} */ x) => x.name.toLowerCase() === c.name.toLowerCase()))
           console.log(`     1: ${first.title}: ${first.logline}\n     2: ${next.title}: ${next.logline}`)
-          read = again.length || !back ? { errors: [back ? `repeats the episode before: ${again.map((/** @type {any} */ s) => s.action).join(' / ')}` : 'nobody from the episode before'] } : { plan: next }
+          read = again.length || !back ? { errors: [back ? `repeats the episode before: ${again.join(' / ')}` : 'nobody from the episode before'] } : { plan: next }
         }
       }
       const seconds = (Date.now() - t) / 1000
@@ -240,7 +241,7 @@ try {
       // Regras de montagem que sobraram na 3ª resposta (o app aceita o filme assim mesmo).
       const craft = plan ? craftErrors(plan.shots, b.studio ?? 'cinema', plan.cast.length, isFightIdea(b)) : []
       if (craft.length) console.log(`     craft: ${craft.join(' ')}`)
-      plans.push({ ...b, craft, ok: !!plan, tries, seconds, total, sizes, traits, errors: plan ? [] : (read?.errors ?? [read?.refused]), plan, answers })
+      plans.push({ ...b, craft, ok: !!plan, tries, seconds, total, sizes, traits, errors: plan ? [] : (read?.errors ?? [read?.refused]), plan, ...(first ? { first } : {}), answers })
       console.log(`${plan ? 'ok ' : 'FAIL'} ${b.lang.slice(0, 10).padEnd(10)} ${b.seconds}s->${total}s ${tries}x ${seconds.toFixed(1)}s ${plan ? `${plan.genre} cast ${plan.cast.length} (${traits.toFixed(1)}/${TRAITS.length} traits) places ${plan.places.length} [${sizes.join(' ')}]` : (read?.errors ?? [read?.refused]).slice(0, 2).join(' ')}`)
     }
     // O que é de cada studio, para olhar: as falas, onde o produto aparece e quem canta.
