@@ -240,12 +240,14 @@ try {
   // O filme inteiro em palavras: diz o que sai, espera o sim, e volta ao elenco com o visual novo. Um dos vídeos foi pago.
   start({ stage: 'done' })
   const whole = path.join(data, 'films', 'laudo.json')
-  const clips = ['c0.mp4', 'c1.mp4', 'c2.mp4', 'filme.mp4']
+  const clips = ['c0.mp4', 'c1.mp4', 'c2.mp4', 'filme.mp4', 'antes.mp4']
   for (const c of clips) copyFileSync('src/renderer/assets/cue/' + readdirSync('src/renderer/assets/cue').find(f => /\.(webm|mp4)$/.test(f)), path.join(data, 'output', c))
-  writeFileSync(historyFile, JSON.stringify([...clips.map((file, i) => ({ file, kind: 'video', prompt: 'x', seed: 1, steps: 0, cfg: 0, width: 720, height: 1280, duration: 4, model: 'm', seconds: 1, at: 2 + i, ...(i === 0 ? { tool: 'cloud' } : {}) })), ...JSON.parse(readFileSync(historyFile, 'utf8')).filter((/** @type {any} */ e) => !clips.includes(e.file))]))
+  writeFileSync(historyFile, JSON.stringify([...clips.map((file, i) => ({ file, kind: 'video', prompt: 'x', seed: 1, steps: 0, cfg: 0, width: 720, height: 1280, duration: 4, model: 'm', seconds: 1, at: 2 + i, ...(i === 0 || i === 4 ? { tool: 'cloud' } : {}) })), ...JSON.parse(readFileSync(historyFile, 'utf8')).filter((/** @type {any} */ e) => !clips.includes(e.file))]))
   const cut = JSON.parse(readFileSync(whole, 'utf8'))
-  cut.plan.shots[1] = { ...cut.plan.shots[1], take: 2, versions: [{ n: 1, shot: cut.plan.shots[1], frame: pic, clip: null, odd: null }] }
-  writeFileSync(whole, JSON.stringify({ ...cut, frames: [pic, pic, pic], clips: clips.slice(0, 3), film: 'filme.mp4' }))
+  cut.plan.shots[1] = { ...cut.plan.shots[1], take: 3, versions: [{ n: 1, shot: cut.plan.shots[1], frame: 'q1.png', clip: 'antes.mp4', odd: null }, { n: 2, shot: cut.plan.shots[1], frame: 'q1.png', clip: null, odd: null }] }
+  for (const q of ['q1.png', 'q2.png']) copyFileSync(path.join(data, 'output', pic), path.join(data, 'output', q))
+  // Um pedido pago que se perdeu: o filme só fica sabendo se alguém perguntar, e sem isso a mudança ficaria presa.
+  writeFileSync(whole, JSON.stringify({ ...cut, frames: [pic, 'q1.png', 'q2.png'], clips: clips.slice(0, 3), film: 'filme.mp4', orders: [null, null, 'perdido'] }))
   see(true)
   app = await launch()
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
@@ -262,7 +264,7 @@ try {
   await say('deixa todos os planos mais escuros')
   await waitFor('a pergunta', `!!document.querySelector('[data-go=all]')`, 30)
   const question = await lastText()
-  fail(/bem mais escuro/.test(question) && /quadros 3, vídeos 3/.test(question) && /Vídeos pagos entre eles: 1/.test(question) && /continuam no Histórico/.test(question), `A pergunta do filme inteiro: ${question}`)
+  fail(/bem mais escuro/.test(question) && /quadros 3, vídeos 4/.test(question) && /Vídeos pagos entre eles: 2/.test(question) && /continuam no Histórico/.test(question), `A pergunta do filme inteiro: ${question}`)
   // O modelo pôs uma luz que ninguém pediu e não disse: quem conta é o app.
   const told = await js(`document.querySelector('[data-changes]')?.innerText ?? ''`)
   fail(/Visual · Luz: Persiana.* · Lugar: /.test(told), `O que muda, por extenso: ${told}`)
