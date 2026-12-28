@@ -26,7 +26,7 @@ import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } 
 import { nodesToRun, phaseOf, tally } from './engine/progress.mjs'
 import { limitOf } from './engine/licenses.mjs'
 import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_SIZES, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, lighterSwaps, OLD_IMAGE_TEMPLATES, readyTemplate, REAL_SIZES, rightVersions, swapFiles, usedModels } from './engine/image.mjs'
-import { appPrompt, appSpec } from './engine/app.mjs'
+import { appPrompt, appSpec, clipUse } from './engine/app.mjs'
 import { EDIT_MODEL, EDIT_STEPS, EDIT_TEMPLATE } from './engine/edit.mjs'
 import { rangeOf } from './engine/library.mjs'
 import { readPrompt, readSystem, readText } from './engine/lettering.mjs'
@@ -1718,7 +1718,7 @@ createAction(
   const images = {}
   for (const c of spec.controls.filter(x => x.kind === 'image' || x.kind === 'video')) {
     const given = input?.images?.[c.id]
-    if (given?.bytes) images[c.id] = c.kind === 'video' ? await uploadVideo(given.bytes, c.max) : await uploadImage(given.bytes, 'frames_app')
+    if (given?.bytes) images[c.id] = c.kind === 'video' ? await uploadVideo(given.bytes, c) : await uploadImage(given.bytes, 'frames_app')
     else if (given?.name) {
       const reuse = path.basename(String(given.name))
       if (!existsSync(path.join(inputDir, reuse))) throw new Error(c.kind === 'video' ? tr('The input video from that generation is no longer on this computer.') : tr('An input image from that generation is no longer on this computer.'))
@@ -1995,17 +1995,16 @@ const MAX_CLIP = 500
 /**
  * Guarda na pasta de entrada o vídeo de um fluxo pronto (Modo App), direto no disco: por HTTP o motor recusa mais de 100 MB. O motor abre todos os quadros na memória do PC, e o fluxo guarda cópias: o
  * vídeo que ocuparia mais de um sexto dela é recusado antes, com o tempo que cabe.
- * @param {Uint8Array} bytes @param {number} [cut] segundos que o fluxo usa, quando ele corta o começo
+ * @param {Uint8Array} bytes @param {{ max?: number, frames?: number }} use quanto do começo o fluxo abre, quando ele corta
  */
-async function uploadVideo(bytes, cut = Infinity) {
+async function uploadVideo(bytes, use) {
   if (!engine) throw new Error(tr('The engine is not running.'))
   if (!(bytes instanceof Uint8Array) || bytes.length > MAX_CLIP * 2 ** 20) throw new Error(tr('The video is invalid or too large (up to {0} MB).', MAX_CLIP))
   const info = mp4Info(bytes)
   if (!info) throw new Error(tr('Use an MP4 or MOV video.'))
   // MP4 em fragmentos (gravação de tela) não diz quanto dura: só passa no fluxo que corta o começo.
-  const lasts = Math.min(info.seconds || Infinity, cut)
+  const { rate, lasts } = clipUse(info, use)
   if (!Number.isFinite(lasts)) throw new Error(tr('This video does not say how long it is. Convert it to a regular MP4 first.'))
-  const rate = (info.picture && info.frames / info.picture) || 30
   const fits = Math.floor((os.totalmem() / 6 / (info.width * info.height * 12 * rate)) * 10) / 10
   if (lasts > fits) throw new Error(tr("This video does not fit in this PC's memory. At this size, the limit is {0} s.", shown(fits, 1)))
   const name = `frames_video_${Date.now()}_${randomUUID().slice(0, 6)}.mp4`

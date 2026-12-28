@@ -6,12 +6,13 @@ import { importFlow } from '../renderer/flow/import.mjs'
 import { isLink, put, samplerOf, textNode } from './image.mjs'
 import { decodeInBlocks } from './video.mjs'
 import { tr } from '../i18n.mjs'
+import { MOTION_FRAMES } from './motion.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
 
 /**
  * @typedef {{ id: string, kind: 'text' | 'negative' | 'image' | 'video' | 'format' | 'duration' | 'seed', label: string, value: unknown,
- *   node?: string, field?: string, min?: number, max?: number, note?: string }} Control
+ *   node?: string, field?: string, min?: number, max?: number, frames?: number, note?: string }} Control frames: quantos quadros do vídeo o fluxo abre, em qualquer ritmo
  * @typedef {{ prompt: Prompt, controls: Control[], output: 'image' | 'video' | 'audio' | 'other', size: [number, number] | null,
  *   fps: number, frameStep: number, unsupported: string | null, motion?: boolean }} AppSpec motion: o pedido sai do motion.mjs
  */
@@ -102,7 +103,7 @@ export function appSpec(template, objectInfo) {
     controls.push(
       { id: 'text', kind: 'text', label: tr('Description'), value: '', note: tr('Say who is in the photo and where the scene happens: an old man in a raincoat, on a pier') },
       { id: `image:${photo}`, kind: 'image', label: tr('Who moves'), value: '', note: tr('Whole body in the picture, like in the video.') },
-      { id: `video:${clips[0][0]}`, kind: 'video', label: tr('Video with the movement'), value: '', max: 3.4, note: tr('One person, no cuts. The first 81 frames are copied: about 3 seconds of most videos.') },
+      { id: `video:${clips[0][0]}`, kind: 'video', label: tr('Video with the movement'), value: '', frames: MOTION_FRAMES, note: tr('One person, no cuts. The first 81 frames are copied: about 3 seconds of most videos.') },
       { id: 'seed', kind: 'seed', label: tr('Seed'), value: null },
     )
     return { ...base, unsupported: null, motion: true }
@@ -253,4 +254,13 @@ export function appPrompt(spec, v) {
     if (/^wan/i.test(String(vae?.inputs.vae_name ?? ''))) decodeInBlocks(node)
   }
   return { prompt, seed, size, seconds }
+}
+
+/**
+ * O ritmo de um vídeo enviado e quantos segundos dele o fluxo abre na memória. Infinity: o arquivo não diz quanto dura, e o fluxo o usa inteiro.
+ * @param {{ seconds: number, frames: number, picture: number }} info @param {{ max?: number, frames?: number }} use o controle do vídeo
+ */
+export function clipUse(info, use) {
+  const rate = (info.picture && info.frames / info.picture) || 30
+  return { rate, lasts: Math.min(info.seconds || Infinity, use.max ?? Infinity, (use.frames ?? Infinity) / rate) }
 }

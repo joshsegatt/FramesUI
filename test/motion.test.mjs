@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { appSpec } from '../src/engine/app.mjs'
-import { MOTION_TEMPLATE, motionPrompt } from '../src/engine/motion.mjs'
+import { appSpec, clipUse } from '../src/engine/app.mjs'
+import { MOTION_FRAMES, MOTION_TEMPLATE, motionPrompt } from '../src/engine/motion.mjs'
 
 const read = (/** @type {string} */ f) => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8'))
 const build = (/** @type {any} */ p) => motionPrompt(read(`comfy/${MOTION_TEMPLATE}.json`), read('catalog.json'), { image: 'foto.png', video: 'danca.mp4', frames: 200, rate: 25, text: 'an old man on a pier', seed: 5, ...p })
@@ -34,6 +34,13 @@ test('copiar o movimento abre no modo simples: descrição, quem se move, o víd
   const spec = appSpec(read(`comfy/${MOTION_TEMPLATE}.json`), read('catalog.json'))
   assert.equal(spec.unsupported, null)
   assert.deepEqual(spec.controls.map(c => c.id.replace(/:.*/, '')), ['text', 'image', 'video', 'seed'])
+  // A conta da memória usa os mesmos quadros do pedido: um vídeo de 60 por segundo abre 1,35 s, e não 3,4.
+  const use = spec.controls[2]
+  assert.equal(use.frames, MOTION_FRAMES)
+  assert.deepEqual(clipUse({ seconds: 10, frames: 600, picture: 10 }, use), { rate: 60, lasts: 1.35 })
+  assert.equal(clipUse({ seconds: 10, frames: 150, picture: 10 }, use).lasts, 5.4)
+  assert.equal(clipUse({ seconds: 2, frames: 60, picture: 2 }, use).lasts, 2)
+  assert.equal(clipUse({ seconds: 0, frames: 0, picture: 0 }, {}).lasts, Infinity)
 })
 
 test('o Wan Animate 2 completo, que pede outros passos, continua nos nós', () => {
