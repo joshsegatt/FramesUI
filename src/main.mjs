@@ -42,6 +42,7 @@ import { memoryArgs, simulatedCard, memoryMode, startEngine, sitePackages } from
 import { librariesStale, noteLibraries, readExtensions, restoreLibraries, startWithExtensions } from './engine/extensions.mjs'
 import { getLang, inEnglish, LANGS, matchLang, num as shown, setLang, tr, trn } from './i18n.mjs'
 import { mp4Info } from './engine/mp4.mjs'
+import { MOTION_TEMPLATE, motionPrompt } from './engine/motion.mjs'
 import { readSet, TEMPO_KEYS } from './engine/set.mjs'
 import { foreignStory, storyPrompt, storySystem, withStory } from './engine/filmchat.mjs'
 import { anyObject, bool, bytes, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
@@ -1663,9 +1664,22 @@ action('frames:app-spec', { name: 'app.spec', description: 'The simple controls 
     missing: missing.map(m => m.name),
     note: limitOf(asRuns(t).models.map(m => m.name))?.text ?? null,
     // Só o que a tela precisa de cada controle (nó e campo ficam aqui).
-    controls: spec.controls.map(c => ({ id: c.id, kind: c.kind, label: c.label, value: c.value, min: c.min, max: c.max })),
+    controls: spec.controls.map(c => ({ id: c.id, kind: c.kind, label: c.label, value: c.value, min: c.min, max: c.max, note: c.note })),
   }
 })
+
+/**
+ * A pessoa da foto com o movimento do vídeo (motion.mjs). O vídeo diz se a cena é em pé ou deitada, e o ritmo.
+ * @param {any} template @param {Record<string, string>} images @param {string} text @param {unknown} given a seed pedida
+ */
+async function copyMotion(template, images, text, given) {
+  const at = (/** @type {string} */ kind) => images[Object.keys(images).find(id => id.startsWith(kind)) ?? '']
+  const film = mp4Info(readFileSync(path.join(inputDir, at('video:'))))
+  if (!film?.frames || !film.picture) throw new Error(tr('This video does not say how long it is. Convert it to a regular MP4 first.'))
+  const seed = seedOf(given)
+  const { prompt, width, height, seconds } = motionPrompt(template, await knownNodes(), { image: at('image:'), video: at('video:'), wide: film.width > film.height, frames: film.frames, rate: film.frames / film.picture, text, seed })
+  return { prompt, seed, size: /** @type {[number, number]} */ ([width, height]), seconds: Math.round(seconds * 10) / 10 }
+}
 
 createAction(
   'frames:run-app',
@@ -1716,7 +1730,7 @@ createAction(
   const sent = await english(text, t.name)
   const negative = String(input?.negative ?? '').slice(0, 5000)
   const styled = withStyle(input)
-  const { prompt, seed, size, seconds: duration } = appPrompt(spec, {
+  const { prompt, seed, size, seconds: duration } = t.name === MOTION_TEMPLATE ? await copyMotion(readTemplate(t.name), images, styled(sent), input?.seed) : appPrompt(spec, {
     text: styled(sent),
     // A lista que veio com o fluxo foi ajustada para o modelo: vai como está.
     negative: spec.controls.some(c => c.kind === 'negative' && c.value === negative) ? negative : await english(negative, t.name, { foreign: sent !== text }),

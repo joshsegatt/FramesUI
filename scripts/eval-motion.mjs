@@ -4,6 +4,7 @@
 // .verify/eval-motion/<rodada>, o vídeo de origem ao lado de cada cópia: os mesmos gestos na mesma hora; a pessoa e a roupa da foto, e não
 // as do vídeo; corpo inteiro sem braço ou mão a mais. O tempo e a memória saem no registro.
 // Metas para entrar: 80% com o movimento certo e 80% com a pessoa certa. Abaixo de 60% numa delas, fica fora.
+// Cada cópia sai com o texto que o app manda (curto: quem e onde) e com o do fluxo pronto (completo: também o que se faz no vídeo).
 // Uso: npm run eval:motion [-- --n 4] [--seeds 2]. Precisa do app fechado, do Klein, do Wan 2.2 5B e dos arquivos do Wan Animate 2 (25 GB, em
 // Modelos, pelo fluxo pronto "Wan Animate 2").
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -67,12 +68,13 @@ try {
     at[`${c.name}-video`] = (await make(videoPrompt(film, info, { prompt: `The person ${c.move}. The whole body stays in the picture. The camera does not move.`, format: '9:16', quality: 'full', seconds: 4, seed: 6200 + i, image: at[`${c.name}-from`] }).prompt, `${c.name}-video.mp4`)).file
   for (const [i, c] of cases.entries()) {
     const files = []
-    for (let k = 1; k <= arg('--seeds', 2); k++) {
-      const { prompt } = motionPrompt(copy, info, { image: at[`${c.name}-who`], video: at[`${c.name}-video`], frames: MOTION_FRAMES, who: c.who, place: c.place, movement: `A person ${c.move}.`, seed: 6300 + i * 10 + k })
-      const to = `${c.name}-s${k}.mp4`
+    for (let k = 1; k <= arg('--seeds', 2); k++) for (const mode of ['curto', 'completo']) {
+      const words = mode === 'curto' ? { text: `${c.who}, in ${c.place}` } : { text: `Character appearance description: ${c.who}\nBackground description: ${c.place}`, movement: `A person ${c.move}.` }
+      const { prompt } = motionPrompt(copy, info, { image: at[`${c.name}-who`], video: at[`${c.name}-video`], frames: MOTION_FRAMES, rate: 24, ...words, seed: 6300 + i * 10 + k })
+      const to = `${c.name}-s${k}-${mode}.mp4`
       const { seconds } = await make(prompt, to)
       files.push(to)
-      rows.push({ ...c, seed: k, file: to, seconds })
+      rows.push({ ...c, seed: k, mode, file: to, seconds })
     }
     page.push(`<h3>${c.name}: ${c.move}</h3><div><img src="${c.name}-who.png">${[`${c.name}-video.mp4`, ...files].map(f => `<figure><video src="${f}" muted loop controls></video><figcaption>${f}</figcaption></figure>`).join('')}</div>`)
   }

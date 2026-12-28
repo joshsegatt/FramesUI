@@ -28,6 +28,7 @@
     "verify:switch": "vite build && node scripts/verify-switch.mjs",
     "verify:upgrade": "vite build && node scripts/verify-upgrade.mjs",
     "verify:sleep": "vite build && node scripts/verify-sleep.mjs",
+    "verify:motion": "node scripts/verify-motion.mjs",
     "verify:mcp": "vite build && node scripts/verify-mcp.mjs",
     "verify:cli": "vite build && node scripts/verify-cli.mjs",
     "cli": "node src/cli/main.mjs",
