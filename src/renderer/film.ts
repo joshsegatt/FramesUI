@@ -528,8 +528,11 @@ export function serveAgents(deps: Pick<FilmDeps, 'history' | 'enqueue' | 'leave'
     void reply({ ask })
     let error = ''
     try {
-      if (!(await loadFilm(id))) return void (error = 'gone')
+      const now = await loadFilm(id)
+      if (!now) return void (error = 'gone')
       if ([...work.making].some(k => k.startsWith(`${id}:`))) return void (error = 'busy')
+      // Um vídeo pago a caminho foi pedido com o quadro de agora: redesenhado, o vídeo que chega seria o do outro.
+      if (now.orders?.some(o => !!o)) return void (error = 'paid')
       let made = 0
       const run = filmRunner({
         ...deps,

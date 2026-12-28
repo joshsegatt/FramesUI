@@ -39,7 +39,7 @@ If nobody answers the card in 2 minutes, the request is not allowed. Settings th
 
 Ask for a film the way you would ask a screenwriter, for example *write a 20 second film about a lighthouse keeper with FramesUI*. The agent reads the rules of the Studio, writes the characters, the places and each shot, and sends the script to FramesUI. A script with a problem is not saved: the agent gets the list of what to fix.
 
-The film then shows in the **Studio**. The agent can then draw it, one step at a time: first the cast (a sheet for each character and place), then the storyboard (the first picture of each shot). The FramesUI window does the work, the same way as when you click the button, even when it is minimized: each picture is checked, and the agent sees the warnings and can ask for one picture again. One film at a time, and not while you are making the same film.
+The film then shows in the **Studio**. The agent can then draw it, one step at a time: first the cast (a sheet for each character and place), then the storyboard (the first picture of each shot). The FramesUI window does the work, the same way as when you click the button, even when it is minimized: each picture is checked, and the agent sees the warnings and can ask for one picture again. One film at a time, and not while you are making the same film or a paid video of it is on its way.
 
 Open the film to see it, change it or carry on. The videos and the final cut start only from the window, so an agent never uses a paid model, and it cannot delete a film. **Cinema**, **Anime** and **Short drama** work this way; **Ad** and **Music clip** start from your photo or song, so they start in the window.
 

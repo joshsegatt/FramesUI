@@ -26,6 +26,7 @@ const ANSWER_MS = 20_000
 const WHY = {
   gone: 'The film was deleted.',
   busy: 'This film is already being made in the window. Wait and call film_state.',
+  paid: 'A video the person paid for is on its way, made from the pictures of now. Wait for it: film_state shows it when it arrives.',
   stopped: 'The person stopped it.',
   reloaded: 'The FramesUI window was reloaded.',
 }

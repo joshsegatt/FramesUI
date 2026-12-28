@@ -75,7 +75,7 @@ test('o pedido de um agente: a janela faz a etapa, grava antes de responder e nÃ
       cancel: async () => {},
     } },
   })
-  const { serveAgents } = await import(pathToFileURL(path.join(dir, 'film.mjs')).href)
+  const { serveAgents, putFilm } = await import(pathToFileURL(path.join(dir, 'film.mjs')).href)
   serveAgents({ history: () => [], enqueue: () => {}, leave: () => {}, onResults: () => {} })
   assert.deepEqual(log.splice(0), [{}], 'abrir diz que nada continua')
   await ask({ ask: 'x', id: 'sumiu', step: 'cast' })
@@ -90,6 +90,13 @@ test('o pedido de um agente: a janela faz a etapa, grava antes de responder e nÃ
   await first
   hold = false
   assert.deepEqual(log.splice(0).filter(r => r.ask !== '2').slice(-2), [['save', 1], { ask: '1', done: true, error: '' }])
+
+  // VÃ­deo pago a caminho: nada Ã© redesenhado.
+  putFilm(film({ id: 'pago', orders: ['o1', null] }))
+  log.length = 0
+  await ask({ ask: 'p', id: 'pago', step: 'storyboard' })
+  assert.deepEqual(log.filter(r => r.ask === 'p').at(-1), { ask: 'p', done: true, error: 'paid' })
+  assert.ok(!log.some(r => r.made))
 
   // Uma folha falha: a outra fica, e o erro chega.
   fail = true
