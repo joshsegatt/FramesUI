@@ -50,6 +50,7 @@ import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { CAROUSEL_VIDEO } from './engine/carousel.mjs'
 import { changePrompt, changeSystem, readChange } from './engine/filmchange.mjs'
 import { filmHost } from './engine/filmhost.mjs'
+import { showsFace } from './engine/person.mjs'
 import { personHost } from './engine/personhost.mjs'
 import { checkSensePrompt, checkSenseSystem, readSense, readSenseCheck, sensePrompt, senseSystem } from './engine/sense.mjs'
 import { findThing } from './engine/things.mjs'
@@ -2679,6 +2680,10 @@ createAction(
         refs.push({ image: `${e.file} [output]`, width: e.width, height: e.height, kind: /** @type {'style' | 'character'} */ (id === shot.place ? 'style' : 'character'), ...(crop ? { crop } : {}) })
       }
       const withSheets = shot.cast.some(id => sheets[id])
+      // A folha sozinha perdia o rosto da pessoa da foto no plano fechado: a cabeça entra logo depois dela, no lugar da imagem do lugar, que vai escrito.
+      const face = !last && withSheets && showsFace(plan, shot) ? plan.cast.find(c => c.id === shot.cast[0])?.photo : undefined
+      const head = face ? photoRef(face, true) : null
+      if (head?.crop) refs.splice(1, refs.length, head)
       // O produto vem antes do lugar: com dois personagens não sobra espaço (3 referências), e quem sai é o lugar, que vai escrito.
       const photo = shot.product && input?.product ? productPhoto(input.product) : null
       if (photo) refs.splice(refs.filter(r => r.kind === 'character').length, 0, { ...photo, kind: /** @type {'product'} */ ('product') })

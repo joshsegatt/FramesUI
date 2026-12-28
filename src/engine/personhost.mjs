@@ -1,14 +1,14 @@
 // @ts-check
 // A foto de uma pessoa como personagem (person.mjs), o lado do app: guardar a foto na pasta de entrada do motor, só com a autorização de quem
 // aparece nela, e ler como a pessoa é. A foto fica neste PC.
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { tr } from '../i18n.mjs'
 import { anyObject, bool, bytes, obj } from './actions.mjs'
 import { EYES } from './agent.mjs'
 import { imageSize } from './batch.mjs'
 import { PERSON_PREFIX, personPhoto } from './director.mjs'
-import { personPrompt, personSystem, readPerson } from './person.mjs'
+import { HEAD_PROMPT, headIn, headSystem, personPrompt, personSystem, readHead, readPerson, withHead } from './person.mjs'
 
 /**
  * Registra a ação e devolve a leitura da foto para a folha do personagem.
@@ -47,9 +47,14 @@ export function personHost({ inputDir, boot, agentBrain, askBrain, track, upload
           const read = readPerson(await askBrain(eyes, personSystem, personPrompt({ look: String(member?.look ?? '').slice(0, 400) }), { images: [{ file, folder: 'input', mp: 1 }], max: 400, job }))
           if (read?.people !== undefined) throw new Error(read.people ? tr('Use a photo with only one person.') : tr('No person was found in this photo.'))
           if (!read) continue
+          const size = imageSize(readFileSync(path.join(inputDir, path.basename(file))))
+          const head = size && readHead(await askBrain(eyes, headSystem, HEAD_PROMPT, { images: [{ file, folder: 'input', mp: 1 }], max: 80, job }), size)
+          if (!head) continue
+          const photo = withHead(path.basename(file), head)
+          renameSync(path.join(inputDir, path.basename(file)), path.join(inputDir, photo))
           writeLog(`Director: a photo became a character in ${tries} tries (${eyes.label}).`)
           kept = true
-          return { photo: file, look: read.look, traits: read.traits }
+          return { photo, look: read.look, traits: read.traits }
         }
         throw new Error(tr('The photo could not be read. Try another one, with the face clearly visible.'))
       } catch (err) {
@@ -63,11 +68,12 @@ export function personHost({ inputDir, boot, agentBrain, askBrain, track, upload
     },
   )
 
-  /** A foto de um personagem como referência da folha. @param {string} name */
-  return function photoRef(name) {
+  /** A foto de um personagem como referência: inteira na folha, só a cabeça (head) num quadro do filme. @param {string} name @param {boolean} [head] */
+  return function photoRef(name, head = false) {
     const at = path.join(inputDir, path.basename(name))
     const size = personPhoto(name) && existsSync(at) ? imageSize(readFileSync(at)) : null
     if (!size) throw new Error(tr('The photo of this character is no longer on this computer. Choose it again.'))
-    return { image: name, ...size, kind: /** @type {const} */ ('character') }
+    const crop = head ? headIn(name, size) : null
+    return { image: name, ...size, kind: /** @type {const} */ ('character'), ...(crop ? { crop } : {}) }
   }
 }

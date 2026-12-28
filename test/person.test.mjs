@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { castText, keepSaved, personPhoto, readDirector, readElement } from '../src/engine/director.mjs'
-import { personPrompt, readHead, readPerson } from '../src/engine/person.mjs'
+import { headIn, personPrompt, readHead, readPerson, showsFace, withHead } from '../src/engine/person.mjs'
 
 const SEEN = { people: 1, look: 'a retired pilot in his sixties', face: 'square face, gray beard', skin: 'light olive skin', eyes: 'dark brown almond eyes', hair: 'short gray hair', body: 'average build' }
 const PHOTO = 'frames_pessoa_1766900000000_a1b2c3.jpg'
@@ -44,4 +44,18 @@ test('a cabeça sai da foto sem a roupa, e caixa que não serve é recusada', ()
   const edge = /** @type {any} */ (readHead('[0, 0, 1000, 700]', photo))
   assert.deepEqual([edge.x, edge.y, edge.width], [0, 0, 1000])
   for (const bad of ['', undefined, '{"head": null}', '[700, 100, 300, 400]', '[0, 0, 20, 20]', '[0, 0, 1200, 900]', '[0, 400, 1000, 500]']) assert.equal(readHead(bad, photo), null, String(bad))
+})
+
+test('a cabeça vai no nome da foto, que continua sendo uma foto autorizada, e só vale dentro dela', () => {
+  const head = { x: 252, y: 105, width: 496, height: 441 }
+  const named = withHead(PHOTO, head)
+  assert.ok(personPhoto(named) && named !== PHOTO)
+  assert.deepEqual(headIn(named, { width: 1000, height: 1500 }), head)
+  assert.equal(headIn(named, { width: 700, height: 1500 }), null, 'outra imagem com o mesmo nome')
+  assert.equal(headIn(PHOTO, { width: 1000, height: 1500 }), null)
+})
+
+test('a cabeça entra só onde foi medida: uma pessoa, plano médio ou fechado, fora do Anime', () => {
+  const at = (/** @type {any} */ s, studio = 'drama') => showsFace(/** @type {any} */ ({ studio }), /** @type {any} */ ({ size: 'close', cast: ['c1'], ...s }))
+  assert.deepEqual([at({}), at({ size: 'medium' }), at({ size: 'wide' }), at({ cast: ['c1', 'c2'] }), at({ cast: [] }), at({}, 'anime')], [true, true, false, false, false, false])
 })

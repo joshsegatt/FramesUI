@@ -1,6 +1,6 @@
 // Prova da foto de uma pessoa como personagem (PersonPhoto.tsx, personhost.mjs), no app real e sem placa: motor de mentira (fake-home.mjs),
 // que desenha e responde como o modelo que vê. Sem a autorização nada entra, nem pela tela nem pelo canal; a foto recusada não fica guardada;
-// a usada muda a ficha, tira a folha de antes, vai como referência na folha nova e fica gravada no filme; tirar volta ao personagem inventado; e
+// a usada muda a ficha, tira a folha de antes, vai como referência na folha nova e, só a cabeça, no quadro dela, e fica gravada no filme; tirar volta ao personagem inventado; e
 // os 8 idiomas na janela mínima. Uso: npm run verify:person.
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -23,7 +23,7 @@ const catalog = JSON.parse(readFileSync(catalogFile, 'utf8'))
 catalog.CLIPLoader.input.required.clip_name = [[EYES[0][0]]]
 writeFileSync(catalogFile, JSON.stringify(catalog))
 const SEEN = { people: 1, look: 'a tired diver in her sixties', face: 'long face, thin lips', skin: 'light olive skin', eyes: 'gray round eyes', hair: 'short white hair', body: 'slim build' }
-const answer = (/** @type {object} */ say) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([{ has: 'You are the casting director of a film', say: JSON.stringify(say) }]))
+const answer = (/** @type {object} */ say) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([{ has: 'You are the casting director of a film', say: JSON.stringify(say) }, { has: 'You find the head of the person', say: '{"head": [300, 100, 700, 500]}' }]))
 const inputs = () => readdirSync(path.join(data, 'input')).filter(f => f.startsWith('frames_pessoa'))
 const photo = path.resolve('src/renderer/assets/styles/editorial.jpg')
 const pic = 'smoke_0.jpg'
@@ -109,6 +109,14 @@ try {
   const history = JSON.parse(readFileSync(path.join(data, 'frames-history.json'), 'utf8'))
   const graphs = history.filter((/** @type {any} */ e) => e.director === 'foto').map((/** @type {any} */ e) => [e.prompt.includes('reference sheet'), JSON.stringify(e.graph).includes(name)])
   fail(graphs.length === 2 && graphs.every((/** @type {boolean[]} */ [sheet, has]) => sheet === has), `A foto nos pedidos: ${JSON.stringify(graphs)}`)
+
+  // No quadro, a folha e só a cabeça da foto; o lugar vai escrito.
+  await js(`window.api.films().then(l => { const d = l.find(f => f.id === 'foto'); return window.api.directorStill('q' + Date.now(), { film: 'foto', plan: d.plan, format: '9:16', shot: 0, sheets: { c1: ${JSON.stringify(pic)}, p1: ${JSON.stringify(pic)} }, seed: 3 }) })`)
+  const nodes = /** @type {any[]} */ (Object.values(JSON.parse(readFileSync(path.join(data, 'frames-history.json'), 'utf8')).find((/** @type {any} */ e) => e.director === 'foto' && e.shot !== undefined).graph))
+  const loads = nodes.filter(x => x.class_type === 'LoadImage').map(x => x.inputs.image)
+  const crop = nodes.find(x => /Crop$/.test(x.class_type))?.inputs
+  const at = /_rosto-(\d+)-(\d+)-(\d+)-(\d+)\./.exec(name)?.slice(1).map(Number)
+  fail(loads.length === 2 && loads[1] === name && at && [crop?.x, crop?.y, crop?.width, crop?.height].join() === at.join(), `O rosto no quadro: ${JSON.stringify({ loads, crop, name })}`)
 
   await click('Tirar a foto')
   await waitFor('sem a foto', `window.api.films().then(l => !('photo' in l.find(f => f.id === 'foto').plan.cast[0]))`, 10)

@@ -186,6 +186,8 @@ Click a character, then **Use a photo**, to make that character look like a real
 3. Click **Use this photo**. The text model that sees images fills in who the character is, the face, skin, eyes, hair and body. The clothes stay the ones in the script.
 4. Click **Make**, or **Make the cast**, to draw the sheet from the photo.
 
+Medium shots and close-ups with only this person also use the face in the photo, so they look more like the person. **Anime** uses the sheet alone.
+
 Choose a photo that fits the story: the actions in the script do not change with it. **Remove the photo** stops using it and keeps the text, so edit the profile if you want someone else.
 
 The photo stays on your computer, in the input folder of your [data folder](/guide/data), also after you remove it from the character, because another film or element may use it. It goes into a backup, like the rest of your films. A shot filmed by a [paid model](/guide/paid-models) sends its first frame, and for some models the character sheet, which show the person as drawn.

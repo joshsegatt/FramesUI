@@ -64,3 +64,20 @@ export function readHead(answer, { width, height }) {
   const y = Math.max(0, Math.round(y1 * height - h * 0.1))
   return { x, y, width: Math.min(width, Math.round(x2 * width + w * 0.12)) - x, height: Math.min(height, Math.round(y2 * height - h * 0.12)) - y }
 }
+
+/**
+ * O nome da foto guarda onde está a cabeça: assim o recorte vai junto para o filme, o elemento e o backup. @param {string} name @param {import('./reference.mjs').Crop} head
+ */
+export const withHead = (name, head) => name.replace(/(\.\w+)$/, `_rosto-${head.x}-${head.y}-${head.width}-${head.height}$1`)
+/** @param {string} name @param {{ width: number, height: number }} photo @returns {import('./reference.mjs').Crop | null} */
+export function headIn(name, photo) {
+  const at = /_rosto-(\d+)-(\d+)-(\d+)-(\d+)\.\w+$/.exec(name)?.slice(1).map(Number)
+  if (!at) return null
+  const [x, y, width, height] = at
+  return width && height && x + width <= photo.width && y + height <= photo.height ? { x, y, width, height } : null
+}
+/**
+ * O plano em que a cabeça da foto entra ao lado da folha: uma pessoa só, em plano médio ou fechado, como no eval:person. No Anime ela
+ * puxaria o desenho para a fotografia. @param {import('./director.mjs').FilmPlan} plan @param {import('./director.mjs').Shot} shot
+ */
+export const showsFace = (plan, shot) => plan.studio !== 'anime' && shot.cast.length === 1 && (shot.size === 'medium' || shot.size === 'close')
