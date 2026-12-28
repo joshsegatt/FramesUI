@@ -8,7 +8,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { options, runGraph } from '../src/engine/client.mjs'
-import { castText, filmSize, frameText, placeCrop, placeText, SHEET_SIZE, sidesText, stillPrompt } from '../src/engine/director.mjs'
+import { castText, filmSize, frameText, leftToRight, placeCrop, placeText, SHEET_SIZE, sidesText, stillPrompt } from '../src/engine/director.mjs'
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
@@ -61,11 +61,14 @@ try {
         const said = sidesText(plan, shot)
         if (!said || !now.includes(said)) throw new Error(`No side in shot ${i + 1} of pair ${n}.`)
         const crop = placeCrop(plan, i, place)
-        const refs = [...shot.cast.map((/** @type {string} */ id) => sheets[two.indexOf(id)]), { ...place, ...(crop ? { crop } : {}) }]
+        const refs = (/** @type {string[]} */ ids) => [...ids.map(id => sheets[two.indexOf(id)]), { ...place, ...(crop ? { crop } : {}) }]
+        // Como era: as folhas e as fichas na ordem do plano, sem a frase do lado.
+        const old = shot.cast.length === 2 ? { ...plan, cast: shot.cast.map((/** @type {string} */ id) => cast[two.indexOf(id)]) } : plan
+        const before = frameText(old, shot, true).replace(`${sidesText(old, shot)} `, '')
         const files = []
-        for (const [variant, text] of [['before', now.replace(`${said} `, '')], ['now', now]]) {
+        for (const [variant, text, ids] of /** @type {[string, string, string[]][]} */ ([['before', before, shot.cast], ['now', now, leftToRight(plan, shot)]])) {
           const to = `${n}-s${k + 1}-${shot.size}${i + 1}-${variant}.png`
-          await draw(stillPrompt({ text, encoder, seed: 7100 + n * 100 + k * 10 + i, width, height, refs }), to)
+          await draw(stillPrompt({ text, encoder, seed: 7100 + n * 100 + k * 10 + i, width, height, refs: refs(ids) }), to)
           files.push(to)
         }
         rows.push({ pair: n, seed: k + 1, shot: i + 1, size: shot.size, said, files })

@@ -1,7 +1,7 @@
 // O que sai junto com o filme pronto: o desenho das legendas, escolhido vendo no quadro do filme, o arquivo de legendas (.srt) e a capa.
 import { useEffect, useRef, useState } from 'react'
 import { ArrowsOutSimpleIcon, ClosedCaptioningIcon, ImageIcon } from '@phosphor-icons/react'
-import { captionChunks, coverShot } from '../engine/montage.mjs'
+import { captionChunks, coverShot, wordsIn } from '../engine/montage.mjs'
 import { msg, num, tr } from '../i18n.mjs'
 import { drawCaption } from './captions'
 import { CJK } from './carousel/layout'
@@ -10,7 +10,7 @@ import type { CaptionStyle, Entry, FilmDoc } from './frames.d.ts'
 import { message } from './message'
 import { Picker } from './StudioKit'
 
-const STYLES: Record<CaptionStyle, string> = { outline: msg('Outline'), box: msg('Dark box'), yellow: msg('Yellow') }
+const STYLES: Record<CaptionStyle, string> = { outline: msg('Outline'), box: msg('Dark box'), yellow: msg('Yellow'), word: msg('Word by word') }
 
 /** A faixa do quadro onde a legenda fica, com ela desenhada como sai no filme. */
 function CaptionSample({ style, picture, words, tall }: { style: CaptionStyle; picture?: string; words: string; tall: boolean }) {
@@ -24,13 +24,18 @@ function CaptionSample({ style, picture, words, tall }: { style: CaptionStyle; p
       const { width, height } = g.canvas
       const h = Math.round(width * (tall ? 16 / 9 : 9 / 16))
       const text = new OffscreenCanvas(width, h)
-      drawCaption(text.getContext('2d')!, captionChunks(words)[0] ?? words, width, h, style)
+      const line = captionChunks(words)[0] ?? words
+      drawCaption(text.getContext('2d')!, line, width, h, style)
       g.fillStyle = '#26262b'
       g.fillRect(0, 0, width, height)
       g.save()
       g.translate(0, Math.max(height - h, Math.round(height / 2 - h * (tall ? 0.74 : 0.86))))
       if (img) cover(g, img, width, h)
       g.drawImage(text, 0, 0)
+      if (style === 'word') {
+        drawCaption(text.getContext('2d')!, line, width, h, style, Math.min(1, wordsIn(line).words.length - 1))
+        g.drawImage(text, 0, 0)
+      }
       g.restore()
     })()
     return () => {
