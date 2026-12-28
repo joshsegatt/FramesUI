@@ -269,7 +269,7 @@ try {
     await js(`document.querySelector('.studio-back')?.click()`)
     await waitFor('filme da prova', `!!document.querySelector('.studio-project')`, 20)
     await click('.studio-project')
-    await waitFor('filme pronto com os dois botões', `document.querySelectorAll('.film-files .btn').length === 2 && document.querySelectorAll('.caption-styles canvas').length === 3`, 15)
+    await waitFor('filme pronto com os três botões', `document.querySelectorAll('.film-files .btn').length === 3 && document.querySelectorAll('.caption-styles canvas').length === 3`, 15)
     await sleep(500)
     const looks = [await ink('.caption-styles button:nth-child(1) canvas'), await ink('.caption-styles button:nth-child(2) canvas'), await ink('.caption-styles button:nth-child(3) canvas')]
     here(new Set(looks).size === 3, 'os três desenhos de legenda deveriam ser diferentes')

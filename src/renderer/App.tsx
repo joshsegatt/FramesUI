@@ -1,20 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import analogico from './assets/styles/analogico.jpg'
-import anime from './assets/styles/anime.jpg'
-import cinema from './assets/styles/cinema.jpg'
-import editorial from './assets/styles/editorial.jpg'
-import mono from './assets/styles/mono.jpg'
-import produto from './assets/styles/produto.jpg'
 import { FlowEditor } from './flow/FlowEditor'
 import { Carousel } from './Carousel'
 import { Director } from './Director'
 import { enterStudio, openFilm, serveAgents } from './film'
 import { Editor, grayToAlpha, paintPng, type SelectWhat, type Stroke } from './Editor'
-import { Mark3D } from './Mark3D'
 import { NavIcon, type NavIconName } from './NavIcon'
 import { Icon, icons } from './icons'
+import { OLD_STYLES, STYLES } from './imagestyles'
+import { pageTransition, transition, useNarrow } from './screen'
+import { Lineup, Running } from './StageParts'
+import { thumbNames } from './thumbnames'
+import { useTrash } from './trash'
 import { message } from './message'
-import { AppPanel, EditPanel, fill, FORMATS, Get, SeedField, VIDEO_FORMATS, VideoPanel } from './Panels'
+import { AppPanel, EditPanel, fill, FORMATS, ModelField, RefsField, SeedField, VIDEO_FORMATS, VideoPanel } from './Panels'
 import { TABS, TopBar, type View } from './TopBar'
 import { VIDEO_TEMPLATE, VideoGate } from './VideoGate'
 import { Batch } from './Batch'
@@ -26,11 +24,11 @@ import { Extensions } from './Extensions'
 import { Models } from './Models'
 import { useFromTop } from './scroll'
 import { asPng } from './photo'
-import { type DeleteMany, facts, Gallery, inputSrc, modelLabel, shapeOf, src, Thumb } from './Gallery'
+import { facts, Gallery, inputSrc, modelLabel, shapeOf, src, Thumb } from './Gallery'
 import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
-import { awayFrom, backTo, NO_AWAY, newRun, onRunEvent, runState, STAGES, type Away, type Run } from './queue'
+import { awayFrom, backTo, NO_AWAY, newRun, onRunEvent, runState, type Away, type Run } from './queue'
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
-import { cellOf, installedModels, liveRivals, MAX_COMPARE, sharedSeed, toggleRival, TPL, type Slot } from './compare'
+import { installedModels, liveRivals, MAX_COMPARE, sharedSeed, toggleRival, TPL, type Slot } from './compare'
 import { Compare, UpscaleButton, Wipe, type Upscaler } from './Upscale'
 import { getLang, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { canImprove, savedEnhance } from '../engine/enhance.mjs'
@@ -58,31 +56,6 @@ import { FileButton } from './FileButton'
 import { Loras } from './Loras'
 import type { AppInfo, AppRequest, Backdrop, BatchView, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, GuideFiles, GuideSource, Light, LightFrom, LoraPick, ImageModel, InstallStep, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
-
-
-// key fica como nasceu, em português: está guardada no histórico de cada resultado.
-// Atalhos de estilo: acrescentam termos ao prompt na hora de gerar. As imagens foram geradas pelo motor (assets/styles/origem.json).
-const STYLES = [
-  { key: 'Editorial', label: msg('Editorial'), hint: msg('Soft directional light, medium format'), img: editorial, add: 'editorial fashion photography, soft directional light, medium format, natural skin texture', example: 'portrait of a woman with short platinum hair and freckles against an olive green wall' },
-  { key: 'Cinema', label: msg('Cinema'), hint: msg('Anamorphic lens, film grain'), img: cinema, add: 'cinematic film still, anamorphic lens, dramatic lighting, shallow depth of field, film grain', example: 'a vintage silver coupe on a winding coastal road at sunset' },
-  { key: 'Produto de estúdio', label: msg('Product'), hint: msg('Studio light, sharp focus'), img: produto, add: 'high-end product photography, studio lighting, clean background, sharp focus', example: 'an amber perfume bottle with a gold cap on a travertine ledge in hard sunlight' },
-  { key: 'Analógico', label: msg('Analog'), hint: msg('35 mm film, grain and halation'), img: analogico, add: 'shot on 35mm analog film, Kodak Portra, film grain, halation, natural colors', example: 'a man in a long coat walking down a rainy Tokyo street at night' },
-  { key: 'Anime', label: msg('Anime'), hint: msg('Hand-painted, cel shading'), img: anime, add: 'anime film still, hand-painted background, cel shading, vibrant colors', example: 'a girl with an orange scarf in the wind under a blue summer sky' },
-  { key: 'Monocromático', label: msg('Monochrome'), hint: msg('Black and white, high contrast'), img: mono, add: 'black and white photography, high contrast, dramatic side light, fine grain', example: 'close portrait of an old fisherman with a white beard on a boat at sea' },
-]
-
-
-// Estilos de antes do desenho de 2026-12-16: guardados no histórico de resultados antigos (key). Não aparecem para escolher; o nome é a própria key.
-const OLD_STYLES = [
-  { key: 'Foto realista', add: 'photorealistic, natural light, 50mm photo, high detail' },
-  { key: 'Cinemático', add: 'cinematic still, dramatic lighting, shallow depth of field, film grain' },
-  { key: 'Produto', add: 'studio product photo, clean background, softbox lighting, sharp focus' },
-  { key: 'Retrato', add: 'portrait photo, 85mm lens, soft light, detailed skin' },
-  { key: 'Arquitetura', add: 'architectural photography, wide angle, golden hour' },
-  { key: 'Ilustração', add: 'digital illustration, clean lines, vibrant colors' },
-].map(s => ({ ...s, label: s.key, hint: '', img: '', example: '' }))
-
-
 const SAMPLER_NAMES: Record<string, string> = {
   balanced: msg('Balanced'),
   detailed: msg('Detailed'),
@@ -90,63 +63,12 @@ const SAMPLER_NAMES: Record<string, string> = {
   fast: msg('Fast'),
 }
 
-// Mesmo corte do styles.css: abaixo dele a lateral vira ícones e o painel desce para baixo do campo de texto.
-const NARROW = '(max-width: 999px)'
-function useNarrow() {
-  const [narrow, setNarrow] = useState(() => matchMedia(NARROW).matches)
-  useEffect(() => {
-    const m = matchMedia(NARROW)
-    const on = () => setNarrow(m.matches)
-    m.addEventListener('change', on)
-    return () => m.removeEventListener('change', on)
-  }, [])
-  return narrow
-}
-
-// Nome de uma miniatura para o leitor de tela: começo do texto e quando foi gerada (várias têm o mesmo texto).
-const thumbName = (e: Entry) => {
-  const d = new Date(e.at)
-  const what = e.prompt.slice(0, 60) || (e.kind === 'video' ? tr('Video') : e.kind === 'audio' ? tr('Audio') : tr('Image'))
-  if (!e.at || Number.isNaN(d.getTime())) return what // entrada antiga sem data
-  const today = d.toDateString() === new Date().toDateString()
-  const time = { hour: '2-digit', minute: '2-digit', second: '2-digit' } as const
-  const when = d.toLocaleString(getLang(), today ? time : { day: '2-digit', month: '2-digit', ...time })
-  return `${what}, ${today ? tr('today at {0}', when) : when}`
-}
-// Nomes de uma lista de miniaturas, sem repetidos (imagens do mesmo lote saem no mesmo segundo): a segunda ganha "2", e assim por diante.
-const thumbNames = (list: Entry[]) => {
-  const seen = new Map<string, number>()
-  return list.map(e => {
-    const name = thumbName(e)
-    const n = (seen.get(name) ?? 0) + 1
-    seen.set(name, n)
-    return n > 1 ? `${name}, ${n}` : name
-  })
-}
 // Mensagem do motor quando o usuário cancela (client.mjs).
 const CANCELED = msg('Generation canceled.')
 const snap = (n: number) => Math.max(512, Math.round(n / 64) * 64)
 
-// Troca de tela com transição do próprio navegador (some sozinha quando o movimento está reduzido).
-const transition = (fn: () => void) => {
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } }
-  if (doc.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) return doc.startViewTransition(fn)
-  fn()
-}
-// Troca de tela: só ela anima a área de trabalho inteira (styles.css, [data-vt='page']); trocar de resultado usa a revelação própria.
-const pageTransition = (fn: () => void, side = 0) => {
-  const root = document.documentElement
-  root.dataset.vt = 'page'
-  root.style.setProperty('--side-step', `${side * 22}px`)
-  const vt = transition(fn)
-  if (vt) vt.finished.finally(() => delete root.dataset.vt)
-  else delete root.dataset.vt
-}
-
-
 /** O que o motor está fazendo antes de ligar. Atualizar não é instalar: quem já usa o app lia "Só na primeira vez". */
 const PHASE = { installing: msg('Installing the engine'), updating: msg('Updating the engine'), starting: msg('Starting the engine') }
-
 
 /** Foto do PC aberta na tela. */
 type Photo = { url: string; bytes: Uint8Array; name: string; width: number; height: number }
@@ -214,13 +136,7 @@ export function App() {
   const [toast, setToast] = useState('')
   // O que falhou fora do palco (Histórico, Agente): fica na tela até a pessoa fechar. O `error` só aparece no palco.
   const [alarm, setAlarm] = useState('')
-  // Desfazer a última exclusão: fica um tempo na tela, e a exclusão seguinte toma o lugar.
-  const [undo, setUndo] = useState<{ files: string[]; busy?: boolean } | null>(null)
-  useEffect(() => {
-    if (!undo || undo.busy) return
-    const t = setTimeout(() => setUndo(null), 15_000)
-    return () => clearTimeout(t)
-  }, [undo])
+
   // Aviso de fim para o leitor de tela (a linha de status só fala no começo, a cada 25% e no fim).
   const [announce, setAnnounce] = useState('')
   // Excluir pede confirmação no próprio rodapé do resultado.
@@ -876,13 +792,13 @@ export function App() {
       leave(run)
     }
   }
-  async function upscaleVideo(from: Entry, factor: 2 | 4, engine: Upscaler) {
+  async function upscaleVideo(from: Entry, factor: 2 | 4, engine: Upscaler, exact?: '1440p') {
     const run = crypto.randomUUID()
     setError('')
     setAnnounce('')
     enqueue(newRun(run, 'video', tr('Upscale {0}x: {1}', factor, from.prompt), { title: tr('Upscaling'), image: '' }))
     try {
-      finish([await window.api.upscaleVideo(run, { file: from.file, factor, engine })])
+      finish([await window.api.upscaleVideo(run, { file: from.file, factor, engine, ...(exact ? { exact } : {}) })])
     } catch (err) {
       setError(message(err))
     } finally {
@@ -1216,7 +1132,7 @@ export function App() {
         height={from.height}
         info={upscaler}
         downloads={modelDl}
-        onPick={(factor, engine) => (film ? void upscaleVideo(film, factor, engine) : upscale(factor, from, engine))}
+        onPick={(factor, engine, exact) => (film ? void upscaleVideo(film, factor, engine, exact) : upscale(factor, from, engine))}
         onDownload={template => window.api.download(template).catch(err => setError(message(err)))}
         onCancelDownload={template => window.api.cancelDownload(template)}
       />
@@ -1384,6 +1300,7 @@ export function App() {
     }
   }
 
+  const { undo, undoTrash, trash, trashMany } = useTrash({ shown, setShown, setHistory, setAgentOpen, setError, setAlarm, setToast })
   async function toggleFav(entry: Entry) {
     const list = await window.api.favorite(entry.file, !entry.fav)
     setHistory(list)
@@ -1403,82 +1320,6 @@ export function App() {
       setError(message(err))
     }
   }
-
-  async function undoTrash() {
-    if (!undo || undo.busy) return
-    setUndo({ ...undo, busy: true })
-    try {
-      const r = await window.api.trashUndo({ files: undo.files })
-      setHistory(r.list)
-      if (r.missing) setAlarm(trn(r.missing, '{0} result could not be brought back from the Recycle Bin.', '{0} results could not be brought back from the Recycle Bin.'))
-      if (r.back) {
-        setToast(trn(r.back, '{0} result is back in the History', '{0} results are back in the History'))
-        setTimeout(() => setToast(''), 3000)
-      }
-    } catch (err) {
-      setAlarm(message(err))
-    } finally {
-      setUndo(null)
-    }
-  }
-
-  // Manda o resultado para a Lixeira do Windows (dá para recuperar de lá) e tira do histórico.
-  async function trash(entry: Entry) {
-    setConfirmTrash(false)
-    // Tira da tela antes: um vídeo tocando segura o arquivo e o Windows recusaria mandar para a Lixeira.
-    const before = shown
-    const drop = (c: Entry | null) => (c?.file === entry.file ? null : c)
-    setShown(s => ({ image: drop(s.image), video: drop(s.video) }))
-    try {
-      // O vídeo sai da página antes de pedir: espera a tela desenhar sem ele.
-      await new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)))
-      setHistory(await window.api.trash(entry.file))
-      setUndo({ files: [entry.file] })
-    } catch (err) {
-      setShown(before)
-      setError(message(err))
-    }
-  }
-
-  // Vários de uma vez (Selecionar, no Histórico e nos Favoritos), em partes. Saem da tela antes, como o de um só; o que não deu para
-  // apagar volta com a lista do disco.
-  const trashMany = useCallback<DeleteMany>(async (entries, copies, step) => {
-    const files = entries.map(e => e.file)
-    const going = new Set(files)
-    const drop = (c: Entry | null) => (c && going.has(c.file) ? null : c)
-    setAlarm('')
-    setShown(s => ({ image: drop(s.image), video: drop(s.video) }))
-    setAgentOpen(drop)
-    setHistory(h => h.filter(e => !going.has(e.file)))
-    const gone: string[] = []
-    let failed = 0
-    let kept = 0
-    try {
-      await new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)))
-      for (let i = 0; i < files.length; i += 20) {
-        const part = files.slice(i, i + 20)
-        const r = await window.api.trashMany({ files: part, copies })
-        failed += r.failed.length
-        kept += r.kept
-        gone.push(...part.filter(f => !r.failed.includes(f)))
-        if (!step(Math.min(files.length, i + 20))) break
-      }
-      if (failed || kept)
-        setAlarm(
-          [
-            failed && trn(failed, '{0} result could not be deleted. It may be open in another program.', '{0} results could not be deleted. They may be open in another program.'),
-            kept && trn(kept, '{0} copy in your results folder could not be deleted.', '{0} copies in your results folder could not be deleted.'),
-          ]
-            .filter(Boolean)
-            .join(' '),
-        )
-    } catch (err) {
-      setAlarm(message(err))
-    } finally {
-      await window.api.history().then(setHistory, () => {})
-    }
-    if (gone.length) setUndo({ files: gone })
-  }, [])
 
   // Abre um fluxo pronto no modo simples (aba Imagem ou Vídeo). Com request: volta as configurações de um resultado.
   async function openApp(name: string, request?: Extract<SavedParams, { kind: 'app' }>['request']) {
@@ -1701,7 +1542,7 @@ export function App() {
     if (m.startsWith(TPL)) return `frames://template/${encodeURIComponent(`${m.slice(TPL.length)}-1.webp`)}`
     // A primeira imagem feita com ele (o histórico vem do mais novo): a miniatura não muda a cada geração.
     const made = history.findLast(e => e.model === m)
-    return made ? src(made) : editorial
+    return made ? src(made) : STYLES[0].img
   }
   const shape = (isVideo ? VIDEO_FORMATS.find(x => x.key === vFormat) : FORMATS.find(x => x.key === format)) ?? FORMATS[0]
   // A tela da instalação cobre o app: até o motor ligar, o teclado também não alcança o que está atrás dela.
@@ -1853,83 +1694,9 @@ export function App() {
         {level === 'basic' ? (
           <>
             {/* Referências: com fotos aqui, o FLUX.2 Klein gera seguindo cada uma, e o seletor de modelo sai de cena. */}
-            <fieldset className="field refs-field" data-empty={refs.length === 0 || undefined}>
-              <legend>
-                {tr('References')} {refs.length > 0 && <output>{`${refs.length}/${MAX_REFS}`}</output>}
-              </legend>
-              {refs.length > 0 && (
-                <ul className="refs">
-                  {refs.map((r, i) => (
-                    <li key={r.id}>
-                      <img src={r.url} alt={tr('Reference {0}', i + 1)} />
-                      <select value={r.ref.kind} onChange={e => kindOf(r.id, e.target.value as RefKind)} aria-label={tr('What to keep from reference {0}', i + 1)}>
-                        <option value="character">{tr('The person')}</option>
-                        <option value="style">{tr('The style')}</option>
-                        <option value="product">{tr('The product')}</option>
-                      </select>
-                      <button className="btn icon" onClick={() => removeRef(r.id)} title={tr('Remove')} aria-label={tr('Remove reference {0}', i + 1)}>
-                        <Icon size={15}>{icons.remove}</Icon>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {refs.length < MAX_REFS && (
-                <FileButton onFile={f => pickRef(f)}>
-                  <Icon size={15}>{icons.refs}</Icon>
-                  {refs.length ? tr('Add another photo') : tr('Add a photo')}
-                </FileButton>
-              )}
-              <small>
-                {refs.length
-                  ? tr('FLUX.2 Klein generates this image, keeping from each photo what you chose.')
-                  : tr('Optional. Keep a person, a style or a product from your photos in the new image.')}
-              </small>
-              {refs.length > 0 &&
-                editor &&
-                editor.missing > 0 && <Get name={editor.template} label={editor.title} size={editor.toGet} downloads={modelDl} onError={setError} />}
-            </fieldset>
+            <RefsField refs={refs} onKind={kindOf} onRemove={removeRef} onPick={f => void pickRef(f)} editor={editor} downloads={modelDl} onError={setError} />
 
-            <div className="field" hidden={useRefs}>
-              <span>{tr('Model')}</span>
-              <label className="model-card">
-                <img src={thumbFor(model)} alt="" />
-                <span>
-                  <b>{tpl ? tpl.title : model && !tplName ? modelName(model) : tr('No model')}</b>
-                  <small>{tpl ? `${gbs(tpl.size)} · ${tpl.missing ? tr('not downloaded') : tr('installed')}` : model ? tr('Image · installed') : tr('Choose a model')}</small>
-                </span>
-                <Icon size={14}>{icons.caret}</Icon>
-                {/* A lista nativa abre por cima do card: acessível pelo teclado e pelo leitor de tela. */}
-                <select value={model} onChange={e => setModel(e.target.value)} disabled={!boot} aria-label={tr('Model')}>
-                  {!model && <option value="">{tr('Choose a model')}</option>}
-                  <optgroup label={tr('On this computer')}>
-                    {imageModels
-                      .filter(t => !t.missing)
-                      .map(t => (
-                        <option key={t.name} value={TPL + t.name}>{t.title}</option>
-                      ))}
-                    {boot?.models.map(m => (
-                      <option key={m} value={m}>{modelName(m)}</option>
-                    ))}
-                  </optgroup>
-                  {imageModels.some(t => t.missing) && (
-                    <optgroup label={tr('To download')}>
-                      {imageModels
-                        .filter(t => t.missing)
-                        .map(t => (
-                          <option key={t.name} value={TPL + t.name}>
-                            {t.title} · {gbs(t.size)}
-                            {fitOf(t.size) ? ` · ${fitOf(t.size)!.short}` : ''}
-                          </option>
-                        ))}
-                    </optgroup>
-                  )}
-                </select>
-              </label>
-              {tpl && fitOf(tpl.size) && <small className={fitOf(tpl.size)!.level === 'ok' ? undefined : 'warn'}>{fitOf(tpl.size)!.text}.</small>}
-              {tpl?.note && <small>{tr(tpl.note)}.</small>}
-              {tpl && tpl.missing > 0 && <Get name={tpl.name} label={tpl.title} size={tpl.size} downloads={modelDl} onError={setError} />}
-            </div>
+            <ModelField hidden={useRefs} model={model} onModel={setModel} tpl={tpl} known={!tplName} thumb={thumbFor(model)} models={boot?.models} imageModels={imageModels} fitOf={fitOf} downloads={modelDl} onError={setError} />
 
             {/* Comparar: os outros modelos do PC entram ao lado, com o mesmo pedido e a mesma seed. */}
             {!useRefs && !guideOn && installed.includes(model) && installed.length > 1 && !compareOpen && others.length === 0 && (
@@ -2444,6 +2211,7 @@ export function App() {
             history={history}
             klein={editor}
             onCloud={() => setView('cloud')}
+            onOpen={openEntry}
             enqueue={run => setRuns(list => [...list, run])}
             leave={leave}
             onResults={entries => {
@@ -2520,77 +2288,9 @@ export function App() {
               {/* A luz do próprio resultado atrás dele. */}
               {!live && !showLineup && !editOpen && !(photo && !isVideo) && current && current.tool !== 'cutout' && current.kind !== 'audio' && (current.kind === 'video' ? <video key={`luz-${current.file}`} className="stage-glow" src={src(current)} muted preload="metadata" aria-hidden="true" tabIndex={-1} /> : <img key={`luz-${current.file}`} className="stage-glow" src={current.tool === 'upscale' && current.startImage ? inputSrc(current.startImage) : src(current)} alt="" aria-hidden="true" />)}
               {showLineup ? (
-                <div className="lineup" role="group" aria-label={tr('Comparison')} style={{ '--n': lineup!.slots.length } as CSSProperties}>
-                  {lineup!.slots.map(slot => {
-                    const cell = cellOf(slot, runs, history)
-                    return (
-                      <figure key={slot.run} data-kind={cell.kind}>
-                        {cell.kind === 'done' ? (
-                          <button className="lineup-pick" onClick={() => open(cell.entry)} title={tr('Open this result')}>
-                            <img src={src(cell.entry)} alt={`${titleOf(slot.model)}: ${cell.entry.prompt}`} />
-                          </button>
-                        ) : cell.kind === 'running' && cell.preview ? (
-                          <img className="preview" src={cell.preview} alt={tr('Generation preview')} />
-                        ) : (
-                          <div className="lineup-wait">
-                            {cell.kind === 'failed' ? (
-                              <p className="error-text">{cell.message}</p>
-                            ) : cell.kind === 'gone' ? (
-                              <p>{tr('That result is no longer in the history.')}</p>
-                            ) : cell.kind === 'running' ? (
-                              <p className="loading">{cell.total ? `${cell.done} / ${cell.total}` : tr('Generating')}</p>
-                            ) : (
-                              <p>{tr('In queue')}</p>
-                            )}
-                          </div>
-                        )}
-                        <figcaption>
-                          <b>{titleOf(slot.model)}</b>
-                          {cell.kind === 'done' && <span>{num(cell.entry.seconds)}s</span>}
-                        </figcaption>
-                      </figure>
-                    )
-                  })}
-                  <button className="btn small lineup-close" onClick={() => setLineupOpen(false)}>
-                    {tr('Close comparison')}
-                  </button>
-                </div>
+                <Lineup lineup={lineup!} runs={runs} history={history} onOpen={open} titleOf={titleOf} onClose={() => setLineupOpen(false)} />
               ) : live ? (
-                <div className="running">
-                  {!live.preview && <Mark3D />}
-                  {live.preview && <img className="preview" src={live.preview} alt={tr('Generation preview')} />}
-                  <div className="running-info">
-                    <p className="count">
-                      {live.progress && live.stage === 2 ? (
-                        <>
-                          <b key={live.progress.done}>{live.progress.done}</b>
-                          <span> / {live.progress.total}</span>
-                        </>
-                      ) : (
-                        <span className="loading">{liveState!.title}</span>
-                      )}
-                    </p>
-                    <p>
-                      {[liveState!.detail, live.started && `${Math.max(0, Math.round((now - live.started) / 1000))}s`].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-                  {!live.tool && (
-                    <ol className="stages">
-                      {STAGES.map((name, i) => {
-                        const state = !(live.started || live.translating) || i > live.stage ? undefined : i < live.stage ? 'done' : 'now'
-                        const steps = i === 2 && state === 'now' && live.progress
-                        return (
-                          <li key={name} data-state={state} aria-current={state === 'now' ? 'step' : undefined}>
-                            <i data-known={steps ? true : undefined} {...(steps && { role: 'progressbar', 'aria-label': tr(name), 'aria-valuemin': 0, 'aria-valuemax': steps.total, 'aria-valuenow': steps.done })}>
-                              <b style={steps ? { width: `${(steps.done / steps.total) * 100}%` } : undefined} />
-                            </i>
-                            {tr(name)}
-                          </li>
-                        )
-                      })}
-                    </ol>
-                  )}
-                </div>
+                <Running live={live} state={liveState!} now={now} />
               ) : editOpen ? (
                 <Editor
                   key={editing!.url}
@@ -2745,7 +2445,7 @@ export function App() {
                         <button className="btn small" onClick={() => setConfirmTrash(false)} autoFocus>
                           {tr('Cancel')}
                         </button>
-                        <button className="btn small primary" onClick={() => trash(current)}>
+                        <button className="btn small primary" onClick={() => (setConfirmTrash(false), void trash(current))}>
                           {tr('Delete')}
                         </button>
                       </span>

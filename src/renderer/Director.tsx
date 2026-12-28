@@ -64,6 +64,8 @@ interface Props {
   onDownloadKlein: () => void
   /** Abre a página dos modelos pagos, onde a conta é ligada. */
   onCloud: () => void
+  /** Abre um resultado no palco, onde está o Ampliar. */
+  onOpen: (e: Entry) => void
 }
 
 const STEPS = [msg('Cast'), msg('Storyboard'), msg('Shots'), msg('Film')]
@@ -130,7 +132,7 @@ function castChange(s: FilmShot, id: string): Partial<FilmShot> {
 
 type Pick = { kind: 'film' } | { kind: 'shot'; i: number } | { kind: 'member'; id: string }
 
-export function Director({ history, klein, enqueue, leave, onResults, onDownloadKlein, onCloud }: Props) {
+export function Director({ history, klein, enqueue, leave, onResults, onDownloadKlein, onCloud, onOpen }: Props) {
   const { doc, studio, making } = useSyncExternalStore(subscribe, workNow)
   const [idea, setIdea] = useState('')
   const [format, setFormat] = useState<FilmFormat>('9:16')
@@ -1039,7 +1041,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   {tr('Watch the premiere')}
                 </button>
               )}
-              {filmDone && <FilmFiles key={doc.id} doc={doc} entry={history.find(e => e.file === doc.film)} src={src} onError={setError} />}
+              {filmDone && <FilmFiles key={doc.id} doc={doc} entry={history.find(e => e.file === doc.film)} src={src} onError={setError} onOpen={onOpen} />}
               <Chip
                 thumb={<Thumb src={lookOf(plan.look) ? lookArt(lookOf(plan.look)!) : undefined} />}
                 label={tr('Look')}

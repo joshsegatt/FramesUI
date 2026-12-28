@@ -1,6 +1,6 @@
 // @ts-check
 // Carrossel, o que fica no disco (carousel.mjs, src/renderer/Carousel.tsx): o kit da marca, o documento de cada carrossel e exportar os
-// slides prontos. Planejar e gerar ficam no processo principal (main.mjs), que entrega aqui a janela, o Histórico e a pasta de resultados.
+// slides prontos. Planejar e gerar é do slidehost.mjs. O processo principal (main.mjs) entrega aqui a janela, o Histórico e a pasta de resultados.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { dialog, shell } from 'electron'

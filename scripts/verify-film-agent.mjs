@@ -183,6 +183,16 @@ try {
   await sleep(500)
   await app.shot('253-agente-storyboard-na-mesa')
 
+  // O filme montado de novo, aberto no palco pelo Ampliar da mesa (o ampliar em si é do verify:upvideo: aqui não há os modelos dele).
+  await step({ step: 'videos' })
+  const again2 = await step({ step: 'edit' })
+  fail(again2.state?.next === 'done', `Montar de novo: ${again2.text.slice(0, 200)}`)
+  await app.waitFor('os arquivos do filme', `[...document.querySelectorAll('.film-files button')].some(b => b.innerText.trim() === 'Ampliar')`, 10)
+  await sleep(400)
+  await app.shot('254-filme-ampliar')
+  await app.js(`[...document.querySelectorAll('.film-files button')].find(b => b.innerText.trim() === 'Ampliar').click()`)
+  await app.waitFor('o filme no palco', `document.querySelector('.result')?.innerHTML.includes(${JSON.stringify(again2.state.film)})`, 10)
+
   // A janela recarregada no meio: o agente é avisado, e pedir de novo funciona.
   const cut = step({ step: 'cast', only: 'c1' })
   await sleep(200)

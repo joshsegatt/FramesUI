@@ -866,7 +866,7 @@ declare global {
   /** O último quadro de um vídeo do Histórico, como imagem. */
   lastFrame(run: string, input: { file: string }): Promise<Entry>
   /** Um vídeo do Histórico 2x ou 4x maior, com o som dele. */
-  upscaleVideo(run: string, input: { file: string; factor: 2 | 4; engine?: 'seedvr2' | 'gan' }): Promise<Entry>
+  upscaleVideo(run: string, input: { file: string; factor?: 2 | 4; exact?: '1440p'; engine?: 'seedvr2' | 'gan' }): Promise<Entry>
   /** Continua um vídeo do Histórico; os dois saem num arquivo só. */
   extend(run: string, input: { file: string; prompt: string; seconds: number }): Promise<Entry>
   loop(run: string, input: { file: string; format: 'gif' | 'webp'; size: 'small' | 'medium' | 'large' }): Promise<Entry>

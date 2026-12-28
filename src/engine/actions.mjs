@@ -122,6 +122,17 @@ export function fromArgs(names, values) {
  * progress: avisa o agente do andamento, para a ação que não passa pela fila
  * @typedef {{ origin?: Origin, job?: unknown, progress?: (text: string) => void, confirm?: (def: Omit<ActionDef, 'handler'>, input: unknown) => Promise<boolean> | boolean }} CallContext
  */
+/**
+ * O que um pedido na fila recebe. run: entrega o grafo ao motor; english: o texto em inglês para o modelo; improve: o pedido
+ * reescrito para o modelo (Melhorar o pedido, já em inglês), ou null quando está desligado, a família não foi medida ou não deu;
+ * see: pergunta ao melhor modelo que enxerga (EYES) sobre imagens, dentro do mesmo cancelar (null se não há nenhum no PC).
+ * @typedef {{ run: (graph: Record<string, unknown>, opts?: { kinds?: string[], part?: [number, number], onOutputs?: (outputs: Record<string, any>) => void }) => Promise<{ outputs: Awaited<ReturnType<typeof import('./client.mjs').runGraph>>, seconds: number }>, english: (text: string, model: string, hint?: { foreign?: boolean, edit?: boolean }) => Promise<string>, improve: (text: string, template: string, style?: string) => Promise<string | null>, see: (system: string, prompt: string, images: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number, frame?: number }[], max?: number, ev?: Record<string, unknown>) => Promise<string | null>, signal: AbortSignal }} CreateJob
+ */
+/**
+ * Como cada parte do processo principal (os *host.mjs) registra as ações dela: a comum e a que gera, que passa pela fila.
+ * @typedef {(channel: string, def: Omit<ActionDef, 'handler' | 'channel'>, fn: (input: any, ctx: CallContext) => unknown) => void} DefineAction
+ * @typedef {(channel: string, def: Omit<ActionDef, 'handler' | 'channel'>, fn: (input: any, ctx: CallContext & { job: CreateJob }) => Promise<unknown>) => void} DefineCreate
+ */
 
 const NAME = /^[a-z]+\.[a-z]+(-[a-z]+)*$/
 

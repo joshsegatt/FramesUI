@@ -127,7 +127,7 @@ async function headSize(file) {
   }
 }
 
-/** A ferramenta aceita esta imagem? O mesmo limite de main.mjs, conferido antes de começar. @param {{ width: number, height: number }} i @param {BatchWork} work */
+/** A ferramenta aceita esta imagem? O mesmo limite de toolhost.mjs, conferido antes de começar. @param {{ width: number, height: number }} i @param {BatchWork} work */
 export const fits = (i, { tool, factor = 2 }) => tool === 'cutout' || i.width * i.height * (tool === 'upscale' ? factor ** 2 : 1) <= MAX_PIXELS
 
 /**

@@ -24,6 +24,7 @@ The first time, FramesUI downloads the model you chose: SeedVR2 3B (3.7 GB) or R
 Open a video from **History** and click **Upscale**. The models are the same, and the sound stays.
 
 - The video is an MP4 of up to 60 seconds, and the result goes up to 4K.
+- **1440p** gives exactly 1440×2560, or 2560×1440 for a wide video: the size of Shorts, Reels and TV. It shows for videos close to that shape. The video models work in slightly different sizes, so a thin strip of the edge is cut.
 - FramesUI works on it in short parts and joins them, so a long video does not fill the memory. The queue shows the progress of the whole video.
 - It takes a while with either model. On an RTX 5070 Ti, a 4.5 second video made 2x larger took about 2 minutes and 30 seconds with **Fast** and 2 minutes and 10 seconds with **More detail**.
 - **More detail** can add texture that was not in the video, and that texture may flicker a little. **Fast** makes skin smoother and stays closer to the original from one frame to the next.

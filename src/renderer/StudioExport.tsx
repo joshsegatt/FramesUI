@@ -1,6 +1,6 @@
 // O que sai junto com o filme pronto: o desenho das legendas, escolhido vendo no quadro do filme, o arquivo de legendas (.srt) e a capa.
 import { useEffect, useRef, useState } from 'react'
-import { ClosedCaptioningIcon, ImageIcon } from '@phosphor-icons/react'
+import { ArrowsOutSimpleIcon, ClosedCaptioningIcon, ImageIcon } from '@phosphor-icons/react'
 import { captionChunks, coverShot } from '../engine/montage.mjs'
 import { msg, num, tr } from '../i18n.mjs'
 import { drawCaption } from './captions'
@@ -67,7 +67,7 @@ const coverArt = (image: ImageBitmap, title: string, tall: boolean): SlideArt =>
 })
 
 /** Guardar as legendas e a capa ao lado do filme. */
-export function FilmFiles({ doc, entry, src, onError }: { doc: FilmDoc; entry: Entry | undefined; src: (file: string | null | undefined) => string | null; onError: (m: string) => void }) {
+export function FilmFiles({ doc, entry, src, onError, onOpen }: { doc: FilmDoc; entry: Entry | undefined; src: (file: string | null | undefined) => string | null; onError: (m: string) => void; onOpen: (e: Entry) => void }) {
   const [open, setOpen] = useState(false)
   const [shot, setShot] = useState<number | null>(null)
   const [title, setTitle] = useState(doc.plan.title)
@@ -91,7 +91,7 @@ export function FilmFiles({ doc, entry, src, onError }: { doc: FilmDoc; entry: E
       live = false
     }
   }, [open, picture, title, tall, w, h])
-  if (!entry || (best < 0 && !entry.captions?.length)) return null
+  if (!entry) return null
   async function save(kind: 'captions' | 'cover') {
     setBusy(true)
     setSaved('')
@@ -123,6 +123,10 @@ export function FilmFiles({ doc, entry, src, onError }: { doc: FilmDoc; entry: E
             {tr('Save captions (.srt)')}
           </button>
         )}
+        <button className="btn small" onClick={() => onOpen(entry)} title={tr('Open the film to make it larger, up to 4K')}>
+          <ArrowsOutSimpleIcon size={14} />
+          {tr('Upscale')}
+        </button>
       </div>
       <small role="status">{saved && tr('Saved next to the film: {0}', saved)}</small>
       {best >= 0 && (

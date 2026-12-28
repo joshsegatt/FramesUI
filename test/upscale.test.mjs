@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { checkModelFile } from '../src/engine/download.mjs'
 import { cutoutPrompt } from '../src/engine/cutout.mjs'
-import { ganPrompt, gluePrompt, onVideo, upscalePrompt, videoParts, wholeVideo } from '../src/engine/upscale.mjs'
+import { exact1440, ganPrompt, gluePrompt, onVideo, upscalePrompt, videoParts, wholeVideo } from '../src/engine/upscale.mjs'
 
 const types = p => Object.values(p).map(n => n.class_type)
 
@@ -68,4 +68,16 @@ test('ampliar vídeo: o fluxo guardado é o do vídeo inteiro, com o som', () =>
   assert.deepEqual([whole.part.inputs.start_time, whole.part.inputs.duration], [0, 0])
   assert.deepEqual(whole.made.inputs.audio, ['in', 1])
   assert.equal(whole.save.inputs.filename_prefix, 'Frames_upscaled')
+})
+
+test('1440p: o vídeo que os modelos filmam sai no tamanho exato, e outra proporção ou vídeo já grande não', () => {
+  assert.deepEqual(exact1440(704, 1280), { factor: 2, width: 1440, height: 2560 })
+  assert.deepEqual(exact1440(1280, 704), { factor: 2, width: 2560, height: 1440 })
+  assert.deepEqual(exact1440(480, 832), { factor: 4, width: 1440, height: 2560 })
+  assert.deepEqual(exact1440(1080, 1920), { factor: 2, width: 1440, height: 2560 })
+  for (const [w, h] of [[832, 1088], [1024, 1024], [1440, 2560], [2160, 3840], [320, 576], [0, 0]]) assert.equal(exact1440(w, h), null, `${w}×${h}`)
+  const part = onVideo(ganPrompt({ image: '', factor: 2 }), 'v.mp4', { start: 0, duration: 1 }, 'x', exact1440(704, 1280))
+  assert.deepEqual(part.made.inputs.images, ['sized', 0])
+  assert.deepEqual([part.sized.inputs.image, part.sized.inputs.width, part.sized.inputs.height], [['half', 0], 1440, 2560])
+  assert.equal(onVideo(ganPrompt({ image: '', factor: 2 }), 'v.mp4', { start: 0, duration: 1 }, 'x').sized, undefined)
 })

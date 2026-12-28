@@ -52,6 +52,8 @@ export function upscalePrompt({ image, factor, seed, alpha = false }) {
 export const GAN_TEMPLATE = 'utility-gan_upscaler'
 export const GAN_MODEL = 'Real-ESRGAN x4plus'
 export const GAN_FILE = 'RealESRGAN_x4plus.safetensors'
+/** O índice do motor não diz o tamanho deste: sem ele a tela mostrava 1 MB. */
+export const GAN_SIZE = 66_857_836
 /** Placas abaixo disto (GB) ampliam com o Real-ESRGAN por padrão. */
 export const LIGHT_VRAM = 8
 
@@ -100,6 +102,19 @@ export const MAX_VIDEO_SECONDS = 60
 const MAX_JOIN = 100
 
 /**
+ * O 1440p exato de um vídeo quase 16:9 ou 9:16: os modelos filmam em múltiplos de 32 (704×1280), e o 2x daria 1408×2560, que as redes e a TV
+ * esticam. Ampliado e cortado no centro, perde até uns 3% de uma beirada. null: o vídeo é de outra proporção, ou já é grande.
+ * @param {number} width @param {number} height @returns {{ factor: 2 | 4, width: number, height: number } | null}
+ */
+export function exact1440(width, height) {
+  const [w, h] = width < height ? [1440, 2560] : [2560, 1440]
+  if (!(width > 0 && height > 0) || Math.abs((width * h) / (height * w) - 1) > 0.035) return null
+  // Um fio a menos o corte completa esticando: menos de 3%, que não se vê.
+  const factor = /** @type {const} */ ([2, 4]).find(f => width * f >= w * 0.97 && height * f >= h * 0.97)
+  return factor && width < w && height < h ? { factor, width: w, height: h } : null
+}
+
+/**
  * As partes de um vídeo, em segundos. O passo é potência de 2, e a soma dos começos é exata: nenhum quadro se repete nem some na
  * emenda. duration 0: até o fim. A última leva a sobra menor que meio segundo, curta demais para o modelo.
  * @param {{ width: number, height: number, seconds: number, factor: 2 | 4, gan: boolean }} v @returns {{ start: number, duration: number }[]}
@@ -116,9 +131,10 @@ export function videoParts({ width, height, seconds, factor, gan }) {
  * O pedido de imagem (upscalePrompt ou ganPrompt) numa parte de um vídeo. No SeedVR2 o motor divide a parte no que cabe na placa.
  * @param {Prompt} graph @param {string} file na pasta de resultados @param {{ start: number, duration: number }} part
  * @param {string} tag diferente a cada pedido: as partes são apagadas no fim, e o motor devolveria do cache o nome de uma que não existe mais
+ * @param {{ width: number, height: number } | null} [size] o tamanho exato do resultado, cortado no centro
  * @returns {Prompt}
  */
-export function onVideo(graph, file, { start, duration }, tag) {
+export function onVideo(graph, file, { start, duration }, tag, size) {
   /** @type {Prompt} */
   const out = {
     ...structuredClone(graph),
@@ -133,7 +149,8 @@ export function onVideo(graph, file, { start, duration }, tag) {
     out[`merge${i}`] = { class_type: 'SeedVR2TemporalMerge', inputs: { latents: [`sample${i}`, 0], temporal_overlap: [`split${i}`, 1] } }
     out[`decode${i}`].inputs.samples = [`merge${i}`, 0]
   }
-  out.made = { class_type: 'CreateVideo', inputs: { images: out.save.inputs.images, fps: ['in', 2] } }
+  if (size) out.sized = { class_type: 'ImageScale', inputs: { image: out.save.inputs.images, upscale_method: 'lanczos', width: size.width, height: size.height, crop: 'center' } }
+  out.made = { class_type: 'CreateVideo', inputs: { images: size ? ['sized', 0] : out.save.inputs.images, fps: ['in', 2] } }
   out.save = { class_type: 'SaveVideo', inputs: { video: ['made', 0], filename_prefix: `Frames_part_${tag}`, format: 'auto', codec: 'auto' } }
   return out
 }
@@ -141,10 +158,10 @@ export function onVideo(graph, file, { start, duration }, tag) {
 /**
  * O fluxo guardado no Histórico, para abrir nos nós: o vídeo inteiro de uma vez, com o som (o de uma parte daria só o começo).
  * shortcut: sem dividir em partes, um vídeo longo ocupa muita memória se for rodado nos nós.
- * @param {Prompt} graph @param {string} file @returns {Prompt}
+ * @param {Prompt} graph @param {string} file @param {{ width: number, height: number } | null} [size] @returns {Prompt}
  */
-export function wholeVideo(graph, file) {
-  const out = onVideo(graph, file, { start: 0, duration: 0 }, '')
+export function wholeVideo(graph, file, size) {
+  const out = onVideo(graph, file, { start: 0, duration: 0 }, '', size)
   out.made.inputs.audio = ['in', 1]
   out.save.inputs.filename_prefix = 'Frames_upscaled'
   return out

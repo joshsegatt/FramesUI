@@ -1,7 +1,7 @@
 // Prova do Ampliar vídeo no app real, numa pasta à parte (<FRAMES_HOME>-upvideo, apagada no fim, com os modelos por link): um vídeo de
-// 4,5 s com som, pelo botão, com os dois modelos. Confere tamanho, quantos quadros, som, duração, que as partes sumiram, e a emenda: a
+// 4,5 s com som, pelo botão, com os dois modelos e no 1440p exato. Confere tamanho, quantos quadros, som, duração, que as partes sumiram, e a emenda: a
 // diferença para o original não pode pular onde uma parte acaba e a outra começa. As folhas (original em cima, ampliado embaixo, em volta
-// da primeira emenda) e os vídeos ficam em .verify/upvideo-*: olhar. Uso: npm run verify:upvideo (ffmpeg, SeedVR2 3B e Real-ESRGAN)
+// da primeira emenda) e os vídeos ficam em .verify/upvideo-*: olhar. Uso: npm run verify:upvideo [-- --ui: só o menu, sem gerar] (ffmpeg, SeedVR2 3B e Real-ESRGAN)
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -41,9 +41,9 @@ const ff = (/** @type {string[]} */ ...a) => execFileSync('ffmpeg', ['-v', 'erro
 ff('-i', 'src/renderer/assets/vitrine/chuva.mp4', '-f', 'lavfi', '-i', 'sine=d=6', '-map', '0:v', '-map', '1:a', '-t', '4.5', '-vf', 'scale=832:480', '-pix_fmt', 'yuv420p', at(FIRST))
 const info = (/** @type {string} */ f) => /** @type {NonNullable<ReturnType<typeof mp4Info>>} */ (mp4Info(readFileSync(at(f))))
 const head = info(FIRST)
-/** Todo quadro em cinza, 208 de largura. @param {string} f */
-const gray = f => {
-  const raw = ff('-i', at(f), '-vf', 'scale=208:120:flags=area', '-pix_fmt', 'gray', '-f', 'rawvideo', '-')
+/** Todo quadro em cinza, 208 de largura. @param {string} f @param {string} [first] um filtro antes, como o corte do 1440p */
+const gray = (f, first = '') => {
+  const raw = ff('-i', at(f), '-vf', `${first}scale=208:120:flags=area`, '-pix_fmt', 'gray', '-f', 'rawvideo', '-')
   return Array.from({ length: raw.length / (208 * 120) }, (_, i) => raw.subarray(i * 208 * 120, (i + 1) * 208 * 120))
 }
 writeFileSync(historyFile, JSON.stringify([{ kind: 'video', file: FIRST, prompt: 'mulher na chuva', seed: 1, steps: 0, cfg: 0, width: 832, height: 480, duration: 4.5, model: 'LTX-2.3', seconds: 5, at: Date.now() }]))
@@ -56,17 +56,20 @@ try {
   app = await launch()
   const { js, waitFor, shot } = app
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 300)
-  const before = gray(FIRST)
-  for (const [n, name] of ['gan', 'seedvr2'].entries()) {
+  for (const [n, name] of (process.argv.includes('--ui') ? ['seedvr2'] : ['gan', 'seedvr2', '1440p']).entries()) {
+    const exact = name === '1440p'
+    const before = gray(FIRST, exact ? 'crop=iw:iw*9/16,' : '')
     await js(`document.querySelector('.nav-item:has([data-icon=history])').click()`)
     await waitFor('Histórico', `[...document.querySelectorAll('.tiles li')].some(l => l.innerHTML.includes('${FIRST}'))`, 10)
     await js(`[...document.querySelectorAll('.tiles li')].find(l => l.innerHTML.includes('${FIRST}')).querySelector('button').click()`)
     await waitFor('vídeo aberto', `document.querySelector('.result')?.innerHTML.includes('${FIRST}')`, 10)
-    await js(`(() => { document.querySelector('[popovertarget=upscale]').click(); document.querySelectorAll('.upscale-engine button')[${name === 'gan' ? 1 : 0}].click() })()`)
+    await js(`(() => { document.querySelector('[popovertarget=upscale]').click(); document.querySelectorAll('.upscale-engine button')[${name === 'seedvr2' ? 0 : 1}].click() })()`)
     await sleep(400)
     if (!n) await shot('upvideo-menu')
+    fail(await js(`/2560×1440/.test(document.querySelector('#upscale').innerText)`), 'O menu não oferece o 1440p.')
+    if (process.argv.includes('--ui')) break
     const t0 = Date.now()
-    await js(`(() => { const b = [...document.querySelectorAll('#upscale > button')].find(b => b.innerText.includes('2x')); if (!b) throw new Error('Falta o modelo neste PC'); b.click() })()`)
+    await js(`(() => { const b = [...document.querySelectorAll('#upscale > button')].find(b => b.innerText.includes('${exact ? '1440p' : '2x'}')); if (!b) throw new Error('Falta o modelo neste PC'); b.click() })()`)
     for (let i = 0; i < 1200 && history().length === n + 1; i++) {
       await sleep(500)
       const error = await js(`document.querySelector('.stage .error')?.innerText`)
@@ -77,7 +80,7 @@ try {
     fail(made.tool === 'upscale' && made.kind === 'video' && made.parent === FIRST, `Entrada do Histórico: ${JSON.stringify({ ...made, graph: 0 })}`)
     copyFileSync(at(made.file), `.verify/upvideo-${name}.mp4`)
     const now = info(made.file)
-    fail(now.width === 1664 && now.height === 960, `Tamanho: ${now.width}x${now.height}`)
+    fail(exact ? now.width === 2560 && now.height === 1440 && made.width === 2560 && made.height === 1440 : now.width === 1664 && now.height === 960, `Tamanho: ${now.width}x${now.height}`)
     fail(now.audio && Math.abs(now.seconds - head.picture) < 0.1, `Som e duração: ${JSON.stringify(now)}`)
     await sleep(1000)
     fail(!readdirSync(out).some(f => /^Frames_part/.test(f)), 'As partes deveriam sair da pasta.')
@@ -87,7 +90,7 @@ try {
     const change = after.map((a, i) => a.map((v, k) => 128 + v - before[i][k]))
     const jump = change.slice(1).map((a, i) => a.reduce((s, v, k) => s + Math.abs(v - change[i][k]), 0) / a.length)
     const fps = before.length / head.picture
-    const seams = videoParts({ width: 832, height: 480, seconds: head.picture, factor: 2, gan: name === 'gan' }).slice(1).map(p => Math.round(p.start * fps) - 1)
+    const seams = videoParts({ width: 832, height: 480, seconds: head.picture, factor: 2, gan: name !== 'seedvr2' }).slice(1).map(p => Math.round(p.start * fps) - 1)
     const common = jump.filter((_, i) => !seams.includes(i)).sort((a, b) => a - b)[Math.floor(jump.length * 0.9)]
     const worst = Math.max(...seams.map(i => jump[i] ?? 0))
     const first = seams[0] + 1
@@ -96,7 +99,8 @@ try {
     console.log(`${name}: ${now.width}x${now.height}, ${after.length} quadros, ${took} s | salto comum (90%) ${common.toFixed(2)}, na pior das ${seams.length} emendas ${worst.toFixed(2)}`)
     fail(worst < Math.max(common * 2.5, 1.5), `A emenda aparece: olhar .verify/upvideo-${name}.png`)
   }
-  console.log('APROVADO: Ampliar vídeo. Olhar .verify/upvideo-gan.png e upvideo-seedvr2.png (original em cima) e os vídeos.')
+  if (process.argv.includes('--ui')) console.log('APROVADO: só o menu do Ampliar vídeo, sem gerar. Olhar .verify/upvideo-menu.png.')
+  else console.log('APROVADO: Ampliar vídeo. Olhar .verify/upvideo-gan.png e upvideo-seedvr2.png (original em cima) e os vídeos.')
 } finally {
   app?.close()
   await sleep(2500)
