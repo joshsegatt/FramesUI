@@ -810,6 +810,15 @@ export const LOOK_KEYS = /** @type {LookKey[]} */ (Object.keys(LOOKS))
 export const looksFor = kind => (kind === 'anime' || kind === 'ad' ? STUDIO_LOOKS[kind] : LOOKS)
 
 /**
+ * O filme sem o que foi feito: quadros, vídeos, montagem e as versões guardadas, que são do visual de antes. keep: as folhas que ficam.
+ * @template {Cut & { sheets: Record<string, string> }} D @param {D} doc @param {(id: string) => boolean} keep @returns {D}
+ */
+function undone(doc, keep) {
+  const none = () => /** @type {(string | null)[]} */ (Array(doc.plan.shots.length).fill(null))
+  return { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map(bare) }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => keep(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), ...(doc.orders ? { orders: none() } : {}), film: undefined }
+}
+
+/**
  * Troca o visual do filme inteiro. Tudo que foi feito no visual de antes sai: folhas, quadros, vídeos e o filme. A folha de um
  * personagem salvo nos Elementos fica, porque ela é a identidade dele; a imagem de um lugar sai mesmo salvo, porque ela é a
  * referência de cor e luz de cada quadro (com a de antes, o storyboard sairia misturado).
@@ -819,11 +828,9 @@ export const looksFor = kind => (kind === 'anime' || kind === 'ad' ? STUDIO_LOOK
 export function restyle(doc, look) {
   const text = look.trim().slice(0, 400)
   if (!text || text === doc.plan.look) return doc
-  const n = doc.plan.shots.length
   const keep = new Set(Object.keys(doc.elements ?? {}).filter(id => doc.plan.cast.some(c => c.id === id)))
-  const none = () => /** @type {(string | null)[]} */ (Array(n).fill(null))
-  // As versões guardadas são do visual de antes.
-  return { ...doc, plan: { ...doc.plan, look: text, shots: doc.plan.shots.map(bare) }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => keep.has(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), ...(doc.orders ? { orders: none() } : {}), film: undefined }
+  const next = undone(doc, id => keep.has(id))
+  return { ...next, plan: { ...next.plan, look: text } }
 }
 
 /**
@@ -834,9 +841,22 @@ export function restyle(doc, look) {
 export function withSet(doc, to) {
   const set = readSet(to)
   if (setText(set) === setText(doc.plan.set)) return doc
-  const none = () => /** @type {(string | null)[]} */ (Array(doc.plan.shots.length).fill(null))
-  const places = new Set(doc.plan.places.map(p => p.id))
-  return { ...doc, plan: { ...doc.plan, set, shots: doc.plan.shots.map(bare) }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => !places.has(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), ...(doc.orders ? { orders: none() } : {}), film: undefined }
+  const next = undone(doc, id => !doc.plan.places.some(p => p.id === id))
+  return { ...next, plan: { ...next.plan, set } }
+}
+
+/** @typedef {{ look?: string, set?: import('./set.mjs').FilmSet, places?: Record<string, string> }} FilmChange a mudança do filme inteiro (filmchange.mjs) */
+/**
+ * Muda o filme inteiro de uma vez: o visual, o set e os lugares (outra hora, outro tempo). Com só o set ou um lugar, as folhas dos
+ * personagens ficam. @template {Cut & { sheets: Record<string, string>, elements?: Record<string, string>, plan: FilmPlan }} D @param {D} doc @param {FilmChange} to @returns {D}
+ */
+export function refilm(doc, to) {
+  const next = restyle(to.set ? withSet(doc, to.set) : doc, to.look ?? '')
+  const places = next.plan.places.map(p => (to.places?.[p.id] && to.places[p.id] !== p.look ? { ...p, look: to.places[p.id] } : p))
+  if (places.every((p, i) => p === next.plan.places[i])) return next
+  const clear = undone(next, id => !places.some(p => p.id === id))
+  // O que cada plano precisa mostrar depende do lugar: é perguntado de novo.
+  return { ...clear, plan: { ...clear.plan, places, shots: clear.plan.shots.map(s => ({ ...s, needs: undefined })) } }
 }
 
 const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')
