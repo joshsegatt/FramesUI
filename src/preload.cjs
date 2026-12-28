@@ -81,6 +81,7 @@ contextBridge.exposeInMainWorld('api', {
   films: call('frames:films'),
   filmSave: call('frames:film-save'),
   filmDelete: call('frames:film-delete'),
+  onFilmNew: on('frames:film-new'),
   elements: call('frames:elements'),
   elementSave: call('frames:element-save'),
   elementDelete: call('frames:element-delete'),
