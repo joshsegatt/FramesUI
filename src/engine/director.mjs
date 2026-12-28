@@ -40,13 +40,21 @@ import { VIDEO_SIZES } from './video.mjs'
  */
 
 export const FILM_FORMATS = /** @type {FilmFormat[]} */ (['9:16', '16:9'])
-/** Duração do filme na v1: até 30 s, de 6 a 8 planos (o que o Wan 2.2 faz bem plano a plano). */
+/** Duração do filme: até 30 s em 8 planos; o Drama curto é um episódio e vai até 60 s em 16. O teto de cada studio: filmRoof e shotRoof. */
 export const MIN_FILM = 10
-export const MAX_FILM = 30
+export const MAX_FILM = 60
 /** Segundos de um plano: o Wan 2.2 5B sai bem até 5 s (121 quadros a 24 por segundo). */
 export const MIN_SHOT = 2
 export const MAX_SHOT = 5
-export const MAX_SHOTS = 8
+export const MAX_SHOTS = 16
+/** @param {unknown} kind o studio; nenhum é o Cinema */
+export const filmRoof = kind => (kind === 'drama' ? MAX_FILM : MAX_FILM / 2)
+/** @param {unknown} kind */
+export const shotRoof = kind => (kind === 'drama' ? MAX_SHOTS : MAX_SHOTS / 2)
+/** O pedido do roteiro, em letras: a ideia da pessoa (2000), e mais a história de um episódio longo quando ele é reescrito (changedIdea). */
+export const MAX_IDEA = 2800
+/** Quanto o modelo de texto pode escrever: o episódio longo tem o dobro de planos. @param {number} seconds */
+export const scriptTokens = seconds => (seconds > MAX_FILM / 2 ? 6400 : 3600)
 /** Personagens no filme e num plano: com 3 ou mais no mesmo quadro o rosto desvia (Higgsfield, reclamações de 2026). */
 export const MAX_CAST = 3
 export const MAX_IN_SHOT = 2
@@ -176,13 +184,15 @@ export const MOMENTS = /^\s*\d+\s*[–-]\s*\d+\s*(s|с|秒)/m
  * @param {string} idea @param {FilmFormat} format @param {number} seconds
  */
 export const directorPrompt = (idea, format, seconds, saved = /** @type {{ kind: 'cast' | 'places', name: string, look: string, traits?: Member['traits'] }[]} */ ([]), extra = '', tempo = /** @type {import('./set.mjs').Tempo} */ ('auto')) => {
-  const shots = Math.max(3, Math.min(MAX_SHOTS, Math.round(seconds / TEMPOS[tempo])))
+  const shots = Math.max(3, Math.min(seconds > MAX_FILM / 2 ? MAX_SHOTS : MAX_SHOTS / 2, Math.round(seconds / TEMPOS[tempo])))
   // Personagens e lugares salvos (os Elementos): entram como estão, e o app ainda troca pela ficha salva depois (keepSaved).
   const keep = saved.length
     ? `\nUse these saved characters and places in the film, with exactly this name, look and traits:\n${JSON.stringify({ cast: saved.filter(m => m.kind === 'cast').map(({ name, look, traits }) => ({ name, look, traits })), places: saved.filter(m => m.kind === 'places').map(({ name, look }) => ({ name, look })) })}`
     : ''
   const moments = MOMENTS.test(idea) ? '\nThe idea comes in moments, each with its seconds. Keep their order and tell all of them: a moment is one, two or three short shots that share its seconds, not that many seconds each. When a moment says that someone says, asks, begs, swears or answers something, those are the words of a "line", said by that person. When the shots have lines, every moment has at least one.' : ''
-  return `Idea: ${JSON.stringify(idea.slice(0, 2000))}${moments}${extra && `\n${extra}`}${keep}\nFormat: ${format} (${format === '9:16' ? 'vertical, for reels' : 'horizontal, widescreen'}).\nLength: about ${seconds} seconds in total, in about ${shots} shots${tempo === 'fast' ? ', cut fast: short shots, strong actions' : tempo === 'calm' ? ', cut slowly: long, quiet shots' : ''}.\nAnswer with the JSON object only.`
+  // Sem isto o episódio longo repetia a mesma discussão até o fim do tempo.
+  const long = seconds > MAX_FILM / 2 ? '\nThis is a longer episode: the conflict gets worse at least twice, each time with something new (a secret, a proof, someone who arrives), before the turn. No shot repeats what another already said or showed.' : ''
+  return `Idea: ${JSON.stringify(idea.slice(0, MAX_IDEA))}${moments}${long}${extra && `\n${extra}`}${keep}\nFormat: ${format} (${format === '9:16' ? 'vertical, for reels' : 'horizontal, widescreen'}).\nLength: about ${seconds} seconds in total, in about ${shots} shots${tempo === 'fast' ? ', cut fast: short shots, strong actions' : tempo === 'calm' ? ', cut slowly: long, quiet shots' : ''}.\nAnswer with the JSON object only.`
 }
 
 const text = (/** @type {unknown} */ v, /** @type {number} */ max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
@@ -338,11 +348,11 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
   }
   const castIds = ids(cast)
   const placeIds = ids(places)
-  const list = Array.isArray(raw?.shots) ? raw.shots.slice(0, MAX_SHOTS) : []
+  const list = Array.isArray(raw?.shots) ? raw.shots.slice(0, shotRoof(kind)) : []
   // Com a ideia em momentos, o modelo pequeno às vezes escreve a hora em que cada plano começa (0, 5, 10...) no lugar da duração.
   const starts = list.map((/** @type {any} */ s) => Number(s?.seconds))
   const clock = seconds > 0 && list.length > 2 && starts[0] === 0 && starts.every((/** @type {number} */ at, /** @type {number} */ i) => !i || at > starts[i - 1]) && seconds > starts[list.length - 1]
-  if (list.length < 2) errors.push(`"shots" must have 2 to ${MAX_SHOTS} shots.`)
+  if (list.length < 2) errors.push(`"shots" must have 2 to ${shotRoof(kind)} shots.`)
   /** @type {Shot[]} */
   const shots = list.map((/** @type {any} */ s, /** @type {number} */ i) => {
     const at = `Shot ${i + 1}`
@@ -428,7 +438,7 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
   if (kind === 'clip' && seconds > 0 && shots.length >= 2 && shots.length * studio.max >= seconds && shots.length * MIN_SHOT <= seconds) fitShots(shots, seconds, MIN_SHOT, studio.max).forEach((s, i) => (shots[i].seconds = s.seconds))
   // No Drama, o modelo pequeno dava a cada plano os segundos do momento inteiro (48 s para um filme de 30), ou 2 a todos (18 s): os mais longos encurtam e os
   // mais curtos crescem, sem cortar o tempo da fala. Só quando a soma sai do que o filme aceita.
-  const longest = Math.min(MAX_FILM, seconds * 1.3) + 1
+  const longest = Math.min(filmRoof(kind), seconds * 1.3) + 1
   const off = (/** @type {number} */ sum) => sum < seconds * 0.7 || sum > longest
   if (kind === 'drama' && seconds > 0 && off(shots.reduce((sum, s) => sum + s.seconds, 0))) fitShots(shots, seconds, MIN_SHOT, studio.max).forEach((s, i) => (shots[i].seconds = Math.max(s.seconds, Math.ceil(lineSeconds(s.line?.text ?? '')))))
   const total = shots.reduce((sum, s) => sum + s.seconds, 0)
@@ -750,10 +760,10 @@ export function moveShot(doc, from, to) {
   return rebuild(doc, order)
 }
 
-/** Uma cópia do plano logo depois dele, ainda sem quadro nem vídeo (até MAX_SHOTS). @template {Cut} D @param {D} doc @param {number} i @returns {D} */
+/** Uma cópia do plano logo depois dele, ainda sem quadro nem vídeo (até shotRoof). @template {Cut} D @param {D} doc @param {number} i @returns {D} */
 export function duplicateShot(doc, i) {
   const n = doc.plan.shots.length
-  if (n >= MAX_SHOTS || !(i >= 0 && i < n)) return doc
+  if (n >= shotRoof(doc.plan.studio) || !(i >= 0 && i < n)) return doc
   // -i-1: a cópia do plano i, que entra sem nada feito.
   const next = rebuild(doc, [...[...Array(n).keys()].slice(0, i + 1), -i - 1, ...[...Array(n).keys()].slice(i + 1)])
   // As versões são do plano copiado.

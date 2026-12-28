@@ -80,7 +80,7 @@ With **Run plans without asking** on, Cue skips the questions and the stops and 
 
 Good to know:
 
-- A film has up to 30 seconds, vertical unless you ask for horizontal. Cue makes Cinema, Anime and Short drama films. An ad starts from a photo and a music video from a song: make those in the Studio.
+- A film has up to 30 seconds (a short drama, up to 60), vertical unless you ask for horizontal. Cue makes Cinema, Anime and Short drama films. An ad starts from a photo and a music video from a song: make those in the Studio.
 - It needs FLUX.2 Klein for the pictures and the video model of the Studio. The chat offers the download when one is missing.
 - An image open in the chat is not used in the film yet.
 

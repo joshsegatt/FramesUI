@@ -39,7 +39,7 @@ export const STUDIO_RULES = /** @type {Record<StudioKind, Studio>} */ ({
     max: LTX_SHOT,
     still: 'Film still',
     motion: 'cinematic',
-    lengths: [15, 20, 30],
+    lengths: [15, 20, 30, 60],
     rules: [
       'This is an episode of a short drama for phones, with characters who talk. Open on the conflict in the first shot, raise it, turn it, and end on a hook that makes people want the next episode.',
       'Each shot has "line": what ONE character says in it, or null when nobody speaks. At least half of the shots have a line. {"who": "<the id of a character in this shot>", "text": "<the exact words>"}',
