@@ -1,12 +1,14 @@
 // Os painéis ao lado do palco: Editar, Modo App e Vídeo, e as peças que o da aba Imagem (App.tsx) também usa.
 import type { CSSProperties, ReactNode } from 'react'
 import { downloadText, halted } from '../engine/speed.mjs'
+import { MAX_REFS } from '../engine/reference.mjs'
 import { VIDEO_SIZES } from '../engine/video.mjs'
 import { msg, tr, trn } from '../i18n.mjs'
+import { TPL } from './compare'
 import { Download } from './cue/Download'
 import { FileButton } from './FileButton'
-import { gbs, type Fit } from './fit'
-import type { AppInfo, BootInfo, Downloading, EditInfo, ToolInfo } from './frames'
+import { gbs, modelName, type Fit } from './fit'
+import type { AppInfo, BootInfo, Downloading, EditInfo, ImageModel, RefImage, RefKind, ToolInfo } from './frames'
 import { Icon, icons } from './icons'
 import { message } from './message'
 import { VIDEO_TEMPLATE } from './VideoGate'
@@ -346,5 +348,93 @@ export function VideoPanel({ boot, onApp, format, setFormat, quality, setQuality
       </label>
       {loras}
     </>
+  )
+}
+
+/** As fotos de Referências, cada uma com o que guardar dela. */
+export function RefsField({ refs, onKind, onRemove, onPick, editor, downloads, onError }: { refs: { id: string; url: string; ref: RefImage }[]; onKind: (id: string, kind: RefKind) => void; onRemove: (id: string) => void; onPick: (file: File | undefined) => void; editor: EditInfo | null; downloads: Downloads; onError: OnError }) {
+  return (
+    <fieldset className="field refs-field" data-empty={refs.length === 0 || undefined}>
+      <legend>
+        {tr('References')} {refs.length > 0 && <output>{`${refs.length}/${MAX_REFS}`}</output>}
+      </legend>
+      {refs.length > 0 && (
+        <ul className="refs">
+          {refs.map((r, i) => (
+            <li key={r.id}>
+              <img src={r.url} alt={tr('Reference {0}', i + 1)} />
+              <select value={r.ref.kind} onChange={e => onKind(r.id, e.target.value as RefKind)} aria-label={tr('What to keep from reference {0}', i + 1)}>
+                <option value="character">{tr('The person')}</option>
+                <option value="style">{tr('The style')}</option>
+                <option value="product">{tr('The product')}</option>
+              </select>
+              <button className="btn icon" onClick={() => onRemove(r.id)} title={tr('Remove')} aria-label={tr('Remove reference {0}', i + 1)}>
+                <Icon size={15}>{icons.remove}</Icon>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {refs.length < MAX_REFS && (
+        <FileButton onFile={onPick}>
+          <Icon size={15}>{icons.refs}</Icon>
+          {refs.length ? tr('Add another photo') : tr('Add a photo')}
+        </FileButton>
+      )}
+      <small>
+        {refs.length
+          ? tr('FLUX.2 Klein generates this image, keeping from each photo what you chose.')
+          : tr('Optional. Keep a person, a style or a product from your photos in the new image.')}
+      </small>
+      {refs.length > 0 &&
+        editor &&
+        editor.missing > 0 && <Get name={editor.template} label={editor.title} size={editor.toGet} downloads={downloads} onError={onError} />}
+    </fieldset>
+  )
+}
+
+/** O modelo da aba Imagem: os do PC e os que dá para baixar. known: é um arquivo do PC, e não um fluxo pronto que ainda não chegou. */
+export function ModelField({ hidden, model, onModel, tpl, known, thumb, models, imageModels, fitOf, downloads, onError }: { hidden: boolean; model: string; onModel: (model: string) => void; tpl: ImageModel | undefined; known: boolean; thumb: string; models: string[] | undefined; imageModels: ImageModel[]; fitOf: (bytes: number) => Fit | null; downloads: Downloads; onError: OnError }) {
+  return (
+    <div className="field" hidden={hidden}>
+      <span>{tr('Model')}</span>
+      <label className="model-card">
+        <img src={thumb} alt="" />
+        <span>
+          <b>{tpl ? tpl.title : model && known ? modelName(model) : tr('No model')}</b>
+          <small>{tpl ? `${gbs(tpl.size)} · ${tpl.missing ? tr('not downloaded') : tr('installed')}` : model ? tr('Image · installed') : tr('Choose a model')}</small>
+        </span>
+        <Icon size={14}>{icons.caret}</Icon>
+        {/* A lista nativa abre por cima do card: acessível pelo teclado e pelo leitor de tela. */}
+        <select value={model} onChange={e => onModel(e.target.value)} disabled={!models} aria-label={tr('Model')}>
+          {!model && <option value="">{tr('Choose a model')}</option>}
+          <optgroup label={tr('On this computer')}>
+            {imageModels
+              .filter(t => !t.missing)
+              .map(t => (
+                <option key={t.name} value={TPL + t.name}>{t.title}</option>
+              ))}
+            {models?.map(m => (
+              <option key={m} value={m}>{modelName(m)}</option>
+            ))}
+          </optgroup>
+          {imageModels.some(t => t.missing) && (
+            <optgroup label={tr('To download')}>
+              {imageModels
+                .filter(t => t.missing)
+                .map(t => (
+                  <option key={t.name} value={TPL + t.name}>
+                    {t.title} · {gbs(t.size)}
+                    {fitOf(t.size) ? ` · ${fitOf(t.size)!.short}` : ''}
+                  </option>
+                ))}
+            </optgroup>
+          )}
+        </select>
+      </label>
+      {tpl && fitOf(tpl.size) && <small className={fitOf(tpl.size)!.level === 'ok' ? undefined : 'warn'}>{fitOf(tpl.size)!.text}.</small>}
+      {tpl?.note && <small>{tr(tpl.note)}.</small>}
+      {tpl && tpl.missing > 0 && <Get name={tpl.name} label={tpl.title} size={tpl.size} downloads={downloads} onError={onError} />}
+    </div>
   )
 }
