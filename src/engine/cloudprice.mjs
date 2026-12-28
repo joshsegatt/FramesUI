@@ -15,7 +15,8 @@ export function costOf(price, size, times, photos = 0) {
  * paid: por chave de não repetir (once), porque o mesmo pedido mandado de novo não é cobrado duas vezes. done: já se sabe quanto custou.
  * @typedef {{ film: string, order: string, cost: number, done?: boolean }} Paid
  * @typedef {{ caps: Record<string, number>, paid: Record<string, Paid> }} Book
- * @typedef {{ spent: number, waiting: number, cap: number | null }} FilmCost
+ * doubt: a parte de spent que é de pedidos sem resposta. Pedir o mesmo plano de novo não a soma duas vezes.
+ * @typedef {{ spent: number, waiting: number, doubt: number, cap: number | null }} FilmCost
  */
 /** O maior teto de um filme, em dólares. */
 export const MAX_CAP = 10_000
@@ -31,7 +32,7 @@ export function filmCost(book, film, history, live) {
   const known = new Set(rows.map(p => p.order))
   const old = history.reduce((sum, e) => sum + (e.director === film && Number(e.cost) > 0 && !(e.order && known.has(e.order)) ? Number(e.cost) : 0), 0)
   const sum = (/** @type {boolean} */ wait) => rows.reduce((n, p) => n + ((!p.done && live.has(p.order)) === wait ? p.cost : 0), 0)
-  return { spent: old + sum(false), waiting: sum(true), cap: book.caps[film] ?? null }
+  return { spent: old + sum(false), waiting: sum(true), doubt: rows.reduce((n, p) => n + (p.done || live.has(p.order) ? 0 : p.cost), 0), cap: book.caps[film] ?? null }
 }
 /** Quanto falta para caber mais este gasto; 0: cabe. @param {FilmCost} now @param {number} cost */
 export function overCap(now, cost) {
