@@ -1,7 +1,7 @@
 // Prova do Ampliar vídeo no app real, numa pasta à parte (<FRAMES_HOME>-upvideo, apagada no fim, com os modelos por link): um vídeo de
 // 4,5 s com som, pelo botão, com os dois modelos e no 1440p exato. Confere tamanho, quantos quadros, som, duração, que as partes sumiram, e a emenda: a
 // diferença para o original não pode pular onde uma parte acaba e a outra começa. As folhas (original em cima, ampliado embaixo, em volta
-// da primeira emenda) e os vídeos ficam em .verify/upvideo-*: olhar. Uso: npm run verify:upvideo (ffmpeg, SeedVR2 3B e Real-ESRGAN)
+// da primeira emenda) e os vídeos ficam em .verify/upvideo-*: olhar. Uso: npm run verify:upvideo [-- --ui: só o menu, sem gerar] (ffmpeg, SeedVR2 3B e Real-ESRGAN)
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -56,7 +56,7 @@ try {
   app = await launch()
   const { js, waitFor, shot } = app
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 300)
-  for (const [n, name] of ['gan', 'seedvr2', '1440p'].entries()) {
+  for (const [n, name] of (process.argv.includes('--ui') ? ['seedvr2'] : ['gan', 'seedvr2', '1440p']).entries()) {
     const exact = name === '1440p'
     const before = gray(FIRST, exact ? 'crop=iw:iw*9/16,' : '')
     await js(`document.querySelector('.nav-item:has([data-icon=history])').click()`)
@@ -66,6 +66,8 @@ try {
     await js(`(() => { document.querySelector('[popovertarget=upscale]').click(); document.querySelectorAll('.upscale-engine button')[${name === 'seedvr2' ? 0 : 1}].click() })()`)
     await sleep(400)
     if (!n) await shot('upvideo-menu')
+    fail(await js(`/2560×1440/.test(document.querySelector('#upscale').innerText)`), 'O menu não oferece o 1440p.')
+    if (process.argv.includes('--ui')) break
     const t0 = Date.now()
     await js(`(() => { const b = [...document.querySelectorAll('#upscale > button')].find(b => b.innerText.includes('${exact ? '1440p' : '2x'}')); if (!b) throw new Error('Falta o modelo neste PC'); b.click() })()`)
     for (let i = 0; i < 1200 && history().length === n + 1; i++) {
@@ -97,7 +99,8 @@ try {
     console.log(`${name}: ${now.width}x${now.height}, ${after.length} quadros, ${took} s | salto comum (90%) ${common.toFixed(2)}, na pior das ${seams.length} emendas ${worst.toFixed(2)}`)
     fail(worst < Math.max(common * 2.5, 1.5), `A emenda aparece: olhar .verify/upvideo-${name}.png`)
   }
-  console.log('APROVADO: Ampliar vídeo. Olhar .verify/upvideo-gan.png e upvideo-seedvr2.png (original em cima) e os vídeos.')
+  if (process.argv.includes('--ui')) console.log('APROVADO: só o menu do Ampliar vídeo, sem gerar. Olhar .verify/upvideo-menu.png.')
+  else console.log('APROVADO: Ampliar vídeo. Olhar .verify/upvideo-gan.png e upvideo-seedvr2.png (original em cima) e os vídeos.')
 } finally {
   app?.close()
   await sleep(2500)

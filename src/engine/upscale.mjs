@@ -52,6 +52,8 @@ export function upscalePrompt({ image, factor, seed, alpha = false }) {
 export const GAN_TEMPLATE = 'utility-gan_upscaler'
 export const GAN_MODEL = 'Real-ESRGAN x4plus'
 export const GAN_FILE = 'RealESRGAN_x4plus.safetensors'
+/** O índice do motor não diz o tamanho deste: sem ele a tela mostrava 1 MB. */
+export const GAN_SIZE = 66_857_836
 /** Placas abaixo disto (GB) ampliam com o Real-ESRGAN por padrão. */
 export const LIGHT_VRAM = 8
 

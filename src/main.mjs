@@ -33,7 +33,7 @@ import { rangeOf } from './engine/library.mjs'
 import { letteringPrompt, MAX_LETTERING, MAX_TRIES, readPrompt, readSystem, readText, textScore } from './engine/lettering.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
-import { GAN_MODEL, GAN_TEMPLATE, exact1440, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor, gluePrompt, MAX_VIDEO_PIXELS, MAX_VIDEO_SECONDS, onVideo, videoParts, wholeVideo } from './engine/upscale.mjs'
+import { exact1440, GAN_MODEL, GAN_SIZE, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor, gluePrompt, MAX_VIDEO_PIXELS, MAX_VIDEO_SECONDS, onVideo, videoParts, wholeVideo } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, TRANSLATE_ONLY, translateGraph, TRANSLATORS } from './engine/translate.mjs'
 import { brainsFor, chosenFile, pickBrain, EYE_MODELS, FILM_EYES, studioEyes, PROMPT_CHOICES, PROMPT_MODELS, promptModelNow, TEXT_CHOICES, TEXT_MODELS, textDownload } from './engine/textmodels.mjs'
 import { hasLettering, readUpsampled, upsampleGraph } from './engine/upsampler.mjs'
@@ -2431,7 +2431,7 @@ action('frames:tools', { name: 'tools.list', description: 'Upscale, Remove backg
   // Ampliar leve (Real-ESRGAN): a outra opção do menu, o padrão nas placas pequenas.
   const gan = await toolInfo(GAN_TEMPLATE)
   const vram = readSettings().vramGb
-  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS, maxVideoPixels: MAX_VIDEO_PIXELS, gan, light: !!vram && vram < LIGHT_VRAM }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo(), pick, guide: await guideInfo() }
+  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS, maxVideoPixels: MAX_VIDEO_PIXELS, gan: gan && { ...gan, size: gan.size || GAN_SIZE }, light: !!vram && vram < LIGHT_VRAM }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo(), pick, guide: await guideInfo() }
 })
 
 // Seleção no Editar (src/engine/select.mjs): a máscara do assunto, do fundo ou do objeto clicado, em PNG cinza (branco onde
