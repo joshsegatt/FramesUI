@@ -1,7 +1,7 @@
 // @ts-check
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canShoot, CINEMA_FILES, cinemaCaption, cinemaPrompt } from '../src/engine/cinema.mjs'
+import { canShoot, CINEMA_FILES, cinemaCaption, cinemaPrompt, goesLeft } from '../src/engine/cinema.mjs'
 import { CAMERAS, SIZES } from '../src/engine/director.mjs'
 
 const film = (/** @type {any} */ shot, /** @type {any} */ more = {}) => /** @type {any} */ ({
@@ -63,4 +63,20 @@ test('auge: o plano vira três tempos seguidos que somam a duração; sem auge, 
     assert.ok(!JSON.stringify(j).includes('slowly'))
   }
   assert.equal(JSON.parse(cinemaCaption(film({}), film({}).shots[0])).events.length, 1)
+})
+
+test('acompanhar segue para a esquerda só quando a ação vai para lá', () => {
+  const left = ['Lara runs to the left through the rain.', 'She sprints toward the left side of the frame, coat flying', 'A red car races from right to left across the bridge', 'He walks left, head down', 'The fox trots, then dashes leftward', 'Two kids run in from the right', 'Lara runs to the left and looks back', 'As the storm grows, she rides screen left', 'He is running left along the wall', 'She runs to the left of the frame']
+  const same = ['Lara runs in the rain.', 'Lara slows, glances left and right, heart pounding', 'She walks while looking to the left', 'He runs with a knife in his left hand', 'She walks out and leaves what is left behind', 'Everyone left the room running', 'She runs from left to right', 'She runs to the left, then runs to the right', 'She runs right through the wall', 'Lara runs as a taxi drives to the left', 'He moves the cup to the left hand', 'She turns her head to the left', 'He runs from right behind the door', 'She walks to the left of the car', 'The left wheel spins as he drives']
+  assert.deepEqual(left.filter(a => !goesLeft(a)), [])
+  assert.deepEqual(same.filter(goesLeft), [])
+  const read = (/** @type {any} */ shot) => cinemaCaption(film(shot), film(shot).shots[0])
+  for (const peak of [undefined, 'the window bursts behind her.']) {
+    const j = JSON.parse(read({ action: left[0], peak }))
+    assert.ok(j.events.every((/** @type {any} */ e) => e.camera_motion[0].camera_motion.join() === 'track_left'))
+    assert.match(j.events[0].event_description, /camera (?:races|travels) to the left/)
+    assert.match(read({ action: same[0], peak }), /"track_right"/)
+  }
+  // As outras câmeras não mudam com o texto.
+  for (const camera of CAMERAS.filter(c => c !== 'tracking')) assert.equal(read({ camera, action: left[0] }).includes('track_left'), false)
 })

@@ -59,6 +59,22 @@ const FRAMING = {
   extreme_close: 'Extreme close-up of one detail, which fills the picture from the first frame to the last.',
 }
 
+// "Acompanhar" pedia sempre a câmera para a direita, mesmo com a pessoa correndo para a esquerda. Só muda quando a ação diz que alguém vai
+// para lá: olhar para a esquerda, a mão esquerda, sair ("left the room") ou outra coisa que passa ("as a taxi drives to the left") não contam.
+const GOES = 'runs?|running|sprint|rac(?:es?|ing)|rush|dash|walk|strid|march|jog|mov(?:es?|ing)|head(?:s|ing)|go(?:es|ing)|rid(?:es?|ing)|driv(?:es?|ing)|gallop|charg|cross|fl(?:y|ies)|swim|slid(?:es?|ing)|skid|speed|travel|flee|skat|sail|stroll|creep|crawl|hurr|bolt|stagger|limp|leap|jump|glid|cycl|pedal|chas'
+const LOOKS = /\b(?:look|glanc|gaz|star(?:es?|ing)\b|peer|point|aim|gestur|nod|turn\w* (?:his|her|their|its|the) head)/i
+/** Alguém vai para este lado da tela. @param {string[]} parts @param {string} side @param {string} other */
+const heads = (parts, side, other) => {
+  const to = '\\bto(?:wards?)? (?:the |screen[- ]|the screen[- ])' + side + '\\b(?! (?:hand|arm|leg|foot|shoulder|of (?!the (?:frame|screen|picture|image))))'
+  const re = new RegExp('\\b(?:' + GOES + ')\\w*\\b.*(?:' + to + '|\\b' + side + 'wards?\\b|\\bscreen[- ]' + side + '\\b|\\b' + other + '[- ]to[- ]' + side + '\\b|\\bfrom the ' + other + '\\b(?! (?:hand|arm|leg|foot|shoulder)))|\\b(?:' + GOES + ')\\w* ' + side + '\\b(?=[^\\w\\s]|$| (?:across|along|down|past|toward))', 'i')
+  return parts.some(p => re.test(p))
+}
+/** A ação vai para a esquerda, e só para ela. @param {string} action */
+export function goesLeft(action) {
+  const parts = action.split(/[.,;]|\band\b|(?=\b(?:as|while|when)\b)/i).map(p => p.trim()).filter(p => !/^(?:as|while|when)\b/i.test(p) && !LOOKS.test(p))
+  return heads(parts, 'left', 'right') && !heads(parts, 'right', 'left')
+}
+
 /** A ficha do plano, como o modelo lê. @param {FilmPlan} plan @param {Shot} shot */
 export function cinemaCaption(plan, shot) {
   const cast = shot.cast.flatMap(id => plan.cast.find(c => c.id === id) ?? [])
@@ -68,7 +84,9 @@ export function cinemaCaption(plan, shot) {
   const tight = shot.size === 'close' || shot.size === 'extreme_close'
   const set = setText(plan.set)
   const style = clean(plan.look)
-  const happens = `${clean(shot.action)}. ${cast.length ? 'The movement is natural and continuous, with real weight, breathing and small changes in the face. ' : ''}${tight ? '' : 'The place stays the same. '}${(peak ? FAST : CAMERA)[shot.camera]}`
+  const left = shot.camera === 'tracking' && goesLeft(shot.action)
+  const camera = left ? (peak ? 'The camera races to the left along with the subject.' : 'The camera travels to the left with the subject and keeps the same distance.') : (peak ? FAST : CAMERA)[shot.camera]
+  const happens = `${clean(shot.action)}. ${cast.length ? 'The movement is natural and continuous, with real weight, breathing and small changes in the face. ' : ''}${tight ? '' : 'The place stays the same. '}${camera}`
   // Começo, auge e depois, cada um no seu tempo (2026-12-25, mesmos quadros e seeds): numa frase só o modelo fazia um movimento morno do
   // primeiro ao último quadro.
   const at = (/** @type {number} */ part) => Math.round(shot.seconds * part * 10) / 10
@@ -93,7 +111,7 @@ export function cinemaCaption(plan, shot) {
       event_index,
       time_range_sec: time,
       event_description,
-      camera_motion: [{ time_range_sec: time, camera_motion: TAGS[shot.camera] }],
+      camera_motion: [{ time_range_sec: time, camera_motion: left ? ['track_left'] : TAGS[shot.camera] }],
       contained_actions: cast.length ? [{ time_range_sec: time, action: `${id(0)} ${action}.` }] : [],
     })),
     quality: { video_quality: `Sharp, detailed and stable. ${style}.`, text_logos_overlays: null, artifacts: null },

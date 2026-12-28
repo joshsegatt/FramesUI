@@ -114,7 +114,7 @@ When you redo the sheet of a character or a place, the shots that use it are mar
 - **The cast comes first.** Every character and place is described once, with every detail that must stay the same (face, hair, clothes; objects, time of day). Each frame gets the sheets of the people in it as references, and the place picture for the colors and light.
 - **One look for the whole film.** The **Look** is repeated in every picture and every video, so the shots share one film stock, palette and light.
 - **Shots that continue.** When the script says a shot continues into the next one (same place, the action goes on), the next shot starts on the last frame of the previous video instead of a new picture. You see *Starts where shot N ends* on it until the shots are filmed.
-- **Framing and camera in film words.** Wide, medium, close-up, extreme close-up and over the shoulder; a still camera, push in, pull out, pans, tilts, tracking, orbit and handheld. Each becomes the words the image and video models understand.
+- **Framing and camera in film words.** Wide, medium, close-up, extreme close-up and over the shoulder; a still camera, push in, pull out, pans, tilts, tracking, orbit and handheld. Each becomes the words the image and video models understand. In **Cinema** and **Ad**, with the larger video model, **Tracking** goes to the left when the action says so (*she runs to the left*); otherwise it goes to the right.
 
 ## Looks
 
