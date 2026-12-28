@@ -595,6 +595,17 @@ export const clipDue = (doc, i) => ['no', 'old'].includes(doc.marks?.[doc.clips[
 export const frameWaits = (doc, i) => (continues(doc.plan, i) ? frameWaits(doc, i - 1) : frameDue(doc, i))
 /** A marca do plano como a tela mostra: a do vídeo, ou a do quadro enquanto não há vídeo. @param {Marked} doc @param {number} i @returns {'ok' | 'no' | 'old' | null} */
 export const reviewOf = (doc, i) => doc.marks?.[doc.clips[i] ?? doc.frames[i] ?? ''] ?? (doc.marks?.[doc.frames[i] ?? ''] === 'old' ? 'old' : null)
+/**
+ * Em que etapa o filme está (o recusado e o velho contam como por fazer): 0 elenco, 1 storyboard, 2 vídeos, 3 montagem; film: já montado.
+ * @param {Marked & { plan: { cast: { id: string }[], places: { id: string }[], shots: { after: string }[] }, sheets: Record<string, string>, film?: string }} doc
+ * @param {(file: string | null | undefined) => boolean} has o arquivo ainda existe
+ */
+export function filmStep(doc, has) {
+  const cast = [...doc.plan.cast, ...doc.plan.places].every(m => has(doc.sheets[m.id]))
+  const frames = doc.plan.shots.every((_, i) => continues(doc.plan, i) || (has(doc.frames[i]) && !frameDue(doc, i)))
+  const clips = doc.clips.every((c, i) => has(c) && !clipDue(doc, i))
+  return { cast, frames, clips, film: has(doc.film), step: !cast ? 0 : !frames ? 1 : !clips ? 2 : 3 }
+}
 /** Aprova, recusa ou tira a marca. Aprovar um plano velho é ficar com ele. @template {Marked} D @param {D} doc @param {number} i @param {'ok' | 'no' | null} to @returns {D} */
 export function markShot(doc, i, to) {
   const kept = to === 'ok' && frameDue(doc, i) ? { ...doc, marks: marking(doc, [doc.frames[i]], null) } : doc
