@@ -44,7 +44,7 @@ Names without a folder are in `src/renderer/`.
 
 - **A drawing tool** next to the brush and the lasso: `src/renderer/Editor.tsx`.
 - **An option in the panel on the left**: `EditPanel` in `src/renderer/Panels.tsx`. Its state lives in `App.tsx`.
-- **Something new for the engine to do**: the graph in `src/engine/edit.mjs`, and the action `frames:edit` in `src/main.mjs`.
+- **Something new for the engine to do**: the graph in `src/engine/edit.mjs`, and the action `frames:edit` in `src/engine/toolhost.mjs`.
 - **A new action**: define it with `action(...)`, or `createAction(...)` when it makes a picture and has to wait in the queue. Then add one line to `src/preload.cjs` and its type to `src/renderer/frames.d.ts`.
 
 Then: the text in the seven files of `src/locales`, the page in `site/guide/edit.md`, and a screenshot in the pull request.

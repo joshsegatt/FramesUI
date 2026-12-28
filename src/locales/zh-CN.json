@@ -2342,5 +2342,13 @@
   "Try another sound": "换一种声音试试",
   "The engine finished without returning the sound.": "引擎已完成，但没有返回声音。",
   "The sound model returned silence. Try another sound.": "声音模型返回了静音。换一种声音试试。",
-  "None chosen": "未选择"
+  "None chosen": "未选择",
+  "Use an MP4 video.": "请使用 MP4 视频。",
+  "Use a video of up to {0} seconds and {1} MB.": "请使用不超过 {0} 秒、{1} MB 的视频。",
+  "FramesUI cannot be sure this video leaves without what the camera saved in it, such as the location. Export it again in a video editor, as H.264.": "FramesUI 无法确保此视频发送时不带相机保存的信息（例如位置）。请用视频编辑器重新导出为 H.264。",
+  "This model does not take a video.": "此模型不接受视频。",
+  "Reference video (optional)": "参考视频（可选）",
+  "Add video": "添加视频",
+  "The new video follows its movement, camera or style: say which in the description. It takes the place of the first frame.": "新视频会沿用它的动作、镜头或风格：请在描述中说明是哪一项。它会代替首帧。",
+  "This text and this video go to OpenRouter and to the company of the model. The location, the date and the device saved in the file stay behind. The list has no price for sending a video, so it may cost more than shown.": "此文本和视频会发送给 OpenRouter 和模型所属公司。文件中保存的位置、日期和设备信息不会发送。价目表没有列出发送视频的价格，因此实际费用可能高于显示的金额。"
 }

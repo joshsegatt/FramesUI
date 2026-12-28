@@ -9,6 +9,7 @@ import { inEnglish, tr } from '../i18n.mjs'
 import { ACCOUNT, createAccount } from './account.mjs'
 import { bytes, int, list, num, obj, str } from './actions.mjs'
 import { imageSize } from './batch.mjs'
+import { readyClip } from './clip.mjs'
 import { cleanPicture, CLOUD, imageBody, MAX_REFS, mediaType, videoBody } from './cloud.mjs'
 import { createCloud } from './cloudhost.mjs'
 import { filmCost, MAX_CAP } from './cloudprice.mjs'
@@ -118,7 +119,7 @@ export function accountHost({ outputDir, send, writeLog, readHistory, addHistory
     costs().setCap(String(film), cap)
     return costNow(String(film))
   })
-  const cloudAsk = obj({ run: str(100), model: str(200), prompt: str(8000), ratio: str(20), size: str(20), count: int(1, 4), seconds: num(0, 60), photos: list(bytes, MAX_REFS) }, ['run', 'model', 'prompt'])
+  const cloudAsk = obj({ run: str(100), model: str(200), prompt: str(8000), ratio: str(20), size: str(20), count: int(1, 4), seconds: num(0, 60), photos: list(bytes, MAX_REFS), clip: bytes }, ['run', 'model', 'prompt'])
   action('frames:cloud-make', { name: 'cloud.make', description: 'Make an image or video with a paid model, on the account of the person.', risk: 'create', ui: true, args: ['run', '...'], input: cloudAsk }, async ({ run, ...input }) => {
     const m = await cloud().find(String(input?.model ?? ''))
     const prompt = String(input?.prompt ?? '').trim().slice(0, 8000)
@@ -129,8 +130,9 @@ export function accountHost({ outputDir, send, writeLog, readHistory, addHistory
     /** @type {import('./cloudhost.mjs').Asked} */
     const asked = { prompt, model: m.id, name: m.name, ratio, size }
     if (m.kind === 'video') {
+      if (input?.clip && !m.clip) throw new Error(tr('This model does not take a video.'))
       if (m.needsImage && !photos.length) throw new Error(tr('This model needs a first frame: add a photo.'))
-      const body = videoBody(m, { prompt, ratio, size, seconds: Number(input?.seconds), ...(m.first ? { first: photos[0] ?? null } : { pictures: photos }) })
+      const body = videoBody(m, { prompt, ratio, size, seconds: Number(input?.seconds), clip: input?.clip ? readyClip(input.clip) : null, ...(m.first ? { first: photos[0] ?? null } : { pictures: photos }) })
       await cloud().video(String(run), body, { ...asked, seconds: body.duration })
       return []
     }

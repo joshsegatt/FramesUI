@@ -2390,5 +2390,13 @@
   "Try another sound": "Tentar outro som",
   "The engine finished without returning the sound.": "O motor terminou sem devolver o som.",
   "The sound model returned silence. Try another sound.": "O modelo de som devolveu silêncio. Tente outro som.",
-  "None chosen": "Nenhuma escolhida"
+  "None chosen": "Nenhuma escolhida",
+  "Use an MP4 video.": "Use um vídeo MP4.",
+  "Use a video of up to {0} seconds and {1} MB.": "Use um vídeo de até {0} segundos e {1} MB.",
+  "FramesUI cannot be sure this video leaves without what the camera saved in it, such as the location. Export it again in a video editor, as H.264.": "O FramesUI não consegue garantir que este vídeo saia sem o que a câmera gravou nele, como a localização. Exporte de novo num editor de vídeo, em H.264.",
+  "This model does not take a video.": "Este modelo não aceita vídeo.",
+  "Reference video (optional)": "Vídeo de referência (opcional)",
+  "Add video": "Adicionar vídeo",
+  "The new video follows its movement, camera or style: say which in the description. It takes the place of the first frame.": "O vídeo novo segue o movimento, a câmera ou o estilo dele: diga qual na descrição. Ele entra no lugar do primeiro quadro.",
+  "This text and this video go to OpenRouter and to the company of the model. The location, the date and the device saved in the file stay behind. The list has no price for sending a video, so it may cost more than shown.": "Este texto e este vídeo vão ao OpenRouter e à empresa do modelo. O lugar, a data e o aparelho gravados no arquivo não vão. A lista não traz preço para enviar um vídeo, então pode custar mais do que o mostrado."
 }
