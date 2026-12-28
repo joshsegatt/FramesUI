@@ -630,8 +630,21 @@ export function versionsOf(doc, i) {
   const is = (/** @type {Version} */ v) => JSON.stringify([v.shot, v.frame, v.clip])
   return [...(s.versions ?? []).filter((/** @type {Version} */ v) => !now.length || is(v) !== is(now[0])), ...now].sort((a, b) => a.n - b.n)
 }
-/** Guarda a versão de agora antes de o plano mudar (sem quadro, não há o que guardar). @template {Cut} D @param {D} doc @param {number} i @returns {D} */
+/**
+ * Guarda a versão de agora antes de o plano mudar (sem quadro, não há o que guardar), e a dos já filmados que continuam dele: mudar este
+ * tira o quadro e o vídeo deles. @template {Cut} D @param {D} doc @param {number} i @returns {D}
+ */
 export function keepVersion(doc, i) {
+  return keepNext(keepOne(doc, i), i)
+}
+/** Só os que continuam do plano. @template {Cut} D @param {D} doc @param {number} i @returns {D} */
+function keepNext(doc, i) {
+  let next = doc
+  for (let k = i; doc.plan.shots[k]?.after === 'continue' && k + 1 < doc.frames.length; k++) if (doc.clips[k + 1]) next = keepOne(next, k + 1)
+  return next
+}
+/** @template {Cut} D @param {D} doc @param {number} i @returns {D} */
+function keepOne(doc, i) {
   if (!doc.frames[i]) return doc
   const all = versionsOf(doc, i)
   const next = { ...doc.plan.shots[i], versions: all.slice(1 - MAX_VERSIONS), take: Math.max(...all.map(v => v.n)) + 1 }
@@ -643,6 +656,7 @@ export function pickVersion(doc, i, n) {
   const to = all.find(v => v.n === n)
   if (!to || n === (/** @type {any} */ (doc.plan.shots[i]).take ?? 1)) return doc
   const put = (/** @type {(string | null)[]} */ list, /** @type {string | null} */ v) => list.map((x, k) => (k === i ? v : x))
+  doc = keepNext(doc, i)
   const shot = { ...to.shot, after: doc.plan.shots[i].after, versions: all.filter(v => v !== to), take: n }
   const [frames, clips, odd] = [put(doc.frames, to.frame), put(doc.clips, to.clip), put(doc.odd, to.odd)]
   for (let k = i; doc.plan.shots[k]?.after === 'continue' && k + 1 < frames.length; k++) frames[k + 1] = clips[k + 1] = odd[k + 1] = null

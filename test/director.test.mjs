@@ -615,3 +615,17 @@ test('mudar um plano na mesa guarda a versão pronta uma vez só', () => {
   // Só o corte mudou: o plano não perde nada, nem ganha versão.
   assert.equal(editKept(start, 0, { after: 'cut' }).plan.shots[0].versions, undefined)
 })
+
+test('versões: mudar um plano guarda também os que continuam dele, que perdem o quadro e o vídeo', () => {
+  const shot = (/** @type {string} */ action, after = 'cut') => ({ seconds: 3, size: 'medium', camera: 'static', place: 'p1', cast: ['c1'], action, beat: '', after })
+  const doc = /** @type {any} */ ({ plan: { shots: [shot('a', 'continue'), shot('b', 'continue'), shot('c'), shot('d')] }, frames: ['a', 'b', 'c', 'd'], clips: ['va', 'vb', 'vc', 'vd'], odd: [null, null, null, null] })
+  const redrawn = withTake(keepVersion(doc, 0), 0, { file: 'a2', odd: null })
+  assert.deepEqual(redrawn.clips, [null, null, null, 'vd'])
+  const refilmed = { ...redrawn, frames: ['a2', 'b2', 'c2', 'd'], clips: ['va2', 'vb2', 'vc2', 'vd'] }
+  for (const [i, old] of [[1, 'vb'], [2, 'vc']]) assert.deepEqual(versionsOf(refilmed, Number(i)).map(v => v.clip), [old, `${old}2`])
+  assert.equal(versionsOf(refilmed, 3).length, 1, 'o que não continua fica como estava')
+  // Voltar a uma versão do primeiro também tira os seguintes: os de agora ficam guardados.
+  const back = pickVersion(refilmed, 0, 1)
+  assert.deepEqual(back.clips, ['va', null, null, 'vd'])
+  assert.ok(versionsOf(back, 1).some(v => v.clip === 'vb2') && versionsOf(back, 1).some(v => v.clip === 'vb'))
+})
