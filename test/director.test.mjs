@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { CAMERAS, checkPlacePrompt, checkPlaceSystem, clipEndPrompt, DRIFT_NEGATIVE, LOOK_KEYS, LOOKS, readPlaceCheck, restyle, settingText, SIZES } from '../src/engine/director.mjs'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { unsafeScene } from '../src/engine/carousel.mjs'
-import { frameOdd, settleOrders, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
+import { frameOdd, settleOrders, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, sidesText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
@@ -656,4 +656,18 @@ test('versões: mudar um plano guarda também os que continuam dele, que perdem 
   const back = pickVersion(refilmed, 0, 1)
   assert.deepEqual(back.clips, ['va', null, null, 'vd'])
   assert.ok(versionsOf(back, 1).some(v => v.clip === 'vb2') && versionsOf(back, 1).some(v => v.clip === 'vb'))
+})
+
+test('lados: cada um fica do mesmo lado em todos os planos do lugar, e quem fala sozinho olha para o outro', () => {
+  const s = (/** @type {any} */ o) => ({ seconds: 4, size: 'medium', camera: 'static', place: 'p1', cast: ['c1', 'c2'], action: 'they argue across the table', beat: 'x', after: 'cut', line: null, ...o })
+  const plan = /** @type {any} */ ({ look: 'film', studio: 'drama', cast: [{ id: 'c1', name: 'Helena', look: 'a woman' }, { id: 'c2', name: 'Rui', look: 'a man' }], places: [{ id: 'p1', name: 'Sala', look: 'a room' }, { id: 'p2', name: 'Rua', look: 'a street' }] })
+  plan.shots = [s({}), s({ cast: ['c2', 'c1'] }), s({ size: 'close', cast: ['c1'], line: { who: 'c1', text: 'a' } }), s({ size: 'close', cast: ['c2'], line: { who: 'c2', text: 'a' } }), s({ cast: ['c1'], place: 'p2', line: { who: 'c1', text: 'a' } })]
+  assert.equal(sidesText(plan, plan.shots[0]), 'Helena is on the left side of the picture and Rui is on the right side.')
+  assert.equal(sidesText(plan, plan.shots[1]), sidesText(plan, plan.shots[0]), 'a ordem do plano não troca os lados')
+  assert.match(sidesText(plan, plan.shots[2]), /Helena .* toward the right edge/)
+  assert.match(sidesText(plan, plan.shots[3]), /Rui .* toward the left edge/)
+  assert.equal(sidesText(plan, plan.shots[4]), '', 'sozinha no lugar')
+  for (const o of [{ action: 'Rui walks to the left' }, { size: 'over_shoulder' }, { action: 'seen from behind' }]) assert.equal(sidesText(plan, s(o)), '')
+  for (const shot of plan.shots.slice(0, 4)) assert.ok(frameText(plan, shot, true).includes(sidesText(plan, shot)))
+  assert.equal(sidesText({ ...plan, shots: [s({ fx: 'clash' })] }, s({})), '', 'a luta tem a encenação dela')
 })

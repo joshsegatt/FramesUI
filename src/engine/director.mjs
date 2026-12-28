@@ -996,6 +996,7 @@ export function frameText(plan, shot, sheets = false, product = false) {
     `${end(shot.action)}.`,
     // "Runs to the left" não bastava: em 4 de 10 quadros o Klein virou a pessoa para a direita, e no vídeo ela andava de costas (2026-12-28).
     profileText(shot, cast, !!stageText(plan, shot, cast)),
+    sidesText(plan, shot),
     needsText(shot.needs),
     thingText(plan, shot.action),
     stageText(plan, shot, cast),
@@ -1103,6 +1104,25 @@ const profileText = (shot, cast, staged) =>
     ? ''
     : `${cast.length === 1 && isGoer(shot.action, cast[0].name) ? cast[0].name : 'Whoever or whatever moves'} is seen from the side in left profile: the front of the body and the face point to the left edge of the picture, with empty space ahead on the left.`
 
+/**
+ * O lado de cada um numa conversa, o mesmo em todos os planos daquele lugar: quem vem antes no elenco fica à esquerda. Sem dizer, o Klein
+ * trocava os dois de lado de um plano para o outro. Quem fala sozinho no quadro olha para onde o outro está. '' quando a ação já diz um
+ * lado, ou quando a câmera está atrás de alguém. @param {FilmPlan} plan @param {Shot} shot
+ */
+export function sidesText(plan, shot) {
+  if (plan.shots.some(s => s.fx) || shot.size === 'over_shoulder' || shot.size === 'extreme_close' || /\b(?:left|right|from behind|back to back|camera|(?:his|her|their) back)\b/i.test(shot.action)) return ''
+  const order = (/** @type {string[]} */ ids) => plan.cast.filter(c => ids.includes(c.id))
+  if (shot.cast.length === 2) {
+    const [a, b] = order(shot.cast)
+    return a && b ? `${a.name} is on the left side of the picture and ${b.name} is on the right side.` : ''
+  }
+  const [me] = order(shot.cast)
+  if (shot.cast.length !== 1 || !me || !shot.line) return ''
+  // Com quem ele conversa: quem mais aparece naquele lugar, quando é um só.
+  const others = order(plan.shots.filter(s => s.place === shot.place).flatMap(s => s.cast)).filter(c => c.id !== me.id)
+  return others.length === 1 ? `The eyes of ${me.name} look just past the camera, toward the ${plan.cast.indexOf(me) < plan.cast.indexOf(others[0]) ? 'right' : 'left'} edge of the picture.` : ''
+}
+
 /** @param {FilmPlan} plan @param {Shot} shot @param {Member[]} cast @param {{ lead: string, place?: Member, sheets: boolean, product: boolean }} o */
 function tightText(plan, shot, cast, { lead, place, sheets, product }) {
   const hand = /\b(hands?|fingers?|fingertips?|palms?|fists?|knuckles?)\b/i.test(shot.action)
@@ -1111,6 +1131,7 @@ function tightText(plan, shot, cast, { lead, place, sheets, product }) {
   const angle = ANGLES[shot.angle ?? 'eye']
   return [
     lead,
+    sidesText(plan, shot),
     // Num close só cabe o que está no corpo de quem aparece: o motorista de um carro não entra num rosto.
     needsText(shot.needs?.filter(n => cast.some(c => n.startsWith(c.name)))),
     // No rosto, o objeto descrito abriria a câmera: só no detalhe, ou quando a mão está em cena.
