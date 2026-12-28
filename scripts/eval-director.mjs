@@ -14,6 +14,8 @@
 //    clips.html para olhar. Também guarda o quadro de antes e o de agora (frameText) de cada plano.
 // 4. --only gold: mede a conferência do lugar contra test/director-evals/place-gold.json (quadros rotulados olhando).
 // 5. --studio anime|drama|ad|clip|all: os roteiros dos outros studios (STUDIO_IDEAS), com as regras de cada um (falas, produto, canto).
+//    --studio stories: as dez histórias prontas do Drama (stories.mjs), nos 8 idiomas, e quantas viradas de momento caem num corte (até 1 s de diferença). --shift 3: cada
+//    história noutro idioma.
 //    --studio fight: só as lutas do Anime (carga, golpe e depois; o tempo de cada plano sai na lista).
 // Uso: npm run eval:director [-- --film] [--studio all] [--only plans|film|clips|gold] [--n <ideias>] [--idea "<texto>"] [--seconds 15] [--format 9:16] [--seeds 2]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -26,6 +28,9 @@ import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
 import { isFight, SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
+import { STORIES, storySeconds, storyText } from '../src/engine/stories.mjs'
+import { LANGS, setLang } from '../src/i18n.mjs'
+import { REPLY_LANGS } from '../src/engine/agent.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from '../src/engine/video.mjs'
 
 const PLAN_GOAL = 0.85
@@ -104,6 +109,16 @@ const STUDIO_IDEAS = [
   { studio: 'clip', lang: 'French', idea: 'un chanteur traverse une fête foraine vide', seconds: 30, format: '9:16', extra: POP },
   { studio: 'clip', lang: 'Russian', idea: 'певица едет в ночном поезде и вспоминает лето', seconds: 20, format: '16:9', extra: POP },
 ]
+/** As histórias prontas, uma por idioma, como o campo da ideia as recebe. Os textos do script voltam ao inglês. */
+const storyIdeas = () => {
+  const list = STORIES.map((s, i) => {
+    const lang = Object.keys(LANGS)[(i + (Number(arg('--shift')) || 0)) % Object.keys(LANGS).length]
+    setLang(lang)
+    return { studio: 'drama', story: s.key, lang: REPLY_LANGS[lang] ?? 'English', idea: storyText(s, storySeconds(s)), seconds: storySeconds(s), beats: s.beats, format: '9:16' }
+  })
+  setLang('en')
+  return list
+}
 /** Uma luta no Anime ganha as regras dela, como no app. @param {any} b */
 const isFightIdea = b => b.studio === 'anime' && isFight(b.idea)
 /** O nome do idioma como em SPOKEN. @param {string} lang */
@@ -111,7 +126,7 @@ const spokenOf = lang => (lang === 'Simplified Chinese' ? SPOKEN['zh-CN'] : lang
 // --eyes <arquivo>: outro modelo que vê no lugar do de EYES, nas conferências.
 const eyesArg = arg('--eyes')
 const wantStudio = arg('--studio')
-const CASES = /** @type {any[]} */ (wantStudio ? STUDIO_IDEAS.filter(i => wantStudio === 'all' || i.studio === wantStudio || (wantStudio === 'fight' && isFight(i.idea))).slice(0, n) : IDEAS)
+const CASES = /** @type {any[]} */ (wantStudio === 'stories' ? storyIdeas().slice(0, n) : wantStudio ? STUDIO_IDEAS.filter(i => wantStudio === 'all' || i.studio === wantStudio || (wantStudio === 'fight' && isFight(i.idea))).slice(0, n) : IDEAS)
 if (!CASES.length) throw new Error(`No ideas for the studio "${wantStudio}".`)
 
 const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')
@@ -203,7 +218,10 @@ try {
     // O que é de cada studio, para olhar: as falas, onde o produto aparece e quem canta.
     for (const p of plans.filter(p => p.studio && p.plan)) {
       const own = p.plan.shots.map((/** @type {any} */ s) => (p.studio === 'drama' ? `${s.seconds}s ${s.line ? `${s.line.who}: ${s.line.text}` : '-'}` : p.studio === 'ad' ? (s.product ? 'P' : '-') : p.studio === 'clip' ? `${s.seconds}s${s.sings ? ' sings' : ''}` : `${s.fx ? `[${s.fx}] ` : ''}${s.action}`))
-      console.log(`  ${p.studio} "${p.plan.title}": ${own.join(' | ')}`)
+      const cuts = p.plan.shots.map((/** @type {any} */ _, /** @type {number} */ i) => p.plan.shots.slice(0, i).reduce((/** @type {number} */ s, /** @type {any} */ x) => s + x.seconds, 0))
+      const turns = (p.beats ?? []).slice(1).map((/** @type {any} */ _, /** @type {number} */ i) => p.beats.slice(0, i + 1).reduce((/** @type {number} */ a, /** @type {number} */ b) => a + b, 0))
+      const met = turns.filter((/** @type {number} */ at) => cuts.some((/** @type {number} */ c) => Math.abs(c - at) <= 1)).length
+      console.log(`  ${p.studio} "${p.plan.title}"${turns.length ? ` moments ${met}/${turns.length}` : ''}: ${own.join(' | ')}`)
     }
     const ok = plans.filter(p => p.ok).length / plans.length
     console.log(`plans: ${(ok * 100).toFixed(0)}% ok (goal ${PLAN_GOAL * 100}%), ${(plans.reduce((s, p) => s + p.tries, 0) / plans.length).toFixed(2)} answers per plan, ${(plans.reduce((s, p) => s + p.seconds, 0) / plans.length).toFixed(1)} s per plan`)
