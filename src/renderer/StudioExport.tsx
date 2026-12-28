@@ -7,6 +7,7 @@ import { drawCaption } from './captions'
 import { CJK } from './carousel/layout'
 import { cover, drawSlide, fontsReady, loadBitmap, slideBytes, type SlideArt } from './carousel/render'
 import type { CaptionStyle, Entry, FilmDoc } from './frames.d.ts'
+import { message } from './message'
 import { Picker } from './StudioKit'
 
 const STYLES: Record<CaptionStyle, string> = { outline: msg('Outline'), box: msg('Dark box'), yellow: msg('Yellow') }
@@ -102,7 +103,7 @@ export function FilmFiles({ doc, entry, src, onError }: { doc: FilmDoc; entry: E
       setOpen(false)
     } catch (e) {
       setOpen(false)
-      onError(e instanceof Error ? e.message : String(e))
+      onError(message(e))
     } finally {
       setBusy(false)
     }
