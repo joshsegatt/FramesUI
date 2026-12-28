@@ -46,7 +46,8 @@ export function filmState(doc, has) {
     // Montado, mas com plano recusado ou de uma folha de antes: ainda há o que fazer.
     next: at.film && !doc.clips.some((/** @type {unknown} */ _, /** @type {number} */ i) => clipDue(doc, i)) ? 'done' : STAGES[at.step],
     film: file(doc.film),
-    plan: doc.plan,
+    // A foto de uma pessoa não sai do app: o agente sabe que ela existe, sem o nome do arquivo.
+    plan: { ...doc.plan, cast: doc.plan.cast.map((/** @type {{ photo?: string }} */ m) => (m.photo ? { ...m, photo: true } : m)) },
     sheets: Object.fromEntries([...doc.plan.cast, ...doc.plan.places].map(m => [m.id, file(doc.sheets[m.id])])),
     shots: doc.plan.shots.map((/** @type {unknown} */ _, /** @type {number} */ i) => ({
       shot: i + 1,

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { castText, keepSaved, personPhoto, readDirector, readElement } from '../src/engine/director.mjs'
+import { filmState } from '../src/engine/filmhost.mjs'
+import { unsafeTarget } from '../src/engine/mcp.mjs'
 import { headIn, personPrompt, readHead, readPerson, showsFace, withHead } from '../src/engine/person.mjs'
 
 const SEEN = { people: 1, look: 'a retired pilot in his sixties', face: 'square face, gray beard', skin: 'light olive skin', eyes: 'dark brown almond eyes', hair: 'short gray hair', body: 'average build' }
@@ -58,4 +60,14 @@ test('a cabeça vai no nome da foto, que continua sendo uma foto autorizada, e s
 test('a cabeça entra só onde foi medida: uma pessoa, plano médio ou fechado, fora do Anime', () => {
   const at = (/** @type {any} */ s, studio = 'drama') => showsFace(/** @type {any} */ ({ studio }), /** @type {any} */ ({ size: 'close', cast: ['c1'], ...s }))
   assert.deepEqual([at({}), at({ size: 'medium' }), at({ size: 'wide' }), at({ cast: ['c1', 'c2'] }), at({ cast: [] }), at({}, 'anime')], [true, true, false, false, false, false])
+})
+
+test('um agente de fora sabe que há uma foto, mas não o nome dela, e não a usa em campo nenhum', () => {
+  const plan = { title: 'x', shots: [], places: [], cast: [{ id: 'c1', name: 'Ana', look: 'a diver', photo: PHOTO }] }
+  const state = filmState({ id: 'f', format: '9:16', plan, sheets: {}, frames: [], clips: [], odd: [] }, () => false)
+  assert.ok(!JSON.stringify(state).includes(PHOTO) && state.plan.cast[0].photo === true)
+  assert.equal(plan.cast[0].photo, PHOTO, 'o filme não muda')
+  for (const input of [{ imageName: PHOTO }, { imageName: PHOTO.toUpperCase() }, { imageName: `${PHOTO}.` }, { refs: [{ imageName: PHOTO }] }, { guide: { imageName: PHOTO } }, { images: { 'image:1': { name: PHOTO } } }, { plan }])
+    assert.match(String(unsafeTarget('image.generate', input)), /not available to agents/)
+  assert.equal(unsafeTarget('image.generate', { prompt: 'a person in frames', imageName: 'frames_inicio_1.png', bytes: new Uint8Array(9) }), null)
 })

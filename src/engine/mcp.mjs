@@ -5,6 +5,8 @@
 // com a fila e a confirmação na janela, é o main.mjs.
 // Sem a SDK oficial de propósito: o protocolo por stdio é pequeno e a parte que fala com agentes de fora é a mais sensível.
 
+import { PERSON_PREFIX } from './director.mjs'
+
 /** Versões do protocolo que este servidor fala; a mais nova primeiro. */
 export const MCP_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 
@@ -58,6 +60,12 @@ export const hints = formats => {
   }
 }
 
+/**
+ * Cita, em qualquer campo, a foto de uma pessoa guardada para um personagem? Ela é só do filme: um agente a pediria de volta quase igual, como
+ * imagem de entrada. Sem diferenciar maiúsculas, como o Windows. @param {unknown} v @returns {boolean}
+ */
+const citesPerson = v => (typeof v === 'string' ? v.toLowerCase().includes(`${PERSON_PREFIX}_`) : !!v && typeof v === 'object' && !ArrayBuffer.isView(v) && Object.values(v).some(citesPerson))
+
 // Caracteres que enganam quem lê: de controle e de formato (inverter a direção do texto, largura zero).
 const HIDDEN_CHARS = /[\p{Cc}\p{Cf}]/u
 /**
@@ -69,6 +77,7 @@ const HIDDEN_CHARS = /[\p{Cc}\p{Cf}]/u
  */
 export function unsafeTarget(action, input) {
   if (!input || typeof input !== 'object') return null
+  if (citesPerson(input)) return 'the photo of a person used in a film is not available to agents.'
   const fields = /** @type {Record<string, unknown>} */ (input)
   for (const key of ['link', 'pick']) if (typeof fields[key] === 'string' && HIDDEN_CHARS.test(/** @type {string} */ (fields[key]))) return `${key}: hidden or control characters are not allowed.`
   for (const key of ['name', 'file', 'imageName', 'again', 'id', 'folder']) {
