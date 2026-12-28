@@ -3672,7 +3672,11 @@ action(
         blind ||= !there
         // Close de uma mão já começa sem rosto: só conta como saída quem estava no primeiro quadro.
         if (there?.ok) read = there
-        else if (there && (await look(0))?.ok) read = { ...there, gone: true }
+        else if (there) {
+          const began = await look(0)
+          blind ||= !began
+          if (began?.ok) read = { ...there, gone: true }
+        }
       }
       if (usual && photo) {
         const item = readProductCheck(await askBrain(usual, checkProductSystem, checkProductPrompt, { images: [{ file: photo.image, folder: 'input', mp: 0.5 }, seen], max: 120, job }))

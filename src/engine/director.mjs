@@ -608,16 +608,12 @@ export function markShot(doc, i, to) {
 export const withUnseen = (doc, file, unseen) => ({ ...doc, unseen: [...(doc.unseen ?? []).filter(f => f !== file), ...(unseen ? [file] : [])].slice(-300) })
 /**
  * O aviso que é do quadro, e não do vídeo feito dele: `odd` guarda um só por plano, e o do quadro está com o desenho dele.
- * @param {{ frames: (string | null)[], clips: (string | null)[], odd: (string | null)[], strayed?: (string | null)[], takes?: Take[][] }} doc @param {number} i @returns {string | null}
+ * @param {{ frames: (string | null)[], takes?: Take[][] }} doc @param {number} i
  */
-export function frameOdd(doc, i) {
-  const take = takesOf(doc, i).find(t => t.file === doc.frames[i])
-  if (take) return take.odd
-  return doc.clips[i] && doc.strayed?.[i] === doc.clips[i] ? null : (doc.odd[i] ?? null)
-}
+export const frameOdd = (doc, i) => takesOf(doc, i).find(t => t.file === doc.frames[i])?.odd ?? null
 /**
  * O que a conferência diz do plano que está valendo: 'bad' reprovado, 'unseen' não conferido, null passou ou a pessoa aprovou.
- * Aprovar o quadro não aprova o vídeo feito dele. @param {Marked & { odd: (string | null)[], strayed?: (string | null)[], takes?: Take[][], unseen?: string[] }} doc @param {number} i @returns {'bad' | 'unseen' | null}
+ * Aprovar o quadro não aprova o vídeo feito dele. @param {Marked & { odd: (string | null)[], takes?: Take[][], unseen?: string[] }} doc @param {number} i @returns {'bad' | 'unseen' | null}
  */
 export function verdictOf(doc, i) {
   const [frame, clip] = [doc.frames[i], doc.clips[i]]
@@ -1315,7 +1311,7 @@ export function settleOrders(doc, found, why) {
     const at = (/** @type {(string | null)[] | undefined} */ list, /** @type {number} */ k, /** @type {string | null} */ v) => doc.plan.shots.map((_, j) => (j === k ? v : (list?.[j] ?? null)))
     next = { ...next, orders: at(next.orders, i, null) }
     if (got.state === 'ready' && got.file) {
-      next = { ...next, clips: at(next.clips, i, got.file), odd: at(next.odd, i, null), film: undefined }
+      next = { ...next, clips: at(next.clips, i, got.file), odd: at(next.odd, i, frameOdd(doc, i)), film: undefined }
       // O seguinte que continua deste começava no fim do vídeo de antes.
       if (doc.plan.shots[i].after === 'continue' && i + 1 < doc.plan.shots.length) next = { ...next, clips: at(next.clips, i + 1, null), frames: at(next.frames, i + 1, null) }
     } else next = { ...next, odd: at(next.odd, i, why) }
