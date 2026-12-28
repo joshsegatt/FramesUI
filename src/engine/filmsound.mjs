@@ -76,13 +76,13 @@ const HEARD = {
 const AMBIENT = [
   [/\b(?:rain(?!bow)|downpour|(?:thunder)?storm(?!ing))/i, 'pouring rain'],
   [/thunder|lightning|\bstorm/i, 'distant rolling thunder'],
-  [/\b(?:fire(?!d\b)|\w*fire\b|flam(?:e|ing)|torch|burning|lava\b|embers?\b)/i, 'crackling fire'],
-  [/\b(?:wind(?:s|y|swept)?\b|desert|dune|mountain|rooftop|cliff|snow|(?:sand|dust)storm)/i, 'gusts of wind'],
-  [/\b(?:seas?|oceans?|beach(?:es)?|waves|(?:sea)?shores?)\b/i, 'waves breaking'],
+  [/\b(?:fire(?!d\b)|\w*fires?\b|flam(?:e|ing)|torch|burning|lava\b|embers?\b)/i, 'crackling fire'],
+  [/\b(?:(?:whirl)?wind(?:s|y|swept|blown|storms?)?\b|desert|dune|mountain|rooftop|cliff|snow|(?:sand|dust)storm)/i, 'gusts of wind'],
+  [/\b(?:seas?|oceans?|beach(?:es|front|side)?|waves|(?:sea)?shores?(?:lines?)?|oceanfront)\b/i, 'waves breaking'],
   [/\b(?:river|waterfall|streams?\b(?! down))/i, 'running water'],
-  [/\b(?:forest|jungle|woods|garden|meadow)/i, 'leaves and distant birds'],
-  [/\b(?:city|street|alley|traffic|downtown)/i, 'the low hum of a city'],
-  [/\b(?:crowd|stadium|arena|(?:super)?markets?\b)/i, 'a distant crowd'],
+  [/\b(?:(?:rain)?forest|jungle|woods|garden|meadow)/i, 'leaves and distant birds'],
+  [/\b(?:(?:mega)?city|street|alley|traffic|downtown)/i, 'the low hum of a city'],
+  [/\b(?:crowd|stadium|arena|(?:super)?market(?:s|places?)?\b)/i, 'a distant crowd'],
   [/\b(?:factory|machine|reactor|spaceship|engines?\b|laboratory)/i, 'the deep hum of machines'],
 ]
 export const NO_SOUND = 'music, melody, singing, speech, talking, narrator, silence, muffled, low quality, distorted, hiss, static, 8-bit, video game beep'
