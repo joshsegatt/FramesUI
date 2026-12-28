@@ -73,6 +73,7 @@ With the film ready, two buttons in the film panel save files next to it, in you
 
 - **Save captions (.srt)** (Short drama, edited **With cuts**): the words and when each one is said, for YouTube and video editors. It works with **Captions** off too, so the picture stays clean. A film assembled before version 0.31 has to be assembled again first.
 - **Make the cover**: a picture of 1080 × 1920 (or 1920 × 1080) from the storyboard, with the title on it. FramesUI starts from the strongest shot: the blow in a fight, or a close face late in the story. Pick another shot, and change or clear the title. The file carries the "made with AI" mark that Instagram and Facebook read.
+- **Upscale**: opens the film so you can make it larger, up to 4K. **1440p** there gives the exact size of Shorts, Reels and TV. See [Upscale](/guide/upscale).
 
 ## How a shot ends (Anime)
 

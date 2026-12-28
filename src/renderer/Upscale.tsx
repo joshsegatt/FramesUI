@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, typ
 import { size } from './fit'
 import { Download } from './cue/Download'
 import { downloadText, halted } from '../engine/speed.mjs'
+import { exact1440 } from '../engine/upscale.mjs'
 import { tr } from '../i18n.mjs'
 import type { Downloading, UpscaleInfo } from './frames.d.ts'
 
@@ -19,7 +20,8 @@ interface Props {
   info: UpscaleInfo | null
   /** O download em andamento de cada modelo (pelo fluxo pronto). */
   downloads: Record<string, Download>
-  onPick: (factor: 2 | 4, engine: Upscaler) => void
+  /** exact: o 1440p, só em vídeo. */
+  onPick: (factor: 2 | 4, engine: Upscaler, exact?: '1440p') => void
   onDownload: (template: string) => void
   onCancelDownload: (template: string) => void
 }
@@ -35,6 +37,7 @@ export function UpscaleButton({ width, height, video, info, downloads, onPick, o
   const pick = info.gan ? (engine ?? (info.light ? 'gan' : 'seedvr2')) : 'seedvr2'
   const tool = pick === 'gan' && info.gan ? info.gan : info
   const download = downloads[tool.template]
+  const exact = video ? exact1440(width, height) : null
   return (
     <>
       <button className="btn small" popoverTarget="upscale" title={video ? tr('Enlarges the video by recreating the detail') : tr('Enlarges the image by recreating the detail')}>
@@ -78,6 +81,18 @@ export function UpscaleButton({ width, height, video, info, downloads, onPick, o
               </button>
             )
           })
+        )}
+        {!tool.missing && exact && (
+          <button
+            title={tr('The exact size of Shorts, Reels and TV. A thin strip of the edge is cut.')}
+            onClick={e => {
+              ;(e.currentTarget.parentElement as HTMLElement).hidePopover()
+              onPick(exact.factor, pick, '1440p')
+            }}
+          >
+            <b>{`${Math.min(exact.width, exact.height)}p`}</b>
+            {`${exact.width}×${exact.height}`}
+          </button>
         )}
       </div>
     </>

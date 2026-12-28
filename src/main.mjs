@@ -33,7 +33,7 @@ import { rangeOf } from './engine/library.mjs'
 import { letteringPrompt, MAX_LETTERING, MAX_TRIES, readPrompt, readSystem, readText, textScore } from './engine/lettering.mjs'
 import { CUTOUT_MODEL, CUTOUT_TEMPLATE, cutoutPrompt } from './engine/cutout.mjs'
 import { PICK_MODEL, PICK_SIZE, PICK_TOOL, pickPrompt as objectPrompt, subjectPrompt } from './engine/select.mjs'
-import { GAN_MODEL, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor, gluePrompt, MAX_VIDEO_PIXELS, MAX_VIDEO_SECONDS, onVideo, videoParts, wholeVideo } from './engine/upscale.mjs'
+import { exact1440, GAN_MODEL, GAN_SIZE, GAN_TEMPLATE, ganPrompt, LIGHT_VRAM, MAX_PIXELS, UPSCALE_MODEL, UPSCALE_TEMPLATE, upscalePrompt, upscalerFor, gluePrompt, MAX_VIDEO_PIXELS, MAX_VIDEO_SECONDS, onVideo, videoParts, wholeVideo } from './engine/upscale.mjs'
 import { needsEnglish, readsChinese, readTranslation, TRANSLATE_ONLY, translateGraph, TRANSLATORS } from './engine/translate.mjs'
 import { brainsFor, chosenFile, pickBrain, EYE_MODELS, FILM_EYES, studioEyes, PROMPT_CHOICES, PROMPT_MODELS, promptModelNow, TEXT_CHOICES, TEXT_MODELS, textDownload } from './engine/textmodels.mjs'
 import { hasLettering, readUpsampled, upsampleGraph } from './engine/upsampler.mjs'
@@ -2431,7 +2431,7 @@ action('frames:tools', { name: 'tools.list', description: 'Upscale, Remove backg
   // Ampliar leve (Real-ESRGAN): a outra opção do menu, o padrão nas placas pequenas.
   const gan = await toolInfo(GAN_TEMPLATE)
   const vram = readSettings().vramGb
-  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS, maxVideoPixels: MAX_VIDEO_PIXELS, gan, light: !!vram && vram < LIGHT_VRAM }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo(), pick, guide: await guideInfo() }
+  return { upscale: upscale && { ...upscale, maxPixels: MAX_PIXELS, maxVideoPixels: MAX_VIDEO_PIXELS, gan: gan && { ...gan, size: gan.size || GAN_SIZE }, light: !!vram && vram < LIGHT_VRAM }, cutout: await toolInfo(CUTOUT_TEMPLATE), edit: await editInfo(), pick, guide: await guideInfo() }
 })
 
 // Seleção no Editar (src/engine/select.mjs): a máscara do assunto, do fundo ou do objeto clicado, em PNG cinza (branco onde
@@ -2529,10 +2529,10 @@ createAction(
   'frames:upscale-video',
   {
     name: 'video.upscale',
-    description: 'Upscale a video from the history 2x or 4x, up to 4K and one minute, keeping its sound. engine: seedvr2 (recreates detail) or gan (Real-ESRGAN: fast, light); without it, the one that suits the card.',
+    description: 'Upscale a video from the history 2x or 4x, up to 4K and one minute, keeping its sound. exact: 1440p, for a video close to 16:9 or 9:16 (1440x2560 or 2560x1440, cut at the edge); factor is then ignored. engine: seedvr2 (recreates detail) or gan (Real-ESRGAN: fast, light); without it, the one that suits the card.',
     risk: 'create',
     args: ['...'],
-    input: obj({ file: str(300), factor: oneOf([2, 4]), engine: oneOf(['seedvr2', 'gan']) }, ['file']),
+    input: obj({ file: str(300), factor: oneOf([2, 4]), exact: oneOf(['1440p']), engine: oneOf(['seedvr2', 'gan']) }, ['file']),
   },
   async (input, { job: { run } }) => {
     const [seed2, light] = [await toolInfo(UPSCALE_TEMPLATE), await toolInfo(GAN_TEMPLATE)]
@@ -2546,8 +2546,10 @@ createAction(
     // Num WebM não se lê se há som nem quanto dura: ele sairia mudo e inteiro de uma vez na memória.
     if (!head) throw new Error(tr('Only MP4 videos can be upscaled.'))
     const { width, height, picture: length } = head
-    const factor = input?.factor === 4 ? 4 : 2
-    if (!(width * height > 0) || width * height * factor ** 2 > MAX_VIDEO_PIXELS) throw new Error(tr('This video is already too large to upscale.'))
+    const size = input?.exact ? exact1440(width, height) : null
+    if (input?.exact && !size) throw new Error(tr('This video cannot be made 1440p: it has another shape, or it is already that large.'))
+    const factor = size?.factor ?? (input?.factor === 4 ? 4 : 2)
+    if (!(width * height > 0) || (size ? size.width * size.height : width * height * factor ** 2) > MAX_VIDEO_PIXELS) throw new Error(tr('This video is already too large to upscale.'))
     if (length > MAX_VIDEO_SECONDS) throw new Error(tr('This video is too long to upscale: the limit is {0} seconds.', MAX_VIDEO_SECONDS))
     const seed = newSeed()
     // image: trocado pela parte do vídeo em onVideo.
@@ -2565,10 +2567,10 @@ createAction(
       return video.filename
     }
     try {
-      for (const [i, part] of parts.entries()) made.push(await save(onVideo(base, from.file, part, tag), { part: [i, parts.length] }))
+      for (const [i, part] of parts.entries()) made.push(await save(onVideo(base, from.file, part, tag, size), { part: [i, parts.length] }))
       const file = await save(gluePrompt(made, head.audio ? from.file : null, length))
       /** @type {Entry} */
-      const entry = { kind: 'video', file, tool: 'upscale', factor, prompt: from.prompt, seed: gan ? 0 : seed, steps: 0, cfg: 0, width: width * factor, height: height * factor, duration: Math.round(length * 10) / 10, model: gan ? GAN_MODEL : UPSCALE_MODEL, graph: wholeVideo(base, from.file), parent: from.file, seconds: spent, at: Date.now(), engine: engineNow() }
+      const entry = { kind: 'video', file, tool: 'upscale', factor, prompt: from.prompt, seed: gan ? 0 : seed, steps: 0, cfg: 0, ...(size ? { width: size.width, height: size.height } : { width: width * factor, height: height * factor }), duration: Math.round(length * 10) / 10, model: gan ? GAN_MODEL : UPSCALE_MODEL, graph: wholeVideo(base, from.file, size), parent: from.file, seconds: spent, at: Date.now(), engine: engineNow() }
       addHistory([entry])
       return entry
     } finally {
