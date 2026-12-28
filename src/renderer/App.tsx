@@ -8,7 +8,7 @@ import produto from './assets/styles/produto.jpg'
 import { FlowEditor } from './flow/FlowEditor'
 import { Carousel } from './Carousel'
 import { Director } from './Director'
-import { enterStudio, openFilm } from './film'
+import { enterStudio, openFilm, serveAgents } from './film'
 import { Editor, grayToAlpha, paintPng, type SelectWhat, type Stroke } from './Editor'
 import { Mark3D } from './Mark3D'
 import { NavIcon, type NavIconName } from './NavIcon'
@@ -450,6 +450,8 @@ export function App() {
       window.api.onAgentRun(ev => setRuns(list => [...list, newRun(ev.run, ev.view, ev.label)])),
       window.api.onAgentDone(ev => agentDoneRef.current(ev)),
       window.api.onHistoryAdded(addSaved),
+      // O elenco e o storyboard que um agente pede: a janela conduz, sem sair da página em que a pessoa está.
+      serveAgents({ history: () => historyNow.current, enqueue: run => setRuns(list => [...list, run]), leave, onResults: addSaved }),
       window.api.onCloud(ev => 'error' in ev && setAlarm(ev.error)),
       window.api.onOpen(e => openRef.current(e)),
       window.api.onRecipe(takeRecipe),

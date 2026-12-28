@@ -124,7 +124,7 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
       // O alvo que a pessoa vê no cartão é o que a ação usa: nada de caminho escondido no nome (revisão de segurança).
       const unsafe = unsafeTarget(name, input)
       if (unsafe) throw new ActionError('invalid', `Invalid input for ${name}: ${unsafe}`, [unsafe])
-      if (!creates.has(name)) return await actions.call(name, input, ctx)
+      if (!creates.has(name)) return await actions.call(name, input, { ...ctx, progress: opts?.progress })
       // Entrada errada não chega a aparecer na fila.
       const def = actions.list().find(d => d.name === name)
       const errors = def ? check(def.input, input) : []

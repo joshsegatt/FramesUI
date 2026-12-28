@@ -51,7 +51,8 @@ export const hints = formats => {
     'models.remove': 'The person must allow it in the FramesUI window.',
     'history.trash': 'Sends the file to the Recycle Bin. The person must allow it in the FramesUI window.',
     'film.rules': 'Call this first, then write the script yourself and pass it to film_write. studio: cinema, anime or drama. seconds: 10 to 30 in total.',
-    'film.write': 'plan: the JSON object that film_rules describes. It is checked with the rules of the app; what is wrong comes back as a list and nothing is saved. Nothing is drawn or filmed: the person opens the film in the Studio and starts each step.',
+    'film.write': 'plan: the JSON object that film_rules describes. It is checked with the rules of the app; what is wrong comes back as a list and nothing is saved. Nothing is drawn yet: film_make draws the cast and the storyboard.',
+    'film.make': 'step: cast (the sheet of each character and place) and then storyboard (the first picture of each shot). It takes minutes and answers when it ends; if your side stops waiting it goes on, and film_state shows it as making. Each picture is checked by the app; look at them with history_image. only: make one again, with the id of a character or place, or the number of a shot. Videos and the final film are started by the person, in the Studio.',
     'film.state': 'Without id: the list, newest first. With id: next is the step still to do; sheets, frame, video and film are files that history_image shows.',
     'job.cancel': 'run: the id that a generation returned while running, or from engine_status.',
   }

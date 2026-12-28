@@ -15,13 +15,13 @@ const plan = {
 }
 const idea = 'Ana dives from the pier'
 
-function setup() {
+function setup(more = {}) {
   const filmsDir = path.join(mkdtempSync(path.join(os.tmpdir(), 'frames-film-')), 'films')
   const actions = createActions()
   const sent = []
   const history = []
-  filmHost({ filmsDir, filmFile: id => path.join(filmsDir, `${String(id).replace(/[^\w-]/g, '')}.json`), readHistory: () => history, send: (...a) => sent.push(a), writeLog: () => {}, action: (_channel, def, handler) => actions.define({ ...def, handler }) })
-  return { filmsDir, sent, history, call: (name, input) => actions.call(name, input, { origin: 'mcp', confirm: () => false }), clean: () => rmSync(path.dirname(filmsDir), { recursive: true, force: true }), actions }
+  filmHost({ filmsDir, filmFile: id => path.join(filmsDir, `${String(id).replace(/[^\w-]/g, '')}.json`), readHistory: () => history, send: (...a) => sent.push(a), writeLog: () => {}, action: (_channel, def, handler) => actions.define({ ...def, handler }), ...more })
+  return { filmsDir, sent, history, call: (name, input) => actions.call(name, input, { origin: 'mcp', confirm: () => false }), says: r => actions.call('film.reply', r, { origin: 'ui' }), actions, clean: () => rmSync(path.dirname(filmsDir), { recursive: true, force: true }) }
 }
 
 test('agente de fora escreve um filme: as regras do app, sem modelo pago, e o que está errado volta sem gravar', async () => {
@@ -69,7 +69,68 @@ test('como o filme está: a etapa que falta, o que a conferência achou e só ar
     assert.equal(all.total, 1, 'o arquivo estragado não derruba a lista')
     assert.equal(all.films[0].title, 'Dive')
     await assert.rejects(s.call('film.state', { id: 'nada' }), /no film with that id/)
-    for (const d of s.actions.list()) assert.ok(hints([])[d.name] && !d.ui)
+    for (const d of s.actions.list()) assert.ok(d.ui || hints([])[d.name], d.name)
+  } finally {
+    s.clean()
+  }
+})
+
+test('o agente pede o elenco e a janela conduz: uma etapa por vez, e o filme volta como ficou no disco', async () => {
+  const s = setup()
+  try {
+    const { id } = await s.call('film.write', { idea, plan })
+    const file = path.join(s.filmsDir, `${id}.json`)
+    const doc = JSON.parse(readFileSync(file, 'utf8'))
+    await assert.rejects(s.call('film.make', { id: 'nada', step: 'cast' }), /no film with that id/)
+    await assert.rejects(s.call('film.make', { id, step: 'videos' }), /step/)
+    await assert.rejects(s.call('film.make', { id, step: 'storyboard' }), /Make the cast first/)
+    await assert.rejects(s.call('film.make', { id, step: 'cast', only: 'c9' }), /one of c1, p1/)
+    assert.equal(s.sent.length, 1, 'pedido errado não chega à janela')
+
+    const told = []
+    const going = s.actions.call('film.make', { id, step: 'cast' }, { origin: 'mcp', progress: x => told.push(x) })
+    const [channel, asked] = s.sent.at(-1)
+    assert.deepEqual([channel, asked.id, asked.step, 'only' in asked], ['frames:film-ask', id, 'cast', false])
+    assert.equal((await s.call('film.state', { id })).making, 'cast')
+    await assert.rejects(s.call('film.make', { id, step: 'cast' }), /already making/)
+    await s.says({ ask: 'outro', done: true })
+    await s.says({ ask: asked.ask, made: 1 })
+    writeFileSync(file, JSON.stringify({ ...doc, sheets: { c1: 'c.png', p1: 'p.png' } }))
+    s.history.push({ file: 'c.png' }, { file: 'p.png' })
+    await s.says({ ask: asked.ask, done: true, error: '' })
+    assert.equal((await going).next, 'storyboard')
+    assert.deepEqual(told, ['1 picture made'])
+    assert.equal((await s.call('film.state', { id })).making, undefined)
+
+    // Um plano que continua o anterior não tem quadro próprio, e o número tem de existir.
+    const cast = JSON.parse(readFileSync(file, 'utf8'))
+    cast.plan.shots[0].after = 'continue'
+    writeFileSync(file, JSON.stringify(cast))
+    for (const [only, why] of [['2', /no picture of its own/], ['0', /from 1 to 3/], ['4', /from 1 to 3/], ['x', /from 1 to 3/]]) await assert.rejects(s.call('film.make', { id, step: 'storyboard', only }), why)
+
+    // Erro da janela, parada pela pessoa e janela recarregada: o agente sabe, e o pedido seguinte passa.
+    for (const [reply, why] of [[{ error: 'No model.' }, /No model\. What was already made is kept/], [{ error: 'stopped' }, /person stopped it/], [null, /was reloaded/]]) {
+      const lost = s.call('film.make', { id, step: 'storyboard', only: '1' })
+      await s.says(reply ? { ask: s.sent.at(-1)[1].ask, done: true, ...reply } : {})
+      await assert.rejects(lost, why)
+    }
+    await assert.rejects(s.call('film.reply', {}), /only works from the FramesUI window/)
+  } finally {
+    s.clean()
+  }
+})
+
+test('sem janela que responda, o agente não espera para sempre; a que respondeu tem o tempo que precisar', async () => {
+  const s = setup({ answerMs: 40 })
+  try {
+    const { id } = await s.call('film.write', { idea, plan })
+    await assert.rejects(s.call('film.make', { id, step: 'cast' }), /did not answer/)
+    const slow = s.call('film.make', { id, step: 'cast' })
+    const { ask } = s.sent.at(-1)[1]
+    await s.says({ ask })
+    await new Promise(r => setTimeout(r, 120))
+    await s.says({ ask, done: true })
+    assert.equal((await slow).id, id)
   } finally {
     s.clean()
   }
