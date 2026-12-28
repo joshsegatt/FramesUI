@@ -290,7 +290,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                   <span className="sr-only">{tr('Description')}</span>
                   <textarea rows={4} maxLength={8000} value={w.prompt} onChange={e => set({ prompt: e.target.value })} placeholder={w.kind === 'image' ? tr('Describe the image you want') : tr('Describe the video you want')} data-cloud-prompt />
                 </label>
-                <button className="btn primary studio-write" aria-busy={waiting || undefined} disabled={waiting || !known || !model || !w.prompt.trim() || (model.needsImage && !photos.length)} onClick={make} data-cloud-go>
+                <button className="btn primary studio-write" aria-busy={waiting || undefined} disabled={waiting || busy || !known || !model || !w.prompt.trim() || (model.needsImage && !photos.length)} onClick={make} data-cloud-go>
                   <SparkleIcon size={18} weight="fill" aria-hidden="true" />
                   {w.kind === 'image' ? tr('Generate with this model') : tr('Make the video')}
                 </button>

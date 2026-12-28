@@ -206,10 +206,15 @@ try {
   await cdp('DOM.setFileInputFiles', { nodeId: nodeIds[0], files: [torn, photo] })
   await waitFor('a boa entra', `${count} === '2/10'`, 20)
   await says('a que não abre', '.page.cloud [role=alert]', /PNG, JPG ou WEBP/)
+  // Enquanto as fotos são preparadas, o pedido pago não sai sem elas.
+  await type('[data-cloud-prompt]', 'um farol na tempestade')
+  await waitFor('pronto para gerar', `!document.querySelector('[data-cloud-go]').disabled`, 10)
+  await js(`(() => { const b = document.querySelector('[data-cloud-go]'); window.provaPreso = false; new MutationObserver(() => { if (b.disabled) window.provaPreso = true }).observe(b, { attributes: true }) })()`)
   await cdp('DOM.setFileInputFiles', { nodeId: nodeIds[0], files: Array.from({ length: 12 }, () => photo) })
   await waitFor('cheio', `${count} === '10/10'`, 30)
   await says('as que sobram', '.page.cloud [role=alert]', /aceita até 10 fotos/)
-  await type('[data-cloud-prompt]', 'um farol na tempestade')
+  await waitFor('livre de novo', `!document.querySelector('[data-cloud-go]').disabled`, 10)
+  fail(await js('window.provaPreso || 0'), 'Dava para gerar antes de as fotos ficarem prontas.')
   await sleep(200)
   await shot('161-pagos-pedido')
   s.wait = 1500
