@@ -53,7 +53,7 @@ see(true)
 const SENSE = 'You are the script supervisor of a film'
 /** O roteiro do modelo de texto, e o que ele acha que cada plano precisa mostrar. */
 const written = { title: 'Mergulho', logline: 'Ana desce ao fundo do mar e volta de carro.', genre: 'drama', look: '35mm film, soft light', cast: [{ id: 'ana', name: 'Ana', look: 'a woman in her thirties', traits: { face: 'round face', skin: 'light skin', eyes: 'brown eyes', hair: 'short black hair', outfit: 'black wetsuit' } }], places: [{ id: 'sea', name: 'Mar', look: 'a dark ocean floor with rocks' }], shots: [['wide', 'Ana swims down to a sunken chest'], ['close', 'Ana opens the chest and gold light floods her face'], ['medium', 'Ana grabs a coin and kicks up hard']].map(([size, action], i) => ({ seconds: 4, size, camera: 'static', place: 'sea', cast: ['ana'], action, peak: ['silt bursts from the rocks', 'light explodes out of the chest', 'bubbles burst around her'][i], beat: ['Ela desce até o baú', 'O baú se abre', 'Ela sobe com a moeda'][i], after: 'cut' })) }
-const senses = JSON.stringify({ shots: [{ air: 'water' }, { air: 'normal', vehicle: 'the taxi', driver: 'a taxi driver' }, {}] })
+const senses = JSON.stringify({ shots: [{ air: 'water' }, { air: 'normal', vehicle: 'the taxi', driver: 'a taxi driver', gear: 'a high-visibility vest' }, {}] })
 const answers = (/** @type {string} */ sense) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([
   { has: SENSE, say: sense },
   { has: DRIVER.slice(0, 20), say: '{"items": ["no"]}' },
@@ -194,9 +194,9 @@ try {
   await js(`document.querySelectorAll('.desk-shots > li')[1].querySelector('button').click()`)
   await waitFor('a lista na mesa', `/alguém dirigindo/.test(document.querySelector('.desk-needs')?.innerText ?? '')`, 5)
   await app.shot('236-mesa-precisa')
-  await js(`document.querySelector('.desk-needs button').click()`)
-  await waitFor('a lista fora', `!document.querySelector('.desk-needs')`, 5)
-  await waitFor('gravado', `window.api.films().then(l => l.find(f => f.id === 'laudo').plan.shots[1].needs?.length === 0)`, 10)
+  await js(`[...document.querySelectorAll('.desk-needs')].find(p => /equipamento/.test(p.innerText)).querySelector('button').click()`)
+  await waitFor('só o item errado fora', `document.querySelectorAll('.desk-needs').length === 1 && /alguém dirigindo/.test(document.querySelector('.desk-needs').innerText)`, 5)
+  await waitFor('gravado', `window.api.films().then(l => l.find(f => f.id === 'laudo').plan.shots[1].needs?.length === 1)`, 10)
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
   for (const lang of Object.keys(LANGS)) {
     await setLang(lang)

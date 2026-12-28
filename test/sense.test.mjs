@@ -109,6 +109,7 @@ test('readNeed: a tela sabe o que cada frase pede e de quem é, e quem dirige se
   for (const air of ['space', 'smoke']) assert.deepEqual(of({ air }), { what: air, who: ['Elias'] })
   assert.deepEqual(of({ vehicle: 'the rally car', driver: 'Elias' }), { what: 'driver', who: ['Elias'] })
   assert.deepEqual(of({ vehicle: 'the rally car', driver: 'a rally driver who wears a helmet' }), { what: 'driver', who: [] })
+  assert.deepEqual(readNeed('Ana Maria is on board the boat, steering it', ['Ana', 'Ana Maria']), { what: 'driver', who: ['Ana Maria'] })
   const gear = { 'a welding mask': 'welding', 'a climbing harness and a rope': 'harness', 'surgical gloves and a surgical mask': 'surgery', 'a beekeeper veil and gloves': 'bees', 'a parachute pack on the back': 'parachute', 'a racing helmet': 'helmet', 'a high-visibility vest': 'gear' }
   for (const [g, what] of Object.entries(gear)) assert.deepEqual(of({ gear: g }), { what, who: ['Elias'] })
 })

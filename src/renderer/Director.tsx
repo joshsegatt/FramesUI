@@ -797,17 +797,17 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 <span>{tr('What happens')}</span>
                 <textarea value={shot.s.action} onChange={e => change(x => editKept(x, shot.i, { action: e.target.value }))} rows={4} maxLength={400} aria-label={tr('What happens in shot {0}', num(shot.i + 1))} disabled={busy} />
               </label>
-              {!!shot.s.needs?.length && (
-                <p className="desk-needs">
-                  {needsLine(shot.s.needs, plan.cast)}
+              {shot.s.needs?.map(need => (
+                <p className="desk-needs" key={need}>
+                  {needsLine([need], plan.cast)}
                   {/* Pedido errado do modelo de texto: sai antes de o quadro ser desenhado com ele. */}
                   {!doc.frames[shot.i] && (
-                    <button className="btn small" onClick={() => change(x => editShot(x, shot.i, { needs: [] }))} disabled={busy}>
+                    <button className="btn small" onClick={() => change(x => editShot(x, shot.i, { needs: x.plan.shots[shot.i].needs?.filter(n => n !== need) }))} disabled={busy}>
                       {tr('Not needed')}
                     </button>
                   )}
                 </p>
-              )}
+              ))}
               {kind === 'anime' && (
                 <div className="field desk-end">
                   <label htmlFor="desk-end">{tr('How the shot ends')}</label>

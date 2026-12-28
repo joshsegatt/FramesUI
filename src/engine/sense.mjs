@@ -110,7 +110,7 @@ const GEAR = [[/welding/i, 'welding'], [/harness/i, 'harness'], [/surgical/i, 's
 export function readNeed(need, names) {
   const wears = / (?:both wear|wears) /.exec(need)
   // As frases de quem dirige, como readSense as escreve; a descrição do motorista pode ter "wears" no meio.
-  if (!wears || / (?:is clearly visible inside|is on board|sits on|sits in the saddle of) /.test(need)) return { what: 'driver', who: names.filter(n => need.startsWith(`${n} `)) }
+  if (!wears || / (?:is clearly visible inside|is on board|sits on|sits in the saddle of) /.test(need)) return { what: 'driver', who: names.filter(n => need.startsWith(`${n} `)).sort((a, b) => b.length - a.length).slice(0, 1) }
   const item = need.slice(wears.index + wears[0].length)
   const air = /** @type {(keyof typeof BREATHES)[]} */ (Object.keys(BREATHES)).find(k => item === BREATHES[k])
   return { what: air ?? GEAR.find(([re]) => re.test(item))?.[1] ?? 'gear', who: need.slice(0, wears.index).split(' and ') }
