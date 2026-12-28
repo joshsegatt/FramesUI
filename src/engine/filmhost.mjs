@@ -8,7 +8,7 @@ import path from 'node:path'
 import { getLang } from '../i18n.mjs'
 import { anyObject, int, obj, oneOf, str } from './actions.mjs'
 import { REPLY_LANGS } from './agent.mjs'
-import { continues, directorPrompt, directorSystem, FILM_FORMATS, filmStep, MAX_FILM, MIN_FILM, readDirector, reviewOf, verdictOf } from './director.mjs'
+import { clipDue, continues, directorPrompt, directorSystem, FILM_FORMATS, filmStep, MAX_FILM, MIN_FILM, readDirector, reviewOf, verdictOf } from './director.mjs'
 import { CHAT_STUDIOS } from './filmchat.mjs'
 import { writeWhole } from './history.mjs'
 import { isFight } from './studios.mjs'
@@ -32,7 +32,8 @@ export function filmState(doc, has) {
     studio: doc.plan.studio ?? 'cinema',
     format: doc.format,
     seconds: doc.plan.shots.reduce((/** @type {number} */ n, /** @type {{ seconds: number }} */ s) => n + s.seconds, 0),
-    next: at.film ? 'done' : STAGES[at.step],
+    // Montado, mas com plano recusado ou de uma folha de antes: ainda há o que fazer.
+    next: at.film && !doc.clips.some((/** @type {unknown} */ _, /** @type {number} */ i) => clipDue(doc, i)) ? 'done' : STAGES[at.step],
     film: file(doc.film),
     plan: doc.plan,
     sheets: Object.fromEntries([...doc.plan.cast, ...doc.plan.places].map(m => [m.id, file(doc.sheets[m.id])])),

@@ -59,6 +59,12 @@ test('como o filme está: a etapa que falta, o que a conferência achou e só ar
     assert.deepEqual(now.shots[0], { shot: 1, frame: '1.png', video: null, check: 'not checked', person: null })
     assert.deepEqual(now.shots[1], { shot: 2, frame: '2.png', video: null, check: 'failed', problem: 'an extra hand', person: null })
     assert.equal(now.shots[2].continues, true)
+    // Filme montado: pronto, até a pessoa recusar um plano.
+    const whole = { ...doc, sheets: { c1: 'c.png', p1: 'p.png' }, frames: ['1.png', '2.png', null], clips: ['1.png', '2.png', 'c.png'], film: 'p.png' }
+    writeFileSync(file, JSON.stringify(whole))
+    assert.equal((await s.call('film.state', { id })).next, 'done')
+    writeFileSync(file, JSON.stringify({ ...whole, marks: { '2.png': 'no' } }))
+    assert.equal((await s.call('film.state', { id })).next, 'storyboard')
     const all = await s.call('film.state', {})
     assert.equal(all.total, 1, 'o arquivo estragado não derruba a lista')
     assert.equal(all.films[0].title, 'Dive')
