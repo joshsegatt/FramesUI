@@ -10,7 +10,7 @@ import path from 'node:path'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
-import { castText, filmSize, frameText, SHEET_SIZE, stillPrompt } from '../src/engine/director.mjs'
+import { castText, filmSize, frameText, leftToRight, SHEET_SIZE, stillPrompt } from '../src/engine/director.mjs'
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
 import { checkSensePrompt, checkSenseSystem, readSense, readSenseCheck, sensePrompt, senseSystem } from '../src/engine/sense.mjs'
@@ -102,7 +102,7 @@ async function frames(brain, eyes, encoder) {
       for (let seed = 1; seed <= Number(arg('--seeds') ?? 2); seed++)
         for (const mode of ['before', 'now']) {
           const s = { ...shot, ...(mode === 'now' ? { needs: read?.[i] ?? [] } : {}) }
-          const refs = shot.cast.map((/** @type {string} */ id) => ({ image: `${sheets[id]} [output]`, width: SHEET_SIZE[0], height: SHEET_SIZE[1], kind: /** @type {const} */ ('character') }))
+          const refs = leftToRight(plan, shot).map((/** @type {string} */ id) => ({ image: `${sheets[id]} [output]`, width: SHEET_SIZE[0], height: SHEET_SIZE[1], kind: /** @type {const} */ ('character') }))
           const file = await draw(stillPrompt({ text: frameText({ ...plan, shots: plan.shots.map((/** @type {any} */ x) => (x === shot ? s : x)) }, s, refs.length > 0), encoder, seed: seed * 100 + i, width: w, height: h, refs }))
           const name = `${plan.title}-${i + 1}-s${seed}-${mode}.png`
           writeFileSync(path.join(run, name), readFileSync(path.join(data, 'output', file)))
