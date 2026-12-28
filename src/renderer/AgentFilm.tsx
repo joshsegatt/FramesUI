@@ -5,7 +5,7 @@
 // Modelo pago só depois do preço aceito numa janela, em qualquer modo.
 import { ArrowClockwiseIcon, CheckIcon, FilmSlateIcon, PencilSimpleIcon, SparkleIcon, StopIcon, WarningIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, MAX_FILM, pickVersion, refilm, verdictOf } from '../engine/director.mjs'
+import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, MAX_FILM, pickVersion, refilm, verdictOf, versionsOf } from '../engine/director.mjs'
 import { changedIdea, filmIdea, stageFor, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
 import { num, tr, trn } from '../i18n.mjs'
 import { spent } from './AgentParts'
@@ -377,8 +377,16 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
   const known = useMemo(() => new Set(history.map(e => e.file)), [history])
   const has = (f: string | null | undefined) => !!f && known.has(f)
   const { state } = turn
-  const paid = doc ? doc.clips.filter(c => c && history.some(e => e.file === c && e.tool === 'cloud')).length : 0
   const all = state === 'ready' && !!film.all
+  // O que sai do filme com a mudança dele inteiro: o de agora e o das versões guardadas, cada arquivo uma vez.
+  const kept = all && doc ? doc.plan.shots.flatMap((_, i) => versionsOf(doc, i)) : []
+  const files = (now: (string | null)[] | undefined, before: (string | null | undefined)[]) => [...new Set([...(now ?? []), ...before].filter(Boolean))]
+  const frames = files(doc?.frames, kept.map(v => v.frame))
+  const clips = files(doc?.clips, kept.map(v => v.clip))
+  const paid = clips.filter(c => history.some(e => e.file === c && e.tool === 'cloud')).length
+  // Um vídeo pago a caminho segura a mudança: enquanto a pergunta espera, o filme fica sabendo quando ele chega.
+  const coming = all && !!doc?.orders?.some(o => !!o)
+  useEffect(() => (coming && film.id ? watchOrders(film.id, () => {}) : undefined), [coming, film.id])
   const waiting = state === 'ready' && !all
   const running = state === 'running'
   const asking = film.stage === 'ask' && waiting ? film.questions[film.answers.length] : undefined
@@ -508,7 +516,7 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
       )}
       {all && doc && (
         <p className="agent-note">
-          {tr('The whole film is made again. What leaves it, with the versions kept of each shot: frames {0}, videos {1}. The files stay in the History.', num(doc.frames.filter(Boolean).length), num(doc.clips.filter(Boolean).length))}
+          {tr('The whole film is made again. What leaves it, with the versions kept of each shot: frames {0}, videos {1}. The files stay in the History.', num(frames.length), num(clips.length))}
           {paid > 0 && <> {tr('Paid videos among them: {0}. Filming those again costs again.', num(paid))}</>}
         </p>
       )}
