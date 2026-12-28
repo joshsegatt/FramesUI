@@ -47,4 +47,7 @@ test('quatro fotos: o estilo nunca fica na quarta posição, e o papel de cada f
   assert.deepEqual([1, 2, 3, 4].map(i => g[`ref${i}In`].inputs.image), ['a', 'b', 'd', 'c'])
   assert.match(JSON.stringify(g), /product from image 4/)
   assert.match(JSON.stringify(g), /same style as image 3/)
+  const asked = (/** @type {any} */ last) => JSON.stringify(referencePrompt({ refs: [ref('character', 'a'), ref('character', 'b'), ref('product', 'c'), ref(last, 'd')], encoder: 'e', text: 'the mug from image 3 as in Photo 4, 3 cups, image 30', seed: 1, width: 1024, height: 1024 }))
+  assert.match(asked('style'), /he mug from image 4 as in Photo 3, 3 cups, image 30/)
+  assert.match(asked('product'), /he mug from image 3 as in Photo 4, 3 cups, image 30/)
 })
