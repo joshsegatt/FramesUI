@@ -155,3 +155,19 @@ export function readSenseCheck(answer, needs) {
     return null
   }
 }
+
+// "Acompanhar" pedia sempre a câmera para a direita, mesmo com a pessoa correndo para a esquerda. Só muda quando a ação diz que alguém vai
+// para lá: olhar para a esquerda, a mão esquerda, sair ("left the room") ou outra coisa que passa ("as a taxi drives to the left") não contam.
+const GOES = 'runs?|running|sprint|rac(?:es?|ing)|rush|dash|walk|strid|march|jog|mov(?:es?|ing)|head(?:s|ing)|go(?:es|ing)|rid(?:es?|ing)|driv(?:es?|ing)|gallop|charg|cross|fl(?:y|ies)|swim|slid(?:es?|ing)|skid|speed|travel|flee|skat|sail|stroll|creep|crawl|hurr|bolt|stagger|limp|leap|jump|glid|cycl|pedal|chas'
+const LOOKS = /\b(?:look|glanc|gaz|star(?:es?|ing)\b|peer|point|aim|gestur|nod|turn\w* (?:his|her|their|its|the) head)/i
+/** Alguém vai para este lado da tela. @param {string[]} parts @param {string} side @param {string} other */
+const heads = (parts, side, other) => {
+  const to = '\\bto(?:wards?)? (?:the |screen[- ]|the screen[- ])' + side + '\\b(?! (?:hand|arm|leg|foot|shoulder|of (?!the (?:frame|screen|picture|image))))'
+  const re = new RegExp('\\b(?:' + GOES + ')\\w*\\b.*(?:' + to + '|\\b' + side + 'wards?\\b|\\bscreen[- ]' + side + '\\b|\\b' + other + '[- ]to[- ]' + side + '\\b|\\bfrom the ' + other + '\\b(?! (?:hand|arm|leg|foot|shoulder)))|\\b(?:' + GOES + ')\\w* ' + side + '\\b(?=[^\\w\\s]|$| (?:across|along|down|past|toward))', 'i')
+  return parts.some(p => re.test(p))
+}
+/** A ação vai para a esquerda, e só para ela. @param {string} action */
+export function goesLeft(action) {
+  const parts = action.split(/[.,;]|\band\b|(?=\b(?:as|while|when)\b)/i).map(p => p.trim()).filter(p => !/^(?:as|while|when)\b/i.test(p) && !LOOKS.test(p))
+  return heads(parts, 'left', 'right') && !heads(parts, 'right', 'left')
+}

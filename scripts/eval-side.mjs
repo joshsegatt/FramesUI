@@ -3,7 +3,9 @@
 // quadro (Klein) e o vídeo no FastPAN2, com o texto de antes (câmera para a direita) e o de agora, nas mesmas seeds. O lado vem da conta:
 // o fundo que anda para a direita é câmera indo para a esquerda (drift). A página em .verify/eval-side/<rodada> é para olhar tudo: a conta
 // não diz se a pessoa virou, sumiu ou andou de costas.
-// Uso: npm run eval:side [-- --n 1] [--seeds 2]   |   -- --test: confere a conta em vídeos sintéticos, sem a placa. Precisa do ffmpeg.
+// Uso: npm run eval:side [-- --n 1] [--seeds 2]   |   -- --frames 4: só o primeiro quadro, com o texto de antes e o de agora, em 4 seeds por
+// cena: a pessoa tem de estar virada para a esquerda (olhar a página)   |   -- --test: confere a conta em vídeos sintéticos, sem a placa
+// |   -- --again <pasta da rodada>: refaz a conta dos vídeos guardados, sem a placa. Precisa do ffmpeg.
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
@@ -19,21 +21,31 @@ const GOAL = 0.8
 const args = process.argv.slice(2)
 const arg = (/** @type {string} */ name) => (args.includes(name) ? Number(args[args.indexOf(name) + 1]) : undefined)
 
-const [W, H, MOST] = [160, 88, 10]
-/** Quanto o fundo andou, em larguras da tela: positivo, para a direita. A faixa de cima, onde quase nunca há gente. @param {string} file */
+const [W, H, MOST] = [320, 176, 40]
+// De 3 em 3 quadros (4 por segundo): com um passo de cada vez, câmera lenta andava menos de 1 pixel e a conta dava zero (2026-12-28).
+const HOP = 3
+/**
+ * Quanto o fundo andou, em larguras da tela: positivo, para a direita. Duas faixas em que quase nunca há gente, a de cima (o longe) e o
+ * rodapé (o perto): vale a que andou mais. @param {string} file
+ */
 function drift(file) {
   const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', `fps=12,scale=${W}:${H},format=gray`, '-f', 'rawvideo', '-'], { maxBuffer: 2 ** 28 })
-  let sum = 0
-  for (let f = 1; f < Math.floor(raw.length / (W * H)); f++) {
-    let best = { dx: 0, off: Infinity }
-    for (const dx of Array.from({ length: 2 * MOST + 1 }, (_, i) => (i % 2 ? (i + 1) / 2 : -i / 2))) {
-      let off = 0
-      for (let y = 4; y < H * 0.4; y += 2) for (let x = MOST; x < W - MOST; x++) off += Math.abs(raw[f * W * H + y * W + x] - raw[(f - 1) * W * H + y * W + x - dx])
-      if (off < best.off) best = { dx, off }
+  const count = Math.floor(raw.length / (W * H))
+  const band = (/** @type {number} */ from, /** @type {number} */ to) => {
+    let sum = 0
+    for (let f = HOP; f < count; f += HOP) {
+      let best = { dx: 0, off: Infinity }
+      for (const dx of Array.from({ length: 2 * MOST + 1 }, (_, i) => (i % 2 ? (i + 1) / 2 : -i / 2))) {
+        let off = 0
+        for (let y = Math.round(H * from); y < H * to; y += 3) for (let x = MOST; x < W - MOST; x += 2) off += Math.abs(raw[f * W * H + y * W + x] - raw[(f - HOP) * W * H + y * W + x - dx])
+        if (off < best.off) best = { dx, off }
+      }
+      sum += best.dx
     }
-    sum += best.dx
+    return Math.round((sum / W) * 100) / 100
   }
-  return Math.round((sum / W) * 100) / 100
+  const [far, near] = [band(0.04, 0.4), band(0.86, 0.98)]
+  return Math.abs(near) > Math.abs(far) ? near : far
 }
 const sideOf = (/** @type {number} */ d) => (d > 0.1 ? 'left' : d < -0.1 ? 'right' : 'still')
 
@@ -42,11 +54,11 @@ if (args.includes('--test')) {
   try {
     const noise = path.join(dir, 'n.png')
     execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'nullsrc=s=240x88,geq=random(1)*255:128:128,gblur=2,scale=1920:704', '-frames:v', '1', noise])
-    for (const [want, x] of [['left', '(iw-ow)*(1-t/3)'], ['right', '(iw-ow)*t/3'], ['still', '(iw-ow)/2']]) {
-      const out = path.join(dir, `${want}.mp4`)
+    for (const [want, x, pace = ''] of [['left', '(iw-ow)*(1-t/3)'], ['right', '(iw-ow)*t/3'], ['still', '(iw-ow)/2'], ['left', '(iw-ow)/2-t*64', 'slow']]) {
+      const out = path.join(dir, `${want}${pace}.mp4`)
       execFileSync('ffmpeg', ['-v', 'error', '-loop', '1', '-i', noise, '-t', '3', '-r', '24', '-vf', `crop=1280:704:${x}:0`, '-pix_fmt', 'yuv420p', out])
       const d = drift(out)
-      console.log(`${want}: ${d} -> ${sideOf(d)}`)
+      console.log(`${want} ${pace}: ${d} -> ${sideOf(d)}`)
       if (sideOf(d) !== want) process.exitCode = 1
     }
   } finally {
@@ -54,6 +66,15 @@ if (args.includes('--test')) {
   }
   process.exit()
 }
+if (args.includes('--again')) {
+  const dir = args[args.indexOf('--again') + 1]
+  for (const r of JSON.parse(readFileSync(path.join(dir, 'result.json'), 'utf8'))) {
+    const d = drift(path.join(dir, r.clip))
+    console.log(`${r.name} seed ${r.seed} ${r.variant.padEnd(6)} camera ${sideOf(d)} (${d}), before ${r.side} (${r.drift})`)
+  }
+  process.exit()
+}
+const onlyFrames = args.includes('--frames')
 
 /** @type {[string, string, string, string, string, string][]} nome, ficha: rosto, cabelo, roupa; lugar; ação */
 const SCENES = [
@@ -98,9 +119,21 @@ try {
       const now = cinemaCaption(plan, plan.shots[0])
       const before = now.replace('The camera travels to the left with the subject', 'The camera travels with the subject').replace('"track_left"', '"track_right"')
       if (before === now || before.includes('track_left')) throw new Error('The caption changed: update the text of before.')
-      for (let k = 0; k < (arg('--seeds') ?? 2); k++) {
+      const refs = [{ image: `${sheet} [output]`, width: SHEET_SIZE[0], height: SHEET_SIZE[1], kind: /** @type {const} */ ('character') }, { image: `${place} [output]`, width: w, height: h, kind: /** @type {const} */ ('style') }]
+      const text = frameText(plan, plan.shots[0], true)
+      for (let k = 0; onlyFrames && k < (arg('--frames') || 4); k++) {
         const s = seed++
-        const frame = await make(stillPrompt({ text: frameText(plan, plan.shots[0], true), encoder, seed: s, width: w, height: h, refs: [{ image: `${sheet} [output]`, width: SHEET_SIZE[0], height: SHEET_SIZE[1], kind: 'character' }, { image: `${place} [output]`, width: w, height: h, kind: 'style' }] }))
+        const old = text.replace(/ \S+ is seen from the side in left profile:[^.]*\./, '')
+        if (old === text) throw new Error('The frame text changed: update the text of before.')
+        for (const [variant, t] of [['before', old], ['now', text]]) {
+          const strip = await make(stillPrompt({ text: t, encoder, seed: s, width: w, height: h, refs }))
+          rows.push({ name, action, seed: s, variant, clip: strip, strip, drift: 0, side: 'look at it' })
+          console.log(`${name} seed ${s} ${variant} ${strip}`)
+        }
+      }
+      for (let k = 0; !onlyFrames && k < (arg('--seeds') ?? 2); k++) {
+        const s = seed++
+        const frame = await make(stillPrompt({ text, encoder, seed: s, width: w, height: h, refs }))
         for (const [variant, caption] of [['before', before], ['now', now]]) {
           const t = Date.now()
           const clip = await make(cinemaPrompt({ frame: `${frame} [output]`, caption, format: '16:9', seconds: shot.seconds, seed: s }).prompt, /\.mp4$/i)
@@ -115,10 +148,12 @@ try {
   } finally {
     for (const f of made) rmSync(path.join(data, 'output', f), { force: true })
   }
-  const score = (/** @type {string} */ v) => rows.filter(r => r.variant === v && r.side === 'left').length
-  const of = rows.filter(r => r.variant === 'now').length
-  console.log(`camera to the left: before ${score('before')}/${of}, now ${score('now')}/${of} (goal ${GOAL * 100}%)`)
-  if (score('now') < of * GOAL) process.exitCode = 1
+  if (!onlyFrames) {
+    const score = (/** @type {string} */ v) => rows.filter(r => r.variant === v && r.side === 'left').length
+    const of = rows.filter(r => r.variant === 'now').length
+    console.log(`camera to the left: before ${score('before')}/${of}, now ${score('now')}/${of} (goal ${GOAL * 100}%)`)
+    if (score('now') < of * GOAL) process.exitCode = 1
+  }
 } finally {
   writeFileSync(path.join(runDir, 'result.json'), JSON.stringify(rows, null, 1))
   writeFileSync(path.join(runDir, 'index.html'), `<!doctype html><meta charset="utf-8"><title>eval:side ${stamp}</title><style>body{font:14px system-ui;background:#111;color:#eee;margin:24px}img{display:block;max-width:100%}</style>${rows.map(r => `<p>${r.name}, seed ${r.seed}, <b>${r.variant}</b>: camera ${r.side} (${r.drift}). ${r.action} <a style="color:#f93" href="${r.clip}">video</a></p><img src="${r.strip}">`).join('')}`)

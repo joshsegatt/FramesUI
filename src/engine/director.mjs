@@ -16,7 +16,7 @@ import { referencePrompt } from './reference.mjs'
 import { exampleFor, extraFields, FIGHT_RULES, fitShots, lineSeconds, spokenLang, songAt, studioKind, studioOf, STUDIO_LOOKS, wrongTongue } from './studios.mjs'
 import { ANGLE_KEYS, ANGLES, EYE_FEELS, FEEL_KEYS, FEELS, isFeel, readSet, setText, TEMPOS } from './set.mjs'
 import { isFx } from './montage.mjs'
-import { addsPeople, cleanNeeds, coversMouth, needsText } from './sense.mjs'
+import { addsPeople, cleanNeeds, coversMouth, goesLeft, needsText } from './sense.mjs'
 import { VIDEO_FPS, VIDEO_SIZES } from './video.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
@@ -944,6 +944,8 @@ export function frameText(plan, shot, sheets = false, product = false) {
     // Logo no começo: depois da ficha inteira do personagem, o Klein quase não lia a câmera e a luz (medido em 2026-12-23).
     gear(plan.set),
     `${end(shot.action)}.`,
+    // "Runs to the left" não bastava: em 4 de 10 quadros o Klein virou a pessoa para a direita, e no vídeo ela andava de costas (2026-12-28).
+    goesLeft(shot.action) && !shot.line && !shot.sings ? `${cast.length === 1 ? cast[0].name : 'Whoever or whatever moves'} is seen from the side in left profile: the front of the body and the face point to the left edge of the picture, with empty space ahead on the left.` : '',
     needsText(shot.needs),
     stageText(plan, shot, cast),
     place ? settingText(place) : '',

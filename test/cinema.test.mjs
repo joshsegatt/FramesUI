@@ -1,8 +1,9 @@
 // @ts-check
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canShoot, CINEMA_FILES, cinemaCaption, cinemaPrompt, goesLeft } from '../src/engine/cinema.mjs'
-import { CAMERAS, SIZES } from '../src/engine/director.mjs'
+import { canShoot, CINEMA_FILES, cinemaCaption, cinemaPrompt } from '../src/engine/cinema.mjs'
+import { CAMERAS, frameText, SIZES } from '../src/engine/director.mjs'
+import { goesLeft } from '../src/engine/sense.mjs'
 
 const film = (/** @type {any} */ shot, /** @type {any} */ more = {}) => /** @type {any} */ ({
   look: 'gritty 16mm film.', cast: [{ id: 'c1', name: 'Lara', look: 'a "tough" girl.', traits: { face: 'oval face', hair: 'dark ponytail', outfit: 'gray hoodie' } }],
@@ -77,6 +78,11 @@ test('acompanhar segue para a esquerda só quando a ação vai para lá', () => 
     assert.match(j.events[0].event_description, /camera (?:races|travels) to the left/)
     assert.match(read({ action: same[0], peak }), /"track_right"/)
   }
+  // O primeiro quadro diz para que lado a pessoa está virada, em qualquer câmera; quem fala olha para a câmera, e o resto fica como era.
+  const drawn = (/** @type {any} */ shot) => frameText(film(shot), film(shot).shots[0], true)
+  for (const camera of CAMERAS) assert.match(drawn({ camera, size: 'wide', action: left[0] }), /Lara is seen from the side in left profile: [^.]*left edge/)
+  assert.doesNotMatch(drawn({ size: 'wide', action: same[0] }), /left profile/)
+  assert.doesNotMatch(drawn({ size: 'wide', action: left[0], line: { who: 'c1', say: 'Vamos!' } }), /left profile/)
   // As outras câmeras não mudam com o texto.
   for (const camera of CAMERAS.filter(c => c !== 'tracking')) assert.equal(read({ camera, action: left[0] }).includes('track_left'), false)
 })
