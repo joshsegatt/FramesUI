@@ -1,7 +1,7 @@
 // @ts-check
 // Filmes do Studio para agentes de fora (mcp.mjs): as regras do roteiro, guardar um roteiro escrito por eles e dizer como um filme está.
-// O roteiro passa pela mesma leitura do modelo local (readDirector). O elenco e o storyboard o agente pede e a janela conduz (film.ts, a
-// mesma condução da mesa e do Cue: conferência, versões e parar); filmar e montar continua sendo da pessoa, na janela. Só
+// O roteiro passa pela mesma leitura do modelo local (readDirector). Cada etapa, do elenco à montagem, o agente pede e a janela conduz
+// (film.ts, a mesma condução da mesa e do Cue: conferência, versões e parar). Plano num modelo pago só sai no clique da pessoa. Só
 // Cinema, Anime e Drama: o Anúncio parte de uma foto e o Clipe de uma música, escolhidas na tela.
 import { randomInt, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
@@ -9,7 +9,7 @@ import path from 'node:path'
 import { getLang, inEnglish } from '../i18n.mjs'
 import { anyObject, bool, int, obj, oneOf, str } from './actions.mjs'
 import { REPLY_LANGS } from './agent.mjs'
-import { clipDue, continues, directorPrompt, directorSystem, FILM_FORMATS, filmStep, MAX_FILM, MIN_FILM, readDirector, reviewOf, verdictOf } from './director.mjs'
+import { clipDue, continues, directorPrompt, directorSystem, FILM_FORMATS, filmsHere, filmStep, frameWaits, MAX_FILM, MIN_FILM, readDirector, reviewOf, verdictOf } from './director.mjs'
 import { CHAT_STUDIOS } from './filmchat.mjs'
 import { writeWhole } from './history.mjs'
 import { isFight } from './studios.mjs'
@@ -58,6 +58,30 @@ export function filmState(doc, has) {
       person: PERSON[reviewOf(doc, i) ?? ''] ?? null,
     })),
   }
+}
+
+/**
+ * Por que a etapa não pode ser feita agora, ou ''. @param {any} doc @param {(file: string | null | undefined) => boolean} has @param {string} step
+ * @param {string} [only] uma peça só: o id de quem é do elenco, ou o número do plano
+ */
+export function cannotMake(doc, has, step, only) {
+  const at = filmStep(doc, has)
+  const { shots } = doc.plan
+  if (step === 'cast') {
+    const members = [...doc.plan.cast, ...doc.plan.places].map((/** @type {{ id: string }} */ m) => m.id)
+    return only === undefined || members.includes(only) ? '' : `only: one of ${members.join(', ')}.`
+  }
+  if (!at.cast) return 'Make the cast first: every picture is drawn from its sheets.'
+  if (step === 'edit') return only !== undefined ? 'only: the final cut is always of the whole film.' : at.clips ? '' : 'Make the videos first: a shot is missing, rejected or out of date.'
+  const i = only === undefined ? -1 : /^\d+$/.test(only) ? Number(only) - 1 : shots.length
+  if (only !== undefined && !shots[i]) return `only: a shot from 1 to ${shots.length}.`
+  if (step === 'storyboard') return i >= 0 && continues(doc.plan, i) ? `Shot ${i + 1} has no picture of its own: it starts where the video of the shot before ends.` : ''
+  if (i < 0 ? !at.frames : frameWaits(doc, i) || !(continues(doc.plan, i) ? has(doc.clips[i - 1]) : has(doc.frames[i]))) {
+    return i >= 0 && continues(doc.plan, i) ? `Make the video of shot ${i} first: shot ${i + 1} starts where it ends.` : 'Make the storyboard first: each video starts from the picture of its shot.'
+  }
+  // O dinheiro é da pessoa: o que ela mandou para um modelo pago só sai no clique dela.
+  const paid = shots.flatMap((/** @type {any} */ s, /** @type {number} */ n) => (s.by && !filmsHere(doc.plan, s) && (i < 0 ? !has(doc.clips[n]) || clipDue(doc, n) : n === i) ? [n + 1] : []))
+  return paid.length ? `Shot ${paid.join(', ')}: the person chose a paid model, and only the person can start it, in the Studio. Use only to film the others.` : ''
 }
 
 /**
@@ -121,18 +145,12 @@ export function filmHost({ filmsDir, filmFile, readHistory, send, writeLog, acti
     }
   })
 
-  action('frames:film-make', { name: 'film.make', description: 'Make the cast or the storyboard of a Studio film, or one picture of it again.', risk: 'create', input: obj({ id: str(40), step: oneOf(['cast', 'storyboard']), only: str(20) }, ['id', 'step']) }, async ({ id, step, only }, ctx) => {
+  action('frames:film-make', { name: 'film.make', description: 'Make one step of a Studio film (the cast, the storyboard, the videos or the final cut), or one piece of it again.', risk: 'create', input: obj({ id: str(40), step: oneOf(STAGES), only: str(20) }, ['id', 'step']) }, async ({ id, step, only }, ctx) => {
     const doc = read(filmFile(id))
     if (!doc) throw new Error('There is no film with that id. Call film_state without an id to see the list.')
     if (making) throw new Error(`FramesUI is already making a film for an agent (${making.id}). Wait and call film_state.`)
-    if (step === 'storyboard' && !filmStep(doc, known()).cast) throw new Error('Make the cast first: the storyboard is drawn from its sheets.')
-    if (only !== undefined) {
-      const members = [...doc.plan.cast, ...doc.plan.places].map((/** @type {{ id: string }} */ m) => m.id)
-      const shot = /^\d+$/.test(only) ? Number(only) : 0
-      if (step === 'cast' && !members.includes(only)) throw new Error(`only: one of ${members.join(', ')}.`)
-      if (step === 'storyboard' && !(shot >= 1 && shot <= doc.plan.shots.length)) throw new Error(`only: a shot from 1 to ${doc.plan.shots.length}.`)
-      if (step === 'storyboard' && continues(doc.plan, shot - 1)) throw new Error(`Shot ${shot} has no picture of its own: it starts where the video of the shot before ends.`)
-    }
+    const wrong = cannotMake(doc, known(), step, only)
+    if (wrong) throw new Error(wrong)
     const ask = randomUUID()
     const error = await new Promise(resolve => {
       const timer = setTimeout(() => resolve('The FramesUI window did not answer.'), answerMs)
@@ -151,6 +169,6 @@ export function filmHost({ filmsDir, filmFile, readHistory, send, writeLog, acti
     if (!ask) return making.end(WHY.reloaded)
     making.heard()
     if (done) return making.end(error ? (WHY[error] ?? inEnglish(error)) : '')
-    if (made) making.progress?.(`${made} ${made === 1 ? 'picture' : 'pictures'} made`)
+    if (made) making.progress?.(`${made} ${made === 1 ? 'result' : 'results'} made`)
   })
 }

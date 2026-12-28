@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { createActions } from '../src/engine/actions.mjs'
-import { filmHost } from '../src/engine/filmhost.mjs'
+import { cannotMake, filmHost } from '../src/engine/filmhost.mjs'
 import { hints } from '../src/engine/mcp.mjs'
 
 const traits = { face: 'round face', skin: 'light skin', eyes: 'brown eyes', hair: 'short black hair', body: 'slim', outfit: 'a grey coat' }
@@ -82,7 +82,8 @@ test('o agente pede o elenco e a janela conduz: uma etapa por vez, e o filme vol
     const file = path.join(s.filmsDir, `${id}.json`)
     const doc = JSON.parse(readFileSync(file, 'utf8'))
     await assert.rejects(s.call('film.make', { id: 'nada', step: 'cast' }), /no film with that id/)
-    await assert.rejects(s.call('film.make', { id, step: 'videos' }), /step/)
+    await assert.rejects(s.call('film.make', { id, step: 'filmar' }), /step/)
+    await assert.rejects(s.call('film.make', { id, step: 'videos' }), /Make the cast first/)
     await assert.rejects(s.call('film.make', { id, step: 'storyboard' }), /Make the cast first/)
     await assert.rejects(s.call('film.make', { id, step: 'cast', only: 'c9' }), /one of c1, p1/)
     assert.equal(s.sent.length, 1, 'pedido errado não chega à janela')
@@ -99,7 +100,7 @@ test('o agente pede o elenco e a janela conduz: uma etapa por vez, e o filme vol
     s.history.push({ file: 'c.png' }, { file: 'p.png' })
     await s.says({ ask: asked.ask, done: true, error: '' })
     assert.equal((await going).next, 'storyboard')
-    assert.deepEqual(told, ['1 picture made'])
+    assert.deepEqual(told, ['1 result made'])
     assert.equal((await s.call('film.state', { id })).making, undefined)
 
     // Um plano que continua o anterior não tem quadro próprio, e o número tem de existir.
@@ -134,4 +135,28 @@ test('sem janela que responda, o agente não espera para sempre; a que respondeu
   } finally {
     s.clean()
   }
+})
+
+test('filmar e montar: só com o que cada etapa precisa, e nunca um plano que a pessoa deu a um modelo pago', () => {
+  const shot = (/** @type {any} */ more) => ({ after: 'cut', cast: ['c1'], place: 'p1', seconds: 3, ...more })
+  const doc = (/** @type {any} */ more = {}) => ({ plan: { cast: [{ id: 'c1' }], places: [{ id: 'p1' }], shots: [shot({ after: 'continue' }), shot({}), shot({})] }, sheets: { c1: 'c', p1: 'p' }, frames: ['1', null, '3'], clips: [null, null, null], ...more })
+  const has = (/** @type {any} */ f) => !!f
+  assert.equal(cannotMake(doc(), has, 'videos'), '')
+  assert.match(cannotMake(doc({ frames: ['1', null, null] }), has, 'videos'), /storyboard first/)
+  assert.match(cannotMake(doc({ marks: { 3: 'no' } }), has, 'videos', '3'), /storyboard first/, 'quadro recusado')
+  assert.match(cannotMake(doc(), has, 'videos', '2'), /video of shot 1 first/)
+  assert.equal(cannotMake(doc({ clips: ['v', null, null] }), has, 'videos', '2'), '')
+  for (const only of ['0', '4', 'c1']) assert.match(cannotMake(doc(), has, 'videos', only), /from 1 to 3/)
+
+  const paid = doc()
+  paid.plan.shots[2] = shot({ by: 'x/caro' })
+  assert.match(cannotMake(paid, has, 'videos'), /^Shot 3: the person chose a paid model/)
+  assert.match(cannotMake(paid, has, 'videos', '3'), /only the person/)
+  assert.equal(cannotMake(paid, has, 'videos', '1'), '')
+  assert.equal(cannotMake({ ...paid, clips: [null, null, 'pago'] }, has, 'videos'), '', 'o pago que já chegou não impede os outros')
+
+  assert.match(cannotMake(doc({ clips: ['a', 'b', null] }), has, 'edit'), /videos first/)
+  assert.match(cannotMake(doc({ clips: ['a', 'b', 'c'], marks: { b: 'no' } }), has, 'edit'), /videos first/)
+  assert.match(cannotMake(doc({ clips: ['a', 'b', 'c'] }), has, 'edit', '1'), /whole film/)
+  assert.equal(cannotMake(doc({ clips: ['a', 'b', 'c'] }), has, 'edit'), '')
 })
