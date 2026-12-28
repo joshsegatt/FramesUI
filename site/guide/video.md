@@ -60,7 +60,7 @@ The person in a photo does what the person in a video does.
 2. In **Who moves**, choose the photo. In **Video with the movement**, choose an MP4 or MOV file.
 3. Describe who is in the photo and where the scene happens, then click **Generate video**.
 
-It copies the first 81 frames: about 3 seconds of most videos, and half that in one recorded at 60 frames per second. The result keeps the sound and the direction of the video, upright or sideways, at 480 × 832. It works best with one person, no cuts, and the whole body in the video and in the photo. Use photos and videos of people who agreed to it.
+It copies the first 81 frames: about 3 seconds of most videos, and half that in one recorded at 60 frames per second. The result keeps the sound and the direction of the video, upright or sideways, at 480 × 832. It works best with one person, no cuts, and the whole body in the video and in the photo. Leave space above the head: a raised hand can be cut off at the top. On an RTX 5070 Ti, a copy takes a little over 3 minutes. Use photos and videos of people who agreed to it.
 
 ## Continue from the last frame
 
