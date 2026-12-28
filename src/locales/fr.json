@@ -2383,7 +2383,7 @@
   "Play the storyboard": "Voir le storyboard",
   "Use an MP4 video.": "Utilisez une vidéo MP4.",
   "Use a video of up to {0} seconds and {1} MB.": "Utilisez une vidéo de {0} secondes et {1} Mo au maximum.",
-  "This video carries a data track, such as the location from the camera, and FramesUI cannot remove it. Export it again in a video editor.": "Cette vidéo contient une piste de données, comme la position enregistrée par la caméra, que FramesUI ne peut pas retirer. Exportez-la à nouveau dans un éditeur vidéo.",
+  "FramesUI cannot be sure this video leaves without what the camera saved in it, such as the location. Export it again in a video editor, as H.264.": "FramesUI ne peut pas garantir que cette vidéo parte sans ce que la caméra y a enregistré, comme la position. Exportez-la à nouveau dans un éditeur vidéo, en H.264.",
   "This model does not take a video.": "Ce modèle n’accepte pas de vidéo.",
   "Reference video (optional)": "Vidéo de référence (facultatif)",
   "Add video": "Ajouter une vidéo",

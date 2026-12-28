@@ -45,7 +45,7 @@ A request that fails is never repeated by itself, so you are not charged twice w
 - It is sent only to OpenRouter. It does not go to the screen, the log or **Copy diagnostics**.
 - Every request asks OpenRouter for providers that do not train on your data. If none can run the model, the request is refused.
 - Photos are redrawn before they leave, at up to 2048 pixels. The location, the camera and anything else saved in the file stay behind.
-- A reference video leaves with only its picture and sound: the location, the dates, the device and the prompt saved in the file are erased from the copy that is sent. A video with a data track, like the GPS of an action camera, is refused.
+- A reference video leaves with only its picture and sound: the location, the dates, the device and the prompt saved in the file are erased from the copy that is sent, including what some cameras write between the frames. A video with a data track, like the GPS of an action camera, or that is not H.264 or H.265, is refused.
 - Agents connected through MCP, the command line and the built-in Agent cannot use this page or spend from your account.
 
 **Disconnect** erases the key from this computer. To cancel it for good, also delete it on the [keys page of OpenRouter](https://openrouter.ai/settings/keys).

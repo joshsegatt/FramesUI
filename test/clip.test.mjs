@@ -12,12 +12,15 @@ const box = (/** @type {string} */ type, /** @type {Buffer} */ body) => {
   head.write(type, 4, 'latin1')
   return Buffer.concat([head, body])
 }
-/** O mesmo vídeo com uma caixa a mais no fim do moov, como um celular grava. O moov daqui vem depois do mdat ou as posições não importam ao teste. @param {Buffer} extra */
+/** O mesmo vídeo com uma caixa a mais no fim do moov, como um celular grava. O índice vem antes da imagem, então as posições andam junto. @param {Buffer} extra */
 const withMoov = extra => {
   const at = mp4.indexOf('moov', 0, 'latin1') - 4
   const size = mp4.readUInt32BE(at)
   const moov = Buffer.concat([mp4.subarray(at, at + size), extra])
   moov.writeUInt32BE(moov.length)
+  for (let i = moov.indexOf('stco', 0, 'latin1'); i > 0; i = moov.indexOf('stco', i + 4, 'latin1')) {
+    for (let k = 0; k < moov.readUInt32BE(i + 8); k++) moov.writeUInt32BE(moov.readUInt32BE(i + 12 + k * 4) + extra.length, i + 12 + k * 4)
+  }
   return Buffer.concat([mp4.subarray(0, at), moov, mp4.subarray(at + size)])
 }
 
@@ -27,15 +30,33 @@ test('o vídeo sai sem lugar, data nem aparelho, e com o mesmo tamanho e a mesma
   assert.ok(bare)
   assert.equal(bare.length, dirty.length)
   const text = Buffer.from(bare).toString('latin1')
-  for (const secret of ['+38.7223', 'SM-', 'com.apple', 'udta', 'Lavf']) assert.ok(!text.includes(secret), secret)
+  for (const secret of ['+38.7223', 'SM-', 'com.apple', 'udta', 'Lavf', 'x264']) assert.ok(!text.includes(secret), secret)
   assert.deepEqual(mp4Info(bare), mp4Info(dirty))
   assert.equal(dirty.includes('+38.7223'), true, 'o arquivo da pessoa não muda')
+})
+
+test('o que a câmera escreve entre os quadros e dentro deles também não sai', () => {
+  // Câmera de carro: um bloco com o GPS que nenhuma trilha usa.
+  const dash = Buffer.concat([mp4, box('mdat', Buffer.from('freeGPS N3843.33 W00908.35'))])
+  const bare = /** @type {Uint8Array} */ (bareMp4(dash))
+  assert.ok(bare && !Buffer.from(bare).includes('N3843'))
+  assert.deepEqual(mp4Info(bare), mp4Info(mp4))
+  // Texto livre dentro do primeiro quadro: no lugar do que o x264 grava, o que uma câmera gravaria.
+  const inside = Buffer.from(mp4)
+  const at = inside.indexOf('x264 - core', 0, 'latin1')
+  assert.ok(at > inside.indexOf('mdat', 0, 'latin1'), 'o texto está na imagem')
+  inside.write('GPS-SEGREDO', at, 'latin1')
+  assert.ok(!Buffer.from(/** @type {Uint8Array} */ (bareMp4(inside))).includes('GPS-SEGREDO'))
+  // Imagem que não se sabe abrir por dentro.
+  const odd = Buffer.from(mp4)
+  odd.write('mp4v', odd.indexOf('avc1', odd.indexOf('stsd', 0, 'latin1'), 'latin1'), 'latin1')
+  assert.equal(bareMp4(odd), null)
 })
 
 test('trilha de dados, arquivo que não é MP4, longo ou grande demais: recusado', () => {
   const data = box('trak', Buffer.concat([box('tkhd', Buffer.alloc(84)), box('mdia', box('hdlr', Buffer.from('\0\0\0\0\0\0\0\0metaGPS\0\0\0\0\0\0\0\0', 'latin1')))]))
   assert.equal(bareMp4(withMoov(data)), null)
-  assert.throws(() => readyClip(withMoov(data)), /data track/)
+  assert.throws(() => readyClip(withMoov(data)), /cannot be sure/)
   assert.throws(() => readyClip(Buffer.from('<html>')), /MP4/)
   assert.throws(() => readyClip(Buffer.concat([mp4, Buffer.alloc(MAX_CLIP_MB * 2 ** 20)])), /up to 10 seconds/)
   assert.ok(readyClip(mp4))

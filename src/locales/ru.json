@@ -2479,7 +2479,7 @@
   "Play the storyboard": "Посмотреть раскадровку",
   "Use an MP4 video.": "Выберите видео MP4.",
   "Use a video of up to {0} seconds and {1} MB.": "Выберите видео до {0} секунд и {1} МБ.",
-  "This video carries a data track, such as the location from the camera, and FramesUI cannot remove it. Export it again in a video editor.": "В этом видео есть дорожка с данными, например местоположение с камеры, и FramesUI не может её убрать. Экспортируйте его заново в видеоредакторе.",
+  "FramesUI cannot be sure this video leaves without what the camera saved in it, such as the location. Export it again in a video editor, as H.264.": "FramesUI не может гарантировать, что это видео уйдёт без данных, записанных камерой, например местоположения. Экспортируйте его заново в видеоредакторе в H.264.",
   "This model does not take a video.": "Эта модель не принимает видео.",
   "Reference video (optional)": "Видео-образец (необязательно)",
   "Add video": "Добавить видео",

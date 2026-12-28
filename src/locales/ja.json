@@ -2335,7 +2335,7 @@
   "Play the storyboard": "絵コンテを再生",
   "Use an MP4 video.": "MP4 動画を使ってください。",
   "Use a video of up to {0} seconds and {1} MB.": "{0} 秒、{1} MB までの動画を使ってください。",
-  "This video carries a data track, such as the location from the camera, and FramesUI cannot remove it. Export it again in a video editor.": "この動画にはカメラの位置情報などのデータトラックが含まれ、FramesUI では取り除けません。動画編集ソフトで書き出し直してください。",
+  "FramesUI cannot be sure this video leaves without what the camera saved in it, such as the location. Export it again in a video editor, as H.264.": "カメラが動画に保存した位置情報などを確実に取り除けません。動画編集ソフトで H.264 として書き出し直してください。",
   "This model does not take a video.": "このモデルは動画を受け付けません。",
   "Reference video (optional)": "参考動画（任意）",
   "Add video": "動画を追加",
