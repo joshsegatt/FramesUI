@@ -119,7 +119,7 @@ Under **Compare models**, in the **Image** tab, pick up to three more of your mo
 
 ### References
 
-Add up to three photos under **References**, in the **Image** tab, and say what to keep from each: the person, the style or the product. FLUX.2 Klein generates a new image that keeps them, such as the same person in another scene or your product in an ad.
+Add up to four photos under **References**, in the **Image** tab, and say what to keep from each: the person, the style or the product. FLUX.2 Klein generates a new image that keeps them, such as the same person in another scene or your product in an ad.
 
 ### Guide from a photo
 
