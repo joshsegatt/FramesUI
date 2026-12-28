@@ -5,7 +5,7 @@
 // Modelo pago só depois do preço aceito numa janela, em qualquer modo.
 import { ArrowClockwiseIcon, CheckIcon, FilmSlateIcon, PencilSimpleIcon, SparkleIcon, StopIcon, WarningIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, MAX_FILM, pickVersion, refilm, verdictOf, versionsOf } from '../engine/director.mjs'
+import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, filmRoof, pickVersion, refilm, verdictOf, versionsOf } from '../engine/director.mjs'
 import { changedIdea, changesSet, filmIdea, stageFor, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
 import { num, tr, trn } from '../i18n.mjs'
 import { spent } from './AgentParts'
@@ -81,7 +81,7 @@ function saying(film: FilmTalk) {
   if (film.stage === 'script' && plan)
     return [
       tr('I wrote “{0}”. If you like the story, I draw the characters and the places next.', plan.title),
-      film.long ? tr('For now a film has at most {0} seconds.', num(MAX_FILM)) : '',
+      film.long ? tr('For now a film has at most {0} seconds.', num(filmRoof(film.kind))) : '',
       film.photo ? tr('The open image is not used in this film.') : '',
     ]
       .filter(Boolean)

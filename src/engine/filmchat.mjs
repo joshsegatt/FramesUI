@@ -4,7 +4,7 @@
 // funções de film.ts), e o roteiro é o do Studio (director.mjs). Fica fora das regras do planejador (agent.mjs) de propósito: mexer nelas
 // já baixou o acerto de 98% para 95%.
 import { firstObject } from './agent.mjs'
-import { continues, frameDue, MAX_FILM, MIN_FILM } from './director.mjs'
+import { continues, filmRoof, frameDue, MIN_FILM } from './director.mjs'
 import { wrongTongue } from './studios.mjs'
 
 /** Os studios que a conversa conduz do começo ao fim. O Anúncio parte de uma foto e o Clipe de uma música: esses começam no Studio. */
@@ -98,12 +98,13 @@ export function readFilmStart(answer, { sure = false, talked = false } = {}) {
     const options = [...new Set((Array.isArray(q?.options) ? q.options : []).map((/** @type {unknown} */ o) => line(o, 80)).filter(Boolean))].slice(0, MAX_OPTIONS)
     return ask && options.length >= 2 ? [{ ask, options: /** @type {string[]} */ (options) }] : []
   })
+  const kind = CHAT_STUDIOS.find(k => k === d.kind) ?? 'cinema'
   return {
     film: true,
-    kind: CHAT_STUDIOS.find(k => k === d.kind) ?? 'cinema',
+    kind,
     format: d.format === '16:9' ? '16:9' : '9:16',
-    seconds: said ? Math.min(MAX_FILM, Math.max(MIN_FILM, said)) : DEFAULT_SECONDS,
-    long: said > MAX_FILM,
+    seconds: said ? Math.min(filmRoof(kind), Math.max(MIN_FILM, said)) : DEFAULT_SECONDS,
+    long: said > filmRoof(kind),
     about: talked ? line(d.about, 300) : '',
     questions: questions.slice(0, MAX_QUESTIONS),
   }
