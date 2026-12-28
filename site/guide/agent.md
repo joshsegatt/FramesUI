@@ -54,7 +54,7 @@ Ask for a film and Cue leads it from the idea to the finished video: "make a fil
 1. **Questions.** Cue asks one or two things that change the story, with answers to click. Write your own answer, or click **Surprise me**.
 2. **Script.** Read the story, shot by shot. **Change the script** rewrites it with what you ask ("swap the bicycle for a white horse"). Then click **Make the cast**.
 3. **Characters and places.** Every shot copies these pictures, so redo any that is not right. Then click **Make the storyboard**.
-4. **Storyboard.** The first frame of each shot, already checked against the characters, the place and common sense: a diver has a mask, a moving car has a driver. A warning says what still looks wrong. Redo any frame, then choose who films it:
+4. **Storyboard.** The first frame of each shot, already checked against the characters, the place and common sense: a diver has a mask, a moving car has a driver. Cue tells you which shots still have a warning, and which ones nothing could check. Redo any frame, then choose who films it:
    - **This computer**: free, and nothing leaves it.
    - A paid model, with your own OpenRouter account ([Paid models](./paid-models)). You see the exact price and nothing is ordered until you accept it. The frame, the pictures of the cast and the text of the shot go to OpenRouter and to the company of the model.
 5. **Film the shots.** The film appears on the board when it is ready.
@@ -74,7 +74,7 @@ With the keyboard, the arrows move between the pieces, **0** shows everything, *
 
 **Stop** keeps what is done, and **Continue** makes only what is missing, also after closing the app. **Open in the Studio** opens the same film on the desk of the [Studio](./director), where you can change everything: each shot, the camera, the light, the soundtrack.
 
-With **Run plans without asking** on, Cue skips the questions and the stops and goes straight to the film, always on this computer. It never pays for anything without your click.
+With **Run plans without asking** on, Cue skips the questions and the stops and goes straight to the film, always on this computer. When the film is ready, it says which shots have a warning. It never pays for anything without your click.
 
 Good to know:
 

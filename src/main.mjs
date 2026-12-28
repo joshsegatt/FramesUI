@@ -3629,24 +3629,30 @@ action(
     let faults = 0
     /** @type {import('./engine/director.mjs').Flaw[]} */
     let flaws = []
+    // Resposta que não dá para ler não é "sem defeito": o que passou fica como não conferido.
+    let blind = false
     const job = track(`director:check:${randomUUID()}`)
     try {
       /** @type {{ ok: boolean, why: string, place?: boolean, product?: boolean, gone?: boolean, sense?: boolean } | null} */
       let read = null
       if (!clip && (shot.cast.length || nobodyIn(shot, plan))) {
-        flaws = readFlawsCheck(await askBrain(sharp, checkFlawsSystem, checkFlawsPrompt, { images: [{ ...seen, mp: 1 }], max: 120, job }), plan, shot) ?? []
+        const drawn = readFlawsCheck(await askBrain(sharp, checkFlawsSystem, checkFlawsPrompt, { images: [{ ...seen, mp: 1 }], max: 120, job }), plan, shot)
+        flaws = drawn ?? []
         faults += flaws.length
-        read = { ok: !flaws.length, why: '' }
+        if (drawn) read = { ok: !flaws.length, why: '' }
+        else blind = true
       }
       // Falta o que torna a cena possível (o motorista, a máscara): vem antes das outras, é o erro que mais se vê.
       if (needs.length) {
         const missing = readSenseCheck(await askBrain(sharp, checkSenseSystem, checkSensePrompt(needs), { images: [{ ...seen, mp: 1 }], max: 160, job }), needs)
         if (missing?.length) faults += missing.length
+        blind ||= !missing
         if (missing && read?.ok !== false) read = missing.length ? { ok: false, why: missing.join('; ').slice(0, 160), sense: true } : (read ?? { ok: true, why: '' })
       }
       if (usual && gone) {
         const look = async (/** @type {number} */ frame) => readStaysCheck(await askBrain(usual, checkStaysSystem, checkStaysPrompt, { images: [{ ...seen, frame }], max: 80, job }))
         const there = await look(LAST_FRAME)
+        blind ||= !there
         // Close de uma mão já começa sem rosto: só conta como saída quem estava no primeiro quadro.
         if (there?.ok) read = there
         else if (there && (await look(0))?.ok) read = { ...there, gone: true }
@@ -3654,6 +3660,7 @@ action(
       if (usual && photo) {
         const item = readProductCheck(await askBrain(usual, checkProductSystem, checkProductPrompt, { images: [{ file: photo.image, folder: 'input', mp: 0.5 }, seen], max: 120, job }))
         if (item && !item.ok) faults++
+        blind ||= !item
         if (item && read?.ok !== false) read = item.ok ? item : { ...item, product: true }
       }
       // Num quadro, tudo é conferido mesmo depois do primeiro erro: entre os desenhos reprovados fica o que errou menos.
@@ -3661,15 +3668,17 @@ action(
         const images = [...cast.map(id => ({ file: filmEntry(sheets[id], 'image').file, mp: 0.5 })), seen]
         const who = readShotCheck(await askBrain(sharp, checkShotSystem, checkShotPrompt(plan, { ...shot, cast }), { images, max: 240, job }), shot.size)
         if (who && !who.ok) faults++
+        blind ||= !who
         if (who && read?.ok !== false) read = who
       }
       if (place && (!clip || read?.ok !== false)) {
         const where = readPlaceCheck(await askBrain(sharp, checkPlaceSystem, checkPlacePrompt(place), { images: [{ file: filmEntry(sheets[place.id], 'image').file, mp: 0.5 }, seen], max: 120, job }))
         if (where && !where.ok) faults++
+        blind ||= !where
         if (where && read?.ok !== false) read = where.ok ? (read ?? where) : { ...where, place: true }
       }
-      writeLog(`Director: shot ${n + 1} ${clip ? 'video' : 'frame'} checked: ${read ? (read.ok ? 'ok' : `off (${flaws.length ? `${flaws.join(', ')}` : ''}${read.place ? 'place: ' : read.product ? 'product: ' : read.gone ? 'nobody at the end: ' : read.sense ? 'missing: ' : ''}${read.why})`) : 'unread'} (${sharp.label}).`)
-      return read && { ...read, faults, flaws }
+      writeLog(`Director: shot ${n + 1} ${clip ? 'video' : 'frame'} checked: ${read ? (read.ok ? (blind ? 'ok, with an answer nobody could read' : 'ok') : `off (${flaws.length ? `${flaws.join(', ')}` : ''}${read.place ? 'place: ' : read.product ? 'product: ' : read.gone ? 'nobody at the end: ' : read.sense ? 'missing: ' : ''}${read.why})`) : 'unread'} (${sharp.label}).`)
+      return read && { ...read, faults, flaws, unsure: read.ok && blind }
     } catch (err) {
       if (job.signal.aborted) throw new Error(tr('Canceled.'))
       throw err

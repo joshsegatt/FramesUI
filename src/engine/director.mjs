@@ -600,6 +600,22 @@ export function markShot(doc, i, to) {
   const kept = to === 'ok' && frameDue(doc, i) ? { ...doc, marks: marking(doc, [doc.frames[i]], null) } : doc
   return { ...kept, marks: marking(kept, [doc.clips[i] ?? doc.frames[i]], to) }
 }
+/**
+ * Anota se um resultado ainda não foi conferido (sem modelo que vê, conferência que falhou, app fechado no meio): "não conferi" nunca passa por
+ * "passou". @template {Marked & { unseen?: string[] }} D @param {D} doc @param {string} file @param {boolean} unseen @returns {D}
+ */
+export const withUnseen = (doc, file, unseen) => ({ ...doc, unseen: [...(doc.unseen ?? []).filter(f => f !== file && (doc.frames.includes(f) || doc.clips.includes(f))), ...(unseen ? [file] : [])] })
+/**
+ * O que a conferência diz do plano que está valendo: 'bad' reprovado, 'unseen' não conferido, null passou ou a pessoa aprovou.
+ * Aprovar o quadro não aprova o vídeo feito dele. @param {Marked & { odd: (string | null)[], strayed?: (string | null)[], unseen?: string[] }} doc @param {number} i @returns {'bad' | 'unseen' | null}
+ */
+export function verdictOf(doc, i) {
+  const [frame, clip] = [doc.frames[i], doc.clips[i]]
+  if (clip && doc.marks?.[clip] === 'ok') return null
+  const passed = !!frame && doc.marks?.[frame] === 'ok'
+  if (doc.odd[i] && (!passed || (!!clip && doc.strayed?.[i] === clip))) return 'bad'
+  return [clip, passed ? null : frame].some(f => f && doc.unseen?.includes(f)) ? 'unseen' : null
+}
 /** Escolhido pela pessoa entre os já feitos: vale, mesmo recusado antes ou de uma folha de antes. @template {Marked} D @param {D} doc @param {number} i @returns {D} */
 const chosen = (doc, i) => (clipDue(doc, i) ? { ...doc, marks: marking(doc, [doc.frames[i], doc.clips[i]], null) } : doc)
 /**

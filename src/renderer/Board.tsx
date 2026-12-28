@@ -124,9 +124,9 @@ const Shot = memo(function Shot({ id }: NodeProps) {
       <em>
         {num(i + 1)}
         {follows && <LinkSimpleIcon size={13} weight="bold" aria-label={tr('Starts where shot {0} ends', num(i))} />}
+        {doc.odd[i] && <WarningIcon className="board-odd" size={14} weight="fill" aria-label={tr('Check this shot: {0}', doc.odd[i]!)} />}
       </em>
       {many > 1 && <u>{trn(many, '{0} version', '{0} versions')}</u>}
-      {doc.odd[i] && <WarningIcon className="board-odd" size={18} weight="fill" aria-label={tr('Check this shot: {0}', doc.odd[i]!)} />}
       {(frame || clip) && <span className="board-name">{s.line ? `“${s.line.text}”` : s.beat}</span>}
     </button>
   )

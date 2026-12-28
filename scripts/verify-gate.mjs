@@ -1,0 +1,190 @@
+// Prova de que o filme do Cue obedece à conferência, no app real e sem placa: motor de mentira (fake-home.mjs) que desenha e responde como
+// o modelo que vê, e OpenRouter de mentira. Três planos: o 1 passa, o 2 fica sem o motorista em todas as tentativas, e a resposta do 3 não
+// dá para ler. A fala do Cue, a pergunta do preço e a mesa têm de dizer isso; aprovar tira o aviso; sem modelo que vê, nada passa por
+// conferido; e os 8 idiomas na janela mínima. Uso: npm run verify:gate.
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import path from 'node:path'
+import { EYES } from '../src/engine/agent.mjs'
+import { EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_TEMPLATE, KLEIN_MODEL, KLEIN_VAE } from '../src/engine/edit.mjs'
+import { enginePaths } from '../src/engine/install.mjs'
+import { LANGS } from '../src/i18n.mjs'
+import { launch, sleep } from './cdp.mjs'
+import { fakeHome } from './fake-home.mjs'
+import { SCAN, SETTLE } from './overlap.mjs'
+
+/** @param {unknown} ok @param {string} text */
+const fail = (ok, text) => {
+  if (!ok) throw new Error(text)
+}
+const WAN = 'alibaba/wan-3.0'
+const DRIVER = 'a driver at the wheel of the taxi'
+const HELMET = 'a red helmet on the head of Ana'
+const profile = path.resolve('.verify', 'perfil')
+const forget = () => ['cloud-key.bin', 'cloud-jobs.json', 'cloud-doubt.json', 'film-costs.json'].forEach(f => rmSync(path.join(profile, f), { force: true }))
+forget()
+const { home, data, clean } = fakeHome()
+const { engine } = enginePaths(home, 'frames')
+const lib = path.join(engine, '.venv', process.platform === 'win32' ? 'Lib' : 'lib/python3.13', 'site-packages', 'comfyui_workflow_templates_json', 'templates')
+
+// O FLUX.2 Klein e um modelo que vê, de mentira: os dois fluxos de que o app tira os arquivos, os arquivos vazios e o nome no catálogo.
+const model = (/** @type {string} */ directory, /** @type {string} */ name) => ({ type: 'x', properties: { models: [{ name, directory, url: `https://huggingface.co/x/y/resolve/main/${name}` }] } })
+const eyes = EYES[0][0]
+const parts = { [EDIT_TEMPLATE]: [model('diffusion_models', KLEIN_MODEL), model('vae', KLEIN_VAE)], [EDIT_ENCODER_TEMPLATE]: [model('text_encoders', EDIT_ENCODERS[0])] }
+const index = JSON.parse(readFileSync(path.join(lib, 'index.json'), 'utf8'))
+for (const [name, nodes] of Object.entries(parts)) {
+  writeFileSync(path.join(lib, `${name}.json`), JSON.stringify({ nodes }))
+  index[0].templates.push({ name, title: name, description: 'x', tags: [], size: 1e9 })
+  for (const n of nodes) {
+    const { directory, name: file } = n.properties.models[0]
+    mkdirSync(path.join(data, 'models', directory), { recursive: true })
+    writeFileSync(path.join(data, 'models', directory, file), Buffer.concat([Buffer.from([2, 0, 0, 0, 0, 0, 0, 0]), Buffer.from('{}')]))
+  }
+}
+writeFileSync(path.join(lib, 'index.json'), JSON.stringify(index))
+const catalogFile = path.join(engine, 'catalog.json')
+const see = (/** @type {boolean} */ on) => {
+  const catalog = JSON.parse(readFileSync(catalogFile, 'utf8'))
+  catalog.CLIPLoader.input.required.clip_name = [on ? [eyes] : []]
+  writeFileSync(catalogFile, JSON.stringify(catalog))
+}
+see(true)
+// As respostas de quem vê, na ordem em que são procuradas.
+writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([
+  { has: DRIVER.slice(0, 20), say: '{"items": ["no"]}' },
+  { has: HELMET.slice(0, 20), say: 'I am not sure about this picture' },
+  { has: 'You check one picture for drawing mistakes', say: '{"people": 1, "extra_hand": false, "second_weapon": false, "loose_weapon": false}' },
+  { has: 'character reference sheets', say: '{"people": [{"name": "Ana", "seen": 1, "hair": "same", "clothes": "same", "person": "same"}]}' },
+  { has: 'You compare two pictures from the same film', say: '{"same": true, "why": ""}' },
+]))
+
+const styles = 'src/renderer/assets/styles'
+const pic = 'folha.jpg'
+copyFileSync(path.join(styles, readdirSync(styles).filter(f => f.endsWith('.jpg'))[0]), path.join(data, 'output', pic))
+const historyFile = path.join(data, 'frames-history.json')
+writeFileSync(historyFile, JSON.stringify([...JSON.parse(readFileSync(historyFile, 'utf8')), { file: pic, prompt: 'x', seed: 1, steps: 8, cfg: 1, width: 720, height: 1280, model: 'm', seconds: 1, at: 1 }]))
+const shot_ = (/** @type {string} */ action, /** @type {string[]} */ needs) => ({ seconds: 4, size: 'medium', camera: 'static', place: 'p1', cast: ['c1'], action, beat: action, after: 'cut', line: null, needs, by: WAN })
+const film = (/** @type {string} */ id) => ({
+  id, idea: 'x', format: '9:16', seconds: 12, seed: 7, at: Date.now(),
+  plan: { title: 'Corrida', logline: 'Three shots.', genre: 'drama', look: 'soft light', cast: [{ id: 'c1', name: 'Ana', look: 'a woman' }], places: [{ id: 'p1', name: 'Street', look: 'a street' }], shots: [shot_('Ana waits on the curb', []), shot_('Ana gets into the taxi', [DRIVER]), shot_('Ana rides a red bicycle', [HELMET])] },
+  sheets: { c1: pic, p1: pic }, frames: [null, null, null], odd: [null, null, null], clips: [null, null, null],
+})
+const talk = { request: 'um filme da Ana', about: 'Ana', kind: 'cinema', format: '9:16', seconds: 12, long: false, photo: false, questions: [], answers: [], stage: 'cast', id: 'laudo' }
+mkdirSync(path.join(data, 'films'), { recursive: true })
+const start = () => {
+  writeFileSync(path.join(data, 'films', 'laudo.json'), JSON.stringify(film('laudo')))
+  writeFileSync(path.join(data, 'frames-agent.json'), JSON.stringify({ memory: [], chats: [{ id: 'c', title: 'Filme', at: Date.now(), turns: [{ id: 'p', role: 'person', text: talk.request }, { id: 'a', role: 'agent', text: 'x', request: talk.request, state: 'ready', film: talk }] }] }))
+}
+start()
+
+const lists = JSON.parse(readFileSync('test/fixtures/cloud-models.json', 'utf8'))
+let asked = 0
+const server = createServer(async (req, res) => {
+  for await (const _ of req);
+  const at = new URL(req.url ?? '/', 'http://x').pathname
+  const body = { '/api/v1/images/models': lists.images, '/api/v1/videos/models': lists.videos, '/api/v1/key': { data: { limit: 10, limit_remaining: 9, usage_monthly: 1 } } }[at]
+  if (!body) asked++
+  res.writeHead(body ? 200 : 402, { 'content-type': 'application/json' }).end(JSON.stringify(body ?? { error: { code: 402, message: 'no' } }))
+})
+await new Promise(r => server.listen(0, '127.0.0.1', () => r(null)))
+const base = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`
+Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados'), FRAMES_TEST_CLOUD: base })
+
+/** @type {any} */
+let app
+try {
+  app = await launch()
+  const LAST = `[...document.querySelectorAll('.agent-turn')].at(-1)`
+  const js = (/** @type {string} */ code) => app.js(code)
+  const waitFor = (/** @type {string} */ what, /** @type {string} */ code, /** @type {number} */ sec) => app.waitFor(what, code, sec)
+  const click = (/** @type {string} */ sel) => js(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].pop(); if (!e) throw new Error('Sumiu: ' + ${JSON.stringify(sel)}); if (e.disabled) throw new Error('Desligado: ' + ${JSON.stringify(sel)}); e.click() })()`)
+  const setLang = async (/** @type {string} */ lang) => {
+    await js(`window.api.setLang(${JSON.stringify(lang)})`)
+    await js('location.reload()')
+    await sleep(1200)
+    await waitFor('app de volta', `!!document.querySelector(".foot .ready") && document.documentElement.lang === ${JSON.stringify(lang)}`, 60)
+  }
+  const agent = async () => {
+    await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => ['Agente', 'Agent'].includes(b.textContent.trim())); if (!b) throw new Error('Lateral sem o Agente'); b.click() })()`)
+    await waitFor('a conversa do filme', `!!${LAST}?.querySelector('.agent-film')`, 30)
+  }
+  const board = async () => {
+    await agent()
+    await click('[data-go=cast]')
+    await waitFor('storyboard pronto', `${LAST}.dataset.state === 'ready' && !!document.querySelector('[data-go=board]')`, 120)
+    return String(await js(`${LAST}.innerText`))
+  }
+  await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
+  await js(`window.api.cloudKey('sk-or-v1-0123456789abcdef0123456789abcdef')`)
+  await setLang('pt-BR')
+
+  const said = await board()
+  const doc = async () => js(`window.api.films().then(l => l.find(f => f.id === 'laudo'))`)
+  await waitFor('filme gravado', `window.api.films().then(l => !!l.find(f => f.id === 'laudo')?.frames[2])`, 10)
+  const d = await doc()
+  fail(/cada um tem um aviso: 2\./.test(said) && /não foram conferidos: 3\./.test(said), `O Cue não disse o que olhar: ${said}`)
+  fail(!d.odd[0] && /driver/.test(d.odd[1] ?? '') && !d.odd[2] && d.unseen.join() === d.frames[2], `Laudo guardado: ${JSON.stringify([d.odd, d.unseen, d.frames])}`)
+  fail(d.takes.find((/** @type {any[]} */ g) => g.some(t => t.file === d.frames[1])).length === 4, 'O plano reprovado não foi tentado 4 vezes.')
+  await app.shot('230-laudo-conversa')
+
+  // O preço diz o que está sendo pago com aviso, e desistir não pede nada.
+  await waitFor('modelos pagos na tela', `!!document.querySelector('.agent-film-crew .studio-chip')`, 15)
+  await click('[data-go=board]')
+  await waitFor('pergunta do preço', `!!document.querySelector('.confirm-box[open]')`, 15)
+  const price = String(await js(`document.querySelector('.confirm-box[open]').innerText`))
+  const line = (/** @type {number} */ n) => price.split('\n').find(l => l.startsWith(`Plano ${n}`)) ?? ''
+  fail(line(1) && !/Confira|conferido/.test(line(1)) && /Confira este plano: .*driver/.test(line(2)) && /não foi conferido/.test(line(3)), `A pergunta do preço: ${price}`)
+  await app.shot('231-laudo-preco')
+  await click('.confirm-box[open] .btn:not(.primary)')
+  await waitFor('de volta ao storyboard', `!document.querySelector('.confirm-box[open]') && ${LAST}.dataset.state === 'ready'`, 15)
+  fail(asked === 0, 'Desistir do preço mandou um pedido.')
+
+  // Na mesa, o plano 3 diz que ninguém o conferiu, e aprovar tira o aviso.
+  await click('[data-studio-open]')
+  await waitFor('mesa', `document.querySelectorAll('.desk-shots > li').length === 3`, 15)
+  await js(`document.querySelectorAll('.desk-shots > li')[2].querySelector('button').click()`)
+  await waitFor('aviso na mesa', `/não foi conferido/.test(document.querySelector('.desk-panel').innerText)`, 5)
+  await app.shot('232-laudo-mesa')
+  await js(`[...document.querySelectorAll('.desk-panel button')].find(b => /Aprovar/.test(b.innerText || b.ariaLabel || '')).click()`)
+  await waitFor('aviso fora depois de aprovar', `!/não foi conferido/.test(document.querySelector('.desk-panel').innerText)`, 5)
+
+  // Sem modelo que vê: nenhum plano passa por conferido.
+  app.close()
+  await sleep(3000)
+  start()
+  see(false)
+  app = await launch()
+  await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
+  const blind = await board()
+  fail(/não foram conferidos: 1, 2, 3\./.test(blind), `Sem modelo que vê, o Cue disse: ${blind}`)
+  await app.shot('233-laudo-sem-modelo')
+
+  // A mesma fala, nos 8 idiomas.
+  await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
+  for (const lang of Object.keys(LANGS)) {
+    await setLang(lang)
+    await js(`document.querySelector('[data-studio]').click()`)
+    await waitFor('mesa ou projeto', `!!document.querySelector('.desk-page, .studio-project')`, 15)
+    if (!(await js(`!!document.querySelector('.desk-page')`))) await js(`document.querySelector('.studio-project').click()`)
+    await waitFor('planos', `document.querySelectorAll('.desk-shots > li').length === 3`, 15)
+    await js(`document.querySelectorAll('.desk-shots > li')[1].querySelector('button').click()`)
+    await waitFor('aviso', `!!document.querySelector('.desk-panel .director-odd')`, 5)
+    await js(`document.querySelector('.desk-panel .director-odd').scrollIntoView({ block: 'center' })`)
+    await js(SETTLE)
+    const hits = await js(SCAN)
+    fail(!hits.length, `${lang}: ${hits.join(' | ')}`)
+    await app.shot(`234-laudo-${lang}`)
+  }
+  await setLang('pt-BR')
+  console.log('verify:gate: ok')
+} catch (err) {
+  await app?.shot('239-laudo-falha').catch(() => {})
+  throw err
+} finally {
+  app?.close()
+  server.closeAllConnections()
+  server.close()
+  await sleep(2500)
+  forget()
+  clean()
+}

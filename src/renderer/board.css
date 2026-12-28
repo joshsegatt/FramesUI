@@ -260,7 +260,7 @@
 .board-card[data-dim] > :is(img, video) {
   opacity: 0.24;
 }
-.board-card[data-dim] > :is(.board-name, .board-script, em, u, .board-odd) {
+.board-card[data-dim] > :is(.board-name, .board-script, em, u) {
   opacity: 0.38;
 }
 .board-card:hover:not(:disabled) > :is(img, video, .board-name, .board-script, em, u) {
@@ -317,9 +317,6 @@
   text-decoration: none;
 }
 .board-odd {
-  position: absolute;
-  right: 14px;
-  bottom: 16px;
   color: var(--accent);
 }
 /* De longe: menos texto, para o que fica se ler. */

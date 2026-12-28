@@ -5,7 +5,7 @@
 // Modelo pago só depois do preço aceito numa janela, em qualquer modo.
 import { ArrowClockwiseIcon, CheckIcon, FilmSlateIcon, PencilSimpleIcon, SparkleIcon, StopIcon, WarningIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, MAX_FILM, pickVersion } from '../engine/director.mjs'
+import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, MAX_FILM, pickVersion, verdictOf } from '../engine/director.mjs'
 import { changedIdea, filmIdea, stageFor, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
 import { num, tr, trn } from '../i18n.mjs'
 import { spent } from './AgentParts'
@@ -58,6 +58,15 @@ const once = async (turn: string, fn: () => Promise<unknown>) => {
   }
 }
 
+/** Os planos que a pessoa precisa olhar: os que a conferência reprovou e os que ninguém conferiu. '' quando não há nenhum. */
+function warned(id: string | undefined) {
+  const doc = id ? docNow(id) : null
+  if (!doc) return ''
+  const list = (what: 'bad' | 'unseen') => doc.plan.shots.flatMap((_, i) => (verdictOf(doc, i) === what ? [num(i + 1)] : [])).join(', ')
+  const [bad, unseen] = [list('bad'), list('unseen')]
+  return [bad && tr('Look at these shots, each has a warning: {0}.', bad), unseen && tr('These shots were not checked: {0}.', unseen)].filter(Boolean).join(' ')
+}
+
 /** O que o Cue diz em cada parada. */
 function saying(film: FilmTalk) {
   const plan = film.id ? docNow(film.id)?.plan : undefined
@@ -71,8 +80,8 @@ function saying(film: FilmTalk) {
       .filter(Boolean)
       .join(' ')
   if (film.stage === 'cast') return tr('These are the characters and the places. Every shot copies them, so redo any that is not right.')
-  if (film.stage === 'board') return tr('This is the storyboard. Redo any frame you want, then choose who films it.')
-  if (film.stage === 'done' && plan) return tr('“{0}” is ready.', plan.title)
+  if (film.stage === 'board') return `${tr('This is the storyboard. Redo any frame you want, then choose who films it.')} ${warned(film.id)}`.trim()
+  if (film.stage === 'done' && plan) return `${tr('“{0}” is ready.', plan.title)} ${warned(film.id)}`.trim()
   return ''
 }
 
@@ -232,12 +241,12 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
     if (!continues(docNow(id)?.plan ?? plan, i) && (!words || !docNow(id)?.frames[i])) await run.makeFrames(id, i)
     if (isStopped(id)) return patch(turn, t => ({ state: 'stopped', ...worked(t) }))
     if (error) return patch(turn, t => ({ state: 'error', error, ...worked(t) }))
-    if (!all) return rest(`${said} ${tr('Only this shot changed, and the version from before is kept.')}`, 'board')
+    if (!all) return rest(`${said} ${tr('Only this shot changed, and the version from before is kept.')} ${warned(id)}`.trim(), 'board')
     const end = await stage(id, 'shoot').catch((err): End => ({ error: message(err) }))
     if (end === 'stopped') return patch(turn, t => ({ state: 'stopped', ...worked(t) }))
     if (typeof end === 'object') return patch(turn, t => ({ state: 'error', error: end.error, ...worked(t) }))
     if (end === 'back') return rest(saying({ ...film, stage: 'board' }), 'board')
-    rest(`${said} ${tr('Only this shot changed, and the film is together again. The version from before is kept: compare them with the arrows under the shot.')}`, 'done')
+    rest(`${said} ${tr('Only this shot changed, and the film is together again. The version from before is kept: compare them with the arrows under the shot.')} ${warned(id)}`.trim(), 'done')
   }
 
   return {
