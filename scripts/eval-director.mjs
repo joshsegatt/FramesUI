@@ -16,6 +16,7 @@
 // 5. --studio anime|drama|ad|clip|all: os roteiros dos outros studios (STUDIO_IDEAS), com as regras de cada um (falas, produto, canto).
 //    --studio stories: as dez histórias prontas do Drama (stories.mjs), nos 8 idiomas, e quantas viradas de momento caem num corte (até 1 s de diferença). --shift 3: cada
 //    história noutro idioma.
+//    --studio series: um episódio de Drama e o seguinte (series.mjs): vale quando o segundo traz alguém do primeiro e não repete um plano dele.
 //    --studio fight: só as lutas do Anime (carga, golpe e depois; o tempo de cada plano sai na lista).
 // Uso: npm run eval:director [-- --film] [--studio all] [--only plans|film|clips|gold] [--n <ideias>] [--idea "<texto>"] [--seconds 15] [--format 9:16] [--seeds 2]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -23,11 +24,12 @@ import path from 'node:path'
 import { brainGraph, EYES } from '../src/engine/agent.mjs'
 import { brainsFor, FILM_EYES, pickBrain } from '../src/engine/textmodels.mjs'
 import { options, runGraph } from '../src/engine/client.mjs'
-import { castText, craftErrors, placeCrop, checkFlawsPrompt, checkFlawsSystem, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, motionText, placeText, readDirector, readFlawsCheck, readPlaceCheck, readShotCheck, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
+import { castText, craftErrors, placeCrop, checkFlawsPrompt, checkFlawsSystem, checkPlacePrompt, checkPlaceSystem, checkShotPrompt, checkShotSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, filmSize, frameText, joinPrompt, keepSaved, lastFramePrompt, motionText, placeText, readDirector, readFlawsCheck, readPlaceCheck, readShotCheck, sameAction, SHEET_SIZE, stillPrompt, TRAITS } from '../src/engine/director.mjs'
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
 import { isFight, SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
+import { asEpisode, episodeText, membersOf, nextEpisode } from '../src/engine/series.mjs'
 import { STORIES, storySeconds, storyText } from '../src/engine/stories.mjs'
 import { LANGS, setLang } from '../src/i18n.mjs'
 import { REPLY_LANGS } from '../src/engine/agent.mjs'
@@ -126,7 +128,7 @@ const spokenOf = lang => (lang === 'Simplified Chinese' ? SPOKEN['zh-CN'] : lang
 // --eyes <arquivo>: outro modelo que vê no lugar do de EYES, nas conferências.
 const eyesArg = arg('--eyes')
 const wantStudio = arg('--studio')
-const CASES = /** @type {any[]} */ (wantStudio === 'stories' ? storyIdeas().slice(0, n) : wantStudio ? STUDIO_IDEAS.filter(i => wantStudio === 'all' || i.studio === wantStudio || (wantStudio === 'fight' && isFight(i.idea))).slice(0, n) : IDEAS)
+const CASES = /** @type {any[]} */ (wantStudio === 'stories' ? storyIdeas().slice(0, n) : wantStudio ? STUDIO_IDEAS.filter(i => wantStudio === 'all' || i.studio === wantStudio || (wantStudio === 'series' && i.studio === 'drama') || (wantStudio === 'fight' && isFight(i.idea))).slice(0, n) : IDEAS)
 if (!CASES.length) throw new Error(`No ideas for the studio "${wantStudio}".`)
 
 const end = (/** @type {string} */ t) => t.trim().replace(/[.\s]+$/, '')
@@ -171,10 +173,10 @@ try {
   const wanted = arg('--model')
   const brain = pick(wanted ? [brainsFor('director').find(([file]) => file === wanted) ?? [wanted, arg('--type') ?? 'stable_diffusion']] : brainsFor('director'))
   if (!brain?.name) throw new Error('No local text model (brainsFor in src/engine/textmodels.mjs).')
-  /** Roteiro como o app faz: até 3 respostas, com os problemas de volta. @param {{ lang: string, idea: string, seconds: number, format: any, saved?: any[], studio?: any, extra?: string }} b */
+  /** Roteiro como o app faz: até 3 respostas, com os problemas de volta. @param {{ lang: string, idea: string, seconds: number, format: any, saved?: any[], members?: any[], studio?: any, extra?: string }} b */
   const planOf = async b => {
     const system = directorSystem({ lang: b.lang, studio: b.studio, fight: isFightIdea(b) })
-    const first = () => directorPrompt(b.idea, b.format, b.seconds, b.saved ?? [], b.extra ?? '', isFightIdea(b) ? 'fast' : 'auto')
+    const first = () => directorPrompt(b.idea, b.format, b.seconds, b.members ?? b.saved ?? [], b.extra ?? '', isFightIdea(b) ? 'fast' : 'auto')
     let prompt = first()
     /** @type {any} */
     let read = null
@@ -197,6 +199,18 @@ try {
     for (const b of CASES) {
       const t = Date.now()
       let { read, tries, answers } = await planOf(b)
+      const first = wantStudio === 'series' ? read?.plan : undefined
+      if (first) {
+        // Como o app: a ideia vazia, com o que já aconteceu no pedido.
+        ;({ read, tries, answers } = await planOf({ ...b, idea: 'The story goes on', members: membersOf(first), extra: episodeText(first, nextEpisode({ plan: first })) }))
+        if (read?.plan) {
+          const next = asEpisode(read.plan, first)
+          const again = next.shots.filter((/** @type {any} */ s) => first.shots.some((/** @type {any} */ x) => sameAction(x.action, s.action) || (s.line && x.line?.text.toLowerCase() === s.line.text.toLowerCase())))
+          const back = next.cast.some((/** @type {any} */ c) => first.cast.some((/** @type {any} */ x) => x.name.toLowerCase() === c.name.toLowerCase()))
+          console.log(`     1: ${first.title}: ${first.logline}\n     2: ${next.title}: ${next.logline}`)
+          read = again.length || !back ? { errors: [back ? `repeats the episode before: ${again.map((/** @type {any} */ s) => s.action).join(' / ')}` : 'nobody from the episode before'] } : { plan: next }
+        }
+      }
       const seconds = (Date.now() - t) / 1000
       // O personagem salvo tem de estar no filme (o nome é o que liga a ficha salva).
       const lost = (b.saved ?? []).filter((/** @type {any} */ e) => !read?.plan?.[e.kind].some((/** @type {any} */ m) => m.name.toLowerCase() === e.name.toLowerCase())).map((/** @type {any} */ e) => e.name)

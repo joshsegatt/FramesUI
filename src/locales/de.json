@@ -2380,5 +2380,13 @@
   "{0} with a beekeeper veil and gloves": "{0} mit Imkerschleier und Handschuhen",
   "{0} with a parachute": "{0} mit Fallschirm",
   "{0} with safety gear": "{0} mit Schutzausrüstung",
-  "Play the storyboard": "Storyboard abspielen"
+  "Play the storyboard": "Storyboard abspielen",
+  "The story goes on": "Die Geschichte geht weiter",
+  "What happens next? Leave it empty and the script decides.": "Was passiert als Nächstes? Leer lassen, dann entscheidet das Drehbuch.",
+  "Series": "Serie",
+  "Episode {0}": "Folge {0}",
+  "Episode {0}, after “{1}”": "Folge {0}, nach „{1}“",
+  "Start a new story": "Neue Geschichte beginnen",
+  "Next episode": "Nächste Folge",
+  "The same characters, places and look, in a new script that starts where this one ends": "Dieselben Figuren, Orte und derselbe Look, in einem neuen Drehbuch, das dort beginnt, wo dieses endet"
 }

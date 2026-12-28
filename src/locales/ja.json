@@ -2332,5 +2332,13 @@
   "{0} with a beekeeper veil and gloves": "養蜂用の面布と手袋を着けた{0}",
   "{0} with a parachute": "パラシュートを背負った{0}",
   "{0} with safety gear": "安全装備を着けた{0}",
-  "Play the storyboard": "絵コンテを再生"
+  "Play the storyboard": "絵コンテを再生",
+  "The story goes on": "物語は続く",
+  "What happens next? Leave it empty and the script decides.": "次に何が起こりますか？空のままなら脚本が決めます。",
+  "Series": "シリーズ",
+  "Episode {0}": "第{0}話",
+  "Episode {0}, after “{1}”": "第{0}話（「{1}」の続き）",
+  "Start a new story": "新しい物語を始める",
+  "Next episode": "次のエピソード",
+  "The same characters, places and look, in a new script that starts where this one ends": "同じ登場人物・場所・見た目で、この話の終わりから始まる新しい脚本"
 }

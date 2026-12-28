@@ -51,6 +51,7 @@ import { CAROUSEL_VIDEO } from './engine/carousel.mjs'
 import { changePrompt, changeSystem, readChange } from './engine/filmchange.mjs'
 import { filmHost } from './engine/filmhost.mjs'
 import { checkSensePrompt, checkSenseSystem, readSense, readSenseCheck, sensePrompt, senseSystem } from './engine/sense.mjs'
+import { asEpisode, episodeText, membersOf, readPast } from './engine/series.mjs'
 import { findThing } from './engine/things.mjs'
 import { endCast, endShot, endText, FINISH_ENCODERS, FINISH_MODELS, FINISH_VAE, finishStill, polishText, castText, checkFlawsPrompt, checkFlawsSystem, cloudSeconds, cloudSize, cloudText, filmCameras, filmsHere, fitClips, shotCost, shotPictures, checkPlacePrompt, checkPlaceSystem, checkProductPrompt, checkProductSystem, checkShotPrompt, checkShotSystem, checkStaysPrompt, checkStaysSystem, directorPrompt, directorSystem, DRIFT_NEGATIVE, FILM_FORMATS, filmSize, frameText, joinPrompt, keepSaved, LAST_FRAME, lastFramePrompt, MAX_ELEMENTS, MAX_FILM, MAX_SHOTS, MIN_FILM, motionText, mustStay, nobodyIn, placeCrop, placeText, readDirector, readElement, readFlawsCheck, readPlaceCheck, readShotCheck, readStaysCheck, SHEET_SIZE, productSystem, readProduct, readProductCheck, songBrief, soundText, stillPrompt, TRAITS } from './engine/director.mjs'
 import { isFight, lineSeconds, songAt, SPOKEN, STUDIO_KINDS, studioKind, studioOf } from './engine/studios.mjs'
@@ -2543,16 +2544,19 @@ action(
     risk: 'read',
     ui: true,
     args: ['...'],
-    input: obj({ idea: str(2000), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), elements: list(anyObject, 6), studio: oneOf(STUDIO_KINDS), product: str(300), song: anyObject, tempo: oneOf(TEMPO_KEYS), set: anyObject, chat: bool }, ['idea']),
+    input: obj({ idea: str(2000), format: oneOf(FILM_FORMATS), seconds: int(MIN_FILM, MAX_FILM), elements: list(anyObject, 6), studio: oneOf(STUDIO_KINDS), product: str(300), song: anyObject, tempo: oneOf(TEMPO_KEYS), set: anyObject, chat: bool, before: obj({ plan: anyObject, episode: anyObject }, ['plan', 'episode']) }, ['idea']),
   },
-  async ({ idea, format = '9:16', seconds = 15, elements = [], studio: asked, product, song, tempo = 'auto', set, chat = false }) => {
+  async ({ idea, format = '9:16', seconds = 15, elements = [], studio: asked, product, song, tempo = 'auto', set, chat = false, before }) => {
     const studio = studioKind(asked)
     await boot()
     const brain = await textBrain('director')
     if (!brain) throw new Error(tr('No local text model yet'))
     // Os elementos escolhidos com "@" vêm do arquivo, não da tela: só o id conta.
     const all = readElements()
-    const saved = /** @type {any[]} */ (elements).map(e => all.find(x => x.id === e?.id)).filter(e => !!e)
+    const picked = /** @type {any[]} */ (elements).map(e => all.find(x => x.id === e?.id)).filter(e => !!e)
+    // Episódio seguinte: quem estava no de antes volta com a mesma ficha, na frente dos elementos escolhidos.
+    const last = before && studio === 'drama' ? await filmPlan({ ...before.plan, studio }, null) : null
+    const saved = last ? [...membersOf(last), ...picked] : picked
     // Luta no Anime: as regras e o exemplo dela, e planos curtos quando a pessoa não escolheu o ritmo.
     const fight = studio === 'anime' && isFight(idea)
     if (fight && tempo === 'auto') tempo = 'fast'
@@ -2569,7 +2573,7 @@ action(
         const answer = await askBrain(eyes, productSystem, 'Describe the product in this photo.', { images: [{ file: photo.image, folder: 'input', mp: 1 }], max: 120, job })
         seen = readProduct(answer)
       }
-      const about = photo ? `The product: ${seen || 'the one in the photo the person sent'}.` : studio === 'clip' ? songBrief(readHistory().find(e => e.kind === 'audio' && e.file === path.basename(String(song?.audioFile ?? '')))) : ''
+      const about = photo ? `The product: ${seen || 'the one in the photo the person sent'}.` : studio === 'clip' ? songBrief(readHistory().find(e => e.kind === 'audio' && e.file === path.basename(String(song?.audioFile ?? '')))) : last ? episodeText(last, { n: Math.max(2, Math.floor(Number(before?.episode?.n)) || 2), past: readPast(before?.episode?.past) }) : ''
       const ask = () => directorPrompt(String(idea), filmFormat(format), Number(seconds), saved, about, tempo)
       let prompt = ask()
       // Como o Carrossel: até 3 respostas, com os problemas da anterior de volta ao modelo (eval:director: 12 de 12 na 1ª ou 2ª).
@@ -2582,7 +2586,8 @@ action(
           const tongue = SPOKEN[getLang()] ?? 'English'
           // Na conversa, a pessoa aprova o roteiro lendo estas linhas. Sem elas no idioma dela, o roteiro serve do mesmo jeito.
           if (chat && foreignStory(read.plan, tongue)) read.plan = withStory(await askBrain(brain, storySystem(tongue), storyPrompt(read.plan, tongue), { max: 700, job }), read.plan, tongue)
-          const made = keepSaved({ ...read.plan, ...(Object.keys(readSet(set)).length ? { set: readSet(set) } : {}), ...(photo ? { product: seen || 'the product in the photo' } : {}) }, saved)
+          const own = keepSaved({ ...read.plan, ...(Object.keys(readSet(set)).length ? { set: readSet(set) } : {}), ...(photo ? { product: seen || 'the product in the photo' } : {}) }, picked)
+          const made = last ? asEpisode(own, last) : own
           if (!chat) return made
           // O que a cena precisa mostrar já vem com o roteiro que a pessoa aprova, com o mesmo modelo ainda na placa. Sem resposta, a
           // pergunta é feita de novo antes de desenhar.

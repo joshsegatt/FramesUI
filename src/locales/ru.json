@@ -2476,5 +2476,13 @@
   "{0} with a beekeeper veil and gloves": "{0} в сетке и перчатках пчеловода",
   "{0} with a parachute": "{0} с парашютом",
   "{0} with safety gear": "{0} в защитном снаряжении",
-  "Play the storyboard": "Посмотреть раскадровку"
+  "Play the storyboard": "Посмотреть раскадровку",
+  "The story goes on": "История продолжается",
+  "What happens next? Leave it empty and the script decides.": "Что будет дальше? Оставьте пустым, и сценарий решит сам.",
+  "Series": "Сериал",
+  "Episode {0}": "Серия {0}",
+  "Episode {0}, after “{1}”": "Серия {0}, после «{1}»",
+  "Start a new story": "Начать новую историю",
+  "Next episode": "Следующая серия",
+  "The same characters, places and look, in a new script that starts where this one ends": "Те же персонажи, места и стиль в новом сценарии, который начинается там, где закончился этот"
 }

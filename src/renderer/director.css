@@ -1024,6 +1024,9 @@
   font-size: 13px;
   font-weight: 600;
 }
+.studio-picked[data-series] li {
+  padding-left: 12px;
+}
 .studio-picked .desk-avatar {
   width: 26px;
   height: 26px;

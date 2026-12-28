@@ -19,7 +19,7 @@ import gold from './assets/vitrine/ouro.mp4'
 import goldImg from './assets/vitrine/ouro.jpg'
 import subway from './assets/vitrine/linha9.mp4'
 import subwayImg from './assets/vitrine/linha9.jpg'
-import { msg, tr, trn } from '../i18n.mjs'
+import { msg, num, tr, trn } from '../i18n.mjs'
 import { Reel } from './Stage'
 import { Loop, useLoops } from './StudioKit'
 import type { FilmDoc, FilmElement, StudioKind } from './frames.d.ts'
@@ -125,6 +125,7 @@ export function Studio({ films, known, onPick, onOpen, onDelete, elements, onUse
                     <span className="studio-cover">{pic ? <img src={`frames://output/${encodeURIComponent(pic)}`} alt="" /> : <FilmSlateIcon size={28} aria-hidden="true" />}</span>
                     <span className="studio-project-title">{d.plan.title}</span>
                     <span className="studio-project-meta">
+                      {d.episode && `${tr('Episode {0}', num(d.episode.n))} · `}
                       {tr(STUDIOS.find(s => s.key === (d.plan.studio ?? 'cinema'))!.name)} · {d.format === '9:16' ? tr('Vertical 9:16') : tr('Horizontal 16:9')} · {trn(d.plan.shots.length, '{0} shot', '{0} shots')}
                       {d.film && known.has(d.film) && <b>{tr('Film ready')}</b>}
                     </span>

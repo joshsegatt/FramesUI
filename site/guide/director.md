@@ -165,6 +165,16 @@ Each character comes with a profile of the things that must stay the same in eve
 
 Films made before the profile keep working with their description.
 
+## A series
+
+A short drama can go on. On the desk, open the film panel (click the total in the timeline) and click **Next episode**, at any step of the film. The creation bar opens with *Episode 2, after "the title"*:
+
+- Write what happens next, or leave the idea empty and the script decides.
+- The new script knows what happened in the episodes before, up to the last six, and starts where the last one ended.
+- The characters and places that come back keep their description, profile, voice and picture, so the cast step only draws who is new. The look, the camera and the light stay too. Pick another **Look** or **Camera and light** for the episode and its places are drawn again.
+
+The **✕** next to the episode starts a new story instead. Each episode is a film of its own on the Studio page. The local text model writes the story: read it before making the cast, and change what does not follow.
+
 ## My elements
 
 Click **Save to my elements** on a character or a place to keep it, with its sheet and profile, for other films. Saved elements are listed under **My elements** on the Studio page.
