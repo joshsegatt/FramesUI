@@ -2,7 +2,7 @@
 // lutas já filmadas: a pasta <plans>/<luta> traz doc.json e planos/, como o verify:montage guarda em .verify/montage/luta. Nada é filmado.
 // Em cada uma: a escolha na tela, o som detalhado e o rápido, sem música, a mesma montagem com o mesmo som, outra tentativa, trilha da
 // pessoa, cancelar no meio, e o PC sem os modelos. Os filmes ficam em .verify/filmsound: quem diz se o som é bom é quem ouve.
-// Uso: npm run verify:filmsound [-- --plans <pasta>] [-- --only <luta,luta>] [-- --quick|--ui] (--quick: só o rápido e o detalhado de cada luta; --ui: só as telas e o PC sem modelo)
+// Uso: npm run verify:filmsound [-- --plans <pasta>] [-- --only <luta,luta>] [-- --quick|--fast|--ui] (--quick: só o rápido e o detalhado de cada luta; --fast: sem o detalhado, que é o mais lento; --ui: só as telas e o PC sem modelo)
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -19,6 +19,8 @@ const args = process.argv.slice(2)
 const arg = (/** @type {string} */ k, /** @type {string} */ d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d)
 const plans = path.resolve(arg('--plans', path.join('.verify', 'montage')))
 const quick = args.includes('--quick')
+/** Sem repetir o detalhado, o mais lento. */
+const fastOnly = args.includes('--fast')
 const ui = args.includes('--ui')
 const names = arg('--only', readdirSync(plans).filter(d => existsSync(path.join(plans, d, 'doc.json')) && JSON.parse(readFileSync(path.join(plans, d, 'doc.json'), 'utf8')).doc.plan.studio === 'anime').join(',')).split(',').filter(Boolean)
 fail(names.length, `Nenhuma luta guardada em ${plans}: rode o verify:montage uma vez sem --cuts.`)
@@ -65,6 +67,21 @@ writeFileSync(path.join(data, 'frames-history.json'), JSON.stringify(history))
 const ff = (/** @type {string[]} */ a) => execFileSync('ffmpeg', ['-v', 'error', ...a], { maxBuffer: 2 ** 29 })
 const seconds = (/** @type {string} */ f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }))
 const md5 = (/** @type {string} */ f, /** @type {string} */ s) => ff(['-i', f, '-map', s, '-f', 'md5', '-']).toString().trim()
+/**
+ * Quanto um som difere do outro, em dB. A placa arredonda diferente conforme a ordem em que os modelos carregam, então o mesmo pedido nunca é
+ * igual bit a bit: em 2026-12-28 deu -37 dB, inaudível, e dois sons diferentes deram 0. @param {string} a @param {string} b
+ */
+const apart = (a, b) => {
+  const [x, y] = [a, b].map(f => ff(['-i', f, '-vn', '-ac', '1', '-ar', '48000', '-f', 's16le', '-']))
+  let [d, p] = [0, 1]
+  for (let i = 0; i + 1 < Math.min(x.length, y.length); i += 2) {
+    d += (x.readInt16LE(i) - y.readInt16LE(i)) ** 2
+    p += x.readInt16LE(i) ** 2
+  }
+  return 10 * Math.log10(Math.max(1, d) / p)
+}
+const SAME = -25
+const OTHER = -10
 /** O volume a cada 20 ms. @param {string} f */
 const loud = f => {
   const raw = ff(['-i', f, '-vn', '-ac', '1', '-ar', '16000', '-f', 's16le', '-'])
@@ -144,29 +161,31 @@ try {
     const fast = await assemble(`${name}-rapido`)
     fail(fast.e.sound === 'fast', 'Sem escolher nada, o som deveria ser o rápido.')
     heard(fast, name)
-    await way(0)
-    fail(!(await js(`!!document.querySelector('video.director-film')`)), 'Trocar o som deveria tirar o filme de antes.')
-    const full = await assemble(`${name}-detalhado`)
-    fail(full.e.sound === 'best', 'O som detalhado não foi usado.')
-    heard(full, name)
-    fail(md5(full.file, '0:v') === md5(fast.file, '0:v') && md5(full.file, '0:a') !== md5(fast.file, '0:a'), 'O som deveria mudar, e a imagem não.')
+    if (!fastOnly) {
+      await way(0)
+      fail(!(await js(`!!document.querySelector('video.director-film')`)), 'Trocar o som deveria tirar o filme de antes.')
+      const full = await assemble(`${name}-detalhado`)
+      fail(full.e.sound === 'best', 'O som detalhado não foi usado.')
+      heard(full, name)
+      fail(md5(full.file, '0:v') === md5(fast.file, '0:v') && apart(full.file, fast.file) > OTHER, 'O som deveria mudar, e a imagem não.')
+    }
     if (quick || name !== names[0]) continue
 
     // O resto, uma vez, no som rápido.
     await way(1)
     const again = await assemble(`${name}-de-novo`)
-    fail(md5(again.file, '0:a') === md5(fast.file, '0:a'), 'A mesma montagem deu outro som.')
+    fail(apart(again.file, fast.file) < SAME, `A mesma montagem deu outro som: ${apart(again.file, fast.file).toFixed(1)} dB.`)
     await click('.desk-total')
     await waitFor('tentar outro', `!!document.querySelector('.desk-another')`, 10)
     await click('.desk-another')
     await sleep(500)
     const other = await assemble(`${name}-outro`)
-    fail(md5(other.file, '0:a') !== md5(fast.file, '0:a'), 'Outra tentativa deu o mesmo som.')
+    fail(apart(other.file, fast.file) > OTHER, 'Outra tentativa deu o mesmo som.')
     await click('.desk-total')
     await click('.desk-sound input[type=checkbox]')
     await sleep(500)
     const bare = await assemble(`${name}-sem-musica`)
-    fail(md5(bare.file, '0:a') !== md5(other.file, '0:a'), 'Sem música deveria soar diferente.')
+    fail(apart(bare.file, other.file) > OTHER, 'Sem música deveria soar diferente.')
     await way(2)
     fail(!(await js(`!!document.querySelector('.desk-sound input, .desk-another')`)), 'O som simples não tem música nem outra tentativa.')
     const plain = await assemble(`${name}-simples`)
