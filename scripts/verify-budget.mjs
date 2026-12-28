@@ -102,6 +102,12 @@ try {
   await waitFor('o que falta filmar', `/1,20/.test(document.querySelector('.film-budget [data-next]')?.innerText ?? '')`, 15)
   fail(/0,00/.test(await amount('spent')) && !(await amount('waiting')), 'Filme novo deveria ter gasto zero.')
 
+  // Entrar no campo e sair sem digitar não mexe no teto, mesmo que ele tenha mudado por baixo.
+  await js(`window.api.filmCap('custo', 3)`)
+  await js(`(() => { const e = document.querySelector('.film-budget input'); e.focus(); e.blur() })()`)
+  await sleep(300)
+  fail((await js(`window.api.filmCost('custo')`)).cap === 3, 'Passar pelo campo tirou o teto.')
+
   // Teto menor que os três planos: nem pergunta. Direto no processo principal, só cabem dois.
   await setCap('1')
   await click('.desk-next')

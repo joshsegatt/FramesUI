@@ -10,15 +10,14 @@ import { message } from './message'
 /** due: os planos por filmar num modelo pago. */
 export function FilmBudget({ doc, crew, due, onError }: { doc: FilmDoc; crew: CloudModel[] | null; due: number[]; onError: (m: string) => void }) {
   const [cost, setCost] = useState<FilmCost | null>(null)
-  const [text, setText] = useState('')
-  const known = (c: FilmCost) => (setCost(c), setText(c.cap === null ? '' : String(c.cap)))
+  /** O que está sendo digitado; null: nada, e o campo mostra o teto guardado. */
+  const [text, setText] = useState<string | null>(null)
   const moved = [...(doc.orders ?? []), ...doc.clips].join()
   useEffect(() => {
     let live = true
-    // O que está sendo digitado no teto não se perde quando um vídeo chega.
-    const read = (first: boolean) => window.api.filmCost(doc.id).then(c => live && (first ? known(c) : setCost(c)), err => live && onError(message(err)))
-    void read(cost === null)
-    const off = window.api.onCloud(() => void read(false))
+    const read = () => void window.api.filmCost(doc.id).then(c => live && setCost(c), err => live && onError(message(err)))
+    read()
+    const off = window.api.onCloud(read)
     return () => {
       live = false
       off()
@@ -30,10 +29,11 @@ export function FilmBudget({ doc, crew, due, onError }: { doc: FilmDoc; crew: Cl
     return sum + ((m && shotCost(m, doc.plan.shots[i], doc)) || 0)
   }, 0)
   const save = () => {
+    if (text === null) return
+    setText(null)
     const cap = text.trim() === '' ? null : Number(text.replace(',', '.'))
-    if (cap === cost.cap) return
-    if (cap !== null && !(cap >= 0 && cap <= MAX_CAP)) return setText(cost.cap === null ? '' : String(cost.cap))
-    window.api.filmCap(doc.id, cap).then(known, err => onError(message(err)))
+    if (cap === cost.cap || (cap !== null && !(cap >= 0 && cap <= MAX_CAP))) return
+    window.api.filmCap(doc.id, cap).then(setCost, err => onError(message(err)))
   }
   return (
     <div className="field film-budget">
@@ -56,7 +56,7 @@ export function FilmBudget({ doc, crew, due, onError }: { doc: FilmDoc; crew: Cl
       </dl>
       <label>
         <span>{tr('Spending limit (USD)')}</span>
-        <input type="text" inputMode="decimal" maxLength={8} value={text} placeholder={tr('No limit')} onChange={e => setText(e.target.value)} onBlur={save} onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()} />
+        <input type="text" inputMode="decimal" maxLength={8} value={text ?? cost.cap ?? ''} placeholder={tr('No limit')} onChange={e => setText(e.target.value)} onBlur={save} onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()} />
       </label>
       <small>{tr('A paid shot that would pass the limit is not filmed.')}</small>
     </div>
