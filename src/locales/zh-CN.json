@@ -1882,6 +1882,7 @@
   "Search the models": "搜索模型",
   "No model with that name.": "没有该名称的模型。",
   "Reference photos (optional)": "参考照片（可选）",
+  "This model takes up to {0} photos. The others were left out.": "此模型最多接受 {0} 张照片，其余的没有添加。",
   "Add photo": "添加照片",
   "Reading the price…": "正在读取价格…",
   "Up to {0}": "最高 {0}",

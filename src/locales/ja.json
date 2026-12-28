@@ -1882,6 +1882,7 @@
   "Search the models": "モデルを検索",
   "No model with that name.": "その名前のモデルはありません。",
   "Reference photos (optional)": "参考写真（任意）",
+  "This model takes up to {0} photos. The others were left out.": "このモデルで使える写真は {0} 枚までです。残りは追加されませんでした。",
   "Add photo": "写真を追加",
   "Reading the price…": "価格を確認中…",
   "Up to {0}": "最大 {0}",

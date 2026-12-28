@@ -118,13 +118,19 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
     }
   }
   const connect = () => window.api.cloudConnect().catch(err => setError(message(err)))
-  const addPhoto = (file: File | undefined) =>
-    file &&
+  const addPhotos = (files: File[]) =>
     act(async () => {
-      const bytes = await clean(file).catch(() => {
-        throw new Error(tr('Use a PNG, JPG or WEBP image.'))
-      })
-      set({ photos: [...work.photos.slice(0, room - 1), { url: URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })), name: file.name, bytes }] })
+      const added: typeof work.photos = []
+      let bad = false
+      for (const file of files) {
+        if (photos.length + added.length >= room) break
+        const bytes = await clean(file).catch(() => null)
+        if (bytes) added.push({ url: URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })), name: file.name, bytes })
+        else bad = true
+      }
+      set({ photos: [...work.photos, ...added].slice(0, room) })
+      if (bad) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
+      if (photos.length + files.length > room) throw new Error(tr('This model takes up to {0} photos. The others were left out.', num(room)))
     })
   const make = () => {
     if (Date.now() - last.current < 800) return
@@ -284,14 +290,16 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                   <span className="sr-only">{tr('Description')}</span>
                   <textarea rows={4} maxLength={8000} value={w.prompt} onChange={e => set({ prompt: e.target.value })} placeholder={w.kind === 'image' ? tr('Describe the image you want') : tr('Describe the video you want')} data-cloud-prompt />
                 </label>
-                <button className="btn primary studio-write" aria-busy={waiting || undefined} disabled={waiting || !known || !model || !w.prompt.trim() || (model.needsImage && !photos.length)} onClick={make} data-cloud-go>
+                <button className="btn primary studio-write" aria-busy={waiting || undefined} disabled={waiting || busy || !known || !model || !w.prompt.trim() || (model.needsImage && !photos.length)} onClick={make} data-cloud-go>
                   <SparkleIcon size={18} weight="fill" aria-hidden="true" />
                   {w.kind === 'image' ? tr('Generate with this model') : tr('Make the video')}
                 </button>
               </div>
             {room > 0 && (
               <div className="cloud-photos">
-                <span>{model?.first ? tr('First frame') : tr('Reference photos (optional)')}</span>
+                <span>
+                  {model?.first ? tr('First frame') : tr('Reference photos (optional)')} {room > 1 && <output>{`${num(photos.length)}/${num(room)}`}</output>}
+                </span>
                 <div className="cloud-row">
                   {photos.map((p, i) => (
                     <span key={p.url} className="cloud-photo">
@@ -302,7 +310,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                     </span>
                   ))}
                   {photos.length < room && (
-                    <FileButton className="btn small" onFile={f => void addPhoto(f)}>
+                    <FileButton className="btn small" multiple={room > 1} onFile={(_, all) => void addPhotos(all)}>
                       <PlusIcon size={14} aria-hidden="true" />
                       {tr('Add photo')}
                     </FileButton>

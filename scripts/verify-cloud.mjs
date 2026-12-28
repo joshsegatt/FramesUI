@@ -198,7 +198,23 @@ try {
   fail(nodeIds[0], 'O botão de adicionar foto sumiu.')
   await cdp('DOM.setFileInputFiles', { nodeId: nodeIds[0], files: [photo] })
   await waitFor('foto na tela', `!!document.querySelector('.cloud-photo img')?.naturalWidth`, 20)
+  // Várias de uma vez: entram as que o FLUX aceita (10), a que não abre é avisada, e a que sobra também.
+  const count = `document.querySelector('.cloud-photos output')?.textContent`
+  fail((await js(count)) === '1/10', `Contador: ${await js(count)}`)
+  const torn = path.join(mine, 'rasgada.jpg')
+  writeFileSync(torn, 'isto não é uma foto')
+  await cdp('DOM.setFileInputFiles', { nodeId: nodeIds[0], files: [torn, photo] })
+  await waitFor('a boa entra', `${count} === '2/10'`, 20)
+  await says('a que não abre', '.page.cloud [role=alert]', /PNG, JPG ou WEBP/)
+  // Enquanto as fotos são preparadas, o pedido pago não sai sem elas.
   await type('[data-cloud-prompt]', 'um farol na tempestade')
+  await waitFor('pronto para gerar', `!document.querySelector('[data-cloud-go]').disabled`, 10)
+  await js(`(() => { const b = document.querySelector('[data-cloud-go]'); window.provaPreso = false; new MutationObserver(() => { if (b.disabled) window.provaPreso = true }).observe(b, { attributes: true }) })()`)
+  await cdp('DOM.setFileInputFiles', { nodeId: nodeIds[0], files: Array.from({ length: 12 }, () => photo) })
+  await waitFor('cheio', `${count} === '10/10'`, 30)
+  await says('as que sobram', '.page.cloud [role=alert]', /aceita até 10 fotos/)
+  await waitFor('livre de novo', `!document.querySelector('[data-cloud-go]').disabled`, 10)
+  fail(await js('window.provaPreso || 0'), 'Dava para gerar antes de as fotos ficarem prontas.')
   await sleep(200)
   await shot('161-pagos-pedido')
   s.wait = 1500
@@ -216,6 +232,7 @@ try {
   fail(paid().length === 1, `Clique duplo pagou ${paid().length} vezes.`)
   const sent = paid()[0].body
   fail(sent.provider.data_collection === 'deny' && sent.prompt === 'um farol na tempestade', `Pedido: ${JSON.stringify({ ...sent, input_references: 0 })}`)
+  fail(sent.input_references.length === 10, `Fotos no pedido: ${sent.input_references.length}`)
   const bytes = Buffer.from(sent.input_references[0].image_url.url.split(',')[1], 'base64')
   const size = imageSize(bytes)
   fail(!bytes.includes('GPS-SEGREDO') && !bytes.includes('Exif') && size && Math.max(size.width, size.height) <= 2048, 'A foto saiu com os dados da câmera ou grande demais.')

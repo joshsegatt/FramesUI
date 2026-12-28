@@ -10,7 +10,8 @@ import { createHash, randomBytes } from 'node:crypto'
 import { tr } from '../i18n.mjs'
 
 export const CLOUD = 'https://openrouter.ai'
-export const MAX_REFS = 8
+/** Fotos por imagem: o que o modelo aceita, até aqui (20 dos 70 da lista aceitam 14 ou mais em 2026-12-28). */
+export const MAX_REFS = 16
 /** O modelo de vídeo que não aceita primeiro quadro (o Muse Video 2) recebe as fotos como referência; a lista não diz quantas cabem. */
 export const MAX_VIDEO_REFS = 4
 /** Limite de gasto sugerido na página do OpenRouter ao ligar; a pessoa muda lá. */

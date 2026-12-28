@@ -1925,6 +1925,7 @@
   "Search the models": "Buscar en los modelos",
   "No model with that name.": "Ningún modelo con ese nombre.",
   "Reference photos (optional)": "Fotos de referencia (opcional)",
+  "This model takes up to {0} photos. The others were left out.": "Este modelo acepta hasta {0} fotos. Las demás quedaron fuera.",
   "Add photo": "Añadir foto",
   "Reading the price…": "Leyendo el precio…",
   "Up to {0}": "Hasta {0}",

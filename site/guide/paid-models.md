@@ -21,7 +21,7 @@ If you already have a key, open **I already have a key** and paste it. FramesUI 
 ## Make an image or video
 
 1. Pick **Image** or **Video** and the model. Click the model to open the list, with a search.
-2. Write the description. Models that accept photos show **Add photo**: references for an image, the first frame for a video.
+2. Write the description. Models that accept photos show **Add photo**: references for an image, the first frame for a video. For an image you can pick several files at once, up to what the model takes: 3 to 16 in most of them, and the counter shows how many.
 3. Read the price under the description and click the button.
 
 The price comes from OpenRouter's list:
