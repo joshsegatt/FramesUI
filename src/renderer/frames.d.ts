@@ -546,6 +546,7 @@ export type FilmVersion = import('../engine/director.mjs').Version
 /** A peça do filme de que se fala no quadro. */
 export type FilmPiece = import('../engine/filmchange.mjs').Piece
 export type Fx = import('../engine/montage.mjs').Fx
+export type FilmCost = import('../engine/cloudprice.mjs').FilmCost
 export type CaptionStyle = 'outline' | 'box' | 'yellow'
 /** Como o filme é montado (Anime e Drama curto): plain junta os planos como saíram; captions false tira as legendas; captionStyle é o desenho delas; calm tira os clarões. */
 export interface FilmCut {
@@ -884,6 +885,9 @@ declare global {
   directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; end?: string; song?: FilmSong | null; seed?: number }): Promise<Entry>
   directorFilm(run: string, input: { film: string; title: string; clips: string[]; studio?: StudioKind; song?: FilmSong | null; cut?: { plan: FilmPlan; calm?: boolean; captions?: { shot: number; text: string; png: Uint8Array }[] } }): Promise<Entry>
   /** Filma um plano num modelo pago; volta quando o pedido foi aceito. cost: o preço que a pessoa viu, o teto. */
+  /** Quanto o filme já custou nos modelos pagos, o que está a caminho e o teto dele (null: sem teto). */
+  filmCost(film: string): Promise<FilmCost>
+  filmCap(film: string, cap: number | null): Promise<FilmCost>
   directorCloud(input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; order: string; sheets: Record<string, string>; product?: string; pictures: Uint8Array[]; cost: number }): Promise<void>
   directorOrders(orders: string[]): Promise<Record<string, { state: 'making' | 'ready' | 'lost'; file?: string; pct?: number | null; paused?: string | null }>>
   films(): Promise<FilmDoc[]>

@@ -24,7 +24,7 @@ const HOUR = 60 * 60_000
 
 /**
  * @param {{ base: string, folder: string, seal: Seal | null, openPage: (url: string) => unknown, onChange: (s: CloudState) => void,
- *   onVideo: (bytes: Buffer, asked: Asked, cost: number | null, took: number) => void, onFail: (asked: Asked, why: string) => void,
+ *   onVideo: (bytes: Buffer, asked: Asked, cost: number | null, took: number) => void, onFail: (asked: Asked, why: string, cost: number | null) => void,
  *   fetcher?: typeof fetch, everyMs?: number }} o
  */
 export function createCloud(o) {
@@ -135,7 +135,7 @@ export function createCloud(o) {
           if (now.state === 'making') looks.set(job.id, { pct: now.pct, paused: null })
           else if (now.state === 'failed') {
             drop(job.id)
-            o.onFail(job.asked, now.why ? tr('The video failed at the provider: {0}', now.why) : tr('The video failed at the provider.'))
+            o.onFail(job.asked, now.why ? tr('The video failed at the provider: {0}', now.why) : tr('The video failed at the provider.'), now.cost ?? 0)
           } else {
             const bytes = await client().fetchVideo(now.file)
             // Sai da lista só depois de guardado no disco.
@@ -149,7 +149,7 @@ export function createCloud(o) {
           // Só sai sem o vídeo quando não há mais o que esperar: arquivo que não serve, ou velho e o servidor diz que não tem.
           if (final || ((status === 404 || status === 410) && Date.now() - job.at > STALE_MS)) {
             drop(job.id)
-            o.onFail(job.asked, final ? why : tr('OpenRouter no longer has this video.'))
+            o.onFail(job.asked, final ? why : tr('OpenRouter no longer has this video.'), null)
           } else looks.set(job.id, { pct: looks.get(job.id)?.pct ?? null, paused: why })
         }
         changed()
@@ -286,14 +286,18 @@ export function createCloud(o) {
         changed()
       }
     },
-    /** Aparece na lista desde o envio, para ninguém pedir de novo achando que não saiu. @param {string} run @param {ReturnType<typeof import('./cloud.mjs').videoBody>} body @param {Asked} asked */
-    async video(run, body, asked) {
+    /**
+     * Aparece na lista desde o envio, para ninguém pedir de novo achando que não saiu. hold: a conta do filme (filmcost.mjs), que recebe a chave de não repetir.
+     * @param {string} run @param {ReturnType<typeof import('./cloud.mjs').videoBody>} body @param {Asked} asked @param {{ take: (once: string) => void, free: (once: string) => void }} [hold]
+     */
+    async video(run, body, asked, hold) {
       const c = client()
       const sum = createHash('sha256').update(JSON.stringify(body)).digest('hex')
       if (images.has(run)) throw new Error(tr('Invalid request.'))
       const doubts = readDoubts()
       const once = doubts[sum]?.once ?? randomUUID()
-      images.set(run, { ctrl: new AbortController(), view: { id: run, name: asked.name, prompt: asked.prompt, kind: 'video', at: Date.now(), pct: null, paused: null } })
+      hold?.take(once)
+      images.set(run, { ctrl: new AbortController(), view: { id: run, name: asked.name, prompt: asked.prompt, kind: 'video', at: Date.now(), pct: null, paused: null, ...(asked.order ? { order: asked.order } : {}) } })
       changed()
       // Anotado antes de sair: se o app cair no meio, o mesmo pedido volta com a mesma chave.
       saveDoubts({ ...doubts, [sum]: { once, at: Date.now() } })
@@ -307,7 +311,10 @@ export function createCloud(o) {
       } catch (err) {
         // Recusado de verdade: não há dúvida nenhuma.
         const { unsure, status } = /** @type {{ unsure?: boolean, status?: number }} */ (err ?? {})
-        if (!unsure && !(Number(status) >= 500)) settle(sum)
+        if (!unsure && !(Number(status) >= 500)) {
+          settle(sum)
+          hold?.free(once)
+        }
         throw err
       } finally {
         images.delete(run)

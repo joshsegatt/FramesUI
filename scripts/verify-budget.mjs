@@ -1,0 +1,179 @@
+// Prova do custo do filme e do teto de gasto no app real, sem placa e sem gastar: motor de mentira (fake-home.mjs) e OpenRouter de mentira
+// neste PC. Confere: o painel com o que falta, o teto que barra antes da pergunta e no processo principal, dois pedidos seguidos, o que
+// está a caminho, o custo real no lugar do aceito, a falha que não conta, o pedido recusado, reabrir, e os 8 idiomas na janela mínima.
+// Uso: npm run verify:budget.
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import path from 'node:path'
+import { LANGS } from '../src/i18n.mjs'
+import { launch, sleep } from './cdp.mjs'
+import { fakeHome } from './fake-home.mjs'
+import { SCAN, SETTLE } from './overlap.mjs'
+
+/** @param {unknown} ok @param {string} text */
+const fail = (ok, text) => {
+  if (!ok) throw new Error(text)
+}
+const KEY = 'sk-or-v1-0123456789abcdef0123456789abcdef'
+const WAN = 'alibaba/wan-3.0' // US$ 0,10 por segundo em 720p: 0,40 por plano de 4 s
+const profile = path.resolve('.verify', 'perfil')
+const forget = () => ['cloud-key.bin', 'cloud-jobs.json', 'cloud-doubt.json', 'film-costs.json'].forEach(f => rmSync(path.join(profile, f), { force: true }))
+forget()
+const { home, data, clean } = fakeHome()
+mkdirSync(path.join(data, 'films'), { recursive: true })
+const media = (/** @type {string} */ dir, /** @type {RegExp} */ re, /** @type {string} */ name) => {
+  const file = `${name}${path.extname(readdirSync(dir).filter(f => re.test(f)).sort()[0])}`
+  copyFileSync(path.join(dir, readdirSync(dir).filter(f => re.test(f)).sort()[0]), path.join(data, 'output', file))
+  return file
+}
+const pic = media('src/renderer/assets/styles', /\.jpg$/, 'custo')
+const paid = path.join(data, 'output', media('src/renderer/assets/studio', /^camera-.*\.mp4$/, 'pago'))
+const historyFile = path.join(data, 'frames-history.json')
+writeFileSync(historyFile, JSON.stringify([...JSON.parse(readFileSync(historyFile, 'utf8')), { file: pic, prompt: 'x', seed: 1, steps: 8, cfg: 1, width: 720, height: 1280, model: 'm', seconds: 1, at: 1 }]))
+const shot_ = (/** @type {string} */ action) => ({ seconds: 4, size: 'medium', camera: 'static', place: 'p1', cast: ['c1'], action, beat: action, after: 'cut', line: null, by: WAN })
+writeFileSync(path.join(data, 'films', 'custo.json'), JSON.stringify({
+  id: 'custo', idea: 'x', format: '9:16', seconds: 12, seed: 7, at: Date.now(),
+  plan: { title: 'Custo', logline: 'Three shots.', genre: 'drama', look: 'soft light', cast: [{ id: 'c1', name: 'Ana', look: 'a woman' }], places: [{ id: 'p1', name: 'Kitchen', look: 'a kitchen' }], shots: ['Ana opens the window and freezes', 'Ana runs to the door', 'Ana drops the glass'].map(shot_) },
+  sheets: { c1: pic, p1: pic }, frames: [pic, pic, pic], odd: [null, null, null], clips: [null, null, null],
+}))
+
+const lists = JSON.parse(readFileSync('test/fixtures/cloud-models.json', 'utf8'))
+const s = { asked: 0, refuse: false, /** @type {Record<string, { status: string, cost?: number }>} */ jobs: {} }
+const server = createServer(async (req, res) => {
+  for await (const _ of req);
+  const at = new URL(req.url ?? '/', 'http://x').pathname
+  /** @param {number} status @param {any} body */
+  const send = (status, body) => (res.writeHead(status, { 'content-type': 'application/json' }), res.end(JSON.stringify(body)))
+  if (at === '/api/v1/images/models') return send(200, lists.images)
+  if (at === '/api/v1/videos/models') return send(200, lists.videos)
+  if (at === '/api/v1/key') return send(200, { data: { limit: 10, limit_remaining: 9, usage_monthly: 1 } })
+  if (at === '/api/v1/videos') {
+    s.asked++
+    if (s.refuse) return send(402, { error: { code: 402, message: 'no credits' } })
+    s.jobs[`v${s.asked}`] = { status: 'in_progress' }
+    return send(202, { id: `v${s.asked}`, polling_url: `${base}/api/v1/videos/v${s.asked}`, status: 'pending' })
+  }
+  const id = at.split('/')[4]
+  if (at.endsWith('/content')) return res.end(readFileSync(paid))
+  const job = s.jobs[id]
+  if (!job) return send(404, { error: { code: 404, message: 'nada' } })
+  send(200, { status: job.status, ...(job.status === 'completed' ? { unsigned_urls: [`${base}/api/v1/videos/${id}/content`] } : {}), ...(job.status === 'failed' ? { error: 'x' } : {}), ...(job.cost ? { usage: { cost: job.cost } } : {}) })
+})
+await new Promise(r => server.listen(0, '127.0.0.1', () => r(null)))
+const base = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`
+Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados'), FRAMES_TEST_CLOUD: base })
+
+/** @type {any} */
+let app
+try {
+  app = await launch()
+  let { cdp, js, shot, waitFor } = app
+  const ready = () => waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
+  const click = (/** @type {string} */ sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) throw new Error('Sumiu: ' + ${JSON.stringify(sel)}); if (e.disabled) throw new Error('Desligado: ' + ${JSON.stringify(sel)}); e.click() })()`)
+  const setLang = async (/** @type {string} */ lang) => {
+    await js(`window.api.setLang(${JSON.stringify(lang)})`)
+    await js('location.reload()')
+    await sleep(1200)
+    await waitFor('app de volta', `!!document.querySelector(".foot .ready") && document.documentElement.lang === ${JSON.stringify(lang)}`, 60)
+  }
+  const openFilm = async () => {
+    await click('[data-studio]')
+    await waitFor('mesa ou projeto', `!!document.querySelector('.desk-page, .studio-project')`, 15)
+    if (!(await js(`!!document.querySelector('.desk-page')`))) await click('.studio-project')
+    await waitFor('painel de custo', `!!document.querySelector('.film-budget input')`, 20)
+  }
+  const amount = (/** @type {string} */ k) => js(`document.querySelector('.film-budget [data-${k}]')?.innerText ?? ''`)
+  const setCap = async (/** @type {string} */ v) => {
+    await js(`(() => { const e = document.querySelector('.film-budget input'); e.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(v)}); e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await sleep(100)
+    await js(`document.querySelector('.film-budget input').blur()`)
+    const want = v === '' ? 'null' : v.replace(',', '.')
+    await waitFor(`teto ${v}`, `window.api.filmCost('custo').then(c => c.cap === ${want})`, 5)
+  }
+  const asking = `!!document.querySelector('.confirm-box[open]')`
+  const over = () => waitFor('aviso do teto', `!!document.querySelector('.error[role=alert]') && !(${asking})`, 10)
+  const jpeg = `(async () => { const c = new OffscreenCanvas(64, 64); c.getContext('2d').fillRect(0, 0, 64, 64); return new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg' })).arrayBuffer()) })()`
+  const direct = (/** @type {number} */ i) => js(`(async () => { const d = (await window.api.films()).find(f => f.id === 'custo'); return window.api.directorCloud({ film: 'custo', plan: d.plan, format: '9:16', shot: ${i}, order: 'direto' + ${i}, sheets: d.sheets, pictures: [await ${jpeg}], cost: 1 }).then(() => '', e => e.message) })()`)
+
+  await ready()
+  await js(`window.api.cloudKey(${JSON.stringify(KEY)})`)
+  await setLang('pt-BR')
+  await openFilm()
+  await waitFor('o que falta filmar', `/1,20/.test(document.querySelector('.film-budget [data-next]')?.innerText ?? '')`, 15)
+  fail(/0,00/.test(await amount('spent')) && !(await amount('waiting')), 'Filme novo deveria ter gasto zero.')
+
+  // Teto menor que os três planos: nem pergunta. Direto no processo principal, só cabem dois.
+  await setCap('1')
+  await click('.desk-next')
+  await over()
+  fail(/1,20/.test(await js(`document.querySelector('.error[role=alert]').innerText`)) && s.asked === 0, 'O teto não disse quanto custaria, ou um pedido saiu.')
+  await js(`document.querySelector('.film-budget').scrollIntoView({ block: 'center' })`)
+  await js(SETTLE)
+  const hits = await js(SCAN)
+  fail(!hits.length, `Aviso do teto: ${hits.join(' | ')}`)
+  fail(await js(`(() => { const r = document.querySelector('.error[role=alert]').getBoundingClientRect(); return r.left >= document.querySelector('.desk-page').getBoundingClientRect().left - 1 && r.top >= 0 && r.bottom <= innerHeight })()`), 'O aviso do teto saiu da página ou da vista.')
+  await shot('220-teto-barra')
+  const both = await Promise.all([direct(0), direct(1), direct(2)])
+  fail(s.asked === 2 && both.filter(e => e === '').length === 2 && both.some(e => /teto/.test(e)), `Três pedidos ao mesmo tempo com teto para dois: ${s.asked} saíram, ${JSON.stringify(both)}`)
+  await waitFor('dois a caminho', `/0,80/.test(document.querySelector('.film-budget [data-waiting]')?.innerText ?? '')`, 10)
+
+  // Um chega mais barato que o aceito, o outro falha sem cobrança.
+  Object.assign(s.jobs.v1, { status: 'completed', cost: 0.25 })
+  s.jobs.v2.status = 'failed'
+  await waitFor('custo real', `/0,25/.test(document.querySelector('.film-budget [data-spent]')?.innerText ?? '') && !document.querySelector('.film-budget [data-waiting]')`, 60)
+
+  // Pela tela, com o teto que cabe: 0,25 + 1,20.
+  await setCap('1,45')
+  await click('.desk-next')
+  await waitFor('pergunta do preço', asking, 10)
+  await click('.confirm-box[open] .btn.primary')
+  await waitFor('três a caminho', `/1,20/.test(document.querySelector('.film-budget [data-waiting]')?.innerText ?? '')`, 60)
+  fail(s.asked === 5, `Foram ${s.asked} pedidos, e não 5.`)
+  await js(`document.querySelector('.film-budget').scrollIntoView({ block: 'center' })`)
+  await shot('221-a-caminho')
+
+  // Fecha e reabre: o teto, o gasto e o que está a caminho voltam. O provedor não diz o preço: vale o aceito.
+  app.close()
+  await sleep(3000)
+  app = await launch()
+  ;({ cdp, js, shot, waitFor } = app)
+  await ready()
+  const back = await js(`window.api.filmCost('custo')`)
+  fail(back.cap === 1.45 && Math.abs(back.waiting - 1.2) < 1e-9 && back.spent === 0.25, `Depois de reabrir: ${JSON.stringify(back)}`)
+  for (const id of ['v3', 'v4', 'v5']) s.jobs[id].status = 'completed'
+  await waitFor('tudo gasto', `window.api.filmCost('custo').then(c => c.waiting === 0 && Math.abs(c.spent - 1.45) < 1e-9)`, 60)
+
+  // Teto que não serve é recusado, e o de antes fica.
+  for (const v of ['undefined', '-1', '"5"']) fail((await js(`window.api.filmCap('custo', ${v}).then(() => '', e => e.message)`)) !== '', `O teto ${v} foi aceito.`)
+  fail((await js(`window.api.filmCost('custo')`)).cap === 1.45, 'Um teto que não serve tirou o de antes.')
+
+  // Recusado pelo OpenRouter: não conta. Sem teto, volta a passar.
+  await js(`window.api.filmCap('custo', null)`)
+  s.refuse = true
+  fail((await direct(0)) !== '', 'O pedido recusado deveria dar erro.')
+  fail(Math.abs((await js(`window.api.filmCost('custo')`)).spent - 1.45) < 1e-9, 'O pedido recusado entrou na conta.')
+
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
+  for (const lang of Object.keys(LANGS)) {
+    await setLang(lang)
+    await openFilm()
+    await js(`document.querySelector('.film-budget').scrollIntoView({ block: 'center' })`)
+    await js(SETTLE)
+    const bad = await js(SCAN)
+    fail(!bad.length, `${lang}: ${bad.join(' | ')}`)
+    fail(await js(`(() => { const b = document.querySelector('.film-budget'); return b.scrollWidth <= b.clientWidth + 1 })()`), `${lang}: o painel de custo rola de lado.`)
+    await shot(`222-custo-${lang}`)
+  }
+  await setLang('pt-BR')
+  console.log('verify:budget: ok')
+} catch (err) {
+  await app?.shot('229-custo-falha').catch(() => {})
+  throw err
+} finally {
+  app?.close()
+  server.closeAllConnections()
+  server.close()
+  await sleep(2500)
+  forget()
+  clean()
+}

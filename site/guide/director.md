@@ -142,6 +142,8 @@ By default your graphics card films every shot, for free. If you have an OpenRou
 2. Click **Film the shots**. FramesUI shows the price of each paid shot and the total, and asks for nothing until you click **Film and pay**.
 3. The video arrives in its shot when it is ready. You can close FramesUI: it comes when you open it again. **Stop waiting** frees the shot, but an accepted video is still charged and still goes to the History.
 
+**Cost of the film**, in the film panel, shows what the film has spent on paid models, what is on the way and what is still to film. Type an amount in **Spending limit (USD)** and no paid shot that would pass it is filmed, whoever asks for it. There is no limit until you set one, and FramesUI still asks for the price each time. Deleting a video from the History does not give the amount back. The limit covers this film on this computer only: it does not go into the backup, and videos you make in the Paid models page do not count.
+
 ::: warning What leaves your computer
 For a paid shot, its first frame and its text go to OpenRouter and to the company of the model. A model that takes no first frame, like Muse Video 2, also gets the sheets of the cast in the shot, the photo of the product and the picture of the place, as references. It can start a little different from the frame.
 :::

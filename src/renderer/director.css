@@ -2024,3 +2024,36 @@
 .film-cover-side .btn.primary {
   justify-self: start;
 }
+
+/* O aviso comum (.error) fica solto no pé do palco e, na mesa, passava por cima da lateral: aqui ele entra na página e continua à vista com ela rolada. */
+.desk-page > .error {
+  position: sticky;
+  top: 8px;
+  inset-inline: auto;
+  bottom: auto;
+  z-index: 5;
+  margin: 0 0 14px;
+}
+
+/* O custo do filme nos modelos pagos e o teto dele. */
+.film-budget .desk-facts {
+  margin: 0;
+}
+.film-budget label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+.film-budget input[type='text'] {
+  width: 120px;
+  flex: none;
+}
+.film-budget small {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
