@@ -19,16 +19,19 @@ const ENHANCES = ['upscale', 'cutout']
  * @param {{ tool?: string, parent?: string }} e @param {(file: string) => { tool?: string, parent?: string } | undefined} find o resultado de onde ele partiu
  * @returns {Origin | null}
  */
-export function originOf({ tool = '', parent }, find) {
-  if (tool === 'photo') return null
-  if (PARTIAL.includes(tool)) return 'composite'
-  if (!ENHANCES.includes(tool)) return 'generated'
-  if (!parent) return 'enhanced'
-  const from = find(parent)
+export function originOf(e, find) {
+  /** @type {{ tool?: string, parent?: string } | undefined} */
+  let at = e
+  const seen = new Set()
+  // Recortada, ampliada e recortada de novo: vale o começo da cadeia.
+  while (at && ENHANCES.includes(at.tool ?? '') && !seen.has(at)) {
+    if (!at.parent) return 'enhanced'
+    seen.add(at)
+    at = find(at.parent)
+  }
+  if (at?.tool === 'photo') return at === e ? null : 'enhanced'
   // O que já saiu da lista conta como gerado.
-  if (!from) return 'generated'
-  if (from.tool === 'photo' || (ENHANCES.includes(from.tool ?? '') && !from.parent)) return 'enhanced'
-  return PARTIAL.includes(from.tool ?? '') ? 'composite' : 'generated'
+  return PARTIAL.includes(at?.tool ?? '') ? 'composite' : 'generated'
 }
 
 /** É uma foto da própria pessoa, só recortada ou ampliada no máximo? @param {{ tool?: string, parent?: string }} e @param {Parameters<typeof originOf>[1]} find */

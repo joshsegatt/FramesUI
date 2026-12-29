@@ -72,6 +72,11 @@ test('marca de origem: a foto da pessoa não vira imagem de IA por ser recortada
   assert.equal(of({ tool: 'cutout', parent: 'feita.png' }), 'generated')
   assert.equal(of({ tool: 'cutout', parent: 'editada.png' }), 'composite')
   assert.equal(of({ tool: 'cutout', parent: 'sumiu.png' }), 'generated')
+  // Uma ferramenta depois da outra não apaga o começo.
+  Object.assign(list, { 'r1.png': { tool: 'cutout', parent: 'foto.png' }, 'r2.png': { tool: 'upscale', parent: 'r1.png' }, 'e2.png': { tool: 'upscale', parent: 'editada.png' }, 'volta.png': { tool: 'upscale', parent: 'volta.png' } })
+  assert.equal(of({ tool: 'cutout', parent: 'r2.png' }), 'enhanced')
+  assert.equal(of({ tool: 'cutout', parent: 'e2.png' }), 'composite')
+  assert.equal(of(list['volta.png']), 'generated')
 })
 
 test('autorização: vale de onde a foto veio, e um agente de fora não escapa mandando só o nome dela', () => {
