@@ -415,6 +415,28 @@ test('preço é teto: linha "_high", fornecedor sem tamanho e foto cobrada por t
   assert.equal(videoBody(v, { prompt: 'x', seconds: 4 }).generate_audio, true)
 })
 
+test('preço por token e por megapixel: a conta do fabricante, a qualidade escolhida e nada inventado', () => {
+  const near = (/** @type {number | null} */ got, /** @type {number} */ want) => assert.ok(got !== null && Math.abs(got - want) < 0.0006, `${got} e não ${want}`)
+  // A página do Seedance 2.5 anuncia US$ 0,231 por segundo em 720p; o nosso tem 2% de folga.
+  const skus = { video_tokens: '0.0000107', video_tokens_1080p: '0.0000117', video_tokens_without_audio: '0.0000107', video_tokens_1080p_with_video_input: '0.000007' }
+  const seedance = videoPrice(skus, true, ['720p', '1080p'])
+  near(costOf(seedance, '720p', 1), 0.231 * 1.02)
+  near(costOf(seedance, '1080p', 1), 0.5843)
+  assert.equal(videoPrice(skus, true, ['720p', '3K']), null, 'tamanho que a conta não conhece')
+  const token = (/** @type {number} */ cost_usd) => ({ endpoints: [{ pricing: [{ billable: 'output_image', unit: 'token', cost_usd }] }] })
+  const nano = imagePrice(token(0.00003), 'google/gemini-nano-banana-3')
+  near(costOf(nano, '4K', 1), 0.1134)
+  assert.equal(nano?.about, true)
+  assert.equal(costOf(nano, '1K', 1, 1), null)
+  assert.equal(imagePrice(token(0.00003), 'openai/gpt-image-2'), null)
+  const mega = (/** @type {number} */ cost_usd, unit = 'megapixel') => ({ billable: 'output_image', unit, cost_usd })
+  near(costOf(imagePrice({ endpoints: [{ pricing: [mega(0.014, 'image'), mega(0.001)] }, { pricing: [mega(0.014)] }] }), '', 1), 0.028)
+  const flux = videoPrice({ cents_per_second_output_low_720p: '10', cents_per_second_output_high_720p: '12' }, false)
+  assert.deepEqual([costOf(flux, '720p', 1, 0, 'low'), costOf(flux, '720p', 1, 0, 'high'), costOf(flux, '720p', 1)], [0.1, 0.12, 0.12])
+  const [m] = imageModels({ data: [{ id: 'a/q', name: 'Q', architecture: { input_modalities: ['text'] }, supported_parameters: { quality: { values: ['auto', 'low'] } } }] })
+  assert.deepEqual([m.qualities, imageBody(m, { prompt: 'x', quality: 'low' }).quality, imageBody(m, { prompt: 'x', quality: 'max' }).quality], [['low'], 'low', undefined])
+})
+
 test('vídeo que o fornecedor recusou no meio (200 com status e motivo) sai da lista com o motivo', async () => {
   const s = await fake()
   s.failed = true

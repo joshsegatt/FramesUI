@@ -254,7 +254,8 @@ const models = videoModels({
     { id: 'alibaba/wan-3', name: 'Wan 3', architecture: { input_modalities: ['text', 'image'] }, supported_frame_images: ['first_frame', 'last_frame'], supported_aspect_ratios: ['16:9', '9:16'], supported_resolutions: ['480p', '720p', '1080p'], supported_durations: [2, 5, 10], generate_audio: true, pricing_skus: { duration_seconds_720p: '0.1' } },
     { id: 'x/only-wide', name: 'Wide', architecture: { input_modalities: ['text', 'image'] }, supported_frame_images: ['first_frame'], supported_aspect_ratios: ['16:9'], supported_resolutions: ['720p'], supported_durations: [5], pricing_skus: { duration_seconds: '0.1' } },
     { id: 'x/text-only', name: 'Text', architecture: { input_modalities: ['text'] }, supported_frame_images: [], supported_aspect_ratios: ['9:16'], supported_resolutions: ['720p'], supported_durations: [5], pricing_skus: { duration_seconds: '0.1' } },
-    { id: 'x/no-price', name: 'Tokens', architecture: { input_modalities: ['text', 'image'] }, supported_frame_images: ['first_frame'], supported_aspect_ratios: ['9:16'], supported_resolutions: ['720p'], supported_durations: [5], pricing_skus: { video_tokens: '0.1' } },
+    { id: 'x/no-price', name: 'Pixels', architecture: { input_modalities: ['text', 'image'] }, supported_frame_images: ['first_frame'], supported_aspect_ratios: ['9:16'], supported_resolutions: ['720p'], supported_durations: [5], pricing_skus: { cents_per_megapixel_second: '5' } },
+    { id: 'x/tokens', name: 'Tokens', architecture: { input_modalities: ['text', 'image'] }, supported_frame_images: ['first_frame'], supported_aspect_ratios: ['9:16'], supported_resolutions: ['720p'], supported_durations: [4, 5], pricing_skus: { video_tokens: '0.00001' } },
   ],
 })
 const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0, 0])
@@ -266,7 +267,7 @@ const drama = () => {
 }
 
 test('nuvem no Studio: só filma quem parte do quadro, no formato do filme e com preço conhecido', () => {
-  assert.deepEqual(filmCameras(models, '9:16').map(m => m.id), ['meta/muse-video-2', 'alibaba/wan-3'])
+  assert.deepEqual(filmCameras(models, '9:16').map(m => m.id), ['meta/muse-video-2', 'alibaba/wan-3', 'x/tokens'])
   assert.deepEqual(filmCameras(models, '16:9').map(m => m.id), ['meta/muse-video-2', 'alibaba/wan-3', 'x/only-wide'])
   const [muse, wan] = models
   assert.deepEqual([cloudSeconds(muse, 3), cloudSeconds(muse, 5), cloudSeconds(wan, 3), cloudSeconds(wan, 60)], [4, 5, 5, 10])

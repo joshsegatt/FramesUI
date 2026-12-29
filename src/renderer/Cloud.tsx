@@ -4,7 +4,7 @@ import { CaretDownIcon, CloudIcon, KeyIcon, LockKeyIcon, PaperPlaneTiltIcon, Plu
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { readyClip } from '../engine/clip.mjs'
 import { costOf } from '../engine/cloudprice.mjs'
-import { num, tr } from '../i18n.mjs'
+import { msg, num, tr } from '../i18n.mjs'
 import { Consent } from './Consent'
 import { FileButton } from './FileButton'
 import { src } from './Gallery'
@@ -22,12 +22,15 @@ const makerIcon = (id = '') => MAKERS[id.split('/')[0]] ?? ''
 const Mark = ({ icon, size = 18 }: { icon: string; size?: number }) =>
   MAKER_ICONS[icon] ? <i className="cloud-mark" style={{ '--mark': `url("${MAKER_ICONS[icon]}")`, width: size, height: size } as CSSProperties} aria-hidden="true" /> : <CloudIcon size={size} aria-hidden="true" />
 
+const QUALITY: Record<string, string> = { low: msg('Low quality'), medium: msg('Medium quality'), high: msg('High quality'), xhigh: msg('Very high quality'), max: msg('Maximum quality') }
+
 const work = {
   kind: 'image' as 'image' | 'video',
   model: { image: '', video: '' },
   prompt: '',
   ratio: '',
   size: '',
+  quality: '',
   count: 1,
   seconds: 5,
   photos: [] as { url: string; name: string; bytes: Uint8Array }[],
@@ -104,6 +107,8 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
 
   const ratio = model?.ratios.includes(w.ratio) ? w.ratio : (model?.ratios.find(r => r === (w.kind === 'video' ? '16:9' : '1:1')) ?? model?.ratios[0] ?? '')
   const size = model?.sizes.includes(w.size) ? w.size : (model?.sizes.find(s => /^(1K|720p)$/i.test(s)) ?? model?.sizes[0] ?? '')
+  /** Vazia: o fabricante escolhe, e o preço é o da mais cara. */
+  const quality = model?.qualities.includes(w.quality) ? w.quality : ''
   const seconds = model?.durations.length ? (model.durations.includes(w.seconds) ? w.seconds : model.durations.reduce((a, b) => (Math.abs(b - w.seconds) < Math.abs(a - w.seconds) ? b : a))) : 0
   const count = Math.min(w.count, model?.count ?? 1)
   const room = !model ? 0 : model.kind === 'video' ? model.first || model.needsImage ? 1 : model.refs : model.refs
@@ -112,7 +117,9 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
   const photos = clip ? [] : w.photos.slice(0, room)
   const sends = !!clip || photos.length > 0
   const known = price && price.id === model?.id
-  const cost = known && (model.kind === 'image' || seconds) ? costOf(price.price, size, model.kind === 'image' ? count : seconds, photos.length) : null
+  const cost = known && (model.kind === 'image' || seconds) ? costOf(price.price, size, model.kind === 'image' ? count : seconds, photos.length, quality) : null
+  // Sem conta antes: o que a última da pessoa custou é o único número de verdade.
+  const lastCost = history.find(e => e.tool === 'cloud' && e.model === model?.name && (e.kind === 'video') === (w.kind === 'video') && !!e.cost)?.cost
 
   const act = async (job: () => Promise<unknown>) => {
     setError('')
@@ -157,7 +164,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
     setError('')
     const run = crypto.randomUUID()
     setSending(run)
-    const ask = { model: model!.id, prompt: w.prompt.trim(), ratio, size, count, seconds, photos: photos.map(p => p.bytes), consent: w.consent, ...(clip ? { clip: clip.bytes } : {}) }
+    const ask = { model: model!.id, prompt: w.prompt.trim(), ratio, size, quality, count, seconds, photos: photos.map(p => p.bytes), consent: w.consent, ...(clip ? { clip: clip.bytes } : {}) }
     // O próximo pedido pode sair enquanto este corre.
     void window.api
       .cloudMake(run, ask)
@@ -366,10 +373,11 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
               <div className="cloud-row cloud-knobs">
               {!!model?.ratios.length && <Pick label={tr('Format')} value={ratio} options={model.ratios} onChange={v => set({ ratio: v })} />}
               {!!model?.sizes.length && <Pick label={tr('Resolution')} value={size} options={model.sizes} onChange={v => set({ size: v })} />}
+              {!!model?.qualities.length && <Pick label={tr('Quality')} value={quality} options={['', ...model.qualities]} text={v => (v ? tr(QUALITY[v] ?? v) : tr('Automatic'))} onChange={v => set({ quality: v })} />}
               {!!model?.durations.length && <Pick label={tr('Duration')} value={String(seconds)} options={model.durations.map(String)} text={v => tr('{0}s', num(Number(v)))} onChange={v => set({ seconds: Number(v) })} />}
               {(model?.count ?? 1) > 1 && <Pick label={tr('Images')} value={String(count)} options={['1', '2', '3', '4'].slice(0, model!.count)} onChange={v => set({ count: Number(v) })} />}
                 <p className="cloud-price" data-cloud-price>
-                {!known ? tr('Reading the price…') : price.failed ? tr('The price could not be read now. What it cost shows with the result.') : cost !== null ? (w.kind === 'image' ? tr('Up to {0}', usd(cost)) : tr('About {0}', usd(cost))) : tr('Charged by use: the exact price shows with the result.')}
+                {!known ? tr('Reading the price…') : price.failed ? tr('The price could not be read now. What it cost shows with the result.') : cost !== null ? (w.kind === 'image' && !price.price?.about ? tr('Up to {0}', usd(cost)) : tr('About {0}', usd(cost))) : lastCost ? tr('Charged by use. Your last one with it cost {0}.', usd(lastCost)) : tr('Charged by use: the exact price shows with the result.')}
                 </p>
               </div>
               <p className="muted cloud-leaves">
