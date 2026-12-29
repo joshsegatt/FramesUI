@@ -22,12 +22,13 @@ const settings = () => JSON.parse(readFileSync(settingsFile, 'utf8'))
 const cache = path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), '.cache'), 'framesui-proof')
 rmSync(cache, { recursive: true, force: true })
 
-const s = { latest: '99.1.0', broken: false, releases: true, /** @type {string[]} */ got: [] }
+const s = { latest: '99.1.0', broken: false, releases: true, /** @type {string[]} */ got: [], /** @type {Promise<void> | null} */ hold: null }
 const setupOf = (/** @type {string} */ version) => Buffer.alloc(300_000, `instalador de mentira ${version} `)
-const server = createServer((req, res) => {
+const server = createServer(async (req, res) => {
   const [, from, file] = new URL(req.url ?? '/', 'http://x').pathname.split('/')
   if (from === 'releases') return s.releases ? res.end(JSON.stringify(['99.1.0', '0.32.0', '0.31.0'].map(v => ({ tag_name: `v${v}`, draft: false, prerelease: false })))) : (res.writeHead(500), res.end())
   const version = from === 'latest' ? s.latest : from
+  if (from !== 'latest') await s.hold
   const setup = setupOf(version)
   const sha512 = createHash('sha512').update(setup).digest('base64')
   if (file?.endsWith('.yml')) return res.end(`version: ${version}\nfiles:\n  - url: FramesUI-Setup-${version}.exe\n    sha512: ${sha512}\n    size: ${setup.length}\npath: FramesUI-Setup-${version}.exe\nsha512: ${sha512}\nreleaseDate: '2026-12-29T00:00:00.000Z'\n`)
@@ -91,7 +92,14 @@ try {
   fail(s.got.length === before, 'Cancelar baixou')
   await click('Voltar')
   await app.waitFor('a pergunta', '!!document.querySelector(".confirm-box[open]")', 15)
+  // Com a 99.1.0 já pronta e a internet demorando: nada mais a instala.
+  let answer = () => {}
+  s.hold = new Promise(r => (answer = r))
   await app.js('document.querySelector(".confirm-box footer .primary").click()')
+  await app.waitFor('a volta a caminho', 'window.api.updateState().then(u => u?.state === "downloading" && u.version === "0.32.0")', 10)
+  const refused = await app.js('window.api.updateInstall().then(() => false, () => true)')
+  answer()
+  fail(refused, 'instalaria a nova no meio da volta')
   await sees('Reiniciar e voltar para 0.32.0', 30)
   fail(s.got.at(-1) === 'FramesUI-Setup-0.32.0.exe', `baixou ${s.got.at(-1)}`)
   const version = JSON.parse(readFileSync('package.json', 'utf8')).version
