@@ -462,7 +462,14 @@
   "Say what to change; painting the place is optional": "変えたいことを書いてください。場所を塗るのは任意です",
   "Search by name, task or model": "名前、タスク、モデルで検索",
   "Search by text or model": "テキストやモデルで検索",
-  "Search node": "ノードを検索",
+  "Preview of the image being generated": "生成中の画像のプレビュー",
+  "Goes up by one on every run. Click to keep this one.": "実行するたびに1つ増えます。クリックするとこの値を保ちます。",
+  "Goes down by one on every run. Click to keep this one.": "実行するたびに1つ減ります。クリックするとこの値を保ちます。",
+  "Search in {0}": "{0} を検索",
+  "{0} options": {
+    "other": "{0} 件の候補"
+  },
+  "Nothing with that name.": "その名前のものはありません。",
   "Search templates": "テンプレートを検索",
   "Search {0} nodes": "{0} 個のノードから検索",
   "Sections": "セクション",

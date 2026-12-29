@@ -14,9 +14,9 @@ import { IN, isEnd, OUT, usedSubs, withSubs } from './subgraph.mjs'
 /**
  * Valores dos campos na ordem que o editor do ComfyUI guarda: a dos campos, entrando nos revelados por cada combo dinâmico
  * logo depois dele, e com o "controle após gerar" depois de cada seed.
- * @param {InputDef[]} inputs @param {Record<string, unknown>} values @param {string[]} [random] as seeds sorteadas a cada execução
+ * @param {InputDef[]} inputs @param {Record<string, unknown>} values @param {string[]} [random] as seeds que mudam a cada execução @param {Record<string, 1 | -1>} [step] dessas, as que andam de uma em uma
  */
-function widgetValues(inputs, values, random = []) {
+function widgetValues(inputs, values, random = [], step = {}) {
   /** @type {unknown[]} */
   const out = []
   /** @param {InputDef[]} list */
@@ -28,7 +28,7 @@ function widgetValues(inputs, values, random = []) {
       }
       if (input.widget) {
         out.push((input.computed ? undefined : values[input.name]) ?? input.widget.default)
-        if (input.widget.control) out.push(random.includes(input.name) ? 'randomize' : 'fixed')
+        if (input.widget.control) out.push(!random.includes(input.name) ? 'fixed' : !step[input.name] ? 'randomize' : step[input.name] > 0 ? 'increment' : 'decrement')
       }
       if (input.dynamic) walk(input.dynamic[String(values[input.name] ?? input.widget?.default)] ?? [])
     }
@@ -53,7 +53,7 @@ function lowered(list, subs) {
     const groups = new Map()
     for (const n of [nodes, ...used.map(d => d.nodes)].flat()) {
       if (n.type !== s.id) continue
-      const key = s.inputs.filter(p => n.random?.includes(p.name)).map(p => p.name).join('\n')
+      const key = s.inputs.filter(p => n.random?.includes(p.name)).map(p => `${p.name}${n.step?.[p.name] ?? ''}`).join('\n')
       groups.set(key, [...(groups.get(key) ?? []), n])
     }
     for (const hosts of groups.values()) {
@@ -65,7 +65,7 @@ function lowered(list, subs) {
         if (!port || !n || isEnd(n.id)) continue
         const field = e.targetHandle.slice(2)
         if (hosts.length === 1 && hosts[0].values[port] !== undefined) n.values[field] = hosts[0].values[port]
-        if (hosts[0].random?.includes(port)) n.random = [...(n.random ?? []), field]
+        if (hosts[0].random?.includes(port)) Object.assign(n, { random: [...(n.random ?? []), field] }, hosts[0].step?.[port] ? { step: { ...n.step, [field]: hosts[0].step[port] } } : {})
       }
       for (const h of hosts) h.type = id
       used.push({ ...s, id, nodes: [...inside.values()] })
@@ -188,7 +188,7 @@ function plane(all, edges, groups, catalog, last) {
       outputs,
       properties: n.type === 'Reroute' ? { showOutputText: false, horizontal: false } : n.type === 'SetNode' ? { previousName: n.values.name ?? '' } : virtual || named ? {} : (!def && n.io?.properties) || { 'Node name for S&R': n.type },
       ...(named ? { widgets_values_named: named } : {}),
-      widgets_values: n.type === 'Reroute' ? [] : named ? Object.values(named) : def ? widgetValues(def.inputs, n.values, n.random) : n.io?.widgets ?? n.values,
+      widgets_values: n.type === 'Reroute' ? [] : named ? Object.values(named) : def ? widgetValues(def.inputs, n.values, n.random, n.step) : n.io?.widgets ?? n.values,
     }
   })
   return {

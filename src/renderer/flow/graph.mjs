@@ -11,7 +11,7 @@ import { rebrand } from '../../engine/templates.mjs'
  * @typedef {{ name: string, label?: string, optional: boolean, link?: string, widget?: Widget, dynamic?: Record<string, InputDef[]>, grow?: Grow, own?: boolean, computed?: boolean }} InputDef
  * own: lista cujas opções a pessoa escreve no próprio nó (`ownOptions`); computed: valor que o app calcula, sem campo na tela.
  * @typedef {{ name: string, label?: string, type: string }} OutputDef
- * @typedef {{ type: string, title: string, category: string, description: string, outputNode: boolean, inputs: InputDef[], outputs: OutputDef[], virtual?: boolean, sub?: boolean }} NodeDef
+ * @typedef {{ type: string, title: string, category: string, description: string, outputNode: boolean, inputs: InputDef[], outputs: OutputDef[], virtual?: boolean, sub?: boolean, aliases?: string[], hidden?: boolean }} NodeDef
  * @typedef {Record<string, NodeDef>} Catalog
  * Modo do nó, como no ComfyUI: 2 silenciado (não roda), 4 pulado (a entrada passa direto para a saída do mesmo tipo).
  * io: o que veio no arquivo do nó que o motor não tem: os tipos das portas (pulado, ele ainda passa a entrada adiante), quais
@@ -138,6 +138,9 @@ export function parseCatalog(info) {
       title: rebrand(def.display_name || type),
       category: String(def.category ?? ''),
       description: rebrand(def.description),
+      ...(def.search_aliases?.length ? { aliases: def.search_aliases.map(rebrand) } : {}),
+      // Obsoleto, ou de um serviço que cobra e que o app não usa: o fluxo que já tem um continua abrindo, mas a busca não oferece.
+      ...(def.deprecated || def.api_node || String(def.python_module ?? '').startsWith('comfy_api_nodes') ? { hidden: true } : {}),
       outputNode: !!def.output_node,
       inputs: parseInputs(def.input ?? {}, def.input_order),
       outputs: (def.output ?? []).map((/** @type {unknown} */ t, /** @type {number} */ i) => ({ name: String(def.output_name?.[i] ?? t), type: Array.isArray(t) ? 'COMBO' : String(t) })),

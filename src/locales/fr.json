@@ -462,7 +462,15 @@
   "Say what to change; painting the place is optional": "Dites quoi changer ; peindre l’endroit est facultatif",
   "Search by name, task or model": "Rechercher par nom, tâche ou modèle",
   "Search by text or model": "Rechercher par texte ou modèle",
-  "Search node": "Rechercher un nœud",
+  "Preview of the image being generated": "Aperçu de l'image en cours de génération",
+  "Goes up by one on every run. Click to keep this one.": "Augmente de un à chaque exécution. Cliquez pour garder celui-ci.",
+  "Goes down by one on every run. Click to keep this one.": "Diminue de un à chaque exécution. Cliquez pour garder celui-ci.",
+  "Search in {0}": "Rechercher dans {0}",
+  "{0} options": {
+    "one": "{0} option",
+    "other": "{0} options"
+  },
+  "Nothing with that name.": "Rien avec ce nom.",
   "Search templates": "Rechercher un workflow prêt",
   "Search {0} nodes": "Rechercher parmi {0} nœuds",
   "Sections": "Sections",

@@ -46,6 +46,7 @@
     "verify:sound": "vite build && node scripts/verify-sound.mjs",
     "verify:montage": "vite build && node scripts/verify-montage.mjs",
     "verify:filmsound": "vite build && node scripts/verify-filmsound.mjs",
+    "verify:nodes": "vite build && node scripts/verify-nodes.mjs",
     "verify:cinema-sound": "vite build && node scripts/verify-cinema-sound.mjs",
     "verify:studios": "vite build && node scripts/verify-studios.mjs",
     "verify:crew": "vite build && node scripts/verify-crew.mjs",

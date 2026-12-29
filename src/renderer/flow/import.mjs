@@ -449,12 +449,14 @@ const fieldNames = inputs => inputs.flatMap(i => [i.name, ...Object.values(i.dyn
 /**
  * Os campos de um nó a partir do que o ComfyUI guarda (widgets_values), e as seeds que ele sorteia a cada execução.
  * @param {import('./graph.mjs').NodeDef} def @param {unknown} wv @param {string[]} [names] de quem é cada valor (`namesOf`)
- * @returns {{ values: Record<string, unknown>, random: string[] }}
+ * @returns {{ values: Record<string, unknown>, random: string[], step: Record<string, 1 | -1> }}
  */
 function readWidgets(def, wv, names) {
   const values = defaultValues(def)
   /** @type {string[]} */
   const random = []
+  /** @type {Record<string, 1 | -1>} */
+  const step = {}
   if (Array.isArray(wv) && def.inputs[0]?.own) {
     // A escolha, a posição dela (que o app calcula, e a primeira versão do nó não guardava) e as opções, uma por campo.
     if (wv.length) values[def.inputs[0].name] = wv[0]
@@ -478,14 +480,18 @@ function readWidgets(def, wv, names) {
         if (input.widget && (at >= 0 || (i < wv.length && !taken(i)))) {
           if (at >= 0) i = at
           values[input.name] = wv[i++]
-          if (input.widget.control && control(i, list.slice(n + 1).find(f => f.widget)) && wv[i++] === 'randomize') random.push(input.name)
+          if (input.widget.control && control(i, list.slice(n + 1).find(f => f.widget))) {
+            const after = wv[i++]
+            if (['randomize', 'increment', 'decrement'].includes(after)) random.push(input.name)
+            if (after === 'increment' || after === 'decrement') step[input.name] = after === 'increment' ? 1 : -1
+          }
         }
         if (input.dynamic) walk(input.dynamic[String(values[input.name] ?? input.widget?.default)] ?? [])
       }
     }
     walk(def.inputs)
   } else if (wv && typeof wv === 'object') Object.assign(values, wv)
-  return { values, random }
+  return { values, random, step }
 }
 
 /** @param {Record<string, unknown>} values */
@@ -504,8 +510,8 @@ export function revive(n, catalog) {
   const def = catalog[n.type]
   if (!def || !n.io) return n
   const { io, ...rest } = n
-  const { values, random } = readWidgets(def, io.widgets, io.names)
-  return { ...rest, values: cleanPrefix({ ...values, ...n.values }), ...(random.length ? { random } : {}) }
+  const { values, random, step } = readWidgets(def, io.widgets, io.names)
+  return { ...rest, values: cleanPrefix({ ...values, ...n.values }), ...lookOf({ ...n, random, step }) }
 }
 
 /** O subgrafo de onde um nó veio (`flatten` põe o caminho dele no id: "12:7"), ou vazio. @param {string} id */
@@ -604,7 +610,7 @@ function raiseRandom({ nodes, subs }) {
         moved = true
         n.random = n.random.filter(r => r !== field)
         const port = s.inputs[Number(e.sourceHandle.slice(1))].name
-        for (const host of [nodes, ...subs.map(o => o.nodes)].flat()) if (host.type === s.id) host.random = [...new Set([...(host.random ?? []), port])]
+        for (const host of [nodes, ...subs.map(o => o.nodes)].flat()) if (host.type === s.id) Object.assign(host, { random: [...new Set([...(host.random ?? []), port])] }, n.step?.[field] ? { step: { ...host.step, [port]: n.step[field] } } : {})
       }
   }
   for (const n of [nodes, ...subs.map(s => s.nodes)].flat()) if (!n.random?.length) delete n.random
@@ -635,14 +641,14 @@ export function fromWorkflow(file, catalog) {
       const def = sub ? undefined : catalog[n.type]
       if (!def && !sub) missing.add(n.type)
       const names = namesOf(n)
-      const { values, random } = def ? readWidgets(def, n.widgets_values, names) : { values: {}, random: [] }
+      const { values, random, step } = def ? readWidgets(def, n.widgets_values, names) : { values: {}, random: [], step: {} }
       Object.assign(values, n.overrides)
       cleanPrefix(values)
       const pos = Array.isArray(n.pos) ? n.pos : n.pos ? [n.pos[0], n.pos[1]] : [0, 0]
       // O nome só quando a pessoa trocou: o padrão aparece traduzido.
       const plain = n.type === 'Reroute' || (!!def?.virtual && !def.outputs.length)
       const named = typeof n.title === 'string' && n.title !== n.type && n.title !== (sub?.name ?? def?.title) && !plain ? n.title.replace(/ComfyUI/g, 'FramesUI') : undefined
-      const look = lookOf({ title: named, color: n.color, collapsed: !!n.flags?.collapsed && !plain, random })
+      const look = lookOf({ title: named, color: n.color, collapsed: !!n.flags?.collapsed && !plain, random, step })
       // Lá também: Set pulado ou silenciado e Get pulado entregam o valor do mesmo jeito.
       const mode = (n.mode === 2 && n.type !== 'SetNode') || (n.mode === 4 && n.type !== 'SetNode' && n.type !== 'GetNode') ? { mode: n.mode } : {}
       // Nó que o motor não tem: guarda o que o arquivo diz dele (`io` em graph.mjs).
@@ -717,7 +723,7 @@ const cleanSubs = list =>
  */
 export function reviveFlow(kept, catalog) {
   /** @param {any} g */
-  const wake = g => settleNames(g.nodes.map((/** @type {any} */ { title, color, collapsed, random, ...n }) => revive({ ...n, ...lookOf({ title, color, collapsed, random }) }, catalog)), g.edges)
+  const wake = g => settleNames(g.nodes.map((/** @type {any} */ { title, color, collapsed, random, step, ...n }) => revive({ ...n, ...lookOf({ title, color, collapsed, random, step }) }, catalog)), g.edges)
   return withoutLoops({ ...wake(kept), groups: cleanGroups(kept.groups), subs: cleanSubs(kept.subs).map(s => ({ ...s, ...wake(s) })) })
 }
 

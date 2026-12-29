@@ -72,6 +72,7 @@ import { dropPort, namePort, plug, type Side } from './ports.mjs'
 import { copySubs, IN, isEnd, NEW, putAt, reseed, subAt, usedSubs, withSubs, type Flow, type Graph, type Sub } from './subgraph.mjs'
 import { toApi, toWorkflow } from './export.mjs'
 import { templateModels } from '../../engine/templates.mjs'
+import { find, indexed } from './find.mjs'
 import { arrange, dropTab, framed, lookOf, MAX_TABS, readTab, readTabs, writeTab, writeTabs, type Doc, type Look } from './look.mjs'
 import { confirmDelete } from '../Confirm'
 import { size } from '../fit'
@@ -84,7 +85,7 @@ import { message } from '../message'
 type Status = 'running' | 'done' | 'error'
 // ms: tempo da última execução; cached: veio pronto de uma execução anterior.
 // mode: 2 silenciado, 4 pulado (como no ComfyUI).
-type Live = { status?: Status; error?: string; images?: string[]; texts?: string[]; ms?: number; cached?: boolean }
+type Live = { status?: Status; error?: string; peek?: string; images?: string[]; texts?: string[]; ms?: number; cached?: boolean }
 type FData = { type: string; values: Record<string, unknown>; mode?: number; io?: FlowNode['io']; renaming?: boolean } & Live & Look
 type FNode = Node<FData, 'frames'>
 type GData = { title: string; color: string }
@@ -212,6 +213,8 @@ const Ctx = createContext<{
   toggleRandom: (id: string, name: string) => void
   setGroup: (id: string, patch: Partial<GData>) => void
   commit: () => void
+  /** Escolher numa lista longa, com busca. */
+  choose: (c: Choice) => void
   enter: (id: string) => void
   /** Outro nome para uma porta do subgrafo aberto; null tira a porta. */
   setPort: (side: Side, k: number, name: string | null) => void
@@ -279,8 +282,12 @@ function ImageField({ value, options, onSet }: { value: string; options: string[
   )
 }
 
-function Widget({ id, input, value, random }: { id: string; input: InputDef; value: unknown; random?: boolean }) {
-  const { setValue, toggleRandom } = useContext(Ctx)
+/** Lista maior que isto abre com busca, no lugar da lista do sistema. */
+const LONG = 12
+type Choice = { label: string; options: string[]; value: string; onPick: (v: string) => void }
+
+function Widget({ id, input, value, random, step }: { id: string; input: InputDef; value: unknown; random?: boolean; step?: 1 | -1 }) {
+  const { setValue, toggleRandom, choose } = useContext(Ctx)
   const w = input.widget!
   const set = (v: unknown) => setValue(id, input.name, v)
   const common = { className: 'nodrag nowheel', 'aria-label': label(input.name) }
@@ -288,6 +295,12 @@ function Widget({ id, input, value, random }: { id: string; input: InputDef; val
   if (w.kind === 'combo' && w.upload === 'image') return <ImageField value={String(v ?? '')} options={w.options ?? []} onSet={set} />
   if (w.kind === 'combo') {
     const options = w.options ?? []
+    if (options.length > LONG)
+      return (
+        <button {...common} className="fnode-choose nodrag" aria-haspopup="dialog" title={String(v ?? '')} onClick={() => choose({ label: label(input.name), options, value: String(v ?? ''), onPick: set })}>
+          {String(v ?? '') || tr('None available')}
+        </button>
+      )
     return (
       <select {...common} value={String(v ?? '')} onChange={e => set(e.target.value)}>
         {!options.includes(String(v ?? '')) && <option value={String(v ?? '')}>{String(v ?? '') || tr('None available')}</option>}
@@ -322,8 +335,8 @@ function Widget({ id, input, value, random }: { id: string; input: InputDef; val
   return (
     <span className="fnode-seed">
       {number}
-      <button className="nodrag" aria-pressed={!!random} onClick={() => toggleRandom(id, input.name)} title={random ? tr('A new seed on every run. Click to keep this one.') : tr('Always this seed. Click for a new one on every run.')} aria-label={tr('New seed on every run')}>
-        <DiceFive size={16} weight={random ? 'fill' : 'regular'} aria-hidden="true" />
+      <button className="nodrag" aria-pressed={!!random} onClick={() => toggleRandom(id, input.name)} title={step ? (step > 0 ? tr('Goes up by one on every run. Click to keep this one.') : tr('Goes down by one on every run. Click to keep this one.')) : random ? tr('A new seed on every run. Click to keep this one.') : tr('Always this seed. Click for a new one on every run.')} aria-label={tr('New seed on every run')}>
+        {step ? <b aria-hidden="true">{step > 0 ? '+1' : '−1'}</b> : <DiceFive size={16} weight={random ? 'fill' : 'regular'} aria-hidden="true" />}
       </button>
     </span>
   )
@@ -481,13 +494,17 @@ const FramesNode = memo(function FramesNode({ id, data, selected }: NodeProps<FN
                 {/* Todo campo também aceita ligação (menos os especiais sem ponto), como no ComfyUI. */}
                 {type && <Handle type="target" position={Position.Left} id={`i:${i.name}`} style={{ '--c': color(type) } as CSSProperties} />}
                 <span>{i.label ?? label(i.name)}</span>
-                {connected.has(i.name) ? <em className="fnode-linked">{outside.has(i.name) ? tr('set outside the subgraph') : tr('comes from another node')}</em> : <Widget id={id} input={i} value={data.values[i.name]} random={data.random?.includes(i.name)} />}
+                {connected.has(i.name) ? <em className="fnode-linked">{outside.has(i.name) ? tr('set outside the subgraph') : tr('comes from another node')}</em> : <Widget id={id} input={i} value={data.values[i.name]} random={data.random?.includes(i.name)} step={data.step?.[i.name]} />}
               </label>
             )
           })}
         </div>
       )}
-      {data.collapsed ? null : data.images?.length ? (
+      {data.collapsed ? null : data.peek ? (
+        <div className="fnode-images">
+          <img src={data.peek} alt={tr('Preview of the image being generated')} />
+        </div>
+      ) : data.images?.length ? (
         <div className="fnode-images">
           {data.images.map((src, n) =>
             AUDIO.test(src) ? (
@@ -616,7 +633,7 @@ const wholeOf = ({ nodes, edges, book }: Snapshot): Flow => putAt(book.flow, boo
 /** O começo do id aberto dos nós deste plano: "" na raiz, "12:" dentro do nó 12. */
 const prefixOf = (path: string[]) => [...path, ''].join(':')
 
-const NOTHING: Live = { status: undefined, error: undefined, images: undefined, texts: undefined, ms: undefined, cached: undefined }
+const NOTHING: Live = { status: undefined, error: undefined, peek: undefined, images: undefined, texts: undefined, ms: undefined, cached: undefined }
 /** O que um subgrafo mostra: a soma dos nós de dentro e o resultado de "Executar até aqui" nele. */
 function sumLive(live: Map<string, Live>, id: string): Live | undefined {
   const all = [...live].filter(([k]) => k === id || k.startsWith(`${id}:`)).map(([, v]) => v)
@@ -630,6 +647,7 @@ function sumLive(live: Map<string, Live>, id: string): Live | undefined {
   return {
     status: (['error', 'running', 'done'] as const).find(s => all.some(v => v.status === s)),
     error: all.find(v => v.status === 'error')?.error,
+    peek: all.find(v => v.peek)?.peek,
     images: list(v => v.images),
     texts: list(v => v.texts),
     ms: times.length ? times.reduce((a, b) => a + b, 0) : undefined,
@@ -710,58 +728,110 @@ function FlowMenu({ x, y, items, onColor, onClose }: { x: number; y: number; ite
 /** Ligação solta no vazio: a ponta presa, o tipo dela e o lado do nó novo que vai receber. */
 type Loose = { node: string; handle: string; type: string; side: 'input' | 'output' }
 
-function Palette({ catalog, loose, onPick, onClose }: { catalog: Catalog; loose?: Loose; onPick: (def: NodeDef) => void; onClose: () => void }) {
+/** Janela de escolher com busca: setas e Enter escolhem, Esc fecha, e o foco volta para onde estava. */
+function Finder<T>({ label, placeholder, search, head, empty, start = 0, row, onPick, onClose }: { label: string; placeholder: string; search: (query: string) => T[]; head: (query: string, found: number) => string; empty: string; start?: number; row: (item: T) => { key: string; name: string; hint?: string }; onPick: (item: T) => void; onClose: () => void }) {
   const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
-  // Com uma ligação na mão, só os nós em que ela encaixa.
-  const defs = useMemo(() => Object.values(catalog).filter(d => !loose || portFor(d, loose.type, loose.side)), [catalog, loose])
-  const list = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return defs.filter(d => d.type in TITLES)
-    return defs
-      .filter(d => `${title(d)} ${d.title} ${d.type} ${d.category}`.toLowerCase().includes(q))
-      .sort((a, b) => Number(!(a.type in TITLES)) - Number(!(b.type in TITLES)) || title(a).localeCompare(title(b), getLang()))
-      .slice(0, 80)
-  }, [query, defs])
+  const [active, setActive] = useState(start)
+  const list = useMemo(() => search(query.trim()), [query, search])
+  const at = useRef<HTMLLIElement>(null)
+  useEffect(() => void at.current?.scrollIntoView({ block: 'nearest' }), [active, list])
+  // Lido antes de a caixa de busca tomar o foco.
+  const [from] = useState(() => document.activeElement)
+  useEffect(
+    () => () => {
+      if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true })
+    },
+    [from],
+  )
 
   const onKey = (e: ReactKeyboardEvent) => {
     if (e.key === 'Escape') onClose()
     else if (e.key === 'ArrowDown') setActive(a => Math.min(a + 1, list.length - 1))
     else if (e.key === 'ArrowUp') setActive(a => Math.max(a - 1, 0))
-    else if (e.key === 'Enter' && list[active]) onPick(list[active])
+    else if (e.key === 'Enter' && list[active] !== undefined) onPick(list[active])
     else return
     e.preventDefault()
   }
 
   return (
     <div className="palette-backdrop" onMouseDown={onClose}>
-      <div className="palette" role="dialog" aria-label={tr('Add node')} onMouseDown={e => e.stopPropagation()} onKeyDown={onKey}>
+      <div className="palette" role="dialog" aria-label={label} onMouseDown={e => e.stopPropagation()} onKeyDown={onKey}>
         <input
           autoFocus
-          placeholder={tr('Search {0} nodes', defs.length)}
+          placeholder={placeholder}
           value={query}
           onChange={e => {
             setQuery(e.target.value)
             setActive(0)
           }}
-          aria-label={tr('Search node')}
+          aria-label={placeholder}
         />
-        <p className="palette-head">
-          {query.trim() ? (list.length === 80 ? tr('More than 80 results') : trn(list.length, '{0} result', '{0} results')) : loose ? tr('Most used that fit this connection') : tr('Most used')}
-        </p>
+        <p className="palette-head">{head(query.trim(), list.length)}</p>
         <ul role="listbox">
-          {list.map((d, n) => (
-            <li key={d.type} role="option" aria-selected={n === active}>
-              <button onMouseEnter={() => setActive(n)} onClick={() => onPick(d)}>
-                <b>{title(d)}</b>
-                <small>{d.category.replace(/\//g, ' › ')}</small>
-              </button>
-            </li>
-          ))}
-          {!list.length && <li className="palette-empty">{tr('No node with that name.')}</li>}
+          {list.map((item, n) => {
+            const { key, name, hint } = row(item)
+            return (
+              <li key={key} ref={n === active ? at : undefined} role="option" aria-selected={n === active}>
+                <button onMouseMove={() => setActive(n)} onClick={() => onPick(item)}>
+                  <b>{name}</b>
+                  {hint && <small>{hint}</small>}
+                </button>
+              </li>
+            )
+          })}
+          {!list.length && <li className="palette-empty">{empty}</li>}
         </ul>
       </div>
     </div>
+  )
+}
+
+const MAX_FOUND = 80
+function Palette({ catalog, loose, onPick, onClose }: { catalog: Catalog; loose?: Loose; onPick: (def: NodeDef) => void; onClose: () => void }) {
+  // Com uma ligação na mão, só os nós em que ela encaixa.
+  const nodes = useMemo(
+    () =>
+      Object.values(catalog)
+        .filter(d => !d.hidden && (!loose || portFor(d, loose.type, loose.side)))
+        .sort((a, b) => title(a).localeCompare(title(b), getLang()))
+        .map(d => indexed(d, [`${title(d)} ${d.title}`, (d.aliases ?? []).join(' '), d.type, d.category], d.type in TITLES ? 2 : 0)),
+    [catalog, loose],
+  )
+  const search = useCallback((q: string) => (q ? find(nodes, q).slice(0, MAX_FOUND) : nodes.map(n => n.item).filter(d => d.type in TITLES)), [nodes])
+  return (
+    <Finder
+      label={tr('Add node')}
+      placeholder={tr('Search {0} nodes', nodes.length)}
+      search={search}
+      head={(q, n) => (q ? (n === MAX_FOUND ? tr('More than 80 results') : trn(n, '{0} result', '{0} results')) : loose ? tr('Most used that fit this connection') : tr('Most used'))}
+      empty={tr('No node with that name.')}
+      row={d => ({ key: d.type, name: title(d), hint: d.category.replace(/\//g, ' › ') })}
+      onPick={onPick}
+      onClose={onClose}
+    />
+  )
+}
+
+function Choose({ label, options, value, onPick, onClose }: Choice & { onClose: () => void }) {
+  const search = useMemo(() => {
+    const list = options.map(o => indexed(o, [o]))
+    return (q: string) => (q ? find(list, q) : options)
+  }, [options])
+  return (
+    <Finder
+      label={label}
+      placeholder={tr('Search in {0}', label)}
+      search={search}
+      head={(_, n) => trn(n, '{0} option', '{0} options')}
+      empty={tr('Nothing with that name.')}
+      start={Math.max(0, options.indexOf(value))}
+      row={o => ({ key: o, name: o })}
+      onPick={o => {
+        onPick(o)
+        onClose()
+      }}
+      onClose={onClose}
+    />
   )
 }
 
@@ -866,6 +936,7 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
   const [nodes, setNodes, onNodesChange] = useNodesState<AnyNode>(planeNodes(initial))
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(styled(catalog, toNodes(initial.nodes), initial.edges))
   const [name, setName] = useState(initial.name)
+  const [choice, setChoice] = useState<Choice | null>(null)
   const [palette, setPalette] = useState<{ x: number; y: number; loose?: Loose } | null>(null)
   const [dragging, setDragging] = useState(false)
   const runs = useSyncExternalStore(runStore.subscribe, runStore.get)
@@ -983,6 +1054,7 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     () => ({
       catalog,
       commit,
+      choose: setChoice,
       setValue: (id: string, field: string, value: unknown) => {
         commit(`${id}:${field}`)
         setNodes(list =>
@@ -1012,7 +1084,8 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
             if (n.id !== id || !isFrames(n)) return n
             const was = n.data.random ?? []
             const random = was.includes(field) ? was.filter(r => r !== field) : [...was, field]
-            return { ...n, data: { ...n.data, random: random.length ? random : undefined } }
+            const { [field]: _, ...step } = n.data.step ?? {}
+            return { ...n, data: { ...n.data, random: random.length ? random : undefined, step } }
           }),
         )
       },
@@ -1481,8 +1554,9 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
         // Começo e andamento de cada execução vão para a fila em runStore (vale mesmo com o editor fechado).
         const live = runLive.current.get(ev.run)
         if (ev.type === 'start' || ev.type === 'progress' || !live) return
-        if (ev.type === 'node') patchLive(live, ev.node ? [ev.node] : [], (id, l) => (id === ev.node ? { status: 'running' } : l.status === 'running' ? { status: 'done' } : null))
-        else if (ev.type === 'stopped') patchLive(live, [], (_, l) => (l.status === 'running' ? { status: undefined } : null))
+        if (ev.type === 'node') patchLive(live, ev.node ? [ev.node] : [], (id, l) => (id === ev.node ? { status: 'running' } : l.status === 'running' || l.peek ? { status: l.status === 'running' ? 'done' : l.status, peek: undefined } : null))
+        else if (ev.type === 'preview') patchLive(live, [ev.node], id => (id === ev.node ? { peek: ev.src } : null))
+        else if (ev.type === 'stopped') patchLive(live, [], (_, l) => (l.status === 'running' ? { status: undefined, peek: undefined } : null))
         else if (ev.type === 'time') patchLive(live, [ev.node], id => (id === ev.node ? { ms: ev.ms, cached: false } : null))
         else if (ev.type === 'cached') {
           const hit = new Set(ev.nodes)
@@ -1498,9 +1572,9 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
   const [times, setTimes] = useState('1')
   const repeat = Math.min(MAX_TIMES, Math.max(1, Math.floor(Number(times)) || 1))
   const runAll = () => {
-    for (let i = 0; i < repeat; i++) void run(undefined, i > 0)
+    for (let i = 0; i < repeat; i++) void run(undefined, i)
   }
-  async function run(target?: string, again = false) {
+  async function run(target?: string, turn = 0) {
     const { path, live } = book
     const whole = wholeOf(now.current)
     const picked = target ? nodes.find(n => n.id === target) : undefined
@@ -1532,7 +1606,7 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     }
     // Seed nova em cada execução, nos campos marcados.
     // Da segunda vez em diante, sem nenhum marcado, todas mudam: com a mesma seed, o motor devolveria o mesmo resultado.
-    const seeded = reseed(whole, catalog, needed, again)
+    const seeded = reseed(whole, catalog, needed, turn > 0, Math.random, turn)
     const { prompt, errors } = ask(seeded, goals)
     // Até um nó: só importam os erros do que esse nó precisa.
     const relevant = Object.fromEntries(Object.entries(errors).filter(([id]) => !needed || needed.has(id)))
@@ -1542,9 +1616,11 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
       return
     }
     // Só com o pedido aceito: o que não roda não troca a seed que a pessoa fixou.
-    if (seeded !== whole) {
-      setBook({ ...book, flow: seeded })
-      const values = new Map((subAt(seeded, path) ?? seeded).nodes.map(n => [n.id, n.values]))
+    // O campo que anda de um em um já mostra o valor da próxima.
+    const after = reseed(seeded, catalog, needed, false, null, 1)
+    if (after !== whole) {
+      setBook({ ...book, flow: after })
+      const values = new Map((subAt(after, path) ?? after).nodes.map(n => [n.id, n.values]))
       patchNodes(n => (values.has(n.id) && values.get(n.id) !== n.data.values ? { values: values.get(n.id) } : null))
     }
     const request: Record<string, unknown> = needed ? Object.fromEntries(Object.entries(prompt).filter(([id]) => needed.has(id))) : prompt
@@ -1680,7 +1756,7 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
       if (mod && e.key === 'Enter') runAll()
       else if (mod && k === 'o') openFile()
       else if (mod && k === 's') saveFile()
-      else if (typing || palette) return // dentro de um campo, os atalhos de texto são do próprio campo
+      else if (typing || palette || choice) return // dentro de um campo, os atalhos de texto são do próprio campo
       else if (mod && k === 'z' && !e.shiftKey) undo()
       else if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) redo()
       else if (mod && (k === 'c' || k === 'x')) {
@@ -1956,6 +2032,7 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
 
         {menu && <FlowMenu x={menu.x} y={menu.y} items={menuItems()} onColor={c => ctx.setLook(new Set(realSelected().map(n => n.id)), { color: c })} onClose={closeMenu} />}
         {palette && <Palette catalog={base} loose={palette.loose} onPick={addNode} onClose={() => setPalette(null)} />}
+        {choice && <Choose {...choice} onClose={() => setChoice(null)} />}
       </div>
     </Ctx.Provider>
   )

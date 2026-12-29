@@ -1334,6 +1334,8 @@ action('frames:catalog', { name: 'flow.catalog', description: 'Every node type t
   return knownNodes()
 })
 
+/** Resolvida quando a última execução pedida entrou na fila do motor (ou desistiu). @type {Promise<unknown>} */
+let flowTurn = Promise.resolve()
 action(
   'frames:run-flow',
   {
@@ -1352,6 +1354,10 @@ action(
   const tell = ev => send('frames:flow', { run, ...ev })
   // Registrado já no começo: um Cancelar que chega enquanto o motor ainda liga vale para esta execução.
   const job = track(`flow:${run}`)
+  // Várias execuções pedidas de uma vez entram na fila do motor na ordem do clique: cada uma espera a de antes ser aceita.
+  const before = flowTurn
+  let accepted = () => {}
+  flowTurn = new Promise(r => (accepted = () => r(undefined)))
   /** @type {string | null} */
   let current = null
   try {
@@ -1368,6 +1374,7 @@ action(
         return { ok: false, message: tr('The workflow has a node the engine does not know.'), nodeErrors: { [id]: tr('Unknown node.') } }
       }
     }
+    await before
     if (job.signal.aborted) return { ok: false, message: tr('Generation canceled.'), nodeErrors: {} }
     const started = Date.now()
     // Tempo de cada nó: do aviso de que ele começou até o próximo começar (ou o fim).
@@ -1391,9 +1398,10 @@ action(
           tell({ type: 'progress', done, total })
           taskbar(done / total)
         },
-        undefined, // o editor mostra o resultado nos nós, não a prévia
+        ({ mime, bytes }) => current && tell({ type: 'preview', node: current, src: `data:${mime};base64,${bytes.toString('base64')}` }),
         step,
         id => {
+          accepted()
           job.queued(id)
           tell({ type: 'queued' })
         },
@@ -1431,6 +1439,7 @@ action(
       return { ok: false, message: e.message, nodeErrors: e.nodeErrors ?? {} }
     }
   } finally {
+    accepted()
     job.done()
     // Parou no meio (cancelado ou erro): o nó que rodava não terminou, então não ganha tempo nem "concluído".
     if (current) tell({ type: 'stopped', node: current })

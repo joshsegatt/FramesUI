@@ -462,7 +462,17 @@
   "Say what to change; painting the place is optional": "Опишите, что изменить; закрашивать область необязательно",
   "Search by name, task or model": "Поиск по названию, задаче или модели",
   "Search by text or model": "Поиск по тексту или модели",
-  "Search node": "Поиск узла",
+  "Preview of the image being generated": "Предпросмотр создаваемого изображения",
+  "Goes up by one on every run. Click to keep this one.": "Увеличивается на один при каждом запуске. Нажмите, чтобы оставить это значение.",
+  "Goes down by one on every run. Click to keep this one.": "Уменьшается на один при каждом запуске. Нажмите, чтобы оставить это значение.",
+  "Search in {0}": "Искать в {0}",
+  "{0} options": {
+    "one": "{0} вариант",
+    "few": "{0} варианта",
+    "many": "{0} вариантов",
+    "other": "{0} варианта"
+  },
+  "Nothing with that name.": "Ничего с таким названием.",
   "Search templates": "Поиск шаблонов",
   "Search {0} nodes": "Поиск среди узлов: {0}",
   "Sections": "Разделы",

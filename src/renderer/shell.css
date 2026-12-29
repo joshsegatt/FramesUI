@@ -367,7 +367,7 @@ button.reading {
     grid-template-columns: repeat(4, minmax(80px, 1fr));
   }
   .app > .top .tabs.mode button {
-    padding-inline: 6px;
+    padding-inline: 13px;
     gap: 5px;
     font-size: 13px;
   }
@@ -378,6 +378,9 @@ button.reading {
   }
 }
 @media (max-width: 839px) {
+  .app > .top .tabs.mode button {
+    padding-inline: 6px;
+  }
   .app > .top .tabs.mode svg {
     display: none;
   }

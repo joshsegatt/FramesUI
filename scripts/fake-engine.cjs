@@ -29,12 +29,14 @@ list.push(...modelsIn('checkpoints').filter(n => !list.includes(n) && outside.le
 const clients = new Map()
 let count = 0
 
-/** Um aviso ao app, num quadro de texto do WebSocket (os daqui são pequenos). */
-const tell = (id, type, info) => {
-  const text = Buffer.from(JSON.stringify({ type, data: info }))
-  const head = text.length < 126 ? Buffer.from([0x81, text.length]) : Buffer.from([0x81, 126, text.length >> 8, text.length & 255])
-  clients.get(id)?.write(Buffer.concat([head, text]))
+/** Um quadro do WebSocket (os daqui têm menos de 64 KB): 1 é texto, 2 é binário. */
+const frame = (id, kind, body) => {
+  const head = body.length < 126 ? Buffer.from([0x80 | kind, body.length]) : Buffer.from([0x80 | kind, 126, body.length >> 8, body.length & 255])
+  clients.get(id)?.write(Buffer.concat([head, body]))
 }
+const tell = (id, type, info) => frame(id, 1, Buffer.from(JSON.stringify({ type, data: info })))
+/** A prévia do passo, como o motor manda: evento 1, formato 2 (PNG) e a imagem. */
+const PEEK = Buffer.concat([Buffer.from([0, 0, 0, 1, 0, 0, 0, 2]), readFileSync(path.join(__dirname, 'figure.png'))])
 
 const wait = ms => new Promise(r => setTimeout(r, ms))
 async function run(id, client, prompt) {
@@ -50,6 +52,7 @@ async function run(id, client, prompt) {
     if (/Sampler(?!Select)/.test(class_type)) for (let value = 1; value <= 4; value++) {
       await wait(150)
       tell(client, 'progress', { value, max: 4, node, prompt_id: id })
+      frame(client, 2, PEEK)
     }
     // O modelo de texto: a primeira resposta de answers.json cujo pedaço está no pedido (a prova escreve o arquivo).
     if (class_type === 'PreviewAny' && prompt.write) {

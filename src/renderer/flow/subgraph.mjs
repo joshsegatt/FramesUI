@@ -195,9 +195,9 @@ export function copySubs(nodes, subs, newId) {
 /**
  * Seed nova em cada execução, também dentro dos subgrafos. Devolve o fluxo com elas, ou o mesmo se nada muda.
  * @param {Flow} flow @param {Catalog} catalog com os subgrafos (`withSubs`) @param {Set<string> | null} only ids já abertos ("12:7") que vão rodar
- * @param {boolean} [all] sem nenhum campo marcado, todas as seeds @param {() => number} [dice] @returns {Flow}
+ * @param {boolean} [all] sem nenhum campo marcado, todas as seeds @param {(() => number) | null} [dice] @param {number} [turn] como em `freshSeeds` @returns {Flow}
  */
-export function reseed(flow, catalog, only, all = false, dice = Math.random) {
+export function reseed(flow, catalog, only, all = false, dice = Math.random, turn = 0) {
   const byId = new Map(flow.subs.map(s => [s.id, s]))
   // Uma lista só, para "nenhum marcado" valer pelo fluxo todo: cada nó entra como "definição|id".
   const wanted = new Set()
@@ -211,7 +211,7 @@ export function reseed(flow, catalog, only, all = false, dice = Math.random) {
     }).some(Boolean)
   walk(flow, '', '')
   const list = [flow, ...flow.subs].flatMap(g => g.nodes.map(n => ({ ...n, id: `${'id' in g ? g.id : ''}|${n.id}` })))
-  const seeds = freshSeeds(list, catalog, wanted, dice, all)
+  const seeds = freshSeeds(list, catalog, wanted, dice, all, turn)
   if (!seeds.size) return flow
   const fill = (/** @type {FlowNode[]} */ nodes, /** @type {string} */ key) => nodes.map(n => (seeds.has(`${key}|${n.id}`) ? { ...n, values: { ...n.values, ...seeds.get(`${key}|${n.id}`) } } : n))
   return { ...flow, nodes: fill(flow.nodes, ''), subs: flow.subs.map(s => ({ ...s, nodes: fill(s.nodes, s.id) })) }
