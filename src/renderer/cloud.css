@@ -136,7 +136,8 @@
   align-items: end;
 }
 .cloud-knobs .field {
-  flex: 0 1 132px;
+  flex: 0 1 auto;
+  min-width: 132px;
 }
 .cloud-model {
   position: relative;
