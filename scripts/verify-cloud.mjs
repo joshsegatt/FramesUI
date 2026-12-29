@@ -183,8 +183,11 @@ try {
   await says('modelos', '[data-cloud-model]', /\w/)
   await pick('GPT')
   await says('preço pelo uso', '[data-cloud-price]', /Cobrado pelo uso/)
+  await pick('Nano Banana')
+  await says('preço aproximado', '[data-cloud-price]', /Cerca de.*0,03/)
   await pick('FLUX')
   await says('preço fechado', '[data-cloud-price]', /Até.*0,03/)
+  await js(`(() => { const p = document.querySelector('[data-pick=Qualidade]'); p.value = 'low'; p.dispatchEvent(new Event('change', { bubbles: true })) })()`)
   fail(await js(`document.querySelector('[data-cloud-go]').disabled`), 'Sem descrição, gerar deveria ficar desligado.')
 
   // Foto do PC com local gravado: sai sem ele, e menor.
@@ -236,7 +239,7 @@ try {
   await sleep(500)
   fail(paid().length === 1, `Clique duplo pagou ${paid().length} vezes.`)
   const sent = paid()[0].body
-  fail(sent.provider.data_collection === 'deny' && sent.prompt === 'um farol na tempestade', `Pedido: ${JSON.stringify({ ...sent, input_references: 0 })}`)
+  fail(sent.provider.data_collection === 'deny' && sent.prompt === 'um farol na tempestade' && sent.quality === 'low', `Pedido: ${JSON.stringify({ ...sent, input_references: 0 })}`)
   fail(sent.input_references.length === 10, `Fotos no pedido: ${sent.input_references.length}`)
   const bytes = Buffer.from(sent.input_references[0].image_url.url.split(',')[1], 'base64')
   const size = imageSize(bytes)
@@ -328,6 +331,16 @@ try {
   await sleep(2500)
   fail(told() === toldBefore + 1, `O vídeo pronto com a janela minimizada deu ${told() - toldBefore} aviso(s) do Windows.`)
   await app.host.js('prova.win.restore(), prova.win.focus()')
+
+  // Modelo sem preço na lista: depois do primeiro resultado, a tela diz quanto custou o da pessoa.
+  await js(`window.api.cloudModels().then(l => window.api.cloudMake('ultimo', { model: l.find(m => /gpt-image/.test(m.id)).id, prompt: 'um farol' }))`)
+  await cdp('Page.reload') // o pedido saiu por fora da tela
+  await ready()
+  await nav('cloud')
+  await click('[data-cloud-kind=image]')
+  await pick('GPT')
+  await says('quanto custou o último', '[data-cloud-price]', /O seu último com ele custou.*0,03/)
+  await shot('168-pagos-ultimo-custo')
 
   // Vídeo de referência: só no modelo que o recebe no pedido, sem o que o celular gravou, e no lugar do primeiro quadro.
   const phone = path.join(mine, 'celular.mp4')

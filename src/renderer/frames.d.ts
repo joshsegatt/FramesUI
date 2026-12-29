@@ -835,7 +835,7 @@ declare global {
       cloudModels(): Promise<CloudModel[]>
       cloudPrice(model: string): Promise<CloudPrice>
       /** Volta com as imagens; vídeo volta vazio e chega depois pelo Histórico. */
-      cloudMake(run: string, input: { model: string; prompt: string; ratio: string; size: string; count: number; seconds: number; photos: Uint8Array[]; clip?: Uint8Array; consent?: boolean }): Promise<Entry[]>
+      cloudMake(run: string, input: { model: string; prompt: string; ratio: string; size: string; quality: string; count: number; seconds: number; photos: Uint8Array[]; clip?: Uint8Array; consent?: boolean }): Promise<Entry[]>
       cloudCancel(run: string): Promise<void>
       onCloud(fn: (ev: CloudState | { error: string }) => void): () => void
       soundStatus(): Promise<SoundStatus>

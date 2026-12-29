@@ -119,7 +119,7 @@ export function accountHost({ outputDir, send, writeLog, readHistory, addHistory
     costs().setCap(String(film), cap)
     return costNow(String(film))
   })
-  const cloudAsk = obj({ run: str(100), model: str(200), prompt: str(8000), ratio: str(20), size: str(20), count: int(1, 4), seconds: num(0, 60), photos: list(bytes, MAX_REFS), clip: bytes, consent: bool }, ['run', 'model', 'prompt'])
+  const cloudAsk = obj({ run: str(100), model: str(200), prompt: str(8000), ratio: str(20), size: str(20), quality: str(20), count: int(1, 4), seconds: num(0, 60), photos: list(bytes, MAX_REFS), clip: bytes, consent: bool }, ['run', 'model', 'prompt'])
   action('frames:cloud-make', { name: 'cloud.make', description: 'Make an image or video with a paid model, on the account of the person.', risk: 'create', ui: true, args: ['run', '...'], input: cloudAsk }, async ({ run, ...input }) => {
     const m = await cloud().find(String(input?.model ?? ''))
     const prompt = String(input?.prompt ?? '').trim().slice(0, 8000)
@@ -127,18 +127,18 @@ export function accountHost({ outputDir, send, writeLog, readHistory, addHistory
     const photos = Array.isArray(input?.photos) ? input.photos : []
     if (!photos.every(cleanPicture)) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
     if ((photos.length || input?.clip) && input?.consent !== true) throw new Error(tr('Confirm that the person in the photo agreed to appear.'))
-    const [ratio, size] = [String(input?.ratio ?? ''), String(input?.size ?? '')]
+    const [ratio, size, quality] = [String(input?.ratio ?? ''), String(input?.size ?? ''), String(input?.quality ?? '')]
     /** @type {import('./cloudhost.mjs').Asked} */
     const asked = { prompt, model: m.id, name: m.name, ratio, size }
     if (m.kind === 'video') {
       if (input?.clip && !m.clip) throw new Error(tr('This model does not take a video.'))
       if (m.needsImage && !photos.length) throw new Error(tr('This model needs a first frame: add a photo.'))
-      const body = videoBody(m, { prompt, ratio, size, seconds: Number(input?.seconds), clip: input?.clip ? readyClip(input.clip) : null, ...(m.first ? { first: photos[0] ?? null } : { pictures: photos }) })
+      const body = videoBody(m, { prompt, ratio, size, quality, seconds: Number(input?.seconds), clip: input?.clip ? readyClip(input.clip) : null, ...(m.first ? { first: photos[0] ?? null } : { pictures: photos }) })
       await cloud().video(String(run), body, { ...asked, seconds: body.duration })
       return []
     }
     const started = Date.now()
-    const got = await cloud().image(String(run), imageBody(m, { prompt, ratio, size, count: Number(input?.count), pictures: photos }), asked)
+    const got = await cloud().image(String(run), imageBody(m, { prompt, ratio, size, quality, count: Number(input?.count), pictures: photos }), asked)
     return forScreen(keepCloud(got.files, asked, got.cost, Math.round((Date.now() - started) / 1000)))
   })
 

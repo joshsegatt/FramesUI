@@ -25,9 +25,10 @@ const MAX_BYTES = 80 * 2 ** 20
 
 /**
  * price: em dólares. each: por imagem ou por segundo de vídeo, por resolução ("" vale para as outras); photo: por foto enviada; min: o
- * mínimo do pedido. null: cobrado pelo uso, sem conta antes.
- * @typedef {{ each: Record<string, number>, photo: number | null, min: number } | null} Price
- * @typedef {{ id: string, name: string, kind: 'image' | 'video', about: string, ratios: string[], sizes: string[], refs: number, count: number, durations: number[], first: boolean, needsImage: boolean, audio: boolean, clip?: boolean, price: Price }} CloudModel
+ * mínimo do pedido. Modelo com qualidade tem também a chave "high_1k". about: conta aproximada, não um teto. wide: quantas vezes o preço no 21:9 e no 9:21. null: cobrado pelo uso, sem
+ * conta antes.
+ * @typedef {{ each: Record<string, number>, photo: number | null, min: number, about?: boolean, wide?: number } | null} Price
+ * @typedef {{ id: string, name: string, kind: 'image' | 'video', about: string, ratios: string[], sizes: string[], qualities: string[], refs: number, count: number, durations: number[], first: boolean, needsImage: boolean, audio: boolean, clip?: boolean, price: Price }} CloudModel
  */
 
 /** @param {unknown} v @returns {string[]} */
@@ -41,7 +42,7 @@ export function imageModels(raw) {
     if (typeof m?.id !== 'string' || typeof m.name !== 'string' || OTHER_JOB.test(m.id)) return []
     const s = m.supported_parameters ?? {}
     if (!texts(m.architecture?.input_modalities).includes('text')) return []
-    return [{ id: m.id, name: m.name, kind: /** @type {const} */ ('image'), about: String(m.description ?? ''), ratios: texts(s.aspect_ratio?.values).filter(r => r !== 'auto'), sizes: texts(s.resolution?.values), refs: Math.min(MAX_REFS, Number(s.input_references?.max) || 0), count: Math.min(4, Number(s.n?.max) || 1), durations: [], first: false, needsImage: false, audio: false, price: null }]
+    return [{ id: m.id, name: m.name, kind: /** @type {const} */ ('image'), about: String(m.description ?? ''), ratios: texts(s.aspect_ratio?.values).filter(r => r !== 'auto'), sizes: texts(s.resolution?.values), qualities: texts(s.quality?.values).filter(q => q !== 'auto'), refs: Math.min(MAX_REFS, Number(s.input_references?.max) || 0), count: Math.min(4, Number(s.n?.max) || 1), durations: [], first: false, needsImage: false, audio: false, price: null }]
   })
 }
 /** @param {any} raw a resposta de /api/v1/videos/models @returns {CloudModel[]} */
@@ -54,51 +55,106 @@ export function videoModels(raw) {
     // A lista de vídeos diz o que entra em `input_modalities: [{ type }]`; a de imagens, em `architecture`.
     const takes = texts(Array.isArray(m.input_modalities) ? m.input_modalities.map((/** @type {any} */ x) => x?.type) : m.architecture?.input_modalities)
     const durations = (Array.isArray(m.supported_durations) ? m.supported_durations : []).filter((/** @type {unknown} */ d) => typeof d === 'number' && d > 0).sort((/** @type {number} */ a, /** @type {number} */ b) => a - b)
-    return [{ id: m.id, name: m.name, kind: /** @type {const} */ ('video'), about: String(m.description ?? ''), ratios: texts(m.supported_aspect_ratios), sizes: texts(m.supported_resolutions), refs: first || !takes.includes('image') ? 0 : MAX_VIDEO_REFS, count: 1, durations, first, needsImage: needs.includes('image'), audio: m.generate_audio === true, clip: TAKES_CLIP.test(m.id) && takes.includes('video') && texts(m.supported_tasks).includes('generate'), price: videoPrice(m.pricing_skus, m.generate_audio === true) }]
+    return [{ id: m.id, name: m.name, kind: /** @type {const} */ ('video'), about: String(m.description ?? ''), ratios: texts(m.supported_aspect_ratios), sizes: texts(m.supported_resolutions), qualities: texts(m.supported_qualities), refs: first || !takes.includes('image') ? 0 : MAX_VIDEO_REFS, count: 1, durations, first, needsImage: needs.includes('image'), audio: m.generate_audio === true, clip: TAKES_CLIP.test(m.id) && takes.includes('video') && texts(m.supported_tasks).includes('generate'), price: videoPrice(m.pricing_skus, m.generate_audio === true, texts(m.supported_resolutions)) }]
   })
 }
 
 /**
- * Preço por segundo, das linhas que cobram o segundo pronto. As que cobram por token ou por pixel ficam sem conta antes.
- * @param {Record<string, string> | null | undefined} skus @param {boolean} audio @returns {Price}
+ * Os Seedance cobram por token, e a conta é a do fabricante: largura x altura x 24 quadros por segundo / 1024. Pixels de cada tamanho, com
+ * 2% de folga: a largura exata muda um pouco com o formato.
+ * @type {Record<string, number>}
  */
-export function videoPrice(skus, audio) {
+const PIXELS = { '480p': 864 * 496, '720p': 1280 * 720, '1080p': 1920 * 1088, '4k': 3840 * 2160 }
+/** O 21:9 e o 9:21 deles têm até 31% mais pixels (1680x720, 2520x1080). */
+const WIDE = 1.32
+const tokensPerSecond = (/** @type {string} */ size) => (PIXELS[size] * 24 * 1.02) / 1024
+
+/** Uma linha do preço, na chave do tamanho e, quando há, na da qualidade com o tamanho. O tamanho sozinho fica com a mais cara. @param {Record<string, number>} each @param {string} size @param {string | undefined} quality @param {number} usd */
+function put(each, size, quality, usd) {
+  each[size] = Math.max(each[size] ?? 0, usd)
+  if (quality) each[`${quality.toLowerCase()}_${size}`] = Math.max(each[`${quality.toLowerCase()}_${size}`] ?? 0, usd)
+}
+
+/**
+ * Preço por segundo: das linhas que cobram o segundo pronto ou, sem elas, das que cobram por token (os Seedance).
+ * @param {Record<string, string> | null | undefined} skus @param {boolean} audio @param {string[]} [sizes] @returns {Price}
+ */
+export function videoPrice(skus, audio, sizes = []) {
   /** @type {Record<string, number>} */
   const each = {}
   for (const [key, value] of Object.entries(skus ?? {})) {
-    const m = /^(?:(cents)_per_(?:video_)?(?:output_second|second_output)|duration_seconds|video_output_seconds)(_with_audio|_without_audio)?(?:_(high))?(?:_(\d+[pk]))?$/i.exec(key)
+    const m = /^(?:(cents)_per_(?:video_)?(?:output_second|second_output)|duration_seconds|video_output_seconds)(_with_audio|_without_audio)?(?:_(low|high))?(?:_(\d+[pk]))?$/i.exec(key)
     const usd = Number(value) / (m?.[1] ? 100 : 1)
     if (!m || !Number.isFinite(usd) || usd < 0) continue
     if (m[2] && (m[2] === '_with_audio') !== audio) continue
-    // A mesma resolução pode ter duas linhas (a "_high"): vale a mais cara, porque o preço na tela é um teto.
-    const size = (m[4] ?? '').toLowerCase()
-    each[size] = Math.max(each[size] ?? 0, usd)
+    put(each, (m[4] ?? '').toLowerCase(), m[3], usd)
   }
+  const token = Number(skus?.[audio ? 'video_tokens' : 'video_tokens_without_audio'] ?? skus?.video_tokens)
+  const known = sizes.map(s => s.toLowerCase())
+  const byToken = !Object.keys(each).length && token > 0 && known.length > 0 && known.every(s => PIXELS[s])
+  if (byToken) for (const s of known) each[s] = (Number(skus?.[`video_tokens_${s}`]) || token) * tokensPerSecond(s)
   const cents = (/** @type {string} */ k) => Math.max(0, Number(skus?.[k]) || 0) / 100
-  return Object.keys(each).length ? { each, photo: cents('cents_per_image_input'), min: cents('minimum_cents_per_generation') } : null
+  return Object.keys(each).length ? { each, photo: cents('cents_per_image_input'), min: cents('minimum_cents_per_generation'), ...(byToken ? { wide: WIDE } : {}) } : null
 }
 /**
- * Preço por imagem, das ofertas de um modelo: o maior entre os fornecedores e as qualidades ("low_1k", "high_1k"), porque não dá para
- * saber qual vai atender. É um teto: o cobrado vem na resposta. @param {any} raw @returns {Price}
+ * Quantos tokens cada imagem do Google gasta, tirados do preço por imagem que ele publica (lido em 2026-12-29). OpenAI, Microsoft, MiniMax e
+ * Tencent não publicam esse número: ali a tela mostra quanto custou a última.
+ * @type {Record<string, Record<string, number>>}
  */
-export function imagePrice(raw) {
+const IMAGE_TOKENS = {
+  'google/gemini-nano-banana-3': { '1k': 1120, '2k': 1680, '4k': 3780, '8k': 11340 },
+  'google/gemini-nano-banana-2.1': { '1k': 1120, '2k': 1680, '4k': 3780 },
+  'google/gemini-3.1-flash-image': { 512: 750, '1k': 1120, '2k': 1680, '4k': 2520 },
+  'google/gemini-3.1-flash-lite-image': { '1k': 1120 },
+  'google/gemini-3-pro-image': { '1k': 1120, '2k': 1120, '4k': 2000 },
+  'google/gemini-2.5-flash-image': { '': 1290 },
+}
+/** Os FLUX.2 cobram por megapixel e não deixam escolher o tamanho: saem com 1 a 1,9 megapixel, conforme o formato. */
+const MOST_MEGAPIXELS = 2
+
+/**
+ * Preço por imagem, das ofertas de um modelo: o maior entre os fornecedores e as qualidades ("low_1k", "high_1k"), porque não dá para
+ * saber qual vai atender. É um teto: o cobrado vem na resposta. Por token, só com a conta do fabricante, e aí é aproximado (ele também
+ * cobra o que o modelo pensa). @param {any} raw @param {string} [id] @returns {Price}
+ */
+export function imagePrice(raw, id = '') {
   /** @type {Record<string, number>} */
   const each = {}
+  /** Só as linhas sem qualidade: valem para qualquer uma. @type {Record<string, number>} */
+  const plain = {}
   /** null: a foto é cobrada por token ou por tamanho, e a conta com foto não dá para fazer antes. @type {number | null} */
   let photo = 0
+  let about = false
   for (const e of Array.isArray(raw?.endpoints) ? raw.endpoints : []) {
     const all = Array.isArray(e?.pricing) ? e.pricing : []
     const out = all.filter((/** @type {any} */ p) => p?.billable === 'output_image')
-    if (!out.length || out.some((/** @type {any} */ p) => p.unit !== 'image' || typeof p.cost_usd !== 'number')) return null
+    if (!out.length || out.some((/** @type {any} */ p) => typeof p.cost_usd !== 'number')) return null
+    if (out.every((/** @type {any} */ p) => p.unit === 'token') && IMAGE_TOKENS[id]) {
+      for (const [size, tokens] of Object.entries(IMAGE_TOKENS[id])) for (const p of out) put(each, size, undefined, p.cost_usd * tokens)
+      about = true
+      photo = null
+      continue
+    }
+    if (out.some((/** @type {any} */ p) => p.unit === 'megapixel')) {
+      if (out.some((/** @type {any} */ p) => p.variant || (p.unit !== 'image' && p.unit !== 'megapixel'))) return null
+      put(each, '', undefined, out.reduce((/** @type {number} */ sum, /** @type {any} */ p) => sum + p.cost_usd * (p.unit === 'megapixel' ? MOST_MEGAPIXELS : 1), 0))
+      photo = null
+      continue
+    }
+    if (out.some((/** @type {any} */ p) => p.unit !== 'image')) return null
     for (const p of out) {
-      const size = /(?:^|_)(\d+(?:\.\d+)?k|\d{3})$/i.exec(String(p.variant ?? ''))?.[1].toLowerCase() ?? ''
-      each[size] = Math.max(each[size] ?? 0, p.cost_usd)
+      const [, quality, size = ''] = /^(?:(low|medium|high|xhigh|max)(?:_|$))?(?:.*?(\d+(?:\.\d+)?k|\d{3}))?$/i.exec(String(p.variant ?? '')) ?? []
+      put(each, size.toLowerCase(), quality, p.cost_usd)
+      if (!quality) put(plain, size.toLowerCase(), undefined, p.cost_usd)
     }
     for (const p of all) if (/^input_(image|reference)$/.test(p?.billable) && p.cost_usd > 0 && photo !== null) photo = p.unit === 'image' ? Math.max(photo, p.cost_usd) : null
   }
-  // Um fornecedor pode ter preço sem tamanho e outro por tamanho: o teto de cada tamanho conta os dois.
-  if ('' in each) for (const size of Object.keys(each)) each[size] = Math.max(each[size], each[''])
-  return Object.keys(each).length ? { each, photo, min: 0 } : null
+  // Um fornecedor pode ter preço sem tamanho ou sem qualidade e outro com: o teto de cada linha conta os dois.
+  for (const key of Object.keys(each)) {
+    const [size, quality] = key.split('_').reverse()
+    each[key] = Math.max(each[key], ...(quality ? [plain[size] ?? 0, plain[''] ?? 0, each[`${quality}_`] ?? 0] : [each[''] ?? 0]))
+  }
+  return Object.keys(each).length ? { each, photo, min: 0, ...(about ? { about } : {}) } : null
 }
 /** O pedido de ligar a conta (OAuth com PKCE): o verificador fica no app e só o resumo dele vai ao navegador. @param {string} base @param {string} back */
 export function connectRequest(base, back) {
@@ -170,7 +226,7 @@ export function cloudClient(base, key, fetcher = fetch) {
   return {
     images: () => json('/api/v1/images/models').then(imageModels),
     videos: () => json('/api/v1/videos/models').then(videoModels),
-    price: (/** @type {string} */ id) => json(`/api/v1/images/models/${id.split('/').map(encodeURIComponent).join('/')}/endpoints`).then(imagePrice),
+    price: (/** @type {string} */ id) => json(`/api/v1/images/models/${id.split('/').map(encodeURIComponent).join('/')}/endpoints`).then(raw => imagePrice(raw, id)),
     trade: async (/** @type {string} */ code, /** @type {string} */ verifier) => {
       const got = await json('/api/v1/auth/keys', { method: 'POST', body: { code, code_verifier: verifier, code_challenge_method: 'S256' } })
       if (!looksLikeKey(got.key)) throw new Error(tr('OpenRouter answered with something the app does not understand.'))
@@ -224,7 +280,7 @@ const picture = (/** @type {Uint8Array} */ jpg) => ({ type: 'image_url', image_u
 /** Só JPEG: a tela redesenha a foto antes, e assim local, câmera e fluxo gravados no arquivo não saem do PC. @param {unknown} v @returns {v is Uint8Array} */
 export const cleanPicture = v => v instanceof Uint8Array && v.length > 4 && v.length < 12 * 2 ** 20 && v[0] === 0xff && v[1] === 0xd8 && !Buffer.from(v.subarray(0, 4096)).includes('Exif')
 
-/** @param {CloudModel} m @param {{ prompt: string, ratio?: string, size?: string, count?: number, pictures?: Uint8Array[] }} p */
+/** @param {CloudModel} m @param {{ prompt: string, ratio?: string, size?: string, quality?: string, count?: number, pictures?: Uint8Array[] }} p */
 export function imageBody(m, p) {
   return {
     model: m.id,
@@ -232,12 +288,13 @@ export function imageBody(m, p) {
     response_format: /** @type {const} */ ('b64_json'),
     ...(p.ratio && m.ratios.includes(p.ratio) ? { aspect_ratio: p.ratio } : {}),
     ...(p.size && m.sizes.includes(p.size) ? { resolution: p.size } : {}),
+    ...(p.quality && m.qualities.includes(p.quality) ? { quality: p.quality } : {}),
     ...(m.count > 1 ? { n: Math.min(m.count, Math.max(1, Math.round(p.count ?? 1))) } : {}),
     ...(p.pictures?.length ? { input_references: p.pictures.slice(0, m.refs).map(picture) } : {}),
     provider,
   }
 }
-/** @param {CloudModel} m @param {{ prompt: string, ratio?: string, size?: string, seconds?: number, first?: Uint8Array | null, pictures?: Uint8Array[], clip?: Uint8Array | null }} p first: o primeiro quadro; clip: o vídeo de referência, já limpo (clip.mjs), no lugar dele; pictures: referências, só no modelo sem primeiro quadro */
+/** @param {CloudModel} m @param {{ prompt: string, ratio?: string, size?: string, quality?: string, seconds?: number, first?: Uint8Array | null, pictures?: Uint8Array[], clip?: Uint8Array | null }} p first: o primeiro quadro; clip: o vídeo de referência, já limpo (clip.mjs), no lugar dele; pictures: referências, só no modelo sem primeiro quadro */
 export function videoBody(m, p) {
   const clip = m.clip && p.clip ? p.clip : null
   const seconds = m.durations.includes(Number(p.seconds)) ? Number(p.seconds) : m.durations[0]
@@ -246,6 +303,7 @@ export function videoBody(m, p) {
     prompt: p.prompt,
     ...(p.ratio && m.ratios.includes(p.ratio) ? { aspect_ratio: p.ratio } : {}),
     ...(p.size && m.sizes.includes(p.size) ? { resolution: p.size } : {}),
+    ...(p.quality && m.qualities.includes(p.quality) ? { quality: p.quality } : {}),
     ...(seconds ? { duration: seconds } : {}),
     // Com som, porque o preço mostrado é o com som.
     ...(m.audio ? { generate_audio: true } : {}),
