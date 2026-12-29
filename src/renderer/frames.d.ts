@@ -289,6 +289,7 @@ export type FlowEvent = { run: string } & (
   | { type: 'stopped'; node: string }
   | { type: 'cached'; nodes: string[] }
   | { type: 'time'; node: string; ms: number }
+  | { type: 'preview'; node: string; src: string }
   | { type: 'progress'; done: number; total: number }
 )
 

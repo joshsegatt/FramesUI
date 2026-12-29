@@ -472,7 +472,14 @@
   "Say what to change; painting the place is optional": "描述要修改的内容；涂抹位置为可选",
   "Search by name, task or model": "按名称、任务或模型搜索",
   "Search by text or model": "按文字或模型搜索",
-  "Search node": "搜索节点",
+  "Preview of the image being generated": "正在生成的图像预览",
+  "Goes up by one on every run. Click to keep this one.": "每次运行加一。点击可固定此值。",
+  "Goes down by one on every run. Click to keep this one.": "每次运行减一。点击可固定此值。",
+  "Search in {0}": "在 {0} 中搜索",
+  "{0} options": {
+    "other": "{0} 个选项"
+  },
+  "Nothing with that name.": "没有这个名称的内容。",
   "Search templates": "搜索模板",
   "Search {0} nodes": "在 {0} 个节点中搜索",
   "Sections": "栏目",

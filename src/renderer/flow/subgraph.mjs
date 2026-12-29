@@ -128,22 +128,23 @@ export function unfold(nodes, edges, subs, depth = 0, only) {
     }
     const outer = (/** @type {Port | undefined} */ port) => port && edges.find(e => e.target === host.id && e.targetHandle === `i:${port.name}`)
     // Entrada sem ligação de fora: o valor que está no nó vence o de dentro.
-    /** @type {Map<string, { values: Record<string, unknown>, random: string[] }>} */
+    /** @type {Map<string, { values: Record<string, unknown>, random: string[], step: Record<string, 1 | -1> }>} */
     const given = new Map()
     for (const e of sub.edges) {
       const port = e.source === IN ? sub.inputs[slot(e.sourceHandle)] : undefined
       if (!port || outer(port)) continue
-      const to = given.get(e.target) ?? { values: {}, random: [] }
+      const to = given.get(e.target) ?? { values: {}, random: [], step: {} }
       const field = e.targetHandle.slice(2)
       if (host.values[port.name] !== undefined) to.values[field] = host.values[port.name]
       if (host.random?.includes(port.name)) to.random.push(field)
+      if (host.step?.[port.name]) to.step[field] = host.step[port.name]
       given.set(e.target, to)
     }
     const filled = sub.nodes.filter(n => !isEnd(n.id)).map(n => {
       const to = given.get(n.id)
       if (!to) return n
       const random = [...new Set([...(n.random ?? []), ...to.random])]
-      return { ...n, values: { ...n.values, ...to.values }, ...(random.length ? { random } : {}) }
+      return { ...n, values: { ...n.values, ...to.values }, ...(random.length ? { random, step: { ...n.step, ...to.step } } : {}) }
     })
     // A entrada sem nada ligado fora já virou valor: sem tirar a ligação dela, um subgrafo aqui dentro esperaria por ela e perderia o valor.
     const inner = unfold(filled, sub.edges.filter(e => e.source !== IN || outer(sub.inputs[slot(e.sourceHandle)])), subs, depth + 1)
@@ -195,9 +196,9 @@ export function copySubs(nodes, subs, newId) {
 /**
  * Seed nova em cada execução, também dentro dos subgrafos. Devolve o fluxo com elas, ou o mesmo se nada muda.
  * @param {Flow} flow @param {Catalog} catalog com os subgrafos (`withSubs`) @param {Set<string> | null} only ids já abertos ("12:7") que vão rodar
- * @param {boolean} [all] sem nenhum campo marcado, todas as seeds @param {() => number} [dice] @returns {Flow}
+ * @param {boolean} [all] sem nenhum campo marcado, todas as seeds @param {(() => number) | null} [dice] @param {number} [turn] como em `freshSeeds` @returns {Flow}
  */
-export function reseed(flow, catalog, only, all = false, dice = Math.random) {
+export function reseed(flow, catalog, only, all = false, dice = Math.random, turn = 0) {
   const byId = new Map(flow.subs.map(s => [s.id, s]))
   // Uma lista só, para "nenhum marcado" valer pelo fluxo todo: cada nó entra como "definição|id".
   const wanted = new Set()
@@ -211,7 +212,7 @@ export function reseed(flow, catalog, only, all = false, dice = Math.random) {
     }).some(Boolean)
   walk(flow, '', '')
   const list = [flow, ...flow.subs].flatMap(g => g.nodes.map(n => ({ ...n, id: `${'id' in g ? g.id : ''}|${n.id}` })))
-  const seeds = freshSeeds(list, catalog, wanted, dice, all)
+  const seeds = freshSeeds(list, catalog, wanted, dice, all, turn)
   if (!seeds.size) return flow
   const fill = (/** @type {FlowNode[]} */ nodes, /** @type {string} */ key) => nodes.map(n => (seeds.has(`${key}|${n.id}`) ? { ...n, values: { ...n.values, ...seeds.get(`${key}|${n.id}`) } } : n))
   return { ...flow, nodes: fill(flow.nodes, ''), subs: flow.subs.map(s => ({ ...s, nodes: fill(s.nodes, s.id) })) }

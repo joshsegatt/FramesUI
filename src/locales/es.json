@@ -472,7 +472,15 @@
   "Say what to change; painting the place is optional": "Di qué cambiar; pintar el lugar es opcional",
   "Search by name, task or model": "Buscar por nombre, tarea o modelo",
   "Search by text or model": "Buscar por texto o modelo",
-  "Search node": "Buscar nodo",
+  "Preview of the image being generated": "Vista previa de la imagen que se está generando",
+  "Goes up by one on every run. Click to keep this one.": "Sube uno en cada ejecución. Haz clic para mantener este.",
+  "Goes down by one on every run. Click to keep this one.": "Baja uno en cada ejecución. Haz clic para mantener este.",
+  "Search in {0}": "Buscar en {0}",
+  "{0} options": {
+    "one": "{0} opción",
+    "other": "{0} opciones"
+  },
+  "Nothing with that name.": "Nada con ese nombre.",
   "Search templates": "Buscar plantilla",
   "Search {0} nodes": "Buscar entre {0} nodos",
   "Sections": "Secciones",

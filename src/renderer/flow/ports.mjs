@@ -26,11 +26,12 @@ function change(flow, was, now, host, edge = e => [e]) {
   return { ...fix(flow), subs: flow.subs.map(s => fix(s === was ? now : s)) }
 }
 
-/** O nó com um campo a mais (ou a menos) entre os que sorteiam seed. @param {FlowNode} n @param {string} field @param {boolean} on @returns {FlowNode} */
-function dice(n, field, on) {
-  const { random = [], ...rest } = n
+/** O nó com um campo a mais (ou a menos) entre os que mudam a cada execução. @param {FlowNode} n @param {string} field @param {boolean} on @param {1 | -1} [by] anda de um em um, em vez de sortear @returns {FlowNode} */
+function dice(n, field, on, by) {
+  const { random = [], step: { [field]: _, ...others } = {}, ...rest } = n
   const next = [...random.filter(r => r !== field), ...(on ? [field] : [])]
-  return next.length ? { ...rest, random: next } : rest
+  const step = on && by ? { ...others, [field]: by } : others
+  return next.length ? { ...rest, random: next, ...(Object.keys(step).length ? { step } : {}) } : rest
 }
 
 /**
@@ -66,7 +67,7 @@ export function plug(flow, path, e, catalog, type) {
   const value = to?.widget ? node.values[field] : undefined
   const random = !!node.random?.includes(field)
   const nodes = random ? sub.nodes.map(n => (n === node ? dice(n, field, false) : n)) : sub.nodes
-  return change(flow, sub, { ...sub, inputs: [...ports, port], edges, nodes }, n => dice(value === undefined ? n : { ...n, values: { ...n.values, [name]: value } }, name, random))
+  return change(flow, sub, { ...sub, inputs: [...ports, port], edges, nodes }, n => dice(value === undefined ? n : { ...n, values: { ...n.values, [name]: value } }, name, random, node.step?.[field]))
 }
 
 /** O nome que aparece na porta; vazio volta ao dela. As ligações seguem o nome de dentro, que não muda. @param {Flow} flow @param {string[]} path @param {Side} side @param {number} k @param {string} label @returns {Flow} */
@@ -102,7 +103,7 @@ export function dropPort(flow, path, side, k) {
     const value = hosts[0].values[port.name]
     for (const e of sub.edges.filter(e => e.source === IN && slot(e.sourceHandle) === k && e.target !== OUT)) {
       const field = e.targetHandle.slice(2)
-      nodes = nodes.map(n => (n.id !== e.target ? n : dice(value === undefined ? n : { ...n, values: { ...n.values, [field]: value } }, field, !!n.random?.includes(field) || !!hosts[0].random?.includes(port.name))))
+      nodes = nodes.map(n => (n.id !== e.target ? n : dice(value === undefined ? n : { ...n, values: { ...n.values, [field]: value } }, field, !!n.random?.includes(field) || !!hosts[0].random?.includes(port.name), n.step?.[field] ?? hosts[0].step?.[port.name])))
     }
   }
   return change(

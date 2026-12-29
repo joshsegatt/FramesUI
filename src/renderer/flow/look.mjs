@@ -4,17 +4,20 @@
 
 /** @typedef {import('./graph.mjs').FlowNode} FlowNode */
 /** @typedef {import('./graph.mjs').Catalog} Catalog */
-/** @typedef {{ title?: string, color?: string, collapsed?: boolean, random?: string[] }} Look */
+/** @typedef {{ title?: string, color?: string, collapsed?: boolean, random?: string[], step?: Record<string, 1 | -1> }} Look */
+// random: os campos que mudam a cada execução. step: desses, os que andam de um em um em vez de sortear ("increment" e "decrement" no ComfyUI).
 
 /** Só os campos de forma válida: o arquivo pode ter vindo de qualquer lugar. @param {any} n @returns {Look} */
 export function lookOf(n) {
   const title = typeof n?.title === 'string' ? n.title.trim().slice(0, 60) : ''
   const random = Array.isArray(n?.random) ? n.random.filter((/** @type {unknown} */ r) => typeof r === 'string') : []
+  const step = Object.fromEntries(Object.entries(n?.step ?? {}).filter(([k, by]) => random.includes(k) && Math.abs(/** @type {number} */ (by)) === 1))
   return {
     ...(title ? { title } : {}),
     ...(typeof n?.color === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(n.color) ? { color: n.color } : {}),
     ...(n?.collapsed === true ? { collapsed: true } : {}),
     ...(random.length ? { random } : {}),
+    ...(Object.keys(step).length ? { step } : {}),
   }
 }
 
@@ -24,16 +27,22 @@ const seeds = inputs => inputs.flatMap(i => [...(i.widget?.control ? [i] : []), 
 /**
  * Seed nova nos campos marcados, antes de rodar: a que aparece no nó é a do resultado. Devolve só os nós que mudam.
  * @param {FlowNode[]} nodes @param {Catalog} catalog @param {Set<string> | null} only só os nós que vão rodar
- * @param {() => number} [dice] de 0 a 1 @param {boolean} [all] sem nenhum campo marcado, todas as seeds (rodar várias vezes) @returns {Map<string, Record<string, number>>}
+ * @param {(() => number) | null} [dice] de 0 a 1; null: só os que andam de um em um @param {boolean} [all] sem nenhum campo marcado, todas as seeds (rodar várias vezes)
+ * @param {number} [turn] quantos passos andam os que vão de um em um @returns {Map<string, Record<string, number>>}
  */
-export function freshSeeds(nodes, catalog, only, dice = Math.random, all = false) {
+export function freshSeeds(nodes, catalog, only, dice = Math.random, all = false, turn = 0) {
   const out = new Map()
   const every = all && !nodes.some(n => n.random?.length && (!only || only.has(n.id)))
   for (const n of nodes) {
     if ((!every && !n.random?.length) || (only && !only.has(n.id))) continue
-    const fields = seeds(catalog[n.type]?.inputs ?? []).filter(i => every || n.random?.includes(i.name))
-    // Até 2^32, como no resto do app: cabe em todo gerador do motor.
-    if (fields.length) out.set(n.id, Object.fromEntries(fields.map(i => [i.name, Math.floor(dice() * Math.min(i.widget?.max ?? Infinity, 2 ** 32 - 1))])))
+    const fields = seeds(catalog[n.type]?.inputs ?? []).filter(i => (n.step?.[i.name] ? turn : dice && (every || n.random?.includes(i.name))))
+    const next = (/** @type {import('./graph.mjs').InputDef} */ { name, widget }) => {
+      const by = n.step?.[name]
+      if (by) return Math.min(widget?.max ?? Infinity, Math.max(widget?.min ?? 0, Number(n.values[name] ?? widget?.default ?? 0) + by * turn))
+      // Até 2^32, como no resto do app: cabe em todo gerador do motor.
+      return Math.floor(/** @type {() => number} */ (dice)() * Math.min(widget?.max ?? Infinity, 2 ** 32 - 1))
+    }
+    if (fields.length) out.set(n.id, Object.fromEntries(fields.map(i => [i.name, next(i)])))
   }
   return out
 }
