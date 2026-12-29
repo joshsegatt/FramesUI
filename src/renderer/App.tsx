@@ -380,7 +380,7 @@ export function App() {
     takeRecipe() // o link que abriu o app
     window.api.updateState().then(u => u && setUpdate(u)).catch(() => {})
     start()
-    window.api.history().then(setHistory)
+    window.api.history().then(setHistory).catch(err => setAlarm(message(err))) // sem o aviso, o Histórico só apareceria vazio
     return () => off.forEach(fn => fn())
   }, [])
 

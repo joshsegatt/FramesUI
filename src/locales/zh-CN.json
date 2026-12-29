@@ -2481,5 +2481,6 @@
   "There are no model folders here. Choose the folder where the other program is installed, or its models folder.": "这里没有模型文件夹。请选择其他程序的安装文件夹，或它的模型文件夹。",
   "Wait for the generation to finish before changing these folders.": "请等生成完成后再更改这些文件夹。",
   "This is the FramesUI folder: its models are already here.": "这是 FramesUI 的文件夹：里面的模型已经在这里了。",
-  "The engine did not start with this change, so I went back to the previous one. {0}": "引擎在此更改后无法启动，因此已恢复到之前的状态。{0}"
+  "The engine did not start with this change, so I went back to the previous one. {0}": "引擎在此更改后无法启动，因此已恢复到之前的状态。{0}",
+  "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "无法读取历史记录：其他程序正在使用该文件。内容没有丢失。请关闭该程序，然后重新打开 FramesUI。"
 }
