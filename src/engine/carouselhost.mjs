@@ -64,7 +64,7 @@ export function carouselHost({ data, getWin, libraryRoot, readHistory, outputFil
   })
   action('frames:carousel-save', { name: 'carousel.save', description: 'Save a carousel document.', risk: 'create', ui: true, args: ['...'], input: obj({ doc: anyObject }, ['doc']) }, ({ doc }) => {
     const json = JSON.stringify({ ...doc, at: Date.now() })
-    if (!doc?.id || json.length > 200_000) throw new Error(tr('Invalid request.'))
+    if (!doc?.id || json.length > 2_000_000) throw new Error(tr('Invalid request.'))
     mkdirSync(carouselsDir, { recursive: true })
     writeWhole(carouselFile(doc.id), json)
   })

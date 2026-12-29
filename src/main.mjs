@@ -1010,7 +1010,7 @@ async function imageTemplate(name) {
 }
 
 // Modelos atuais da aba Imagem: tamanho do download, quantos arquivos faltam e se aceitam imagem de entrada.
-action('frames:image-models', { name: 'image.models', description: 'The current Image-tab models: download size, missing files, image input and license note.', risk: 'read', input: obj() }, async () => {
+action('frames:image-models', { name: 'image.models', description: 'The current Image-tab models: download size, missing files, image input, whether it follows a negative text, and license note.', risk: 'read', input: obj() }, async () => {
   const { vramGb, memory } = await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   const known = await knownNodes()
@@ -1023,8 +1023,10 @@ action('frames:image-models', { name: 'image.models', description: 'The current 
     if (!t) continue
     /** @type {ModelFile[]} */
     let files
+    let negative
     try {
       files = imageFiles(t, known)
+      negative = imagePrompt(readTemplate(name), known, probe).negative
     } catch {
       continue // este motor não monta mais o fluxo no modo simples: fica de fora
     }
@@ -1036,7 +1038,7 @@ action('frames:image-models', { name: 'image.models', description: 'The current 
     }
     const missing = files.filter(m => !have.get(m.directory)?.has(m.name)).length
     if (missing && OLD_IMAGE_TEMPLATES.includes(name)) continue
-    out.push({ name, title: t.model, size: REAL_SIZES[name] ?? asRuns(t).size, missing, img2img, guide: CONTROL_TEMPLATES.includes(name) && canGuide(known), note: LICENSE_NOTES[name] ?? null })
+    out.push({ name, title: t.model, size: REAL_SIZES[name] ?? asRuns(t).size, missing, img2img, negative, guide: CONTROL_TEMPLATES.includes(name) && canGuide(known), note: LICENSE_NOTES[name] ?? null })
   }
   return rightVersions(out, vramGb, memory.setting)
 })

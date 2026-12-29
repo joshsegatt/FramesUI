@@ -13,6 +13,7 @@ import { inputSrc } from './Gallery'
 import { newRun, type Run } from './queue'
 import type { CaptionLayer, CloudModel, Entry, FilmDoc, StudioKind } from './frames.d.ts'
 import { message } from './message'
+import { saveDoc } from './saving'
 
 export const newSeed = () => Math.floor(Math.random() * 2 ** 31)
 
@@ -42,7 +43,7 @@ export const patch = (id: string, fn: (d: FilmDoc) => FilmDoc) => {
   shelf.set(id, next)
   // Quem mostra um filme fechado (a conversa com o Cue) também precisa saber.
   listeners.forEach(l => l())
-  void window.api.filmSave({ doc: next }).catch(() => {})
+  void saveDoc(id, () => window.api.filmSave({ doc: docNow(id) ?? next }))
 }
 /** Do Início direto para a página de um studio; o filme que estava aberto fica na prateleira. */
 export const enterStudio = (studio: StudioKind) => {
@@ -91,7 +92,7 @@ subscribe(() => {
   const doc = work.doc
   // Grava o filme como ele está quando o timer dispara, não como estava 500 ms antes: fechado com uma etapa rodando, o resultado
   // que chegou nesse meio tempo já foi para o disco (patch) e a cópia velha o apagava.
-  saveTimer = setTimeout(() => void window.api.filmSave({ doc: docNow(doc.id) ?? doc }).catch(() => {}), 500)
+  saveTimer = setTimeout(() => void saveDoc(doc.id, () => window.api.filmSave({ doc: docNow(doc.id) ?? doc })), 500)
 })
 
 /** Vezes que o desenho do fim é tentado: ele não aparece parado no filme, então basta menos que o primeiro quadro. */
