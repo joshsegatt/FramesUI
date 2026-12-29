@@ -2,8 +2,7 @@
 // FramesUI Agent, o lado do app (src/engine/agent.mjs, src/renderer/AgentChat.tsx): as ações da tela do Agente (planejar, escolher,
 // conferir, rodar um passo, conversas salvas e o que ele lembra). Planejar e rodar só pela janela (ui: true): agentes de fora usam o
 // MCP. O processo principal (main.mjs) entrega aqui o que é dele: o motor, a fila, o histórico, os ajustes e o modelo de texto.
-import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { shell } from 'electron'
 import { inEnglish, tr } from '../i18n.mjs'
@@ -11,7 +10,8 @@ import { anyObject, bool, bytes, int, list, num, obj, oneOf, orNull, str } from 
 import { answerPrompt, answerSystem, EYES, looksForeign, makePlan, MAX_CHATS, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, needsAnswer, peekPlan, readAnswer, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './agent.mjs'
 import { EDIT_TEMPLATE } from './edit.mjs'
 import { filmAsk, filmSystem, PLAIN_START, readFilmStart } from './filmchat.mjs'
-import { pngSize, writeWhole } from './history.mjs'
+import { writeWhole } from './history.mjs'
+import { keepPhoto } from './ownhost.mjs'
 import { REF_KINDS } from './reference.mjs'
 import { findPrompt, PICK_MODEL, pickPrompt as objectPrompt } from './select.mjs'
 import { isWikiUrl, lookup } from './wiki.mjs'
@@ -53,21 +53,7 @@ export function agentHost(deps) {
   action(
     'frames:agent-photo',
     { name: 'agent.photo', description: 'Add a photo from this computer (PNG) to the history, for the agent to work on.', risk: 'create', ui: true, args: ['...'], input: obj({ name: str(300), image: bytes }, ['name', 'image']) },
-    ({ name, image }) => {
-      const png = Buffer.from(image)
-      const isPng = png.length > 33 && png.length <= 150 * 1024 * 1024 && png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-      const [width, height] = isPng ? pngSize(png) : [0, 0]
-      if (!(width > 0 && height > 0 && width * height <= MAX_PIXELS)) throw new Error(tr('I could not open this image. Use PNG, JPG or WEBP.'))
-      const file = `Frames_photo_${createHash('sha256').update(png).digest('hex').slice(0, 16)}.png`
-      const before = keptEntry(file)
-      if (before) return before
-      writeFileSync(outputFile(file), png)
-      const title = path.basename(String(name)).replace(/\.[a-z0-9]{1,5}$/i, '').slice(0, 200).trim() || tr('Photo')
-      /** @type {Entry} */
-      const entry = { file, prompt: title, tool: 'photo', seed: 0, steps: 0, cfg: 0, model: '', width, height, seconds: 0, at: Date.now() }
-      addHistory([entry])
-      return entry
-    },
+    ({ name, image }) => keepPhoto({ readHistory, addHistory, outputFile }, name, image, MAX_PIXELS),
   )
   // Conversas do Agente e o que ele lembra, no disco (<FRAMES_HOME>/data/frames-agent.json): fechar o app não apaga a conversa, e a
   // lista "Lembrar" (preferências que a pessoa pediu, como "posts em 4:5") vale para as próximas. Até MAX_CHATS conversas.

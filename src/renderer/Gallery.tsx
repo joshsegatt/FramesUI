@@ -26,7 +26,7 @@ export const facts = (e: Entry) =>
     e.tool === 'relight' && (e.light?.name ? tr('light: {0}', lightLabel(e.light.name)) : tr('new light')),
     e.tool === 'speak' && tr('talking photo'),
     e.tool === 'cloud' && tr('paid model'),
-    e.tool === 'photo' && tr('your photo'),
+    e.tool === 'photo' && (e.kind === 'video' ? tr('your video') : tr('your photo')),
     e.tool === 'extend' && tr('extended'),
     e.tool === 'frame' && tr('last frame of the video'),
     e.width > 0 && `${e.width}×${e.height}`,

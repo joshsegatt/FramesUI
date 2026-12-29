@@ -45,7 +45,8 @@ function Piece({ name, entry }: { name: string; entry: Entry }) {
 export function HowMade({ history, files }: { history: Entry[]; files: { name: string; file: string | null | undefined }[] }) {
   const found = files.flatMap(f => {
     const entry = f.file ? history.find(e => e.file === f.file) : undefined
-    return entry ? [{ name: f.name, entry }] : []
+    // O que é da pessoa não foi feito por modelo nenhum.
+    return entry && entry.tool !== 'photo' ? [{ name: f.name, entry }] : []
   })
   if (!found.length) return null
   return (

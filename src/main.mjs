@@ -55,6 +55,7 @@ import { mcpHost } from './engine/mcphost.mjs'
 import { agentHost } from './engine/agenthost.mjs'
 import { slideHost } from './engine/slidehost.mjs'
 import { directorHost } from './engine/directorhost.mjs'
+import { ownHost } from './engine/ownhost.mjs'
 import { shootHost } from './engine/shoothost.mjs'
 import { soundHost } from './engine/soundhost.mjs'
 import { videoHost } from './engine/videohost.mjs'
@@ -2179,6 +2180,7 @@ slideHost({ getEngine: () => engine, boot, textBrain, agentBrain, askBrain, trac
 
 // O Studio: o roteiro e os desenhos (src/engine/directorhost.mjs); filmar e montar (src/engine/shoothost.mjs).
 const { filmsDir, filmFile, filmPlan, filmEntry, filmFormat } = directorHost({ data, inputDir, installed, boot, getEngine: () => engine, agentBrain, textBrain, askBrain, track, uploadImage, writeLog, readHistory, addHistory, outputFile, soundSource, requireKlein, seedOf, editFiles, framesNodesNow, engineNow, visionRam, action, createAction })
+ownHost({ inputDir, outputDir, maxPixels: MAX_PIXELS, boot, dropFile, framesNodesNow, engineNow, readHistory, addHistory, outputFile, action, createAction })
 shootHost({ inputDir, installed, boot, getEngine: () => engine, track, uploadImage, readHistory, addHistory, outputFile, soundSource, seedOf, editFiles, framesNodesNow, engineNow, knownNodes, readSettings, toolInfo, editInfo, readTemplate, loadTemplates, templatesDir, swapsNow, cloud, filmShot, toEnglish, filmPlan, filmEntry, filmFormat, action, createAction })
 
 // A aba Vídeo, Estender, GIF e o último quadro (src/engine/videohost.mjs).

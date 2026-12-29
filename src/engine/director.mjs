@@ -18,6 +18,8 @@ import { ANGLE_KEYS, ANGLES, EYE_FEELS, FEEL_KEYS, FEELS, isFeel, readSet, setTe
 import { isFx } from './montage.mjs'
 import { addsPeople, cleanNeeds, coversMouth, goesLeft, isGoer, needsText } from './sense.mjs'
 import { cleanThing, shows, thingText } from './things.mjs'
+import { isOwn } from './own.mjs'
+import { withTrim } from './trim.mjs'
 import { VIDEO_SIZES } from './video.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
@@ -509,7 +511,7 @@ export function keepSaved(plan, saved) {
 // Mexer no filme pela mesa do Studio. O que foi feito de cada plano (quadro, conferência, vídeo) anda junto com ele; o que deixou de
 // valer sai: o plano que continua o anterior começa no último quadro dele, então trocar o vizinho, o corte ou o plano de antes
 // apaga o quadro e o vídeo do que continua. O filme montado sai a cada mudança.
-/** @typedef {{ plan: { studio?: string, shots: { place: string, seconds: number, sings?: boolean, after: 'cut' | 'continue' }[] }, frames: (string | null)[], odd: (string | null)[], clips: (string | null)[], strayed?: (string | null)[], orders?: (string | null)[], marks?: Marks, film?: string }} Cut */
+/** @typedef {{ plan: { studio?: string, shots: { place: string, seconds: number, sings?: boolean, after: 'cut' | 'continue' }[] }, frames: (string | null)[], odd: (string | null)[], clips: (string | null)[], strayed?: (string | null)[], orders?: (string | null)[], marks?: Marks, own?: Record<string, number>, film?: string }} Cut */
 
 /**
  * O plano `i` continua de um vídeo que saiu do lugar: ele ganha quadro novo das folhas, e não o último quadro
@@ -600,11 +602,12 @@ function endSize(shot) {
  * planos não mexe aqui, e o resultado novo começa sem marca nenhuma. 'no' e 'old' são refeitos na etapa seguinte.
  * @typedef {Record<string, 'ok' | 'no' | 'old'>} Marks
  */
-/** @typedef {{ frames: (string | null)[], clips: (string | null)[], marks?: Marks }} Marked */
-/** @param {Marked} doc @param {(string | null)[]} files @param {'ok' | 'no' | 'old' | null} to @returns {Marks} */
+/** @typedef {{ frames: (string | null)[], clips: (string | null)[], marks?: Marks, own?: Record<string, number> }} Marked */
+/** O que é da pessoa nunca fica velho: nenhuma folha o fez. @param {Marked} doc @param {(string | null)[]} files @param {'ok' | 'no' | 'old' | null} to @returns {Marks} */
 const marking = (doc, files, to) => {
   const next = { ...doc.marks }
-  for (const f of files) if (f && to) next[f] = to
+  for (const f of files) if (f && to === 'old' && isOwn(doc, f)) continue
+    else if (f && to) next[f] = to
     else if (f) delete next[f]
   return next
 }
@@ -751,15 +754,17 @@ export const tidyAfter = shots => shots.map((s, k, all) => (s.after === 'continu
 
 /** @template {Cut} D @param {D} doc @param {number[]} order o índice antigo de cada plano, na ordem nova @param {Set<number>} [stale] planos novos sem o que foi feito @param {{ seconds: number }[]} [was] os planos de antes da mudança */
 const rebuild = (doc, order, stale = new Set(), was = doc.plan.shots) => {
-  const pick = (/** @type {(string | null)[]} */ list) => order.map((k, i) => (k < 0 || stale.has(i) ? null : (list[k] ?? null)))
-  const shots = tidyAfter(order.map(k => doc.plan.shots[k < 0 ? -k - 1 : k]))
+  // O que é da pessoa fica, mesmo com o plano mudado; só sai quando ela mesma manda o plano continuar do anterior.
+  const pick = (/** @type {(string | null)[]} */ list) => order.map((k, i) => (k < 0 || (stale.has(i) && (!isOwn(doc, list[k]) || shots[i - 1]?.after === 'continue')) ? null : (list[k] ?? null)))
+  const moved = (/** @type {number} */ i) => i > 0 && order[i - 1] !== order[i] - 1
+  const shots = tidyAfter(order.map(k => doc.plan.shots[k < 0 ? -k - 1 : k])).map((s, i) => (s.after === 'continue' && moved(i + 1) && isOwn(doc, doc.frames[order[i + 1]]) ? { ...s, after: /** @type {const} */ ('cut') } : s))
   // Continua de outro vizinho que o de antes: o quadro dele era o último do vídeo de outro plano.
-  shots.forEach((_, i) => i > 0 && shots[i - 1].after === 'continue' && order[i - 1] !== order[i] - 1 && stale.add(i))
+  shots.forEach((_, i) => i > 0 && shots[i - 1].after === 'continue' && moved(i) && stale.add(i))
   const clips = pick(doc.clips)
   // Clipe: quem canta mudou de lugar na música (a ordem ou a duração de um plano de antes), e a boca não bate mais com o trecho.
   if (doc.plan.studio === 'clip')
     shots.forEach((s, i) => {
-      if (s.sings && order[i] >= 0 && songAt(shots, i) !== songAt(was, order[i])) clips[i] = null
+      if (s.sings && order[i] >= 0 && !isOwn(doc, clips[i]) && songAt(shots, i) !== songAt(was, order[i])) clips[i] = null
     })
   return { ...doc, plan: { ...doc.plan, shots }, frames: pick(doc.frames), odd: pick(doc.odd), clips, ...(doc.strayed ? { strayed: pick(doc.strayed) } : {}), ...(doc.orders ? { orders: pick(doc.orders) } : {}), film: undefined }
 }
@@ -821,6 +826,25 @@ export function editShot(doc, i, change) {
   return done
 }
 
+/**
+ * Põe uma foto da pessoa como o primeiro quadro do plano, ou um vídeo dela como o plano (own.mjs). O que havia fica guardado como versão.
+ * O vídeo mais longo que o plano começa cortado no tempo do roteiro, e as pontas são da pessoa.
+ * @template {Cut & { takes?: Take[][], trims?: Record<string, [number, number]> }} D @param {D} doc @param {number} i @param {{ frame: string, clip?: string, seconds?: number }} media @returns {D}
+ */
+export function withOwn(doc, i, { frame, clip, seconds = 0 }) {
+  const shots = doc.plan.shots.map((s, k) => (k === i - 1 && s.after === 'continue' ? { ...s, after: /** @type {const} */ ('cut') } : s))
+  const next = withTake(keepVersion({ ...doc, plan: { ...doc.plan, shots } }, i), i, { file: frame, odd: null })
+  const put = { ...next, own: { ...doc.own, [frame]: 0, ...(clip ? { [clip]: seconds } : {}) }, clips: next.clips.map((c, k) => (k === i ? (clip ?? null) : c)), film: undefined }
+  const asked = doc.plan.shots[i].seconds
+  return clip && seconds > asked + 0.04 ? withTrim(put, i, [0, asked]) : put
+}
+/** Tira do plano o que é da pessoa: o modelo faz o quadro e o vídeo de novo. @template {Cut} D @param {D} doc @param {number} i @returns {D} */
+export function dropOwn(doc, i) {
+  const next = keepVersion(doc, i)
+  const none = (/** @type {(string | null)[]} */ list) => list.map((x, k) => (k === i || (k === i + 1 && continues(doc.plan, k)) ? null : x))
+  return { ...next, frames: none(next.frames), odd: none(next.odd), clips: none(next.clips), film: undefined }
+}
+
 /** Muda um plano guardando a versão de agora, quando a mudança tira o quadro ou o vídeo dele. @template {Cut} D @param {D} doc @param {number} i @param {Partial<D['plan']['shots'][number]>} change @returns {D} */
 export function editKept(doc, i, change) {
   const next = editShot(doc, i, change)
@@ -831,14 +855,14 @@ export function editKept(doc, i, change) {
  * Troca a música do filme (null: sem trilha). No Clipe, os planos em que alguém canta são filmados de novo; nos outros, só a montagem.
  * @template {Cut} D @param {D} doc @param {any} song @returns {D}
  */
-export const withSong = (doc, song) => ({ ...doc, song, clips: doc.plan.studio === 'clip' ? doc.clips.map((c, i) => (doc.plan.shots[i].sings ? null : c)) : doc.clips, film: undefined })
+export const withSong = (doc, song) => ({ ...doc, song, clips: doc.plan.studio === 'clip' ? doc.clips.map((c, i) => (doc.plan.shots[i].sings && !isOwn(doc, c) ? null : c)) : doc.clips, film: undefined })
 
 /**
  * Troca a foto do produto, ou a descrição dela, no Anúncio: os planos em que ele aparece são feitos de novo.
  * @template {Cut & { product?: string }} D @param {D} doc @param {{ file?: string, look?: string }} to @returns {D}
  */
 export function withProduct(doc, to) {
-  const gone = (/** @type {(string | null)[]} */ list) => list.map((x, i) => (/** @type {any} */ (doc.plan.shots[i]).product || (i > 0 && doc.plan.shots[i - 1].after === 'continue' && /** @type {any} */ (doc.plan.shots[i - 1]).product) ? null : x))
+  const gone = (/** @type {(string | null)[]} */ list) => list.map((x, i) => (!isOwn(doc, x) && (/** @type {any} */ (doc.plan.shots[i]).product || (i > 0 && doc.plan.shots[i - 1].after === 'continue' && /** @type {any} */ (doc.plan.shots[i - 1]).product)) ? null : x))
   return { ...doc, ...(to.file ? { product: to.file } : {}), plan: { ...doc.plan, ...(to.look !== undefined ? { product: to.look } : {}) }, frames: gone(doc.frames), odd: gone(doc.odd), clips: gone(doc.clips), film: undefined }
 }
 
@@ -863,12 +887,14 @@ export const LOOK_KEYS = /** @type {LookKey[]} */ (Object.keys(LOOKS))
 export const looksFor = kind => (kind === 'anime' || kind === 'ad' ? STUDIO_LOOKS[kind] : LOOKS)
 
 /**
- * O filme sem o que foi feito: quadros, vídeos, montagem e as versões guardadas, que são do visual de antes. keep: as folhas que ficam.
+ * O filme sem o que foi feito: quadros, vídeos, montagem e as versões guardadas, que são do visual de antes. O que é da pessoa fica.
+ * keep: as folhas que ficam.
  * @template {Cut & { sheets: Record<string, string> }} D @param {D} doc @param {(id: string) => boolean} keep @returns {D}
  */
 function undone(doc, keep) {
   const none = () => /** @type {(string | null)[]} */ (Array(doc.plan.shots.length).fill(null))
-  return { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map(bare) }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => keep(id))), frames: none(), odd: none(), clips: none(), ...(doc.strayed ? { strayed: none() } : {}), ...(doc.orders ? { orders: none() } : {}), film: undefined }
+  const ours = (/** @type {(string | null)[]} */ list) => list.map(f => (isOwn(doc, f) ? f : null))
+  return { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map(bare) }, sheets: Object.fromEntries(Object.entries(doc.sheets).filter(([id]) => keep(id))), frames: ours(doc.frames), odd: none(), clips: ours(doc.clips), ...(doc.strayed ? { strayed: none() } : {}), ...(doc.orders ? { orders: none() } : {}), film: undefined }
 }
 
 /**

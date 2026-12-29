@@ -601,6 +601,28 @@
   opacity: 0.5;
   cursor: default;
 }
+.desk-own {
+  display: grid;
+  gap: 10px;
+}
+.desk-own p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.desk-own-view {
+  max-height: 240px;
+  justify-self: center;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+}
+.desk-own-view > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 /* O corte do plano: duas pontas na mesma barra, o que fica aceso entre elas. */
 .desk-trim-head {
   font-variant-numeric: tabular-nums;
