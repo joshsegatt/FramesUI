@@ -65,17 +65,6 @@ Some limits:
 - Some files are only for people signed in to the site. FramesUI says so and does not ask for your account: click **Open page**, download it in your browser and put it in the folder below.
 - A model with a new design may need a newer version of the engine to run.
 
-## Use the models of another program
-
-Already have models in ComfyUI, Forge, AUTOMATIC1111 or another program on this computer? You do not need to download or copy them.
-
-1. At the bottom of the **Models** page, find **Models from another program** and click **Choose folder**.
-2. Choose the folder where that program is installed, or its models folder.
-
-The engine restarts and the models show up in the lists, marked as coming from another installation. FramesUI reads them where they are and never changes or deletes them. **Stop using** takes the folder out of the list and leaves the files alone.
-
-A model kept in a folder inside the usual one works in the node editor, but a ready workflow may still ask to download it: it looks for the file directly in the folder of its type.
-
 ## Add a file you already have
 
 Put it in the folder of its type, inside `data\models`:

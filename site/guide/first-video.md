@@ -4,7 +4,7 @@ description: Generate your first video in FramesUI, from text or from an image, 
 
 # Your first video
 
-Open the **Video** tab, describe the scene and the movement, and click **Generate video**. A video takes minutes instead of seconds, so start small.
+Open the **Video** tab, describe the scene and the movement, and click **Generate**. A video takes minutes instead of seconds, so start small.
 
 ![The Video tab with a generated video](/media/en/video.jpg)
 
