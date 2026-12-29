@@ -420,7 +420,11 @@ try {
     await broken('refeita menor')
     await shot('smoke-refeita-menor')
     // Sem o modelo de vídeo: a tela de baixar diz antes se ele cabe na placa.
-    await js(`document.querySelector('.top [data-icon=video]').closest('button').click()`)
+    const [weights] = readdirSync(path.join(home, 'data', 'models', 'diffusion_models')).filter(f => /wan2\.2_ti2v_5B/i.test(f))
+    rmSync(path.join(home, 'data', 'models', 'diffusion_models', weights))
+    await cdp('Page.reload')
+    await waitFor('a janela de volta', `!!document.querySelector('.foot .ready')`, 60)
+    await js(`document.querySelectorAll('.top [role=tab]')[1].click()`)
     await waitFor('a tela de baixar o vídeo com o aviso da placa', `document.querySelectorAll('.notice p').length >= 2 && !!document.querySelector('.notice .btn.primary')`, 15)
     await broken('baixar o vídeo')
     await shot('smoke-baixar-video')
