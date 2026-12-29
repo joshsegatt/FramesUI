@@ -51,6 +51,8 @@ import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { CAROUSEL_VIDEO } from './engine/carousel.mjs'
 import { changePrompt, changeSystem, readChange } from './engine/filmchange.mjs'
 import { filmHost } from './engine/filmhost.mjs'
+import { showsFace } from './engine/person.mjs'
+import { personHost } from './engine/personhost.mjs'
 import { checkSensePrompt, checkSenseSystem, readSense, readSenseCheck, sensePrompt, senseSystem } from './engine/sense.mjs'
 import { asEpisode, episodeText, membersOf, readPast, retold } from './engine/series.mjs'
 import { findThing } from './engine/things.mjs'
@@ -2447,6 +2449,7 @@ async function finishFiles(plan) {
   const encoder = FINISH_ENCODERS.find(f => have.get('text_encoders')?.has(f))
   return model && encoder && have.get('vae')?.has(FINISH_VAE) ? { model, encoder } : null
 }
+const photoRef = personHost({ inputDir, boot, agentBrain, askBrain, track, uploadImage, writeLog, action })
 /** A foto do produto do Anúncio, já na pasta de entrada do motor. @param {unknown} name */
 function productPhoto(name) {
   const file = path.basename(String(name ?? ''))
@@ -2697,6 +2700,10 @@ createAction(
         refs.push({ image: `${e.file} [output]`, width: e.width, height: e.height, kind: /** @type {'style' | 'character'} */ (id === shot.place ? 'style' : 'character'), ...(crop ? { crop } : {}) })
       }
       const withSheets = shot.cast.some(id => sheets[id])
+      // A folha sozinha perdia o rosto da pessoa da foto no plano fechado: a cabeça entra logo depois dela, no lugar da imagem do lugar, que vai escrito.
+      const face = !last && withSheets && showsFace(plan, shot) ? plan.cast.find(c => c.id === shot.cast[0])?.photo : undefined
+      const head = face ? photoRef(face, true) : null
+      if (head?.crop) refs.splice(1, refs.length, head)
       // O produto vem antes do lugar: com dois personagens não sobra espaço (3 referências), e quem sai é o lugar, que vai escrito.
       const photo = shot.product && input?.product ? productPhoto(input.product) : null
       if (photo) refs.splice(refs.filter(r => r.kind === 'character').length, 0, { ...photo, kind: /** @type {'product'} */ ('product') })
@@ -2711,7 +2718,8 @@ createAction(
       const isCast = plan.cast.includes(/** @type {any} */ (member))
       prompt = isCast ? castText(/** @type {any} */ (member), plan.look, plan.studio) : placeText(/** @type {any} */ (member), plan.look, plan.set)
       ;[width, height] = isCast ? SHEET_SIZE : [w, h]
-      graph = stillPrompt({ text: prompt, encoder: (await editFiles()).encoder, seed, width, height, refs: [] })
+      const photo = isCast ? /** @type {import('./engine/director.mjs').Member} */ (member).photo : undefined
+      graph = stillPrompt({ text: prompt, encoder: (await editFiles()).encoder, seed, width, height, refs: photo ? [photoRef(photo)] : [] })
     }
     const { outputs, seconds } = await run(graph)
     const file = outputs.find(o => o.type === 'output' && !o.subfolder)

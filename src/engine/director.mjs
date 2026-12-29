@@ -26,8 +26,8 @@ import { VIDEO_SIZES } from './video.mjs'
  * @typedef {'wide' | 'medium' | 'close' | 'extreme_close' | 'over_shoulder'} ShotSize
  * @typedef {'static' | 'push_in' | 'pull_out' | 'pan_left' | 'pan_right' | 'tilt_up' | 'tilt_down' | 'tracking' | 'orbit' | 'handheld'} Camera
  * @typedef {'face' | 'skin' | 'eyes' | 'hair' | 'body' | 'hands' | 'outfit' | 'feet' | 'movement'} Trait
- * @typedef {{ id: string, name: string, look: string, traits?: Partial<Record<Trait, string>>, voice?: string }} Member um personagem ou um lugar: look
- *   (e a ficha do personagem, traits) em inglês
+ * @typedef {{ id: string, name: string, look: string, traits?: Partial<Record<Trait, string>>, voice?: string, photo?: string }} Member um personagem ou um lugar: look
+ *   (e a ficha do personagem, traits) em inglês; photo: a foto da pessoa que guia a folha (person.mjs)
  * after: "continue" faz o plano seguinte começar no último quadro deste (mesmo lugar, a ação segue); "cut" é um corte comum.
  * @typedef {{ seconds: number, size: ShotSize, camera: Camera, place: string, cast: string[], action: string, beat: string, after: 'cut' | 'continue', line?: { who: string, text: string } | null, product?: boolean, sings?: boolean, angle?: import('./set.mjs').Angle, feel?: Record<string, import('./set.mjs').Feel>, by?: string, fx?: import('./montage.mjs').Fx, end?: string, peak?: string, needs?: string[] }} Shot
  *   angle: de onde a câmera olha; feel: o que cada personagem sente, por id; by: o modelo da nuvem que filma (nenhum: a placa deste PC).
@@ -312,7 +312,7 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
     (Array.isArray(list) ? list : []).slice(0, max).map((/** @type {any} */ m, /** @type {number} */ i) => {
       // O id é do app: o que o modelo escreveu vale só para ligar os planos (c1, p2...), e o repetido vira o seguinte livre.
       const id = `${prefix}${i + 1}`
-      const member = { id, name: text(m?.name, 40) || id, look: text(m?.look, 400), said: text(m?.id, 20), traits: /** @type {Member['traits']} */ (undefined), voice: /** @type {string | undefined} */ (undefined) }
+      const member = { id, name: text(m?.name, 40) || id, look: text(m?.look, 400), said: text(m?.id, 20), traits: /** @type {Member['traits']} */ (undefined), voice: /** @type {string | undefined} */ (undefined), photo: /** @type {string | undefined} */ (undefined) }
       english(`${what} ${id}`, 'look', member.look)
       if (prefix === 'c') {
         /** @type {NonNullable<Member['traits']>} */
@@ -326,6 +326,7 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
         const voice = kind === 'drama' ? text(m?.voice, 160) : ''
         if (voice || (kind === 'drama' && seconds > 0)) english(`${what} ${id}`, 'voice', voice)
         if (voice) member.voice = voice
+        if (personPhoto(m?.photo)) member.photo = m.photo
       }
       return member
     })
@@ -451,13 +452,18 @@ export function readDirector(answer, { seconds, english: inEnglish = true, studi
     ? (kind === 'ad' ? [] : things).flatMap((/** @type {any} */ m) => [text(m?.name, 40), text(m?.look, 400).split(/\b(?:with|made|in|on|of|from|that|and)\b|[,;.]/i)[0]].map(n => cleanThing({ name: n.trim().split(/\s+/).at(-1), look: m?.look }))).find((/** @type {any} */ t) => t && shots.filter(s => shows(t, s.action)).length > 1)
     : cleanThing(raw?.thing)
   const genre = GENRES.includes(raw?.genre) ? raw.genre : 'drama'
-  const clean = (/** @type {Member[]} */ l) => l.map(({ id, name, look, traits, voice }) => ({ id, name, look, ...(traits ? { traits } : {}), ...(voice ? { voice } : {}) }))
+  const clean = (/** @type {Member[]} */ l) => l.map(({ id, name, look, traits, voice, photo }) => ({ id, name, look, ...(traits ? { traits } : {}), ...(voice ? { voice } : {}), ...(photo ? { photo } : {}) }))
   return { plan: { title: text(raw?.title, 80) || shots[0].beat, logline: text(raw?.logline, 300), genre, look, cast: clean(cast), places: clean(places), shots, ...(Object.keys(readSet(raw?.set)).length ? { set: readSet(raw.set) } : {}), ...(kind === 'cinema' ? {} : { studio: kind }), ...(kind === 'ad' && text(raw?.product, 400) ? { product: text(raw.product, 400) } : {}), ...(thing !== undefined ? { thing } : {}) } }
 }
 
 // Elementos: personagens e lugares salvos para usar em outros filmes (data/elements.json), com a folha já feita.
 export const MAX_ELEMENTS = 60
-/** @typedef {{ id: string, kind: 'cast' | 'places', name: string, look: string, traits?: Member['traits'], voice?: string, sheet?: string }} Element */
+/** @typedef {{ id: string, kind: 'cast' | 'places', name: string, look: string, traits?: Member['traits'], voice?: string, sheet?: string, photo?: string }} Element */
+
+/** Começo do nome das fotos de pessoa guardadas com a autorização de quem aparece nelas: só o app dá esse nome (personhost.mjs). */
+export const PERSON_PREFIX = 'frames_pessoa'
+/** É uma dessas fotos? @param {unknown} name */
+export const personPhoto = name => typeof name === 'string' && new RegExp(`^${PERSON_PREFIX}_[\\w-]+\\.(png|jpg|webp)$`).test(name)
 
 /**
  * Lê um elemento que a tela manda guardar: tipo, nome, descrição e ficha em texto curto, sem pedir letras na tela e seguro de
@@ -478,13 +484,13 @@ export function readElement(raw) {
   const id = text(m.id, 40).replace(/[^\w-]/g, '')
   const sheet = text(m.sheet, 200)
   const voice = kind === 'cast' ? text(m.voice, 160) : ''
-  return { element: { id, kind, name, look, ...(Object.keys(traits).length ? { traits } : {}), ...(voice ? { voice } : {}), ...(sheet ? { sheet } : {}) } }
+  return { element: { id, kind, name, look, ...(Object.keys(traits).length ? { traits } : {}), ...(voice ? { voice } : {}), ...(sheet ? { sheet } : {}), ...(kind === 'cast' && personPhoto(m.photo) ? { photo: m.photo } : {}) } }
 }
 
 /**
  * O roteiro com os elementos escolhidos travados: o personagem (ou lugar) de mesmo nome fica com a descrição e a ficha salvas, mesmo
  * que o modelo tenha reescrito alguma palavra; sem ficha salva, o personagem fica sem ficha. A voz salva vale no drama; sem ela, fica a
- * do roteiro. @param {FilmPlan} plan @param {Pick<Element, 'kind' | 'name' | 'look' | 'traits' | 'voice'>[]} saved
+ * do roteiro. @param {FilmPlan} plan @param {Pick<Element, 'kind' | 'name' | 'look' | 'traits' | 'voice' | 'photo'>[]} saved
  * @returns {FilmPlan}
  */
 export function keepSaved(plan, saved) {
@@ -495,7 +501,7 @@ export function keepSaved(plan, saved) {
     // A ficha é a salva, inteira: personagem salvo antes da ficha volta sem nenhuma, e não com a que o roteiro novo inventou (cabelo,
     // roupa e rosto que a folha salva não tem).
     const { traits: _, ...rest } = m
-    return { ...rest, look: e.look, ...(e.traits ? { traits: e.traits } : {}), ...(e.voice && plan.studio === 'drama' ? { voice: e.voice } : {}) }
+    return { ...rest, look: e.look, ...(e.traits ? { traits: e.traits } : {}), ...(e.voice && plan.studio === 'drama' ? { voice: e.voice } : {}), ...(e.photo ? { photo: e.photo } : {}) }
   }
   return { ...plan, cast: plan.cast.map(lock('cast')), places: plan.places.map(lock('places')) }
 }

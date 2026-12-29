@@ -5,6 +5,8 @@
 // com a fila e a confirmação na janela, é o main.mjs.
 // Sem a SDK oficial de propósito: o protocolo por stdio é pequeno e a parte que fala com agentes de fora é a mais sensível.
 
+import { PERSON_PREFIX } from './director.mjs'
+
 /** Versões do protocolo que este servidor fala; a mais nova primeiro. */
 export const MCP_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 
@@ -58,6 +60,18 @@ export const hints = formats => {
   }
 }
 
+/**
+ * Cita, em qualquer campo, a foto de uma pessoa guardada para um personagem? Ela é só do filme: um agente a pediria de volta quase igual, como
+ * imagem de entrada. Sem diferenciar maiúsculas, como o Windows, que também abre um arquivo pelo nome curto ("FRAMES~1.JPG"): longName diz de quem ele é.
+ * @param {unknown} v @param {(short: string) => string} longName @returns {boolean}
+ */
+const citesPerson = (v, longName) =>
+  typeof v === 'string'
+    ? [v, ...(v.match(/[^\\/\s"[\]]*~\d+(?:\.\w+)?/g) ?? []).map(longName)].some(s => s.toLowerCase().includes(`${PERSON_PREFIX}_`))
+    : !!v && typeof v === 'object' && !ArrayBuffer.isView(v) && Object.values(v).some(x => citesPerson(x, longName))
+/** O nome dessa foto também não volta ao agente: o pedido ao motor de uma folha o traz. @param {string} text */
+const hidePerson = text => text.replace(new RegExp(`${PERSON_PREFIX}_[\\w-]+(?:\\.\\w+)?`, 'gi'), 'photo of a person')
+
 // Caracteres que enganam quem lê: de controle e de formato (inverter a direção do texto, largura zero).
 const HIDDEN_CHARS = /[\p{Cc}\p{Cf}]/u
 /**
@@ -65,10 +79,12 @@ const HIDDEN_CHARS = /[\p{Cc}\p{Cf}]/u
  * espaços e "/../outro" mostra um arquivo e apaga outro (o cartão corta o texto, o caminho resolvido é outro).
  * Devolve o motivo da recusa, em inglês, ou null. file, imageName e again: só o nome do arquivo; name de modelo: o caminho
  * relativo do jeito que a lista de modelos mostra (subpasta sim, "." e ".." não).
- * @param {string} action @param {unknown} input @returns {string | null}
+ * @param {string} action @param {unknown} input @param {(short: string) => string} [longName] o nome inteiro de um nome curto do Windows
+ * @returns {string | null}
  */
-export function unsafeTarget(action, input) {
+export function unsafeTarget(action, input, longName = short => short) {
   if (!input || typeof input !== 'object') return null
+  if (citesPerson(input, longName)) return 'the photo of a person used in a film is not available to agents.'
   const fields = /** @type {Record<string, unknown>} */ (input)
   for (const key of ['link', 'pick']) if (typeof fields[key] === 'string' && HIDDEN_CHARS.test(/** @type {string} */ (fields[key]))) return `${key}: hidden or control characters are not allowed.`
   for (const key of ['name', 'file', 'imageName', 'again', 'id', 'folder']) {
@@ -274,14 +290,14 @@ export function createMcpServer({ defs, tips, extra = [], call, present, onCall,
         ? await own.run(args)
         : (present ?? ((/** @type {string} */ _, /** @type {unknown} */ r) => asText(r)))(action.name, await call(action.name, fromWire(action.input, args), callOpts(id, params?._meta)))
       onCall?.(name, 'ok', Date.now() - started)
-      return ok({ content, isError: false })
+      return ok({ content: content.map(c => (c.type === 'text' ? { ...c, text: hidePerson(c.text) } : c)), isError: false })
     } catch (err) {
       const e = /** @type {Error & { code?: string }} */ (err)
       const outcome = e.code === 'denied' ? 'denied' : e.code === 'invalid' ? 'invalid' : 'error'
       onCall?.(name, outcome, Date.now() - started, e.message)
       // Erro da ferramenta vai como resultado (o agente lê e pode corrigir), não como erro do protocolo.
       return ok({
-        content: [{ type: 'text', text: e.message || String(err) }],
+        content: [{ type: 'text', text: hidePerson(e.message || String(err)) }],
         isError: true,
       })
     } finally {

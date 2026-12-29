@@ -2365,5 +2365,19 @@
   "Episode {0}, after “{1}”": "第 {0} 集，接“{1}”",
   "Start a new story": "开始新故事",
   "Next episode": "下一集",
-  "The same characters, places and look, in a new script that starts where this one ends": "相同的角色、地点和画风，新剧本从本集结尾处开始"
+  "The same characters, places and look, in a new script that starts where this one ends": "相同的角色、地点和画风，新剧本从本集结尾处开始",
+  "Confirm that the person in the photo agreed to appear in the film.": "请确认照片中的人已同意出现在影片中。",
+  "Reading a photo needs a text model that sees images. Download one in Settings, Performance.": "读取照片需要能看图的文本模型。请在“设置”的“性能”中下载一个。",
+  "Use a photo with only one person.": "请使用只有一个人的照片。",
+  "No person was found in this photo.": "这张照片中没有找到人。",
+  "The photo could not be read. Try another one, with the face clearly visible.": "无法读取这张照片。请换一张脸部清晰可见的照片。",
+  "The photo of this character is no longer on this computer. Choose it again.": "此角色的照片已不在这台电脑上。请重新选择。",
+  "Photo of {0}": "{0} 的照片",
+  "The person in this photo agreed to appear in the film.": "照片中的人已同意出现在影片中。",
+  "Reading the photo…": "正在读取照片…",
+  "Use this photo": "使用这张照片",
+  "Use a photo": "使用照片",
+  "Remove the photo": "移除照片",
+  "The sheet is drawn from this photo. The photo stays on this computer; a shot filmed by a paid model sends the drawings made from it.": "角色设定图根据这张照片绘制。照片留在这台电脑上；由付费模型拍摄的镜头会发送根据它绘制的图片。",
+  "A photo makes this character look like a real person. The clothes stay the ones in the script.": "使用照片可让此角色看起来像真实的人。服装仍以剧本为准。"
 }

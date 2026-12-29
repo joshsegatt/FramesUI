@@ -893,6 +893,29 @@
 }
 
 /* A ficha do personagem no painel da mesa: os campos em duas colunas, roupa e jeito de andar na linha toda. */
+.desk-person {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.desk-person > div {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.desk-person img {
+  flex: none;
+  width: 72px;
+  height: 90px;
+  border-radius: var(--r-s);
+  object-fit: cover;
+}
+.desk-person p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
 .desk-traits {
   display: grid;
   grid-template-columns: 1fr 1fr;

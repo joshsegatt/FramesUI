@@ -2413,5 +2413,19 @@
   "Episode {0}, after “{1}”": "Épisode {0}, après « {1} »",
   "Start a new story": "Commencer une autre histoire",
   "Next episode": "Épisode suivant",
-  "The same characters, places and look, in a new script that starts where this one ends": "Les mêmes personnages, lieux et style, dans un nouveau scénario qui commence où celui-ci finit"
+  "The same characters, places and look, in a new script that starts where this one ends": "Les mêmes personnages, lieux et style, dans un nouveau scénario qui commence où celui-ci finit",
+  "Confirm that the person in the photo agreed to appear in the film.": "Confirmez que la personne sur la photo a accepté d’apparaître dans le film.",
+  "Reading a photo needs a text model that sees images. Download one in Settings, Performance.": "Lire une photo demande un modèle de texte qui voit les images. Téléchargez-en un dans Réglages, Performances.",
+  "Use a photo with only one person.": "Utilisez une photo avec une seule personne.",
+  "No person was found in this photo.": "Aucune personne n’a été trouvée sur cette photo.",
+  "The photo could not be read. Try another one, with the face clearly visible.": "La photo n’a pas pu être lue. Essayez-en une autre, avec le visage bien visible.",
+  "The photo of this character is no longer on this computer. Choose it again.": "La photo de ce personnage n’est plus sur cet ordinateur. Choisissez-la à nouveau.",
+  "Photo of {0}": "Photo de {0}",
+  "The person in this photo agreed to appear in the film.": "La personne sur cette photo a accepté d’apparaître dans le film.",
+  "Reading the photo…": "Lecture de la photo…",
+  "Use this photo": "Utiliser cette photo",
+  "Use a photo": "Utiliser une photo",
+  "Remove the photo": "Retirer la photo",
+  "The sheet is drawn from this photo. The photo stays on this computer; a shot filmed by a paid model sends the drawings made from it.": "La planche est dessinée à partir de cette photo. La photo reste sur cet ordinateur ; un plan filmé par un modèle payant envoie les dessins faits à partir d’elle.",
+  "A photo makes this character look like a real person. The clothes stay the ones in the script.": "Une photo donne à ce personnage l’apparence d’une personne réelle. Les vêtements restent ceux du scénario."
 }

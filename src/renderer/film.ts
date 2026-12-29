@@ -82,7 +82,7 @@ const FLAW_TEXT = {
   loose: msg('a weapon nobody is holding'),
 }
 export const setAt = <T,>(list: T[], i: number, v: T) => list.map((x, k) => (k === i ? v : x))
-const setMaking = (keys: string[], on: boolean) => setWork(w => ({ ...w, making: on ? new Set([...w.making, ...keys]) : new Set([...w.making].filter(k => !keys.includes(k))) }))
+export const setMaking = (keys: string[], on: boolean) => setWork(w => ({ ...w, making: on ? new Set([...w.making, ...keys]) : new Set([...w.making].filter(k => !keys.includes(k))) }))
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 subscribe(() => {
   if (!work.doc || !work.dirty) return

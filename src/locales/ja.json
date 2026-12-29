@@ -2365,5 +2365,19 @@
   "Episode {0}, after “{1}”": "第{0}話（「{1}」の続き）",
   "Start a new story": "新しい物語を始める",
   "Next episode": "次のエピソード",
-  "The same characters, places and look, in a new script that starts where this one ends": "同じ登場人物・場所・見た目で、この話の終わりから始まる新しい脚本"
+  "The same characters, places and look, in a new script that starts where this one ends": "同じ登場人物・場所・見た目で、この話の終わりから始まる新しい脚本",
+  "Confirm that the person in the photo agreed to appear in the film.": "写真の人物が映像への出演に同意していることを確認してください。",
+  "Reading a photo needs a text model that sees images. Download one in Settings, Performance.": "写真を読み取るには、画像を見られるテキストモデルが必要です。設定の「パフォーマンス」からダウンロードしてください。",
+  "Use a photo with only one person.": "1人だけが写っている写真を使ってください。",
+  "No person was found in this photo.": "この写真に人物が見つかりませんでした。",
+  "The photo could not be read. Try another one, with the face clearly visible.": "写真を読み取れませんでした。顔がはっきり写っている別の写真を試してください。",
+  "The photo of this character is no longer on this computer. Choose it again.": "このキャラクターの写真はもうこのパソコンにありません。もう一度選んでください。",
+  "Photo of {0}": "{0} の写真",
+  "The person in this photo agreed to appear in the film.": "この写真の人物は映像への出演に同意しています。",
+  "Reading the photo…": "写真を読み取り中…",
+  "Use this photo": "この写真を使う",
+  "Use a photo": "写真を使う",
+  "Remove the photo": "写真を外す",
+  "The sheet is drawn from this photo. The photo stays on this computer; a shot filmed by a paid model sends the drawings made from it.": "シートはこの写真をもとに描かれます。写真はこのパソコンに残りますが、有料モデルで撮影するショットでは、写真から作った絵が送信されます。",
+  "A photo makes this character look like a real person. The clothes stay the ones in the script.": "写真を使うと、このキャラクターが実在の人物に似ます。服装は脚本のままです。"
 }

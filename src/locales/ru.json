@@ -2509,5 +2509,19 @@
   "Episode {0}, after “{1}”": "Серия {0}, после «{1}»",
   "Start a new story": "Начать новую историю",
   "Next episode": "Следующая серия",
-  "The same characters, places and look, in a new script that starts where this one ends": "Те же персонажи, места и стиль в новом сценарии, который начинается там, где закончился этот"
+  "The same characters, places and look, in a new script that starts where this one ends": "Те же персонажи, места и стиль в новом сценарии, который начинается там, где закончился этот",
+  "Confirm that the person in the photo agreed to appear in the film.": "Подтвердите, что человек на фото согласен появиться в фильме.",
+  "Reading a photo needs a text model that sees images. Download one in Settings, Performance.": "Чтобы прочитать фото, нужна текстовая модель, которая видит изображения. Скачайте её в разделе «Настройки», «Производительность».",
+  "Use a photo with only one person.": "Выберите фото, на котором только один человек.",
+  "No person was found in this photo.": "На этом фото не найден человек.",
+  "The photo could not be read. Try another one, with the face clearly visible.": "Не удалось прочитать фото. Попробуйте другое, где хорошо видно лицо.",
+  "The photo of this character is no longer on this computer. Choose it again.": "Фото этого персонажа больше нет на компьютере. Выберите его снова.",
+  "Photo of {0}": "Фото: {0}",
+  "The person in this photo agreed to appear in the film.": "Человек на этом фото согласен появиться в фильме.",
+  "Reading the photo…": "Читаем фото…",
+  "Use this photo": "Использовать это фото",
+  "Use a photo": "Использовать фото",
+  "Remove the photo": "Убрать фото",
+  "The sheet is drawn from this photo. The photo stays on this computer; a shot filmed by a paid model sends the drawings made from it.": "Лист персонажа рисуется по этому фото. Само фото остаётся на компьютере; для кадра, который снимает платная модель, отправляются рисунки, сделанные по нему.",
+  "A photo makes this character look like a real person. The clothes stay the ones in the script.": "С фото этот персонаж будет похож на реального человека. Одежда останется такой, как в сценарии."
 }
