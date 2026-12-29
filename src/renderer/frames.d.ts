@@ -103,6 +103,8 @@ export interface Entry {
   director?: string
   /** Filme montado com os cortes do studio: quantos ele tem. */
   cuts?: number
+  /** Que pedaço de cada plano está no filme, para continuar num editor de vídeo. */
+  timeline?: import('../engine/timeline.mjs').Timeline
   /** O som do filme feito pelo LTX: best, com o modelo inteiro; fast, o de 8 passos. Sem ele, os efeitos simples do Anime ou os planos como foram filmados. */
   sound?: import('../engine/filmsound.mjs').SoundWay
   /** As falas do filme montado e quando cada pedaço é dito, em segundos (o .srt). */
@@ -877,8 +879,8 @@ declare global {
   libraryPick(): Promise<string | null>
   libraryOpen(): Promise<void>
   saveResult(name: string): Promise<string>
-  /** Guarda a legenda (.srt) ou a capa de um filme ao lado dele, na pasta de resultados. Devolve onde ficou. */
-  filmFile(input: { film: string; kind: 'captions' | 'cover'; image?: Uint8Array }): Promise<string>
+  /** Guarda a legenda (.srt), a capa ou a pasta para um editor de vídeo (project) ao lado do filme, na pasta de resultados. Devolve onde ficou. */
+  filmFile(input: { film: string; kind: 'captions' | 'cover' | 'project'; image?: Uint8Array }): Promise<string>
   saveAll(): Promise<number>
   agentChats(): Promise<{ memory: string[]; chats: AgentChatInfo[]; last: { id: string; turns: unknown[] } | null }>
   agentChat(input: { id: string }): Promise<{ id: string; turns: unknown[] } | null>

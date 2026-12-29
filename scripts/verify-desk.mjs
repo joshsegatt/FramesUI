@@ -4,6 +4,7 @@
 // planos juntados (Cinema) e na montagem (Drama). E pôr um vídeo e uma foto da pessoa no lugar de planos. Uso: npm run verify:desk.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { enginePaths } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
 import { launch, sleep } from './cdp.mjs'
@@ -38,9 +39,10 @@ for (const [id, doc] of Object.entries(FILMS)) {
   })
 }
 writeFileSync(historyFile, JSON.stringify(history))
+const library = path.join(home, 'resultados')
 // A cópia que uma abertura fechada no meio deixou.
 writeFileSync(path.join(data, 'input', 'frames_meu_video_velho.mp4'), 'x')
-Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
+Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: library })
 
 /** O que o app pediu ao motor desde a última vez. @returns {Record<string, { class_type: string, inputs: any }>[]} */
 const asked = () => {
@@ -199,6 +201,17 @@ try {
   const edit = JSON.parse(node(await assemble(), 'FramesEditFilm')[0].inputs.edit)
   const mine = edit.steps.filter((/** @type {any} */ s) => s.src === 1)
   fail(mine.length && mine.every((/** @type {any} */ s) => s.from >= 1.45) && edit.steps.some((/** @type {any} */ s) => s.src === 0 && s.from < 1), `A montagem do Drama: ${JSON.stringify(edit.steps)}`)
+
+  // Para um editor: a pasta tem o que a linha do tempo aponta, e os cortes somam o filme.
+  await js(`document.querySelector('[data-project]').click()`)
+  await waitFor('pasta para o editor', `document.querySelector('.film-files small').textContent`, 15)
+  await app.shot('226-para-editor')
+  const kept = readdirSync(library, { recursive: true, encoding: 'utf8' }).find(f => f.endsWith('timeline.xml')) ?? ''
+  const cuts = readFileSync(path.join(library, kept), 'utf8')
+  const used = [...cuts.matchAll(/<pathurl>([^<]+)</g)].map(m => fileURLToPath(m[1].replace('//localhost/', '///')))
+  fail(used.length >= 3 && used.every(f => existsSync(f)), `A pasta para o editor: ${used.join(' ')}`)
+  const frames = edit.steps.reduce((/** @type {number} */ n, /** @type {any} */ s) => n + s.n, 0)
+  fail(cuts.includes(`<duration>${frames}</duration>`), 'A linha do tempo não tem o tamanho do filme.')
 
   for (const lang of Object.keys(LANGS)) {
     await open(lang)

@@ -23,6 +23,7 @@ import { MUSIC_TEMPLATE, musicPrompt } from './music.mjs'
 import { simulatedCard } from './run.mjs'
 import { wavBytes } from './soundmix.mjs'
 import { SPEAK_TEMPLATE, speakPrompt } from './speak.mjs'
+import { editTimeline, joinedTimeline } from './timeline.mjs'
 import { fitTrim, onWhole, trimFacts } from './trim.mjs'
 import { lineSeconds, songAt, STUDIO_KINDS, studioKind, studioOf } from './studios.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from './video.mjs'
@@ -428,7 +429,7 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
       const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
       if (!video) throw new Error(tr('The engine finished without returning the video.'))
       /** @type {Entry} */
-      const entry = { kind: 'video', file: video.filename, prompt: String(input.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: edit.width, height: edit.height, duration: Math.round(editSeconds(edit) * 10) / 10, model: [...new Set(clips.map(e => e.model))].join(' + '), seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40), cuts: cutsIn(edit), ...(way ? { sound: way } : {}), ...(said.length ? { captions: said } : {}) }
+      const entry = { kind: 'video', file: video.filename, prompt: String(input.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: edit.width, height: edit.height, duration: Math.round(editSeconds(edit) * 10) / 10, model: [...new Set(clips.map(e => e.model))].join(' + '), seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40), cuts: cutsIn(edit), timeline: editTimeline(edit, files), ...(way ? { sound: way } : {}), ...(said.length ? { captions: said } : {}) }
       addHistory([entry])
       return entry
     } finally {
@@ -457,7 +458,7 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
         const asked = input.trims?.find((/** @type {{ shot: number }} */ t) => t.shot === i)
         // O som pode ir além da imagem: o corte é contado nela, senão sobraria um pedaço sem nenhum quadro.
         const trim = asked ? fitTrim([asked.from, asked.to], head?.picture || seconds) : null
-        return { file: e.file, width: head?.width ?? e.width, height: head?.height ?? e.height, duration: trim ? trim[1] - trim[0] : seconds, audio: !!head?.audio, cloud: e.tool === 'cloud' || e.tool === 'photo', trim }
+        return { file: e.file, width: head?.width ?? e.width, height: head?.height ?? e.height, duration: trim ? trim[1] - trim[0] : seconds, picture: trim ? trim[1] - trim[0] : head?.picture || seconds, fps: head?.frames ? head.frames / head.picture : 24, audio: !!head?.audio, cloud: e.tool === 'cloud' || e.tool === 'photo', trim }
       })
       const trims = facts.map((/** @type {{ trim: import('./trim.mjs').Trim | null }} */ f) => f.trim)
       const length = clips.reduce((/** @type {number} */ s, /** @type {Entry} */ e, /** @type {number} */ i) => s + (trims[i] ? facts[i].duration : Number(e.duration) || 0), 0)
@@ -493,7 +494,7 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
       // O tempo do arquivo, não o pedido: cada vídeo do Wan traz um quadro a mais.
       const duration = Math.round(facts.reduce((/** @type {number} */ n, /** @type {{ duration: number }} */ f) => n + f.duration, 0) * 10) / 10
       /** @type {Entry} */
-      const entry = { kind: 'video', file: video.filename, prompt: String(input?.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: clips[0].width, height: clips[0].height, duration, ...(mp4Size(video.filename)), model: [...new Set(clips.map((/** @type {Entry} */ e) => e.model))].join(' + '), seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40), ...(way ? { sound: way } : {}) }
+      const entry = { kind: 'video', file: video.filename, prompt: String(input?.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: clips[0].width, height: clips[0].height, duration, ...(mp4Size(video.filename)), model: [...new Set(clips.map((/** @type {Entry} */ e) => e.model))].join(' + '), seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40), timeline: joinedTimeline(facts.map((/** @type {{ file: string, trim: import('./trim.mjs').Trim | null, picture: number }} */ f) => ({ file: f.file, from: f.trim?.[0] ?? 0, seconds: f.picture })), facts[0].fps), ...(way ? { sound: way } : {}) }
       addHistory([entry])
       return entry
     },

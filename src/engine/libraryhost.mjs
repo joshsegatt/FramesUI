@@ -1,14 +1,17 @@
 // @ts-check
 // Pasta de resultados da pessoa, o lado do app (library.mjs, Ajustes > Onde salvar): onde fica, salvar automaticamente, separar por mês,
 // trocar de pasta, salvar um resultado e organizar os antigos. O processo principal (main.mjs) entrega aqui o histórico e os ajustes.
-import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { app, dialog, shell } from 'electron'
 import { inEnglish, tr } from '../i18n.mjs'
 import { bool, bytes, obj, oneOf, str } from './actions.mjs'
 import { withOrigin } from './origin.mjs'
 import { freeName, libraryPath } from './library.mjs'
 import { srt } from './montage.mjs'
+import { mp4Info } from './mp4.mjs'
+import { timelineXml } from './timeline.mjs'
 
 /** @typedef {import('./history.mjs').Entry} Entry */
 
@@ -25,8 +28,16 @@ export function libraryHost({ getWin, writeLog, readSettings, writeSettings, rea
   // As provas usam uma pasta à parte (FRAMES_TEST_LIBRARY), para não encher a pasta Imagens de quem roda.
   const libraryRoot = () => process.env.FRAMES_TEST_LIBRARY || readSettings().library || path.join(app.getPath('pictures'), 'FramesUI')
   const kindNames = () => ({ image: tr('Images'), video: tr('Videos'), gif: tr('GIFs'), audio: tr('Audio') })
+  /** Um link do Windows no mesmo disco (não ocupa espaço), uma cópia em outro. @param {string} from @param {string} to */
+  const place = (from, to) => {
+    try {
+      linkSync(from, to)
+    } catch {
+      copyFileSync(from, to)
+    }
+  }
   /**
-   * Copia um resultado para a pasta da pessoa: um link do Windows no mesmo disco (não ocupa espaço), uma cópia em outro.
+   * Copia um resultado para a pasta da pessoa.
    * Devolve onde ficou, ou null se o arquivo do resultado não está mais no disco ou a pasta não aceita.
    * @param {Entry} e
    */
@@ -37,11 +48,7 @@ export function libraryHost({ getWin, writeLog, readSettings, writeSettings, rea
       const want = libraryPath(libraryRoot(), e, { names: kindNames(), byMonth: readSettings().byMonth })
       const to = freeName(want, existsSync)
       mkdirSync(path.dirname(to), { recursive: true })
-      try {
-        linkSync(from, to)
-      } catch {
-        copyFileSync(from, to)
-      }
+      place(from, to)
       return to
     } catch (err) {
       writeLog(`Library: could not save a result: ${inEnglish(err instanceof Error ? err.message : String(err))}`)
@@ -79,21 +86,61 @@ export function libraryHost({ getWin, writeLog, readSettings, writeSettings, rea
     noteSaved(new Map([[entry.file, to]]))
     return to
   })
-  // A legenda (.srt) e a capa de um filme do Studio, com o nome dele e ao lado da cópia dele. Nunca por cima de outro arquivo; igual, não repete.
-  action('frames:film-file', { name: 'library.film-file', description: 'Save the captions or the cover of a finished film next to it in the results folder.', risk: 'create', ui: true, args: ['...'], input: obj({ film: str(300), kind: oneOf(['captions', 'cover']), image: bytes }, ['film', 'kind']) }, ({ film, kind, image }) => {
+  /** @param {unknown} err @returns {never} */
+  const refuse = err => {
+    writeLog(`Library: could not save a film file: ${inEnglish(err instanceof Error ? err.message : String(err))}`)
+    throw new Error(tr('Could not save in the results folder. Choose another folder in Settings.'))
+  }
+  /**
+   * O filme para um editor de vídeo: uma pasta com os planos inteiros, o filme pronto, a legenda e a linha do tempo com os cortes.
+   * @param {Entry} film @param {string} want a pasta
+   */
+  function saveProject(film, want) {
+    const { timeline } = film
+    if (!timeline) throw new Error(tr('Invalid request.'))
+    const shots = [...new Set(timeline.pieces.flatMap(p => p.file ?? []))]
+    if (![film.file, ...shots].every(f => existsSync(outputFile(f)))) throw new Error(tr('That video is no longer in the history.'))
+    const to = freeName(want, existsSync)
+    try {
+      mkdirSync(to, { recursive: true })
+      const put = (/** @type {string} */ file, /** @type {string} */ name) => {
+        const at = path.join(to, name)
+        place(outputFile(file), at)
+        const info = mp4Info(readFileSync(at))
+        if (!info) throw new Error('not an MP4')
+        return { name, url: pathToFileURL(at).href.replace('file:///', 'file://localhost/'), seconds: info.picture, width: info.width, height: info.height, channels: info.channels }
+      }
+      const media = Object.fromEntries(shots.map((f, i) => [f, put(f, `${String(i + 1).padStart(2, '0')}.mp4`)]))
+      const whole = put(film.file, 'film.mp4')
+      writeFileSync(path.join(to, 'timeline.xml'), timelineXml({ title: film.prompt, width: whole.width, height: whole.height, timeline, media, film: whole }))
+      if (film.captions?.length) writeFileSync(path.join(to, 'captions.srt'), srt(film.captions))
+      return to
+    } catch (err) {
+      // Pela metade, a pasta abriria num editor faltando planos. Ela é nova: nada nela é da pessoa.
+      rmSync(to, { recursive: true, force: true })
+      return refuse(err)
+    }
+  }
+  // A legenda (.srt), a capa e a pasta para um editor de um filme do Studio, com o nome dele e ao lado da cópia dele. Nunca por cima de outro arquivo; igual, não repete.
+  action('frames:film-file', { name: 'library.film-file', description: 'Save the captions, the cover or a folder for a video editor (the shots and a timeline) of a finished film next to it in the results folder.', risk: 'create', ui: true, args: ['...'], input: obj({ film: str(300), kind: oneOf(['captions', 'cover', 'project']), image: bytes }, ['film', 'kind']) }, ({ film, kind, image }) => {
     const entry = readHistory().find(e => e.file === path.basename(String(film)))
     if (!entry || entry.kind !== 'video') throw new Error(tr('That video is no longer in the history.'))
     const cover = kind === 'cover'
-    if (cover ? !(image?.[0] === 0xff && image[1] === 0xd8) : !entry.captions?.length) throw new Error(tr('Invalid request.'))
-    const data = Buffer.from(cover ? withOrigin(new Uint8Array(image), 'composite') : srt(entry.captions ?? []))
+    if (kind === 'project' ? !entry.timeline : cover ? !(image?.[0] === 0xff && image[1] === 0xd8) : !entry.captions?.length) throw new Error(tr('Invalid request.'))
     const near = entry.saved && existsSync(entry.saved) ? entry.saved : libraryPath(libraryRoot(), entry, { names: kindNames(), byMonth: readSettings().byMonth })
-    const to = freeName(`${near.slice(0, near.length - path.extname(near).length)}${cover ? '.jpg' : '.srt'}`, p => existsSync(p) && !readFileSync(p).equals(data))
+    const name = near.slice(0, near.length - path.extname(near).length)
+    if (kind === 'project') {
+      const to = saveProject(entry, `${name} - ${tr('editing')}`)
+      if (!process.env.FRAMES_TEST_LIBRARY) shell.showItemInFolder(path.join(to, 'timeline.xml'))
+      return to
+    }
+    const data = Buffer.from(cover ? withOrigin(new Uint8Array(image), 'composite') : srt(entry.captions ?? []))
+    const to = freeName(`${name}${cover ? '.jpg' : '.srt'}`, p => existsSync(p) && !readFileSync(p).equals(data))
     try {
       mkdirSync(path.dirname(to), { recursive: true })
       writeFileSync(to, data)
     } catch (err) {
-      writeLog(`Library: could not save a film file: ${inEnglish(err instanceof Error ? err.message : String(err))}`)
-      throw new Error(tr('Could not save in the results folder. Choose another folder in Settings.'))
+      refuse(err)
     }
     // As provas usam uma pasta à parte: nenhuma janela do Explorer aberta por elas.
     if (!process.env.FRAMES_TEST_LIBRARY) shell.showItemInFolder(to)
