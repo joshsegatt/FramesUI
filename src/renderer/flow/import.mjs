@@ -608,12 +608,16 @@ function raiseRandom({ nodes, subs }) {
         const field = e.targetHandle.slice(2)
         if (!n?.random?.includes(field)) continue
         moved = true
-        n.random = n.random.filter(r => r !== field)
+        const { [field]: by, ...step } = n.step ?? {}
+        Object.assign(n, { random: n.random.filter(r => r !== field), step })
         const port = s.inputs[Number(e.sourceHandle.slice(1))].name
-        for (const host of [nodes, ...subs.map(o => o.nodes)].flat()) if (host.type === s.id) Object.assign(host, { random: [...new Set([...(host.random ?? []), port])] }, n.step?.[field] ? { step: { ...host.step, [port]: n.step[field] } } : {})
+        for (const host of [nodes, ...subs.map(o => o.nodes)].flat()) if (host.type === s.id) Object.assign(host, { random: [...new Set([...(host.random ?? []), port])] }, by ? { step: { ...host.step, [port]: by } } : {})
       }
   }
-  for (const n of [nodes, ...subs.map(s => s.nodes)].flat()) if (!n.random?.length) delete n.random
+  for (const n of [nodes, ...subs.map(s => s.nodes)].flat()) {
+    if (!n.random?.length) delete n.random
+    if (!Object.keys(n.step ?? {}).length) delete n.step
+  }
 }
 
 /**
