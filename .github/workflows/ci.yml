@@ -87,6 +87,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # A prova do som faz o próprio áudio com ele.
+      - if: contains(matrix.proofs, 'cinema-sound')
+        run: choco install ffmpeg -y --no-progress
       - shell: bash
         run: |
           bad=

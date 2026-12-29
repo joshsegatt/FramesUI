@@ -96,7 +96,8 @@ try {
   writeFileSync(main, `if (process.argv.some(a => a.endsWith('frames-other-models.yaml') && require('node:fs').readFileSync(a, 'utf8').includes('segundo'))) process.exit(1)\n${code}`)
   await add(second)
   fail(/voltei ao que estava/.test(await alert()) && !readFileSync(list, 'utf8').includes('segundo'), `Motor que não liga: ${await alert()}`)
-  fail(!!(await row('realista_xl')), 'Voltar tirou a pasta de antes.')
+  // O motor acabou de ligar de novo: a lista dele chega logo depois do aviso.
+  await waitFor('a pasta de antes de volta', `[...document.querySelectorAll('.model-row')].some(r => r.innerText.includes('realista_xl'))`, 20)
   writeFileSync(main, code)
 
   renameSync(other, `${other}-longe`)
