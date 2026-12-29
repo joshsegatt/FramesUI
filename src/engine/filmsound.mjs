@@ -3,10 +3,10 @@
 // (montage.py) e não convenciam; este foi escolhido de ouvido entre quatro versões da mesma luta (2026-12-28). São três sons por cima do filme:
 // 1. o LTX-2.3 vê o filme e faz só o som dele: a imagem entra parada (máscara 0) e o áudio nasce do ruído. Ele acerta sozinho o choque, o
 //    rugido e os passos. Só com nós que o motor já tem;
-// 2. um impacto em cada contato, onde o som do filme inteiro sai macio: o mesmo LTX, sem vídeo nenhum. Na versão aprovada eles vinham do
+// 2. um impacto em cada contato, onde o som do filme inteiro sai macio: o mesmo LTX, sem vídeo nenhum. Na versão escolhida eles vinham do
 //    Stable Audio 3 Small SFX, que pede registro e aviso no app para uso comercial; o LTX fez o mesmo em 10 s por impacto;
 // 3. a música da pessoa ou uma do ACE-Step, com a virada no golpe maior.
-// Os volumes de um para o outro são os da versão aprovada. Nenhum modelo de texto local ouve efeito (o Gemma 4 E4B chamou um rugido de
+// Os volumes de um para o outro são os da versão escolhida. Nenhum modelo de texto local ouve efeito (o Gemma 4 E4B chamou um rugido de
 // "whir"), então mudança aqui só entra ouvida por alguém. Puro e testado: quem fala com o motor é o `make` de quem chama.
 import { tr } from '../i18n.mjs'
 import { editSeconds } from './montage.mjs'

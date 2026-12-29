@@ -102,7 +102,7 @@ try {
   // Nada solto na barra: um número sozinho numa linha é condição do React que imprimiu 0 (a nota do Klein imprimia).
   fail(await js(`!document.querySelector('.studio-stage .studio-composer').innerText.split('\\n').some(l => /^\\d+$/.test(l.trim()))`), 'A barra de criação tem um número solto.')
   await waitFor('vitrine tocando', `(() => { const v = document.querySelector('.studio-reel [data-d="0"] video'); return !v.paused && v.currentTime > 0.3 })()`, 15)
-  // Só a do meio toca, como a do Higgsfield (as de lado ficam no primeiro quadro); clicar numa de lado traz ela para o meio, tocando.
+  // Só a do meio toca (as de lado ficam no primeiro quadro); clicar numa de lado traz ela para o meio, tocando.
   fail(await js(`[...document.querySelectorAll('.studio-reel-card:not([data-d="0"]) video')].every(v => v.paused)`), 'As cenas de lado da vitrine deveriam ficar paradas.')
   const side = await js(`[...document.querySelectorAll('.studio-reel-card')].findIndex(c => c.dataset.d === '1')`)
   await js(`document.querySelectorAll('.studio-reel-card')[${side}].click()`)
