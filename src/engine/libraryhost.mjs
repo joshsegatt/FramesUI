@@ -108,7 +108,7 @@ export function libraryHost({ getWin, writeLog, readSettings, writeSettings, rea
         place(outputFile(file), at)
         const info = mp4Info(readFileSync(at))
         if (!info) throw new Error('not an MP4')
-        return { name, url: pathToFileURL(at).href.replace('file:///', 'file://localhost/'), seconds: info.picture, width: info.width, height: info.height, channels: info.channels }
+        return { name, url: pathToFileURL(at).href.replace('file:///', 'file://localhost/'), seconds: info.picture, width: info.width, height: info.height, channels: info.channels, ...(info.frames ? { fps: info.frames / info.picture } : {}) }
       }
       const media = Object.fromEntries(shots.map((f, i) => [f, put(f, `${String(i + 1).padStart(2, '0')}.mp4`)]))
       const whole = put(film.file, 'film.mp4')

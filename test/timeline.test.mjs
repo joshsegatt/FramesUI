@@ -39,6 +39,12 @@ test('o XML: posições em quadros, som do filme ligado, som dos planos desligad
   assert.match(timelineXml({ title: 'x', width: 1, height: 1, timeline: { ...timeline, fps: 30000 / 1001 }, media: {}, film }), /<timebase>30<\/timebase><ntsc>TRUE/)
 })
 
+test('vídeo de outro ritmo: o lugar é contado no filme e o pedaço, no vídeo', () => {
+  const xml = timelineXml({ title: 'x', width: 1, height: 1, timeline: { fps: 24, pieces: [{ file: 'a', from: 1, n: 24 }] }, media: { a: media({ fps: 16.004 }) }, film: media({ fps: 24 }) })
+  assert.deepEqual([numbers(xml, 'start'), numbers(xml, 'end'), numbers(xml, 'in'), numbers(xml, 'out')], [[0], [24], [16], [32]])
+  assert.match(xml, /<pathurl>[^<]+<\/pathurl><rate><timebase>16<\/timebase><ntsc>FALSE<\/ntsc><\/rate><duration>80</)
+})
+
 test('vídeo mudo não tem canal de som', () => {
   assert.equal(mp4Info(readFileSync('src/renderer/assets/studio/camera-static.mp4'))?.channels, 0)
 })

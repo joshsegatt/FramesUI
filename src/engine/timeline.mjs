@@ -6,7 +6,7 @@
 /** @typedef {import('./montage.mjs').Edit} Edit */
 /** Um pedaço do filme: de que vídeo, a partir de que segundo dele e por quantos quadros. file null: tela preta. @typedef {{ file: string | null, from: number, n: number }} Piece */
 /** @typedef {{ fps: number, pieces: Piece[] }} Timeline */
-/** @typedef {{ name: string, url: string, seconds: number, width: number, height: number, channels: number }} Media */
+/** @typedef {{ name: string, url: string, seconds: number, width: number, height: number, channels: number, fps?: number }} Media o ritmo do próprio vídeo; sem ele, o do filme */
 
 /** Os planos juntados como estão, ou cada um no pedaço que ficou. @param {{ file: string, from: number, seconds: number }[]} shots @param {number} fps @returns {Timeline} */
 export function joinedTimeline(shots, fps) {
@@ -40,9 +40,11 @@ const xml = (/** @type {string} */ s) => s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]
  * @param {{ title: string, width: number, height: number, timeline: Timeline, media: Record<string, Media>, film: Media }} film media: cada vídeo da linha do tempo
  */
 export function timelineXml({ title, width, height, timeline: { fps, pieces }, media, film }) {
-  const base = Math.round(fps)
-  const rate = `<rate><timebase>${base}</timebase><ntsc>${Math.abs(fps - base) > 0.01 ? 'TRUE' : 'FALSE'}</ntsc></rate>`
-  const frames = (/** @type {Media} */ m) => Math.max(1, Math.round(m.seconds * fps))
+  const rateOf = (/** @type {number} */ f) => `<rate><timebase>${Math.round(f)}</timebase><ntsc>${Math.abs(f - Math.round(f)) > 0.015 ? 'TRUE' : 'FALSE'}</ntsc></rate>`
+  const rate = rateOf(fps)
+  // O Anime é filmado a 16 quadros por segundo num filme de 24: o lugar no filme é contado em quadros dele, e o pedaço, nos do vídeo.
+  const own = (/** @type {Media} */ m) => m.fps || fps
+  const frames = (/** @type {Media} */ m) => Math.max(1, Math.round(m.seconds * own(m)))
   const total = pieces.reduce((n, p) => n + p.n, 0)
   /** @type {Map<Media, string>} */
   const ids = new Map()
@@ -53,14 +55,15 @@ export function timelineXml({ title, width, height, timeline: { fps, pieces }, m
     const id = `file-${ids.size + 1}`
     ids.set(m, id)
     const sound = m.channels ? `<audio><channelcount>${m.channels}</channelcount></audio>` : ''
-    return `<file id="${id}"><name>${xml(m.name)}</name><pathurl>${xml(m.url)}</pathurl>${rate}<duration>${frames(m)}</duration><media><video><samplecharacteristics>${rate}<width>${m.width}</width><height>${m.height}</height></samplecharacteristics></video>${sound}</media></file>`
+    return `<file id="${id}"><name>${xml(m.name)}</name><pathurl>${xml(m.url)}</pathurl>${rateOf(own(m))}<duration>${frames(m)}</duration><media><video><samplecharacteristics>${rateOf(own(m))}<width>${m.width}</width><height>${m.height}</height></samplecharacteristics></video>${sound}</media></file>`
   }
   let count = 0
   const clip = (/** @type {Media} */ m, /** @type {number} */ at, /** @type {number} */ from, /** @type {number} */ n, /** @type {number} */ channel, on = true) => {
     // Um quadro parado no fim do plano pede mais do que o vídeo tem: o pedaço recua até caber.
-    const start = Math.max(0, Math.min(Math.round(from * fps), frames(m) - n))
+    const long = Math.max(1, Math.round((n / fps) * own(m)))
+    const start = Math.max(0, Math.min(Math.round(from * own(m)), frames(m) - long))
     const source = channel ? `<sourcetrack><mediatype>audio</mediatype><trackindex>${channel}</trackindex></sourcetrack>` : ''
-    return `<clipitem id="clip-${++count}"><name>${xml(m.name)}</name><enabled>${on ? 'TRUE' : 'FALSE'}</enabled><duration>${frames(m)}</duration>${rate}<start>${at}</start><end>${at + n}</end><in>${start}</in><out>${start + n}</out>${fileTag(m)}${source}</clipitem>`
+    return `<clipitem id="clip-${++count}"><name>${xml(m.name)}</name><enabled>${on ? 'TRUE' : 'FALSE'}</enabled><duration>${frames(m)}</duration>${rateOf(own(m))}<start>${at}</start><end>${at + n}</end><in>${start}</in><out>${start + long}</out>${fileTag(m)}${source}</clipitem>`
   }
   const track = (/** @type {number} */ channel) => {
     let at = 0
@@ -73,7 +76,7 @@ export function timelineXml({ title, width, height, timeline: { fps, pieces }, m
     return clips.some(Boolean) ? `<track>${clips.join('\n')}</track>` : ''
   }
   const video = track(0)
-  const mix = Array.from({ length: Math.min(2, film.channels) }, (_, c) => `<track>${clip(film, 0, 0, Math.min(total, frames(film)), c + 1)}</track>`)
+  const mix = Array.from({ length: Math.min(2, film.channels) }, (_, c) => `<track>${clip(film, 0, 0, Math.min(total, Math.max(1, Math.round(film.seconds * fps))), c + 1)}</track>`)
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE xmeml>
 <xmeml version="5"><sequence id="film"><name>${xml(title)}</name><duration>${total}</duration>${rate}
