@@ -49,7 +49,7 @@ export interface ImageModel {
   note: string | null
 }
 
-export type UpdateState = { state: 'downloading' | 'ready'; version: string; percent?: number }
+export type UpdateState = { state: 'available' | 'downloading' | 'ready'; version: string; percent?: number; back?: boolean }
 
 export interface Entry {
   file: string
@@ -1010,6 +1010,14 @@ declare global {
       diagnostics(): Promise<string>
       updateState(): Promise<UpdateState | null>
       updateInstall(): Promise<void>
+      updateOptions(): Promise<{ auto: boolean }>
+      setAutoUpdate(on: boolean): Promise<void>
+      updateDownload(): Promise<void>
+      updateSkip(): Promise<void>
+      updateNews(): Promise<void>
+      /** A versão publicada antes desta; null quando não há para qual voltar. */
+      updatePrevious(): Promise<string | null>
+      updateBack(version: string): Promise<void>
       onRun(cb: (ev: RunEvent) => void): Unsubscribe
       onAgentRun(cb: (ev: { run: string; view: 'image' | 'video'; label: string }) => void): Unsubscribe
       onAgentDone(cb: (ev: { run: string; entries?: Entry[]; error?: string }) => void): Unsubscribe

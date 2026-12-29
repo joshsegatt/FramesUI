@@ -35,7 +35,7 @@
 
 **[Get the installer from the releases page](https://github.com/joshsegatt/FramesUI/releases/latest)** and open `FramesUI-Setup-<version>.exe`.
 
-**Linux (beta):** the same page has an AppImage (`chmod +x` and open it; it updates itself) and a `.deb` for Ubuntu and Debian (`sudo apt install ./FramesUI-<version>-amd64.deb`). See [Install on Linux](https://joshsegatt.github.io/FramesUI/guide/install#linux).
+**Linux (beta):** the same page has an AppImage (`chmod +x` and open it; it tells you when a new version is out) and a `.deb` for Ubuntu and Debian (`sudo apt install ./FramesUI-<version>-amd64.deb`). See [Install on Linux](https://joshsegatt.github.io/FramesUI/guide/install#linux).
 
 The first time it opens, FramesUI installs everything the engine needs (Python, PyTorch for your card and the libraries) and shows which step it is on. You do not need anything installed beforehand.
 

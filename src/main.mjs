@@ -68,6 +68,7 @@ import { libraryHost } from './engine/libraryhost.mjs'
 import { linkHost } from './engine/linkhost.mjs'
 import { modelHost } from './engine/modelhost.mjs'
 import { trashHost } from './engine/trashhost.mjs'
+import { updateHost } from './engine/updatehost.mjs'
 import { linkIn, readModel, readRecipe, SCHEME } from './engine/recipe.mjs'
 
 // Um Frames só: dois abertos seriam dois motores disputando a placa e o mesmo histórico. O segundo traz a janela do primeiro e sai.
@@ -551,39 +552,7 @@ action('frames:diagnostics', { name: 'app.diagnostics', description: 'Copy the d
   return text
 })
 
-// Atualização automática (só no app instalado): baixa em segundo plano a versão publicada no GitHub e instala ao reiniciar.
-// Rascunhos não aparecem para ninguém: só a versão publicada. Procura ao abrir e, com o app aberto, de tempos em tempos.
-const UPDATE_EVERY_MS = Number(process.env.FRAMES_TEST_UPDATE_MS) || 4 * 60 * 60_000
-/** @type {{ state: 'downloading' | 'ready', version: string, percent?: number } | null} */
-let update = null
-/** @type {import('electron-updater').AppUpdater | null} */
-let updater = null
-async function checkUpdates() {
-  if (!app.isPackaged) return
-  const { autoUpdater } = (await import('electron-updater')).default
-  updater = autoUpdater
-  autoUpdater.autoDownload = true
-  autoUpdater.autoInstallOnAppQuit = true
-  const tell = (/** @type {typeof update} */ u) => send('frames:update', (update = u))
-  autoUpdater.on('update-available', i => tell({ state: 'downloading', version: i.version, percent: 0 }))
-  autoUpdater.on('download-progress', p => update && tell({ ...update, percent: Math.floor(p.percent) }))
-  autoUpdater.on('update-downloaded', i => tell({ state: 'ready', version: i.version }))
-  autoUpdater.on('error', err => {
-    writeLog(`Update: ${err.message}`)
-    // Download que falhou não fica preso em "Baixando": some do topo e tenta de novo na próxima procura.
-    if (update?.state === 'downloading') tell(null)
-  })
-  // O erro já foi para o log pelo evento acima. Versão baixando ou pronta: não procura outra por cima.
-  const look = () => void (update || autoUpdater.checkForUpdates().catch(() => {}))
-  look()
-  setInterval(look, UPDATE_EVERY_MS)
-}
-action('frames:update-state', { name: 'update.state', description: 'App update being downloaded or ready to install.', risk: 'read', input: obj() }, () => update)
-// Reiniciar agora: o motor desliga no 'quit' e o instalador troca a versão (dados ficam na pasta de dados).
-action('frames:update-install', { name: 'update.install', description: 'Restart FramesUI to install the downloaded update.', risk: 'system', ui: true, input: obj() }, () => {
-  if (update?.state !== 'ready' || !updater) throw new Error(tr('No update is ready.'))
-  updater.quitAndInstall()
-})
+const updates = updateHost({ readSettings, writeSettings, send, writeLog, action })
 action('frames:history', { name: 'history.list', description: 'Every result in the history, newest first.', risk: 'read', input: obj() }, () => forScreen(readHistory()))
 
 // Estado vivo para o rodapé: memória de vídeo em uso, fila do motor e espaço livre no disco dos modelos.
@@ -2361,7 +2330,7 @@ app.whenReady().then(async () => {
   await win.loadFile(indexHtml)
   if (readSettings().mcp) startMcp()
   writeLog(`FramesUI ${app.getVersion()} opened (engine ${engineNow()})`)
-  checkUpdates().catch(err => writeLog(`Update: ${err.message}`))
+  updates.start().catch(err => writeLog(`Update: ${err.message}`))
 })
 
 app.on('window-all-closed', () => app.quit())
