@@ -320,6 +320,7 @@ test('memória: o que o agente fez vai com até 800 caracteres; a pessoa, 400', 
 test('prompt fora do inglês volta ao modelo; o que está entre aspas pode ficar como a pessoa escreveu', () => {
   assert.equal(looksForeign('a deserted street in Paris at dawn, empty sidewalks'), false)
   assert.equal(looksForeign('logo of the bakery "Pão Quente com Amor", warm colors'), false)
+  assert.equal(looksForeign('a sign reading „Brot und Kaffee mit Milch“, warm light'), false)
   assert.equal(looksForeign('uma padaria acolhedora com pães frescos'), true)
   assert.equal(looksForeign('un château ancien avec des tours dans la brume'), true)
   assert.match(readPlan('{"reply":"x","steps":[{"tool":"image","prompt":"uma rua de Paris com luz da manhã"}]}', none).errors?.[0] ?? '', /"prompt" must be in English/)
