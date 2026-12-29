@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { boxes } from '../src/engine/mp4.mjs'
-import { originOf, withOrigin } from '../src/engine/origin.mjs'
+import { needsConsent, originOf, withOrigin } from '../src/engine/origin.mjs'
 import { crc32 } from '../src/engine/zip.mjs'
 
 const bytes = (/** @type {(string | number[])[]} */ ...parts) => Uint8Array.from(parts.flatMap(p => (typeof p === 'string' ? [...p].map(c => c.charCodeAt(0)) : p)))
@@ -72,4 +72,23 @@ test('marca de origem: a foto da pessoa não vira imagem de IA por ser recortada
   assert.equal(of({ tool: 'cutout', parent: 'feita.png' }), 'generated')
   assert.equal(of({ tool: 'cutout', parent: 'editada.png' }), 'composite')
   assert.equal(of({ tool: 'cutout', parent: 'sumiu.png' }), 'generated')
+})
+
+test('autorização: vale de onde a foto veio, e um agente de fora não escapa mandando só o nome dela', () => {
+  /** @type {Record<string, { tool?: string, parent?: string }>} */
+  const list = { 'foto.png': { tool: 'photo' }, 'feita.png': {}, 'recorte.png': { tool: 'cutout' } }
+  const needs = (/** @type {Parameters<typeof needsConsent>[0]} */ ask) => needsConsent(ask, f => list[f])
+  for (const origin of ['ui', 'agent', 'mcp']) {
+    assert.equal(needs({ origin }), true, 'bytes do PC')
+    assert.equal(needs({ origin, consent: 'true' }), true, 'só o sim de verdade')
+    assert.equal(needs({ origin, consent: true }), false)
+    assert.equal(needs({ origin, entry: list['feita.png'] }), false)
+  }
+  assert.equal(needs({ origin: 'mcp', reuse: true }), true)
+  assert.equal(needs({ origin: 'ui', reuse: true }), false, 'a variação já foi autorizada')
+  for (const f of ['foto.png', 'recorte.png']) {
+    assert.equal(needs({ origin: 'mcp', entry: list[f] }), true)
+    assert.equal(needs({ origin: 'ui', entry: list[f] }), true)
+    assert.equal(needs({ origin: 'agent', entry: list[f] }), false, 'a pessoa pôs a foto na conversa')
+  }
 })

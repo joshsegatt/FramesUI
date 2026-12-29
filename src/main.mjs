@@ -63,7 +63,7 @@ import { extensionHost } from './engine/extensionhost.mjs'
 import { backupHost } from './engine/backuphost.mjs'
 import { batchHost } from './engine/batchhost.mjs'
 import { carouselHost } from './engine/carouselhost.mjs'
-import { originOf, withOrigin } from './engine/origin.mjs'
+import { needsConsent, originOf, withOrigin } from './engine/origin.mjs'
 import { libraryHost } from './engine/libraryhost.mjs'
 import { linkHost } from './engine/linkhost.mjs'
 import { modelHost } from './engine/modelhost.mjs'
@@ -2120,7 +2120,7 @@ createAction(
   'frames:reference',
   {
     name: 'image.reference',
-    description: 'Generate an image guided by 1 to 4 reference images, each a character (keeps the person), a style or a product (FLUX.2 Klein). A photo as character needs consent: true, only after the user says that the person in it agreed.',
+    description: 'Generate an image guided by 1 to 4 reference images, each a character (keeps the person), a style or a product (FLUX.2 Klein). A photo of a real person as character, sent now or by image.upload, needs consent: true, only after the user says that the person in it agreed.',
     risk: 'create',
     args: ['...'],
     input: obj(
@@ -2137,7 +2137,7 @@ createAction(
       ['prompt', 'refs'],
     ),
   },
-  async (input, { job: { run, english } }) => {
+  async (input, { origin, job: { run, english } }) => {
   await requireKlein(tr('Download FLUX.2 Klein first: it is the model that follows the references.'))
   const prompt = String(input?.prompt ?? '').trim().slice(0, 5000)
   if (!prompt) throw new Error(tr('Write what you want to generate.'))
@@ -2147,14 +2147,14 @@ createAction(
   const refs = []
   for (const r of given) {
     const kind = REF_KINDS.includes(r?.kind) ? r.kind : 'style'
-    if (r?.imageName) {
+    const source = r?.imageName ? null : toolSource(r)
+    if (kind === 'character' && needsConsent({ consent: input?.consent, origin, reuse: !source, entry: source?.entry }, file => readHistory().find(e => e.file === file))) throw new Error(tr('Confirm that the person in the photo agreed to appear.'))
+    if (!source) {
       const image = path.basename(String(r.imageName))
       if (!existsSync(path.join(inputDir, image))) throw new Error(tr('The input image from that generation is no longer on this computer.'))
       refs.push({ image, kind, width: Number(r.width), height: Number(r.height) })
       continue
     }
-    const source = toolSource(r)
-    if (kind === 'character' && !source.entry && input?.consent !== true) throw new Error(tr('Confirm that the person in the photo agreed to appear.'))
     const [w, h] = source.entry ? [source.entry.width, source.entry.height] : [Number(r?.width), Number(r?.height)]
     refs.push({ image: await uploadImage(source.bytes, 'frames_referencia', source.entry ? 200 : 25), kind, width: w, height: h })
   }

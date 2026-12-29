@@ -31,6 +31,20 @@ export function originOf({ tool = '', parent }, find) {
   return PARTIAL.includes(from.tool ?? '') ? 'composite' : 'generated'
 }
 
+/** É uma foto da própria pessoa, só recortada ou ampliada no máximo? @param {{ tool?: string, parent?: string }} e @param {Parameters<typeof originOf>[1]} find */
+export const ownPhoto = (e, find) => [null, 'enhanced'].includes(originOf(e, find))
+/**
+ * Falta a autorização de quem aparece na foto? Vale de onde a foto veio, não por qual campo ela chegou: um agente de fora também a põe na
+ * pasta do motor (image.upload) e manda só o nome (reuse). Na janela, o nome é o da variação, que já foi autorizada; no Agente da janela, a
+ * foto do Histórico foi a pessoa que pôs na conversa.
+ * @param {{ consent?: unknown, origin?: string, reuse?: boolean, entry?: { tool?: string, parent?: string } | null }} ask @param {Parameters<typeof originOf>[1]} find
+ */
+export function needsConsent({ consent, origin, reuse, entry }, find) {
+  if (consent === true) return false
+  if (reuse) return origin === 'mcp'
+  return !entry || (origin !== 'agent' && ownPhoto(entry, find))
+}
+
 const utf8 = new TextEncoder()
 const ascii = (/** @type {string} */ s) => Uint8Array.from(s, c => c.charCodeAt(0))
 /** @param {Origin} origin */
