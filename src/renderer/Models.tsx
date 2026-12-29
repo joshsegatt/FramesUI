@@ -5,6 +5,7 @@ import { licenseOf } from '../engine/licenses.mjs'
 import { MAKER_ICONS } from './makerIcons'
 import { makerOf, sealsOf, type Maker } from './makers'
 import { ModelLinkBox } from './ModelLink'
+import { OtherModels } from './OtherModels'
 import { downloadText } from '../engine/speed.mjs'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { BootInfo, DownloadEvent, ImageModel, ModelFileInfo, Status, VideoStatus } from './frames'
@@ -395,6 +396,13 @@ export function Models({ boot, imageModels, videoStatus, current, link, onLinkRe
           )}
         </div>
       )}
+
+      <OtherModels
+        onChanged={info => {
+          onBoot(info)
+          load()
+        }}
+      />
 
       <section className="models-storage" aria-label={tr('Local storage')}>
         <HardDrivesIcon size={20} aria-hidden="true" />

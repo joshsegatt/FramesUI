@@ -940,6 +940,11 @@ declare global {
       templateJson(name: string): Promise<unknown>
       appSpec(name: string): Promise<AppInfo>
       modelFiles(): Promise<ModelFileInfo[]>
+      /** Pastas de outros programas; models null: a pasta não está mais no PC. */
+      otherModels(): Promise<{ root: string; models: number | null }[]>
+      /** null: a pessoa fechou o seletor. */
+      addOtherModels(): Promise<BootInfo | null>
+      removeOtherModels(root: string): Promise<BootInfo>
       removeModel(folder: string, name: string): Promise<BootInfo | null>
       runApp(run: string, name: string, input: Omit<AppRequest, 'template'> & { params?: SavedParams }): Promise<Entry[]>
       /** simple: só os arquivos que a aba Imagem usa do fluxo. */

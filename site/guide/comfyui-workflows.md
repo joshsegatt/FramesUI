@@ -45,7 +45,9 @@ Only `.safetensors` files from Hugging Face download from here. For the others, 
 
 ## Use the models you already have
 
-If you have another installation with models, you do not need to copy them. Create a file called `extra_model_paths.yaml` in the `Frames` folder (the one with `engine-frames` and `data` inside, such as `D:\Frames`), in the same format ComfyUI uses:
+If you have another installation with models, you do not need to copy them. On the **Models** page, under **Models from another program**, click **Choose folder** and pick where it is installed. See [Use the models of another program](./models#use-the-models-of-another-program).
+
+For folders with other names, or spread over several disks, create a file called `extra_model_paths.yaml` in the `Frames` folder (the one with `engine-frames` and `data` inside, such as `D:\Frames`), in the same format ComfyUI uses:
 
 ```yaml
 my_models:

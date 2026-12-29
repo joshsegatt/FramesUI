@@ -10,6 +10,22 @@ const arg = name => process.argv[process.argv.indexOf(name) + 1]
 const data = arg('--base-directory')
 const catalog = JSON.parse(readFileSync(path.join(__dirname, 'catalog.json'), 'utf8'))
 const outputs = {}
+/** As listas de pastas de outros programas que o app entrega ao ligar, já em [pasta do motor, caminho]. */
+const outside = process.argv.filter(a => a.endsWith('.yaml')).flatMap(file => {
+  let base = ''
+  let folder = ''
+  return readFileSync(file, 'utf8').split('\n').flatMap(line => {
+    if (line.startsWith('  base_path: ')) base = line.slice(14, -1).replaceAll("''", "'")
+    else if (/^ {2}\w+: \|$/.test(line)) folder = line.trim().slice(0, -3)
+    else if (line.startsWith('    ')) return [[folder, path.join(base, line.trim())]]
+    return []
+  })
+})
+const modelsIn = folder => [path.join(data, 'models', folder), ...outside.filter(([f]) => f === folder).map(([, dir]) => dir)].flatMap(dir => (existsSync(dir) ? readdirSync(dir) : []))
+// Os checkpoints de fora entram também na lista do nó, de onde o app os lê.
+const names = catalog.CheckpointLoaderSimple.input.required.ckpt_name
+const list = Array.isArray(names[0]) ? names[0] : names[1].options
+list.push(...modelsIn('checkpoints').filter(n => !list.includes(n) && outside.length))
 const clients = new Map()
 let count = 0
 
@@ -59,8 +75,7 @@ const server = http.createServer(async (req, res) => {
   if (first === 'queue') return json({ queue_running: [], queue_pending: [] })
   if (first === 'history') return json(outputs[second] ? { [second]: { outputs: outputs[second] } } : {})
   if (first === 'models') {
-    const dir = path.join(data, 'models', path.basename(second))
-    return json(existsSync(dir) ? readdirSync(dir) : [])
+    return json(modelsIn(path.basename(second)))
   }
   if (first === 'view') return res.end(readFileSync(path.join(data, 'output', path.basename(url.searchParams.get('filename')))))
   if (first === 'free') return json({})

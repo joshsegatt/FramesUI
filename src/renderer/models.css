@@ -299,6 +299,39 @@
 .models-storage .btn:hover:not(:disabled) {
   background: rgb(255 255 255 / 0.06);
 }
+/* Pastas de outros programas: a lista e o erro ocupam a linha de baixo inteira. */
+.models-other {
+  flex-wrap: wrap;
+}
+.models-other > div {
+  flex-basis: 260px;
+}
+.models-other > ul,
+.models-other > .error {
+  flex: 1 0 100%;
+  margin: 0;
+}
+.models-other ul {
+  display: grid;
+  gap: 12px;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--divider);
+  list-style: none;
+}
+.models-other li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.models-other li div {
+  min-width: 0;
+}
+.models-other li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
 
 /* Modelo por link: uma linha para colar e, embaixo, o que há na página antes de baixar. */
 .model-link {

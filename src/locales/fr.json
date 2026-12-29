@@ -2431,5 +2431,15 @@
   "Use a photo": "Utiliser une photo",
   "Remove the photo": "Retirer la photo",
   "The sheet is drawn from this photo. The photo stays on this computer; a shot filmed by a paid model sends the drawings made from it.": "La planche est dessinée à partir de cette photo. La photo reste sur cet ordinateur ; un plan filmé par un modèle payant envoie les dessins faits à partir d’elle.",
-  "A photo makes this character look like a real person. The clothes stay the ones in the script.": "Une photo donne à ce personnage l’apparence d’une personne réelle. Les vêtements restent ceux du scénario."
+  "A photo makes this character look like a real person. The clothes stay the ones in the script.": "Une photo donne à ce personnage l’apparence d’une personne réelle. Les vêtements restent ceux du scénario.",
+  "Models from another program": "Modèles d’un autre programme",
+  "Already have models in another program on this computer? Choose its folder and they show up here. Nothing is copied or deleted.": "Vous avez déjà des modèles dans un autre programme sur cet ordinateur ? Choisissez son dossier et ils apparaîtront ici. Rien n’est copié ni supprimé.",
+  "Choose the folder of the other program": "Choisissez le dossier de l’autre programme",
+  "Stop using": "Ne plus utiliser",
+  "Stop using {0}": "Ne plus utiliser {0}",
+  "This folder is not on the computer now.": "Ce dossier n’est pas sur l’ordinateur en ce moment.",
+  "There are no model folders here. Choose the folder where the other program is installed, or its models folder.": "Il n’y a pas de dossiers de modèles ici. Choisissez le dossier où l’autre programme est installé, ou son dossier de modèles.",
+  "Wait for the generation to finish before changing these folders.": "Attendez la fin de la génération pour modifier ces dossiers.",
+  "This is the FramesUI folder: its models are already here.": "C’est le dossier de FramesUI : ses modèles sont déjà ici.",
+  "The engine did not start with this change, so I went back to the previous one. {0}": "Le moteur n’a pas démarré avec ce changement, je suis donc revenu à l’état précédent. {0}"
 }

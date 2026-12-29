@@ -52,6 +52,7 @@
     "verify:budget": "vite build && node scripts/verify-budget.mjs",
     "verify:film-agent": "vite build && node scripts/verify-film-agent.mjs",
     "verify:person": "vite build && node scripts/verify-person.mjs",
+    "verify:other-models": "vite build && node scripts/verify-other-models.mjs",
     "verify:series": "vite build && node scripts/verify-series.mjs",
     "verify:gate": "vite build && node scripts/verify-gate.mjs",
     "verify:account": "vite build && node scripts/verify-account.mjs",
