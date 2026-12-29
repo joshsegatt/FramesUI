@@ -169,6 +169,7 @@ try {
   const check = async (/** @type {string} */ where, /** @type {string[][]} */ pages) => {
     for (const [name, sel] of pages) {
       await open(sel)
+      if (name === 'models') await waitFor('a página Modelos com os modelos', `document.querySelectorAll('.model-title b').length >= 5`, 15)
       await clash(where, name)
       const x = await js(wide)
       if (x) bad.push(`${where}, ${name}: rola ${x}px de lado`)
@@ -178,7 +179,6 @@ try {
       if (words.length) bad.push(`${where}, ${name}: cortado: ${words.join('; ')}`)
       if (name !== 'models') continue
       const total = await js(`document.querySelectorAll('.model-title b').length`)
-      if (total < 5) throw new Error('A página Modelos veio vazia.')
       const cut = await js(names)
       if (cut.length) bad.push(`${where}: ${cut.length} de ${total} nomes de modelo cortados (${cut.slice(0, 3).join('; ')})`)
     }
@@ -419,6 +419,13 @@ try {
     await waitFor('tempo estimado', `!!document.querySelector('.pace')`, 10)
     await broken('refeita menor')
     await shot('smoke-refeita-menor')
+    // Um fluxo pronto com duração abre no modo simples.
+    await open('.nav-item:has([data-icon=templates])')
+    await waitFor('fluxo de vídeo na lista', `!!document.querySelector('main button[aria-label*="ltx2 3 t2v"]')`, 15)
+    await js(`document.querySelector('main button[aria-label*="ltx2 3 t2v"]').click()`)
+    await waitFor('fluxo aberto', `!!document.querySelector('.composer textarea') && document.querySelectorAll('.top [role=tab]')[1].getAttribute('aria-selected') === 'true'`, 20)
+    await broken('fluxo com duração')
+    await shot('smoke-fluxo-duracao')
     // Sem o modelo de vídeo: a tela de baixar diz antes se ele cabe na placa.
     const [weights] = readdirSync(path.join(home, 'data', 'models', 'diffusion_models')).filter(f => /wan2\.2_ti2v_5B/i.test(f))
     rmSync(path.join(home, 'data', 'models', 'diffusion_models', weights))

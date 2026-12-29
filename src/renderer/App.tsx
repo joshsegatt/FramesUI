@@ -522,6 +522,7 @@ export function App() {
   const tpl = tplName ? imageModels.find(t => t.name === tplName) : undefined
   const takesImage = tplName ? !!tpl?.img2img : !!model
   const appHas = (kind: AppInfo['controls'][number]['kind']) => !!app?.controls.some(c => c.kind === kind)
+  const appMaxSeconds = (appActive && app!.controls.find(c => c.kind === 'duration')?.max) || 10
   const appReady =
     appActive &&
     app!.missing.length === 0 &&
@@ -1442,7 +1443,6 @@ export function App() {
 
   // Arrastar ou colar uma foto: abre no palco, ou entra onde a aba pede uma imagem (primeiro quadro do vídeo, fluxo aberto).
   const appSlots = appActive ? app!.controls.filter(c => c.kind === 'image' || c.kind === 'video') : []
-  const appMaxSeconds = (appActive && app!.controls.find(c => c.kind === 'duration')?.max) || 10
   const dropText = boot && view === 'agent'
     ? tr('Drop to give the photo to Cue')
     : !boot || (view !== 'image' && view !== 'video') || videoGate
