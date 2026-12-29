@@ -65,7 +65,7 @@ const MP4_XMP = [0xbe, 0x7a, 0xcf, 0xcb, 0x97, 0xa9, 0x42, 0xe8, 0x9c, 0x71, 0x9
  */
 export function withOrigin(bytes, origin) {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  if (b.includes('digitalsourcetype/') || b.includes('c2pa')) return bytes
+  if (b.includes('digitalsourcetype/') || b.includes('c2pa.claim')) return bytes
   const x = xmp(origin)
   if (has(b, '\x89PNG')) {
     // Logo depois do IHDR, que é sempre o primeiro e tem 25 bytes.

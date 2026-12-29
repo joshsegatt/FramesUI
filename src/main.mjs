@@ -197,6 +197,7 @@ function markOrigin(e) {
     writeFileSync(`${file}.part`, marked)
     renameSync(`${file}.part`, file)
   } catch (err) {
+    rmSync(`${file}.part`, { force: true })
     writeLog(`Origin mark: ${inEnglish(err instanceof Error ? err.message : String(err))}`)
   }
 }

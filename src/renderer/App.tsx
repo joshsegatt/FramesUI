@@ -524,10 +524,10 @@ export function App() {
     app!.missing.length === 0 &&
     (!appHas('text') || prompt.trim().length > 0) &&
     app!.controls.filter(c => c.kind === 'image' || c.kind === 'video').every(c => appImages[c.id])
-  // Com fotos de referência, quem gera é o FLUX.2 Klein (o mesmo do Editar), e não o modelo do seletor.
   /** Quem aparece na foto do PC que entrou como pessoa autorizou. */
   const [agreed, setAgreed] = useState(false)
   const askAgreed = refs.some(r => r.ref.kind === 'character' && 'image' in r.ref)
+  // Com fotos de referência, quem gera é o FLUX.2 Klein (o mesmo do Editar), e não o modelo do seletor.
   const useRefs = view === 'image' && !appActive && level === 'basic' && refs.length > 0
   const guideShown = view === 'image' && !appActive && !useRefs && !!tpl?.guide
   const guideOn = guideShown && !!guide
@@ -948,7 +948,10 @@ export function App() {
       if (gone?.url.startsWith('blob:')) URL.revokeObjectURL(gone.url)
       return list.filter(r => r.id !== id)
     })
-  const kindOf = (id: string, kind: RefKind) => setRefs(list => list.map(r => (r.id === id ? { ...r, ref: { ...r.ref, kind } } : r)))
+  const kindOf = (id: string, kind: RefKind) => {
+    if (kind === 'character') setAgreed(false) // a autorização dada era de outra foto
+    setRefs(list => list.map(r => (r.id === id ? { ...r, ref: { ...r.ref, kind } } : r)))
+  }
   const nameOf = (from: Entry | Photo) => ('file' in from ? from.prompt : from.name)
   const upscale = (factor: 2 | 4, from: Entry | Photo, engine?: Upscaler) =>
     useTool(from, tr('Upscaling'), tr('Upscale {0}x: {1}', factor, nameOf(from)), (run, source) => window.api.upscale(run, { factor, ...(engine ? { engine } : {}), ...source }))

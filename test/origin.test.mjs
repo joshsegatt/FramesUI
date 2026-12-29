@@ -53,7 +53,9 @@ test('marca de origem: cada formato ganha a dele, no lugar certo, e o resto do a
 })
 
 test('marca de origem: arquivo assinado por um fabricante, desconhecido ou vazio passa como está', () => {
-  for (const b of [bytes([0, 0, 0, 12], 'ftypisom', 'jumbc2pa'), bytes('RIFF', [4, 0, 0, 0], 'WEBPVP8 '), bytes([1, 2, 3]), new Uint8Array(0)]) assert.equal(withOrigin(b, 'generated'), b)
+  // Quatro letras soltas no meio da imagem comprimida não são uma assinatura.
+  assert.match(text(withOrigin(bytes([0, 0, 0, 12], 'ftypisom', [0, 0, 0, 12], 'mdatc2pa'), 'generated')), GENERATED)
+  for (const b of [bytes([0, 0, 0, 12], 'ftypisom', 'jumbc2pa.claim.v2'), bytes('RIFF', [4, 0, 0, 0], 'WEBPVP8 '), bytes([1, 2, 3]), new Uint8Array(0)]) assert.equal(withOrigin(b, 'generated'), b)
 })
 
 test('marca de origem: a foto da pessoa não vira imagem de IA por ser recortada ou ampliada', () => {
