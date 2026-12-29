@@ -8,7 +8,8 @@ import { msg, num, tr } from '../i18n.mjs'
 import { Consent } from './Consent'
 import { FileButton } from './FileButton'
 import { src } from './Gallery'
-import { clean, usd } from './cloudkit'
+import { clean, firstFrame, usd } from './cloudkit'
+import { CloudSpending } from './CloudSpending'
 import { MAKER_ICONS } from './makerIcons'
 import { search } from './search'
 import { Hero } from './Stage'
@@ -26,6 +27,7 @@ const QUALITY: Record<string, string> = { low: msg('Low quality'), medium: msg('
 
 const work = {
   kind: 'image' as 'image' | 'video',
+  /** O id, ou o nome quando vem do Histórico. */
   model: { image: '', video: '' },
   prompt: '',
   ratio: '',
@@ -37,6 +39,36 @@ const work = {
   clip: null as { url: string; name: string; bytes: Uint8Array } | null,
   /** Quem aparece no que vai sair do PC autorizou; foto ou vídeo novo pergunta de novo. */
   consent: false,
+  /** O resultado que está sendo refeito saiu de fotos ou de um vídeo que não estão mais aqui. */
+  lost: false,
+}
+
+/**
+ * Deixa a página pronta para refazer um resultado: o mesmo pedido, com ele de referência (ou o primeiro quadro do vídeo). O que já era pago
+ * volta com o mesmo modelo. Nada sai do PC aqui: a autorização e o clique continuam sendo da pessoa.
+ */
+export async function payAgain(e: Entry) {
+  const kind = e.kind === 'video' ? 'video' : 'image'
+  const paid = e.tool === 'cloud'
+  const picture = async () => (kind === 'video' ? firstFrame(src(e)) : (await fetch(src(e))).blob())
+  const bytes = paid
+    ? null
+    : await picture()
+        .then(clean)
+        .catch(() => {
+          throw new Error(tr('I could not open this result. The file may no longer be on this computer.'))
+        })
+  for (const p of work.photos) URL.revokeObjectURL(p.url)
+  if (work.clip) URL.revokeObjectURL(work.clip.url)
+  Object.assign(work, {
+    kind,
+    prompt: e.tool === 'photo' ? '' : e.prompt,
+    model: paid ? { ...work.model, [kind]: e.model } : work.model,
+    photos: bytes ? [{ url: URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })), name: e.prompt, bytes }] : [],
+    clip: null,
+    consent: false,
+    lost: paid && !!e.sent,
+  })
 }
 
 interface Props {
@@ -95,7 +127,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
   }, [connected, jobs])
 
   const list = models.filter(m => m.kind === w.kind)
-  const model = list.find(m => m.id === w.model[w.kind]) ?? list[0]
+  const model = list.find(m => m.id === w.model[w.kind] || m.name === w.model[w.kind]) ?? list[0]
   useEffect(() => {
     if (!model) return
     let live = true
@@ -111,7 +143,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
   const quality = model?.qualities.includes(w.quality) ? w.quality : ''
   const seconds = model?.durations.length ? (model.durations.includes(w.seconds) ? w.seconds : model.durations.reduce((a, b) => (Math.abs(b - w.seconds) < Math.abs(a - w.seconds) ? b : a))) : 0
   const count = Math.min(w.count, model?.count ?? 1)
-  const room = !model ? 0 : model.kind === 'video' ? model.first || model.needsImage ? 1 : model.refs : model.refs
+  const room = !model ? 0 : model.kind === 'video' ? model.last ? 2 : model.first || model.needsImage ? 1 : model.refs : model.refs
   // O vídeo vai no lugar do primeiro quadro: com os dois, o OpenRouter ignora o vídeo.
   const clip = model?.clip ? w.clip : null
   const photos = clip ? [] : w.photos.slice(0, room)
@@ -164,6 +196,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
     setError('')
     const run = crypto.randomUUID()
     setSending(run)
+    set({ lost: false })
     const ask = { model: model!.id, prompt: w.prompt.trim(), ratio, size, quality, count, seconds, photos: photos.map(p => p.bytes), consent: w.consent, ...(clip ? { clip: clip.bytes } : {}) }
     // O próximo pedido pode sair enquanto este corre.
     void window.api
@@ -324,7 +357,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
             {room > 0 && !clip && (
               <div className="cloud-photos">
                 <span>
-                  {model?.first ? tr('First frame') : tr('Reference photos (optional)')} {room > 1 && <output>{`${num(photos.length)}/${num(room)}`}</output>}
+                  {model?.last ? tr('First frame, and the last one if you want') : model?.first ? tr('First frame') : tr('Reference photos (optional)')} {room > 1 && <output>{`${num(photos.length)}/${num(room)}`}</output>}
                 </span>
                 <div className="cloud-row">
                   {photos.map((p, i) => (
@@ -333,6 +366,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                       <button aria-label={tr('Remove {0}', p.name)} onClick={() => set({ photos: work.photos.filter((_, k) => k !== i) })}>
                         <XIcon size={12} weight="bold" aria-hidden="true" />
                       </button>
+                      {model?.last && <small>{i ? tr('Last frame') : tr('First frame')}</small>}
                     </span>
                   ))}
                   {photos.length < room && (
@@ -364,6 +398,11 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                   <span>{tr('The new video follows its movement, camera or style: say which in the description. It takes the place of the first frame.')}</span>
                 </div>
               </div>
+            )}
+            {w.lost && !sends && (
+              <p role="status" data-cloud-lost>
+                {tr('This one was made with a photo or a video that is not kept here. Add it again, or it comes out from the text only.')}
+              </p>
             )}
             {sends && (
               <Consent checked={w.consent} onChange={consent => set({ consent })}>
@@ -425,6 +464,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
             )}
           </section>
         )}
+        {connected && <CloudSpending history={history} onLimits={() => void window.api.cloudLimits().catch(err => setError(message(err)))} />}
       </div>
     </div>
   )

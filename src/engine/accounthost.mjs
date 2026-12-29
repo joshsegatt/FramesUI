@@ -40,13 +40,15 @@ export function accountHost({ outputDir, send, writeLog, readHistory, addHistory
       : null
   /** @type {ReturnType<typeof createCloud> | undefined} */
   let cloudHost
+  // O endereço de mentira das provas só vale rodando do código: no app instalado, nada desvia a chave.
+  const base = (!app.isPackaged && process.env.FRAMES_TEST_CLOUD) || CLOUD
+  const openPage = (/** @type {string} */ url) => (base !== CLOUD ? void fetch(url).catch(() => {}) : shell.openExternal(url))
   const cloud = () =>
     (cloudHost ??= createCloud({
-      // O endereço de mentira das provas só vale rodando do código: no app instalado, nada desvia a chave.
-      base: (!app.isPackaged && process.env.FRAMES_TEST_CLOUD) || CLOUD,
+      base,
       folder: app.getPath('userData'),
       seal: systemSeal(),
-      openPage: url => (process.env.FRAMES_TEST_CLOUD && !app.isPackaged ? void fetch(url).catch(() => {}) : shell.openExternal(url)),
+      openPage,
       onChange: s => send('frames:cloud', s),
       onFail: (asked, why, cost, note) => {
         writeLog(`Cloud: ${asked.model}: ${inEnglish(why)}`)
@@ -88,7 +90,7 @@ export function accountHost({ outputDir, send, writeLog, readHistory, addHistory
       const clip = ext === 'mp4' ? mp4Info(bytes) : null
       const { width, height } = clip ?? ((!video && imageSize(bytes)) || { width: 0, height: 0 })
       /** @type {Entry} */
-      const entry = { ...(video ? { kind: /** @type {const} */ ('video'), duration: clip?.seconds || asked.seconds } : {}), tool: 'cloud', ...(asked.film ? { director: asked.film, shot: asked.shot, order: asked.order } : {}), file, prompt: asked.prompt, seed: 0, steps: 0, cfg: 0, width, height, model: asked.name, cost: cost === null ? null : cost / good.length, seconds, at: Date.now() + i }
+      const entry = { ...(video ? { kind: /** @type {const} */ ('video'), duration: clip?.seconds || asked.seconds } : {}), tool: 'cloud', ...(asked.film ? { director: asked.film, shot: asked.shot, order: asked.order } : {}), ...(asked.sent || asked.film ? { sent: true } : {}), file, prompt: asked.prompt, seed: 0, steps: 0, cfg: 0, width, height, model: asked.name, cost: cost === null ? null : cost / good.length, seconds, at: Date.now() + i }
       return entry
     })
     try {
@@ -108,6 +110,8 @@ export function accountHost({ outputDir, send, writeLog, readHistory, addHistory
   action('frames:cloud-key', { name: 'cloud.key', description: 'Save an OpenRouter key.', risk: 'system', ui: true, args: ['key'], input: obj({ key: str(300) }, ['key']) }, async ({ key }) => cloud().useKey(key))
   action('frames:cloud-disconnect', { name: 'cloud.disconnect', description: 'Forget the OpenRouter key.', risk: 'system', ui: true, input: noInput }, async () => cloud().disconnect())
   action('frames:cloud-account', { name: 'cloud.account', description: 'Spending of the connected account.', risk: 'read', ui: true, input: noInput }, async () => cloud().account())
+  // O limite por mês é o do OpenRouter: vale também para o que é pedido fora do app, e o app não pode passar por cima dele.
+  action('frames:cloud-limits', { name: 'cloud.limits', description: 'Open the OpenRouter page with the spending limit of each key.', risk: 'system', ui: true, input: noInput }, async () => void (await openPage(`${base}/settings/keys`)))
   action('frames:cloud-models', { name: 'cloud.models', description: 'Paid image and video models.', risk: 'read', ui: true, input: noInput }, async () => cloud().models())
   action('frames:cloud-price', { name: 'cloud.price', description: 'Price of a paid model.', risk: 'read', ui: true, args: ['model'], input: obj({ model: str(200) }, ['model']) }, async ({ model }) => cloud().price(String(model)))
   action('frames:cloud-cancel', { name: 'cloud.cancel', description: 'Stop waiting for a paid image.', risk: 'create', ui: true, args: ['run'], input: obj({ run: str(100) }, ['run']) }, async ({ run }) => cloud().cancel(String(run)))
@@ -129,11 +133,11 @@ export function accountHost({ outputDir, send, writeLog, readHistory, addHistory
     if ((photos.length || input?.clip) && input?.consent !== true) throw new Error(tr('Confirm that the person in the photo agreed to appear.'))
     const [ratio, size, quality] = [String(input?.ratio ?? ''), String(input?.size ?? ''), String(input?.quality ?? '')]
     /** @type {import('./cloudhost.mjs').Asked} */
-    const asked = { prompt, model: m.id, name: m.name, ratio, size }
+    const asked = { prompt, model: m.id, name: m.name, ratio, size, ...(photos.length || input?.clip ? { sent: true } : {}) }
     if (m.kind === 'video') {
       if (input?.clip && !m.clip) throw new Error(tr('This model does not take a video.'))
       if (m.needsImage && !photos.length) throw new Error(tr('This model needs a first frame: add a photo.'))
-      const body = videoBody(m, { prompt, ratio, size, quality, seconds: Number(input?.seconds), clip: input?.clip ? readyClip(input.clip) : null, ...(m.first ? { first: photos[0] ?? null } : { pictures: photos }) })
+      const body = videoBody(m, { prompt, ratio, size, quality, seconds: Number(input?.seconds), clip: input?.clip ? readyClip(input.clip) : null, ...(m.first ? { first: photos[0] ?? null, last: photos[1] ?? null } : { pictures: photos }) })
       await cloud().video(String(run), body, { ...asked, seconds: body.duration })
       return []
     }

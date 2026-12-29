@@ -39,3 +39,24 @@ export function overCap(now, cost) {
   const over = now.cap === null ? 0 : now.spent + now.waiting + cost - now.cap
   return over > EPS ? over : 0
 }
+
+/**
+ * O que os modelos pagos custaram, por mês e por modelo, do mais novo ao mais antigo e do mais caro ao mais barato. Só conta o que ainda
+ * está no Histórico: a conta inteira é a do OpenRouter.
+ * @param {{ tool?: string, model: string, cost?: number | null, at: number }[]} history
+ */
+export function spending(history) {
+  /** @type {Map<string, { at: number, total: number, models: Map<string, { total: number, count: number }> }>} */
+  const months = new Map()
+  for (const e of history) {
+    if (e.tool !== 'cloud' || !(Number(e.cost) > 0)) continue
+    const day = new Date(e.at)
+    const key = `${day.getFullYear()}-${day.getMonth()}`
+    const month = months.get(key) ?? { at: new Date(day.getFullYear(), day.getMonth()).getTime(), total: 0, models: new Map() }
+    const model = month.models.get(e.model) ?? { total: 0, count: 0 }
+    months.set(key, month)
+    month.models.set(e.model, { total: model.total + Number(e.cost), count: model.count + 1 })
+    month.total += Number(e.cost)
+  }
+  return [...months.values()].sort((a, b) => b.at - a.at).map(m => ({ at: m.at, total: m.total, models: [...m.models].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.total - a.total) }))
+}
