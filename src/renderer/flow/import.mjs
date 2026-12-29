@@ -92,7 +92,12 @@ const MAX_SEARCH = 300 * 2 ** 20
  */
 export function embedded(bytes) {
   const { workflow, prompt } = pngText(bytes)
-  if (workflow ?? prompt) return JSON.parse(workflow ?? prompt)
+  for (const text of [workflow, prompt]) {
+    try {
+      const got = JSON.parse(text)
+      if (got && typeof got === 'object') return got
+    } catch {} // não tem, ou outro programa guardou ali um texto comum
+  }
   if (bytes.length > MAX_SEARCH || !bytes.subarray(0, 64).includes(0)) return null
   let request = null
   for (let at = bytes.indexOf(0x7b); at >= 0; at = bytes.indexOf(0x7b, at + 1)) {

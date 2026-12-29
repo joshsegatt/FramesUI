@@ -1,4 +1,5 @@
 import {
+  type FinalConnectionState,
   type OnConnectEnd,
   addEdge,
   Background,
@@ -1164,7 +1165,6 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     )
   }
 
-  // Soltou a ligação no fundo: a busca abre ali, e o nó escolhido já entra ligado.
   /** A ponta de um fio levada a outro ponto; no vazio, o fio sai. */
   const onReconnect = (old: Edge, c: Connection) => {
     if (old.source === c.source && old.sourceHandle === c.sourceHandle && old.target === c.target && old.targetHandle === c.targetHandle) return
@@ -1172,11 +1172,13 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     // Num ponto novo do subgrafo, as portas é que mudaram, e a de antes fica.
     if (!isNew(c.source, c.sourceHandle) && !isNew(c.target, c.targetHandle)) setEdges(list => list.filter(e => e.id !== old.id))
   }
-  const onReconnectEnd = (e: globalThis.MouseEvent | TouchEvent, old: Edge) => {
-    if (!(e.target as Element | null)?.closest?.('.react-flow__pane')) return
+  const onReconnectEnd = (e: globalThis.MouseEvent | TouchEvent, old: Edge, _: unknown, end: FinalConnectionState) => {
+    // Perto de um ponto, a ponta gruda nele mesmo com o mouse no fundo.
+    if (end.toHandle || !(e.target as Element | null)?.closest?.('.react-flow__pane')) return
     commit()
     setEdges(list => list.filter(c => c.id !== old.id))
   }
+  // Soltou a ligação no fundo: a busca abre ali, e o nó escolhido já entra ligado.
   const onConnectEnd: OnConnectEnd = (e, end) => {
     if (end.toHandle || !end.fromNode || !end.fromHandle?.id || isNew(end.fromNode.id, end.fromHandle.id) || !(e.target as Element | null)?.closest?.('.react-flow__pane')) return
     const { clientX: x, clientY: y } = 'changedTouches' in e ? e.changedTouches[0] : e
@@ -1196,6 +1198,13 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
   /** Arquivos soltos ou colados: num nó que abre aquele tipo, entram nele; com um fluxo dentro, ele abre; os outros viram o nó que os abre. */
   const takeFiles = async (files: File[], at: { x: number; y: number }, over?: string) => {
     const spot = flow.screenToFlowPosition(at)
+    const { live, path } = now.current.book
+    /** O envio espera o motor ligar: enquanto isso, a pessoa pode ter ido a outro fluxo. */
+    const send = async (kind: Media, bytes: Uint8Array) => {
+      const value = await MEDIA[kind].send(bytes)
+      if (now.current.book.live !== live || now.current.book.path !== path) throw new Error(tr('Another workflow was opened before the file was ready. Drop it again.'))
+      return value
+    }
     for (const [k, file] of files.entries()) {
       const kind = (['image', 'video', 'audio'] as const).find(m => file.type.startsWith(`${m}/`))
       try {
@@ -1204,10 +1213,10 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
         const field = kind && node && isFrames(node) ? mediaField(catalog[node.data.type], kind) : undefined
         const def = kind && base[MEDIA[kind].node]
         const own = kind && mediaField(def, kind)
-        if (field) ctx.setValue(node!.id, field, await MEDIA[kind!].send(bytes))
+        if (field) ctx.setValue(node!.id, field, await send(kind!, bytes))
         else if (!def || !own || embedded(bytes)) openBytes(file.name, bytes)
         else {
-          const value = await MEDIA[kind].send(bytes)
+          const value = await send(kind, bytes)
           commit()
           const fresh: FNode = { id: `n${Date.now().toString(36)}${k}`, type: 'frames', position: { x: spot.x + k * 340, y: spot.y }, selected: true, data: { type: def.type, values: { ...defaultValues(def), [own]: value } } }
           setNodes(list => [...list.map(n => (k ? n : { ...n, selected: false })), fresh])

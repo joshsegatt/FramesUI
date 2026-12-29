@@ -22,6 +22,7 @@
   "Basic": "Базовый",
   "Brush": "Кисть",
   "Brush size": "Размер кисти",
+  "Another workflow was opened before the file was ready. Drop it again.": "Другой рабочий процесс был открыт до того, как файл был готов. Перетащите его ещё раз.",
   "Choose a file.": "Выберите файл.",
   "CLIP final layer": "Последний слой CLIP",
   "CLIP strength": "Сила CLIP",

@@ -133,8 +133,13 @@ try {
   const [all0, end] = [await wires(), await js(`(() => { for (const a of document.querySelectorAll('.react-flow__edgeupdater-target')) { const r = a.getBoundingClientRect(); const [x, y] = [r.x + 4, r.y + r.height / 2]; if (document.elementFromPoint(x, y) === a) return [x, y] } })()`)]
   const free = await js(`(() => { for (let y = innerHeight - 120; y > 200; y -= 20) for (let x = 200; x < innerWidth - 300; x += 40) if (document.elementFromPoint(x, y)?.classList.contains('react-flow__pane')) return [x, y] })()`)
   const mouse = (/** @type {string} */ type, /** @type {number[]} */ [x, y]) => app.cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
-  await mouse('mouseMoved', end), await mouse('mousePressed', end), await mouse('mouseMoved', [end[0] - 30, end[1] + 30]), await mouse('mouseMoved', free), await mouse('mouseReleased', free)
-  await sleep(400)
+  const drag = async (/** @type {number[]} */ to) => {
+    for (const [type, at] of /** @type {[string, number[]][]} */ ([['mouseMoved', end], ['mousePressed', end], ['mouseMoved', [end[0] - 30, end[1] + 30]], ['mouseMoved', to], ['mouseReleased', to]])) await mouse(type, at)
+    await sleep(400)
+  }
+  await drag([end[0] + 14, end[1] + 13])
+  fail((await wires()) === all0, 'O fio solto perto do ponto dele sumiu.')
+  await drag(free)
   fail((await wires()) === all0 - 1, `Fios: ${all0} antes, ${await wires()} depois de soltar um.`)
   await app.shot('nos-fio')
   if (await js(`!!document.querySelector('.palette')`)) await key('Escape', 'Escape', 27)
