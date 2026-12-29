@@ -43,6 +43,7 @@ import { Install, LAST } from './Install'
 import { setWorking } from './cue/pulse'
 import { backTarget, versionsOf } from './versions'
 import { MAX_REFS } from '../engine/reference.mjs'
+import { ownPhoto } from '../engine/origin.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
 import { LoopButton } from './Loop'
 import { AgentChat } from './AgentChat'
@@ -526,7 +527,12 @@ export function App() {
     app!.controls.filter(c => c.kind === 'image' || c.kind === 'video').every(c => appImages[c.id])
   /** Quem aparece na foto do PC que entrou como pessoa autorizou. */
   const [agreed, setAgreed] = useState(false)
-  const askAgreed = refs.some(r => r.ref.kind === 'character' && 'image' in r.ref)
+  const ofPerson = (file: string) => {
+    const find = (f: string) => history.find(e => e.file === f)
+    const entry = find(file)
+    return !!entry && ownPhoto(entry, find)
+  }
+  const askAgreed = refs.some(({ ref }) => ref.kind === 'character' && ('image' in ref || ('file' in ref && ofPerson(ref.file))))
   // Com fotos de referência, quem gera é o FLUX.2 Klein (o mesmo do Editar), e não o modelo do seletor.
   const useRefs = view === 'image' && !appActive && level === 'basic' && refs.length > 0
   const guideShown = view === 'image' && !appActive && !useRefs && !!tpl?.guide
@@ -902,7 +908,7 @@ export function App() {
   // O painel só existe na aba Imagem, sem fluxo pronto aberto: escolher uma referência fecha o fluxo de imagem e vai para lá.
   const addRef = (url: string, ref: RefImage) => {
     clearGuide() // outro caminho: com Referências, quem gera é o Klein
-    if ('image' in ref) setAgreed(false)
+    setAgreed(false)
     setRefs(list => (list.length >= MAX_REFS ? list : [...list, { id: crypto.randomUUID(), url, ref }]))
     setLevel('basic')
     if (app?.app === 'image') closeApp()
