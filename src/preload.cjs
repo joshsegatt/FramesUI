@@ -107,6 +107,7 @@ contextBridge.exposeInMainWorld('api', {
   cloudKey: call('frames:cloud-key'),
   cloudDisconnect: call('frames:cloud-disconnect'),
   cloudAccount: call('frames:cloud-account'),
+  cloudLimits: call('frames:cloud-limits'),
   cloudModels: call('frames:cloud-models'),
   cloudPrice: call('frames:cloud-price'),
   cloudMake: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:cloud-make', run, input),

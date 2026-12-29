@@ -78,6 +78,8 @@ export interface Entry {
   tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop' | 'speak' | 'cloud' | 'photo' | 'frame' | 'extend'
   /** Modelo pago: quanto o OpenRouter cobrou, em dólares (null: ele não disse). */
   cost?: number | null
+  /** Modelo pago: foram fotos ou um vídeo junto com o texto, e eles não ficam guardados. */
+  sent?: boolean
   /** Fundo novo de um recorte: cor, a foto desfocada ou uma cena descrita. */
   backdrop?: { kind: Backdrop; color?: string; text?: string; english?: string }
   /** Expandir: o formato e o que a pessoa pediu para a área nova (english: o que foi ao modelo). */
@@ -832,6 +834,7 @@ declare global {
       cloudKey(key: string): Promise<CloudState>
       cloudDisconnect(): Promise<CloudState>
       cloudAccount(): Promise<CloudAccount>
+      cloudLimits(): Promise<void>
       cloudModels(): Promise<CloudModel[]>
       cloudPrice(model: string): Promise<CloudPrice>
       /** Volta com as imagens; vídeo volta vazio e chega depois pelo Histórico. */
