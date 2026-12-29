@@ -76,6 +76,15 @@ try {
   await app.shot('270-outro-programa')
   await add(other)
   fail((await js(`document.querySelectorAll('.models-other li').length`)) === 1, 'A mesma pasta entrou duas vezes.')
+  // Uma lista pedida bem na hora em que o motor religa: os dois já esperaram um pelo outro para sempre.
+  for (const ms of [0, 20, 40, 60]) {
+    const end = await js(`(async () => {
+      window.api.modelFiles().catch(() => {})
+      await new Promise(r => setTimeout(r, ${ms}))
+      return Promise.race([window.api.addOtherModels().then(() => 'ok', e => e.message), new Promise(r => setTimeout(() => r('preso'), 20_000))])
+    })()`)
+    fail(end === 'ok', `Religar com uma lista sendo lida (${ms} ms): ${end}`)
+  }
 
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
   for (const lang of Object.keys(LANGS)) {
@@ -96,7 +105,8 @@ try {
   writeFileSync(main, `if (process.argv.some(a => a.endsWith('frames-other-models.yaml') && require('node:fs').readFileSync(a, 'utf8').includes('segundo'))) process.exit(1)\n${code}`)
   await add(second)
   fail(/voltei ao que estava/.test(await alert()) && !readFileSync(list, 'utf8').includes('segundo'), `Motor que não liga: ${await alert()}`)
-  fail(!!(await row('realista_xl')), 'Voltar tirou a pasta de antes.')
+  // A troca começou com a página ainda lendo a lista, que se perde quando o motor religa: ela é lida de novo.
+  await waitFor('a pasta de antes de volta', `[...document.querySelectorAll('.model-row')].some(r => r.innerText.includes('realista_xl'))`, 20)
   writeFileSync(main, code)
 
   renameSync(other, `${other}-longe`)
@@ -112,13 +122,18 @@ try {
   await waitFor('modelo de fora escolhido', `/realista/i.test(${chosen})`, 20)
   await open()
   await js(`document.querySelector('.models-other li button').click()`)
-  await waitFor('pasta fora', `!document.querySelector('.models-other li')`, 60)
+  await waitFor('fim da retirada', `document.querySelector('.models-other').getAttribute('aria-busy') === 'false'`, 60)
+  fail(!(await alert()) && !(await rows()), `Parar de usar: ${await alert()} / ${await rows()}`)
   fail(!existsSync(list) && files.every(f => existsSync(f)), 'Parar de usar deixou resto ou mexeu nos arquivos.')
   await waitFor('modelo fora da lista', `!document.querySelector('.models').innerText.includes('realista_xl')`, 20)
   await js(`[...document.querySelectorAll('.top .tabs button')].find(b => b.innerText.trim() === 'Imagem').click()`)
   await sleep(500)
   fail(!/realista/i.test(await js(chosen)), `O modelo que saiu continua escolhido: ${await js(chosen)}`)
   console.log('APROVADO: modelos de outro programa.')
+} catch (err) {
+  const log = path.join(data, 'logs', 'frames.log')
+  if (existsSync(log)) console.error(`Fim do registro do app:\n${readFileSync(log, 'utf8').trim().split('\n').slice(-25).join('\n')}`)
+  throw err
 } finally {
   app?.close()
   await sleep(3000)

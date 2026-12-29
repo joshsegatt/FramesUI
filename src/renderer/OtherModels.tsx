@@ -5,7 +5,7 @@ import type { BootInfo } from './frames'
 import { message } from './message'
 
 /** As pastas de outros programas cujos modelos aparecem aqui, sem copiar nada. O motor lê a lista ao ligar, então mudar religa ele. */
-export function OtherModels({ onChanged }: { onChanged: (info: BootInfo) => void }) {
+export function OtherModels({ onChanged }: { onChanged: (info: BootInfo | null) => void }) {
   const [list, setList] = useState<{ root: string; models: number | null }[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -16,15 +16,16 @@ export function OtherModels({ onChanged }: { onChanged: (info: BootInfo) => void
   const change = async (go: () => Promise<BootInfo | null>) => {
     setBusy(true)
     setError('')
+    let info: BootInfo | null = null
     try {
-      const info = await go()
-      if (info) onChanged(info)
+      info = await go()
       await load()
     } catch (err) {
       setError(message(err))
-    } finally {
-      setBusy(false)
     }
+    // Também quando não deu certo: o motor religou do mesmo jeito, e a lista que a página lia nessa hora se perdeu.
+    onChanged(info)
+    setBusy(false)
   }
   return (
     <section className="models-storage models-other" aria-label={tr('Models from another program')} aria-busy={busy}>

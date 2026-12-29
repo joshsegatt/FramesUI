@@ -1315,12 +1315,22 @@ const audioMime = (/** @type {string} */ name) => (/\.mp3$/i.test(name) ? 'audio
 let catalog
 /** O catálogo já lido, para quem não pode esperar por ele (a contagem de nós de cada geração). @type {Record<string, any> | undefined} */
 let catalogRead
-/** Catálogo de nós do motor, lido uma vez. Pedido que falhou (motor dormindo ou caindo) não fica guardado. */
+/**
+ * Uma leitura guardada (catálogo, fluxos prontos) pedida com o motor desligado: liga antes, e só então ela é guardada. Guardada já esperando
+ * o motor, prendia o app: `boot` também a usa, e um esperava o outro para sempre.
+ * @template T @param {() => Promise<T>} read @returns {Promise<T>}
+ */
+async function onceOn(read) {
+  await boot()
+  if (!engine) throw new Error(tr('The engine is not running.'))
+  return read()
+}
+/** Catálogo de nós do motor, lido uma vez. Pedido que falhou (motor caindo) não fica guardado. @returns {Promise<Record<string, any>>} */
 function knownNodes() {
+  if (!engine) return onceOn(knownNodes)
+  const { url } = engine
   return (catalog ??= (async () => {
-    if (!engine) await boot()
-    if (!engine) throw new Error(tr('The engine is not running.'))
-    const res = await fetch(`${engine.url}/object_info`)
+    const res = await fetch(`${url}/object_info`)
     if (!res.ok) throw new Error(tr('The engine is not running.'))
     return (catalogRead = /** @type {Record<string, any>} */ (await res.json()))
   })().catch(err => {
@@ -1519,8 +1529,9 @@ const thumbFiles = () => {
 
 /** @type {Promise<Template[]> | undefined} */
 let templates
+/** @returns {Promise<Template[]>} */
 const loadTemplates = () =>
-  (templates ??= (async () => {
+  !engine ? onceOn(loadTemplates) : (templates ??= (async () => {
     const known = await knownNodes()
     const base = path.join(templatesDir(), 'index.json')
     if (!existsSync(base)) return []
