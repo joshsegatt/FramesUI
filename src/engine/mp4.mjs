@@ -19,15 +19,20 @@ export function* boxes(v, at, end) {
 
 /**
  * null: não é um MP4 que se lê. picture: quanto dura a imagem (o som pode ir além dela, e seconds é o maior dos dois). frames: quantos quadros, 0 quando
- * o arquivo não diz (gravado em fragmentos).
- * @param {Uint8Array} bytes @returns {{ width: number, height: number, seconds: number, picture: number, frames: number, audio: boolean } | null}
+ * o arquivo não diz (gravado em fragmentos). channels: os canais do som.
+ * @param {Uint8Array} bytes @returns {{ width: number, height: number, seconds: number, picture: number, frames: number, audio: boolean, channels: number } | null}
  */
 export function mp4Info(bytes) {
   try {
     const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     const moov = [...boxes(v, 0, bytes.byteLength)].find(b => b.type === 'moov')
     if (!moov) return null
-    let [width, height, seconds, picture, frames, scale, audio] = [0, 0, 0, 0, 0, 0, false]
+    let [width, height, seconds, picture, frames, scale, audio, channels] = [0, 0, 0, 0, 0, 0, false, 0]
+    /** Uma caixa da tabela de amostras da trilha. @param {{ from: number, to: number } | undefined} at @param {string} type */
+    const table = (at, type) => {
+      for (const t of ['minf', 'stbl', type]) at = at && [...boxes(v, at.from, at.to)].find(x => x.type === t)
+      return at
+    }
     for (const b of boxes(v, moov.from, moov.to)) {
       if (b.type === 'mvhd') {
         const long = v.getUint8(b.from) === 1
@@ -41,7 +46,12 @@ export function mp4Info(bytes) {
       const hdlr = mdia && [...boxes(v, mdia.from, mdia.to)].find(x => x.type === 'hdlr')
       if (!tkhd || !hdlr) continue
       const kind = String.fromCharCode(...bytes.subarray(hdlr.from + 8, hdlr.from + 12))
-      if (kind === 'soun') audio = true
+      if (kind === 'soun' && !audio) {
+        audio = true
+        // stsd: a descrição do som começa depois de 8 bytes, e os canais ficam 24 adiante dela.
+        const about = table(mdia, 'stsd')
+        channels = about && about.from + 34 <= about.to ? v.getUint16(about.from + 32) : 1
+      }
       if (kind !== 'vide' || width) continue
       // Vídeo de pé gravado deitado traz a rotação na matriz (o termo b não é zero): os lados trocam.
       const m = tkhd.to - 44
@@ -50,12 +60,10 @@ export function mp4Info(bytes) {
       ;[width, height] = [v.getUint32(tkhd.to - 8) / 65536, v.getUint32(tkhd.to - 4) / 65536].map(Math.round)
       if (v.getInt32(m + 4) !== 0) [width, height] = [height, width]
       // stts: quantos quadros de cada duração. A soma é o total.
-      /** @type {{ from: number, to: number } | undefined} */
-      let at = mdia
-      for (const type of ['minf', 'stbl', 'stts']) at = at && [...boxes(v, at.from, at.to)].find(x => x.type === type)
+      const at = table(mdia, 'stts')
       if (at) for (let i = at.from + 8; i + 8 <= at.to; i += 8) frames += v.getUint32(i)
     }
-    return width && height ? { width, height, seconds, picture: picture || seconds, frames, audio } : null
+    return width && height ? { width, height, seconds, picture: picture || seconds, frames, audio, channels } : null
   } catch {
     return null
   }
