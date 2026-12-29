@@ -601,6 +601,41 @@
   opacity: 0.5;
   cursor: default;
 }
+/* O corte do plano: duas pontas na mesma barra, o que fica aceso entre elas. */
+.desk-trim-head {
+  font-variant-numeric: tabular-nums;
+}
+.desk-trim-bar {
+  position: relative;
+  height: 24px;
+}
+.desk-trim-bar::before {
+  content: '';
+  position: absolute;
+  inset: 9px 10px;
+  border-radius: 99px;
+  background: linear-gradient(
+    to right,
+    rgb(255 255 255 / 0.09) calc(var(--from) * 100%),
+    var(--accent) calc(var(--from) * 100%) calc(var(--to) * 100%),
+    rgb(255 255 255 / 0.09) calc(var(--to) * 100%)
+  );
+}
+.desk-trim-bar input[type='range'] {
+  position: absolute;
+  inset: 2px 0;
+  /* As duas pistas se cobrem: só as pontas recebem o mouse. */
+  pointer-events: none;
+}
+.desk-trim-bar input[type='range']::-webkit-slider-runnable-track {
+  background: none;
+}
+.desk-trim-bar input[type='range']::-webkit-slider-thumb {
+  pointer-events: auto;
+}
+.desk-trim .btn {
+  justify-self: start;
+}
 .desk-takes {
   display: flex;
   gap: 8px;

@@ -6,6 +6,7 @@
 import { ArrowClockwiseIcon, CheckIcon, FilmSlateIcon, PencilSimpleIcon, SparkleIcon, StopIcon, WarningIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, filmRoof, graveShots, pickVersion, refilm, verdictOf, versionsOf } from '../engine/director.mjs'
+import { filmLength } from '../engine/trim.mjs'
 import { changedIdea, changesSet, filmIdea, stageFor, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
 import { num, tr, trn } from '../i18n.mjs'
 import { spent } from './AgentParts'
@@ -13,7 +14,7 @@ import { needsLine } from './needs'
 import { checked, docNow, filmRunner, filmStep, isStopped, loadFilm, newSeed, patch as patchFilm, putFilm, subscribe, watchOrders, type FilmDeps } from './film'
 import { STUDIOS } from './Studio'
 import { StudioNeeds } from './StudioExtras'
-import { SIZE_NAMES } from './StudioKit'
+import { secs, SIZE_NAMES } from './StudioKit'
 import { CrewChip, setChanges } from './StudioSet'
 import type { AgentTurn } from './AgentChat'
 import type { CloudModel, EditInfo, Entry, FilmChange, FilmDoc, FilmFormat, FilmMember, FilmPiece } from './frames.d.ts'
@@ -411,7 +412,7 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
   const answered = film.changed ? [] : film.questions.slice(0, film.answers.length)
   const plan = doc?.plan
   const members = plan ? [...plan.cast, ...plan.places] : []
-  const total = plan?.shots.reduce((s, x) => s + x.seconds, 0) ?? film.seconds
+  const total = doc ? filmLength(doc) : film.seconds
   const showBoard = !onBoard && (film.stage === 'board' || film.stage === 'shoot')
   const showCast = !onBoard && (film.stage === 'cast' || showBoard)
   const unfilmed = plan ? plan.shots.flatMap((s, i) => ((!has(doc.clips[i]) || clipDue(doc, i)) && !filmsHere(plan, s) ? [i] : [])) : []
@@ -463,7 +464,7 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
           {!onBoard && <details key={film.stage === 'script' ? 'open' : 'folded'} className="agent-film-script" open={film.stage === 'script'}>
             <summary>
               <b>{plan.title}</b>
-              <small>{[tr(STUDIOS.find(s => s.key === film.kind)!.name), film.format === '9:16' ? tr('Vertical 9:16') : tr('Horizontal 16:9'), trn(plan.shots.length, '{0} shot', '{0} shots'), tr('{0} s', num(total))].join(' · ')}</small>
+              <small>{[tr(STUDIOS.find(s => s.key === film.kind)!.name), film.format === '9:16' ? tr('Vertical 9:16') : tr('Horizontal 16:9'), trn(plan.shots.length, '{0} shot', '{0} shots'), secs(total)].join(' · ')}</small>
             </summary>
             <p>{plan.logline}</p>
             <ol>

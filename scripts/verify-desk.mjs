@@ -1,0 +1,174 @@
+// @ts-check
+// Prova da mesa do Studio no app real, sem placa: motor de mentira (fake-home.mjs). Cortar um plano pelas duas pontas, com o mouse e com o
+// teclado: o vídeo toca só o pedaço, a linha do tempo e o total acompanham, o corte volta ao reabrir, e o que vai ao motor é o pedaço, nos
+// planos juntados (Cinema) e na montagem (Drama). Uso: npm run verify:desk.
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { enginePaths } from '../src/engine/install.mjs'
+import { LANGS } from '../src/i18n.mjs'
+import { launch, sleep } from './cdp.mjs'
+import { fakeHome } from './fake-home.mjs'
+import { SCAN, SETTLE } from './overlap.mjs'
+
+/** @param {unknown} ok @param {string} text */
+const fail = (ok, text) => {
+  if (!ok) throw new Error(text)
+}
+const { home, data, clean } = fakeHome()
+const { engine } = enginePaths(home, 'frames')
+const json = (/** @type {string} */ f) => JSON.parse(readFileSync(f, 'utf8'))
+const catalogFile = path.join(engine, 'catalog.json')
+writeFileSync(catalogFile, JSON.stringify({ ...json(catalogFile), ...json('test/fixtures/frames-nodes.json') }))
+
+const historyFile = path.join(data, 'frames-history.json')
+const pic = 'smoke_0.jpg'
+const film = (/** @type {string} */ id, /** @type {any} */ more, /** @type {any[]} */ lines) => ({
+  id, idea: 'x', format: '16:9', seconds: 9, seed: 7, at: Date.now(), ...more,
+  plan: { title: `Filme ${id}`, logline: 'Three shots.', genre: 'thriller', look: 'cinematic drama film', studio: id, cast: [{ id: 'c1', name: 'Ana', look: 'a woman' }], places: [{ id: 'p1', name: 'Cliff', look: 'a sea cliff' }], shots: ['Waves crash', 'Ana turns', 'Ana runs'].map((action, i) => ({ seconds: 3, size: 'medium', camera: 'static', place: 'p1', cast: ['c1'], action, beat: action, after: 'cut', line: lines[i] ?? null })) },
+  sheets: { c1: pic, p1: pic }, frames: [pic, pic, pic], odd: [null, null, null], clips: [0, 1, 2].map(i => `${id}_${i}.mp4`),
+})
+mkdirSync(path.join(data, 'films'), { recursive: true })
+const history = json(historyFile)
+const FILMS = { cinema: film('cinema', { cut: { sound: 'simple' } }, []), drama: film('drama', { cut: { captions: false } }, [{ who: 'c1', text: 'Espera.' }]) }
+for (const [id, doc] of Object.entries(FILMS)) {
+  writeFileSync(path.join(data, 'films', `${id}.json`), JSON.stringify(doc))
+  doc.clips.forEach((file, shot) => {
+    copyFileSync(path.join(engine, 'figure.mp4'), path.join(data, 'output', file))
+    history.push({ kind: 'video', file, prompt: 'x', seed: 1, steps: 8, cfg: 1, width: 480, height: 264, duration: 3, model: 'm', seconds: 1, at: 1, director: id, shot })
+  })
+}
+writeFileSync(historyFile, JSON.stringify(history))
+Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
+
+/** O que o app pediu ao motor desde a última vez. @returns {Record<string, { class_type: string, inputs: any }>[]} */
+const asked = () => {
+  const f = path.join(engine, 'asked.jsonl')
+  const list = existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : []
+  rmSync(f, { force: true })
+  return list
+}
+const node = (/** @type {any[]} */ list, /** @type {string} */ type) => list.flatMap(g => Object.values(g)).filter(n => n.class_type === type)
+/** @type {any} */
+let app
+try {
+  app = await launch()
+  const js = (/** @type {string} */ code) => app.js(code)
+  const waitFor = (/** @type {string} */ a, /** @type {string} */ b, /** @type {number} */ c) => app.waitFor(a, b, c)
+  const open = async (/** @type {string} */ lang) => {
+    await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
+    await js(`window.api.setLang(${JSON.stringify(lang)})`)
+    await js('location.reload()')
+    await sleep(1200)
+    await waitFor('app de volta', `!!document.querySelector(".foot .ready") && document.documentElement.lang === ${JSON.stringify(lang)}`, 60)
+  }
+  const click = (/** @type {string} */ sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) throw new Error('Sumiu: ' + ${JSON.stringify(sel)}); if (e.disabled) throw new Error('Desligado: ' + ${JSON.stringify(sel)}); e.click() })()`)
+  const desk = async (/** @type {string} */ id) => {
+    await click('[data-studio]')
+    await sleep(500)
+    await js(`document.querySelector('.studio-back')?.click()`)
+    await waitFor('filme na lista', `[...document.querySelectorAll('.page button')].some(b => b.innerText.includes('Filme ${id}'))`, 20)
+    await js(`[...document.querySelectorAll('.page button')].find(b => b.innerText.includes('Filme ${id}')).click()`)
+    await waitFor('mesa', `!!document.querySelector('.desk-next')`, 15)
+  }
+  const pick = async (/** @type {number} */ i) => {
+    await js(`document.querySelectorAll('.desk-card')[${i}].click()`)
+    await waitFor('barra do corte', `!!document.querySelector('.desk-trim-bar input')`, 10)
+  }
+  /** Leva uma ponta (0 começo, 1 fim) com o mouse de verdade. */
+  const drag = async (/** @type {number} */ end, /** @type {number} */ to) => {
+    await js(`document.querySelector('.desk-trim').scrollIntoView({ block: 'center' })`)
+    await sleep(200)
+    const at = await js(`(() => { const x = document.querySelectorAll('.desk-trim-bar input')[${end}], r = x.getBoundingClientRect(); const put = v => r.left + 10 + (r.width - 20) * v / Number(x.max); return { y: r.top + r.height / 2, from: put(Number(x.value)), to: put(${to}) } })()`)
+    const mouse = (/** @type {string} */ type, /** @type {number} */ x) => app.cdp('Input.dispatchMouseEvent', { type, x, y: at.y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
+    await mouse('mousePressed', at.from)
+    for (const k of [0.3, 0.7, 1]) await mouse('mouseMoved', at.from + (at.to - at.from) * k)
+    await mouse('mouseReleased', at.to)
+    await sleep(200)
+  }
+  const ends = () => js(`[...document.querySelectorAll('.desk-trim-bar input')].map(x => Number(x.value))`)
+  const near = (/** @type {number} */ a, /** @type {number} */ b) => Math.abs(a - b) <= 0.06
+  const strip = () => js(`[...document.querySelectorAll('.desk-time li')].map(x => x.innerText.trim())`)
+  const assemble = async () => {
+    asked()
+    await click('.desk-next')
+    await sleep(400)
+    await waitFor('filme pronto', `(!document.querySelector('.desk-next').disabled && !document.querySelector('.desk-next').ariaBusy?.includes('true')) || !!document.querySelector('.director .error')`, 90)
+    const error = await js(`document.querySelector('.director .error')?.innerText ?? ''`)
+    fail(!error, `A montagem falhou: ${error}`)
+    return asked()
+  }
+
+  await open('pt-BR')
+  await desk('cinema')
+  await pick(0)
+  fail(!(await js(`!!document.querySelector('.desk-trim .btn')`)), 'O plano inteiro não tem o que desfazer.')
+  fail(await js(`(e => e.value === e.max)(document.querySelectorAll('.desk-trim-bar input')[1])`), 'Inteiro, a ponta do fim não está no fim.')
+  await drag(1, 1.5)
+  await drag(1, 9)
+  fail(!(await js(`!!document.querySelector('.desk-trim .btn')`)), 'De volta ao fim, o plano ainda conta como cortado.')
+  await drag(0, 0.8)
+  await drag(1, 2.2)
+  const [from, to] = await ends()
+  fail(near(from, 0.8) && near(to, 2.2), `As pontas pararam em ${from} e ${to}.`)
+  fail(near(await js(`document.querySelector('.desk-preview video').currentTime`), 2.15), 'O vídeo não mostra o quadro da ponta que andou.')
+  fail(/1,4 s/.test((await strip())[0]) && /7,4 s/.test(await js(`document.querySelector('.desk-total').innerText`)), `A linha do tempo: ${await strip()}`)
+  await app.shot('220-corte')
+  // Tocando, o vídeo fica dentro do pedaço por mais de uma volta, no painel e no cartão.
+  for (const where of ['.desk-preview video', '.desk-card video']) {
+    const seen = await js(`(async () => { const v = document.querySelector('${where}'); v.muted = true; await v.play(); const t = []; const end = performance.now() + 3200; while (performance.now() < end) { await new Promise(r => v.requestVideoFrameCallback(r)); t.push(v.currentTime) } return { low: Math.min(...t.slice(2)), high: Math.max(...t.slice(2)), back: t.some((x, i) => i > 2 && x < t[i - 1] - 0.5) } })()`)
+    fail(seen.low >= from - 0.06 && seen.high <= to + 0.12 && seen.back, `${where} saiu do pedaço: ${JSON.stringify(seen)}`)
+  }
+  // As pontas não se cruzam, e o teclado anda de pouco em pouco.
+  await drag(0, 2.9)
+  fail(near((await ends())[0], to - 0.5), `A ponta do começo passou da outra: ${await ends()}`)
+  await js(`document.querySelectorAll('.desk-trim-bar input')[0].focus()`)
+  for (let i = 0; i < 4; i++) for (const type of ['keyDown', 'keyUp']) await app.cdp('Input.dispatchKeyEvent', { type, key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 })
+  await sleep(200)
+  const now = (await ends())[0]
+  fail(near(now, to - 0.7), `O teclado levou o começo a ${now}.`)
+  const cut = node(await assemble(), 'Video Slice')
+  fail(cut.length === 1 && near(cut[0].inputs.start_time, now) && near(cut[0].inputs.start_time + cut[0].inputs.duration, to), `O pedido ao motor: ${JSON.stringify(cut)}`)
+  const made = (await js('window.api.history()'))[0]
+  fail(made.director === 'cinema' && Math.abs(made.duration - (0.7 + 2 * 73 / 24)) < 0.15, `A duração do filme no Histórico: ${made.duration}`)
+
+  // Reaberto: o corte volta; solto, o plano entra inteiro de novo.
+  await sleep(900)
+  await open('pt-BR')
+  await desk('cinema')
+  await pick(0)
+  await waitFor('vídeo aberto', `document.querySelector('.desk-preview video').readyState > 0`, 10)
+  fail(near((await ends())[0], now), `Reaberto, o corte começa em ${await ends()}.`)
+  await click('.desk-trim .btn')
+  await sleep(200)
+  fail((await ends())[0] === 0 && !node(await assemble(), 'Video Slice').length, 'O plano inteiro ainda saiu cortado.')
+
+  // No Drama quem corta é a montagem: ela só usa o pedaço.
+  await desk('drama')
+  await pick(1)
+  await drag(0, 1.5)
+  const edit = JSON.parse(node(await assemble(), 'FramesEditFilm')[0].inputs.edit)
+  const mine = edit.steps.filter((/** @type {any} */ s) => s.src === 1)
+  fail(mine.length && mine.every((/** @type {any} */ s) => s.from >= 1.45) && edit.steps.some((/** @type {any} */ s) => s.src === 0 && s.from < 1), `A montagem do Drama: ${JSON.stringify(edit.steps)}`)
+
+  for (const lang of Object.keys(LANGS)) {
+    await open(lang)
+    await desk('drama')
+    await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
+    await pick(1)
+    await js(`document.querySelector('.desk-trim').scrollIntoView({ block: 'center' })`)
+    await js(SETTLE)
+    const hits = await js(SCAN)
+    fail(!hits.length, `${lang}: ${hits.join(' | ')}`)
+    if (['ru', 'de', 'ja'].includes(lang)) await app.shot(`221-corte-${lang}`)
+    await app.cdp('Emulation.clearDeviceMetricsOverride')
+  }
+  console.log('verify:desk: ok')
+} catch (err) {
+  console.error('verify:desk: FALHOU -', /** @type {Error} */ (err).message)
+  if (app) await app.shot('falha-desk').catch(() => {})
+  process.exitCode = 1
+} finally {
+  await app?.close()
+  await sleep(1500)
+  clean()
+}
