@@ -99,11 +99,20 @@ const anchorOf = new Map<string, { anchor: Anchor; consent: boolean }>()
 const setMaking = (ids: string[], on: boolean) => setWork(w => ({ ...w, making: on ? new Set([...w.making, ...ids]) : new Set([...w.making].filter(k => !ids.includes(k))) }))
 // Gravar o documento a cada mudança, com uma folga para não gravar a cada letra; sair da página não perde a última.
 let saveTimer: ReturnType<typeof setTimeout> | undefined
+/** O que ainda não chegou ao disco: reabrir o carrossel mostra esta versão, e não a antiga do arquivo. */
+const edited = new Map<string, CarouselDoc>()
 subscribe(() => {
   if (!work.doc || !work.dirty) return
   clearTimeout(saveTimer)
-  const doc = work.doc
-  saveTimer = setTimeout(() => void saveDoc(doc.id, () => window.api.carouselSave({ doc: work.doc?.id === doc.id ? work.doc : doc })), 500)
+  const { id } = work.doc
+  edited.set(id, work.doc)
+  const save = async () => {
+    const doc = edited.get(id)
+    if (!doc) return
+    await window.api.carouselSave({ doc })
+    if (edited.get(id) === doc) edited.delete(id)
+  }
+  saveTimer = setTimeout(() => void saveDoc(id, save), 500)
 })
 
 /**
@@ -756,11 +765,12 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
           composer={composer}
           saved={saved}
           thumb={d => <SlideCanvas slide={d.slides[0]} doc={d} brand={d.brand && kit ? { ...kit, mark } : null} width={150} label={d.title} at={at} />}
-          onOpen={d => setDoc(d)}
+          onOpen={d => setDoc(edited.get(d.id) ?? d)}
           onDelete={d => {
             void confirmDelete({ title: tr('Delete “{0}”?', d.title), text: [tr('The carousel is deleted for good. Its images stay in the History.')] }).then(yes => {
               if (!yes) return
               dropDoc(d.id)
+              edited.delete(d.id)
               window.api.carouselDelete({ id: d.id }).then(
                 () => {
                   setSaved(list => list.filter(x => x.id !== d.id))
