@@ -47,7 +47,7 @@ for (const id of ['mudo', 'pago']) {
   }
 }
 writeFileSync(historyFile, JSON.stringify(history))
-Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
+Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_RAM_GB: process.env.FRAMES_RAM_GB || '32', FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
 
 /** O que o app pediu ao motor desde a última vez. @returns {Record<string, { class_type: string, inputs: any }>[]} */
 const asked = () => {
