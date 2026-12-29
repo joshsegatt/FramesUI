@@ -10,12 +10,10 @@ import { addLoras, loraFit, loraShapes, lorasOf, loraTarget, MAX_LORAS, modelSha
 import { checkModelFile, downloadModel } from './engine/download.mjs'
 import { speedometer } from './engine/speed.mjs'
 import { MAX_FILE } from './engine/batch.mjs'
-import { extendGraph, extendSize, VIDEO_TEMPLATE, videoPrompt } from './engine/video.mjs'
+import { VIDEO_TEMPLATE } from './engine/video.mjs'
 import { CAMERA_DOWNLOAD, CAMERA_FILES } from './engine/camera.mjs'
 import { CINEMA_DOWNLOAD, CINEMA_FILES } from './engine/cinema.mjs'
 import { accountHost } from './engine/accounthost.mjs'
-import { SPEAK_SECONDS, SPEAK_SIZES, SPEAK_TEMPLATE, speakPrompt, speakText } from './engine/speak.mjs'
-import { MUSIC_MODEL, MUSIC_SECONDS, MUSIC_TEMPLATE, SONG_LANGS, audioType, musicPrompt } from './engine/music.mjs'
 import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
 import { entryFromGraph, firstValue, graphInFile, graphOf, isVideoFile, keepParams, mayRecover, pngSize, readEntries, recoverCut, saveEntries, writeWhole } from './engine/history.mjs'
@@ -24,7 +22,7 @@ import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
 import { nodesToRun, phaseOf, tally } from './engine/progress.mjs'
 import { limitOf } from './engine/licenses.mjs'
-import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_SIZES, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, lighterSwaps, OLD_IMAGE_TEMPLATES, readyTemplate, REAL_SIZES, rightVersions, swapFiles, usedModels } from './engine/image.mjs'
+import { adjustImage, branchSkips, cardKinds, cardSwaps, forCard, IMAGE_SIZES, IMAGE_TEMPLATES, imagePrompt, LICENSE_NOTES, lighterSwaps, OLD_IMAGE_TEMPLATES, readyTemplate, REAL_SIZES, rightVersions, usedModels } from './engine/image.mjs'
 import { appPrompt, appSpec, clipUse } from './engine/app.mjs'
 import { EDIT_MODEL, EDIT_STEPS, EDIT_TEMPLATE } from './engine/edit.mjs'
 import { rangeOf } from './engine/library.mjs'
@@ -46,10 +44,8 @@ import { anyObject, bool, bytes, createActions, fromArgs, int, list, num, obj, o
 import { addGuide, canGuide, CONTROL_KINDS, CONTROL_STRENGTH, CONTROL_TEMPLATES, controlFiles, controlOf, controlSize, MIN_STRENGTH, READER_FILES } from './engine/control.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { filmHost } from './engine/filmhost.mjs'
-import { fitClips, joinPrompt } from './engine/director.mjs'
 import { BRAIN_INFO, brainGraph, EYES } from './engine/agent.mjs'
 import { extraModelDirs } from './engine/models.mjs'
-import { frameOf, framePrompt, encodeGif, gifTiming, LOOP_FORMATS, LOOP_SIZES, loopPrompt, loopSize, videoSeconds } from './engine/animation.mjs'
 import { FILM_SOUND_DOWNLOAD, FILM_SOUND_FILES } from './engine/filmsound.mjs'
 import { framesNodes } from './engine/framesnodes.mjs'
 import os from 'node:os'
@@ -59,6 +55,8 @@ import { agentHost } from './engine/agenthost.mjs'
 import { slideHost } from './engine/slidehost.mjs'
 import { directorHost } from './engine/directorhost.mjs'
 import { shootHost } from './engine/shoothost.mjs'
+import { soundHost } from './engine/soundhost.mjs'
+import { videoHost } from './engine/videohost.mjs'
 import { toolHost } from './engine/toolhost.mjs'
 import { extensionHost } from './engine/extensionhost.mjs'
 import { backupHost } from './engine/backuphost.mjs'
@@ -1949,17 +1947,6 @@ action('frames:legal', { name: 'app.legal', description: 'Open the license of th
   if (failed) await shell.openExternal(`https://github.com/joshsegatt/FramesUI/blob/main/${source}`)
 })
 
-// Vídeo: Wan 2.2 5B, montado a partir do fluxo pronto que vem com o motor.
-
-action('frames:video-status', { name: 'video.status', description: 'Whether the Video tab model is installed, and what is missing.', risk: 'read', input: obj() }, async () => {
-  await boot()
-  const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
-  if (!t) return { available: false, ready: false, missing: [], size: 0 }
-  const have = await installed(t.models.map(m => m.directory))
-  const missing = t.models.filter(m => !isThere(have, m, t.name)).map(m => m.name)
-  return { available: true, ready: !missing.length, missing, size: t.size, template: t.name }
-})
-
 /** Envia uma imagem à pasta de entrada do motor e devolve o nome que o motor deu. @param {Uint8Array} bytes @param {string} [prefix] @param {number} [maxMb] limite, para foto de fora; resultado do Frames pode ser maior */
 async function uploadImage(bytes, prefix = 'frames_inicio', maxMb = 25) {
   const batch = inBatch.getStore()
@@ -2009,130 +1996,6 @@ action('frames:upload-image', { name: 'image.upload', description: 'Send a PNG, 
   return uploadImage(bytes, 'frames_imagem')
 })
 
-/**
- * Um vídeo do Wan 2.2 5B, da aba Vídeo ou do Estender (extend: o quadro de onde ele parte e o tamanho). Não grava no Histórico.
- * @param {any} input @param {CreateJob} job @param {{ image: string, size: [number, number] }} [extend] @returns {Promise<Entry>}
- */
-async function wanVideo(input, { run, english }, extend) {
-  await boot()
-  if (!engine) throw new Error(tr('The engine is not running.'))
-  const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
-  if (!t) throw new Error(tr('The video workflow did not come with the installed engine.'))
-  const have = await installed(t.models.map(m => m.directory))
-  if (t.models.some(m => !have.get(m.directory)?.has(m.name))) throw new Error(tr('Download the video model first (Wan 2.2 5B).'))
-  const prompt = String(input?.prompt ?? '').trim().slice(0, 5000)
-  if (!prompt) throw new Error(tr('Write what you want to see in the video.'))
-  const loras = await readyLoras(input)
-  const seed = seedOf(input?.seed)
-  // Imagem inicial: nova (bytes) ou a mesma de uma geração anterior (nome na pasta de entrada).
-  const reuse = input?.imageName ? path.basename(String(input.imageName)) : null
-  if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error(tr('The first frame from that generation is no longer on this computer.'))
-  const image = extend?.image ?? (input?.image ? await uploadImage(input.image) : reuse)
-  const template = JSON.parse(readFileSync(path.join(templatesDir(), `${t.name}.json`), 'utf8'))
-  const known = await knownNodes()
-  const sent = await english(prompt, VIDEO_TEMPLATE)
-  const styled = withStyle(input)
-  const built = videoPrompt(template, known, {
-    prompt: styled(sent),
-    negative: await english(String(input?.negative ?? '').slice(0, 5000), VIDEO_TEMPLATE, { foreign: sent !== prompt }),
-    format: String(input?.format ?? '16:9'),
-    quality: input?.quality === 'draft' ? 'draft' : 'full',
-    seconds: Number(input?.seconds) || 3,
-    steps: Number(input?.steps) || undefined,
-    seed,
-    image,
-    size: extend?.size,
-  })
-  // Versões por placa (CARD_FILES): o leitor de texto int8 do Wan, quando está no disco (provado na RX 9070 com a mesma seed).
-  built.prompt = swapFiles(built.prompt, swapsNow(VIDEO_TEMPLATE))
-  useLoras(built.prompt, loras)
-  const { outputs, seconds } = await run(built.prompt)
-  const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
-  if (!video) throw new Error(tr('The engine finished without returning the video.'))
-  const ks = built.prompt[built.samplerId].inputs
-  /** @type {Entry} */
-  const entry = {
-    kind: 'video',
-    file: video.filename,
-    prompt: styled(prompt),
-    ...(sent !== prompt ? { english: styled(sent) } : {}),
-    seed,
-    steps: Number(ks.steps),
-    cfg: Number(ks.cfg),
-    width: built.width,
-    height: built.height,
-    duration: built.seconds,
-    model: 'Wan 2.2 5B',
-    graph: built.prompt,
-    engine: engineNow(),
-    params: keepParams(input?.params),
-    startImage: image,
-    seconds,
-    at: Date.now(),
-  }
-  return entry
-}
-
-createAction(
-  'frames:generate-video',
-  {
-    name: 'video.generate',
-    description: 'Generate a video with the Video tab model (Wan 2.2 5B) from a prompt, optionally starting from an image.',
-    risk: 'create',
-    args: ['...'],
-    input: obj({ ...promptFields, seconds: num(0, 60), steps: int(1, 200), loras: loraList, image: orNull(bytes), imageName: orNull(str(300)) }, ['prompt']),
-  },
-  async (input, { job }) => {
-    const entry = await wanVideo(input, job)
-    addHistory([entry])
-    return entry
-  },
-)
-
-// Estender: o vídeo continua do último quadro dele, e os dois saem num arquivo só, no tamanho do primeiro. O original fica como está.
-createAction(
-  'frames:extend',
-  {
-    name: 'video.extend',
-    description: 'Make a video from the history longer: it continues from the last frame, following the prompt (Wan 2.2 5B), and comes out as one new video. The original stays.',
-    risk: 'create',
-    args: ['...'],
-    input: obj({ file: str(300), prompt: str(5000), seconds: num(1, 5) }, ['file', 'prompt']),
-  },
-  async (input, { job }) => {
-    const from = readHistory().find(e => e.file === path.basename(String(input?.file)))
-    if (!from || from.kind !== 'video' || !existsSync(outputFile(from.file))) throw new Error(tr('That video is no longer in the history.'))
-    // Prévia, não resultado: este quadro não vai ao Histórico.
-    const still = await job.run({ ...framePrompt(from.file), save: { class_type: 'PreviewImage', inputs: { images: ['last', 0] } } })
-    const frame = frameOf(still.outputs)
-    if (!frame) throw new Error(tr('The engine finished without returning an image.'))
-    const [w, h] = pngSize(frame)
-    const next = await wanVideo({ prompt: input.prompt, seconds: input.seconds }, job, { image: await uploadImage(frame, 'frames_inicio', 200), size: extendSize(w, h) })
-    // O pedaço já feito não se perde: se a junção falhar, ele fica no Histórico sozinho.
-    let joined
-    try {
-      const facts = [from, next].map(e => {
-        const head = mp4Info(readFileSync(outputFile(e.file)))
-        return { file: e.file, width: head?.width || e.width, height: head?.height || e.height, duration: head?.seconds || Number(e.duration) || 0, audio: !!head?.audio }
-      })
-      const join = joinPrompt(fitClips(facts))
-      const done = await job.run(join)
-      const video = done.outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
-      if (!video) throw new Error(tr('The engine finished without returning the video.'))
-      joined = { file: video.filename, graph: extendGraph(/** @type {any} */ (next.graph), join), width: facts[0].width, height: facts[0].height, duration: Math.round((facts[0].duration + facts[1].duration) * 10) / 10, seconds: Math.round((still.seconds + next.seconds + done.seconds) * 10) / 10 }
-    } catch (err) {
-      addHistory([next])
-      throw err
-    }
-    const { startImage: _, params: __, ...made } = next
-    /** @type {Entry} */
-    const entry = { ...made, ...joined, tool: 'extend', parent: from.file, at: Date.now() }
-    addHistory([entry])
-    dropFile(outputFile(next.file))
-    return entry
-  },
-)
-
 // Modelos pagos e conta (src/engine/accounthost.mjs).
 const { cloud, filmShot, resumeVideos, imageComing } = accountHost({
   outputDir,
@@ -2151,111 +2014,11 @@ const { cloud, filmShot, resumeVideos, imageComing } = accountHost({
   action,
 })
 
-// Página Som (src/renderer/Sound.tsx): a pessoa da foto fala ou canta um áudio (src/engine/speak.mjs) e música nova a partir de estilo e
-// letra (src/engine/music.mjs). O áudio enviado fica na pasta de entrada do motor, como as fotos.
-const MAX_AUDIO = 100
-action(
-  'frames:upload-audio',
-  { name: 'audio.upload', description: 'Send an MP3, WAV, FLAC, OGG or M4A file (up to 100 MB) to the engine input folder; returns its name, to use in sound.speak.', risk: 'create', args: ['bytes'], input: obj({ bytes }, ['bytes']) },
-  async ({ bytes }) => {
-    await boot()
-    if (!engine) throw new Error(tr('The engine is not running.'))
-    if (!(bytes instanceof Uint8Array) || bytes.length > MAX_AUDIO * 2 ** 20) throw new Error(tr('The audio is invalid or too large (up to {0} MB).', MAX_AUDIO))
-    const ext = audioType(bytes)
-    if (!ext) throw new Error(tr('Use an MP3, WAV, FLAC, OGG or M4A file.'))
-    const form = new FormData()
-    form.append('image', new Blob([Buffer.from(bytes)]), `frames_audio_${Date.now()}_${randomUUID().slice(0, 6)}.${ext}`)
-    const res = await fetch(`${engine.url}/upload/image`, { method: 'POST', body: form })
-    if (!res.ok) throw new Error(tr('The engine refused the audio.'))
-    return String((await res.json()).name)
-  },
-)
-/** O áudio de um pedido, como o motor lê: um arquivo já enviado (audioName) ou uma música do Histórico (audioFile). @param {any} input */
-function soundSource(input) {
-  if (input?.audioFile) {
-    const e = readHistory().find(x => x.file === path.basename(String(input.audioFile)))
-    if (e?.kind !== 'audio' || !existsSync(outputFile(e.file))) throw new Error(tr('That audio is no longer in the history.'))
-    return `${e.file} [output]`
-  }
-  const name = path.basename(String(input?.audioName ?? ''))
-  if (!name || !existsSync(path.join(inputDir, name))) throw new Error(tr('Choose the audio first.'))
-  return name
-}
-action('frames:sound-status', { name: 'sound.status', description: 'Whether the talking photo and music models are installed, and what is missing.', risk: 'read', input: obj() }, async () => ({ speak: await toolInfo(SPEAK_TEMPLATE), music: await toolInfo(MUSIC_TEMPLATE) }))
-
-createAction(
-  'frames:speak',
-  {
-    name: 'sound.speak',
-    description: `Make the person of a picture say or sing an audio, with the lips following it (LTX-2.3), as a video of up to ${SPEAK_SECONDS} seconds with that audio. Picture: a history file or a photo. Audio: audioName from audio.upload, or audioFile, a song of the history. start and seconds choose the part of the audio.`,
-    risk: 'create',
-    args: ['...'],
-    input: obj({ ...sourceFields, imageName: orNull(str(300)), audioName: orNull(str(300)), audioFile: orNull(str(300)), start: num(0, 36000), seconds: num(1, SPEAK_SECONDS), prompt: str(2000), format: oneOf(Object.keys(SPEAK_SIZES)), quality: oneOf(['draft', 'full']), seed: orNull(int(0, 2 ** 32 - 1)) }, ['seconds']),
-  },
-  async (input, { job: { run, english } }) => {
-    const info = await toolInfo(SPEAK_TEMPLATE)
-    if (!info) throw new Error(tr('The video workflow did not come with the installed engine.'))
-    if (info.missing) throw new Error(tr('Download the talking photo model first.'))
-    const audio = soundSource(input)
-    const reuse = input?.imageName ? path.basename(String(input.imageName)) : null
-    if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error(tr('The first frame from that generation is no longer on this computer.'))
-    const source = reuse ? null : toolSource(input)
-    const image = reuse ?? (await uploadImage(/** @type {any} */ (source).bytes, 'frames_fala', source?.entry ? 200 : 25))
-    const asked = String(input?.prompt ?? '').trim().slice(0, 2000)
-    const sent = asked ? await english(asked, SPEAK_TEMPLATE) : ''
-    const seed = seedOf(input?.seed)
-    const built = speakPrompt(readTemplate(SPEAK_TEMPLATE), await knownNodes(), {
-      prompt: speakText(sent),
-      image,
-      audio,
-      start: Number(input?.start) || 0,
-      seconds: Number(input.seconds),
-      format: String(input?.format ?? '9:16'),
-      quality: input?.quality === 'draft' ? 'draft' : 'full',
-      seed,
-    })
-    const { outputs, seconds } = await run(built.prompt)
-    const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
-    if (!video) throw new Error(tr('The engine finished without returning the video.'))
-    /** @type {Entry} */
-    const entry = { kind: 'video', tool: 'speak', file: video.filename, prompt: asked || tr('Talking photo'), ...(sent !== asked ? { english: sent } : {}), seed, steps: 0, cfg: 0, width: built.width, height: built.height, duration: built.seconds, model: 'LTX-2.3', graph: built.prompt, engine: engineNow(), startImage: image, parent: source?.entry?.file, seconds, at: Date.now() }
-    addHistory([entry])
-    return entry
-  },
-)
-
-createAction(
-  'frames:music',
-  {
-    name: 'sound.music',
-    description: 'Make a song from a style and lyrics (ACE-Step 1.5), 10 to 240 seconds, as an MP3. Without lyrics it is instrumental. Lyrics can have sections like [Verse] and [Chorus]; language is the language they are sung in.',
-    risk: 'create',
-    args: ['...'],
-    input: obj({ style: str(1000), lyrics: str(4000), seconds: num(MUSIC_SECONDS.min, MUSIC_SECONDS.max), bpm: orNull(int(40, 220)), key: orNull(str(10)), language: oneOf(Object.values(SONG_LANGS)), seed: orNull(int(0, 2 ** 32 - 1)) }, ['style']),
-  },
-  async (input, { job: { run, english } }) => {
-    const info = await toolInfo(MUSIC_TEMPLATE)
-    if (!info) throw new Error(tr('The music workflow did not come with the installed engine.'))
-    if (info.missing) throw new Error(tr('Download the music model first.'))
-    const style = String(input?.style ?? '').trim().slice(0, 1000)
-    if (!style) throw new Error(tr('Describe the style of the song.'))
-    // Só o estilo vai ao inglês: a letra é cantada como foi escrita.
-    const sent = await english(style, MUSIC_TEMPLATE)
-    const seed = seedOf(input?.seed)
-    const lyrics = String(input?.lyrics ?? '').trim().slice(0, 4000)
-    const built = musicPrompt(readTemplate(MUSIC_TEMPLATE), await knownNodes(), { style: sent, lyrics, seconds: Number(input?.seconds) || 60, bpm: Number(input?.bpm) || undefined, key: String(input?.key ?? ''), language: String(input?.language ?? ''), seed })
-    const { outputs, seconds } = await run(built.prompt, { kinds: ['audio'] })
-    const song = outputs.find(o => o.type === 'output' && !o.subfolder)
-    if (!song) throw new Error(tr('The engine finished without returning the song.'))
-    /** @type {Entry} */
-    const entry = { kind: 'audio', file: song.filename, prompt: style, ...(sent !== style ? { english: sent } : {}), ...(lyrics ? { lyrics } : {}), seed, steps: built.steps, cfg: 0, width: 0, height: 0, duration: built.seconds, model: MUSIC_MODEL, graph: built.prompt, engine: engineNow(), seconds, at: Date.now() }
-    addHistory([entry])
-    return entry
-  },
-)
-
 // As ferramentas de imagem e vídeo (src/engine/toolhost.mjs).
 const { toolInfo, toolSource, editFiles, editInfo, requireKlein, guidePhoto, hasPeople, pixelsOf } = toolHost({ inputDir, outputDir, getEngine: () => engine, boot, loadTemplates, installed, isThere, uploadImage, sourceFields, readSettings, readHistory, addHistory, outputFile, dropFile, engineNow, newSeed, swapsNow, framesNodesNow, writeLog, action, createAction })
+
+// A página Som (src/engine/soundhost.mjs).
+const { soundSource } = soundHost({ inputDir, getEngine: () => engine, boot, readTemplate, knownNodes, engineNow, toolInfo, toolSource, sourceFields, seedOf, uploadImage, readHistory, addHistory, outputFile, action, createAction })
 
 // FramesUI Agent (src/engine/agent.mjs): a pessoa pede em palavras, o modelo de texto local monta o plano, a pessoa confirma e
 // cada passo roda como uma ação do registro, na fila, com origin 'agent'. Planejar e rodar só pela janela (ui: true): agentes de
@@ -2398,79 +2161,8 @@ slideHost({ getEngine: () => engine, boot, textBrain, agentBrain, askBrain, trac
 const { filmsDir, filmFile, filmPlan, filmEntry, filmFormat } = directorHost({ data, inputDir, installed, boot, getEngine: () => engine, agentBrain, textBrain, askBrain, track, uploadImage, writeLog, readHistory, addHistory, outputFile, soundSource, requireKlein, seedOf, editFiles, framesNodesNow, engineNow, visionRam, action, createAction })
 shootHost({ inputDir, installed, boot, getEngine: () => engine, track, uploadImage, readHistory, addHistory, outputFile, soundSource, seedOf, editFiles, framesNodesNow, engineNow, knownNodes, readSettings, toolInfo, editInfo, readTemplate, loadTemplates, templatesDir, swapsNow, cloud, filmShot, toEnglish, filmPlan, filmEntry, filmFormat, action, createAction })
 
-/** Primeiro nome livre na pasta de saída, no padrão do motor (Prefixo_00001_.ext). */
-const freeOutputName = (/** @type {string} */ prefix, /** @type {string} */ ext) => {
-  for (let n = 1; ; n++) {
-    const name = `${prefix}_${String(n).padStart(5, '0')}_.${ext}`
-    if (!existsSync(path.join(outputDir, name))) return name
-  }
-}
-
-// Animação (src/engine/animation.mjs): GIF ou WebP animado de um vídeo do histórico, sem som. O WebP sai do motor;
-// o GIF é montado aqui com os quadros que o motor devolve.
-createAction(
-  'frames:loop',
-  {
-    name: 'tools.loop',
-    description: 'Make an animated GIF or WebP (no sound) from a video in the history; size: small, medium or large (320, 480 or 720 px on the longer side, never larger than the video).',
-    risk: 'create',
-    args: ['...'],
-    input: obj({ file: str(300), format: oneOf([...LOOP_FORMATS]), size: oneOf(Object.keys(LOOP_SIZES)) }, ['file', 'format', 'size']),
-  },
-  async (input, { job: { run } }) => {
-  const video = readHistory().find(e => e.file === path.basename(String(input?.file)))
-  if (!video || video.kind !== 'video' || !existsSync(outputFile(video.file))) throw new Error(tr('That video is no longer in the history.'))
-  const format = input?.format === 'webp' ? 'webp' : 'gif'
-  const size = /** @type {import('./engine/animation.mjs').LoopSize} */ (Object.hasOwn(LOOP_SIZES, String(input?.size)) ? input.size : 'medium')
-  const { width, height } = loopSize(video.width, video.height, size)
-  // O tempo de cada quadro do GIF vem da duração gravada no próprio vídeo; sem ela, a pedida na geração.
-  const length = videoSeconds(readFileSync(outputFile(video.file))) ?? video.duration
-  // No Frames Engine o GIF sai pronto do motor (FramesSaveGIF), igual ao montado aqui.
-  const gifNode = format === 'gif' && (await framesNodesNow()).has('FramesSaveGIF')
-  const graph = loopPrompt({ file: video.file, format, width, height, gifNode, seconds: length })
-  const done = await run(graph)
-  let file
-  if (format === 'webp' || gifNode) {
-    file = done.outputs.find(o => o.type === 'output' && !o.subfolder && (format === 'webp' ? /\.webp$/i : /\.gif$/i).test(o.filename))?.filename
-  } else {
-    const frames = done.outputs.filter(o => o.type === 'temp').map(o => pixelsOf(o.bytes))
-    if (frames.length) {
-      const { picks, delays } = gifTiming(frames.length, length ? frames.length / length : 24)
-      file = freeOutputName('Frames_loop', 'gif')
-      writeFileSync(path.join(outputDir, file), encodeGif(picks.map(i => frames[i]), delays, { bgra: true }))
-    }
-  }
-  if (!file) throw new Error(tr('The engine finished without returning an image.'))
-  /** @type {Entry} */
-  const entry = { tool: 'loop', file, prompt: video.prompt, seed: video.seed, model: format === 'gif' ? 'GIF' : 'WebP', width, height, steps: 0, cfg: 0, duration: video.duration, seconds: done.seconds, at: Date.now(), engine: engineNow(), graph }
-  addHistory([entry])
-  return entry
-  },
-)
-
-// O último quadro de um vídeo vira uma imagem do Histórico: para começar outro vídeo dali, editar ou guardar.
-createAction(
-  'frames:last-frame',
-  {
-    name: 'tools.last-frame',
-    description: 'Save the last frame of a video in the history as an image, for example to start another video from it.',
-    risk: 'create',
-    args: ['...'],
-    input: obj({ file: str(300) }, ['file']),
-  },
-  async (input, { job: { run } }) => {
-    const video = readHistory().find(e => e.file === path.basename(String(input?.file)))
-    if (!video || video.kind !== 'video' || !existsSync(outputFile(video.file))) throw new Error(tr('That video is no longer in the history.'))
-    const done = await run(framePrompt(video.file))
-    const made = done.outputs.find(o => o.type === 'output' && !o.subfolder)
-    if (!made) throw new Error(tr('The engine finished without returning an image.'))
-    const [width, height] = pngSize(made.bytes)
-    /** @type {Entry} */
-    const entry = { tool: 'frame', file: made.filename, prompt: video.prompt, seed: video.seed, model: video.model, width, height, steps: 0, cfg: 0, seconds: done.seconds, at: Date.now() }
-    addHistory([entry])
-    return entry
-  },
-)
+// A aba Vídeo, Estender, GIF e o último quadro (src/engine/videohost.mjs).
+videoHost({ inputDir, outputDir, getEngine: () => engine, boot, loadTemplates, installed, isThere, templatesDir, knownNodes, swapsNow, framesNodesNow, engineNow, promptFields, loraList, readyLoras, useLoras, withStyle, seedOf, uploadImage, pixelsOf, readHistory, addHistory, outputFile, dropFile, action, createAction })
 
 action('frames:download-cancel', { name: 'models.cancel-download', description: 'Stop the download of a ready-made workflow (it continues where it stopped next time).', risk: 'create', args: ['name'], input: templateName }, ({ name }) =>
   downloads.get(name)?.abort(),
