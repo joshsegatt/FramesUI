@@ -101,8 +101,10 @@ export const engineError = data => {
   const raw = String(data?.exception_message ?? '')
   const oom = /out of memory|OutOfMemory|allocation on device/i.test(`${data?.exception_type ?? ''} ${raw}`)
   const text = oom ? tr(OUT_OF_MEMORY) : raw
-  return Object.assign(new Error(oom ? text : tr('Error in node {0}: {1}', data?.node_type, raw)), { nodeErrors: { [data?.node_id]: text }, passing: passingError(data) })
+  return Object.assign(new Error(oom ? text : tr('Error in node {0}: {1}', data?.node_type, raw)), { nodeErrors: { [data?.node_id]: text }, passing: passingError(data), full: oom })
 }
+/** A placa encheu (smaller.mjs tenta de novo menor)? @param {unknown} err */
+export const outOfMemory = err => !!(/** @type {any} */ (err)?.full)
 
 /**
  * Erro do motor que passa ao repetir o pedido. Na troca de modelo (v0.48.0 e v0.49.0), `free_memory` guarda as posições da lista de

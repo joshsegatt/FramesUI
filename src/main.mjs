@@ -67,6 +67,7 @@ import { needsConsent, originOf, withOrigin } from './engine/origin.mjs'
 import { libraryHost } from './engine/libraryhost.mjs'
 import { linkHost } from './engine/linkhost.mjs'
 import { modelHost } from './engine/modelhost.mjs'
+import { makeSmaller } from './engine/smaller.mjs'
 import { trashHost } from './engine/trashhost.mjs'
 import { updateHost } from './engine/updatehost.mjs'
 import { linkIn, readModel, readRecipe, SCHEME } from './engine/recipe.mjs'
@@ -1140,7 +1141,8 @@ createAction(
       ['prompt'],
     ),
   },
-  async (input, { job: { run, english, improve, see, signal } }) => {
+  (asked, { job }) => makeSmaller(asked, job.signal, async input => {
+  const { run, english, improve, see, signal } = job
   const { models, samplers } = await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   // Só passam ao motor os campos esperados, já validados.
@@ -1208,7 +1210,7 @@ createAction(
     : { steps, cfg, model: ckpt }
   if (template) used.model = template.model
   /** @type {Entry[]} */
-  const entries = images.map(img => ({ file: img.filename, prompt: styled(prompt), ...(sent !== prompt ? { english: styled(sent) } : {}), ...(better ? { enhanced: true } : {}), seed, ...used, width, height, seconds, at: Date.now(), graph, engine: engineNow(), params, startImage: image }))
+  const entries = images.map(img => ({ file: img.filename, prompt: styled(prompt), ...(sent !== prompt ? { english: styled(sent) } : {}), ...(better ? { enhanced: true } : {}), ...(input.smaller ? { smaller: input.smaller } : {}), seed, ...used, width, height, seconds, at: Date.now(), graph, engine: engineNow(), params, startImage: image }))
   if (best && entries.length > 1) {
     // Escolher que deu erro (o modelo de visão não carregou, faltou memória) não perde as opções prontas: ficam na ordem do motor.
     // A lista sai do pedido em inglês, como no eval:image (em português o modelo errava o JSON); melhorado não: ele inventa detalhe.
@@ -1225,7 +1227,7 @@ createAction(
   }
   addHistory(entries)
   return entries
-  },
+  }),
 )
 
 /**

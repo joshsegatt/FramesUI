@@ -1120,6 +1120,13 @@ button.reading[data-on] svg {
   width: 100%;
   font-size: 12.5px;
 }
+.caption-smaller {
+  flex-basis: 100%;
+  max-width: 72ch;
+  margin: 0 auto;
+  font-size: 13px;
+  text-align: center;
+}
 .caption-prompt,
 .caption-english,
 .caption-best {
@@ -1446,6 +1453,7 @@ button.reading[data-on] svg {
   color: var(--text-2);
   font-size: 13px;
 }
+.notice p.warn,
 .starter p.warn {
   color: color-mix(in srgb, var(--accent) 55%, var(--text));
 }
@@ -1495,6 +1503,13 @@ button.reading[data-on] svg {
   gap: 12px;
   margin-top: 10px;
   padding-left: 8px;
+}
+.pace {
+  flex: none;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .hint {
   min-width: 0;

@@ -38,6 +38,13 @@ const tell = (id, type, info) => {
 
 const wait = ms => new Promise(r => setTimeout(r, ms))
 async function run(id, client, prompt) {
+  // A placa cheia: full.json, que a prova escreve, diz até quantos pixels (de todas as imagens do pedido) cabem.
+  const full = path.join(__dirname, 'full.json')
+  const asks = Object.entries(prompt).find(([, n]) => /^Empty.*Latent/.test(n.class_type))
+  if (asks && existsSync(full)) {
+    const [node, { class_type, inputs }] = asks
+    if (inputs.width * inputs.height * (inputs.batch_size ?? 1) > JSON.parse(readFileSync(full, 'utf8')).pixels) return tell(client, 'execution_error', { prompt_id: id, node_id: node, node_type: class_type, exception_type: 'torch.OutOfMemoryError', exception_message: 'Allocation on device' })
+  }
   for (const [node, { class_type }] of Object.entries(prompt)) {
     tell(client, 'executing', { node, prompt_id: id })
     if (/Sampler(?!Select)/.test(class_type)) for (let value = 1; value <= 4; value++) {

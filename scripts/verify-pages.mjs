@@ -408,6 +408,23 @@ try {
     for (const f of [path.join(home, 'data', 'output', made.file), made.saved]) if (!f || !readFileSync(f).includes('digitalsourcetype/trainedAlgorithmicMedia')) throw new Error(`Sem a marca de origem: ${f}`)
     await broken('gerar')
     await shot('smoke-gerada')
+    // A placa encheu: o app refaz menor, diz o que mudou e guarda o pedido que deu certo. Com dois resultados parecidos, diz o tempo.
+    writeFileSync(path.join(home, 'engine-frames', 'full.json'), JSON.stringify({ pixels: 700_000 }))
+    if (await js(`!!document.querySelector('.pace')`)) throw new Error('Tempo estimado com um resultado só.')
+    await js(`document.querySelector('.composer .btn.primary').click()`)
+    await waitFor('imagem refeita menor', `!!document.querySelector('.caption-smaller')`, 60)
+    rmSync(path.join(home, 'engine-frames', 'full.json'))
+    const [again] = JSON.parse(readFileSync(path.join(home, 'data', 'frames-history.json'), 'utf8'))
+    if (again.smaller?.join() !== 'draft' || again.width >= made.width || again.params?.request?.quality !== 'draft') throw new Error(`Não refez em Rascunho: ${JSON.stringify(again).slice(0, 300)}`)
+    await waitFor('tempo estimado', `!!document.querySelector('.pace')`, 10)
+    await broken('refeita menor')
+    await shot('smoke-refeita-menor')
+    // Sem o modelo de vídeo: a tela de baixar diz antes se ele cabe na placa.
+    await js(`document.querySelector('.top [data-icon=video]').closest('button').click()`)
+    await waitFor('a tela de baixar o vídeo com o aviso da placa', `document.querySelectorAll('.notice p').length >= 2 && !!document.querySelector('.notice .btn.primary')`, 15)
+    await broken('baixar o vídeo')
+    await shot('smoke-baixar-video')
+    await open('.nav-item:has([data-icon=home])')
     // Referências: a foto do PC que entra como pessoa pede a autorização; como estilo, não.
     await tune(js)
     const { root } = await cdp('DOM.getDocument', { depth: 0 })

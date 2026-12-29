@@ -44,6 +44,8 @@ import { setWorking } from './cue/pulse'
 import { backTarget, versionsOf } from './versions'
 import { MAX_REFS } from '../engine/reference.mjs'
 import { ownPhoto } from '../engine/origin.mjs'
+import { expectedSeconds } from '../engine/pace.mjs'
+import { VIDEO_SIZES } from '../engine/video.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
 import { LoopButton } from './Loop'
 import { AgentChat } from './AgentChat'
@@ -577,6 +579,18 @@ export function App() {
     const { width, height } = controlSize(guide!.source.width, guide!.source.height, draft)
     return [width, height]
   }
+  // Quanto deve demorar, pelo que este PC já fez (pace.mjs). Comparando, cada modelo leva o seu tempo: sem número.
+  const pace = useMemo(() => {
+    const area = ([w, h]: readonly number[]) => w * h
+    const seconds = appActive
+      ? expectedSeconds(history, { key: `app:${app!.name}`, format: appHas('format') ? appFormat : undefined, pixels: 0, duration: appHas('duration') ? Math.min(appSeconds, appMaxSeconds) : undefined })
+      : isVideo
+        ? expectedSeconds(history, { key: 'video:', format: vFormat, pixels: area(VIDEO_SIZES[vFormat][vQuality]), steps: vSteps, duration: vSeconds })
+        : useRefs || others.length
+          ? null
+          : expectedSeconds(history, { key: `image:${tplName ?? model}`, format, pixels: area(sizeAt(quality === 'draft')), steps: tplName ? undefined : steps, count: bestOn ? bestCount(boot?.vramGb ?? 0) : batch })
+    return seconds && (seconds < 90 ? tr('About {0} s', num(seconds)) : tr('About {0} min', num(Math.round(seconds / 60))))
+  }, [history, appActive, app, appFormat, appSeconds, isVideo, vFormat, vQuality, vSteps, vSeconds, useRefs, others.length, tplName, model, format, quality, steps, batch, bestOn, guide, boot])
   const guideField = guideShown && (
     <Guide
       value={guide}
@@ -2247,7 +2261,7 @@ export function App() {
         ) : view === 'templates' ? (
           <Templates boot={boot} onUse={openApp} onNodes={openTemplate} onExtension={needExtension} />
         ) : videoGate ? (
-          <VideoGate status={videoStatus} download={videoDl} landing={videoLanding} onLanded={() => setVideoLanding(false)} onError={setError} />
+          <VideoGate boot={boot} status={videoStatus} download={videoDl} landing={videoLanding} onLanded={() => setVideoLanding(false)} onError={setError} />
         ) : view === 'history' ? (
           <Gallery key="history" title={tr('History')} list={history} empty={tr('Nothing generated yet. The images you create show up here.')} onOpen={openEntry} onDelete={trashMany} />
         ) : view === 'favorites' ? (
@@ -2415,6 +2429,11 @@ export function App() {
                     {current.english && (
                       <p className="caption-english" title={current.english}>
                         {current.enhanced ? tr('Improved prompt: {0}', current.english) : tr('In English: {0}', current.english)}
+                      </p>
+                    )}
+                    {current.smaller && (
+                      <p className="caption-smaller">
+                        {tr('The graphics card ran out of memory, so FramesUI tried again and it worked:')} {current.smaller.map(s => (s === 'draft' ? tr('in Draft size') : tr('with fewer images at a time'))).join(', ')}.
                       </p>
                     )}
                     {current.best && (
@@ -2713,6 +2732,11 @@ export function App() {
                     <Icon weight="fill">{icons.stop}</Icon>
                     {tr('Cancel')}
                   </button>
+                )}
+                {pace && !editOpen && (
+                  <span className="pace" title={tr('From your last results with this model, on this computer')}>
+                    {pace}
+                  </span>
                 )}
                 {editOpen ? (
                   <>
