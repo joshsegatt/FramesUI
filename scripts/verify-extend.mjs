@@ -10,6 +10,7 @@ import path from 'node:path'
 import { engineKind, enginePaths, engineVersion, ENGINES, framesHome } from '../src/engine/install.mjs'
 import { mp4Info } from '../src/engine/mp4.mjs'
 import { launch, sleep } from './cdp.mjs'
+import { stripes } from './stripes.mjs'
 
 const real = framesHome()
 const home = `${real}-extend`
@@ -82,6 +83,17 @@ try {
     return { diff, url }
   }`)
 
+  // Listras finas (stripes.mjs), no tamanho inteiro do vídeo: o maior valor entre os instantes.
+  await js(`window.__stripes = async (file, times) => {
+    const stripes = ${stripes}
+    const v = document.createElement('video'); v.muted = true
+    v.src = URL.createObjectURL(await (await fetch('frames://output/' + file)).blob())
+    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('vídeo não abre: ' + file)) })
+    const w = v.videoWidth, h = v.videoHeight, c = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true }), all = []
+    for (const t of times) { v.currentTime = t; await new Promise(r => (v.onseeked = r)); c.drawImage(v, 0, 0); all.push(stripes(c.getImageData(0, 0, w, h).data, w, h)) }
+    return Math.max(...all)
+  }`)
+
   // ---- 1. Estender, duas vezes, num vídeo que o motor ainda não abriu: a prévia dele vem antes do quadro
   let from = { file: FIRST, seconds: head.seconds }
   if (!only) {
@@ -111,9 +123,15 @@ try {
     const { diff, url } = await js(`__frames('${made.file}', ${JSON.stringify([-4, -3, -2, -1, 0, 1, 2, 3, 4].map(k => +(from.seconds + (k + 0.5) * step).toFixed(3)))})`)
     writeFileSync(`.verify/extend-${n + 1}.png`, Buffer.from(url.split(',')[1], 'base64'))
     copyFileSync(path.join(out, made.file), `.verify/extend-${n + 1}.mp4`)
-    console.log(`estendido ${n + 1}: ${info.width}x${info.height}, ${from.seconds.toFixed(2)} -> ${info.seconds.toFixed(2)} s, em ${Math.round((Date.now() - t0) / 1000)} s | mudança entre quadros ${diff.join(' ')} (a emenda é a 4ª)`)
+    // A pasta da prova some no fim: a seed e o pedido ficam, para repetir um resultado ruim.
+    writeFileSync(`.verify/extend-${n + 1}.json`, JSON.stringify({ seed: made.seed, graph: made.graph }, null, 1))
+    console.log(`estendido ${n + 1}: ${info.width}x${info.height}, ${from.seconds.toFixed(2)} -> ${info.seconds.toFixed(2)} s, em ${Math.round((Date.now() - t0) / 1000)} s | mudança entre quadros ${diff.join(' ')} (a emenda é a 4ª) | seed ${made.seed}`)
     const around = Math.max(...diff.filter((/** @type {number} */ _, /** @type {number} */ i) => i !== 3 && i !== 4))
     fail(Math.max(diff[3], diff[4]) < Math.max(around * 2.5, 8), 'A emenda pula: olhar .verify/extend-*.png')
+    // O modelo às vezes enche o fundo de linhas finas logo depois da emenda, e a emenda em si não pula.
+    const lines = await js(`Promise.all([__stripes('${FIRST}', [0.5, 2, 3.5, 5]), __stripes('${made.file}', ${JSON.stringify([0.2, 0.5, 0.8, 1.1, 1.4, 1.8].map(t => +(from.seconds + t).toFixed(2)))})])`)
+    console.log(`listras: ${lines.map((/** @type {number} */ x) => `${Math.round(x * 100)}%`).join(' no original, ')} no trecho novo`)
+    fail(lines[1] < lines[0] + 0.25, `O trecho novo tem listras: olhar .verify/extend-${n + 1}.mp4 (seed ${made.seed})`)
     from = { file: made.file, seconds: info.seconds }
   }
   fail(readFileSync(path.join(out, FIRST)).equals(original), 'O original mudou.')
