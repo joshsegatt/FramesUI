@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { encodeGif, frameOf, framePrompt, gifTiming, loopPrompt, loopSize, lzw, palette, videoSeconds } from '../src/engine/animation.mjs'
+import { encodeGif, frameOf, framePrompt, gifTiming, indexFrame, loopPrompt, loopSize, lzw, palette, videoSeconds } from '../src/engine/animation.mjs'
 
 /** Decodificador mínimo de GIF, só para o teste: devolve tamanho, repetição, tempos e os pixels RGB de cada quadro. */
 function decodeGif(buf) {
@@ -93,6 +93,24 @@ const frame = (width, height, color) => {
   return { data, width, height }
 }
 const rgb = f => Uint8Array.from([...Array(f.width * f.height).keys()].flatMap(p => [f.data[p * 4], f.data[p * 4 + 1], f.data[p * 4 + 2]]))
+
+test('animação: o pontilhado clareia e escurece o cinza em blocos de 4×4', () => {
+  const gray = frame(8, 8, () => [16, 16, 16])
+  // Cada tom de cinza tem como índice o próprio nível de 5 bits.
+  const table = new Uint8Array(1 << 15)
+  for (let i = 0; i < 32; i++) table[(i << 10) | (i << 5) | i] = i
+
+  const plain = indexFrame(gray, table, { dither: 0 })
+  assert.deepEqual(plain, new Uint8Array(64).fill(16))
+
+  const dotted = indexFrame(gray, table)
+  assert.deepEqual(new Set(dotted), new Set([15, 16, 17]))
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 8; x++) {
+      assert.equal(dotted[y * 8 + x], dotted[(y % 4) * 8 + (x % 4)])
+    }
+  }
+})
 
 test('animação: GIF volta igual aos quadros, repete para sempre e guarda o tempo de cada quadro', () => {
   // 3 quadros de 37x23 com até 8x7x4 = 224 cores: cabe na paleta (255 com a transparente), então os pixels voltam exatos.
