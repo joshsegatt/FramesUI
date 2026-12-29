@@ -43,6 +43,7 @@ import { Install, LAST } from './Install'
 import { setWorking } from './cue/pulse'
 import { backTarget, versionsOf } from './versions'
 import { MAX_REFS } from '../engine/reference.mjs'
+import { ownPhoto } from '../engine/origin.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
 import { LoopButton } from './Loop'
 import { AgentChat } from './AgentChat'
@@ -524,13 +525,21 @@ export function App() {
     app!.missing.length === 0 &&
     (!appHas('text') || prompt.trim().length > 0) &&
     app!.controls.filter(c => c.kind === 'image' || c.kind === 'video').every(c => appImages[c.id])
+  /** Quem aparece na foto do PC que entrou como pessoa autorizou. */
+  const [agreed, setAgreed] = useState(false)
+  const ofPerson = (file: string) => {
+    const find = (f: string) => history.find(e => e.file === f)
+    const entry = find(file)
+    return !!entry && ownPhoto(entry, find)
+  }
+  const askAgreed = refs.some(({ ref }) => ref.kind === 'character' && ('image' in ref || ('file' in ref && ofPerson(ref.file))))
   // Com fotos de referência, quem gera é o FLUX.2 Klein (o mesmo do Editar), e não o modelo do seletor.
   const useRefs = view === 'image' && !appActive && level === 'basic' && refs.length > 0
   const guideShown = view === 'image' && !appActive && !useRefs && !!tpl?.guide
   const guideOn = guideShown && !!guide
   const canGenerate = appActive
     ? !!boot && appReady
-    : !!boot && prompt.trim().length > 0 && (isVideo ? !!videoStatus?.ready : useRefs ? !!editor && !editor.missing : !!model && (!tplName || tpl?.missing === 0) && (!guideOn || guideFiles?.[guide!.kind].missing === 0))
+    : !!boot && prompt.trim().length > 0 && (isVideo ? !!videoStatus?.ready : useRefs ? !!editor && !editor.missing && (agreed || !askAgreed) : !!model && (!tplName || tpl?.missing === 0) && (!guideOn || guideFiles?.[guide!.kind].missing === 0))
   // Comparar: só na aba Imagem, sem fluxo aberto no modo simples e com o modelo do painel já no PC.
   const installed = installedModels(imageModels, boot?.models ?? [])
   const titleOf = (m: string) => (m.startsWith(TPL) ? (imageModels.find(t => TPL + t.name === m)?.title ?? m.slice(TPL.length)) : modelName(m))
@@ -630,7 +639,7 @@ export function App() {
         const request: Omit<ReferenceParams, 'params' | 'refs'> =
           saved?.kind === 'reference' ? { ...base, seed: null } as Omit<ReferenceParams, 'params' | 'refs'> : { prompt: prompt.trim(), add, format, quality, seed: seed === '' ? null : Number(seed) }
         const sent: RefImage[] = saved?.kind === 'reference' ? kept : refs.map(r => r.ref)
-        finish(await window.api.reference(run, { ...request, refs: sent, params: { kind: 'reference', request, ui } }))
+        finish(await window.api.reference(run, { ...request, refs: sent, consent: agreed, params: { kind: 'reference', request, ui } }))
         return
       }
       if (saved ? saved.kind === 'video' : isVideo) {
@@ -899,6 +908,7 @@ export function App() {
   // O painel só existe na aba Imagem, sem fluxo pronto aberto: escolher uma referência fecha o fluxo de imagem e vai para lá.
   const addRef = (url: string, ref: RefImage) => {
     clearGuide() // outro caminho: com Referências, quem gera é o Klein
+    setAgreed(false)
     setRefs(list => (list.length >= MAX_REFS ? list : [...list, { id: crypto.randomUUID(), url, ref }]))
     setLevel('basic')
     if (app?.app === 'image') closeApp()
@@ -944,7 +954,10 @@ export function App() {
       if (gone?.url.startsWith('blob:')) URL.revokeObjectURL(gone.url)
       return list.filter(r => r.id !== id)
     })
-  const kindOf = (id: string, kind: RefKind) => setRefs(list => list.map(r => (r.id === id ? { ...r, ref: { ...r.ref, kind } } : r)))
+  const kindOf = (id: string, kind: RefKind) => {
+    if (kind === 'character') setAgreed(false) // a autorização dada era de outra foto
+    setRefs(list => list.map(r => (r.id === id ? { ...r, ref: { ...r.ref, kind } } : r)))
+  }
   const nameOf = (from: Entry | Photo) => ('file' in from ? from.prompt : from.name)
   const upscale = (factor: 2 | 4, from: Entry | Photo, engine?: Upscaler) =>
     useTool(from, tr('Upscaling'), tr('Upscale {0}x: {1}', factor, nameOf(from)), (run, source) => window.api.upscale(run, { factor, ...(engine ? { engine } : {}), ...source }))
@@ -1701,7 +1714,7 @@ export function App() {
         {level === 'basic' ? (
           <>
             {/* Referências: com fotos aqui, o FLUX.2 Klein gera seguindo cada uma, e o seletor de modelo sai de cena. */}
-            <RefsField refs={refs} onKind={kindOf} onRemove={removeRef} onPick={f => void pickRef(f)} editor={editor} downloads={modelDl} onError={setError} />
+            <RefsField refs={refs} onKind={kindOf} onRemove={removeRef} onPick={f => void pickRef(f)} agree={askAgreed ? { checked: agreed, onChange: setAgreed } : null} editor={editor} downloads={modelDl} onError={setError} />
 
             <ModelField hidden={useRefs} model={model} onModel={setModel} tpl={tpl} known={!tplName} thumb={thumbFor(model)} models={boot?.models} imageModels={imageModels} fitOf={fitOf} downloads={modelDl} onError={setError} />
 

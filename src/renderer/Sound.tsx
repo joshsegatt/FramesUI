@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 
 import { Download } from './cue/Download'
 import { downloadText, halted } from '../engine/speed.mjs'
 import { msg, num, tr } from '../i18n.mjs'
+import { Consent } from './Consent'
 import { FileButton } from './FileButton'
 import { src } from './Gallery'
 import { newRun, runShare, runState, type Run } from './queue'
@@ -59,6 +60,8 @@ interface Sound {
 const work = {
   tab: 'talk' as 'talk' | 'music',
   photo: null as { url: string; name: string; bytes: Uint8Array } | null,
+  /** Quem aparece na foto autorizou; vale só para a foto escolhida. */
+  consent: false,
   sound: null as Sound | null,
   start: 0,
   length: MAX_TALK,
@@ -212,7 +215,7 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
     setError('')
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setError(tr('Use a PNG, JPG or WEBP image.'))
     if (work.photo) URL.revokeObjectURL(work.photo.url)
-    set({ photo: { url: URL.createObjectURL(file), name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) } })
+    set({ photo: { url: URL.createObjectURL(file), name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }, consent: false })
   }
   const useSound = (s: Sound) => {
     if (work.sound?.url.startsWith('blob:')) URL.revokeObjectURL(work.sound.url)
@@ -284,6 +287,7 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
         prompt: w.scene.trim(),
         format: w.format,
         quality: w.quality,
+        consent: w.consent,
       }),
     )
   const sing = () => queued('music', tr('Music'), run => window.api.music(run, { style: w.style.trim(), lyrics: w.lyrics.trim(), seconds: w.seconds, ...(w.lyrics.trim() ? { language: sungIn } : {}) }))
@@ -310,7 +314,7 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
       </button>
     )
   ) : (
-    <button className="btn primary studio-write" disabled={w.tab === 'talk' ? !w.photo || !s || reading : !w.style.trim()} onClick={() => void (w.tab === 'talk' ? talk() : sing())} data-sound-go>
+    <button className="btn primary studio-write" disabled={w.tab === 'talk' ? !w.photo || !w.consent || !s || reading : !w.style.trim()} onClick={() => void (w.tab === 'talk' ? talk() : sing())} data-sound-go>
       {w.tab === 'talk' ? <UserSoundIcon size={18} weight="fill" aria-hidden="true" /> : <MusicNotesIcon size={18} weight="fill" aria-hidden="true" />}
       {w.tab === 'talk' ? tr('Make the video') : tr('Make the song')}
     </button>
@@ -393,6 +397,11 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
                         <ImageIcon size={16} aria-hidden="true" />
                         {w.photo ? tr('Change photo') : tr('Choose photo')}
                       </FileButton>
+                      {w.photo && (
+                        <Consent checked={w.consent} onChange={consent => set({ consent })}>
+                          {tr('The person in this photo agreed to appear in the video.')}
+                        </Consent>
+                      )}
                     </div>
                   </div>
                   <div className="sound-audio">

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { UserFocusIcon } from '@phosphor-icons/react'
 import { tr } from '../i18n.mjs'
+import { Consent } from './Consent'
 import { FileButton } from './FileButton'
 import { mk, setMaking } from './film'
 import type { FilmMember } from './frames.d.ts'
@@ -53,10 +54,9 @@ export function PersonPhoto({ film, member, disabled, onChange, onError }: Props
       <div>
         {picked ? (
           <>
-            <label className="carousel-check">
-              <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} disabled={busy} />
+            <Consent checked={consent} onChange={setConsent} disabled={busy}>
               {tr('The person in this photo agreed to appear in the film.')}
-            </label>
+            </Consent>
             <div className="desk-actions">
               <button className="btn small primary" onClick={() => void use()} disabled={!consent || busy || disabled} aria-busy={busy}>
                 {busy ? tr('Reading the photo…') : tr('Use this photo')}

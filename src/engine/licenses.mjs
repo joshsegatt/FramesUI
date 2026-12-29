@@ -13,12 +13,16 @@ const NONE = { use: 'none', short: msg('Non-commercial'), text: msg('License for
 const UNDER_10M = { use: 'limited', short: msg('Commercial use with limits'), text: msg('Commercial use allowed for those earning less than US$ 10 million a year') }
 /** @type {License} */
 const UNDER_1M = { use: 'limited', short: msg('Commercial use with limits'), text: msg('Commercial use allowed for those earning less than US$ 1 million a year') }
+/** @type {License} */
+const REGIONS = { use: 'none', short: msg('Not in every country'), text: msg('The license does not allow use in the European Union, the United Kingdom, South Korea or the United States') }
 
 // O que limita vale também para o que foi feito em cima do modelo: basta o nome começar assim.
 /** @type {[RegExp, License][]} */
 const LIMITS = [
   // LTX-2, 2.3 (LICENSE-2) e 2.5 (LICENSE-2_x): o mesmo limite. O LTX-Video de antes (ltx-video-2b) tem outra licença, uma por versão.
   [/^ltx-?2([-_.]|$)/, UNDER_10M],
+  // MiniMax H3 (licença de 2026-08-02) e o que foi feito dele: FastH3, Pika H3 Flex, P-Image-OSS.
+  [/(^|_)(minimax_h3|fasth3|pika_h3)([-_.]|$)|^h3_image|^p-image-oss/, REGIONS],
   [/^krea-?_?2/, UNDER_1M],
   [/^anima[-_]/, NONE],
   [/^qwen[-_]image[-_]2\.1/, NONE],
@@ -49,5 +53,5 @@ export function licenseOf(file) {
 /** A licença que mais limita entre os arquivos de um fluxo, ou null quando nenhum limita. @param {string[]} files @returns {License | null} */
 export function limitOf(files) {
   const all = files.map(licenseOf)
-  return all.find(l => l?.use === 'none') ?? all.find(l => l === UNDER_1M) ?? all.find(l => l?.use === 'limited') ?? null
+  return all.find(l => l === REGIONS) ?? all.find(l => l?.use === 'none') ?? all.find(l => l === UNDER_1M) ?? all.find(l => l?.use === 'limited') ?? null
 }

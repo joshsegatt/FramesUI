@@ -4,8 +4,9 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { tr } from '../i18n.mjs'
-import { bytes, int, num, obj, oneOf, orNull, str } from './actions.mjs'
+import { bool, bytes, int, num, obj, oneOf, orNull, str } from './actions.mjs'
 import { isVideoFile } from './history.mjs'
+import { needsConsent } from './origin.mjs'
 import { audioType, MUSIC_MODEL, MUSIC_SECONDS, MUSIC_TEMPLATE, musicPrompt, SONG_LANGS } from './music.mjs'
 import { SPEAK_SECONDS, SPEAK_SIZES, SPEAK_TEMPLATE, speakPrompt, speakText } from './speak.mjs'
 
@@ -69,12 +70,12 @@ export function soundHost({ inputDir, getEngine, boot, readTemplate, knownNodes,
     'frames:speak',
     {
       name: 'sound.speak',
-      description: `Make the person of a picture say or sing an audio, with the lips following it (LTX-2.3), as a video of up to ${SPEAK_SECONDS} seconds with that audio. Picture: a history file or a photo. Audio: audioName from audio.upload, or audioFile, a song of the history. start and seconds choose the part of the audio.`,
+      description: `Make the person of a picture say or sing an audio, with the lips following it (LTX-2.3), as a video of up to ${SPEAK_SECONDS} seconds with that audio. Picture: a history file or a photo. Audio: audioName from audio.upload, or audioFile, a song of the history. start and seconds choose the part of the audio. A photo of a real person, sent now or by image.upload, needs consent: true, only after the user says that the person in it agreed.`,
       risk: 'create',
       args: ['...'],
-      input: obj({ ...sourceFields, imageName: orNull(str(300)), audioName: orNull(str(300)), audioFile: orNull(str(300)), start: num(0, 36000), seconds: num(1, SPEAK_SECONDS), prompt: str(2000), format: oneOf(Object.keys(SPEAK_SIZES)), quality: oneOf(['draft', 'full']), seed: orNull(int(0, 2 ** 32 - 1)) }, ['seconds']),
+      input: obj({ ...sourceFields, imageName: orNull(str(300)), audioName: orNull(str(300)), audioFile: orNull(str(300)), start: num(0, 36000), seconds: num(1, SPEAK_SECONDS), prompt: str(2000), format: oneOf(Object.keys(SPEAK_SIZES)), quality: oneOf(['draft', 'full']), seed: orNull(int(0, 2 ** 32 - 1)), consent: bool }, ['seconds']),
     },
-    async (input, { job: { run, english } }) => {
+    async (input, { origin, job: { run, english } }) => {
       const info = await toolInfo(SPEAK_TEMPLATE)
       if (!info) throw new Error(tr('The video workflow did not come with the installed engine.'))
       if (info.missing) throw new Error(tr('Download the talking photo model first.'))
@@ -82,6 +83,7 @@ export function soundHost({ inputDir, getEngine, boot, readTemplate, knownNodes,
       const reuse = input?.imageName ? path.basename(String(input.imageName)) : null
       if (reuse && !existsSync(path.join(inputDir, reuse))) throw new Error(tr('The first frame from that generation is no longer on this computer.'))
       const source = reuse ? null : toolSource(input)
+      if (needsConsent({ consent: input?.consent, origin, reuse: !!reuse, entry: source?.entry }, file => readHistory().find(e => e.file === file))) throw new Error(tr('Confirm that the person in the photo agreed to appear.'))
       const image = reuse ?? (await uploadImage(/** @type {any} */ (source).bytes, 'frames_fala', source?.entry ? 200 : 25))
       const asked = String(input?.prompt ?? '').trim().slice(0, 2000)
       const sent = asked ? await english(asked, SPEAK_TEMPLATE) : ''

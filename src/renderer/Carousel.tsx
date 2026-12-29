@@ -16,6 +16,7 @@ import { Chip, reduced } from './StudioKit'
 import { FileButton } from './FileButton'
 import type { BrandKit, CarouselDoc, CarouselFormat, CarouselSlide, EditInfo, Entry, RefKind, SlideRole, TypeTheme } from './frames.d.ts'
 import { confirmDelete } from './Confirm'
+import { Consent } from './Consent'
 import { message } from './message'
 import { dropDoc, saveDoc } from './saving'
 
@@ -741,10 +742,9 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
         )}
       </div>
       {anchor?.kind === 'character' ? (
-        <label className="carousel-check">
-          <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
+        <Consent checked={consent} onChange={setConsent}>
           {tr('The person in this photo agreed to appear in the carousel.')}
-        </label>
+        </Consent>
       ) : null}
       {brandBlock}
       {error && (

@@ -6,7 +6,7 @@ import path from 'node:path'
 import { app, dialog, shell } from 'electron'
 import { inEnglish, tr } from '../i18n.mjs'
 import { bool, bytes, obj, oneOf, str } from './actions.mjs'
-import { withAiMark } from './carousel.mjs'
+import { withOrigin } from './origin.mjs'
 import { freeName, libraryPath } from './library.mjs'
 import { srt } from './montage.mjs'
 
@@ -85,7 +85,7 @@ export function libraryHost({ getWin, writeLog, readSettings, writeSettings, rea
     if (!entry || entry.kind !== 'video') throw new Error(tr('That video is no longer in the history.'))
     const cover = kind === 'cover'
     if (cover ? !(image?.[0] === 0xff && image[1] === 0xd8) : !entry.captions?.length) throw new Error(tr('Invalid request.'))
-    const data = Buffer.from(cover ? withAiMark(new Uint8Array(image)) : srt(entry.captions ?? []))
+    const data = Buffer.from(cover ? withOrigin(new Uint8Array(image), 'composite') : srt(entry.captions ?? []))
     const near = entry.saved && existsSync(entry.saved) ? entry.saved : libraryPath(libraryRoot(), entry, { names: kindNames(), byMonth: readSettings().byMonth })
     const to = freeName(`${near.slice(0, near.length - path.extname(near).length)}${cover ? '.jpg' : '.srt'}`, p => existsSync(p) && !readFileSync(p).equals(data))
     try {

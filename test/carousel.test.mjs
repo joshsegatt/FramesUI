@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { videoFormat, videoText, withOverlay, widen, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_SLIDES, MAX_TAGS, MAX_PANORAMA, PANORAMA_FILL, panoramaPrompt, panoramaSize, readBrand, readCarousel, readCheck, slidePrompt, slideText, unsafeScene, withAiMark } from '../src/engine/carousel.mjs'
+import { videoFormat, videoText, withOverlay, widen, CAROUSEL_FORMATS, carouselPrompt, carouselSystem, checkPrompt, checkSystem, MAX_LOGO, MAX_SLIDES, MAX_TAGS, MAX_PANORAMA, PANORAMA_FILL, panoramaPrompt, panoramaSize, readBrand, readCarousel, readCheck, slidePrompt, slideText, unsafeScene } from '../src/engine/carousel.mjs'
 
 const good = {
   title: 'Rotina da manhã',
@@ -109,19 +109,6 @@ test('carrossel: o pedido de cada slide em seções, como o guia de prompts da O
   assert.match(card, /no letters, numbers, logos/)
   // O padrão continua o de antes (quem não manda open).
   assert.equal(slideText({ scene: 'x', place: 'top', format: '4:5' }), slideText({ scene: 'x', place: 'top', format: '4:5', open: true }))
-})
-
-test('carrossel: o JPEG exportado leva a marca de origem de IA (IPTC no XMP) logo depois do JFIF', () => {
-  const jfif = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xdb, 0x00, 0x02, 0xff, 0xd9])
-  const out = withAiMark(jfif)
-  assert.deepEqual([...out.subarray(0, 8)], [...jfif.subarray(0, 8)], 'SOI e APP0 no lugar')
-  assert.deepEqual([...out.subarray(8, 10)], [0xff, 0xe1], 'APP1 logo depois')
-  const len = (out[10] << 8) | out[11]
-  const seg = new TextDecoder().decode(out.subarray(12, 10 + len))
-  assert.match(seg, /^http:\/\/ns\.adobe\.com\/xap\/1\.0\/\0/)
-  assert.match(seg, /digitalsourcetype\/compositeWithTrainedAlgorithmicMedia/)
-  assert.deepEqual([...out.subarray(10 + len)], [...jfif.subarray(8)], 'o resto da imagem intacto')
-  assert.equal(withAiMark(Uint8Array.from([1, 2, 3])).length, 3, 'o que não é JPEG passa como está')
 })
 
 test('carrossel: slide a mais é cortado (capa, primeiros pontos e a chamada final), slide a menos volta ao modelo', () => {
