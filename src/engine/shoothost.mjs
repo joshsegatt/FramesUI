@@ -455,7 +455,8 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
         const head = mp4Info(readFileSync(outputFile(e.file)))
         const seconds = head?.seconds || Number(e.duration) || 0
         const asked = input.trims?.find((/** @type {{ shot: number }} */ t) => t.shot === i)
-        const trim = asked ? fitTrim([asked.from, asked.to], seconds) : null
+        // O som pode ir além da imagem: o corte é contado nela, senão sobraria um pedaço sem nenhum quadro.
+        const trim = asked ? fitTrim([asked.from, asked.to], head?.picture || seconds) : null
         return { file: e.file, width: head?.width ?? e.width, height: head?.height ?? e.height, duration: trim ? trim[1] - trim[0] : seconds, audio: !!head?.audio, cloud: e.tool === 'cloud', trim }
       })
       const trims = facts.map((/** @type {{ trim: import('./trim.mjs').Trim | null }} */ f) => f.trim)

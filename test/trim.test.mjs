@@ -18,6 +18,8 @@ test('o corte cabe no vídeo, nunca some e o vídeo inteiro não é um corte', (
   assert.deepEqual(fitTrim([2, 1], 5), [2, 2.5])
   for (const bad of [null, 'x', [], [1], [NaN, 2], [1, 2, 3].slice(0, 1)]) assert.equal(fitTrim(bad, 5), null)
   assert.equal(fitTrim([0, 0.3], 0.4), null)
+  // Pedido depois do último quadro (o som era mais longo): fica o fim da imagem.
+  assert.deepEqual(fitTrim([5.1, 5.6], 5), [4.5, 5])
 })
 
 test('o corte é do vídeo: vai com ele para outra posição, volta com a versão e não passa ao refeito', () => {
