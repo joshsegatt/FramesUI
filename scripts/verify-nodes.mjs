@@ -127,6 +127,18 @@ try {
   await give('com fluxo.mp3', 'audio/mpeg', Buffer.concat([Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0]), Buffer.from(JSON.stringify(read('test/fixtures/comfy/image_sdxl_simple.json'))), Buffer.from([0])]))
   await waitFor('fluxo de dentro do som', `document.querySelector('.flow-tab[data-on]')?.innerText.includes('com fluxo')`, 10)
 
+  // ---- A ponta de um fio: solta no vazio, ele sai; Ctrl+Z traz de volta
+  await waitFor('fios', `document.querySelectorAll('.react-flow__edge').length > 3`, 10)
+  const wires = () => js(`document.querySelectorAll('.react-flow__edge').length`)
+  const [all0, end] = [await wires(), await js(`(() => { for (const a of document.querySelectorAll('.react-flow__edgeupdater-target')) { const r = a.getBoundingClientRect(); const [x, y] = [r.x + 4, r.y + r.height / 2]; if (document.elementFromPoint(x, y) === a) return [x, y] } })()`)]
+  const free = await js(`(() => { for (let y = innerHeight - 120; y > 200; y -= 20) for (let x = 200; x < innerWidth - 300; x += 40) if (document.elementFromPoint(x, y)?.classList.contains('react-flow__pane')) return [x, y] })()`)
+  const mouse = (/** @type {string} */ type, /** @type {number[]} */ [x, y]) => app.cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
+  await mouse('mouseMoved', end), await mouse('mousePressed', end), await mouse('mouseMoved', [end[0] - 30, end[1] + 30]), await mouse('mouseMoved', free), await mouse('mouseReleased', free)
+  await sleep(400)
+  fail((await wires()) === all0 - 1, `Fios: ${all0} antes, ${await wires()} depois de soltar um.`)
+  await app.shot('nos-fio')
+  if (await js(`!!document.querySelector('.palette')`)) await key('Escape', 'Escape', 27)
+
   // ---- Seed de um em um, três execuções, e a prévia no nó que gera
   const doc = read('test/fixtures/comfy/image_sdxl_simple.json')
   const steps = doc.nodes.find((/** @type {any} */ n) => n.widgets_values?.includes?.('randomize') || n.widgets_values?.includes?.('fixed'))

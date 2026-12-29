@@ -1165,6 +1165,18 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
   }
 
   // Soltou a ligação no fundo: a busca abre ali, e o nó escolhido já entra ligado.
+  /** A ponta de um fio levada a outro ponto; no vazio, o fio sai. */
+  const onReconnect = (old: Edge, c: Connection) => {
+    if (old.source === c.source && old.sourceHandle === c.sourceHandle && old.target === c.target && old.targetHandle === c.targetHandle) return
+    onConnect(c)
+    // Num ponto novo do subgrafo, as portas é que mudaram, e a de antes fica.
+    if (!isNew(c.source, c.sourceHandle) && !isNew(c.target, c.targetHandle)) setEdges(list => list.filter(e => e.id !== old.id))
+  }
+  const onReconnectEnd = (e: globalThis.MouseEvent | TouchEvent, old: Edge) => {
+    if (!(e.target as Element | null)?.closest?.('.react-flow__pane')) return
+    commit()
+    setEdges(list => list.filter(c => c.id !== old.id))
+  }
   const onConnectEnd: OnConnectEnd = (e, end) => {
     if (end.toHandle || !end.fromNode || !end.fromHandle?.id || isNew(end.fromNode.id, end.fromHandle.id) || !(e.target as Element | null)?.closest?.('.react-flow__pane')) return
     const { clientX: x, clientY: y } = 'changedTouches' in e ? e.changedTouches[0] : e
@@ -1924,6 +1936,9 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
           onEdgesChange={changeEdges}
           onConnect={onConnect}
           onConnectEnd={onConnectEnd}
+          onReconnect={onReconnect}
+          onReconnectEnd={onReconnectEnd}
+          reconnectRadius={14}
           onNodeDragStart={onNodeDragStart}
           onNodeDrag={onNodeDrag}
           onEdgeDoubleClick={rerouteEdge}
