@@ -16,8 +16,13 @@ export function useNarrow() {
 
 // Troca de tela com transição do próprio navegador (some sozinha quando o movimento está reduzido).
 export const transition = (fn: () => void) => {
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } }
-  if (doc.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) return doc.startViewTransition(fn)
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> } }
+  if (doc.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const vt = doc.startViewTransition(fn)
+    // Duas trocas seguidas: a primeira é pulada, e isso não é um erro.
+    vt.ready.catch(() => {})
+    return vt
+  }
   fn()
 }
 // Troca de tela: só ela anima a área de trabalho inteira (styles.css, [data-vt='page']); trocar de resultado usa a revelação própria.
