@@ -51,6 +51,7 @@ test('a seed que soma um continua somando quando a porta dela sai, volta e o sub
   const sub = { id: 's', name: 's', inputs: [{ name: 'seed', type: 'INT' }], outputs: [], nodes: [inner], links: [{ id: 1, origin_id: -10, origin_slot: 0, target_id: 5, target_slot: 0, type: 'INT' }], inputNode: { bounding: [-300, 0, 100, 60] }, outputNode: { bounding: [400, 0, 100, 60] } }
   const flow = fromWorkflow({ nodes: [{ id: 1, type: 's', pos: [0, 0], size: [200, 80], inputs: [], widgets_values: [] }], links: [], definitions: { subgraphs: [sub] } }, catalog)
   assert.deepEqual(flow.nodes[0].step, { seed: 1 })
+  assert.ok(flow.subs[0].nodes.every(n => !('step' in n)), 'o passo ficou também no campo de dentro')
   assert.deepEqual(flatten(flow).nodes[0].step, { seed: 1 })
   const dropped = dropPort(flow, ['1'], 'inputs', 0)
   const seeded = (/** @type {typeof flow | typeof dropped} */ f) => f.subs[0].nodes.find(n => n.type === 'Seeded')
