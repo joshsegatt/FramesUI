@@ -342,7 +342,7 @@ try {
   {
     const { root } = await cdp('DOM.getDocument', { depth: 0 })
     const { nodeIds } = await cdp('DOM.querySelectorAll', { nodeId: root.nodeId, selector: '.cloud-photos input[type=file]' })
-    await cdp('DOM.setFileInputFiles', { nodeId: nodeIds[0], files: [photo, photo] })
+    await cdp('DOM.setFileInputFiles', { nodeId: nodeIds[0], files: [photo] }) // o primeiro é a imagem que veio do Refazer
     await waitFor('os dois quadros', `[...document.querySelectorAll('.cloud-photo small')].map(e => e.innerText).join() === 'Primeiro quadro,Último quadro'`, 20)
     await shot('165-pagos-quadros')
     await click('[data-consent] input')
@@ -351,10 +351,9 @@ try {
   await sleep(200)
   await click('[data-cloud-go]')
   await waitFor('vídeo aceito', `!!document.querySelector('[data-cloud-job=video]')`, 20)
-  await waitFor('pedido do vídeo', `!!document.querySelector('[data-cloud-job=video]')`, 20)
+  await waitFor('andamento do vídeo', `/40/.test(document.querySelector('[data-cloud-job=video]')?.innerText ?? '')`, 20)
   const frames = s.asked.find(a => a.at === '/api/v1/videos')?.body.frame_images ?? []
   fail(frames.map((/** @type {any} */ f) => f.frame_type).join() === 'first_frame,last_frame', `Quadros no pedido: ${JSON.stringify(frames.map((/** @type {any} */ f) => f.frame_type))}`)
-  await waitFor('andamento do vídeo', `/40/.test(document.querySelector('[data-cloud-job=video]')?.innerText ?? '')`, 20)
   await shot('166-pagos-video')
   fail(existsSync(secrets[1]) && !readFileSync(secrets[1]).includes(KEY), 'O vídeo pago não ficou anotado, ou foi com a chave.')
   // Vídeo aceito fica anotado: fechar pela janela não pergunta nada, e o app sai.

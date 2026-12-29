@@ -17,13 +17,16 @@ export function CloudSpending({ history, onLimits }: { history: Entry[]; onLimit
         <h2 id="cloud-spending" className="studio-section">
           {tr('My spending')}
         </h2>
-        <select value={month.at} onChange={e => setAt(Number(e.target.value))} aria-label={tr('Month')}>
-          {months.map(m => (
-            <option key={m.at} value={m.at}>
-              {`${named(m.at)} · ${usd(m.total)}`}
-            </option>
-          ))}
-        </select>
+        <label className="field">
+          <span className="sr-only">{tr('Month')}</span>
+          <select value={month.at} onChange={e => setAt(Number(e.target.value))}>
+            {months.map(m => (
+              <option key={m.at} value={m.at}>
+                {`${named(m.at)} · ${usd(m.total)}`}
+              </option>
+            ))}
+          </select>
+        </label>
         <button className="btn small" onClick={onLimits}>
           {tr('Set a limit at OpenRouter')}
         </button>
