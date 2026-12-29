@@ -26,7 +26,7 @@ export const NO_LETTERING = `Lettering: unless the request itself asks for writt
  * O pedido traz palavras para escrever na imagem: entre aspas de qualquer tipo, simples também ('OPEN'; o apóstrofo de "dog's" não conta).
  * @param {string} text
  */
-export const hasLettering = text => /"[^"\n]+"|“[^”\n]+”|«[^»\n]+»|「[^」\n]+」|(^|[\s(:])['‘][^'’\n]+['’](?=$|[\s.,;:!?)])/u.test(text)
+export const hasLettering = text => /"[^"\n]+"|„[^“\n]+“|“[^”\n]+”|«[^»\n]+»|「[^」\n]+」|『[^』\n]+』|(^|[\s(:])['‘][^'’\n]+['’](?=$|[\s.,;:!?)])/u.test(text)
 
 /** Folga de tokens: a descrição mais longa que o fabricante prevê (350 palavras) e um pouco mais. */
 const MAX_TOKENS = 900

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from '../src/engine/translate.mjs'
+import { hideQuotes, needsEnglish, readsChinese, readTranslation, translateGraph, TRANSLATORS } from '../src/engine/translate.mjs'
 
 const pt = text => needsEnglish(text, { ui: 'pt-BR' })
 const en = text => needsEnglish(text, { ui: 'en' })
@@ -36,6 +36,24 @@ test('trecho entre aspas volta como foi escrito', () => {
   assert.ok(sent.includes('[T1]') && !sent.includes('Josh'))
   assert.equal(readTranslation('sign written [T1] in the (fog:1.2)', source), 'sign written "Bem-vindo, Josh" in the (fog:1.2)')
   assert.equal(readTranslation('sign in the fog', source), null, 'sumiu o trecho: não serve')
+})
+
+test('aspas alemãs, russas, japonesas e inglesas ficam protegidas na tradução', () => {
+  const cases = [
+    ['Ein Schild mit „OFFEN“', 'A sign with [T1]', 'A sign with „OFFEN“', '„OFFEN“'],
+    ['вывеска с надписью „ОТКРЫТО“', 'a sign saying [T1]', 'a sign saying „ОТКРЫТО“', '„ОТКРЫТО“'],
+    ['看板に『営業中』と書いてある', 'a sign saying [T1]', 'a sign saying 『営業中』', '『営業中』'],
+    ['a sign with “OPEN” on the door', 'a sign with [T1] on the door', 'a sign with “OPEN” on the door', '“OPEN”'],
+  ]
+  for (const [source, translated, expected, quoted] of cases) {
+    const hidden = hideQuotes(source)
+    assert.deepEqual(hidden.quotes, [quoted], source)
+    assert.ok(hidden.text.includes('[T1]') && !hidden.text.includes(quoted), source)
+    assert.equal(readTranslation(translated, source), expected, source)
+  }
+  const mixed = hideQuotes('Ein Schild mit „OFFEN“ und “OPEN”')
+  assert.deepEqual(mixed.quotes, ['„OFFEN“', '“OPEN”'])
+  assert.equal(mixed.text, 'Ein Schild mit [T1] und [T2]')
 })
 
 test('tradução de texto longo em japonês cabe no limite', () => {

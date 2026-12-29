@@ -73,7 +73,7 @@ test('ajustes: escolha desconhecida volta ao automático', () => {
 })
 
 test('hasLettering: aspas de qualquer tipo; apóstrofo não é aspas', () => {
-  for (const t of ['a sign that says "OPEN"', 'placa “ABERTO”', '看板「営業中」', "the word 'START' on a shirt", "'KEEP OFF THE GRASS'"]) assert.ok(hasLettering(t), t)
+  for (const t of ['a sign that says "OPEN"', 'placa “ABERTO”', 'Ein Schild mit „OFFEN“', '看板「営業中」', '看板『営業中』', "the word 'START' on a shirt", "'KEEP OFF THE GRASS'"]) assert.ok(hasLettering(t), t)
   for (const t of ["a dog's bowl and the cat's bed", 'a red fox', "the 90s' cars at the owners' club", 'rock ’n’ roll singer’s jacket']) assert.ok(!hasLettering(t), t)
 })
 
