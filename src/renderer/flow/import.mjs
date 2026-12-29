@@ -72,17 +72,63 @@ export function pngText(bytes) {
  * @returns {unknown}
  */
 export function readFlowFile(name, bytes) {
-  if (bytes[0] === 0x89 && bytes[1] === 0x50) {
-    const text = pngText(bytes)
-    const raw = text.workflow ?? text.prompt
-    if (!raw) throw new Error(tr('The image "{0}" does not contain a workflow.', name))
-    return JSON.parse(raw)
-  }
+  const inside = embedded(bytes)
+  if (inside) return inside
+  // Imagem, vídeo e som têm bytes zerados logo no começo; texto, nunca.
+  if (bytes.subarray(0, 64).includes(0)) throw new Error(tr('"{0}" does not contain a workflow.', name))
   try {
     return JSON.parse(new TextDecoder('utf-8').decode(bytes).replace(/^﻿/, ''))
   } catch {
     throw new Error(tr('"{0}" is not a valid workflow file.', name))
   }
+}
+
+/** Arquivo maior que isto não é lido atrás de um fluxo. */
+const MAX_SEARCH = 300 * 2 ** 20
+/**
+ * O fluxo que o motor grava dentro do que gera: num PNG, nos textos dele; em WebP, MP4, WebM, MOV, FLAC e MP3, como um texto JSON inteiro
+ * no meio dos dados, que é achado pela forma, sem precisar entender cada formato. O do editor vale mais que o pedido ao motor.
+ * @param {Uint8Array} bytes @returns {any}
+ */
+export function embedded(bytes) {
+  const { workflow, prompt } = pngText(bytes)
+  for (const text of [workflow, prompt]) {
+    try {
+      const got = JSON.parse(text)
+      if (got && typeof got === 'object') return got
+    } catch {} // não tem, ou outro programa guardou ali um texto comum
+  }
+  if (bytes.length > MAX_SEARCH || !bytes.subarray(0, 64).includes(0)) return null
+  let request = null
+  for (let at = bytes.indexOf(0x7b); at >= 0; at = bytes.indexOf(0x7b, at + 1)) {
+    const end = bytes[at + 1] === 0x22 ? closing(bytes, at) : 0
+    if (!end) continue
+    try {
+      const got = JSON.parse(new TextDecoder().decode(bytes.subarray(at, end)))
+      if (Array.isArray(got.nodes) && Array.isArray(got.links)) return got
+      const parts = Object.values(got)
+      if (parts.length && parts.every(n => typeof n?.class_type === 'string')) request ??= got
+      at = end - 1
+    } catch {} // parecia JSON e não era
+  }
+  return request
+}
+
+/** Onde fecha a chave aberta em `from`, ou 0. Byte de controle não existe em JSON: num trecho de imagem ou som, a busca para logo. @param {Uint8Array} b @param {number} from */
+function closing(b, from) {
+  let depth = 0
+  let quoted = false
+  for (let i = from; i < b.length; i++) {
+    const c = b[i]
+    if (c < 0x20 && c !== 9 && c !== 10 && c !== 13) return 0
+    if (quoted) {
+      if (c === 0x5c) i++
+      else if (c === 0x22) quoted = false
+    } else if (c === 0x22) quoted = true
+    else if (c === 0x7b) depth++
+    else if (c === 0x7d && !--depth) return i + 1
+  }
+  return 0
 }
 
 /**

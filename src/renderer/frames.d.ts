@@ -845,6 +845,7 @@ declare global {
       soundStatus(): Promise<SoundStatus>
       /** Envia um áudio e devolve o nome dele no motor. */
       uploadAudio(bytes: Uint8Array): Promise<string>
+      uploadVideo(bytes: Uint8Array): Promise<string>
       speak(run: string, input: ({ file: string } | { image: Uint8Array; name: string }) & { audioName?: string; audioFile?: string; start: number; seconds: number; prompt: string; format: string; quality: 'draft' | 'full'; seed?: number; consent?: boolean }): Promise<Entry>
       music(run: string, input: { style: string; lyrics: string; seconds: number; bpm?: number; key?: string; language?: string; seed?: number }): Promise<Entry>
       upscale(run: string, input: { factor: 2 | 4; engine?: 'seedvr2' | 'gan' } & ToolSource): Promise<Entry>

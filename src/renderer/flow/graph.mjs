@@ -6,7 +6,7 @@ import { rebrand } from '../../engine/templates.mjs'
 
 /**
  * @typedef {{ kind: 'int' | 'float' | 'text' | 'bool' | 'combo' | 'color' | 'raw', accepts: string, default: unknown, min?: number, max?: number, step?: number,
- *   multiline?: boolean, options?: string[], control?: boolean, socketless?: boolean, upload?: 'image' }} Widget
+ *   multiline?: boolean, options?: string[], control?: boolean, socketless?: boolean, upload?: 'image' | 'video' | 'audio' }} Widget
  * @typedef {{ type: string, names: string[], min: number }} Grow
  * @typedef {{ name: string, label?: string, optional: boolean, link?: string, widget?: Widget, dynamic?: Record<string, InputDef[]>, grow?: Grow, own?: boolean, computed?: boolean }} InputDef
  * own: lista cujas opções a pessoa escreve no próprio nó (`ownOptions`); computed: valor que o app calcula, sem campo na tela.
@@ -37,8 +37,9 @@ const typeOf = (/** @type {any} */ spec) => (Array.isArray(spec?.[0]) ? 'COMBO' 
 function parseInput(name, optional, spec) {
   const [type, opts = {}] = Array.isArray(spec) ? spec : [spec]
   const base = { name, optional }
-  // image_upload: lista de arquivos da pasta de entrada do motor, com botão para enviar uma imagem nova.
-  const upload = opts.image_upload ? { upload: /** @type {const} */ ('image') } : {}
+  // image_upload e os outros: lista de arquivos da pasta de entrada do motor, com botão para enviar um novo.
+  const kind = /** @type {const} */ (['image', 'video', 'audio']).find(k => opts[`${k}_upload`])
+  const upload = kind ? { upload: kind } : {}
   if (Array.isArray(type)) return { ...base, widget: { kind: 'combo', accepts: 'COMBO', options: type.map(String), default: opts.default ?? type[0] ?? '', ...upload } }
   if (type === 'COMBO') {
     const options = (opts.options ?? []).map(String)
@@ -364,7 +365,9 @@ export function nodeHeight(def) {
   const ports = Math.max(active.filter(i => i.link).length, def.outputs.length)
   const fields = active.filter(i => i.widget && !i.computed)
   const multiline = fields.filter(i => i.widget?.kind === 'text' && i.widget.multiline).length
-  return 40 + (ports ? ports * 26 + 16 : 0) + (fields.length ? fields.length * 36 + 20 : 0) + multiline * 60 + (def.outputNode ? 220 : 0)
+  // O campo que mostra o arquivo escolhido: a imagem ou o vídeo ocupa até 220, o som só a barra dele.
+  const media = fields.reduce((sum, i) => sum + (!i.widget?.upload ? 0 : i.widget.upload === 'audio' ? 50 : 230), 0)
+  return media + 40 + (ports ? ports * 26 + 16 : 0) + (fields.length ? fields.length * 36 + 20 : 0) + multiline * 60 + (def.outputNode ? 220 : 0)
 }
 
 /** O tamanho em que o editor desenha um nó. @param {Pick<FlowNode, 'type' | 'collapsed'>} n @param {NodeDef | undefined} def */

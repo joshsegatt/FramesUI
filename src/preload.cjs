@@ -115,6 +115,7 @@ contextBridge.exposeInMainWorld('api', {
   onCloud: on('frames:cloud'),
   soundStatus: call('frames:sound-status'),
   uploadAudio: call('frames:upload-audio'),
+  uploadVideo: call('frames:upload-video'),
   speak: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:speak', run, input),
   music: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:music', run, input),
   upscale: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:upscale', run, input),

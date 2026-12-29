@@ -1,4 +1,5 @@
 import {
+  type FinalConnectionState,
   type OnConnectEnd,
   addEdge,
   Background,
@@ -66,7 +67,7 @@ import {
   keepChoice,
   SWITCH,
 } from './graph.mjs'
-import { flatten, importFlow, missingTypes, readFlowFile, reviveFlow, toFramesFile, type FlowGroup, type Imported } from './import.mjs'
+import { embedded, flatten, FRAMES_FORMAT, importFlow, missingTypes, readFlowFile, reviveFlow, toFramesFile, type FlowGroup, type Imported } from './import.mjs'
 import { makeSub, openSub } from './fold.mjs'
 import { dropPort, namePort, plug, type Side } from './ports.mjs'
 import { copySubs, IN, isEnd, NEW, putAt, reseed, subAt, usedSubs, withSubs, type Flow, type Graph, type Sub } from './subgraph.mjs'
@@ -126,6 +127,8 @@ const TITLES: Record<string, string> = {
   SaveImage: msg('Save image'),
   PreviewImage: msg('Preview image'),
   LoadImage: msg('Load image'),
+  LoadVideo: msg('Load video'),
+  LoadAudio: msg('Load sound'),
   LoraLoader: 'LoRA',
   ImageScale: msg('Resize image'),
   ImageScaleBy: msg('Resize by factor'),
@@ -245,35 +248,51 @@ function RawField({ value, onSet, ...rest }: { value: unknown; onSet: (v: unknow
   )
 }
 
-/** Campo de imagem: lista do que está na pasta de entrada, miniatura e botão para escolher uma imagem do computador. */
-function ImageField({ value, options, onSet }: { value: string; options: string[]; onSet: (v: string) => void }) {
+type Media = 'image' | 'video' | 'audio'
+const MEDIA: Record<Media, { node: string; accept: string; send: (bytes: Uint8Array) => Promise<string> }> = {
+  image: { node: 'LoadImage', accept: 'image/png,image/jpeg,image/webp', send: bytes => window.api.uploadImage(bytes) },
+  video: { node: 'LoadVideo', accept: 'video/mp4,video/quicktime,video/webm', send: bytes => window.api.uploadVideo(bytes) },
+  audio: { node: 'LoadAudio', accept: 'audio/*', send: bytes => window.api.uploadAudio(bytes) },
+}
+/** O campo do nó que recebe um arquivo deste tipo. */
+const mediaField = (def: NodeDef | undefined, kind: Media) => def?.inputs.find(i => i.widget?.upload === kind)?.name
+
+/** Campo de imagem, vídeo ou som: lista do que está na pasta de entrada, o arquivo escolhido e o botão para escolher um do computador. */
+function MediaField({ kind, value, options, onSet }: { kind: Media; value: string; options: string[]; onSet: (v: string) => void }) {
   const [broken, setBroken] = useState(false)
   const [err, setErr] = useState('')
   useEffect(() => setBroken(false), [value])
   const pick = async (file: File | undefined) => {
     if (!file) return
     try {
-      onSet(await window.api.uploadImage(new Uint8Array(await file.arrayBuffer())))
+      onSet(await MEDIA[kind].send(new Uint8Array(await file.arrayBuffer())))
       setErr('')
     } catch (e) {
       setErr(message(e))
     }
   }
+  const shown = { src: `frames://input/${encodeURIComponent(value)}`, onError: () => setBroken(true) }
   return (
     <div className="fnode-image">
-      {value && !broken ? (
-        <img src={`frames://input/${encodeURIComponent(value)}`} alt={tr('Input image')} onError={() => setBroken(true)} />
+      {!value || broken ? (
+        <p className="fnode-image-missing">
+          {value ? tr('"{0}" is not on this computer. Choose a file of yours.', value) : kind === 'image' ? tr('Choose an image.') : tr('Choose a file.')}
+        </p>
+      ) : kind === 'image' ? (
+        <img {...shown} alt={tr('Input image')} />
+      ) : kind === 'video' ? (
+        <video {...shown} className="nodrag" controls muted preload="metadata" aria-label={tr('Input video')} />
       ) : (
-        <p className="fnode-image-missing">{value ? tr('"{0}" is not on this computer. Choose an image of yours.', value) : tr('Choose an image.')}</p>
+        <audio {...shown} className="nodrag" controls preload="metadata" aria-label={tr('Input audio')} />
       )}
       <div className="fnode-image-row">
-        <select className="nodrag nowheel" value={value} onChange={e => onSet(e.target.value)} aria-label={tr('Image')}>
-          {!options.includes(value) && <option value={value}>{value || tr('No image')}</option>}
+        <select className="nodrag nowheel" value={value} onChange={e => onSet(e.target.value)} aria-label={tr('File')}>
+          {!options.includes(value) && <option value={value}>{value || tr('No file')}</option>}
           {options.map(o => (
             <option key={o} value={o}>{o}</option>
           ))}
         </select>
-        <FileButton className="btn small file nodrag" onFile={f => pick(f)}>
+        <FileButton className="btn small file nodrag" accept={MEDIA[kind].accept} onFile={f => pick(f)}>
           {tr('Choose')}
         </FileButton>
       </div>
@@ -292,7 +311,7 @@ function Widget({ id, input, value, random, step }: { id: string; input: InputDe
   const set = (v: unknown) => setValue(id, input.name, v)
   const common = { className: 'nodrag nowheel', 'aria-label': label(input.name) }
   const v = value ?? w.default
-  if (w.kind === 'combo' && w.upload === 'image') return <ImageField value={String(v ?? '')} options={w.options ?? []} onSet={set} />
+  if (w.kind === 'combo' && w.upload) return <MediaField kind={w.upload} value={String(v ?? '')} options={w.options ?? []} onSet={set} />
   if (w.kind === 'combo') {
     const options = w.options ?? []
     if (options.length > LONG)
@@ -1146,6 +1165,19 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     )
   }
 
+  /** A ponta de um fio levada a outro ponto; no vazio, o fio sai. */
+  const onReconnect = (old: Edge, c: Connection) => {
+    if (old.source === c.source && old.sourceHandle === c.sourceHandle && old.target === c.target && old.targetHandle === c.targetHandle) return
+    onConnect(c)
+    // Num ponto novo do subgrafo, as portas é que mudaram, e a de antes fica.
+    if (!isNew(c.source, c.sourceHandle) && !isNew(c.target, c.targetHandle)) setEdges(list => list.filter(e => e.id !== old.id))
+  }
+  const onReconnectEnd = (e: globalThis.MouseEvent | TouchEvent, old: Edge, _: unknown, end: FinalConnectionState) => {
+    // Perto de um ponto, a ponta gruda nele mesmo com o mouse no fundo.
+    if (end.toHandle || !(e.target as Element | null)?.closest?.('.react-flow__pane')) return
+    commit()
+    setEdges(list => list.filter(c => c.id !== old.id))
+  }
   // Soltou a ligação no fundo: a busca abre ali, e o nó escolhido já entra ligado.
   const onConnectEnd: OnConnectEnd = (e, end) => {
     if (end.toHandle || !end.fromNode || !end.fromHandle?.id || isNew(end.fromNode.id, end.fromHandle.id) || !(e.target as Element | null)?.closest?.('.react-flow__pane')) return
@@ -1161,6 +1193,38 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
   const openPalette = (clientX?: number, clientY?: number) => {
     const box = wrap.current!.getBoundingClientRect()
     setPalette({ x: clientX ?? box.left + box.width / 2, y: clientY ?? box.top + box.height / 2 })
+  }
+
+  /** Arquivos soltos ou colados: num nó que abre aquele tipo, entram nele; com um fluxo dentro, ele abre; os outros viram o nó que os abre. */
+  const takeFiles = async (files: File[], at: { x: number; y: number }, over?: string) => {
+    const spot = flow.screenToFlowPosition(at)
+    const { live, path } = now.current.book
+    /** O envio espera o motor ligar: enquanto isso, a pessoa pode ter ido a outro fluxo. */
+    const send = async (kind: Media, bytes: Uint8Array) => {
+      const value = await MEDIA[kind].send(bytes)
+      if (now.current.book.live !== live || now.current.book.path !== path) throw new Error(tr('Another workflow was opened before the file was ready. Drop it again.'))
+      return value
+    }
+    for (const [k, file] of files.entries()) {
+      const kind = (['image', 'video', 'audio'] as const).find(m => file.type.startsWith(`${m}/`))
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        const node = kind && !k ? now.current.nodes.find(n => n.id === over) : undefined
+        const field = kind && node && isFrames(node) ? mediaField(catalog[node.data.type], kind) : undefined
+        const def = kind && base[MEDIA[kind].node]
+        const own = kind && mediaField(def, kind)
+        if (field) ctx.setValue(node!.id, field, await send(kind!, bytes))
+        else if (!def || !own || embedded(bytes)) openBytes(file.name, bytes)
+        else {
+          const value = await send(kind, bytes)
+          commit()
+          const fresh: FNode = { id: `n${Date.now().toString(36)}${k}`, type: 'frames', position: { x: spot.x + k * 340, y: spot.y }, selected: true, data: { type: def.type, values: { ...defaultValues(def), [own]: value } } }
+          setNodes(list => [...list.map(n => (k ? n : { ...n, selected: false })), fresh])
+        }
+      } catch (err) {
+        setNote({ kind: 'error', text: message(err) })
+      }
+    }
   }
 
   const addNode = (def: NodeDef) => {
@@ -1180,8 +1244,10 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     setPalette(null)
   }
 
-  // Copiar, recortar, colar e duplicar (área de transferência do próprio editor; leva as ligações entre os nós copiados).
-  const clip = useRef<{ nodes: AnyNode[]; edges: Edge[]; subs: Sub[] } | null>(null)
+  // Copiar, recortar, colar e duplicar, com as ligações entre os nós copiados. Vai também à área de transferência do Windows, como texto:
+  // dá para colar noutra janela, numa mensagem ou num arquivo.
+  type Clip = { nodes: AnyNode[]; edges: Edge[]; subs: Sub[] }
+  const clip = useRef<Clip | null>(null)
   const realPicked = () => now.current.nodes.filter(n => n.selected && !isEnd(n.id))
   const pointer = useRef<{ x: number; y: number } | null>(null)
   const copy = () => {
@@ -1191,8 +1257,7 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     clip.current = { nodes: picked, edges: now.current.edges.filter(e => ids.has(e.source) && ids.has(e.target)), subs: usedSubs(plainNodes(picked), wholeOf(now.current).subs) }
     return true
   }
-  const paste = (offset?: { x: number; y: number }) => {
-    const c = clip.current
+  const paste = (offset?: { x: number; y: number }, c: Clip | null = clip.current) => {
     if (!c?.nodes.length) return
     commit()
     // Onde colar: onde está o mouse; sem mouse no editor, um pouco abaixo e à direita do original.
@@ -1218,6 +1283,28 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     // Grupos ficam atrás dos nós: entram no começo da lista.
     setNodes(list => [...fresh.filter(n => n.type === 'fgroup'), ...list.map(n => ({ ...n, selected: false })), ...fresh.filter(isFrames)])
     setEdges(list => [...list, ...links])
+  }
+  /** Texto colado: nós copiados aqui entram neste fluxo; um fluxo inteiro abre como um arquivo. */
+  const pasteText = (text: string) => {
+    let json
+    try {
+      json = JSON.parse(text)
+    } catch {
+      return false
+    }
+    if (json?.format !== FRAMES_FORMAT || !json.part) {
+      if (!json || typeof json !== 'object' || !(Array.isArray(json.nodes) || Object.values(json).some(n => typeof (n as { class_type?: unknown })?.class_type === 'string'))) return false
+      openJson(tr('Pasted workflow'), json)
+      return true
+    }
+    try {
+      const got = importFlow(json, base, { folded: true })
+      const list = planeNodes(got)
+      paste(undefined, { nodes: list, edges: styled(withSubs(base, got.subs), list, got.edges), subs: got.subs })
+    } catch (err) {
+      setNote({ kind: 'error', text: message(err) })
+    }
+    return true
   }
   const removeSelected = () => {
     const gone = new Set(realPicked().map(n => n.id))
@@ -1457,7 +1544,7 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
   // Bytes de um arquivo (janela de abrir ou arrastar e soltar): .frames, .json do ComfyUI ou imagem .png com fluxo.
   const openBytes = (file: string, bytes: Uint8Array) => {
     try {
-      openJson(file.replace(/\.(frames|json|png)$/i, ''), readFlowFile(file, bytes))
+      openJson(file.replace(/\.\w+$/, ''), readFlowFile(file, bytes))
     } catch (err) {
       setNote({ kind: 'error', text: message(err) })
     }
@@ -1738,14 +1825,44 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
       )
     if (picked.some(isFrames)) items.push({ label: tr('Group'), keys: 'Ctrl+G', run: groupSelected }, { label: tr('Make a subgraph'), keys: 'Ctrl+Shift+E', run: foldSelected })
     items.push(
-      { label: tr('Copy'), keys: 'Ctrl+C', run: () => void copy() },
+      { label: tr('Copy'), keys: 'Ctrl+C', run: () => void document.execCommand('copy') },
       { label: tr('Duplicate'), keys: 'Ctrl+D', run: () => void (copy() && paste({ x: 40, y: 40 })) },
       { label: tr('Delete'), keys: 'Del', run: removeSelected, danger: true },
     )
     return items
   }
 
-  // Atalhos: Ctrl+Enter executa; Ctrl+Z/Y desfaz e refaz; Ctrl+C/X/V/D copia, recorta, cola e duplica;
+  // Copiar, recortar e colar chegam como eventos do navegador, que trazem a área de transferência do Windows (e valem também pelo menu).
+  useEffect(() => {
+    const elsewhere = (e: ClipboardEvent) => (e.target as HTMLElement).closest?.('input, textarea, select') || palette || choice || document.querySelector('dialog[open]')
+    const onCopy = (e: ClipboardEvent) => {
+      if (elsewhere(e) || !getSelection()?.isCollapsed) return // texto escolhido na tela, como o de um nó ou o aviso de erro
+      if (!copy()) return
+      const { nodes, edges, subs } = clip.current!
+      e.clipboardData!.setData('text/plain', JSON.stringify({ ...toFramesFile('', plainNodes(nodes), plainEdges(edges), plainGroups(nodes), subs), part: true }))
+      e.preventDefault()
+      if (e.type === 'cut') removeSelected()
+    }
+    const onPaste = (e: ClipboardEvent) => {
+      if (elsewhere(e)) return
+      const files = [...e.clipboardData!.files]
+      const picked = realPicked()
+      const box = wrap.current!.getBoundingClientRect()
+      if (files.length) void takeFiles(files, pointer.current ?? { x: box.x + box.width / 2, y: box.y + box.height / 2 }, picked.length === 1 ? picked[0].id : undefined)
+      else if (!pasteText(e.clipboardData!.getData('text/plain'))) return
+      e.preventDefault()
+    }
+    document.addEventListener('copy', onCopy)
+    document.addEventListener('cut', onCopy)
+    document.addEventListener('paste', onPaste)
+    return () => {
+      document.removeEventListener('copy', onCopy)
+      document.removeEventListener('cut', onCopy)
+      document.removeEventListener('paste', onPaste)
+    }
+  })
+
+  // Atalhos: Ctrl+Enter executa; Ctrl+Z/Y desfaz e refaz; Ctrl+D duplica;
   // Ctrl+A seleciona tudo; Ctrl+G agrupa; Ctrl+Shift+E faz um subgrafo; Ctrl+B pula e Ctrl+M silencia nós; Ctrl+O abre; Ctrl+S salva; "/" abre a busca de nós.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1759,12 +1876,6 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
       else if (typing || palette || choice) return // dentro de um campo, os atalhos de texto são do próprio campo
       else if (mod && k === 'z' && !e.shiftKey) undo()
       else if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) redo()
-      else if (mod && (k === 'c' || k === 'x')) {
-        if ((e.target as HTMLElement).closest('.fnode-text') && !getSelection()?.isCollapsed) return // texto escolhido dentro de um nó
-        if (!copy()) return // nada selecionado: deixa copiar texto normalmente (ex.: o aviso de erro)
-        if (k === 'x') removeSelected()
-      }
-      else if (mod && k === 'v') paste()
       else if (mod && k === 'd') copy() && paste({ x: 40, y: 40 })
       else if (mod && k === 'a') selectAll()
       else if (mod && k === 'g') groupSelected()
@@ -1822,8 +1933,8 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
         onDrop={async e => {
           e.preventDefault()
           setDragging(false)
-          const file = e.dataTransfer.files[0]
-          if (file) openBytes(file.name, new Uint8Array(await file.arrayBuffer()))
+          const over = (e.target as HTMLElement).closest<HTMLElement>('.react-flow__node')?.dataset.id
+          await takeFiles([...e.dataTransfer.files], { x: e.clientX, y: e.clientY }, over)
         }}
       >
         <ReactFlow
@@ -1834,6 +1945,9 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
           onEdgesChange={changeEdges}
           onConnect={onConnect}
           onConnectEnd={onConnectEnd}
+          onReconnect={onReconnect}
+          onReconnectEnd={onReconnectEnd}
+          reconnectRadius={14}
           onNodeDragStart={onNodeDragStart}
           onNodeDrag={onNodeDrag}
           onEdgeDoubleClick={rerouteEdge}
@@ -2022,11 +2136,11 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
           </p>
         )}
         <p className="flow-hint">
-          {tr('Drop a workflow to open it · "/" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Right-click opens the menu')}
+          {tr('Drop or paste a file to open or add it · "/" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Right-click opens the menu')}
         </p>
         {dragging && (
           <div className="flow-drop" aria-hidden="true">
-            {tr('Drop to open the workflow')}
+            {tr('Drop to open or add')}
           </div>
         )}
 

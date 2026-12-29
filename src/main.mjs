@@ -1458,12 +1458,12 @@ action('frames:flow-open', { name: 'flow.open', description: 'Ask the person for
     title: tr('Open workflow'),
     defaultPath: flowDir,
     properties: ['openFile'],
-    filters: [{ name: tr('Workflows (.frames, .json or an image with a workflow)'), extensions: ['frames', 'json', 'png'] }],
+    filters: [{ name: tr('Workflows, and images, videos or sounds with one inside'), extensions: ['frames', 'json', 'png', 'webp', 'mp4', 'mov', 'webm', 'flac', 'mp3'] }],
   })
   const file = res.filePaths[0]
   if (res.canceled || !file) return null
   flowDir = path.dirname(file)
-  if (statSync(file).size > 50 * 2 ** 20) throw new Error(tr('This file is too large to be a workflow.'))
+  if (statSync(file).size > (/\.(frames|json)$/i.test(file) ? 50 : 300) * 2 ** 20) throw new Error(tr('This file is too large to be a workflow.'))
   return { name: path.basename(file), bytes: readFileSync(file) }
 })
 
@@ -2001,6 +2001,17 @@ async function uploadVideo(bytes, use) {
 action('frames:upload-image', { name: 'image.upload', description: 'Send a PNG, JPG or WEBP image (up to 25 MB) to the engine input folder; returns its name.', risk: 'create', args: ['bytes'], input: obj({ bytes }, ['bytes']) }, async ({ bytes }) => {
   await boot()
   return uploadImage(bytes, 'frames_imagem')
+})
+
+// O vídeo de um nó do editor: quem monta o fluxo sabe quanto dele vai abrir, então aqui não vale a conta de memória do Modo App.
+action('frames:upload-video', { name: 'video.upload', description: 'Send a video chosen in the node editor to the engine input folder; returns its name.', risk: 'create', ui: true, args: ['bytes'], input: obj({ bytes }, ['bytes']) }, async ({ bytes }) => {
+  if (!(bytes instanceof Uint8Array) || bytes.length > MAX_CLIP * 2 ** 20) throw new Error(tr('The video is invalid or too large (up to {0} MB).', MAX_CLIP))
+  const webm = bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3
+  if (!webm && !mp4Info(bytes)) throw new Error(tr('Use an MP4, MOV or WebM video.'))
+  const name = `frames_video_${Date.now()}_${randomUUID().slice(0, 6)}.${webm ? 'webm' : 'mp4'}`
+  mkdirSync(inputDir, { recursive: true })
+  writeFileSync(path.join(inputDir, name), bytes)
+  return name
 })
 
 // Modelos pagos e conta (src/engine/accounthost.mjs).

@@ -1,8 +1,8 @@
 // @ts-check
 // Prova do editor de nós no app real, sem placa: motor de mentira (fake-home.mjs). Fluxos do ComfyUI abrem sem um nó em cima do outro, a
-// busca de nós e a das listas longas, a prévia no nó que está gerando, a seed que anda de um em um e os 8 idiomas. As abas, o menu e o
+// busca de nós e a das listas longas, copiar e colar nós, arquivo solto ou colado, a prévia no nó que está gerando, a seed que anda de um em um e os 8 idiomas. As abas, o menu e o
 // resto do editor são do verify:editor, que precisa do motor. Uso: npm run verify:nodes.
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
@@ -17,6 +17,10 @@ const { home, clean } = fakeHome()
 const { engine } = enginePaths(home, 'frames')
 Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
 mkdirSync('.verify', { recursive: true })
+const read = (/** @type {string} */ file) => JSON.parse(readFileSync(file, 'utf8'))
+// O catálogo de mentira não tem o nó que abre som.
+const { LoadAudio } = read('test/fixtures/sound-catalog.json')
+writeFileSync(path.join(engine, 'catalog.json'), JSON.stringify({ ...read(path.join(engine, 'catalog.json')), LoadAudio }))
 /** Os pedidos que o motor recebeu. @returns {Record<string, { class_type: string, inputs: any }>[]} */
 const asked = () => readFileSync(path.join(engine, 'asked.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
 
@@ -51,7 +55,7 @@ try {
 
   // ---- Fluxos do ComfyUI: medidos na tela, nenhum nó em cima de outro
   for (const name of ['video_wan2_2_5B_ti2v', 'utility_depth_anything3_video_depth_estimation', 'video_wan2_2_5B_fun_control', 'image_sdxl_simple']) {
-    const doc = JSON.parse(readFileSync(`test/fixtures/comfy/${name}.json`, 'utf8'))
+    const doc = read(`test/fixtures/comfy/${name}.json`)
     await drop(`${name}.json`, doc)
     await waitFor(name, `document.querySelector('.flow-tab[data-on]')?.innerText.includes(${JSON.stringify(name.slice(0, 12))})`, 15)
     await sleep(900)
@@ -83,8 +87,65 @@ try {
   await key('Enter', 'Enter', 13)
   fail(all > 12 && pick && (await js(`!document.querySelector('.palette') && document.activeElement.className.includes('fnode-choose') && document.activeElement.innerText === ${JSON.stringify(pick)}`)), `A lista de ${all} não pôs "${pick}" no campo.`)
 
+  // ---- Copiar e colar pela área de transferência (por eventos: a prova não mexe no que a pessoa copiou no Windows)
+  const clip = (/** @type {string} */ kind) => js(`document.body.dispatchEvent(new ClipboardEvent('${kind}', { bubbles: true, cancelable: true, clipboardData: ${kind === 'paste' ? 'window.__clip' : 'window.__clip = new DataTransfer()'} }))`)
+  const count = () => js(`document.querySelectorAll('.react-flow__node-frames').length`)
+  const had = await count()
+  await js(`document.querySelector('.react-flow__node-frames').click()`)
+  await sleep(200)
+  await clip('copy')
+  const copied = JSON.parse(await js(`window.__clip.getData('text/plain')`))
+  fail(copied.part && copied.nodes.length === 1, `Copiou ${JSON.stringify(copied).slice(0, 200)}`)
+  await clip('paste')
+  await sleep(300)
+  fail((await count()) === had + 1, 'O nó copiado não entrou.')
+  await js(`(() => { window.__clip = new DataTransfer(); window.__clip.setData('text/plain', 'só um texto') })()`)
+  await clip('paste')
+  // Depois de colado, o DataTransfer não aceita outro texto.
+  await js(`(window.__clip = new DataTransfer()).setData('text/plain', ${JSON.stringify(readFileSync('test/fixtures/comfy/image_sdxl_simple.json', 'utf8'))})`)
+  await clip('paste')
+  await waitFor('fluxo colado', `document.querySelector('.flow-tab[data-on]')?.innerText.includes('Fluxo colado')`, 10)
+
+  // ---- Arquivo solto: vira o nó que o abre; em cima de um nó, entra nele; com um fluxo dentro, abre
+  const give = (/** @type {string} */ name, /** @type {string} */ mime, /** @type {Buffer} */ bytes, on = '.flow') =>
+    js(`(() => { const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob('${bytes.toString('base64')}'), c => c.charCodeAt(0))], '${name}', { type: '${mime}' })); document.querySelector('${on}').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: 500, clientY: 300 })) })()`)
+  const photo = readFileSync('src/renderer/assets/frames-mark.png')
+  const before = await count()
+  await give('foto.png', 'image/png', photo)
+  await waitFor('nó da foto', `document.querySelectorAll('.react-flow__node-frames').length === ${before + 1} && document.querySelector('.selected .fnode-image img')?.naturalWidth > 0`, 15)
+  const put = await js(`document.querySelector('.selected .fnode-image select').value`)
+  await give('outra.png', 'image/png', photo, '.selected .fnode')
+  await waitFor('foto trocada no nó', `document.querySelector('.selected .fnode-image select').value !== ${JSON.stringify(put)}`, 15)
+  fail((await count()) === before + 1, 'A foto solta num nó fez outro nó.')
+  const wav = Buffer.alloc(44 + 16000)
+  wav.write('RIFF', 0), wav.writeUInt32LE(36 + 16000, 4), wav.write('WAVEfmt ', 8), wav.writeUInt32LE(16, 16), wav.writeUInt16LE(1, 20), wav.writeUInt16LE(1, 22), wav.writeUInt32LE(8000, 24), wav.writeUInt32LE(16000, 28), wav.writeUInt16LE(2, 32), wav.writeUInt16LE(16, 34), wav.write('data', 36), wav.writeUInt32LE(16000, 40)
+  await give('som.wav', 'audio/wav', wav)
+  await waitFor('nó do som', `document.querySelector('.selected .fnode-image audio')?.duration > 0`, 15)
+  await give('cena.mp4', 'video/mp4', readFileSync('src/renderer/assets/destaque/gato.mp4'))
+  await waitFor('nó do vídeo', `document.querySelector('.selected .fnode-image video')?.videoWidth > 0`, 15)
+  await app.shot('nos-arquivos')
+  await give('com fluxo.mp3', 'audio/mpeg', Buffer.concat([Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0]), Buffer.from(JSON.stringify(read('test/fixtures/comfy/image_sdxl_simple.json'))), Buffer.from([0])]))
+  await waitFor('fluxo de dentro do som', `document.querySelector('.flow-tab[data-on]')?.innerText.includes('com fluxo')`, 10)
+
+  // ---- A ponta de um fio: solta no vazio, ele sai; Ctrl+Z traz de volta
+  await waitFor('fios', `document.querySelectorAll('.react-flow__edge').length > 3`, 10)
+  const wires = () => js(`document.querySelectorAll('.react-flow__edge').length`)
+  const [all0, end] = [await wires(), await js(`(() => { for (const a of document.querySelectorAll('.react-flow__edgeupdater-target')) { const r = a.getBoundingClientRect(); const [x, y] = [r.x + 4, r.y + r.height / 2]; if (document.elementFromPoint(x, y) === a) return [x, y] } })()`)]
+  const free = await js(`(() => { for (let y = innerHeight - 120; y > 200; y -= 20) for (let x = 200; x < innerWidth - 300; x += 40) if (document.elementFromPoint(x, y)?.classList.contains('react-flow__pane')) return [x, y] })()`)
+  const mouse = (/** @type {string} */ type, /** @type {number[]} */ [x, y]) => app.cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
+  const drag = async (/** @type {number[]} */ to) => {
+    for (const [type, at] of /** @type {[string, number[]][]} */ ([['mouseMoved', end], ['mousePressed', end], ['mouseMoved', [end[0] - 30, end[1] + 30]], ['mouseMoved', to], ['mouseReleased', to]])) await mouse(type, at)
+    await sleep(400)
+  }
+  await drag([end[0] + 14, end[1] + 13])
+  fail((await wires()) === all0, 'O fio solto perto do ponto dele sumiu.')
+  await drag(free)
+  fail((await wires()) === all0 - 1, `Fios: ${all0} antes, ${await wires()} depois de soltar um.`)
+  await app.shot('nos-fio')
+  if (await js(`!!document.querySelector('.palette')`)) await key('Escape', 'Escape', 27)
+
   // ---- Seed de um em um, três execuções, e a prévia no nó que gera
-  const doc = JSON.parse(readFileSync('test/fixtures/comfy/image_sdxl_simple.json', 'utf8'))
+  const doc = read('test/fixtures/comfy/image_sdxl_simple.json')
   const steps = doc.nodes.find((/** @type {any} */ n) => n.widgets_values?.includes?.('randomize') || n.widgets_values?.includes?.('fixed'))
   const k = steps.widgets_values.findIndex((/** @type {any} */ v) => ['randomize', 'fixed'].includes(v))
   steps.widgets_values[k] = 'increment'
