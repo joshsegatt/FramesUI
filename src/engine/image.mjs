@@ -261,16 +261,20 @@ export function textNode(prompt, catalog, start) {
   return null
 }
 
-/** O amostrador do fluxo e as entradas de condicionamento positivo e negativo dele. @param {Prompt} prompt */
+/**
+ * O amostrador do fluxo e as entradas de condicionamento positivo e negativo dele. Com CFG 1 (os destilados) o motor nem calcula o
+ * negativo, então ele não conta como texto que a pessoa possa escrever. @param {Prompt} prompt
+ */
 export function samplerOf(prompt) {
   const samplers = Object.values(prompt).filter(n => n.class_type === 'KSampler' || n.class_type === 'SamplerCustomAdvanced')
   if (samplers.length !== 1) return null
   const s = samplers[0]
-  if (s.class_type === 'KSampler') return { positive: s.inputs.positive, negative: s.inputs.negative, latent: s.inputs.latent_image }
+  const negativeOf = (/** @type {Record<string, unknown>} */ inputs) => ((isLink(inputs.cfg) ? prompt[/** @type {[string, number]} */ (inputs.cfg)[0]]?.inputs.value : inputs.cfg) === 1 ? undefined : inputs.negative)
+  if (s.class_type === 'KSampler') return { positive: s.inputs.positive, negative: negativeOf(s.inputs), latent: s.inputs.latent_image }
   // SamplerCustomAdvanced: o texto chega pelo guia (CFGGuider tem positivo e negativo; BasicGuider só condicionamento).
   const guider = isLink(s.inputs.guider) ? prompt[/** @type {[string, number]} */ (s.inputs.guider)[0]] : null
   if (!guider) return null
-  return { positive: guider.inputs.positive ?? guider.inputs.conditioning, negative: guider.inputs.negative, latent: s.inputs.latent_image }
+  return { positive: guider.inputs.positive ?? guider.inputs.conditioning, negative: negativeOf(guider.inputs), latent: s.inputs.latent_image }
 }
 
 /** O nó que entrega o modelo ao amostrador: o KSampler, ou o guia do SamplerCustomAdvanced. @param {Prompt} prompt */

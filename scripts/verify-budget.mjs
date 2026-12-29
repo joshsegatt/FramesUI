@@ -1,8 +1,9 @@
 // Prova do custo do filme e do teto de gasto no app real, sem placa e sem gastar: motor de mentira (fake-home.mjs) e OpenRouter de mentira
 // neste PC. Confere: o painel com o que falta, o teto que barra antes da pergunta e no processo principal, dois pedidos seguidos, o que
 // está a caminho, o custo real no lugar do aceito, a falha que não conta, o pedido recusado, reabrir, e os 8 idiomas na janela mínima.
+// E o filme e o carrossel que o disco recusa: o aviso, a nova tentativa e a versão que fica.
 // Uso: npm run verify:budget.
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import { LANGS } from '../src/i18n.mjs'
@@ -198,7 +199,44 @@ try {
     fail(await js(`(() => { const b = document.querySelector('.film-budget'); return b.scrollWidth <= b.clientWidth + 1 })()`), `${lang}: o painel de custo rola de lado.`)
     await shot(`222-custo-${lang}`)
   }
+  // O disco recusa o filme: a pessoa é avisada, o app tenta de novo sozinho e leva a última mudança.
   await setLang('pt-BR')
+  await openFilm()
+  const films = path.join(data, 'films')
+  renameSync(films, `${films}-longe`)
+  writeFileSync(films, 'no lugar da pasta')
+  await click('.desk-shots > li button')
+  await waitFor('texto do plano', `!!document.querySelector('.desk-page textarea[maxlength="400"]')`, 10)
+  const write = (/** @type {string} */ t) => js(`(() => { const e = document.querySelector('.desk-page textarea[maxlength="400"]'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(e, ${JSON.stringify(t)}); e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await write('a first change')
+  await waitFor('aviso de não salvo', `/ainda não foram salvas/.test(document.querySelector('.toast.alarm')?.innerText ?? '')`, 10)
+  await shot('223-nao-salvou')
+  await write('a second change')
+  await sleep(700)
+  rmSync(films)
+  renameSync(`${films}-longe`, films)
+  await waitFor('salvo sozinho', `!document.querySelector('.toast.alarm') && window.api.films().then(l => l.some(f => JSON.stringify(f.plan).includes('a second change')))`, 15)
+
+  // O carrossel fechado e reaberto antes de chegar ao disco volta como estava na tela, e é essa versão que é salva.
+  const carousel = path.join(data, 'carousels', 'preso.json')
+  mkdirSync(path.dirname(carousel), { recursive: true })
+  writeFileSync(carousel, JSON.stringify({ id: 'preso', title: 'Preso', brief: 'x', format: '4:5', caption: '', hashtags: [], seed: 1, handle: '', font: 'geist', look: 'old look', at: 1, slides: [1, 2].map(i => ({ id: `s${i}`, role: 'content', layout: 'text', headline: `T${i}`, scene: 'x', position: 'bottom-left' })) }))
+  chmodSync(carousel, 0o444)
+  const project = "[...document.querySelectorAll('.studio-project')].find(b => /preso/i.test(b.innerText))"
+  const look = "document.querySelector('.carousel-page textarea[maxlength=\"400\"], main textarea[maxlength=\"400\"]')"
+  await click('.nav-item:has([data-icon=carousel])')
+  await waitFor('o carrossel na lista', `!!${project}`, 15)
+  await js(`${project}.click()`)
+  await waitFor('visual', `${look}?.value === 'old look'`, 10)
+  await js(`(() => { const e = ${look}; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(e, 'new look'); e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await waitFor('aviso no carrossel', `!!document.querySelector('.toast.alarm')`, 10)
+  await js(`[...document.querySelectorAll('main button')].find(b => /Novo carrossel/.test(b.innerText) && b.offsetParent)?.click()`)
+  await waitFor('de volta à lista', `!!${project}`, 15)
+  await js(`${project}.click()`)
+  await waitFor('a versão que não chegou ao disco', `${look}?.value === 'new look'`, 10)
+  chmodSync(carousel, 0o644)
+  await waitFor('carrossel salvo', `!document.querySelector('.toast.alarm')`, 15)
+  fail(JSON.parse(readFileSync(carousel, 'utf8')).look === 'new look', 'A nova tentativa salvou a versão antiga do carrossel.')
   console.log('verify:budget: ok')
 } catch (err) {
   await app?.shot('229-custo-falha').catch(() => {})

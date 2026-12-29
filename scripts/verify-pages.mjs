@@ -378,6 +378,24 @@ try {
     }
   }
   if (FAKE) {
+    // O campo Evitar só aparece no modelo que o segue: o Z-Image Turbo (CFG 1) o ignora, o checkpoint não.
+    await open('.nav-item:has([data-icon=home])')
+    await tune(js)
+    const level = (/** @type {number} */ n) => js(`document.querySelectorAll('.tabs.slide.wide > button[aria-pressed]')[${n}].click()`)
+    const pick = (/** @type {string} */ like) => js(`(() => { const s = [...document.querySelectorAll('select')].find(s => [...s.options].some(o => /z_image/.test(o.value))); const o = [...s.options].find(o => ${like}.test(o.value)); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value); s.dispatchEvent(new Event('change', { bubbles: true })); return o.value })()`)
+    const first = await js(`[...document.querySelectorAll('select')].find(s => [...s.options].some(o => /z_image/.test(o.value))).value`)
+    await pick('/z_image/')
+    await level(1)
+    await waitFor('sem o campo Evitar', `!!document.querySelector('[data-no-avoid]') && !document.querySelector('textarea[placeholder="blurry, low quality"]')`, 10)
+    await shot('smoke-sem-evitar')
+    await level(0)
+    await sleep(200)
+    await pick('/juggernaut/')
+    await level(1)
+    await waitFor('com o campo Evitar', `!document.querySelector('[data-no-avoid]') && !!document.querySelector('textarea[placeholder="blurry, low quality"]')`, 10)
+    await level(0)
+    await sleep(200)
+    await pick(`/^${first.replace(/[.]/g, '[.]')}$/`)
     // Do pedido ao Histórico, com o motor de mentira: a fila, o andamento, o arquivo guardado e o resultado no palco.
     await open('.nav-item:has([data-icon=home])')
     await js(`(() => { const t = document.querySelector('.composer textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, 'a red fox'); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)

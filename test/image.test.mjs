@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { imagePrompt, lighterSwaps, usedModels, withBranch, withLighter } from '../src/engine/image.mjs'
+import { imagePrompt, lighterSwaps, samplerOf, usedModels, withBranch, withLighter } from '../src/engine/image.mjs'
 
 // Fluxos prontos reais do motor e o catálogo real dele (recorte).
 const info = JSON.parse(readFileSync(new URL('./fixtures/catalog.json', import.meta.url), 'utf8'))
@@ -133,4 +133,13 @@ test('Mage-Flow Turbo na aba Imagem: o nó de texto entrega o latente; tamanho e
   assert.equal(text.inputs.prompt, 'um farol')
   assert.deepEqual([text.inputs.width, text.inputs.height, text.inputs.batch_size], [1024, 1280, 2])
   assert.throws(() => imagePrompt(template, info, { prompt: 'x', width: 1024, height: 1024, batch: 1, seed: 1, image: 'a.png' }), /does not accept an input image/)
+})
+
+test('com CFG 1 o motor não calcula o negativo: o texto dele não conta', () => {
+  const flow = fixture('image_sdxl_simple')
+  const text = JSON.stringify(flow)
+  const { prompt } = imagePrompt(flow, info, base)
+  for (const [, n] of byType(prompt, 'KSampler')) n.inputs.cfg = 1
+  assert.equal(samplerOf(prompt)?.negative, undefined)
+  assert.ok(samplerOf(imagePrompt(JSON.parse(text), info, base).prompt)?.negative)
 })

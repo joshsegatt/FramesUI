@@ -41,6 +41,8 @@ export interface ImageModel {
   size: number
   missing: number
   img2img: boolean
+  /** Segue o texto do campo Evitar (os destilados o ignoram). */
+  negative: boolean
   /** Aceita uma foto de guia (contorno, profundidade ou pose). */
   guide: boolean
   /** O que a licença do modelo limita, ou null (uso livre). */
