@@ -1,7 +1,7 @@
 // @ts-check
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, Notification, powerSaveBlocker, protocol, session, shell } from 'electron'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pathToFileURL } from 'node:url'
@@ -63,6 +63,7 @@ import { extensionHost } from './engine/extensionhost.mjs'
 import { backupHost } from './engine/backuphost.mjs'
 import { batchHost } from './engine/batchhost.mjs'
 import { carouselHost } from './engine/carouselhost.mjs'
+import { originOf, withOrigin } from './engine/origin.mjs'
 import { libraryHost } from './engine/libraryhost.mjs'
 import { linkHost } from './engine/linkhost.mjs'
 import { modelHost } from './engine/modelhost.mjs'
@@ -184,12 +185,29 @@ function dropFile(file) {
 /** O que a interface recebe: sem o pedido ao motor, que é o grosso do arquivo e só a aba Fluxo pede (frames:entry-graph). @param {Entry[]} list */
 const forScreen = list => list.map(({ graph: _, ...e }) => e)
 
+/** A marca de origem dentro do arquivo, antes de ele ganhar a cópia. Sem ela o resultado continua inteiro: falhar aqui não o perde. @param {Entry} e */
+function markOrigin(e) {
+  const origin = originOf(e, file => readHistory().find(x => x.file === file))
+  if (!origin) return
+  const file = outputFile(e.file)
+  try {
+    const bytes = readFileSync(file)
+    const marked = withOrigin(bytes, origin)
+    if (marked === bytes) return
+    writeFileSync(`${file}.part`, marked)
+    renameSync(`${file}.part`, file)
+  } catch (err) {
+    writeLog(`Origin mark: ${inEnglish(err instanceof Error ? err.message : String(err))}`)
+  }
+}
+
 /**
  * Grava novas entradas no topo do histórico. O motor reaproveita resultado idêntico e devolve o mesmo arquivo:
  * a entrada antiga desse arquivo sai, para não aparecer duas vezes (o favorito dela fica).
  * @param {Entry[]} entries
  */
 function addHistory(entries) {
+  entries.forEach(markOrigin)
   const batch = inBatch.getStore()
   if (batch) {
     batch.made.push(...entries)
@@ -2099,7 +2117,7 @@ createAction(
   'frames:reference',
   {
     name: 'image.reference',
-    description: 'Generate an image guided by 1 to 4 reference images, each a character (keeps the person), a style or a product (FLUX.2 Klein).',
+    description: 'Generate an image guided by 1 to 4 reference images, each a character (keeps the person), a style or a product (FLUX.2 Klein). A photo as character needs consent: true, only after the user says that the person in it agreed.',
     risk: 'create',
     args: ['...'],
     input: obj(
@@ -2111,6 +2129,7 @@ createAction(
         seed: orNull(int(0)),
         refs: list(obj({ ...sourceFields, imageName: str(300), kind: oneOf([...REF_KINDS]) }, ['kind']), MAX_REFS),
         params: anyObject,
+        consent: bool,
       },
       ['prompt', 'refs'],
     ),
@@ -2132,6 +2151,7 @@ createAction(
       continue
     }
     const source = toolSource(r)
+    if (kind === 'character' && !source.entry && input?.consent !== true) throw new Error(tr('Confirm that the person in the photo agreed to appear.'))
     const [w, h] = source.entry ? [source.entry.width, source.entry.height] : [Number(r?.width), Number(r?.height)]
     refs.push({ image: await uploadImage(source.bytes, 'frames_referencia', source.entry ? 200 : 25), kind, width: w, height: h })
   }

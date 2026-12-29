@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { readyClip } from '../engine/clip.mjs'
 import { costOf } from '../engine/cloudprice.mjs'
 import { num, tr } from '../i18n.mjs'
+import { Consent } from './Consent'
 import { FileButton } from './FileButton'
 import { src } from './Gallery'
 import { clean, usd } from './cloudkit'
@@ -31,6 +32,8 @@ const work = {
   seconds: 5,
   photos: [] as { url: string; name: string; bytes: Uint8Array }[],
   clip: null as { url: string; name: string; bytes: Uint8Array } | null,
+  /** Quem aparece no que vai sair do PC autorizou; foto ou vídeo novo pergunta de novo. */
+  consent: false,
 }
 
 interface Props {
@@ -107,6 +110,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
   // O vídeo vai no lugar do primeiro quadro: com os dois, o OpenRouter ignora o vídeo.
   const clip = model?.clip ? w.clip : null
   const photos = clip ? [] : w.photos.slice(0, room)
+  const sends = !!clip || photos.length > 0
   const known = price && price.id === model?.id
   const cost = known && (model.kind === 'image' || seconds) ? costOf(price.price, size, model.kind === 'image' ? count : seconds, photos.length) : null
 
@@ -132,7 +136,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
         if (bytes) added.push({ url: URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })), name: file.name, bytes })
         else bad = true
       }
-      set({ photos: [...work.photos, ...added].slice(0, room) })
+      set({ photos: [...work.photos, ...added].slice(0, room), ...(added.length ? { consent: false } : {}) })
       if (bad) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
       if (photos.length + files.length > room) throw new Error(tr('This model takes up to {0} photos. The others were left out.', num(room)))
     })
@@ -141,7 +145,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
     act(async () => {
       const bytes = readyClip(new Uint8Array(await file.arrayBuffer()))
       if (work.clip) URL.revokeObjectURL(work.clip.url)
-      set({ clip: { url: URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'video/mp4' })), name: file.name, bytes } })
+      set({ clip: { url: URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'video/mp4' })), name: file.name, bytes }, consent: false })
     })
   const dropClip = () => {
     if (work.clip) URL.revokeObjectURL(work.clip.url)
@@ -153,7 +157,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
     setError('')
     const run = crypto.randomUUID()
     setSending(run)
-    const ask = { model: model!.id, prompt: w.prompt.trim(), ratio, size, count, seconds, photos: photos.map(p => p.bytes), ...(clip ? { clip: clip.bytes } : {}) }
+    const ask = { model: model!.id, prompt: w.prompt.trim(), ratio, size, count, seconds, photos: photos.map(p => p.bytes), consent: w.consent, ...(clip ? { clip: clip.bytes } : {}) }
     // O próximo pedido pode sair enquanto este corre.
     void window.api
       .cloudMake(run, ask)
@@ -305,7 +309,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                   <span className="sr-only">{tr('Description')}</span>
                   <textarea rows={4} maxLength={8000} value={w.prompt} onChange={e => set({ prompt: e.target.value })} placeholder={w.kind === 'image' ? tr('Describe the image you want') : tr('Describe the video you want')} data-cloud-prompt />
                 </label>
-                <button className="btn primary studio-write" aria-busy={waiting || undefined} disabled={waiting || busy || !known || !model || !w.prompt.trim() || (model.needsImage && !photos.length)} onClick={make} data-cloud-go>
+                <button className="btn primary studio-write" aria-busy={waiting || undefined} disabled={waiting || busy || !known || !model || !w.prompt.trim() || (model.needsImage && !photos.length) || (sends && !w.consent)} onClick={make} data-cloud-go>
                   <SparkleIcon size={18} weight="fill" aria-hidden="true" />
                   {w.kind === 'image' ? tr('Generate with this model') : tr('Make the video')}
                 </button>
@@ -353,6 +357,11 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                   <span>{tr('The new video follows its movement, camera or style: say which in the description. It takes the place of the first frame.')}</span>
                 </div>
               </div>
+            )}
+            {sends && (
+              <Consent checked={w.consent} onChange={consent => set({ consent })}>
+                {tr('Everyone who appears in what I am sending agreed to it.')}
+              </Consent>
             )}
               <div className="cloud-row cloud-knobs">
               {!!model?.ratios.length && <Pick label={tr('Format')} value={ratio} options={model.ratios} onChange={v => set({ ratio: v })} />}

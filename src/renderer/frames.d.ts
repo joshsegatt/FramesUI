@@ -179,6 +179,8 @@ export interface ReferenceParams {
   quality: 'draft' | 'full'
   seed: number | null
   refs: RefImage[]
+  /** A pessoa de uma foto do PC autorizou (só com o papel de pessoa). */
+  consent?: boolean
   params?: SavedParams
 }
 
@@ -829,13 +831,13 @@ declare global {
       cloudModels(): Promise<CloudModel[]>
       cloudPrice(model: string): Promise<CloudPrice>
       /** Volta com as imagens; vídeo volta vazio e chega depois pelo Histórico. */
-      cloudMake(run: string, input: { model: string; prompt: string; ratio: string; size: string; count: number; seconds: number; photos: Uint8Array[]; clip?: Uint8Array }): Promise<Entry[]>
+      cloudMake(run: string, input: { model: string; prompt: string; ratio: string; size: string; count: number; seconds: number; photos: Uint8Array[]; clip?: Uint8Array; consent?: boolean }): Promise<Entry[]>
       cloudCancel(run: string): Promise<void>
       onCloud(fn: (ev: CloudState | { error: string }) => void): () => void
       soundStatus(): Promise<SoundStatus>
       /** Envia um áudio e devolve o nome dele no motor. */
       uploadAudio(bytes: Uint8Array): Promise<string>
-      speak(run: string, input: ({ file: string } | { image: Uint8Array; name: string }) & { audioName?: string; audioFile?: string; start: number; seconds: number; prompt: string; format: string; quality: 'draft' | 'full'; seed?: number }): Promise<Entry>
+      speak(run: string, input: ({ file: string } | { image: Uint8Array; name: string }) & { audioName?: string; audioFile?: string; start: number; seconds: number; prompt: string; format: string; quality: 'draft' | 'full'; seed?: number; consent?: boolean }): Promise<Entry>
       music(run: string, input: { style: string; lyrics: string; seconds: number; bpm?: number; key?: string; language?: string; seed?: number }): Promise<Entry>
       upscale(run: string, input: { factor: 2 | 4; engine?: 'seedvr2' | 'gan' } & ToolSource): Promise<Entry>
       cutout(run: string, input: ToolSource): Promise<Entry>

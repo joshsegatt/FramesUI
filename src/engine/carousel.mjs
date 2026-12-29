@@ -404,34 +404,6 @@ export function readBrand(raw) {
   }
 }
 
-/**
- * Marca de origem no JPEG exportado: XMP com o DigitalSourceType do IPTC ("composto com mídia de algoritmo treinado": a imagem é
- * do modelo, o texto é da pessoa) e o programa que fez. É o sinal que o Instagram e o Facebook leem para o rótulo de IA; a OpenAI
- * pede para não tirar esse tipo de marca. Fica depois do APP0 (JFIF), onde os leitores procuram.
- * @param {Uint8Array} jpeg
- */
-export function withAiMark(jpeg) {
-  if (jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return jpeg
-  const xmp =
-    '<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
-    '<rdf:Description rdf:about="" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" ' +
-    'Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia" xmp:CreatorTool="FramesUI"/>' +
-    '</rdf:RDF></x:xmpmeta><?xpacket end="w"?>'
-  const body = new TextEncoder().encode(`http://ns.adobe.com/xap/1.0/\0${xmp}`)
-  const seg = new Uint8Array(4 + body.length)
-  seg.set([0xff, 0xe1, (body.length + 2) >> 8, (body.length + 2) & 0xff])
-  seg.set(body, 4)
-  // Depois do APP0 (JFIF), se houver.
-  let at = 2
-  if (jpeg[2] === 0xff && jpeg[3] === 0xe0) at = 4 + ((jpeg[4] << 8) | jpeg[5])
-  const out = new Uint8Array(jpeg.length + seg.length)
-  out.set(jpeg.subarray(0, at))
-  out.set(seg, at)
-  out.set(jpeg.subarray(at), at + seg.length)
-  return out
-}
-
-
 /** O fluxo pronto do slide em vídeo: o LTX-2.3 de imagem para vídeo (o mesmo da aba Vídeo, pelo Modo App). */
 export const CAROUSEL_VIDEO = 'video_ltx2_3_i2v'
 /** Segundos do slide em vídeo: curto, para o Instagram repetir. */

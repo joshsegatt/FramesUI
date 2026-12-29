@@ -11,7 +11,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import path from 'node:path'
 import { enginePaths, engineKind, framesHome } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
-import { launch, sleep } from './cdp.mjs'
+import { launch, sleep, tune } from './cdp.mjs'
 import { fakeHome } from './fake-home.mjs'
 import { PLANT, PLANTED, SCAN, SETTLE, UNPLANT } from './overlap.mjs'
 
@@ -386,8 +386,22 @@ try {
     await waitFor('imagem no palco', `[...document.querySelectorAll('main.work img')].some(i => i.src.includes('Frames_00001_') && i.naturalWidth > 0)`, 60)
     const [made] = JSON.parse(readFileSync(path.join(home, 'data', 'frames-history.json'), 'utf8'))
     if (made.file !== 'Frames_00001_.png' || made.prompt !== 'a red fox') throw new Error(`O Histórico não guardou a imagem: ${JSON.stringify(made).slice(0, 200)}`)
+    // O arquivo e a cópia na pasta de resultados saem com a marca de origem, e abrem.
+    for (const f of [path.join(home, 'data', 'output', made.file), made.saved]) if (!f || !readFileSync(f).includes('digitalsourcetype/trainedAlgorithmicMedia')) throw new Error(`Sem a marca de origem: ${f}`)
     await broken('gerar')
     await shot('smoke-gerada')
+    // Referências: a foto do PC que entra como pessoa pede a autorização; como estilo, não.
+    await tune(js)
+    const { root } = await cdp('DOM.getDocument', { depth: 0 })
+    const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '.refs-field input[type=file]' })
+    await cdp('DOM.setFileInputFiles', { nodeId, files: [path.join(home, 'data', 'output', made.file)] })
+    await waitFor('foto nas Referências', `!!document.querySelector('.refs-field .refs select')`, 15)
+    if (await js(`!!document.querySelector('.refs-field [data-consent]')`)) throw new Error('Foto de estilo não deveria pedir autorização.')
+    await js(`(() => { const s = document.querySelector('.refs-field .refs select'); s.value = 'character'; s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await waitFor('autorização da pessoa', `!!document.querySelector('.refs-field [data-consent] input')`, 10)
+    await js(`document.querySelector('.refs-field [data-consent]').scrollIntoView({ block: 'center' })`)
+    await broken('autorização')
+    await shot('smoke-autorizacao')
   }
   if (bad.length) throw new Error(`\n  ${[...new Set(bad)].join('\n  ')}`)
   console.log(`verify:pages: ok (${all.length} telas, ${SIZES.length} tamanhos, ${TONGUES.length} idiomas)`)

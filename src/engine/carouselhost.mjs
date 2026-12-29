@@ -6,7 +6,8 @@ import path from 'node:path'
 import { dialog, shell } from 'electron'
 import { tr } from '../i18n.mjs'
 import { anyObject, bool, bytes, int, list, obj, oneOf, str } from './actions.mjs'
-import { MAX_LOGO, MAX_SLIDES, readBrand, withAiMark } from './carousel.mjs'
+import { MAX_LOGO, MAX_SLIDES, readBrand } from './carousel.mjs'
+import { withOrigin } from './origin.mjs'
 import { writeWhole } from './history.mjs'
 import { zipStore } from './zip.mjs'
 
@@ -109,7 +110,7 @@ export function carouselHost({ data, getWin, libraryRoot, readHistory, outputFil
         const n = String(i + 1).padStart(2, '0')
         const clip = clips.get(i)
         if (clip) return { name: `${n}${path.extname(clip).toLowerCase()}`, data: new Uint8Array(readFileSync(outputFile(clip))) }
-        return { name: `${n}.${kind}`, data: kind === 'jpg' ? withAiMark(new Uint8Array(b)) : new Uint8Array(b) }
+        return { name: `${n}.${kind}`, data: kind === 'jpg' ? withOrigin(new Uint8Array(b), 'composite') : new Uint8Array(b) }
       })
       if (caption) files.push({ name: `${tr('caption')}.txt`, data: new TextEncoder().encode(caption) })
       // Num arquivo só: o .zip com os slides e a legenda, para mandar ou subir de uma vez.

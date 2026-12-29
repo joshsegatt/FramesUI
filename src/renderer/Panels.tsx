@@ -6,6 +6,7 @@ import { VIDEO_SIZES } from '../engine/video.mjs'
 import { msg, tr, trn } from '../i18n.mjs'
 import { TPL } from './compare'
 import { Download } from './cue/Download'
+import { Consent } from './Consent'
 import { FileButton } from './FileButton'
 import { gbs, modelName, type Fit } from './fit'
 import type { AppInfo, BootInfo, Downloading, EditInfo, ImageModel, RefImage, RefKind, ToolInfo } from './frames'
@@ -353,7 +354,7 @@ export function VideoPanel({ boot, onApp, format, setFormat, quality, setQuality
 }
 
 /** As fotos de Referências, cada uma com o que guardar dela. */
-export function RefsField({ refs, onKind, onRemove, onPick, editor, downloads, onError }: { refs: { id: string; url: string; ref: RefImage }[]; onKind: (id: string, kind: RefKind) => void; onRemove: (id: string) => void; onPick: (file: File | undefined) => void; editor: EditInfo | null; downloads: Downloads; onError: OnError }) {
+export function RefsField({ refs, onKind, onRemove, onPick, agree, editor, downloads, onError }: { agree: { checked: boolean; onChange: (on: boolean) => void } | null; refs: { id: string; url: string; ref: RefImage }[]; onKind: (id: string, kind: RefKind) => void; onRemove: (id: string) => void; onPick: (file: File | undefined) => void; editor: EditInfo | null; downloads: Downloads; onError: OnError }) {
   return (
     <fieldset className="field refs-field" data-empty={refs.length === 0 || undefined}>
       <legend>
@@ -376,6 +377,7 @@ export function RefsField({ refs, onKind, onRemove, onPick, editor, downloads, o
           ))}
         </ul>
       )}
+      {agree && <Consent {...agree}>{tr('The person in this photo agreed to appear in the image.')}</Consent>}
       {refs.length < MAX_REFS && (
         <FileButton onFile={onPick}>
           <Icon size={15}>{icons.refs}</Icon>

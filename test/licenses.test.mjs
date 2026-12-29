@@ -17,6 +17,8 @@ test('licença de um fluxo: a que mais limita entre os arquivos', () => {
   assert.match(limitOf(['ltx-2.3-22b-dev-fp8.safetensors'])?.text ?? '', /10 million/)
   assert.match(limitOf(['ltx-2.3-22b-dev-fp8.safetensors', 'krea2_turbo.safetensors'])?.text ?? '', /1 million/)
   assert.equal(limitOf(['krea2_turbo.safetensors', 'anima-base-v1.0.safetensors'])?.use, 'none')
+  // MiniMax H3 e derivados: onde a licença não vale, o resto dela não importa.
+  for (const f of ['minimax_h3_fl2va_pruned_int8_convrot.safetensors', 'fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors', 'fasth3_omniref_8step_pruned_int8_convrot.safetensors', 'pika_h3_flex_fl2va_v1_bf16.safetensors', 'h3_image_character_swap_v1.safetensors', 'qwen3vl_32b_minimax_h3_int8_convrot.safetensors', 'p-image-oss_lora_bf16.safetensors']) assert.match(limitOf(['anima-base-v1.0.safetensors', f])?.text ?? '', /European Union/, f)
 })
 
 test('licença: a nota da aba Imagem e o selo da página Modelos não se contradizem', async () => {
