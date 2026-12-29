@@ -56,7 +56,7 @@ import { findThing } from './things.mjs'
  * }} deps
  */
 export function directorHost({ data, inputDir, installed, boot, getEngine, agentBrain, textBrain, askBrain, track, uploadImage, writeLog, readHistory, addHistory, outputFile, soundSource, requireKlein, seedOf, editFiles, framesNodesNow, engineNow, visionRam, action, createAction }) {
-  // Modo Diretor (director.mjs, docs/modo-diretor.md): o modelo de texto local escreve o roteiro em planos; a folha de
+  // Modo Diretor (director.mjs): o modelo de texto local escreve o roteiro em planos; a folha de
   // cada personagem e a imagem de cada lugar saem do Klein; o primeiro quadro de cada plano usa as folhas como referência (ou o último
   // quadro do plano anterior, quando ele continua); o modelo que vê confere o quadro contra as folhas; o Wan 2.2 5B da aba Vídeo anima
   // cada quadro; o motor junta os planos. Tudo entra no Histórico com director e shot; o documento fica em data/films. A tela
