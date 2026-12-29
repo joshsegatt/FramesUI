@@ -33,6 +33,8 @@ export function batchHost({ data, inputDir, getWin, showWindow, taskbar, send, w
   if (batch?.left) batch.left = batch.left.filter(f => !dropFile(path.join(inputDir, f)))
   /** A pasta escolhida, à espera do Começar. @type {{ from: string, images: import('./batch.mjs').BatchImage[] } | null} */
   let batchPicked = null
+  /** Onde o seletor abre da próxima vez. @type {string | undefined} */
+  let lastFrom
   /** @type {{ ctrl: AbortController, now: string, times: number[] } | null} */
   let batching = null
   /** A última imagem pronta, para a tela. @type {{ name: string, src: string } | null} */
@@ -171,13 +173,14 @@ export function batchHost({ data, inputDir, getWin, showWindow, taskbar, send, w
   action('frames:batch-state', { name: 'batch.state', description: 'The last batch: what it does, how far it is and what failed.', risk: 'read', ui: true, input: obj() }, () => batchView())
   action('frames:batch-pick', { name: 'batch.pick', description: 'Choose a folder of images and say what is in it.', risk: 'read', ui: true, input: obj() }, async () => {
     const forced = process.env.FRAMES_TEST_BATCH
-    const pick = forced ? { canceled: false, filePaths: [forced] } : await dialog.showOpenDialog(/** @type {import('electron').BrowserWindow} */ (getWin()), { title: tr('Choose the folder with the images'), properties: ['openDirectory'] })
+    const pick = forced ? { canceled: false, filePaths: [forced] } : await dialog.showOpenDialog(/** @type {import('electron').BrowserWindow} */ (getWin()), { title: tr('Choose the folder with the images'), defaultPath: lastFrom, properties: ['openDirectory'] })
     const from = pick.filePaths[0]
     if (pick.canceled || !from) return null
     const { images, others, broken, more } = await scanFolder(from).catch(err => {
       throw new Error(tr('This folder could not be opened: {0}', String(err?.message ?? err)))
     })
     batchPicked = { from, images }
+    lastFrom = from
     const n = (/** @type {import('./batch.mjs').BatchWork} */ work) => images.filter(i => fits(i, work)).length
     const thumbs = await Promise.all(images.slice(0, 6).map(i => smallPicture(path.join(from, i.name))))
     return { folder: path.basename(from) || from, images: images.length, others, broken, more, fit: { upscale2: n({ tool: 'upscale', factor: 2 }), upscale4: n({ tool: 'upscale', factor: 4 }), cutout: images.length, edit: n({ tool: 'edit' }) }, thumbs: thumbs.filter(Boolean) }

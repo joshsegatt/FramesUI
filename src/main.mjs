@@ -1,5 +1,5 @@
 // @ts-check
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, Notification, powerSaveBlocker, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, net, Notification, powerSaveBlocker, protocol, session, shell } from 'electron'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -547,7 +547,7 @@ action('frames:diagnostics', { name: 'app.diagnostics', description: 'Copy the d
     },
     os.homedir(),
   )
-  clipboard.writeText(text)
+  await clipboard.writeText(text)
   return text
 })
 
@@ -1469,15 +1469,19 @@ action(
 )
 
 // Abrir e salvar fluxos. O conteúdo é lido e interpretado pelo editor; aqui só o arquivo.
+/** A pasta do último fluxo aberto: sem ela, o seletor começa sempre em Downloads. @type {string | undefined} */
+let flowDir
 action('frames:flow-open', { name: 'flow.open', description: 'Ask the person for a workflow file to open (Windows dialog).', risk: 'read', ui: true, input: obj() }, async () => {
   if (!win) return null
   const res = await dialog.showOpenDialog(win, {
     title: tr('Open workflow'),
+    defaultPath: flowDir,
     properties: ['openFile'],
     filters: [{ name: tr('Workflows (.frames, .json or an image with a workflow)'), extensions: ['frames', 'json', 'png'] }],
   })
   const file = res.filePaths[0]
   if (res.canceled || !file) return null
+  flowDir = path.dirname(file)
   if (statSync(file).size > 50 * 2 ** 20) throw new Error(tr('This file is too large to be a workflow.'))
   return { name: path.basename(file), bytes: readFileSync(file) }
 })
@@ -2228,14 +2232,12 @@ action('frames:recipe-take', { name: 'app.recipe', description: 'The recipe or m
 })
 
 // Copiar texto da tela (o trecho de ligar um agente): a página não tem permissão de área de transferência, então copia daqui.
-action('frames:copy-text', { name: 'app.copy', description: 'Copy text to the clipboard.', risk: 'read', ui: true, args: ['text'], input: obj({ text: str(20_000) }, ['text']) }, ({ text }) => {
-  clipboard.writeText(text)
-})
+action('frames:copy-text', { name: 'app.copy', description: 'Copy text to the clipboard.', risk: 'read', ui: true, args: ['text'], input: obj({ text: str(20_000) }, ['text']) }, ({ text }) => clipboard.writeText(text))
 
-action('frames:copy', { name: 'history.copy', description: 'Copy a result image to the clipboard.', risk: 'read', ui: true, args: ['name'], input: obj({ name: str(300) }, ['name']) }, ({ name }) => {
+action('frames:copy', { name: 'history.copy', description: 'Copy a result image to the clipboard.', risk: 'read', ui: true, args: ['name'], input: obj({ name: str(300) }, ['name']) }, async ({ name }) => {
   const image = nativeImage.createFromPath(outputFile(name))
   if (image.isEmpty()) throw new Error(tr('I could not find the image file.'))
-  clipboard.writeImage(image)
+  await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(image.toPNG())], { type: 'image/png' }) })])
 })
 
 // frames://output/<arquivo>: serve as imagens geradas direto do disco, só da pasta de saída.
