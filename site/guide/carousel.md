@@ -100,7 +100,7 @@ With **Continuous panorama across the slides**, the pictures form one wide lands
 
 A slide with a picture can become a short video: click the camera button next to it. LTX-2.3 brings the picture to life for about 5 seconds (water pouring, leaves moving, the camera slowly moving in), and FramesUI puts the slide's text, logo and slide number on every frame. The video has no sound.
 
-- It needs the models of the ready-made workflow *LTX-2.3 image to video*. If they are missing, FramesUI says how many and you can download them from **Ready-made workflows**. It took about a minute per slide on an RTX 5070 Ti.
+- It needs the models of the ready-made workflow *LTX-2.3 image to video*. If they are missing, FramesUI says how many and you can download them from **Templates**. It took about a minute per slide on an RTX 5070 Ti.
 - The preview and the slide in the list play the video. When you export, that slide comes out as `02.mp4` (with its number) in place of the picture, in the folder and in the `.zip`.
 - If you change the slide's text, font or brand after making the video, the slide says so and the export uses the still picture until you make the video again.
 - Click the camera button again to go back to the still picture.
@@ -112,7 +112,7 @@ Your colors, typeface and logo, saved once and used in every carousel:
 
 - **Highlight**: the color of highlighted words, numbers, markers, step circles and the labels of a comparison, and of a short line above the cover title. Without a brand kit, highlighted words are yellow on light text and orange on dark text.
 - **Background** and **Text**: the colors of slides without a picture, and of the panel behind list, step by step, big number and comparison slides.
-- **Typeface**: one of the four fonts.
+- **Typeface**: one of the five fonts.
 - **Logo**: a PNG, JPEG or WebP image up to 1 MB, drawn small in the corner you pick on every slide. The text keeps clear of it.
 
 A new carousel uses the kit when you have one; **Use the brand kit**, under the caption, turns it off for that carousel.

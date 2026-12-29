@@ -34,8 +34,6 @@ The scenes that open the app were made this way, and you can do the same:
 
 <Clip src="/media/deserto.mp4" poster="/media/deserto.jpg" label="Five seconds, 1280 × 704. About three minutes on an RX 9070." />
 
-In the app, **Recreate** on the opening screen puts these descriptions in the field for you.
-
 ## Make a video longer
 
 1. Under the video, open **More actions** (the three dots) and click **Extend**.
