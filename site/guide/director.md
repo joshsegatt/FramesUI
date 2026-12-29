@@ -27,8 +27,8 @@ Your films are listed under **Your projects** on the Studio page, with a picture
 
 | Studio | What it makes | It also asks for | Films with | Sound |
 |---|---|---|---|---|
-| **Cinema** | A short film | | FastPAN2 or Wan 2.2 5B | A soundtrack, if you add one |
-| **Anime** | An anime short, drawn from the cast to the last shot | | Wan 2.2 14B or Wan 2.2 5B | A soundtrack, if you add one |
+| **Cinema** | A short film | | FastPAN2 or Wan 2.2 5B | [Made for the film](#sound-in-cinema), with music, or a soundtrack you add |
+| **Anime** | An anime short, drawn from the cast to the last shot | | Wan 2.2 14B or Wan 2.2 5B | Made for the film, with music, or a soundtrack you add |
 | **Short drama** | An episode with characters who talk | | LTX-2.3 | The voices and the sound of the place, made with each shot |
 | **Ad** | A commercial for your product | One photo of the product | FastPAN2 or Wan 2.2 5B | A soundtrack, if you add one |
 | **Music clip** | A video for a song, with a singer who sings it | The song | LTX-2.3 | Your song, whole, without a seam |
@@ -97,9 +97,23 @@ In **Anime**, the script also writes the last picture of each shot: **How the sh
 - The picture shows one character, even when two are in the shot: with both, the drawing mixed up who did what.
 - An ending far from the action can shorten the action. For several blows in one shot, end it on the last one.
 
+## Sound in Cinema
+
+The shots of a Cinema film come out silent. When you assemble the film, LTX-2.3 watches it and makes its sound: wind, waves, engines, steps. Each place keeps its own background. In the film panel, **Sound** has three choices:
+
+| Sound | What it does |
+|---|---|
+| **Detailed** | The full model. About 7 minutes for 11 seconds of film on an RTX 5070 Ti |
+| **Fast** (the default) | The same idea in 8 steps, with less detail. About 3 minutes for the same film |
+| **None** | No sound is made: only the soundtrack you choose is heard |
+
+**Music** adds a score made for the film, and a soundtrack you choose takes its place. **Try another sound** makes the sound again in a different way; the shots stay the same. It needs the same computer and the same models as the sound of [Anime](#editing): without them, the film has only your soundtrack.
+
+A film with a shot from a [paid model](/guide/paid-models) starts with **None**, because that shot already has its own sound. Detailed and Fast replace it.
+
 ## Soundtrack
 
-On the desk, click the total in the timeline to open the film panel, then **Soundtrack**: pick a song from the History or an audio file, and where it starts. It covers the whole film. In a short drama it plays low under the voices. Changing it only assembles the film again; the shots stay.
+On the desk, click the total in the timeline to open the film panel, then **Soundtrack**: pick a song from the History or an audio file, and where it starts. It covers the whole film. In a short drama it plays low under the voices, and in Cinema and Anime it plays together with the sound made for the film. Changing it only assembles the film again; the shots stay.
 
 ## Reviewing the shots
 
@@ -163,7 +177,7 @@ For a paid shot, its first frame and its text go to OpenRouter and to the compan
 
 - Some models have a minimum length: a 3-second shot in Muse Video 2 comes with 4 seconds, and all of it is used.
 - FramesUI never films a paid shot again on its own. If a check does not pass, you decide.
-- Paid videos come with sound. In a film whose other shots are silent, only those shots have it, unless you add a soundtrack.
+- Paid videos come with sound. In a film whose other shots are silent, only those shots have it, unless you add a soundtrack or, in Cinema, choose **Fast** or **Detailed** in **Sound**.
 - In a music clip, the shots with someone singing are always filmed on your computer, so the lips follow your song.
 
 ## Locked profile
@@ -239,7 +253,8 @@ FLUX.2 Klein, Wan 2.2 and Qwen3-VL are free to use commercially. LTX-2.3 is free
 
 ## Limits of the beta
 
-- Cinema and Ad have no sound of their own, and Anime has only the effects of a fight: add a soundtrack.
+- Ad has no sound of its own: add a soundtrack. On a computer that cannot make the sound of the film, Cinema is silent too, and Anime has only the effects of a fight.
+- The sound of a film is made by a model that only watches it: a noise can miss its moment or not fit the picture. No one speaks in Cinema and Anime.
 - In a short drama, one person speaks per shot, and now and then a word comes out wrong or someone walks out of the picture: film that shot again.
 - Up to 3 characters in the film and 2 in one shot. With more people in the same frame, faces drift.
 - The checking looks at the first and the last frame of each shot, not at every frame: a face can still change in the middle of a long move.

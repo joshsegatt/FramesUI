@@ -210,7 +210,7 @@ export function steadyFrom(p, seconds) {
 /** O silêncio mais fundo que o respiro faz, em dB: o lugar continua sendo ouvido. */
 const DEEPEST = -26
 /**
- * O golpe só parece forte saindo do quieto. Na versão que o dono aprovou o som caía 20 dB no instante antes dele, por sorte daquela
+ * O golpe só parece forte saindo do quieto. Na versão escolhida de ouvido o som caía 20 dB no instante antes dele, por sorte daquela
  * tentativa; em outras o modelo já vem crescendo, e a mesma pancada sumia. Aqui o que já é quieto fica como está, e o resto desce só o que
  * falta: a rampa, um décimo parado e a volta de uma vez no contato.
  * @param {Float32Array[]} mix @param {Float32Array[]} front @param {Breath} b

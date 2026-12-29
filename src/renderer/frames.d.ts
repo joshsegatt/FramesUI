@@ -97,7 +97,7 @@ export interface Entry {
   director?: string
   /** Filme montado com os cortes do studio: quantos ele tem. */
   cuts?: number
-  /** O som do filme de Anime feito pelo LTX: best, com o modelo inteiro; fast, o de 8 passos. Sem ele, os efeitos simples. */
+  /** O som do filme feito pelo LTX: best, com o modelo inteiro; fast, o de 8 passos. Sem ele, os efeitos simples do Anime ou os planos como foram filmados. */
   sound?: import('../engine/filmsound.mjs').SoundWay
   /** As falas do filme montado e quando cada pedaço é dito, em segundos (o .srt). */
   captions?: { from: number; to: number; text: string }[]
@@ -561,13 +561,13 @@ export interface CaptionLayer {
   png: Uint8Array
   words?: Uint8Array[]
 }
-/** Como o filme é montado (Anime e Drama curto): plain junta os planos como saíram; captions false tira as legendas; captionStyle é o desenho delas; calm tira os clarões. */
+/** Como o filme é montado (Anime e Drama curto) e o som dele (Anime e Cinema): plain junta os planos como saíram; captions false tira as legendas; captionStyle é o desenho delas; calm tira os clarões. */
 export interface FilmCut {
   plain?: boolean
   captions?: boolean
   captionStyle?: CaptionStyle
   calm?: boolean
-  /** O som do Anime; sem ele, o rápido, ou o simples no PC sem os modelos. */
+  /** O som do Anime e do Cinema; sem ele, o rápido, ou o simples no PC sem os modelos. No Cinema, o simples são os planos como foram filmados. */
   sound?: FilmSoundWay
   /** false: sem a música feita para o filme (a trilha escolhida pela pessoa não depende disto). */
   music?: boolean

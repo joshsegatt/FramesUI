@@ -580,6 +580,10 @@
 .desk-panel .tabs.slide {
   grid-template-columns: repeat(var(--n), 1fr);
 }
+/* Três nomes compridos no painel estreito: a folga do lado cede antes da largura, que é a da pílula. */
+.desk-panel .tabs.slide button {
+  padding-inline: 6px;
+}
 .desk-who {
   display: flex;
   flex-wrap: wrap;
