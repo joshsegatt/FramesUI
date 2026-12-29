@@ -2,7 +2,7 @@
 // neste PC. Confere: o painel com o que falta, o teto que barra antes da pergunta e no processo principal, dois pedidos seguidos, o que
 // está a caminho, o custo real no lugar do aceito, a falha que não conta, o pedido recusado, reabrir, e os 8 idiomas na janela mínima.
 // Uso: npm run verify:budget.
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import { LANGS } from '../src/i18n.mjs'
@@ -198,7 +198,23 @@ try {
     fail(await js(`(() => { const b = document.querySelector('.film-budget'); return b.scrollWidth <= b.clientWidth + 1 })()`), `${lang}: o painel de custo rola de lado.`)
     await shot(`222-custo-${lang}`)
   }
+  // O disco recusa o filme: a pessoa é avisada, o app tenta de novo sozinho e leva a última mudança.
   await setLang('pt-BR')
+  await openFilm()
+  const films = path.join(data, 'films')
+  renameSync(films, `${films}-longe`)
+  writeFileSync(films, 'no lugar da pasta')
+  await click('.desk-shots > li button')
+  await waitFor('texto do plano', `!!document.querySelector('.desk-page textarea[maxlength="400"]')`, 10)
+  const write = (/** @type {string} */ t) => js(`(() => { const e = document.querySelector('.desk-page textarea[maxlength="400"]'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(e, ${JSON.stringify(t)}); e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await write('a first change')
+  await waitFor('aviso de não salvo', `/ainda não foram salvas/.test(document.querySelector('.toast.alarm')?.innerText ?? '')`, 10)
+  await shot('223-nao-salvou')
+  await write('a second change')
+  await sleep(700)
+  rmSync(films)
+  renameSync(`${films}-longe`, films)
+  await waitFor('salvo sozinho', `!document.querySelector('.toast.alarm') && window.api.films().then(l => l.some(f => JSON.stringify(f.plan).includes('a second change')))`, 15)
   console.log('verify:budget: ok')
 } catch (err) {
   await app?.shot('229-custo-falha').catch(() => {})

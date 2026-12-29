@@ -543,7 +543,7 @@ export function directorHost({ data, inputDir, installed, boot, getEngine, agent
   })
   action('frames:film-save', { name: 'director.save', description: 'Save a film document.', risk: 'create', ui: true, args: ['...'], input: obj({ doc: anyObject }, ['doc']) }, ({ doc }) => {
     const json = JSON.stringify({ ...doc, at: Date.now() })
-    if (!doc?.id || json.length > 200_000) throw new Error(tr('Invalid request.'))
+    if (!doc?.id || json.length > 2_000_000) throw new Error(tr('Invalid request.'))
     mkdirSync(filmsDir, { recursive: true })
     writeWhole(filmFile(doc.id), json)
   })

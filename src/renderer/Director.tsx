@@ -54,6 +54,7 @@ import { HowMade, putTake, Review } from './StudioCompare'
 import { inputSrc } from './Gallery'
 import { clock } from './Sound'
 import { message } from './message'
+import { dropDoc } from './saving'
 
 const REVIEW_NAMES = { ok: msg('Approved'), no: msg('Rejected'), old: msg('Out of date') }
 
@@ -501,6 +502,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
             void confirmDelete({ title: tr('Delete “{0}”?', d.plan.title), text: [tr('The film is deleted for good. Its pictures and videos stay in the History.')] }).then(yes => {
               if (!yes) return
               shelf.delete(d.id)
+              dropDoc(d.id)
               window.api.filmDelete({ id: d.id }).then(
                 () => {
                   setSaved(list => list.filter(x => x.id !== d.id))

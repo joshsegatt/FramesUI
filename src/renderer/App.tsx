@@ -12,6 +12,7 @@ import { Lineup, Running } from './StageParts'
 import { thumbNames } from './thumbnames'
 import { useTrash } from './trash'
 import { message } from './message'
+import { onUnsaved } from './saving'
 import { AppPanel, EditPanel, fill, FORMATS, ModelField, RefsField, SeedField, VIDEO_FORMATS, VideoPanel } from './Panels'
 import { TABS, TopBar, type View } from './TopBar'
 import { VIDEO_TEMPLATE, VideoGate } from './VideoGate'
@@ -369,6 +370,12 @@ export function App() {
       // O elenco e o storyboard que um agente pede: a janela conduz, sem sair da página em que a pessoa está.
       serveAgents({ history: () => historyNow.current, enqueue: run => setRuns(list => [...list, run]), leave, onResults: addSaved }),
       window.api.onCloud(ev => 'error' in ev && setAlarm(ev.error)),
+      onUnsaved(why => {
+        const text = tr('Your last changes are not saved yet. FramesUI keeps trying; do not close it.')
+        if (why) return setAlarm(`${text} ${why}`)
+        setAlarm(now => (now.startsWith(text) ? '' : now))
+        setToast(tr('Your changes are saved.'))
+      }),
       window.api.onOpen(e => openRef.current(e)),
       window.api.onRecipe(takeRecipe),
     ]
@@ -1918,10 +1925,14 @@ export function App() {
 
             {loraField}
 
-            <label className="field">
-              <span>{tr('Avoid')}</span>
-              <textarea value={negative} onChange={e => setNegative(e.target.value)} placeholder="blurry, low quality" rows={3} maxLength={5000} />
-            </label>
+            {tpl && !tpl.negative ? (
+              <p className="muted" data-no-avoid>{tr('This model does not follow a list of things to avoid. Describe what you want to see instead.')}</p>
+            ) : (
+              <label className="field">
+                <span>{tr('Avoid')}</span>
+                <textarea value={negative} onChange={e => setNegative(e.target.value)} placeholder="blurry, low quality" rows={3} maxLength={5000} />
+              </label>
+            )}
           </>
         )}
           </>

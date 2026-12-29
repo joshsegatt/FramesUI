@@ -17,6 +17,7 @@ import { FileButton } from './FileButton'
 import type { BrandKit, CarouselDoc, CarouselFormat, CarouselSlide, EditInfo, Entry, RefKind, SlideRole, TypeTheme } from './frames.d.ts'
 import { confirmDelete } from './Confirm'
 import { message } from './message'
+import { dropDoc, saveDoc } from './saving'
 
 interface Props {
   history: Entry[]
@@ -102,7 +103,7 @@ subscribe(() => {
   if (!work.doc || !work.dirty) return
   clearTimeout(saveTimer)
   const doc = work.doc
-  saveTimer = setTimeout(() => void window.api.carouselSave({ doc }).catch(() => {}), 500)
+  saveTimer = setTimeout(() => void saveDoc(doc.id, () => window.api.carouselSave({ doc: work.doc?.id === doc.id ? work.doc : doc })), 500)
 })
 
 /**
@@ -759,6 +760,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
           onDelete={d => {
             void confirmDelete({ title: tr('Delete “{0}”?', d.title), text: [tr('The carousel is deleted for good. Its images stay in the History.')] }).then(yes => {
               if (!yes) return
+              dropDoc(d.id)
               window.api.carouselDelete({ id: d.id }).then(
                 () => {
                   setSaved(list => list.filter(x => x.id !== d.id))
