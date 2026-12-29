@@ -58,6 +58,8 @@ export interface Entry {
   english?: string
   /** english é o pedido reescrito por Melhorar o pedido, não só traduzido. */
   enhanced?: boolean
+  /** A placa encheu, e o app refez menor: menos imagens por vez, ou em Rascunho. */
+  smaller?: ('fewer' | 'draft')[]
   /** A escolhida no Melhor resultado: os itens conferidos (passed na mesma ordem), entre quantas opções, e o texto pedido lido de volta. */
   best?: { of: number; checks: string[]; passed: boolean[]; text?: { want: string; read: string | null }[] }
   seed: number

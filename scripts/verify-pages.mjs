@@ -169,6 +169,7 @@ try {
   const check = async (/** @type {string} */ where, /** @type {string[][]} */ pages) => {
     for (const [name, sel] of pages) {
       await open(sel)
+      if (name === 'models') await waitFor('a página Modelos com os modelos', `document.querySelectorAll('.model-title b').length >= 5`, 15)
       await clash(where, name)
       const x = await js(wide)
       if (x) bad.push(`${where}, ${name}: rola ${x}px de lado`)
@@ -178,7 +179,6 @@ try {
       if (words.length) bad.push(`${where}, ${name}: cortado: ${words.join('; ')}`)
       if (name !== 'models') continue
       const total = await js(`document.querySelectorAll('.model-title b').length`)
-      if (total < 5) throw new Error('A página Modelos veio vazia.')
       const cut = await js(names)
       if (cut.length) bad.push(`${where}: ${cut.length} de ${total} nomes de modelo cortados (${cut.slice(0, 3).join('; ')})`)
     }
@@ -408,6 +408,34 @@ try {
     for (const f of [path.join(home, 'data', 'output', made.file), made.saved]) if (!f || !readFileSync(f).includes('digitalsourcetype/trainedAlgorithmicMedia')) throw new Error(`Sem a marca de origem: ${f}`)
     await broken('gerar')
     await shot('smoke-gerada')
+    // A placa encheu: o app refaz menor, diz o que mudou e guarda o pedido que deu certo. Com dois resultados parecidos, diz o tempo.
+    writeFileSync(path.join(home, 'engine-frames', 'full.json'), JSON.stringify({ pixels: 700_000 }))
+    if (await js(`!!document.querySelector('.pace')`)) throw new Error('Tempo estimado com um resultado só.')
+    await js(`document.querySelector('.composer .btn.primary').click()`)
+    await waitFor('imagem refeita menor', `!!document.querySelector('.caption-smaller')`, 60)
+    rmSync(path.join(home, 'engine-frames', 'full.json'))
+    const [again] = JSON.parse(readFileSync(path.join(home, 'data', 'frames-history.json'), 'utf8'))
+    if (again.smaller?.join() !== 'draft' || again.width >= made.width || again.params?.request?.quality !== 'draft') throw new Error(`Não refez em Rascunho: ${JSON.stringify(again).slice(0, 300)}`)
+    await waitFor('tempo estimado', `!!document.querySelector('.pace')`, 10)
+    await broken('refeita menor')
+    await shot('smoke-refeita-menor')
+    // Um fluxo pronto com duração abre no modo simples.
+    await open('.nav-item:has([data-icon=templates])')
+    await waitFor('fluxo de vídeo na lista', `!!document.querySelector('main button[aria-label*="ltx2 3 t2v"]')`, 15)
+    await js(`document.querySelector('main button[aria-label*="ltx2 3 t2v"]').click()`)
+    await waitFor('fluxo aberto', `!!document.querySelector('.composer textarea') && document.querySelectorAll('.top [role=tab]')[1].getAttribute('aria-selected') === 'true'`, 20)
+    await broken('fluxo com duração')
+    await shot('smoke-fluxo-duracao')
+    // Sem o modelo de vídeo: a tela de baixar diz antes se ele cabe na placa.
+    const [weights] = readdirSync(path.join(home, 'data', 'models', 'diffusion_models')).filter(f => /wan2\.2_ti2v_5B/i.test(f))
+    rmSync(path.join(home, 'data', 'models', 'diffusion_models', weights))
+    await cdp('Page.reload')
+    await waitFor('a janela de volta', `!!document.querySelector('.foot .ready')`, 60)
+    await js(`document.querySelectorAll('.top [role=tab]')[1].click()`)
+    await waitFor('a tela de baixar o vídeo com o aviso da placa', `document.querySelectorAll('.notice p').length >= 2 && !!document.querySelector('.notice .btn.primary')`, 15)
+    await broken('baixar o vídeo')
+    await shot('smoke-baixar-video')
+    await open('.nav-item:has([data-icon=home])')
     // Referências: a foto do PC que entra como pessoa pede a autorização; como estilo, não.
     await tune(js)
     const { root } = await cdp('DOM.getDocument', { depth: 0 })

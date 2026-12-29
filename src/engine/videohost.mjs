@@ -9,6 +9,7 @@ import { fitClips, joinPrompt } from './director.mjs'
 import { isVideoFile, keepParams, pngSize } from './history.mjs'
 import { swapFiles } from './image.mjs'
 import { mp4Info } from './mp4.mjs'
+import { makeSmaller } from './smaller.mjs'
 import { extendGraph, extendSize, VIDEO_TEMPLATE, videoPrompt } from './video.mjs'
 
 /** @typedef {import('./history.mjs').Entry} Entry */
@@ -116,6 +117,7 @@ export function videoHost({ inputDir, outputDir, getEngine, boot, loadTemplates,
       engine: engineNow(),
       params: keepParams(input?.params),
       startImage: image,
+      ...(input?.smaller ? { smaller: input.smaller } : {}),
       seconds,
       at: Date.now(),
     }
@@ -131,11 +133,12 @@ export function videoHost({ inputDir, outputDir, getEngine, boot, loadTemplates,
       args: ['...'],
       input: obj({ ...promptFields, seconds: num(0, 60), steps: int(1, 200), loras: loraList, image: orNull(bytes), imageName: orNull(str(300)) }, ['prompt']),
     },
-    async (input, { job }) => {
-      const entry = await wanVideo(input, job)
-      addHistory([entry])
-      return entry
-    },
+    (asked, { job }) =>
+      makeSmaller(asked, job.signal, async input => {
+        const entry = await wanVideo(input, job)
+        addHistory([entry])
+        return entry
+      }),
   )
 
   // Estender: o vídeo continua do último quadro dele, e os dois saem num arquivo só, no tamanho do primeiro. O original fica como está.

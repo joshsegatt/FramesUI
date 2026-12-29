@@ -18,7 +18,7 @@ import { imageSize } from './batch.mjs'
  *   fav?: boolean, kind?: 'video' | 'audio', lyrics?: string, tool?: 'upscale' | 'cutout' | 'edit' | 'loop' | 'expand' | 'relight' | 'backdrop' | 'speak' | 'cloud' | 'photo' | 'frame' | 'extend', cost?: number | null, mask?: string | null,
  *   expand?: { format: import('./expand.mjs').ExpandFormat, anchor?: import('./expand.mjs').ExpandAnchor, text: string, english?: string }, light?: { name: import('./relight.mjs').Light | null, text: string, english?: string, from?: import('./relight.mjs').LightFrom }, startSize?: [number, number], factor?: 2 | 4, duration?: number, graph?: Record<string, unknown>, engine?: string, params?: Record<string, unknown>, startImage?: string | null, parent?: string, carousel?: string, slide?: number, director?: string, shot?: number, cuts?: number, sound?: import('./filmsound.mjs').SoundWay, captions?: { from: number, to: number, text: string }[], contact?: number, order?: string,
  *   backdrop?: { kind: import('./backdrop.mjs').Backdrop, color?: string, text?: string, english?: string },
- *   saved?: string, changed?: string, best?: { of: number, checks: string[], passed: boolean[], text?: { want: string, read: string | null }[] }, lettering?: { text: string, read: string | null, ok: boolean | null, tries: number } }} Entry
+ *   saved?: string, changed?: string, smaller?: import('./smaller.mjs').Smaller[], best?: { of: number, checks: string[], passed: boolean[], text?: { want: string, read: string | null }[] }, lettering?: { text: string, read: string | null, ok: boolean | null, tries: number } }} Entry
  */
 
 /** O pedido ao motor, guardado como texto: é o grosso do arquivo, e só a aba Fluxo o lê (graphOf). Símbolo: segue em `{ ...e }` e não vai à tela. */

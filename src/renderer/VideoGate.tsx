@@ -2,14 +2,15 @@
 import { downloadText, halted } from '../engine/speed.mjs'
 import { tr } from '../i18n.mjs'
 import { CueLoading } from './cue/Download'
-import { gbs } from './fit'
-import type { Downloading, VideoStatus } from './frames'
+import { fitOf, gbs } from './fit'
+import type { BootInfo, Downloading, VideoStatus } from './frames'
 import { Mark3D } from './Mark3D'
 import { message } from './message'
 
 export const VIDEO_TEMPLATE = 'video_wan2_2_5B_ti2v'
 
 type Props = {
+  boot: BootInfo | null
   status: VideoStatus | null
   download: Downloading | null
   /** Acabou de baixar: a barra ainda pousa. */
@@ -18,7 +19,8 @@ type Props = {
   onError: (text: string) => void
 }
 
-export function VideoGate({ status, download, landing, onLanded, onError }: Props) {
+export function VideoGate({ boot, status, download, landing, onLanded, onError }: Props) {
+  const fit = boot && status ? fitOf(status.size, boot.vramGb, boot.ramGb) : null
   return (
     <div className={download || landing ? 'notice' : 'notice art'}>
       {download || landing ? (
@@ -41,6 +43,11 @@ export function VideoGate({ status, download, landing, onLanded, onError }: Prop
           <p>
             {tr('FramesUI makes video with Wan 2.2 5B: text to video and image to video, on your computer. It is a single download of {0}.', gbs(status.size))}
           </p>
+          {fit && (
+            <p className={fit.level === 'ok' ? undefined : 'warn'}>
+              {fit.text}.
+            </p>
+          )}
           {download ? (
             <div className="notice-load" role="progressbar" aria-label={tr('Downloading {0}', 'Wan 2.2 5B')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={download.pct}>
               <span>{downloadText(download)}</span>
