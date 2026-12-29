@@ -137,7 +137,7 @@ const seal = { lock: t => Buffer.from([...Buffer.from(t)].map(b => b ^ 90)), ope
 const setup = (s, more = {}) => {
   const folder = more.folder ?? mkdtempSync(path.join(os.tmpdir(), 'frames-cloud-'))
   const got = { pages: [], videos: [], fails: [], states: [] }
-  const cloud = createCloud({ base: s.base, folder, seal, everyMs: 15, openPage: u => got.pages.push(u), onChange: x => got.states.push(x), onVideo: (b, a, c) => got.videos.push([String(b), a, c]), onFail: (a, w, c) => got.fails.push([a, w, c]), ...more })
+  const cloud = createCloud({ base: s.base, folder, seal, everyMs: 15, openPage: u => got.pages.push(u), onChange: x => got.states.push(x), onVideo: (b, a, c) => got.videos.push([String(b), a, c]), onFail: (a, w, c, note) => got.fails.push([a, w, c, note]), ...more })
   return { cloud, got, folder }
 }
 
@@ -423,7 +423,8 @@ test('vídeo que o fornecedor recusou no meio (200 com status e motivo) sai da l
     await cloud.useKey(KEY)
     await cloud.video('r1', {}, { prompt: 'x', model: 'a/v', name: 'V' })
     await until('fim com motivo', () => got.fails.length === 1)
-    assert.match(got.fails[0][1], /content policy.*did not say whether it was charged/)
+    assert.match(got.fails[0][1], /content policy/)
+    assert.match(got.fails[0][3], /did not say whether it was charged/)
     assert.equal(got.fails[0][2], null, 'sem o valor, não é de graça')
     assert.equal(cloud.state().jobs.length, 0)
   } finally {

@@ -26,7 +26,7 @@ const ONCE_MS = 24 * HOUR
 
 /**
  * @param {{ base: string, folder: string, seal: Seal | null, openPage: (url: string) => unknown, onChange: (s: CloudState) => void,
- *   onVideo: (bytes: Buffer, asked: Asked, cost: number | null, took: number) => void, onFail: (asked: Asked, why: string, cost: number | null) => void,
+ *   onVideo: (bytes: Buffer, asked: Asked, cost: number | null, took: number) => void, onFail: (asked: Asked, why: string, cost: number | null, note?: string) => void,
  *   fetcher?: typeof fetch, everyMs?: number }} o
  */
 export function createCloud(o) {
@@ -139,7 +139,7 @@ export function createCloud(o) {
           if (now.state === 'making') looks.set(job.id, { pct: now.pct, paused: null })
           else if (now.state === 'failed') {
             drop(job.id)
-            o.onFail(job.asked, `${now.why ? tr('The video failed at the provider: {0}', now.why) : tr('The video failed at the provider.')}${now.cost === null ? ` ${tr('OpenRouter did not say whether it was charged: check the activity of your account. In a film, it still counts toward the spending limit.')}` : ''}`, now.cost)
+            o.onFail(job.asked, now.why ? tr('The video failed at the provider: {0}', now.why) : tr('The video failed at the provider.'), now.cost, now.cost === null ? tr('OpenRouter did not say whether it was charged: check the activity of your account. In a film, it still counts toward the spending limit.') : '')
           } else {
             const bytes = await client().fetchVideo(now.file)
             // Sai da lista só depois de guardado no disco.
