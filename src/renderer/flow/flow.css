@@ -560,7 +560,7 @@
   color: var(--text-3);
   font-style: normal;
 }
-.fnode-field[data-kind='image'],
+.fnode-field:is([data-kind='image'], [data-kind='video'], [data-kind='audio']),
 .fnode-field[data-kind='raw'] {
   grid-template-columns: 1fr;
 }
@@ -581,7 +581,12 @@
   display: grid;
   gap: 8px;
 }
-.fnode-image img {
+.fnode-image audio {
+  width: 100%;
+  height: 36px;
+}
+.fnode-image img,
+.fnode-image video {
   width: 100%;
   max-height: 220px;
   object-fit: contain;

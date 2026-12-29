@@ -1240,9 +1240,10 @@ try {
 
   // Copiar, colar e duplicar.
   await click(await centerOf(`.react-flow__node[data-id="${sampler}"] header span`))
-  await key('c')
+  // Pelo evento, e não pela tecla: a prova não mexe no que a pessoa copiou no Windows.
+  await js("(() => { const clipboardData = window.__clip = new DataTransfer(); document.body.dispatchEvent(new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData })) })()")
   await mouse('mouseMoved', await pane())
-  await key('v')
+  await js("(() => { document.body.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: window.__clip })) })()")
   await key('d')
   const afterPaste = await frames()
   // Desfazer duas vezes volta ao original; refazer traz um de volta.

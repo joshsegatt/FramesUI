@@ -629,3 +629,14 @@ test('seed que não avisa do valor extra: o ComfyUI guarda do mesmo jeito, e o c
   assert.deepEqual(read('Flag', [5, 'fixed', true, 9], flag), { seed: 5, enabled: true, amount: 9 })
   assert.equal(read('KSampler', [5, true, 30, 7, 'euler', 'normal', 1], catalog).steps, 30)
 })
+
+test('fluxo dentro de vídeo, som ou WebP: achado no meio dos dados; o do editor vale mais, e arquivo sem fluxo é recusado', () => {
+  const flow = JSON.stringify(fixture('image_sdxl_simple.json'))
+  const request = JSON.stringify(txt2img({ ckpt: 'm', prompt: 'uma "chave" { aberta', seed: 9 }))
+  const noise = Buffer.from(Array.from({ length: 4000 }, (_, i) => (i * 37 + (i >> 3)) % 256))
+  const file = (/** @type {string[]} */ ...texts) => new Uint8Array(Buffer.concat([Buffer.from([0, 0, 0, 24]), noise, Buffer.from('{"{"a\0'), ...texts.flatMap(t => [Buffer.from(t), Buffer.from([0]), noise])]))
+  assert.ok(Array.isArray(readFlowFile('a.mp4', file(request, flow)).nodes))
+  assert.deepEqual(readFlowFile('a.webp', file('prompt:' + request)), JSON.parse(request))
+  assert.throws(() => readFlowFile('a.mp3', file('{"title":"nada"}')), /does not contain a workflow/)
+  assert.throws(() => readFlowFile('a.json', new TextEncoder().encode('{ruim')), /not a valid workflow/)
+})
