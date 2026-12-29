@@ -769,10 +769,10 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
           onDelete={d => {
             void confirmDelete({ title: tr('Delete “{0}”?', d.title), text: [tr('The carousel is deleted for good. Its images stay in the History.')] }).then(yes => {
               if (!yes) return
-              dropDoc(d.id)
-              edited.delete(d.id)
               window.api.carouselDelete({ id: d.id }).then(
                 () => {
+                  dropDoc(d.id)
+                  edited.delete(d.id)
                   setSaved(list => list.filter(x => x.id !== d.id))
                 },
                 err => setError(message(err)),

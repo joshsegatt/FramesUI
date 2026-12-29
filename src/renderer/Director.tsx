@@ -501,10 +501,10 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           onDelete={d => {
             void confirmDelete({ title: tr('Delete “{0}”?', d.plan.title), text: [tr('The film is deleted for good. Its pictures and videos stay in the History.')] }).then(yes => {
               if (!yes) return
-              shelf.delete(d.id)
-              dropDoc(d.id)
               window.api.filmDelete({ id: d.id }).then(
                 () => {
+                  dropDoc(d.id)
+                  shelf.delete(d.id)
                   setSaved(list => list.filter(x => x.id !== d.id))
                 },
                 err => setError(message(err)),
