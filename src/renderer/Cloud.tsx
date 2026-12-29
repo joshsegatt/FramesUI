@@ -117,7 +117,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
   const photos = clip ? [] : w.photos.slice(0, room)
   const sends = !!clip || photos.length > 0
   const known = price && price.id === model?.id
-  const cost = known && (model.kind === 'image' || seconds) ? costOf(price.price, size, model.kind === 'image' ? count : seconds, photos.length, quality) : null
+  const cost = known && (model.kind === 'image' || seconds) ? costOf(price.price, size, model.kind === 'image' ? count : seconds, photos.length, quality, ratio) : null
   // Sem conta antes: o que a última da pessoa custou é o único número de verdade.
   const lastCost = history.find(e => e.tool === 'cloud' && e.model === model?.name && (e.kind === 'video') === (w.kind === 'video') && !!e.cost)?.cost
 

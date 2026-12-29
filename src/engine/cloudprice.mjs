@@ -3,12 +3,12 @@
 
 /**
  * Quanto pode custar, ou null quando a lista não deixa saber. Sem o tamanho na lista, vale o mais caro dela; sem a qualidade, a mais cara do tamanho.
- * @param {import('./cloud.mjs').Price} price @param {string} size @param {number} times imagens ou segundos @param {number} [photos] @param {string} [quality]
+ * @param {import('./cloud.mjs').Price} price @param {string} size @param {number} times imagens ou segundos @param {number} [photos] @param {string} [quality] @param {string} [ratio]
  */
-export function costOf(price, size, times, photos = 0, quality = '') {
+export function costOf(price, size, times, photos = 0, quality = '', ratio = '') {
   if (!price || (photos && price.photo === null)) return null
   const each = price.each[`${quality}_${size}`.toLowerCase()] ?? price.each[size.toLowerCase()] ?? price.each[''] ?? Math.max(...Object.values(price.each))
-  return Math.max(price.min, each * times + (price.photo ?? 0) * photos)
+  return Math.max(price.min, each * times * ((/^(21:9|9:21)$/.test(ratio) && price.wide) || 1) + (price.photo ?? 0) * photos)
 }
 
 /**

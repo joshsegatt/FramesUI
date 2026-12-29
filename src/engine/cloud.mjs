@@ -25,9 +25,9 @@ const MAX_BYTES = 80 * 2 ** 20
 
 /**
  * price: em dólares. each: por imagem ou por segundo de vídeo, por resolução ("" vale para as outras); photo: por foto enviada; min: o
- * mínimo do pedido. Modelo com qualidade tem também a chave "high_1k". about: conta aproximada, não um teto. null: cobrado pelo uso, sem
+ * mínimo do pedido. Modelo com qualidade tem também a chave "high_1k". about: conta aproximada, não um teto. wide: quantas vezes o preço no 21:9 e no 9:21. null: cobrado pelo uso, sem
  * conta antes.
- * @typedef {{ each: Record<string, number>, photo: number | null, min: number, about?: boolean } | null} Price
+ * @typedef {{ each: Record<string, number>, photo: number | null, min: number, about?: boolean, wide?: number } | null} Price
  * @typedef {{ id: string, name: string, kind: 'image' | 'video', about: string, ratios: string[], sizes: string[], qualities: string[], refs: number, count: number, durations: number[], first: boolean, needsImage: boolean, audio: boolean, clip?: boolean, price: Price }} CloudModel
  */
 
@@ -65,6 +65,8 @@ export function videoModels(raw) {
  * @type {Record<string, number>}
  */
 const PIXELS = { '480p': 864 * 496, '720p': 1280 * 720, '1080p': 1920 * 1088, '4k': 3840 * 2160 }
+/** O 21:9 e o 9:21 deles têm até 31% mais pixels (1680x720, 2520x1080). */
+const WIDE = 1.32
 const tokensPerSecond = (/** @type {string} */ size) => (PIXELS[size] * 24 * 1.02) / 1024
 
 /** Uma linha do preço, na chave do tamanho e, quando há, na da qualidade com o tamanho. O tamanho sozinho fica com a mais cara. @param {Record<string, number>} each @param {string} size @param {string | undefined} quality @param {number} usd */
@@ -89,9 +91,10 @@ export function videoPrice(skus, audio, sizes = []) {
   }
   const token = Number(skus?.[audio ? 'video_tokens' : 'video_tokens_without_audio'] ?? skus?.video_tokens)
   const known = sizes.map(s => s.toLowerCase())
-  if (!Object.keys(each).length && token > 0 && known.length && known.every(s => PIXELS[s])) for (const s of known) each[s] = (Number(skus?.[`video_tokens_${s}`]) || token) * tokensPerSecond(s)
+  const byToken = !Object.keys(each).length && token > 0 && known.length > 0 && known.every(s => PIXELS[s])
+  if (byToken) for (const s of known) each[s] = (Number(skus?.[`video_tokens_${s}`]) || token) * tokensPerSecond(s)
   const cents = (/** @type {string} */ k) => Math.max(0, Number(skus?.[k]) || 0) / 100
-  return Object.keys(each).length ? { each, photo: cents('cents_per_image_input'), min: cents('minimum_cents_per_generation') } : null
+  return Object.keys(each).length ? { each, photo: cents('cents_per_image_input'), min: cents('minimum_cents_per_generation'), ...(byToken ? { wide: WIDE } : {}) } : null
 }
 /**
  * Quantos tokens cada imagem do Google gasta, tirados do preço por imagem que ele publica (lido em 2026-12-29). OpenAI, Microsoft, MiniMax e
@@ -117,6 +120,8 @@ const MOST_MEGAPIXELS = 2
 export function imagePrice(raw, id = '') {
   /** @type {Record<string, number>} */
   const each = {}
+  /** Só as linhas sem qualidade: valem para qualquer uma. @type {Record<string, number>} */
+  const plain = {}
   /** null: a foto é cobrada por token ou por tamanho, e a conta com foto não dá para fazer antes. @type {number | null} */
   let photo = 0
   let about = false
@@ -140,11 +145,15 @@ export function imagePrice(raw, id = '') {
     for (const p of out) {
       const [, quality, size = ''] = /^(?:(low|medium|high|xhigh|max)(?:_|$))?(?:.*?(\d+(?:\.\d+)?k|\d{3}))?$/i.exec(String(p.variant ?? '')) ?? []
       put(each, size.toLowerCase(), quality, p.cost_usd)
+      if (!quality) put(plain, size.toLowerCase(), undefined, p.cost_usd)
     }
     for (const p of all) if (/^input_(image|reference)$/.test(p?.billable) && p.cost_usd > 0 && photo !== null) photo = p.unit === 'image' ? Math.max(photo, p.cost_usd) : null
   }
-  // Um fornecedor pode ter preço sem tamanho e outro por tamanho: o teto de cada tamanho conta os dois.
-  if ('' in each) for (const size of Object.keys(each)) each[size] = Math.max(each[size], each[''])
+  // Um fornecedor pode ter preço sem tamanho ou sem qualidade e outro com: o teto de cada linha conta os dois.
+  for (const key of Object.keys(each)) {
+    const [size, quality] = key.split('_').reverse()
+    each[key] = Math.max(each[key], ...(quality ? [plain[size] ?? 0, plain[''] ?? 0, each[`${quality}_`] ?? 0] : [each[''] ?? 0]))
+  }
   return Object.keys(each).length ? { each, photo, min: 0, ...(about ? { about } : {}) } : null
 }
 /** O pedido de ligar a conta (OAuth com PKCE): o verificador fica no app e só o resumo dele vai ao navegador. @param {string} base @param {string} back */
