@@ -39,6 +39,8 @@ const work = {
   clip: null as { url: string; name: string; bytes: Uint8Array } | null,
   /** Quem aparece no que vai sair do PC autorizou; foto ou vídeo novo pergunta de novo. */
   consent: false,
+  /** O resultado que está sendo refeito saiu de fotos ou de um vídeo que não estão mais aqui. */
+  lost: false,
 }
 
 /**
@@ -49,7 +51,10 @@ export async function payAgain(e: Entry) {
   const kind = e.kind === 'video' ? 'video' : 'image'
   const paid = e.tool === 'cloud'
   const from = kind === 'video' ? (e.startImage ? inputSrc(e.startImage) : null) : paid ? null : src(e)
-  const bytes = from ? await clean(await (await fetch(from)).blob()) : null
+  const res = from ? await fetch(from) : null
+  // O primeiro quadro de um vídeo antigo pode ter saído do disco: o pedido vai sem ele, e a página diz.
+  const bytes = res?.ok ? await clean(await res.blob()) : null
+  if (kind === 'image' && from && !bytes) throw new Error(tr('This image is no longer on this computer.'))
   for (const p of work.photos) URL.revokeObjectURL(p.url)
   if (work.clip) URL.revokeObjectURL(work.clip.url)
   Object.assign(work, {
@@ -59,6 +64,7 @@ export async function payAgain(e: Entry) {
     photos: bytes ? [{ url: URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })), name: e.prompt, bytes }] : [],
     clip: null,
     consent: false,
+    lost: paid ? !!e.sent : !!from && !bytes,
   })
 }
 
@@ -187,6 +193,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
     setError('')
     const run = crypto.randomUUID()
     setSending(run)
+    set({ lost: false })
     const ask = { model: model!.id, prompt: w.prompt.trim(), ratio, size, quality, count, seconds, photos: photos.map(p => p.bytes), consent: w.consent, ...(clip ? { clip: clip.bytes } : {}) }
     // O próximo pedido pode sair enquanto este corre.
     void window.api
@@ -388,6 +395,11 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                   <span>{tr('The new video follows its movement, camera or style: say which in the description. It takes the place of the first frame.')}</span>
                 </div>
               </div>
+            )}
+            {w.lost && !sends && (
+              <p role="status" data-cloud-lost>
+                {tr('This one was made with a photo or a video that is not kept here. Add it again, or it comes out from the text only.')}
+              </p>
             )}
             {sends && (
               <Consent checked={w.consent} onChange={consent => set({ consent })}>

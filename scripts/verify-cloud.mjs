@@ -301,6 +301,8 @@ try {
   await menu('Fazer de novo')
   await says('o mesmo modelo', '[data-cloud-model]', /FLUX/)
   fail((await js(`document.querySelector('[data-cloud-prompt]').value`)) === 'um farol na tempestade' && !(await js(`document.querySelectorAll('.cloud-photo').length`)), 'Fazer de novo não trouxe o pedido, ou trouxe foto.')
+  await says('as fotos que faltam', '[data-cloud-lost]', /Adicione de novo/)
+  await shot('165-pagos-de-novo')
   // Um resultado daqui vai de referência, e só depois da autorização.
   await js(`(async () => {
     const pic = await createImageBitmap(await (await fetch(${JSON.stringify(`frames://output/${made.file}`)})).blob())

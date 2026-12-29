@@ -2589,7 +2589,7 @@ export function App() {
                             current.kind === 'video' && !(current.director && current.shot === undefined) && { label: tr('Smoother motion'), icon: icons.video, act: () => void smoothVideo(current) },
                             current.kind === 'video' && { label: tr('Save last frame'), icon: icons.image, act: () => void saveLastFrame(current) },
                             guideShown && still && current.width > 0 && { label: tr('Use as guide'), icon: icons.guide, act: () => useAsGuide(current) },
-                            (still || current.kind === 'video') && { label: current.tool === 'cloud' ? tr('Make it again') : tr('Redo with a paid model'), icon: icons.cloud, act: () => void payFor(current) },
+                            (still || (current.kind === 'video' && !(current.director && current.shot === undefined))) && { label: current.tool === 'cloud' ? tr('Make it again') : tr('Redo with a paid model'), icon: icons.cloud, act: () => void payFor(current) },
                             !current.tool && { label: tr('Use settings'), icon: icons.seed, act: () => useSettings(current) },
                             { label: tr('Open in Workflow'), icon: icons.flow, act: () => openInFlow(current) },
                             still && { label: copied ? tr('Image copied') : tr('Copy image'), icon: copied ? icons.check : icons.copy, act: () => copy(current.file) },

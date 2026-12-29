@@ -12,7 +12,7 @@ import { writeWhole } from './history.mjs'
 
 /**
  * @typedef {{ lock: (text: string) => Buffer, open: (sealed: Buffer) => string }} Seal
- * @typedef {{ prompt: string, english?: string, model: string, name: string, seconds?: number, size?: string, ratio?: string, startImage?: string | null, film?: string, shot?: number, order?: string }} Asked film, shot, order: o plano do Studio que pediu
+ * @typedef {{ prompt: string, english?: string, model: string, name: string, seconds?: number, size?: string, ratio?: string, startImage?: string | null, film?: string, shot?: number, order?: string, sent?: boolean }} Asked film, shot, order: o plano do Studio que pediu
  * @typedef {{ id: string, poll: string, at: number, asked: Asked }} VideoJob
  * @typedef {{ id: string, name: string, prompt: string, kind: 'image' | 'video', at: number, pct: number | null, paused: string | null, order?: string }} JobView
  * @typedef {{ connected: boolean, kept: boolean, connecting: boolean, jobs: JobView[] }} CloudState

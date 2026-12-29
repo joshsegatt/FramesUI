@@ -90,7 +90,7 @@ export function accountHost({ outputDir, send, writeLog, readHistory, addHistory
       const clip = ext === 'mp4' ? mp4Info(bytes) : null
       const { width, height } = clip ?? ((!video && imageSize(bytes)) || { width: 0, height: 0 })
       /** @type {Entry} */
-      const entry = { ...(video ? { kind: /** @type {const} */ ('video'), duration: clip?.seconds || asked.seconds } : {}), tool: 'cloud', ...(asked.film ? { director: asked.film, shot: asked.shot, order: asked.order } : {}), file, prompt: asked.prompt, seed: 0, steps: 0, cfg: 0, width, height, model: asked.name, cost: cost === null ? null : cost / good.length, seconds, at: Date.now() + i }
+      const entry = { ...(video ? { kind: /** @type {const} */ ('video'), duration: clip?.seconds || asked.seconds } : {}), tool: 'cloud', ...(asked.film ? { director: asked.film, shot: asked.shot, order: asked.order } : {}), ...(asked.sent || asked.film ? { sent: true } : {}), file, prompt: asked.prompt, seed: 0, steps: 0, cfg: 0, width, height, model: asked.name, cost: cost === null ? null : cost / good.length, seconds, at: Date.now() + i }
       return entry
     })
     try {
@@ -133,7 +133,7 @@ export function accountHost({ outputDir, send, writeLog, readHistory, addHistory
     if ((photos.length || input?.clip) && input?.consent !== true) throw new Error(tr('Confirm that the person in the photo agreed to appear.'))
     const [ratio, size, quality] = [String(input?.ratio ?? ''), String(input?.size ?? ''), String(input?.quality ?? '')]
     /** @type {import('./cloudhost.mjs').Asked} */
-    const asked = { prompt, model: m.id, name: m.name, ratio, size }
+    const asked = { prompt, model: m.id, name: m.name, ratio, size, ...(photos.length || input?.clip ? { sent: true } : {}) }
     if (m.kind === 'video') {
       if (input?.clip && !m.clip) throw new Error(tr('This model does not take a video.'))
       if (m.needsImage && !photos.length) throw new Error(tr('This model needs a first frame: add a photo.'))

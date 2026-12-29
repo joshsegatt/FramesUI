@@ -229,6 +229,8 @@
   "Last frame": "Dernière image",
   "Make it again": "Refaire",
   "Redo with a paid model": "Refaire avec un modèle payant",
+  "This image is no longer on this computer.": "Cette image n'est plus sur cet ordinateur.",
+  "This one was made with a photo or a video that is not kept here. Add it again, or it comes out from the text only.": "Celui-ci a été fait avec une photo ou une vidéo qui n'est pas conservée ici. Ajoutez-la de nouveau, sinon il sera fait à partir du texte seul.",
   "Use as first frame": "Utiliser comme première image",
   "Save last frame": "Enregistrer la dernière image",
   "Smoother motion": "Mouvement plus fluide",
