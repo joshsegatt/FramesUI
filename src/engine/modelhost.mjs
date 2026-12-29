@@ -1,28 +1,30 @@
 // @ts-check
 // Página Modelos, o lado do app (models.mjs, src/renderer/Models.tsx): tudo o que o motor enxerga no disco, por pasta, com tamanho e
 // onde está, e apagar um modelo. O processo principal (main.mjs) entrega aqui o motor, os fluxos prontos e as pastas de modelos.
-import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { shell } from 'electron'
+import { dialog, shell } from 'electron'
 import { tr } from '../i18n.mjs'
 import { obj, oneOf, str } from './actions.mjs'
 import { CONTROL_KINDS, controlFiles, READER_FILES } from './control.mjs'
 import { IMAGE_TEMPLATES, LIGHTER } from './image.mjs'
+import { writeWhole } from './history.mjs'
 import { fileObjective } from './models.mjs'
+import { countModels, foldersIn, otherModelFiles, rootsIn, withoutRoot, withRoot } from './othermodels.mjs'
 
 /** @typedef {import('../main.mjs').Template} Template */
 
 /**
  * Registra as ações da página Modelos.
  * @param {{
- *   data: string, getEngine: () => { url: string } | null | undefined, boot: () => Promise<any>,
+ *   home: string, data: string, getWin: () => unknown, restartEngine: () => Promise<any>, getEngine: () => { url: string } | null | undefined, boot: () => Promise<any>,
  *   loadTemplates: () => Promise<Template[]>, installed: (dirs: string[]) => Promise<Map<string, Set<string>>>, knownNodes: () => Promise<Record<string, any>>,
  *   imageFiles: (t: Template, known: Record<string, any>) => { name: string, directory: string }[], imageCheckpoints: (url: string) => Promise<string[]>,
  *   thumbFiles: () => Map<string, string>, modelDirs: (folder: string) => { dir: string, own: boolean }[], jobs: Map<string, unknown>, dropCatalog: () => void,
  *   action: (channel: string, def: any, fn: (input: any) => any) => void,
  * }} deps dropCatalog: o catálogo do motor precisa ser lido de novo
  */
-export function modelHost({ data, getEngine, boot, loadTemplates, installed, knownNodes, imageFiles, imageCheckpoints, thumbFiles, modelDirs, jobs, dropCatalog, action }) {
+export function modelHost({ home, data, getWin, getEngine, boot, restartEngine, loadTemplates, installed, knownNodes, imageFiles, imageCheckpoints, thumbFiles, modelDirs, jobs, dropCatalog, action }) {
   const MODEL_FOLDERS = ['checkpoints', 'diffusion_models', 'unet', 'loras', 'text_encoders', 'clip', 'vae', 'upscale_models', 'controlnet', 'model_patches', 'clip_vision', 'background_removal', 'geometry_estimation', 'detection', 'frame_interpolation', 'optical_flow', 'latent_upscale_models', 'embeddings']
 
   action('frames:model-files', { name: 'models.files', description: 'Every model file the engine sees, by folder, with size, owner folder and which workflows use it.', risk: 'read', input: obj() }, async () => {
@@ -109,6 +111,41 @@ export function modelHost({ data, getEngine, boot, loadTemplates, installed, kno
     return info
     },
   )
+
+  // Modelos de outro programa (othermodels.mjs): só a pasta é guardada; o motor lê a lista ao ligar.
+  const listFile = otherModelFiles(home)[1]
+  const chosen = () => (existsSync(listFile) ? readFileSync(listFile, 'utf8') : '')
+  const save = (/** @type {string} */ yaml) => (yaml ? writeWhole(listFile, yaml) : rmSync(listFile, { force: true }))
+  const idle = () => {
+    if (jobs.size) throw new Error(tr('Wait for the generation to finish before changing these folders.'))
+  }
+  /** @param {string} next */
+  const change = async next => {
+    idle()
+    const before = chosen()
+    save(next)
+    try {
+      return await restartEngine()
+    } catch (err) {
+      save(before)
+      await restartEngine()
+      throw new Error(tr('The engine did not start with this change, so I went back to the previous one. {0}', String(/** @type {Error} */ (err).message).split('\n')[0]))
+    }
+  }
+  action('frames:other-models', { name: 'models.others', description: 'The folders of other programs whose models are used here, with how many models each has (null: the folder is gone).', risk: 'read', ui: true, input: obj() }, () => rootsIn(chosen()).map(root => ({ root, models: countModels(root) })))
+  action('frames:other-models-add', { name: 'models.others-add', description: 'Choose the folder of another program and use its models here. Nothing is copied.', risk: 'system', ui: true, input: obj() }, async () => {
+    idle()
+    // Nas provas, o arquivo de FRAMES_TEST_MODELS faz o papel do seletor.
+    const forced = process.env.FRAMES_TEST_MODELS
+    const pick = forced ? { canceled: false, filePaths: [readFileSync(forced, 'utf8')] } : await dialog.showOpenDialog(/** @type {import('electron').BrowserWindow} */ (getWin()), { title: tr('Choose the folder of the other program'), properties: ['openDirectory'] })
+    const root = pick.canceled ? '' : pick.filePaths[0]
+    if (!root) return null
+    if (path.relative(home, root) === '' || !path.relative(data, root).startsWith('..') && !path.isAbsolute(path.relative(data, root))) throw new Error(tr('This is the FramesUI folder: its models are already here.'))
+    const found = foldersIn(root)
+    if (!Object.keys(found).length) throw new Error(tr('There are no model folders here. Choose the folder where the other program is installed, or its models folder.'))
+    return change(withRoot(chosen(), root, found))
+  })
+  action('frames:other-models-remove', { name: 'models.others-remove', description: 'Stop using the models of another program. Its files stay as they are.', risk: 'system', ui: true, args: ['root'], input: obj({ root: str(1000) }, ['root']) }, ({ root }) => change(withoutRoot(chosen(), String(root))))
 
   action('frames:models-folder', { name: 'models.folder', description: 'Open the checkpoints or LoRAs folder in Windows Explorer.', risk: 'read', ui: true, args: ['kind'], input: obj({ kind: oneOf(['checkpoints', 'loras']) }) }, async ({ kind }) => {
     const folder = path.join(data, 'models', kind === 'loras' ? 'loras' : 'checkpoints')

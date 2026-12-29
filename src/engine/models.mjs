@@ -58,7 +58,7 @@ export function extraModelDirs(yaml, folder) {
       block = { indent: line.search(/\S/), wanted: m[1] === folder }
       continue
     }
-    if (m[1] === 'base_path') base = m[2]
+    if (m[1] === 'base_path') base = m[2].replace(/^(['"])(.*)\1$/, '$2').replaceAll("''", "'")
     else if (m[1] === folder && base) dirs.push(path.resolve(base, m[2]))
   }
   return dirs

@@ -46,6 +46,7 @@ import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
 import { filmHost } from './engine/filmhost.mjs'
 import { BRAIN_INFO, brainGraph, EYES } from './engine/agent.mjs'
 import { extraModelDirs } from './engine/models.mjs'
+import { otherModelFiles } from './engine/othermodels.mjs'
 import { FILM_SOUND_DOWNLOAD, FILM_SOUND_FILES } from './engine/filmsound.mjs'
 import { framesNodes } from './engine/framesnodes.mjs'
 import os from 'node:os'
@@ -951,8 +952,8 @@ extensionHost({ home, jobs, send, writeLog, setMaintenance: on => (maintenance =
 /** Lado em pixels, múltiplo de 64 (exigência do modelo). @param {number} n */
 const snap = n => Math.max(512, Math.round(n / 64) * 64)
 
-/** O arquivo está na pasta de modelos do FramesUI. @param {string} folder @param {string} file */
-const onDisk = (folder, file) => existsSync(path.join(data, 'models', folder, file))
+/** O arquivo está no PC, na pasta do FramesUI ou na de outro programa. @param {string} folder @param {string} file */
+const onDisk = (folder, file) => modelDirs(folder).some(d => existsSync(path.join(d.dir, file)))
 /** O que esta placa aproveita (cardKinds): NVFP4 nas RTX 50, leitor de texto em 4 bits nas NVIDIA de até 8 GB. */
 const cardNow = () => {
   const s = readSettings()
@@ -1587,13 +1588,13 @@ async function imageCheckpoints(url) {
   })
 }
 
-/** Arquivos já instalados em cada pasta de modelo, perguntando ao motor (inclui pastas extras). @param {string[]} dirs */
+/** Arquivos já instalados em cada pasta de modelo, perguntando ao motor (inclui pastas extras). O de uma subpasta vai com o caminho: o pedido leva só o nome, e o motor o recusaria. @param {string[]} dirs */
 async function installed(dirs) {
   /** @type {Map<string, Set<string>>} */
   const out = new Map()
   for (const dir of new Set(dirs)) {
     const res = engine ? await fetch(`${engine.url}/models/${encodeURIComponent(dir)}`) : null
-    out.set(dir, new Set(res?.ok ? (await res.json()).map((/** @type {string} */ f) => path.basename(f)) : []))
+    out.set(dir, new Set(res?.ok ? await res.json() : []))
   }
   return out
 }
@@ -2186,16 +2187,15 @@ carouselHost({ data, getWin: () => win, libraryRoot, readHistory, outputFile, ac
 // Lote (src/engine/batchhost.mjs).
 batchHost({ data, inputDir, getWin: () => win, showWindow, taskbar, send, writeLog, awake, inBatch, startCreate, cancel, actions, outputFile, dropFile, libraryRoot, action })
 
-/** Pastas de modelos: a do Frames e as de outras instalações (extra_model_paths.yaml, formato do motor). @param {string} folder */
+/** Pastas de modelos: a do Frames e as de outros programas (othermodels.mjs). @param {string} folder */
 function modelDirs(folder) {
   const dirs = [{ dir: path.join(data, 'models', folder), own: true }]
-  const yaml = path.join(home, 'extra_model_paths.yaml')
-  if (!existsSync(yaml)) return dirs
-  return [...dirs, ...extraModelDirs(readFileSync(yaml, 'utf8'), folder).map(dir => ({ dir, own: false }))]
+  const others = otherModelFiles(home).filter(f => existsSync(f)).flatMap(f => extraModelDirs(readFileSync(f, 'utf8'), folder))
+  return [...dirs, ...others.map(dir => ({ dir, own: false }))]
 }
 
 // Página Modelos (src/engine/modelhost.mjs).
-modelHost({ data, getEngine: () => engine, boot, loadTemplates, installed, knownNodes, imageFiles, imageCheckpoints, thumbFiles, modelDirs, jobs, dropCatalog: () => (catalog = undefined), action })
+modelHost({ home, data, getWin: () => win, getEngine: () => engine, boot, restartEngine, loadTemplates, installed, knownNodes, imageFiles, imageCheckpoints, thumbFiles, modelDirs, jobs, dropCatalog: () => (catalog = undefined), action })
 
 // A receita ou o modelo que chegou por um link (recipe.mjs), entregue uma vez só.
 action('frames:recipe-take', { name: 'app.recipe', description: 'The recipe or model that arrived by link, once.', risk: 'read', ui: true, input: obj() }, () => {

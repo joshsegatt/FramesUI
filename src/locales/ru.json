@@ -2527,5 +2527,15 @@
   "Use a photo": "Использовать фото",
   "Remove the photo": "Убрать фото",
   "The sheet is drawn from this photo. The photo stays on this computer; a shot filmed by a paid model sends the drawings made from it.": "Лист персонажа рисуется по этому фото. Само фото остаётся на компьютере; для кадра, который снимает платная модель, отправляются рисунки, сделанные по нему.",
-  "A photo makes this character look like a real person. The clothes stay the ones in the script.": "С фото этот персонаж будет похож на реального человека. Одежда останется такой, как в сценарии."
+  "A photo makes this character look like a real person. The clothes stay the ones in the script.": "С фото этот персонаж будет похож на реального человека. Одежда останется такой, как в сценарии.",
+  "Models from another program": "Модели из другой программы",
+  "Already have models in another program on this computer? Choose its folder and they show up here. Nothing is copied or deleted.": "Уже есть модели в другой программе на этом компьютере? Выберите её папку, и они появятся здесь. Ничего не копируется и не удаляется.",
+  "Choose the folder of the other program": "Выберите папку другой программы",
+  "Stop using": "Не использовать",
+  "Stop using {0}": "Не использовать {0}",
+  "This folder is not on the computer now.": "Сейчас этой папки нет на компьютере.",
+  "There are no model folders here. Choose the folder where the other program is installed, or its models folder.": "Здесь нет папок с моделями. Выберите папку, где установлена другая программа, или её папку с моделями.",
+  "Wait for the generation to finish before changing these folders.": "Дождитесь окончания генерации, чтобы изменить эти папки.",
+  "This is the FramesUI folder: its models are already here.": "Это папка FramesUI: её модели уже здесь.",
+  "The engine did not start with this change, so I went back to the previous one. {0}": "Движок не запустился с этим изменением, поэтому я вернул прежнее состояние. {0}"
 }

@@ -5,6 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from '
 import net from 'node:net'
 import path from 'node:path'
 import { enginePaths, framesHome } from './install.mjs'
+import { otherModelFiles } from './othermodels.mjs'
 import { tr } from '../i18n.mjs'
 
 /** @returns {Promise<number>} */
@@ -98,9 +99,9 @@ export async function startEngine({ home = framesHome(), log = console.log, extr
   const port = await freePort()
   const url = `http://127.0.0.1:${port}`
   const args = ['main.py', '--port', String(port), '--base-directory', data, '--disable-auto-launch', '--preview-method', 'auto']
-  // Opcional: reaproveita modelos de outra instalação (formato extra_model_paths.yaml do ComfyUI).
-  const extra = path.join(home, 'extra_model_paths.yaml')
-  if (existsSync(extra)) args.push('--extra-model-paths-config', extra)
+  // Modelos de outros programas: o que a pessoa escreveu à mão e o que ela escolheu na página Modelos.
+  const extra = otherModelFiles(home).filter(f => existsSync(f))
+  if (extra.length) args.push('--extra-model-paths-config', ...extra)
   args.push(...extraArgs)
   if (cpuTorch(engine) && !args.includes('--cpu')) args.push('--cpu')
 

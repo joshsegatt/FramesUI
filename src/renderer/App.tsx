@@ -427,8 +427,8 @@ export function App() {
         .then(list => {
           setImageModels(list)
           // Sem checkpoint instalado: começa no primeiro modelo atual já baixado.
-          // Versão que saiu da lista (troca de modo de memória) também não fica escolhida.
-          setModel(m => (m.startsWith(TPL) && !list.some(t => TPL + t.name === m) ? '' : m) || boot.models[0] || (list.find(t => !t.missing) ? TPL + list.find(t => !t.missing)!.name : ''))
+          // O que saiu da lista também não fica escolhido: a versão de outro modo de memória, o modelo de uma pasta que não é mais usada.
+          setModel(m => ((m.startsWith(TPL) ? list.some(t => TPL + t.name === m) : boot.models.includes(m)) ? m : '') || boot.models[0] || (list.find(t => !t.missing) ? TPL + list.find(t => !t.missing)!.name : ''))
         })
         .catch(() => {})
         .then(() => window.api.tools())

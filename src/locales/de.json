@@ -2431,5 +2431,15 @@
   "Use a photo": "Foto verwenden",
   "Remove the photo": "Foto entfernen",
   "The sheet is drawn from this photo. The photo stays on this computer; a shot filmed by a paid model sends the drawings made from it.": "Das Blatt wird nach diesem Foto gezeichnet. Das Foto bleibt auf diesem Computer; eine Einstellung mit einem bezahlten Modell sendet die daraus gemachten Zeichnungen.",
-  "A photo makes this character look like a real person. The clothes stay the ones in the script.": "Mit einem Foto sieht diese Figur aus wie eine echte Person. Die Kleidung bleibt die aus dem Drehbuch."
+  "A photo makes this character look like a real person. The clothes stay the ones in the script.": "Mit einem Foto sieht diese Figur aus wie eine echte Person. Die Kleidung bleibt die aus dem Drehbuch.",
+  "Models from another program": "Modelle aus einem anderen Programm",
+  "Already have models in another program on this computer? Choose its folder and they show up here. Nothing is copied or deleted.": "Schon Modelle in einem anderen Programm auf diesem Computer? Wähle seinen Ordner, dann erscheinen sie hier. Nichts wird kopiert oder gelöscht.",
+  "Choose the folder of the other program": "Ordner des anderen Programms wählen",
+  "Stop using": "Nicht mehr verwenden",
+  "Stop using {0}": "{0} nicht mehr verwenden",
+  "This folder is not on the computer now.": "Dieser Ordner ist gerade nicht auf dem Computer.",
+  "There are no model folders here. Choose the folder where the other program is installed, or its models folder.": "Hier gibt es keine Modellordner. Wähle den Ordner, in dem das andere Programm installiert ist, oder seinen Modellordner.",
+  "Wait for the generation to finish before changing these folders.": "Warte, bis die Generierung fertig ist, bevor du diese Ordner änderst.",
+  "This is the FramesUI folder: its models are already here.": "Das ist der Ordner von FramesUI: Seine Modelle sind schon hier.",
+  "The engine did not start with this change, so I went back to the previous one. {0}": "Die Engine ist mit dieser Änderung nicht gestartet, deshalb gilt wieder der vorherige Stand. {0}"
 }

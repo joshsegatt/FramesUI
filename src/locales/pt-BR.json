@@ -2431,5 +2431,15 @@
   "Use a photo": "Usar uma foto",
   "Remove the photo": "Tirar a foto",
   "The sheet is drawn from this photo. The photo stays on this computer; a shot filmed by a paid model sends the drawings made from it.": "A folha é desenhada a partir desta foto. A foto fica neste computador; um plano filmado por um modelo pago envia os desenhos feitos a partir dela.",
-  "A photo makes this character look like a real person. The clothes stay the ones in the script.": "Uma foto deixa este personagem parecido com uma pessoa real. A roupa continua a do roteiro."
+  "A photo makes this character look like a real person. The clothes stay the ones in the script.": "Uma foto deixa este personagem parecido com uma pessoa real. A roupa continua a do roteiro.",
+  "Models from another program": "Modelos de outro programa",
+  "Already have models in another program on this computer? Choose its folder and they show up here. Nothing is copied or deleted.": "Já tem modelos em outro programa neste computador? Escolha a pasta dele e eles aparecem aqui. Nada é copiado nem apagado.",
+  "Choose the folder of the other program": "Escolha a pasta do outro programa",
+  "Stop using": "Parar de usar",
+  "Stop using {0}": "Parar de usar {0}",
+  "This folder is not on the computer now.": "Esta pasta não está no computador agora.",
+  "There are no model folders here. Choose the folder where the other program is installed, or its models folder.": "Não há pastas de modelos aqui. Escolha a pasta em que o outro programa está instalado, ou a pasta de modelos dele.",
+  "Wait for the generation to finish before changing these folders.": "Espere a geração terminar para mudar estas pastas.",
+  "This is the FramesUI folder: its models are already here.": "Esta é a pasta do FramesUI: os modelos dela já estão aqui.",
+  "The engine did not start with this change, so I went back to the previous one. {0}": "O motor não ligou com esta mudança, então voltei ao que estava antes. {0}"
 }
