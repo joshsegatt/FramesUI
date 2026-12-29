@@ -1120,7 +1120,7 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     // Quase sempre só as ligações mudam: os nós que não mudam não redesenham.
     const changed = new Map(is.nodes.filter((n, k) => n !== was.nodes[k]).map(n => [n.id, n]))
     setBook(book)
-    setNodes(list => list.map(n => (changed.has(n.id) && isFrames(n) ? { ...n, data: { ...n.data, values: changed.get(n.id)!.values, random: changed.get(n.id)!.random } } : n)))
+    setNodes(list => list.map(n => (changed.has(n.id) && isFrames(n) ? { ...n, data: { ...n.data, values: changed.get(n.id)!.values, random: changed.get(n.id)!.random, step: changed.get(n.id)!.step } } : n)))
     setEdges(styled(catalogIn(base, book), planeNodes(is), is.edges))
   }
   const setPort = (side: Side, k: number, name: string | null) => {

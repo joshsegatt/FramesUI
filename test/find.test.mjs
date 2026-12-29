@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { find, indexed } from '../src/renderer/flow/find.mjs'
 import { parseCatalog } from '../src/renderer/flow/graph.mjs'
-import { fromWorkflow } from '../src/renderer/flow/import.mjs'
+import { flatten, fromWorkflow } from '../src/renderer/flow/import.mjs'
 import { toWorkflow } from '../src/renderer/flow/export.mjs'
-import { reseed } from '../src/renderer/flow/subgraph.mjs'
+import { dropPort, plug } from '../src/renderer/flow/ports.mjs'
+import { IN, reseed } from '../src/renderer/flow/subgraph.mjs'
 
 const list = [
   indexed('LoraLoader', ['Load LoRA', 'lora apply lora', 'LoraLoader', 'model/loaders'], 2),
@@ -43,4 +44,17 @@ test('a seed que sobe ou desce um a cada execução abre, roda e volta ao arquiv
     const flow = fromWorkflow(file(after), catalog)
     assert.deepEqual(toWorkflow(flow.nodes, flow.edges, flow.groups, catalog, flow.subs).nodes[0].widgets_values, [4, after])
   }
+})
+
+test('a seed que soma um continua somando quando a porta dela sai, volta e o subgrafo se desfaz', () => {
+  const inner = { id: 5, type: 'Seeded', pos: [0, 0], size: [200, 80], inputs: [{ name: 'seed', type: 'INT', widget: { name: 'seed' }, link: 1 }], widgets_values: [4, 'increment'] }
+  const sub = { id: 's', name: 's', inputs: [{ name: 'seed', type: 'INT' }], outputs: [], nodes: [inner], links: [{ id: 1, origin_id: -10, origin_slot: 0, target_id: 5, target_slot: 0, type: 'INT' }], inputNode: { bounding: [-300, 0, 100, 60] }, outputNode: { bounding: [400, 0, 100, 60] } }
+  const flow = fromWorkflow({ nodes: [{ id: 1, type: 's', pos: [0, 0], size: [200, 80], inputs: [], widgets_values: [] }], links: [], definitions: { subgraphs: [sub] } }, catalog)
+  assert.deepEqual(flow.nodes[0].step, { seed: 1 })
+  assert.deepEqual(flatten(flow).nodes[0].step, { seed: 1 })
+  const dropped = dropPort(flow, ['1'], 'inputs', 0)
+  const seeded = (/** @type {typeof flow | typeof dropped} */ f) => f.subs[0].nodes.find(n => n.type === 'Seeded')
+  assert.deepEqual([seeded(dropped)?.step, dropped.nodes[0].step], [{ seed: 1 }, undefined])
+  const back = plug(dropped, ['1'], { source: IN, sourceHandle: 'o0', target: '5', targetHandle: 'i:seed' }, catalog, 'INT')
+  assert.deepEqual([back?.nodes[0].step, back && seeded(/** @type {any} */ (back))?.step], [{ seed: 1 }, undefined])
 })

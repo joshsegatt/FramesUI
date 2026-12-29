@@ -128,22 +128,23 @@ export function unfold(nodes, edges, subs, depth = 0, only) {
     }
     const outer = (/** @type {Port | undefined} */ port) => port && edges.find(e => e.target === host.id && e.targetHandle === `i:${port.name}`)
     // Entrada sem ligação de fora: o valor que está no nó vence o de dentro.
-    /** @type {Map<string, { values: Record<string, unknown>, random: string[] }>} */
+    /** @type {Map<string, { values: Record<string, unknown>, random: string[], step: Record<string, 1 | -1> }>} */
     const given = new Map()
     for (const e of sub.edges) {
       const port = e.source === IN ? sub.inputs[slot(e.sourceHandle)] : undefined
       if (!port || outer(port)) continue
-      const to = given.get(e.target) ?? { values: {}, random: [] }
+      const to = given.get(e.target) ?? { values: {}, random: [], step: {} }
       const field = e.targetHandle.slice(2)
       if (host.values[port.name] !== undefined) to.values[field] = host.values[port.name]
       if (host.random?.includes(port.name)) to.random.push(field)
+      if (host.step?.[port.name]) to.step[field] = host.step[port.name]
       given.set(e.target, to)
     }
     const filled = sub.nodes.filter(n => !isEnd(n.id)).map(n => {
       const to = given.get(n.id)
       if (!to) return n
       const random = [...new Set([...(n.random ?? []), ...to.random])]
-      return { ...n, values: { ...n.values, ...to.values }, ...(random.length ? { random } : {}) }
+      return { ...n, values: { ...n.values, ...to.values }, ...(random.length ? { random, step: { ...n.step, ...to.step } } : {}) }
     })
     // A entrada sem nada ligado fora já virou valor: sem tirar a ligação dela, um subgrafo aqui dentro esperaria por ela e perderia o valor.
     const inner = unfold(filled, sub.edges.filter(e => e.source !== IN || outer(sub.inputs[slot(e.sourceHandle)])), subs, depth + 1)

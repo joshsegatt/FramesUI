@@ -1357,7 +1357,8 @@ action(
   // Várias execuções pedidas de uma vez entram na fila do motor na ordem do clique: cada uma espera a de antes ser aceita.
   const before = flowTurn
   let accepted = () => {}
-  flowTurn = new Promise(r => (accepted = () => r(undefined)))
+  const mine = new Promise(r => (accepted = () => r(undefined)))
+  flowTurn = before.then(() => mine)
   /** @type {string | null} */
   let current = null
   try {
