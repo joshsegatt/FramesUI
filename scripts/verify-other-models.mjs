@@ -103,10 +103,21 @@ try {
   await setLang('pt-BR')
   fail(/não está no computador/.test(await rows()), `Pasta que sumiu: ${await rows()}`)
   renameSync(`${other}-longe`, other)
+  await setLang('pt-BR')
+  // O modelo de fora escolhido na aba Imagem sai de lá junto com a pasta.
+  await waitFor('lista de volta', `document.querySelector('.models').innerText.includes('realista_xl')`, 20)
+  await js(`[...document.querySelectorAll('.model-row')].find(r => r.innerText.includes('realista_xl')).querySelector('.model-actions > .btn')?.click()`)
+  await js(`[...document.querySelectorAll('.top .tabs button')].find(b => b.innerText.trim() === 'Imagem').click()`)
+  const chosen = `document.querySelector('.model-card b').textContent`
+  await waitFor('modelo de fora escolhido', `/realista/i.test(${chosen})`, 20)
+  await open()
   await js(`document.querySelector('.models-other li button').click()`)
   await waitFor('pasta fora', `!document.querySelector('.models-other li')`, 60)
   fail(!existsSync(list) && files.every(f => existsSync(f)), 'Parar de usar deixou resto ou mexeu nos arquivos.')
   await waitFor('modelo fora da lista', `!document.querySelector('.models').innerText.includes('realista_xl')`, 20)
+  await js(`[...document.querySelectorAll('.top .tabs button')].find(b => b.innerText.trim() === 'Imagem').click()`)
+  await sleep(500)
+  fail(!/realista/i.test(await js(chosen)), `O modelo que saiu continua escolhido: ${await js(chosen)}`)
   console.log('APROVADO: modelos de outro programa.')
 } finally {
   app?.close()
