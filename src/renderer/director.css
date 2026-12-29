@@ -1139,7 +1139,7 @@
   object-fit: contain;
 }
 
-/* Studio beta (docs/studio-beta.md): o palco da entrada (vitrine em leque, título e barra de criação), as fichas com miniatura, os
+/* Studio: o palco da entrada (vitrine em leque, título e barra de criação), as fichas com miniatura, os
    seletores em grade (look, enquadramento, câmera) e a estreia do filme pronto. Laranja só no botão principal e no escolhido. */
 .studio {
   display: grid;
@@ -1782,7 +1782,7 @@
   }
 }
 
-/* Toque, do estudo do Higgsfield Cinema (2026-12-21): o que se clica encolhe a 96% no aperto, em 150 ms. */
+/* Toque: o que se clica encolhe a 96% no aperto, em 150 ms. */
 .studio-chip,
 .studio-tile,
 .studio-write.btn {
