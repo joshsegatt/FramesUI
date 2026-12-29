@@ -1,7 +1,7 @@
 // Prova dos modelos de outro programa no app real, sem placa (motor de mentira, fake-home.mjs): escolher a pasta dele, os modelos na lista
 // como de fora, a pasta errada, a do próprio FramesUI, a que sumiu, parar de usar sem tocar nos arquivos, o motor que não liga com a
 // mudança e volta, e os 8 idiomas na janela mínima. FRAMES_TEST_MODELS faz o papel do seletor. Uso: npm run verify:other-models.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
@@ -18,7 +18,10 @@ const { engine } = enginePaths(home, 'frames')
 const other = path.join(home, "outro d'água", 'forge')
 const wrong = path.join(home, 'fotos')
 mkdirSync(wrong)
-const files = ['models/Stable-diffusion/realista_xl.safetensors', 'models/Lora/aquarela.safetensors'].map(f => path.join(other, f))
+// O modelo do Z-Image Turbo só existe lá, numa subpasta: o app tem de oferecer o download, porque o motor recusaria o nome sem ela.
+const ZIMAGE = 'z_image_turbo_bf16.safetensors'
+rmSync(path.join(data, 'models/diffusion_models', ZIMAGE))
+const files = [`models/unet/zimage/${ZIMAGE}`, 'models/Stable-diffusion/realista_xl.safetensors', 'models/Lora/aquarela.safetensors'].map(f => path.join(other, f))
 for (const f of files) {
   mkdirSync(path.dirname(f), { recursive: true })
   writeFileSync(f, Buffer.concat([Buffer.from([2, 0, 0, 0, 0, 0, 0, 0]), Buffer.from('{}')]))
@@ -61,12 +64,14 @@ try {
   fail(/pasta do FramesUI/.test(await alert()) && !existsSync(list), `A própria pasta: ${await alert()}`)
 
   await add(other)
-  fail(!(await alert()) && /2 modelos/.test(await rows()), `Depois de escolher: ${await alert()} / ${await rows()}`)
+  fail(!(await alert()) && /3 modelos/.test(await rows()), `Depois de escolher: ${await alert()} / ${await rows()}`)
   await waitFor('modelo de fora na lista', `document.querySelector('.models').innerText.includes('realista_xl')`, 20)
   const seen = await row('realista_xl')
   fail(/de outra instalação/.test(seen) && !(await js(`[...document.querySelectorAll('.model-row')].find(r => r.innerText.includes('realista_xl')).querySelector('.model-more') !== null`)), `Modelo de fora: ${seen}`)
   fail((await js(`window.api.boot().then(b => b.models.join())`)).includes('realista_xl'), 'O modelo não chegou à aba Imagem.')
   fail((await row('aquarela')) !== '', 'A LoRA não apareceu.')
+  const zimage = () => js(`window.api.imageModels().then(l => l.find(m => m.name === 'image_z_image_turbo').missing)`)
+  fail((await zimage()) === 1, `Modelo numa subpasta de fora contou como pronto: ${await zimage()}`)
   await js(`document.querySelector('.models-other').scrollIntoView({ block: 'center' })`)
   await app.shot('270-outro-programa')
   await add(other)

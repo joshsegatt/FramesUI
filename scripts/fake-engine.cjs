@@ -21,7 +21,7 @@ const outside = process.argv.filter(a => a.endsWith('.yaml')).flatMap(file => {
     return []
   })
 })
-const modelsIn = folder => [path.join(data, 'models', folder), ...outside.filter(([f]) => f === folder).map(([, dir]) => dir)].flatMap(dir => (existsSync(dir) ? readdirSync(dir) : []))
+const modelsIn = folder => [path.join(data, 'models', folder), ...outside.filter(([f]) => f === folder).map(([, dir]) => dir)].flatMap(dir => (existsSync(dir) ? readdirSync(dir, { recursive: true }).filter(f => /\.\w+$/.test(f)) : []))
 // Os checkpoints de fora entram também na lista do nó, de onde o app os lê.
 const names = catalog.CheckpointLoaderSimple.input.required.ckpt_name
 const list = Array.isArray(names[0]) ? names[0] : names[1].options

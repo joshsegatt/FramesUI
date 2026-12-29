@@ -22,6 +22,15 @@ const FOLDERS = ['checkpoints', 'diffusion_models', 'loras', 'text_encoders', 'v
 const FOLDER_OF = new Map(FOLDERS.flatMap(f => [plain(f), ...(ALSO[f] ?? [])].map(n => /** @type {const} */ ([n, f]))))
 const MODEL_FILE = /\.(safetensors|ckpt|pt2?|bin|pth|pkl|sft)$/i
 
+/** Disco trancado ou rede fora do ar respondem com outros erros além de "não existe": para o app, a pasta não está lá. @param {string} dir */
+const isFolder = dir => {
+  try {
+    return statSync(dir).isDirectory()
+  } catch {
+    return false
+  }
+}
+
 /** As pastas de modelo que há numa pasta escolhida, seja a do programa, seja a de modelos dele. @param {string} root @returns {Record<string, string[]>} caminhos a partir de root */
 export function foldersIn(root) {
   /** @type {Record<string, string[]>} */
@@ -37,7 +46,7 @@ export function foldersIn(root) {
     for (const name of names) {
       const folder = FOLDER_OF.get(plain(name))
       const dir = at ? `${at}/${name}` : name
-      if (folder && statSync(path.join(root, dir), { throwIfNoEntry: false })?.isDirectory()) (found[folder] ??= []).push(dir)
+      if (folder && isFolder(path.join(root, dir))) (found[folder] ??= []).push(dir)
     }
   }
   return found
@@ -65,7 +74,7 @@ export function withRoot(yaml, root, found) {
 
 /** Quantos modelos há numa pasta escolhida; null: a pasta não está mais lá (HD externo desligado). @param {string} root */
 export function countModels(root) {
-  if (!statSync(root, { throwIfNoEntry: false })?.isDirectory()) return null
+  if (!isFolder(root)) return null
   let n = 0
   for (const dir of Object.values(foldersIn(root)).flat()) {
     try {

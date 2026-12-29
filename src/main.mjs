@@ -1588,13 +1588,13 @@ async function imageCheckpoints(url) {
   })
 }
 
-/** Arquivos já instalados em cada pasta de modelo, perguntando ao motor (inclui pastas extras). @param {string[]} dirs */
+/** Arquivos já instalados em cada pasta de modelo, perguntando ao motor (inclui pastas extras). O de uma subpasta vai com o caminho: o pedido leva só o nome, e o motor o recusaria. @param {string[]} dirs */
 async function installed(dirs) {
   /** @type {Map<string, Set<string>>} */
   const out = new Map()
   for (const dir of new Set(dirs)) {
     const res = engine ? await fetch(`${engine.url}/models/${encodeURIComponent(dir)}`) : null
-    out.set(dir, new Set(res?.ok ? (await res.json()).map((/** @type {string} */ f) => path.basename(f)) : []))
+    out.set(dir, new Set(res?.ok ? await res.json() : []))
   }
   return out
 }
