@@ -54,6 +54,17 @@ export function updateHost({ readSettings, writeSettings, send, writeLog, action
     }
   }
 
+  /** Procura a mais nova. Baixando ou pronta: não procura outra por cima. */
+  async function look() {
+    if (!updater || back || (update && update.state !== 'available')) return
+    const found = await updater.checkForUpdates().catch(() => null) // o erro já foi para o registro
+    if (!found?.isUpdateAvailable || back) return
+    const { version } = found.updateInfo
+    const s = readSettings()
+    if (s.autoUpdate) await download(version).catch(() => {})
+    else if (version !== s.skipUpdate) tell({ state: 'available', version })
+  }
+
   async function start() {
     if (!app.isPackaged && !fake) return
     updater = (await import('electron-updater')).default.autoUpdater
@@ -69,15 +80,6 @@ export function updateHost({ readSettings, writeSettings, send, writeLog, action
     updater.on('download-progress', p => update?.state === 'downloading' && tell({ ...update, percent: Math.floor(p.percent) }))
     updater.on('update-downloaded', i => tell({ state: 'ready', version: i.version, back }))
     updater.on('error', err => writeLog(`Update: ${err.message}`))
-    const look = async () => {
-      if (!updater || back || (update && update.state !== 'available')) return
-      const found = await updater.checkForUpdates().catch(() => null) // o erro já foi para o registro
-      if (!found?.isUpdateAvailable || back) return
-      const { version } = found.updateInfo
-      const s = readSettings()
-      if (s.autoUpdate) await download(version).catch(() => {})
-      else if (version !== s.skipUpdate) tell({ state: 'available', version })
-    }
     void look()
     setInterval(look, EVERY_MS)
   }
@@ -110,15 +112,16 @@ export function updateHost({ readSettings, writeSettings, send, writeLog, action
   })
   action('frames:update-back', { name: 'update.back', description: 'Download the version before this one, to install it.', risk: 'system', ui: true, args: ['version'], input: obj({ version: str(20) }, ['version']) }, async ({ version }) => {
     if (!updater || !previous || version !== previous || update?.state === 'downloading') throw none()
-    const before = update
     feed(version)
     try {
       const found = await updater.checkForUpdates()
       if (found?.updateInfo.version !== version) throw none()
       await download(version)
     } catch (err) {
+      // O atualizador ficou apontando para a antiga e pode ter apagado a que já estava baixada: procura de novo, do começo.
       feed()
-      tell(before)
+      tell(null)
+      void look()
       throw err
     }
     // A que não serviu não volta sozinha.

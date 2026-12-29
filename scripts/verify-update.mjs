@@ -99,6 +99,21 @@ try {
   fail(settings().skipUpdate === version && settings().autoUpdate === false, 'a versão que não serviu voltaria sozinha')
   await close()
 
+  // Voltar que falha no meio: o aviso da nova continua, e Atualizar baixa a nova, não a antiga.
+  await open()
+  await sees('Saiu a versão 99.1.0')
+  await click('Saiu a versão 99.1.0')
+  await app.js('window.api.updatePrevious()')
+  s.broken = true
+  fail(await app.js("window.api.updateBack('0.32.0').then(() => false, () => true)"), 'a volta com o download quebrado disse que deu certo')
+  s.broken = false
+  await sees('Saiu a versão 99.1.0')
+  await app.waitFor('o cartão', '!!document.querySelector("[data-update]")', 15)
+  await click('Atualizar')
+  await sees('Reiniciar e atualizar para 99.1.0', 30)
+  fail(settings().skipUpdate !== '99.1.0', 'pulou sem ninguém pedir')
+  await close()
+
   // Pular: some, não volta ao reabrir, e a seguinte avisa.
   await open()
   await sees('Saiu a versão 99.1.0')
