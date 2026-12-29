@@ -100,6 +100,7 @@ try {
   await close()
 
   // Voltar que falha no meio: o aviso da nova continua, e Atualizar baixa a nova, não a antiga.
+  rmSync(cache, { recursive: true, force: true }) // a 0.32.0 já baixada valeria sem internet
   await open()
   await sees('Saiu a versão 99.1.0')
   await click('Saiu a versão 99.1.0')
