@@ -7,7 +7,7 @@
  */
 export function costOf(price, size, times, photos = 0, quality = '', ratio = '') {
   if (!price || (photos && price.photo === null)) return null
-  const each = price.each[`${quality}_${size}`.toLowerCase()] ?? price.each[size.toLowerCase()] ?? price.each[''] ?? Math.max(...Object.values(price.each))
+  const each = price.each[`${quality}_${size}`.toLowerCase()] ?? price.each[size.toLowerCase()] ?? price.each[`${quality}_`.toLowerCase()] ?? price.each[''] ?? Math.max(...Object.values(price.each))
   return Math.max(price.min, each * times * ((/^(21:9|9:21)$/.test(ratio) && price.wide) || 1) + (price.photo ?? 0) * photos)
 }
 

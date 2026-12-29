@@ -437,7 +437,7 @@ test('preço por token e por megapixel: a conta do fabricante, a qualidade escol
   const two = imagePrice({ endpoints: [{ pricing: [image(0.04, 'low_1k'), image(0.2, 'high_1k')] }, { pricing: [image(0.06, '1k')] }] })
   assert.deepEqual([costOf(two, '1K', 1, 0, 'low'), costOf(two, '1K', 1, 0, 'high'), costOf(two, '1K', 1)], [0.06, 0.2, 0.2])
   const sizeless = imagePrice({ endpoints: [{ pricing: [image(0.01, 'low'), image(0.2, 'high')] }] })
-  assert.equal(costOf(sizeless, '', 1, 0, 'low'), 0.01)
+  assert.deepEqual([costOf(sizeless, '', 1, 0, 'low'), costOf(sizeless, '1K', 1, 0, 'low'), costOf(sizeless, '1K', 1)], [0.01, 0.01, 0.2])
   const flux = videoPrice({ cents_per_second_output_low_720p: '10', cents_per_second_output_high_720p: '12' }, false)
   assert.deepEqual([costOf(flux, '720p', 1, 0, 'low'), costOf(flux, '720p', 1, 0, 'high'), costOf(flux, '720p', 1)], [0.1, 0.12, 0.12])
   const [m] = imageModels({ data: [{ id: 'a/q', name: 'Q', architecture: { input_modalities: ['text'] }, supported_parameters: { quality: { values: ['auto', 'low'] } } }] })
