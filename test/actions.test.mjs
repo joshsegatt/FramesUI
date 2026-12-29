@@ -4,7 +4,7 @@ import test from 'node:test'
 import { ActionError, bool, bytes, check, createActions, fromArgs, int, list, obj, oneOf, orNull, policy, str } from '../src/engine/actions.mjs'
 
 test('filmar num modelo pago é só pela janela: agente de fora, linha de comando e o Agente não gastam o dinheiro de ninguém', () => {
-  const block = /name: 'director\.cloud',[^)]*?input:/s.exec(readFileSync('src/main.mjs', 'utf8'))?.[0] ?? ''
+  const block = /name: 'director\.cloud',[^)]*?input:/s.exec(readFileSync('src/engine/shoothost.mjs', 'utf8'))?.[0] ?? ''
   assert.match(block, /ui: true/)
 })
 test('schema: tipos, limites, obrigatórios e campos a mais', () => {
