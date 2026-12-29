@@ -10,8 +10,10 @@ import { Account, useAccount } from './Account'
 import { Backup, BACKUP_ROWS } from './Backup'
 import { search } from './search'
 import { TEXT_MODEL_ROWS, TextModels } from './TextModels'
+import { Toggle } from './Toggle'
+import { UPDATE_ROWS, Updates, UpdateStatus } from './Updates'
 import { LANGS, msg, num, tr, trn } from '../i18n.mjs'
-import type { BootInfo, MemorySetting, Status, UpdateState } from './frames.d.ts'
+import type { BootInfo, MemorySetting, Status } from './frames.d.ts'
 import { message } from './message'
 
 export const MEMORY_MODES: { key: MemorySetting; label: string; text: string }[] = [
@@ -89,7 +91,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
     { id: 'by-month', tab: 'general', text: [sections.library, tr('One folder per month'), tr('Inside Images, Videos and GIFs, a folder for each month.')] },
     ...(library && library.unsaved > 0 ? [{ id: 'save-all', tab: 'general' as Tab, text: [sections.library, tr('Results from before'), tr('{0} in the History are not in this folder yet.', num(library.unsaved))] }] : []),
     ...(account?.ready ? [{ id: 'account', tab: 'general' as Tab, text: [tr('Account'), tr('Sign in to FramesUI'), account.email ?? ''] }] : []),
-    ...BACKUP_ROWS.map(r => ({ id: r.id, tab: 'general' as Tab, text: r.text() })),
+    ...[...BACKUP_ROWS, ...UPDATE_ROWS].map(r => ({ id: r.id, tab: 'general' as Tab, text: r.text() })),
     ...MEMORY_MODES.map(m => ({ id: `mode-${m.key}`, tab: 'performance' as Tab, text: [sections.memory, tr('Memory mode'), tr(m.label), tr(m.text)] })),
     ...TEXT_MODEL_ROWS.map(r => ({ id: r.id, tab: 'performance' as Tab, text: [tr('Performance'), ...r.text()] })),
     {
@@ -291,6 +293,13 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
             <Backup show={show} setError={setError} onRestored={onRestored} />
           </section>
 
+          {/* Atualizações (Updates.tsx) */}
+          <section className="set-section" hidden={!any('update-auto', 'update-back')}>
+            {tabLabel('general', tr('Updates'))}
+            <h2>{tr('Updates')}</h2>
+            <Updates show={show} setError={setError} />
+          </section>
+
           {/* Desempenho */}
           <section className="set-section" hidden={!any(...MEMORY_MODES.map(m => `mode-${m.key}`))}>
             {tabLabel('performance', sections.memory)}
@@ -375,25 +384,9 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
           </section>
         </div>
 
-        <Computer boot={boot} diagButton={diagButton} />
+        <Computer boot={boot} diagButton={diagButton} setError={setError} />
       </div>
     </section>
-  )
-}
-
-/** Linha com interruptor: a linha inteira liga e desliga. */
-function Toggle({ label, desc, checked, onChange, hidden }: { label: string; desc: ReactNode; checked: boolean; onChange: (on: boolean) => void; hidden: boolean }) {
-  return (
-    <label className="set-row" hidden={hidden}>
-      <span className="set-text">
-        <b>{label}</b>
-        <span className="set-desc">{desc}</span>
-      </span>
-      <span className="switch">
-        <input type="checkbox" role="switch" checked={checked} onChange={e => onChange(e.target.checked)} />
-        <span className="track" aria-hidden="true" />
-      </span>
-    </label>
   )
 }
 
@@ -401,17 +394,14 @@ function Toggle({ label, desc, checked, onChange, hidden }: { label: string; des
  * Este computador: a placa (memória de vídeo em uso, lida do motor; dormindo, nada em uso), a memória do PC, o disco da pasta de
  * dados, o estado do motor, a versão do app (e a atualização, quando há) e o diagnóstico.
  */
-function Computer({ boot, diagButton }: { boot: BootInfo; diagButton: ReactNode }) {
+function Computer({ boot, diagButton, setError }: { boot: BootInfo; diagButton: ReactNode; setError: (text: string) => void }) {
   const [status, setStatus] = useState<Status | null>(null)
-  const [update, setUpdate] = useState<UpdateState | null>(null)
   useEffect(() => {
     // frames:status não segura o motor ligado (o motor que dorme continua dormindo com Ajustes aberto).
     const read = () => window.api.status().then(setStatus).catch(() => {})
     read()
     const timer = setInterval(read, 3000)
-    window.api.updateState().then(setUpdate).catch(() => {})
-    const off = window.api.onUpdate(setUpdate)
-    return () => (clearInterval(timer), off())
+    return () => clearInterval(timer)
   }, [])
   const engine = status?.engine ?? 'on'
   const used = status?.engine === 'on' ? status.vramUsedGb : 0
@@ -445,13 +435,7 @@ function Computer({ boot, diagButton }: { boot: BootInfo; diagButton: ReactNode 
       </p>
       <div className="set-about">
         <span className="set-version">FramesUI {boot.version}</span>
-        {update?.state === 'ready' ? (
-          <button className="btn small" onClick={() => window.api.updateInstall().catch(() => {})}>
-            {tr('Restart and update to {0}', update.version)}
-          </button>
-        ) : update ? (
-          <small>{tr('Downloading version {0} · {1}%', update.version, num(update.percent ?? 0))}</small>
-        ) : null}
+        <UpdateStatus setError={setError} />
         <b>{tr('Something went wrong?')}</b>
         <small>{tr('Copies versions, card, disk and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.')}</small>
         {diagButton}

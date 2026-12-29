@@ -488,6 +488,17 @@ button.set-row {
 .set-about .btn {
   margin-top: 6px;
 }
+.set-update {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.settings .set-update .primary {
+  background: var(--accent);
+}
+.set-update b {
+  flex: 1 0 100%;
+}
 
 /* Conta (Account.tsx) */
 .account-form {

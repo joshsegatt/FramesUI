@@ -334,8 +334,12 @@ button.reading {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.update span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 @container top-end (width < 600px) {
-  :is(.update, .update-note) + .foot {
+  .app > .top :is(.update, .update-note) + .foot {
     display: none;
   }
 }

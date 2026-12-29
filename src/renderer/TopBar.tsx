@@ -2,6 +2,7 @@
 import type { CSSProperties } from 'react'
 import { num, tr, trn } from '../i18n.mjs'
 import type { BootInfo, Status, UpdateState } from './frames'
+import { readyText } from './Updates'
 import { Icon, icons } from './icons'
 import { message } from './message'
 import { NavIcon } from './NavIcon'
@@ -85,11 +86,16 @@ export function TopBar({ view, boot, status, waiting, update, runs, queued, cove
       {/* O lado direito: só usa o que sobra ao lado da pílula, e o que não cabe some por ordem (shell.css). */}
       <div className="top-end">
         {update && (
-          // Atualização: baixa sozinha; pronta, instala ao fechar ou agora, com um clique.
-          update.state === 'ready' ? (
+          // Atualização (Updates.tsx): o aviso leva a Ajustes, onde a pessoa escolhe; pronta, instala ao fechar ou agora, com um clique.
+          update.state === 'available' ? (
+            <button className="btn small update" onClick={() => onPage('settings')}>
+              <Icon size={15}>{icons.download}</Icon>
+              <span>{tr('Version {0} is out', update.version)}</span>
+            </button>
+          ) : update.state === 'ready' ? (
             <button className="btn small update" onClick={() => window.api.updateInstall().catch(err => onError(message(err)))}>
               <Icon size={15}>{icons.download}</Icon>
-              {tr('Restart and update to {0}', update.version)}
+              <span>{readyText(update)}</span>
             </button>
           ) : (
             <span className="update-note" role="status">

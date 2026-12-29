@@ -50,6 +50,7 @@
     "verify:studios": "vite build && node scripts/verify-studios.mjs",
     "verify:crew": "vite build && node scripts/verify-crew.mjs",
     "verify:budget": "vite build && node scripts/verify-budget.mjs",
+    "verify:update": "vite build && node scripts/verify-update.mjs",
     "verify:film-agent": "vite build && node scripts/verify-film-agent.mjs",
     "verify:person": "vite build && node scripts/verify-person.mjs",
     "verify:other-models": "vite build && node scripts/verify-other-models.mjs",
