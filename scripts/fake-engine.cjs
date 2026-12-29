@@ -67,6 +67,13 @@ async function run(id, client, prompt) {
       copyFileSync(path.join(__dirname, 'figure.flac'), path.join(data, 'output', 'fake.flac'))
       ;(outputs[id] ??= {})[node] = { audio: [{ filename: 'fake.flac', subfolder: '', type: 'output' }] }
     }
+    // Os quadros que o app lê de volta (o Editar compara o antes e o depois): preview-<nó>.png, que a prova escreve no tamanho pedido.
+    const peek = path.join(__dirname, `preview-${node}.png`)
+    if (class_type === 'PreviewImage' && existsSync(peek)) {
+      const filename = `peek_${++count}_${node}.png`
+      copyFileSync(peek, path.join(data, 'output', filename))
+      ;(outputs[id] ??= {})[node] = { images: [{ filename, subfolder: '', type: 'temp' }] }
+    }
     const kind = class_type === 'SaveVideo' ? 'mp4' : /^SaveImage/.test(class_type) ? 'png' : null
     if (!kind) continue
     const filename = `Frames_${String(++count).padStart(5, '0')}_.${kind}`

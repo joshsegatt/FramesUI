@@ -57,6 +57,7 @@
     "verify:other-models": "vite build && node scripts/verify-other-models.mjs",
     "verify:series": "vite build && node scripts/verify-series.mjs",
     "verify:desk": "vite build && node scripts/verify-desk.mjs",
+    "verify:edit": "vite build && node scripts/verify-edit.mjs",
     "verify:gate": "vite build && node scripts/verify-gate.mjs",
     "verify:account": "vite build && node scripts/verify-account.mjs",
     "verify:cloud": "vite build && node scripts/verify-cloud.mjs",

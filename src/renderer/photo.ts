@@ -4,6 +4,9 @@ import { tr } from '../i18n.mjs'
 /** O pedaço da foto numa forma (largura / altura); at, de 0 a 1, diz que lado fica. */
 type Shape = { ratio: number; at: number }
 
+/** Foto do PC aberta na tela. */
+export type Photo = { url: string; bytes: Uint8Array; name: string; width: number; height: number }
+
 /** O motor trabalha com menos que isto; foto maior é reduzida, sem mudar a proporção. */
 const MAX_AREA = 24_000_000
 
