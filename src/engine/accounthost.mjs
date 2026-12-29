@@ -48,9 +48,9 @@ export function accountHost({ outputDir, send, writeLog, readHistory, addHistory
       seal: systemSeal(),
       openPage: url => (process.env.FRAMES_TEST_CLOUD && !app.isPackaged ? void fetch(url).catch(() => {}) : shell.openExternal(url)),
       onChange: s => send('frames:cloud', s),
-      onFail: (asked, why, cost) => {
+      onFail: (asked, why, cost, note) => {
         writeLog(`Cloud: ${asked.model}: ${inEnglish(why)}`)
-        send('frames:cloud', { error: why })
+        send('frames:cloud', { error: note ? `${why} ${note}` : why })
         if (asked.order) costs().settle(asked.order, cost)
       },
       onVideo: (bytes, asked, cost, took) => {

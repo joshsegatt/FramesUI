@@ -112,6 +112,7 @@ async function fake() {
     if (url.pathname === '/api/v1/key') return out(200, { data: { label: 'x', limit: 10, limit_remaining: 7.5, usage_monthly: 2.5 } })
     if (url.pathname === '/api/v1/videos') {
       if (s.lose) return req.socket.destroy() // aceito, e a resposta se perde
+      if (s.busy) return out(409, { error: { code: 409, message: 'in progress' } })
       if (s.refuse) return out(402, { error: { code: 402, message: 'x' } })
       s.jobs.set('v1', 0)
       if (s.oddPoll) return out(202, { id: 'v1', polling_url: 'https://evil.example/v1' })
@@ -136,7 +137,7 @@ const seal = { lock: t => Buffer.from([...Buffer.from(t)].map(b => b ^ 90)), ope
 const setup = (s, more = {}) => {
   const folder = more.folder ?? mkdtempSync(path.join(os.tmpdir(), 'frames-cloud-'))
   const got = { pages: [], videos: [], fails: [], states: [] }
-  const cloud = createCloud({ base: s.base, folder, seal, everyMs: 15, openPage: u => got.pages.push(u), onChange: x => got.states.push(x), onVideo: (b, a, c) => got.videos.push([String(b), a, c]), onFail: (a, w) => got.fails.push([a, w]), ...more })
+  const cloud = createCloud({ base: s.base, folder, seal, everyMs: 15, openPage: u => got.pages.push(u), onChange: x => got.states.push(x), onVideo: (b, a, c) => got.videos.push([String(b), a, c]), onFail: (a, w, c, note) => got.fails.push([a, w, c, note]), ...more })
   return { cloud, got, folder }
 }
 
@@ -279,6 +280,47 @@ test('pedido de vídeo sem resposta: avisa, e o mesmo pedido volta com a mesma c
     cloud.close(), s.close(), rmSync(folder, { recursive: true })
   }
 })
+test('o pedido em dúvida nunca vira outra cobrança: em andamento, recusa na segunda vez, prazo vencido e conta trocada', async () => {
+  const s = await fake()
+  const { cloud, folder } = setup(s, { everyMs: 100_000 })
+  const file = path.join(folder, 'cloud-doubt.json')
+  const asked = { prompt: 'x', model: 'a/v', name: 'V' }
+  const freed = []
+  const hold = { take: () => {}, free: k => freed.push(k) }
+  const ask = run => cloud.video(run, { prompt: 'x' }, asked, hold)
+  const keys = () => s.asked.filter(a => a.at === '/api/v1/videos').map(a => a.once)
+  const age = ms => writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(readFileSync(file, 'utf8'))).map(([k, d]) => [k, { ...d, at: d.at - ms }]))))
+  try {
+    await cloud.useKey(KEY)
+    s.lose = true
+    await assert.rejects(ask('r1'))
+    const first = readFileSync(file, 'utf8')
+    s.lose = false
+    s.busy = true
+    await assert.rejects(ask('r2'), e => e.unsure === true && /not charged twice/.test(e.message))
+    s.busy = false
+    s.refuse = true
+    await assert.rejects(ask('r3'), e => e.status === 402)
+    assert.equal(readFileSync(file, 'utf8'), first, 'o prazo conta do primeiro envio')
+    assert.equal(new Set(keys()).size, 1)
+    assert.deepEqual(freed, [], 'continua na conta do filme')
+    s.refuse = false
+    age(25 * 3600_000)
+    await assert.rejects(ask('r4'), /may have been charged/)
+    assert.equal(keys().length, 3, 'depois do prazo, nada sai sem a pessoa saber')
+    s.lose = true
+    await assert.rejects(ask('r5'))
+    assert.equal(new Set(keys()).size, 2, 'pediu de novo, sabendo: chave nova')
+    s.lose = false
+    cloud.disconnect()
+    await cloud.useKey(KEY)
+    await assert.rejects(ask('r6'), /may have been charged/)
+    await ask('r7')
+    assert.equal(existsSync(file), false)
+  } finally {
+    cloud.close(), s.close(), rmSync(folder, { recursive: true })
+  }
+})
 test('conta do filme: recebe a chave antes de o pedido sair; a recusa dela segura o pedido, e só a do OpenRouter devolve', async () => {
   const s = await fake()
   const { cloud, folder } = setup(s, { everyMs: 100_000 })
@@ -382,6 +424,8 @@ test('vídeo que o fornecedor recusou no meio (200 com status e motivo) sai da l
     await cloud.video('r1', {}, { prompt: 'x', model: 'a/v', name: 'V' })
     await until('fim com motivo', () => got.fails.length === 1)
     assert.match(got.fails[0][1], /content policy/)
+    assert.match(got.fails[0][3], /did not say whether it was charged/)
+    assert.equal(got.fails[0][2], null, 'sem o valor, não é de graça')
     assert.equal(cloud.state().jobs.length, 0)
   } finally {
     cloud.close(), s.close(), rmSync(folder, { recursive: true })

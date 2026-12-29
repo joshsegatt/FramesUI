@@ -125,13 +125,13 @@ try {
   fail(s.asked === 2 && both.filter(e => e === '').length === 2 && both.some(e => /teto/.test(e)), `Três pedidos ao mesmo tempo com teto para dois: ${s.asked} saíram, ${JSON.stringify(both)}`)
   await waitFor('dois a caminho', `/0,80/.test(document.querySelector('.film-budget [data-waiting]')?.innerText ?? '')`, 10)
 
-  // Um chega mais barato que o aceito, o outro falha sem cobrança.
+  // Um chega mais barato que o aceito, o outro falha sem o OpenRouter dizer se cobrou: conta pelo preço aceito.
   Object.assign(s.jobs.v1, { status: 'completed', cost: 0.25 })
   s.jobs.v2.status = 'failed'
-  await waitFor('custo real', `/0,25/.test(document.querySelector('.film-budget [data-spent]')?.innerText ?? '') && !document.querySelector('.film-budget [data-waiting]')`, 60)
+  await waitFor('custo real', `/0,65/.test(document.querySelector('.film-budget [data-spent]')?.innerText ?? '') && !document.querySelector('.film-budget [data-waiting]')`, 60)
 
-  // Pela tela, com o teto que cabe: 0,25 + 1,20.
-  await setCap('1,45')
+  // Pela tela, com o teto que cabe: 0,65 + 1,20.
+  await setCap('1,85')
   await click('.desk-next')
   await waitFor('pergunta do preço', asking, 10)
   await click('.confirm-box[open] .btn.primary')
@@ -147,19 +147,19 @@ try {
   ;({ cdp, js, shot, waitFor } = app)
   await ready()
   const back = await js(`window.api.filmCost('custo')`)
-  fail(back.cap === 1.45 && Math.abs(back.waiting - 1.2) < 1e-9 && back.spent === 0.25, `Depois de reabrir: ${JSON.stringify(back)}`)
+  fail(back.cap === 1.85 && Math.abs(back.waiting - 1.2) < 1e-9 && back.spent === 0.65, `Depois de reabrir: ${JSON.stringify(back)}`)
   for (const id of ['v3', 'v4', 'v5']) s.jobs[id].status = 'completed'
-  await waitFor('tudo gasto', `window.api.filmCost('custo').then(c => c.waiting === 0 && Math.abs(c.spent - 1.45) < 1e-9)`, 60)
+  await waitFor('tudo gasto', `window.api.filmCost('custo').then(c => c.waiting === 0 && Math.abs(c.spent - 1.85) < 1e-9)`, 60)
 
   // Teto que não serve é recusado, e o de antes fica.
   for (const v of ['undefined', '-1', '"5"']) fail((await js(`window.api.filmCap('custo', ${v}).then(() => '', e => e.message)`)) !== '', `O teto ${v} foi aceito.`)
-  fail((await js(`window.api.filmCost('custo')`)).cap === 1.45, 'Um teto que não serve tirou o de antes.')
+  fail((await js(`window.api.filmCost('custo')`)).cap === 1.85, 'Um teto que não serve tirou o de antes.')
 
   // Recusado pelo OpenRouter: não conta. Sem teto, volta a passar.
   await js(`window.api.filmCap('custo', null)`)
   s.refuse = true
   fail((await direct(0)) !== '', 'O pedido recusado deveria dar erro.')
-  fail(Math.abs((await js(`window.api.filmCost('custo')`)).spent - 1.45) < 1e-9, 'O pedido recusado entrou na conta.')
+  fail(Math.abs((await js(`window.api.filmCost('custo')`)).spent - 1.85) < 1e-9, 'O pedido recusado entrou na conta.')
 
   // A internet cai no meio do pedido: ele pode ter sido cobrado, então conta. Tentar de novo o mesmo plano cabe no mesmo teto, com a mesma chave.
   s.refuse = false

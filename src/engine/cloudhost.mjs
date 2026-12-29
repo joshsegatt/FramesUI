@@ -21,10 +21,12 @@ const WAIT_MS = 5 * 60_000
 /** Vídeo anotado há mais tempo que isso, e que o OpenRouter diz não ter, sai da lista. Rede fora ou conta recusada nunca tira um. */
 const STALE_MS = 48 * 60 * 60_000
 const HOUR = 60 * 60_000
+/** Quanto tempo o OpenRouter reconhece a chave de não repetir, contado do primeiro envio. Depois disso, o mesmo pedido é outro vídeo pago. */
+const ONCE_MS = 24 * HOUR
 
 /**
  * @param {{ base: string, folder: string, seal: Seal | null, openPage: (url: string) => unknown, onChange: (s: CloudState) => void,
- *   onVideo: (bytes: Buffer, asked: Asked, cost: number | null, took: number) => void, onFail: (asked: Asked, why: string, cost: number | null) => void,
+ *   onVideo: (bytes: Buffer, asked: Asked, cost: number | null, took: number) => void, onFail: (asked: Asked, why: string, cost: number | null, note?: string) => void,
  *   fetcher?: typeof fetch, everyMs?: number }} o
  */
 export function createCloud(o) {
@@ -68,6 +70,8 @@ export function createCloud(o) {
   }
   /** @param {string} value */
   const keep = value => {
+    // A chave de não repetir só vale na conta que a mandou: noutra, o pedido em dúvida não tem mais como voltar sem outra cobrança.
+    if (value !== read()) saveDoubts(Object.fromEntries(Object.entries(readDoubts()).map(([sum, d]) => [sum, { ...d, at: 0 }])))
     key = value
     kept = false
     if (o.seal) {
@@ -111,7 +115,7 @@ export function createCloud(o) {
   /** @returns {Record<string, { once: string, at: number }>} */
   const readDoubts = () => {
     try {
-      return Object.fromEntries(Object.entries(JSON.parse(readFileSync(doubtFile, 'utf8'))).filter(([, d]) => typeof d?.once === 'string' && Date.now() - d.at < STALE_MS))
+      return Object.fromEntries(Object.entries(JSON.parse(readFileSync(doubtFile, 'utf8'))).filter(([, d]) => typeof d?.once === 'string'))
     } catch {
       return {}
     }
@@ -135,7 +139,7 @@ export function createCloud(o) {
           if (now.state === 'making') looks.set(job.id, { pct: now.pct, paused: null })
           else if (now.state === 'failed') {
             drop(job.id)
-            o.onFail(job.asked, now.why ? tr('The video failed at the provider: {0}', now.why) : tr('The video failed at the provider.'), now.cost ?? 0)
+            o.onFail(job.asked, now.why ? tr('The video failed at the provider: {0}', now.why) : tr('The video failed at the provider.'), now.cost, now.cost === null ? tr('OpenRouter did not say whether it was charged: check the activity of your account. In a film, it still counts toward the spending limit.') : '')
           } else {
             const bytes = await client().fetchVideo(now.file)
             // Sai da lista só depois de guardado no disco.
@@ -295,12 +299,17 @@ export function createCloud(o) {
       const sum = createHash('sha256').update(JSON.stringify(body)).digest('hex')
       if (images.has(run)) throw new Error(tr('Invalid request.'))
       const doubts = readDoubts()
-      const once = doubts[sum]?.once ?? randomUUID()
+      const before = doubts[sum]
+      if (before && Date.now() - before.at > ONCE_MS) {
+        settle(sum)
+        throw new Error(tr('This same video was already requested and the answer never came, so it may have been charged. Check the activity of your OpenRouter account. If it is not there, ask again.'))
+      }
+      const once = before?.once ?? randomUUID()
       hold?.take(once)
       images.set(run, { ctrl: new AbortController(), view: { id: run, name: asked.name, prompt: asked.prompt, kind: 'video', at: Date.now(), pct: null, paused: null, ...(asked.order ? { order: asked.order } : {}) } })
       changed()
       // Anotado antes de sair: se o app cair no meio, o mesmo pedido volta com a mesma chave.
-      saveDoubts({ ...doubts, [sum]: { once, at: Date.now() } })
+      saveDoubts({ ...doubts, [sum]: before ?? { once, at: Date.now() } })
       try {
         const job = await c.video(body, once)
         if (!videos.some(v => v.id === job.id)) videos.push({ ...job, at: Date.now(), asked })
@@ -309,12 +318,13 @@ export function createCloud(o) {
         watch()
         return job.id
       } catch (err) {
-        // Recusado de verdade: não há dúvida nenhuma.
+        // Recusado de verdade: não há dúvida nenhuma. A recusa de uma segunda tentativa não diz nada da primeira, que pode ter sido aceita.
         const { unsure, status } = /** @type {{ unsure?: boolean, status?: number }} */ (err ?? {})
-        if (!unsure && !(Number(status) >= 500)) {
+        if (!before && !unsure && status !== 409 && !(Number(status) >= 500)) {
           settle(sum)
           hold?.free(once)
         }
+        if (status === 409 || (before && status === 503)) throw Object.assign(new Error(tr('OpenRouter has not confirmed the first request yet. Wait a few minutes and ask for the same video again: it is not charged twice.')), { unsure: true, status })
         throw err
       } finally {
         images.delete(run)
