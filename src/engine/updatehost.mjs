@@ -43,11 +43,14 @@ export function updateHost({ readSettings, writeSettings, send, writeLog, action
 
   /** Só termina com a versão pronta para instalar; o erro vai a quem pediu. @param {string} version */
   async function download(version) {
+    if (!updater) return
     const going = back
     tell({ state: 'downloading', version, percent: 0, back: going })
+    updater.autoInstallOnAppQuit = !fake
     try {
-      await updater?.downloadUpdate()
+      await updater.downloadUpdate()
     } catch (err) {
+      updater.autoInstallOnAppQuit = false
       // Não fica preso em "Baixando": volta a avisar, e a pessoa pode tentar de novo.
       tell(going ? null : { state: 'available', version })
       throw err
@@ -69,7 +72,7 @@ export function updateHost({ readSettings, writeSettings, send, writeLog, action
     if (!app.isPackaged && !fake) return
     updater = (await import('electron-updater')).default.autoUpdater
     updater.autoDownload = false
-    updater.autoInstallOnAppQuit = !fake
+    updater.autoInstallOnAppQuit = false // só com a versão que a pessoa pediu (download)
     if (fake) {
       updater.forceDevUpdateConfig = true
       const file = path.join(app.getPath('userData'), 'test-update.yml')
@@ -112,6 +115,9 @@ export function updateHost({ readSettings, writeSettings, send, writeLog, action
   })
   action('frames:update-back', { name: 'update.back', description: 'Download the version before this one, to install it.', risk: 'system', ui: true, args: ['version'], input: obj({ version: str(20) }, ['version']) }, async ({ version }) => {
     if (!updater || !previous || version !== previous || update?.state === 'downloading') throw none()
+    // A nova que já estava pronta sai de cena antes da internet responder: nem o botão nem fechar o app a instalam.
+    tell({ state: 'downloading', version, percent: 0, back: true })
+    updater.autoInstallOnAppQuit = false
     feed(version)
     try {
       const found = await updater.checkForUpdates()
