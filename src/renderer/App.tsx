@@ -2433,7 +2433,7 @@ export function App() {
                     )}
                     {current.smaller && (
                       <p className="caption-smaller">
-                        {tr('The graphics card ran out of memory, so FramesUI tried again and it worked:')} {current.smaller.map(s => (s === 'draft' ? tr('in Draft size') : tr('with fewer images at a time'))).join(', ')}.
+                        {tr('The graphics card ran out of memory, so FramesUI tried again and it worked:')} {current.smaller.map(s => (s === 'draft' ? tr('in Draft size') : tr('with fewer images'))).join(', ')}.
                       </p>
                     )}
                     {current.best && (

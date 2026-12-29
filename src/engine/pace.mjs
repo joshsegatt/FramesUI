@@ -20,7 +20,7 @@ export function expectedSeconds(history, ask) {
   for (const e of history) {
     if (e.tool || !(e.seconds > 0) || paceKey(e.params) !== ask.key) continue
     const last = past.at(-1)
-    if (last && last.entry.at === e.at && last.entry.seed === e.seed) last.count++ // as imagens de um pedido só dividem o tempo
+    if (last && last.entry.at - e.at < 1000 && last.entry.seed === e.seed && last.entry.seconds === e.seconds) last.count++ // as imagens de um pedido só dividem o tempo
     else if (past.length < 30) past.push({ entry: e, count: 1 })
     else break
   }

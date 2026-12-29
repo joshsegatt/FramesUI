@@ -28,7 +28,7 @@
   "From your last results with this model, on this computer": "根据这台电脑上此模型最近的结果估算",
   "The graphics card ran out of memory, so FramesUI tried again and it worked:": "显卡内存不足，FramesUI 重新尝试并成功了：",
   "in Draft size": "使用草稿尺寸",
-  "with fewer images at a time": "减少每次的图片数量",
+  "with fewer images": "减少了图片数量",
   "Cancel": "取消",
   "Cancel all": "全部取消",
   "Cancel run {0}": "取消运行 {0}",

@@ -16,7 +16,8 @@ test('tempo: só com dois resultados parecidos, pelo meio deles, e do mesmo mode
 })
 
 test('tempo: acompanha o trabalho, e as imagens de um pedido só contam como um', () => {
-  const pair = [done(2, 8), done(2, 8, { file: 'b.png' }), done(1, 8), done(1, 8, { file: 'c.png' })]
+  // Cada imagem do pedido é anotada num instante quase igual, às vezes no milissegundo seguinte.
+  const pair = [done(9001, 8), done(9000, 8, { file: 'b.png', seed: 9001 }), done(1, 8), done(1, 8, { file: 'c.png' })]
   assert.equal(expectedSeconds(pair, { ...ask, count: 2 }), 8)
   assert.equal(expectedSeconds(pair, ask), 4)
   assert.equal(expectedSeconds([done(2, 10), done(1, 10)], { ...ask, count: 4 }), null, 'longe demais do que já foi feito')

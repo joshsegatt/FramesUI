@@ -28,7 +28,7 @@
   "From your last results with this model, on this computer": "Según tus últimos resultados con este modelo, en este equipo",
   "The graphics card ran out of memory, so FramesUI tried again and it worked:": "La tarjeta gráfica se quedó sin memoria. FramesUI lo intentó de nuevo y funcionó:",
   "in Draft size": "en tamaño Borrador",
-  "with fewer images at a time": "con menos imágenes a la vez",
+  "with fewer images": "con menos imágenes",
   "Cancel": "Cancelar",
   "Cancel all": "Cancelar todo",
   "Cancel run {0}": "Cancelar ejecución {0}",

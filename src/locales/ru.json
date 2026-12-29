@@ -28,7 +28,7 @@
   "From your last results with this model, on this computer": "По вашим последним результатам с этой моделью на этом компьютере",
   "The graphics card ran out of memory, so FramesUI tried again and it worked:": "Видеокарте не хватило памяти. FramesUI попробовал ещё раз, и получилось:",
   "in Draft size": "в размере черновика",
-  "with fewer images at a time": "меньше изображений за раз",
+  "with fewer images": "с меньшим числом изображений",
   "Cancel": "Отмена",
   "Cancel all": "Отменить всё",
   "Cancel run {0}": "Отменить запуск {0}",
