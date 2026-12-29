@@ -6,6 +6,7 @@ import { clipDue, continues, endKey, endOf, filmsHere, frameDue, frameOdd, frame
 import { overCap } from '../engine/cloudprice.mjs'
 import { hasMontage } from '../engine/montage.mjs'
 import { studioKind } from '../engine/studios.mjs'
+import { trimOf } from '../engine/trim.mjs'
 import { captionLayers } from './captions'
 import { clean, usd } from './cloudkit'
 import { confirmDelete } from './Confirm'
@@ -524,7 +525,11 @@ export function filmRunner(deps: FilmDeps) {
       const first = deps.history().find(x => x.file === d.clips[0])
       const captions = cut && d.plan.studio === 'drama' && d.cut?.captions !== false && first ? await captionLayers(d.plan, first.width, first.height, d.cut?.captionStyle) : []
       const made = cutOf(d, captions)
-      return window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c), studio: d.plan.studio ?? 'cinema', ...(d.song ? { song: d.song } : {}), ...(made ? { cut: made } : {}) })
+      const trims = d.clips.flatMap((_, shot) => {
+        const trim = trimOf(d, shot)
+        return trim ? [{ shot, from: trim[0], to: trim[1] }] : []
+      })
+      return window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c), ...(trims.length ? { trims } : {}), studio: d.plan.studio ?? 'cinema', ...(d.song ? { song: d.song } : {}), ...(made ? { cut: made } : {}) })
     })
     if (e) patch(d.id, x => ({ ...x, film: e.file, uncut: cut && e.cuts === undefined }))
     setMaking([mk(d.id, 'film')], false)

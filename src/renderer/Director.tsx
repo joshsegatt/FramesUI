@@ -43,10 +43,12 @@ import { FilmFiles } from './StudioExport'
 import { ProductChip, SongChip, StudioNeeds, type Product } from './StudioExtras'
 import { useFromTop } from './scroll'
 import { needsLine } from './needs'
+import { PartVideo, ShotTrim } from './ShotTrim'
+import { filmLength, shotLength, trimOf, withTrim } from '../engine/trim.mjs'
 import { shows } from '../engine/things.mjs'
 import { filmRunner, filmStep, heardShots, mk, newSeed, patch, setAt, setWork, shelf, subscribe, watchOrders, workNow, type Waits } from './film'
 import { PersonPhoto } from './PersonPhoto'
-import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
+import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, secs, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { Camera, FilmSet, Tempo, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmShot, FilmSong, ShotSize, Trait } from './frames.d.ts'
 import { confirmDelete } from './Confirm'
@@ -609,11 +611,10 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           ? { label: only ? trn(again, 'Redo {0} shot', 'Redo {0} shots') : tr('Film the shots'), run: () => void film.makeClips(doc.id), icon: <FilmSlateIcon size={16} weight="fill" /> }
           : { label: filmDone ? tr('Assemble again') : tr('Assemble the film'), run: () => void assemble(), icon: <FilmSlateIcon size={16} weight="fill" /> }
 
-  const media = (i: number, controls = false) => {
+  const media = (i: number) => {
     const clip = src(doc.clips[i])
     const pic = src(doc.frames[i])
-    if (clip && !controls) return <video key={clip} data-loop="" src={clip} poster={pic ?? undefined} muted loop playsInline preload="metadata" aria-label={tr('Shot {0}', num(i + 1))} />
-    if (clip) return <video src={clip} poster={pic ?? undefined} loop playsInline controls preload="metadata" aria-label={tr('Shot {0}', num(i + 1))} />
+    if (clip) return <PartVideo key={clip} trim={trimOf(doc, i)} data-loop="" src={clip} poster={pic ?? undefined} muted loop playsInline preload="metadata" aria-label={tr('Shot {0}', num(i + 1))} />
     if (pic) return <img src={pic} alt={tr('Shot {0}', num(i + 1))} />
     return <span className="desk-empty">{doing(`frame${i}`) || doing(`clip${i}`) || orders[i] ? tr('Making…') : continues(plan, i) ? tr('Starts where shot {0} ends', num(i)) : tr('No frame yet')}</span>
   }
@@ -711,7 +712,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                     <span className="desk-card-head">
                       <b>{num(i + 1)}</b>
                       <span>{tr(SIZE_NAMES[s.size])}</span>
-                      <span>{tr('{0} s', num(s.seconds))}</span>
+                      <span>{secs(shotLength(doc, i))}</span>
                       {doc.odd[i] && !review && <WarningIcon size={14} weight="fill" className="desk-warn" aria-label={tr('Check this shot: {0}', doc.odd[i]!)} />}
                       {review && <span className="desk-mark" data-mark={review}>{review === 'ok' ? <CheckIcon size={14} weight="bold" /> : review === 'no' ? <XIcon size={14} weight="bold" /> : <ClockCounterClockwiseIcon size={14} weight="bold" />}</span>}
                     </span>
@@ -739,16 +740,16 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
 
           <div className="desk-time" aria-label={tr('Timeline')}>
             <ol>
-              {plan.shots.map((s, i) => (
-                <li key={i} style={{ flexGrow: s.seconds }} data-join={continues(plan, i) || undefined}>
+              {plan.shots.map((_, i) => (
+                <li key={i} style={{ flexGrow: shotLength(doc, i) }} data-join={continues(plan, i) || undefined}>
                   <button
                     aria-pressed={shot?.i === i}
                     onClick={() => setPick({ kind: 'shot', i })}
-                    aria-label={`${tr('Shot {0}', num(i + 1))} · ${tr('{0} s', num(s.seconds))}`}
+                    aria-label={`${tr('Shot {0}', num(i + 1))} · ${secs(shotLength(doc, i))}`}
                     style={src(doc.frames[i]) ? { backgroundImage: `url("${src(doc.frames[i])}")` } : undefined}
                   >
                     <span>
-                      {num(i + 1)} · {tr('{0} s', num(s.seconds))}
+                      {num(i + 1)} · {secs(shotLength(doc, i))}
                     </span>
                   </button>
                 </li>
@@ -756,7 +757,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
             </ol>
             <button className="desk-total" aria-pressed={pick.kind === 'film'} onClick={() => setPick({ kind: 'film' })} title={tr('The film')}>
               <FilmSlateIcon size={15} />
-              {trn(plan.shots.length, '{0} shot', '{0} shots')} · {tr('{0} s', num(total))}
+              {trn(plan.shots.length, '{0} shot', '{0} shots')} · {secs(filmLength(doc))}
             </button>
           </div>
         </div>
@@ -764,7 +765,21 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         <aside className="desk-panel" aria-label={tr('Details')}>
           {shot ? (
             <>
-              <div className="desk-preview">{media(shot.i, true)}</div>
+              {src(doc.clips[shot.i]) ? (
+                <ShotTrim
+                  key={doc.clips[shot.i]}
+                  src={src(doc.clips[shot.i])!}
+                  poster={src(doc.frames[shot.i]) ?? undefined}
+                  label={tr('Shot {0}', num(shot.i + 1))}
+                  trim={trimOf(doc, shot.i)}
+                  onTrim={t => change(x => withTrim(x, shot.i, t))}
+                  joined={shot.s.after === 'continue' || continues(plan, shot.i)}
+                  follows={kind === 'clip'}
+                  disabled={busy}
+                />
+              ) : (
+                <div className="desk-preview">{media(shot.i)}</div>
+              )}
               <div className="desk-panel-head">
                 <h2>{tr('Shot {0}', num(shot.i + 1))}</h2>
                 <div className="desk-tools">
@@ -1162,7 +1177,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 <dd>{plan.look}</dd>
                 <dt>{tr('Length')}</dt>
                 <dd>
-                  {trn(plan.shots.length, '{0} shot', '{0} shots')} · {tr('{0} s', num(total))}
+                  {trn(plan.shots.length, '{0} shot', '{0} shots')} · {secs(filmLength(doc))}
                 </dd>
                 {doc.idea && (
                   <>
@@ -1187,7 +1202,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
             <video src={src(doc.film)!} controls playsInline preload="metadata" className="director-film" aria-label={plan.title} />
             <footer>
               <span>
-                {trn(plan.shots.length, '{0} shot', '{0} shots')} · {tr('{0} s', num(total))} · {doc.format === '9:16' ? tr('Vertical 9:16') : tr('Horizontal 16:9')}
+                {trn(plan.shots.length, '{0} shot', '{0} shots')} · {secs(filmLength(doc))} · {doc.format === '9:16' ? tr('Vertical 9:16') : tr('Horizontal 16:9')}
               </span>
               <button className="btn" onClick={() => premiere.current?.close()}>
                 {tr('Close')}

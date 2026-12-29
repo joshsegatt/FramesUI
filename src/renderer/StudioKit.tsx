@@ -55,6 +55,8 @@ const lookImgs = files(import.meta.glob('./assets/studio/look-*.jpg', { eager: t
 const sizeImgs = files(import.meta.glob('./assets/studio/size-*.jpg', { eager: true, import: 'default' }), 'size-', '.jpg')
 const cameraClips = files(import.meta.glob('./assets/studio/camera-*.mp4', { eager: true, import: 'default' }), 'camera-', '.mp4')
 const cameraPosters = files(import.meta.glob('./assets/studio/camera-*.jpg', { eager: true, import: 'default' }), 'camera-', '.jpg')
+/** Uma duração na tela: com uma casa só quando não é redonda. */
+export const secs = (n: number) => tr('{0} s', num(n, Math.round(n * 10) % 10 ? 1 : 0))
 export const lookArt = (k: string): string | undefined => lookImgs[k]
 export const sizeArt = (k: string): string | undefined => sizeImgs[k]
 export const cameraArt = (k: string): { clip?: string; poster?: string } => ({ clip: cameraClips[k], poster: cameraPosters[k] })

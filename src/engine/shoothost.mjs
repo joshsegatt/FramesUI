@@ -23,6 +23,7 @@ import { MUSIC_TEMPLATE, musicPrompt } from './music.mjs'
 import { simulatedCard } from './run.mjs'
 import { wavBytes } from './soundmix.mjs'
 import { SPEAK_TEMPLATE, speakPrompt } from './speak.mjs'
+import { fitTrim, onWhole, trimFacts } from './trim.mjs'
 import { lineSeconds, songAt, STUDIO_KINDS, studioKind, studioOf } from './studios.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from './video.mjs'
 
@@ -372,16 +373,16 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
 
   /**
    * O filme montado com os cortes do studio (montage.mjs).
-   * @param {any} input a entrada de director.film @param {Entry[]} clips @param {string | undefined} audio a trilha, como o LoadAudio lê
+   * @param {any} input a entrada de director.film @param {Entry[]} clips @param {(import('./trim.mjs').Trim | null)[]} trims @param {string | undefined} audio a trilha, como o LoadAudio lê
    * @param {CreateJob['run']} run @param {AbortSignal} signal
    */
-  async function editFilm(input, clips, audio, run, signal) {
+  async function editFilm(input, clips, trims, audio, run, signal) {
     const plan = await filmPlan({ ...input.cut.plan, studio: input.studio }, null)
     if (plan.shots.length !== clips.length) throw new Error(tr('Invalid request.'))
     const files = clips.map(e => e.file)
     const measured = await measureShots(files, run)
     // Golpe filmado na câmera do Anime: o quadro do contato se sabe, não se adivinha pelo movimento.
-    const facts = measured.map((f, i) => (Number.isInteger(clips[i].contact) && Number(clips[i].contact) < f.frames - 1 ? { ...f, contact: Number(clips[i].contact) } : f))
+    const facts = measured.map((f, i) => trimFacts(Number.isInteger(clips[i].contact) && Number(clips[i].contact) < f.frames - 1 ? { ...f, contact: Number(clips[i].contact) } : f, trims[i]))
     /** @type {{ shot: number, text: string, png: Uint8Array, words?: Uint8Array[] }[]} */
     const captions = input.cut.captions ?? []
     const byWord = captions.length > 0 && captions.every(c => c.words)
@@ -390,13 +391,13 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
     const texts = captions.length ? captions : captionsOf(plan)
     const wanted = Math.max(0, Number(input.song?.start) || 0)
     const whole = Number(input.song?.length) || 0
-    const edit = cutFilm(plan, facts, {
+    const edit = onWhole(cutFilm(plan, facts, {
       calm: !!input.cut.calm,
       captions: texts,
       seed: seedOfShots(files),
       // O começo recua até a música dar para o filme inteiro, como na montagem simples.
       music: audio ? seconds => (whole ? Math.min(wanted, Math.max(0, whole - seconds)) : wanted) : null,
-    })
+    }), trims)
     const said = captionTimes(edit, texts)
     if (!captions.length) edit.captions = []
     if (byWord) edit.captions.push(...wordCaptions(edit, texts))
@@ -439,31 +440,35 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
     'frames:director-film',
     {
       name: 'director.film',
-      description: 'Make one video out of the shots of a film, in order, with an optional song as the soundtrack. cut: edit it (Anime and Short drama) or make its sound (Cinema); without it, the shots are joined as they are.',
+      description: 'Make one video out of the shots of a film, in order, with an optional song as the soundtrack. trims: the part of a shot that stays, in seconds of its video. cut: edit it (Anime and Short drama) or make its sound (Cinema); without it, the shots are joined as they are.',
       risk: 'create',
       ui: true,
       args: ['...'],
-      input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, cut: obj({ plan: anyObject, calm: bool, sound: oneOf(['best', 'fast', 'simple']), music: bool, take: int(0, 9999), captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes, words: list(bytes, 40) }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
+      input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), trims: list(obj({ shot: int(0, MAX_SHOTS - 1), from: num(0), to: num(0) }, ['shot', 'from', 'to']), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, cut: obj({ plan: anyObject, calm: bool, sound: oneOf(['best', 'fast', 'simple']), music: bool, take: int(0, 9999), captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes, words: list(bytes, 40) }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
     },
     async (input, { job: { run, signal } }) => {
       const clips = (Array.isArray(input?.clips) ? input.clips : []).map((/** @type {unknown} */ f) => filmEntry(f, 'video'))
       if (clips.length < 2) throw new Error(tr('Invalid request.'))
       const kind = studioKind(input?.studio)
-      const length = clips.reduce((/** @type {number} */ s, /** @type {Entry} */ e) => s + (Number(e.duration) || 0), 0)
+      // Planos da nuvem vêm noutro tamanho, e com som onde os do PC são mudos: o cabeçalho de cada arquivo diz, e só o que difere é refeito.
+      const facts = clips.map((/** @type {Entry} */ e, /** @type {number} */ i) => {
+        const head = mp4Info(readFileSync(outputFile(e.file)))
+        const seconds = head?.seconds || Number(e.duration) || 0
+        const asked = input.trims?.find((/** @type {{ shot: number }} */ t) => t.shot === i)
+        const trim = asked ? fitTrim([asked.from, asked.to], seconds) : null
+        return { file: e.file, width: head?.width ?? e.width, height: head?.height ?? e.height, duration: trim ? trim[1] - trim[0] : seconds, audio: !!head?.audio, cloud: e.tool === 'cloud', trim }
+      })
+      const trims = facts.map((/** @type {{ trim: import('./trim.mjs').Trim | null }} */ f) => f.trim)
+      const length = clips.reduce((/** @type {number} */ s, /** @type {Entry} */ e, /** @type {number} */ i) => s + (trims[i] ? facts[i].duration : Number(e.duration) || 0), 0)
       // O filme pode ter crescido depois da escolha: o começo recua até a música dar para ele inteiro. No Clipe não: cada boca já foi
       // feita com o trecho dela, contado do começo escolhido.
       const latest = kind !== 'clip' && Number(input?.song?.length) > 0 ? Math.max(0, Number(input.song.length) - length) : Infinity
       const song = input?.song ? { audio: soundSource(input.song), start: Math.min(latest, Math.max(0, Number(input.song.start) || 0)), seconds: length, voices: kind === 'drama' } : undefined
-      // Planos da nuvem vêm noutro tamanho, e com som onde os do PC são mudos: o cabeçalho de cada arquivo diz, e só o que difere é refeito.
-      const facts = clips.map((/** @type {Entry} */ e) => {
-        const head = mp4Info(readFileSync(outputFile(e.file)))
-        return { file: e.file, width: head?.width ?? e.width, height: head?.height ?? e.height, duration: head?.seconds || Number(e.duration) || 0, audio: !!head?.audio, cloud: e.tool === 'cloud' }
-      })
       // A montagem (montage.mjs): o motor mede os planos, o app decide os cortes e o motor monta. Motor sem os nós (o ComfyUI de reserva,
       // um Frames Engine antigo): os planos são juntados, e a entrada sem `cuts` diz isso à tela.
       if (input?.cut && hasMontage(kind)) {
         await boot()
-        if (canEdit(await framesNodesNow())) return await editFilm(input, clips, song?.audio, run, signal)
+        if (canEdit(await framesNodesNow())) return await editFilm(input, clips, trims, song?.audio, run, signal)
       }
       // Um filme começado com uma câmera e terminado com outra também tem tamanhos diferentes.
       const mixed = facts.some((/** @type {{ cloud: boolean, width: number, height: number }} */ f) => f.cloud || f.width !== facts[0].width || f.height !== facts[0].height)
@@ -475,12 +480,12 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
         const plan = await filmPlan({ ...input.cut.plan, studio: kind }, null)
         if (plan.shots.length !== clips.length) throw new Error(tr('Invalid request.'))
         const files = clips.map((/** @type {Entry} */ e) => e.file)
-        const edit = wholeEdit(await measureShots(files, run), seedOfShots(files))
+        const edit = onWhole(wholeEdit((await measureShots(files, run)).map((f, i) => trimFacts(f, trims[i])), seedOfShots(files)), trims)
         sound = await soundOf({ plan, edit, files, way, take: Number(input.cut.take) || 0, music: input.cut.music !== false, song: song?.audio, songFrom: song?.start ?? 0 }, run)
         if (signal.aborted) throw new Error(tr('Generation canceled.'))
       }
       const track = sound && trackFile(sound.pcm)
-      const { outputs, seconds: joining } = await run(joinPrompt(mixed ? fitClips(facts) : facts.map((/** @type {{ file: string }} */ f) => f.file), sound && track ? { audio: track, start: 0, seconds: sound.pcm.channels[0].length / sound.pcm.rate, voices: false } : song), sound ? { part: [sound.runs, sound.runs + 1] } : {}).finally(() => track && rmSync(path.join(inputDir, track), { force: true }))
+      const { outputs, seconds: joining } = await run(joinPrompt(mixed ? fitClips(facts) : facts.map((/** @type {{ file: string, trim: import('./trim.mjs').Trim | null }} */ f) => (f.trim ? { file: f.file, trim: f.trim } : f.file)), sound && track ? { audio: track, start: 0, seconds: sound.pcm.channels[0].length / sound.pcm.rate, voices: false } : song), sound ? { part: [sound.runs, sound.runs + 1] } : {}).finally(() => track && rmSync(path.join(inputDir, track), { force: true }))
       const seconds = joining + (sound?.seconds ?? 0)
       const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
       if (!video) throw new Error(tr('The engine finished without returning the video.'))

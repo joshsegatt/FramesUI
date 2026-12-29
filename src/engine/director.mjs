@@ -1460,8 +1460,8 @@ export const lastFramePrompt = file => ({
 
 /**
  * O que cada plano precisa para a montagem: o tamanho do filme é o do primeiro plano feito no PC (ou o do primeiro plano), e com som em
- * só parte dos planos os outros ganham silêncio. O tamanho que não se sabe (0) não é mexido.
- * @param {{ file: string, width: number, height: number, duration?: number, audio: boolean, cloud?: boolean }[]} clips @returns {{ file: string, fit?: { width: number, height: number }, silent?: number }[]}
+ * só parte dos planos os outros ganham silêncio. O tamanho que não se sabe (0) não é mexido. duration: a do pedaço que fica (trim).
+ * @param {{ file: string, width: number, height: number, duration?: number, audio: boolean, cloud?: boolean, trim?: [number, number] | null }[]} clips @returns {{ file: string, fit?: { width: number, height: number }, silent?: number, trim?: [number, number] }[]}
  */
 export function fitClips(clips) {
   const base = clips.find(c => !c.cloud && c.width) ?? clips.find(c => c.width)
@@ -1470,6 +1470,7 @@ export function fitClips(clips) {
     file: c.file,
     ...(base && c.width && (c.width !== base.width || c.height !== base.height) ? { fit: { width: base.width, height: base.height } } : {}),
     ...(some && !c.audio ? { silent: Number(c.duration) || 1 } : {}),
+    ...(c.trim ? { trim: c.trim } : {}),
   }))
 }
 
@@ -1479,8 +1480,8 @@ const UNDER_VOICES = -16
  * O filme: os planos juntos, na ordem, sem recodificar a imagem (ConcatenateVideo, nó do motor). song: a trilha, cortada no tamanho do
  * filme; em filme com fala, ela toca baixa por baixo das vozes de cada plano.
  * Plano da nuvem pode vir noutro tamanho ou com som num filme mudo: quando os planos não batem (fits), o que difere é acertado antes.
- * @param {(string | { file: string, fit?: { width: number, height: number, fps?: number } | null, silent?: number })[]} shots vídeos na pasta de resultados; fit: ajusta ao
- *   tamanho do filme; silent: não tem som, e ganha esses segundos de silêncio (os outros têm)
+ * @param {(string | { file: string, fit?: { width: number, height: number, fps?: number } | null, silent?: number, trim?: [number, number] })[]} shots vídeos na pasta de resultados; fit: ajusta ao
+ *   tamanho do filme; silent: não tem som, e ganha esses segundos de silêncio (os outros têm); trim: só esse pedaço, em segundos
  * @param {{ audio: string, start: number, seconds: number, voices?: boolean }} [song] audio: o nome como o LoadAudio lê
  * @returns {Prompt}
  */
@@ -1494,11 +1495,13 @@ export function joinPrompt(shots, song) {
   const videos = {}
   files.forEach((f, i) => {
     graph[`shot${i}`] = { class_type: 'LoadVideo', inputs: { file: `${f} [output]` } }
-    videos[`videos.video${i}`] = [`shot${i}`, 0]
-    const { fit, silent } = list[i]
+    const { fit, silent, trim } = list[i]
+    if (trim) graph[`cut${i}`] = { class_type: 'Video Slice', inputs: { video: [`shot${i}`, 0], start_time: trim[0], duration: trim[1] - trim[0], strict_duration: false } }
+    const shot = [`${trim ? 'cut' : 'shot'}${i}`, 0]
+    videos[`videos.video${i}`] = shot
     if (silent) graph[`quiet${i}`] = { class_type: 'EmptyAudio', inputs: { duration: silent, sample_rate: 48000, channels: 2 } }
     if (!fit && !silent) return
-    graph[`parts${i}`] = { class_type: 'GetVideoComponents', inputs: { video: [`shot${i}`, 0] } }
+    graph[`parts${i}`] = { class_type: 'GetVideoComponents', inputs: { video: shot } }
     if (fit) graph[`sized${i}`] = { class_type: 'ImageScale', inputs: { image: [`parts${i}`, 0], upscale_method: 'lanczos', width: fit.width, height: fit.height, crop: 'center' } }
     // codec: recodificado na hora, para os quadros soltos não ficarem todos na memória até o fim.
     graph[`made${i}`] = { class_type: 'CreateVideo', inputs: { images: [fit ? `sized${i}` : `parts${i}`, 0], fps: [`parts${i}`, 2], audio: silent ? [`quiet${i}`, 0] : [`parts${i}`, 1], codec: 'auto' } }
@@ -1511,13 +1514,19 @@ export function joinPrompt(shots, song) {
     graph.songCut = { class_type: 'TrimAudioDuration', inputs: { audio: ['song', 0], start_index: song.start, duration: song.seconds } }
     track = ['songCut', 0]
     if (song.voices) {
+      /** @type {(string | number)[]} */
+      let before = []
       files.forEach((f, i) => {
-        const quiet = list[i].silent
-        graph[`voice${i}`] = quiet ? { class_type: 'EmptyAudio', inputs: { duration: quiet, sample_rate: 48000, channels: 2 } } : { class_type: 'LoadAudio', inputs: { audio: `${f} [output]` } }
-        if (i) graph[`voices${i}`] = { class_type: 'AudioConcat', inputs: { audio1: [i > 1 ? `voices${i - 1}` : 'voice0', 0], audio2: [`voice${i}`, 0], direction: 'after' } }
+        const { silent, trim } = list[i]
+        graph[`voice${i}`] = silent ? { class_type: 'EmptyAudio', inputs: { duration: silent, sample_rate: 48000, channels: 2 } } : { class_type: 'LoadAudio', inputs: { audio: `${f} [output]` } }
+        const cut = trim && !silent
+        if (cut) graph[`said${i}`] = { class_type: 'TrimAudioDuration', inputs: { audio: [`voice${i}`, 0], start_index: trim[0], duration: trim[1] - trim[0] } }
+        const voice = [`${cut ? 'said' : 'voice'}${i}`, 0]
+        if (i) graph[`voices${i}`] = { class_type: 'AudioConcat', inputs: { audio1: before, audio2: voice, direction: 'after' } }
+        before = i ? [`voices${i}`, 0] : voice
       })
       graph.songLow = { class_type: 'AudioAdjustVolume', inputs: { audio: track, volume: UNDER_VOICES } }
-      graph.mix = { class_type: 'AudioMerge', inputs: { audio1: [`voices${files.length - 1}`, 0], audio2: ['songLow', 0], merge_method: 'add' } }
+      graph.mix = { class_type: 'AudioMerge', inputs: { audio1: before, audio2: ['songLow', 0], merge_method: 'add' } }
       track = ['mix', 0]
     }
   }

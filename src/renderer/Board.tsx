@@ -8,11 +8,12 @@ import '@xyflow/react/dist/base.css'
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { continues, versionsOf } from '../engine/director.mjs'
 import { hasMontage } from '../engine/montage.mjs'
+import { filmLength, shotLength } from '../engine/trim.mjs'
 import { num, tr, trn } from '../i18n.mjs'
 import { layout } from './boardlayout.mjs'
 import type { FilmDoc } from './frames.d.ts'
 import { needsLine } from './needs'
-import { SIZE_NAMES } from './StudioKit'
+import { secs, SIZE_NAMES } from './StudioKit'
 import './board.css'
 
 type Box = { x: number; y: number; w: number; h: number }
@@ -64,13 +65,13 @@ function useLit(id: PieceId) {
 const Title = memo(function Title() {
   const { doc } = useContext(Ctx)
   const lit = useLit('title')
-  const total = doc.plan.shots.reduce((s, x) => s + x.seconds, 0)
+  const total = filmLength(doc)
   return (
     <div className="board-title" data-dim={!lit || undefined}>
       <h2 data-long={doc.plan.title.length > 22 || undefined}>{doc.plan.title}</h2>
       <p>{doc.plan.logline}</p>
       <small>
-        {[trn(doc.plan.shots.length, '{0} shot', '{0} shots'), tr('{0} s', num(total)), doc.format === '9:16' ? tr('Vertical 9:16') : tr('Horizontal 16:9')].join(' · ')}
+        {[trn(doc.plan.shots.length, '{0} shot', '{0} shots'), secs(total), doc.format === '9:16' ? tr('Vertical 9:16') : tr('Horizontal 16:9')].join(' · ')}
       </small>
     </div>
   )
@@ -309,7 +310,7 @@ function Stage({ doc, making, src, selected, onSelect, onVersion, onRedo, canRed
   }
   // Outro filme, ou nenhum: a marca do tempo volta ao começo.
   useEffect(() => setAt(0), [doc.film])
-  const total = doc.plan.shots.reduce((s, x) => s + x.seconds, 0)
+  const total = filmLength(doc)
   // Antes de filmar, o storyboard toca com o tempo de cada plano. Só onde os planos são só juntados: Anime e Drama são cortados na
   // montagem, e o ritmo mostrado seria outro.
   const canRough = !doc.film && !canAssemble && !making.size && !hasMontage(doc.plan.studio) && doc.plan.shots.every((_, i) => doc.frames[i] || continues(doc.plan, i))
@@ -426,7 +427,7 @@ function Stage({ doc, making, src, selected, onSelect, onVersion, onRedo, canRed
 
   const long = film.current?.duration || total
   let end = 0
-  const shown = canRough && (playing || at > 0) && at < total ? doc.plan.shots.findIndex(s => (end += s.seconds) > at) : null
+  const shown = canRough && (playing || at > 0) && at < total ? doc.plan.shots.findIndex((_, i) => (end += shotLength(doc, i)) > at) : null
   const shared = useMemo<Shared>(() => ({ doc, making, src, focus, selected, pick, near, setNear, onVersion, onRedo, canRedo, canAssemble, canRough, shown, playing, toggle, video }), [doc, making, src, focus, selected, pick, near, onVersion, onRedo, canRedo, canAssemble, canRough, shown, playing, toggle, video])
   const share = Math.min(1, at / long)
   let passed = 0
@@ -486,20 +487,21 @@ function Stage({ doc, making, src, selected, onSelect, onVersion, onRedo, canRed
             {playing ? <PauseIcon size={18} weight="fill" /> : <PlayIcon size={18} weight="fill" />}
           </button>
           <div className="board-strip" style={{ '--at': share } as CSSProperties} data-playing={(playing || at > 0) || undefined}>
-            {doc.plan.shots.map((s, i) => {
+            {doc.plan.shots.map((_, i) => {
               const from = passed / total
-              passed += s.seconds
+              const seconds = shotLength(doc, i)
+              passed += seconds
               const pic = doc.frames[i]
               return (
                 <button
                   key={i}
                   type="button"
-                  style={{ flexGrow: s.seconds, backgroundImage: pic ? `url("${src(pic)}")` : undefined }}
+                  style={{ flexGrow: seconds, backgroundImage: pic ? `url("${src(pic)}")` : undefined }}
                   data-ready={!!doc.clips[i] || undefined}
                   data-busy={making.has(`clip${i}`) || undefined}
                   data-on={selected === `shot${i}` || (playing && share >= from && share < passed / total) || undefined}
                   onClick={() => (pick(`shot${i}`), setNear(true))}
-                  aria-label={`${tr('Shot {0}', num(i + 1))}, ${tr('{0} s', num(s.seconds))}`}
+                  aria-label={`${tr('Shot {0}', num(i + 1))}, ${secs(seconds)}`}
                 >
                   {!pic && num(i + 1)}
                 </button>

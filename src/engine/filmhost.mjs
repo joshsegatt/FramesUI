@@ -13,6 +13,7 @@ import { clipDue, continues, directorPrompt, directorSystem, FILM_FORMATS, filmR
 import { CHAT_STUDIOS } from './filmchat.mjs'
 import { writeWhole } from './history.mjs'
 import { isFight } from './studios.mjs'
+import { filmLength } from './trim.mjs'
 
 /** @type {Record<string, string>} */
 const CHECKS = { bad: 'failed', unseen: 'not checked' }
@@ -42,7 +43,7 @@ export function filmState(doc, has) {
     title: doc.plan.title,
     studio: doc.plan.studio ?? 'cinema',
     format: doc.format,
-    seconds: doc.plan.shots.reduce((/** @type {number} */ n, /** @type {{ seconds: number }} */ s) => n + s.seconds, 0),
+    seconds: filmLength(doc),
     // Montado, mas com plano recusado ou de uma folha de antes: ainda há o que fazer.
     next: at.film && !doc.clips.some((/** @type {unknown} */ _, /** @type {number} */ i) => clipDue(doc, i)) ? 'done' : STAGES[at.step],
     film: file(doc.film),
