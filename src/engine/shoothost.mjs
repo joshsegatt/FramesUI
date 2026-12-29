@@ -450,14 +450,14 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
       const clips = (Array.isArray(input?.clips) ? input.clips : []).map((/** @type {unknown} */ f) => filmEntry(f, 'video'))
       if (clips.length < 2) throw new Error(tr('Invalid request.'))
       const kind = studioKind(input?.studio)
-      // Planos da nuvem vêm noutro tamanho, e com som onde os do PC são mudos: o cabeçalho de cada arquivo diz, e só o que difere é refeito.
+      // Planos da nuvem e vídeos da pessoa vêm noutro tamanho, e com som onde os do PC são mudos: o cabeçalho de cada arquivo diz, e só o que difere é refeito.
       const facts = clips.map((/** @type {Entry} */ e, /** @type {number} */ i) => {
         const head = mp4Info(readFileSync(outputFile(e.file)))
         const seconds = head?.seconds || Number(e.duration) || 0
         const asked = input.trims?.find((/** @type {{ shot: number }} */ t) => t.shot === i)
         // O som pode ir além da imagem: o corte é contado nela, senão sobraria um pedaço sem nenhum quadro.
         const trim = asked ? fitTrim([asked.from, asked.to], head?.picture || seconds) : null
-        return { file: e.file, width: head?.width ?? e.width, height: head?.height ?? e.height, duration: trim ? trim[1] - trim[0] : seconds, audio: !!head?.audio, cloud: e.tool === 'cloud', trim }
+        return { file: e.file, width: head?.width ?? e.width, height: head?.height ?? e.height, duration: trim ? trim[1] - trim[0] : seconds, audio: !!head?.audio, cloud: e.tool === 'cloud' || e.tool === 'photo', trim }
       })
       const trims = facts.map((/** @type {{ trim: import('./trim.mjs').Trim | null }} */ f) => f.trim)
       const length = clips.reduce((/** @type {number} */ s, /** @type {Entry} */ e, /** @type {number} */ i) => s + (trims[i] ? facts[i].duration : Number(e.duration) || 0), 0)

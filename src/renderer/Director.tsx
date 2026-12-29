@@ -47,6 +47,7 @@ import { PartVideo, ShotTrim } from './ShotTrim'
 import { filmLength, shotLength, trimOf, withTrim } from '../engine/trim.mjs'
 import { shows } from '../engine/things.mjs'
 import { filmRunner, filmStep, heardShots, mk, newSeed, patch, setAt, setWork, shelf, subscribe, watchOrders, workNow, type Waits } from './film'
+import { OwnMedia } from './OwnMedia'
 import { PersonPhoto } from './PersonPhoto'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, secs, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { msg, num, tr, trn } from '../i18n.mjs'
@@ -817,6 +818,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
               )}
               {shot.s.beat && <p className="desk-panel-beat">{shot.s.beat}</p>}
               <Review key={shot.i} doc={doc} i={shot.i} history={history} src={src} change={change} busy={busy} />
+              {!orders[shot.i] && <OwnMedia key={`own${doc.id}${shot.i}`} doc={doc} i={shot.i} busy={busy} change={change} use={pick => film.useOwn(doc.id, shot.i, pick)} onError={setError} />}
               {doc.odd[shot.i] && (
                 <p className="director-odd">
                   <WarningIcon size={14} weight="fill" />

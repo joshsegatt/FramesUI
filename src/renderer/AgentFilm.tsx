@@ -6,6 +6,7 @@
 import { ArrowClockwiseIcon, CheckIcon, FilmSlateIcon, PencilSimpleIcon, SparkleIcon, StopIcon, WarningIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, filmRoof, graveShots, pickVersion, refilm, verdictOf, versionsOf } from '../engine/director.mjs'
+import { isOwn } from '../engine/own.mjs'
 import { filmLength } from '../engine/trim.mjs'
 import { changedIdea, changesSet, filmIdea, stageFor, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
 import { num, tr, trn } from '../i18n.mjs'
@@ -211,6 +212,8 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
     if (!before) return patch(turn, { state: 'error', error: tr('This film was deleted.') })
     const { plan } = before
     const who = piece.kind === 'film' ? '' : piece.kind === 'shot' ? tr('shot {0}', num(piece.shot + 1)) : (plan[piece.kind].find(m => m.id === piece.id)?.name ?? '')
+    // O vídeo da pessoa é o plano: mudar o texto não mudaria nada na tela.
+    if (words && piece.kind === 'shot' && isOwn(before, before.clips[piece.shot])) return rest(tr('This shot is your own video, and no model changes it. To have it made, take the video out of the shot in the Studio.'))
     let said = ''
     let to: Awaited<ReturnType<typeof window.api.directorChange>> | null = null
     if (words) {

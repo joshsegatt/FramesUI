@@ -77,6 +77,8 @@ contextBridge.exposeInMainWorld('api', {
   directorChange: call('frames:director-change'),
   directorSense: call('frames:director-sense'),
   directorPerson: call('frames:director-person'),
+  directorOwnPhoto: call('frames:director-own-photo'),
+  directorOwnVideo: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:director-own-video', run, input),
   directorCheck: call('frames:director-check'),
   directorClip: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:director-clip', run, input),
   directorFilm: (/** @type {string} */ run, /** @type {unknown} */ input) => ipcRenderer.invoke('frames:director-film', run, input),

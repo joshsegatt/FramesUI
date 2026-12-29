@@ -1,8 +1,8 @@
 // @ts-check
 // Prova da mesa do Studio no app real, sem placa: motor de mentira (fake-home.mjs). Cortar um plano pelas duas pontas, com o mouse e com o
 // teclado: o vídeo toca só o pedaço, a linha do tempo e o total acompanham, o corte volta ao reabrir, e o que vai ao motor é o pedaço, nos
-// planos juntados (Cinema) e na montagem (Drama). Uso: npm run verify:desk.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+// planos juntados (Cinema) e na montagem (Drama). E pôr um vídeo e uma foto da pessoa no lugar de planos. Uso: npm run verify:desk.
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
@@ -38,6 +38,8 @@ for (const [id, doc] of Object.entries(FILMS)) {
   })
 }
 writeFileSync(historyFile, JSON.stringify(history))
+// A cópia que uma abertura fechada no meio deixou.
+writeFileSync(path.join(data, 'input', 'frames_meu_video_velho.mp4'), 'x')
 Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
 
 /** O que o app pediu ao motor desde a última vez. @returns {Record<string, { class_type: string, inputs: any }>[]} */
@@ -142,6 +144,54 @@ try {
   await sleep(200)
   fail((await ends())[0] === 0 && !node(await assemble(), 'Video Slice').length, 'O plano inteiro ainda saiu cortado.')
 
+  // Um vídeo e uma foto da pessoa no lugar de planos: nada entra sem a autorização, e o que é dela fica quando o texto muda.
+  const give = async (/** @type {string} */ file) => {
+    await js(`document.querySelector('[data-own]').scrollIntoView({ block: 'center' })`)
+    const { root } = await app.cdp('DOM.getDocument')
+    const { nodeId } = await app.cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-own] input[type=file]' })
+    await app.cdp('DOM.setFileInputFiles', { nodeId, files: [path.resolve(file)] })
+    await waitFor('arquivo escolhido', `!!document.querySelector('[data-own] [data-consent]')`, 10)
+  }
+  const saved = () => json(path.join(data, 'films', 'cinema.json'))
+  const useIt = async () => {
+    fail(await js(`document.querySelector('[data-own] .primary').disabled`), 'Dá para usar sem a autorização.')
+    await click('[data-own] [data-consent] input')
+    await sleep(200)
+    await click('[data-own] .primary')
+    await waitFor('no plano', `!document.querySelector('[data-own] [data-consent]') || !!document.querySelector('.director .error')`, 60)
+    const error = await js(`document.querySelector('.director .error')?.innerText ?? ''`)
+    fail(!error, `O arquivo não entrou: ${error}`)
+    await sleep(900)
+  }
+  const refused = await js(`window.api.directorOwnPhoto({ name: 'x', image: new Uint8Array(50), consent: false }).then(() => '', e => e.message)`)
+  fail(/autoriz/.test(refused), `Sem autorização, o processo principal respondeu: ${refused}`)
+  await pick(2)
+  await give('src/renderer/assets/studio/camera-static.mp4')
+  await waitFor('prévia', `document.querySelector('.desk-own-view video').readyState > 0`, 10)
+  await app.shot('222-meu-video')
+  asked()
+  await useIt()
+  const sent = asked()
+  fail(node(sent, 'Video Slice').length && node(sent, 'ConcatenateVideo').length === 1 && node(sent, 'ImageFromBatch').length === 1, `O vídeo da pessoa no motor: ${JSON.stringify(sent)}`)
+  const mine2 = saved()
+  fail(mine2.own?.[mine2.clips[2]] > 0 && mine2.own[mine2.frames[2]] === 0 && !mine2.film, `O filme guardado: ${JSON.stringify([mine2.own, mine2.clips])}`)
+  fail(!readdirSync(path.join(data, 'input')).some(f => f.startsWith('frames_meu_video_')), 'A cópia do vídeo ficou na pasta de entrada.')
+  await js(`(e => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(e, 'She turns away.'); e.dispatchEvent(new Event('input', { bubbles: true })) })(document.querySelector('.desk-panel textarea'))`)
+  await sleep(900)
+  fail(saved().clips[2] === mine2.clips[2], 'Mudar o texto tirou o vídeo da pessoa.')
+  await app.shot('223-meu-plano')
+  await assemble()
+  await pick(1)
+  await give(path.join(data, 'output', pic))
+  await waitFor('foto', `document.querySelector('.desk-own-view img').naturalWidth > 0`, 10)
+  await app.shot('224-minha-foto')
+  await useIt()
+  const photo = saved()
+  fail(/^Frames_photo_/.test(photo.frames[1]) && !photo.clips[1] && photo.clips[2] === mine2.clips[2], `A foto no plano: ${JSON.stringify([photo.frames, photo.clips])}`)
+  await js(`[...document.querySelectorAll('[data-own] button')].at(-1).click()`)
+  await sleep(900)
+  fail(!saved().frames[1], 'Tirar não tirou a foto.')
+
   // No Drama quem corta é a montagem: ela só usa o pedaço.
   await desk('drama')
   await pick(1)
@@ -160,6 +210,12 @@ try {
     const hits = await js(SCAN)
     fail(!hits.length, `${lang}: ${hits.join(' | ')}`)
     if (['ru', 'de', 'ja'].includes(lang)) await app.shot(`221-corte-${lang}`)
+    await give('src/renderer/assets/studio/camera-static.mp4')
+    await js(`document.querySelector('[data-own]').scrollIntoView({ block: 'center' })`)
+    await js(SETTLE)
+    const own = await js(SCAN)
+    fail(!own.length, `${lang}, meu vídeo: ${own.join(' | ')}`)
+    if (['ru', 'de', 'ja'].includes(lang)) await app.shot(`225-meu-video-${lang}`)
     await app.cdp('Emulation.clearDeviceMetricsOverride')
   }
   console.log('verify:desk: ok')

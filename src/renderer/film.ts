@@ -2,14 +2,16 @@
 // o Cue (AgentFilm.tsx) chamam as mesmas funções sobre o mesmo documento, então um filme começado num lugar continua no outro.
 import { msg, num, tr } from '../i18n.mjs'
 import { CAMERA_DOWNLOAD } from '../engine/camera.mjs'
-import { clipDue, continues, endKey, endOf, filmsHere, frameDue, frameOdd, frameWaits, keepVersion, settleOrders, shotCost, shotPictures, strayedBefore, TAKE_TRIES, takesOf, verdictOf, withEnd, withSheet, withTake, withUnseen } from '../engine/director.mjs'
+import { clipDue, continues, endKey, endOf, filmsHere, frameDue, frameOdd, frameWaits, keepVersion, settleOrders, shotCost, shotPictures, strayedBefore, TAKE_TRIES, takesOf, verdictOf, filmSize, withEnd, withOwn, withSheet, withTake, withUnseen } from '../engine/director.mjs'
 import { overCap } from '../engine/cloudprice.mjs'
 import { hasMontage } from '../engine/montage.mjs'
 import { studioKind } from '../engine/studios.mjs'
+import { isOwn } from '../engine/own.mjs'
 import { trimOf } from '../engine/trim.mjs'
 import { captionLayers } from './captions'
 import { clean, usd } from './cloudkit'
 import { confirmDelete } from './Confirm'
+import { asPng } from './photo'
 import { inputSrc } from './Gallery'
 import { newRun, type Run } from './queue'
 import type { CaptionLayer, CloudModel, Entry, FilmDoc, StudioKind } from './frames.d.ts'
@@ -101,8 +103,8 @@ const END_TRIES = 3
 
 // O que acabou de sair e ainda não chegou ao Histórico da tela: a etapa seguinte já conta com ele.
 const fresh = new Set<string>()
-/** Um plano pago já vem com som: sem a pessoa escolher outro, é o dele que fica. */
-export const heardShots = (doc: FilmDoc, history: Entry[]) => doc.clips.some(c => !!c && history.some(e => e.file === c && e.tool === 'cloud'))
+/** Um plano pago ou um vídeo da pessoa já vem com som: sem a pessoa escolher outro, é o dele que fica. */
+export const heardShots = (doc: FilmDoc, history: Entry[]) => doc.clips.some(c => !!c && history.some(e => e.file === c && (e.tool === 'cloud' || e.tool === 'photo')))
 
 /** O arquivo ainda existe para o filme. */
 const isKnown = (file: string | null | undefined, history: Entry[]) => {
@@ -179,6 +181,9 @@ export interface FilmDeps {
   /** '' limpa o erro de antes. */
   onError: (text: string) => void
 }
+
+/** Uma foto ou um vídeo da pessoa para um plano (OwnMedia.tsx); at: que lado fica; from: onde o vídeo começa. */
+export type OwnPick = { file: File; video: boolean; at: number; from: number; consent: boolean }
 
 /** As etapas de um filme, para quem o conduz. */
 export function filmRunner(deps: FilmDeps) {
@@ -310,7 +315,7 @@ export function filmRunner(deps: FilmDeps) {
     if (!d || d.plan.studio !== 'anime') return
     const wants = list.filter(i => {
       const was = endOf(d, i)
-      return endKey(d, i) && !d.plan.shots[i].by && (redo || !was || (was.file && !has(was.file)))
+      return !isOwn(d, d.clips[i]) && endKey(d, i) && !d.plan.shots[i].by && (redo || !was || (was.file && !has(was.file)))
     })
     if (!wants.length) return
     const needs = await window.api.directorNeeds({ studio: 'anime' }).catch(() => null)
@@ -513,6 +518,38 @@ export function filmRunner(deps: FilmDeps) {
     return studioKind(studio) === 'cinema' && (d.cut?.sound ?? (heardShots(d, deps.history()) ? 'simple' : 'fast')) !== 'simple' ? { plan: d.plan, ...sound } : null
   }
 
+  /** Põe a foto ou o vídeo da pessoa no plano. false: não entrou, e o motivo já foi dito. */
+  async function useOwn(id: string, i: number, { file, video, at, from, consent }: OwnPick) {
+    stops.delete(id)
+    const d = docNow(id)
+    if (!d) return false
+    deps.onError('')
+    const key = [mk(id, video ? `clip${i}` : `frame${i}`)]
+    setMaking(key, true)
+    try {
+      if (!video) {
+        const [w, h] = filmSize(d.format)
+        const e = await window.api.directorOwnPhoto({ name: file.name, image: await asPng(file, { ratio: w / h, at }), consent })
+        fresh.add(e.file)
+        if (!deps.history().some(x => x.file === e.file)) deps.onResults([e])
+        patch(id, x => withOwn(x, i, { frame: e.file }))
+        return true
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const e = await queued(id, 'video', tr('Your video in shot {0}', num(i + 1)), run => window.api.directorOwnVideo(run, { name: file.name, video: bytes, format: d.format, from, at, consent }))
+      if (!e) return false
+      fresh.add(e.frame.file)
+      deps.onResults([e.frame])
+      patch(id, x => withOwn(x, i, { frame: e.frame.file, clip: e.file, seconds: e.duration }))
+      return true
+    } catch (err) {
+      deps.onError(message(err))
+      return false
+    } finally {
+      setMaking(key, false)
+    }
+  }
+
   async function assemble(id: string) {
     stops.delete(id)
     const d = docNow(id)
@@ -536,7 +573,7 @@ export function filmRunner(deps: FilmDeps) {
     return e
   }
 
-  return { has, makeCast, makeFrames, makeEnds, makeClips, assemble }
+  return { has, makeCast, makeFrames, makeEnds, makeClips, useOwn, assemble }
 }
 
 /**
