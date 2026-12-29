@@ -1,4 +1,4 @@
-// Peças do Studio (docs/studio-beta.md): a vitrine em leque, os vídeos que tocam sozinhos enquanto estão na tela, as fichas da barra de
+// Peças do Studio: a vitrine em leque, os vídeos que tocam sozinhos enquanto estão na tela, as fichas da barra de
 // criação e os seletores em grade (look, enquadramento e câmera), como os estúdios de cinema mostram: a pessoa escolhe vendo, não
 // lendo o nome. Todo quadro e vídeo dos seletores foi feito no próprio FramesUI pelo caminho do Diretor (scripts/studio-media.mjs,
 // origem em assets/studio/origem.json); a faixa de cores de cada look sai do próprio quadro, aqui, no canvas.

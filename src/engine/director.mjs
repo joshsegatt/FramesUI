@@ -1,10 +1,10 @@
 // @ts-check
-// Modo Diretor (docs/modo-diretor.md): ideia -> roteiro em planos -> elenco aprovado -> storyboard aprovado -> um vídeo por plano
+// Modo Diretor: ideia -> roteiro em planos -> elenco aprovado -> storyboard aprovado -> um vídeo por plano
 // -> conferência -> filme montado. O modelo de texto local só escreve o roteiro em JSON (conferido campo a campo, como o plano do
 // Agente); o FLUX.2 Klein faz a folha de cada personagem, cada lugar e o primeiro quadro de cada plano, com as folhas como
 // referência; o Wan 2.2 5B (o da aba Vídeo) anima cada quadro; o modelo que vê confere cada quadro contra a folha; o motor junta
 // os planos sem recodificar (ConcatenateVideo).
-// O que veio do estudo do Higgsfield e do Buzzy (2026-12-20): elenco antes de qualquer vídeo, quadro-chave antes do vídeo, a
+// O que segura o filme: elenco antes de qualquer vídeo, quadro-chave antes do vídeo, a
 // referência copiada ao pé da letra de uma etapa para a outra (o modelo de texto só vê o id do personagem, nunca a imagem),
 // câmera e enquadramento com nome de set, o visual do filme repetido em todo pedido, e "continue" para o plano seguinte começar
 // no último quadro do anterior.
@@ -57,7 +57,7 @@ export const shotRoof = kind => (kind === 'drama' ? MAX_SHOTS : MAX_SHOTS / 2)
 export const MAX_IDEA = 2800
 /** Quanto o modelo de texto pode escrever: o episódio longo tem o dobro de planos. @param {number} seconds */
 export const scriptTokens = seconds => (seconds > MAX_FILM / 2 ? 6400 : 3600)
-/** Personagens no filme e num plano: com 3 ou mais no mesmo quadro o rosto desvia (Higgsfield, reclamações de 2026). */
+/** Personagens no filme e num plano: com 3 ou mais no mesmo quadro o rosto desvia. */
 export const MAX_CAST = 3
 export const MAX_IN_SHOT = 2
 export const MAX_PLACES = 4

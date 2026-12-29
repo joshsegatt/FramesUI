@@ -1,4 +1,4 @@
-// Modo Diretor (src/engine/director.mjs, docs/modo-diretor.md), dentro do Studio: da ideia ao filme, uma etapa por vez e nada
+// Modo Diretor (src/engine/director.mjs), dentro do Studio: da ideia ao filme, uma etapa por vez e nada
 // antes do clique.
 // 1. Roteiro: o modelo de texto local escreve os planos.
 // 2. Elenco: a folha de cada personagem e a imagem de cada lugar, para aprovar ou refazer antes de qualquer vídeo.

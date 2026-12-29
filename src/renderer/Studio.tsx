@@ -1,4 +1,4 @@
-// Entrada do Studio (o modo Diretor, na pílula do topo; docs/studio-beta.md). Em cima, o palco: a vitrine em leque com as cenas feitas
+// Entrada do Studio (o modo Diretor, na pílula do topo). Em cima, o palco: a vitrine em leque com as cenas feitas
 // no próprio FramesUI tocando o tempo todo (a do meio maior, trocando sozinha), o título e a barra de criação do Cinema, que escreve o
 // roteiro dali mesmo. Embaixo, um cartão por studio, cada um com o vídeo dele tocando enquanto está na tela, e os projetos e elementos
 // da pessoa. A arte é toda do app (origem em assets/vitrine/origem.json e assets/studio/origem.json). Com movimento reduzido, nada

@@ -406,8 +406,8 @@ test('mp4: lê tamanho, duração e som do cabeçalho, e não se perde com arqui
     return box('trak', box('tkhd', tkhd), box('mdia', box('hdlr', hdlr), box('minf', box('stbl', box('stts', stts)))))
   }
   const file = (/** @type {Buffer[]} */ ...t) => Buffer.concat([box('ftyp', Buffer.from('isom')), box('moov', box('mvhd', mvhd), ...t)])
-  assert.deepEqual(mp4Info(file(trak('vide', 720, 1280), trak('soun'))), { width: 720, height: 1280, seconds: 4.5, picture: 3, frames: 720, audio: true })
-  assert.deepEqual(mp4Info(file(trak('vide', 1280, 720, true))), { width: 720, height: 1280, seconds: 4.5, picture: 3, frames: 720, audio: false })
+  assert.deepEqual(mp4Info(file(trak('vide', 720, 1280), trak('soun'))), { width: 720, height: 1280, seconds: 4.5, picture: 3, frames: 720, audio: true, channels: 1 })
+  assert.deepEqual(mp4Info(file(trak('vide', 1280, 720, true))), { width: 720, height: 1280, seconds: 4.5, picture: 3, frames: 720, audio: false, channels: 0 })
   for (const cut of [0, 5, 20, 60, 200]) assert.equal(mp4Info(file(trak('vide', 720, 1280)).subarray(0, cut)), null, String(cut))
   assert.equal(mp4Info(Buffer.from('<html>not a video</html>')), null)
 })

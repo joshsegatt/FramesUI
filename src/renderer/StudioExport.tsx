@@ -1,6 +1,6 @@
-// O que sai junto com o filme pronto: o desenho das legendas, escolhido vendo no quadro do filme, o arquivo de legendas (.srt) e a capa.
+// O que sai junto com o filme pronto: o desenho das legendas, escolhido vendo no quadro do filme, o arquivo de legendas (.srt), a capa e a pasta para um editor.
 import { useEffect, useRef, useState } from 'react'
-import { ArrowsOutSimpleIcon, ClosedCaptioningIcon, ImageIcon } from '@phosphor-icons/react'
+import { ArrowsOutSimpleIcon, ClosedCaptioningIcon, FilmStripIcon, ImageIcon } from '@phosphor-icons/react'
 import { captionChunks, coverShot, wordsIn } from '../engine/montage.mjs'
 import { msg, num, tr } from '../i18n.mjs'
 import { drawCaption } from './captions'
@@ -71,7 +71,7 @@ const coverArt = (image: ImageBitmap, title: string, tall: boolean): SlideArt =>
   whole: true,
 })
 
-/** Guardar as legendas e a capa ao lado do filme. */
+/** Guardar as legendas, a capa e a pasta para um editor de vídeo ao lado do filme. */
 export function FilmFiles({ doc, entry, src, onError, onOpen }: { doc: FilmDoc; entry: Entry | undefined; src: (file: string | null | undefined) => string | null; onError: (m: string) => void; onOpen: (e: Entry) => void }) {
   const [open, setOpen] = useState(false)
   const [shot, setShot] = useState<number | null>(null)
@@ -97,7 +97,7 @@ export function FilmFiles({ doc, entry, src, onError, onOpen }: { doc: FilmDoc; 
     }
   }, [open, picture, title, tall, w, h])
   if (!entry) return null
-  async function save(kind: 'captions' | 'cover') {
+  async function save(kind: 'captions' | 'cover' | 'project') {
     setBusy(true)
     setSaved('')
     try {
@@ -126,6 +126,12 @@ export function FilmFiles({ doc, entry, src, onError, onOpen }: { doc: FilmDoc; 
           <button className="btn small" onClick={() => void save('captions')} disabled={busy} title={tr('For YouTube and video editors')}>
             <ClosedCaptioningIcon size={14} />
             {tr('Save captions (.srt)')}
+          </button>
+        )}
+        {entry.timeline && (
+          <button className="btn small" onClick={() => void save('project')} disabled={busy} title={tr('A folder with every shot, the finished film and a timeline with the cuts, for Premiere Pro or DaVinci Resolve. Zooms and effects stay only in the finished film.')} data-project>
+            <FilmStripIcon size={14} />
+            {tr('Save for a video editor')}
           </button>
         )}
         <button className="btn small" onClick={() => onOpen(entry)} title={tr('Open the film to make it larger, up to 4K')}>
