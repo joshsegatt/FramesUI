@@ -364,6 +364,13 @@ export function nodeHeight(def) {
   return 40 + (ports ? ports * 26 + 16 : 0) + (fields.length ? fields.length * 36 + 20 : 0) + multiline * 60 + (def.outputNode ? 220 : 0)
 }
 
+/** O tamanho em que o editor desenha um nó. @param {Pick<FlowNode, 'type' | 'collapsed'>} n @param {NodeDef | undefined} def */
+export function drawnSize(n, def) {
+  if (n.type === 'Reroute') return { w: 24, h: 18 }
+  if (def?.virtual && !def.outputs.length) return { w: 300, h: 150 }
+  return { w: 300, h: n.collapsed ? 40 : nodeHeight(def) }
+}
+
 /**
  * Monta o grafo do editor a partir de um pedido do motor, com os nós em colunas pela profundidade.
  * @param {Prompt} prompt @param {Catalog} catalog

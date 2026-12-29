@@ -4,7 +4,8 @@
 import { activeInputs, defaultValues, fromPrompt, inputType, layout } from './graph.mjs'
 import { lookOf } from './look.mjs'
 import { onlySends, VALUES, wireEverywhere } from './everywhere.mjs'
-import { IN, isEnd, OUT, unfold, withoutLoops } from './subgraph.mjs'
+import { IN, isEnd, OUT, unfold, withoutLoops, withSubs } from './subgraph.mjs'
+import { untangle } from './untangle.mjs'
 import { tr, trn } from '../../i18n.mjs'
 
 /** @typedef {import('./graph.mjs').Catalog} Catalog */
@@ -571,6 +572,25 @@ export function endsOf(def, nodes) {
   ]
 }
 
+/**
+ * Abre espaço onde os nós daqui, maiores que os de lá, ficariam um em cima do outro: no plano de fora e em cada subgrafo.
+ * @param {Pick<import('./subgraph.mjs').Flow, 'nodes' | 'edges' | 'groups' | 'subs'>} flow @param {any} workflow @param {Map<string, any>} defs @param {Catalog} catalog
+ */
+function spread(flow, workflow, defs, catalog) {
+  /** @param {{ nodes: FlowNode[], groups: FlowGroup[] }} plane @param {any} graph @param {Catalog} known */
+  const lay = (plane, graph, known) => {
+    const file = new Map((graph?.nodes ?? []).map((/** @type {any} */ n) => [String(n.id), n]))
+    // O tamanho de lá não conta o título, que fica acima da posição. Recolhido, só o título aparece.
+    const size = (/** @type {FlowNode} */ n) => {
+      const end = n.type === IN ? graph?.inputNode : n.type === OUT ? graph?.outputNode : null
+      const [w, h] = (end ? [end.bounding?.[2], end.bounding?.[3]] : [file.get(n.id)?.size?.[0], file.get(n.id)?.size?.[1]]).map(Number)
+      return !(w > 0 && h > 0) ? null : n.collapsed ? { w: Math.min(w, 160), h: 1 } : { w, h }
+    }
+    return untangle(plane.nodes, plane.groups, size, n => known[n.type])
+  }
+  return { ...flow, ...lay(flow, workflow, withSubs(catalog, flow.subs)), subs: flow.subs.map(s => ({ ...s, ...lay(s, defs.get(s.id), withSubs(catalog, flow.subs, s)) })) }
+}
+
 /** A seed marcada para mudar a cada execução passa do campo de dentro para o nó do subgrafo, que é quem manda no valor. @param {import('./subgraph.mjs').Flow} flow */
 function raiseRandom({ nodes, subs }) {
   // As de dentro primeiro. A lista do arquivo não tem ordem: repete até nada mais subir.
@@ -665,7 +685,7 @@ export function fromWorkflow(file, catalog) {
   if (left.notes) warnings.push(trn(left.notes, '{0} note was left out.', '{0} notes were left out.'))
   if (lost) warnings.push(trn(lost, '{0} connection could not be restored.', '{0} connections could not be restored.'))
   if (missing.size) warnings.push(tr('The installed engine does not have: {0}.', [...missing].join(', ')))
-  return { ...flow, warnings, kind: 'comfy' }
+  return { ...spread(flow, workflow, defs, catalog), warnings, kind: 'comfy' }
 }
 
 /** Os nós e ligações que rodam, com todo subgrafo aberto e cada Set e Get valendo só no dele. @param {Pick<import('./subgraph.mjs').Flow, 'nodes' | 'edges' | 'subs'>} flow */

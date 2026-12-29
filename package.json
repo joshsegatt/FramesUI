@@ -135,6 +135,7 @@
       "src/renderer/flow/everywhere.mjs",
       "src/renderer/flow/look.mjs",
       "src/renderer/flow/subgraph.mjs",
+      "src/renderer/flow/untangle.mjs",
       "licenses/**",
       "build/icon.ico",
       "build/icon.png",
