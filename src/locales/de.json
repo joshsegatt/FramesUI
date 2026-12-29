@@ -229,7 +229,7 @@
   "Last frame": "Letztes Bild",
   "Make it again": "Noch einmal machen",
   "Redo with a paid model": "Mit einem Bezahlmodell neu machen",
-  "This image is no longer on this computer.": "Dieses Bild ist nicht mehr auf diesem Computer.",
+  "I could not open this result. The file may no longer be on this computer.": "Dieses Ergebnis ließ sich nicht öffnen. Die Datei ist vielleicht nicht mehr auf diesem Computer.",
   "This one was made with a photo or a video that is not kept here. Add it again, or it comes out from the text only.": "Dieses Ergebnis entstand mit einem Foto oder Video, das hier nicht aufbewahrt wird. Füge es erneut hinzu, sonst entsteht es nur aus dem Text.",
   "Use as first frame": "Als erstes Bild verwenden",
   "Save last frame": "Letztes Bild speichern",

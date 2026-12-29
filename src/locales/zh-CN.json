@@ -229,7 +229,7 @@
   "Last frame": "尾帧",
   "Make it again": "再做一次",
   "Redo with a paid model": "用付费模型重做",
-  "This image is no longer on this computer.": "这张图片已不在这台电脑上。",
+  "I could not open this result. The file may no longer be on this computer.": "无法打开这个结果。文件可能已不在这台电脑上。",
   "This one was made with a photo or a video that is not kept here. Add it again, or it comes out from the text only.": "这个结果用了照片或视频,而它们没有保存在这里。请重新添加,否则只会根据文字生成。",
   "Use as first frame": "用作首帧",
   "Save last frame": "保存末帧",

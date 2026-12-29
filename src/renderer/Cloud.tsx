@@ -7,8 +7,8 @@ import { costOf } from '../engine/cloudprice.mjs'
 import { msg, num, tr } from '../i18n.mjs'
 import { Consent } from './Consent'
 import { FileButton } from './FileButton'
-import { inputSrc, src } from './Gallery'
-import { clean, usd } from './cloudkit'
+import { src } from './Gallery'
+import { clean, firstFrame, usd } from './cloudkit'
 import { CloudSpending } from './CloudSpending'
 import { MAKER_ICONS } from './makerIcons'
 import { search } from './search'
@@ -50,11 +50,14 @@ const work = {
 export async function payAgain(e: Entry) {
   const kind = e.kind === 'video' ? 'video' : 'image'
   const paid = e.tool === 'cloud'
-  const from = kind === 'video' ? (e.startImage ? inputSrc(e.startImage) : null) : paid ? null : src(e)
-  const res = from ? await fetch(from) : null
-  // O primeiro quadro de um vídeo antigo pode ter saído do disco: o pedido vai sem ele, e a página diz.
-  const bytes = res?.ok ? await clean(await res.blob()) : null
-  if (kind === 'image' && from && !bytes) throw new Error(tr('This image is no longer on this computer.'))
+  const picture = async () => (kind === 'video' ? firstFrame(src(e)) : (await fetch(src(e))).blob())
+  const bytes = paid
+    ? null
+    : await picture()
+        .then(clean)
+        .catch(() => {
+          throw new Error(tr('I could not open this result. The file may no longer be on this computer.'))
+        })
   for (const p of work.photos) URL.revokeObjectURL(p.url)
   if (work.clip) URL.revokeObjectURL(work.clip.url)
   Object.assign(work, {
@@ -64,7 +67,7 @@ export async function payAgain(e: Entry) {
     photos: bytes ? [{ url: URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })), name: e.prompt, bytes }] : [],
     clip: null,
     consent: false,
-    lost: paid ? !!e.sent : !!from && !bytes,
+    lost: paid && !!e.sent,
   })
 }
 

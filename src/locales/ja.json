@@ -229,7 +229,7 @@
   "Last frame": "最後のフレーム",
   "Make it again": "もう一度作る",
   "Redo with a paid model": "有料モデルで作り直す",
-  "This image is no longer on this computer.": "この画像はもうこのコンピューターにありません。",
+  "I could not open this result. The file may no longer be on this computer.": "この結果を開けませんでした。ファイルがこのコンピューターにない可能性があります。",
   "This one was made with a photo or a video that is not kept here. Add it again, or it comes out from the text only.": "これは、ここに保存されていない写真または動画を使って作られました。もう一度追加しないと、テキストだけで作られます。",
   "Use as first frame": "最初のフレームに使う",
   "Save last frame": "最後のフレームを保存",

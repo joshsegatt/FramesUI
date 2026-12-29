@@ -324,6 +324,23 @@ try {
   fail(paid().length === paidBefore, 'Refazer pagou sem o clique em gerar.')
   await shot('165-pagos-refazer')
 
+  // Um vídeo daqui vai com o primeiro quadro dele.
+  const list = path.join(data, 'frames-history.json')
+  const local = { ...JSON.parse(readFileSync(list, 'utf8'))[0], kind: 'video', file: 'daqui.mp4', prompt: 'chuva na janela', model: 'Wan 2.2', tool: undefined, sent: undefined, cost: undefined, createdAt: Date.now() }
+  writeFileSync(path.join(data, 'output', local.file), mp4)
+  writeFileSync(list, JSON.stringify([local, ...JSON.parse(readFileSync(list, 'utf8'))]))
+  await cdp('Page.reload')
+  await ready()
+  await nav('history')
+  await waitFor('vídeo no Histórico', `document.querySelectorAll('.page.gallery .tiles button').length > 2`, 20)
+  await js(`document.querySelector('.page.gallery .tiles button').click()`)
+  await waitFor('vídeo no palco', `!!document.querySelector('#result-more')`, 10)
+  await menu('Refazer num modelo pago')
+  await waitFor('o primeiro quadro', `document.querySelector('.cloud-photo img')?.naturalWidth > 0`, 10)
+  const frame = await js(`(() => { const i = document.querySelector('.cloud-photo img'); const c = new OffscreenCanvas(1, 1); const x = c.getContext('2d'); x.drawImage(i, 0, 0, 1, 1); return { w: i.naturalWidth, h: i.naturalHeight, light: Math.max(...x.getImageData(0, 0, 1, 1).data.slice(0, 3)) } })()`)
+  fail(frame.w > frame.h / 4 && frame.light > 8, `O quadro do vídeo chegou vazio: ${JSON.stringify(frame)}`)
+  await shot('165-pagos-refazer-video')
+
   // Meus gastos, e o limite, que é o do OpenRouter.
   await says('meus gastos', '[data-cloud-spending]', /FLUX[^]*1 resultado[^]*0,03/)
   await js(`document.querySelector('[data-cloud-spending]').scrollIntoView()`)
@@ -368,7 +385,7 @@ try {
   ;({ cdp, js, shot, waitFor } = app)
   await ready()
   await waitFor('vídeo depois de reabrir', `window.api.history().then(h => h.some(e => e.kind === 'video' && e.tool === 'cloud'))`, 40)
-  const clip = (await history()).find((/** @type {any} */ e) => e.kind === 'video')
+  const clip = (await history()).find((/** @type {any} */ e) => e.kind === 'video' && e.tool === 'cloud')
   fail(clip.cost === 0.4 && clip.prompt === 'ondas batendo no farol' && s.asked.filter(a => a.at === '/api/v1/videos').length === 1, `Vídeo: ${JSON.stringify(clip)}`)
   await waitFor('anotação apagada', `window.api.cloudState().then(c => !c.jobs.length)`, 10)
   fail(!existsSync(secrets[1]), 'O vídeo entregue continua anotado.')
@@ -382,7 +399,7 @@ try {
   const toldBefore = told()
   await app.host.js('prova.win.minimize()')
   await js(`window.api.cloudMake('aviso', { model: ${JSON.stringify(s.asked.find(a => a.at === '/api/v1/videos')?.body.model)}, prompt: 'gaivotas no farol', seconds: 8 })`)
-  await waitFor('segundo vídeo', `window.api.history().then(h => h.filter(e => e.kind === 'video').length === 2)`, 40)
+  await waitFor('segundo vídeo', `window.api.history().then(h => h.filter(e => e.kind === 'video' && e.tool === 'cloud').length === 2)`, 40)
   await sleep(2500)
   fail(told() === toldBefore + 1, `O vídeo pronto com a janela minimizada deu ${told() - toldBefore} aviso(s) do Windows.`)
   await app.host.js('prova.win.restore(), prova.win.focus()')
