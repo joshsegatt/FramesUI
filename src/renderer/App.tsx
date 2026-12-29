@@ -3,7 +3,8 @@ import { FlowEditor } from './flow/FlowEditor'
 import { Carousel } from './Carousel'
 import { Director } from './Director'
 import { enterStudio, openFilm, serveAgents } from './film'
-import { Editor, grayToAlpha, paintPng, type SelectWhat, type Stroke } from './Editor'
+import { copyOf, useEditing } from './editing'
+import { Editor } from './Editor'
 import { NavIcon, type NavIconName } from './NavIcon'
 import { Icon, icons } from './icons'
 import { OLD_STYLES, STYLES } from './imagestyles'
@@ -24,7 +25,7 @@ import { Templates } from './Templates'
 import { Extensions } from './Extensions'
 import { Models } from './Models'
 import { useFromTop } from './scroll'
-import { asPng } from './photo'
+import { asPng, type Photo } from './photo'
 import { facts, Gallery, inputSrc, modelLabel, shapeOf, src, Thumb } from './Gallery'
 import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { awayFrom, backTo, NO_AWAY, newRun, onRunEvent, runState, type Away, type Run } from './queue'
@@ -73,9 +74,6 @@ const snap = (n: number) => Math.max(512, Math.round(n / 64) * 64)
 
 /** O que o motor está fazendo antes de ligar. Atualizar não é instalar: quem já usa o app lia "Só na primeira vez". */
 const PHASE = { installing: msg('Installing the engine'), updating: msg('Updating the engine'), starting: msg('Starting the engine') }
-
-/** Foto do PC aberta na tela. */
-type Photo = { url: string; bytes: Uint8Array; name: string; width: number; height: number }
 
 /** O maior vídeo de entrada, o mesmo de MAX_CLIP em main.mjs: conferido antes de ler o arquivo para a memória. */
 const MAX_CLIP_MB = 500
@@ -231,20 +229,17 @@ export function App() {
   const [cutter, setCutter] = useState<ToolInfo | null>(null)
   const [cutWait, setCutWait] = useState<{ from: Entry | Photo; downloading: boolean } | null>(null)
   const [photo, setPhoto] = useState<Photo | null>(null)
-  // Editar: a imagem no palco com o pincel. url é uma cópia própria quando a imagem é uma foto do PC.
   const [editor, setEditor] = useState<EditInfo | null>(null)
   // Seleção por clique no Editar (SAM 3.1): baixada na primeira vez.
   const [picker, setPicker] = useState<{ template: string; size: number; missing: number } | null>(null)
   const moreButton = useRef<HTMLButtonElement>(null)
-  const [editing, setEditing] = useState<{ from: Entry | Photo; url: string; strokes: Stroke[] } | null>(null)
-  const [selecting, setSelecting] = useState(false)
-  const [editText, setEditText] = useState('')
-  const [editCount, setEditCount] = useState(1)
-  // Modo Texto do Editar: a frase exata, escrita na imagem e conferida (o campo de baixo vira o estilo dela).
-  const [letterMode, setLetterMode] = useState(false)
-  const [lettering, setLettering] = useState('')
-  // A pintura da última edição: "Última pintura" pinta o mesmo lugar de novo, numa imagem do mesmo formato.
-  const [lastPaint, setLastPaint] = useState<{ png: Uint8Array; ratio: number } | null>(null)
+  const edit = useEditing({
+    info: editor,
+    onError: setError,
+    useTool,
+    hold: () => setAway(a => awayFrom(a, 'image')),
+    putBack: from => void (awayRef.current.image || setPhoto(now => now ?? { ...from, url: copyOf(from) })),
+  })
   // "O que mudou": a vista pronta do resultado aberto (endereço blob).
   const [changed, setChanged] = useState<{ file: string; url: string } | null>(null)
   // Extensão para abrir em destaque na tela Extensões (vinda do editor: "este fluxo precisa da extensão X").
@@ -299,10 +294,10 @@ export function App() {
   // Geração de agente de fora (MCP, id "agent-"): fica na fila e no Histórico, sem tomar o palco de quem está usando a janela.
   const live = (view === 'image' || view === 'video') && away[view] ? undefined : runs.find(r => r.view === view && !r.id.startsWith('agent-'))
   // Com o editor aberto, o texto e o botão são dele.
-  const editOpen = !!editing && view === 'image' && !live
+  const editOpen = !!edit.now && view === 'image' && !live
   // Só com um resultado aberto e nada por cima: nem foto do PC, nem Editar (o dele desfaz a pintura), nem comparação, nem
   // geração em andamento (a pintura de uma edição que falhar fica para tentar de novo). O editor de nós tem o seu Ctrl+Z.
-  versionsRef.current = editing || photo || lineupOpen || live || view !== 'image' ? null : versions
+  versionsRef.current = edit.now || photo || lineupOpen || live || view !== 'image' ? null : versions
   // A grade da comparação toma o palco da aba Imagem enquanto não for fechada nem trocada por outro resultado.
   const showLineup = lineupOpen && !!lineup && view === 'image' && !editOpen && !photo
   const liveState = live && runState(runs, live, status?.engine ?? 'on', status?.flow ?? 0)
@@ -391,7 +386,8 @@ export function App() {
 
   useEffect(() => {
     if (!boot) return
-    const read = () => window.api.status().then(setStatus).catch(() => {})
+    // Igual ao de antes, o mesmo objeto: senão a tela inteira era refeita a cada 3 segundos, também com o app parado.
+    const read = () => window.api.status().then(s => setStatus(was => (JSON.stringify(was) === JSON.stringify(s) ? was : s))).catch(() => {})
     read()
     const timer = setInterval(read, 3000)
     return () => clearInterval(timer)
@@ -609,6 +605,23 @@ export function App() {
   // Estilo de um resultado antigo (antes de 2026-12-16): some dos cards, mas "Usar ajustes" repete o que ele acrescentava.
   const chosenStyle = STYLES.find(s => s.key === style) ?? OLD_STYLES.find(s => s.key === style)
 
+  /** O pedido de imagem do painel, no modelo do seletor ou (comparando) em outro. */
+  const imageRequest = (m = model): Omit<GenerateParams, 'params' | 'image' | 'imageName'> => ({
+    model: m.startsWith(TPL) ? '' : m,
+    template: m.startsWith(TPL) ? m.slice(TPL.length) : null,
+    strength,
+    prompt: prompt.trim(),
+    add: chosenStyle?.add ?? '',
+    negative,
+    format,
+    quality,
+    steps,
+    batch,
+    cfg,
+    sampler,
+    seed: seed === '' ? null : Number(seed),
+  })
+
   /**
    * Gera com o que está na tela, ou (variação) com as configurações guardadas de um resultado e seed nova.
    * @param from resultado de origem da variação
@@ -675,19 +688,7 @@ export function App() {
         saved?.kind === 'image'
           ? { ...saved.request, seed: null }
           : {
-              model: tplName ? '' : model,
-              template: tplName,
-              strength,
-              prompt: prompt.trim(),
-              add,
-              negative,
-              format,
-              quality,
-              steps,
-              batch,
-              cfg,
-              sampler,
-              seed: seed === '' ? null : Number(seed),
+              ...imageRequest(),
               loras: myLoras,
               enhance: enhanceShown && translate.enhance && translate.ready,
               best: bestOn,
@@ -729,22 +730,8 @@ export function App() {
       slots.map(async ({ model: m, run }) => {
         const template = m.startsWith(TPL) ? m.slice(TPL.length) : null
         enqueue(newRun(run, 'image', `${titleOf(m)}: ${text}`))
-        const request: Omit<GenerateParams, 'params' | 'image' | 'imageName'> = {
-          model: template ? '' : m,
-          template,
-          strength,
-          prompt: text,
-          add: chosenStyle?.add ?? '',
-          negative,
-          format,
-          quality,
-          steps,
-          batch: 1,
-          cfg,
-          sampler,
-          seed: seedNum,
-          loras: [], // a LoRA é de um modelo só
-        }
+        // Uma LoRA é de um modelo só.
+        const request = { ...imageRequest(m), batch: 1, seed: seedNum, loras: [] }
         const takes = template ? !!imageModels.find(t => t.name === template)?.img2img : true
         try {
           const entries = await window.api.generate(run, {
@@ -792,66 +779,43 @@ export function App() {
     leave(ev.run)
   }
 
-  // GIF ou WebP animado de um vídeo do histórico. A animação é uma imagem: o andamento e o resultado ficam na aba Imagem.
-  async function makeLoop(from: Entry, format: LoopFormat, size: LoopSize) {
+  /** Uma geração, da fila ao resultado: o que falha vira aviso. false: não saiu. onFail: em vez do aviso. */
+  async function submit(tab: 'image' | 'video', label: string, call: (run: string) => Promise<Entry | Entry[]>, look?: { title: string; image: string }, onFail = (err: unknown) => setError(message(err))) {
     const run = crypto.randomUUID()
     setError('')
     setAnnounce('')
-    enqueue(newRun(run, 'image', tr('Animation: {0}', from.prompt), { title: format === 'gif' ? tr('Making the GIF') : tr('Making the animated WebP'), image: from.startImage ? inputSrc(from.startImage) : '' }))
-    go('image')
+    enqueue(newRun(run, tab, label, look))
     try {
-      finish([await window.api.loop(run, { file: from.file, format, size })])
+      finish([await call(run)].flat())
+      return true
     } catch (err) {
-      setError(message(err))
+      onFail(err)
+      return false
     } finally {
       leave(run)
     }
   }
+  const startOf = (from: Entry) => (from.startImage ? inputSrc(from.startImage) : '')
 
-  // O último quadro é uma imagem: o resultado abre na aba Imagem, de onde ele começa outro vídeo.
-  async function saveLastFrame(from: Entry) {
-    const run = crypto.randomUUID()
-    setError('')
-    setAnnounce('')
-    enqueue(newRun(run, 'image', tr('Last frame: {0}', from.prompt), { title: tr('Saving the last frame'), image: from.startImage ? inputSrc(from.startImage) : '' }))
+  // GIF ou WebP animado de um vídeo do histórico. A animação é uma imagem: o andamento e o resultado ficam na aba Imagem.
+  const makeLoop = (from: Entry, format: LoopFormat, size: LoopSize) => {
+    void submit('image', tr('Animation: {0}', from.prompt), run => window.api.loop(run, { file: from.file, format, size }), { title: format === 'gif' ? tr('Making the GIF') : tr('Making the animated WebP'), image: startOf(from) })
     go('image')
-    try {
-      finish([await window.api.lastFrame(run, { file: from.file })])
-    } catch (err) {
-      setError(message(err))
-    } finally {
-      leave(run)
-    }
   }
-  async function upscaleVideo(from: Entry, factor: 2 | 4, engine: Upscaler, exact?: '1440p') {
-    const run = crypto.randomUUID()
-    setError('')
-    setAnnounce('')
-    enqueue(newRun(run, 'video', tr('Upscale {0}x: {1}', factor, from.prompt), { title: tr('Upscaling'), image: '' }))
-    try {
-      finish([await window.api.upscaleVideo(run, { file: from.file, factor, engine, ...(exact ? { exact } : {}) })])
-    } catch (err) {
-      setError(message(err))
-    } finally {
-      leave(run)
-    }
+  // O último quadro é uma imagem: o resultado abre na aba Imagem, de onde ele começa outro vídeo.
+  const saveLastFrame = (from: Entry) => {
+    void submit('image', tr('Last frame: {0}', from.prompt), run => window.api.lastFrame(run, { file: from.file }), { title: tr('Saving the last frame'), image: startOf(from) })
+    go('image')
   }
+  const upscaleVideo = (from: Entry, factor: 2 | 4, engine: Upscaler, exact?: '1440p') =>
+    submit('video', tr('Upscale {0}x: {1}', factor, from.prompt), run => window.api.upscaleVideo(run, { file: from.file, factor, engine, ...(exact ? { exact } : {}) }), { title: tr('Upscaling'), image: '' })
   // Estender: o resultado é outro vídeo, mais longo, na aba Vídeo.
-  async function extend(from: Entry, prompt: string, seconds: number) {
-    const run = crypto.randomUUID()
-    setError('')
-    setAnnounce('')
-    enqueue(newRun(run, 'video', tr('Extend: {0}', prompt)))
-    try {
-      finish([await window.api.extend(run, { file: from.file, prompt, seconds })])
-    } catch (err) {
+  const extend = (from: Entry, prompt: string, seconds: number) =>
+    submit('video', tr('Extend: {0}', prompt), run => window.api.extend(run, { file: from.file, prompt, seconds }), undefined, err => {
       setError(message(err))
       // A junção falhou depois do pedaço pronto: ele entrou no Histórico sozinho.
       void window.api.history().then(setHistory).catch(() => {})
-    } finally {
-      leave(run)
-    }
-  }
+    })
   // Uma imagem do Histórico vira o primeiro quadro do próximo vídeo.
   async function useAsStart(from: Entry) {
     try {
@@ -903,30 +867,21 @@ export function App() {
   /** many: uma de várias (Editar com 2 ou 4 versões); quem chamou decide o erro e a foto no fim, se nenhuma deu certo. */
   async function useTool(from: Entry | Photo, title: string, label: string, call: (run: string, source: ToolSource) => Promise<Entry>, many = false): Promise<boolean> {
     const saved = 'file' in from
-    const run = crypto.randomUUID()
     setLineupOpen(false)
-    setError('')
-    setAnnounce('')
     // A foto fecha ao entrar na fila e o endereço dela deixa de valer: a prévia usa uma cópia.
-    const image = saved ? src(from) : URL.createObjectURL(new Blob([from.bytes as BlobPart]))
-    enqueue(newRun(run, 'image', label, { title, image }))
-    try {
-      finish([await call(run, saved ? { file: from.file } : { image: from.bytes, name: from.name, width: from.width, height: from.height })])
-      return true
-    } catch (err) {
-      if (many) return false
+    const image = saved ? src(from) : copyOf(from)
+    const source: ToolSource = saved ? { file: from.file } : { image: from.bytes, name: from.name, width: from.width, height: from.height }
+    const ok = await submit('image', label, run => call(run, source), { title, image }, err => {
+      if (many) return
       setError(message(err))
       // Falhou ou foi cancelada: a foto do PC volta ao palco, em vez de sumir e precisar ser escolhida de novo. Só se a pessoa não
       // abriu outro resultado nesse meio-tempo (a aba Imagem ainda acompanha a fila): a foto antiga esconderia o escolhido.
-      if (!saved && !awayRef.current.image) {
-        setPhoto(now => now ?? { ...from, url: URL.createObjectURL(new Blob([from.bytes as BlobPart])) })
-        setAway(a => awayFrom(a, 'image'))
-      }
-      return false
-    } finally {
-      leave(run)
-      if (!saved) URL.revokeObjectURL(image)
-    }
+      if (saved || awayRef.current.image) return
+      setPhoto(now => now ?? { ...from, url: copyOf(from) })
+      setAway(a => awayFrom(a, 'image'))
+    })
+    if (!saved) URL.revokeObjectURL(image)
+    return ok
   }
   // Referências: foto do PC, resultado do histórico ou a foto aberta no palco. Começa como estilo; o papel muda no painel.
   // O painel só existe na aba Imagem, sem fluxo pronto aberto: escolher uma referência fecha o fluxo de imagem e vai para lá.
@@ -963,7 +918,7 @@ export function App() {
   const useAsGuide = (from: Entry | Photo) =>
     'file' in from
       ? putGuide(src(from), { file: from.file, width: from.width, height: from.height })
-      : putGuide(URL.createObjectURL(new Blob([from.bytes as BlobPart])), { image: from.bytes, width: from.width, height: from.height })
+      : putGuide(copyOf(from), { image: from.bytes, width: from.width, height: from.height })
   async function pickRef(file: File | undefined) {
     const p = file && (await readPhoto(file))
     if (p) addRef(p.url, { kind: 'style', image: p.bytes, name: p.name, width: p.width, height: p.height })
@@ -971,7 +926,7 @@ export function App() {
   const useAsRef = (from: Entry | Photo) =>
     'file' in from
       ? addRef(src(from), { kind: 'style', file: from.file })
-      : addRef(URL.createObjectURL(new Blob([from.bytes as BlobPart])), { kind: 'style', image: from.bytes, name: from.name, width: from.width, height: from.height })
+      : addRef(copyOf(from), { kind: 'style', image: from.bytes, name: from.name, width: from.width, height: from.height })
   const removeRef = (id: string) =>
     setRefs(list => {
       const gone = list.find(r => r.id === id)
@@ -985,58 +940,6 @@ export function App() {
   const nameOf = (from: Entry | Photo) => ('file' in from ? from.prompt : from.name)
   const upscale = (factor: 2 | 4, from: Entry | Photo, engine?: Upscaler) =>
     useTool(from, tr('Upscaling'), tr('Upscale {0}x: {1}', factor, nameOf(from)), (run, source) => window.api.upscale(run, { factor, ...(engine ? { engine } : {}), ...source }))
-  /** Seleção pelo motor no Editar: a máscara cinza vira área pintada (alfa), pronta para a pintura. */
-  async function selectIn(from: Entry | Photo, what: SelectWhat): Promise<string | null> {
-    try {
-      const source = 'file' in from ? { file: from.file } : { image: from.bytes, width: from.width, height: from.height }
-      const gray = await window.api.select(typeof what === 'string' ? { ...source, what } : { ...source, what: 'point', x: what.x, y: what.y })
-      const mask = await grayToAlpha(gray)
-      if (!mask) setError(typeof what === 'string' ? tr('Nothing to select was found in this image.') : tr('No object found there. Try clicking closer to the middle of it.'))
-      return mask
-    } catch (err) {
-      setError(message(err))
-      return null
-    }
-  }
-  const startEdit = (from: Entry | Photo) => {
-    closeEdit()
-    setError('')
-    setEditText('')
-    setLettering('')
-    setEditing({ from, url: 'file' in from ? src(from) : URL.createObjectURL(new Blob([from.bytes as BlobPart])), strokes: [] })
-    setAway(a => awayFrom(a, 'image'))
-  }
-  const closeEdit = () => {
-    if (editing?.url.startsWith('blob:')) URL.revokeObjectURL(editing.url)
-    setEditing(null)
-  }
-  // Com a seleção ainda rodando, Editar espera: a máscara chega depois e a edição sairia na imagem toda.
-  const canEdit = !!editing && !selecting && (!!editText.trim() || (letterMode && !!lettering.trim())) && editor?.missing === 0
-  async function runEdit() {
-    if (!editing || !canEdit) return
-    const { from, strokes } = editing
-    const text = editText.trim()
-    const words = letterMode ? lettering.trim() : ''
-    const paint = await paintPng(strokes, from.width, from.height)
-    if (paint) setLastPaint({ png: paint, ratio: from.width / from.height })
-    // Várias versões: cada uma entra na fila com outra seed; basta uma dar certo para a pintura sair.
-    const many = editCount > 1
-    const runs = Array.from({ length: editCount }, () => useTool(from, words ? tr('Writing the text') : tr('Editing'), words ? tr('Text: {0}', words) : tr('Edit: {0}', text), (run, source) => window.api.edit(run, { ...source, text, paint, ...(words ? { lettering: words } : {}) }), many))
-    const ok = (await Promise.all(runs)).some(Boolean)
-    // Nenhuma das versões saiu: o aviso e a foto do PC voltam uma vez só.
-    if (many && !ok) {
-      setError(tr('The edit did not come out. Try again.'))
-      if (!('file' in from) && !awayRef.current.image) setPhoto(now => now ?? { ...from, url: URL.createObjectURL(new Blob([from.bytes as BlobPart])) })
-    }
-    // Falhou ou foi cancelada: a pintura e o texto continuam lá para tentar de novo.
-    if (ok)
-      setEditing(now => {
-        if (now?.from !== from) return now
-        if (now.url.startsWith('blob:')) URL.revokeObjectURL(now.url) // a cópia da foto do PC não serve mais
-        return null
-      })
-    else setAway(a => awayFrom(a, 'image'))
-  }
   // Na primeira vez falta o modelo: a imagem espera o download e segue sozinha.
   const removeBackground = (from: Entry | Photo) => {
     if (cutter?.missing) return setCutWait({ from, downloading: false })
@@ -1094,7 +997,7 @@ export function App() {
     const got = file && (await readPhoto(file))
     if (!got) return
     closePhoto()
-    closeEdit()
+    edit.close()
     setPhoto(got)
     setAway(a => awayFrom(a, 'image'))
   }
@@ -1104,7 +1007,7 @@ export function App() {
   }
   const editButton = (from: Entry | Photo) =>
     editor && (
-      <button className="btn small" onClick={() => startEdit(from)} title={tr('Say what to change; painting the place is optional')}>
+      <button className="btn small" onClick={() => edit.start(from)} title={tr('Say what to change; painting the place is optional')}>
         <Icon size={15}>{icons.edit}</Icon>
         {tr('Edit')}
       </button>
@@ -1306,7 +1209,7 @@ export function App() {
   }
 
   const onPromptKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.repeat) void (editOpen ? runEdit() : idle ? press() : generate()) // tecla presa não enche a fila
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.repeat) void (editOpen ? edit.run() : idle ? press() : generate()) // tecla presa não enche a fila
   }
 
   // A ideia da cena que está no destaque vira o pedido. Sem quem traduza, vai em inglês, que é o que os modelos entendem.
@@ -1481,7 +1384,7 @@ export function App() {
     if (!file || !dropText) return
     if (view === 'agent') return void photoForAgent(file)
     // Foto nova com o Editar aberto e pintado: a pintura se perderia sem a pessoa pedir.
-    if (editOpen && editing?.strokes.length) return setError(tr('Close Edit before opening another photo, or the painting is lost.'))
+    if (editOpen && edit.now?.strokes.length) return setError(tr('Close Edit before opening another photo, or the painting is lost.'))
     if (appSlots.length) void pickAppImage((appSlots.find(c => !appImages[c.id]) ?? appSlots[0]).id, file)
     else void (isVideo ? pickStart(file) : openPhoto(file))
   }
@@ -1540,7 +1443,7 @@ export function App() {
     setLineupOpen(false)
     setError('') // o erro de antes era de outro resultado
     setAway(a => awayFrom(a, entry.kind === 'video' ? 'video' : 'image'))
-    if (entry.kind !== 'video') closeEdit()
+    if (entry.kind !== 'video') edit.close()
     if (entry.kind !== 'video') closePhoto()
     show(entry)
     if (!stay) go(entry.kind === 'video' ? 'video' : 'image')
@@ -2080,7 +1983,7 @@ export function App() {
             () => {
               setAway(NO_AWAY)
               closePhoto()
-              closeEdit()
+              edit.close()
               transition(() => setShown({ image: null, video: null }))
               closeApp()
               go('image')
@@ -2340,17 +2243,17 @@ export function App() {
                 <Running live={live} state={liveState!} now={now} />
               ) : editOpen ? (
                 <Editor
-                  key={editing!.url}
-                  url={editing!.url}
-                  alt={nameOf(editing!.from)}
-                  width={editing!.from.width}
-                  height={editing!.from.height}
-                  strokes={editing!.strokes}
-                  onStrokes={strokes => setEditing(e => e && { ...e, strokes })}
-                  onClose={closeEdit}
-                  select={{ run: what => selectIn(editing!.from, what), pick: picker?.missing === 0 }}
-                  onSelecting={setSelecting}
-                  lastPaint={lastPaint && Math.abs(Math.log((lastPaint.ratio * editing!.from.height) / editing!.from.width)) < 0.01 ? lastPaint.png : null}
+                  key={edit.now!.url}
+                  url={edit.now!.url}
+                  alt={nameOf(edit.now!.from)}
+                  width={edit.now!.from.width}
+                  height={edit.now!.from.height}
+                  strokes={edit.now!.strokes}
+                  onStrokes={edit.setStrokes}
+                  onClose={edit.close}
+                  select={{ run: edit.select, pick: picker?.missing === 0 }}
+                  onSelecting={edit.setSelecting}
+                  lastPaint={edit.samePaint}
                 />
               ) : photo && !isVideo ? (
                 <figure className="result" key={photo.url}>
@@ -2636,15 +2539,15 @@ export function App() {
             {!idle && starterCard}
 
             <div className="composer">
-              {editOpen && letterMode && (
+              {editOpen && edit.letterMode && (
                 <input
                   className="lettering"
-                  value={lettering}
-                  onChange={e => setLettering(e.target.value)}
+                  value={edit.lettering}
+                  onChange={e => edit.setLettering(e.target.value)}
                   onKeyDown={e => {
                     if (e.key !== 'Enter') return
                     e.preventDefault()
-                    void runEdit()
+                    void edit.run()
                   }}
                   maxLength={60}
                   spellCheck={false}
@@ -2654,11 +2557,11 @@ export function App() {
               )}
               <textarea
                 spellCheck={false}
-                value={editOpen ? editText : prompt}
-                onChange={e => (editOpen ? setEditText : setPrompt)(e.target.value)}
+                value={editOpen ? edit.text : prompt}
+                onChange={e => (editOpen ? edit.setText : setPrompt)(e.target.value)}
                 onKeyDown={onPromptKey}
                 placeholder={
-                  editOpen && letterMode ? tr('How the text looks (optional): neon sign, chalk on a blackboard, carved in wood') : editOpen ? tr('Say what to change: remove the bicycle, change the jacket to red') : appActive && app?.controls.find(c => c.kind === 'text')?.note ? app.controls.find(c => c.kind === 'text')!.note : anyLanguage
+                  editOpen && edit.letterMode ? tr('How the text looks (optional): neon sign, chalk on a blackboard, carved in wood') : editOpen ? tr('Say what to change: remove the bicycle, change the jacket to red') : appActive && app?.controls.find(c => c.kind === 'text')?.note ? app.controls.find(c => c.kind === 'text')!.note : anyLanguage
                     ? idle ? (isVideo ? tr('Describe the scene: {0}', idea()) : tr('Describe the image: {0}', idea())) : isVideo ? tr('Describe the scene and the camera movement: a fox running through the snow') : tr('Describe the image: a lighthouse on a cliff at sunset')
                     : isVideo ? 'Describe the scene and camera motion in English: a fox running through snow, slow tracking shot' : 'Describe the image in English: a lighthouse on a cliff at sunset'
                 }
@@ -2721,10 +2624,10 @@ export function App() {
                   </>
                 )}
                 <span className="hint">
-                  {editOpen && letterMode
-                    ? editing!.strokes.length ? tr('The text is read back and tried again when a letter comes out wrong') : tr('Paint where the text goes: a wall, a sign, a shirt')
+                  {editOpen && edit.letterMode
+                    ? edit.now!.strokes.length ? tr('The text is read back and tried again when a letter comes out wrong') : tr('Paint where the text goes: a wall, a sign, a shirt')
                     : editOpen
-                    ? editing!.strokes.length ? tr('Only what you painted changes') : tr('Paint the place if you want; without paint, the whole image can change')
+                    ? edit.now!.strokes.length ? tr('Only what you painted changes') : tr('Paint the place if you want; without paint, the whole image can change')
                     : appActive && !appHas('text')
                     ? appHas('video')
                       ? tr('This workflow does not use text: choose the video in the panel and generate')
@@ -2750,21 +2653,21 @@ export function App() {
                 )}
                 {editOpen ? (
                   <>
-                    <button className="btn small" aria-pressed={letterMode} onClick={() => setLetterMode(m => !m)} title={tr('Write a word or phrase in the image; it is read back and fixed when a letter comes out wrong')}>
+                    <button className="btn small" aria-pressed={edit.letterMode} onClick={() => edit.setLetterMode(m => !m)} title={tr('Write a word or phrase in the image; it is read back and fixed when a letter comes out wrong')}>
                       <Icon size={15}>{icons.text}</Icon>
                       {tr('Text')}
                     </button>
                     {/* Quantas versões da mesma edição, cada uma com outra seed: aparecem lado a lado na faixa de versões. */}
-                    <div className="tabs slide edit-count" role="group" aria-label={tr('How many versions')} style={{ '--i': [1, 2, 4].indexOf(editCount), '--n': 3 } as CSSProperties}>
+                    <div className="tabs slide edit-count" role="group" aria-label={tr('How many versions')} style={{ '--i': [1, 2, 4].indexOf(edit.count), '--n': 3 } as CSSProperties}>
                       {[1, 2, 4].map(n => (
-                        <button key={n} aria-pressed={editCount === n} onClick={() => setEditCount(n)} title={trn(n, '{0} version', '{0} versions')}>
+                        <button key={n} aria-pressed={edit.count === n} onClick={() => edit.setCount(n)} title={trn(n, '{0} version', '{0} versions')}>
                           {num(n)}
                         </button>
                       ))}
                     </div>
-                    <button className="btn primary" onClick={() => runEdit()} disabled={!canEdit}>
+                    <button className="btn primary" onClick={() => edit.run()} disabled={!edit.ready}>
                       <Icon>{icons.edit}</Icon>
-                      {editCount > 1 ? tr('Edit · {0} versions', editCount) : tr('Edit')}
+                      {edit.count > 1 ? tr('Edit · {0} versions', edit.count) : tr('Edit')}
                     </button>
                   </>
                 ) : (
