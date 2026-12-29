@@ -2481,5 +2481,6 @@
   "There are no model folders here. Choose the folder where the other program is installed, or its models folder.": "ここにはモデルのフォルダーがありません。ほかのプログラムがインストールされているフォルダーか、そのモデルフォルダーを選んでください。",
   "Wait for the generation to finish before changing these folders.": "これらのフォルダーを変更するには、生成が終わるまでお待ちください。",
   "This is the FramesUI folder: its models are already here.": "これは FramesUI のフォルダーです。モデルはすでにここにあります。",
-  "The engine did not start with this change, so I went back to the previous one. {0}": "この変更ではエンジンが起動しなかったため、元に戻しました。{0}"
+  "The engine did not start with this change, so I went back to the previous one. {0}": "この変更ではエンジンが起動しなかったため、元に戻しました。{0}",
+  "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "履歴を読み込めませんでした。別のプログラムがファイルを使用しています。失われたものはありません。そのプログラムを閉じて、FramesUI をもう一度開いてください。"
 }

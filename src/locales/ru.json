@@ -2628,5 +2628,6 @@
   "There are no model folders here. Choose the folder where the other program is installed, or its models folder.": "Здесь нет папок с моделями. Выберите папку, где установлена другая программа, или её папку с моделями.",
   "Wait for the generation to finish before changing these folders.": "Дождитесь окончания генерации, чтобы изменить эти папки.",
   "This is the FramesUI folder: its models are already here.": "Это папка FramesUI: её модели уже здесь.",
-  "The engine did not start with this change, so I went back to the previous one. {0}": "Движок не запустился с этим изменением, поэтому я вернул прежнее состояние. {0}"
+  "The engine did not start with this change, so I went back to the previous one. {0}": "Движок не запустился с этим изменением, поэтому я вернул прежнее состояние. {0}",
+  "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "Не удалось прочитать историю: её файл занят другой программой. Ничего не потеряно. Закройте эту программу и снова откройте FramesUI."
 }

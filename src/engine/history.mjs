@@ -4,6 +4,7 @@
 // shortcut: o arquivo inteiro é regravado a cada geração (~1,4 KB por item); trocar por banco quando passar de dezenas de milhares.
 import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { tr } from '../i18n.mjs'
 import { pngText } from '../renderer/flow/import.mjs'
 import { imageSize } from './batch.mjs'
 
@@ -47,11 +48,17 @@ function readAll(file) {
   const stamp = stampOf(file)
   const kept = cache.get(file)
   if (kept && kept.stamp === stamp) return kept.list
+  // Só arquivo que não existe é "sem histórico ainda". Preso por outro programa (antivírus, nuvem) e lido como vazio, a próxima geração
+  // gravaria por cima uma lista de um item só.
   let text
-  try {
-    text = readFileSync(file, 'utf8')
-  } catch {
-    return [] // sem histórico ainda
+  for (let tries = 5; text === undefined; tries--) {
+    try {
+      text = readFileSync(file, 'utf8')
+    } catch (err) {
+      if (/** @type {NodeJS.ErrnoException} */ (err).code === 'ENOENT') return []
+      if (!tries) throw new Error(tr('Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.'))
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100)
+    }
   }
   /** @type {Entry[]} */
   let list

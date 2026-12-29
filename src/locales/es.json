@@ -2530,5 +2530,6 @@
   "There are no model folders here. Choose the folder where the other program is installed, or its models folder.": "Aquí no hay carpetas de modelos. Elige la carpeta donde está instalado el otro programa o su carpeta de modelos.",
   "Wait for the generation to finish before changing these folders.": "Espera a que termine la generación para cambiar estas carpetas.",
   "This is the FramesUI folder: its models are already here.": "Esta es la carpeta de FramesUI: sus modelos ya están aquí.",
-  "The engine did not start with this change, so I went back to the previous one. {0}": "El motor no arrancó con este cambio, así que volví a lo anterior. {0}"
+  "The engine did not start with this change, so I went back to the previous one. {0}": "El motor no arrancó con este cambio, así que volví a lo anterior. {0}",
+  "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "No se pudo leer tu Historial: otro programa está usando su archivo. No se perdió nada. Cierra ese programa y vuelve a abrir FramesUI."
 }

@@ -76,6 +76,15 @@ test('pasta de saída que não dá para ler agora não apaga o histórico (antes
   assert.ok(existsSync(`${file}.bad`))
 })
 
+test('histórico preso por outro programa não vira lista vazia, e nada é gravado por cima', () => {
+  const held = path.join(path.dirname(file), 'preso.json')
+  assert.deepEqual(readEntries(held, out), [], 'arquivo que não existe: histórico vazio')
+  mkdirSync(held) // uma pasta no lugar dele: existe e não dá para ler
+  assert.throws(() => readEntries(held, out), /could not be read/)
+  assert.throws(() => saveEntries(held, out, [entry(1)]), /could not be read/)
+  rmSync(held, { recursive: true })
+})
+
 test('o que o limite antigo cortou volta, lido de dentro dos arquivos', () => {
   const list = Array.from({ length: 500 }, (_, n) => entry(n))
   save('Frames_antiga.png', png(graph), 1000)
