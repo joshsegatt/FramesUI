@@ -2,7 +2,7 @@
 // verdade, com o catálogo que os testes já usam, e "gera" sempre a mesma figura e o mesmo vídeo. O app liga este arquivo como ligaria o main.py
 // (fake-home.mjs o põe no lugar dele), então a instalação conferida, o processo, a porta, a fila e o WebSocket são os caminhos reais.
 const { createHash, randomUUID } = require('node:crypto')
-const { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } = require('node:fs')
+const { appendFileSync, copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } = require('node:fs')
 const http = require('node:http')
 const path = require('node:path')
 
@@ -34,6 +34,12 @@ async function run(id, client, prompt) {
       const file = path.join(__dirname, 'answers.json')
       const say = (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []).find(a => asked.includes(a.has))?.say ?? ''
       ;(outputs[id] ??= {})[node] = { text: [say] }
+    }
+    // As medidas dos planos de um filme: todos são o vídeo de mentira.
+    if (class_type === 'FramesMeasureShots') (outputs[id] ??= {})[node] = { text: [JSON.stringify(JSON.parse(prompt[node].inputs.files).map(() => ({ frames: 73, fps: 24, width: 480, height: 264, motion: Array(73).fill(0), focus: Array(73).fill([0.5, 0.5]), sound: null })))] }
+    if (class_type === 'PreviewAudio') {
+      copyFileSync(path.join(__dirname, 'figure.flac'), path.join(data, 'output', 'fake.flac'))
+      ;(outputs[id] ??= {})[node] = { audio: [{ filename: 'fake.flac', subfolder: '', type: 'output' }] }
     }
     const kind = class_type === 'SaveVideo' ? 'mp4' : /^SaveImage/.test(class_type) ? 'png' : null
     if (!kind) continue
@@ -73,6 +79,7 @@ const server = http.createServer(async (req, res) => {
     for await (const chunk of req) body += chunk
     const { prompt, client_id } = JSON.parse(body)
     const id = `fake-${randomUUID()}`
+    appendFileSync(path.join(__dirname, 'asked.jsonl'), `${JSON.stringify(prompt)}\n`) // o que cada prova quiser conferir
     json({ prompt_id: id, node_errors: {} })
     return run(id, client_id, prompt)
   }

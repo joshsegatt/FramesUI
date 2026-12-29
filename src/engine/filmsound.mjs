@@ -1,6 +1,6 @@
 // @ts-check
-// O som de um filme de Anime. Os efeitos de antes eram senos e ruído feitos no motor (montage.py), e o dono recusou todos (2026-12-28);
-// este, ele escolheu ouvindo quatro versões da mesma luta. São três sons por cima do filme já cortado:
+// O som de um filme mudo: o do Anime, já cortado, e o do Cinema, de planos inteiros. Os efeitos de antes eram senos e ruído feitos no motor
+// (montage.py) e não convenciam; este foi escolhido de ouvido entre quatro versões da mesma luta (2026-12-28). São três sons por cima do filme:
 // 1. o LTX-2.3 vê o filme e faz só o som dele: a imagem entra parada (máscara 0) e o áudio nasce do ruído. Ele acerta sozinho o choque, o
 //    rugido e os passos. Só com nós que o motor já tem;
 // 2. um impacto em cada contato, onde o som do filme inteiro sai macio: o mesmo LTX, sem vídeo nenhum. Na versão aprovada eles vinham do
@@ -268,7 +268,7 @@ export function hitsOf(edit, plan) {
   return hits.map((h, i) => ({ at: h.at, shot: plan.shots[on(h.at)], big: i === big && h.gain >= 0.9 }))
 }
 
-/** Volumes de cada som contra o do LTX, em dB, tirados da versão que o dono aprovou: a música em LUFS, os impactos pelo pico. */
+/** Volumes de cada som contra o do LTX, em dB, tirados da versão escolhida de ouvido: a música em LUFS, os impactos pelo pico. */
 const MUSIC = -4.3
 const BIG = 7.4
 const CLASH = 1.5

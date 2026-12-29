@@ -5,12 +5,13 @@ import { CAMERA_DOWNLOAD } from '../engine/camera.mjs'
 import { clipDue, continues, endKey, endOf, filmsHere, frameDue, frameOdd, frameWaits, keepVersion, settleOrders, shotCost, shotPictures, strayedBefore, TAKE_TRIES, takesOf, verdictOf, withEnd, withSheet, withTake, withUnseen } from '../engine/director.mjs'
 import { overCap } from '../engine/cloudprice.mjs'
 import { hasMontage } from '../engine/montage.mjs'
+import { studioKind } from '../engine/studios.mjs'
 import { captionLayers } from './captions'
 import { clean, usd } from './cloudkit'
 import { confirmDelete } from './Confirm'
 import { inputSrc } from './Gallery'
 import { newRun, type Run } from './queue'
-import type { CloudModel, Entry, FilmDoc, StudioKind } from './frames.d.ts'
+import type { CaptionLayer, CloudModel, Entry, FilmDoc, StudioKind } from './frames.d.ts'
 import { message } from './message'
 
 export const newSeed = () => Math.floor(Math.random() * 2 ** 31)
@@ -98,6 +99,9 @@ const END_TRIES = 3
 
 // O que acabou de sair e ainda não chegou ao Histórico da tela: a etapa seguinte já conta com ele.
 const fresh = new Set<string>()
+/** Um plano pago já vem com som: sem a pessoa escolher outro, é o dele que fica. */
+export const heardShots = (doc: FilmDoc, history: Entry[]) => doc.clips.some(c => !!c && history.some(e => e.file === c && e.tool === 'cloud'))
+
 /** O arquivo ainda existe para o filme. */
 const isKnown = (file: string | null | undefined, history: Entry[]) => {
   if (!file) return false
@@ -499,6 +503,14 @@ export function filmRunner(deps: FilmDeps) {
     }
   }
 
+  /** O que vai junto para montar: os cortes do studio, ou só o som (Cinema); nada: os planos são juntados como estão. */
+  const cutOf = (d: FilmDoc, captions: CaptionLayer[]) => {
+    const { studio } = d.plan
+    const sound = { ...(d.cut?.sound ? { sound: d.cut.sound } : {}), music: d.cut?.music !== false, take: d.cut?.take ?? 0 }
+    if (hasMontage(studio)) return d.cut?.plain ? null : { plan: d.plan, calm: !!d.cut?.calm, captions, ...(studio === 'anime' ? sound : {}) }
+    return studioKind(studio) === 'cinema' && (d.cut?.sound ?? (heardShots(d, deps.history()) ? 'simple' : 'fast')) !== 'simple' ? { plan: d.plan, ...sound } : null
+  }
+
   async function assemble(id: string) {
     stops.delete(id)
     const d = docNow(id)
@@ -510,7 +522,8 @@ export function filmRunner(deps: FilmDeps) {
     const e = await queued(d.id, 'video', tr('Director: film'), async run => {
       const first = deps.history().find(x => x.file === d.clips[0])
       const captions = cut && d.plan.studio === 'drama' && d.cut?.captions !== false && first ? await captionLayers(d.plan, first.width, first.height, d.cut?.captionStyle) : []
-      return window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c), studio: d.plan.studio ?? 'cinema', ...(d.song ? { song: d.song } : {}), ...(cut ? { cut: { plan: d.plan, calm: !!d.cut?.calm, captions, ...(d.plan.studio === 'anime' ? { ...(d.cut?.sound ? { sound: d.cut.sound } : {}), music: d.cut?.music !== false, take: d.cut?.take ?? 0 } : {}) } } : {}) })
+      const made = cutOf(d, captions)
+      return window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c), studio: d.plan.studio ?? 'cinema', ...(d.song ? { song: d.song } : {}), ...(made ? { cut: made } : {}) })
     })
     if (e) patch(d.id, x => ({ ...x, film: e.file, uncut: cut && e.cuts === undefined }))
     setMaking([mk(d.id, 'film')], false)

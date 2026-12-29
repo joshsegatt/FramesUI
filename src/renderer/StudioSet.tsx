@@ -177,34 +177,46 @@ export function CutPanel({ studio, value, onPick, disabled, uncut, picture, word
           </span>
         </label>
       )}
-      {!value.plain && !uncut && studio === 'anime' && <SoundPick value={value} onPick={onPick} disabled={disabled} song={song} made={made} onError={onError} />}
+      {!value.plain && !uncut && studio === 'anime' && <SoundPick studio="anime" value={value} onPick={onPick} disabled={disabled} song={song} made={made} onError={onError} />}
     </div>
   )
 }
 
-const SOUND_WAYS: [FilmSoundWay, string, string][] = [
-  ['best', msg('Detailed'), msg('A model watches the film and makes its sound: rain, steps, blows and voices of the fight. About 7 minutes for every 11 seconds of film.')],
-  ['fast', msg('Fast'), msg('The same idea in 8 steps: about 3 minutes for every 11 seconds of film, with less detail.')],
-  ['simple', msg('Simple'), msg('Short effects made by the app, with no model. Ready in seconds.')],
-]
-/** O som do filme de Anime. No PC em que os modelos não cabem não há escolha a fazer: ficam os efeitos simples, e nada aparece. */
-function SoundPick({ value, onPick, disabled, song, made, onError }: { value: FilmCut; onPick: (c: FilmCut) => void; disabled?: boolean; song: boolean; made: boolean; onError: (text: string) => void }) {
+const FAST: [FilmSoundWay, string, string] = ['fast', msg('Fast'), msg('The same idea in 8 steps: about 3 minutes for every 11 seconds of film, with less detail.')]
+const SOUND_WAYS: Record<'anime' | 'cinema', [FilmSoundWay, string, string][]> = {
+  anime: [
+    ['best', msg('Detailed'), msg('A model watches the film and makes its sound: rain, steps, blows and voices of the fight. About 7 minutes for every 11 seconds of film.')],
+    FAST,
+    ['simple', msg('Simple'), msg('Short effects made by the app, with no model. Ready in seconds.')],
+  ],
+  cinema: [
+    ['best', msg('Detailed'), msg('A model watches the film and makes its sound: wind, waves, engines and steps. About 7 minutes for every 11 seconds of film.')],
+    FAST,
+    ['simple', msg('None'), msg('No sound is made. Only a soundtrack you choose is heard, or the sound a paid shot already has.')],
+  ],
+}
+/**
+ * O som do filme de Anime ou de Cinema. No PC em que os modelos não cabem não há escolha a fazer, e nada aparece. heard: há plano com som próprio.
+ */
+export function SoundPick({ studio, heard, value, onPick, disabled, song, made, onError }: { studio: 'anime' | 'cinema'; heard?: boolean; value: FilmCut; onPick: (c: FilmCut) => void; disabled?: boolean; song: boolean; made: boolean; onError: (text: string) => void }) {
   const { info, button } = useNeeds(() => window.api.directorSound(), 'sound', onError)
   if (!info?.fits) return null
   const ready = !info.missing
-  const way = ready ? (value.sound ?? 'fast') : 'simple'
-  const at = SOUND_WAYS.findIndex(([k]) => k === way)
+  const way = ready ? (value.sound ?? (heard ? 'simple' : 'fast')) : 'simple'
+  const ways = SOUND_WAYS[studio]
+  const at = ways.findIndex(([k]) => k === way)
   return (
     <div className="field desk-sound" data-sound={way}>
       <span>{tr('Sound')}</span>
-      <div className="tabs slide" role="group" aria-label={tr('Sound')} style={{ '--i': at, '--n': SOUND_WAYS.length } as CSSProperties}>
-        {SOUND_WAYS.map(([k, name]) => (
+      <div className="tabs slide" role="group" aria-label={tr('Sound')} style={{ '--i': at, '--n': ways.length } as CSSProperties}>
+        {ways.map(([k, name]) => (
           <button key={k} aria-pressed={k === way} disabled={disabled || (k !== 'simple' && !ready)} onClick={() => onPick({ ...value, sound: k })}>
             {tr(name)}
           </button>
         ))}
       </div>
-      <small>{tr(SOUND_WAYS[at][2])}</small>
+      <small>{tr(ways[at][2])}</small>
+      {heard && way !== 'simple' && <small className="desk-missing">{tr('This sound takes the place of the one the paid shots have.')}</small>}
       {!ready && (
         <p className="studio-klein" data-needs={info.template}>
           {tr('Your computer can make real sound for this film, with models that are not on it yet ({0}).', `${num(Math.round(info.size / 1e8) / 10)} GB`)}
@@ -216,7 +228,7 @@ function SoundPick({ value, onPick, disabled, song, made, onError }: { value: Fi
           <input type="checkbox" checked={value.music !== false} disabled={disabled} onChange={e => onPick({ ...value, music: e.target.checked })} />
           <span>
             {tr('Music')}
-            <small>{tr('Made for this film, turning on the biggest blow. A soundtrack you choose takes its place.')}</small>
+            <small>{studio === 'anime' ? tr('Made for this film, turning on the biggest blow. A soundtrack you choose takes its place.') : tr('Made for this film. A soundtrack you choose takes its place.')}</small>
           </span>
         </label>
       )}
