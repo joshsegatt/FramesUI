@@ -5,7 +5,7 @@
 // Modelo pago só depois do preço aceito numa janela, em qualquer modo.
 import { ArrowClockwiseIcon, CheckIcon, FilmSlateIcon, PencilSimpleIcon, SparkleIcon, StopIcon, WarningIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, filmRoof, pickVersion, refilm, verdictOf, versionsOf } from '../engine/director.mjs'
+import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, filmRoof, graveShots, pickVersion, refilm, verdictOf, versionsOf } from '../engine/director.mjs'
 import { changedIdea, changesSet, filmIdea, stageFor, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
 import { num, tr, trn } from '../i18n.mjs'
 import { spent } from './AgentParts'
@@ -66,10 +66,10 @@ const once = async (turn: string, fn: () => Promise<unknown>) => {
 }
 
 /** Os planos que a pessoa precisa olhar: os que a conferência reprovou e os que ninguém conferiu. '' quando não há nenhum. */
-function warned(id: string | undefined) {
+function warned(id: string | undefined, but: number[] = []) {
   const doc = id ? docNow(id) : null
   if (!doc) return ''
-  const list = (what: 'bad' | 'unseen') => doc.plan.shots.flatMap((_, i) => (verdictOf(doc, i) === what ? [num(i + 1)] : [])).join(', ')
+  const list = (what: 'bad' | 'unseen') => doc.plan.shots.flatMap((_, i) => (verdictOf(doc, i) === what && !but.includes(i) ? [num(i + 1)] : [])).join(', ')
   const [bad, unseen] = [list('bad'), list('unseen')]
   return [bad && tr('Look at these shots, each has a warning: {0}.', bad), unseen && tr('These shots were not checked: {0}.', unseen)].filter(Boolean).join(' ')
 }
@@ -181,7 +181,7 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
     return isStopped(id) ? 'stopped' : film ? 'ok' : { error: error || tr('This step did not finish.') }
   }
 
-  /** Faz uma etapa e para na seguinte; com auto, segue até o filme pronto. */
+  /** Faz uma etapa e para na seguinte; com auto, segue até o filme pronto, e só para antes de filmar um quadro com defeito grave. */
   async function make(turn: string, film: FilmTalk, what: Making, auto: boolean) {
     for (let now: Making = what; ; now = NEXT[now as 'cast' | 'board']) {
       patch(turn, { state: 'running', film: { ...film, stage: now }, text: '', error: undefined, runSince: Date.now() })
@@ -189,8 +189,11 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
       if (end === 'stopped') return patch(turn, t => ({ state: 'stopped', ...worked(t) }))
       if (typeof end === 'object') return patch(turn, t => ({ state: 'error', error: end.error, ...worked(t) }))
       const next: FilmTalk = { ...film, stage: end === 'back' ? 'board' : now === 'shoot' ? 'done' : now }
-      patch(turn, t => ({ state: next.stage === 'done' ? 'done' : 'ready', film: next, text: saying(next), ...worked(t) }))
-      if (!auto || end === 'back' || now === 'shoot') return
+      const doc = docNow(film.id!)
+      const grave = auto && now === 'board' && doc ? graveShots(doc) : []
+      const halt = tr('I stopped before filming. These shots have a serious problem: {0}. Redo the frame, or film them as they are.', grave.map(i => num(i + 1)).join(', '))
+      patch(turn, t => ({ state: next.stage === 'done' ? 'done' : 'ready', film: next, text: grave.length ? `${halt} ${warned(film.id, grave)}`.trim() : saying(next), ...worked(t) }))
+      if (!auto || grave.length || end === 'back' || now === 'shoot') return
     }
   }
 

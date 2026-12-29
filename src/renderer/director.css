@@ -893,6 +893,29 @@
 }
 
 /* A ficha do personagem no painel da mesa: os campos em duas colunas, roupa e jeito de andar na linha toda. */
+.desk-person {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.desk-person > div {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.desk-person img {
+  flex: none;
+  width: 72px;
+  height: 90px;
+  border-radius: var(--r-s);
+  object-fit: cover;
+}
+.desk-person p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
 .desk-traits {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1023,6 +1046,9 @@
   box-shadow: inset 0 0 0 1.5px var(--accent);
   font-size: 13px;
   font-weight: 600;
+}
+.studio-picked[data-series] li {
+  padding-left: 12px;
 }
 .studio-picked .desk-avatar {
   width: 26px;
@@ -1266,7 +1292,9 @@
 .studio-composer-foot .studio-hint {
   margin-left: auto;
 }
+/* No fluxo: solto no pé, cobria o formato e a duração. */
 .studio-composer > .error {
+  position: static;
   margin: 0;
 }
 .studio-chip {

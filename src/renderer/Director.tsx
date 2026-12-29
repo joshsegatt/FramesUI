@@ -33,6 +33,7 @@ import {
 import { Studio, STUDIOS, type StudioKey, StudioBanner } from './Studio'
 import type { Run } from './queue'
 import { CAMERAS, clipDue, continues, dropShot, editKept, frameDue, reviewOf, duplicateShot, editShot, endOf, FILM_FORMATS, looksFor, filmRoof, MAX_IN_SHOT, shotRoof, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, withThing, filmsHere, takesOf, verdictOf } from '../engine/director.mjs'
+import { carried, nextEpisode } from '../engine/series.mjs'
 import { TEMPO_KEYS } from '../engine/set.mjs'
 import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, TEMPO_NAMES, useCrew } from './StudioSet'
 import { lineSeconds, songAt, studioOf } from '../engine/studios.mjs'
@@ -44,6 +45,7 @@ import { useFromTop } from './scroll'
 import { needsLine } from './needs'
 import { shows } from '../engine/things.mjs'
 import { filmRunner, filmStep, mk, newSeed, patch, setAt, setWork, shelf, subscribe, watchOrders, workNow, type Waits } from './film'
+import { PersonPhoto } from './PersonPhoto'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { msg, num, tr, trn } from '../i18n.mjs'
 import type { Camera, FilmSet, Tempo, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmShot, FilmSong, ShotSize, Trait } from './frames.d.ts'
@@ -160,6 +162,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const rules = studioOf(kind)
   const [product, setProduct] = useState<Product | null>(null)
   const [song, setSong] = useState<FilmSong | null>(null)
+  // O filme que o próximo roteiro continua (Drama curto).
+  const [before, setBefore] = useState<FilmDoc | null>(null)
   const songs = useMemo(() => history.filter(e => e.kind === 'audio'), [history])
   // A lista do "@" fecha um pouco depois de o campo perder o foco (o clique numa opção chega antes); a ficha Elementos cancela.
   const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -201,6 +205,17 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     const now = workNow().doc
     if (now) shelf.set(now.id, now)
   }
+  /** O episódio seguinte: a barra de criação do Drama, já sabendo de qual filme ele continua. */
+  const goOn = (d: FilmDoc) => {
+    open(null)
+    setBefore(d)
+    setFormat(d.format)
+    // O que sobrou do último roteiro contaria como escolha nova: trocaria o visual e refaria os lugares.
+    setLook('auto')
+    setSet({})
+    setIdea('')
+    setWork(w => ({ ...w, studio: 'drama' }))
+  }
   const open = (next: FilmDoc | null) => {
     shelve()
     setError('')
@@ -214,21 +229,29 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   }
 
   async function write() {
-    if (!idea.trim() || writing || lacks) return
+    if (!ready || writing || lacks) return
     setWriting(true)
     setError('')
     try {
-      const written = await window.api.directorPlan({ idea: idea.trim(), format, seconds, elements: picked.map(e => ({ id: e.id })), studio: kind, tempo, set, ...(kind === 'ad' ? { product: product!.name } : {}), ...(kind === 'clip' ? { song: song! } : {}) })
+      const text = idea.trim() || tr('The story goes on')
+      const episode = after ? nextEpisode(after) : undefined
+      const written = await window.api.directorPlan({ idea: text, format, seconds, elements: picked.map(e => ({ id: e.id })), studio: kind, tempo, set, ...(kind === 'ad' ? { product: product!.name } : {}), ...(kind === 'clip' ? { song: song! } : {}), ...(after ? { before: { plan: after.plan, episode: episode! } } : {}) })
       // O look pronto troca o que o roteiro escreveu, antes de qualquer folha.
       const plan = look === 'auto' ? written : { ...written, look: looksFor(kind)[look] }
       const n = plan.shots.length
       // O elemento de mesmo nome já tem a folha: ela entra no filme e o elenco não é refeito.
       const sheets: Record<string, string> = {}
       const linked: Record<string, string> = {}
+      if (after) {
+        const old = carried(plan, after)
+        // O lugar é refeito quando o episódio ganha outro look, câmera ou luz.
+        Object.assign(linked, old.elements)
+        for (const [id, file] of Object.entries(old.sheets)) if (known.has(file) && ((look === 'auto' && !Object.keys(set).length) || plan.cast.some(m => m.id === id))) sheets[id] = file
+      }
       for (const [kind, list] of [['cast', plan.cast], ['places', plan.places]] as const)
         for (const m of list) {
           const e = picked.find(x => x.kind === kind && x.name.trim().toLowerCase() === m.name.trim().toLowerCase())
-          if (!e) continue
+          if (!e || linked[m.id] || sheets[m.id]) continue
           linked[m.id] = e.id
           // A imagem de um lugar salvo é de outro visual quando a pessoa escolheu um look pronto: ele é refeito no novo.
           if (e.sheet && known.has(e.sheet) && (kind === 'cast' || look === 'auto')) sheets[m.id] = e.sheet
@@ -236,8 +259,9 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
       // O filme que estava aberto (a pessoa abriu um projeto enquanto o roteiro era escrito) vai para a prateleira: o que chegar dele
       // não se perde.
       shelve()
-      setWork(w => ({ ...w, studio: kind, dirty: true, doc: { ...(kind === 'ad' ? { product: product!.name } : {}), ...(kind === 'clip' ? { song } : {}), id: newId(), idea: idea.trim(), format, seconds, plan, sheets, elements: linked, frames: Array(n).fill(null), odd: Array(n).fill(null), clips: Array(n).fill(null), seed: newSeed() } }))
+      setWork(w => ({ ...w, studio: kind, dirty: true, doc: { ...(kind === 'ad' ? { product: product!.name } : {}), ...(kind === 'clip' ? { song } : {}), ...(episode ? { episode } : {}), id: newId(), idea: text, format, seconds, plan, sheets, elements: linked, frames: Array(n).fill(null), odd: Array(n).fill(null), clips: Array(n).fill(null), seed: newSeed() } }))
       setPicked([])
+      setBefore(null)
       setPick({ kind: 'film' })
     } catch (err) {
       setError(message(err))
@@ -264,13 +288,16 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     setError('')
     try {
       const sheet = d.sheets[m.id]
-      const e = await window.api.elementSave({ element: { id: d.elements?.[m.id], kind, name: m.name, look: m.look, ...(m.traits ? { traits: m.traits } : {}), ...(d.plan.studio === 'drama' ? { voice: m.voice ?? '' } : {}), ...(sheet && known.has(sheet) ? { sheet } : {}) } })
+      const e = await window.api.elementSave({ element: { id: d.elements?.[m.id], kind, name: m.name, look: m.look, ...(m.traits ? { traits: m.traits } : {}), ...(m.photo ? { photo: m.photo } : {}), ...(d.plan.studio === 'drama' ? { voice: m.voice ?? '' } : {}), ...(sheet && known.has(sheet) ? { sheet } : {}) } })
       patch(d.id, x => ({ ...x, elements: { ...x.elements, [m.id]: e.id } }))
     } catch (err) {
       setError(message(err))
     }
   }
 
+  const after = kind === 'drama' ? before : null
+  // Continuando uma série, a ideia pode ficar vazia: o roteiro parte do que aconteceu.
+  const ready = !!idea.trim() || !!after
   /** O que falta escolher antes do roteiro: o Anúncio parte da foto, o Clipe da música. */
   const lacks = kind === 'ad' && !product ? tr('Choose the photo of the product first.') : kind === 'clip' && !song ? tr('Choose the song first.') : ''
 
@@ -358,7 +385,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           onBlur={() => (blurTimer.current = setTimeout(() => setMention(null), 150))}
           rows={3}
           maxLength={2000}
-          placeholder={tr(WORDS[kind].hint)}
+          placeholder={after ? tr('What happens next? Leave it empty and the script decides.') : tr(WORDS[kind].hint)}
           role="combobox"
           aria-expanded={!!mention}
           aria-controls="studio-mention"
@@ -378,6 +405,16 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           </ul>
         )}
       </div>
+      {after && (
+        <ul className="studio-picked" aria-label={tr('Series')} data-series>
+          <li>
+            {tr('Episode {0}, after “{1}”', num(nextEpisode(after).n), after.plan.title)}
+            <button className="icon-btn" onClick={() => setBefore(null)} disabled={writing} aria-label={tr('Start a new story')} title={tr('Start a new story')}>
+              <XIcon size={12} />
+            </button>
+          </li>
+        </ul>
+      )}
       {picked.length > 0 && (
         <ul className="studio-picked" aria-label={tr('In this film')}>
           {picked.map(e => (
@@ -392,7 +429,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         </ul>
       )}
         </div>
-        <button className="btn primary studio-write" onClick={() => void write()} disabled={!idea.trim() || writing || !!lacks} title={lacks || undefined} aria-busy={writing}>
+        <button className="btn primary studio-write" onClick={() => void write()} disabled={!ready || writing || !!lacks} title={lacks || undefined} aria-busy={writing}>
           <SparkleIcon size={18} weight="fill" />
           {writing ? tr('Writing the script…') : tr('Write the script')}
         </button>
@@ -983,6 +1020,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 <span>{member.kind === 'cast' ? tr('Who {0} is', member.name) : tr('How {0} looks', member.name)}</span>
                 <textarea value={member.look} onChange={e => editMember(member.kind, member.id, { look: e.target.value })} rows={member.kind === 'cast' ? 2 : 6} maxLength={600} disabled={busy} />
               </label>
+              {member.kind === 'cast' && <PersonPhoto key={`${doc.id}:${member.id}`} film={doc.id} member={member} disabled={busy} onChange={c => editMember('cast', member.id, c)} onError={setError} />}
               {member.kind === 'cast' && (
                 <fieldset className="desk-traits" disabled={busy}>
                   <legend>{tr('Locked in every shot')}</legend>
@@ -1005,7 +1043,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
               )}
               <HowMade history={history} files={[{ name: tr('Picture'), file: doc.sheets[member.id] }]} />
               <div className="desk-actions">
-                <button className="btn small" onClick={() => void film.makeCast(doc.id, member.id)} disabled={busy}>
+                <button className="btn small" onClick={() => void film.makeCast(doc.id, member.id)} disabled={busy} data-make>
                   <ArrowClockwiseIcon size={14} />
                   {has(doc.sheets[member.id]) ? tr('Redo') : tr('Make')}
                 </button>
@@ -1039,6 +1077,12 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 >
                   <PlayIcon size={16} weight="fill" />
                   {tr('Watch the premiere')}
+                </button>
+              )}
+              {kind === 'drama' && (
+                <button className="btn" onClick={() => goOn(doc)} disabled={busy} data-next-episode title={tr('The same characters, places and look, in a new script that starts where this one ends')}>
+                  <BookOpenTextIcon size={16} />
+                  {tr('Next episode')}
                 </button>
               )}
               {filmDone && <FilmFiles key={doc.id} doc={doc} entry={history.find(e => e.file === doc.film)} src={src} onError={setError} onOpen={onOpen} />}
@@ -1105,6 +1149,12 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 }}
               />
               <dl className="desk-facts">
+                {doc.episode && (
+                  <>
+                    <dt>{tr('Series')}</dt>
+                    <dd>{tr('Episode {0}, after “{1}”', num(doc.episode.n), doc.episode.past.at(-1)?.title ?? '')}</dd>
+                  </>
+                )}
                 <dt>{tr('Look')}</dt>
                 <dd>{plan.look}</dd>
                 <dt>{tr('Length')}</dt>

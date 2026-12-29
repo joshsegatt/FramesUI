@@ -52,6 +52,16 @@ The new part is made with Wan 2.2 5B, whatever made the first one, and has no so
 
 The new frames are guesses between two real ones: fast motion can look smeared. In a video with cuts, the frame made at each cut mixes the two scenes for an instant, so the finished films of **Studio** do not have this action: use it on each shot instead. The engine opens every frame in your PC's memory, so FramesUI tells you when a video is too long for it.
 
+## Copy the movement of a video
+
+The person in a photo does what the person in a video does.
+
+1. Open **Templates**, search for **Wan Animate 2** and click **Use**. The first time, click **Download all** (25 GB).
+2. In **Who moves**, choose the photo. In **Video with the movement**, choose an MP4 or MOV file.
+3. Describe who is in the photo and where the scene happens, then click **Generate video**.
+
+It copies the first 81 frames: about 3 seconds of most videos, and half that in one recorded at 60 frames per second. The result keeps the sound and the direction of the video, upright or sideways, at 480 × 832. It works best with one person, no cuts, and the whole body in the video and in the photo. Leave space above the head: a raised hand can be cut off at the top. On an RTX 5070 Ti, a copy takes a little over 3 minutes. Use photos and videos of people who agreed to it.
+
 ## Continue from the last frame
 
 A video can start where another one ended:

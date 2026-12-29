@@ -82,7 +82,7 @@ const FLAW_TEXT = {
   loose: msg('a weapon nobody is holding'),
 }
 export const setAt = <T,>(list: T[], i: number, v: T) => list.map((x, k) => (k === i ? v : x))
-const setMaking = (keys: string[], on: boolean) => setWork(w => ({ ...w, making: on ? new Set([...w.making, ...keys]) : new Set([...w.making].filter(k => !keys.includes(k))) }))
+export const setMaking = (keys: string[], on: boolean) => setWork(w => ({ ...w, making: on ? new Set([...w.making, ...keys]) : new Set([...w.making].filter(k => !keys.includes(k))) }))
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 subscribe(() => {
   if (!work.doc || !work.dirty) return
@@ -219,15 +219,18 @@ export function filmRunner(deps: FilmDeps) {
 
   /** O aviso de um quadro reprovado, no idioma da pessoa. */
   const oddText = (check: NonNullable<Awaited<ReturnType<typeof window.api.directorCheck>>>) =>
-    check.flaws.length
-      ? check.flaws.map(f => tr(FLAW_TEXT[f])).join('; ')
-      : check.place
+    [
+      check.place
         ? tr('Not in the place: {0}', check.why)
         : check.sense
           ? tr('Missing in the picture: {0}', check.why)
-        : check.product
-          ? tr('Not the product in the photo: {0}', check.why)
-          : check.why || tr('Does not match the cast')
+          : check.product
+            ? tr('Not the product in the photo: {0}', check.why)
+            : check.why || (check.flaws.length ? '' : tr('Does not match the cast')),
+      ...check.flaws.map(f => tr(FLAW_TEXT[f])),
+    ]
+      .filter(Boolean)
+      .join('; ')
 
   /**
    * Pergunta o que cada plano precisa mostrar (sense.mjs) e como é o objeto que volta (things.mjs), só quando ainda não há resposta. Sem ela, o quadro é
@@ -252,7 +255,7 @@ export function filmRunner(deps: FilmDeps) {
   async function drawFrames(before: FilmDoc, list: number[], seedFor: (i: number) => number): Promise<void> {
     const d = await withSense(before, list)
     if (stops.has(d.id)) return
-    const best = new Map<number, { file: string; odd: string; faults: number }>()
+    const best = new Map<number, { file: string; odd: string; grave: boolean; faults: number }>()
     let todo = list
     for (let round = 0; round < TAKE_TRIES && todo.length; round++) {
       const keys = todo.map(i => mk(d.id, `frame${i}`))
@@ -274,10 +277,11 @@ export function filmRunner(deps: FilmDeps) {
               best.delete(i)
               return null
             }
-            const odd = oddText(check)
-            patch(d.id, x => (x.frames[i] === file ? withTake(x, i, { file, odd }) : x))
+            const [odd, { grave }] = [oddText(check), check]
+            patch(d.id, x => (x.frames[i] === file ? withTake(x, i, { file, odd, grave }) : x))
             const was = best.get(i)
-            if (!was || check.faults < was.faults) best.set(i, { file, odd, faults: check.faults })
+            // Entre dois reprovados, vale antes o que não tem defeito grave.
+            if (!was || (was.grave && !grave) || (was.grave === grave && check.faults < was.faults)) best.set(i, { file, odd, grave, faults: check.faults })
             return i
           }),
         )
@@ -289,7 +293,7 @@ export function filmRunner(deps: FilmDeps) {
         setMaking(keys, false)
       }
     }
-    for (const [i, { file, odd }] of best) patch(d.id, x => (takesOf(x, i).some(t => t.file === file) ? withTake(x, i, { file, odd }) : x))
+    for (const [i, { file, odd, grave }] of best) patch(d.id, x => (takesOf(x, i).some(t => t.file === file) ? withTake(x, i, { file, odd, grave }) : x))
   }
   /**
    * O desenho de como cada plano do Anime termina: a câmera boa filma até ele, e a roupa e a pose não se perdem no meio. Só onde ela está

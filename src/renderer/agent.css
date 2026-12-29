@@ -397,6 +397,7 @@
 }
 .agent-status small {
   color: var(--text-3);
+  flex: none;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }

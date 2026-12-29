@@ -306,10 +306,10 @@ export function put(prompt, inputs, key, value, cut = false) {
  */
 const putText = (prompt, node, text) => (('text' in node.inputs ? ['text'] : 'prompt' in node.inputs ? ['prompt'] : ['clip_l', 't5xxl']).forEach(k => put(prompt, node.inputs, k, text, true)))
 
-/** Só o que leva às imagens salvas: prévias e etapas puladas (e os modelos delas) não rodam. @param {Prompt} prompt @returns {Prompt} */
-function prune(prompt) {
+/** Só o que leva às imagens salvas: prévias e etapas puladas (e os modelos delas) não rodam. from: os nós de saída, quando não são elas. @param {Prompt} prompt @param {string[]} [from] @returns {Prompt} */
+export function prune(prompt, from = Object.keys(prompt).filter(id => prompt[id].class_type.startsWith('SaveImage'))) {
   const keep = new Set()
-  const queue = Object.keys(prompt).filter(id => prompt[id].class_type.startsWith('SaveImage'))
+  const queue = [...from]
   if (!queue.length) return prompt
   while (queue.length) {
     const id = /** @type {string} */ (queue.pop())

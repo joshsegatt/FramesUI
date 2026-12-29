@@ -185,7 +185,10 @@ try {
   const bytes = (/** @type {any} */ r) => Buffer.from(r.image_url.url.split(',')[1], 'base64')
   fail(m.model === muse.id && m.duration === 4 && m.aspect_ratio === '9:16' && m.provider.data_collection === 'deny', `Pedido do Muse: ${JSON.stringify({ ...m, input_references: 0 })}`)
   fail(!m.frame_images && m.input_references.length === 3, `O Muse deveria receber quadro, folha e lugar: ${m.input_references?.length}`)
-  fail(/^Image 1 is the opening frame.*Image 2 is the reference sheet of Lúcia/.test(m.prompt) && m.prompt.includes('Você mentiu para mim.'), `Texto do Muse: ${m.prompt}`)
+  // Quem está no plano e o que diz vêm do filme: o drama do verify:studios muda a cada vez.
+  const told = old.plan.shots[1]
+  const who = old.plan.cast.find((/** @type {any} */ c) => c.id === told.cast[0]).name
+  fail(m.prompt.startsWith('Image 1 is the opening frame') && m.prompt.includes(`Image 2 is the reference sheet of ${who}:`) && m.prompt.includes(`"${told.line.text}"`), `Texto do Muse, com ${who}: ${m.prompt}`)
   fail(w.model === 'alibaba/wan-3.0' && w.frame_images.length === 1 && w.frame_images[0].frame_type === 'first_frame' && !w.input_references && !/Image 1/.test(w.prompt), `Pedido do Wan: ${JSON.stringify({ ...w, frame_images: 0 })}`)
   for (const b of [...m.input_references.map(bytes), bytes(w.frame_images[0])]) fail(b[0] === 0xff && b[1] === 0xd8 && imageSize(b)?.width && !b.includes('Exif') && !b.includes('class_type'), 'Uma imagem saiu sem ser redesenhada.')
   await shotAt(1)

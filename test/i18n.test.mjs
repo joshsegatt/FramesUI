@@ -93,3 +93,11 @@ test('traduz, conta e escreve números do jeito de cada idioma', () => {
   assert.equal(num(1.5, 1), '1.5')
   assert.equal(tr('a text nobody translated {0}', 7), 'a text nobody translated 7')
 })
+
+test('a aba Studio tem um nome só em cada idioma que a traduz', () => {
+  for (const [lang, own] of [['es', 'Estudio'], ['ja', 'スタジオ'], ['pt-BR', 'Estúdio'], ['ru', 'Студия'], ['zh-CN', '影棚']]) {
+    const texts = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), 'utf8'))
+    assert.equal(texts.Studio, own)
+    assert.deepEqual(Object.values(texts).flat().filter(v => typeof v === 'string' && /\bStudio\b/.test(v)), [], lang)
+  }
+})
