@@ -68,6 +68,6 @@ A file outside `src/engine`, `src/mcp`, `src/cli` and `src/locales` that the mai
 | `npm run verify:<area>` | One area in the real app, in a separate data folder | Most of them |
 | `npm run eval:<area>` | How good the answers or the pictures are, against a goal | Yes |
 
-GitHub runs the first three and the build on every pull request. The maintainer runs the rest.
+GitHub runs the first three, the build and the `verify:` proofs that need no card on every pull request. The maintainer runs the rest.
 
 Before touching something that looks odd, search for it in [`pitfalls.md`](pitfalls.md) (in Portuguese): it may be there for a reason.

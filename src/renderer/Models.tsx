@@ -399,7 +399,8 @@ export function Models({ boot, imageModels, videoStatus, current, link, onLinkRe
 
       <OtherModels
         onChanged={info => {
-          onBoot(info)
+          if (info) onBoot(info)
+          setError('')
           load()
         }}
       />

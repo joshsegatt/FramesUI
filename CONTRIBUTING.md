@@ -31,7 +31,7 @@ npm run verify:smoke
 
 The last one opens the real app with a stand-in engine, goes through every page and makes one image that is always the same picture. It takes about two minutes and leaves screenshots in `.verify/`.
 
-GitHub runs these four on Windows and Linux for every pull request, and keeps the screenshots for 7 days. The other `verify*` scripts and the `eval*` ones need the engine, models and a card. **You are not expected to run them:** say in the pull request what you could not test, and the maintainer runs the rest.
+GitHub runs these four on Windows and Linux for every pull request, together with the `verify*` scripts that need no card (they are listed in `.github/workflows/ci.yml`), and keeps the screenshots for 7 days. The rest of them and the `eval*` ones need the engine, models and a card. **You are not expected to run them:** say in the pull request what you could not test, and the maintainer runs the rest.
 
 ## Pull requests
 

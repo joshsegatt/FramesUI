@@ -69,6 +69,8 @@ import { VIDEO_TEMPLATE, videoPrompt } from './video.mjs'
 export function shootHost({ inputDir, installed, boot, getEngine, track, uploadImage, readHistory, addHistory, outputFile, soundSource, seedOf, editFiles, framesNodesNow, engineNow, knownNodes, readSettings, toolInfo, editInfo, readTemplate, loadTemplates, templatesDir, swapsNow, cloud, filmShot, toEnglish, filmPlan, filmEntry, filmFormat, action, createAction }) {
   /** O fluxo pronto que filma os planos de cada studio. @param {import('./studios.mjs').StudioKind} kind */
   const filmTemplate = kind => ({ wan: VIDEO_TEMPLATE, talk: CAROUSEL_VIDEO, song: SPEAK_TEMPLATE })[studioOf(kind).film]
+  /** Os modelos grandes cabem neste PC. Nas provas, FRAMES_VRAM_GB e FRAMES_RAM_GB fazem o papel da placa e da memória dele. */
+  const fitsHere = () => cameraFits(simulatedCard(readSettings().vramGb ?? 0, process.env.FRAMES_VRAM_GB).vramGb, Number(process.env.FRAMES_RAM_GB) || Math.round(os.totalmem() / 2 ** 30))
   /**
    * A câmera boa de um studio sem som: a do Anime (camera.mjs) ou a do Cinema e do Anúncio (cinema.mjs). Se cabe neste PC e quanto falta
    * baixar. null: o studio não tem uma, ou o motor não tem os nós.
@@ -83,7 +85,7 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
     const have = await installed(files.map(f => f.directory))
     const left = files.filter(f => !have.get(f.directory)?.has(f.name))
     return {
-      name: anime ? CAMERA_DOWNLOAD : CINEMA_DOWNLOAD, fits: cameraFits(simulatedCard(readSettings().vramGb ?? 0, process.env.FRAMES_VRAM_GB).vramGb, Math.round(os.totalmem() / 2 ** 30)), missing: left.length, size: left.reduce((n, f) => n + f.size, 0) }
+      name: anime ? CAMERA_DOWNLOAD : CINEMA_DOWNLOAD, fits: fitsHere(), missing: left.length, size: left.reduce((n, f) => n + f.size, 0) }
   }
   /**
    * O som de verdade do Anime e do Cinema (filmsound.mjs): se cabe neste PC e quanto falta baixar. null: o motor não tem os nós. Só foi medido em 16 GB,
@@ -94,7 +96,7 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
     if (!canSound(await knownNodes())) return null
     const have = await installed(FILM_SOUND_FILES.map(f => f.directory))
     const left = FILM_SOUND_FILES.filter(f => !have.get(f.directory)?.has(f.name))
-    return { template: FILM_SOUND_DOWNLOAD, fits: cameraFits(simulatedCard(readSettings().vramGb ?? 0, process.env.FRAMES_VRAM_GB).vramGb, Math.round(os.totalmem() / 2 ** 30)), missing: left.length, size: left.reduce((n, f) => n + f.size, 0) }
+    return { template: FILM_SOUND_DOWNLOAD, fits: fitsHere(), missing: left.length, size: left.reduce((n, f) => n + f.size, 0) }
   }
   /** O tamanho de verdade de um vídeo pronto (o primeiro plano pode ser da nuvem). @param {string} file */
   const mp4Size = file => {
