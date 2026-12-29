@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { cleanPicture, cloudClient, cloudError, imageBody, imageModels, imagePrice, looksLikeKey, mediaType, sameHost, videoBody, videoModels, videoPrice } from '../src/engine/cloud.mjs'
-import { costOf } from '../src/engine/cloudprice.mjs'
+import { costOf, spending } from '../src/engine/cloudprice.mjs'
 import { createCloud } from '../src/engine/cloudhost.mjs'
 
 const real = JSON.parse(readFileSync(new URL('./fixtures/cloud-models.json', import.meta.url), 'utf8'))
@@ -54,8 +54,20 @@ test('pedido: só o que o modelo aceita, e sempre com fornecedor que não treina
   const clip = videoBody(v, { prompt: 'x', seconds: 5, first: JPG })
   assert.equal(clip.duration, 4)
   assert.equal(clip.frame_images[0].frame_type, 'first_frame')
+  assert.equal(videoBody(v, { prompt: 'x', first: JPG, last: JPG }).frame_images.length, 1, 'modelo sem último quadro')
+  const [ends] = videoModels({ data: [{ id: 'a/e', name: 'E', supported_durations: [4], supported_frame_images: ['first_frame', 'last_frame'] }] })
+  assert.deepEqual(videoBody(ends, { prompt: 'x', first: JPG, last: JPG }).frame_images.map(f => f.frame_type), ['first_frame', 'last_frame'])
+  assert.ok(!('frame_images' in videoBody(ends, { prompt: 'x', last: JPG })))
   assert.deepEqual(clip.provider, { data_collection: 'deny' })
 })
+test('meus gastos: por mês e por modelo, só o que é pago e tem custo', () => {
+  const at = (/** @type {number} */ month) => new Date(2026, month, 15).getTime()
+  const e = (/** @type {string} */ model, /** @type {number | null} */ cost, /** @type {number} */ month, tool = 'cloud') => ({ tool, model, cost, at: at(month) })
+  const got = spending([e('A', 0.1, 10), e('B', 0.5, 11), e('A', 0.2, 11), e('A', 0.2, 11), e('C', null, 11), e('D', 9, 11, 'edit')])
+  assert.deepEqual(got.map(m => [new Date(m.at).getMonth(), Number(m.total.toFixed(2)), m.models.map(x => [x.name, x.count])]), [[11, 0.9, [['B', 1], ['A', 2]]], [10, 0.1, [['A', 1]]]])
+  assert.deepEqual(spending([]), [])
+})
+
 test('foto sai sem os dados da câmera; arquivo recebido é reconhecido pelo conteúdo', () => {
   assert.equal(cleanPicture(JPG), true)
   assert.equal(cleanPicture(Buffer.concat([JPG, Buffer.from('Exif\0\0')])), false)

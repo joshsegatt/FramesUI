@@ -290,16 +290,70 @@ try {
   await sleep(800)
   await shot('165-pagos-palco')
 
+  // Fazer de novo: o mesmo pedido no mesmo modelo, sem foto e sem pagar nada até o clique.
+  const menu = async (/** @type {string} */ label) => {
+    const got = await js(`(() => { const b = [...document.querySelectorAll('#result-more button')].find(b => b.innerText.trim() === ${JSON.stringify(label)}); b?.click(); return !!b })()`)
+    fail(got, `O menu do resultado não tem "${label}".`)
+    await waitFor('de volta à página', `!!document.querySelector('.page.cloud [data-cloud-prompt]')`, 10)
+    await sleep(500)
+  }
+  const paidBefore = paid().length
+  await menu('Fazer de novo')
+  await says('o mesmo modelo', '[data-cloud-model]', /FLUX/)
+  fail((await js(`document.querySelector('[data-cloud-prompt]').value`)) === 'um farol na tempestade' && !(await js(`document.querySelectorAll('.cloud-photo').length`)), 'Fazer de novo não trouxe o pedido, ou trouxe foto.')
+  // Um resultado daqui vai de referência, e só depois da autorização.
+  await js(`(async () => {
+    const pic = await createImageBitmap(await (await fetch(${JSON.stringify(`frames://output/${made.file}`)})).blob())
+    const c = new OffscreenCanvas(pic.width, pic.height)
+    c.getContext('2d').drawImage(pic, 0, 0)
+    await window.api.agentPhoto({ name: 'foto.png', image: new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer()) })
+  })()`)
+  await cdp('Page.reload')
+  await ready()
+  await nav('history')
+  await waitFor('foto no Histórico', `document.querySelectorAll('.page.gallery .tiles button').length > 1`, 20)
+  await js(`document.querySelector('.page.gallery .tiles button').click()`)
+  await waitFor('foto no palco', `!!document.querySelector('#result-more')`, 10)
+  await menu('Refazer num modelo pago')
+  await waitFor('ela de referência', `document.querySelectorAll('.cloud-photo img').length === 1 && !document.querySelector('[data-consent] input').checked`, 10)
+  await type('[data-cloud-prompt]', 'a mesma cena à noite')
+  await sleep(200)
+  fail(await js(`document.querySelector('[data-cloud-go]').disabled`), 'Dava para enviar a imagem sem a autorização.')
+  fail(paid().length === paidBefore, 'Refazer pagou sem o clique em gerar.')
+  await shot('165-pagos-refazer')
+
+  // Meus gastos, e o limite, que é o do OpenRouter.
+  await says('meus gastos', '[data-cloud-spending]', /FLUX[^]*1 resultado[^]*0,03/)
+  await js(`document.querySelector('[data-cloud-spending]').scrollIntoView()`)
+  await sleep(300)
+  await shot('165-pagos-gastos')
+  await click('[data-cloud-spending] .btn')
+  await sleep(300)
+  const opened = s.asked.find(a => a.at === '/settings/keys')
+  fail(opened && !opened.auth, 'O botão do limite não abriu a página do OpenRouter, ou levou a chave.')
+
   // Vídeo: pedido aceito, o app fecha, e ele chega na abertura seguinte.
   await nav('cloud')
   await click('[data-cloud-kind=video]')
   await sleep(300)
   await pick('Veo')
   await says('preço do vídeo', '[data-cloud-price]', /Cerca de/)
+  // Primeiro e último quadro, cada um com o nome dele.
+  {
+    const { root } = await cdp('DOM.getDocument', { depth: 0 })
+    const { nodeIds } = await cdp('DOM.querySelectorAll', { nodeId: root.nodeId, selector: '.cloud-photos input[type=file]' })
+    await cdp('DOM.setFileInputFiles', { nodeId: nodeIds[0], files: [photo, photo] })
+    await waitFor('os dois quadros', `[...document.querySelectorAll('.cloud-photo small')].map(e => e.innerText).join() === 'Primeiro quadro,Último quadro'`, 20)
+    await shot('165-pagos-quadros')
+    await click('[data-consent] input')
+  }
   await type('[data-cloud-prompt]', 'ondas batendo no farol')
   await sleep(200)
   await click('[data-cloud-go]')
   await waitFor('vídeo aceito', `!!document.querySelector('[data-cloud-job=video]')`, 20)
+  await waitFor('pedido do vídeo', `!!document.querySelector('[data-cloud-job=video]')`, 20)
+  const frames = s.asked.find(a => a.at === '/api/v1/videos')?.body.frame_images ?? []
+  fail(frames.map((/** @type {any} */ f) => f.frame_type).join() === 'first_frame,last_frame', `Quadros no pedido: ${JSON.stringify(frames.map((/** @type {any} */ f) => f.frame_type))}`)
   await waitFor('andamento do vídeo', `/40/.test(document.querySelector('[data-cloud-job=video]')?.innerText ?? '')`, 20)
   await shot('166-pagos-video')
   fail(existsSync(secrets[1]) && !readFileSync(secrets[1]).includes(KEY), 'O vídeo pago não ficou anotado, ou foi com a chave.')

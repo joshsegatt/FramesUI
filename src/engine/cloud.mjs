@@ -28,7 +28,7 @@ const MAX_BYTES = 80 * 2 ** 20
  * mínimo do pedido. Modelo com qualidade tem também a chave "high_1k". about: conta aproximada, não um teto. wide: quantas vezes o preço no 21:9 e no 9:21. null: cobrado pelo uso, sem
  * conta antes.
  * @typedef {{ each: Record<string, number>, photo: number | null, min: number, about?: boolean, wide?: number } | null} Price
- * @typedef {{ id: string, name: string, kind: 'image' | 'video', about: string, ratios: string[], sizes: string[], qualities: string[], refs: number, count: number, durations: number[], first: boolean, needsImage: boolean, audio: boolean, clip?: boolean, price: Price }} CloudModel
+ * @typedef {{ id: string, name: string, kind: 'image' | 'video', about: string, ratios: string[], sizes: string[], qualities: string[], refs: number, count: number, durations: number[], first: boolean, last?: boolean, needsImage: boolean, audio: boolean, clip?: boolean, price: Price }} CloudModel
  */
 
 /** @param {unknown} v @returns {string[]} */
@@ -55,7 +55,7 @@ export function videoModels(raw) {
     // A lista de vídeos diz o que entra em `input_modalities: [{ type }]`; a de imagens, em `architecture`.
     const takes = texts(Array.isArray(m.input_modalities) ? m.input_modalities.map((/** @type {any} */ x) => x?.type) : m.architecture?.input_modalities)
     const durations = (Array.isArray(m.supported_durations) ? m.supported_durations : []).filter((/** @type {unknown} */ d) => typeof d === 'number' && d > 0).sort((/** @type {number} */ a, /** @type {number} */ b) => a - b)
-    return [{ id: m.id, name: m.name, kind: /** @type {const} */ ('video'), about: String(m.description ?? ''), ratios: texts(m.supported_aspect_ratios), sizes: texts(m.supported_resolutions), qualities: texts(m.supported_qualities), refs: first || !takes.includes('image') ? 0 : MAX_VIDEO_REFS, count: 1, durations, first, needsImage: needs.includes('image'), audio: m.generate_audio === true, clip: TAKES_CLIP.test(m.id) && takes.includes('video') && texts(m.supported_tasks).includes('generate'), price: videoPrice(m.pricing_skus, m.generate_audio === true, texts(m.supported_resolutions)) }]
+    return [{ id: m.id, name: m.name, kind: /** @type {const} */ ('video'), about: String(m.description ?? ''), ratios: texts(m.supported_aspect_ratios), sizes: texts(m.supported_resolutions), qualities: texts(m.supported_qualities), refs: first || !takes.includes('image') ? 0 : MAX_VIDEO_REFS, count: 1, durations, first, last: first && texts(m.supported_frame_images).includes('last_frame'), needsImage: needs.includes('image'), audio: m.generate_audio === true, clip: TAKES_CLIP.test(m.id) && takes.includes('video') && texts(m.supported_tasks).includes('generate'), price: videoPrice(m.pricing_skus, m.generate_audio === true, texts(m.supported_resolutions)) }]
   })
 }
 
@@ -294,7 +294,7 @@ export function imageBody(m, p) {
     provider,
   }
 }
-/** @param {CloudModel} m @param {{ prompt: string, ratio?: string, size?: string, quality?: string, seconds?: number, first?: Uint8Array | null, pictures?: Uint8Array[], clip?: Uint8Array | null }} p first: o primeiro quadro; clip: o vídeo de referência, já limpo (clip.mjs), no lugar dele; pictures: referências, só no modelo sem primeiro quadro */
+/** @param {CloudModel} m @param {{ prompt: string, ratio?: string, size?: string, quality?: string, seconds?: number, first?: Uint8Array | null, last?: Uint8Array | null, pictures?: Uint8Array[], clip?: Uint8Array | null }} p first: o primeiro quadro; last: onde o vídeo termina, só junto com o primeiro; clip: o vídeo de referência, já limpo (clip.mjs), no lugar dele; pictures: referências, só no modelo sem primeiro quadro */
 export function videoBody(m, p) {
   const clip = m.clip && p.clip ? p.clip : null
   const seconds = m.durations.includes(Number(p.seconds)) ? Number(p.seconds) : m.durations[0]
@@ -307,7 +307,7 @@ export function videoBody(m, p) {
     ...(seconds ? { duration: seconds } : {}),
     // Com som, porque o preço mostrado é o com som.
     ...(m.audio ? { generate_audio: true } : {}),
-    ...(p.first && !clip ? { frame_images: [{ ...picture(p.first), frame_type: 'first_frame' }] } : {}),
+    ...(p.first && !clip ? { frame_images: [{ ...picture(p.first), frame_type: 'first_frame' }, ...(m.last && p.last ? [{ ...picture(p.last), frame_type: 'last_frame' }] : [])] } : {}),
     // Com frame_images o OpenRouter ignora as referências: vai uma coisa ou a outra.
     // Sem o task, o modelo trataria o vídeo como o que é para mudar, e não como referência.
     ...(clip ? { task: 'generate', input_references: [{ type: 'video_url', video_url: { url: `data:video/mp4;base64,${Buffer.from(clip).toString('base64')}` } }] } : {}),

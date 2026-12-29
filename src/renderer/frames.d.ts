@@ -832,6 +832,7 @@ declare global {
       cloudKey(key: string): Promise<CloudState>
       cloudDisconnect(): Promise<CloudState>
       cloudAccount(): Promise<CloudAccount>
+      cloudLimits(): Promise<void>
       cloudModels(): Promise<CloudModel[]>
       cloudPrice(model: string): Promise<CloudPrice>
       /** Volta com as imagens; vídeo volta vazio e chega depois pelo Histórico. */

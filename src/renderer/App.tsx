@@ -18,7 +18,7 @@ import { TABS, TopBar, type View } from './TopBar'
 import { VIDEO_TEMPLATE, VideoGate } from './VideoGate'
 import { Batch } from './Batch'
 import { SoundPage } from './Sound'
-import { CloudPage } from './Cloud'
+import { CloudPage, payAgain } from './Cloud'
 import { Opening, SCENES, StudioRow, TemplateRow } from './Home'
 import { Templates } from './Templates'
 import { Extensions } from './Extensions'
@@ -874,6 +874,15 @@ export function App() {
       setShown(now => ({ ...now, video: null }))
       setTuning(true)
       go('video')
+    } catch (err) {
+      setError(message(err))
+    }
+  }
+
+  async function payFor(from: Entry) {
+    try {
+      await payAgain(from)
+      setView('cloud')
     } catch (err) {
       setError(message(err))
     }
@@ -2580,6 +2589,7 @@ export function App() {
                             current.kind === 'video' && !(current.director && current.shot === undefined) && { label: tr('Smoother motion'), icon: icons.video, act: () => void smoothVideo(current) },
                             current.kind === 'video' && { label: tr('Save last frame'), icon: icons.image, act: () => void saveLastFrame(current) },
                             guideShown && still && current.width > 0 && { label: tr('Use as guide'), icon: icons.guide, act: () => useAsGuide(current) },
+                            (still || current.kind === 'video') && { label: current.tool === 'cloud' ? tr('Make it again') : tr('Redo with a paid model'), icon: icons.cloud, act: () => void payFor(current) },
                             !current.tool && { label: tr('Use settings'), icon: icons.seed, act: () => useSettings(current) },
                             { label: tr('Open in Workflow'), icon: icons.flow, act: () => openInFlow(current) },
                             still && { label: copied ? tr('Image copied') : tr('Copy image'), icon: copied ? icons.check : icons.copy, act: () => copy(current.file) },
