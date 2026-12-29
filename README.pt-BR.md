@@ -196,7 +196,7 @@ O FramesUI foi testado numa AMD Radeon RX 9070 e numa NVIDIA GeForce RTX 5070 Ti
 
 ## Privacidade
 
-- Tudo roda no seu computador. O motor só escuta em `127.0.0.1`, e as suas imagens, vídeos e textos não saem do PC. A única exceção é **Modelos pagos**, que só você liga: o que você escreve e coloca naquela página vai para o OpenRouter e para a empresa do modelo.
+- Tudo roda no seu computador. O motor só escuta em `127.0.0.1`, e as suas imagens, vídeos e textos ficam no PC. São três exceções, todas desligadas até você ligar: **Modelos pagos** (o que você escreve e coloca vai para o OpenRouter e para a empresa do modelo), a **Wikipédia** do Agente (só as palavras da busca) e os **agentes de fora**, por MCP (o agente pode ler o seu Histórico e ver prévias dos resultados; se o modelo dele rodar na internet, isso vai para a empresa dele).
 - O FramesUI usa a internet para baixar o motor, os modelos que você escolher e as atualizações (conferidas no GitHub). Ao colar o link de um modelo, ele lê aquela página no Hugging Face ou no Civitai. Alguns nós de extensão baixam modelos do Hugging Face quando você os usa; a página Extensões avisa quais.
 - **Copiar diagnóstico** (em Ajustes e na tela de erro) junta versões, placa e os últimos erros, sem a sua pasta nem o seu nome. Nada é enviado: você cola onde quiser.
 
