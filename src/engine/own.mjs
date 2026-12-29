@@ -48,7 +48,7 @@ export function ownPrompt(file, part, from, [width, height], at, tag, first) {
     ...(first
       ? {
           one: { class_type: 'ImageFromBatch', inputs: { image: ['cut', 0], batch_index: 0, length: 1 } },
-          still: { class_type: 'SaveImage', inputs: { images: ['one', 0], filename_prefix: 'Frames_own' } },
+          still: { class_type: 'SaveImage', inputs: { images: ['one', 0], filename_prefix: `Frames_own_${tag}` } },
         }
       : {}),
   }

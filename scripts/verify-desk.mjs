@@ -38,6 +38,8 @@ for (const [id, doc] of Object.entries(FILMS)) {
   })
 }
 writeFileSync(historyFile, JSON.stringify(history))
+// A cópia que uma abertura fechada no meio deixou.
+writeFileSync(path.join(data, 'input', 'frames_meu_video_velho.mp4'), 'x')
 Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
 
 /** O que o app pediu ao motor desde a última vez. @returns {Record<string, { class_type: string, inputs: any }>[]} */
@@ -173,7 +175,7 @@ try {
   fail(node(sent, 'Video Slice').length && node(sent, 'ConcatenateVideo').length === 1 && node(sent, 'ImageFromBatch').length === 1, `O vídeo da pessoa no motor: ${JSON.stringify(sent)}`)
   const mine2 = saved()
   fail(mine2.own?.[mine2.clips[2]] > 0 && mine2.own[mine2.frames[2]] === 0 && !mine2.film, `O filme guardado: ${JSON.stringify([mine2.own, mine2.clips])}`)
-  fail(!readdirSync(path.join(data, 'input')).some(f => f.startsWith('frames_video_')), 'A cópia do vídeo ficou na pasta de entrada.')
+  fail(!readdirSync(path.join(data, 'input')).some(f => f.startsWith('frames_meu_video_')), 'A cópia do vídeo ficou na pasta de entrada.')
   await js(`(e => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(e, 'She turns away.'); e.dispatchEvent(new Event('input', { bubbles: true })) })(document.querySelector('.desk-panel textarea'))`)
   await sleep(900)
   fail(saved().clips[2] === mine2.clips[2], 'Mudar o texto tirou o vídeo da pessoa.')
