@@ -268,6 +268,8 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
     },
   )
 
+  /** Pedidos pagos a caminho do OpenRouter, ainda sem resposta. @type {Set<string>} */
+  const sending = new Set()
   // O plano filmado por um modelo pago, na conta da pessoa (cloud.mjs): o quadro do storyboard vai junto, redesenhado em JPEG pela tela. O
   // clique que confirma o preço é da tela; aqui o pedido sai uma vez, e o vídeo chega depois pelo Histórico com o número (order).
   action(
@@ -281,27 +283,34 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
       input: obj({ film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), shot: int(0, MAX_SHOTS - 1), order: str(60), sheets: anyObject, product: str(300), pictures: list(bytes, 4), cost: num(0, 1000) }, ['film', 'plan', 'shot', 'order', 'pictures', 'cost']),
     },
     async input => {
-      if (!cloud().state().connected) throw new Error(tr('Connect your OpenRouter account first.'))
-      if (!Array.isArray(input.pictures) || !input.pictures.every(cleanPicture)) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
-      await boot()
-      const n = Number(input.shot)
-      const job = track(`director:cloud:${input.order}`)
-      const plan = await filmPlan(input.plan, (text, model) => toEnglish(text, model, {}, { signal: job.signal, queued: job.queued, started: () => {} })).finally(job.done)
-      const shot = plan.shots[n]
-      if (!shot?.by || filmsHere(plan, shot)) throw new Error(tr('Invalid request.'))
-      const format = filmFormat(input.format)
-      const m = filmCameras(await cloud().models(), format).find(x => x.id === shot.by)
-      if (!m) throw new Error(tr('That model is no longer offered.'))
-      const have = { sheets: /** @type {Record<string, unknown>} */ (input.sheets ?? {}), product: input.product }
-      const wanted = shotPictures(m, shot, have)
-      if (wanted.length !== input.pictures.length) throw new Error(tr('Invalid request.'))
-      // O preço que a pessoa aceitou é o teto: se a lista mudou desde então, nada sai.
-      const cost = shotCost(m, shot, have)
-      if (cost === null || cost > Number(input.cost) + 0.0005) throw new Error(tr('The price of this model changed. Look at the new price and film again.'))
-      const seconds = cloudSeconds(m, shot.seconds)
-      const prompt = cloudText(plan, shot, m, wanted, getLang())
-      const body = videoBody(m, { prompt, ratio: format, size: cloudSize(m), seconds, ...(m.first ? { first: input.pictures[0] } : { pictures: input.pictures }) })
-      await filmShot(body, { prompt, model: m.id, name: m.name, seconds, ratio: format, size: cloudSize(m), film: String(input.film).slice(0, 40), shot: n, order: String(input.order) }, cost)
+      // O filme já guarda este número: até o pedido sair ou ser recusado, ele não é um pedido perdido.
+      const order = String(input.order)
+      sending.add(order)
+      try {
+        if (!cloud().state().connected) throw new Error(tr('Connect your OpenRouter account first.'))
+        if (!Array.isArray(input.pictures) || !input.pictures.every(cleanPicture)) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
+        await boot()
+        const n = Number(input.shot)
+        const job = track(`director:cloud:${input.order}`)
+        const plan = await filmPlan(input.plan, (text, model) => toEnglish(text, model, {}, { signal: job.signal, queued: job.queued, started: () => {} })).finally(job.done)
+        const shot = plan.shots[n]
+        if (!shot?.by || filmsHere(plan, shot)) throw new Error(tr('Invalid request.'))
+        const format = filmFormat(input.format)
+        const m = filmCameras(await cloud().models(), format).find(x => x.id === shot.by)
+        if (!m) throw new Error(tr('That model is no longer offered.'))
+        const have = { sheets: /** @type {Record<string, unknown>} */ (input.sheets ?? {}), product: input.product }
+        const wanted = shotPictures(m, shot, have)
+        if (wanted.length !== input.pictures.length) throw new Error(tr('Invalid request.'))
+        // O preço que a pessoa aceitou é o teto: se a lista mudou desde então, nada sai.
+        const cost = shotCost(m, shot, have)
+        if (cost === null || cost > Number(input.cost) + 0.0005) throw new Error(tr('The price of this model changed. Look at the new price and film again.'))
+        const seconds = cloudSeconds(m, shot.seconds)
+        const prompt = cloudText(plan, shot, m, wanted, getLang())
+        const body = videoBody(m, { prompt, ratio: format, size: cloudSize(m), seconds, ...(m.first ? { first: input.pictures[0] } : { pictures: input.pictures }) })
+        await filmShot(body, { prompt, model: m.id, name: m.name, seconds, ratio: format, size: cloudSize(m), film: String(input.film).slice(0, 40), shot: n, order }, cost)
+      } finally {
+        sending.delete(order)
+      }
     },
   )
   /** O que aconteceu com cada pedido pago de um filme: sendo feito, pronto (no Histórico) ou perdido. */
@@ -312,9 +321,9 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
     return Object.fromEntries(
       /** @type {string[]} */ (orders).map(o => {
         const e = entries.find(x => x.order === o && existsSync(outputFile(x.file)))
-        if (e) return [o, { state: 'ready', file: e.file }]
+        if (e) return [o, { state: 'ready', file: e.file, seconds: e.duration }]
         const job = jobs.find(j => j.order === o || j.id === o)
-        return [o, job ? { state: 'making', pct: job.pct, paused: job.paused } : { state: 'lost' }]
+        return [o, job ? { state: 'making', pct: job.pct, paused: job.paused } : { state: sending.has(o) ? 'making' : 'lost' }]
       }),
     )
   })

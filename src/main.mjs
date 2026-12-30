@@ -2265,7 +2265,7 @@ createAction(
 slideHost({ getEngine: () => engine, boot, textBrain, agentBrain, askBrain, track, writeLog, sourceFields, requireKlein, editFiles, toolSource, seedOf, engineNow, addHistory, readHistory, outputFile, installed, uploadImage, framesNodesNow, appTemplate, readTemplate, knownNodes, action, createAction })
 
 // O Studio: o roteiro e os desenhos (src/engine/directorhost.mjs); filmar e montar (src/engine/shoothost.mjs).
-const { filmsDir, filmFile, filmPlan, filmEntry, filmFormat } = directorHost({ data, inputDir, installed, boot, getEngine: () => engine, agentBrain, textBrain, askBrain, track, uploadImage, writeLog, readHistory, addHistory, outputFile, soundSource, requireKlein, seedOf, editFiles, framesNodesNow, engineNow, visionRam, action, createAction })
+const { filmsDir, filmFile, filmPlan, filmEntry, filmFormat } = directorHost({ data, inputDir, installed, boot, getEngine: () => engine, agentBrain, textBrain, askBrain, track, uploadImage, writeLog, readHistory, addHistory, outputFile, soundSource, requireKlein, seedOf, toEnglish, editFiles, framesNodesNow, engineNow, visionRam, action, createAction })
 ownHost({ inputDir, outputDir, maxPixels: MAX_PIXELS, boot, dropFile, framesNodesNow, engineNow, readHistory, addHistory, outputFile, action, createAction })
 shootHost({ inputDir, installed, isThere, boot, getEngine: () => engine, track, uploadImage, readHistory, addHistory, outputFile, dropFile, soundSource, seedOf, editFiles, framesNodesNow, engineNow, knownNodes, readSettings, toolInfo, editInfo, readTemplate, loadTemplates, templatesDir, swapsNow, cloud, filmShot, toEnglish, filmPlan, filmEntry, filmFormat, action, createAction })
 

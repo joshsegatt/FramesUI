@@ -5,7 +5,7 @@
 /** @typedef {[number, number]} Trim onde começa e onde termina, em segundos do vídeo */
 /** @typedef {import('./montage.mjs').ShotFacts} ShotFacts */
 /** @typedef {import('./montage.mjs').Edit} Edit */
-/** @typedef {{ plan: { shots: { seconds: number }[] }, clips: (string | null)[], trims?: Record<string, Trim>, own?: Record<string, number> }} Trimmed */
+/** @typedef {{ plan: { shots: { seconds: number }[] }, clips: (string | null)[], trims?: Record<string, Trim>, own?: Record<string, number>, lengths?: Record<string, number> }} Trimmed */
 
 /** O menor pedaço que ainda se entende, em segundos. */
 export const MIN_TRIM = 0.5
@@ -27,8 +27,9 @@ export const trimOf = (doc, i) => doc.trims?.[doc.clips[i] ?? ''] ?? null
 /** Quanto do plano entra no filme, em segundos. @param {Trimmed} doc @param {number} i */
 export function shotLength(doc, i) {
   const trim = trimOf(doc, i)
-  // O vídeo da pessoa dura o que dura, não o que o roteiro pediu.
-  return trim ? Math.round((trim[1] - trim[0]) * 10) / 10 : doc.own?.[doc.clips[i] ?? ''] || doc.plan.shots[i].seconds
+  const file = doc.clips[i] ?? ''
+  // O vídeo da pessoa e o de um modelo pago duram o que duram, não o que o roteiro pediu.
+  return trim ? Math.round((trim[1] - trim[0]) * 10) / 10 : doc.own?.[file] || doc.lengths?.[file] || doc.plan.shots[i].seconds
 }
 /** @param {Trimmed} doc */
 export const filmLength = doc => Math.round(doc.plan.shots.reduce((n, _, i) => n + shotLength(doc, i), 0) * 10) / 10
