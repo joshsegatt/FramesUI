@@ -29,6 +29,8 @@ export function useEditing({ info, onError, useTool, hold, putBack }: Deps) {
   const [now, setNow] = useState<{ from: Entry | Photo; url: string; strokes: Stroke[] } | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [text, setText] = useState('')
+  // Edições na fila: a pintura já foi com elas.
+  const [sent, setSent] = useState(0)
   const [count, setCount] = useState(1)
   // Modo Texto: a frase exata, escrita na imagem e conferida (o campo de baixo vira o estilo dela).
   const [letterMode, setLetterMode] = useState(false)
@@ -75,7 +77,9 @@ export function useEditing({ info, onError, useTool, hold, putBack }: Deps) {
     const many = count > 1
     const [title, label] = words ? [tr('Writing the text'), tr('Text: {0}', words)] : [tr('Editing'), tr('Edit: {0}', change)]
     const runs = Array.from({ length: count }, () => useTool(from, title, label, (id, source) => window.api.edit(id, { ...source, text: change, paint, ...(words ? { lettering: words } : {}) }), many))
+    setSent(n => n + 1)
     const ok = (await Promise.all(runs)).some(Boolean)
+    setSent(n => n - 1)
     // Nenhuma das versões saiu: o aviso e a foto do PC voltam uma vez só.
     if (many && !ok) {
       onError(tr('The edit did not come out. Try again.'))
@@ -92,5 +96,8 @@ export function useEditing({ info, onError, useTool, hold, putBack }: Deps) {
   /** A última pintura, quando a imagem aberta tem o mesmo formato. */
   const samePaint = now && lastPaint && Math.abs(Math.log((lastPaint.ratio * now.from.height) / now.from.width)) < 0.01 ? lastPaint.png : null
 
-  return { now, start, close, select, setSelecting, ready, run, samePaint, text, setText, count, setCount, letterMode, setLetterMode, lettering, setLettering, setStrokes: (strokes: Stroke[]) => setNow(open => open && { ...open, strokes }) }
+  /** Há pintura ou texto que se perderia ao fechar. */
+  const unsaved = !!now && !sent && !!(now.strokes.length || text.trim() || (letterMode && lettering.trim()))
+
+  return { now, unsaved, start, close, select, setSelecting, ready, run, samePaint, text, setText, count, setCount, letterMode, setLetterMode, lettering, setLettering, setStrokes: (strokes: Stroke[]) => setNow(open => open && { ...open, strokes }) }
 }
