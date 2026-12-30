@@ -5,6 +5,7 @@ import test from 'node:test'
 import { mp4Info } from '../src/engine/mp4.mjs'
 import { videoBody, videoModels } from '../src/engine/cloud.mjs'
 import { clipDue, cloudSeconds, cloudText, filmCameras, filmsHere, fitClips, settleOrders, shotCost, shotPictures, withSet, directorPrompt, directorSystem, editShot, frameText, joinPrompt, looksFor, LOOKS, motionText, moveShot, readDirector, readProduct, readProductCheck, readStaysCheck, songBrief, soundText, withProduct, withSong, craftErrors, frameDue, pickVersion, withMember } from '../src/engine/director.mjs'
+import { shotLength, trimOf } from '../src/engine/trim.mjs'
 import { fitShots, lineSeconds, songAt, spokenLang, STUDIO_KINDS, STUDIO_LOOKS, STUDIO_RULES, studioKind, SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
 import { STORIES, storyLines, storySeconds, storyText } from '../src/engine/stories.mjs'
 import { LANGS, setLang } from '../src/i18n.mjs'
@@ -346,6 +347,16 @@ test('nuvem no Studio: o vídeo que chega entra no plano certo, o perdido avisa 
   assert.equal(came.odd[2], 'no')
   assert.deepEqual(came.orders, Array(n).fill(null))
   assert.equal(came.film, undefined)
+  // O modelo filmou 6 s onde o roteiro pede menos: o filme sabe quanto o plano dura, e no Clipe a sobra sai, senão a boca dos seguintes atrasa.
+  const want = plan.shots[0].seconds
+  const long = { A: { state: /** @type {const} */ ('ready'), file: 'new.mp4', seconds: want + 2 } }
+  const drama6 = settleOrders(doc, long, 'no')
+  assert.equal(shotLength(drama6, 0), want + 2)
+  assert.equal(trimOf(drama6, 0), null)
+  const clip6 = settleOrders({ ...doc, plan: { ...plan, studio: 'clip' } }, long, 'no')
+  assert.deepEqual(trimOf(clip6, 0), [0, want])
+  assert.equal(shotLength(clip6, 0), want)
+  assert.equal(trimOf(settleOrders({ ...doc, plan: { ...plan, studio: 'clip' } }, { A: { ...long.A, seconds: want } }, 'no'), 0), null)
   // Mudou a ordem com um pedido no ar: ele vai junto com o plano.
   assert.equal(moveShot({ ...doc, plan: { ...plan, shots: plan.shots.map(s => ({ ...s, after: /** @type {const} */ ('cut') })) } }, 2, 0).orders?.[0], 'B')
 })

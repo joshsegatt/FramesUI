@@ -46,6 +46,7 @@ import { findThing } from './things.mjs'
  *   outputFile: (name: unknown) => string,
  *   soundSource: (input: any) => string,
  *   requireKlein: (missing: string) => Promise<unknown>,
+ *   toEnglish: (text: string, model: string, hint: { foreign?: boolean, edit?: boolean }, job: { signal: AbortSignal, queued: (id: string) => void, started: () => void }) => Promise<string>,
  *   seedOf: (v: unknown) => number,
  *   editFiles: () => Promise<{ encoder: string }>,
  *   framesNodesNow: () => Promise<ReturnType<typeof import('./framesnodes.mjs').framesNodes>>,
@@ -55,7 +56,7 @@ import { findThing } from './things.mjs'
  *   createAction: import('./actions.mjs').DefineCreate,
  * }} deps
  */
-export function directorHost({ data, inputDir, installed, boot, getEngine, agentBrain, textBrain, askBrain, track, uploadImage, writeLog, readHistory, addHistory, outputFile, soundSource, requireKlein, seedOf, editFiles, framesNodesNow, engineNow, visionRam, action, createAction }) {
+export function directorHost({ data, inputDir, installed, boot, getEngine, agentBrain, textBrain, askBrain, track, uploadImage, writeLog, readHistory, addHistory, outputFile, soundSource, requireKlein, seedOf, toEnglish, editFiles, framesNodesNow, engineNow, visionRam, action, createAction }) {
   // Modo Diretor (director.mjs): o modelo de texto local escreve o roteiro em planos; a folha de
   // cada personagem e a imagem de cada lugar saem do Klein; o primeiro quadro de cada plano usa as folhas como referência (ou o último
   // quadro do plano anterior, quando ele continua); o modelo que vê confere o quadro contra as folhas; o Wan 2.2 5B da aba Vídeo anima
@@ -112,6 +113,21 @@ export function directorHost({ data, inputDir, installed, boot, getEngine, agent
     const read = readDirector(JSON.stringify(fixed), { seconds: 0, english: !!english, studio })
     if (!read.plan) throw new Error(tr('This shot list has a problem: {0}', (read.errors ?? [read.refused]).join(' ')))
     return read.plan
+  }
+  /**
+   * O roteiro em inglês para quem só lê (a conferência, o que a cena precisa): as regras procuram palavras em inglês, e o texto que a pessoa
+   * escreveu já foi traduzido para desenhar. Sem tradutor, vale como está. @param {unknown} raw
+   */
+  async function readingPlan(raw) {
+    const job = track(`director:english:${randomUUID()}`)
+    try {
+      return await filmPlan(raw, (text, model) => toEnglish(text, model, {}, { signal: job.signal, queued: job.queued, started: () => {} }))
+    } catch (err) {
+      if (job.signal.aborted) throw err
+      return await filmPlan(raw, null)
+    } finally {
+      job.done()
+    }
   }
   /** A ficha em inglês, campo a campo (o que já está em inglês passa direto pelo toEnglish). @param {any} traits @param {(t: unknown) => Promise<unknown>} en */
   const englishTraits = async (traits, en) => Object.fromEntries(await Promise.all(TRAITS.filter(t => typeof traits[t] === 'string' && traits[t].trim()).map(async t => [t, await en(traits[t])])))
@@ -395,7 +411,7 @@ export function directorHost({ data, inputDir, installed, boot, getEngine, agent
       await boot()
       const brain = await textBrain('director')
       if (!brain) return null
-      const plan = await filmPlan(raw, null)
+      const plan = await readingPlan(raw)
       const job = track(`director:sense:${randomUUID()}`)
       try {
         // Sem resposta sobre o objeto, o filme segue; a lista do que precisa aparecer não se perde por isso.
@@ -434,7 +450,7 @@ export function directorHost({ data, inputDir, installed, boot, getEngine, agent
       // Gente, personagem e lugar: o modelo que melhor vê os quadros do Studio. Produto e quem sai de cena foram medidos com o de sempre.
       const { sharp, usual } = studioEyes(await options(engine.url, 'CLIPLoader', 'clip_name'), visionRam())
       if (!sharp) return null
-      const plan = await filmPlan(input.plan, null)
+      const plan = await readingPlan(input.plan)
       const n = Number(input.shot)
       // end: o quadro é o desenho do fim do plano, conferido com o texto dele.
       const shot = input?.end === true && plan.shots[n]?.end ? endShot(plan, plan.shots[n]) : plan.shots[n]

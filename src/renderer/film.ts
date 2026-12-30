@@ -391,8 +391,16 @@ export function filmRunner(deps: FilmDeps) {
     const order = crypto.randomUUID()
     try {
       const pictures = await cloudPictures(d, i, frame, m)
-      await window.api.directorCloud({ film: d.id, plan: d.plan, format: d.format, shot: i, order, sheets: d.sheets, ...(d.product ? { product: d.product } : {}), pictures, cost: shotCost(m, d.plan.shots[i], d) ?? 0 })
-      patch(d.id, x => ({ ...x, orders: setAt(x.orders ?? x.clips.map(() => null), i, order), odd: setAt(x.odd, i, frameOdd(x, i)) }))
+      const ordered = (x: FilmDoc, o: string | null) => ({ ...x, orders: setAt(x.orders ?? x.clips.map(() => null), i, o) })
+      // O número vai ao disco antes do pedido: se a janela ou o app cair no envio, o filme sabe que este plano já foi pago.
+      await window.api.filmSave({ doc: ordered(docNow(d.id) ?? d, order) })
+      const sent = window.api.directorCloud({ film: d.id, plan: d.plan, format: d.format, shot: i, order, sheets: d.sheets, ...(d.product ? { product: d.product } : {}), pictures, cost: shotCost(m, d.plan.shots[i], d) ?? 0 })
+      patch(d.id, x => ordered(x, order))
+      await sent.catch(err => {
+        patch(d.id, x => (x.orders?.[i] === order ? ordered(x, null) : x))
+        throw err
+      })
+      patch(d.id, x => ({ ...x, odd: setAt(x.odd, i, frameOdd(x, i)) }))
       return true
     } catch (err) {
       deps.onError(message(err))

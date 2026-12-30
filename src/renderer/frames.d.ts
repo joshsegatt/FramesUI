@@ -643,6 +643,8 @@ export interface FilmDoc {
   unseen?: string[]
   /** O pedaço de cada vídeo que entra no filme, por arquivo (trim.mjs); sem ele, o vídeo inteiro. */
   trims?: Record<string, import('../engine/trim.mjs').Trim>
+  /** Quanto dura cada vídeo de um modelo pago, pelo arquivo. */
+  lengths?: Record<string, number>
   /** O que é foto ou vídeo da pessoa: os segundos do vídeo, 0 na foto (own.mjs). */
   own?: Record<string, number>
   film?: string
@@ -945,7 +947,7 @@ declare global {
   filmCost(film: string): Promise<FilmCost>
   filmCap(film: string, cap: number | null): Promise<FilmCost>
   directorCloud(input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; order: string; sheets: Record<string, string>; product?: string; pictures: Uint8Array[]; cost: number }): Promise<void>
-  directorOrders(orders: string[]): Promise<Record<string, { state: 'making' | 'ready' | 'lost'; file?: string; pct?: number | null; paused?: string | null }>>
+  directorOrders(orders: string[]): Promise<Record<string, { state: 'making' | 'ready' | 'lost'; file?: string; seconds?: number; pct?: number | null; paused?: string | null }>>
   films(): Promise<FilmDoc[]>
   filmSave(input: { doc: FilmDoc }): Promise<void>
   filmDelete(input: { id: string }): Promise<void>

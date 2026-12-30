@@ -55,6 +55,7 @@ const answers = (/** @type {string} */ sense, driver = 'no', hand = false) => wr
   { has: 'character reference sheets', say: '{"people": [{"name": "Ana", "seen": 1, "hair": "same", "clothes": "same", "person": "same"}]}' },
   { has: 'You compare two pictures from the same film', say: '{"same": true, "why": ""}' },
   { has: 'Ana mergulha', say: JSON.stringify(written) },
+  { has: 'Uma multidão espera na calçada', say: 'A crowd waits on the sidewalk' },
 ]))
 answers(senses)
 
@@ -122,6 +123,12 @@ try {
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
   await js(`window.api.cloudKey('sk-or-v1-0123456789abcdef0123456789abcdef')`)
   await setLang('pt-BR')
+
+  // O plano escrito em português é conferido pelo que ele diz: a multidão é pedida ali, não é gente a mais.
+  const crowd = film('gente').plan
+  Object.assign(crowd.shots[0], { action: 'Uma multidão espera na calçada', cast: [], needs: [] })
+  const look = await js(`window.api.directorCheck(${JSON.stringify({ plan: crowd, shot: 0, frame: pic, sheets: { p1: pic } })})`)
+  fail(look?.ok === true, `A multidão pedida em português foi reprovada: ${JSON.stringify(look)}`)
 
   // O que cada plano precisa mostrar vem com o roteiro da conversa; resposta que não se lê não derruba o roteiro.
   const plan = (/** @type {boolean} */ chat) => js(`window.api.directorPlan({ idea: 'Ana mergulha até um baú', format: '9:16', seconds: 12, studio: 'cinema', chat: ${chat} })`)

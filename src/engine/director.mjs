@@ -1493,7 +1493,9 @@ export function cloudText(plan, shot, m, pictures, lang = 'en') {
 /**
  * Acerta os planos pedidos à nuvem com o que o processo principal sabe de cada pedido: o vídeo que chegou entra no plano, o que não vem
  * mais sai da espera com o aviso, e o que está sendo feito fica.
- * @template {Cut} D @param {D} doc @param {Record<string, { state: 'making' | 'ready' | 'lost', file?: string }>} found @param {string} why o aviso do que não veio @returns {D}
+ * O modelo pago filma a duração que ele oferece, não a pedida: no Clipe a sobra é cortada, porque a boca dos planos seguintes conta com os
+ * segundos do roteiro; nos outros o plano entra inteiro, e o filme guarda quanto ele dura.
+ * @template {Cut & { trims?: Record<string, [number, number]>, lengths?: Record<string, number> }} D @param {D} doc @param {Record<string, { state: 'making' | 'ready' | 'lost', file?: string, seconds?: number }>} found @param {string} why o aviso do que não veio @returns {D}
  */
 export function settleOrders(doc, found, why) {
   let next = doc
@@ -1504,6 +1506,9 @@ export function settleOrders(doc, found, why) {
     next = { ...next, orders: at(next.orders, i, null) }
     if (got.state === 'ready' && got.file) {
       next = { ...next, clips: at(next.clips, i, got.file), odd: at(next.odd, i, frameOdd(doc, i)), film: undefined }
+      const want = doc.plan.shots[i].seconds
+      if (got.seconds && doc.plan.studio !== 'clip') next = { ...next, lengths: { ...next.lengths, [got.file]: got.seconds } }
+      else if (got.seconds && got.seconds > want + 0.04) next = { ...next, trims: { ...next.trims, [got.file]: [0, want] } }
       // O seguinte que continua deste começava no fim do vídeo de antes.
       if (doc.plan.shots[i].after === 'continue' && i + 1 < doc.plan.shots.length) next = { ...next, clips: at(next.clips, i + 1, null), frames: at(next.frames, i + 1, null) }
     } else next = { ...next, odd: at(next.odd, i, why) }

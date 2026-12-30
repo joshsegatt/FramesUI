@@ -39,7 +39,7 @@ writeFileSync(path.join(data, 'films', 'custo.json'), JSON.stringify({
 }))
 
 const lists = JSON.parse(readFileSync('test/fixtures/cloud-models.json', 'utf8'))
-const s = { asked: 0, refuse: false, drop: false, /** @type {Set<unknown>} */ keys: new Set(), /** @type {Record<string, { status: string, cost?: number }>} */ jobs: {} }
+const s = { asked: 0, refuse: false, drop: false, /** @type {Promise<void> | null} */ hold: null, /** @type {Set<unknown>} */ keys: new Set(), /** @type {Record<string, { status: string, cost?: number }>} */ jobs: {} }
 const server = createServer(async (req, res) => {
   for await (const _ of req);
   const at = new URL(req.url ?? '/', 'http://x').pathname
@@ -52,6 +52,7 @@ const server = createServer(async (req, res) => {
     s.asked++
     s.keys.add(req.headers['idempotency-key'])
     if (s.drop) return req.socket.destroy()
+    if (s.hold) await s.hold
     if (s.refuse) return send(402, { error: { code: 402, message: 'no credits' } })
     s.jobs[`v${s.asked}`] = { status: 'in_progress' }
     return send(202, { id: `v${s.asked}`, polling_url: `${base}/api/v1/videos/v${s.asked}`, status: 'pending' })
@@ -192,6 +193,36 @@ try {
   await waitFor('o mesmo plano a caminho', `window.api.filmCost('queda').then(c => Math.abs(c.waiting - 0.4) < 1e-9 && c.spent === 0)`, 20)
   fail(s.keys.size === 1, 'O pedido repetido foi com outra chave, e poderia ser cobrado duas vezes.')
   await js(`window.api.filmDelete({ id: 'queda' })`)
+
+  // A janela recarrega com o pedido no ar: o filme já sabia o número dele, então o vídeo pago chega ao plano e nada é pedido de novo.
+  await js(`(async () => { const d = (await window.api.films()).find(f => f.id === 'custo'); await window.api.filmSave({ doc: { ...d, id: 'meio', plan: { ...d.plan, title: 'Meio', shots: d.plan.shots.map((x, i) => (i ? { ...x, by: undefined } : x)) }, clips: [null, ...d.frames.slice(1)], orders: undefined, lengths: undefined, film: undefined } }) })()`)
+  const openMiddle = async () => {
+    await js('location.reload()')
+    await sleep(1200)
+    await ready()
+    await js(`document.querySelector('[data-studio]').click()`)
+    await waitFor('projetos', `[...document.querySelectorAll('.studio-project')].some(b => /Meio/.test(b.innerText))`, 15)
+    await js(`[...document.querySelectorAll('.studio-project')].find(b => /Meio/.test(b.innerText)).click()`)
+    await waitFor('mesa do filme', `!!document.querySelector('.desk-next')`, 15)
+  }
+  const middle = `window.api.films().then(l => l.find(f => f.id === 'meio'))`
+  await openMiddle()
+  let go = () => {}
+  s.hold = new Promise(r => (go = r))
+  const before = s.asked
+  await film()
+  for (let i = 0; i < 100 && s.asked === before; i++) await sleep(100)
+  fail(s.asked === before + 1, 'O pedido do plano não saiu.')
+  await openMiddle()
+  fail((await js(middle)).orders?.[0], 'Com a janela recarregada no meio do pedido, o filme esqueceu o plano que já foi pago.')
+  go()
+  s.hold = null
+  s.jobs[`v${s.asked}`] = { status: 'in_progress' }
+  await sleep(500)
+  s.jobs[`v${s.asked}`].status = 'completed'
+  await waitFor('o vídeo pago no plano dele', `${middle}.then(d => /^Frames_cloud_/.test(d.clips[0] ?? '') && !d.orders?.[0] && d.lengths?.[d.clips[0]] > 0)`, 60)
+  fail(s.asked === before + 1, 'O plano foi pedido duas vezes.')
+  await js(`window.api.filmDelete({ id: 'meio' })`)
 
   await cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
   for (const lang of Object.keys(LANGS)) {

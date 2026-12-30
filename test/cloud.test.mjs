@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
@@ -353,6 +353,23 @@ test('conta do filme: recebe a chave antes de o pedido sair; a recusa dela segur
     await cloud.video('r3', { prompt: 'x' }, asked, hold)
     assert.deepEqual([log.slice(2).map(l => l[0]), log[2][1] === log[3][1]], [['take', 'take'], true], 'sem resposta: fica na conta, e volta com a mesma chave')
     assert.equal(cloud.state().jobs[0].order, 'o1')
+  } finally {
+    cloud.close(), s.close(), rmSync(folder, { recursive: true })
+  }
+})
+test('a lista dos vídeos pagos presa por outro programa não é lista vazia, e pedido em dúvida que não se lê não deixa pagar', async () => {
+  const s = await fake()
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'frames-cloud-'))
+  // Uma pasta no lugar do arquivo não abre, como o arquivo preso.
+  mkdirSync(path.join(folder, 'cloud-jobs.json'))
+  assert.throws(() => setup(s, { folder }), /cloud-jobs.json/)
+  rmSync(path.join(folder, 'cloud-jobs.json'), { recursive: true })
+  const { cloud } = setup(s, { folder, everyMs: 100_000 })
+  try {
+    await cloud.useKey(KEY)
+    mkdirSync(path.join(folder, 'cloud-doubt.json'))
+    await assert.rejects(cloud.video('r1', { prompt: 'x' }, { prompt: 'x', model: 'a/v', name: 'V' }), /cloud-doubt.json/)
+    assert.equal(s.asked.filter(a => a.at === '/api/v1/videos').length, 0)
   } finally {
     cloud.close(), s.close(), rmSync(folder, { recursive: true })
   }
