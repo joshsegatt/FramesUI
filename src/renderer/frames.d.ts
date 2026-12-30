@@ -153,8 +153,8 @@ export interface AppInfo {
   missing: string[]
   /** O que a licença dos modelos limita (inglês, para traduzir na tela), ou null. */
   note: string | null
-  /** Copiar o movimento: pede a autorização de quem aparece. */
-  motion?: boolean
+  /** Copiar o movimento ou trocar a pessoa: pede a autorização de quem aparece. */
+  people?: 'motion' | 'swap'
   controls: { id: string; kind: 'text' | 'negative' | 'image' | 'video' | 'format' | 'duration' | 'seed'; label: string; value: unknown; min?: number; max?: number; note?: string }[]
 }
 
@@ -739,7 +739,7 @@ export interface AgentMessage {
 export type ToolSource = { file: string } | { image: Uint8Array; name: string; width: number; height: number }
 
 /** Andamento de um pedido das abas Imagem e Vídeo. start: saiu da fila e começou a rodar. */
-export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translating'; improve?: boolean } | { type: 'checking'; best?: boolean } | { type: 'stage'; stage: 'load' | 'finish' } | { type: 'progress'; done: number; total: number } | { type: 'node'; done: number; total: number; doing?: Phase } | { type: 'preview'; src: string })
+export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translating'; improve?: boolean } | { type: 'checking'; best?: boolean; before?: boolean } | { type: 'stage'; stage: 'load' | 'finish' } | { type: 'progress'; done: number; total: number } | { type: 'node'; done: number; total: number; doing?: Phase } | { type: 'preview'; src: string })
 /** Etapa do nó que o motor roda agora (phaseOf em src/engine/progress.mjs). */
 export type Phase = 'load' | 'read' | 'see' | 'sample' | 'decode' | 'upscale' | 'video' | 'save'
 

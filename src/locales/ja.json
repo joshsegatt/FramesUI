@@ -2494,5 +2494,16 @@
   "One tool on a whole folder of images": "フォルダ内の全画像に同じツールを使用",
   "On your own OpenRouter account": "ご自分のOpenRouterアカウントで利用",
   "More nodes for the Workflow tab": "ワークフロータブに追加するノード",
-  "Keep {0} in the side menu": "{0}をサイドメニューに表示"
+  "Keep {0} in the side menu": "{0}をサイドメニューに表示",
+  "Say who is in the photo, where they are and what they do in the video: a bald man with a grey beard and a blue coat, in a dance studio, raises both arms": "写真の人物、場所、動画での動きを書いてください：灰色のひげで青いコートを着たスキンヘッドの男性が、ダンススタジオで両腕を上げる",
+  "Who takes the place": "入れ替わる人",
+  "One person. A full body video needs a full body photo; a close-up, a close-up photo.": "1人だけ。全身の動画には全身の写真、アップの動画にはアップの写真を使ってください。",
+  "Video to change": "変更する動画",
+  "One person in front, no cuts. The first 157 frames are used: 5 to 6 seconds of most videos. The voice and the sound stay as they are.": "手前に1人、カットなし。最初の157フレームを使います（多くの動画で5〜6秒）。声と音は元の動画のままです。",
+  "This is not made here: nudity, sexual content and children in private situations stay out.": "この内容は作成できません：ヌード、性的な内容、私的な場面の子どもは対象外です。",
+  "Someone in the photo, in the video or in the description may be under 18. Children are not changed in videos here.": "写真、動画、または説明の中に18歳未満かもしれない人がいます。ここでは動画の子どもを入れ替えることはできません。",
+  "The photo, the video or the description could not be checked. Try others, with the people clearly visible.": "写真、動画、または説明を確認できませんでした。人物がはっきり見える別のものをお試しください。",
+  "Checking who appears": "写っている人を確認中",
+  "A vision model looks at the photo and at the video": "画像を見るモデルが写真と動画を確認します",
+  "No person was found at the start of this video.": "この動画の最初に人物が見つかりませんでした。"
 }
