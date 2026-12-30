@@ -5,7 +5,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { castText, keepSaved, personPhoto, readDirector, readElement } from '../src/engine/director.mjs'
 import { filmState } from '../src/engine/filmhost.mjs'
-import { createMcpServer, unsafeTarget } from '../src/engine/mcp.mjs'
+import { createMcpServer, filmText, unsafeTarget } from '../src/engine/mcp.mjs'
 import { personHost } from '../src/engine/personhost.mjs'
 import { headIn, personPrompt, readFace, readHead, readPerson, readWorn, showsFace, withHead, withWorn } from '../src/engine/person.mjs'
 
@@ -90,6 +90,21 @@ test('a cabeça vai no nome da foto, que continua sendo uma foto autorizada, e s
 test('a cabeça entra só onde foi medida: uma pessoa, plano médio ou fechado, fora do Anime', () => {
   const at = (/** @type {any} */ s, studio = 'drama') => showsFace(/** @type {any} */ ({ studio }), /** @type {any} */ ({ size: 'close', cast: ['c1'], ...s }))
   assert.deepEqual([at({}), at({ size: 'medium' }), at({ size: 'wide' }), at({ cast: ['c1', 'c2'] }), at({ cast: [] }), at({}, 'anime')], [true, true, false, false, false, false])
+})
+
+test('o que o app leu na foto não vai ao agente, e a roupa do roteiro vai', () => {
+  const traits = { face: 'long face', skin: 'olive skin', eyes: 'gray eyes', hair: 'white hair', body: 'slim build', outfit: 'a wetsuit' }
+  const cast = [{ id: 'c1', name: 'Ana', look: 'a diver in her sixties', traits, photo: PHOTO }, { id: 'c2', name: 'Rui', look: 'a sailor', traits }]
+  const [ana, rui] = filmState({ id: 'f', format: '9:16', plan: { title: 'x', shots: [], places: [], cast }, sheets: {}, frames: [], clips: [], odd: [] }, () => false).plan.cast
+  assert.deepEqual(ana.traits, { outfit: 'a wetsuit' })
+  assert.doesNotMatch(JSON.stringify(ana), /sixties/)
+  assert.deepEqual(rui, cast[1], 'quem não veio de uma foto vai inteiro')
+})
+
+test('o texto de um resultado de filme não vai ao agente, nem nas cópias dele', () => {
+  const all = /** @type {any[]} */ ([{ file: 'folha', director: 'f' }, { file: 'grande', tool: 'upscale', parent: 'folha' }, { file: 'maior', tool: 'upscale', parent: 'grande' }, { file: 'editada', tool: 'edit', parent: 'folha' }, { file: 'comum' }, { file: 'recorte', tool: 'cutout', parent: 'comum' }, { file: 'orfa', tool: 'cutout', parent: 'apagada' }])
+  const hidden = all.filter(e => filmText(e, f => all.find(x => x.file === f))).map(e => e.file)
+  assert.deepEqual(hidden, ['folha', 'grande', 'maior', 'orfa'])
 })
 
 test('um agente de fora sabe que há uma foto, mas não o nome dela, e não a usa em campo nenhum', () => {

@@ -55,7 +55,7 @@ export const hints = formats => {
     'film.rules': 'Call this first, then write the script yourself and pass it to film_write. studio: cinema, anime or drama. seconds: 10 to 30 in total.',
     'film.write': 'plan: the JSON object that film_rules describes. It is checked with the rules of the app; what is wrong comes back as a list and nothing is saved. Nothing is drawn yet: film_make makes the film, one step at a time.',
     'film.make': 'step: what film_state says in next. cast (the sheet of each character and place), storyboard (the first picture of each shot), videos (each shot filmed on this computer) and edit (the final cut). It takes minutes, videos the most, and answers when it ends; if your side stops waiting it goes on, and film_state shows it as making. Each result is checked by the app; look at the pictures with history_image before you go on to the videos. only: make one again, with the id of a character or place, or the number of a shot. A shot the person gave to a paid model is started only by the person.',
-    'film.state': 'Without id: the list, newest first. With id: next is the step still to do; sheets, frame, video and film are files that history_image shows.',
+    'film.state': 'Without id: the list, newest first. With id: next is the step still to do; a character with photo: true comes from a photo of a real person, and what the app read in it is not shown; sheets, frame, video and film are files that history_image shows.',
     'job.cancel': 'run: the id that a generation returned while running, or from engine_status.',
   }
 }
@@ -71,6 +71,19 @@ const citesPerson = (v, longName) =>
     : !!v && typeof v === 'object' && !ArrayBuffer.isView(v) && Object.values(v).some(x => citesPerson(x, longName))
 /** O nome dessa foto também não volta ao agente: o pedido ao motor de uma folha o traz. @param {string} text */
 const hidePerson = text => text.replace(new RegExp(`${PERSON_PREFIX}_[\\w-]+(?:\\.\\w+)?`, 'gi'), 'photo of a person')
+
+/**
+ * O texto de um resultado de filme descreve o elenco, e quem está nele pode ter vindo da foto de uma pessoa: o agente lê o roteiro em
+ * film_state, onde essa descrição não vai. Vale para o que as ferramentas fizeram dele e herdou o texto; sem a original no Histórico não dá
+ * para saber, e o texto também fica. O Editar tem texto próprio.
+ * @param {import('./history.mjs').Entry} e @param {(file: string) => import('./history.mjs').Entry | undefined} find @returns {boolean}
+ */
+export function filmText(e, find) {
+  if (e.director) return true
+  if (!e.parent || e.tool === 'edit') return false
+  const parent = find(e.parent)
+  return !parent || filmText(parent, find)
+}
 
 // Caracteres que enganam quem lê: de controle e de formato (inverter a direção do texto, largura zero).
 const HIDDEN_CHARS = /[\p{Cc}\p{Cf}]/u

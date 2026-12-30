@@ -201,6 +201,23 @@ try {
   fail(lost.bad && /reloaded/.test(lost.text), `Recarregada no meio: ${lost.text.slice(0, 200)}`)
   await app.waitFor('app de volta', '!!document.querySelector(".foot .ready")', 60)
   fail(!(await step({ step: 'cast', only: 'c1' })).bad, 'Depois de recarregar, o pedido novo tinha de passar.')
+
+  // Personagem que veio de uma foto: o agente não lê o que o app leu nela, nem no estado nem no Histórico.
+  const kept = onDisk()
+  kept.plan.cast[0].photo = 'frames_pessoa_1766900000000_a1b2c3.jpg'
+  writeFileSync(path.join(films, `${made.id}.json`), JSON.stringify(kept))
+  const hidden = (await call('film_state', { id: made.id })).text
+  fail(/"photo":true/.test(hidden) && /raincoat/.test(hidden) && !/sixties|weathered|white hair|grey eyes|frames_pessoa/.test(hidden), `O estado mostra a pessoa da foto: ${hidden.slice(0, 600)}`)
+  const sheet = kept.sheets.c1
+  fail(/weathered/.test(readFileSync(path.join(data, 'frames-history.json'), 'utf8')), 'O Histórico no disco não tem o texto da folha: a prova não mediria nada.')
+  fail(JSON.parse((await call('history_search', { query: 'weathered' })).text).total === 0, 'A busca acha o texto da folha.')
+  const results = (await call('history_search', { limit: 50 })).text
+  fail(results.includes(sheet) && !/sixties|weathered|white hair/.test(results), `O Histórico do agente mostra a pessoa: ${results.slice(0, 600)}`)
+  const looked = (await agent.tool('history_image', { file: sheet })).content
+  fail(looked[0].type === 'image' && !/sixties|weathered/.test(looked[1].text), `Ver a folha mostra o texto: ${looked[1]?.text}`)
+  const graph = await call('history_graph', { file: sheet })
+  fail(graph.bad && /Studio film/.test(graph.text), `O pedido ao motor da folha: ${graph.text.slice(0, 200)}`)
+  fail(!(await call('history_graph', { file: pic })).bad, 'O pedido de uma imagem comum tinha de continuar aberto.')
   console.log('verify:film-agent: ok')
 } catch (err) {
   await app?.shot('259-agente-filme-falha').catch(() => {})
