@@ -89,7 +89,7 @@ None of these sends what you write or make. The engine only answers to your own 
 
 Three options send something out. All three are off until you turn them on:
 
-- **[Paid models](./paid-models)**: the text you write and the pictures you add for a paid image or video go to OpenRouter and to the company of the model. The same happens to a [Studio shot you film with a paid model](./director#film-a-shot-with-a-paid-model).
+- **[Paid models](./paid-models)**: the text you write and the pictures or video you add for a paid image or video go to OpenRouter and to the company of the model. The same happens to a [Studio shot you film with a paid model](./director#film-a-shot-with-a-paid-model).
 - **[Wikipedia](./agent#wikipedia)**, for the Agent: only the search words go out, to the English Wikipedia.
 - **[Outside agents](./agents)**, such as Claude Code or Cursor: the agent can search your History, read what you wrote there and see a preview of a result. If its model runs online, what it reads and sees goes to the company behind it.
 
