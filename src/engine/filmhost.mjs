@@ -45,6 +45,7 @@ const memberFor = m => (m.photo ? { ...m, photo: true, look: 'from a photo, kept
 export function filmState(doc, has) {
   const file = (/** @type {string | null | undefined} */ f) => (has(f) ? f : null)
   const at = filmStep(doc, has)
+  const people = doc.plan.cast.filter((/** @type {any} */ m) => m.photo).map((/** @type {any} */ m) => m.id)
   return {
     id: doc.id,
     title: doc.plan.title,
@@ -62,7 +63,7 @@ export function filmState(doc, has) {
       ...(continues(doc.plan, i) ? { continues: true } : { frame: file(doc.frames[i]) }),
       video: file(doc.clips[i]),
       check: CHECKS[verdictOf(doc, i) ?? ''] ?? null,
-      ...(verdictOf(doc, i) === 'bad' ? { problem: doc.odd[i] } : {}),
+      ...(verdictOf(doc, i) === 'bad' ? { problem: doc.plan.shots[i].cast?.some((/** @type {string} */ c) => people.includes(c)) ? 'The check of the app did not accept it: look at the picture.' : doc.odd[i] } : {}),
       person: PERSON[reviewOf(doc, i) ?? ''] ?? null,
     })),
   }

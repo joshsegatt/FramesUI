@@ -101,10 +101,17 @@ test('o que o app leu na foto não vai ao agente, e a roupa do roteiro vai', () 
   assert.deepEqual(rui, cast[1], 'quem não veio de uma foto vai inteiro')
 })
 
+test('o que a conferência viu de quem veio de uma foto não vai ao agente', () => {
+  const doc = (/** @type {string | undefined} */ photo) => ({ id: 'f', format: '9:16', plan: { title: 'x', shots: [{ cast: ['c1'] }], places: [], cast: [{ id: 'c1', name: 'Ana', look: 'a diver', photo }] }, sheets: {}, frames: ['q.png'], clips: [null], odd: ['Ana: the sheet has white hair'] })
+  const problem = (/** @type {string | undefined} */ photo) => filmState(doc(photo), () => true).shots[0].problem
+  assert.doesNotMatch(problem(PHOTO), /white hair/)
+  assert.match(problem(undefined), /white hair/)
+})
+
 test('o texto de um resultado de filme não vai ao agente, nem nas cópias dele', () => {
-  const all = /** @type {any[]} */ ([{ file: 'folha', director: 'f' }, { file: 'grande', tool: 'upscale', parent: 'folha' }, { file: 'maior', tool: 'upscale', parent: 'grande' }, { file: 'editada', tool: 'edit', parent: 'folha' }, { file: 'comum' }, { file: 'recorte', tool: 'cutout', parent: 'comum' }, { file: 'orfa', tool: 'cutout', parent: 'apagada' }, { file: 'copia', kind: 'video', prompt: 'a man' }, { file: 'plano', kind: 'video', prompt: 'a man', director: 'f' }, { file: 'gif', tool: 'loop', prompt: 'a man' }, { file: 'sea', kind: 'video', prompt: 'sea' }, { file: 'quadro', tool: 'frame', prompt: 'sea' }, { file: 'solto', tool: 'frame', prompt: 'gone' }])
+  const all = /** @type {any[]} */ ([{ file: 'folha', director: 'f' }, { file: 'grande', tool: 'upscale', parent: 'folha' }, { file: 'maior', tool: 'upscale', parent: 'grande' }, { file: 'editada', tool: 'edit', parent: 'folha' }, { file: 'comum' }, { file: 'recorte', tool: 'cutout', parent: 'comum' }, { file: 'orfa', tool: 'cutout', parent: 'apagada' }, { file: 'copia', kind: 'video', prompt: 'a man' }, { file: 'plano', kind: 'video', prompt: 'a man', director: 'f' }, { file: 'gif', tool: 'loop', prompt: 'a man' }, { file: 'sea', kind: 'video', prompt: 'sea' }, { file: 'quadro', tool: 'frame', prompt: 'sea' }, { file: 'solto', tool: 'frame', prompt: 'gone' }, { file: 'fluxo', prompt: 'a man' }, { file: 'estendido', tool: 'extend', parent: 'plano', prompt: 'she runs' }, { file: 'nova', at: 9 }, { file: 'reusada', tool: 'upscale', parent: 'nova', at: 5 }, { file: 'a', tool: 'upscale', parent: 'b', at: 7 }, { file: 'b', tool: 'cutout', parent: 'a', at: 8 }])
   const hidden = all.filter(filmTexts(all)).map(e => e.file)
-  assert.deepEqual(hidden, ['folha', 'grande', 'maior', 'orfa', 'plano', 'gif', 'solto'])
+  assert.deepEqual(hidden, ['folha', 'grande', 'maior', 'orfa', 'copia', 'plano', 'gif', 'solto', 'fluxo', 'reusada', 'a', 'b'])
 })
 
 test('um agente de fora sabe que há uma foto, mas não o nome dela, e não a usa em campo nenhum', () => {

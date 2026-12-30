@@ -108,7 +108,7 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
   /** Para o agente: sem o pedido ao motor, sem o texto de um plano de filme e com o caminho do arquivo (ele roda neste PC, com a mesma pessoa). @param {Entry} e */
   const forAgent = (e, isFilm = filmTexts(readHistory())) => {
     const { graph: _, ...rest } = e
-    if (isFilm(e)) Object.assign(rest, { prompt: 'Part of a Studio film: film_state has its script.', english: undefined })
+    if (isFilm(e)) Object.assign(rest, { prompt: 'Text not shown to agents: it is from a Studio film (film_state has the script) or from a result whose original is gone.', english: undefined })
     return { ...rest, path: outputFile(e.file) }
   }
   /** O nome inteiro de um arquivo da pasta de entrada chamado pelo nome curto do Windows. @param {string} short */
@@ -137,7 +137,7 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
         // Fora do Histórico, a ação leria o pedido gravado no arquivo, que o Windows acha com o nome em qualquer caixa.
         const entry = readHistory().find(e => e.file === path.basename(String(input?.file ?? '')))
         if (!entry) throw new ActionError('invalid', 'That result is not in the history.', [])
-        if (filmTexts(readHistory())(entry)) throw new ActionError('invalid', 'This result is part of a Studio film: its request is not shown to agents. film_state has the script.', [])
+        if (filmTexts(readHistory())(entry)) throw new ActionError('invalid', 'The request of this result is not shown to agents: it is from a Studio film (film_state has the script) or from a result whose original is gone.', [])
       }
       if (!creates.has(name)) return await actions.call(name, input, { ...ctx, progress: opts?.progress })
       // Entrada errada não chega a aparecer na fila.

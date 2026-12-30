@@ -72,25 +72,31 @@ const citesPerson = (v, longName) =>
 /** O nome dessa foto também não volta ao agente: o pedido ao motor de uma folha o traz. @param {string} text */
 const hidePerson = text => text.replace(new RegExp(`${PERSON_PREFIX}_[\\w-]+(?:\\.\\w+)?`, 'gi'), 'photo of a person')
 
+/** Ferramentas com um texto próprio, que não herdam o do original. */
+const OWN_TEXT = ['edit', 'extend', 'speak']
 /**
  * Quais resultados levam o texto de um filme: ele descreve o elenco, e quem está nele pode ter vindo da foto de uma pessoa. O agente lê o
- * roteiro em film_state, onde essa descrição não vai. Vale para o que as ferramentas fizeram dele e herdou o texto; sem a original no
- * Histórico não dá para saber, e o texto também fica. O Editar tem texto próprio.
+ * roteiro em film_state, onde essa descrição não vai. Vale para o que as ferramentas fizeram dele e herdou o texto, e para o mesmo texto
+ * rodado na aba Fluxo. Sem a original no Histórico não dá para saber, e o texto também fica; original mais nova que a cópia é outro
+ * resultado, com um nome que o motor usou de novo.
  * @param {import('./history.mjs').Entry[]} history @returns {(e: import('./history.mjs').Entry) => boolean}
  */
 export function filmTexts(history) {
   const byFile = new Map(history.map(e => [e.file, e]))
-  // O GIF e o último quadro não guardam de que vídeo vieram, só o texto dele: entre dois iguais, vale o do filme.
-  /** @type {Map<string, import('./history.mjs').Entry>} */
-  const byText = new Map()
-  for (const e of history) if (e.kind === 'video' && !byText.get(e.prompt)?.director) byText.set(e.prompt, e)
+  const texts = new Set(history.flatMap(e => (e.director ? [e.prompt, e.english] : [])).filter(Boolean))
+  // O GIF e o último quadro não guardam de que vídeo vieram, só o texto dele.
+  const videos = new Map(history.filter(e => e.kind === 'video').map(e => [e.prompt, e]))
   /** @param {import('./history.mjs').Entry} e @returns {boolean} */
   const isFilm = e => {
-    if (e.director) return true
-    const copied = e.tool === 'loop' || e.tool === 'frame'
-    if (e.tool === 'edit' || (!e.parent && !copied)) return false
-    const from = e.parent ? byFile.get(e.parent) : byText.get(e.prompt)
-    return !from || isFilm(from)
+    if (e.director || texts.has(e.prompt) || texts.has(e.english)) return true
+    if (OWN_TEXT.includes(e.tool ?? '')) return false
+    if (e.tool === 'loop' || e.tool === 'frame') {
+      const video = videos.get(e.prompt)
+      return !video || isFilm(video)
+    }
+    if (!e.parent) return false
+    const from = byFile.get(e.parent)
+    return !from || from.at >= e.at || isFilm(from)
   }
   return isFilm
 }
