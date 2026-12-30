@@ -121,10 +121,10 @@ export const canShoot = known => 'Wan22ImageToVideoLatent' in known && 'BlockSpa
 
 /**
  * O pedido ao motor. frame: o quadro do storyboard, como o LoadImage lê.
- * @param {{ frame: string, caption: string, format: import('./director.mjs').FilmFormat, seconds: number, seed: number, draft?: boolean }} p
+ * @param {{ frame: string, caption: string, format: import('./director.mjs').FilmFormat, seconds: number, seed: number }} p
  */
 export function cinemaPrompt(p) {
-  const [width, height] = filmSize(p.format, p.draft)
+  const [width, height] = filmSize(p.format)
   const length = 4 * Math.ceil((p.seconds * CINEMA_FPS) / 4) + 1
   const node = (/** @type {string} */ class_type, /** @type {Record<string, unknown>} */ inputs) => ({ class_type, inputs })
   return {

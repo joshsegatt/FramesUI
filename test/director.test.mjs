@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { CAMERAS, checkPlacePrompt, checkPlaceSystem, clipEndPrompt, DRIFT_NEGATIVE, LOOK_KEYS, LOOKS, readPlaceCheck, restyle, settingText, SIZES } from '../src/engine/director.mjs'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { unsafeScene } from '../src/engine/carousel.mjs'
-import { bestTake, canDraft, withDraft, frameOdd, graveShots, settleOrders, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, leftToRight, sidesText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
+import { bestTake, frameOdd, graveShots, settleOrders, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, leftToRight, sidesText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
@@ -613,15 +613,8 @@ test('vitrine e Início: toda cena que a tela usa tem vídeo, quadro parado e a 
   }
 })
 
-test('níveis: o rascunho só é refeito quando o filme deixa de ser rascunho, e o que já era bom fica', () => {
-  const s = { place: 'p1', cast: [], seconds: 2, after: 'cut', action: 'a', line: null }
-  const start = withDraft(/** @type {any} */ ({ plan: { shots: [s, s] }, sheets: {}, frames: ['a', 'b'], odd: [null, null], clips: ['va', 'vb'], quality: 'draft' }), 'va')
-  assert.deepEqual([0, 1].map(i => clipDue(start, i)), [false, false])
-  for (const quality of [undefined, 'best']) assert.deepEqual([0, 1].map(i => [clipDue({ ...start, quality }, i), frameDue({ ...start, quality }, i)]), [[true, false], [false, false]])
-  assert.ok(clipDue(markShot({ ...start, quality: undefined }, 0, 'ok'), 0), 'aprovar um rascunho não o faz ser o vídeo final')
-  assert.deepEqual([undefined, 'cinema', 'ad', 'anime', 'drama', 'clip'].map(canDraft), [true, true, true, false, false, false])
+test('melhor de três: fica o primeiro que passou na conferência, ou o primeiro que ninguém conferiu', () => {
   assert.deepEqual([bestTake([{ take: 2, seen: false }, { take: 3, seen: true }]), bestTake([{ take: 2, seen: false }, { take: 3, seen: false }]), bestTake([])], [3, 2, undefined])
-  assert.deepEqual([filmSize('16:9', true), filmSize('16:9')], [[832, 480], [1280, 704]])
 })
 
 test('revisão: a marca é do arquivo, folha trocada só envelhece quem a usa, e escolher um já feito vale', () => {

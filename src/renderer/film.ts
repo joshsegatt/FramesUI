@@ -2,7 +2,7 @@
 // o Cue (AgentFilm.tsx) chamam as mesmas funções sobre o mesmo documento, então um filme começado num lugar continua no outro.
 import { msg, num, tr } from '../i18n.mjs'
 import { CAMERA_DOWNLOAD } from '../engine/camera.mjs'
-import { BEST_TAKES, bestTake, canDraft, clipDue, continues, endKey, endOf, filmsHere, frameDue, frameOdd, frameWaits, keepVersion, pickVersion, settleOrders, shotCost, shotPictures, strayedBefore, TAKE_TRIES, takesOf, verdictOf, filmSize, withDraft, withEnd, withOwn, withSheet, withTake, withUnseen } from '../engine/director.mjs'
+import { BEST_TAKES, bestTake, clipDue, continues, endKey, endOf, filmsHere, frameDue, frameOdd, frameWaits, keepVersion, pickVersion, settleOrders, shotCost, shotPictures, strayedBefore, TAKE_TRIES, takesOf, verdictOf, filmSize, withEnd, withOwn, withSheet, withTake, withUnseen } from '../engine/director.mjs'
 import { overCap } from '../engine/cloudprice.mjs'
 import { hasMontage } from '../engine/montage.mjs'
 import { studioKind } from '../engine/studios.mjs'
@@ -487,7 +487,6 @@ export function filmRunner(deps: FilmDeps) {
           setMaking([key], false)
           continue
         }
-        const draft = d.quality === 'draft' && canDraft(d.plan.studio)
         const best = d.quality === 'best'
         // O melhor de três filma os três; nos outros a segunda vez é só do vídeo reprovado.
         const good: { take: number; seen: boolean }[] = []
@@ -496,7 +495,7 @@ export function filmRunner(deps: FilmDeps) {
           const f = frame
           const seed = only === undefined && attempt === 0 && !clipDue(d, i) ? d.seed + 200 + i : newSeed()
           const last = endOf(docNow(id) ?? d, i)?.file
-          const e = await queued(d.id, 'video', tr('Director: video of shot {0}', num(i + 1)), run => window.api.directorClip(run, { film: id, plan: d.plan, format: d.format, shot: i, frame: f, ...(last ? { end: last } : {}), ...(d.plan.studio === 'clip' ? { song: d.song } : {}), ...(draft ? { draft } : {}), seed }))
+          const e = await queued(d.id, 'video', tr('Director: video of shot {0}', num(i + 1)), run => window.api.directorClip(run, { film: id, plan: d.plan, format: d.format, shot: i, frame: f, ...(last ? { end: last } : {}), ...(d.plan.studio === 'clip' ? { song: d.song } : {}), seed }))
           if (!e) break
           // A primeira tentativa fica guardada: a pessoa compara as duas e escolhe.
           if (attempt) patch(id, x => (x.clips[i] ? keepVersion(x, i, fresh) : x))
@@ -505,7 +504,7 @@ export function filmRunner(deps: FilmDeps) {
           // O aviso do vídeo de antes sai com ele; o do quadro fica.
           patch(id, x => ({ ...x, odd: setAt(x.odd, i, frameOdd(x, i)) }))
           patch(id, x => (x.plan.shots[i].after === 'continue' && i + 1 < x.clips.length ? { ...x, clips: setAt(setAt(x.clips, i, e.file), i + 1, null), frames: setAt(x.frames, i + 1, null), film: undefined } : { ...x, clips: setAt(x.clips, i, e.file), film: undefined }))
-          patch(id, x => withUnseen(draft ? withDraft(x, e.file) : x, e.file, true))
+          patch(id, x => withUnseen(x, e.file, true))
           const check = d.sheets[d.plan.shots[i].place] || d.plan.shots[i].cast.length ? await window.api.directorCheck({ plan: d.plan, shot: i, clip: e.file, sheets: d.sheets }).catch(() => null) : null
           if (check && !check.unsure) patch(id, x => withUnseen(x, e.file, false))
           if (docNow(id)?.clips[i] !== e.file) break

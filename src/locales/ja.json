@@ -2511,7 +2511,6 @@
   "Best": "ベスト",
   "Quality of the videos": "動画の品質",
   "One video for each shot.": "ショットごとに動画を1本作ります。",
-  "Smaller videos, to see the film sooner. In Good or Best, the drafts are filmed again from the same frames.": "小さめの動画で、映画を早く確認できます。「標準」か「ベスト」にすると、下書きは同じフレームから撮り直されます。",
   "Three videos for each shot. The first one that passes the check stays, and you can compare them and swap.": "ショットごとに動画を3本作ります。確認を最初に通ったものが残り、比べて入れ替えられます。",
   "Filming what is left: {0}, from your last shots on this computer.": "残りの撮影：{0}（このコンピューターでの最近のショットから計算）。",
   "about {0} s": "約{0}秒",

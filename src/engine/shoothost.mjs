@@ -11,7 +11,7 @@ import { beforeText, blowTexts, CAMERA_DOWNLOAD, CAMERA_FILES, CAMERA_LABEL, cam
 import { CAROUSEL_VIDEO } from './carousel.mjs'
 import { canShoot, CINEMA_DOWNLOAD, CINEMA_FILES, CINEMA_LABEL, cinemaCaption, cinemaPrompt } from './cinema.mjs'
 import { cleanPicture, videoBody } from './cloud.mjs'
-import { canDraft, cloudSeconds, cloudSize, cloudText, DRIFT_NEGATIVE, FILM_FORMATS, filmCameras, filmsHere, filmSize, fitClips, joinPrompt, MAX_SHOTS, motionText, shotCost, shotPictures, soundText, stillPrompt } from './director.mjs'
+import { cloudSeconds, cloudSize, cloudText, DRIFT_NEGATIVE, FILM_FORMATS, filmCameras, filmsHere, filmSize, fitClips, joinPrompt, MAX_SHOTS, motionText, shotCost, shotPictures, soundText, stillPrompt } from './director.mjs'
 import { canSound, FILM_SOUND_DOWNLOAD, FILM_SOUND_FILES, filmSound, hitsOf, soundWindows, wholeEdit } from './filmsound.mjs'
 import { decodeFlac } from './flac.mjs'
 import { canEdit, withFramesCrop } from './framesnodes.mjs'
@@ -199,7 +199,7 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
     const frame = filmEntry(input.frame, 'image')
     const seed = seedOf(input?.seed)
     const caption = cinemaCaption(plan, shot)
-    const built = cinemaPrompt({ frame: `${frame.file} [output]`, caption, format: filmFormat(input?.format), seconds: shot.seconds, seed, draft: !!input.draft })
+    const built = cinemaPrompt({ frame: `${frame.file} [output]`, caption, format: filmFormat(input?.format), seconds: shot.seconds, seed })
     const { outputs, seconds } = await run(built.prompt)
     const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
     if (!video) throw new Error(tr('The engine finished without returning the video.'))
@@ -229,7 +229,7 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
       risk: 'create',
       ui: true,
       args: ['...'],
-      input: obj({ film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), shot: int(0, MAX_SHOTS - 1), frame: str(300), end: str(300), song: anyObject, seed: int(0, 2 ** 32 - 1), draft: bool }, ['film', 'plan', 'shot', 'frame']),
+      input: obj({ film: str(40), plan: anyObject, format: oneOf(FILM_FORMATS), shot: int(0, MAX_SHOTS - 1), frame: str(300), end: str(300), song: anyObject, seed: int(0, 2 ** 32 - 1) }, ['film', 'plan', 'shot', 'frame']),
     },
     async (input, { job: { run, english } }) => {
       await boot()
@@ -251,7 +251,7 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
       const seed = seedOf(input?.seed)
       const template = JSON.parse(readFileSync(path.join(templatesDir(), `${t.name}.json`), 'utf8'))
       const text = motionText(plan, shot)
-      const built = videoPrompt(template, await knownNodes(), { prompt: text, avoid: DRIFT_NEGATIVE, format: filmFormat(input?.format), quality: input.draft && canDraft(plan.studio) ? 'draft' : 'full', seconds: shot.seconds, seed, image: `${frame.file} [output]` })
+      const built = videoPrompt(template, await knownNodes(), { prompt: text, avoid: DRIFT_NEGATIVE, format: filmFormat(input?.format), quality: 'full', seconds: shot.seconds, seed, image: `${frame.file} [output]` })
       built.prompt = swapFiles(built.prompt, swapsNow(VIDEO_TEMPLATE))
       const { outputs, seconds } = await run(built.prompt)
       const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))

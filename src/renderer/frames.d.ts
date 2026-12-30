@@ -635,9 +635,8 @@ export interface FilmDoc {
   ends?: { key: string; file: string | null }[]
   /** O que a pessoa aprovou ou recusou, e o que é de uma folha de antes, por arquivo (markShot em director.mjs). */
   marks?: import('../engine/director.mjs').Marks
-  /** Rascunho ou o melhor de três; nenhum é o bom de sempre. drafts: os vídeos feitos como rascunho, por arquivo (clipDue em director.mjs). */
+  /** O melhor de três; nenhum é o bom de sempre, um vídeo por plano. */
   quality?: import('../engine/director.mjs').Quality
-  drafts?: string[]
   /** Os quadros e vídeos que nenhum modelo conferiu, por arquivo (verdictOf em director.mjs). */
   unseen?: string[]
   /** O pedaço de cada vídeo que entra no filme, por arquivo (trim.mjs); sem ele, o vídeo inteiro. */
@@ -935,7 +934,7 @@ declare global {
   directorPerson(input: { bytes: Uint8Array; member: { look: string }; consent: boolean }): Promise<Required<Pick<FilmMember, 'photo' | 'look' | 'traits'>>>
   directorSense(input: { plan: FilmPlan }): Promise<{ needs: string[][] | null; thing?: FilmPlan['thing'] } | null>
   directorCheck(input: { plan: FilmPlan; shot: number; frame?: string; clip?: string; end?: boolean; sheets: Record<string, string>; product?: string }): Promise<{ ok: boolean; why: string; place?: boolean; product?: boolean; gone?: boolean; sense?: boolean; faults: number; grave: boolean; unsure: boolean; flaws: ('people' | 'hand' | 'weapon' | 'loose')[] } | null>
-  directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; end?: string; song?: FilmSong | null; seed?: number; draft?: boolean }): Promise<Entry>
+  directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; end?: string; song?: FilmSong | null; seed?: number }): Promise<Entry>
   directorOwnPhoto(input: { name: string; image: Uint8Array; consent: boolean }): Promise<Entry>
   directorOwnVideo(run: string, input: { name: string; video: Uint8Array; format: FilmFormat; from?: number; at?: number; consent: boolean }): Promise<Entry & { frame: Entry }>
   directorFilm(run: string, input: { film: string; title: string; clips: string[]; trims?: { shot: number; from: number; to: number }[]; studio?: StudioKind; song?: FilmSong | null; cut?: { plan: FilmPlan; calm?: boolean; sound?: FilmSoundWay; music?: boolean; take?: number; captions?: CaptionLayer[] } }): Promise<Entry>

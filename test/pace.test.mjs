@@ -51,12 +51,10 @@ test('faltou memória: menos imagens, depois rascunho, depois desiste; o pedido 
   assert.deepEqual(smallerAsk({ best: true, batch: 4 }), { best: true, batch: 4, quality: 'draft', params: undefined, smaller: ['draft'] })
 })
 
-test('filmar planos: só os do Studio, do mesmo nível e do modelo mais recente, pela duração', () => {
+test('filmar planos: só os do Studio, feitos aqui e do modelo mais recente, pela duração', () => {
   const shot = (/** @type {any} */ more) => /** @type {any} */ ({ kind: 'video', file: 'x', director: 'f', shot: 0, model: 'FastPAN2', width: 1280, height: 704, duration: 3, seconds: 60, seed: 1, at: 1, ...more })
-  const small = { width: 832, height: 480, seconds: 24 }
-  const list = [shot({}), shot({ seconds: 66 }), shot(small), shot(small), shot({ tool: 'cloud', seconds: 900 }), shot({ shot: undefined, seconds: 900 }), shot({ model: 'Wan 2.2 5B', seconds: 900 })]
-  assert.equal(filmingSeconds(list, { draft: false, duration: 10 }), 210)
-  assert.equal(filmingSeconds(list, { studio: 'ad', draft: true, duration: 10 }), 80)
-  assert.equal(filmingSeconds(list.slice(1), { draft: false, duration: 10 }), null, 'um só não é medida')
-  assert.equal(filmingSeconds(list, { studio: 'drama', draft: false, duration: 10 }), null)
+  const list = [shot({}), shot({ seconds: 66 }), shot({ tool: 'cloud', seconds: 900 }), shot({ shot: undefined, seconds: 900 }), shot({ model: 'Wan 2.2 5B', seconds: 900 })]
+  assert.equal(filmingSeconds(list, { duration: 10 }), 210)
+  assert.equal(filmingSeconds(list.slice(1), { duration: 10 }), null, 'um só não é medida')
+  assert.equal(filmingSeconds(list, { studio: 'drama', duration: 10 }), null)
 })

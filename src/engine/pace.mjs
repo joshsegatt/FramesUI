@@ -42,15 +42,12 @@ export function expectedSeconds(history, ask) {
 
 /** Quem filma cada studio neste PC, como o Histórico escreve. */
 const CAMERAS = { cinema: ['FastPAN2', 'Wan 2.2 5B'], ad: ['FastPAN2', 'Wan 2.2 5B'], anime: ['Wan 2.2 14B', 'Wan 2.2 5B'], drama: ['LTX-2.3'], clip: ['LTX-2.3'] }
-/** Entre o rascunho (0,4 MP) e o vídeo inteiro (0,9 MP). */
-const SMALL = 640_000
 /**
  * Quanto deve demorar filmar planos do Studio, pelo meio dos últimos feitos com o modelo mais recente dele; null sem ao menos dois.
- * @param {readonly Entry[]} history do mais novo ao mais antigo @param {{ studio?: import('./studios.mjs').StudioKind, draft: boolean, duration: number }} ask duration: a soma dos planos
+ * @param {readonly Entry[]} history do mais novo ao mais antigo @param {{ studio?: import('./studios.mjs').StudioKind, duration: number }} ask duration: a soma dos planos
  */
-export function filmingSeconds(history, { studio = 'cinema', draft, duration }) {
-  const sized = studio === 'cinema' || studio === 'ad'
-  const shots = history.filter(e => e.director && Number.isInteger(e.shot) && e.kind === 'video' && !e.tool && e.seconds > 0 && Number(e.duration) > 0 && CAMERAS[studio].includes(e.model) && (!sized || e.width * e.height < SMALL === draft))
+export function filmingSeconds(history, { studio = 'cinema', duration }) {
+  const shots = history.filter(e => e.director && Number.isInteger(e.shot) && e.kind === 'video' && !e.tool && e.seconds > 0 && Number(e.duration) > 0 && CAMERAS[studio].includes(e.model))
   const rates = shots.filter(e => e.model === shots[0].model).slice(0, MANY).map(e => e.seconds / Number(e.duration)).sort((a, b) => a - b)
   if (rates.length < FEW) return null
   const mid = rates.length / 2
