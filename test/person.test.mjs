@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -109,6 +109,43 @@ test('o nome da foto não volta ao agente, nem no pedido ao motor de uma folha n
   const seen = await reply(() => [{ type: 'text', text: JSON.stringify({ in: { image: named }, seed: 3 }) }])
   assert.ok(!seen.includes('frames_pessoa') && !seen.includes('rosto') && seen.includes('photo of a person') && seen.includes('seed'), seen)
   assert.doesNotMatch(await reply(() => { throw new Error(`missing ${PHOTO}`) }), /frames_pessoa/)
+})
+
+test('foto sem ninguém: cada pergunta uma vez só, a foto é recusada e não fica no disco', async () => {
+  const inputDir = mkdtempSync(path.join(os.tmpdir(), 'pessoa-'))
+  try {
+    /** @type {any} */
+    let use
+    let head = 'There is no person in the image.'
+    /** @type {string[]} */
+    const asked = []
+    personHost(/** @type {any} */ ({
+      inputDir,
+      boot: async () => {},
+      agentBrain: async () => ({ name: 'x', type: 'x', label: 'x', sees: true }),
+      askBrain: async (/** @type {any} */ _brain, /** @type {string} */ system) => {
+        asked.push(system)
+        return system.startsWith('You find the head') ? head : system.startsWith('You look at one photo') ? '{"glasses": "round frames", "bald": false}' : JSON.stringify(SEEN)
+      },
+      track: () => ({ signal: new AbortController().signal, queued: () => {}, done: () => {} }),
+      uploadImage: async (/** @type {any} */ _bytes, /** @type {string} */ prefix) => {
+        copyFileSync('src/renderer/assets/styles/editorial.jpg', path.join(inputDir, `${prefix}_1_a.jpg`))
+        return `${prefix}_1_a.jpg`
+      },
+      writeLog: () => {},
+      action: (/** @type {string} */ _channel, /** @type {any} */ _info, /** @type {any} */ run) => (use = run),
+    }))
+    await assert.rejects(use({ bytes: new Uint8Array(3), member: { look: 'a pilot' }, consent: true }))
+    assert.equal(asked.length, 2)
+    assert.equal(new Set(asked).size, 2)
+    assert.deepEqual(readdirSync(inputDir), [])
+    head = '{"head": [300, 100, 700, 500]}'
+    const used = await use({ bytes: new Uint8Array(3), member: { look: 'a pilot' }, consent: true })
+    assert.deepEqual(readdirSync(inputDir), [used.photo])
+    assert.match(used.traits.face, /^wearing glasses, round frames/)
+  } finally {
+    rmSync(inputDir, { recursive: true, force: true })
+  }
 })
 
 test('app fechado no meio da leitura: a foto que não virou personagem sai na abertura seguinte, e só ela', () => {

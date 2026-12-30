@@ -24,8 +24,6 @@ export const personSystem = `You are the casting director of a film. You look at
 
 /** @param {Pick<Member, 'look'>} member o personagem como o roteiro o escreveu */
 export const personPrompt = member => `The script says this character is: ${member.look}\nWrite how the person in this photo looks.`
-/** Posto no pedido a partir da segunda tentativa: a mesma pergunta teria a mesma resposta (o motor escreve sem sorteio). */
-export const LOOK_AGAIN = '\nYour last answer could not be used. Look again and answer with the complete JSON object.'
 
 /**
  * A resposta do modelo que vê. people: quantas pessoas ele viu, quando não é uma só; null: não dá para usar.

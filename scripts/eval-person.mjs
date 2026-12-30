@@ -14,7 +14,7 @@ import { castText, filmSize, frameText, SHEET_SIZE, stillPrompt } from '../src/e
 import { EDIT_ENCODERS } from '../src/engine/edit.mjs'
 import { cardKinds, imagePrompt, readyTemplate } from '../src/engine/image.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
-import { HEAD_PROMPT, headSystem, LOOK_AGAIN, personPrompt, personSystem, readHead, readPerson, readWorn, withWorn, WORN_PROMPT, wornSystem } from '../src/engine/person.mjs'
+import { HEAD_PROMPT, headSystem, personPrompt, personSystem, readHead, readPerson, readWorn, withWorn, WORN_PROMPT, wornSystem } from '../src/engine/person.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
 import { pickBrain } from '../src/engine/textmodels.mjs'
 
@@ -76,14 +76,10 @@ try {
   // Todas as fichas antes dos desenhos: um modelo carregado por vez.
   const reads = []
   for (const name of input) {
-    /** @type {ReturnType<typeof readPerson>} */
-    let read = null
     /** @type {unknown} */
     let answer
-    for (let tries = 1; tries <= 3 && !read; tries++) {
-      await runGraph(engine.url, brainGraph(eyes.name, eyes.type, personSystem, personPrompt({ look: 'a lighthouse keeper' }) + (tries > 1 ? LOOK_AGAIN : ''), { images: [{ file: name, folder: 'input', mp: 1 }], max: 400 }), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
-      read = readPerson(answer)
-    }
+    await runGraph(engine.url, brainGraph(eyes.name, eyes.type, personSystem, personPrompt({ look: 'a lighthouse keeper' }), { images: [{ file: name, folder: 'input', mp: 1 }], max: 400 }), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
+    const read = readPerson(answer)
     if (read?.traits) {
       await runGraph(engine.url, brainGraph(eyes.name, eyes.type, wornSystem, WORN_PROMPT, { images: [{ file: name, folder: 'input', mp: 1 }], max: 80 }), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
       console.log(`worn ${name}: ${answer}`)
@@ -96,14 +92,10 @@ try {
   const heads = []
   for (const [i, name] of input.entries()) {
     const size = imageSize(readFileSync(path.join(run, photos[i])))
-    /** @type {ReturnType<typeof readHead>} */
-    let head = null
     /** @type {unknown} */
     let answer
-    for (let tries = 1; tries <= 3 && !head && size; tries++) {
-      await runGraph(engine.url, brainGraph(eyes.name, eyes.type, headSystem, HEAD_PROMPT + (tries > 1 ? LOOK_AGAIN : ''), { images: [{ file: name, folder: 'input', mp: 1 }], max: 80 }), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
-      head = readHead(answer, size)
-    }
+    await runGraph(engine.url, brainGraph(eyes.name, eyes.type, headSystem, HEAD_PROMPT, { images: [{ file: name, folder: 'input', mp: 1 }], max: 80 }), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
+    const head = size && readHead(answer, size)
     console.log(`head ${name}: ${JSON.stringify(head)} ${head ? '' : answer}`)
     heads.push(head)
   }
