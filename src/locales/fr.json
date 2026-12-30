@@ -2535,5 +2535,7 @@
   "Makes a video that starts from this image": "Crée une vidéo qui commence par cette image",
   "The scene comes alive with slow, natural movement; the camera stays still": "La scène prend vie avec un mouvement lent et naturel ; la caméra reste fixe",
   "Download and generate ({0})": "Télécharger et générer ({0})",
-  "What is ready stays. A shot already ordered from a paid model still arrives.": "Ce qui est prêt reste. Un plan déjà commandé à un modèle payant arrive quand même."
+  "What is ready stays. A shot already ordered from a paid model still arrives.": "Ce qui est prêt reste. Un plan déjà commandé à un modèle payant arrive quand même.",
+  "Everyone in the photo and in the video agreed to it.": "Toutes les personnes sur la photo et dans la vidéo ont donné leur accord.",
+  "Confirm that everyone in the photo and in the video agreed to it.": "Confirmez que toutes les personnes sur la photo et dans la vidéo ont donné leur accord."
 }

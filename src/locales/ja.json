@@ -2486,5 +2486,7 @@
   "Makes a video that starts from this image": "この画像から始まる動画を作ります",
   "The scene comes alive with slow, natural movement; the camera stays still": "シーンがゆっくりと自然に動き出す。カメラは動かない",
   "Download and generate ({0})": "ダウンロードして生成（{0}）",
-  "What is ready stays. A shot already ordered from a paid model still arrives.": "できたものは残ります。有料モデルにすでに依頼したショットは届きます。"
+  "What is ready stays. A shot already ordered from a paid model still arrives.": "できたものは残ります。有料モデルにすでに依頼したショットは届きます。",
+  "Everyone in the photo and in the video agreed to it.": "写真と動画に写っている全員の同意を得ています。",
+  "Confirm that everyone in the photo and in the video agreed to it.": "写真と動画に写っている全員の同意を得ていることを確認してください。"
 }

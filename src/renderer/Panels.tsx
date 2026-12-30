@@ -100,6 +100,7 @@ type AppProps = {
   app: AppInfo
   images: Record<string, Picture>
   onImage: (id: string, file: File | undefined) => void
+  agree: { checked: boolean; onChange: (on: boolean) => void } | null
   format: string
   setFormat: (format: string) => void
   seconds: number
@@ -117,7 +118,7 @@ type AppProps = {
   onError: OnError
 }
 
-export function AppPanel({ app, images, onImage, format, setFormat, seconds, setSeconds, maxSeconds, negative, setNegative, seed, setSeed, loras, fit, downloads, onNodes, onClose, onError }: AppProps) {
+export function AppPanel({ app, images, onImage, agree, format, setFormat, seconds, setSeconds, maxSeconds, negative, setNegative, seed, setSeed, loras, fit, downloads, onNodes, onClose, onError }: AppProps) {
   const has = (kind: AppInfo['controls'][number]['kind']) => app.controls.some(c => c.kind === kind)
   return (
     <>
@@ -200,6 +201,8 @@ export function AppPanel({ app, images, onImage, format, setFormat, seconds, set
             {(c.note || c.max) && <small>{c.note ?? tr('This workflow uses the first {0} seconds.', c.max!)}</small>}
           </div>
         ))}
+
+      {agree && <Consent {...agree}>{tr('Everyone in the photo and in the video agreed to it.')}</Consent>}
 
       {has('format') && (
         <fieldset className="field">

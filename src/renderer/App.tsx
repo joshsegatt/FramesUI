@@ -250,6 +250,7 @@ export function App() {
   // Modo App: um fluxo pronto aberto no modo simples, com os controles dele no painel.
   const [app, setApp] = useState<AppInfo | null>(null)
   const [appImages, setAppImages] = useState<Record<string, { url: string; bytes: Uint8Array | null; name: string }>>({})
+  const [appAgreed, setAppAgreed] = useState(false)
   // Referências: até 3 fotos (personagem, estilo ou produto) que o FLUX.2 Klein segue na próxima imagem. url é a miniatura.
   const [refs, setRefs] = useState<{ id: string; url: string; ref: RefImage }[]>([])
   // Guiar por uma foto: a imagem nova segue o contorno, a profundidade ou a pose dela (só nos modelos com guide).
@@ -522,11 +523,14 @@ export function App() {
   const takesImage = tplName ? !!tpl?.img2img : !!model
   const appHas = (kind: AppInfo['controls'][number]['kind']) => !!app?.controls.some(c => c.kind === kind)
   const appMaxSeconds = (appActive && app!.controls.find(c => c.kind === 'duration')?.max) || 10
+  /** Copiar o movimento: quem está na foto e quem está no vídeo do PC autorizaram. */
+  const askAppAgreed = appActive && !!app!.motion && Object.values(appImages).some(i => i.bytes)
   const appReady =
     appActive &&
     app!.missing.length === 0 &&
     (!appHas('text') || prompt.trim().length > 0) &&
-    app!.controls.filter(c => c.kind === 'image' || c.kind === 'video').every(c => appImages[c.id])
+    app!.controls.filter(c => c.kind === 'image' || c.kind === 'video').every(c => appImages[c.id]) &&
+    (appAgreed || !askAppAgreed)
   /** Quem aparece na foto do PC que entrou como pessoa autorizou. */
   const [agreed, setAgreed] = useState(false)
   const ofPerson = (file: string) => {
@@ -661,7 +665,7 @@ export function App() {
           saved?.kind === 'app'
             ? (saved.request.images ?? {})
             : Object.fromEntries(Object.entries(appImages).map(([k, v]) => [k, v.bytes ? { bytes: v.bytes } : { name: v.name }]))
-        finish(await window.api.runApp(run, request.template, { ...request, images, params: { kind: 'app', request, ui } }))
+        finish(await window.api.runApp(run, request.template, { ...request, images, consent: appAgreed, params: { kind: 'app', request, ui } }))
         return
       }
       if (saved ? saved.kind === 'reference' : useRefs) {
@@ -1290,6 +1294,7 @@ export function App() {
       const info = await window.api.appSpec(name)
       const value = (kind: string) => info.controls.find(c => c.kind === kind)?.value
       setApp(info)
+      setAppAgreed(false)
       if (request) putLoras(`app:${info.name}`, request.loras ?? [])
       setAppImages(
         Object.fromEntries(
@@ -1327,6 +1332,7 @@ export function App() {
     setError('')
     const old = appImages[id]
     if (old?.bytes) URL.revokeObjectURL(old.url)
+    setAppAgreed(false) // a autorização dada era de outro arquivo
     setAppImages(list => ({ ...list, [id]: got }))
   }
 
@@ -1597,6 +1603,7 @@ export function App() {
             app={app!}
             images={appImages}
             onImage={pickAppImage}
+            agree={askAppAgreed ? { checked: appAgreed, onChange: setAppAgreed } : null}
             format={appFormat}
             setFormat={setAppFormat}
             seconds={appSeconds}

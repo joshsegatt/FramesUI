@@ -2486,5 +2486,7 @@
   "Makes a video that starts from this image": "生成一段从这张图片开始的视频",
   "The scene comes alive with slow, natural movement; the camera stays still": "画面以缓慢自然的动作活起来，镜头保持不动",
   "Download and generate ({0})": "下载并生成（{0}）",
-  "What is ready stays. A shot already ordered from a paid model still arrives.": "已完成的内容会保留。已向付费模型下单的镜头仍会送达。"
+  "What is ready stays. A shot already ordered from a paid model still arrives.": "已完成的内容会保留。已向付费模型下单的镜头仍会送达。",
+  "Everyone in the photo and in the video agreed to it.": "照片和视频中的所有人都已同意。",
+  "Confirm that everyone in the photo and in the video agreed to it.": "请确认照片和视频中的所有人都已同意。"
 }
