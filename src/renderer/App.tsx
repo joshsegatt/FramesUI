@@ -734,7 +734,7 @@ export function App() {
       })
       finish(entries)
     } catch (err) {
-      setError(message(err), 'image')
+      setError(message(err), tab)
     } finally {
       leave(run)
     }

@@ -25,12 +25,12 @@ const drop = (url: string) => {
 }
 
 export function useEditing({ info, onError, useTool, hold, putBack }: Deps) {
-  /** url é uma cópia própria quando a imagem é uma foto do PC. */
-  const [now, setNow] = useState<{ from: Entry | Photo; url: string; strokes: Stroke[] } | null>(null)
+  /** url é uma cópia própria quando a imagem é uma foto do PC. id: cada abertura do Editar, porque a mesma imagem pode ser aberta de novo com um pedido dela na fila. */
+  const [now, setNow] = useState<{ id: string; from: Entry | Photo; url: string; strokes: Stroke[] } | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [text, setText] = useState('')
-  // Edições na fila: a pintura já foi com elas.
-  const [sent, setSent] = useState(0)
+  // As aberturas com pedido na fila: a pintura já foi com ele.
+  const [sent, setSent] = useState<string[]>([])
   const [count, setCount] = useState(1)
   // Modo Texto: a frase exata, escrita na imagem e conferida (o campo de baixo vira o estilo dela).
   const [letterMode, setLetterMode] = useState(false)
@@ -47,7 +47,7 @@ export function useEditing({ info, onError, useTool, hold, putBack }: Deps) {
     onError('')
     setText('')
     setLettering('')
-    setNow({ from, url: 'file' in from ? src(from) : copyOf(from), strokes: [] })
+    setNow({ id: crypto.randomUUID(), from, url: 'file' in from ? src(from) : copyOf(from), strokes: [] })
     hold()
   }
   /** Seleção pelo motor: a máscara cinza vira área pintada (alfa), pronta para a pintura. */
@@ -68,7 +68,7 @@ export function useEditing({ info, onError, useTool, hold, putBack }: Deps) {
   const ready = !!now && !selecting && (!!text.trim() || (letterMode && !!lettering.trim())) && info?.missing === 0
   async function run() {
     if (!now || !ready) return
-    const { from, strokes } = now
+    const { id: opened, from, strokes } = now
     const change = text.trim()
     const words = letterMode ? lettering.trim() : ''
     const paint = await paintPng(strokes, from.width, from.height)
@@ -77,9 +77,9 @@ export function useEditing({ info, onError, useTool, hold, putBack }: Deps) {
     const many = count > 1
     const [title, label] = words ? [tr('Writing the text'), tr('Text: {0}', words)] : [tr('Editing'), tr('Edit: {0}', change)]
     const runs = Array.from({ length: count }, () => useTool(from, title, label, (id, source) => window.api.edit(id, { ...source, text: change, paint, ...(words ? { lettering: words } : {}) }), many))
-    setSent(n => n + 1)
+    setSent(list => [...list, opened])
     const ok = (await Promise.all(runs)).some(Boolean)
-    setSent(n => n - 1)
+    setSent(list => list.filter(id => id !== opened))
     // Nenhuma das versões saiu: o aviso e a foto do PC voltam uma vez só.
     if (many && !ok) {
       onError(tr('The edit did not come out. Try again.'))
@@ -88,7 +88,7 @@ export function useEditing({ info, onError, useTool, hold, putBack }: Deps) {
     // Falhou ou foi cancelada: a pintura e o texto continuam lá para tentar de novo.
     if (!ok) return hold()
     setNow(open => {
-      if (open?.from !== from) return open
+      if (open?.id !== opened) return open
       drop(open.url) // a cópia da foto do PC não serve mais
       return null
     })
@@ -97,7 +97,7 @@ export function useEditing({ info, onError, useTool, hold, putBack }: Deps) {
   const samePaint = now && lastPaint && Math.abs(Math.log((lastPaint.ratio * now.from.height) / now.from.width)) < 0.01 ? lastPaint.png : null
 
   /** Há pintura ou texto que se perderia ao fechar. */
-  const unsaved = !!now && !sent && !!(now.strokes.length || text.trim() || (letterMode && lettering.trim()))
+  const unsaved = !!now && !sent.includes(now.id) && !!(now.strokes.length || text.trim() || (letterMode && lettering.trim()))
 
   return { now, unsaved, start, close, select, setSelecting, ready, run, samePaint, text, setText, count, setCount, letterMode, setLetterMode, lettering, setLettering, setStrokes: (strokes: Stroke[]) => setNow(open => open && { ...open, strokes }) }
 }
