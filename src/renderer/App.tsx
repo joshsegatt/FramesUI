@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { PushPinIcon } from '@phosphor-icons/react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { FlowEditor } from './flow/FlowEditor'
 import { Carousel } from './Carousel'
 import { Director } from './Director'
@@ -81,11 +82,25 @@ const MAX_CLIP_MB = 500
 /** Feito de um vídeo de entrada (fluxo pronto sem seed): refazer daria o mesmo resultado, então não há Variação. */
 const fromClip = (e: Entry) => e.params?.kind === 'app' && Object.keys(e.params.request.images ?? {}).some(k => k.startsWith('video:'))
 
+/** As páginas do menu Mais, na ordem em que aparecem. */
+const MORE: { view: View & NavIconName; label: string; about: string }[] = [
+  { view: 'carousel', label: msg('Carousel'), about: msg('A series of slides for Instagram') },
+  { view: 'sound', label: msg('Sound'), about: msg('Songs, and photos that talk or sing') },
+  { view: 'templates', label: msg('Templates'), about: msg('One task each, ready to use') },
+  { view: 'batch', label: msg('Batch'), about: msg('One tool on a whole folder of images') },
+  { view: 'cloud', label: msg('Paid models'), about: msg('On your own OpenRouter account') },
+  { view: 'extensions', label: msg('Extensions'), about: msg('More nodes for the Workflow tab') },
+]
+const PINNED = 'frames.side'
+
 /** O pedido de quem anima uma foto sem escrever nada. */
 const ANIMATE_IDEA = msg('The scene comes alive with slow, natural movement; the camera stays still')
 
 export function App() {
   const [boot, setBoot] = useState<BootInfo | null>(null)
+  // As páginas do Mais que a pessoa deixou na lateral.
+  const [pinned, setPinned] = useState<string[]>(() => (localStorage.getItem(PINNED) ?? '').split(','))
+  useEffect(() => localStorage.setItem(PINNED, pinned.join()), [pinned])
   const [bootError, setBootError] = useState('')
   const [phase, setPhase] = useState<keyof typeof PHASE>('starting')
   const setupRan = useRef(false)
@@ -1506,7 +1521,6 @@ export function App() {
   // O modelo indicado para começar já traz um tradutor.
   const anyLanguage = getLang() === 'en' || (translate.on && (translate.ready || /z_image/.test(starter?.name ?? '')))
   const modeName = boot?.memory.mode === 'economy' ? tr('Economy') : tr('Maximum quality')
-  const favorites = useMemo(() => history.filter(e => e.fav), [history])
   const recents = history.slice(0, idle ? 14 : 8)
   const recentNames = thumbNames(recents)
   const thumbFor = (m: string) => {
@@ -1519,7 +1533,8 @@ export function App() {
   // A tela da instalação cobre o app: até o motor ligar, o teclado também não alcança o que está atrás dela.
   const opening = setupRan.current && !settled && !bootError && !preflight.length
   const covered = opening && !boot
-  const homeActive = view === 'image' || view === 'video' || view === 'flow'
+  // O Início só fica aceso nele mesmo: com um resultado aberto ou noutra aba, quem diz onde a pessoa está é a pílula do topo.
+  const homeActive = idle || (view === 'image' && !boot)
 
   // "Copiar diagnóstico": em Ajustes e na tela de erro do motor (quando mais se precisa dele, Ajustes nem abre).
   const diagButton = (
@@ -1921,10 +1936,11 @@ export function App() {
     }
     go(key)
   }
-  const nav = (key: View, label: string, icon: NavIconName, onClick = () => switchTo(key), active = view === key, count = '') => (
-    <button className="nav-item" aria-current={active ? 'page' : undefined} onClick={onClick} title={label}>
+  const nav = (key: View, label: string, icon: NavIconName, onClick = () => switchTo(key), active = view === key, count = '', about = '') => (
+    <button className="nav-item" aria-current={active ? 'page' : undefined} onClick={onClick} title={about ? undefined : label}>
       <NavIcon name={icon} />
       <span className="nav-label">{label}</span>
+      {about && <small>{about}</small>}
       {count && <span className="nav-count">{count}</span>}
     </button>
   )
@@ -2022,27 +2038,37 @@ export function App() {
             setAgentOpen(o => o ?? (current && current.tool !== 'loop' ? current : null))
             go('agent')
           })}
-          {nav('carousel', tr('Carousel'), 'carousel')}
-          {nav('sound', tr('Sound'), 'sound')}
-          {nav('templates', tr('Templates'), 'templates')}
+          {MORE.filter(m => pinned.includes(m.view)).map(m => (
+            <Fragment key={m.view}>{nav(m.view, tr(m.label), m.view, undefined, undefined, m.view === 'batch' ? batchCount : '')}</Fragment>
+          ))}
         </nav>
         <nav aria-label={tr('Library')}>
           {nav('history', tr('History'), 'history')}
-          {nav('favorites', tr('Favorites'), 'favorites')}
           {nav('models', tr('Models'), 'models')}
         </nav>
 
         <div className="side-end">
-          {/* O que se usa de vez em quando: um menu nativo ao lado do botão. */}
-          <button className="nav-item" popoverTarget="side-more" aria-current={['cloud', 'batch', 'extensions'].includes(view) ? 'page' : undefined} title={tr('More')}>
+          {/* O que não é de todo dia: um menu nativo ao lado do botão. O alfinete põe a página na lateral de quem a usa sempre. */}
+          <button className="nav-item" popoverTarget="side-more" aria-current={MORE.some(m => m.view === view && !pinned.includes(m.view)) ? 'page' : undefined} title={tr('More')}>
             <NavIcon name="more" />
             <span className="nav-label">{tr('More')}</span>
             {batchCount && <span className="nav-count">{batchCount}</span>}
           </button>
-          <nav className="menu side-more" id="side-more" popover="auto" aria-label={tr('More')} onClick={e => (e.target as Element).closest('button') && e.currentTarget.matches(':popover-open') && e.currentTarget.hidePopover()}>
-            {nav('batch', tr('Batch'), 'batch', undefined, undefined, batchCount)}
-            {nav('cloud', tr('Paid models'), 'cloud')}
-            {nav('extensions', tr('Extensions'), 'extensions')}
+          <nav className="menu side-more" id="side-more" popover="auto" aria-label={tr('More')} onClick={e => (e.target as Element).closest('.nav-item') && e.currentTarget.matches(':popover-open') && e.currentTarget.hidePopover()}>
+            {MORE.map(m => (
+              <div key={m.view}>
+                {nav(m.view, tr(m.label), m.view, undefined, undefined, m.view === 'batch' ? batchCount : '', tr(m.about))}
+                <button
+                  className="nav-pin"
+                  aria-pressed={pinned.includes(m.view)}
+                  aria-label={tr('Keep {0} in the side menu', tr(m.label))}
+                  title={tr('Keep {0} in the side menu', tr(m.label))}
+                  onClick={() => setPinned(list => (list.includes(m.view) ? list.filter(v => v !== m.view) : [...list, m.view]))}
+                >
+                  <PushPinIcon size={16} weight={pinned.includes(m.view) ? 'fill' : 'regular'} />
+                </button>
+              </div>
+            ))}
           </nav>
           <nav aria-label={tr('Settings')}>{nav('settings', tr('Settings'), 'settings')}</nav>
         </div>
@@ -2201,9 +2227,7 @@ export function App() {
         ) : videoGate ? (
           <VideoGate boot={boot} status={videoStatus} download={videoDl} landing={videoLanding} onLanded={() => setVideoLanding(false)} onError={setError} />
         ) : view === 'history' ? (
-          <Gallery key="history" title={tr('History')} list={history} empty={tr('Nothing generated yet. The images you create show up here.')} onOpen={openEntry} onDelete={trashMany} />
-        ) : view === 'favorites' ? (
-          <Gallery key="favorites" title={tr('Favorites')} list={favorites} empty={tr('Mark an image with the star and it stays saved here.')} onOpen={openEntry} onDelete={trashMany} />
+          <Gallery list={history} onOpen={openEntry} onDelete={trashMany} />
         ) : view === 'extensions' ? (
           <Extensions boot={boot} onBoot={setBoot} focus={extFocus} onFocusDone={() => setExtFocus(null)} />
         ) : view === 'settings' ? (

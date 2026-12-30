@@ -135,7 +135,7 @@ function Reel({ onPick }: { onPick: (id: string) => void }) {
 /** A janela dos modelos: Automático e os dez, cada um com a capa do exemplo. */
 export function TemplatePicker({ open, onClose, value, onPick }: { open: boolean; onClose: () => void; value: string; onPick: (id: string) => void }) {
   return (
-    <Picker open={open} onClose={onClose} title={tr('Template')} about={tr('The look of the whole series: the pictures, the type and the colors.')} className="cr-picker">
+    <Picker open={open} onClose={onClose} title={tr('Look')} about={tr('The look of the whole series: the pictures, the type and the colors.')} className="cr-picker">
       <ul className="studio-tiles">
         <Tile on={value === 'auto'} onPick={() => onPick('auto')} name={tr('Auto')}>
           <span className="studio-tile-auto">
@@ -173,14 +173,14 @@ export function CarouselEntry({ template, onTemplate, composer, saved, thumb, on
         <div className="studio-hero">
           <span className="sr-only">{tr('Carousel')}</span>
           <h1>{tr('From a topic to a finished post')}</h1>
-          <p>{tr('Pick a template and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.')}</p>
+          <p>{tr('Pick a look and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.')}</p>
         </div>
         {composer}
       </header>
 
       <section aria-labelledby="cr-templates">
         <h2 id="cr-templates" className="studio-section">
-          {tr('Ready-made templates')}
+          {tr('Ready-made looks')}
         </h2>
         <ul className="cr-gallery">
           {CAROUSEL_TEMPLATES.map(t => (

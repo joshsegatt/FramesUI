@@ -1,5 +1,5 @@
-// Histórico e Favoritos: todas as gerações, com busca. A lista entra aos poucos conforme a rolagem, para milhares continuarem leves.
-import { CheckIcon, MusicNotesIcon, VideoCameraIcon } from '@phosphor-icons/react'
+// Histórico: todas as gerações, com busca e filtros; os Favoritos são um deles. A lista entra aos poucos conforme a rolagem, para milhares continuarem leves.
+import { CheckIcon, MusicNotesIcon, StarIcon, VideoCameraIcon } from '@phosphor-icons/react'
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { modelName } from './fit'
 import { Mark3D } from './Mark3D'
@@ -77,15 +77,16 @@ const WHENS: [When, string][] = [['all', msg('Any date')], ['today', msg('Today'
 /** Apaga: manda para a Lixeira e conta quantos já foram; step devolve false para parar. */
 export type DeleteMany = (entries: Entry[], copies: boolean, step: (done: number) => boolean) => Promise<void>
 
-/** empty: o texto de quando ainda não há nada. onOpen e onDelete precisam ser estáveis: a tela redesenha a cada segundo enquanto gera. */
-export const Gallery = memo(function Gallery({ title, list, empty, onOpen, onDelete }: { title: string; list: Entry[]; empty: string; onOpen: (e: Entry) => void; onDelete: DeleteMany }) {
+/** onOpen e onDelete precisam ser estáveis: a tela redesenha a cada segundo enquanto gera. */
+export const Gallery = memo(function Gallery({ list, onOpen, onDelete }: { list: Entry[]; onOpen: (e: Entry) => void; onDelete: DeleteMany }) {
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(PAGE)
   const end = useRef<HTMLDivElement>(null)
   const [kind, setKind] = useState<Kind>('all')
   const [when, setWhen] = useState<When>('all')
-  const filtered = kind !== 'all' || when !== 'all'
-  const found = search(filterEntries(list, kind, when), query, e => `${e.prompt} ${e.english ?? ''} ${modelLabel(e.model)} ${e.file}`)
+  const [favs, setFavs] = useState(false)
+  const filtered = kind !== 'all' || when !== 'all' || favs
+  const found = search(filterEntries(favs ? list.filter(e => e.fav) : list, kind, when), query, e => `${e.prompt} ${e.english ?? ''} ${modelLabel(e.model)} ${e.file}`)
   const more = found.length > limit
   // Selecionar: null é o modo normal. Clicar marca, Shift+clique marca o trecho, "Selecionar tudo" vale para a busca inteira, não só para
   // o que já rolou na tela.
@@ -149,7 +150,7 @@ export const Gallery = memo(function Gallery({ title, list, empty, onOpen, onDel
   return (
     <section className="page gallery">
       <header>
-        <h1>{title}</h1>
+        <h1>{tr('History')}</h1>
         <span role="status">{trn(found.length, '{0} result', '{0} results')}</span>
         {list.length > 0 && (
           <input
@@ -166,6 +167,10 @@ export const Gallery = memo(function Gallery({ title, list, empty, onOpen, onDel
         )}
         {list.length > 0 && (
           <div className="field gallery-filters">
+            <button className="btn gallery-favs" aria-pressed={favs} onClick={() => (setFavs(!favs), narrowed())} title={tr('Favorites')} aria-label={tr('Favorites')}>
+              <StarIcon size={16} weight={favs ? 'fill' : 'regular'} />
+              <span>{tr('Favorites')}</span>
+            </button>
             <select className="gallery-filter" data-filter="kind" data-on={kind !== 'all' || undefined} value={kind} aria-label={tr('Type')} onChange={e => (setKind(e.target.value as Kind), narrowed())}>
               {KINDS.map(([k, name]) => (
                 <option key={k} value={k}>{tr(name)}</option>
@@ -239,9 +244,9 @@ export const Gallery = memo(function Gallery({ title, list, empty, onOpen, onDel
       ) : (
         <div className="empty">
           <Mark3D top={0.38} />
-          <p>{filtered && list.length ? tr('Nothing here with these filters.') : query.trim() && list.length ? tr('Nothing found for "{0}".', query.trim()) : empty}</p>
+          <p>{favs && !list.some(e => e.fav) ? tr('Mark an image with the star and it stays saved here.') : filtered && list.length ? tr('Nothing here with these filters.') : query.trim() && list.length ? tr('Nothing found for "{0}".', query.trim()) : tr('Nothing generated yet. The images you create show up here.')}</p>
           {filtered && list.length > 0 && (
-            <button className="btn small" onClick={() => (setKind('all'), setWhen('all'), narrowed())}>
+            <button className="btn small" onClick={() => (setKind('all'), setWhen('all'), setFavs(false), narrowed())}>
               {tr('Clear filters')}
             </button>
           )}

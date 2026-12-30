@@ -160,9 +160,15 @@
   margin-left: 6px;
 }
 
-/* Filtros do Histórico e dos Favoritos */
+/* Filtros do Histórico */
+@media (max-width: 1359px) {
+  .gallery-favs span {
+    display: none;
+  }
+}
 .gallery-filters {
   display: flex;
+  gap: 8px;
   align-self: center;
 }
 .field .gallery-filter {
@@ -177,6 +183,7 @@
   font-size: 14px;
   cursor: pointer;
 }
+.gallery-favs[aria-pressed='true'],
 .field .gallery-filter[data-on] {
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--accent);

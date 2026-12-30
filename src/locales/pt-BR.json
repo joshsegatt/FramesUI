@@ -1555,12 +1555,11 @@
   "Refined": "Refinada",
   "Notebook": "Caderno",
   "Technical": "Técnica",
-  "Template": "Modelo pronto",
-  "Ready-made templates": "Modelos prontos",
+  "Ready-made looks": "Visuais prontos",
   "The look of the whole series: the pictures, the type and the colors.": "O visual da série inteira: as imagens, as letras e as cores.",
   "The plan picks the style": "O plano escolhe o estilo",
   "From a topic to a finished post": "Do tema ao post pronto",
-  "Pick a template and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.": "Escolha um modelo e escreva o tema: o FramesUI planeja os slides, faz as imagens e escreve o texto, tudo no seu computador.",
+  "Pick a look and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.": "Escolha um visual e escreva o tema: o FramesUI planeja os slides, faz as imagens e escreve o texto, tudo no seu computador.",
   "Quiet luxury": "Luxo discreto",
   "Thin serif, cream and soft window light. Beauty, fashion, interiors.": "Serifa fina, creme e luz suave de janela. Beleza, moda, decoração.",
   "The art of *slow* mornings": "A arte das manhãs *lentas*",
@@ -2537,5 +2536,12 @@
   "Download and generate ({0})": "Baixar e gerar ({0})",
   "What is ready stays. A shot already ordered from a paid model still arrives.": "O que está pronto fica. Um plano já pedido a um modelo pago ainda chega.",
   "Everyone in the photo and in the video agreed to it.": "Todos que estão na foto e no vídeo autorizaram.",
-  "Confirm that everyone in the photo and in the video agreed to it.": "Confirme que todos que estão na foto e no vídeo autorizaram."
+  "Confirm that everyone in the photo and in the video agreed to it.": "Confirme que todos que estão na foto e no vídeo autorizaram.",
+  "A series of slides for Instagram": "Uma série de slides para o Instagram",
+  "Songs, and photos that talk or sing": "Músicas, e fotos que falam ou cantam",
+  "One task each, ready to use": "Uma tarefa cada um, prontos para usar",
+  "One tool on a whole folder of images": "Uma ferramenta numa pasta inteira de imagens",
+  "On your own OpenRouter account": "Na sua própria conta do OpenRouter",
+  "More nodes for the Workflow tab": "Mais nós para a aba Fluxo",
+  "Keep {0} in the side menu": "Deixar {0} no menu lateral"
 }

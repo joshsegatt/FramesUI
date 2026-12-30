@@ -34,7 +34,6 @@ const DRAW = {
       <path className="hand slow" d="m12 12 2.8 1.8" />
     </>
   ),
-  favorites: <path className="star soft line" d="m12 3.9 2.4 5 5.5.7-4 3.8 1 5.4-4.9-2.6-4.9 2.6 1-5.4-4-3.8 5.5-.7Z" />,
   models: (
     <>
       <path className="layer low" d="m4.2 15.9 7 3.6a1.8 1.8 0 0 0 1.6 0l7-3.6" />

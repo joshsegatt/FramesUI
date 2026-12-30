@@ -883,13 +883,13 @@ try {
   if (await js('!!document.querySelector(".result img")')) throw new Error('A imagem da aba Imagem apareceu na aba Vídeo.')
   await shot('04-video')
   // Lateral pelo texto do item (pela posição, um item novo no menu trocava as telas sem o teste perceber).
-  const nav = text => js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === ${JSON.stringify(text)}); if (!b) throw new Error('Item da lateral sumiu: ${text}'); b.click() })()`)
+  const nav = text => js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(b => b.querySelector('.nav-label').textContent === ${JSON.stringify(text)}); if (!b) throw new Error('Item da lateral sumiu: ${text}'); b.click() })()`)
   await nav('Histórico')
   await waitFor('página Histórico', '/Histórico/.test(document.querySelector(".page > header h1")?.textContent ?? "")', 10)
   await sleep(600)
   await shot('08-historico-pagina')
-  await nav('Favoritos')
-  await waitFor('página Favoritos', '/Favoritos/.test(document.querySelector(".page > header h1")?.textContent ?? "")', 10)
+  await js(`document.querySelector('.gallery-favs').click()`)
+  await waitFor('filtro Favoritos', `document.querySelector('.gallery-favs').getAttribute('aria-pressed') === 'true'`, 10)
   await sleep(600)
   await shot('11-favoritos')
 

@@ -99,15 +99,47 @@ body {
   margin: 0 0 0 10px;
 }
 .menu.side-more .nav-item {
-  display: flex;
-  gap: 12px;
   padding: 9px 12px;
   border-radius: var(--r-s);
   font-size: 14px;
   text-align: left;
 }
-.menu.side-more .nav-count {
-  margin-left: auto;
+.menu.side-more > div {
+  display: flex;
+  align-items: center;
+}
+.menu.side-more .nav-item {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  justify-items: start;
+  column-gap: 12px;
+  row-gap: 1px;
+}
+.menu.side-more .nav-icon {
+  grid-row: span 2;
+  align-self: center;
+}
+.menu.side-more small {
+  grid-area: 2 / 2;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 400;
+}
+.nav-pin {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-s);
+  color: var(--text-2);
+}
+.nav-pin:hover,
+.nav-pin[aria-pressed='true'] {
+  color: var(--text);
+}
+.nav-pin:hover {
+  background: rgb(255 255 255 / 0.06);
 }
 
 /* Topo. Só a barra do app: "top" também é classe de controles do React Flow (alças de redimensionar). */

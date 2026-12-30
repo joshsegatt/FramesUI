@@ -168,10 +168,10 @@ try {
   await shot('home-fluxos')
   await js(`document.querySelector('.template-row button.poster').click()`)
   await waitFor('fluxo no modo simples', `!!document.querySelector('.panel .app-head') && !document.querySelector('.app[data-home]')`, 60)
-  // O menu Mais tem o que saiu da lateral.
+  // O menu Mais tem o que não é de todo dia.
   await js(`document.querySelector('[popovertarget=side-more]').click()`)
   await sleep(400)
-  fail((await js(`document.querySelectorAll('#side-more:popover-open .nav-item').length`)) === 3, 'O menu Mais deveria ter Lote, Modelos pagos e Extensões.')
+  fail((await js(`document.querySelectorAll('#side-more:popover-open .nav-item').length`)) === 6, 'O menu Mais deveria ter seis páginas.')
   await js(`document.querySelector('#side-more .nav-item:has([data-icon=batch])').click()`)
   await waitFor('Lote', `!!document.querySelector('.work .stage-page') && !document.querySelector('#side-more:popover-open')`, 10)
 

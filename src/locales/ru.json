@@ -1599,12 +1599,11 @@
   "Refined": "Изящная",
   "Notebook": "Блокнот",
   "Technical": "Техничная",
-  "Template": "Шаблон",
-  "Ready-made templates": "Готовые шаблоны",
+  "Ready-made looks": "Готовые стили",
   "The look of the whole series: the pictures, the type and the colors.": "Стиль всей серии: изображения, шрифт и цвета.",
   "The plan picks the style": "Стиль выберет план",
   "From a topic to a finished post": "От темы до готового поста",
-  "Pick a template and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.": "Выберите шаблон и напишите тему: FramesUI спланирует слайды, создаст изображения и напишет текст — всё на вашем компьютере.",
+  "Pick a look and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.": "Выберите стиль и напишите тему: FramesUI спланирует слайды, создаст изображения и напишет текст — всё на вашем компьютере.",
   "Quiet luxury": "Тихая роскошь",
   "Thin serif, cream and soft window light. Beauty, fashion, interiors.": "Тонкая антиква, кремовый цвет и мягкий свет из окна. Красота, мода, интерьер.",
   "The art of *slow* mornings": "Искусство *неспешных* утр",
@@ -2635,5 +2634,12 @@
   "Download and generate ({0})": "Скачать и создать ({0})",
   "What is ready stays. A shot already ordered from a paid model still arrives.": "Готовое остаётся. Кадр, уже заказанный у платной модели, всё равно придёт.",
   "Everyone in the photo and in the video agreed to it.": "Все, кто есть на фото и в видео, дали согласие.",
-  "Confirm that everyone in the photo and in the video agreed to it.": "Подтвердите, что все, кто есть на фото и в видео, дали согласие."
+  "Confirm that everyone in the photo and in the video agreed to it.": "Подтвердите, что все, кто есть на фото и в видео, дали согласие.",
+  "A series of slides for Instagram": "Серия слайдов для Instagram",
+  "Songs, and photos that talk or sing": "Песни и фото, которые говорят или поют",
+  "One task each, ready to use": "Каждый для своей задачи, сразу в работу",
+  "One tool on a whole folder of images": "Один инструмент для целой папки изображений",
+  "On your own OpenRouter account": "Через ваш аккаунт OpenRouter",
+  "More nodes for the Workflow tab": "Больше узлов для вкладки «Процесс»",
+  "Keep {0} in the side menu": "Закрепить «{0}» в боковом меню"
 }

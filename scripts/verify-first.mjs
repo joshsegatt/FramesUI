@@ -123,8 +123,10 @@ try {
   await type('.gallery .tpl-search', 'nada disso existe')
   await sleep(300)
   fail(/Nada encontrado/.test(await js('document.querySelector(".gallery .empty").innerText')), 'Busca vazia deveria dizer que não achou.')
-  await nav('Favoritos')
-  fail((await count()).texto === '1 resultado' && (await js('document.querySelector(".gallery .tpl-search").value')) === '', 'Favoritos deveria abrir com o farol, sem a busca do Histórico.')
+  await type('.gallery .tpl-search', '')
+  await js(`document.querySelector('.gallery-favs').click()`)
+  await sleep(300)
+  fail((await count()).texto === '1 resultado', 'O filtro Favoritos deveria deixar só o farol.')
 
   // Foto arrastada do Explorador: aviso enquanto está em cima, abre ao soltar; o que não é imagem explica.
   await nav('Início')
