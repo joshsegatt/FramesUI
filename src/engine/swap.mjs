@@ -217,8 +217,22 @@ export function swapPrompt(template, objectInfo, p) {
     inteira: { class_type: 'MaskComposite', inputs: { destination: ['nada', 0], source: ['dentro', 0], x, y, operation: 'add' } },
   })
 
-  // O fluxo salva o vídeo de uma parte e o das duas juntas: fica o que tem a duração pedida.
   const second = length > PART
+  if (second) {
+    // As duas partes trocam a mesma pessoa: seguida no vídeo inteiro. Cada uma por si, a segunda mudava quem estivesse maior àquela altura.
+    const [first] = parts.map(([, part]) => part.inputs)
+    const picture = nodeOf(first.pose_video)
+    const colored = /** @type {[string, number]} */ (first.pose_video_mask)
+    prompt.inteiro = { ...picture, inputs: { ...picture.inputs, input: ['abertos', 0] } }
+    nodeOf(nodeOf(colored).inputs.driving_track_data).inputs.images = ['inteiro', 0]
+    for (const [i, [, part]] of parts.entries()) {
+      const { batch_index, length: frames } = nodeOf(nodeOf(part.inputs.pose_video).inputs.input).inputs
+      prompt[`mascara${i}`] = { class_type: 'ImageFromBatch', inputs: { image: [colored[0], 0], batch_index, length: frames } }
+      Object.assign(part.inputs, { pose_video_mask: [`mascara${i}`, 0], reference_image_mask: [colored[0], 1] })
+    }
+  }
+
+  // O fluxo salva o vídeo de uma parte e o das duas juntas: fica o que tem a duração pedida.
   const [[firstId], [secondId]] = parts
   const saves = all('SaveVideo').filter(([id]) => {
     const used = prune(prompt, [id])

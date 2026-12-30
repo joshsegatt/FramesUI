@@ -25,9 +25,13 @@ test('trocar a pessoa: um vídeo curto é uma parte só, com o texto, a seed e o
     assert.deepEqual([...new Set(texts)].sort(), ['', 'a bald man in a studio', 'human'], 'nada do exemplo do fluxo fica')
   }
   const masks = only(build({ frames: 145 }).prompt, 'SCAIL2ColoredMask')
-  assert.deepEqual(masks.map(i => [i.sort_by, i.object_indices]), [['area', '0'], ['area', '0']], 'só a pessoa maior muda, nas duas partes')
+  assert.deepEqual(masks.map(i => [i.sort_by, i.object_indices]), [['area', '0']], 'só a pessoa maior muda')
   const long = build({ frames: 145 }).prompt
-  assert.ok(masks.every(i => long[i.ref_track_data[0]].class_type === 'MaskComposite') && only(long, 'SAM3_VideoTrack').length === 2, 'na foto, vale o recorte dela, nas duas partes')
+  assert.ok(masks.every(i => long[i.ref_track_data[0]].class_type === 'MaskComposite') && only(long, 'SAM3_VideoTrack').length === 1, 'na foto, vale o recorte dela')
+  // Seguida uma vez só, no vídeo inteiro: a segunda parte não escolhe outra pessoa.
+  assert.equal(long[long[only(long, 'SAM3_VideoTrack')[0].images[0]].inputs.input[0]].class_type, 'GetVideoComponents')
+  const cuts = only(long, 'WanSCAILToVideo').map(i => [long[i.pose_video_mask[0]].inputs, long[long[i.pose_video[0]].inputs.input[0]].inputs])
+  assert.ok(cuts.every(([mask, picture]) => mask.batch_index === picture.batch_index && mask.length === picture.length) && cuts[0][0].batch_index !== cuts[1][0].batch_index, 'a máscara é dos mesmos quadros')
   assert.deepEqual(only(prompt, 'Video Slice')[0].duration, 57.5 / 24)
   assert.ok(only(prompt, 'GetVideoComponents').every(i => prompt[i.video[0]].class_type === 'Video Slice'), 'o vídeo inteiro abriria na memória')
   assert.ok(prompt[only(prompt, 'CreateVideo')[0].audio[0]].class_type === 'GetVideoComponents')
