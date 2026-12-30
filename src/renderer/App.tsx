@@ -71,6 +71,8 @@ const SAMPLER_NAMES: Record<string, string> = {
 
 // Mensagem do motor quando o usuário cancela (client.mjs).
 const CANCELED = msg('Generation canceled.')
+/** Estas páginas dizem elas mesmas qual download parou. */
+const ownsDownloads = (view: View) => view === 'models' || view === 'templates'
 const snap = (n: number) => Math.max(512, Math.round(n / 64) * 64)
 
 /** O que o motor está fazendo antes de ligar. Atualizar não é instalar: quem já usa o app lia "Só na primeira vez". */
@@ -144,7 +146,15 @@ export function App() {
   awayRef.current = away
   const busy = runs.length > 0
   const [now, setNow] = useState(0)
-  const [error, setError] = useState('')
+  const [error, putError] = useState('')
+  const viewNow = useRef(view)
+  viewNow.current = view
+  /** O que falhou. `error` só aparece no palco e em Ajustes; em outra página, ou no palco da outra aba, vira o aviso que fica até fechar. */
+  const setError = useCallback((text: string, tab?: 'image' | 'video') => {
+    const seen = tab ? viewNow.current === tab : ['image', 'video', 'settings'].includes(viewNow.current)
+    if (!text || seen || text === tr(CANCELED)) putError(text)
+    else setAlarm(text)
+  }, [])
   const [history, setHistory] = useState<Entry[]>([])
   const historyNow = useRef(history)
   historyNow.current = history
@@ -154,7 +164,7 @@ export function App() {
   const [copied, setCopied] = useState(false)
   // Aviso curto no pé da tela (o menu que pediu já fechou): "Imagem copiada".
   const [toast, setToast] = useState('')
-  // O que falhou fora do palco (Histórico, Agente): fica na tela até a pessoa fechar. O `error` só aparece no palco.
+  // O que falhou fora do palco (Histórico, Agente): fica na tela até a pessoa fechar.
   const [alarm, setAlarm] = useState('')
 
   // Aviso de fim para o leitor de tela (a linha de status só fala no começo, a cada 25% e no fim).
@@ -253,7 +263,7 @@ export function App() {
   const moreButton = useRef<HTMLButtonElement>(null)
   const edit = useEditing({
     info: editor,
-    onError: setError,
+    onError: text => setError(text, 'image'),
     useTool,
     hold: () => setAway(a => awayFrom(a, 'image')),
     putBack: from => void (awayRef.current.image || setPhoto(now => now ?? { ...from, url: copyOf(from) })),
@@ -287,7 +297,7 @@ export function App() {
   // "Cancelado." é só um aviso: some sozinho para não ficar sobre o resultado.
   useEffect(() => {
     if (error !== tr(CANCELED)) return
-    const t = setTimeout(() => setError(e => (e === tr(CANCELED) ? '' : e)), 4000)
+    const t = setTimeout(() => putError(e => (e === tr(CANCELED) ? '' : e)), 4000)
     return () => clearTimeout(t)
   }, [error])
   const isVideo = view === 'video'
@@ -437,7 +447,7 @@ export function App() {
       else {
         setVideoDl(null)
         if ('done' in ev) setVideoLanding(true)
-        if ('error' in ev) setError(ev.error)
+        if ('error' in ev && !ownsDownloads(viewNow.current)) setError(ev.error, 'video')
         window.api.videoStatus().then(setVideoStatus).catch(() => {})
       }
     })
@@ -475,12 +485,10 @@ export function App() {
         setModelDl(({ [ev.template]: _, ...rest }) => rest)
         // Download do modelo escolhido na aba Imagem, ou do Editar, que parou: o motivo aparece, em vez de o botão só voltar.
         if ('error' in ev) {
-          if (ev.template === tplRef.current || ev.template === editorRef.current || ev.template.startsWith('control:')) setError(ev.error)
+          const mine = [tplRef.current, editorRef.current, cutterRef.current].includes(ev.template) || ev.template.startsWith('control:')
+          if (mine && !ownsDownloads(viewNow.current)) setError(ev.error, 'image')
           setFirstModel(f => (f === ev.template ? null : f))
-          if (ev.template === cutterRef.current) {
-            setError(ev.error)
-            setCutWait(null)
-          }
+          if (ev.template === cutterRef.current) setCutWait(null)
         }
         load()
       }
@@ -726,7 +734,7 @@ export function App() {
       })
       finish(entries)
     } catch (err) {
-      setError(message(err))
+      setError(message(err), tab)
     } finally {
       leave(run)
     }
@@ -802,7 +810,7 @@ export function App() {
   }
 
   /** Uma geração, da fila ao resultado: o que falha vira aviso. false: não saiu. onFail: em vez do aviso. */
-  async function submit(tab: 'image' | 'video', label: string, call: (run: string) => Promise<Entry | Entry[]>, look?: { title: string; image: string }, onFail = (err: unknown) => setError(message(err))) {
+  async function submit(tab: 'image' | 'video', label: string, call: (run: string) => Promise<Entry | Entry[]>, look?: { title: string; image: string }, onFail = (err: unknown) => setError(message(err), tab)) {
     const run = crypto.randomUUID()
     setError('')
     setAnnounce('')
@@ -834,7 +842,7 @@ export function App() {
   // Estender: o resultado é outro vídeo, mais longo, na aba Vídeo.
   const extend = (from: Entry, prompt: string, seconds: number) =>
     submit('video', tr('Extend: {0}', prompt), run => window.api.extend(run, { file: from.file, prompt, seconds }), undefined, err => {
-      setError(message(err))
+      setError(message(err), 'video')
       // A junção falhou depois do pedaço pronto: ele entrou no Histórico sozinho.
       void window.api.history().then(setHistory).catch(() => {})
     })
@@ -896,7 +904,7 @@ export function App() {
     const source: ToolSource = saved ? { file: from.file } : { image: from.bytes, name: from.name, width: from.width, height: from.height }
     const ok = await submit('image', label, run => call(run, source), { title, image }, err => {
       if (many) return
-      setError(message(err))
+      setError(message(err), 'image')
       // Falhou ou foi cancelada: a foto do PC volta ao palco, em vez de sumir e precisar ser escolhida de novo. Só se a pessoa não
       // abriu outro resultado nesse meio-tempo (a aba Imagem ainda acompanha a fila): a foto antiga esconderia o escolhido.
       if (saved || awayRef.current.image) return
@@ -1016,9 +1024,11 @@ export function App() {
       return null
     }
   }
+  /** O que ia fechar o Editar pergunta antes, se há pintura ou texto nele. */
+  const leaveEdit = async () => !edit.unsaved || !!(await confirmDelete({ title: tr('Leave Edit?'), text: [tr('What you painted and wrote there will be lost.')], action: tr('Leave Edit') }))
   async function openPhoto(file: File | undefined) {
     const got = file && (await readPhoto(file))
-    if (!got) return
+    if (!got || !(await leaveEdit())) return
     closePhoto()
     edit.close()
     setPhoto(got)
@@ -1420,8 +1430,6 @@ export function App() {
   const takePhoto = (file: File | undefined) => {
     if (!file || !dropText) return
     if (view === 'agent') return void photoForAgent(file)
-    // Foto nova com o Editar aberto e pintado: a pintura se perderia sem a pessoa pedir.
-    if (editOpen && edit.now?.strokes.length) return setError(tr('Close Edit before opening another photo, or the painting is lost.'))
     if (appSlots.length) void pickAppImage((appSlots.find(c => !appImages[c.id]) ?? appSlots[0]).id, file)
     else void (isVideo ? pickStart(file) : openPhoto(file))
   }
@@ -1472,6 +1480,10 @@ export function App() {
 
   /** stay: mostra o resultado sem trocar de tela (a pessoa já foi para outra depois do clique). */
   const open = (entry: Entry, stay = false) => {
+    if (edit.unsaved && entry.kind !== 'video' && entry.kind !== 'audio') void leaveEdit().then(yes => yes && openNow(entry, stay))
+    else openNow(entry, stay)
+  }
+  const openNow = (entry: Entry, stay: boolean) => {
     if (entry.kind === 'audio') {
       setSoundOpen({ ...entry })
       if (!stay) go('sound')
@@ -2022,7 +2034,8 @@ export function App() {
             'image',
             tr('Home'),
             'home',
-            () => {
+            async () => {
+              if (!(await leaveEdit())) return
               setAway(NO_AWAY)
               closePhoto()
               edit.close()
