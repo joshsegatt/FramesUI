@@ -254,6 +254,22 @@ How the code is put together: [`docs/architecture-en.md`](docs/architecture-en.m
 
 The text in the code is English, and each language is one file in [`src/locales`](src/locales). Found a sentence that sounds off in your language? Fix it in that file and open a pull request. `npm test` checks that nothing is missing.
 
+## People who helped
+
+FramesUI is better because of them. Thank you!
+
+| Who | What they did |
+|---|---|
+| [<img src="https://github.com/AyushPaul26.png?size=80" width="40" alt=""><br>AyushPaul26](https://github.com/AyushPaul26) | Wrote the tests for selecting part of a photo by clicking or describing it. ([#174](https://github.com/joshsegatt/FramesUI/pull/174)) |
+| [<img src="https://github.com/sogav21.png?size=80" width="40" alt=""><br>sogav21](https://github.com/sogav21) | Put the keyboard shortcuts on [one page of the guide](https://joshsegatt.github.io/FramesUI/guide/shortcuts). ([#178](https://github.com/joshsegatt/FramesUI/pull/178)) |
+| [<img src="https://github.com/epangar.png?size=80" width="40" alt=""><br>epangar](https://github.com/epangar) | Made the project say which version of Node.js it needs. ([#195](https://github.com/joshsegatt/FramesUI/pull/195)) |
+| [<img src="https://github.com/Brilliancoder.png?size=80" width="40" alt=""><br>Brilliancoder](https://github.com/Brilliancoder) | Fixed a test that failed at random on busy computers. ([#203](https://github.com/joshsegatt/FramesUI/pull/203)) |
+| [<img src="https://github.com/techkayacodes.png?size=80" width="40" alt=""><br>techkayacodes](https://github.com/techkayacodes) | Kept text in German, Russian and Japanese quotation marks from being translated by mistake. ([#251](https://github.com/joshsegatt/FramesUI/pull/251)) |
+| [<img src="https://github.com/justahumanbuddy.png?size=80" width="40" alt=""><br>justahumanbuddy](https://github.com/justahumanbuddy) | Added a test that protects the gradients in GIFs. ([#252](https://github.com/joshsegatt/FramesUI/pull/252)) |
+| [<img src="https://github.com/surya57596.png?size=80" width="40" alt=""><br>surya57596](https://github.com/surya57596) | Added the Kolors and LongCat icons to the Models page. ([#269](https://github.com/joshsegatt/FramesUI/pull/269)) |
+
+Want to be on this list? Pick one of the [open issues](https://github.com/joshsegatt/FramesUI/issues), most of which need no graphics card, and read [how to contribute](CONTRIBUTING.md).
+
 ## License and credits
 
 FramesUI is free software under the **[GPL-3.0](LICENSE)**.
