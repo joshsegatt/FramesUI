@@ -60,7 +60,7 @@ export function needsEnglish(text, { ui, chinese = false }) {
 export function hideQuotes(text) {
   /** @type {string[]} */
   const quotes = []
-  return { text: text.replace(/"[^"\n]+"|„[^“\n]+“|“[^”\n]+”|«[^»\n]+»|「[^」\n]+」|『[^』\n]+』/g, q => `[T${quotes.push(q)}]`), quotes }
+  return { text: text.replace(/"[^"\n]+"|„[^“”\n]+[“”]|“[^”\n]+”|«[^»\n]+»|「[^」\n]+」|『[^』\n]+』/g, q => `[T${quotes.push(q)}]`), quotes }
 }
 
 const RULES = `You translate image and video descriptions into English, from any language.
