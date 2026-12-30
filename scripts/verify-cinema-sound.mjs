@@ -138,6 +138,21 @@ try {
   const plain = await assemble()
   fail(plain.e.sound === undefined && plain.asks.length === 1 && !plain.song, `Nenhum: ${plain.asks.length} pedidos, som ${plain.e.sound}, trilha ${plain.song}.`)
 
+  // O grão: posto no filme já juntado, que vira arquivo de passagem, e só com a chave ligada.
+  fail(!nodes(plain.asks[0]).includes('ImageAddNoise'), 'O grão entrou sem ninguém ligar.')
+  await click('[data-grain] input')
+  await sleep(300)
+  fail(await js(`!document.querySelector('video.director-film')`), 'Ligar o grão tinha de pedir para montar de novo.')
+  await js(`document.querySelector('[data-grain]').scrollIntoView({ block: 'center' })`)
+  await app.shot('215-grao')
+  const grained = await assemble()
+  const parts = grained.asks.filter(g => nodes(g).includes('ImageAddNoise'))
+  const joins = grained.asks.filter(g => nodes(g).includes('ConcatenateVideo')).map((/** @type {any} */ g) => g.save.inputs.filename_prefix.replace(/_[0-9a-f]{8}$/, ''))
+  fail(parts.length > 0 && joins.join() === 'Frames_part,Frames_film', `O grão: ${JSON.stringify([joins, parts])}`)
+  await panel()
+  await click('[data-grain] input')
+  await sleep(300)
+
   // A trilha da pessoa entra no lugar da música, do ponto que ela escolheu.
   const doc = (await js('window.api.films()')).find((/** @type {any} */ d) => d.id === 'mudo')
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=d=30', path.join(data, 'input', 'trilha.mp3')])
@@ -170,7 +185,7 @@ try {
     fail(Math.max(...sides) - Math.min(...sides) < 2, `${lang}: os botões do som têm larguras diferentes: ${sides}`)
     await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
     await sleep(300)
-    const wide = await js(`(() => { const r = document.querySelector('.desk-panel').getBoundingClientRect(); return [...document.querySelectorAll('.desk-sound *')].filter(e => { const b = e.getBoundingClientRect(); return b.right > r.right + 1 || (e.tagName === 'BUTTON' && (e.scrollWidth > e.clientWidth + 1 || b.height > 48)) }).map(e => e.innerText.slice(0, 40)) })()`)
+    const wide = await js(`(() => { const r = document.querySelector('.desk-panel').getBoundingClientRect(); return [...document.querySelectorAll('.desk-sound *, [data-grain] *')].filter(e => { const b = e.getBoundingClientRect(); return b.right > r.right + 1 || (e.tagName === 'BUTTON' && (e.scrollWidth > e.clientWidth + 1 || b.height > 48)) }).map(e => e.innerText.slice(0, 40)) })()`)
     fail(!wide.length, `${lang}: cortado: ${wide.join(' | ')}`)
     await js(`document.querySelector('.desk-sound').scrollIntoView({ block: 'center' })`)
     await sleep(200)

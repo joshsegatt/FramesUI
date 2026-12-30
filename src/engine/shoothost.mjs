@@ -1,7 +1,7 @@
 // @ts-check
 // O filme do Studio da câmera ao arquivo pronto: quem filma cada plano, aqui ou num modelo pago, o som e a montagem. O roteiro e os desenhos
 // são do directorhost.mjs.
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { getLang, tr } from '../i18n.mjs'
@@ -15,6 +15,7 @@ import { cloudSeconds, cloudSize, cloudText, DRIFT_NEGATIVE, FILM_FORMATS, filmC
 import { canSound, FILM_SOUND_DOWNLOAD, FILM_SOUND_FILES, filmSound, hitsOf, soundWindows, wholeEdit } from './filmsound.mjs'
 import { decodeFlac } from './flac.mjs'
 import { canEdit, withFramesCrop } from './framesnodes.mjs'
+import { grainPrompt } from './grain.mjs'
 import { isVideoFile } from './history.mjs'
 import { swapFiles } from './image.mjs'
 import { captionsOf, captionTimes, cutFilm, cutPrompt, cutsIn, editSeconds, hasMontage, measurePrompt, readFacts, wordCaptions, wordsIn } from './montage.mjs'
@@ -26,6 +27,7 @@ import { SPEAK_TEMPLATE, speakPrompt } from './speak.mjs'
 import { editTimeline, joinedTimeline } from './timeline.mjs'
 import { fitTrim, onWhole, trimFacts } from './trim.mjs'
 import { lineSeconds, songAt, STUDIO_KINDS, studioKind, studioOf } from './studios.mjs'
+import { gluePrompt, videoParts } from './upscale.mjs'
 import { VIDEO_TEMPLATE, videoPrompt } from './video.mjs'
 
 /** @typedef {import('./history.mjs').Entry} Entry */
@@ -43,6 +45,7 @@ import { VIDEO_TEMPLATE, videoPrompt } from './video.mjs'
  *   readHistory: () => Entry[],
  *   addHistory: (entries: Entry[]) => void,
  *   outputFile: (name: unknown) => string,
+ *   dropFile: (file: string) => void,
  *   soundSource: (input: any) => string,
  *   seedOf: (v: unknown) => number,
  *   editFiles: () => Promise<{ encoder: string }>,
@@ -66,7 +69,7 @@ import { VIDEO_TEMPLATE, videoPrompt } from './video.mjs'
  *   createAction: import('./actions.mjs').DefineCreate,
  * }} deps
  */
-export function shootHost({ inputDir, installed, boot, getEngine, track, uploadImage, readHistory, addHistory, outputFile, soundSource, seedOf, editFiles, framesNodesNow, engineNow, knownNodes, readSettings, toolInfo, editInfo, readTemplate, loadTemplates, templatesDir, swapsNow, cloud, filmShot, toEnglish, filmPlan, filmEntry, filmFormat, action, createAction }) {
+export function shootHost({ inputDir, installed, boot, getEngine, track, uploadImage, readHistory, addHistory, outputFile, dropFile, soundSource, seedOf, editFiles, framesNodesNow, engineNow, knownNodes, readSettings, toolInfo, editInfo, readTemplate, loadTemplates, templatesDir, swapsNow, cloud, filmShot, toEnglish, filmPlan, filmEntry, filmFormat, action, createAction }) {
   /** O fluxo pronto que filma os planos de cada studio. @param {import('./studios.mjs').StudioKind} kind */
   const filmTemplate = kind => ({ wan: VIDEO_TEMPLATE, talk: CAROUSEL_VIDEO, song: SPEAK_TEMPLATE })[studioOf(kind).film]
   /** Os modelos grandes cabem neste PC. Nas provas, FRAMES_VRAM_GB e FRAMES_RAM_GB fazem o papel da placa e da memória dele. */
@@ -439,15 +442,48 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
     }
   }
 
+  /**
+   * O filme juntado, com o grão: em partes, por causa da memória, e com o som dele. O de antes e as partes, que levam o `tag` no nome, são apagados.
+   * @param {string} file @param {string} tag @param {any} run @param {number} from quantas idas ao motor já houve
+   */
+  async function grained(file, tag, run, from) {
+    const head = mp4Info(readFileSync(outputFile(file)))
+    if (!head) throw new Error(tr('The engine finished without returning the video.'))
+    const parts = videoParts({ width: head.width, height: head.height, seconds: head.picture, factor: 2, gan: false })
+    let spent = 0
+    const save = async (/** @type {Record<string, unknown>} */ graph, /** @type {number} */ i) => {
+      const { outputs, seconds } = await run(graph, { part: [from + i, from + parts.length + 1] })
+      const video = outputs.find((/** @type {any} */ o) => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
+      if (!video) throw new Error(tr('The engine finished without returning the video.'))
+      spent += seconds
+      return /** @type {string} */ (video.filename)
+    }
+    try {
+      /** @type {string[]} */
+      const made = []
+      for (const [i, part] of parts.entries()) made.push(await save(grainPrompt(file, part, i + 1, tag), i))
+      const whole = gluePrompt(made, head.audio ? file : null, head.picture)
+      whole.save.inputs.filename_prefix = 'Frames_film'
+      return { file: await save(whole, parts.length), seconds: spent }
+    } finally {
+      // Pelo nome: ao cancelar, o motor ainda pode terminar de gravar a parte da vez. Por isso, de novo depois.
+      const sweep = () => {
+        for (const f of readdirSync(path.dirname(outputFile(file)))) if (f.startsWith(`Frames_part_${tag}`)) dropFile(outputFile(f))
+      }
+      sweep()
+      setTimeout(sweep, 15_000).unref()
+    }
+  }
+
   createAction(
     'frames:director-film',
     {
       name: 'director.film',
-      description: 'Make one video out of the shots of a film, in order, with an optional song as the soundtrack. trims: the part of a shot that stays, in seconds of its video. cut: edit it (Anime and Short drama) or make its sound (Cinema); without it, the shots are joined as they are.',
+      description: 'Make one video out of the shots of a film, in order, with an optional song as the soundtrack. trims: the part of a shot that stays, in seconds of its video. grain: a light film grain over the whole film (Cinema, Ad and Music video). cut: edit it (Anime and Short drama) or make its sound (Cinema); without it, the shots are joined as they are.',
       risk: 'create',
       ui: true,
       args: ['...'],
-      input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), trims: list(obj({ shot: int(0, MAX_SHOTS - 1), from: num(0), to: num(0) }, ['shot', 'from', 'to']), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, cut: obj({ plan: anyObject, calm: bool, sound: oneOf(['best', 'fast', 'simple']), music: bool, take: int(0, 9999), captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes, words: list(bytes, 40) }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
+      input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), trims: list(obj({ shot: int(0, MAX_SHOTS - 1), from: num(0), to: num(0) }, ['shot', 'from', 'to']), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, grain: bool, cut: obj({ plan: anyObject, calm: bool, sound: oneOf(['best', 'fast', 'simple']), music: bool, take: int(0, 9999), captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes, words: list(bytes, 40) }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
     },
     async (input, { job: { run, signal } }) => {
       const clips = (Array.isArray(input?.clips) ? input.clips : []).map((/** @type {unknown} */ f) => filmEntry(f, 'video'))
@@ -489,14 +525,19 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
         if (signal.aborted) throw new Error(tr('Generation canceled.'))
       }
       const track = sound && trackFile(sound.pcm)
-      const { outputs, seconds: joining } = await run(joinPrompt(mixed ? fitClips(facts) : facts.map((/** @type {{ file: string, trim: import('./trim.mjs').Trim | null }} */ f) => (f.trim ? { file: f.file, trim: f.trim } : f.file)), sound && track ? { audio: track, start: 0, seconds: sound.pcm.channels[0].length / sound.pcm.rate, voices: false } : song), sound ? { part: [sound.runs, sound.runs + 1] } : {}).finally(() => track && rmSync(path.join(inputDir, track), { force: true }))
-      const seconds = joining + (sound?.seconds ?? 0)
-      const video = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
-      if (!video) throw new Error(tr('The engine finished without returning the video.'))
+      const graph = joinPrompt(mixed ? fitClips(facts) : facts.map((/** @type {{ file: string, trim: import('./trim.mjs').Trim | null }} */ f) => (f.trim ? { file: f.file, trim: f.trim } : f.file)), sound && track ? { audio: track, start: 0, seconds: sound.pcm.channels[0].length / sound.pcm.rate, voices: false } : song)
+      const tag = crypto.randomUUID().slice(0, 8)
+      if (input.grain) graph.save.inputs.filename_prefix = `Frames_part_${tag}`
+      const { outputs, seconds: joining } = await run(graph, sound ? { part: [sound.runs, sound.runs + 1] } : {}).finally(() => track && rmSync(path.join(inputDir, track), { force: true }))
+      const joined = outputs.find(o => o.type === 'output' && !o.subfolder && isVideoFile(o.filename))
+      if (!joined) throw new Error(tr('The engine finished without returning the video.'))
+      const grain = input.grain ? await grained(joined.filename, tag, run, (sound?.runs ?? 0) + 1) : null
+      const video = grain?.file ?? joined.filename
+      const seconds = joining + (sound?.seconds ?? 0) + (grain?.seconds ?? 0)
       // O tempo do arquivo, não o pedido: cada vídeo do Wan traz um quadro a mais.
       const duration = Math.round(facts.reduce((/** @type {number} */ n, /** @type {{ duration: number }} */ f) => n + f.duration, 0) * 10) / 10
       /** @type {Entry} */
-      const entry = { kind: 'video', file: video.filename, prompt: String(input?.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: clips[0].width, height: clips[0].height, duration, ...(mp4Size(video.filename)), model: [...new Set(clips.map((/** @type {Entry} */ e) => e.model))].join(' + '), seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40), timeline: joinedTimeline(facts.map((/** @type {{ file: string, trim: import('./trim.mjs').Trim | null, picture: number }} */ f) => ({ file: f.file, from: f.trim?.[0] ?? 0, seconds: f.picture })), facts[0].fps), ...(way ? { sound: way } : {}) }
+      const entry = { kind: 'video', file: video, prompt: String(input?.title ?? '').slice(0, 80) || tr('Film'), seed: 0, steps: 0, cfg: 0, width: clips[0].width, height: clips[0].height, duration, ...(mp4Size(video)), model: [...new Set(clips.map((/** @type {Entry} */ e) => e.model))].join(' + '), seconds, at: Date.now(), engine: engineNow(), director: String(input.film).slice(0, 40), timeline: joinedTimeline(facts.map((/** @type {{ file: string, trim: import('./trim.mjs').Trim | null, picture: number }} */ f) => ({ file: f.file, from: f.trim?.[0] ?? 0, seconds: f.picture })), facts[0].fps), ...(way ? { sound: way } : {}) }
       addHistory([entry])
       return entry
     },

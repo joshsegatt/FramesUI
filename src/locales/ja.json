@@ -2515,5 +2515,7 @@
   "Filming what is left: {0}, from your last shots on this computer.": "残りの撮影：{0}（このコンピューターでの最近のショットから計算）。",
   "about {0} s": "約{0}秒",
   "about {0} min": "約{0}分",
-  "The shots already filmed stay as they are. Redo the video of one to get three of it.": "撮影済みのショットはそのままです。動画を作り直すと、そのショットが3本できます。"
+  "The shots already filmed stay as they are. Redo the video of one to get three of it.": "撮影済みのショットはそのままです。動画を作り直すと、そのショットが3本できます。",
+  "Film grain": "フィルムグレイン",
+  "A light, moving texture over the whole film, like on film stock. The file gets a few times larger.": "フィルムのような、動く薄い質感を映画全体に加えます。ファイルサイズは数倍になります。"
 }

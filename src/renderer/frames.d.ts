@@ -589,6 +589,8 @@ export interface FilmCut {
   music?: boolean
   /** Outra tentativa do som do mesmo filme. */
   take?: number
+  /** O grão de filme (grain.mjs), onde os planos são só juntados. */
+  grain?: boolean
 }
 export type FilmSoundWay = import('../engine/filmsound.mjs').SoundWay | 'simple'
 export type Angle = import('../engine/set.mjs').Angle
@@ -937,7 +939,7 @@ declare global {
   directorClip(run: string, input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; frame: string; end?: string; song?: FilmSong | null; seed?: number }): Promise<Entry>
   directorOwnPhoto(input: { name: string; image: Uint8Array; consent: boolean }): Promise<Entry>
   directorOwnVideo(run: string, input: { name: string; video: Uint8Array; format: FilmFormat; from?: number; at?: number; consent: boolean }): Promise<Entry & { frame: Entry }>
-  directorFilm(run: string, input: { film: string; title: string; clips: string[]; trims?: { shot: number; from: number; to: number }[]; studio?: StudioKind; song?: FilmSong | null; cut?: { plan: FilmPlan; calm?: boolean; sound?: FilmSoundWay; music?: boolean; take?: number; captions?: CaptionLayer[] } }): Promise<Entry>
+  directorFilm(run: string, input: { film: string; title: string; clips: string[]; trims?: { shot: number; from: number; to: number }[]; studio?: StudioKind; song?: FilmSong | null; grain?: boolean; cut?: { plan: FilmPlan; calm?: boolean; sound?: FilmSoundWay; music?: boolean; take?: number; captions?: CaptionLayer[] } }): Promise<Entry>
   /** Filma um plano num modelo pago; volta quando o pedido foi aceito. cost: o preço que a pessoa viu, o teto. */
   /** Quanto o filme já custou nos modelos pagos, o que está a caminho e o teto dele (null: sem teto). */
   filmCost(film: string): Promise<FilmCost>
