@@ -202,7 +202,7 @@ FramesUI was tested on an AMD Radeon RX 9070 and on an NVIDIA GeForce RTX 5070 T
 
 ## Updates
 
-FramesUI checks the versions published here on GitHub, when it opens and every few hours, downloads in the background and shows **Restart and update**. History, models and extensions live in the data folder and are not lost.
+FramesUI checks the versions published here on GitHub, when it opens and every few hours, and tells you when there is a new one. Downloading it is your click, unless you turn on **Update by itself** in Settings; then **Restart and update** installs it. History, models and extensions live in the data folder and are not lost.
 
 ## Shortcuts
 
@@ -240,7 +240,7 @@ npm run verify:montage  # the edit of a fight and of a drama in the real app: cu
 npm run verify:studios  # one film in each of the other studios, from the idea to the final sound, in the real app
 npm run verify:carousel # brand kit, a 10-slide carousel with the look check, folder and .zip export, and a panorama, in the real app
 npm run eval:director # the script of 13 film ideas in 7 languages; --studio all for the other studios; with --film, one whole film through the engine
-npm run eval:agent   # how often the local model plans right (70 requests in 8 languages)
+npm run eval:agent   # how often the local model plans right (150 requests in 8 languages)
 npm run eval:lips    # how closely the lips follow the audio, against controls (-- --voices <folder of .wav>)
 npm run eval:talk    # the lines of a short drama: heard back, and no words burned into the picture
 npm run eval:music   # the songs: time, silence, clipping and how much of the lyrics is heard back

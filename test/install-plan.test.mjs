@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, openSync, closeSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { activateStaged, ENGINE_TAG, engineVersion, installPlan, rollbackEngine } from '../src/engine/install.mjs'
+import { pathToFileURL } from 'node:url'
+import { activateStaged, ENGINE_TAG, enginePaths, ENGINES, engineVersion, fetchEngine, install, installPlan, rollbackEngine } from '../src/engine/install.mjs'
+import { startEngine } from '../src/engine/run.mjs'
 
 // Estes casos usam as pastas do ComfyUI (engine, extensions). Sem a chave, o motor viria do disco de quem roda (fase 5);
 // os do Frames Engine e a escolha automática estão em engines.test.mjs.
 process.env.FRAMES_ENGINE = 'comfy'
 
+const pythonOf = dir => path.join(dir, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
 /** Pasta de motor falsa: código com a versão pedida e, se quiser, o marcador do Frames. */
 function engineAt(dir, version, marker = version) {
-  mkdirSync(dir, { recursive: true })
+  mkdirSync(path.dirname(pythonOf(dir)), { recursive: true })
+  writeFileSync(pythonOf(dir), '')
   writeFileSync(path.join(dir, 'main.py'), '')
   writeFileSync(path.join(dir, 'comfyui_version.py'), `__version__ = "${version.slice(1)}"\n`)
   if (marker) writeFileSync(path.join(dir, '.frames-installed'), marker)
@@ -77,6 +82,90 @@ test('não ativa uma versão preparada incompleta', () => {
     assert.throws(() => activateStaged(home), /was not ready/)
     assert.equal(engineVersion(engine), 'v0.40.0', 'a atual continua no lugar')
   } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('app fechado entre as duas trocas de nome: a versão pronta entra no lugar, ou volta a de antes, sem baixar de novo', () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'frames-cut-'))
+  const engine = path.join(home, 'engine')
+  try {
+    engineAt(`${engine}.old`, 'v0.40.0')
+    engineAt(`${engine}.next`, ENGINE_TAG)
+    assert.equal(installPlan(home), 'ready')
+    assert.equal(engineVersion(`${engine}.old`), 'v0.40.0', 'a de antes continua guardada, para o caso de a nova não ligar')
+    // A nova não chegou a ficar pronta: a de antes volta e segue funcionando enquanto a outra é preparada.
+    renameSync(engine, `${engine}.next`)
+    rmSync(path.join(`${engine}.next`, '.frames-installed'))
+    assert.equal(installPlan(home), 'upgrade')
+    assert.equal(engineVersion(engine), 'v0.40.0')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('a troca que não consegue pôr a nova no lugar devolve a que funcionava', { skip: process.platform !== 'win32' && 'só o Windows segura a pasta de um arquivo aberto' }, () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'frames-busy-'))
+  const engine = path.join(home, 'engine')
+  engineAt(engine, 'v0.40.0')
+  engineAt(`${engine}.next`, ENGINE_TAG)
+  const held = openSync(path.join(`${engine}.next`, 'main.py'), 'r')
+  try {
+    assert.throws(() => activateStaged(home))
+    assert.equal(engineVersion(engine), 'v0.40.0')
+  } finally {
+    closeSync(held)
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('Python do motor que sumiu: a instalação se refaz, e ligar sem ele falha na hora, não em 5 minutos', async () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'frames-nopy-'))
+  const engine = path.join(home, 'engine')
+  try {
+    engineAt(engine, ENGINE_TAG)
+    assert.equal(installPlan(home), 'ready')
+    rmSync(pythonOf(engine))
+    assert.equal(installPlan(home), 'resume')
+    await assert.rejects(startEngine({ home, log: () => {} }), /ENOENT/)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('git clone cortado: o que sobrou sai sozinho e o código novo só aparece inteiro; pasta que não é um clone fica', async () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'frames-half-'))
+  const { engine } = enginePaths(home)
+  const { repo, commit, tag } = ENGINES.comfy
+  const from = path.join(home, 'origem')
+  const git = (...args) => execFileSync('git', ['-C', from, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { encoding: 'utf8', stdio: 'pipe' }).trim()
+  try {
+    mkdirSync(from)
+    git('init', '-q')
+    writeFileSync(path.join(from, 'main.py'), '')
+    git('add', '.')
+    git('commit', '-qm', 'um')
+    git('tag', tag)
+    Object.assign(ENGINES.comfy, { repo: pathToFileURL(from).href, commit: git('rev-parse', 'HEAD') })
+    for (const left of [['.git/HEAD'], ['.git/index.lock', 'main.py', 'comfyui_version.py'], ['.git/HEAD', 'main.py']]) {
+      for (const f of left) {
+        mkdirSync(path.dirname(path.join(engine, f)), { recursive: true })
+        writeFileSync(path.join(engine, f), f.endsWith('version.py') ? `__version__ = "${tag.slice(1)}"` : 'resto')
+      }
+      // O código de mentira não tem versão: chegar a esta mensagem é ter baixado de novo.
+      await assert.rejects(install({ home, log: () => {} }), /The downloaded code is version ,/)
+      assert.equal(readFileSync(path.join(engine, 'main.py'), 'utf8'), '', left.join())
+      rmSync(engine, { recursive: true })
+    }
+    Object.assign(ENGINES.comfy, { repo: pathToFileURL(path.join(home, 'nada')).href })
+    await assert.rejects(fetchEngine(home, engine, () => {}))
+    assert.equal(existsSync(engine), false)
+    mkdirSync(engine)
+    writeFileSync(path.join(engine, 'meu.txt'), 'da pessoa')
+    await assert.rejects(install({ home, log: () => {} }), /exists but is incomplete/)
+    assert.equal(existsSync(path.join(engine, 'meu.txt')), true)
+  } finally {
+    Object.assign(ENGINES.comfy, { repo, commit })
     rmSync(home, { recursive: true, force: true })
   }
 })
