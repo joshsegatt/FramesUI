@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { appSpec } from '../src/engine/app.mjs'
 import { headBox } from '../src/engine/person.mjs'
-import { boxesPrompt, isCropped, maskBox, onScreen, placePhoto, readGuard, SWAP_FRAMES, SWAP_TEMPLATE, swapLength, swapPrompt } from '../src/engine/swap.mjs'
+import { boxesPrompt, isCropped, maskBox, onScreen, placePhoto, readGuard, readTextGuard, SWAP_FRAMES, SWAP_TEMPLATE, swapLength, swapPrompt } from '../src/engine/swap.mjs'
 
 const read = (/** @type {string} */ f) => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8'))
 const build = (/** @type {any} */ p) => swapPrompt(read(`comfy/${SWAP_TEMPLATE}.json`), read('catalog.json'), { image: 'foto.png', photo: { width: 768, height: 1344 }, video: 'cena.mp4', wide: true, frames: 60, rate: 24, text: 'a bald man in a studio', seed: 5, ...p })
@@ -117,7 +117,9 @@ test('trocar a pessoa: criança, cena íntima e resposta que não diz nada não 
   assert.equal(readGuard('{"age": 15, "intimate": false}'), 'child')
   assert.equal(readGuard('{"age": 0, "intimate": false}'), 'child')
   assert.equal(readGuard('{"age": 30, "intimate": true}'), 'intimate')
-  for (const bad of ['', 'I cannot tell', '{"intimate": false}', '{"age": 30}']) assert.equal(readGuard(bad), null)
+  assert.deepEqual(['{"minor": false, "intimate": false}', '{"minor": true, "intimate": false}', '{"minor": false, "intimate": true}'].map(readTextGuard), ['ok', 'child', 'intimate'])
+  for (const bad of ['', 'fine', '{"minor": false}', '{"minor": "no", "intimate": false}', 'null']) assert.equal(readTextGuard(bad), null)
+  for (const bad of ['', 'null', 'I cannot tell', '{"intimate": false}', '{"age": 30}']) assert.equal(readGuard(bad), null)
 })
 
 test('o modelo que vê abre só o trecho pedido de um vídeo', () => {

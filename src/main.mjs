@@ -45,7 +45,7 @@ import { unsafeScene } from './engine/carousel.mjs'
 import { CUTOUT_TEMPLATE } from './engine/cutout.mjs'
 import { withFramesCrop } from './engine/framesnodes.mjs'
 import { HEAD_PROMPT, headBox, headSystem } from './engine/person.mjs'
-import { boxesPrompt, GUARD_PROMPT, guardSystem, isCropped, maskBox, onScreen, readGuard, SWAP_TEMPLATE, swapLength, swapPrompt, swapSize } from './engine/swap.mjs'
+import { boxesPrompt, GUARD_PROMPT, guardSystem, isCropped, maskBox, onScreen, readGuard, readTextGuard, SWAP_TEMPLATE, swapLength, swapPrompt, swapSize, textGuardPrompt, textGuardSystem } from './engine/swap.mjs'
 import { anyObject, bool, bytes, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { addGuide, canGuide, CONTROL_KINDS, CONTROL_STRENGTH, CONTROL_TEMPLATES, controlFiles, controlOf, controlSize, MIN_STRENGTH, READER_FILES } from './engine/control.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
@@ -1740,16 +1740,19 @@ async function guardPeople({ image, video, rate, text }, length, see) {
   if (unsafeScene(text)) throw new Error(tr('This is not made here: nudity, sexual content and children in private situations stay out.'))
   const lasts = (length + 0.5) / rate
   const folder = /** @type {const} */ ('input')
-  const looks = [[{ file: image, folder }], [0, length - 1].map(frame => ({ file: video, folder, frame, lasts }))]
-  for (const pictures of looks) {
+  const film = [0, (length - 1) >> 1, length - 1].map(frame => ({ file: video, folder, frame, lasts }))
+  const asks = [
+    { read: readTextGuard, ask: () => see(textGuardSystem, textGuardPrompt(text), [], 60, { before: true }) },
+    ...[[{ file: image, folder }], film].map(pictures => ({ read: readGuard, ask: () => see(guardSystem, GUARD_PROMPT, pictures, 60, { before: true }) })),
+  ]
+  for (const { read, ask } of asks) {
     // Resposta ilegível: mais uma vez, e só.
-    const ask = () => see(guardSystem, GUARD_PROMPT, pictures, 60, { before: true })
     const answer = await ask()
     if (answer === null) throw new Error(tr('Changing the person needs a text model that sees images, to check who appears. Download one in Settings, Performance.'))
-    const seen = readGuard(answer) ?? readGuard(await ask())
-    if (seen === 'child') throw new Error(tr('Someone in the photo or in the video may be under 18. Children are not changed in videos here.'))
+    const seen = read(answer) ?? read(await ask())
+    if (seen === 'child') throw new Error(tr('Someone in the photo, in the video or in the description may be under 18. Children are not changed in videos here.'))
     if (seen === 'intimate') throw new Error(tr('This is not made here: nudity, sexual content and children in private situations stay out.'))
-    if (!seen) throw new Error(tr('The photo and the video could not be checked. Try others, with the people clearly visible.'))
+    if (!seen) throw new Error(tr('The photo, the video or the description could not be checked. Try others, with the people clearly visible.'))
   }
 }
 

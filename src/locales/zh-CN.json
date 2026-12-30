@@ -2502,8 +2502,8 @@
   "One person in front, no cuts. The first 157 frames are used: 5 to 6 seconds of most videos. The voice and the sound stay as they are.": "前方只有一个人，且没有剪切。使用前 157 帧：多数视频约 5 到 6 秒。人声和声音保持原样。",
   "This is not made here: nudity, sexual content and children in private situations stay out.": "这里不制作此类内容：不允许裸露、性内容以及处于私密场景中的儿童。",
   "Changing the person needs a text model that sees images, to check who appears. Download one in Settings, Performance.": "替换人物需要一个能看图的文本模型来检查出现的是谁。请在“设置”的“性能”中下载。",
-  "Someone in the photo or in the video may be under 18. Children are not changed in videos here.": "照片或视频中有人可能未满 18 岁。这里不会在视频中替换未成年人。",
-  "The photo and the video could not be checked. Try others, with the people clearly visible.": "无法检查照片和视频。请换成人物清晰可见的。",
+  "Someone in the photo, in the video or in the description may be under 18. Children are not changed in videos here.": "照片、视频或描述中可能有人未满 18 岁。这里不会替换视频中的儿童。",
+  "The photo, the video or the description could not be checked. Try others, with the people clearly visible.": "无法检查照片、视频或描述。请换用人物清晰可见的内容。",
   "Checking who appears": "正在检查出现的人",
   "A vision model looks at the photo and at the video": "视觉模型会查看照片和视频",
   "No person was found at the start of this video.": "在此视频开头未找到人物。"

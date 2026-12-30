@@ -26,8 +26,8 @@ const sees = on => {
   catalog.CLIPLoader.input.required.clip_name = [on ? [EYES[0][0]] : []]
   writeFileSync(file, JSON.stringify(catalog))
 }
-/** O que ele diz de quem aparece na foto e, à parte, no vídeo. @param {string} say @param {string} [video] */
-const says = (say, video = say) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([{ has: 'You find the head', say: '{"head": [300, 100, 600, 500]}' }, { has: 'Video Slice', say: video }, { has: 'You protect the people', say }]))
+/** O que ele diz de quem aparece na foto e, à parte, no vídeo e na descrição. @param {string} say @param {string} [video] @param {string} [text] */
+const says = (say, video = say, text = '{"minor": false, "intimate": false}') => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([{ has: 'You find the head', say: '{"head": [300, 100, 600, 500]}' }, { has: 'You read the description', say: text }, { has: 'Video Slice', say: video }, { has: 'You protect the people', say }]))
 sees(true)
 const photo = path.join(home, 'quem.jpg')
 const clip = path.join(home, 'danca.mp4')
@@ -99,6 +99,13 @@ try {
   await stopped('com uma criança só no vídeo', /menos de 18 anos/)
   says('{"age": "31", "intimate": true}')
   await stopped('com cena íntima', /nudez/)
+  const adult = '{"age": "31", "intimate": false}'
+  await js(`document.querySelectorAll('[role=alert]').forEach(e => (e.innerText = ''))`)
+  says(adult, adult, '{"minor": false, "intimate": true}')
+  await stopped('com a descrição pedindo nudez', /nudez/)
+  await js(`document.querySelectorAll('[role=alert]').forEach(e => (e.innerText = ''))`)
+  says(adult, adult, '{"minor": true, "intimate": false}')
+  await stopped('com uma criança na descrição', /menos de 18 anos/)
   says('I am not sure')
   await stopped('sem conseguir olhar', /Não deu para conferir/)
   says('{"age": "31", "intimate": false}')
