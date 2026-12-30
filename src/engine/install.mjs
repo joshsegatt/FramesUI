@@ -289,10 +289,10 @@ function nvidiaDriver() {
 
 /** Nomes das placas de vídeo; vazio se não deu para saber (o aviso da instalação deixa seguir). */
 export function gpuNames() {
-  /** @param {string} cmd @param {string[]} args */
-  const read = (cmd, args) => {
+  /** @param {string} cmd @param {string[]} args @param {number} [timeout] */
+  const read = (cmd, args, timeout = 10_000) => {
     try {
-      return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000 })
+      return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout })
     } catch {
       return ''
     }
@@ -301,7 +301,8 @@ export function gpuNames() {
   if (process.platform === 'win32') {
     // PC de empresa ou escola com o PowerShell bloqueado: a NVIDIA ainda se sabe pelo driver dela.
     const lines = (/** @type {string} */ out) => out.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
-    const names = lines(read('powershell', ['-NoProfile', '-Command', '(Get-CimInstance Win32_VideoController).Name']))
+    // Um minuto: em disco lento o PowerShell demora a abrir, e placa não vista instala o PyTorch só do processador.
+    const names = lines(read('powershell', ['-NoProfile', '-Command', '(Get-CimInstance Win32_VideoController).Name'], 60_000))
     return names.length ? names : lines(nvidia())
   }
   // Linux: NVIDIA pelo driver; AMD pelo ROCm (nome comercial) e, sem ele, pelo lspci. O que não existir no PC é pulado.
@@ -453,7 +454,12 @@ function finishSwap(home, kind) {
   const marker = path.join(next, '.frames-installed')
   const ready = existsSync(marker) && readFileSync(marker, 'utf8') === ENGINES[kind].tag && engineVersion(next, kind) === ENGINES[kind].tag
   const from = ready ? next : `${engine}.old`
-  if (existsSync(path.join(from, 'main.py'))) renameSync(from, engine)
+  if (!existsSync(path.join(from, 'main.py'))) return
+  try {
+    renameSync(from, engine)
+  } catch {
+    // Pasta presa por outro programa: isto roda antes de haver janela, e um erro aqui fecharia o app. Tenta de novo na próxima consulta.
+  }
 }
 
 /**

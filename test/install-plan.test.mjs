@@ -119,6 +119,20 @@ test('a troca que não consegue pôr a nova no lugar devolve a que funcionava', 
   }
 })
 
+test('troca parada no meio com a pasta presa: escolher o motor não dá erro, e depois de solta ela entra', { skip: process.platform !== 'win32' && 'só o Windows segura a pasta de um arquivo aberto' }, () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'frames-held-'))
+  const engine = path.join(home, 'engine')
+  engineAt(`${engine}.next`, ENGINE_TAG)
+  const held = openSync(path.join(`${engine}.next`, 'main.py'), 'r')
+  try {
+    assert.equal(installPlan(home), 'fresh')
+  } finally {
+    closeSync(held)
+  }
+  assert.equal(installPlan(home), 'ready')
+  rmSync(home, { recursive: true, force: true })
+})
+
 test('Python do motor que sumiu: a instalação se refaz, e ligar sem ele falha na hora, não em 5 minutos', async () => {
   const home = mkdtempSync(path.join(os.tmpdir(), 'frames-nopy-'))
   const engine = path.join(home, 'engine')
