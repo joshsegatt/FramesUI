@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path'
 import { tr } from '../i18n.mjs'
 import { cloudClient, connectRequest, looksLikeKey } from './cloud.mjs'
-import { writeWhole } from './history.mjs'
+import { readSaved, writeWhole } from './history.mjs'
 
 /**
  * @typedef {{ lock: (text: string) => Buffer, open: (sealed: Buffer) => string }} Seal
@@ -105,21 +105,11 @@ export function createCloud(o) {
     looks.delete(id)
     saveJobs()
   }
-  try {
-    const old = JSON.parse(readFileSync(jobsFile, 'utf8'))
-    videos = (Array.isArray(old) ? old : []).filter(v => typeof v?.id === 'string' && typeof v.poll === 'string' && typeof v.asked?.prompt === 'string')
-  } catch {
-    // Nenhum vídeo pendente.
-  }
+  const old = readSaved(jobsFile)
+  videos = (Array.isArray(old) ? old : []).filter(v => typeof v?.id === 'string' && typeof v.poll === 'string' && typeof v.asked?.prompt === 'string')
 
   /** @returns {Record<string, { once: string, at: number }>} */
-  const readDoubts = () => {
-    try {
-      return Object.fromEntries(Object.entries(JSON.parse(readFileSync(doubtFile, 'utf8'))).filter(([, d]) => typeof d?.once === 'string'))
-    } catch {
-      return {}
-    }
-  }
+  const readDoubts = () => Object.fromEntries(Object.entries(readSaved(doubtFile) ?? {}).filter(([, d]) => typeof d?.once === 'string'))
   /** @param {Record<string, { once: string, at: number }>} all */
   const saveDoubts = all => (Object.keys(all).length ? writeWhole(doubtFile, JSON.stringify(all)) : rmSync(doubtFile, { force: true }))
   const settle = (/** @type {string} */ sum) => {
@@ -313,8 +303,12 @@ export function createCloud(o) {
       try {
         const job = await c.video(body, once)
         if (!videos.some(v => v.id === job.id)) videos.push({ ...job, at: Date.now(), asked })
-        saveJobs()
-        settle(sum)
+        // Aceito é aceito: disco ocupado agora não vira "falhou", que faria a pessoa pedir e pagar de novo.
+        for (const keep of [saveJobs, () => settle(sum)]) {
+          try {
+            keep()
+          } catch {}
+        }
         watch()
         return job.id
       } catch (err) {

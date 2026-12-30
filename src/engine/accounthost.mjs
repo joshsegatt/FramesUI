@@ -166,8 +166,14 @@ export function accountHost({ outputDir, send, writeLog, readHistory, addHistory
     cloud,
     filmShot,
     /** Vídeo pago que o app fechou esperando: continua daqui. */
-    resumeVideos: () => {
-      if (existsSync(path.join(app.getPath('userData'), 'cloud-jobs.json'))) cloud()
+    resumeVideos: function resume() {
+      try {
+        if (existsSync(path.join(app.getPath('userData'), 'cloud-jobs.json'))) cloud()
+      } catch (err) {
+        // A lista está presa por outro programa: o app abre assim mesmo e tenta de novo.
+        writeLog(`Cloud: ${inEnglish(/** @type {Error} */ (err).message)}`)
+        setTimeout(resume, 10_000).unref()
+      }
     },
     /** Há imagem paga a caminho? Fechar agora a perde. */
     imageComing: () => !!cloudHost?.state().jobs.some(j => j.kind === 'image'),
