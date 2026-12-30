@@ -41,6 +41,7 @@ test('trecho entre aspas volta como foi escrito', () => {
 test('aspas alemãs, russas, japonesas e inglesas ficam protegidas na tradução', () => {
   const cases = [
     ['Ein Schild mit „OFFEN“', 'A sign with [T1]', 'A sign with „OFFEN“', '„OFFEN“'],
+    ['Szyld z napisem „OTWARTE”', 'A sign with [T1]', 'A sign with „OTWARTE”', '„OTWARTE”'],
     ['вывеска с надписью „ОТКРЫТО“', 'a sign saying [T1]', 'a sign saying „ОТКРЫТО“', '„ОТКРЫТО“'],
     ['看板に『営業中』と書いてある', 'a sign saying [T1]', 'a sign saying 『営業中』', '『営業中』'],
     ['a sign with “OPEN” on the door', 'a sign with [T1] on the door', 'a sign with “OPEN” on the door', '“OPEN”'],

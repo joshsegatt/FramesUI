@@ -285,7 +285,7 @@ const NOT_ENGLISH = new Set(['um', 'uma', 'com', 'para', 'em', 'dos', 'das', 'na
  * @param {string} text
  */
 export function looksForeign(text) {
-  const words = text.replace(/"[^"]*"|„[^“]*“|“[^”]*”|«[^»]*»/g, ' ').split(/[^\p{L}]+/u)
+  const words = text.replace(/"[^"]*"|„[^“”]*[“”]|“[^”]*”|«[^»]*»/g, ' ').split(/[^\p{L}]+/u)
   return new Set(words.filter(w => w === w.toLowerCase() && NOT_ENGLISH.has(w))).size >= 2
 }
 
