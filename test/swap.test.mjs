@@ -4,7 +4,8 @@ import { test } from 'node:test'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { appSpec } from '../src/engine/app.mjs'
 import { headBox } from '../src/engine/person.mjs'
-import { boxesPrompt, isCropped, maskBox, onScreen, placePhoto, readGuard, readTextGuard, SWAP_FRAMES, SWAP_TEMPLATE, swapLength, swapPrompt } from '../src/engine/swap.mjs'
+import { EYES } from '../src/engine/agent.mjs'
+import { boxesPrompt, GUARD_MODEL, isCropped, maskBox, onScreen, placePhoto, readGuard, readTextGuard, SWAP_FRAMES, SWAP_TEMPLATE, swapLength, swapPrompt } from '../src/engine/swap.mjs'
 
 const read = (/** @type {string} */ f) => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8'))
 const build = (/** @type {any} */ p) => swapPrompt(read(`comfy/${SWAP_TEMPLATE}.json`), read('catalog.json'), { image: 'foto.png', photo: { width: 768, height: 1344 }, video: 'cena.mp4', wide: true, frames: 60, rate: 24, text: 'a bald man in a studio', seed: 5, ...p })
@@ -110,6 +111,7 @@ test('trocar a pessoa abre no modo simples e pede a autorização de quem aparec
 })
 
 test('trocar a pessoa: criança, cena íntima e resposta que não diz nada não passam', () => {
+  assert.ok(EYES.some(([file]) => file === GUARD_MODEL.name), 'quem confere tem de ser um modelo que o app sabe usar')
   assert.equal(readGuard('{"age": "34", "intimate": false}'), 'ok')
   assert.equal(readGuard('```json\n{"age": 20, "intimate": false}\n```'), 'ok')
   assert.equal(readGuard('{"age": 19, "intimate": false}'), 'child')

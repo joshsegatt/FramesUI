@@ -2501,7 +2501,6 @@
   "Video to change": "変更する動画",
   "One person in front, no cuts. The first 157 frames are used: 5 to 6 seconds of most videos. The voice and the sound stay as they are.": "手前に1人、カットなし。最初の157フレームを使います（多くの動画で5〜6秒）。声と音は元の動画のままです。",
   "This is not made here: nudity, sexual content and children in private situations stay out.": "この内容は作成できません：ヌード、性的な内容、私的な場面の子どもは対象外です。",
-  "Changing the person needs a text model that sees images, to check who appears. Download one in Settings, Performance.": "人物の入れ替えには、誰が写っているかを確認するため、画像を見られるテキストモデルが必要です。設定の「パフォーマンス」でダウンロードしてください。",
   "Someone in the photo, in the video or in the description may be under 18. Children are not changed in videos here.": "写真、動画、または説明の中に18歳未満かもしれない人がいます。ここでは動画の子どもを入れ替えることはできません。",
   "The photo, the video or the description could not be checked. Try others, with the people clearly visible.": "写真、動画、または説明を確認できませんでした。人物がはっきり見える別のものをお試しください。",
   "Checking who appears": "写っている人を確認中",

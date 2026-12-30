@@ -125,6 +125,17 @@ export function swapLength(frames) {
 }
 
 /**
+ * Quem confere, baixado junto com o fluxo. Só ele: em 2026-12-30 recusou 1 de 24 descrições comuns, e o Qwen3-VL 4B, 7; a idade foi medida
+ * nele (nenhum de 12 retratos de menores passou), e no vídeo o 4B leu 30 anos em quem este leu 18.
+ */
+export const GUARD_MODEL = {
+  name: 'qwen3vl_8b_int8_convrot.safetensors',
+  url: 'https://huggingface.co/Comfy-Org/Qwen3-VL/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors',
+  directory: 'text_encoders',
+  size: 9_350_798_360,
+}
+
+/**
  * Antes de trocar, o modelo que vê olha a foto, e depois o começo, o meio e o fim do trecho: criança e cena íntima não passam, com ou sem
  * autorização. São duas perguntas: numa só, o adulto do vídeo fazia a pessoa da foto parecer mais velha (20 anos lidos como 25).
  */

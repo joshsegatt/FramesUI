@@ -45,7 +45,7 @@ import { unsafeScene } from './engine/carousel.mjs'
 import { CUTOUT_TEMPLATE } from './engine/cutout.mjs'
 import { withFramesCrop } from './engine/framesnodes.mjs'
 import { HEAD_PROMPT, headBox, headSystem } from './engine/person.mjs'
-import { boxesPrompt, GUARD_PROMPT, guardSystem, isCropped, maskBox, onScreen, readGuard, readTextGuard, SWAP_TEMPLATE, swapLength, swapPrompt, swapSize, textGuardPrompt, textGuardSystem } from './engine/swap.mjs'
+import { boxesPrompt, GUARD_MODEL, GUARD_PROMPT, guardSystem, isCropped, maskBox, onScreen, readGuard, readTextGuard, SWAP_TEMPLATE, swapLength, swapPrompt, swapSize, textGuardPrompt, textGuardSystem } from './engine/swap.mjs'
 import { anyObject, bool, bytes, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { addGuide, canGuide, CONTROL_KINDS, CONTROL_STRENGTH, CONTROL_TEMPLATES, controlFiles, controlOf, controlSize, MIN_STRENGTH, READER_FILES } from './engine/control.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
@@ -684,8 +684,8 @@ const startCreate = async (runId, fn, listen) => {
   const english = (/** @type {string} */ text, /** @type {string} */ model, hint = {}) => toEnglish(text, model, hint, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating' }) })
   const improve = (/** @type {string} */ text, /** @type {string} */ template, style = '') => improveText(text, template, style, { signal: job.signal, queued: job.queued, started: () => tell({ type: 'translating', improve: true }) })
   /** @type {CreateJob['see']} */
-  const see = async (system, prompt, images, max = 200, ev = {}) => {
-    const brain = await agentBrain(EYES)
+  const see = async (system, prompt, images, max = 200, ev = {}, only = '') => {
+    const brain = await agentBrain(only ? EYES.filter(([file]) => file === only) : EYES)
     if (!brain?.sees) return null
     tell({ type: 'checking', ...ev })
     return askBrain(brain, system, prompt, { images, max, job: { signal: job.signal, queued: job.queued } })
@@ -1595,10 +1595,10 @@ const loadTemplates = () =>
         })
       }
     }
-    // A foto de quem entra no vídeo passa pelo Remover fundo (swap.mjs): o arquivo dele faz parte do que falta baixar.
+    // Trocar a pessoa (swap.mjs) também usa o Remover fundo e o modelo que confere quem aparece: fazem parte do que falta baixar.
     const swap = list.find(t => t.name === SWAP_TEMPLATE)
     const cut = list.find(t => t.name === CUTOUT_TEMPLATE)
-    if (swap && cut) Object.assign(swap, { models: [...swap.models, ...cut.models], size: swap.size + cut.size })
+    if (swap) Object.assign(swap, { models: [...swap.models, ...(cut?.models ?? []), GUARD_MODEL], size: swap.size + (cut?.size ?? 0) + GUARD_MODEL.size })
     return list
   })().catch(err => {
     templates = undefined
@@ -1742,13 +1742,13 @@ async function guardPeople({ image, video, rate, text }, length, see) {
   const folder = /** @type {const} */ ('input')
   const film = [0, (length - 1) >> 1, length - 1].map(frame => ({ file: video, folder, frame, lasts }))
   const asks = [
-    { read: readTextGuard, ask: () => see(textGuardSystem, textGuardPrompt(text), [], 60, { before: true }) },
-    ...[[{ file: image, folder }], film].map(pictures => ({ read: readGuard, ask: () => see(guardSystem, GUARD_PROMPT, pictures, 60, { before: true }) })),
+    { read: readTextGuard, ask: () => see(textGuardSystem, textGuardPrompt(text), [], 60, { before: true }, GUARD_MODEL.name) },
+    ...[[{ file: image, folder }], film].map(pictures => ({ read: readGuard, ask: () => see(guardSystem, GUARD_PROMPT, pictures, 60, { before: true }, GUARD_MODEL.name) })),
   ]
   for (const { read, ask } of asks) {
     // Resposta ilegível: mais uma vez, e só.
     const answer = await ask()
-    if (answer === null) throw new Error(tr('Changing the person needs a text model that sees images, to check who appears. Download one in Settings, Performance.'))
+    if (answer === null) throw new Error(tr("Download this workflow's models first ({0} missing).", 1))
     const seen = read(answer) ?? read(await ask())
     if (seen === 'child') throw new Error(tr('Someone in the photo, in the video or in the description may be under 18. Children are not changed in videos here.'))
     if (seen === 'intimate') throw new Error(tr('This is not made here: nudity, sexual content and children in private situations stay out.'))

@@ -1,13 +1,12 @@
 // Prova de trocar a pessoa de um vídeo (swap.mjs) no app real, sem placa: motor de mentira (fake-home.mjs). O fluxo abre no modo simples;
 // sem a autorização, sem um modelo que vê, com uma criança, sem conseguir olhar ou sem ninguém no vídeo, nada é gerado; com tudo certo, a
 // foto vai recortada sobre a cena, no tamanho de quem está no vídeo (pelo corpo ou, de perto, pela cabeça), só o trecho usado é aberto e o resultado entra no Histórico; e o painel nos 8 idiomas na janela mínima. Uso: npm run verify:swap.
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { EYES } from '../src/engine/agent.mjs'
 import { imageSize } from '../src/engine/batch.mjs'
 import { enginePaths } from '../src/engine/install.mjs'
 import { mp4Info } from '../src/engine/mp4.mjs'
-import { SWAP_TEMPLATE, swapLength, swapSize } from '../src/engine/swap.mjs'
+import { GUARD_MODEL, SWAP_TEMPLATE, swapLength, swapSize } from '../src/engine/swap.mjs'
 import { LANGS } from '../src/i18n.mjs'
 import { launch, sleep } from './cdp.mjs'
 import { fakeHome } from './fake-home.mjs'
@@ -19,11 +18,14 @@ const fail = (ok, text) => {
 }
 const { home, data, clean } = fakeHome()
 const { engine } = enginePaths(home, 'frames')
-/** O modelo que vê, no PC ou não. @param {boolean} on */
+const guard = path.join(data, 'models', GUARD_MODEL.directory, GUARD_MODEL.name)
+mkdirSync(path.dirname(guard), { recursive: true })
+writeFileSync(guard, Buffer.concat([Buffer.from([2, 0, 0, 0, 0, 0, 0, 0]), Buffer.from('{}')]))
+/** O motor vê ou não o modelo que confere. @param {boolean} on */
 const sees = on => {
   const file = path.join(engine, 'catalog.json')
   const catalog = JSON.parse(readFileSync(file, 'utf8'))
-  catalog.CLIPLoader.input.required.clip_name = [on ? [EYES[0][0]] : []]
+  catalog.CLIPLoader.input.required.clip_name = [on ? [GUARD_MODEL.name] : []]
   writeFileSync(file, JSON.stringify(catalog))
 }
 /** O que ele diz de quem aparece na foto e, à parte, no vídeo e na descrição. @param {string} say @param {string} [video] @param {string} [text] */
@@ -176,7 +178,12 @@ try {
   await js(`${agree}.click()`)
   await waitFor('pronto para gerar', `!${go}.disabled`, 10)
   before = read().length
-  await stopped('sem um modelo que vê', /modelo de texto que v/)
+  await stopped('sem o modelo que confere', /Baixe antes os modelos/)
+  // Sem o arquivo no PC, ele entra no que falta baixar.
+  rmSync(guard)
+  await setLang('pt-BR')
+  await open()
+  await waitFor('o modelo que confere no que falta baixar', `/falta 1 arquivo|1 arquivo/i.test(document.querySelector('.app-missing')?.innerText ?? '')`, 10)
   console.log('APROVADO: trocar a pessoa de um vídeo.')
 } finally {
   app?.close()
