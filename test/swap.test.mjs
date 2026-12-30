@@ -23,6 +23,8 @@ test('trocar a pessoa: um vídeo curto é uma parte só, com o texto, a seed e o
     const texts = only(build({ frames }).prompt, 'CLIPTextEncode').map(i => i.text)
     assert.deepEqual([...new Set(texts)].sort(), ['', 'a bald man in a studio', 'human'], 'nada do exemplo do fluxo fica')
   }
+  const masks = only(build({ frames: 145 }).prompt, 'SCAIL2ColoredMask')
+  assert.deepEqual(masks.map(i => [i.sort_by, i.object_indices]), [['area', '0'], ['area', '0']], 'só a pessoa maior muda, nas duas partes')
   assert.deepEqual(only(prompt, 'Video Slice')[0].duration, 57.5 / 24)
   assert.ok(only(prompt, 'GetVideoComponents').every(i => prompt[i.video[0]].class_type === 'Video Slice'), 'o vídeo inteiro abriria na memória')
   assert.ok(prompt[only(prompt, 'CreateVideo')[0].audio[0]].class_type === 'GetVideoComponents')
