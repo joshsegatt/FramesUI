@@ -2,6 +2,10 @@
 
 FramesUI is distributed under the GPL-3.0 (see `LICENSE`).
 
+## Name and logo
+
+The GPL-3.0 covers the code of FramesUI. It does not give permission to use the FramesUI name, the logo in `brand/` or the Cue character as the identity of another product (GPL-3.0, section 7(e)). You may say that a project is based on FramesUI. If you distribute a modified version, give it another name, logo and icon, so people know who made it.
+
 ## Engine
 
 FramesUI's generation engine is **Frames Engine** (https://github.com/joshsegatt/frames-engine), a fork of **ComfyUI** (https://github.com/Comfy-Org/ComfyUI), by comfyanonymous and contributors, licensed under the GPL-3.0. Frames Engine follows ComfyUI's releases with a few listed changes (its `PATCHES.md`) and its own nodes in `frames_nodes/`, and is licensed under the GPL-3.0 too. FramesUI downloads it at the version pinned in `ENGINES` (`src/engine/install.mjs`) and runs it as a local process. The interface and the node editor belong to FramesUI; the engine only runs the workflows.

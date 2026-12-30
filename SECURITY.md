@@ -2,11 +2,11 @@
 
 ## Supported versions
 
-Only the [latest version](https://github.com/joshsegatt/FramesUI/releases/latest) gets fixes. The installed app updates itself.
+Only the [latest version](https://github.com/joshsegatt/FramesUI/releases/latest) gets fixes. The installed app tells you when there is a new one, and you choose when to download it, unless you turn on updating by itself in Settings.
 
 ## Reporting a vulnerability
 
-**Please do not describe the problem in a public issue.** Open an issue titled "Security contact", with no details, and the maintainer will arrange a private place to talk.
+**Please do not describe the problem in a public issue.** Use [Report a vulnerability](https://github.com/joshsegatt/FramesUI/security/advisories/new): only the maintainer sees what you write there.
 
 It helps to have ready: the version, the system, what an attacker could do, and the steps to reproduce it.
 
