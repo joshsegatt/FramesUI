@@ -8,7 +8,7 @@ import path from 'node:path'
 import { enginePaths } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
 import { connect, launch, sleep } from './cdp.mjs'
-import { fakeHome, fakeKlein } from './fake-home.mjs'
+import { fakeHome, fakeKlein, freshModels } from './fake-home.mjs'
 import { SCAN, SETTLE } from './overlap.mjs'
 
 const INSPECT = 9334
@@ -18,6 +18,7 @@ const fail = (ok, text) => {
 }
 const { home, data, clean } = fakeHome()
 fakeKlein(home)
+freshModels(data)
 const { engine } = enginePaths(home, 'frames')
 const catalogFile = path.join(engine, 'catalog.json')
 const catalog = JSON.parse(readFileSync(catalogFile, 'utf8'))
@@ -137,7 +138,7 @@ try {
   const films = history().length
   await js(`${go}.click()`)
   for (let i = 0; i < 80 && history().length === films; i++) await sleep(250)
-  fail(history()[0].kind === 'video' && history()[0].startImage, 'O vídeo não partiu da foto.')
+  fail(history()[0].kind === 'video' && history()[0].startImage, `O vídeo não partiu da foto: ${await js(`document.querySelector('.stage .error, .error, [role=alert]')?.innerText ?? ''`)}`)
 
   // 4. Apagar e ir ao Agente: o aviso Desfazer fica acima do campo de texto.
   await size(1120, 700)

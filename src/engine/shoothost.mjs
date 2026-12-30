@@ -38,6 +38,7 @@ import { VIDEO_TEMPLATE, videoPrompt } from './video.mjs'
  * @param {{
  *   inputDir: string,
  *   installed: (dirs: string[]) => Promise<Map<string, Set<string>>>,
+ *   isThere: (have: Map<string, Set<string>>, m: { name: string, directory: string }, template: string) => boolean,
  *   boot: () => Promise<unknown>,
  *   getEngine: () => { url: string } | undefined,
  *   track: (key: string) => Job,
@@ -69,7 +70,7 @@ import { VIDEO_TEMPLATE, videoPrompt } from './video.mjs'
  *   createAction: import('./actions.mjs').DefineCreate,
  * }} deps
  */
-export function shootHost({ inputDir, installed, boot, getEngine, track, uploadImage, readHistory, addHistory, outputFile, dropFile, soundSource, seedOf, editFiles, framesNodesNow, engineNow, knownNodes, readSettings, toolInfo, editInfo, readTemplate, loadTemplates, templatesDir, swapsNow, cloud, filmShot, toEnglish, filmPlan, filmEntry, filmFormat, action, createAction }) {
+export function shootHost({ inputDir, installed, isThere, boot, getEngine, track, uploadImage, readHistory, addHistory, outputFile, dropFile, soundSource, seedOf, editFiles, framesNodesNow, engineNow, knownNodes, readSettings, toolInfo, editInfo, readTemplate, loadTemplates, templatesDir, swapsNow, cloud, filmShot, toEnglish, filmPlan, filmEntry, filmFormat, action, createAction }) {
   /** O fluxo pronto que filma os planos de cada studio. @param {import('./studios.mjs').StudioKind} kind */
   const filmTemplate = kind => ({ wan: VIDEO_TEMPLATE, talk: CAROUSEL_VIDEO, song: SPEAK_TEMPLATE })[studioOf(kind).film]
   /** Os modelos grandes cabem neste PC. Nas provas, FRAMES_VRAM_GB e FRAMES_RAM_GB fazem o papel da placa e da memória dele. */
@@ -246,7 +247,7 @@ export function shootHost({ inputDir, installed, boot, getEngine, track, uploadI
       const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
       if (!t) throw new Error(tr('The video workflow did not come with the installed engine.'))
       const have = await installed(t.models.map(m => m.directory))
-      if (t.models.some(m => !have.get(m.directory)?.has(m.name))) throw new Error(tr('Download the video model first (Wan 2.2 5B).'))
+      if (t.models.some(m => !isThere(have, m, t.name))) throw new Error(tr('Download the video model first (Wan 2.2 5B).'))
       const n = Number(input.shot)
       const shot = plan.shots[n]
       if (!shot) throw new Error(tr('Invalid request.'))
