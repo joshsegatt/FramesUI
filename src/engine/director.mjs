@@ -731,10 +731,11 @@ export function versionsOf(doc, i) {
 }
 /**
  * Guarda a versão de agora antes de o plano mudar (sem quadro, não há o que guardar), e a dos já filmados que continuam dele: mudar este
- * tira o quadro e o vídeo deles. @template {Cut} D @param {D} doc @param {number} i @returns {D}
+ * tira o quadro e o vídeo deles. fresh: os vídeos feitos agora, entre os quais ainda falta escolher: nenhum deles sai, nem um aprovado por
+ * causa deles, e a lista passa do limite até a próxima vez. @template {Cut} D @param {D} doc @param {number} i @param {number[]} [fresh] @returns {D}
  */
-export function keepVersion(doc, i) {
-  return keepNext(keepOne(doc, i), i)
+export function keepVersion(doc, i, fresh = []) {
+  return keepNext(keepOne(doc, i, fresh), i)
 }
 /** Só os que continuam do plano. @template {Cut} D @param {D} doc @param {number} i @returns {D} */
 function keepNext(doc, i) {
@@ -742,15 +743,16 @@ function keepNext(doc, i) {
   for (let k = i; doc.plan.shots[k]?.after === 'continue' && k + 1 < doc.frames.length; k++) if (doc.clips[k + 1]) next = keepOne(next, k + 1)
   return next
 }
-/** @template {Cut} D @param {D} doc @param {number} i @returns {D} */
-function keepOne(doc, i) {
+/** @template {Cut} D @param {D} doc @param {number} i @param {number[]} [fresh] @returns {D} */
+function keepOne(doc, i, fresh = []) {
   if (!doc.frames[i]) return doc
   const all = versionsOf(doc, i)
   const take = Math.max(...all.map(v => v.n)) + 1
   // Cheio: sai a mais velha que a pessoa não aprovou; com todas aprovadas, a mais velha. Nunca a de agora, que é a que se guarda.
-  const old = all.filter(v => v.n !== (/** @type {any} */ (doc.plan.shots[i]).take ?? 1))
+  const old = all.filter(v => v.n !== (/** @type {any} */ (doc.plan.shots[i]).take ?? 1) && !fresh.includes(v.n))
   while (all.length >= MAX_VERSIONS) {
-    const out = old.find(v => doc.marks?.[v.clip ?? v.frame] !== 'ok') ?? old[0]
+    const out = old.find(v => doc.marks?.[v.clip ?? v.frame] !== 'ok') ?? (fresh.length ? null : old[0])
+    if (!out) break
     for (const list of [all, old]) list.splice(list.indexOf(out), 1)
   }
   const next = { ...doc.plan.shots[i], versions: all, take }

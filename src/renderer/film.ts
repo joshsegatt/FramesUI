@@ -491,6 +491,7 @@ export function filmRunner(deps: FilmDeps) {
         const best = d.quality === 'best'
         // O melhor de três filma os três; nos outros a segunda vez é só do vídeo reprovado.
         const good: { take: number; seen: boolean }[] = []
+        const fresh: number[] = []
         for (let attempt = 0; frame && attempt < (best ? BEST_TAKES : 2); attempt++) {
           const f = frame
           const seed = only === undefined && attempt === 0 && !clipDue(d, i) ? d.seed + 200 + i : newSeed()
@@ -498,7 +499,8 @@ export function filmRunner(deps: FilmDeps) {
           const e = await queued(d.id, 'video', tr('Director: video of shot {0}', num(i + 1)), run => window.api.directorClip(run, { film: id, plan: d.plan, format: d.format, shot: i, frame: f, ...(last ? { end: last } : {}), ...(d.plan.studio === 'clip' ? { song: d.song } : {}), ...(draft ? { draft } : {}), seed }))
           if (!e) break
           // A primeira tentativa fica guardada: a pessoa compara as duas e escolhe.
-          if (attempt) keep(id, [i])
+          if (attempt) patch(id, x => (x.clips[i] ? keepVersion(x, i, fresh) : x))
+          fresh.push(docNow(id)?.plan.shots[i].take ?? 1)
           // O plano seguinte que continua este começava no último quadro do vídeo de antes: sai, para ser feito de novo.
           // O aviso do vídeo de antes sai com ele; o do quadro fica.
           patch(id, x => ({ ...x, odd: setAt(x.odd, i, frameOdd(x, i)) }))

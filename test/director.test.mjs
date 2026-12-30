@@ -673,6 +673,23 @@ test('mudar um plano na mesa guarda a versão pronta uma vez só', () => {
   assert.equal(editKept(start, 0, { after: 'cut' }).plan.shots[0].versions, undefined)
 })
 
+test('versões: com seis aprovadas, o melhor de três não perde nenhum dos três nem outra aprovada', () => {
+  const film = (/** @type {any} */ doc, /** @type {string} */ clip) => ({ ...doc, clips: [clip] })
+  let doc = /** @type {any} */ ({ plan: { shots: [{ action: 'a', place: 'p1', cast: [], after: 'cut' }] }, frames: ['a'], odd: [null], clips: ['v1'], marks: Object.fromEntries([1, 2, 3, 4, 5, 6].map(n => [`v${n}`, 'ok'])) })
+  for (let n = 2; n <= 6; n++) doc = film(keepVersion(doc, 0), `v${n}`)
+  doc = film(keepVersion(doc, 0), 'n1')
+  const before = versionsOf(doc, 0).map(v => v.clip)
+  const fresh = [doc.plan.shots[0].take]
+  for (const clip of ['n2', 'n3']) {
+    doc = film(keepVersion(doc, 0, fresh), clip)
+    fresh.push(doc.plan.shots[0].take)
+  }
+  assert.deepEqual(versionsOf(doc, 0).map(v => v.clip), [...before, 'n2', 'n3'])
+  assert.equal(pickVersion(doc, 0, fresh[0]).clips[0], 'n1')
+  // Na vez seguinte o limite volta a valer.
+  assert.equal(versionsOf(film(keepVersion(doc, 0), 'n4'), 0).length, 6)
+})
+
 test('versões: mudar um plano guarda também os que continuam dele, que perdem o quadro e o vídeo', () => {
   const shot = (/** @type {string} */ action, after = 'cut') => ({ seconds: 3, size: 'medium', camera: 'static', place: 'p1', cast: ['c1'], action, beat: '', after })
   const doc = /** @type {any} */ ({ plan: { shots: [shot('a', 'continue'), shot('b', 'continue'), shot('c'), shot('d')] }, frames: ['a', 'b', 'c', 'd'], clips: ['va', 'vb', 'vc', 'vd'], odd: [null, null, null, null] })
