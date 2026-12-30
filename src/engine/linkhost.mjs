@@ -3,7 +3,7 @@
 // download para a pasta certa. O processo principal (main.mjs) entrega aqui a lista de downloads em andamento e as pastas de modelos.
 import { existsSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { shell } from 'electron'
+import { app, shell } from 'electron'
 import { tr } from '../i18n.mjs'
 import { obj, oneOf, str } from './actions.mjs'
 import { downloadModel, fileHash } from './download.mjs'
@@ -20,8 +20,8 @@ import { speedometer } from './speed.mjs'
  * }} deps onNewModel: um arquivo novo está na pasta de modelos
  */
 export function linkHost({ data, writeLog, send, downloads, fileJobs, awake, modelDirs, onNewModel, action }) {
-  // FRAMES_TEST_LINKS põe um servidor local no lugar dos dois sites, só nas provas.
-  const linkTest = process.env.FRAMES_TEST_LINKS
+  // FRAMES_TEST_LINKS põe um servidor local no lugar dos dois sites, só nas provas: o app instalado ignora.
+  const linkTest = !app.isPackaged && process.env.FRAMES_TEST_LINKS
   const linkOpts = linkTest ? { hf: `${linkTest}/hf`, civitai: `${linkTest}/civitai` } : {}
   const LINK_KEEP_MS = 10 * 60_000
   /** Páginas lidas há pouco: escolher outro arquivo e baixar não leem o site de novo. @type {Map<string, { at: number, info: import('./link.mjs').LinkInfo }>} */

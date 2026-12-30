@@ -263,4 +263,6 @@ O FramesUI é software livre sob a **[GPL-3.0](LICENSE)**.
 - Ícones: [Phosphor Icons](https://phosphoricons.com) (MIT).
 - Fonte: [Geist](https://vercel.com/font) (SIL OFL 1.1).
 
+A licença vale para o código. O nome e o logo do FramesUI ficam de fora: uma versão modificada precisa de nome e logo próprios.
+
 Avisos completos em [`NOTICE.md`](NOTICE.md).
