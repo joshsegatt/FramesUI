@@ -3,11 +3,13 @@
 // Modelo: SCAIL-2 (MIT), pelo fluxo pronto do motor. Puro.
 //
 // A foto não vai como veio: o motor corta o centro dela no formato do vídeo (uma pessoa em pé perdia a cabeça num vídeo deitado) e o fundo
-// claro dela virava um contorno branco em volta da pessoa. Ela entra inteira, recortada, sobre um quadro desfocado da própria cena.
+// claro dela virava um contorno branco em volta da pessoa. Ela entra recortada, sobre um quadro desfocado da própria cena, no tamanho e no
+// lugar de quem está no vídeo: enchendo a altura do quadro, a pessoa saía grande e de pernas curtas.
 import { tr } from '../i18n.mjs'
 import { importFlow } from '../renderer/flow/import.mjs'
 import { parseCatalog, toPrompt } from '../renderer/flow/graph.mjs'
 import { firstObject } from './agent.mjs'
+import { PICK_MODEL } from './select.mjs'
 import { prune } from './image.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
@@ -21,8 +23,98 @@ export const SWAP_FRAMES = PART * 2 - REPEATED
 /** O menor pedaço que vale uma segunda parte: menos que isso custaria quase o dobro do tempo por um instante de vídeo. */
 const WORTH = 20
 const SIZES = /** @type {const} */ ({ tall: [512, 896], wide: [896, 512] })
+/** Quem o motor procura, e qual deles muda: a maior pessoa. O fluxo conta da esquerda para a direita, e mudaria alguém à esquerda dela. */
+const WHO = 'human'
+const MAIN = { sort_by: 'area', object_indices: '0' }
 /** Quanto da borda do recorte sai, em pontos: nela ainda há a luz do fundo da foto. */
 const EDGE = 2
+
+/** @typedef {[number, number, number, number]} Box x1, y1, x2, y2 em pontos da imagem */
+/** @typedef {{ width: number, height: number }} Size */
+
+/** O tamanho do vídeo que sai. @param {boolean | undefined} wide @returns {Size} */
+export const swapSize = wide => ({ width: SIZES[wide ? 'wide' : 'tall'][0], height: SIZES[wide ? 'wide' : 'tall'][1] })
+
+const sized = (/** @type {[string, number]} */ input, /** @type {number} */ width, /** @type {number} */ height, method = 'area') => ({
+  class_type: 'ResizeImageMaskNode',
+  inputs: { input, resize_type: 'scale dimensions', 'resize_type.width': width, 'resize_type.height': height, 'resize_type.crop': 'center', scale_method: method },
+})
+
+/**
+ * Onde está a pessoa no começo do vídeo (a mesma que vai mudar) e na foto: duas máscaras, nos nós "who" e "photo".
+ * @param {{ image: string, video: string, wide?: boolean, rate: number }} p @returns {Prompt}
+ */
+export function boxesPrompt({ image, video, wide, rate }) {
+  const { width, height } = swapSize(wide)
+  return {
+    video: { class_type: 'LoadVideo', inputs: { file: video } },
+    trecho: { class_type: 'Video Slice', inputs: { video: ['video', 0], start_time: 0, duration: 1.5 / rate, strict_duration: false } },
+    abertos: { class_type: 'GetVideoComponents', inputs: { video: ['trecho', 0] } },
+    primeiro: { class_type: 'ImageFromBatch', inputs: { image: ['abertos', 0], batch_index: 0, length: 1 } },
+    quadro: sized(['primeiro', 0], width, height),
+    model: { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: PICK_MODEL.name } },
+    what: { class_type: 'CLIPTextEncode', inputs: { clip: ['model', 1], text: WHO } },
+    find: { class_type: 'SAM3_VideoTrack', inputs: { images: ['quadro', 0], model: ['model', 0], conditioning: ['what', 0], detection_threshold: 0.5, max_objects: 4, detect_interval: 1 } },
+    main: { class_type: 'SCAIL2ColoredMask', inputs: { driving_track_data: ['find', 0], ...MAIN, replacement_mode: false } },
+    who: { class_type: 'PreviewImage', inputs: { images: ['main', 0] } },
+    in: { class_type: 'LoadImage', inputs: { image } },
+    cutter: { class_type: 'LoadBackgroundRemovalModel', inputs: { bg_removal_name: 'birefnet.safetensors' } },
+    subject: { class_type: 'RemoveBackground', inputs: { bg_removal_model: ['cutter', 0], image: ['in', 0], resolution: 1024 } },
+    gray: { class_type: 'MaskToImage', inputs: { mask: ['subject', 0] } },
+    photo: { class_type: 'PreviewImage', inputs: { images: ['gray', 0] } },
+  }
+}
+
+/** A caixa do que está aceso numa máscara (4 bytes por ponto), ou null. @param {{ data: Uint8Array | Buffer } & Size} mask @returns {Box | null} */
+export function maskBox({ data, width, height }) {
+  let [x1, y1, x2, y2] = [width, height, 0, 0]
+  for (let y = 0, at = 0; y < height; y++)
+    for (let x = 0; x < width; x++, at += 4)
+      if (data[at] > 127 || data[at + 1] > 127 || data[at + 2] > 127) {
+        if (x < x1) x1 = x
+        if (x >= x2) x2 = x + 1
+        if (y < y1) y1 = y
+        y2 = y + 1
+      }
+  return x2 > x1 ? [x1, y1, x2, y2] : null
+}
+
+/** A pessoa passa da borda de baixo: a altura dela diz quanto do corpo aparece, não o tamanho. @param {Box} box @param {Size} size */
+export const isCropped = (box, { height }) => box[3] >= height * 0.99
+
+/**
+ * Uma caixa do quadro do vídeo levada ao tamanho que sai, com o mesmo corte no centro. @param {Box} box @param {Size} film @param {Size} size @returns {Box}
+ */
+export function onScreen([x1, y1, x2, y2], film, size) {
+  const k = Math.max(size.width / film.width, size.height / film.height)
+  const [dx, dy] = [(film.width * k - size.width) / 2, (film.height * k - size.height) / 2]
+  return [x1 * k - dx, y1 * k - dy, x2 * k - dx, y2 * k - dy]
+}
+
+/**
+ * O pedaço da foto que entra e onde ele fica, num quadro com o dobro do tamanho do vídeo. from e to: a mesma parte do corpo na foto e no
+ * vídeo; feet: alinha embaixo (corpo inteiro), senão em cima (cabeça). Sem as caixas, ou com uma conta absurda, a foto entra inteira.
+ * @param {Size} photo @param {Size} size @param {{ from: Box, to: Box, feet: boolean } | null} [match]
+ * @returns {{ crop: Size & { x: number, y: number }, x: number, y: number, width: number, height: number }}
+ */
+export function placePhoto(photo, size, match) {
+  const [wide, tall] = [size.width * 2, size.height * 2]
+  if (match) {
+    const { from, to, feet } = match
+    const k = (2 * (to[3] - to[1])) / (from[3] - from[1])
+    const x = to[0] + to[2] - (k * (from[0] + from[2])) / 2
+    const y = feet ? 2 * to[3] - k * from[3] : 2 * to[1] - k * from[1]
+    // Só o que cabe no quadro: o nó que cola não aceita posição negativa.
+    const [l, t, r, b] = [Math.max(0, x), Math.max(0, y), Math.min(wide, x + photo.width * k), Math.min(tall, y + photo.height * k)]
+    const cx = Math.floor((l - x) / k)
+    const cy = Math.floor((t - y) / k)
+    const crop = { x: cx, y: cy, width: Math.min(photo.width - cx, Math.round((r - l) / k)), height: Math.min(photo.height - cy, Math.round((b - t) / k)) }
+    if (k > 0.05 && k < 8 && r - l >= 32 && b - t >= 32 && crop.width > 0 && crop.height > 0) return { crop, x: Math.round(l), y: Math.round(t), width: Math.round(r - l), height: Math.round(b - t) }
+  }
+  const k = Math.min(wide / photo.width, tall / photo.height)
+  const [width, height] = [Math.max(1, Math.round(photo.width * k)), Math.max(1, Math.round(photo.height * k))]
+  return { crop: { x: 0, y: 0, ...photo }, x: Math.floor((wide - width) / 2), y: tall - height, width, height }
+}
 
 /** Quantos quadros saem de um vídeo com estes: 4k+1, em uma ou duas partes. @param {number} frames */
 export function swapLength(frames) {
@@ -58,8 +150,8 @@ export function readGuard(answer) {
 
 /**
  * @param {any} template o fluxo pronto @param {Record<string, any>} objectInfo
- * @param {{ image: string, photo: { width: number, height: number }, video: string, wide?: boolean, frames: number, rate: number, text: string, seed: number }} p
- *   image e video: na pasta de entrada; photo: o tamanho da foto; frames e rate: os quadros do vídeo e quantos por segundo;
+ * @param {{ image: string, photo: Size, match?: { from: Box, to: Box, feet: boolean } | null, video: string, wide?: boolean, frames: number, rate: number, text: string, seed: number }} p
+ *   image e video: na pasta de entrada; photo: o tamanho da foto; match: a mesma parte do corpo na foto e no vídeo (placePhoto); frames e rate: os quadros do vídeo e quantos por segundo;
  *   text: a cena já com a pessoa da foto, em inglês. O modelo segue o texto mais do que a foto.
  */
 export function swapPrompt(template, objectInfo, p) {
@@ -74,7 +166,7 @@ export function swapPrompt(template, objectInfo, p) {
     return found
   }
   const nodeOf = (/** @type {unknown} */ link) => prompt[/** @type {[string, number]} */ (link)[0]]
-  const [width, height] = SIZES[p.wide ? 'wide' : 'tall']
+  const { width, height } = swapSize(p.wide)
   const length = swapLength(p.frames)
 
   const parts = all('WanSCAILToVideo').sort(([, a], [, b]) => Number('previous_frames' in a.inputs) - Number('previous_frames' in b.inputs))
@@ -87,9 +179,8 @@ export function swapPrompt(template, objectInfo, p) {
   }
   for (const [, n] of all('SamplerCustom')) n.inputs.noise_seed = p.seed
   // Quem o motor procura na foto e no vídeo: o fluxo vem com o assunto do exemplo dele.
-  for (const [, n] of all('SAM3_VideoTrack')) nodeOf(n.inputs.conditioning).inputs.text = 'human'
-  // Só a maior pessoa em cena. O fluxo conta da esquerda para a direita: com alguém à esquerda dela, era esse alguém que mudava.
-  for (const [, n] of all('SCAIL2ColoredMask')) Object.assign(n.inputs, { sort_by: 'area', object_indices: '0' })
+  for (const [, n] of all('SAM3_VideoTrack')) nodeOf(n.inputs.conditioning).inputs.text = WHO
+  for (const [, n] of all('SCAIL2ColoredMask')) Object.assign(n.inputs, MAIN)
 
   // Só o trecho usado é aberto: o vídeo inteiro encheria a memória, e o som dele passaria do fim da imagem.
   const [videoId, video] = one('LoadVideo')
@@ -102,12 +193,8 @@ export function swapPrompt(template, objectInfo, p) {
   for (const n of Object.values(prompt)) for (const [name, v] of Object.entries(n.inputs)) if (Array.isArray(v) && v[0] === photoId) n.inputs[name] = ['posta', 0]
   // No dobro do tamanho do vídeo: o rosto chega ao modelo com mais detalhe.
   const [wide, tall] = [width * 2, height * 2]
-  const scale = Math.min(wide / p.photo.width, tall / p.photo.height)
-  const [w, h] = [Math.max(1, Math.round(p.photo.width * scale)), Math.max(1, Math.round(p.photo.height * scale))]
-  const sized = (/** @type {[string, number]} */ input, /** @type {number} */ w, /** @type {number} */ h, method = 'area') => ({
-    class_type: 'ResizeImageMaskNode',
-    inputs: { input, resize_type: 'scale dimensions', 'resize_type.width': w, 'resize_type.height': h, 'resize_type.crop': 'center', scale_method: method },
-  })
+  const { crop, x, y, width: w, height: h } = placePhoto(p.photo, { width, height }, p.match)
+  const grown = w > crop.width ? 'lanczos' : 'area'
   Object.assign(prompt, {
     abertos: { class_type: 'GetVideoComponents', inputs: { video: ['trecho', 0] } },
     primeiro: { class_type: 'ImageFromBatch', inputs: { image: ['abertos', 0], batch_index: 0, length: 1 } },
@@ -116,10 +203,12 @@ export function swapPrompt(template, objectInfo, p) {
     cena: sized(['miudo', 0], wide, tall, 'bicubic'),
     recortador: { class_type: 'LoadBackgroundRemovalModel', inputs: { bg_removal_name: 'birefnet.safetensors' } },
     recorte: { class_type: 'RemoveBackground', inputs: { bg_removal_model: ['recortador', 0], image: [photoId, 0], resolution: 1024 } },
-    pessoa: sized([photoId, 0], w, h),
-    contorno: sized(['recorte', 0], w, h),
+    pedaco: { class_type: 'ImageCrop', inputs: { image: [photoId, 0], ...crop } },
+    marcado: { class_type: 'CropMask', inputs: { mask: ['recorte', 0], ...crop } },
+    pessoa: sized(['pedaco', 0], w, h, grown),
+    contorno: sized(['marcado', 0], w, h, grown),
     borda: { class_type: 'GrowMask', inputs: { mask: ['contorno', 0], expand: -EDGE, tapered_corners: false } },
-    posta: { class_type: 'ImageCompositeMasked', inputs: { destination: ['cena', 0], source: ['pessoa', 0], x: Math.floor((wide - w) / 2), y: tall - h, resize_source: false, mask: ['borda', 0] } },
+    posta: { class_type: 'ImageCompositeMasked', inputs: { destination: ['cena', 0], source: ['pessoa', 0], x, y, resize_source: false, mask: ['borda', 0] } },
   })
 
   // O fluxo salva o vídeo de uma parte e o das duas juntas: fica o que tem a duração pedida.

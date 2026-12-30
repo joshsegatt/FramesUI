@@ -2554,5 +2554,6 @@
   "Someone in the photo or in the video may be under 18. Children are not changed in videos here.": "Alguien en la foto o en el vídeo puede ser menor de 18 años. Aquí no se cambia a menores en vídeos.",
   "The photo and the video could not be checked. Try others, with the people clearly visible.": "No se pudieron comprobar la foto y el vídeo. Prueba con otros en los que se vea bien a las personas.",
   "Checking who appears": "Comprobando quién aparece",
-  "A vision model looks at the photo and at the video": "Un modelo de visión mira la foto y el vídeo"
+  "A vision model looks at the photo and at the video": "Un modelo de visión mira la foto y el vídeo",
+  "No person was found at the start of this video.": "No se encontró ninguna persona al principio de este vídeo."
 }

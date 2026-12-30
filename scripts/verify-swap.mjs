@@ -1,12 +1,13 @@
 // Prova de trocar a pessoa de um vídeo (swap.mjs) no app real, sem placa: motor de mentira (fake-home.mjs). O fluxo abre no modo simples;
-// sem a autorização, sem um modelo que vê, com uma criança ou sem conseguir olhar, nada é gerado; com tudo certo, a foto vai recortada sobre
-// a cena, só o trecho usado é aberto e o resultado entra no Histórico; e o painel nos 8 idiomas na janela mínima. Uso: npm run verify:swap.
+// sem a autorização, sem um modelo que vê, com uma criança, sem conseguir olhar ou sem ninguém no vídeo, nada é gerado; com tudo certo, a
+// foto vai recortada sobre a cena, no tamanho de quem está no vídeo (pelo corpo ou, de perto, pela cabeça), só o trecho usado é aberto e o resultado entra no Histórico; e o painel nos 8 idiomas na janela mínima. Uso: npm run verify:swap.
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { EYES } from '../src/engine/agent.mjs'
+import { imageSize } from '../src/engine/batch.mjs'
 import { enginePaths } from '../src/engine/install.mjs'
 import { mp4Info } from '../src/engine/mp4.mjs'
-import { SWAP_TEMPLATE, swapLength } from '../src/engine/swap.mjs'
+import { SWAP_TEMPLATE, swapLength, swapSize } from '../src/engine/swap.mjs'
 import { LANGS } from '../src/i18n.mjs'
 import { launch, sleep } from './cdp.mjs'
 import { fakeHome } from './fake-home.mjs'
@@ -26,7 +27,7 @@ const sees = on => {
   writeFileSync(file, JSON.stringify(catalog))
 }
 /** O que ele diz de quem aparece na foto e, à parte, no vídeo. @param {string} say @param {string} [video] */
-const says = (say, video = say) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([{ has: 'Video Slice', say: video }, { has: 'You protect the people', say }]))
+const says = (say, video = say) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([{ has: 'You find the head', say: '{"head": [300, 100, 600, 500]}' }, { has: 'Video Slice', say: video }, { has: 'You protect the people', say }]))
 sees(true)
 const photo = path.join(home, 'quem.jpg')
 const clip = path.join(home, 'danca.mp4')
@@ -101,20 +102,47 @@ try {
   says('I am not sure')
   await stopped('sem conseguir olhar', /Não deu para conferir/)
   says('{"age": "31", "intimate": false}')
-  await js(`${go}.click()`)
-  for (let i = 0; i < 40 && !read()[0].graph; i++) await sleep(500)
-  const [entry] = read()
+  const film = /** @type {NonNullable<ReturnType<typeof mp4Info>>} */ (mp4Info(readFileSync(clip)))
+  const wide = film.width > film.height
+  const size = swapSize(wide)
+  const picture = /** @type {NonNullable<ReturnType<typeof imageSize>>} */ (imageSize(readFileSync(photo)))
+  /** Quem o motor de mentira acha: um retângulo branco, em partes da largura e da altura (vazio: ninguém). @param {string} node @param {{ width: number, height: number }} s @param {number[]} box */
+  const mask = async (node, s, box) => {
+    const [x1, y1, x2, y2] = box
+    const url = await js(`(() => { const c = document.createElement('canvas'); c.width = ${s.width}; c.height = ${s.height}; const g = c.getContext('2d'); g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; g.fillRect(${x1} * c.width, ${y1} * c.height, ${x2 - x1} * c.width, ${y2 - y1} * c.height); return c.toDataURL() })()`)
+    writeFileSync(path.join(engine, `preview-${node}.png`), Buffer.from(url.split(',')[1], 'base64'))
+  }
+  await mask('photo', picture, [0.25, 0.1, 0.75, 0.9])
+  await mask('who', size, [0, 0, 0, 0])
+  await stopped('sem ninguém no vídeo', /Nenhuma pessoa foi encontrada no começo/)
+  await mask('who', size, [0.4, 0.4, 0.6, 0.8])
+  const generate = async () => {
+    const had = read().length
+    await js(`${go}.click()`)
+    for (let i = 0; i < 40 && read().length === had; i++) await sleep(500)
+    return read()[0]
+  }
+  const entry = await generate()
   fail(entry.graph, `Nada foi gerado: ${await js(`[...document.querySelectorAll('[role=alert]')].map(e => e.innerText).join(' | ')`)}`)
   const nodes = /** @type {any[]} */ (Object.values(entry.graph ?? {}))
   const one = (/** @type {string} */ type) => nodes.find(n => n.class_type === type)?.inputs
-  const film = /** @type {NonNullable<ReturnType<typeof mp4Info>>} */ (mp4Info(readFileSync(clip)))
-  const wide = film.width > film.height
   const length = swapLength(film.frames)
   fail(nodes.filter(n => n.class_type === 'WanSCAILToVideo').length === (length > 81 ? 2 : 1), 'Partes a mais ou a menos.')
   fail(entry.kind === 'video' && [entry.width, entry.height].join() === (wide ? '896,512' : '512,896') && Math.abs(entry.duration - length / (film.frames / film.picture)) < 0.1, `No Histórico: ${JSON.stringify({ ...entry, graph: 0 })}`)
   fail(/^frames_app/.test(one('LoadImage')?.image) && /^frames_video/.test(one('LoadVideo')?.file) && one('Video Slice') && one('RemoveBackground') && one('ImageCompositeMasked'), 'A foto recortada ou o vídeo não foram no pedido.')
   fail(nodes.some(n => n.class_type === 'CLIPTextEncode' && /bald man/.test(n.inputs.text)), 'O texto da pessoa não foi no pedido.')
+  // Corpo inteiro: 80% da altura da foto viram 40% da altura do vídeo, com os pés no mesmo lugar.
+  const put = one('ImageCompositeMasked')
+  fail(Math.abs(entry.graph[put.source[0]].inputs['resize_type.height'] - size.height) <= 2 && Math.abs(put.y + size.height * 0.9 - 1.6 * size.height) <= 3, `A pessoa ficou fora do lugar: ${JSON.stringify(put)}`)
   await app.shot('264-troca-pronto')
+  // De perto, a pessoa passa da borda de baixo: a conta é pela cabeça, a mesma nos dois, e a posição nunca é negativa.
+  await mask('who', size, [0.2, 0, 0.8, 1])
+  const close = await generate()
+  const face = Object.values(close.graph).find((/** @type {any} */ n) => n.class_type === 'ImageCompositeMasked').inputs
+  const scaled = close.graph[face.source[0]].inputs
+  const crop = close.graph[scaled.input[0]].inputs
+  const k = (0.4 * film.height * Math.max(size.width / film.width, size.height / film.height) * 2) / (0.4 * picture.height)
+  fail(close.file !== entry.file && face.x >= 0 && face.y >= 0 && Math.abs(scaled['resize_type.height'] / crop.height - k) < 0.02, `De perto: ${JSON.stringify({ face, scaled, crop, k })}`)
 
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
   for (const lang of Object.keys(LANGS)) {

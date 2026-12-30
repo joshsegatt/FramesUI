@@ -2505,5 +2505,6 @@
   "Someone in the photo or in the video may be under 18. Children are not changed in videos here.": "写真または動画に18歳未満かもしれない人がいます。未成年の入れ替えはできません。",
   "The photo and the video could not be checked. Try others, with the people clearly visible.": "写真と動画を確認できませんでした。人物がはっきり写っている別のものをお試しください。",
   "Checking who appears": "写っている人を確認中",
-  "A vision model looks at the photo and at the video": "画像を見るモデルが写真と動画を確認します"
+  "A vision model looks at the photo and at the video": "画像を見るモデルが写真と動画を確認します",
+  "No person was found at the start of this video.": "この動画の最初に人物が見つかりませんでした。"
 }

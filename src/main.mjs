@@ -43,7 +43,9 @@ import { motionPrompt } from './engine/motion.mjs'
 import { imageSize } from './engine/batch.mjs'
 import { unsafeScene } from './engine/carousel.mjs'
 import { CUTOUT_TEMPLATE } from './engine/cutout.mjs'
-import { GUARD_PROMPT, guardSystem, readGuard, SWAP_TEMPLATE, swapLength, swapPrompt } from './engine/swap.mjs'
+import { withFramesCrop } from './engine/framesnodes.mjs'
+import { HEAD_PROMPT, headBox, headSystem } from './engine/person.mjs'
+import { boxesPrompt, GUARD_PROMPT, guardSystem, isCropped, maskBox, onScreen, readGuard, SWAP_TEMPLATE, swapLength, swapPrompt, swapSize } from './engine/swap.mjs'
 import { anyObject, bool, bytes, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { addGuide, canGuide, CONTROL_KINDS, CONTROL_STRENGTH, CONTROL_TEMPLATES, controlFiles, controlOf, controlSize, MIN_STRENGTH, READER_FILES } from './engine/control.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
@@ -1689,9 +1691,9 @@ action('frames:app-spec', { name: 'app.spec', description: 'The simple controls 
  * Uma pessoa numa cena de vídeo: a da foto com o movimento dele (motion.mjs), ou no lugar de quem está nele (swap.mjs). O vídeo diz se a
  * cena é em pé ou deitada, e o ritmo.
  * @param {'motion' | 'swap'} way @param {any} template @param {Record<string, string>} images @param {string} text @param {unknown} given a seed pedida
- * @param {CreateJob['see']} see
+ * @param {Pick<CreateJob, 'see' | 'run'>} job
  */
-async function personInVideo(way, template, images, text, given, see) {
+async function personInVideo(way, template, images, text, given, { see, run }) {
   const at = (/** @type {string} */ kind) => images[Object.keys(images).find(id => id.startsWith(kind)) ?? '']
   const film = mp4Info(readFileSync(path.join(inputDir, at('video:'))))
   if (!film?.frames || !film.picture) throw new Error(tr('This video does not say how long it is. Convert it to a regular MP4 first.'))
@@ -1701,8 +1703,33 @@ async function personInVideo(way, template, images, text, given, see) {
   if (way === 'swap') await guardPeople(asked, swapLength(film.frames), see)
   const photo = way === 'swap' ? imageSize(readFileSync(path.join(inputDir, asked.image))) : null
   if (way === 'swap' && !photo) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
-  const { prompt, width, height, seconds } = photo ? swapPrompt(template, await knownNodes(), { ...asked, photo }) : motionPrompt(template, await knownNodes(), asked)
+  const { prompt, width, height, seconds } = photo
+    ? swapPrompt(template, await knownNodes(), { ...asked, photo, match: await samePart(asked, photo, film, { see, run }) })
+    : motionPrompt(template, await knownNodes(), asked)
+  if (photo) withFramesCrop(prompt, await framesNodesNow())
   return { prompt, seed, size: /** @type {[number, number]} */ ([width, height]), seconds: Math.round(seconds * 10) / 10 }
+}
+
+/**
+ * A mesma parte do corpo na foto e no começo do vídeo: o corpo, quando os dois mostram os pés; a cabeça, quando um deles é de perto.
+ * @param {{ image: string, video: string, wide: boolean, rate: number }} asked @param {{ width: number, height: number }} photo
+ * @param {{ width: number, height: number }} film @param {Pick<CreateJob, 'see' | 'run'>} job
+ */
+async function samePart(asked, photo, film, { see, run }) {
+  const { outputs } = await run(boxesPrompt(asked))
+  const box = (/** @type {string} */ node) => {
+    const mask = outputs.find(o => o.node === node)
+    return mask ? maskBox(pixelsOf(mask.bytes)) : null
+  }
+  const [to, from] = [box('who'), box('photo')]
+  if (!to) throw new Error(tr('No person was found at the start of this video.'))
+  if (!from) throw new Error(tr('No person was found in this photo.'))
+  const size = swapSize(asked.wide)
+  if (!isCropped(to, size) && !isCropped(from, photo)) return { from, to, feet: true }
+  const folder = /** @type {const} */ ('input')
+  const inPhoto = headBox(await see(headSystem, HEAD_PROMPT, [{ file: asked.image, folder, mp: 1 }], 80, { before: true }), photo)
+  const inFilm = inPhoto && headBox(await see(headSystem, HEAD_PROMPT, [{ file: asked.video, folder, mp: 1, frame: 0, lasts: 1.5 / asked.rate }], 80, { before: true }), film)
+  return inPhoto && inFilm ? { from: inPhoto, to: onScreen(inFilm, film, size), feet: false } : { from, to, feet: true }
 }
 
 /**
@@ -1778,7 +1805,7 @@ createAction(
   const sent = await english(text, t.name)
   const negative = String(input?.negative ?? '').slice(0, 5000)
   const styled = withStyle(input)
-  const { prompt, seed, size, seconds: duration } = spec.people ? await personInVideo(spec.people, readTemplate(t.name), images, styled(sent), input?.seed, see) : appPrompt(spec, {
+  const { prompt, seed, size, seconds: duration } = spec.people ? await personInVideo(spec.people, readTemplate(t.name), images, styled(sent), input?.seed, { see, run }) : appPrompt(spec, {
     text: styled(sent),
     // A lista que veio com o fluxo foi ajustada para o modelo: vai como está.
     negative: spec.controls.some(c => c.kind === 'negative' && c.value === negative) ? negative : await english(negative, t.name, { foreign: sent !== text }),

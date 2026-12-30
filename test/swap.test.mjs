@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { appSpec } from '../src/engine/app.mjs'
-import { readGuard, SWAP_FRAMES, SWAP_TEMPLATE, swapLength, swapPrompt } from '../src/engine/swap.mjs'
+import { headBox } from '../src/engine/person.mjs'
+import { boxesPrompt, isCropped, maskBox, onScreen, placePhoto, readGuard, SWAP_FRAMES, SWAP_TEMPLATE, swapLength, swapPrompt } from '../src/engine/swap.mjs'
 
 const read = (/** @type {string} */ f) => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8'))
 const build = (/** @type {any} */ p) => swapPrompt(read(`comfy/${SWAP_TEMPLATE}.json`), read('catalog.json'), { image: 'foto.png', photo: { width: 768, height: 1344 }, video: 'cena.mp4', wide: true, frames: 60, rate: 24, text: 'a bald man in a studio', seed: 5, ...p })
@@ -50,6 +51,46 @@ test('trocar a pessoa: a foto entra inteira e recortada sobre a cena desfocada, 
     assert.ok(sees.every(link => prompt[link[0]].class_type === 'ImageCompositeMasked'))
     assert.ok(only(prompt, 'RemoveBackground').every(i => prompt[i.image[0]].class_type === 'LoadImage'))
   }
+})
+
+// As caixas e as posições medidas na placa, com vídeos de verdade.
+test('trocar a pessoa: ela entra no tamanho e no lugar de quem está no vídeo', () => {
+  const tall = { width: 512, height: 896 }
+  const wide = { width: 896, height: 512 }
+  const near = (/** @type {number[]} */ got, /** @type {number[]} */ want, by = 3) => assert.ok(got.every((v, i) => Math.abs(v - want[i]) <= by), `${got} no lugar de ${want}`)
+  // Corpo inteiro: a foto sai do quadro embaixo, e o que sobra é cortado antes.
+  const body = placePhoto({ width: 768, height: 1344 }, tall, { from: [212, 61, 596, 1317], to: [195, 316, 354, 874], feet: true })
+  near([body.x, body.y, body.width, body.height], [190, 578, 682, 1194])
+  near([body.crop.x, body.crop.y, body.crop.width, body.crop.height], [0, 0, 768, 1344])
+  // De perto, pela cabeça: a foto passa do quadro em cima e embaixo, e a posição nunca é negativa.
+  const face = placePhoto({ width: 896, height: 1152 }, wide, { from: [247, 138, 677, 714], to: [294, 0, 673, 448], feet: false })
+  near([face.x, face.y, face.width, face.height], [248, 0, 1394, 1024])
+  near([face.crop.x, face.crop.y, face.crop.width, face.crop.height], [0, 138, 896, 658])
+  // À esquerda do quadro, o corte tira a parte de fora.
+  const left = placePhoto({ width: 1000, height: 1000 }, wide, { from: [400, 100, 600, 900], to: [0, 50, 100, 450], feet: true })
+  assert.deepEqual([left.x, left.crop.x > 0], [0, true])
+  // Uma caixa sem sentido não some com a pessoa: a foto entra inteira.
+  assert.deepEqual(placePhoto({ width: 768, height: 1344 }, wide, { from: [0, 0, 5, 5], to: [0, 0, 800, 500], feet: true }), placePhoto({ width: 768, height: 1344 }, wide))
+  const { prompt } = build({ photo: { width: 896, height: 1152 }, match: { from: [247, 138, 677, 714], to: [294, 0, 673, 448], feet: false } })
+  const [put] = only(prompt, 'ImageCompositeMasked')
+  assert.ok(whole(prompt) && put.x >= 0 && put.y >= 0)
+  const { image: _, ...cut } = only(prompt, 'ImageCrop')[0]
+  const { mask: __, ...marked } = only(prompt, 'CropMask')[0]
+  assert.deepEqual(cut, marked, 'a foto e o recorte dela são cortados no mesmo lugar')
+})
+
+test('trocar a pessoa: achar a pessoa na máscara, na borda e no quadro cortado no centro', () => {
+  const data = new Uint8Array(6 * 4 * 4)
+  for (const [x, y] of [[2, 1], [3, 2]]) data[(y * 6 + x) * 4] = 255
+  assert.deepEqual(maskBox({ data, width: 6, height: 4 }), [2, 1, 4, 3])
+  assert.equal(maskBox({ data: new Uint8Array(96), width: 6, height: 4 }), null)
+  assert.ok(isCropped([0, 0, 10, 512], { width: 896, height: 512 }) && !isCropped([0, 0, 10, 480], { width: 896, height: 512 }))
+  // 1920x1080 vira 910x512, e o corte tira 7 de cada lado.
+  assert.deepEqual(onScreen([960, 540, 1920, 1080], { width: 1920, height: 1080 }, { width: 896, height: 512 }).map(Math.round), [448, 256, 903, 512])
+  assert.deepEqual(headBox('{"head": [250, 100, 750, 600]}', { width: 1000, height: 1000 }), [250, 100, 750, 600])
+  assert.equal(headBox('nada', { width: 1000, height: 1000 }), null)
+  const g = boxesPrompt({ image: 'a.png', video: 'b.mp4', wide: true, rate: 24 })
+  assert.ok(whole(g) && g.who.class_type === 'PreviewImage' && g.photo.class_type === 'PreviewImage')
 })
 
 test('trocar a pessoa abre no modo simples e pede a autorização de quem aparece', () => {

@@ -2652,5 +2652,6 @@
   "Someone in the photo or in the video may be under 18. Children are not changed in videos here.": "Кто-то на фото или в видео может быть младше 18 лет. Несовершеннолетних здесь в видео не заменяют.",
   "The photo and the video could not be checked. Try others, with the people clearly visible.": "Не удалось проверить фото и видео. Попробуйте другие, где люди хорошо видны.",
   "Checking who appears": "Проверка, кто в кадре",
-  "A vision model looks at the photo and at the video": "Модель зрения смотрит фото и видео"
+  "A vision model looks at the photo and at the video": "Модель зрения смотрит фото и видео",
+  "No person was found at the start of this video.": "В начале этого видео не найдено ни одного человека."
 }
