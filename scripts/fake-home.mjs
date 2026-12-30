@@ -1,9 +1,10 @@
 // Pasta de dados de mentira, na pasta temporária do sistema: o motor é o fake-engine.cjs rodando no Node desta máquina, com os fluxos
 // de test/fixtures/comfy no lugar dos que vêm com o motor, modelos vazios e um Histórico de 40 imagens. Nada é baixado.
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { EDIT_ENCODER_TEMPLATE, EDIT_ENCODERS, EDIT_TEMPLATE, KLEIN_MODEL, KLEIN_VAE } from '../src/engine/edit.mjs'
+import { CARD_FILES } from '../src/engine/image.mjs'
 import { enginePaths, ENGINES } from '../src/engine/install.mjs'
 import { templateModels } from '../src/engine/templates.mjs'
 
@@ -49,6 +50,14 @@ export function fakeHome() {
   })
   writeFileSync(path.join(data, 'frames-history.json'), JSON.stringify(history))
   return { home, data, clean: () => rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }) }
+}
+
+/**
+ * Os modelos de um PC que instalou hoje: do que o app baixa em outra versão para toda placa, só a versão baixada. Quem veio de uma versão
+ * antiga tem as duas, e aí um lugar que só procura a do fluxo passa sem ninguém ver. @param {string} data
+ */
+export function freshModels(data) {
+  for (const [name, v] of Object.entries(CARD_FILES)) if (v.card === 'any') renameSync(path.join(data, 'models', v.folder, name), path.join(data, 'models', v.folder, v.file))
 }
 
 /** O FLUX.2 Klein de mentira, que desenha os filmes: os dois fluxos de que o app tira os arquivos, e os arquivos vazios. @param {string} home */

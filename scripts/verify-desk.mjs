@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { enginePaths } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
 import { launch, sleep } from './cdp.mjs'
-import { fakeHome } from './fake-home.mjs'
+import { fakeHome, freshModels } from './fake-home.mjs'
 import { SCAN, SETTLE } from './overlap.mjs'
 
 /** @param {unknown} ok @param {string} text */
@@ -16,6 +16,7 @@ const fail = (ok, text) => {
   if (!ok) throw new Error(text)
 }
 const { home, data, clean } = fakeHome()
+freshModels(data)
 const { engine } = enginePaths(home, 'frames')
 const json = (/** @type {string} */ f) => JSON.parse(readFileSync(f, 'utf8'))
 const catalogFile = path.join(engine, 'catalog.json')

@@ -69,7 +69,7 @@ export function videoHost({ inputDir, outputDir, getEngine, boot, loadTemplates,
     const t = (await loadTemplates()).find(x => x.name === VIDEO_TEMPLATE)
     if (!t) throw new Error(tr('The video workflow did not come with the installed engine.'))
     const have = await installed(t.models.map(m => m.directory))
-    if (t.models.some(m => !have.get(m.directory)?.has(m.name))) throw new Error(tr('Download the video model first (Wan 2.2 5B).'))
+    if (t.models.some(m => !isThere(have, m, t.name))) throw new Error(tr('Download the video model first (Wan 2.2 5B).'))
     const prompt = String(input?.prompt ?? '').trim().slice(0, 5000)
     if (!prompt) throw new Error(tr('Write what you want to see in the video.'))
     const loras = await readyLoras(input)
