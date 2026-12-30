@@ -94,6 +94,12 @@ test('a mesma entrada num campo e numa conta: a conta recebe o número, o de den
   const { nodes, edges } = flatten(flow)
   const back = importFlow(json(toFramesFile('x', nodes, edges)), catalog)
   assert.equal(toPrompt(back.nodes, back.edges, catalog).prompt['1:11'].inputs['values.b'], 33)
+  // No arquivo do ComfyUI ela não tem campo: o número vai num nó de valor ligado à porta.
+  const comfy = importFlow(json(toWorkflow(nodes, edges, [], catalog)), catalog)
+  const { prompt, errors } = toPrompt(comfy.nodes, comfy.edges, catalog)
+  assert.deepEqual(errors, {})
+  const sum = Object.values(prompt).find(n => n.class_type === 'ComfyMathExpression')
+  for (const port of ['values.a', 'values.b']) assert.deepEqual(prompt[sum.inputs[port][0]], { class_type: 'PrimitiveInt', inputs: { value: 33 } })
 })
 
 test('subgrafo pulado passa a entrada adiante, e silenciado não roda', () => {

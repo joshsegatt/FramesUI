@@ -309,7 +309,7 @@ export function runnable(nodes, edges, catalog) {
 }
 
 /** Um valor escrito serve numa porta que só tem ligação? O motor aceita o número no lugar dela. @param {string} type @param {unknown} value */
-const takes = (type, value) => {
+export const takes = (type, value) => {
   const kinds = { number: ['INT', 'FLOAT', '*'], boolean: ['BOOLEAN', '*'], string: ['STRING', '*'] }[/** @type {string} */ (typeof value)]
   return !!kinds && type.split(',').some(t => kinds.includes(t))
 }
