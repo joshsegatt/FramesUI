@@ -70,10 +70,12 @@ try {
   }
   /** @type {any} */
   const report = { route: [], changes: [], memory: [] }
+  // As medidas do roteiro usam quem escreve roteiros, que pode nem estar entre os que planejam.
+  const scripts = process.argv.includes('--changes') || process.argv.includes('--memory')
   // Os dois que planejam de fato: o da placa grande e o da pequena.
-  const brains = find(BRAINS).filter(b => (wanted ? b.file === wanted : true)).slice(0, wanted ? 1 : 2)
-  if (!brains.length) throw new Error('No local text model to evaluate.')
-  for (const brain of process.argv.includes('--changes') || process.argv.includes('--memory') ? [] : brains) {
+  const brains = scripts ? [] : find(BRAINS).filter(b => (wanted ? b.file === wanted : true)).slice(0, wanted ? 1 : 2)
+  if (!scripts && !brains.length) throw new Error('No local text model to evaluate.')
+  for (const brain of brains) {
     let [right, wrong, missed, read, asked, foreign] = [0, 0, 0, 0, 0, 0]
     const times = []
     const films = cases.filter((/** @type {any} */ c) => c.film)
@@ -117,7 +119,7 @@ try {
     console.log(`${brain.file}: ${right}/${cases.length} on the right path (${Math.round(rate * 100)}%), ${wrong} ordinary requests taken as films, ${missed} films missed; ${read}/${films.length} read right; ${asked} asked, ${foreign} in the wrong language; ${times[times.length >> 1]} ms`)
     if (rate < ROUTE_GOAL || wrong > MAX_WRONG || reads < READ_GOAL) failed = true
   }
-  if (process.argv.includes('--changes') || process.argv.includes('--memory')) {
+  if (scripts) {
     const writer = find(brainsFor('director')).find(b => !wanted || b.file === wanted)
     if (!writer) throw new Error('No local text model writes scripts.')
     const write = async (/** @type {string} */ idea, /** @type {string} */ lang) => {
