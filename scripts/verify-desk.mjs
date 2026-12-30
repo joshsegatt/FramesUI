@@ -105,6 +105,23 @@ try {
   await open('pt-BR')
   await desk('cinema')
   await pick(0)
+  // O plano grande no centro, com a linha do tempo à vista embaixo, deitado e em pé; as etapas e o próximo passo ficam ao rolar.
+  const box = (/** @type {string} */ q) => js(`(r => ({ top: r.top, bottom: r.bottom, width: r.width, left: r.left }))(document.querySelector('${q}').getBoundingClientRect())`)
+  for (const [width, height, format] of /** @type {const} */ ([[1120, 700, '16:9'], [1440, 900, '9:16'], [1440, 900, '16:9']])) {
+    await app.cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await js(`document.querySelector('.desk-page').dataset.format = '${format}'; document.querySelector('main.work').scrollTop = 0`)
+    await sleep(400)
+    const [player, line, panel] = [await box('.desk-preview'), await box('.desk-time'), await box('.desk-panel')]
+    fail(player.width > panel.width * 1.7 && player.left < panel.left && line.bottom <= height, `${width} ${format}: ${JSON.stringify({ player, line, panel })}`)
+    await app.shot(`219-mesa-${width}-${format.replace(':', 'x')}`)
+  }
+  await js(`document.querySelector('main.work').scrollTop = 300`)
+  await sleep(300)
+  const bar = await box('.desk-next')
+  fail(bar.top > 50 && bar.top < 90, `O próximo passo sumiu ao rolar: ${JSON.stringify(bar)}`)
+  await js(`document.querySelector('main.work').scrollTop = 0`)
+  await app.cdp('Emulation.clearDeviceMetricsOverride')
+  await sleep(300)
   fail(!(await js(`!!document.querySelector('.desk-trim .btn')`)), 'O plano inteiro não tem o que desfazer.')
   fail(await js(`(e => e.value === e.max)(document.querySelectorAll('.desk-trim-bar input')[1])`), 'Inteiro, a ponta do fim não está no fim.')
   await drag(1, 1.5)

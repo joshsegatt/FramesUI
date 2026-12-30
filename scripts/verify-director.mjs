@@ -138,7 +138,7 @@ try {
       const n = Number(await js(`document.querySelectorAll('.desk-shots > li').length`))
       fail(await js(`document.querySelectorAll('.desk-steps li').length === 4 && document.querySelectorAll('.desk-steps li[data-state=done]').length === 4`), 'As 4 etapas deveriam estar feitas.')
       fail(await js(`document.querySelectorAll('.desk-link').length === ${n - 1} && document.querySelector('.desk-link').dataset.after === 'continue'`), 'Os planos deveriam estar ligados, o primeiro continuando.')
-      fail(await js(`document.querySelectorAll('.desk-time li').length === ${n} && !!document.querySelector('.desk-panel video.director-film')`), 'A linha do tempo e o filme no painel deveriam aparecer.')
+      fail(await js(`document.querySelectorAll('.desk-time li').length === ${n} && !!document.querySelector('.desk-stage video.director-film')`), 'A linha do tempo e o filme no painel deveriam aparecer.')
       // Os cartões dos planos tocam sozinhos (sem mouse em cima).
       await waitFor('cartões dos planos tocando', `[...document.querySelectorAll('.desk-card video')].length > 0 && [...document.querySelectorAll('.desk-card video')].every(v => !v.paused)`, 15)
       // A estreia: o filme em tela grande com o título, tocando; fecha no botão.

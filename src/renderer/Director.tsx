@@ -637,6 +637,9 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           <h1>{plan.title}</h1>
           <p>{plan.logline}</p>
         </div>
+      </header>
+      {/* As etapas e o próximo passo não somem quando a página rola. */}
+      <div className="desk-bar">
         <ol className="desk-steps" aria-label={tr('Steps')}>
           {STEPS.map((s, k) => {
             const done = k < step || (k === 3 && filmDone)
@@ -660,7 +663,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
             </button>
           )}
         </div>
-      </header>
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -669,6 +672,58 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
 
       <div className="desk" ref={loops}>
         <div className="desk-main">
+          {/* O escolhido, grande: o filme pronto, um plano ou a folha de um personagem. As escolhas dele ficam no painel. */}
+          <div className="desk-stage">
+            {shot ? (
+              src(doc.clips[shot.i]) ? (
+                <ShotTrim
+                  key={doc.clips[shot.i]}
+                  src={src(doc.clips[shot.i])!}
+                  poster={src(doc.frames[shot.i]) ?? undefined}
+                  label={tr('Shot {0}', num(shot.i + 1))}
+                  trim={trimOf(doc, shot.i)}
+                  onTrim={t => change(x => withTrim(x, shot.i, t))}
+                  joined={shot.s.after === 'continue' || continues(plan, shot.i)}
+                  follows={kind === 'clip'}
+                  disabled={busy}
+                />
+              ) : (
+                <div className="desk-preview" data-empty={!src(doc.frames[shot.i]) || undefined}>{media(shot.i)}</div>
+              )
+            ) : member ? (
+              <div className="desk-preview desk-sheet" aria-busy={doing(member.id)} data-empty={!src(doc.sheets[member.id]) || undefined}>
+                {src(doc.sheets[member.id]) ? <img src={src(doc.sheets[member.id])!} alt={member.name} /> : <span className="desk-empty">{doing(member.id) ? tr('Making…') : tr('No picture yet')}</span>}
+              </div>
+            ) : (
+              <div className="desk-preview" data-empty={!filmDone || undefined}>
+                {filmDone ? <video src={src(doc.film)!} controls playsInline className="director-film" aria-label={plan.title} /> : <span className="desk-empty">{step === 3 ? tr('All shots are filmed: assemble the film.') : tr('The film appears here when the shots are assembled.')}</span>}
+              </div>
+            )}
+          </div>
+
+          <div className="desk-time" aria-label={tr('Timeline')}>
+            <ol>
+              {plan.shots.map((_, i) => (
+                <li key={i} style={{ flexGrow: shotLength(doc, i) }} data-join={continues(plan, i) || undefined}>
+                  <button
+                    aria-pressed={shot?.i === i}
+                    onClick={() => setPick({ kind: 'shot', i })}
+                    aria-label={`${tr('Shot {0}', num(i + 1))} · ${secs(shotLength(doc, i))}`}
+                    style={src(doc.frames[i]) ? { backgroundImage: `url("${src(doc.frames[i])}")` } : undefined}
+                  >
+                    <span>
+                      {num(i + 1)} · {secs(shotLength(doc, i))}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <button className="desk-total" aria-pressed={pick.kind === 'film'} onClick={() => setPick({ kind: 'film' })} title={tr('The film')}>
+              <FilmSlateIcon size={15} />
+              {trn(plan.shots.length, '{0} shot', '{0} shots')} · {secs(filmLength(doc))}
+            </button>
+          </div>
+
           <ul className="desk-cast" aria-label={tr('Cast and places')}>
             {members.map(m => (
               <li key={m.id}>
@@ -747,49 +802,11 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
             </ol>
             <p className="desk-hint">{tr('Drag a shot to change the order. The line between two shots cuts or continues.')}</p>
           </div>
-
-          <div className="desk-time" aria-label={tr('Timeline')}>
-            <ol>
-              {plan.shots.map((_, i) => (
-                <li key={i} style={{ flexGrow: shotLength(doc, i) }} data-join={continues(plan, i) || undefined}>
-                  <button
-                    aria-pressed={shot?.i === i}
-                    onClick={() => setPick({ kind: 'shot', i })}
-                    aria-label={`${tr('Shot {0}', num(i + 1))} · ${secs(shotLength(doc, i))}`}
-                    style={src(doc.frames[i]) ? { backgroundImage: `url("${src(doc.frames[i])}")` } : undefined}
-                  >
-                    <span>
-                      {num(i + 1)} · {secs(shotLength(doc, i))}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-            <button className="desk-total" aria-pressed={pick.kind === 'film'} onClick={() => setPick({ kind: 'film' })} title={tr('The film')}>
-              <FilmSlateIcon size={15} />
-              {trn(plan.shots.length, '{0} shot', '{0} shots')} · {secs(filmLength(doc))}
-            </button>
-          </div>
         </div>
 
         <aside className="desk-panel" aria-label={tr('Details')}>
           {shot ? (
             <>
-              {src(doc.clips[shot.i]) ? (
-                <ShotTrim
-                  key={doc.clips[shot.i]}
-                  src={src(doc.clips[shot.i])!}
-                  poster={src(doc.frames[shot.i]) ?? undefined}
-                  label={tr('Shot {0}', num(shot.i + 1))}
-                  trim={trimOf(doc, shot.i)}
-                  onTrim={t => change(x => withTrim(x, shot.i, t))}
-                  joined={shot.s.after === 'continue' || continues(plan, shot.i)}
-                  follows={kind === 'clip'}
-                  disabled={busy}
-                />
-              ) : (
-                <div className="desk-preview">{media(shot.i)}</div>
-              )}
               <div className="desk-panel-head">
                 <h2>{tr('Shot {0}', num(shot.i + 1))}</h2>
                 <div className="desk-tools">
@@ -1036,9 +1053,6 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
             </>
           ) : member ? (
             <>
-              <div className="desk-preview desk-sheet" aria-busy={doing(member.id)}>
-                {src(doc.sheets[member.id]) ? <img src={src(doc.sheets[member.id])!} alt={member.name} /> : <span className="desk-empty">{doing(member.id) ? tr('Making…') : tr('No picture yet')}</span>}
-              </div>
               <div className="desk-panel-head">
                 <h2>{member.name}</h2>
                 <span className="desk-kind">{member.kind === 'cast' ? tr('Character') : tr('Place')}</span>
@@ -1083,9 +1097,6 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
             </>
           ) : (
             <>
-              <div className="desk-preview">
-                {filmDone ? <video src={src(doc.film)!} controls playsInline className="director-film" aria-label={plan.title} /> : <span className="desk-empty">{step === 3 ? tr('All shots are filmed: assemble the film.') : tr('The film appears here when the shots are assembled.')}</span>}
-              </div>
               <div className="desk-panel-head">
                 <h2>{tr('The film')}</h2>
                 <span className="desk-kind">{doc.format === '9:16' ? tr('Vertical 9:16') : tr('Horizontal 16:9')}</span>
@@ -1095,8 +1106,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   className="btn primary studio-premiere-open"
                   onClick={() => {
                     // Só toca aberta: o vídeo da estreia fica parado (e mudo de fato) enquanto a janela está fechada.
-                    // O filme do painel para: senão os dois tocam com som.
-                    document.querySelector<HTMLVideoElement>('.desk-preview video.director-film')?.pause()
+                    // O filme do centro para: senão os dois tocam com som.
+                    document.querySelector<HTMLVideoElement>('.desk-stage video.director-film')?.pause()
                     premiere.current?.showModal()
                     // O foco vai ao Fechar (o diálogo poria no vídeo, com o anel em volta do filme).
                     premiere.current?.querySelector<HTMLButtonElement>('footer .btn')?.focus()

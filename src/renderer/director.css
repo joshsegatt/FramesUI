@@ -1,6 +1,6 @@
 /* Modo Diretor. O começo (a ideia) reaproveita o do Carrossel (.carousel-start); o filme aberto é a mesa: etapas no topo, o elenco
-   em fichas, os planos em cartões ligados sobre um quadro de pontos (o fundo do editor de nós), a linha do tempo embaixo e o painel
-   do que está escolhido à direita. Cartões e quadros no formato do filme (data-format). */
+   em fichas, o que está escolhido grande no centro com a linha do tempo embaixo, os planos em cartões ligados sobre um quadro de pontos (o fundo do
+   editor de nós) e, à direita, o painel com as escolhas dele. Cartões e quadros no formato do filme (data-format). */
 .director textarea {
   width: 100%;
   padding: 8px 10px;
@@ -43,18 +43,15 @@
 
 .page > .desk-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-areas: 'back back back' 'title steps next';
-  align-items: end;
-  gap: 8px 18px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 0;
 }
 .desk-head .studio-back {
-  grid-area: back;
   flex-basis: auto;
   justify-self: start;
 }
 .desk-title {
-  grid-area: title;
   min-width: 0;
 }
 .desk-head .desk-title h1 {
@@ -81,8 +78,18 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+.desk-bar {
+  position: sticky;
+  top: -4px; /* a folga da área que rola: sem isto, um fio do vídeo aparecia por cima da barra */
+  z-index: 4;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  background: var(--bg);
+}
 .desk-steps {
-  grid-area: steps;
   display: flex;
   gap: 2px;
   margin: 0;
@@ -135,7 +142,6 @@
 .desk-go {
   display: flex;
   gap: 8px;
-  grid-area: next;
 }
 
 .desk {
@@ -450,7 +456,7 @@
   position: absolute;
   left: 7px;
   bottom: 5px;
-  z-index: 1;
+  z-index: 2; /* por cima do escuro do escolhido */
   overflow: hidden;
   max-width: calc(100% - 10px);
   font-size: 12px;
@@ -494,11 +500,11 @@
 
 .desk-panel {
   position: sticky;
-  top: 8px;
+  top: 64px; /* embaixo da barra das etapas */
   display: grid;
   grid-auto-rows: max-content; /* o quadro com proporção não encolhe quando o painel passa da altura */
   gap: 14px;
-  max-height: calc(100vh - var(--top) - 32px);
+  max-height: calc(100vh - var(--top) - 88px);
   padding: 14px;
   overflow-y: auto;
   border-radius: var(--r-l);
@@ -508,9 +514,9 @@
 .desk-preview {
   display: grid;
   place-items: center;
-  height: 300px;
+  height: clamp(280px, calc(100vh - 440px), 860px);
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--r-l);
   background: #000;
 }
 .desk-preview img,
@@ -520,13 +526,22 @@
   height: 100%;
   object-fit: contain;
 }
-.desk-page[data-format='16:9'] .desk-preview:not(.desk-sheet) {
+/* Deitado, a caixa é a do filme até onde a altura da janela deixa; o que ainda não existe não ocupa a tela. */
+.desk-page[data-format='16:9'] .desk-preview,
+.desk-sheet {
+  width: 100%;
   height: auto;
+  max-height: clamp(280px, calc(100vh - 440px), 860px); /* a linha do tempo cabe embaixo sem rolar */
   aspect-ratio: 16 / 9;
 }
-.desk-sheet {
-  height: auto;
-  aspect-ratio: 1344 / 768;
+.desk-page .desk-preview[data-empty] {
+  height: 96px;
+  aspect-ratio: auto;
+  background: var(--s1);
+}
+.desk-stage {
+  display: grid;
+  gap: 12px;
 }
 .desk-panel-head {
   display: flex;
@@ -562,11 +577,11 @@
   font-size: 13px;
   line-height: 1.45;
 }
-.desk-panel .field {
+:is(.desk-panel, .desk-stage) .field {
   display: grid;
   gap: 6px;
 }
-.desk-panel .field > span {
+:is(.desk-panel, .desk-stage) .field > span {
   color: var(--text-2);
   font-size: 12.5px;
   font-weight: 600;
@@ -831,17 +846,13 @@
   color: var(--text-2);
   line-height: 1.45;
 }
-@media (max-width: 1199px) {
+@media (max-width: 1079px) {
   .desk {
     grid-template-columns: minmax(0, 1fr);
   }
   .desk-panel {
     position: static;
     max-height: none;
-  }
-  .page > .desk-head {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'back back' 'title title' 'steps next';
   }
 }
 .studio-soon {
