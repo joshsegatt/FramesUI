@@ -679,7 +679,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
       <div className="studio-composer-chips">
         <Chip
           thumb={chosen ? <TemplateSlide t={chosen} i={0} width={28} /> : <SparkleIcon size={18} weight="fill" />}
-          label={tr('Template')}
+          label={tr('Look')}
           value={chosen ? tr(chosen.name) : tr('Auto')}
           onClick={() => setPicking(true)}
           disabled={busy === 'plan'}
@@ -1022,7 +1022,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
                 {/* O modelo do carrossel aberto: trocar muda cores, tipografia, enfeites e contador na hora; as imagens ficam (o visual delas
                     é o do plano). Automático volta ao desenho sem modelo. */}
                 <label className="field">
-                  <span>{tr('Template')}</span>
+                  <span>{tr('Look')}</span>
                   <select value={doc.template ?? 'auto'} disabled={!!doc.panorama} onChange={e => editDoc(d => { const t = templateOf(e.target.value); const { template: _, ...rest } = d; return t ? { ...rest, template: t.id, font: t.font, brand: false } : rest })}>
                     <option value="auto">{tr('Auto')}</option>
                     {CAROUSEL_TEMPLATES.map(t => (

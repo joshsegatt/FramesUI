@@ -1555,12 +1555,11 @@
   "Refined": "Refinada",
   "Notebook": "Cuaderno",
   "Technical": "Técnica",
-  "Template": "Plantilla",
-  "Ready-made templates": "Plantillas listas",
+  "Ready-made looks": "Estéticas listas",
   "The look of the whole series: the pictures, the type and the colors.": "El estilo de toda la serie: las imágenes, la tipografía y los colores.",
   "The plan picks the style": "El plan elige el estilo",
   "From a topic to a finished post": "Del tema al post listo",
-  "Pick a template and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.": "Elige una plantilla y escribe el tema: FramesUI planea las diapositivas, crea las imágenes y escribe el texto, todo en tu ordenador.",
+  "Pick a look and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.": "Elige una estética y escribe el tema: FramesUI planea las diapositivas, crea las imágenes y escribe el texto, todo en tu ordenador.",
   "Quiet luxury": "Lujo discreto",
   "Thin serif, cream and soft window light. Beauty, fashion, interiors.": "Serifa fina, crema y luz suave de ventana. Belleza, moda, interiores.",
   "The art of *slow* mornings": "El arte de las mañanas *lentas*",
@@ -2537,5 +2536,12 @@
   "Download and generate ({0})": "Descargar y generar ({0})",
   "What is ready stays. A shot already ordered from a paid model still arrives.": "Lo que está listo se queda. Un plano ya pedido a un modelo de pago llega igual.",
   "Everyone in the photo and in the video agreed to it.": "Todas las personas de la foto y del vídeo dieron su permiso.",
-  "Confirm that everyone in the photo and in the video agreed to it.": "Confirma que todas las personas de la foto y del vídeo dieron su permiso."
+  "Confirm that everyone in the photo and in the video agreed to it.": "Confirma que todas las personas de la foto y del vídeo dieron su permiso.",
+  "A series of slides for Instagram": "Una serie de diapositivas para Instagram",
+  "Songs, and photos that talk or sing": "Canciones y fotos que hablan o cantan",
+  "One task each, ready to use": "Una tarea cada uno, listos para usar",
+  "One tool on a whole folder of images": "Una herramienta en toda una carpeta de imágenes",
+  "On your own OpenRouter account": "En tu propia cuenta de OpenRouter",
+  "More nodes for the Workflow tab": "Más nodos para la pestaña Flujo",
+  "Keep {0} in the side menu": "Mantener {0} en el menú lateral"
 }

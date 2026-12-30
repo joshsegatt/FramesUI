@@ -8,7 +8,7 @@ import { message } from './message'
 import { NavIcon } from './NavIcon'
 import { runShare, runState, type Run } from './queue'
 
-export type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'sound' | 'cloud' | 'batch' | 'director' | 'history' | 'favorites' | 'models' | 'templates' | 'settings' | 'extensions'
+export type View = 'image' | 'video' | 'flow' | 'agent' | 'carousel' | 'sound' | 'cloud' | 'batch' | 'director' | 'history' | 'models' | 'templates' | 'settings' | 'extensions'
 /** Abas de cima, na ordem em que aparecem. */
 export const TABS: ('image' | 'video' | 'flow' | 'director')[] = ['image', 'video', 'flow', 'director']
 

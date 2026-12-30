@@ -1533,12 +1533,11 @@
   "Refined": "上品",
   "Notebook": "ノート",
   "Technical": "テック",
-  "Template": "テンプレート",
-  "Ready-made templates": "テンプレート",
+  "Ready-made looks": "用意されたルック",
   "The look of the whole series: the pictures, the type and the colors.": "シリーズ全体の見た目：画像、書体、色。",
   "The plan picks the style": "プランがスタイルを選びます",
   "From a topic to a finished post": "テーマから完成した投稿まで",
-  "Pick a template and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.": "テンプレートを選んでテーマを書くだけ。FramesUI がスライドを組み立て、画像を作り、文字を入れます。すべてあなたのパソコンの中で。",
+  "Pick a look and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.": "ルックを選んでテーマを書くだけ。FramesUI がスライドを組み立て、画像を作り、文字を入れます。すべてあなたのパソコンの中で。",
   "Quiet luxury": "静かなラグジュアリー",
   "Thin serif, cream and soft window light. Beauty, fashion, interiors.": "細いセリフ、クリーム色、やわらかな窓の光。美容、ファッション、インテリア。",
   "The art of *slow* mornings": "*ゆっくり*した朝のすすめ",
@@ -2488,5 +2487,12 @@
   "Download and generate ({0})": "ダウンロードして生成（{0}）",
   "What is ready stays. A shot already ordered from a paid model still arrives.": "できたものは残ります。有料モデルにすでに依頼したショットは届きます。",
   "Everyone in the photo and in the video agreed to it.": "写真と動画に写っている全員の同意を得ています。",
-  "Confirm that everyone in the photo and in the video agreed to it.": "写真と動画に写っている全員の同意を得ていることを確認してください。"
+  "Confirm that everyone in the photo and in the video agreed to it.": "写真と動画に写っている全員の同意を得ていることを確認してください。",
+  "A series of slides for Instagram": "Instagram用の連続スライド",
+  "Songs, and photos that talk or sing": "曲と、話したり歌ったりする写真",
+  "One task each, ready to use": "1つにつき1つの作業、すぐ使えます",
+  "One tool on a whole folder of images": "フォルダ内の全画像に同じツールを使用",
+  "On your own OpenRouter account": "ご自分のOpenRouterアカウントで利用",
+  "More nodes for the Workflow tab": "ワークフロータブに追加するノード",
+  "Keep {0} in the side menu": "{0}をサイドメニューに表示"
 }

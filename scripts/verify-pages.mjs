@@ -95,7 +95,7 @@ try {
   }
   const size = (/** @type {number} */ width, /** @type {number} */ height) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
   const icons = (await js(`[...document.querySelectorAll('.nav-item [data-icon]')].map(e => e.dataset.icon)`)).filter((/** @type {string} */ i) => i !== 'more') // o Mais é um menu, não uma página
-  if (icons.length < 12) throw new Error(`Faltam páginas na lateral: ${icons}`)
+  if (icons.length < 11) throw new Error(`Faltam páginas na lateral: ${icons}`)
   // As páginas da lateral e as abas do topo.
   const all = [...icons.map((/** @type {string} */ i) => [i, `.nav-item:has([data-icon=${i}])`]), ...[0, 1, 2, 3].map(n => [`aba ${n}`, `.top [role=tab]:nth-of-type(${n + 1})`])]
   // --only templates,models: só essas páginas, para repetir depressa o que falhou.

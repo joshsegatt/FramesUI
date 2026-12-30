@@ -1555,12 +1555,11 @@
   "Refined": "Edel",
   "Notebook": "Notizbuch",
   "Technical": "Technisch",
-  "Template": "Vorlage",
-  "Ready-made templates": "Fertige Vorlagen",
+  "Ready-made looks": "Fertige Looks",
   "The look of the whole series: the pictures, the type and the colors.": "Der Look der ganzen Serie: Bilder, Schrift und Farben.",
   "The plan picks the style": "Der Plan wählt den Stil",
   "From a topic to a finished post": "Vom Thema zum fertigen Post",
-  "Pick a template and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.": "Wähl eine Vorlage und schreib das Thema: FramesUI plant die Folien, macht die Bilder und schreibt den Text, alles auf deinem Computer.",
+  "Pick a look and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.": "Wähl einen Look und schreib das Thema: FramesUI plant die Folien, macht die Bilder und schreibt den Text, alles auf deinem Computer.",
   "Quiet luxury": "Stiller Luxus",
   "Thin serif, cream and soft window light. Beauty, fashion, interiors.": "Feine Serifen, Creme und weiches Fensterlicht. Beauty, Mode, Interior.",
   "The art of *slow* mornings": "Die Kunst *langsamer* Morgen",
@@ -2537,5 +2536,12 @@
   "Download and generate ({0})": "Herunterladen und generieren ({0})",
   "What is ready stays. A shot already ordered from a paid model still arrives.": "Was fertig ist, bleibt. Eine bereits bei einem kostenpflichtigen Modell bestellte Einstellung kommt trotzdem an.",
   "Everyone in the photo and in the video agreed to it.": "Alle Personen auf dem Foto und im Video sind einverstanden.",
-  "Confirm that everyone in the photo and in the video agreed to it.": "Bestätige, dass alle Personen auf dem Foto und im Video einverstanden sind."
+  "Confirm that everyone in the photo and in the video agreed to it.": "Bestätige, dass alle Personen auf dem Foto und im Video einverstanden sind.",
+  "A series of slides for Instagram": "Eine Folienreihe für Instagram",
+  "Songs, and photos that talk or sing": "Songs und Fotos, die sprechen oder singen",
+  "One task each, ready to use": "Je eine Aufgabe, sofort einsetzbar",
+  "One tool on a whole folder of images": "Ein Werkzeug für einen ganzen Bilderordner",
+  "On your own OpenRouter account": "Über dein eigenes OpenRouter-Konto",
+  "More nodes for the Workflow tab": "Mehr Nodes für den Workflow-Tab",
+  "Keep {0} in the side menu": "{0} im Seitenmenü behalten"
 }

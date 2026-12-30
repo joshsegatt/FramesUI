@@ -74,6 +74,14 @@ try {
       await waitFor('modelo indicado', `!!document.querySelector('.starter .btn')`, 20)
       fail(/GB/.test(await js(`${go}.innerText`)) || lang === 'ru' || lang === 'fr', `${lang}: o botão não diz o tamanho: ${await js(`${go}.innerText`)}`)
       await scan(`início ${lang} ${w}`)
+      await js(`document.querySelector('[popovertarget=side-more]').click()`)
+      const cut = await js(`[...document.querySelectorAll('#side-more:popover-open :is(.nav-label, small)')].filter(e => { const r = e.getBoundingClientRect(); return r.bottom > innerHeight || r.right > innerWidth || r.top < 0 || r.height > 20 || r.height < 10 }).map(e => e.textContent).join(' | ')`)
+      fail(!cut && (await js(`document.querySelectorAll('#side-more:popover-open .nav-pin').length`)) === 6, `${lang} ${w}: o menu Mais corta ou quebra: ${cut}`)
+      if (lang === 'ru') {
+        await sleep(300)
+        await app.shot(`290-mais-${w}`)
+      }
+      await js(`document.querySelector('#side-more').hidePopover()`)
       if (lang === 'ru' || lang === 'pt-BR') await app.shot(`290-primeira-${lang}-${w}`)
     }
   }
@@ -174,6 +182,38 @@ try {
   await waitFor('Parar de novo', `!!document.querySelector('.desk-stop')`, 10)
   await app.shot('295-mesa-parar')
   await waitFor('elenco pronto', `document.querySelectorAll('.desk-chip img').length === 4 && !document.querySelector('.desk-stop')`, 30)
+
+  // 6. Um menu só: na lateral, o Início só fica aceso nele mesmo; o alfinete leva uma página do Mais para a lateral, e ela fica lá.
+  const lit = () => js(`[...document.querySelectorAll('.side [aria-current]:not(#side-more *) [data-icon]')].map(i => i.dataset.icon).join()`)
+  fail((await lit()) === '', `No Estúdio, a lateral não deveria ter nada aceso: ${await lit()}`)
+  await js(`document.querySelector('.nav-item:has([data-icon=home])').click()`)
+  await waitFor('Início', `!!document.querySelector('.app[data-home]')`, 10)
+  fail((await lit()) === 'home', `No Início, só ele aceso: ${await lit()}`)
+  await js(`document.querySelector('#side-more .nav-item:has([data-icon=sound])').click()`)
+  await sleep(500)
+  fail((await lit()) === 'more', `Numa página do Mais, o Mais aceso: ${await lit()}`)
+  await js(`document.querySelector('[popovertarget=side-more]').click()`)
+  await sleep(300)
+  await js(`document.querySelector('#side-more > div:has([data-icon=sound]) .nav-pin').click()`)
+  await sleep(300)
+  await app.shot('298-menu-mais')
+  fail(await js(`!!document.querySelector('#side-more:popover-open')`), 'O alfinete fechou o menu.')
+  fail((await lit()) === 'sound', `Fixada, a página fica acesa na lateral: ${await lit()}`)
+  await js(`location.reload()`)
+  await sleep(1500)
+  await waitFor('a página fixada depois de reabrir', `!!document.querySelector('.side > nav [data-icon=sound]')`, 60)
+
+  // 7. Favoritos, no Histórico.
+  await js(`document.querySelector('.nav-item:has([data-icon=history])').click()`)
+  await waitFor('Histórico', `document.querySelectorAll('.page.gallery .tiles button').length > 1`, 20)
+  await js(`document.querySelector('.gallery-favs').click()`)
+  const stars = history().filter((/** @type {any} */ e) => e.fav).length
+  fail(stars > 0 && stars < history().length, 'A prova precisa de resultados com e sem a estrela.')
+  await waitFor('só os favoritos', `document.querySelectorAll('.page.gallery .tiles button').length === ${stars}`, 10)
+  await sleep(300)
+  await app.shot('298-favoritos')
+  await js(`document.querySelector('.gallery-favs').click()`)
+  await waitFor('tudo de volta', `document.querySelectorAll('.page.gallery .tiles button').length === ${history().length}`, 10)
 
   console.log('verify:buttons: ok')
 } catch (err) {

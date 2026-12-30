@@ -1555,12 +1555,11 @@
   "Refined": "Raffinée",
   "Notebook": "Carnet",
   "Technical": "Technique",
-  "Template": "Modèle",
-  "Ready-made templates": "Modèles prêts",
+  "Ready-made looks": "Styles prêts",
   "The look of the whole series: the pictures, the type and the colors.": "Le style de toute la série : les images, la typographie et les couleurs.",
   "The plan picks the style": "Le plan choisit le style",
   "From a topic to a finished post": "Du sujet au post prêt",
-  "Pick a template and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.": "Choisissez un modèle et écrivez le sujet : FramesUI prépare les diapositives, crée les images et écrit le texte, le tout sur votre ordinateur.",
+  "Pick a look and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.": "Choisissez un style et écrivez le sujet : FramesUI prépare les diapositives, crée les images et écrit le texte, le tout sur votre ordinateur.",
   "Quiet luxury": "Luxe discret",
   "Thin serif, cream and soft window light. Beauty, fashion, interiors.": "Sérif fine, crème et douce lumière de fenêtre. Beauté, mode, intérieurs.",
   "The art of *slow* mornings": "L'art des matins *lents*",
@@ -2537,5 +2536,12 @@
   "Download and generate ({0})": "Télécharger et générer ({0})",
   "What is ready stays. A shot already ordered from a paid model still arrives.": "Ce qui est prêt reste. Un plan déjà commandé à un modèle payant arrive quand même.",
   "Everyone in the photo and in the video agreed to it.": "Toutes les personnes sur la photo et dans la vidéo ont donné leur accord.",
-  "Confirm that everyone in the photo and in the video agreed to it.": "Confirmez que toutes les personnes sur la photo et dans la vidéo ont donné leur accord."
+  "Confirm that everyone in the photo and in the video agreed to it.": "Confirmez que toutes les personnes sur la photo et dans la vidéo ont donné leur accord.",
+  "A series of slides for Instagram": "Une série de diapositives pour Instagram",
+  "Songs, and photos that talk or sing": "Des chansons, et des photos qui parlent ou chantent",
+  "One task each, ready to use": "Une tâche chacun, prêts à l’emploi",
+  "One tool on a whole folder of images": "Un outil sur tout un dossier d’images",
+  "On your own OpenRouter account": "Sur votre propre compte OpenRouter",
+  "More nodes for the Workflow tab": "Plus de nœuds pour l’onglet Workflow",
+  "Keep {0} in the side menu": "Garder {0} dans le menu latéral"
 }

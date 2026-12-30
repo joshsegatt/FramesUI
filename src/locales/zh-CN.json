@@ -1533,12 +1533,11 @@
   "Refined": "精致",
   "Notebook": "笔记本",
   "Technical": "科技",
-  "Template": "模板",
-  "Ready-made templates": "现成模板",
+  "Ready-made looks": "现成风格",
   "The look of the whole series: the pictures, the type and the colors.": "整套轮播图的风格：图片、字体和颜色。",
   "The plan picks the style": "由规划自动选择风格",
   "From a topic to a finished post": "从主题到成品帖子",
-  "Pick a template and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.": "选一个模板，写下主题：FramesUI 会规划每一张、生成图片并写好文字，全部在你的电脑上完成。",
+  "Pick a look and write the topic: FramesUI plans the slides, makes the pictures and writes the text, all on your computer.": "选一个风格，写下主题：FramesUI 会规划每一张、生成图片并写好文字，全部在你的电脑上完成。",
   "Quiet luxury": "静奢",
   "Thin serif, cream and soft window light. Beauty, fashion, interiors.": "细衬线、奶油色和柔和的窗光。美妆、时尚、家居。",
   "The art of *slow* mornings": "*慢*早晨的艺术",
@@ -2488,5 +2487,12 @@
   "Download and generate ({0})": "下载并生成（{0}）",
   "What is ready stays. A shot already ordered from a paid model still arrives.": "已完成的内容会保留。已向付费模型下单的镜头仍会送达。",
   "Everyone in the photo and in the video agreed to it.": "照片和视频中的所有人都已同意。",
-  "Confirm that everyone in the photo and in the video agreed to it.": "请确认照片和视频中的所有人都已同意。"
+  "Confirm that everyone in the photo and in the video agreed to it.": "请确认照片和视频中的所有人都已同意。",
+  "A series of slides for Instagram": "用于 Instagram 的一组图片",
+  "Songs, and photos that talk or sing": "歌曲，以及会说话或唱歌的照片",
+  "One task each, ready to use": "每个对应一项任务，开箱即用",
+  "One tool on a whole folder of images": "对整个文件夹的图片使用同一工具",
+  "On your own OpenRouter account": "使用你自己的 OpenRouter 账户",
+  "More nodes for the Workflow tab": "为工作流标签页添加更多节点",
+  "Keep {0} in the side menu": "将{0}固定在侧边菜单"
 }
