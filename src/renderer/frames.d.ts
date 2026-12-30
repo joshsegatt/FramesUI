@@ -508,6 +508,8 @@ export interface FilmMember {
   voice?: string
   /** A foto da pessoa que guia a folha, na pasta de entrada do motor (personhost.mjs). */
   photo?: string
+  /** O texto do roteiro que a foto trocou: volta quando ela é tirada. */
+  before?: { look: string; traits?: Partial<Record<Trait, string>> }
 }
 export type StudioKind = 'cinema' | 'anime' | 'drama' | 'ad' | 'clip'
 /** A música de um filme: enviada (audioName) ou do Histórico (audioFile), e onde o trecho começa. */
@@ -529,6 +531,7 @@ export interface FilmElement {
   /** Como a voz soa: vale no Drama curto. */
   voice?: string
   photo?: string
+  before?: FilmMember["before"]
   sheet?: string
 }
 export interface FilmShot {

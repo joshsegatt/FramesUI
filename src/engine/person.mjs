@@ -10,6 +10,12 @@ import { readElement } from './director.mjs'
 
 /** O que a foto decide; o resto da ficha é do roteiro. */
 export const PERSON_TRAITS = /** @type {const} */ (['face', 'skin', 'eyes', 'hair', 'body'])
+const looksOf = (/** @type {Member['traits']} */ traits) => Object.fromEntries(PERSON_TRAITS.map(t => [t, traits?.[t]]))
+
+/** O que muda no personagem com a foto: o que ela diz, e o texto do roteiro guardado. Outra foto não troca o guardado. @param {Member} m @param {Pick<Member, 'photo' | 'look' | 'traits'>} read */
+export const withPhoto = (m, read) => ({ ...read, before: m.photo ? m.before : { look: m.look, traits: looksOf(m.traits) } })
+/** Sem a foto, o que ela disse sai e o texto do roteiro volta. Posta antes de ele ser guardado: a ficha fica vazia, para a pessoa escrever. @param {Member} m */
+export const withoutPhoto = m => ({ photo: undefined, before: undefined, look: m.before?.look ?? m.look, traits: looksOf(m.before?.traits) })
 
 export const personSystem = `You are the casting director of a film. You look at one photo of a real person and write how they look, so an artist can draw the same person. Answer with one JSON object and nothing else:
 {"people": <how many people are clearly in the photo>, "look": "...", "face": "...", "skin": "...", "eyes": "...", "hair": "...", "body": "..."}

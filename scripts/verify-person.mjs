@@ -134,6 +134,9 @@ try {
 
   await click('Tirar a foto')
   await waitFor('sem a foto', `window.api.films().then(l => !('photo' in l.find(f => f.id === 'foto').plan.cast[0]))`, 10)
+  const back = (await doc()).plan.cast[0]
+  fail(back.look === 'a young diver' && JSON.stringify(back.traits) === JSON.stringify({ face: 'round face', skin: 'pale skin', eyes: 'green eyes', hair: 'long red hair', outfit: 'a black wetsuit' }) && !('before' in back), `Sem a foto, o texto do roteiro não voltou: ${JSON.stringify(back)}`)
+  await app.shot('251-pessoa-tirada')
 
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
   for (const lang of Object.keys(LANGS)) {
