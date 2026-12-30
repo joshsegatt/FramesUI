@@ -33,7 +33,7 @@ import {
 } from '@phosphor-icons/react'
 import { Studio, STUDIOS, type StudioKey, StudioBanner } from './Studio'
 import type { Run } from './queue'
-import { CAMERAS, clipDue, continues, dropShot, editKept, frameDue, reviewOf, duplicateShot, editShot, endOf, FILM_FORMATS, looksFor, filmRoof, MAX_IN_SHOT, shotRoof, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, withThing, filmsHere, takesOf, verdictOf } from '../engine/director.mjs'
+import { CAMERAS, clipDue, continues, dropShot, editKept, frameDue, reviewOf, duplicateShot, editShot, endOf, FILM_FORMATS, looksFor, filmRoof, MAX_IN_SHOT, shotRoof, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, withThing, filmsHere, takesOf, verdictOf, withMember } from '../engine/director.mjs'
 import { carried, nextEpisode } from '../engine/series.mjs'
 import { TEMPO_KEYS } from '../engine/set.mjs'
 import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, SoundPick, TEMPO_NAMES, useCrew } from './StudioSet'
@@ -124,14 +124,6 @@ const WORDS: Record<StudioKey, { about: string; hint: string; ask: string }> = {
 const newId = () => crypto.randomUUID().slice(0, 12)
 /** O look pronto que o texto do filme é (nenhum: o roteiro escreveu o dele, ou a pessoa mudou). */
 const lookOf = (text: string) => Object.entries({ ...looksFor(), ...looksFor('anime'), ...looksFor('ad') }).find(([, t]) => t === text)?.[0] ?? null
-
-/** Outra voz: a folha continua valendo, e os planos em que a pessoa fala são filmados de novo. */
-const withVoice = (d: FilmDoc, id: string, voice: string): FilmDoc => ({
-  ...d,
-  plan: { ...d.plan, cast: d.plan.cast.map(c => (c.id === id ? { ...c, voice } : c)) },
-  clips: d.clips.map((c, i) => (d.plan.shots[i].line?.who === id ? null : c)),
-  film: undefined,
-})
 
 /** Põe ou tira alguém do plano; quem sai não fala nem canta mais nele. */
 function castChange(s: FilmShot, id: string): Partial<FilmShot> {
@@ -281,16 +273,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
     }
   }
 
-  /** Mudou a descrição ou a ficha: a folha sai, para ser feita de novo com o texto novo. */
   function editMember(kind: 'cast' | 'places', id: string, change: Partial<FilmMember>) {
-    if (!doc) return
-    patch(doc.id, x => {
-      const sheets = { ...x.sheets }
-      delete sheets[id]
-      // Quem é e onde está decidem o que a cena precisa mostrar (needs): com outro texto, a pergunta é feita de novo.
-      const shots = 'look' in change || 'name' in change || change.traits?.outfit !== undefined ? x.plan.shots.map(s => ({ ...s, needs: undefined })) : x.plan.shots
-      return { ...x, sheets, plan: { ...x.plan, shots, [kind]: x.plan[kind].map(m => (m.id === id ? { ...m, ...change, ...(change.traits ? { traits: { ...m.traits, ...change.traits } } : {}) } : m)) } }
-    })
+    if (doc) patch(doc.id, x => withMember(x, kind, id, change))
   }
   /** Guarda o personagem ou o lugar nos Elementos (o mesmo elemento é atualizado se já foi guardado deste filme). */
   async function keep(kind: 'cast' | 'places', m: FilmMember) {
@@ -1099,7 +1083,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
               {kind === 'drama' && member.kind === 'cast' && (
                 <label className="field">
                   <span>{tr('Voice')}</span>
-                  <input type="text" value={member.voice ?? ''} onChange={e => change(x => withVoice(x, member.id, e.target.value))} maxLength={160} disabled={busy} />
+                  <input type="text" value={member.voice ?? ''} onChange={e => editMember('cast', member.id, { voice: e.target.value })} maxLength={160} disabled={busy} />
                 </label>
               )}
               <HowMade history={history} files={[{ name: tr('Picture'), file: doc.sheets[member.id] }]} />

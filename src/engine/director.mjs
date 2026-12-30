@@ -696,6 +696,26 @@ export function withSheet(doc, id, file) {
 }
 
 /**
+ * Muda um personagem ou um lugar. A folha sai, para ser feita com o texto novo, menos quando mudou só a voz ou o jeito de se mover: nenhum
+ * desenho usa os dois, e os vídeos feitos com o de antes ficam, marcados como velhos.
+ * @template {Cut & { sheets: Record<string, string>, plan: FilmPlan }} D @param {D} doc @param {'cast' | 'places'} kind @param {string} id @param {Partial<Member>} change @returns {D}
+ */
+export function withMember(doc, kind, id, change) {
+  const was = /** @type {Member | undefined} */ (doc.plan[kind].find(m => m.id === id))
+  if (!was) return doc
+  const traits = Object.keys(change.traits ?? {}).filter(t => change.traits?.[/** @type {Trait} */ (t)] !== was.traits?.[/** @type {Trait} */ (t)])
+  const plan = { ...doc.plan, [kind]: doc.plan[kind].map(m => (m.id === id ? { ...m, ...change, ...(change.traits ? { traits: { ...was.traits, ...change.traits } } : {}) } : m)) }
+  if (Object.keys(change).every(k => k === 'voice' || k === 'traits') && traits.every(t => t === 'movement')) {
+    const old = /** @type {FilmPlan} */ (doc.plan).shots.flatMap((s, i) => (('voice' in change && s.line?.who === id) || (s.cast.includes(id) && motionText(doc.plan, s) !== motionText(plan, plan.shots[i])) ? [doc.clips[i]] : []))
+    return { ...doc, plan, marks: marking(doc, old, 'old'), film: old.some(Boolean) ? undefined : doc.film }
+  }
+  const { [id]: _, ...sheets } = doc.sheets
+  // Quem é e onde está decidem o que a cena precisa mostrar (needs): com outro texto, a pergunta é feita de novo.
+  const asks = 'look' in change || 'name' in change || traits.includes('outfit')
+  return { ...doc, sheets, plan: { ...plan, shots: asks ? plan.shots.map(s => ({ ...s, needs: undefined })) : plan.shots } }
+}
+
+/**
  * O objeto que volta, com outra descrição (ou null, sem ele): os quadros em que ele aparece ficam marcados como velhos, sem apagar nada.
  * No plano em que ele só aparece no desenho do fim, o quadro serve e só o vídeo fica velho.
  * @template {Cut} D @param {D} doc @param {import('./things.mjs').Thing | null} thing @returns {D}
@@ -765,7 +785,8 @@ export function pickVersion(doc, i, n) {
   const [frames, clips, odd] = [put(doc.frames, to.frame), put(doc.clips, to.clip), put(doc.odd, to.odd)]
   for (let k = i; doc.plan.shots[k]?.after === 'continue' && k + 1 < frames.length; k++) frames[k + 1] = clips[k + 1] = odd[k + 1] = null
   const strayed = to.strayed ? { strayed: put(doc.strayed ?? doc.clips.map(() => null), to.clip) } : {}
-  return chosen({ ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((s, k) => (k === i ? shot : s)) }, frames, clips, odd, ...strayed, film: undefined }, i)
+  // A versão pode ser de outro lugar: o que continuava dela, ou ela do anterior, vira corte, senão o roteiro inteiro é recusado.
+  return chosen({ ...doc, plan: { ...doc.plan, shots: tidyAfter(doc.plan.shots.map((s, k) => (k === i ? shot : s))) }, frames, clips, odd, ...strayed, film: undefined }, i)
 }
 
 /** Corte onde "continuar" não vale (o último plano, ou o seguinte em outro lugar). @template {{ place: string, after: string }} S @param {S[]} shots */
@@ -817,6 +838,8 @@ export function dropShot(doc, i) {
   )
 }
 
+/** O que não entra no desenho do quadro. */
+const ONLY_FILMED = ['line', 'seconds', 'by', 'end', 'camera']
 /**
  * Muda um plano: ele perde o que foi feito, e o seguinte também quando continuava dele (o último quadro mudaria). Corte e
  * continuação mudam aqui também (`after`); continuar só vale com o seguinte no mesmo lugar.
@@ -840,8 +863,8 @@ export function editShot(doc, i, change) {
   const done = rebuild(next, order, stale, doc.plan.shots)
   // Só a fala mudou (e os segundos, quando ela pede mais): o quadro do plano continua valendo; o vídeo, que diz a fala, não.
   // Quem filma também: a câmera da nuvem parte do mesmo quadro.
-  // Como o plano termina também: só a filmagem usa.
-  if (('line' in change || 'by' in change || 'end' in change) && Object.keys(change).every(k => k === 'line' || k === 'seconds' || k === 'by' || k === 'end') && !(i > 0 && doc.plan.shots[i - 1].after === 'continue')) return { ...done, frames: done.frames.map((f, k) => (k === i ? (doc.frames[k] ?? null) : f)), odd: done.odd.map((o, k) => (k === i ? (doc.odd[k] ?? null) : o)) }
+  // Como o plano termina, a câmera e os segundos também: só a filmagem usa, e o texto do quadro é o mesmo. O aviso do vídeo sai com ele.
+  if (Object.keys(change).every(k => ONLY_FILMED.includes(k)) && !(i > 0 && doc.plan.shots[i - 1].after === 'continue')) return { ...done, frames: done.frames.map((f, k) => (k === i ? (doc.frames[k] ?? null) : f)), odd: done.odd.map((o, k) => (k === i ? (doc.clips[k] ? frameOdd(doc, k) : (doc.odd[k] ?? null)) : o)) }
   return done
 }
 
