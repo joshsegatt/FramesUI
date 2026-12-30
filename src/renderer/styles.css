@@ -1197,6 +1197,12 @@ button.reading[data-on] svg {
   overflow-wrap: anywhere;
   user-select: text;
 }
+/* Com um resultado ou uma foto, os botões ficam no pé do palco: o aviso vai para o alto. */
+.stage:has(> .result) > .error {
+  z-index: 3;
+  bottom: auto;
+  top: 16px;
+}
 /* Cancelado pelo usuário: informa sem alarmar. */
 .error.neutral {
   inset: auto auto 16px 50%;

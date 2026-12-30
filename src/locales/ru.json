@@ -239,7 +239,6 @@
   "Redo with a paid model": "Переделать платной моделью",
   "I could not open this result. The file may no longer be on this computer.": "Не удалось открыть этот результат. Возможно, файла больше нет на этом компьютере.",
   "This one was made with a photo or a video that is not kept here. Add it again, or it comes out from the text only.": "Этот результат сделан с фото или видео, которые здесь не хранятся. Добавьте их снова, иначе он получится только по тексту.",
-  "Use as first frame": "Сделать первым кадром",
   "Save last frame": "Сохранить последний кадр",
   "Smoother motion": "Более плавное движение",
   "Extend": "Продлить",
@@ -2630,6 +2629,11 @@
   "This is the FramesUI folder: its models are already here.": "Это папка FramesUI: её модели уже здесь.",
   "The engine did not start with this change, so I went back to the previous one. {0}": "Движок не запустился с этим изменением, поэтому я вернул прежнее состояние. {0}",
   "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "Не удалось прочитать историю: её файл занят другой программой. Ничего не потеряно. Закройте эту программу и снова откройте FramesUI.",
+  "Animate": "Оживить",
+  "Makes a video that starts from this image": "Создаёт видео, которое начинается с этого изображения",
+  "The scene comes alive with slow, natural movement; the camera stays still": "Сцена оживает медленным, естественным движением; камера неподвижна",
+  "Download and generate ({0})": "Скачать и создать ({0})",
+  "What is ready stays. A shot already ordered from a paid model still arrives.": "Готовое остаётся. Кадр, уже заказанный у платной модели, всё равно придёт.",
   "Everyone in the photo and in the video agreed to it.": "Все, кто есть на фото и в видео, дали согласие.",
   "Confirm that everyone in the photo and in the video agreed to it.": "Подтвердите, что все, кто есть на фото и в видео, дали согласие."
 }

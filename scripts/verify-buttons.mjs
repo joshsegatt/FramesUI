@@ -1,0 +1,189 @@
+// @ts-check
+// Prova dos botões que levam a pessoa adiante, no app real, sem placa: motor de mentira (fake-home.mjs). Sem nenhum modelo no PC, o botão do
+// Início baixa o indicado e a imagem sai sozinha (o download é trocado no processo principal: nada vem da internet); a foto do PC vira o
+// começo de um vídeo com Animar; a folha de ajustes e o aviso Desfazer não cobrem o campo de texto; e Parar na mesa do Studio interrompe a
+// etapa sem erro. Nos 8 idiomas, em duas larguras. Uso: npm run verify:buttons.
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { enginePaths } from '../src/engine/install.mjs'
+import { LANGS } from '../src/i18n.mjs'
+import { connect, launch, sleep } from './cdp.mjs'
+import { fakeHome, fakeKlein } from './fake-home.mjs'
+import { SCAN, SETTLE } from './overlap.mjs'
+
+const INSPECT = 9334
+/** @param {unknown} ok @param {string} text */
+const fail = (ok, text) => {
+  if (!ok) throw new Error(text)
+}
+const { home, data, clean } = fakeHome()
+fakeKlein(home)
+const { engine } = enginePaths(home, 'frames')
+const catalogFile = path.join(engine, 'catalog.json')
+const catalog = JSON.parse(readFileSync(catalogFile, 'utf8'))
+catalog.CheckpointLoaderSimple.input.required.ckpt_name = [[]]
+writeFileSync(catalogFile, JSON.stringify(catalog))
+// Os modelos ficam ao lado até o download de mentira os pôr no lugar.
+const [models, later] = [path.join(data, 'models'), path.join(data, 'models-later')]
+renameSync(models, later)
+mkdirSync(models)
+mkdirSync(path.join(data, 'films'), { recursive: true })
+writeFileSync(path.join(data, 'films', 'parar.json'), JSON.stringify({
+  id: 'parar', idea: 'x', format: '16:9', seconds: 6, seed: 7, at: Date.now(), sheets: {}, frames: [null, null], odd: [null, null], clips: [null, null],
+  plan: { title: 'Filme parado', logline: 'Two shots.', genre: 'thriller', look: 'cinematic film', cast: ['Ana', 'Bia', 'Eva'].map((name, i) => ({ id: `c${i + 1}`, name, look: 'a woman' })), places: [{ id: 'p1', name: 'Cliff', look: 'a sea cliff' }], shots: [0, 1].map(() => ({ seconds: 3, size: 'wide', camera: 'static', place: 'p1', cast: ['c1'], action: 'Ana walks along the cliff', beat: 'Ana anda', after: 'cut' })) },
+}))
+writeFileSync(path.join(data, 'frames-agent.json'), JSON.stringify({ memory: [], chats: [{ id: 'a', title: 'Conversa', at: Date.now(), turns: [{ id: 'a-p', role: 'person', text: 'Conversa' }] }] }))
+const history = () => JSON.parse(readFileSync(path.join(data, 'frames-history.json'), 'utf8'))
+Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
+
+/** @type {any} */
+let app
+/** @type {any} */
+let host
+try {
+  app = await launch([`--inspect=${INSPECT}`])
+  host = await connect((await (await fetch(`http://127.0.0.1:${INSPECT}/json`)).json())[0])
+  const js = (/** @type {string} */ code) => app.js(code)
+  const waitFor = (/** @type {string} */ a, /** @type {string} */ b, /** @type {number} */ c) => app.waitFor(a, b, c)
+  const size = async (/** @type {number} */ width, /** @type {number} */ height) => {
+    await app.cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await sleep(500)
+  }
+  const setLang = async (/** @type {string} */ lang) => {
+    await js(`window.api.setLang(${JSON.stringify(lang)})`)
+    await js('location.reload()')
+    await sleep(1200)
+    await waitFor('app de volta', `!!document.querySelector(".foot .ready") && document.documentElement.lang === ${JSON.stringify(lang)}`, 60)
+  }
+  const go = `document.querySelector('.composer .btn.primary')`
+  const labeled = (/** @type {string} */ where, /** @type {string} */ name) => `[...document.querySelectorAll('${where}')].find(b => b.innerText.trim() === '${name}')`
+  /** Nada fica por cima do botão: o ponto do meio e os quatro cantos dele são dele. */
+  const free = (/** @type {string} */ el) => js(`(() => { const e = ${el}, r = e.getBoundingClientRect(); return [[.5,.5],[.06,.2],[.94,.2],[.06,.8],[.94,.8]].every(([x, y]) => e.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y))) })()`)
+  const scan = async (/** @type {string} */ where) => {
+    await js(SETTLE)
+    const hits = await js(SCAN)
+    fail(!hits.length, `${where}: ${hits.join(' | ')}`)
+  }
+  await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
+
+  // 1. Sem modelo: o botão diz o que baixa, em toda língua e na janela mínima.
+  for (const lang of Object.keys(LANGS)) {
+    await setLang(lang)
+    for (const [w, h] of [[960, 640], [1120, 700]]) {
+      await size(w, h)
+      await waitFor('modelo indicado', `!!document.querySelector('.starter .btn')`, 20)
+      fail(/GB/.test(await js(`${go}.innerText`)) || lang === 'ru' || lang === 'fr', `${lang}: o botão não diz o tamanho: ${await js(`${go}.innerText`)}`)
+      await scan(`início ${lang} ${w}`)
+      if (lang === 'ru' || lang === 'pt-BR') await app.shot(`290-primeira-${lang}-${w}`)
+    }
+  }
+  await setLang('pt-BR')
+  await size(1120, 700)
+  await waitFor('modelo indicado', `!!document.querySelector('.starter .btn')`, 20)
+  await host.js(`(() => {
+    const req = process.getBuiltinModule('module').createRequire(process.cwd() + '/x.js')
+    const { ipcMain, BrowserWindow } = req('electron'), fs = req('fs')
+    ipcMain.removeHandler('frames:download')
+    ipcMain.handle('frames:download', async (_, name) => {
+      const send = v => BrowserWindow.getAllWindows().forEach(w => w.webContents.send('frames:download', { template: name, ...v }))
+      send({ file: 'm.safetensors', index: 1, count: 1, received: 4e9, total: 8e9, speed: 48e6 })
+      await new Promise(r => setTimeout(r, 2500))
+      fs.rmdirSync(${JSON.stringify(models)}); fs.renameSync(${JSON.stringify(later)}, ${JSON.stringify(models)})
+      send({ done: true })
+    })
+  })()`)
+  const before = history().length
+  await js(`${go}.click()`)
+  await waitFor('baixando', `${go}.disabled && !!document.querySelector('.starter .dl')`, 5)
+  fail(await js(`document.querySelector('.composer textarea').value.length > 10`), 'O campo vazio não ganhou a ideia da cena.')
+  await app.shot('291-primeira-baixando')
+  await waitFor('a imagem sozinha', `!!document.querySelector('.result > img')`, 40)
+  fail(history().length === before + 1, 'Um clique tinha de fazer uma imagem só.')
+
+  // 2. Animar: a foto do PC, sem texto, até o vídeo pronto para gerar.
+  await js(`document.querySelector('.nav-item:has([data-icon=home])').click()`)
+  await waitFor('Início', `!!document.querySelector('.app[data-home]')`, 10)
+  await js(`(() => { const t = document.querySelector('.composer textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ''); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await js(`(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 1024, height: 1024 }); c.getContext('2d').fillRect(0, 0, 1024, 1024)
+    const dt = new DataTransfer(); dt.items.add(new File([await new Promise(r => c.toBlob(r, 'image/png'))], 'minha.png', { type: 'image/png' }))
+    for (const type of ['dragover', 'drop']) { document.querySelector('.composer textarea').dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true })); await new Promise(r => setTimeout(r, 200)) }
+  })()`)
+  await waitFor('foto no palco', `!!${labeled('.result .btn', 'Animar')}`, 15)
+  await sleep(400)
+  await app.shot('292-foto-animar')
+  await js(`${labeled('.result .btn', 'Animar')}.click()`)
+  await waitFor('primeiro quadro', `document.querySelector('.start-img img')?.naturalWidth === 1024`, 15)
+  fail(/comes alive/.test(await js(`document.querySelector('.composer textarea').value`)), 'Animar sem texto tinha de escrever um pedido.')
+  await waitFor('pronto para gerar o vídeo', `!${go}.disabled`, 10)
+
+  // 3. A folha aberta não cobre o botão nem o resto do campo.
+  for (const [w, h] of [[960, 640], [1120, 700], [1440, 900]]) {
+    await size(w, h)
+    await sleep(500)
+    fail(await js(`!!document.querySelector('.app[data-tuning]')`), 'A folha de ajustes fechou.')
+    await app.shot(`293-folha-${w}`)
+    fail(await free(go), `${w}: a folha de ajustes cobre o botão de gerar.`)
+    await scan(`folha ${w}`)
+  }
+  const films = history().length
+  await js(`${go}.click()`)
+  for (let i = 0; i < 80 && history().length === films; i++) await sleep(250)
+  fail(history()[0].kind === 'video' && history()[0].startImage, 'O vídeo não partiu da foto.')
+
+  // 4. Apagar e ir ao Agente: o aviso Desfazer fica acima do campo de texto.
+  await size(1120, 700)
+  await js(`document.querySelector('.nav-item:has([data-icon=agent])').click()`)
+  await waitFor('Agente', `!!document.querySelector('.agent-composer')`, 10)
+  await js(`(() => { const b = [...document.querySelectorAll('.nav-item')].find(x => x.querySelector('[data-icon=history]')); b.click() })()`)
+  await waitFor('Histórico', `document.querySelectorAll('.page.gallery .tiles button').length > 3`, 10)
+  await js(`${labeled('.page.gallery button', 'Selecionar')}.click()`)
+  await sleep(300)
+  await js(`document.querySelector('.page.gallery .tiles button').click()`)
+  await sleep(200)
+  await js(`[...document.querySelectorAll('.page.gallery button')].find(b => /^(Excluir|Apagar)/.test(b.innerText.trim())).click()`)
+  await waitFor('a pergunta', `!!document.querySelector('dialog[open]')`, 5)
+  await js(`[...document.querySelectorAll('dialog[open] button')].find(b => !/Cancelar/.test(b.innerText)).click()`)
+  await waitFor('Desfazer', `!!document.querySelector('.toast.undo')`, 15)
+  await js(`document.querySelector('.nav-item:has([data-icon=agent])').click()`)
+  await waitFor('Agente', `!!document.querySelector('.agent-composer')`, 10)
+  await sleep(500)
+  await app.shot('294-desfazer-agente')
+  const gap = await js(`document.querySelector('.agent-foot .agent-composer').getBoundingClientRect().top - document.querySelector('.toast.undo').getBoundingClientRect().bottom`)
+  fail(gap >= 8 && gap < 40, `O aviso Desfazer não parou acima do campo do Agente: ${gap} px.`)
+
+  // 5. Parar na mesa do Studio.
+  await js(`document.querySelector('[data-studio]').click()`)
+  await waitFor('filme na lista', `[...document.querySelectorAll('.page button')].some(b => b.innerText.includes('Filme parado'))`, 20)
+  await js(`[...document.querySelectorAll('.page button')].find(b => b.innerText.includes('Filme parado')).click()`)
+  await waitFor('mesa', `!!document.querySelector('.desk-next')`, 15)
+  await sleep(500)
+  await app.shot('297-mesa-desfazer')
+  if (await js(`!!document.querySelector('.toast.undo')`)) fail(await free(`document.querySelector('.toast.undo .btn')`), 'Algo cobre o Desfazer na mesa.')
+  fail(!(await js(`!!document.querySelector('.desk-stop')`)), 'Parar aparece sem nada sendo feito.')
+  await js(`document.querySelector('.desk-next').click()`)
+  await waitFor('Parar', `!!document.querySelector('.desk-stop')`, 10)
+  await js(`document.querySelector('.desk-stop').click()`)
+  await waitFor('parado', `!document.querySelector('.desk-stop') && !document.querySelector('.desk-next').disabled`, 20)
+  fail(!(await js(`document.querySelector('.director .error')?.innerText ?? ''`)), 'Parar virou erro na tela.')
+  const sheets = await js(`document.querySelectorAll('.desk-chip img').length`)
+  fail(sheets < 4, 'Parar não parou: todas as folhas foram feitas.')
+  await app.shot('296-mesa-parada')
+  // De novo, até o fim: parar não estraga a etapa, e o botão a mais cabe no topo.
+  await js(`document.querySelector('.desk-next').click()`)
+  await waitFor('Parar de novo', `!!document.querySelector('.desk-stop')`, 10)
+  await app.shot('295-mesa-parar')
+  await waitFor('elenco pronto', `document.querySelectorAll('.desk-chip img').length === 4 && !document.querySelector('.desk-stop')`, 30)
+
+  console.log('verify:buttons: ok')
+} catch (err) {
+  await app?.shot('299-falhou').catch(() => {})
+  const log = path.join(data, 'logs', 'frames.log')
+  if (existsSync(log)) console.error(`Fim do registro do app:\n${readFileSync(log, 'utf8').trim().split('\n').slice(-15).join('\n')}`)
+  throw err
+} finally {
+  host?.close?.()
+  app?.close()
+  await sleep(3000)
+  clean()
+}

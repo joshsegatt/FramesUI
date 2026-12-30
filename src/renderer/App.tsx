@@ -81,6 +81,9 @@ const MAX_CLIP_MB = 500
 /** Feito de um vídeo de entrada (fluxo pronto sem seed): refazer daria o mesmo resultado, então não há Variação. */
 const fromClip = (e: Entry) => e.params?.kind === 'app' && Object.keys(e.params.request.images ?? {}).some(k => k.startsWith('video:'))
 
+/** O pedido de quem anima uma foto sem escrever nada. */
+const ANIMATE_IDEA = msg('The scene comes alive with slow, natural movement; the camera stays still')
+
 export function App() {
   const [boot, setBoot] = useState<BootInfo | null>(null)
   const [bootError, setBootError] = useState('')
@@ -820,10 +823,10 @@ export function App() {
       // A junção falhou depois do pedaço pronto: ele entrou no Histórico sozinho.
       void window.api.history().then(setHistory).catch(() => {})
     })
-  // Uma imagem do Histórico vira o primeiro quadro do próximo vídeo.
-  async function useAsStart(from: Entry) {
+  // Uma imagem do Histórico, ou a foto aberta, vira o primeiro quadro do próximo vídeo.
+  async function animate(from: Entry | Photo) {
     try {
-      let blob = await (await fetch(src(from))).blob()
+      let blob = 'bytes' in from ? new Blob([from.bytes as Uint8Array<ArrayBuffer>]) : await (await fetch(src(from))).blob()
       // A ampliada passa do limite de envio, e o vídeo é bem menor que ela: vai reduzida.
       const full = await createImageBitmap(blob)
       const k = 2048 / Math.max(full.width, full.height)
@@ -835,8 +838,9 @@ export function App() {
         blob = await c.convertToBlob({ type: 'image/png' })
       }
       full.close()
-      await pickStart(new File([blob], from.file, { type: blob.type }))
+      await pickStart(new File([blob], 'file' in from ? from.file : from.name, { type: blob.type || 'image/png' }))
       if (app?.app === 'video') closeApp()
+      if (!prompt.trim()) setPrompt(anyLanguage ? tr(ANIMATE_IDEA) : ANIMATE_IDEA)
       setPhoto(null)
       // Sem vídeo no palco e com os ajustes abertos: é lá que o primeiro quadro aparece.
       setShown(now => ({ ...now, video: null }))
@@ -1009,6 +1013,12 @@ export function App() {
     if (photo) URL.revokeObjectURL(photo.url)
     setPhoto(null)
   }
+  const animateButton = (from: Entry | Photo) => (
+    <button className="btn small" onClick={() => void animate(from)} title={tr('Makes a video that starts from this image')}>
+      <Icon size={15}>{icons.video}</Icon>
+      {tr('Animate')}
+    </button>
+  )
   const editButton = (from: Entry | Photo) =>
     editor && (
       <button className="btn small" onClick={() => edit.start(from)} title={tr('Say what to change; painting the place is optional')}>
@@ -1216,15 +1226,21 @@ export function App() {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.repeat) void (editOpen ? edit.run() : idle ? press() : generate()) // tecla presa não enche a fila
   }
 
-  // A ideia da cena que está no destaque vira o pedido. Sem quem traduza, vai em inglês, que é o que os modelos entendem.
-  const idea = () => (anyLanguage ? tr(SCENES[scene].idea) : SCENES[scene].idea)
+  // A ideia da cena que está no destaque vira o pedido; com uma foto para animar, a cena é a dela. Sem quem traduza, vai em inglês, que é
+  // o que os modelos entendem.
+  const idea = () => {
+    const text = isVideo && startImage ? ANIMATE_IDEA : SCENES[scene].idea
+    return anyLanguage ? tr(text) : text
+  }
   const takeIdea = () => {
     setPrompt(idea())
     document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()
   }
   // No Início o botão nunca fica apagado: sem texto, ele traz a ideia da cena; faltando outra coisa (o modelo, a guia), abre onde ela se resolve.
+  // Sem modelo nenhum no PC, ele baixa o indicado, e a imagem sai sozinha no fim.
   const press = () => {
     if (canGenerate) return void generate()
+    if (starting) return beginWith(starter!.name, idea())
     if (!prompt.trim()) return takeIdea()
     setTuning(true)
   }
@@ -1467,10 +1483,13 @@ export function App() {
   // Nenhum modelo de imagem no PC: um clique baixa o indicado para a placa e gera a primeira imagem quando ele chega.
   const starter = boot && !boot.models.length && imageModels.length > 0 && imageModels.every(t => t.missing) ? starterOf(imageModels, boot.vramGb, boot.ramGb) : undefined
   const starterFull = !!starter && !!status && status.diskFreeGb * 2 ** 30 < starter.size
-  const beginWith = (name: string) => {
+  const starterBusy = !!starter && (starter.name in modelDl || !!firstModel)
+  /** O botão do Início baixa o modelo indicado: nenhum no PC, e a pessoa não escolheu outro caminho. */
+  const starting = !!starter && !starterFull && idle && !isVideo && !useRefs && !guideOn && (!tplName || tplName === starter.name)
+  const beginWith = (name: string, text = (chosenStyle ?? STYLES[0]).example) => {
     setError('')
     setModel(TPL + name)
-    if (!prompt.trim()) setPrompt((chosenStyle ?? STYLES[0]).example)
+    if (!prompt.trim()) setPrompt(text)
     setFirstModel(name)
     window.api.download(name, true).catch(err => {
       setError(message(err))
@@ -1543,7 +1562,7 @@ export function App() {
           {firstModel && <small>{tr('The image starts on its own when it finishes. You can change the text until then.')}</small>}
         </Download>
       ) : (
-        <button className="btn primary" onClick={() => beginWith(starter.name)} disabled={starterFull}>
+        <button className="btn" onClick={() => beginWith(starter.name)} disabled={starterFull}>
           <Icon>{icons.download}</Icon>
           {tr('Download and generate')}
         </button>
@@ -2275,6 +2294,7 @@ export function App() {
                     ) : (
                       <>
                         {editButton(photo)}
+                        {animateButton(photo)}
                         {upscaleButton(photo)}
                         {editor && (
                           <>
@@ -2428,6 +2448,7 @@ export function App() {
                           </button>
                         )}
                         {still && current.tool !== 'cutout' && current.width > 0 && editButton(current)}
+                        {still && animateButton(current)}
                         {still && current.tool === 'cutout' && (
                           <button className="btn small" onClick={e => openMenu('backdrop', e.currentTarget)} title={tr('A color, the original blurred, or a place you describe')}>
                             <Icon size={15}>{icons.backdrop}</Icon>
@@ -2493,7 +2514,6 @@ export function App() {
                             cutter && still && current.tool !== 'cutout' && { label: tr('Remove background'), icon: icons.cutout, act: () => removeBackground(current) },
                             still && current.tool === 'cutout' && { label: tr('New background'), icon: icons.backdrop, act: () => openMenu('backdrop', moreButton.current) },
                             still && current.width > 0 && refs.length < MAX_REFS && { label: tr('Use as reference'), icon: icons.refs, act: () => useAsRef(current) },
-                            still && { label: tr('Use as first frame'), icon: icons.video, act: () => void useAsStart(current) },
                             current.kind === 'video' && videoStatus?.ready && { label: tr('Extend'), icon: icons.plus, act: () => openMenu('extend', moreButton.current) },
                             // Não no filme montado do Studio: o motor não vê os cortes, e o quadro criado em cada um mistura as duas cenas.
                             current.kind === 'video' && !(current.director && current.shot === undefined) && { label: tr('Smoother motion'), icon: icons.video, act: () => void smoothVideo(current) },
@@ -2678,9 +2698,9 @@ export function App() {
                     </button>
                   </>
                 ) : (
-                <button className="btn primary" onClick={() => (idle ? press() : generate())} disabled={!canGenerate && !idle} title={idle ? tr('Ctrl + Enter') : undefined}>
-                  <Icon weight="fill">{icons.sparkle}</Icon>
-                  {others.length ? tr('Generate in {0} models', others.length + 1) : runs.length ? tr('Generate · {0} in queue', runs.length) : isVideo ? tr('Generate video') : tr('Generate image')}
+                <button className="btn primary" onClick={() => (idle ? press() : generate())} disabled={(!canGenerate && !idle) || (starting && starterBusy)} title={idle ? tr('Ctrl + Enter') : undefined}>
+                  <Icon weight="fill">{starting ? icons.download : icons.sparkle}</Icon>
+                  {starting ? (starterBusy ? tr('Downloading {0}', starter!.title) : tr('Download and generate ({0})', gbs(starter!.size))) : others.length ? tr('Generate in {0} models', others.length + 1) : runs.length ? tr('Generate · {0} in queue', runs.length) : isVideo ? tr('Generate video') : tr('Generate image')}
                 </button>
                 )}
               </div>
