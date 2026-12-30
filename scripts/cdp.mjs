@@ -6,7 +6,8 @@ import os from 'node:os'
 import path from 'node:path'
 import electron from 'electron'
 
-export const PORT = 9333
+// FRAMES_TEST_PORT: outra porta, quando outro programa em teste neste PC já usa esta.
+export const PORT = Number(process.env.FRAMES_TEST_PORT) || 9333
 // Perfil próprio das provas: o Frames do usuário pode ficar aberto (a trava de um Frames só vale por perfil) e o fluxo dele não muda.
 export const PROFILE = `--user-data-dir=${path.resolve('.verify', 'perfil')}`
 export const sleep = ms => new Promise(r => setTimeout(r, ms))

@@ -2529,5 +2529,7 @@
   "Say only the new place: a snowy pine forest at dusk, snow on the ground": "新しい場所だけを書いてください：夕暮れの雪の松林、地面には雪",
   "One person, no cuts. The first 73 frames are used: about 3 seconds of most videos. The person, the movement and the sound stay. The light on the person stays too, so a place at the same time of day fits best.": "1人、カットなし。最初の73フレームを使います（多くの動画で約3秒）。人物、動き、音はそのままです。人物に当たる光も変わらないため、同じ時間帯の場所がよく合います。",
   "Everyone in the video agreed to it.": "動画に写っている全員の同意を得ています。",
-  "Confirm that everyone in the video agreed to it.": "動画に写っている全員の同意を得ていることを確認してください。"
+  "Confirm that everyone in the video agreed to it.": "動画に写っている全員の同意を得ていることを確認してください。",
+  "Your video and the new one, side by side": "元の動画と新しい動画を並べて表示",
+  "This video cannot be played here. The new one is not affected.": "この動画はここでは再生できません。新しい動画に影響はありません。"
 }

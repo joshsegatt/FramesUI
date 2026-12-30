@@ -32,7 +32,7 @@ import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { awayFrom, backTo, NO_AWAY, newRun, onRunEvent, runState, type Away, type Run } from './queue'
 // Modelo atual (fluxo pronto) no seletor: "tpl:<nome>"; checkpoint: o nome do arquivo.
 import { installedModels, liveRivals, MAX_COMPARE, sharedSeed, toggleRival, TPL, type Slot } from './compare'
-import { Compare, UpscaleButton, Wipe, type Upscaler } from './Upscale'
+import { ClipCompare, Compare, UpscaleButton, Wipe, type Upscaler } from './Upscale'
 import { getLang, msg, num, setLang, tr, trn } from '../i18n.mjs'
 import { canImprove, savedEnhance } from '../engine/enhance.mjs'
 import { bestCount } from '../engine/best.mjs'
@@ -79,8 +79,8 @@ const PHASE = { installing: msg('Installing the engine'), updating: msg('Updatin
 /** O maior vídeo de entrada, o mesmo de MAX_CLIP em main.mjs: conferido antes de ler o arquivo para a memória. */
 const MAX_CLIP_MB = 500
 
-/** Feito de um vídeo de entrada (fluxo pronto sem seed): refazer daria o mesmo resultado, então não há Variação. */
-const fromClip = (e: Entry) => e.params?.kind === 'app' && Object.keys(e.params.request.images ?? {}).some(k => k.startsWith('video:'))
+/** O vídeo de entrada de que este foi feito, num fluxo pronto: não há Variação, e dá para comparar os dois. */
+const clipOf = (e: Entry) => (e.params?.kind === 'app' ? Object.entries(e.params.request.images ?? {}).find(([k]) => k.startsWith('video:'))?.[1].name : undefined)
 
 /** As páginas do menu Mais, na ordem em que aparecem. */
 const MORE: { view: View & NavIconName; label: string; about: string }[] = [
@@ -2366,7 +2366,9 @@ export function App() {
                 </figure>
               ) : current ? (
                 <figure className="result" key={current.file}>
-                  {current.kind === 'video' ? (
+                  {current.kind === 'video' && comparing && clipOf(current) ? (
+                    <ClipCompare before={inputSrc(clipOf(current)!)} after={src(current)} alt={current.prompt} />
+                  ) : current.kind === 'video' ? (
                     <video src={src(current)} controls autoPlay loop muted={current.tool !== 'speak'} playsInline aria-label={current.prompt} />
                   ) : peek && current.tool && current.startImage ? (
                     // Segurando \: a original no lugar do resultado, para ver o que mudou num piscar (também com a comparação aberta).
@@ -2471,6 +2473,12 @@ export function App() {
                             {tr('Compare')}
                           </button>
                         )}
+                        {current.kind === 'video' && clipOf(current) && (
+                          <button className="btn small" aria-pressed={comparing} onClick={() => setComparing(c => !c)} title={tr('Your video and the new one, side by side')}>
+                            <Icon size={15}>{icons.compare}</Icon>
+                            {tr('Compare')}
+                          </button>
+                        )}
                         {still && current.tool !== 'cutout' && current.width > 0 && editButton(current)}
                         {still && animateButton(current)}
                         {still && current.tool === 'cutout' && (
@@ -2503,7 +2511,7 @@ export function App() {
                             {tr('Variation')}
                           </button>
                         )}
-                        {!current.tool && !fromClip(current) && (
+                        {!current.tool && !clipOf(current) && (
                           <button className="btn small" onClick={() => generate(current)} disabled={!current.params} title={current.params ? tr('Generates again with everything the same and a new seed') : tr('Old result: no saved settings')}>
                             <Icon size={15}>{icons.dice}</Icon>
                             {tr('Variation')}

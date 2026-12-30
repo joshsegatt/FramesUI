@@ -1407,6 +1407,25 @@ button.reading[data-on] svg {
   pointer-events: none;
 }
 
+/* Dois vídeos lado a lado: o nome em cima, porque embaixo ficam os controles. */
+.compare[data-clips] video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  box-shadow: none;
+  animation: none;
+}
+.compare[data-clips] .compare-tag {
+  top: 10px;
+  bottom: auto;
+}
+.compare[data-clips] p {
+  margin: 56px 16px 0;
+  color: var(--text-2);
+}
+
 .confirm {
   display: inline-flex;
   align-items: center;
