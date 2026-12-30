@@ -1,8 +1,12 @@
 // A pasta de dados (framesHome/pickHome): a Frames que já existe ganha do disco com mais espaço, senão uma atualização
 // (ou a instalação do motor ao lado ocupando o disco) faria o app abrir numa pasta vazia, sem histórico nem motor.
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { chooseHome, closeHome, folderProblems } from '../src/engine/datahome.mjs'
 import { pickHome } from '../src/engine/install.mjs'
 
 const GB = 2 ** 30
@@ -36,4 +40,64 @@ test('duas Frames: a com histórico; no empate, o disco com mais espaço', () =>
 
 test('pasta Frames vazia ou com outro nome não conta', () => {
   assert.equal(pickHome([C, D, E], disk([C.root, 'Frames'], [C.root, 'Frames-switch', 'data'])), home(E))
+})
+
+const drive = (/** @type {{ root: string, free: number }} */ d, fixed = true) => ({ ...d, fixed })
+const history = (/** @type {{ root: string }} */ d, name = 'Frames') => [d.root, name, 'data', 'frames-history.json']
+
+test('um pendrive com uma Frames não vira a casa do app, nem num PC novo nem no de quem já usa', () => {
+  const now = () => [drive(C), drive(E, false)]
+  const first = chooseHome('', now, { user: 'Ana', exists: disk(history(E), [E.root, 'Frames', 'data']) })
+  assert.deepEqual(first, { home: home(C), lockedOut: '', removable: home(E) })
+  assert.deepEqual(folderProblems({ ...first, connected: true }).map(p => p.kind), ['folder'], 'a pessoa fica sabendo da pasta que ficou de fora')
+  const used = chooseHome('', now, { user: 'Ana', exists: disk(history(C), history(E), [E.root, 'Frames', 'data']) })
+  assert.equal(used.home, home(C))
+})
+
+test('a pasta anotada vale sem procurar; com o disco desligado, continua sendo ela; apagada, procura de novo', () => {
+  const never = () => assert.fail('não era para procurar')
+  assert.equal(chooseHome(home(D), never, { user: 'Ana', exists: disk([D.root, 'Frames']) }).home, home(D))
+  const gone = chooseHome(home(D), never, { user: 'Ana', exists: disk() })
+  assert.equal(gone.home, home(D), 'sem o disco, uma pasta vazia noutro lugar faria o histórico sumir')
+  assert.deepEqual(folderProblems({ ...gone, connected: false }).map(p => p.kind), ['drive'])
+  assert.equal(chooseHome(home(D), () => [drive(C), drive(D)], { user: 'Ana', exists: disk([D.root], history(C)) }).home, home(C))
+  assert.equal(chooseHome('lixo', () => [drive(C)], { user: 'Ana', exists: disk() }).home, home(C))
+})
+
+test('a Frames de outra conta do Windows: uma pasta própria, e a pergunta se ela é da pessoa', () => {
+  const locked = (/** @type {string} */ dir) => dir === home(D)
+  const first = chooseHome('', () => [drive(C), drive(D)], { user: 'Ana', exists: disk([D.root, 'Frames']), locked })
+  assert.deepEqual(first, { home: path.join(D.root, 'Frames-Ana'), lockedOut: home(D), removable: '' })
+  assert.deepEqual(folderProblems({ ...first, connected: true }).map(p => p.kind), ['locked'])
+})
+
+test('fechar a pasta: só a pessoa, o sistema e os administradores, também no que já estava dentro; atalho não é atravessado', { skip: process.platform !== 'win32' && 'permissões do Windows' }, async () => {
+  const base = mkdtempSync(path.join(os.tmpdir(), "frames-perm-d'água "))
+  const dir = path.join(base, 'Frames')
+  const others = path.join(base, 'fora')
+  const rules = (/** @type {string} */ f) => execFileSync('icacls', [f], { encoding: 'latin1' })
+  try {
+    mkdirSync(path.join(dir, 'data', 'output'), { recursive: true })
+    mkdirSync(others)
+    // Como na raiz de um disco: qualquer conta (S-1-5-11, usuários autenticados) pode mudar o que há ali.
+    execFileSync('icacls', [base, '/grant', '*S-1-5-11:(OI)(CI)M'])
+    const file = path.join(dir, 'data', 'output', 'a.png')
+    writeFileSync(file, 'a')
+    writeFileSync(path.join(others, 'modelo'), 'm')
+    symlinkSync(others, path.join(dir, 'data', 'models'), 'junction')
+    const wide = rules(path.join(others, 'modelo'))
+    assert.match(rules(file), /\(I\)\(M\)/)
+    assert.equal(await closeHome(dir), 'closed')
+    for (const f of [dir, file]) {
+      assert.doesNotMatch(rules(f), /\(M\)|\(RX\)/, f)
+      assert.equal(rules(f).match(/\(F\)/g)?.length, 3, f)
+    }
+    assert.equal(rules(path.join(others, 'modelo')), wide)
+    writeFileSync(file, 'b')
+    writeFileSync(path.join(dir, 'novo'), 'c')
+    assert.doesNotMatch(rules(path.join(dir, 'novo')), /\(M\)/)
+    assert.equal(await closeHome(dir), 'already')
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
 })

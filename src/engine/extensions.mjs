@@ -7,7 +7,7 @@ import { copyFileSync, createWriteStream, existsSync, lstatSync, mkdirSync, read
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { enginePaths, engineVersion, ensureUv, run, tar } from './install.mjs'
+import { engineKind, enginePaths, engineVersion, ensureUv, run, tar } from './install.mjs'
 import { tr } from '../i18n.mjs'
 
 /**
@@ -345,7 +345,7 @@ export async function removeExtension(home, id, { log, step, tools: given }) {
 // bibliotecas nele: instalar ou remover uma num motor deixa o Python do outro para trás, e ele acerta ao ligar.
 
 /** Versão do motor instalado agora (a pasta do motor ativo). @param {string} home */
-const installedVersion = home => engineVersion(enginePaths(home).engine) ?? ''
+const installedVersion = home => engineVersion(enginePaths(home).engine, engineKind(process.env, home)) ?? ''
 
 // Enquanto as bibliotecas voltam, a versão gravada é esta marca: se o app fechar no meio, a próxima abertura tenta de novo,
 // partindo da foto já refeita (o Python, a essa altura, tem parte das bibliotecas das extensões).
