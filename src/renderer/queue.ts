@@ -83,7 +83,7 @@ export const onRunEvent = (runs: Run[], ev: RunEvent, now = Date.now()): Run[] =
 export function runState(runs: Run[], run: Run, engine: 'on' | 'waking' | 'asleep', flow: number): { title: string; detail: string } {
   // O modo Texto do Editar: o modelo de visão lê o que saiu antes de aceitar (e pede outra tentativa se a grafia não bate).
   if (run.checking && run.choosing) return { title: tr('Choosing the best option'), detail: tr('A vision model compares the options with your prompt') }
-  if (run.checking && run.before) return { title: tr('Checking who appears'), detail: tr('A vision model looks at the photo and at the video') }
+  if (run.checking && run.before) return { title: tr('Checking who appears'), detail: tr('A vision model looks at the pictures') }
   if (run.checking) return { title: tr('Checking the result'), detail: tr('A vision model reads what came out') }
   if (run.tool && run.started) return { title: run.tool, detail: '' }
   if (run.stage === 3) return { title: tr(FINISHING[run.doing ?? ''] ?? msg('Finishing')), detail: tr('Turning the result into an image or video') }

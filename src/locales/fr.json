@@ -2554,7 +2554,7 @@
   "Someone in the photo, in the video or in the description may be under 18. Children are not changed in videos here.": "Une personne sur la photo, dans la vidéo ou dans la description a peut-être moins de 18 ans. Ici, on ne remplace pas d’enfants dans les vidéos.",
   "The photo, the video or the description could not be checked. Try others, with the people clearly visible.": "La photo, la vidéo ou la description n’a pas pu être vérifiée. Essayez-en d’autres, avec des personnes bien visibles.",
   "Checking who appears": "Vérification des personnes visibles",
-  "A vision model looks at the photo and at the video": "Un modèle de vision regarde la photo et la vidéo",
+  "A vision model looks at the pictures": "Un modèle de vision regarde les images",
   "No person was found at the start of this video.": "Aucune personne n’a été trouvée au début de cette vidéo.",
   "Good": "Bon",
   "Best": "Meilleur",
@@ -2571,5 +2571,12 @@
   "Camerawork": "Caméra",
   "Who films": "Qui filme",
   "Settings of the shot": "Réglages du plan",
-  "This shot is always filmed on this computer, because the mouth follows the song.": "Ce plan est toujours filmé sur cet ordinateur, car la bouche suit la chanson."
+  "This shot is always filmed on this computer, because the mouth follows the song.": "Ce plan est toujours filmé sur cet ordinateur, car la bouche suit la chanson.",
+  "Change the place of a video": "Changer le lieu d'une vidéo",
+  "The person of your video in another place, with the same clothes, movement and sound.": "La personne de votre vidéo dans un autre lieu, avec les mêmes vêtements, le même mouvement et le même son.",
+  "The new place": "Le nouveau lieu",
+  "Say only the new place: a snowy pine forest at dusk, snow on the ground": "Écrivez seulement le nouveau lieu : une forêt de pins enneigée au crépuscule, de la neige au sol",
+  "One person, no cuts. The first 73 frames are used: about 3 seconds of most videos. The person, the movement and the sound stay. The light on the person stays too, so a place at the same time of day fits best.": "Une personne, sans coupe. Les 73 premières images sont utilisées : environ 3 secondes de la plupart des vidéos. La personne, le mouvement et le son restent. La lumière sur la personne reste aussi : un lieu à la même heure du jour convient mieux.",
+  "Everyone in the video agreed to it.": "Toutes les personnes dans la vidéo ont donné leur accord.",
+  "Confirm that everyone in the video agreed to it.": "Confirmez que toutes les personnes dans la vidéo ont donné leur accord."
 }

@@ -202,7 +202,7 @@ export function AppPanel({ app, images, onImage, agree, format, setFormat, secon
           </div>
         ))}
 
-      {agree && <Consent {...agree}>{tr('Everyone in the photo and in the video agreed to it.')}</Consent>}
+      {agree && <Consent {...agree}>{has('image') ? tr('Everyone in the photo and in the video agreed to it.') : tr('Everyone in the video agreed to it.')}</Consent>}
 
       {has('format') && (
         <fieldset className="field">
