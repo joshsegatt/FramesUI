@@ -167,7 +167,15 @@ try {
   fail((await ends())[0] === 0 && !node(await assemble(), 'Video Slice').length, 'O plano inteiro ainda saiu cortado.')
 
   // Um vídeo e uma foto da pessoa no lugar de planos: nada entra sem a autorização, e o que é dela fica quando o texto muda.
+  /** Abre uma das três partes do painel do plano, e só ela aparece. */
+  const side = async (/** @type {'scene' | 'camera' | 'crew'} */ k) => {
+    await click(`[aria-controls="desk-${k}"]`)
+    await sleep(200)
+    const seen = await js(`[...document.querySelectorAll('.desk-side')].filter(e => e.offsetHeight).map(e => e.id).join()`)
+    fail(seen === `desk-${k}`, `No painel aparece ${seen}, e não ${k}.`)
+  }
   const give = async (/** @type {string} */ file) => {
+    await side('crew')
     await js(`document.querySelector('[data-own]').scrollIntoView({ block: 'center' })`)
     const { root } = await app.cdp('DOM.getDocument')
     const { nodeId } = await app.cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-own] input[type=file]' })
@@ -188,6 +196,11 @@ try {
   const refused = await js(`window.api.directorOwnPhoto({ name: 'x', image: new Uint8Array(50), consent: false }).then(() => '', e => e.message)`)
   fail(/autoriz/.test(refused), `Sem autorização, o processo principal respondeu: ${refused}`)
   await pick(2)
+  fail(await js(`document.querySelector('#desk-scene textarea').offsetHeight > 0`), 'O painel do plano deveria abrir na cena.')
+  await side('scene')
+  await app.shot('231-painel-cena')
+  await side('camera')
+  await app.shot('232-painel-camera')
   await give('src/renderer/assets/studio/camera-static.mp4')
   await waitFor('prévia', `document.querySelector('.desk-own-view video').readyState > 0`, 10)
   await app.shot('222-meu-video')
@@ -274,6 +287,14 @@ try {
     const hits = await js(SCAN)
     fail(!hits.length, `${lang}: ${hits.join(' | ')}`)
     if (['ru', 'de', 'ja'].includes(lang)) await app.shot(`221-corte-${lang}`)
+    for (const k of /** @type {const} */ (['scene', 'camera'])) {
+      await side(k)
+      await js(`document.querySelector('#desk-${k}').scrollIntoView({ block: 'center' })`)
+      await js(SETTLE)
+      const part = await js(SCAN)
+      fail(!part.length, `${lang}, ${k}: ${part.join(' | ')}`)
+      if (['ru', 'de', 'ja'].includes(lang)) await app.shot(`232-painel-${k}-${lang}`)
+    }
     await give('src/renderer/assets/studio/camera-static.mp4')
     await js(`document.querySelector('[data-own]').scrollIntoView({ block: 'center' })`)
     await js(SETTLE)

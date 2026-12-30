@@ -2664,5 +2664,10 @@
   "about {0} min": "около {0} мин",
   "The shots already filmed stay as they are. Redo the video of one to get three of it.": "Уже снятые планы остаются как есть. Переделайте видео одного из них, чтобы получить три варианта.",
   "Film grain": "Плёночное зерно",
-  "A light, moving texture over the whole film, like on film stock. The file gets a few times larger.": "Лёгкая подвижная текстура на всём фильме, как на киноплёнке. Файл становится в несколько раз больше."
+  "A light, moving texture over the whole film, like on film stock. The file gets a few times larger.": "Лёгкая подвижная текстура на всём фильме, как на киноплёнке. Файл становится в несколько раз больше.",
+  "Scene": "Сцена",
+  "Camerawork": "Камера",
+  "Who films": "Кто снимает",
+  "Settings of the shot": "Настройки плана",
+  "This shot is always filmed on this computer, because the mouth follows the song.": "Этот план всегда снимается на этом компьютере, потому что губы следуют за песней."
 }

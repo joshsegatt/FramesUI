@@ -2566,5 +2566,10 @@
   "about {0} min": "etwa {0} min",
   "The shots already filmed stay as they are. Redo the video of one to get three of it.": "Bereits gefilmte Einstellungen bleiben, wie sie sind. Mach das Video einer Einstellung neu, um drei davon zu bekommen.",
   "Film grain": "Filmkorn",
-  "A light, moving texture over the whole film, like on film stock. The file gets a few times larger.": "Eine leichte, bewegte Textur über dem ganzen Film, wie auf Filmmaterial. Die Datei wird um ein Mehrfaches größer."
+  "A light, moving texture over the whole film, like on film stock. The file gets a few times larger.": "Eine leichte, bewegte Textur über dem ganzen Film, wie auf Filmmaterial. Die Datei wird um ein Mehrfaches größer.",
+  "Scene": "Szene",
+  "Camerawork": "Kamera",
+  "Who films": "Wer filmt",
+  "Settings of the shot": "Einstellungen der Aufnahme",
+  "This shot is always filmed on this computer, because the mouth follows the song.": "Diese Aufnahme wird immer auf diesem Computer gefilmt, weil der Mund dem Lied folgt."
 }

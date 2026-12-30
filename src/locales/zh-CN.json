@@ -2517,5 +2517,10 @@
   "about {0} min": "约 {0} 分钟",
   "The shots already filmed stay as they are. Redo the video of one to get three of it.": "已拍好的镜头保持不变。重做某个镜头的视频即可得到三个版本。",
   "Film grain": "胶片颗粒",
-  "A light, moving texture over the whole film, like on film stock. The file gets a few times larger.": "为整部影片加上轻微的动态质感，像胶片一样。文件会大几倍。"
+  "A light, moving texture over the whole film, like on film stock. The file gets a few times larger.": "为整部影片加上轻微的动态质感，像胶片一样。文件会大几倍。",
+  "Scene": "场景",
+  "Camerawork": "镜头",
+  "Who films": "谁来拍",
+  "Settings of the shot": "镜头设置",
+  "This shot is always filmed on this computer, because the mouth follows the song.": "这个镜头始终在这台电脑上拍摄，因为口型要跟着歌曲。"
 }
