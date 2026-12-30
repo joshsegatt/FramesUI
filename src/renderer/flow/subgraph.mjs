@@ -111,6 +111,22 @@ export function withSubs(catalog, subs, open) {
 }
 
 /**
+ * O valor que uma entrada do subgrafo já traz de dentro: o do primeiro campo que ela alimenta.
+ * @param {Sub} sub @param {string} name @param {Map<string, Sub>} byId @param {number} [depth] @returns {unknown}
+ */
+function valueInside(sub, name, byId, depth = 0) {
+  if (depth > MAX_DEPTH) return
+  for (const e of sub.edges) {
+    if (e.source !== IN || sub.inputs[slot(e.sourceHandle)]?.name !== name) continue
+    const n = sub.nodes.find(n => n.id === e.target)
+    const field = e.targetHandle.slice(2)
+    const inner = n && byId.get(n.type)
+    const value = n?.values[field] ?? (inner && valueInside(inner, field, byId, depth + 1))
+    if (value !== undefined) return value
+  }
+}
+
+/**
  * Os nós e ligações com cada subgrafo aberto no lugar do nó dele. O id de um nó de dentro leva o caminho: "12:7". O subgrafo pulado ou
  * silenciado fica inteiro, com os tipos das portas, e `runnable` o trata como qualquer nó.
  * @param {FlowNode[]} nodes @param {FlowEdge[]} edges @param {Sub[]} subs @param {number} [depth] @param {string} [only] abre só este nó
@@ -136,6 +152,11 @@ export function unfold(nodes, edges, subs, depth = 0, only) {
       const to = given.get(e.target) ?? { values: {}, random: [], step: {} }
       const field = e.targetHandle.slice(2)
       if (host.values[port.name] !== undefined) to.values[field] = host.values[port.name]
+      // A mesma entrada pode ir a um campo e a uma porta sem campo (uma conta): a porta recebe o valor do campo.
+      else if (sub.nodes.find(n => n.id === e.target)?.values[field] === undefined) {
+        const value = valueInside(sub, port.name, byId)
+        if (value !== undefined) to.values[field] = value
+      }
       if (host.random?.includes(port.name)) to.random.push(field)
       if (host.step?.[port.name]) to.step[field] = host.step[port.name]
       given.set(e.target, to)

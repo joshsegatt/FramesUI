@@ -308,6 +308,12 @@ export function runnable(nodes, edges, catalog) {
   return { nodes: live.filter(n => !off.has(n.id) && !isSwitch(n.id)), edges: es.filter(e => !isSwitch(e.target)).flatMap(e => picked(e) ?? []) }
 }
 
+/** Um valor escrito serve numa porta que só tem ligação? O motor aceita o número no lugar dela. @param {string} type @param {unknown} value */
+const takes = (type, value) => {
+  const kinds = { number: ['INT', 'FLOAT', '*'], boolean: ['BOOLEAN', '*'], string: ['STRING', '*'] }[/** @type {string} */ (typeof value)]
+  return !!kinds && type.split(',').some(t => kinds.includes(t))
+}
+
 /**
  * Converte o grafo do editor no pedido que o motor executa. Só entram os nós que levam a um nó de saída;
  * nó solto e incompleto no canto do canvas não impede a execução. roots: nós que também contam como fim do caminho (rodar até um nó
@@ -342,12 +348,14 @@ export function toPrompt(graphNodes, graphEdges, catalog, roots = []) {
     }
     /** @type {Record<string, unknown>} */
     const inputs = {}
-    const connected = new Set(edges.filter(e => e.target === id).map(e => e.targetHandle.slice(2)))
+    // O valor escrito também conta como ligado: num campo que cresce, é ele que faz a porta existir.
+    const connected = new Set([...edges.filter(e => e.target === id).map(e => e.targetHandle.slice(2)), ...Object.keys(node.values)])
     for (const input of activeInputs(def.inputs, node.values, connected)) {
       // Campo também aceita ligação: com ligação, o valor vem do outro nó.
       const edge = edges.find(e => e.target === id && e.targetHandle === `i:${input.name}`)
       if (edge) inputs[input.name] = [edge.source, Number(edge.sourceHandle.slice(1))]
       else if (input.widget) inputs[input.name] = (input.computed ? undefined : node.values[input.name]) ?? input.widget.default
+      else if (input.link && takes(input.link, node.values[input.name])) inputs[input.name] = node.values[input.name]
       else if (!input.optional) errors[id] ??= tr('The input "{0}" is not connected.', input.name)
     }
     prompt[id] = { class_type: node.type, inputs }

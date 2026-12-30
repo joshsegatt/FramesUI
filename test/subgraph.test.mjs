@@ -62,6 +62,40 @@ test('subgrafo dobrado: um nó só, com os campos de dentro, e o valor dele venc
   assert.equal(ask(folded(doc({ widgets_values: [], widgets_values_named: undefined }))).prompt['1:10'].inputs.width, 64)
 })
 
+test('a mesma entrada num campo e numa conta: a conta recebe o número, o de dentro ou o que a pessoa pôs no nó', () => {
+  // Como no fluxo pronto do SCAIL-2: "length" vai ao campo de um nó e à porta "values.b" de uma conta, sem nada ligado do lado de fora.
+  const file = (width, host = {}) => ({
+    nodes: [
+      { id: 1, type: 'conta', pos: [0, 0], inputs: [field('length', null)], outputs: image([1]), widgets_values: [], ...host },
+      { id: 2, type: 'SaveImage', pos: [400, 0], inputs: [{ name: 'images', type: 'IMAGE', link: 1 }], widgets_values: ['Frames'] },
+    ],
+    links: [[1, 1, 0, 2, 0, 'IMAGE']],
+    definitions: {
+      subgraphs: [{
+        id: 'conta', name: 'Conta', inputs: [{ name: 'length', type: 'INT' }], outputs: [{ name: 'IMAGE', type: 'IMAGE' }],
+        nodes: [
+          { id: 10, type: 'EmptyImage', pos: [0, 0], inputs: [field('width', 1), field('height', 4)], outputs: image([3]), widgets_values: [width, 96, 1, 0] },
+          { id: 11, type: 'ComfyMathExpression', pos: [0, 0], inputs: [{ name: 'values.a', type: 'FLOAT,INT,BOOLEAN', link: 5 }, { name: 'values.b', type: 'FLOAT,INT,BOOLEAN', link: 2 }], outputs: [{ name: 'FLOAT', type: 'FLOAT', links: [] }, { name: 'INT', type: 'INT', links: [4] }], widgets_values: ['b * 2'] },
+        ],
+        links: [link(1, -10, 0, 10, 0, 'INT'), link(2, -10, 0, 11, 1, 'FLOAT,INT,BOOLEAN'), link(3, 10, 0, -20, 0, 'IMAGE'), link(4, 11, 1, 10, 1, 'INT'), link(5, -10, 0, 11, 0, 'FLOAT,INT,BOOLEAN')],
+      }],
+    },
+  })
+  const sent = flow => {
+    const { prompt, errors } = ask(flow)
+    assert.deepEqual(errors, {})
+    return [prompt['1:10'].inputs.width, prompt['1:11'].inputs['values.b'], prompt['1:10'].inputs.height[0]]
+  }
+  const flow = folded(file(81))
+  assert.deepEqual(sent(flow), [81, 81, '1:11'])
+  flow.nodes.find(n => n.id === '1').values.length = 33
+  assert.deepEqual(sent(flow), [33, 33, '1:11'])
+  // Desfeito em nós normais e guardado num arquivo, a conta continua com o número.
+  const { nodes, edges } = flatten(flow)
+  const back = importFlow(json(toFramesFile('x', nodes, edges)), catalog)
+  assert.equal(toPrompt(back.nodes, back.edges, catalog).prompt['1:11'].inputs['values.b'], 33)
+})
+
 test('subgrafo pulado passa a entrada adiante, e silenciado não roda', () => {
   const muted = ask(folded(doc({ mode: 2 })))
   assert.deepEqual(muted.prompt, {})
