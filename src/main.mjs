@@ -158,6 +158,7 @@ const writeSettings = s => {
   if (settingsHeld && !lastSettings) throw new Error(tr('{0} could not be read: another program is using it. Nothing was lost. Try again in a moment.', path.basename(settingsFile)))
   mkdirSync(data, { recursive: true })
   writeWhole(settingsFile, JSON.stringify(s)) // cair a luz no meio não volta os ajustes ao padrão
+  lastSettings = { ...s }
 }
 
 // Idioma: o que o usuário escolheu em Ajustes ou, em "auto", o em que o Windows aparece (getLocale; a lista de preferidos pode
@@ -462,7 +463,13 @@ function boot() {
     // "cuda:0 AMD Radeon RX 9070 : native" -> "AMD Radeon RX 9070"
     const gpu = String(device?.name ?? tr('Unknown graphics card')).replace(/^\w+:\d+\s+/, '').replace(/\s+:.*$/, '')
     // Placa simulada da prova (FRAMES_VRAM_GB) não fica nos ajustes: a próxima abertura normal começa com a placa de verdade.
-    if (!process.env.FRAMES_VRAM_GB && (vramGb !== settings.vramGb || gpu !== settings.gpu)) writeSettings({ ...readSettings(), vramGb, gpu })
+    if (!process.env.FRAMES_VRAM_GB && (vramGb !== settings.vramGb || gpu !== settings.gpu)) {
+      try {
+        writeSettings({ ...readSettings(), vramGb, gpu })
+      } catch (err) {
+        log(`Graphics card not saved: ${inEnglish(err instanceof Error ? err.message : String(err))}`) // fica para a próxima abertura
+      }
+    }
     // Primeira vez nesta placa: só agora se sabe qual é e quanta memória tem. Se as opções certas são outras, liga de novo.
     if (argsFor(gpu, vramGb).join() !== memArgs.join()) {
       memArgs = argsFor(gpu, vramGb)
