@@ -4,7 +4,7 @@ description: Where FramesUI keeps images, models and settings, how updates work,
 
 # Updates and your data
 
-Your images, videos, texts and models stay on your computer. Here is where, and what the app does on its own.
+Your images, videos, texts and models stay on your computer, unless you turn on one of [three options](#what-can-leave-your-computer). Here is where, and what the app does on its own.
 
 ## Updates
 
@@ -79,11 +79,19 @@ Models and the engine are not included, because they can be downloaded again. Wo
 ## What uses the internet
 
 - The engine, the first time.
-- The models you choose to download.
+- The models you choose to download. When you paste a model link, FramesUI reads that page on Hugging Face or Civitai.
 - The check for new versions, on GitHub.
 - Some extension nodes, which download models from Hugging Face. The **Extensions** page says which ones.
 
-Nothing you write or make is sent anywhere. The engine only answers to your own computer.
+None of these sends what you write or make. The engine only answers to your own computer.
+
+## What can leave your computer
+
+Three options send something out. All three are off until you turn them on:
+
+- **[Paid models](./paid-models)**: the text you write and the pictures you add for a paid image or video go to OpenRouter and to the company of the model. The same happens to a [Studio shot you film with a paid model](./director#film-a-shot-with-a-paid-model).
+- **[Wikipedia](./agent#wikipedia)**, for the Agent: only the search words go out, to the English Wikipedia.
+- **[Outside agents](./agents)**, such as Claude Code or Cursor: the agent can search your History, read what you wrote there and see a preview of a result. If its model runs online, what it reads and sees goes to the company behind it.
 
 ## Uninstall
 

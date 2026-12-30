@@ -196,7 +196,7 @@ FramesUI was tested on an AMD Radeon RX 9070 and on an NVIDIA GeForce RTX 5070 T
 
 ## Privacy
 
-- Everything runs on your computer. The engine only listens on `127.0.0.1`, and your images, videos and texts never leave the PC. The one exception is **Paid models**, which you have to connect yourself: what you write and add on that page goes to OpenRouter and to the company of the model.
+- Everything runs on your computer. The engine only listens on `127.0.0.1`, and your images, videos and texts stay on the PC. There are three exceptions, all off until you turn them on: **Paid models** (what you write and add goes to OpenRouter and to the company of the model), **Wikipedia** for the Agent (only the search words) and **outside agents** through MCP (the agent can read your History and see previews of the results; if its model runs online, that goes to the company behind it).
 - FramesUI uses the internet to download the engine, the models you choose and the updates (checked on GitHub). When you paste a model link, it reads that page on Hugging Face or Civitai. Some extension nodes download models from Hugging Face when you use them; the Extensions page says which ones.
 - **Copy diagnostics** (in Settings and on the error screen) gathers versions, card and the latest errors, without your folder or your name. Nothing is sent: you paste it wherever you like.
 
