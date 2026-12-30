@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -7,7 +7,7 @@ import { castText, keepSaved, personPhoto, readDirector, readElement } from '../
 import { filmState } from '../src/engine/filmhost.mjs'
 import { createMcpServer, unsafeTarget } from '../src/engine/mcp.mjs'
 import { personHost } from '../src/engine/personhost.mjs'
-import { headIn, personPrompt, readHead, readPerson, showsFace, withHead } from '../src/engine/person.mjs'
+import { headIn, personPrompt, readHead, readPerson, readWorn, showsFace, withHead, withWorn } from '../src/engine/person.mjs'
 
 const SEEN = { people: 1, look: 'a retired pilot in his sixties', face: 'square face, gray beard', skin: 'light olive skin', eyes: 'dark brown almond eyes', hair: 'short gray hair', body: 'average build' }
 const PHOTO = 'frames_pessoa_1766900000000_a1b2c3.jpg'
@@ -41,6 +41,26 @@ test('só a foto guardada com autorização entra no filme, e ela segue no eleme
   assert.ok(!('photo' in (readElement({ kind: 'places', name: 'Rua', look: 'a street', photo: PHOTO }).element ?? {})))
   assert.equal(keepSaved(/** @type {any} */ (plan(undefined)), [/** @type {any} */ (saved)]).cast[0].photo, PHOTO)
   assert.ok(castText(ok.cast[0], ok.look).includes('three times side by side'))
+})
+
+test('óculos e careca vêm da pergunta à parte e acertam a ficha, sem dizer as duas coisas', () => {
+  assert.deepEqual(readWorn('{"glasses": "Black round frames", "bald": false}'), { glasses: 'black round frames', bald: false })
+  for (const none of ['none', '<None>', 'None.', 'no glasses']) assert.equal(readWorn(JSON.stringify({ glasses: none, bald: true }))?.glasses, '', none)
+  for (const bad of ['', undefined, '{"glasses": true, "bald": false}', '{"glasses": "none"}', '{"glasses": "", "bald": false}']) assert.equal(readWorn(bad), null, String(bad))
+  const face = (/** @type {string} */ said, glasses = 'thin gold frames') => withWorn({ face: said, hair: 'short hair' }, { glasses, bald: false }).face
+  const on = 'wearing glasses, thin gold frames'
+  assert.equal(face('square face, no glasses, gray beard'), `${on}, square face, gray beard`)
+  assert.equal(face('square face, no glasses or facial hair'), `${on}, square face, no facial hair`)
+  assert.equal(face('square face, no marks or glasses.'), `${on}, square face, no marks`)
+  assert.equal(face('no glasses'), on)
+  assert.equal(face('square face, black glasses'), 'square face, black glasses', 'a ficha já diz')
+  assert.equal(face('square face, no glasses', ''), 'square face, no glasses')
+  assert.ok(face('x'.repeat(160)).startsWith(on) && face('x'.repeat(160)).length === 160)
+  assert.equal(withWorn({ face: 'a', hair: 'short gray hair' }, { glasses: '', bald: true }).hair, 'bald head')
+  assert.equal(withWorn({ face: 'a', hair: 'bald head, gray sides' }, { glasses: '', bald: true }).hair, 'bald head, gray sides')
+  const same = { face: 'a', hair: 'b' }
+  assert.equal(withWorn(same, null), same)
+  assert.equal(withWorn(same, { glasses: 'black frame with gold logo', bald: false }), same, 'o filme recusaria a ficha')
 })
 
 test('a cabeça sai da foto sem a roupa, e caixa que não serve é recusada', () => {
@@ -90,6 +110,43 @@ test('o nome da foto não volta ao agente, nem no pedido ao motor de uma folha n
   const seen = await reply(() => [{ type: 'text', text: JSON.stringify({ in: { image: named }, seed: 3 }) }])
   assert.ok(!seen.includes('frames_pessoa') && !seen.includes('rosto') && seen.includes('photo of a person') && seen.includes('seed'), seen)
   assert.doesNotMatch(await reply(() => { throw new Error(`missing ${PHOTO}`) }), /frames_pessoa/)
+})
+
+test('foto sem ninguém: cada pergunta uma vez só, a foto é recusada e não fica no disco', async () => {
+  const inputDir = mkdtempSync(path.join(os.tmpdir(), 'pessoa-'))
+  try {
+    /** @type {any} */
+    let use
+    let head = 'There is no person in the image.'
+    /** @type {string[]} */
+    const asked = []
+    personHost(/** @type {any} */ ({
+      inputDir,
+      boot: async () => {},
+      agentBrain: async () => ({ name: 'x', type: 'x', label: 'x', sees: true }),
+      askBrain: async (/** @type {any} */ _brain, /** @type {string} */ system) => {
+        asked.push(system)
+        return system.startsWith('You find the head') ? head : system.startsWith('You look at one photo') ? '{"glasses": "round frames", "bald": false}' : JSON.stringify(SEEN)
+      },
+      track: () => ({ signal: new AbortController().signal, queued: () => {}, done: () => {} }),
+      uploadImage: async (/** @type {any} */ _bytes, /** @type {string} */ prefix) => {
+        copyFileSync('src/renderer/assets/styles/editorial.jpg', path.join(inputDir, `${prefix}_1_a.jpg`))
+        return `${prefix}_1_a.jpg`
+      },
+      writeLog: () => {},
+      action: (/** @type {string} */ _channel, /** @type {any} */ _info, /** @type {any} */ run) => (use = run),
+    }))
+    await assert.rejects(use({ bytes: new Uint8Array(3), member: { look: 'a pilot' }, consent: true }))
+    assert.equal(asked.length, 2)
+    assert.equal(new Set(asked).size, 2)
+    assert.deepEqual(readdirSync(inputDir), [])
+    head = '{"head": [300, 100, 700, 500]}'
+    const used = await use({ bytes: new Uint8Array(3), member: { look: 'a pilot' }, consent: true })
+    assert.deepEqual(readdirSync(inputDir), [used.photo])
+    assert.match(used.traits.face, /^wearing glasses, round frames/)
+  } finally {
+    rmSync(inputDir, { recursive: true, force: true })
+  }
 })
 
 test('app fechado no meio da leitura: a foto que não virou personagem sai na abertura seguinte, e só ela', () => {
