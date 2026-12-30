@@ -26,6 +26,8 @@ test('trocar a pessoa: um vídeo curto é uma parte só, com o texto, a seed e o
   }
   const masks = only(build({ frames: 145 }).prompt, 'SCAIL2ColoredMask')
   assert.deepEqual(masks.map(i => [i.sort_by, i.object_indices]), [['area', '0'], ['area', '0']], 'só a pessoa maior muda, nas duas partes')
+  const long = build({ frames: 145 }).prompt
+  assert.ok(masks.every(i => long[i.ref_track_data[0]].class_type === 'MaskComposite') && only(long, 'SAM3_VideoTrack').length === 2, 'na foto, vale o recorte dela, nas duas partes')
   assert.deepEqual(only(prompt, 'Video Slice')[0].duration, 57.5 / 24)
   assert.ok(only(prompt, 'GetVideoComponents').every(i => prompt[i.video[0]].class_type === 'Video Slice'), 'o vídeo inteiro abriria na memória')
   assert.ok(prompt[only(prompt, 'CreateVideo')[0].audio[0]].class_type === 'GetVideoComponents')
@@ -47,6 +49,8 @@ test('trocar a pessoa: a foto entra inteira e recortada sobre a cena desfocada, 
     const size = prompt[put.source[0]].inputs
     assert.deepEqual([put.x, put.y, size['resize_type.width'], size['resize_type.height']], at)
     // Nem o modelo nem quem acha a pessoa olham a foto como veio, com o fundo dela.
+    const [mask] = only(prompt, 'MaskComposite')
+    assert.deepEqual([mask.x, mask.y, only(prompt, 'SolidMask')[0].width, only(prompt, 'SolidMask')[0].height], [put.x, put.y, ...(wide ? [1792, 1024] : [1024, 1792])], 'a máscara fica onde a foto foi colada')
     const sees = [only(prompt, 'WanSCAILToVideo')[0].reference_image, only(prompt, 'CLIPVisionEncode')[0].image]
     assert.ok(sees.every(link => prompt[link[0]].class_type === 'ImageCompositeMasked'))
     assert.ok(only(prompt, 'RemoveBackground').every(i => prompt[i.image[0]].class_type === 'LoadImage'))

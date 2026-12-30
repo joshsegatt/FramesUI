@@ -28,6 +28,8 @@ const WHO = 'human'
 const MAIN = { sort_by: 'area', object_indices: '0' }
 /** Quanto da borda do recorte sai, em pontos: nela ainda há a luz do fundo da foto. */
 const EDGE = 2
+/** Quanto a máscara da pessoa encolhe a mais: rente ao recorte, voltava um fio claro no contorno do cabelo. */
+const INSIDE = 4
 
 /** @typedef {[number, number, number, number]} Box x1, y1, x2, y2 em pontos da imagem */
 /** @typedef {{ width: number, height: number }} Size */
@@ -178,9 +180,9 @@ export function swapPrompt(template, objectInfo, p) {
     Object.assign(nodeOf(picture.inputs.input).inputs, { batch_index: i * (PART - REPEATED), length: i ? length - PART + REPEATED : Math.min(PART, length) })
   }
   for (const [, n] of all('SamplerCustom')) n.inputs.noise_seed = p.seed
-  // Quem o motor procura na foto e no vídeo: o fluxo vem com o assunto do exemplo dele.
+  // Quem o motor procura no vídeo: o fluxo vem com o assunto do exemplo dele.
   for (const [, n] of all('SAM3_VideoTrack')) nodeOf(n.inputs.conditioning).inputs.text = WHO
-  for (const [, n] of all('SCAIL2ColoredMask')) Object.assign(n.inputs, MAIN)
+  for (const [, n] of all('SCAIL2ColoredMask')) Object.assign(n.inputs, MAIN, { ref_track_data: ['inteira', 0] })
 
   // Só o trecho usado é aberto: o vídeo inteiro encheria a memória, e o som dele passaria do fim da imagem.
   const [videoId, video] = one('LoadVideo')
@@ -209,6 +211,10 @@ export function swapPrompt(template, objectInfo, p) {
     contorno: sized(['marcado', 0], w, h, grown),
     borda: { class_type: 'GrowMask', inputs: { mask: ['contorno', 0], expand: -EDGE, tapered_corners: false } },
     posta: { class_type: 'ImageCompositeMasked', inputs: { destination: ['cena', 0], source: ['pessoa', 0], x, y, resize_source: false, mask: ['borda', 0] } },
+    // Na foto, quem diz onde está a pessoa é o recorte: procurando nela, o motor perdia as últimas linhas e pintava uma faixa preta no rodapé.
+    dentro: { class_type: 'GrowMask', inputs: { mask: ['borda', 0], expand: -INSIDE, tapered_corners: false } },
+    nada: { class_type: 'SolidMask', inputs: { value: 0, width: wide, height: tall } },
+    inteira: { class_type: 'MaskComposite', inputs: { destination: ['nada', 0], source: ['dentro', 0], x, y, operation: 'add' } },
   })
 
   // O fluxo salva o vídeo de uma parte e o das duas juntas: fica o que tem a duração pedida.
