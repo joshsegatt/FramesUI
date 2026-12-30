@@ -1,7 +1,7 @@
 // @ts-check
 // Salvar para o ComfyUI: o .json do editor dele (com notas, reroutes, grupos e nós pulados ou silenciados) e o pedido de
 // API (o que o motor executa). Puro, para rodar no navegador e nos testes; a volta é `fromWorkflow` em import.mjs.
-import { activeInputs, inputType, nodeHeight, toPrompt } from './graph.mjs'
+import { activeInputs, inputType, nodeHeight, takes, toPrompt } from './graph.mjs'
 import { IN, isEnd, OUT, usedSubs, withSubs } from './subgraph.mjs'
 
 /** @typedef {import('./graph.mjs').Catalog} Catalog */
@@ -124,10 +124,38 @@ export function toWorkflow(list, edges, groups, catalog, subs = []) {
 }
 
 /**
- * Um plano: o fluxo ou o de dentro de um subgrafo, em que -10 e -20 são as bordas.
- * @param {FlowNode[]} all @param {FlowEdge[]} edges @param {FlowGroup[]} groups @param {Catalog} catalog @param {{ node: number, link: number }} last
+ * O valor escrito numa porta que só recebe ligação (a de uma conta) não tem campo onde ficar no arquivo do ComfyUI: vai num nó de valor
+ * ligado a ela, dobrado ao lado. @param {FlowNode[]} all @param {FlowEdge[]} edges @param {Catalog} catalog
  */
-function plane(all, edges, groups, catalog, last) {
+function withValues(all, edges, catalog) {
+  /** @type {FlowNode[]} */
+  const nodes = []
+  /** @type {FlowEdge[]} */
+  const links = []
+  for (const n of all) {
+    const def = catalog[n.type]
+    if (!def || def.sub || def.virtual) continue
+    const linked = new Set(edges.filter(e => e.target === n.id).map(e => e.targetHandle.slice(2)))
+    const ports = activeInputs(def.inputs, n.values, new Set([...linked, ...Object.keys(n.values)])).filter(i => !i.widget && i.link && !linked.has(i.name) && takes(i.link, n.values[i.name]))
+    ports.forEach((port, k) => {
+      const value = n.values[port.name]
+      const whole = Number.isInteger(value) && /\*|\bINT\b/.test(/** @type {string} */ (port.link))
+      const type = typeof value === 'number' ? (whole ? 'PrimitiveInt' : 'PrimitiveFloat') : typeof value === 'boolean' ? 'PrimitiveBoolean' : 'PrimitiveStringMultiline'
+      if (!catalog[type]) return
+      const id = `${n.id}=${port.name}`
+      nodes.push({ id, type, position: { x: n.position.x - 340, y: n.position.y + k * 60 }, values: { value }, collapsed: true })
+      links.push({ id: `${id}-`, source: id, sourceHandle: 'o0', target: n.id, targetHandle: `i:${port.name}` })
+    })
+  }
+  return { all: [...all, ...nodes], edges: [...edges, ...links] }
+}
+
+/**
+ * Um plano: o fluxo ou o de dentro de um subgrafo, em que -10 e -20 são as bordas.
+ * @param {FlowNode[]} list @param {FlowEdge[]} wires @param {FlowGroup[]} groups @param {Catalog} catalog @param {{ node: number, link: number }} last
+ */
+function plane(list, wires, groups, catalog, last) {
+  const { all, edges } = withValues(list, wires, catalog)
   const nodes = all.filter(n => !isEnd(n.id))
   const num = new Map(all.map(n => [n.id, n.id === IN ? -10 : n.id === OUT ? -20 : ++last.node]))
   const kept = edges.filter(e => num.has(e.source) && num.has(e.target))
@@ -155,7 +183,7 @@ function plane(all, edges, groups, catalog, last) {
     const id = ++last.link
     return [{ id, edge: e, row: /** @type {[number, number, number, number, number, string]} */ ([id, num.get(e.source), k, num.get(e.target), slot, outType(source, k)]) }]
   })
-  const list = nodes.map((n, order) => {
+  const out = nodes.map((n, order) => {
     const def = catalog[n.type]
     const inputs = (slots.get(n.id) ?? []).map(s => ({
       name: s.comfy,
@@ -192,7 +220,7 @@ function plane(all, edges, groups, catalog, last) {
     }
   })
   return {
-    nodes: list,
+    nodes: out,
     links: links.map(l => l.row),
     groups: groups.map((g, i) => ({ id: i + 1, title: g.title, bounding: [g.x, g.y, g.w, g.h].map(Math.round), color: g.color, font_size: 24, flags: {} })),
   }
