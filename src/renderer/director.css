@@ -588,11 +588,7 @@
 }
 .desk-fields {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 10px;
-}
-.desk-fields .field:last-child {
-  grid-column: 1 / -1;
 }
 .desk-panel .tabs.slide {
   grid-template-columns: repeat(var(--n), 1fr);
@@ -600,6 +596,19 @@
 /* Três nomes compridos no painel estreito: a folga do lado cede antes da largura, que é a da pílula. */
 .desk-panel .tabs.slide button {
   padding-inline: 6px;
+}
+.desk-side {
+  display: grid;
+  gap: 14px;
+}
+.desk-side[hidden] {
+  display: none;
+}
+.desk-side-note {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
 }
 .desk-who {
   display: flex;

@@ -110,7 +110,7 @@ try {
   const ready = () => waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 300)
   await ready()
   const click = (/** @type {string} */ sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) throw new Error('Sumiu: ' + ${JSON.stringify(sel)}); if (e.disabled) throw new Error('Desligado: ' + ${JSON.stringify(sel)}); e.click() })()`)
-  const chip = (/** @type {string} */ re) => js(`(() => { const b = [...document.querySelectorAll('.desk-panel .studio-chip')].find(b => ${re}.test(b.innerText)); if (!b) throw new Error('Ficha sumiu: ${re.replaceAll('/', '')}'); b.click() })()`)
+  const chip = (/** @type {string} */ re) => js(`(() => { const b = [...document.querySelectorAll('.desk-panel .studio-chip')].find(b => ${re}.test(b.innerText)); if (!b) throw new Error('Ficha sumiu: ${re.replaceAll('/', '')}'); document.querySelector('[aria-controls="' + b.closest('.desk-side')?.id + '"]')?.click(); b.click() })()`)
   const setLang = async (/** @type {string} */ lang) => {
     await js(`window.api.setLang(${JSON.stringify(lang)})`)
     await js('location.reload()')

@@ -2517,5 +2517,10 @@
   "about {0} min": "約{0}分",
   "The shots already filmed stay as they are. Redo the video of one to get three of it.": "撮影済みのショットはそのままです。動画を作り直すと、そのショットが3本できます。",
   "Film grain": "フィルムグレイン",
-  "A light, moving texture over the whole film, like on film stock. The file gets a few times larger.": "フィルムのような、動く薄い質感を映画全体に加えます。ファイルサイズは数倍になります。"
+  "A light, moving texture over the whole film, like on film stock. The file gets a few times larger.": "フィルムのような、動く薄い質感を映画全体に加えます。ファイルサイズは数倍になります。",
+  "Scene": "シーン",
+  "Camerawork": "カメラ",
+  "Who films": "撮影者",
+  "Settings of the shot": "ショットの設定",
+  "This shot is always filmed on this computer, because the mouth follows the song.": "口の動きが曲に合うように、このショットは必ずこのパソコンで撮影されます。"
 }

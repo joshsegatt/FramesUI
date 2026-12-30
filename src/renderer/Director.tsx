@@ -140,6 +140,9 @@ function castChange(s: FilmShot, id: string): Partial<FilmShot> {
 }
 
 type Pick = { kind: 'film' } | { kind: 'shot'; i: number } | { kind: 'member'; id: string }
+/** As partes do painel de um plano. */
+const SIDES = { scene: msg('Scene'), camera: msg('Camerawork'), crew: msg('Who films') }
+type Side = keyof typeof SIDES
 
 export function Director({ history, klein, enqueue, leave, onResults, onDownloadKlein, onCloud, onOpen }: Props) {
   const { doc, studio, making } = useSyncExternalStore(subscribe, workNow)
@@ -150,6 +153,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const [error, setError] = useState('')
   const [saved, setSaved] = useState<FilmDoc[]>([])
   const [pick, setPick] = useState<Pick>({ kind: 'film' })
+  const [side, setSide] = useState<Side>('scene')
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null)
   // Elementos salvos; os escolhidos com "@" (ou na entrada) para o próximo roteiro; e o "@" que está sendo digitado.
   const [elements, setElements] = useState<FilmElement[]>([])
@@ -846,7 +850,6 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
               )}
               {shot.s.beat && <p className="desk-panel-beat">{shot.s.beat}</p>}
               <Review key={shot.i} doc={doc} i={shot.i} history={history} src={src} change={change} busy={busy} />
-              {!orders[shot.i] && <OwnMedia key={`own${doc.id}${shot.i}`} doc={doc} i={shot.i} busy={busy} change={change} use={pick => film.useOwn(doc.id, shot.i, pick)} onError={setError} />}
               {doc.odd[shot.i] && (
                 <p className="director-odd">
                   <WarningIcon size={14} weight="fill" />
@@ -883,113 +886,106 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   {doc.clips[shot.i] && <small>{tr('Choosing another drawing removes the video of this shot.')}</small>}
                 </div>
               )}
-              <label className="field">
-                <span>{tr('What happens')}</span>
-                <textarea value={shot.s.action} onChange={e => change(x => editKept(x, shot.i, { action: e.target.value }))} rows={4} maxLength={400} aria-label={tr('What happens in shot {0}', num(shot.i + 1))} disabled={busy} />
-              </label>
-              {shot.s.needs?.map(need => (
-                <p className="desk-needs" key={need}>
-                  {needsLine([need], plan.cast)}
-                  {/* Pedido errado do modelo de texto: sai antes de o quadro ser desenhado com ele. */}
-                  {!doc.frames[shot.i] && (
-                    <button className="btn small" onClick={() => change(x => editShot(x, shot.i, { needs: x.plan.shots[shot.i].needs?.filter(n => n !== need) }))} disabled={busy}>
+              <div className="tabs slide" role="group" aria-label={tr('Settings of the shot')} style={{ '--i': Object.keys(SIDES).indexOf(side), '--n': 3 } as CSSProperties}>
+                {(Object.keys(SIDES) as Side[]).map(k => (
+                  <button key={k} aria-pressed={side === k} aria-controls={`desk-${k}`} onClick={() => setSide(k)}>
+                    {tr(SIDES[k])}
+                  </button>
+                ))}
+              </div>
+              <div className="desk-side" id="desk-scene" hidden={side !== 'scene'}>
+                <label className="field">
+                  <span>{tr('What happens')}</span>
+                  <textarea value={shot.s.action} onChange={e => change(x => editKept(x, shot.i, { action: e.target.value }))} rows={4} maxLength={400} aria-label={tr('What happens in shot {0}', num(shot.i + 1))} disabled={busy} />
+                </label>
+                {shot.s.needs?.map(need => (
+                  <p className="desk-needs" key={need}>
+                    {needsLine([need], plan.cast)}
+                    {/* Pedido errado do modelo de texto: sai antes de o quadro ser desenhado com ele. */}
+                    {!doc.frames[shot.i] && (
+                      <button className="btn small" onClick={() => change(x => editShot(x, shot.i, { needs: x.plan.shots[shot.i].needs?.filter(n => n !== need) }))} disabled={busy}>
+                        {tr('Not needed')}
+                      </button>
+                    )}
+                  </p>
+                ))}
+                {plan.thing && shows(plan.thing, shot.s.action) && (
+                  <div className="field desk-thing">
+                    <label htmlFor="desk-thing">{tr('The same in every shot: {0}', plan.thing.name)}</label>
+                    <textarea id="desk-thing" value={plan.thing.look} onChange={e => change(x => withThing(x, { name: plan.thing!.name, look: e.target.value }))} rows={3} maxLength={240} disabled={busy} />
+                    <button className="btn small" onClick={() => change(x => withThing(x, null))} disabled={busy}>
                       {tr('Not needed')}
                     </button>
-                  )}
-                </p>
-              ))}
-              {plan.thing && shows(plan.thing, shot.s.action) && (
-                <div className="field desk-thing">
-                  <label htmlFor="desk-thing">{tr('The same in every shot: {0}', plan.thing.name)}</label>
-                  <textarea id="desk-thing" value={plan.thing.look} onChange={e => change(x => withThing(x, { name: plan.thing!.name, look: e.target.value }))} rows={3} maxLength={240} disabled={busy} />
-                  <button className="btn small" onClick={() => change(x => withThing(x, null))} disabled={busy}>
-                    {tr('Not needed')}
-                  </button>
-                </div>
-              )}
-              {kind === 'anime' && (
-                <div className="field desk-end">
-                  <label htmlFor="desk-end">{tr('How the shot ends')}</label>
-                  <textarea id="desk-end" value={shot.s.end ?? ''} onChange={e => change(x => editKept(x, shot.i, { end: e.target.value || undefined }))} rows={3} maxLength={300} disabled={busy} />
-                  {src(endOf(doc, shot.i)?.file) && (
-                    <div className="desk-end-pic">
-                      <img src={src(endOf(doc, shot.i)?.file)!} alt={tr('The last picture of shot {0}', num(shot.i + 1))} loading="lazy" />
-                      <button className="btn small" onClick={() => void film.makeEnds(doc.id, [shot.i], true)} disabled={busy}>
-                        <ArrowClockwiseIcon size={14} />
-                        {tr('Redo the ending')}
-                      </button>
-                      <small>{tr('The shot is filmed from its first frame to this picture.')}</small>
-                    </div>
-                  )}
-                </div>
-              )}
-              {kind === 'drama' && (
-                <div className="field desk-line">
-                  <span>{tr('Who speaks')}</span>
-                  <select
-                    value={shot.s.line?.who ?? ''}
-                    onChange={e => change(x => editKept(x, shot.i, { line: e.target.value ? { who: e.target.value, text: shot.s.line?.text ?? '' } : null }))}
-                    disabled={busy}
-                    aria-label={tr('Who speaks')}
-                  >
-                    <option value="">{tr('Nobody')}</option>
-                    {plan.cast.filter(c => shot.s.cast.includes(c.id)).map(c => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                  {shot.s.line && (
-                    <textarea
-                      value={shot.s.line.text}
-                      onChange={e => {
-                        // O plano cresce até a fala caber nele.
-                        const line = { who: shot.s.line!.who, text: e.target.value }
-                        const need = Math.min(rules.max, Math.max(shot.s.seconds, Math.ceil(lineSeconds(line.text))))
-                        change(x => editKept(x, shot.i, need === shot.s.seconds ? { line } : { line, seconds: need }))
-                      }}
-                      rows={2}
-                      maxLength={200}
-                      disabled={busy}
-                      placeholder={tr('The exact words, in the language they are spoken')}
-                      aria-label={tr('What is said')}
-                    />
-                  )}
-                  {shot.s.line && lineSeconds(shot.s.line.text) > rules.max && <small className="desk-missing">{tr('This line does not fit in {0} seconds. Shorten it.', num(rules.max))}</small>}
-                </div>
-              )}
-              {kind === 'clip' && (
-                <label className="desk-check">
-                  <input type="checkbox" checked={!!shot.s.sings} onChange={e => change(x => editKept(x, shot.i, { sings: e.target.checked }))} disabled={busy || !shot.s.cast.length} />
-                  <span>
-                    {tr('Sings to the camera')}
-                    <small>{tr('This part of the song: {0} to {1}', clock(songAt(plan.shots, shot.i, doc.song?.start ?? 0)), clock(songAt(plan.shots, shot.i + 1, doc.song?.start ?? 0)))}</small>
-                  </span>
-                </label>
-              )}
-              {kind === 'ad' && (
-                <label className="desk-check">
-                  <input type="checkbox" checked={!!shot.s.product} onChange={e => change(x => editKept(x, shot.i, { product: e.target.checked }))} disabled={busy} />
-                  <span>
-                    {tr('The product is in this shot')}
-                    <small>{tr('Its photo is a reference for the frame.')}</small>
-                  </span>
-                </label>
-              )}
-              <div className="desk-fields">
-                <div className="field">
-                  <Chip thumb={<Thumb src={sizeArt(shot.s.size)} />} label={tr('Framing')} value={tr(SIZE_NAMES[shot.s.size])} onClick={() => setPicker('size')} disabled={busy} />
-                </div>
-                <div className="field">
-                  <Chip thumb={<Thumb src={cameraArt(shot.s.camera).poster} clip={cameraArt(shot.s.camera).clip} />} label={tr('Camera')} value={tr(CAMERA_NAMES[shot.s.camera])} onClick={() => setPicker('camera')} disabled={busy} />
-                </div>
-                <div className="field">
-                  <AngleChip value={shot.s.angle ?? 'eye'} onPick={k => change(x => editKept(x, shot.i, { angle: k }))} disabled={busy} />
-                </div>
-                {!filmsHere(plan, shot.s) && (
-                  <div className="field">
-                    <CrewChip value={shot.s.by ?? null} crew={crew} shots={[shot.s]} doc={doc} onPick={by => change(x => editKept(x, shot.i, { by: by ?? undefined }))} onConnect={onCloud} disabled={busy} />
                   </div>
+                )}
+                {kind === 'anime' && (
+                  <div className="field desk-end">
+                    <label htmlFor="desk-end">{tr('How the shot ends')}</label>
+                    <textarea id="desk-end" value={shot.s.end ?? ''} onChange={e => change(x => editKept(x, shot.i, { end: e.target.value || undefined }))} rows={3} maxLength={300} disabled={busy} />
+                    {src(endOf(doc, shot.i)?.file) && (
+                      <div className="desk-end-pic">
+                        <img src={src(endOf(doc, shot.i)?.file)!} alt={tr('The last picture of shot {0}', num(shot.i + 1))} loading="lazy" />
+                        <button className="btn small" onClick={() => void film.makeEnds(doc.id, [shot.i], true)} disabled={busy}>
+                          <ArrowClockwiseIcon size={14} />
+                          {tr('Redo the ending')}
+                        </button>
+                        <small>{tr('The shot is filmed from its first frame to this picture.')}</small>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {kind === 'drama' && (
+                  <div className="field desk-line">
+                    <span>{tr('Who speaks')}</span>
+                    <select
+                      value={shot.s.line?.who ?? ''}
+                      onChange={e => change(x => editKept(x, shot.i, { line: e.target.value ? { who: e.target.value, text: shot.s.line?.text ?? '' } : null }))}
+                      disabled={busy}
+                      aria-label={tr('Who speaks')}
+                    >
+                      <option value="">{tr('Nobody')}</option>
+                      {plan.cast.filter(c => shot.s.cast.includes(c.id)).map(c => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    {shot.s.line && (
+                      <textarea
+                        value={shot.s.line.text}
+                        onChange={e => {
+                          // O plano cresce até a fala caber nele.
+                          const line = { who: shot.s.line!.who, text: e.target.value }
+                          const need = Math.min(rules.max, Math.max(shot.s.seconds, Math.ceil(lineSeconds(line.text))))
+                          change(x => editKept(x, shot.i, need === shot.s.seconds ? { line } : { line, seconds: need }))
+                        }}
+                        rows={2}
+                        maxLength={200}
+                        disabled={busy}
+                        placeholder={tr('The exact words, in the language they are spoken')}
+                        aria-label={tr('What is said')}
+                      />
+                    )}
+                    {shot.s.line && lineSeconds(shot.s.line.text) > rules.max && <small className="desk-missing">{tr('This line does not fit in {0} seconds. Shorten it.', num(rules.max))}</small>}
+                  </div>
+                )}
+                {kind === 'clip' && (
+                  <label className="desk-check">
+                    <input type="checkbox" checked={!!shot.s.sings} onChange={e => change(x => editKept(x, shot.i, { sings: e.target.checked }))} disabled={busy || !shot.s.cast.length} />
+                    <span>
+                      {tr('Sings to the camera')}
+                      <small>{tr('This part of the song: {0} to {1}', clock(songAt(plan.shots, shot.i, doc.song?.start ?? 0)), clock(songAt(plan.shots, shot.i + 1, doc.song?.start ?? 0)))}</small>
+                    </span>
+                  </label>
+                )}
+                {kind === 'ad' && (
+                  <label className="desk-check">
+                    <input type="checkbox" checked={!!shot.s.product} onChange={e => change(x => editKept(x, shot.i, { product: e.target.checked }))} disabled={busy} />
+                    <span>
+                      {tr('The product is in this shot')}
+                      <small>{tr('Its photo is a reference for the frame.')}</small>
+                    </span>
+                  </label>
                 )}
                 <label className="field">
                   <span>{tr('Place')}</span>
@@ -1001,43 +997,64 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                     ))}
                   </select>
                 </label>
+                {plan.cast.length > 0 && (
+                  <div className="field">
+                    <span>{tr('Who is in the shot (up to {0})', num(MAX_IN_SHOT))}</span>
+                    <div className="desk-who">
+                      {plan.cast.map(c => {
+                        const on = shot.s.cast.includes(c.id)
+                        return (
+                          <button
+                            key={c.id}
+                            className="desk-who-chip"
+                            aria-pressed={on}
+                            disabled={busy || (!on && shot.s.cast.length >= MAX_IN_SHOT)}
+                            onClick={() => change(x => editKept(x, shot.i, castChange(shot.s, c.id)))}
+                          >
+                            <span className="desk-avatar">{src(doc.sheets[c.id]) ? <img src={src(doc.sheets[c.id])!} alt="" /> : null}</span>
+                            {c.name}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+                <Feelings shot={shot.s} cast={plan.cast} onPick={feel => change(x => editKept(x, shot.i, { feel }))} disabled={busy} />
+              </div>
+              <div className="desk-side" id="desk-camera" hidden={side !== 'camera'}>
+                <div className="desk-fields">
+                  <div className="field">
+                    <Chip thumb={<Thumb src={sizeArt(shot.s.size)} />} label={tr('Framing')} value={tr(SIZE_NAMES[shot.s.size])} onClick={() => setPicker('size')} disabled={busy} />
+                  </div>
+                  <div className="field">
+                    <Chip thumb={<Thumb src={cameraArt(shot.s.camera).poster} clip={cameraArt(shot.s.camera).clip} />} label={tr('Camera')} value={tr(CAMERA_NAMES[shot.s.camera])} onClick={() => setPicker('camera')} disabled={busy} />
+                  </div>
+                  <div className="field">
+                    <AngleChip value={shot.s.angle ?? 'eye'} onPick={k => change(x => editKept(x, shot.i, { angle: k }))} disabled={busy} />
+                  </div>
+                </div>
+                <div className="field">
+                  <span>{tr('Seconds')}</span>
+                  <div className="tabs slide" role="group" aria-label={tr('Seconds')} style={{ '--i': shotSeconds.indexOf(shot.s.seconds), '--n': shotSeconds.length } as CSSProperties}>
+                    {shotSeconds.map(x => (
+                      <button key={x} aria-pressed={shot.s.seconds === x} onClick={() => change(d => editKept(d, shot.i, { seconds: x }))} disabled={busy || (x > shot.s.seconds && total - shot.s.seconds + x > roof) || (!!shot.s.line && x < Math.min(rules.max, Math.ceil(lineSeconds(shot.s.line.text))))}>
+                        {tr('{0} s', num(x))}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {kind === 'anime' && <FightBeat value={shot.s.fx} onPick={fx => change(x => editKept(x, shot.i, { fx }))} disabled={busy} />}
+              </div>
+              <div className="desk-side" id="desk-crew" hidden={side !== 'crew'}>
+                {filmsHere(plan, shot.s) ? (
+                  <p className="desk-side-note">{tr('This shot is always filmed on this computer, because the mouth follows the song.')}</p>
+                ) : (
+                  <CrewChip value={shot.s.by ?? null} crew={crew} shots={[shot.s]} doc={doc} onPick={by => change(x => editKept(x, shot.i, { by: by ?? undefined }))} onConnect={onCloud} disabled={busy} />
+                )}
+                {!orders[shot.i] && <OwnMedia key={`own${doc.id}${shot.i}`} doc={doc} i={shot.i} busy={busy} change={change} use={pick => film.useOwn(doc.id, shot.i, pick)} onError={setError} />}
               </div>
               <ShotPicker open={picker === 'size'} onClose={() => setPicker(null)} kind="size" keys={SIZES as ShotSize[]} value={shot.s.size} onPick={k => (change(x => editKept(x, shot.i, { size: k })), setPicker(null))} />
               <ShotPicker open={picker === 'camera'} onClose={() => setPicker(null)} kind="camera" keys={CAMERAS as Camera[]} value={shot.s.camera} onPick={k => (change(x => editKept(x, shot.i, { camera: k })), setPicker(null))} />
-              <div className="field">
-                <span>{tr('Seconds')}</span>
-                <div className="tabs slide" role="group" aria-label={tr('Seconds')} style={{ '--i': shotSeconds.indexOf(shot.s.seconds), '--n': shotSeconds.length } as CSSProperties}>
-                  {shotSeconds.map(x => (
-                    <button key={x} aria-pressed={shot.s.seconds === x} onClick={() => change(d => editKept(d, shot.i, { seconds: x }))} disabled={busy || (x > shot.s.seconds && total - shot.s.seconds + x > roof) || (!!shot.s.line && x < Math.min(rules.max, Math.ceil(lineSeconds(shot.s.line.text))))}>
-                      {tr('{0} s', num(x))}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {plan.cast.length > 0 && (
-                <div className="field">
-                  <span>{tr('Who is in the shot (up to {0})', num(MAX_IN_SHOT))}</span>
-                  <div className="desk-who">
-                    {plan.cast.map(c => {
-                      const on = shot.s.cast.includes(c.id)
-                      return (
-                        <button
-                          key={c.id}
-                          className="desk-who-chip"
-                          aria-pressed={on}
-                          disabled={busy || (!on && shot.s.cast.length >= MAX_IN_SHOT)}
-                          onClick={() => change(x => editKept(x, shot.i, castChange(shot.s, c.id)))}
-                        >
-                          <span className="desk-avatar">{src(doc.sheets[c.id]) ? <img src={src(doc.sheets[c.id])!} alt="" /> : null}</span>
-                          {c.name}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-              {kind === 'anime' && <FightBeat value={shot.s.fx} onPick={fx => change(x => editKept(x, shot.i, { fx }))} disabled={busy} />}
-              <Feelings shot={shot.s} cast={plan.cast} onPick={feel => change(x => editKept(x, shot.i, { feel }))} disabled={busy} />
               <div className="desk-actions">
                 {castReady && !continues(plan, shot.i) && (
                   <button className="btn small" onClick={() => void film.makeFrames(doc.id, shot.i)} disabled={busy}>
