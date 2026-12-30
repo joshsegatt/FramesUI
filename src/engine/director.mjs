@@ -863,8 +863,8 @@ export function editShot(doc, i, change) {
   const done = rebuild(next, order, stale, doc.plan.shots)
   // Só a fala mudou (e os segundos, quando ela pede mais): o quadro do plano continua valendo; o vídeo, que diz a fala, não.
   // Quem filma também: a câmera da nuvem parte do mesmo quadro.
-  // Como o plano termina, a câmera e os segundos também: só a filmagem usa, e o texto do quadro é o mesmo.
-  if (Object.keys(change).every(k => ONLY_FILMED.includes(k)) && !(i > 0 && doc.plan.shots[i - 1].after === 'continue')) return { ...done, frames: done.frames.map((f, k) => (k === i ? (doc.frames[k] ?? null) : f)), odd: done.odd.map((o, k) => (k === i ? (doc.odd[k] ?? null) : o)) }
+  // Como o plano termina, a câmera e os segundos também: só a filmagem usa, e o texto do quadro é o mesmo. O aviso do vídeo sai com ele.
+  if (Object.keys(change).every(k => ONLY_FILMED.includes(k)) && !(i > 0 && doc.plan.shots[i - 1].after === 'continue')) return { ...done, frames: done.frames.map((f, k) => (k === i ? (doc.frames[k] ?? null) : f)), odd: done.odd.map((o, k) => (k === i ? (doc.clips[k] ? frameOdd(doc, k) : (doc.odd[k] ?? null)) : o)) }
   return done
 }
 

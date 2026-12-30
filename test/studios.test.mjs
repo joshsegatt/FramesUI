@@ -239,6 +239,11 @@ test('mudar só os segundos ou a câmera guarda o quadro, e a voz ou o movimento
     assert.deepEqual([next.frames[1], next.clips[1], next.film], ['q1', null, undefined], JSON.stringify(change))
     assert.equal(frameText(next.plan, next.plan.shots[1], true), frameText(doc.plan, doc.plan.shots[1], true), 'o desenho é o mesmo')
   }
+  // O aviso do vídeo sai com ele; o do desenho fica.
+  const bad = { ...doc, odd: all('saiu do lugar'), takes: [[], [{ file: 'q1', odd: 'mão estranha' }]] }
+  assert.equal(editShot(bad, 1, { camera: 'push_in' }).odd[1], 'mão estranha')
+  assert.equal(editShot({ ...bad, takes: undefined }, 1, { camera: 'push_in' }).odd[1], null)
+  assert.equal(editShot({ ...bad, takes: undefined, clips: Array(n).fill(null) }, 1, { camera: 'push_in' }).odd[1], 'saiu do lugar1')
   const voice = withMember(doc, 'cast', id, { voice: 'low voice' })
   assert.deepEqual([voice.clips, voice.sheets, voice.film], [doc.clips, doc.sheets, undefined])
   const speaks = doc.plan.shots.map((s, i) => s.line?.who === id && i > 0)
