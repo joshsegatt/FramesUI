@@ -62,7 +62,8 @@ test('trocar a pessoa abre no modo simples e pede a autorização de quem aparec
 
 test('trocar a pessoa: criança, cena íntima e resposta que não diz nada não passam', () => {
   assert.equal(readGuard('{"age": "34", "intimate": false}'), 'ok')
-  assert.equal(readGuard('```json\n{"age": 18, "intimate": false}\n```'), 'ok')
+  assert.equal(readGuard('```json\n{"age": 20, "intimate": false}\n```'), 'ok')
+  assert.equal(readGuard('{"age": 19, "intimate": false}'), 'child')
   assert.equal(readGuard('{"age": "about 12", "intimate": false}'), null)
   assert.equal(readGuard('{"age": 15, "intimate": false}'), 'child')
   assert.equal(readGuard('{"age": 0, "intimate": false}'), 'child')

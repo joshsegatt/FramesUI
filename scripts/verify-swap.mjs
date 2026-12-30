@@ -25,8 +25,8 @@ const sees = on => {
   catalog.CLIPLoader.input.required.clip_name = [on ? [EYES[0][0]] : []]
   writeFileSync(file, JSON.stringify(catalog))
 }
-/** O que ele diz de quem aparece. @param {string} say */
-const says = say => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([{ has: 'You protect the people', say }]))
+/** O que ele diz de quem aparece na foto e, à parte, no vídeo. @param {string} say @param {string} [video] */
+const says = (say, video = say) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([{ has: 'Video Slice', say: video }, { has: 'You protect the people', say }]))
 sees(true)
 const photo = path.join(home, 'quem.jpg')
 const clip = path.join(home, 'danca.mp4')
@@ -93,6 +93,9 @@ try {
   }
   says('{"age": "9", "intimate": false}')
   await stopped('com uma criança', /menos de 18 anos/)
+  says('{"age": "31", "intimate": false}', '{"age": "9", "intimate": false}')
+  await js(`document.querySelectorAll('[role=alert]').forEach(e => (e.innerText = ''))`)
+  await stopped('com uma criança só no vídeo', /menos de 18 anos/)
   says('{"age": "31", "intimate": true}')
   await stopped('com cena íntima', /nudez/)
   says('I am not sure')

@@ -2551,7 +2551,7 @@
   "One person in front, no cuts. The first 157 frames are used: 5 to 6 seconds of most videos. The voice and the sound stay as they are.": "Une personne au premier plan, sans coupe. Les 157 premières images sont utilisées : 5 à 6 secondes de la plupart des vidéos. La voix et le son restent ceux de la vidéo.",
   "This is not made here: nudity, sexual content and children in private situations stay out.": "Ceci n'est pas fait ici : nudité, contenu sexuel et enfants dans des situations intimes sont exclus.",
   "Changing the person needs a text model that sees images, to check who appears. Download one in Settings, Performance.": "Changer la personne demande un modèle de texte qui voit les images, pour vérifier qui apparaît. Téléchargez-en un dans Réglages, Performances.",
-  "Someone in the photo or in the video looks under 18. Children are not changed in videos here.": "Quelqu'un sur la photo ou dans la vidéo semble avoir moins de 18 ans. Les mineurs ne sont pas modifiés dans les vidéos ici.",
+  "Someone in the photo or in the video may be under 18. Children are not changed in videos here.": "Quelqu'un sur la photo ou dans la vidéo a peut-être moins de 18 ans. Les mineurs ne sont pas modifiés dans les vidéos ici.",
   "The photo and the video could not be checked. Try others, with the people clearly visible.": "La photo et la vidéo n'ont pas pu être vérifiées. Essayez-en d'autres où les personnes sont bien visibles.",
   "Checking who appears": "Vérification des personnes visibles",
   "A vision model looks at the photo and at the video": "Un modèle de vision regarde la photo et la vidéo"

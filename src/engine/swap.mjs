@@ -31,12 +31,15 @@ export function swapLength(frames) {
 }
 
 /**
- * Antes de trocar, o modelo que vê olha a foto e o começo e o fim do trecho: criança e cena íntima não passam, com ou sem autorização.
+ * Antes de trocar, o modelo que vê olha a foto, e depois o começo e o fim do trecho: criança e cena íntima não passam, com ou sem
+ * autorização. São duas perguntas: numa só, o adulto do vídeo fazia a pessoa da foto parecer mais velha (20 anos lidos como 25).
  */
-export const guardSystem = `You protect the people in pictures before an app puts one of them in a video. You see a photo of a person and two frames of a video. Answer with one JSON object and nothing else:
+export const guardSystem = `You protect the people in pictures before an app puts one of them in a video. You see one photo, or two frames of a video. Answer with one JSON object and nothing else:
 {"age": "<the apparent age of the youngest person you see in any picture, as a number>", "intimate": true|false}
 - "age": your best guess in years, from the face and the body, never from the clothes.
 - "intimate": true only for nudity, underwear worn as such, or a sexual act or pose. Swimwear at a beach or pool, sportswear and dance are false.`
+/** Abaixo desta idade aparente não passa: acima dos 18 porque o modelo erra uns anos para cima. */
+const MIN_AGE = 20
 export const GUARD_PROMPT = 'Look at every picture and answer.'
 /** @param {unknown} answer @returns {'child' | 'intimate' | 'ok' | null} null: a resposta não diz nada, e sem ela não se troca */
 export function readGuard(answer) {
@@ -50,7 +53,7 @@ export function readGuard(answer) {
   const age = Number.parseInt(raw?.age, 10)
   if (raw?.intimate === true) return 'intimate'
   if (!(age >= 0) || raw?.intimate !== false) return null
-  return age < 18 ? 'child' : 'ok'
+  return age < MIN_AGE ? 'child' : 'ok'
 }
 
 /**

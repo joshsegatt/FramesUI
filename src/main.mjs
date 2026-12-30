@@ -1712,16 +1712,18 @@ async function personInVideo(way, template, images, text, given, see) {
 async function guardPeople({ image, video, rate, text }, length, see) {
   if (unsafeScene(text)) throw new Error(tr('This is not made here: nudity, sexual content and children in private situations stay out.'))
   const lasts = (length + 0.5) / rate
-  const pictures = [{ file: image }, { file: video, frame: 0, lasts }, { file: video, frame: length - 1, lasts }].map(p => ({ ...p, folder: /** @type {const} */ ('input') }))
-  for (let tries = 0; tries < 2; tries++) {
-    const answer = await see(guardSystem, GUARD_PROMPT, pictures, 60, { before: true })
+  const folder = /** @type {const} */ ('input')
+  const looks = [[{ file: image, folder }], [0, length - 1].map(frame => ({ file: video, folder, frame, lasts }))]
+  for (const pictures of looks) {
+    // Resposta ilegível: mais uma vez, e só.
+    const ask = () => see(guardSystem, GUARD_PROMPT, pictures, 60, { before: true })
+    const answer = await ask()
     if (answer === null) throw new Error(tr('Changing the person needs a text model that sees images, to check who appears. Download one in Settings, Performance.'))
-    const seen = readGuard(answer)
-    if (seen === 'child') throw new Error(tr('Someone in the photo or in the video looks under 18. Children are not changed in videos here.'))
+    const seen = readGuard(answer) ?? readGuard(await ask())
+    if (seen === 'child') throw new Error(tr('Someone in the photo or in the video may be under 18. Children are not changed in videos here.'))
     if (seen === 'intimate') throw new Error(tr('This is not made here: nudity, sexual content and children in private situations stay out.'))
-    if (seen) return
+    if (!seen) throw new Error(tr('The photo and the video could not be checked. Try others, with the people clearly visible.'))
   }
-  throw new Error(tr('The photo and the video could not be checked. Try others, with the people clearly visible.'))
 }
 
 createAction(
