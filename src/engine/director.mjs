@@ -626,6 +626,8 @@ const marking = (doc, files, to) => {
  * @typedef {'draft' | 'best'} Quality
  */
 export const BEST_TAKES = 3
+/** O vídeo que fica no filme entre os feitos do plano: o primeiro que passou na conferência ou, sem nenhum, o primeiro que ninguém conferiu. @param {{ take: number, seen: boolean }[]} takes os não reprovados, na ordem */
+export const bestTake = takes => (takes.find(t => t.seen) ?? takes[0])?.take
 /** O rascunho é só dos studios sem voz nem música na boca, e o Anime já filma pequeno e dobra depois. @param {string | undefined} studio */
 export const canDraft = studio => !studio || studio === 'cinema' || studio === 'ad'
 /** Anota um vídeo feito como rascunho. @template {{ drafts?: string[] }} D @param {D} doc @param {string} file @returns {D} */

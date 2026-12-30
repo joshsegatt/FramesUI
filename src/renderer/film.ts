@@ -2,7 +2,7 @@
 // o Cue (AgentFilm.tsx) chamam as mesmas funções sobre o mesmo documento, então um filme começado num lugar continua no outro.
 import { msg, num, tr } from '../i18n.mjs'
 import { CAMERA_DOWNLOAD } from '../engine/camera.mjs'
-import { BEST_TAKES, canDraft, clipDue, continues, endKey, endOf, filmsHere, frameDue, frameOdd, frameWaits, keepVersion, pickVersion, settleOrders, shotCost, shotPictures, strayedBefore, TAKE_TRIES, takesOf, verdictOf, filmSize, withDraft, withEnd, withOwn, withSheet, withTake, withUnseen } from '../engine/director.mjs'
+import { BEST_TAKES, bestTake, canDraft, clipDue, continues, endKey, endOf, filmsHere, frameDue, frameOdd, frameWaits, keepVersion, pickVersion, settleOrders, shotCost, shotPictures, strayedBefore, TAKE_TRIES, takesOf, verdictOf, filmSize, withDraft, withEnd, withOwn, withSheet, withTake, withUnseen } from '../engine/director.mjs'
 import { overCap } from '../engine/cloudprice.mjs'
 import { hasMontage } from '../engine/montage.mjs'
 import { studioKind } from '../engine/studios.mjs'
@@ -490,7 +490,7 @@ export function filmRunner(deps: FilmDeps) {
         const draft = d.quality === 'draft' && canDraft(d.plan.studio)
         const best = d.quality === 'best'
         // O melhor de três filma os três; nos outros a segunda vez é só do vídeo reprovado.
-        let passed: number | undefined
+        const good: { take: number; seen: boolean }[] = []
         for (let attempt = 0; frame && attempt < (best ? BEST_TAKES : 2); attempt++) {
           const f = frame
           const seed = only === undefined && attempt === 0 && !clipDue(d, i) ? d.seed + 200 + i : newSeed()
@@ -508,14 +508,15 @@ export function filmRunner(deps: FilmDeps) {
           if (check && !check.unsure) patch(id, x => withUnseen(x, e.file, false))
           if (docNow(id)?.clips[i] !== e.file) break
           if (check?.ok !== false) {
-            passed ??= docNow(id)!.plan.shots[i].take ?? 1
+            good.push({ take: docNow(id)!.plan.shots[i].take ?? 1, seen: !!check && !check.unsure })
             if (best) continue
             break
           }
           patch(id, x => (x.clips[i] === e.file ? { ...x, odd: setAt(x.odd, i, check.gone ? tr('The person leaves the picture before the end') : tr('The video leaves the place: {0}', check.why)), strayed: setAt(x.strayed ?? x.clips.map(() => null), i, e.file) } : x))
         }
-        // Fica no filme o primeiro que passou na conferência; os outros são versões, e a pessoa compara e troca.
-        if (best && passed !== undefined) patch(id, x => pickVersion(x, i, passed!))
+        // Os outros ficam como versões, e a pessoa compara e troca.
+        const stays = bestTake(good)
+        if (best && stays !== undefined) patch(id, x => pickVersion(x, i, stays))
         setMaking([key], false)
       }
     } finally {
