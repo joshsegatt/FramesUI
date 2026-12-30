@@ -119,17 +119,29 @@ test('a troca que não consegue pôr a nova no lugar devolve a que funcionava', 
   }
 })
 
-test('troca parada no meio com a pasta presa: escolher o motor não dá erro, e depois de solta ela entra', { skip: process.platform !== 'win32' && 'só o Windows segura a pasta de um arquivo aberto' }, () => {
+test('troca parada no meio com a pasta presa: a de antes volta e serve, e depois de solta a nova entra sem baixar', { skip: process.platform !== 'win32' && 'só o Windows segura a pasta de um arquivo aberto' }, async () => {
   const home = mkdtempSync(path.join(os.tmpdir(), 'frames-held-'))
   const engine = path.join(home, 'engine')
+  engineAt(`${engine}.old`, 'v0.40.0')
   engineAt(`${engine}.next`, ENGINE_TAG)
   const held = openSync(path.join(`${engine}.next`, 'main.py'), 'r')
+  /** @type {string[]} */
+  const lines = []
+  const log = (/** @type {string} */ l) => void lines.push(l)
   try {
-    assert.equal(installPlan(home), 'fresh')
+    assert.equal(installPlan(home), 'upgrade', 'a de antes volta e serve enquanto a nova está presa')
+    assert.equal(engineVersion(engine), 'v0.40.0')
+    await install({ home, log })
+    assert.equal(engineVersion(engine), 'v0.40.0')
+    assert.match(lines.join(), /staying on v0\.40\.0/)
   } finally {
     closeSync(held)
   }
+  // Solta: a nova já pronta entra, sem baixar nada (o único aviso é o do fim).
+  lines.length = 0
+  await install({ home, log })
   assert.equal(installPlan(home), 'ready')
+  assert.deepEqual(lines, [`ComfyUI ${ENGINE_TAG} installed in ${home}`])
   rmSync(home, { recursive: true, force: true })
 })
 

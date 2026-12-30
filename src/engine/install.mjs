@@ -90,6 +90,11 @@ export const comfyUsable = home => complete(home, 'comfy')
 /** O motor terminou de instalar numa versão (o marcador do fim da instalação bate com o código). @param {string} home @param {EngineKind} kind */
 function complete(home, kind) {
   finishSwap(home, kind)
+  return isWhole(home, kind)
+}
+
+/** @param {string} home @param {EngineKind} kind */
+function isWhole(home, kind) {
   const { engine, marker } = enginePaths(home, kind)
   const version = engineVersion(engine, kind)
   return Boolean(version) && existsSync(marker) && readFileSync(marker, 'utf8') === version
@@ -450,16 +455,21 @@ export function activateStaged(home, kind = engineKind(process.env, home)) {
 function finishSwap(home, kind) {
   const { engine } = enginePaths(home, kind)
   if (existsSync(engine)) return
+  const old = `${engine}.old`
+  for (const from of [...(stagedReady(engine, kind) ? [`${engine}.next`] : []), ...(existsSync(path.join(old, 'main.py')) ? [old] : [])]) {
+    try {
+      return renameSync(from, engine)
+    } catch {
+      // Pasta presa por outro programa: isto roda antes de haver janela, e um erro aqui fecharia o app. Vale a de antes, ou a próxima consulta.
+    }
+  }
+}
+
+/** A versão nova já está inteira em .next (a instalação dela terminou): só falta trocar de lugar. @param {string} engine @param {EngineKind} kind */
+function stagedReady(engine, kind) {
   const next = `${engine}.next`
   const marker = path.join(next, '.frames-installed')
-  const ready = existsSync(marker) && readFileSync(marker, 'utf8') === ENGINES[kind].tag && engineVersion(next, kind) === ENGINES[kind].tag
-  const from = ready ? next : `${engine}.old`
-  if (!existsSync(path.join(from, 'main.py'))) return
-  try {
-    renameSync(from, engine)
-  } catch {
-    // Pasta presa por outro programa: isto roda antes de haver janela, e um erro aqui fecharia o app. Tenta de novo na próxima consulta.
-  }
+  return existsSync(marker) && readFileSync(marker, 'utf8') === ENGINES[kind].tag && engineVersion(next, kind) === ENGINES[kind].tag
 }
 
 /**
@@ -643,7 +653,8 @@ export async function install({ home = framesHome(), log = console.log, step = /
   const pace = pacer(step)
   // Troca de versão: a nova é preparada à parte; a atual segue funcionando até a nova estar completa.
   const target = plan === 'upgrade' ? `${engine}.next` : engine
-  if (plan === 'upgrade') {
+  const staged = plan === 'upgrade' && stagedReady(engine, kind)
+  if (plan === 'upgrade' && !staged) {
     log(`Updating ${name} from ${engineVersion(engine, kind)} to ${tag}`)
     rmSync(target, { recursive: true, force: true })
   }
@@ -655,8 +666,16 @@ export async function install({ home = framesHome(), log = console.log, step = /
     await fetchEngine(home, target, log, { kind, preferDownload, onPart: (part, detail) => pace(1, label, part, detail) })
   }
   if (engineVersion(target, kind) !== tag) throw new Error(tr('The downloaded code is version {0}, not {1}.', engineVersion(target, kind), tag))
-  await setup(home, target, log, pace, tag)
-  if (plan === 'upgrade') activateStaged(home, kind)
+  if (!staged) await setup(home, target, log, pace, tag)
+  if (plan === 'upgrade') {
+    try {
+      activateStaged(home, kind)
+    } catch (err) {
+      // Presa por outro programa: a de antes está no lugar e serve por hoje; a nova, já pronta, entra numa próxima abertura, sem baixar.
+      if (!isWhole(home, kind)) throw err
+      return log(`${name} ${tag} is ready but could not be put in place; staying on ${engineVersion(engine, kind)} for now. ${err instanceof Error ? err.message : err}`)
+    }
+  }
   log(`${name} ${tag} installed in ${home}`)
 }
 
