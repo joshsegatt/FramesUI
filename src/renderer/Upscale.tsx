@@ -153,7 +153,13 @@ export function Compare({ before, after, label, width, height, alt }: { before: 
 export function ClipCompare({ before, after, alt }: { before: string; after: string; alt: string }) {
   const original = useRef<HTMLVideoElement>(null)
   const result = useRef<HTMLVideoElement>(null)
-  const [gone, setGone] = useState(false)
+  const [problem, setProblem] = useState<'gone' | 'unplayable' | null>(null)
+  // O arquivo que sumiu e o que a janela não sabe tocar (HEVC de celular) dão o mesmo erro no vídeo.
+  const failed = () =>
+    fetch(before, { headers: { Range: 'bytes=0-0' } }).then(
+      r => setProblem(r.status === 404 ? 'gone' : 'unplayable'),
+      () => setProblem('unplayable'),
+    )
   const follow = () => {
     const [a, b] = [original.current, result.current]
     if (!a || !b) return
@@ -166,7 +172,7 @@ export function ClipCompare({ before, after, alt }: { before: string; after: str
   return (
     <div className="compare" data-clips>
       <div className="compare-side">
-        {gone ? <p role="status">{tr('The input video from that generation is no longer on this computer.')}</p> : <video ref={original} src={before} muted playsInline aria-label={`${tr('Original')}: ${alt}`} onLoadedData={follow} onError={() => setGone(true)} />}
+        {problem ? <p role="status">{problem === 'gone' ? tr('The input video from that generation is no longer on this computer.') : tr('This video cannot be played here. The new one is not affected.')}</p> : <video ref={original} src={before} muted playsInline aria-label={`${tr('Original')}: ${alt}`} onLoadedData={follow} onError={() => void failed()} />}
         <span className="compare-tag">{tr('Original')}</span>
       </div>
       <div className="compare-side">
