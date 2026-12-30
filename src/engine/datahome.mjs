@@ -27,21 +27,21 @@ const isLocked = dir => {
  * A pasta de dados, e as outras Frames que ficaram de fora. Pura para o teste.
  * @param {string} saved a anotada, ou vazia @param {() => Drive[]} drives
  * @param {{ user: string, exists?: (file: string) => boolean, locked?: (dir: string) => boolean }} pc
- * @returns {{ home: string, lockedOut: string, removable: string }}
+ * @returns {{ home: string, lockedOut: string, removable: string, note: boolean }} note: já dá para anotar
  */
 export function chooseHome(saved, drives, { user, exists = existsSync, locked = isLocked }) {
   // Disco desligado: continua sendo ela (a tela pede o disco), senão o histórico "sumia". Pasta que a pessoa tirou dali: procura de novo.
-  if (path.win32.isAbsolute(saved) && (exists(saved) || !exists(path.win32.parse(saved).root))) return { home: saved, lockedOut: '', removable: '' }
+  if (path.win32.isAbsolute(saved) && (exists(saved) || !exists(path.win32.parse(saved).root))) return { home: saved, lockedOut: '', removable: '', note: true }
   const all = drives()
   const fixed = all.filter(d => d.fixed)
   const of = (/** @type {Drive} */ d) => path.join(d.root, 'Frames')
   const closed = new Set(fixed.map(of).filter(dir => exists(dir) && locked(dir)))
   const own = (/** @type {string} */ root) => (closed.has(path.join(root, 'Frames')) ? `Frames-${user}` : 'Frames')
-  return {
-    home: pickHome(fixed, exists, own),
-    lockedOut: [...closed][0] ?? '',
-    removable: all.filter(d => !d.fixed).map(of).find(dir => exists(path.join(dir, 'data'))) ?? '',
-  }
+  const home = pickHome(fixed, exists, own)
+  const lockedOut = [...closed][0] ?? ''
+  const removable = all.filter(d => !d.fixed).map(of).find(dir => exists(path.join(dir, 'data'))) ?? ''
+  // Com uma pergunta na tela, só depois de instalar: fechar o app sem responder não pode decidir pela pessoa.
+  return { home, lockedOut, removable, note: !(lockedOut || removable) || ['engine', 'engine-frames'].some(dir => exists(path.join(home, dir))) }
 }
 
 /**
@@ -92,9 +92,9 @@ export function dataHome(file) {
   try {
     saved = readFileSync(file, 'utf8').trim()
   } catch { /* primeira vez */ }
-  const { home, lockedOut, removable } = chooseHome(saved, drivesNow, { user: os.userInfo().username })
+  const { home, lockedOut, removable, note } = chooseHome(saved, drivesNow, { user: os.userInfo().username })
   try {
-    if (home !== saved) save(home)
+    if (home !== saved && note) save(home)
   } catch { /* sem anotar, a próxima abertura procura de novo */ }
   return {
     home,
@@ -140,12 +140,14 @@ export async function closeHome(dir) {
     `${ME} $dir = $env:FRAMES_DIR
 if ([IO.DirectoryInfo]::new($dir).GetAccessControl('Access').AreAccessRulesProtected) { 'already'; exit }
 $ours = @($me, 'S-1-5-18', 'S-1-5-32-544')
-foreach ($d in @("$dir\\data", "$dir\\data\\output")) {
-  if (-not [IO.Directory]::Exists($d)) { continue }
-  foreach ($f in [IO.Directory]::EnumerateFiles($d)) {
-    $owner = [IO.FileInfo]::new($f).GetAccessControl('Owner').GetOwner([Security.Principal.SecurityIdentifier]).Value
-    if ($ours -notcontains $owner) { 'shared'; exit }
+$left = [Collections.Generic.Stack[string]]::new()
+if ([IO.Directory]::Exists("$dir\\data")) { $left.Push("$dir\\data") }
+while ($left.Count) {
+  $d = [IO.DirectoryInfo]::new($left.Pop())
+  foreach ($f in $d.EnumerateFiles()) {
+    if ($ours -notcontains $f.GetAccessControl('Owner').GetOwner([Security.Principal.SecurityIdentifier]).Value) { 'shared'; exit }
   }
+  foreach ($sub in $d.EnumerateDirectories()) { if (-not ($sub.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $left.Push($sub.FullName) } }
 }
 & "$env:SystemRoot\\System32\\icacls.exe" $dir /inheritance:r /grant:r "*$($me):(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /Q | Out-Null
 if ($LASTEXITCODE) { throw "icacls $LASTEXITCODE" }
