@@ -88,22 +88,30 @@ export const headSystem = `You find the head of the person in a photo. Answer wi
 The box goes from the top of the hair to the bottom of the chin, and from the left edge to the right edge of the hair or ears. No neck and no clothes. Coordinates from 0 to 1000: x from the left edge of the photo, y from the top.`
 export const HEAD_PROMPT = 'Where is the head of this person?'
 
+/** A caixa da cabeça como o modelo a deu, em pontos da imagem. @param {unknown} answer @param {{ width: number, height: number }} photo @returns {[number, number, number, number] | null} */
+export function headBox(answer, { width, height }) {
+  const box = /\[\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\]/.exec(String(answer ?? ''))?.slice(1).map(v => Number(v) / 1000)
+  if (!box || box.some(v => !(v >= 0 && v <= 1))) return null
+  const [x1, y1, x2, y2] = box
+  const [w, h] = [(x2 - x1) * width, (y2 - y1) * height]
+  // Uma cabeça é mais ou menos quadrada, e pequena demais não mostra o rosto.
+  if (!(w > 0 && h > 0) || w / h < 0.4 || w / h > 1.8 || Math.min(w, h) < 96) return null
+  return [x1 * width, y1 * height, x2 * width, y2 * height]
+}
+
 /**
  * O pedaço da foto com a cabeça e quase nada da roupa: a foto inteira segura o rosto, mas o plano fechado copiava a roupa dela.
  * @param {unknown} answer @param {{ width: number, height: number }} photo @returns {import('./reference.mjs').Crop | null} null: não dá para usar
  */
 export function readHead(answer, { width, height }) {
-  const box = /\[\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\]/.exec(String(answer ?? ''))?.slice(1).map(v => Number(v) / 1000)
-  if (!box || box.some(v => !(v >= 0 && v <= 1))) return null
+  const box = headBox(answer, { width, height })
+  if (!box) return null
   const [x1, y1, x2, y2] = box
-  const w = (x2 - x1) * width
-  const h = (y2 - y1) * height
-  // Uma cabeça é mais ou menos quadrada, e pequena demais não mostra o rosto.
-  if (!(w > 0 && h > 0) || w / h < 0.4 || w / h > 1.8 || Math.min(w, h) < 96) return null
+  const [w, h] = [x2 - x1, y2 - y1]
   // Embaixo, corta dentro da caixa: ela descia até a gola em 9 de 12 fotos, e a roupa da foto voltava no plano fechado (2026-12-28).
-  const x = Math.max(0, Math.round(x1 * width - w * 0.12))
-  const y = Math.max(0, Math.round(y1 * height - h * 0.1))
-  return { x, y, width: Math.min(width, Math.round(x2 * width + w * 0.12)) - x, height: Math.min(height, Math.round(y2 * height - h * 0.12)) - y }
+  const x = Math.max(0, Math.round(x1 - w * 0.12))
+  const y = Math.max(0, Math.round(y1 - h * 0.1))
+  return { x, y, width: Math.min(width, Math.round(x2 + w * 0.12)) - x, height: Math.min(height, Math.round(y2 - h * 0.12)) - y }
 }
 
 /**

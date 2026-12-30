@@ -539,7 +539,7 @@ export function App() {
   const appHas = (kind: AppInfo['controls'][number]['kind']) => !!app?.controls.some(c => c.kind === kind)
   const appMaxSeconds = (appActive && app!.controls.find(c => c.kind === 'duration')?.max) || 10
   /** Copiar o movimento: quem está na foto e quem está no vídeo do PC autorizaram. */
-  const askAppAgreed = appActive && !!app!.motion && Object.values(appImages).some(i => i.bytes)
+  const askAppAgreed = appActive && !!app!.people && Object.values(appImages).some(i => i.bytes)
   const appReady =
     appActive &&
     app!.missing.length === 0 &&

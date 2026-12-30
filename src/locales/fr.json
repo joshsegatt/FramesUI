@@ -2543,5 +2543,16 @@
   "One tool on a whole folder of images": "Un outil sur tout un dossier d’images",
   "On your own OpenRouter account": "Sur votre propre compte OpenRouter",
   "More nodes for the Workflow tab": "Plus de nœuds pour l’onglet Workflow",
-  "Keep {0} in the side menu": "Garder {0} dans le menu latéral"
+  "Keep {0} in the side menu": "Garder {0} dans le menu latéral",
+  "Say who is in the photo, where they are and what they do in the video: a bald man with a grey beard and a blue coat, in a dance studio, raises both arms": "Dites qui est sur la photo, où se passe la scène et ce qui s'y passe : un homme chauve à barbe grise et manteau bleu, dans un studio de danse, lève les deux bras",
+  "Who takes the place": "Qui prend la place",
+  "One person. A full body video needs a full body photo; a close-up, a close-up photo.": "Une seule personne. Une vidéo en pied demande une photo en pied ; un gros plan, une photo de près.",
+  "Video to change": "Vidéo à modifier",
+  "One person in front, no cuts. The first 157 frames are used: 5 to 6 seconds of most videos. The voice and the sound stay as they are.": "Une personne au premier plan, sans coupe. Les 157 premières images sont utilisées : 5 à 6 secondes de la plupart des vidéos. La voix et le son restent ceux de la vidéo.",
+  "This is not made here: nudity, sexual content and children in private situations stay out.": "Ceci n'est pas fait ici : nudité, contenu sexuel et enfants dans des situations intimes sont exclus.",
+  "Someone in the photo, in the video or in the description may be under 18. Children are not changed in videos here.": "Une personne sur la photo, dans la vidéo ou dans la description a peut-être moins de 18 ans. Ici, on ne remplace pas d’enfants dans les vidéos.",
+  "The photo, the video or the description could not be checked. Try others, with the people clearly visible.": "La photo, la vidéo ou la description n’a pas pu être vérifiée. Essayez-en d’autres, avec des personnes bien visibles.",
+  "Checking who appears": "Vérification des personnes visibles",
+  "A vision model looks at the photo and at the video": "Un modèle de vision regarde la photo et la vidéo",
+  "No person was found at the start of this video.": "Aucune personne n’a été trouvée au début de cette vidéo."
 }
