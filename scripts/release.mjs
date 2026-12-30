@@ -4,6 +4,7 @@
 // Antes, suba a versão: `npm version 0.2.0 --no-git-tag-version`, commit e push.
 // `npm run release -- --dry` confere tudo sem gerar nem enviar nada.
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -57,6 +58,10 @@ if (dry) {
 run('npm', ['run', 'dist'])
 const missing = files.filter(f => !existsSync(f))
 if (missing.length) fail(`o instalador não gerou: ${missing.join(', ')}`)
+// O app instalado só aceita o instalador que o latest.yml descreve: um de outra geração deixaria todo mundo sem conseguir atualizar.
+const feed = readFileSync(files[2], 'utf8')
+const sha512 = createHash('sha512').update(readFileSync(files[0])).digest('base64')
+if (!feed.split(/\r?\n/).includes(`version: ${version}`) || !feed.split(/\r?\n/).includes(`sha512: ${sha512}`)) fail('o latest.yml não descreve este instalador (versão ou sha512). Gere de novo.')
 copyFileSync(files[0], fixed)
 run('gh', ['release', 'create', tag, ...files, fixed, '--draft', '--target', commit, '--title', `FramesUI ${version}`, '--generate-notes'])
 // O AppImage só sai de uma máquina Linux: o GitHub gera os instaladores do Linux e sobe no mesmo rascunho.
