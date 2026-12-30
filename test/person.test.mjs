@@ -60,6 +60,7 @@ test('óculos e careca vêm da pergunta à parte e acertam a ficha, sem dizer as
   assert.equal(withWorn({ face: 'a', hair: 'bald head, gray sides' }, { glasses: '', bald: true }).hair, 'bald head, gray sides')
   const same = { face: 'a', hair: 'b' }
   assert.equal(withWorn(same, null), same)
+  assert.equal(withWorn(same, { glasses: 'black frame with gold logo', bald: false }), same, 'o filme recusaria a ficha')
 })
 
 test('a cabeça sai da foto sem a roupa, e caixa que não serve é recusada', () => {

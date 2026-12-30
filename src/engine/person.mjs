@@ -79,7 +79,9 @@ export function withWorn(traits, worn) {
     if (!/glasses/i.test(face)) face = `wearing ${/glasses/.test(worn.glasses) ? worn.glasses : `glasses, ${worn.glasses}`}, ${face}`.replace(/, $/, '').slice(0, 160)
   }
   if (worn.bald && !/\bbald\b/i.test(hair)) hair = 'bald head'
-  return { ...traits, face, hair }
+  const fixed = { ...traits, face, hair }
+  // A ficha já passou por esta conferência; o que entrou agora ("frame with a gold logo") faria o filme recusar o personagem depois.
+  return readElement({ kind: 'cast', name: 'x', look: 'x', traits: fixed }).error ? traits : fixed
 }
 
 export const headSystem = `You find the head of the person in a photo. Answer with one JSON object and nothing else: {"head": [x1, y1, x2, y2]}
