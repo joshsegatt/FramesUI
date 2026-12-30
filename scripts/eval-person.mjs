@@ -4,7 +4,7 @@
 // e, com cada folha, um plano médio e um fechado do filme. --modes: só com a folha (sheet), com a foto inteira (both) ou com a cabeça
 // recortada dela (face, o padrão). Em 2026-12-28, pessoa e roupa certas nos fechados: sheet 7 e 20 de 24, both 22 e 5 de 24.
 // Quem diz se é a mesma pessoa é quem olha a página em .verify/eval-person/<rodada>. Meta: 85% dos quadros; abaixo de 70%, não entra.
-// Uso: npm run eval:person [-- --photos <pasta>] [--n 12] [--seeds 2]. Precisa do app fechado, do Klein, do modelo que vê e do Z-Image Turbo.
+// Uso: npm run eval:person [-- --photos <pasta>] [--n 12] [--seeds 2] [--read, só as fichas]. Precisa do app fechado, do Klein, do modelo que vê e do Z-Image Turbo.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { brainGraph, EYES } from '../src/engine/agent.mjs'
@@ -16,7 +16,7 @@ import { cardKinds, imagePrompt, readyTemplate } from '../src/engine/image.mjs'
 import { enginePaths, framesHome } from '../src/engine/install.mjs'
 import { HEAD_PROMPT, headSystem, personPrompt, personSystem, readHead, readPerson } from '../src/engine/person.mjs'
 import { memoryArgs, memoryMode, startEngine } from '../src/engine/run.mjs'
-import { pickBrain } from '../src/engine/textmodels.mjs'
+import { FILM_EYES, pickBrain } from '../src/engine/textmodels.mjs'
 
 const arg = (/** @type {string} */ k) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : undefined)
 const PEOPLE = [
@@ -42,8 +42,9 @@ const rows = []
 try {
   const have = await options(engine.url, 'CLIPLoader', 'clip_name')
   const encoder = EDIT_ENCODERS.map(e => have.find((/** @type {string} */ f) => path.basename(f) === e)).find(Boolean)
-  const eyes = pickBrain(EYES, have, vram)
-  if (!encoder || !eyes) throw new Error('FLUX.2 Klein or the model that sees is missing.')
+  const reader = pickBrain(FILM_EYES, have, vram)
+  const eyes = pickBrain(EYES, have, vram) ?? reader
+  if (!encoder || !eyes || !reader) throw new Error('FLUX.2 Klein or the model that sees is missing.')
   /** O arquivo sai da pasta de resultados e vai para a rodada. @param {any} graph @param {string} to */
   const draw = async (graph, to) => {
     const out = (await runGraph(engine.url, graph)).find((/** @type {any} */ o) => o.type === 'output' && !o.subfolder)
@@ -81,7 +82,7 @@ try {
     /** @type {unknown} */
     let answer
     for (let tries = 1; tries <= 3 && !read; tries++) {
-      await runGraph(engine.url, brainGraph(eyes.name, eyes.type, personSystem, personPrompt({ look: 'a lighthouse keeper' }), { images: [{ file: name, folder: 'input', mp: 1 }], max: 400 }), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
+      await runGraph(engine.url, brainGraph(reader.name, reader.type, personSystem, personPrompt({ look: 'a lighthouse keeper' }), { images: [{ file: name, folder: 'input', mp: 1 }], max: 400 }), undefined, undefined, undefined, undefined, { onOutputs: o => (answer = o.out?.text?.[0]) })
       read = readPerson(answer)
     }
     console.log(`${name}: ${JSON.stringify(read) ?? 'unread'} ${read ? '' : answer}`)
@@ -102,11 +103,11 @@ try {
     console.log(`head ${name}: ${JSON.stringify(head)} ${head ? '' : answer}`)
     heads.push(head)
   }
-  console.log(`read with ${path.basename(eyes.name)}: ${reads.filter(r => r && r.people === undefined).length}/${reads.length}`)
+  console.log(`read with ${path.basename(reader.name)}: ${reads.filter(r => r && r.people === undefined).length}/${reads.length}`)
   const [w, h] = SHEET_SIZE
   const [width, height] = filmSize('9:16')
   const page = []
-  for (const [i, read] of reads.entries()) {
+  for (const [i, read] of (process.argv.includes('--read') ? [] : reads).entries()) {
     if (!read || read.people !== undefined) {
       rows.push({ i, read })
       continue

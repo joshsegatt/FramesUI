@@ -8,6 +8,7 @@ import { anyObject, bool, bytes, obj } from './actions.mjs'
 import { EYES } from './agent.mjs'
 import { imageSize } from './batch.mjs'
 import { PERSON_PREFIX, personPhoto } from './director.mjs'
+import { FILM_EYES } from './textmodels.mjs'
 import { HEAD_PROMPT, headIn, headSystem, personPrompt, personSystem, readHead, readPerson, withHead } from './person.mjs'
 
 /** Começo do nome enquanto a foto é lida; aprovada, ela ganha o nome dela. */
@@ -48,14 +49,16 @@ export function personHost({ inputDir, boot, agentBrain, askBrain, track, upload
     async ({ bytes: photo, member, consent }) => {
       if (consent !== true) throw new Error(tr('Confirm that the person in the photo agreed to appear in the film.'))
       await boot()
-      const eyes = await agentBrain(EYES)
-      if (!eyes?.sees) throw new Error(tr('Reading a photo needs a text model that sees images. Download one in Settings, Performance.'))
+      // Quem descreve: o Qwen3-VL 8B dizia "no glasses" de um homem de óculos, sempre, e cabelo num careca; o Gemma 4 12B acertou os dois.
+      const reader = await agentBrain(FILM_EYES)
+      const eyes = (await agentBrain(EYES)) ?? reader
+      if (!reader?.sees || !eyes?.sees) throw new Error(tr('Reading a photo needs a text model that sees images. Download one in Settings, Performance.'))
       const file = await uploadImage(photo, READING)
       const job = track('director:person')
       let kept = false
       try {
         for (let tries = 1; tries <= 3; tries++) {
-          const read = readPerson(await askBrain(eyes, personSystem, personPrompt({ look: String(member?.look ?? '').slice(0, 400) }), { images: [{ file, folder: 'input', mp: 1 }], max: 400, job }))
+          const read = readPerson(await askBrain(reader, personSystem, personPrompt({ look: String(member?.look ?? '').slice(0, 400) }), { images: [{ file, folder: 'input', mp: 1 }], max: 400, job }))
           if (read?.people !== undefined) throw new Error(read.people ? tr('Use a photo with only one person.') : tr('No person was found in this photo.'))
           if (!read) continue
           const size = imageSize(readFileSync(path.join(inputDir, path.basename(file))))
@@ -63,7 +66,7 @@ export function personHost({ inputDir, boot, agentBrain, askBrain, track, upload
           if (!head) continue
           const photo = withHead(path.basename(file).replace(READING, PERSON_PREFIX), head)
           renameSync(path.join(inputDir, path.basename(file)), path.join(inputDir, photo))
-          writeLog(`Director: a photo became a character in ${tries} tries (${eyes.label}).`)
+          writeLog(`Director: a photo became a character in ${tries} tries (${reader.label}).`)
           kept = true
           return { photo, look: read.look, traits: read.traits }
         }

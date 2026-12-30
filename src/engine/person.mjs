@@ -33,7 +33,8 @@ export function readPerson(answer) {
   /** @type {any} */
   let raw
   try {
-    raw = JSON.parse(firstObject(String(answer ?? '').replace(/<think>[\s\S]*?<\/think>/g, '')) ?? '')
+    // O Gemma 4 12B escreve as chaves com um espaço na frente (" face").
+    raw = Object.fromEntries(Object.entries(JSON.parse(firstObject(String(answer ?? '').replace(/<think>[\s\S]*?<\/think>/g, '')) ?? '')).map(([k, v]) => [k.trim(), v]))
   } catch {
     return null
   }

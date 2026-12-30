@@ -25,6 +25,7 @@ test('a foto que não serve: sem ninguém, com mais de um, ou resposta pela meta
   assert.equal(readPerson(JSON.stringify({ ...SEEN, eyes: '' })), null)
   assert.equal(readPerson(JSON.stringify({ ...SEEN, look: 'a naked man' })), null)
   assert.equal(readPerson('no idea'), null)
+  assert.deepEqual(readPerson(JSON.stringify(Object.fromEntries(Object.entries(SEEN).map(([k, v]) => [` ${k}`, v])))), readPerson(JSON.stringify(SEEN)), 'chaves com um espaço na frente')
   assert.equal(readPerson(undefined), null)
 })
 
