@@ -1,5 +1,5 @@
 // Prova de copiar o movimento de um vídeo (motion.mjs) no app real, sem placa: motor de mentira (fake-home.mjs). O fluxo abre no modo simples;
-// sem o vídeo o botão não gera; a foto e o vídeo escolhidos vão no pedido, só o trecho usado é aberto, e o resultado entra no Histórico com o
+// sem o vídeo e sem a autorização de quem aparece o botão não gera, e o processo principal recusa; a foto e o vídeo escolhidos vão no pedido, só o trecho usado é aberto, e o resultado entra no Histórico com o
 // tamanho e a duração certos; e o painel nos 8 idiomas na janela mínima. Uso: npm run verify:motion.
 import { copyFileSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -45,7 +45,7 @@ try {
     for (const [i, file] of list.entries()) {
       const { nodeIds } = await app.cdp('DOM.querySelectorAll', { nodeId: root.nodeId, selector: '.app-head ~ .field input[type=file]' })
       await app.cdp('DOM.setFileInputFiles', { nodeId: nodeIds[i], files: [file] })
-      await waitFor(`arquivo ${i + 1}`, `document.querySelectorAll('.app-head ~ .field .start-img').length === ${i + 1}`, 10)
+      await waitFor(`arquivo ${i + 1}`, `document.querySelectorAll('.app-head ~ .field .start-img').length >= ${i + 1}`, 10)
     }
   }
   const go = `document.querySelector('.composer .btn.primary')`
@@ -56,7 +56,18 @@ try {
   await js(`(() => { const t = document.querySelector('.composer textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, 'an old man in a raincoat, on a pier'); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   fail(await js(`${go}.disabled`), 'Dava para gerar sem a foto e o vídeo.')
   await files([photo, clip])
+  const agree = `document.querySelector('[data-consent] input')`
+  await waitFor('a autorização', `!!${agree}`, 10)
+  fail(await js(`${go}.disabled`), 'Dava para gerar sem a autorização de quem aparece.')
+  // Sem passar pela tela também não: quem confere é o processo principal.
+  const refused = await js(`window.api.appSpec(${JSON.stringify(MOTION_TEMPLATE)}).then(s => window.api.runApp('sem-sim', s.name, { text: 'a man', negative: '', seed: 1, images: Object.fromEntries(s.controls.filter(c => c.kind === 'image' || c.kind === 'video').map(c => [c.id, { bytes: new Uint8Array([1, 2, 3]) }])) })).then(() => 'gerou', e => e.message)`)
+  fail(/autorizaram/.test(refused), `Sem a autorização: ${refused}`)
+  await js(`${agree}.click()`)
   await waitFor('pronto para gerar', `!${go}.disabled`, 10)
+  // Outra foto, outra pergunta.
+  await files([photo])
+  await waitFor('a pergunta de novo', `!${agree}.checked && ${go}.disabled`, 10)
+  await js(`${agree}.click()`)
   await app.shot('260-movimento-painel')
   await js(`${go}.click()`)
   const read = () => JSON.parse(readFileSync(path.join(data, 'frames-history.json'), 'utf8'))
@@ -77,7 +88,8 @@ try {
   for (const lang of Object.keys(LANGS)) {
     await setLang(lang)
     await open()
-    await js(`document.querySelectorAll('.app-head ~ .field')[1].scrollIntoView({ block: 'center' })`)
+    await files([photo, clip])
+    await js(`document.querySelector('[data-consent]').scrollIntoView({ block: 'center' })`)
     await js(SETTLE)
     const hits = await js(SCAN)
     fail(!hits.length, `${lang}: ${hits.join(' | ')}`)

@@ -2531,5 +2531,7 @@
   "Wait for the generation to finish before changing these folders.": "Attendez la fin de la génération pour modifier ces dossiers.",
   "This is the FramesUI folder: its models are already here.": "C’est le dossier de FramesUI : ses modèles sont déjà ici.",
   "The engine did not start with this change, so I went back to the previous one. {0}": "Le moteur n’a pas démarré avec ce changement, je suis donc revenu à l’état précédent. {0}",
-  "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "Impossible de lire votre Historique : un autre programme utilise son fichier. Rien n'est perdu. Fermez ce programme et rouvrez FramesUI."
+  "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "Impossible de lire votre Historique : un autre programme utilise son fichier. Rien n'est perdu. Fermez ce programme et rouvrez FramesUI.",
+  "Everyone in the photo and in the video agreed to it.": "Toutes les personnes sur la photo et dans la vidéo ont donné leur accord.",
+  "Confirm that everyone in the photo and in the video agreed to it.": "Confirmez que toutes les personnes sur la photo et dans la vidéo ont donné leur accord."
 }

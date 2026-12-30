@@ -2629,5 +2629,7 @@
   "Wait for the generation to finish before changing these folders.": "Дождитесь окончания генерации, чтобы изменить эти папки.",
   "This is the FramesUI folder: its models are already here.": "Это папка FramesUI: её модели уже здесь.",
   "The engine did not start with this change, so I went back to the previous one. {0}": "Движок не запустился с этим изменением, поэтому я вернул прежнее состояние. {0}",
-  "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "Не удалось прочитать историю: её файл занят другой программой. Ничего не потеряно. Закройте эту программу и снова откройте FramesUI."
+  "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "Не удалось прочитать историю: её файл занят другой программой. Ничего не потеряно. Закройте эту программу и снова откройте FramesUI.",
+  "Everyone in the photo and in the video agreed to it.": "Все, кто есть на фото и в видео, дали согласие.",
+  "Confirm that everyone in the photo and in the video agreed to it.": "Подтвердите, что все, кто есть на фото и в видео, дали согласие."
 }
