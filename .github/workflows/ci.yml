@@ -1,5 +1,5 @@
-# Testes em todo PR e na main, no Windows e no Linux; na main, também os instaladores (a assinatura digital vai exigir que o do
-# Windows saia daqui). Não publica nada: os instaladores ficam como anexo da execução por 7 dias. A versão continua saindo por
+# Testes em todo PR e na main, no Windows e no Linux, e o app instalado no Windows; na main, também os instaladores (a assinatura digital
+# vai exigir que o do Windows saia daqui). Não publica nada: os instaladores ficam como anexo da execução por 7 dias. A versão continua saindo por
 # `npm run release` (o do Linux, por linux-release.yml).
 name: CI
 
@@ -108,8 +108,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Instala o app numa máquina limpa e abre a cópia instalada: um arquivo que ficou fora do pacote passa por todas as outras provas.
   installer:
-    if: github.event_name != 'pull_request'
     needs: test
     runs-on: windows-latest
     timeout-minutes: 20
@@ -121,7 +121,27 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run dist
-      - uses: actions/upload-artifact@v7
+      - name: Install it
+        shell: pwsh
+        run: |
+          $setup = Get-Item release/FramesUI-Setup-*.exe
+          $p = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode) { throw "The installer ended with code $($p.ExitCode)" }
+          $app = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter FramesUI.exe | Select-Object -First 1
+          if (-not $app) { throw 'FramesUI.exe was not installed' }
+          "FRAMES_APP=$($app.FullName)" >> $env:GITHUB_ENV
+      - name: Open the installed app
+        run: node scripts/verify-pages.mjs --fake
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: installed-app
+          path: .verify/*.png
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
         with:
           name: frames-installer
           path: release/FramesUI-Setup-*.exe
