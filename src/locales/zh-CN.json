@@ -2494,5 +2494,16 @@
   "One tool on a whole folder of images": "对整个文件夹的图片使用同一工具",
   "On your own OpenRouter account": "使用你自己的 OpenRouter 账户",
   "More nodes for the Workflow tab": "为工作流标签页添加更多节点",
-  "Keep {0} in the side menu": "将{0}固定在侧边菜单"
+  "Keep {0} in the side menu": "将{0}固定在侧边菜单",
+  "Say who is in the photo, where they are and what they do in the video: a bald man with a grey beard and a blue coat, in a dance studio, raises both arms": "写明照片中是谁、在哪里、在视频中做什么：一位留灰白胡子、穿蓝色外套的光头男子在舞蹈室里举起双臂",
+  "Who takes the place": "由谁替换",
+  "One person. A full body video needs a full body photo; a close-up, a close-up photo.": "只能有一个人。全身视频请用全身照片，特写视频请用特写照片。",
+  "Video to change": "要修改的视频",
+  "One person in front, no cuts. The first 157 frames are used: 5 to 6 seconds of most videos. The voice and the sound stay as they are.": "前方只有一个人，且没有剪切。使用前 157 帧：多数视频约 5 到 6 秒。人声和声音保持原样。",
+  "This is not made here: nudity, sexual content and children in private situations stay out.": "这里不制作此类内容：不允许裸露、性内容以及处于私密场景中的儿童。",
+  "Changing the person needs a text model that sees images, to check who appears. Download one in Settings, Performance.": "替换人物需要一个能看图的文本模型来检查出现的是谁。请在“设置”的“性能”中下载。",
+  "Someone in the photo or in the video looks under 18. Children are not changed in videos here.": "照片或视频中有人看起来未满 18 岁。这里不会在视频中替换未成年人。",
+  "The photo and the video could not be checked. Try others, with the people clearly visible.": "无法检查照片和视频。请换成人物清晰可见的。",
+  "Checking who appears": "正在检查出现的人",
+  "A vision model looks at the photo and at the video": "视觉模型会查看照片和视频"
 }

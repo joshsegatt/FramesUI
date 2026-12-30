@@ -7,6 +7,7 @@ import { isLink, put, samplerOf, textNode } from './image.mjs'
 import { decodeInBlocks } from './video.mjs'
 import { tr } from '../i18n.mjs'
 import { MOTION_FRAMES } from './motion.mjs'
+import { SWAP_FRAMES } from './swap.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
 
@@ -14,7 +15,7 @@ import { MOTION_FRAMES } from './motion.mjs'
  * @typedef {{ id: string, kind: 'text' | 'negative' | 'image' | 'video' | 'format' | 'duration' | 'seed', label: string, value: unknown,
  *   node?: string, field?: string, min?: number, max?: number, frames?: number, note?: string }} Control frames: quantos quadros do vídeo o fluxo abre, em qualquer ritmo
  * @typedef {{ prompt: Prompt, controls: Control[], output: 'image' | 'video' | 'audio' | 'other', size: [number, number] | null,
- *   fps: number, frameStep: number, unsupported: string | null, motion?: boolean }} AppSpec motion: o pedido sai do motion.mjs
+ *   fps: number, frameStep: number, unsupported: string | null, people?: 'motion' | 'swap' }} AppSpec people: o pedido sai do motion.mjs ou do swap.mjs, e quem aparece tem de ter autorizado
  */
 
 // Formatos oferecidos: a área (pixels) do fluxo original fica igual; muda só a proporção.
@@ -106,7 +107,18 @@ export function appSpec(template, objectInfo) {
       { id: `video:${clips[0][0]}`, kind: 'video', label: tr('Video with the movement'), value: '', frames: MOTION_FRAMES, note: tr('One person, no cuts. The first 81 frames are copied: about 3 seconds of most videos.') },
       { id: 'seed', kind: 'seed', label: tr('Seed'), value: null },
     )
-    return { ...base, unsupported: null, motion: true }
+    return { ...base, unsupported: null, people: 'motion' }
+  }
+  // Trocar a pessoa: também tem o pedido montado à parte (swap.mjs). Só a versão que cabe numa placa de 16 GB.
+  if (types.includes('SCAIL2ColoredMask') && clips.length === 1 && Object.values(prompt).some(n => /SCAIL_2_int8/.test(String(n.inputs.unet_name)))) {
+    const photo = Object.keys(prompt).find(id => prompt[id].class_type === 'LoadImage')
+    controls.push(
+      { id: 'text', kind: 'text', label: tr('Description'), value: '', note: tr('Say who is in the photo, where they are and what they do in the video: a bald man with a grey beard and a blue coat, in a dance studio, raises both arms') },
+      { id: `image:${photo}`, kind: 'image', label: tr('Who takes the place'), value: '', note: tr('One person. A full body video needs a full body photo; a close-up, a close-up photo.') },
+      { id: `video:${clips[0][0]}`, kind: 'video', label: tr('Video to change'), value: '', frames: SWAP_FRAMES, note: tr('One person in front, no cuts. The first 157 frames are used: 5 to 6 seconds of most videos. The voice and the sound stay as they are.') },
+      { id: 'seed', kind: 'seed', label: tr('Seed'), value: null },
+    )
+    return { ...base, unsupported: null, people: 'swap' }
   }
   if (clips.length) {
     if (types.some(t => /^(ImageUpscaleWithModel$|VSRDecode|SeedVR2)/.test(t))) return { ...base, unsupported: tr('To upscale a video, open it from History and click Upscale. Or open this workflow in nodes.') }

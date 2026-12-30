@@ -2641,5 +2641,16 @@
   "One tool on a whole folder of images": "Один инструмент для целой папки изображений",
   "On your own OpenRouter account": "Через ваш аккаунт OpenRouter",
   "More nodes for the Workflow tab": "Больше узлов для вкладки «Процесс»",
-  "Keep {0} in the side menu": "Закрепить «{0}» в боковом меню"
+  "Keep {0} in the side menu": "Закрепить «{0}» в боковом меню",
+  "Say who is in the photo, where they are and what they do in the video: a bald man with a grey beard and a blue coat, in a dance studio, raises both arms": "Напишите, кто на фото, где он и что делает в видео: лысый мужчина с седой бородой в синем пальто поднимает обе руки в танцевальной студии",
+  "Who takes the place": "Кто займёт место",
+  "One person. A full body video needs a full body photo; a close-up, a close-up photo.": "Один человек. Для видео в полный рост нужно фото в полный рост, для крупного плана — крупное фото.",
+  "Video to change": "Видео для замены",
+  "One person in front, no cuts. The first 157 frames are used: 5 to 6 seconds of most videos. The voice and the sound stay as they are.": "Один человек на переднем плане, без склеек. Используются первые 157 кадров: 5–6 секунд большинства видео. Голос и звук остаются прежними.",
+  "This is not made here: nudity, sexual content and children in private situations stay out.": "Здесь такое не делается: нагота, сексуальный контент и дети в личных ситуациях исключены.",
+  "Changing the person needs a text model that sees images, to check who appears. Download one in Settings, Performance.": "Чтобы заменить человека, нужна текстовая модель, которая видит изображения: она проверяет, кто в кадре. Скачайте её в разделе «Настройки», «Производительность».",
+  "Someone in the photo or in the video looks under 18. Children are not changed in videos here.": "Кто-то на фото или в видео выглядит младше 18 лет. Несовершеннолетних здесь в видео не заменяют.",
+  "The photo and the video could not be checked. Try others, with the people clearly visible.": "Не удалось проверить фото и видео. Попробуйте другие, где люди хорошо видны.",
+  "Checking who appears": "Проверка, кто в кадре",
+  "A vision model looks at the photo and at the video": "Модель зрения смотрит фото и видео"
 }

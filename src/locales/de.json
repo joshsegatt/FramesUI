@@ -2543,5 +2543,16 @@
   "One tool on a whole folder of images": "Ein Werkzeug für einen ganzen Bilderordner",
   "On your own OpenRouter account": "Über dein eigenes OpenRouter-Konto",
   "More nodes for the Workflow tab": "Mehr Nodes für den Workflow-Tab",
-  "Keep {0} in the side menu": "{0} im Seitenmenü behalten"
+  "Keep {0} in the side menu": "{0} im Seitenmenü behalten",
+  "Say who is in the photo, where they are and what they do in the video: a bald man with a grey beard and a blue coat, in a dance studio, raises both arms": "Sag, wer auf dem Foto ist, wo die Person ist und was sie im Video tut: ein kahler Mann mit grauem Bart und blauem Mantel hebt in einem Tanzstudio beide Arme",
+  "Who takes the place": "Wer den Platz einnimmt",
+  "One person. A full body video needs a full body photo; a close-up, a close-up photo.": "Nur eine Person. Ein Ganzkörpervideo braucht ein Ganzkörperfoto, eine Nahaufnahme ein nahes Foto.",
+  "Video to change": "Video, das geändert wird",
+  "One person in front, no cuts. The first 157 frames are used: 5 to 6 seconds of most videos. The voice and the sound stay as they are.": "Eine Person im Vordergrund, ohne Schnitte. Die ersten 157 Bilder werden verwendet: bei den meisten Videos 5 bis 6 Sekunden. Stimme und Ton bleiben, wie sie sind.",
+  "This is not made here: nudity, sexual content and children in private situations stay out.": "Das wird hier nicht gemacht: Nacktheit, sexuelle Inhalte und Kinder in privaten Situationen bleiben draußen.",
+  "Changing the person needs a text model that sees images, to check who appears. Download one in Settings, Performance.": "Zum Austauschen der Person ist ein Textmodell nötig, das Bilder sieht, um zu prüfen, wer erscheint. Lade eines unter Einstellungen, Leistung herunter.",
+  "Someone in the photo or in the video looks under 18. Children are not changed in videos here.": "Jemand auf dem Foto oder im Video wirkt jünger als 18. Minderjährige werden hier in Videos nicht ausgetauscht.",
+  "The photo and the video could not be checked. Try others, with the people clearly visible.": "Foto und Video konnten nicht geprüft werden. Versuche andere, auf denen die Personen gut zu sehen sind.",
+  "Checking who appears": "Es wird geprüft, wer erscheint",
+  "A vision model looks at the photo and at the video": "Ein Bildmodell sieht sich das Foto und das Video an"
 }

@@ -40,6 +40,10 @@ import { librariesStale, noteLibraries, readExtensions, restoreLibraries, startW
 import { getLang, inEnglish, LANGS, matchLang, num as shown, setLang, tr, trn } from './i18n.mjs'
 import { mp4Info } from './engine/mp4.mjs'
 import { motionPrompt } from './engine/motion.mjs'
+import { imageSize } from './engine/batch.mjs'
+import { unsafeScene } from './engine/carousel.mjs'
+import { CUTOUT_TEMPLATE } from './engine/cutout.mjs'
+import { GUARD_PROMPT, guardSystem, readGuard, SWAP_TEMPLATE, swapLength, swapPrompt } from './engine/swap.mjs'
 import { anyObject, bool, bytes, createActions, fromArgs, int, list, num, obj, oneOf, orNull, str } from './engine/actions.mjs'
 import { addGuide, canGuide, CONTROL_KINDS, CONTROL_STRENGTH, CONTROL_TEMPLATES, controlFiles, controlOf, controlSize, MIN_STRENGTH, READER_FILES } from './engine/control.mjs'
 import { MAX_REFS, REF_KINDS, referencePrompt } from './engine/reference.mjs'
@@ -1589,6 +1593,10 @@ const loadTemplates = () =>
         })
       }
     }
+    // A foto de quem entra no vídeo passa pelo Remover fundo (swap.mjs): o arquivo dele faz parte do que falta baixar.
+    const swap = list.find(t => t.name === SWAP_TEMPLATE)
+    const cut = list.find(t => t.name === CUTOUT_TEMPLATE)
+    if (swap && cut) Object.assign(swap, { models: [...swap.models, ...cut.models], size: swap.size + cut.size })
     return list
   })().catch(err => {
     templates = undefined
@@ -1671,23 +1679,49 @@ action('frames:app-spec', { name: 'app.spec', description: 'The simple controls 
     size: asRuns(t).size,
     missing: missing.map(m => m.name),
     note: limitOf(asRuns(t).models.map(m => m.name))?.text ?? null,
-    motion: spec.motion,
+    people: spec.people,
     // Só o que a tela precisa de cada controle (nó e campo ficam aqui).
     controls: spec.controls.map(c => ({ id: c.id, kind: c.kind, label: c.label, value: c.value, min: c.min, max: c.max, note: c.note })),
   }
 })
 
 /**
- * A pessoa da foto com o movimento do vídeo (motion.mjs). O vídeo diz se a cena é em pé ou deitada, e o ritmo.
- * @param {any} template @param {Record<string, string>} images @param {string} text @param {unknown} given a seed pedida
+ * Uma pessoa numa cena de vídeo: a da foto com o movimento dele (motion.mjs), ou no lugar de quem está nele (swap.mjs). O vídeo diz se a
+ * cena é em pé ou deitada, e o ritmo.
+ * @param {'motion' | 'swap'} way @param {any} template @param {Record<string, string>} images @param {string} text @param {unknown} given a seed pedida
+ * @param {CreateJob['see']} see
  */
-async function copyMotion(template, images, text, given) {
+async function personInVideo(way, template, images, text, given, see) {
   const at = (/** @type {string} */ kind) => images[Object.keys(images).find(id => id.startsWith(kind)) ?? '']
   const film = mp4Info(readFileSync(path.join(inputDir, at('video:'))))
   if (!film?.frames || !film.picture) throw new Error(tr('This video does not say how long it is. Convert it to a regular MP4 first.'))
   const seed = seedOf(given)
-  const { prompt, width, height, seconds } = motionPrompt(template, await knownNodes(), { image: at('image:'), video: at('video:'), wide: film.width > film.height, frames: film.frames, rate: film.frames / film.picture, text, seed })
+  const rate = film.frames / film.picture
+  const asked = { image: at('image:'), video: at('video:'), wide: film.width > film.height, frames: film.frames, rate, text, seed }
+  if (way === 'swap') await guardPeople(asked, swapLength(film.frames), see)
+  const photo = way === 'swap' ? imageSize(readFileSync(path.join(inputDir, asked.image))) : null
+  if (way === 'swap' && !photo) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
+  const { prompt, width, height, seconds } = photo ? swapPrompt(template, await knownNodes(), { ...asked, photo }) : motionPrompt(template, await knownNodes(), asked)
   return { prompt, seed, size: /** @type {[number, number]} */ ([width, height]), seconds: Math.round(seconds * 10) / 10 }
+}
+
+/**
+ * Criança e cena íntima não entram na troca de pessoa, nem com autorização: quem olha é o modelo que vê, e sem ele não há troca.
+ * @param {{ image: string, video: string, rate: number, text: string }} asked @param {number} length quadros usados @param {CreateJob['see']} see
+ */
+async function guardPeople({ image, video, rate, text }, length, see) {
+  if (unsafeScene(text)) throw new Error(tr('This is not made here: nudity, sexual content and children in private situations stay out.'))
+  const lasts = (length + 0.5) / rate
+  const pictures = [{ file: image }, { file: video, frame: 0, lasts }, { file: video, frame: length - 1, lasts }].map(p => ({ ...p, folder: /** @type {const} */ ('input') }))
+  for (let tries = 0; tries < 2; tries++) {
+    const answer = await see(guardSystem, GUARD_PROMPT, pictures, 60, { before: true })
+    if (answer === null) throw new Error(tr('Changing the person needs a text model that sees images, to check who appears. Download one in Settings, Performance.'))
+    const seen = readGuard(answer)
+    if (seen === 'child') throw new Error(tr('Someone in the photo or in the video looks under 18. Children are not changed in videos here.'))
+    if (seen === 'intimate') throw new Error(tr('This is not made here: nudity, sexual content and children in private situations stay out.'))
+    if (seen) return
+  }
+  throw new Error(tr('The photo and the video could not be checked. Try others, with the people clearly visible.'))
 }
 
 createAction(
@@ -1716,7 +1750,7 @@ createAction(
       ['name'],
     ),
   },
-  async ({ name, ...input }, { origin, job: { run, english } }) => {
+  async ({ name, ...input }, { origin, job: { run, english, see } }) => {
   await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   const { t, missing } = await appTemplate(name)
@@ -1728,8 +1762,8 @@ createAction(
   const images = {}
   for (const c of spec.controls.filter(x => x.kind === 'image' || x.kind === 'video')) {
     const given = input?.images?.[c.id]
-    // Copiar o movimento põe uma pessoa a fazer o que outra fez: as duas têm de ter autorizado, antes de o arquivo ser guardado.
-    if (spec.motion && given && needsConsent({ consent: input?.consent, origin, reuse: !given.bytes }, () => undefined)) throw new Error(tr('Confirm that everyone in the photo and in the video agreed to it.'))
+    // Uma pessoa faz o que outra fez, ou toma o lugar dela: as duas têm de ter autorizado, antes de o arquivo ser guardado.
+    if (spec.people && given && needsConsent({ consent: input?.consent, origin, reuse: !given.bytes }, () => undefined)) throw new Error(tr('Confirm that everyone in the photo and in the video agreed to it.'))
     if (given?.bytes) images[c.id] = c.kind === 'video' ? await uploadVideo(given.bytes, c) : await uploadImage(given.bytes, 'frames_app')
     else if (given?.name) {
       const reuse = path.basename(String(given.name))
@@ -1742,7 +1776,7 @@ createAction(
   const sent = await english(text, t.name)
   const negative = String(input?.negative ?? '').slice(0, 5000)
   const styled = withStyle(input)
-  const { prompt, seed, size, seconds: duration } = spec.motion ? await copyMotion(readTemplate(t.name), images, styled(sent), input?.seed) : appPrompt(spec, {
+  const { prompt, seed, size, seconds: duration } = spec.people ? await personInVideo(spec.people, readTemplate(t.name), images, styled(sent), input?.seed, see) : appPrompt(spec, {
     text: styled(sent),
     // A lista que veio com o fluxo foi ajustada para o modelo: vai como está.
     negative: spec.controls.some(c => c.kind === 'negative' && c.value === negative) ? negative : await english(negative, t.name, { foreign: sent !== text }),
@@ -2081,7 +2115,7 @@ async function videoReady() {
  * Pergunta ao modelo de texto local pelo motor, com as imagens que ele olha, e devolve a resposta inteira. Enquanto ele escreve,
  * live recebe o texto até ali (a tela mostra ao vivo).
  * @param {{ name: string, type: string }} brain @param {string} system @param {string} prompt
- * @param {{ images?: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number, frame?: number }[], max?: number, job: { signal: AbortSignal, queued: (id: string) => void }, live?: (text: string) => void }} opts
+ * @param {{ images?: { file: string, cut?: boolean, folder?: 'output' | 'temp' | 'input', mp?: number, frame?: number, lasts?: number }[], max?: number, job: { signal: AbortSignal, queued: (id: string) => void }, live?: (text: string) => void }} opts
  */
 async function askBrain(brain, system, prompt, { images = [], max, job, live }) {
   if (!engine) throw new Error(tr('The engine is not running.'))
