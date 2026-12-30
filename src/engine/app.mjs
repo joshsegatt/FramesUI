@@ -7,6 +7,7 @@ import { isLink, put, samplerOf, textNode } from './image.mjs'
 import { decodeInBlocks } from './video.mjs'
 import { tr } from '../i18n.mjs'
 import { MOTION_FRAMES } from './motion.mjs'
+import { PLACE_FRAMES } from './place.mjs'
 import { SWAP_FRAMES } from './swap.mjs'
 
 /** @typedef {import('../renderer/flow/graph.mjs').Prompt} Prompt */
@@ -15,7 +16,7 @@ import { SWAP_FRAMES } from './swap.mjs'
  * @typedef {{ id: string, kind: 'text' | 'negative' | 'image' | 'video' | 'format' | 'duration' | 'seed', label: string, value: unknown,
  *   node?: string, field?: string, min?: number, max?: number, frames?: number, note?: string }} Control frames: quantos quadros do vídeo o fluxo abre, em qualquer ritmo
  * @typedef {{ prompt: Prompt, controls: Control[], output: 'image' | 'video' | 'audio' | 'other', size: [number, number] | null,
- *   fps: number, frameStep: number, unsupported: string | null, people?: 'motion' | 'swap' }} AppSpec people: o pedido sai do motion.mjs ou do swap.mjs, e quem aparece tem de ter autorizado
+ *   fps: number, frameStep: number, unsupported: string | null, people?: 'motion' | 'swap' | 'place' }} AppSpec people: o pedido sai do motion.mjs, do swap.mjs ou do place.mjs, e quem aparece tem de ter autorizado
  */
 
 // Formatos oferecidos: a área (pixels) do fluxo original fica igual; muda só a proporção.
@@ -119,6 +120,15 @@ export function appSpec(template, objectInfo) {
       { id: 'seed', kind: 'seed', label: tr('Seed'), value: null },
     )
     return { ...base, unsupported: null, people: 'swap' }
+  }
+  // Trocar o lugar: o pedido é montado pelo place.mjs.
+  if (types.includes('BerniniConditioning') && clips.length === 1) {
+    controls.push(
+      { id: 'text', kind: 'text', label: tr('The new place'), value: '', note: tr('Say only the new place: a snowy pine forest at dusk, snow on the ground') },
+      { id: `video:${clips[0][0]}`, kind: 'video', label: tr('Video to change'), value: '', frames: PLACE_FRAMES, note: tr('One person, no cuts. The first 73 frames are used: about 3 seconds of most videos. The person, the movement and the sound stay. The light on the person stays too, so a place at the same time of day fits best.') },
+      { id: 'seed', kind: 'seed', label: tr('Seed'), value: null },
+    )
+    return { ...base, unsupported: null, people: 'place' }
   }
   if (clips.length) {
     if (types.some(t => /^(ImageUpscaleWithModel$|VSRDecode|SeedVR2)/.test(t))) return { ...base, unsupported: tr('To upscale a video, open it from History and click Upscale. Or open this workflow in nodes.') }

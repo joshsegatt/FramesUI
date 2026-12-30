@@ -73,7 +73,7 @@ jobs:
       fail-fast: false
       matrix:
         proofs:
-          - desk gate cinema-sound motion swap
+          - desk gate cinema-sound motion swap place
           - film-agent series person budget
           - nodes other-models update edit buttons
     name: proofs (${{ matrix.proofs }})

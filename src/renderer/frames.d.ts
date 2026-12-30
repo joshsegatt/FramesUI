@@ -154,7 +154,7 @@ export interface AppInfo {
   /** O que a licença dos modelos limita (inglês, para traduzir na tela), ou null. */
   note: string | null
   /** Copiar o movimento ou trocar a pessoa: pede a autorização de quem aparece. */
-  people?: 'motion' | 'swap'
+  people?: 'motion' | 'swap' | 'place'
   controls: { id: string; kind: 'text' | 'negative' | 'image' | 'video' | 'format' | 'duration' | 'seed'; label: string; value: unknown; min?: number; max?: number; note?: string }[]
 }
 

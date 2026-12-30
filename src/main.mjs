@@ -40,6 +40,7 @@ import { librariesStale, noteLibraries, readExtensions, restoreLibraries, startW
 import { getLang, inEnglish, LANGS, matchLang, num as shown, setLang, tr, trn } from './i18n.mjs'
 import { mp4Info } from './engine/mp4.mjs'
 import { motionPrompt } from './engine/motion.mjs'
+import { PLACE_TEMPLATE, placeLength, placePrompt } from './engine/place.mjs'
 import { imageSize } from './engine/batch.mjs'
 import { unsafeScene } from './engine/carousel.mjs'
 import { CUTOUT_TEMPLATE } from './engine/cutout.mjs'
@@ -1599,6 +1600,10 @@ const loadTemplates = () =>
     const swap = list.find(t => t.name === SWAP_TEMPLATE)
     const cut = list.find(t => t.name === CUTOUT_TEMPLATE)
     if (swap) Object.assign(swap, { models: [...swap.models, ...(cut?.models ?? []), GUARD_MODEL], size: swap.size + (cut?.size ?? 0) + GUARD_MODEL.size })
+    // Trocar o lugar (place.mjs) também confere quem aparece. O fluxo do motor muda qualquer coisa do vídeo; aqui, só o lugar, e o nome diz isso.
+    const place = list.find(t => t.name === PLACE_TEMPLATE)
+    const says = tr('The person of your video in another place, with the same clothes, movement and sound.')
+    if (place) Object.assign(place, { title: tr('Change the place of a video'), description: says, summary: says, models: [...place.models, GUARD_MODEL], size: place.size + GUARD_MODEL.size })
     return list
   })().catch(err => {
     templates = undefined
@@ -1688,9 +1693,9 @@ action('frames:app-spec', { name: 'app.spec', description: 'The simple controls 
 })
 
 /**
- * Uma pessoa numa cena de vídeo: a da foto com o movimento dele (motion.mjs), ou no lugar de quem está nele (swap.mjs). O vídeo diz se a
- * cena é em pé ou deitada, e o ritmo.
- * @param {'motion' | 'swap'} way @param {any} template @param {Record<string, string>} images @param {string} text @param {unknown} given a seed pedida
+ * Uma pessoa numa cena de vídeo: a da foto com o movimento dele (motion.mjs) ou no lugar de quem está nele (swap.mjs), ou a do vídeo noutro
+ * lugar (place.mjs). O vídeo diz se a cena é em pé ou deitada, e o ritmo.
+ * @param {'motion' | 'swap' | 'place'} way @param {any} template @param {Record<string, string>} images @param {string} text @param {unknown} given a seed pedida
  * @param {Pick<CreateJob, 'see' | 'run'>} job
  */
 async function personInVideo(way, template, images, text, given, { see, run }) {
@@ -1700,12 +1705,12 @@ async function personInVideo(way, template, images, text, given, { see, run }) {
   const seed = seedOf(given)
   const rate = film.frames / film.picture
   const asked = { image: at('image:'), video: at('video:'), wide: film.width > film.height, frames: film.frames, rate, text, seed }
-  if (way === 'swap') await guardPeople(asked, swapLength(film.frames), see)
+  if (way !== 'motion') await guardPeople(asked, (way === 'swap' ? swapLength : placeLength)(film.frames), see)
   const photo = way === 'swap' ? imageSize(readFileSync(path.join(inputDir, asked.image))) : null
   if (way === 'swap' && !photo) throw new Error(tr('Use a PNG, JPG or WEBP image.'))
   const { prompt, width, height, seconds } = photo
     ? swapPrompt(template, await knownNodes(), { ...asked, photo, match: await samePart(asked, photo, film, { see, run }) })
-    : motionPrompt(template, await knownNodes(), asked)
+    : (way === 'place' ? placePrompt : motionPrompt)(template, await knownNodes(), asked)
   if (photo) withFramesCrop(prompt, await framesNodesNow())
   return { prompt, seed, size: /** @type {[number, number]} */ ([width, height]), seconds: Math.round(seconds * 10) / 10 }
 }
@@ -1733,8 +1738,8 @@ async function samePart(asked, photo, film, { see, run }) {
 }
 
 /**
- * Criança e cena íntima não entram na troca de pessoa, nem com autorização: quem olha é o modelo que vê, e sem ele não há troca.
- * @param {{ image: string, video: string, rate: number, text: string }} asked @param {number} length quadros usados @param {CreateJob['see']} see
+ * Criança e cena íntima não entram na troca de pessoa nem de lugar, nem com autorização: quem olha é o modelo que vê, e sem ele não há troca.
+ * @param {{ image?: string, video: string, rate: number, text: string }} asked @param {number} length quadros usados @param {CreateJob['see']} see
  */
 async function guardPeople({ image, video, rate, text }, length, see) {
   if (unsafeScene(text)) throw new Error(tr('This is not made here: nudity, sexual content and children in private situations stay out.'))
@@ -1743,7 +1748,7 @@ async function guardPeople({ image, video, rate, text }, length, see) {
   const film = [0, (length - 1) >> 1, length - 1].map(frame => ({ file: video, folder, frame, lasts }))
   const asks = [
     { read: readTextGuard, ask: () => see(textGuardSystem, textGuardPrompt(text), [], 60, { before: true }, GUARD_MODEL.name) },
-    ...[[{ file: image, folder }], film].map(pictures => ({ read: readGuard, ask: () => see(guardSystem, GUARD_PROMPT, pictures, 60, { before: true }, GUARD_MODEL.name) })),
+    ...[...(image ? [[{ file: image, folder }]] : []), film].map(pictures => ({ read: readGuard, ask: () => see(guardSystem, GUARD_PROMPT, pictures, 60, { before: true }, GUARD_MODEL.name) })),
   ]
   for (const { read, ask } of asks) {
     // Resposta ilegível: mais uma vez, e só.
@@ -1794,8 +1799,8 @@ createAction(
   const images = {}
   for (const c of spec.controls.filter(x => x.kind === 'image' || x.kind === 'video')) {
     const given = input?.images?.[c.id]
-    // Uma pessoa faz o que outra fez, ou toma o lugar dela: as duas têm de ter autorizado, antes de o arquivo ser guardado.
-    if (spec.people && given && needsConsent({ consent: input?.consent, origin, reuse: !given.bytes }, () => undefined)) throw new Error(tr('Confirm that everyone in the photo and in the video agreed to it.'))
+    // Uma pessoa faz o que outra fez, toma o lugar dela ou vai para outro lugar: todas têm de ter autorizado, antes de o arquivo ser guardado.
+    if (spec.people && given && needsConsent({ consent: input?.consent, origin, reuse: !given.bytes }, () => undefined)) throw new Error(spec.people === 'place' ? tr('Confirm that everyone in the video agreed to it.') : tr('Confirm that everyone in the photo and in the video agreed to it.'))
     if (given?.bytes) images[c.id] = c.kind === 'video' ? await uploadVideo(given.bytes, c) : await uploadImage(given.bytes, 'frames_app')
     else if (given?.name) {
       const reuse = path.basename(String(given.name))

@@ -2505,7 +2505,7 @@
   "Someone in the photo, in the video or in the description may be under 18. Children are not changed in videos here.": "照片、视频或描述中可能有人未满 18 岁。这里不会替换视频中的儿童。",
   "The photo, the video or the description could not be checked. Try others, with the people clearly visible.": "无法检查照片、视频或描述。请换用人物清晰可见的内容。",
   "Checking who appears": "正在检查出现的人",
-  "A vision model looks at the photo and at the video": "视觉模型会查看照片和视频",
+  "A vision model looks at the pictures": "视觉模型会查看画面",
   "No person was found at the start of this video.": "在此视频开头未找到人物。",
   "Good": "标准",
   "Best": "最佳",
@@ -2522,5 +2522,12 @@
   "Camerawork": "镜头",
   "Who films": "谁来拍",
   "Settings of the shot": "镜头设置",
-  "This shot is always filmed on this computer, because the mouth follows the song.": "这个镜头始终在这台电脑上拍摄，因为口型要跟着歌曲。"
+  "This shot is always filmed on this computer, because the mouth follows the song.": "这个镜头始终在这台电脑上拍摄，因为口型要跟着歌曲。",
+  "Change the place of a video": "更换视频中的地点",
+  "The person of your video in another place, with the same clothes, movement and sound.": "把视频中的人放到另一个地点，衣服、动作和声音保持不变。",
+  "The new place": "新地点",
+  "Say only the new place: a snowy pine forest at dusk, snow on the ground": "只写新地点：黄昏时积雪的松林，地上有雪",
+  "One person, no cuts. The first 73 frames are used: about 3 seconds of most videos. The person, the movement and the sound stay. The light on the person stays too, so a place at the same time of day fits best.": "只有一个人，且没有剪切。使用前 73 帧：多数视频约 3 秒。人物、动作和声音保持不变。人物身上的光线也不变，所以选择同一时段的地点效果最好。",
+  "Everyone in the video agreed to it.": "视频中的所有人都已同意。",
+  "Confirm that everyone in the video agreed to it.": "请确认视频中的所有人都已同意。"
 }
