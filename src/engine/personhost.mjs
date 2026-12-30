@@ -8,7 +8,7 @@ import { anyObject, bool, bytes, obj } from './actions.mjs'
 import { EYES } from './agent.mjs'
 import { imageSize } from './batch.mjs'
 import { PERSON_PREFIX, personPhoto } from './director.mjs'
-import { HEAD_PROMPT, headIn, headSystem, personPrompt, personSystem, readHead, readPerson, withHead } from './person.mjs'
+import { HEAD_PROMPT, headIn, headSystem, LOOK_AGAIN, personPrompt, personSystem, readHead, readPerson, readWorn, withHead, withWorn, WORN_PROMPT, wornSystem } from './person.mjs'
 
 /** Começo do nome enquanto a foto é lida; aprovada, ela ganha o nome dela. */
 const READING = `${PERSON_PREFIX}_lendo`
@@ -55,17 +55,20 @@ export function personHost({ inputDir, boot, agentBrain, askBrain, track, upload
       let kept = false
       try {
         for (let tries = 1; tries <= 3; tries++) {
-          const read = readPerson(await askBrain(eyes, personSystem, personPrompt({ look: String(member?.look ?? '').slice(0, 400) }), { images: [{ file, folder: 'input', mp: 1 }], max: 400, job }))
+          const again = tries > 1 ? LOOK_AGAIN : ''
+          const read = readPerson(await askBrain(eyes, personSystem, personPrompt({ look: String(member?.look ?? '').slice(0, 400) }) + again, { images: [{ file, folder: 'input', mp: 1 }], max: 400, job }))
           if (read?.people !== undefined) throw new Error(read.people ? tr('Use a photo with only one person.') : tr('No person was found in this photo.'))
           if (!read) continue
           const size = imageSize(readFileSync(path.join(inputDir, path.basename(file))))
-          const head = size && readHead(await askBrain(eyes, headSystem, HEAD_PROMPT, { images: [{ file, folder: 'input', mp: 1 }], max: 80, job }), size)
+          const head = size && readHead(await askBrain(eyes, headSystem, HEAD_PROMPT + again, { images: [{ file, folder: 'input', mp: 1 }], max: 80, job }), size)
           if (!head) continue
+          // Sem resposta que sirva, a ficha fica como veio.
+          const traits = withWorn(read.traits, readWorn(await askBrain(eyes, wornSystem, WORN_PROMPT, { images: [{ file, folder: 'input', mp: 1 }], max: 80, job })))
           const photo = withHead(path.basename(file).replace(READING, PERSON_PREFIX), head)
           renameSync(path.join(inputDir, path.basename(file)), path.join(inputDir, photo))
           writeLog(`Director: a photo became a character in ${tries} tries (${eyes.label}).`)
           kept = true
-          return { photo, look: read.look, traits: read.traits }
+          return { photo, look: read.look, traits }
         }
         throw new Error(tr('The photo could not be read. Try another one, with the face clearly visible.'))
       } catch (err) {

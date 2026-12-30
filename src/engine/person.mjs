@@ -24,6 +24,8 @@ export const personSystem = `You are the casting director of a film. You look at
 
 /** @param {Pick<Member, 'look'>} member o personagem como o roteiro o escreveu */
 export const personPrompt = member => `The script says this character is: ${member.look}\nWrite how the person in this photo looks.`
+/** Posto no pedido a partir da segunda tentativa: a mesma pergunta teria a mesma resposta (o motor escreve sem sorteio). */
+export const LOOK_AGAIN = '\nYour last answer could not be used. Look again and answer with the complete JSON object.'
 
 /**
  * A resposta do modelo que vê. people: quantas pessoas ele viu, quando não é uma só; null: não dá para usar.
@@ -41,6 +43,45 @@ export function readPerson(answer) {
   const { element } = readElement({ kind: 'cast', name: 'x', look: raw.look, traits: raw })
   if (!element || PERSON_TRAITS.some(t => !element.traits?.[t])) return null
   return { look: element.look, traits: Object.fromEntries(PERSON_TRAITS.map(t => [t, element.traits?.[t]])) }
+}
+
+/**
+ * Óculos e careca, numa pergunta à parte: na ficha, o Qwen3-VL 8B escrevia "no glasses" de 4 em 12 pessoas de óculos e dava cabelo a um careca;
+ * perguntado só isto, acertou as 12 e as 6 carecas, sem inventar em nenhuma das outras (31 rostos gerados, 2026-12-30). O Gemma 4 12B também
+ * acerta, mas foi recusado para a ficha: lia 5 de 17 mulheres como homem.
+ */
+export const wornSystem = `You look at one photo of one person and answer with one JSON object and nothing else: {"glasses": "<none, or the frame's shape and color in 2 to 6 words>", "bald": <true or false>}. Look closely at the eyes and the bridge of the nose first: thin or rimless frames count as glasses. "bald" is true only when the top of the head has no hair or is shaved.`
+export const WORN_PROMPT = 'Does this person wear glasses, and is this person bald?'
+
+/** @param {unknown} answer @returns {{ glasses: string, bald: boolean } | null} glasses vazio: sem óculos; null: não dá para usar */
+export function readWorn(answer) {
+  try {
+    const raw = JSON.parse(firstObject(String(answer ?? '')) ?? '')
+    // Às vezes o "none" vem com os sinais do modelo de resposta: "<None>".
+    const glasses = typeof raw.glasses === 'string' ? raw.glasses.replace(/[<>.]/g, '').trim().toLowerCase() : null
+    if (typeof raw.bald !== 'boolean' || glasses === null || !/^[a-z][a-z ,-]{2,59}$/.test(glasses)) return null
+    return { glasses: /^(none|no)\b/.test(glasses) ? '' : glasses, bald: raw.bald }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A ficha acertada com o que a pergunta à parte viu. Os óculos vão no começo do rosto: o fim é o que se perde quando o texto passa do limite.
+ * @param {NonNullable<Member['traits']>} traits @param {ReturnType<typeof readWorn>} worn
+ */
+export function withWorn(traits, worn) {
+  if (!worn) return traits
+  let { face = '', hair = '' } = traits
+  if (worn.glasses) {
+    face = face
+      .replace(/\b(?:and |but )?(?:no|without|not wearing) (?:visible )?(?:eye)?glasses\b( or )?/gi, (_, or) => (or ? 'no ' : ''))
+      .replace(/ or (?:visible )?(?:eye)?glasses\b/gi, '')
+      .split(/[,;.]/).map(s => s.trim()).filter(Boolean).join(', ')
+    if (!/glasses/i.test(face)) face = `wearing ${/glasses/.test(worn.glasses) ? worn.glasses : `glasses, ${worn.glasses}`}, ${face}`.replace(/, $/, '').slice(0, 160)
+  }
+  if (worn.bald && !/\bbald\b/i.test(hair)) hair = 'bald head'
+  return { ...traits, face, hair }
 }
 
 export const headSystem = `You find the head of the person in a photo. Answer with one JSON object and nothing else: {"head": [x1, y1, x2, y2]}

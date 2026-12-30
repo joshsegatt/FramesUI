@@ -7,7 +7,7 @@ import { castText, keepSaved, personPhoto, readDirector, readElement } from '../
 import { filmState } from '../src/engine/filmhost.mjs'
 import { createMcpServer, unsafeTarget } from '../src/engine/mcp.mjs'
 import { personHost } from '../src/engine/personhost.mjs'
-import { headIn, personPrompt, readHead, readPerson, showsFace, withHead } from '../src/engine/person.mjs'
+import { headIn, personPrompt, readHead, readPerson, readWorn, showsFace, withHead, withWorn } from '../src/engine/person.mjs'
 
 const SEEN = { people: 1, look: 'a retired pilot in his sixties', face: 'square face, gray beard', skin: 'light olive skin', eyes: 'dark brown almond eyes', hair: 'short gray hair', body: 'average build' }
 const PHOTO = 'frames_pessoa_1766900000000_a1b2c3.jpg'
@@ -41,6 +41,25 @@ test('só a foto guardada com autorização entra no filme, e ela segue no eleme
   assert.ok(!('photo' in (readElement({ kind: 'places', name: 'Rua', look: 'a street', photo: PHOTO }).element ?? {})))
   assert.equal(keepSaved(/** @type {any} */ (plan(undefined)), [/** @type {any} */ (saved)]).cast[0].photo, PHOTO)
   assert.ok(castText(ok.cast[0], ok.look).includes('three times side by side'))
+})
+
+test('óculos e careca vêm da pergunta à parte e acertam a ficha, sem dizer as duas coisas', () => {
+  assert.deepEqual(readWorn('{"glasses": "Black round frames", "bald": false}'), { glasses: 'black round frames', bald: false })
+  for (const none of ['none', '<None>', 'None.', 'no glasses']) assert.equal(readWorn(JSON.stringify({ glasses: none, bald: true }))?.glasses, '', none)
+  for (const bad of ['', undefined, '{"glasses": true, "bald": false}', '{"glasses": "none"}', '{"glasses": "", "bald": false}']) assert.equal(readWorn(bad), null, String(bad))
+  const face = (/** @type {string} */ said, glasses = 'thin gold frames') => withWorn({ face: said, hair: 'short hair' }, { glasses, bald: false }).face
+  const on = 'wearing glasses, thin gold frames'
+  assert.equal(face('square face, no glasses, gray beard'), `${on}, square face, gray beard`)
+  assert.equal(face('square face, no glasses or facial hair'), `${on}, square face, no facial hair`)
+  assert.equal(face('square face, no marks or glasses.'), `${on}, square face, no marks`)
+  assert.equal(face('no glasses'), on)
+  assert.equal(face('square face, black glasses'), 'square face, black glasses', 'a ficha já diz')
+  assert.equal(face('square face, no glasses', ''), 'square face, no glasses')
+  assert.ok(face('x'.repeat(160)).startsWith(on) && face('x'.repeat(160)).length === 160)
+  assert.equal(withWorn({ face: 'a', hair: 'short gray hair' }, { glasses: '', bald: true }).hair, 'bald head')
+  assert.equal(withWorn({ face: 'a', hair: 'bald head, gray sides' }, { glasses: '', bald: true }).hair, 'bald head, gray sides')
+  const same = { face: 'a', hair: 'b' }
+  assert.equal(withWorn(same, null), same)
 })
 
 test('a cabeça sai da foto sem a roupa, e caixa que não serve é recusada', () => {

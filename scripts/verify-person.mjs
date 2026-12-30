@@ -22,8 +22,8 @@ const catalogFile = path.join(engine, 'catalog.json')
 const catalog = JSON.parse(readFileSync(catalogFile, 'utf8'))
 catalog.CLIPLoader.input.required.clip_name = [[EYES[0][0]]]
 writeFileSync(catalogFile, JSON.stringify(catalog))
-const SEEN = { people: 1, look: 'a tired diver in her sixties', face: 'long face, thin lips', skin: 'light olive skin', eyes: 'gray round eyes', hair: 'short white hair', body: 'slim build' }
-const answer = (/** @type {object} */ say) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([{ has: 'You are the casting director of a film', say: JSON.stringify(say) }, { has: 'You find the head of the person', say: '{"head": [300, 100, 700, 500]}' }]))
+const SEEN = { people: 1, look: 'a tired diver in her sixties', face: 'long face, no glasses, thin lips', skin: 'light olive skin', eyes: 'gray round eyes', hair: 'short white hair', body: 'slim build' }
+const answer = (/** @type {object} */ say) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([{ has: 'You are the casting director of a film', say: JSON.stringify(say) }, { has: 'Does this person wear glasses', say: '{"glasses": "thin gold round frames", "bald": false}' }, { has: 'You find the head of the person', say: '{"head": [300, 100, 700, 500]}' }]))
 const inputs = () => readdirSync(path.join(data, 'input')).filter(f => f.startsWith('frames_pessoa'))
 // Uma leitura que o app fechado deixou no meio: tem de sumir ao abrir (a primeira checagem conta zero fotos).
 mkdirSync(path.join(data, 'input'), { recursive: true })
@@ -104,7 +104,7 @@ try {
   fail(during.length && during.every((/** @type {boolean[]} */ l) => l.length && l.every(Boolean)), `Dava para fazer a folha durante a leitura: ${JSON.stringify(during)}`)
   const used = await doc()
   const { photo: name, look, traits } = used.plan.cast[0]
-  fail(look === SEEN.look && traits.hair === SEEN.hair && traits.outfit === 'a black wetsuit' && !used.sheets.c1, `O personagem: ${JSON.stringify(used.plan.cast[0])}`)
+  fail(look === SEEN.look && traits.hair === SEEN.hair && traits.face === 'wearing glasses, thin gold round frames, long face, thin lips' && traits.outfit === 'a black wetsuit' && !used.sheets.c1, `O personagem: ${JSON.stringify(used.plan.cast[0])}`)
   fail(inputs().join() === name && readFileSync(path.join(data, 'input', name)).equals(readFileSync(photo)), `A foto guardada: ${inputs()}`)
   await waitFor('foto na tela', `document.querySelector('[data-person] img')?.naturalWidth > 0`, 10)
   await app.shot('251-pessoa-usada')
