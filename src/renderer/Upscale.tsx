@@ -149,6 +149,34 @@ export function Compare({ before, after, label, width, height, alt }: { before: 
   )
 }
 
+/** O vídeo de onde o resultado saiu, ao lado dele: os controles são os do resultado, e o original o acompanha. */
+export function ClipCompare({ before, after, alt }: { before: string; after: string; alt: string }) {
+  const original = useRef<HTMLVideoElement>(null)
+  const result = useRef<HTMLVideoElement>(null)
+  const [gone, setGone] = useState(false)
+  const follow = () => {
+    const [a, b] = [original.current, result.current]
+    if (!a || !b) return
+    if (Math.abs(a.currentTime - b.currentTime) > 0.12) a.currentTime = b.currentTime
+    a.playbackRate = b.playbackRate
+    if (b.paused) a.pause()
+    // O original que acaba antes espera parado no último quadro.
+    else if (!a.ended) a.play().catch(() => {})
+  }
+  return (
+    <div className="compare" data-clips>
+      <div className="compare-side">
+        {gone ? <p role="status">{tr('The input video from that generation is no longer on this computer.')}</p> : <video ref={original} src={before} muted playsInline aria-label={`${tr('Original')}: ${alt}`} onLoadedData={follow} onError={() => setGone(true)} />}
+        <span className="compare-tag">{tr('Original')}</span>
+      </div>
+      <div className="compare-side">
+        <video ref={result} src={after} controls autoPlay loop muted playsInline aria-label={`${tr('Result')}: ${alt}`} onTimeUpdate={follow} onSeeked={follow} onPlay={follow} onPause={follow} onRateChange={follow} />
+        <span className="compare-tag">{tr('Result')}</span>
+      </div>
+    </div>
+  )
+}
+
 /**
  * Antes e depois um sobre o outro, com uma cortina: arrastar (ou as setas do teclado) mostra mais de um ou de outro. Para o que
  * muda no lugar (Editar, Trocar a luz, Remover fundo); no Ampliar fica o lado a lado, que mostra o detalhe no tamanho real.

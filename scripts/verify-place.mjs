@@ -110,6 +110,22 @@ try {
   fail(/^frames_video/.test(one('LoadVideo').file) && Math.abs(one('Video Slice').duration - (length + 0.5) / rate) < 0.01 && guide.length === length, 'O vídeo ou o trecho dele não foi no pedido.')
   fail(entry.kind === 'video' && [entry.width, entry.height].join() === (film.width > film.height ? '864,480' : '480,864') && Math.abs(entry.duration - length / rate) < 0.1, `No Histórico: ${JSON.stringify({ ...entry, graph: 0 })}`)
   await app.shot('267-lugar-pronto')
+  // Comparar: o vídeo da pessoa ao lado, no mesmo instante do resultado, e parado junto com ele.
+  const compare = `[...document.querySelectorAll('.result figcaption .btn')].find(b => b.innerText.trim() === 'Comparar')`
+  await waitFor('o botão Comparar', `!!${compare}`, 10)
+  await js(`${compare}.click()`)
+  await waitFor('os dois vídeos', `[...document.querySelectorAll('.compare video')].filter(v => v.readyState >= 2 && v.videoWidth).length === 2`, 10)
+  fail(/\/input\/|^frames:\/\/input/.test(await js(`document.querySelector('.compare video').src`)), 'O vídeo ao lado não é o da pessoa.')
+  await js(`(() => { const v = document.querySelectorAll('.compare video')[1]; v.pause(); v.currentTime = 1 })()`)
+  await waitFor('o original no mesmo instante, parado', `(() => { const [a, b] = document.querySelectorAll('.compare video'); return a.paused && !a.seeking && Math.abs(a.currentTime - 1) < 0.13 && Math.abs(b.currentTime - 1) < 0.13 })()`, 10)
+  await app.shot('267-lugar-comparar')
+  await js(`document.querySelectorAll('.compare video')[1].play()`)
+  await waitFor('o original tocando junto', `!document.querySelector('.compare video').paused`, 10)
+  // O vídeo da pessoa saiu do PC: a comparação diz isso, e o resultado continua lá.
+  await js(`document.querySelector('.compare video').dispatchEvent(new Event('error'))`)
+  await waitFor('o aviso do vídeo que não está mais', `/não está mais/.test(document.querySelector('.compare p')?.innerText ?? '') && document.querySelectorAll('.compare video').length === 1`, 5)
+  await js(`${compare}.click()`)
+  await waitFor('o resultado sozinho de volta', `!document.querySelector('.compare') && !!document.querySelector('.result > video')`, 5)
 
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
   for (const lang of Object.keys(LANGS)) {
