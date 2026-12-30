@@ -5,7 +5,7 @@ import test from 'node:test'
 import { runGraph } from '../src/engine/client.mjs'
 
 // Motor simulado: HTTP (/prompt, /history, /view) e WebSocket mínimo (só texto, do servidor para o cliente).
-function fakeEngine({ onPrompt, history, capture = () => {} }) {
+function fakeEngine({ onPrompt, history, capture = () => {}, gone = false }) {
   const sockets = new Set()
   const sendAll = obj => {
     const data = Buffer.from(JSON.stringify(obj))
@@ -32,6 +32,7 @@ function fakeEngine({ onPrompt, history, capture = () => {} }) {
       return res.end('{}')
     }
     if (url.pathname === '/view') {
+      if (gone) return res.writeHead(404).end('404: Not Found')
       res.writeHead(200)
       return res.end(Buffer.from('png'))
     }
@@ -233,6 +234,23 @@ test('conexão caiu e a pessoa cancelou: para de conferir o histórico na hora',
     const ctrl = new AbortController()
     const running = runGraph(eng.url, {}, undefined, undefined, undefined, () => setTimeout(() => ctrl.abort(), 400), { signal: ctrl.signal })
     await assert.rejects(within(running, 3000), /Generation canceled/)
+  } finally {
+    for (const s of eng.sockets) s.destroy()
+    eng.srv.closeAllConnections()
+    eng.srv.close()
+  }
+})
+test('o arquivo do resultado sumiu da pasta: é erro, e não uma imagem com o texto do 404 dentro', async () => {
+  const eng = await fakeEngine({
+    onPrompt: async ({ sendAll }) => {
+      setTimeout(() => sendAll({ type: 'execution_success', data: { prompt_id: 'p3' } }), 30)
+      return 'p3'
+    },
+    history: done,
+    gone: true,
+  })
+  try {
+    await assert.rejects(within(runGraph(eng.url, {}), 3000), /The engine lost this job/)
   } finally {
     for (const s of eng.sockets) s.destroy()
     eng.srv.closeAllConnections()

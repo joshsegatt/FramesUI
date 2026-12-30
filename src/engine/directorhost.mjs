@@ -14,7 +14,7 @@ import { EDIT_MODEL, EDIT_STEPS, EDIT_TEMPLATE } from './edit.mjs'
 import { changePrompt, changeSystem, readChange } from './filmchange.mjs'
 import { foreignStory, storyPrompt, storySystem, withStory } from './filmchat.mjs'
 import { withFramesCrop } from './framesnodes.mjs'
-import { writeWhole } from './history.mjs'
+import { readSaved, writeWhole } from './history.mjs'
 import { showsFace } from './person.mjs'
 import { personHost } from './personhost.mjs'
 import { checkSensePrompt, checkSenseSystem, readSense, readSenseCheck, sensePrompt, senseSystem } from './sense.mjs'
@@ -136,12 +136,8 @@ export function directorHost({ data, inputDir, installed, boot, getEngine, agent
   const elementsFile = path.join(data, 'elements.json')
   /** @returns {import('./director.mjs').Element[]} */
   function readElements() {
-    try {
-      const list = JSON.parse(readFileSync(elementsFile, 'utf8'))
-      return Array.isArray(list) ? list.flatMap(e => readElement(e).element ?? []) : []
-    } catch {
-      return []
-    }
+    const list = readSaved(elementsFile)
+    return Array.isArray(list) ? list.flatMap(e => readElement(e).element ?? []) : []
   }
   action('frames:elements', { name: 'element.list', description: 'The saved characters and places of the Studio.', risk: 'read', ui: true, input: obj() }, () => readElements())
   action(

@@ -14,7 +14,9 @@ export function useAgentChats() {
   const [chatId, setChatId] = useState<string>(() => crypto.randomUUID())
   const loaded = useRef(false)
   useEffect(() => {
-    window.api.agentChats().then(
+    // Sem a memória lida, a próxima gravação a apagaria: se o arquivo está preso, tenta de novo até ler.
+    let retry = 0
+    const load = () => window.api.agentChats().then(
       d => {
         setMemory(d.memory)
         setChats(d.chats)
@@ -29,8 +31,10 @@ export function useAgentChats() {
         }
         loaded.current = true
       },
-      () => (loaded.current = true),
+      () => void (retry = window.setTimeout(load, 3000)),
     )
+    void load()
+    return () => clearTimeout(retry)
   }, [])
   // Guarda a conversa e a memória a cada mudança, com uma folga (o texto ao vivo muda muitas vezes por segundo).
   useEffect(() => {

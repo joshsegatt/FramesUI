@@ -43,6 +43,35 @@ const stampOf = file => {
   return s ? `${s.ino} ${s.size} ${s.mtimeNs}` : ''
 }
 
+/** O texto do arquivo; undefined só se ele não existe. Preso por outro programa, espera meio segundo e avisa. @param {string} file @param {() => string} why */
+function readHeld(file, why) {
+  for (let tries = 5; ; tries--) {
+    try {
+      return readFileSync(file, 'utf8')
+    } catch (err) {
+      if (/** @type {NodeJS.ErrnoException} */ (err).code === 'ENOENT') return undefined
+      if (!tries) throw new Error(why())
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100)
+    }
+  }
+}
+
+/**
+ * O que um arquivo de dados da pessoa guarda; undefined se ele ainda não existe. Preso por outro programa é erro, nunca vazio: a gravação
+ * seguinte poria o vazio por cima. Estragado vale como vazio, mas fica guardado ao lado (.bad).
+ * @param {string} file @returns {any}
+ */
+export function readSaved(file) {
+  const text = readHeld(file, () => tr('{0} could not be read: another program is using it. Nothing was lost. Try again in a moment.', path.basename(file)))
+  if (text === undefined) return undefined
+  try {
+    return JSON.parse(text)
+  } catch {
+    copyFileSync(file, `${file}.bad`)
+    return undefined
+  }
+}
+
 /** Tudo o que o arquivo guarda, inclusive o que não está mais na pasta de saída. @param {string} file @returns {Entry[]} */
 function readAll(file) {
   const stamp = stampOf(file)
@@ -50,16 +79,8 @@ function readAll(file) {
   if (kept && kept.stamp === stamp) return kept.list
   // Só arquivo que não existe é "sem histórico ainda". Preso por outro programa (antivírus, nuvem) e lido como vazio, a próxima geração
   // gravaria por cima uma lista de um item só.
-  let text
-  for (let tries = 5; text === undefined; tries--) {
-    try {
-      text = readFileSync(file, 'utf8')
-    } catch (err) {
-      if (/** @type {NodeJS.ErrnoException} */ (err).code === 'ENOENT') return []
-      if (!tries) throw new Error(tr('Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.'))
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100)
-    }
-  }
+  const text = readHeld(file, () => tr('Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.'))
+  if (text === undefined) return []
   /** @type {Entry[]} */
   let list
   try {
