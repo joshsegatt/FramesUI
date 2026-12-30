@@ -93,7 +93,7 @@ try {
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 600)
 
   // Nenhum modelo: o bloco indica um e o Gerar espera.
-  await waitFor('indicação do primeiro modelo', '!!document.querySelector(".starter .btn.primary")', 60)
+  await waitFor('indicação do primeiro modelo', '!!document.querySelector(".starter .btn")', 60)
   const starter = await js('document.querySelector(".starter").innerText.replace(/\\n+/g, " | ")')
   console.log('primeira imagem:', starter)
   fail(/Z-Image-Turbo Int8/.test(starter) && /Cabe na placa/.test(starter), 'O bloco deveria indicar o Z-Image-Turbo Int8 e dizer que cabe.')
@@ -158,7 +158,7 @@ try {
   await js(`[...document.querySelectorAll('.result .btn')].find(b => b.innerText.trim() === 'Fechar foto').click()`)
 
   // Um clique: baixa o que falta e gera sozinho, com um exemplo no texto.
-  await js('document.querySelector(".starter .btn.primary").click()')
+  await js('document.querySelector(".starter .btn").click()')
   await sleep(250)
   await shot('65-baixando')
   console.log('baixando:', await js('document.querySelector(".starter")?.innerText.replace(/\\n+/g, " | ") ?? "(já terminou)"'))

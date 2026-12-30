@@ -239,7 +239,6 @@
   "Redo with a paid model": "用付费模型重做",
   "I could not open this result. The file may no longer be on this computer.": "无法打开这个结果。文件可能已不在这台电脑上。",
   "This one was made with a photo or a video that is not kept here. Add it again, or it comes out from the text only.": "这个结果用了照片或视频,而它们没有保存在这里。请重新添加,否则只会根据文字生成。",
-  "Use as first frame": "用作首帧",
   "Save last frame": "保存末帧",
   "Smoother motion": "让动作更流畅",
   "Extend": "延长",
@@ -2482,5 +2481,10 @@
   "Wait for the generation to finish before changing these folders.": "请等生成完成后再更改这些文件夹。",
   "This is the FramesUI folder: its models are already here.": "这是 FramesUI 的文件夹：里面的模型已经在这里了。",
   "The engine did not start with this change, so I went back to the previous one. {0}": "引擎在此更改后无法启动，因此已恢复到之前的状态。{0}",
-  "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "无法读取历史记录：其他程序正在使用该文件。内容没有丢失。请关闭该程序，然后重新打开 FramesUI。"
+  "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "无法读取历史记录：其他程序正在使用该文件。内容没有丢失。请关闭该程序，然后重新打开 FramesUI。",
+  "Animate": "让它动起来",
+  "Makes a video that starts from this image": "生成一段从这张图片开始的视频",
+  "The scene comes alive with slow, natural movement; the camera stays still": "画面以缓慢自然的动作活起来，镜头保持不动",
+  "Download and generate ({0})": "下载并生成（{0}）",
+  "What is ready stays. A shot already ordered from a paid model still arrives.": "已完成的内容会保留。已向付费模型下单的镜头仍会送达。"
 }

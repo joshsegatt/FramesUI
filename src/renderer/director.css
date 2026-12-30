@@ -132,7 +132,9 @@
   color: var(--accent-ink);
   box-shadow: none;
 }
-.desk-next {
+.desk-go {
+  display: flex;
+  gap: 8px;
   grid-area: next;
 }
 

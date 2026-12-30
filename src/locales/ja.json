@@ -239,7 +239,6 @@
   "Redo with a paid model": "有料モデルで作り直す",
   "I could not open this result. The file may no longer be on this computer.": "この結果を開けませんでした。ファイルがこのコンピューターにない可能性があります。",
   "This one was made with a photo or a video that is not kept here. Add it again, or it comes out from the text only.": "これは、ここに保存されていない写真または動画を使って作られました。もう一度追加しないと、テキストだけで作られます。",
-  "Use as first frame": "最初のフレームに使う",
   "Save last frame": "最後のフレームを保存",
   "Smoother motion": "動きをなめらかに",
   "Extend": "延長",
@@ -2482,5 +2481,10 @@
   "Wait for the generation to finish before changing these folders.": "これらのフォルダーを変更するには、生成が終わるまでお待ちください。",
   "This is the FramesUI folder: its models are already here.": "これは FramesUI のフォルダーです。モデルはすでにここにあります。",
   "The engine did not start with this change, so I went back to the previous one. {0}": "この変更ではエンジンが起動しなかったため、元に戻しました。{0}",
-  "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "履歴を読み込めませんでした。別のプログラムがファイルを使用しています。失われたものはありません。そのプログラムを閉じて、FramesUI をもう一度開いてください。"
+  "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "履歴を読み込めませんでした。別のプログラムがファイルを使用しています。失われたものはありません。そのプログラムを閉じて、FramesUI をもう一度開いてください。",
+  "Animate": "動かす",
+  "Makes a video that starts from this image": "この画像から始まる動画を作ります",
+  "The scene comes alive with slow, natural movement; the camera stays still": "シーンがゆっくりと自然に動き出す。カメラは動かない",
+  "Download and generate ({0})": "ダウンロードして生成（{0}）",
+  "What is ready stays. A shot already ordered from a paid model still arrives.": "できたものは残ります。有料モデルにすでに依頼したショットは届きます。"
 }

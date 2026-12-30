@@ -29,6 +29,7 @@ import {
   PlayIcon,
   AtIcon,
   BookOpenTextIcon,
+  StopIcon,
 } from '@phosphor-icons/react'
 import { Studio, STUDIOS, type StudioKey, StudioBanner } from './Studio'
 import type { Run } from './queue'
@@ -46,7 +47,7 @@ import { needsLine } from './needs'
 import { PartVideo, ShotTrim } from './ShotTrim'
 import { filmLength, shotLength, trimOf, withTrim } from '../engine/trim.mjs'
 import { shows } from '../engine/things.mjs'
-import { filmRunner, filmStep, heardShots, mk, newSeed, patch, setAt, setWork, shelf, subscribe, watchOrders, workNow, type Waits } from './film'
+import { filmRunner, filmStep, heardShots, mk, newSeed, patch, setAt, setWork, shelf, stopFilm, subscribe, watchOrders, workNow, type Waits } from './film'
 import { OwnMedia } from './OwnMedia'
 import { PersonPhoto } from './PersonPhoto'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, secs, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
@@ -647,10 +648,18 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
             )
           })}
         </ol>
-        <button className="btn primary desk-next" onClick={next.run} disabled={busy} aria-busy={busy}>
-          {next.icon}
-          {busy ? (doing('clips') || !filming ? tr('Filming the shots…') : tr('Making…')) : next.label}
-        </button>
+        <div className="desk-go">
+          <button className="btn primary desk-next" onClick={next.run} disabled={busy} aria-busy={busy}>
+            {next.icon}
+            {busy ? (doing('clips') || !filming ? tr('Filming the shots…') : tr('Making…')) : next.label}
+          </button>
+          {filming && (
+            <button className="btn desk-stop" onClick={() => stopFilm(doc.id)} title={tr('What is ready stays. A shot already ordered from a paid model still arrives.')}>
+              <StopIcon size={16} weight="fill" />
+              {tr('Stop')}
+            </button>
+          )}
+        </div>
       </header>
       {error && (
         <p className="error" role="alert">

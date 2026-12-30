@@ -127,7 +127,7 @@ try {
   const still = history()[0]
   fail(still.tool === 'frame' && still.width === head.width && still.height === head.height, `Último quadro no tamanho do vídeo: ${JSON.stringify(still)}`)
   await sleep(500)
-  await more('Usar como primeiro quadro')
+  await js(`[...document.querySelectorAll('.result .btn')].find(b => b.textContent.trim() === 'Animar').click()`)
   await waitFor('primeiro quadro nos ajustes', `document.querySelector('.start-img img')?.naturalWidth === ${head.width}`, 10)
 
   }

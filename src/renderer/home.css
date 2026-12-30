@@ -181,6 +181,10 @@
   backdrop-filter: blur(22px) saturate(1.5);
   box-shadow: inset 0 1px rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(255 255 255 / 0.07), 0 24px 48px -20px rgb(0 0 0 / 0.8);
 }
+/* Com a folha de ajustes aberta, o campo termina antes dela: o botão de gerar continua à vista. */
+.app[data-home][data-tuning] .composer {
+  right: 356px;
+}
 .app[data-home] .composer textarea {
   padding: 4px 0 0;
   font-size: 17px;
@@ -224,6 +228,9 @@
   line-height: 1.25;
   white-space: normal;
   text-wrap: balance;
+}
+.app[data-home] .composer .btn.primary > svg {
+  flex: none;
 }
 .app[data-home] .hint {
   margin: 0;
