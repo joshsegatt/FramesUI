@@ -1,6 +1,7 @@
 // A foto de uma pessoa num personagem do Studio: escolher, confirmar a autorização e usar. Antes do sim, a foto não sai desta tela.
 import { useEffect, useState } from 'react'
 import { UserFocusIcon } from '@phosphor-icons/react'
+import { withoutPhoto, withPhoto } from '../engine/person.mjs'
 import { tr } from '../i18n.mjs'
 import { Consent } from './Consent'
 import { FileButton } from './FileButton'
@@ -38,7 +39,8 @@ export function PersonPhoto({ film, member, disabled, onChange, onError }: Props
     const reading = [mk(film, `photo:${member.id}`)]
     setMaking(reading, true)
     try {
-      onChange(await window.api.directorPerson({ bytes: new Uint8Array(await picked.file.arrayBuffer()), member: { look: member.look }, consent }))
+      const read = await window.api.directorPerson({ bytes: new Uint8Array(await picked.file.arrayBuffer()), member: { look: member.look }, consent })
+      onChange(withPhoto(member, read))
       setPicked(null)
     } catch (err) {
       onError(message(err))
@@ -75,7 +77,7 @@ export function PersonPhoto({ film, member, disabled, onChange, onError }: Props
                 {member.photo ? tr('Change photo') : tr('Use a photo')}
               </FileButton>
               {member.photo && (
-                <button className="btn small" onClick={() => onChange({ photo: undefined })} disabled={disabled}>
+                <button className="btn small" onClick={() => onChange(withoutPhoto(member))} disabled={disabled}>
                   {tr('Remove the photo')}
                 </button>
               )}

@@ -37,7 +37,7 @@ const WHY = {
  * Um personagem para o agente. De quem veio de uma foto, ele sabe só que ela existe: nem o nome do arquivo, nem o que o app leu nela.
  * @param {any} m
  */
-const memberFor = m => (m.photo ? { ...m, photo: true, look: 'from a photo, kept in the app', traits: Object.fromEntries(Object.entries(m.traits ?? {}).filter(([t]) => !(/** @type {readonly string[]} */ (PERSON_TRAITS).includes(t)))) } : m)
+const memberFor = m => (m.photo ? { ...m, photo: true, before: undefined, look: 'from a photo, kept in the app', traits: Object.fromEntries(Object.entries(m.traits ?? {}).filter(([t]) => !(/** @type {readonly string[]} */ (PERSON_TRAITS).includes(t)))) } : m)
 
 /**
  * Como um filme está, com só o que ainda existe no disco. @param {any} doc @param {(file: string | null | undefined) => boolean} has

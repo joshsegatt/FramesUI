@@ -7,7 +7,7 @@ import { castText, keepSaved, personPhoto, readDirector, readElement } from '../
 import { filmState } from '../src/engine/filmhost.mjs'
 import { createMcpServer, filmTexts, unsafeTarget } from '../src/engine/mcp.mjs'
 import { personHost } from '../src/engine/personhost.mjs'
-import { headIn, personPrompt, readFace, readHead, readPerson, readWorn, showsFace, withHead, withWorn } from '../src/engine/person.mjs'
+import { headIn, personPrompt, readFace, readHead, readPerson, readWorn, showsFace, withHead, withoutPhoto, withPhoto, withWorn } from '../src/engine/person.mjs'
 
 const SEEN = { people: 1, look: 'a retired pilot in his sixties', face: 'square face, gray beard', skin: 'light olive skin', eyes: 'dark brown almond eyes', hair: 'short gray hair', body: 'average build' }
 const PHOTO = 'frames_pessoa_1766900000000_a1b2c3.jpg'
@@ -99,6 +99,21 @@ test('o que o app leu na foto não vai ao agente, e a roupa do roteiro vai', () 
   assert.deepEqual(ana.traits, { outfit: 'a wetsuit' })
   assert.doesNotMatch(JSON.stringify(ana), /sixties/)
   assert.deepEqual(rui, cast[1], 'quem não veio de uma foto vai inteiro')
+})
+
+test('tirar a foto devolve o texto do roteiro, também depois de outra foto e de passar pelos Elementos', () => {
+  const script = { id: 'c1', name: 'Ana', look: 'a young diver', traits: { face: 'round face', hair: 'long red hair', outfit: 'a wetsuit' } }
+  const read = (/** @type {string} */ hair) => ({ photo: PHOTO, look: 'a woman in her sixties', traits: { face: 'long face', skin: 'olive skin', eyes: 'gray eyes', hair, body: 'slim' } })
+  const put = (/** @type {any} */ m, /** @type {any} */ change) => JSON.parse(JSON.stringify({ ...m, ...change, traits: { ...m.traits, ...change.traits } }))
+  const twice = put(put(script, withPhoto(script, read('white hair'))), withPhoto(put(script, withPhoto(script, read('white hair'))), read('no hair')))
+  assert.equal(twice.traits.hair, 'no hair')
+  assert.deepEqual(put(twice, withoutPhoto(twice)), script)
+  const saved = /** @type {any} */ (readElement({ ...twice, kind: 'cast' }).element)
+  const film = keepSaved(/** @type {any} */ ({ cast: [{ id: 'c1', name: 'Ana', look: 'x' }], places: [] }), [saved]).cast[0]
+  assert.deepEqual(put(film, withoutPhoto(film)), script)
+  assert.doesNotMatch(JSON.stringify(filmState({ id: 'f', format: '9:16', plan: { shots: [], places: [], cast: [twice] }, sheets: {}, frames: [], clips: [], odd: [] }, () => false)), /sixties|before/)
+  const { before: _, ...old } = twice
+  assert.deepEqual(put(old, withoutPhoto(old)).traits, { outfit: 'a wetsuit' }, 'foto de antes de o texto ser guardado')
 })
 
 test('o que a conferência viu de quem veio de uma foto não vai ao agente', () => {
