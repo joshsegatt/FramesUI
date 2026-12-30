@@ -1671,6 +1671,7 @@ action('frames:app-spec', { name: 'app.spec', description: 'The simple controls 
     size: asRuns(t).size,
     missing: missing.map(m => m.name),
     note: limitOf(asRuns(t).models.map(m => m.name))?.text ?? null,
+    motion: spec.motion,
     // Só o que a tela precisa de cada controle (nó e campo ficam aqui).
     controls: spec.controls.map(c => ({ id: c.id, kind: c.kind, label: c.label, value: c.value, min: c.min, max: c.max, note: c.note })),
   }
@@ -1710,11 +1711,12 @@ createAction(
         images: { type: 'object', additionalProperties: obj({ bytes: orNull(bytes), name: str(300) }) },
         loras: loraList,
         params: anyObject,
+        consent: bool,
       },
       ['name'],
     ),
   },
-  async ({ name, ...input }, { job: { run, english } }) => {
+  async ({ name, ...input }, { origin, job: { run, english } }) => {
   await boot()
   if (!engine) throw new Error(tr('The engine is not running.'))
   const { t, missing } = await appTemplate(name)
@@ -1726,6 +1728,8 @@ createAction(
   const images = {}
   for (const c of spec.controls.filter(x => x.kind === 'image' || x.kind === 'video')) {
     const given = input?.images?.[c.id]
+    // Copiar o movimento põe uma pessoa a fazer o que outra fez: as duas têm de ter autorizado, antes de o arquivo ser guardado.
+    if (spec.motion && given && needsConsent({ consent: input?.consent, origin, reuse: !given.bytes }, () => undefined)) throw new Error(tr('Confirm that everyone in the photo and in the video agreed to it.'))
     if (given?.bytes) images[c.id] = c.kind === 'video' ? await uploadVideo(given.bytes, c) : await uploadImage(given.bytes, 'frames_app')
     else if (given?.name) {
       const reuse = path.basename(String(given.name))

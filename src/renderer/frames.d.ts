@@ -153,6 +153,8 @@ export interface AppInfo {
   missing: string[]
   /** O que a licença dos modelos limita (inglês, para traduzir na tela), ou null. */
   note: string | null
+  /** Copiar o movimento: pede a autorização de quem aparece. */
+  motion?: boolean
   controls: { id: string; kind: 'text' | 'negative' | 'image' | 'video' | 'format' | 'duration' | 'seed'; label: string; value: unknown; min?: number; max?: number; note?: string }[]
 }
 
@@ -965,7 +967,7 @@ declare global {
       addOtherModels(): Promise<BootInfo | null>
       removeOtherModels(root: string): Promise<BootInfo>
       removeModel(folder: string, name: string): Promise<BootInfo | null>
-      runApp(run: string, name: string, input: Omit<AppRequest, 'template'> & { params?: SavedParams }): Promise<Entry[]>
+      runApp(run: string, name: string, input: Omit<AppRequest, 'template'> & { params?: SavedParams; consent?: boolean }): Promise<Entry[]>
       /** simple: só os arquivos que a aba Imagem usa do fluxo. */
       download(name: string, simple?: boolean): Promise<void>
       cancelDownload(name: string): Promise<void>
