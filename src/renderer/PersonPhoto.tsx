@@ -68,7 +68,7 @@ export function PersonPhoto({ film, member, disabled, onChange, onError }: Props
           </>
         ) : (
           <>
-            <p>{member.photo ? tr('The sheet is drawn from this photo. The photo stays on this computer; a shot filmed by a paid model sends the drawings made from it.') : tr('A photo makes this character look like a real person. The clothes stay the ones in the script.')}</p>
+            <p>{member.photo ? tr('The sheet is drawn from this photo. The photo stays on this computer; a shot filmed by a paid model sends the drawings made from it and a written description of the person.') : tr('A photo makes this character look like a real person. The clothes stay the ones in the script.')}</p>
             <div className="desk-actions" inert={disabled || undefined}>
               <FileButton className="btn small" onFile={pick}>
                 <UserFocusIcon size={14} />

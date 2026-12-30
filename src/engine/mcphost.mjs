@@ -13,7 +13,7 @@ import { inEnglish, tr } from '../i18n.mjs'
 import { cmdShim, shShim } from '../cli/args.mjs'
 import { acceptLink, dropToken, newToken, pipeName, readLines, readToken, writeLine } from '../mcp/link.mjs'
 import { ActionError, bool, check, obj, str } from './actions.mjs'
-import { createMcpServer, hints, progressText, unsafeTarget } from './mcp.mjs'
+import { createMcpServer, filmTexts, hints, progressText, unsafeTarget } from './mcp.mjs'
 
 /** @typedef {import('./history.mjs').Entry} Entry */
 const MAX_ACTIVITY = 200
@@ -105,9 +105,10 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
 
   /** Entradas do histórico num resultado (uma ou várias). @param {unknown} result @returns {Entry[]} */
   const entriesOf = result => /** @type {Entry[]} */ ([result].flat().filter(e => e && typeof e === 'object' && 'file' in e && 'at' in e && 'seed' in e))
-  /** Para o agente: sem o pedido ao motor e com o caminho do arquivo (ele roda neste PC, com a mesma pessoa). @param {Entry} e */
-  const forAgent = e => {
+  /** Para o agente: sem o pedido ao motor, sem o texto de um plano de filme e com o caminho do arquivo (ele roda neste PC, com a mesma pessoa). @param {Entry} e */
+  const forAgent = (e, isFilm = filmTexts(readHistory())) => {
     const { graph: _, ...rest } = e
+    if (isFilm(e)) Object.assign(rest, { prompt: 'Text not shown to agents: it is from a Studio film (film_state has the script) or from a result whose original is gone.', english: undefined })
     return { ...rest, path: outputFile(e.file) }
   }
   /** O nome inteiro de um arquivo da pasta de entrada chamado pelo nome curto do Windows. @param {string} short */
@@ -132,6 +133,12 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
       // O alvo que a pessoa vê no cartão é o que a ação usa: nada de caminho escondido no nome (revisão de segurança).
       const unsafe = unsafeTarget(name, input, longName)
       if (unsafe) throw new ActionError('invalid', `Invalid input for ${name}: ${unsafe}`, [unsafe])
+      if (name === 'history.graph') {
+        // Fora do Histórico, a ação leria o pedido gravado no arquivo, que o Windows acha com o nome em qualquer caixa.
+        const entry = readHistory().find(e => e.file === path.basename(String(input?.file ?? '')))
+        if (!entry) throw new ActionError('invalid', 'That result is not in the history.', [])
+        if (filmTexts(readHistory())(entry)) throw new ActionError('invalid', 'The request of this result is not shown to agents: it is from a Studio film (film_state has the script) or from a result whose original is gone.', [])
+      }
       if (!creates.has(name)) return await actions.call(name, input, { ...ctx, progress: opts?.progress })
       // Entrada errada não chega a aparecer na fila.
       const def = actions.list().find(d => d.name === name)
@@ -167,7 +174,8 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
   /** @param {string} _name @param {unknown} result @returns {import('./mcp.mjs').Content[]} */
   const present = (_name, result) => {
     const entries = entriesOf(result)
-    const value = entries.length ? (Array.isArray(result) ? entries.map(forAgent) : forAgent(entries[0])) : result
+    const isFilm = filmTexts(entries.length ? readHistory() : [])
+    const value = entries.length ? (Array.isArray(result) ? entries.map(e => forAgent(e, isFilm)) : forAgent(entries[0], isFilm)) : result
     return [{ type: 'text', text: value === undefined ? 'Done.' : JSON.stringify(value) }]
   }
   /** Miniatura de um resultado para o agente enxergar: no máximo 1024 px, em JPEG. @param {string} file */
@@ -198,15 +206,16 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
       },
       run: args => {
         const query = String(args?.query ?? '').toLowerCase().trim()
+        const isFilm = filmTexts(readHistory())
         const found = readHistory().filter(
           e =>
             (!args?.kind || (e.kind ?? 'image') === args.kind) /* imagem não tem kind */ &&
             (!args?.favorites || e.fav) &&
-            (!query || [e.prompt, e.english, e.model, e.file].some(s => String(s ?? '').toLowerCase().includes(query))),
+            (!query || [...(isFilm(e) ? [] : [e.prompt, e.english]), e.model, e.file].some(s => String(s ?? '').toLowerCase().includes(query))),
         )
         const offset = Math.max(0, Math.round(Number(args?.offset)) || 0)
         const limit = Math.min(50, Math.max(1, Math.round(Number(args?.limit)) || 20))
-        return [{ type: 'text', text: JSON.stringify({ total: found.length, offset, entries: found.slice(offset, offset + limit).map(forAgent) }) }]
+        return [{ type: 'text', text: JSON.stringify({ total: found.length, offset, entries: found.slice(offset, offset + limit).map(e => forAgent(e, isFilm)) }) }]
       },
     },
     {

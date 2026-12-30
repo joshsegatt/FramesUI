@@ -407,6 +407,7 @@ export function filmRunner(deps: FilmDeps) {
       deps.onError(deps.crew() ? tr('Shot {0}: the model chosen to film it is not available now. Choose another one.', num(lost.i + 1)) : tr('Connect your OpenRouter account in Paid models first, or film on this computer.'))
       return false
     }
+    const people = d.plan.cast.filter(c => c.photo && list.some(i => d.plan.shots[i].cast.includes(c.id))).map(c => c.name)
     const total = cams.reduce((s, c) => s + (shotCost(c.m!, d.plan.shots[c.i], d) ?? 0), 0)
     // O teto do filme, antes da pergunta. O processo principal confere de novo em cada pedido, e só ele sabe se este é o mesmo que ficou
     // sem resposta: aqui a dúvida não barra, senão a pessoa teria de subir o teto para receber o que talvez já pagou.
@@ -430,6 +431,7 @@ export function filmRunner(deps: FilmDeps) {
           return `${tr('Shot {0}', num(c.i + 1))}: ${c.m!.name}, ${usd(shotCost(c.m!, d.plan.shots[c.i], d) ?? 0)}${warn && `. ${warn}`}`
         }),
         tr('You pay OpenRouter for each video. The frame, the sheets of the cast and the text of the shot go to OpenRouter and to the company of the model.'),
+        ...(people.length ? [tr('The photo of {0} stays on this computer. The drawings made from it and a written description of the person (age, hair) go with the shot.', people.join(', '))] : []),
         tr('A video that was accepted cannot be canceled.'),
       ],
       action: tr('Film and pay'),

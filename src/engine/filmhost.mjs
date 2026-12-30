@@ -12,6 +12,7 @@ import { REPLY_LANGS } from './agent.mjs'
 import { clipDue, continues, directorPrompt, directorSystem, FILM_FORMATS, filmRoof, filmsHere, filmStep, frameWaits, MAX_FILM, MIN_FILM, readDirector, reviewOf, verdictOf } from './director.mjs'
 import { CHAT_STUDIOS } from './filmchat.mjs'
 import { writeWhole } from './history.mjs'
+import { PERSON_TRAITS } from './person.mjs'
 import { isFight } from './studios.mjs'
 import { filmLength } from './trim.mjs'
 
@@ -33,11 +34,18 @@ const WHY = {
 }
 
 /**
+ * Um personagem para o agente. De quem veio de uma foto, ele sabe só que ela existe: nem o nome do arquivo, nem o que o app leu nela.
+ * @param {any} m
+ */
+const memberFor = m => (m.photo ? { ...m, photo: true, look: 'from a photo, kept in the app', traits: Object.fromEntries(Object.entries(m.traits ?? {}).filter(([t]) => !(/** @type {readonly string[]} */ (PERSON_TRAITS).includes(t)))) } : m)
+
+/**
  * Como um filme está, com só o que ainda existe no disco. @param {any} doc @param {(file: string | null | undefined) => boolean} has
  */
 export function filmState(doc, has) {
   const file = (/** @type {string | null | undefined} */ f) => (has(f) ? f : null)
   const at = filmStep(doc, has)
+  const people = doc.plan.cast.filter((/** @type {any} */ m) => m.photo).map((/** @type {any} */ m) => m.id)
   return {
     id: doc.id,
     title: doc.plan.title,
@@ -47,8 +55,7 @@ export function filmState(doc, has) {
     // Montado, mas com plano recusado ou de uma folha de antes: ainda há o que fazer.
     next: at.film && !doc.clips.some((/** @type {unknown} */ _, /** @type {number} */ i) => clipDue(doc, i)) ? 'done' : STAGES[at.step],
     film: file(doc.film),
-    // A foto de uma pessoa não sai do app: o agente sabe que ela existe, sem o nome do arquivo.
-    plan: { ...doc.plan, cast: doc.plan.cast.map((/** @type {{ photo?: string }} */ m) => (m.photo ? { ...m, photo: true } : m)) },
+    plan: { ...doc.plan, cast: doc.plan.cast.map(memberFor) },
     sheets: Object.fromEntries([...doc.plan.cast, ...doc.plan.places].map(m => [m.id, file(doc.sheets[m.id])])),
     shots: doc.plan.shots.map((/** @type {unknown} */ _, /** @type {number} */ i) => ({
       shot: i + 1,
@@ -56,7 +63,7 @@ export function filmState(doc, has) {
       ...(continues(doc.plan, i) ? { continues: true } : { frame: file(doc.frames[i]) }),
       video: file(doc.clips[i]),
       check: CHECKS[verdictOf(doc, i) ?? ''] ?? null,
-      ...(verdictOf(doc, i) === 'bad' ? { problem: doc.odd[i] } : {}),
+      ...(verdictOf(doc, i) === 'bad' ? { problem: doc.plan.shots[i].cast?.some((/** @type {string} */ c) => people.includes(c)) ? 'The check of the app did not accept it: look at the picture.' : doc.odd[i] } : {}),
       person: PERSON[reviewOf(doc, i) ?? ''] ?? null,
     })),
   }

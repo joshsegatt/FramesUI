@@ -5,7 +5,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { castText, keepSaved, personPhoto, readDirector, readElement } from '../src/engine/director.mjs'
 import { filmState } from '../src/engine/filmhost.mjs'
-import { createMcpServer, unsafeTarget } from '../src/engine/mcp.mjs'
+import { createMcpServer, filmTexts, unsafeTarget } from '../src/engine/mcp.mjs'
 import { personHost } from '../src/engine/personhost.mjs'
 import { headIn, personPrompt, readFace, readHead, readPerson, readWorn, showsFace, withHead, withWorn } from '../src/engine/person.mjs'
 
@@ -90,6 +90,28 @@ test('a cabeça vai no nome da foto, que continua sendo uma foto autorizada, e s
 test('a cabeça entra só onde foi medida: uma pessoa, plano médio ou fechado, fora do Anime', () => {
   const at = (/** @type {any} */ s, studio = 'drama') => showsFace(/** @type {any} */ ({ studio }), /** @type {any} */ ({ size: 'close', cast: ['c1'], ...s }))
   assert.deepEqual([at({}), at({ size: 'medium' }), at({ size: 'wide' }), at({ cast: ['c1', 'c2'] }), at({ cast: [] }), at({}, 'anime')], [true, true, false, false, false, false])
+})
+
+test('o que o app leu na foto não vai ao agente, e a roupa do roteiro vai', () => {
+  const traits = { face: 'long face', skin: 'olive skin', eyes: 'gray eyes', hair: 'white hair', body: 'slim build', outfit: 'a wetsuit' }
+  const cast = [{ id: 'c1', name: 'Ana', look: 'a diver in her sixties', traits, photo: PHOTO }, { id: 'c2', name: 'Rui', look: 'a sailor', traits }]
+  const [ana, rui] = filmState({ id: 'f', format: '9:16', plan: { title: 'x', shots: [], places: [], cast }, sheets: {}, frames: [], clips: [], odd: [] }, () => false).plan.cast
+  assert.deepEqual(ana.traits, { outfit: 'a wetsuit' })
+  assert.doesNotMatch(JSON.stringify(ana), /sixties/)
+  assert.deepEqual(rui, cast[1], 'quem não veio de uma foto vai inteiro')
+})
+
+test('o que a conferência viu de quem veio de uma foto não vai ao agente', () => {
+  const doc = (/** @type {string | undefined} */ photo) => ({ id: 'f', format: '9:16', plan: { title: 'x', shots: [{ cast: ['c1'] }], places: [], cast: [{ id: 'c1', name: 'Ana', look: 'a diver', photo }] }, sheets: {}, frames: ['q.png'], clips: [null], odd: ['Ana: the sheet has white hair'] })
+  const problem = (/** @type {string | undefined} */ photo) => filmState(doc(photo), () => true).shots[0].problem
+  assert.doesNotMatch(problem(PHOTO), /white hair/)
+  assert.match(problem(undefined), /white hair/)
+})
+
+test('o texto de um resultado de filme não vai ao agente, nem nas cópias dele', () => {
+  const all = /** @type {any[]} */ ([{ file: 'folha', director: 'f' }, { file: 'grande', tool: 'upscale', parent: 'folha' }, { file: 'maior', tool: 'upscale', parent: 'grande' }, { file: 'editada', tool: 'edit', parent: 'folha' }, { file: 'comum' }, { file: 'recorte', tool: 'cutout', parent: 'comum' }, { file: 'orfa', tool: 'cutout', parent: 'apagada' }, { file: 'copia', kind: 'video', prompt: 'a man' }, { file: 'plano', kind: 'video', prompt: 'a man', director: 'f' }, { file: 'gif', tool: 'loop', prompt: 'a man' }, { file: 'sea', kind: 'video', prompt: 'sea' }, { file: 'quadro', tool: 'frame', prompt: 'sea' }, { file: 'solto', tool: 'frame', prompt: 'gone' }, { file: 'fluxo', prompt: 'a man' }, { file: 'estendido', tool: 'extend', parent: 'plano', prompt: 'she runs' }, { file: 'nova', at: 9 }, { file: 'reusada', tool: 'upscale', parent: 'nova', at: 5 }, { file: 'a', tool: 'upscale', parent: 'b', at: 7 }, { file: 'b', tool: 'cutout', parent: 'a', at: 8 }])
+  const hidden = all.filter(filmTexts(all)).map(e => e.file)
+  assert.deepEqual(hidden, ['folha', 'grande', 'maior', 'orfa', 'copia', 'plano', 'gif', 'solto', 'fluxo', 'reusada', 'a', 'b'])
 })
 
 test('um agente de fora sabe que há uma foto, mas não o nome dela, e não a usa em campo nenhum', () => {

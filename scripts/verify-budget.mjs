@@ -34,7 +34,7 @@ writeFileSync(historyFile, JSON.stringify([...JSON.parse(readFileSync(historyFil
 const shot_ = (/** @type {string} */ action) => ({ seconds: 4, size: 'medium', camera: 'static', place: 'p1', cast: ['c1'], action, beat: action, after: 'cut', line: null, by: WAN })
 writeFileSync(path.join(data, 'films', 'custo.json'), JSON.stringify({
   id: 'custo', idea: 'x', format: '9:16', seconds: 12, seed: 7, at: Date.now(),
-  plan: { title: 'Custo', logline: 'Three shots.', genre: 'drama', look: 'soft light', cast: [{ id: 'c1', name: 'Ana', look: 'a woman' }], places: [{ id: 'p1', name: 'Kitchen', look: 'a kitchen' }], shots: ['Ana opens the window and freezes', 'Ana runs to the door', 'Ana drops the glass'].map(shot_) },
+  plan: { title: 'Custo', logline: 'Three shots.', genre: 'drama', look: 'soft light', cast: [{ id: 'c1', name: 'Ana', look: 'a woman', photo: 'frames_pessoa_1766900000000_a1b2c3.jpg' }], places: [{ id: 'p1', name: 'Kitchen', look: 'a kitchen' }], shots: ['Ana opens the window and freezes', 'Ana runs to the door', 'Ana drops the glass'].map(shot_) },
   sheets: { c1: pic, p1: pic }, frames: [pic, pic, pic], odd: [null, null, null], clips: [null, null, null],
 }))
 
@@ -135,6 +135,11 @@ try {
   await setCap('1,85')
   await click('.desk-next')
   await waitFor('pergunta do preço', asking, 10)
+  fail(/A foto de Ana fica neste computador\./.test(await js(`document.querySelector('.confirm-box[open]').innerText`)), 'A pergunta do preço não diz o que vai de quem veio de uma foto.')
+  await js(SETTLE)
+  const covered = await js(SCAN)
+  fail(!covered.length, `Pergunta do preço: ${covered.join(' | ')}`)
+  await shot('221-pergunta-com-foto')
   await click('.confirm-box[open] .btn.primary')
   await waitFor('três a caminho', `/1,20/.test(document.querySelector('.film-budget [data-waiting]')?.innerText ?? '')`, 60)
   fail(s.asked === 5, `Foram ${s.asked} pedidos, e não 5.`)
