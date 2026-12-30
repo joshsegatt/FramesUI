@@ -2515,5 +2515,7 @@
   "Filming what is left: {0}, from your last shots on this computer.": "拍完剩余镜头：{0}，根据你在这台电脑上最近的镜头估算。",
   "about {0} s": "约 {0} 秒",
   "about {0} min": "约 {0} 分钟",
-  "The shots already filmed stay as they are. Redo the video of one to get three of it.": "已拍好的镜头保持不变。重做某个镜头的视频即可得到三个版本。"
+  "The shots already filmed stay as they are. Redo the video of one to get three of it.": "已拍好的镜头保持不变。重做某个镜头的视频即可得到三个版本。",
+  "Film grain": "胶片颗粒",
+  "A light, moving texture over the whole film, like on film stock. The file gets a few times larger.": "为整部影片加上轻微的动态质感，像胶片一样。文件会大几倍。"
 }

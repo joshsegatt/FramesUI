@@ -37,6 +37,7 @@ import { CAMERAS, clipDue, continues, dropShot, editKept, frameDue, reviewOf, du
 import { carried, nextEpisode } from '../engine/series.mjs'
 import { TEMPO_KEYS } from '../engine/set.mjs'
 import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, SoundPick, TEMPO_NAMES, useCrew } from './StudioSet'
+import { hasMontage } from '../engine/montage.mjs'
 import { lineSeconds, songAt, studioOf } from '../engine/studios.mjs'
 import { STORIES, storySeconds, storyText } from '../engine/stories.mjs'
 import { FilmBudget } from './StudioBudget'
@@ -1167,6 +1168,15 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
               />
               {(kind === 'anime' || kind === 'drama') && <CutPanel studio={kind} value={doc.cut ?? {}} onPick={cut => change(d => ({ ...d, cut, film: undefined, uncut: undefined }))} disabled={busy} uncut={doc.uncut} song={!!doc.song} made={filmDone} onError={setError} picture={src(doc.frames.find(f => src(f))) ?? undefined} tall={doc.format === '9:16'} words={plan.shots.find(s => s.line?.text)?.line?.text ?? plan.title} />}
               {kind === 'cinema' && <SoundPick studio="cinema" heard={heardShots(doc, history)} value={doc.cut ?? {}} onPick={cut => change(d => ({ ...d, cut, film: undefined }))} disabled={busy} song={!!doc.song} made={filmDone} onError={setError} />}
+              {!hasMontage(kind) && (
+                <label className="desk-check" data-grain>
+                  <input type="checkbox" checked={!!doc.cut?.grain} disabled={busy} onChange={e => change(d => ({ ...d, cut: { ...d.cut, grain: e.target.checked }, film: undefined }))} />
+                  <span>
+                    {tr('Film grain')}
+                    <small>{tr('A light, moving texture over the whole film, like on film stock. The file gets a few times larger.')}</small>
+                  </span>
+                </label>
+              )}
               {kind === 'ad' && (
                 <>
                   <ProductChip value={doc.product ? { name: doc.product, title: tr('Change photo'), url: inputSrc(doc.product) } : null} onPick={p => (URL.revokeObjectURL(p.url), change(d => withProduct(d, { file: p.name })))} onError={setError} disabled={busy} />

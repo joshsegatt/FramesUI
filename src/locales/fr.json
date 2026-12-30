@@ -2564,5 +2564,7 @@
   "Filming what is left: {0}, from your last shots on this computer.": "Filmer ce qui reste : {0}, d’après vos derniers plans sur cet ordinateur.",
   "about {0} s": "environ {0} s",
   "about {0} min": "environ {0} min",
-  "The shots already filmed stay as they are. Redo the video of one to get three of it.": "Les plans déjà filmés restent tels quels. Refaites la vidéo de l’un d’eux pour en avoir trois."
+  "The shots already filmed stay as they are. Redo the video of one to get three of it.": "Les plans déjà filmés restent tels quels. Refaites la vidéo de l’un d’eux pour en avoir trois.",
+  "Film grain": "Grain de pellicule",
+  "A light, moving texture over the whole film, like on film stock. The file gets a few times larger.": "Une texture légère et mouvante sur tout le film, comme sur une pellicule. Le fichier devient plusieurs fois plus lourd."
 }
