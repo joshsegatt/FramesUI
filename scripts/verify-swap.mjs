@@ -91,7 +91,7 @@ try {
   // Quem barra é o processo principal, e nada entra no Histórico.
   const stopped = async (/** @type {string} */ what, /** @type {RegExp} */ say) => {
     await js(`${go}.click()`)
-    await waitFor(what, `[...document.querySelectorAll('[role=alert]')].some(e => ${say}.test(e.innerText))`, 20)
+    await waitFor(what, `[...document.querySelectorAll('.stage .error')].some(e => ${say}.test(e.innerText))`, 20)
     fail(read().length === before, `${what}: gerou assim mesmo.`)
   }
   says('{"age": "9", "intimate": false}')

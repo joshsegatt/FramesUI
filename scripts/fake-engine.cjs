@@ -45,7 +45,7 @@ async function run(id, client, prompt) {
   const asks = Object.entries(prompt).find(([, n]) => /^Empty.*Latent/.test(n.class_type))
   if (asks && existsSync(full)) {
     const [node, { class_type, inputs }] = asks
-    if (inputs.width * inputs.height * (inputs.batch_size ?? 1) > JSON.parse(readFileSync(full, 'utf8')).pixels) return tell(client, 'execution_error', { prompt_id: id, node_id: node, node_type: class_type, exception_type: 'torch.OutOfMemoryError', exception_message: 'Allocation on device' })
+    if (inputs.width * inputs.height * (inputs.batch_size ?? 1) > JSON.parse(readFileSync(full, 'utf8')).pixels) return await wait(1500), tell(client, 'execution_error', { prompt_id: id, node_id: node, node_type: class_type, exception_type: 'torch.OutOfMemoryError', exception_message: 'Allocation on device' })
   }
   for (const [node, { class_type }] of Object.entries(prompt)) {
     tell(client, 'executing', { node, prompt_id: id })

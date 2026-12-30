@@ -83,6 +83,18 @@ try {
   await waitFor('Editar de volta', `!!document.querySelector('.editing canvas')`, 10)
   fail((await text()) === 'make it gray' && history().length === before, `A edição que falhou perdeu o texto ou deixou resultado: ${await text()}`)
 
+  // Abrir outro resultado ou ir ao Início com o Editar escrito pergunta antes; Cancelar deixa tudo como estava.
+  const recent = `document.querySelector('.recent li button:not([aria-pressed=true]) img')?.closest('button')`
+  await waitFor('uma imagem nos Recentes', `!!${recent}`, 10)
+  for (const [what, target] of [['Recentes', recent], ['Início', `document.querySelector('.nav-item:has([data-icon=home])')`]]) {
+    await js(`${target}.click()`)
+    await waitFor(`pergunta ao clicar em ${what}`, `document.querySelector('.confirm-box')?.open`, 5)
+    if (what === 'Início') await app.shot('282-sair-do-editar')
+    await js(`document.querySelector('.confirm-box footer .btn').click()`)
+    await sleep(400)
+    fail((await js(`!!document.querySelector('.editing canvas')`)) && (await text()) === 'make it gray', `${what} jogou fora o que estava no Editar.`)
+  }
+
   rmSync(full)
   await js(`${go}.click()`)
   await until('edição no Histórico', () => history().length === before + 1)
@@ -103,6 +115,47 @@ try {
   fail(a.seed !== b.seed && [a, b].every(e => e.tool === 'edit' && e.prompt === 'make it darker'), 'As duas versões não são duas edições diferentes.')
   await waitFor('Editar fechado', `!document.querySelector('.editing')`, 10)
   asked()
+
+  // Com uma edição na fila, o que a pessoa escreve ao editar outra imagem também não se perde sem perguntar.
+  writeFileSync(full, JSON.stringify({ pixels: 1 }))
+  await js(`${button('.result .btn', 'Editar')}.click()`)
+  await waitFor('Editar aberto de novo', `!!document.querySelector('.editing canvas')`, 10)
+  await type('make it red')
+  await js(`${go}.click()`)
+  await js(`${recent}.click()`)
+  await waitFor('o outro resultado', `!!${button('.result .btn', 'Editar')}`, 5)
+  await js(`${button('.result .btn', 'Editar')}.click()`)
+  await waitFor('Editar no outro', `!!document.querySelector('.editing canvas')`, 5)
+  await type('make it blue')
+  const waiting = await js(`!document.querySelector('.stage .error, .toast.alarm')`)
+  await js(`document.querySelector('.nav-item:has([data-icon=home])').click()`)
+  await waitFor('pergunta com outra edição na fila', `document.querySelector('.confirm-box')?.open`, 2)
+  fail(waiting, 'A edição de antes acabou cedo demais: a prova não provou nada.')
+  await js(`document.querySelector('.confirm-box footer .btn').click()`)
+  await sleep(2000)
+  fail((await text()) === 'make it blue', 'O fim da edição de antes mexeu na que está aberta.')
+  await js(`document.querySelector('.nav-item:has([data-icon=home])').click()`)
+  await waitFor('pergunta para sair', `document.querySelector('.confirm-box')?.open`, 5)
+  await js(`document.querySelector('.confirm-box footer .btn:last-child').click()`)
+  await waitFor('fora do Editar', `!document.querySelector('.editing')`, 5)
+  rmSync(full)
+  asked()
+
+  // A geração que falha com a pessoa em outra página: o motivo espera por ela, e não aparece na aba Vídeo como se fosse dela.
+  await js(`document.querySelector('.nav-item:has([data-icon=home])').click()`)
+  await type('a green kite')
+  writeFileSync(full, JSON.stringify({ pixels: 1 }))
+  await waitFor('pronto para gerar', `!${go}.disabled`, 10)
+  await js(`${go}.click(); document.querySelector('.nav-item:has([data-icon=history])').click()`)
+  await waitFor('aviso da geração que falhou', `!!document.querySelector('.toast.alarm')`, 30)
+  fail(!(await js(`!!document.querySelector('.stage')`)), 'A falha chegou com o palco à vista: a prova não provou nada.')
+  const why = await js(`document.querySelector('.toast.alarm span').innerText`)
+  await js(`document.querySelector('.nav-item:has([data-icon=home])').click()`)
+  await sleep(600)
+  fail(why && (await js(`document.querySelector('.toast.alarm span')?.innerText`)) === why, `O motivo sumiu ao voltar: ${why}`)
+  await app.shot('283-motivo-da-falha')
+  await js(`document.querySelector('.toast.alarm button').click()`)
+  rmSync(full)
 
   // Dois modelos lado a lado: o mesmo texto e a mesma seed, uma imagem de cada.
   await js(`document.querySelector('.nav-item:has([data-icon=home])').click()`)

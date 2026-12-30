@@ -83,7 +83,7 @@ try {
   const stopped = async (/** @type {string} */ what, /** @type {RegExp} */ say) => {
     await js(`document.querySelectorAll('[role=alert]').forEach(e => (e.innerText = ''))`)
     await js(`${go}.click()`)
-    await waitFor(what, `[...document.querySelectorAll('[role=alert]')].some(e => ${say}.test(e.innerText))`, 20)
+    await waitFor(what, `[...document.querySelectorAll('.stage .error')].some(e => ${say}.test(e.innerText))`, 20)
     fail(read().length === before, `${what}: gerou assim mesmo.`)
   }
   const adult = '{"age": "31", "intimate": false}'
