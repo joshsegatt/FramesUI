@@ -282,6 +282,8 @@ async function runOnce(url, graph, onProgress = () => {}, onPreview = () => {}, 
     return Promise.all(
       files.map(async f => {
         const view = await fetch(`${url}/view?${new URLSearchParams({ filename: f.filename, subfolder: f.subfolder, type: f.type })}`)
+        // O arquivo sumiu da pasta: sem isto, o texto do erro entraria no Histórico como se fosse a imagem.
+        if (!view.ok) throw new Error(tr('The engine lost this job. Try again.'))
         return { node: f.node, filename: f.filename, type: f.type, subfolder: f.subfolder, kind: f.kind, bytes: Buffer.from(await view.arrayBuffer()) }
       }),
     )

@@ -102,6 +102,11 @@ export async function startEngine({ home = framesHome(), log = console.log, extr
   // Modelos de outros programas: o que a pessoa escreveu à mão e o que ela escolheu na página Modelos.
   const extra = otherModelFiles(home).filter(f => existsSync(f))
   if (extra.length) args.push('--extra-model-paths-config', ...extra)
+  // Pedido igual ao de antes: grava o arquivo de novo, em vez de devolver o nome de um que a pessoa pode ter apagado. O motor de reserva
+  // de uma versão antiga não conhece a opção, e com ela não ligaria.
+  const rerun = '--force-output-rerun'
+  const options = path.join(engine, 'comfy', 'cli_args.py')
+  if (existsSync(options) && readFileSync(options, 'utf8').includes(rerun)) args.push(rerun)
   args.push(...extraArgs)
   if (cpuTorch(engine) && !args.includes('--cpu')) args.push('--cpu')
 

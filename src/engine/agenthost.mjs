@@ -10,7 +10,7 @@ import { anyObject, bool, bytes, int, list, num, obj, oneOf, orNull, str } from 
 import { answerPrompt, answerSystem, EYES, looksForeign, makePlan, MAX_CHATS, MAX_MEMORY, MAX_PINS, MAX_RECENT, MAX_SEEN, MAX_STEPS, needsAnswer, peekPlan, readAnswer, pickPrompt, pickSystem, readPick, readPlan, readReview, REPLY_LANGS, reviewPrompt, reviewSystem, toAction } from './agent.mjs'
 import { EDIT_TEMPLATE } from './edit.mjs'
 import { filmAsk, filmSystem, PLAIN_START, readFilmStart } from './filmchat.mjs'
-import { writeWhole } from './history.mjs'
+import { readSaved, writeWhole } from './history.mjs'
 import { keepPhoto } from './ownhost.mjs'
 import { REF_KINDS } from './reference.mjs'
 import { findPrompt, PICK_MODEL, pickPrompt as objectPrompt } from './select.mjs'
@@ -60,14 +60,10 @@ export function agentHost(deps) {
   const agentFile = path.join(data, 'frames-agent.json')
   /** @returns {{ memory: string[], chats: { id: string, title: string, at: number, turns: unknown[] }[] }} */
   function readAgentData() {
-    try {
-      const d = JSON.parse(readFileSync(agentFile, 'utf8'))
-      return {
-        memory: Array.isArray(d?.memory) ? d.memory.filter((/** @type {unknown} */ m) => typeof m === 'string').slice(0, MAX_MEMORY) : [],
-        chats: Array.isArray(d?.chats) ? d.chats.filter((/** @type {any} */ x) => x && typeof x.id === 'string' && Array.isArray(x.turns)) : [],
-      }
-    } catch {
-      return { memory: [], chats: [] }
+    const d = readSaved(agentFile)
+    return {
+      memory: Array.isArray(d?.memory) ? d.memory.filter((/** @type {unknown} */ m) => typeof m === 'string').slice(0, MAX_MEMORY) : [],
+      chats: Array.isArray(d?.chats) ? d.chats.filter((/** @type {any} */ x) => x && typeof x.id === 'string' && Array.isArray(x.turns)) : [],
     }
   }
   action('frames:agent-chats', { name: 'agent.chats', description: 'The saved agent chats (newest first, titles only), what the agent remembers, and the newest chat.', risk: 'read', ui: true, input: obj() }, () => {

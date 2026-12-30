@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, w
 import os from 'node:os'
 import path from 'node:path'
 import { after, test } from 'node:test'
-import { graphOf, readEntries, recoverCut, saveEntries, writeEntries } from '../src/engine/history.mjs'
+import { graphOf, readEntries, readSaved, recoverCut, saveEntries, writeEntries } from '../src/engine/history.mjs'
 
 const dir = mkdtempSync(path.join(os.tmpdir(), 'frames-history-'))
 after(() => rmSync(dir, { recursive: true, force: true }))
@@ -345,4 +345,16 @@ test('histórico na memória: mesmo arquivo, cópias, mudança por fora e a cóp
   assert.throws(() => writeEntries(path.join(dir, 'nao', 'h.json'), [a]))
   assert.deepEqual(readEntries(path.join(dir, 'nao', 'h.json'), out), [])
   rmSync(dir, { recursive: true })
+})
+
+test('arquivo da pessoa: só o que não existe é vazio; estragado fica guardado ao lado, e preso é erro', () => {
+  const at = path.join(dir, 'frames-agent.json')
+  assert.equal(readSaved(at), undefined)
+  writeFileSync(at, '{"memory":["posts em 4:5"')
+  assert.equal(readSaved(at), undefined)
+  assert.equal(readFileSync(`${at}.bad`, 'utf8'), '{"memory":["posts em 4:5"')
+  writeFileSync(at, '{"memory":["a"]}')
+  assert.deepEqual(readSaved(at), { memory: ['a'] })
+  // Uma pasta no lugar do arquivo não abre, como o arquivo preso por outro programa.
+  assert.throws(() => readSaved(out), /Nothing was lost/)
 })

@@ -16,7 +16,7 @@ import { CINEMA_DOWNLOAD, CINEMA_FILES } from './engine/cinema.mjs'
 import { accountHost } from './engine/accounthost.mjs'
 import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
-import { entryFromGraph, firstValue, graphInFile, graphOf, isVideoFile, keepParams, mayRecover, pngSize, readEntries, recoverCut, saveEntries, writeWhole } from './engine/history.mjs'
+import { entryFromGraph, firstValue, graphInFile, graphOf, isVideoFile, keepParams, mayRecover, pngSize, readEntries, readSaved, recoverCut, saveEntries, writeWhole } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
@@ -139,16 +139,23 @@ process.on('unhandledRejection', err => writeLog(`Unhandled error: ${err instanc
 
 /** @typedef {import('./engine/run.mjs').MemorySetting} MemorySetting */
 /** @typedef {import('./engine/settings.mjs').Settings} Settings */
+/** @type {Settings | undefined} */
+let lastSettings
+let settingsHeld = false
 /** Ajustes do usuário e a placa vista na última vez (para ligar o motor já no modo certo). @returns {Settings} */
 function readSettings() {
   try {
-    return parseSettings(readFileSync(settingsFile, 'utf8'), LANGS)
+    lastSettings = parseSettings(JSON.stringify(readSaved(settingsFile) ?? {}), LANGS)
+    settingsHeld = false
   } catch {
-    return { ...DEFAULT_SETTINGS } // primeira vez: o arquivo ainda não existe
+    settingsHeld = true // preso por outro programa: valem os últimos lidos
   }
+  return { ...(lastSettings ?? DEFAULT_SETTINGS) }
 }
 /** @param {Settings} s */
 const writeSettings = s => {
+  // Nunca lidos nesta abertura: gravar poria o padrão por cima do que a pessoa escolheu.
+  if (settingsHeld && !lastSettings) throw new Error(tr('{0} could not be read: another program is using it. Nothing was lost. Try again in a moment.', path.basename(settingsFile)))
   mkdirSync(data, { recursive: true })
   writeWhole(settingsFile, JSON.stringify(s)) // cair a luz no meio não volta os ajustes ao padrão
 }
