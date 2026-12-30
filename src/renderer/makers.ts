@@ -38,6 +38,8 @@ const RULES: [RegExp, Maker][] = [
   [/cogvideo|cogview|(^|[^a-z])glm/i, { icon: 'zhipu', name: 'Zhipu AI' }],
   [/clip[-_]?l\b|clip[-_]vit|openai/i, { icon: 'openai', name: 'OpenAI' }],
   [/sd[-_]?xl|sd[-_]?3|sd[-_]?1[._-]?5|v1-5|stable[-_]?(diffusion|audio|cascade)|stability/i, { icon: 'stability', name: 'Stability AI' }],
+  [/kolors/i, { icon: 'kolors', name: 'Kolors' }],
+  [/longcat/i, { icon: 'longcat', name: 'LongCat' }],
 ]
 
 /** Quem fez o modelo, pelo nome do arquivo; null quando o nome não diz (ou é LoRA). */

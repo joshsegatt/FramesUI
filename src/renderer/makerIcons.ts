@@ -19,6 +19,8 @@ import stepfun from './makers/stepfun.svg'
 import deepseek from './makers/deepseek.svg'
 import zhipu from './makers/zhipu.svg'
 import mistral from './makers/mistral.svg'
+import kolors from './makers/kolors.svg'
+import longcat from './makers/longcat.svg'
 
 /** Endereço do SVG de cada marca, pelo nome em Maker.icon. */
-export const MAKER_ICONS: Record<string, string> = { bfl, qwen, alibaba, lightricks, meta, krea, stability, hunyuan, bytedance, gemma, google, briaai, nvidia, ideogram, openai, microsoft, stepfun, deepseek, zhipu, mistral }
+export const MAKER_ICONS: Record<string, string> = { bfl, qwen, alibaba, lightricks, meta, krea, stability, hunyuan, bytedance, gemma, google, briaai, nvidia, ideogram, openai, microsoft, stepfun, deepseek, zhipu, mistral, kolors, longcat }

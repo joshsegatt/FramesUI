@@ -38,6 +38,10 @@ test('quem fez o modelo, pelo nome do arquivo (os dois PCs de prova)', () => {
     ['text_encoders', 't5-base.safetensors', 'Google'],
     ['loras', 'uso-flux1-projector-v1.safetensors', undefined],
     ['model_patches', 'uso-flux1-projector-v1.safetensors', 'ByteDance'],
+    // https://huggingface.co/fofr/comfyui/blob/main/unet/kolors.fp16.safetensors
+    ['unet', 'kolors.fp16.safetensors', 'Kolors'],
+    // https://huggingface.co/Comfy-Org/LongCat-Image/blob/main/split_files/diffusion_models/longcat_image_bf16.safetensors
+    ['diffusion_models', 'longcat_image_bf16.safetensors', 'LongCat'],
   ]
   for (const [folder, file, maker] of cases) assert.equal(makerOf(folder, file)?.name, maker, file)
   // Nome que não diz quem fez: sem marca, nada inventado.
@@ -46,6 +50,8 @@ test('quem fez o modelo, pelo nome do arquivo (os dois PCs de prova)', () => {
   }
   // LoRA é de quem treinou, não da família.
   assert.equal(makerOf('loras', 'krea2_darkbrush.safetensors'), null)
+  assert.equal(makerOf('loras', 'kolors.fp16.safetensors'), null)
+  assert.equal(makerOf('loras', 'longcat_image_bf16.safetensors'), null)
   // "swan" e "samurai" não são Wan nem SAM.
   assert.equal(makerOf('checkpoints', 'swan_lake_xl.safetensors'), null)
   assert.equal(makerOf('checkpoints', 'samurai_v2.safetensors'), null)
