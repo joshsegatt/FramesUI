@@ -5,7 +5,7 @@
 // Modelo pago só depois do preço aceito numa janela, em qualquer modo.
 import { ArrowClockwiseIcon, CheckIcon, FilmSlateIcon, PencilSimpleIcon, SparkleIcon, StopIcon, WarningIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, filmRoof, graveShots, pickVersion, refilm, verdictOf, versionsOf } from '../engine/director.mjs'
+import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, filmRoof, graveShots, pickVersion, refilm, verdictOf, versionsOf, withMember } from '../engine/director.mjs'
 import { isOwn } from '../engine/own.mjs'
 import { filmLength } from '../engine/trim.mjs'
 import { changedIdea, changesSet, filmIdea, stageFor, type ChatStudio, type FilmStart } from '../engine/filmchat.mjs'
@@ -18,7 +18,7 @@ import { StudioNeeds } from './StudioExtras'
 import { secs, SIZE_NAMES } from './StudioKit'
 import { CrewChip, setChanges } from './StudioSet'
 import type { AgentTurn } from './AgentChat'
-import type { CloudModel, EditInfo, Entry, FilmChange, FilmDoc, FilmFormat, FilmMember, FilmPiece } from './frames.d.ts'
+import type { CloudModel, EditInfo, Entry, FilmChange, FilmDoc, FilmFormat, FilmPiece } from './frames.d.ts'
 import { message } from './message'
 
 /** O filme de uma mensagem do Cue. stage: o que está sendo feito ou, com a mensagem em 'ready', o que espera o sim da pessoa. */
@@ -208,13 +208,23 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
     let film: FilmTalk = { ...from, changed: true, all: undefined }
     const id = film.id!
     const rest = (text: string, stage = film.stage) => patch(turn, t => ({ state: stage === 'done' ? 'done' : 'ready', film: { ...film, stage }, text, error: undefined, ...worked(t) }))
+    // O filme já tinha sido filmado: a mudança vai até ele estar montado de novo.
+    const far = film.stage === 'done' || film.stage === 'shoot'
+    let said = ''
+    const refilmed = async (text: string) => {
+      patch(turn, t => ({ state: 'running', film: { ...film, stage: 'shoot' }, text: said, runSince: t.runSince ?? Date.now() }))
+      const end = await stage(id, 'shoot').catch((err): End => ({ error: message(err) }))
+      if (end === 'stopped') return patch(turn, t => ({ state: 'stopped', ...worked(t) }))
+      if (typeof end === 'object') return patch(turn, t => ({ state: 'error', error: end.error, ...worked(t) }))
+      if (end === 'back') return rest(saying({ ...film, stage: 'board' }), 'board')
+      rest(`${text} ${warned(id)}`.trim(), 'done')
+    }
     const before = await loadFilm(id).catch(() => null)
     if (!before) return patch(turn, { state: 'error', error: tr('This film was deleted.') })
     const { plan } = before
     const who = piece.kind === 'film' ? '' : piece.kind === 'shot' ? tr('shot {0}', num(piece.shot + 1)) : (plan[piece.kind].find(m => m.id === piece.id)?.name ?? '')
     // O vídeo da pessoa é o plano: mudar o texto não mudaria nada na tela.
     if (words && piece.kind === 'shot' && isOwn(before, before.clips[piece.shot])) return rest(tr('This shot is your own video, and no model changes it. To have it made, take the video out of the shot in the Studio.'))
-    let said = ''
     let to: Awaited<ReturnType<typeof window.api.directorChange>> | null = null
     if (words) {
       try {
@@ -244,13 +254,16 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
 
     if (piece.kind !== 'shot') {
       const uses = (d: FilmDoc, i: number) => d.plan.shots[i].place === piece.id || d.plan.shots[i].cast.includes(piece.id)
+      let sheet = true
       patchFilm(id, d => {
+        const next = to?.member ? withMember(d, piece.kind, piece.id, to.member) : d
+        // Só o jeito de se mover: a folha continua valendo, e nada feito se perde.
+        if (to?.member && next.sheets[piece.id] && next.sheets[piece.id] === d.sheets[piece.id]) return (sheet = false), next
         const kept = d.plan.shots.reduce((x, _, i) => (uses(x, i) ? keepVersion(x, i) : x), d)
-        if (!to?.member) return kept
-        const { [piece.id]: _, ...sheets } = kept.sheets
-        return { ...kept, sheets, plan: { ...kept.plan, [piece.kind]: kept.plan[piece.kind].map((m: FilmMember) => (m.id === piece.id ? { ...m, ...to.member } : m)), shots: kept.plan.shots.map(s => ({ ...s, needs: undefined })) } }
+        return to?.member ? withMember(kept, piece.kind, piece.id, to.member) : kept
       })
       if (film.stage === 'script') return rest(said)
+      if (!sheet) return far ? refilmed(said) : rest(said)
       patch(turn, { state: 'running', film: { ...film, stage: 'cast' }, text: said, runSince: Date.now() })
       let error = ''
       const run = filmRunner({ ...deps, onError: text => (error = text) })
@@ -271,20 +284,15 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
     })
     // Só no papel ainda: mudou o roteiro, e a parada é a mesma.
     if (!drawn && (film.stage === 'script' || film.stage === 'cast')) return rest(said)
-    const all = film.stage === 'done' || film.stage === 'shoot'
-    patch(turn, { state: 'running', film: { ...film, stage: all ? 'shoot' : 'board' }, text: said, runSince: Date.now() })
+    patch(turn, { state: 'running', film: { ...film, stage: far ? 'shoot' : 'board' }, text: said, runSince: Date.now() })
     let error = ''
     const run = filmRunner({ ...deps, onError: text => (error = text) })
     // Mudou só o que a filmagem usa (a fala, os segundos): o quadro continua valendo. O que continua do anterior nasce do vídeo dele.
     if (!continues(docNow(id)?.plan ?? plan, i) && (!words || !docNow(id)?.frames[i])) await run.makeFrames(id, i)
     if (isStopped(id)) return patch(turn, t => ({ state: 'stopped', ...worked(t) }))
     if (error) return patch(turn, t => ({ state: 'error', error, ...worked(t) }))
-    if (!all) return rest(`${said} ${tr('Only this shot changed, and the version from before is kept.')} ${warned(id)}`.trim(), 'board')
-    const end = await stage(id, 'shoot').catch((err): End => ({ error: message(err) }))
-    if (end === 'stopped') return patch(turn, t => ({ state: 'stopped', ...worked(t) }))
-    if (typeof end === 'object') return patch(turn, t => ({ state: 'error', error: end.error, ...worked(t) }))
-    if (end === 'back') return rest(saying({ ...film, stage: 'board' }), 'board')
-    rest(`${said} ${tr('Only this shot changed, and the film is together again. The version from before is kept: compare them with the arrows under the shot.')} ${warned(id)}`.trim(), 'done')
+    if (!far) return rest(`${said} ${tr('Only this shot changed, and the version from before is kept.')} ${warned(id)}`.trim(), 'board')
+    return refilmed(`${said} ${tr('Only this shot changed, and the film is together again. The version from before is kept: compare them with the arrows under the shot.')}`)
   }
 
   /** O sim para mudar o filme inteiro: tudo sai, e o filme volta ao elenco. */

@@ -278,6 +278,25 @@ try {
   const frames = edit.steps.reduce((/** @type {number} */ n, /** @type {any} */ s) => n + s.n, 0)
   fail(cuts.includes(`<duration>${frames}</duration>`), 'A linha do tempo não tem o tamanho do filme.')
 
+  // Uma letra na voz ou no movimento, e os segundos de um plano: nada do que já foi feito sai do filme.
+  const drama = () => json(path.join(data, 'films', 'drama.json'))
+  const was = drama()
+  await click('.desk-cast .desk-chip')
+  for (const field of ['Voz', 'Jeito de se mover']) {
+    await js(`(() => { const i = [...document.querySelectorAll('.desk-panel label.field')].find(l => l.innerText.trim().startsWith(${JSON.stringify(field)})).querySelector('input'); i.scrollIntoView({ block: 'center' }); i.focus() })()`)
+    await app.cdp('Input.insertText', { text: 'c' })
+  }
+  await sleep(300)
+  await app.shot('233-voz-guarda-video')
+  await js(`document.querySelectorAll('.desk-card')[2].click()`)
+  await side('camera')
+  await js(`[...document.querySelectorAll('#desk-camera button')].find(b => b.innerText.trim().startsWith('4')).click()`)
+  for (let i = 0; i < 20 && drama().plan.shots[2].seconds !== 4; i++) await sleep(250)
+  const later = drama()
+  fail(later.plan.cast[0].voice === 'c' && later.plan.cast[0].traits.movement === 'c' && later.plan.shots[2].seconds === 4, `As mudanças não foram guardadas: ${JSON.stringify(later.plan.cast)}`)
+  fail(later.sheets.c1 === was.sheets.c1 && JSON.stringify(later.frames) === JSON.stringify(was.frames), `O elenco ou o storyboard saiu do filme: ${JSON.stringify([later.sheets, later.frames])}`)
+  fail(later.clips[0] === was.clips[0] && later.marks[later.clips[0]] === 'old' && later.clips[1] === was.clips[1], `O vídeo de quem fala: ${JSON.stringify([later.clips, later.marks])}`)
+
   for (const lang of Object.keys(LANGS)) {
     await open(lang)
     await desk('drama')
