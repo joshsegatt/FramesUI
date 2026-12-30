@@ -89,6 +89,12 @@ export const comfyUsable = home => complete(home, 'comfy')
 
 /** O motor terminou de instalar numa versão (o marcador do fim da instalação bate com o código). @param {string} home @param {EngineKind} kind */
 function complete(home, kind) {
+  finishSwap(home, kind)
+  return isWhole(home, kind)
+}
+
+/** @param {string} home @param {EngineKind} kind */
+function isWhole(home, kind) {
   const { engine, marker } = enginePaths(home, kind)
   const version = engineVersion(engine, kind)
   return Boolean(version) && existsSync(marker) && readFileSync(marker, 'utf8') === version
@@ -272,13 +278,7 @@ export function preflight(home) {
   } catch {
     return [{ kind: /** @type {const} */ ('disk'), text: tr('I could not find drive {0} of the data folder ({1}). Connect the drive or change the folder (FRAMES_HOME) and try again.', drive, home) }]
   }
-  /** @type {string[]} */
-  let gpus = []
-  try {
-    gpus = gpuNames()
-  } catch {
-    // sem PowerShell ou WMI: trata como placa não identificada (o aviso deixa seguir)
-  }
+  const gpus = gpuNames()
   return checkSetup({ freeBytes: s.bavail * s.bsize, drive, gpus, driver: gpus.some(n => NVIDIA.test(n)) ? nvidiaDriver() : '' })
 }
 
@@ -292,22 +292,26 @@ function nvidiaDriver() {
   }
 }
 
-/** Nomes das placas de vídeo. */
+/** Nomes das placas de vídeo; vazio se não deu para saber (o aviso da instalação deixa seguir). */
 export function gpuNames() {
-  if (process.platform === 'win32') {
-    const out = execFileSync('powershell', ['-NoProfile', '-Command', '(Get-CimInstance Win32_VideoController).Name'], { encoding: 'utf8' })
-    return out.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
-  }
-  // Linux: NVIDIA pelo driver; AMD pelo ROCm (nome comercial) e, sem ele, pelo lspci. O que não existir no PC é pulado.
-  /** @param {string} cmd @param {string[]} args */
-  const read = (cmd, args) => {
+  /** @param {string} cmd @param {string[]} args @param {number} [timeout] */
+  const read = (cmd, args, timeout = 10_000) => {
     try {
-      return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000 })
+      return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout })
     } catch {
       return ''
     }
   }
-  return linuxGpus(read('nvidia-smi', ['--query-gpu=name', '--format=csv,noheader']), read('rocminfo', []), read('lspci', ['-mm']))
+  const nvidia = () => read('nvidia-smi', ['--query-gpu=name', '--format=csv,noheader'])
+  if (process.platform === 'win32') {
+    // PC de empresa ou escola com o PowerShell bloqueado: a NVIDIA ainda se sabe pelo driver dela.
+    const lines = (/** @type {string} */ out) => out.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+    // Um minuto: em disco lento o PowerShell demora a abrir, e placa não vista instala o PyTorch só do processador.
+    const names = lines(read('powershell', ['-NoProfile', '-Command', '(Get-CimInstance Win32_VideoController).Name'], 60_000))
+    return names.length ? names : lines(nvidia())
+  }
+  // Linux: NVIDIA pelo driver; AMD pelo ROCm (nome comercial) e, sem ele, pelo lspci. O que não existir no PC é pulado.
+  return linuxGpus(nvidia(), read('rocminfo', []), read('lspci', ['-mm']))
 }
 
 /**
@@ -395,11 +399,11 @@ export function engineVersion(dir, kind = engineKind()) {
   return m ? `v${m[1]}` : null
 }
 
-/** Pronto quando o marcador E o código do motor batem com a versão pedida. @param {string} home @param {EngineKind} [kind] */
+/** Pronto quando o Python dele está no lugar (um antivírus pode tirar) e o marcador E o código do motor batem com a versão pedida. @param {string} home @param {EngineKind} [kind] */
 export const isInstalled = (home, kind = engineKind(process.env, home)) => {
-  const { engine, marker } = enginePaths(home, kind)
+  const { engine, python, marker } = enginePaths(home, kind)
   const { tag } = ENGINES[kind]
-  return existsSync(marker) && readFileSync(marker, 'utf8') === tag && engineVersion(engine, kind) === tag
+  return existsSync(python) && existsSync(marker) && readFileSync(marker, 'utf8') === tag && engineVersion(engine, kind) === tag
 }
 
 /** Versão que já foi tentada e não ligou neste PC (gravada ao voltar para a anterior). @param {string} engine */
@@ -411,6 +415,7 @@ const failedFile = engine => `${engine}.failed-version`
  * @param {string} home @param {EngineKind} [kind] @returns {'ready' | 'resume' | 'fresh' | 'upgrade' | 'held'}
  */
 export function installPlan(home, kind = engineKind(process.env, home)) {
+  finishSwap(home, kind)
   if (isInstalled(home, kind)) return 'ready'
   const { engine, marker } = enginePaths(home, kind)
   const { tag } = ENGINES[kind]
@@ -433,7 +438,38 @@ export function activateStaged(home, kind = engineKind(process.env, home)) {
   if (engineVersion(next, kind) !== ENGINES[kind].tag) throw new Error(tr('The new engine version was not ready; the current one was kept.'))
   rmSync(old, { recursive: true, force: true })
   if (existsSync(engine)) renameSync(engine, old)
-  renameSync(next, engine)
+  try {
+    renameSync(next, engine)
+  } catch (err) {
+    // O antivírus segura um arquivo da nova: a que funcionava volta ao lugar, e a próxima abertura tenta de novo.
+    if (existsSync(old)) renameSync(old, engine)
+    throw err
+  }
+}
+
+/**
+ * O app caiu entre as duas trocas de nome de uma atualização: a pasta do motor não existe, mas a nova está pronta em .next ou a de antes
+ * inteira em .old. Põe uma delas no lugar, em vez de baixar tudo de novo.
+ * @param {string} home @param {EngineKind} kind
+ */
+function finishSwap(home, kind) {
+  const { engine } = enginePaths(home, kind)
+  if (existsSync(engine)) return
+  const old = `${engine}.old`
+  for (const from of [...(stagedReady(engine, kind) ? [`${engine}.next`] : []), ...(existsSync(path.join(old, 'main.py')) ? [old] : [])]) {
+    try {
+      return renameSync(from, engine)
+    } catch {
+      // Pasta presa por outro programa: isto roda antes de haver janela, e um erro aqui fecharia o app. Vale a de antes, ou a próxima consulta.
+    }
+  }
+}
+
+/** A versão nova já está inteira em .next (a instalação dela terminou): só falta trocar de lugar. @param {string} engine @param {EngineKind} kind */
+function stagedReady(engine, kind) {
+  const next = `${engine}.next`
+  const marker = path.join(next, '.frames-installed')
+  return existsSync(marker) && readFileSync(marker, 'utf8') === ENGINES[kind].tag && engineVersion(next, kind) === ENGINES[kind].tag
 }
 
 /**
@@ -539,6 +575,8 @@ export const enginePackage = ({ repo, commit }, platform = process.platform) => 
  */
 export async function fetchEngine(home, engine, log, { preferDownload = false, kind = engineKind(process.env, home), onPart = () => {} } = {}) {
   const source = ENGINES[kind]
+  const tmp = path.join(home, `${source.dir}.tmp`)
+  rmSync(tmp, { recursive: true, force: true })
   if (!preferDownload && (await has('git'))) {
     // --progress: fora de um terminal o git só diz a porcentagem se for pedido. Ela não vai para o registro: são cem linhas.
     const say = (/** @type {string} */ line) => {
@@ -546,11 +584,10 @@ export async function fetchEngine(home, engine, log, { preferDownload = false, k
       if (part === null) log(line)
       else onPart(part)
     }
-    if (await cloneEngine(source, engine, say)) return
+    // Numa pasta provisória, como o zip: um clone cortado deixa a pasta pela metade, e ela não pode passar pelo motor.
+    if (await cloneEngine(source, tmp, say)) return renameSync(tmp, engine)
   }
   const zip = path.join(home, `${source.dir}${process.platform === 'win32' ? '.zip' : '.tar.gz'}`)
-  const tmp = path.join(home, `${source.dir}.tmp`)
-  rmSync(tmp, { recursive: true, force: true })
   mkdirSync(tmp, { recursive: true })
   // O GitHub monta o pacote na hora e nem sempre diz o tamanho: aí só os MB que já vieram.
   await fetchTo(enginePackage(source), zip, log, {
@@ -592,10 +629,18 @@ function pacer(step) {
 }
 
 /**
+ * O que sobrou de um git clone cortado, das versões que clonavam direto na pasta do motor: só isto é apagado sozinho.
+ * @param {string} dir @param {EngineKind} kind
+ */
+const halfCloned = (dir, kind) => {
+  const git = path.join(dir, '.git')
+  return existsSync(git) && (existsSync(path.join(git, 'index.lock')) || !existsSync(path.join(dir, 'main.py')) || !engineVersion(dir, kind))
+}
+
+/**
  * Instala o motor. Pode rodar de novo: retoma do passo que faltou.
  * Não exige nada instalado além do Windows: sem git, baixa o zip do motor; sem uv, baixa o uv.
- * preferDownload: o zip da versão em vez do git, para a instalação ao lado, que pode ser cortada a qualquer hora (o zip
- * só vira a pasta do motor inteiro; um git clone cortado deixa a pasta pela metade).
+ * preferDownload: o zip da versão em vez do git, para a instalação ao lado, que pode ser cortada a qualquer hora.
  * @param {{ home?: string, log?: (line: string) => void, step?: StepFn, kind?: EngineKind, preferDownload?: boolean }} [opts]
  */
 export async function install({ home = framesHome(), log = console.log, step = /** @type {StepFn} */ (() => {}), kind = engineKind(process.env, home), preferDownload = false } = {}) {
@@ -608,10 +653,12 @@ export async function install({ home = framesHome(), log = console.log, step = /
   const pace = pacer(step)
   // Troca de versão: a nova é preparada à parte; a atual segue funcionando até a nova estar completa.
   const target = plan === 'upgrade' ? `${engine}.next` : engine
-  if (plan === 'upgrade') {
+  const staged = plan === 'upgrade' && stagedReady(engine, kind)
+  if (plan === 'upgrade' && !staged) {
     log(`Updating ${name} from ${engineVersion(engine, kind)} to ${tag}`)
     rmSync(target, { recursive: true, force: true })
   }
+  if (halfCloned(target, kind)) rmSync(target, { recursive: true, force: true })
   if (!existsSync(path.join(target, 'main.py'))) {
     if (existsSync(target)) throw new Error(tr('The folder {0} exists but is incomplete. Delete it and try again.', target))
     const label = tr('Downloading the engine')
@@ -619,8 +666,16 @@ export async function install({ home = framesHome(), log = console.log, step = /
     await fetchEngine(home, target, log, { kind, preferDownload, onPart: (part, detail) => pace(1, label, part, detail) })
   }
   if (engineVersion(target, kind) !== tag) throw new Error(tr('The downloaded code is version {0}, not {1}.', engineVersion(target, kind), tag))
-  await setup(home, target, log, pace, tag)
-  if (plan === 'upgrade') activateStaged(home, kind)
+  if (!staged) await setup(home, target, log, pace, tag)
+  if (plan === 'upgrade') {
+    try {
+      activateStaged(home, kind)
+    } catch (err) {
+      // Presa por outro programa: a de antes está no lugar e serve por hoje; a nova, já pronta, entra numa próxima abertura, sem baixar.
+      if (!isWhole(home, kind)) throw err
+      return log(`${name} ${tag} is ready but could not be put in place; staying on ${engineVersion(engine, kind)} for now. ${err instanceof Error ? err.message : err}`)
+    }
+  }
   log(`${name} ${tag} installed in ${home}`)
 }
 

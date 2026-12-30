@@ -202,7 +202,7 @@ O FramesUI foi testado numa AMD Radeon RX 9070 e numa NVIDIA GeForce RTX 5070 Ti
 
 ## Atualizações
 
-O FramesUI confere as versões publicadas aqui no GitHub, ao abrir e de tempos em tempos, baixa em segundo plano e mostra **Reiniciar e atualizar**. Histórico, modelos e extensões ficam na pasta de dados e não se perdem.
+O FramesUI confere as versões publicadas aqui no GitHub, ao abrir e de tempos em tempos, e avisa quando há uma nova. Baixar é o seu clique, a não ser que você ligue **Atualizar sozinho** em Ajustes; depois, **Reiniciar e atualizar** instala. Histórico, modelos e extensões ficam na pasta de dados e não se perdem.
 
 ## Atalhos
 
@@ -240,7 +240,7 @@ npm run verify:montage  # a montagem de uma luta e de um drama no app real: cort
 npm run verify:studios  # um filme em cada um dos outros estúdios, da ideia ao som final, no app real
 npm run verify:carousel # kit da marca, um carrossel de 10 slides com a conferência do visual, exportação em pasta e .zip, e um panorama, no app real
 npm run eval:director # o roteiro de 13 ideias de filme em 7 idiomas; --studio all para os outros estúdios; com --film, um filme inteiro pelo motor
-npm run eval:agent   # quantas vezes o modelo local planeja certo (70 pedidos em 8 idiomas)
+npm run eval:agent   # quantas vezes o modelo local planeja certo (150 pedidos em 8 idiomas)
 npm run eval:lips    # o quanto a boca acompanha o áudio, contra controles (-- --voices <pasta de .wav>)
 npm run eval:talk    # as falas de um drama curto: ouvidas de volta, e sem palavras queimadas na imagem
 npm run eval:music   # as músicas: tempo, silêncio, distorção e quanto da letra é ouvido de volta

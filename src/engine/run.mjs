@@ -117,6 +117,8 @@ export async function startEngine({ home = framesHome(), log = console.log, extr
   const env = { COMFYUI_ENABLE_MIOPEN: '1', MIOPEN_LOG_LEVEL: '3', ...process.env, PYTHONIOENCODING: 'utf-8' }
   const child = spawn(python, args, { cwd: engine, windowsHide: true, env })
   let exited = false
+  /** O Python que não abriu (sumiu, bloqueado): o processo nunca existiu, e só este aviso vem. @type {Error | undefined} */
+  let unopened
   let tail = ''
   for (const stream of [child.stdout, child.stderr]) {
     stream.setEncoding('utf8').on('data', chunk => {
@@ -128,13 +130,19 @@ export async function startEngine({ home = framesHome(), log = console.log, extr
   const onAppExit = () => void (exited || child.kill())
   process.once('exit', onAppExit)
   /** @type {Promise<void>} */
-  const gone = new Promise(resolve =>
-    child.on('exit', () => {
+  const gone = new Promise(resolve => {
+    const end = () => {
       exited = true
       process.off('exit', onAppExit)
       resolve()
-    }),
-  )
+    }
+    child.on('exit', end)
+    child.on('error', err => {
+      if (child.pid !== undefined) return log(`Engine process: ${err.message}`)
+      unopened = err
+      end()
+    })
+  })
   // Espera o processo sair: só então a memória da placa fica livre para um motor novo.
   /** @returns {Promise<void>} */
   const stop = () =>
@@ -147,6 +155,7 @@ export async function startEngine({ home = framesHome(), log = console.log, extr
   // Primeira subida importa o PyTorch e pode levar minutos em disco frio.
   const deadline = Date.now() + 5 * 60_000
   while (Date.now() < deadline) {
+    if (unopened) throw new Error(tr('The engine closed while starting:\n{0}', unopened.message))
     // exited: o processo fechou sozinho (diferente de demorar); o modo seguro das extensões só age neste caso.
     if (exited) throw Object.assign(new Error(tr('The engine closed while starting:\n{0}', tail)), { exited: true })
     try {
