@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { outOfMemory } from '../src/engine/client.mjs'
-import { expectedSeconds } from '../src/engine/pace.mjs'
+import { expectedSeconds, filmingSeconds } from '../src/engine/pace.mjs'
 import { makeSmaller, smallerAsk } from '../src/engine/smaller.mjs'
 
 const done = (/** @type {number} */ at, /** @type {number} */ seconds, more = {}) => /** @type {any} */ ({ file: `${at}.png`, at, seed: at, seconds, steps: 8, width: 1000, height: 1000, params: { kind: 'image', request: { template: 'z', format: '1:1' } }, ...more })
@@ -49,4 +49,14 @@ test('faltou memória: menos imagens, depois rascunho, depois desiste; o pedido 
   await assert.rejects(makeSmaller(input, AbortSignal.abort(), async () => { tries++; throw full }), /cheia/)
   assert.equal(tries, 2, 'cancelado não tenta de novo')
   assert.deepEqual(smallerAsk({ best: true, batch: 4 }), { best: true, batch: 4, quality: 'draft', params: undefined, smaller: ['draft'] })
+})
+
+test('filmar planos: só os do Studio, do mesmo nível e do modelo mais recente, pela duração', () => {
+  const shot = (/** @type {any} */ more) => /** @type {any} */ ({ kind: 'video', file: 'x', director: 'f', shot: 0, model: 'FastPAN2', width: 1280, height: 704, duration: 3, seconds: 60, seed: 1, at: 1, ...more })
+  const small = { width: 832, height: 480, seconds: 24 }
+  const list = [shot({}), shot({ seconds: 66 }), shot(small), shot(small), shot({ tool: 'cloud', seconds: 900 }), shot({ shot: undefined, seconds: 900 }), shot({ model: 'Wan 2.2 5B', seconds: 900 })]
+  assert.equal(filmingSeconds(list, { draft: false, duration: 10 }), 210)
+  assert.equal(filmingSeconds(list, { studio: 'ad', draft: true, duration: 10 }), 80)
+  assert.equal(filmingSeconds(list.slice(1), { draft: false, duration: 10 }), null, 'um só não é medida')
+  assert.equal(filmingSeconds(list, { studio: 'drama', draft: false, duration: 10 }), null)
 })

@@ -2653,5 +2653,15 @@
   "The photo, the video or the description could not be checked. Try others, with the people clearly visible.": "Не удалось проверить фото, видео или описание. Попробуйте другие, где людей хорошо видно.",
   "Checking who appears": "Проверка, кто в кадре",
   "A vision model looks at the photo and at the video": "Модель зрения смотрит фото и видео",
-  "No person was found at the start of this video.": "В начале этого видео не найдено ни одного человека."
+  "No person was found at the start of this video.": "В начале этого видео не найдено ни одного человека.",
+  "Good": "Хорошо",
+  "Best": "Лучшее",
+  "Quality of the videos": "Качество видео",
+  "One video for each shot.": "Одно видео на каждый план.",
+  "Smaller videos, to see the film sooner. In Good or Best, the drafts are filmed again from the same frames.": "Видео меньшего размера, чтобы раньше увидеть фильм. В режимах «Хорошо» и «Лучшее» черновики снимаются заново с тех же кадров.",
+  "Three videos for each shot. The first one that passes the check stays, and you can compare them and swap.": "Три видео на каждый план. Остаётся первое, прошедшее проверку; их можно сравнить и заменить.",
+  "Filming what is left: {0}, from your last shots on this computer.": "Снять оставшееся: {0}, по вашим последним планам на этом компьютере.",
+  "about {0} s": "около {0} с",
+  "about {0} min": "около {0} мин",
+  "The shots already filmed stay as they are. Redo the video of one to get three of it.": "Уже снятые планы остаются как есть. Переделайте видео одного из них, чтобы получить три варианта."
 }

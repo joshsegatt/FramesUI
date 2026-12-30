@@ -2506,5 +2506,15 @@
   "The photo, the video or the description could not be checked. Try others, with the people clearly visible.": "写真、動画、または説明を確認できませんでした。人物がはっきり見える別のものをお試しください。",
   "Checking who appears": "写っている人を確認中",
   "A vision model looks at the photo and at the video": "画像を見るモデルが写真と動画を確認します",
-  "No person was found at the start of this video.": "この動画の最初に人物が見つかりませんでした。"
+  "No person was found at the start of this video.": "この動画の最初に人物が見つかりませんでした。",
+  "Good": "標準",
+  "Best": "ベスト",
+  "Quality of the videos": "動画の品質",
+  "One video for each shot.": "ショットごとに動画を1本作ります。",
+  "Smaller videos, to see the film sooner. In Good or Best, the drafts are filmed again from the same frames.": "小さめの動画で、映画を早く確認できます。「標準」か「ベスト」にすると、下書きは同じフレームから撮り直されます。",
+  "Three videos for each shot. The first one that passes the check stays, and you can compare them and swap.": "ショットごとに動画を3本作ります。確認を最初に通ったものが残り、比べて入れ替えられます。",
+  "Filming what is left: {0}, from your last shots on this computer.": "残りの撮影：{0}（このコンピューターでの最近のショットから計算）。",
+  "about {0} s": "約{0}秒",
+  "about {0} min": "約{0}分",
+  "The shots already filmed stay as they are. Redo the video of one to get three of it.": "撮影済みのショットはそのままです。動画を作り直すと、そのショットが3本できます。"
 }

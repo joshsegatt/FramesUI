@@ -2506,5 +2506,15 @@
   "The photo, the video or the description could not be checked. Try others, with the people clearly visible.": "无法检查照片、视频或描述。请换用人物清晰可见的内容。",
   "Checking who appears": "正在检查出现的人",
   "A vision model looks at the photo and at the video": "视觉模型会查看照片和视频",
-  "No person was found at the start of this video.": "在此视频开头未找到人物。"
+  "No person was found at the start of this video.": "在此视频开头未找到人物。",
+  "Good": "标准",
+  "Best": "最佳",
+  "Quality of the videos": "视频质量",
+  "One video for each shot.": "每个镜头一个视频。",
+  "Smaller videos, to see the film sooner. In Good or Best, the drafts are filmed again from the same frames.": "视频较小，可以更早看到影片。选择“标准”或“最佳”后，草稿会用相同的画面重新拍摄。",
+  "Three videos for each shot. The first one that passes the check stays, and you can compare them and swap.": "每个镜头三个视频。保留第一个通过检查的，你可以对比并更换。",
+  "Filming what is left: {0}, from your last shots on this computer.": "拍完剩余镜头：{0}，根据你在这台电脑上最近的镜头估算。",
+  "about {0} s": "约 {0} 秒",
+  "about {0} min": "约 {0} 分钟",
+  "The shots already filmed stay as they are. Redo the video of one to get three of it.": "已拍好的镜头保持不变。重做某个镜头的视频即可得到三个版本。"
 }

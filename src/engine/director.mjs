@@ -91,8 +91,8 @@ export const CAMERA_WORDS = /** @type {Record<Camera, string>} */ ({
   handheld: 'Handheld camera with a slight natural shake.',
 })
 
-/** Tamanho do quadro e do vídeo: o do Wan 2.2 5B em 720p, para o quadro entrar no vídeo sem cortar. @param {FilmFormat} format */
-export const filmSize = format => VIDEO_SIZES[format].full
+/** Tamanho do quadro e do vídeo: o do Wan 2.2 5B em 720p, para o quadro entrar no vídeo sem cortar; o rascunho tem metade dos pixels. @param {FilmFormat} format @param {boolean} [draft] */
+export const filmSize = (format, draft) => VIDEO_SIZES[format][draft ? 'draft' : 'full']
 
 /**
  * A ficha do personagem: o que tem de ser igual em todo plano, campo a campo, para o Klein desenhar, o Wan mover e o modelo que vê
@@ -611,7 +611,7 @@ function endSize(shot) {
  * planos não mexe aqui, e o resultado novo começa sem marca nenhuma. 'no' e 'old' são refeitos na etapa seguinte.
  * @typedef {Record<string, 'ok' | 'no' | 'old'>} Marks
  */
-/** @typedef {{ frames: (string | null)[], clips: (string | null)[], marks?: Marks, own?: Record<string, number> }} Marked */
+/** @typedef {{ frames: (string | null)[], clips: (string | null)[], marks?: Marks, own?: Record<string, number>, quality?: Quality, drafts?: string[] }} Marked */
 /** O que é da pessoa nunca fica velho: nenhuma folha o fez. @param {Marked} doc @param {(string | null)[]} files @param {'ok' | 'no' | 'old' | null} to @returns {Marks} */
 const marking = (doc, files, to) => {
   const next = { ...doc.marks }
@@ -620,12 +620,22 @@ const marking = (doc, files, to) => {
     else if (f) delete next[f]
   return next
 }
+/**
+ * Quanto capricho nos vídeos feitos neste PC: rascunho (metade dos pixels, para ver o filme antes), bom (sem nada escrito: um vídeo por plano) ou
+ * o melhor de três, que a pessoa compara. Subir do rascunho refilma só os rascunhos, dos mesmos quadros; o que já estava bom fica como está.
+ * @typedef {'draft' | 'best'} Quality
+ */
+export const BEST_TAKES = 3
+/** O rascunho é só dos studios sem voz nem música na boca, e o Anime já filma pequeno e dobra depois. @param {string | undefined} studio */
+export const canDraft = studio => !studio || studio === 'cinema' || studio === 'ad'
+/** Anota um vídeo feito como rascunho. @template {{ drafts?: string[] }} D @param {D} doc @param {string} file @returns {D} */
+export const withDraft = (doc, file) => ({ ...doc, drafts: [...(doc.drafts ?? []), file].slice(-300) })
 /** O plano começa no último quadro do anterior: o quadro dele não é desenhado, sai do vídeo. @param {{ shots: { after: string }[] }} plan @param {number} i */
 export const continues = (plan, i) => i > 0 && plan.shots[i - 1].after === 'continue'
 /** O quadro foi recusado, ou é de uma folha de antes. @param {Marked} doc @param {number} i */
 export const frameDue = (doc, i) => ['no', 'old'].includes(doc.marks?.[doc.frames[i] ?? ''] ?? '')
-/** O vídeo foi recusado ou é de uma folha de antes, ou o quadro dele tem de mudar. @param {Marked} doc @param {number} i */
-export const clipDue = (doc, i) => ['no', 'old'].includes(doc.marks?.[doc.clips[i] ?? ''] ?? '') || frameDue(doc, i)
+/** O vídeo foi recusado ou é de uma folha de antes, é um rascunho num filme que já não é, ou o quadro dele tem de mudar. @param {Marked} doc @param {number} i */
+export const clipDue = (doc, i) => ['no', 'old'].includes(doc.marks?.[doc.clips[i] ?? ''] ?? '') || (doc.quality !== 'draft' && !!doc.drafts?.includes(doc.clips[i] ?? '')) || frameDue(doc, i)
 /** O plano sai de um quadro que tem de ser desenhado de novo, o dele ou o do plano de que ele continua: filmar agora seria do quadro errado. @param {Marked & { plan: { shots: { after: string }[] } }} doc @param {number} i @returns {boolean} */
 export const frameWaits = (doc, i) => (continues(doc.plan, i) ? frameWaits(doc, i - 1) : frameDue(doc, i))
 /** A marca do plano como a tela mostra: a do vídeo, ou a do quadro enquanto não há vídeo. @param {Marked} doc @param {number} i @returns {'ok' | 'no' | 'old' | null} */

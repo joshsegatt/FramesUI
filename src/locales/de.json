@@ -2555,5 +2555,15 @@
   "The photo, the video or the description could not be checked. Try others, with the people clearly visible.": "Foto, Video oder Beschreibung konnten nicht geprüft werden. Versuche andere, auf denen die Personen gut zu sehen sind.",
   "Checking who appears": "Es wird geprüft, wer erscheint",
   "A vision model looks at the photo and at the video": "Ein Bildmodell sieht sich das Foto und das Video an",
-  "No person was found at the start of this video.": "Am Anfang dieses Videos wurde keine Person gefunden."
+  "No person was found at the start of this video.": "Am Anfang dieses Videos wurde keine Person gefunden.",
+  "Good": "Gut",
+  "Best": "Beste",
+  "Quality of the videos": "Qualität der Videos",
+  "One video for each shot.": "Ein Video für jede Einstellung.",
+  "Smaller videos, to see the film sooner. In Good or Best, the drafts are filmed again from the same frames.": "Kleinere Videos, um den Film früher zu sehen. Bei Gut oder Beste werden die Entwürfe aus denselben Bildern neu gefilmt.",
+  "Three videos for each shot. The first one that passes the check stays, and you can compare them and swap.": "Drei Videos für jede Einstellung. Das erste, das die Prüfung besteht, bleibt; du kannst sie vergleichen und tauschen.",
+  "Filming what is left: {0}, from your last shots on this computer.": "Den Rest filmen: {0}, nach deinen letzten Einstellungen auf diesem Computer.",
+  "about {0} s": "etwa {0} s",
+  "about {0} min": "etwa {0} min",
+  "The shots already filmed stay as they are. Redo the video of one to get three of it.": "Bereits gefilmte Einstellungen bleiben, wie sie sind. Mach das Video einer Einstellung neu, um drei davon zu bekommen."
 }

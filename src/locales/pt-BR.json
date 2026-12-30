@@ -2555,5 +2555,15 @@
   "The photo, the video or the description could not be checked. Try others, with the people clearly visible.": "Não deu para conferir a foto, o vídeo ou a descrição. Tente outros, com as pessoas bem visíveis.",
   "Checking who appears": "Conferindo quem aparece",
   "A vision model looks at the photo and at the video": "Um modelo de visão olha a foto e o vídeo",
-  "No person was found at the start of this video.": "Nenhuma pessoa foi encontrada no começo deste vídeo."
+  "No person was found at the start of this video.": "Nenhuma pessoa foi encontrada no começo deste vídeo.",
+  "Good": "Bom",
+  "Best": "Melhor",
+  "Quality of the videos": "Qualidade dos vídeos",
+  "One video for each shot.": "Um vídeo para cada plano.",
+  "Smaller videos, to see the film sooner. In Good or Best, the drafts are filmed again from the same frames.": "Vídeos menores, para ver o filme antes. No Bom ou no Melhor, os rascunhos são filmados de novo a partir dos mesmos quadros.",
+  "Three videos for each shot. The first one that passes the check stays, and you can compare them and swap.": "Três vídeos para cada plano. Fica o primeiro que passa na conferência, e você pode comparar e trocar.",
+  "Filming what is left: {0}, from your last shots on this computer.": "Filmar o que falta: {0}, pelos seus últimos planos neste computador.",
+  "about {0} s": "cerca de {0} s",
+  "about {0} min": "cerca de {0} min",
+  "The shots already filmed stay as they are. Redo the video of one to get three of it.": "Os planos já filmados ficam como estão. Refaça o vídeo de um para ter três dele."
 }

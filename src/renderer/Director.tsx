@@ -40,6 +40,7 @@ import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, SoundPick,
 import { lineSeconds, songAt, studioOf } from '../engine/studios.mjs'
 import { STORIES, storySeconds, storyText } from '../engine/stories.mjs'
 import { FilmBudget } from './StudioBudget'
+import { QualityPick } from './StudioQuality'
 import { FilmFiles } from './StudioExport'
 import { ProductChip, SongChip, StudioNeeds, type Product } from './StudioExtras'
 import { useFromTop } from './scroll'
@@ -1150,6 +1151,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   disabled={busy}
                 />
               )}
+              <QualityPick doc={doc} history={history} has={has} onPick={quality => change(d => ({ ...d, quality }))} disabled={busy} />
               <FilmBudget key={`budget-${doc.id}`} doc={doc} crew={crew} due={unfilmed.filter(i => plan.shots[i].by && !orders[i])} onError={setError} />
               <SongChip
                 value={doc.song ?? null}

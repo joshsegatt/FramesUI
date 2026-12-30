@@ -1,7 +1,7 @@
 // @ts-check
 // Prova da mesa do Studio no app real, sem placa: motor de mentira (fake-home.mjs). Cortar um plano pelas duas pontas, com o mouse e com o
 // teclado: o vídeo toca só o pedaço, a linha do tempo e o total acompanham, o corte volta ao reabrir, e o que vai ao motor é o pedaço, nos
-// planos juntados (Cinema) e na montagem (Drama). E pôr um vídeo e uma foto da pessoa no lugar de planos. Uso: npm run verify:desk.
+// planos juntados (Cinema) e na montagem (Drama). Filmar no rascunho, subir para o melhor de três e comparar. E pôr um vídeo e uma foto da pessoa no lugar de planos. Uso: npm run verify:desk.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -30,6 +30,9 @@ const film = (/** @type {string} */ id, /** @type {any} */ more, /** @type {any[
 })
 mkdirSync(path.join(data, 'films'), { recursive: true })
 const history = json(historyFile)
+const levels = { ...film('niveis', {}, []), clips: [null, null, null] }
+levels.plan.studio = 'cinema'
+writeFileSync(path.join(data, 'films', 'niveis.json'), JSON.stringify(levels))
 const FILMS = { cinema: film('cinema', { cut: { sound: 'simple' } }, []), drama: film('drama', { cut: { captions: false } }, [{ who: 'c1', text: 'Espera.' }]) }
 for (const [id, doc] of Object.entries(FILMS)) {
   writeFileSync(path.join(data, 'films', `${id}.json`), JSON.stringify(doc))
@@ -211,8 +214,40 @@ try {
   await sleep(900)
   fail(!saved().frames[1], 'Tirar não tirou a foto.')
 
+  // Os níveis: o rascunho filma pequeno, subir refaz só os rascunhos, e o melhor faz três de cada e fica com o primeiro que passa.
+  const level = async (/** @type {number} */ n) => {
+    await js(`document.querySelectorAll('[data-quality] .tabs button')[${n}].click()`)
+    await sleep(700)
+  }
+  const shoot = async () => {
+    const sent = await assemble()
+    await sleep(900)
+    return { doc: json(path.join(data, 'films', 'niveis.json')), sizes: node(sent, 'Wan22ImageToVideoLatent').map(n => n.inputs.width), seeds: new Set(node(sent, 'KSampler').map(n => n.inputs.seed)).size }
+  }
+  await desk('niveis')
+  await level(0)
+  fail(!(await js(`!!document.querySelector('[data-filming]')`)), 'Sem nenhum plano filmado neste PC não há tempo a dizer.')
+  await app.shot('227-niveis')
+  const draft = await shoot()
+  fail(draft.sizes.join() === '832,832,832' && draft.doc.drafts.join() === draft.doc.clips.join(), `O rascunho: ${JSON.stringify([draft.sizes, draft.doc.drafts, draft.doc.clips])}`)
+  fail(!(await js(`!!document.querySelector('.desk-steps li:nth-child(3)[data-state=now]')`)), 'Com os rascunhos prontos, falta montar.')
+  await level(2)
+  fail(await js(`!!document.querySelector('.desk-steps li:nth-child(3)[data-state=now]')`), 'No melhor, os rascunhos tinham de ser filmados de novo.')
+  const best = await shoot()
+  fail(best.sizes.length === 9 && best.sizes.every(w => w === 1280) && best.seeds === 9, `O melhor de três: ${JSON.stringify([best.sizes, best.seeds])}`)
+  fail(best.doc.plan.shots.every((/** @type {any} */ s, /** @type {number} */ i) => s.versions.length === 3 && s.versions.some((/** @type {any} */ v) => v.clip === draft.doc.clips[i]) && s.versions.filter((/** @type {any} */ v) => v.n > s.take).length === 2), `As versões: ${JSON.stringify(best.doc.plan.shots.map((/** @type {any} */ s) => [s.take, s.versions.map((/** @type {any} */ v) => [v.n, v.clip])]))}`)
+  await app.shot('228-melhor-de-tres')
+  // Recusar um volta a ter o que filmar, e aí o tempo aparece, medido dos planos de agora.
+  await pick(0)
+  await js(`document.querySelectorAll('.desk-verdict button')[1].click()`)
+  await click('.desk-total')
+  await waitFor('tempo de filmar', `!!document.querySelector('[data-filming]')`, 5)
+  await app.shot('229-tempo-de-filmar')
+
   // No Drama quem corta é a montagem: ela só usa o pedaço.
   await desk('drama')
+  await click('.desk-total')
+  fail((await js(`document.querySelectorAll('[data-quality] .tabs button').length`)) === 2, 'O Drama não tem rascunho.')
   await pick(1)
   await drag(0, 1.5)
   const edit = JSON.parse(node(await assemble(), 'FramesEditFilm')[0].inputs.edit)
@@ -246,6 +281,13 @@ try {
     const own = await js(SCAN)
     fail(!own.length, `${lang}, meu vídeo: ${own.join(' | ')}`)
     if (['ru', 'de', 'ja'].includes(lang)) await app.shot(`225-meu-video-${lang}`)
+    await desk('niveis')
+    await click('.desk-total')
+    await js(`document.querySelector('[data-quality]').scrollIntoView({ block: 'center' })`)
+    await js(SETTLE)
+    const levels = await js(SCAN)
+    fail(!levels.length, `${lang}, níveis: ${levels.join(' | ')}`)
+    if (['ru', 'de', 'ja'].includes(lang)) await app.shot(`227-niveis-${lang}`)
     await app.cdp('Emulation.clearDeviceMetricsOverride')
   }
   console.log('verify:desk: ok')
