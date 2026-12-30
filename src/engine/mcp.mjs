@@ -73,16 +73,26 @@ const citesPerson = (v, longName) =>
 const hidePerson = text => text.replace(new RegExp(`${PERSON_PREFIX}_[\\w-]+(?:\\.\\w+)?`, 'gi'), 'photo of a person')
 
 /**
- * O texto de um resultado de filme descreve o elenco, e quem está nele pode ter vindo da foto de uma pessoa: o agente lê o roteiro em
- * film_state, onde essa descrição não vai. Vale para o que as ferramentas fizeram dele e herdou o texto; sem a original no Histórico não dá
- * para saber, e o texto também fica. O Editar tem texto próprio.
- * @param {import('./history.mjs').Entry} e @param {(file: string) => import('./history.mjs').Entry | undefined} find @returns {boolean}
+ * Quais resultados levam o texto de um filme: ele descreve o elenco, e quem está nele pode ter vindo da foto de uma pessoa. O agente lê o
+ * roteiro em film_state, onde essa descrição não vai. Vale para o que as ferramentas fizeram dele e herdou o texto; sem a original no
+ * Histórico não dá para saber, e o texto também fica. O Editar tem texto próprio.
+ * @param {import('./history.mjs').Entry[]} history @returns {(e: import('./history.mjs').Entry) => boolean}
  */
-export function filmText(e, find) {
-  if (e.director) return true
-  if (!e.parent || e.tool === 'edit') return false
-  const parent = find(e.parent)
-  return !parent || filmText(parent, find)
+export function filmTexts(history) {
+  const byFile = new Map(history.map(e => [e.file, e]))
+  // O GIF e o último quadro não guardam de que vídeo vieram, só o texto dele: entre dois iguais, vale o do filme.
+  /** @type {Map<string, import('./history.mjs').Entry>} */
+  const byText = new Map()
+  for (const e of history) if (e.kind === 'video' && !byText.get(e.prompt)?.director) byText.set(e.prompt, e)
+  /** @param {import('./history.mjs').Entry} e @returns {boolean} */
+  const isFilm = e => {
+    if (e.director) return true
+    const copied = e.tool === 'loop' || e.tool === 'frame'
+    if (e.tool === 'edit' || (!e.parent && !copied)) return false
+    const from = e.parent ? byFile.get(e.parent) : byText.get(e.prompt)
+    return !from || isFilm(from)
+  }
+  return isFilm
 }
 
 // Caracteres que enganam quem lê: de controle e de formato (inverter a direção do texto, largura zero).

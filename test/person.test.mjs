@@ -5,7 +5,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { castText, keepSaved, personPhoto, readDirector, readElement } from '../src/engine/director.mjs'
 import { filmState } from '../src/engine/filmhost.mjs'
-import { createMcpServer, filmText, unsafeTarget } from '../src/engine/mcp.mjs'
+import { createMcpServer, filmTexts, unsafeTarget } from '../src/engine/mcp.mjs'
 import { personHost } from '../src/engine/personhost.mjs'
 import { headIn, personPrompt, readFace, readHead, readPerson, readWorn, showsFace, withHead, withWorn } from '../src/engine/person.mjs'
 
@@ -102,9 +102,9 @@ test('o que o app leu na foto não vai ao agente, e a roupa do roteiro vai', () 
 })
 
 test('o texto de um resultado de filme não vai ao agente, nem nas cópias dele', () => {
-  const all = /** @type {any[]} */ ([{ file: 'folha', director: 'f' }, { file: 'grande', tool: 'upscale', parent: 'folha' }, { file: 'maior', tool: 'upscale', parent: 'grande' }, { file: 'editada', tool: 'edit', parent: 'folha' }, { file: 'comum' }, { file: 'recorte', tool: 'cutout', parent: 'comum' }, { file: 'orfa', tool: 'cutout', parent: 'apagada' }])
-  const hidden = all.filter(e => filmText(e, f => all.find(x => x.file === f))).map(e => e.file)
-  assert.deepEqual(hidden, ['folha', 'grande', 'maior', 'orfa'])
+  const all = /** @type {any[]} */ ([{ file: 'folha', director: 'f' }, { file: 'grande', tool: 'upscale', parent: 'folha' }, { file: 'maior', tool: 'upscale', parent: 'grande' }, { file: 'editada', tool: 'edit', parent: 'folha' }, { file: 'comum' }, { file: 'recorte', tool: 'cutout', parent: 'comum' }, { file: 'orfa', tool: 'cutout', parent: 'apagada' }, { file: 'copia', kind: 'video', prompt: 'a man' }, { file: 'plano', kind: 'video', prompt: 'a man', director: 'f' }, { file: 'gif', tool: 'loop', prompt: 'a man' }, { file: 'sea', kind: 'video', prompt: 'sea' }, { file: 'quadro', tool: 'frame', prompt: 'sea' }, { file: 'solto', tool: 'frame', prompt: 'gone' }])
+  const hidden = all.filter(filmTexts(all)).map(e => e.file)
+  assert.deepEqual(hidden, ['folha', 'grande', 'maior', 'orfa', 'plano', 'gif', 'solto'])
 })
 
 test('um agente de fora sabe que há uma foto, mas não o nome dela, e não a usa em campo nenhum', () => {

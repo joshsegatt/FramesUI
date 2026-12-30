@@ -217,6 +217,7 @@ try {
   fail(looked[0].type === 'image' && !/sixties|weathered/.test(looked[1].text), `Ver a folha mostra o texto: ${looked[1]?.text}`)
   const graph = await call('history_graph', { file: sheet })
   fail(graph.bad && /Studio film/.test(graph.text), `O pedido ao motor da folha: ${graph.text.slice(0, 200)}`)
+  fail((await call('history_graph', { file: sheet.toUpperCase() })).bad, 'O nome da folha em maiúsculas abriu o pedido dela.')
   fail(!(await call('history_graph', { file: pic })).bad, 'O pedido de uma imagem comum tinha de continuar aberto.')
   console.log('verify:film-agent: ok')
 } catch (err) {
