@@ -635,6 +635,8 @@ export interface FilmDoc {
   ends?: { key: string; file: string | null }[]
   /** O que a pessoa aprovou ou recusou, e o que é de uma folha de antes, por arquivo (markShot em director.mjs). */
   marks?: import('../engine/director.mjs').Marks
+  /** O melhor de três; nenhum é o bom de sempre, um vídeo por plano. */
+  quality?: import('../engine/director.mjs').Quality
   /** Os quadros e vídeos que nenhum modelo conferiu, por arquivo (verdictOf em director.mjs). */
   unseen?: string[]
   /** O pedaço de cada vídeo que entra no filme, por arquivo (trim.mjs); sem ele, o vídeo inteiro. */

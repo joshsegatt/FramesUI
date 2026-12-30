@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { CAMERAS, checkPlacePrompt, checkPlaceSystem, clipEndPrompt, DRIFT_NEGATIVE, LOOK_KEYS, LOOKS, readPlaceCheck, restyle, settingText, SIZES } from '../src/engine/director.mjs'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { unsafeScene } from '../src/engine/carousel.mjs'
-import { frameOdd, graveShots, settleOrders, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, leftToRight, sidesText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
+import { bestTake, frameOdd, graveShots, settleOrders, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, leftToRight, sidesText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
@@ -613,6 +613,10 @@ test('vitrine e Início: toda cena que a tela usa tem vídeo, quadro parado e a 
   }
 })
 
+test('melhor de três: fica o primeiro que passou na conferência, ou o primeiro que ninguém conferiu', () => {
+  assert.deepEqual([bestTake([{ take: 2, seen: false }, { take: 3, seen: true }]), bestTake([{ take: 2, seen: false }, { take: 3, seen: false }]), bestTake([])], [3, 2, undefined])
+})
+
 test('revisão: a marca é do arquivo, folha trocada só envelhece quem a usa, e escolher um já feito vale', () => {
   const s = (/** @type {string[]} */ cast, after = 'cut') => ({ place: 'p1', cast, seconds: 2, after, action: 'a', line: null })
   const start = /** @type {any} */ ({ plan: { shots: [s(['c1']), s(['c2'], 'continue'), s(['c1']), s([])] }, sheets: { c1: 's1', c2: 's2', p1: 'sp' }, frames: ['a', 'b', 'c', 'd'], odd: [null, null, null, null], clips: ['va', 'vb', 'vc', null], film: 'f' })
@@ -660,6 +664,23 @@ test('mudar um plano na mesa guarda a versão pronta uma vez só', () => {
   assert.deepEqual([said.frames[0], said.clips[0], said.plan.shots[0].versions.length], ['a', null, 1])
   // Só o corte mudou: o plano não perde nada, nem ganha versão.
   assert.equal(editKept(start, 0, { after: 'cut' }).plan.shots[0].versions, undefined)
+})
+
+test('versões: com seis aprovadas, o melhor de três não perde nenhum dos três nem outra aprovada', () => {
+  const film = (/** @type {any} */ doc, /** @type {string} */ clip) => ({ ...doc, clips: [clip] })
+  let doc = /** @type {any} */ ({ plan: { shots: [{ action: 'a', place: 'p1', cast: [], after: 'cut' }] }, frames: ['a'], odd: [null], clips: ['v1'], marks: Object.fromEntries([1, 2, 3, 4, 5, 6].map(n => [`v${n}`, 'ok'])) })
+  for (let n = 2; n <= 6; n++) doc = film(keepVersion(doc, 0), `v${n}`)
+  doc = film(keepVersion(doc, 0), 'n1')
+  const before = versionsOf(doc, 0).map(v => v.clip)
+  const fresh = [doc.plan.shots[0].take]
+  for (const clip of ['n2', 'n3']) {
+    doc = film(keepVersion(doc, 0, fresh), clip)
+    fresh.push(doc.plan.shots[0].take)
+  }
+  assert.deepEqual(versionsOf(doc, 0).map(v => v.clip), [...before, 'n2', 'n3'])
+  assert.equal(pickVersion(doc, 0, fresh[0]).clips[0], 'n1')
+  // Na vez seguinte o limite volta a valer.
+  assert.equal(versionsOf(film(keepVersion(doc, 0), 'n4'), 0).length, 6)
 })
 
 test('versões: mudar um plano guarda também os que continuam dele, que perdem o quadro e o vídeo', () => {

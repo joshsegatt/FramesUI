@@ -2,7 +2,7 @@
 // o Cue (AgentFilm.tsx) chamam as mesmas funções sobre o mesmo documento, então um filme começado num lugar continua no outro.
 import { msg, num, tr } from '../i18n.mjs'
 import { CAMERA_DOWNLOAD } from '../engine/camera.mjs'
-import { clipDue, continues, endKey, endOf, filmsHere, frameDue, frameOdd, frameWaits, keepVersion, settleOrders, shotCost, shotPictures, strayedBefore, TAKE_TRIES, takesOf, verdictOf, filmSize, withEnd, withOwn, withSheet, withTake, withUnseen } from '../engine/director.mjs'
+import { BEST_TAKES, bestTake, clipDue, continues, endKey, endOf, filmsHere, frameDue, frameOdd, frameWaits, keepVersion, pickVersion, settleOrders, shotCost, shotPictures, strayedBefore, TAKE_TRIES, takesOf, verdictOf, filmSize, withEnd, withOwn, withSheet, withTake, withUnseen } from '../engine/director.mjs'
 import { overCap } from '../engine/cloudprice.mjs'
 import { hasMontage } from '../engine/montage.mjs'
 import { studioKind } from '../engine/studios.mjs'
@@ -487,14 +487,19 @@ export function filmRunner(deps: FilmDeps) {
           setMaking([key], false)
           continue
         }
-        for (let attempt = 0; frame && attempt < 2; attempt++) {
+        const best = d.quality === 'best'
+        // O melhor de três filma os três; nos outros a segunda vez é só do vídeo reprovado.
+        const good: { take: number; seen: boolean }[] = []
+        const fresh: number[] = []
+        for (let attempt = 0; frame && attempt < (best ? BEST_TAKES : 2); attempt++) {
           const f = frame
           const seed = only === undefined && attempt === 0 && !clipDue(d, i) ? d.seed + 200 + i : newSeed()
           const last = endOf(docNow(id) ?? d, i)?.file
           const e = await queued(d.id, 'video', tr('Director: video of shot {0}', num(i + 1)), run => window.api.directorClip(run, { film: id, plan: d.plan, format: d.format, shot: i, frame: f, ...(last ? { end: last } : {}), ...(d.plan.studio === 'clip' ? { song: d.song } : {}), seed }))
           if (!e) break
           // A primeira tentativa fica guardada: a pessoa compara as duas e escolhe.
-          if (attempt) keep(id, [i])
+          if (attempt) patch(id, x => (x.clips[i] ? keepVersion(x, i, fresh) : x))
+          fresh.push(docNow(id)?.plan.shots[i].take ?? 1)
           // O plano seguinte que continua este começava no último quadro do vídeo de antes: sai, para ser feito de novo.
           // O aviso do vídeo de antes sai com ele; o do quadro fica.
           patch(id, x => ({ ...x, odd: setAt(x.odd, i, frameOdd(x, i)) }))
@@ -502,9 +507,17 @@ export function filmRunner(deps: FilmDeps) {
           patch(id, x => withUnseen(x, e.file, true))
           const check = d.sheets[d.plan.shots[i].place] || d.plan.shots[i].cast.length ? await window.api.directorCheck({ plan: d.plan, shot: i, clip: e.file, sheets: d.sheets }).catch(() => null) : null
           if (check && !check.unsure) patch(id, x => withUnseen(x, e.file, false))
-          if (check?.ok !== false || docNow(id)?.clips[i] !== e.file) break
+          if (docNow(id)?.clips[i] !== e.file) break
+          if (check?.ok !== false) {
+            good.push({ take: docNow(id)!.plan.shots[i].take ?? 1, seen: !!check && !check.unsure })
+            if (best) continue
+            break
+          }
           patch(id, x => (x.clips[i] === e.file ? { ...x, odd: setAt(x.odd, i, check.gone ? tr('The person leaves the picture before the end') : tr('The video leaves the place: {0}', check.why)), strayed: setAt(x.strayed ?? x.clips.map(() => null), i, e.file) } : x))
         }
+        // Os outros ficam como versões, e a pessoa compara e troca.
+        const stays = bestTake(good)
+        if (best && stays !== undefined) patch(id, x => pickVersion(x, i, stays))
         setMaking([key], false)
       }
     } finally {
