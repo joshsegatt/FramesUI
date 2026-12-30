@@ -23,7 +23,7 @@ const catalog = JSON.parse(readFileSync(catalogFile, 'utf8'))
 catalog.CLIPLoader.input.required.clip_name = [[EYES[0][0]]]
 writeFileSync(catalogFile, JSON.stringify(catalog))
 const SEEN = { people: 1, look: 'a tired diver in her sixties', face: 'long face, no glasses, thin lips', skin: 'light olive skin', eyes: 'gray round eyes', hair: 'short white hair', body: 'slim build' }
-const answer = (/** @type {object} */ say) => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([{ has: 'You are the casting director of a film', say: JSON.stringify(say) }, { has: 'Does this person wear glasses', say: '{"glasses": "thin gold round frames", "bald": false}' }, { has: 'You find the head of the person', say: '{"head": [300, 100, 700, 500]}' }]))
+const answer = (/** @type {object} */ say, face = 'clear') => writeFileSync(path.join(engine, 'answers.json'), JSON.stringify([{ has: 'You are the casting director of a film', say: JSON.stringify(say) }, { has: 'Is this a living person', say: JSON.stringify({ statue: false, face }) }, { has: 'Does this person wear glasses', say: '{"glasses": "thin gold round frames", "bald": false}' }, { has: 'You find the head of the person', say: '{"head": [300, 100, 700, 500]}' }]))
 const inputs = () => readdirSync(path.join(data, 'input')).filter(f => f.startsWith('frames_pessoa'))
 // Uma leitura que o app fechado deixou no meio: tem de sumir ao abrir (a primeira checagem conta zero fotos).
 mkdirSync(path.join(data, 'input'), { recursive: true })
@@ -94,6 +94,13 @@ try {
   await click('Usar esta foto')
   await waitFor('o motivo', `/uma pessoa só/.test(document.querySelector('[role=alert]')?.innerText ?? '')`, 20)
   fail(!inputs().length && (await doc()).sheets.c1 === pic, `A foto recusada ficou: ${inputs()}`)
+
+  // De costas: recusada pedindo o rosto, e a cópia também não fica.
+  answer(SEEN, 'turned away')
+  await click('Usar esta foto')
+  await waitFor('o pedido do rosto', `/rosto/.test(document.querySelector('[role=alert]')?.innerText ?? '')`, 20)
+  fail(!inputs().length && (await doc()).sheets.c1 === pic, `A foto de costas ficou: ${inputs()}`)
+  await app.shot('251-pessoa-de-costas')
 
   // Com a foto sendo lida, nenhuma folha pode ser pedida: ela sairia do personagem de antes.
   answer(SEEN)

@@ -7,7 +7,7 @@ import { castText, keepSaved, personPhoto, readDirector, readElement } from '../
 import { filmState } from '../src/engine/filmhost.mjs'
 import { createMcpServer, unsafeTarget } from '../src/engine/mcp.mjs'
 import { personHost } from '../src/engine/personhost.mjs'
-import { headIn, personPrompt, readHead, readPerson, readWorn, showsFace, withHead, withWorn } from '../src/engine/person.mjs'
+import { headIn, personPrompt, readFace, readHead, readPerson, readWorn, showsFace, withHead, withWorn } from '../src/engine/person.mjs'
 
 const SEEN = { people: 1, look: 'a retired pilot in his sixties', face: 'square face, gray beard', skin: 'light olive skin', eyes: 'dark brown almond eyes', hair: 'short gray hair', body: 'average build' }
 const PHOTO = 'frames_pessoa_1766900000000_a1b2c3.jpg'
@@ -41,6 +41,12 @@ test('só a foto guardada com autorização entra no filme, e ela segue no eleme
   assert.ok(!('photo' in (readElement({ kind: 'places', name: 'Rua', look: 'a street', photo: PHOTO }).element ?? {})))
   assert.equal(keepSaved(/** @type {any} */ (plan(undefined)), [/** @type {any} */ (saved)]).cast[0].photo, PHOTO)
   assert.ok(castText(ok.cast[0], ok.look).includes('three times side by side'))
+})
+
+test('de costas, no escuro ou estátua não vira personagem; de lado, coberto ou resposta que não serve passa', () => {
+  const face = (/** @type {unknown} */ statue, /** @type {unknown} */ said) => readFace(JSON.stringify({ statue, face: said }))
+  assert.deepEqual([face(true, 'clear'), face(false, 'turned away'), face(false, 'Too dark')], ['statue', 'hidden', 'hidden'])
+  assert.deepEqual([face(false, 'clear'), face(false, 'covered'), face('no', undefined), readFace(''), readFace(undefined), readFace('null')], [null, null, null, null, null, null])
 })
 
 test('óculos e careca vêm da pergunta à parte e acertam a ficha, sem dizer as duas coisas', () => {
@@ -118,6 +124,7 @@ test('foto sem ninguém: cada pergunta uma vez só, a foto é recusada e não fi
     /** @type {any} */
     let use
     let head = 'There is no person in the image.'
+    let face = '{"statue": true, "face": "clear"}'
     /** @type {string[]} */
     const asked = []
     personHost(/** @type {any} */ ({
@@ -126,7 +133,7 @@ test('foto sem ninguém: cada pergunta uma vez só, a foto é recusada e não fi
       agentBrain: async () => ({ name: 'x', type: 'x', label: 'x', sees: true }),
       askBrain: async (/** @type {any} */ _brain, /** @type {string} */ system) => {
         asked.push(system)
-        return system.startsWith('You find the head') ? head : system.startsWith('You look at one photo') ? '{"glasses": "round frames", "bald": false}' : JSON.stringify(SEEN)
+        return system.startsWith('You find the head') ? head : system.startsWith('You check one photo') ? face : system.startsWith('You look at one photo') ? '{"glasses": "round frames", "bald": false}' : JSON.stringify(SEEN)
       },
       track: () => ({ signal: new AbortController().signal, queued: () => {}, done: () => {} }),
       uploadImage: async (/** @type {any} */ _bytes, /** @type {string} */ prefix) => {
@@ -137,8 +144,12 @@ test('foto sem ninguém: cada pergunta uma vez só, a foto é recusada e não fi
       action: (/** @type {string} */ _channel, /** @type {any} */ _info, /** @type {any} */ run) => (use = run),
     }))
     await assert.rejects(use({ bytes: new Uint8Array(3), member: { look: 'a pilot' }, consent: true }))
-    assert.equal(asked.length, 2)
-    assert.equal(new Set(asked).size, 2)
+    assert.equal(asked.length, 2, 'estátua: para na segunda pergunta')
+    face = '{"statue": false, "face": "clear"}'
+    asked.length = 0
+    await assert.rejects(use({ bytes: new Uint8Array(3), member: { look: 'a pilot' }, consent: true }))
+    assert.equal(asked.length, 3)
+    assert.equal(new Set(asked).size, 3)
     assert.deepEqual(readdirSync(inputDir), [])
     head = '{"head": [300, 100, 700, 500]}'
     const used = await use({ bytes: new Uint8Array(3), member: { look: 'a pilot' }, consent: true })

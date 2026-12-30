@@ -43,6 +43,22 @@ export function readPerson(answer) {
   return { look: element.look, traits: Object.fromEntries(PERSON_TRAITS.map(t => [t, element.traits?.[t]])) }
 }
 
+/** O que a foto precisa ter para virar personagem: uma pessoa de verdade com o rosto à vista. Sem isso, o rosto do filme seria inventado. */
+export const faceSystem = `You check one photo before it is used to draw a person. Answer with one JSON object and nothing else: {"statue": <true or false>, "face": "<one of: clear, turned away, too dark, covered>"}
+- "statue": true only when it is a statue, a bust, a mannequin or a doll, and not a living person.
+- "face": "turned away" when the person is seen from behind and the eyes, nose and mouth cannot be seen; "too dark" when the person is only a dark shape against the light; "covered" when a helmet, a mask or sunglasses hide part of it; "clear" for everything else, also from the side, with glasses or a beard, or in soft light.`
+export const FACE_PROMPT = 'Is this a living person, and can the face be seen?'
+
+/** Por que a foto não serve; null: serve, ou a resposta não dá para usar. @param {unknown} answer @returns {'statue' | 'hidden' | null} */
+export function readFace(answer) {
+  try {
+    const raw = JSON.parse(firstObject(String(answer ?? '')) ?? '')
+    return raw.statue === true ? 'statue' : /^(turned away|too dark)$/i.test(raw.face) ? 'hidden' : null
+  } catch {
+    return null
+  }
+}
+
 /**
  * Óculos e careca, numa pergunta à parte: na ficha, o Qwen3-VL 8B escrevia "no glasses" de 4 em 12 pessoas de óculos e dava cabelo a um careca;
  * perguntado só isto, acertou as 12 e as 6 carecas, sem inventar em nenhuma das outras (31 rostos gerados, 2026-12-30). O Gemma 4 12B também

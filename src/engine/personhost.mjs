@@ -8,7 +8,7 @@ import { anyObject, bool, bytes, obj } from './actions.mjs'
 import { EYES } from './agent.mjs'
 import { imageSize } from './batch.mjs'
 import { PERSON_PREFIX, personPhoto } from './director.mjs'
-import { HEAD_PROMPT, headIn, headSystem, personPrompt, personSystem, readHead, readPerson, readWorn, withHead, withWorn, WORN_PROMPT, wornSystem } from './person.mjs'
+import { FACE_PROMPT, faceSystem, HEAD_PROMPT, headIn, headSystem, personPrompt, personSystem, readFace, readHead, readPerson, readWorn, withHead, withWorn, WORN_PROMPT, wornSystem } from './person.mjs'
 
 /** Começo do nome enquanto a foto é lida; aprovada, ela ganha o nome dela. */
 const READING = `${PERSON_PREFIX}_lendo`
@@ -58,8 +58,10 @@ export function personHost({ inputDir, boot, agentBrain, askBrain, track, upload
         const ask = (/** @type {string} */ system, /** @type {string} */ prompt, max = 80) => askBrain(eyes, system, prompt, { images: [{ file, folder: 'input', mp: 1 }], max, job })
         const read = readPerson(await ask(personSystem, personPrompt({ look: String(member?.look ?? '').slice(0, 400) }), 400))
         if (read?.people !== undefined) throw new Error(read.people ? tr('Use a photo with only one person.') : tr('No person was found in this photo.'))
+        const wrong = read && readFace(await ask(faceSystem, FACE_PROMPT))
+        if (wrong === 'statue') throw new Error(tr('No person was found in this photo.'))
         const size = imageSize(readFileSync(path.join(inputDir, path.basename(file))))
-        const head = read && size && readHead(await ask(headSystem, HEAD_PROMPT), size)
+        const head = read && !wrong && size && readHead(await ask(headSystem, HEAD_PROMPT), size)
         if (!head) throw new Error(tr('The photo could not be read. Try another one, with the face clearly visible.'))
         // Sem resposta que sirva, a ficha fica como veio.
         const traits = withWorn(read.traits, readWorn(await ask(wornSystem, WORN_PROMPT)))
