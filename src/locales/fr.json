@@ -2532,6 +2532,7 @@
   "Wait for the generation to finish before changing these folders.": "Attendez la fin de la génération pour modifier ces dossiers.",
   "This is the FramesUI folder: its models are already here.": "C’est le dossier de FramesUI : ses modèles sont déjà ici.",
   "The engine did not start with this change, so I went back to the previous one. {0}": "Le moteur n’a pas démarré avec ce changement, je suis donc revenu à l’état précédent. {0}",
+  "{0} could not be read: another program is using it. Nothing was lost. Try again in a moment.": "Impossible de lire {0} : un autre programme l’utilise. Rien n’a été perdu. Réessayez dans un instant.",
   "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "Impossible de lire votre Historique : un autre programme utilise son fichier. Rien n'est perdu. Fermez ce programme et rouvrez FramesUI.",
   "Animate": "Animer",
   "Makes a video that starts from this image": "Crée une vidéo qui commence par cette image",

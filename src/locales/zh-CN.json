@@ -2483,6 +2483,7 @@
   "Wait for the generation to finish before changing these folders.": "请等生成完成后再更改这些文件夹。",
   "This is the FramesUI folder: its models are already here.": "这是 FramesUI 的文件夹：里面的模型已经在这里了。",
   "The engine did not start with this change, so I went back to the previous one. {0}": "引擎在此更改后无法启动，因此已恢复到之前的状态。{0}",
+  "{0} could not be read: another program is using it. Nothing was lost. Try again in a moment.": "无法读取 {0}：另一个程序正在使用它。没有丢失任何内容。请稍后再试。",
   "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "无法读取历史记录：其他程序正在使用该文件。内容没有丢失。请关闭该程序，然后重新打开 FramesUI。",
   "Animate": "让它动起来",
   "Makes a video that starts from this image": "生成一段从这张图片开始的视频",

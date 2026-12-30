@@ -2630,6 +2630,7 @@
   "Wait for the generation to finish before changing these folders.": "Дождитесь окончания генерации, чтобы изменить эти папки.",
   "This is the FramesUI folder: its models are already here.": "Это папка FramesUI: её модели уже здесь.",
   "The engine did not start with this change, so I went back to the previous one. {0}": "Движок не запустился с этим изменением, поэтому я вернул прежнее состояние. {0}",
+  "{0} could not be read: another program is using it. Nothing was lost. Try again in a moment.": "Не удалось прочитать {0}: файл занят другой программой. Ничего не потеряно. Попробуйте ещё раз чуть позже.",
   "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "Не удалось прочитать историю: её файл занят другой программой. Ничего не потеряно. Закройте эту программу и снова откройте FramesUI.",
   "Animate": "Оживить",
   "Makes a video that starts from this image": "Создаёт видео, которое начинается с этого изображения",

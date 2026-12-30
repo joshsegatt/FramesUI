@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { mp4Info } from '../src/engine/mp4.mjs'
 import { videoBody, videoModels } from '../src/engine/cloud.mjs'
-import { cloudSeconds, cloudText, filmCameras, filmsHere, fitClips, settleOrders, shotCost, shotPictures, withSet, directorPrompt, directorSystem, editShot, frameText, joinPrompt, looksFor, LOOKS, motionText, moveShot, readDirector, readProduct, readProductCheck, readStaysCheck, songBrief, soundText, withProduct, withSong, craftErrors } from '../src/engine/director.mjs'
+import { clipDue, cloudSeconds, cloudText, filmCameras, filmsHere, fitClips, settleOrders, shotCost, shotPictures, withSet, directorPrompt, directorSystem, editShot, frameText, joinPrompt, looksFor, LOOKS, motionText, moveShot, readDirector, readProduct, readProductCheck, readStaysCheck, songBrief, soundText, withProduct, withSong, craftErrors, frameDue, pickVersion, withMember } from '../src/engine/director.mjs'
 import { fitShots, lineSeconds, songAt, spokenLang, STUDIO_KINDS, STUDIO_LOOKS, STUDIO_RULES, studioKind, SPOKEN, wrongTongue } from '../src/engine/studios.mjs'
 import { STORIES, storyLines, storySeconds, storyText } from '../src/engine/stories.mjs'
 import { LANGS, setLang } from '../src/i18n.mjs'
@@ -226,6 +226,42 @@ test('roteiro editado: fala longa num plano não trava os outros, e aumentar a f
   assert.deepEqual([done.frames[0], done.clips[0], done.film], ['q0', null, undefined])
   assert.equal(editShot(doc, 0, { seconds: 5, size: 'wide' }).frames[0], null, 'mudar o enquadramento junto refaz o quadro')
   assert.ok(n >= 2)
+})
+
+test('mudar só os segundos ou a câmera guarda o quadro, e a voz ou o movimento só marcam os vídeos que os usam', () => {
+  const { plan } = example('drama')
+  const n = plan.shots.length
+  const all = (/** @type {string} */ k) => Array.from({ length: n }, (_, i) => `${k}${i}`)
+  const [id] = plan.shots.map((/** @type {any} */ s) => s.line?.who).filter(Boolean)
+  const doc = { plan: { ...read(plan, 'drama', 0).plan }, sheets: { [id]: 'folha' }, frames: all('q'), odd: Array(n).fill(null), clips: all('v'), own: { v0: 2 }, film: 'f' }
+  for (const change of [{ seconds: 5 }, { camera: 'push_in' }, { seconds: 5, camera: 'pull_out' }]) {
+    const next = editShot(doc, 1, /** @type {any} */ (change))
+    assert.deepEqual([next.frames[1], next.clips[1], next.film], ['q1', null, undefined], JSON.stringify(change))
+    assert.equal(frameText(next.plan, next.plan.shots[1], true), frameText(doc.plan, doc.plan.shots[1], true), 'o desenho é o mesmo')
+  }
+  // O aviso do vídeo sai com ele; o do desenho fica.
+  const bad = { ...doc, odd: all('saiu do lugar'), takes: [[], [{ file: 'q1', odd: 'mão estranha' }]] }
+  assert.equal(editShot(bad, 1, { camera: 'push_in' }).odd[1], 'mão estranha')
+  assert.equal(editShot({ ...bad, takes: undefined }, 1, { camera: 'push_in' }).odd[1], null)
+  assert.equal(editShot({ ...bad, takes: undefined, clips: Array(n).fill(null) }, 1, { camera: 'push_in' }).odd[1], 'saiu do lugar1')
+  const voice = withMember(doc, 'cast', id, { voice: 'low voice' })
+  assert.deepEqual([voice.clips, voice.sheets, voice.film], [doc.clips, doc.sheets, undefined])
+  const speaks = doc.plan.shots.map((s, i) => s.line?.who === id && i > 0)
+  assert.deepEqual(voice.clips.map((_, i) => clipDue(voice, i)), speaks, 'só quem fala, e nunca o vídeo da pessoa')
+  assert.ok(speaks.includes(true) && voice.frames.every((_, i) => !frameDue(voice, i)))
+
+  const cinema = { ...doc, own: {}, plan: { ...doc.plan, studio: /** @type {const} */ ('cinema') } }
+  const moved = withMember(cinema, 'cast', id, { traits: { ...cinema.plan.cast.find(c => c.id === id)?.traits, movement: 'quick nervous steps' } })
+  assert.equal(moved.sheets[id], 'folha')
+  assert.deepEqual(moved.clips, cinema.clips)
+  assert.ok(moved.clips.some((_, i) => clipDue(moved, i)) && moved.frames.every((_, i) => !frameDue(moved, i)))
+  assert.equal(withMember(cinema, 'cast', id, { traits: { hair: 'red hair' } }).sheets[id], undefined, 'o que o desenho mostra refaz a folha')
+})
+
+test('voltar a uma versão de outro lugar põe corte onde continuar não vale', () => {
+  const s = (/** @type {string} */ place, after = 'cut') => ({ place, seconds: 3, action: 'x', after })
+  const doc = /** @type {any} */ ({ plan: { shots: [{ ...s('cozinha', 'continue'), take: 2, versions: [{ n: 1, shot: s('rua'), frame: 'a1', clip: 'v1', odd: null }] }, s('cozinha')] }, frames: ['a2', 'b'], odd: [null, null], clips: ['v2', 'w'] })
+  assert.deepEqual(pickVersion(doc, 0, 1).plan.shots.map((/** @type {any} */ x) => [x.place, x.after]), [['rua', 'cut'], ['cozinha', 'cut']])
 })
 
 test('Anúncio: trocar a foto refaz só os planos do produto e o que continua deles', () => {

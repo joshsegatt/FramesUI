@@ -2483,6 +2483,7 @@
   "Wait for the generation to finish before changing these folders.": "これらのフォルダーを変更するには、生成が終わるまでお待ちください。",
   "This is the FramesUI folder: its models are already here.": "これは FramesUI のフォルダーです。モデルはすでにここにあります。",
   "The engine did not start with this change, so I went back to the previous one. {0}": "この変更ではエンジンが起動しなかったため、元に戻しました。{0}",
+  "{0} could not be read: another program is using it. Nothing was lost. Try again in a moment.": "{0} を読み込めませんでした。別のプログラムが使用中です。何も失われていません。少し待ってからもう一度お試しください。",
   "Your History could not be read: another program is using its file. Nothing was lost. Close that program and open FramesUI again.": "履歴を読み込めませんでした。別のプログラムがファイルを使用しています。失われたものはありません。そのプログラムを閉じて、FramesUI をもう一度開いてください。",
   "Animate": "動かす",
   "Makes a video that starts from this image": "この画像から始まる動画を作ります",

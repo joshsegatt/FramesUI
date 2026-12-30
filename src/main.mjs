@@ -16,7 +16,7 @@ import { CINEMA_DOWNLOAD, CINEMA_FILES } from './engine/cinema.mjs'
 import { accountHost } from './engine/accounthost.mjs'
 import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
-import { entryFromGraph, firstValue, graphInFile, graphOf, isVideoFile, keepParams, mayRecover, pngSize, readEntries, recoverCut, saveEntries, writeWhole } from './engine/history.mjs'
+import { entryFromGraph, firstValue, graphInFile, graphOf, isVideoFile, keepParams, mayRecover, pngSize, readEntries, readSaved, recoverCut, saveEntries, writeWhole } from './engine/history.mjs'
 import { parseCatalog } from './renderer/flow/graph.mjs'
 import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
@@ -139,18 +139,26 @@ process.on('unhandledRejection', err => writeLog(`Unhandled error: ${err instanc
 
 /** @typedef {import('./engine/run.mjs').MemorySetting} MemorySetting */
 /** @typedef {import('./engine/settings.mjs').Settings} Settings */
+/** @type {Settings | undefined} */
+let lastSettings
+let settingsHeld = false
 /** Ajustes do usuário e a placa vista na última vez (para ligar o motor já no modo certo). @returns {Settings} */
 function readSettings() {
   try {
-    return parseSettings(readFileSync(settingsFile, 'utf8'), LANGS)
+    lastSettings = parseSettings(JSON.stringify(readSaved(settingsFile) ?? {}), LANGS)
+    settingsHeld = false
   } catch {
-    return { ...DEFAULT_SETTINGS } // primeira vez: o arquivo ainda não existe
+    settingsHeld = true // preso por outro programa: valem os últimos lidos
   }
+  return { ...(lastSettings ?? DEFAULT_SETTINGS) }
 }
 /** @param {Settings} s */
 const writeSettings = s => {
+  // Nunca lidos nesta abertura: gravar poria o padrão por cima do que a pessoa escolheu.
+  if (settingsHeld && !lastSettings) throw new Error(tr('{0} could not be read: another program is using it. Nothing was lost. Try again in a moment.', path.basename(settingsFile)))
   mkdirSync(data, { recursive: true })
   writeWhole(settingsFile, JSON.stringify(s)) // cair a luz no meio não volta os ajustes ao padrão
+  lastSettings = { ...s }
 }
 
 // Idioma: o que o usuário escolheu em Ajustes ou, em "auto", o em que o Windows aparece (getLocale; a lista de preferidos pode
@@ -455,7 +463,13 @@ function boot() {
     // "cuda:0 AMD Radeon RX 9070 : native" -> "AMD Radeon RX 9070"
     const gpu = String(device?.name ?? tr('Unknown graphics card')).replace(/^\w+:\d+\s+/, '').replace(/\s+:.*$/, '')
     // Placa simulada da prova (FRAMES_VRAM_GB) não fica nos ajustes: a próxima abertura normal começa com a placa de verdade.
-    if (!process.env.FRAMES_VRAM_GB && (vramGb !== settings.vramGb || gpu !== settings.gpu)) writeSettings({ ...readSettings(), vramGb, gpu })
+    if (!process.env.FRAMES_VRAM_GB && (vramGb !== settings.vramGb || gpu !== settings.gpu)) {
+      try {
+        writeSettings({ ...readSettings(), vramGb, gpu })
+      } catch (err) {
+        log(`Graphics card not saved: ${inEnglish(err instanceof Error ? err.message : String(err))}`) // fica para a próxima abertura
+      }
+    }
     // Primeira vez nesta placa: só agora se sabe qual é e quanta memória tem. Se as opções certas são outras, liga de novo.
     if (argsFor(gpu, vramGb).join() !== memArgs.join()) {
       memArgs = argsFor(gpu, vramGb)
