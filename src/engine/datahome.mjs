@@ -119,10 +119,11 @@ const powershell = (script, dir, timeout) =>
 
 const ME = '$me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value;'
 
-/** Dá à conta de agora o acesso à pasta de antes. Só um administrador pode: o Windows pergunta. @param {string} dir */
+/** Dá à conta de agora o acesso à pasta de antes. Só um administrador pode: o Windows pergunta. O caminho inteiro,
+ * porque pelo nome só valeria um icacls.exe deixado na pasta de onde o app foi aberto. @param {string} dir */
 const grant = dir =>
   powershell(
-    `${ME} $p = Start-Process icacls -ArgumentList ('"' + $env:FRAMES_DIR + '" /grant "*' + $me + ':(OI)(CI)F"') -Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit $p.ExitCode`,
+    `${ME} $p = Start-Process "$env:SystemRoot\\System32\\icacls.exe" -ArgumentList ('"' + $env:FRAMES_DIR + '" /grant "*' + $me + ':(OI)(CI)F"') -Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit $p.ExitCode`,
     dir,
     10 * 60_000,
   ).catch(() => {})
@@ -146,7 +147,7 @@ foreach ($d in @("$dir\\data", "$dir\\data\\output")) {
     if ($ours -notcontains $owner) { 'shared'; exit }
   }
 }
-icacls $dir /inheritance:r /grant:r "*$($me):(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /Q | Out-Null
+& "$env:SystemRoot\\System32\\icacls.exe" $dir /inheritance:r /grant:r "*$($me):(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /Q | Out-Null
 if ($LASTEXITCODE) { throw "icacls $LASTEXITCODE" }
 'closed'`,
     dir,
