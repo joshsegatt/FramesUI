@@ -83,6 +83,8 @@ export function swapPrompt(template, objectInfo, p) {
     Object.assign(nodeOf(picture.inputs.input).inputs, { batch_index: i * (PART - REPEATED), length: i ? length - PART + REPEATED : Math.min(PART, length) })
   }
   for (const [, n] of all('SamplerCustom')) n.inputs.noise_seed = p.seed
+  // Quem o motor procura na foto e no vídeo: o fluxo vem com o assunto do exemplo dele.
+  for (const [, n] of all('SAM3_VideoTrack')) nodeOf(n.inputs.conditioning).inputs.text = 'human'
 
   // Só o trecho usado é aberto: o vídeo inteiro encheria a memória, e o som dele passaria do fim da imagem.
   const [videoId, video] = one('LoadVideo')

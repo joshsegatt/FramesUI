@@ -19,7 +19,10 @@ test('trocar a pessoa: um vídeo curto é uma parte só, com o texto, a seed e o
   assert.ok(whole(prompt))
   assert.equal(only(prompt, 'SamplerCustom')[0].noise_seed, 5)
   assert.ok(only(prompt, 'CLIPTextEncode').some(i => i.text === 'a bald man in a studio'))
-  assert.ok(!only(prompt, 'CLIPTextEncode').some(i => /apple/.test(i.text)), 'o texto de exemplo do fluxo manda mais que a foto')
+  for (const frames of [60, 145]) {
+    const texts = only(build({ frames }).prompt, 'CLIPTextEncode').map(i => i.text)
+    assert.deepEqual([...new Set(texts)].sort(), ['', 'a bald man in a studio', 'human'], 'nada do exemplo do fluxo fica')
+  }
   assert.deepEqual(only(prompt, 'Video Slice')[0].duration, 57.5 / 24)
   assert.ok(only(prompt, 'GetVideoComponents').every(i => prompt[i.video[0]].class_type === 'Video Slice'), 'o vídeo inteiro abriria na memória')
   assert.ok(prompt[only(prompt, 'CreateVideo')[0].audio[0]].class_type === 'GetVideoComponents')
