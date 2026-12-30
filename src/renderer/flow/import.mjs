@@ -115,7 +115,7 @@ export function embedded(bytes) {
 }
 
 /** Onde fecha a chave aberta em `from`, ou 0. Byte de controle não existe em JSON: num trecho de imagem ou som, a busca para logo. @param {Uint8Array} b @param {number} from */
-function closing(b, from) {
+export function closing(b, from) {
   let depth = 0
   let quoted = false
   for (let i = from; i < b.length; i++) {

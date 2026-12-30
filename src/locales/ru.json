@@ -2681,5 +2681,10 @@
   "Everyone in the video agreed to it.": "Все, кто есть в видео, дали согласие.",
   "Confirm that everyone in the video agreed to it.": "Подтвердите, что все, кто есть в видео, дали согласие.",
   "Your video and the new one, side by side": "Ваше видео и новое рядом",
-  "This video cannot be played here. The new one is not affected.": "Это видео нельзя воспроизвести здесь. На новое это не влияет."
+  "This video cannot be played here. The new one is not affected.": "Это видео нельзя воспроизвести здесь. На новое это не влияет.",
+  "This workflow has a node of a paid service, which would send your text and images to that company. Nothing was sent. Remove the node to run it, or use Paid models.": "В этом процессе есть узел платного сервиса, который отправил бы ваш текст и изображения этой компании. Ничего не отправлено. Удалите узел, чтобы запустить, или используйте раздел «Платные модели».",
+  "Node of a paid service.": "Узел платного сервиса.",
+  "Keep the prompt and the nodes inside the copies": "Сохранять запрос и узлы внутри копий",
+  "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "Выключено: копию можно отправить кому угодно без того, что вы написали. Файл в Истории это сохраняет.",
+  "On: whoever gets a copy can read your prompt and open its nodes.": "Включено: получатель копии сможет прочитать ваш запрос и открыть узлы."
 }

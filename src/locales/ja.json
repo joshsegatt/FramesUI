@@ -2534,5 +2534,10 @@
   "Everyone in the video agreed to it.": "動画に写っている全員の同意を得ています。",
   "Confirm that everyone in the video agreed to it.": "動画に写っている全員の同意を得ていることを確認してください。",
   "Your video and the new one, side by side": "元の動画と新しい動画を並べて表示",
-  "This video cannot be played here. The new one is not affected.": "この動画はここでは再生できません。新しい動画に影響はありません。"
+  "This video cannot be played here. The new one is not affected.": "この動画はここでは再生できません。新しい動画に影響はありません。",
+  "This workflow has a node of a paid service, which would send your text and images to that company. Nothing was sent. Remove the node to run it, or use Paid models.": "このワークフローには有料サービスのノードがあり、実行するとあなたの文章と画像がその会社に送られます。何も送信していません。実行するにはノードを削除するか、有料モデルを使ってください。",
+  "Node of a paid service.": "有料サービスのノードです。",
+  "Keep the prompt and the nodes inside the copies": "コピーの中にプロンプトとノードを残す",
+  "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "オフ: 書いた内容を含まないコピーを誰にでも送れます。履歴のファイルには残ります。",
+  "On: whoever gets a copy can read your prompt and open its nodes.": "オン: コピーを受け取った人はプロンプトを読み、ノードを開けます。"
 }

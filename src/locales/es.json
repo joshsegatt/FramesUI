@@ -2583,5 +2583,10 @@
   "Everyone in the video agreed to it.": "Todas las personas del vídeo dieron su permiso.",
   "Confirm that everyone in the video agreed to it.": "Confirma que todas las personas del vídeo dieron su permiso.",
   "Your video and the new one, side by side": "Tu vídeo y el nuevo, uno al lado del otro",
-  "This video cannot be played here. The new one is not affected.": "Este vídeo no se puede reproducir aquí. El nuevo no se ve afectado."
+  "This video cannot be played here. The new one is not affected.": "Este vídeo no se puede reproducir aquí. El nuevo no se ve afectado.",
+  "This workflow has a node of a paid service, which would send your text and images to that company. Nothing was sent. Remove the node to run it, or use Paid models.": "Este flujo tiene un nodo de un servicio de pago, que enviaría tu texto y tus imágenes a esa empresa. No se envió nada. Quita el nodo para ejecutarlo o usa Modelos de pago.",
+  "Node of a paid service.": "Nodo de un servicio de pago.",
+  "Keep the prompt and the nodes inside the copies": "Guardar la petición y los nodos dentro de las copias",
+  "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "Desactivado: puedes enviar una copia a cualquiera sin lo que escribiste. El archivo del Historial lo conserva.",
+  "On: whoever gets a copy can read your prompt and open its nodes.": "Activado: quien reciba una copia puede leer tu petición y abrir sus nodos."
 }

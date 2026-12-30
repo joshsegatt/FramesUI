@@ -885,8 +885,8 @@ declare global {
   agentStep(run: string, input: { step: AgentStep; source: string | null; template: string | null; model: string; extra?: { file: string; kind: string }[]; pins?: AgentPin[] }): Promise<Entry | Entry[]>
   /** Conversas do Agente guardadas no disco e o que ele lembra. */
   /** Pasta de resultados: onde fica, salvar automaticamente, por mês, quantos resultados ainda não estão lá. */
-  library(): Promise<{ folder: string; custom: boolean; auto: boolean; byMonth: boolean; unsaved: number }>
-  setLibrary(input: { auto?: boolean; byMonth?: boolean; reset?: boolean }): Promise<void>
+  library(): Promise<{ folder: string; custom: boolean; auto: boolean; byMonth: boolean; flow: boolean; unsaved: number }>
+  setLibrary(input: { auto?: boolean; byMonth?: boolean; flow?: boolean; reset?: boolean }): Promise<void>
   libraryPick(): Promise<string | null>
   libraryOpen(): Promise<void>
   saveResult(name: string): Promise<string>

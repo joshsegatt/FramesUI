@@ -2534,5 +2534,10 @@
   "Everyone in the video agreed to it.": "视频中的所有人都已同意。",
   "Confirm that everyone in the video agreed to it.": "请确认视频中的所有人都已同意。",
   "Your video and the new one, side by side": "并排显示你的视频和新视频",
-  "This video cannot be played here. The new one is not affected.": "此视频无法在这里播放。新视频不受影响。"
+  "This video cannot be played here. The new one is not affected.": "此视频无法在这里播放。新视频不受影响。",
+  "This workflow has a node of a paid service, which would send your text and images to that company. Nothing was sent. Remove the node to run it, or use Paid models.": "此工作流含有付费服务的节点，运行时会把你的文字和图片发送给该公司。没有发送任何内容。请删除该节点后运行，或使用付费模型。",
+  "Node of a paid service.": "付费服务的节点。",
+  "Keep the prompt and the nodes inside the copies": "在副本中保留提示词和节点",
+  "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "关闭：可以把副本发给任何人，其中不含你写的内容。历史记录中的文件会保留。",
+  "On: whoever gets a copy can read your prompt and open its nodes.": "开启：收到副本的人可以读到你的提示词并打开其中的节点。"
 }

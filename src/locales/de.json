@@ -2583,5 +2583,10 @@
   "Everyone in the video agreed to it.": "Alle Personen im Video sind einverstanden.",
   "Confirm that everyone in the video agreed to it.": "Bestätige, dass alle Personen im Video einverstanden sind.",
   "Your video and the new one, side by side": "Dein Video und das neue nebeneinander",
-  "This video cannot be played here. The new one is not affected.": "Dieses Video kann hier nicht abgespielt werden. Das neue ist nicht betroffen."
+  "This video cannot be played here. The new one is not affected.": "Dieses Video kann hier nicht abgespielt werden. Das neue ist nicht betroffen.",
+  "This workflow has a node of a paid service, which would send your text and images to that company. Nothing was sent. Remove the node to run it, or use Paid models.": "Dieser Workflow enthält einen Node eines kostenpflichtigen Dienstes, der deinen Text und deine Bilder an diese Firma senden würde. Es wurde nichts gesendet. Entferne den Node, um ihn auszuführen, oder nutze Bezahlmodelle.",
+  "Node of a paid service.": "Node eines kostenpflichtigen Dienstes.",
+  "Keep the prompt and the nodes inside the copies": "Prompt und Nodes in den Kopien behalten",
+  "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "Aus: Eine Kopie kann an jeden gehen, ohne das, was du geschrieben hast. Die Datei im Verlauf behält es.",
+  "On: whoever gets a copy can read your prompt and open its nodes.": "An: Wer eine Kopie bekommt, kann deinen Prompt lesen und die Nodes öffnen."
 }

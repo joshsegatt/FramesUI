@@ -33,7 +33,7 @@ const TABS: { key: Tab; label: string }[] = [
 const AUTO = 'frames-agent-auto'
 
 
-type LibraryInfo = { folder: string; custom: boolean; auto: boolean; byMonth: boolean; unsaved: number }
+type LibraryInfo = { folder: string; custom: boolean; auto: boolean; byMonth: boolean; flow: boolean; unsaved: number }
 
 interface Props {
   boot: BootInfo
@@ -68,7 +68,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
     window.api.agentChats().then(c => setMemory(c.memory), () => setMemory([]))
   }, [])
 
-  const setLib = (change: { auto?: boolean; byMonth?: boolean; reset?: boolean }) => window.api.setLibrary(change).then(loadLibrary, err => setError(message(err)))
+  const setLib = (change: { auto?: boolean; byMonth?: boolean; flow?: boolean; reset?: boolean }) => window.api.setLibrary(change).then(loadLibrary, err => setError(message(err)))
 
   // Cada linha com o texto que a busca procura: título da seção, nome e descrição, na língua da tela.
   const sections = {
@@ -89,6 +89,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
     { id: 'folder', tab: 'general', text: [sections.library, tr('Results folder'), library?.folder ?? '', tr('Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.')] },
     { id: 'auto-save', tab: 'general', text: [sections.library, tr('Save every result automatically'), tr('Every image, video and GIF you make goes to this folder.'), tr('Only what you save with the Save button goes to this folder. Everything stays in the History either way.')] },
     { id: 'by-month', tab: 'general', text: [sections.library, tr('One folder per month'), tr('Inside Images, Videos and GIFs, a folder for each month.')] },
+    { id: 'flow-in-copies', tab: 'general', text: [sections.library, tr('Keep the prompt and the nodes inside the copies'), tr('Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.')] },
     ...(library && library.unsaved > 0 ? [{ id: 'save-all', tab: 'general' as Tab, text: [sections.library, tr('Results from before'), tr('{0} in the History are not in this folder yet.', num(library.unsaved))] }] : []),
     ...(account?.ready ? [{ id: 'account', tab: 'general' as Tab, text: [tr('Account'), tr('Sign in to FramesUI'), account.email ?? ''] }] : []),
     ...[...BACKUP_ROWS, ...UPDATE_ROWS].map(r => ({ id: r.id, tab: 'general' as Tab, text: r.text() })),
@@ -129,7 +130,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
     return typed && name !== title ? <small className="set-from">{name}</small> : null
   }
 
-  const libraryIds = ['folder', 'auto-save', 'by-month', 'save-all']
+  const libraryIds = ['folder', 'auto-save', 'by-month', 'flow-in-copies', 'save-all']
 
   return (
     <section className="page settings">
@@ -254,6 +255,13 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
                   onChange={on => void setLib({ auto: on })}
                 />
                 <Toggle hidden={!show('by-month')} label={tr('One folder per month')} desc={tr('Inside Images, Videos and GIFs, a folder for each month.')} checked={library.byMonth} onChange={on => void setLib({ byMonth: on })} />
+                <Toggle
+                  hidden={!show('flow-in-copies')}
+                  label={tr('Keep the prompt and the nodes inside the copies')}
+                  desc={library.flow ? tr('On: whoever gets a copy can read your prompt and open its nodes.') : tr('Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.')}
+                  checked={library.flow}
+                  onChange={on => void setLib({ flow: on })}
+                />
                 {library.unsaved > 0 && (
                   <div className="set-row" hidden={!show('save-all')}>
                     <span className="set-text">

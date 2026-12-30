@@ -4,7 +4,7 @@
 // app; não vai no backup, porque os caminhos são deste PC. O processo principal (main.mjs) entrega aqui a fila e as ferramentas.
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, statfsSync } from 'node:fs'
-import { copyFile, readFile, rename, rm } from 'node:fs/promises'
+import { copyFile, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { dialog, nativeImage, Notification, shell } from 'electron'
 import { inEnglish, tr } from '../i18n.mjs'
@@ -23,10 +23,10 @@ import { freeName } from './library.mjs'
  *   inBatch: import('node:async_hooks').AsyncLocalStorage<{ made: Entry[], uploads: string[], closed: boolean, note: () => void }>,
  *   startCreate: (runId: string, fn: (job: any) => Promise<unknown>) => Promise<unknown>, cancel: (key: string) => unknown,
  *   actions: { call: (name: string, input: unknown, ctx: any) => unknown }, outputFile: (name: unknown) => string, dropFile: (file: string) => boolean,
- *   libraryRoot: () => string, action: (channel: string, def: any, fn: (input: any) => any) => void,
+ *   libraryRoot: () => string, unload: (file: string) => Buffer | Uint8Array | null, action: (channel: string, def: any, fn: (input: any) => any) => void,
  * }} deps inBatch: o que a ferramenta fizer aqui dentro não entra no Histórico
  */
-export function batchHost({ data, inputDir, getWin, showWindow, taskbar, send, writeLog, awake, inBatch, startCreate, cancel, actions, outputFile, dropFile, libraryRoot, action }) {
+export function batchHost({ data, inputDir, getWin, showWindow, taskbar, send, writeLog, awake, inBatch, startCreate, cancel, actions, outputFile, dropFile, libraryRoot, unload, action }) {
   const batchFile = path.join(data, 'frames-batch.json')
   /** @type {import('./batch.mjs').Batch | null} */
   let batch = existsSync(batchFile) ? parseBatch(readFileSync(batchFile, 'utf8')) : null
@@ -101,6 +101,8 @@ export function batchHost({ data, inputDir, getWin, showWindow, taskbar, send, w
       // Nunca por cima de um arquivo que a pessoa pôs ali.
       const to = freeName(path.join(b.to, item.out), existsSync)
       try {
+        const clean = unload(outputFile(made.file))
+        if (clean) await writeFile(outputFile(made.file), clean)
         // No mesmo disco, só muda de lugar; em outro, copia com outro nome e troca no fim, para não deixar meia imagem.
         await rename(outputFile(made.file), to).catch(async () => {
           await copyFile(outputFile(made.file), `${to}.part`)
