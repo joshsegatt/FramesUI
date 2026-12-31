@@ -182,15 +182,15 @@ try {
     let s = await js(state)
     check(s.pct === Math.floor(overall(1, 0.4) * 100) && s.title === 'Baixando o motor' && s.text === '20 de 48 MB', 'passo 1: a conta é a do aviso', JSON.stringify(s))
     await app.shot('instala-1')
-    await step(3, 'Instalando o PyTorch da sua placa', 0.4, '1,5 de 2,9 GB · 11 MB/s · 3 min')
+    await step(4, 'Instalando o PyTorch da sua placa', 0.4, '1,5 de 2,9 GB · 11 MB/s · 3 min')
     await sleep(3500)
     s = await js(state)
     check(s.pct === Math.floor(overall(3, 0.4) * 100), 'passo 3: anda por dentro do passo', JSON.stringify(s))
     await app.shot('instala-3')
-    await step(3, 'Instalando o PyTorch da sua placa', 0.4, '1,5 de 2,9 GB · esperando a conexão', true)
+    await step(4, 'Instalando o PyTorch da sua placa', 0.4, '1,5 de 2,9 GB · esperando a conexão', true)
     await sleep(900)
     check((await js(state)).sad, 'internet parada: ele fica triste')
-    await step(3, 'Instalando o PyTorch da sua placa', 0.9, 'Gravando no disco: 2,4 de 4,4 GB')
+    await step(4, 'Instalando o PyTorch da sua placa', 0.9, 'Gravando no disco: 2,4 de 4,4 GB')
     await sleep(900)
     check(!(await js(state)).sad, 'a internet voltou')
     // A placa fraca é a regra: a tela não pode pesar. Quadros por segundo e o maior intervalo, com tudo se mexendo.
@@ -232,7 +232,7 @@ try {
       await send('frames:phase', 'installing')
       for (const [w, hh] of [[1120, 700], [1280, 672], [1536, 816]]) {
         await size(w, hh)
-        for (const [n, label, part, detail] of /** @type {[number, string, number | null, string][]} */ ([[1, step1, 0.5, ''], [2, py, null, ''], [3, torch, null, t(find).replace('{0}', 'RTX 3050 Ti Laptop')], [3, torch, 0.5, `${t('{0} of {1} GB').replace('{0}', '1,9').replace('{1}', '2,9')} · ${t(wait)}`], [3, torch, 0.9, t(disk).replace('{0}', t('{0} of {1} GB').replace('{0}', '2,1').replace('{1}', '4,4'))], [4, libs, 0.4, '']])) {
+        for (const [n, label, part, detail] of /** @type {[number, string, number | null, string][]} */ ([[1, step1, 0.5, ''], [2, py, null, ''], [4, torch, null, t(find).replace('{0}', 'RTX 3050 Ti Laptop')], [4, torch, 0.5, `${t('{0} of {1} GB').replace('{0}', '1,9').replace('{1}', '2,9')} · ${t(wait)}`], [4, torch, 0.9, t(disk).replace('{0}', t('{0} of {1} GB').replace('{0}', '2,1').replace('{1}', '4,4'))], [3, libs, 0.4, '']])) {
           await step(n, t(label), part, detail)
           await sleep(260)
           // O app embaixo está coberto de propósito: só a tela da instalação conta.
@@ -258,7 +258,7 @@ try {
     const plain = await app.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(g => (HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : g.call(this, k, ...a) }))(HTMLCanvasElement.prototype.getContext)` })
     await reload()
     await send('frames:phase', 'installing')
-    await step(3, 'Instalando o PyTorch da sua placa', 0.4, '1,5 de 2,9 GB')
+    await step(4, 'Instalando o PyTorch da sua placa', 0.4, '1,5 de 2,9 GB')
     await app.waitFor('imagem parada', `!!document.querySelector('.install img.install-scene') && document.querySelector('.install-num')?.textContent === '${Math.floor(overall(3, 0.4) * 100)}%'`, 8)
     await sleep(900)
     await app.shot('instala-sem-webgl')
@@ -270,7 +270,7 @@ try {
     await app.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
     await reload()
     await send('frames:phase', 'installing')
-    await step(3, 'Instalando o PyTorch da sua placa', 0.6, '2,2 de 2,9 GB')
+    await step(4, 'Instalando o PyTorch da sua placa', 0.6, '2,2 de 2,9 GB')
     await sleep(1800)
     const shot = async () => (await app.cdp('Page.captureScreenshot', { format: 'png' })).data
     const [one, two] = [await shot(), (await sleep(900), await shot())]
