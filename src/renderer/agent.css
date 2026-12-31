@@ -1393,7 +1393,7 @@
   align-items: center;
   max-width: none;
 }
-.agent-get .set-get .btn {
+.agent-get .set-get .btn:not(.primary) {
   color: var(--text);
 }
 .agent-need {

@@ -75,13 +75,16 @@ type Props = {
   link: string
   onLinkRead: () => void
   onUse: (use: string) => void
+  /** Abrem o fluxo pronto que usa o modelo: no modo simples ou nos nós. */
+  onApp: (name: string) => void
+  onNodes: (name: string, title: string) => void
   onBoot: (info: BootInfo) => void
   /** Avisa qual arquivo saiu (se era o modelo em uso, a aba Imagem troca). */
   onRemoved: (file: ModelFileInfo) => void
 }
 
 /** Tudo o que está no disco, por categoria, com quem fez, selos, tamanho e se cabe na placa; usar, remover e o que dá para baixar. */
-export function Models({ boot, imageModels, videoStatus, current, link, onLinkRead, onUse, onBoot, onRemoved }: Props) {
+export function Models({ boot, imageModels, videoStatus, current, link, onLinkRead, onUse, onApp, onNodes, onBoot, onRemoved }: Props) {
   const [files, setFiles] = useState<ModelFileInfo[] | null>(null)
   const [error, setError] = useState('')
   const [confirm, setConfirm] = useState<string | null>(null)
@@ -205,6 +208,7 @@ export function Models({ boot, imageModels, videoStatus, current, link, onLinkRe
               <span className="model-file">{fileName(f.name)}</span>
               {!f.own && ` · ${tr('from another installation')}`}
             </small>
+            {MAIN_FOLDERS.includes(f.folder) && !f.use && !f.usedBy.length && <small className="model-why">{tr('No ready workflow uses it: add it by hand in the Workflow tab.')}</small>}
           </div>
         </div>
         <small className="model-used" title={f.usedBy.length ? tr('Used by: {0}', f.usedBy.join(', ')) : undefined}>
@@ -223,6 +227,10 @@ export function Models({ boot, imageModels, videoStatus, current, link, onLinkRe
           ) : f.use ? (
             <button className="btn small" onClick={() => onUse(f.use === 'ckpt' ? f.name : f.use!)}>
               {tr('Use')}
+            </button>
+          ) : f.open && !PART_FOLDERS.includes(f.folder) ? (
+            <button className="btn small" title={f.open.app ? f.open.title : (f.open.why ?? f.open.title)} onClick={() => (f.open!.app ? onApp(f.open!.name) : onNodes(f.open!.name, f.open!.title))}>
+              {f.open.app ? tr('Use') : tr('View nodes')}
             </button>
           ) : null}
           {f.own && (

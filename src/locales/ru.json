@@ -383,7 +383,6 @@
   "Node video": "Видео узла",
   "None": "Нет",
   "None available": "Нет доступных",
-  "None of the models on this computer can translate yet. Download Z-Image-Turbo or Krea-2 on the Models page: they bring one that can.": "Ни одна модель на этом компьютере пока не умеет переводить. Скачайте Z-Image-Turbo или Krea-2 на странице «Модели»: вместе с ними приходит та, что умеет.",
   "Not allowed by the author": "Автор не разрешает",
   "Not enough space to install": "Недостаточно места для установки",
   "Not installed": "Не установлено",
@@ -2697,5 +2696,27 @@
   "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "Включено: получатель копии сможет прочитать ваш запрос и открыть узлы. На том же диске, что и FramesUI, она не занимает лишнего места.",
   "An agent wants to use a photo or a video of a person": "Агент хочет использовать фото или видео человека",
   "Allow it only if everyone in it agreed. The agent cannot answer this for them.": "Разрешайте, только если все, кто там есть, согласились. Агент не может ответить за них.",
-  "Files it also sent that cannot be shown here: {0}": "Также отправлены файлы, которые нельзя показать здесь: {0}"
+  "Files it also sent that cannot be shown here: {0}": "Также отправлены файлы, которые нельзя показать здесь: {0}",
+  "Turn on translation": "Включить перевод",
+  "Download the translator ({0})": "Скачать переводчик ({0})",
+  "It comes with {0}.": "Идёт вместе с {0}.",
+  "No ready workflow uses it: add it by hand in the Workflow tab.": "Ни один готовый процесс его не использует: добавьте его вручную на вкладке «Процесс».",
+  "Redo shots {1}": {
+    "one": "Переделать план {1}",
+    "few": "Переделать планы {1}",
+    "many": "Переделать планы {1}",
+    "other": "Переделать планы {1}"
+  },
+  "Shots {1} were refused.": {
+    "one": "План {1} отклонён.",
+    "few": "Планы {1} отклонены.",
+    "many": "Планы {1} отклонены.",
+    "other": "Планы {1} отклонены."
+  },
+  "Shots {1} are out of date: something they use changed after they were made.": {
+    "one": "План {1} устарел: то, что в нём используется, изменилось позже.",
+    "few": "Планы {1} устарели: то, что в них используется, изменилось позже.",
+    "many": "Планы {1} устарели: то, что в них используется, изменилось позже.",
+    "other": "Планы {1} устарели: то, что в них используется, изменилось позже."
+  }
 }

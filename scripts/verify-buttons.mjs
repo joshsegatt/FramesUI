@@ -33,6 +33,11 @@ writeFileSync(path.join(data, 'films', 'parar.json'), JSON.stringify({
   id: 'parar', idea: 'x', format: '16:9', seconds: 6, seed: 7, at: Date.now(), sheets: {}, frames: [null, null], odd: [null, null], clips: [null, null],
   plan: { title: 'Filme parado', logline: 'Two shots.', genre: 'thriller', look: 'cinematic film', cast: ['Ana', 'Bia', 'Eva'].map((name, i) => ({ id: `c${i + 1}`, name, look: 'a woman' })), places: [{ id: 'p1', name: 'Cliff', look: 'a sea cliff' }], shots: [0, 1].map(() => ({ seconds: 3, size: 'wide', camera: 'static', place: 'p1', cast: ['c1'], action: 'Ana walks along the cliff', beat: 'Ana anda', after: 'cut' })) },
 }))
+const drawn = [0, 1, 2, 3, 4].map(i => `smoke_${i}.jpg`)
+writeFileSync(path.join(data, 'films', 'refazer.json'), JSON.stringify({
+  id: 'refazer', idea: 'x', format: '16:9', seconds: 9, seed: 7, at: Date.now(), sheets: { c1: drawn[0], p1: drawn[1] }, frames: drawn.slice(2), odd: [null, null, null], clips: [null, null, null], marks: { [drawn[2]]: 'no', [drawn[4]]: 'old' },
+  plan: { title: 'Filme a refazer', logline: 'Three shots.', genre: 'thriller', look: 'cinematic film', cast: [{ id: 'c1', name: 'Ana', look: 'a woman' }], places: [{ id: 'p1', name: 'Cliff', look: 'a sea cliff' }], shots: ['walks', 'runs', 'falls'].map(does => ({ seconds: 3, size: 'wide', camera: 'static', place: 'p1', cast: ['c1'], action: `Ana ${does}`, beat: does, after: 'cut' })) },
+}))
 writeFileSync(path.join(data, 'frames-agent.json'), JSON.stringify({ memory: [], chats: [{ id: 'a', title: 'Conversa', at: Date.now(), turns: [{ id: 'a-p', role: 'person', text: 'Conversa' }] }] }))
 const history = () => JSON.parse(readFileSync(path.join(data, 'frames-history.json'), 'utf8'))
 Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
@@ -303,6 +308,81 @@ try {
   const seen = await js(`(() => { const r = document.querySelector('.stage').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight / 2 })()`)
   await app.shot('298-recente-aberto')
   fail(seen, 'O resultado do recente abriu fora da vista.')
+
+  // 10. Sem modelo que traduz, cada lugar que o pede tem o botão que resolve: Ajustes, o Agente e o campo de texto; e baixado, funciona.
+  const nav = (/** @type {string} */ icon) => js(`document.querySelector('.side .nav-item:has([data-icon=${icon}])').click()`)
+  await host.js(`(() => {
+    const { ipcMain, BrowserWindow } = process.getBuiltinModule('module').createRequire(process.cwd() + '/x.js')('electron')
+    globalThis.asked = []
+    ipcMain.removeHandler('frames:download')
+    ipcMain.handle('frames:download', (_, name) => {
+      const send = v => BrowserWindow.getAllWindows().forEach(w => w.webContents.send('frames:download', { template: name, ...v }))
+      asked.push(name)
+      send({ file: 'm.safetensors', index: 1, count: 1, received: 1.2e9, total: 5.2e9, speed: 48e6 })
+      return new Promise(done => (globalThis.arrive = () => {
+        ipcMain.removeHandler('frames:translator')
+        ipcMain.handle('frames:translator', () => ({ on: false, enhance: false, ready: true, writes: true, best: false, sees: true }))
+        send({ done: true })
+        done()
+      }))
+    })
+  })()`)
+  await nav('settings')
+  await sleep(500)
+  fail((await js(`document.querySelectorAll('.settings [data-missing] .set-get .btn').length`)) === 2, 'Sem modelo, Traduzir e Melhorar o prompt tinham de oferecer o download no lugar da chave.')
+  await nav('agent')
+  await waitFor('Baixar em destaque no Agente', `!!document.querySelector('.agent-need .btn.primary')`, 10)
+  await nav('home')
+  const offer = `[...document.querySelectorAll('.composer-row .link')].find(b => /tradu/.test(b.innerText))`
+  await waitFor('o tradutor no campo de texto', `/tradutor.*GB/.test(${offer}?.innerText ?? '')`, 10)
+  await scan('campo com o tradutor')
+  await size(960, 640)
+  await scan('campo com o tradutor na janela mínima')
+  await size(1440, 900)
+  await app.shot('298-tradutor')
+  await js(`${offer}.click()`)
+  await waitFor('o tradutor baixando', `/23%/.test(document.querySelector('.composer-row .set-get small')?.innerText ?? '') && !${offer}`, 10)
+  fail((await host.js('asked.join()')) === 'text:qwen3vl-4b', `Baixou outra coisa: ${await host.js('asked.join()')}`)
+  await scan('campo com o tradutor baixando')
+  await app.shot('298-tradutor-baixando')
+  await host.js('arrive()')
+  await waitFor('ligar a tradução', `${offer}?.innerText === 'Ligar a tradução'`, 15)
+  await js(`${offer}.click()`)
+  await waitFor('campo em português', `!${offer} && !/English/.test(document.querySelector('.composer textarea').placeholder)`, 5)
+  await nav('settings')
+  await sleep(400)
+  fail(!(await js(`document.querySelectorAll('.settings [data-missing]').length`)), 'Com o modelo no PC, as chaves tinham de voltar.')
+  // Ao abrir, a resposta do motor demora: até ela chegar, nada é oferecido a quem talvez já tenha o modelo.
+  await host.js(`(() => {
+    const { ipcMain } = process.getBuiltinModule('module').createRequire(process.cwd() + '/x.js')('electron')
+    ipcMain.removeHandler('frames:translator')
+    ipcMain.handle('frames:translator', () => new Promise(done => (globalThis.answer = () => done({ on: true, enhance: false, ready: false, writes: false, best: false, sees: false }))))
+  })()`)
+  await js('location.reload()')
+  await sleep(1500)
+  await waitFor('app de volta', `!!document.querySelector('.foot .ready')`, 60)
+  for (let i = 0; i < 100 && !(await host.js(`typeof answer === 'function'`)); i++) await sleep(100)
+  fail(!(await js(`!!${offer}`)), 'Ofereceu o tradutor antes de saber se já há um.')
+  await host.js('answer()')
+  await waitFor('o tradutor, depois da resposta', `!!${offer}`, 10)
+
+  // 11. Modelo que não é da aba Imagem abre o fluxo que o usa, no modo simples ou nos nós; e a mesa diz que plano refaz, e por quê.
+  const useOf = (/** @type {string} */ file) => `[...document.querySelectorAll('.model-row')].find(r => r.querySelector('.model-file')?.textContent.startsWith('${file}'))?.querySelector('.model-actions > .btn')`
+  for (const [file, view] of [['wan_animate_2', 'video'], ['RealESRGAN_x4plus', 'flow']]) {
+    await nav('models')
+    await waitFor(`o botão de ${file}`, `!!${useOf(file)}`, 15)
+    await js(`${useOf(file)}.click()`)
+    await waitFor(`${file} aberto`, `document.querySelector('.app').dataset.view === '${view}'`, 15)
+  }
+  await js(`document.querySelector('.top [role=tab]:nth-of-type(4)').click()`)
+  await sleep(500)
+  await js(`document.querySelector('.studio-back')?.click()`)
+  await waitFor('projetos', `!!document.querySelector('.studio-project')`, 10)
+  await js(`[...document.querySelectorAll('.studio-project')].find(b => b.textContent.includes('Filme a refazer')).click()`)
+  await waitFor('os planos no botão', `document.querySelector('.desk-next')?.innerText.trim() === 'Refazer os planos 1 e 3'`, 10)
+  const why = await js(`document.querySelector('.desk-why')?.innerText ?? ''`)
+  fail(/plano 1 foi recusado/.test(why) && /plano 3 está desatualizado/.test(why), `A mesa não diz por que refaz: ${why}`)
+  await app.shot('298-refazer')
 
   console.log('verify:buttons: ok')
 } catch (err) {

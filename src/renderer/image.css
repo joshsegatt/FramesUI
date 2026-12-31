@@ -177,6 +177,34 @@ label.model-card:hover {
   font-size: 13px;
   color: var(--text-2);
 }
+/* O que falta nas chaves de cima, com o botão que baixa. */
+.panel-get {
+  display: grid;
+  gap: 10px;
+}
+.panel-get small {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.panel-get .set-get {
+  justify-items: start;
+  max-width: none;
+}
+.panel-get .set-get .btn {
+  justify-self: start;
+}
+.panel-get .set-get small {
+  text-align: left;
+}
+.composer-row .set-get {
+  display: flex;
+  align-items: center;
+  max-width: none;
+}
+.agent-foot .agent-need {
+  width: 100%;
+  margin: 0 0 12px;
+}
 .switch .track {
   width: 44px;
   height: 26px;

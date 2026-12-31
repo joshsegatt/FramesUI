@@ -383,7 +383,6 @@
   "Node video": "Vídeo do nó",
   "None": "Nenhum",
   "None available": "Nenhum disponível",
-  "None of the models on this computer can translate yet. Download Z-Image-Turbo or Krea-2 on the Models page: they bring one that can.": "Nenhum modelo deste computador sabe traduzir ainda. Baixe o Z-Image-Turbo ou o Krea-2 na página Modelos: eles trazem um que sabe.",
   "Not allowed by the author": "O autor não permite",
   "Not enough space to install": "Falta espaço para instalar",
   "Not installed": "Não instalada",
@@ -2599,5 +2598,21 @@
   "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "Ligado: quem receber uma cópia pode ler seu pedido e abrir os nós. No mesmo disco do FramesUI, ela não ocupa espaço a mais.",
   "An agent wants to use a photo or a video of a person": "Um agente quer usar a foto ou o vídeo de uma pessoa",
   "Allow it only if everyone in it agreed. The agent cannot answer this for them.": "Permita só se todos que aparecem autorizaram. O agente não pode responder isso por eles.",
-  "Files it also sent that cannot be shown here: {0}": "Arquivos que ele também mandou e não dá para mostrar aqui: {0}"
+  "Files it also sent that cannot be shown here: {0}": "Arquivos que ele também mandou e não dá para mostrar aqui: {0}",
+  "Turn on translation": "Ligar a tradução",
+  "Download the translator ({0})": "Baixar o tradutor ({0})",
+  "It comes with {0}.": "Vem junto com o {0}.",
+  "No ready workflow uses it: add it by hand in the Workflow tab.": "Nenhum fluxo pronto usa este modelo: coloque à mão na aba Fluxo.",
+  "Redo shots {1}": {
+    "one": "Refazer o plano {1}",
+    "other": "Refazer os planos {1}"
+  },
+  "Shots {1} were refused.": {
+    "one": "O plano {1} foi recusado.",
+    "other": "Os planos {1} foram recusados."
+  },
+  "Shots {1} are out of date: something they use changed after they were made.": {
+    "one": "O plano {1} está desatualizado: algo que ele usa mudou depois.",
+    "other": "Os planos {1} estão desatualizados: algo que eles usam mudou depois."
+  }
 }

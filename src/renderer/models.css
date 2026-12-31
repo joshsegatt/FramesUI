@@ -153,6 +153,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.model-info .model-why {
+  white-space: normal;
+}
 
 /* Colunas Usado por, Tamanho e Placa. */
 .model-used {

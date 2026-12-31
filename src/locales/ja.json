@@ -383,7 +383,6 @@
   "Node video": "ノードの動画",
   "None": "なし",
   "None available": "選択肢なし",
-  "None of the models on this computer can translate yet. Download Z-Image-Turbo or Krea-2 on the Models page: they bring one that can.": "この PC には翻訳できるモデルがまだありません。「モデル」ページで Z-Image-Turbo か Krea-2 をダウンロードすると、翻訳できるモデルも入ります。",
   "Not allowed by the author": "作者が許可していません",
   "Not enough space to install": "インストールに必要な空き容量がありません",
   "Not installed": "未インストール",
@@ -2550,5 +2549,18 @@
   "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "オン: コピーを受け取った人はプロンプトを読み、ノードを開けます。FramesUI と同じディスクなら、容量は増えません。",
   "An agent wants to use a photo or a video of a person": "エージェントが人物の写真または動画を使おうとしています",
   "Allow it only if everyone in it agreed. The agent cannot answer this for them.": "写っている全員が同意している場合だけ許可してください。エージェントが代わりに答えることはできません。",
-  "Files it also sent that cannot be shown here: {0}": "ここに表示できない、ほかに送られたファイル: {0}"
+  "Files it also sent that cannot be shown here: {0}": "ここに表示できない、ほかに送られたファイル: {0}",
+  "Turn on translation": "翻訳をオンにする",
+  "Download the translator ({0})": "翻訳モデルをダウンロード（{0}）",
+  "It comes with {0}.": "{0} に付属しています。",
+  "No ready workflow uses it: add it by hand in the Workflow tab.": "使っているワークフローはありません。ワークフロータブで手動で追加してください。",
+  "Redo shots {1}": {
+    "other": "ショット {1} を作り直す"
+  },
+  "Shots {1} were refused.": {
+    "other": "ショット {1} は却下されました。"
+  },
+  "Shots {1} are out of date: something they use changed after they were made.": {
+    "other": "ショット {1} は古くなっています。作ったあとに、使っているものが変わりました。"
+  }
 }
