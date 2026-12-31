@@ -21,7 +21,7 @@ cp "$here/config.toml" "$VIBE_HOME/"
 
 # O erro do serviço vem no stderr com a resposta dele, e o registro daqui é público: só o código de saída aparece.
 code=0
-"$work/venv/bin/vibe" --prompt-file "$work/diff" --system-prompt-file "$here/prompt.md" --enabled-tools read_file \
+"$work/venv/bin/vibe" --prompt-file "$work/diff" --system-prompt-file "$here/prompt.md" --enabled-tools read_file --approval-policy ask \
   --max-turns 40 --max-price 1 --time-limit 600 --output text > "$work/answer" 2> /dev/null || code=$?
 echo "vibe: exit $code"
 
