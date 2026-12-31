@@ -464,6 +464,7 @@
   inset: auto 0 0;
   padding: 96px 18px 18px;
   background: linear-gradient(transparent, rgb(6 5 5 / 0.55) 45%, rgb(6 5 5 / 0.88));
+  color: var(--text);
   font-family: 'Anton', var(--font);
   font-size: clamp(19px, 1.8vw, 27px);
   line-height: 1.08;

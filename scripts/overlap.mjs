@@ -149,6 +149,31 @@ function scan() {
 /** O texto da função, para mandar à página. */
 export const SCAN = `(${scan.toString()})()`
 
+/** O miúdo: letra com menos de 12 px, o que se clica com menos de 24 px de altura e texto cortado com reticências sem a dica que o mostra
+ * inteiro. Também roda dentro da página, no que está à vista. @returns {string[]} */
+function fine() {
+  /** @type {string[]} */
+  const out = []
+  const name = (/** @type {Element} */ e) => `${e.tagName.toLowerCase()}${typeof e.className === 'string' && e.className ? `.${e.className.trim().split(/\s+/).slice(0, 2).join('.')}` : ''}`
+  const see = (/** @type {Element} */ e) => {
+    const r = e.getBoundingClientRect()
+    return r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < innerHeight && !e.closest('.sr-only, svg, [inert], .react-flow') && e.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+  }
+  const text = (/** @type {Element} */ e) => (/** @type {HTMLElement} */ (e).innerText || e.getAttribute('aria-label') || '').trim().slice(0, 40)
+  for (const e of document.querySelectorAll('body *')) {
+    if (!see(e)) continue
+    const s = getComputedStyle(e)
+    if (Number.parseFloat(s.fontSize) < 12 && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent?.trim())) out.push(`letra de ${Number.parseFloat(s.fontSize)}px: "${text(e)}" (${name(e)})`)
+    // Um link no meio de uma frase tem a altura da linha; a caixinha de marcar tem o rótulo inteiro como alvo.
+    const target = e.matches('button, summary, select, input[type=range], [role=button]') && s.display !== 'inline'
+    if (target && Math.round(e.getBoundingClientRect().height) < 24) out.push(`alvo de ${Math.round(e.getBoundingClientRect().height)}px: "${text(e)}" (${name(e)})`)
+    const cut = s.overflowX === 'hidden' && ((s.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1) || (s.webkitLineClamp !== 'none' && e.scrollHeight > e.clientHeight + 2))
+    if (cut && !e.matches('input, select') && !e.closest('[title]:not([title=""])') && !e.querySelector('[title]')) out.push(`cortado sem dica: "${text(e)}" (${name(e)})`)
+  }
+  return [...new Set(out)]
+}
+export const FINE = `(${fine.toString()})()`
+
 /** Espera o que abre ou fecha acabar (até 5 s: numa máquina lenta 1 não bastava): no meio do caminho, uma gaveta pela metade parece texto cortado. */
 export const SETTLE = `Promise.race([Promise.allSettled(document.getAnimations().filter(a => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity).map(a => a.finished)), new Promise(ok => setTimeout(ok, 5000))]).then(() => true)`
 

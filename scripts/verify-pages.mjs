@@ -4,7 +4,7 @@
 // No Estúdio, também a revisão dos planos de um filme pronto: aprovar, recusar, comparar duas versões e como foi feito.
 // E o filme pronto: os três desenhos da legenda, o .srt e a capa gravados na pasta de resultados.
 // No Estúdio, também as histórias prontas do Drama curto: escolher, a duração acompanhar, e perguntar antes de trocar o texto da pessoa.
-// Com --fake, também o alinhamento: a margem esquerda, o botão que cria, as abas do Fluxo, os começos do Agente e o nome da placa.
+// Com --fake, também o miúdo (letra, alvo e nome cortado sem dica), os Ajustes finos pelo teclado e o alinhamento: a margem esquerda, o botão que cria, as abas do Fluxo, os começos do Agente e o nome da placa.
 // --fake (npm run verify:smoke): sem placa, motor nem modelo, com o motor de mentira (fake-home.mjs), em menos tamanhos e idiomas, e gera uma
 // imagem do pedido ao Histórico. É a que roda no GitHub em todo PR.
 // Uso: npm run verify:pages [-- --only templates,models]
@@ -14,7 +14,7 @@ import { enginePaths, engineKind, framesHome } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
 import { launch, sleep, tune } from './cdp.mjs'
 import { fakeHome } from './fake-home.mjs'
-import { PLANT, PLANTED, SCAN, SETTLE, UNPLANT } from './overlap.mjs'
+import { FINE, PLANT, PLANTED, SCAN, SETTLE, UNPLANT } from './overlap.mjs'
 
 const FAKE = process.argv.includes('--fake')
 /** A pasta à parte com o motor de reserva e os modelos deste PC, e o começo do Histórico dele. */
@@ -150,6 +150,12 @@ try {
   await js(UNPLANT)
   const blind = PLANTED.filter(r => !planted.some((/** @type {string} */ x) => r.test(x)))
   if (blind.length) throw new Error(`O detector não viu ${blind.join(', ')}`)
+  if (FAKE) {
+    await js(`document.body.insertAdjacentHTML('beforeend', '<div id="plantado" style="position:fixed;left:200px;top:200px;z-index:9;font-size:16px"><p style="font-size:11px">miudo</p><button style="height:18px">baixo</button><p style="width:40px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">comprido demais</p></div>')`)
+    const seen = await js(FINE)
+    await js(UNPLANT)
+    if (![/letra de 11px: "miudo/, /alvo de 18px: "baixo/, /sem dica: "comprido/].every(r => seen.some((/** @type {string} */ x) => r.test(x)))) throw new Error(`O detector do miúdo não viu o plantado: ${seen}`)
+  }
   /** Tudo que se bate, da página inteira: ela é olhada de tela em tela. */
   const clash = async (/** @type {string} */ where, /** @type {string} */ name) => {
     // Notebook com nome de placa comprido (o defeito que chegou por foto em 2026-12-25).
@@ -163,7 +169,7 @@ try {
       await js(`document.querySelector('main.work').scrollTop = ${y}`)
       if (y) await sleep(120)
       await js(SETTLE)
-      for (const x of await js(SCAN)) bad.push(`${where}, ${name}: ${x}`)
+      for (const x of [...(await js(SCAN)), ...(FAKE ? await js(FINE) : [])]) bad.push(`${where}, ${name}: ${x}`)
     }
     await js(`document.querySelector('main.work').scrollTop = 0`)
   }
@@ -218,6 +224,11 @@ try {
     await waitFor('recusado', `!!document.querySelector('.desk-slot:nth-child(1) .desk-mark[data-mark=no]')`, 5)
     const doc = await saved()
     here(doc.marks[doc.clips[0]] === 'no' && doc.clips.every(Boolean) && doc.frames.every(Boolean), 'recusar deveria marcar no disco sem tirar nada')
+    if (FAKE) {
+      for (const x of await js(FINE)) bad.push(`${lang}, revisão: ${x}`)
+      const tops = await js(`[...document.querySelectorAll('.desk-card')].map(c => Math.round(c.getBoundingClientRect().top))`)
+      here(new Set(tops).size === 1, `os cartões dos planos começam em alturas diferentes: ${tops}`)
+    }
     await click('.desk-made summary')
     await sleep(200)
     here(await js(`document.querySelectorAll('.desk-made[open] dd').length >= 4`), 'como foi feito está vazio')
@@ -405,6 +416,29 @@ try {
     await sleep(1500)
     await waitFor('app de volta', '!!document.querySelector(".foot .ready")', 60)
   }
+  /** Os Ajustes finos pelo teclado, o anel do campo de texto e os nomes das colunas de Modelos com a página rolada. */
+  const keys = async () => {
+    const here = (/** @type {unknown} */ ok, /** @type {string} */ text) => ok || bad.push(`teclado: ${text}`)
+    const press = async (/** @type {string} */ key) => {
+      for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: key === 'Enter' ? 13 : 27, ...(type === 'keyDown' && key === 'Enter' ? { text: '\r' } : {}) })
+      await sleep(400)
+    }
+    await open('.nav-item:has([data-icon=home])')
+    const button = '.composer-row [aria-expanded]:not([popovertarget])'
+    await js(`document.querySelector('${button}').focus()`)
+    await press('Enter')
+    here(await js(`!!document.activeElement.closest('.panel')`), 'abrir os Ajustes finos não leva o foco para dentro deles')
+    await js(`document.querySelector('.panel input[type=range]').focus()`)
+    await press('Escape')
+    here(await js(`document.activeElement === document.querySelector('${button}') && document.activeElement.getAttribute('aria-expanded') === 'false'`), 'fechar os Ajustes finos perde o foco')
+    await js(`document.querySelector('.composer textarea').focus()`)
+    here(await js(`getComputedStyle(document.querySelector('.composer')).outlineStyle === 'solid'`), 'o campo de texto não mostra o foco')
+    await open('.nav-item:has([data-icon=models])')
+    await down()
+    await sleep(300)
+    const [head, bar] = await js(`[document.querySelector('.models-head'), document.querySelector('.top')].map(e => { const r = e.getBoundingClientRect(); return [r.top, r.bottom] })`)
+    here(head[0] >= bar[1] - 8 && head[0] < bar[1] + 24, `os nomes das colunas de Modelos ficaram em ${Math.round(head[0])}px`)
+  }
   for (const [w, h] of SIZES) {
     await size(w, h)
     await sleep(400)
@@ -428,6 +462,7 @@ try {
     }
   }
   if (FAKE) {
+    await keys()
     await grid()
     await size(1120, 700)
     // O campo Evitar só aparece no modelo que o segue: o Z-Image Turbo (CFG 1) o ignora, o checkpoint não.

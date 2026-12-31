@@ -205,7 +205,7 @@ export function Models({ boot, imageModels, videoStatus, current, link, onLinkRe
                   {' · '}
                 </>
               )}
-              <span className="model-file">{fileName(f.name)}</span>
+              <span className="model-file" title={fileName(f.name)}>{fileName(f.name)}</span>
               {!f.own && ` · ${tr('from another installation')}`}
             </small>
             {MAIN_FOLDERS.includes(f.folder) && !f.use && !f.usedBy.length && <small className="model-why">{tr('No ready workflow uses it: add it by hand in the Workflow tab.')}</small>}

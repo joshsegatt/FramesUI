@@ -99,7 +99,7 @@ try {
   await mapDone('edges')
   await tune(js)
   const want = controlSize(man.width, man.height)
-  fail(await js(`document.querySelector('[data-guide]').innerText.replaceAll('.', '').includes('${want.width} × ${want.height}')`), 'O tamanho da imagem não aparece na guia.')
+  fail(await js(`document.querySelector('[data-guide]').innerText.replaceAll('.', '').includes('${want.width}×${want.height}')`), 'O tamanho da imagem não aparece na guia.')
   fail(await js(`[...document.querySelectorAll('fieldset')].find(f => f.querySelector('.formats'))?.hidden`), 'A proporção deveria sair com a guia ligada.')
   const ask = 'an oil painting of a medieval knight in shining armor sitting at a table in a castle'
   await set('.composer textarea', 'HTMLTextAreaElement', ask, 'input')

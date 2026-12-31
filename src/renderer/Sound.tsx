@@ -9,7 +9,7 @@ import { Consent } from './Consent'
 import { FileButton } from './FileButton'
 import { src } from './Gallery'
 import { newRun, runShare, runState, type Run } from './queue'
-import { size } from './fit'
+import { secs, size } from './fit'
 import { Hero, Reel } from './Stage'
 import { useLoops } from './StudioKit'
 import clip from './assets/studio/card-clip.mp4'
@@ -424,7 +424,7 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
                       <label className="sound-range">
                         <span>{tr('Length')}</span>
                         <input type="range" min={1} max={longest} step={0.5} value={length} onChange={e => set({ length: Number(e.target.value) })} data-length />
-                        <b>{tr('{0}s', num(length))}</b>
+                        <b>{secs(length)}</b>
                       </label>
                     )}
                   </>
@@ -480,13 +480,16 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
                       </button>
                     ))}
                   </div>
-                  <div className="tabs slide" role="group" aria-label={tr('Quality')} style={{ '--i': w.quality === 'full' ? 1 : 0, '--n': 2 } as CSSProperties}>
-                    <button aria-pressed={w.quality === 'draft'} onClick={() => set({ quality: 'draft' })} data-quality="draft">
-                      {tr('Draft')}
-                    </button>
-                    <button aria-pressed={w.quality === 'full'} onClick={() => set({ quality: 'full' })} data-quality="full">
-                      {tr('Full')}
-                    </button>
+                  <div className="studio-named">
+                    <span className="studio-label" aria-hidden="true">{tr('Quality')}</span>
+                    <div className="tabs slide" role="group" aria-label={tr('Quality')} style={{ '--i': w.quality === 'full' ? 1 : 0, '--n': 2 } as CSSProperties}>
+                      <button aria-pressed={w.quality === 'draft'} onClick={() => set({ quality: 'draft' })} data-quality="draft">
+                        {tr('Draft')}
+                      </button>
+                      <button aria-pressed={w.quality === 'full'} onClick={() => set({ quality: 'full' })} data-quality="full">
+                        {tr('Standard')}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </>

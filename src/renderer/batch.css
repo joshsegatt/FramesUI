@@ -148,6 +148,7 @@
 }
 .batch-failed summary {
   display: flex;
+  min-height: 24px;
   align-items: center;
   gap: 8px;
   width: fit-content;

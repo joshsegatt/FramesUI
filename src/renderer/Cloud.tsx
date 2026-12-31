@@ -7,6 +7,7 @@ import { costOf } from '../engine/cloudprice.mjs'
 import { msg, num, tr } from '../i18n.mjs'
 import { Consent } from './Consent'
 import { FileButton } from './FileButton'
+import { secs } from './fit'
 import { src } from './Gallery'
 import { clean, firstFrame, usd } from './cloudkit'
 import { CloudSpending } from './CloudSpending'
@@ -413,7 +414,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
               {!!model?.ratios.length && <Pick label={tr('Format')} value={ratio} options={model.ratios} onChange={v => set({ ratio: v })} />}
               {!!model?.sizes.length && <Pick label={tr('Resolution')} value={size} options={model.sizes} onChange={v => set({ size: v })} />}
               {!!model?.qualities.length && <Pick label={tr('Quality')} value={quality} options={['', ...model.qualities]} text={v => (v ? tr(QUALITY[v] ?? v) : tr('Automatic'))} onChange={v => set({ quality: v })} />}
-              {!!model?.durations.length && <Pick label={tr('Duration')} value={String(seconds)} options={model.durations.map(String)} text={v => tr('{0}s', num(Number(v)))} onChange={v => set({ seconds: Number(v) })} />}
+              {!!model?.durations.length && <Pick label={tr('Duration')} value={String(seconds)} options={model.durations.map(String)} text={v => secs(Number(v))} onChange={v => set({ seconds: Number(v) })} />}
               {(model?.count ?? 1) > 1 && <Pick label={tr('Images')} value={String(count)} options={['1', '2', '3', '4'].slice(0, model!.count)} onChange={v => set({ count: Number(v) })} />}
                 <p className="cloud-price" data-cloud-price>
                 {!known ? tr('Reading the price…') : price.failed ? tr('The price could not be read now. What it cost shows with the result.') : cost !== null ? (w.kind === 'image' && !price.price?.about ? tr('Up to {0}', usd(cost)) : tr('About {0}', usd(cost))) : lastCost ? tr('Charged by use. Your last one with it cost {0}.', usd(lastCost)) : tr('Charged by use: the exact price shows with the result.')}

@@ -1762,7 +1762,7 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
       })
       // Só imagem vira miniatura (prévias chegam como data:image; áudio, 3D e vídeo ficam sem).
       const thumb = res.results.find(r => /^data:image\/|\.(png|jpe?g|webp|gif)$/i.test(r.src))?.src
-      finish({ state: 'done', thumb, text: [tr('Done in {0}s', res.seconds), res.saved.length && tr('{0} in the history', res.saved.length)].filter(Boolean).join(' · ') })
+      finish({ state: 'done', thumb, text: [tr('Done in {0} s', res.seconds), res.saved.length && tr('{0} in the history', res.saved.length)].filter(Boolean).join(' · ') })
       if (res.saved.length) onSaved(res.saved)
     } catch (err) {
       finish({ state: 'error', text: message(err) })
@@ -2143,9 +2143,9 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
             {note.text}
           </p>
         )}
-        <p className="flow-hint">
+        {!nodes.length && <p className="flow-hint">
           {tr('Drop or paste a file to open or add it · "/" adds a node · Shift + drag selects · Ctrl+G groups · Ctrl+B skips · Ctrl+M mutes · Right-click opens the menu')}
-        </p>
+        </p>}
         {dragging && (
           <div className="flow-drop" aria-hidden="true">
             {tr('Drop to open or add')}

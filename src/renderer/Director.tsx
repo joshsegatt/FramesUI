@@ -52,8 +52,9 @@ import { shows } from '../engine/things.mjs'
 import { filmRunner, filmStep, heardShots, mk, newSeed, patch, setAt, setWork, shelf, stopFilm, subscribe, watchOrders, workNow, type Waits } from './film'
 import { OwnMedia } from './OwnMedia'
 import { PersonPhoto } from './PersonPhoto'
-import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, secs, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
+import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { getLang, msg, num, tr, trn } from '../i18n.mjs'
+import { secs } from './fit'
 import type { Camera, FilmSet, Tempo, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmShot, FilmSong, ShotSize, Trait } from './frames.d.ts'
 import { confirmDelete } from './Confirm'
 import { HowMade, putTake, Review } from './StudioCompare'
@@ -445,12 +446,15 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           ))}
         </div>
         {kind !== 'drama' && (
-          <div className="tabs slide" role="group" aria-label={tr('Pace')} title={tr('How fast the film cuts from one shot to the next')} style={{ '--i': TEMPO_KEYS.indexOf(tempo), '--n': TEMPO_KEYS.length } as CSSProperties} data-tempo>
-            {TEMPO_KEYS.map(t => (
-              <button key={t} aria-pressed={tempo === t} onClick={() => setTempo(t)}>
-                {tr(TEMPO_NAMES[t])}
-              </button>
-            ))}
+          <div className="studio-named">
+            <span className="studio-label" aria-hidden="true">{tr('Pace')}</span>
+            <div className="tabs slide" role="group" aria-label={tr('Pace')} title={tr('How fast the film cuts from one shot to the next')} style={{ '--i': TEMPO_KEYS.indexOf(tempo), '--n': TEMPO_KEYS.length } as CSSProperties} data-tempo>
+              {TEMPO_KEYS.map(t => (
+                <button key={t} aria-pressed={tempo === t} onClick={() => setTempo(t)}>
+                  {tr(TEMPO_NAMES[t])}
+                </button>
+              ))}
+            </div>
           </div>
         )}
         {elements.length > 0 && <small className="studio-hint">{tr('Type @ to bring in your saved characters and places.')}</small>}
@@ -583,6 +587,13 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const orders = doc.orders ?? []
   const busy = filming || orders.some(o => !!o)
   const { step, cast: castReady, film: filmDone } = filmStep(doc, has)
+  // Com o filme pronto é o próximo passo, e vem no alto; antes disso, no fim do painel.
+  const episodeButton = kind === 'drama' && (
+    <button className="btn" onClick={() => goOn(doc)} disabled={busy} data-next-episode title={tr('The same characters, places and look, in a new script that starts where this one ends')}>
+      <BookOpenTextIcon size={16} />
+      {tr('Next episode')}
+    </button>
+  )
   const total = plan.shots.reduce((s, x) => s + x.seconds, 0)
   // O clipe não passa do fim da música.
   const roof = kind === 'clip' && doc.song?.length ? Math.min(filmRoof(kind), Math.floor(doc.song.length - doc.song.start)) : filmRoof(kind)
@@ -675,8 +686,9 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
 
       <div className="desk" ref={loops}>
         <div className="desk-main">
-          {/* O escolhido, grande: o filme pronto, um plano ou a folha de um personagem. As escolhas dele ficam no painel. */}
-          <div className="desk-stage">
+          {/* O escolhido, grande: o filme pronto, um plano ou a folha de um personagem. As escolhas dele ficam no painel. Sem filme ainda, nada:
+              o storyboard sobe para o lugar dele. */}
+          {(shot || member || filmDone) && <div className="desk-stage">
             {shot ? (
               src(doc.clips[shot.i]) ? (
                 <ShotTrim
@@ -698,11 +710,11 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 {src(doc.sheets[member.id]) ? <img src={src(doc.sheets[member.id])!} alt={member.name} /> : <span className="desk-empty">{doing(member.id) ? tr('Making…') : tr('No picture yet')}</span>}
               </div>
             ) : (
-              <div className="desk-preview" data-empty={!filmDone || undefined}>
-                {filmDone ? <video src={src(doc.film)!} controls playsInline className="director-film" aria-label={plan.title} /> : <span className="desk-empty">{step === 3 ? tr('All shots are filmed: assemble the film.') : tr('The film appears here when the shots are assembled.')}</span>}
+              <div className="desk-preview">
+                <video src={src(doc.film)!} controls playsInline className="director-film" aria-label={plan.title} />
               </div>
             )}
-          </div>
+          </div>}
 
           <div className="desk-time" aria-label={tr('Timeline')}>
             <ol>
@@ -723,7 +735,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
             </ol>
             <button className="desk-total" aria-pressed={pick.kind === 'film'} onClick={() => setPick({ kind: 'film' })} title={tr('The film')}>
               <FilmSlateIcon size={15} />
-              {trn(plan.shots.length, '{0} shot', '{0} shots')} · {secs(filmLength(doc))}
+              {tr('The film')} · {secs(filmLength(doc))}
             </button>
           </div>
 
@@ -803,7 +815,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                 )
               })}
             </ol>
-            <p className="desk-hint">{tr('Drag a shot to change the order. The line between two shots cuts or continues.')}</p>
+            <p className="desk-hint">{tr('Drag a shot to change the order. Click the line between two shots to choose a cut or a continuation.')}</p>
           </div>
         </div>
 
@@ -845,7 +857,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   </button>
                 </div>
               )}
-              {shot.s.beat && <p className="desk-panel-beat">{shot.s.beat}</p>}
+              {shot.s.beat && shot.s.beat !== shot.s.action && <p className="desk-panel-beat">{shot.s.beat}</p>}
               <Review key={shot.i} doc={doc} i={shot.i} history={history} src={src} change={change} busy={busy} />
               {doc.odd[shot.i] && (
                 <p className="director-odd">
@@ -1134,12 +1146,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   {tr('Watch the premiere')}
                 </button>
               )}
-              {kind === 'drama' && (
-                <button className="btn" onClick={() => goOn(doc)} disabled={busy} data-next-episode title={tr('The same characters, places and look, in a new script that starts where this one ends')}>
-                  <BookOpenTextIcon size={16} />
-                  {tr('Next episode')}
-                </button>
-              )}
+              {filmDone && episodeButton}
               {filmDone && <FilmFiles key={doc.id} doc={doc} entry={history.find(e => e.file === doc.film)} src={src} onError={setError} onOpen={onOpen} />}
               <Chip
                 thumb={<Thumb src={lookOf(plan.look) ? lookArt(lookOf(plan.look)!) : undefined} />}
@@ -1234,6 +1241,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
                   </>
                 )}
               </dl>
+              {!filmDone && episodeButton}
               <p className="desk-panel-beat">{tr('Pick a shot or a character to change it.')}</p>
             </>
           )}

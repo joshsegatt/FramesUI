@@ -352,7 +352,7 @@ export function App() {
   const panelBeside = showPanel && !narrow && !idle
   useEffect(() => {
     if (!idle) return setTuning(false)
-    const close = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && !document.querySelector(':popover-open, dialog[open]') && setTuning(false)
+    const close = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && !document.querySelector(':popover-open, dialog[open]') && closeTuning()
     addEventListener('keydown', close)
     return () => removeEventListener('keydown', close)
   }, [idle])
@@ -531,6 +531,16 @@ export function App() {
   }, [entering])
   const [scene, setScene] = useState(0)
   const [tuning, setTuning] = useState(false)
+  // A folha mora no fim da página: quem a abre pelo teclado cai dentro dela, e fechar devolve o foco ao botão. Escrevendo, o foco fica no campo.
+  const tuneButton = useRef<HTMLButtonElement>(null)
+  const tuneClose = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (tuning && document.activeElement?.closest('.composer-row, .composer .btn.primary')) tuneClose.current?.focus()
+  }, [tuning])
+  const closeTuning = () => {
+    if (document.activeElement?.closest('.panel')) tuneButton.current?.focus()
+    setTuning(false)
+  }
   const [rolled, setRolled] = useState(false)
   useFromTop(view)
   const go = (next: View, moved = next !== view) => {
@@ -1624,7 +1634,7 @@ export function App() {
           <h2 className="panel-title">
             {tr('Fine settings')}
             {idle ? (
-              <button className="icon-btn" onClick={() => setTuning(false)} aria-label={tr('Close')} title={tr('Close')}>
+              <button ref={tuneClose} className="icon-btn" onClick={closeTuning} aria-label={tr('Close')} title={tr('Close')}>
                 <Icon>{icons.remove}</Icon>
               </button>
             ) : (
@@ -1638,7 +1648,7 @@ export function App() {
             {isVideo ? tr('For the next video.') : tr('For the next image.')}{' '}
             {!current.tool && current.params && (
               <button className="link" onClick={() => useSettings(current)}>
-                {tr('Use the ones from this result')}
+                {tr('Use the settings from this result')}
               </button>
             )}
           </p>
@@ -1769,8 +1779,8 @@ export function App() {
             <label className="field">
               <span>{tr('Resolution')}</span>
               <select value={quality} onChange={e => setQuality(e.target.value as typeof quality)}>
-                <option value="full">{tr('{0} × {1} px · Standard', ...sizeAt(false).map(n => num(n)))}</option>
-                <option value="draft">{tr('{0} × {1} px · Draft', ...sizeAt(true).map(n => num(n)))}</option>
+                <option value="full">{tr('{0}×{1} px · Standard', ...sizeAt(false))}</option>
+                <option value="draft">{tr('{0}×{1} px · Draft', ...sizeAt(true))}</option>
               </select>
               {quality === 'draft' && <small>{tr('Draft uses about half the pixels: faster, and it fits smaller cards.')}</small>}
               {quality === 'full' && !!boot && boot.vramGb > 0 && boot.vramGb <= 6 && (
@@ -2718,7 +2728,7 @@ export function App() {
                         <Icon size={13} weight="bold">{icons.remove}</Icon>
                       </button>
                     )}
-                    <button className="btn small" aria-expanded={tuning} onClick={() => setTuning(o => !o)}>
+                    <button ref={tuneButton} className="btn small" aria-expanded={tuning} onClick={() => setTuning(o => !o)}>
                       <Icon size={16}>{icons.sliders}</Icon>
                       {tr('Fine settings')}
                     </button>

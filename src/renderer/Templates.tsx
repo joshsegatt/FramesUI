@@ -35,7 +35,8 @@ function Meta({ t, fit }: { t: Template; fit: Fit | null }) {
     <small className="tpl-meta">
       {tr(OBJECTIVE_NAME[t.objective])}
       {t.size > 0 && ` · ${gbs(t.size)}`}
-      {fit && (
+      {/* Só o que foge do normal: quantos cabem está no topo da página. */}
+      {fit && fit.level !== 'ok' && (
         <>
           {' · '}
           <i className="tpl-fit" data-level={fit.level} title={fit.text}>
@@ -146,7 +147,7 @@ export function Templates({ boot, onUse, onNodes, onExtension }: Props) {
           </div>
         </div>
         <div className="chips" role="group" aria-label={tr('Goal')}>
-          {OBJECTIVES.map(o => (
+          {OBJECTIVES.filter(o => !o.key || counts[o.key] || o.key === objective).map(o => (
             <button key={o.key || 'todos'} aria-pressed={objective === o.key} onClick={() => setObjective(o.key)}>
               {tr(o.label)} <span className="chip-count">{num(counts[o.key] ?? 0)}</span>
             </button>

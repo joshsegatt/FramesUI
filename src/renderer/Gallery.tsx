@@ -1,7 +1,7 @@
 // Histórico: todas as gerações, com busca e filtros; os Favoritos são um deles. A lista entra aos poucos conforme a rolagem, para milhares continuarem leves.
-import { CheckIcon, MusicNotesIcon, StarIcon, VideoCameraIcon } from '@phosphor-icons/react'
+import { CheckIcon, MagnifyingGlassIcon, MusicNotesIcon, StarIcon, VideoCameraIcon } from '@phosphor-icons/react'
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { modelName } from './fit'
+import { modelName, secs } from './fit'
 import { Mark3D } from './Mark3D'
 import { filterEntries, search, type Kind, type When } from './search'
 import { lightLabel } from './Retouch'
@@ -14,7 +14,7 @@ export const modelLabel = (m: string) => (/\.(safetensors|ckpt|gguf)$/i.test(m) 
 export const src = (e: Entry) => `frames://output/${encodeURIComponent(e.file)}`
 export const inputSrc = (name: string) => `frames://input/${encodeURIComponent(name)}`
 
-// "ampliada 2x · 2688×1536 · 25 passos · seed 42 · 7s"
+// "ampliada 2x · 2688×1536 · 25 passos · seed 42 · 7 s"
 export const facts = (e: Entry) =>
   [
     e.factor && tr('upscaled {0}x', e.factor),
@@ -30,12 +30,12 @@ export const facts = (e: Entry) =>
     e.tool === 'extend' && tr('extended'),
     e.tool === 'frame' && tr('last frame of the video'),
     e.width > 0 && `${e.width}×${e.height}`,
-    e.kind === 'audio' && e.duration && tr('{0}s of audio', e.duration),
-    e.kind === 'video' && e.duration && tr('{0}s of video', e.duration),
+    e.kind === 'audio' && e.duration && tr('{0} s of audio', e.duration),
+    e.kind === 'video' && e.duration && tr('{0} s of video', e.duration),
     e.steps && tr('{0} steps', e.steps),
     // Seed só onde ela muda o resultado (o Real-ESRGAN e o recorte não sorteiam nada).
     e.tool !== 'cutout' && e.tool !== 'loop' && e.tool !== 'cloud' && e.tool !== 'photo' && e.tool !== 'frame' && !(e.tool === 'backdrop' && e.backdrop?.kind !== 'scene') && !(e.tool === 'upscale' && /ESRGAN/.test(e.model)) && tr('seed {0}', e.seed),
-    e.seconds && `${e.seconds}s`, // item recuperado do limite antigo: o tempo não está no arquivo
+    e.seconds && secs(e.seconds), // item recuperado do limite antigo: o tempo não está no arquivo
   ]
     .filter(Boolean)
     .join(' · ')
@@ -153,17 +153,20 @@ export const Gallery = memo(function Gallery({ list, onOpen, onDelete }: { list:
         <h1>{tr('History')}</h1>
         <span role="status">{trn(found.length, '{0} result', '{0} results')}</span>
         {list.length > 0 && (
-          <input
-            className="tpl-search"
-            type="search"
-            placeholder={tr('Search by text or model')}
-            aria-label={tr('Search by text or model')}
-            value={query}
-            onChange={e => {
-              setQuery(e.target.value)
-              narrowed()
-            }}
-          />
+          <label className="search-box">
+            <MagnifyingGlassIcon size={18} aria-hidden="true" />
+            <input
+              className="tpl-search"
+              type="search"
+              placeholder={tr('Search by text or model')}
+              aria-label={tr('Search by text or model')}
+              value={query}
+              onChange={e => {
+                setQuery(e.target.value)
+                narrowed()
+              }}
+            />
+          </label>
         )}
         {list.length > 0 && (
           <div className="field gallery-filters">
@@ -233,7 +236,7 @@ export const Gallery = memo(function Gallery({ list, onOpen, onDelete }: { list:
                     {tr('{0} s', num(Math.round(e.duration)))}
                   </i>
                 )}
-                <div className="tile-words">
+                <div className="tile-words" title={`${e.prompt}\n${facts(e)}`}>
                   <span>{e.prompt}</span>
                   <small>{facts(e)}</small>
                 </div>

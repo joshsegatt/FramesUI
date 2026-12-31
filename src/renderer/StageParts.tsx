@@ -1,7 +1,8 @@
 // O que o palco mostra enquanto gera e ao comparar modelos.
 import type { CSSProperties } from 'react'
-import { num, tr } from '../i18n.mjs'
+import { tr } from '../i18n.mjs'
 import { cellOf, type Slot } from './compare'
+import { secs } from './fit'
 import type { Entry } from './frames.d.ts'
 import { src } from './Gallery'
 import { Mark3D } from './Mark3D'
@@ -36,7 +37,7 @@ export function Lineup({ lineup, runs, history, onOpen, titleOf, onClose }: { li
             )}
             <figcaption>
               <b>{titleOf(slot.model)}</b>
-              {cell.kind === 'done' && <span>{num(cell.entry.seconds)}s</span>}
+              {cell.kind === 'done' && <span>{secs(cell.entry.seconds)}</span>}
             </figcaption>
           </figure>
         )
@@ -66,7 +67,7 @@ export function Running({ live, state: liveState, now }: { live: Run; state: Ret
           )}
         </p>
         <p>
-          {[liveState.detail, live.started && `${Math.max(0, Math.round((now - live.started) / 1000))}s`].filter(Boolean).join(' · ')}
+          {[liveState.detail, live.started && secs(Math.max(0, Math.round((now - live.started) / 1000)))].filter(Boolean).join(' · ')}
         </p>
       </div>
       {!live.tool && (

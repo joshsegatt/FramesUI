@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type VideoHTMLAttributes } from 'react'
 import { fitTrim, MIN_TRIM, type Trim } from '../engine/trim.mjs'
 import { num, tr } from '../i18n.mjs'
-import { secs } from './StudioKit'
+import { secs } from './fit'
 
 const STEP = 0.05
 

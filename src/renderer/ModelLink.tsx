@@ -122,9 +122,8 @@ export function ModelLinkBox({ freeGb, incoming, onIncomingRead }: { freeGb: num
         <LinkIcon size={20} aria-hidden="true" />
         <div>
           <b id="model-link-title">{tr('Add a model by link')}</b>
-          <small id="model-link-hint">{tr('Paste the link of a model page or file on Hugging Face or Civitai.')}</small>
         </div>
-        <input className="tpl-search" type="text" inputMode="url" spellCheck={false} maxLength={1000} value={link} onChange={e => setLink(e.target.value)} aria-labelledby="model-link-title" aria-describedby="model-link-hint" />
+        <input className="tpl-search" type="text" inputMode="url" spellCheck={false} maxLength={1000} value={link} onChange={e => setLink(e.target.value)} aria-labelledby="model-link-title" placeholder={tr('Paste the link of a model page or file on Hugging Face or Civitai.')} title={tr('Paste the link of a model page or file on Hugging Face or Civitai.')} />
         <button className="btn" type="submit" disabled={!link.trim() || reading} aria-busy={(reading && !info) || undefined}>
           {tr('Look at the link')}
         </button>

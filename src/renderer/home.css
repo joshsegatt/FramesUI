@@ -515,6 +515,11 @@ span.poster {
   max-width: calc(var(--r) * var(--h) * 1.45);
   height: var(--h);
 }
+/* A última linha, incompleta, fica no tamanho das outras em vez de esticar. */
+.recent .grid::after {
+  content: '';
+  flex: 99999 1 0;
+}
 .recent .grid button {
   position: relative;
   display: block;
