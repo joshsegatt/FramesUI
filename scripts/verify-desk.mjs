@@ -168,13 +168,14 @@ try {
   await sleep(200)
   fail((await ends())[0] === 0 && !node(await assemble(), 'Video Slice').length, 'O plano inteiro ainda saiu cortado.')
 
-  // Um vídeo e uma foto da pessoa no lugar de planos: nada entra sem a autorização, e o que é dela fica quando o texto muda.
-  /** Abre uma das três partes do painel do plano, e só ela aparece. */
   // "Como foi feito" mostra a ficha que o FastPAN2 recebeu, tirada do pedido guardado, e não o texto do roteiro.
   await js(`document.querySelectorAll('.desk-card')[1].click()`)
   await waitFor('o pedido de verdade em Como foi feito', `[...document.querySelectorAll('.desk-made-text')].some(e => e.textContent === ${JSON.stringify(cinemaCaption(/** @type {any} */ (FILMS.cinema.plan), /** @type {any} */ (FILMS.cinema.plan.shots[1])))})`, 5)
   await js(`(e => { e.open = true; e.scrollIntoView({ block: 'center' }) })(document.querySelector('.desk-made'))`)
   await app.shot('234-como-foi-feito')
+
+  // Um vídeo e uma foto da pessoa no lugar de planos: nada entra sem a autorização, e o que é dela fica quando o texto muda.
+  /** Abre uma das três partes do painel do plano, e só ela aparece. */
   const side = async (/** @type {'scene' | 'camera' | 'crew'} */ k) => {
     await click(`[aria-controls="desk-${k}"]`)
     await sleep(200)
