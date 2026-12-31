@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
-import { torchArgs, wheelSha, wheelsIn } from '../src/engine/install.mjs'
+import { ENGINES, torchArgs, wheelSha, wheelsIn } from '../src/engine/install.mjs'
 
 test('AMD RX 9070 usa ROCm com o alvo da placa', () => {
   const args = torchArgs(['AMD Radeon RX 9070'], 'win32')
@@ -19,7 +20,21 @@ test('NVIDIA usa CUDA, mesmo com vídeo integrado AMD', () => {
 })
 
 test('sem placa conhecida no Windows usa o PyTorch padrão (no Linux, o do processador: linux.test.mjs)', () => {
-  assert.deepEqual(torchArgs([], 'win32'), ['torch', 'torchvision', 'torchaudio'])
+  assert.deepEqual(torchArgs([], 'win32').map(a => a.split('==')[0]), ['torch', 'torchvision', 'torchaudio'])
+})
+
+test('o motor só instala versões exatas, conferidas pelo sha256, e a lista é a da versão dele', () => {
+  const [head, ...rest] = readFileSync('src/engine/engine-libs.txt', 'utf8').trim().split(/\n(?=\S)/)
+  assert.equal(head, `# Frames Engine ${ENGINES.frames.tag}`, 'trocou a tag: node scripts/engine-libs.mjs')
+  assert.ok(rest.length > 60)
+  for (const lib of rest) assert.match(lib, /^[a-z0-9-]+==[\w.]+( ; [^\\]+)?( \\\n {4}--hash=sha256:[0-9a-f]{64})+$/)
+  assert.ok(!rest.some(l => /^(torch|torchvision|torchaudio)==/.test(l)), 'o PyTorch depende da placa')
+  for (const gpu of ['NVIDIA GeForce RTX 5070 Ti', 'NVIDIA GeForce GTX 1060', 'AMD Radeon RX 9070', ''])
+    for (const os of /** @type {NodeJS.Platform[]} */ (['win32', 'linux'])) assert.equal(torchArgs([gpu], os).filter(a => /^torch\w*(\[[\w-]+\])?==\d/.test(a)).length, 3, `${gpu} ${os}`)
+})
+
+test('as ações do GitHub são presas por commit: uma tag pode ser movida', () => {
+  for (const f of readdirSync('.github/workflows')) for (const [, at] of readFileSync(`.github/workflows/${f}`, 'utf8').matchAll(/uses: \S+@(\S+)/g)) assert.match(at, /^[0-9a-f]{40}$/, f)
 })
 
 test('primeira instalação: avisa falta de espaço e placa sem suporte antes de baixar', async () => {

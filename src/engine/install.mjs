@@ -209,6 +209,8 @@ const NVIDIA_OLD = /GTX (TITAN X|7[45]\d|9\d\d|10\d\d)|GeForce (GTX )?[89]\d\dM|
  */
 export const cudaFor = gpuNames => (gpuNames.filter(n => NVIDIA.test(n)).every(n => NVIDIA_OLD.test(n)) ? { index: 'cu126', driver: 525 } : { index: 'cu130', driver: 580 })
 
+// Versões exatas, as mesmas em toda placa menos na AMD do Windows: sem elas, cada PC novo levaria a mais nova do dia, que ninguém testou.
+const TORCH = ['torch==2.14.1', 'torchvision==0.29.1', 'torchaudio==2.11.0']
 /**
  * Argumentos do `pip install` do PyTorch certo para a placa.
  * NVIDIA ganha quando há as duas (notebook com vídeo integrado AMD). AMD no Linux: o ROCm oficial do PyTorch (o caminho
@@ -218,9 +220,9 @@ export const cudaFor = gpuNames => (gpuNames.filter(n => NVIDIA.test(n)).every(n
 export function torchArgs(gpuNames, platform = process.platform) {
   const names = gpuNames.join(' | ')
   if (NVIDIA.test(names)) {
-    return ['torch', 'torchvision', 'torchaudio', '--extra-index-url', `https://download.pytorch.org/whl/${cudaFor(gpuNames).index}`]
+    return [...TORCH, '--extra-index-url', `https://download.pytorch.org/whl/${cudaFor(gpuNames).index}`]
   }
-  if (/amd|radeon/i.test(names) && platform !== 'win32') return ['torch', 'torchvision', 'torchaudio', '--index-url', 'https://download.pytorch.org/whl/rocm7.2']
+  if (/amd|radeon/i.test(names) && platform !== 'win32') return [...TORCH, '--index-url', 'https://download.pytorch.org/whl/rocm7.2']
   if (/amd|radeon/i.test(names)) {
     const dev = `device-${AMD_TARGETS.find(([re]) => re.test(names))?.[1] ?? 'all'}`
     return [
@@ -232,7 +234,7 @@ export function torchArgs(gpuNames, platform = process.platform) {
   }
   // Sem placa compatível: no Windows o PyTorch padrão já é o do processador; no Linux o padrão é o da NVIDIA (uns 3 GB a mais), que
   // nem liga sem o driver dela.
-  return platform === 'win32' ? ['torch', 'torchvision', 'torchaudio'] : ['torch', 'torchvision', 'torchaudio', '--index-url', 'https://download.pytorch.org/whl/cpu']
+  return platform === 'win32' ? TORCH : [...TORCH, '--index-url', 'https://download.pytorch.org/whl/cpu']
 }
 
 // Espaço para instalar e gerar a primeira imagem: motor e Python (~10 GB) mais um modelo atual (~6 a 12 GB).
@@ -667,7 +669,7 @@ export async function install({ home = framesHome(), log = console.log, step = /
     await fetchEngine(home, target, log, { kind, preferDownload, onPart: (part, detail) => pace(1, label, part, detail) })
   }
   if (engineVersion(target, kind) !== tag) throw new Error(tr('The downloaded code is version {0}, not {1}.', engineVersion(target, kind), tag))
-  if (!staged) await setup(home, target, log, pace, tag)
+  if (!staged) await setup(home, target, log, pace, kind)
   if (plan === 'upgrade') {
     try {
       activateStaged(home, kind)
@@ -785,9 +787,9 @@ export function watchDisk(cache, total, report, every = 1000) {
 
 /**
  * Python, PyTorch da placa e bibliotecas do motor dentro de <dir>, e o marcador da versão no fim.
- * @param {string} home @param {string} dir @param {(line: string) => void} log @param {ReturnType<typeof pacer>} pace @param {string} tag
+ * @param {string} home @param {string} dir @param {(line: string) => void} log @param {ReturnType<typeof pacer>} pace @param {EngineKind} kind
  */
-async function setup(home, dir, log, pace, tag) {
+async function setup(home, dir, log, pace, kind) {
   const python = path.join(dir, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
   // Cache do uv no mesmo disco do motor: não enche o C: e permite hardlink.
   // Internet lenta: o padrão do uv desiste de uma conexão em 30 s e tenta 3 vezes.
@@ -795,15 +797,22 @@ async function setup(home, dir, log, pace, tag) {
   pace(2, tr('Preparing Python'))
   const uv = await ensureUv(home, log)
   await run(uv, ['venv', '--python', '3.13', '--allow-existing', path.join(dir, '.venv')], { log, env })
+  // Antes do PyTorch, que assim só traz os pacotes dele: tudo o mais vem na versão e com o sha256 da lista (scripts/engine-libs.mjs).
+  const libs = tr("Installing the engine's libraries")
+  pace(3, libs)
+  mkdirSync(path.join(home, 'cache'), { recursive: true })
+  const list = path.join(home, 'cache', 'engine-libs.txt')
+  writeFileSync(list, readFileSync(new URL('engine-libs.txt', import.meta.url))) // no app instalado ela mora no asar, que o uv não abre
+  await run(uv, ['pip', 'install', '--python', python, '--no-deps', '--require-hashes', '--only-binary', ':all:', '-r', list], { log: uvLog(log, (part, detail) => pace(3, libs, part, detail)), env })
   const gpus = gpuNames()
   log(`Graphics card: ${gpus.join(', ') || 'not detected'}`)
   const label = tr('Installing PyTorch for your graphics card')
   // O nome da placa sem a marca nem o "GPU" do fim: é o que a pessoa conhece.
   const card = gpus[0]?.replace(/^(AMD|NVIDIA)\s+(GeForce\s+)?|\s+GPU$/gi, '')
-  pace(3, label, null, card ? tr('Finding the right packages for {0}', card) : '')
+  pace(4, label, null, card ? tr('Finding the right packages for {0}', card) : '')
   const torch = torchArgs(gpus)
   const wheels = path.join(home, 'cache', 'wheels')
-  const meter = speedometer(p => p.total && pace(3, label, (p.received / p.total) * NET, sizes(p.received, p.total) + paceText(p), halted(p)))
+  const meter = speedometer(p => p.total && pace(4, label, (p.received / p.total) * NET, sizes(p.received, p.total) + paceText(p), halted(p)))
   let local
   try {
     local = await fetchWheels(uv, ['--python', python], torch, wheels, { log, env, onProgress: meter.onProgress })
@@ -811,18 +820,17 @@ async function setup(home, dir, log, pace, tag) {
     meter.stop()
   }
   // Baixado: agora é o disco. O uv abre os pacotes no cache dele, e o que já abriu é contado ali.
-  const disk = local ? watchDisk(env.UV_CACHE_DIR, unpacked(wheels), (part, got, total) => pace(3, label, NET + part * (1 - NET), tr('Writing to the disk: {0}', sizes(got, total)))) : null
+  const disk = local ? watchDisk(env.UV_CACHE_DIR, unpacked(wheels), (part, got, total) => pace(4, label, NET + part * (1 - NET), tr('Writing to the disk: {0}', sizes(got, total)))) : null
   try {
-    await run(uv, ['pip', 'install', '--python', python, ...torch, ...(local ? ['--find-links', wheels] : [])], { log: local ? log : uvLog(log, (part, detail) => pace(3, label, part, detail)), env })
+    await run(uv, ['pip', 'install', '--python', python, ...torch, ...(local ? ['--find-links', wheels] : [])], { log: local ? log : uvLog(log, (part, detail) => pace(4, label, part, detail)), env })
   } finally {
     disk?.()
   }
   rmSync(wheels, { recursive: true, force: true }) // já estão no cache do uv
-  const last = tr("Installing the engine's libraries")
-  pace(4, last)
-  await run(uv, ['pip', 'install', '--python', python, '-r', path.join(dir, 'requirements.txt')], { log: uvLog(log, (part, detail) => pace(4, last, part, detail)), env })
-  pace(4, last, 1)
-  writeFileSync(path.join(dir, '.frames-installed'), tag)
+  // O ComfyUI de reserva pede mais dois pacotes, os da interface web dele, que a lista não tem.
+  if (kind === 'comfy') await run(uv, ['pip', 'install', '--python', python, '-r', path.join(dir, 'requirements.txt')], { log, env })
+  pace(4, label, 1)
+  writeFileSync(path.join(dir, '.frames-installed'), ENGINES[kind].tag)
 }
 
 // npm run engine:install: o motor padrão (o Frames Engine), ou o da chave FRAMES_ENGINE. O ComfyUI de reserva é só do app.

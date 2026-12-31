@@ -6,7 +6,7 @@
  * O peso de cada passo na conta geral: o quanto ele costuma demorar numa internet de 100 Mb/s (na NVIDIA, o PyTorch são 1,9 GB baixados,
  * medido em 2026-12-26, e uns 3 GB gravados). Dentro de cada passo o andamento é medido.
  */
-export const WEIGHTS = [0.04, 0.03, 0.75, 0.18]
+export const WEIGHTS = [0.04, 0.03, 0.18, 0.75]
 /** Do passo do PyTorch, a parte que é download; o resto é gravar no disco. */
 export const NET = 0.78
 

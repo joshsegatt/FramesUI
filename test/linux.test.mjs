@@ -25,14 +25,14 @@ test('Linux: placas pelo nvidia-smi, pelo rocminfo (só Radeon) e pelo lspci, se
   assert.deepEqual(linuxGpus('', '', ''), [])
 })
 
+const TORCH = torchArgs([], 'win32')
 test('PyTorch por sistema: AMD no Linux usa o ROCm oficial; Windows e NVIDIA como antes', () => {
-  assert.deepEqual(torchArgs(['AMD Radeon RX 9070'], 'linux'), ['torch', 'torchvision', 'torchaudio', '--index-url', 'https://download.pytorch.org/whl/rocm7.2'])
+  assert.deepEqual(torchArgs(['AMD Radeon RX 9070'], 'linux'), [...TORCH, '--index-url', 'https://download.pytorch.org/whl/rocm7.2'])
   assert.ok(torchArgs(['AMD Radeon RX 9070'], 'win32').some(a => a.includes('rocm10')))
   assert.ok(torchArgs(['NVIDIA GeForce RTX 5070 Ti'], 'linux').includes('https://download.pytorch.org/whl/cu130'))
   assert.deepEqual(torchArgs(['NVIDIA GeForce RTX 5070 Ti'], 'linux'), torchArgs(['NVIDIA GeForce RTX 5070 Ti'], 'win32'))
   // Sem placa: o PyTorch do processador (no Linux o padrão do PyPI é o da NVIDIA, que nem liga sem o driver).
-  assert.deepEqual(torchArgs(['Microsoft Corporation Basic Render Driver'], 'linux'), ['torch', 'torchvision', 'torchaudio', '--index-url', 'https://download.pytorch.org/whl/cpu'])
-  assert.deepEqual(torchArgs([], 'win32'), ['torch', 'torchvision', 'torchaudio'])
+  assert.deepEqual(torchArgs(['Microsoft Corporation Basic Render Driver'], 'linux'), [...TORCH, '--index-url', 'https://download.pytorch.org/whl/cpu'])
 })
 
 test('espaço livre: a raiz do disco no Windows; no Linux, a pasta mais perto que já existe', () => {
