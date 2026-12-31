@@ -46,6 +46,21 @@ function webp(b) {
   return keep
 }
 
+/** Os comentários do GIF, inteiros: o texto vai em blocos com o tamanho no meio, e apagar só o texto estragaria os tamanhos. @param {Buffer} b */
+function gif(b) {
+  const table = (/** @type {number} */ flags) => (flags & 0x80 ? 3 << ((flags & 7) + 1) : 0)
+  let at = 13 + table(b[10])
+  const keep = [b.subarray(0, at)]
+  while (b[at] === 0x21 || b[at] === 0x2c) {
+    let end = b[at] === 0x21 ? at + 2 : at + 11 + table(b[at + 9])
+    while (b[end]) end += b[end] + 1
+    end++
+    if (b[at] !== 0x21 || b[at + 1] !== 0xfe) keep.push(b.subarray(at, end))
+    at = end
+  }
+  return [...keep, b.subarray(at)]
+}
+
 /** Vídeo e som: o texto vira espaços no lugar, e nada do arquivo muda de posição. @param {Buffer} b */
 function blank(b) {
   /** @type {Buffer | undefined} */
@@ -71,7 +86,7 @@ export function withoutRequest(bytes) {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   if (isSigned(b)) return bytes
   const kept =
-    latin(b, 0, 4) === '\x89PNG' ? png(b) : b[0] === 0xff && b[1] === 0xd8 ? jpeg(b) : latin(b, 0, 4) === 'RIFF' && latin(b, 8, 12) === 'WEBP' ? webp(b) : blank(b)
+    latin(b, 0, 4) === '\x89PNG' ? png(b) : b[0] === 0xff && b[1] === 0xd8 ? jpeg(b) : latin(b, 0, 4) === 'RIFF' && latin(b, 8, 12) === 'WEBP' ? webp(b) : latin(b, 0, 4) === 'GIF8' ? gif(b) : blank(b)
   const out = Buffer.concat(kept)
   return out.equals(b) ? bytes : out
 }
