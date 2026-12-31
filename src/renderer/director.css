@@ -7,7 +7,7 @@
   border: 0;
   border-radius: var(--r-s);
   background: var(--well);
-  box-shadow: var(--well-shadow);
+  box-shadow: inset 0 0 0 1px var(--field-edge);
   color: var(--text);
   font: inherit;
   font-size: 13px;
@@ -581,11 +581,6 @@
   display: grid;
   gap: 6px;
 }
-:is(.desk-panel, .desk-stage) .field > span {
-  color: var(--text-2);
-  font-size: 12.5px;
-  font-weight: 600;
-}
 .desk-fields {
   display: grid;
   gap: 10px;
@@ -1038,7 +1033,7 @@
   border: 0;
   border-radius: var(--r-s);
   background: var(--well);
-  box-shadow: var(--well-shadow);
+  box-shadow: inset 0 0 0 1px var(--field-edge);
   color: var(--text);
   font: inherit;
   font-size: 13px;
@@ -1217,6 +1212,7 @@
 }
 .studio-reel {
   position: relative;
+  isolation: isolate; /* a sombra das cartas fica atrás do título */
   /* A largura é a do palco inteiro: a carta mede por ela (cqw), e o leque aberto (2,6 cartas) cabe sem fazer a página rolar de lado. */
   container-type: inline-size;
   width: 100%;
@@ -1267,6 +1263,7 @@
   object-fit: cover;
 }
 .studio-hero {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: 10px;
@@ -1295,7 +1292,9 @@
   word-break: auto-phrase;
 }
 .studio-beta {
-  padding: 3px 9px;
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 9px;
   border-radius: 99px;
   color: var(--accent);
   font-size: 12px;

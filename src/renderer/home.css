@@ -268,17 +268,13 @@
   min-height: 0;
   height: 100%;
   border: 0;
-  padding: 0;
+  padding: 0 16px 0 0;
   box-shadow: none;
-  background: none;
+  background: var(--chevron) no-repeat right center;
   color: inherit;
   font: inherit;
   outline: 0;
   cursor: pointer;
-}
-.pick select::picker-icon {
-  display: block;
-  scale: 0.7;
 }
 .pick:has(select:focus-visible) {
   outline: 2px solid var(--accent);

@@ -38,8 +38,11 @@ import {
 } from '@phosphor-icons/react'
 import { ExpandIcon, RelightIcon } from './Retouch'
 
+/** Só traço: sem um corpo para encher, a camada suave do duotone vira um quadrado ou um triângulo cinza atrás deles. */
+const LINES = new Set<PhosphorIcon>([X, Plus, Check, DotsThree, CaretDown, ArrowRight])
+
 // Ícones: uma família só (Phosphor, duotone). A camada suave do duotone ganha o laranja nos itens ativos (styles.css).
-export function Icon({ children: Glyph, size = 18, weight = 'duotone' }: { children: PhosphorIcon; size?: number; weight?: IconWeight }) {
+export function Icon({ children: Glyph, size = 18, weight = LINES.has(Glyph) ? 'regular' : 'duotone' }: { children: PhosphorIcon; size?: number; weight?: IconWeight }) {
   return <Glyph size={size} weight={weight} aria-hidden="true" />
 }
 

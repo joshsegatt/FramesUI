@@ -113,7 +113,7 @@ try {
   await waitFor('imagem pronta', '!!document.querySelector(".result img")', 300)
   await sleep(1200) // deixa a animação de entrada terminar
   console.log('legenda:', await js('document.querySelector(".caption-meta").innerText'))
-  // De onde veio: texto e modelo embaixo da imagem; o painel se diz "Configuração".
+  // De onde veio: texto e modelo embaixo da imagem; o painel se diz "Ajustes finos".
   const origin = await js('({ texto: document.querySelector(".caption-prompt")?.innerText ?? "", meta: document.querySelector(".caption-meta").innerText, painel: document.querySelector(".panel-title")?.innerText ?? "" })')
   console.log('origem do resultado:', JSON.stringify(origin))
   const done = await js('document.querySelector(".sr-only[role=status]")?.innerText ?? ""')
@@ -121,7 +121,7 @@ try {
   console.log('fim para o leitor:', done, '| modelo na legenda:', origin.meta.split(' · ')[0], '| no painel:', panelModel)
   if (done !== 'Pronto: imagem gerada.') throw new Error('No fim o leitor deveria ouvir "Pronto: imagem gerada."')
   if (origin.meta.split(' · ')[0] !== panelModel) throw new Error('O modelo deveria ter o mesmo nome na legenda e no painel.')
-  if (!origin.texto.includes(PROMPTS[0].slice(0, 20)) || !/^.+ · \d+×\d+/.test(origin.meta) || origin.painel !== 'Configuração') throw new Error('O resultado deveria mostrar o texto e o modelo, e o painel "Configuração".')
+  if (!origin.texto.includes(PROMPTS[0].slice(0, 20)) || !/^.+ · \d+×\d+/.test(origin.meta) || origin.painel !== 'Ajustes finos') throw new Error('O resultado deveria mostrar o texto e o modelo, e o painel "Configuração".')
   await shot('03-resultado')
 
   const before = await generate(PROMPTS[1])

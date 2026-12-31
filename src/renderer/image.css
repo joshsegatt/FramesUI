@@ -32,7 +32,8 @@
   border-radius: var(--r-s);
 }
 .btn.outline {
-  background: transparent;
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: none;
   font-weight: 550;
 }
 
@@ -72,13 +73,6 @@
 .panel-next .link:hover {
   color: var(--text);
 }
-.field > span,
-.field > legend,
-.field .sub {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
-}
 .field small {
   color: var(--text-2);
 }
@@ -100,7 +94,7 @@
   padding: 6px 14px 6px 8px;
   border-radius: var(--r-s);
   background: var(--nav);
-  box-shadow: inset 0 0 0 1px var(--divider);
+  box-shadow: inset 0 0 0 1px var(--field-edge);
 }
 label.model-card:hover {
   background: var(--raised);
@@ -115,7 +109,6 @@ label.model-card:hover {
 }
 .model-card b {
   font-weight: 500;
-  -webkit-line-clamp: 1;
 }
 /* Referências no painel só aparecem com fotos escolhidas: o botão de pôr está no campo de texto. */
 .refs-field[data-empty] {

@@ -1606,11 +1606,11 @@ export function App() {
   )
 
   const panel = (
-      <aside className="panel" aria-label={idle ? tr('Fine settings') : tr('Settings')} hidden={!showPanel} inert={idle && !tuning}>
+      <aside className="panel" aria-label={tr('Fine settings')} hidden={!showPanel} inert={idle && !tuning}>
         {/* Com um resultado na tela, o painel é o que vai sair na próxima vez (o que fez a imagem está na legenda). */}
         {!editOpen && (
           <h2 className="panel-title">
-            {idle ? tr('Fine settings') : tr('Configuration')}
+            {tr('Fine settings')}
             {idle ? (
               <button className="icon-btn" onClick={() => setTuning(false)} aria-label={tr('Close')} title={tr('Close')}>
                 <Icon>{icons.remove}</Icon>
@@ -2069,8 +2069,12 @@ export function App() {
         </nav>
 
         <div className="side-end">
+          {/* A página do Mais que está aberta aparece na lateral, com o nome: ela não diz o dela, e só o Mais aceso não diz onde a pessoa está. */}
+          {MORE.filter(m => m.view === view && !pinned.includes(m.view)).map(m => (
+            <Fragment key={m.view}>{nav(m.view, tr(m.label), m.view)}</Fragment>
+          ))}
           {/* O que não é de todo dia: um menu nativo ao lado do botão. O alfinete põe a página na lateral de quem a usa sempre. */}
-          <button className="nav-item" popoverTarget="side-more" aria-current={MORE.some(m => m.view === view && !pinned.includes(m.view)) ? 'page' : undefined} title={tr('More')}>
+          <button className="nav-item" popoverTarget="side-more" title={tr('More')}>
             <NavIcon name="more" />
             <span className="nav-label">{tr('More')}</span>
             {batchCount && <span className="nav-count">{batchCount}</span>}
