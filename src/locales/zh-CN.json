@@ -383,7 +383,6 @@
   "Node video": "节点视频",
   "None": "无",
   "None available": "无可用项",
-  "None of the models on this computer can translate yet. Download Z-Image-Turbo or Krea-2 on the Models page: they bring one that can.": "这台电脑上还没有能翻译的模型。请在“模型”页面下载 Z-Image-Turbo 或 Krea-2：它们自带可以翻译的模型。",
   "Not allowed by the author": "作者不允许",
   "Not enough space to install": "空间不足，无法安装",
   "Not installed": "未安装",
@@ -2550,5 +2549,18 @@
   "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "开启：收到副本的人可以读到你的提示词并打开其中的节点。与 FramesUI 在同一磁盘时，不额外占用空间。",
   "An agent wants to use a photo or a video of a person": "有代理想使用某个人的照片或视频",
   "Allow it only if everyone in it agreed. The agent cannot answer this for them.": "仅在画面中的每个人都同意时才允许。代理不能替他们回答。",
-  "Files it also sent that cannot be shown here: {0}": "还发送了无法在此显示的文件: {0}"
+  "Files it also sent that cannot be shown here: {0}": "还发送了无法在此显示的文件: {0}",
+  "Turn on translation": "开启翻译",
+  "Download the translator ({0})": "下载翻译模型（{0}）",
+  "It comes with {0}.": "随 {0} 一起提供。",
+  "No ready workflow uses it: add it by hand in the Workflow tab.": "没有现成工作流使用它：请在“工作流”标签页中手动添加。",
+  "Redo shots {1}": {
+    "other": "重做镜头 {1}"
+  },
+  "Shots {1} were refused.": {
+    "other": "镜头 {1} 被拒绝。"
+  },
+  "Shots {1} are out of date: something they use changed after they were made.": {
+    "other": "镜头 {1} 已过时：制作之后，它用到的内容有了变化。"
+  }
 }

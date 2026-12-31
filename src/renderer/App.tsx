@@ -16,6 +16,7 @@ import { useTrash } from './trash'
 import { message } from './message'
 import { onUnsaved } from './saving'
 import { AppPanel, EditPanel, fill, FORMATS, ModelField, RefsField, SeedField, VIDEO_FORMATS, VideoPanel } from './Panels'
+import { GetModel, useTextModels } from './TextModels'
 import { TABS, TopBar, type View } from './TopBar'
 import { VIDEO_TEMPLATE, VideoGate } from './VideoGate'
 import { Batch } from './Batch'
@@ -60,7 +61,7 @@ import { recipeLink, type Recipe } from '../engine/recipe.mjs'
 import { Settings } from './Settings'
 import { FileButton } from './FileButton'
 import { Loras } from './Loras'
-import type { AppInfo, AppRequest, Backdrop, BatchView, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, GuideFiles, GuideSource, Light, LightFrom, LoraPick, ImageModel, InstallStep, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, SetupProblem, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import type { AppInfo, AppRequest, Backdrop, BatchView, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, GuideFiles, GuideSource, Light, LightFrom, LoraPick, ImageModel, InstallStep, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, SetupProblem, Status, ToolInfo, ToolSource, TranslateStatus, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 const SAMPLER_NAMES: Record<string, string> = {
   balanced: msg('Balanced'),
@@ -165,6 +166,7 @@ export function App() {
     if (!text || seen || text === tr(CANCELED)) putError(text)
     else setAlarm(text)
   }, [])
+  const texts = useTextModels(setError)
   const [history, setHistory] = useState<Entry[]>([])
   const historyNow = useRef(history)
   historyNow.current = history
@@ -210,7 +212,7 @@ export function App() {
   const [strength, setStrength] = useState(0.6)
   const [memoryBusy, setMemoryBusy] = useState(false)
   // Escrever em qualquer língua: ligado em Ajustes e com um modelo no PC que traduz.
-  const [translate, setTranslate] = useState({ on: true, enhance: false, ready: false, best: false, sees: false })
+  const [translate, setTranslate] = useState<TranslateStatus>({ on: true, enhance: false, ready: false, writes: false, best: false, sees: false })
   const [agentWeb, setAgentWeb] = useState(false)
   // A consulta à Wikipédia do agente: lida ao abrir Ajustes (o Agente pode ter mudado), sem acordar o motor.
   useEffect(() => {
@@ -733,7 +735,7 @@ export function App() {
           : {
               ...imageRequest(),
               loras: myLoras,
-              enhance: enhanceShown && translate.enhance && translate.ready,
+              enhance: enhanceShown && translate.enhance && translate.writes,
               best: bestOn,
               guide: guideOn ? { ...guide!.source, kind: guide!.kind, strength: guide!.strength } : null,
             }
@@ -1538,8 +1540,17 @@ export function App() {
     if (!isVideo && !appActive && tplName === firstModel) void generate()
   }, [firstModel, imageModels]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // O modelo indicado para começar já traz um tradutor.
-  const anyLanguage = getLang() === 'en' || (translate.on && (translate.ready || /z_image/.test(starter?.name ?? '')))
+  // O modelo indicado para começar já traz um tradutor (o leitor de texto dele), então nada mais é oferecido até lá.
+  const bringsTranslator = /z_image|flux2_klein/.test(starter?.name ?? '')
+  const canTranslate = translate.ready || bringsTranslator
+  const anyLanguage = getLang() === 'en' || (translate.on && canTranslate)
+  const helper = bringsTranslator ? null : texts.info?.helper
+  /** Quem não escreve em inglês sai do campo de texto com a tradução: ligar, ou baixar o modelo que a faz. */
+  const offerTranslation = !anyLanguage && !editOpen && (!appActive || appHas('text')) && (translate.ready || !!helper)
+  const turnTranslate = (on: boolean) => {
+    setTranslate(t => ({ ...t, on }))
+    window.api.setTranslate(on).catch(err => setError(message(err)))
+  }
   const modeName = boot?.memory.mode === 'economy' ? tr('Economy') : tr('Maximum quality')
   const recents = history.slice(0, idle ? 14 : 8)
   const recentNames = thumbNames(recents)
@@ -1806,17 +1817,14 @@ export function App() {
                   <input
                     type="checkbox"
                     role="switch"
-                    checked={translate.on}
-                    onChange={e => {
-                      const on = e.target.checked
-                      setTranslate(t => ({ ...t, on }))
-                      window.api.setTranslate(on).catch(err => setError(message(err)))
-                    }}
+                    checked={translate.on && canTranslate}
+                    disabled={!canTranslate}
+                    onChange={e => turnTranslate(e.target.checked)}
                   />
                   <span className="track" aria-hidden="true" />
                   {tr('Translate prompt')}
                 </label>
-                <small>{translate.ready ? tr('Local translation to English.') : tr('No model on this computer can translate yet.')}</small>
+                <small>{translate.ready ? tr('Local translation to English.') : bringsTranslator ? tr('It comes with {0}.', starter!.title) : tr('No model on this computer can translate yet.')}</small>
               </div>
             )}
 
@@ -1827,8 +1835,8 @@ export function App() {
                   <input
                     type="checkbox"
                     role="switch"
-                    checked={translate.enhance}
-                    disabled={!translate.ready}
+                    checked={translate.enhance && translate.writes}
+                    disabled={!translate.writes}
                     onChange={e => {
                       const on = e.target.checked
                       setTranslate(t => ({ ...t, enhance: on }))
@@ -1838,7 +1846,7 @@ export function App() {
                   <span className="track" aria-hidden="true" />
                   {tr('Improve prompt')}
                 </label>
-                <small>{translate.ready ? tr('A local model writes the full description. Text in quotes stays as is.') : tr('No model on this computer can do this yet.')}</small>
+                <small>{translate.writes ? tr('A local model writes the full description. Text in quotes stays as is.') : tr('No model on this computer can do this yet.')}</small>
               </div>
             )}
 
@@ -1861,6 +1869,14 @@ export function App() {
                   {tr('Best result')}
                 </label>
                 <small>{translate.sees ? tr('Makes {0} options; a local model keeps the closest to your prompt first. Takes longer.', num(bestCount(boot?.vramGb ?? 0))) : tr('No model on this computer can do this yet.')}</small>
+              </div>
+            )}
+
+            {/* Um download só para o que falta nas chaves de cima. */}
+            {helper && ((getLang() !== 'en' && !translate.ready) || (enhanceShown && !translate.writes) || (bestShown && !translate.sees)) && (
+              <div className="panel-get">
+                <small>{tr('It is downloaded once and works on this computer: {0}, {1}.', helper.label, gbs(helper.size))}</small>
+                <GetModel name={helper.download!} label={helper.label} models={texts} />
               </div>
             )}
 
@@ -2264,6 +2280,7 @@ export function App() {
             changeLang={next => void changeLang(next)}
             translate={translate}
             setTranslate={setTranslate}
+            texts={texts}
             agentWeb={agentWeb}
             setAgentWeb={setAgentWeb}
             memoryBusy={memoryBusy}
@@ -2301,6 +2318,8 @@ export function App() {
               closeApp()
               go('image')
             }}
+            onApp={openApp}
+            onNodes={openTemplate}
           />
         ) : (
           <>
@@ -2724,8 +2743,22 @@ export function App() {
                     ? tr('The {0} style adds: {1}', tr(chosenStyle.label), chosenStyle.add)
                     : getLang() === 'en' || anyLanguage
                       ? tr('Ctrl + Enter')
+                      : offerTranslation
+                      ? '' // o botão ao lado resolve, e o campo já pede em inglês
                       : tr('Write in English: the models understand it best · Ctrl + Enter')}
                 </span>
+                {offerTranslation &&
+                  (translate.ready ? (
+                    <button className="link take-idea" onClick={() => turnTranslate(true)}>
+                      {tr('Turn on translation')}
+                    </button>
+                  ) : (
+                    helper && (
+                      <GetModel name={helper.download!} label={helper.label} models={texts} className="link take-idea">
+                        {tr('Download the translator ({0})', gbs(helper.size))}
+                      </GetModel>
+                    )
+                  ))}
                 {live && (
                   <button className="btn" onClick={() => window.api.cancel(live.id)}>
                     <Icon weight="fill">{icons.stop}</Icon>

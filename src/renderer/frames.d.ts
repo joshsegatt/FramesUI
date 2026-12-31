@@ -130,6 +130,8 @@ export interface ModelFileInfo {
   own: boolean
   /** "ckpt" (checkpoint), "tpl:<fluxo>" (modelo atual da aba Imagem) ou null. */
   use: string | null
+  /** Sem `use`: o fluxo pronto que o abre, no modo simples (app) ou nos nós, com o motivo. */
+  open: { name: string; title: string; app: boolean; why: string | null } | null
   /** Nome amigável (o mesmo da aba Imagem), ou null: a interface usa o nome do arquivo. */
   title: string | null
   /** Para que serve, pelos fluxos que o usam (o objetivo da galeria) ou pela pasta. */
@@ -211,12 +213,24 @@ export interface TextModelRow {
   minVram: number
   download: string | null
 }
+/** ready: há no PC um modelo que traduz; writes: um que melhora o pedido; sees: um que olha as opções do Melhor resultado. */
+export interface TranslateStatus {
+  on: boolean
+  enhance: boolean
+  ready: boolean
+  writes: boolean
+  best: boolean
+  sees: boolean
+}
+
 export interface TextModels {
   text: string
   prompt: string
   vram: number
   inUse: { agent: string | null; carousel: string | null; director: string | null; eyes: string | null; prompt: string | null }
   texts: TextModelRow[]
+  /** O que traduz, melhora o pedido e escolhe o melhor resultado, enquanto não está no PC. */
+  helper: TextModelRow | null
   /** Quem confere os quadros do Studio: só se baixa, a escolha é automática. */
   eyes: TextModelRow[]
   prompts: TextModelRow[]
@@ -814,7 +828,7 @@ declare global {
       generate(run: string, params: GenerateParams): Promise<Entry[]>
       imageModels(): Promise<ImageModel[]>
       /** Tradução do pedido para o inglês: ligada em Ajustes e com um modelo no PC que traduz. */
-      translator(): Promise<{ on: boolean; enhance: boolean; ready: boolean; best: boolean; sees: boolean }>
+      translator(): Promise<TranslateStatus>
       setTranslate(on: boolean): Promise<void>
       setEnhance(on: boolean): Promise<void>
       textModels(): Promise<TextModels>

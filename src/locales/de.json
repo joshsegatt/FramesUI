@@ -383,7 +383,6 @@
   "Node video": "Node-Video",
   "None": "Keine",
   "None available": "Keine verfügbar",
-  "None of the models on this computer can translate yet. Download Z-Image-Turbo or Krea-2 on the Models page: they bring one that can.": "Noch kann kein Modell auf diesem Computer übersetzen. Lade Z-Image-Turbo oder Krea-2 auf der Seite Modelle herunter: Sie bringen eins mit, das es kann.",
   "Not allowed by the author": "Vom Autor nicht erlaubt",
   "Not enough space to install": "Nicht genug Speicherplatz für die Installation",
   "Not installed": "Nicht installiert",
@@ -2599,5 +2598,21 @@
   "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "An: Wer eine Kopie bekommt, kann deinen Prompt lesen und die Nodes öffnen. Auf demselben Laufwerk wie FramesUI braucht sie keinen zusätzlichen Platz.",
   "An agent wants to use a photo or a video of a person": "Ein Agent möchte ein Foto oder Video einer Person verwenden",
   "Allow it only if everyone in it agreed. The agent cannot answer this for them.": "Erlaube es nur, wenn alle, die darin zu sehen sind, zugestimmt haben. Der Agent kann das nicht für sie beantworten.",
-  "Files it also sent that cannot be shown here: {0}": "Weitere gesendete Dateien, die hier nicht gezeigt werden können: {0}"
+  "Files it also sent that cannot be shown here: {0}": "Weitere gesendete Dateien, die hier nicht gezeigt werden können: {0}",
+  "Turn on translation": "Übersetzung einschalten",
+  "Download the translator ({0})": "Übersetzer herunterladen ({0})",
+  "It comes with {0}.": "Kommt mit {0}.",
+  "No ready workflow uses it: add it by hand in the Workflow tab.": "Kein fertiger Workflow nutzt es: Füge es im Tab Workflow von Hand hinzu.",
+  "Redo shots {1}": {
+    "one": "Einstellung {1} neu machen",
+    "other": "Einstellungen {1} neu machen"
+  },
+  "Shots {1} were refused.": {
+    "one": "Einstellung {1} wurde abgelehnt.",
+    "other": "Einstellungen {1} wurden abgelehnt."
+  },
+  "Shots {1} are out of date: something they use changed after they were made.": {
+    "one": "Einstellung {1} ist veraltet: Etwas, das sie nutzt, hat sich danach geändert.",
+    "other": "Einstellungen {1} sind veraltet: Etwas, das sie nutzen, hat sich danach geändert."
+  }
 }

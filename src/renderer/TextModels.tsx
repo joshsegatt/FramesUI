@@ -1,7 +1,7 @@
 // Ajustes > Desempenho > Modelos de texto: quem escreve (Agente, Carrossel, Studio) e quem melhora o pedido de imagem, por nível de PC.
 // A lista, os tamanhos, o que está no PC e o que está em uso vêm do processo principal (src/engine/textmodels.mjs). Modelo que falta
 // tem o botão de baixar no lugar do rádio; baixar não troca a escolha: no automático, ele passa a valer se for o melhor para a placa.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { downloadText } from '../engine/speed.mjs'
 import { msg, num, tr } from '../i18n.mjs'
 import type { Downloading, TextModelRow, TextModels as Info } from './frames.d.ts'
@@ -65,8 +65,8 @@ export function useTextModels(setError: (text: string) => void) {
   return { info, dl, stopped, choose, download }
 }
 
-/** Baixar no lugar do rádio: o andamento, o motivo de ter parado e o botão. */
-export function GetModel({ name, label, models: { dl, stopped, download } }: { name: string; label: string; models: ReturnType<typeof useTextModels> }) {
+/** Baixar no lugar do rádio: o andamento, o motivo de ter parado e o botão. `children`: o que o botão diz onde nada em volta explica o que baixa. */
+export function GetModel({ name, label, models: { dl, stopped, download }, className = 'btn small', children }: { name: string; label: string; models: ReturnType<typeof useTextModels>; className?: string; children?: ReactNode }) {
   const going = name in dl
   return (
       <span className="set-get">
@@ -77,8 +77,8 @@ export function GetModel({ name, label, models: { dl, stopped, download } }: { n
             {tr('Cancel')}
           </button>
         ) : (
-          <button className="btn small" onClick={() => download(name)} aria-label={tr('Download {0}', label)}>
-            {tr('Download')}
+          <button className={className} onClick={() => download(name)} aria-label={children ? undefined : tr('Download {0}', label)}>
+            {children ?? tr('Download')}
           </button>
         )}
       </span>

@@ -53,7 +53,7 @@ import { filmRunner, filmStep, heardShots, mk, newSeed, patch, setAt, setWork, s
 import { OwnMedia } from './OwnMedia'
 import { PersonPhoto } from './PersonPhoto'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, secs, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
-import { msg, num, tr, trn } from '../i18n.mjs'
+import { getLang, msg, num, tr, trn } from '../i18n.mjs'
 import type { Camera, FilmSet, Tempo, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmShot, FilmSong, ShotSize, Trait } from './frames.d.ts'
 import { confirmDelete } from './Confirm'
 import { HowMade, putTake, Review } from './StudioCompare'
@@ -591,16 +591,21 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const canContinue = (i: number) => i + 1 < plan.shots.length && plan.shots[i + 1].place === plan.shots[i].place
 
   // Tudo já foi feito uma vez, e só falta o recusado ou o que é de uma folha de antes.
-  const again = step === 1 || step === 2 ? plan.shots.filter((_, i) => (step === 1 ? frameDue : clipDue)(doc, i)).length : 0
-  const only = again > 0 && plan.shots.every((_, i) => (step === 1 ? continues(plan, i) || has(doc.frames[i]) : has(doc.clips[i])))
+  const again = step === 1 || step === 2 ? plan.shots.flatMap((_, i) => ((step === 1 ? frameDue : clipDue)(doc, i) ? [i] : [])) : []
+  const named = (list: number[]) => new Intl.ListFormat(getLang()).format(list.map(i => num(i + 1)))
+  const refused = again.filter(i => doc.marks?.[(step === 1 ? doc.frames : doc.clips)[i] ?? ''] === 'no')
+  const older = again.filter(i => !refused.includes(i))
+  // Mais de três nomes não cabem no botão: a linha de baixo diz quais são.
+  const redo = again.length > 3 ? trn(again.length, 'Redo {0} shot', 'Redo {0} shots') : trn(again.length, 'Redo shot {1}', 'Redo shots {1}', named(again))
+  const only = again.length > 0 && plan.shots.every((_, i) => (step === 1 ? continues(plan, i) || has(doc.frames[i]) : has(doc.clips[i])))
 
   const next: { label: string; run: () => void; icon: ReactNode } =
     step === 0
       ? { label: tr('Make the cast'), run: () => void film.makeCast(doc.id), icon: <SparkleIcon size={16} weight="fill" /> }
       : step === 1
-        ? { label: only ? trn(again, 'Redo {0} shot', 'Redo {0} shots') : tr('Make the storyboard'), run: () => void film.makeFrames(doc.id), icon: <SparkleIcon size={16} weight="fill" /> }
+        ? { label: only ? redo : tr('Make the storyboard'), run: () => void film.makeFrames(doc.id), icon: <SparkleIcon size={16} weight="fill" /> }
         : step === 2
-          ? { label: only ? trn(again, 'Redo {0} shot', 'Redo {0} shots') : tr('Film the shots'), run: () => void film.makeClips(doc.id), icon: <FilmSlateIcon size={16} weight="fill" /> }
+          ? { label: only ? redo : tr('Film the shots'), run: () => void film.makeClips(doc.id), icon: <FilmSlateIcon size={16} weight="fill" /> }
           : { label: filmDone ? tr('Assemble again') : tr('Assemble the film'), run: () => void assemble(), icon: <FilmSlateIcon size={16} weight="fill" /> }
 
   const media = (i: number) => {
@@ -654,6 +659,14 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
           )}
         </div>
       </div>
+      {again.length > 0 && !busy && (
+        <p className="desk-why">
+          {[
+            refused.length > 0 && trn(refused.length, 'Shot {1} was refused.', 'Shots {1} were refused.', named(refused)),
+            older.length > 0 && trn(older.length, 'Shot {1} is out of date: something it uses changed after it was made.', 'Shots {1} are out of date: something they use changed after they were made.', named(older)),
+          ].filter(Boolean).join(' ')}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}

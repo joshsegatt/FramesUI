@@ -6,10 +6,13 @@ import path from 'node:path'
 import { dialog, shell } from 'electron'
 import { tr } from '../i18n.mjs'
 import { obj, oneOf, str } from './actions.mjs'
+import { CAMERA_FILES } from './camera.mjs'
+import { CINEMA_FILES } from './cinema.mjs'
 import { CONTROL_KINDS, controlFiles, READER_FILES } from './control.mjs'
 import { IMAGE_TEMPLATES, LIGHTER } from './image.mjs'
 import { writeWhole } from './history.mjs'
 import { fileObjective } from './models.mjs'
+import { PICK_MODEL } from './select.mjs'
 import { countModels, foldersIn, otherModelFiles, rootsIn, withoutRoot, withRoot } from './othermodels.mjs'
 
 /** @typedef {import('../main.mjs').Template} Template */
@@ -63,19 +66,28 @@ export function modelHost({ home, data, getWin, getEngine, boot, restartEngine, 
         const tpl = images.find(t => t.models.some(m => m.name === base || m.name === full))
         const users = all.filter(t => t.models.some(m => m.name === base && same(m.directory, folder)))
         const main = tpl && folder !== 'text_encoders' && folder !== 'vae'
+        const use = folder === 'checkpoints' && usable.includes(name) ? 'ckpt' : folder !== 'checkpoints' && main ? `tpl:${tpl.name}` : null
+        // O que se abre com um clique primeiro: no modo simples e com tudo baixado.
+        const way = use ? undefined : [...users].sort((a, b) => Number(!!b.app) - Number(!!a.app) || Number(ready(b)) - Number(ready(a)))[0]
         out.push({
           folder,
           name,
           bytes: found ? statSync(found.file).size : 0,
           own: !!found?.own,
-          use: folder === 'checkpoints' ? (usable.includes(name) ? 'ckpt' : null) : main ? `tpl:${tpl.name}` : null,
+          use,
+          open: way ? { name: way.name, title: way.title, app: !!way.app, why: way.appReason } : null,
           // O mesmo nome da aba Imagem e da legenda; sem fluxo da lista, a interface usa o nome do arquivo.
           title: main ? tpl.model : null,
           // Para que serve, pelos fluxos que o usam (a página Modelos agrupa por isso).
           objective: READER_FILES.includes(base) ? 'tools' : fileObjective(folder, users.map(t => t.objective)),
           // A capa do fluxo que o usa: a arte dele na página Modelos (peça compartilhada por vários fluxos não tem uma cara só).
           art: folder === 'text_encoders' || folder === 'vae' ? null : (tpl && main ? [tpl, ...users] : users).map(t => `${t.name}-1.webp`).filter(f => thumbFiles().has(f)).map(f => `frames://template/${encodeURIComponent(f)}`)[0] ?? null,
-          usedBy: [...users.map(t => t.title), ...(CONTROL_KINDS.some(k => controlFiles(k).some(f => f.name === base)) ? [tr('Guide from a photo')] : [])],
+          usedBy: [
+            ...users.map(t => t.title),
+            ...(CONTROL_KINDS.some(k => controlFiles(k).some(f => f.name === base)) ? [tr('Guide from a photo')] : []),
+            ...([...CAMERA_FILES, ...CINEMA_FILES].some(f => f.name === base) ? [tr('Studio')] : []),
+            ...(base === PICK_MODEL.name ? [tr('Edit')] : []),
+          ],
           // Fluxos com tudo baixado que param de funcionar sem este arquivo.
           breaks: users.filter(ready).map(t => t.title),
         })

@@ -210,7 +210,7 @@ try {
     await click('.desk-slot:nth-child(1) .desk-card')
     await waitFor('revisão do plano', `document.querySelectorAll('.desk-verdict .btn').length === 3`, 10)
     here(await js(`document.querySelectorAll('.desk-mark').length === 1 && !!document.querySelector('.desk-slot:nth-child(3) .desk-mark[data-mark=old]')`), 'só o plano 3 deveria estar desatualizado')
-    here(/1/.test(await next()), `o botão da etapa deveria refazer 1 plano: ${await next()}`)
+    here(/^\D*3\D*$/.test(await next()), `o botão da etapa deveria refazer só o plano 3: ${await next()}`)
     await click(verdict(1))
     await waitFor('aprovado', `!!document.querySelector('.desk-slot:nth-child(1) .desk-mark[data-mark=ok]')`, 5)
     await click(verdict(2))
@@ -245,7 +245,7 @@ try {
     here((await next()) !== full && (await js(`document.querySelectorAll('.desk-steps li[data-state=done]').length`)) === 3, `com o velho aprovado, só falta montar: ${await next()}`)
     await click(verdict(2))
     await sleep(200)
-    here(/1/.test(await next()) && (await js(`document.querySelectorAll('.desk-steps li[data-state=done]').length`)) === 2, `recusado, o vídeo dele volta a faltar: ${await next()}`)
+    here(/^\D*3\D*$/.test(await next()) && (await js(`document.querySelectorAll('.desk-steps li[data-state=done]').length`)) === 2, `recusado, o vídeo dele volta a faltar: ${await next()}`)
     await js(`document.querySelector('.studio-back')?.click()`)
     await broken('revisão')
   }

@@ -383,7 +383,6 @@
   "Node video": "Video del nodo",
   "None": "Ninguno",
   "None available": "Ninguno disponible",
-  "None of the models on this computer can translate yet. Download Z-Image-Turbo or Krea-2 on the Models page: they bring one that can.": "Ningún modelo de este equipo sabe traducir todavía. Descarga Z-Image-Turbo o Krea-2 en la página Modelos: traen uno que sabe.",
   "Not allowed by the author": "El autor no lo permite",
   "Not enough space to install": "No hay espacio suficiente para instalar",
   "Not installed": "No instalada",
@@ -2599,5 +2598,21 @@
   "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "Activado: quien reciba una copia puede leer tu petición y abrir sus nodos. En el mismo disco que FramesUI, no ocupa espacio extra.",
   "An agent wants to use a photo or a video of a person": "Un agente quiere usar una foto o un vídeo de una persona",
   "Allow it only if everyone in it agreed. The agent cannot answer this for them.": "Permítelo solo si todas las personas que aparecen aceptaron. El agente no puede responder por ellas.",
-  "Files it also sent that cannot be shown here: {0}": "Archivos que también envió y no se pueden mostrar aquí: {0}"
+  "Files it also sent that cannot be shown here: {0}": "Archivos que también envió y no se pueden mostrar aquí: {0}",
+  "Turn on translation": "Activar la traducción",
+  "Download the translator ({0})": "Descargar el traductor ({0})",
+  "It comes with {0}.": "Viene con {0}.",
+  "No ready workflow uses it: add it by hand in the Workflow tab.": "Ningún flujo listo lo usa: añádelo a mano en la pestaña Flujo.",
+  "Redo shots {1}": {
+    "one": "Rehacer el plano {1}",
+    "other": "Rehacer los planos {1}"
+  },
+  "Shots {1} were refused.": {
+    "one": "Rechazaste el plano {1}.",
+    "other": "Rechazaste los planos {1}."
+  },
+  "Shots {1} are out of date: something they use changed after they were made.": {
+    "one": "El plano {1} quedó desactualizado: algo que usa cambió después de hacerlo.",
+    "other": "Los planos {1} quedaron desactualizados: algo que usan cambió después de hacerlos."
+  }
 }

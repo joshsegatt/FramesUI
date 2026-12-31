@@ -9,11 +9,12 @@ import { AgentsSettings } from './Agents'
 import { Account, useAccount } from './Account'
 import { Backup, BACKUP_ROWS } from './Backup'
 import { search } from './search'
-import { TEXT_MODEL_ROWS, TextModels } from './TextModels'
+import { GetModel, TEXT_MODEL_ROWS, TextModels, type useTextModels } from './TextModels'
 import { Toggle } from './Toggle'
 import { UPDATE_ROWS, Updates, UpdateStatus } from './Updates'
 import { LANGS, msg, num, tr, trn } from '../i18n.mjs'
-import type { BootInfo, MemorySetting, Status } from './frames.d.ts'
+import { gbs } from './fit'
+import type { BootInfo, MemorySetting, Status, TranslateStatus } from './frames.d.ts'
 import { message } from './message'
 
 export const MEMORY_MODES: { key: MemorySetting; label: string; text: string }[] = [
@@ -39,8 +40,9 @@ interface Props {
   boot: BootInfo
   langSetting: string
   changeLang: (next: string) => void
-  translate: { on: boolean; enhance: boolean; ready: boolean; best: boolean; sees: boolean }
-  setTranslate: Dispatch<SetStateAction<{ on: boolean; enhance: boolean; ready: boolean; best: boolean; sees: boolean }>>
+  translate: TranslateStatus
+  setTranslate: Dispatch<SetStateAction<TranslateStatus>>
+  texts: ReturnType<typeof useTextModels>
   agentWeb: boolean
   setAgentWeb: Dispatch<SetStateAction<boolean>>
   memoryBusy: boolean
@@ -53,7 +55,7 @@ interface Props {
   onRestored: (now: { lang: string; setting: string }) => void
 }
 
-export function Settings({ boot, langSetting, changeLang, translate, setTranslate, agentWeb, setAgentWeb, memoryBusy, busy, changeMemory, modeName, error, setError, diagButton, onRestored }: Props) {
+export function Settings({ boot, langSetting, changeLang, translate, setTranslate, texts, agentWeb, setAgentWeb, memoryBusy, busy, changeMemory, modeName, error, setError, diagButton, onRestored }: Props) {
   const [tab, setTab] = useState<Tab>('general')
   const [query, setQuery] = useState('')
   const [library, setLibrary] = useState<LibraryInfo | null>(null)
@@ -124,6 +126,21 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
   // Com busca: as linhas que batem, de qualquer aba; sem: as da aba aberta.
   const show = (id: string) => (typed ? found.has(id) : tabOf(id) === tab)
   const any = (...ids: string[]) => ids.some(show)
+  /** Sem modelo que faça isto não há o que ligar: no lugar da chave, o que baixar. */
+  const missing = (id: string, label: string, why: string) => {
+    const get = texts.info?.helper
+    return (
+      <div className="set-row" hidden={!show(id)} data-missing={id}>
+        <span className="set-text">
+          <b>{label}</b>
+          <span className="set-desc">
+            {why} {get && tr('It is downloaded once and works on this computer: {0}, {1}.', get.label, gbs(get.size))}
+          </span>
+        </span>
+        {get && <GetModel name={get.download!} label={get.label} models={texts} />}
+      </div>
+    )
+  }
   // Na busca, a aba de onde a seção vem (quando o nome dela não é o mesmo da seção).
   const tabLabel = (t: Tab, title: string) => {
     const name = tr(TABS.find(x => x.key === t)!.label)
@@ -189,34 +206,34 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
                   </select>
                 </div>
               </div>
-              <Toggle
-                hidden={!show('translate')}
-                label={tr('Translate to English')}
-                desc={
-                  translate.ready
-                    ? tr('The models follow English best. The translation is done on your computer, by a model you already have, and the result shows the English text.')
-                    : tr('None of the models on this computer can translate yet. Download Z-Image-Turbo or Krea-2 on the Models page: they bring one that can.')
-                }
-                checked={translate.on}
-                onChange={on => {
-                  setTranslate(t => ({ ...t, on }))
-                  window.api.setTranslate(on).catch(err => setError(message(err)))
-                }}
-              />
-              <Toggle
-                hidden={!show('enhance')}
-                label={tr('Improve prompt')}
-                desc={
-                  translate.ready
-                    ? tr('A local model rewrites short prompts into a full description in the way each image model reads best. Text in quotes stays as written, and the result shows the prompt that was used.')
-                    : tr('None of the models on this computer can translate yet. Download Z-Image-Turbo or Krea-2 on the Models page: they bring one that can.')
-                }
-                checked={translate.enhance}
-                onChange={on => {
-                  setTranslate(t => ({ ...t, enhance: on }))
-                  window.api.setEnhance(on).catch(err => setError(message(err)))
-                }}
-              />
+              {translate.ready ? (
+                <Toggle
+                  hidden={!show('translate')}
+                  label={tr('Translate to English')}
+                  desc={tr('The models follow English best. The translation is done on your computer, by a model you already have, and the result shows the English text.')}
+                  checked={translate.on}
+                  onChange={on => {
+                    setTranslate(t => ({ ...t, on }))
+                    window.api.setTranslate(on).catch(err => setError(message(err)))
+                  }}
+                />
+              ) : (
+                missing('translate', tr('Translate to English'), tr('No model on this computer can translate yet.'))
+              )}
+              {translate.writes ? (
+                <Toggle
+                  hidden={!show('enhance')}
+                  label={tr('Improve prompt')}
+                  desc={tr('A local model rewrites short prompts into a full description in the way each image model reads best. Text in quotes stays as written, and the result shows the prompt that was used.')}
+                  checked={translate.enhance}
+                  onChange={on => {
+                    setTranslate(t => ({ ...t, enhance: on }))
+                    window.api.setEnhance(on).catch(err => setError(message(err)))
+                  }}
+                />
+              ) : (
+                missing('enhance', tr('Improve prompt'), tr('No model on this computer can do this yet.'))
+              )}
             </div>
           </section>
 

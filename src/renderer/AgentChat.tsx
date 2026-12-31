@@ -889,6 +889,16 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   const thinkingFor = (t: AgentTurn) => (t.since ? Math.max(0, Math.floor((now - t.since) / 1000)) : 0)
   const runOf = (id: string | null | undefined) => (id ? runs.find(r => r.id === id) : undefined)
 
+  // Sem nenhum modelo de texto o Cue não pensa: o que falta fica junto do campo, também numa conversa já aberta, e não só no menu.
+  const need = info && !info.brain && toGet && (
+    <div className="agent-get agent-need" data-brain={toGet.id}>
+      <span>
+        <b>{tr('Cue needs a model to think')}</b>
+        <small>{tr('It is downloaded once and works on this computer: {0}, {1}.', toGet.label, gbs(toGet.size))}</small>
+      </span>
+      <GetModel name={toGet.download!} label={toGet.label} models={models} className="btn primary" />
+    </div>
+  )
   // A caixa de texto: no começo fica no meio da página, entre a pergunta e os cartões; com conversa, presa embaixo.
   const composer = (
       <form
@@ -1304,16 +1314,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
             <h2>{open ? tr('What should we do with this image?') : tr('What shall we create?')}</h2>
             <p>{tr('I’m Cue. Describe the idea and I’ll prepare a plan for your approval.')}</p>
             {composer}
-            {/* Sem nenhum modelo de texto o Cue não pensa: o que falta fica aqui, e não só no menu. */}
-            {info && !info.brain && toGet && (
-              <div className="agent-get agent-need" data-brain={toGet.id}>
-                <span>
-                  <b>{tr('Cue needs a model to think')}</b>
-                  <small>{tr('It is downloaded once and works on this computer: {0}, {1}.', toGet.label, gbs(toGet.size))}</small>
-                </span>
-                <GetModel name={toGet.download!} label={toGet.label} models={models} />
-              </div>
-            )}
+            {need}
             {open ? (
               <ul className="agent-suggestions" data-open="">
                 {SUGGESTIONS.map(s => (
@@ -1668,6 +1669,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
               <ArrowDownIcon size={18} weight="bold" />
             </button>
           )}
+          {need}
           {composer}
         </div>
       )}

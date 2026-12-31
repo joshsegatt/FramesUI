@@ -881,7 +881,10 @@ async function improveText(text, template, style, { signal, queued, started }) {
 action('frames:translator', { name: 'translate.status', description: 'Whether prompts in other languages are translated, whether prompts are improved, and if a local model can do it; whether Best result is on, and if a local vision model can pick.', risk: 'read', input: obj() }, async () => {
   await boot()
   const s = readSettings()
-  return { on: s.translate, enhance: s.enhance, ready: !!(await translator()), best: s.best, sees: !!(await agentBrain(EYES))?.sees }
+  const by = await translator()
+  // Quem só traduz (TRANSLATE_ONLY) não reescreve; o Upsampler reescreve, e não traduz.
+  const writes = (!!by && !TRANSLATE_ONLY.has(path.basename(by.name))) || (!!engine && !!promptModelNow(s.promptModel, await options(engine.url, 'CLIPLoader', 'clip_name'), simulatedCard(s.vramGb, process.env.FRAMES_VRAM_GB).vramGb))
+  return { on: s.translate, enhance: s.enhance, ready: !!by, writes, best: s.best, sees: !!(await agentBrain(EYES))?.sees }
 })
 action('frames:set-enhance', { name: 'enhance.set', description: 'Turn on or off rewriting short image prompts into a full description for the chosen model.', risk: 'system', args: ['on'], input: obj({ on: bool }) }, ({ on }) =>
   writeSettings({ ...readSettings(), enhance: !!on }),
@@ -907,12 +910,15 @@ action('frames:text-models', { name: 'text.models', description: 'The local mode
   // O reescritor de sempre: o mesmo que translator() acha no motor.
   const by = TRANSLATORS.find(([file]) => have.includes(file))?.[0]
   const writer = by && !TRANSLATE_ONLY.has(by) ? (BRAIN_INFO[by]?.label ?? by) : null
+  // O da lista que também traduz, melhora o pedido e escolhe o Melhor resultado: um download para quem não tem nenhum.
+  const helper = TEXT_MODELS.map(row).find(m => TRANSLATORS.some(([file]) => file === TEXT_MODELS.find(x => x.id === m.id)?.file))
   return {
     text: s.textModel,
     prompt: s.promptModel,
     vram,
     inUse: { agent: labelOf('agent'), carousel: labelOf('carousel'), director: labelOf('director'), eyes: pickBrain(FILM_EYES, have, vram)?.label ?? null, prompt: promptModelNow(s.promptModel, have, vram)?.label ?? writer },
     texts: TEXT_MODELS.map(row),
+    helper: helper && !helper.installed ? helper : null,
     eyes: EYE_MODELS.map(row),
     // Sem endereço para baixar, só aparece para quem já tem o arquivo.
     prompts: PROMPT_MODELS.map(row).filter(m => m.installed || m.download),
