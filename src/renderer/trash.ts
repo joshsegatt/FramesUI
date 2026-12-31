@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } 
 import { trn } from '../i18n.mjs'
 import type { Entry } from './frames.d.ts'
 import type { DeleteMany } from './Gallery'
+import { heldInputs } from './held'
 import { message } from './message'
 
 type Shown = { image: Entry | null; video: Entry | null }
@@ -17,9 +18,11 @@ interface Deps {
   setError: (text: string) => void
   setAlarm: (text: string) => void
   say: (text: string) => void
+  /** Onde o App guarda as fotos escolhidas; uma referência, porque apagar vários não redesenha com ele. */
+  photos: { current: unknown }
 }
 
-export function useTrash({ shown, setShown, setHistory, agentOpen, setAgentOpen, setError, setAlarm, say }: Deps) {
+export function useTrash({ photos, shown, setShown, setHistory, agentOpen, setAgentOpen, setError, setAlarm, say }: Deps) {
   // Desfazer a última exclusão: fica um tempo na tela, e a exclusão seguinte toma o lugar.
   const [undo, setUndo] = useState<{ files: string[]; busy?: boolean } | null>(null)
   useEffect(() => {
@@ -42,6 +45,10 @@ export function useTrash({ shown, setShown, setHistory, agentOpen, setAgentOpen,
     }
   }
 
+  /** A foto de partida vai junto, se nada mais a usa. Falhar aqui só a deixa no PC, e o registro diz. */
+  const trashPhotos = () => void window.api.trashInputs({ held: heldInputs(photos.current) }).catch(() => {})
+  useEffect(() => window.api.onInputsReady(trashPhotos), [])
+
   // Manda o resultado para a Lixeira do Windows (dá para recuperar de lá) e tira do histórico.
   async function trash(entry: Entry) {
     // Tira da tela antes: um vídeo tocando segura o arquivo e o Windows recusaria mandar para a Lixeira.
@@ -54,6 +61,7 @@ export function useTrash({ shown, setShown, setHistory, agentOpen, setAgentOpen,
       await new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)))
       setHistory(await window.api.trash(entry.file))
       setUndo({ files: [entry.file] })
+      trashPhotos()
     } catch (err) {
       setShown(before)
       setAgentOpen(agentOpen)
@@ -98,7 +106,9 @@ export function useTrash({ shown, setShown, setHistory, agentOpen, setAgentOpen,
     } finally {
       await window.api.history().then(setHistory, () => {})
     }
-    if (gone.length) setUndo({ files: gone })
+    if (!gone.length) return
+    setUndo({ files: gone })
+    trashPhotos()
   }, [])
 
   return { undo, undoTrash, trash, trashMany }

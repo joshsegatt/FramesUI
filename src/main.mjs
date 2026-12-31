@@ -634,7 +634,10 @@ function track(key) {
       job.id = id
       if (job.ctrl.signal.aborted) void cancelEngineJob(id) // cancelado antes de o motor responder
     },
-    done: () => jobs.get(key) === job && jobs.delete(key),
+    done: () => {
+      if (jobs.get(key) === job) jobs.delete(key)
+      if (!jobs.size) askAgain()
+    },
   }
 }
 // Vez de entregar ao motor: os pedidos chegam a ele na ordem dos cliques, mesmo que um leve mais tempo para ser montado.
@@ -1330,7 +1333,7 @@ action('frames:favorite', { name: 'history.favorite', description: 'Mark or unma
 action('frames:screen-error', { name: 'app.screen-error', description: 'Log an error of the window.', risk: 'read', ui: true, args: ['...'], input: obj({ text: str(2000) }, ['text']) }, ({ text }) => writeLog(`Window error: ${text}`))
 
 // Apagar e desfazer (src/engine/trashhost.mjs).
-trashHost({ historyFile, readHistory, writeHistory, forScreen, outputFile, writeLog, action })
+const { askAgain } = trashHost({ data, inputDir, jobs, historyFile, readHistory, writeHistory, forScreen, outputFile, writeLog, send, action })
 
 // Backup (src/engine/backuphost.mjs).
 backupHost({

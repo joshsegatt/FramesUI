@@ -275,7 +275,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
                 <Toggle
                   hidden={!show('flow-in-copies')}
                   label={tr('Keep the prompt and the nodes inside the copies')}
-                  desc={library.flow ? tr('On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.') : tr('Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.')}
+                  desc={library.flow ? tr('On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, videos take no extra space.') : tr('Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.')}
                   checked={library.flow}
                   onChange={on => void setLib({ flow: on })}
                 />

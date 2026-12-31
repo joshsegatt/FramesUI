@@ -8,6 +8,7 @@ import { app, dialog, shell } from 'electron'
 import { inEnglish, tr } from '../i18n.mjs'
 import { bool, bytes, obj, oneOf, str } from './actions.mjs'
 import { withoutRequest } from './clean.mjs'
+import { isVideoFile } from './history.mjs'
 import { withOrigin } from './origin.mjs'
 import { freeName, libraryPath } from './library.mjs'
 import { srt } from './montage.mjs'
@@ -39,7 +40,10 @@ export function libraryHost({ getWin, writeLog, readSettings, writeSettings, rea
     const clean = withoutRequest(bytes)
     return clean === bytes ? null : clean
   }
-  /** O arquivo sem o pedido; senão, um link do Windows no mesmo disco (não ocupa espaço) ou uma cópia em outro. @param {string} from @param {string} to */
+  /**
+   * O arquivo sem o pedido; senão, uma cópia. Só o vídeo é um link do Windows no mesmo disco (não ocupa espaço): a imagem a pessoa abre
+   * num editor e salva por cima, e com o link mudaria a do Histórico também. @param {string} from @param {string} to
+   */
   const place = (from, to) => {
     const clean = unload(from)
     if (clean) {
@@ -54,6 +58,7 @@ export function libraryHost({ getWin, writeLog, readSettings, writeSettings, rea
       return
     }
     try {
+      if (!isVideoFile(from)) throw new Error('copy')
       linkSync(from, to)
     } catch {
       copyFileSync(from, to)

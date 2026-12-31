@@ -57,6 +57,23 @@ test('backup e volta num PC vazio: tudo igual, sem o que não é da pessoa', asy
   assert.equal(readdirSync(path.join(b, 'output')).length, 2)
 })
 
+test('o backup leva a foto de partida que algo usa e a que não é do app, e deixa a solta', async t => {
+  const dir = place(t)
+  const [a, to] = ['a', 'copia'].map(d => path.join(dir, d))
+  fill(a, {
+    'output/x.png': 'x',
+    'input/frames_editar_1.jpg': 'do resultado',
+    'input/frames_pintura_1.png': 'do pedido ao motor',
+    'input/frames_meu_1.jpg': 'do filme',
+    'input/frames_fundo_1.jpg': 'solta',
+    'input/minha.jpg': 'da pessoa',
+    'frames-history.json': [entry('x.png', 1, { startImage: 'frames_editar_1.jpg', graph: { 1: { inputs: { image: 'frames_pintura_1.png' } } } })],
+    'films/f.json': { id: 'f', product: 'frames_meu_1.jpg' },
+  })
+  await makeBackup({ data: a, to, version: '1' })
+  assert.deepEqual(readdirSync(path.join(to, 'input')).sort(), ['frames_editar_1.jpg', 'frames_meu_1.jpg', 'frames_pintura_1.png', 'minha.jpg'])
+})
+
 test('nome repetido com outro conteúdo: os dois ficam e os documentos seguem o nome novo', async t => {
   const dir = place(t)
   const [a, b, to] = ['a', 'b', 'copia'].map(d => path.join(dir, d))

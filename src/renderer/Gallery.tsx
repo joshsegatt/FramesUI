@@ -119,7 +119,7 @@ export const Gallery = memo(function Gallery({ list, onOpen, onDelete }: { list:
     const yes = await confirmDelete({
       title: trn(chosen.length, 'Delete {0} result?', 'Delete {0} results?'),
       text: [
-        tr('The files go to the Recycle Bin and leave the History. Right after, you can still undo.'),
+        tr('The files go to the Recycle Bin and leave the History, with the starting photos that nothing else uses. Right after, you can still undo.'),
         ...(favs ? [trn(favs, '{0} of them is a favorite.', '{0} of them are favorites.')] : []),
         ...(used ? [trn(used, '{0} of them is part of a carousel or film, which will be left without it.', '{0} of them are part of a carousel or film, which will be left without them.')] : []),
       ],
