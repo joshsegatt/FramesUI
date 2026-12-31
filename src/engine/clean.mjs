@@ -2,6 +2,7 @@
 // O que o motor escreve dentro de cada resultado (o pedido inteiro, com o texto e os nomes das fotos, e o fluxo) fica no arquivo do
 // Histórico. A cópia que a pessoa manda a alguém sai sem isso, e a imagem, o som e a marca de origem (origin.mjs) não mudam. Puro e testado.
 import { closing } from '../renderer/flow/import.mjs'
+import { isSigned } from './origin.mjs'
 
 const latin = (/** @type {Buffer} */ b, /** @type {number} */ from, /** @type {number} */ to) => b.toString('latin1', from, to)
 
@@ -68,7 +69,7 @@ function blank(b) {
  */
 export function withoutRequest(bytes) {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  if (b.includes('c2pa.claim')) return bytes
+  if (isSigned(b)) return bytes
   const kept =
     latin(b, 0, 4) === '\x89PNG' ? png(b) : b[0] === 0xff && b[1] === 0xd8 ? jpeg(b) : latin(b, 0, 4) === 'RIFF' && latin(b, 8, 12) === 'WEBP' ? webp(b) : blank(b)
   const out = Buffer.concat(kept)

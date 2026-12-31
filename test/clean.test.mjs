@@ -58,6 +58,12 @@ test('JPEG e WebP: sai o Exif, onde o pedido vai; o tamanho e o aviso do WebP ac
 })
 
 test('arquivo assinado pelo fabricante não é mexido', () => {
-  const made = Buffer.concat([sign, image[0], chunk('tEXt', Buffer.from('c2pa.claim\0x')), image[1], image[2]])
+  const told = chunk('tEXt', Buffer.from(`prompt\0${request}`))
+  const signature = chunk('caBX', Buffer.from('\0\0\0\x40jumb\0\0\0\x1ejumdc2pa\0\x11\0\x10\x80\0\0\xaa\0\x38\x9b\x71\x03c2pa\0', 'latin1'))
+  const made = Buffer.concat([sign, image[0], signature, told, image[1], image[2]])
   assert.equal(withoutRequest(made), made)
+  // Quem só escreve o nome da assinatura no pedido não a tem: o pedido sai, e a marca de origem entra.
+  const named = Buffer.concat([sign, image[0], chunk('tEXt', Buffer.from(`prompt\0${request.replace('segredo', 'segredo jumdc2pa c2pa.claim')}`)), image[1], image[2]])
+  assert.doesNotMatch(Buffer.from(withoutRequest(named)).toString('latin1'), SECRET)
+  assert.notEqual(withOrigin(named, 'generated'), named)
 })

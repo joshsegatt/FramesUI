@@ -75,6 +75,11 @@ const has = (b, s, at = 0) => [...s].every((c, i) => b[at + i] === c.charCodeAt(
 /** O identificador da caixa XMP num MP4 (especificação do XMP, parte 3). */
 const MP4_XMP = [0xbe, 0x7a, 0xcf, 0xcb, 0x97, 0xa9, 0x42, 0xe8, 0x9c, 0x71, 0x99, 0x94, 0x91, 0xe3, 0xaf, 0xac]
 
+/** O começo de toda assinatura C2PA, em qualquer formato (a caixa jumd e o identificador dela). Pelos zeros do meio, nenhum texto de um pedido o imita. */
+const C2PA = Buffer.from('6a756d6463327061001100108000' + '00aa00389b71', 'hex')
+/** O fabricante assinou este arquivo? Mexer nele estragaria a assinatura. @param {Buffer} b */
+export const isSigned = b => b.includes(C2PA)
+
 /**
  * O arquivo com a marca; o mesmo `bytes` quando já tem uma origem dita (a dele ou a de um fabricante, que assina o arquivo: mexer
  * estragaria a assinatura) ou é de um tipo que não se sabe marcar.
@@ -82,7 +87,7 @@ const MP4_XMP = [0xbe, 0x7a, 0xcf, 0xcb, 0x97, 0xa9, 0x42, 0xe8, 0x9c, 0x71, 0x9
  */
 export function withOrigin(bytes, origin) {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  if (b.includes('digitalsourcetype/') || b.includes('c2pa.claim')) return bytes
+  if (b.includes('digitalsourcetype/') || isSigned(b)) return bytes
   const x = xmp(origin)
   if (has(b, '\x89PNG')) {
     // Logo depois do IHDR, que é sempre o primeiro e tem 25 bytes.
