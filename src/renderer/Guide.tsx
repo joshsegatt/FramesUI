@@ -5,7 +5,7 @@ import { DownloadSimpleIcon, PersonSimpleRunIcon, XIcon } from '@phosphor-icons/
 import { Download } from './cue/Download'
 import { downloadText, halted } from '../engine/speed.mjs'
 import { CONTROL_KINDS, CONTROL_STRENGTH, controlSize, MIN_STRENGTH } from '../engine/control.mjs'
-import { msg, num, tr } from '../i18n.mjs'
+import { msg, tr } from '../i18n.mjs'
 import type { ControlKind, Downloading, GuideFiles, GuideSource } from './frames.d.ts'
 import { FileButton } from './FileButton'
 
@@ -122,7 +122,7 @@ export function Guide({ value, draft, ready, files, downloads, gbs, onPick, onCh
         {tr('How closely')} <output>{pct}%</output>
       </span>
       <input type="range" min={min} max={100} value={pct} onChange={e => onChange({ strength: Number(e.target.value) / 100 })} style={{ '--fill': `${((pct - min) / (100 - min)) * 100}%` } as CSSProperties} aria-label={tr('How closely')} />
-      <small>{tr('Keeps the shape of the photo: {0} × {1}.', num(size.width), num(size.height))}</small>
+      <small>{tr('Keeps the shape of the photo: {0}×{1}.', size.width, size.height)}</small>
     </div>
   )
 }

@@ -202,6 +202,9 @@
 .carousel-composer .carousel-brand {
   margin: 2px 4px 0;
 }
+.carousel-composer .carousel-photo .btn {
+  min-height: var(--control);
+}
 .carousel-composer > .carousel-check {
   margin: 0 4px;
 }

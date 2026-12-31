@@ -19,7 +19,7 @@ import { message } from './message'
 
 export const MEMORY_MODES: { key: MemorySetting; label: string; text: string }[] = [
   { key: 'auto', label: msg('Automatic'), text: msg('Economy on cards with up to 8 GB; Maximum quality on larger ones.') },
-  { key: 'economy', label: msg('Economy'), text: msg('Model weights in fp8: uses about half the memory, with a small loss of detail.') },
+  { key: 'economy', label: msg('Economy'), text: msg('Compact version of the model: uses about half the memory, with a small loss of detail.') },
   { key: 'max', label: msg('Maximum quality'), text: msg("Weights at their original precision. What does not fit on the card stays in the PC's memory, more slowly.") },
 ]
 
@@ -357,7 +357,8 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
           {/* Agente */}
           <section className="set-section" hidden={!any('wiki', 'auto-run', 'remember')}>
             {tabLabel('agent', sections.agent)}
-            <h2>{sections.agent}</h2>
+            {/* A aba já diz o nome; na busca, sem aba escolhida, quem diz é o título. */}
+            <h2 className={typed ? undefined : 'sr-only'}>{sections.agent}</h2>
             <div className="set-card">
               <Toggle
                 hidden={!show('wiki')}
@@ -402,7 +403,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
           {/* Integrações MCP: a seção dos agentes de fora (Agents.tsx), no cartão. */}
           <section className="set-section" hidden={!any('mcp')}>
             {tabLabel('mcp', sections.mcp)}
-            <h2>{sections.mcp}</h2>
+            <h2 className={typed ? undefined : 'sr-only'}>{sections.mcp}</h2>
             <div className="set-card set-mcp">
               <AgentsSettings onError={setError} />
             </div>

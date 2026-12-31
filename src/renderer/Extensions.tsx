@@ -1,3 +1,4 @@
+import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { getLang, num, tr } from '../i18n.mjs'
 import type { BootInfo, ExtensionInfo } from './frames'
@@ -15,6 +16,7 @@ export function Extensions({ boot, onBoot, focus, onFocusDone }: Props) {
   const [step, setStep] = useState<{ id: string; step: string } | null>(null)
   const [confirm, setConfirm] = useState<{ id: string; action: 'install' | 'remove' } | null>(null)
   const [error, setError] = useState('')
+  const [query, setQuery] = useState('')
   // Ocupado desde o clique (o primeiro aviso de etapa do processo principal demora um pouco a chegar).
   const [pending, setPending] = useState(false)
 
@@ -50,6 +52,8 @@ export function Extensions({ boot, onBoot, focus, onFocusDone }: Props) {
 
   const titles = (ids: string[]) => ids.map(id => list?.find(e => e.id === id)?.title ?? id).join(', ')
   const busy = !!step || pending
+  const words = query.trim().toLocaleLowerCase()
+  const shown = list?.filter(e => `${e.title} ${e.description} ${e.repo}`.toLocaleLowerCase().includes(words)) ?? []
 
   return (
     <section className="page stage-page extensions">
@@ -57,7 +61,13 @@ export function Extensions({ boot, onBoot, focus, onFocusDone }: Props) {
       <Hero name={tr('Extensions')} title={tr('More nodes for your workflows')}>
         {tr('Node packs made by the community. They run on your computer with your permissions, so FramesUI only installs the ones on this list, in a reviewed version, and checks the code every time the engine starts.')}
       </Hero>
-      <p className="muted ext-count">{list ? tr('{0} of {1} installed', list.filter(e => e.installed).length, list.length) : tr('Loading…')}</p>
+      <div className="ext-find">
+        <p className="muted ext-count">{list ? tr('{0} of {1} installed', list.filter(e => e.installed).length, list.length) : tr('Loading…')}</p>
+        <label className="search-box">
+          <MagnifyingGlassIcon size={18} aria-hidden="true" />
+          <input className="tpl-search" type="search" placeholder={tr('Search by name or what it does')} aria-label={tr('Search by name or what it does')} value={query} onChange={e => setQuery(e.target.value)} />
+        </label>
+      </div>
 
       {boot.extensions.off.length > 0 && (
         <p className="ext-alert" role="alert">
@@ -75,16 +85,17 @@ export function Extensions({ boot, onBoot, focus, onFocusDone }: Props) {
         </p>
       )}
 
-      {list && (
+      {list && !shown.length && <p className="muted">{tr('Nothing found for "{0}".', query.trim())}</p>}
+      {shown.length > 0 && (
         <ul className="ext-list">
-          {list.map(e => {
+          {shown.map(e => {
             const working = step?.id === e.id
             return (
               <li key={e.id} id={`ext-${e.id}`} data-installed={e.installed || undefined}>
                 <div className="ext-info">
                   <div className="ext-title">
                     <h2>{e.title}</h2>
-                    <span className="ext-state" data-on={e.enabled || undefined}>
+                    <span className={`ext-state${e.installed ? '' : ' sr-only'}`} data-on={e.enabled || undefined}>
                       {e.installed ? (e.enabled ? tr('On') : tr('Off')) : tr('Not installed')}
                     </span>
                   </div>

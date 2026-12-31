@@ -28,10 +28,20 @@
   gap: 8px 16px;
 }
 .models-head {
+  /* Rolando, os nomes das colunas ficam, logo abaixo do topo. */
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--panel);
   padding: 14px 0 12px;
   border-bottom: 1px solid var(--divider);
   color: var(--text-2);
   font-size: 12px;
+}
+/* Quase tudo cabe: só o que foge disso leva cor. */
+.model-fit .tpl-fit[data-level='ok'] {
+  color: var(--text-2);
+  font-weight: 400;
 }
 .model-group {
   display: grid;
@@ -340,16 +350,22 @@
 .model-link {
   display: grid;
   gap: 16px;
-  padding: 20px 24px;
+  padding: 16px 24px;
   border: 1px solid var(--divider);
   border-radius: var(--r-l);
   background: var(--panel);
 }
 .model-link form {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(240px, 1.2fr) auto;
+  grid-template-columns: auto auto minmax(240px, 1fr) auto;
   align-items: center;
   gap: 16px;
+}
+.model-link input::placeholder {
+  text-overflow: ellipsis;
+}
+.model-link form .btn:disabled {
+  box-shadow: inset 0 0 0 1px var(--divider);
 }
 .model-link form > svg {
   color: var(--text-2);

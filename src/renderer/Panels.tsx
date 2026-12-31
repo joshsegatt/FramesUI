@@ -8,7 +8,7 @@ import { TPL } from './compare'
 import { Download } from './cue/Download'
 import { Consent } from './Consent'
 import { FileButton } from './FileButton'
-import { gbs, modelName, type Fit } from './fit'
+import { gbs, modelName, secs, type Fit } from './fit'
 import type { AppInfo, BootInfo, Downloading, EditInfo, ImageModel, RefImage, RefKind, ToolInfo } from './frames'
 import { Icon, icons } from './icons'
 import { message } from './message'
@@ -222,7 +222,7 @@ export function AppPanel({ app, images, onImage, agree, format, setFormat, secon
       {has('duration') && (
         <label className="field">
           <span>
-            {tr('Duration')} <output>{Math.min(seconds, maxSeconds)}s</output>
+            {tr('Duration')} <output>{secs(Math.min(seconds, maxSeconds))}</output>
           </span>
           {/* O teto vem do fluxo (o Causal Forcing para em 5 s); sem teto, 10. */}
           <input type="range" min={1} max={maxSeconds} value={Math.min(seconds, maxSeconds)} onChange={e => setSeconds(Number(e.target.value))} style={fill(Math.min(seconds, maxSeconds), 1, maxSeconds)} />
@@ -298,7 +298,7 @@ export function VideoPanel({ boot, onApp, format, setFormat, quality, setQuality
 
       <fieldset className="field">
         <legend>
-          {tr('Quality')} <output>{VIDEO_SIZES[format][quality].join(' × ')}</output>
+          {tr('Quality')} <output>{VIDEO_SIZES[format][quality].join('×')}</output>
         </legend>
         <div className="tabs slide wide" style={{ '--i': quality === 'draft' ? 0 : 1, '--n': 2 } as CSSProperties}>
           <button aria-pressed={quality === 'draft'} onClick={() => setQuality('draft')}>{tr('Draft')}</button>
@@ -312,12 +312,12 @@ export function VideoPanel({ boot, onApp, format, setFormat, quality, setQuality
 
       <fieldset className="field">
         <legend>
-          {tr('Duration')} <output>{seconds}s</output>
+          {tr('Duration')} <output>{secs(seconds)}</output>
         </legend>
         <div className="tabs slide wide" style={{ '--i': seconds - 2, '--n': 4 } as CSSProperties}>
           {[2, 3, 4, 5].map(s => (
             <button key={s} aria-pressed={seconds === s} onClick={() => setSeconds(s)}>
-              {s}s
+              {secs(s)}
             </button>
           ))}
         </div>

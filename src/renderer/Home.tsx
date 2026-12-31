@@ -23,14 +23,15 @@ const OVER = 84
 const TURN = 9000
 
 interface Scene extends DepthScene {
+  /** O que se vê nela: Cinema e Anime já são nomes de estúdio e de estilo na mesma página. */
   name: string
   idea: string
 }
 export const SCENES: Scene[] = [
-  { video: bride, image: brideImg, top: 0.06, name: msg('Cinema'), idea: msg('A bride on a black motorcycle escapes a wall of fire at night, her long veil flying behind her') },
-  { video: cat, image: catImg, top: 0, name: msg('Fantasy'), idea: msg('A ginger cat taller than the buildings watches over the city at night, searchlights in the sky') },
-  { video: gold, image: goldImg, top: 0, name: msg('Ad'), idea: msg('Liquid gold runs down the face of a woman in profile, black background, slow motion') },
-  { video: pilot, image: pilotImg, top: 0.03, name: msg('Anime'), idea: msg('A young pilot with a robot bird on her shoulder, airships far behind in a late afternoon sky, anime style') },
+  { video: bride, image: brideImg, top: 0.06, name: msg('Bride'), idea: msg('A bride on a black motorcycle escapes a wall of fire at night, her long veil flying behind her') },
+  { video: cat, image: catImg, top: 0, name: msg('Cat'), idea: msg('A ginger cat taller than the buildings watches over the city at night, searchlights in the sky') },
+  { video: gold, image: goldImg, top: 0, name: msg('Gold'), idea: msg('Liquid gold runs down the face of a woman in profile, black background, slow motion') },
+  { video: pilot, image: pilotImg, top: 0.03, name: msg('Pilot'), idea: msg('A young pilot with a robot bird on her shoulder, airships far behind in a late afternoon sky, anime style') },
 ]
 
 /** still: a placa está gerando, então nada toca. onScene diz qual está na tela: a ideia dela é o exemplo do campo de texto. */

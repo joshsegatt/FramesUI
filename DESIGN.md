@@ -84,7 +84,9 @@ spacing:
 - Um laranja, na ação principal. Esperando (falta escrever, falta o modelo) ele vira brasa, nunca cinza. O ícone do Agente é a única outra peça laranja em repouso.
 - Título de página em Anton, caixa alta, cor lisa (sem degradê). Russo, chinês e japonês: Inter 800. Nada de rótulo miúdo em cima do título.
 - Movimento: o studio sob o mouse abre em 620 ms; a arte cresce 5% em 600 ms; controles em 160 a 240 ms. Vídeo só toca à vista, com a janela à vista, sem movimento reduzido e com a placa livre.
-- Menor letra: 12 px. Nenhum texto importante só no mouse: o que o card esconde aparece também no foco.
+- Menor letra: 12 px; menor alvo: 24 px de altura. Nenhum texto importante só no mouse: o que o card esconde aparece também no foco, e nome cortado tem dica (`title`).
+- Teclado: o painel que abre recebe o foco, e fechar devolve o foco ao botão. Campo de texto em foco tem o fio laranja.
+- Unidades: segundos com espaço ("7,4 s", `secs` em `fit.ts`) e tamanho sem ("1344×768"). A cor fica para a exceção: o que cabe na placa é neutro.
 
 **O que segue é o registro dos desenhos anteriores, do mais novo para o mais antigo.**
 

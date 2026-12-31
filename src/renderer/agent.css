@@ -343,6 +343,7 @@
 /* O que ele fez, dobrado no fim: uma linha com o tempo, que abre num clique. */
 .agent-worklog summary {
   display: inline-flex;
+  min-height: 24px;
   align-items: center;
   gap: 6px;
   padding: 2px 6px 2px 0;
@@ -1409,6 +1410,9 @@
 }
 .agent-need b {
   color: var(--text);
+}
+.agent-need small {
+  font-size: 12.5px;
 }
 .agent-get .set-get small {
   text-align: left;

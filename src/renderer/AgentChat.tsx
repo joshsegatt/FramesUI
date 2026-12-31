@@ -221,7 +221,7 @@ export function stepText(step: AgentStep, withSource = true): string {
         ? tr('Generate {0} images', step.count ?? 1)
         : tr('Generate an image')
       : step.tool === 'video'
-        ? tr('Make a {0}s video', step.seconds ?? 4)
+        ? tr('Make a {0} s video', step.seconds ?? 4)
         : step.tool === 'edit'
           ? tr('Edit: {0}', step.change ?? '')
           : step.tool === 'upscale'

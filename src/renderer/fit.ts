@@ -9,13 +9,17 @@ export const gbs = (bytes: number) => tr('{0} GB', num(bytes / 2 ** 30, 1))
 /** Tamanho de arquivo: MB abaixo de 1 GB (um VAE de 300 MB não vira "0,3 GB" nem um arquivo pequeno "0,0 GB"). */
 export const size = (bytes: number) => (bytes < 2 ** 30 ? tr('{0} MB', Math.max(1, Math.round(bytes / 2 ** 20))) : gbs(bytes))
 
-/** Nome de arquivo de modelo para gente: sem extensão, sem sublinhados, cada palavra com maiúscula. O mesmo na legenda, no painel e em Modelos.
+/** Segundos na tela, sempre do mesmo jeito: "3 s", "2,5 s". */
+export const secs = (n: number) => tr('{0} s', num(n, Math.round(n * 10) % 10 ? 1 : 0))
+
+/** Nome de arquivo de modelo para gente: sem extensão, sem sublinhados, cada palavra com maiúscula e sigla inteira em maiúsculas. O mesmo na legenda, no painel e em Modelos.
  * A subpasta fica ("SDXL/Base"): dois arquivos de mesmo nome em pastas diferentes não podem virar o mesmo nome. */
 export const modelName = (file: string) =>
   file
     .replace(/\.(safetensors|ckpt|gguf|pth?|bin)$/i, '')
     .replace(/[_-]+/g, ' ')
     .replace(/(^|\s)(\S)/g, (_, sp: string, c: string) => sp + c.toUpperCase())
+    .replace(/\b(sd|sdxl|xl|vae|lora|bf16|(?:fp|int)\d+)\b/gi, s => s.toUpperCase())
 
 /**
  * O motor carrega uma parte por vez (texto, modelo, montagem) e passa o modelo em pedaços pela placa, então o download pode

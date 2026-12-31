@@ -115,7 +115,7 @@ export function Batch({ upscaler, cutter, editor, downloads }: Props) {
       <div className="studio-stage">
       {ready && !batch && !folder && <Reel scenes={REEL} still />}
       <Hero name={tr('Batch')} title={tr('A whole folder at once')}>
-        {tr('One tool on every image of a folder. The originals stay as they are, and the results go to a new folder, not to the History.')}
+        {tr('Upscale, remove the background or edit every image of a folder. The originals stay as they are, and the results go to a new folder, not to the History.')}
       </Hero>
       {error && (
         <p className="error" role="alert">

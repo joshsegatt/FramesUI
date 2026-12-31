@@ -13,7 +13,8 @@ import { num, tr, trn } from '../i18n.mjs'
 import { layout } from './boardlayout.mjs'
 import type { FilmDoc } from './frames.d.ts'
 import { needsLine } from './needs'
-import { secs, SIZE_NAMES } from './StudioKit'
+import { secs } from './fit'
+import { SIZE_NAMES } from './StudioKit'
 import './board.css'
 
 type Box = { x: number; y: number; w: number; h: number }

@@ -9,7 +9,7 @@ import { Consent } from './Consent'
 import { FileButton } from './FileButton'
 import type { OwnPick } from './film'
 import type { FilmDoc } from './frames.d.ts'
-import { secs } from './StudioKit'
+import { secs } from './fit'
 
 /** O mesmo teto do processo principal (ownhost.mjs): acima dele nem é lido para a memória. */
 const MAX_MB = 500

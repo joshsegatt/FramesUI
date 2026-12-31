@@ -271,6 +271,11 @@ label.model-card:hover {
 .composer textarea:focus-visible {
   box-shadow: none;
 }
+/* O campo não tem borda: quem ganha o anel é a caixa inteira. */
+.composer:has(textarea:focus-visible) {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
 .composer-row {
   gap: 14px;
   margin-top: 16px;
