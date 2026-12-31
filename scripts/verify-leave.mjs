@@ -24,7 +24,7 @@ for (let i = 0; i < SAVED; i++) {
   const slides = ['cover', 'text', 'cta'].map((role, k) => ({ id: `s${i}-${k}`, role, headline: `Slide ${k + 1}`, scene: k ? '' : 'a red fox', ...(k ? {} : { file: `smoke_${i}.jpg` }) }))
   writeFileSync(path.join(data, 'carousels', `salvo${i}.json`), JSON.stringify({ id: `salvo${i}`, title: `Salvo ${i}`, brief: 'x', format: '4:5', caption: 'x', hashtags: [], slides, seed: 1, handle: '', font: 'geist', at: Date.now() - i * 1000 }))
 }
-Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados'), FRAMES_TEST_BATCH: photos })
+Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: 'pt-BR', FRAMES_TEST_LIBRARY: path.join(home, 'resultados'), FRAMES_TEST_BATCH: photos })
 
 /** @type {any} */
 let app
