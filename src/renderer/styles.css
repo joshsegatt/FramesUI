@@ -2698,6 +2698,9 @@ input[type='checkbox']:checked {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.seed-chip[data-basic] span {
+  white-space: normal;
+}
 
 
 /* Cortina de antes e depois (Editar, Trocar a luz, Remover fundo): a original por cima, cortada até a alça. */

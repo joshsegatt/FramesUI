@@ -2614,5 +2614,13 @@
   "Bride": "Noiva",
   "Gold": "Ouro",
   "Pilot": "Pilota",
-  "Search by name or what it does": "Buscar por nome ou pelo que faz"
+  "Search by name or what it does": "Buscar por nome ou pelo que faz",
+  "Another workflow is downloading its models. Wait for it to finish.": "Outro fluxo está baixando os modelos dele. Espere terminar.",
+  "Go to Basic": "Ir ao Básico",
+  "Guide photo on": "Foto de guia ligada",
+  "Input image on": "Imagem de entrada ligada",
+  "{0} references off": {
+    "one": "{0} referência desligada",
+    "other": "{0} referências desligadas"
+  }
 }

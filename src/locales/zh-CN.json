@@ -2562,5 +2562,12 @@
   "Bride": "新娘",
   "Gold": "黄金",
   "Pilot": "飞行员",
-  "Search by name or what it does": "按名称或用途搜索"
+  "Search by name or what it does": "按名称或用途搜索",
+  "Another workflow is downloading its models. Wait for it to finish.": "另一个工作流正在下载模型。请等它完成。",
+  "Go to Basic": "转到基础",
+  "Guide photo on": "引导照片已启用",
+  "Input image on": "输入图像已启用",
+  "{0} references off": {
+    "other": "{0} 张参考图未启用"
+  }
 }

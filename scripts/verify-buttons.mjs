@@ -2,7 +2,7 @@
 // Prova dos botões que levam a pessoa adiante, no app real, sem placa: motor de mentira (fake-home.mjs). Sem nenhum modelo no PC, o botão do
 // Início baixa o indicado e a imagem sai sozinha (o download é trocado no processo principal: nada vem da internet); a foto do PC vira o
 // começo de um vídeo com Animar; a folha de ajustes e o aviso Desfazer não cobrem o campo de texto; e Parar na mesa do Studio interrompe a
-// etapa sem erro. Nos 8 idiomas, em duas larguras. Uso: npm run verify:buttons.
+// etapa sem erro. E o que falhava calado: o aviso que não saía, o favorito, o Agente com a imagem apagada e a referência no Avançado. Nos 8 idiomas, em duas larguras. Uso: npm run verify:buttons.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths } from '../src/engine/install.mjs'
@@ -383,6 +383,62 @@ try {
   const why = await js(`document.querySelector('.desk-why')?.innerText ?? ''`)
   fail(/plano 1 foi recusado/.test(why) && /plano 3 está desatualizado/.test(why), `A mesa não diz por que refaz: ${why}`)
   await app.shot('298-refazer')
+
+  // 12. O disco falha uma vez e volta: o aviso de que foi salvo aparece e sai sozinho (preso, esconderia o Desfazer para sempre).
+  const handler = (/** @type {string} */ channel, /** @type {string} */ body) => host.js(`(() => {
+    const { ipcMain } = process.getBuiltinModule('module').createRequire(process.cwd() + '/x.js')('electron')
+    const was = ipcMain._invokeHandlers.get('${channel}')
+    ipcMain.removeHandler('${channel}')
+    ipcMain.handle('${channel}', (...a) => { ${body} })
+  })()`)
+  const toast = `document.querySelector('.toast:not(.undo, .alarm)')?.innerText ?? ''`
+  await handler('frames:film-save', `if (!globalThis.failed) { globalThis.failed = true; throw new Error('disco cheio') } return was(...a)`)
+  await js(`[...document.querySelectorAll('[data-quality] .tabs button')].find(b => b.getAttribute('aria-pressed') !== 'true').click()`)
+  await waitFor('o aviso do disco', `/disco cheio/.test(document.querySelector('.toast.alarm')?.innerText ?? '')`, 5)
+  await waitFor('salvo na segunda vez', `/foram salvas/.test(${toast})`, 10)
+  await waitFor('o aviso de salvo sair', `!(${toast})`, 6)
+
+  // 13. O favorito que falha é dito; e o resultado apagado sai também do Agente, que ia trabalhar num arquivo que não existe.
+  await nav('home')
+  await waitFor('recentes', `!!document.querySelector('.recent .grid button')`, 10)
+  await js(`document.querySelector('.recent .grid button').click()`)
+  await waitFor('resultado aberto', `!!document.querySelector('.result > img')`, 10)
+  await handler('frames:favorite', `throw new Error('histórico preso')`)
+  const star = `[...document.querySelectorAll('.result .btn[aria-pressed]')].find(b => /Favorit/i.test(b.innerText + b.title))`
+  await js(`${star}.click()`)
+  await waitFor('o favorito que falhou', `/histórico preso/.test(document.querySelector('.toast.alarm, .stage .error')?.innerText ?? '')`, 5)
+  await js(`document.querySelector('.toast.alarm .btn')?.click()`)
+  await nav('agent')
+  await waitFor('a imagem no Agente', `!!document.querySelector('.agent-open')`, 10)
+  await nav('home')
+  await js(`document.querySelector('.recent .grid button').click()`)
+  await waitFor('resultado aberto', `!!document.querySelector('.result > img')`, 10)
+  await js(`[...document.querySelectorAll('.result [role=menuitem], .result .menu button, .result button')].find(b => b.textContent.trim() === 'Excluir').click()`)
+  await waitFor('confirmar', `!!document.querySelector('.result .confirm .primary')`, 5)
+  await js(`document.querySelector('.result .confirm .primary').click()`)
+  await waitFor('Desfazer', `!!document.querySelector('.toast.undo')`, 15)
+  await nav('agent')
+  await sleep(500)
+  fail(!(await js(`!!document.querySelector('.agent-open')`)), 'O Agente continua com a imagem apagada.')
+
+  // 14. No Avançado, a foto escolhida no Básico não some calada: a que não vale ali e a que continua valendo são ditas, com a volta.
+  await nav('home')
+  await waitFor('Referência', `!!document.querySelector('.composer-ref')`, 10)
+  await js(`(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 512, height: 512 }); c.getContext('2d').fillRect(0, 0, 512, 512)
+    const dt = new DataTransfer(); dt.items.add(new File([await new Promise(r => c.toBlob(r, 'image/png'))], 'ref.png', { type: 'image/png' }))
+    const i = document.querySelector('.composer-ref + input'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true }))
+  })()`)
+  const level = (/** @type {number} */ n) => js(`document.querySelectorAll('.tabs[aria-label="Nível dos ajustes"] button')[${n}].click()`)
+  await waitFor('a referência no painel', `document.querySelectorAll('.refs img').length > 0`, 10)
+  await level(1)
+  await sleep(300)
+  await app.shot('298-referencia-avancado')
+  fail(await js(`/1 referência desligada/.test(document.querySelector('[data-basic=refs]')?.innerText ?? '')`), 'No Avançado, a referência é ignorada sem ninguém dizer.')
+  const cutChip = await js(`(() => { const s = document.querySelector('[data-basic=refs] span'); return s.scrollWidth > s.clientWidth })()`)
+  fail(!cutChip, 'A frase da referência está cortada.')
+  await js(`document.querySelector('[data-basic=refs] .btn').click()`)
+  await waitFor('de volta ao Básico, com a referência', `document.querySelectorAll('.refs img').length > 0`, 5)
 
   console.log('verify:buttons: ok')
 } catch (err) {
