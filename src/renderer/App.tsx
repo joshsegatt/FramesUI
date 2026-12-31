@@ -1327,7 +1327,9 @@ export function App() {
     }
   }
 
-  const { undo, undoTrash, trash, trashMany } = useTrash({ shown, setShown, setHistory, agentOpen, setAgentOpen, setError, setAlarm, say })
+  const photosNow = useRef<unknown>(null)
+  photosNow.current = [startImage, inImage, guide, refs, appImages]
+  const { undo, undoTrash, trash, trashMany } = useTrash({ photos: photosNow, shown, setShown, setHistory, agentOpen, setAgentOpen, setError, setAlarm, say })
   async function toggleFav(entry: Entry) {
     const list = await window.api.favorite(entry.file, !entry.fav)
     setHistory(list)
@@ -2529,7 +2531,7 @@ export function App() {
                     )}
                     {confirmTrash ? (
                       <span className="confirm" role="group" aria-label={tr('Confirm deletion')}>
-                        {tr('Send to the Recycle Bin? You can restore it from there.')}
+                        {current.startImage ? tr('Send to the Recycle Bin, with the starting photo if nothing else uses it? You can restore it from there.') : tr('Send to the Recycle Bin? You can restore it from there.')}
                         <button className="btn small" onClick={() => setConfirmTrash(false)} autoFocus>
                           {tr('Cancel')}
                         </button>

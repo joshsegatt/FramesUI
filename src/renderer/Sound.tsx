@@ -76,6 +76,8 @@ const work = {
   /** O resultado aberto no palco; vazio, o palco mostra a vitrine. */
   pick: '',
 }
+/** Só o nome do som escolhido: os bytes não servem a quem pergunta. */
+export const soundWork = () => work.sound?.audioName
 
 /** Duração e volume do áudio, lidos dele mesmo. */
 export async function readSound(bytes: ArrayBuffer) {

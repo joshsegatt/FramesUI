@@ -9,6 +9,8 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l)
 }
 
+export const keptValues = () => [...values.values()]
+
 export function useKept<T>(key: string, first: T) {
   if (!values.has(key)) values.set(key, first)
   const value = useSyncExternalStore(subscribe, () => values.get(key) as T)

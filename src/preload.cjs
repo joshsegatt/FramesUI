@@ -165,6 +165,7 @@ contextBridge.exposeInMainWorld('api', {
   screenError: call('frames:screen-error'),
   trashMany: call('frames:trash-many'),
   trashUndo: call('frames:trash-undo'),
+  trashInputs: call('frames:trash-inputs'),
   batchState: call('frames:batch-state'),
   batchPick: call('frames:batch-pick'),
   batchStart: call('frames:batch-start'),

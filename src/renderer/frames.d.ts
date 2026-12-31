@@ -1018,6 +1018,8 @@ declare global {
       trashMany(input: { files: string[]; copies: boolean }): Promise<{ failed: string[]; kept: number }>
       /** Traz de volta o que acabou de ser apagado; missing: os que não deram para trazer da Lixeira. */
       trashUndo(input: { files: string[] }): Promise<{ back: number; missing: number; list: Entry[] }>
+      /** As fotos de partida do que acabou de ser apagado vão para a Lixeira; held: as que a tela ainda usa. */
+      trashInputs(input: { held: string[] }): Promise<void>
       /** null: a pessoa fechou a escolha da pasta ou parou. */
       batchState(): Promise<BatchView | null>
       batchPick(): Promise<BatchFolder | null>

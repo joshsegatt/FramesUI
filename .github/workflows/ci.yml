@@ -74,7 +74,7 @@ jobs:
       matrix:
         proofs:
           - desk gate cinema-sound motion swap place
-          - film-agent series person budget
+          - film-agent series person budget photos
           - nodes other-models update edit buttons leave
     name: proofs (${{ matrix.proofs }})
     runs-on: windows-latest
