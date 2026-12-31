@@ -67,6 +67,8 @@ try {
   }
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
 
+  await js(`localStorage.removeItem('frames.side')`) // o alfinete de uma rodada anterior fica no perfil das provas
+
   // 1. Sem modelo: o botão diz o que baixa, em toda língua e na janela mínima.
   for (const lang of Object.keys(LANGS)) {
     await setLang(lang)
@@ -215,6 +217,52 @@ try {
   await app.shot('298-favoritos')
   await js(`document.querySelector('.gallery-favs').click()`)
   await waitFor('tudo de volta', `document.querySelectorAll('.page.gallery .tiles button').length === ${history().length}`, 10)
+
+  // 8. Dois cliques seguidos, com o mouse de verdade: o segundo cai no meio da entrada da tela e tem de valer. (O .click() do código não
+  // passa pelo ponto da tela, e por isso não via o clique perdido.)
+  await size(1440, 900)
+  await sleep(700)
+  const mouse = async (/** @type {string} */ el) => {
+    const [x, y] = await js(`(() => { const r = ${el}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()`)
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await app.cdp('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 })
+  }
+  const spots = Object.fromEntries([
+    ...Object.entries({ image: 'home', agent: 'agent', history: 'history', models: 'models' }).map(([v, icon]) => [v, `document.querySelector('.side > nav .nav-item:has([data-icon=${icon}])')`]),
+    ...['video', 'flow', 'director'].map((v, k) => [v, `document.querySelector('.top [role=tab]:nth-of-type(${k + 2})')`]),
+  ])
+  const at = () => js(`document.querySelector('.app').dataset.view`)
+  const moving = () => js(`document.querySelector('main.work').getAnimations().length + (document.documentElement.dataset.vt ? 1 : 0)`)
+  const lost = []
+  for (const gap of [40, 250])
+    for (const [a, b] of [['agent', 'history'], ['models', 'image'], ['image', 'video'], ['video', 'director'], ['director', 'models']]) {
+      await mouse(spots[a === 'history' ? 'agent' : 'history'])
+      await sleep(550)
+      await mouse(spots[a])
+      await sleep(gap)
+      await mouse(spots[b])
+      await sleep(550)
+      if ((await at()) !== b) lost.push(`${a} > ${b} em ${gap} ms`)
+    }
+  fail(!lost.length, `Cliques perdidos na troca de tela: ${lost.join(', ')}`)
+  // A tela que já está aberta não entra de novo; outra entra (senão a conta acima não provaria nada).
+  const replayed = []
+  for (const v of ['agent', 'history', 'models', 'image', 'director']) {
+    await mouse(spots[v])
+    await sleep(60)
+    if ((await at()) !== v || !(await moving())) replayed.push(`${v} não entrou`)
+    await sleep(550)
+    await mouse(spots[v])
+    await sleep(60)
+    if (await moving()) replayed.push(`${v} entrou duas vezes`)
+    await sleep(550)
+  }
+  // A cena do Início é a mesma em Imagem e Vídeo: não apaga para acender de novo.
+  await mouse(spots.image)
+  await sleep(550)
+  await mouse(spots.video)
+  await sleep(60)
+  if ((await at()) !== 'video' || (await moving())) replayed.push('a cena do Início piscou entre Imagem e Vídeo')
+  fail(!replayed.length, `Animação da troca de tela: ${replayed.join(', ')}`)
 
   console.log('verify:buttons: ok')
 } catch (err) {

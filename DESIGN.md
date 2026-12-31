@@ -306,7 +306,7 @@ Seleção de texto em `accent` a 35%, cursor em `accent`, barra de rolagem de 10
 ### Movimento
 - **Curva única:** `cubic-bezier(0.16, 1, 0.3, 1)` (token `--ease`), desaceleração longa, sem ultrapassar o alvo.
 - **Estado (0.2s a 0.25s):** cor, fundo, sombra, brilho e a pressão dos botões.
-- **Troca de tela (0.28s):** View Transitions do navegador ao mudar de seção, abrir um resultado ou voltar ao início; cruzamento simples da área inteira.
+- **Troca de tela (0.42s):** a área de trabalho entra subindo 8px e saindo do desfoque, ou pelo lado da aba escolhida. Só ela anima, sem View Transition: aquela cobre a janela, e os cliques dados durante a animação se perdiam. A tela que já está aberta não entra de novo, nem a cena do Início entre Imagem e Vídeo; vinda de outra página, ela só aparece, sem subir.
 - **Elevação de imagem (0.3s a 0.35s):** miniatura e azulejo sobem 2px, card de estilo sobe 3px; a capa do card amplia em 0.6s.
 - **Passo (0.35s):** o numeral da contagem entra de 40% de opacidade e 6px abaixo.
 - **Progresso (0.4s):** largura da barra de passos.

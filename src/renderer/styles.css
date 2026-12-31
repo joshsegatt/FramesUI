@@ -227,13 +227,6 @@ h2 {
   font-size: 18px;
 }
 
-/* Transição entre telas (View Transitions do Chromium) */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.28s;
-  animation-timing-function: var(--ease);
-}
-
 /* Ícones desenhados no app (NavIcon.tsx). Parados são traço; na seção atual, a peça de destaque se enche de laranja. Ao passar o mouse
    ou virar a atual, cada um faz o próprio gesto uma vez e volta ao lugar. */
 .nav-icon {
@@ -2281,34 +2274,6 @@ input[type='checkbox']:checked {
 }
 .app-missing .dl {
   margin-top: 0;
-}
-
-
-/* Troca de tela: só a área de trabalho anima (sai rápido, entra subindo e saindo do desfoque). */
-[data-vt='page'] .work {
-  view-transition-name: work;
-}
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-}
-::view-transition-old(work) {
-  animation: 140ms ease-out both vt-out;
-}
-::view-transition-new(work) {
-  animation: 420ms var(--ease) both vt-in;
-}
-@keyframes vt-out {
-  to {
-    opacity: 0;
-  }
-}
-@keyframes vt-in {
-  from {
-    opacity: 0;
-    transform: translate(var(--side-step, 0), calc(8px - min(8px, max(var(--side-step, 0px), -1 * var(--side-step, 0px)))));
-    filter: blur(6px);
-  }
 }
 
 
