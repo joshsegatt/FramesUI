@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Lê o PR e deixa o comentário na saída "text" do passo (.github/workflows/review.yml). Falha do modelo não reprova o PR, mas é dita no
+# comentário: silêncio passaria por "sem problemas".
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+if [ -z "${MISTRAL_API_KEY:-}" ]; then
+  echo '::notice::No MISTRAL_API_KEY secret: this pull request was not read.'
+  exit 0
+fi
+
+work=$(mktemp -d)
+MOST=400000
+git diff "$BASE...HEAD" -- . ':(exclude)package-lock.json' ':(exclude).github/review/requirements.txt' > "$work/all.diff"
+head -c "$MOST" "$work/all.diff" > "$work/diff"
+
+python3 -m venv "$work/venv"
+"$work/venv/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps --only-binary :all: -r "$here/requirements.txt"
+export VIBE_HOME="$work/home"
+mkdir "$VIBE_HOME"
+cp "$here/config.toml" "$VIBE_HOME/"
+
+# O erro do serviço vem no stderr com a resposta dele, e o registro daqui é público: só o código de saída aparece.
+code=0
+"$work/venv/bin/vibe" --prompt-file "$work/diff" --system-prompt-file "$here/prompt.md" --enabled-tools read_file \
+  --max-turns 40 --max-price 1 --time-limit 600 --output text > "$work/answer" 2> /dev/null || code=$?
+echo "vibe: exit $code"
+
+{
+  if [ "$code" = 0 ] && grep -q '[^[:space:]]' "$work/answer"; then
+    # Nenhum nome citado pelo modelo avisa uma pessoa de verdade.
+    head -c 20000 "$work/answer" | sed $'s/@/@\u200b/g'
+    [ "$(wc -c < "$work/all.diff")" -le "$MOST" ] || printf '\n\n_This change is too large: only its first part was read._'
+  else
+    echo "The automatic review did not run this time (code $code). Nothing was checked."
+  fi
+  printf '\n\n<sub>Automatic review by Mistral. It can be wrong.</sub>\n'
+} > "$work/comment"
+end="end-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+{ echo "text<<$end"; cat "$work/comment"; echo "$end"; } >> "$GITHUB_OUTPUT"
