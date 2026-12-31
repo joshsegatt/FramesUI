@@ -30,7 +30,7 @@ Object.assign(history[2], { tool: 'upscale', startImage: shared })
 Object.assign(history[3], { graph: load(film) })
 Object.assign(history[4], { startImage: tab })
 Object.assign(history[5], { startImage: waits })
-Object.assign(history[6], { graph: { 1: { class_type: 'LoadVideo', inputs: { file: clip } }, 2: { class_type: 'LoadImage', inputs: { image: 'minha foto.jpg' } } } })
+Object.assign(history[6], { graph: { 1: { class_type: 'LoadVideo', inputs: { file: clip } }, 2: { class_type: 'LoadImage', inputs: { image: 'minha foto.jpg' } }, 3: { class_type: 'LoadImage', inputs: { image: film.replace('meu', 'MEU') } } } })
 Object.assign(history[7], { startImage: open })
 writeFileSync(historyFile, JSON.stringify(history))
 writeFileSync(path.join(data, 'films', 'f1.json'), JSON.stringify({ id: 'f1', product: film }))
@@ -85,7 +85,7 @@ try {
   await js(`window.api.trashMany({ files: ['${file(2)}'], copies: false }).then(() => window.api.trashInputs({ held: [] }))`)
   fail(!has(shared), 'A foto sem mais nenhum resultado ficou.')
 
-  // 3. O que o filme e a aba do Fluxo usam fica; o vídeo de partida sai; arquivo que não é do app nunca sai.
+  // 3. O que o filme (também com o nome dele em outra caixa, que no Windows é o mesmo arquivo) e a aba do Fluxo usam fica; o vídeo de partida sai; arquivo que não é do app nunca sai.
   await js(`localStorage.setItem('frames.flow.tab.prova', JSON.stringify({ nodes: [{ image: '${tab}' }] }))`)
   await remove([3, 4, 6])
   await until(() => !has(clip), 'O vídeo de partida ficou.')

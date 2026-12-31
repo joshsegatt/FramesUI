@@ -66,12 +66,12 @@ export function trashHost({ data, inputDir, jobs, historyFile, readHistory, writ
       if (!free.size || jobs.size) return
       try {
         const kept = used()
+        const here = new Set(readdirSync(inputDir)) // pelo nome exato: no Windows, "A.png" abriria o "a.png" que ainda é usado
         for (const f of [...free]) {
           if (jobs.size) return
           free.delete(f)
           if (kept.has(f)) continue // se deixar de ser usada, sai na próxima vez
-          const at = path.join(inputDir, f)
-          if (existsSync(at)) await toTrash(at)
+          if (here.has(f)) await toTrash(path.join(inputDir, f))
           leaving.delete(f)
         }
       } catch (err) {
