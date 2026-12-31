@@ -25,7 +25,7 @@ test('o revisor só lê, e cada pacote dele tem versão e sha256', () => {
   const run = read('review/read.sh')
   assert.match(run, /--enabled-tools read_file --approval-policy ask/)
   assert.doesNotMatch(run, /--(?:auto-approve|yolo|trust|add-dir)/)
-  assert.match(run, /--max-turns \d+ --max-price 0\.\d+ --time-limit \d+/)
+  assert.match(run, /--max-turns \d+ --max-tokens \d+ --time-limit \d+/)
   assert.match(run, /--require-hashes --no-deps/)
   assert.match(read('review/config.toml'), /outside_workdir = "deny"/)
   const packs = read('review/requirements.txt').replace(/^#.*$/gm, '').split(/\n(?=\S)/).map(p => p.trim()).filter(Boolean)

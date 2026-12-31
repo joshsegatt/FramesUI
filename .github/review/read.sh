@@ -20,13 +20,15 @@ export VIBE_HOME="$work/home"
 mkdir "$VIBE_HOME"
 cp "$here/config.toml" "$VIBE_HOME/"
 
+# O teto é em tokens (texto lido e escrito, somando todos os passos): o Vibe não sabe o preço deste modelo, conta zero, e um teto em
+# dinheiro nunca pararia. Uma leitura comum gastou 251 mil.
 # O erro do serviço vem no stderr com a resposta dele, e o registro daqui é público: só o código de saída aparece.
 code=0
 "$work/venv/bin/vibe" --prompt-file "$work/diff" --system-prompt-file "$here/prompt.md" --enabled-tools read_file --approval-policy ask \
-  --max-turns 20 --max-price 0.25 --time-limit 300 --output-dir "$work/out" --output text > "$work/answer" 2> /dev/null || code=$?
+  --max-turns 20 --max-tokens 400000 --time-limit 300 --output-dir "$work/out" --output text > "$work/answer" 2> /dev/null || code=$?
 echo "vibe: exit $code"
 # Quanto a leitura gastou, para acompanhar a cota.
-jq -c '{outcome, steps, cost_usd, usage}' "$work/out/export.json" || true
+jq -c '{outcome, steps, usage}' "$work/out/export.json" || true
 
 {
   if [ "$code" = 0 ] && grep -q '[^[:space:]]' "$work/answer"; then
