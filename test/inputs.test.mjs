@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { inputsIn } from '../src/engine/inputs.mjs'
+import { inputsIn, usedIn } from '../src/engine/inputs.mjs'
 
 test('os arquivos de partida são achados em qualquer lugar do documento', () => {
   const person = 'frames_pessoa_1798600000000_a1b2c3_rosto-1-2-3-4.png'
@@ -14,6 +14,10 @@ test('os arquivos de partida são achados em qualquer lugar do documento', () =>
     bytes: new Uint8Array(3),
   })
   assert.deepEqual([...found].sort(), ['frames_audio_1.m4a', 'frames_editar_1798600000000_a1b2c3.jpg', 'frames_guia_1_b1.webp', 'frames_imagem_1.jpeg', person, 'frames_pintura_1.png'].sort())
+})
+
+test('o que ainda é usado vale escrito em qualquer caixa', () => {
+  assert.deepEqual([...usedIn({ a: 'FRAMES_Imagem_1.PNG', b: ['frames_imagem_1.png'] })], ['frames_imagem_1.png'])
 })
 
 test('resultado, arquivo da pessoa e valor vazio não são arquivos de partida', () => {

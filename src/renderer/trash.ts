@@ -47,6 +47,7 @@ export function useTrash({ photos, shown, setShown, setHistory, agentOpen, setAg
 
   /** A foto de partida vai junto, se nada mais a usa. Falhar aqui só a deixa no PC, e o registro diz. */
   const trashPhotos = () => void window.api.trashInputs({ held: heldInputs(photos.current) }).catch(() => {})
+  useEffect(() => window.api.onInputsReady(trashPhotos), [])
 
   // Manda o resultado para a Lixeira do Windows (dá para recuperar de lá) e tira do histórico.
   async function trash(entry: Entry) {

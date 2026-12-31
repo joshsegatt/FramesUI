@@ -19,8 +19,8 @@ const input = path.join(data, 'input')
 const backups = path.join(home, 'copias')
 for (const d of [input, backups, path.join(data, 'films')]) mkdirSync(d, { recursive: true })
 const photo = (/** @type {string} */ what, ext = 'jpg') => `frames_${what}_1798600000000_a1b2c3.${ext}`
-const [own, mask, shared, film, tab, waits, clip, old, open] = [photo('editar'), photo('pintura', 'png'), photo('ampliar'), photo('meu'), photo('imagem'), photo('luz'), photo('video', 'mp4'), photo('fundo'), photo('guia')]
-for (const f of [own, mask, shared, film, tab, waits, clip, old, open, 'minha foto.jpg']) copyFileSync(path.join(data, 'output', 'smoke_1.jpg'), path.join(input, f))
+const [own, mask, shared, film, tab, waits, clip, old, open, agent] = [photo('editar'), photo('pintura', 'png'), photo('ampliar'), photo('meu'), photo('imagem'), photo('luz'), photo('video', 'mp4'), photo('fundo'), photo('guia'), photo('agente')]
+for (const f of [own, mask, shared, film, tab, waits, clip, old, open, agent, 'minha foto.jpg']) copyFileSync(path.join(data, 'output', 'smoke_1.jpg'), path.join(input, f))
 const historyFile = path.join(data, 'frames-history.json')
 const history = JSON.parse(readFileSync(historyFile, 'utf8'))
 const load = (/** @type {string} */ image) => ({ 1: { class_type: 'LoadImage', inputs: { image } } })
@@ -32,6 +32,7 @@ Object.assign(history[4], { startImage: tab })
 Object.assign(history[5], { startImage: waits })
 Object.assign(history[6], { graph: { 1: { class_type: 'LoadVideo', inputs: { file: clip } }, 2: { class_type: 'LoadImage', inputs: { image: 'minha foto.jpg' } }, 3: { class_type: 'LoadImage', inputs: { image: film.replace('meu', 'MEU') } } } })
 Object.assign(history[7], { startImage: open })
+Object.assign(history[9], { startImage: agent })
 writeFileSync(historyFile, JSON.stringify(history))
 writeFileSync(path.join(data, 'films', 'f1.json'), JSON.stringify({ id: 'f1', product: film }))
 const library = path.join(home, 'resultados')
@@ -86,27 +87,29 @@ try {
   fail(!has(shared), 'A foto sem mais nenhum resultado ficou.')
 
   // 3. O que o filme (também com o nome dele em outra caixa, que no Windows é o mesmo arquivo) e a aba do Fluxo usam fica; o vídeo de partida sai; arquivo que não é do app nunca sai.
-  await js(`localStorage.setItem('frames.flow.tab.prova', JSON.stringify({ nodes: [{ image: '${tab}' }] }))`)
+  await js(`localStorage.setItem('frames.flow.tab.prova', JSON.stringify({ nodes: [{ image: '${tab.toUpperCase()}' }] }))`)
   await remove([3, 4, 6])
   await until(() => !has(clip), 'O vídeo de partida ficou.')
   fail(has(film), 'A foto de um filme foi embora.')
   fail(has(tab), 'A foto de uma aba do Fluxo foi embora.')
   fail(has('minha foto.jpg'), 'Um arquivo que não é do app foi embora.')
 
-  // 4. Com algo sendo gerado, a foto espera a fila acabar.
+  // 4. Com algo sendo gerado, a foto espera a fila acabar, e aí vale o que a tela usa naquela hora: um fluxo aberto no meio segura a dele.
   await js(`window.make = () => window.api.generate(crypto.randomUUID(), { model: 'juggernautXL_v8Rundiffusion.safetensors', prompt: 'a fox', negative: '', seed: 1, steps: 20, cfg: 5, width: 1024, height: 1024, batch: 1 }).then(() => 'ok', e => e.message)`)
-  await js(`(async () => { window.going = window.make(); await window.api.trashMany({ files: ['${file(5)}'], copies: false }); await window.api.trashInputs({ held: [] }) })()`)
+  await js(`(async () => { window.going = window.make(); await window.api.trashMany({ files: ['${file(5)}', '${file(7)}'], copies: false }); await window.api.trashInputs({ held: [] }); localStorage.setItem('frames.flow.tab.meio', JSON.stringify({ image: '${open}' })) })()`)
   fail(has(waits), 'A foto foi embora com a placa gerando.')
   const going = await js('window.going')
   fail(going === 'ok', `A geração falhou: ${going}`)
   await until(() => !has(waits), 'A fila acabou, e a foto continuou no PC.')
+  await sleep(500)
+  fail(has(open), 'A foto de um fluxo aberto enquanto a placa gerava foi embora.')
 
   // O que saiu sem a tela dizer o que usa (um agente de fora) fica, mesmo quando a fila acaba: a foto pode estar aberta nela.
-  await js(`window.api.trash('${file(7)}')`)
+  await js(`window.api.trash('${file(9)}')`)
   const again = await js('window.make()')
   fail(again === 'ok', `A geração falhou: ${again}`)
   await sleep(500)
-  fail(has(open), 'A foto foi embora sem a tela dizer que não a usa.')
+  fail(has(agent), 'A foto foi embora sem a tela dizer que não a usa.')
 
   // 5. O backup leva as fotos usadas e as que não são do app, e deixa a solta.
   await js(`window.api.backupMake()`)

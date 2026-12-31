@@ -9,7 +9,7 @@ import { copyFile, readFile, statfs } from 'node:fs/promises'
 import path from 'node:path'
 import { withoutRequest } from './clean.mjs'
 import { writeWhole } from './history.mjs'
-import { inputsIn } from './inputs.mjs'
+import { inputsIn, usedIn } from './inputs.mjs'
 
 export const BACKUP_FORMAT = 'framesui-backup'
 const MANIFEST = 'framesui-backup.json'
@@ -60,8 +60,8 @@ export async function makeBackup({ data, to, version, step = () => {}, signal })
   const history = readJson(path.join(data, 'frames-history.json'))
   const listed = new Set((Array.isArray(history) ? history : []).map(e => e?.file))
   // A foto de partida que nada usa mais não vai; o arquivo que não tem o nome do app é da pessoa e vai sempre.
-  const used = new Set(docs.flatMap(d => [...inputsIn(d.body.toString('utf8'))]))
-  const media = [...mediaIn(path.join(data, 'output')).filter(f => listed.has(f.name)).map(f => ({ ...f, dir: 'output' })), ...mediaIn(path.join(data, 'input')).filter(f => !inputsIn(f.name).has(f.name) || used.has(f.name)).map(f => ({ ...f, dir: 'input' }))]
+  const used = new Set(docs.flatMap(d => [...usedIn(d.body.toString('utf8'))]))
+  const media = [...mediaIn(path.join(data, 'output')).filter(f => listed.has(f.name)).map(f => ({ ...f, dir: 'output' })), ...mediaIn(path.join(data, 'input')).filter(f => !inputsIn(f.name).has(f.name) || used.has(f.name.toLowerCase())).map(f => ({ ...f, dir: 'input' }))]
   const bytes = media.reduce((a, f) => a + f.size, 0)
   const disk = await statfs(path.dirname(to))
   if (disk.bavail * disk.bsize < bytes + 50_000_000) throw Object.assign(new Error('no space'), { needs: bytes })

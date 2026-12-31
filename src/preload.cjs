@@ -211,6 +211,7 @@ contextBridge.exposeInMainWorld('api', {
   onRun: on('frames:run'),
   onAgentRun: on('frames:agent-run'),
   onAgentDone: on('frames:agent-done'),
+  onInputsReady: on('frames:inputs-ready'),
   onHistoryAdded: on('frames:history-added'),
   onAgentAsk: on('frames:agent-ask'),
   onAgentAskDone: on('frames:agent-ask-done'),

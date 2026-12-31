@@ -7,7 +7,7 @@ import { shell } from 'electron'
 import { inEnglish, tr } from '../i18n.mjs'
 import { bool, list, obj, str } from './actions.mjs'
 import { graphOf, markCleared } from './history.mjs'
-import { inputsIn } from './inputs.mjs'
+import { inputsIn, usedIn } from './inputs.mjs'
 import { restoreFiles } from './recycle.mjs'
 
 /** @typedef {import('./history.mjs').Entry} Entry */
@@ -16,11 +16,11 @@ import { restoreFiles } from './recycle.mjs'
  * Registra as ações de apagar e desfazer.
  * @param {{
  *   data: string, inputDir: string, jobs: Map<string, unknown>, historyFile: string, readHistory: () => Entry[], writeHistory: (list: Entry[], removed?: string[]) => void, forScreen: (list: Entry[]) => unknown,
- *   outputFile: (name: unknown) => string, writeLog: (line: string) => void,
+ *   outputFile: (name: unknown) => string, writeLog: (line: string) => void, send: (channel: string, payload: unknown) => void,
  *   action: (channel: string, def: any, fn: (input: any) => any) => void,
  * }} deps
  */
-export function trashHost({ data, inputDir, jobs, historyFile, readHistory, writeHistory, forScreen, outputFile, writeLog, action }) {
+export function trashHost({ data, inputDir, jobs, historyFile, readHistory, writeHistory, forScreen, outputFile, writeLog, send, action }) {
   /** Para a Lixeira. O vídeo que acabou de sair da tela pode segurar o arquivo por um instante: tenta de novo antes de desistir. @param {string} file */
   async function toTrash(file) {
     for (let tries = 0; ; tries++) {
@@ -50,32 +50,35 @@ export function trashHost({ data, inputDir, jobs, historyFile, readHistory, writ
   const inputsOf = e => inputsIn({ ...e, graph: graphOf(e) })
   /** Os arquivos de partida do que foi apagado, à espera de ir para a Lixeira. @type {Set<string>} */
   const leaving = new Set()
-  /** Desses, os que a tela disse não usar. O que é apagado depois espera ela dizer de novo. @type {Set<string>} */
-  const free = new Set()
+  /** A tela pediu com algo sendo gerado: a fila acabou, ela diz de novo o que usa, porque pode ter aberto uma das fotos nesse tempo. */
+  let waiting = false
+  const askAgain = () => {
+    if (!waiting) return
+    waiting = false
+    send('frames:inputs-ready', null)
+  }
   let taking = Promise.resolve()
   /** O que os documentos do disco usam. Um que não dá para ler é erro: sem saber, nada sai. */
   function used() {
     const names = new Set()
     for (const dir of [data, path.join(data, 'carousels'), path.join(data, 'films')])
-      for (const f of existsSync(dir) ? readdirSync(dir) : []) if (f.endsWith('.json')) for (const n of inputsIn(readFileSync(path.join(dir, f), 'utf8'))) names.add(n)
+      for (const f of existsSync(dir) ? readdirSync(dir) : []) if (f.endsWith('.json')) for (const n of usedIn(readFileSync(path.join(dir, f), 'utf8'))) names.add(n)
     return names
   }
-  /** Com algo sendo gerado, espera: o pedido na fila pode abrir a foto. O main chama de novo quando a fila acaba. */
-  function takeInputs() {
+  /** Com algo sendo gerado, espera: o pedido na fila pode abrir a foto. O main chama askAgain quando a fila acaba. @param {string[]} free */
+  function takeInputs(free) {
     return (taking = taking.then(async () => {
-      if (!free.size || jobs.size) return
+      if (!free.length) return
       try {
         const kept = used()
         const here = new Set(readdirSync(inputDir)) // pelo nome exato: no Windows, "A.png" abriria o "a.png" que ainda é usado
-        for (const f of [...free]) {
-          if (jobs.size) return
-          free.delete(f)
-          if (kept.has(f)) continue // se deixar de ser usada, sai na próxima vez
+        for (const f of free) {
+          if (jobs.size) return void (waiting = true)
+          if (kept.has(f.toLowerCase())) continue // se deixar de ser usada, sai na próxima vez
           if (here.has(f)) await toTrash(path.join(inputDir, f))
           leaving.delete(f)
         }
       } catch (err) {
-        free.clear()
         writeLog(`History: a starting photo stayed: ${inEnglish(/** @type {Error} */ (err).message)}`)
       }
     }))
@@ -85,9 +88,7 @@ export function trashHost({ data, inputDir, jobs, historyFile, readHistory, writ
     { name: 'history.trash-inputs', description: 'Send the starting photos of the results just deleted to the Recycle Bin, except the ones still in use.', risk: 'destructive', ui: true, args: ['...'], input: obj({ held: list(str(300), 100_000) }, ['held']) },
     (/** @type {{ held: string[] }} */ input) => {
       const held = new Set(input.held)
-      free.clear()
-      for (const f of leaving) if (!held.has(f)) free.add(f)
-      return takeInputs()
+      return takeInputs([...leaving].filter(f => !held.has(f.toLowerCase())))
     },
   )
 
@@ -162,5 +163,5 @@ export function trashHost({ data, inputDir, jobs, historyFile, readHistory, writ
       return { back: entries.length, missing: files.length - entries.length, list: forScreen(readHistory()) }
     },
   )
-  return { takeInputs }
+  return { askAgain }
 }

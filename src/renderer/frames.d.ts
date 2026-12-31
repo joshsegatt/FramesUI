@@ -1020,6 +1020,8 @@ declare global {
       trashUndo(input: { files: string[] }): Promise<{ back: number; missing: number; list: Entry[] }>
       /** As fotos de partida do que acabou de ser apagado vão para a Lixeira; held: as que a tela ainda usa. */
       trashInputs(input: { held: string[] }): Promise<void>
+      /** A fila acabou com fotos à espera: hora de dizer de novo o que a tela usa. */
+      onInputsReady(cb: () => void): () => void
       /** null: a pessoa fechou a escolha da pasta ou parou. */
       batchState(): Promise<BatchView | null>
       batchPick(): Promise<BatchFolder | null>
