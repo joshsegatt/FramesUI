@@ -176,6 +176,13 @@ export function App() {
   const [copied, setCopied] = useState(false)
   // Aviso curto no pé da tela (o menu que pediu já fechou): "Imagem copiada".
   const [toast, setToast] = useState('')
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  /** O aviso curto sai sempre sozinho: preso, esconderia o Desfazer. */
+  const say = useCallback((text: string, ms = 3000) => {
+    clearTimeout(toastTimer.current)
+    setToast(text)
+    toastTimer.current = setTimeout(() => setToast(''), ms)
+  }, [])
   // O que falhou fora do palco (Histórico, Agente): fica na tela até a pessoa fechar.
   const [alarm, setAlarm] = useState('')
 
@@ -414,11 +421,18 @@ export function App() {
         const text = tr('Your last changes are not saved yet. FramesUI keeps trying; do not close it.')
         if (why) return setAlarm(`${text} ${why}`)
         setAlarm(now => (now.startsWith(text) ? '' : now))
-        setToast(tr('Your changes are saved.'))
+        say(tr('Your changes are saved.'))
       }),
       window.api.onOpen(e => openRef.current(e)),
       window.api.onRecipe(takeRecipe),
     ]
+    // O pedido que falha sem ninguém para tratar (favoritar, mostrar na pasta): sem isto, o clique não faria nada.
+    const onLost = (e: PromiseRejectionEvent) => {
+      const text = message(e.reason)
+      if (/^Error invoking remote method/.test(e.reason?.message) && text !== tr(CANCELED)) setAlarm(text)
+    }
+    window.addEventListener('unhandledrejection', onLost)
+    off.push(() => window.removeEventListener('unhandledrejection', onLost))
     takeRecipe() // o link que abriu o app
     window.api.updateState().then(u => u && setUpdate(u)).catch(() => {})
     start()
@@ -1254,10 +1268,7 @@ export function App() {
   function copyLink(link: string) {
     if (link === 'long') return setAlarm(tr('This description is too long to fit in a link.'))
     window.api.copyText(link).then(
-      () => {
-        setToast(tr('Link copied. Whoever opens it sees the description.'))
-        setTimeout(() => setToast(''), 3500)
-      },
+      () => say(tr('Link copied. Whoever opens it sees the description.'), 3500),
       err => setAlarm(message(err)),
     )
   }
@@ -1309,17 +1320,14 @@ export function App() {
     try {
       await window.api.copy(file)
       setCopied(true)
-      setToast(tr('Image copied'))
-      setTimeout(() => {
-        setCopied(false)
-        setToast('')
-      }, 1800)
+      say(tr('Image copied'), 1800)
+      setTimeout(() => setCopied(false), 1800)
     } catch (err) {
       setError(message(err))
     }
   }
 
-  const { undo, undoTrash, trash, trashMany } = useTrash({ shown, setShown, setHistory, setAgentOpen, setError, setAlarm, setToast })
+  const { undo, undoTrash, trash, trashMany } = useTrash({ shown, setShown, setHistory, agentOpen, setAgentOpen, setError, setAlarm, say })
   async function toggleFav(entry: Entry) {
     const list = await window.api.favorite(entry.file, !entry.fav)
     setHistory(list)
@@ -1719,6 +1727,21 @@ export function App() {
             </button>
           </div>
         )}
+
+        {/* No Avançado, os campos das fotos não aparecem: o que foi escolhido no Básico é dito, valendo ali ou não. */}
+        {level === 'advanced' &&
+          [
+            refs.length > 0 && ['refs', trn(refs.length, '{0} reference off', '{0} references off')],
+            guideOn ? ['guide', tr('Guide photo on')] : takesImage && inImage && ['image', tr('Input image on')],
+          ].map(
+            chip =>
+              chip && (
+                <div className="seed-chip" data-basic={chip[0]} key={chip[0]}>
+                  <span>{chip[1]}</span>
+                  <button className="btn small" onClick={() => setLevel('basic')}>{tr('Go to Basic')}</button>
+                </div>
+              ),
+          )}
 
         {level === 'basic' ? (
           <>

@@ -2718,5 +2718,15 @@
   "Bride": "Невеста",
   "Gold": "Золото",
   "Pilot": "Пилот",
-  "Search by name or what it does": "Поиск по названию или назначению"
+  "Search by name or what it does": "Поиск по названию или назначению",
+  "Another workflow is downloading its models. Wait for it to finish.": "Другой рабочий процесс скачивает свои модели. Дождитесь, пока он закончит.",
+  "Go to Basic": "К базовому",
+  "Guide photo on": "Фото-образец включено",
+  "Input image on": "Входное изображение включено",
+  "{0} references off": {
+    "one": "{0} референс выключен",
+    "few": "{0} референса выключены",
+    "many": "{0} референсов выключено",
+    "other": "{0} референса выключено"
+  }
 }

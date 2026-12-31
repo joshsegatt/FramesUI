@@ -10,14 +10,16 @@ interface Deps {
   shown: Shown
   setShown: Dispatch<SetStateAction<Shown>>
   setHistory: Dispatch<SetStateAction<Entry[]>>
+  /** O resultado com que o Agente está trabalhando. */
+  agentOpen: Entry | null
   setAgentOpen: Dispatch<SetStateAction<Entry | null>>
   /** O erro do palco e o das outras páginas. */
   setError: (text: string) => void
   setAlarm: (text: string) => void
-  setToast: (text: string) => void
+  say: (text: string) => void
 }
 
-export function useTrash({ shown, setShown, setHistory, setAgentOpen, setError, setAlarm, setToast }: Deps) {
+export function useTrash({ shown, setShown, setHistory, agentOpen, setAgentOpen, setError, setAlarm, say }: Deps) {
   // Desfazer a última exclusão: fica um tempo na tela, e a exclusão seguinte toma o lugar.
   const [undo, setUndo] = useState<{ files: string[]; busy?: boolean } | null>(null)
   useEffect(() => {
@@ -32,10 +34,7 @@ export function useTrash({ shown, setShown, setHistory, setAgentOpen, setError, 
       const r = await window.api.trashUndo({ files: undo.files })
       setHistory(r.list)
       if (r.missing) setAlarm(trn(r.missing, '{0} result could not be brought back from the Recycle Bin.', '{0} results could not be brought back from the Recycle Bin.'))
-      if (r.back) {
-        setToast(trn(r.back, '{0} result is back in the History', '{0} results are back in the History'))
-        setTimeout(() => setToast(''), 3000)
-      }
+      if (r.back) say(trn(r.back, '{0} result is back in the History', '{0} results are back in the History'))
     } catch (err) {
       setAlarm(message(err))
     } finally {
@@ -49,6 +48,7 @@ export function useTrash({ shown, setShown, setHistory, setAgentOpen, setError, 
     const before = shown
     const drop = (c: Entry | null) => (c?.file === entry.file ? null : c)
     setShown(s => ({ image: drop(s.image), video: drop(s.video) }))
+    setAgentOpen(drop)
     try {
       // O vídeo sai da página antes de pedir: espera a tela desenhar sem ele.
       await new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)))
@@ -56,6 +56,7 @@ export function useTrash({ shown, setShown, setHistory, setAgentOpen, setError, 
       setUndo({ files: [entry.file] })
     } catch (err) {
       setShown(before)
+      setAgentOpen(agentOpen)
       setError(message(err))
     }
   }

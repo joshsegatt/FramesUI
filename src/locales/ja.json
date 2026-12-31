@@ -2562,5 +2562,12 @@
   "Bride": "花嫁",
   "Gold": "黄金",
   "Pilot": "パイロット",
-  "Search by name or what it does": "名前や機能で検索"
+  "Search by name or what it does": "名前や機能で検索",
+  "Another workflow is downloading its models. Wait for it to finish.": "別のワークフローがモデルをダウンロード中です。終わるまでお待ちください。",
+  "Go to Basic": "基本へ",
+  "Guide photo on": "ガイド写真を使用中",
+  "Input image on": "入力画像を使用中",
+  "{0} references off": {
+    "other": "参照画像 {0} 枚は未使用"
+  }
 }

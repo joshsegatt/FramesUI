@@ -888,9 +888,30 @@ const runStore = {
     return () => void runListeners.delete(l)
   },
 }
+/** De que fluxo é cada execução (`live` em Book). */
+const runLive = new Map<string, Map<string, Live>>()
+/** Muda o que as execuções mostram destes nós (e dos que já mostram algo), esteja o fluxo à vista, noutra aba, noutro plano ou com o editor fechado. */
+function patchLive(live: Map<string, Live>, ids: string[], fn: (id: string, l: Live) => Live | null) {
+  for (const id of new Set([...live.keys(), ...ids])) {
+    const patch = fn(id, live.get(id) ?? {})
+    if (patch) live.set(id, { ...live.get(id), ...patch })
+  }
+  if (live === screen?.live()) screen.redraw()
+}
+// Andamento das execuções: posição na fila, nó em execução, tempo de cada nó e o que veio reaproveitado.
 window.api.onFlow(ev => {
-  if (ev.type === 'start') runStore.set(list => list.map(r => (r.id === ev.run ? { ...r, state: 'running' } : r)))
-  else if (ev.type === 'progress') runStore.set(list => list.map(r => (r.id === ev.run ? { ...r, progress: { done: ev.done, total: ev.total } } : r)))
+  if (ev.type === 'start') return runStore.set(list => list.map(r => (r.id === ev.run ? { ...r, state: 'running' } : r)))
+  if (ev.type === 'progress') return runStore.set(list => list.map(r => (r.id === ev.run ? { ...r, progress: { done: ev.done, total: ev.total } } : r)))
+  const live = runLive.get(ev.run)
+  if (!live) return
+  if (ev.type === 'node') patchLive(live, ev.node ? [ev.node] : [], (id, l) => (id === ev.node ? { status: 'running' } : l.status === 'running' || l.peek ? { status: l.status === 'running' ? 'done' : l.status, peek: undefined } : null))
+  else if (ev.type === 'preview') patchLive(live, [ev.node], id => (id === ev.node ? { peek: ev.src } : null))
+  else if (ev.type === 'stopped') patchLive(live, [], (_, l) => (l.status === 'running' ? { status: undefined, peek: undefined } : null))
+  else if (ev.type === 'time') patchLive(live, [ev.node], id => (id === ev.node ? { ms: ev.ms, cached: false } : null))
+  else if (ev.type === 'cached') {
+    const hit = new Set(ev.nodes)
+    patchLive(live, ev.nodes, id => (hit.has(id) ? { cached: true, ms: undefined, status: 'done' } : null))
+  }
 })
 
 // Zoom em %, com aproximar, afastar e ajustar. Componente à parte: só ele redesenha a cada passo de zoom.
@@ -920,6 +941,44 @@ type Snapshot = { nodes: AnyNode[]; edges: Edge[]; book: Book }
 type Need = { list: ModelRef[]; files: { name: string; size: number | null }[]; manual: string[]; got?: string; error?: string } | null
 /** Uma aba que não está à vista: fica como estava, com os resultados, o desfazer e a posição da tela. */
 type Parked = Snapshot & { name: string; dirty: boolean; past: Snapshot[]; future: Snapshot[]; view?: { x: number; y: number; zoom: number }; need: Need; needs: ExtensionInfo[] }
+type Note = { kind: 'error' | 'ok'; text: string } | null
+type Clip = { nodes: AnyNode[]; edges: Edge[]; subs: Sub[] }
+/** Fora do componente, como a fila: sair da página Fluxo desmonta o editor, e a aba aberta espera aqui com as outras. */
+const parked = new Map<string, Parked>()
+const clip: { current: Clip | null } = { current: null }
+/** O editor na tela; sem ele, todo fluxo está em `parked`. */
+let screen: { live: () => Map<string, Live>; need: () => Need; redraw: () => void; setNeed: (fn: (n: Need) => Need) => void; setNeeds: (list: ExtensionInfo[]) => void; setNote: (note: Note) => void } | null = null
+/** O aviso do que falta é do fluxo que o pediu (`live` diz qual), à vista ou não. */
+function tellFlow(live: Map<string, Live>, need: (n: Need) => Need, needs?: ExtensionInfo[]) {
+  if (live === screen?.live()) {
+    screen.setNeed(need)
+    if (needs) screen.setNeeds(needs)
+  } else for (const p of parked.values()) if (p.book.live === live) Object.assign(p, { need: need(p.need), needs: needs ?? p.needs })
+}
+/** Confere o que falta no PC. Leva segundos: pergunta o tamanho ao servidor. */
+const lookFor = (live: Map<string, Live>, list: ModelRef[]) =>
+  window.api
+    .flowModels(list)
+    .then(r => tellFlow(live, m => (m?.got ? m : r.files.length || r.manual.length ? { list, files: r.files, manual: r.manual } : null)))
+    .catch(() => {})
+/** O fluxo que está baixando os modelos dele: um por vez. */
+let pulling: Map<string, Live> | null = null
+window.api.onDownload(d => {
+  if (d.template !== 'flow' || !pulling) return
+  if ('done' in d) {
+    // O que só baixa à mão continua na tela.
+    tellFlow(pulling, m => (m?.manual.length ? { ...m, files: [], got: undefined } : null))
+    if (pulling === screen?.live()) screen.setNote({ kind: 'ok', text: tr('Models downloaded. The workflow is ready to run.') })
+    // Outra aba pode esperar pelos mesmos arquivos.
+    const open: [Map<string, Live>, Need][] = [...parked.values()].map(p => [p.book.live, p.need])
+    if (screen) open.push([screen.live(), screen.need()])
+    for (const [live, need] of open) if (need && live !== pulling) void lookFor(live, need.list)
+    pulling = null
+  } else if ('error' in d) {
+    tellFlow(pulling, m => m && { ...m, got: undefined, error: d.error })
+    pulling = null
+  } else tellFlow(pulling, m => m && { ...m, error: undefined, got: tr('Downloading file {0} of {1} · {2}%', d.index, d.count, d.total ? Math.floor((d.received / d.total) * 100) : 0) })
+})
 
 // Nó de saída temporário para "Executar até aqui" num nó que não é de saída.
 const UNTIL = 'frames_ate_aqui'
@@ -940,31 +999,48 @@ function fitBar(bar: HTMLDivElement) {
   return () => eye.disconnect()
 }
 
+/** Um fluxo como a aba o mostra, sem nada feito nele ainda. */
+const parkedOf = (d: Doc, base: Catalog): Parked => {
+  const list = planeNodes(d)
+  const book = bookOf(d)
+  return { nodes: list, edges: styled(catalogIn(base, book), list, d.edges), book, name: d.name, dirty: !!d.dirty, past: [], future: [], need: null, needs: [] }
+}
+/** A aba guardada: a que esperava em `parked`, com o desfazer dela; senão, a do navegador. Se um nó que faltava chegou (a extensão entrou), é a do navegador que o acorda. */
+const tabFlow = (id: string, base: Catalog, models: string[]): Parked => {
+  const p = parked.get(id)
+  const woke = p && ((f: Flow) => [f.nodes, ...f.subs.map(s => s.nodes)].flat().some(n => n.io && n.type in base))(wholeOf(p))
+  return p && !woke ? p : parkedOf(loadFlow(id, base, models), base)
+}
+/** As abas do navegador e as que não couberam nele, que só existem aqui. */
+const openTabs = () => {
+  const kept = readTabs(localStorage)
+  return { ...kept, tabs: [...kept.tabs, ...[...parked].filter(([id]) => !kept.tabs.some(t => t.id === id)).map(([id, p]) => ({ id, name: p.name, dirty: p.dirty }))] }
+}
+
 function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNeedExtension }: EditorProps) {
-  const opened = useMemo(() => readTabs(localStorage), [])
-  const initial = useMemo(() => loadFlow(opened.active, base, models), [opened, base, models])
+  const opened = useMemo(openTabs, [])
+  const initial = useMemo(() => tabFlow(opened.active, base, models), []) // eslint-disable-line react-hooks/exhaustive-deps
   const [tabs, setTabs] = useState(opened.tabs)
   const [tab, setTab] = useState(opened.active)
-  const [dirty, setDirty] = useState(!!initial.dirty)
-  const parked = useRef(new Map<string, Parked>())
+  const [dirty, setDirty] = useState(initial.dirty)
   const [menu, setMenu] = useState<{ x: number; y: number; clientX: number; clientY: number; on: 'nodes' | 'pane' } | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
-  const [book, setBook] = useState(() => bookOf(initial))
+  const [book, setBook] = useState(initial.book)
   // Com os subgrafos do fluxo como nós, e as bordas do que está aberto.
   const catalog = useMemo(() => catalogIn(base, book), [base, book])
-  const [nodes, setNodes, onNodesChange] = useNodesState<AnyNode>(planeNodes(initial))
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(styled(catalog, toNodes(initial.nodes), initial.edges))
+  const [nodes, setNodes, onNodesChange] = useNodesState<AnyNode>(initial.nodes)
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initial.edges)
   const [name, setName] = useState(initial.name)
   const [choice, setChoice] = useState<Choice | null>(null)
   const [palette, setPalette] = useState<{ x: number; y: number; loose?: Loose } | null>(null)
   const [dragging, setDragging] = useState(false)
   const runs = useSyncExternalStore(runStore.subscribe, runStore.get)
   const setRuns = runStore.set
-  const [note, setNote] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null)
+  const [note, setNote] = useState<Note>(null)
   // Extensões da lista do Frames que trazem nós que faltam no fluxo aberto.
-  const [needs, setNeeds] = useState<ExtensionInfo[]>([])
+  const [needs, setNeeds] = useState(initial.needs)
   // Modelos que o fluxo aberto lista (com o endereço) e o PC não tem; o andamento do download, quando baixando.
-  const [need, setNeed] = useState<Need>(null)
+  const [need, setNeed] = useState(initial.need)
   const [saveMenu, setSaveMenu] = useState(false)
   const flow = useReactFlow()
   const frame = useFrame()
@@ -990,7 +1066,9 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     if ((ready || tries > 60) && frame(START, tries ? 300 : 0)) return
     if (tries <= 60) requestAnimationFrame(() => fitWhenMeasured(ids, tries + 1))
   }
-  useEffect(() => fitWhenMeasured([...initial.groups.map(g => g.id), ...initial.nodes.map(n => n.id)]), []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!initial.view) fitWhenMeasured(initial.nodes.map(n => n.id))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Guarda o fluxo a cada mudança (posições, valores, ligações, grupos e nome).
   useEffect(() => {
@@ -1007,8 +1085,8 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
   }
 
   // Desfazer e refazer: foto do fluxo antes de cada mudança. Mudanças seguidas no mesmo campo viram uma só.
-  const past = useRef<Snapshot[]>([])
-  const future = useRef<Snapshot[]>([])
+  const past = useRef(initial.past)
+  const future = useRef(initial.future)
   const lastCommit = useRef({ at: 0, key: '' })
   const commit = useCallback((key = '') => {
     setDirty(true)
@@ -1254,8 +1332,6 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
 
   // Copiar, recortar, colar e duplicar, com as ligações entre os nós copiados. Vai também à área de transferência do Windows, como texto:
   // dá para colar noutra janela, numa mensagem ou num arquivo.
-  type Clip = { nodes: AnyNode[]; edges: Edge[]; subs: Sub[] }
-  const clip = useRef<Clip | null>(null)
   const realPicked = () => now.current.nodes.filter(n => n.selected && !isEnd(n.id))
   const pointer = useRef<{ x: number; y: number } | null>(null)
   const copy = () => {
@@ -1430,12 +1506,39 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
 
   // Abas de fluxo. A que sai da vista fica em `parked` e segue recebendo os resultados do que ela pôs para rodar.
   const park = () => {
-    parked.current.set(tab, { ...now.current, name, dirty, past: past.current, future: future.current, view: flow.getViewport(), need, needs })
+    parked.set(tab, { ...now.current, name, dirty, past: past.current, future: future.current, view: flow.getViewport(), need, needs })
     keep(tab, { name, dirty, ...now.current })
     setTabs(list => list.map(t => (t.id === tab ? { ...t, name, dirty } : t)))
   }
+  // Sair da página guarda a aba aberta como a troca de aba guarda, com a mudança que ainda ia para o navegador.
+  const parkRef = useRef(park)
+  parkRef.current = park
+  const needNow = useRef(need)
+  needNow.current = need
+  useLayoutEffect(() => {
+    screen = {
+      live: () => now.current.book.live,
+      need: () => needNow.current,
+      redraw: () => setNodes(list => dress(list, now.current.book)),
+      setNeed,
+      setNeeds,
+      setNote,
+    }
+    return () => {
+      parkRef.current()
+      screen = null
+    }
+  }, [setNodes])
+  // De volta à página: a extensão ou o modelo que faltava pode ter chegado por outra tela.
+  useEffect(() => {
+    parked.delete(opened.active)
+    const { live } = initial.book
+    const missing = initial.needs.length ? missingTypes(wholeOf(initial), base) : []
+    if (initial.needs.length) void (missing.length ? window.api.extensionsFor(missing) : Promise.resolve([])).then(list => tellFlow(live, m => m, list), () => {})
+    if (initial.need && live !== pulling) void lookFor(live, initial.need.list)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const bring = (id: string, p: Parked) => {
-    parked.current.delete(id)
+    parked.delete(id)
     setTab(id)
     setBook(p.book)
     setNodes(p.nodes)
@@ -1452,22 +1555,16 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     if (p.view) void flow.setViewport(p.view)
     else fitWhenMeasured(p.nodes.map(n => n.id))
   }
-  const fresh = (d: Doc): Parked => {
-    const list = planeNodes(d)
-    const book = bookOf(d)
-    return { nodes: list, edges: styled(catalogIn(base, book), list, d.edges), book, name: d.name, dirty: !!d.dirty, past: [], future: [], need: null, needs: [] }
-  }
-  const tabFlow = (id: string) => parked.current.get(id) ?? fresh(loadFlow(id, base, models))
   const switchTab = (id: string) => {
     if (id === tab) return
     park()
-    bring(id, tabFlow(id))
+    bring(id, tabFlow(id, base, models))
   }
   const addTab = (d: Doc) => {
     park()
     const id = newId()
     setTabs(list => [...list, { id, name: d.name, dirty: false }])
-    const p = fresh(d)
+    const p = parkedOf(d, base)
     bring(id, p)
     return p.book
   }
@@ -1492,25 +1589,14 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     if (!rest.length) rest.push({ id: newId(), name: '', dirty: false })
     if (id === tab) {
       const next = rest[Math.min(at, rest.length - 1)]
-      bring(next.id, tabFlow(next.id))
+      bring(next.id, tabFlow(next.id, base, models))
     }
     setTabs(rest)
-    parked.current.delete(id)
+    parked.delete(id)
     dropTab(localStorage, id)
   }
   const closeRef = useRef(closeNow)
   closeRef.current = closeNow
-  /** Muda o que as execuções mostram destes nós (e dos que já mostram algo), esteja o fluxo à vista, noutra aba ou noutro plano. */
-  const patchLive = useCallback(
-    (live: Map<string, Live>, ids: string[], fn: (id: string, l: Live) => Live | null) => {
-      for (const id of new Set([...live.keys(), ...ids])) {
-        const patch = fn(id, live.get(id) ?? {})
-        if (patch) live.set(id, { ...live.get(id), ...patch })
-      }
-      if (live === now.current.book.live) setNodes(list => dress(list, now.current.book))
-    },
-    [setNodes],
-  )
 
   const resetFlow = () => {
     show({ ...defaultFlow(base, models), name: '' })
@@ -1531,16 +1617,11 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
       if (here) setDirty(false)
       const missing = missingTypes(got, base)
       setNeeds([])
-      if (missing.length) window.api.extensionsFor(missing).then(setNeeds).catch(() => {})
+      if (missing.length) window.api.extensionsFor(missing).then(list => tellFlow(live, m => m, list)).catch(() => {})
       // O .json do ComfyUI traz o endereço de cada modelo nos nós: o que falta no PC pode ser baixado daqui.
       setNeed(null)
       const list = got.kind === 'comfy' ? (templateModels(json) as ModelRef[]) : []
-      // A conferência leva segundos (pergunta o tamanho ao servidor): se outro fluxo abriu nesse meio-tempo, a resposta é descartada.
-      if (list.length)
-        window.api
-          .flowModels(list)
-          .then(r => live === now.current.book.live && setNeed(r.files.length || r.manual.length ? { list, files: r.files, manual: r.manual } : null))
-          .catch(() => {})
+      if (list.length) void lookFor(live, list)
       // Sem o nome do motor na tela: o formato é dito pelo tipo de arquivo.
       const from = { frames: tr('FramesUI workflow'), comfy: tr('Imported workflow'), 'comfy-api': tr('Imported workflow (API format)') }[got.kind]
       setNote({ kind: missing.length ? 'error' : 'ok', text: [trn(got.nodes.length, '{1} opened: {0} node.', '{1} opened: {0} nodes.', from), ...got.warnings].join(' ') })
@@ -1603,23 +1684,16 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
   }
 
   // Baixar os modelos que faltam: o andamento chega pelo mesmo canal dos outros downloads.
-  useEffect(
-    () =>
-      window.api.onDownload(d => {
-        if (d.template !== 'flow') return
-        if ('done' in d) {
-          // O que só baixa à mão continua na tela.
-          setNeed(m => (m?.manual.length ? { ...m, files: [], got: undefined } : null))
-          setNote({ kind: 'ok', text: tr('Models downloaded. The workflow is ready to run.') })
-        } else if ('error' in d) setNeed(m => m && { ...m, got: undefined, error: d.error })
-        else setNeed(m => m && { ...m, error: undefined, got: tr('Downloading file {0} of {1} · {2}%', d.index, d.count, d.total ? Math.floor((d.received / d.total) * 100) : 0) })
-      }),
-    [],
-  )
   const downloadModels = () => {
     if (!need) return
+    if (pulling) return setNote({ kind: 'error', text: tr('Another workflow is downloading its models. Wait for it to finish.') })
+    const { live } = book
+    pulling = live
     setNeed({ ...need, error: undefined, got: tr('Downloading') })
-    window.api.flowDownload(need.list).catch(err => setNeed(m => m && { ...m, got: undefined, error: message(err) }))
+    window.api.flowDownload(need.list).catch(err => {
+      tellFlow(live, m => m && { ...m, got: undefined, error: message(err) })
+      if (pulling === live) pulling = null
+    })
   }
 
   // Muda só os nós que mudam de fato: os outros mantêm o mesmo objeto e não redesenham.
@@ -1637,28 +1711,6 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
         return changed ? next : list // nada mudou: mesma lista, o React Flow não reprocessa
       }),
     [setNodes],
-  )
-
-  /** De que fluxo é cada execução (`live` em Book). */
-  const runLive = useRef(new Map<string, Map<string, Live>>())
-  // Andamento das execuções: posição na fila, nó em execução, tempo de cada nó e o que veio reaproveitado.
-  useEffect(
-    () =>
-      window.api.onFlow(ev => {
-        // O fluxo pode estar noutra aba, ou já fechado: aí só a fila se atualiza.
-        // Começo e andamento de cada execução vão para a fila em runStore (vale mesmo com o editor fechado).
-        const live = runLive.current.get(ev.run)
-        if (ev.type === 'start' || ev.type === 'progress' || !live) return
-        if (ev.type === 'node') patchLive(live, ev.node ? [ev.node] : [], (id, l) => (id === ev.node ? { status: 'running' } : l.status === 'running' || l.peek ? { status: l.status === 'running' ? 'done' : l.status, peek: undefined } : null))
-        else if (ev.type === 'preview') patchLive(live, [ev.node], id => (id === ev.node ? { peek: ev.src } : null))
-        else if (ev.type === 'stopped') patchLive(live, [], (_, l) => (l.status === 'running' ? { status: undefined, peek: undefined } : null))
-        else if (ev.type === 'time') patchLive(live, [ev.node], id => (id === ev.node ? { ms: ev.ms, cached: false } : null))
-        else if (ev.type === 'cached') {
-          const hit = new Set(ev.nodes)
-          patchLive(live, ev.nodes, id => (hit.has(id) ? { cached: true, ms: undefined, status: 'done' } : null))
-        }
-      }),
-    [],
   )
 
   // Executar: entra na fila do motor; dá para continuar editando e executar de novo enquanto roda.
@@ -1726,7 +1778,7 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     let label = text ? text.trim().replace(/\s+/g, ' ').slice(0, 80) : name || tr('Untitled')
     if (def) label = tr('Up to {0} · {1}', title(def), label)
     const id = `r${Date.now().toString(36)}${++counter.current}`
-    runLive.current.set(id, live)
+    runLive.set(id, live)
     // Ordem de chegada; das terminadas, só as 2 últimas continuam na lista.
     setRuns(list => {
       const keep = new Set(list.filter(r => r.state !== 'waiting' && r.state !== 'running').slice(-2).map(r => r.id))
@@ -1736,20 +1788,20 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     const finish = (patch: Partial<Run>) => setRuns(list => list.map(r => (r.id === id ? { ...r, ...patch, progress: undefined } : r)))
     try {
       const res = await window.api.runFlow(request, { run: id, targets: goals })
-      const here = live === now.current.book.live
+      const here = live === screen?.live() ? screen : null // o editor de agora, que pode não ser o que pediu
       if (!res.ok) {
         const canceled = res.message === tr('Generation canceled.')
         finish({ state: canceled ? 'canceled' : 'error', text: canceled ? tr('Canceled') : res.message })
         if (!canceled) {
           patchLive(live, Object.keys(res.nodeErrors), n => (res.nodeErrors[n] ? { status: 'error', error: res.nodeErrors[n] } : null))
-          if (here) setNote({ kind: 'error', text: res.message })
+          here?.setNote({ kind: 'error', text: res.message })
         }
         return
       }
       const byNode: Record<string, string[]> = {}
       for (const r of res.results) (byNode[r.node === until ? at : r.node] ??= []).push(r.src)
       const refused = Object.keys(res.nodeErrors).length > 0
-      if (refused && here) setNote({ kind: 'error', text: tr('The engine refused some nodes and ran the rest. They are marked in red.') })
+      if (refused) here?.setNote({ kind: 'error', text: tr('The engine refused some nodes and ran the rest. They are marked in red.') })
       // O que "Executar até aqui" mostrou num subgrafo sai quando ele roda de novo; a saída temporária não é nó de ninguém.
       const ran = Object.keys(request)
       for (const k of live.keys()) if (k === until || ran.some(r => r.startsWith(`${k}:`))) live.delete(k)
@@ -1767,7 +1819,7 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     } catch (err) {
       finish({ state: 'error', text: message(err) })
     } finally {
-      runLive.current.delete(id)
+      runLive.delete(id)
     }
   }
   const runRef = useRef(run)
@@ -1878,7 +1930,7 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
       const mod = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()
       if (document.querySelector('dialog[open]')) return // a pergunta de fechar é que está valendo
-      if (mod && e.key === 'Enter') runAll()
+      if (mod && e.key === 'Enter') e.repeat || runAll() // segurado, encheria a fila
       else if (mod && k === 'o') openFile()
       else if (mod && k === 's') saveFile()
       else if (typing || palette || choice) return // dentro de um campo, os atalhos de texto são do próprio campo
@@ -1948,6 +2000,7 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
         <ReactFlow
           nodes={nodes}
           edges={edges}
+          defaultViewport={initial.view}
           nodeTypes={nodeTypes}
           onNodesChange={changeNodes}
           onEdgesChange={changeEdges}

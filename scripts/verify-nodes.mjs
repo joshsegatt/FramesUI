@@ -1,13 +1,13 @@
 // @ts-check
 // Prova do editor de nós no app real, sem placa: motor de mentira (fake-home.mjs). Fluxos do ComfyUI abrem sem um nó em cima do outro, a
-// busca de nós e a das listas longas, copiar e colar nós, arquivo solto ou colado, a prévia no nó que está gerando, a seed que anda de um em um, a cópia sem o
+// busca de nós e a das listas longas, copiar e colar nós, sair do Fluxo e voltar, os modelos que faltam em duas abas, arquivo solto ou colado, a prévia no nó que está gerando, a seed que anda de um em um, a cópia sem o
 // pedido dentro, o nó pago recusado e os 8 idiomas. As abas, o menu e o
 // resto do editor são do verify:editor, que precisa do motor. Uso: npm run verify:nodes.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
-import { launch, sleep } from './cdp.mjs'
+import { connect, launch, sleep } from './cdp.mjs'
 import { fakeHome } from './fake-home.mjs'
 
 /** @param {unknown} ok @param {string} text */
@@ -25,10 +25,14 @@ writeFileSync(path.join(engine, 'catalog.json'), JSON.stringify({ ...read(path.j
 /** Os pedidos que o motor recebeu. @returns {Record<string, { class_type: string, inputs: any }>[]} */
 const asked = () => readFileSync(path.join(engine, 'asked.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
 
+const INSPECT = 9335
 /** @type {any} */
 let app
+/** @type {any} */
+let host
 try {
-  app = await launch()
+  app = await launch([`--inspect=${INSPECT}`])
+  host = await connect((await (await fetch(`http://127.0.0.1:${INSPECT}/json`)).json())[0])
   const js = (/** @type {string} */ code) => app.js(code)
   const waitFor = (/** @type {string} */ what, /** @type {string} */ code, /** @type {number} */ s) => app.waitFor(what, code, s)
   const speak = async (/** @type {string} */ lang) => {
@@ -203,6 +207,98 @@ try {
   await app.shot('nos-pago')
   fail(asked().length === sent, 'O fluxo com um nó pago chegou ao motor.')
 
+  // ---- Ctrl+Enter segurado põe um pedido só na fila
+  await drop('segurar.json', read('test/fixtures/comfy/image_sdxl_simple.json'))
+  await waitFor('fluxo aberto', `document.querySelector('.flow-tab[data-on]')?.innerText.includes('segurar')`, 15)
+  const idle = `![...document.querySelectorAll('.flow-queue li')].some(l => ['running', 'waiting'].includes(l.dataset.state))`
+  const alone = asked().length
+  for (let i = 0; i < 6; i++) await app.cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, modifiers: 2, autoRepeat: i > 0 })
+  await app.cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, modifiers: 2 })
+  await sleep(800)
+  await waitFor('fila terminada', idle, 60)
+  fail(asked().length === alone + 1, `Ctrl+Enter segurado fez ${asked().length - alone} pedidos.`)
+
+  // ---- Sair do Fluxo e voltar: o desfazer, a imagem no nó e a posição da tela continuam; o que terminou nesse meio tempo aparece
+  const page = (/** @type {string} */ icon) => js(`document.querySelector('.side .nav-item:has([data-icon=${icon}])').click()`)
+  const back = async () => {
+    await js(`document.querySelectorAll('.top .tabs button')[2].click()`)
+    await waitFor('editor', `document.querySelectorAll('.react-flow__node').length > 0`, 20)
+    await sleep(600)
+  }
+  const pictures = () => js(`document.querySelectorAll('.fnode-images img').length`)
+  const place = () => js(`document.querySelector('.react-flow__viewport').style.transform`)
+  fail((await pictures()) > 0, 'A prova precisa de uma imagem no nó.')
+  const whole = await count()
+  await js(`[...document.querySelectorAll('.react-flow__node-frames')].find(n => !n.querySelector('.fnode-images')).click()`)
+  await sleep(200)
+  await key('Delete', 'Delete', 46)
+  fail((await count()) === whole - 1, 'O nó não saiu.')
+  await js(`document.querySelector('.flow-zoom button').click()`)
+  await sleep(500)
+  const [shown, was] = [await pictures(), await place()]
+  await page('history')
+  await sleep(500)
+  await back()
+  fail((await pictures()) === shown && (await place()) === was, `Na volta: ${await pictures()} imagens de ${shown}, tela em ${await place()}, era ${was}.`)
+  await app.cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 2 })
+  await sleep(400)
+  fail((await count()) === whole, 'Depois de sair e voltar, Ctrl+Z não trouxe o nó apagado.')
+  await js(`document.querySelector('.flow-tab-new').click()`)
+  await waitFor('aba nova', `document.querySelectorAll('.react-flow__node').length > 0`, 10)
+  await sleep(500)
+  await js(`document.querySelector('.flow-bar .btn.primary').click()`)
+  await sleep(150)
+  await page('history')
+  const made = (await js('window.api.history()')).length
+  await waitFor('resultado fora do Fluxo', `window.api.history().then(l => l.length > ${made})`, 30)
+  await sleep(500)
+  await back()
+  fail((await pictures()) > 0, 'O que terminou com o editor fechado não aparece no nó.')
+
+  // ---- Modelos que faltam: o aviso é da aba que os pediu, esteja ela à vista ou não. O download é de mentira: nada vem da internet
+  await host.js(`(() => {
+    const { ipcMain, BrowserWindow } = process.getBuiltinModule('module').createRequire(process.cwd() + '/x.js')('electron')
+    const have = globalThis.have = new Set()
+    globalThis.pulls = 0
+    for (const c of ['frames:flow-models', 'frames:flow-download']) ipcMain.removeHandler(c)
+    ipcMain.handle('frames:flow-models', async (_, list) => (await new Promise(r => setTimeout(r, 400)), { files: list.filter(m => !have.has(m.name)).map(m => ({ ...m, size: 1e9 })), manual: [] }))
+    ipcMain.handle('frames:flow-download', (_, list) => {
+      const send = v => BrowserWindow.getAllWindows().forEach(w => w.webContents.send('frames:download', { template: 'flow', ...v }))
+      pulls++
+      send({ file: list[0].name, index: 1, count: list.length, received: 4e8, total: 1e9, speed: 48e6 })
+      return new Promise(done => (globalThis.arrive = () => { for (const m of list) have.add(m.name); send({ done: true }); done() }))
+    })
+  })()`)
+  const need = `document.querySelector('.flow-need')?.innerText ?? ''`
+  const tabOf = (/** @type {string} */ name) => `[...document.querySelectorAll('.flow-tab')].find(t => t.innerText.includes('${name}'))`
+  const pull = `[...document.querySelectorAll('.flow-need .btn')].find(b => b.innerText.trim() === 'Baixar')`
+  for (const name of ['segurar', 'com fluxo', 'soma um']) await js(`${tabOf(name)}?.querySelector('.flow-tab-close').click()`).then(() => sleep(300)).then(() => js(`document.querySelector('dialog[open] button:last-of-type')?.click()`)).then(() => sleep(300))
+  // Trocar de aba antes de a conferência responder também não perde o aviso.
+  await drop('falta A.json', read('test/fixtures/comfy/video_wan2_2_5B_ti2v.json'))
+  await waitFor('aba A', `document.querySelector('.flow-tab[data-on]')?.innerText.includes('falta A')`, 15)
+  await drop('falta B.json', read('test/fixtures/comfy/utility_depth_anything3_video_depth_estimation.json'))
+  await waitFor('aviso da B', `/modelo/.test(${need})`, 10)
+  await js(`${tabOf('falta A')}.querySelector('button').click()`)
+  await waitFor('aviso da A', `/modelo/.test(${need})`, 5)
+  await js(`${pull}.click()`)
+  await waitFor('A baixando', `/40%/.test(${need})`, 5)
+  await js(`${tabOf('falta B')}.querySelector('button').click()`)
+  await sleep(400)
+  fail(!/%/.test(await js(need)) && (await js(`!!${pull}`)), `A aba B mostra o download da A: ${await js(need)}`)
+  await js(`${pull}.click()`)
+  await sleep(300)
+  fail(!/Baixando/.test(await js(need)) && (await js(`/outro fluxo/i.test(document.querySelector('.flow-note')?.innerText ?? '')`)), 'A aba B diz que baixa, e o app só baixa os da A.')
+  await app.shot('nos-baixar-duas-abas')
+  await page('history')
+  await sleep(300)
+  await host.js('arrive()')
+  await sleep(300)
+  await back()
+  fail(/modelo/.test(await js(need)) && !/%/.test(await js(need)), `Com os da A prontos, o aviso da B tinha de ficar: ${await js(need)}`)
+  await js(`${tabOf('falta A')}.querySelector('button').click()`)
+  await sleep(400)
+  fail(!(await js(need)), `Os modelos da A chegaram e o aviso ficou: ${await js(need)}`)
+
   // ---- Os 8 idiomas, na janela mínima
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
   for (const lang of Object.keys(LANGS)) {
@@ -215,6 +311,7 @@ try {
   }
   console.log('verify:nodes: ok')
 } finally {
+  host?.close?.()
   app?.close()
   await sleep(2000)
   clean()
