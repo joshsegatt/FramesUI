@@ -255,7 +255,7 @@ test('ficha: entra na folha, no quadro, no vídeo e na conferência', () => {
   assert.match(castText(mara, plan.look), /five fingers/)
   assert.doesNotMatch(castText(mara, plan.look), /movement/, 'a folha é parada: o jeito de andar vai só no vídeo')
   assert.match(frameText(plan, plan.shots[0], true), /Mara \(the person in image 1\): .*outfit worn white spacesuit/)
-  assert.match(motionText(plan, plan.shots[0]), /Mara: .*movement long careful steps/)
+  assert.match(motionText(plan, { ...plan.shots[0], action: 'Mara walks toward the glowing door' }), /Mara: .*movement long careful steps/)
   assert.match(checkShotPrompt(plan, plan.shots[0]), /Mara: .*skin warm light olive skin.*outfit worn white spacesuit/)
   // Sem ficha (filme de antes): só a descrição, como era.
   assert.equal(describe({ id: 'c1', name: 'X', look: 'a tall man.' }, ['hair']), 'a tall man')

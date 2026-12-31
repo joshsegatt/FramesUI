@@ -77,6 +77,10 @@ const SIZE_WORDS = /** @type {Record<ShotSize, string>} */ ({
   extreme_close: 'extreme close-up on a detail, very shallow depth of field',
   over_shoulder: 'over-the-shoulder shot, one person in the foreground out of focus',
 })
+/** O que enche um plano fechado: sem ninguém, ou com o produto, "face" pedia um rosto que não existe. @param {Shot} shot @returns {string} */
+export const closeOn = shot => (shot.product ? 'the product' : shot.cast.length ? 'the face' : 'the subject')
+/** @param {Shot} shot */
+const sizeText = shot => (shot.size === 'close' ? SIZE_WORDS.close.replace('the face', closeOn(shot)) : SIZE_WORDS[shot.size])
 /** O movimento de câmera como o Wan entende (frases curtas e diretas). */
 export const CAMERA_WORDS = /** @type {Record<Camera, string>} */ ({
   static: 'Static locked-off camera on a tripod, no camera movement.',
@@ -1081,7 +1085,7 @@ export function frameText(plan, shot, sheets = false, product = false) {
   const lead = tightLead(plan, shot, cast, product)
   if (lead) return tightText(plan, shot, cast, { lead, place, sheets, product })
   return [
-    `${studio.still}, ${SIZE_WORDS[shot.size]}${ANGLES[shot.angle ?? 'eye'] && `, ${ANGLES[shot.angle ?? 'eye']}`}.`,
+    `${studio.still}, ${sizeText(shot)}${ANGLES[shot.angle ?? 'eye'] && `, ${ANGLES[shot.angle ?? 'eye']}`}.`,
     // Logo no começo: depois da ficha inteira do personagem, o Klein quase não lia a câmera e a luz (medido em 2026-12-23).
     gear(plan.set),
     `${end(shot.action)}.`,
@@ -1144,7 +1148,7 @@ export function endText(plan, shot, sheets = false) {
   if (lead) return tightText(plan, near, cast, { lead, place, sheets, product: false })
   return [
     `${studioOf(plan.studio).still}. ${end(last.action)}.`,
-    needsText(shot.needs?.filter(n => cast.some(c => n.startsWith(c.name)))),
+    needsText(bodyNeeds(shot, cast)),
     thingText(plan, last.action),
     gear(plan.set),
     place ? `Setting: ${end(place.look)}.` : '',
@@ -1230,7 +1234,7 @@ function tightText(plan, shot, cast, { lead, place, sheets, product }) {
     lead,
     sidesText(plan, shot),
     // Num close só cabe o que está no corpo de quem aparece: o motorista de um carro não entra num rosto.
-    needsText(shot.needs?.filter(n => cast.some(c => n.startsWith(c.name)))),
+    needsText(bodyNeeds(shot, cast)),
     // No rosto, o objeto descrito abriria a câmera: só no detalhe, ou quando a mão está em cena.
     hand || shot.size === 'extreme_close' ? thingText(plan, shot.action) : '',
     angle && `Seen from a ${angle}.`,
@@ -1302,8 +1306,11 @@ export const FX_MOVE = {
 // "Phone vertical film" no visual desenhava a tela de um celular em volta do quadro, com hora e botões (4 de 8 planos de um drama).
 const pictureLook = (/** @type {string} */ look) => end(look.replace(/\b(smart|cell|mobile )?phone\b\s*(?=(vertical|film|video|footage|drama|camera|format|look|style))/gi, '').replace(/\bvertical\b\s*(9:16)?\s*(?=(film|video|format|footage|frame|drama))/gi, '').replace(/\s{2,}/g, ' ').trim())
 
+/** O que precisa aparecer e cabe num plano fechado: só o que está no corpo de quem aparece. @param {Shot} shot @param {Member[]} cast */
+export const bodyNeeds = (shot, cast) => shot.needs?.filter(n => cast.some(c => n.startsWith(c.name)))
+
 /** O que cada rosto do plano sente. @param {FilmPlan} plan @param {Shot} shot */
-const feelText = (plan, shot) =>
+export const feelText = (plan, shot) =>
   shot.cast
     .flatMap(id => {
       const [feel, who] = [shot.feel?.[id], plan.cast.find(c => c.id === id)?.name]
@@ -1316,25 +1323,32 @@ export const TIGHT_CAMERA = { static: CAMERA_WORDS.static, push_in: 'A barely no
 // O jeito de andar da ficha ("fast, jerky steps") fazia o LTX levantar e tirar de cena quem só segurava a mesa: no Drama ele só vai
 // quando a ação é de andar (eval:talk de 2026-12-23, 4 seeds: saía em 8 de 8; sem ele e com a frase de `stays`, em 1 de 4).
 const WALKS = /\b(walk|run|enter|cross(es|ing)? the|approach|chas|rush|strid|climb|danc|arriv|pac(es|ing))/i
+// A ação que já diz como o corpo se move: com o jeito de andar da ficha junto, o pedido dizia "sprints" e "walks with long, steady steps".
+const OWN_PACE = /\b(run(s|ning)?|ran|sprint|rac(es|ing)|rush|dash|bolt|flee|chas(es|ing)|charg|leap|jump|div(es|ing)|fall|crawl|climb|swim|rid(es|ing)|driv(es|ing)|gallop)/i
 
 /** O texto do vídeo de um plano: a ação, a câmera e o visual, como o Wan entende. @param {FilmPlan} plan @param {Shot} shot */
 export function motionText(plan, shot) {
   if (nobodyIn(shot, plan)) shot = { ...shot, action: onceThere(shot.action) }
-  const traits = /** @type {Trait[]} */ (['hair', 'outfit', ...(plan.studio !== 'drama' || WALKS.test(shot.action) ? ['movement'] : [])])
+  const traits = /** @type {Trait[]} */ (['hair', 'outfit', ...(!OWN_PACE.test(shot.action) && (plan.studio !== 'drama' || WALKS.test(shot.action)) ? ['movement'] : [])])
   const cast = shot.cast.map(id => plan.cast.find(c => c.id === id)).filter(c => !!c)
   const place = plan.places.find(p => p.id === shot.place)
+  const peak = shot.peak ? `The strongest instant, just after the middle of the shot: ${end(shot.peak)}.` : ''
+  const angle = ANGLES[shot.angle ?? 'eye'] && `Seen from a ${ANGLES[shot.angle ?? 'eye']}.`
   // Plano fechado: com a roupa e o lugar descritos no pedido, o vídeo começava no rosto e se afastava até o corpo todo, mesmo com o texto
   // mandando ficar perto. Sem eles ficou no rosto (LTX-2.3, 2026-12-23). Prender o último quadro (LTXVAddGuide) congelava a pessoa.
   if (cast.length && shot.camera !== 'pull_out' && (shot.size === 'close' || shot.size === 'extreme_close'))
     return [
       shot.size === 'close'
-        ? `Tight close-up: the face of ${cast.map(c => c.name).join(' and ')} fills the picture from the first frame to the last.`
+        ? `Tight close-up: ${shot.product ? closeOn(shot) : `the face of ${cast.map(c => c.name).join(' and ')}`} fills the picture from the first frame to the last.`
         : 'Extreme close-up of one detail: it fills the picture from the first frame to the last.',
       `${end(shot.action)}. The person breathes, blinks and moves naturally, and the expression changes, all inside this tight frame.`,
+      peak,
+      needsText(bodyNeeds(shot, cast)),
       feelText(plan, shot),
       // O lugar não é descrito: o quadro já o mostra, e com a sala no pedido a câmera ia buscar a sala.
       place ? 'The background stays the same and out of focus.' : '',
-      TIGHT_CAMERA[shot.camera] ?? 'Locked-off camera with a slight natural sway.',
+      angle,
+      (shot.product && shot.camera === 'push_in' ? 'A barely noticeable slow push-in.' : TIGHT_CAMERA[shot.camera]) ?? 'Locked-off camera with a slight natural sway.',
       shot.product ? 'The product keeps exactly the same shape, colors and label from the first frame to the last.' : '',
       `${end(plan.look)}, ${studioOf(plan.studio).motion}.`,
     ]
@@ -1342,12 +1356,15 @@ export function motionText(plan, shot) {
       .join(' ')
   return [
     `${end(shot.action)}.`,
+    peak,
+    needsText(shot.needs),
     shot.fx ? FX_MOVE[shot.fx] : '',
     cast.length ? `${cast.map(c => `${c.name}: ${describe(c, traits)}`).join('; ')}.` : '',
     feelText(plan, shot),
-    place ? `Setting: ${end(place.look)}. The whole shot stays in this same place: the background and the surroundings never change.` : '',
+    place ? `Setting: ${end(place.look)}. The whole shot stays in this same place${shot.peak ? '' : ': the background and the surroundings never change'}.` : '',
+    angle,
     CAMERA_WORDS[shot.camera],
-    `${SIZE_WORDS[shot.size]}.`,
+    `${sizeText(shot)}.`,
     nobodyIn(shot, plan) ? 'Nobody is there, and nobody comes in.' : '',
     shot.end ? `The shot ends like this: ${end(shot.end)}.` : '',
     shot.product ? 'The product keeps exactly the same shape, colors and label from the first frame to the last.' : '',

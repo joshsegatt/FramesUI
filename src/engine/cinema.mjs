@@ -5,9 +5,9 @@
 // Ele não lê texto corrido: lê uma ficha em JSON (estilo, luz, enquadramento, quem aparece, o que acontece em cada intervalo). O fluxo
 // pronto dá essa tarefa a um modelo de texto de 27B, 42 s por plano e às vezes com JSON quebrado; aqui ela sai direto do roteiro.
 // Com guia 1 o pedido negativo não é usado: vai vazio.
-import { describe, filmSize } from './director.mjs'
-import { goesLeft } from './sense.mjs'
-import { setText } from './set.mjs'
+import { bodyNeeds, closeOn, describe, feelText, filmSize } from './director.mjs'
+import { goesLeft, needsText } from './sense.mjs'
+import { ANGLES, setText } from './set.mjs'
 /** @typedef {import('./director.mjs').FilmPlan} FilmPlan */
 /** @typedef {import('./director.mjs').Shot} Shot */
 
@@ -60,6 +60,16 @@ const FRAMING = {
   extreme_close: 'Extreme close-up of one detail, which fills the picture from the first frame to the last.',
 }
 
+/**
+ * Quem faz: o primeiro personagem citado na frase, ou quem é o "she" dela. -1: ninguém do elenco ("the glass bursts").
+ * @param {string} said @param {string[]} names
+ */
+function doer(said, names) {
+  const at = names.map(n => said.search(new RegExp(`(?<!\\p{L})${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\p{L})`, 'u')))
+  const first = Math.min(...at.filter(i => i >= 0))
+  return first < Infinity ? at.indexOf(first) : /^(?:he|she|they)\b/i.test(said) ? 0 : -1
+}
+
 /** A ficha do plano, como o modelo lê. @param {FilmPlan} plan @param {Shot} shot */
 export function cinemaCaption(plan, shot) {
   const cast = shot.cast.flatMap(id => plan.cast.find(c => c.id === id) ?? [])
@@ -71,33 +81,39 @@ export function cinemaCaption(plan, shot) {
   const style = clean(plan.look)
   const left = shot.camera === 'tracking' && goesLeft(shot.action)
   const camera = left ? (peak ? 'The camera races to the left along with the subject.' : 'The camera travels to the left with the subject and keeps the same distance.') : (peak ? FAST : CAMERA)[shot.camera]
-  const happens = `${clean(shot.action)}. ${cast.length ? 'The movement is natural and continuous, with real weight, breathing and small changes in the face. ' : ''}${tight ? '' : 'The place stays the same. '}${camera}`
+  const framing = [FRAMING[shot.size].replace('the face', closeOn(shot)), ANGLES[shot.angle ?? 'eye'] && `Seen from a ${ANGLES[shot.angle ?? 'eye']}.`].filter(Boolean).join(' ')
+  const feel = feelText(plan, shot)
+  const needs = needsText(tight ? bodyNeeds(shot, cast) : shot.needs)
+  const does = (/** @type {string} */ said, who = doer(said, cast.map(c => c.name))) => (who < 0 ? `${said}.` : `${id(who)} ${said}.`)
+  const happens = `${clean(shot.action)}. ${feel && `${feel} `}${cast.length ? 'The movement is natural and continuous, with real weight, breathing and small changes in the face. ' : ''}${tight ? '' : 'The place stays the same. '}${camera}`
   // Começo, auge e depois, cada um no seu tempo (2026-12-25, mesmos quadros e seeds): numa frase só o modelo fazia um movimento morno do
   // primeiro ao último quadro.
   const at = (/** @type {number} */ part) => Math.round(shot.seconds * part * 10) / 10
+  // O plano seguinte que continua deste começa no último quadro: uma pose parada ali cortaria o movimento.
+  const goesOn = shot.after === 'continue'
   /** @type {[string, string, string][]} */
   const beats = peak
     ? [
-        [`0 to ${at(0.45)}`, `The action is already under way and gathers speed: ${happens}`, clean(shot.action)],
-        [`${at(0.45)} to ${at(0.75)}`, `The strongest instant: ${peak}.`, peak],
-        [`${at(0.75)} to ${shot.seconds}`, 'What it threw into the air falls and drifts, the light settles, and the shot ends on a strong still pose.', 'holds after the impact, breathing hard'],
+        [`0 to ${at(0.45)}`, `The action is already under way and gathers speed: ${happens}`, does(clean(shot.action))],
+        [`${at(0.45)} to ${at(0.75)}`, `The strongest instant: ${peak}.`, does(peak)],
+        [`${at(0.75)} to ${shot.seconds}`, `What it threw into the air falls and drifts, the light settles, and ${goesOn ? 'the movement carries on without stopping' : 'the shot ends on a strong still pose'}.`, does(goesOn ? 'keeps moving after the impact' : 'holds after the impact, breathing hard', Math.max(0, doer(clean(shot.action), cast.map(c => c.name))))],
       ]
-    : [[`0 to ${shot.seconds}`, happens, clean(shot.action)]]
+    : [[`0 to ${shot.seconds}`, happens, does(clean(shot.action))]]
   return JSON.stringify({
     video_style: `${style}. One continuous shot of ${shot.seconds} seconds.`,
     lighting: set ? `${clean(set)}. The light of the first frame stays the same until the end.` : 'The light and the colors of the first frame stay the same until the end.',
-    perspective_view: FRAMING[shot.size],
+    perspective_view: framing,
     subjects_lifecycle: [
       ...cast.map((c, i) => ({ subject_id: id(i), display_name: c.name, subject_attribute: clean(describe(c, tight ? ['face', 'hair'] : ['hair', 'outfit'])) })),
       ...(shot.product ? [{ subject_id: id(cast.length), display_name: 'the product', subject_attribute: `${clean(plan.product)}; its shape, colors and label never change` }] : []),
     ],
-    init_frame_visual_description: `${cast.length ? `${cast.map(c => c.name).join(' and ')} at the start of the action` : 'The place, with nobody in it'}. ${place ? `${clean(place.look)}${tight ? ', out of focus in the background' : ''}. ` : ''}${FRAMING[shot.size]}`,
+    init_frame_visual_description: `${cast.length ? `${cast.map(c => c.name).join(' and ')} at the start of the action` : 'The place, with nobody in it'}. ${place ? `${clean(place.look)}${tight ? ', out of focus in the background' : ''}. ` : ''}${framing}${needs && ` ${needs}`}`,
     events: beats.map(([time, event_description, action], event_index) => ({
       event_index,
       time_range_sec: time,
       event_description,
       camera_motion: [{ time_range_sec: time, camera_motion: left ? ['track_left'] : TAGS[shot.camera] }],
-      contained_actions: cast.length ? [{ time_range_sec: time, action: `${id(0)} ${action}.` }] : [],
+      contained_actions: cast.length ? [{ time_range_sec: time, action }] : [],
     })),
     quality: { video_quality: `Sharp, detailed and stable. ${style}.`, text_logos_overlays: null, artifacts: null },
   })
