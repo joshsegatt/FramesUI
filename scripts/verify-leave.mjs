@@ -56,7 +56,10 @@ try {
     hold('frames:music', 'song')
     hold('frames:extension-install', 'ext')
     ipcMain.removeHandler('frames:sound-status')
-    ipcMain.handle('frames:sound-status', () => ({ speak: null, music: { template: 'x', size: 1, missing: 0 } }))
+    ipcMain.handle('frames:sound-status', () => {
+      if (globalThis.broken) throw new Error('sem motor')
+      return { speak: null, music: { template: 'x', size: 1, missing: 0 } }
+    })
   })()`)
   const waiting = (/** @type {string} */ key) => host.js(`asked.${key}.length`)
   const plan = (/** @type {string} */ title) => `({ title: '${title}', caption: 'x', hashtags: [], look: 'soft light', type: 'modern', slides: ['cover', 'text', 'cta'].map((role, i) => ({ role, headline: 'Slide ' + (i + 1), scene: i ? '' : 'a red fox' })) })`
@@ -165,7 +168,14 @@ try {
   fail(/roteiro ruim/.test(await js(`document.querySelector('.studio-composer > .error')?.innerText ?? ''`)), 'O roteiro falhou e ninguém disse.')
 
   // 8. A música que falha com a página fechada é dita na volta.
+  // A leitura que falha ao abrir some quando a seguinte dá certo.
+  await host.js(`globalThis.broken = true`)
   await nav('sound')
+  fail(/sem motor/.test(await js(`document.querySelector('.sound .error')?.innerText ?? ''`)), 'A página Som não leu o estado e ninguém disse.')
+  await host.js(`globalThis.broken = false`)
+  await nav('history')
+  await nav('sound')
+  fail(!(await js(`document.querySelector('.sound .error')`)), 'O erro antigo da página Som continua na tela.')
   await js(`document.querySelector('[data-sound-tab=music]').click()`)
   await waitFor('Som', `!!document.querySelector('.sound .studio-write')`, 10)
   await put('.sound textarea', 'samba calmo')

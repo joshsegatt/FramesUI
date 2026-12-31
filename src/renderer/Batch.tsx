@@ -46,7 +46,10 @@ export function Batch({ upscaler, cutter, editor, downloads }: Props) {
   const [folder, setFolder] = useKept<BatchFolder | null>('batch.folder', null)
   const [picking, setPicking] = useState(false)
   const [starting, setStarting] = useState(false)
-  const [error, setError] = useKept('batch.error', '')
+  const [failed, setError] = useKept('batch.error', '')
+  /** A leitura ao abrir a página: some quando uma dá certo. */
+  const [unread, setUnread] = useState('')
+  const error = failed || unread
   const [tool, setTool] = useKept<BatchWork['tool']>('batch.tool', 'upscale')
   const [factor, setFactor] = useKept<2 | 4>('batch.factor', 2)
   const [by, setBy] = useKept<'seedvr2' | 'gan' | null>('batch.by', null)
@@ -60,7 +63,7 @@ export function Batch({ upscaler, cutter, editor, downloads }: Props) {
     })
     window.api.batchState().then(
       b => live && (setBatch(b), setReady(true)),
-      err => live && (setError(message(err)), setReady(true)),
+      err => live && (setUnread(message(err)), setReady(true)),
     )
     return () => {
       live = false

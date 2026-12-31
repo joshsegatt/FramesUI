@@ -16,7 +16,10 @@ export function Extensions({ boot, onBoot, focus, onFocusDone }: Props) {
   const [list, setList] = useState<ExtensionInfo[] | null>(null)
   const [step, setStep] = useState<{ id: string; step: string } | null>(null)
   const [confirm, setConfirm] = useState<{ id: string; action: 'install' | 'remove' } | null>(null)
-  const [error, setError] = useKept('extensions.error', '')
+  const [failed, setError] = useKept('extensions.error', '')
+  /** A leitura ao abrir a página: some quando uma dá certo. */
+  const [unread, setUnread] = useState('')
+  const error = failed || unread
   const [query, setQuery] = useState('')
   // Ocupado desde o clique (o primeiro aviso de etapa do processo principal demora um pouco a chegar).
   const [pending, setPending] = useKept('extensions.pending', false)
@@ -24,7 +27,7 @@ export function Extensions({ boot, onBoot, focus, onFocusDone }: Props) {
   useEffect(() => window.api.onExtension(ev => setStep(ev.step ? { id: ev.id, step: ev.step } : null)), [])
   // Lida de novo quando uma instalação termina: ela pode ter começado antes de a pessoa sair da página e voltar.
   useEffect(() => {
-    window.api.extensions().then(setList).catch(err => setError(message(err)))
+    window.api.extensions().then(l => (setList(l), setUnread('')), err => setUnread(message(err)))
   }, [pending]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Vindo do editor ("este fluxo precisa da extensão X"): já abre o aviso de instalar daquela.
