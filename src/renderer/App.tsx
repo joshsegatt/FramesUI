@@ -60,7 +60,7 @@ import { recipeLink, type Recipe } from '../engine/recipe.mjs'
 import { Settings } from './Settings'
 import { FileButton } from './FileButton'
 import { Loras } from './Loras'
-import type { AppInfo, AppRequest, Backdrop, BatchView, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, GuideFiles, GuideSource, Light, LightFrom, LoraPick, ImageModel, InstallStep, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
+import type { AppInfo, AppRequest, Backdrop, BatchView, BootInfo, Downloading, EditInfo, Entry, ExpandAnchor, ExpandFormat, GenerateParams, GuideFiles, GuideSource, Light, LightFrom, LoraPick, ImageModel, InstallStep, MemorySetting, ReferenceParams, RefImage, RefKind, SavedParams, SetupProblem, Status, ToolInfo, ToolSource, UpdateState, VideoParams, VideoStatus, UpscaleInfo } from './frames'
 
 const SAMPLER_NAMES: Record<string, string> = {
   balanced: msg('Balanced'),
@@ -77,6 +77,16 @@ const snap = (n: number) => Math.max(512, Math.round(n / 64) * 64)
 
 /** O que o motor está fazendo antes de ligar. Atualizar não é instalar: quem já usa o app lia "Só na primeira vez". */
 const PHASE = { installing: msg('Installing the engine'), updating: msg('Updating the engine'), starting: msg('Starting the engine') }
+
+/** Antes da primeira instalação, o que pode estar errado; com mais de um, o título é o do primeiro desta ordem. */
+const SETUP_TITLE: Record<SetupProblem, string> = {
+  drive: msg('The drive with your files is not connected'),
+  disk: msg('Not enough space to install'),
+  locked: msg('Is this folder yours?'),
+  folder: msg('A FramesUI folder was left aside'),
+  driver: msg('Update your graphics card driver'),
+  gpu: msg('Your graphics card is not supported'),
+}
 
 /** O maior vídeo de entrada, o mesmo de MAX_CLIP em main.mjs: conferido antes de ler o arquivo para a memória. */
 const MAX_CLIP_MB = 500
@@ -111,7 +121,7 @@ export function App() {
   const [settled, setSettled] = useState(false)
   // Primeira instalação: o passo em andamento e o que impede começar (falta de espaço, placa sem suporte).
   const [step, setStep] = useState<InstallStep | null>(null)
-  const [preflight, setPreflight] = useState<{ kind: 'disk' | 'gpu' | 'driver'; text: string }[]>([])
+  const [preflight, setPreflight] = useState<{ kind: SetupProblem; text: string }[]>([])
   const [update, setUpdate] = useState<UpdateState | null>(null)
   const [diagCopied, setDiagCopied] = useState(false)
   const [status, setStatus] = useState<Status | null>(null)
@@ -2120,15 +2130,17 @@ export function App() {
           </div>
         ) : preflight.length ? (
           <div className="notice">
-            <h1>{preflight.some(p => p.kind === 'disk') ? tr('Not enough space to install') : preflight.some(p => p.kind === 'driver') ? tr('Update your graphics card driver') : tr('Your graphics card is not supported')}</h1>
+            <h1>{tr(SETUP_TITLE[(Object.keys(SETUP_TITLE) as SetupProblem[]).find(k => preflight.some(p => p.kind === k)) ?? 'gpu'])}</h1>
             {preflight.map(p => (
               <p key={p.kind} className="detail">
                 {p.text}
               </p>
             ))}
             <div className="notice-actions">
-              {preflight.some(p => p.kind !== 'gpu') && <button className="btn" onClick={() => start()}>{tr('Try again')}</button>}
-              {!preflight.some(p => p.kind === 'disk') && <button className="btn" onClick={() => start(true)}>{tr('Install anyway')}</button>}
+              {preflight.some(p => p.kind === 'locked') && <button className="btn" onClick={() => void window.api.dataFolder('take').catch(err => setBootError(message(err)))}>{tr('The folder is mine')}</button>}
+              {preflight.some(p => !['gpu', 'locked', 'folder'].includes(p.kind)) && <button className="btn" onClick={() => start()}>{tr('Try again')}</button>}
+              {preflight.some(p => p.kind === 'drive') && <button className="btn" onClick={() => void window.api.dataFolder('forget').catch(err => setBootError(message(err)))}>{tr('Start on another drive')}</button>}
+              {!preflight.some(p => p.kind === 'disk' || p.kind === 'drive') && <button className="btn" onClick={() => start(true)}>{tr('Install anyway')}</button>}
             </div>
           </div>
         ) : !boot ? (

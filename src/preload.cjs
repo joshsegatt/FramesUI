@@ -196,6 +196,7 @@ contextBridge.exposeInMainWorld('api', {
   onInstallStep: on('frames:install-step'),
   onUpdate: on('frames:update'),
   preflight: call('frames:preflight'),
+  dataFolder: call('frames:data-folder'),
   diagnostics: call('frames:diagnostics'),
   updateState: call('frames:update-state'),
   updateInstall: call('frames:update-install'),
