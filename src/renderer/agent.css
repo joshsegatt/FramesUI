@@ -9,7 +9,7 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 12px;
   width: 100%;
-  padding: 16px 16px 0;
+  padding: 16px 12px 0;
 }
 .page.agent > .agent-head {
   align-items: center;

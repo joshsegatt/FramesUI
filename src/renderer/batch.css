@@ -39,9 +39,6 @@
 }
 .batch-folder[data-empty] .btn {
   align-self: center;
-  min-height: 52px;
-  padding: 0 28px;
-  font-size: 15px;
 }
 .batch-folder > div {
   display: grid;

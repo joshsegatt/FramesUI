@@ -117,7 +117,7 @@ export function TopBar({ view, boot, status, waiting, update, runs, queued, cove
                   data-engine={status?.engine ?? 'on'}
                   role="img"
                   aria-label={{ on: tr('GPU ready'), waking: tr('Waking the engine'), asleep: tr('Engine asleep, memory free') }[status?.engine ?? 'on']}
-                  title={status?.engine === 'asleep' ? tr("Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.") : { on: tr('GPU ready'), waking: tr('Waking the engine') }[status?.engine ?? 'on']}
+                  title={`${boot.gpu === 'cpu' ? '' : `${boot.gpu} · `}${status?.engine === 'asleep' ? tr("Idle for a few minutes, the engine freed the PC's and the card's memory. It comes back on its own when you generate.") : { on: tr('GPU ready'), waking: tr('Waking the engine') }[status?.engine ?? 'on']}`}
                 >
                   <i className="dot" />
                 </span>
@@ -143,9 +143,9 @@ export function TopBar({ view, boot, status, waiting, update, runs, queued, cove
             waiting && <span className="foot-vram">{waiting}</span>
           )}
         </footer>
-        <button className="reading" popoverTarget="queue" data-on={queued > 0 || undefined} {...shareProps(runs.find(r => r.started))}>
+        <button className="reading" popoverTarget="queue" title={tr('Generation queue')} aria-label={`${tr('Queue')} ${queued}`} data-on={queued > 0 || undefined} {...shareProps(runs.find(r => r.started))}>
           <Icon>{icons.queue}</Icon>
-          {tr('Queue')} <b>{queued}</b>
+          <span className="reading-label">{tr('Queue')}</span> <b>{queued}</b>
         </button>
       </div>
       {/* Fila das abas Imagem e Vídeo: clicar num pedido leva a ele; a da aba Fluxo tem o painel dela. */}
