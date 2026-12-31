@@ -310,6 +310,13 @@
   font-weight: 650;
 }
 .board-card u {
+  /* Num quadro pequeno, encolhe antes de cobrir o número do plano e os avisos dele. */
+  display: block;
+  max-width: calc(100% - 100px / var(--z));
+  overflow: hidden;
+  line-height: calc(26px / var(--z));
+  text-overflow: ellipsis;
+  white-space: nowrap;
   right: calc(12px / var(--z));
   padding: 0 calc(10px / var(--z));
   font-size: calc(13px / var(--z));

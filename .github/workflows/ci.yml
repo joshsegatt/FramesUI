@@ -132,6 +132,8 @@ jobs:
           "FRAMES_APP=$($app.FullName)" >> $env:GITHUB_ENV
       - name: Open the installed app
         run: node scripts/verify-pages.mjs --fake
+      - name: The data folder of the installed app
+        run: node scripts/verify-folder.mjs
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

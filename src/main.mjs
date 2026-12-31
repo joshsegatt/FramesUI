@@ -14,7 +14,7 @@ import { VIDEO_TEMPLATE } from './engine/video.mjs'
 import { CAMERA_DOWNLOAD, CAMERA_FILES } from './engine/camera.mjs'
 import { CINEMA_DOWNLOAD, CINEMA_FILES } from './engine/cinema.mjs'
 import { accountHost } from './engine/accounthost.mjs'
-import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, framesHome, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
+import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
 import { entryFromGraph, firstValue, graphInFile, graphOf, isVideoFile, keepParams, mayRecover, pngSize, readEntries, readSaved, recoverCut, saveEntries, writeWhole } from './engine/history.mjs'
 import { isPaid, parseCatalog } from './renderer/flow/graph.mjs'
@@ -58,6 +58,7 @@ import { FILM_SOUND_DOWNLOAD, FILM_SOUND_FILES } from './engine/filmsound.mjs'
 import { framesNodes } from './engine/framesnodes.mjs'
 import os from 'node:os'
 import { randomUUID } from 'node:crypto'
+import { closeHome, dataHome, folderProblems } from './engine/datahome.mjs'
 import { mcpHost } from './engine/mcphost.mjs'
 import { agentHost } from './engine/agenthost.mjs'
 import { slideHost } from './engine/slidehost.mjs'
@@ -104,7 +105,8 @@ const TOP = 60
 // Tamanho em pixels de cada formato (image.mjs). O renderer escolhe a chave; os números ficam aqui.
 const FORMATS = IMAGE_SIZES
 
-const home = framesHome()
+const place = dataHome(path.join(app.getPath('userData'), 'data-folder.txt'))
+const { home } = place
 // O motor (docs/frames-engine.md, fase 5): o Frames Engine; o ComfyUI de reserva enquanto o Frames Engine instala ao lado
 // (atualização de uma versão de antes da troca) ou quando ele não ligou neste PC. A chave FRAMES_ENGINE escolhe à mão.
 const KIND = engineKind(process.env, home)
@@ -385,6 +387,8 @@ const noteFailure = err => {
 let maintenance = false
 // O motor já ligou neste processo (a volta ao ComfyUI na troca só vale antes disso: switchBack).
 let started = false
+/** A pasta de dados fechada para as outras contas do PC, uma vez por abertura. @type {Promise<void> | undefined} */
+let closed
 
 function boot() {
   if (maintenance && !booting) return Promise.reject(new Error(tr('The engine is restarting for the extensions. Try again in a moment.')))
@@ -396,6 +400,14 @@ function boot() {
     }
     await closing // o motor que foi dormir ainda pode estar soltando a placa
     const plan = installPlan(home)
+    // Só no app instalado: rodando do código, a pasta é a de quem desenvolve. Na pasta nova, antes de instalar; na que já existe, ao lado.
+    if (place.chosen && app.isPackaged) {
+      closed ??= closeHome(home).then(
+        how => log(how === 'shared' ? 'The data folder is used by more than one Windows account; its permissions were left alone.' : `Data folder: ${how} to other Windows accounts.`),
+        err => log(`The data folder could not be closed to other Windows accounts: ${err instanceof Error ? err.message : err}`),
+      )
+      if (plan === 'fresh') await closed
+    }
     if (plan === 'held') log(`${ENGINE.name} ${ENGINE.tag} did not start on this computer; using the previous one.`)
     else if (plan !== 'ready' && !RESERVE) {
       send('frames:phase', plan === 'upgrade' ? 'updating' : 'installing')
@@ -533,10 +545,21 @@ setInterval(() => {
 // Antes da primeira instalação: falta de espaço e placa sem suporte, antes de baixar os ~10 GB.
 // Só na instalação do zero: numa troca de versão do motor a antiga segue funcionando, e bloquear o app seria pior.
 action('frames:preflight', { name: 'setup.preflight', description: 'Check disk space and graphics card before the first engine install.', risk: 'read', input: obj() }, () => {
-  // Para provar a tela sem um PC limpo: FRAMES_TEST_PREFLIGHT=disk|gpu|driver finge o problema (as mensagens são as reais).
+  // Para provar a tela sem um PC limpo: FRAMES_TEST_PREFLIGHT=disk|gpu|driver|drive|locked|folder finge o problema (as mensagens são as reais).
   const test = process.env.FRAMES_TEST_PREFLIGHT
+  if (test === 'drive' || test === 'locked' || test === 'folder') return folderProblems({ home: 'E:\\Frames', connected: test !== 'drive', lockedOut: test === 'locked' ? 'D:\\Frames' : '', removable: 'F:\\Frames' })
   if (test) return checkSetup({ freeBytes: test === 'disk' ? 12 * 2 ** 30 : 200 * 2 ** 30, drive: 'C:\\', gpus: test === 'gpu' ? ['Intel(R) UHD Graphics 770'] : ['NVIDIA GeForce RTX 4060'], driver: test === 'driver' ? '566.36' : '' })
-  return installPlan(home) === 'fresh' ? preflight(home) : []
+  if (installPlan(home) !== 'fresh') return []
+  const problems = place.problems()
+  return problems.some(p => p.kind === 'drive') ? problems : [...problems, ...preflight(home)]
+})
+
+// Os dois botões daquela tela: a pasta de outra conta é da pessoa (o Windows reinstalado), ou o disco dela não volta mais. A pasta é
+// escolhida uma vez, ao abrir, então o app abre de novo.
+action('frames:data-folder', { name: 'setup.folder', description: 'Take back the data folder of another Windows account, or start over on another drive.', risk: 'system', ui: true, args: ['what'], input: obj({ what: { type: 'string', enum: ['take', 'forget'] } }, ['what']) }, async ({ what }) => {
+  await (what === 'take' ? place.take() : place.forget())
+  app.relaunch()
+  app.exit(0)
 })
 
 // "Copiar diagnóstico": versões, placa, disco, extensões e o fim do log, sem a pasta nem o nome do usuário.

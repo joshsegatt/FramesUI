@@ -753,6 +753,7 @@ export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translati
 export type Phase = 'load' | 'read' | 'see' | 'sample' | 'decode' | 'upscale' | 'video' | 'save'
 
 type Unsubscribe = () => void
+export type SetupProblem = 'drive' | 'disk' | 'locked' | 'folder' | 'driver' | 'gpu'
 
 /** Um passo da instalação do motor. part: quanto dele já foi, medido (null: nada para medir agora); share: a instalação inteira; os dois de 0 a 1. */
 export interface InstallStep {
@@ -1033,7 +1034,9 @@ declare global {
       /** Atualização do app: baixando ou pronta para instalar ao reiniciar. */
       onUpdate(cb: (u: UpdateState | null) => void): Unsubscribe
       /** O que impede a primeira instalação (falta de espaço bloqueia; placa sem suporte deixa seguir). */
-      preflight(): Promise<{ kind: 'disk' | 'gpu' | 'driver'; text: string }[]>
+      preflight(): Promise<{ kind: SetupProblem; text: string }[]>
+      /** take: a pasta de outra conta do Windows é da pessoa. forget: começar noutro disco. O app abre de novo. */
+      dataFolder(what: 'take' | 'forget'): Promise<void>
       /** Copia o diagnóstico para a área de transferência (sem a pasta nem o nome do usuário) e devolve o texto. */
       diagnostics(): Promise<string>
       updateState(): Promise<UpdateState | null>

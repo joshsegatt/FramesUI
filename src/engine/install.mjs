@@ -335,7 +335,7 @@ export function linuxGpus(nvidia, rocm, lspci) {
 /**
  * Pasta de dados: FRAMES_HOME; senão a pasta `Frames` que já existe num disco (a da instalação: o app não pode trocar de
  * disco quando outro passa a ter mais espaço, nem quando a instalação do motor ao lado ocupa o disco dela); senão
- * `Frames` no disco com mais espaço (motor e modelos pesam dezenas de GB).
+ * `Frames` no disco com mais espaço (motor e modelos pesam dezenas de GB). O app no Windows usa a que anotou: datahome.mjs.
  */
 export function framesHome() {
   if (process.env.FRAMES_HOME) return process.env.FRAMES_HOME
@@ -355,10 +355,11 @@ export function framesHome() {
  * Qual `Frames` usar entre os discos: a com histórico, depois a com algum motor ou dados, e só então o disco com mais
  * espaço; no empate, o mais espaçoso. Pura para o teste (exists troca o disco de verdade).
  * @param {{ root: string, free: number }[]} drives @param {(file: string) => boolean} [exists]
+ * @param {(root: string) => string} [nameOn] o nome da pasta naquele disco
  */
-export function pickHome(drives, exists = existsSync) {
+export function pickHome(drives, exists = existsSync, nameOn = () => 'Frames') {
   const used = (/** @type {string} */ root) => {
-    const home = path.join(root, 'Frames')
+    const home = path.join(root, nameOn(root))
     if (exists(path.join(home, 'data', 'frames-history.json'))) return 2
     return ['data', 'engine', 'engine-frames'].some(dir => exists(path.join(home, dir))) ? 1 : 0
   }
@@ -367,7 +368,7 @@ export function pickHome(drives, exists = existsSync) {
     const score = used(drive.root)
     if (score > best.score || (score === best.score && drive.free > best.free)) best = { ...drive, score }
   }
-  return path.join(best.root, 'Frames')
+  return path.join(best.root, nameOn(best.root))
 }
 
 /**

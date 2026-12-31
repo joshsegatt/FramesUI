@@ -4,7 +4,8 @@
 //    quatro passos, e a cena entra na moldura do Início;
 // 2. a tela, com os passos mandados pelo canal de verdade e o motor segurado: download, internet parada, gravação no disco, atualização, o
 //    fim medido contra a moldura, os 8 idiomas em três tamanhos sem nada se bater, sem WebGL e com movimento reduzido.
-// 0. o aviso de driver da NVIDIA velho, antes de baixar qualquer coisa: a mensagem e os dois botões, nos 8 idiomas na janela mínima.
+// 0. o aviso de driver da NVIDIA velho e os três da pasta de dados, antes de baixar qualquer coisa: a mensagem e os botões, nos 8 idiomas na
+//    janela mínima.
 // Uso: npm run verify:install [-- --only aviso|real|tela] [-- --download]
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -48,6 +49,7 @@ try {
     Object.assign(process.env, { FRAMES_HOME: home, FRAMES_LANG: '', FRAMES_TEST_PREFLIGHT: 'driver' })
     app = await launch()
     delete process.env.FRAMES_TEST_PREFLIGHT
+    await app.waitFor('a página abrir', `!!window.api`, 20)
     for (const l of LANGS) {
       await js(`window.api.setLang('${l}')`)
       await js(`setTimeout(() => location.reload(), 20)`)
@@ -71,6 +73,32 @@ try {
     app = null
     await sleep(3000)
     clean()
+
+    // A pasta de dados (datahome.mjs): o disco desligado, a de outra conta do Windows e a de um pendrive.
+    const FOLDER = { drive: ['The drive with your files is not connected', 'E:\\Frames', 2], locked: ['Is this folder yours?', 'D:\\Frames', 2], folder: ['A FramesUI folder was left aside', 'F:\\Frames', 1] }
+    for (const [problem, [title, where, buttons]] of Object.entries(FOLDER)) {
+      process.env.FRAMES_TEST_PREFLIGHT = problem
+      app = await launch()
+      delete process.env.FRAMES_TEST_PREFLIGHT
+      await app.waitFor('a página abrir', `!!window.api`, 20)
+      for (const l of LANGS) {
+        await js(`window.api.setLang('${l}')`)
+        await js(`setTimeout(() => location.reload(), 20)`)
+        await sleep(800)
+        await size(1120, 700)
+        await app.waitFor(`${l}: ${problem}`, `document.querySelectorAll('.notice .notice-actions .btn').length === ${buttons}`, 20)
+        await sleep(300)
+        const T = l === 'en' ? {} : JSON.parse(readFileSync(`src/locales/${l}.json`, 'utf8'))
+        const text = await js(`document.querySelector('.notice').innerText`)
+        const bad = await js(SCAN)
+        check(text.includes(T[title] ?? title) && text.includes(where) && !bad.length, `${l}: ${problem}, com a pasta, e nada se bate`, bad.join(' | '))
+        if (l === 'pt-BR' || (l === 'de' && problem === 'locked')) await app.shot(`instala-pasta-${problem}-${l}`)
+      }
+      app.close()
+      app = null
+      await sleep(3000)
+      clean()
+    }
   }
 
   if (!only || only === 'real') {
