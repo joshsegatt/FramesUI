@@ -5,6 +5,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { cinemaCaption } from '../src/engine/cinema.mjs'
 import { enginePaths } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
 import { launch, sleep } from './cdp.mjs'
@@ -39,7 +40,7 @@ for (const [id, doc] of Object.entries(FILMS)) {
   writeFileSync(path.join(data, 'films', `${id}.json`), JSON.stringify(doc))
   doc.clips.forEach((file, shot) => {
     copyFileSync(path.join(engine, 'figure.mp4'), path.join(data, 'output', file))
-    history.push({ kind: 'video', file, prompt: 'x', seed: 1, steps: 8, cfg: 1, width: 480, height: 264, duration: 3, model: 'm', seconds: 1, at: 1, director: id, shot })
+    history.push({ kind: 'video', file, prompt: 'x', seed: 1, steps: 8, cfg: 1, width: 480, height: 264, duration: 3, model: `${id}_${shot}` === 'cinema_1' ? 'FastPAN2' : 'm', graph: { text: { class_type: 'CLIPTextEncode', inputs: { text: cinemaCaption(/** @type {any} */ (doc.plan), /** @type {any} */ (doc.plan.shots[shot])) } } }, seconds: 1, at: 1, director: id, shot })
   })
 }
 writeFileSync(historyFile, JSON.stringify(history))
@@ -169,6 +170,11 @@ try {
 
   // Um vídeo e uma foto da pessoa no lugar de planos: nada entra sem a autorização, e o que é dela fica quando o texto muda.
   /** Abre uma das três partes do painel do plano, e só ela aparece. */
+  // "Como foi feito" mostra a ficha que o FastPAN2 recebeu, tirada do pedido guardado, e não o texto do roteiro.
+  await js(`document.querySelectorAll('.desk-card')[1].click()`)
+  await waitFor('o pedido de verdade em Como foi feito', `[...document.querySelectorAll('.desk-made-text')].some(e => e.textContent === ${JSON.stringify(cinemaCaption(/** @type {any} */ (FILMS.cinema.plan), /** @type {any} */ (FILMS.cinema.plan.shots[1])))})`, 5)
+  await js(`(e => { e.open = true; e.scrollIntoView({ block: 'center' }) })(document.querySelector('.desk-made'))`)
+  await app.shot('234-como-foi-feito')
   const side = async (/** @type {'scene' | 'camera' | 'crew'} */ k) => {
     await click(`[aria-controls="desk-${k}"]`)
     await sleep(200)

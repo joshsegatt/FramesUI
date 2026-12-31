@@ -1,7 +1,8 @@
 // A revisão de um plano na mesa do Studio: aprovar ou recusar o que saiu, pôr duas versões lado a lado e ver como cada peça foi feita.
 // Tudo que aparece em "Como foi feito" vem da entrada do Histórico; o que ela não tem (custo, seed de modelo pago) não aparece.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowsLeftRightIcon, CheckIcon, XIcon } from '@phosphor-icons/react'
+import { CINEMA_LABEL } from '../engine/cinema.mjs'
 import { continues, keepVersion, markShot, pickVersion, reviewOf, takesOf, versionsOf, withTake } from '../engine/director.mjs'
 import { num, tr } from '../i18n.mjs'
 import { usd } from './cloudkit'
@@ -14,6 +15,18 @@ type Src = (file: string | null | undefined) => string | null
 /** Uma peça do filme: modelo, seed, tempo, custo e o texto que o modelo recebeu. */
 function Piece({ name, entry }: { name: string; entry: Entry }) {
   const paid = entry.tool === 'cloud'
+  // O FastPAN2 lê uma ficha montada do roteiro, e a entrada guarda o texto corrido: a ficha está no pedido que foi ao motor.
+  const [sheet, setSheet] = useState('')
+  useEffect(() => {
+    setSheet('')
+    if (entry.model !== CINEMA_LABEL) return
+    let here = true
+    window.api.entryGraph(entry.file).then(
+      g => here && setSheet((g as { text?: { inputs?: { text?: string } } } | null)?.text?.inputs?.text ?? ''),
+      () => {},
+    )
+    return () => void (here = false)
+  }, [entry.file, entry.model])
   return (
     <section>
       <h3>{name}</h3>
@@ -35,7 +48,7 @@ function Piece({ name, entry }: { name: string; entry: Entry }) {
           </>
         )}
         <dt>{tr('Request')}</dt>
-        <dd className="desk-made-text">{entry.english ?? entry.prompt}</dd>
+        <dd className="desk-made-text">{sheet || (entry.english ?? entry.prompt)}</dd>
       </dl>
     </section>
   )
