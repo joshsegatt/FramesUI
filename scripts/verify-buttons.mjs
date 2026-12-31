@@ -186,7 +186,7 @@ try {
   await app.shot('295-mesa-parar')
   await waitFor('elenco pronto', `document.querySelectorAll('.desk-chip img').length === 4 && !document.querySelector('.desk-stop')`, 30)
 
-  // 6. Um menu só: na lateral, o Início só fica aceso nele mesmo; o alfinete leva uma página do Mais para a lateral, e ela fica lá.
+  // 6. Um menu só: na lateral, o Início só fica aceso nele mesmo; uma página do Mais aparece na lateral enquanto está aberta, e o alfinete a deixa lá.
   const lit = () => js(`[...document.querySelectorAll('.side [aria-current]:not(#side-more *) [data-icon]')].map(i => i.dataset.icon).join()`)
   fail((await lit()) === '', `No Estúdio, a lateral não deveria ter nada aceso: ${await lit()}`)
   await js(`document.querySelector('.nav-item:has([data-icon=home])').click()`)
@@ -194,7 +194,12 @@ try {
   fail((await lit()) === 'home', `No Início, só ele aceso: ${await lit()}`)
   await js(`document.querySelector('#side-more .nav-item:has([data-icon=sound])').click()`)
   await sleep(500)
-  fail((await lit()) === 'more', `Numa página do Mais, o Mais aceso: ${await lit()}`)
+  fail((await lit()) === 'sound', `Numa página do Mais, o nome dela aceso na lateral: ${await lit()}`)
+  await js(`document.querySelector('.nav-item:has([data-icon=history])').click()`)
+  await sleep(500)
+  fail((await lit()) === 'history' && !(await js(`!!document.querySelector('.side [data-icon=sound]:not(#side-more *)')`)), 'Fora da página do Mais, ela tinha de sair da lateral.')
+  await js(`document.querySelector('#side-more .nav-item:has([data-icon=sound])').click()`)
+  await sleep(500)
   await js(`document.querySelector('[popovertarget=side-more]').click()`)
   await sleep(300)
   await js(`document.querySelector('#side-more > div:has([data-icon=sound]) .nav-pin').click()`)

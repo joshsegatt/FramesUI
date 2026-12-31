@@ -206,7 +206,6 @@ button.set-row {
 .field.lang select {
   height: var(--control);
   background-color: var(--nav);
-  box-shadow: inset 0 0 0 1px var(--divider);
 }
 
 /* Interruptor da folha: trilho laranja e botão branco ligado; trilho da divisória desligado. */

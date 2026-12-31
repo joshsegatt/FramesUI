@@ -12,6 +12,7 @@
 /* A vitrine: cartões em pé (4:5), o do meio na frente. */
 .cr-reel {
   position: relative;
+  isolation: isolate; /* a sombra dos cartões fica atrás do título */
   width: min(100%, 900px);
   height: calc(var(--rw) * 1.25 + 24px);
   --rw: clamp(190px, 19vw, 244px);

@@ -84,9 +84,10 @@ export function Studio({ films, known, onPick, onOpen, onDelete, elements, onUse
         <Reel scenes={REEL} />
         <div className="studio-hero">
           <span className="sr-only">{tr('Studio')}</span>
-          <span className="studio-beta">{tr('Beta')}</span>
           <h1>{tr('Bring your story to the screen')}</h1>
-          <p>{tr('Direct a film on your computer: pick a studio, write the idea, and approve every shot before it is filmed.')}</p>
+          <p>
+            {tr('Direct a film on your computer: pick a studio, write the idea, and approve every shot before it is filmed.')} <span className="studio-beta">{tr('Beta')}</span>
+          </p>
         </div>
         {composer}
       </header>
