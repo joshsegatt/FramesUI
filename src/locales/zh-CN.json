@@ -2539,5 +2539,7 @@
   "Node of a paid service.": "付费服务的节点。",
   "Keep the prompt and the nodes inside the copies": "在副本中保留提示词和节点",
   "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "关闭：可以把副本发给任何人，其中不含你写的内容。历史记录中的文件会保留。",
-  "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "开启：收到副本的人可以读到你的提示词并打开其中的节点。与 FramesUI 在同一磁盘时，不额外占用空间。"
+  "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "开启：收到副本的人可以读到你的提示词并打开其中的节点。与 FramesUI 在同一磁盘时，不额外占用空间。",
+  "An agent wants to use a photo or a video of a person": "有代理想使用某个人的照片或视频",
+  "Allow it only if everyone in it agreed. The agent cannot answer this for them.": "仅在画面中的每个人都同意时才允许。代理不能替他们回答。"
 }

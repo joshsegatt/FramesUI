@@ -137,6 +137,8 @@ const sameFile = async (a, b) => {
 }
 /** A cópia da pasta de resultados: igual ao resultado, ou ele sem o pedido dentro (clean.mjs). @param {string} copy @param {string} result */
 const isCopy = async (copy, result) => {
+  // O backup pode ter vindo de outra pessoa: um endereço de rede ali faria o Windows se apresentar àquele computador só de olhar o arquivo.
+  if (process.platform === 'win32' && !/^[a-zA-Z]:[\\/]/.test(copy)) return false
   if (await sameFile(copy, result)) return true
   try {
     return lstatSync(copy).isFile() && path.extname(copy).toLowerCase() === path.extname(result).toLowerCase() && lstatSync(copy).size <= lstatSync(result).size && (await readFile(copy)).equals(withoutRequest(await readFile(result)))

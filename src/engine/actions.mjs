@@ -174,7 +174,8 @@ export function createActions({ onContract } = {}) {
         if (origin !== 'ui') throw new ActionError('invalid', `Invalid input for ${name}: ${errors.join('; ')}`, errors)
         onContract?.(name, errors)
       }
-      if (policy(origin, def.risk) === 'confirm') {
+      // A autorização de quem aparece numa foto é a pessoa que dá: o sim de um agente de fora só abre a pergunta na janela.
+      if (policy(origin, def.risk) === 'confirm' || (origin === 'mcp' && /** @type {any} */ (input)?.consent === true)) {
         const { handler: _, ...meta } = def
         if (!ctx.confirm || !(await ctx.confirm(meta, input))) throw new ActionError('denied', `${name} needs the person to allow it in the FramesUI window.`)
       }

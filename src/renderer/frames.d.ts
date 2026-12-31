@@ -792,6 +792,8 @@ export interface AgentAsk {
   title: string
   action: string
   detail: string
+  /** De quem é a autorização pedida (data:); só nesse pedido. */
+  photos: string[]
 }
 
 declare global {

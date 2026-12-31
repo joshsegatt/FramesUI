@@ -2588,5 +2588,7 @@
   "Node of a paid service.": "Node eines kostenpflichtigen Dienstes.",
   "Keep the prompt and the nodes inside the copies": "Prompt und Nodes in den Kopien behalten",
   "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "Aus: Eine Kopie kann an jeden gehen, ohne das, was du geschrieben hast. Die Datei im Verlauf behält es.",
-  "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "An: Wer eine Kopie bekommt, kann deinen Prompt lesen und die Nodes öffnen. Auf demselben Laufwerk wie FramesUI braucht sie keinen zusätzlichen Platz."
+  "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "An: Wer eine Kopie bekommt, kann deinen Prompt lesen und die Nodes öffnen. Auf demselben Laufwerk wie FramesUI braucht sie keinen zusätzlichen Platz.",
+  "An agent wants to use a photo or a video of a person": "Ein Agent möchte ein Foto oder Video einer Person verwenden",
+  "Allow it only if everyone in it agreed. The agent cannot answer this for them.": "Erlaube es nur, wenn alle, die darin zu sehen sind, zugestimmt haben. Der Agent kann das nicht für sie beantworten."
 }

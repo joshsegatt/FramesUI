@@ -435,7 +435,7 @@
   font-weight: 600;
 }
 /* Pergunta de volta: as respostas ficam logo abaixo da frase, como botões pequenos. */
-.agent-ask {
+.agent-next.agent-ask {
   margin-top: -4px;
 }
 .agent-next .agent-fix svg {
