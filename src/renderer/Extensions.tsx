@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { getLang, num, tr } from '../i18n.mjs'
 import type { BootInfo, ExtensionInfo } from './frames'
 import { Hero } from './Stage'
+import { useKept } from './kept'
 import { message } from './message'
 
 const size = (bytes: number) => (bytes < 2 ** 20 ? tr('{0} KB', Math.max(1, Math.round(bytes / 1024))) : tr('{0} MB', num(bytes / 2 ** 20, 1)))
@@ -15,15 +16,19 @@ export function Extensions({ boot, onBoot, focus, onFocusDone }: Props) {
   const [list, setList] = useState<ExtensionInfo[] | null>(null)
   const [step, setStep] = useState<{ id: string; step: string } | null>(null)
   const [confirm, setConfirm] = useState<{ id: string; action: 'install' | 'remove' } | null>(null)
-  const [error, setError] = useState('')
+  const [failed, setError] = useKept('extensions.error', '')
+  /** A leitura ao abrir a página: some quando uma dá certo. */
+  const [unread, setUnread] = useState('')
+  const error = failed || unread
   const [query, setQuery] = useState('')
   // Ocupado desde o clique (o primeiro aviso de etapa do processo principal demora um pouco a chegar).
-  const [pending, setPending] = useState(false)
+  const [pending, setPending] = useKept('extensions.pending', false)
 
+  useEffect(() => window.api.onExtension(ev => setStep(ev.step ? { id: ev.id, step: ev.step } : null)), [])
+  // Lida de novo quando uma instalação termina: ela pode ter começado antes de a pessoa sair da página e voltar.
   useEffect(() => {
-    window.api.extensions().then(setList).catch(err => setError(message(err)))
-    return window.api.onExtension(ev => setStep(ev.step ? { id: ev.id, step: ev.step } : null))
-  }, [])
+    window.api.extensions().then(l => (setList(l), setUnread('')), err => setUnread(message(err)))
+  }, [pending]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Vindo do editor ("este fluxo precisa da extensão X"): já abre o aviso de instalar daquela.
   useEffect(() => {
@@ -44,7 +49,6 @@ export function Extensions({ boot, onBoot, focus, onFocusDone }: Props) {
       onBoot(r.boot)
     } catch (err) {
       setError(message(err))
-      window.api.extensions().then(setList).catch(() => {})
     } finally {
       setPending(false)
     }

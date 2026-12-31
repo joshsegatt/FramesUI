@@ -17,6 +17,7 @@ import { FileButton } from './FileButton'
 import type { BrandKit, CarouselDoc, CarouselFormat, CarouselSlide, EditInfo, Entry, RefKind, SlideRole, TypeTheme } from './frames.d.ts'
 import { confirmDelete } from './Confirm'
 import { Consent } from './Consent'
+import { useKept } from './kept'
 import { message } from './message'
 import { dropDoc, saveDoc } from './saving'
 
@@ -117,7 +118,8 @@ subscribe(() => {
 })
 
 /**
- * Imagens já carregadas: a prévia redesenha a cada letra sem recarregar. Até 24, a mais antiga sai (cada uma tem alguns MB);
+ * Imagens já carregadas: a prévia redesenha a cada letra sem recarregar. Até 24, a mais antiga sai (cada uma tem alguns MB), sem fechar:
+ * quem a pediu pode ainda não ter desenhado, e fechada ela sai em branco (a memória volta sozinha);
  * a chave leva a hora da entrada, porque o motor pode dar o mesmo nome a um arquivo novo; falha não fica guardada.
  */
 const bitmaps = new Map<string, Promise<ImageBitmap | null>>()
@@ -130,11 +132,7 @@ function bitmapOf(file: string, at = 0) {
       return b
     })
     bitmaps.set(key, got)
-    while (bitmaps.size > 24) {
-      const [oldest, p] = bitmaps.entries().next().value as [string, Promise<ImageBitmap | null>]
-      bitmaps.delete(oldest)
-      void p.then(b => b?.close())
-    }
+    while (bitmaps.size > 24) bitmaps.delete(bitmaps.keys().next().value!)
   }
   return got
 }
@@ -291,12 +289,12 @@ function BrandPanel({ kit, onChange }: { kit: BrandKit; onChange: (kit: BrandKit
 export function Carousel({ history, klein, enqueue, leave, onResults, onDownloadKlein, start, onStarted }: Props) {
   const { doc, covers: coverSet, making } = useSyncExternalStore(subscribe, () => work)
   const [saved, setSaved] = useState<CarouselDoc[]>([])
-  const [brief, setBrief] = useState('')
-  const [count, setCount] = useState(6)
-  const [panorama, setPanorama] = useState(false)
+  const [brief, setBrief] = useKept('carousel.brief', '')
+  const [count, setCount] = useKept('carousel.count', 6)
+  const [panorama, setPanorama] = useKept('carousel.panorama', false)
   const slides = Math.min(count, panorama ? MAX_PANORAMA : MAX_SLIDES)
   // O modelo pronto da série ('auto': o plano escolhe a tipografia e o visual, como antes) e a janela de escolher.
-  const [template, setTemplate] = useState('auto')
+  const [template, setTemplate] = useKept('carousel.template', 'auto')
   const [picking, setPicking] = useState(false)
   const chosen = templateOf(template)
   const ideaBox = useRef<HTMLTextAreaElement>(null)
@@ -318,14 +316,14 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     setWork(w => (w.doc ? w : { ...w, covers: null }))
     onStarted?.()
   }, [start?.at]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [format, setFormat] = useState<CarouselFormat>('4:5')
-  const [anchor, setAnchor] = useState<Anchor | null>(null)
+  const [format, setFormat] = useKept<CarouselFormat>('carousel.format', '4:5')
+  const [anchor, setAnchor] = useKept<Anchor | null>('carousel.anchor', null)
   // Foto de uma pessoa: só com a confirmação de que ela autorizou (o processo principal confere de novo).
-  const [consent, setConsent] = useState(false)
+  const [consent, setConsent] = useKept('carousel.consent', false)
   // Aviso visível na legenda de que as imagens são de IA (a marca no arquivo sai sempre; ela sozinha não avisa quem lê).
-  const [aiNote, setAiNote] = useState(true)
-  const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState('')
+  const [aiNote, setAiNote] = useKept('carousel.aiNote', true)
+  const [busy, setBusy] = useKept<string | null>('carousel.busy', null)
+  const [error, setError] = useKept('carousel.error', '')
   // Hashtags como a pessoa digita (com o espaço do fim): viram a lista ao sair do campo.
   const [tags, setTags] = useState('')
   useEffect(() => setTags(doc?.hashtags.join(' ') ?? ''), [doc?.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -393,7 +391,9 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
       }
       // Carrossel novo: grava já (entra na lista dos salvos). A foto da tela inicial passa a ser dele.
       if (anchor) anchorOf.set(next.id, { anchor, consent })
-      setWork(w => ({ ...w, doc: next, covers: null, dirty: true }))
+      // Com outro carrossel aberto nesse meio tempo, o novo só entra na lista.
+      if (work.doc) await saveDoc(next.id, () => window.api.carouselSave({ doc: next }))
+      else setWork(w => ({ ...w, doc: next, covers: null, dirty: true }))
     } catch (err) {
       setError(message(err))
     } finally {
@@ -633,6 +633,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
     const img = new Image()
     img.src = url
     await img.decode().catch(() => {})
+    setConsent(false) // a autorização dada era de outra foto
     setAnchor({ bytes, name: file.name, width: img.naturalWidth, height: img.naturalHeight, url, kind: 'character' })
   }
   /** Hashtags do campo: com #, sem repetir, no máximo 5. */

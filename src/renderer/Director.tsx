@@ -60,6 +60,7 @@ import { confirmDelete } from './Confirm'
 import { HowMade, putTake, Review } from './StudioCompare'
 import { inputSrc } from './Gallery'
 import { clock } from './Sound'
+import { useKept } from './kept'
 import { message } from './message'
 import { dropDoc } from './saving'
 
@@ -139,35 +140,35 @@ type Side = keyof typeof SIDES
 
 export function Director({ history, klein, enqueue, leave, onResults, onDownloadKlein, onCloud, onOpen }: Props) {
   const { doc, studio, making } = useSyncExternalStore(subscribe, workNow)
-  const [idea, setIdea] = useState('')
-  const [format, setFormat] = useState<FilmFormat>('9:16')
-  const [seconds, setSeconds] = useState(15)
-  const [writing, setWriting] = useState(false)
-  const [error, setError] = useState('')
+  const [idea, setIdea] = useKept('studio.idea', '')
+  const [format, setFormat] = useKept<FilmFormat>('studio.format', '9:16')
+  const [seconds, setSeconds] = useKept('studio.seconds', 15)
+  const [writing, setWriting] = useKept('studio.writing', false)
+  const [error, setError] = useKept('studio.error', '')
   const [saved, setSaved] = useState<FilmDoc[]>([])
   const [pick, setPick] = useState<Pick>({ kind: 'film' })
   const [side, setSide] = useState<Side>('scene')
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null)
   // Elementos salvos; os escolhidos com "@" (ou na entrada) para o próximo roteiro; e o "@" que está sendo digitado.
   const [elements, setElements] = useState<FilmElement[]>([])
-  const [picked, setPicked] = useState<FilmElement[]>([])
+  const [picked, setPicked] = useKept<FilmElement[]>('studio.picked', [])
   const [mention, setMention] = useState<{ query: string; at: number; k: number } | null>(null)
   const ideaBox = useRef<HTMLTextAreaElement>(null)
   // O look escolhido na ideia ("auto": o do roteiro), o seletor aberto e a estreia do filme pronto.
-  const [look, setLook] = useState<LookKey | 'auto'>('auto')
+  const [look, setLook] = useKept<LookKey | 'auto'>(`studio.look.${studio ?? 'cinema'}`, 'auto')
   const [picker, setPicker] = useState<null | 'story' | 'look' | 'restyle' | 'size' | 'camera'>(null)
   const premiere = useRef<HTMLDialogElement>(null)
   // O ritmo do corte e o set (câmera, lente e luz) do próximo filme; os modelos pagos que filmam no formato do filme aberto.
-  const [tempo, setTempo] = useState<Tempo>('auto')
-  const [set, setSet] = useState<FilmSet>({})
+  const [tempo, setTempo] = useKept<Tempo>('studio.tempo', 'auto')
+  const [set, setSet] = useKept<FilmSet>('studio.set', {})
   const crew = useCrew(doc?.format)
   // O studio da barra de criação (na entrada, o Cinema), a foto do produto e a música do próximo filme.
   const kind: StudioKey = studio ?? 'cinema'
   const rules = studioOf(kind)
-  const [product, setProduct] = useState<Product | null>(null)
-  const [song, setSong] = useState<FilmSong | null>(null)
+  const [product, setProduct] = useKept<Product | null>('studio.product', null)
+  const [song, setSong] = useKept<FilmSong | null>('studio.song', null)
   // O filme que o próximo roteiro continua (Drama curto).
-  const [before, setBefore] = useState<FilmDoc | null>(null)
+  const [before, setBefore] = useKept<FilmDoc | null>('studio.before', null)
   const songs = useMemo(() => history.filter(e => e.kind === 'audio'), [history])
   // A lista do "@" fecha um pouco depois de o campo perder o foco (o clique numa opção chega antes); a ficha Elementos cancela.
   const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -175,9 +176,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   // Outro filme aberto (ou a volta ao Studio): nenhum seletor fica aberto de antes.
   useEffect(() => setPicker(null), [doc?.id, studio])
   useFromTop(`${studio}|${doc?.id}`)
-  // Cada studio tem os seus visuais e as suas durações.
+  // Cada studio tem as suas durações (e os seus visuais: o escolhido é guardado por studio).
   useEffect(() => {
-    setLook('auto')
     setSeconds(s => (lengthsOf(kind).includes(s) ? s : 15))
   }, [kind])
   const known = useMemo(() => new Set(history.map(e => e.file)), [history])

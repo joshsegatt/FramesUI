@@ -23,6 +23,7 @@ import rainImg from './assets/vitrine/chuva.jpg'
 import silk from './assets/vitrine/seda.mp4'
 import silkImg from './assets/vitrine/seda.jpg'
 import type { Downloading, Entry, SoundStatus } from './frames'
+import { useKept } from './kept'
 import { message } from './message'
 
 // Cenas com gente, feitas no próprio app (origem em assets/studio e assets/vitrine).
@@ -173,7 +174,10 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
     setW({ ...work })
   }
   const [status, setStatus] = useState<SoundStatus | null>(null)
-  const [error, setError] = useState('')
+  const [failed, setError] = useKept('sound.error', '')
+  /** A leitura ao abrir a página: some quando uma dá certo. */
+  const [unread, setUnread] = useState('')
+  const error = failed || unread
   const [reading, setReading] = useState(false)
   const trial = useRef<HTMLAudioElement>(null)
   const loops = useLoops<HTMLDivElement>()
@@ -186,7 +190,7 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
   const names = [status?.speak?.template, status?.music?.template].join()
   useEffect(() => {
     let live = true
-    const read = () => void window.api.soundStatus().then(s => live && setStatus(s), err => live && setError(message(err)))
+    const read = () => void window.api.soundStatus().then(s => live && (setStatus(s), setUnread('')), err => live && setUnread(message(err)))
     read()
     const off = window.api.onDownload(ev => {
       if ('error' in ev && names.split(',').includes(ev.template)) setError(ev.error)

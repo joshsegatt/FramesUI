@@ -75,7 +75,7 @@ jobs:
         proofs:
           - desk gate cinema-sound motion swap place
           - film-agent series person budget
-          - nodes other-models update edit buttons
+          - nodes other-models update edit buttons leave
     name: proofs (${{ matrix.proofs }})
     runs-on: windows-latest
     timeout-minutes: 30

@@ -61,6 +61,7 @@
     "verify:desk": "vite build && node scripts/verify-desk.mjs",
     "verify:edit": "vite build && node scripts/verify-edit.mjs",
     "verify:buttons": "vite build && node scripts/verify-buttons.mjs",
+    "verify:leave": "vite build && node scripts/verify-leave.mjs",
     "verify:gate": "vite build && node scripts/verify-gate.mjs",
     "verify:account": "vite build && node scripts/verify-account.mjs",
     "verify:cloud": "vite build && node scripts/verify-cloud.mjs",

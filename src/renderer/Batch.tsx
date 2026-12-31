@@ -13,6 +13,7 @@ import jelly from './assets/vitrine/medusa.jpg'
 import perfume from './assets/vitrine/perfume.jpg'
 import road from './assets/vitrine/estrada.jpg'
 import silk from './assets/vitrine/seda.jpg'
+import { useKept } from './kept'
 import { message } from './message'
 
 // Fotos feitas no próprio app (origem em assets/vitrine): uma pasta de imagens, aberta em leque.
@@ -42,14 +43,17 @@ interface Props {
 export function Batch({ upscaler, cutter, editor, downloads }: Props) {
   const [batch, setBatch] = useState<BatchView | null>(null)
   const [ready, setReady] = useState(false)
-  const [folder, setFolder] = useState<BatchFolder | null>(null)
+  const [folder, setFolder] = useKept<BatchFolder | null>('batch.folder', null)
   const [picking, setPicking] = useState(false)
   const [starting, setStarting] = useState(false)
-  const [error, setError] = useState('')
-  const [tool, setTool] = useState<BatchWork['tool']>('upscale')
-  const [factor, setFactor] = useState<2 | 4>(2)
-  const [by, setBy] = useState<'seedvr2' | 'gan' | null>(null)
-  const [text, setText] = useState('')
+  const [failed, setError] = useKept('batch.error', '')
+  /** A leitura ao abrir a página: some quando uma dá certo. */
+  const [unread, setUnread] = useState('')
+  const error = failed || unread
+  const [tool, setTool] = useKept<BatchWork['tool']>('batch.tool', 'upscale')
+  const [factor, setFactor] = useKept<2 | 4>('batch.factor', 2)
+  const [by, setBy] = useKept<'seedvr2' | 'gan' | null>('batch.by', null)
+  const [text, setText] = useKept('batch.text', '')
 
   useEffect(() => {
     let live = true
@@ -59,7 +63,7 @@ export function Batch({ upscaler, cutter, editor, downloads }: Props) {
     })
     window.api.batchState().then(
       b => live && (setBatch(b), setReady(true)),
-      err => live && (setError(message(err)), setReady(true)),
+      err => live && (setUnread(message(err)), setReady(true)),
     )
     return () => {
       live = false
