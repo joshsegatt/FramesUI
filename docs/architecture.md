@@ -199,6 +199,8 @@ App desktop (Electron) de geração de imagem e vídeo. Código aberto, GPL-3.0.
 
 O GitHub roda typecheck, testes, build e o `verify:smoke` em todo PR e na main (`.github/workflows/ci.yml`), e instala o app do Windows numa máquina limpa e roda o `verify:smoke` nessa cópia (`FRAMES_APP`), que é o que acusa arquivo fora do pacote, e o `scripts/verify-folder.mjs`, a pasta de dados anotada e fechada (só ali: ele cria uma pasta na raiz do disco); na main, guarda também o instalador como anexo da execução, sem publicar. As provas que não usam placa (`verify:desk`, `verify:gate`, `verify:cinema-sound`, `verify:motion`, `verify:swap`, `verify:place`, `verify:film-agent`, `verify:series`, `verify:person`, `verify:budget`, `verify:nodes`, `verify:other-models`, `verify:update`, `verify:edit`, `verify:buttons`, `verify:leave` e `verify:photos`) rodam ali também, no Windows, em três grupos; prova nova com `fakeHome` entra num deles. As outras precisam de placa e só rodam no PC.
 
+**Segunda leitura do PR** (2026-12-31; `.github/workflows/review.yml`, `.github/review/`): ao abrir, o modelo do Mistral lê a mudança e deixa um comentário; não aprova nem barra. Só com o segredo `MISTRAL_API_KEY` e só em branch deste repositório. O trabalho que tem a chave não escreve no GitHub, e o que comenta não tem a chave; o Vibe roda numa versão fixa, com o sha256 de cada pacote, e só lê arquivos do repositório (escrever, comando, rede e arquivo de fora são negados). Quando não consegue ler, o comentário diz. Para pedir de novo: Re-run no GitHub.
+
 ## Regras
 
 - Mudou um fluxo, um nome de botão ou uma mensagem do app: a página dele em `site/guide` muda junto.
