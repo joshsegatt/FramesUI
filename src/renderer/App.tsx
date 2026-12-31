@@ -534,6 +534,8 @@ export function App() {
     const [from, to] = [view, next].map(v => TABS.findIndex(t => t === v))
     if (moved) setEntering({ side: from < 0 || to < 0 ? 0 : Math.sign(to - from), scene: homeScene() })
     setView(next)
+    // Na tela que já está aberta também: o resultado de um recente do Início abria acima do que estava à vista.
+    document.querySelector('main.work')?.scrollTo(0, 0)
   }
   goRef.current = go
   // Funções estáveis para o editor de nós: prévia ou rodapé que mudam aqui não redesenham o editor.
@@ -1044,6 +1046,7 @@ export function App() {
     edit.close()
     setPhoto(got)
     setAway(a => awayFrom(a, 'image'))
+    document.querySelector('main.work')?.scrollTo(0, 0) // o botão de abrir fica embaixo, nos Estilos, e a foto abre em cima
   }
   const closePhoto = () => {
     if (photo) URL.revokeObjectURL(photo.url)
@@ -2047,7 +2050,6 @@ export function App() {
               setShown({ image: null, video: null })
               closeApp()
               go('image', !idle)
-              document.querySelector('main.work')?.scrollTo(0, 0) // no Início já aberto, o clique volta ao começo dele
             },
             homeActive,
           )}
@@ -2107,7 +2109,7 @@ export function App() {
         onPage={go}
         onRun={run => {
           setAway(a => backTo(a, run.view))
-          if (view !== run.view) go(run.view)
+          go(run.view)
         }}
         onError={setError}
       />

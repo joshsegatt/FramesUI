@@ -655,6 +655,9 @@ button.reading[data-on] svg {
 /* Área de trabalho */
 
 .work {
+  /* Contém o que é absoluto lá dentro (a caixa da .switch, os .sr-only): sem isto eles esticavam a janela, e o foco numa chave de Ajustes
+     rolava o app inteiro para fora da tela. */
+  position: relative;
   grid-area: work;
   min-width: 0;
   min-height: 0;

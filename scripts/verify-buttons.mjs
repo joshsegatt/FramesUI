@@ -220,6 +220,9 @@ try {
 
   // 8. Dois cliques seguidos, com o mouse de verdade: o segundo cai no meio da entrada da tela e tem de valer. (O .click() do código não
   // passa pelo ponto da tela, e por isso não via o clique perdido.)
+  // As animações ligadas à força: numa máquina com elas desligadas (a do GitHub) nada anima, e a prova não veria o defeito.
+  const motion = (/** @type {string} */ value) => app.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] })
+  await motion('no-preference')
   await size(1440, 900)
   await sleep(700)
   const mouse = async (/** @type {string} */ el) => {
@@ -262,7 +265,39 @@ try {
   await mouse(spots.video)
   await sleep(60)
   if ((await at()) !== 'video' || (await moving())) replayed.push('a cena do Início piscou entre Imagem e Vídeo')
+  await motion('reduce')
+  await mouse(spots.models)
+  await sleep(60)
+  if ((await at()) !== 'models' || (await moving())) replayed.push('animou com o movimento reduzido')
+  await motion('no-preference')
   fail(!replayed.length, `Animação da troca de tela: ${replayed.join(', ')}`)
+
+  // 9. O clique mais embaixo na página: a chave de Ajustes não leva a janela embora, e o recente do Início abre à vista.
+  const top = () => js(`document.querySelector('.app').getBoundingClientRect().top`)
+  await js(`document.querySelector('.side .nav-item:has([data-icon=settings])').click()`)
+  await sleep(600)
+  const keys = await js(`[...document.querySelectorAll('.settings .switch')].filter(e => e.offsetParent).length`)
+  fail(keys > 3, `Poucas chaves em Ajustes para a prova valer: ${keys}`)
+  for (let k = 0; k < keys; k++) {
+    const key = `[...document.querySelectorAll('.settings .switch')].filter(e => e.offsetParent)[${k}]`
+    await js(`${key}.scrollIntoView({ block: 'center' })`)
+    await mouse(key)
+    await sleep(150)
+    fail((await top()) === 0, `A chave ${k + 1} de Ajustes levou a janela ${await top()} px para fora.`)
+    await mouse(key) // de volta a como estava
+    await sleep(150)
+  }
+  await mouse(spots.image)
+  await sleep(600)
+  await js(`document.querySelector('.recent .grid button').scrollIntoView({ block: 'center' })`)
+  await sleep(200)
+  fail(await js(`document.querySelector('main.work').scrollTop > 200`), 'Os recentes precisam estar embaixo da dobra para a prova valer.')
+  await mouse(`document.querySelector('.recent .grid button')`)
+  await waitFor('o resultado do recente', `!!document.querySelector('.result > img')`, 10)
+  await sleep(300)
+  const seen = await js(`(() => { const r = document.querySelector('.stage').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight / 2 })()`)
+  await app.shot('298-recente-aberto')
+  fail(seen, 'O resultado do recente abriu fora da vista.')
 
   console.log('verify:buttons: ok')
 } catch (err) {
