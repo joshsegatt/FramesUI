@@ -15,11 +15,11 @@ import { zipStore } from './zip.mjs'
  * Registra as ações do kit, dos documentos e de exportar.
  * @param {{
  *   data: string, getWin: () => import('electron').BrowserWindow | undefined, libraryRoot: () => string,
- *   readHistory: () => import('./history.mjs').Entry[], outputFile: (name: unknown) => string,
+ *   readHistory: () => import('./history.mjs').Entry[], outputFile: (name: unknown) => string, unload: (file: string) => Uint8Array | null,
  *   action: (channel: string, def: any, fn: (input: any) => any) => void,
  * }} deps
  */
-export function carouselHost({ data, getWin, libraryRoot, readHistory, outputFile, action }) {
+export function carouselHost({ data, getWin, libraryRoot, readHistory, outputFile, unload, action }) {
   const carouselsDir = path.join(data, 'carousels')
   const carouselFile = (/** @type {unknown} */ id) => {
     const name = String(id).replace(/[^\w-]/g, '').slice(0, 40)
@@ -109,7 +109,7 @@ export function carouselHost({ data, getWin, libraryRoot, readHistory, outputFil
       const files = slides.map((/** @type {Uint8Array} */ b, /** @type {number} */ i) => {
         const n = String(i + 1).padStart(2, '0')
         const clip = clips.get(i)
-        if (clip) return { name: `${n}${path.extname(clip).toLowerCase()}`, data: new Uint8Array(readFileSync(outputFile(clip))) }
+        if (clip) return { name: `${n}${path.extname(clip).toLowerCase()}`, data: unload(outputFile(clip)) ?? new Uint8Array(readFileSync(outputFile(clip))) }
         return { name: `${n}.${kind}`, data: kind === 'jpg' ? withOrigin(new Uint8Array(b), 'composite') : new Uint8Array(b) }
       })
       if (caption) files.push({ name: `${tr('caption')}.txt`, data: new TextEncoder().encode(caption) })

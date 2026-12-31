@@ -2307,7 +2307,7 @@ const { libraryRoot, saveCopy, unload } = libraryHost({ getWin: () => win, write
 filmHost({ filmsDir, filmFile, readHistory, send, writeLog, action })
 
 // Kit da marca, documentos e exportar do Carrossel (src/engine/carouselhost.mjs).
-carouselHost({ data, getWin: () => win, libraryRoot, readHistory, outputFile, action })
+carouselHost({ data, getWin: () => win, libraryRoot, readHistory, outputFile, unload, action })
 
 // Lote (src/engine/batchhost.mjs).
 batchHost({ data, inputDir, getWin: () => win, showWindow, taskbar, send, writeLog, awake, inBatch, startCreate, cancel, actions, outputFile, dropFile, libraryRoot, unload, action })

@@ -16,7 +16,7 @@ const fail = (ok, text) => {
 }
 const { home, clean } = fakeHome()
 const { engine } = enginePaths(home, 'frames')
-Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
+Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados'), FRAMES_TEST_EXPORT_DIR: path.join(home, 'exportados') })
 mkdirSync('.verify', { recursive: true })
 const read = (/** @type {string} */ file) => JSON.parse(readFileSync(file, 'utf8'))
 // O catálogo de mentira não tem o nó que abre som.
@@ -185,6 +185,14 @@ try {
   fail(full.saved !== plain.saved && full.copy.equals(full.inside) && full.copy.includes('class_type'), 'Com a chave ligada, a cópia não levou o pedido.')
   await js('window.api.setLibrary({ flow: false })')
   fail(readdirSync(library, { recursive: true }).every(f => !String(f).endsWith('.part')), 'Sobrou arquivo pela metade.')
+
+  // O vídeo de um slide exportado pelo Carrossel também sai sem o pedido.
+  await js(`window.api.runFlow({ 1: { class_type: 'SaveVideo', inputs: { text: 'segredo' } } }, { run: 'video' })`)
+  const [video] = await js('window.api.history()')
+  fail(video.kind === 'video' && readFileSync(path.join(home, 'data', 'output', video.file)).includes('segredo'), 'O vídeo de mentira não tem o pedido.')
+  const folder = await js(`window.api.carouselExport({ title: 'prova', slides: [new Uint8Array([255, 216, 255, 217])], videos: [{ at: 0, file: ${JSON.stringify(video.file)} }] })`)
+  const sentClip = readFileSync(path.join(folder, '01.mp4'))
+  fail(sentClip.length > 1000 && !sentClip.includes('segredo'), 'O vídeo exportado pelo Carrossel leva o pedido.')
 
   // ---- Fluxo com um nó de serviço pago: recusado no nó, e nada chega ao motor
   const sent = asked().length
