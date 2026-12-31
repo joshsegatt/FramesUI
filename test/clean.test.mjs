@@ -57,6 +57,18 @@ test('JPEG e WebP: sai o Exif, onde o pedido vai; o tamanho e o aviso do WebP ac
   assert.deepEqual(Buffer.from(withoutRequest(webp(8 | 4 | 2, riff('EXIF', Buffer.from(`prompt:${request}`)), xmp))), webp(4 | 2, xmp))
 })
 
+test('GIF: sai o comentário inteiro, mesmo partido em blocos; a imagem, a repetição e a marca de origem ficam', () => {
+  const blocks = (/** @type {Buffer} */ data) => Buffer.concat([...Array.from({ length: Math.ceil(data.length / 255) }, (_, i) => data.subarray(i * 255, (i + 1) * 255)).flatMap(p => [Buffer.from([p.length]), p]), Buffer.from([0])])
+  const comment = Buffer.concat([Buffer.from([0x21, 0xfe]), blocks(Buffer.from(JSON.stringify({ prompt: request, workflow: JSON.parse(flow), more: 'x'.repeat(400) })))])
+  const loop = Buffer.concat([Buffer.from([0x21, 0xff, 11]), Buffer.from('NETSCAPE2.0'), Buffer.from([3, 1, 0, 0, 0])])
+  // Uma tabela de cores na imagem e outra no arquivo, e o byte que abre um comentário dentro dos dados da imagem.
+  const frame = Buffer.concat([Buffer.from([0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0x80, 9, 9, 9, 8, 8, 8, 2]), blocks(Buffer.from([0x21, 0xfe, 0x3b, 0]))])
+  const made = (/** @type {Buffer[]} */ ...more) => Buffer.from(withOrigin(Buffer.concat([Buffer.from('GIF89a'), Buffer.from([1, 0, 1, 0, 0x80, 0, 0, 1, 2, 3, 4, 5, 6]), loop, ...more, frame, ...more, Buffer.from([0x3b])]), 'generated'))
+  assert.deepEqual(Buffer.from(withoutRequest(made(comment))), made())
+  const clean = made()
+  assert.equal(withoutRequest(clean), clean)
+})
+
 test('arquivo assinado pelo fabricante não é mexido', () => {
   const told = chunk('tEXt', Buffer.from(`prompt\0${request}`))
   const signature = chunk('caBX', Buffer.from('\0\0\0\x40jumb\0\0\0\x1ejumdc2pa\0\x11\0\x10\x80\0\0\xaa\0\x38\x9b\x71\x03c2pa\0', 'latin1'))
