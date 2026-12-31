@@ -1,21 +1,22 @@
-# Uma segunda leitura de cada PR, pelo modelo do Mistral, num comentário só. Não aprova nem barra nada.
+# Uma segunda leitura do PR, pelo modelo do Mistral, num comentário só. Não aprova nem barra nada. Cada leitura gasta a cota da chave, então
+# ela só acontece quando o PR recebe a etiqueta "review" (tirar e pôr de novo pede outra), com um teto por leitura (read.sh).
 # A chave (segredo MISTRAL_API_KEY) nunca chega ao código de fora: o evento é pull_request, e PR de outro repositório é pulado. Quem tem a
 # chave não pode escrever no GitHub, e quem comenta não tem a chave. Sem o segredo, nada roda.
 name: Review
 
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review]
+    types: [labeled]
 
 permissions: {}
 
 concurrency:
-  group: review-${{ github.event.pull_request.number }}
+  group: review-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 jobs:
   read:
-    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.label.name == 'review'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
