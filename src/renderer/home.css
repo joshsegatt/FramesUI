@@ -218,19 +218,8 @@
 .app[data-home] .composer .btn.primary {
   position: absolute;
   inset: 14px 14px 14px auto;
-  width: 200px;
   min-height: 0;
-  padding: 8px 14px;
-  border-radius: 12px;
   box-shadow: inset 0 1px rgb(255 255 255 / 0.45), 0 14px 30px -14px rgb(255 110 30 / 0.7);
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.25;
-  white-space: normal;
-  text-wrap: balance;
-}
-.app[data-home] .composer .btn.primary > svg {
-  flex: none;
 }
 .app[data-home] .hint {
   margin: 0;
@@ -450,7 +439,7 @@
 }
 /* A linha do que ele faz tem a largura do card aberto desde o começo: abrir não faz o texto quebrar de novo a cada quadro. */
 .studio-row small {
-  width: 30vw;
+  width: calc((100vw - 200px) * 0.39 - 44px); /* 200: a lateral, as margens e os vãos; 0,39: a parte do aberto; 44: a borda de dentro */
   max-width: 440px;
   height: 0;
   opacity: 0;
@@ -549,9 +538,6 @@ span.poster {
 @media (max-width: 1279px) {
   .app[data-home] .composer {
     padding-right: 196px;
-  }
-  .app[data-home] .composer .btn.primary {
-    width: 168px;
   }
 }
 @media (max-width: 999px) {

@@ -349,10 +349,10 @@ interface Props {
 }
 
 const boardSrc = (file: string) => `frames://output/${encodeURIComponent(file)}`
-const lowWindow = matchMedia('(max-height: 780px)')
+const LOW = [[matchMedia('(max-height: 720px)'), 130], [matchMedia('(max-height: 780px)'), 200]] as const
 const watchLow = (changed: () => void) => {
-  lowWindow.addEventListener('change', changed)
-  return () => lowWindow.removeEventListener('change', changed)
+  for (const [m] of LOW) m.addEventListener('change', changed)
+  return () => LOW.forEach(([m]) => m.removeEventListener('change', changed))
 }
 const glide = (el: HTMLElement) => el.scrollTo({ top: el.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 
@@ -436,8 +436,8 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
   const field = useRef<HTMLTextAreaElement>(null)
   /** A conversa segue o fim só se a pessoa estava no fim (rolar para cima e ler não é interrompido). */
   const stick = useRef(true)
-  /** Janela baixa: o Cue diminui, para a caixa de texto e os cartões aparecerem inteiros. */
-  const low = useSyncExternalStore(watchLow, () => lowWindow.matches)
+  /** Janela baixa (LOW: até essa altura, esse tamanho): o Cue diminui, para a caixa de texto e os cartões aparecerem inteiros. */
+  const cueSize = useSyncExternalStore(watchLow, () => LOW.find(([m]) => m.matches)?.[1] ?? 280)
   const lastTop = useRef(0)
   const busy = turns.some(t => t.state === 'thinking' || t.reviewing)
   const running = turns.some(t => t.state === 'running')
@@ -1310,7 +1310,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
       >
         {!turns.length && (
           <li className="agent-empty">
-            <Cue mood={asleep ? 'asleep' : focused ? 'listening' : 'idle'} watch={field} typed={text.length} photo={snack} size={low ? 220 : 280} hello />
+            <Cue mood={asleep ? 'asleep' : focused ? 'listening' : 'idle'} watch={field} typed={text.length} photo={snack} size={cueSize} hello />
             <h2>{open ? tr('What should we do with this image?') : tr('What shall we create?')}</h2>
             <p>{tr('I’m Cue. Describe the idea and I’ll prepare a plan for your approval.')}</p>
             {composer}

@@ -4,6 +4,7 @@
 // No Estúdio, também a revisão dos planos de um filme pronto: aprovar, recusar, comparar duas versões e como foi feito.
 // E o filme pronto: os três desenhos da legenda, o .srt e a capa gravados na pasta de resultados.
 // No Estúdio, também as histórias prontas do Drama curto: escolher, a duração acompanhar, e perguntar antes de trocar o texto da pessoa.
+// Com --fake, também o alinhamento: a margem esquerda, o botão que cria, as abas do Fluxo, os começos do Agente e o nome da placa.
 // --fake (npm run verify:smoke): sem placa, motor nem modelo, com o motor de mentira (fake-home.mjs), em menos tamanhos e idiomas, e gera uma
 // imagem do pedido ao Histórico. É a que roda no GitHub em todo PR.
 // Uso: npm run verify:pages [-- --only templates,models]
@@ -358,6 +359,52 @@ try {
     await js(`document.querySelector('.studio-back')?.click()`)
     await broken('histórias')
   }
+  /** O alinhamento: a mesma margem esquerda em toda página, um desenho só do botão que cria, doze abas de fluxo legíveis, os começos do Agente e o nome da placa à vista. */
+  const grid = async () => {
+    await open('.top [role=tab]:nth-of-type(3)')
+    await waitFor('editor', `!!document.querySelector('.flow-tab-new')`, 20)
+    for (let i = 0; i < 12; i++) {
+      await js(`document.querySelector('.flow-tab-new').click()`)
+      await sleep(120)
+    }
+    const box = (/** @type {string} */ sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) throw new Error('Sumiu: ' + ${JSON.stringify(sel)}); const r = e.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width) } })()`)
+    for (const [w, h] of [[1440, 900], [1120, 700], [960, 640]]) {
+      const here = (/** @type {unknown} */ ok, /** @type {string} */ text) => ok || bad.push(`${w}x${h}, alinhamento: ${text}`)
+      await size(w, h)
+      await sleep(500)
+      const { left } = await box('main.work')
+      here((await box('.foot-name')).width >= 50, `o nome da placa ficou com ${(await box('.foot-name')).width}px`)
+      const tabs = await js(`[...document.querySelectorAll('.flow-tab')].map(t => { const s = t.querySelector('span'); return Math.min(s.scrollWidth, 60) - s.clientWidth })`)
+      if (tabs.length !== 12) throw new Error(`Abas abertas: ${tabs.length}; eram para ser 12.`)
+      here(tabs.every((/** @type {number} */ x) => x <= 0), `nome de aba espremido (${tabs})`)
+      const [strip, plus, on] = [await box('.flow-tabs'), await box('.flow-tab-new'), await box('.flow-tab[data-on]')]
+      here(plus.right <= strip.right + 1 && on.left >= strip.left && on.right <= plus.left + 1, 'a aba aberta ou o + saiu da vista')
+      for (const [name, sel, what] of [['Início', '.nav-item:has([data-icon=home])', '.stage'], ...['history', 'models', 'agent', 'settings', 'templates'].map(i => [i, `.nav-item:has([data-icon=${i}])`, '.page h1'])]) {
+        await open(sel)
+        here((await box(what)).left === left + 28, `${name} começa a ${(await box(what)).left - left}px da lateral, e não a 28`)
+        if (name !== 'agent') continue
+        // O cartão que baixa o modelo de texto só existe em quem ainda não tem um, e o motor de mentira não tem.
+        await js(`document.querySelector('.agent-need')?.style.setProperty('display', 'none')`)
+        here((await box('.agent-suggestions')).bottom <= h - 24, `os começos do Agente terminam em ${(await box('.agent-suggestions')).bottom}px`)
+      }
+      const looks = new Set()
+      for (const [sel, button] of [['.nav-item:has([data-icon=home])', '.composer .btn.primary'], ['.top [role=tab]:nth-of-type(4)', '.studio-write'], ...['carousel', 'sound', 'cloud'].map(i => [`.nav-item:has([data-icon=${i}])`, '.studio-write'])]) {
+        await open(sel)
+        looks.add(await js(`(() => { const e = document.querySelector('${button}'), c = getComputedStyle(e); return [e.offsetWidth, c.borderRadius, c.fontSize, c.fontWeight].join(' ') })()`))
+        // Trabalhando, o anel aparece no lugar do ícone.
+        const ring = await js(`(() => { const e = document.querySelector('${button}'); e.setAttribute('aria-busy', 'true'); const r = [getComputedStyle(e, '::before').display, getComputedStyle(e.querySelector('svg')).display].join(); e.removeAttribute('aria-busy'); return r })()`)
+        here(ring === 'inline-block,none', `${button} trabalhando mostra (anel, ícone): ${ring}`)
+      }
+      here(looks.size === 1, `o botão que cria tem ${looks.size} desenhos: ${[...looks].join(' | ')}`)
+      await open('.top [role=tab]:nth-of-type(3)')
+      await sleep(400)
+    }
+    await js(`Object.keys(localStorage).filter(k => k.startsWith('frames.flow')).forEach(k => localStorage.removeItem(k))`)
+    // O editor relê as abas ao abrir.
+    await js('location.reload()')
+    await sleep(1500)
+    await waitFor('app de volta', '!!document.querySelector(".foot .ready")', 60)
+  }
   for (const [w, h] of SIZES) {
     await size(w, h)
     await sleep(400)
@@ -381,6 +428,8 @@ try {
     }
   }
   if (FAKE) {
+    await grid()
+    await size(1120, 700)
     // O campo Evitar só aparece no modelo que o segue: o Z-Image Turbo (CFG 1) o ignora, o checkpoint não.
     await open('.nav-item:has([data-icon=home])')
     await tune(js)

@@ -16,8 +16,12 @@ body {
 }
 .app[data-home] .work {
   grid-area: 1 / 2 / -1 / -1;
-  padding: calc(var(--top) + 16px) 28px 56px 8px;
+  padding: calc(var(--top) + 16px) 28px 56px;
   gap: 0;
+}
+/* Da lateral ao conteúdo são 28px em toda página: aqui e no Início, da área de trabalho; nas outras, 16 dela e 12 da página. */
+.app:is([data-view='image'], [data-view='video']):not([data-home]) .work {
+  padding-left: 28px;
 }
 
 /* Lateral */
@@ -150,7 +154,7 @@ body {
   /* A pílula no centro da janela e cada lado com o que sobra; na janela mínima ela cede para a esquerda. Nada tem como passar
      por cima dela, em idioma ou placa nenhuma. */
   display: grid;
-  grid-template-columns: minmax(max-content, 1fr) auto minmax(336px, 1fr); /* 336: a Fila e o ponto de estado no idioma mais comprido */
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(352px, 1fr); /* 352: o nome da placa, o ponto de estado e a Fila */
   align-items: center;
   gap: 20px;
   padding: 0 24px;
@@ -304,6 +308,7 @@ body {
   font-weight: 550;
 }
 .foot-name {
+  min-width: 0;
   max-width: 150px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -323,8 +328,9 @@ button.reading {
 .app[data-home] > .top :is(.foot, .reading) {
   background: rgb(18 16 16 / 0.62);
 }
-/* Falta lugar ao lado da pílula: primeiro sai a memória (continua no aviso do nome), depois o nome, e fica o ponto de estado. Quem mede é
-   o próprio lado, não a janela: a pílula muda de largura com o idioma. */
+/* Falta lugar ao lado da pílula: primeiro sai a memória, depois a palavra Fila (ficam o ícone e o número; antes, nos idiomas em
+   que ela é comprida), e só no fim o nome, que continua no aviso do ponto de estado. Quem mede é o próprio lado, não a janela: a pílula muda de
+   largura com o idioma. */
 .foot-vram {
   flex: none;
 }
@@ -340,7 +346,22 @@ button.reading {
     display: none;
   }
 }
+@container top-end (width < 310px) {
+  .app > .top .foot {
+    padding-inline: 10px;
+  }
+}
+@container top-end (width < 290px) {
+  .reading-label:is(:lang(de), :lang(fr), :lang(ru), :lang(ja)) {
+    display: none;
+  }
+}
 @container top-end (width < 250px) {
+  .reading-label {
+    display: none;
+  }
+}
+@container top-end (width < 150px) {
   .foot-name {
     display: none;
   }
@@ -391,8 +412,7 @@ button.reading {
     font-size: 13px;
   }
   .side .nav-item:not(.menu *) .nav-label,
-  .brand-name,
-  .foot-name {
+  .brand-name {
     display: none;
   }
 }

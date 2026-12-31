@@ -969,6 +969,14 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
   const flow = useReactFlow()
   const frame = useFrame()
   const wrap = useRef<HTMLDivElement>(null)
+  const strip = useRef<HTMLDivElement>(null)
+
+  // A aba aberta fica à vista na fila que rola, também quando a janela encolhe.
+  useEffect(() => {
+    const show = new ResizeObserver(() => void strip.current?.querySelector('[data-on]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }))
+    show.observe(strip.current!)
+    return () => show.disconnect()
+  }, [tab, tabs.length])
 
   // Estado atual sempre à mão para atalhos e desfazer, sem recriar funções a cada mudança.
   const now = useRef<Snapshot>({ nodes, edges, book })
@@ -1894,7 +1902,7 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
 
   return (
     <Ctx.Provider value={ctx}>
-      <div className="flow-tabs" role="tablist" aria-label={tr('Open workflows')}>
+      <div className="flow-tabs" role="tablist" aria-label={tr('Open workflows')} ref={strip} onWheel={e => (e.currentTarget.scrollLeft += e.deltaY)}>
         {tabs.map(t => {
           const on = t.id === tab
           const shown = (on ? name : t.name) || tr('Untitled')

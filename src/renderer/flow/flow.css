@@ -310,9 +310,6 @@
 .flow-times input::-webkit-inner-spin-button {
   display: none;
 }
-.flow-bar .btn.primary {
-  padding-inline: 18px 22px;
-}
 /* Os nomes deste idioma não cabem ao lado do Executar (medido no FlowEditor): só os ícones. */
 .flow-bar.left[data-tight] .lbl {
   display: none;
@@ -979,12 +976,17 @@
   flex: none;
   min-width: 0;
   margin-bottom: -8px;
-  padding: 0 4px;
+  padding-left: 4px;
+  overflow-x: auto;
+  scroll-padding-inline: 4px 34px;
+  scrollbar-width: none;
 }
+/* Cheia, a fila rola de lado (com a roda também) em vez de espremer os nomes; a aba aberta aparece inteira, e o + fica à vista. */
 .flow-tab {
   display: flex;
   align-items: center;
-  min-width: 56px;
+  flex: 0 1 auto;
+  min-width: 120px;
   max-width: 220px;
   border-radius: 9px;
   color: var(--text-2);
@@ -994,6 +996,7 @@
   background: rgb(255 255 255 / 0.05);
 }
 .flow-tab[data-on] {
+  flex-shrink: 0;
   background: var(--raised);
   box-shadow: var(--raised-shadow);
   color: var(--text);
@@ -1031,10 +1034,23 @@
 .flow-tab-close {
   margin-right: 3px;
 }
+/* A fila passa por baixo do +: o fundo dele é sempre cheio. */
+.flow-tab-new {
+  position: sticky;
+  right: 0;
+  background: var(--bg);
+}
 .flow-tab-close:hover,
 .flow-tab-new:hover {
-  background: rgb(255 255 255 / 0.09);
+  background: linear-gradient(rgb(255 255 255 / 0.09) 0 0), var(--back, transparent);
   color: var(--text);
+}
+.flow-tab-new:hover {
+  --back: var(--bg);
+}
+/* O que rola corta o contorno do foco: aqui ele fica por dentro. */
+.flow-tabs :focus-visible {
+  outline-offset: -2px;
 }
 
 /* Menu do botão direito */

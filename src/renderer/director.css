@@ -1199,12 +1199,6 @@
   font-size: 15px;
   line-height: 1.5;
 }
-.stage-page .studio-write.btn {
-  width: 200px;
-  white-space: normal;
-  text-align: center;
-  line-height: 1.25;
-}
 .stage-page .studio-composer-main > .dl {
   align-self: center;
   width: 260px;
@@ -1364,13 +1358,7 @@
 }
 .studio-write.btn {
   align-self: stretch;
-  min-width: 168px;
   min-height: 92px;
-  padding: 0 22px;
-  border-radius: var(--r-m);
-  font-size: 15px;
-  flex-direction: column;
-  gap: 6px;
 }
 .studio-composer-foot {
   display: flex;
