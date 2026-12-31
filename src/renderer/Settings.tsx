@@ -86,7 +86,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
       text: [sections.lang, tr('Translate to English'), tr('The models follow English best. The translation is done on your computer, by a model you already have, and the result shows the English text.')],
     },
     { id: 'enhance', tab: 'general', text: [sections.lang, tr('Improve prompt'), tr('A local model rewrites short prompts into a full description in the way each image model reads best. Text in quotes stays as written, and the result shows the prompt that was used.')] },
-    { id: 'folder', tab: 'general', text: [sections.library, tr('Results folder'), library?.folder ?? '', tr('Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.')] },
+    { id: 'folder', tab: 'general', text: [sections.library, tr('Results folder'), library?.folder ?? '', tr('Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name.')] },
     { id: 'auto-save', tab: 'general', text: [sections.library, tr('Save every result automatically'), tr('Every image, video and GIF you make goes to this folder.'), tr('Only what you save with the Save button goes to this folder. Everything stays in the History either way.')] },
     { id: 'by-month', tab: 'general', text: [sections.library, tr('One folder per month'), tr('Inside Images, Videos and GIFs, a folder for each month.')] },
     { id: 'flow-in-copies', tab: 'general', text: [sections.library, tr('Keep the prompt and the nodes inside the copies'), tr('Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.')] },
@@ -231,7 +231,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
                     <code className="set-path" title={library.folder}>
                       {library.folder}
                     </code>
-                    <span className="set-desc">{tr('Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.')}</span>
+                    <span className="set-desc">{tr('Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name.')}</span>
                   </span>
                   <span className="set-buttons library-folder">
                     <button className="btn small" onClick={() => void window.api.libraryPick().then(loadLibrary, err => setError(message(err)))}>
@@ -258,7 +258,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
                 <Toggle
                   hidden={!show('flow-in-copies')}
                   label={tr('Keep the prompt and the nodes inside the copies')}
-                  desc={library.flow ? tr('On: whoever gets a copy can read your prompt and open its nodes.') : tr('Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.')}
+                  desc={library.flow ? tr('On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.') : tr('Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.')}
                   checked={library.flow}
                   onChange={on => void setLib({ flow: on })}
                 />

@@ -1211,7 +1211,7 @@
   "Where your results are saved": "結果の保存先",
   "Change folder": "フォルダーを変更",
   "Use the default folder": "既定のフォルダーを使う",
-  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.": "画像・動画・GIF は別々のフォルダーに入り、名前には日付と依頼の冒頭が入ります。FramesUI と同じディスクなら、保存しても容量は増えません。",
+  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name.": "画像・動画・GIF は別々のフォルダーに入り、名前には日付と依頼の冒頭が入ります。",
   "Save every result automatically": "すべての結果を自動で保存",
   "Every image, video and GIF you make goes to this folder.": "作成した画像・動画・GIF はすべてこのフォルダーに入ります。",
   "Only what you save with the Save button goes to this folder. Everything stays in the History either way.": "保存ボタンで保存したものだけがこのフォルダーに入ります。履歴にはどちらでも残ります。",
@@ -2539,5 +2539,5 @@
   "Node of a paid service.": "有料サービスのノードです。",
   "Keep the prompt and the nodes inside the copies": "コピーの中にプロンプトとノードを残す",
   "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "オフ: 書いた内容を含まないコピーを誰にでも送れます。履歴のファイルには残ります。",
-  "On: whoever gets a copy can read your prompt and open its nodes.": "オン: コピーを受け取った人はプロンプトを読み、ノードを開けます。"
+  "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "オン: コピーを受け取った人はプロンプトを読み、ノードを開けます。FramesUI と同じディスクなら、容量は増えません。"
 }

@@ -1230,7 +1230,7 @@
   "Where your results are saved": "Wo deine Ergebnisse gespeichert werden",
   "Change folder": "Ordner ändern",
   "Use the default folder": "Standardordner verwenden",
-  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.": "Bilder, Videos und GIFs kommen in getrennte Ordner, mit dem Datum und dem Anfang deiner Anfrage im Namen. Auf demselben Laufwerk wie FramesUI braucht ein gespeichertes Ergebnis keinen zusätzlichen Platz.",
+  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name.": "Bilder, Videos und GIFs kommen in getrennte Ordner, mit dem Datum und dem Anfang deiner Anfrage im Namen.",
   "Save every result automatically": "Jedes Ergebnis automatisch speichern",
   "Every image, video and GIF you make goes to this folder.": "Jedes Bild, Video und GIF, das du erstellst, kommt in diesen Ordner.",
   "Only what you save with the Save button goes to this folder. Everything stays in the History either way.": "Nur was du mit dem Speichern-Knopf speicherst, kommt in diesen Ordner. Alles bleibt so oder so im Verlauf.",
@@ -2588,5 +2588,5 @@
   "Node of a paid service.": "Node eines kostenpflichtigen Dienstes.",
   "Keep the prompt and the nodes inside the copies": "Prompt und Nodes in den Kopien behalten",
   "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "Aus: Eine Kopie kann an jeden gehen, ohne das, was du geschrieben hast. Die Datei im Verlauf behält es.",
-  "On: whoever gets a copy can read your prompt and open its nodes.": "An: Wer eine Kopie bekommt, kann deinen Prompt lesen und die Nodes öffnen."
+  "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "An: Wer eine Kopie bekommt, kann deinen Prompt lesen und die Nodes öffnen. Auf demselben Laufwerk wie FramesUI braucht sie keinen zusätzlichen Platz."
 }

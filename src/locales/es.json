@@ -1230,7 +1230,7 @@
   "Where your results are saved": "Dónde se guardan tus resultados",
   "Change folder": "Cambiar carpeta",
   "Use the default folder": "Usar la carpeta predeterminada",
-  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.": "Las imágenes, los vídeos y los GIF van en carpetas separadas, con la fecha y el inicio de lo que pediste en el nombre. En el mismo disco que FramesUI, un resultado guardado no ocupa espacio extra.",
+  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name.": "Las imágenes, los vídeos y los GIF van en carpetas separadas, con la fecha y el inicio de lo que pediste en el nombre.",
   "Save every result automatically": "Guardar cada resultado automáticamente",
   "Every image, video and GIF you make goes to this folder.": "Cada imagen, vídeo y GIF que hagas va a esta carpeta.",
   "Only what you save with the Save button goes to this folder. Everything stays in the History either way.": "Solo lo que guardes con el botón Guardar va a esta carpeta. Todo sigue en el Historial igualmente.",
@@ -2588,5 +2588,5 @@
   "Node of a paid service.": "Nodo de un servicio de pago.",
   "Keep the prompt and the nodes inside the copies": "Guardar la petición y los nodos dentro de las copias",
   "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "Desactivado: puedes enviar una copia a cualquiera sin lo que escribiste. El archivo del Historial lo conserva.",
-  "On: whoever gets a copy can read your prompt and open its nodes.": "Activado: quien reciba una copia puede leer tu petición y abrir sus nodos."
+  "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "Activado: quien reciba una copia puede leer tu petición y abrir sus nodos. En el mismo disco que FramesUI, no ocupa espacio extra."
 }

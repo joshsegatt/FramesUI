@@ -1230,7 +1230,7 @@
   "Where your results are saved": "Onde seus resultados ficam salvos",
   "Change folder": "Mudar pasta",
   "Use the default folder": "Usar a pasta padrão",
-  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.": "Imagens, vídeos e GIFs vão em pastas separadas, com a data e o começo do que você pediu no nome. No mesmo disco do FramesUI, um resultado salvo não ocupa espaço a mais.",
+  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name.": "Imagens, vídeos e GIFs vão em pastas separadas, com a data e o começo do que você pediu no nome.",
   "Save every result automatically": "Salvar cada resultado automaticamente",
   "Every image, video and GIF you make goes to this folder.": "Toda imagem, vídeo e GIF que você fizer vai para esta pasta.",
   "Only what you save with the Save button goes to this folder. Everything stays in the History either way.": "Só o que você salvar com o botão Salvar vai para esta pasta. Tudo continua no Histórico de qualquer jeito.",
@@ -2588,5 +2588,5 @@
   "Node of a paid service.": "Nó de um serviço pago.",
   "Keep the prompt and the nodes inside the copies": "Guardar o pedido e os nós dentro das cópias",
   "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "Desligado: a cópia pode ir para qualquer pessoa sem o que você escreveu. O arquivo do Histórico guarda tudo.",
-  "On: whoever gets a copy can read your prompt and open its nodes.": "Ligado: quem receber uma cópia pode ler seu pedido e abrir os nós."
+  "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "Ligado: quem receber uma cópia pode ler seu pedido e abrir os nós. No mesmo disco do FramesUI, ela não ocupa espaço a mais."
 }

@@ -1230,7 +1230,7 @@
   "Where your results are saved": "Où sont enregistrés vos résultats",
   "Change folder": "Changer de dossier",
   "Use the default folder": "Utiliser le dossier par défaut",
-  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.": "Images, vidéos et GIF vont dans des dossiers séparés, avec la date et le début de votre demande dans le nom. Sur le même disque que FramesUI, un résultat enregistré ne prend pas de place en plus.",
+  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name.": "Images, vidéos et GIF vont dans des dossiers séparés, avec la date et le début de votre demande dans le nom.",
   "Save every result automatically": "Enregistrer chaque résultat automatiquement",
   "Every image, video and GIF you make goes to this folder.": "Chaque image, vidéo et GIF que vous créez va dans ce dossier.",
   "Only what you save with the Save button goes to this folder. Everything stays in the History either way.": "Seul ce que vous enregistrez avec le bouton Enregistrer va dans ce dossier. Tout reste dans l’Historique de toute façon.",
@@ -2588,5 +2588,5 @@
   "Node of a paid service.": "Nœud d'un service payant.",
   "Keep the prompt and the nodes inside the copies": "Garder la demande et les nœuds dans les copies",
   "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "Désactivé : une copie peut être envoyée à n'importe qui sans ce que vous avez écrit. Le fichier de l'Historique le garde.",
-  "On: whoever gets a copy can read your prompt and open its nodes.": "Activé : la personne qui reçoit une copie peut lire votre demande et ouvrir ses nœuds."
+  "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "Activé : la personne qui reçoit une copie peut lire votre demande et ouvrir ses nœuds. Sur le même disque que FramesUI, elle ne prend pas de place en plus."
 }
