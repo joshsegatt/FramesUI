@@ -125,6 +125,9 @@ export function feeds(node, nodes, edges) {
 /** Nó por onde a ligação só passa. @param {string | undefined} type */
 export const isPass = type => type === 'Reroute' || type === 'SetNode' || type === 'GetNode'
 
+/** Nó de um serviço que cobra: manda o pedido e as imagens à empresa dele. @param {any} def a definição do motor */
+export const isPaid = def => !!def?.api_node || String(def?.python_module ?? '').startsWith('comfy_api_nodes')
+
 /**
  * Converte o /object_info do motor no catálogo do editor.
  * @param {Record<string, any>} info
@@ -141,7 +144,7 @@ export function parseCatalog(info) {
       description: rebrand(def.description),
       ...(def.search_aliases?.length ? { aliases: def.search_aliases.map(rebrand) } : {}),
       // Obsoleto, ou de um serviço que cobra e que o app não usa: o fluxo que já tem um continua abrindo, mas a busca não oferece.
-      ...(def.deprecated || def.api_node || String(def.python_module ?? '').startsWith('comfy_api_nodes') ? { hidden: true } : {}),
+      ...(def.deprecated || isPaid(def) ? { hidden: true } : {}),
       outputNode: !!def.output_node,
       inputs: parseInputs(def.input ?? {}, def.input_order),
       outputs: (def.output ?? []).map((/** @type {unknown} */ t, /** @type {number} */ i) => ({ name: String(def.output_name?.[i] ?? t), type: Array.isArray(t) ? 'COMBO' : String(t) })),

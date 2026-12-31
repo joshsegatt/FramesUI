@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { makeBackup, readBackup, renameIn, restoreBackup } from '../src/engine/backup.mjs'
+import { withoutRequest } from '../src/engine/clean.mjs'
 
 const limits = { maxChats: 20, maxMemory: 12, maxElements: 50 }
 const json = (/** @type {string} */ f) => JSON.parse(readFileSync(f, 'utf8'))
@@ -182,4 +183,18 @@ test('restaurar com a entrada escondida de um arquivo que sumiu: o mesmo resulta
   assert.equal(got.results, 2)
   const back = JSON.parse(readFileSync(path.join(b, 'frames-history.json'), 'utf8'))
   assert.deepEqual(back.map(e => [e.file, e.prompt, !!e.fav]), [['mesmo.png', 'farol', true], ['outro.png', 'gato', false]])
+})
+
+test('a cópia sem o pedido dentro ainda é a cópia daquele resultado', async t => {
+  const dir = place(t)
+  const [a, b, to, lib] = ['a', 'b', 'copia', 'lib'].map(d => path.join(dir, d))
+  const made = Buffer.from('\0\0\0\x18ftypisom{"3":{"class_type":"X"}}')
+  fill(a, { 'frames-history.json': [entry('1.mp4', 1, { saved: path.join(lib, 'ondas.mp4') })] })
+  for (const d of [path.join(a, 'output'), lib]) mkdirSync(d, { recursive: true })
+  writeFileSync(path.join(a, 'output', '1.mp4'), made)
+  writeFileSync(path.join(lib, 'ondas.mp4'), withoutRequest(made))
+  assert.ok(!readFileSync(path.join(lib, 'ondas.mp4')).equals(made))
+  await makeBackup({ data: a, to, version: '1' })
+  await restoreBackup({ data: b, from: to, ...limits })
+  assert.equal(json(path.join(b, 'frames-history.json'))[0].saved, path.join(lib, 'ondas.mp4'))
 })

@@ -1,8 +1,9 @@
 // @ts-check
 // Prova do editor de nós no app real, sem placa: motor de mentira (fake-home.mjs). Fluxos do ComfyUI abrem sem um nó em cima do outro, a
-// busca de nós e a das listas longas, copiar e colar nós, arquivo solto ou colado, a prévia no nó que está gerando, a seed que anda de um em um e os 8 idiomas. As abas, o menu e o
+// busca de nós e a das listas longas, copiar e colar nós, arquivo solto ou colado, a prévia no nó que está gerando, a seed que anda de um em um, a cópia sem o
+// pedido dentro, o nó pago recusado e os 8 idiomas. As abas, o menu e o
 // resto do editor são do verify:editor, que precisa do motor. Uso: npm run verify:nodes.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { enginePaths } from '../src/engine/install.mjs'
 import { LANGS } from '../src/i18n.mjs'
@@ -15,7 +16,7 @@ const fail = (ok, text) => {
 }
 const { home, clean } = fakeHome()
 const { engine } = enginePaths(home, 'frames')
-Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
+Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_TEST_LIBRARY: path.join(home, 'resultados'), FRAMES_TEST_EXPORT_DIR: path.join(home, 'exportados') })
 mkdirSync('.verify', { recursive: true })
 const read = (/** @type {string} */ file) => JSON.parse(readFileSync(file, 'utf8'))
 // O catálogo de mentira não tem o nó que abre som.
@@ -162,6 +163,45 @@ try {
   const used = asked().slice(-3).map(g => Object.values(g).flatMap(n => Object.entries(n.inputs).filter(([f]) => /seed/.test(f)).map(([, v]) => v)).find(v => v >= 40 && v < 50))
   fail(used.join() === '40,41,42' && (await js(seedOf)) === '43', `Seeds: ${used}, no nó ${await js(seedOf)}`)
   fail(!(await js(`[...document.querySelectorAll('.fnode-images img')].filter(i => i.src.startsWith('data:image/png')).length`)), 'A prévia ficou no nó depois do fim.')
+
+  // ---- A cópia na pasta de resultados não leva o pedido; a do Histórico, sim; com a chave ligada, as duas
+  const library = String(process.env.FRAMES_TEST_LIBRARY)
+  const newest = async () => {
+    const [e] = await js('window.api.history()')
+    return { inside: readFileSync(path.join(home, 'data', 'output', e.file)), copy: readFileSync(e.saved), saved: e.saved }
+  }
+  const runAgain = async (/** @type {number} */ n) => {
+    await js(`document.querySelector('.flow-bar .btn.primary').click()`)
+    await waitFor('mais um resultado', `window.api.history().then(l => l.length >= ${n})`, 60)
+  }
+  const plain = await newest()
+  fail(plain.saved.startsWith(library) && plain.inside.includes('class_type'), 'O arquivo do Histórico perdeu o pedido.')
+  fail(!plain.copy.includes('class_type') && plain.copy.includes('digitalsourcetype/'), 'A cópia leva o pedido, ou perdeu a marca de origem.')
+  await js('window.api.setLibrary({ flow: true })')
+  await js(`(() => { const i = document.querySelector('.flow-times input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '1'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await sleep(200)
+  await runAgain((await js('window.api.history()')).length + 1)
+  const full = await newest()
+  fail(full.saved !== plain.saved && full.copy.equals(full.inside) && full.copy.includes('class_type'), 'Com a chave ligada, a cópia não levou o pedido.')
+  await js('window.api.setLibrary({ flow: false })')
+  fail(readdirSync(library, { recursive: true }).every(f => !String(f).endsWith('.part')), 'Sobrou arquivo pela metade.')
+
+  // O vídeo de um slide exportado pelo Carrossel também sai sem o pedido.
+  await js(`window.api.runFlow({ 1: { class_type: 'SaveVideo', inputs: { text: 'segredo' } } }, { run: 'video' })`)
+  const [video] = await js('window.api.history()')
+  fail(video.kind === 'video' && readFileSync(path.join(home, 'data', 'output', video.file)).includes('segredo'), 'O vídeo de mentira não tem o pedido.')
+  const folder = await js(`window.api.carouselExport({ title: 'prova', slides: [new Uint8Array([255, 216, 255, 217])], videos: [{ at: 0, file: ${JSON.stringify(video.file)} }] })`)
+  const sentClip = readFileSync(path.join(folder, '01.mp4'))
+  fail(sentClip.length > 1000 && !sentClip.includes('segredo'), 'O vídeo exportado pelo Carrossel leva o pedido.')
+
+  // ---- Fluxo com um nó de serviço pago: recusado no nó, e nada chega ao motor
+  const sent = asked().length
+  await drop('pago.json', { 1: { class_type: 'GeminiImage2Node', inputs: { prompt: 'segredo da pessoa', model: 'gemini-3-pro-image-preview', seed: 1, aspect_ratio: 'auto', resolution: '1K', response_modalities: 'IMAGE' } }, 2: { class_type: 'SaveImage', inputs: { images: ['1', 0], filename_prefix: 'x' } } })
+  await waitFor('fluxo pago', `document.querySelector('.flow-tab[data-on]')?.innerText.includes('pago')`, 15)
+  await js(`document.querySelector('.flow-bar .btn.primary').click()`)
+  await waitFor('recusa', `document.body.innerText.includes('Nada foi enviado') && document.querySelector('.react-flow__node[data-id="1"] .fnode')?.dataset.status === 'error'`, 20)
+  await app.shot('nos-pago')
+  fail(asked().length === sent, 'O fluxo com um nó pago chegou ao motor.')
 
   // ---- Os 8 idiomas, na janela mínima
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })

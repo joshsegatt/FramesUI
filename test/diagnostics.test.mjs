@@ -65,3 +65,31 @@ test('diagnóstico no Linux: a pasta /home/<nome> e o nome solto saem', () => {
   assert.match(out, /erro em ~\/Frames\/engine/)
   assert.match(out, /\/home\/<user>\/x/)
 })
+
+test('diagnóstico sem o que a pessoa pediu nem os caminhos dela; os da pasta de dados, do Windows e dos programas ficam', () => {
+  const homedir = 'C:\\Users\\Maria Silva'
+  const log = [
+    "2026-12-31T10:00:00.000Z frames:batch: ENOENT: no such file or directory, open 'D:\\Clientes\\Casamento da Ana\\véu 2.png'",
+    '2026-12-31T10:00:01.000Z frames:batch: could not read D:/Clientes/Casamento da Ana/a.png again',
+    '2026-12-31T10:00:02.000Z Library: \\\\servidor\\fotos\\Ana\\b.png and C:\\Users\\Maria Silva\\Pictures\\Ana\\c.png',
+    '2026-12-31T10:00:03.000Z Agent: could not find "the bride, in "white"": no mask',
+    '2026-12-31T10:00:04.000Z MCP: image_generate error in 3 ms: prompt: "a noiva nua" is too long',
+    '2026-12-31T10:00:05.000Z Director: shot 2 frame checked: off (hands, the bride (Ana) holds a gun) (Qwen3-VL 8B).',
+    '2026-12-31T10:00:06.000Z File "E:\\\\Frames\\\\engine-frames\\\\main.py", line 3, in E:/Frames/data/output/Frames_00001_.png',
+    '2026-12-31T10:00:07.000Z C:\\Windows\\System32\\nvml.dll, C:\\Program Files\\NVIDIA\\smi.exe, C:\\Users\\Maria Silva\\AppData\\Local\\uv\\x.whl',
+    '2026-12-31T10:00:08.000Z https://huggingface.co/a/b.safetensors 12/20 steps',
+    '2026-12-31T10:00:09.000Z E:\\Frames Antigo\\Ana\\d.png',
+  ]
+  const out = redact(log.join('\n'), homedir, 'E:\\Frames').split('\n')
+  assert.doesNotMatch(out.join('\n'), /Ana|noiva|bride|white|Clientes|servidor|Maria|Silva|Antigo/i)
+  assert.match(out[0], /open '<path>'$/)
+  assert.match(out[1], /could not read <path> again$/)
+  assert.match(out[3], /Agent: could not find "…": no mask$/)
+  assert.match(out[4], /MCP: image_generate error in 3 ms: prompt: "…" is too long$/)
+  assert.match(out[5], /shot 2 frame checked: off \(…\)/)
+  assert.equal(out[6], log[6])
+  assert.match(out[7], /C:\\Windows\\System32\\nvml\.dll, C:\\Program Files\\NVIDIA\\smi\.exe, ~\\AppData\\Local\\uv\\x\.whl$/)
+  assert.equal(out[8], log[8])
+  // A pasta de dados dentro da pasta da pessoa fica, sem o nome dela.
+  assert.equal(redact('erro em C:\\Users\\Maria Silva\\Frames\\data\\x.json', homedir, 'C:\\Users\\Maria Silva\\Frames'), 'erro em ~\\Frames\\data\\x.json')
+})

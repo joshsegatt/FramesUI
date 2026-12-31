@@ -6,7 +6,7 @@ const LANGS = { en: 'English', 'pt-BR': 'Português' }
 
 test('ajustes: o que veio certo vale, o resto volta ao padrão', () => {
   const s = parseSettings(JSON.stringify({ memory: 'economy', vramGb: 16, gpu: 'RX 9070', lang: 'pt-BR', translate: false, mcp: true, agentWeb: true }), LANGS)
-  assert.deepEqual(s, { memory: 'economy', vramGb: 16, gpu: 'RX 9070', lang: 'pt-BR', translate: false, enhance: false, textModel: 'auto', promptModel: 'auto', best: false, mcp: true, agentWeb: true, library: '', autoSave: true, byMonth: true, autoUpdate: false, skipUpdate: '' })
+  assert.deepEqual(s, { memory: 'economy', vramGb: 16, gpu: 'RX 9070', lang: 'pt-BR', translate: false, enhance: false, textModel: 'auto', promptModel: 'auto', best: false, mcp: true, agentWeb: true, library: '', autoSave: true, byMonth: true, flowInCopies: false, autoUpdate: false, skipUpdate: '' })
   const odd = parseSettings(JSON.stringify({ memory: 'turbo', vramGb: 'muito', lang: 'xx', mcp: 'sim', agentWeb: 1, autoUpdate: 'sim', skipUpdate: 3 }), LANGS)
   assert.deepEqual(odd, DEFAULT_SETTINGS)
 })

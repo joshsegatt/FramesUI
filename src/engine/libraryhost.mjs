@@ -1,12 +1,13 @@
 // @ts-check
 // Pasta de resultados da pessoa, o lado do app (library.mjs, Ajustes > Onde salvar): onde fica, salvar automaticamente, separar por mês,
 // trocar de pasta, salvar um resultado e organizar os antigos. O processo principal (main.mjs) entrega aqui o histórico e os ajustes.
-import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, dialog, shell } from 'electron'
 import { inEnglish, tr } from '../i18n.mjs'
 import { bool, bytes, obj, oneOf, str } from './actions.mjs'
+import { withoutRequest } from './clean.mjs'
 import { withOrigin } from './origin.mjs'
 import { freeName, libraryPath } from './library.mjs'
 import { srt } from './montage.mjs'
@@ -28,8 +29,30 @@ export function libraryHost({ getWin, writeLog, readSettings, writeSettings, rea
   // As provas usam uma pasta à parte (FRAMES_TEST_LIBRARY), para não encher a pasta Imagens de quem roda.
   const libraryRoot = () => process.env.FRAMES_TEST_LIBRARY || readSettings().library || path.join(app.getPath('pictures'), 'FramesUI')
   const kindNames = () => ({ image: tr('Images'), video: tr('Videos'), gif: tr('GIFs'), audio: tr('Audio') })
-  /** Um link do Windows no mesmo disco (não ocupa espaço), uma cópia em outro. @param {string} from @param {string} to */
+  /**
+   * Os bytes que saem do Histórico sem o pedido e o fluxo dentro, ou null: não há nada a tirar, ou a pessoa quer levá-los (Ajustes).
+   * @param {string} from
+   */
+  const unload = from => {
+    if (readSettings().flowInCopies) return null
+    const bytes = readFileSync(from)
+    const clean = withoutRequest(bytes)
+    return clean === bytes ? null : clean
+  }
+  /** O arquivo sem o pedido; senão, um link do Windows no mesmo disco (não ocupa espaço) ou uma cópia em outro. @param {string} from @param {string} to */
   const place = (from, to) => {
+    const clean = unload(from)
+    if (clean) {
+      try {
+        writeFileSync(to, clean, { flag: 'wx' })
+        const { atime, mtime } = statSync(from)
+        utimesSync(to, atime, mtime)
+      } catch (err) {
+        if (/** @type {any} */ (err)?.code !== 'EEXIST') rmSync(to, { force: true }) // disco cheio: meia imagem não fica
+        throw err
+      }
+      return
+    }
     try {
       linkSync(from, to)
     } catch {
@@ -58,11 +81,11 @@ export function libraryHost({ getWin, writeLog, readSettings, writeSettings, rea
 
   action('frames:library', { name: 'library.info', description: 'Where results are saved, and whether each one is saved there automatically.', risk: 'read', ui: true, input: obj() }, () => {
     const s = readSettings()
-    return { folder: libraryRoot(), custom: !!s.library, auto: s.autoSave, byMonth: s.byMonth, unsaved: readHistory().filter(e => !(e.saved && existsSync(e.saved))).length }
+    return { folder: libraryRoot(), custom: !!s.library, auto: s.autoSave, byMonth: s.byMonth, flow: s.flowInCopies, unsaved: readHistory().filter(e => !(e.saved && existsSync(e.saved))).length }
   })
-  action('frames:set-library', { name: 'library.set', description: 'Turn automatic saving or one folder per month on or off, or go back to the default folder.', risk: 'system', ui: true, args: ['...'], input: obj({ auto: bool, byMonth: bool, reset: bool }) }, ({ auto, byMonth, reset }) => {
+  action('frames:set-library', { name: 'library.set', description: 'Turn automatic saving, one folder per month or the workflow inside the copies on or off, or go back to the default folder.', risk: 'system', ui: true, args: ['...'], input: obj({ auto: bool, byMonth: bool, flow: bool, reset: bool }) }, ({ auto, byMonth, flow, reset }) => {
     const s = readSettings()
-    writeSettings({ ...s, ...(auto !== undefined ? { autoSave: !!auto } : {}), ...(byMonth !== undefined ? { byMonth: !!byMonth } : {}), ...(reset ? { library: '' } : {}) })
+    writeSettings({ ...s, ...(auto !== undefined ? { autoSave: !!auto } : {}), ...(byMonth !== undefined ? { byMonth: !!byMonth } : {}), ...(flow !== undefined ? { flowInCopies: !!flow } : {}), ...(reset ? { library: '' } : {}) })
   })
   action('frames:library-pick', { name: 'library.pick', description: 'Choose the folder (or disk) where results are saved.', risk: 'system', ui: true, input: obj() }, async () => {
     const pick = await dialog.showOpenDialog(/** @type {import('electron').BrowserWindow} */ (getWin()), { title: tr('Choose where to save your results'), defaultPath: libraryRoot(), properties: ['openDirectory', 'createDirectory'] })
@@ -160,5 +183,5 @@ export function libraryHost({ getWin, writeLog, readSettings, writeSettings, rea
     return saved.size
   })
 
-  return { libraryRoot, saveCopy }
+  return { libraryRoot, saveCopy, unload }
 }

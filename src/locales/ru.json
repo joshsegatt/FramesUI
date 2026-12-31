@@ -1277,7 +1277,7 @@
   "Where your results are saved": "Где сохраняются результаты",
   "Change folder": "Сменить папку",
   "Use the default folder": "Использовать папку по умолчанию",
-  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name. On the same disk as FramesUI, a saved result takes no extra space.": "Изображения, видео и GIF лежат в отдельных папках, а в имени — дата и начало вашего запроса. На том же диске, что и FramesUI, сохранённый результат не занимает лишнего места.",
+  "Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name.": "Изображения, видео и GIF лежат в отдельных папках, а в имени — дата и начало вашего запроса.",
   "Save every result automatically": "Сохранять каждый результат автоматически",
   "Every image, video and GIF you make goes to this folder.": "Каждое созданное изображение, видео и GIF попадает в эту папку.",
   "Only what you save with the Save button goes to this folder. Everything stays in the History either way.": "В эту папку попадает только то, что вы сохраните кнопкой «Сохранить». В истории всё остаётся в любом случае.",
@@ -2690,5 +2690,10 @@
   "Everyone in the video agreed to it.": "Все, кто есть в видео, дали согласие.",
   "Confirm that everyone in the video agreed to it.": "Подтвердите, что все, кто есть в видео, дали согласие.",
   "Your video and the new one, side by side": "Ваше видео и новое рядом",
-  "This video cannot be played here. The new one is not affected.": "Это видео нельзя воспроизвести здесь. На новое это не влияет."
+  "This video cannot be played here. The new one is not affected.": "Это видео нельзя воспроизвести здесь. На новое это не влияет.",
+  "This workflow has a node of a paid service, which would send your text and images to that company. Nothing was sent. Remove the node to run it, or use Paid models.": "В этом процессе есть узел платного сервиса, который отправил бы ваш текст и изображения этой компании. Ничего не отправлено. Удалите узел, чтобы запустить, или используйте раздел «Платные модели».",
+  "Node of a paid service.": "Узел платного сервиса.",
+  "Keep the prompt and the nodes inside the copies": "Сохранять запрос и узлы внутри копий",
+  "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "Выключено: копию можно отправить кому угодно без того, что вы написали. Файл в Истории это сохраняет.",
+  "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "Включено: получатель копии сможет прочитать ваш запрос и открыть узлы. На том же диске, что и FramesUI, она не занимает лишнего места."
 }

@@ -21,9 +21,33 @@ export function readTail(file, n) {
 
 /**
  * Tira do texto a pasta do usuário do Windows (que traz o nome dele) antes de alguém copiar e mandar.
- * @param {string} text @param {string} homedir
+ * Com a pasta de dados (home), saem também os outros caminhos da pessoa e o que ela pediu: os do Windows, dos programas e da pasta de dados ficam.
+ * @param {string} text @param {string} homedir @param {string} [home]
  */
-export function redact(text, homedir) {
+export function redact(text, homedir, home = '') {
+  if (!home) return nameless(text, homedir)
+  /** @type {string[]} */
+  const kept = []
+  const forms = [home.replace(/\\/g, '\\\\'), home, home.replace(/\\/g, '/')].map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const marked = text.replace(new RegExp(`(?:${forms.join('|')})(?=[\\\\/"'\n:;,)]|$|\\s(?![^\\\\/\\n]*[\\\\/]))`, 'gi'), found => `\u0001${kept.push(found) - 1}\u0001`)
+  return nameless(marked, homedir)
+    .split('\n')
+    .map(line => line.replace(/^(\S+ (?:Agent|MCP): .*?)".*"/, '$1"…"').replace(/^(\S+ Director: .*? off \().*\)/, '$1…)'))
+    .join('\n')
+    .replace(PATHS, '<path>')
+    .replace(/\u0001(\d+)\u0001/g, (_, n) => nameless(kept[n], homedir))
+}
+
+const SEP = String.raw`(?:\\{1,2}|/)`
+const CHAR = String.raw`(?:[^\\/:*?"<>|\r\n'⏎]|'(?=\p{L}))`
+// Um caminho que é da pessoa: num disco, na rede, na pasta dela ou num disco do Linux. O nome no fim vai até a extensão, que pode vir depois de espaços.
+const PATHS = new RegExp(
+  `(?:(?<![A-Za-z])[A-Za-z]:${SEP}(?!(?:Windows|Program Files(?: \\(x86\\))?|ProgramData|Users)${SEP})|(?<![\\p{L}\\p{N}_.)~>:\u0001\\\\])\\\\{2,4}(?=[^\\\\\\s])|(?:~|[A-Za-z]:${SEP}Users${SEP}<user>|/home/<user>)${SEP}(?!AppData|\\.)|(?<![\\w.:/~>-])/(?:media|mnt)/)(?:${CHAR}+${SEP})*(?:${CHAR}*?\\.\\w{1,5}(?!\\w)|[^\\s\\\\/:*?"<>|']*)`,
+  'gu',
+)
+
+/** @param {string} text @param {string} homedir */
+function nameless(text, homedir) {
   const escape = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   let out = text
   if (homedir) {
@@ -59,5 +83,5 @@ export function diagnosticText(d, homedir) {
     `Last ${d.log.length} log lines:`,
     ...d.log,
   ]
-  return redact(lines.join('\n'), homedir)
+  return redact(lines.join('\n'), homedir, d.home)
 }

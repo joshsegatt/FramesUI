@@ -5,8 +5,9 @@
 // começa do Frames_00001_) ganha outro nome, trocado também em todos os documentos.
 import { createHash } from 'node:crypto'
 import { constants, createReadStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { copyFile, statfs } from 'node:fs/promises'
+import { copyFile, readFile, statfs } from 'node:fs/promises'
 import path from 'node:path'
+import { withoutRequest } from './clean.mjs'
 import { writeWhole } from './history.mjs'
 
 export const BACKUP_FORMAT = 'framesui-backup'
@@ -134,6 +135,15 @@ const sameFile = async (a, b) => {
     return false // não existe aqui, ou não abre
   }
 }
+/** A cópia da pasta de resultados: igual ao resultado, ou ele sem o pedido dentro (clean.mjs). @param {string} copy @param {string} result */
+const isCopy = async (copy, result) => {
+  if (await sameFile(copy, result)) return true
+  try {
+    return lstatSync(copy).isFile() && path.extname(copy).toLowerCase() === path.extname(result).toLowerCase() && lstatSync(copy).size <= lstatSync(result).size && (await readFile(copy)).equals(withoutRequest(await readFile(result)))
+  } catch {
+    return false
+  }
+}
 const array = (/** @type {unknown} */ v) => (Array.isArray(v) ? v : [])
 
 /**
@@ -187,7 +197,7 @@ export async function restoreBackup({ data, from, maxChats, maxMemory, maxElemen
   const incoming = array(there('frames-history.json')).filter(e => typeof e?.file === 'string' && e.file === path.basename(e.file))
   /** @type {Set<string>} */
   const copies = new Set()
-  for (const e of incoming) if (typeof e.saved === 'string' && (await sameFile(e.saved, path.join(data, 'output', e.file)))) copies.add(e.file)
+  for (const e of incoming) if (typeof e.saved === 'string' && (await isCopy(e.saved, path.join(data, 'output', e.file)))) copies.add(e.file)
 
   // Os documentos: lidos e gravados de uma vez só, sem espera no meio, para uma geração que termina agora não se perder.
   const historyFile = path.join(data, 'frames-history.json')

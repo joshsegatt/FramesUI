@@ -17,7 +17,7 @@ import { accountHost } from './engine/accounthost.mjs'
 import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
 import { entryFromGraph, firstValue, graphInFile, graphOf, isVideoFile, keepParams, mayRecover, pngSize, readEntries, readSaved, recoverCut, saveEntries, writeWhole } from './engine/history.mjs'
-import { parseCatalog } from './renderer/flow/graph.mjs'
+import { isPaid, parseCatalog } from './renderer/flow/graph.mjs'
 import { DEFAULT_SETTINGS, MEMORY, parseSettings } from './engine/settings.mjs'
 import { modelTitle, objectiveOf, rebrand, stageOf, summaryOf, templateModels } from './engine/templates.mjs'
 import { nodesToRun, phaseOf, tally } from './engine/progress.mjs'
@@ -1429,6 +1429,10 @@ action(
       if (!node || typeof node !== 'object' || typeof node.inputs !== 'object' || !(node.class_type in known)) {
         return { ok: false, message: tr('The workflow has a node the engine does not know.'), nodeErrors: { [id]: tr('Unknown node.') } }
       }
+      // Um nó desses manda o texto e as fotos à empresa dele assim que roda, e um fluxo aberto da internet pode ter um.
+      if (isPaid(known[node.class_type])) {
+        return { ok: false, message: tr('This workflow has a node of a paid service, which would send your text and images to that company. Nothing was sent. Remove the node to run it, or use Paid models.'), nodeErrors: { [id]: tr('Node of a paid service.') } }
+      }
     }
     await before
     if (job.signal.aborted) return { ok: false, message: tr('Generation canceled.'), nodeErrors: {} }
@@ -1600,7 +1604,7 @@ const loadTemplates = () =>
         const wf = JSON.parse(readFileSync(json, 'utf8'))
         const types = [...(wf.nodes ?? []), ...(wf.definitions?.subgraphs ?? []).flatMap((/** @type {any} */ s) => s.nodes ?? [])].map(n => n.type)
         // Nó de serviço pago (conta e cobrança fora do Frames): o fluxo fica de fora.
-        if (types.some(ty => String(known[ty]?.python_module ?? '').startsWith('comfy_api_nodes'))) continue
+        if (types.some(ty => isPaid(known[ty]))) continue
         const thumb = thumbFiles().has(`${t.name}-1.webp`) ? `frames://template/${encodeURIComponent(`${t.name}-1.webp`)}` : null
         // Modo simples: em qual aba roda, ou por que só nos nós.
         /** @type {{ output: string, unsupported: string | null }} */
@@ -2320,16 +2324,16 @@ action('frames:reveal', { name: 'history.reveal', description: 'Show a result in
 })
 
 // Pasta de resultados (src/engine/libraryhost.mjs).
-const { libraryRoot, saveCopy } = libraryHost({ getWin: () => win, writeLog, readSettings, writeSettings, readHistory, writeHistory, outputFile, action })
+const { libraryRoot, saveCopy, unload } = libraryHost({ getWin: () => win, writeLog, readSettings, writeSettings, readHistory, writeHistory, outputFile, action })
 
 // Filmes do Studio para agentes de fora (src/engine/filmhost.mjs).
 filmHost({ filmsDir, filmFile, readHistory, send, writeLog, action })
 
 // Kit da marca, documentos e exportar do Carrossel (src/engine/carouselhost.mjs).
-carouselHost({ data, getWin: () => win, libraryRoot, readHistory, outputFile, action })
+carouselHost({ data, getWin: () => win, libraryRoot, readHistory, outputFile, unload, action })
 
 // Lote (src/engine/batchhost.mjs).
-batchHost({ data, inputDir, getWin: () => win, showWindow, taskbar, send, writeLog, awake, inBatch, startCreate, cancel, actions, outputFile, dropFile, libraryRoot, action })
+batchHost({ data, inputDir, getWin: () => win, showWindow, taskbar, send, writeLog, awake, inBatch, startCreate, cancel, actions, outputFile, dropFile, libraryRoot, unload, action })
 
 /** Pastas de modelos: a do Frames e as de outros programas (othermodels.mjs). @param {string} folder */
 function modelDirs(folder) {

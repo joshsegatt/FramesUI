@@ -8,16 +8,16 @@ import { PROMPT_CHOICES, TEXT_CHOICES } from './textmodels.mjs'
 /**
  * mcp: agentes de fora (FramesUI MCP) ligados em Ajustes; agentWeb: o FramesUI Agent pode consultar a Wikipédia.
  * vramGb e gpu: a placa vista na última vez (para ligar o motor já no modo certo). library: a pasta de resultados escolhida ('' é a
- * padrão, Imagens\FramesUI); enhance: Melhorar o pedido (enhance.mjs); textModel e promptModel: quem escreve os textos e quem reescreve o pedido (textmodels.mjs); best: Melhor resultado (best.mjs); autoSave: cada resultado vai para ela sozinho; byMonth: uma pasta por mês dentro de cada tipo;
+ * padrão, Imagens\FramesUI); enhance: Melhorar o pedido (enhance.mjs); textModel e promptModel: quem escreve os textos e quem reescreve o pedido (textmodels.mjs); best: Melhor resultado (best.mjs); autoSave: cada resultado vai para ela sozinho; byMonth: uma pasta por mês dentro de cada tipo; flowInCopies: o pedido e o fluxo vão também dentro da cópia (clean.mjs);
  * autoUpdate: a versão nova do app baixa e instala sem perguntar; skipUpdate: a versão que a pessoa pulou (updatehost.mjs).
- * @typedef {{ memory: MemorySetting, vramGb: number, gpu: string, lang: string, translate: boolean, enhance: boolean, textModel: string, promptModel: string, best: boolean, mcp: boolean, agentWeb: boolean, library: string, autoSave: boolean, byMonth: boolean, autoUpdate: boolean, skipUpdate: string }} Settings
+ * @typedef {{ memory: MemorySetting, vramGb: number, gpu: string, lang: string, translate: boolean, enhance: boolean, textModel: string, promptModel: string, best: boolean, mcp: boolean, agentWeb: boolean, library: string, autoSave: boolean, byMonth: boolean, flowInCopies: boolean, autoUpdate: boolean, skipUpdate: string }} Settings
  */
 
 /** @type {MemorySetting[]} */
 export const MEMORY = ['auto', 'economy', 'max']
 
 /** Primeira vez, ou arquivo estragado. @type {Settings} */
-export const DEFAULT_SETTINGS = Object.freeze({ memory: 'auto', vramGb: 0, gpu: '', lang: 'auto', translate: true, enhance: false, textModel: 'auto', promptModel: 'auto', best: false, mcp: false, agentWeb: false, library: '', autoSave: true, byMonth: true, autoUpdate: false, skipUpdate: '' })
+export const DEFAULT_SETTINGS = Object.freeze({ memory: 'auto', vramGb: 0, gpu: '', lang: 'auto', translate: true, enhance: false, textModel: 'auto', promptModel: 'auto', best: false, mcp: false, agentWeb: false, library: '', autoSave: true, byMonth: true, flowInCopies: false, autoUpdate: false, skipUpdate: '' })
 
 /**
  * Ajustes a partir do texto do arquivo. Campo desconhecido ou de outro tipo volta ao padrão; mcp, Wikipédia e Melhorar o pedido só ligam com true.
@@ -48,6 +48,7 @@ export function parseSettings(text, langs) {
     library: typeof s.library === 'string' && (process.platform === 'win32' ? /^([a-zA-Z]:[\\/]|\\\\)/ : /^\//).test(s.library) ? s.library.slice(0, 500) : '',
     autoSave: s.autoSave !== false,
     byMonth: s.byMonth !== false,
+    flowInCopies: s.flowInCopies === true,
     autoUpdate: s.autoUpdate === true,
     skipUpdate: typeof s.skipUpdate === 'string' ? s.skipUpdate.slice(0, 20) : '',
   }

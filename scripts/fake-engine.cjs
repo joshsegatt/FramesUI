@@ -5,6 +5,7 @@ const { createHash, randomUUID } = require('node:crypto')
 const { appendFileSync, copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } = require('node:fs')
 const http = require('node:http')
 const path = require('node:path')
+const { crc32 } = require('node:zlib')
 
 const arg = name => process.argv[process.argv.indexOf(name) + 1]
 const data = arg('--base-directory')
@@ -37,6 +38,16 @@ const frame = (id, kind, body) => {
 const tell = (id, type, info) => frame(id, 1, Buffer.from(JSON.stringify({ type, data: info })))
 /** A prévia do passo, como o motor manda: evento 1, formato 2 (PNG) e a imagem. */
 const PEEK = Buffer.concat([Buffer.from([0, 0, 0, 1, 0, 0, 0, 2]), readFileSync(path.join(__dirname, 'figure.png'))])
+
+/** O arquivo com o pedido dentro, como o motor grava: num texto do PNG, ou numa caixa no fim do MP4. */
+function withRequest(file, prompt) {
+  const bytes = readFileSync(file)
+  const size = n => Buffer.from([n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255])
+  const text = Buffer.from(JSON.stringify(prompt))
+  if (file.endsWith('.mp4')) return Buffer.concat([bytes, size(text.length + 8), Buffer.from('free'), text])
+  const chunk = Buffer.concat([Buffer.from('tEXtprompt\0'), text])
+  return Buffer.concat([bytes.subarray(0, 33), size(chunk.length - 4), chunk, size(crc32(chunk)), bytes.subarray(33)])
+}
 
 const wait = ms => new Promise(r => setTimeout(r, ms))
 async function run(id, client, prompt) {
@@ -77,7 +88,7 @@ async function run(id, client, prompt) {
     const kind = class_type === 'SaveVideo' ? 'mp4' : /^SaveImage/.test(class_type) ? 'png' : null
     if (!kind) continue
     const filename = `Frames_${String(++count).padStart(5, '0')}_.${kind}`
-    copyFileSync(path.join(__dirname, `figure.${kind}`), path.join(data, 'output', filename))
+    writeFileSync(path.join(data, 'output', filename), withRequest(path.join(__dirname, `figure.${kind}`), prompt))
     ;(outputs[id] ??= {})[node] = { images: [{ filename, subfolder: '', type: 'output' }] }
   }
   tell(client, 'execution_success', { prompt_id: id })
