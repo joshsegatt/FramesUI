@@ -11,7 +11,8 @@ fi
 work=$(mktemp -d)
 MOST=400000
 git diff "$BASE...HEAD" -- . ':(exclude)package-lock.json' ':(exclude).github/review/requirements.txt' > "$work/all.diff"
-head -c "$MOST" "$work/all.diff" > "$work/diff"
+# O corte por tamanho pode cair no meio de uma letra com acento, e o Vibe recusa texto que não é UTF-8.
+{ head -c "$MOST" "$work/all.diff" | iconv -c -f utf-8 -t utf-8 || true; } > "$work/diff"
 
 python3 -m venv "$work/venv"
 "$work/venv/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps --only-binary :all: -r "$here/requirements.txt"
