@@ -795,6 +795,8 @@ export interface AgentAsk {
   detail: string
   /** De quem é a autorização pedida (data:); só nesse pedido. */
   photos: string[]
+  /** Quantos arquivos do pedido não dá para mostrar (vídeo, formato que a janela não abre). */
+  unseen: number
 }
 
 declare global {

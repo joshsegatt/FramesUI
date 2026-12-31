@@ -106,6 +106,7 @@ try {
     await sleep(1500)
     fail(read().length === had, 'Gerou antes de a pessoa responder.')
     fail((await js(`document.querySelectorAll('.queue-item').length`)) === 0, 'A pergunta ficou na fila, na frente dos pedidos da pessoa.')
+    fail(/: 1$/m.test(await js(`document.querySelector('.agent-ask').innerText`)), 'O cartão não diz que há um vídeo que ele não mostra.')
     await app.shot(`263-agente-autorizacao-${lang}`)
     const hits = await js(`(() => { const c = document.querySelector('.agent-ask').getBoundingClientRect(); return c.top < 0 || c.bottom > innerHeight || c.right > innerWidth ? [c.top, c.bottom, c.right, innerWidth, innerHeight].join() : '' })()`)
     fail(!hits, `${lang}: a pergunta não cabe na janela: ${hits}`)

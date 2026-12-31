@@ -68,20 +68,21 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
   /** Entrada do pedido para mostrar na janela: sem os bytes das fotos e curta. @param {unknown} input */
   const shortInput = input =>
     JSON.stringify(input, (_k, v) => (v instanceof Uint8Array ? `<${v.length} bytes>` : typeof v === 'string' && v.length > 200 ? `${v.slice(0, 200)}…` : v))?.slice(0, 600) ?? ''
-  /** As fotos e os vídeos de um pedido, pequenos, para a pessoa ver de quem é a autorização. @param {unknown} input @returns {Promise<string[]>} */
+  /** As fotos e os vídeos de um pedido, pequenos, para a pessoa ver de quem é a autorização; unseen: quantos não dá para mostrar. @param {unknown} input */
   async function facesIn(input) {
     /** @type {import('electron').NativeImage[]} */
     const found = []
     const look = async (/** @type {unknown} */ v) => {
-      if (found.length >= 4) return
       if (v instanceof Uint8Array) found.push(nativeImage.createFromBuffer(Buffer.from(v)))
-      else if (typeof v === 'string' && /^[^\\/:]+\.\w{2,4}$/.test(v)) {
-        const file = [path.join(data, 'input', v), outputFile(v)].find(f => existsSync(f))
+      else if (typeof v === 'string' && v.length < 300 && /\.\w{2,4}$/.test(v)) {
+        const file = [path.join(data, 'input', path.basename(v)), outputFile(v)].find(f => existsSync(f))
         if (file) found.push(await nativeImage.createThumbnailFromPath(file, { width: 320, height: 320 }).catch(() => nativeImage.createEmpty()))
       } else if (v && typeof v === 'object') for (const x of Object.values(v)) await look(x)
     }
     await look(input)
-    return found.filter(i => !i.isEmpty()).map(i => `data:image/jpeg;base64,${i.resize({ height: 160 }).toJPEG(80).toString('base64')}`)
+    const seen = found.filter(i => !i.isEmpty()).slice(0, 4)
+    const photos = seen.map(i => `data:image/jpeg;base64,${i.resize({ height: 160 }).toJPEG(80).toString('base64')}`)
+    return { photos, unseen: found.length - seen.length }
   }
   /** @type {Map<string, (ok: boolean) => void>} */
   const asks = new Map()
@@ -103,11 +104,11 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
           : def.risk === 'create'
             ? tr('An agent wants to use a photo or a video of a person')
             : tr('An agent wants to change a setting: {0}', def.name)
-    const photos = def.risk === 'create' ? await facesIn(input) : []
+    const files = def.risk === 'create' ? await facesIn(input) : { photos: [], unseen: 0 }
     if (win.isDestroyed()) return false
     showWindow()
     win.flashFrame(true)
-    send('frames:agent-ask', { id, risk: def.risk, title, action: def.name, detail: shortInput(input), photos })
+    send('frames:agent-ask', { id, risk: def.risk, title, action: def.name, detail: shortInput(input), ...files })
     return new Promise(resolve => {
       const timer = setTimeout(() => finish(false), ASK_MS)
       /** @param {boolean} ok */

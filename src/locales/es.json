@@ -2599,5 +2599,6 @@
   "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "Desactivado: puedes enviar una copia a cualquiera sin lo que escribiste. El archivo del Historial lo conserva.",
   "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, it takes no extra space.": "Activado: quien reciba una copia puede leer tu petición y abrir sus nodos. En el mismo disco que FramesUI, no ocupa espacio extra.",
   "An agent wants to use a photo or a video of a person": "Un agente quiere usar una foto o un vídeo de una persona",
-  "Allow it only if everyone in it agreed. The agent cannot answer this for them.": "Permítelo solo si todas las personas que aparecen aceptaron. El agente no puede responder por ellas."
+  "Allow it only if everyone in it agreed. The agent cannot answer this for them.": "Permítelo solo si todas las personas que aparecen aceptaron. El agente no puede responder por ellas.",
+  "Files it also sent that cannot be shown here: {0}": "Archivos que también envió y no se pueden mostrar aquí: {0}"
 }
