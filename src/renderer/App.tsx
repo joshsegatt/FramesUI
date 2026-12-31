@@ -212,7 +212,8 @@ export function App() {
   const [strength, setStrength] = useState(0.6)
   const [memoryBusy, setMemoryBusy] = useState(false)
   // Escrever em qualquer língua: ligado em Ajustes e com um modelo no PC que traduz.
-  const [translate, setTranslate] = useState<TranslateStatus>({ on: true, enhance: false, ready: false, writes: false, best: false, sees: false })
+  // Até o motor ligar e responder, vale que há modelo: senão o app ofereceria baixar o que a pessoa já tem.
+  const [translate, setTranslate] = useState<TranslateStatus>({ on: true, enhance: false, ready: true, writes: true, best: false, sees: true })
   const [agentWeb, setAgentWeb] = useState(false)
   // A consulta à Wikipédia do agente: lida ao abrir Ajustes (o Agente pode ter mudado), sem acordar o motor.
   useEffect(() => {

@@ -352,6 +352,19 @@ try {
   await nav('settings')
   await sleep(400)
   fail(!(await js(`document.querySelectorAll('.settings [data-missing]').length`)), 'Com o modelo no PC, as chaves tinham de voltar.')
+  // Ao abrir, a resposta do motor demora: até ela chegar, nada é oferecido a quem talvez já tenha o modelo.
+  await host.js(`(() => {
+    const { ipcMain } = process.getBuiltinModule('module').createRequire(process.cwd() + '/x.js')('electron')
+    ipcMain.removeHandler('frames:translator')
+    ipcMain.handle('frames:translator', () => new Promise(done => (globalThis.answer = () => done({ on: true, enhance: false, ready: false, writes: false, best: false, sees: false }))))
+  })()`)
+  await js('location.reload()')
+  await sleep(1500)
+  await waitFor('app de volta', `!!document.querySelector('.foot .ready')`, 60)
+  for (let i = 0; i < 100 && !(await host.js(`typeof answer === 'function'`)); i++) await sleep(100)
+  fail(!(await js(`!!${offer}`)), 'Ofereceu o tradutor antes de saber se já há um.')
+  await host.js('answer()')
+  await waitFor('o tradutor, depois da resposta', `!!${offer}`, 10)
 
   // 11. Modelo que não é da aba Imagem abre o fluxo que o usa, no modo simples ou nos nós; e a mesa diz que plano refaz, e por quê.
   const useOf = (/** @type {string} */ file) => `[...document.querySelectorAll('.model-row')].find(r => r.querySelector('.model-file')?.textContent.startsWith('${file}'))?.querySelector('.model-actions > .btn')`
