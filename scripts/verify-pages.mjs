@@ -173,6 +173,9 @@ try {
       await clash(where, name)
       const x = await js(wide)
       if (x) bad.push(`${where}, ${name}: rola ${x}px de lado`)
+      // Quem rola é a área de trabalho, nunca a janela: algo solto numa página a esticava, e o foco levava o app embora.
+      const tall = await js('document.documentElement.scrollHeight - innerHeight')
+      if (tall > 0) bad.push(`${where}, ${name}: a janela inteira rola ${tall}px`)
       if (name === 'aba 3' && !(await js(`!!document.querySelector('.studio-reel')`))) throw new Error('O Estúdio abriu sem a vitrine: a medida não vale.')
       // Título de página e nome por cima dos cards de imagem: inteiros, em toda página.
       const words = await js(`[...document.querySelectorAll('.page h1, .studio-hero h1, .studio-name, .agent-suggestions .cap span, .set-tabs button, .chips button')].filter(e => e.offsetParent && !e.classList.contains('sr-only') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map(e => e.innerText.trim().slice(0, 40))`)

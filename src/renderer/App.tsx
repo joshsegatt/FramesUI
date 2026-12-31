@@ -1,5 +1,5 @@
 import { PushPinIcon } from '@phosphor-icons/react'
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { FlowEditor } from './flow/FlowEditor'
 import { Carousel } from './Carousel'
 import { Director } from './Director'
@@ -9,7 +9,7 @@ import { Editor } from './Editor'
 import { NavIcon, type NavIconName } from './NavIcon'
 import { Icon, icons } from './icons'
 import { OLD_STYLES, STYLES } from './imagestyles'
-import { pageTransition, transition, useNarrow } from './screen'
+import { enterPage, homeScene, useNarrow } from './screen'
 import { Lineup, Running } from './StageParts'
 import { thumbNames } from './thumbnames'
 import { useTrash } from './trash'
@@ -521,25 +521,28 @@ export function App() {
     return () => clearInterval(timer)
   }, [busy])
 
-  // Entre as abas de cima, a área de trabalho entra pelo lado para onde a peça desliza.
-  // Cada troca de tela pedida conta: o que foi adiado para depois de uma transição (abrir um resultado dos Recentes) confere se a
-  // pessoa não foi para outra tela nesse meio-tempo, para não puxá-la de volta.
+  // Entre as abas de cima, a área de trabalho entra pelo lado para onde a peça desliza. A tela que já está aberta não entra de novo.
+  const [entering, setEntering] = useState<{ side: number; scene: Element | null } | null>(null)
+  useLayoutEffect(() => {
+    if (entering) enterPage(entering.side, entering.scene)
+  }, [entering])
   const [scene, setScene] = useState(0)
   const [tuning, setTuning] = useState(false)
   const [rolled, setRolled] = useState(false)
-  const navSeq = useRef(0)
   useFromTop(view)
-  const go = (next: View) => {
-    navSeq.current++
-    pageTransition(() => setView(next), Math.sign(TABS.findIndex(t => t === next) - TABS.findIndex(t => t === view)) * Number(TABS.some(t => t === next) && TABS.some(t => t === view)))
+  const go = (next: View, moved = next !== view) => {
+    const [from, to] = [view, next].map(v => TABS.findIndex(t => t === v))
+    if (moved) setEntering({ side: from < 0 || to < 0 ? 0 : Math.sign(to - from), scene: homeScene() })
+    setView(next)
+    // Na tela que já está aberta também: o resultado de um recente do Início abria acima do que estava à vista.
+    document.querySelector('main.work')?.scrollTo(0, 0)
   }
   goRef.current = go
   // Funções estáveis para o editor de nós: prévia ou rodapé que mudam aqui não redesenham o editor.
   const clearIncoming = useCallback(() => setIncoming(null), [])
   const needExtension = useCallback((id: string) => {
     setExtFocus(id)
-    navSeq.current++
-    transition(() => setView('extensions'))
+    goRef.current('extensions')
   }, [])
   const addSaved = useCallback((entries: Entry[]) => setHistory(list => [...entries, ...list.filter(e => !entries.some(n => n.file === e.file))]), [])
 
@@ -808,7 +811,7 @@ export function App() {
   const finish = (entries: Entry[]) => {
     const [first] = entries
     addSaved(entries)
-    if (!awayRef.current[first.kind === 'video' ? 'video' : 'image']) transition(() => show(first))
+    if (!awayRef.current[first.kind === 'video' ? 'video' : 'image']) show(first)
     setAnnounce(first.kind === 'video' ? tr('Done: video generated.') : first.tool === 'edit' ? tr('Done: image edited.') : first.tool === 'cutout' ? tr('Done: background removed.') : first.tool === 'loop' ? tr('Done: animation ready.') : first.tool === 'expand' ? tr('Done: image expanded.') : first.tool === 'relight' ? tr('Done: light changed.') : first.tool === 'backdrop' ? tr('Done: new background.') : first.tool === 'frame' ? tr('Done: last frame saved.') : first.tool ? tr('Done: image upscaled.') : tr('Done: image generated.'))
   }
 
@@ -1043,6 +1046,7 @@ export function App() {
     edit.close()
     setPhoto(got)
     setAway(a => awayFrom(a, 'image'))
+    document.querySelector('main.work')?.scrollTo(0, 0) // o botão de abrir fica embaixo, nos Estilos, e a foto abre em cima
   }
   const closePhoto = () => {
     if (photo) URL.revokeObjectURL(photo.url)
@@ -1488,15 +1492,14 @@ export function App() {
   // Cabe na placa? Download inteiro (modelo, texto e VAE) contra a memória da placa e do PC, os dois lidos do motor e do sistema.
   const fitOf = (bytes: number) => (boot ? fitOf_(bytes, boot.vramGb, boot.ramGb) : null)
 
-  /** stay: mostra o resultado sem trocar de tela (a pessoa já foi para outra depois do clique). */
-  const open = (entry: Entry, stay = false) => {
-    if (edit.unsaved && entry.kind !== 'video' && entry.kind !== 'audio') void leaveEdit().then(yes => yes && openNow(entry, stay))
-    else openNow(entry, stay)
+  const open = (entry: Entry) => {
+    if (edit.unsaved && entry.kind !== 'video' && entry.kind !== 'audio') void leaveEdit().then(yes => yes && openNow(entry))
+    else openNow(entry)
   }
-  const openNow = (entry: Entry, stay: boolean) => {
+  const openNow = (entry: Entry) => {
     if (entry.kind === 'audio') {
       setSoundOpen({ ...entry })
-      if (!stay) go('sound')
+      go('sound')
       return
     }
     setLineupOpen(false)
@@ -1505,14 +1508,9 @@ export function App() {
     if (entry.kind !== 'video') edit.close()
     if (entry.kind !== 'video') closePhoto()
     show(entry)
-    if (!stay) go(entry.kind === 'video' ? 'video' : 'image')
+    go(entry.kind === 'video' ? 'video' : 'image')
   }
 
-  // Abrir com a transição do resultado: open roda só no quadro seguinte. Um clique em outra tela nesse intervalo vale mais.
-  const openSoon = (entry: Entry) => {
-    const at = navSeq.current
-    transition(() => open(entry, navSeq.current !== at))
-  }
   const openRef = useRef(open)
   openRef.current = open
   const openEntry = useCallback((e: Entry) => openRef.current(e), [])
@@ -2049,9 +2047,9 @@ export function App() {
               setAway(NO_AWAY)
               closePhoto()
               edit.close()
-              transition(() => setShown({ image: null, video: null }))
+              setShown({ image: null, video: null })
               closeApp()
-              go('image')
+              go('image', !idle)
             },
             homeActive,
           )}
@@ -2111,7 +2109,7 @@ export function App() {
         onPage={go}
         onRun={run => {
           setAway(a => backTo(a, run.view))
-          if (view !== run.view) go(run.view)
+          go(run.view)
         }}
         onError={setError}
       />
@@ -2805,7 +2803,7 @@ export function App() {
                 <ul className="grid">
                   {recents.map((e, i) => (
                     <li key={e.file} style={{ '--r': shapeOf(e) } as CSSProperties}>
-                      <button aria-pressed={current?.file === e.file} onClick={() => openSoon(e)} title={e.prompt} aria-label={recentNames[i]}>
+                      <button aria-pressed={current?.file === e.file} onClick={() => open(e)} title={e.prompt} aria-label={recentNames[i]}>
                         <Thumb e={e} />
                       </button>
                     </li>

@@ -186,19 +186,6 @@ body {
 .app[data-home] > .top[data-rolled]::before {
   opacity: 1;
 }
-[data-vt='page'] .app > .top {
-  view-transition-name: top;
-}
-::view-transition-group(top) {
-  z-index: 2;
-}
-::view-transition-old(top),
-::view-transition-new(top) {
-  animation: none;
-}
-::view-transition-old(top) {
-  display: none;
-}
 .brand {
   display: flex;
   align-items: center;

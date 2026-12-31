@@ -67,6 +67,8 @@ try {
   }
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
 
+  await js(`localStorage.removeItem('frames.side')`) // o alfinete de uma rodada anterior fica no perfil das provas
+
   // 1. Sem modelo: o botão diz o que baixa, em toda língua e na janela mínima.
   for (const lang of Object.keys(LANGS)) {
     await setLang(lang)
@@ -215,6 +217,87 @@ try {
   await app.shot('298-favoritos')
   await js(`document.querySelector('.gallery-favs').click()`)
   await waitFor('tudo de volta', `document.querySelectorAll('.page.gallery .tiles button').length === ${history().length}`, 10)
+
+  // 8. Dois cliques seguidos, com o mouse de verdade: o segundo cai no meio da entrada da tela e tem de valer. (O .click() do código não
+  // passa pelo ponto da tela, e por isso não via o clique perdido.)
+  // As animações ligadas à força: numa máquina com elas desligadas (a do GitHub) nada anima, e a prova não veria o defeito.
+  const motion = (/** @type {string} */ value) => app.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] })
+  await motion('no-preference')
+  await size(1440, 900)
+  await sleep(700)
+  const mouse = async (/** @type {string} */ el) => {
+    const [x, y] = await js(`(() => { const r = ${el}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()`)
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await app.cdp('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 })
+  }
+  const spots = Object.fromEntries([
+    ...Object.entries({ image: 'home', agent: 'agent', history: 'history', models: 'models' }).map(([v, icon]) => [v, `document.querySelector('.side > nav .nav-item:has([data-icon=${icon}])')`]),
+    ...['video', 'flow', 'director'].map((v, k) => [v, `document.querySelector('.top [role=tab]:nth-of-type(${k + 2})')`]),
+  ])
+  const at = () => js(`document.querySelector('.app').dataset.view`)
+  const moving = () => js(`document.querySelector('main.work').getAnimations().length + (document.documentElement.dataset.vt ? 1 : 0)`)
+  const lost = []
+  for (const gap of [40, 250])
+    for (const [a, b] of [['agent', 'history'], ['models', 'image'], ['image', 'video'], ['video', 'director'], ['director', 'models']]) {
+      await mouse(spots[a === 'history' ? 'agent' : 'history'])
+      await sleep(550)
+      await mouse(spots[a])
+      await sleep(gap)
+      await mouse(spots[b])
+      await sleep(550)
+      if ((await at()) !== b) lost.push(`${a} > ${b} em ${gap} ms`)
+    }
+  fail(!lost.length, `Cliques perdidos na troca de tela: ${lost.join(', ')}`)
+  // A tela que já está aberta não entra de novo; outra entra (senão a conta acima não provaria nada).
+  const replayed = []
+  for (const v of ['agent', 'history', 'models', 'image', 'director']) {
+    await mouse(spots[v])
+    await sleep(60)
+    if ((await at()) !== v || !(await moving())) replayed.push(`${v} não entrou`)
+    await sleep(550)
+    await mouse(spots[v])
+    await sleep(60)
+    if (await moving()) replayed.push(`${v} entrou duas vezes`)
+    await sleep(550)
+  }
+  // A cena do Início é a mesma em Imagem e Vídeo: não apaga para acender de novo.
+  await mouse(spots.image)
+  await sleep(550)
+  await mouse(spots.video)
+  await sleep(60)
+  if ((await at()) !== 'video' || (await moving())) replayed.push('a cena do Início piscou entre Imagem e Vídeo')
+  await motion('reduce')
+  await mouse(spots.models)
+  await sleep(60)
+  if ((await at()) !== 'models' || (await moving())) replayed.push('animou com o movimento reduzido')
+  await motion('no-preference')
+  fail(!replayed.length, `Animação da troca de tela: ${replayed.join(', ')}`)
+
+  // 9. O clique mais embaixo na página: a chave de Ajustes não leva a janela embora, e o recente do Início abre à vista.
+  const top = () => js(`document.querySelector('.app').getBoundingClientRect().top`)
+  await js(`document.querySelector('.side .nav-item:has([data-icon=settings])').click()`)
+  await sleep(600)
+  const keys = await js(`[...document.querySelectorAll('.settings .switch')].filter(e => e.offsetParent).length`)
+  fail(keys > 3, `Poucas chaves em Ajustes para a prova valer: ${keys}`)
+  for (let k = 0; k < keys; k++) {
+    const key = `[...document.querySelectorAll('.settings .switch')].filter(e => e.offsetParent)[${k}]`
+    await js(`${key}.scrollIntoView({ block: 'center' })`)
+    await mouse(key)
+    await sleep(150)
+    fail((await top()) === 0, `A chave ${k + 1} de Ajustes levou a janela ${await top()} px para fora.`)
+    await mouse(key) // de volta a como estava
+    await sleep(150)
+  }
+  await mouse(spots.image)
+  await sleep(600)
+  await js(`document.querySelector('.recent .grid button').scrollIntoView({ block: 'center' })`)
+  await sleep(200)
+  fail(await js(`document.querySelector('main.work').scrollTop > 200`), 'Os recentes precisam estar embaixo da dobra para a prova valer.')
+  await mouse(`document.querySelector('.recent .grid button')`)
+  await waitFor('o resultado do recente', `!!document.querySelector('.result > img')`, 10)
+  await sleep(300)
+  const seen = await js(`(() => { const r = document.querySelector('.stage').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight / 2 })()`)
+  await app.shot('298-recente-aberto')
+  fail(seen, 'O resultado do recente abriu fora da vista.')
 
   console.log('verify:buttons: ok')
 } catch (err) {
