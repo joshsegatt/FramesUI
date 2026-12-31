@@ -2,7 +2,7 @@
 // que o agente pediu e só ela pode permitir (baixar, apagar, mudar ajustes).
 import { CheckIcon, CopyIcon, RobotIcon, TerminalWindowIcon } from '@phosphor-icons/react'
 import { useEffect, useState, type CSSProperties } from 'react'
-import { msg, tr, trn } from '../i18n.mjs'
+import { num, msg, tr, trn } from '../i18n.mjs'
 import type { AgentAsk, AgentsState } from './frames.d.ts'
 
 // Nome do produto: igual em todos os idiomas.
@@ -151,6 +151,15 @@ export function AgentAsks() {
           <RobotIcon size={22} weight="duotone" aria-hidden="true" />
           <div>
             <h2 id={`ask-${a.id}`}>{a.title}</h2>
+            {a.risk === 'create' && <p>{tr('Allow it only if everyone in it agreed. The agent cannot answer this for them.')}</p>}
+            {a.photos.length > 0 && (
+              <div className="agent-ask-photos">
+                {a.photos.map(p => (
+                  <img key={p} src={p} alt="" />
+                ))}
+              </div>
+            )}
+            {a.unseen > 0 && <p>{tr('Files it also sent that cannot be shown here: {0}', num(a.unseen))}</p>}
             <code>{a.detail}</code>
             <p>{tr('The agent waits for your answer. Without one in 2 minutes, it is not allowed.')}</p>
             <div className="row">

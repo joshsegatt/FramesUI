@@ -2425,7 +2425,9 @@ input[type='checkbox']:checked {
   position: fixed;
   z-index: 50;
   right: 20px;
-  bottom: calc(var(--foot) + 16px);
+  top: 72px;
+  max-height: calc(100vh - 92px);
+  overflow-y: auto;
   display: grid;
   gap: 10px;
   width: min(420px, calc(100vw - 40px));
@@ -2462,6 +2464,18 @@ input[type='checkbox']:checked {
   color: var(--text-2);
   font-size: 12.5px;
   text-wrap: pretty;
+}
+.agent-ask-photos {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.agent-ask-photos img {
+  min-width: 0;
+  max-width: 100%;
+  height: 96px;
+  border-radius: var(--r-s);
+  object-fit: cover;
 }
 .agent-ask .row {
   display: flex;

@@ -97,6 +97,16 @@ test('registro: baixar pede confirmação de agente; sem quem confirme, nega', a
   assert.equal(await actions.call('history.list', {}, { origin: 'mcp' }), 'lista', 'ler não pergunta')
 })
 
+test('registro: o sim de um agente de fora à autorização de quem aparece só abre a pergunta na janela', async () => {
+  const actions = createActions()
+  actions.define({ name: 'app.run', description: 'x', risk: 'create', input: obj({ consent: bool }), handler: () => 'gerou' })
+  await assert.rejects(actions.call('app.run', { consent: true }, { origin: 'mcp' }), (/** @type {ActionError} */ err) => err.code === 'denied')
+  await assert.rejects(actions.call('app.run', { consent: true }, { origin: 'mcp', confirm: () => false }), (/** @type {ActionError} */ err) => err.code === 'denied')
+  assert.equal(await actions.call('app.run', { consent: true }, { origin: 'mcp', confirm: () => true }), 'gerou')
+  assert.equal(await actions.call('app.run', {}, { origin: 'mcp' }), 'gerou', 'sem a autorização, quem recusa é a ação')
+  assert.equal(await actions.call('app.run', { consent: true }), 'gerou', 'na janela, a pessoa já marcou')
+})
+
 test('registro: ação só da janela não sai para agentes', async () => {
   const actions = sample()
   assert.equal(await actions.call('flow.open', {}), 'aberto')

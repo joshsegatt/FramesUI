@@ -68,13 +68,29 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
   /** Entrada do pedido para mostrar na janela: sem os bytes das fotos e curta. @param {unknown} input */
   const shortInput = input =>
     JSON.stringify(input, (_k, v) => (v instanceof Uint8Array ? `<${v.length} bytes>` : typeof v === 'string' && v.length > 200 ? `${v.slice(0, 200)}…` : v))?.slice(0, 600) ?? ''
+  /** As fotos e os vídeos de um pedido, pequenos, para a pessoa ver de quem é a autorização; unseen: quantos não dá para mostrar. @param {unknown} input */
+  async function facesIn(input) {
+    /** @type {import('electron').NativeImage[]} */
+    const found = []
+    const look = async (/** @type {unknown} */ v) => {
+      if (v instanceof Uint8Array) found.push(nativeImage.createFromBuffer(Buffer.from(v)))
+      else if (typeof v === 'string' && v.length < 300 && /\.\w{2,4}$/.test(v)) {
+        const file = [path.join(data, 'input', path.basename(v)), outputFile(v)].find(f => existsSync(f))
+        if (file) found.push(await nativeImage.createThumbnailFromPath(file, { width: 320, height: 320 }).catch(() => nativeImage.createEmpty()))
+      } else if (v && typeof v === 'object') for (const x of Object.values(v)) await look(x)
+    }
+    await look(input)
+    const seen = found.filter(i => !i.isEmpty()).slice(0, 4)
+    const photos = seen.map(i => `data:image/jpeg;base64,${i.resize({ height: 160 }).toJPEG(80).toString('base64')}`)
+    return { photos, unseen: found.length - seen.length }
+  }
   /** @type {Map<string, (ok: boolean) => void>} */
   const asks = new Map()
   /**
    * O agente pediu algo que só a pessoa decide: um cartão na janela, que vem para a frente. Sem janela ou sem resposta, nega.
    * @param {Omit<import('./actions.mjs').ActionDef, 'handler'>} def @param {any} input
    */
-  function askWindow(def, input) {
+  async function askWindow(def, input) {
     const win = getWin()
     if (!win || win.isDestroyed()) return false
     const id = randomUUID()
@@ -85,10 +101,14 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
         ? tr('An agent wants to download {0}', what)
         : def.risk === 'destructive'
           ? tr('An agent wants to delete {0}', what)
-          : tr('An agent wants to change a setting: {0}', def.name)
+          : def.risk === 'create'
+            ? tr('An agent wants to use a photo or a video of a person')
+            : tr('An agent wants to change a setting: {0}', def.name)
+    const files = def.risk === 'create' ? await facesIn(input) : { photos: [], unseen: 0 }
+    if (win.isDestroyed()) return false
     showWindow()
     win.flashFrame(true)
-    send('frames:agent-ask', { id, risk: def.risk, title, action: def.name, detail: shortInput(input) })
+    send('frames:agent-ask', { id, risk: def.risk, title, action: def.name, detail: shortInput(input), ...files })
     return new Promise(resolve => {
       const timer = setTimeout(() => finish(false), ASK_MS)
       /** @param {boolean} ok */
@@ -145,9 +165,20 @@ export function mcpHost({ data, userData, formats, writeLog, send, getWin, showW
       const errors = def ? check(def.input, input) : []
       if (errors.length) throw new ActionError('invalid', `Invalid input for ${name}: ${errors.join('; ')}`, errors)
       const run = `agent-${Date.now().toString(36)}-${++agentRuns}`
+      let gone = false
+      opts?.onCancel(() => {
+        gone = true
+        void actions.call('job.cancel', { run }, { origin: 'ui' }).catch(() => {})
+      })
+      // A pergunta vem antes da fila: lá dentro, o que a pessoa pedisse na janela esperaria a resposta dela a um agente.
+      if (def && input?.consent === true) {
+        opts?.progress?.('Waiting for the person to answer in the FramesUI window')
+        if (!(await askWindow(def, input))) throw new ActionError('denied', `${name} needs the person to allow it in the FramesUI window.`)
+        if (gone) throw new ActionError('denied', 'Canceled.')
+        ctx.confirm = () => true
+      }
       const about = String(input?.prompt ?? input?.text ?? input?.style ?? input?.name ?? input?.file ?? '').slice(0, 200)
       send('frames:agent-run', { run, view: name.startsWith('video.') || name.startsWith('sound.') ? 'video' : 'image', label: tr('Agent: {0}', about) })
-      opts?.onCancel(() => void actions.call('job.cancel', { run }, { origin: 'ui' }).catch(() => {}))
       opts?.progress?.('Waiting in the queue')
       try {
         const result = await startCreate(

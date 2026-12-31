@@ -8,6 +8,7 @@ import { mp4Info } from '../src/engine/mp4.mjs'
 import { LANGS } from '../src/i18n.mjs'
 import { launch, sleep } from './cdp.mjs'
 import { fakeHome } from './fake-home.mjs'
+import { client } from './mcp-client.mjs'
 import { SCAN, SETTLE } from './overlap.mjs'
 
 /** @param {unknown} ok @param {string} text */
@@ -23,6 +24,8 @@ Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_
 
 /** @type {any} */
 let app
+/** @type {any} */
+let agent
 try {
   app = await launch()
   const js = (/** @type {string} */ code) => app.js(code)
@@ -84,6 +87,37 @@ try {
   fail(/^frames_app/.test(one('LoadImage')?.image) && /^frames_video/.test(one('LoadVideo')?.file) && one('Video Slice'), 'A foto ou o vídeo não foram no pedido.')
   await app.shot('261-movimento-pronto')
 
+  // ---- Um agente de fora diz que há autorização: a pergunta abre na janela, com a foto, e nada anda antes da resposta
+  await js('window.api.setAgents(true)')
+  const { mcpServers } = JSON.parse(await js('window.api.agents().then(a => a.setup.json)'))
+  agent = client(mcpServers.framesui.command, mcpServers.framesui.args, mcpServers.framesui.env)
+  await agent.ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'verify-motion', version: '1' } })
+  agent.notify('notifications/initialized')
+  const controls = await js(`window.api.appSpec(${JSON.stringify(MOTION_TEMPLATE)}).then(s => s.controls.filter(c => c.kind === 'image' || c.kind === 'video').map(c => [c.id, c.kind]))`)
+  const images = Object.fromEntries(controls.map((/** @type {string[]} */ [id, kind]) => [id, { bytes: readFileSync(kind === 'video' ? clip : photo).toString('base64') }]))
+  const ask = (/** @type {boolean | undefined} */ consent) => agent.tool('app_run', { name: MOTION_TEMPLATE, text: 'a man', seed: 7, images, ...(consent ? { consent } : {}) })
+  const had = read().length
+  const without = await ask(undefined)
+  fail(without.isError && /agreed/.test(without.content[0].text), `Sem a autorização: ${without.content[0].text}`)
+  for (const [answer, lang] of /** @type {[string, string][]} */ ([['no', 'pt-BR'], ['yes', 'de']])) {
+    await setLang(lang)
+    const reply = ask(true)
+    await waitFor('a pergunta na janela', `document.querySelectorAll('.agent-ask .agent-ask-photos img').length === 1 && document.querySelector('.agent-ask img').naturalWidth > 0`, 20)
+    await sleep(1500)
+    fail(read().length === had, 'Gerou antes de a pessoa responder.')
+    fail((await js(`document.querySelectorAll('.queue-item').length`)) === 0, 'A pergunta ficou na fila, na frente dos pedidos da pessoa.')
+    fail(/: 1$/m.test(await js(`document.querySelector('.agent-ask').innerText`)), 'O cartão não diz que há um vídeo que ele não mostra.')
+    await app.shot(`263-agente-autorizacao-${lang}`)
+    const hits = await js(`(() => { const c = document.querySelector('.agent-ask').getBoundingClientRect(); return c.top < 0 || c.bottom > innerHeight || c.right > innerWidth ? [c.top, c.bottom, c.right, innerWidth, innerHeight].join() : '' })()`)
+    fail(!hits, `${lang}: a pergunta não cabe na janela: ${hits}`)
+    await js(`document.querySelector('.agent-ask .row .btn:${answer === 'no' ? 'first' : 'last'}-child').click()`)
+    const r = await reply
+    fail(answer === 'no' ? r.isError && /allow it/.test(r.content[0].text) : !r.isError, `${lang}: ${r.content[0].text.slice(0, 300)}`)
+    fail(read().length === had + (answer === 'no' ? 0 : 1), `${lang}: o Histórico tem ${read().length}, eram ${had}.`)
+  }
+  agent.close()
+  await setLang('pt-BR')
+
   await app.cdp('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
   for (const lang of Object.keys(LANGS)) {
     await setLang(lang)
@@ -97,6 +131,7 @@ try {
   }
   console.log('APROVADO: copiar o movimento de um vídeo.')
 } finally {
+  agent?.close()
   app?.close()
   await sleep(3000)
   clean()

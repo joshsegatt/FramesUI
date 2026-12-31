@@ -198,3 +198,14 @@ test('a cópia sem o pedido dentro ainda é a cópia daquele resultado', async t
   await restoreBackup({ data: b, from: to, ...limits })
   assert.equal(json(path.join(b, 'frames-history.json'))[0].saved, path.join(lib, 'ondas.mp4'))
 })
+
+test('backup de outra pessoa: endereço de rede ou de dispositivo na cópia não é nem olhado', { skip: process.platform !== 'win32' && 'caminhos do Windows' }, async t => {
+  const dir = place(t)
+  const [a, b, to, lib] = ['a', 'b', 'copia', 'lib'].map(d => path.join(dir, d))
+  fill(lib, { 'minha.png': 'imagem 1' })
+  // O mesmo arquivo, por um endereço que não é o de um disco: antes, a cópia era aberta por ele.
+  fill(a, { 'output/1.png': 'imagem 1', 'frames-history.json': [entry('1.png', 1, { saved: `\\\\?\\${path.join(lib, 'minha.png')}` })] })
+  await makeBackup({ data: a, to, version: '1' })
+  await restoreBackup({ data: b, from: to, ...limits })
+  assert.equal(json(path.join(b, 'frames-history.json'))[0].saved, undefined)
+})

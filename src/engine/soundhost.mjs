@@ -70,7 +70,7 @@ export function soundHost({ inputDir, getEngine, boot, readTemplate, knownNodes,
     'frames:speak',
     {
       name: 'sound.speak',
-      description: `Make the person of a picture say or sing an audio, with the lips following it (LTX-2.3), as a video of up to ${SPEAK_SECONDS} seconds with that audio. Picture: a history file or a photo. Audio: audioName from audio.upload, or audioFile, a song of the history. start and seconds choose the part of the audio. A photo of a real person, sent now or by image.upload, needs consent: true, only after the user says that the person in it agreed.`,
+      description: `Make the person of a picture say or sing an audio, with the lips following it (LTX-2.3), as a video of up to ${SPEAK_SECONDS} seconds with that audio. Picture: a history file or a photo. Audio: audioName from audio.upload, or audioFile, a song of the history. start and seconds choose the part of the audio. A photo of a real person, sent now or by image.upload, needs consent: true, only after the user says that the person in it agreed; the user confirms it on a card in the FramesUI window.`,
       risk: 'create',
       args: ['...'],
       input: obj({ ...sourceFields, imageName: orNull(str(300)), audioName: orNull(str(300)), audioFile: orNull(str(300)), start: num(0, 36000), seconds: num(1, SPEAK_SECONDS), prompt: str(2000), format: oneOf(Object.keys(SPEAK_SIZES)), quality: oneOf(['draft', 'full']), seed: orNull(int(0, 2 ** 32 - 1)), consent: bool }, ['seconds']),

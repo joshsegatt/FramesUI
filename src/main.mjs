@@ -2244,7 +2244,7 @@ createAction(
   'frames:reference',
   {
     name: 'image.reference',
-    description: 'Generate an image guided by 1 to 4 reference images, each a character (keeps the person), a style or a product (FLUX.2 Klein). A photo of a real person as character, sent now or by image.upload, needs consent: true, only after the user says that the person in it agreed.',
+    description: 'Generate an image guided by 1 to 4 reference images, each a character (keeps the person), a style or a product (FLUX.2 Klein). A photo of a real person as character, sent now or by image.upload, needs consent: true, only after the user says that the person in it agreed; the user confirms it on a card in the FramesUI window.',
     risk: 'create',
     args: ['...'],
     input: obj(
