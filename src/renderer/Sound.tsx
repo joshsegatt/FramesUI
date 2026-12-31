@@ -23,6 +23,7 @@ import rainImg from './assets/vitrine/chuva.jpg'
 import silk from './assets/vitrine/seda.mp4'
 import silkImg from './assets/vitrine/seda.jpg'
 import type { Downloading, Entry, SoundStatus } from './frames'
+import { useKept } from './kept'
 import { message } from './message'
 
 // Cenas com gente, feitas no próprio app (origem em assets/studio e assets/vitrine).
@@ -173,7 +174,7 @@ export function SoundPage({ history, runs, engine, downloads, opened, enqueue, l
     setW({ ...work })
   }
   const [status, setStatus] = useState<SoundStatus | null>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useKept('sound.error', '')
   const [reading, setReading] = useState(false)
   const trial = useRef<HTMLAudioElement>(null)
   const loops = useLoops<HTMLDivElement>()
