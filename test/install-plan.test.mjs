@@ -225,7 +225,10 @@ test('o motor que já ligou aqui não é trocado pelo de antes quando uma vez n�
     assert.equal(rollbackEngine(home), false)
     assert.deepEqual([engineVersion(engine), hasStarted(home)], [ENGINE_TAG, true])
     // A marca é da versão: a próxima ainda não ligou.
-    writeFileSync(path.join(engine, '.frames-started'), 'v0.40.0')
+    writeFileSync(path.join(engine, '.frames-started'), `v0.40.0 ${os.hostname()}`)
+    assert.equal(hasStarted(home), false)
+    // E deste PC: a pasta de dados levada a outro não prova que o motor liga lá.
+    writeFileSync(path.join(engine, '.frames-started'), `${ENGINE_TAG} outro-pc`)
     assert.equal(rollbackEngine(home), true)
   } finally {
     rmSync(home, { recursive: true, force: true })

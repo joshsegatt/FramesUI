@@ -484,18 +484,21 @@ function stagedReady(engine, kind) {
   return existsSync(marker) && readFileSync(marker, 'utf8') === ENGINES[kind].tag && engineVersion(next, kind) === ENGINES[kind].tag
 }
 
+/** Com o nome do PC: a pasta de dados levada a outro não prova que o motor liga lá. @param {string | null} version */
+const startedHere = version => `${version} ${os.hostname()}`
+
 /** O motor ligou nesta versão: daqui em diante ela funciona aqui. @param {string} home @param {EngineKind} [kind] */
 export function markStarted(home, kind = engineKind(process.env, home)) {
   const { engine } = enginePaths(home, kind)
   const version = engineVersion(engine, kind)
-  if (version && !hasStarted(home, kind)) writeFileSync(path.join(engine, '.frames-started'), version)
+  if (version && !hasStarted(home, kind)) writeFileSync(path.join(engine, '.frames-started'), startedHere(version))
 }
 
 /** Esta versão já ligou neste PC, nesta abertura ou noutra. @param {string} home @param {EngineKind} [kind] */
 export function hasStarted(home, kind = engineKind(process.env, home)) {
   const { engine } = enginePaths(home, kind)
   const file = path.join(engine, '.frames-started')
-  return existsSync(file) && readFileSync(file, 'utf8') === engineVersion(engine, kind)
+  return existsSync(file) && readFileSync(file, 'utf8') === startedHere(engineVersion(engine, kind))
 }
 
 /**
