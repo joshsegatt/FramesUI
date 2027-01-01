@@ -37,6 +37,30 @@ export function stereo(p) {
   return { rate: RATE, channels: [left, two[1] === two[0] ? left : lane(two[1])] }
 }
 
+/**
+ * O pedido que abre um som de qualquer formato, corta e devolve em FLAC. Somado a um silêncio de um canal, ele sai com a duração pedida,
+ * nem mais nem menos: é dela que twoChannels tira quantos canais ele tem. @param {string} audio como o LoadAudio lê @param {number} from @param {number} seconds
+ */
+export const listenPrompt = (audio, from, seconds) => ({
+  song: { class_type: 'LoadAudio', inputs: { audio } },
+  part: { class_type: 'TrimAudioDuration', inputs: { audio: ['song', 0], start_index: from, duration: seconds } },
+  quiet: { class_type: 'EmptyAudio', inputs: { duration: seconds, sample_rate: RATE, channels: 1 } },
+  exact: { class_type: 'AudioMerge', inputs: { audio1: ['quiet', 0], audio2: ['part', 0], merge_method: 'add' } },
+  out: { class_type: 'PreviewAudio', inputs: { audio: ['exact', 0] } },
+})
+/**
+ * O motor grava um som de mais de dois canais (5.1) como se fosse estéreo, com os canais intercalados, e ele sai comprido e grave. Aqui
+ * volta a ser o que era, em dois canais: os da frente, com o do meio, que é o da voz. O silêncio do
+ * fim sai: quem mistura faz a música sumir aos poucos onde ela acaba. @param {Pcm} p do listenPrompt @param {number} seconds o que ele dura @returns {Pcm}
+ */
+export function twoChannels(p, seconds) {
+  const n = Math.round((p.channels.length * p.channels[0].length) / (seconds * p.rate))
+  const at = (/** @type {number} */ k) => p.channels[k % 2][k >> 1]
+  const lanes = n < 3 ? p.channels : [0, 1].map(c => Float32Array.from({ length: Math.floor((p.channels[0].length * 2) / n) }, (_, i) => at(i * n + c) + at(i * n + 2) * Math.SQRT1_2))
+  const end = Math.max(...lanes.map(x => x.findLastIndex(v => Math.abs(v) > 1e-4))) + 1
+  return { rate: p.rate, channels: lanes.map(x => x.subarray(0, end)) }
+}
+
 /** O volume (RMS) a cada `step` segundos, os dois canais juntos. @param {Pcm} p @param {number} [step] */
 export function envelope(p, step = 0.01) {
   const n = Math.max(1, Math.round(p.rate * step))
@@ -266,6 +290,63 @@ export function mixdown(parts, seconds, { lufs = -14, fade = 0.5, breaths = [] }
   if (!Number.isFinite(now)) return { rate: RATE, channels: mix }
   const g = amp(Math.min(40, lufs - now))
   for (const x of mix) for (let i = 0; i < total; i++) x[i] *= g
+  return { rate: RATE, channels: limit(mix, amp(-1)) }
+}
+
+/** Quanto a trilha fica abaixo da voz do vídeo da pessoa, em dB; em quanto tempo ela desce antes dele, e volta depois. */
+const [BELOW, DOWN, BACK] = [16, 0.3, 0.6]
+/** A voz gravada baixo sobe até ficar a NEAR dB da trilha no resto do filme, no máximo LIFT: senão ela seria um buraco entre dois trechos altos. */
+const [NEAR, LIFT] = [6, 8]
+/** Abaixo disto (LUFS) não há fala: é o chiado do microfone numa sala quieta, que apagaria a música e ainda subiria. */
+const QUIET = -50
+/** Entre dois vídeos mais perto que CLOSE segundos, a música sobe só até HALF dB: inteira, soa como um soluço; embaixo, fica um buraco. */
+const [CLOSE, HALF] = [1.5, -12]
+/** O segundo mais alto da música sob a voz conta com este desconto, em dB: a média do trecho esconde a parte forte que só pega uma ponta dele. */
+const PEAK = 3
+/** Como a música mais curta que o filme termina, em segundos. */
+const ENDS = 0.6
+/**
+ * A trilha num filme com vídeos da pessoa: toca como é, desce para baixo da voz enquanto cada um deles aparece e volta depois. Vídeo sem
+ * nada que se ouça não mexe nela. @param {Pcm} song @param {{ pcm: Pcm, from?: number, at: number, seconds: number }[]} voices from e seconds: o pedaço do vídeo que está no filme
+ * @param {number} seconds o filme @returns {Pcm}
+ */
+export function songUnder(song, voices, seconds) {
+  const total = Math.round(seconds * RATE)
+  const music = stereo(song).channels.map(x => x.subarray(0, total))
+  const level = loudness({ rate: RATE, channels: music })
+  const ends = Math.min(music[0].length, Math.round(ENDS * RATE))
+  if (music[0].length < total) for (const [c, x] of music.entries()) music[c] = x.map((v, i) => v * Math.min(1, (x.length - i) / ends))
+  const fall = new Float32Array(total)
+  /** @type {{ at: number, end: number, by: number }[]} */
+  const falls = []
+  const said = [new Float32Array(total), new Float32Array(total)]
+  for (const v of voices) {
+    const at = Math.round(v.at * RATE)
+    const lanes = stereo(v.pcm).channels.map(x => x.subarray(Math.round((v.from ?? 0) * RATE), Math.round(((v.from ?? 0) + v.seconds) * RATE)))
+    const loud = loudness({ rate: RATE, channels: lanes })
+    if (!(loud > QUIET)) continue
+    const up = Number.isFinite(level) ? Math.min(LIFT, Math.max(0, level - NEAR - loud)) : 0
+    // Uma ponta curta, para a emenda não estalar.
+    const n = lanes[0].length
+    for (let c = 0; c < 2; c++) for (let i = 0; i < n && at + i < total; i++) said[c][at + i] += lanes[c][i] * amp(up) * Math.min(1, i / 200, (n - i) / 200)
+    const end = at + Math.round(v.seconds * RATE)
+    // A música deste trecho, e não a do filme inteiro: numa virada ela cobriria a voz, e numa parte calma sumiria à toa.
+    const heard = (/** @type {number} */ a, /** @type {number} */ b) => loudness({ rate: RATE, channels: music.map(x => x.subarray(a, b)) })
+    let here = heard(at, end)
+    for (let i = at; i < end; i += RATE / 2) here = Math.max(here, heard(i, Math.min(end, i + RATE)) - PEAK)
+    const by = Number.isFinite(level) ? Math.min(0, loud + up - BELOW - (Number.isFinite(here) ? here : level)) : 0
+    falls.push({ at, end, by })
+    for (let i = Math.max(0, at - DOWN * RATE); i < Math.min(total, end + BACK * RATE); i++) fall[i] = Math.min(fall[i], by * Math.min(1, Math.max(0, i < at ? 1 - (at - i) / (DOWN * RATE) : i < end ? 1 : 1 - (i - end) / (BACK * RATE))))
+  }
+  falls.sort((a, b) => a.at - b.at)
+  for (const [k, b] of falls.entries()) {
+    const a = falls[k - 1]
+    if (a && b.at - a.end < CLOSE * RATE) {
+      const top = Math.max(HALF, a.by, b.by)
+      for (let i = a.end; i < Math.min(total, b.at); i++) fall[i] = Math.min(fall[i], a.by + (top - a.by) * Math.min(1, (i - a.end) / (BACK * RATE)), b.by + (top - b.by) * Math.min(1, (b.at - i) / (DOWN * RATE)))
+    }
+  }
+  const mix = said.map((x, c) => x.map((v, i) => v + (music[c][i] ?? 0) * amp(fall[i])))
   return { rate: RATE, channels: limit(mix, amp(-1)) }
 }
 

@@ -46,6 +46,15 @@ for (const id of ['mudo', 'pago']) {
     history.push({ kind: 'video', file: clip(id, i), prompt: 'x', seed: 1, steps: 8, cfg: 1, width: 480, height: 264, duration: 3, model: 'm', seconds: 1, at: 1, director: id, shot: i, ...(id === 'pago' && i ? { tool: 'cloud', cost: 0.4 } : {}) })
   }
 }
+// Um vídeo da pessoa, com som, no segundo plano do Cinema e do Anúncio, e um plano pago, também com som, no primeiro.
+for (const [id, studio] of [['meu', 'cinema'], ['anuncio', 'ad']]) {
+  const d = film(id)
+  writeFileSync(path.join(data, 'films', `${id}.json`), JSON.stringify({ ...d, plan: { ...d.plan, studio }, own: { [clip(id, 1)]: 3 }, song: { title: 't', audioName: 'trilha.mp3', start: 5, length: 30 } }))
+  for (const i of [0, 1]) {
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', path.join(engine, 'figure.mp4'), '-f', 'lavfi', '-i', 'sine=d=3', '-c:v', 'copy', '-c:a', 'aac', '-shortest', path.join(data, 'output', clip(id, i))])
+    history.push({ kind: 'video', file: clip(id, i), prompt: 'x', seed: 1, steps: 8, cfg: 1, width: 480, height: 264, duration: 3, model: 'm', seconds: 1, at: 1, director: id, shot: i, tool: i ? 'photo' : 'cloud' })
+  }
+}
 writeFileSync(historyFile, JSON.stringify(history))
 Object.assign(process.env, { FRAMES_HOME: home, FRAMES_ENGINE: 'frames', FRAMES_LANG: '', FRAMES_RAM_GB: process.env.FRAMES_RAM_GB || '32', FRAMES_TEST_LIBRARY: path.join(home, 'resultados') })
 
@@ -72,18 +81,18 @@ try {
   const js = (/** @type {string} */ code) => app.js(code)
   const waitFor = (/** @type {string} */ a, /** @type {string} */ b, /** @type {number} */ c) => app.waitFor(a, b, c)
   const click = (/** @type {string} */ sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) throw new Error('Sumiu: ' + ${JSON.stringify(sel)}); if (e.disabled) throw new Error('Desligado: ' + ${JSON.stringify(sel)}); e.click() })()`)
-  const desk = async (/** @type {string} */ id) => {
+  const desk = async (/** @type {string} */ id, sound = '.desk-sound') => {
     await click('[data-studio]')
     await sleep(500)
     await js(`document.querySelector('.studio-back')?.click()`)
     await waitFor('filme na lista', `[...document.querySelectorAll('.page button')].some(b => b.innerText.includes('Filme ${id}'))`, 20)
     await js(`[...document.querySelectorAll('.page button')].find(b => b.innerText.includes('Filme ${id}')).click()`)
     await waitFor('mesa', `!!document.querySelector('.desk-next')`, 15)
-    await panel()
+    await panel(sound)
   }
-  const panel = async () => {
+  const panel = async (sound = '.desk-sound') => {
     await click('.desk-total')
-    await waitFor('escolha do som', `!!document.querySelector('.desk-sound')`, 20)
+    await waitFor('escolha do som', `!!document.querySelector('${sound}')`, 20)
   }
   const way = async (/** @type {number} */ i) => {
     await panel()
@@ -170,9 +179,36 @@ try {
   const kept = await assemble()
   fail(kept.e.sound === undefined && !kept.heard.length && !kept.song, 'O som do plano pago foi trocado sem pedir.')
   await way(1)
-  fail(await js(`/planos pagos/.test(document.querySelector('.desk-sound .desk-missing')?.innerText ?? '')`), 'Falta avisar que o som do plano pago sai.')
+  fail(await js(`/planos pagos e os seus vídeos/.test(document.querySelector('.desk-sound .desk-missing')?.innerText ?? '')`), 'Falta avisar que o som do plano pago sai.')
   await app.shot('212-som-plano-pago')
   fail((await assemble()).e.sound === 'fast', 'O som escolhido não foi usado no filme com plano pago.')
+
+  // O vídeo da pessoa: a trilha dela é lida com a voz dele, e só a dele, e o filme leva os dois misturados.
+  for (const id of ['meu', 'anuncio']) {
+    await desk(id, '[data-grain]')
+    fail(await js(`[...document.querySelectorAll('.desk-panel *')].some(e => /baixinha por baixo das vozes/.test(e.title + e.innerText))`), `${id}: a tela não diz que a trilha toca baixa.`)
+    if (id === 'meu') await app.shot('216-trilha-e-minha-voz')
+    if (id === 'meu') {
+      await way(1)
+      fail(await js(`![...document.querySelectorAll('.desk-panel *')].some(e => /baixinha por baixo das vozes/.test(e.title + e.innerText))`), 'Com um som feito para o filme, a voz do vídeo sai, e a tela não pode dizer que a trilha toca por baixo dela.')
+      await way(2)
+    }
+    const mixed = await assemble()
+    const read = mixed.asks.filter(g => nodes(g).includes('PreviewAudio')).map(g => [g.song.inputs.audio, g.part.inputs.start_index])
+    fail(JSON.stringify(read) === JSON.stringify([['trilha.mp3', 5], [`${clip(id, 1)} [output]`, 0]]), `${id}: o que foi lido para a trilha: ${JSON.stringify(read)}`)
+    fail(/^frames_som_.*\.wav$/.test(mixed.song) && mixed.cut.start_index === 0 && mixed.e.sound === undefined, `${id}: a trilha do filme: ${mixed.song}`)
+    // Só barulho no vídeo: a pessoa manda a trilha por cima dele, e ela volta a ser a de sempre.
+    await js(`document.querySelectorAll('.desk-card')[1].click()`)
+    await click('[aria-controls="desk-crew"]')
+    await waitFor('baixar a música', `document.querySelector('[data-gives-way] input')?.checked === true`, 10)
+    await js(`document.querySelector('[data-gives-way]').scrollIntoView({ block: 'center' })`)
+    if (id === 'meu') await app.shot('217-baixar-a-musica')
+    await click('[data-gives-way] input')
+    await panel('[data-grain]')
+    fail(await js(`![...document.querySelectorAll('.desk-panel *')].some(e => /baixinha por baixo das vozes/.test(e.title + e.innerText))`), `${id}: com o vídeo coberto, a tela ainda diz que a trilha toca baixa.`)
+    const over = await assemble()
+    fail(over.song === 'trilha.mp3' && !over.asks.some(g => nodes(g).includes('PreviewAudio')), `${id}: com o vídeo coberto, a trilha foi ${over.song}`)
+  }
 
   // Os 8 idiomas, com o painel ao lado e na janela mínima.
   for (const lang of Object.keys(LANGS)) {

@@ -2,12 +2,25 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { clipDue, dropOwn, editKept, editShot, fitClips, moveShot, pickVersion, restyle, versionsOf, withOwn, withProduct, withSheet, withSong } from '../src/engine/director.mjs'
-import { MAX_OWN, ownParts, ownPrompt } from '../src/engine/own.mjs'
+import { isCovered, MAX_OWN, ownParts, ownPrompt, songGivesWay, withCovered } from '../src/engine/own.mjs'
 import { filmLength, trimOf } from '../src/engine/trim.mjs'
 
 const shot = (/** @type {any} */ s) => ({ seconds: 3, size: 'medium', camera: 'static', place: 'p1', cast: ['c1'], action: 'x', beat: '', after: 'cut', ...s })
 const film = (/** @type {any[]} */ ...shots) =>
   /** @type {any} */ ({ plan: { look: 'a', cast: [{ id: 'c1' }], places: [{ id: 'p1' }], shots: shots.map(shot) }, sheets: { c1: 'c.png', p1: 'p.png' }, frames: ['1.png', '2.png', '3.png'], odd: [null, 'torto', null], clips: ['1.mp4', '2.mp4', '3.mp4'], film: 'filme.mp4' })
+
+test('a chave de baixar a música aparece só onde o filme a usa, e segue o vídeo', () => {
+  const of = (/** @type {string | undefined} */ studio, /** @type {any} */ more = {}) => ({ plan: { studio }, song: {}, ...more })
+  for (const [doc, makes, want] of /** @type {[any, boolean, boolean][]} */ ([
+    [of('ad'), true, true], [of(undefined), true, true], [of('cinema', { cut: { sound: 'simple' } }), true, true],
+    [of('cinema', { cut: { sound: 'fast' } }), true, false], [of('cinema', { cut: { sound: 'fast' } }), false, true],
+    [of('anime'), true, false], [of('anime', { cut: { plain: true } }), true, true], [of('anime', { uncut: true }), true, true],
+    [of('drama'), true, false], [of('clip'), true, false], [{ plan: { studio: 'ad' }, song: null }, true, false],
+  ])) assert.equal(songGivesWay(doc, makes), want, JSON.stringify([doc, makes]))
+  const on = withCovered(film({}, {}, {}), '2.mp4', true)
+  assert.deepEqual([isCovered(on, '2.mp4'), isCovered(on, '1.mp4'), isCovered(on, null), on.film], [true, false, false, undefined])
+  assert.deepEqual([moveShot(on, 1, 0).covered, withCovered(withCovered(on, '2.mp4', true), '2.mp4', false).covered], [['2.mp4'], []])
+})
 
 test('o vídeo da pessoa vira o plano, cortado no tempo do roteiro, e o de antes fica guardado', () => {
   const doc = withOwn(film({}, {}, {}), 1, { frame: 'eu.png', clip: 'eu.mp4', seconds: 8 })

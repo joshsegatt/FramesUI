@@ -22,7 +22,7 @@ import { captionsOf, captionTimes, cutFilm, cutPrompt, cutsIn, editSeconds, hasM
 import { mp4Info } from './mp4.mjs'
 import { MUSIC_TEMPLATE, musicPrompt } from './music.mjs'
 import { simulatedCard } from './run.mjs'
-import { wavBytes } from './soundmix.mjs'
+import { listenPrompt, songUnder, twoChannels, wavBytes } from './soundmix.mjs'
 import { SPEAK_TEMPLATE, speakPrompt } from './speak.mjs'
 import { editTimeline, joinedTimeline } from './timeline.mjs'
 import { fitTrim, onWhole, trimFacts } from './trim.mjs'
@@ -361,7 +361,7 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
     const pcm = await filmSound({
       plan, edit, files, way, music, make: hear, seed: (edit.seed + take * 7919) >>> 0,
       // A música da pessoa pode ser MP3 ou outro: o motor abre, corta e devolve em FLAC.
-      song: song ? await hear({ song: { class_type: 'LoadAudio', inputs: { audio: song } }, part: { class_type: 'TrimAudioDuration', inputs: { audio: ['song', 0], start_index: songFrom, duration: seconds } }, out: { class_type: 'PreviewAudio', inputs: { audio: ['part', 0] } } }) : null,
+      song: song ? twoChannels(await hear(listenPrompt(song, songFrom, seconds)), seconds) : null,
       compose: async o => {
         const { prompt } = musicPrompt(readTemplate(MUSIC_TEMPLATE), await knownNodes(), o)
         for (const n of Object.values(prompt)) if (n.class_type === 'SaveAudioAdvanced') Object.assign(n, { class_type: 'PreviewAudio', inputs: { audio: n.inputs.audio } })
@@ -369,6 +369,30 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
       },
     })
     return { pcm, seconds: spent, runs }
+  }
+  /**
+   * A trilha com a voz dos vídeos da pessoa por cima (songUnder), ou null quando nenhum deles tem som. O que os modelos pagos mandaram de
+   * som continua dando lugar à trilha, e também o vídeo que a pessoa escolheu cobrir. @param {{ audio: string, start: number }} song @param {Entry[]} clips
+   * @param {{ file: string, audio: boolean, picture: number, trim: import('./trim.mjs').Trim | null }[]} facts @param {number[]} covered
+   * @param {CreateJob['run']} run
+   */
+  async function ownOver(song, clips, facts, covered, run) {
+    let seconds = 0
+    const own = facts.map((f, i) => ({ ...f, at: (seconds += f.picture) - f.picture, mine: f.audio && clips[i].tool === 'photo' && !covered.includes(i) })).filter(f => f.mine)
+    if (!own.length) return null
+    let [done, spent] = [0, 0]
+    const hear = async (/** @type {string} */ audio, /** @type {number} */ from, /** @type {number} */ length) => {
+      const got = await run(listenPrompt(audio, from, length), { kinds: ['audio'], part: [done++, own.length + 2] })
+      spent += got.seconds
+      if (!got.outputs[0]) throw new Error(tr('The engine finished without returning the sound.'))
+      return twoChannels(decodeFlac(got.outputs[0].bytes), length)
+    }
+    const music = await hear(song.audio, song.start, seconds)
+    /** @type {Parameters<typeof songUnder>[1]} */
+    const voices = []
+    // Desde o começo do vídeo, e o corte é feito aqui: o motor dá erro quando o som acaba antes do pedaço que ficou.
+    for (const f of own) voices.push({ pcm: await hear(`${f.file} [output]`, 0, (f.trim?.[0] ?? 0) + f.picture), from: f.trim?.[0] ?? 0, at: f.at, seconds: f.picture })
+    return { pcm: songUnder(music, voices, seconds), seconds: spent, runs: done }
   }
   /** O som pronto, na pasta de entrada do motor. Quem chama apaga. @param {import('./flac.mjs').Pcm} pcm */
   function trackFile(pcm) {
@@ -489,11 +513,11 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
     'frames:director-film',
     {
       name: 'director.film',
-      description: 'Make one video out of the shots of a film, in order, with an optional song as the soundtrack. trims: the part of a shot that stays, in seconds of its video. grain: a light film grain over the whole film (Cinema, Ad and Music video). cut: edit it (Anime and Short drama) or make its sound (Cinema); without it, the shots are joined as they are.',
+      description: 'Make one video out of the shots of a film, in order, with an optional song as the soundtrack. trims: the part of a shot that stays, in seconds of its video. covered: the personal videos that the song plays over, without their sound. grain: a light film grain over the whole film (Cinema, Ad and Music video). cut: edit it (Anime and Short drama) or make its sound (Cinema); without it, the shots are joined as they are.',
       risk: 'create',
       ui: true,
       args: ['...'],
-      input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), trims: list(obj({ shot: int(0, MAX_SHOTS - 1), from: num(0), to: num(0) }, ['shot', 'from', 'to']), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, grain: bool, cut: obj({ plan: anyObject, calm: bool, sound: oneOf(['best', 'fast', 'simple']), music: bool, take: int(0, 9999), captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes, words: list(bytes, 40) }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
+      input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), trims: list(obj({ shot: int(0, MAX_SHOTS - 1), from: num(0), to: num(0) }, ['shot', 'from', 'to']), MAX_SHOTS), covered: list(int(0, MAX_SHOTS - 1), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, grain: bool, cut: obj({ plan: anyObject, calm: bool, sound: oneOf(['best', 'fast', 'simple']), music: bool, take: int(0, 9999), captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes, words: list(bytes, 40) }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
     },
     async (input, { job: { run, signal } }) => {
       const clips = (Array.isArray(input?.clips) ? input.clips : []).map((/** @type {unknown} */ f) => filmEntry(f, 'video'))
@@ -532,8 +556,8 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
         const files = clips.map((/** @type {Entry} */ e) => e.file)
         const edit = onWhole(wholeEdit((await measureShots(files, run)).map((f, i) => trimFacts(f, trims[i])), seedOfShots(files)), trims)
         sound = await soundOf({ plan, edit, files, way, take: Number(input.cut.take) || 0, music: input.cut.music !== false, song: song?.audio, songFrom: song?.start ?? 0 }, run)
-        if (signal.aborted) throw new Error(tr('Generation canceled.'))
-      }
+      } else if (song && !song.voices && kind !== 'clip') sound = await ownOver(song, clips, facts, input.covered ?? [], run)
+      if (signal.aborted) throw new Error(tr('Generation canceled.'))
       const track = sound && trackFile(sound.pcm)
       const graph = joinPrompt(mixed ? fitClips(facts) : facts.map((/** @type {{ file: string, trim: import('./trim.mjs').Trim | null }} */ f) => (f.trim ? { file: f.file, trim: f.trim } : f.file)), sound && track ? { audio: track, start: 0, seconds: sound.pcm.channels[0].length / sound.pcm.rate, voices: false } : song)
       const tag = crypto.randomUUID().slice(0, 8)

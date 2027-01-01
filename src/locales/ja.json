@@ -2434,9 +2434,9 @@
   "The same idea in 8 steps: about 3 minutes for every 11 seconds of film, with less detail.": "同じ仕組みを8ステップで。作品11秒につき約3分、細部は少なめです。",
   "Short effects made by the app, with no model. Ready in seconds.": "モデルを使わず、アプリが作る短い効果音。数秒で完成します。",
   "Your computer can make real sound for this film, with models that are not on it yet ({0}).": "このパソコンなら作品に本物の音を付けられます。必要なモデルはまだ入っていません（{0}）。",
-  "No sound is made. Only a soundtrack you choose is heard, or the sound a paid shot already has.": "音は作りません。聞こえるのは、選んだサウンドトラックか、有料カットにもともと付いている音だけです。",
+  "No sound is made. Only a soundtrack you choose is heard, or the sound a paid shot or your own video already has.": "音は作りません。聞こえるのは、選んだサウンドトラックか、有料カットや自分の動画にもともと付いている音だけです。",
   "A model watches the film and makes its sound: wind, waves, engines and steps. About 7 minutes for every 11 seconds of film.": "モデルが作品を見て、風、波、エンジン、足音などの音を作ります。作品11秒につき約7分です。",
-  "This sound takes the place of the one the paid shots have.": "この音は、有料カットに付いている音と置き換わります。",
+  "This sound takes the place of the one the paid shots and your own videos have.": "この音は、有料カットと自分の動画に付いている音と置き換わります。",
   "Made for this film. A soundtrack you choose takes its place.": "この作品のために作られます。サウンドトラックを選ぶと、そちらに替わります。",
   "Made for this film, turning on the biggest blow. A soundtrack you choose takes its place.": "この作品のために作られ、最大の一撃で盛り上がります。サウンドトラックを選ぶと、そちらに替わります。",
   "Try another sound": "別の音を試す",
@@ -2588,5 +2588,7 @@
   "A paid video is still being requested. If you close now, it may be charged without reaching you.": "有料動画をまだ依頼中です。今閉じると、届かないまま課金されることがあります。",
   "Sending the request: keep FramesUI open until it is accepted.": "依頼を送信中です。受け付けられるまで FramesUI を開いたままにしてください。",
   "The photo of the product goes along too.": "商品の写真も一緒に送られます。",
-  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "受け付けられましたが、まだこのパソコンに保存できていません。FramesUI を開いたままにしてください。"
+  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "受け付けられましたが、まだこのパソコンに保存できていません。FramesUI を開いたままにしてください。",
+  "Lower the song for the sound of this video": "この動画の音に合わせて曲を小さくする",
+  "When off, the song plays over this shot and the sound of the video stays out. Good when it only has wind or street noise. A video with almost no sound never lowers the song.": "オフにすると、このショットでは曲がそのまま流れ、動画の音は入りません。風や街の騒音だけの動画に向いています。音がほとんどない動画では、曲は小さくなりません。"
 }

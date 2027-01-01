@@ -2483,9 +2483,9 @@
   "The same idea in 8 steps: about 3 minutes for every 11 seconds of film, with less detail.": "A mesma ideia em 8 passos: cerca de 3 minutos para cada 11 segundos de filme, com menos detalhe.",
   "Short effects made by the app, with no model. Ready in seconds.": "Efeitos curtos feitos pelo app, sem modelo. Fica pronto em segundos.",
   "Your computer can make real sound for this film, with models that are not on it yet ({0}).": "Seu computador pode fazer som de verdade para este filme, com modelos que ainda não estão nele ({0}).",
-  "No sound is made. Only a soundtrack you choose is heard, or the sound a paid shot already has.": "Nenhum som é criado. Só se ouve a trilha que você escolher, ou o som que um plano pago já tem.",
+  "No sound is made. Only a soundtrack you choose is heard, or the sound a paid shot or your own video already has.": "Nenhum som é criado. Só se ouve a trilha que você escolher, ou o som que um plano pago ou um vídeo seu já tem.",
   "A model watches the film and makes its sound: wind, waves, engines and steps. About 7 minutes for every 11 seconds of film.": "Um modelo assiste ao filme e cria o som dele: vento, ondas, motores e passos. Cerca de 7 minutos para cada 11 segundos de filme.",
-  "This sound takes the place of the one the paid shots have.": "Este som entra no lugar do que os planos pagos têm.",
+  "This sound takes the place of the one the paid shots and your own videos have.": "Este som entra no lugar do que os planos pagos e os seus vídeos têm.",
   "Made for this film. A soundtrack you choose takes its place.": "Feita para este filme. Uma trilha que você escolher entra no lugar dela.",
   "Made for this film, turning on the biggest blow. A soundtrack you choose takes its place.": "Feita para este filme, com a virada no golpe maior. Uma trilha que você escolher entra no lugar dela.",
   "Try another sound": "Tentar outro som",
@@ -2641,5 +2641,7 @@
   "A paid video is still being requested. If you close now, it may be charged without reaching you.": "Um vídeo pago ainda está sendo pedido. Se fechar agora, ele pode ser cobrado sem chegar até você.",
   "Sending the request: keep FramesUI open until it is accepted.": "Enviando o pedido: deixe o FramesUI aberto até ele ser aceito.",
   "The photo of the product goes along too.": "A foto do produto vai junto.",
-  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "Aceito, mas ainda não foi possível gravar neste computador: deixe o FramesUI aberto."
+  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "Aceito, mas ainda não foi possível gravar neste computador: deixe o FramesUI aberto.",
+  "Lower the song for the sound of this video": "Baixar a música para o som deste vídeo",
+  "When off, the song plays over this shot and the sound of the video stays out. Good when it only has wind or street noise. A video with almost no sound never lowers the song.": "Desligado, a música toca por cima deste plano e o som do vídeo fica de fora. Bom quando só há vento ou barulho de rua. Um vídeo quase sem som nunca baixa a música."
 }

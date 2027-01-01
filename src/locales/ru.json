@@ -2581,9 +2581,9 @@
   "The same idea in 8 steps: about 3 minutes for every 11 seconds of film, with less detail.": "То же самое за 8 шагов: около 3 минут на каждые 11 секунд фильма, но с меньшей детализацией.",
   "Short effects made by the app, with no model. Ready in seconds.": "Короткие эффекты, созданные приложением без модели. Готово за секунды.",
   "Your computer can make real sound for this film, with models that are not on it yet ({0}).": "Ваш компьютер может создать настоящий звук для этого фильма с помощью моделей, которых на нём ещё нет ({0}).",
-  "No sound is made. Only a soundtrack you choose is heard, or the sound a paid shot already has.": "Звук не создаётся. Слышны только выбранный саундтрек или звук, который уже есть у платного кадра.",
+  "No sound is made. Only a soundtrack you choose is heard, or the sound a paid shot or your own video already has.": "Звук не создаётся. Слышны только выбранный саундтрек или звук, который уже есть у платного кадра или вашего видео.",
   "A model watches the film and makes its sound: wind, waves, engines and steps. About 7 minutes for every 11 seconds of film.": "Модель смотрит фильм и создаёт его звук: ветер, волны, моторы и шаги. Около 7 минут на каждые 11 секунд фильма.",
-  "This sound takes the place of the one the paid shots have.": "Этот звук заменит звук платных кадров.",
+  "This sound takes the place of the one the paid shots and your own videos have.": "Этот звук заменит звук платных кадров и ваших видео.",
   "Made for this film. A soundtrack you choose takes its place.": "Написана для этого фильма. Выбранный вами саундтрек займёт её место.",
   "Made for this film, turning on the biggest blow. A soundtrack you choose takes its place.": "Написана для этого фильма, с переломом на самом сильном ударе. Выбранный вами саундтрек заменит её.",
   "Try another sound": "Попробовать другой звук",
@@ -2747,5 +2747,7 @@
   "A paid video is still being requested. If you close now, it may be charged without reaching you.": "Платное видео ещё запрашивается. Если закрыть сейчас, его могут оплатить, а вы его не получите.",
   "Sending the request: keep FramesUI open until it is accepted.": "Запрос отправляется: не закрывайте FramesUI, пока его не примут.",
   "The photo of the product goes along too.": "Фото товара тоже отправляется.",
-  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "Запрос принят, но ещё не сохранён на этом компьютере: не закрывайте FramesUI."
+  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "Запрос принят, но ещё не сохранён на этом компьютере: не закрывайте FramesUI.",
+  "Lower the song for the sound of this video": "Приглушать музыку ради звука этого видео",
+  "When off, the song plays over this shot and the sound of the video stays out. Good when it only has wind or street noise. A video with almost no sound never lowers the song.": "Если выключить, музыка играет поверх этого плана, а звук видео не попадает в фильм. Подходит, когда слышны только ветер или шум улицы. Видео почти без звука музыку не приглушает."
 }

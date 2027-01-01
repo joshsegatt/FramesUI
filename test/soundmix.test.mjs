@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { decodeFlac } from '../src/engine/flac.mjs'
-import { attackOf, declip, dropAt, envelope, lift, loudness, mixdown, peakOf, RATE, steadyFrom, stereo, wavBytes } from '../src/engine/soundmix.mjs'
+import { attackOf, declip, dropAt, envelope, lift, loudness, mixdown, peakOf, RATE, songUnder, steadyFrom, stereo, twoChannels, wavBytes } from '../src/engine/soundmix.mjs'
 import { wave } from './sound-wave.mjs'
 
 const file = (/** @type {string} */ n) => readFileSync(new URL(`./fixtures/sound/${n}.flac`, import.meta.url))
@@ -121,6 +121,90 @@ test('o respiro: um som que cresce até o golpe desce o que falta, o que já é 
   assert.deepEqual(mix(quiet, [breath]), mix(quiet, []))
   // Golpe no primeiro instante, no fim e no silêncio: nada quebra.
   for (const at of [0, 0.05, 5.99, 9]) assert.ok(mix(loud, [{ at, under: 20, ramp: 0.35 }]).every(Number.isFinite))
+})
+
+test('a trilha desce para baixo da voz do vídeo da pessoa e volta; o vídeo mudo não mexe nela', () => {
+  const song = pcm(12, tone(300, 0.3))
+  const voice = pcm(3, tone(1000, 0.2))
+  /** Quanto há de cada tom num trecho. @param {any} p @param {number} hz @param {number} a @param {number} b */
+  const part = (p, hz, a, b) => {
+    let [x, y] = [0, 0]
+    for (let i = Math.round(a * RATE); i < Math.round(b * RATE); i++) [x, y] = [x + p.channels[0][i] * Math.sin((2 * Math.PI * hz * i) / RATE), y + p.channels[0][i] * Math.cos((2 * Math.PI * hz * i) / RATE)]
+    return (2 * Math.hypot(x, y)) / ((b - a) * RATE)
+  }
+  const mix = songUnder(song, [{ pcm: voice, at: 4, seconds: 3 }], 12)
+  assert.equal(mix.channels[0].length, 12 * RATE)
+  for (const [a, b] of [[0, 3], [8, 12]]) assert.ok(Math.abs(part(mix, 300, a, b) - 0.3) < 0.002, 'longe da voz, a música é a de antes')
+  assert.ok(Math.abs(part(mix, 1000, 4.5, 6.5) - 0.2) < 0.003, 'a voz que se ouve bem fica como foi gravada')
+  const under = dB(part(mix, 1000, 4.5, 6.5) / part(mix, 300, 4.5, 6.5))
+  assert.ok(under > 14 && under < 18, `a música ficou ${under} dB abaixo da voz`)
+  // Desce antes da fala e volta aos poucos, sem degrau.
+  const gain = Array.from({ length: 60 }, (_, i) => part(mix, 300, 3.5 + i * 0.1, 3.6 + i * 0.1))
+  assert.ok(gain[4] < 0.1 && gain[36] > 0.03 && gain[36] < 0.2)
+  // A voz gravada baixo sobe, até 8 dB, e a música continua 16 abaixo dela.
+  const low = songUnder(song, [{ pcm: pcm(3, tone(1000, 0.02)), at: 4, seconds: 3 }], 12)
+  assert.ok(Math.abs(dB(part(low, 1000, 4.5, 6.5) / 0.02) - 8) < 0.2)
+  assert.ok(dB(part(low, 1000, 4.5, 6.5) / part(low, 300, 4.5, 6.5)) > 14)
+  // Um pedaço do vídeo: só a voz dele, e nada quando o som acaba antes.
+  const late = pcm(6, t => tone(t < 3 ? 2000 : 1000, 0.2)(t))
+  const piece = songUnder(song, [{ pcm: late, from: 3, at: 4, seconds: 3 }], 12)
+  assert.ok(Math.abs(part(piece, 1000, 4.5, 6.5) - 0.2) < 0.003 && part(piece, 2000, 4.5, 6.5) < 0.002)
+  assert.deepEqual(songUnder(song, [{ pcm: voice, from: 5, at: 4, seconds: 3 }], 12), songUnder(song, [], 12))
+  // Mudo, mais curto que o plano, música curta e vídeo maior que o filme.
+  assert.deepEqual(songUnder(song, [{ pcm: pcm(3, () => 0), at: 4, seconds: 3 }], 12), songUnder(song, [], 12))
+  const odd = songUnder(pcm(2, tone(300, 0.3), 44100), [{ pcm: { rate: 44100, channels: [new Float32Array(44100).fill(0.9)] }, at: 1, seconds: 3 }, { pcm: voice, at: 5, seconds: 9 }], 6)
+  assert.ok(odd.channels[0].length === 6 * RATE && odd.channels[0].every(Number.isFinite) && peakOf(odd) <= 0.9)
+  assert.ok(Math.abs(part(odd, 1000, 5.1, 5.9) - 0.2) < 0.003)
+})
+
+test('a trilha e os vídeos da pessoa: sala quieta, virada da música, dois vídeos perto e música curta', () => {
+  const song = pcm(16, tone(300, 0.3))
+  const clean = songUnder(song, [], 16)
+  const noise = (/** @type {number} */ level) => pcm(4, t => (((Math.sin(t * 12.9898e3) * 43758.5453) % 1) * 2) * level)
+  // O chiado do microfone numa sala quieta não é fala: a música segue, e ele não sobe.
+  assert.ok(loudness(noise(0.001)) < -50 && loudness(noise(0.001)) > -70)
+  assert.deepEqual(songUnder(song, [{ pcm: noise(0.001), at: 4, seconds: 4 }], 16), clean)
+  const voice = pcm(4, tone(1000, 0.1))
+  const level = (/** @type {any} */ p, /** @type {number} */ a, /** @type {number} */ b) => loudness({ rate: RATE, channels: p.channels.map((/** @type {Float32Array} */ x) => x.subarray(a * RATE, b * RATE)) })
+  /** Só a música da mistura: a voz é tirada, que aqui não sobe. @param {any} p @param {number[]} starts */
+  const left = (p, ...starts) => ({ rate: RATE, channels: p.channels.map((/** @type {Float32Array} */ x) => x.map((v, i) => v - starts.reduce((n, at) => n + (i >= at * RATE && i < (at + 4) * RATE ? voice.channels[0][i - at * RATE] * Math.min(1, (i - at * RATE) / 200, ((at + 4) * RATE - i) / 200) : 0), 0))) })
+  // A música cresce só durante a fala: continua 16 dB abaixo dela.
+  const grows = pcm(16, t => tone(300, t > 4 && t < 8 ? 0.3 : 0.05)(t))
+  const under = left(songUnder(grows, [{ pcm: voice, at: 4, seconds: 4 }], 16), 4)
+  assert.ok(Math.abs(loudness(voice) - level(under, 5, 7) - 16) < 1, `${loudness(voice) - level(under, 5, 7)} dB`)
+  // Alta só no último segundo da fala: a média do trecho não veria.
+  const late = pcm(16, t => tone(300, t > 7 && t < 8 ? 0.3 : 0.03)(t))
+  assert.ok(loudness(voice) - level(left(songUnder(late, [{ pcm: voice, at: 4, seconds: 4 }], 16), 4), 7, 8) > 12)
+  // Um segundo entre dois vídeos: ela sobe só em parte, para descer logo; com três, sobe inteira.
+  const soft = pcm(16, tone(300, 0.1))
+  const near = envelope(left(songUnder(soft, [{ pcm: voice, at: 2, seconds: 4 }, { pcm: voice, at: 7, seconds: 4 }], 16), 2, 7), 0.05)
+  const far = envelope(left(songUnder(soft, [{ pcm: voice, at: 2, seconds: 4 }, { pcm: voice, at: 9, seconds: 4 }], 16), 2, 9), 0.05)
+  assert.ok(Math.max(...near.slice(122, 138)) < far[150] * 0.35 && near[131] > near[80] * 1.3 && far[150] > far[80] * 3)
+  // A que acaba antes do filme some aos poucos.
+  const short = envelope(songUnder(pcm(6, tone(300, 0.3)), [{ pcm: voice, at: 8, seconds: 4 }], 16), 0.05)
+  assert.ok(short[119] < short[60] * 0.1 && Math.abs(short[100] - short[60]) < short[60] * 0.05)
+})
+
+test('o som 5.1, que o motor grava intercalado em dois canais, volta ao tempo e ao tom certos', () => {
+  const [n, seconds] = [6, 2]
+  /** Cada canal com o seu tom; a voz no do meio. @type {number[]} */
+  const hz = [300, 500, 440, 60, 700, 900]
+  const mixed = Float32Array.from({ length: n * seconds * RATE }, (_, k) => tone(hz[k % n], 0.2)(Math.floor(k / n) / RATE))
+  const saved = { rate: RATE, channels: [0, 1].map(c => mixed.filter((_, k) => k % 2 === c)) }
+  const back = twoChannels(saved, seconds)
+  for (const x of back.channels) assert.ok(Math.abs(x.length - seconds * RATE) < 9)
+  for (let i = 0; i < seconds * RATE - 9; i += 777) for (const c of [0, 1]) assert.ok(Math.abs(back.channels[c][i] - (tone(hz[c], 0.2)(i / RATE) + tone(440, 0.2)(i / RATE) * Math.SQRT1_2)) < 1e-4)
+  // Mono e estéreo ficam como são, sem o silêncio que completou a música curta: o fim suave cai onde ela acaba.
+  const one = { rate: 44100, channels: [Float32Array.from({ length: 88200 }, (_, i) => (i < 44100 ? 0.3 : 0))] }
+  assert.deepEqual(twoChannels(one, 2), { rate: 44100, channels: [one.channels[0].subarray(0, 44100)] })
+  const short = pcm(6, t => (t < 3 ? tone(300, 0.2)(t) : 0))
+  const end = envelope(mixdown([{ pcm: twoChannels(short, 6), at: 0, seconds: 6, gain: 0, out: 0.6 }], 6), 0.05)
+  assert.ok(end[59] < end[20] * 0.1, 'a música curta some aos poucos')
+  // Só silêncio: nada a misturar, e nada quebra.
+  const none = twoChannels(pcm(2, () => 0), 2)
+  assert.equal(none.channels[0].length, 0)
+  assert.deepEqual(songUnder(none, [], 2).channels[0], new Float32Array(2 * RATE))
+  assert.equal(steadyFrom(none, 2), null)
 })
 
 test('WAV: cabeçalho e amostras', () => {

@@ -192,7 +192,7 @@ const SOUND_WAYS: Record<'anime' | 'cinema', [FilmSoundWay, string, string][]> =
   cinema: [
     ['best', msg('Detailed'), msg('A model watches the film and makes its sound: wind, waves, engines and steps. About 7 minutes for every 11 seconds of film.')],
     FAST,
-    ['simple', msg('None'), msg('No sound is made. Only a soundtrack you choose is heard, or the sound a paid shot already has.')],
+    ['simple', msg('None'), msg('No sound is made. Only a soundtrack you choose is heard, or the sound a paid shot or your own video already has.')],
   ],
 }
 /**
@@ -216,7 +216,7 @@ export function SoundPick({ studio, heard, value, onPick, disabled, song, made, 
         ))}
       </div>
       <small>{tr(ways[at][2])}</small>
-      {heard && way !== 'simple' && <small className="desk-missing">{tr('This sound takes the place of the one the paid shots have.')}</small>}
+      {heard && way !== 'simple' && <small className="desk-missing">{tr('This sound takes the place of the one the paid shots and your own videos have.')}</small>}
       {!ready && (
         <p className="studio-klein" data-needs={info.template}>
           {tr('Your computer can make real sound for this film, with models that are not on it yet ({0}).', `${num(Math.round(info.size / 1e8) / 10)} GB`)}
