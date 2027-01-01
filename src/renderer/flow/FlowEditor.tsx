@@ -1258,15 +1258,21 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     // Num ponto novo do subgrafo, as portas é que mudaram, e a de antes fica.
     if (!isNew(c.source, c.sourceHandle) && !isNew(c.target, c.targetHandle)) setEdges(list => list.filter(e => e.id !== old.id))
   }
+  /** O vazio é o fundo e o que está num grupo, não um nó: a biblioteca desenha os nós dentro do fundo. */
+  const onVoid = (e: globalThis.MouseEvent | TouchEvent) => {
+    // No toque, o alvo do evento é onde o dedo começou.
+    const at = 'changedTouches' in e ? document.elementFromPoint(e.changedTouches[0].clientX, e.changedTouches[0].clientY) : (e.target as Element | null)
+    return !!at?.closest?.('.react-flow__pane') && !at.closest('.react-flow__node-frames')
+  }
   const onReconnectEnd = (e: globalThis.MouseEvent | TouchEvent, old: Edge, _: unknown, end: FinalConnectionState) => {
     // Perto de um ponto, a ponta gruda nele mesmo com o mouse no fundo.
-    if (end.toHandle || !(e.target as Element | null)?.closest?.('.react-flow__pane')) return
+    if (end.toHandle || !onVoid(e)) return
     commit()
     setEdges(list => list.filter(c => c.id !== old.id))
   }
   // Soltou a ligação no fundo: a busca abre ali, e o nó escolhido já entra ligado.
   const onConnectEnd: OnConnectEnd = (e, end) => {
-    if (end.toHandle || !end.fromNode || !end.fromHandle?.id || isNew(end.fromNode.id, end.fromHandle.id) || !(e.target as Element | null)?.closest?.('.react-flow__pane')) return
+    if (end.toHandle || !end.fromNode || !end.fromHandle?.id || isNew(end.fromNode.id, end.fromHandle.id) || !onVoid(e)) return
     const { clientX: x, clientY: y } = 'changedTouches' in e ? e.changedTouches[0] : e
     const [node, handle, out] = [end.fromNode.id, end.fromHandle.id, end.fromHandle.type === 'source']
     const src = nodes.find(n => n.id === node)

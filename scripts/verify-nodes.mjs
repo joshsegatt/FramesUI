@@ -144,9 +144,21 @@ try {
   }
   await drag([end[0] + 14, end[1] + 13])
   fail((await wires()) === all0, 'O fio solto perto do ponto dele sumiu.')
+  // Em cima de um nó, longe dos pontos, o fio volta e a busca não abre: só o fundo é o vazio.
+  const body = await js(`(() => { const a = document.elementFromPoint(${end[0]}, ${end[1]}); for (const t of document.querySelectorAll('.react-flow__node-frames .fnode-head, .react-flow__node-frames header')) { const r = t.getBoundingClientRect(); const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]; if (Math.hypot(x - ${end[0]}, y - ${end[1]}) > 60 && document.elementFromPoint(x, y)?.closest('.react-flow__node') === t.closest('.react-flow__node')) return [x, y] } })()`)
+  fail(body, 'Nenhum nó à vista para soltar o fio em cima.')
+  await drag(body)
+  fail((await wires()) === all0, 'O fio solto em cima de um nó sumiu.')
+  fail(!(await js(`!!document.querySelector('.palette')`)), 'O fio solto em cima de um nó abriu a busca.')
   await drag(free)
   fail((await wires()) === all0 - 1, `Fios: ${all0} antes, ${await wires()} depois de soltar um.`)
   await app.shot('nos-fio')
+  if (await js(`!!document.querySelector('.palette')`)) await key('Escape', 'Escape', 27)
+  // Com o dedo, puxar um fio de um ponto e soltar no vazio abre a busca, como com o mouse.
+  const from = await js(`(() => { for (const h of document.querySelectorAll('.react-flow__node-frames .react-flow__handle.source')) { const r = h.getBoundingClientRect(); const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]; if (document.elementFromPoint(x, y) === h) return [x, y] } })()`)
+  fail(from, 'Nenhum ponto de saída à vista.')
+  for (const [type, at] of /** @type {[string, number[] | null][]} */ ([['touchStart', from], ['touchMove', [from[0] + 30, from[1] + 30]], ['touchMove', free], ['touchEnd', null]])) await app.cdp('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] })
+  await waitFor('a busca, com o dedo', `!!document.querySelector('.palette')`, 5)
   if (await js(`!!document.querySelector('.palette')`)) await key('Escape', 'Escape', 27)
 
   // ---- Seed de um em um, três execuções, e a prévia no nó que gera
