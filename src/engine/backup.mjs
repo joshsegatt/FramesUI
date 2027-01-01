@@ -15,7 +15,7 @@ export const BACKUP_FORMAT = 'framesui-backup'
 const MANIFEST = 'framesui-backup.json'
 const FILES = ['frames-history.json', 'frames-agent.json', 'frames-settings.json', 'carousel-brand.json', 'elements.json']
 const DOCS = /** @type {const} */ (['carousels', 'films'])
-const MEDIA = /\.(png|jpe?g|webp|gif|mp4|webm|mov|mp3|wav|flac|ogg|m4a)$/i
+const MEDIA = /\.(png|jpe?g|webp|avif|gif|mp4|webm|mov|mp3|wav|flac|ogg|opus|m4a)$/i
 /** Ajustes que valem em outro PC. Ficam de fora os da máquina (placa, memória, pasta) e as permissões (MCP, Wikipédia). */
 const PORTABLE = /** @type {const} */ (['lang', 'translate', 'enhance', 'best', 'textModel', 'promptModel', 'autoSave', 'byMonth'])
 
@@ -105,11 +105,13 @@ export function readBackup(from) {
   }
 }
 
-/** Troca nomes de arquivo num documento inteiro: o nome sozinho ou no fim de um endereço frames://. @param {any} v @param {Map<string, string>} names @returns {any} */
+/** Troca nomes de arquivo num documento inteiro: o nome sozinho, também como chave (os cortes e as marcas de um filme), com a pasta que o motor lê ("a.png [output]") ou no fim de um endereço frames://. @param {any} v @param {Map<string, string>} names @returns {any} */
 export function renameIn(v, names) {
   if (!names.size) return v
   if (typeof v === 'string') {
     if (names.has(v)) return names.get(v)
+    const folder = /^(.+)( \[(?:output|input)\])$/.exec(v)
+    if (folder) return (names.get(folder[1]) ?? folder[1]) + folder[2]
     const url = /^(frames:\/\/(?:output|input)\/)([^/?#]+)$/.exec(v)
     if (!url) return v
     try {
@@ -120,7 +122,7 @@ export function renameIn(v, names) {
     }
   }
   if (Array.isArray(v)) return v.map(x => renameIn(x, names))
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, renameIn(x, names)]))
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [names.get(k) ?? k, renameIn(x, names)]))
   return v
 }
 

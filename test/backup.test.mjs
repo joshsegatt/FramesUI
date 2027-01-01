@@ -226,3 +226,11 @@ test('backup de outra pessoa: endereço de rede ou de dispositivo na cópia não
   await restoreBackup({ data: b, from: to, ...limits })
   assert.equal(json(path.join(b, 'frames-history.json'))[0].saved, undefined)
 })
+
+test('filme restaurado onde os nomes já existem: o corte, as marcas e o vídeo da pessoa vão junto com o nome novo', () => {
+  const names = new Map([['Frames_00002_.mp4', 'Frames_00002__b1.mp4']])
+  const film = { clips: ['Frames_00002_.mp4'], trims: { 'Frames_00002_.mp4': [1, 3] }, marks: { 'Frames_00002_.mp4': 'no' }, own: { 'Frames_00002_.mp4': 5, 'eu.png': 0 } }
+  assert.deepEqual(renameIn(film, names), { clips: ['Frames_00002__b1.mp4'], trims: { 'Frames_00002__b1.mp4': [1, 3] }, marks: { 'Frames_00002__b1.mp4': 'no' }, own: { 'Frames_00002__b1.mp4': 5, 'eu.png': 0 } })
+  // O pedido ao motor diz a pasta depois do nome (Ver nós).
+  assert.deepEqual(renameIn({ 1: { inputs: { file: 'Frames_00002_.mp4 [output]', image: 'x.png [input]' } } }, names), { 1: { inputs: { file: 'Frames_00002__b1.mp4 [output]', image: 'x.png [input]' } } })
+})

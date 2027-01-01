@@ -73,6 +73,13 @@ export function backdropPrompt({ kind, cut, blurred, color = '#ffffff', text = '
   }
 }
 
+/** A foto pequena, já de pé, para o fillBlur. @param {string} image na pasta de entrada @param {{ width: number, height: number }} size @returns {Prompt} */
+export const smallPrompt = (image, { width, height }) => ({
+  in: { class_type: 'LoadImage', inputs: { image } },
+  small: { class_type: 'ImageScale', inputs: { image: ['in', 0], upscale_method: 'area', width, height, crop: 'disabled' } },
+  show: { class_type: 'PreviewImage', inputs: { images: ['small', 0] } },
+})
+
 /** Quanto desfoca: o raio, em fração do lado maior da imagem pequena (como uma lente bem aberta). */
 export const BLUR = 0.035
 
