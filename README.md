@@ -10,17 +10,19 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/joshsegatt/FramesUI/releases/latest/download/FramesUI-Setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20and%2011-ff6a1a?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/joshsegatt/FramesUI/releases/latest/download/FramesUI-Setup.exe"><img alt="Download for Windows" src="brand/readme/download-windows.svg" height="48"></a>
+  <a href="https://github.com/joshsegatt/FramesUI/releases/latest/download/FramesUI.AppImage"><img alt="Download for Linux (beta)" src="brand/readme/download-linux.svg" height="48"></a>
 </p>
 
 <p align="center">
-  <img alt="Beta" src="https://img.shields.io/badge/status-beta-1f1f24?style=flat-square">
-  <img alt="NVIDIA and AMD cards" src="https://img.shields.io/badge/cards-NVIDIA%20%C2%B7%20AMD-1f1f24?style=flat-square">
-  <img alt="GPL-3.0 license" src="https://img.shields.io/badge/license-GPL--3.0-1f1f24?style=flat-square">
+  <a href="https://github.com/joshsegatt/FramesUI/releases/latest"><img alt="Latest beta version" src="https://img.shields.io/github/v/release/joshsegatt/FramesUI?style=flat-square&label=beta&labelColor=26262b&color=26262b"></a>
+  <img alt="Windows 10 and 11 · Linux" src="https://img.shields.io/badge/Windows%2010%20and%2011%20%C2%B7%20Linux-26262b?style=flat-square">
+  <img alt="NVIDIA and AMD cards" src="https://img.shields.io/badge/NVIDIA%20%C2%B7%20AMD-26262b?style=flat-square">
+  <a href="LICENSE"><img alt="GPL-3.0 license" src="https://img.shields.io/badge/GPL--3.0-26262b?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <b>English</b> · <a href="README.pt-BR.md">Português (Brasil)</a>
+  <a href="https://framesui.org/">Website</a> · <a href="https://joshsegatt.github.io/FramesUI/">Documentation</a> · <b>English</b> · <a href="README.pt-BR.md">Português (Brasil)</a>
 </p>
 
 <p align="center">
