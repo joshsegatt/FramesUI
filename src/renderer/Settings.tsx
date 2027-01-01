@@ -91,7 +91,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
     { id: 'folder', tab: 'general', text: [sections.library, tr('Results folder'), library?.folder ?? '', tr('Images, videos and GIFs go in separate folders, with the date and the start of what you asked in the name.')] },
     { id: 'auto-save', tab: 'general', text: [sections.library, tr('Save every result automatically'), tr('Every image, video and GIF you make goes to this folder.'), tr('Only what you save with the Save button goes to this folder. Everything stays in the History either way.')] },
     { id: 'by-month', tab: 'general', text: [sections.library, tr('One folder per month'), tr('Inside Images, Videos and GIFs, a folder for each month.')] },
-    { id: 'flow-in-copies', tab: 'general', text: [sections.library, tr('Keep the prompt and the nodes inside the copies'), tr('Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.')] },
+    { id: 'flow-in-copies', tab: 'general', text: [sections.library, tr('Keep the prompt and the nodes inside the copies'), tr('Off: copies saved from now on have no prompt or nodes inside; only the file name starts with the first words of the prompt. Older copies may still have them, and the file in the History keeps them.')] },
     ...(library && library.unsaved > 0 ? [{ id: 'save-all', tab: 'general' as Tab, text: [sections.library, tr('Results from before'), tr('{0} in the History are not in this folder yet.', num(library.unsaved))] }] : []),
     ...(account?.ready ? [{ id: 'account', tab: 'general' as Tab, text: [tr('Account'), tr('Sign in to FramesUI'), account.email ?? ''] }] : []),
     ...[...BACKUP_ROWS, ...UPDATE_ROWS].map(r => ({ id: r.id, tab: 'general' as Tab, text: r.text() })),
@@ -275,7 +275,7 @@ export function Settings({ boot, langSetting, changeLang, translate, setTranslat
                 <Toggle
                   hidden={!show('flow-in-copies')}
                   label={tr('Keep the prompt and the nodes inside the copies')}
-                  desc={library.flow ? tr('On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, videos take no extra space.') : tr('Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.')}
+                  desc={library.flow ? tr('On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, videos take no extra space.') : tr('Off: copies saved from now on have no prompt or nodes inside; only the file name starts with the first words of the prompt. Older copies may still have them, and the file in the History keeps them.')}
                   checked={library.flow}
                   onChange={on => void setLib({ flow: on })}
                 />

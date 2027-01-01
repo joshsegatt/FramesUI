@@ -2542,7 +2542,7 @@
   "This workflow has a node of a paid service, which would send your text and images to that company. Nothing was sent. Remove the node to run it, or use Paid models.": "このワークフローには有料サービスのノードがあり、実行するとあなたの文章と画像がその会社に送られます。何も送信していません。実行するにはノードを削除するか、有料モデルを使ってください。",
   "Node of a paid service.": "有料サービスのノードです。",
   "Keep the prompt and the nodes inside the copies": "コピーの中にプロンプトとノードを残す",
-  "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "オフ: 書いた内容を含まないコピーを誰にでも送れます。履歴のファイルには残ります。",
+  "Off: copies saved from now on have no prompt or nodes inside; only the file name starts with the first words of the prompt. Older copies may still have them, and the file in the History keeps them.": "オフ: これから保存するコピーの中には、プロンプトもノードも入りません。ファイル名だけはプロンプトの最初の言葉で始まります。以前のコピーには残っていることがあり、履歴のファイルには残ります。",
   "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, videos take no extra space.": "オン: コピーを受け取った人はプロンプトを読み、ノードを開けます。FramesUI と同じディスクなら、動画の容量は増えません。",
   "An agent wants to use a photo or a video of a person": "エージェントが人物の写真または動画を使おうとしています",
   "Allow it only if everyone in it agreed. The agent cannot answer this for them.": "写っている全員が同意している場合だけ許可してください。エージェントが代わりに答えることはできません。",

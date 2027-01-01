@@ -2689,7 +2689,7 @@
   "This workflow has a node of a paid service, which would send your text and images to that company. Nothing was sent. Remove the node to run it, or use Paid models.": "В этом процессе есть узел платного сервиса, который отправил бы ваш текст и изображения этой компании. Ничего не отправлено. Удалите узел, чтобы запустить, или используйте раздел «Платные модели».",
   "Node of a paid service.": "Узел платного сервиса.",
   "Keep the prompt and the nodes inside the copies": "Сохранять запрос и узлы внутри копий",
-  "Off: a copy can be sent to anyone without what you wrote. The file in the History keeps it.": "Выключено: копию можно отправить кому угодно без того, что вы написали. Файл в Истории это сохраняет.",
+  "Off: copies saved from now on have no prompt or nodes inside; only the file name starts with the first words of the prompt. Older copies may still have them, and the file in the History keeps them.": "Выключено: в копиях, сохранённых с этого момента, нет ни запроса, ни узлов; только имя файла начинается с первых слов запроса. В более ранних они могут остаться, и файл в Истории их сохраняет.",
   "On: whoever gets a copy can read your prompt and open its nodes. On the same disk as FramesUI, videos take no extra space.": "Включено: получатель копии сможет прочитать ваш запрос и открыть узлы. На том же диске, что и FramesUI, видео не занимают лишнего места.",
   "An agent wants to use a photo or a video of a person": "Агент хочет использовать фото или видео человека",
   "Allow it only if everyone in it agreed. The agent cannot answer this for them.": "Разрешайте, только если все, кто там есть, согласились. Агент не может ответить за них.",

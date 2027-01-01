@@ -6,14 +6,14 @@ import { isSigned } from './origin.mjs'
 
 const latin = (/** @type {Buffer} */ b, /** @type {number} */ from, /** @type {number} */ to) => b.toString('latin1', from, to)
 
-/** Todos os textos do PNG, também os de extensões ("parameters"): só fica o XMP, que é a marca de origem. @param {Buffer} b */
+/** Todos os textos do PNG, também os de extensões ("parameters") e o bloco "comf", onde o motor põe o pedido do PNG animado: só fica o XMP, que é a marca de origem. @param {Buffer} b */
 function png(b) {
   const keep = [b.subarray(0, 8)]
   for (let at = 8; at + 12 <= b.length; ) {
     const end = at + 12 + b.readUInt32BE(at)
     const type = latin(b, at + 4, at + 8)
     const text = ['tEXt', 'zTXt', 'iTXt'].includes(type) && !latin(b, at + 8, at + 30).startsWith('XML:com.adobe.xmp\0')
-    if (!text && type !== 'eXIf') keep.push(b.subarray(at, end))
+    if (!text && type !== 'eXIf' && type !== 'comf') keep.push(b.subarray(at, end))
     at = end
   }
   return keep
