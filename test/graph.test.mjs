@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { txt2img } from '../src/engine/client.mjs'
-import { compatible, feeds, fromPrompt, parseCatalog, toPrompt } from '../src/renderer/flow/graph.mjs'
+import { toWorkflow } from '../src/renderer/flow/export.mjs'
+import { runnable, compatible, defaultValues, feeds, fromPrompt, parseCatalog, portFor, toPrompt } from '../src/renderer/flow/graph.mjs'
+import { importFlow } from '../src/renderer/flow/import.mjs'
 
 // Recorte real do /object_info do motor.
 const catalog = parseCatalog(JSON.parse(readFileSync(new URL('./fixtures/catalog.json', import.meta.url), 'utf8')))
@@ -198,4 +200,84 @@ test('Set e Get: em círculo não trava; Get silenciado desliga quem precisa del
   assert.equal('save2' in muted.prompt, false)
   assert.ok(Object.keys(muted.prompt).length > 0, 'o resto do fluxo continua rodando')
   assert.equal(feeds(n('g', 'GetNode', ''), [n('s', 'SetNode', '')], wired(decode.id)), undefined)
+})
+
+/** @param {string} id @param {string} type @param {Record<string, unknown>} [values] @param {number} [mode] */
+const at = (id, type, values = {}, mode) => ({ id, type, position: { x: 0, y: 0 }, values: { ...defaultValues(known[type]), ...values }, ...(mode ? { mode } : {}) })
+/** @param {string} source @param {number} out @param {string} target @param {string} input */
+const wire = (source, out, target, input) => ({ id: `${source}${out}${target}${input}`, source, sourceHandle: `o${out}`, target, targetHandle: `i:${input}` })
+const same = (/** @type {string} */ allowed_types) => ['COMFY_MATCHTYPE_V3', { template: { template_id: 't', allowed_types } }]
+// As formas que o motor usa nestes nós, sem os campos que não contam aqui.
+const known = {
+  ...catalog,
+  ...parseCatalog({
+    ControlNetApplyAdvanced: { input: { required: { positive: ['CONDITIONING'], negative: ['CONDITIONING'], control_net: ['CONTROL_NET'], image: ['IMAGE'], strength: ['FLOAT', { default: 1 }] } }, output: ['CONDITIONING', 'CONDITIONING'] },
+    PreviewAny: { input: { required: { source: ['*', {}] } }, output: ['STRING'], output_node: true },
+    ImageBlur: { input: { required: { image: same('IMAGE,MASK'), blur_radius: ['INT', { default: 1 }] } }, output: ['COMFY_MATCHTYPE_V3'], output_matchtypes: ['t'] },
+    Any: { input: { required: { model: ['MODEL'], value: ['*'] } }, output: ['*'] },
+    Loop: { input: { required: {} }, output: ['COMFY_MATCHTYPE_V3'], output_matchtypes: [null] },
+    Batch: { input: { required: { images: ['COMFY_AUTOGROW_V3', { template: { input: { required: { image: same('IMAGE,MASK') } }, prefix: 'image', min: 1 } }] } }, output: ['IMAGE'] },
+    Boxes: { input: { required: { editor_state: ['BOXES', { default: [], socketless: true }] } }, output: ['IMAGE'], output_node: true },
+    View3D: { input: { required: { viewport_state: ['LOAD_3D', {}] } }, output: [], output_node: true },
+    LoadLoraModel: { input: { required: { model: ['MODEL'], loras: ['COMFY_DYNAMICGROUP_V3', { min: 1, max: 20, template: { required: { lora_name: ['COMBO', { options: ['a', 'b'] }], strength: ['FLOAT', { default: 1 }] } } }] } }, output: ['MODEL'] },
+  }),
+}
+
+test('nó pulado: cada saída recebe a entrada da mesma posição, e o negativo não vira o positivo', () => {
+  const nodes = [at('p', 'CLIPTextEncode', { text: 'cat' }), at('n', 'CLIPTextEncode', { text: 'ugly' }), at('c', 'ControlNetApplyAdvanced', {}, 4), at('k', 'KSampler'), at('v', 'VAEDecode'), at('s', 'SaveImage')]
+  const edges = [wire('p', 0, 'c', 'positive'), wire('n', 0, 'c', 'negative'), wire('c', 0, 'k', 'positive'), wire('c', 1, 'k', 'negative'), wire('k', 0, 'v', 'samples'), wire('v', 0, 's', 'images')]
+  const { k } = toPrompt(nodes, edges, known).prompt
+  assert.deepEqual([k.inputs.positive, k.inputs.negative], [['p', 0], ['n', 0]])
+  // A entrada que corresponde está solta: nada passa, em vez de ir a outra.
+  const loose = toPrompt(nodes, edges.filter(e => e.source !== 'n'), known).prompt.k
+  assert.deepEqual([loose.inputs.positive, loose.inputs.negative], [['p', 0], undefined])
+})
+
+test('nó pulado que aceita qualquer tipo, ou que repete o que entra, deixa passar', () => {
+  const text = [at('t', 'CLIPTextEncode'), at('a', 'PreviewAny', {}, 4), at('b', 'PreviewAny')]
+  assert.deepEqual(toPrompt(text, [wire('t', 0, 'a', 'source'), wire('a', 0, 'b', 'source')], known).prompt.b.inputs.source, ['t', 0])
+  // A imagem passa pela porta de qualquer tipo, mas não serve ao texto de quem recebe: fica o texto escrito no nó.
+  const photo = runnable([at('i', 'LoadImage'), at('a', 'PreviewAny', {}, 4), at('t', 'CLIPTextEncode', { text: 'um farol' })], [wire('i', 0, 'a', 'source'), wire('a', 0, 't', 'text')], known)
+  assert.deepEqual(photo.edges, [])
+  const blur = toPrompt([at('i', 'LoadImage'), at('x', 'ImageBlur', {}, 4), at('s', 'SaveImage')], [wire('i', 0, 'x', 'image'), wire('x', 0, 's', 'images')], known)
+  assert.deepEqual([blur.errors, blur.prompt.s.inputs.images], [{}, ['i', 0]])
+})
+
+test('nó pulado com saída de qualquer tipo entrega o que serve a quem recebe', () => {
+  const nodes = [at('u', 'CheckpointLoaderSimple'), at('i', 'LoadImage'), at('a', 'Any', {}, 4), at('s', 'SaveImage')]
+  const { prompt } = toPrompt(nodes, [wire('u', 0, 'a', 'model'), wire('i', 0, 'a', 'value'), wire('a', 0, 's', 'images')], known)
+  assert.deepEqual(prompt.s.inputs.images, ['i', 0])
+})
+
+test('a saída que repete o tipo do que entra liga no que a entrada aceita', () => {
+  const out = known.ImageBlur.outputs[0].type
+  assert.equal(out, 'IMAGE,MASK')
+  assert.ok(compatible(out, 'IMAGE') && compatible(out, 'MASK') && compatible(out, out) && !compatible(out, 'LATENT'))
+  assert.equal(known.Loop.outputs[0].type, '*')
+  assert.ok(portFor(known.Batch, 'IMAGE', 'input'), 'na lista que cresce também')
+  assert.equal(portFor(known.SaveImage, out, 'input'), 'i:images')
+})
+
+test('valor que é uma lista vai embrulhado ao motor, onde lista quer dizer ligação, e volta', () => {
+  const boxes = [{ x: 1, y: 2 }]
+  const { prompt } = toPrompt([at('b', 'Boxes', { editor_state: boxes })], [], known)
+  assert.deepEqual(prompt.b.inputs, { editor_state: { __value__: boxes } })
+  assert.deepEqual(fromPrompt(prompt, known).nodes[0].values.editor_state, boxes)
+})
+
+test('o que o visor de 3D escreve não é uma ligação que falta', () => {
+  assert.deepEqual(toPrompt([at('v', 'View3D')], [], known), { prompt: { v: { class_type: 'View3D', inputs: { viewport_state: {} } } }, errors: {} })
+})
+
+test('linhas de LoRA: cada uma com os campos dela, sem a conta no pedido, e de volta', () => {
+  const nodes = [at('m', 'CheckpointLoaderSimple'), at('l', 'LoadLoraModel', { loras: 2, 'loras.1.lora_name': 'b', 'loras.1.strength': 0.5 })]
+  const edges = [wire('m', 0, 'l', 'model')]
+  const { prompt, errors } = toPrompt(nodes, edges, known, ['l'])
+  assert.deepEqual(errors, {})
+  assert.deepEqual(prompt.l.inputs, { model: ['m', 0], 'loras.0.lora_name': 'a', 'loras.0.strength': 1, 'loras.1.lora_name': 'b', 'loras.1.strength': 0.5 })
+  assert.deepEqual(fromPrompt(prompt, known).nodes.find(n => n.id === 'l')?.values.loras, '2')
+  // No .json do ComfyUI a conta é um número, antes dos campos.
+  const file = toWorkflow(nodes, edges, [], known, [])
+  assert.deepEqual(file.nodes.find((/** @type {any} */ n) => n.type === 'LoadLoraModel').widgets_values, [2, 'a', 1, 'b', 0.5])
+  assert.equal(importFlow(file, known).nodes.find(n => n.type === 'LoadLoraModel')?.values['loras.1.lora_name'], 'b')
 })

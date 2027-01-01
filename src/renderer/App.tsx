@@ -1,6 +1,7 @@
 import { PushPinIcon } from '@phosphor-icons/react'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { FlowEditor } from './flow/FlowEditor'
+import { readFlowFile } from './flow/import.mjs'
 import { Carousel } from './Carousel'
 import { Director } from './Director'
 import { enterStudio, openFilm, serveAgents } from './film'
@@ -1471,8 +1472,18 @@ export function App() {
       setAlarm(message(err))
     }
   }
+  const openFlowFile = async (file: File) => {
+    try {
+      setIncoming({ key: Date.now(), name: file.name.replace(/\.\w+$/, ''), json: readFlowFile(file.name, new Uint8Array(await file.arrayBuffer())) })
+      go('flow')
+    } catch (err) {
+      setError(message(err))
+    }
+  }
   const takePhoto = (file: File | undefined) => {
-    if (!file || !dropText) return
+    if (!file) return
+    if (boot && /\.(json|frames)$/i.test(file.name)) return void openFlowFile(file)
+    if (!dropText) return
     if (view === 'agent') return void photoForAgent(file)
     if (appSlots.length) void pickAppImage((appSlots.find(c => !appImages[c.id]) ?? appSlots[0]).id, file)
     else void (isVideo ? pickStart(file) : openPhoto(file))
@@ -2048,7 +2059,9 @@ export function App() {
       // O navegador não avisa o fim quando a miniatura arrastada saiu da tela; durante um arraste não há pointermove.
       onPointerMove={() => (ownDrag.current = false)}
       onDragOver={e => {
-        if (ownDrag.current || !dropText || !e.dataTransfer.types.includes('Files')) return
+        // Um arquivo de fluxo serve em toda página. Antes de soltar só se sabe o tipo, e o .frames não tem nenhum.
+        const flow = boot && view !== 'flow' && [...e.dataTransfer.items].some(i => i.kind === 'file' && ['', 'application/json'].includes(i.type))
+        if (ownDrag.current || !(dropText || flow) || !e.dataTransfer.types.includes('Files')) return
         e.preventDefault()
         setDragging(true)
       }}
