@@ -760,6 +760,11 @@ test('Clipe: voltar a uma versão de outra duração não deixa boca nenhuma for
   const at = (/** @type {string} */ clip) => /** @type {any} */ (versionsOf(doc, 1).find(v => v.clip === clip)).n
   assert.equal(pickVersion(doc, 1, at('2.mp4')).clips[1], '2.mp4')
   assert.equal(pickVersion(doc, 1, at('2b.mp4')).clips[1], null)
+  // Guardada por uma versão do app que não anotava o trecho: o vídeo volta, mas marcado, e quem canta fora da música não passa calado.
+  const old = { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((/** @type {any} */ x) => ({ ...x, versions: x.versions?.map((/** @type {any} */ { part: _, ...v }) => v) })) } }
+  const untold = pickVersion(old, 1, at('2b.mp4'))
+  assert.deepEqual([untold.clips[1], reviewOf(untold, 1), clipDue(untold, 1)], ['2b.mp4', 'old', true])
+  assert.equal(reviewOf(pickVersion(doc, 1, at('2.mp4')), 1), null)
 })
 
 test('Clipe: o vídeo do cantor sai com o aviso dele, e o plano que continua dele fica guardado ao refilmar', () => {

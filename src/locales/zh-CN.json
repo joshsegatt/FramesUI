@@ -2356,7 +2356,7 @@
   "Approve": "通过",
   "Reject": "否决",
   "The next step makes this shot again, and this version is kept.": "下一步会重做这个镜头，此版本会保留。",
-  "Out of date: a sheet or the product changed after this shot was made. The next step makes it again; approve it to keep it as it is.": "已过时：这个镜头完成后，设定图或产品发生了变化。下一步会重做它；点击“通过”即可保持原样。",
+  "Out of date: something this shot uses may have changed after it was made. The next step makes it again; approve it to keep it as it is.": "已过时：这个镜头用到的内容在完成后可能发生了变化。下一步会重做它；点击“通过”即可保持原样。",
   "The one in the film and another one, side by side. The one you do not use is kept.": "影片中的镜头与另一个并排比较。未使用的会保留。",
   "In the film": "影片中",
   "Use this one": "使用这个",

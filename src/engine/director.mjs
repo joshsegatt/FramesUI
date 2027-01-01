@@ -806,7 +806,9 @@ export function pickVersion(doc, i, n) {
       odd[k] = frameOdd({ ...doc, frames }, k) // o aviso do vídeo sai com ele; o do quadro fica
     }
   })
-  return chosen({ ...doc, plan, frames, clips, odd, ...strayed, film: undefined }, i)
+  const back = chosen({ ...doc, plan, frames, clips, odd, ...strayed, film: undefined }, i)
+  // Guardada antes de as versões dizerem o trecho da música: não há como saber se a boca ainda bate, então volta marcada, e a pessoa vê e decide.
+  return clips[i] && !to.part && partOf(back, i) ? { ...back, marks: marking(back, [clips[i]], 'old') } : back
 }
 
 /** Corte onde "continuar" não vale (o último plano, ou o seguinte em outro lugar). @template {{ place: string, after: string }} S @param {S[]} shots */
