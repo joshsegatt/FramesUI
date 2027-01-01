@@ -309,6 +309,8 @@ try {
   await agent()
   const say = async (/** @type {string} */ words) => {
     await js(`(() => { const t = document.querySelector('.agent-composer textarea'); t.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ${JSON.stringify(words)}); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    // Até o app saber qual modelo responde, o botão fica apagado e o Enter não manda nada.
+    await waitFor('dá para mandar', `document.querySelector('.agent-composer .agent-send:not(.agent-halt)')?.disabled === false`, 30)
     await app.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
     await app.cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
   }

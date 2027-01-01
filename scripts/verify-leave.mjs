@@ -204,7 +204,7 @@ try {
   await nav('agent')
   await waitFor('Agente', `!!document.querySelector('.agent-composer textarea')`, 10)
   await put('.agent-composer textarea', 'faz dez slides sobre gatos')
-  await sleep(200)
+  await waitFor('dá para mandar', `document.querySelector('.agent-composer .agent-send')?.disabled === false`, 10)
   await js(`document.querySelector('.agent-composer .agent-send').click()`)
   await waitFor('o plano', `[...document.querySelectorAll('.page.agent .btn.primary')].some(b => /Executar/.test(b.innerText))`, 10)
   await js(`[...document.querySelectorAll('.page.agent .btn.primary')].find(b => /Executar/.test(b.innerText)).click()`)
