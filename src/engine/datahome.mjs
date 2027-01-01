@@ -95,12 +95,12 @@ function drivesNow() {
 
 /**
  * A pasta de dados deste app, anotada em file. @param {string} file
- * @returns {{ home: string, chosen: boolean, isBack: () => boolean, problems: () => FolderProblem[], take: () => Promise<void>, forget: () => void }}
- * chosen: foi o app que escolheu. isBack: a pasta que faltava ao abrir está lá agora. problems: o que dizer antes da primeira instalação. take: a pasta de outra conta é da pessoa. forget: o
+ * @returns {{ home: string, chosen: boolean, away: boolean, isBack: () => boolean, problems: () => FolderProblem[], take: () => Promise<void>, forget: () => void }}
+ * chosen: foi o app que escolheu. away: a pasta da pessoa não estava lá ao abrir. isBack: a pasta que faltava ao abrir está lá agora. problems: o que dizer antes da primeira instalação. take: a pasta de outra conta é da pessoa. forget: o
  * disco não volta mais: vale a que foi achada, ou procura outra na próxima abertura.
  */
 export function dataHome(file) {
-  const nothing = { isBack: () => false, problems: () => [], take: async () => {}, forget: () => {} }
+  const nothing = { away: false, isBack: () => false, problems: () => [], take: async () => {}, forget: () => {} }
   if (process.env.FRAMES_HOME || process.platform !== 'win32') return { home: framesHome(), chosen: false, ...nothing }
   const save = (/** @type {string} */ text) => {
     mkdirSync(path.dirname(file), { recursive: true })
@@ -122,6 +122,7 @@ export function dataHome(file) {
   return {
     home,
     chosen: true,
+    away: !!gone,
     isBack: () => !!gone && existsSync(gone),
     problems: () => folderProblems({ home, lockedOut, removable, missing, found, connected: existsSync(path.parse(home).root) }),
     take: async () => {

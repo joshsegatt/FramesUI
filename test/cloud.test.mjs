@@ -248,6 +248,34 @@ test('vídeo pago não se perde: rede fora, conta desligada e app fechado', asyn
     first.cloud.close(), second?.cloud.close(), s.close(), rmSync(folder, { recursive: true })
   }
 })
+
+test('a pasta de dados não está lá: o vídeo pago espera por ela, e nada novo é pago', async () => {
+  const s = await fake()
+  const first = setup(s, { everyMs: 100_000 })
+  const { folder } = first
+  try {
+    await first.cloud.useKey(KEY)
+    await first.cloud.video('r1', { model: 'm', prompt: 'p' }, { model: 'm', name: 'M', prompt: 'p' })
+    first.cloud.close()
+    const sent = s.asked.length
+    const away = setup(s, { folder, away: true })
+    await away.cloud.look()
+    await new Promise(r => setTimeout(r, 120))
+    assert.equal(s.asked.length, sent, 'nenhuma pergunta sai, então nada chega na pasta errada')
+    assert.equal(away.cloud.state().jobs.length, 1)
+    let taken = 0
+    await assert.rejects(away.cloud.video('r2', { model: 'm', prompt: 'q' }, { model: 'm', name: 'M', prompt: 'q' }, { take: () => taken++, free: () => {} }), /before paying/)
+    await assert.rejects(away.cloud.image('r3', { model: 'm', prompt: 'q' }, { model: 'm', name: 'M', prompt: 'q' }), /before paying/)
+    assert.deepEqual([taken, s.asked.length], [0, sent], 'nem entra na conta do filme')
+    away.cloud.close()
+    const back = setup(s, { folder })
+    await until('o vídeo chega com a pasta de volta', () => back.got.videos.length)
+    back.cloud.close()
+  } finally {
+    s.close(), rmSync(folder, { recursive: true })
+  }
+})
+
 test('vídeo que não coube no disco continua anotado', async () => {
   const s = await fake()
   let full = true

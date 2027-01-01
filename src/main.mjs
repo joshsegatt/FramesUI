@@ -2185,6 +2185,7 @@ const { cloud, filmShot, resumeVideos, losing } = accountHost({
     void notifyDone()
   },
   action,
+  away: place.away,
 })
 
 // As ferramentas de imagem e vídeo (src/engine/toolhost.mjs).

@@ -25,9 +25,10 @@ import { mp4Info } from './mp4.mjs'
  *   outputDir: string, send: (channel: string, payload: unknown) => void, writeLog: (line: string) => void,
  *   readHistory: () => Entry[], addHistory: (entries: Entry[]) => void, forScreen: (entries: Entry[]) => unknown[], outputFile: (name: unknown) => string,
  *   arrived: (entries: Entry[]) => void, action: (channel: string, def: any, fn: (input: any) => any) => void,
- * }} deps arrived: o vídeo pago que chegou sozinho e já está no Histórico (a tela e o aviso do Windows)
+ *   away: boolean,
+ * }} deps away: a pasta de dados da pessoa não está lá (cloudhost.mjs). arrived: o vídeo pago que chegou sozinho e já está no Histórico (a tela e o aviso do Windows)
  */
-export function accountHost({ outputDir, send, writeLog, readHistory, addHistory, forScreen, outputFile, arrived, action }) {
+export function accountHost({ outputDir, send, writeLog, readHistory, addHistory, forScreen, outputFile, arrived, action, away }) {
   // Modelos pagos, na conta da pessoa no OpenRouter (src/engine/cloud.mjs, src/renderer/Cloud.tsx). Tudo aqui é ui: true: agente de fora,
   // linha de comando e o Agente não gastam o dinheiro de ninguém. A chave não sai deste processo e não vai ao log.
   /**
@@ -49,6 +50,7 @@ export function accountHost({ outputDir, send, writeLog, readHistory, addHistory
       folder: app.getPath('userData'),
       seal: systemSeal(),
       openPage,
+      away,
       onChange: s => send('frames:cloud', s),
       onFail: (asked, why, cost, note) => {
         writeLog(`Cloud: ${asked.model}: ${inEnglish(why)}`)
