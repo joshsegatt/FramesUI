@@ -160,6 +160,7 @@ contextBridge.exposeInMainWorld('api', {
   linkDownload: call('frames:link-download'),
   linkOpen: call('frames:link-open'),
   legal: call('frames:legal'),
+  support: call('frames:support'),
   reveal: call('frames:reveal'),
   trash: call('frames:trash'),
   screenError: call('frames:screen-error'),

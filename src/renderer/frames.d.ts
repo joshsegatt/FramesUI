@@ -1009,6 +1009,7 @@ declare global {
       linkOpen(url: string): Promise<void>
       /** Abre a licença do app ou os créditos do que ele usa. */
       legal(which: 'license' | 'notices'): Promise<void>
+      support(): Promise<void>
       reveal(file: string): Promise<void>
       /** Manda o resultado para a Lixeira e devolve o histórico sem ele. */
       trash(file: string): Promise<Entry[]>

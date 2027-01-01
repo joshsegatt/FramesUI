@@ -272,6 +272,8 @@ O FramesUI é melhor por causa destas pessoas. Obrigado!
 
 Quer entrar nesta lista? Escolha uma das [issues abertas](https://github.com/joshsegatt/FramesUI/issues), que em geral não precisam de placa de vídeo, e leia [como contribuir](CONTRIBUTING.md) (em inglês).
 
+O FramesUI é grátis. Se ele é útil para você, dá para [apoiar o projeto](https://github.com/sponsors/joshsegatt).
+
 ## Licença e créditos
 
 O FramesUI é software livre sob a **[GPL-3.0](LICENSE)**.
