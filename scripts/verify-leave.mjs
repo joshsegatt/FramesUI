@@ -173,6 +173,14 @@ try {
   await js(`document.querySelector('.poster[data-studio=anime]').click()`)
   await waitFor('Anime', `!!document.querySelector('.studio-composer textarea')`, 10)
   fail(!/roteiro ruim/.test(await js(`document.querySelector('.app').innerText`)), 'A falha de um roteiro apareceu noutro studio.')
+  // Mas o roteiro pedido num studio que falha com a pessoa já na entrada é dito ali, onde o botão ainda o espera.
+  await js(`document.querySelector('.studio-composer .studio-write').click()`)
+  await sleep(300)
+  await js(`document.querySelector('.studio-back').click()`)
+  await waitFor('a entrada', `!!document.querySelector('.studio-composer .studio-write') && !document.querySelector('.studio-back')`, 5)
+  await host.js(`asked.script[1].no(new Error('roteiro dois'))`)
+  await sleep(300)
+  fail(/roteiro dois/.test(await js(`document.querySelector('.studio-composer > .error')?.innerText ?? ''`)), 'O roteiro pedido noutro studio falhou e ninguém disse.')
 
   // O carrossel que o Agente abre não leva a foto, a autorização nem o panorama do que a pessoa montava.
   await nav('carousel')

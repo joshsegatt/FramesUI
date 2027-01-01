@@ -11,13 +11,18 @@ const subscribe = (l: () => void) => {
 
 export const keptValues = () => [...values.values()]
 
+/** Muda um valor guardado de fora da página que o mostra. */
+export const setKept = (key: string, value: unknown) => {
+  values.set(key, value)
+  listeners.forEach(l => l())
+}
+
 export function useKept<T>(key: string, first: T) {
   if (!values.has(key)) values.set(key, first)
   const value = useSyncExternalStore(subscribe, () => values.get(key) as T)
   const set = useCallback(
     (next: T | ((old: T) => T)) => {
-      values.set(key, typeof next === 'function' ? (next as (old: T) => T)(values.get(key) as T) : next)
-      listeners.forEach(l => l())
+      setKept(key, typeof next === 'function' ? (next as (old: T) => T)(values.get(key) as T) : next)
     },
     [key],
   )

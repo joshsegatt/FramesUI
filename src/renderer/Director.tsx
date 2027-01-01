@@ -49,7 +49,7 @@ import { needsLine } from './needs'
 import { PartVideo, ShotTrim } from './ShotTrim'
 import { filmLength, shotLength, trimOf, withTrim } from '../engine/trim.mjs'
 import { shows } from '../engine/things.mjs'
-import { filmRunner, filmStep, heardShots, mk, newSeed, patch, setAt, setWork, shelf, stopFilm, subscribe, watchOrders, workNow, type Waits } from './film'
+import { filmRunner, filmStep, heardShots, mk, newSeed, patch, setAt, setWork, shelf, stopFilm, subscribe, watchOrders, workNow, type Waits, type Work } from './film'
 import { OwnMedia } from './OwnMedia'
 import { PersonPhoto } from './PersonPhoto'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
@@ -60,7 +60,7 @@ import { confirmDelete } from './Confirm'
 import { HowMade, putTake, Review } from './StudioCompare'
 import { inputSrc } from './Gallery'
 import { clock } from './Sound'
-import { useKept } from './kept'
+import { setKept, useKept } from './kept'
 import { message } from './message'
 import { dropDoc } from './saving'
 
@@ -138,6 +138,8 @@ type Pick = { kind: 'film' } | { kind: 'shot'; i: number } | { kind: 'member'; i
 const SIDES = { scene: msg('Scene'), camera: msg('Camerawork'), crew: msg('Who films') }
 type Side = keyof typeof SIDES
 
+const errorOf = ({ doc, studio }: Omit<Work, 'making' | 'dirty'>) => `studio.error.${doc?.id ?? studio ?? 'cinema'}`
+
 export function Director({ history, klein, enqueue, leave, onResults, onDownloadKlein, onCloud, onOpen }: Props) {
   const { doc, studio, making } = useSyncExternalStore(subscribe, workNow)
   const [idea, setIdea] = useKept('studio.idea', '')
@@ -145,7 +147,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const [seconds, setSeconds] = useKept('studio.seconds', 15)
   const [writing, setWriting] = useKept('studio.writing', false)
   // A falha é do filme, ou do studio, em que aconteceu: o que se abre depois, daqui ou de outra página, não a mostra.
-  const [error, setError] = useKept(`studio.error.${doc?.id ?? studio ?? 'cinema'}`, '')
+  const [error, setError] = useKept(errorOf({ doc, studio }), '')
   const [saved, setSaved] = useState<FilmDoc[]>([])
   const [pick, setPick] = useState<Pick>({ kind: 'film' })
   const [side, setSide] = useState<Side>('scene')
@@ -269,7 +271,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
       setBefore(null)
       setPick({ kind: 'film' })
     } catch (err) {
-      setError(message(err))
+      // O roteiro é um só para todos os studios: a falha é dita onde a pessoa está agora.
+      setKept(errorOf(workNow()), message(err))
     } finally {
       setWriting(false)
     }

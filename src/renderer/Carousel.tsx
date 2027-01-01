@@ -798,7 +798,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
         <h1>{tr('Carousel')}</h1>
         <span>{tr('Instagram posts with several slides: the model makes the pictures, FramesUI writes the text.')}</span>
         {doc && (
-          <button className="btn small" onClick={() => setDoc(null)} disabled={making.size > 0}>
+          <button className="btn small" onClick={() => (setError(''), setDoc(null))} disabled={making.size > 0}>
             <XIcon size={14} />
             {tr('New carousel')}
           </button>
